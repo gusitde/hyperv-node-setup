@@ -23,6 +23,10 @@
     Setup (default mode). Each step is skipped when it is already done, so the script
     can be run again at any time, and it must be run again after the restart that the
     Hyper-V role needs.
+      0 PORTS      every physical network port is renamed Port1, Port2 ... in hardware
+                   order (PCI segment, bus, device, function), so names have no spaces
+                   and the switch ports are chosen by number. The iDRAC USB card and
+                   other USB cards keep their names.
       1 STORAGE    the one empty PERC virtual disk (at least -MinDiskTB) becomes a GPT
                    disk with one NTFS volume (64 KB clusters) as V:. Never used: the
                    disk of C:, the Windows, boot and system disks, the page-file disk,
@@ -41,9 +45,12 @@
                    Kerberos, transport SMB, MaxMigrations at a time, the migration
                    network (empty = any network).
       5 SWITCH     an external virtual switch. Its name MUST be exactly the name of the
-                   switch on the destination cluster nodes, on the network card(s)
-                   chosen (two or more cards make a teamed switch). The network on that
-                   card drops for a few seconds: run the script from the iDRAC
+                   switch on the destination cluster nodes, on the port(s) chosen by
+                   number (two or more ports make a teamed switch). A VLAN ID set in
+                   the ports' drivers (the host's own network) moves to the host's
+                   virtual card on the switch, and the driver VLAN goes to 0; all
+                   ports of a team must carry the same VLAN ID. The network on those
+                   ports drops for a few seconds: run the script from the iDRAC
                    console, not over RDP on that card.
       6 ISO        the installation ISO (asked: a file window when the server has a
                    desktop, a typed path otherwise), checked and copied to V:\ISO.
@@ -51,7 +58,8 @@
                    Windows Server 2022, the oldest destination it can move to), with
                    processor compatibility for migration on, Secure Boot, its disk on
                    V:, the ISO in the DVD drive and the DVD drive first in the boot
-                   order. No virtual TPM (its keys would have to move with the VM).
+                   order, and the VLAN ID asked for its network card (0 = none). No
+                   virtual TPM (its keys would have to move with the VM).
       8 REPORT     the 12 readiness checks of -CheckReady, for information: a finished
                    setup ends with exit code 0 even while the ISO is still attached.
 
@@ -97,7 +105,7 @@
 .PARAMETER SwitchName
     Name of the external virtual switch. Must equal the switch name on the destination.
 .PARAMETER NetAdapterName
-    Physical network card(s) for the switch, by name (Get-NetAdapter).
+    Port(s) for the switch: numbers from the PORTS list (1, 2 ...) or port names (Port1 ...).
 .PARAMETER MigrationNetwork
     Subnet that carries the live migration, e.g. 10.10.50.0/24. Empty: any network.
 .PARAMETER MaxMigrations
@@ -112,6 +120,8 @@
     Size of the VM's system disk in GB (dynamic VHDX). Default 127.
 .PARAMETER GuestOS
     Windows (default) or Linux: chooses the Secure Boot template.
+.PARAMETER VMVlanId
+    VLAN ID of the VM's network card. Default 0 = no VLAN (untagged).
 .PARAMETER TargetVersion
     VM configuration version. Default 10.0 (Windows Server 2022 destination).
     9.0 = Windows Server 2019, 12.0 = Windows Server 2025.
@@ -166,6 +176,8 @@ param(
     [int]$DiskGB,
     [ValidateSet('Windows', 'Linux')]
     [string]$GuestOS,
+    [ValidateRange(0, 4094)]
+    [int]$VMVlanId,
     [ValidateSet('8.0', '9.0', '10.0', '11.0', '12.0')]
     [string]$TargetVersion,
     [string]$IsoPath,
@@ -173,7 +185,7 @@ param(
     [string]$DestinationHost
 )
 
-$script:ScriptVersion = '1.1.0'
+$script:ScriptVersion = '1.2.0'
 
 # The settings, one row each: the wizard asks them in this order, the JSON file holds
 # the same keys, and both check a value with Test-SettingValue.
@@ -193,7 +205,7 @@ $script:Settings = @(
     @{ Key = 'SwitchName'; Type = 'switchname'; Default = ''; Required = $true
         Ask = 'Name of the virtual switch: EXACTLY the switch name on the destination cluster nodes' }
     @{ Key = 'NetAdapterName'; Type = 'adapters'; Default = @(); Required = $true
-        Ask = 'Network card(s) for the switch, by Name, comma-separated' }
+        Ask = 'Ports for the switch, by number from the list (e.g. 1 or 1,2)' }
     @{ Key = 'VMName'; Type = 'vmname'; Default = 'VM01'; Required = $true
         Ask = 'Name of the VM' }
     @{ Key = 'CpuCount'; Type = 'int'; Min = 1; Max = 240; Default = 4; Required = $true
@@ -204,6 +216,8 @@ $script:Settings = @(
         Ask = 'System disk of the VM in GB' }
     @{ Key = 'GuestOS'; Type = 'choice'; Choices = @('Windows', 'Linux'); Default = 'Windows'; Required = $true
         Ask = 'Guest OS, Windows or Linux (chooses the Secure Boot template)' }
+    @{ Key = 'VMVlanId'; Type = 'int'; Min = 0; Max = 4094; Default = 0; Required = $true
+        Ask = 'VLAN ID for the VM network card (0 = no VLAN, untagged)' }
     @{ Key = 'TargetVersion'; Type = 'choice'; Choices = @('8.0', '9.0', '10.0', '11.0', '12.0'); Default = '10.0'; Required = $true
         Ask = 'Destination version: 9.0 = Windows Server 2019, 10.0 = 2022, 12.0 = 2025' }
     @{ Key = 'IsoPath'; Type = 'iso'; Default = ''; Required = $true
@@ -223,6 +237,21 @@ $script:FirewallRules = @(
     @{ Name = 'HVNode-SMB-TCP-445'; Port = 445; Display = 'Hyper-V node: SMB for live migration (TCP 445)' }
 )
 $script:LogFile = ''
+# The Windows PowerShell modules the script uses, with the commands it needs from each. They come
+# with Windows Server; the Hyper-V module comes with the role (or the Hyper-V-PowerShell feature).
+$script:RequiredCommands = [ordered]@{
+    'Storage'       = @('Get-Disk', 'Get-Partition', 'Get-Volume', 'Initialize-Disk', 'New-Partition', 'Format-Volume')
+    'NetAdapter'    = @('Get-NetAdapter', 'Rename-NetAdapter', 'Get-NetAdapterHardwareInfo', 'Get-NetAdapterAdvancedProperty', 'Set-NetAdapterAdvancedProperty')
+    'NetTCPIP'      = @('Get-NetIPAddress', 'New-NetIPAddress', 'Get-NetRoute', 'New-NetRoute', 'Get-NetIPInterface', 'Set-NetIPInterface', 'Test-NetConnection')
+    'DnsClient'     = @('Get-DnsClientServerAddress', 'Set-DnsClientServerAddress')
+    'NetSecurity'   = @('Get-NetFirewallRule', 'New-NetFirewallRule', 'Enable-NetFirewallRule', 'Get-NetFirewallPortFilter', 'Get-NetFirewallProfile')
+    'NetConnection' = @('Get-NetConnectionProfile')
+    'CimCmdlets'    = @('Get-CimInstance')
+    'ServerManager' = @('Get-WindowsFeature', 'Install-WindowsFeature')
+}
+$script:MaxSwitchPorts = 2
+$script:HyperVCommands = @('Get-VMHost', 'Set-VMHost', 'Enable-VMMigration', 'Get-VMSwitch', 'New-VMSwitch', 'Remove-VMSwitch', 'Get-VMNetworkAdapter', 'New-VM', 'Set-VMProcessor',
+    'Set-VMFirmware', 'Add-VMDvdDrive', 'Set-VMDvdDrive', 'Get-VMNetworkAdapterVlan', 'Set-VMNetworkAdapterVlan', 'Get-VMHostSupportedVersion')
 
 # ======================================================================== small helpers
 
@@ -353,8 +382,12 @@ function Test-SettingValue {
             return @{ Ok = $true; Value = $text; Reason = '' }
         }
         'adapters' {
-            $list = @(@($Value) | ForEach-Object { "$_".Split(',') } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
-            if ($list.Count -eq 0) { return (& $bad 'at least one network card name') }
+            $list = @(@($Value) | ForEach-Object {
+                    $one = "$_"
+                    if ($one -match '^[\d\s,;]+$') { $one -split '[\s,;]+' } else { $one.Split(',') }
+                } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+            if ($list.Count -eq 0) { return (& $bad 'at least one port number or name') }
+            if ($list.Count -gt $script:MaxSwitchPorts) { return (& $bad "at most $($script:MaxSwitchPorts) ports (a team of two)") }
             return @{ Ok = $true; Value = $list; Reason = '' }
         }
         'vmname' {
@@ -477,11 +510,17 @@ function Save-Answers {
 
 # ======================================================================== the questions (way 1)
 
+# True when a window can be shown: a desktop (not Server Core), not a remote session, an STA thread.
+function Test-DesktopDialog {
+    if (-not $env:windir) { return $false }
+    if (-not (Test-Path -LiteralPath (Join-Path $env:windir 'explorer.exe'))) { return $false }
+    if ($Host.Name -eq 'ServerRemoteHost' -or (Get-Variable -Name PSSenderInfo -ErrorAction SilentlyContinue)) { return $false }
+    if ([System.Threading.Thread]::CurrentThread.GetApartmentState() -ne 'STA') { return $false }
+    return $true
+}
+
 function Show-IsoDialog {
-    if (-not $env:windir) { return '' }
-    if (-not (Test-Path -LiteralPath (Join-Path $env:windir 'explorer.exe'))) { return '' }   # Server Core
-    if ($Host.Name -eq 'ServerRemoteHost' -or (Get-Variable -Name PSSenderInfo -ErrorAction SilentlyContinue)) { return '' }
-    if ([System.Threading.Thread]::CurrentThread.GetApartmentState() -ne 'STA') { return '' }
+    if (-not (Test-DesktopDialog)) { return '' }
     try {
         Add-Type -AssemblyName System.Windows.Forms -ErrorAction Stop
         $dialog = New-Object System.Windows.Forms.OpenFileDialog
@@ -532,17 +571,19 @@ function Get-MaxConfigVersion {
     return [version]'8.0'
 }
 
-function Show-Adapters {
-    $rows = @(Get-NetAdapter -Physical -ErrorAction SilentlyContinue | ForEach-Object {
-            $ips = @(Get-NetIPAddress -InterfaceIndex $_.ifIndex -AddressFamily IPv4 -ErrorAction SilentlyContinue | ForEach-Object { $_.IPAddress }) -join ', '
-            [pscustomobject]@{ Name = $_.Name; Status = $_.Status; Speed = $_.LinkSpeed; IPv4 = $ips; Card = $_.InterfaceDescription }
+function Show-Ports {
+    param([object[]]$Plan)
+    Write-Table (@($Plan) | ForEach-Object {
+            $vlan = '-'
+            if ([int]$_.Vlan -gt 0) { $vlan = "$($_.Vlan)" }
+            [pscustomobject]@{ '#' = $_.Number; 'New name' = $_.Target; Now = $_.Current; Status = $_.Status; Speed = $_.Speed
+                VLAN = $vlan; IPv4 = $_.IPv4; Where = $_.Location; Card = $_.Card }
         })
-    Write-Table $rows
 }
 
 # Way 1. Returns 0 (all answered), 1 (no valid answer) or 2 (cancelled).
 function Invoke-Wizard {
-    param($Cfg, [object[]]$Rows, [hashtable]$Protected, [bool]$Running)
+    param($Cfg, [object[]]$Rows, [hashtable]$Protected, [bool]$Running, [object[]]$Ports)
     Write-Section 'QUESTIONS'
     Write-Line 'INFO' 'Enter keeps the value in [brackets]. Where there is none, Enter cancels; nothing is changed then.'
     $result = {
@@ -591,11 +632,22 @@ function Invoke-Wizard {
         $askAdapters = ($Cfg.Given -notcontains 'NetAdapterName')
         for ($try = 1; $try -le 3; $try++) {
             if ($askAdapters) {
-                Write-Line 'ASK' 'The network card(s) of this server (the network on the chosen card drops for a few seconds):'
-                Show-Adapters
-                $c = & $result (Request-Setting $Cfg 'NetAdapterName' -Force); if ($c) { return $c }
+                Write-Line 'ASK' "Mark the port(s) for the switch, at most $($script:MaxSwitchPorts) (two make a teamed switch). The network on them drops for a few seconds:"
+                Show-Ports $Ports
+                $pick = Select-Ports -Plan $Ports -Max $script:MaxSwitchPorts
+                if ($pick.Cancelled) { return 2 }
+                if (-not $pick.Shown) {
+                    Write-Line 'FAIL' 'The ports are marked in a window or a console check list, never typed, and neither can be shown here (a remote session or no console). Run the script in the server''s own Windows PowerShell window (at the server or from the iDRAC virtual console), or give NetAdapterName in a JSON file.'
+                    return 1
+                }
+                $Cfg.NetAdapterName = @($pick.Picked)
             }
-            $why = Get-AdapterProblem -Names $Cfg.NetAdapterName
+            $sel = Resolve-PortSelection -Tokens $Cfg.NetAdapterName -Plan $Ports -Map @(Read-PortNameMap)
+            $why = $sel.Error
+            if (-not $why) {
+                $Cfg.NetAdapterName = $sel.Targets
+                $why = Get-AdapterProblem -Names $Cfg.NetAdapterName -Plan $Ports -SwitchName $Cfg.SwitchName
+            }
             if (-not $why) { break }
             Write-Line 'WARN' $why
             if (-not $askAdapters -or $try -eq 3) { return 1 }
@@ -606,7 +658,12 @@ function Invoke-Wizard {
     $vmExists = $Running -and [bool](Get-VM -Name $Cfg.VMName -ErrorAction SilentlyContinue)
     if ($vmExists) { Write-Line 'INFO' "The VM $($Cfg.VMName) exists: it is kept as it is." }
     else {
-        foreach ($k in 'CpuCount', 'MemoryGB', 'DiskGB', 'GuestOS') { $c = & $result (Request-Setting $Cfg $k); if ($c) { return $c } }
+        # The ports' driver VLAN tagged the VMs' traffic too: it is the default for the VM's card.
+        if ($Cfg.Given -notcontains 'VMVlanId' -and [int]$Cfg.VMVlanId -eq 0) {
+            $hv = Get-HostVlan -Cfg $Cfg -Plan $Ports
+            if ($hv -gt 0) { $Cfg.VMVlanId = $hv }
+        }
+        foreach ($k in 'CpuCount', 'MemoryGB', 'DiskGB', 'GuestOS', 'VMVlanId') { $c = & $result (Request-Setting $Cfg $k); if ($c) { return $c } }
         $max = Get-MaxConfigVersion -Running $Running
         for ($try = 1; $try -le 3; $try++) {
             $c = & $result (Request-Setting $Cfg 'TargetVersion' -Force:($try -gt 1)); if ($c) { return $c }
@@ -811,7 +868,7 @@ function Get-HyperVRoleState {
     if ($state -eq 'InstallPending') { return 'RestartPending' }
     if ($state -ne 'Installed') { return 'Available' }
     if (-not (Get-CimInstance -ClassName Win32_ComputerSystem).HypervisorPresent) { return 'RestartPending' }
-    if (-not (Get-Command -Name Get-VMHost -ErrorAction SilentlyContinue)) { return 'NoModule' }
+    if (@(Get-MissingModules -Required ([ordered]@{ 'Hyper-V' = $script:HyperVCommands })).Count -gt 0) { return 'NoModule' }
     return 'Running'
 }
 
@@ -900,33 +957,479 @@ function Get-SwitchState {
     return 'ready'
 }
 
-function Get-AdapterProblem {
-    param([string[]]$Names)
-    if (@($Names).Count -eq 0) { return 'no network card was given' }
-    $physical = @(Get-NetAdapter -Physical -ErrorAction SilentlyContinue)
-    $bound = @()
+function Get-ObjProp {
+    param($Obj, [string[]]$Names)
+    foreach ($n in $Names) {
+        if ($Obj -and $Obj.PSObject.Properties[$n] -and "$($Obj.$n)" -ne '') { return $Obj.$n }
+    }
+    return $null
+}
+
+# The VLAN ID set in a port's driver, with the advanced property that holds it: @{ Vlan; Keyword }.
+# Drivers call it VlanID, VLanID or *VlanID; some only show it by the display name "VLAN ID".
+function Get-PortVlanInfo {
+    param([string]$Name)
+    $props = @(Get-NetAdapterAdvancedProperty -Name $Name -ErrorAction SilentlyContinue | Where-Object {
+            "$($_.RegistryKeyword)" -match '^\*?VLanID$' -or "$($_.DisplayName)" -match '^VLAN ?ID$|^VLAN Identifier$' })
+    foreach ($p in $props) {
+        $v = @(@($p.RegistryValue) | Where-Object { "$_" -match '^\d+$' } | ForEach-Object { [int]"$_" })
+        if ($v.Count -gt 0) { return @{ Vlan = $v[0]; Keyword = "$($p.RegistryKeyword)" } }
+    }
+    return @{ Vlan = 0; Keyword = 'VlanID' }
+}
+
+# A real address of the host: not the self-assigned 169.254.x.x a DHCP port gets when no DHCP server
+# answers (common on ports meant for VM traffic only), and not a Duplicate or Invalid one. A fixed
+# address that is still Tentative (just after boot) counts.
+function Test-RealAddress {
+    param($Address)
+    if ("$($Address.IPAddress)" -like '169.254.*') { return $false }
+    return ("$($Address.AddressState)" -notin @('Duplicate', 'Invalid'))
+}
+
+# Every physical port of the server with the name it gets. A port already named PortN keeps that
+# name, so the numbers stay the same from run to run; the others get the free numbers in hardware
+# order (PCI segment, bus, device, function; ports without full PCI data after them, by MAC).
+# The iDRAC USB card (Remote NDIS) and other USB cards are left out.
+function Get-PortPlan {
+    $nics = @(Get-NetAdapter -Physical -ErrorAction SilentlyContinue | Where-Object {
+            "$($_.PnPDeviceID)" -notlike 'USB\*' -and "$($_.InterfaceDescription)" -notmatch 'Remote NDIS|USB' })
+    $hw = @{}
+    foreach ($h in @(Get-NetAdapterHardwareInfo -ErrorAction SilentlyContinue)) { $hw["$($h.InterfaceDescription)"] = $h }
+    $bound = @{}
     if (Get-Command -Name Get-VMSwitch -ErrorAction SilentlyContinue) {
         foreach ($sw in @(Get-VMSwitch -ErrorAction SilentlyContinue)) {
-            $bound += @(@($sw.NetAdapterInterfaceDescriptions) + @($sw.NetAdapterInterfaceDescription) | Where-Object { $_ })
+            foreach ($d in @(@($sw.NetAdapterInterfaceDescriptions) + @($sw.NetAdapterInterfaceDescription) | Where-Object { $_ })) { $bound["$d"] = "$($sw.Name)" }
         }
     }
-    foreach ($name in $Names) {
-        $nic = $physical | Where-Object { $_.Name -eq $name } | Select-Object -First 1
-        if (-not $nic) { return "'$name' is not a physical network card of this server" }
-        if ($bound -contains $nic.InterfaceDescription) { return "'$name' is already used by another virtual switch" }
-        $vlan = @(Get-NetAdapterAdvancedProperty -Name $name -RegistryKeyword 'VlanID' -ErrorAction SilentlyContinue | ForEach-Object { @($_.RegistryValue) } | Where-Object { "$_" -match '^[1-9]\d*$' })
-        if ($vlan.Count -gt 0) {
-            return "'$name' has VLAN ID $($vlan[0]) set in its driver. The switch does not carry it over, so this server would lose its network on that card. From the iDRAC console (the network on that card stops until the switch carries the VLAN), set the VLAN ID of the card to 0 (Device Manager > card > Advanced > VLAN ID), run again, then set it on the host: Set-VMNetworkAdapterVlan -ManagementOS -Access -VlanId $($vlan[0])"
+    $team = @{}
+    if (Get-Command -Name Get-NetLbfoTeamMember -ErrorAction SilentlyContinue) {
+        foreach ($m in @(Get-NetLbfoTeamMember -ErrorAction SilentlyContinue)) { $team["$($m.InterfaceDescription)"] = "$($m.Team)" }
+    }
+    $rows = @(foreach ($n in $nics) {
+            $h = $hw["$($n.InterfaceDescription)"]
+            $key = 'zzzzz-' + "$($n.MacAddress)"
+            $loc = ''
+            if ($h) {
+                $f = @((Get-ObjProp $h @('SegmentNumber', 'Segment')), (Get-ObjProp $h @('BusNumber', 'Bus')),
+                    (Get-ObjProp $h @('DeviceNumber', 'Device')), (Get-ObjProp $h @('FunctionNumber', 'Function')))
+                if (@($f | Where-Object { $null -eq $_ }).Count -eq 0) {
+                    $key = '{0:D5}-{1:D5}-{2:D5}-{3:D5}' -f [int]$f[0], [int]$f[1], [int]$f[2], [int]$f[3]
+                    $loc = 'PCI {0}:{1}:{2}' -f $f[1], $f[2], $f[3]
+                }
+            }
+            $ips = @(Get-NetIPAddress -InterfaceIndex $n.ifIndex -AddressFamily IPv4 -ErrorAction SilentlyContinue | Where-Object { Test-RealAddress $_ } | ForEach-Object { "$($_.IPAddress)" })
+            $vi = Get-PortVlanInfo "$($n.Name)"
+            [pscustomobject]@{
+                Key = $key; Number = 0; Target = ''; Current = "$($n.Name)"; Old = ''; Card = "$($n.InterfaceDescription)"
+                Mac = "$($n.MacAddress)"; IfIndex = [int]$n.ifIndex; Status = "$($n.Status)"; Speed = "$($n.LinkSpeed)"
+                Location = $loc; IPv4 = ($ips -join ', '); Vlan = [int]$vi.Vlan; VlanKeyword = $vi.Keyword
+                Bound = "$($bound["$($n.InterfaceDescription)"])"; Team = "$($team["$($n.InterfaceDescription)"])"
+            }
+        })
+    $taken = @{}
+    foreach ($r in $rows) {
+        if ($r.Current -match '^Port([1-9]\d*)$') {
+            $num = [int]$Matches[1]
+            if (-not $taken.ContainsKey($num)) { $taken[$num] = $true; $r.Number = $num; $r.Target = $r.Current }
         }
+    }
+    $next = 1
+    foreach ($r in @($rows | Where-Object { $_.Number -eq 0 } | Sort-Object Key)) {
+        while ($taken.ContainsKey($next)) { $next++ }
+        $taken[$next] = $true; $r.Number = $next; $r.Target = 'Port{0}' -f $next
+    }
+    return @($rows | Sort-Object Number)
+}
+
+# A port name held by an adapter that is not a port (a virtual card, a USB card, or a card that is
+# no longer present): that port keeps its present name. Returns the warnings.
+function Set-PortRenameHolds {
+    param([object[]]$Plan)
+    $warn = @()
+    $cards = @($Plan | ForEach-Object { $_.Card })
+    $others = @(Get-NetAdapter -IncludeHidden -ErrorAction SilentlyContinue | Where-Object { $cards -notcontains "$($_.InterfaceDescription)" })
+    foreach ($r in @($Plan | Where-Object { $_.Current -ne $_.Target })) {
+        $holder = @($others | Where-Object { "$($_.Name)" -eq $r.Target }) | Select-Object -First 1
+        if ($holder) {
+            $warn += "$($r.Current) keeps its name: '$($r.Target)' is held by '$($holder.InterfaceDescription)' (not a port, or no longer present; Device Manager > View > Show hidden devices frees the name)"
+            $r.Target = $r.Current
+        }
+    }
+    return $warn
+}
+
+function Get-PortMapPath {
+    $dir = $PSScriptRoot
+    if (-not $dir) { $dir = [System.IO.Path]::GetTempPath() }
+    return (Join-Path $dir 'HyperV-Node.port-names.json')
+}
+
+# The old and new names of the renamed ports (Old, New, Mac, Card, At), kept next to the script.
+function Read-PortNameMap {
+    $path = Get-PortMapPath
+    if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { return @() }
+    # The inner parentheses unroll the array: Windows PowerShell 5.1's ConvertFrom-Json hands a JSON array on as one object.
+    try { return @((Get-Content -LiteralPath $path -Raw -Encoding UTF8 -ErrorAction Stop | ConvertFrom-Json)) } catch { return @() }
+}
+
+function Save-PortNameMap {
+    param([object[]]$Rows)
+    $map = @(Read-PortNameMap)
+    foreach ($r in @($Rows | Where-Object { $_.Old -and $_.Old -notlike 'HVTmp-*' -and $_.Target -notlike 'HVTmp-*' -and $_.Current -eq $_.Target -and $_.Old -ne $_.Target })) {
+        $map = @($map | Where-Object { "$($_.Mac)" -ne $r.Mac }) + @([pscustomobject]@{ Old = $r.Old; New = $r.Target; Mac = $r.Mac; Card = $r.Card; At = (Get-Date).ToString('yyyy-MM-dd HH:mm:ss') })
+    }
+    $path = Get-PortMapPath
+    try {
+        ConvertTo-Json -InputObject @($map) -Depth 3 | Set-Content -LiteralPath $path -Encoding UTF8 -ErrorAction Stop
+        Write-Line 'INFO' "Old and new port names are kept in $path"
+    }
+    catch { Write-Line 'WARN' "The old and new port names could not be saved in $path ($($_.Exception.Message))." }
+}
+
+# Renames in two passes through a temporary name, so that two ports can swap names. A port that
+# cannot be renamed keeps (or gets back) its old name with a warning; nothing else is stopped.
+function Rename-Ports {
+    param([object[]]$Plan)
+    $warn = @()
+    $todo = @($Plan | Where-Object { $_.Current -ne $_.Target })
+    foreach ($r in $todo) { $r.Old = $r.Current }
+    foreach ($r in $todo) {
+        $tmp = 'HVTmp-' + $r.Number
+        if ($r.Current -eq $tmp) { continue }
+        try { Rename-NetAdapter -Name $r.Current -NewName $tmp -ErrorAction Stop; $r.Current = $tmp }
+        catch { $warn += "$($r.Current) keeps its name ($($_.Exception.Message))"; $r.Target = $r.Current }
+    }
+    foreach ($r in @($todo | Where-Object { $_.Current -ne $_.Target })) {
+        try { Rename-NetAdapter -Name $r.Current -NewName $r.Target -ErrorAction Stop; $r.Current = $r.Target }
+        catch {
+            $why = $_.Exception.Message
+            if ($r.Old -notlike 'HVTmp-*') {
+                try { Rename-NetAdapter -Name $r.Current -NewName $r.Old -ErrorAction Stop; $r.Current = $r.Old } catch { $null = $_ }
+            }
+            $warn += "$($r.Old) could not be named $($r.Target) ($why); it is named $($r.Current)"
+            $r.Target = $r.Current
+        }
+    }
+    Save-PortNameMap -Rows $todo
+    return $warn
+}
+
+# Ports given by number (1, 2 ...) or by name -> their port names. A name is looked up as the new
+# name first, then as the present name, then as an old name of a renamed port (by its MAC).
+function Resolve-PortSelection {
+    param([string[]]$Tokens, [object[]]$Plan, [object[]]$Map)
+    $targets = @()
+    foreach ($t in @($Tokens)) {
+        if ("$t" -match '^\d+$') { $row = @($Plan | Where-Object { $_.Number -eq [int]"$t" }) | Select-Object -First 1 }
+        else {
+            $row = @($Plan | Where-Object { $_.Target -eq "$t" }) | Select-Object -First 1
+            if (-not $row) { $row = @($Plan | Where-Object { $_.Current -eq "$t" }) | Select-Object -First 1 }
+            if (-not $row) {
+                $was = @($Map | Where-Object { "$($_.Old)" -eq "$t" }) | Select-Object -First 1
+                if ($was) { $row = @($Plan | Where-Object { $_.Mac -eq "$($was.Mac)" }) | Select-Object -First 1 }
+            }
+        }
+        if (-not $row) { return @{ Targets = @(); Error = ("'{0}' is not a port of this server: choose numbers from the PORTS list" -f $t) } }
+        if ($targets -notcontains $row.Target) { $targets += $row.Target }
+    }
+    if ($targets.Count -gt $script:MaxSwitchPorts) { return @{ Targets = @(); Error = "at most $($script:MaxSwitchPorts) ports (a team of two), not $($targets.Count)" } }
+    return @{ Targets = $targets; Error = '' }
+}
+
+function Format-PortLine {
+    param($Row)
+    $vlan = 'no VLAN'
+    if ([int]$Row.Vlan -gt 0) { $vlan = "VLAN $($Row.Vlan)" }
+    $ip = '-'
+    if ($Row.IPv4) { $ip = $Row.IPv4 }
+    return ('{0,-6} now {1,-20} {2,-12} {3,-9} {4,-9} {5,-15} {6}' -f $Row.Target, $Row.Current, $Row.Status, $Row.Speed, $vlan, $ip, $Row.Card)
+}
+
+# Way 1 picks the ports by marking them, never by typing: a window with check boxes when the server
+# has a desktop, a check list in the console otherwise. Returns @{ Picked; Cancelled; Shown }.
+function Select-Ports {
+    param([object[]]$Plan, [int]$Max)
+    $r = Show-PortDialog -Plan $Plan -Max $Max
+    if ($r.Shown) { return $r }
+    return (Show-PortCheckList -Plan $Plan -Max $Max)
+}
+
+function Show-PortDialog {
+    param([object[]]$Plan, [int]$Max)
+    $none = @{ Picked = @(); Cancelled = $false; Shown = $false }
+    if (-not (Test-DesktopDialog)) { return $none }
+    try {
+        Add-Type -AssemblyName System.Windows.Forms, System.Drawing -ErrorAction Stop
+        $form = New-Object System.Windows.Forms.Form
+        $form.Text = 'Ports for the virtual switch'
+        $form.StartPosition = 'CenterScreen'; $form.TopMost = $true; $form.FormBorderStyle = 'FixedDialog'
+        $form.MaximizeBox = $false; $form.MinimizeBox = $false; $form.ClientSize = New-Object System.Drawing.Size(900, 320)
+        $label = New-Object System.Windows.Forms.Label
+        $label.Text = "Mark 1 or $Max ports for the switch (two make a teamed switch). The network on them drops for a few seconds."
+        $label.SetBounds(12, 10, 876, 22)
+        $list = New-Object System.Windows.Forms.CheckedListBox
+        $list.CheckOnClick = $true; $list.SetBounds(12, 38, 876, 226)
+        $list.Font = New-Object System.Drawing.Font('Consolas', 10)
+        foreach ($r in $Plan) { $null = $list.Items.Add((Format-PortLine $r)) }
+        $ok = New-Object System.Windows.Forms.Button
+        $ok.Text = 'OK'; $ok.SetBounds(706, 278, 85, 30); $ok.Enabled = $false; $ok.DialogResult = [System.Windows.Forms.DialogResult]::OK
+        $cancel = New-Object System.Windows.Forms.Button
+        $cancel.Text = 'Cancel'; $cancel.SetBounds(803, 278, 85, 30); $cancel.DialogResult = [System.Windows.Forms.DialogResult]::Cancel
+        $list.Add_ItemCheck({
+                param($src, $e)
+                $count = $src.CheckedItems.Count
+                if ($e.NewValue -eq [System.Windows.Forms.CheckState]::Checked) { $count++ } else { $count-- }
+                if ($count -gt $Max) { $e.NewValue = $e.CurrentValue; $count = $src.CheckedItems.Count }
+                $ok.Enabled = ($count -ge 1 -and $count -le $Max)
+            }.GetNewClosure())
+        $form.Controls.AddRange(@($label, $list, $ok, $cancel))
+        $form.AcceptButton = $ok; $form.CancelButton = $cancel
+        try {
+            if ($form.ShowDialog() -ne [System.Windows.Forms.DialogResult]::OK) { return @{ Picked = @(); Cancelled = $true; Shown = $true } }
+            $picked = @($list.CheckedIndices | ForEach-Object { $Plan[[int]$_].Target })
+            return @{ Picked = $picked; Cancelled = $false; Shown = $true }
+        }
+        finally { $form.Dispose() }
+    }
+    catch {
+        Write-Line 'INFO' 'No window could be shown; the console list is used instead.'
+        return $none
+    }
+}
+
+function Test-CanReadKey {
+    try { $null = [Console]::KeyAvailable; return $true } catch { return $false }
+}
+
+function Read-Key {
+    return [Console]::ReadKey($true)
+}
+
+# The key that marks port number N: 1-9, then a-z.
+function Get-PortKey {
+    param([int]$Number)
+    if ($Number -le 9) { return "$Number" }
+    return [string][char](96 + $Number - 9)
+}
+
+function Show-PortCheckList {
+    param([object[]]$Plan, [int]$Max)
+    if (@($Plan | Where-Object { $_.Number -gt 35 }).Count -gt 0 -or -not (Test-CanReadKey)) { return @{ Picked = @(); Cancelled = $false; Shown = $false } }
+    $marked = New-Object System.Collections.ArrayList
+    while ($true) {
+        foreach ($r in $Plan) {
+            $box = '[ ]'
+            if ($marked -contains $r.Number) { $box = '[x]' }
+            Write-Host ('  {0} {1}  {2}' -f $box, (Get-PortKey $r.Number), (Format-PortLine $r))
+        }
+        Write-Host "  Press a port's key to mark or unmark it (at most $Max), Enter to take the marked ports, Esc to cancel."
+        $k = Read-Key
+        if ("$($k.Key)" -eq 'Escape') { return @{ Picked = @(); Cancelled = $true; Shown = $true } }
+        if ("$($k.Key)" -eq 'Enter') {
+            if ($marked.Count -ge 1) { return @{ Picked = @($Plan | Where-Object { $marked -contains $_.Number } | ForEach-Object { $_.Target }); Cancelled = $false; Shown = $true } }
+            Write-Line 'WARN' 'Mark at least one port.'
+            continue
+        }
+        $hit = @($Plan | Where-Object { (Get-PortKey $_.Number) -eq "$($k.KeyChar)".ToLower() }) | Select-Object -First 1
+        $d = 0
+        if ($hit) { $d = [int]$hit.Number }
+        if ($d -gt 0) {
+            if ($marked -contains $d) { $marked.Remove($d) }
+            elseif ($marked.Count -ge $Max) { Write-Line 'WARN' "At most $Max ports: unmark one first." }
+            else { $null = $marked.Add($d) }
+        }
+    }
+}
+
+function Get-ChosenPorts {
+    param($Cfg, [object[]]$Plan)
+    return @($Plan | Where-Object { @($Cfg.NetAdapterName) -contains $_.Target })
+}
+
+function Get-AdapterProblem {
+    param([string[]]$Names, [object[]]$Plan, [string]$SwitchName)
+    if (@($Names).Count -eq 0) { return 'no port was given' }
+    if (@($Names).Count -gt $script:MaxSwitchPorts) { return "at most $($script:MaxSwitchPorts) ports (a team of two)" }
+    $rows = @()
+    foreach ($name in $Names) {
+        $row = @($Plan | Where-Object { $_.Target -eq $name }) | Select-Object -First 1
+        if (-not $row) { return "'$name' is not a port of this server" }
+        if ($row.Bound -and $row.Bound -ne $SwitchName) { return "$name is already used by the virtual switch '$($row.Bound)'" }
+        if ($row.Team) { return "$name is a member of the NIC team '$($row.Team)': remove that team first (Remove-NetLbfoTeam); the switch makes its own team" }
+        $rows += $row
+    }
+    if (@($rows | ForEach-Object { [int]$_.Vlan } | Sort-Object -Unique).Count -gt 1) {
+        return ('the chosen ports carry different VLAN IDs in their drivers (' + (($rows | ForEach-Object { "$($_.Target): $($_.Vlan)" }) -join ', ') + '): set them the same first')
+    }
+    if (@($rows | Where-Object { $_.IPv4 }).Count -gt 1) {
+        return ('both chosen ports carry an address (' + (($rows | ForEach-Object { "$($_.Target): $($_.IPv4)" }) -join ', ') + '); the switch keeps only one: remove the address from one port first')
     }
     return ''
 }
 
-function New-NodeSwitch {
+# The VLAN ID of the chosen ports' drivers (all the same, see Get-AdapterProblem), or 0.
+function Get-HostVlan {
+    param($Cfg, [object[]]$Plan)
+    $v = @(Get-ChosenPorts -Cfg $Cfg -Plan $Plan | ForEach-Object { [int]$_.Vlan } | Sort-Object -Descending)
+    if ($v.Count -gt 0) { return $v[0] }
+    return 0
+}
+
+function Test-RemoteSession {
+    return ([bool](Get-Variable -Name PSSenderInfo -ErrorAction SilentlyContinue) -or "$env:SESSIONNAME" -like 'RDP-Tcp*')
+}
+
+# The default gateway on the given cards (by interface index), or ''.
+function Get-PortGateway {
+    param([int[]]$Index)
+    $r = @(Get-NetRoute -DestinationPrefix '0.0.0.0/0' -ErrorAction SilentlyContinue | Where-Object { @($Index) -contains [int]$_.InterfaceIndex } | Sort-Object RouteMetric) | Select-Object -First 1
+    if ($r -and "$($r.NextHop)" -and "$($r.NextHop)" -ne '0.0.0.0') { return "$($r.NextHop)" }
+    return ''
+}
+
+function Test-Gateway {
+    param([string]$Address)
+    if (-not $Address) { return $false }
+    return [bool](Test-Connection -ComputerName $Address -Count 2 -Quiet -ErrorAction SilentlyContinue)
+}
+
+# The interface index of the host's card(s) on the switch ("vEthernet (<switch>)", or "... 2").
+function Get-HostCardIndex {
     param($Cfg)
-    $p = @{ Name = $Cfg.SwitchName; NetAdapterName = $Cfg.NetAdapterName; AllowManagementOS = $true }
-    if (@($Cfg.NetAdapterName).Count -gt 1) { $p['EnableEmbeddedTeaming'] = $true }
-    $null = New-VMSwitch @p
+    return @(Get-NetAdapter -ErrorAction SilentlyContinue | Where-Object { "$($_.Name)" -like "vEthernet ($($Cfg.SwitchName))*" } | ForEach-Object { [int]$_.ifIndex })
+}
+
+# Waits up to 120 s (a switch port may hold the link for 30 to 50 s after the card restarts) for
+# every address of the host on its card and for the gateway (when it answered before).
+function Wait-HostNetwork {
+    param($Cfg, [string[]]$Ips, [string]$Gateway)
+    for ($i = 0; $i -lt 24; $i++) {
+        $now = @(Get-HostCardIndex $Cfg | ForEach-Object { Get-NetIPAddress -InterfaceIndex $_ -AddressFamily IPv4 -ErrorAction SilentlyContinue } | ForEach-Object { "$($_.IPAddress)" })
+        $ipOk = (@($Ips | Where-Object { $now -notcontains $_ }).Count -eq 0)
+        if ($ipOk -and (-not $Gateway -or (Test-Gateway $Gateway))) { return '' }
+        Start-Sleep -Seconds 5
+    }
+    if ($Gateway) { return "the gateway $Gateway does not answer through the switch after 120 s" }
+    return "the host's address ($($Ips -join ', ')) is not on its card on the switch after 120 s"
+}
+
+# The VLAN move: the host's card on the switch gets the VLAN, then the ports' driver VLAN goes to 0.
+# Also finishes a move that an earlier run left half done.
+function Complete-SwitchVlan {
+    param($Cfg, [object[]]$Rows, [int]$Vlan, [bool]$HostCard)
+    if ($Vlan -le 0) { return }
+    if ($HostCard) { $null = Set-VMNetworkAdapterVlan -ManagementOS -VMNetworkAdapterName $Cfg.SwitchName -Access -VlanId $Vlan -ErrorAction Stop }
+    foreach ($r in $Rows) {
+        if ((Get-PortVlanInfo $r.Current).Vlan -gt 0) { $null = Set-NetAdapterAdvancedProperty -Name $r.Current -RegistryKeyword $r.VlanKeyword -RegistryValue 0 -ErrorAction Stop }
+    }
+    $to = 'the VMs only (no host card on this switch)'
+    if ($HostCard) { $to = "the host's virtual card on '$($Cfg.SwitchName)'" }
+    Write-Line 'INFO' "VLAN $Vlan moved from the drivers of $(@($Rows | ForEach-Object { $_.Current }) -join ', ') to $to."
+}
+
+# The IPv4 settings of the ports that carry the host's address: addresses, gateway, DNS, DHCP.
+function Save-PortIpConfig {
+    param([object[]]$Rows)
+    return @(foreach ($r in @($Rows | Where-Object { $_.IPv4 })) {
+            $ix = [int]$r.IfIndex
+            $dhcp = ("$((Get-NetIPInterface -InterfaceIndex $ix -AddressFamily IPv4 -ErrorAction SilentlyContinue).Dhcp)" -eq 'Enabled')
+            [pscustomobject]@{
+                Name = $r.Current; IfIndex = $ix; Dhcp = $dhcp
+                Addresses = @(Get-NetIPAddress -InterfaceIndex $ix -AddressFamily IPv4 -ErrorAction SilentlyContinue | Where-Object { Test-RealAddress $_ } | ForEach-Object { [pscustomobject]@{ Ip = "$($_.IPAddress)"; Prefix = [int]$_.PrefixLength } })
+                Gateway = (Get-PortGateway -Index @($ix))
+                Dns = @((Get-DnsClientServerAddress -InterfaceIndex $ix -AddressFamily IPv4 -ErrorAction SilentlyContinue).ServerAddresses | Where-Object { $_ })
+            }
+        })
+}
+
+# Puts saved IPv4 settings back on their port where they are missing, trying for up to 30 s (TCP/IP
+# binds to the port again only some seconds after the switch is removed). Returns what is still missing.
+# Only IPv4 is saved and restored.
+function Restore-PortIpConfig {
+    param([object[]]$Saved)
+    $missing = @()
+    for ($try = 1; $try -le 6; $try++) {
+        $missing = @(Set-PortIpConfig -Saved $Saved)
+        if ($missing.Count -eq 0) { break }
+        Start-Sleep -Seconds 5
+    }
+    return $missing
+}
+
+function Set-PortIpConfig {
+    param([object[]]$Saved)
+    $missing = @()
+    foreach ($c in $Saved) {
+        if ($c.Dhcp) { Set-NetIPInterface -InterfaceIndex $c.IfIndex -AddressFamily IPv4 -Dhcp Enabled -ErrorAction SilentlyContinue }
+        else {
+            $have = @(Get-NetIPAddress -InterfaceIndex $c.IfIndex -AddressFamily IPv4 -ErrorAction SilentlyContinue | ForEach-Object { "$($_.IPAddress)" })
+            foreach ($a in $c.Addresses) {
+                if ($have -notcontains $a.Ip) { $null = New-NetIPAddress -InterfaceIndex $c.IfIndex -IPAddress $a.Ip -PrefixLength $a.Prefix -ErrorAction SilentlyContinue }
+            }
+            if ($c.Gateway -and -not (Get-PortGateway -Index @($c.IfIndex))) {
+                $null = New-NetRoute -DestinationPrefix '0.0.0.0/0' -InterfaceIndex $c.IfIndex -NextHop $c.Gateway -ErrorAction SilentlyContinue
+            }
+        }
+        # DHCP hands out its own DNS servers: they are written back only on a static port.
+        if (-not $c.Dhcp -and @($c.Dns).Count -gt 0) { Set-DnsClientServerAddress -InterfaceIndex $c.IfIndex -ServerAddresses @($c.Dns) -ErrorAction SilentlyContinue }
+        if (-not $c.Dhcp) {
+            $now = @(Get-NetIPAddress -InterfaceIndex $c.IfIndex -AddressFamily IPv4 -ErrorAction SilentlyContinue | ForEach-Object { "$($_.IPAddress)" })
+            foreach ($a in $c.Addresses) { if ($now -notcontains $a.Ip) { $missing += "$($a.Ip) on $($c.Name)" } }
+        }
+    }
+    return $missing
+}
+
+# Takes a switch whose network did not come back away again, gives the ports their VLAN back and
+# puts the saved address on its port. Returns the truth of what happened, in one sentence.
+function Undo-NodeSwitch {
+    param($Cfg, [object[]]$Rows, [int]$Vlan, [object[]]$Saved)
+    try { Remove-VMSwitch -Name $Cfg.SwitchName -Force -ErrorAction Stop }
+    catch { return "The switch could NOT be removed ($($_.Exception.Message)): from the iDRAC console run Remove-VMSwitch -Name '$($Cfg.SwitchName)' -Force." }
+    if ($Vlan -gt 0) {
+        foreach ($r in $Rows) { Set-NetAdapterAdvancedProperty -Name $r.Current -RegistryKeyword $r.VlanKeyword -RegistryValue $Vlan -ErrorAction SilentlyContinue }
+    }
+    $missing = @(Restore-PortIpConfig -Saved $Saved)
+    if ($missing.Count -gt 0) { return "The switch was removed and the ports' VLAN put back, but the address $($missing -join ', ') is NOT back: set it from the iDRAC console." }
+    return "The switch was removed, the ports' VLAN put back and the host's address restored on its port."
+}
+
+# Makes the switch. The host gets a card on it only when the chosen ports carry its address; then
+# its VLAN moves to that card and the host's address and gateway must come back within 120 s, or the
+# switch is removed again and the VLAN put back (the run stops with the reason). Returns '' or a note.
+function New-NodeSwitch {
+    param($Cfg, [object[]]$Plan)
+    # The port with the host's address goes first: Windows moves the first port's address to the host's card.
+    $rows = @(@(Get-ChosenPorts -Cfg $Cfg -Plan $Plan) | Sort-Object @{ Expression = { -not $_.IPv4 } }, Number)
+    $vlan = Get-HostVlan -Cfg $Cfg -Plan $Plan
+    $ips = @($rows | ForEach-Object { "$($_.IPv4)".Split(',') } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+    $hostCard = ($ips.Count -gt 0)
+    $saved = @(Save-PortIpConfig -Rows $rows)
+    $gw = ''
+    if ($hostCard) {
+        $gw = Get-PortGateway -Index @($rows | ForEach-Object { $_.IfIndex })
+        if ($gw -and -not (Test-Gateway $gw)) { $gw = '' }
+    }
+    $p = @{ Name = $Cfg.SwitchName; NetAdapterName = @($rows | ForEach-Object { $_.Current }); AllowManagementOS = $hostCard }
+    if ($rows.Count -gt 1) { $p['EnableEmbeddedTeaming'] = $true }
+    $null = New-VMSwitch @p -ErrorAction Stop
+    try {
+        Complete-SwitchVlan -Cfg $Cfg -Rows $rows -Vlan $vlan -HostCard $hostCard
+        if ($hostCard) {
+            $why = Wait-HostNetwork -Cfg $Cfg -Ips $ips -Gateway $gw
+            if ($why) { throw $why }
+        }
+    }
+    catch {
+        $msg = $_.Exception.Message
+        $undo = Undo-NodeSwitch -Cfg $Cfg -Rows $rows -Vlan $vlan -Saved $saved
+        $hint = ''
+        if ($vlan -gt 0) { $hint = " Check that the physical switch ports carry VLAN $vlan tagged (trunk), then run again." }
+        throw "the host's network did not come back through the switch ($msg). $undo$hint"
+    }
+    if ($hostCard -and -not $gw) { return "the host's network was checked by its address only: no default gateway answered before the switch" }
+    return ''
 }
 
 # ======================================================================== VM
@@ -987,6 +1490,7 @@ function Set-NodeVMSettings {
     $template = 'MicrosoftWindows'
     if ($Cfg.GuestOS -eq 'Linux') { $template = 'MicrosoftUEFICertificateAuthority' }
     Set-VMFirmware -VMName $Cfg.VMName -EnableSecureBoot On -SecureBootTemplate $template -FirstBootDevice $dvd
+    if ([int]$Cfg.VMVlanId -gt 0) { $null = Set-VMNetworkAdapterVlan -VMName $Cfg.VMName -Access -VlanId ([int]$Cfg.VMVlanId) }
 }
 
 # ======================================================================== readiness
@@ -1129,12 +1633,19 @@ function Get-ReadinessReport {
     else {
         $nics = @(Get-VMNetworkAdapter -VMName $Cfg.VMName)
         $names = @($nics | ForEach-Object { "$($_.SwitchName)" })
+        $vlans = @(Get-VMNetworkAdapterVlan -VMName $Cfg.VMName -ErrorAction SilentlyContinue | ForEach-Object {
+                if ("$($_.OperationMode)" -eq 'Access') { [int]$_.AccessVlanId } else { 0 } })
+        $vlanText = 'untagged'
+        if (@($vlans | Where-Object { $_ -gt 0 }).Count -gt 0) { $vlanText = 'VLAN ' + (($vlans | Sort-Object -Unique) -join ', ') }
         if ($nics.Count -eq 0) { & $add 'Switch name' 'WARN' 'the VM has no network adapter' }
         elseif (@($names | Where-Object { -not $_ }).Count -gt 0) { & $add 'Switch name' 'FAIL' 'a network adapter is not connected to a switch' }
         elseif ($Cfg.SwitchName -and @($names | Where-Object { $_ -ne $Cfg.SwitchName }).Count -gt 0) {
             & $add 'Switch name' 'FAIL' ("connected to '$($names -join "', '")', expected '$($Cfg.SwitchName)'")
         }
-        else { & $add 'Switch name' 'PASS' ("'$(($names | Select-Object -Unique) -join "', '")': the destination nodes need a switch with exactly this name") }
+        elseif ([int]$Cfg.VMVlanId -gt 0 -and @($vlans | Where-Object { $_ -ne [int]$Cfg.VMVlanId }).Count -gt 0) {
+            & $add 'Switch name' 'FAIL' ("$vlanText, expected VLAN $($Cfg.VMVlanId)")
+        }
+        else { & $add 'Switch name' 'PASS' ("'$(($names | Select-Object -Unique) -join "', '")', $($vlanText): the destination nodes need a switch with exactly this name that carries this VLAN") }
     }
 
     # 8 live migration on
@@ -1220,11 +1731,29 @@ function Write-Readiness {
 
 # ======================================================================== modes
 
+# The modules (with the missing commands) this computer lacks; empty when all are there.
+function Get-MissingModules {
+    param([System.Collections.IDictionary]$Required)
+    $missing = @()
+    foreach ($m in $Required.Keys) {
+        $gone = @($Required[$m] | Where-Object { -not (Get-Command -Name $_ -ErrorAction SilentlyContinue) })
+        if ($gone.Count -gt 0) { $missing += "$m ($($gone -join ', '))" }
+    }
+    return $missing
+}
+
 # Returns $true when the run cannot go on.
 function Get-Preflight {
     $fail = $false
     Write-Section 'SERVER'
     if (-not (Test-IsAdmin)) { Write-Line 'FAIL' 'Run PowerShell as Administrator.'; return $true }
+    $lacking = @(Get-MissingModules -Required $script:RequiredCommands)
+    if ($lacking.Count -gt 0) {
+        Write-Line 'FAIL' ('PowerShell modules missing on this computer: ' + ($lacking -join '; ') + '.')
+        Write-Line 'INFO' 'They come with Windows Server. Run the script in Windows PowerShell 5.1 (Start > Windows PowerShell > Run as administrator), on Windows Server 2022 or 2025, not on a client Windows; ServerManager exists only on Windows Server.'
+        return $true
+    }
+    Write-Line 'OK' ('PowerShell modules present: ' + (@($script:RequiredCommands.Keys) -join ', ') + " (PowerShell $($PSVersionTable.PSVersion))")
     $os = Get-CimInstance -ClassName Win32_OperatingSystem
     $cs = Get-CimInstance -ClassName Win32_ComputerSystem
     $bios = Get-CimInstance -ClassName Win32_BIOS -ErrorAction SilentlyContinue
@@ -1314,8 +1843,10 @@ function Test-VMInputs {
     if ($cs.TotalPhysicalMemory -and ([int64]$Cfg.MemoryGB * 1GB) -ge [int64]$cs.TotalPhysicalMemory) {
         $blocked += ('MemoryGB {0} is not less than the {1:N0} GB of this host' -f $Cfg.MemoryGB, ([int64]$cs.TotalPhysicalMemory / 1GB))
     }
-    Write-Line 'TODO' ('7 VM: {0}, Gen 2, version {1}, {2} vCPU, {3} GB, {4} GB disk on {5}:, processor compatibility on, Secure Boot ({6})' -f `
-            $Cfg.VMName, $Cfg.TargetVersion, $Cfg.CpuCount, $Cfg.MemoryGB, $Cfg.DiskGB, $Cfg.DriveLetter, $Cfg.GuestOS)
+    $vmVlan = 'no VLAN'
+    if ([int]$Cfg.VMVlanId -gt 0) { $vmVlan = "VLAN $($Cfg.VMVlanId)" }
+    Write-Line 'TODO' ('7 VM: {0}, Gen 2, version {1}, {2} vCPU, {3} GB, {4} GB disk on {5}:, processor compatibility on, Secure Boot ({6}), {7}' -f `
+            $Cfg.VMName, $Cfg.TargetVersion, $Cfg.CpuCount, $Cfg.MemoryGB, $Cfg.DiskGB, $Cfg.DriveLetter, $Cfg.GuestOS, $vmVlan)
     return @{ Missing = $missing; Blocked = $blocked }
 }
 
@@ -1330,14 +1861,38 @@ function Invoke-Setup {
     $role = Get-HyperVRoleState
     if ($role -eq 'NoServerManager') { Write-Line 'FAIL' 'Get-WindowsFeature is missing: this needs Windows Server.'; return 1 }
     $running = ($role -eq 'Running')
+    $ports = @(Get-PortPlan)
+    Write-Section 'PORTS'
+    Show-Ports $ports
 
     # ---------------------------------------------------------------- way 1: the questions
     if ($Cfg.Apply -and $Cfg.Source -eq 'questions') {
-        $code = Invoke-Wizard -Cfg $Cfg -Rows $rows -Protected $protected -Running $running
+        $code = Invoke-Wizard -Cfg $Cfg -Rows $rows -Protected $protected -Running $running -Ports $ports
         if ($code -eq 2) { Write-Line 'INFO' 'Cancelled. Nothing was changed.'; return 2 }
         if ($code -ne 0) { Write-Line 'FAIL' 'No valid answer. Nothing was changed.'; return 1 }
     }
 
+    $portWarn = @(Set-PortRenameHolds -Plan $ports)
+    $swExists = $false
+    if ($Cfg.SwitchName -and (Get-Command -Name Get-VMSwitch -ErrorAction SilentlyContinue)) { $swExists = ((Get-SwitchState $Cfg) -eq 'ready') }
+    if ($swExists -and $Cfg.Source -ne 'questions' -and $Cfg.Given -notcontains 'VMVlanId' -and [int]$Cfg.VMVlanId -eq 0 -and (Get-Command -Name Get-VMNetworkAdapterVlan -ErrorAction SilentlyContinue)) {
+        $hc = @(Get-VMNetworkAdapterVlan -ManagementOS -VMNetworkAdapterName $Cfg.SwitchName -ErrorAction SilentlyContinue | Where-Object { "$($_.OperationMode)" -eq 'Access' -and [int]$_.AccessVlanId -gt 0 })
+        if ($hc.Count -gt 0) {
+            $Cfg.VMVlanId = [int]$hc[0].AccessVlanId
+            Write-Line 'INFO' "VMVlanId: VLAN $($Cfg.VMVlanId) of the host's card on '$($Cfg.SwitchName)'; set VMVlanId to change it."
+        }
+    }
+    if (@($Cfg.NetAdapterName).Count -gt 0 -and -not $swExists) {
+        $sel = Resolve-PortSelection -Tokens $Cfg.NetAdapterName -Plan $ports -Map @(Read-PortNameMap)
+        if ($sel.Error) { Write-Line 'FAIL' "NetAdapterName: $($sel.Error)"; return 1 }
+        $Cfg.NetAdapterName = $sel.Targets
+        $hv = Get-HostVlan -Cfg $Cfg -Plan $ports
+        if ($hv -gt 0 -and $Cfg.Source -ne 'questions' -and $Cfg.Given -notcontains 'VMVlanId' -and [int]$Cfg.VMVlanId -eq 0) {
+            $Cfg.VMVlanId = $hv
+            Write-Line 'INFO' "VMVlanId: VLAN $hv of the ports (their driver tagged the VMs' traffic too); set VMVlanId to change it."
+        }
+    }
+    $renames = @($ports | Where-Object { $_.Current -ne $_.Target })
     $volume = Get-DataVolumeState -Cfg $Cfg -Protected $protected
     $pick = $null
     if ($volume.State -eq 'conflict') { Write-Line 'FAIL' $volume.Detail; return 1 }
@@ -1367,6 +1922,22 @@ function Invoke-Setup {
     $todo = 0
     $missing = @()
     $blocked = @()
+    if ($ports.Count -eq 0) { Write-Line 'WARN' '0 Ports: no physical network port was found' }
+    elseif ($renames.Count -eq 0) { Write-Line 'OK' ('0 Ports: ' + (($ports | ForEach-Object { $_.Target }) -join ', ')) }
+    else {
+        $todo++
+        Write-Line 'TODO' ('0 Ports: rename ' + (($renames | ForEach-Object { "'$($_.Current)' -> $($_.Target)" }) -join ', '))
+    }
+    foreach ($w in $portWarn) { Write-Line 'WARN' "0 Ports: $w" }
+    $chosen = @(Get-ChosenPorts -Cfg $Cfg -Plan $ports)
+    $hostOnPorts = (@($chosen | Where-Object { $_.IPv4 }).Count -gt 0)
+    $vlanNote = ''
+    $hostVlan = Get-HostVlan -Cfg $Cfg -Plan $ports
+    if ($hostVlan -gt 0 -and $hostOnPorts) { $vlanNote = "; the host's VLAN $hostVlan moves from the ports to its virtual card, then its address and gateway must answer" }
+    elseif ($hostVlan -gt 0) { $vlanNote = "; the ports' VLAN $hostVlan leaves their drivers (the VM card carries VLAN $($Cfg.VMVlanId))" }
+    $portText = @($chosen | ForEach-Object { $ip = ''; if ($_.IPv4) { $ip = ", $($_.IPv4)" }; "$($_.Target) ($($_.Card)$ip)" }) -join ', '
+    $remoteWhy = "this server's own network ($portText) moves to the switch: run the script from the iDRAC virtual console or at the server, not over RDP or PowerShell remoting"
+    $finishRows = @()
     if ($volume.State -eq 'ready') { Write-Line 'OK' "1 Storage: $($volume.Detail)" }
     else { $todo++; Write-Line 'TODO' ("1 Storage: ERASE disk {0} ({1}, {2}) -> GPT, NTFS 64 KB, {3}: '{4}'" -f $pick.Row.Number, $pick.Row.Name, $pick.Row.Size, $Cfg.DriveLetter, $Cfg.VolumeLabel) }
     if (@(Get-NetFirewallProfile -PolicyStore ActiveStore -ErrorAction SilentlyContinue | Where-Object { "$($_.AllowLocalFirewallRules)" -eq 'False' }).Count -gt 0) {
@@ -1388,13 +1959,14 @@ function Invoke-Setup {
         $vmNow = [bool]((Get-Command -Name Get-VM -ErrorAction SilentlyContinue) -and (Get-VM -Name $Cfg.VMName -ErrorAction SilentlyContinue))
         if (-not $Cfg.SwitchName) { $missing += 'SwitchName'; Write-Line 'ASK' '5 Switch: its name (must equal the destination)' }
         if ($swNow -eq 'ready') { Write-Line 'OK' "5 Switch: '$($Cfg.SwitchName)' (External) exists" }
-        elseif (@($Cfg.NetAdapterName).Count -eq 0) { $missing += 'NetAdapterName'; Write-Line 'ASK' '5 Switch: its network card(s)' }
+        elseif (@($Cfg.NetAdapterName).Count -eq 0) { $missing += 'NetAdapterName'; Write-Line 'ASK' '5 Switch: its port(s)' }
         else {
             # Only a WARN before Hyper-V runs: the switch is made after the restart, where the
             # same check refuses it. Refusing now would also stop the Hyper-V install.
-            $why = Get-AdapterProblem -Names $Cfg.NetAdapterName
+            $why = Get-AdapterProblem -Names $Cfg.NetAdapterName -Plan $ports -SwitchName $Cfg.SwitchName
             if ($why) { Write-Line 'WARN' "5 Switch (after the restart this stops the run): $why" }
-            elseif ($Cfg.SwitchName) { Write-Line 'INFO' ("5 Switch: '{0}' on {1}" -f $Cfg.SwitchName, ($Cfg.NetAdapterName -join ', ')) }
+            elseif ($Cfg.SwitchName) { Write-Line 'INFO' ("5 Switch: '{0}' on {1}{2}" -f $Cfg.SwitchName, $portText, $vlanNote) }
+            if ($hostOnPorts -and (Test-RemoteSession)) { Write-Line 'WARN' "5 Switch (after the restart): $remoteWhy" }
         }
         if ($vmNow) { Write-Line 'OK' "6-7 VM: $($Cfg.VMName) exists and is kept as it is" }
         else {
@@ -1405,15 +1977,35 @@ function Invoke-Setup {
     else {
         if ($hostChanges.Count -eq 0) { Write-Line 'OK' "4 Host: folders on $($Cfg.DriveLetter):, live migration, Kerberos, SMB, networks" }
         else { $todo++; foreach ($c in $hostChanges) { Write-Line 'TODO' "4 Host: $c" } }
+        $finishCard = $false
+        if ($switchState -eq 'ready') {
+            $finishRows = @($ports | Where-Object { $_.Bound -eq $Cfg.SwitchName -and [int]$_.Vlan -gt 0 })
+            $finishCard = [bool](Get-VMNetworkAdapter -ManagementOS -SwitchName $Cfg.SwitchName -ErrorAction SilentlyContinue)
+            if ($finishRows.Count -gt 0 -and $finishCard) {
+                # A host card that already carries a VLAN was set on purpose: nothing to finish.
+                $tag = @(Get-VMNetworkAdapterVlan -ManagementOS -VMNetworkAdapterName $Cfg.SwitchName -ErrorAction SilentlyContinue | Where-Object { "$($_.OperationMode)" -eq 'Access' -and [int]$_.AccessVlanId -gt 0 })
+                if ($tag.Count -gt 0) { $finishRows = @() }
+            }
+        }
         switch ($switchState) {
-            'ready' { Write-Line 'OK' "5 Switch: '$($Cfg.SwitchName)' (External)" }
+            'ready' {
+                if ($finishRows.Count -gt 0) {
+                    $todo++
+                    Write-Line 'TODO' ("5 Switch: finish the VLAN move: VLAN {0} still set in the drivers of {1}" -f $finishRows[0].Vlan, (($finishRows | ForEach-Object { $_.Current }) -join ', '))
+                    if ($finishCard -and (Test-RemoteSession)) { if ($Cfg.Apply) { $blocked += "5 Switch: $remoteWhy" } else { Write-Line 'WARN' "5 Switch: $remoteWhy" } }
+                }
+                else { Write-Line 'OK' "5 Switch: '$($Cfg.SwitchName)' (External)" }
+            }
             'wrongtype' { Write-Line 'FAIL' "5 Switch: '$($Cfg.SwitchName)' exists but is not External"; return 1 }
             'absent' {
                 $todo++
-                if (@($Cfg.NetAdapterName).Count -eq 0) { $missing += 'NetAdapterName'; Write-Line 'ASK' "5 Switch: create '$($Cfg.SwitchName)' on the card(s) still to be chosen" }
-                else { Write-Line 'TODO' ("5 Switch: create '{0}' on {1}" -f $Cfg.SwitchName, ($Cfg.NetAdapterName -join ', ')) }
+                if (@($Cfg.NetAdapterName).Count -eq 0) { $missing += 'NetAdapterName'; Write-Line 'ASK' "5 Switch: create '$($Cfg.SwitchName)' on the port(s) still to be chosen" }
+                else {
+                    Write-Line 'TODO' ("5 Switch: create '{0}' on {1}{2}" -f $Cfg.SwitchName, $portText, $vlanNote)
+                    if ($hostOnPorts -and (Test-RemoteSession)) { if ($Cfg.Apply) { $blocked += "5 Switch: $remoteWhy" } else { Write-Line 'WARN' "5 Switch: $remoteWhy" } }
+                }
             }
-            default { $todo++; $missing += 'SwitchName'; Write-Line 'ASK' '5 Switch: its name (must equal the destination) and its network card(s)' }
+            default { $todo++; $missing += 'SwitchName'; Write-Line 'ASK' '5 Switch: its name (must equal the destination) and its port(s)' }
         }
         if ($vmExists) { Write-Line 'OK' "6-7 VM: $($Cfg.VMName) exists and is kept as it is" }
         else {
@@ -1451,7 +2043,7 @@ function Invoke-Setup {
         return 10
     }
     if ($running -and $switchState -eq 'absent') {
-        $why = Get-AdapterProblem -Names $Cfg.NetAdapterName
+        $why = Get-AdapterProblem -Names $Cfg.NetAdapterName -Plan $ports -SwitchName $Cfg.SwitchName
         if ($why) { Write-Line 'FAIL' $why; return 1 }
     }
 
@@ -1459,13 +2051,21 @@ function Invoke-Setup {
     Write-Section 'CONFIRM'
     if ($pick) { Write-Line 'WARN' ("Disk {0} ({1}, {2}) will be ERASED and become {3}:" -f $pick.Row.Number, $pick.Row.Name, $pick.Row.Size, $Cfg.DriveLetter) }
     if ($role -in @('Available', 'RestartPending') -and $Cfg.RestartIfNeeded) { Write-Line 'WARN' 'Windows RESTARTS by itself at the end of this run, for Hyper-V.' }
-    if ($running -and $switchState -eq 'absent') { Write-Line 'WARN' "The network on $($Cfg.NetAdapterName -join ', ') drops for a few seconds when the switch is created." }
+    if ($renames.Count -gt 0) { Write-Line 'INFO' ("The ports are renamed: " + (($renames | ForEach-Object { "'$($_.Current)' -> $($_.Target)" }) -join ', ')) }
+    if ($running -and $switchState -eq 'absent') { Write-Line 'WARN' "The network on $($Cfg.NetAdapterName -join ', ') drops for a few seconds when the switch is created$vlanNote." }
     $answer = Read-Answer 'Type YES (in English) to make the changes of the PLAN above (anything else cancels)'
     if ("$answer".Trim() -cne 'YES') { Write-Line 'INFO' 'Cancelled. Nothing was changed.'; return 2 }
 
     # ---------------------------------------------------------------- apply
     $step = ''
     try {
+        if ($renames.Count -gt 0) {
+            $step = '0 Ports'
+            $chosenNums = @(Get-ChosenPorts -Cfg $Cfg -Plan $ports | ForEach-Object { $_.Number })
+            foreach ($w in @(Rename-Ports -Plan $ports)) { Write-Line 'WARN' "0 Ports: $w" }
+            if ($chosenNums.Count -gt 0) { $Cfg.NetAdapterName = @($ports | Where-Object { $chosenNums -contains $_.Number } | ForEach-Object { $_.Target }) }
+            Write-Line 'OK' "$step done"
+        }
         if ($pick) { $step = '1 Storage'; Initialize-DataDisk -Cfg $Cfg -Row $pick.Row; Write-Line 'OK' "$step done" }
         if ($fwMissing.Count -gt 0) { $step = '2 Firewall'; Add-FirewallRules -Rules $fwMissing; Write-Line 'OK' "$step done" }
         if ($role -in @('Available', 'NoModule')) {
@@ -1485,7 +2085,31 @@ function Invoke-Setup {
             return 0
         }
         if ($hostChanges.Count -gt 0) { $step = '4 Host'; Set-HostMigration $Cfg; Write-Line 'OK' "$step done" }
-        if ($switchState -eq 'absent') { $step = '5 Switch'; New-NodeSwitch $Cfg; Write-Line 'OK' "$step done" }
+        if ($switchState -eq 'absent') {
+            $step = '5 Switch'
+            $warn = New-NodeSwitch -Cfg $Cfg -Plan $ports
+            Write-Line 'OK' "$step done"
+            if ($warn) { Write-Line 'WARN' $warn }
+        }
+        elseif ($finishRows.Count -gt 0) {
+            $step = '5 Switch'
+            $fv = [int]$finishRows[0].Vlan
+            $gw = ''
+            if ($finishCard) {
+                $gw = Get-PortGateway -Index @(Get-HostCardIndex $Cfg)
+                if ($gw -and -not (Test-Gateway $gw)) { $gw = '' }
+            }
+            Complete-SwitchVlan -Cfg $Cfg -Rows $finishRows -Vlan $fv -HostCard $finishCard
+            if ($finishCard -and $gw) {
+                $why = Wait-HostNetwork -Cfg $Cfg -Ips @() -Gateway $gw
+                if ($why) {
+                    Set-VMNetworkAdapterVlan -ManagementOS -VMNetworkAdapterName $Cfg.SwitchName -Untagged -ErrorAction SilentlyContinue
+                    foreach ($r in $finishRows) { Set-NetAdapterAdvancedProperty -Name $r.Current -RegistryKeyword $r.VlanKeyword -RegistryValue $fv -ErrorAction SilentlyContinue }
+                    throw "finishing the VLAN move cut the host's network ($why); the VLAN was put back on the ports. Check that the physical switch ports carry VLAN $fv tagged (trunk)."
+                }
+            }
+            Write-Line 'OK' "$step done (VLAN move finished)"
+        }
         if (-not $vmExists) {
             $step = '6 ISO'; $iso = Copy-IsoToDataVolume -Cfg $Cfg -Source $Cfg.IsoPath; Write-Line 'OK' "$step done: $iso"
             $step = '7 VM'; New-NodeVM -Cfg $Cfg -Iso $iso; Write-Line 'OK' "$step done"

@@ -87,14 +87,14 @@ h2{break-after:avoid}tr{break-inside:avoid}}
 <ul>
 <li>iDRAC console access to the Dell server.</li>
 <li>One PERC virtual disk created in the PERC, empty, at least 5 TB.</li>
-<li>Windows Server installed on the C: drive.</li>
+<li>Windows Server 2022 (a plain install with the desktop) on the C: drive. Its own Windows PowerShell 5.1 is all the script needs: the first lines of every run check that the PowerShell modules it uses are there (Storage, NetAdapter, NetTCPIP, NetSecurity, NetConnection, CimCmdlets, ServerManager) and stop with a FAIL that names a missing one. The Hyper-V module comes with the Hyper-V role.</li>
 <li>Administrator rights on the server.</li>
 <li>The installation ISO for the guest OS.</li>
 <li>The exact name of the virtual switch used on the destination cluster nodes.</li>
-<li>The name of the physical network card(s) for the switch (from <code>Get-NetAdapter</code>).</li>
+<li>Which network port(s) carry the switch. The script renames every port Port1, Port2 ... in hardware order and lists them by number, so you only pick the numbers.</li>
 </ul>
 <h2 id="the-questions-shown">The questions, shown</h2>
-<p>Before you run the script, open <a href="WIZARD-MOCKUP.html">the wizard mock-up</a> in the same folder. It shows each of the 15 questions as the console asks it, with its default, when it is asked, how the answer is checked and its key in the JSON file. Type an answer to see the script's check; a drawing of this server and of the destination cluster lights up what the answer changes. Below the drawing: in which run and step each answer is used, and your answers as the JSON file of way 2. It is a mock-up: it changes nothing on any server.</p>
+<p>Before you run the script, open <a href="WIZARD-MOCKUP.html">the wizard mock-up</a> in the same folder. It shows each of the 16 questions as the console asks it, with its default, when it is asked, how the answer is checked and its key in the JSON file. Type an answer to see the script's check; a drawing of this server and of the destination cluster lights up what the answer changes. Below the drawing: in which run and step each answer is used, and your answers as the JSON file of way 2. It is a mock-up: it changes nothing on any server.</p>
 <h2 id="step-1-copy-the-folder-to-the-server">Step 1: copy the folder to the server</h2>
 <ol>
 <li>Copy the <code>HYPERV-NODE-SCRIPT</code> folder to the server, for example to <code>C:\Tools\HYPERV-NODE-SCRIPT</code>.</li>
@@ -113,8 +113,9 @@ h2{break-after:avoid}tr{break-inside:avoid}}
 </ol>
 <pre><code>.\Setup-HyperVNode.ps1</code></pre>
 <ol start="2">
+<li>Read the <strong>PORTS</strong> section: every network port with its number, the new name it gets (Port1, Port2 ... in hardware order), its present name, status, speed, VLAN ID and address. The iDRAC USB card is not listed and keeps its name.</li>
 <li>Read the <strong>DISKS</strong> section. USE = the empty PERC virtual disk the script takes by itself. CHOOSE = an empty disk on another bus, used only if you choose its number. SKIP = never used; the Reason column says why (C:, boot, offline, holds partitions, too small).</li>
-<li>Read the <strong>PLAN</strong> section: it shows the steps that would run.</li>
+<li>Read the <strong>PLAN</strong> section: it shows the steps that would run, starting with 0 Ports (the renaming).</li>
 <li>Nothing changes. Nothing is asked.</li>
 </ol>
 <h2 id="step-3-way-1-answer-the-questions">Step 3, way 1: answer the questions</h2>
@@ -134,24 +135,33 @@ h2{break-after:avoid}tr{break-inside:avoid}}
 <tr><td>4</td><td>Subnet for the live-migration traffic, e.g. 10.10.50.0/24</td><td>empty = any network</td><td>Always</td></tr>
 <tr><td>5</td><td>Live migrations at the same time</td><td>2</td><td>Always</td></tr>
 <tr><td>6</td><td>Name of the virtual switch: EXACTLY the switch name on the destination cluster nodes</td><td>none</td><td>Always</td></tr>
-<tr><td>7</td><td>Network card(s) for the switch, by Name, comma-separated (the list of cards is shown)</td><td>none</td><td>When the switch must still be created</td></tr>
+<tr><td>7</td><td>Ports for the switch: mark 1 or 2 ports (two make a teamed switch). A window with check boxes opens on a server with a desktop; without one, a check list in the console (press the port's key, 1 to 9 then a to z, to mark it; Enter takes the marked ports). Nothing is typed: where neither can be shown (a remote session), the run stops and you use a JSON file instead.</td><td>none</td><td>When the switch must still be created</td></tr>
 <tr><td>8</td><td>Name of the VM</td><td>VM01</td><td>Always</td></tr>
 <tr><td>9</td><td>Virtual processors</td><td>4</td><td>When the VM does not exist yet</td></tr>
 <tr><td>10</td><td>Memory in GB</td><td>8</td><td>When the VM does not exist yet</td></tr>
 <tr><td>11</td><td>System disk of the VM in GB</td><td>127</td><td>When the VM does not exist yet</td></tr>
 <tr><td>12</td><td>Guest OS, Windows or Linux (chooses the Secure Boot template)</td><td>Windows</td><td>When the VM does not exist yet</td></tr>
-<tr><td>13</td><td>Destination version: 9.0 = Windows Server 2019, 10.0 = 2022, 12.0 = 2025</td><td>10.0</td><td>When the VM does not exist yet</td></tr>
-<tr><td>14</td><td>The installation ISO: a file window if the server has a desktop, otherwise the full path</td><td>none</td><td>When the VM does not exist yet</td></tr>
-<tr><td>15</td><td>Restart Windows by itself after Hyper-V is installed? (y/n)</td><td>n</td><td>Before Hyper-V is installed</td></tr>
+<tr><td>13</td><td>VLAN ID for the VM network card (0 = no VLAN, untagged)</td><td>the VLAN ID of the marked ports, else 0</td><td>When the VM does not exist yet</td></tr>
+<tr><td>14</td><td>Destination version: 9.0 = Windows Server 2019, 10.0 = 2022, 12.0 = 2025</td><td>10.0</td><td>When the VM does not exist yet</td></tr>
+<tr><td>15</td><td>The installation ISO: a file window if the server has a desktop, otherwise the full path</td><td>none</td><td>When the VM does not exist yet</td></tr>
+<tr><td>16</td><td>Restart Windows by itself after Hyper-V is installed? (y/n)</td><td>n</td><td>Before Hyper-V is installed</td></tr>
 </tbody></table></div>
 <ol start="3">
 <li>Read the PLAN. Type <strong>YES</strong> (in English, also on a German Windows) to make the changes; anything else cancels.</li>
 <li>The answers are saved in <code>HyperV-Node.answers.json</code> next to the script. You can use that file later as a JSON file (way 2).</li>
 </ol>
+<h3 id="network-ports-and-vlans">Network ports and VLANs</h3>
+<ul>
+<li>Every physical port is renamed Port1, Port2 ... in hardware order (step 0 of the plan), so no name has a space. A port that already has a PortN name keeps it, so the numbers stay the same on every run. The old and new names are kept in <code>HyperV-Node.port-names.json</code> next to the script, and an old name still works in a JSON file. A port whose new name is taken by another adapter keeps its old name; the plan says so.</li>
+<li>At most 2 ports carry the switch (two make a teamed switch). Ports in an old Windows NIC team (LBFO) are refused: remove that team first. A team in which both ports carry an address is refused too: the switch keeps only one address, so remove the other first.</li>
+<li>If the marked ports carry a VLAN ID in their driver (the host's own network), the script moves it when it builds the switch: the host's virtual card on the switch gets that VLAN ID, the ports' driver VLAN goes to 0, and the script waits until the host's address is back and the default gateway answers. If they do not within 120 seconds, the script removes the switch again, puts the VLAN back on the ports, puts the saved address, gateway and DNS back on the port, and stops with a sentence that says exactly what came back (check that the physical switch ports carry that VLAN tagged). Both ports of a team must carry the same VLAN ID, otherwise the run stops before any change.</li>
+<li>The host gets a virtual card on the switch only when the marked ports carry its address (a self-assigned 169.254.x.x address does not count). The undo saves and restores the IPv4 settings only; put a static IPv6 setting back by hand if the port had one. Because the switch step moves the server's own network, it is refused over RDP or PowerShell remoting: run it from the iDRAC virtual console or at the server.</li>
+<li>Question 13 gives the VM's own network card a VLAN ID. Its default is the VLAN of the marked ports, because their driver tagged the VMs' traffic too. The destination cluster's switch must carry that VLAN; check 7 shows it.</li>
+</ul>
 <h2 id="step-3-way-2-fill-in-a-json-file">Step 3, way 2: fill in a JSON file</h2>
 <ol>
 <li>Copy <code>HyperV-Node.example.json</code> to <code>HyperV-Node.json</code>.</li>
-<li>Fill in the values. Every backslash in a path is written twice. An empty value takes the default. <code>DiskNumber</code> -1 means: the script picks the empty PERC disk itself. Save the file as UTF-8 (Notepad: Save as &gt; Encoding UTF-8).</li>
+<li>Fill in the values. Every backslash in a path is written twice. An empty value takes the default. <code>DiskNumber</code> -1 means: the script picks the empty PERC disk itself. <code>NetAdapterName</code> takes 1 or 2 port numbers from the PORTS list, e.g. <code>[1, 2]</code>. Save the file as UTF-8 (Notepad: Save as &gt; Encoding UTF-8).</li>
 </ol>
 <pre><code>{
   "DiskNumber": -1,
@@ -160,12 +170,13 @@ h2{break-after:avoid}tr{break-inside:avoid}}
   "MigrationNetwork": "",
   "MaxMigrations": 2,
   "SwitchName": "ClusterSwitch",
-  "NetAdapterName": ["Ethernet 2"],
+  "NetAdapterName": [1, 2],
   "VMName": "VM01",
   "CpuCount": 4,
   "MemoryGB": 8,
   "DiskGB": 127,
   "GuestOS": "Windows",
+  "VMVlanId": 20,
   "TargetVersion": "10.0",
   "IsoPath": "D:\\ISO\\WS2022.iso",
   "RestartIfNeeded": false
@@ -176,7 +187,7 @@ h2{break-after:avoid}tr{break-inside:avoid}}
 <pre><code>.\Setup-HyperVNode.ps1 -Apply -ConfigFile .\HyperV-Node.json</code></pre>
 <ol start="4">
 <li>A value given on the command line wins over the file.</li>
-<li>SwitchName, NetAdapterName and IsoPath have no default. If one is missing, the script stops before it changes anything, also before Hyper-V is installed.</li>
+<li>SwitchName, NetAdapterName (port numbers) and IsoPath have no default. If one is missing, the script stops before it changes anything, also before Hyper-V is installed.</li>
 </ol>
 <h2 id="step-4-restart-and-run-again">Step 4: restart and run again</h2>
 <ol>
