@@ -1,6 +1,6 @@
 # Hyper-V node setup: step by step
 
-Setup-HyperVNode.ps1 (version 1.3.0) turns the Dell server into a Hyper-V host with one VM that is ready for a shared-nothing live migration to the destination cluster. Without -Apply it changes nothing. It takes its settings in one of two ways: it asks you (way 1), or it reads a JSON file (way 2).
+Setup-HyperVNode.ps1 (version 1.3.1) turns the Dell server into a Hyper-V host with one VM that is ready for a shared-nothing live migration to the destination cluster. Without -Apply it changes nothing. It takes its settings in one of two ways: it asks you (way 1), or it reads a JSON file (way 2).
 
 ## What you need before you start
 
@@ -9,6 +9,7 @@ Setup-HyperVNode.ps1 (version 1.3.0) turns the Dell server into a Hyper-V host w
   - an existing volume, for example D:
   - free space on a disk, also on the disk of C:
   - an empty PERC virtual disk
+  - a Storage Spaces disk, for example a RAID 5 built from single drives (its volume, often E:, is listed)
 
   The script lists every place it may use and you mark one. Nothing on an existing volume is erased.
 - Windows Server 2022 (a plain install with the desktop) on the C: drive. Its own Windows PowerShell 5.1 is all the script needs.
@@ -80,7 +81,7 @@ Set-ExecutionPolicy -Scope Process Bypass
 | # | Question | Default | When asked |
 |---|----------|---------|------------|
 | 1 | Drive letter of the data volume: the place you mark gets it (asked again if the letter is taken) | V | Until the data volume exists |
-| 2 | Mark where the VMs go: one line of the STORAGE list, in a window with check boxes or a check list in the console (press its key, then Enter). Nothing is typed. | none | Until the data volume exists |
+| 2 | Mark where the VMs go: one line of the STORAGE list, in a window with check boxes or a check list in the console (press its key, then Enter). A "keep" line keeps its own drive letter; any other place gets the letter of question 1. Nothing is typed. | none | Until the data volume exists |
 | 3 | Label of the data volume | HyperV-Data | Only for a new volume (free space or an empty disk) |
 | 4 | Subnet for the live-migration traffic, e.g. 10.10.50.0/24 | empty = any network | Always |
 | 5 | Live migrations at the same time | 2 | Always |
@@ -96,7 +97,7 @@ Set-ExecutionPolicy -Scope Process Bypass
 | 15 | The installation ISO: a file window if the server has a desktop, otherwise the full path | none | When the VM does not exist yet |
 | 16 | Restart Windows by itself after Hyper-V is installed? (y/n) | n | Before Hyper-V is installed |
 
-3. Read the PLAN. Type **YES** (in English, also on a German Windows) to make the changes; anything else cancels.
+3. Read the PLAN. Type **yes** (in English, in any case: YES, Yes or yes; also on a German Windows) to make the changes; anything else cancels.
 4. The answers are saved in `HyperV-Node.answers.json` next to the script. You can use that file later as a JSON file (way 2).
 
 ### Where the VMs go
@@ -105,20 +106,22 @@ The place you mark gets the drive letter of question 1 (V: by default). Hyper-V'
 
 | Key in the STORAGE list | What it is | What the script does |
 |-------------------------|------------|----------------------|
-| D: (or Disk1Part3 when it has no letter) | An existing NTFS or ReFS volume | It only gets the drive letter. Nothing on it is erased. |
-| E: (listed as "in use, keeps the letter E:") | An existing volume that something uses by its letter: a share, a service, AD DS or SYSVOL, SQL Server, DHCP, WSUS, IIS, DFS Replication, the search index, a page file, the crash dump, a VM, or this script, its log and TEMP | It keeps its letter and the VMs go on it as it is: E: becomes the data volume, `E:\Hyper-V`. Nothing on it changes. |
+| D: (or Disk1Part3 when it has no letter) | An existing NTFS or ReFS volume | It gets the drive letter of question 1 (D: becomes V:). Nothing on it is erased. |
+| keep D: | The same volume, used as it is | It keeps its letter and the VMs go on it: D: becomes the data volume, `D:\Hyper-V`. Nothing on it changes. Every volume with a letter has this line. |
+| keep E: (listed as "in use, keeps the letter E:") | An existing volume that something uses by its letter: a share, a service, AD DS or SYSVOL, SQL Server, DHCP, WSUS, IIS, DFS Replication, the search index, a page file, the crash dump, a VM, or this script, its log and TEMP | Only the "keep" line is offered: a new letter would break those. The VMs go on it as it is. |
 | Disk0Free | The free space on a GPT disk, also on the disk of C: | A new volume (NTFS, 64 KB clusters) is made there. The other partitions stay as they are. |
 | Disk2 | A RAW disk: Windows reads no partitions on it | It is ERASED and becomes a GPT disk with one NTFS volume. Make sure no other system uses it. |
 
 - **Never listed:**
   - C:, and the Windows, boot, system, EFI, reserved, recovery and hidden partitions
-  - USB, SD, virtual, iSCSI, Fibre Channel and Storage Spaces disks
+  - USB, SD, virtual, iSCSI and Fibre Channel disks (Storage Spaces disks are listed)
   - clustered disks, offline disks (they may belong to another host) and read-only disks
   - places under 100 GB
 
+- **Why is a disk not listed?** Under the list, a line "Not listed: ..." names every disk or partition of 100 GB or more that gives no place, with the reason and what to do (for example an offline disk, with the command that brings it online).
 - **Nothing is listed?** If C: fills the whole virtual disk, shrink C: first (Disk Management: right-click C: > Shrink Volume). The freed space is then listed as free space. Or make a second virtual disk in the PERC (iDRAC: Storage > Virtual Disks).
 - **A volume that changes letter:** if you mark D: and the letter is V:, the CONFIRM step warns that D: becomes V:. The script has looked for shares, service programs, AD DS, SQL Server, DHCP, WSUS, IIS, DFS Replication, the search index, page file and crash dump settings and VMs on D: (any of them makes D: "in use"), but not for the data of other programs: change their paths to V:. If the ISO of question 15 is on D:, the script reads it from V: afterwards and changes the saved answers with it.
-- **The safety check:** the place you mark is saved with its identity (the disk's unique ID and the partition's position), so a later run finds it even when the disk numbers change, and refuses it when it is no longer the same place. If a saved key and the saved identity name different places (for example after the answers file was edited), the place is never guessed: the questions mark it again, and a settings file stops the run. Right before the change, the script checks again that the place is the one of the plan: same disk (unique ID and serial number), same partition, the same free space. If not, it stops and changes nothing. A key you write yourself in a settings file names the place by its number: read the PLAN and CONFIRM lines, which name the disk with its size and serial number, before you type YES.
+- **The safety check:** the place you mark is saved with its identity (the disk's unique ID and the partition's position), so a later run finds it even when the disk numbers change, and refuses it when it is no longer the same place. If a saved key and the saved identity name different places (for example after the answers file was edited), the place is never guessed: the questions mark it again, and a settings file stops the run. Right before the change, the script checks again that the place is the one of the plan: same disk (unique ID and serial number), same partition, the same free space. If not, it stops and changes nothing. A key you write yourself in a settings file names the place by its number: read the PLAN and CONFIRM lines, which name the disk with its size and serial number, before you type yes.
 - **Little free space:** if the place has less free space than the VM disk plus 20 GB, the plan shows a WARN.
 
 ### Network ports and VLANs
@@ -147,7 +150,7 @@ The place you mark gets the drive letter of question 1 (V: by default). Hyper-V'
 2. Copy `HyperV-Node.example.json` to `HyperV-Node.json`.
 3. Fill in the values:
    - Every backslash in a path is written twice. An empty value takes the default.
-   - `DataTarget` is the key from the STORAGE list. Left empty, the script takes the one empty PERC virtual disk by itself, or the disk given by `DiskNumber`. For a volume listed as "in use", leave `DataTarget` empty and set `DriveLetter` to its letter instead. The saved answers also hold `DataTargetId`, the identity of the marked place: leave it out of a file you write yourself.
+   - `DataTarget` is the key from the STORAGE list. Left empty, the script takes the one empty PERC virtual disk by itself, or the disk given by `DiskNumber`. For a "keep" line (a volume used as it is), leave `DataTarget` empty and set `DriveLetter` to its letter instead. The saved answers also hold `DataTargetId`, the identity of the marked place: leave it out of a file you write yourself.
    - `NetAdapterName` takes 1 or 2 port numbers from the PORTS list, e.g. `[1, 2]`.
    - `VMVlanId` left empty takes the VLAN of the marked ports; 0 means no VLAN.
    - Save the file as UTF-8 (Notepad: Save as > Encoding UTF-8).
@@ -184,7 +187,7 @@ The place you mark gets the drive letter of question 1 (V: by default). Hyper-V'
 
 ## Step 4: restart and run again
 
-1. After the Hyper-V role is installed, the script ends with exit code 10. If you answered y to question 16, it restarts Windows by itself (the CONFIRM step says so before you type YES).
+1. After the Hyper-V role is installed, the script ends with exit code 10. If you answered y to question 16, it restarts Windows by itself (the CONFIRM step says so before you type yes).
 2. Restart Windows.
 3. Run the same command again.
 4. The script offers to use the saved answers from `HyperV-Node.answers.json`.
@@ -207,7 +210,7 @@ vmconnect.exe localhost VM01
 
 ## Step 6: prepare the move
 
-1. Remove the ISO from the VM. If the VM is shut down, its disk also becomes the first boot device (while it runs, the empty DVD drive is simply skipped). The script shows what it will change and asks you to type YES:
+1. Remove the ISO from the VM. If the VM is shut down, its disk also becomes the first boot device (while it runs, the empty DVD drive is simply skipped). The script shows what it will change and asks you to type yes:
 
 ```powershell
 .\Setup-HyperVNode.ps1 -PrepareMove -Apply

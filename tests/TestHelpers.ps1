@@ -8,23 +8,25 @@ $global:HVChangingCmdlets = @(
     'Enable-NetFirewallRule', 'New-VMSwitch', 'New-VM', 'Set-VM', 'Set-VMProcessor',
     'Add-VMDvdDrive', 'Set-VMDvdDrive', 'Set-VMFirmware', 'Restart-Computer', 'Copy-IsoToDataVolume',
     'Rename-NetAdapter', 'Set-NetAdapterAdvancedProperty', 'Set-VMNetworkAdapterVlan', 'Remove-VMSwitch',
-    'New-NetIPAddress', 'New-NetRoute', 'Set-NetIPInterface', 'Set-DnsClientServerAddress')
+    'New-NetIPAddress', 'New-NetRoute', 'Set-NetIPInterface', 'Set-DnsClientServerAddress', 'Set-Partition')
 
 $global:RealJoinPath = Get-Command -Name Join-Path -CommandType Cmdlet
 $global:RealNewItem = Get-Command -Name New-Item -CommandType Cmdlet
 $global:RealGetCommand = Get-Command -Name Get-Command -CommandType Cmdlet
+$global:RealGetChildItem = Get-Command -Name Get-ChildItem -CommandType Cmdlet
 $global:RealRemoveItem = Get-Command -Name Remove-Item -CommandType Cmdlet
 $global:RealTestPath = Get-Command -Name Test-Path -CommandType Cmdlet
 
 # ---------------------------------------------------------------- stubs
 function global:Get-Disk { [CmdletBinding()] param($Number) }
-function global:Get-Partition { [CmdletBinding()] param($DriveLetter, $DiskNumber) }
-function global:Get-Volume { [CmdletBinding()] param($DriveLetter) }
+function global:Get-Partition { [CmdletBinding()] param($DriveLetter, $DiskNumber, $PartitionNumber) }
+function global:Set-Partition { [CmdletBinding(SupportsShouldProcess)] param($DiskNumber, $PartitionNumber, $NewDriveLetter) }
+function global:Get-Volume { [CmdletBinding()] param($DriveLetter, [Parameter(ValueFromPipeline = $true)]$Partition) process { } }
 function global:Set-Disk { [CmdletBinding(SupportsShouldProcess)] param([int]$Number, [bool]$IsOffline, [bool]$IsReadOnly) }
 function global:Initialize-Disk { [CmdletBinding(SupportsShouldProcess)] param([int]$Number, [string]$PartitionStyle) }
 function global:New-Partition { [CmdletBinding(SupportsShouldProcess)] param([int]$DiskNumber, [switch]$UseMaximumSize, [string]$DriveLetter) }
 function global:Format-Volume { [CmdletBinding(SupportsShouldProcess)] param([string]$DriveLetter, $Partition, [string]$FileSystem, [int]$AllocationUnitSize, [string]$NewFileSystemLabel) }
-function global:Get-CimInstance { [CmdletBinding()] param([string]$ClassName) }
+function global:Get-CimInstance { [CmdletBinding()] param([string]$ClassName, [string]$Namespace) }
 function global:Get-WindowsFeature { [CmdletBinding()] param([string]$Name) }
 function global:Install-WindowsFeature { [CmdletBinding()] param([string[]]$Name, [switch]$IncludeManagementTools) }
 function global:Get-VMHost { [CmdletBinding()] param() }
@@ -111,7 +113,7 @@ function global:New-HVDisk {
     if (-not $UniqueId) { $UniqueId = "UID-$Number" }
     return [pscustomobject]@{
         Number = $Number; IsBoot = $Boot; IsSystem = $System; BusType = $Bus; PartitionStyle = $Style
-        IsOffline = $false; IsReadOnly = $false; IsClustered = $false; Size = $Size
+        IsOffline = $false; IsReadOnly = $false; IsClustered = $false; Size = $Size; LargestFreeExtent = [int64]0; SerialNumber = ''
         FriendlyName = "DELL VD$Number"; UniqueId = $UniqueId
     }
 }
@@ -184,7 +186,7 @@ function global:New-HVWorld {
     $w.VMVlan = @([pscustomobject]@{ OperationMode = 'Untagged'; AccessVlanId = 0 })
     $w.IPs = @([pscustomobject]@{ IPAddress = '10.10.50.5'; InterfaceIndex = 5 }, [pscustomobject]@{ IPAddress = '192.168.1.10'; InterfaceIndex = 6 })
     $w.Routes = @([pscustomobject]@{ InterfaceIndex = 5; NextHop = '10.10.50.1'; RouteMetric = 10 })
-    $w.MoveIp = $false; $w.NewIpFails = 0; $w.GwBreaksOnVlan = $false; $w.Dhcp = 'Disabled'; $w.HostVlan = @([pscustomobject]@{ OperationMode = 'Untagged'; AccessVlanId = 0 }); $w.AdvProps = @{}; $w.VlanKeyword = 'VlanID'; $w.Team = @(); $w.HostCards = @(); $w.GwUp = $true; $w.GwBreaks = $false; $w.RenameFail = @()
+    $w.Dfsr = @(); $w.RegChildren = @{}; $w.Shares = @(); $w.Services = @(); $w.Reg = @{}; $w.PartVols = @{}; $w.BootLetters = @(); $w.SetPartitionArgs = ''; $w.MoveIp = $false; $w.NewIpFails = 0; $w.GwBreaksOnVlan = $false; $w.Dhcp = 'Disabled'; $w.HostVlan = @([pscustomobject]@{ OperationMode = 'Untagged'; AccessVlanId = 0 }); $w.AdvProps = @{}; $w.VlanKeyword = 'VlanID'; $w.Team = @(); $w.HostCards = @(); $w.GwUp = $true; $w.GwBreaks = $false; $w.RenameFail = @()
     $w.Profiles = @()
     $w.Versions = @('8.0', '9.0', '10.0', '11.0', '12.0')
     $w.Delegation = @{ Known = $true; Targets = @('cifs/node1.corp', 'Microsoft Virtual System Migration Service/node1.corp') }
@@ -228,6 +230,15 @@ function global:Get-HVExit { param($Out) return [int]@($Out)[-1] }
 function global:Install-HVMocks {
     # script-internal functions
     Mock Test-IsAdmin { $true }
+    Mock Get-ChildItem {
+        $a = @{}
+        if ($null -ne $Path) { $a.Path = $Path }
+        if ($null -ne $LiteralPath) { $a.LiteralPath = $LiteralPath }
+        if ($null -ne $Filter) { $a.Filter = $Filter }
+        & $global:RealGetChildItem @a
+    }
+    Mock Get-ChildItem { Add-HVCall 'Get-ChildItem'; if ($global:HVWorld.RegChildren.ContainsKey("$LiteralPath")) { foreach ($x in @($global:HVWorld.RegChildren["$LiteralPath"])) { $x } } } -ParameterFilter { "$LiteralPath" -like 'HKLM:*' }
+    Mock Get-ItemProperty { Add-HVCall 'Get-ItemProperty'; if ($global:HVWorld.Reg.ContainsKey("$LiteralPath")) { $global:HVWorld.Reg["$LiteralPath"] } }
     Mock Test-DesktopDialog { $global:HVDesktop }
     Mock Test-CanReadKey { $global:HVCanReadKey }
     Mock Test-RemoteSession { $global:HVRemote }
@@ -292,16 +303,29 @@ function global:Install-HVMocks {
         $W = $global:HVWorld
         if ($null -ne $DriveLetter) {
             $l = "$DriveLetter".ToUpper()
-            if ($W.LetterDisk.ContainsKey($l)) { [pscustomobject]@{ DriveLetter = $l; DiskNumber = [int]$W.LetterDisk[$l]; Type = 'Basic'; PartitionNumber = 1 } }
+            if ($W.LetterDisk.ContainsKey($l)) { [pscustomobject]@{ DriveLetter = $l; DiskNumber = [int]$W.LetterDisk[$l]; Type = 'Basic'; PartitionNumber = 1; IsBoot = ($W.BootLetters -contains $l); IsSystem = $false } }
         }
         elseif ($null -ne $DiskNumber) {
-            if ($W.DiskParts.ContainsKey([int]$DiskNumber)) { foreach ($p in $W.DiskParts[[int]$DiskNumber]) { $p } }
+            if ($W.DiskParts.ContainsKey([int]$DiskNumber)) {
+                foreach ($p in $W.DiskParts[[int]$DiskNumber]) { if ($null -eq $PartitionNumber -or [int]$p.PartitionNumber -eq [int]$PartitionNumber) { $p } }
+            }
         }
     }
     Mock Get-Volume {
         Add-HVCall 'Get-Volume'
+        if ($null -ne $Partition) {
+            $l = "$($Partition.DriveLetter)".ToUpper()
+            if ($l -and $global:HVWorld.Volumes.ContainsKey($l)) { $global:HVWorld.Volumes[$l] }
+            elseif ($Partition.PSObject.Properties['VolumeKey'] -and $global:HVWorld.PartVols.ContainsKey("$($Partition.VolumeKey)")) { $global:HVWorld.PartVols["$($Partition.VolumeKey)"] }
+            return
+        }
         $l = "$DriveLetter".ToUpper()
         if ($global:HVWorld.Volumes.ContainsKey($l)) { $global:HVWorld.Volumes[$l] }
+    }
+    Mock Set-Partition {
+        Add-HVCall 'Set-Partition'
+        $W = $global:HVWorld
+        $W.SetPartitionArgs = "$DiskNumber/$PartitionNumber/$NewDriveLetter"
     }
     Mock Set-Disk { Add-HVCall 'Set-Disk' }
     Mock Initialize-Disk { Add-HVCall 'Initialize-Disk' }
@@ -323,6 +347,9 @@ function global:Install-HVMocks {
             'Win32_BIOS' { [pscustomobject]@{ SerialNumber = $W.Serial } }
             'Win32_SCSIController' { [pscustomobject]@{ Name = 'PERC H740P' } }
             'Win32_Processor' { [pscustomobject]@{ VirtualizationFirmwareEnabled = $true; SecondLevelAddressTranslationExtensions = $true } }
+            'DfsrReplicatedFolderConfig' { foreach ($x in @($W.Dfsr)) { $x } }
+            'Win32_Share' { foreach ($x in @($W.Shares)) { $x } }
+            'Win32_Service' { foreach ($x in @($W.Services)) { $x } }
             'Win32_PageFileUsage' { [pscustomobject]@{ Name = $W.PageFile } }
         }
     }
@@ -500,10 +527,37 @@ function global:Hide-HVCommand {
 }
 
 function global:Enable-HVMarking {
-    param([string[]]$Keys = @('1', 'Enter'))
+    param([string[]]$Keys = @('1', 'Enter'), [switch]$NoStorage)
     $global:HVCanReadKey = $true
+    if (-not $NoStorage) { Set-HVKeys @('1', 'Enter') }   # the STORAGE list comes first in the wizard (one candidate: the RAW disk)
     Set-HVKeys $Keys
 }
 
 # Only Port1 carries a host address (two ports with an address cannot share one switch).
 function global:Set-HVOneIp { $global:HVWorld.IPs = @($global:HVWorld.IPs | Where-Object { [int]$_.InterfaceIndex -ne 6 }) }
+
+# A partition with its volume on a disk of the world (letter '' = no letter).
+function global:Add-HVPart {
+    param($W, [int]$Disk, [int]$Num, [string]$Letter = '', [int64]$Size = 500GB, [int64]$Offset = 1MB, [string]$Type = 'Basic',
+        [bool]$Boot = $false, [bool]$Sys = $false, [string]$FS = 'NTFS', [int64]$Free = 400GB, [string]$Label = 'Data')
+    $key = "$($Disk):$Num"
+    $dl = [char]0
+    if ($Letter) { $dl = [char]$Letter }
+    $part = [pscustomobject]@{ Type = $Type; PartitionNumber = $Num; DriveLetter = $dl; Offset = $Offset; Size = $Size; IsBoot = $Boot; IsSystem = $Sys; VolumeKey = $key; DiskNumber = $Disk }
+    $old = @()
+    if ($W.DiskParts.ContainsKey($Disk)) { $old = @($W.DiskParts[$Disk]) }
+    $W.DiskParts[$Disk] = $old + $part
+    $vol = [pscustomobject]@{ DriveType = 'Fixed'; Size = $Size; SizeRemaining = $Free; FileSystem = $FS; FileSystemLabel = $Label }
+    if ($Letter) { $W.Volumes[$Letter] = $vol; $W.LetterDisk[$Letter] = $Disk } else { $W.PartVols[$key] = $vol }
+    return $part
+}
+
+function global:Get-HVCands { return @(Get-StorageCandidates -Disks @(Get-Disk) -Protected (Get-ProtectedDisks -Disks @(Get-Disk))) }
+
+# Kind: volume (D: on disk 1), free (6 TB free on GPT disk 1), disk (the RAW disk 1, the default)
+function global:Set-HVStorage {
+    param([string]$Kind)
+    $W = $global:HVWorld
+    if ($Kind -eq 'volume') { $W.Disks[1].PartitionStyle = 'GPT'; $W.DiskParts[1] = @(); $null = Add-HVPart -W $W -Disk 1 -Num 2 -Letter 'D' }
+    if ($Kind -eq 'free') { $W.Disks[1].PartitionStyle = 'GPT'; $W.DiskParts[1] = @(); $W.Disks[1].LargestFreeExtent = [int64]6TB }
+}

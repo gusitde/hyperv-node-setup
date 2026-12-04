@@ -17,7 +17,7 @@
         answers are saved next to the script in HyperV-Node.answers.json; after the
         Hyper-V restart the next run offers to use them again.
       2 A JSON file: -ConfigFile <file>. Start from HyperV-Node.example.json. Nothing
-        is asked except the final YES. A setting missing from the file takes its
+        is asked except the final yes. A setting missing from the file takes its
         default; a required one missing stops the run.
       A value given on the command line wins over the file.
 
@@ -76,7 +76,7 @@
 
     -PrepareMove   after the OS is installed in the VM: removes the ISO from the VM
                    (an attached ISO stops the move with error 0xC03A0014) and, when the
-                   VM is off, puts its disk first in the boot order. Needs -Apply and YES.
+                   VM is off, puts its disk first in the boot order. Needs -Apply and yes.
     -CheckReady    read-only: 12 checks, PASS / WARN / FAIL. WARN does not block the
                    move; FAIL does.
     Both use VMName and SwitchName from -ConfigFile, or from the saved answers.
@@ -97,7 +97,7 @@
     (see the FAIL line), 2 cancelled, 3 a change failed, 10 restart, then run again.
 
 .PARAMETER Apply
-    Make the changes. Without it nothing is changed. You are asked to type YES first.
+    Make the changes. Without it nothing is changed. You are asked to type yes first (in any case: YES, Yes or yes).
 .PARAMETER CheckReady
     Only print the 12 readiness checks. Changes nothing.
 .PARAMETER PrepareMove
@@ -205,7 +205,7 @@ param(
     [string]$DestinationHost
 )
 
-$script:ScriptVersion = '1.3.0'
+$script:ScriptVersion = '1.3.1'
 
 # The settings, one row each: the wizard asks them in this order, the JSON file holds
 # the same keys, and both check a value with Test-SettingValue.
@@ -256,6 +256,10 @@ $script:Defaults = [ordered]@{
 foreach ($s in $script:Settings) { $script:Defaults[$s.Key] = $s.Default }
 $script:ModeKeys = @('Apply', 'CheckReady', 'PrepareMove', 'ConfigFile', 'MinDiskTB', 'DestinationHost')
 $script:SkipBusTypes = @('USB', 'SD', 'MMC', 'Virtual', 'File Backed Virtual', 'iSCSI', 'Fibre Channel', 'Spaces')
+# The STORAGE list also takes Storage Spaces virtual disks (a RAID 5 built from single drives is
+# one): their volumes and free space are local places. A Spaces disk is still never picked by itself.
+$script:SkipPlaceBusTypes = @('USB', 'SD', 'MMC', 'Virtual', 'File Backed Virtual', 'iSCSI', 'Fibre Channel')
+$script:StorageWhyNot = @()
 $script:FirewallRules = @(
     @{ Name = 'HVNode-LiveMigration-TCP-6600'; Port = 6600; Display = 'Hyper-V node: live migration (TCP 6600)' },
     @{ Name = 'HVNode-SMB-TCP-445'; Port = 445; Display = 'Hyper-V node: SMB for live migration (TCP 445)' }
@@ -314,6 +318,13 @@ function Test-IsAdmin {
 
 function Test-CanAsk {
     return [Environment]::UserInteractive
+}
+
+# The word that confirms a change: yes in English, in any case, with spaces around it allowed.
+# Nothing else confirms: not y, not ja, not an empty line.
+function Test-Yes {
+    param([string]$Answer)
+    return ("$Answer".Trim() -ieq 'yes')
 }
 
 function Read-Answer {
@@ -657,9 +668,14 @@ function Invoke-Wizard {
                 }
             }
             if (-not $chosen) {
-                if ($cands.Count -eq 0) { Write-Line 'FAIL' $script:NoPlaceText; return 1 }
-                Write-Line 'ASK' "Mark where the VMs go. The place gets the drive letter $($Cfg.DriveLetter): and Hyper-V's folders (a volume in use keeps its own letter):"
+                if ($cands.Count -eq 0) {
+                    Write-StorageWhyNot -Empty $true
+                    Write-Line 'FAIL' $script:NoPlaceText
+                    return 1
+                }
+                Write-Line 'ASK' "Mark where the VMs go; Hyper-V's folders go there. A 'keep' line keeps its own drive letter; any other place gets $($Cfg.DriveLetter):."
                 Show-Storage $cands
+                Write-StorageWhyNot -Empty $false
                 $pick = Select-Storage -Rows $cands -Letter $Cfg.DriveLetter
                 if ($pick.Cancelled) { return 2 }
                 if (-not $pick.Shown) {
@@ -894,23 +910,36 @@ function Get-PartLetter {
 }
 
 # Every place the VMs can go, each with a key for the STORAGE list and DataTarget:
-#   volume  an existing NTFS or ReFS volume (D:, or Disk1Part3 without a letter): it only gets the drive
-#           letter; nothing on it is erased
-#   asis    an existing volume that something uses by its letter (a share, a service, SQL Server, the
-#           page file, this script ...): it keeps its letter, and the VMs go on it as it is
+#   volume  an existing NTFS or ReFS volume (D:, or Disk1Part3 without a letter): it gets the drive
+#           letter of the settings; nothing on it is erased
+#   asis    "keep D:": an existing volume with a letter, used as it is under that letter (then it is
+#           the data volume); the only choice for a volume that something uses by its letter (a share,
+#           a service, SQL Server, the page file, this script ...)
 #   free    the largest free space on a GPT disk (Disk0Free), also on the disk of C:: a new volume there
 #   disk    a RAW disk (Disk2): ERASED and set up whole
 # Never listed: C:, the Windows, boot, system, EFI, reserved, recovery and hidden partitions, USB/SD/
-# virtual/iSCSI/Fibre Channel/Storage Spaces disks, clustered, offline or read-only disks, and places
-# under 100 GB.
+# virtual/iSCSI/Fibre Channel disks, clustered, offline or read-only disks, and places under 100 GB.
+# Storage Spaces virtual disks are listed. Every disk or partition of 100 GB or more that gives no
+# place leaves a line in $script:StorageWhyNot that says why and how to change that.
 function Get-StorageCandidates {
     param([object[]]$Disks, [hashtable]$Protected)
     $min = $script:MinTargetBytes
     $letters = Get-ProtectedLetters
+    $script:StorageWhyNot = @()
     $rows = @()
     foreach ($d in @($Disks | Sort-Object Number)) {
         $n = [int]$d.Number
-        if ("$($d.BusType)" -in $script:SkipBusTypes -or $d.IsClustered -or $d.IsOffline -or $d.IsReadOnly) { continue }
+        $big = ([int64]$d.Size -ge $min)
+        $head = 'disk {0} {1} ({2}, {3})' -f $n, "$($d.FriendlyName)", (Format-Size $d.Size), "$($d.BusType)"
+        $skip = ''
+        if ("$($d.BusType)" -in $script:SkipPlaceBusTypes) { $skip = 'USB, SD, virtual, iSCSI and Fibre Channel disks are not used for the VMs' }
+        elseif ($d.IsClustered) { $skip = 'a disk of a failover cluster is not used' }
+        elseif ($d.IsOffline) { $skip = "it is offline. If it belongs to this server only, bring it online (Disk Management: right-click the disk > Online, or Set-Disk -Number $n -IsOffline `$false), then run again" }
+        elseif ($d.IsReadOnly) { $skip = "it is read-only. If it belongs to this server only: Set-Disk -Number $n -IsReadOnly `$false, then run again" }
+        if ($skip) {
+            if ($big) { $script:StorageWhyNot += [pscustomobject]@{ Text = "${head}: $skip."; OnlyWhenEmpty = $false } }
+            continue
+        }
         $style = "$($d.PartitionStyle)"
         $diskText = 'disk {0} {1} ({2})' -f $n, "$($d.FriendlyName)", "$($d.BusType)"
         if ($Protected.ContainsKey($n)) { $diskText += ', with Windows' }
@@ -918,8 +947,10 @@ function Get-StorageCandidates {
         $parts = @()
         if ($style -ne 'RAW') { $parts = @(Get-Partition -DiskNumber $n -ErrorAction SilentlyContinue) }
         $onlyMsr = (@($parts | Where-Object { "$($_.Type)" -ne 'Reserved' }).Count -eq 0)
+        $before = $rows.Count
+        $holdsC = $false
         if ($style -eq 'RAW') {
-            if (-not $Protected.ContainsKey($n) -and [int64]$d.Size -ge $min) {
+            if (-not $Protected.ContainsKey($n) -and $big) {
                 $rows += [pscustomobject]@{ Key = "Disk$n"; Kind = 'disk'; DiskNumber = $n; PartitionNumber = 0; Letter = ''; Offset = [int64]0
                     SizeBytes = [int64]$d.Size; FreeBytes = [int64]$d.Size; Label = ''; FileSystem = ''; Disk = $diskText; DiskUniqueId = "$($d.UniqueId)"
                     Serial = $serial; OnlyMsr = $false; Users = ''; What = 'RAW disk: ERASED and set up whole (GPT, NTFS 64 KB)' }
@@ -927,34 +958,65 @@ function Get-StorageCandidates {
             continue
         }
         foreach ($p in $parts) {
-            if ($p.IsBoot -or $p.IsSystem -or $p.IsHidden -or $p.IsShadowCopy -or $p.NoDefaultDriveLetter -or "$($p.Type)" -in @('System', 'Reserved', 'Recovery', 'Unknown')) { continue }
-            if ([int64]$p.Size -lt $min) { continue }
-            $vol = $p | Get-Volume -ErrorAction SilentlyContinue | Select-Object -First 1
-            if (-not $vol -or "$($vol.FileSystem)" -notin @('NTFS', 'ReFS')) { continue }
             $letter = Get-PartLetter $p
-            if ($letter -eq 'C') { continue }
+            if ($letter -eq 'C') { $holdsC = $true; continue }
+            if ($p.IsBoot -or $p.IsSystem -or "$($p.Type)" -in @('System', 'Reserved')) { continue }
+            $partText = 'disk {0} partition {1} ({2}{3})' -f $n, [int]$p.PartitionNumber, $(if ($letter) { "$($letter):, " } else { '' }), (Format-Size $p.Size)
+            if ([int64]$p.Size -lt $min) { continue }
+            if ($p.IsHidden -or $p.IsShadowCopy -or $p.NoDefaultDriveLetter -or "$($p.Type)" -in @('Recovery', 'Unknown')) {
+                $script:StorageWhyNot += [pscustomobject]@{ Text = "${partText}: a hidden, recovery or backup partition is not used."; OnlyWhenEmpty = $false }
+                continue
+            }
+            $vol = $p | Get-Volume -ErrorAction SilentlyContinue | Select-Object -First 1
+            if (-not $vol -or "$($vol.FileSystem)" -notin @('NTFS', 'ReFS')) {
+                $fs = 'no file system'
+                if ($vol -and "$($vol.FileSystem)") { $fs = "the file system $($vol.FileSystem)" }
+                $script:StorageWhyNot += [pscustomobject]@{ Text = "${partText}: it has $fs, not NTFS or ReFS. If it holds nothing you need, format it NTFS in Disk Management, then run again."; OnlyWhenEmpty = $false }
+                continue
+            }
             # A volume that Windows, this run or another program uses by its letter keeps it: the VMs
             # can go on it as it is (then it is the data volume under its own letter).
-            $kind = 'volume'; $users = ''
-            $what = 'existing volume: gets the drive letter, nothing is erased'
+            $users = ''
             if ($letter -and $letters.Contains($letter)) { $users = 'Windows, the page file, this script, its log or TEMP' }
             elseif ($letter) { $users = (@(Get-LetterUsers -Letter $letter) -join ', ') }
-            if ($users) { $kind = 'asis'; $what = "in use, keeps the letter $($letter): ($users)" }
-            $key = "Disk$($n)Part$([int]$p.PartitionNumber)"
-            if ($letter) { $key = "$($letter):" }
-            $rows += [pscustomobject]@{ Key = $key; Kind = $kind; DiskNumber = $n; PartitionNumber = [int]$p.PartitionNumber; Letter = $letter
-                Offset = [int64]$p.Offset; SizeBytes = [int64]$p.Size; FreeBytes = [int64]$vol.SizeRemaining; Label = "$($vol.FileSystemLabel)"
-                FileSystem = "$($vol.FileSystem)"; Disk = $diskText; DiskUniqueId = "$($d.UniqueId)"; Serial = $serial; OnlyMsr = $false
-                Users = $users; What = $what }
+            $base = @{ DiskNumber = $n; PartitionNumber = [int]$p.PartitionNumber; Letter = $letter; Offset = [int64]$p.Offset
+                SizeBytes = [int64]$p.Size; FreeBytes = [int64]$vol.SizeRemaining; Label = "$($vol.FileSystemLabel)"; FileSystem = "$($vol.FileSystem)"
+                Disk = $diskText; DiskUniqueId = "$($d.UniqueId)"; Serial = $serial; OnlyMsr = $false; Users = $users }
+            if (-not $users) {
+                $key = "Disk$($n)Part$([int]$p.PartitionNumber)"
+                if ($letter) { $key = "$($letter):" }
+                $rows += [pscustomobject](@{ Key = $key; Kind = 'volume'; What = 'existing volume: gets the new letter, nothing is erased' } + $base)
+            }
+            if ($letter) {
+                $what = "keeps $($letter):, the VMs go to $($letter):\Hyper-V; nothing changes"
+                if ($users) { $what = "in use, keeps the letter $($letter): ($users)" }
+                $rows += [pscustomobject](@{ Key = "keep $($letter):"; Kind = 'asis'; What = $what } + $base)
+            }
         }
-        if ($style -eq 'GPT' -and [int64]$d.LargestFreeExtent -ge $min) {
+        $free = [int64]$d.LargestFreeExtent
+        if ($style -eq 'GPT' -and $free -ge $min) {
             $rows += [pscustomobject]@{ Key = "Disk$($n)Free"; Kind = 'free'; DiskNumber = $n; PartitionNumber = 0; Letter = ''; Offset = [int64]0
-                SizeBytes = [int64]$d.LargestFreeExtent; FreeBytes = [int64]$d.LargestFreeExtent; Label = ''; FileSystem = ''; Disk = $diskText
+                SizeBytes = $free; FreeBytes = $free; Label = ''; FileSystem = ''; Disk = $diskText
                 DiskUniqueId = "$($d.UniqueId)"; Serial = $serial; OnlyMsr = $onlyMsr; Users = ''
                 What = 'free space: a new volume there, the other partitions stay' }
         }
+        elseif ($style -eq 'MBR' -and $free -ge $min) {
+            $script:StorageWhyNot += [pscustomobject]@{ Text = ("{0}: its {1} of free space is not used: it is an MBR disk (a volume on it ends at 2 TB). If the disk holds nothing you need, convert it to GPT (Disk Management: delete its volumes, then right-click the disk > Convert to GPT Disk) and run again." -f $head, (Format-Size $free)); OnlyWhenEmpty = $false }
+        }
+        if ($holdsC -and $big -and $rows.Count -eq $before) {
+            $script:StorageWhyNot += [pscustomobject]@{ Text = "${head}: it holds C: and has no free space of 100 GB or more, and C: itself is never used for the VMs. Shrink C: to make room (Disk Management: right-click C: > Shrink Volume): the freed space is then listed."; OnlyWhenEmpty = $true }
+        }
     }
     return $rows
+}
+
+# Why big disks and partitions are not in the STORAGE list, with what to do (see Get-StorageCandidates).
+function Write-StorageWhyNot {
+    param([bool]$Empty)
+    foreach ($w in @($script:StorageWhyNot)) {
+        if ($w.OnlyWhenEmpty -and -not $Empty) { continue }
+        Write-Line 'INFO' "Not listed: $($w.Text)"
+    }
 }
 
 # What on this server uses a drive letter: shares, service programs, AD DS and SYSVOL, SQL Server,
@@ -1040,31 +1102,37 @@ function Test-PlaceMatch {
 
 # The marked place in the STORAGE list. With a saved identity, the key and the identity must name the
 # same place: an edited key that names another place, or an identity that is gone, is never guessed
-# at. Returns @{ Row; Why; Note } (Why: the reason when there is no row; Note: an INFO line).
+# at. Returns @{ Row; Why; Fix; Note } (Why: the reason when there is no row; Fix: what to change in a
+# settings file; Note: an INFO line).
 function Resolve-DataTarget {
     param($Cfg, [object[]]$Rows)
+    $again = 'Mark it again (-Apply, the questions), or set DataTarget to a key of the STORAGE list above and DataTargetId to empty.'
     $byKey = $null
     if ($Cfg.DataTarget) { $byKey = @($Rows | Where-Object { $_.Key -eq $Cfg.DataTarget }) | Select-Object -First 1 }
     if (-not $Cfg.DataTargetId) {
-        if ($byKey) { return @{ Row = $byKey; Why = ''; Note = '' } }
-        return @{ Row = $null; Why = "DataTarget '$($Cfg.DataTarget)' is not in the STORAGE list"; Note = '' }
+        if ($byKey) { return @{ Row = $byKey; Why = ''; Fix = ''; Note = '' } }
+        $keep = @($Rows | Where-Object { $_.Kind -eq 'asis' -and $_.Key -eq "keep $($Cfg.DataTarget)" }) | Select-Object -First 1
+        if ($keep) {
+            return @{ Row = $null; Why = "$($Cfg.DataTarget) is in use ($($keep.Users)) and keeps its letter"; Fix = "To put the VMs on it as it is, set DriveLetter to $($keep.Letter) and DataTarget to empty."; Note = '' }
+        }
+        return @{ Row = $null; Why = "DataTarget '$($Cfg.DataTarget)' is not in the STORAGE list"; Fix = 'Set DataTarget to a key of the STORAGE list above.'; Note = '' }
     }
     $byId = @($Rows | Where-Object { Test-PlaceMatch -Row $_ -Id $Cfg.DataTargetId }) | Select-Object -First 1
     if (-not $byId) {
-        return @{ Row = $null; Why = "the place marked before (DataTarget '$($Cfg.DataTarget)') is not in the STORAGE list any more: it changed since it was marked"; Note = '' }
+        return @{ Row = $null; Why = "the place marked before (DataTarget '$($Cfg.DataTarget)') is not in the STORAGE list any more: it changed since it was marked"; Fix = $again; Note = '' }
     }
     if ($byKey -and $byKey.Key -ne $byId.Key) {
-        return @{ Row = $null; Why = ("DataTarget '{0}' and the saved identity of the place (DataTargetId) name different places: {0} and {1}" -f $Cfg.DataTarget, $byId.Key); Note = '' }
+        return @{ Row = $null; Why = ("DataTarget '{0}' and the saved identity of the place (DataTargetId) name different places: {0} and {1}" -f $Cfg.DataTarget, $byId.Key); Fix = $again; Note = '' }
     }
     $note = ''
     if ($Cfg.DataTarget -and $byId.Key -ne $Cfg.DataTarget) { $note = "The place marked as $($Cfg.DataTarget) is now $($byId.Key) (the disk numbers changed): $($byId.Key) is used." }
-    return @{ Row = $byId; Why = ''; Note = $note }
+    return @{ Row = $byId; Why = ''; Fix = ''; Note = $note }
 }
 
 function Format-StorageLine {
     param($Row)
     $now = '-'
-    if ($Row.Kind -eq 'volume') {
+    if ($Row.Kind -in @('volume', 'asis')) {
         $now = '{0} {1} {2}, {3} free' -f $(if ($Row.Letter) { "$($Row.Letter):" } else { 'no letter' }), "'$($Row.Label)'", $Row.FileSystem, (Format-Size $Row.FreeBytes)
     }
     return ('{0,-12} {1,-9} {2,-58} {3,-34} {4}' -f $Row.Key, (Format-Size $Row.SizeBytes), $Row.What, $now, $Row.Disk)
@@ -1074,7 +1142,7 @@ function Show-Storage {
     param([object[]]$Rows)
     Write-Table (@($Rows) | ForEach-Object {
             $now = '-'
-            if ($_.Kind -eq 'volume') { $now = '{0} ''{1}'' {2}, {3} free' -f $(if ($_.Letter) { "$($_.Letter):" } else { 'no letter' }), $_.Label, $_.FileSystem, (Format-Size $_.FreeBytes) }
+            if ($_.Kind -in @('volume', 'asis')) { $now = '{0} ''{1}'' {2}, {3} free' -f $(if ($_.Letter) { "$($_.Letter):" } else { 'no letter' }), $_.Label, $_.FileSystem, (Format-Size $_.FreeBytes) }
             [pscustomobject]@{ Key = $_.Key; Size = (Format-Size $_.SizeBytes); 'What happens' = $_.What; Now = $now; Where = $_.Disk }
         })
 }
@@ -1083,7 +1151,7 @@ function Show-Storage {
 function Select-Storage {
     param([object[]]$Rows, [string]$Letter)
     $lines = @($Rows | ForEach-Object { Format-StorageLine $_ })
-    $label = "Mark the ONE place for the VMs. It gets the drive letter $($Letter): and Hyper-V's folders. An existing volume keeps its data; a volume in use keeps its letter."
+    $label = "Mark the ONE place for the VMs; Hyper-V's folders go there. A 'keep' line keeps its own drive letter; any other place gets $($Letter):. An existing volume keeps its data."
     $r = Show-MarkDialog -Title 'Where the VMs go' -Label $label -Lines $lines -Max 1
     if (-not $r.Shown) {
         $keys = @(for ($i = 1; $i -le $Rows.Count; $i++) { Get-PortKey $i })
@@ -2145,8 +2213,8 @@ function Invoke-PrepareMove {
         return 0
     }
     else {
-        $answer = Read-Answer 'Type YES (in English) to make these changes to the VM (anything else cancels)'
-        if ("$answer".Trim() -cne 'YES') { Write-Line 'INFO' 'Cancelled. Nothing was changed.'; return 2 }
+        $answer = Read-Answer 'Type yes (in English; YES, Yes or yes) to make these changes to the VM (anything else cancels)'
+        if (-not (Test-Yes $answer)) { Write-Line 'INFO' 'Cancelled. Nothing was changed.'; return 2 }
         foreach ($d in $dvds) {
             Set-VMDvdDrive -VMName $Cfg.VMName -ControllerNumber $d.ControllerNumber -ControllerLocation $d.ControllerLocation -Path $null
         }
@@ -2256,13 +2324,12 @@ function Invoke-Setup {
         $cands = @(Get-StorageCandidates -Disks $disks -Protected $protected)
         Write-Section 'STORAGE'
         if ($cands.Count -gt 0) { Show-Storage $cands } else { Write-Line 'INFO' 'No volume, free space or empty disk of 100 GB or more qualifies.' }
+        Write-StorageWhyNot -Empty ($cands.Count -eq 0)
         if ($Cfg.DataTarget -or $Cfg.DataTargetId) {
             $found = Resolve-DataTarget -Cfg $Cfg -Rows $cands
             $target = $found.Row
             if (-not $target) {
-                $how = 'Set DataTarget to a key of the STORAGE list above.'
-                if ($Cfg.DataTargetId) { $how = 'Mark it again (-Apply, the questions), or set DataTarget to a key of the STORAGE list above and DataTargetId to empty.' }
-                Write-Line 'FAIL' "$($found.Why). $how"
+                Write-Line 'FAIL' "$($found.Why). $($found.Fix)"
                 return 1
             }
             if ($target.Kind -eq 'asis') {
@@ -2440,8 +2507,8 @@ function Invoke-Setup {
         Write-Section 'RESTART'
         Write-Line 'WARN' 'Nothing else to do before Windows restarts for Hyper-V. After the restart run the SAME command again.'
         if ($Cfg.RestartIfNeeded) {
-            $answer = Read-Answer 'Type YES (in English) to restart Windows now (anything else: restart later yourself)'
-            if ("$answer".Trim() -ceq 'YES') { Restart-ForHyperV }
+            $answer = Read-Answer 'Type yes (in English; YES, Yes or yes) to restart Windows now (anything else: restart later yourself)'
+            if (Test-Yes $answer) { Restart-ForHyperV }
         }
         return 10
     }
@@ -2465,8 +2532,8 @@ function Invoke-Setup {
     if ($role -in @('Available', 'RestartPending') -and $Cfg.RestartIfNeeded) { Write-Line 'WARN' 'Windows RESTARTS by itself at the end of this run, for Hyper-V.' }
     if ($renames.Count -gt 0) { Write-Line 'INFO' ("The ports are renamed: " + (($renames | ForEach-Object { "'$($_.Current)' -> $($_.Target)" }) -join ', ')) }
     if ($running -and $switchState -eq 'absent') { Write-Line 'WARN' "The network on $($Cfg.NetAdapterName -join ', ') drops for a few seconds when the switch is created$vlanNote." }
-    $answer = Read-Answer 'Type YES (in English) to make the changes of the PLAN above (anything else cancels)'
-    if ("$answer".Trim() -cne 'YES') { Write-Line 'INFO' 'Cancelled. Nothing was changed.'; return 2 }
+    $answer = Read-Answer 'Type yes (in English; YES, Yes or yes) to make the changes of the PLAN above (anything else cancels)'
+    if (-not (Test-Yes $answer)) { Write-Line 'INFO' 'Cancelled. Nothing was changed.'; return 2 }
 
     # ---------------------------------------------------------------- apply
     $step = ''

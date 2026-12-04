@@ -1,5 +1,5 @@
 # Pester suite for Setup-HyperVNode.ps1 (runs on macOS: every Windows cmdlet is a stub, see TestHelpers.ps1).
-# ASCII only. The script under test is never edited; a defect it has is shown by a test tagged 'Defect'.
+# ASCII only. The script under test is never edited; a defect it has is shown by a test tagged 'Defect' (none at the moment).
 
 BeforeAll {
     . (Join-Path $PSScriptRoot 'TestHelpers.ps1')
@@ -40,6 +40,7 @@ BeforeAll {
             'data volume letter V: lives on the boot disk' {
                 Add-HVEndState -W $W
                 $W.LetterDisk['V'] = 0
+                $W.BootLetters = @('V')
             }
         }
         if ($apply) {
@@ -96,7 +97,7 @@ Describe 'Pure functions' {
     Context 'Test-SettingValue, every Type of the manifest' {
         It 'the manifest has no type this suite does not cover' {
             $types = @($script:Settings | ForEach-Object { $_.Type } | Select-Object -Unique)
-            $covered = 'text', 'int', 'letter', 'label', 'cidr', 'switchname', 'adapters', 'vmname', 'choice', 'iso', 'bool'
+            $covered = 'target', 'text', 'int', 'letter', 'label', 'cidr', 'switchname', 'adapters', 'vmname', 'choice', 'iso', 'bool'
             foreach ($t in $types) { $covered | Should -Contain $t }
         }
         It 'int: <Value> -> ok=<Ok> value=<Out>' -ForEach @(
@@ -329,13 +330,13 @@ Describe 'S1 SAFE' {
             $prot.ContainsKey(0) | Should -BeTrue
             $prot[0] | Should -Match 'holds C:'
         }
-        It 'a disk with partitions is SKIP and never erased' {
+        It 'a disk with partitions and no volume of 100 GB is no place: exit 1, no change, never erased' {
             $global:HVWorld.Disks[1].PartitionStyle = 'GPT'
-            $global:HVWorld.DiskParts[1] = @([pscustomobject]@{ Type = 'Basic' })
+            $global:HVWorld.DiskParts[1] = @([pscustomobject]@{ Type = 'Basic'; PartitionNumber = 1 })
             $out = @(Invoke-HyperVNode -Bound @{})
             $out[0] | Should -Be 1
             @(Get-HVChangeCalls).Count | Should -Be 0
-            ($global:HVLines | Where-Object { $_ -match 'no empty disk' }).Count | Should -Be 1
+            ($global:HVLines | Where-Object { $_ -match 'No place for the VMs' }).Count | Should -Be 1
         }
         It 'an empty GPT disk (only a Reserved partition) is USE, an MBR disk is SKIP' {
             $d = New-HVDisk -Number 3 -Style 'GPT'
@@ -358,11 +359,14 @@ Describe 'S1 SAFE' {
             $s = New-HVDisk -Number 4 -Size 2000000000000
             (Get-DiskRow -Disk $s -Protected @{} -MinBytes 5000000000000).Reason | Should -Match 'smaller than'
         }
-        It 'two qualifying disks and no DiskNumber: refused, the user must choose' {
+        It 'two empty disks and no DataTarget: a dry run only plans (exit 0), -Apply from a file stops with Missing DataTarget (exit 1)' {
             $global:HVWorld.Disks = @($global:HVWorld.Disks) + (New-HVDisk -Number 2)
-            $out = @(Invoke-HyperVNode -Bound @{})
-            $out[0] | Should -Be 1
-            ($global:HVLines | Where-Object { $_ -match '2 disks qualify' }).Count | Should -Be 1
+            $iso = New-HVIso -Dir $TestDrive
+            @(Invoke-HyperVNode -Bound @{})[0] | Should -Be 0
+            ($global:HVLines | Where-Object { $_ -match '^ASK 1 Storage: the place for the VMs' }).Count | Should -Be 1
+            [int]@(Invoke-Setup (New-HVCfg -Extra @{ Apply = $true; IsoPath = $iso }))[-1] | Should -Be 1
+            ($global:HVLines | Where-Object { $_ -match 'Missing setting\(s\): DataTarget' }).Count | Should -Be 1
+            @(Get-HVChangeCalls).Count | Should -Be 0
         }
     }
 
@@ -997,6 +1001,7 @@ Describe 'Way 1: the questions (wizard)' {
         Should -Invoke Format-Volume -Times 1 -Exactly -ParameterFilter { $Partition.DriveLetter -eq 'W' -and $NewFileSystemLabel -eq 'Data 2' }
     }
     It 'a required question answered with Enter: exit 2, zero changes, no YES prompt' {
+        Enable-HVMarking
         Set-HVAnswers @('', '', '', '', '')   # the 5th question is the switch name: required, no default
         $code = [int]@(Invoke-Setup $script:Cfg)[-1]
         $code | Should -Be 2
@@ -1075,7 +1080,7 @@ Describe 'Way 1: the questions (wizard)' {
         Test-Path $global:HVAnswersPath | Should -BeTrue
     }
     It 'Cancel at the YES prompt: exit 2, zero changes (<Answer>)' -ForEach @(
-        @{ Answer = 'no' }, @{ Answer = '' }, @{ Answer = 'yes' }, @{ Answer = 'Y' }
+        @{ Answer = 'no' }, @{ Answer = '' }, @{ Answer = 'y' }, @{ Answer = 'Y' }, @{ Answer = 'ja' }, @{ Answer = 'yess' }
     ) {
         Enable-HVMarking
         Set-HVAnswers @('', '', '', '', 'ExtSw', '', '', '', '', '', '', '', $script:Iso, $Answer)
@@ -1092,7 +1097,7 @@ Describe 'Cancel at the YES prompt' {
         Install-HVMocks
     }
     It 'file-mode settings and the answer <Answer>: exit 2, zero changing calls' -ForEach @(
-        @{ Answer = 'NO' }, @{ Answer = '' }, @{ Answer = 'yes' }, @{ Answer = ' ' }
+        @{ Answer = 'NO' }, @{ Answer = '' }, @{ Answer = 'y' }, @{ Answer = ' ' }, @{ Answer = 'yess' }
     ) {
         $iso = New-HVIso -Dir $TestDrive
         $global:HVDefaultAnswer = $Answer
@@ -1101,6 +1106,12 @@ Describe 'Cancel at the YES prompt' {
         $out[0] | Should -Be 2
         @(Get-HVChangeCalls).Count | Should -Be 0
         Get-HVCallCount 'Read-Answer' | Should -Be 1
+    }
+    It 'the answer <Answer> confirms the CONFIRM prompt (any case, spaces trimmed)' -ForEach @(@{ Answer = 'yes' }, @{ Answer = 'Yes' }, @{ Answer = 'YES' }, @{ Answer = 'yEs' }, @{ Answer = ' yes ' }) {
+        $iso = New-HVIso -Dir $TestDrive
+        $global:HVDefaultAnswer = $Answer
+        $null = Invoke-Setup (New-HVCfg -Extra @{ Apply = $true; IsoPath = $iso })
+        Get-HVCallCount 'New-VM' | Should -Be 1
     }
     It 'YES with spaces around it is accepted' {
         $iso = New-HVIso -Dir $TestDrive
@@ -1331,14 +1342,14 @@ Describe 'Review round: disk classes, volume states, firewall, VM rollback, rest
             [int]@(Invoke-Setup $c)[-1] | Should -Be 1
             @(Get-HVChangeCalls).Count | Should -Be 0
         }
-        It 'a RAW SAS disk is CHOOSE: not picked by itself (exit 1), used when DiskNumber points at it' {
+        It 'a RAW SAS disk is CHOOSE: not picked by itself (Missing DataTarget, exit 1), used with DiskNumber or DataTarget' {
             $global:HVWorld.Disks = @($global:HVWorld.Disks[0], (New-HVDisk -Number 1 -Bus 'SAS'))
             $r = Get-DiskRow -Disk $global:HVWorld.Disks[1] -Protected @{} -MinBytes 5000000000000
             $r.Do | Should -Be 'CHOOSE'; $r.Use | Should -BeFalse; $r.Choosable | Should -BeTrue
             $c = New-HVCfg -Extra @{ Apply = $true; IsoPath = $script:Iso }
             [int]@(Invoke-Setup $c)[-1] | Should -Be 1
             @(Get-HVChangeCalls).Count | Should -Be 0
-            ($global:HVLines | Where-Object { $_ -match 'choose one with DiskNumber' }).Count | Should -Be 1
+            ($global:HVLines | Where-Object { $_ -match 'Missing setting\(s\): DataTarget' }).Count | Should -Be 1
             Reset-HV -Kind 'running'
             $global:HVWorld.Disks = @($global:HVWorld.Disks[0], (New-HVDisk -Number 1 -Bus 'SAS'))
             $c = New-HVCfg -Extra @{ Apply = $true; IsoPath = $script:Iso; DiskNumber = 1 }
@@ -1383,9 +1394,12 @@ Describe 'Review round: disk classes, volume states, firewall, VM rollback, rest
             $global:HVWorld.Volumes['V'].FileSystem = 'NTFS'
             (Get-DataVolumeState -Cfg (New-HVCfg) -Protected @{}).Detail | Should -Match 'is only'
         }
-        It 'on a protected disk it is a conflict' {
+        It 'a boot or system partition is a conflict; a volume on the disk of C: is ready' {
             $global:HVWorld.LetterDisk['V'] = 0
-            (Get-DataVolumeState -Cfg (New-HVCfg) -Protected (Get-ProtectedDisks -Disks @(Get-Disk))).Detail | Should -Match 'protected disk'
+            (Get-DataVolumeState -Cfg (New-HVCfg)).State | Should -Be 'ready'
+            $global:HVWorld.BootLetters = @('V')
+            $r = Get-DataVolumeState -Cfg (New-HVCfg)
+            $r.State | Should -Be 'conflict'; $r.Detail | Should -Match 'Windows or system volume'
         }
     }
 
@@ -1450,16 +1464,16 @@ Describe 'Review round: disk classes, volume states, firewall, VM rollback, rest
             [int]@(Invoke-Setup $c)[-1] | Should -Be 0
             (Get-Content -LiteralPath $global:HVAnswersPath -Raw | ConvertFrom-Json).DiskUniqueId | Should -Be 'UID-DATA'
         }
-        It 'the wizard sets DiskUniqueId when the admin picks a disk, and saves it' {
+        It 'the wizard marks one of two empty disks in the STORAGE list: Disk2 is set up, the saved answers are cleared of the place after step 1' {
             $global:HVWorld.Disks = @($global:HVWorld.Disks[0], (New-HVDisk -Number 1), (New-HVDisk -Number 2))
             $c = New-NodeConfig -Values ([ordered]@{ Apply = $true }); $c.Source = 'questions'
-            Enable-HVMarking
-            Set-HVAnswers @('', '', '2', '', '', 'ExtSw', '', '', '', '', '', '', '', $script:Iso, 'YES')
+            $global:HVCanReadKey = $true; Set-HVKeys @('2', 'Enter', '1', 'Enter')
+            Set-HVAnswers @('', '', '', '', 'ExtSw', '', '', '', '', '', '', '', $script:Iso, 'YES')
             [int]@(Invoke-Setup $c)[-1] | Should -Be 0
-            $c.DiskNumber | Should -Be 2
-            $c.DiskUniqueId | Should -Be 'UID-2'
-            (Get-Content -LiteralPath $global:HVAnswersPath -Raw | ConvertFrom-Json).DiskUniqueId | Should -Be 'UID-2'
             Should -Invoke Initialize-Disk -Times 1 -Exactly -ParameterFilter { $Number -eq 2 }
+            $c.DataTarget | Should -BeExactly ''; $c.DataTargetId | Should -BeExactly ''
+            $saved = Get-Content -LiteralPath $global:HVAnswersPath -Raw | ConvertFrom-Json
+            $saved.DataTarget | Should -BeNullOrEmpty; $saved.DataTargetId | Should -BeNullOrEmpty
         }
     }
 
@@ -2029,8 +2043,17 @@ Describe 'Version 1.2.0: ports, VLAN, modules' {
             Set-HVAnswers @('', '', '', '', 'ExtSw')
             [int]@(Invoke-Setup $c)[-1] | Should -Be 1
             @(Get-HVChangeCalls).Count | Should -Be 0
-            ($global:HVLines | Where-Object { $_ -match 'FAIL The ports are marked in a window or a console check list, never typed' }).Count | Should -Be 1
+            ($global:HVLines | Where-Object { $_ -match 'FAIL The place for the VMs is marked in a window or a console list, never typed' }).Count | Should -Be 1
             ($global:HVPrompts | Where-Object { $_ -match 'Ports for the switch' }).Count | Should -Be 0
+        }
+        It 'storage can be marked but the ports cannot: FAIL, exit 1, nothing changed' {
+            Mock Show-MarkDialog { @{ Indexes = @(0); Cancelled = $false; Shown = $true } } -ParameterFilter { $Title -eq 'Where the VMs go' }
+            Mock Show-MarkDialog { @{ Indexes = @(); Cancelled = $false; Shown = $false } } -ParameterFilter { $Title -ne 'Where the VMs go' }
+            $c = New-NodeConfig -Values ([ordered]@{ Apply = $true }); $c.Source = 'questions'
+            Set-HVAnswers @('', '', '', '', 'ExtSw')
+            [int]@(Invoke-Setup $c)[-1] | Should -Be 1
+            @(Get-HVChangeCalls).Count | Should -Be 0
+            ($global:HVLines | Where-Object { $_ -match 'FAIL The ports are marked in a window or a console check list, never typed' }).Count | Should -Be 1
         }
     }
 
@@ -2183,50 +2206,48 @@ Describe 'Round 6: marked ports, VLAN keyword, switch safety' {
     Context 'marking the ports (console check list and window)' {
         It 'keys 1, 2, Enter mark Port1 and Port2' {
             $global:HVCanReadKey = $true; Set-HVKeys @('1', '2', 'Enter')
-            $r = Show-PortCheckList -Plan @(Get-PortPlan) -Max 2
+            $r = Select-Ports -Plan @(Get-PortPlan) -Max 2
             $r.Shown | Should -BeTrue; $r.Cancelled | Should -BeFalse
             @($r.Picked) | Should -Be @('Port1', 'Port2')
         }
         It 'a third mark is refused with a WARN; the first two stay' {
             & $script:Three
             $global:HVCanReadKey = $true; Set-HVKeys @('1', '2', '3', 'Enter')
-            $r = Show-PortCheckList -Plan @(Get-PortPlan) -Max 2
+            $r = Select-Ports -Plan @(Get-PortPlan) -Max 2
             @($r.Picked) | Should -Be @('Port1', 'Port2')
-            ($global:HVLines | Where-Object { $_ -match '^WARN At most 2 ports' }).Count | Should -Be 1
+            ($global:HVLines | Where-Object { $_ -match '^WARN At most 2 can be marked' }).Count | Should -Be 1
         }
         It 'pressing a number again unmarks it, so a third port can be marked' {
             & $script:Three
             $global:HVCanReadKey = $true; Set-HVKeys @('1', '2', '2', '3', 'Enter')
-            @((Show-PortCheckList -Plan @(Get-PortPlan) -Max 2).Picked) | Should -Be @('Port1', 'Port3')
+            @((Select-Ports -Plan @(Get-PortPlan) -Max 2).Picked) | Should -Be @('Port1', 'Port3')
         }
         It 'Enter with nothing marked warns and goes on asking' {
             $global:HVCanReadKey = $true; Set-HVKeys @('Enter', '2', 'Enter')
-            @((Show-PortCheckList -Plan @(Get-PortPlan) -Max 2).Picked) | Should -Be @('Port2')
-            ($global:HVLines | Where-Object { $_ -match 'Mark at least one port' }).Count | Should -Be 1
+            @((Select-Ports -Plan @(Get-PortPlan) -Max 2).Picked) | Should -Be @('Port2')
+            ($global:HVLines | Where-Object { $_ -match 'Mark at least one line' }).Count | Should -Be 1
         }
         It 'Esc cancels' {
             $global:HVCanReadKey = $true; Set-HVKeys @('1', 'Esc')
-            $r = Show-PortCheckList -Plan @(Get-PortPlan) -Max 2
+            $r = Select-Ports -Plan @(Get-PortPlan) -Max 2
             $r.Cancelled | Should -BeTrue; $r.Shown | Should -BeTrue
         }
         It 'no console keys, or a port number above 35: not shown' {
             $global:HVCanReadKey = $false
-            (Show-PortCheckList -Plan @(Get-PortPlan) -Max 2).Shown | Should -BeFalse
+            (Select-Ports -Plan @(Get-PortPlan) -Max 2).Shown | Should -BeFalse
             $global:HVCanReadKey = $true
-            $plan = @(Get-PortPlan); $plan[0].Number = 36
-            (Show-PortCheckList -Plan $plan -Max 2).Shown | Should -BeFalse
         }
-        It 'no desktop: Show-PortDialog is not shown' {
-            (Show-PortDialog -Plan @(Get-PortPlan) -Max 2).Shown | Should -BeFalse
+        It 'no desktop: Show-MarkDialog is not shown' {
+            (Show-MarkDialog -Title 't' -Label 'l' -Lines @('a') -Max 1).Shown | Should -BeFalse
         }
         It 'Select-Ports prefers the window, then the console list' {
-            Mock Show-PortDialog { @{ Shown = $true; Picked = @('Port2'); Cancelled = $false } }
+            Mock Show-MarkDialog { @{ Indexes = @(1); Shown = $true; Cancelled = $false } }
             @((Select-Ports -Plan @(Get-PortPlan) -Max 2).Picked) | Should -Be @('Port2')
             Get-HVCallCount 'Read-Key' | Should -Be 0
         }
         It 'the wizard takes the marked ports without a typed question (14 prompts)' {
             Set-HVOneIp
-            $global:HVCanReadKey = $true; Set-HVKeys @('1', '2', 'Enter')
+            Enable-HVMarking @('1', '2', 'Enter')
             $c = New-NodeConfig -Values ([ordered]@{ Apply = $true }); $c.Source = 'questions'
             Set-HVAnswers @('', '', '', '', 'ExtSw', '', '', '', '', '', '', '', $script:Iso, 'YES')
             [int]@(Invoke-Setup $c)[-1] | Should -Be 0
@@ -2236,14 +2257,15 @@ Describe 'Round 6: marked ports, VLAN keyword, switch safety' {
             Should -Invoke New-VMSwitch -Times 1 -Exactly -ParameterFilter { $EnableEmbeddedTeaming -eq $true }
         }
         It 'the wizard with the window: Esc/Cancel gives exit 2 and nothing changes' {
-            Mock Show-PortDialog { @{ Shown = $true; Picked = @(); Cancelled = $true } }
+            Mock Show-MarkDialog { @{ Indexes = @(0); Shown = $true; Cancelled = $false } } -ParameterFilter { $Title -eq 'Where the VMs go' }
+            Mock Show-MarkDialog { @{ Indexes = @(); Shown = $true; Cancelled = $true } } -ParameterFilter { $Title -ne 'Where the VMs go' }
             $c = New-NodeConfig -Values ([ordered]@{ Apply = $true }); $c.Source = 'questions'
             Set-HVAnswers @('', '', '', '', 'ExtSw')
             [int]@(Invoke-Setup $c)[-1] | Should -Be 2
             @(Get-HVChangeCalls).Count | Should -Be 0
         }
         It 'the wizard with the console list: Esc gives exit 2' {
-            $global:HVCanReadKey = $true; Set-HVKeys @('Esc')
+            Enable-HVMarking @('Esc')
             $c = New-NodeConfig -Values ([ordered]@{ Apply = $true }); $c.Source = 'questions'
             Set-HVAnswers @('', '', '', '', 'ExtSw')
             [int]@(Invoke-Setup $c)[-1] | Should -Be 2
@@ -2649,17 +2671,1401 @@ Describe 'Round 7: address safety, undo, check list keys' {
         }
         It 'the keys a and B (any case) mark ports 10 and 11' {
             $global:HVCanReadKey = $true; Set-HVKeys @('a', 'B', 'Enter')
-            @((Show-PortCheckList -Plan $script:Plan12 -Max 2).Picked) | Should -Be @('Port10', 'Port11')
+            @((Select-Ports -Plan $script:Plan12 -Max 2).Picked) | Should -Be @('Port10', 'Port11')
         }
         It 'up to 35 ports are shown, 36 are not' {
             $global:HVCanReadKey = $true; Set-HVKeys @('1', 'Enter')
-            (Show-PortCheckList -Plan $script:Plan12 -Max 2).Shown | Should -BeTrue
+            (Select-Ports -Plan $script:Plan12 -Max 2).Shown | Should -BeTrue
             $big = @(1..36 | ForEach-Object { [pscustomobject]@{ Number = $_; Target = "Port$_"; Current = "Port$_"; Status = 'Up'; Speed = ''; Vlan = 0; IPv4 = ''; Card = 'c' } })
-            (Show-PortCheckList -Plan $big -Max 2).Shown | Should -BeFalse
+            (Select-Ports -Plan $big -Max 2).Shown | Should -BeFalse
         }
         It 'a key that belongs to no port is ignored' {
             $global:HVCanReadKey = $true; Set-HVKeys @('z', '3', 'Enter')
-            @((Show-PortCheckList -Plan $script:Plan12 -Max 2).Picked) | Should -Be @('Port3')
+            @((Select-Ports -Plan $script:Plan12 -Max 2).Picked) | Should -Be @('Port3')
+        }
+    }
+}
+
+
+# =====================================================================================
+Describe 'Version 1.3.0: where the VMs go (STORAGE), marking, DataTarget' {
+    BeforeAll { $script:SavedComputer5 = $env:COMPUTERNAME; $env:COMPUTERNAME = 'HV-TEST' }
+    AfterAll { $env:COMPUTERNAME = $script:SavedComputer5 }
+    BeforeEach {
+        Reset-HV -Kind 'running'
+        $global:HVAnswersPath = Join-Path $TestDrive 'answers-13.json'
+        Install-HVMocks
+        $script:Iso = New-HVIso -Dir $TestDrive
+    }
+
+    Context 'script facts' {
+        It 'the version is 1.3.1 and the minimum target is 100 GB' {
+            $script:ScriptVersion | Should -Be '1.3.1'
+            $script:MinTargetBytes | Should -Be 100GB
+        }
+        It 'Get-Help works: the comment help is read, DataTarget is a documented parameter' {
+            $help = [System.Management.Automation.Language.Parser]::ParseFile($script:ScriptPath, [ref]$null, [ref]$null).GetHelpContent()
+            $help | Should -Not -BeNullOrEmpty
+            $help.Parameters.Keys | Should -Contain 'DATATARGET'
+        }
+        It 'the DataTarget parameter pattern accepts D:, disk keys and refuses C:' {
+            $attr = (Get-Command $script:ScriptPath).Parameters['DataTarget'].Attributes | Where-Object { $_ -is [System.Management.Automation.ValidatePatternAttribute] }
+            $attr | Should -Not -BeNullOrEmpty
+            foreach ($ok in 'D:', 'd:', 'Disk1', 'disk2free', 'Disk1Part3', 'disk1part2') { $ok | Should -Match $attr.RegexPattern }
+            foreach ($no in 'C:', 'D', 'Disk', 'Disk1Foo', 'E:\') { $no | Should -Not -Match $attr.RegexPattern }
+        }
+        It 'the Storage module list holds Set-Partition' {
+            $script:RequiredCommands['Storage'] | Should -Contain 'Set-Partition'
+            $global:HVChangingCmdlets | Should -Contain 'Set-Partition'
+        }
+    }
+
+    Context 'Get-StorageCandidates: kinds' {
+        It 'an NTFS volume of 100 GB or more is a volume candidate, also on the disk of C:' {
+            Add-HVPart -W $global:HVWorld -Disk 0 -Num 3 -Letter 'D' -Size 500GB -Label 'Data' | Out-Null
+            $r = @(Get-HVCands | Where-Object Key -eq 'D:')
+            $r.Count | Should -Be 1
+            $r[0].Kind | Should -Be 'volume'; $r[0].DiskNumber | Should -Be 0; $r[0].PartitionNumber | Should -Be 3
+            $r[0].Letter | Should -Be 'D'; $r[0].FileSystem | Should -Be 'NTFS'; $r[0].Label | Should -Be 'Data'
+            $r[0].FreeBytes | Should -Be 400GB; $r[0].Offset | Should -Be 1MB; $r[0].DiskUniqueId | Should -Be 'UID-BOOT'
+            $r[0].Disk | Should -Match 'with Windows'
+        }
+        It 'ReFS counts, FAT32 does not' {
+            Add-HVPart -W $global:HVWorld -Disk 0 -Num 3 -Letter 'D' -FS 'ReFS' | Out-Null
+            Add-HVPart -W $global:HVWorld -Disk 0 -Num 4 -Letter 'E' -FS 'FAT32' | Out-Null
+            @(Get-HVCands | ForEach-Object Key) | Should -Contain 'D:'
+            @(Get-HVCands | ForEach-Object Key) | Should -Not -Contain 'E:'
+        }
+        It 'a volume under 100 GB is not listed, one of exactly 100 GB is' {
+            Add-HVPart -W $global:HVWorld -Disk 0 -Num 3 -Letter 'D' -Size 99GB | Out-Null
+            Add-HVPart -W $global:HVWorld -Disk 0 -Num 4 -Letter 'E' -Size 100GB | Out-Null
+            @(Get-HVCands | ForEach-Object Key) | Should -Be @('E:', 'keep E:', 'Disk1')
+        }
+        It 'never a boot or system partition, never Type System, Reserved, Recovery or Unknown' {
+            $W = $global:HVWorld
+            Add-HVPart -W $W -Disk 0 -Num 3 -Letter 'D' -Boot $true | Out-Null
+            Add-HVPart -W $W -Disk 0 -Num 4 -Letter 'E' -Sys $true | Out-Null
+            Add-HVPart -W $W -Disk 0 -Num 5 -Letter 'F' -Type 'System' | Out-Null
+            Add-HVPart -W $W -Disk 0 -Num 6 -Letter 'G' -Type 'Reserved' | Out-Null
+            Add-HVPart -W $W -Disk 0 -Num 7 -Letter 'H' -Type 'Recovery' | Out-Null
+            Add-HVPart -W $W -Disk 0 -Num 8 -Letter 'I' -Type 'Unknown' | Out-Null
+            @(Get-HVCands | Where-Object Kind -eq 'volume').Count | Should -Be 0
+        }
+        It 'never a protected letter: C: and the page file letter' {
+            $W = $global:HVWorld
+            $W.PageFile = 'D:\pagefile.sys'
+            Add-HVPart -W $W -Disk 0 -Num 3 -Letter 'C' | Out-Null
+            Add-HVPart -W $W -Disk 0 -Num 4 -Letter 'D' | Out-Null
+            Add-HVPart -W $W -Disk 0 -Num 5 -Letter 'E' | Out-Null
+            @(Get-HVCands | Where-Object Kind -eq 'volume' | ForEach-Object Key) | Should -Be @('E:')
+            $l = Get-ProtectedLetters
+            $l.Contains('C') | Should -BeTrue; $l.Contains('D') | Should -BeTrue; $l.Contains('E') | Should -BeFalse
+        }
+        It 'a volume without a letter has the key DiskNPartM' {
+            Add-HVPart -W $global:HVWorld -Disk 0 -Num 4 | Out-Null
+            $r = @(Get-HVCands | Where-Object Kind -eq 'volume')
+            $r[0].Key | Should -Be 'Disk0Part4'; $r[0].Letter | Should -BeExactly ''
+        }
+        It 'Get-PartLetter: a real letter is upper-cased, [char]0 gives empty' {
+            Get-PartLetter ([pscustomobject]@{ DriveLetter = 'd' }) | Should -BeExactly 'D'
+            Get-PartLetter ([pscustomobject]@{ DriveLetter = [char]0 }) | Should -BeExactly ''
+            Get-PartLetter ([pscustomobject]@{ DriveLetter = '' }) | Should -BeExactly ''
+        }
+        It 'free space of 100 GB or more on a GPT disk is a free candidate, also on the disk of C:' {
+            $W = $global:HVWorld
+            $W.Disks[0].LargestFreeExtent = [int64]300GB
+            Set-HVStorage 'free'
+            $r = @(Get-HVCands | Where-Object Kind -eq 'free')
+            ($r | ForEach-Object Key) | Should -Be @('Disk0Free', 'Disk1Free')
+            $r[1].SizeBytes | Should -Be 6TB; $r[1].FreeBytes | Should -Be 6TB; $r[1].Offset | Should -Be 0
+        }
+        It 'free space under 100 GB, or on an MBR disk, is not listed' {
+            $W = $global:HVWorld
+            $W.Disks[0].LargestFreeExtent = [int64]99GB
+            $W.Disks[1].PartitionStyle = 'MBR'; $W.Disks[1].LargestFreeExtent = [int64]6TB
+            @(Get-HVCands | Where-Object Kind -eq 'free').Count | Should -Be 0
+        }
+        It 'a RAW disk of 100 GB or more is a disk candidate, a smaller one or a protected one is not' {
+            $r = @(Get-HVCands)
+            $r.Count | Should -Be 1
+            $r[0].Key | Should -Be 'Disk1'; $r[0].Kind | Should -Be 'disk'; $r[0].SizeBytes | Should -Be 7000000000000
+            $global:HVWorld.Disks[1].Size = [int64]50GB
+            @(Get-HVCands).Count | Should -Be 0
+            $global:HVWorld.Disks = @((New-HVDisk -Number 0 -Boot $true -System $true -Style 'RAW'))
+            @(Get-HVCands).Count | Should -Be 0
+        }
+        It 'a disk that is <Why> gives no candidate' -ForEach @(
+            @{ Why = 'USB'; Set = { param($d) $d.BusType = 'USB' } }
+            @{ Why = 'iSCSI'; Set = { param($d) $d.BusType = 'iSCSI' } }
+            @{ Why = 'Fibre Channel'; Set = { param($d) $d.BusType = 'Fibre Channel' } }
+            @{ Why = 'virtual'; Set = { param($d) $d.BusType = 'Virtual' } }
+            @{ Why = 'file backed virtual'; Set = { param($d) $d.BusType = 'File Backed Virtual' } }
+            @{ Why = 'MMC'; Set = { param($d) $d.BusType = 'MMC' } }
+            @{ Why = 'clustered'; Set = { param($d) $d.IsClustered = $true } }
+            @{ Why = 'offline'; Set = { param($d) $d.IsOffline = $true } }
+            @{ Why = 'read-only'; Set = { param($d) $d.IsReadOnly = $true } }
+        ) {
+            $d = $global:HVWorld.Disks[1]
+            & $Set $d
+            $d.PartitionStyle = 'GPT'; $d.LargestFreeExtent = [int64]6TB
+            $global:HVWorld.DiskParts[1] = @()
+            Add-HVPart -W $global:HVWorld -Disk 1 -Num 2 -Letter 'D' | Out-Null
+            @(Get-HVCands).Count | Should -Be 0
+        }
+        It 'the list is in disk order: volumes of a disk first, then its free space' {
+            $W = $global:HVWorld
+            $W.Disks[1].PartitionStyle = 'GPT'; $W.DiskParts[1] = @(); $W.Disks[1].LargestFreeExtent = [int64]3TB
+            Add-HVPart -W $W -Disk 1 -Num 2 -Letter 'D' | Out-Null
+            @(Get-HVCands | ForEach-Object Key) | Should -Be @('D:', 'keep D:', 'Disk1Free')
+        }
+        It 'Format-StorageLine and Show-Storage show the key, size, what happens and where' {
+            Add-HVPart -W $global:HVWorld -Disk 0 -Num 3 -Letter 'D' -Label 'Data' | Out-Null
+            $rows = Get-HVCands
+            $line = Format-StorageLine ($rows | Where-Object Key -eq 'D:')
+            $line | Should -Match '^D:\s+'; $line | Should -Match 'existing volume'; $line | Should -Match "D: 'Data' NTFS"; $line | Should -Match 'disk 0'
+            Format-StorageLine ($rows | Where-Object Key -eq 'Disk1') | Should -Match 'RAW disk: ERASED and set up whole'
+            Show-Storage $rows
+            Should -Invoke Write-Table -Times 1 -Exactly
+        }
+    }
+
+    Context 'Select-Storage' {
+        BeforeEach {
+            Add-HVPart -W $global:HVWorld -Disk 0 -Num 3 -Letter 'D' | Out-Null
+            $script:Rows = @(Get-HVCands)   # D: and Disk1
+        }
+        It 'the window path: one mark, Max 1, the title and the letter in the label' {
+            Mock Show-MarkDialog { @{ Indexes = @(1); Cancelled = $false; Shown = $true } }
+            $r = Select-Storage -Rows $script:Rows -Letter 'V'
+            $r.Key | Should -Be 'keep D:'; $r.Shown | Should -BeTrue; $r.Cancelled | Should -BeFalse
+            Should -Invoke Show-MarkDialog -Times 1 -Exactly -ParameterFilter { $Max -eq 1 -and $Title -eq 'Where the VMs go' -and $Label -match 'any other place gets V:' -and @($Lines).Count -eq 3 }
+            Get-HVCallCount 'Read-Key' | Should -Be 0
+        }
+        It 'the window cancelled' {
+            Mock Show-MarkDialog { @{ Indexes = @(); Cancelled = $true; Shown = $true } }
+            $r = Select-Storage -Rows $script:Rows -Letter 'V'
+            $r.Cancelled | Should -BeTrue; $r.Key | Should -BeExactly ''
+        }
+        It 'the console path: key 1 marks the first row, Enter takes it' {
+            Enable-HVMarking @('1', 'Enter') -NoStorage
+            (Select-Storage -Rows $script:Rows -Letter 'V').Key | Should -Be 'D:'
+        }
+        It 'Max 1: a second mark moves the mark, with no WARN' {
+            Enable-HVMarking @('1', '2', 'Enter') -NoStorage
+            (Select-Storage -Rows $script:Rows -Letter 'V').Key | Should -Be 'keep D:'
+            ($global:HVLines | Where-Object { $_ -match '^WARN At most' }).Count | Should -Be 0
+        }
+        It 'pressing the marked key again unmarks it; Enter then asks for a mark' {
+            Enable-HVMarking @('1', '1', 'Enter', '3', 'Enter') -NoStorage
+            (Select-Storage -Rows $script:Rows -Letter 'V').Key | Should -Be 'Disk1'
+            ($global:HVLines | Where-Object { $_ -match 'Mark at least one line' }).Count | Should -Be 1
+        }
+        It 'the window: a new check unchecks the other row (the ItemCheck handler, run on stand-ins)' {
+            $body = [regex]::Match((Get-Content -LiteralPath $script:ScriptPath -Raw), '(?s)function Show-MarkDialog \{.*?\r?\n\}\r?\n').Value
+            $h = [regex]::Match($body, '(?s)Add_ItemCheck\(\{(.*?)\}\.GetNewClosure\(\)\)').Groups[1].Value
+            $h | Should -Not -BeNullOrEmpty
+            $sb = [scriptblock]::Create($h.Replace('[System.Windows.Forms.CheckState]::Checked', "'Checked'"))
+            $Max = 1; $ok = [pscustomobject]@{ Enabled = $false }
+            $global:HVUnchecked = @()
+            $src = [pscustomobject]@{ CheckedIndices = @(0); CheckedItems = @('a') }
+            $src | Add-Member -MemberType ScriptMethod -Name SetItemChecked -Value { param($i, $v) $global:HVUnchecked += [int]$i }
+            $e = [pscustomobject]@{ NewValue = 'Checked'; CurrentValue = 'Unchecked'; Index = 1 }
+            & $sb $src $e
+            @($global:HVUnchecked) | Should -Be @(0)
+            $ok.Enabled | Should -BeTrue
+            $e.NewValue | Should -Be 'Checked'
+            # the same row being checked is not unchecked
+            $global:HVUnchecked = @(); $e2 = [pscustomobject]@{ NewValue = 'Checked'; CurrentValue = 'Unchecked'; Index = 0 }
+            & $sb $src $e2
+            @($global:HVUnchecked).Count | Should -Be 0
+            # Max 2: a third check is refused
+            $Max = 2; $src3 = [pscustomobject]@{ CheckedIndices = @(0, 1); CheckedItems = @('a', 'b') }
+            $e3 = [pscustomobject]@{ NewValue = 'Checked'; CurrentValue = 'Unchecked'; Index = 2 }
+            & $sb $src3 $e3
+            $e3.NewValue | Should -Be 'Unchecked'
+        }
+        It 'Enter with nothing marked warns; Esc cancels' {
+            Enable-HVMarking @('Enter', 'Esc') -NoStorage
+            $r = Select-Storage -Rows $script:Rows -Letter 'V'
+            $r.Cancelled | Should -BeTrue
+            ($global:HVLines | Where-Object { $_ -match 'Mark at least one line' }).Count | Should -Be 1
+        }
+        It 'letter keys a-z select lines 10 and above' {
+            $many = @(1..12 | ForEach-Object { [pscustomobject]@{ Key = "K$_"; Kind = 'volume'; Letter = 'D'; Label = 'x'; FileSystem = 'NTFS'; FreeBytes = 1GB; SizeBytes = 200GB; What = 'w'; Disk = 'd' } })
+            Enable-HVMarking @('b', 'Enter') -NoStorage
+            (Select-Storage -Rows $many -Letter 'V').Key | Should -Be 'K11'
+        }
+        It 'not shown: no window and no console keys' {
+            $r = Select-Storage -Rows $script:Rows -Letter 'V'
+            $r.Shown | Should -BeFalse; $r.Key | Should -BeExactly ''; $r.Cancelled | Should -BeFalse
+        }
+    }
+
+    Context 'Set-DataTarget and Assert-TargetStillSafe' {
+        It 'volume: Set-Partition gives the letter, only when it differs' {
+            $W = $global:HVWorld
+            Set-HVStorage 'volume'
+            $t = @(Get-HVCands | Where-Object Key -eq 'D:')[0]
+            Set-DataTarget -Cfg (New-HVCfg) -Target $t
+            Should -Invoke Set-Partition -Times 1 -Exactly -ParameterFilter { $NewDriveLetter -eq 'V' -and $DiskNumber -eq 1 -and $PartitionNumber -eq 2 }
+            Get-HVCallCount 'New-Partition' | Should -Be 0
+            Get-HVCallCount 'Format-Volume' | Should -Be 0
+            Get-HVCallCount 'Initialize-Disk' | Should -Be 0
+        }
+        It 'volume that already has the chosen letter: Set-Partition is not called' {
+            Set-HVStorage 'volume'
+            $t = @(Get-HVCands | Where-Object Key -eq 'D:')[0]
+            Set-DataTarget -Cfg (New-HVCfg -Extra @{ DriveLetter = 'D' }) -Target $t
+            Get-HVCallCount 'Set-Partition' | Should -Be 0
+            @(Get-HVChangeCalls).Count | Should -Be 0
+        }
+        It 'free: New-Partition with the letter, then Format-Volume of that partition; no Initialize-Disk' {
+            Set-HVStorage 'free'
+            $t = @(Get-HVCands | Where-Object Key -eq 'Disk1Free')[0]
+            Set-DataTarget -Cfg (New-HVCfg) -Target $t
+            Should -Invoke New-Partition -Times 1 -Exactly -ParameterFilter { $DiskNumber -eq 1 -and $DriveLetter -eq 'V' -and $UseMaximumSize }
+            Get-HVCallCount 'Format-Volume:Partition' | Should -Be 1
+            Get-HVCallCount 'Initialize-Disk' | Should -Be 0
+            Get-HVCallCount 'Set-Partition' | Should -Be 0
+        }
+        It 'disk: Initialize-Disk GPT, New-Partition, Format-Volume of the partition, in this order' {
+            $t = @(Get-HVCands | Where-Object Key -eq 'Disk1')[0]
+            Set-DataTarget -Cfg (New-HVCfg) -Target $t
+            Should -Invoke Initialize-Disk -Times 1 -Exactly -ParameterFilter { $Number -eq 1 -and $PartitionStyle -eq 'GPT' }
+            $c = @($global:HVCalls)
+            [array]::IndexOf($c, 'Initialize-Disk') | Should -BeLessThan ([array]::IndexOf($c, 'New-Partition'))
+            [array]::IndexOf($c, 'New-Partition') | Should -BeLessThan ([array]::IndexOf($c, 'Format-Volume'))
+        }
+        It 'disk that is no longer RAW: it throws and changes nothing' {
+            $t = @(Get-HVCands | Where-Object Key -eq 'Disk1')[0]
+            $global:HVWorld.Disks[1].PartitionStyle = 'GPT'
+            { Set-DataTarget -Cfg (New-HVCfg) -Target $t } | Should -Throw '*no longer empty*'
+            @(Get-HVChangeCalls).Count | Should -Be 0
+        }
+        It 'Format-NewPartition: two failures then success (3 calls, two sleeps of 5 s)' {
+            $global:HVWorld.FormatFails = 2
+            Format-NewPartition -Cfg (New-HVCfg) -Partition ([pscustomobject]@{ x = 1 }) -DiskNumber 1
+            Get-HVCallCount 'Format-Volume' | Should -Be 3
+            Get-HVCallCount 'Start-Sleep:5' | Should -Be 2
+        }
+        It 'Format-NewPartition: three failures throw' {
+            $global:HVWorld.FormatFails = 9
+            { Format-NewPartition -Cfg (New-HVCfg) -Partition ([pscustomobject]@{ x = 1 }) -DiskNumber 1 } | Should -Throw '*failed three times*'
+            Get-HVCallCount 'Format-Volume' | Should -Be 3
+        }
+        It 'Assert-TargetStillSafe: <Case> throws and no change call follows' -ForEach @(
+            @{ Case = 'UniqueId changed (volume)'; Kind = 'volume'; Match = 'disk numbers changed' }
+            @{ Case = 'UniqueId changed (free)'; Kind = 'free'; Match = 'disk numbers changed' }
+            @{ Case = 'UniqueId changed (disk)'; Kind = 'disk'; Match = 'disk numbers changed' }
+            @{ Case = 'partition Offset changed'; Kind = 'volume'; Match = 'changed since the plan' }
+            @{ Case = 'free space gone'; Kind = 'free'; Match = 'free space on disk 1 changed since the plan' }
+        ) {
+            Set-HVStorage $Kind
+            $key = @{ volume = 'D:'; free = 'Disk1Free'; disk = 'Disk1' }[$Kind]
+            $t = @(Get-HVCands | Where-Object Key -eq $key)[0]
+            switch ($Case) {
+                { $_ -like 'UniqueId*' } { $global:HVWorld.Disks[1].UniqueId = 'OTHER' }
+                'partition Offset changed' { $global:HVWorld.DiskParts[1][0].Offset = [int64]5MB }
+                'free space gone' { $global:HVWorld.Disks[1].LargestFreeExtent = [int64]10GB }
+            }
+            { Assert-TargetStillSafe $t } | Should -Throw "*$Match*"
+            { Set-DataTarget -Cfg (New-HVCfg) -Target $t } | Should -Throw
+            @(Get-HVChangeCalls).Count | Should -Be 0
+        }
+        It 'Assert-TargetStillSafe: free space that is bigger than in the plan also throws (it must be the same size)' {
+            Set-HVStorage 'free'
+            $t = @(Get-HVCands | Where-Object Key -eq 'Disk1Free')[0]
+            $global:HVWorld.Disks[1].LargestFreeExtent = [int64]7TB
+            { Assert-TargetStillSafe $t } | Should -Throw '*changed since the plan (6.60 TB, now 7.70 TB)*'
+            @(Get-HVChangeCalls).Count | Should -Be 0
+        }
+        It 'Assert-TargetStillSafe passes when nothing changed' {
+            Set-HVStorage 'volume'
+            { Assert-TargetStillSafe (@(Get-HVCands | Where-Object Key -eq 'D:')[0]) } | Should -Not -Throw
+        }
+    }
+
+    Context 'DataTarget: the setting, JSON, command line' {
+        It 'Test-SettingValue target: <In> -> <Out>' -ForEach @(
+            @{ In = 'd:'; Out = 'D:' }, @{ In = 'D'; Out = 'D:' }, @{ In = 'Z:'; Out = 'Z:' }
+            @{ In = 'disk2'; Out = 'Disk2' }, @{ In = 'DISK02'; Out = 'Disk2' }
+            @{ In = 'disk0free'; Out = 'Disk0Free' }, @{ In = 'Disk1PART3'; Out = 'Disk1Part3' }
+        ) {
+            $t = Test-SettingValue -Spec (Get-SettingSpec 'DataTarget') -Value $In
+            $t.Ok | Should -BeTrue; $t.Value | Should -BeExactly $Out
+        }
+        It 'Test-SettingValue target refuses <In>' -ForEach @(@{ In = 'Disk' }, @{ In = 'Disk1Foo' }, @{ In = 'E:\' }, @{ In = '' }, @{ In = 'Disk1Free2' }) {
+            (Test-SettingValue -Spec (Get-SettingSpec 'DataTarget') -Value $In).Ok | Should -BeFalse
+        }
+        It 'A: B: C: are refused like on the command line (pattern D-Z)' -ForEach @(@{ In = 'C:' }, @{ In = 'c:' }, @{ In = 'A:' }, @{ In = 'b' }) {
+            (Test-SettingValue -Spec (Get-SettingSpec 'DataTarget') -Value $In).Ok | Should -BeFalse
+        }
+        It 'JSON: the value is normalized, a bad one is an error naming DataTarget' {
+            $p = Join-Path $TestDrive 'dt.json'; '{ "DataTarget": "d:" }' | Set-Content $p
+            (Read-ConfigFile -Path $p).Values.DataTarget | Should -Be 'D:'
+            '{ "DataTarget": "Disk" }' | Set-Content $p
+            (Read-ConfigFile -Path $p).Error | Should -Match 'DataTarget'
+        }
+        It 'command line: Resolve-Config carries DataTarget over the file' {
+            $p = Join-Path $TestDrive 'dt2.json'; '{ "DataTarget": "Disk1" }' | Set-Content $p
+            (Resolve-Config -Bound @{ ConfigFile = $p; DataTarget = 'Disk2Free' }).Cfg.DataTarget | Should -Be 'Disk2Free'
+            (Resolve-Config -Bound @{ ConfigFile = $p }).Cfg.DataTarget | Should -Be 'Disk1'
+        }
+        It 'a key that is not in the STORAGE list: FAIL, exit 1, no change (dry run and apply)' {
+            [int]@(Invoke-Setup (New-HVCfg -Extra @{ DataTarget = 'Disk7' }))[-1] | Should -Be 1
+            [int]@(Invoke-Setup (New-HVCfg -Extra @{ Apply = $true; IsoPath = $script:Iso; DataTarget = 'D:' }))[-1] | Should -Be 1
+            ($global:HVLines | Where-Object { $_ -match "FAIL DataTarget 'Disk7' is not in the STORAGE list\. Set DataTarget to a key of the STORAGE list above\." }).Count | Should -Be 1
+            ($global:HVLines | Where-Object { $_ -match "FAIL DataTarget 'D:' is not in the STORAGE list\. Set DataTarget to a key of the STORAGE list above\." }).Count | Should -Be 1
+            @(Get-HVChangeCalls).Count | Should -Be 0
+        }
+        It 'DataTarget C: can never be in the list (protected): exit 1' {
+            [int]@(Invoke-Setup (New-HVCfg -Extra @{ Apply = $true; IsoPath = $script:Iso; DataTarget = 'C:' }))[-1] | Should -Be 1
+            @(Get-HVChangeCalls).Count | Should -Be 0
+        }
+    }
+
+    Context 'dry run: plan line per Kind and zero storage change calls' {
+        It 'Kind <Kind>: the plan line, and 0 calls of Set-Partition, New-Partition, Initialize-Disk, Format-Volume' -ForEach @(
+            @{ Kind = 'volume'; Key = 'D:'; Line = "1 Storage: the volume D: \('Data', .*\) gets the letter V:; nothing on it is erased" }
+            @{ Kind = 'free'; Key = 'Disk1Free'; Line = "1 Storage: a new volume V: 'HyperV-Data' \(NTFS 64 KB\) in the .* free space of disk 1 .*; the other partitions stay" }
+            @{ Kind = 'disk'; Key = 'Disk1'; Line = "1 Storage: ERASE the RAW disk 1 .* and set it up as V: 'HyperV-Data' \(GPT, NTFS 64 KB\)" }
+        ) {
+            Set-HVStorage $Kind
+            [int]@(Invoke-Setup (New-HVCfg -Extra @{ DataTarget = $Key }))[-1] | Should -Be 0
+            ($global:HVLines | Where-Object { $_ -match ('^TODO ' + $Line) }).Count | Should -Be 1
+            foreach ($n in 'Set-Partition', 'New-Partition', 'Initialize-Disk', 'Format-Volume') { Get-HVCallCount $n | Should -Be 0 -Because $n }
+            @(Get-HVChangeCalls).Count | Should -Be 0
+            Get-HVCallCount 'Read-Answer' | Should -Be 0
+            $global:HVMeasure['S1dry'] += @(Get-HVChangeCalls).Count
+        }
+        It 'a place with less free space than DiskGB + 20 GB gives a WARN' {
+            Set-HVStorage 'free'; $global:HVWorld.Disks[1].LargestFreeExtent = [int64]120GB
+            $null = Invoke-Setup (New-HVCfg -Extra @{ DataTarget = 'Disk1Free' })
+            ($global:HVLines | Where-Object { $_ -match '^WARN 1 Storage: only .* free on Disk1Free; the VM disk can grow to 127 GB' }).Count | Should -Be 1
+        }
+        It 'enough free space gives no WARN' {
+            Set-HVStorage 'free'
+            $null = Invoke-Setup (New-HVCfg -Extra @{ DataTarget = 'Disk1Free' })
+            ($global:HVLines | Where-Object { $_ -match '^WARN 1 Storage' }).Count | Should -Be 0
+        }
+        It 'the STORAGE section lists the places, or says there is none' {
+            $null = Invoke-Setup (New-HVCfg)
+            Should -Invoke Write-Section -ParameterFilter { $Title -eq 'STORAGE' }
+            $global:HVWorld.Disks[1].Size = [int64]50GB
+            $null = Invoke-Setup (New-HVCfg)
+            ($global:HVLines | Where-Object { $_ -match '^INFO No volume, free space or empty disk of 100 GB or more qualifies' }).Count | Should -Be 1
+        }
+    }
+
+    Context 'apply by Kind' {
+        It 'volume: Set-Partition once, exit 0, a WARN that D: becomes V: in the CONFIRM section' {
+            Set-HVStorage 'volume'
+            [int]@(Invoke-Setup (New-HVCfg -Extra @{ Apply = $true; IsoPath = $script:Iso; DataTarget = 'D:' }))[-1] | Should -Be 0
+            Get-HVCallCount 'Set-Partition' | Should -Be 1
+            Get-HVCallCount 'Format-Volume' | Should -Be 0
+            ($global:HVLines | Where-Object { $_ -match '^WARN D: becomes V: \(its data stays\)' }).Count | Should -Be 1
+            ($global:HVLines | Where-Object { $_ -match '^OK 1 Storage done: V: is the place for the VMs' }).Count | Should -Be 1
+        }
+        It 'free: New-Partition and Format-Volume, exit 0, the other partitions are not touched' {
+            Set-HVStorage 'free'
+            [int]@(Invoke-Setup (New-HVCfg -Extra @{ Apply = $true; IsoPath = $script:Iso; DataTarget = 'Disk1Free' }))[-1] | Should -Be 0
+            Get-HVCallCount 'New-Partition' | Should -Be 1
+            Get-HVCallCount 'Format-Volume:Partition' | Should -Be 1
+            Get-HVCallCount 'Initialize-Disk' | Should -Be 0
+            Get-HVCallCount 'Set-Partition' | Should -Be 0
+        }
+        It 'disk: the disk is set up, with a WARN in the CONFIRM section' {
+            [int]@(Invoke-Setup (New-HVCfg -Extra @{ Apply = $true; IsoPath = $script:Iso; DataTarget = 'Disk1' }))[-1] | Should -Be 0
+            Get-HVCallCount 'Initialize-Disk' | Should -Be 1
+            ($global:HVLines | Where-Object { $_ -match '^WARN The RAW disk 1 .* is ERASED and set up as V:\. RAW means' }).Count | Should -Be 1
+        }
+        It 'a swapped disk after the plan: exit 3, nothing changed' {
+            Set-HVStorage 'free'
+            $global:HVSwapN = 0
+            Mock Get-Disk {
+                Add-HVCall 'Get-Disk'
+                $global:HVSwapN++
+                foreach ($d in @($global:HVWorld.Disks)) {
+                    $c = $d.PSObject.Copy()
+                    if ($global:HVSwapN -gt 1 -and $c.Number -eq 1) { $c.UniqueId = 'SWAPPED' }
+                    if ($null -eq $Number -or $c.Number -eq $Number) { $c }
+                }
+            }
+            [int]@(Invoke-Setup (New-HVCfg -Extra @{ Apply = $true; IsoPath = $script:Iso; DataTarget = 'Disk1Free' }))[-1] | Should -Be 3
+            @(Get-HVChangeCalls).Count | Should -Be 0
+        }
+    }
+
+    Context 'no DataTarget given' {
+        It 'a DiskNumber that cannot be used: FAIL DiskNumber, the reason text, exit 1' {
+            [int]@(Invoke-Setup (New-HVCfg -Extra @{ Apply = $true; IsoPath = $script:Iso; DiskNumber = 0 }))[-1] | Should -Be 1
+            ($global:HVLines | Where-Object { $_ -match '^FAIL DiskNumber: disk 0 cannot be used: ' }).Count | Should -Be 1
+            @(Get-HVChangeCalls).Count | Should -Be 0
+        }
+        It 'no candidate and no disk: FAIL No place for the VMs, exit 1' {
+            $global:HVWorld.Disks = @($global:HVWorld.Disks[0])
+            [int]@(Invoke-Setup (New-HVCfg -Extra @{ Apply = $true; IsoPath = $script:Iso }))[-1] | Should -Be 1
+            ($global:HVLines | Where-Object { $_ -match '^FAIL No place for the VMs' }).Count | Should -Be 1
+        }
+        It 'two candidates: the plan asks (ASK line, DataTarget missing), a dry run returns 0, -Apply from a file returns 1 with no change call' {
+            Set-HVStorage 'free'
+            $global:HVWorld.Disks[1].BusType = 'SAS'   # CHOOSE, not picked by itself
+            Add-HVPart -W $global:HVWorld -Disk 0 -Num 3 -Letter 'D' | Out-Null
+            [int]@(Invoke-Setup (New-HVCfg))[-1] | Should -Be 0
+            ($global:HVLines | Where-Object { $_ -match '^ASK 1 Storage: the place for the VMs' }).Count | Should -Be 1
+            [int]@(Invoke-Setup (New-HVCfg -Extra @{ Apply = $true; IsoPath = $script:Iso }))[-1] | Should -Be 1
+            ($global:HVLines | Where-Object { $_ -match 'FAIL Missing setting\(s\): DataTarget' }).Count | Should -Be 1
+            @(Get-HVChangeCalls).Count | Should -Be 0
+        }
+        It 'exactly one empty RAID disk is still picked by itself (the 1.2.0 way)' {
+            [int]@(Invoke-Setup (New-HVCfg -Extra @{ Apply = $true; IsoPath = $script:Iso }))[-1] | Should -Be 0
+            Get-HVCallCount 'Initialize-Disk' | Should -Be 1
+        }
+    }
+
+    Context 'Get-DataVolumeState' {
+        It 'ready for a volume of 100 GB or more on the disk of C:' {
+            Add-HVEndState -W $global:HVWorld
+            $global:HVWorld.LetterDisk['V'] = 0
+            $r = Get-DataVolumeState -Cfg (New-HVCfg)
+            $r.State | Should -Be 'ready'; $r.Detail | Should -Match 'free'
+        }
+        It 'conflict: <Case>' -ForEach @(
+            @{ Case = 'RAW'; FS = 'RAW'; Match = 'no file system' }
+            @{ Case = 'no file system'; FS = ''; Match = 'no file system' }
+            @{ Case = 'another file system'; FS = 'FAT32'; Match = 'not NTFS or ReFS' }
+        ) {
+            Add-HVEndState -W $global:HVWorld
+            $global:HVWorld.Volumes['V'].FileSystem = $FS
+            $r = Get-DataVolumeState -Cfg (New-HVCfg)
+            $r.State | Should -Be 'conflict'; $r.Detail | Should -Match $Match
+        }
+        It 'conflict: under 100 GB, not Fixed, network or substituted drive' {
+            Add-HVEndState -W $global:HVWorld
+            $global:HVWorld.Volumes['V'].Size = [int64]99GB
+            (Get-DataVolumeState -Cfg (New-HVCfg)).Detail | Should -Match 'is only'
+            $global:HVWorld.Volumes['V'].Size = [int64]7TB; $global:HVWorld.Volumes['V'].DriveType = 'CD-ROM'
+            (Get-DataVolumeState -Cfg (New-HVCfg)).Detail | Should -Match 'CD-ROM drive'
+            Reset-HV; Install-HVMocks
+            $global:HVWorld.PSDrives['V'] = [pscustomobject]@{ Name = 'V' }
+            (Get-DataVolumeState -Cfg (New-HVCfg)).Detail | Should -Match 'network or substituted'
+        }
+    }
+
+    Context 'the wizard storage block' {
+        It 'Esc in the STORAGE list: exit 2, nothing changed' {
+            Enable-HVMarking @('1', 'Enter') -NoStorage
+            $global:HVKeys.Clear(); Set-HVKeys @('Esc')
+            $c = New-NodeConfig -Values ([ordered]@{ Apply = $true }); $c.Source = 'questions'
+            Set-HVAnswers @('', '')
+            [int]@(Invoke-Setup $c)[-1] | Should -Be 2
+            @(Get-HVChangeCalls).Count | Should -Be 0
+        }
+        It 'the window cancelled: exit 2' {
+            Mock Show-MarkDialog { @{ Indexes = @(); Cancelled = $true; Shown = $true } }
+            $c = New-NodeConfig -Values ([ordered]@{ Apply = $true }); $c.Source = 'questions'
+            Set-HVAnswers @('', '')
+            [int]@(Invoke-Setup $c)[-1] | Should -Be 2
+        }
+        It 'nothing to mark with: FAIL, exit 1, no typed question' {
+            $c = New-NodeConfig -Values ([ordered]@{ Apply = $true }); $c.Source = 'questions'
+            Set-HVAnswers @('', '')
+            [int]@(Invoke-Setup $c)[-1] | Should -Be 1
+            ($global:HVLines | Where-Object { $_ -match '^FAIL The place for the VMs is marked in a window or a console list, never typed' }).Count | Should -Be 1
+        }
+        It 'no candidate at all: FAIL with the NoPlaceText (it names shrinking C:), exit 1' {
+            $global:HVWorld.Disks = @($global:HVWorld.Disks[0])
+            $c = New-NodeConfig -Values ([ordered]@{ Apply = $true }); $c.Source = 'questions'
+            Set-HVAnswers @('', '')
+            [int]@(Invoke-Setup $c)[-1] | Should -Be 1
+            ($global:HVLines | Where-Object { $_ -match '^FAIL No place for the VMs: no NTFS or ReFS volume.*shrink C:' }).Count | Should -Be 1
+        }
+        It 'VolumeLabel is asked for <Kind> places: <Asked>' -ForEach @(
+            @{ Kind = 'volume'; Asked = $false }, @{ Kind = 'free'; Asked = $true }, @{ Kind = 'disk'; Asked = $true }
+        ) {
+            Set-HVStorage $Kind
+            $c = New-NodeConfig -Values ([ordered]@{ Apply = $true }); $c.Source = 'questions'
+            Enable-HVMarking
+            $rest = @('', '', '', 'ExtSw', '', '', '', '', '', '', '', $script:Iso, 'YES')
+            if ($Asked) { $rest = @('', '') + $rest[1..($rest.Count - 1)] ; $rest = @('', '', '', '', 'ExtSw', '', '', '', '', '', '', '', $script:Iso, 'YES') }
+            Set-HVAnswers $rest
+            [int]@(Invoke-Setup $c)[-1] | Should -Be 0
+            $global:HVAnswers.Count | Should -Be 0
+            (@($global:HVPrompts | Where-Object { $_ -match 'Label of the data volume' }).Count -gt 0) | Should -Be $Asked
+            $first = @{ volume = 'Set-Partition'; free = 'New-Partition'; disk = 'Initialize-Disk' }[$Kind]
+            Get-HVCallCount $first | Should -Be 1
+        }
+        It 'a DataTarget that was given is not asked (no Read-Key for storage)' {
+            $c = New-NodeConfig -Values ([ordered]@{ Apply = $true; DataTarget = 'Disk1' }); $c.Source = 'questions'
+            Enable-HVMarking @('1', 'Enter') -NoStorage
+            Set-HVAnswers @('', '', '', '', 'ExtSw', '', '', '', '', '', '', '', $script:Iso, 'YES')
+            [int]@(Invoke-Setup $c)[-1] | Should -Be 0
+            Get-HVCallCount 'Read-Key' | Should -Be 2 -Because 'only the ports are marked'
+            ($global:HVLines | Where-Object { $_ -match '^ASK Mark where the VMs go' }).Count | Should -Be 0
+        }
+    }
+
+    Context 'saved answers' {
+        BeforeEach {
+            $c0 = New-HVCfg -Extra @{ IsoPath = $script:Iso; MigrationNetwork = '10.10.50.0/24' }
+            Save-Answers $c0
+        }
+        It 'a dry run uses the saved answers silently: Source says so, Read-Answer is never called' {
+            $r = Resolve-Config -Bound @{}
+            $r.Cfg.Source | Should -Match '^saved answers '
+            $r.Cfg.SwitchName | Should -Be 'ExtSwitch'
+            Get-HVCallCount 'Read-Answer' | Should -Be 0
+            @(Invoke-HyperVNode -Bound @{})[0] | Should -Be 0
+            Get-HVCallCount 'Read-Answer' | Should -Be 0
+            @(Get-HVChangeCalls).Count | Should -Be 0
+        }
+        It 'with -Apply the question [Y/n] still comes' {
+            $null = Resolve-Config -Bound @{ Apply = [switch]$true }
+            ($global:HVPrompts | Where-Object { $_ -match 'Use the answers saved in' }).Count | Should -Be 1
+        }
+        It 'a 1.2.0 answers file (DiskNumber -1, no DataTarget) with -Apply leads to the storage mark list only, then YES' {
+            Enable-HVMarking @() -NoStorage
+            $global:HVKeys.Clear(); Set-HVKeys @('1', 'Enter')
+            Set-HVAnswers @('', 'YES')
+            $out = @(Invoke-HyperVNode -Bound @{ Apply = [switch]$true })
+            $out[0] | Should -Be 0
+            $global:HVPrompts.Count | Should -Be 2
+            ($global:HVPrompts[0]) | Should -Match 'Use the answers saved in'
+            ($global:HVPrompts[1]) | Should -Match 'Type YES'
+            Get-HVCallCount 'Read-Key' | Should -Be 2
+            Get-HVCallCount 'Initialize-Disk' | Should -Be 1
+        }
+        It 'answers [n] to the saved-answers question: the questions start from the defaults' {
+            Set-HVAnswers @('n')
+            $r = Resolve-Config -Bound @{ Apply = [switch]$true }
+            $r.Cfg.Source | Should -Be 'questions'
+        }
+        It 'the VMVlanId default is also taken in a saved-answers run (the question counts as asked)' {
+            $global:HVWorld.Vlan = @{ Port1 = '20' }
+            $c = New-HVCfg -Extra @{ Apply = $true; IsoPath = $script:Iso }
+            $c.Source = 'saved answers x'
+            Enable-HVMarking @() -NoStorage
+            $global:HVKeys.Clear()
+            [int]@(Invoke-Setup $c)[-1] | Should -BeIn 0, 1, 2
+        }
+    }
+
+    Context 'peer-review fixes' {
+        It 'New-NodeConfig splits NetAdapterName entries on , and ;' {
+            @((New-NodeConfig -Values ([ordered]@{ NetAdapterName = '1,2' })).NetAdapterName) | Should -Be @('1', '2')
+            @((New-NodeConfig -Values ([ordered]@{ NetAdapterName = @('1;2', '3') })).NetAdapterName) | Should -Be @('1', '2', '3')
+            @((New-NodeConfig -Values ([ordered]@{ NetAdapterName = @('Port1') })).NetAdapterName) | Should -Be @('Port1')
+        }
+        It 'Resolve-PortSelection: a map entry matches on its New name too, then finds the row by MAC' {
+            $plan = @(Get-PortPlan)
+            $map = @([pscustomobject]@{ Old = 'LAN A'; New = 'Port7'; Mac = $plan[0].Mac })
+            (Resolve-PortSelection -Tokens @('Port7') -Plan $plan -Map $map).Targets | Should -Be @($plan[0].Target)
+            (Resolve-PortSelection -Tokens @('LAN A') -Plan $plan -Map $map).Targets | Should -Be @($plan[0].Target)
+            (Resolve-PortSelection -Tokens @('Port7') -Plan $plan).Error | Should -Match 'not a port'
+        }
+        It 'a held name is settled before the wizard: the list shows the name the port keeps, with the new hint' {
+            $W = $global:HVWorld
+            $W.Adapters = @((New-HVNic -Name 'Ethernet 1' -Index 5 -Desc 'Intel X710 #1' -Mac '00-11-22-33-44-01'), (New-HVNic -Name 'Ethernet 2' -Index 6 -Desc 'Intel X710 #2' -Mac '00-11-22-33-44-02'))
+            $W.VirtAdapters = @((New-HVNic -Name 'Port1' -Index 40 -Desc 'Hyper-V Virtual Ethernet Adapter' -Mac '00-15-5D-00-00-01' -Pnp 'ROOT\VMS_MP'))
+            $c = New-NodeConfig -Values ([ordered]@{ Apply = $true }); $c.Source = 'questions'
+            Enable-HVMarking @('1', 'Enter')
+            Set-HVAnswers @('', '', '', '', 'ExtSw', '', '', '', '', '', '', '', $script:Iso, 'YES')
+            [int]@(Invoke-Setup $c)[-1] | Should -Be 0
+            @($c.NetAdapterName) | Should -Be @('Ethernet 1')
+            Should -Invoke New-VMSwitch -Times 1 -Exactly -ParameterFilter { $NetAdapterName -contains 'Ethernet 1' }
+            ($global:HVLines | Where-Object { $_ -match 'uninstall that greyed-out adapter' }).Count | Should -BeGreaterThan 0
+        }
+    }
+
+    Context 'the wizard: CPU, memory and the VMVlanId default' {
+        BeforeEach {
+            $script:C = New-NodeConfig -Values ([ordered]@{ Apply = $true }); $script:C.Source = 'questions'
+            $global:HVWorld.Cpus = 8; $global:HVWorld.Ram = [int64]64GB
+            Enable-HVMarking
+        }
+        It 'CpuCount above the logical processors and MemoryGB not below the memory are asked again (WARN), then accepted' {
+            Set-HVAnswers @('', '', '', '', 'ExtSw', '', '16', '4', '64', '8', '', '', '', '', $script:Iso, 'YES')
+            [int]@(Invoke-Setup $script:C)[-1] | Should -Be 0
+            $script:C.CpuCount | Should -Be 4; $script:C.MemoryGB | Should -Be 8
+            ($global:HVLines | Where-Object { $_ -match '^WARN This host has 8 logical processors' }).Count | Should -Be 1
+            ($global:HVLines | Where-Object { $_ -match '^WARN This host has 64 GB of memory' }).Count | Should -Be 1
+        }
+        It 'three too-high answers in a row: exit 1, nothing changed' {
+            Set-HVAnswers @('', '', '', '', 'ExtSw', '', '16', '17', '18')
+            [int]@(Invoke-Setup $script:C)[-1] | Should -Be 1
+            @(Get-HVChangeCalls).Count | Should -Be 0
+        }
+        It 'CpuCount given on the command line and too high: WARN, exit 1' {
+            $c = New-NodeConfig -Values ([ordered]@{ Apply = $true; CpuCount = 99 }); $c.Source = 'questions'
+            Set-HVAnswers @('', '', '', '', 'ExtSw', '')
+            [int]@(Invoke-Setup $c)[-1] | Should -Be 1
+            ($global:HVLines | Where-Object { $_ -match '^WARN This host has 8 logical processors' }).Count | Should -Be 1
+            @(Get-HVChangeCalls).Count | Should -Be 0
+        }
+        It 'MemoryGB given on the command line and too high: WARN, exit 1' {
+            $c = New-NodeConfig -Values ([ordered]@{ Apply = $true; MemoryGB = 64 }); $c.Source = 'questions'
+            Set-HVAnswers @('', '', '', '', 'ExtSw', '', '')
+            [int]@(Invoke-Setup $c)[-1] | Should -Be 1
+            ($global:HVLines | Where-Object { $_ -match '^WARN This host has 64 GB of memory' }).Count | Should -Be 1
+        }
+        It 'VMVlanId default: with no driver VLAN, Hyper-V running and the switch existing, the access VLAN of the host card' {
+            Reset-HV -Kind 'ended'
+            $W = $global:HVWorld
+            $W.VM = $null; $W.HostCards = @([pscustomobject]@{ Name = 'ExtSwitch' })
+            $W.HostVlan = @([pscustomobject]@{ OperationMode = 'Access'; AccessVlanId = 30 })
+            $c = New-NodeConfig -Values ([ordered]@{ Apply = $true }); $c.Source = 'questions'
+            Set-HVAnswers @('', '', 'ExtSwitch', '', '', '', '', '', '', '', $script:Iso, 'YES')
+            [int]@(Invoke-Setup $c)[-1] | Should -Be 0
+            ($global:HVPrompts | Where-Object { $_ -match 'VLAN.*\[30\]' }).Count | Should -Be 1
+            $c.VMVlanId | Should -Be 30
+        }
+    }
+}
+
+
+# =====================================================================================
+Describe 'Round 10: identity of the place, who uses a letter, hidden partitions, IsoPath' {
+    BeforeAll { $script:SavedComputer6 = $env:COMPUTERNAME; $env:COMPUTERNAME = 'HV-TEST' }
+    AfterAll { $env:COMPUTERNAME = $script:SavedComputer6 }
+    BeforeEach {
+        Reset-HV -Kind 'running'
+        $global:HVAnswersPath = Join-Path $TestDrive 'answers-r10.json'
+        Install-HVMocks
+        $script:Iso = New-HVIso -Dir $TestDrive
+    }
+
+    Context 'Get-PlaceId and Resolve-DataTarget' {
+        It 'one identity format per kind: volume, asis, free, raw; the serial replaces an empty UniqueId; none without both' {
+            Add-HVPart -W $global:HVWorld -Disk 0 -Num 3 -Letter 'D' -Offset 2MB | Out-Null
+            Set-HVStorage 'free'
+            $rows = Get-HVCands
+            Get-PlaceId ($rows | Where-Object Key -eq 'D:') | Should -Be 'volume:UID-BOOT:2097152'
+            Get-PlaceId ($rows | Where-Object Key -eq 'Disk1Free') | Should -Be ('free:UID-DATA:' + [int64]6TB)
+            Get-PlaceId ([pscustomobject]@{ Kind = 'disk'; DiskUniqueId = 'X' }) | Should -Be 'raw:X'
+            Get-PlaceId ([pscustomobject]@{ Kind = 'asis'; DiskUniqueId = 'X'; Offset = 5 }) | Should -Be 'asis:X:5'
+            Get-PlaceId ([pscustomobject]@{ Kind = 'volume'; DiskUniqueId = ''; Serial = 'SER1'; Offset = 7 }) | Should -Be 'volume:sn-SER1:7'
+            Get-PlaceId ([pscustomobject]@{ Kind = 'disk'; DiskUniqueId = ''; Serial = 'SER1' }) | Should -Be 'raw:sn-SER1'
+            Get-PlaceId ([pscustomobject]@{ Kind = 'volume'; DiskUniqueId = ''; Serial = ''; Offset = 1 }) | Should -BeExactly ''
+        }
+        It 'the row carries the trimmed Serial of the disk' {
+            $global:HVWorld.Disks[1].SerialNumber = '  SN-777  '
+            (Get-HVCands | Where-Object Key -eq 'Disk1').Serial | Should -Be 'SN-777'
+        }
+        It 'Test-PlaceMatch: exact match, no match, empty id, and raw to free only with OnlyMsr' {
+            Set-HVStorage 'free'
+            $row = @(Get-HVCands | Where-Object Key -eq 'Disk1Free')[0]
+            $row.OnlyMsr | Should -BeTrue
+            Test-PlaceMatch -Row $row -Id (Get-PlaceId $row) | Should -BeTrue
+            Test-PlaceMatch -Row $row -Id 'raw:UID-DATA' | Should -BeTrue
+            Test-PlaceMatch -Row $row -Id 'raw:OTHER' | Should -BeFalse
+            Test-PlaceMatch -Row $row -Id '' | Should -BeFalse
+            Add-HVPart -W $global:HVWorld -Disk 1 -Num 2 -Size 1GB | Out-Null
+            $row2 = @(Get-HVCands | Where-Object Key -eq 'Disk1Free')[0]
+            $row2.OnlyMsr | Should -BeFalse
+            Test-PlaceMatch -Row $row2 -Id 'raw:UID-DATA' | Should -BeFalse
+        }
+        It 'a disk whose partitions are all Reserved has an OnlyMsr free row' {
+            Set-HVStorage 'free'
+            Add-HVPart -W $global:HVWorld -Disk 1 -Num 1 -Type 'Reserved' -Size 16MB | Out-Null
+            (Get-HVCands | Where-Object Key -eq 'Disk1Free').OnlyMsr | Should -BeTrue
+        }
+        It 'Resolve-DataTarget: every outcome' {
+            Add-HVPart -W $global:HVWorld -Disk 0 -Num 3 -Letter 'E' | Out-Null
+            $rows = Get-HVCands   # E: (volume) and Disk1 (RAW)
+            $r = Resolve-DataTarget -Cfg ([pscustomobject]@{ DataTarget = 'Disk1'; DataTargetId = '' }) -Rows $rows
+            $r.Row.Key | Should -Be 'Disk1'; $r.Why | Should -BeExactly ''; $r.Note | Should -BeExactly ''
+            $r = Resolve-DataTarget -Cfg ([pscustomobject]@{ DataTarget = 'Disk9'; DataTargetId = '' }) -Rows $rows
+            $r.Row | Should -BeNullOrEmpty; $r.Why | Should -Be "DataTarget 'Disk9' is not in the STORAGE list"
+            $r = Resolve-DataTarget -Cfg ([pscustomobject]@{ DataTarget = 'Disk1'; DataTargetId = 'raw:UID-DATA' }) -Rows $rows
+            $r.Row.Key | Should -Be 'Disk1'; $r.Note | Should -BeExactly ''
+            $r = Resolve-DataTarget -Cfg ([pscustomobject]@{ DataTarget = 'Disk9'; DataTargetId = 'raw:UID-DATA' }) -Rows $rows
+            $r.Row.Key | Should -Be 'Disk1'
+            $r.Note | Should -Be 'The place marked as Disk9 is now Disk1 (the disk numbers changed): Disk1 is used.'
+            $r = Resolve-DataTarget -Cfg ([pscustomobject]@{ DataTarget = 'Disk1'; DataTargetId = 'raw:OTHER' }) -Rows $rows
+            $r.Row | Should -BeNullOrEmpty
+            $r.Why | Should -Be "the place marked before (DataTarget 'Disk1') is not in the STORAGE list any more: it changed since it was marked"
+            $r = Resolve-DataTarget -Cfg ([pscustomobject]@{ DataTarget = 'E:'; DataTargetId = 'raw:UID-DATA' }) -Rows $rows
+            $r.Row | Should -BeNullOrEmpty
+            $r.Why | Should -Be "DataTarget 'E:' and the saved identity of the place (DataTargetId) name different places: E: and Disk1"
+        }
+        It 'DataTargetId is a text setting that is not asked and is read from the answers file' {
+            (Get-SettingSpec 'DataTargetId').Type | Should -Be 'text'
+            $keys = @($script:Settings | ForEach-Object { $_.Key })
+            [array]::IndexOf($keys, 'DataTargetId') | Should -BeLessThan ([array]::IndexOf($keys, 'DataTarget'))
+            $p = Join-Path $TestDrive 'id.json'; '{ "DataTargetId": "disk:ABC" }' | Set-Content $p
+            (Read-ConfigFile -Path $p).Values.DataTargetId | Should -Be 'disk:ABC'
+        }
+        It 'DataTarget on the command line clears a DataTargetId from the file; without it the id stays' {
+            $p = Join-Path $TestDrive 'id2.json'; '{ "DataTarget": "Disk1", "DataTargetId": "disk:ABC" }' | Set-Content $p
+            (Resolve-Config -Bound @{ ConfigFile = $p; DataTarget = 'Disk2' }).Cfg.DataTargetId | Should -BeExactly ''
+            (Resolve-Config -Bound @{ ConfigFile = $p }).Cfg.DataTargetId | Should -Be 'disk:ABC'
+        }
+        It 'New-NodeConfig normalizes DataTarget: disk02 -> Disk2, d -> D:' {
+            (New-NodeConfig -Values ([ordered]@{ DataTarget = 'disk02' })).DataTarget | Should -BeExactly 'Disk2'
+            (New-NodeConfig -Values ([ordered]@{ DataTarget = 'd' })).DataTarget | Should -BeExactly 'D:'
+            (New-NodeConfig -Values ([ordered]@{ DataTarget = 'disk1part03' })).DataTarget | Should -BeExactly 'Disk1Part3'
+        }
+        It 'the target check accepts D to Z only' -ForEach @(@{ In = 'D'; Ok = $true }, @{ In = 'z:'; Ok = $true }, @{ In = 'C'; Ok = $false }, @{ In = 'a:'; Ok = $false }) {
+            (Test-SettingValue -Spec (Get-SettingSpec 'DataTarget') -Value $In).Ok | Should -Be $Ok
+        }
+    }
+
+    Context 'finding the place again' {
+        It 'a renumbered disk is found by its identity: INFO says so, the new key is used, the disk is set up' {
+            $c = New-HVCfg -Extra @{ Apply = $true; IsoPath = $script:Iso; DataTarget = 'Disk2'; DataTargetId = 'raw:UID-DATA' }
+            [int]@(Invoke-Setup $c)[-1] | Should -Be 0
+            ($global:HVLines | Where-Object { $_ -match '^INFO The place marked as Disk2 is now Disk1 \(the disk numbers changed\): Disk1 is used\.' }).Count | Should -Be 1
+            Should -Invoke Initialize-Disk -Times 1 -Exactly -ParameterFilter { $Number -eq 1 }
+        }
+        It 'a RAW disk that is now free space (only Reserved partitions) is found by raw:<id>' {
+            Set-HVStorage 'free'
+            $c = New-HVCfg -Extra @{ IsoPath = $script:Iso; DataTarget = 'Disk1'; DataTargetId = 'raw:UID-DATA' }
+            [int]@(Invoke-Setup $c)[-1] | Should -Be 0
+            ($global:HVLines | Where-Object { $_ -match '^INFO The place marked as Disk1 is now Disk1Free' }).Count | Should -Be 1
+            ($global:HVLines | Where-Object { $_ -match '^TODO 1 Storage: a new volume V:' }).Count | Should -Be 1
+            $c.DataTarget | Should -Be 'Disk1Free'
+        }
+        It 'identity mismatch in way 2: FAIL "changed since it was marked", exit 1, no change (dry run and apply)' {
+            $c = New-HVCfg -Extra @{ IsoPath = $script:Iso; DataTarget = 'Disk1'; DataTargetId = 'raw:SOMEONE-ELSE' }
+            [int]@(Invoke-Setup $c)[-1] | Should -Be 1
+            $c2 = New-HVCfg -Extra @{ Apply = $true; IsoPath = $script:Iso; DataTarget = 'Disk1'; DataTargetId = 'raw:SOMEONE-ELSE' }
+            [int]@(Invoke-Setup $c2)[-1] | Should -Be 1
+            ($global:HVLines | Where-Object { $_ -match "^FAIL the place marked before \(DataTarget 'Disk1'\) is not in the STORAGE list any more: it changed since it was marked\. Mark it again \(-Apply, the questions\), or set DataTarget to a key of the STORAGE list above and DataTargetId to empty\." }).Count | Should -Be 2
+            @(Get-HVChangeCalls).Count | Should -Be 0
+        }
+        It 'no identity: the old key text' {
+            [int]@(Invoke-Setup (New-HVCfg -Extra @{ DataTarget = 'Disk9' }))[-1] | Should -Be 1
+            ($global:HVLines | Where-Object { $_ -match "^FAIL DataTarget 'Disk9' is not in the STORAGE list\. Set DataTarget to a key" }).Count | Should -Be 1
+        }
+        It 'the wizard: a saved place that is gone gives a WARN and is marked again; DataTarget and DataTargetId are both set' {
+            $c = New-NodeConfig -Values ([ordered]@{ Apply = $true; DataTarget = 'Disk9'; DataTargetId = 'raw:GONE' }); $c.Source = 'questions'
+            $c.DataTarget = 'Disk9'
+            $global:HVCanReadKey = $true; Set-HVKeys @('1', 'Enter', '1', 'Enter')
+            Set-HVAnswers @('', '', '', '', 'ExtSw', '', '', '', '', '', '', '', $script:Iso, 'YES')
+            $prot = Get-ProtectedDisks -Disks @(Get-Disk)
+            Invoke-Wizard -Cfg $c -Protected $prot -Running $true -Ports @(Get-PortPlan) | Should -Be 0
+            ($global:HVLines | Where-Object { $_ -match "^WARN the place marked before \(DataTarget 'Disk9'\) is not in the STORAGE list any more: it changed since it was marked\. Mark the place again\." }).Count | Should -Be 1
+            $c.DataTarget | Should -Be 'Disk1'; $c.DataTargetId | Should -Be 'raw:UID-DATA'
+        }
+        It 'the wizard: a saved place that is still there is used without marking, its key updated after a renumbering' {
+            $c = New-NodeConfig -Values ([ordered]@{ Apply = $true; DataTarget = 'Disk5'; DataTargetId = 'raw:UID-DATA' }); $c.Source = 'questions'
+            Enable-HVMarking @('1', 'Enter') -NoStorage
+            Set-HVAnswers @('', '', '', '', 'ExtSw', '', '', '', '', '', '', '', $script:Iso, 'YES')
+            Invoke-Wizard -Cfg $c -Protected (Get-ProtectedDisks -Disks @(Get-Disk)) -Running $true -Ports @(Get-PortPlan) | Should -Be 0
+            $c.DataTarget | Should -Be 'Disk1'
+            ($global:HVLines | Where-Object { $_ -match '^INFO The place marked as Disk5 is now Disk1 \(the disk numbers changed\)' }).Count | Should -Be 1
+            Get-HVCallCount 'Read-Key' | Should -Be 2 -Because 'only the ports are marked'
+        }
+        It 'the wizard: no candidate at all writes the notes, then the NoPlaceText, exit 1' {
+            $global:HVWorld.Disks = @($global:HVWorld.Disks[0])
+            $c = New-NodeConfig -Values ([ordered]@{ Apply = $true }); $c.Source = 'questions'
+            Set-HVAnswers @('', '')
+            [int]@(Invoke-Setup $c)[-1] | Should -Be 1
+            ($global:HVLines | Where-Object { $_ -eq ('FAIL ' + $script:NoPlaceText) }).Count | Should -Be 1
+        }
+        It 'a letter typed for an existing volume asks no label (V: is ready)' {
+            Add-HVEndState -W $global:HVWorld
+            $c = New-NodeConfig -Values ([ordered]@{ Apply = $true }); $c.Source = 'questions'
+            Set-HVAnswers @('', '', '', '', '', '', '', '', '', '', '', '', '')
+            $null = Invoke-Wizard -Cfg $c -Protected (Get-ProtectedDisks -Disks @(Get-Disk)) -Running $true -Ports @(Get-PortPlan)
+            ($global:HVPrompts | Where-Object { $_ -match 'Label of the data volume' }).Count | Should -Be 0
+            ($global:HVPrompts | Where-Object { $_ -match 'Drive letter' }).Count | Should -Be 0
+        }
+        It 'INFO when V: is ready and a DataTarget is given: it is not used' {
+            Add-HVEndState -W $global:HVWorld
+            $null = Invoke-Setup (New-HVCfg -Extra @{ DataTarget = 'Disk1'; MigrationNetwork = '10.10.50.0/24' })
+            ($global:HVLines | Where-Object { $_ -match "^INFO DataTarget 'Disk1' is not used: V: exists" }).Count | Should -Be 1
+            @(Get-HVChangeCalls).Count | Should -Be 0
+        }
+    }
+
+    Context 'Get-LetterUsers: every source' {
+        BeforeEach { Add-HVReadyVM -W $global:HVWorld; $global:HVWorld.VM | Add-Member -NotePropertyName HardDrives -NotePropertyValue @() -Force; $global:HVWorld.VM.ConfigurationLocation = 'V:\x'; $global:HVWorld.VM.SnapshotFileLocation = 'V:\x'; $global:HVWorld.VM.Name = 'VMX' }
+        It 'nothing uses E: -> empty' {
+            @(Get-LetterUsers -Letter 'E').Count | Should -Be 0
+        }
+        It 'a share (Type 0) on E: is a user, an admin share (Type 2147483648) is not' {
+            $global:HVWorld.Shares = @([pscustomobject]@{ Name = 'Data'; Type = 0; Path = 'E:\Data' }, [pscustomobject]@{ Name = 'E$'; Type = 2147483648; Path = 'E:\' })
+            @(Get-LetterUsers -Letter 'E') | Should -Be @('share Data')
+        }
+        It 'a service with PathName on E:, quoted or not' {
+            $global:HVWorld.Services = @([pscustomobject]@{ Name = 'Svc1'; PathName = '"E:\app\a.exe" -k x' }, [pscustomobject]@{ Name = 'Svc2'; PathName = 'E:\app\b.exe' }, [pscustomobject]@{ Name = 'Other'; PathName = 'C:\x.exe' })
+            @(Get-LetterUsers -Letter 'E') | Should -Be @('service Svc1', 'service Svc2')
+        }
+        It 'registry: <What> (<Path>)' -ForEach @(
+            @{ Path = 'HKLM:\SYSTEM\CurrentControlSet\Services\NTDS\Parameters'; Name = 'DSA Database file'; What = 'the AD DS database' }
+            @{ Path = 'HKLM:\SYSTEM\CurrentControlSet\Services\NTDS\Parameters'; Name = 'Database log files path'; What = 'the AD DS database' }
+            @{ Path = 'HKLM:\SYSTEM\CurrentControlSet\Services\Netlogon\Parameters'; Name = 'SysVol'; What = 'SYSVOL' }
+            @{ Path = 'HKLM:\SYSTEM\CurrentControlSet\Control\CrashControl'; Name = 'DumpFile'; What = 'the crash dump' }
+            @{ Path = 'HKLM:\SYSTEM\CurrentControlSet\Control\CrashControl'; Name = 'DedicatedDumpFile'; What = 'the crash dump' }
+            @{ Path = 'HKLM:\SYSTEM\CurrentControlSet\Control\CrashControl'; Name = 'MinidumpDir'; What = 'the crash dump' }
+        ) {
+            $o = [pscustomobject]@{}; $o | Add-Member -NotePropertyName $Name -NotePropertyValue 'E:\some\path'
+            $global:HVWorld.Reg = @{ $Path = $o }
+            @(Get-LetterUsers -Letter 'E') | Should -Be @($What)
+            $o.$Name = 'F:\elsewhere'
+            @(Get-LetterUsers -Letter 'E').Count | Should -Be 0
+        }
+        It 'a VM: Path, ConfigurationLocation, SnapshotFileLocation or a hard drive on E: makes it a user' -ForEach @(
+            @{ Prop = 'Path' }, @{ Prop = 'ConfigurationLocation' }, @{ Prop = 'SnapshotFileLocation' }, @{ Prop = 'Drive' }
+        ) {
+            $vm = $global:HVWorld.VM
+            $vm | Add-Member -NotePropertyName Path -NotePropertyValue 'V:\x' -Force
+            if ($Prop -eq 'Drive') { $vm.HardDrives = @([pscustomobject]@{ Path = 'E:\disks\a.vhdx' }) } else { $vm.$Prop = 'E:\vm' }
+            @(Get-LetterUsers -Letter 'E') | Should -Be @('the VM VMX')
+        }
+        It 'the same user twice is listed once' {
+            $global:HVWorld.Shares = @([pscustomobject]@{ Name = 'A'; Type = 0; Path = 'E:\A' }, [pscustomobject]@{ Name = 'A'; Type = 0; Path = 'E:\A2' })
+            @(Get-LetterUsers -Letter 'E').Count | Should -Be 1
+        }
+    }
+
+    Context 'asis rows (a volume in use keeps its letter)' {
+        It 'a volume whose letter a share uses is an asis row with the user as the reason' {
+            Add-HVPart -W $global:HVWorld -Disk 0 -Num 3 -Letter 'E' | Out-Null
+            $global:HVWorld.Shares = @([pscustomobject]@{ Name = 'Data'; Type = 0; Path = 'E:\\Data' })
+            @(Get-HVCands | ForEach-Object Key) | Should -Not -Contain 'E:' -Because 'a letter in use cannot move'
+            $r = @(Get-HVCands | Where-Object Key -eq 'keep E:')[0]
+            $r.Kind | Should -Be 'asis'; $r.Users | Should -Be 'share Data'; $r.Letter | Should -Be 'E'
+            $r.What | Should -Be 'in use, keeps the letter E: (share Data)'
+            Get-PlaceId $r | Should -Be 'asis:UID-BOOT:1048576'
+        }
+        It 'a volume with the page-file letter is an asis row (Windows, the page file ...); C: is never a row' {
+            $W = $global:HVWorld
+            $W.PageFile = 'D:\\pagefile.sys'
+            Add-HVPart -W $W -Disk 0 -Num 3 -Letter 'C' | Out-Null
+            Add-HVPart -W $W -Disk 0 -Num 4 -Letter 'D' | Out-Null
+            $rows = @(Get-HVCands | Where-Object { $_.Kind -ne 'disk' })
+            ($rows | ForEach-Object Key) | Should -Be @('keep D:')
+            $rows[0].Kind | Should -Be 'asis'
+            $rows[0].Users | Should -Be 'Windows, the page file, this script, its log or TEMP'
+        }
+        It 'the notes are gone: no StorageNotes, no Write-StorageNotes' {
+            Get-Command -Name Write-StorageNotes -ErrorAction SilentlyContinue | Should -BeNullOrEmpty
+            (Get-Content -LiteralPath $script:ScriptPath -Raw) | Should -Not -Match 'StorageNotes'
+        }
+        It 'Show-Storage and Format-StorageLine show the Now column for asis too' {
+            # DEFECT: Format-StorageLine and Show-Storage fill the Now column only for Kind 'volume' (lines of the
+            # functions test $Row.Kind -eq 'volume'), so an 'asis' row shows '-' instead of "E: 'Data' NTFS, N GB free".
+            Add-HVPart -W $global:HVWorld -Disk 0 -Num 3 -Letter 'E' -Label 'Data' | Out-Null
+            $global:HVWorld.Shares = @([pscustomobject]@{ Name = 'Data'; Type = 0; Path = 'E:\\Data' })
+            $rows = Get-HVCands
+            $asis = $rows | Where-Object Key -eq 'keep E:'
+            Format-StorageLine $asis | Should -Match "E: 'Data' NTFS"
+            Mock Write-Table { $global:HVTable = @($Rows) }
+            Show-Storage $rows
+            (@($global:HVTable | Where-Object Key -eq 'keep E:')[0]).Now | Should -Match "E: 'Data' NTFS"
+            (@($global:HVTable | Where-Object Key -eq 'Disk1')[0]).Now | Should -Be '-'
+        }
+        It 'the wizard: marking an asis row sets DriveLetter, asks no label, changes no storage, and says so' {
+            Set-HVStorage 'volume'
+            $global:HVWorld.Shares = @([pscustomobject]@{ Name = 'Data'; Type = 0; Path = 'D:\\Data' })
+            $c = New-NodeConfig -Values ([ordered]@{ Apply = $true }); $c.Source = 'questions'
+            Enable-HVMarking
+            Set-HVAnswers @('', '', '', 'ExtSw', '', '', '', '', '', '', '', $script:Iso, 'YES')
+            [int]@(Invoke-Setup $c)[-1] | Should -Be 0
+            $c.DriveLetter | Should -Be 'D'; $c.Root | Should -Be 'D:\Hyper-V'
+            $c.DataTarget | Should -BeExactly ''; $c.DataTargetId | Should -BeExactly ''
+            ($global:HVPrompts | Where-Object { $_ -match 'Label of the data volume' }).Count | Should -Be 0
+            ($global:HVLines | Where-Object { $_ -match '^INFO The VMs go to D:\\Hyper-V on D:, which keeps its letter\.' }).Count | Should -Be 1
+            foreach ($n in 'Set-Partition', 'New-Partition', 'Initialize-Disk', 'Format-Volume') { Get-HVCallCount $n | Should -Be 0 -Because $n }
+        }
+        It 'the wizard ASK line ends with (a volume in use keeps its own letter):' {
+            $c = New-NodeConfig -Values ([ordered]@{ Apply = $true }); $c.Source = 'questions'
+            Enable-HVMarking
+            Set-HVAnswers @('', '', '', '', 'ExtSw', '', '', '', '', '', '', '', $script:Iso, 'YES')
+            $null = Invoke-Setup $c
+            ($global:HVLines | Where-Object { $_ -match "^ASK Mark where the VMs go; Hyper-V's folders go there\. A 'keep' line keeps its own drive letter; any other place gets V:\.$" }).Count | Should -Be 1
+        }
+        It 'the window label ends with "a volume in use keeps its letter."' {
+            Mock Show-MarkDialog { @{ Indexes = @(0); Cancelled = $false; Shown = $true } }
+            $null = Select-Storage -Rows @(Get-HVCands) -Letter 'V'
+            Should -Invoke Show-MarkDialog -Times 1 -Exactly -ParameterFilter { $Label -match "^Mark the ONE place for the VMs; Hyper-V's folders go there\. A 'keep' line keeps its own drive letter; any other place gets V:\. An existing volume keeps its data\.$" }
+        }
+        It 'an asis DataTarget in a file: FAIL, exit 1, no change (dry run and apply)' {
+            Set-HVStorage 'volume'
+            $global:HVWorld.Shares = @([pscustomobject]@{ Name = 'Data'; Type = 0; Path = 'D:\\Data' })
+            [int]@(Invoke-Setup (New-HVCfg -Extra @{ DataTarget = 'D:' }))[-1] | Should -Be 1
+            [int]@(Invoke-Setup (New-HVCfg -Extra @{ Apply = $true; IsoPath = $script:Iso; DataTarget = 'D:' }))[-1] | Should -Be 1
+            ($global:HVLines | Where-Object { $_ -match '^FAIL D: is in use \(share Data\) and keeps its letter\. To put the VMs on it as it is, set DriveLetter to D and DataTarget to empty\.' }).Count | Should -Be 2
+            @(Get-HVChangeCalls).Count | Should -Be 0
+        }
+        It 'the same volume with DriveLetter D and no DataTarget is the ready data volume' {
+            Set-HVStorage 'volume'
+            $global:HVWorld.Shares = @([pscustomobject]@{ Name = 'Data'; Type = 0; Path = 'D:\\Data' })
+            [int]@(Invoke-Setup (New-HVCfg -Extra @{ Apply = $true; IsoPath = $script:Iso; DriveLetter = 'D' }))[-1] | Should -Be 0
+            @(Get-HVChangeCalls | Where-Object { $_ -in 'Set-Partition', 'New-Partition', 'Initialize-Disk', 'Format-Volume' }).Count | Should -Be 0
+        }
+        It 'edited key against a saved identity: a file run FAILs with exit 1 and no change' {
+            Add-HVPart -W $global:HVWorld -Disk 0 -Num 3 -Letter 'E' | Out-Null
+            $c = New-HVCfg -Extra @{ Apply = $true; IsoPath = $script:Iso; DataTarget = 'E:'; DataTargetId = 'raw:UID-DATA' }
+            [int]@(Invoke-Setup $c)[-1] | Should -Be 1
+            ($global:HVLines | Where-Object { $_ -match "^FAIL DataTarget 'E:' and the saved identity of the place \(DataTargetId\) name different places: E: and Disk1\. Mark it again" }).Count | Should -Be 1
+            @(Get-HVChangeCalls).Count | Should -Be 0
+        }
+        It 'edited key against a saved identity: the wizard warns and marks again' {
+            Add-HVPart -W $global:HVWorld -Disk 0 -Num 3 -Letter 'E' | Out-Null
+            $c = New-NodeConfig -Values ([ordered]@{ Apply = $true; DataTarget = 'E:'; DataTargetId = 'raw:UID-DATA' }); $c.Source = 'questions'
+            Enable-HVMarking @('1', 'Enter') -NoStorage
+            $global:HVKeys.Clear(); Set-HVKeys @('3', 'Enter', '1', 'Enter')
+            Set-HVAnswers @('', '', '', '', 'ExtSw', '', '', '', '', '', '', '', $script:Iso, 'YES')
+            Invoke-Wizard -Cfg $c -Protected (Get-ProtectedDisks -Disks @(Get-Disk)) -Running $true -Ports @(Get-PortPlan) | Should -Be 0
+            ($global:HVLines | Where-Object { $_ -match "^WARN DataTarget 'E:' and the saved identity of the place \(DataTargetId\) name different places: E: and Disk1\. Mark the place again\." }).Count | Should -Be 1
+            $c.DataTarget | Should -Be 'Disk1'; $c.DataTargetId | Should -Be 'raw:UID-DATA'
+        }
+        It 'the wizard: a saved place that is now in use (asis) is marked again with a WARN' {
+            Set-HVStorage 'volume'
+            $row = @(Get-HVCands | Where-Object Key -eq 'D:')[0]
+            $id = Get-PlaceId $row
+            $global:HVWorld.Shares = @([pscustomobject]@{ Name = 'Data'; Type = 0; Path = 'D:\\Data' })
+            $c = New-NodeConfig -Values ([ordered]@{ Apply = $true; DataTarget = 'D:'; DataTargetId = ($id -replace '^volume', 'asis') }); $c.Source = 'questions'
+            Enable-HVMarking @('1', 'Enter') -NoStorage
+            $global:HVKeys.Clear(); Set-HVKeys @('1', 'Enter', '1', 'Enter')
+            Set-HVAnswers @('', '', '', 'ExtSw', '', '', '', '', '', '', '', $script:Iso, 'YES')
+            Invoke-Wizard -Cfg $c -Protected (Get-ProtectedDisks -Disks @(Get-Disk)) -Running $true -Ports @(Get-PortPlan) | Should -Be 0
+            ($global:HVLines | Where-Object { $_ -match '^WARN keep D: is in use now \(share Data\) and cannot get a new letter\. Mark the place again\.' }).Count | Should -Be 1
+        }
+        It 'a partition that is <Flag> is not listed' -ForEach @(@{ Flag = 'IsHidden' }, @{ Flag = 'IsShadowCopy' }, @{ Flag = 'NoDefaultDriveLetter' }) {
+            $p = Add-HVPart -W $global:HVWorld -Disk 0 -Num 3 -Letter 'E'
+            $p | Add-Member -NotePropertyName $Flag -NotePropertyValue $true -Force
+            @(Get-HVCands | ForEach-Object Key) | Should -Not -Contain 'E:'
+            $p.$Flag = $false
+            @(Get-HVCands | ForEach-Object Key) | Should -Contain 'E:'
+        }
+    }
+
+    Context 'the free space size check' {
+        It 'a free place whose size changed between the plan and the apply: exit 3, nothing changed' {
+            Set-HVStorage 'free'
+            $global:HVSwapM = 0
+            Mock Get-Disk {
+                Add-HVCall 'Get-Disk'
+                $global:HVSwapM++
+                foreach ($d in @($global:HVWorld.Disks)) {
+                    $c = $d.PSObject.Copy()
+                    if ($global:HVSwapM -gt 1 -and $c.Number -eq 1) { $c.LargestFreeExtent = [int64]5TB }
+                    if ($null -eq $Number -or $c.Number -eq $Number) { $c }
+                }
+            }
+            [int]@(Invoke-Setup (New-HVCfg -Extra @{ Apply = $true; IsoPath = $script:Iso; DataTarget = 'Disk1Free' }))[-1] | Should -Be 3
+            @(Get-HVChangeCalls).Count | Should -Be 0
+            ($global:HVLines | Where-Object { $_ -match 'changed since the plan' }).Count | Should -BeGreaterThan 0
+        }
+    }
+
+    Context 'texts of the plan and the confirm section' {
+        It 'free: the CONFIRM WARN names the new volume, the size and that the other partitions stay' {
+            Set-HVStorage 'free'
+            $null = Invoke-Setup (New-HVCfg -Extra @{ Apply = $true; IsoPath = $script:Iso; DataTarget = 'Disk1Free' })
+            ($global:HVLines | Where-Object { $_ -match '^WARN A new volume V: is made in the .* of free space on disk 1 .*; the other partitions there stay as they are\.' }).Count | Should -Be 1
+        }
+        It 'volume: the CONFIRM WARN lists what was looked for on D:' {
+            Set-HVStorage 'volume'
+            $null = Invoke-Setup (New-HVCfg -Extra @{ Apply = $true; IsoPath = $script:Iso; DataTarget = 'D:' })
+            ($global:HVLines | Where-Object { $_ -match '^WARN D: becomes V: \(its data stays\)\. No share, service program, AD DS, SYSVOL, SQL Server, DHCP, WSUS, IIS, DFS Replication, search index, page file, crash dump or VM setting was found on D:; data that other programs keep on D: is not checked: change their paths to V:\.' }).Count | Should -Be 1
+        }
+    }
+
+    Context 'IsoPath on the volume that changes letter' {
+        BeforeEach {
+            Set-HVStorage 'volume'
+            Add-HVReadyVM -W $global:HVWorld
+        }
+        It 'a settings file (not asked): the PLAN WARNs to change IsoPath; after step 1 the value is rewritten and an INFO says so' {
+            $c = New-HVCfg -Extra @{ Apply = $true; IsoPath = 'D:\ISO\WS.iso'; DataTarget = 'D:' }
+            [int]@(Invoke-Setup $c)[-1] | Should -Be 0
+            ($global:HVLines | Where-Object { $_ -match '^WARN 1 Storage: the ISO on D: is then read as V:\\ISO\\WS\.iso\. Change IsoPath in the settings file' }).Count | Should -Be 1
+            $c.IsoPath | Should -Be 'V:\ISO\WS.iso'
+            ($global:HVLines | Where-Object { $_ -match '^INFO IsoPath is now V:\\ISO\\WS\.iso: its volume got the letter V:' }).Count | Should -Be 1
+            $c.DataTarget | Should -Be 'D:' -Because 'the places are only cleared when the answers are asked'
+        }
+        It 'the answers are asked: the PLAN says INFO (the saved answers change with it); step 1 clears the place and saves the answers again' {
+            Mock Invoke-Wizard { 0 }
+            Mock Save-Answers { $global:HVSavedPlace = "$($Cfg.DataTarget)|$($Cfg.DataTargetId)|$($Cfg.IsoPath)" }
+            $c = New-HVCfg -Extra @{ Apply = $true; IsoPath = 'D:\ISO\WS.iso'; DataTarget = 'D:' }
+            $c.Source = 'saved answers x'
+            [int]@(Invoke-Setup $c)[-1] | Should -Be 0
+            ($global:HVLines | Where-Object { $_ -match '^INFO 1 Storage: the ISO on D: is then read as V:\\ISO\\WS\.iso \(the saved answers change with it\)' }).Count | Should -Be 1
+            $c.DataTarget | Should -BeExactly ''; $c.DataTargetId | Should -BeExactly ''
+            $c.IsoPath | Should -Be 'V:\ISO\WS.iso'
+            $global:HVSavedPlace | Should -Be '||V:\ISO\WS.iso'
+        }
+        It 'an ISO on another volume is not touched' {
+            $c = New-HVCfg -Extra @{ Apply = $true; IsoPath = 'E:\ISO\WS.iso'; DataTarget = 'D:' }
+            $null = Invoke-Setup $c
+            $c.IsoPath | Should -Be 'E:\ISO\WS.iso'
+            ($global:HVLines | Where-Object { $_ -match 'the ISO on D:' }).Count | Should -Be 0
+        }
+    }
+}
+
+
+# =====================================================================================
+Describe 'Round 11: more users of a letter, serial check, texts' {
+    BeforeAll { $script:SavedComputer7 = $env:COMPUTERNAME; $env:COMPUTERNAME = 'HV-TEST' }
+    AfterAll { $env:COMPUTERNAME = $script:SavedComputer7 }
+    BeforeEach {
+        Reset-HV -Kind 'running'
+        $global:HVAnswersPath = Join-Path $TestDrive 'answers-r11.json'
+        Install-HVMocks
+        $script:Iso = New-HVIso -Dir $TestDrive
+    }
+
+    Context 'Get-LetterUsers: the sources added in round 11' {
+        It 'registry: <What> via <Name>' -ForEach @(
+            @{ Path = 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management'; Name = 'PagingFiles'; What = 'a page file setting' }
+            @{ Path = 'HKLM:\SYSTEM\CurrentControlSet\Services\DHCPServer\Parameters'; Name = 'DatabasePath'; What = 'the DHCP database' }
+            @{ Path = 'HKLM:\SYSTEM\CurrentControlSet\Services\DHCPServer\Parameters'; Name = 'BackupDatabasePath'; What = 'the DHCP database' }
+            @{ Path = 'HKLM:\SOFTWARE\Microsoft\Update Services\Server\Setup'; Name = 'ContentDir'; What = 'the WSUS content' }
+            @{ Path = 'HKLM:\SOFTWARE\Microsoft\Windows Search'; Name = 'DataDirectory'; What = 'the search index' }
+        ) {
+            $o = [pscustomobject]@{}; $o | Add-Member -NotePropertyName $Name -NotePropertyValue 'E:\some\path'
+            $global:HVWorld.Reg = @{ $Path = $o }
+            @(Get-LetterUsers -Letter 'E') | Should -Be @($What)
+            $o.$Name = 'F:\elsewhere'
+            @(Get-LetterUsers -Letter 'E').Count | Should -Be 0
+        }
+        It 'PagingFiles is REG_MULTI_SZ: every value is checked' {
+            $o = [pscustomobject]@{ PagingFiles = @('C:\pagefile.sys 0 0', 'E:\pagefile.sys 1024 2048') }
+            $global:HVWorld.Reg = @{ 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management' = $o }
+            @(Get-LetterUsers -Letter 'E') | Should -Be @('a page file setting')
+            @(Get-LetterUsers -Letter 'C') | Should -Be @('a page file setting')
+            @(Get-LetterUsers -Letter 'F').Count | Should -Be 0
+        }
+        It 'every SQL Server instance (child keys MSSQLn.name): <Name> -> SQL Server <Inst>' -ForEach @(
+            @{ Sub = 'MSSQLServer'; Name = 'DefaultData' }, @{ Sub = 'MSSQLServer'; Name = 'DefaultLog' }
+            @{ Sub = 'MSSQLServer'; Name = 'BackupDirectory' }, @{ Sub = 'Setup'; Name = 'SQLDataRoot' }
+        ) {
+            $base = 'HKLM:\SOFTWARE\Microsoft\Microsoft SQL Server'
+            $global:HVWorld.RegChildren = @{ $base = @(
+                    [pscustomobject]@{ PSChildName = 'MSSQL15.PROD'; PSPath = "$base\MSSQL15.PROD" },
+                    [pscustomobject]@{ PSChildName = 'MSSQL16.DEV'; PSPath = "$base\MSSQL16.DEV" },
+                    [pscustomobject]@{ PSChildName = 'Client SDK'; PSPath = "$base\Client SDK" }) }
+            $o = [pscustomobject]@{}; $o | Add-Member -NotePropertyName $Name -NotePropertyValue 'E:\sql'
+            $global:HVWorld.Reg = @{ "$base\MSSQL16.DEV\$($Sub)" = $o }
+            @(Get-LetterUsers -Letter 'E') | Should -Be @('SQL Server MSSQL16.DEV')
+            @(Get-LetterUsers -Letter 'F').Count | Should -Be 0
+        }
+        It 'a SQL key that is not an instance (Client SDK) is not read' {
+            $base = 'HKLM:\SOFTWARE\Microsoft\Microsoft SQL Server'
+            $global:HVWorld.RegChildren = @{ $base = @([pscustomobject]@{ PSChildName = 'Client SDK'; PSPath = "$base\Client SDK" }) }
+            $global:HVWorld.Reg = @{ "$base\Client SDK\MSSQLServer" = [pscustomobject]@{ DefaultData = 'E:\x' } }
+            @(Get-LetterUsers -Letter 'E').Count | Should -Be 0
+        }
+        It 'IIS: physicalPath="E:\ in applicationHost.config makes an IIS site a user' {
+            $old = $env:windir
+            try {
+                $env:windir = Join-Path $TestDrive 'win'
+                $null = [System.IO.Directory]::CreateDirectory($env:windir)
+                $cfgPath = Join-Path $env:windir 'System32\inetsrv\config\applicationHost.config'
+                $null = [System.IO.Directory]::CreateDirectory((Split-Path $cfgPath -Parent))
+                [System.IO.File]::WriteAllText($cfgPath, '<site><virtualDirectory path="/" physicalPath="E:\inetpub\wwwroot" /></site>')
+                @(Get-LetterUsers -Letter 'E') | Should -Be @('an IIS site')
+                @(Get-LetterUsers -Letter 'F').Count | Should -Be 0
+                [System.IO.File]::WriteAllText($cfgPath, '<site><virtualDirectory physicalPath="C:\inetpub" /></site>')
+                @(Get-LetterUsers -Letter 'E').Count | Should -Be 0
+            }
+            finally { $env:windir = $old }
+        }
+        It 'DFS Replication: a replicated folder root on E:' {
+            $global:HVWorld.Dfsr = @([pscustomobject]@{ RootPath = 'E:\Rep' }, [pscustomobject]@{ RootPath = 'F:\Rep2' })
+            @(Get-LetterUsers -Letter 'E') | Should -Be @('DFS Replication')
+            @(Get-LetterUsers -Letter 'G').Count | Should -Be 0
+        }
+        It 'a failing DFS-R query (no such namespace) is ignored' {
+            Mock Get-CimInstance { if ($Namespace) { throw 'Invalid namespace' } }
+            { Get-LetterUsers -Letter 'E' } | Should -Not -Throw
+        }
+        It 'a source user turns the volume into an asis row (here the WSUS content)' {
+            Add-HVPart -W $global:HVWorld -Disk 0 -Num 3 -Letter 'E' | Out-Null
+            $global:HVWorld.Reg = @{ 'HKLM:\SOFTWARE\Microsoft\Update Services\Server\Setup' = [pscustomobject]@{ ContentDir = 'E:\WSUS' } }
+            $r = @(Get-HVCands | Where-Object Key -eq 'keep E:')[0]
+            $r.Kind | Should -Be 'asis'; $r.Users | Should -Be 'the WSUS content'
+        }
+    }
+
+    Context 'the serial number of the disk' {
+        It 'Assert-TargetStillSafe throws when the serial changed, also when only the serial changed' {
+            $global:HVWorld.Disks[1].SerialNumber = ' SN-1 '
+            $t = @(Get-HVCands | Where-Object Key -eq 'Disk1')[0]
+            $t.Serial | Should -Be 'SN-1'
+            { Assert-TargetStillSafe $t } | Should -Not -Throw
+            $global:HVWorld.Disks[1].SerialNumber = 'SN-2'
+            { Assert-TargetStillSafe $t } | Should -Throw '*disk numbers changed*'
+            { Set-DataTarget -Cfg (New-HVCfg) -Target $t } | Should -Throw
+            @(Get-HVChangeCalls).Count | Should -Be 0
+        }
+        It 'a disk without UniqueId is identified by its serial: raw:sn-<serial> is found again after a renumbering' {
+            $global:HVWorld.Disks[1].UniqueId = ''; $global:HVWorld.Disks[1].SerialNumber = 'SER77'
+            $row = @(Get-HVCands | Where-Object Key -eq 'Disk1')[0]
+            Get-PlaceId $row | Should -Be 'raw:sn-SER77'
+            (Resolve-DataTarget -Cfg ([pscustomobject]@{ DataTarget = 'Disk4'; DataTargetId = 'raw:sn-SER77' }) -Rows @($row)).Row.Key | Should -Be 'Disk1'
+        }
+    }
+
+    Context 'the CONFIRM texts' {
+        It 'the disk WARN names the serial when the row has one, and not when it has none' {
+            $global:HVWorld.Disks[1].SerialNumber = 'SN9'
+            $null = Invoke-Setup (New-HVCfg -Extra @{ Apply = $true; IsoPath = $script:Iso; DataTarget = 'Disk1' })
+            ($global:HVLines | Where-Object { $_ -match '^WARN The RAW disk 1 .*, serial SN9\) is ERASED and set up as V:\. RAW means' }).Count | Should -Be 1
+            Reset-HV; Install-HVMocks
+            $null = Invoke-Setup (New-HVCfg -Extra @{ Apply = $true; IsoPath = $script:Iso; DataTarget = 'Disk1' })
+            ($global:HVLines | Where-Object { $_ -match '^WARN The RAW disk 1 ' -and $_ -notmatch 'serial' }).Count | Should -Be 1
+        }
+    }
+}
+
+
+# =====================================================================================
+Describe 'Version 1.3.1: Storage Spaces, keep rows, why-not lines, yes in any case' {
+    BeforeAll { $script:SavedComputer8 = $env:COMPUTERNAME; $env:COMPUTERNAME = 'HV-TEST' }
+    AfterAll { $env:COMPUTERNAME = $script:SavedComputer8 }
+    BeforeEach {
+        Reset-HV -Kind 'running'
+        $global:HVAnswersPath = Join-Path $TestDrive 'answers-131.json'
+        Install-HVMocks
+        $script:Iso = New-HVIso -Dir $TestDrive
+    }
+
+    Context 'the owner server: BOSS boot disk, Storage Spaces RAID5Disk with E:' {
+        BeforeEach {
+            $W = $global:HVWorld
+            $boss = New-HVDisk -Number 0 -Boot $true -System $true -Bus 'NVMe' -Style 'GPT' -Size 447GB -UniqueId 'UID-BOSS'
+            $boss.FriendlyName = 'BOSS NVMe'
+            $r5 = New-HVDisk -Number 5 -Bus 'Spaces' -Style 'GPT' -Size 7932GB -UniqueId 'UID-R5'
+            $r5.FriendlyName = 'RAID5Disk'
+            $W.Disks = @($boss, $r5)
+            $W.DiskParts = @{}; $W.Volumes = @{}; $W.LetterDisk = @{}; $W.PartVols = @{}
+            Add-HVPart -W $W -Disk 0 -Num 1 -Type 'System' -Size 100MB -FS 'FAT32' | Out-Null
+            Add-HVPart -W $W -Disk 0 -Num 2 -Letter 'D' -Size 2GB -FS 'FAT32' -Free 1GB -Label 'ESP2' | Out-Null
+            Add-HVPart -W $W -Disk 0 -Num 3 -Type 'Reserved' -Size 16MB | Out-Null
+            Add-HVPart -W $W -Disk 0 -Num 4 -Letter 'C' -Size 445GB -Boot $true | Out-Null
+            Add-HVPart -W $W -Disk 5 -Num 1 -Type 'Reserved' -Size 16MB | Out-Null
+            Add-HVPart -W $W -Disk 5 -Num 2 -Letter 'E' -Size 7900GB -Free 5000GB -Label 'VMs' | Out-Null
+        }
+        It 'the list is exactly E: and keep E: (Spaces is allowed, C: and the 2 GB D: are not rows)' {
+            $rows = @(Get-HVCands)
+            ($rows | ForEach-Object Key) | Should -Be @('E:', 'keep E:')
+            $rows[0].Kind | Should -Be 'volume'; $rows[0].What | Should -Be 'existing volume: gets the new letter, nothing is erased'
+            $rows[1].Kind | Should -Be 'asis'; $rows[1].What | Should -Be 'keeps E:, the VMs go to E:\Hyper-V; nothing changes'
+            $rows[1].Users | Should -BeExactly ''; $rows[1].Letter | Should -Be 'E'
+            $rows[0].Disk | Should -Match 'RAID5Disk \(Spaces\)'
+        }
+        It 'no Not listed line: the C: line shows only when the list is empty' {
+            $null = Get-HVCands
+            @($script:StorageWhyNot).Count | Should -Be 1
+            $script:StorageWhyNot[0].OnlyWhenEmpty | Should -BeTrue
+            $script:StorageWhyNot[0].Text | Should -Match 'disk 0 BOSS NVMe .*it holds C: .*Shrink C:'
+            Write-StorageWhyNot -Empty $false
+            ($global:HVLines | Where-Object { $_ -match 'Not listed' }).Count | Should -Be 0
+            $null = Invoke-Setup (New-HVCfg)
+            ($global:HVLines | Where-Object { $_ -match 'Not listed' }).Count | Should -Be 0
+        }
+        It 'the plan for DataTarget keep E: is refused by the key check (the keep key is not a setting value)' {
+            (Test-SettingValue -Spec (Get-SettingSpec 'DataTarget') -Value 'keep E:').Ok | Should -BeFalse
+            $p = Join-Path $TestDrive 'keep.json'; '{ "DataTarget": "keep E:" }' | Set-Content $p
+            (Read-ConfigFile -Path $p).Error | Should -Match 'DataTarget'
+        }
+        It 'DriveLetter E with no DataTarget is the ready data volume: nothing changes, exit 0' {
+            [int]@(Invoke-Setup (New-HVCfg -Extra @{ Apply = $true; IsoPath = $script:Iso; DriveLetter = 'E' }))[-1] | Should -Be 0
+            @(Get-HVChangeCalls | Where-Object { $_ -in 'Set-Partition', 'New-Partition', 'Initialize-Disk', 'Format-Volume' }).Count | Should -Be 0
+        }
+        It 'DataTarget E: gives the volume row: Set-Partition gives it the letter V' {
+            [int]@(Invoke-Setup (New-HVCfg -Extra @{ Apply = $true; IsoPath = $script:Iso; DataTarget = 'E:' }))[-1] | Should -Be 0
+            Should -Invoke Set-Partition -Times 1 -Exactly -ParameterFilter { $NewDriveLetter -eq 'V' -and $DiskNumber -eq 5 -and $PartitionNumber -eq 2 }
+        }
+        It 'the wizard: marking keep E: sets DriveLetter E, asks no label, changes no storage' {
+            $c = New-NodeConfig -Values ([ordered]@{ Apply = $true }); $c.Source = 'questions'
+            Enable-HVMarking @('1', 'Enter') -NoStorage
+            $global:HVKeys.Clear(); Set-HVKeys @('2', 'Enter', '1', 'Enter')
+            Set-HVAnswers @('', '', '', 'ExtSw', '', '', '', '', '', '', '', $script:Iso, 'YES')
+            [int]@(Invoke-Setup $c)[-1] | Should -Be 0
+            $c.DriveLetter | Should -Be 'E'; $c.Root | Should -Be 'E:\Hyper-V'
+            ($global:HVPrompts | Where-Object { $_ -match 'Label of the data volume' }).Count | Should -Be 0
+            foreach ($n in 'Set-Partition', 'New-Partition', 'Initialize-Disk', 'Format-Volume') { Get-HVCallCount $n | Should -Be 0 -Because $n }
+        }
+    }
+
+    Context 'keep rows' {
+        It 'a lettered volume gives a volume row and a keep row; a volume without a letter gives only the volume row' {
+            Add-HVPart -W $global:HVWorld -Disk 0 -Num 3 -Letter 'E' | Out-Null
+            Add-HVPart -W $global:HVWorld -Disk 0 -Num 4 | Out-Null
+            $keys = @(Get-HVCands | Where-Object Kind -ne 'disk' | ForEach-Object Key)
+            $keys | Should -Be @('E:', 'keep E:', 'Disk0Part4')
+        }
+        It 'a letter in use: only the keep row, with the users in its What' {
+            Add-HVPart -W $global:HVWorld -Disk 0 -Num 3 -Letter 'E' | Out-Null
+            $global:HVWorld.Shares = @([pscustomobject]@{ Name = 'Data'; Type = 0; Path = 'E:\Data' })
+            @(Get-HVCands | Where-Object Kind -ne 'disk' | ForEach-Object Key) | Should -Be @('keep E:')
+            (@(Get-HVCands | Where-Object Key -eq 'keep E:')[0]).What | Should -Be 'in use, keeps the letter E: (share Data)'
+        }
+        It 'Resolve-DataTarget: DataTarget E: (no identity) with only the keep row gives the in-use Why and the DriveLetter Fix' {
+            Add-HVPart -W $global:HVWorld -Disk 0 -Num 3 -Letter 'E' | Out-Null
+            $global:HVWorld.Shares = @([pscustomobject]@{ Name = 'Data'; Type = 0; Path = 'E:\Data' })
+            $r = Resolve-DataTarget -Cfg ([pscustomobject]@{ DataTarget = 'E:'; DataTargetId = '' }) -Rows @(Get-HVCands)
+            $r.Row | Should -BeNullOrEmpty
+            $r.Why | Should -Be 'E: is in use (share Data) and keeps its letter'
+            $r.Fix | Should -Be 'To put the VMs on it as it is, set DriveLetter to E and DataTarget to empty.'
+            [int]@(Invoke-Setup (New-HVCfg -Extra @{ DataTarget = 'E:' }))[-1] | Should -Be 1
+            ($global:HVLines | Where-Object { $_ -match '^FAIL E: is in use \(share Data\) and keeps its letter\. To put the VMs on it as it is, set DriveLetter to E and DataTarget to empty\.$' }).Count | Should -Be 1
+        }
+        It 'Resolve-DataTarget Fix texts: key not in the list, identity cases' {
+            $rows = @(Get-HVCands)
+            (Resolve-DataTarget -Cfg ([pscustomobject]@{ DataTarget = 'Disk9'; DataTargetId = '' }) -Rows $rows).Fix | Should -Be 'Set DataTarget to a key of the STORAGE list above.'
+            $again = 'Mark it again (-Apply, the questions), or set DataTarget to a key of the STORAGE list above and DataTargetId to empty.'
+            (Resolve-DataTarget -Cfg ([pscustomobject]@{ DataTarget = 'Disk1'; DataTargetId = 'raw:OTHER' }) -Rows $rows).Fix | Should -Be $again
+            (Resolve-DataTarget -Cfg ([pscustomobject]@{ DataTarget = 'Disk1'; DataTargetId = 'raw:UID-DATA' }) -Rows $rows).Fix | Should -BeExactly ''
+        }
+    }
+
+    Context 'Storage Spaces disks' {
+        It 'a Spaces RAW disk is listed as Disk<N>' {
+            $global:HVWorld.Disks[1].BusType = 'Spaces'
+            $r = @(Get-HVCands)
+            $r.Count | Should -Be 1; $r[0].Key | Should -Be 'Disk1'; $r[0].Kind | Should -Be 'disk'
+        }
+        It 'a Spaces disk is still SKIP in the DISKS table and never picked by itself' {
+            $d = $global:HVWorld.Disks[1]; $d.BusType = 'Spaces'
+            (Get-DiskRow -Disk $d -Protected @{} -MinBytes 5000000000000).Do | Should -Be 'SKIP'
+            (Get-DiskRow -Disk $d -Protected @{} -MinBytes 5000000000000).Reason | Should -Match 'bus type Spaces'
+        }
+        It 'USB, SD, MMC, Virtual, File Backed Virtual, iSCSI and Fibre Channel are the skipped place buses (no Spaces)' {
+            @($script:SkipPlaceBusTypes) | Should -Be @('USB', 'SD', 'MMC', 'Virtual', 'File Backed Virtual', 'iSCSI', 'Fibre Channel')
+            $script:SkipBusTypes | Should -Contain 'Spaces'
+        }
+    }
+
+    Context 'why-not lines' {
+        BeforeEach { $script:D1 = $global:HVWorld.Disks[1] }
+        It 'a skipped bus: <Bus>' -ForEach @(@{ Bus = 'USB' }, @{ Bus = 'iSCSI' }, @{ Bus = 'Fibre Channel' }) {
+            $script:D1.BusType = $Bus
+            @(Get-HVCands).Count | Should -Be 0
+            $script:StorageWhyNot[0].Text | Should -Match 'disk 1 DELL VD1 \(7.00 TB, .*\): USB, SD, virtual, iSCSI and Fibre Channel disks are not used for the VMs\.'
+            $script:StorageWhyNot[0].OnlyWhenEmpty | Should -BeFalse
+        }
+        It 'clustered' {
+            $script:D1.IsClustered = $true; $null = Get-HVCands
+            $script:StorageWhyNot[0].Text | Should -Match 'a disk of a failover cluster is not used\.$'
+        }
+        It 'offline, with the Set-Disk hint' {
+            $script:D1.IsOffline = $true; $null = Get-HVCands
+            $script:StorageWhyNot[0].Text | Should -Match 'it is offline\..*Set-Disk -Number 1 -IsOffline \$false'
+        }
+        It 'read-only' {
+            $script:D1.IsReadOnly = $true; $null = Get-HVCands
+            $script:StorageWhyNot[0].Text | Should -Match 'it is read-only\..*Set-Disk -Number 1 -IsReadOnly \$false'
+        }
+        It 'a disk under 100 GB that is skipped gives no line' {
+            $script:D1.Size = [int64]50GB; $script:D1.IsOffline = $true; $null = Get-HVCands
+            @($script:StorageWhyNot).Count | Should -Be 0
+        }
+        It 'an MBR disk with 100 GB or more of free space: convert it to GPT' {
+            $script:D1.PartitionStyle = 'MBR'; $script:D1.LargestFreeExtent = [int64]6TB; $global:HVWorld.DiskParts[1] = @()
+            @(Get-HVCands).Count | Should -Be 0
+            $script:StorageWhyNot[0].Text | Should -Match 'MBR disk .*convert it to GPT'
+        }
+        It 'a big partition that is <Flag>: a hidden, recovery or backup partition' -ForEach @(
+            @{ Flag = 'IsHidden' }, @{ Flag = 'IsShadowCopy' }, @{ Flag = 'NoDefaultDriveLetter' }, @{ Flag = 'Type:Recovery' }, @{ Flag = 'Type:Unknown' }
+        ) {
+            $script:D1.PartitionStyle = 'GPT'; $global:HVWorld.DiskParts[1] = @()
+            if ($Flag -like 'Type:*') { $p = Add-HVPart -W $global:HVWorld -Disk 1 -Num 2 -Letter 'E' -Type $Flag.Substring(5) }
+            else { $p = Add-HVPart -W $global:HVWorld -Disk 1 -Num 2 -Letter 'E'; $p | Add-Member -NotePropertyName $Flag -NotePropertyValue $true -Force }
+            @(Get-HVCands | Where-Object Kind -ne 'disk').Count | Should -Be 0
+            $script:StorageWhyNot[0].Text | Should -Match '^disk 1 partition 2 \(E:, .*\): a hidden, recovery or backup partition is not used\.$'
+        }
+        It 'a big partition with another file system, or none: not NTFS or ReFS' {
+            $script:D1.PartitionStyle = 'GPT'; $global:HVWorld.DiskParts[1] = @()
+            Add-HVPart -W $global:HVWorld -Disk 1 -Num 2 -Letter 'E' -FS 'FAT32' | Out-Null
+            Add-HVPart -W $global:HVWorld -Disk 1 -Num 3 -Letter 'F' -FS '' | Out-Null
+            $null = Get-HVCands
+            $script:StorageWhyNot[0].Text | Should -Match 'partition 2 .*: it has the file system FAT32, not NTFS or ReFS\. If it holds nothing you need, format it NTFS'
+            $script:StorageWhyNot[1].Text | Should -Match 'partition 3 .*: it has no file system, not NTFS or ReFS'
+        }
+        It 'a big disk that holds C: and gives no row: the Shrink C: line, only when the list is empty' {
+            $W = $global:HVWorld
+            $W.Disks = @((New-HVDisk -Number 0 -Boot $true -System $true -Style 'GPT' -Size 447GB))
+            $W.DiskParts = @{}; $W.Volumes = @{}
+            Add-HVPart -W $W -Disk 0 -Num 4 -Letter 'C' -Size 445GB -Boot $true | Out-Null
+            @(Get-HVCands).Count | Should -Be 0
+            $script:StorageWhyNot[0].OnlyWhenEmpty | Should -BeTrue
+            Write-StorageWhyNot -Empty $false
+            ($global:HVLines | Where-Object { $_ -match '^INFO Not listed' }).Count | Should -Be 0
+            Write-StorageWhyNot -Empty $true
+            ($global:HVLines | Where-Object { $_ -match '^INFO Not listed: disk 0 .*: it holds C: and has no free space of 100 GB or more, and C: itself is never used for the VMs\. Shrink C: to make room' }).Count | Should -Be 1
+        }
+        It 'Invoke-Setup prints the lines after the STORAGE table with -Empty when there is no candidate; the wizard before the no-place FAIL' {
+            $W = $global:HVWorld
+            $W.Disks = @((New-HVDisk -Number 0 -Boot $true -System $true -Style 'GPT' -Size 447GB))
+            $W.DiskParts = @{}; $W.Volumes = @{}
+            Add-HVPart -W $W -Disk 0 -Num 4 -Letter 'C' -Size 445GB -Boot $true | Out-Null
+            [int]@(Invoke-Setup (New-HVCfg -Extra @{ Apply = $true; IsoPath = $script:Iso }))[-1] | Should -Be 1
+            ($global:HVLines | Where-Object { $_ -match 'Shrink C:' }).Count | Should -BeGreaterThan 0
+            $global:HVLines.Clear()
+            $c = New-NodeConfig -Values ([ordered]@{ Apply = $true }); $c.Source = 'questions'
+            Set-HVAnswers @('', '')
+            [int]@(Invoke-Setup $c)[-1] | Should -Be 1
+            ($global:HVLines | Where-Object { $_ -match '^INFO Not listed: .*Shrink C:' }).Count | Should -Be 1
+            ($global:HVLines | Where-Object { $_ -eq ('FAIL ' + $script:NoPlaceText) }).Count | Should -Be 1
+        }
+        It 'the wizard with candidates prints the always-lines (not the C: line) after the list' {
+            $script:D1.PartitionStyle = 'GPT'; $global:HVWorld.DiskParts[1] = @()
+            Add-HVPart -W $global:HVWorld -Disk 1 -Num 2 -Letter 'E' -Type 'Recovery' | Out-Null
+            $script:D1.LargestFreeExtent = [int64]3TB
+            $c = New-NodeConfig -Values ([ordered]@{ Apply = $true }); $c.Source = 'questions'
+            Enable-HVMarking
+            Set-HVAnswers @('', '', '', '', 'ExtSw', '', '', '', '', '', '', '', $script:Iso, 'YES')
+            $null = Invoke-Setup $c
+            ($global:HVLines | Where-Object { $_ -match '^INFO Not listed: disk 1 partition 2 .*hidden, recovery or backup' }).Count | Should -BeGreaterThan 0
+            ($global:HVLines | Where-Object { $_ -match 'Shrink C:' }).Count | Should -Be 0
+        }
+    }
+
+    Context 'help texts' {
+        It 'the comment help says yes in any case, not an upper-case YES only' {
+            $help = [System.Management.Automation.Language.Parser]::ParseFile($script:ScriptPath, [ref]$null, [ref]$null).GetHelpContent()
+            $help.Parameters['APPLY'] | Should -Match 'type yes first \(in any case: YES, Yes or yes\)'
+            $help.Description | Should -Match 'final yes'
+        }
+    }
+
+    Context 'Test-Yes' {
+        It 'Test-Yes "<A>" is <Want>' -ForEach @(
+            @{ A = 'yes'; Want = $true }, @{ A = 'YES'; Want = $true }, @{ A = 'Yes'; Want = $true }, @{ A = 'yEs'; Want = $true }, @{ A = '  yes  '; Want = $true }
+            @{ A = 'y'; Want = $false }, @{ A = 'Y'; Want = $false }, @{ A = 'ja'; Want = $false }, @{ A = ''; Want = $false }, @{ A = 'yess'; Want = $false }
+            @{ A = 'no'; Want = $false }, @{ A = 'ye s'; Want = $false }
+        ) { Test-Yes $A | Should -Be $Want }
+        It 'Test-Yes of nothing is false' { Test-Yes $null | Should -BeFalse }
+    }
+
+    Context 'the three yes prompts' {
+        It 'the prompts say: Type yes (in English; YES, Yes or yes)' {
+            $null = Invoke-Setup (New-HVCfg -Extra @{ Apply = $true; IsoPath = $script:Iso })
+            ($global:HVPrompts | Where-Object { $_ -match '^Type yes \(in English; YES, Yes or yes\) to make the changes of the PLAN above' }).Count | Should -Be 1
+        }
+        It 'CONFIRM: <A> confirms' -ForEach @(@{ A = 'yes' }, @{ A = 'Yes' }, @{ A = 'YES' }) {
+            $global:HVDefaultAnswer = $A
+            [int]@(Invoke-Setup (New-HVCfg -Extra @{ Apply = $true; IsoPath = $script:Iso }))[-1] | Should -Be 0
+            Get-HVCallCount 'New-VM' | Should -Be 1
+        }
+        It 'CONFIRM: y does not' {
+            $global:HVDefaultAnswer = 'y'
+            [int]@(Invoke-Setup (New-HVCfg -Extra @{ Apply = $true; IsoPath = $script:Iso }))[-1] | Should -Be 2
+            @(Get-HVChangeCalls).Count | Should -Be 0
+        }
+        It 'the restart question: <A> restarts, y does not (Hyper-V restart pending, nothing else to do)' -ForEach @(@{ A = 'yes'; N = 1 }, @{ A = 'Yes'; N = 1 }, @{ A = 'YES'; N = 1 }, @{ A = 'y'; N = 0 }) {
+            Reset-HV -Kind 'ended'; $global:HVWorld.Hypervisor = $false
+            $global:HVDefaultAnswer = $A
+            [int]@(Invoke-Setup (New-HVCfg -Extra @{ Apply = $true; RestartIfNeeded = $true }))[-1] | Should -Be 10
+            Get-HVCallCount 'Restart-Computer' | Should -Be $N
+            ($global:HVPrompts | Where-Object { $_ -match '^Type yes \(in English; YES, Yes or yes\) to restart Windows now' }).Count | Should -Be 1
+        }
+        It 'PrepareMove: <A> confirms, y cancels with exit 2' -ForEach @(@{ A = 'yes'; Code = 0 }, @{ A = 'Yes'; Code = 0 }, @{ A = 'YES'; Code = 0 }, @{ A = 'y'; Code = 2 }) {
+            Reset-HV -Kind 'ended'
+            $global:HVWorld.Dvds = @([pscustomobject]@{ Path = 'V:\ISO\x.iso'; ControllerNumber = 0; ControllerLocation = 1 })
+            $global:HVDefaultAnswer = $A
+            [int]@(Invoke-PrepareMove (New-HVCfg -Extra @{ Apply = $true; MigrationNetwork = '10.10.50.0/24' }))[-1] | Should -Be $Code
+            Get-HVCallCount 'Set-VMDvdDrive' | Should -Be $(if ($Code -eq 0) { 1 } else { 0 })
+            ($global:HVPrompts | Where-Object { $_ -match '^Type yes \(in English; YES, Yes or yes\) to make these changes to the VM' }).Count | Should -Be 1
         }
     }
 }

@@ -145,7 +145,7 @@ footer{max-width:1360px;margin:0 auto;padding:0 16px 40px;color:var(--muted);fon
   <p class="lede">Pick a question on the left. The console shows it exactly as the script asks it; type an answer to see the script's check. The drawing lights up what the answer changes on the Dell host and on the destination cluster. Below: in which run and step each answer is used, and the same answers as the JSON file of way 2.</p>
   <div class="ways">
     <div class="way"><span class="n">1</span><div><b>Way 1: the questions</b><span><code>.\Setup-HyperVNode.ps1 -Apply</code> asks what is not given on the command line or in the saved answers. Enter keeps the value in [brackets].</span></div></div>
-    <div class="way"><span class="n">2</span><div><b>Way 2: a JSON file</b><span><code>-Apply -ConfigFile .\HyperV-Node.json</code> asks nothing but the final YES. Same keys, same checks.</span></div></div>
+    <div class="way"><span class="n">2</span><div><b>Way 2: a JSON file</b><span><code>-Apply -ConfigFile .\HyperV-Node.json</code> asks nothing but the final yes. Same keys, same checks.</span></div></div>
   </div>
 </header>
 
@@ -275,12 +275,12 @@ footer{max-width:1360px;margin:0 auto;padding:0 16px 40px;color:var(--muted);fon
     <section class="card timeline" aria-label="Where each answer is used">
       <h3>In which run and step each answer is used</h3>
       <div class="runs">
-        <div class="run"><b>Run 1: <code>-Apply</code></b><p class="what">all questions, the PLAN, then YES</p>
+        <div class="run"><b>Run 1: <code>-Apply</code></b><p class="what">all questions, the PLAN, then yes</p>
           <div class="stepchip" data-q="7"><span>0 Ports: renamed Port1, Port2</span><span class="qs">all</span></div>
           <div class="stepchip" data-q="1 2 3"><span>1 Storage: the marked place gets V:</span><span class="qs">Q1-3</span></div>
           <div class="stepchip"><span>2 Firewall: TCP 6600, 445</span><span class="qs">fixed</span></div>
           <div class="stepchip" data-q="16"><span>3 Hyper-V role, restart</span><span class="qs">Q16</span></div></div>
-        <div class="run"><b>Run 2: the same command</b><p class="what">"Use the saved answers? [Y/n]", then YES</p>
+        <div class="run"><b>Run 2: the same command</b><p class="what">"Use the saved answers? [Y/n]", then yes</p>
           <div class="stepchip" data-q="1 2 4 5"><span>4 Host: folders on V:, live migration</span><span class="qs">Q1-2, 4-5</span></div>
           <div class="stepchip" data-q="6 7"><span>5 External switch</span><span class="qs">Q6-7</span></div>
           <div class="stepchip" data-q="15"><span>6 ISO to V:\ISO</span><span class="qs">Q15</span></div>
@@ -316,7 +316,7 @@ footer{max-width:1360px;margin:0 auto;padding:0 16px 40px;color:var(--muted);fon
     </section>
   </main>
 </div>
-<footer>Mock-up of Setup-HyperVNode.ps1 1.3.0. The prompts, defaults and checks are those of the script; the disks, cards and sizes in the drawing are examples. A local file: nothing is loaded from the internet.</footer>
+<footer>Mock-up of Setup-HyperVNode.ps1 1.3.1. The prompts, defaults and checks are those of the script; the disks, cards and sizes in the drawing are examples. A local file: nothing is loaded from the internet.</footer>
 
 <script>
 (function () {
@@ -329,15 +329,16 @@ footer{max-width:1360px;margin:0 auto;padding:0 16px 40px;color:var(--muted);fon
       check: 'One letter from D to Z (a typed "v:" is fine).' },
     { n: 2, key: 'DataTarget', group: 'Storage', title: 'Where the VMs go', short: 'mark one place',
       prompt: 'Mark the ONE place for the VMs (window with check boxes)', def: '', required: true, type: 'store', step: ['Run 1, step 1 Storage', 'Run 2, step 4 Host'],
-      does: 'The script lists every place the VMs can go, and you mark one. An existing volume (D:) only gets the drive letter: nothing on it is erased, but programs or shares that use D: must then use V:. A volume in use (E:, a share uses it) keeps its letter: marked, the VMs go on it as it is and question 1\'s letter is not used. Free space (Disk0Free) gets a new volume; the other partitions stay. A RAW disk (Disk1, no partitions Windows can read) is ERASED and set up whole. The place is saved with its identity (the disk\'s unique ID and the partition\'s position), and right before the change the script checks again that it is the place of the plan.',
+      does: 'The script lists every place the VMs can go, and you mark one. An existing volume (D:) gets the drive letter of question 1: nothing on it is erased, but programs or shares that use D: must then use V:. Every volume with a letter also has a "keep" line (keep D:): marked, it keeps its letter and the VMs go on it as it is. A volume in use (keep E:, a share uses it) has only its "keep" line. Free space (Disk0Free) gets a new volume; the other partitions stay. A RAW disk (Disk1, no partitions Windows can read) is ERASED and set up whole. Storage Spaces disks (a RAID 5 from single drives) are listed too. The place is saved with its identity (the disk\'s unique ID and the partition\'s position), and right before the change the script checks again that it is the place of the plan.',
       when: 'While the data volume does not exist. A window with check boxes opens on a server with a desktop; without one, a check list in the console (press the line\'s key, then Enter). Nothing is typed: where neither can be shown, use DataTarget in a JSON file.',
-      check: 'Exactly one place. Never listed: C:, the Windows, boot, system, EFI, recovery and hidden partitions, the volumes of the page file, this script, its log and TEMP, USB, SD, virtual, iSCSI, Fibre Channel and Storage Spaces disks, offline, read-only and clustered disks, places under 100 GB.',
-      pre: [['ask', '  ASK   Mark where the VMs go. The place gets the drive letter V: and Hyper-V\'s folders:'],
+      check: 'Exactly one place. Never listed: C:, the Windows, boot, system, EFI, recovery and hidden partitions, USB, SD, virtual, iSCSI and Fibre Channel disks, offline, read-only and clustered disks, places under 100 GB. Under the list, a line "Not listed: ..." names each disk or partition of 100 GB or more that is left out, with the reason and what to do.',
+      pre: [['ask', '  ASK   Mark where the VMs go; Hyper-V\'s folders go there. A \'keep\' line keeps its own drive letter; any other place gets V:.'],
             ['dim', 'Key       Size    What happens                                               Now                           Where'],
-            ['dim', 'D:        6.00 TB existing volume: gets the drive letter, nothing is erased  D: \'Data\' NTFS, 5.92 TB free disk 0 DELL PERC H755 (RAID), with Windows'],
+            ['dim', 'D:        6.00 TB existing volume: gets the new letter, nothing is erased    D: \'Data\' NTFS, 5.92 TB free disk 0 DELL PERC H755 (RAID), with Windows'],
+            ['dim', 'keep D:   6.00 TB keeps D:, the VMs go to D:\\Hyper-V; nothing changes         D: \'Data\' NTFS, 5.92 TB free disk 0 DELL PERC H755 (RAID), with Windows'],
             ['dim', 'Disk0Free 520 GB  free space: a new volume there, the other partitions stay   -                             disk 0 DELL PERC H755 (RAID), with Windows'],
             ['dim', 'Disk1     1.92 TB RAW disk: ERASED and set up whole (GPT, NTFS 64 KB)         -                             disk 1 DELL PERC H755 (RAID)'],
-            ['dim', 'E:        1.20 TB in use, keeps the letter E: (share Backup)                  E: \'Backup\' NTFS, 850 GB free  disk 2 DELL PERC H755 (RAID)'],
+            ['dim', 'keep E:   1.20 TB in use, keeps the letter E: (share Backup)                  E: \'Backup\' NTFS, 850 GB free  disk 2 RAID5Disk (Spaces)'],
             ['info', '  INFO  The window "Where the VMs go" opens (shown below).']] },
     { n: 3, key: 'VolumeLabel', group: 'Storage', title: 'Label of the data volume', short: 'label',
       prompt: 'Label of the data volume', def: 'HyperV-Data', type: 'label', step: ['Run 1, step 1 Storage'],
@@ -406,7 +407,7 @@ footer{max-width:1360px;margin:0 auto;padding:0 16px 40px;color:var(--muted);fon
       pre: [['ask', '  ASK   Where is the installation ISO? A file window opens if this server has a desktop.']] },
     { n: 16, key: 'RestartIfNeeded', group: 'Restart', title: 'Restart by itself?', short: 'y / n',
       prompt: 'Restart Windows by itself after Hyper-V is installed? (y/n)', def: 'n', type: 'bool', step: ['Run 1, step 3 Hyper-V'],
-      does: 'y: Windows restarts 15 seconds after the Hyper-V role is installed (the CONFIRM step says so before your YES). n: the run ends with exit code 10 and you restart. Either way, then run the same command again: it offers the saved answers.',
+      does: 'y: Windows restarts 15 seconds after the Hyper-V role is installed (the CONFIRM step says so before your yes). n: the run ends with exit code 10 and you restart. Either way, then run the same command again: it offers the saved answers.',
       when: 'Only before Hyper-V is installed.', check: 'y or n (yes, ja, nein, true, false also work).' }
   ];
   var PORTS = [
@@ -415,10 +416,11 @@ footer{max-width:1360px;margin:0 auto;padding:0 16px 40px;color:var(--muted);fon
     { n: 3, t: 'Port3', short: 'S3 P1', now: 'SLOT 3 Port 1', st: 'Up', sp: '25 Gbps', vl: 0, ip: '', card: 'Intel E810 #1' },
     { n: 4, t: 'Port4', short: 'S3 P2', now: 'SLOT 3 Port 2', st: 'Disconnected', sp: '-', vl: 0, ip: '', card: 'Intel E810 #2' }];
   var STORE = [
-    { k: 'D:', id: 'volume:6D09466047E81C002E8B1B3A5C1F2D3E:500170752000', kind: 'volume', size: '6.00 TB', what: 'existing volume: gets the drive letter, nothing is erased', now: "D: 'Data' NTFS, 5.92 TB free", where: 'disk 0 DELL PERC H755 (RAID), with Windows', label: 'Data', disk: 'disk 0' },
+    { k: 'D:', id: 'volume:6D09466047E81C002E8B1B3A5C1F2D3E:500170752000', kind: 'volume', size: '6.00 TB', what: 'existing volume: gets the new letter, nothing is erased', now: "D: 'Data' NTFS, 5.92 TB free", where: 'disk 0 DELL PERC H755 (RAID), with Windows', label: 'Data', disk: 'disk 0', letter: 'D' },
+    { k: 'keep D:', id: '', kind: 'asis', size: '6.00 TB', what: 'keeps D:, the VMs go to D:\\Hyper-V; nothing changes', now: "D: 'Data' NTFS, 5.92 TB free", where: 'disk 0 DELL PERC H755 (RAID), with Windows', label: 'Data', disk: 'disk 0', letter: 'D' },
     { k: 'Disk0Free', id: 'free:6D09466047E81C002E8B1B3A5C1F2D3E:520000000000', kind: 'free', size: '520 GB', what: 'free space: a new volume there, the other partitions stay', now: '-', where: 'disk 0 DELL PERC H755 (RAID), with Windows', disk: 'disk 0' },
     { k: 'Disk1', id: 'raw:6D09466047E81C002E8B1B4C7A9E0F15', kind: 'disk', size: '1.92 TB', what: 'RAW disk: ERASED and set up whole (GPT, NTFS 64 KB)', now: '-', where: 'disk 1 DELL PERC H755 (RAID)', disk: 'disk 1' },
-    { k: 'E:', id: '', kind: 'asis', size: '1.20 TB', what: 'in use, keeps the letter E: (share Backup)', now: "E: 'Backup' NTFS, 850 GB free", where: 'disk 2 DELL PERC H755 (RAID)', label: 'Backup', disk: 'disk 2' }];
+    { k: 'keep E:', id: '', kind: 'asis', size: '1.20 TB', what: 'in use, keeps the letter E: (share Backup)', now: "E: 'Backup' NTFS, 850 GB free", where: 'disk 2 RAID5Disk (Spaces)', label: 'Backup', disk: 'disk 2', letter: 'E' }];
   function place() { var k = A.AsIs || A.DataTarget; return STORE.filter(function (r) { return r.k === k; })[0]; }
   var vlanSetByUser = false;
   var A = {}; Q.forEach(function (q) { A[q.key] = q.def; });
@@ -548,8 +550,8 @@ footer{max-width:1360px;margin:0 auto;padding:0 16px 40px;color:var(--muted);fon
     var pl = place();
     setText('t-vol', A.DriveLetter + ':  ' + (pl && pl.kind === 'volume' ? pl.label + ' (was ' + pl.k + ')' : (pl && pl.kind === 'asis' ? pl.label + ' (as it is)' : A.VolumeLabel)));
     setText('t-volfs', pl && pl.kind === 'volume' ? 'NTFS as it is, its data kept' : (pl && pl.kind === 'asis' ? 'NTFS as it is, in use' : (pl && pl.kind === 'disk' ? 'GPT, NTFS, 64 KB clusters' : 'NTFS, 64 KB clusters')));
-    setText('t-place', pl ? (pl.kind === 'volume' ? pl.k + ' existing volume' : (pl.kind === 'asis' ? pl.k + ' in use' : (pl.kind === 'free' ? 'Free space' : 'RAW disk'))) : 'The place you mark');
-    setText('t-act', pl ? (pl.kind === 'volume' ? 'gets ' + A.DriveLetter + ':, data stays' : (pl.kind === 'asis' ? 'keeps ' + pl.k + ', VMs on it' : (pl.kind === 'free' ? 'new volume, rest stays' : 'ERASED after YES'))) : 'question 2');
+    setText('t-place', pl ? (pl.kind === 'volume' ? pl.k + ' existing volume' : (pl.kind === 'asis' ? pl.letter + ': as it is' : (pl.kind === 'free' ? 'Free space' : 'RAW disk'))) : 'The place you mark');
+    setText('t-act', pl ? (pl.kind === 'volume' ? 'gets ' + A.DriveLetter + ':, data stays' : (pl.kind === 'asis' ? 'keeps ' + pl.letter + ':, VMs on it' : (pl.kind === 'free' ? 'new volume, rest stays' : 'ERASED after YES'))) : 'question 2');
     setText('t-key', pl ? (pl.kind === 'asis' ? 'DriveLetter ' + A.DriveLetter : 'DataTarget ' + pl.k) : 'STORAGE list');
     $('r-place').setAttribute('class', 'box' + (pl && pl.kind === 'disk' ? ' erase' : ''));
     setText('t-f1', A.DriveLetter + ':\\Hyper-V\\' + A.VMName + '\\');
@@ -611,7 +613,7 @@ footer{max-width:1360px;margin:0 auto;padding:0 16px 40px;color:var(--muted);fon
       ? STORE.map(function (r) { return { id: r.k, on: (A.AsIs || A.DataTarget) === r.k, text: pad(r.k, 12) + ' ' + pad(r.size, 9) + ' ' + pad(r.what, 58) + ' ' + pad(r.now, 34) + ' ' + r.where }; })
       : PORTS.map(function (p) { return { id: p.t, on: marked.indexOf(p.t) >= 0, text: pad(p.t, 6) + ' now ' + pad(p.now, 15) + pad(p.st, 13) + pad(p.sp, 8) + pad(p.vl ? 'VLAN ' + p.vl : 'no VLAN', 9) + pad(p.ip || '-', 12) + p.card }; });
     var title = store ? 'Where the VMs go' : 'Ports for the virtual switch';
-    var label = store ? 'Mark the ONE place for the VMs. It gets the drive letter ' + A.DriveLetter + ': and Hyper-V\'s folders. An existing volume keeps its data.'
+    var label = store ? 'Mark the ONE place for the VMs; Hyper-V\'s folders go there. A \'keep\' line keeps its own drive letter; any other place gets ' + (A.Letter1 && A.AsIs ? A.Letter1 : A.DriveLetter) + ':. An existing volume keeps its data.'
                       : 'Mark 1 or 2 ports for the switch (two make a teamed switch). The network on them drops for a few seconds.';
     box.setAttribute('aria-label', title);
     box.innerHTML = '<div class="ptitle">' + esc(title) + '</div><div class="plabel">' + esc(label) + '</div><div class="plist">' +
@@ -639,7 +641,7 @@ footer{max-width:1360px;margin:0 auto;padding:0 16px 40px;color:var(--muted);fon
         if (row.kind === 'asis') {
           // In use: it keeps its letter; it becomes the data volume as it is.
           if (!A.AsIs) A.Letter1 = A.DriveLetter;
-          A.AsIs = row.k; A.DriveLetter = row.k.charAt(0); A.DataTarget = '';
+          A.AsIs = row.k; A.DriveLetter = row.letter; A.DataTarget = '';
         } else {
           if (A.AsIs) { A.DriveLetter = A.Letter1 || 'V'; A.AsIs = ''; }
           A.DataTarget = row.k;

@@ -17,6 +17,14 @@ the release notes.
 | `GUIDE.html` | the step-by-step guide: open it in a browser first |
 | `WIZARD-MOCKUP.html` | each of the 16 questions, what it does and what it changes |
 
+## New in 1.3.1
+
+- The confirmation takes yes in any case: YES, Yes or yes.
+- Storage Spaces disks are listed. On the first real server the 7 TB is a Storage Spaces RAID 5 with the volume E:, which 1.3.0 left out of the list.
+- Every volume with a letter has two lines: "E:" (it gets the new letter) and "keep E:" (it keeps its letter and the VMs go on it as it is). A volume in use has only its "keep" line.
+- Under the list, "Not listed: ..." names every disk or partition of 100 GB or more that is left out, with the reason and what to do (an offline disk, an MBR disk, a volume without NTFS, C: filling its disk).
+- A volume in use shows its label and free space in the list.
+
 ## New in 1.3.0
 
 - The script lists every place the VMs can go: an existing NTFS or ReFS volume (it only gets the drive letter; nothing on it is erased), the free space on a GPT disk, also on the disk of C: (a new volume there), or a RAW disk (erased and set up). You mark one in a window, never type it; in a JSON file it is `DataTarget`. The place gets the drive letter (V: by default) and Hyper-V's default folders.
@@ -42,17 +50,17 @@ the release notes.
 2. `.\Setup-HyperVNode.ps1` is a dry run: it shows the plan and changes nothing.
 3. Way 1: `.\Setup-HyperVNode.ps1 -Apply` asks the settings (the place for the VMs and the ports are marked in a window). Way 2:
    `.\Setup-HyperVNode.ps1 -Apply -ConfigFile .\HyperV-Node.json` reads them from a file.
-4. Type YES. After the Hyper-V restart (exit code 10) run the same command again.
+4. Type yes. After the Hyper-V restart (exit code 10) run the same command again.
 5. After the OS is installed in the VM: `-PrepareMove -Apply`, then `-CheckReady`.
 
 Run it from the iDRAC console or at the server: creating the switch moves the server's own network, and that step is refused over RDP or PowerShell remoting.
-Version 1.3.0 is not yet run on real hardware; run the dry run first.
+Run the dry run first, and read the STORAGE list and the PLAN before you type yes.
 
 ## Tests and sources
 
 | Folder | What it is |
 |---|---|
-| `tests/` | Pester tests of the script, with every Windows cmdlet stubbed, so they run anywhere PowerShell 7 runs |
+| `tests/` | Pester tests of the script (684), with every Windows cmdlet stubbed, so they run anywhere PowerShell 7 runs |
 | `source/` | `GUIDE.md`, the source of `GUIDE.html`, and `build-html.py`, which builds it (`python3 source/build-html.py`) |
 
 Run the tests: `pwsh -NoProfile -Command "Invoke-Pester -Path ./tests -Output Detailed"` (Pester 5 or later).
