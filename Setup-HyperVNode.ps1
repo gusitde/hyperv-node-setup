@@ -1,0 +1,1605 @@
+#Requires -Version 5.1
+<#
+.SYNOPSIS
+    Turns a Dell server (C: drive plus one PERC RAID virtual disk of about 7 TB) into a
+    Hyper-V host with one Generation 2 VM that is ready for a shared-nothing live
+    migration to a Windows Server 2022 (or later) cluster.
+
+.DESCRIPTION
+    Run it on the Dell server itself, in PowerShell as Administrator.
+
+    WITHOUT -Apply THE SCRIPT CHANGES NOTHING: it shows the plan (dry run).
+
+    THE SETTINGS COME FROM ONE OF TWO PLACES
+      1 Questions (wizard): with -Apply the script asks every setting that is not
+        given on the command line, the default in [brackets] (Enter keeps it). The
+        answers are saved next to the script in HyperV-Node.answers.json; after the
+        Hyper-V restart the next run offers to use them again.
+      2 A JSON file: -ConfigFile <file>. Start from HyperV-Node.example.json. Nothing
+        is asked except the final YES. A setting missing from the file takes its
+        default; a required one missing stops the run.
+      A value given on the command line wins over the file.
+
+    Setup (default mode). Each step is skipped when it is already done, so the script
+    can be run again at any time, and it must be run again after the restart that the
+    Hyper-V role needs.
+      1 STORAGE    the one empty PERC virtual disk (at least -MinDiskTB) becomes a GPT
+                   disk with one NTFS volume (64 KB clusters) as V:. Never used: the
+                   disk of C:, the Windows, boot and system disks, the page-file disk,
+                   the disk of this script, its log and TEMP, USB/SD/virtual/iSCSI/
+                   Fibre Channel/Storage Spaces disks, clustered disks, and any disk
+                   that holds partitions, and offline disks (they may belong to another
+                   host). Only a PERC virtual disk (bus RAID) is picked by itself; an
+                   empty disk on another bus is used only when chosen by DiskNumber. If
+                   more than one disk qualifies, the wizard asks which one.
+      2 FIREWALL   two inbound rules of its own (TCP 6600 live migration, TCP 445 SMB),
+                   Domain and Private profiles, by fixed names, so the language of
+                   Windows does not matter.
+      3 HYPER-V    installs the Hyper-V role with its tools. Windows must restart:
+                   the script ends with exit code 10; restart and run it again.
+      4 HOST       VM and disk folders on V:\Hyper-V, live migration on, sign-in
+                   Kerberos, transport SMB, MaxMigrations at a time, the migration
+                   network (empty = any network).
+      5 SWITCH     an external virtual switch. Its name MUST be exactly the name of the
+                   switch on the destination cluster nodes, on the network card(s)
+                   chosen (two or more cards make a teamed switch). The network on that
+                   card drops for a few seconds: run the script from the iDRAC
+                   console, not over RDP on that card.
+      6 ISO        the installation ISO (asked: a file window when the server has a
+                   desktop, a typed path otherwise), checked and copied to V:\ISO.
+      7 VM         a Generation 2 VM at configuration version TargetVersion (10.0 =
+                   Windows Server 2022, the oldest destination it can move to), with
+                   processor compatibility for migration on, Secure Boot, its disk on
+                   V:, the ISO in the DVD drive and the DVD drive first in the boot
+                   order. No virtual TPM (its keys would have to move with the VM).
+      8 REPORT     the 12 readiness checks of -CheckReady, for information: a finished
+                   setup ends with exit code 0 even while the ISO is still attached.
+
+    -PrepareMove   after the OS is installed in the VM: removes the ISO from the VM
+                   (an attached ISO stops the move with error 0xC03A0014) and, when the
+                   VM is off, puts its disk first in the boot order. Needs -Apply and YES.
+    -CheckReady    read-only: 12 checks, PASS / WARN / FAIL. WARN does not block the
+                   move; FAIL does.
+    Both use VMName and SwitchName from -ConfigFile, or from the saved answers.
+
+    NOT done by this script, by design: constrained delegation (on this host and on
+    the destination), joining the domain, anything on the destination cluster, the
+    move itself, the OS inside the VM.
+
+    With Kerberos and no constrained delegation yet, a move stops with a sign-in
+    error. When delegation is set (later), the move is, from this host:
+      Move-VM -Name VM01 -DestinationHost <node>.<domain> -IncludeStorage `
+              -DestinationStoragePath 'C:\ClusterStorage\<volume>\VM01'
+      then, on the destination cluster: Add-ClusterVirtualMachineRole -VMName VM01
+
+    A log of every run is written next to the script, or to the TEMP folder when that
+    is not writable (HyperV-Node_<time>.log).
+    Exit codes: 0 done / dry run OK / -CheckReady without FAIL, 1 cannot go on
+    (see the FAIL line), 2 cancelled, 3 a change failed, 10 restart, then run again.
+
+.PARAMETER Apply
+    Make the changes. Without it nothing is changed. You are asked to type YES first.
+.PARAMETER CheckReady
+    Only print the 12 readiness checks. Changes nothing.
+.PARAMETER PrepareMove
+    Remove the ISO from the VM before the move (with -Apply).
+.PARAMETER ConfigFile
+    A JSON file with the settings (see HyperV-Node.example.json). Nothing is asked.
+.PARAMETER DiskNumber
+    The disk for the data volume, when more than one empty disk qualifies.
+.PARAMETER DriveLetter
+    Drive letter of the data volume. Default V.
+.PARAMETER VolumeLabel
+    Label of the data volume. Default HyperV-Data.
+.PARAMETER MinDiskTB
+    Smallest disk (in TB, 1 TB = 10^12 bytes) that may become the data volume. Default 5.
+    A safety limit: never asked, command line only.
+.PARAMETER SwitchName
+    Name of the external virtual switch. Must equal the switch name on the destination.
+.PARAMETER NetAdapterName
+    Physical network card(s) for the switch, by name (Get-NetAdapter).
+.PARAMETER MigrationNetwork
+    Subnet that carries the live migration, e.g. 10.10.50.0/24. Empty: any network.
+.PARAMETER MaxMigrations
+    Live migrations at the same time. Default 2.
+.PARAMETER VMName
+    Name of the VM. Default VM01.
+.PARAMETER CpuCount
+    Virtual processors. Default 4.
+.PARAMETER MemoryGB
+    Memory in GB (static). Default 8.
+.PARAMETER DiskGB
+    Size of the VM's system disk in GB (dynamic VHDX). Default 127.
+.PARAMETER GuestOS
+    Windows (default) or Linux: chooses the Secure Boot template.
+.PARAMETER TargetVersion
+    VM configuration version. Default 10.0 (Windows Server 2022 destination).
+    9.0 = Windows Server 2019, 12.0 = Windows Server 2025.
+.PARAMETER IsoPath
+    The installation ISO.
+.PARAMETER RestartIfNeeded
+    Restart Windows by itself after the Hyper-V role is installed.
+.PARAMETER DestinationHost
+    With -CheckReady: also test that this destination node answers on TCP 6600 and 445.
+
+.EXAMPLE
+    .\Setup-HyperVNode.ps1
+    Dry run: shows the disks and the plan. Changes nothing, asks nothing.
+.EXAMPLE
+    .\Setup-HyperVNode.ps1 -Apply
+    Way 1: asks the settings, then does it.
+.EXAMPLE
+    .\Setup-HyperVNode.ps1 -Apply -ConfigFile .\HyperV-Node.json
+    Way 2: takes the settings from the JSON file.
+.EXAMPLE
+    .\Setup-HyperVNode.ps1 -PrepareMove -Apply
+.EXAMPLE
+    .\Setup-HyperVNode.ps1 -CheckReady
+#>
+[CmdletBinding()]
+param(
+    [switch]$Apply,
+    [switch]$CheckReady,
+    [switch]$PrepareMove,
+    [string]$ConfigFile,
+    [ValidateRange(-1, 999)]
+    [int]$DiskNumber,
+    [ValidatePattern('^[D-Zd-z]$')]
+    [string]$DriveLetter,
+    [ValidatePattern('^[A-Za-z0-9 _-]{1,32}$')]
+    [string]$VolumeLabel,
+    [ValidateRange(1, 1000)]
+    [int]$MinDiskTB,
+    [ValidatePattern('^[^\s\\/:*?"<>|\[\]]([^\\/:*?"<>|\[\]]{0,98}[^\s\\/:*?"<>|\[\]])?$')]
+    [string]$SwitchName,
+    [string[]]$NetAdapterName,
+    [string]$MigrationNetwork,
+    [ValidateRange(1, 16)]
+    [int]$MaxMigrations,
+    [ValidatePattern('^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$')]
+    [string]$VMName,
+    [ValidateRange(1, 240)]
+    [int]$CpuCount,
+    [ValidateRange(1, 4096)]
+    [int]$MemoryGB,
+    [ValidateRange(20, 65536)]
+    [int]$DiskGB,
+    [ValidateSet('Windows', 'Linux')]
+    [string]$GuestOS,
+    [ValidateSet('8.0', '9.0', '10.0', '11.0', '12.0')]
+    [string]$TargetVersion,
+    [string]$IsoPath,
+    [switch]$RestartIfNeeded,
+    [string]$DestinationHost
+)
+
+$script:ScriptVersion = '1.1.0'
+
+# The settings, one row each: the wizard asks them in this order, the JSON file holds
+# the same keys, and both check a value with Test-SettingValue.
+$script:Settings = @(
+    @{ Key = 'DiskNumber'; Type = 'int'; Min = -1; Max = 999; Default = -1; Required = $true
+        Ask = 'Disk for the data volume (a USE number of the DISKS table)' }
+    @{ Key = 'DiskUniqueId'; Type = 'text'; Default = ''; Required = $false
+        Ask = 'UniqueId of the chosen disk (written by the questions, not asked)' }
+    @{ Key = 'DriveLetter'; Type = 'letter'; Default = 'V'; Required = $true
+        Ask = 'Drive letter of the data volume' }
+    @{ Key = 'VolumeLabel'; Type = 'label'; Default = 'HyperV-Data'; Required = $true
+        Ask = 'Label of the data volume' }
+    @{ Key = 'MigrationNetwork'; Type = 'cidr'; Default = ''; Required = $false
+        Ask = 'Subnet for the live-migration traffic, e.g. 10.10.50.0/24 (Enter = any network)' }
+    @{ Key = 'MaxMigrations'; Type = 'int'; Min = 1; Max = 16; Default = 2; Required = $true
+        Ask = 'Live migrations at the same time' }
+    @{ Key = 'SwitchName'; Type = 'switchname'; Default = ''; Required = $true
+        Ask = 'Name of the virtual switch: EXACTLY the switch name on the destination cluster nodes' }
+    @{ Key = 'NetAdapterName'; Type = 'adapters'; Default = @(); Required = $true
+        Ask = 'Network card(s) for the switch, by Name, comma-separated' }
+    @{ Key = 'VMName'; Type = 'vmname'; Default = 'VM01'; Required = $true
+        Ask = 'Name of the VM' }
+    @{ Key = 'CpuCount'; Type = 'int'; Min = 1; Max = 240; Default = 4; Required = $true
+        Ask = 'Virtual processors' }
+    @{ Key = 'MemoryGB'; Type = 'int'; Min = 1; Max = 4096; Default = 8; Required = $true
+        Ask = 'Memory in GB' }
+    @{ Key = 'DiskGB'; Type = 'int'; Min = 20; Max = 65536; Default = 127; Required = $true
+        Ask = 'System disk of the VM in GB' }
+    @{ Key = 'GuestOS'; Type = 'choice'; Choices = @('Windows', 'Linux'); Default = 'Windows'; Required = $true
+        Ask = 'Guest OS, Windows or Linux (chooses the Secure Boot template)' }
+    @{ Key = 'TargetVersion'; Type = 'choice'; Choices = @('8.0', '9.0', '10.0', '11.0', '12.0'); Default = '10.0'; Required = $true
+        Ask = 'Destination version: 9.0 = Windows Server 2019, 10.0 = 2022, 12.0 = 2025' }
+    @{ Key = 'IsoPath'; Type = 'iso'; Default = ''; Required = $true
+        Ask = 'Full path of the installation ISO (e.g. D:\ISO\WS2022.iso or \\server\share\WS2022.iso)' }
+    @{ Key = 'RestartIfNeeded'; Type = 'bool'; Default = $false; Required = $true
+        Ask = 'Restart Windows by itself after Hyper-V is installed? (y/n)' }
+)
+$script:Defaults = [ordered]@{
+    Apply = $false; CheckReady = $false; PrepareMove = $false; ConfigFile = ''
+    MinDiskTB = 5; DestinationHost = ''
+}
+foreach ($s in $script:Settings) { $script:Defaults[$s.Key] = $s.Default }
+$script:ModeKeys = @('Apply', 'CheckReady', 'PrepareMove', 'ConfigFile', 'MinDiskTB', 'DestinationHost')
+$script:SkipBusTypes = @('USB', 'SD', 'MMC', 'Virtual', 'File Backed Virtual', 'iSCSI', 'Fibre Channel', 'Spaces')
+$script:FirewallRules = @(
+    @{ Name = 'HVNode-LiveMigration-TCP-6600'; Port = 6600; Display = 'Hyper-V node: live migration (TCP 6600)' },
+    @{ Name = 'HVNode-SMB-TCP-445'; Port = 445; Display = 'Hyper-V node: SMB for live migration (TCP 445)' }
+)
+$script:LogFile = ''
+
+# ======================================================================== small helpers
+
+function Write-Section {
+    param([string]$Title)
+    Write-Host ''
+    Write-Host ('==== {0} ' -f $Title).PadRight(78, '=') -ForegroundColor Cyan
+}
+
+function Write-Line {
+    param([string]$Status, [string]$Text)
+    $colors = @{ OK = 'Green'; PASS = 'Green'; TODO = 'Cyan'; ASK = 'Yellow'; WARN = 'Yellow'; FAIL = 'Red'; SKIP = 'DarkGray'; INFO = 'Gray' }
+    $color = 'Gray'
+    if ($colors.ContainsKey($Status)) { $color = $colors[$Status] }
+    Write-Host ('  {0,-5} {1}' -f $Status, $Text) -ForegroundColor $color
+}
+
+function Write-Table {
+    param($Rows)
+    if (@($Rows).Count -gt 0) { Write-Host (($Rows | Format-Table -AutoSize -Wrap | Out-String -Width 220).TrimEnd()) }
+}
+
+function Format-Size {
+    param([double]$Bytes)
+    if ($Bytes -ge 1e12) { return '{0:N2} TB' -f ($Bytes / 1e12) }
+    return '{0:N0} GB' -f ($Bytes / 1e9)
+}
+
+function Test-IsAdmin {
+    $id = [Security.Principal.WindowsIdentity]::GetCurrent()
+    return (New-Object Security.Principal.WindowsPrincipal $id).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+}
+
+function Test-CanAsk {
+    return [Environment]::UserInteractive
+}
+
+function Read-Answer {
+    param([string]$Prompt)
+    try { return (Read-Host -Prompt $Prompt) }
+    catch {
+        Write-Line 'INFO' "This session cannot answer questions ($($_.Exception.Message)): taken as no answer."
+        return ''
+    }
+}
+
+function ConvertTo-CleanPath {
+    param([string]$Text)
+    if ($null -eq $Text) { return '' }
+    return $Text.Trim().Trim('"', "'").Trim()
+}
+
+# IPv4 "a.b.c.d/n" -> "network/n", or '' when it is not a valid subnet.
+function ConvertTo-SubnetCidr {
+    param([string]$Text)
+    if ("$Text".Trim() -notmatch '^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})/(\d{1,2})$') { return '' }
+    $octets = @([int]$Matches[1], [int]$Matches[2], [int]$Matches[3], [int]$Matches[4])
+    $prefix = [int]$Matches[5]
+    foreach ($o in $octets) { if ($o -gt 255) { return '' } }
+    if ($prefix -lt 1 -or $prefix -gt 32) { return '' }
+    $ip = [uint64]$octets[0] * 16777216 + [uint64]$octets[1] * 65536 + [uint64]$octets[2] * 256 + [uint64]$octets[3]
+    $block = [uint64][math]::Pow(2, 32 - $prefix)
+    $net = $ip - ($ip % $block)
+    $parts = @(
+        ([math]::Floor($net / 16777216) % 256), ([math]::Floor($net / 65536) % 256),
+        ([math]::Floor($net / 256) % 256), ($net % 256))
+    return ('{0}.{1}.{2}.{3}/{4}' -f $parts[0], $parts[1], $parts[2], $parts[3], $prefix)
+}
+
+function Test-IpInSubnet {
+    param([string]$Ip, [string]$Cidr)
+    $net = ConvertTo-SubnetCidr $Cidr
+    if (-not $net -or "$Ip" -notmatch '^\d{1,3}(\.\d{1,3}){3}$') { return $false }
+    $prefix = $net.Split('/')[1]
+    return ((ConvertTo-SubnetCidr ('{0}/{1}' -f $Ip, $prefix)) -eq $net)
+}
+
+# ======================================================================== settings
+
+function Get-SettingSpec {
+    param([string]$Key)
+    return ($script:Settings | Where-Object { $_.Key -eq $Key } | Select-Object -First 1)
+}
+
+function Test-IsoFile {
+    param([string]$Path)
+    if (-not $Path) { return 'no path was given' }
+    if ([System.IO.Path]::GetExtension($Path) -ne '.iso') { return 'the file name does not end in .iso' }
+    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { return 'the file was not found, or this account cannot read it' }
+    if ((Get-Item -LiteralPath $Path).Length -lt 1MB) { return 'the file is smaller than 1 MB: it is not an installation image' }
+    return ''
+}
+
+# Returns @{ Ok; Value (normalized); Reason }.
+function Test-SettingValue {
+    param($Spec, $Value)
+    $bad = { param($why) return @{ Ok = $false; Value = $null; Reason = "$($Spec.Key): $why" } }
+    $text = "$Value".Trim()
+    switch ($Spec.Type) {
+        'int' {
+            $n = 0
+            if ($Value -is [double] -and $Value -ne [math]::Floor($Value)) { return (& $bad 'a whole number is needed') }
+            if (-not [int]::TryParse(($text -replace '\.0+$', ''), [ref]$n)) { return (& $bad 'a whole number is needed') }
+            if ($n -lt $Spec.Min -or $n -gt $Spec.Max) { return (& $bad "between $($Spec.Min) and $($Spec.Max)") }
+            return @{ Ok = $true; Value = $n; Reason = '' }
+        }
+        'letter' {
+            $l = $text.TrimEnd(':', '\')
+            if ($l -notmatch '^[D-Zd-z]$') { return (& $bad 'one letter from D to Z') }
+            return @{ Ok = $true; Value = $l.ToUpper(); Reason = '' }
+        }
+        'text' {
+            if ($text.Length -gt 300) { return (& $bad 'at most 300 characters') }
+            return @{ Ok = $true; Value = $text; Reason = '' }
+        }
+        'label' {
+            if ($text -notmatch '^[A-Za-z0-9 _-]{1,32}$') { return (& $bad 'letters, digits, space, _ or -, at most 32') }
+            return @{ Ok = $true; Value = $text; Reason = '' }
+        }
+        'cidr' {
+            if (-not $text) { return @{ Ok = $true; Value = ''; Reason = '' } }
+            $net = ConvertTo-SubnetCidr $text
+            if (-not $net) { return (& $bad "'$text' is not an IPv4 subnet like 10.10.50.0/24") }
+            return @{ Ok = $true; Value = $net; Reason = '' }
+        }
+        'switchname' {
+            if (-not $text -or $text.Length -gt 100 -or $text -match '[\\/:*?"<>|\[\]]') { return (& $bad 'a name of 1 to 100 characters, without \ / : * ? " < > | [ ]') }
+            return @{ Ok = $true; Value = $text; Reason = '' }
+        }
+        'adapters' {
+            $list = @(@($Value) | ForEach-Object { "$_".Split(',') } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+            if ($list.Count -eq 0) { return (& $bad 'at least one network card name') }
+            return @{ Ok = $true; Value = $list; Reason = '' }
+        }
+        'vmname' {
+            if ($text -notmatch '^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$') { return (& $bad 'letters, digits, . _ -, starting with a letter or digit, at most 63') }
+            return @{ Ok = $true; Value = $text; Reason = '' }
+        }
+        'choice' {
+            if ($Value -is [double] -or $Value -is [decimal] -or $Value -is [int] -or $Value -is [long]) {
+                $text = [string]::Format([System.Globalization.CultureInfo]::InvariantCulture, '{0:0.0}', [double]$Value)
+            }
+            $text = $text -replace ',', '.'
+            $hit = @($Spec.Choices | Where-Object { $_ -eq $text }) | Select-Object -First 1
+            if (-not $hit) { return (& $bad ('one of ' + ($Spec.Choices -join ', '))) }
+            return @{ Ok = $true; Value = $hit; Reason = '' }
+        }
+        'iso' {
+            $p = ConvertTo-CleanPath $text
+            $why = Test-IsoFile $p
+            if ($why) { return (& $bad "'$p': $why") }
+            return @{ Ok = $true; Value = $p; Reason = '' }
+        }
+        'bool' {
+            if ($Value -is [bool]) { return @{ Ok = $true; Value = $Value; Reason = '' } }
+            if ($text -match '^(y|yes|j|ja|true|1)$') { return @{ Ok = $true; Value = $true; Reason = '' } }
+            if ($text -match '^(n|no|nein|false|0)$') { return @{ Ok = $true; Value = $false; Reason = '' } }
+            return (& $bad 'y or n')
+        }
+    }
+    return (& $bad "unknown type $($Spec.Type)")
+}
+
+function Format-SettingValue {
+    param($Spec, $Value)
+    if ($Spec.Type -eq 'bool') { if ($Value) { return 'y' } else { return 'n' } }
+    if ($Spec.Key -eq 'DiskNumber' -and [int]$Value -lt 0) { return '' }
+    return (@($Value) -join ', ')
+}
+
+function Update-Derived {
+    param($Cfg)
+    $Cfg.Root = '{0}:\Hyper-V' -f $Cfg.DriveLetter
+    $Cfg.IsoDir = '{0}:\ISO' -f $Cfg.DriveLetter
+    $Cfg.MinBytes = [int64]$Cfg.MinDiskTB * 1000000000000
+}
+
+# Values: the settings from the JSON file and the command line (command line last, so it wins).
+function New-NodeConfig {
+    param([System.Collections.IDictionary]$Values)
+    $c = [ordered]@{}
+    foreach ($k in $script:Defaults.Keys) { $c[$k] = $script:Defaults[$k] }
+    $given = @()
+    if ($Values) {
+        foreach ($k in $Values.Keys) {
+            $v = $Values[$k]
+            if ($v -is [System.Management.Automation.SwitchParameter]) { $v = $v.IsPresent }
+            $c[$k] = $v
+            if ($script:ModeKeys -notcontains $k) { $given += $k }
+        }
+    }
+    $c.DriveLetter = "$($c.DriveLetter)".ToUpper()
+    $c.NetAdapterName = @(@($c.NetAdapterName) | Where-Object { "$_".Trim() } | ForEach-Object { "$_".Trim() })
+    $c['Given'] = $given
+    $c['Source'] = 'command line and defaults'
+    $c['Root'] = ''; $c['IsoDir'] = ''; $c['MinBytes'] = [int64]0
+    $cfg = [pscustomobject]$c
+    Update-Derived $cfg
+    return $cfg
+}
+
+# Returns @{ Error; Values } from a JSON settings file. Keys starting with _ are notes.
+function Read-ConfigFile {
+    param([string]$Path)
+    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { return @{ Error = "The settings file $Path was not found."; Values = $null } }
+    try { $obj = Get-Content -LiteralPath $Path -Raw -Encoding UTF8 -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop }
+    catch { return @{ Error = "$Path is not valid JSON: $($_.Exception.Message) (in JSON every \ of a path is written \\)"; Values = $null } }
+    $values = [ordered]@{}
+    $errors = @()
+    foreach ($p in @($obj.PSObject.Properties)) {
+        if ($p.Name.StartsWith('_')) { continue }
+        $spec = Get-SettingSpec $p.Name
+        if (-not $spec) { $errors += "unknown setting '$($p.Name)'"; continue }
+        if ($null -eq $p.Value -or (@($p.Value).Count -eq 0) -or ($p.Value -is [string] -and -not $p.Value.Trim())) { continue }
+        if ($spec.Type -eq 'iso') { $values[$p.Name] = ConvertTo-CleanPath "$($p.Value)"; continue }   # checked when the VM is built
+        $t = Test-SettingValue -Spec $spec -Value $p.Value
+        if ($t.Ok) { $values[$p.Name] = $t.Value } else { $errors += $t.Reason }
+    }
+    if ($errors.Count -gt 0) { return @{ Error = "$Path`: " + ($errors -join '; '); Values = $null } }
+    return @{ Error = ''; Values = $values }
+}
+
+# The Service Tag, or '' when the board carries a placeholder serial shared by many machines.
+function Get-ServiceTag {
+    $tag = "$((Get-CimInstance -ClassName Win32_BIOS -ErrorAction SilentlyContinue).SerialNumber)".Trim()
+    if ($tag -match '^(|0+|none|n/a|default string|system serial number|to be filled by o\.e\.m\.|not specified|not applicable|123456789|serial number)$') { return '' }
+    return $tag
+}
+
+function Get-AnswersPath {
+    $dir = $PSScriptRoot
+    if (-not $dir) { $dir = [System.IO.Path]::GetTempPath() }
+    return (Join-Path $dir 'HyperV-Node.answers.json')
+}
+
+function Save-Answers {
+    param($Cfg)
+    $o = [ordered]@{
+        _saved = (Get-Date).ToString('yyyy-MM-dd HH:mm:ss')
+        _note  = 'Answers of the Setup-HyperVNode questions. Use them again with -ConfigFile, or edit them.'
+        _computer = "$env:COMPUTERNAME"
+        _serviceTag = "$(Get-ServiceTag)"
+    }
+    foreach ($s in $script:Settings) { $o[$s.Key] = $Cfg.($s.Key) }
+    $path = Get-AnswersPath
+    try {
+        $o | ConvertTo-Json -Depth 3 | Set-Content -LiteralPath $path -Encoding UTF8 -ErrorAction Stop
+        Write-Line 'INFO' "Answers saved in $path"
+    }
+    catch { Write-Line 'WARN' "The answers could not be saved in $path ($($_.Exception.Message))." }
+}
+
+# ======================================================================== the questions (way 1)
+
+function Show-IsoDialog {
+    if (-not $env:windir) { return '' }
+    if (-not (Test-Path -LiteralPath (Join-Path $env:windir 'explorer.exe'))) { return '' }   # Server Core
+    if ($Host.Name -eq 'ServerRemoteHost' -or (Get-Variable -Name PSSenderInfo -ErrorAction SilentlyContinue)) { return '' }
+    if ([System.Threading.Thread]::CurrentThread.GetApartmentState() -ne 'STA') { return '' }
+    try {
+        Add-Type -AssemblyName System.Windows.Forms -ErrorAction Stop
+        $dialog = New-Object System.Windows.Forms.OpenFileDialog
+        $dialog.Title = 'Choose the installation ISO for the VM'
+        $dialog.Filter = 'ISO images (*.iso)|*.iso'
+        $dialog.Multiselect = $false
+        $owner = New-Object System.Windows.Forms.Form
+        $owner.TopMost = $true
+        try {
+            if ($dialog.ShowDialog($owner) -eq [System.Windows.Forms.DialogResult]::OK) { return $dialog.FileName }
+        }
+        finally { $owner.Dispose(); $dialog.Dispose() }
+    }
+    catch { Write-Line 'INFO' 'No file window could be shown; type the path instead.' }
+    return ''
+}
+
+# Asks one setting unless it was given. Returns ok | cancelled | invalid.
+function Request-Setting {
+    param($Cfg, [string]$Key, [switch]$Force)
+    if (-not $Force -and $Cfg.Given -contains $Key) { return 'ok' }
+    $spec = Get-SettingSpec $Key
+    for ($try = 1; $try -le 3; $try++) {
+        $shown = Format-SettingValue -Spec $spec -Value $Cfg.$Key
+        $prompt = $spec.Ask
+        if ($shown) { $prompt = "$prompt [$shown]" } elseif ($spec.Required) { $prompt = "$prompt (Enter cancels)" }
+        $answer = "$(Read-Answer $prompt)".Trim()
+        if (-not $answer) {
+            if ($shown -or -not $spec.Required) { return 'ok' }
+            return 'cancelled'
+        }
+        $t = Test-SettingValue -Spec $spec -Value $answer
+        if ($t.Ok) { $Cfg.$Key = $t.Value; return 'ok' }
+        Write-Line 'WARN' $t.Reason
+    }
+    return 'invalid'
+}
+
+function Get-MaxConfigVersion {
+    param([bool]$Running)
+    if ($Running) {
+        return (@(Get-VMHostSupportedVersion | ForEach-Object { [version]"$($_.Version)" }) | Sort-Object -Descending | Select-Object -First 1)
+    }
+    $build = [int](Get-CimInstance -ClassName Win32_OperatingSystem).BuildNumber
+    if ($build -ge 26100) { return [version]'12.0' }
+    if ($build -ge 20348) { return [version]'10.0' }
+    if ($build -ge 17763) { return [version]'9.0' }
+    return [version]'8.0'
+}
+
+function Show-Adapters {
+    $rows = @(Get-NetAdapter -Physical -ErrorAction SilentlyContinue | ForEach-Object {
+            $ips = @(Get-NetIPAddress -InterfaceIndex $_.ifIndex -AddressFamily IPv4 -ErrorAction SilentlyContinue | ForEach-Object { $_.IPAddress }) -join ', '
+            [pscustomobject]@{ Name = $_.Name; Status = $_.Status; Speed = $_.LinkSpeed; IPv4 = $ips; Card = $_.InterfaceDescription }
+        })
+    Write-Table $rows
+}
+
+# Way 1. Returns 0 (all answered), 1 (no valid answer) or 2 (cancelled).
+function Invoke-Wizard {
+    param($Cfg, [object[]]$Rows, [hashtable]$Protected, [bool]$Running)
+    Write-Section 'QUESTIONS'
+    Write-Line 'INFO' 'Enter keeps the value in [brackets]. Where there is none, Enter cancels; nothing is changed then.'
+    $result = {
+        param($r)
+        if ($r -eq 'cancelled') { return 2 }
+        if ($r -eq 'invalid') { return 1 }
+        return 0
+    }
+
+    if ((Get-DataVolumeState -Cfg $Cfg -Protected $Protected).State -ne 'ready') {
+        for ($try = 1; $try -le 3; $try++) {
+            $c = & $result (Request-Setting $Cfg 'DriveLetter' -Force:($try -gt 1)); if ($c) { return $c }
+            Update-Derived $Cfg
+            $state = Get-DataVolumeState -Cfg $Cfg -Protected $Protected
+            if ($state.State -ne 'conflict') { break }
+            Write-Line 'WARN' $state.Detail
+            if ($Cfg.Given -contains 'DriveLetter' -or $try -eq 3) { return 1 }
+        }
+        $c = & $result (Request-Setting $Cfg 'VolumeLabel'); if ($c) { return $c }
+        if ((Get-DataVolumeState -Cfg $Cfg -Protected $Protected).State -eq 'absent' -and $Cfg.DiskNumber -lt 0) {
+            $usable = @($Rows | Where-Object { $_.Use })
+            $choosable = @($Rows | Where-Object { $_.Choosable })
+            if ($usable.Count -ne 1 -and $choosable.Count -gt 0) {
+                Write-Line 'ASK' ('Disks that can become the data volume: ' + (($choosable | ForEach-Object { "$($_.Number) ($($_.Size) $($_.Bus) $($_.Name))" }) -join ', '))
+                for ($try = 1; $try -le 3; $try++) {
+                    $c = & $result (Request-Setting $Cfg 'DiskNumber' -Force); if ($c) { return $c }
+                    $Cfg.DiskUniqueId = ''
+                    $sel = Select-DataDisk -Cfg $Cfg -Rows $Rows
+                    if ($sel.Row) { $Cfg.DiskUniqueId = $sel.Row.UniqueId; break }
+                    Write-Line 'WARN' $sel.Reason
+                    $Cfg.DiskNumber = -1
+                    if ($try -eq 3) { return 1 }
+                }
+            }
+        }
+    }
+    foreach ($k in 'MigrationNetwork', 'MaxMigrations') { $c = & $result (Request-Setting $Cfg $k); if ($c) { return $c } }
+
+    if ($Running) {
+        $existing = @(Get-VMSwitch -ErrorAction SilentlyContinue | ForEach-Object { "$($_.Name) ($($_.SwitchType))" })
+        if ($existing.Count -gt 0) { Write-Line 'INFO' ('Switches on this host: ' + ($existing -join ', ')) }
+    }
+    $c = & $result (Request-Setting $Cfg 'SwitchName'); if ($c) { return $c }
+    if ($Running -and (Get-SwitchState $Cfg) -eq 'wrongtype') { Write-Line 'FAIL' "A switch named '$($Cfg.SwitchName)' exists but is not External."; return 1 }
+    if (-not $Running -or (Get-SwitchState $Cfg) -eq 'absent') {
+        $askAdapters = ($Cfg.Given -notcontains 'NetAdapterName')
+        for ($try = 1; $try -le 3; $try++) {
+            if ($askAdapters) {
+                Write-Line 'ASK' 'The network card(s) of this server (the network on the chosen card drops for a few seconds):'
+                Show-Adapters
+                $c = & $result (Request-Setting $Cfg 'NetAdapterName' -Force); if ($c) { return $c }
+            }
+            $why = Get-AdapterProblem -Names $Cfg.NetAdapterName
+            if (-not $why) { break }
+            Write-Line 'WARN' $why
+            if (-not $askAdapters -or $try -eq 3) { return 1 }
+        }
+    }
+
+    $c = & $result (Request-Setting $Cfg 'VMName'); if ($c) { return $c }
+    $vmExists = $Running -and [bool](Get-VM -Name $Cfg.VMName -ErrorAction SilentlyContinue)
+    if ($vmExists) { Write-Line 'INFO' "The VM $($Cfg.VMName) exists: it is kept as it is." }
+    else {
+        foreach ($k in 'CpuCount', 'MemoryGB', 'DiskGB', 'GuestOS') { $c = & $result (Request-Setting $Cfg $k); if ($c) { return $c } }
+        $max = Get-MaxConfigVersion -Running $Running
+        for ($try = 1; $try -le 3; $try++) {
+            $c = & $result (Request-Setting $Cfg 'TargetVersion' -Force:($try -gt 1)); if ($c) { return $c }
+            if ([version]$Cfg.TargetVersion -le $max) { break }
+            Write-Line 'WARN' "This host makes VMs up to version $max, not $($Cfg.TargetVersion)."
+            if ($Cfg.Given -contains 'TargetVersion' -or $try -eq 3) { return 1 }
+        }
+        if ($Cfg.Given -notcontains 'IsoPath') {
+            Write-Line 'ASK' 'Where is the installation ISO? A file window opens if this server has a desktop.'
+            $picked = Show-IsoDialog
+            $t = $null
+            if ($picked) { $t = Test-SettingValue -Spec (Get-SettingSpec 'IsoPath') -Value $picked }
+            if ($t -and $t.Ok) { $Cfg.IsoPath = $t.Value; Write-Line 'OK' "ISO: $($Cfg.IsoPath)" }
+            else {
+                if ($t) { Write-Line 'WARN' $t.Reason }
+                $c = & $result (Request-Setting $Cfg 'IsoPath' -Force); if ($c) { return $c }
+            }
+        }
+    }
+    if (-not $Running) { $c = & $result (Request-Setting $Cfg 'RestartIfNeeded'); if ($c) { return $c } }
+    Update-Derived $Cfg
+    Save-Answers $Cfg
+    return 0
+}
+
+function Copy-IsoToDataVolume {
+    param($Cfg, [string]$Source)
+    $target = Join-Path $Cfg.IsoDir ([System.IO.Path]::GetFileName($Source))
+    if ($Source -ieq $target) { return $target }
+    $sourceLength = (Get-Item -LiteralPath $Source).Length
+    if (Test-Path -LiteralPath $target -PathType Leaf) {
+        if ((Get-Item -LiteralPath $target).Length -eq $sourceLength) { return $target }
+        throw "A different file named $target already exists. Rename or remove it, then run the script again."
+    }
+    if (-not (Test-Path -LiteralPath $Cfg.IsoDir)) { $null = New-Item -ItemType Directory -Path $Cfg.IsoDir }
+    $partial = "$target.partial"
+    Write-Line 'INFO' ('Copying the ISO ({0}) to {1} ...' -f (Format-Size $sourceLength), $target)
+    Copy-Item -LiteralPath $Source -Destination $partial -Force
+    if ((Get-Item -LiteralPath $partial).Length -ne $sourceLength) { throw "The copy of the ISO to $partial is incomplete." }
+    Rename-Item -LiteralPath $partial -NewName ([System.IO.Path]::GetFileName($target))
+    return $target
+}
+
+# ======================================================================== disks
+
+function Get-ProtectedDisks {
+    param([object[]]$Disks)
+    $protected = @{}
+    $add = {
+        param([int]$Num, [string]$Why)
+        if (-not $protected.ContainsKey($Num)) { $protected[$Num] = $Why }
+        elseif ($protected[$Num] -notlike "*$Why*") { $protected[$Num] = $protected[$Num] + "; $Why" }
+    }
+    foreach ($d in $Disks) {
+        if ($d.IsBoot) { & $add ([int]$d.Number) 'boot disk' }
+        if ($d.IsSystem) { & $add ([int]$d.Number) 'system disk' }
+    }
+    $letters = [ordered]@{ 'C' = 'holds C:' }
+    $places = @("$env:SystemDrive", "$PSScriptRoot", "$script:LogFile", "$env:TEMP")
+    foreach ($pf in @(Get-CimInstance -ClassName Win32_PageFileUsage -ErrorAction SilentlyContinue)) { $places += "$($pf.Name)" }
+    foreach ($place in $places) {
+        if ($place -match '^([A-Za-z]):') {
+            $l = $Matches[1].ToUpper()
+            if (-not $letters.Contains($l)) { $letters[$l] = "holds $($l): (Windows, page file, this script, its log or TEMP)" }
+        }
+    }
+    foreach ($l in @($letters.Keys)) {
+        foreach ($p in @(Get-Partition -DriveLetter $l -ErrorAction SilentlyContinue)) { & $add ([int]$p.DiskNumber) $letters[$l] }
+    }
+    return $protected
+}
+
+# Offline disks are never empty here: Windows keeps a shared SAS/SCSI LUN offline because
+# another host may own it, and a disk used whole by another OS also reads as RAW.
+function Test-DiskIsEmpty {
+    param($Disk)
+    if ($Disk.IsOffline) { return $false }
+    $style = "$($Disk.PartitionStyle)"
+    if ($style -eq 'RAW') { return $true }
+    if ($style -ne 'GPT') { return $false }
+    foreach ($p in @(Get-Partition -DiskNumber $Disk.Number -ErrorAction SilentlyContinue)) {
+        if ("$($p.Type)" -ne 'Reserved') { return $false }
+    }
+    return $true
+}
+
+# Do: USE (picked by itself: an empty PERC virtual disk, bus RAID), CHOOSE (empty, other bus:
+# used only when its number is given), SKIP (never used; Reason says why).
+function Get-DiskRow {
+    param($Disk, [hashtable]$Protected, [int64]$MinBytes)
+    $n = [int]$Disk.Number
+    $reason = ''
+    if ($Protected.ContainsKey($n)) { $reason = $Protected[$n] }
+    elseif ($Disk.IsBoot -or $Disk.IsSystem) { $reason = 'boot or system disk' }
+    elseif ("$($Disk.BusType)" -in $script:SkipBusTypes) { $reason = "bus type $($Disk.BusType) is never used" }
+    elseif ($Disk.IsClustered) { $reason = 'belongs to a cluster' }
+    elseif ($Disk.IsOffline) { $reason = 'offline: it may belong to another host. If it is yours, bring it online in Disk Management, then run again' }
+    elseif ($Disk.IsReadOnly) { $reason = 'read-only: it may belong to another host or be a snapshot. If it is yours, clear read-only in Disk Management (diskpart), then run again' }
+    elseif ([int64]$Disk.Size -lt $MinBytes) { $reason = 'smaller than ' + (Format-Size $MinBytes) }
+    elseif (-not (Test-DiskIsEmpty $Disk)) { $reason = 'not empty (holds partitions, or MBR): never erased by this script' }
+    $do = 'SKIP'
+    if (-not $reason) {
+        $do = 'USE'
+        if ("$($Disk.BusType)" -ne 'RAID') { $do = 'CHOOSE'; $reason = "bus $($Disk.BusType), not a PERC virtual disk: used only when chosen by DiskNumber" }
+    }
+    return [pscustomobject]@{
+        Number = $n; Do = $do; Size = (Format-Size $Disk.Size); Bus = "$($Disk.BusType)"
+        Style = "$($Disk.PartitionStyle)"; Name = "$($Disk.FriendlyName)"; Reason = $reason
+        UniqueId = "$($Disk.UniqueId)"; Use = ($do -eq 'USE'); Choosable = ($do -ne 'SKIP')
+    }
+}
+
+function Select-DataDisk {
+    param($Cfg, [object[]]$Rows)
+    $usable = @($Rows | Where-Object { $_.Use })
+    if ($Cfg.DiskNumber -ge 0) {
+        $row = @($Rows | Where-Object { $_.Number -eq $Cfg.DiskNumber }) | Select-Object -First 1
+        if (-not $row) { return @{ Row = $null; Reason = "disk $($Cfg.DiskNumber) does not exist" } }
+        if (-not $row.Choosable) { return @{ Row = $null; Reason = "disk $($Cfg.DiskNumber) cannot be used: $($row.Reason)" } }
+        if ($Cfg.DiskUniqueId -and $row.UniqueId -ne $Cfg.DiskUniqueId) {
+            return @{ Row = $null; Reason = "disk $($Cfg.DiskNumber) is not the disk that was chosen (its UniqueId differs: the disk numbers changed). Choose the disk again." }
+        }
+        return @{ Row = $row; Reason = '' }
+    }
+    if ($usable.Count -eq 1) { return @{ Row = $usable[0]; Reason = '' } }
+    $choosable = @($Rows | Where-Object { $_.Choosable })
+    if ($usable.Count -eq 0 -and $choosable.Count -gt 0) {
+        return @{ Row = $null; Reason = ('no PERC virtual disk qualifies; disk(s) {0} could be used: choose one with DiskNumber.' -f (($choosable | ForEach-Object { $_.Number }) -join ', ')) }
+    }
+    if ($usable.Count -eq 0) {
+        return @{ Row = $null; Reason = ('no empty disk of at least {0} was found. Create the virtual disk in the PERC first (iDRAC: Storage > Virtual Disks), and make sure it holds no partitions.' -f (Format-Size $Cfg.MinBytes)) }
+    }
+    return @{ Row = $null; Reason = ('{0} disks qualify ({1}): choose one with DiskNumber.' -f $usable.Count, (($usable | ForEach-Object { $_.Number }) -join ', ')) }
+}
+
+# Returns @{ State = ready | absent | conflict; Detail }.
+function Get-DataVolumeState {
+    param($Cfg, [hashtable]$Protected)
+    $l = $Cfg.DriveLetter
+    $vol = Get-Volume -DriveLetter $l -ErrorAction SilentlyContinue
+    if (-not $vol) {
+        if (Get-PSDrive -Name $l -PSProvider FileSystem -ErrorAction SilentlyContinue) {
+            return @{ State = 'conflict'; Detail = "$($l): is taken by a network or substituted drive. Choose another drive letter." }
+        }
+        return @{ State = 'absent'; Detail = '' }
+    }
+    if ("$($vol.DriveType)" -ne 'Fixed') { return @{ State = 'conflict'; Detail = "$($l): is a $($vol.DriveType) drive. Choose another drive letter." } }
+    $part = @(Get-Partition -DriveLetter $l -ErrorAction SilentlyContinue) | Select-Object -First 1
+    if ($part -and $Protected.ContainsKey([int]$part.DiskNumber)) {
+        return @{ State = 'conflict'; Detail = "$($l): is on a protected disk ($($Protected[[int]$part.DiskNumber]))." }
+    }
+    $fs = "$($vol.FileSystem)"
+    if (($fs -eq '' -or $fs -eq 'RAW') -and $part) {
+        return @{ State = 'conflict'; Detail = ("{0}: has no file system the script can use (disk {1}). If it is the partition this script made and its format failed, format it yourself, then run again:  Format-Volume -DriveLetter {0} -FileSystem NTFS -AllocationUnitSize 65536 -NewFileSystemLabel '{2}'. If you do not know what it is, do not format it." -f $l, $part.DiskNumber, $Cfg.VolumeLabel) }
+    }
+    if ($fs -notin @('NTFS', 'ReFS')) {
+        return @{ State = 'conflict'; Detail = "$($l): has the file system '$fs', not NTFS or ReFS." }
+    }
+    if ([int64]$vol.Size -lt $Cfg.MinBytes) {
+        return @{ State = 'conflict'; Detail = ('{0}: is only {1}. Choose another drive letter.' -f $l, (Format-Size $vol.Size)) }
+    }
+    return @{ State = 'ready'; Detail = ('{0}: {1}, {2}, {3}' -f $l, $vol.FileSystemLabel, (Format-Size $vol.Size), $fs) }
+}
+
+function Assert-DiskStillSafe {
+    param($Cfg, $Row)
+    $disk = Get-Disk -Number $Row.Number -ErrorAction Stop
+    $now = Get-DiskRow -Disk $disk -Protected (Get-ProtectedDisks -Disks @(Get-Disk)) -MinBytes $Cfg.MinBytes
+    if (-not $now.Choosable -or $now.UniqueId -ne $Row.UniqueId) {
+        throw "Disk $($Row.Number) changed since the plan ($($now.Reason)). Nothing was erased."
+    }
+}
+
+function Initialize-DataDisk {
+    param($Cfg, $Row)
+    Assert-DiskStillSafe -Cfg $Cfg -Row $Row
+    $n = $Row.Number
+    $disk = Get-Disk -Number $n -ErrorAction Stop
+    if ("$($disk.PartitionStyle)" -eq 'RAW') { Initialize-Disk -Number $n -PartitionStyle GPT }
+    $part = New-Partition -DiskNumber $n -UseMaximumSize -DriveLetter $Cfg.DriveLetter
+    # The partition object this run made is formatted, not the letter: the new volume may not
+    # be visible under its letter yet ("No MSFT_Volume objects found"). Tried three times.
+    for ($try = 1; $try -le 3; $try++) {
+        try {
+            $null = Format-Volume -Partition $part -FileSystem NTFS -AllocationUnitSize 65536 -NewFileSystemLabel $Cfg.VolumeLabel -Confirm:$false -ErrorAction Stop
+            return
+        }
+        catch {
+            if ($try -eq 3) { throw "the partition on disk $n was made, but formatting it failed three times: $($_.Exception.Message)" }
+            Start-Sleep -Seconds 5
+        }
+    }
+}
+
+# ======================================================================== Hyper-V role and host
+
+# Running | RestartPending | Available | NoModule | NoServerManager
+function Get-HyperVRoleState {
+    if (-not (Get-Command -Name Get-WindowsFeature -ErrorAction SilentlyContinue)) { return 'NoServerManager' }
+    $feature = Get-WindowsFeature -Name Hyper-V
+    $state = "$($feature.InstallState)"
+    if ($state -eq 'InstallPending') { return 'RestartPending' }
+    if ($state -ne 'Installed') { return 'Available' }
+    if (-not (Get-CimInstance -ClassName Win32_ComputerSystem).HypervisorPresent) { return 'RestartPending' }
+    if (-not (Get-Command -Name Get-VMHost -ErrorAction SilentlyContinue)) { return 'NoModule' }
+    return 'Running'
+}
+
+function Install-HyperVRole {
+    param([string]$State)
+    if ($State -eq 'NoModule') {
+        $null = Install-WindowsFeature -Name Hyper-V-PowerShell
+        return $false
+    }
+    $result = Install-WindowsFeature -Name Hyper-V -IncludeManagementTools
+    if (-not $result.Success) { throw 'Install-WindowsFeature Hyper-V did not succeed.' }
+    return ("$($result.RestartNeeded)" -ne 'No')
+}
+
+function Get-HostChanges {
+    param($Cfg, $VMHost, [object[]]$Networks)
+    $changes = @()
+    $vhdPath = "$($Cfg.Root)\Virtual Hard Disks"
+    if ("$($VMHost.VirtualMachinePath)".TrimEnd('\') -ne $Cfg.Root) { $changes += "default VM folder -> $($Cfg.Root)" }
+    if ("$($VMHost.VirtualHardDiskPath)".TrimEnd('\') -ne $vhdPath) { $changes += "default disk folder -> $vhdPath" }
+    if (-not $VMHost.VirtualMachineMigrationEnabled) { $changes += 'live migration on' }
+    if ("$($VMHost.VirtualMachineMigrationAuthenticationType)" -ne 'Kerberos') { $changes += 'sign-in for live migration: Kerberos' }
+    if ("$($VMHost.VirtualMachineMigrationPerformanceOption)" -ne 'SMB') { $changes += 'live migration transport: SMB' }
+    if ([int]$VMHost.MaximumVirtualMachineMigrations -ne $Cfg.MaxMigrations) { $changes += "live migrations at the same time: $($Cfg.MaxMigrations)" }
+    $have = @($Networks | ForEach-Object { "$($_.Subnet)" })
+    if ($Cfg.MigrationNetwork) {
+        if ($have -notcontains $Cfg.MigrationNetwork) { $changes += "migration network: add $($Cfg.MigrationNetwork)" }
+        if ($VMHost.UseAnyNetworkForMigration) { $changes += 'live migration only on the migration network(s)' }
+    }
+    elseif (-not $VMHost.UseAnyNetworkForMigration -and $have.Count -eq 0) {
+        $changes += 'live migration on any network (no migration network is set)'
+    }
+    return $changes
+}
+
+function Set-HostMigration {
+    param($Cfg)
+    $vhdPath = "$($Cfg.Root)\Virtual Hard Disks"
+    foreach ($dir in @($Cfg.Root, $vhdPath)) {
+        if (-not (Test-Path -LiteralPath $dir)) { $null = New-Item -ItemType Directory -Path $dir }
+    }
+    Set-VMHost -VirtualMachinePath $Cfg.Root -VirtualHardDiskPath $vhdPath
+    if (-not (Get-VMHost).VirtualMachineMigrationEnabled) { Enable-VMMigration }
+    Set-VMHost -VirtualMachineMigrationAuthenticationType Kerberos -VirtualMachineMigrationPerformanceOption SMB -MaximumVirtualMachineMigrations $Cfg.MaxMigrations
+    $have = @(Get-VMMigrationNetwork | ForEach-Object { "$($_.Subnet)" })
+    if ($Cfg.MigrationNetwork) {
+        if ($have -notcontains $Cfg.MigrationNetwork) { Add-VMMigrationNetwork -Subnet $Cfg.MigrationNetwork }
+        Set-VMHost -UseAnyNetworkForMigration $false
+    }
+    elseif ($have.Count -eq 0) {
+        Set-VMHost -UseAnyNetworkForMigration $true
+    }
+}
+
+function Get-MissingFirewallRules {
+    $missing = @()
+    foreach ($rule in $script:FirewallRules) {
+        $r = Get-NetFirewallRule -Name $rule.Name -ErrorAction SilentlyContinue
+        if (-not $r -or "$($r.Enabled)" -ne 'True') { $missing += $rule }
+    }
+    return $missing
+}
+
+function Add-FirewallRules {
+    param([object[]]$Rules)
+    foreach ($rule in $Rules) {
+        if (Get-NetFirewallRule -Name $rule.Name -ErrorAction SilentlyContinue) {
+            Enable-NetFirewallRule -Name $rule.Name
+        }
+        else {
+            $null = New-NetFirewallRule -Name $rule.Name -DisplayName $rule.Display -Direction Inbound -Protocol TCP `
+                -LocalPort $rule.Port -Action Allow -Profile Domain, Private
+        }
+    }
+}
+
+# ======================================================================== switch
+
+# absent | ready | wrongtype | unknown (no name yet)
+function Get-SwitchState {
+    param($Cfg)
+    if (-not $Cfg.SwitchName) { return 'unknown' }
+    $sw = @(Get-VMSwitch -ErrorAction SilentlyContinue | Where-Object { $_.Name -eq $Cfg.SwitchName }) | Select-Object -First 1
+    if (-not $sw) { return 'absent' }
+    if ("$($sw.SwitchType)" -ne 'External') { return 'wrongtype' }
+    return 'ready'
+}
+
+function Get-AdapterProblem {
+    param([string[]]$Names)
+    if (@($Names).Count -eq 0) { return 'no network card was given' }
+    $physical = @(Get-NetAdapter -Physical -ErrorAction SilentlyContinue)
+    $bound = @()
+    if (Get-Command -Name Get-VMSwitch -ErrorAction SilentlyContinue) {
+        foreach ($sw in @(Get-VMSwitch -ErrorAction SilentlyContinue)) {
+            $bound += @(@($sw.NetAdapterInterfaceDescriptions) + @($sw.NetAdapterInterfaceDescription) | Where-Object { $_ })
+        }
+    }
+    foreach ($name in $Names) {
+        $nic = $physical | Where-Object { $_.Name -eq $name } | Select-Object -First 1
+        if (-not $nic) { return "'$name' is not a physical network card of this server" }
+        if ($bound -contains $nic.InterfaceDescription) { return "'$name' is already used by another virtual switch" }
+        $vlan = @(Get-NetAdapterAdvancedProperty -Name $name -RegistryKeyword 'VlanID' -ErrorAction SilentlyContinue | ForEach-Object { @($_.RegistryValue) } | Where-Object { "$_" -match '^[1-9]\d*$' })
+        if ($vlan.Count -gt 0) {
+            return "'$name' has VLAN ID $($vlan[0]) set in its driver. The switch does not carry it over, so this server would lose its network on that card. From the iDRAC console (the network on that card stops until the switch carries the VLAN), set the VLAN ID of the card to 0 (Device Manager > card > Advanced > VLAN ID), run again, then set it on the host: Set-VMNetworkAdapterVlan -ManagementOS -Access -VlanId $($vlan[0])"
+        }
+    }
+    return ''
+}
+
+function New-NodeSwitch {
+    param($Cfg)
+    $p = @{ Name = $Cfg.SwitchName; NetAdapterName = $Cfg.NetAdapterName; AllowManagementOS = $true }
+    if (@($Cfg.NetAdapterName).Count -gt 1) { $p['EnableEmbeddedTeaming'] = $true }
+    $null = New-VMSwitch @p
+}
+
+# ======================================================================== VM
+
+function Test-VersionSupported {
+    param($Cfg)
+    $want = [version]$Cfg.TargetVersion
+    return (@(Get-VMHostSupportedVersion | Where-Object { [version]"$($_.Version)" -eq $want }).Count -gt 0)
+}
+
+function Get-VhdPath {
+    param($Cfg)
+    return (Join-Path (Join-Path (Join-Path $Cfg.Root $Cfg.VMName) 'Virtual Hard Disks') "$($Cfg.VMName).vhdx")
+}
+
+function New-NodeVM {
+    param($Cfg, [string]$Iso)
+    $vhd = Get-VhdPath $Cfg
+    if (Test-Path -LiteralPath $vhd) { throw "$vhd already exists but no VM named $($Cfg.VMName) does. Move or delete the file, then run again." }
+    try {
+        $vhdDir = $vhd -replace '[\\/][^\\/]+$', ''
+        if ($vhdDir -and -not (Test-Path -LiteralPath $vhdDir)) { $null = New-Item -ItemType Directory -Path $vhdDir -Force }
+        $null = New-VM -Name $Cfg.VMName -Generation 2 -Version $Cfg.TargetVersion -MemoryStartupBytes ([int64]$Cfg.MemoryGB * 1GB) `
+            -Path $Cfg.Root -NewVHDPath $vhd -NewVHDSizeBytes ([uint64]$Cfg.DiskGB * 1GB) -SwitchName $Cfg.SwitchName -ErrorAction Stop
+        Set-NodeVMSettings -Cfg $Cfg -Iso $Iso
+    }
+    catch {
+        $why = $_.Exception.Message
+        throw ("building the VM failed ($why). " + (Undo-NodeVM -Cfg $Cfg -Vhd $vhd))
+    }
+}
+
+# Removes a half-made VM and its new disk; says what is really left.
+function Undo-NodeVM {
+    param($Cfg, [string]$Vhd)
+    if (Get-VM -Name $Cfg.VMName -ErrorAction SilentlyContinue) { Remove-VM -Name $Cfg.VMName -Force -ErrorAction SilentlyContinue }
+    for ($try = 1; $try -le 5 -and (Test-Path -LiteralPath $Vhd); $try++) {
+        Remove-Item -LiteralPath $Vhd -Force -ErrorAction SilentlyContinue
+        if (Test-Path -LiteralPath $Vhd) { Start-Sleep -Seconds 2 }
+    }
+    $left = @()
+    if (Get-VM -Name $Cfg.VMName -ErrorAction SilentlyContinue) { $left += "the VM $($Cfg.VMName)" }
+    if (Test-Path -LiteralPath $Vhd) { $left += $Vhd }
+    if ($left.Count -eq 0) { return 'The half-made VM and its disk were removed; run the same command again.' }
+    return ('Still there, remove by hand before running again: ' + ($left -join ' and '))
+}
+
+function Set-NodeVMSettings {
+    param($Cfg, [string]$Iso)
+    Set-VM -Name $Cfg.VMName -AutomaticCheckpointsEnabled $false -CheckpointType Production -AutomaticStopAction ShutDown
+    $proc = @{ VMName = $Cfg.VMName; Count = $Cfg.CpuCount; CompatibilityForMigrationEnabled = $true }
+    if ((Get-Command -Name Set-VMProcessor).Parameters.ContainsKey('CompatibilityForMigrationMode')) {
+        $proc['CompatibilityForMigrationMode'] = 'MinimumFeatureSet'
+    }
+    Set-VMProcessor @proc
+    Add-VMDvdDrive -VMName $Cfg.VMName -Path $Iso
+    $dvd = Get-VMDvdDrive -VMName $Cfg.VMName | Select-Object -First 1
+    $template = 'MicrosoftWindows'
+    if ($Cfg.GuestOS -eq 'Linux') { $template = 'MicrosoftUEFICertificateAuthority' }
+    Set-VMFirmware -VMName $Cfg.VMName -EnableSecureBoot On -SecureBootTemplate $template -FirstBootDevice $dvd
+}
+
+# ======================================================================== readiness
+
+# Returns @{ Known = $bool; Targets = string[] } from this computer's AD object.
+function Get-DelegationTargets {
+    try {
+        $searcher = New-Object System.DirectoryServices.DirectorySearcher
+        $searcher.Filter = "(&(objectCategory=computer)(sAMAccountName=$($env:COMPUTERNAME)`$))"
+        $null = $searcher.PropertiesToLoad.Add('msds-allowedtodelegateto')
+        $found = $searcher.FindOne()
+        if (-not $found) { return @{ Known = $false; Targets = @() } }
+        return @{ Known = $true; Targets = @($found.Properties['msds-allowedtodelegateto'] | ForEach-Object { "$_" }) }
+    }
+    catch { return @{ Known = $false; Targets = @() } }
+}
+
+function Test-PortInList {
+    param([int]$Port, $List)
+    foreach ($item in @($List)) {
+        $t = "$item".Trim()
+        if ($t -match '^\d+$' -and [int]$t -eq $Port) { return $true }
+        if ($t -match '^(\d+)-(\d+)$' -and $Port -ge [int]$Matches[1] -and $Port -le [int]$Matches[2]) { return $true }
+    }
+    return $false
+}
+
+# open | closed | blocked, read from the rules in effect (ActiveStore: local rules and domain
+# policy together; when a policy ignores local rules, they are not in it).
+# The network cards that carry the live migration: those with an address in the migration
+# network, else those with the default route (not every card: an iDRAC USB card is Public).
+function Get-MigrationInterfaceIndex {
+    param($Cfg)
+    $idx = @()
+    if ($Cfg.MigrationNetwork) {
+        $idx = @(Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue | Where-Object { Test-IpInSubnet -Ip "$($_.IPAddress)" -Cidr $Cfg.MigrationNetwork } | ForEach-Object { [int]$_.InterfaceIndex })
+    }
+    if ($idx.Count -eq 0) {
+        $idx = @(Get-NetRoute -DestinationPrefix '0.0.0.0/0' -ErrorAction SilentlyContinue | ForEach-Object { [int]$_.InterfaceIndex })
+    }
+    return @($idx | Sort-Object -Unique)
+}
+
+function Get-LiveFirewallProfiles {
+    param($Cfg)
+    $live = @()
+    $idx = @(Get-MigrationInterfaceIndex $Cfg)
+    foreach ($c in @(Get-NetConnectionProfile -ErrorAction SilentlyContinue | Where-Object { $idx.Count -eq 0 -or $idx -contains [int]$_.InterfaceIndex })) {
+        switch ("$($c.NetworkCategory)") { 'DomainAuthenticated' { $live += 'Domain' } 'Private' { $live += 'Private' } 'Public' { $live += 'Public' } }
+    }
+    if ($live.Count -eq 0) { $live = @('Domain') }
+    return ($live | Sort-Object -Unique)
+}
+
+function Test-RuleProfileLive {
+    param($Rule, [string[]]$Live)
+    $prof = "$($Rule.Profile)"
+    if (-not $prof -or $prof -eq 'Any') { return $true }
+    foreach ($l in $Live) { if ($prof -match "\b$l\b") { return $true } }
+    return $false
+}
+
+function Test-InboundPortOpen {
+    param([int]$Port, $Cfg)
+    $live = @(Get-LiveFirewallProfiles $Cfg)
+    $filters = @(Get-NetFirewallPortFilter -PolicyStore ActiveStore -Protocol TCP -ErrorAction SilentlyContinue | Where-Object { Test-PortInList -Port $Port -List $_.LocalPort })
+    $open = $false
+    foreach ($f in $filters) {
+        $r = $f | Get-NetFirewallRule -ErrorAction SilentlyContinue
+        if ("$($r.Enabled)" -ne 'True' -or "$($r.Direction)" -ne 'Inbound' -or -not (Test-RuleProfileLive -Rule $r -Live $live)) { continue }
+        if ("$($r.Action)" -eq 'Block') { return 'blocked' }
+        if ("$($r.Action)" -eq 'Allow') { $open = $true }
+    }
+    if ($open) { return 'open' }
+    return 'closed'
+}
+
+function Get-ReadinessReport {
+    param($Cfg)
+    $rows = New-Object System.Collections.ArrayList
+    $add = { param($c, $r, $d) $null = $rows.Add([pscustomobject]@{ No = $rows.Count + 1; Check = $c; Result = $r; Detail = $d }) }
+    $vm = Get-VM -Name $Cfg.VMName -ErrorAction SilentlyContinue | Select-Object -First 1
+    $vmHost = Get-VMHost
+    $noVm = "no VM named $($Cfg.VMName) on this host"
+    $letter = "$($Cfg.DriveLetter):\"
+
+    # 1 configuration version
+    if (-not $vm) { & $add 'Configuration version' 'FAIL' $noVm }
+    elseif ([version]"$($vm.Version)" -le [version]$Cfg.TargetVersion) { & $add 'Configuration version' 'PASS' "$($vm.Version) (destination needs $($Cfg.TargetVersion) or lower)" }
+    else { & $add 'Configuration version' 'FAIL' "$($vm.Version) is newer than $($Cfg.TargetVersion): the destination cannot run it, and a VM cannot be downgraded" }
+
+    # 2 processor compatibility
+    if (-not $vm) { & $add 'Processor compatibility' 'FAIL' $noVm }
+    elseif ((Get-VMProcessor -VMName $Cfg.VMName).CompatibilityForMigrationEnabled) { & $add 'Processor compatibility' 'PASS' 'on' }
+    else { & $add 'Processor compatibility' 'FAIL' "off. With the VM shut down: Set-VMProcessor -VMName $($Cfg.VMName) -CompatibilityForMigrationEnabled `$true" }
+
+    # 3 every file of the VM on the data volume
+    if (-not $vm) { & $add "All files on $letter" 'FAIL' $noVm }
+    else {
+        $paths = @("$($vm.ConfigurationLocation)", "$($vm.SnapshotFileLocation)", "$($vm.SmartPagingFilePath)") +
+        @(Get-VMHardDiskDrive -VMName $Cfg.VMName | ForEach-Object { "$($_.Path)" })
+        $outside = @($paths | Where-Object { $_ -and -not $_.StartsWith($letter, [System.StringComparison]::OrdinalIgnoreCase) })
+        if ($outside.Count -eq 0) { & $add "All files on $letter" 'PASS' "$(@($paths | Where-Object { $_ }).Count) paths checked" }
+        else { & $add "All files on $letter" 'FAIL' ('outside: ' + ($outside -join '; ')) }
+    }
+
+    # 4 no ISO attached
+    if (-not $vm) { & $add 'No ISO attached' 'FAIL' $noVm }
+    else {
+        $isos = @(Get-VMDvdDrive -VMName $Cfg.VMName | Where-Object { $_.Path } | ForEach-Object { "$($_.Path)" })
+        if ($isos.Count -eq 0) { & $add 'No ISO attached' 'PASS' 'DVD drive empty' }
+        else { & $add 'No ISO attached' 'FAIL' ("$($isos -join '; ') (stops the move with 0xC03A0014): run -PrepareMove -Apply") }
+    }
+
+    # 5 checkpoints
+    if (-not $vm) { & $add 'No checkpoints' 'FAIL' $noVm }
+    else {
+        $snaps = @(Get-VMSnapshot -VMName $Cfg.VMName -ErrorAction SilentlyContinue).Count
+        if ($snaps -eq 0) { & $add 'No checkpoints' 'PASS' 'none' }
+        else { & $add 'No checkpoints' 'WARN' "$snaps checkpoint(s): they move too, but make the move longer; delete or apply them first" }
+    }
+
+    # 6 no pass-through disks, assigned devices (DDA) or GPU partitions
+    if (-not $vm) { & $add 'No pass-through devices' 'FAIL' $noVm }
+    else {
+        $found = @()
+        $found += @(Get-VMHardDiskDrive -VMName $Cfg.VMName | Where-Object { $null -ne $_.DiskNumber } | ForEach-Object { "pass-through disk $($_.DiskNumber)" })
+        if (Get-Command -Name Get-VMAssignableDevice -ErrorAction SilentlyContinue) {
+            $found += @(Get-VMAssignableDevice -VMName $Cfg.VMName -ErrorAction SilentlyContinue | ForEach-Object { "assigned device $($_.InstanceID)" })
+        }
+        if (Get-Command -Name Get-VMGpuPartitionAdapter -ErrorAction SilentlyContinue) {
+            $found += @(Get-VMGpuPartitionAdapter -VMName $Cfg.VMName -ErrorAction SilentlyContinue | ForEach-Object { 'GPU partition' })
+        }
+        if ($found.Count -eq 0) { & $add 'No pass-through devices' 'PASS' 'none' }
+        else { & $add 'No pass-through devices' 'FAIL' ($found -join '; ') }
+    }
+
+    # 7 switch name
+    if (-not $vm) { & $add 'Switch name' 'FAIL' $noVm }
+    else {
+        $nics = @(Get-VMNetworkAdapter -VMName $Cfg.VMName)
+        $names = @($nics | ForEach-Object { "$($_.SwitchName)" })
+        if ($nics.Count -eq 0) { & $add 'Switch name' 'WARN' 'the VM has no network adapter' }
+        elseif (@($names | Where-Object { -not $_ }).Count -gt 0) { & $add 'Switch name' 'FAIL' 'a network adapter is not connected to a switch' }
+        elseif ($Cfg.SwitchName -and @($names | Where-Object { $_ -ne $Cfg.SwitchName }).Count -gt 0) {
+            & $add 'Switch name' 'FAIL' ("connected to '$($names -join "', '")', expected '$($Cfg.SwitchName)'")
+        }
+        else { & $add 'Switch name' 'PASS' ("'$(($names | Select-Object -Unique) -join "', '")': the destination nodes need a switch with exactly this name") }
+    }
+
+    # 8 live migration on
+    if ($vmHost.VirtualMachineMigrationEnabled) { & $add 'Live migration on' 'PASS' "up to $($vmHost.MaximumVirtualMachineMigrations) at a time" }
+    else { & $add 'Live migration on' 'FAIL' 'off: run the script with -Apply' }
+
+    # 9 transport
+    if ("$($vmHost.VirtualMachineMigrationPerformanceOption)" -eq 'SMB') { & $add 'Transport SMB' 'PASS' 'SMB' }
+    else { & $add 'Transport SMB' 'WARN' "$($vmHost.VirtualMachineMigrationPerformanceOption)" }
+
+    # 10 sign-in
+    $cs = Get-CimInstance -ClassName Win32_ComputerSystem
+    $auth = "$($vmHost.VirtualMachineMigrationAuthenticationType)"
+    if (-not $cs.PartOfDomain) { & $add 'Sign-in' 'FAIL' 'this host is not in a domain: live migration between hosts needs Active Directory' }
+    elseif ($auth -ne 'Kerberos') { & $add 'Sign-in' 'WARN' "$auth`: start the move while signed in on this host" }
+    else {
+        $deleg = Get-DelegationTargets
+        $migHosts = @($deleg.Targets | Where-Object { $_ -like 'Microsoft Virtual System Migration Service/*' } | ForEach-Object { $_.Split('/')[1] })
+        $cifsHosts = @($deleg.Targets | Where-Object { $_ -like 'cifs/*' } | ForEach-Object { $_.Split('/')[1] })
+        $migShort = @($migHosts | ForEach-Object { $_.Split('.')[0].ToLower() } | Sort-Object -Unique)
+        $both = @($cifsHosts | ForEach-Object { $_.Split('.')[0].ToLower() } | Sort-Object -Unique | Where-Object { $migShort -contains $_ })
+        $dest = "$($Cfg.DestinationHost)"
+        $destNote = ''
+        if ($dest -match '^\d{1,3}(\.\d{1,3}){3}$') { $destNote = ' (DestinationHost is an address; give its name to check the delegation for it)' }
+        elseif ($dest) { $both = @($both | Where-Object { $_ -eq $dest.Split('.')[0].ToLower() }) }
+        if (-not $deleg.Known) { & $add 'Sign-in' 'WARN' 'Kerberos; the delegation of this computer could not be read from Active Directory' }
+        elseif ($both.Count -gt 0) {
+            & $add 'Sign-in' 'PASS' ("Kerberos, constrained delegation (migration and cifs) set for: " + ($both -join ', ') + "; check these are the destination nodes, which need the same back$destNote")
+        }
+        else { & $add 'Sign-in' 'WARN' 'Kerberos; constrained delegation is not set yet (planned for later): until it is set on both sides, the move stops with a sign-in error' }
+    }
+
+    # 11 migration network
+    $nets = @(Get-VMMigrationNetwork | ForEach-Object { "$($_.Subnet)" })
+    if ($vmHost.UseAnyNetworkForMigration) { & $add 'Migration network' 'WARN' 'any network may carry the move; a MigrationNetwork keeps it on its own network' }
+    elseif ($nets.Count -eq 0) { & $add 'Migration network' 'FAIL' 'no network is allowed for live migration' }
+    else {
+        $ips = @(Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue | ForEach-Object { "$($_.IPAddress)" })
+        $covered = @($nets | Where-Object { $n = $_; @($ips | Where-Object { Test-IpInSubnet -Ip $_ -Cidr $n }).Count -gt 0 })
+        if ($covered.Count -gt 0) { & $add 'Migration network' 'PASS' ($nets -join ', ') }
+        else { & $add 'Migration network' 'FAIL' ("no address of this host is in $($nets -join ', ')") }
+    }
+
+    # 12 firewall
+    $ports = @($script:FirewallRules | ForEach-Object { @{ Port = $_.Port; State = (Test-InboundPortOpen -Port $_.Port -Cfg $Cfg) } })
+    $closed = @($ports | Where-Object { $_.State -ne 'open' } | ForEach-Object { "TCP $($_.Port) $($_.State)" })
+    $migIdx = @(Get-MigrationInterfaceIndex $Cfg)
+    $public = @(Get-NetConnectionProfile -ErrorAction SilentlyContinue | Where-Object { "$($_.NetworkCategory)" -eq 'Public' -and ($migIdx.Count -eq 0 -or $migIdx -contains [int]$_.InterfaceIndex) } | ForEach-Object { "$($_.InterfaceAlias)" })
+    if ($closed.Count -gt 0) {
+        $hint = ''
+        if (@(Get-NetFirewallProfile -PolicyStore ActiveStore -ErrorAction SilentlyContinue | Where-Object { "$($_.AllowLocalFirewallRules)" -eq 'False' }).Count -gt 0) {
+            $hint = '; a domain policy ignores local firewall rules here: the rules must come from the policy'
+        }
+        & $add 'Firewall' 'FAIL' ("inbound rules in effect: $($closed -join ', ')$hint")
+    }
+    elseif ($public.Count -gt 0) { & $add 'Firewall' 'WARN' ("TCP 6600 and 445 open; but $($public -join ', ') is on the Public profile, where the rules do not apply") }
+    else { & $add 'Firewall' 'PASS' 'TCP 6600 and 445 open (Domain, Private)' }
+
+    # optional: the destination answers
+    if ($Cfg.DestinationHost) {
+        $shut = @()
+        foreach ($port in 6600, 445) {
+            if (-not (Test-NetConnection -ComputerName $Cfg.DestinationHost -Port $port -InformationLevel Quiet -WarningAction SilentlyContinue)) { $shut += $port }
+        }
+        if ($shut.Count -eq 0) { & $add 'Destination answers' 'PASS' "$($Cfg.DestinationHost) on TCP 6600 and 445" }
+        else { & $add 'Destination answers' 'WARN' ("$($Cfg.DestinationHost) does not answer on TCP $($shut -join ', ')") }
+    }
+    return $rows.ToArray()
+}
+
+function Write-Readiness {
+    param([object[]]$Rows)
+    Write-Section 'READY TO MOVE?'
+    foreach ($r in $Rows) { Write-Line $r.Result ('{0,2}. {1,-26} {2}' -f $r.No, $r.Check, $r.Detail) }
+    $fails = @($Rows | Where-Object { $_.Result -eq 'FAIL' }).Count
+    $warns = @($Rows | Where-Object { $_.Result -eq 'WARN' }).Count
+    Write-Host ''
+    if ($fails -eq 0) { Write-Line 'OK' "No FAIL ($warns WARN). WARN does not block the move." }
+    else { Write-Line 'FAIL' "$fails FAIL, $warns WARN: fix the FAIL lines before the move." }
+    if ($fails -eq 0) { return 0 }
+    return 1
+}
+
+# ======================================================================== modes
+
+# Returns $true when the run cannot go on.
+function Get-Preflight {
+    $fail = $false
+    Write-Section 'SERVER'
+    if (-not (Test-IsAdmin)) { Write-Line 'FAIL' 'Run PowerShell as Administrator.'; return $true }
+    $os = Get-CimInstance -ClassName Win32_OperatingSystem
+    $cs = Get-CimInstance -ClassName Win32_ComputerSystem
+    $bios = Get-CimInstance -ClassName Win32_BIOS -ErrorAction SilentlyContinue
+    Write-Line 'INFO' ('{0} {1}   Service Tag: {2}   Host: {3}' -f $cs.Manufacturer, $cs.Model, $bios.SerialNumber, $env:COMPUTERNAME)
+    Write-Line 'INFO' ('{0} (build {1})' -f $os.Caption, $os.BuildNumber)
+    foreach ($c in @(Get-CimInstance -ClassName Win32_SCSIController -ErrorAction SilentlyContinue)) { Write-Line 'INFO' "Storage controller: $($c.Name)" }
+    if ("$($cs.Manufacturer)" -notmatch 'Dell') { Write-Line 'WARN' 'This is not a Dell server. The script works the same way.' }
+    if ([int]$os.ProductType -eq 1) { Write-Line 'FAIL' 'This is not Windows Server (it is a client Windows). The script needs Windows Server; 2022 or 2025 for a version 10.0 VM.'; $fail = $true }
+    if ($cs.PartOfDomain) { Write-Line 'OK' "Member of the domain $($cs.Domain)" }
+    else { Write-Line 'WARN' 'Not in a domain. Kerberos live migration needs both hosts in Active Directory: join the domain before the move.' }
+    if (-not $cs.HypervisorPresent) {
+        $cpu = @(Get-CimInstance -ClassName Win32_Processor)[0]
+        if ($cpu -and $cpu.VirtualizationFirmwareEnabled -eq $false) {
+            Write-Line 'FAIL' 'Virtualization is off in the BIOS. F2 System Setup > System BIOS > Processor Settings > Virtualization Technology: Enabled.'
+            $fail = $true
+        }
+        if ($cpu -and $cpu.SecondLevelAddressTranslationExtensions -eq $false) {
+            Write-Line 'FAIL' 'The processor has no SLAT (EPT/RVI): Hyper-V cannot run on it.'
+            $fail = $true
+        }
+    }
+    return $fail
+}
+
+function Invoke-PrepareMove {
+    param($Cfg)
+    Write-Section 'PREPARE THE MOVE'
+    if ((Get-HyperVRoleState) -ne 'Running') { Write-Line 'FAIL' 'Hyper-V is not running on this host.'; return 1 }
+    $vm = Get-VM -Name $Cfg.VMName -ErrorAction SilentlyContinue | Select-Object -First 1
+    if (-not $vm) { Write-Line 'FAIL' "No VM named $($Cfg.VMName)."; return 1 }
+    $dvds = @(Get-VMDvdDrive -VMName $Cfg.VMName | Where-Object { $_.Path })
+    $isOff = ("$($vm.State)" -eq 'Off')
+    foreach ($d in $dvds) { Write-Line 'TODO' "remove the ISO $($d.Path)" }
+    if ($isOff) { Write-Line 'TODO' 'the VM disk becomes the first boot device' }
+    else { Write-Line 'INFO' 'The VM is running: the boot order stays (an empty DVD drive is skipped at start-up).' }
+    if ($dvds.Count -eq 0 -and -not $isOff) { Write-Line 'OK' 'Nothing to change.' }
+    elseif (-not $Cfg.Apply) {
+        Write-Host ''
+        Write-Line 'INFO' 'DRY RUN: nothing was changed. Run again with -PrepareMove -Apply.'
+        return 0
+    }
+    else {
+        $answer = Read-Answer 'Type YES (in English) to make these changes to the VM (anything else cancels)'
+        if ("$answer".Trim() -cne 'YES') { Write-Line 'INFO' 'Cancelled. Nothing was changed.'; return 2 }
+        foreach ($d in $dvds) {
+            Set-VMDvdDrive -VMName $Cfg.VMName -ControllerNumber $d.ControllerNumber -ControllerLocation $d.ControllerLocation -Path $null
+        }
+        if ($isOff) {
+            $disk = Get-VMHardDiskDrive -VMName $Cfg.VMName | Select-Object -First 1
+            if ($disk) { Set-VMFirmware -VMName $Cfg.VMName -FirstBootDevice $disk }
+        }
+        Write-Line 'OK' 'Done.'
+    }
+    return (Write-Readiness (Get-ReadinessReport $Cfg))
+}
+
+function Restart-ForHyperV {
+    Write-Line 'WARN' 'Windows restarts in 15 seconds for Hyper-V (Ctrl+C stops it). Then run the SAME command again.'
+    Start-Sleep -Seconds 15
+    Restart-Computer -Force
+}
+
+function Write-NextSteps {
+    param($Cfg)
+    Write-Section 'NEXT'
+    Write-Line 'INFO' "1. Start the VM and install its OS:  Start-VM $($Cfg.VMName); vmconnect.exe localhost $($Cfg.VMName)"
+    Write-Line 'INFO' '2. Then remove the ISO:               .\Setup-HyperVNode.ps1 -PrepareMove -Apply'
+    Write-Line 'INFO' '3. Check:                             .\Setup-HyperVNode.ps1 -CheckReady'
+    Write-Line 'INFO' '4. Later: constrained delegation on both sides, then Move-VM ... -IncludeStorage (see Get-Help .\Setup-HyperVNode.ps1 -Full).'
+}
+
+# Steps 6 and 7 of the plan: the ISO and the VM's size, checked before anything is built.
+# Returns @{ Missing; Blocked }.
+function Test-VMInputs {
+    param($Cfg)
+    $missing = @(); $blocked = @()
+    if (-not $Cfg.IsoPath) { $missing += 'IsoPath'; Write-Line 'ASK' "6 ISO: where the installation ISO is; then it is copied to $($Cfg.IsoDir)" }
+    else {
+        $why = Test-IsoFile $Cfg.IsoPath
+        if ($why) { $blocked += "IsoPath '$($Cfg.IsoPath)': $why"; Write-Line 'FAIL' "6 ISO: $($Cfg.IsoPath): $why" }
+        else { Write-Line 'TODO' "6 ISO: copy $($Cfg.IsoPath) to $($Cfg.IsoDir)" }
+    }
+    $cs = Get-CimInstance -ClassName Win32_ComputerSystem
+    if ($cs.NumberOfLogicalProcessors -and $Cfg.CpuCount -gt [int]$cs.NumberOfLogicalProcessors) {
+        $blocked += "CpuCount $($Cfg.CpuCount) is more than the $($cs.NumberOfLogicalProcessors) logical processors of this host"
+    }
+    if ($cs.TotalPhysicalMemory -and ([int64]$Cfg.MemoryGB * 1GB) -ge [int64]$cs.TotalPhysicalMemory) {
+        $blocked += ('MemoryGB {0} is not less than the {1:N0} GB of this host' -f $Cfg.MemoryGB, ([int64]$cs.TotalPhysicalMemory / 1GB))
+    }
+    Write-Line 'TODO' ('7 VM: {0}, Gen 2, version {1}, {2} vCPU, {3} GB, {4} GB disk on {5}:, processor compatibility on, Secure Boot ({6})' -f `
+            $Cfg.VMName, $Cfg.TargetVersion, $Cfg.CpuCount, $Cfg.MemoryGB, $Cfg.DiskGB, $Cfg.DriveLetter, $Cfg.GuestOS)
+    return @{ Missing = $missing; Blocked = $blocked }
+}
+
+function Invoke-Setup {
+    param($Cfg)
+    # ---------------------------------------------------------------- read the state
+    $disks = @(Get-Disk)
+    $protected = Get-ProtectedDisks -Disks $disks
+    $rows = @($disks | Sort-Object Number | ForEach-Object { Get-DiskRow -Disk $_ -Protected $protected -MinBytes $Cfg.MinBytes })
+    Write-Section 'DISKS'
+    Write-Table ($rows | Select-Object Number, Do, Size, Bus, Style, Name, Reason)
+    $role = Get-HyperVRoleState
+    if ($role -eq 'NoServerManager') { Write-Line 'FAIL' 'Get-WindowsFeature is missing: this needs Windows Server.'; return 1 }
+    $running = ($role -eq 'Running')
+
+    # ---------------------------------------------------------------- way 1: the questions
+    if ($Cfg.Apply -and $Cfg.Source -eq 'questions') {
+        $code = Invoke-Wizard -Cfg $Cfg -Rows $rows -Protected $protected -Running $running
+        if ($code -eq 2) { Write-Line 'INFO' 'Cancelled. Nothing was changed.'; return 2 }
+        if ($code -ne 0) { Write-Line 'FAIL' 'No valid answer. Nothing was changed.'; return 1 }
+    }
+
+    $volume = Get-DataVolumeState -Cfg $Cfg -Protected $protected
+    $pick = $null
+    if ($volume.State -eq 'conflict') { Write-Line 'FAIL' $volume.Detail; return 1 }
+    if ($volume.State -eq 'absent') {
+        $pick = Select-DataDisk -Cfg $Cfg -Rows $rows
+        if (-not $pick.Row) { Write-Line 'FAIL' $pick.Reason; return 1 }
+        if ($Cfg.DiskNumber -ge 0 -and -not $Cfg.DiskUniqueId) {
+            $Cfg.DiskUniqueId = $pick.Row.UniqueId
+            if ($Cfg.Apply -and $Cfg.Source -eq 'questions') { Save-Answers $Cfg }
+        }
+    }
+    $fwMissing = @(Get-MissingFirewallRules)
+    $hostChanges = @(); $switchState = 'unknown'; $vmExists = $false
+    if ($running) {
+        $hostChanges = @(Get-HostChanges -Cfg $Cfg -VMHost (Get-VMHost) -Networks @(Get-VMMigrationNetwork))
+        $switchState = Get-SwitchState $Cfg
+        $vmExists = [bool](Get-VM -Name $Cfg.VMName -ErrorAction SilentlyContinue)
+        if (-not $vmExists -and -not (Test-VersionSupported $Cfg)) {
+            Write-Line 'FAIL' "This host cannot create VMs of configuration version $($Cfg.TargetVersion) (Get-VMHostSupportedVersion)."
+            return 1
+        }
+    }
+
+    # ---------------------------------------------------------------- the plan
+    Write-Section 'PLAN'
+    Write-Line 'INFO' "Settings from: $($Cfg.Source)"
+    $todo = 0
+    $missing = @()
+    $blocked = @()
+    if ($volume.State -eq 'ready') { Write-Line 'OK' "1 Storage: $($volume.Detail)" }
+    else { $todo++; Write-Line 'TODO' ("1 Storage: ERASE disk {0} ({1}, {2}) -> GPT, NTFS 64 KB, {3}: '{4}'" -f $pick.Row.Number, $pick.Row.Name, $pick.Row.Size, $Cfg.DriveLetter, $Cfg.VolumeLabel) }
+    if (@(Get-NetFirewallProfile -PolicyStore ActiveStore -ErrorAction SilentlyContinue | Where-Object { "$($_.AllowLocalFirewallRules)" -eq 'False' }).Count -gt 0) {
+        Write-Line 'WARN' '2 Firewall: a domain policy ignores local firewall rules on this server: TCP 6600 and 445 must be opened by that policy (check 12 shows the rules in effect)'
+    }
+    if ($fwMissing.Count -eq 0) { Write-Line 'OK' '2 Firewall: TCP 6600 and 445 rules present' }
+    else { $todo++; Write-Line 'TODO' ('2 Firewall: add ' + (($fwMissing | ForEach-Object { $_.Name }) -join ', ')) }
+    switch ($role) {
+        'Running' { Write-Line 'OK' '3 Hyper-V: installed and running' }
+        'RestartPending' { Write-Line 'WARN' '3 Hyper-V: installed, Windows must restart (if it stays like this: virtualization in the BIOS)' }
+        'NoModule' { $todo++; Write-Line 'TODO' '3 Hyper-V: add the Hyper-V PowerShell module' }
+        default { $todo++; Write-Line 'TODO' '3 Hyper-V: install the role with its tools (restart, then run the script again)' }
+    }
+    if (-not $running) {
+        Write-Line 'INFO' '4-7 Host settings, switch, ISO and VM: after Hyper-V runs (the script is run again then). Their settings are checked now:'
+        # A switch or VM made before (Hyper-V installed earlier, hypervisor not started now) is kept.
+        $swNow = 'unknown'
+        if ($Cfg.SwitchName -and (Get-Command -Name Get-VMSwitch -ErrorAction SilentlyContinue)) { $swNow = Get-SwitchState $Cfg }
+        $vmNow = [bool]((Get-Command -Name Get-VM -ErrorAction SilentlyContinue) -and (Get-VM -Name $Cfg.VMName -ErrorAction SilentlyContinue))
+        if (-not $Cfg.SwitchName) { $missing += 'SwitchName'; Write-Line 'ASK' '5 Switch: its name (must equal the destination)' }
+        if ($swNow -eq 'ready') { Write-Line 'OK' "5 Switch: '$($Cfg.SwitchName)' (External) exists" }
+        elseif (@($Cfg.NetAdapterName).Count -eq 0) { $missing += 'NetAdapterName'; Write-Line 'ASK' '5 Switch: its network card(s)' }
+        else {
+            # Only a WARN before Hyper-V runs: the switch is made after the restart, where the
+            # same check refuses it. Refusing now would also stop the Hyper-V install.
+            $why = Get-AdapterProblem -Names $Cfg.NetAdapterName
+            if ($why) { Write-Line 'WARN' "5 Switch (after the restart this stops the run): $why" }
+            elseif ($Cfg.SwitchName) { Write-Line 'INFO' ("5 Switch: '{0}' on {1}" -f $Cfg.SwitchName, ($Cfg.NetAdapterName -join ', ')) }
+        }
+        if ($vmNow) { Write-Line 'OK' "6-7 VM: $($Cfg.VMName) exists and is kept as it is" }
+        else {
+            $vmIn = Test-VMInputs $Cfg
+            $missing += $vmIn.Missing; $blocked += $vmIn.Blocked
+        }
+    }
+    else {
+        if ($hostChanges.Count -eq 0) { Write-Line 'OK' "4 Host: folders on $($Cfg.DriveLetter):, live migration, Kerberos, SMB, networks" }
+        else { $todo++; foreach ($c in $hostChanges) { Write-Line 'TODO' "4 Host: $c" } }
+        switch ($switchState) {
+            'ready' { Write-Line 'OK' "5 Switch: '$($Cfg.SwitchName)' (External)" }
+            'wrongtype' { Write-Line 'FAIL' "5 Switch: '$($Cfg.SwitchName)' exists but is not External"; return 1 }
+            'absent' {
+                $todo++
+                if (@($Cfg.NetAdapterName).Count -eq 0) { $missing += 'NetAdapterName'; Write-Line 'ASK' "5 Switch: create '$($Cfg.SwitchName)' on the card(s) still to be chosen" }
+                else { Write-Line 'TODO' ("5 Switch: create '{0}' on {1}" -f $Cfg.SwitchName, ($Cfg.NetAdapterName -join ', ')) }
+            }
+            default { $todo++; $missing += 'SwitchName'; Write-Line 'ASK' '5 Switch: its name (must equal the destination) and its network card(s)' }
+        }
+        if ($vmExists) { Write-Line 'OK' "6-7 VM: $($Cfg.VMName) exists and is kept as it is" }
+        else {
+            $todo++
+            $vmIn = Test-VMInputs $Cfg
+            $missing += $vmIn.Missing; $blocked += $vmIn.Blocked
+        }
+    }
+
+    foreach ($b in $blocked) { Write-Line 'FAIL' $b }
+    if ($todo -eq 0 -and $running) {
+        $null = Write-Readiness (Get-ReadinessReport $Cfg)
+        Write-NextSteps $Cfg
+        Write-Line 'OK' 'Setup is complete. The readiness lines above are for information; -CheckReady gives them as an exit code.'
+        return 0
+    }
+    if (-not $Cfg.Apply) {
+        Write-Host ''
+        Write-Line 'INFO' 'DRY RUN: nothing was changed. To make the changes: .\Setup-HyperVNode.ps1 -Apply  (or -Apply -ConfigFile <file>)'
+        if ($blocked.Count -gt 0) { return 1 }
+        return 0
+    }
+    if ($blocked.Count -gt 0) { return 1 }
+    if ($missing.Count -gt 0) {
+        Write-Line 'FAIL' ("Missing setting(s): $($missing -join ', '). Put them in the JSON file, pass them as parameters, or run without -ConfigFile to be asked.")
+        return 1
+    }
+    if ($todo -eq 0 -and $role -eq 'RestartPending') {
+        Write-Section 'RESTART'
+        Write-Line 'WARN' 'Nothing else to do before Windows restarts for Hyper-V. After the restart run the SAME command again.'
+        if ($Cfg.RestartIfNeeded) {
+            $answer = Read-Answer 'Type YES (in English) to restart Windows now (anything else: restart later yourself)'
+            if ("$answer".Trim() -ceq 'YES') { Restart-ForHyperV }
+        }
+        return 10
+    }
+    if ($running -and $switchState -eq 'absent') {
+        $why = Get-AdapterProblem -Names $Cfg.NetAdapterName
+        if ($why) { Write-Line 'FAIL' $why; return 1 }
+    }
+
+    # ---------------------------------------------------------------- confirm
+    Write-Section 'CONFIRM'
+    if ($pick) { Write-Line 'WARN' ("Disk {0} ({1}, {2}) will be ERASED and become {3}:" -f $pick.Row.Number, $pick.Row.Name, $pick.Row.Size, $Cfg.DriveLetter) }
+    if ($role -in @('Available', 'RestartPending') -and $Cfg.RestartIfNeeded) { Write-Line 'WARN' 'Windows RESTARTS by itself at the end of this run, for Hyper-V.' }
+    if ($running -and $switchState -eq 'absent') { Write-Line 'WARN' "The network on $($Cfg.NetAdapterName -join ', ') drops for a few seconds when the switch is created." }
+    $answer = Read-Answer 'Type YES (in English) to make the changes of the PLAN above (anything else cancels)'
+    if ("$answer".Trim() -cne 'YES') { Write-Line 'INFO' 'Cancelled. Nothing was changed.'; return 2 }
+
+    # ---------------------------------------------------------------- apply
+    $step = ''
+    try {
+        if ($pick) { $step = '1 Storage'; Initialize-DataDisk -Cfg $Cfg -Row $pick.Row; Write-Line 'OK' "$step done" }
+        if ($fwMissing.Count -gt 0) { $step = '2 Firewall'; Add-FirewallRules -Rules $fwMissing; Write-Line 'OK' "$step done" }
+        if ($role -in @('Available', 'NoModule')) {
+            $step = '3 Hyper-V'
+            $restart = Install-HyperVRole -State $role
+            Write-Line 'OK' "$step done"
+            if ($restart) { $role = 'RestartPending' } else { $role = Get-HyperVRoleState }
+        }
+        if ($role -eq 'RestartPending') {
+            Write-Section 'RESTART'
+            Write-Line 'WARN' 'Windows must restart for Hyper-V. After the restart run the SAME command again; it goes on where it stopped.'
+            if ($Cfg.RestartIfNeeded) { Restart-ForHyperV }
+            return 10
+        }
+        if (-not $running) {
+            Write-Line 'INFO' 'Hyper-V runs now: run the script again for steps 4 to 7.'
+            return 0
+        }
+        if ($hostChanges.Count -gt 0) { $step = '4 Host'; Set-HostMigration $Cfg; Write-Line 'OK' "$step done" }
+        if ($switchState -eq 'absent') { $step = '5 Switch'; New-NodeSwitch $Cfg; Write-Line 'OK' "$step done" }
+        if (-not $vmExists) {
+            $step = '6 ISO'; $iso = Copy-IsoToDataVolume -Cfg $Cfg -Source $Cfg.IsoPath; Write-Line 'OK' "$step done: $iso"
+            $step = '7 VM'; New-NodeVM -Cfg $Cfg -Iso $iso; Write-Line 'OK' "$step done"
+        }
+    }
+    catch {
+        Write-Line 'FAIL' "Step $step failed: $($_.Exception.Message)"
+        Write-Line 'INFO' 'The steps before it are done. Fix the cause and run the same command again; it goes on where it stopped.'
+        return 3
+    }
+    $null = Write-Readiness (Get-ReadinessReport $Cfg)
+    Write-NextSteps $Cfg
+    Write-Line 'OK' 'Setup is complete. The readiness lines above are for information (the ISO stays in the VM until -PrepareMove).'
+    return 0
+}
+
+# Builds the settings: the JSON file (or the saved answers), then the command line on top.
+# Returns @{ Cfg; Code } where Code is 0 to go on, or the exit code.
+function Resolve-Config {
+    param([System.Collections.IDictionary]$Bound)
+    $first = New-NodeConfig -Values $Bound
+    $file = ''
+    $source = 'questions'
+    if ($first.ConfigFile) { $file = $first.ConfigFile; $source = "file $file" }
+    else {
+        $saved = Get-AnswersPath
+        $owner = ''
+        if (Test-Path -LiteralPath $saved -PathType Leaf) {
+            $tag = ''
+            try {
+                $head = Get-Content -LiteralPath $saved -Raw -Encoding UTF8 | ConvertFrom-Json
+                $owner = "$($head._computer)"; $tag = "$($head._serviceTag)"
+            }
+            catch { $owner = '' }
+            $myTag = Get-ServiceTag
+            $mine = $true
+            if ($tag -and $myTag) { $mine = ($tag -eq $myTag) }
+            elseif ($owner) { $mine = ($owner -eq "$env:COMPUTERNAME") }
+            if (-not $mine) {
+                Write-Line 'INFO' "Saved answers in $saved belong to another server ($owner $tag): not used."
+                $saved = ''
+            }
+        }
+        if ($saved -and (Test-Path -LiteralPath $saved -PathType Leaf)) {
+            if ($first.CheckReady -or $first.PrepareMove) { $file = $saved; $source = "saved answers $saved" }
+            elseif ($first.Apply -and (Test-CanAsk)) {
+                $use = "$(Read-Answer "Use the answers saved in $saved ? [Y/n]")".Trim()
+                if ($use -notmatch '^(n|no|nein)$') { $file = $saved; $source = "saved answers $saved" }
+            }
+        }
+    }
+    $merged = [ordered]@{}
+    if ($file) {
+        $read = Read-ConfigFile -Path $file
+        if ($read.Error) { Write-Line 'FAIL' $read.Error; return @{ Cfg = $first; Code = 1 } }
+        foreach ($k in $read.Values.Keys) { $merged[$k] = $read.Values[$k] }
+    }
+    foreach ($k in $Bound.Keys) { $merged[$k] = $Bound[$k] }
+    if (@($Bound.Keys) -contains 'DiskNumber' -and @($Bound.Keys) -notcontains 'DiskUniqueId') { $merged['DiskUniqueId'] = '' }
+    $cfg = New-NodeConfig -Values $merged
+    if (-not $first.Apply -and -not $file) { $source = 'defaults and command line (the questions come with -Apply)' }
+    elseif (-not (Test-CanAsk) -and -not $file) { $source = 'defaults and command line (this session cannot ask)' }
+    $cfg.Source = $source
+    if ($cfg.MigrationNetwork) {
+        $net = ConvertTo-SubnetCidr $cfg.MigrationNetwork
+        if (-not $net) { Write-Line 'FAIL' "MigrationNetwork '$($cfg.MigrationNetwork)' is not an IPv4 subnet like 10.10.50.0/24."; return @{ Cfg = $cfg; Code = 1 } }
+        $cfg.MigrationNetwork = $net
+    }
+    $cfg.IsoPath = ConvertTo-CleanPath $cfg.IsoPath
+    return @{ Cfg = $cfg; Code = 0 }
+}
+
+function Invoke-HyperVNode {
+    param([System.Collections.IDictionary]$Bound)
+    $ErrorActionPreference = 'Stop'
+    if ($null -eq $Bound) { $Bound = @{} }
+    $keys = @($Bound.Keys)
+    $isCheck = ($keys -contains 'CheckReady') -and [bool]$Bound['CheckReady']
+    $isPrepare = ($keys -contains 'PrepareMove') -and [bool]$Bound['PrepareMove']
+    $mode = 'setup'
+    if ($isCheck) { $mode = 'check' } elseif ($isPrepare) { $mode = 'prepare move' }
+    Write-Host ("Setup-HyperVNode {0}   {1:yyyy-MM-dd HH:mm:ss}   mode: {2}" -f $script:ScriptVersion, (Get-Date), $mode)
+    if ($isCheck -and $isPrepare) { Write-Line 'FAIL' 'Use -CheckReady or -PrepareMove, not both.'; return 1 }
+    if (Get-Preflight) { return 1 }
+    $resolved = Resolve-Config -Bound $Bound
+    if ($resolved.Code -ne 0) { return $resolved.Code }
+    $cfg = $resolved.Cfg
+    if ($cfg.CheckReady) {
+        if ((Get-HyperVRoleState) -ne 'Running') { Write-Line 'FAIL' 'Hyper-V is not running on this host.'; return 1 }
+        Write-Line 'INFO' "Settings from: $($cfg.Source)"
+        return (Write-Readiness (Get-ReadinessReport $cfg))
+    }
+    if ($cfg.PrepareMove) { return (Invoke-PrepareMove $cfg) }
+    if (-not $cfg.Apply) { Write-Line 'INFO' 'DRY RUN (no -Apply): nothing will be changed or asked.' }
+    return (Invoke-Setup $cfg)
+}
+
+# ======================================================================== run with a log
+# Dot-sourcing the script (. .\Setup-HyperVNode.ps1) only loads the functions, for the tests.
+if ($MyInvocation.InvocationName -eq '.') { return }
+
+$logName = 'HyperV-Node_{0:yyyyMMdd-HHmmss}.log' -f (Get-Date)
+$logging = $false
+foreach ($dir in @($PSScriptRoot, [System.IO.Path]::GetTempPath())) {
+    if (-not $dir) { continue }
+    $script:LogFile = Join-Path $dir $logName
+    try { $null = Start-Transcript -Path $script:LogFile -ErrorAction Stop; $logging = $true; break } catch { $script:LogFile = '' }
+}
+if (-not $logging) { Write-Host 'No log file could be written.' -ForegroundColor Yellow }
+
+$exitCode = 3
+try { $exitCode = [int]@(Invoke-HyperVNode -Bound $PSBoundParameters)[-1] }
+catch { Write-Host "FAILED: $($_.Exception.Message)" -ForegroundColor Red; $exitCode = 3 }
+finally {
+    if ($logging) { $null = Stop-Transcript; Write-Host "Log: $script:LogFile" }
+}
+exit $exitCode

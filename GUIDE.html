@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hyper-V node setup: step by step</title>
+<style>
+:root{--bg:#fbfaf7;--card:#ffffff;--ink:#1d2126;--muted:#5c6670;--line:#e2ded5;
+--accent:#0f6b5c;--accent-soft:#e6f2ef;--code:#f1eee7;--zebra:#f6f4ef}
+@media (prefers-color-scheme:dark){:root{--bg:#14171a;--card:#1a1e22;--ink:#e6e3dc;--muted:#9aa3ab;
+--line:#2d3339;--accent:#5cc2ae;--accent-soft:#1b2d2a;--code:#242a30;--zebra:#181c20}}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);
+font:17px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+.bar{display:flex;gap:.4rem;flex-wrap:wrap;padding:.6rem 16px;border-bottom:1px solid var(--line);
+background:var(--card);font-size:.9rem}
+.bar a{color:var(--muted);text-decoration:none;padding:.25rem .7rem;border-radius:999px}
+.bar a.here{background:var(--accent-soft);color:var(--accent);font-weight:600}
+main{max-width:56rem;margin:0 auto;padding:2.5rem 16px 4rem}
+h1,h2,h3{font-family:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;line-height:1.2;
+text-wrap:balance}
+h1{font-size:2.3rem;margin:0 0 1rem;letter-spacing:-.01em}
+h2{font-size:1.55rem;margin:3.2rem 0 .9rem;padding-top:1.1rem;border-top:1px solid var(--line)}
+h3{font-size:1.12rem;margin:1.8rem 0 .35rem;color:var(--accent)}
+p{margin:.7rem 0;text-wrap:pretty}
+.lede{color:var(--muted);font-size:.97rem;border-left:3px solid var(--line);padding-left:1rem}
+a{color:var(--accent);text-underline-offset:2px}
+a.sro{color:var(--muted);text-decoration-style:dotted}
+strong{font-weight:650}
+code{font:.86em ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:var(--code);
+padding:.1em .35em;border-radius:4px;overflow-wrap:anywhere}
+ul,ol{padding-left:1.4rem;margin:.6rem 0}
+li{margin:.35rem 0}
+.toc{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:1rem 1.25rem;margin:1.6rem 0}
+.toc-title{margin:0 0 .4rem;font-size:.78rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.toc ul{list-style:none;padding:0;margin:0;columns:2;column-gap:2rem;font-size:.95rem}
+.toc li{margin:.2rem 0;break-inside:avoid}
+.toc a{text-decoration:none}
+.toc a:hover{text-decoration:underline}
+.callout{background:var(--accent-soft);border-left:4px solid var(--accent);border-radius:8px;
+padding:.9rem 1.25rem;margin:1.4rem 0}
+.callout p{margin:.2rem 0 .4rem}
+.table-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--card);margin:1.1rem 0}
+table{border-collapse:collapse;width:100%;font-size:.9rem;line-height:1.45}
+th,td{text-align:left;vertical-align:top;padding:.6rem .75rem;border-bottom:1px solid var(--line)}
+th{background:var(--accent-soft);font-size:.78rem;letter-spacing:.04em;text-transform:uppercase;white-space:nowrap}
+tbody tr:nth-child(even){background:var(--zebra)}
+tbody tr:last-child td{border-bottom:0}
+table.cols-5{min-width:50rem}
+table.cols-5 td:first-child{font-weight:650;color:var(--accent);width:2.4rem}
+table.cols-3{min-width:34rem}
+pre{background:var(--code);border:1px solid var(--line);border-radius:8px;padding:.8rem 1rem;
+overflow-x:auto;margin:.7rem 0 1rem}
+pre code{background:none;padding:0;font-size:.88rem;line-height:1.5;overflow-wrap:normal;white-space:pre}
+table.cols-4{min-width:40rem}
+footer{max-width:56rem;margin:0 auto;padding:1.2rem 16px 3rem;color:var(--muted);font-size:.85rem;
+border-top:1px solid var(--line)}
+@media (max-width:640px){body{font-size:16px}h1{font-size:1.8rem}.toc ul{columns:1}}
+@media print{body{background:#fff;font-size:10.5pt}.bar{display:none}main{max-width:none;padding:0}
+.table-wrap{overflow:visible;border:0}table.cols-5,table.cols-3{min-width:0}a{color:inherit}
+h2{break-after:avoid}tr{break-inside:avoid}}
+</style>
+</head>
+<body>
+<header class="bar"><a href="GUIDE.html" class="here" aria-current="page">Hyper-V node setup: the guide</a><a href="WIZARD-MOCKUP.html">The questions, shown</a></header>
+<main>
+<h1>Hyper-V node setup: step by step</h1>
+<p class="lede">Setup-HyperVNode.ps1 turns the Dell server into a Hyper-V host with one VM that is ready for a shared-nothing live migration to the destination cluster. Without -Apply it changes nothing. It takes its settings in one of two ways: it asks you (way 1), or it reads a JSON file (way 2).</p>
+<nav class="toc" aria-label="Contents"><p class="toc-title">Contents</p><ul>
+<li><a href="#what-you-need-before-you-start">What you need before you start</a></li>
+<li><a href="#the-questions-shown">The questions, shown</a></li>
+<li><a href="#step-1-copy-the-folder-to-the-server">Step 1: copy the folder to the server</a></li>
+<li><a href="#step-2-dry-run">Step 2: dry run</a></li>
+<li><a href="#step-3-way-1-answer-the-questions">Step 3, way 1: answer the questions</a></li>
+<li><a href="#step-3-way-2-fill-in-a-json-file">Step 3, way 2: fill in a JSON file</a></li>
+<li><a href="#step-4-restart-and-run-again">Step 4: restart and run again</a></li>
+<li><a href="#step-5-install-the-os-in-the-vm">Step 5: install the OS in the VM</a></li>
+<li><a href="#step-6-prepare-the-move">Step 6: prepare the move</a></li>
+<li><a href="#optional-parameters">Optional parameters</a></li>
+<li><a href="#later-the-move">Later: the move</a></li>
+<li><a href="#exit-codes">Exit codes</a></li>
+<li><a href="#if-something-goes-wrong">If something goes wrong</a></li>
+<li><a href="#undo">Undo</a></li>
+</ul></nav>
+<h2 id="what-you-need-before-you-start">What you need before you start</h2>
+<ul>
+<li>iDRAC console access to the Dell server.</li>
+<li>One PERC virtual disk created in the PERC, empty, at least 5 TB.</li>
+<li>Windows Server installed on the C: drive.</li>
+<li>Administrator rights on the server.</li>
+<li>The installation ISO for the guest OS.</li>
+<li>The exact name of the virtual switch used on the destination cluster nodes.</li>
+<li>The name of the physical network card(s) for the switch (from <code>Get-NetAdapter</code>).</li>
+</ul>
+<h2 id="the-questions-shown">The questions, shown</h2>
+<p>Before you run the script, open <a href="WIZARD-MOCKUP.html">the wizard mock-up</a> in the same folder. It shows each of the 15 questions as the console asks it, with its default, when it is asked, how the answer is checked and its key in the JSON file. Type an answer to see the script's check; a drawing of this server and of the destination cluster lights up what the answer changes. Below the drawing: in which run and step each answer is used, and your answers as the JSON file of way 2. It is a mock-up: it changes nothing on any server.</p>
+<h2 id="step-1-copy-the-folder-to-the-server">Step 1: copy the folder to the server</h2>
+<ol>
+<li>Copy the <code>HYPERV-NODE-SCRIPT</code> folder to the server, for example to <code>C:\Tools\HYPERV-NODE-SCRIPT</code>.</li>
+<li>Right-click <code>Setup-HyperVNode.ps1</code> &gt; Properties &gt; check <strong>Unblock</strong> if Windows shows it.</li>
+<li>Open PowerShell as Administrator: Start &gt; type PowerShell &gt; right-click &gt; Run as administrator.</li>
+<li>Change to the folder:</li>
+</ol>
+<pre><code>cd C:\Tools\HYPERV-NODE-SCRIPT</code></pre>
+<ol start="5">
+<li>Allow the script to run in this session:</li>
+</ol>
+<pre><code>Set-ExecutionPolicy -Scope Process Bypass</code></pre>
+<h2 id="step-2-dry-run">Step 2: dry run</h2>
+<ol>
+<li>Run the script without <code>-Apply</code>:</li>
+</ol>
+<pre><code>.\Setup-HyperVNode.ps1</code></pre>
+<ol start="2">
+<li>Read the <strong>DISKS</strong> section. USE = the empty PERC virtual disk the script takes by itself. CHOOSE = an empty disk on another bus, used only if you choose its number. SKIP = never used; the Reason column says why (C:, boot, offline, holds partitions, too small).</li>
+<li>Read the <strong>PLAN</strong> section: it shows the steps that would run.</li>
+<li>Nothing changes. Nothing is asked.</li>
+</ol>
+<h2 id="step-3-way-1-answer-the-questions">Step 3, way 1: answer the questions</h2>
+<ol>
+<li>Run the script with <code>-Apply</code>:</li>
+</ol>
+<pre><code>.\Setup-HyperVNode.ps1 -Apply</code></pre>
+<ol start="2">
+<li>Answer each question (the <a href="WIZARD-MOCKUP.html">wizard mock-up</a> explains each one). The default is shown in brackets. Press Enter to keep it. Where there is no default, Enter cancels and nothing is changed. A value you give on the command line is not asked.</li>
+</ol>
+<div class="table-wrap"><table class="cols-4">
+<thead><tr><th>#</th><th>Question</th><th>Default</th><th>When asked</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>Drive letter of the data volume (asked again if the letter is taken)</td><td>V</td><td>Until the data volume exists</td></tr>
+<tr><td>2</td><td>Label of the data volume</td><td>HyperV-Data</td><td>Until the data volume exists</td></tr>
+<tr><td>3</td><td>Disk for the data volume (a USE or CHOOSE number of the DISKS table)</td><td>none</td><td>Only when the disk is not clear: several PERC disks qualify, or none does but a disk on another bus could be used</td></tr>
+<tr><td>4</td><td>Subnet for the live-migration traffic, e.g. 10.10.50.0/24</td><td>empty = any network</td><td>Always</td></tr>
+<tr><td>5</td><td>Live migrations at the same time</td><td>2</td><td>Always</td></tr>
+<tr><td>6</td><td>Name of the virtual switch: EXACTLY the switch name on the destination cluster nodes</td><td>none</td><td>Always</td></tr>
+<tr><td>7</td><td>Network card(s) for the switch, by Name, comma-separated (the list of cards is shown)</td><td>none</td><td>When the switch must still be created</td></tr>
+<tr><td>8</td><td>Name of the VM</td><td>VM01</td><td>Always</td></tr>
+<tr><td>9</td><td>Virtual processors</td><td>4</td><td>When the VM does not exist yet</td></tr>
+<tr><td>10</td><td>Memory in GB</td><td>8</td><td>When the VM does not exist yet</td></tr>
+<tr><td>11</td><td>System disk of the VM in GB</td><td>127</td><td>When the VM does not exist yet</td></tr>
+<tr><td>12</td><td>Guest OS, Windows or Linux (chooses the Secure Boot template)</td><td>Windows</td><td>When the VM does not exist yet</td></tr>
+<tr><td>13</td><td>Destination version: 9.0 = Windows Server 2019, 10.0 = 2022, 12.0 = 2025</td><td>10.0</td><td>When the VM does not exist yet</td></tr>
+<tr><td>14</td><td>The installation ISO: a file window if the server has a desktop, otherwise the full path</td><td>none</td><td>When the VM does not exist yet</td></tr>
+<tr><td>15</td><td>Restart Windows by itself after Hyper-V is installed? (y/n)</td><td>n</td><td>Before Hyper-V is installed</td></tr>
+</tbody></table></div>
+<ol start="3">
+<li>Read the PLAN. Type <strong>YES</strong> (in English, also on a German Windows) to make the changes; anything else cancels.</li>
+<li>The answers are saved in <code>HyperV-Node.answers.json</code> next to the script. You can use that file later as a JSON file (way 2).</li>
+</ol>
+<h2 id="step-3-way-2-fill-in-a-json-file">Step 3, way 2: fill in a JSON file</h2>
+<ol>
+<li>Copy <code>HyperV-Node.example.json</code> to <code>HyperV-Node.json</code>.</li>
+<li>Fill in the values. Every backslash in a path is written twice. An empty value takes the default. <code>DiskNumber</code> -1 means: the script picks the empty PERC disk itself. Save the file as UTF-8 (Notepad: Save as &gt; Encoding UTF-8).</li>
+</ol>
+<pre><code>{
+  "DiskNumber": -1,
+  "DriveLetter": "V",
+  "VolumeLabel": "HyperV-Data",
+  "MigrationNetwork": "",
+  "MaxMigrations": 2,
+  "SwitchName": "ClusterSwitch",
+  "NetAdapterName": ["Ethernet 2"],
+  "VMName": "VM01",
+  "CpuCount": 4,
+  "MemoryGB": 8,
+  "DiskGB": 127,
+  "GuestOS": "Windows",
+  "TargetVersion": "10.0",
+  "IsoPath": "D:\\ISO\\WS2022.iso",
+  "RestartIfNeeded": false
+}</code></pre>
+<ol start="3">
+<li>Run the script with the file:</li>
+</ol>
+<pre><code>.\Setup-HyperVNode.ps1 -Apply -ConfigFile .\HyperV-Node.json</code></pre>
+<ol start="4">
+<li>A value given on the command line wins over the file.</li>
+<li>SwitchName, NetAdapterName and IsoPath have no default. If one is missing, the script stops before it changes anything, also before Hyper-V is installed.</li>
+</ol>
+<h2 id="step-4-restart-and-run-again">Step 4: restart and run again</h2>
+<ol>
+<li>After the Hyper-V role is installed, the script ends with exit code 10. If you answered y to question 15, it restarts Windows by itself (the CONFIRM step says so before you type YES).</li>
+<li>Restart Windows.</li>
+<li>Run the same command again.</li>
+<li>The script offers to use the saved answers from <code>HyperV-Node.answers.json</code>.</li>
+</ol>
+<h2 id="step-5-install-the-os-in-the-vm">Step 5: install the OS in the VM</h2>
+<ol>
+<li>Start the VM:</li>
+</ol>
+<pre><code>Start-VM -Name VM01</code></pre>
+<ol start="2">
+<li>Connect to it:</li>
+</ol>
+<pre><code>vmconnect.exe localhost VM01</code></pre>
+<ol start="3">
+<li>Install the operating system from the ISO.</li>
+</ol>
+<h2 id="step-6-prepare-the-move">Step 6: prepare the move</h2>
+<ol>
+<li>Remove the ISO from the VM. If the VM is shut down, its disk also becomes the first boot device (while it runs, the empty DVD drive is simply skipped). The script shows what it will change and asks you to type YES:</li>
+</ol>
+<pre><code>.\Setup-HyperVNode.ps1 -PrepareMove -Apply</code></pre>
+<ol start="2">
+<li>Run the 12 readiness checks:</li>
+</ol>
+<pre><code>.\Setup-HyperVNode.ps1 -CheckReady</code></pre>
+<ol start="3">
+<li>Read the results. Each of the 12 checks shows one of three results:</li>
+</ol>
+<div class="table-wrap"><table class="cols-2">
+<thead><tr><th>Result</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td>PASS</td><td>The check is met.</td></tr>
+<tr><td>WARN</td><td>Not ideal, but it does not block the move. The WARN on check 10 (constrained delegation not set yet) is expected for now.</td></tr>
+<tr><td>FAIL</td><td>It blocks the move. The line says what to do.</td></tr>
+</tbody></table></div>
+<p>The 12 checks: configuration version, processor compatibility, all files on the data volume, no ISO attached, no checkpoints, no pass-through devices, switch name, live migration on, transport SMB, sign-in, migration network, firewall.</p>
+<h2 id="optional-parameters">Optional parameters</h2>
+<div class="table-wrap"><table class="cols-2">
+<thead><tr><th>Parameter</th><th>What it does</th></tr></thead>
+<tbody>
+<tr><td>-DestinationHost node01.domain.local</td><td>With -CheckReady: also tests that this destination node answers on TCP 6600 and 445, and checks the delegation for that node.</td></tr>
+<tr><td>-MinDiskTB 5</td><td>Smallest disk (in TB) that may become the data volume. A safety limit, never asked.</td></tr>
+<tr><td>-DiskNumber 3</td><td>Uses this disk for the data volume (see the DISKS table).</td></tr>
+</tbody></table></div>
+<h2 id="later-the-move">Later: the move</h2>
+<ol>
+<li>Constrained delegation on this host and on the destination is not done by the script. Set it later.</li>
+<li>From this host, move the VM:</li>
+</ol>
+<pre><code>Move-VM -Name VM01 -DestinationHost &lt;node&gt;.&lt;domain&gt; -IncludeStorage `
+        -DestinationStoragePath 'C:\ClusterStorage\&lt;volume&gt;\VM01'</code></pre>
+<ol start="3">
+<li>On the destination cluster, add the VM to the cluster:</li>
+</ol>
+<pre><code>Add-ClusterVirtualMachineRole -VMName VM01</code></pre>
+<h2 id="exit-codes">Exit codes</h2>
+<div class="table-wrap"><table class="cols-2">
+<thead><tr><th>Code</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td>0</td><td>Done (setup finished, or dry run OK); with -CheckReady: no FAIL</td></tr>
+<tr><td>1</td><td>Cannot go on (see the FAIL line)</td></tr>
+<tr><td>2</td><td>Cancelled</td></tr>
+<tr><td>3</td><td>A change failed</td></tr>
+<tr><td>10</td><td>Restart, then run again</td></tr>
+</tbody></table></div>
+<h2 id="if-something-goes-wrong">If something goes wrong</h2>
+<ul>
+<li>A FAIL line in the plan: read it and fix the cause, then run again.</li>
+<li>Exit code 3: run the same command again.</li>
+<li>The network drops when the switch is created: use the iDRAC console, not RDP on that card.</li>
+<li>The log file <code>HyperV-Node_&lt;time&gt;.log</code> is written next to the script, or to the TEMP folder when that is not writable.</li>
+</ul>
+<h2 id="undo">Undo</h2>
+<ol>
+<li>Remove the VM. Its files stay on V:\Hyper-V\VM01 until you delete them:</li>
+</ol>
+<pre><code>Stop-VM -Name VM01 -TurnOff
+Remove-VM -Name VM01 -Force</code></pre>
+<ol start="2">
+<li>Remove the virtual switch (the network on its card drops for a few seconds):</li>
+</ol>
+<pre><code>Remove-VMSwitch -Name '&lt;SwitchName&gt;' -Force</code></pre>
+<ol start="3">
+<li>Remove the two firewall rules of the script:</li>
+</ol>
+<pre><code>Remove-NetFirewallRule -Name HVNode-LiveMigration-TCP-6600, HVNode-SMB-TCP-445</code></pre>
+<ol start="4">
+<li>Uninstall the Hyper-V role (Windows restarts):</li>
+</ol>
+<pre><code>Uninstall-WindowsFeature -Name Hyper-V -Restart</code></pre>
+<ol start="5">
+<li>The script never deletes the data volume. To free the disk, delete the volume in Disk Management by hand.</li>
+<li>Also left on the server: the ISO copy in V:\ISO and the saved answers <code>HyperV-Node.answers.json</code> next to the script. Delete them by hand if you do not need them. The host settings for live migration go away with the Hyper-V role.</li>
+</ol>
+</main>
+<footer>Built from GUIDE.md on 4 December 2026. A local file: nothing in it is loaded from the internet.</footer>
+</body>
+</html>

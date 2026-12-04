@@ -1,0 +1,25 @@
+{
+  "_note": "Settings for Setup-HyperVNode.ps1 (way 2). Copy this file, fill it in, run: .\\Setup-HyperVNode.ps1 -Apply -ConfigFile .\\HyperV-Node.json . Every \\ in a path is written \\\\ in JSON. An empty value takes the default. Keys starting with _ are notes.",
+  "_required": "SwitchName, NetAdapterName and IsoPath have no default.",
+  "_DiskNumber": "-1 = the script picks the empty PERC virtual disk itself. Save this file as UTF-8.",
+
+  "DiskNumber": -1,
+  "DriveLetter": "V",
+  "VolumeLabel": "HyperV-Data",
+
+  "MigrationNetwork": "",
+  "MaxMigrations": 2,
+
+  "SwitchName": "",
+  "NetAdapterName": [],
+
+  "VMName": "VM01",
+  "CpuCount": 4,
+  "MemoryGB": 8,
+  "DiskGB": 127,
+  "GuestOS": "Windows",
+  "TargetVersion": "10.0",
+  "IsoPath": "",
+
+  "RestartIfNeeded": false
+}
