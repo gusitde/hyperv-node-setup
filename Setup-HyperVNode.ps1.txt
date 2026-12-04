@@ -31,22 +31,28 @@
       1 STORAGE    the place for the VMs gets the drive letter (V: by default), and
                    Hyper-V's default folders go there (V:\Hyper-V). While V: does not exist,
                    every run lists the places in a STORAGE list, each with a key:
-                     D: or Disk1Part3  an existing NTFS or ReFS volume: it only gets the
+                     D: or Disk1Part3  an existing NTFS or ReFS volume: it gets the new
                                        letter; nothing on it is erased
+                     keep D:           the same volume used as it is: it keeps its letter
+                                       and is the data volume (the only line for a volume
+                                       in use: a share, a service, SQL Server, the page
+                                       file, this script, its log or TEMP ...)
                      Disk0Free         the free space on a GPT disk, also on the disk of
                                        C:: a new volume (NTFS, 64 KB clusters) is made
                                        there; the other partitions stay as they are
-                     Disk2             an empty disk: GPT with one NTFS volume
-                   Way 1 marks one place in a window with check boxes, or in a console
-                   check list; it is never typed. Way 2 names it with DataTarget. Never
-                   listed: C:, the Windows, boot, system, EFI, reserved and recovery
-                   partitions, the volumes of the page file, this script, its log and
-                   TEMP, USB/SD/virtual/iSCSI/Fibre Channel/Storage Spaces disks,
-                   clustered, offline (they may belong to another host) and read-only
-                   disks, and places under 100 GB. Right before the change the script
-                   checks again that the place is the one of the plan. Without DataTarget,
-                   way 2 takes the one empty PERC virtual disk (bus RAID, at least
-                   -MinDiskTB) by itself, or the empty disk given by DiskNumber.
+                     Disk2             a RAW disk: ERASED, then GPT with one NTFS volume
+                   PERC virtual disks and Storage Spaces disks are listed. Way 1 marks one
+                   place in a window with check boxes, or in a console check list; it is
+                   never typed. Way 2 names it with DataTarget (for a keep line: DataTarget
+                   empty and DriveLetter set to its letter). Never listed: C:, the Windows,
+                   boot, system, EFI, reserved, recovery and hidden partitions, USB/SD/
+                   virtual/iSCSI/Fibre Channel disks, clustered, offline (they may belong
+                   to another host) and read-only disks, and places under 100 GB; a line
+                   "Not listed: ..." under the list says why for each big disk, and what
+                   to do. Right before the change the script checks again that the place
+                   is the one of the plan. Without DataTarget, way 2 takes the one empty
+                   PERC virtual disk (bus RAID, at least -MinDiskTB) by itself, or the
+                   empty disk given by DiskNumber.
       2 FIREWALL   two inbound rules of its own (TCP 6600 live migration, TCP 445 SMB),
                    Domain and Private profiles, by fixed names, so the language of
                    Windows does not matter.
@@ -57,12 +63,13 @@
                    network (empty = any network).
       5 SWITCH     an external virtual switch. Its name MUST be exactly the name of the
                    switch on the destination cluster nodes, on the port(s) chosen by
-                   number (two ports make a teamed switch; 2 at most). A VLAN ID set in
-                   the ports' drivers (the host's own network) moves to the host's
-                   virtual card on the switch, and the driver VLAN goes to 0; all
-                   ports of a team must carry the same VLAN ID. The network on those
-                   ports drops for a few seconds: run the script from the iDRAC
-                   console, not over RDP on that card.
+                   number (2 at most; two ports always make one team, SET). The host's
+                   virtual card on the switch gets the VLAN ID that the driver of the
+                   port with the host's address carried, and every driver VLAN goes to
+                   0. When both ports carry an address, the second one moves to its own
+                   host card, named after its port. The network on those ports drops
+                   for a few seconds: run the script from the iDRAC console, not over
+                   RDP on that card.
       6 ISO        the installation ISO (asked: a file window when the server has a
                    desktop, a typed path otherwise), checked and copied to V:\ISO.
       7 VM         a Generation 2 VM at configuration version TargetVersion (10.0 =
@@ -107,8 +114,9 @@
 .PARAMETER DataTarget
     Where the VMs go: a key of the STORAGE list that every run prints. D: = the existing volume D:
     (it gets the drive letter DriveLetter, nothing on it is erased), Disk0Free = the free space on
-    disk 0 (a new volume there), Disk2 = the empty disk 2, Disk1Part3 = a volume without a letter.
-    In way 1 the place is marked in a list instead.
+    disk 0 (a new volume there), Disk2 = the RAW disk 2 (erased), Disk1Part3 = a volume without a
+    letter. For a "keep D:" line, leave DataTarget empty and set DriveLetter to D. In way 1 the
+    place is marked in a list instead.
 .PARAMETER DiskNumber
     Older way to name an empty disk for the data volume (DataTarget Disk<N> does the same).
 .PARAMETER DriveLetter
@@ -205,7 +213,7 @@ param(
     [string]$DestinationHost
 )
 
-$script:ScriptVersion = '1.3.1'
+$script:ScriptVersion = '1.3.2'
 
 # The settings, one row each: the wizard asks them in this order, the JSON file holds
 # the same keys, and both check a value with Test-SettingValue.
@@ -280,7 +288,7 @@ $script:RequiredCommands = [ordered]@{
 $script:MaxSwitchPorts = 2
 # The smallest place the STORAGE list offers for the VMs (a VM disk grows, the ISO needs room).
 $script:MinTargetBytes = [int64]100GB
-$script:NoPlaceText = 'No place for the VMs: no NTFS or ReFS volume, free space or empty disk of 100 GB or more qualifies. If C: fills the whole virtual disk, shrink C: first (Disk Management: right-click C: > Shrink Volume): the freed space is then listed as DiskNFree. Or make a virtual disk in the PERC (iDRAC: Storage > Virtual Disks). Then run again.'
+$script:NoPlaceText = 'No place for the VMs: no NTFS or ReFS volume, free space or empty disk of 100 GB or more qualifies (the "Not listed" lines above say why for each big disk, and what to do). Make a place (iDRAC: Storage > Virtual Disks, or Disk Management), then run again.'
 $script:HyperVCommands = @('Get-VMHost', 'Set-VMHost', 'Enable-VMMigration', 'Get-VMSwitch', 'New-VMSwitch', 'Remove-VMSwitch', 'Get-VMNetworkAdapter', 'New-VM', 'Set-VMProcessor',
     'Set-VMFirmware', 'Add-VMDvdDrive', 'Set-VMDvdDrive', 'Get-VMNetworkAdapterVlan', 'Set-VMNetworkAdapterVlan', 'Get-VMHostSupportedVersion')
 
@@ -377,6 +385,7 @@ function Get-SettingSpec {
 function Test-IsoFile {
     param([string]$Path)
     if (-not $Path) { return 'no path was given' }
+    if ($Path -match '[\p{Cc}"<>|]') { return 'the path holds a character that a Windows path cannot have (" < > | or a tab)' }
     if ([System.IO.Path]::GetExtension($Path) -ne '.iso') { return 'the file name does not end in .iso' }
     if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { return 'the file was not found, or this account cannot read it' }
     if ((Get-Item -LiteralPath $Path).Length -lt 1MB) { return 'the file is smaller than 1 MB: it is not an installation image' }
@@ -406,7 +415,7 @@ function Test-SettingValue {
             if ($text -match '^[Dd]isk(\d+)$') { return @{ Ok = $true; Value = "Disk$([int]$Matches[1])"; Reason = '' } }
             if ($text -match '^[Dd]isk(\d+)[Ff]ree$') { return @{ Ok = $true; Value = "Disk$([int]$Matches[1])Free"; Reason = '' } }
             if ($text -match '^[Dd]isk(\d+)[Pp]art(\d+)$') { return @{ Ok = $true; Value = "Disk$([int]$Matches[1])Part$([int]$Matches[2])"; Reason = '' } }
-            return (& $bad 'a key of the STORAGE list, like D:, Disk0Free, Disk2 or Disk1Part3')
+            return (& $bad "a key of the STORAGE list, like D:, Disk0Free, Disk2 or Disk1Part3; for a 'keep X:' line leave DataTarget empty and set DriveLetter to X")
         }
         'text' {
             if ($text.Length -gt 300) { return (& $bad 'at most 300 characters') }
@@ -518,6 +527,7 @@ function Read-ConfigFile {
         if ($p.Name.StartsWith('_')) { continue }
         $spec = Get-SettingSpec $p.Name
         if (-not $spec) { $errors += "unknown setting '$($p.Name)'"; continue }
+        if ($p.Name -eq 'MigrationNetwork' -and $p.Value -is [string] -and -not $p.Value.Trim()) { $values[$p.Name] = ''; continue }   # any network
         if ($null -eq $p.Value -or (@($p.Value).Count -eq 0) -or ($p.Value -is [string] -and -not $p.Value.Trim())) { continue }
         if ($spec.Type -eq 'iso') { $values[$p.Name] = ConvertTo-CleanPath "$($p.Value)"; continue }   # checked when the VM is built
         $t = Test-SettingValue -Spec $spec -Value $p.Value
@@ -608,6 +618,13 @@ function Request-Setting {
     return 'invalid'
 }
 
+# True when a setting was given on the command line or in a settings file (way 2): a value of it that
+# is refused then ends the run. A value that only the saved answers gave is asked again instead.
+function Test-GivenFixed {
+    param($Cfg, [string]$Key)
+    return ($Cfg.Given -contains $Key -and @($Cfg.FromSaved) -notcontains $Key)
+}
+
 function Get-MaxConfigVersion {
     param([bool]$Running)
     if ($Running) {
@@ -649,7 +666,7 @@ function Invoke-Wizard {
             $state = Get-DataVolumeState -Cfg $Cfg
             if ($state.State -ne 'conflict') { break }
             Write-Line 'WARN' $state.Detail
-            if ($Cfg.Given -contains 'DriveLetter' -or $try -eq 3) { return 1 }
+            if ((Test-GivenFixed $Cfg 'DriveLetter') -or $try -eq 3) { return 1 }
         }
         $chosen = $null
         if ((Get-DataVolumeState -Cfg $Cfg).State -eq 'absent' -and $Cfg.DiskNumber -lt 0) {
@@ -728,7 +745,11 @@ function Invoke-Wizard {
             }
             if (-not $why) { break }
             Write-Line 'WARN' $why
-            if (-not $askAdapters -or $try -eq 3) { return 1 }
+            if ($try -eq 3) { return 1 }
+            if (-not $askAdapters) {
+                if (Test-GivenFixed $Cfg 'NetAdapterName') { return 1 }
+                $askAdapters = $true   # the saved ports do not fit this host now: they are marked again
+            }
         }
     }
 
@@ -750,13 +771,13 @@ function Invoke-Wizard {
             $c = & $result (Request-Setting $Cfg 'CpuCount' -Force:($try -gt 1)); if ($c) { return $c }
             if (-not $cs.NumberOfLogicalProcessors -or $Cfg.CpuCount -le [int]$cs.NumberOfLogicalProcessors) { break }
             Write-Line 'WARN' "This host has $($cs.NumberOfLogicalProcessors) logical processors: give the VM at most that many."
-            if ($Cfg.Given -contains 'CpuCount' -or $try -eq 3) { return 1 }
+            if ((Test-GivenFixed $Cfg 'CpuCount') -or $try -eq 3) { return 1 }
         }
         for ($try = 1; $try -le 3; $try++) {
             $c = & $result (Request-Setting $Cfg 'MemoryGB' -Force:($try -gt 1)); if ($c) { return $c }
             if (-not $cs.TotalPhysicalMemory -or ([int64]$Cfg.MemoryGB * 1GB) -lt [int64]$cs.TotalPhysicalMemory) { break }
             Write-Line 'WARN' ('This host has {0:N0} GB of memory: give the VM less.' -f ([int64]$cs.TotalPhysicalMemory / 1GB))
-            if ($Cfg.Given -contains 'MemoryGB' -or $try -eq 3) { return 1 }
+            if ((Test-GivenFixed $Cfg 'MemoryGB') -or $try -eq 3) { return 1 }
         }
         foreach ($k in 'DiskGB', 'GuestOS', 'VMVlanId') { $c = & $result (Request-Setting $Cfg $k); if ($c) { return $c } }
         $max = Get-MaxConfigVersion -Running $Running
@@ -764,7 +785,7 @@ function Invoke-Wizard {
             $c = & $result (Request-Setting $Cfg 'TargetVersion' -Force:($try -gt 1)); if ($c) { return $c }
             if ([version]$Cfg.TargetVersion -le $max) { break }
             Write-Line 'WARN' "This host makes VMs up to version $max, not $($Cfg.TargetVersion)."
-            if ($Cfg.Given -contains 'TargetVersion' -or $try -eq 3) { return 1 }
+            if ((Test-GivenFixed $Cfg 'TargetVersion') -or $try -eq 3) { return 1 }
         }
         if ($Cfg.Given -notcontains 'IsoPath') {
             Write-Line 'ASK' 'Where is the installation ISO? A file window opens if this server has a desktop.'
@@ -941,9 +962,11 @@ function Get-StorageCandidates {
             continue
         }
         $style = "$($d.PartitionStyle)"
-        $diskText = 'disk {0} {1} ({2})' -f $n, "$($d.FriendlyName)", "$($d.BusType)"
-        if ($Protected.ContainsKey($n)) { $diskText += ', with Windows' }
         $serial = "$($d.SerialNumber)".Trim()
+        $sn = ''
+        if ($serial) { $sn = ", serial $serial" }
+        $diskText = 'disk {0} {1} ({2}, {3}{4})' -f $n, "$($d.FriendlyName)", (Format-Size $d.Size), "$($d.BusType)", $sn
+        if ($Protected.ContainsKey($n)) { $diskText += ', with Windows' }
         $parts = @()
         if ($style -ne 'RAW') { $parts = @(Get-Partition -DiskNumber $n -ErrorAction SilentlyContinue) }
         $onlyMsr = (@($parts | Where-Object { "$($_.Type)" -ne 'Reserved' }).Count -eq 0)
@@ -1004,7 +1027,9 @@ function Get-StorageCandidates {
             $script:StorageWhyNot += [pscustomobject]@{ Text = ("{0}: its {1} of free space is not used: it is an MBR disk (a volume on it ends at 2 TB). If the disk holds nothing you need, convert it to GPT (Disk Management: delete its volumes, then right-click the disk > Convert to GPT Disk) and run again." -f $head, (Format-Size $free)); OnlyWhenEmpty = $false }
         }
         if ($holdsC -and $big -and $rows.Count -eq $before) {
-            $script:StorageWhyNot += [pscustomobject]@{ Text = "${head}: it holds C: and has no free space of 100 GB or more, and C: itself is never used for the VMs. Shrink C: to make room (Disk Management: right-click C: > Shrink Volume): the freed space is then listed."; OnlyWhenEmpty = $true }
+            $why = "${head}: it holds C: and has no free space of 100 GB or more, and C: itself is never used for the VMs. Shrink C: to make room (Disk Management: right-click C: > Shrink Volume): the freed space is then listed."
+            if ($style -ne 'GPT') { $why = "${head}: it holds C:, and C: itself is never used for the VMs; it is an MBR disk, whose free space is not used. Make a second virtual disk in the PERC (iDRAC: Storage > Virtual Disks), then run again." }
+            $script:StorageWhyNot += [pscustomobject]@{ Text = $why; OnlyWhenEmpty = $true }
         }
     }
     return $rows
@@ -1259,8 +1284,9 @@ function Initialize-DataDisk {
     Assert-DiskStillSafe -Cfg $Cfg -Row $Row
     $n = $Row.Number
     $disk = Get-Disk -Number $n -ErrorAction Stop
-    if ("$($disk.PartitionStyle)" -eq 'RAW') { Initialize-Disk -Number $n -PartitionStyle GPT }
-    $part = New-Partition -DiskNumber $n -UseMaximumSize -DriveLetter $Cfg.DriveLetter
+    # Storage cmdlets are module functions: they do not see this script's Stop preference.
+    if ("$($disk.PartitionStyle)" -eq 'RAW') { Initialize-Disk -Number $n -PartitionStyle GPT -ErrorAction Stop }
+    $part = New-Partition -DiskNumber $n -UseMaximumSize -DriveLetter $Cfg.DriveLetter -ErrorAction Stop
     # The partition object this run made is formatted, not the letter: the new volume may not
     # be visible under its letter yet ("No MSFT_Volume objects found").
     Format-NewPartition -Cfg $Cfg -Partition $part -DiskNumber $n
@@ -1344,11 +1370,11 @@ function Add-FirewallRules {
     param([object[]]$Rules)
     foreach ($rule in $Rules) {
         if (Get-NetFirewallRule -Name $rule.Name -ErrorAction SilentlyContinue) {
-            Enable-NetFirewallRule -Name $rule.Name
+            Enable-NetFirewallRule -Name $rule.Name -ErrorAction Stop
         }
         else {
             $null = New-NetFirewallRule -Name $rule.Name -DisplayName $rule.Display -Direction Inbound -Protocol TCP `
-                -LocalPort $rule.Port -Action Allow -Profile Domain, Private
+                -LocalPort $rule.Port -Action Allow -Profile Domain, Private -ErrorAction Stop
         }
     }
 }
@@ -1584,6 +1610,11 @@ function Show-MarkDialog {
         $list.CheckOnClick = $true; $list.SetBounds(12, 38, 876, 226)
         $list.Font = New-Object System.Drawing.Font('Consolas', 10)
         foreach ($l in $Lines) { $null = $list.Items.Add($l) }
+        $longest = @($Lines | Sort-Object Length -Descending | Select-Object -First 1)
+        if ($longest.Count -gt 0) {
+            $list.HorizontalScrollbar = $true
+            $list.HorizontalExtent = [System.Windows.Forms.TextRenderer]::MeasureText("$($longest[0])", $list.Font).Width + 40
+        }
         $ok = New-Object System.Windows.Forms.Button
         $ok.Text = 'OK'; $ok.SetBounds(706, 278, 85, 30); $ok.Enabled = $false; $ok.DialogResult = [System.Windows.Forms.DialogResult]::OK
         $cancel = New-Object System.Windows.Forms.Button
@@ -1673,28 +1704,55 @@ function Get-AdapterProblem {
         $row = @($Plan | Where-Object { $_.Target -eq $name }) | Select-Object -First 1
         if (-not $row) { return "'$name' is not a port of this server" }
         if ($row.Bound -and $row.Bound -ne $SwitchName) { return "$name is already used by the virtual switch '$($row.Bound)'" }
-        if ($row.Team) { return "$name is a member of the NIC team '$($row.Team)': remove that team first (Remove-NetLbfoTeam); the switch makes its own team" }
+        if ($row.Team) {
+            return "$name is in the Windows NIC team '$($row.Team)' (LBFO), which a Hyper-V switch cannot use on Windows Server 2022: from the iDRAC console remove the team (Remove-NetLbfoTeam -Name '$($row.Team)'), give its address back to one of its ports, then run again; the switch makes its own team (SET) of the two ports"
+        }
         $rows += $row
-    }
-    if (@($rows | ForEach-Object { [int]$_.Vlan } | Sort-Object -Unique).Count -gt 1) {
-        return ('the chosen ports carry different VLAN IDs in their drivers (' + (($rows | ForEach-Object { "$($_.Target): $($_.Vlan)" }) -join ', ') + '): set them the same first')
-    }
-    if (@($rows | Where-Object { $_.IPv4 }).Count -gt 1) {
-        return ('both chosen ports carry an address (' + (($rows | ForEach-Object { "$($_.Target): $($_.IPv4)" }) -join ', ') + '); the switch keeps only one: remove the address from one port first')
     }
     return ''
 }
 
-# The VLAN ID of the chosen ports' drivers (all the same, see Get-AdapterProblem), or 0.
+# Two marked ports that are not the same card model and speed: Microsoft supports a SET team only on
+# identical ports. A warning, not a stop: Hyper-V refuses what it cannot team.
+function Get-TeamWarning {
+    param([object[]]$Rows)
+    if (@($Rows).Count -lt 2) { return '' }
+    $models = @($Rows | ForEach-Object { ("$($_.Card)" -replace '\s*#\d+$', '').Trim() } | Sort-Object -Unique)
+    $speeds = @($Rows | Where-Object { "$($_.Status)" -eq 'Up' } | ForEach-Object { "$($_.Speed)" } | Sort-Object -Unique)
+    if ($models.Count -le 1 -and $speeds.Count -le 1) { return '' }
+    return ('the team ports are not the same card model and speed (' + (($Rows | ForEach-Object { "$($_.Target): $($_.Card), $($_.Speed)" }) -join '; ') + '); Microsoft supports a SET team only on identical ports')
+}
+
+# The marked ports in the order the switch takes them: the port with the host's address first, and of
+# two such ports the one with the default gateway (Windows moves the first port's address to the
+# host's card on the switch).
+function Get-SwitchRows {
+    param($Cfg, [object[]]$Plan)
+    $rows = @(Get-ChosenPorts -Cfg $Cfg -Plan $Plan)
+    return @($rows | Sort-Object @{ Expression = { -not $_.IPv4 } }, @{ Expression = { -not ($_.IPv4 -and (Get-PortGateway -Index @([int]$_.IfIndex))) } }, Number)
+}
+
+# The VLAN ID of the host's own network: the driver VLAN of the port that carries the host's address
+# (the first of Get-SwitchRows). Without a host address on the ports: the highest driver VLAN of the
+# marked ports (the default for the VM's card), or 0.
 function Get-HostVlan {
     param($Cfg, [object[]]$Plan)
-    $v = @(Get-ChosenPorts -Cfg $Cfg -Plan $Plan | ForEach-Object { [int]$_.Vlan } | Sort-Object -Descending)
-    if ($v.Count -gt 0) { return $v[0] }
-    return 0
+    $rows = @(Get-SwitchRows -Cfg $Cfg -Plan $Plan)
+    if ($rows.Count -eq 0) { return 0 }
+    if ($rows[0].IPv4) { return [int]$rows[0].Vlan }
+    return [int](@($rows | ForEach-Object { [int]$_.Vlan } | Sort-Object -Descending)[0])
 }
 
 function Test-RemoteSession {
-    return ([bool](Get-Variable -Name PSSenderInfo -ErrorAction SilentlyContinue) -or "$env:SESSIONNAME" -like 'RDP-Tcp*')
+    if ([bool](Get-Variable -Name PSSenderInfo -ErrorAction SilentlyContinue)) { return $true }
+    # The session on the server's own screen (also the iDRAC virtual console) is the "glass" session;
+    # a process started over RDP runs in another one. SESSIONNAME only tells how the window was
+    # started: it stays RDP-Tcp after a reconnect at the console, and Console after one over RDP.
+    $glass = $null
+    try { $glass = (Get-ItemProperty -LiteralPath 'HKLM:\SYSTEM\CurrentControlSet\Control\Terminal Server' -Name GlassSessionId -ErrorAction Stop).GlassSessionId }
+    catch { $glass = $null }
+    if ($null -ne $glass -and "$glass" -match '^\d+$') { return ([System.Diagnostics.Process]::GetCurrentProcess().SessionId -ne [int]$glass) }
+    return ("$env:SESSIONNAME" -like 'RDP-Tcp*')
 }
 
 # The default gateway on the given cards (by interface index), or ''.
@@ -1735,14 +1793,42 @@ function Wait-HostNetwork {
 # Also finishes a move that an earlier run left half done.
 function Complete-SwitchVlan {
     param($Cfg, [object[]]$Rows, [int]$Vlan, [bool]$HostCard)
-    if ($Vlan -le 0) { return }
-    if ($HostCard) { $null = Set-VMNetworkAdapterVlan -ManagementOS -VMNetworkAdapterName $Cfg.SwitchName -Access -VlanId $Vlan -ErrorAction Stop }
+    if ($HostCard -and $Vlan -gt 0) { $null = Set-VMNetworkAdapterVlan -ManagementOS -VMNetworkAdapterName $Cfg.SwitchName -Access -VlanId $Vlan -ErrorAction Stop }
+    $cleared = @()
     foreach ($r in $Rows) {
-        if ((Get-PortVlanInfo $r.Current).Vlan -gt 0) { $null = Set-NetAdapterAdvancedProperty -Name $r.Current -RegistryKeyword $r.VlanKeyword -RegistryValue 0 -ErrorAction Stop }
+        $now = (Get-PortVlanInfo $r.Current).Vlan
+        if ($now -gt 0) {
+            $null = Set-NetAdapterAdvancedProperty -Name $r.Current -RegistryKeyword $r.VlanKeyword -RegistryValue 0 -ErrorAction Stop
+            $cleared += "$($r.Current) (was $now)"
+        }
     }
+    if ($cleared.Count -eq 0) { return }
     $to = 'the VMs only (no host card on this switch)'
-    if ($HostCard) { $to = "the host's virtual card on '$($Cfg.SwitchName)'" }
-    Write-Line 'INFO' "VLAN $Vlan moved from the drivers of $(@($Rows | ForEach-Object { $_.Current }) -join ', ') to $to."
+    if ($HostCard -and $Vlan -gt 0) { $to = "VLAN $Vlan on the host's virtual card on '$($Cfg.SwitchName)'" }
+    Write-Line 'INFO' "The driver VLAN is 0 now on $($cleared -join ', '); the switch carries the VLANs: $to."
+}
+
+# A second address on the team (the other port carried one too): it gets its own host card on the
+# switch, named after its port, with that port's driver VLAN and its saved IPv4 settings. Throws when
+# the address does not come up there.
+function Add-PortHostCard {
+    param($Cfg, $Row, $Saved)
+    $name = "$($Row.Target)"
+    if (-not $name) { $name = "$($Row.Current)" }
+    $null = Add-VMNetworkAdapter -ManagementOS -Name $name -SwitchName $Cfg.SwitchName -ErrorAction Stop
+    if ([int]$Row.Vlan -gt 0) { $null = Set-VMNetworkAdapterVlan -ManagementOS -VMNetworkAdapterName $name -Access -VlanId ([int]$Row.Vlan) -ErrorAction Stop }
+    $card = $null
+    for ($i = 0; $i -lt 12 -and -not $card; $i++) {
+        $card = Get-NetAdapter -Name "vEthernet ($name)" -ErrorAction SilentlyContinue | Select-Object -First 1
+        if (-not $card) { Start-Sleep -Seconds 5 }
+    }
+    if (-not $card) { throw "the host card 'vEthernet ($name)' for the address of $name did not appear" }
+    $copy = [pscustomobject]@{ Name = "vEthernet ($name)"; IfIndex = [int]$card.ifIndex; Dhcp = $Saved.Dhcp; Addresses = @($Saved.Addresses); Gateway = $Saved.Gateway; Dns = @($Saved.Dns) }
+    $missing = @(Restore-PortIpConfig -Saved @($copy))
+    if ($missing.Count -gt 0) { throw "the address $($missing -join ', ') did not come up on its own host card" }
+    $how = "$($Row.IPv4)"
+    if ($Saved.Dhcp) { $how = 'DHCP (the new card asks for its own lease)' }
+    Write-Line 'INFO' "The address of $name ($how) is on its own host card 'vEthernet ($name)' on '$($Cfg.SwitchName)' now."
 }
 
 # The IPv4 settings of the ports that carry the host's address: addresses, gateway, DNS, DHCP.
@@ -1801,11 +1887,11 @@ function Set-PortIpConfig {
 # Takes a switch whose network did not come back away again, gives the ports their VLAN back and
 # puts the saved address on its port. Returns the truth of what happened, in one sentence.
 function Undo-NodeSwitch {
-    param($Cfg, [object[]]$Rows, [int]$Vlan, [object[]]$Saved)
+    param($Cfg, [object[]]$Rows, [object[]]$Saved)
     try { Remove-VMSwitch -Name $Cfg.SwitchName -Force -ErrorAction Stop }
     catch { return "The switch could NOT be removed ($($_.Exception.Message)): from the iDRAC console run Remove-VMSwitch -Name '$($Cfg.SwitchName)' -Force." }
-    if ($Vlan -gt 0) {
-        foreach ($r in $Rows) { Set-NetAdapterAdvancedProperty -Name $r.Current -RegistryKeyword $r.VlanKeyword -RegistryValue $Vlan -ErrorAction SilentlyContinue }
+    foreach ($r in $Rows) {
+        if ([int]$r.Vlan -gt 0) { Set-NetAdapterAdvancedProperty -Name $r.Current -RegistryKeyword $r.VlanKeyword -RegistryValue ([int]$r.Vlan) -ErrorAction SilentlyContinue }
     }
     $missing = @(Restore-PortIpConfig -Saved $Saved)
     if ($missing.Count -gt 0) { return "The switch was removed and the ports' VLAN put back, but the address $($missing -join ', ') is NOT back: set it from the iDRAC console." }
@@ -1818,9 +1904,11 @@ function Undo-NodeSwitch {
 function New-NodeSwitch {
     param($Cfg, [object[]]$Plan)
     # The port with the host's address goes first: Windows moves the first port's address to the host's card.
-    $rows = @(@(Get-ChosenPorts -Cfg $Cfg -Plan $Plan) | Sort-Object @{ Expression = { -not $_.IPv4 } }, Number)
+    $rows = @(Get-SwitchRows -Cfg $Cfg -Plan $Plan)
     $vlan = Get-HostVlan -Cfg $Cfg -Plan $Plan
-    $ips = @($rows | ForEach-Object { "$($_.IPv4)".Split(',') } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+    $main = @($rows | Select-Object -First 1 | Where-Object { $_.IPv4 })
+    $extra = @($rows | Select-Object -Skip 1 | Where-Object { $_.IPv4 })
+    $ips = @($main | ForEach-Object { "$($_.IPv4)".Split(',') } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
     $hostCard = ($ips.Count -gt 0)
     $saved = @(Save-PortIpConfig -Rows $rows)
     $gw = ''
@@ -1833,6 +1921,7 @@ function New-NodeSwitch {
     $null = New-VMSwitch @p -ErrorAction Stop
     try {
         Complete-SwitchVlan -Cfg $Cfg -Rows $rows -Vlan $vlan -HostCard $hostCard
+        foreach ($x in $extra) { Add-PortHostCard -Cfg $Cfg -Row $x -Saved (@($saved | Where-Object { [int]$_.IfIndex -eq [int]$x.IfIndex }) | Select-Object -First 1) }
         if ($hostCard) {
             $why = Wait-HostNetwork -Cfg $Cfg -Ips $ips -Gateway $gw
             if ($why) { throw $why }
@@ -1840,9 +1929,10 @@ function New-NodeSwitch {
     }
     catch {
         $msg = $_.Exception.Message
-        $undo = Undo-NodeSwitch -Cfg $Cfg -Rows $rows -Vlan $vlan -Saved $saved
+        $undo = Undo-NodeSwitch -Cfg $Cfg -Rows $rows -Saved $saved
         $hint = ''
-        if ($vlan -gt 0) { $hint = " Check that the physical switch ports carry VLAN $vlan tagged (trunk), then run again." }
+        $vl = @($rows | ForEach-Object { [int]$_.Vlan } | Where-Object { $_ -gt 0 } | Sort-Object -Unique)
+        if ($vl.Count -gt 0) { $hint = " Check that the physical switch ports carry VLAN $($vl -join ' and ') tagged (trunk), then run again." }
         throw "the host's network did not come back through the switch ($msg). $undo$hint"
     }
     if ($hostCard -and -not $gw) { return "the host's network was checked by its address only: no default gateway answered before the switch" }
@@ -2237,8 +2327,10 @@ function Write-NextSteps {
     param($Cfg)
     Write-Section 'NEXT'
     Write-Line 'INFO' "1. Start the VM and install its OS:  Start-VM $($Cfg.VMName); vmconnect.exe localhost $($Cfg.VMName)"
-    Write-Line 'INFO' '2. Then remove the ISO:               .\Setup-HyperVNode.ps1 -PrepareMove -Apply'
-    Write-Line 'INFO' '3. Check:                             .\Setup-HyperVNode.ps1 -CheckReady'
+    $cf = ''
+    if ("$($Cfg.Source)".StartsWith('file ')) { $cf = ' -ConfigFile ' + "$($Cfg.Source)".Substring(5) }
+    Write-Line 'INFO' "2. Then remove the ISO:               .\Setup-HyperVNode.ps1 -PrepareMove -Apply$cf"
+    Write-Line 'INFO' "3. Check:                             .\Setup-HyperVNode.ps1 -CheckReady$cf"
     Write-Line 'INFO' '4. Later: constrained delegation on both sides, then Move-VM ... -IncludeStorage (see Get-Help .\Setup-HyperVNode.ps1 -Full).'
 }
 
@@ -2378,16 +2470,34 @@ function Invoke-Setup {
         Write-Line 'TODO' ('0 Ports: rename ' + (($renames | ForEach-Object { "'$($_.Current)' -> $($_.Target)" }) -join ', '))
     }
     foreach ($w in $portWarn) { Write-Line 'WARN' "0 Ports: $w" }
-    $chosen = @(Get-ChosenPorts -Cfg $Cfg -Plan $ports)
+    $chosen = @(Get-SwitchRows -Cfg $Cfg -Plan $ports)
     $hostOnPorts = (@($chosen | Where-Object { $_.IPv4 }).Count -gt 0)
-    $vlanNote = ''
     $hostVlan = Get-HostVlan -Cfg $Cfg -Plan $ports
-    if ($hostVlan -gt 0 -and $hostOnPorts) { $vlanNote = "; the host's VLAN $hostVlan moves from the ports to its virtual card, then its address and gateway must answer" }
-    elseif ($hostVlan -gt 0) { $vlanNote = "; the ports' VLAN $hostVlan leaves their drivers (the VM card carries VLAN $($Cfg.VMVlanId))" }
+    $bits = @()
+    if ($chosen.Count -gt 1) { $bits += 'the two ports make one team (SET)' }
+    if ($hostOnPorts -and $hostVlan -gt 0) { $bits += "the host's VLAN $hostVlan moves from the driver of $($chosen[0].Target) to its virtual card" }
+    $rest = @($chosen | Where-Object { [int]$_.Vlan -gt 0 -and -not ($hostOnPorts -and $_.Target -eq $chosen[0].Target) })
+    if ($rest.Count -gt 0) { $bits += ('the driver VLAN of ' + (($rest | ForEach-Object { "$($_.Target) ($($_.Vlan))" }) -join ', ') + " goes to 0 (the VM card carries VLAN $($Cfg.VMVlanId))") }
+    foreach ($x in @($chosen | Select-Object -Skip 1 | Where-Object { $_.IPv4 })) {
+        $xv = ''
+        if ([int]$x.Vlan -gt 0) { $xv = " with VLAN $($x.Vlan)" }
+        $bits += "the address of $($x.Target) ($($x.IPv4)) moves to its own host card 'vEthernet ($($x.Target))'$xv"
+    }
+    if ($hostOnPorts) { $bits += "then the host's address and gateway must answer" }
+    $vlanNote = ''
+    if ($bits.Count -gt 0) { $vlanNote = '; ' + ($bits -join '; ') }
+    $teamWarn = Get-TeamWarning -Rows $chosen
     $portText = @($chosen | ForEach-Object { $ip = ''; if ($_.IPv4) { $ip = ", $($_.IPv4)" }; "$($_.Target) ($($_.Card)$ip)" }) -join ', '
     $remoteWhy = "this server's own network ($portText) moves to the switch: run the script from the iDRAC virtual console or at the server, not over RDP or PowerShell remoting"
     $finishRows = @()
-    if ($volume.State -eq 'ready') { Write-Line 'OK' "1 Storage: $($volume.Detail); Hyper-V's folders in $($Cfg.Root)" }
+    if ($volume.State -eq 'ready') {
+        Write-Line 'OK' "1 Storage: $($volume.Detail); Hyper-V's folders in $($Cfg.Root)"
+        $vmThere = [bool]((Get-Command -Name Get-VM -ErrorAction SilentlyContinue) -and (Get-VM -Name $Cfg.VMName -ErrorAction SilentlyContinue))
+        $left = [int64](Get-Volume -DriveLetter $Cfg.DriveLetter -ErrorAction SilentlyContinue).SizeRemaining
+        if (-not $vmThere -and $left -gt 0 -and $left -lt ([int64]$Cfg.DiskGB * 1GB + 20GB)) {
+            Write-Line 'WARN' ("1 Storage: only {0} free on {1}:; the VM disk can grow to {2} GB" -f (Format-Size $left), $Cfg.DriveLetter, $Cfg.DiskGB)
+        }
+    }
     elseif ($target) {
         $todo++
         switch ($target.Kind) {
@@ -2397,6 +2507,12 @@ function Invoke-Setup {
                     $isoNew = $Cfg.DriveLetter + $Cfg.IsoPath.Substring(1)
                     if ($asked) { Write-Line 'INFO' "1 Storage: the ISO on $($target.Letter): is then read as $isoNew (the saved answers change with it)" }
                     else { Write-Line 'WARN' "1 Storage: the ISO on $($target.Letter): is then read as $isoNew. Change IsoPath in the settings file to it for the next runs." }
+                }
+                if (-not $asked -and $Cfg.ConfigFile -and $target.Letter -and $target.Letter -ne $Cfg.DriveLetter) {
+                    $cf = "$((Resolve-Path -LiteralPath $Cfg.ConfigFile -ErrorAction SilentlyContinue).ProviderPath)"
+                    if ($cf -like "$($target.Letter):\*") {
+                        Write-Line 'WARN' ("1 Storage: the settings file {0} is on {1}:, which becomes {2}:: run the next run with -ConfigFile {2}{3}" -f $cf, $target.Letter, $Cfg.DriveLetter, $cf.Substring(1))
+                    }
                 }
             }
             'free' { Write-Line 'TODO' ("1 Storage: a new volume {0}: '{1}' (NTFS 64 KB) in the {2} free space of {3}; the other partitions stay as they are; Hyper-V's folders go to {4}" -f $Cfg.DriveLetter, $Cfg.VolumeLabel, (Format-Size $target.SizeBytes), $target.Disk, $Cfg.Root) }
@@ -2435,7 +2551,10 @@ function Invoke-Setup {
             # same check refuses it. Refusing now would also stop the Hyper-V install.
             $why = Get-AdapterProblem -Names $Cfg.NetAdapterName -Plan $ports -SwitchName $Cfg.SwitchName
             if ($why) { Write-Line 'WARN' "5 Switch (after the restart this stops the run): $why" }
-            elseif ($Cfg.SwitchName) { Write-Line 'INFO' ("5 Switch: '{0}' on {1}{2}" -f $Cfg.SwitchName, $portText, $vlanNote) }
+            elseif ($Cfg.SwitchName) {
+                Write-Line 'INFO' ("5 Switch: '{0}' on {1}{2}" -f $Cfg.SwitchName, $portText, $vlanNote)
+                if ($teamWarn) { Write-Line 'WARN' "5 Switch: $teamWarn" }
+            }
             if ($hostOnPorts -and (Test-RemoteSession)) { Write-Line 'WARN' "5 Switch (after the restart): $remoteWhy" }
         }
         if ($vmNow) { Write-Line 'OK' "6-7 VM: $($Cfg.VMName) exists and is kept as it is" }
@@ -2472,6 +2591,7 @@ function Invoke-Setup {
                 if (@($Cfg.NetAdapterName).Count -eq 0) { $missing += 'NetAdapterName'; Write-Line 'ASK' "5 Switch: create '$($Cfg.SwitchName)' on the port(s) still to be chosen" }
                 else {
                     Write-Line 'TODO' ("5 Switch: create '{0}' on {1}{2}" -f $Cfg.SwitchName, $portText, $vlanNote)
+                    if ($teamWarn) { Write-Line 'WARN' "5 Switch: $teamWarn" }
                     if ($hostOnPorts -and (Test-RemoteSession)) { if ($Cfg.Apply) { $blocked += "5 Switch: $remoteWhy" } else { Write-Line 'WARN' "5 Switch: $remoteWhy" } }
                 }
             }
@@ -2521,13 +2641,11 @@ function Invoke-Setup {
     Write-Section 'CONFIRM'
     if ($pick) { Write-Line 'WARN' ("Disk {0} ({1}, {2}) will be ERASED and become {3}:" -f $pick.Row.Number, $pick.Row.Name, $pick.Row.Size, $Cfg.DriveLetter) }
     if ($target -and $target.Kind -eq 'volume' -and $target.Letter -and $target.Letter -ne $Cfg.DriveLetter) {
-        Write-Line 'WARN' ("{0} becomes {1}: (its data stays). No share, service program, AD DS, SYSVOL, SQL Server, DHCP, WSUS, IIS, DFS Replication, search index, page file, crash dump or VM setting was found on {0}; data that other programs keep on {0} is not checked: change their paths to {1}:." -f $target.Key, $Cfg.DriveLetter)
+        Write-Line 'WARN' ("{0} on {2} becomes {1}: (its data stays). No share, service program, AD DS, SYSVOL, SQL Server, DHCP, WSUS, IIS, DFS Replication, search index, page file, crash dump or VM setting was found on {0}; data that other programs keep on {0} is not checked: change their paths to {1}:." -f $target.Key, $Cfg.DriveLetter, $target.Disk)
     }
     if ($target -and $target.Kind -eq 'free') { Write-Line 'WARN' ("A new volume {0}: is made in the {1} of free space on {2}; the other partitions there stay as they are." -f $Cfg.DriveLetter, (Format-Size $target.SizeBytes), $target.Disk) }
     if ($target -and $target.Kind -eq 'disk') {
-        $sn = ''
-        if ($target.Serial) { $sn = ", serial $($target.Serial)" }
-        Write-Line 'WARN' ("The RAW {0} ({1}{2}) is ERASED and set up as {3}:. RAW means Windows reads no partitions on it: make sure no other system uses it." -f $target.Disk, (Format-Size $target.SizeBytes), $sn, $Cfg.DriveLetter)
+        Write-Line 'WARN' ("The RAW {0} is ERASED and set up as {1}:. RAW means Windows reads no partitions on it: make sure no other system uses it." -f $target.Disk, $Cfg.DriveLetter)
     }
     if ($role -in @('Available', 'RestartPending') -and $Cfg.RestartIfNeeded) { Write-Line 'WARN' 'Windows RESTARTS by itself at the end of this run, for Hyper-V.' }
     if ($renames.Count -gt 0) { Write-Line 'INFO' ("The ports are renamed: " + (($renames | ForEach-Object { "'$($_.Current)' -> $($_.Target)" }) -join ', ')) }
@@ -2659,9 +2777,15 @@ function Resolve-Config {
     }
     foreach ($k in $Bound.Keys) { $merged[$k] = $Bound[$k] }
     if (@($Bound.Keys) -contains 'DiskNumber' -and @($Bound.Keys) -notcontains 'DiskUniqueId') { $merged['DiskUniqueId'] = '' }
-    # A place named on the command line is found by its key, not by an identity saved for another one.
+    # A place named on the command line is found by its key, not by an identity saved for another one;
+    # a disk number on the command line wins over a place from the file.
     if (@($Bound.Keys) -contains 'DataTarget') { $merged['DataTargetId'] = '' }
+    elseif (@($Bound.Keys) -contains 'DiskNumber') { $merged['DataTarget'] = ''; $merged['DataTargetId'] = '' }
     $cfg = New-NodeConfig -Values $merged
+    # Keys that only the saved answers gave: a value of them that this host refuses is asked again.
+    $fromSaved = @()
+    if ($file -and "$source".StartsWith('saved answers') -and $read) { $fromSaved = @(@($read.Values.Keys) | Where-Object { @($Bound.Keys) -notcontains $_ }) }
+    $cfg | Add-Member -NotePropertyName FromSaved -NotePropertyValue $fromSaved -Force
     if (-not $first.Apply -and -not $file) { $source = 'defaults and command line (the questions come with -Apply)' }
     elseif (-not (Test-CanAsk) -and -not $file) { $source = 'defaults and command line (this session cannot ask)' }
     $cfg.Source = $source

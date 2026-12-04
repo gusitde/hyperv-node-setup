@@ -17,6 +17,12 @@ the release notes.
 | `GUIDE.html` | the step-by-step guide: open it in a browser first |
 | `WIZARD-MOCKUP.html` | each of the 16 questions, what it does and what it changes |
 
+## New in 1.3.2
+
+- Two marked ports always make one teamed switch (Switch Embedded Teaming, SET). Their driver VLANs may differ: the host's card gets the VLAN of the port that carries the host's address, and both drivers go to VLAN 0. If both ports carry an address, the second one moves to its own host card on the switch (`vEthernet (Port5)` for example) with its VLAN, so nothing is lost.
+- If the network does not come back, the undo gives each port its own VLAN and address back.
+- Two ports of different card models or speeds give a warning in the plan (Microsoft supports SET only on identical ports). Ports in an old Windows NIC team (LBFO) are still refused, with the steps to remove the team.
+
 ## New in 1.3.1
 
 - The confirmation takes yes in any case: YES, Yes or yes.
@@ -46,7 +52,7 @@ the release notes.
 ## In short
 
 1. Copy the folder to C: on the server, open PowerShell as Administrator,
-   `Set-ExecutionPolicy -Scope Process Bypass`.
+   `Set-ExecutionPolicy -Scope Process Bypass -Force`.
 2. `.\Setup-HyperVNode.ps1` is a dry run: it shows the plan and changes nothing.
 3. Way 1: `.\Setup-HyperVNode.ps1 -Apply` asks the settings (the place for the VMs and the ports are marked in a window). Way 2:
    `.\Setup-HyperVNode.ps1 -Apply -ConfigFile .\HyperV-Node.json` reads them from a file.
@@ -60,7 +66,7 @@ Run the dry run first, and read the STORAGE list and the PLAN before you type ye
 
 | Folder | What it is |
 |---|---|
-| `tests/` | Pester tests of the script (684), with every Windows cmdlet stubbed, so they run anywhere PowerShell 7 runs |
+| `tests/` | Pester tests of the script (743), with every Windows cmdlet stubbed, so they run anywhere PowerShell 7 runs |
 | `source/` | `GUIDE.md`, the source of `GUIDE.html`, and `build-html.py`, which builds it (`python3 source/build-html.py`) |
 
 Run the tests: `pwsh -NoProfile -Command "Invoke-Pester -Path ./tests -Output Detailed"` (Pester 5 or later).

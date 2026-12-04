@@ -1,6 +1,6 @@
 # Hyper-V node setup: step by step
 
-Setup-HyperVNode.ps1 (version 1.3.1) turns the Dell server into a Hyper-V host with one VM that is ready for a shared-nothing live migration to the destination cluster. Without -Apply it changes nothing. It takes its settings in one of two ways: it asks you (way 1), or it reads a JSON file (way 2).
+Setup-HyperVNode.ps1 (version 1.3.2) turns the Dell server into a Hyper-V host with one VM that is ready for a shared-nothing live migration to the destination cluster. Without -Apply it changes nothing. It takes its settings in one of two ways: it asks you (way 1), or it reads a JSON file (way 2).
 
 ## What you need before you start
 
@@ -13,7 +13,7 @@ Setup-HyperVNode.ps1 (version 1.3.1) turns the Dell server into a Hyper-V host w
 
   The script lists every place it may use and you mark one. Nothing on an existing volume is erased.
 - Windows Server 2022 (a plain install with the desktop) on the C: drive. Its own Windows PowerShell 5.1 is all the script needs.
-  - The first lines of every run check that the PowerShell modules it uses are there (Storage, NetAdapter, NetTCPIP, NetSecurity, NetConnection, CimCmdlets, ServerManager). A missing one stops the run with a FAIL that names it.
+  - The first lines of every run check that the PowerShell modules it uses are there (Storage, NetAdapter, NetTCPIP, NetSecurity, NetConnection, DnsClient, CimCmdlets, ServerManager). A missing one stops the run with a FAIL that names it.
   - The Hyper-V module comes with the Hyper-V role.
 - Administrator rights on the server.
 - The installation ISO for the guest OS.
@@ -32,19 +32,19 @@ Type an answer to see the script's check. A drawing of this server and of the de
 
 ## Step 1: copy the folder to the server
 
-1. Copy the `HYPERV-NODE-SCRIPT` folder to the server, for example to `C:\Tools\HYPERV-NODE-SCRIPT`.
+1. Unzip `HyperV-Node-Setup-<version>.zip` and copy its folder `HyperV-Node-Setup` to the server, for example to `C:\Tools\HyperV-Node-Setup`.
 2. Right-click `Setup-HyperVNode.ps1` > Properties > check **Unblock** if Windows shows it.
 3. Open PowerShell as Administrator: Start > type PowerShell > right-click > Run as administrator.
 4. Change to the folder:
 
 ```powershell
-cd C:\Tools\HYPERV-NODE-SCRIPT
+cd C:\Tools\HyperV-Node-Setup
 ```
 
 5. Allow the script to run in this session:
 
 ```powershell
-Set-ExecutionPolicy -Scope Process Bypass
+Set-ExecutionPolicy -Scope Process Bypass -Force
 ```
 
 ## Step 2: dry run
@@ -80,13 +80,13 @@ Set-ExecutionPolicy -Scope Process Bypass
 
 | # | Question | Default | When asked |
 |---|----------|---------|------------|
-| 1 | Drive letter of the data volume: the place you mark gets it (asked again if the letter is taken) | V | Until the data volume exists |
+| 1 | Drive letter of the data volume: the place you mark gets it. If an NTFS or ReFS volume of 100 GB or more already has this letter, it is used as it is and question 2 is not asked; asked again only for a DVD, network or unusable drive. | V | Until the data volume exists |
 | 2 | Mark where the VMs go: one line of the STORAGE list, in a window with check boxes or a check list in the console (press its key, then Enter). A "keep" line keeps its own drive letter; any other place gets the letter of question 1. Nothing is typed. | none | Until the data volume exists |
 | 3 | Label of the data volume | HyperV-Data | Only for a new volume (free space or an empty disk) |
 | 4 | Subnet for the live-migration traffic, e.g. 10.10.50.0/24 | empty = any network | Always |
 | 5 | Live migrations at the same time | 2 | Always |
 | 6 | Name of the virtual switch: EXACTLY the switch name on the destination cluster nodes | none | Always |
-| 7 | Ports for the switch: mark 1 or 2 ports (two make a teamed switch). A window with check boxes opens on a server with a desktop; without one, a check list in the console (press the port's key, 1 to 9 then a to z, to mark it; Enter takes the marked ports). Nothing is typed: where neither can be shown (a remote session), the run stops and you use a JSON file instead. | none | When the switch must still be created |
+| 7 | Ports for the switch: mark 1 or 2 ports (two make one teamed switch, SET). A window with check boxes opens on a server with a desktop; without one, a check list in the console (press the port's key, 1 to 9 then a to z, to mark it; Enter takes the marked ports). Nothing is typed: where neither can be shown (a remote session), the run stops and you use a JSON file instead. | none | When the switch must still be created |
 | 8 | Name of the VM | VM01 | Always |
 | 9 | Virtual processors (asked again if more than this server has) | 4 | When the VM does not exist yet |
 | 10 | Memory in GB (asked again if not less than this server has) | 8 | When the VM does not exist yet |
@@ -119,9 +119,9 @@ The place you mark gets the drive letter of question 1 (V: by default). Hyper-V'
   - places under 100 GB
 
 - **Why is a disk not listed?** Under the list, a line "Not listed: ..." names every disk or partition of 100 GB or more that gives no place, with the reason and what to do (for example an offline disk, with the command that brings it online).
-- **Nothing is listed?** If C: fills the whole virtual disk, shrink C: first (Disk Management: right-click C: > Shrink Volume). The freed space is then listed as free space. Or make a second virtual disk in the PERC (iDRAC: Storage > Virtual Disks).
+- **Nothing is listed?** Read the "Not listed" lines. If C: fills a GPT virtual disk, shrink C: first (Disk Management: right-click C: > Shrink Volume): the freed space is then listed. On an MBR disk free space is not used: make a second virtual disk in the PERC (iDRAC: Storage > Virtual Disks).
 - **A volume that changes letter:** if you mark D: and the letter is V:, the CONFIRM step warns that D: becomes V:. The script has looked for shares, service programs, AD DS, SQL Server, DHCP, WSUS, IIS, DFS Replication, the search index, page file and crash dump settings and VMs on D: (any of them makes D: "in use"), but not for the data of other programs: change their paths to V:. If the ISO of question 15 is on D:, the script reads it from V: afterwards and changes the saved answers with it.
-- **The safety check:** the place you mark is saved with its identity (the disk's unique ID and the partition's position), so a later run finds it even when the disk numbers change, and refuses it when it is no longer the same place. If a saved key and the saved identity name different places (for example after the answers file was edited), the place is never guessed: the questions mark it again, and a settings file stops the run. Right before the change, the script checks again that the place is the one of the plan: same disk (unique ID and serial number), same partition, the same free space. If not, it stops and changes nothing. A key you write yourself in a settings file names the place by its number: read the PLAN and CONFIRM lines, which name the disk with its size and serial number, before you type yes.
+- **The safety check:** the place you mark is saved with its identity (the disk's unique ID and the partition's position), so a later run finds it even when the disk numbers change, and refuses it when it is no longer the same place. If a saved key and the saved identity name different places (for example after the answers file was edited), the place is never guessed: the questions mark it again, and a settings file stops the run. Right before the change, the script checks again that the place is the one of the plan: same disk (unique ID and serial number), same partition, the same free space. If not, it stops before the storage change (the port names of step 0 may already be changed). A key you write yourself in a settings file names the place by its number: read the PLAN and CONFIRM lines, which name the disk with its size and serial number, before you type yes.
 - **Little free space:** if the place has less free space than the VM disk plus 20 GB, the plan shows a WARN.
 
 ### Network ports and VLANs
@@ -130,19 +130,19 @@ The place you mark gets the drive letter of question 1 (V: by default). Hyper-V'
   - A port that already has a PortN name keeps it, so the numbers stay the same on every run.
   - The old and new names are kept in `HyperV-Node.port-names.json` next to the script. An old name still works in a JSON file.
   - A port whose new name is held by another adapter keeps its old name, and the plan says so. To free the name: Device Manager > View > Show hidden devices, then uninstall the greyed-out adapter.
-- **Which ports:** at most 2 ports carry the switch (two make a teamed switch).
-  - Ports in an old Windows NIC team (LBFO) are refused: remove that team first.
-  - A team in which both ports carry an address is refused too: the switch keeps only one address, so remove the other first.
+- **Which ports:** at most 2 ports carry the switch. Two marked ports always make one teamed switch (Switch Embedded Teaming, SET):
+  - Their driver VLANs may differ: the host's card gets the VLAN of the port that carries the host's address, and the driver VLAN of both ports goes to 0 (the switch carries the VLANs).
+  - If both ports carry an address, the port with the default gateway gives its address to the host's card on the switch, and the other port's address moves to its own host card, `vEthernet (Port5)` for example, with that port's VLAN: nothing is lost.
+  - Two ports of different card models or speeds give a warning in the plan: Microsoft supports a SET team only on identical ports (two ports of the same card are best).
+  - Ports in an old Windows NIC team (LBFO) are refused, because a Hyper-V switch cannot use one on Windows Server 2022: remove that team first (from the iDRAC console), give its address back to one port, then run again.
 - **A VLAN on the ports:** if the marked ports carry a VLAN ID in their driver (the host's own network), the script moves it when it builds the switch:
   1. The host's virtual card on the switch gets that VLAN ID, and the ports' driver VLAN goes to 0.
   2. The script waits until the host's address is back and the default gateway answers.
-  3. If they do not within 120 seconds, the script undoes the switch: it removes it, puts the VLAN back on the ports, and puts the saved address, gateway and DNS back on the port. It stops with a sentence that says exactly what came back. Then check that the physical switch ports carry that VLAN tagged.
-
-  Both ports of a team must carry the same VLAN ID, otherwise the run stops before any change.
+  3. If they do not within 120 seconds, the script undoes the switch: it removes it, gives each port its own VLAN back, and puts the saved addresses, gateway and DNS back on their ports. It stops with a sentence that says exactly what came back. Then check that the physical switch ports carry those VLANs tagged.
 - **The host's own network:** the host gets a virtual card on the switch only when the marked ports carry its address (a self-assigned 169.254.x.x address does not count).
   - The undo saves and restores the IPv4 settings only: put a static IPv6 setting back by hand if the port had one.
   - Because the switch step moves the server's own network, it is refused over RDP or PowerShell remoting: run it from the iDRAC virtual console or at the server.
-- **The VM's VLAN:** question 13 gives the VM's own network card a VLAN ID. Its default is the VLAN of the marked ports, because their driver tagged the VMs' traffic too. The destination cluster's switch must carry that VLAN; check 7 shows it.
+- **The VM's VLAN:** question 13 gives the VM's own network card a VLAN ID. Its default is the VLAN of the port that carries the host's address (else the VLAN of the marked ports), because their driver tagged the VMs' traffic too. The destination cluster's switch must carry that VLAN; check 7 shows it.
 
 ## Step 3, way 2: fill in a JSON file
 
@@ -171,7 +171,7 @@ The place you mark gets the drive letter of question 1 (V: by default). Hyper-V'
   "GuestOS": "Windows",
   "VMVlanId": "",
   "TargetVersion": "10.0",
-  "IsoPath": "D:\\ISO\\WS2022.iso",
+  "IsoPath": "C:\\ISO\\WS2022.iso",
   "RestartIfNeeded": false
 }
 ```
@@ -183,14 +183,15 @@ The place you mark gets the drive letter of question 1 (V: by default). Hyper-V'
 ```
 
 5. A value given on the command line wins over the file.
-6. SwitchName, NetAdapterName (port numbers) and IsoPath have no default. If one of them is missing, or no place for the VMs is chosen, the script stops before it changes anything, also before Hyper-V is installed.
+6. If IsoPath is on the volume that gets the new letter, change IsoPath in your file to the new letter before the run after the restart (the PLAN warns about it). The same for the settings file itself.
+7. SwitchName, NetAdapterName (port numbers) and IsoPath have no default. If one of them is missing, or no place for the VMs is chosen, the script stops before it changes anything, also before Hyper-V is installed.
 
 ## Step 4: restart and run again
 
 1. After the Hyper-V role is installed, the script ends with exit code 10. If you answered y to question 16, it restarts Windows by itself (the CONFIRM step says so before you type yes).
 2. Restart Windows.
 3. Run the same command again.
-4. The script offers to use the saved answers from `HyperV-Node.answers.json`.
+4. The script offers to use the saved answers from `HyperV-Node.answers.json`. With way 2 the same command uses your settings file again.
 
 ## Step 5: install the OS in the VM
 
@@ -209,6 +210,8 @@ vmconnect.exe localhost VM01
 3. Install the operating system from the ISO.
 
 ## Step 6: prepare the move
+
+If you used a settings file (way 2), add `-ConfigFile .\HyperV-Node.json` to both commands below: they then use your file, not saved answers.
 
 1. Remove the ISO from the VM. If the VM is shut down, its disk also becomes the first boot device (while it runs, the empty DVD drive is simply skipped). The script shows what it will change and asks you to type yes:
 
@@ -303,13 +306,13 @@ Get-VMNetworkAdapterVlan -ManagementOS
 Remove-VMSwitch -Name '<SwitchName>' -Force
 ```
 
-3. If the script had moved a VLAN from the ports to the host's card, put it back in the port's driver. Use the keyword that `Get-NetAdapterAdvancedProperty -Name Port1` shows for VLAN ID (VlanID, VLanID or *VlanID):
+3. If the script had set a port's driver VLAN to 0, put each VLAN back on its own port: the log line "The driver VLAN is 0 now on Port6 (was 125), Port5 (was 50)" names every port and its old VLAN (both ports of a team). Use the keyword that `Get-NetAdapterAdvancedProperty -Name Port1` shows for VLAN ID (VlanID, VLanID or *VlanID), once per port:
 
 ```powershell
 Set-NetAdapterAdvancedProperty -Name Port1 -RegistryKeyword VlanID -RegistryValue <VLAN>
 ```
 
-4. Check the host's address with `ipconfig`. If it is gone, set it again on the port.
+4. Check the host's addresses with `ipconfig`. If one is gone (a second address of a team was on its own host card), set it again on its port.
 5. Remove the two firewall rules of the script:
 
 ```powershell
@@ -332,7 +335,7 @@ Rename-NetAdapter -Name Port1 -NewName '<old name>'
 ```
 
 9. Files left on the server, to delete by hand if you do not need them:
-   - the ISO copy in V:\ISO
+   - the ISO copy in V:\ISO, only if the log says "Copying the ISO ... to V:\ISO\...": an ISO that was already there (for example in D:\ISO before D: became V:) was used in place and is your original
    - next to the script: `HyperV-Node.answers.json` (the saved answers), `HyperV-Node.port-names.json` (the port names) and the logs `HyperV-Node_<time>.log`
 
    The host settings for live migration go away with the Hyper-V role.

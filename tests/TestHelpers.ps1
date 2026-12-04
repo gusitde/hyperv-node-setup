@@ -8,7 +8,7 @@ $global:HVChangingCmdlets = @(
     'Enable-NetFirewallRule', 'New-VMSwitch', 'New-VM', 'Set-VM', 'Set-VMProcessor',
     'Add-VMDvdDrive', 'Set-VMDvdDrive', 'Set-VMFirmware', 'Restart-Computer', 'Copy-IsoToDataVolume',
     'Rename-NetAdapter', 'Set-NetAdapterAdvancedProperty', 'Set-VMNetworkAdapterVlan', 'Remove-VMSwitch',
-    'New-NetIPAddress', 'New-NetRoute', 'Set-NetIPInterface', 'Set-DnsClientServerAddress', 'Set-Partition')
+    'New-NetIPAddress', 'New-NetRoute', 'Set-NetIPInterface', 'Set-DnsClientServerAddress', 'Set-Partition', 'Add-VMNetworkAdapter')
 
 $global:RealJoinPath = Get-Command -Name Join-Path -CommandType Cmdlet
 $global:RealNewItem = Get-Command -Name New-Item -CommandType Cmdlet
@@ -62,6 +62,7 @@ function global:Get-NetAdapterHardwareInfo { [CmdletBinding()] param() }
 function global:Rename-NetAdapter { [CmdletBinding()] param($Name, $NewName) }
 function global:Set-NetAdapterAdvancedProperty { [CmdletBinding()] param($Name, $RegistryKeyword, $RegistryValue) }
 function global:Set-VMNetworkAdapterVlan { [CmdletBinding()] param([switch]$ManagementOS, $VMNetworkAdapterName, $VMName, [switch]$Access, [switch]$Untagged, $VlanId) }
+function global:Add-VMNetworkAdapter { [CmdletBinding()] param([switch]$ManagementOS, $Name, $SwitchName) }
 function global:Get-VMNetworkAdapterVlan { [CmdletBinding()] param($VMName, [switch]$ManagementOS, $VMNetworkAdapterName) }
 function global:New-NetIPAddress { [CmdletBinding()] param($InterfaceIndex, $IPAddress, $PrefixLength) }
 function global:New-NetRoute { [CmdletBinding()] param($DestinationPrefix, $InterfaceIndex, $NextHop) }
@@ -186,7 +187,7 @@ function global:New-HVWorld {
     $w.VMVlan = @([pscustomobject]@{ OperationMode = 'Untagged'; AccessVlanId = 0 })
     $w.IPs = @([pscustomobject]@{ IPAddress = '10.10.50.5'; InterfaceIndex = 5 }, [pscustomobject]@{ IPAddress = '192.168.1.10'; InterfaceIndex = 6 })
     $w.Routes = @([pscustomobject]@{ InterfaceIndex = 5; NextHop = '10.10.50.1'; RouteMetric = 10 })
-    $w.Dfsr = @(); $w.RegChildren = @{}; $w.Shares = @(); $w.Services = @(); $w.Reg = @{}; $w.PartVols = @{}; $w.BootLetters = @(); $w.SetPartitionArgs = ''; $w.MoveIp = $false; $w.NewIpFails = 0; $w.GwBreaksOnVlan = $false; $w.Dhcp = 'Disabled'; $w.HostVlan = @([pscustomobject]@{ OperationMode = 'Untagged'; AccessVlanId = 0 }); $w.AdvProps = @{}; $w.VlanKeyword = 'VlanID'; $w.Team = @(); $w.HostCards = @(); $w.GwUp = $true; $w.GwBreaks = $false; $w.RenameFail = @()
+    $w.NoExtraCard = $false; $w.MoveAllIp = $false; $w.ExtraCards = @(); $w.Dfsr = @(); $w.RegChildren = @{}; $w.Shares = @(); $w.Services = @(); $w.Reg = @{}; $w.PartVols = @{}; $w.BootLetters = @(); $w.SetPartitionArgs = ''; $w.MoveIp = $false; $w.NewIpFails = 0; $w.GwBreaksOnVlan = $false; $w.Dhcp = 'Disabled'; $w.HostVlan = @([pscustomobject]@{ OperationMode = 'Untagged'; AccessVlanId = 0 }); $w.AdvProps = @{}; $w.VlanKeyword = 'VlanID'; $w.Team = @(); $w.HostCards = @(); $w.GwUp = $true; $w.GwBreaks = $false; $w.RenameFail = @()
     $w.Profiles = @()
     $w.Versions = @('8.0', '9.0', '10.0', '11.0', '12.0')
     $w.Delegation = @{ Known = $true; Targets = @('cifs/node1.corp', 'Microsoft Virtual System Migration Service/node1.corp') }
@@ -423,6 +424,12 @@ function global:Install-HVMocks {
         Add-HVCall 'Get-VMNetworkAdapterVlan'
         if ($ManagementOS) { foreach ($x in @($global:HVWorld.HostVlan)) { $x } } else { foreach ($x in @($global:HVWorld.VMVlan)) { $x } }
     }
+    Mock Add-VMNetworkAdapter {
+        Add-HVCall 'Add-VMNetworkAdapter'
+        $W = $global:HVWorld
+        $W.ExtraCards = @($W.ExtraCards) + "$Name on $SwitchName"
+        if (-not $W.NoExtraCard) { $W.VirtAdapters = @($W.VirtAdapters) + (New-HVNic -Name ("vEthernet ($Name)") -Index (60 + @($W.ExtraCards).Count) -Desc 'Hyper-V Virtual Ethernet Adapter' -Mac '00-15-5D-00-00-60' -Pnp 'ROOT\VMS_MP') }
+    }
     Mock Get-NetIPInterface { Add-HVCall 'Get-NetIPInterface'; [pscustomobject]@{ Dhcp = $global:HVWorld.Dhcp } }
     Mock Set-NetIPInterface { Add-HVCall 'Set-NetIPInterface'; $global:HVWorld.Dhcp = 'Enabled' }
     Mock New-NetIPAddress { Add-HVCall 'New-NetIPAddress'; if ($global:HVWorld.NewIpFails -gt 0) { $global:HVWorld.NewIpFails--; return }; $global:HVWorld.IPs = @($global:HVWorld.IPs) + [pscustomobject]@{ IPAddress = $IPAddress; InterfaceIndex = [int]$InterfaceIndex } }
@@ -453,6 +460,15 @@ function global:Install-HVMocks {
                 }
             }
             if ($W.GwBreaks) { $W.GwUp = $false }
+            if ($W.MoveAllIp) {
+                foreach ($n2 in @($NetAdapterName)) {
+                    $nic2 = @($W.Adapters | Where-Object { $_.Name -eq $n2 }) | Select-Object -First 1
+                    if ($nic2) {
+                        $W.IPs = @($W.IPs | Where-Object { [int]$_.InterfaceIndex -ne [int]$nic2.ifIndex })
+                        $W.Routes = @($W.Routes | Where-Object { [int]$_.InterfaceIndex -ne [int]$nic2.ifIndex })
+                    }
+                }
+            }
             if ($W.MoveIp) {
                 $first = @($W.Adapters | Where-Object { $_.Name -eq @($NetAdapterName)[0] }) | Select-Object -First 1
                 if ($first) {

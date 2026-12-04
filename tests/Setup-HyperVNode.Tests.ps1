@@ -2064,12 +2064,11 @@ Describe 'Version 1.2.0: ports, VLAN, modules' {
             Get-AdapterProblem -Names @('Port1') -Plan $plan -SwitchName 'ExtSwitch' | Should -Match "already used by the virtual switch 'Other'"
             Get-AdapterProblem -Names @('Port1') -Plan $plan -SwitchName 'Other' | Should -BeExactly ''
         }
-        It 'refuses chosen ports with different VLAN IDs, accepts the same ID' {
+        It 'chosen ports with different VLAN IDs are not refused (a team carries both VLANs); the run goes on' {
             Set-HVOneIp
             $global:HVWorld.Vlan = @{ Port1 = '20'; Port2 = '30' }
-            Get-AdapterProblem -Names @('Port1', 'Port2') -Plan @(Get-PortPlan) -SwitchName 'S' | Should -Match 'different VLAN IDs'
-            [int]@(Invoke-Setup (New-HVCfg -Extra @{ Apply = $true; IsoPath = $script:Iso; NetAdapterName = @('1', '2') }))[-1] | Should -Be 1
-            @(Get-HVChangeCalls).Count | Should -Be 0
+            Get-AdapterProblem -Names @('Port1', 'Port2') -Plan @(Get-PortPlan) -SwitchName 'S' | Should -BeExactly ''
+            [int]@(Invoke-Setup (New-HVCfg -Extra @{ Apply = $true; IsoPath = $script:Iso; NetAdapterName = @('1', '2') }))[-1] | Should -Be 0
             $global:HVWorld.Vlan = @{ Port1 = '20'; Port2 = '20' }
             Get-AdapterProblem -Names @('Port1', 'Port2') -Plan @(Get-PortPlan) -SwitchName 'S' | Should -BeExactly ''
         }
@@ -2318,7 +2317,7 @@ Describe 'Round 6: marked ports, VLAN keyword, switch safety' {
             Should -Invoke New-VMSwitch -Times 1 -Exactly -ParameterFilter { $AllowManagementOS -eq $false }
             Should -Invoke Set-VMNetworkAdapterVlan -Times 0 -ParameterFilter { $ManagementOS }
             Should -Invoke Set-NetAdapterAdvancedProperty -Times 1 -Exactly -ParameterFilter { $Name -eq 'Port1' -and $RegistryValue -eq 0 }
-            ($global:HVLines | Where-Object { $_ -match 'VLAN 20 moved .* to the VMs only' }).Count | Should -Be 1
+            ($global:HVLines | Where-Object { $_ -match '^INFO The driver VLAN is 0 now on Port1 \(was 20\); the switch carries the VLANs: the VMs only' }).Count | Should -Be 1
             Get-HVCallCount 'Start-Sleep:5' | Should -Be 0
         }
         It 'no gateway answered before the switch: it is not waited for, a note says so, the step ends OK' {
@@ -2501,16 +2500,15 @@ Describe 'Round 7: address safety, undo, check list keys' {
     }
 
     Context 'two chosen ports with an address' {
-        It 'Get-AdapterProblem refuses them, one address is fine' {
+        It 'Get-AdapterProblem no longer refuses two ports that both carry an address' {
             $plan = @(Get-PortPlan)
-            Get-AdapterProblem -Names @('Port1', 'Port2') -Plan $plan -SwitchName 'S' | Should -Match 'both chosen ports carry an address'
+            Get-AdapterProblem -Names @('Port1', 'Port2') -Plan $plan -SwitchName 'S' | Should -BeExactly ''
             Set-HVOneIp
             Get-AdapterProblem -Names @('Port1', 'Port2') -Plan @(Get-PortPlan) -SwitchName 'S' | Should -BeExactly ''
         }
-        It 'a run with two ports that both carry an address stops: exit 1, no change' {
-            [int]@(Invoke-Setup (New-HVCfg -Extra @{ Apply = $true; IsoPath = $script:Iso; NetAdapterName = @('1', '2') }))[-1] | Should -Be 1
-            @(Get-HVChangeCalls).Count | Should -Be 0
-            ($global:HVLines | Where-Object { $_ -match 'both chosen ports carry an address' }).Count | Should -BeGreaterThan 0
+        It 'a run with two ports that both carry an address goes on: a team, the second address on its own host card, exit 0' {
+            [int]@(Invoke-Setup (New-HVCfg -Extra @{ Apply = $true; IsoPath = $script:Iso; NetAdapterName = @('1', '2') }))[-1] | Should -Be 0
+            Get-HVCallCount 'Add-VMNetworkAdapter' | Should -Be 1
         }
         It 'the port with the address goes first on the switch' {
             $global:HVWorld.IPs = @($global:HVWorld.IPs | Where-Object { [int]$_.InterfaceIndex -ne 5 })
@@ -2699,8 +2697,8 @@ Describe 'Version 1.3.0: where the VMs go (STORAGE), marking, DataTarget' {
     }
 
     Context 'script facts' {
-        It 'the version is 1.3.1 and the minimum target is 100 GB' {
-            $script:ScriptVersion | Should -Be '1.3.1'
+        It 'the version is 1.3.2 and the minimum target is 100 GB' {
+            $script:ScriptVersion | Should -Be '1.3.2'
             $script:MinTargetBytes | Should -Be 100GB
         }
         It 'Get-Help works: the comment help is read, DataTarget is a documented parameter' {
@@ -3063,7 +3061,7 @@ Describe 'Version 1.3.0: where the VMs go (STORAGE), marking, DataTarget' {
             [int]@(Invoke-Setup (New-HVCfg -Extra @{ Apply = $true; IsoPath = $script:Iso; DataTarget = 'D:' }))[-1] | Should -Be 0
             Get-HVCallCount 'Set-Partition' | Should -Be 1
             Get-HVCallCount 'Format-Volume' | Should -Be 0
-            ($global:HVLines | Where-Object { $_ -match '^WARN D: becomes V: \(its data stays\)' }).Count | Should -Be 1
+            ($global:HVLines | Where-Object { $_ -match '^WARN D: on disk 1 .* becomes V: \(its data stays\)' }).Count | Should -Be 1
             ($global:HVLines | Where-Object { $_ -match '^OK 1 Storage done: V: is the place for the VMs' }).Count | Should -Be 1
         }
         It 'free: New-Partition and Format-Volume, exit 0, the other partitions are not touched' {
@@ -3173,12 +3171,12 @@ Describe 'Version 1.3.0: where the VMs go (STORAGE), marking, DataTarget' {
             [int]@(Invoke-Setup $c)[-1] | Should -Be 1
             ($global:HVLines | Where-Object { $_ -match '^FAIL The place for the VMs is marked in a window or a console list, never typed' }).Count | Should -Be 1
         }
-        It 'no candidate at all: FAIL with the NoPlaceText (it names shrinking C:), exit 1' {
+        It 'no candidate at all: FAIL with the NoPlaceText (it points to the Not listed lines), exit 1' {
             $global:HVWorld.Disks = @($global:HVWorld.Disks[0])
             $c = New-NodeConfig -Values ([ordered]@{ Apply = $true }); $c.Source = 'questions'
             Set-HVAnswers @('', '')
             [int]@(Invoke-Setup $c)[-1] | Should -Be 1
-            ($global:HVLines | Where-Object { $_ -match '^FAIL No place for the VMs: no NTFS or ReFS volume.*shrink C:' }).Count | Should -Be 1
+            ($global:HVLines | Where-Object { $_ -match '^FAIL No place for the VMs: no NTFS or ReFS volume, free space or empty disk of 100 GB or more qualifies \(the "Not listed" lines above say why' }).Count | Should -Be 1
         }
         It 'VolumeLabel is asked for <Kind> places: <Asked>' -ForEach @(
             @{ Kind = 'volume'; Asked = $false }, @{ Kind = 'free'; Asked = $true }, @{ Kind = 'disk'; Asked = $true }
@@ -3662,7 +3660,7 @@ Describe 'Round 10: identity of the place, who uses a letter, hidden partitions,
         It 'volume: the CONFIRM WARN lists what was looked for on D:' {
             Set-HVStorage 'volume'
             $null = Invoke-Setup (New-HVCfg -Extra @{ Apply = $true; IsoPath = $script:Iso; DataTarget = 'D:' })
-            ($global:HVLines | Where-Object { $_ -match '^WARN D: becomes V: \(its data stays\)\. No share, service program, AD DS, SYSVOL, SQL Server, DHCP, WSUS, IIS, DFS Replication, search index, page file, crash dump or VM setting was found on D:; data that other programs keep on D: is not checked: change their paths to V:\.' }).Count | Should -Be 1
+            ($global:HVLines | Where-Object { $_ -match '^WARN D: on disk 1 .* becomes V: \(its data stays\)\. No share, service program, AD DS, SYSVOL, SQL Server, DHCP, WSUS, IIS, DFS Replication, search index, page file, crash dump or VM setting was found on D:; data that other programs keep on D: is not checked: change their paths to V:\.' }).Count | Should -Be 1
         }
     }
 
@@ -3849,7 +3847,7 @@ Describe 'Version 1.3.1: Storage Spaces, keep rows, why-not lines, yes in any ca
             $rows[0].Kind | Should -Be 'volume'; $rows[0].What | Should -Be 'existing volume: gets the new letter, nothing is erased'
             $rows[1].Kind | Should -Be 'asis'; $rows[1].What | Should -Be 'keeps E:, the VMs go to E:\Hyper-V; nothing changes'
             $rows[1].Users | Should -BeExactly ''; $rows[1].Letter | Should -Be 'E'
-            $rows[0].Disk | Should -Match 'RAID5Disk \(Spaces\)'
+            $rows[0].Disk | Should -Match 'RAID5Disk \(.*Spaces\)'
         }
         It 'no Not listed line: the C: line shows only when the list is empty' {
             $null = Get-HVCands
@@ -4066,6 +4064,529 @@ Describe 'Version 1.3.1: Storage Spaces, keep rows, why-not lines, yes in any ca
             [int]@(Invoke-PrepareMove (New-HVCfg -Extra @{ Apply = $true; MigrationNetwork = '10.10.50.0/24' }))[-1] | Should -Be $Code
             Get-HVCallCount 'Set-VMDvdDrive' | Should -Be $(if ($Code -eq 0) { 1 } else { 0 })
             ($global:HVPrompts | Where-Object { $_ -match '^Type yes \(in English; YES, Yes or yes\) to make these changes to the VM' }).Count | Should -Be 1
+        }
+    }
+}
+
+
+# =====================================================================================
+Describe 'Version 1.3.2: a team of two ports (SET), host card and VLANs' {
+    BeforeAll { $script:SavedComputer9 = $env:COMPUTERNAME; $env:COMPUTERNAME = 'HV-TEST' }
+    AfterAll { $env:COMPUTERNAME = $script:SavedComputer9 }
+    BeforeEach {
+        Reset-HV -Kind 'running'
+        $global:HVAnswersPath = Join-Path $TestDrive 'answers-132.json'
+        Install-HVMocks
+        $script:Iso = New-HVIso -Dir $TestDrive
+        # the field case: Port1 carries the host address and driver VLAN 125, Port2 has no address and VLAN 50
+        $script:OneAddr = { Set-HVOneIp; $global:HVWorld.Vlan = @{ Port1 = '125'; Port2 = '50' } }
+        # both ports carry an address: Port2 has its own address on VLAN 50
+        $script:TwoAddr = { $global:HVWorld.Vlan = @{ Port1 = '125'; Port2 = '50' } }
+        $script:Team = @{ Apply = $true; NetAdapterName = @('1', '2') }
+    }
+
+    Context 'Get-AdapterProblem and the order of the rows' {
+        It 'different VLANs and two addresses are not refused' {
+            & $script:TwoAddr
+            Get-AdapterProblem -Names @('Port1', 'Port2') -Plan @(Get-PortPlan) -SwitchName 'S' | Should -BeExactly ''
+        }
+        It 'still refused: nothing, more than 2, an unknown port, a port bound to another switch' {
+            $plan = @(Get-PortPlan)
+            Get-AdapterProblem -Names @() -Plan $plan -SwitchName 'S' | Should -Match 'no port'
+            Get-AdapterProblem -Names @('Port1', 'Port2', 'Port3') -Plan $plan -SwitchName 'S' | Should -Match 'at most 2 ports'
+            Get-AdapterProblem -Names @('Port9') -Plan $plan -SwitchName 'S' | Should -Match 'not a port'
+            $global:HVWorld.Switches = @([pscustomobject]@{ Name = 'Other'; SwitchType = 'External'; NetAdapterInterfaceDescriptions = @('Intel X710 #1') })
+            Get-AdapterProblem -Names @('Port1') -Plan @(Get-PortPlan) -SwitchName 'S' | Should -Match "already used by the virtual switch 'Other'"
+        }
+        It 'the LBFO text names the team, the iDRAC console, Remove-NetLbfoTeam and the SET team of the two ports' {
+            $global:HVWorld.Team = @([pscustomobject]@{ InterfaceDescription = 'Intel X710 #2'; Team = 'Team1' })
+            $t = Get-AdapterProblem -Names @('Port1', 'Port2') -Plan @(Get-PortPlan) -SwitchName 'S'
+            $t | Should -Be "Port2 is in the Windows NIC team 'Team1' (LBFO), which a Hyper-V switch cannot use on Windows Server 2022: from the iDRAC console remove the team (Remove-NetLbfoTeam -Name 'Team1'), give its address back to one of its ports, then run again; the switch makes its own team (SET) of the two ports"
+        }
+        It 'Get-SwitchRows: the address port first, whatever the order chosen' {
+            & $script:OneAddr
+            $plan = @(Get-PortPlan)
+            (Get-SwitchRows -Cfg (New-HVCfg -Extra @{ NetAdapterName = @('Port2', 'Port1') }) -Plan $plan | ForEach-Object Target) | Should -Be @('Port1', 'Port2')
+            $global:HVWorld.IPs = @($global:HVWorld.IPs | Where-Object { [int]$_.InterfaceIndex -ne 5 })
+            $global:HVWorld.IPs = @($global:HVWorld.IPs) + [pscustomobject]@{ IPAddress = '192.168.1.10'; InterfaceIndex = 6 }
+            (Get-SwitchRows -Cfg (New-HVCfg -Extra @{ NetAdapterName = @('Port1', 'Port2') }) -Plan @(Get-PortPlan) | ForEach-Object Target) | Should -Be @('Port2', 'Port1')
+        }
+        It 'Get-SwitchRows: of two address ports the one with the default gateway first, else by number' {
+            $plan = @(Get-PortPlan)
+            $global:HVWorld.Routes = @([pscustomobject]@{ InterfaceIndex = 6; NextHop = '192.168.1.1'; RouteMetric = 10 })
+            (Get-SwitchRows -Cfg (New-HVCfg -Extra @{ NetAdapterName = @('Port1', 'Port2') }) -Plan $plan | ForEach-Object Target) | Should -Be @('Port2', 'Port1')
+            $global:HVWorld.Routes = @([pscustomobject]@{ InterfaceIndex = 5; NextHop = '10.10.50.1'; RouteMetric = 10 }, [pscustomobject]@{ InterfaceIndex = 6; NextHop = '192.168.1.1'; RouteMetric = 10 })
+            (Get-SwitchRows -Cfg (New-HVCfg -Extra @{ NetAdapterName = @('Port2', 'Port1') }) -Plan $plan | ForEach-Object Target) | Should -Be @('Port1', 'Port2')
+        }
+        It 'Get-HostVlan: the VLAN of the address port; else the highest; else 0' {
+            & $script:OneAddr
+            Get-HostVlan -Cfg (New-HVCfg -Extra @{ NetAdapterName = @('Port1', 'Port2') }) -Plan @(Get-PortPlan) | Should -Be 125
+            $global:HVWorld.Vlan = @{ Port1 = '0'; Port2 = '50' }
+            Get-HostVlan -Cfg (New-HVCfg -Extra @{ NetAdapterName = @('Port1', 'Port2') }) -Plan @(Get-PortPlan) | Should -Be 0 -Because 'the address port is first and carries no VLAN'
+            $global:HVWorld.IPs = @()
+            $global:HVWorld.Vlan = @{ Port1 = '20'; Port2 = '30' }
+            Get-HostVlan -Cfg (New-HVCfg -Extra @{ NetAdapterName = @('Port1', 'Port2') }) -Plan @(Get-PortPlan) | Should -Be 30
+            $global:HVWorld.Vlan = @{}
+            Get-HostVlan -Cfg (New-HVCfg -Extra @{ NetAdapterName = @('Port1', 'Port2') }) -Plan @(Get-PortPlan) | Should -Be 0
+        }
+    }
+
+    Context 'Get-TeamWarning' {
+        BeforeEach {
+            $script:R = @(
+                [pscustomobject]@{ Target = 'Port1'; Card = 'Broadcom BCM57414 2x25G PCIe Ethernet NIC'; Status = 'Up'; Speed = '25 Gbps' },
+                [pscustomobject]@{ Target = 'Port2'; Card = 'Broadcom BCM57414 2x25G PCIe Ethernet NIC #2'; Status = 'Up'; Speed = '25 Gbps' })
+        }
+        It 'the same model (a trailing #N is ignored) and the same speed: no warning' {
+            Get-TeamWarning -Rows $script:R | Should -BeExactly ''
+        }
+        It 'fewer than two rows: no warning' {
+            Get-TeamWarning -Rows @($script:R[0]) | Should -BeExactly ''
+            Get-TeamWarning -Rows @() | Should -BeExactly ''
+        }
+        It 'another card model: the warning names both ports' {
+            $script:R[1].Card = 'Intel E810-XXV'
+            $w = Get-TeamWarning -Rows $script:R
+            $w | Should -Match '^the team ports are not the same card model and speed \(Port1: Broadcom BCM57414 2x25G PCIe Ethernet NIC, 25 Gbps; Port2: Intel E810-XXV, 25 Gbps\); Microsoft supports a SET team only on identical ports$'
+        }
+        It 'another speed on Up ports: the warning; a Down port does not count for the speed' {
+            $script:R[1].Speed = '10 Gbps'
+            Get-TeamWarning -Rows $script:R | Should -Match 'not the same card model and speed'
+            $script:R[1].Status = 'Disconnected'
+            Get-TeamWarning -Rows $script:R | Should -BeExactly ''
+        }
+    }
+
+    Context 'the plan notes' {
+        It 'one address: the TODO line carries the notes in order, no second-card note' {
+            & $script:OneAddr
+            $null = Invoke-Setup (New-HVCfg -Extra @{ NetAdapterName = @('1', '2'); IsoPath = $script:Iso })
+            $l = @($global:HVLines | Where-Object { $_ -match '^TODO 5 Switch: create' })
+            $l.Count | Should -Be 1
+            $l[0] | Should -Match "; the two ports make one team \(SET\); the host's VLAN 125 moves from the driver of Port1 to its virtual card; the driver VLAN of Port2 \(50\) goes to 0 \(the VM card carries VLAN \d+\); then the host's address and gateway must answer$"
+            $l[0] | Should -Not -Match 'own host card'
+        }
+        It 'two addresses: the second address moves to its own host card with its VLAN' {
+            & $script:TwoAddr
+            $null = Invoke-Setup (New-HVCfg -Extra @{ NetAdapterName = @('1', '2'); IsoPath = $script:Iso })
+            $l = @($global:HVLines | Where-Object { $_ -match '^TODO 5 Switch: create' })
+            $l[0] | Should -Match "the address of Port2 \(192.168.1.10\) moves to its own host card 'vEthernet \(Port2\)' with VLAN 50; then the host's address and gateway must answer"
+        }
+        It 'a team of different cards: a WARN after the TODO line' {
+            $W = $global:HVWorld
+            $W.Adapters[1].InterfaceDescription = 'Other Vendor 25G'
+            $W.HwInfo[1].InterfaceDescription = 'Other Vendor 25G'
+            $null = Invoke-Setup (New-HVCfg -Extra @{ NetAdapterName = @('1', '2'); IsoPath = $script:Iso })
+            $c = @($global:HVLines)
+            $i = [array]::FindIndex($c, [Predicate[object]] { param($x) "$x" -match '^TODO 5 Switch: create' })
+            $c[$i + 1] | Should -Match '^WARN 5 Switch: the team ports are not the same card model and speed'
+        }
+        It 'before Hyper-V runs: the INFO line and then the WARN' {
+            Reset-HV -Kind 'blank'; Install-HVMocks
+            $W = $global:HVWorld
+            $W.Adapters[1].InterfaceDescription = 'Other Vendor 25G'
+            $W.HwInfo[1].InterfaceDescription = 'Other Vendor 25G'
+            $null = Invoke-Setup (New-HVCfg -Extra @{ NetAdapterName = @('1', '2'); IsoPath = $script:Iso })
+            $c = @($global:HVLines)
+            $i = [array]::FindIndex($c, [Predicate[object]] { param($x) "$x" -match "^INFO 5 Switch: 'ExtSwitch' on" })
+            $i | Should -BeGreaterThan -1
+            $c[$i + 1] | Should -Match '^WARN 5 Switch: the team ports are not the same card model'
+        }
+    }
+
+    Context 'New-NodeSwitch: a team with one address' {
+        It 'the address port first, EnableEmbeddedTeaming, the host VLAN on the host card, both drivers cleared, INFO says so' {
+            & $script:OneAddr
+            $c = New-HVCfg -Extra (@{ IsoPath = $script:Iso; VMVlanId = 0 } + $script:Team)
+            [int]@(Invoke-Setup $c)[-1] | Should -Be 0
+            Should -Invoke New-VMSwitch -Times 1 -Exactly -ParameterFilter { $NetAdapterName[0] -eq 'Port1' -and $NetAdapterName[1] -eq 'Port2' -and $EnableEmbeddedTeaming -eq $true -and $AllowManagementOS -eq $true }
+            Should -Invoke Set-VMNetworkAdapterVlan -Times 1 -Exactly -ParameterFilter { $ManagementOS -and $VMNetworkAdapterName -eq 'ExtSwitch' -and $VlanId -eq 125 }
+            Should -Invoke Set-NetAdapterAdvancedProperty -Times 1 -Exactly -ParameterFilter { $Name -eq 'Port1' -and $RegistryValue -eq 0 }
+            Should -Invoke Set-NetAdapterAdvancedProperty -Times 1 -Exactly -ParameterFilter { $Name -eq 'Port2' -and $RegistryValue -eq 0 }
+            Get-HVCallCount 'Add-VMNetworkAdapter' | Should -Be 0
+            ($global:HVLines | Where-Object { $_ -eq "INFO The driver VLAN is 0 now on Port1 (was 125), Port2 (was 50); the switch carries the VLANs: VLAN 125 on the host's virtual card on 'ExtSwitch'." }).Count | Should -Be 1
+        }
+        It 'chosen in the other order, the address port is still first' {
+            & $script:OneAddr
+            $null = Invoke-Setup (New-HVCfg -Extra @{ Apply = $true; IsoPath = $script:Iso; NetAdapterName = @('2', '1') })
+            Should -Invoke New-VMSwitch -Times 1 -Exactly -ParameterFilter { $NetAdapterName[0] -eq 'Port1' }
+        }
+        It 'the wait is for the main address only' {
+            & $script:OneAddr
+            Mock Wait-HostNetwork { $global:HVWaitIps = @($Ips); '' }
+            $null = Invoke-Setup (New-HVCfg -Extra (@{ IsoPath = $script:Iso } + $script:Team))
+            @($global:HVWaitIps) | Should -Be @('10.10.50.5')
+        }
+        It 'Complete-SwitchVlan: Vlan 0 still clears driver VLANs; nothing is printed when nothing was cleared; no host card says the VMs only' {
+            $global:HVWorld.Vlan = @{ Port1 = '125'; Port2 = '0' }
+            $rows = @(Get-PortPlan)
+            $cfg = New-HVCfg
+            Complete-SwitchVlan -Cfg $cfg -Rows $rows -Vlan 0 -HostCard $false
+            Should -Invoke Set-NetAdapterAdvancedProperty -Times 1 -Exactly -ParameterFilter { $Name -eq 'Port1' -and $RegistryValue -eq 0 }
+            Get-HVCallCount 'Set-VMNetworkAdapterVlan' | Should -Be 0
+            ($global:HVLines | Where-Object { $_ -eq "INFO The driver VLAN is 0 now on Port1 (was 125); the switch carries the VLANs: the VMs only (no host card on this switch)." }).Count | Should -Be 1
+            $global:HVLines.Clear()
+            Complete-SwitchVlan -Cfg $cfg -Rows $rows -Vlan 125 -HostCard $true
+            ($global:HVLines | Where-Object { $_ -match '^INFO The driver VLAN' }).Count | Should -Be 0
+            Should -Invoke Set-VMNetworkAdapterVlan -Times 1 -Exactly -ParameterFilter { $ManagementOS -and $VlanId -eq 125 }
+        }
+        It 'Undo-NodeSwitch has no -Vlan parameter' {
+            (Get-Command Undo-NodeSwitch).Parameters.ContainsKey('Vlan') | Should -BeFalse
+        }
+    }
+
+    Context 'New-NodeSwitch: a team with two addresses (a second host card)' {
+        It 'Add-VMNetworkAdapter, its VLAN, the saved address restored on the card index, INFO' {
+            & $script:TwoAddr
+            [int]@(Invoke-Setup (New-HVCfg -Extra (@{ IsoPath = $script:Iso } + $script:Team)))[-1] | Should -Be 0
+            Should -Invoke Add-VMNetworkAdapter -Times 1 -Exactly -ParameterFilter { $ManagementOS -and $Name -eq 'Port2' -and $SwitchName -eq 'ExtSwitch' }
+            Should -Invoke Set-VMNetworkAdapterVlan -Times 1 -Exactly -ParameterFilter { $ManagementOS -and $VMNetworkAdapterName -eq 'Port2' -and $VlanId -eq 50 }
+            Should -Invoke New-NetIPAddress -Times 1 -Exactly -ParameterFilter { $IPAddress -eq '192.168.1.10' -and $InterfaceIndex -ge 60 }
+            Should -Invoke Set-DnsClientServerAddress -Times 1 -ParameterFilter { $InterfaceIndex -ge 60 }
+            ($global:HVLines | Where-Object { $_ -eq "INFO The address of Port2 (192.168.1.10) is on its own host card 'vEthernet (Port2)' on 'ExtSwitch' now." }).Count | Should -Be 1
+            $c = @($global:HVCalls)
+            [array]::IndexOf($c, 'Add-VMNetworkAdapter') | Should -BeGreaterThan ([array]::IndexOf($c, 'New-VMSwitch'))
+        }
+        It 'no VLAN on the second port: no VLAN call for its card' {
+            $global:HVWorld.Vlan = @{ Port1 = '125' }
+            $null = Invoke-Setup (New-HVCfg -Extra (@{ IsoPath = $script:Iso } + $script:Team))
+            Should -Invoke Set-VMNetworkAdapterVlan -Times 0 -ParameterFilter { $VMNetworkAdapterName -eq 'Port2' }
+        }
+        It 'a DHCP second port: the card asks for its own lease, no address is written' {
+            & $script:TwoAddr
+            $global:HVWorld.Dhcp = 'Enabled'
+            $null = Invoke-Setup (New-HVCfg -Extra (@{ IsoPath = $script:Iso } + $script:Team))
+            ($global:HVLines | Where-Object { $_ -match "^INFO The address of Port2 \(DHCP \(the new card asks for its own lease\)\) is on its own host card" }).Count | Should -Be 1
+            Get-HVCallCount 'New-NetIPAddress' | Should -Be 0
+            Get-HVCallCount 'Set-NetIPInterface' | Should -BeGreaterThan 0
+        }
+        It 'the second card never appears: 12 sleeps, a throw naming it, the switch is undone (exit 3)' {
+            & $script:TwoAddr
+            $W = $global:HVWorld
+            $W.NoExtraCard = $true; $W.MoveAllIp = $true
+            [int]@(Invoke-Setup (New-HVCfg -Extra (@{ IsoPath = $script:Iso } + $script:Team)))[-1] | Should -Be 3
+            Get-HVCallCount 'Start-Sleep:5' | Should -Be 12
+            Should -Invoke Remove-VMSwitch -Times 1 -Exactly -ParameterFilter { $Name -eq 'ExtSwitch' }
+            ($global:HVLines | Where-Object { $_ -match "the host card 'vEthernet \(Port2\)' for the address of Port2 did not appear" }).Count | Should -Be 1
+        }
+        It 'the undo gives each port its own VLAN back and both addresses back, and the hint names both VLANs' {
+            & $script:TwoAddr
+            $W = $global:HVWorld
+            $W.NoExtraCard = $true; $W.MoveAllIp = $true
+            $null = Invoke-Setup (New-HVCfg -Extra (@{ IsoPath = $script:Iso } + $script:Team))
+            Should -Invoke Set-NetAdapterAdvancedProperty -Times 1 -Exactly -ParameterFilter { $Name -eq 'Port1' -and $RegistryValue -eq 125 }
+            Should -Invoke Set-NetAdapterAdvancedProperty -Times 1 -Exactly -ParameterFilter { $Name -eq 'Port2' -and $RegistryValue -eq 50 }
+            $W.Vlan['Port1'] | Should -Be '125'; $W.Vlan['Port2'] | Should -Be '50'
+            Should -Invoke New-NetIPAddress -Times 1 -Exactly -ParameterFilter { $IPAddress -eq '10.10.50.5' -and $InterfaceIndex -eq 5 }
+            Should -Invoke New-NetIPAddress -Times 1 -Exactly -ParameterFilter { $IPAddress -eq '192.168.1.10' -and $InterfaceIndex -eq 6 }
+            ($global:HVLines | Where-Object { $_ -match "host's address restored on its port\. Check that the physical switch ports carry VLAN 50 and 125 tagged \(trunk\), then run again\." }).Count | Should -Be 1
+        }
+        It 'one VLAN only: the hint names that one' {
+            $global:HVWorld.Vlan = @{ Port1 = '125' }
+            $W = $global:HVWorld; $W.NoIpBack = $true; $W.MoveIp = $true
+            [int]@(Invoke-Setup (New-HVCfg -Extra @{ IsoPath = $script:Iso; Apply = $true }))[-1] | Should -Be 3
+            ($global:HVLines | Where-Object { $_ -match 'carry VLAN 125 tagged \(trunk\)' }).Count | Should -Be 1
+        }
+    }
+
+    Context 'finishing the VLAN move still works with the new Complete-SwitchVlan' {
+        It 'a switch with a host card and drivers still on VLAN 125: the card VLAN, then the drivers cleared' {
+            Add-HVEndState -W $global:HVWorld
+            $W = $global:HVWorld
+            $W.Vlan = @{ Port1 = '125' }
+            $W.HostCards = @([pscustomobject]@{ Name = 'ExtSwitch' })
+            $W.VirtAdapters = @((New-HVNic -Name 'vEthernet (ExtSwitch)' -Index 99 -Desc 'Hyper-V Virtual Ethernet Adapter' -Mac '00-15-5D-00-00-99' -Pnp 'ROOT\VMS_MP'))
+            $W.IPs = @($W.IPs) + [pscustomobject]@{ IPAddress = '10.10.50.5'; InterfaceIndex = 99 }
+            [int]@(Invoke-Setup (New-HVCfg -Extra @{ Apply = $true; MigrationNetwork = '10.10.50.0/24' }))[-1] | Should -Be 0
+            Should -Invoke Set-VMNetworkAdapterVlan -Times 1 -Exactly -ParameterFilter { $ManagementOS -and $VMNetworkAdapterName -eq 'ExtSwitch' -and $VlanId -eq 125 }
+            Should -Invoke Set-NetAdapterAdvancedProperty -Times 1 -Exactly -ParameterFilter { $Name -eq 'Port1' -and $RegistryValue -eq 0 }
+        }
+    }
+}
+
+
+# =====================================================================================
+Describe 'Version 1.3.2: final review fixes' {
+    BeforeAll { $script:SavedComputer10 = $env:COMPUTERNAME; $env:COMPUTERNAME = 'HV-TEST' }
+    AfterAll { $env:COMPUTERNAME = $script:SavedComputer10 }
+    BeforeEach {
+        Reset-HV -Kind 'running'
+        $global:HVAnswersPath = Join-Path $TestDrive 'answers-132b.json'
+        Install-HVMocks
+        $script:Iso = New-HVIso -Dir $TestDrive
+    }
+
+    Context 'Test-RemoteSession (the real function)' {
+        BeforeEach {
+            $text = Get-Content -LiteralPath $script:ScriptPath -Raw
+            $m = [regex]::Match($text, '(?s)function Test-RemoteSession \{.*?\r?\n\}\r?\n')
+            . ([scriptblock]::Create($m.Value.Replace('function Test-RemoteSession', 'function Test-RemoteSessionReal')))
+            $script:TsPath = 'HKLM:\SYSTEM\CurrentControlSet\Control\Terminal Server'
+            $script:Me = [System.Diagnostics.Process]::GetCurrentProcess().SessionId
+            $script:OldSn = $env:SESSIONNAME
+        }
+        AfterEach { $env:SESSIONNAME = $script:OldSn }
+        It 'PSSenderInfo means remote' {
+            $PSSenderInfo = 'x'
+            Test-RemoteSessionReal | Should -BeTrue
+        }
+        It 'the glass session id equal to this process session: not remote, whatever SESSIONNAME says' {
+            $global:HVWorld.Reg = @{ $script:TsPath = [pscustomobject]@{ GlassSessionId = $script:Me } }
+            $env:SESSIONNAME = 'RDP-Tcp#3'
+            Test-RemoteSessionReal | Should -BeFalse
+        }
+        It 'a glass session id that differs from this process session: remote, even if SESSIONNAME is Console' {
+            $global:HVWorld.Reg = @{ $script:TsPath = [pscustomobject]@{ GlassSessionId = ($script:Me + 1) } }
+            $env:SESSIONNAME = 'Console'
+            Test-RemoteSessionReal | Should -BeTrue
+        }
+        It 'no value, an error or a value that is not an integer: SESSIONNAME decides' {
+            $env:SESSIONNAME = 'RDP-Tcp#3'
+            Test-RemoteSessionReal | Should -BeTrue
+            $env:SESSIONNAME = 'Console'
+            Test-RemoteSessionReal | Should -BeFalse
+            $global:HVWorld.Reg = @{ $script:TsPath = [pscustomobject]@{ GlassSessionId = 'abc' } }
+            $env:SESSIONNAME = 'RDP-Tcp#1'
+            Test-RemoteSessionReal | Should -BeTrue
+            Mock Get-ItemProperty { throw 'no such value' }
+            $env:SESSIONNAME = 'Console'
+            Test-RemoteSessionReal | Should -BeFalse
+            $env:SESSIONNAME = 'RDP-Tcp#2'
+            Test-RemoteSessionReal | Should -BeTrue
+        }
+    }
+
+    Context 'disk text and the CONFIRM texts' {
+        It 'the Disk text is disk N name (size, bus[, serial X]) and ", with Windows" for the disk of C:' {
+            $W = $global:HVWorld
+            $W.Disks[1].SerialNumber = 'SN1'
+            $W.Disks[1].PartitionStyle = 'GPT'; $W.DiskParts[1] = @()
+            Add-HVPart -W $W -Disk 1 -Num 2 -Letter 'E' | Out-Null
+            Add-HVPart -W $W -Disk 0 -Num 3 -Letter 'D' | Out-Null
+            $rows = Get-HVCands
+            (@($rows | Where-Object Key -eq 'E:')[0]).Disk | Should -Be 'disk 1 DELL VD1 (7.00 TB, RAID, serial SN1)'
+            (@($rows | Where-Object Key -eq 'D:')[0]).Disk | Should -Be 'disk 0 DELL VD0 (480 GB, RAID), with Windows'
+        }
+        It 'the CONFIRM RAW WARN carries the disk text (serial inside), and the volume WARN starts with the key and the disk text' {
+            $global:HVWorld.Disks[1].SerialNumber = 'SN9'
+            $null = Invoke-Setup (New-HVCfg -Extra @{ Apply = $true; IsoPath = $script:Iso; DataTarget = 'Disk1' })
+            ($global:HVLines | Where-Object { $_ -eq 'WARN The RAW disk 1 DELL VD1 (7.00 TB, RAID, serial SN9) is ERASED and set up as V:. RAW means Windows reads no partitions on it: make sure no other system uses it.' }).Count | Should -Be 1
+            Reset-HV; Install-HVMocks
+            Set-HVStorage 'volume'
+            $null = Invoke-Setup (New-HVCfg -Extra @{ Apply = $true; IsoPath = $script:Iso; DataTarget = 'D:' })
+            ($global:HVLines | Where-Object { $_ -match '^WARN D: on disk 1 DELL VD1 \(7.00 TB, RAID\) becomes V: \(its data stays\)\.' }).Count | Should -Be 1
+        }
+        It 'the C: line on a disk that is not GPT says it is an MBR disk and asks for a second virtual disk' {
+            $W = $global:HVWorld
+            $W.Disks = @((New-HVDisk -Number 0 -Boot $true -System $true -Style 'MBR' -Size 447GB))
+            $W.DiskParts = @{}; $W.Volumes = @{}
+            Add-HVPart -W $W -Disk 0 -Num 4 -Letter 'C' -Size 445GB -Boot $true | Out-Null
+            @(Get-HVCands).Count | Should -Be 0
+            $script:StorageWhyNot[0].OnlyWhenEmpty | Should -BeTrue
+            $script:StorageWhyNot[0].Text | Should -Match 'it holds C:, and C: itself is never used for the VMs; it is an MBR disk, whose free space is not used\. Make a second virtual disk in the PERC \(iDRAC: Storage > Virtual Disks\), then run again\.$'
+        }
+        It 'the NoPlaceText is the shorter text that points to the Not listed lines' {
+            $script:NoPlaceText | Should -Be 'No place for the VMs: no NTFS or ReFS volume, free space or empty disk of 100 GB or more qualifies (the "Not listed" lines above say why for each big disk, and what to do). Make a place (iDRAC: Storage > Virtual Disks, or Disk Management), then run again.'
+        }
+    }
+
+    Context 'Stop on errors of the Storage and firewall cmdlets' {
+        It 'Initialize-Disk, New-Partition, Enable-NetFirewallRule and New-NetFirewallRule are called with -ErrorAction Stop (source check)' {
+            $text = Get-Content -LiteralPath $script:ScriptPath -Raw
+            $init = [regex]::Match($text, '(?s)function Initialize-DataDisk \{.*?\r?\n\}\r?\n').Value
+            $init | Should -Match 'Initialize-Disk -Number \$n -PartitionStyle GPT -ErrorAction Stop'
+            $init | Should -Match 'New-Partition -DiskNumber \$n -UseMaximumSize -DriveLetter \$Cfg\.DriveLetter -ErrorAction Stop'
+            $fw = [regex]::Match($text, '(?s)function Add-FirewallRules \{.*?\r?\n\}\r?\n').Value
+            $fw | Should -Match 'Enable-NetFirewallRule -Name \$rule\.Name -ErrorAction Stop'
+            $fw | Should -Match '-Action Allow -Profile Domain, Private -ErrorAction Stop'
+        }
+        It 'a failing Initialize-Disk stops step 1: exit 3, no firewall step' {
+            Mock Initialize-Disk { Add-HVCall 'Initialize-Disk'; throw 'cannot initialise' }
+            [int]@(Invoke-Setup (New-HVCfg -Extra @{ Apply = $true; IsoPath = $script:Iso }))[-1] | Should -Be 3
+            Get-HVCallCount 'New-NetFirewallRule' | Should -Be 0
+            ($global:HVLines | Where-Object { $_ -match '^FAIL Step 1 Storage failed: cannot initialise' }).Count | Should -Be 1
+        }
+        It 'a failing New-NetFirewallRule stops step 2: exit 3' {
+            Mock New-NetFirewallRule { Add-HVCall 'New-NetFirewallRule'; throw 'rule refused' }
+            [int]@(Invoke-Setup (New-HVCfg -Extra @{ Apply = $true; IsoPath = $script:Iso }))[-1] | Should -Be 3
+            ($global:HVLines | Where-Object { $_ -match '^FAIL Step 2 Firewall failed: rule refused' }).Count | Should -Be 1
+            Get-HVCallCount 'Set-VMHost' | Should -Be 0
+        }
+    }
+
+    Context 'Test-IsoFile and the settings file' {
+        It 'a path with <What> is refused with the character message' -ForEach @(
+            @{ What = 'a quote'; P = 'D:\ISO\a"b.iso' }, @{ What = '<'; P = 'D:\ISO\a<b.iso' }, @{ What = '>'; P = 'D:\ISO\a>b.iso' }
+            @{ What = '|'; P = 'D:\ISO\a|b.iso' }, @{ What = 'a tab'; P = ("D:\ISO\a" + [char]9 + "b.iso") }
+        ) {
+            Test-IsoFile $P | Should -Be 'the path holds a character that a Windows path cannot have (" < > | or a tab)'
+        }
+        It 'a normal path still gets the other messages; a real ISO is ok' {
+            Test-IsoFile '' | Should -Be 'no path was given'
+            Test-IsoFile 'D:\x\y.txt' | Should -Match 'does not end in .iso'
+            Test-IsoFile $script:Iso | Should -BeExactly ''
+        }
+        It 'Read-ConfigFile keeps an empty MigrationNetwork as the value empty (given), and still skips other empty strings' {
+            $p = Join-Path $TestDrive 'mn.json'; '{ "MigrationNetwork": "", "SwitchName": "", "VMName": "VMX" }' | Set-Content $p
+            $r = Read-ConfigFile -Path $p
+            $r.Values.Contains('MigrationNetwork') | Should -BeTrue
+            $r.Values['MigrationNetwork'] | Should -BeExactly ''
+            $r.Values.Contains('SwitchName') | Should -BeFalse
+            $c = (Resolve-Config -Bound @{ ConfigFile = $p }).Cfg
+            $c.Given | Should -Contain 'MigrationNetwork'
+            $c.MigrationNetwork | Should -BeExactly ''
+        }
+        It 'the target check reason ends with the keep hint' {
+            (Test-SettingValue -Spec (Get-SettingSpec 'DataTarget') -Value 'keep E:').Reason | Should -Match "; for a 'keep X:' line leave DataTarget empty and set DriveLetter to X$"
+        }
+    }
+
+    Context 'Resolve-Config: DiskNumber, FromSaved, Test-GivenFixed' {
+        It 'DiskNumber on the command line without DataTarget clears the file DataTarget and DataTargetId' {
+            $p = Join-Path $TestDrive 'dn.json'; '{ "DataTarget": "Disk1", "DataTargetId": "raw:X" }' | Set-Content $p
+            $c = (Resolve-Config -Bound @{ ConfigFile = $p; DiskNumber = 1 }).Cfg
+            $c.DataTarget | Should -BeExactly ''; $c.DataTargetId | Should -BeExactly ''
+            $c2 = (Resolve-Config -Bound @{ ConfigFile = $p; DiskNumber = 1; DataTarget = 'Disk2' }).Cfg
+            $c2.DataTarget | Should -Be 'Disk2'; $c2.DataTargetId | Should -BeExactly ''
+            $c3 = (Resolve-Config -Bound @{ ConfigFile = $p }).Cfg
+            $c3.DataTarget | Should -Be 'Disk1'; $c3.DataTargetId | Should -Be 'raw:X'
+        }
+        It 'FromSaved holds the keys read from the saved answers that are not on the command line; it is empty for -ConfigFile' {
+            $global:HVAnswersPath = Join-Path $TestDrive 'fs.json'
+            '{ "_computer": "HV-TEST", "SwitchName": "Saved", "CpuCount": 6 }' | Set-Content -LiteralPath $global:HVAnswersPath
+            $c = (Resolve-Config -Bound @{ CheckReady = [switch]$true; CpuCount = 2 }).Cfg
+            @($c.FromSaved) | Should -Be @('SwitchName')
+            $f = Join-Path $TestDrive 'fs2.json'; '{ "SwitchName": "File" }' | Set-Content $f
+            @((Resolve-Config -Bound @{ ConfigFile = $f }).Cfg.FromSaved).Count | Should -Be 0
+            @((Resolve-Config -Bound @{}).Cfg.FromSaved).Count | Should -BeGreaterThan 0
+        }
+        It 'Test-GivenFixed: given and not from the saved answers' {
+            $c = [pscustomobject]@{ Given = @('A', 'B'); FromSaved = @('A') }
+            Test-GivenFixed $c 'A' | Should -BeFalse
+            Test-GivenFixed $c 'B' | Should -BeTrue
+            Test-GivenFixed $c 'C' | Should -BeFalse
+            Test-GivenFixed ([pscustomobject]@{ Given = @('A') }) 'A' | Should -BeTrue
+        }
+    }
+
+    Context 'the wizard asks a refused saved value again' {
+        BeforeEach {
+            Reset-HV -Kind 'ended'
+            $W = $global:HVWorld
+            $W.VM = $null; $W.Cpus = 8; $W.Ram = [int64]64GB
+            $script:Base = [ordered]@{ Apply = $true; MigrationNetwork = ''; MaxMigrations = 2; SwitchName = 'ExtSwitch'; NetAdapterName = @('Port1'); VMName = 'VM01'
+                CpuCount = 4; MemoryGB = 8; DiskGB = 127; GuestOS = 'Windows'; VMVlanId = 0; TargetVersion = '10.0'; IsoPath = $script:Iso; DriveLetter = 'V' }
+            $script:MkCfg = {
+                param($Over, [string[]]$Saved)
+                $v = [ordered]@{}; foreach ($k in $script:Base.Keys) { $v[$k] = $script:Base[$k] }
+                foreach ($k in $Over.Keys) { $v[$k] = $Over[$k] }
+                $c = New-NodeConfig -Values $v; $c.Source = 'saved answers x'
+                $c | Add-Member -NotePropertyName FromSaved -NotePropertyValue @($Saved) -Force
+                return $c
+            }
+            $script:Prot = { Get-ProtectedDisks -Disks @(Get-Disk) }
+        }
+        It 'CpuCount from the saved answers is too high: asked again (WARN), then accepted' {
+            $c = & $script:MkCfg @{ CpuCount = 99 } @('CpuCount')
+            Set-HVAnswers @('4')
+            Invoke-Wizard -Cfg $c -Protected (& $script:Prot) -Running $true -Ports @(Get-PortPlan) | Should -Be 0
+            $c.CpuCount | Should -Be 4
+            ($global:HVLines | Where-Object { $_ -match '^WARN This host has 8 logical processors' }).Count | Should -Be 1
+        }
+        It 'CpuCount from the command line (not saved) and too high: exit code 1, no question' {
+            $c = & $script:MkCfg @{ CpuCount = 99 } @()
+            Invoke-Wizard -Cfg $c -Protected (& $script:Prot) -Running $true -Ports @(Get-PortPlan) | Should -Be 1
+            Get-HVCallCount 'Read-Answer' | Should -Be 0
+        }
+        It 'MemoryGB from the saved answers is too high: asked again' {
+            $c = & $script:MkCfg @{ MemoryGB = 64 } @('MemoryGB')
+            Set-HVAnswers @('8')
+            Invoke-Wizard -Cfg $c -Protected (& $script:Prot) -Running $true -Ports @(Get-PortPlan) | Should -Be 0
+            $c.MemoryGB | Should -Be 8
+        }
+        It 'TargetVersion from the saved answers is above what the host makes: asked again' {
+            $c = & $script:MkCfg @{ TargetVersion = '12.0' } @('TargetVersion')
+            $global:HVWorld.Versions = @('8.0', '9.0', '10.0')
+            Set-HVAnswers @('10.0')
+            Invoke-Wizard -Cfg $c -Protected (& $script:Prot) -Running $true -Ports @(Get-PortPlan) | Should -Be 0
+            $c.TargetVersion | Should -Be '10.0'
+        }
+        It 'a saved value that is refused three times in a row ends with 1' {
+            $c = & $script:MkCfg @{ CpuCount = 99 } @('CpuCount')
+            Set-HVAnswers @('50', '60', '70')
+            Invoke-Wizard -Cfg $c -Protected (& $script:Prot) -Running $true -Ports @(Get-PortPlan) | Should -Be 1
+        }
+        It 'a saved DriveLetter in conflict is asked again' {
+            $global:HVWorld.Volumes['W'] = [pscustomobject]@{ DriveType = 'CD-ROM'; Size = 0; SizeRemaining = 0; FileSystem = 'UDF'; FileSystemLabel = 'DVD' }
+            $global:HVWorld.Volumes.Remove('V'); $global:HVWorld.LetterDisk.Remove('V')
+            $c = & $script:MkCfg @{ DriveLetter = 'W' } @('DriveLetter')
+            $c.DataTarget = ''
+            Enable-HVMarking @('1', 'Enter') -NoStorage
+            $global:HVKeys.Clear(); Set-HVKeys @('1', 'Enter')
+            Set-HVAnswers @('V', '')
+            $null = Invoke-Wizard -Cfg $c -Protected (& $script:Prot) -Running $true -Ports @(Get-PortPlan)
+            $c.DriveLetter | Should -Be 'V'
+            ($global:HVLines | Where-Object { $_ -match 'CD-ROM drive' }).Count | Should -BeGreaterThan 0
+        }
+        It 'saved ports that are refused are marked again; the same ports from the command line give 1' {
+            $global:HVWorld.Switches = @()
+            $c = & $script:MkCfg @{ NetAdapterName = @('Port9') } @('NetAdapterName')
+            Enable-HVMarking @('1', 'Enter') -NoStorage
+            Invoke-Wizard -Cfg $c -Protected (& $script:Prot) -Running $true -Ports @(Get-PortPlan) | Should -Be 0
+            @($c.NetAdapterName) | Should -Be @('Port1')
+            Reset-HV -Kind 'ended'; Install-HVMocks; $global:HVWorld.VM = $null; $global:HVWorld.Switches = @()
+            $c2 = & $script:MkCfg @{ NetAdapterName = @('Port9') } @()
+            Invoke-Wizard -Cfg $c2 -Protected (& $script:Prot) -Running $true -Ports @(Get-PortPlan) | Should -Be 1
+        }
+    }
+
+    Context 'Write-NextSteps, ready-volume WARN, settings file on the volume that changes letter' {
+        It 'Write-NextSteps: lines 2 and 3 end with -ConfigFile X when the source is a file; not otherwise' {
+            Write-NextSteps ([pscustomobject]@{ VMName = 'VM01'; Source = 'file C:\cfg\n.json' })
+            ($global:HVLines | Where-Object { $_ -eq 'INFO 2. Then remove the ISO:               .\Setup-HyperVNode.ps1 -PrepareMove -Apply -ConfigFile C:\cfg\n.json' }).Count | Should -Be 1
+            ($global:HVLines | Where-Object { $_ -eq 'INFO 3. Check:                             .\Setup-HyperVNode.ps1 -CheckReady -ConfigFile C:\cfg\n.json' }).Count | Should -Be 1
+            $global:HVLines.Clear()
+            Write-NextSteps ([pscustomobject]@{ VMName = 'VM01'; Source = 'questions' })
+            ($global:HVLines | Where-Object { $_ -match 'ConfigFile' }).Count | Should -Be 0
+        }
+        It 'a ready volume with less free space than DiskGB + 20 GB and no VM yet: WARN; with a VM, or enough space: none' {
+            Add-HVEndState -W $global:HVWorld
+            $W = $global:HVWorld
+            $W.VM = $null
+            $W.Volumes['V'] | Add-Member -NotePropertyName SizeRemaining -NotePropertyValue ([int64]100GB) -Force
+            $null = Invoke-Setup (New-HVCfg -Extra @{ MigrationNetwork = '10.10.50.0/24'; IsoPath = $script:Iso })
+            ($global:HVLines | Where-Object { $_ -match '^WARN 1 Storage: only .* free on V:; the VM disk can grow to 127 GB' }).Count | Should -Be 1
+            $global:HVLines.Clear()
+            $W.Volumes['V'].SizeRemaining = [int64]400GB
+            $null = Invoke-Setup (New-HVCfg -Extra @{ MigrationNetwork = '10.10.50.0/24'; IsoPath = $script:Iso })
+            ($global:HVLines | Where-Object { $_ -match '^WARN 1 Storage: only' }).Count | Should -Be 0
+            $global:HVLines.Clear()
+            $W.Volumes['V'].SizeRemaining = [int64]100GB
+            Add-HVReadyVM -W $W
+            $null = Invoke-Setup (New-HVCfg -Extra @{ MigrationNetwork = '10.10.50.0/24' })
+            ($global:HVLines | Where-Object { $_ -match '^WARN 1 Storage: only' }).Count | Should -Be 0
+        }
+        It 'a settings file on the volume that becomes V: gives a WARN with the new path (not asked); another letter gives none' {
+            Set-HVStorage 'volume'
+            Mock Resolve-Path { [pscustomobject]@{ ProviderPath = 'D:\cfg\x.json' } }
+            $c = New-HVCfg -Extra @{ DataTarget = 'D:'; IsoPath = $script:Iso; ConfigFile = 'D:\cfg\x.json' }
+            $c.Source = 'file D:\cfg\x.json'
+            $null = Invoke-Setup $c
+            ($global:HVLines | Where-Object { $_ -eq 'WARN 1 Storage: the settings file D:\cfg\x.json is on D:, which becomes V:: run the next run with -ConfigFile V:\cfg\x.json' }).Count | Should -Be 1
+            $global:HVLines.Clear()
+            Mock Resolve-Path { [pscustomobject]@{ ProviderPath = 'E:\cfg\x.json' } }
+            $c2 = New-HVCfg -Extra @{ DataTarget = 'D:'; IsoPath = $script:Iso; ConfigFile = 'E:\cfg\x.json' }
+            $null = Invoke-Setup $c2
+            ($global:HVLines | Where-Object { $_ -match 'the settings file' }).Count | Should -Be 0
+        }
+    }
+
+    Context 'help' {
+        It 'the comment help still has DataTarget and the new STORAGE and team words' {
+            $help = [System.Management.Automation.Language.Parser]::ParseFile($script:ScriptPath, [ref]$null, [ref]$null).GetHelpContent()
+            $help.Parameters.Keys | Should -Contain 'DATATARGET'
+            $help.Description | Should -Match 'keep'
+            $help.Description | Should -Match 'SET'
         }
     }
 }
