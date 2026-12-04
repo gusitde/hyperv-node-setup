@@ -37,3 +37,12 @@ the release notes.
 
 Run it from the iDRAC console or at the server: creating the switch moves the server's own network, and that step is refused over RDP or PowerShell remoting.
 Not yet run on real hardware; the first real run should be a dry run.
+
+## Tests and sources
+
+| Folder | What it is |
+|---|---|
+| `tests/` | Pester tests of the script (436), with every Windows cmdlet stubbed, so they run anywhere PowerShell 7 runs |
+| `source/` | `GUIDE.md`, the source of `GUIDE.html`, and `build-html.py`, which builds it (`python3 source/build-html.py`) |
+
+Run the tests: `pwsh -NoProfile -Command "Invoke-Pester -Path ./tests -Output Detailed"` (Pester 5 or later).
