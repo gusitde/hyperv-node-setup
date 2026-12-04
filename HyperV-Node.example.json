@@ -1,10 +1,12 @@
 {
-  "_note": "Settings for Setup-HyperVNode.ps1 (way 2). Copy this file, fill it in, run: .\\Setup-HyperVNode.ps1 -Apply -ConfigFile .\\HyperV-Node.json . Every \\ in a path is written \\\\ in JSON. An empty value takes the default. Keys starting with _ are notes.",
-  "_required": "SwitchName, NetAdapterName and IsoPath have no default.",
-  "_DiskNumber": "-1 = the script picks the empty PERC virtual disk itself. Save this file as UTF-8.",
+  "_note": "Settings for Setup-HyperVNode.ps1 (way 2). Copy this file, fill it in, run: .\\Setup-HyperVNode.ps1 -Apply -ConfigFile .\\HyperV-Node.json . Every \\ in a path is written \\\\ in JSON. An empty value takes the default. Keys starting with _ are notes. Save this file as UTF-8.",
+  "_required": "SwitchName, NetAdapterName and IsoPath have no default, and a place for the VMs is needed (DataTarget, or one empty PERC virtual disk).",
+  "_DataTarget": "Where the VMs go: the key of the place in the STORAGE list of a dry run, e.g. \"D:\", \"Disk0Free\", \"Disk2\" or \"Disk1Part3\". Empty: the one empty PERC virtual disk is taken by itself (DiskNumber -1). For a volume listed as in use, leave DataTarget empty and set DriveLetter to its letter.",
+  "_DiskNumber": "-1 = no disk number: the place comes from DataTarget, or the one empty PERC virtual disk is taken by itself.",
   "_NetAdapterName": "1 or 2 ports by number from the PORTS list of a dry run, e.g. [1, 2]; the ports are renamed Port1, Port2 ... so [\"Port1\", \"Port2\"] works too",
-  "_VMVlanId": "VLAN ID of the VM network card, 0 = untagged; left out = the VLAN of the chosen ports",
+  "_VMVlanId": "VLAN ID of the VM network card. Empty = the VLAN of the chosen ports (on an existing switch: of the host's card); 0 = untagged.",
 
+  "DataTarget": "",
   "DiskNumber": -1,
   "DriveLetter": "V",
   "VolumeLabel": "HyperV-Data",
@@ -20,7 +22,7 @@
   "MemoryGB": 8,
   "DiskGB": 127,
   "GuestOS": "Windows",
-  "VMVlanId": 0,
+  "VMVlanId": "",
   "TargetVersion": "10.0",
   "IsoPath": "",
 

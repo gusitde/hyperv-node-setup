@@ -19,6 +19,7 @@ PAGES = [
 EXTRA_PAGES = [("WIZARD-MOCKUP.html", "The questions, shown")]
 BLOCK_START = re.compile(r"^(#{1,3} |\||- |\d+\. |```)")
 LIST_ITEM = re.compile(r"^(-|\d+\.) (.*)$")
+SUB_ITEM = re.compile(r"^ {2,4}(-|\d+\.) (.*)$")
 
 CSS = """
 :root{--bg:#fbfaf7;--card:#ffffff;--ink:#1d2126;--muted:#5c6670;--line:#e2ded5;
@@ -198,20 +199,56 @@ def convert(markdown):
 
         m = LIST_ITEM.match(line)
         if m:
+            # One level of nesting: an item may hold a sub-list (2 to 4 spaces in) and, after a
+            # blank line, indented paragraphs. A blank line followed by anything else ends the list.
             ordered, items = m.group(1) != "-", []
             start = int(m.group(1).rstrip(".")) if ordered else 1
+            last = None
             while i < n:
-                m2 = LIST_ITEM.match(lines[i])
+                cur = lines[i]
+                m2 = LIST_ITEM.match(cur)
                 if m2 and (m2.group(1) != "-") == ordered:
-                    items.append(m2.group(2))
-                elif items and lines[i].startswith("  ") and lines[i].strip():
-                    items[-1] += " " + lines[i].strip()
+                    items.append({"text": m2.group(2), "subs": [], "sub_ordered": False, "after": []})
+                    last = "text"
+                elif items and SUB_ITEM.match(cur):
+                    ms = SUB_ITEM.match(cur)
+                    items[-1]["sub_ordered"] = ms.group(1) != "-"
+                    items[-1]["subs"].append(ms.group(2))
+                    last = "sub"
+                elif items and cur.startswith("  ") and cur.strip() and not cur.lstrip().startswith("```"):
+                    it = items[-1]
+                    if last == "after":
+                        it["after"][-1] += " " + cur.strip()
+                    elif last == "sub":
+                        it["subs"][-1] += " " + cur.strip()
+                    else:
+                        it["text"] += " " + cur.strip()
+                elif items and not cur.strip():
+                    j = i
+                    while j < n and not lines[j].strip():
+                        j += 1
+                    nxt = lines[j] if j < n else ""
+                    if nxt.startswith("  ") and not nxt.lstrip().startswith("```"):
+                        if not SUB_ITEM.match(nxt):
+                            items[-1]["after"].append("")
+                            last = "after"
+                        i = j
+                        continue
+                    break
                 else:
                     break
                 i += 1
             tag = "ol" if ordered else "ul"
             open_tag = '<ol start="%d">' % start if ordered and start != 1 else "<%s>" % tag
-            parts.append("%s\n%s\n</%s>" % (open_tag, "\n".join("<li>%s</li>" % inline(x, refs) for x in items), tag))
+            out = []
+            for it in items:
+                body = inline(it["text"], refs)
+                if it["subs"]:
+                    st = "ol" if it["sub_ordered"] else "ul"
+                    body += "<%s>%s</%s>" % (st, "".join("<li>%s</li>" % inline(x, refs) for x in it["subs"]), st)
+                body += "".join("<p>%s</p>" % inline(x.strip(), refs) for x in it["after"] if x.strip())
+                out.append("<li>%s</li>" % body)
+            parts.append("%s\n%s\n</%s>" % (open_tag, "\n".join(out), tag))
             if callout_open:
                 parts.append("</aside>")
                 callout_open = False

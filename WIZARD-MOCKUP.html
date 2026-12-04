@@ -144,7 +144,7 @@ footer{max-width:1360px;margin:0 auto;padding:0 16px 40px;color:var(--muted);fon
   <h1>What each question of the wizard does</h1>
   <p class="lede">Pick a question on the left. The console shows it exactly as the script asks it; type an answer to see the script's check. The drawing lights up what the answer changes on the Dell host and on the destination cluster. Below: in which run and step each answer is used, and the same answers as the JSON file of way 2.</p>
   <div class="ways">
-    <div class="way"><span class="n">1</span><div><b>Way 1: the questions</b><span><code>.\Setup-HyperVNode.ps1 -Apply</code> asks what is not given on the command line. Enter keeps the value in [brackets].</span></div></div>
+    <div class="way"><span class="n">1</span><div><b>Way 1: the questions</b><span><code>.\Setup-HyperVNode.ps1 -Apply</code> asks what is not given on the command line or in the saved answers. Enter keeps the value in [brackets].</span></div></div>
     <div class="way"><span class="n">2</span><div><b>Way 2: a JSON file</b><span><code>-Apply -ConfigFile .\HyperV-Node.json</code> asks nothing but the final YES. Same keys, same checks.</span></div></div>
   </div>
 </header>
@@ -190,15 +190,15 @@ footer{max-width:1360px;margin:0 auto;padding:0 16px 40px;color:var(--muted);fon
         <text class="sub" x="30" y="38" style="font-weight:650;letter-spacing:.08em">DELL SERVER (THIS HOST)</text>
 
         <!-- disks -->
-        <g data-q="3"><rect class="box protect" x="30" y="52" width="180" height="88" rx="10"/>
-          <text class="lbl" x="44" y="76">C: Windows</text><text class="sub" x="44" y="96">boot / system disk</text><text class="sub" x="44" y="114">never touched</text>
-          <text class="mono" x="44" y="131">SKIP</text></g>
-        <g data-q="3"><rect class="box erase" x="226" y="52" width="196" height="88" rx="10"/>
-          <text class="lbl" x="240" y="76">PERC virtual disk</text><text class="sub" x="240" y="96" id="t-disk">~7 TB, bus RAID</text><text class="sub" x="240" y="114">erased after YES</text>
-          <text class="mono" x="240" y="131">USE</text></g>
+        <g data-q="2"><rect class="box protect" x="30" y="52" width="180" height="88" rx="10"/>
+          <text class="lbl" x="44" y="76">C: Windows</text><text class="sub" x="44" y="96">boot, EFI, recovery</text><text class="sub" x="44" y="114">never listed</text>
+          <text class="mono" x="44" y="131">disk 0</text></g>
+        <g data-q="2"><rect class="box" id="r-place" x="226" y="52" width="196" height="88" rx="10"/>
+          <text class="lbl" x="240" y="76" id="t-place">The place you mark</text><text class="sub" x="240" y="96" id="t-disk">~7 TB, bus RAID</text><text class="sub" x="240" y="114" id="t-act">question 2</text>
+          <text class="mono" x="240" y="131" id="t-key">STORAGE list</text></g>
         <g data-q="1 2 3 8 15"><rect class="box" x="438" y="52" width="198" height="140" rx="10"/>
-          <text class="lbl" x="452" y="76" id="t-vol">V:  HyperV-Data</text><text class="sub" x="452" y="96">GPT, NTFS, 64 KB clusters</text>
-          <text class="mono" x="452" y="122" id="t-f1">V:\Hyper-V\VM01\</text><text class="mono" x="452" y="140">V:\Hyper-V  (default folders)</text>
+          <text class="lbl" x="452" y="76" id="t-vol">V:  HyperV-Data</text><text class="sub" x="452" y="96" id="t-volfs">NTFS, 64 KB clusters</text>
+          <text class="mono" x="452" y="122" id="t-f1">V:\Hyper-V\VM01\</text><text class="sub" x="452" y="140">Hyper-V's default folders</text>
           <text class="mono" x="452" y="158" id="t-f2">V:\ISO\WS2022.iso</text></g>
         <path class="wire" d="M422,96 L438,96"/>
 
@@ -233,18 +233,18 @@ footer{max-width:1360px;margin:0 auto;padding:0 16px 40px;color:var(--muted);fon
         <!-- switch and cards -->
         <g data-q="6 7"><rect class="box" x="438" y="300" width="198" height="92" rx="10"/>
           <text class="lbl" x="452" y="324">External switch</text><text class="mono" x="452" y="344" id="t-sw">'vSwitch-External'</text>
-          <text class="sub" x="452" y="364" id="t-team">on 1 port, host keeps its network</text><text class="sub" x="452" y="382" id="t-hvlan">port VLAN goes to host card</text></g>
+          <text class="sub" x="452" y="364" id="t-team">1 port, no team</text><text class="sub" x="452" y="382" id="t-hvlan">port VLAN goes to host card</text></g>
         <g data-q="6"><path class="wire" d="M422,340 L438,340"/></g>
-        <g data-q="7 4"><rect class="box" x="438" y="408" width="94" height="56" rx="10"/><text class="lbl" x="452" y="430" id="t-nic1">Port1</text><text class="sub" x="452" y="448">was Ethernet 2</text></g>
+        <g data-q="7 4"><rect class="box" x="438" y="408" width="94" height="56" rx="10"/><text class="lbl" x="452" y="430" id="t-nic1">Port1</text><text class="sub" x="452" y="448" id="t-nic1s">was NIC 1</text></g>
         <g data-q="7 4"><rect class="box" x="542" y="408" width="94" height="56" rx="10"/><text class="lbl" x="556" y="430" id="t-nic2">Port2</text><text class="sub" x="556" y="448" id="t-nic2s">not used</text></g>
         <g data-q="7"><path class="wire" d="M485,392 L485,408 M589,392 L589,408"/></g>
 
         <!-- what is never used -->
-        <g data-q="3"><rect class="box protect" x="30" y="470" width="392" height="100" rx="10"/>
-          <text class="lbl" x="46" y="494">Never used for V:</text>
-          <text class="sub" x="46" y="514">the disk of C:, boot, system, page file, this script and its log</text>
-          <text class="sub" x="46" y="532">offline or read-only disks, disks with partitions or MBR</text>
-          <text class="sub" x="46" y="550">USB, SD, virtual, iSCSI, Fibre Channel, Storage Spaces, cluster</text></g>
+        <g data-q="2"><rect class="box protect" x="30" y="470" width="392" height="100" rx="10"/>
+          <text class="lbl" x="46" y="494">Never listed for V:</text>
+          <text class="sub" x="46" y="514">C:, boot, system, EFI, recovery; places under 100 GB</text>
+          <text class="sub" x="46" y="532">the volumes of the page file, this script, its log, TEMP</text>
+          <text class="sub" x="46" y="550">USB, SD, virtual, iSCSI, FC, Spaces; offline, cluster</text></g>
         <g><rect class="box" x="438" y="486" width="198" height="84" rx="10"/>
           <text class="lbl" x="452" y="510">Saved answers</text><text class="mono" x="452" y="530">HyperV-Node.answers.json</text>
           <text class="sub" x="452" y="550">offered again after the restart</text></g>
@@ -277,11 +277,11 @@ footer{max-width:1360px;margin:0 auto;padding:0 16px 40px;color:var(--muted);fon
       <div class="runs">
         <div class="run"><b>Run 1: <code>-Apply</code></b><p class="what">all questions, the PLAN, then YES</p>
           <div class="stepchip" data-q="7"><span>0 Ports: renamed Port1, Port2</span><span class="qs">all</span></div>
-          <div class="stepchip" data-q="1 2 3"><span>1 Storage: PERC disk to V:</span><span class="qs">Q1-3</span></div>
+          <div class="stepchip" data-q="1 2 3"><span>1 Storage: the marked place gets V:</span><span class="qs">Q1-3</span></div>
           <div class="stepchip"><span>2 Firewall: TCP 6600, 445</span><span class="qs">fixed</span></div>
           <div class="stepchip" data-q="16"><span>3 Hyper-V role, restart</span><span class="qs">Q16</span></div></div>
         <div class="run"><b>Run 2: the same command</b><p class="what">"Use the saved answers? [Y/n]", then YES</p>
-          <div class="stepchip" data-q="4 5"><span>4 Host: live migration</span><span class="qs">Q4-5</span></div>
+          <div class="stepchip" data-q="1 2 4 5"><span>4 Host: folders on V:, live migration</span><span class="qs">Q1-2, 4-5</span></div>
           <div class="stepchip" data-q="6 7"><span>5 External switch</span><span class="qs">Q6-7</span></div>
           <div class="stepchip" data-q="15"><span>6 ISO to V:\ISO</span><span class="qs">Q15</span></div>
           <div class="stepchip" data-q="8 9 10 11 12 13 14 15"><span>7 VM</span><span class="qs">Q8-15</span></div>
@@ -295,8 +295,8 @@ footer{max-width:1360px;margin:0 auto;padding:0 16px 40px;color:var(--muted);fon
 
     <section class="card json" aria-label="The same answers as a JSON file">
       <div class="jsonwrap">
-        <div><h3>Way 2: your answers as HyperV-Node.json</h3>
-          <p>The questions save exactly this file next to the script. Copy it to another server, edit it, and run <code>-Apply -ConfigFile .\HyperV-Node.json</code>. The highlighted line belongs to the question shown above.</p>
+        <div><h3>Way 2: your answers as a JSON file</h3>
+          <p>The questions save exactly these answers as <code>HyperV-Node.answers.json</code> next to the script. Copy it as <code>HyperV-Node.json</code> to another server, edit it, and run <code>-Apply -ConfigFile .\HyperV-Node.json</code>. The highlighted line belongs to the question shown above.</p>
           <pre id="json"></pre></div>
         <div><h3>Fixed by the script, never asked</h3>
           <p>These follow from the agreed design: a move to a Windows Server 2022 cluster, delegation later.</p>
@@ -306,9 +306,9 @@ footer{max-width:1360px;margin:0 auto;padding:0 16px 40px;color:var(--muted);fon
             <div class="fixed"><b>Processor compatibility on</b>the VM moves to other CPU models</div>
             <div class="fixed"><b>Generation 2, Secure Boot</b>template from the guest OS answer</div>
             <div class="fixed"><b>No virtual TPM</b>its keys would have to move with the VM</div>
-            <div class="fixed"><b>NTFS, 64 KB clusters</b>GPT on the PERC disk</div>
+            <div class="fixed"><b>NTFS, 64 KB clusters</b>for a new volume; an existing volume keeps its file system and its data</div>
             <div class="fixed"><b>Firewall TCP 6600 + 445</b>own rules, by fixed names, so the Windows language does not matter</div>
-            <div class="fixed"><b>MinDiskTB 5</b>a safety limit: smaller disks are never V: (parameter only)</div>
+            <div class="fixed"><b>100 GB at least</b>smaller places are never listed; way 2 without DataTarget takes an empty PERC disk of at least MinDiskTB 5 by itself</div>
             <div class="fixed"><b>Ports renamed Port1, Port2 ...</b>every physical port, in hardware order; the iDRAC USB card keeps its name</div>
             <div class="fixed"><b>PowerShell modules checked</b>first lines of every run: Storage, NetAdapter, NetTCPIP, NetSecurity, NetConnection, CimCmdlets, ServerManager</div>
           </div></div>
@@ -316,33 +316,34 @@ footer{max-width:1360px;margin:0 auto;padding:0 16px 40px;color:var(--muted);fon
     </section>
   </main>
 </div>
-<footer>Mock-up of Setup-HyperVNode.ps1 1.2.0. The prompts, defaults and checks are those of the script; the disks, cards and sizes in the drawing are examples. A local file: nothing is loaded from the internet.</footer>
+<footer>Mock-up of Setup-HyperVNode.ps1 1.3.0. The prompts, defaults and checks are those of the script; the disks, cards and sizes in the drawing are examples. A local file: nothing is loaded from the internet.</footer>
 
 <script>
 (function () {
   'use strict';
   var Q = [
     { n: 1, key: 'DriveLetter', group: 'Storage', title: 'Drive letter of the data volume', short: 'V:',
-      prompt: 'Drive letter of the data volume', def: 'V', type: 'letter', step: ['Run 1, step 1 Storage'],
-      does: 'The empty PERC virtual disk becomes this drive. Everything for Hyper-V lives on it: the VM folders in V:\\Hyper-V and the ISO copy in V:\\ISO, so every file of the VM is on one local volume, as a shared-nothing move needs.',
-      when: 'Until the data volume exists. Asked again (up to 3 times) when the letter is taken by a DVD drive, a network drive or a volume that is too small.',
+      prompt: 'Drive letter of the data volume (the place you mark gets it)', def: 'V', type: 'letter', step: ['Run 1, step 1 Storage', 'Run 2, step 4 Host'],
+      does: 'The place you mark in question 2 gets this drive letter, and Hyper-V\'s default folders go there: the VM folders in V:\\Hyper-V and the ISO copy in V:\\ISO, so every file of the VM is on one local volume, as a shared-nothing move needs. If an NTFS or ReFS volume of 100 GB or more already has this letter, it is used as it is and question 2 is not asked.',
+      when: 'Until the data volume exists. Asked again (up to 3 times) when the letter is taken by a DVD drive, a network drive or a volume that cannot be used (the Windows volume, no NTFS or ReFS, under 100 GB).',
       check: 'One letter from D to Z (a typed "v:" is fine).' },
-    { n: 2, key: 'VolumeLabel', group: 'Storage', title: 'Label of the data volume', short: 'label',
+    { n: 2, key: 'DataTarget', group: 'Storage', title: 'Where the VMs go', short: 'mark one place',
+      prompt: 'Mark the ONE place for the VMs (window with check boxes)', def: '', required: true, type: 'store', step: ['Run 1, step 1 Storage', 'Run 2, step 4 Host'],
+      does: 'The script lists every place the VMs can go, and you mark one. An existing volume (D:) only gets the drive letter: nothing on it is erased, but programs or shares that use D: must then use V:. A volume in use (E:, a share uses it) keeps its letter: marked, the VMs go on it as it is and question 1\'s letter is not used. Free space (Disk0Free) gets a new volume; the other partitions stay. A RAW disk (Disk1, no partitions Windows can read) is ERASED and set up whole. The place is saved with its identity (the disk\'s unique ID and the partition\'s position), and right before the change the script checks again that it is the place of the plan.',
+      when: 'While the data volume does not exist. A window with check boxes opens on a server with a desktop; without one, a check list in the console (press the line\'s key, then Enter). Nothing is typed: where neither can be shown, use DataTarget in a JSON file.',
+      check: 'Exactly one place. Never listed: C:, the Windows, boot, system, EFI, recovery and hidden partitions, the volumes of the page file, this script, its log and TEMP, USB, SD, virtual, iSCSI, Fibre Channel and Storage Spaces disks, offline, read-only and clustered disks, places under 100 GB.',
+      pre: [['ask', '  ASK   Mark where the VMs go. The place gets the drive letter V: and Hyper-V\'s folders:'],
+            ['dim', 'Key       Size    What happens                                               Now                           Where'],
+            ['dim', 'D:        6.00 TB existing volume: gets the drive letter, nothing is erased  D: \'Data\' NTFS, 5.92 TB free disk 0 DELL PERC H755 (RAID), with Windows'],
+            ['dim', 'Disk0Free 520 GB  free space: a new volume there, the other partitions stay   -                             disk 0 DELL PERC H755 (RAID), with Windows'],
+            ['dim', 'Disk1     1.92 TB RAW disk: ERASED and set up whole (GPT, NTFS 64 KB)         -                             disk 1 DELL PERC H755 (RAID)'],
+            ['dim', 'E:        1.20 TB in use, keeps the letter E: (share Backup)                  E: \'Backup\' NTFS, 850 GB free  disk 2 DELL PERC H755 (RAID)'],
+            ['info', '  INFO  The window "Where the VMs go" opens (shown below).']] },
+    { n: 3, key: 'VolumeLabel', group: 'Storage', title: 'Label of the data volume', short: 'label',
       prompt: 'Label of the data volume', def: 'HyperV-Data', type: 'label', step: ['Run 1, step 1 Storage'],
       does: 'The name of the new NTFS volume, as Explorer and Disk Management show it. Only a name: it changes nothing else.',
-      when: 'Until the data volume exists.',
+      when: 'Only for a new volume: the free space or the empty disk marked in question 2. An existing volume keeps its own label.',
       check: 'Letters, digits, space, _ or -, at most 32.' },
-    { n: 3, key: 'DiskNumber', group: 'Storage', title: 'Disk for the data volume', short: 'which disk',
-      prompt: 'Disk for the data volume (a USE number of the DISKS table)', def: '', required: true, type: 'disk', step: ['Run 1, step 1 Storage'],
-      does: 'Chooses the disk that is ERASED and becomes V:. Normally not asked: the one empty PERC virtual disk (bus RAID) is taken by itself. The disk\'s UniqueId is saved with the number, so a renumbered disk is refused later.',
-      when: 'Only when the disk is not clear: several PERC disks qualify, or none does but an empty disk on another bus (CHOOSE) could be used.',
-      check: 'A USE or CHOOSE number of the DISKS table. Never C:, boot, system, page file, offline, read-only, with partitions, USB, virtual, iSCSI or Fibre Channel. Checked again after YES, before anything is erased.',
-      pre: [['sec', '==== DISKS ===================================================='],
-            ['dim', 'Number Do     Size     Bus  Style Name'],
-            ['dim', '     0 SKIP   480 GB   RAID GPT   DELL BOSS-N1  holds C:'],
-            ['dim', '     1 USE    7.00 TB  RAID RAW   DELL PERC H755'],
-            ['dim', '     2 USE    7.00 TB  RAID RAW   DELL PERC H755'],
-            ['ask', '  ASK   Disks that can become the data volume: 1 (7.00 TB RAID DELL PERC H755), 2 (7.00 TB RAID DELL PERC H755)']] },
     { n: 4, key: 'MigrationNetwork', group: 'Live migration', title: 'Migration network', short: 'subnet',
       prompt: 'Subnet for the live-migration traffic, e.g. 10.10.50.0/24 (Enter = any network)', def: '', type: 'cidr', step: ['Run 2, step 4 Host'],
       does: 'Live migrations go only over this network (Add-VMMigrationNetwork, any-network off). Empty: Hyper-V may use any network of the host, and check 11 shows a WARN.',
@@ -359,7 +360,7 @@ footer{max-width:1360px;margin:0 auto;padding:0 16px 40px;color:var(--muted);fon
       check: '1 to 100 characters, none of \\ / : * ? " < > | [ ]. Matched exactly, never as a wildcard.' },
     { n: 7, key: 'NetAdapterName', group: 'Network', title: 'Ports for the switch', short: 'by number',
       prompt: 'Mark 1 or 2 ports (window with check boxes)', def: '', required: true, type: 'adapters', step: ['Run 1, step 0 Ports', 'Run 2, step 5 Switch'],
-      does: 'Every physical port is renamed Port1, Port2 ... in hardware order (step 0), so no name has a space; you pick the ports by number. Two or more make a teamed switch. A VLAN ID set in the ports\' drivers (the host\'s own network) moves to the host\'s virtual card on the switch, the driver VLAN goes to 0, and the script waits until the host\'s address is back. The network drops for a few seconds: run the script from the iDRAC console.',
+      does: 'Every physical port is renamed Port1, Port2 ... in hardware order (step 0), so no name has a space; you pick the ports by number. Two make a teamed switch (2 at most). A VLAN ID set in the ports\' drivers (the host\'s own network) moves to the host\'s virtual card on the switch, the driver VLAN goes to 0, and the script waits until the host\'s address is back. The network drops for a few seconds: run the script from the iDRAC console.',
       when: 'When the switch must still be created. A window with check boxes opens on a server with a desktop; without one, a check list in the console (press the port number to mark it, Enter to take the ports). Nothing is typed. The iDRAC USB card is not listed.',
       check: 'At most 2 ports: a third check is refused. A port used by another switch or by an old NIC team (LBFO) is refused, and so are two ports with different VLAN IDs in their drivers. If the host\'s network does not come back after the switch, the switch is removed again and the VLAN put back.',
       pre: [['ask', '  ASK   Mark the port(s) for the switch, at most 2 (two make a teamed switch). The network on them drops for a few seconds:'],
@@ -376,11 +377,11 @@ footer{max-width:1360px;margin:0 auto;padding:0 16px 40px;color:var(--muted);fon
     { n: 9, key: 'CpuCount', group: 'The VM', title: 'Virtual processors', short: 'vCPU',
       prompt: 'Virtual processors', def: '4', type: 'int', min: 1, max: 240, step: ['Run 2, step 7 VM'],
       does: 'The VM\'s virtual processors. Processor compatibility for migration is always switched on with them, so the VM can move to other CPU models.',
-      when: 'When the VM does not exist yet.', check: '1 to 240, and not more than the logical processors of this host (checked in the PLAN).' },
+      when: 'When the VM does not exist yet.', check: '1 to 240, and not more than the logical processors of this host (asked again, up to 3 times).' },
     { n: 10, key: 'MemoryGB', group: 'The VM', title: 'Memory in GB', short: 'memory',
       prompt: 'Memory in GB', def: '8', type: 'int', min: 1, max: 4096, step: ['Run 2, step 7 VM'],
       does: 'Static memory of the VM. The destination node needs this much free memory at the time of the move.',
-      when: 'When the VM does not exist yet.', check: '1 to 4096, and less than the memory of this host (checked in the PLAN).' },
+      when: 'When the VM does not exist yet.', check: '1 to 4096, and less than the memory of this host (asked again, up to 3 times).' },
     { n: 11, key: 'DiskGB', group: 'The VM', title: 'System disk of the VM in GB', short: 'disk size',
       prompt: 'System disk of the VM in GB', def: '127', type: 'int', min: 20, max: 65536, step: ['Run 2, step 7 VM'],
       does: 'The size of the VM\'s system disk: a dynamic VHDX on V: that grows as it is used. The move copies its real size, not this maximum.',
@@ -409,10 +410,16 @@ footer{max-width:1360px;margin:0 auto;padding:0 16px 40px;color:var(--muted);fon
       when: 'Only before Hyper-V is installed.', check: 'y or n (yes, ja, nein, true, false also work).' }
   ];
   var PORTS = [
-    { n: 1, t: 'Port1', now: 'Embedded NIC 1', st: 'Up', sp: '25 Gbps', vl: 20, ip: '10.10.20.11', card: 'Broadcom NetXtreme-E #1' },
-    { n: 2, t: 'Port2', now: 'Embedded NIC 2', st: 'Up', sp: '25 Gbps', vl: 20, ip: '', card: 'Broadcom NetXtreme-E #2' },
-    { n: 3, t: 'Port3', now: 'SLOT 3 Port 1', st: 'Up', sp: '25 Gbps', vl: 0, ip: '', card: 'Intel E810 #1' },
-    { n: 4, t: 'Port4', now: 'SLOT 3 Port 2', st: 'Disconnected', sp: '-', vl: 0, ip: '', card: 'Intel E810 #2' }];
+    { n: 1, t: 'Port1', short: 'NIC 1', now: 'Embedded NIC 1', st: 'Up', sp: '25 Gbps', vl: 20, ip: '10.10.20.11', card: 'Broadcom NetXtreme-E #1' },
+    { n: 2, t: 'Port2', short: 'NIC 2', now: 'Embedded NIC 2', st: 'Up', sp: '25 Gbps', vl: 20, ip: '', card: 'Broadcom NetXtreme-E #2' },
+    { n: 3, t: 'Port3', short: 'S3 P1', now: 'SLOT 3 Port 1', st: 'Up', sp: '25 Gbps', vl: 0, ip: '', card: 'Intel E810 #1' },
+    { n: 4, t: 'Port4', short: 'S3 P2', now: 'SLOT 3 Port 2', st: 'Disconnected', sp: '-', vl: 0, ip: '', card: 'Intel E810 #2' }];
+  var STORE = [
+    { k: 'D:', id: 'volume:6D09466047E81C002E8B1B3A5C1F2D3E:500170752000', kind: 'volume', size: '6.00 TB', what: 'existing volume: gets the drive letter, nothing is erased', now: "D: 'Data' NTFS, 5.92 TB free", where: 'disk 0 DELL PERC H755 (RAID), with Windows', label: 'Data', disk: 'disk 0' },
+    { k: 'Disk0Free', id: 'free:6D09466047E81C002E8B1B3A5C1F2D3E:520000000000', kind: 'free', size: '520 GB', what: 'free space: a new volume there, the other partitions stay', now: '-', where: 'disk 0 DELL PERC H755 (RAID), with Windows', disk: 'disk 0' },
+    { k: 'Disk1', id: 'raw:6D09466047E81C002E8B1B4C7A9E0F15', kind: 'disk', size: '1.92 TB', what: 'RAW disk: ERASED and set up whole (GPT, NTFS 64 KB)', now: '-', where: 'disk 1 DELL PERC H755 (RAID)', disk: 'disk 1' },
+    { k: 'E:', id: '', kind: 'asis', size: '1.20 TB', what: 'in use, keeps the letter E: (share Backup)', now: "E: 'Backup' NTFS, 850 GB free", where: 'disk 2 DELL PERC H755 (RAID)', label: 'Backup', disk: 'disk 2' }];
+  function place() { var k = A.AsIs || A.DataTarget; return STORE.filter(function (r) { return r.k === k; })[0]; }
   var vlanSetByUser = false;
   var A = {}; Q.forEach(function (q) { A[q.key] = q.def; });
   A.DiskNumber = '-1'; A.IsoPath = ''; A.SwitchName = ''; A.NetAdapterName = '';
@@ -538,11 +545,17 @@ footer{max-width:1360px;margin:0 auto;padding:0 16px 40px;color:var(--muted);fon
     });
   }
   function paint() {
-    setText('t-vol', A.DriveLetter + ':  ' + A.VolumeLabel);
+    var pl = place();
+    setText('t-vol', A.DriveLetter + ':  ' + (pl && pl.kind === 'volume' ? pl.label + ' (was ' + pl.k + ')' : (pl && pl.kind === 'asis' ? pl.label + ' (as it is)' : A.VolumeLabel)));
+    setText('t-volfs', pl && pl.kind === 'volume' ? 'NTFS as it is, its data kept' : (pl && pl.kind === 'asis' ? 'NTFS as it is, in use' : (pl && pl.kind === 'disk' ? 'GPT, NTFS, 64 KB clusters' : 'NTFS, 64 KB clusters')));
+    setText('t-place', pl ? (pl.kind === 'volume' ? pl.k + ' existing volume' : (pl.kind === 'asis' ? pl.k + ' in use' : (pl.kind === 'free' ? 'Free space' : 'RAW disk'))) : 'The place you mark');
+    setText('t-act', pl ? (pl.kind === 'volume' ? 'gets ' + A.DriveLetter + ':, data stays' : (pl.kind === 'asis' ? 'keeps ' + pl.k + ', VMs on it' : (pl.kind === 'free' ? 'new volume, rest stays' : 'ERASED after YES'))) : 'question 2');
+    setText('t-key', pl ? (pl.kind === 'asis' ? 'DriveLetter ' + A.DriveLetter : 'DataTarget ' + pl.k) : 'STORAGE list');
+    $('r-place').setAttribute('class', 'box' + (pl && pl.kind === 'disk' ? ' erase' : ''));
     setText('t-f1', A.DriveLetter + ':\\Hyper-V\\' + A.VMName + '\\');
     var iso = A.IsoPath ? A.IsoPath.split(/[\\\/]/).pop() : 'WS2022.iso';
     setText('t-f2', A.DriveLetter + ':\\ISO\\' + iso);
-    setText('t-disk', +A.DiskNumber >= 0 ? 'disk ' + A.DiskNumber + ', ~7 TB, bus RAID' : '~7 TB, bus RAID');
+    setText('t-disk', pl ? pl.size + ' on ' + pl.disk + ', bus RAID' : '~7 TB, bus RAID');
     setText('t-restart', A.RestartIfNeeded === 'y' ? 'restart: by itself after 15 s' : 'restart: you, then run again');
     setText('t-max', 'on, ' + A.MaxMigrations + ' at the same time');
     setText('t-net', A.MigrationNetwork ? 'network: ' + A.MigrationNetwork : 'network: any');
@@ -555,15 +568,15 @@ footer{max-width:1360px;margin:0 auto;padding:0 16px 40px;color:var(--muted);fon
     setText('t-ver', 'configuration version ' + A.TargetVersion);
     setText('t-dvd', 'DVD drive: ' + iso + ', first in boot order');
     var sw = A.SwitchName ? "'" + A.SwitchName + "'" : "'<your switch name>'";
-    setText('t-sw', sw); setText('t-sw1', sw); setText('t-sw2', sw);
+    var swd = A.SwitchName ? sw : "'<name>'";
+    setText('t-sw', sw); setText('t-sw1', swd); setText('t-sw2', swd);
     var nics = A.NetAdapterName ? A.NetAdapterName.split(', ') : [];
-    setText('t-team', nics.length > 1 ? 'teamed on ' + nics.length + ' ports (SET)' : 'on 1 port, host keeps its network');
+    setText('t-team', nics.length > 1 ? 'teamed on ' + nics.length + ' ports (SET)' : '1 port, no team');
     var ch = chosenPorts(), vlp = ch.length ? ch[0].vl : 0, hostOn = ch.some(function (p) { return p.ip; });
     setText('t-hvlan', !ch.length ? 'port VLAN goes to host card' : (vlp && hostOn ? 'VLAN ' + vlp + ' moves to host card' : (vlp ? 'VLAN ' + vlp + ' off the drivers' : 'no VLAN on the ports')));
     setText('t-nic1', ch[0] ? ch[0].t : 'Port1'); setText('t-nic2', ch[1] ? ch[1].t : 'Port2');
-    var subs = document.querySelectorAll('#svg text.sub');
-    Array.prototype.forEach.call(subs, function (el) { if (el.textContent.indexOf('was ') === 0 && el.id !== 't-nic2s') { el.textContent = 'was ' + (ch[0] ? ch[0].now : 'Embedded NIC 1'); el.setAttribute('data-full', el.textContent); } });
-    setText('t-nic2s', ch[1] ? 'was ' + ch[1].now : 'not used');
+    setText('t-nic1s', 'was ' + (ch[0] ? ch[0].short : 'NIC 1'));
+    setText('t-nic2s', ch[1] ? 'was ' + ch[1].short : 'not used');
     var vl = +A.VMVlanId > 0 ? 'VLAN ' + A.VMVlanId : '';
     setText('t-vlan', vl ? 'network card: ' + vl + ' (access)' : 'network card: untagged (no VLAN)');
     setText('t-dvl1', vl ? 'carrying ' + vl : ''); setText('t-dvl2', vl ? 'carrying ' + vl : '');
@@ -573,11 +586,12 @@ footer{max-width:1360px;margin:0 auto;padding:0 16px 40px;color:var(--muted);fon
     renderJson();
   }
   function renderJson() {
-    var q = Q[cur], keys = ['DiskNumber', 'DiskUniqueId', 'DriveLetter', 'VolumeLabel', 'MigrationNetwork', 'MaxMigrations', 'SwitchName', 'NetAdapterName', 'VMName', 'CpuCount', 'MemoryGB', 'DiskGB', 'GuestOS', 'VMVlanId', 'TargetVersion', 'IsoPath', 'RestartIfNeeded'];
+    var q = Q[cur], keys = ['DiskNumber', 'DiskUniqueId', 'DataTargetId', 'DataTarget', 'DriveLetter', 'VolumeLabel', 'MigrationNetwork', 'MaxMigrations', 'SwitchName', 'NetAdapterName', 'VMName', 'CpuCount', 'MemoryGB', 'DiskGB', 'GuestOS', 'VMVlanId', 'TargetVersion', 'IsoPath', 'RestartIfNeeded'];
     var lines = ['{', '  "_saved": "2026-12-04 16:40:00",', '  "_computer": "HV-NODE-01",', '  "_serviceTag": "7XK2QF3",'];
     keys.forEach(function (k, i) {
       var v = A[k], j;
       if (k === 'DiskUniqueId') j = '""';
+      else if (k === 'DataTargetId') j = '"' + (place() && !A.AsIs ? place().id : '') + '"';
       else if (k === 'NetAdapterName') j = '[' + (v ? v.split(', ').map(function (s) { return '"' + s + '"'; }).join(', ') : '') + ']';
       else if (k === 'RestartIfNeeded') j = v === 'y' ? 'true' : 'false';
       else if (['DiskNumber', 'MaxMigrations', 'CpuCount', 'MemoryGB', 'DiskGB', 'VMVlanId'].indexOf(k) >= 0) j = String(+v);
@@ -591,43 +605,70 @@ footer{max-width:1360px;margin:0 auto;padding:0 16px 40px;color:var(--muted);fon
   function chosenPorts() { return PORTS.filter(function (p) { return (A.NetAdapterName || '').split(', ').indexOf(p.t) >= 0; }); }
   function pad(s, n) { s = String(s); while (s.length < n) s += ' '; return s; }
   function renderPicker() {
-    var box = $('picker'), marked = chosenPorts().map(function (p) { return p.t; });
-    var rows = PORTS.map(function (p) {
-      return '<label class="prow"><input type="checkbox" data-port="' + p.t + '"' + (marked.indexOf(p.t) >= 0 ? ' checked' : '') + '> ' +
-        esc(pad(p.t, 6) + ' now ' + pad(p.now, 15) + pad(p.st, 13) + pad(p.sp, 8) + pad(p.vl ? 'VLAN ' + p.vl : 'no VLAN', 9) + pad(p.ip || '-', 12) + p.card) + '</label>';
-    }).join('');
-    box.innerHTML = '<div class="ptitle">Ports for the virtual switch</div><div class="plabel">Mark 1 or 2 ports for the switch (two make a teamed switch). The network on them drops for a few seconds.</div>' +
-      '<div class="plist">' + rows + '</div><div class="pbtns"><button type="button" id="pok">OK</button><button type="button" id="pcancel">Cancel</button></div>';
+    var q = Q[cur], store = q.type === 'store', max = store ? 1 : 2, box = $('picker');
+    var marked = chosenPorts().map(function (p) { return p.t; });
+    var items = store
+      ? STORE.map(function (r) { return { id: r.k, on: (A.AsIs || A.DataTarget) === r.k, text: pad(r.k, 12) + ' ' + pad(r.size, 9) + ' ' + pad(r.what, 58) + ' ' + pad(r.now, 34) + ' ' + r.where }; })
+      : PORTS.map(function (p) { return { id: p.t, on: marked.indexOf(p.t) >= 0, text: pad(p.t, 6) + ' now ' + pad(p.now, 15) + pad(p.st, 13) + pad(p.sp, 8) + pad(p.vl ? 'VLAN ' + p.vl : 'no VLAN', 9) + pad(p.ip || '-', 12) + p.card }; });
+    var title = store ? 'Where the VMs go' : 'Ports for the virtual switch';
+    var label = store ? 'Mark the ONE place for the VMs. It gets the drive letter ' + A.DriveLetter + ': and Hyper-V\'s folders. An existing volume keeps its data.'
+                      : 'Mark 1 or 2 ports for the switch (two make a teamed switch). The network on them drops for a few seconds.';
+    box.setAttribute('aria-label', title);
+    box.innerHTML = '<div class="ptitle">' + esc(title) + '</div><div class="plabel">' + esc(label) + '</div><div class="plist">' +
+      items.map(function (it) { return '<label class="prow"><input type="checkbox" data-id="' + esc(it.id) + '"' + (it.on ? ' checked' : '') + '> ' + esc(it.text) + '</label>'; }).join('') +
+      '</div><div class="pbtns"><button type="button" id="pok">OK</button><button type="button" id="pcancel">Cancel</button></div>';
     var boxes = box.querySelectorAll('input[type=checkbox]');
     function count() { return Array.prototype.filter.call(boxes, function (b) { return b.checked; }).length; }
-    function okState() { var c = count(); $('pok').disabled = !(c >= 1 && c <= 2); }
+    function okState() { var c = count(); $('pok').disabled = !(c >= 1 && c <= max); }
+    function picked() { return Array.prototype.filter.call(boxes, function (b) { return b.checked; }).map(function (b) { return b.getAttribute('data-id'); }); }
     Array.prototype.forEach.call(boxes, function (b) {
       b.addEventListener('change', function () {
-        if (b.checked && count() > 2) { b.checked = false; renderConsole(Q[cur], { ok: false, why: 'At most 2 ports: unmark one first.' }, '(a third check box)'); }
+        // One place: a new mark moves the old one, as in the script's window.
+        if (store && b.checked) { Array.prototype.forEach.call(boxes, function (o) { if (o !== b) o.checked = false; }); }
+        else if (b.checked && count() > max) {
+          b.checked = false;
+          renderConsole(q, { ok: false, why: 'At most 2 ports: unmark one first.' }, '(a third check box)');
+        }
         okState();
       });
     });
     okState();
     $('pok').addEventListener('click', function () {
-      var pick = PORTS.filter(function (p) { return Array.prototype.some.call(boxes, function (b) { return b.checked && b.getAttribute('data-port') === p.t; }); });
+      if (store) {
+        var key = picked()[0], row = STORE.filter(function (r) { return r.k === key; })[0];
+        if (row.kind === 'asis') {
+          // In use: it keeps its letter; it becomes the data volume as it is.
+          if (!A.AsIs) A.Letter1 = A.DriveLetter;
+          A.AsIs = row.k; A.DriveLetter = row.k.charAt(0); A.DataTarget = '';
+        } else {
+          if (A.AsIs) { A.DriveLetter = A.Letter1 || 'V'; A.AsIs = ''; }
+          A.DataTarget = row.k;
+        }
+        delete bad[q.n]; $('qb' + cur).classList.remove('bad');
+        renderConsole(q, { ok: true, value: A.AsIs ? 'none: DriveLetter = ' + A.DriveLetter + ' (' + A.AsIs + ' as it is)' : A.DataTarget }, 'marked ' + key);
+        $('verdict').textContent = 'Taken. Next asks the following question.';
+        paint();
+        return;
+      }
+      var ids = picked(), pick = PORTS.filter(function (p) { return ids.indexOf(p.t) >= 0; });
       var vls = pick.map(function (p) { return p.vl; }).filter(function (v, i, a) { return a.indexOf(v) === i; });
       if (vls.length > 1) {
-        renderConsole(Q[cur], { ok: false, why: 'the chosen ports carry different VLAN IDs in their drivers (' + pick.map(function (p) { return p.t + ': ' + p.vl; }).join(', ') + '): set them the same first' }, pick.map(function (p) { return p.t; }).join(', '));
+        renderConsole(q, { ok: false, why: 'the chosen ports carry different VLAN IDs in their drivers (' + pick.map(function (p) { return p.t + ': ' + p.vl; }).join(', ') + '): set them the same first' }, pick.map(function (p) { return p.t; }).join(', '));
         return;
       }
       A.NetAdapterName = pick.map(function (p) { return p.t; }).join(', ');
       if (!vlanSetByUser) A.VMVlanId = String(pick.length ? pick[0].vl : 0);
-      delete bad[7]; $('qb' + cur).classList.remove('bad');
-      renderConsole(Q[cur], { ok: true, value: A.NetAdapterName }, 'marked ' + A.NetAdapterName);
+      delete bad[q.n]; $('qb' + cur).classList.remove('bad');
+      renderConsole(q, { ok: true, value: A.NetAdapterName }, 'marked ' + A.NetAdapterName);
       $('verdict').textContent = 'Taken. Next asks the following question.';
       paint();
     });
-    $('pcancel').addEventListener('click', function () { renderConsole(Q[cur], { ok: false, cancel: true }, 'Cancel'); $('verdict').textContent = 'In the script the run would end here (exit 2).'; });
+    $('pcancel').addEventListener('click', function () { renderConsole(q, { ok: false, cancel: true }, 'Cancel'); $('verdict').textContent = 'In the script the run would end here (exit 2).'; });
   }
   function show(i, focus) {
     cur = Math.max(0, Math.min(Q.length - 1, i));
     var q = Q[cur];
-    var isPick = q.type === 'adapters';
+    var isPick = q.type === 'adapters' || q.type === 'store';
     $('promptline').hidden = isPick; $('picker').hidden = !isPick;
     if (isPick) renderPicker();
     Q.forEach(function (_, k) { $('qb' + k).setAttribute('aria-current', k === cur ? 'true' : 'false'); });
@@ -638,8 +679,12 @@ footer{max-width:1360px;margin:0 auto;padding:0 16px 40px;color:var(--muted);fon
     $('i-title').textContent = q.n + '. ' + q.title;
     $('i-key').textContent = 'JSON key: "' + q.key + '"';
     $('i-does').textContent = q.does;
-    $('i-def').innerHTML = q.key === 'DiskNumber' ? 'none (normally the script picks the PERC disk itself)' : (q.def === '' ? (q.required ? '<span class="chip danger">none, required</span>' : 'empty = any network') : '<code>' + esc(q.def) + '</code>');
-    $('i-when').textContent = q.when;
+    var defHtml = q.def === '' ? (q.required ? '<span class="chip danger">none, required</span>' : 'empty = any network') : '<code>' + esc(q.def) + '</code>';
+    if (q.key === 'DataTarget') defHtml = 'none: you mark one place';
+    if (q.key === 'VMVlanId') defHtml = 'the VLAN ID of the marked ports (on an existing switch: of the host\'s card), else <code>0</code>';
+    $('i-def').innerHTML = defHtml;
+    var pl = place();
+    $('i-when').textContent = q.key === 'VolumeLabel' && pl && (pl.kind === 'volume' || pl.kind === 'asis') ? q.when + ' Not asked now: ' + pl.k + ' is an existing volume.' : q.when;
     $('i-check').textContent = q.check;
     $('i-step').innerHTML = q.step.map(function (s) { return '<span class="chip hit">' + esc(s) + '</span>'; }).join('');
     $('d-cap').textContent = 'What question ' + q.n + ' changes';

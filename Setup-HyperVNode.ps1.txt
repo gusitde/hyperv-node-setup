@@ -1,4 +1,5 @@
 #Requires -Version 5.1
+
 <#
 .SYNOPSIS
     Turns a Dell server (C: drive plus one PERC RAID virtual disk of about 7 TB) into a
@@ -27,15 +28,25 @@
                    order (PCI segment, bus, device, function), so names have no spaces
                    and the switch ports are chosen by number. The iDRAC USB card and
                    other USB cards keep their names.
-      1 STORAGE    the one empty PERC virtual disk (at least -MinDiskTB) becomes a GPT
-                   disk with one NTFS volume (64 KB clusters) as V:. Never used: the
-                   disk of C:, the Windows, boot and system disks, the page-file disk,
-                   the disk of this script, its log and TEMP, USB/SD/virtual/iSCSI/
-                   Fibre Channel/Storage Spaces disks, clustered disks, and any disk
-                   that holds partitions, and offline disks (they may belong to another
-                   host). Only a PERC virtual disk (bus RAID) is picked by itself; an
-                   empty disk on another bus is used only when chosen by DiskNumber. If
-                   more than one disk qualifies, the wizard asks which one.
+      1 STORAGE    the place for the VMs gets the drive letter (V: by default), and
+                   Hyper-V's default folders go there (V:\Hyper-V). While V: does not exist,
+                   every run lists the places in a STORAGE list, each with a key:
+                     D: or Disk1Part3  an existing NTFS or ReFS volume: it only gets the
+                                       letter; nothing on it is erased
+                     Disk0Free         the free space on a GPT disk, also on the disk of
+                                       C:: a new volume (NTFS, 64 KB clusters) is made
+                                       there; the other partitions stay as they are
+                     Disk2             an empty disk: GPT with one NTFS volume
+                   Way 1 marks one place in a window with check boxes, or in a console
+                   check list; it is never typed. Way 2 names it with DataTarget. Never
+                   listed: C:, the Windows, boot, system, EFI, reserved and recovery
+                   partitions, the volumes of the page file, this script, its log and
+                   TEMP, USB/SD/virtual/iSCSI/Fibre Channel/Storage Spaces disks,
+                   clustered, offline (they may belong to another host) and read-only
+                   disks, and places under 100 GB. Right before the change the script
+                   checks again that the place is the one of the plan. Without DataTarget,
+                   way 2 takes the one empty PERC virtual disk (bus RAID, at least
+                   -MinDiskTB) by itself, or the empty disk given by DiskNumber.
       2 FIREWALL   two inbound rules of its own (TCP 6600 live migration, TCP 445 SMB),
                    Domain and Private profiles, by fixed names, so the language of
                    Windows does not matter.
@@ -46,7 +57,7 @@
                    network (empty = any network).
       5 SWITCH     an external virtual switch. Its name MUST be exactly the name of the
                    switch on the destination cluster nodes, on the port(s) chosen by
-                   number (two or more ports make a teamed switch). A VLAN ID set in
+                   number (two ports make a teamed switch; 2 at most). A VLAN ID set in
                    the ports' drivers (the host's own network) moves to the host's
                    virtual card on the switch, and the driver VLAN goes to 0; all
                    ports of a team must carry the same VLAN ID. The network on those
@@ -93,8 +104,13 @@
     Remove the ISO from the VM before the move (with -Apply).
 .PARAMETER ConfigFile
     A JSON file with the settings (see HyperV-Node.example.json). Nothing is asked.
+.PARAMETER DataTarget
+    Where the VMs go: a key of the STORAGE list that every run prints. D: = the existing volume D:
+    (it gets the drive letter DriveLetter, nothing on it is erased), Disk0Free = the free space on
+    disk 0 (a new volume there), Disk2 = the empty disk 2, Disk1Part3 = a volume without a letter.
+    In way 1 the place is marked in a list instead.
 .PARAMETER DiskNumber
-    The disk for the data volume, when more than one empty disk qualifies.
+    Older way to name an empty disk for the data volume (DataTarget Disk<N> does the same).
 .PARAMETER DriveLetter
     Drive letter of the data volume. Default V.
 .PARAMETER VolumeLabel
@@ -121,10 +137,12 @@
 .PARAMETER GuestOS
     Windows (default) or Linux: chooses the Secure Boot template.
 .PARAMETER VMVlanId
-    VLAN ID of the VM's network card. Default 0 = no VLAN (untagged).
+    VLAN ID of the VM's network card. Default: the VLAN ID set in the chosen ports' drivers (or
+    of the host's card on an existing switch); 0 = no VLAN (untagged).
 .PARAMETER TargetVersion
     VM configuration version. Default 10.0 (Windows Server 2022 destination).
-    9.0 = Windows Server 2019, 12.0 = Windows Server 2025.
+    8.0 = Windows Server 2016, 9.0 = Windows Server 2019, 10.0 = Windows Server 2022,
+    11.0 = newer Windows 11 and Azure Local builds, 12.0 = Windows Server 2025.
 .PARAMETER IsoPath
     The installation ISO.
 .PARAMETER RestartIfNeeded
@@ -154,6 +172,8 @@ param(
     [string]$ConfigFile,
     [ValidateRange(-1, 999)]
     [int]$DiskNumber,
+    [ValidatePattern('^([D-Zd-z]:|[Dd]isk\d+([Pp]art\d+|[Ff]ree)?)$')]
+    [string]$DataTarget,
     [ValidatePattern('^[D-Zd-z]$')]
     [string]$DriveLetter,
     [ValidatePattern('^[A-Za-z0-9 _-]{1,32}$')]
@@ -185,7 +205,7 @@ param(
     [string]$DestinationHost
 )
 
-$script:ScriptVersion = '1.2.0'
+$script:ScriptVersion = '1.3.0'
 
 # The settings, one row each: the wizard asks them in this order, the JSON file holds
 # the same keys, and both check a value with Test-SettingValue.
@@ -194,8 +214,12 @@ $script:Settings = @(
         Ask = 'Disk for the data volume (a USE number of the DISKS table)' }
     @{ Key = 'DiskUniqueId'; Type = 'text'; Default = ''; Required = $false
         Ask = 'UniqueId of the chosen disk (written by the questions, not asked)' }
+    @{ Key = 'DataTargetId'; Type = 'text'; Default = ''; Required = $false
+        Ask = 'Identity of the marked place (written by the questions, not asked)' }
+    @{ Key = 'DataTarget'; Type = 'target'; Default = ''; Required = $false
+        Ask = 'Where the VMs go (a key of the STORAGE list: D:, Disk0Free, Disk2 ...)' }
     @{ Key = 'DriveLetter'; Type = 'letter'; Default = 'V'; Required = $true
-        Ask = 'Drive letter of the data volume' }
+        Ask = 'Drive letter of the data volume (the place you mark gets it)' }
     @{ Key = 'VolumeLabel'; Type = 'label'; Default = 'HyperV-Data'; Required = $true
         Ask = 'Label of the data volume' }
     @{ Key = 'MigrationNetwork'; Type = 'cidr'; Default = ''; Required = $false
@@ -240,7 +264,7 @@ $script:LogFile = ''
 # The Windows PowerShell modules the script uses, with the commands it needs from each. They come
 # with Windows Server; the Hyper-V module comes with the role (or the Hyper-V-PowerShell feature).
 $script:RequiredCommands = [ordered]@{
-    'Storage'       = @('Get-Disk', 'Get-Partition', 'Get-Volume', 'Initialize-Disk', 'New-Partition', 'Format-Volume')
+    'Storage'       = @('Get-Disk', 'Get-Partition', 'Get-Volume', 'Initialize-Disk', 'New-Partition', 'Format-Volume', 'Set-Partition')
     'NetAdapter'    = @('Get-NetAdapter', 'Rename-NetAdapter', 'Get-NetAdapterHardwareInfo', 'Get-NetAdapterAdvancedProperty', 'Set-NetAdapterAdvancedProperty')
     'NetTCPIP'      = @('Get-NetIPAddress', 'New-NetIPAddress', 'Get-NetRoute', 'New-NetRoute', 'Get-NetIPInterface', 'Set-NetIPInterface', 'Test-NetConnection')
     'DnsClient'     = @('Get-DnsClientServerAddress', 'Set-DnsClientServerAddress')
@@ -250,6 +274,9 @@ $script:RequiredCommands = [ordered]@{
     'ServerManager' = @('Get-WindowsFeature', 'Install-WindowsFeature')
 }
 $script:MaxSwitchPorts = 2
+# The smallest place the STORAGE list offers for the VMs (a VM disk grows, the ISO needs room).
+$script:MinTargetBytes = [int64]100GB
+$script:NoPlaceText = 'No place for the VMs: no NTFS or ReFS volume, free space or empty disk of 100 GB or more qualifies. If C: fills the whole virtual disk, shrink C: first (Disk Management: right-click C: > Shrink Volume): the freed space is then listed as DiskNFree. Or make a virtual disk in the PERC (iDRAC: Storage > Virtual Disks). Then run again.'
 $script:HyperVCommands = @('Get-VMHost', 'Set-VMHost', 'Enable-VMMigration', 'Get-VMSwitch', 'New-VMSwitch', 'Remove-VMSwitch', 'Get-VMNetworkAdapter', 'New-VM', 'Set-VMProcessor',
     'Set-VMFirmware', 'Add-VMDvdDrive', 'Set-VMDvdDrive', 'Get-VMNetworkAdapterVlan', 'Set-VMNetworkAdapterVlan', 'Get-VMHostSupportedVersion')
 
@@ -363,6 +390,13 @@ function Test-SettingValue {
             if ($l -notmatch '^[D-Zd-z]$') { return (& $bad 'one letter from D to Z') }
             return @{ Ok = $true; Value = $l.ToUpper(); Reason = '' }
         }
+        'target' {
+            if ($text -match '^([D-Zd-z]):?$') { return @{ Ok = $true; Value = ($Matches[1].ToUpper() + ':'); Reason = '' } }
+            if ($text -match '^[Dd]isk(\d+)$') { return @{ Ok = $true; Value = "Disk$([int]$Matches[1])"; Reason = '' } }
+            if ($text -match '^[Dd]isk(\d+)[Ff]ree$') { return @{ Ok = $true; Value = "Disk$([int]$Matches[1])Free"; Reason = '' } }
+            if ($text -match '^[Dd]isk(\d+)[Pp]art(\d+)$') { return @{ Ok = $true; Value = "Disk$([int]$Matches[1])Part$([int]$Matches[2])"; Reason = '' } }
+            return (& $bad 'a key of the STORAGE list, like D:, Disk0Free, Disk2 or Disk1Part3')
+        }
         'text' {
             if ($text.Length -gt 300) { return (& $bad 'at most 300 characters') }
             return @{ Ok = $true; Value = $text; Reason = '' }
@@ -448,7 +482,11 @@ function New-NodeConfig {
         }
     }
     $c.DriveLetter = "$($c.DriveLetter)".ToUpper()
-    $c.NetAdapterName = @(@($c.NetAdapterName) | Where-Object { "$_".Trim() } | ForEach-Object { "$_".Trim() })
+    $c.NetAdapterName = @(@($c.NetAdapterName) | ForEach-Object { "$_" -split '[,;]' } | Where-Object { "$_".Trim() } | ForEach-Object { "$_".Trim() })
+    if ("$($c.DataTarget)".Trim()) {
+        $t = Test-SettingValue -Spec (Get-SettingSpec 'DataTarget') -Value $c.DataTarget
+        if ($t.Ok) { $c.DataTarget = $t.Value }
+    }
     $c['Given'] = $given
     $c['Source'] = 'command line and defaults'
     $c['Root'] = ''; $c['IsoDir'] = ''; $c['MinBytes'] = [int64]0
@@ -583,7 +621,7 @@ function Show-Ports {
 
 # Way 1. Returns 0 (all answered), 1 (no valid answer) or 2 (cancelled).
 function Invoke-Wizard {
-    param($Cfg, [object[]]$Rows, [hashtable]$Protected, [bool]$Running, [object[]]$Ports)
+    param($Cfg, [hashtable]$Protected, [bool]$Running, [object[]]$Ports)
     Write-Section 'QUESTIONS'
     Write-Line 'INFO' 'Enter keeps the value in [brackets]. Where there is none, Enter cancels; nothing is changed then.'
     $result = {
@@ -593,32 +631,56 @@ function Invoke-Wizard {
         return 0
     }
 
-    if ((Get-DataVolumeState -Cfg $Cfg -Protected $Protected).State -ne 'ready') {
+    if ((Get-DataVolumeState -Cfg $Cfg).State -ne 'ready') {
         for ($try = 1; $try -le 3; $try++) {
             $c = & $result (Request-Setting $Cfg 'DriveLetter' -Force:($try -gt 1)); if ($c) { return $c }
             Update-Derived $Cfg
-            $state = Get-DataVolumeState -Cfg $Cfg -Protected $Protected
+            $state = Get-DataVolumeState -Cfg $Cfg
             if ($state.State -ne 'conflict') { break }
             Write-Line 'WARN' $state.Detail
             if ($Cfg.Given -contains 'DriveLetter' -or $try -eq 3) { return 1 }
         }
-        $c = & $result (Request-Setting $Cfg 'VolumeLabel'); if ($c) { return $c }
-        if ((Get-DataVolumeState -Cfg $Cfg -Protected $Protected).State -eq 'absent' -and $Cfg.DiskNumber -lt 0) {
-            $usable = @($Rows | Where-Object { $_.Use })
-            $choosable = @($Rows | Where-Object { $_.Choosable })
-            if ($usable.Count -ne 1 -and $choosable.Count -gt 0) {
-                Write-Line 'ASK' ('Disks that can become the data volume: ' + (($choosable | ForEach-Object { "$($_.Number) ($($_.Size) $($_.Bus) $($_.Name))" }) -join ', '))
-                for ($try = 1; $try -le 3; $try++) {
-                    $c = & $result (Request-Setting $Cfg 'DiskNumber' -Force); if ($c) { return $c }
-                    $Cfg.DiskUniqueId = ''
-                    $sel = Select-DataDisk -Cfg $Cfg -Rows $Rows
-                    if ($sel.Row) { $Cfg.DiskUniqueId = $sel.Row.UniqueId; break }
-                    Write-Line 'WARN' $sel.Reason
-                    $Cfg.DiskNumber = -1
-                    if ($try -eq 3) { return 1 }
+        $chosen = $null
+        if ((Get-DataVolumeState -Cfg $Cfg).State -eq 'absent' -and $Cfg.DiskNumber -lt 0) {
+            $cands = @(Get-StorageCandidates -Disks @(Get-Disk) -Protected $Protected)
+            if ($Cfg.DataTarget -or $Cfg.DataTargetId) {
+                $found = Resolve-DataTarget -Cfg $Cfg -Rows $cands
+                $chosen = $found.Row
+                if ($chosen -and $chosen.Kind -eq 'asis') {
+                    $found.Why = "$($chosen.Key) is in use now ($($chosen.Users)) and cannot get a new letter"
+                    $chosen = $null
+                }
+                if ($chosen) { if ($found.Note) { Write-Line 'INFO' $found.Note } }
+                else {
+                    Write-Line 'WARN' "$($found.Why). Mark the place again."
+                    $Cfg.DataTarget = ''; $Cfg.DataTargetId = ''
                 }
             }
+            if (-not $chosen) {
+                if ($cands.Count -eq 0) { Write-Line 'FAIL' $script:NoPlaceText; return 1 }
+                Write-Line 'ASK' "Mark where the VMs go. The place gets the drive letter $($Cfg.DriveLetter): and Hyper-V's folders (a volume in use keeps its own letter):"
+                Show-Storage $cands
+                $pick = Select-Storage -Rows $cands -Letter $Cfg.DriveLetter
+                if ($pick.Cancelled) { return 2 }
+                if (-not $pick.Shown) {
+                    Write-Line 'FAIL' 'The place for the VMs is marked in a window or a console list, never typed, and neither can be shown here (a remote session or no console). Run the script in the server''s own Windows PowerShell window, or give DataTarget in a JSON file (a key of the STORAGE list).'
+                    return 1
+                }
+                $chosen = @($cands | Where-Object { $_.Key -eq $pick.Key }) | Select-Object -First 1
+            }
+            if ($chosen.Kind -eq 'asis') {
+                # Marked as it is: that volume is the data volume under its own letter; nothing changes on it.
+                $Cfg.DriveLetter = $chosen.Letter
+                Update-Derived $Cfg
+                $Cfg.DataTarget = ''; $Cfg.DataTargetId = ''
+                Write-Line 'INFO' "The VMs go to $($Cfg.Root) on $($chosen.Letter):, which keeps its letter."
+            }
+            else {
+                $Cfg.DataTarget = $chosen.Key
+                $Cfg.DataTargetId = Get-PlaceId $chosen
+            }
         }
+        if ((Get-DataVolumeState -Cfg $Cfg).State -eq 'absent' -and (-not $chosen -or $chosen.Kind -ne 'volume')) { $c = & $result (Request-Setting $Cfg 'VolumeLabel'); if ($c) { return $c } }
     }
     foreach ($k in 'MigrationNetwork', 'MaxMigrations') { $c = & $result (Request-Setting $Cfg $k); if ($c) { return $c } }
 
@@ -661,9 +723,26 @@ function Invoke-Wizard {
         # The ports' driver VLAN tagged the VMs' traffic too: it is the default for the VM's card.
         if ($Cfg.Given -notcontains 'VMVlanId' -and [int]$Cfg.VMVlanId -eq 0) {
             $hv = Get-HostVlan -Cfg $Cfg -Plan $Ports
+            if ($hv -eq 0 -and $Running -and (Get-SwitchState $Cfg) -eq 'ready') {
+                $hc = @(Get-VMNetworkAdapterVlan -ManagementOS -VMNetworkAdapterName $Cfg.SwitchName -ErrorAction SilentlyContinue | Where-Object { "$($_.OperationMode)" -eq 'Access' -and [int]$_.AccessVlanId -gt 0 })
+                if ($hc.Count -gt 0) { $hv = [int]$hc[0].AccessVlanId }
+            }
             if ($hv -gt 0) { $Cfg.VMVlanId = $hv }
         }
-        foreach ($k in 'CpuCount', 'MemoryGB', 'DiskGB', 'GuestOS', 'VMVlanId') { $c = & $result (Request-Setting $Cfg $k); if ($c) { return $c } }
+        $cs = Get-CimInstance -ClassName Win32_ComputerSystem
+        for ($try = 1; $try -le 3; $try++) {
+            $c = & $result (Request-Setting $Cfg 'CpuCount' -Force:($try -gt 1)); if ($c) { return $c }
+            if (-not $cs.NumberOfLogicalProcessors -or $Cfg.CpuCount -le [int]$cs.NumberOfLogicalProcessors) { break }
+            Write-Line 'WARN' "This host has $($cs.NumberOfLogicalProcessors) logical processors: give the VM at most that many."
+            if ($Cfg.Given -contains 'CpuCount' -or $try -eq 3) { return 1 }
+        }
+        for ($try = 1; $try -le 3; $try++) {
+            $c = & $result (Request-Setting $Cfg 'MemoryGB' -Force:($try -gt 1)); if ($c) { return $c }
+            if (-not $cs.TotalPhysicalMemory -or ([int64]$Cfg.MemoryGB * 1GB) -lt [int64]$cs.TotalPhysicalMemory) { break }
+            Write-Line 'WARN' ('This host has {0:N0} GB of memory: give the VM less.' -f ([int64]$cs.TotalPhysicalMemory / 1GB))
+            if ($Cfg.Given -contains 'MemoryGB' -or $try -eq 3) { return 1 }
+        }
+        foreach ($k in 'DiskGB', 'GuestOS', 'VMVlanId') { $c = & $result (Request-Setting $Cfg $k); if ($c) { return $c } }
         $max = Get-MaxConfigVersion -Running $Running
         for ($try = 1; $try -le 3; $try++) {
             $c = & $result (Request-Setting $Cfg 'TargetVersion' -Force:($try -gt 1)); if ($c) { return $c }
@@ -709,6 +788,21 @@ function Copy-IsoToDataVolume {
 
 # ======================================================================== disks
 
+# The drive letters whose volumes are never touched: C:, the Windows drive, the page file, this
+# script, its log and TEMP. Letter -> reason.
+function Get-ProtectedLetters {
+    $letters = [ordered]@{ 'C' = 'holds C:' }
+    $places = @("$env:SystemDrive", "$PSScriptRoot", "$script:LogFile", "$env:TEMP")
+    foreach ($pf in @(Get-CimInstance -ClassName Win32_PageFileUsage -ErrorAction SilentlyContinue)) { $places += "$($pf.Name)" }
+    foreach ($place in $places) {
+        if ($place -match '^([A-Za-z]):') {
+            $l = $Matches[1].ToUpper()
+            if (-not $letters.Contains($l)) { $letters[$l] = "holds $($l): (Windows, page file, this script, its log or TEMP)" }
+        }
+    }
+    return $letters
+}
+
 function Get-ProtectedDisks {
     param([object[]]$Disks)
     $protected = @{}
@@ -721,15 +815,7 @@ function Get-ProtectedDisks {
         if ($d.IsBoot) { & $add ([int]$d.Number) 'boot disk' }
         if ($d.IsSystem) { & $add ([int]$d.Number) 'system disk' }
     }
-    $letters = [ordered]@{ 'C' = 'holds C:' }
-    $places = @("$env:SystemDrive", "$PSScriptRoot", "$script:LogFile", "$env:TEMP")
-    foreach ($pf in @(Get-CimInstance -ClassName Win32_PageFileUsage -ErrorAction SilentlyContinue)) { $places += "$($pf.Name)" }
-    foreach ($place in $places) {
-        if ($place -match '^([A-Za-z]):') {
-            $l = $Matches[1].ToUpper()
-            if (-not $letters.Contains($l)) { $letters[$l] = "holds $($l): (Windows, page file, this script, its log or TEMP)" }
-        }
-    }
+    $letters = Get-ProtectedLetters
     foreach ($l in @($letters.Keys)) {
         foreach ($p in @(Get-Partition -DriveLetter $l -ErrorAction SilentlyContinue)) { & $add ([int]$p.DiskNumber) $letters[$l] }
     }
@@ -799,9 +885,272 @@ function Select-DataDisk {
     return @{ Row = $null; Reason = ('{0} disks qualify ({1}): choose one with DiskNumber.' -f $usable.Count, (($usable | ForEach-Object { $_.Number }) -join ', ')) }
 }
 
+# The drive letter of a partition, or '' when it has none (Windows reports a NUL character then).
+function Get-PartLetter {
+    param($Partition)
+    $l = "$($Partition.DriveLetter)"
+    if ($l -match '^[A-Za-z]$') { return $l.ToUpper() }
+    return ''
+}
+
+# Every place the VMs can go, each with a key for the STORAGE list and DataTarget:
+#   volume  an existing NTFS or ReFS volume (D:, or Disk1Part3 without a letter): it only gets the drive
+#           letter; nothing on it is erased
+#   asis    an existing volume that something uses by its letter (a share, a service, SQL Server, the
+#           page file, this script ...): it keeps its letter, and the VMs go on it as it is
+#   free    the largest free space on a GPT disk (Disk0Free), also on the disk of C:: a new volume there
+#   disk    a RAW disk (Disk2): ERASED and set up whole
+# Never listed: C:, the Windows, boot, system, EFI, reserved, recovery and hidden partitions, USB/SD/
+# virtual/iSCSI/Fibre Channel/Storage Spaces disks, clustered, offline or read-only disks, and places
+# under 100 GB.
+function Get-StorageCandidates {
+    param([object[]]$Disks, [hashtable]$Protected)
+    $min = $script:MinTargetBytes
+    $letters = Get-ProtectedLetters
+    $rows = @()
+    foreach ($d in @($Disks | Sort-Object Number)) {
+        $n = [int]$d.Number
+        if ("$($d.BusType)" -in $script:SkipBusTypes -or $d.IsClustered -or $d.IsOffline -or $d.IsReadOnly) { continue }
+        $style = "$($d.PartitionStyle)"
+        $diskText = 'disk {0} {1} ({2})' -f $n, "$($d.FriendlyName)", "$($d.BusType)"
+        if ($Protected.ContainsKey($n)) { $diskText += ', with Windows' }
+        $serial = "$($d.SerialNumber)".Trim()
+        $parts = @()
+        if ($style -ne 'RAW') { $parts = @(Get-Partition -DiskNumber $n -ErrorAction SilentlyContinue) }
+        $onlyMsr = (@($parts | Where-Object { "$($_.Type)" -ne 'Reserved' }).Count -eq 0)
+        if ($style -eq 'RAW') {
+            if (-not $Protected.ContainsKey($n) -and [int64]$d.Size -ge $min) {
+                $rows += [pscustomobject]@{ Key = "Disk$n"; Kind = 'disk'; DiskNumber = $n; PartitionNumber = 0; Letter = ''; Offset = [int64]0
+                    SizeBytes = [int64]$d.Size; FreeBytes = [int64]$d.Size; Label = ''; FileSystem = ''; Disk = $diskText; DiskUniqueId = "$($d.UniqueId)"
+                    Serial = $serial; OnlyMsr = $false; Users = ''; What = 'RAW disk: ERASED and set up whole (GPT, NTFS 64 KB)' }
+            }
+            continue
+        }
+        foreach ($p in $parts) {
+            if ($p.IsBoot -or $p.IsSystem -or $p.IsHidden -or $p.IsShadowCopy -or $p.NoDefaultDriveLetter -or "$($p.Type)" -in @('System', 'Reserved', 'Recovery', 'Unknown')) { continue }
+            if ([int64]$p.Size -lt $min) { continue }
+            $vol = $p | Get-Volume -ErrorAction SilentlyContinue | Select-Object -First 1
+            if (-not $vol -or "$($vol.FileSystem)" -notin @('NTFS', 'ReFS')) { continue }
+            $letter = Get-PartLetter $p
+            if ($letter -eq 'C') { continue }
+            # A volume that Windows, this run or another program uses by its letter keeps it: the VMs
+            # can go on it as it is (then it is the data volume under its own letter).
+            $kind = 'volume'; $users = ''
+            $what = 'existing volume: gets the drive letter, nothing is erased'
+            if ($letter -and $letters.Contains($letter)) { $users = 'Windows, the page file, this script, its log or TEMP' }
+            elseif ($letter) { $users = (@(Get-LetterUsers -Letter $letter) -join ', ') }
+            if ($users) { $kind = 'asis'; $what = "in use, keeps the letter $($letter): ($users)" }
+            $key = "Disk$($n)Part$([int]$p.PartitionNumber)"
+            if ($letter) { $key = "$($letter):" }
+            $rows += [pscustomobject]@{ Key = $key; Kind = $kind; DiskNumber = $n; PartitionNumber = [int]$p.PartitionNumber; Letter = $letter
+                Offset = [int64]$p.Offset; SizeBytes = [int64]$p.Size; FreeBytes = [int64]$vol.SizeRemaining; Label = "$($vol.FileSystemLabel)"
+                FileSystem = "$($vol.FileSystem)"; Disk = $diskText; DiskUniqueId = "$($d.UniqueId)"; Serial = $serial; OnlyMsr = $false
+                Users = $users; What = $what }
+        }
+        if ($style -eq 'GPT' -and [int64]$d.LargestFreeExtent -ge $min) {
+            $rows += [pscustomobject]@{ Key = "Disk$($n)Free"; Kind = 'free'; DiskNumber = $n; PartitionNumber = 0; Letter = ''; Offset = [int64]0
+                SizeBytes = [int64]$d.LargestFreeExtent; FreeBytes = [int64]$d.LargestFreeExtent; Label = ''; FileSystem = ''; Disk = $diskText
+                DiskUniqueId = "$($d.UniqueId)"; Serial = $serial; OnlyMsr = $onlyMsr; Users = ''
+                What = 'free space: a new volume there, the other partitions stay' }
+        }
+    }
+    return $rows
+}
+
+# What on this server uses a drive letter: shares, service programs, AD DS and SYSVOL, SQL Server,
+# DHCP, WSUS, IIS, DFS Replication, the search index, page file settings, crash dumps, VMs. A volume
+# that something uses never gets a new letter: those would break. Data that other programs keep on a
+# volume is not found here; the CONFIRM step says so.
+function Get-LetterUsers {
+    param([string]$Letter)
+    $root = "$($Letter):\"
+    $on = { param($Path) ("$Path".Trim().Trim('"')) -like "$root*" }
+    $users = @()
+    foreach ($sh in @(Get-CimInstance -ClassName Win32_Share -ErrorAction SilentlyContinue)) {
+        if ([int64]$sh.Type -eq 0 -and (& $on $sh.Path)) { $users += "share $($sh.Name)" }
+    }
+    foreach ($sv in @(Get-CimInstance -ClassName Win32_Service -ErrorAction SilentlyContinue)) {
+        if (& $on $sv.PathName) { $users += "service $($sv.Name)" }
+    }
+    $keys = @(
+        @{ Path = 'HKLM:\SYSTEM\CurrentControlSet\Services\NTDS\Parameters'; Names = @('DSA Database file', 'Database log files path'); What = 'the AD DS database' },
+        @{ Path = 'HKLM:\SYSTEM\CurrentControlSet\Services\Netlogon\Parameters'; Names = @('SysVol'); What = 'SYSVOL' },
+        @{ Path = 'HKLM:\SYSTEM\CurrentControlSet\Control\CrashControl'; Names = @('DumpFile', 'DedicatedDumpFile', 'MinidumpDir'); What = 'the crash dump' },
+        @{ Path = 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management'; Names = @('PagingFiles'); What = 'a page file setting' },
+        @{ Path = 'HKLM:\SYSTEM\CurrentControlSet\Services\DHCPServer\Parameters'; Names = @('DatabasePath', 'BackupDatabasePath'); What = 'the DHCP database' },
+        @{ Path = 'HKLM:\SOFTWARE\Microsoft\Update Services\Server\Setup'; Names = @('ContentDir'); What = 'the WSUS content' },
+        @{ Path = 'HKLM:\SOFTWARE\Microsoft\Windows Search'; Names = @('DataDirectory'); What = 'the search index' })
+    foreach ($inst in @(Get-ChildItem -LiteralPath 'HKLM:\SOFTWARE\Microsoft\Microsoft SQL Server' -ErrorAction SilentlyContinue | Where-Object { "$($_.PSChildName)" -match '^MSSQL\d+\.' })) {
+        $keys += @{ Path = "$($inst.PSPath)\MSSQLServer"; Names = @('DefaultData', 'DefaultLog', 'BackupDirectory'); What = "SQL Server $($inst.PSChildName)" }
+        $keys += @{ Path = "$($inst.PSPath)\Setup"; Names = @('SQLDataRoot'); What = "SQL Server $($inst.PSChildName)" }
+    }
+    foreach ($k in $keys) {
+        $item = Get-ItemProperty -LiteralPath $k.Path -ErrorAction SilentlyContinue
+        if (-not $item) { continue }
+        $hit = $false
+        foreach ($name in $k.Names) { foreach ($v in @($item.$name)) { if (& $on $v) { $hit = $true } } }
+        if ($hit) { $users += $k.What }
+    }
+    $iis = ''
+    if ($env:windir) { $iis = Join-Path $env:windir 'System32\inetsrv\config\applicationHost.config' }
+    if ($iis -and (Test-Path -LiteralPath $iis -PathType Leaf)) {
+        if (Select-String -LiteralPath $iis -Pattern ('physicalPath="' + [regex]::Escape($root)) -Quiet) { $users += 'an IIS site' }
+    }
+    try {
+        foreach ($rf in @(Get-CimInstance -Namespace 'root\MicrosoftDfs' -ClassName DfsrReplicatedFolderConfig -ErrorAction Stop)) {
+            if (& $on $rf.RootPath) { $users += 'DFS Replication'; break }
+        }
+    }
+    catch { $null = $_ }
+    if (Get-Command -Name Get-VM -ErrorAction SilentlyContinue) {
+        foreach ($vm in @(Get-VM -ErrorAction SilentlyContinue)) {
+            $paths = @($vm.Path, $vm.ConfigurationLocation, $vm.SnapshotFileLocation) + @($vm.HardDrives | ForEach-Object { $_.Path })
+            if (@($paths | Where-Object { & $on $_ }).Count -gt 0) { $users += "the VM $($vm.Name)" }
+        }
+    }
+    return @($users | Select-Object -Unique)
+}
+
+# The identity of a place, saved with its key: disk and partition numbers can change between runs
+# (a virtual disk added in the PERC, a USB stick at boot); the disk's UniqueId (or, without one, its
+# serial number), the offset of a partition and the size of a free space do not.
+function Get-PlaceId {
+    param($Row)
+    $diskId = "$($Row.DiskUniqueId)"
+    if (-not $diskId -and "$($Row.Serial)") { $diskId = "sn-$($Row.Serial)" }
+    if (-not $diskId) { return '' }
+    switch ($Row.Kind) {
+        'volume' { return ('volume:{0}:{1}' -f $diskId, $Row.Offset) }
+        'asis' { return ('asis:{0}:{1}' -f $diskId, $Row.Offset) }
+        'free' { return ('free:{0}:{1}' -f $diskId, $Row.SizeBytes) }
+        default { return ('raw:{0}' -f $diskId) }
+    }
+}
+
+# True when the row is the place of the saved identity. A RAW disk that holds only the reserved (MSR)
+# partition now (a step 1 that stopped after Initialize-Disk) is listed as its free space: still the
+# same empty disk.
+function Test-PlaceMatch {
+    param($Row, [string]$Id)
+    if (-not $Id) { return $false }
+    if ((Get-PlaceId $Row) -eq $Id) { return $true }
+    if ($Row.Kind -ne 'free' -or -not $Row.OnlyMsr) { return $false }
+    return ($Id -eq ((Get-PlaceId ([pscustomobject]@{ Kind = 'disk'; DiskUniqueId = $Row.DiskUniqueId; Serial = $Row.Serial }))))
+}
+
+# The marked place in the STORAGE list. With a saved identity, the key and the identity must name the
+# same place: an edited key that names another place, or an identity that is gone, is never guessed
+# at. Returns @{ Row; Why; Note } (Why: the reason when there is no row; Note: an INFO line).
+function Resolve-DataTarget {
+    param($Cfg, [object[]]$Rows)
+    $byKey = $null
+    if ($Cfg.DataTarget) { $byKey = @($Rows | Where-Object { $_.Key -eq $Cfg.DataTarget }) | Select-Object -First 1 }
+    if (-not $Cfg.DataTargetId) {
+        if ($byKey) { return @{ Row = $byKey; Why = ''; Note = '' } }
+        return @{ Row = $null; Why = "DataTarget '$($Cfg.DataTarget)' is not in the STORAGE list"; Note = '' }
+    }
+    $byId = @($Rows | Where-Object { Test-PlaceMatch -Row $_ -Id $Cfg.DataTargetId }) | Select-Object -First 1
+    if (-not $byId) {
+        return @{ Row = $null; Why = "the place marked before (DataTarget '$($Cfg.DataTarget)') is not in the STORAGE list any more: it changed since it was marked"; Note = '' }
+    }
+    if ($byKey -and $byKey.Key -ne $byId.Key) {
+        return @{ Row = $null; Why = ("DataTarget '{0}' and the saved identity of the place (DataTargetId) name different places: {0} and {1}" -f $Cfg.DataTarget, $byId.Key); Note = '' }
+    }
+    $note = ''
+    if ($Cfg.DataTarget -and $byId.Key -ne $Cfg.DataTarget) { $note = "The place marked as $($Cfg.DataTarget) is now $($byId.Key) (the disk numbers changed): $($byId.Key) is used." }
+    return @{ Row = $byId; Why = ''; Note = $note }
+}
+
+function Format-StorageLine {
+    param($Row)
+    $now = '-'
+    if ($Row.Kind -eq 'volume') {
+        $now = '{0} {1} {2}, {3} free' -f $(if ($Row.Letter) { "$($Row.Letter):" } else { 'no letter' }), "'$($Row.Label)'", $Row.FileSystem, (Format-Size $Row.FreeBytes)
+    }
+    return ('{0,-12} {1,-9} {2,-58} {3,-34} {4}' -f $Row.Key, (Format-Size $Row.SizeBytes), $Row.What, $now, $Row.Disk)
+}
+
+function Show-Storage {
+    param([object[]]$Rows)
+    Write-Table (@($Rows) | ForEach-Object {
+            $now = '-'
+            if ($_.Kind -eq 'volume') { $now = '{0} ''{1}'' {2}, {3} free' -f $(if ($_.Letter) { "$($_.Letter):" } else { 'no letter' }), $_.Label, $_.FileSystem, (Format-Size $_.FreeBytes) }
+            [pscustomobject]@{ Key = $_.Key; Size = (Format-Size $_.SizeBytes); 'What happens' = $_.What; Now = $now; Where = $_.Disk }
+        })
+}
+
+# Way 1 marks the place for the VMs, never types it. Returns @{ Key; Cancelled; Shown }.
+function Select-Storage {
+    param([object[]]$Rows, [string]$Letter)
+    $lines = @($Rows | ForEach-Object { Format-StorageLine $_ })
+    $label = "Mark the ONE place for the VMs. It gets the drive letter $($Letter): and Hyper-V's folders. An existing volume keeps its data; a volume in use keeps its letter."
+    $r = Show-MarkDialog -Title 'Where the VMs go' -Label $label -Lines $lines -Max 1
+    if (-not $r.Shown) {
+        $keys = @(for ($i = 1; $i -le $Rows.Count; $i++) { Get-PortKey $i })
+        $r = Show-MarkList -Lines $lines -Keys $keys -Max 1
+    }
+    $key = ''
+    if (@($r.Indexes).Count -gt 0) { $key = $Rows[[int]@($r.Indexes)[0]].Key }
+    return @{ Key = $key; Cancelled = $r.Cancelled; Shown = $r.Shown }
+}
+
+# The chosen place, checked again right before the change: the same partition (offset) or the same disk.
+function Assert-TargetStillSafe {
+    param($Target)
+    $d = Get-Disk -Number $Target.DiskNumber -ErrorAction Stop
+    if ("$($d.UniqueId)" -ne $Target.DiskUniqueId -or "$($d.SerialNumber)".Trim() -ne "$($Target.Serial)") {
+        throw "disk $($Target.DiskNumber) is no longer the disk of the plan (the disk numbers changed). Nothing was changed."
+    }
+    if ($Target.Kind -eq 'volume') {
+        $p = Get-Partition -DiskNumber $Target.DiskNumber -PartitionNumber $Target.PartitionNumber -ErrorAction Stop
+        if ([int64]$p.Offset -ne $Target.Offset) { throw "partition $($Target.PartitionNumber) of disk $($Target.DiskNumber) changed since the plan. Nothing was changed." }
+    }
+    if ($Target.Kind -eq 'free' -and [int64]$d.LargestFreeExtent -ne [int64]$Target.SizeBytes) {
+        throw ('the free space on disk {0} changed since the plan ({1}, now {2}). Nothing was changed.' -f $Target.DiskNumber, (Format-Size $Target.SizeBytes), (Format-Size $d.LargestFreeExtent))
+    }
+}
+
+# Formats a partition made by this run, tried three times (the new volume may not be visible yet).
+function Format-NewPartition {
+    param($Cfg, $Partition, [int]$DiskNumber)
+    for ($try = 1; $try -le 3; $try++) {
+        try {
+            $null = Format-Volume -Partition $Partition -FileSystem NTFS -AllocationUnitSize 65536 -NewFileSystemLabel $Cfg.VolumeLabel -Confirm:$false -ErrorAction Stop
+            return
+        }
+        catch {
+            if ($try -eq 3) { throw "the partition on disk $DiskNumber was made, but formatting it failed three times: $($_.Exception.Message)" }
+            Start-Sleep -Seconds 5
+        }
+    }
+}
+
+# Makes the chosen place the data volume with the drive letter of the settings.
+function Set-DataTarget {
+    param($Cfg, $Target)
+    Assert-TargetStillSafe $Target
+    switch ($Target.Kind) {
+        'volume' {
+            if ($Target.Letter -ne $Cfg.DriveLetter) {
+                Set-Partition -DiskNumber $Target.DiskNumber -PartitionNumber $Target.PartitionNumber -NewDriveLetter $Cfg.DriveLetter -ErrorAction Stop
+            }
+        }
+        'free' {
+            $part = New-Partition -DiskNumber $Target.DiskNumber -UseMaximumSize -DriveLetter $Cfg.DriveLetter -ErrorAction Stop
+            Format-NewPartition -Cfg $Cfg -Partition $part -DiskNumber $Target.DiskNumber
+        }
+        'disk' {
+            if ("$((Get-Disk -Number $Target.DiskNumber -ErrorAction Stop).PartitionStyle)" -ne 'RAW') { throw "disk $($Target.DiskNumber) is no longer empty. Nothing was changed." }
+            Initialize-Disk -Number $Target.DiskNumber -PartitionStyle GPT -ErrorAction Stop
+            $part = New-Partition -DiskNumber $Target.DiskNumber -UseMaximumSize -DriveLetter $Cfg.DriveLetter -ErrorAction Stop
+            Format-NewPartition -Cfg $Cfg -Partition $part -DiskNumber $Target.DiskNumber
+        }
+    }
+}
+
 # Returns @{ State = ready | absent | conflict; Detail }.
 function Get-DataVolumeState {
-    param($Cfg, [hashtable]$Protected)
+    param($Cfg)
     $l = $Cfg.DriveLetter
     $vol = Get-Volume -DriveLetter $l -ErrorAction SilentlyContinue
     if (-not $vol) {
@@ -812,8 +1161,8 @@ function Get-DataVolumeState {
     }
     if ("$($vol.DriveType)" -ne 'Fixed') { return @{ State = 'conflict'; Detail = "$($l): is a $($vol.DriveType) drive. Choose another drive letter." } }
     $part = @(Get-Partition -DriveLetter $l -ErrorAction SilentlyContinue) | Select-Object -First 1
-    if ($part -and $Protected.ContainsKey([int]$part.DiskNumber)) {
-        return @{ State = 'conflict'; Detail = "$($l): is on a protected disk ($($Protected[[int]$part.DiskNumber]))." }
+    if ($part -and ($part.IsBoot -or $part.IsSystem)) {
+        return @{ State = 'conflict'; Detail = "$($l): is the Windows or system volume. Choose another drive letter." }
     }
     $fs = "$($vol.FileSystem)"
     if (($fs -eq '' -or $fs -eq 'RAW') -and $part) {
@@ -822,10 +1171,10 @@ function Get-DataVolumeState {
     if ($fs -notin @('NTFS', 'ReFS')) {
         return @{ State = 'conflict'; Detail = "$($l): has the file system '$fs', not NTFS or ReFS." }
     }
-    if ([int64]$vol.Size -lt $Cfg.MinBytes) {
+    if ([int64]$vol.Size -lt $script:MinTargetBytes) {
         return @{ State = 'conflict'; Detail = ('{0}: is only {1}. Choose another drive letter.' -f $l, (Format-Size $vol.Size)) }
     }
-    return @{ State = 'ready'; Detail = ('{0}: {1}, {2}, {3}' -f $l, $vol.FileSystemLabel, (Format-Size $vol.Size), $fs) }
+    return @{ State = 'ready'; Detail = ('{0}: {1}, {2}, {3}, {4} free' -f $l, $vol.FileSystemLabel, (Format-Size $vol.Size), $fs, (Format-Size $vol.SizeRemaining)) }
 }
 
 function Assert-DiskStillSafe {
@@ -845,17 +1194,8 @@ function Initialize-DataDisk {
     if ("$($disk.PartitionStyle)" -eq 'RAW') { Initialize-Disk -Number $n -PartitionStyle GPT }
     $part = New-Partition -DiskNumber $n -UseMaximumSize -DriveLetter $Cfg.DriveLetter
     # The partition object this run made is formatted, not the letter: the new volume may not
-    # be visible under its letter yet ("No MSFT_Volume objects found"). Tried three times.
-    for ($try = 1; $try -le 3; $try++) {
-        try {
-            $null = Format-Volume -Partition $part -FileSystem NTFS -AllocationUnitSize 65536 -NewFileSystemLabel $Cfg.VolumeLabel -Confirm:$false -ErrorAction Stop
-            return
-        }
-        catch {
-            if ($try -eq 3) { throw "the partition on disk $n was made, but formatting it failed three times: $($_.Exception.Message)" }
-            Start-Sleep -Seconds 5
-        }
-    }
+    # be visible under its letter yet ("No MSFT_Volume objects found").
+    Format-NewPartition -Cfg $Cfg -Partition $part -DiskNumber $n
 }
 
 # ======================================================================== Hyper-V role and host
@@ -1052,7 +1392,7 @@ function Set-PortRenameHolds {
     foreach ($r in @($Plan | Where-Object { $_.Current -ne $_.Target })) {
         $holder = @($others | Where-Object { "$($_.Name)" -eq $r.Target }) | Select-Object -First 1
         if ($holder) {
-            $warn += "$($r.Current) keeps its name: '$($r.Target)' is held by '$($holder.InterfaceDescription)' (not a port, or no longer present; Device Manager > View > Show hidden devices frees the name)"
+            $warn += "$($r.Current) keeps its name: '$($r.Target)' is held by '$($holder.InterfaceDescription)' (not a port, or no longer present; to free the name: Device Manager > View > Show hidden devices, then uninstall that greyed-out adapter)"
             $r.Target = $r.Current
         }
     }
@@ -1126,7 +1466,7 @@ function Resolve-PortSelection {
             $row = @($Plan | Where-Object { $_.Target -eq "$t" }) | Select-Object -First 1
             if (-not $row) { $row = @($Plan | Where-Object { $_.Current -eq "$t" }) | Select-Object -First 1 }
             if (-not $row) {
-                $was = @($Map | Where-Object { "$($_.Old)" -eq "$t" }) | Select-Object -First 1
+                $was = @($Map | Where-Object { "$($_.Old)" -eq "$t" -or "$($_.New)" -eq "$t" }) | Select-Object -First 1
                 if ($was) { $row = @($Plan | Where-Object { $_.Mac -eq "$($was.Mac)" }) | Select-Object -First 1 }
             }
         }
@@ -1150,45 +1490,53 @@ function Format-PortLine {
 # has a desktop, a check list in the console otherwise. Returns @{ Picked; Cancelled; Shown }.
 function Select-Ports {
     param([object[]]$Plan, [int]$Max)
-    $r = Show-PortDialog -Plan $Plan -Max $Max
-    if ($r.Shown) { return $r }
-    return (Show-PortCheckList -Plan $Plan -Max $Max)
+    $lines = @($Plan | ForEach-Object { Format-PortLine $_ })
+    $label = "Mark 1 or $Max ports for the switch (two make a teamed switch). The network on them drops for a few seconds."
+    $r = Show-MarkDialog -Title 'Ports for the virtual switch' -Label $label -Lines $lines -Max $Max
+    if (-not $r.Shown) { $r = Show-MarkList -Lines $lines -Keys @($Plan | ForEach-Object { Get-PortKey $_.Number }) -Max $Max }
+    return @{ Picked = @($r.Indexes | ForEach-Object { $Plan[[int]$_].Target }); Cancelled = $r.Cancelled; Shown = $r.Shown }
 }
 
-function Show-PortDialog {
-    param([object[]]$Plan, [int]$Max)
-    $none = @{ Picked = @(); Cancelled = $false; Shown = $false }
+# A window with one check box per line; OK only with 1 to $Max lines marked. Returns
+# @{ Indexes; Cancelled; Shown }.
+function Show-MarkDialog {
+    param([string]$Title, [string]$Label, [string[]]$Lines, [int]$Max)
+    $none = @{ Indexes = @(); Cancelled = $false; Shown = $false }
     if (-not (Test-DesktopDialog)) { return $none }
     try {
         Add-Type -AssemblyName System.Windows.Forms, System.Drawing -ErrorAction Stop
         $form = New-Object System.Windows.Forms.Form
-        $form.Text = 'Ports for the virtual switch'
+        $form.Text = $Title
         $form.StartPosition = 'CenterScreen'; $form.TopMost = $true; $form.FormBorderStyle = 'FixedDialog'
         $form.MaximizeBox = $false; $form.MinimizeBox = $false; $form.ClientSize = New-Object System.Drawing.Size(900, 320)
-        $label = New-Object System.Windows.Forms.Label
-        $label.Text = "Mark 1 or $Max ports for the switch (two make a teamed switch). The network on them drops for a few seconds."
-        $label.SetBounds(12, 10, 876, 22)
+        $text = New-Object System.Windows.Forms.Label
+        $text.Text = $Label
+        $text.SetBounds(12, 10, 876, 22)
         $list = New-Object System.Windows.Forms.CheckedListBox
         $list.CheckOnClick = $true; $list.SetBounds(12, 38, 876, 226)
         $list.Font = New-Object System.Drawing.Font('Consolas', 10)
-        foreach ($r in $Plan) { $null = $list.Items.Add((Format-PortLine $r)) }
+        foreach ($l in $Lines) { $null = $list.Items.Add($l) }
         $ok = New-Object System.Windows.Forms.Button
         $ok.Text = 'OK'; $ok.SetBounds(706, 278, 85, 30); $ok.Enabled = $false; $ok.DialogResult = [System.Windows.Forms.DialogResult]::OK
         $cancel = New-Object System.Windows.Forms.Button
         $cancel.Text = 'Cancel'; $cancel.SetBounds(803, 278, 85, 30); $cancel.DialogResult = [System.Windows.Forms.DialogResult]::Cancel
         $list.Add_ItemCheck({
                 param($src, $e)
+                if ($Max -eq 1 -and $e.NewValue -eq [System.Windows.Forms.CheckState]::Checked) {
+                    foreach ($j in @($src.CheckedIndices)) { if ([int]$j -ne $e.Index) { $src.SetItemChecked([int]$j, $false) } }
+                    $ok.Enabled = $true
+                    return
+                }
                 $count = $src.CheckedItems.Count
                 if ($e.NewValue -eq [System.Windows.Forms.CheckState]::Checked) { $count++ } else { $count-- }
                 if ($count -gt $Max) { $e.NewValue = $e.CurrentValue; $count = $src.CheckedItems.Count }
                 $ok.Enabled = ($count -ge 1 -and $count -le $Max)
             }.GetNewClosure())
-        $form.Controls.AddRange(@($label, $list, $ok, $cancel))
+        $form.Controls.AddRange(@($text, $list, $ok, $cancel))
         $form.AcceptButton = $ok; $form.CancelButton = $cancel
         try {
-            if ($form.ShowDialog() -ne [System.Windows.Forms.DialogResult]::OK) { return @{ Picked = @(); Cancelled = $true; Shown = $true } }
-            $picked = @($list.CheckedIndices | ForEach-Object { $Plan[[int]$_].Target })
-            return @{ Picked = $picked; Cancelled = $false; Shown = $true }
+            if ($form.ShowDialog() -ne [System.Windows.Forms.DialogResult]::OK) { return @{ Indexes = @(); Cancelled = $true; Shown = $true } }
+            return @{ Indexes = @($list.CheckedIndices | ForEach-Object { [int]$_ }); Cancelled = $false; Shown = $true }
         }
         finally { $form.Dispose() }
     }
@@ -1213,31 +1561,32 @@ function Get-PortKey {
     return [string][char](96 + $Number - 9)
 }
 
-function Show-PortCheckList {
-    param([object[]]$Plan, [int]$Max)
-    if (@($Plan | Where-Object { $_.Number -gt 35 }).Count -gt 0 -or -not (Test-CanReadKey)) { return @{ Picked = @(); Cancelled = $false; Shown = $false } }
+# The same list in the console: each line has a key (1-9, then a-z); the key marks or unmarks it,
+# Enter takes the marked lines, Esc cancels. Returns @{ Indexes; Cancelled; Shown }.
+function Show-MarkList {
+    param([string[]]$Lines, [string[]]$Keys, [int]$Max)
+    if (@($Lines).Count -gt 35 -or @($Keys).Count -ne @($Lines).Count -or -not (Test-CanReadKey)) { return @{ Indexes = @(); Cancelled = $false; Shown = $false } }
     $marked = New-Object System.Collections.ArrayList
     while ($true) {
-        foreach ($r in $Plan) {
+        for ($i = 0; $i -lt $Lines.Count; $i++) {
             $box = '[ ]'
-            if ($marked -contains $r.Number) { $box = '[x]' }
-            Write-Host ('  {0} {1}  {2}' -f $box, (Get-PortKey $r.Number), (Format-PortLine $r))
+            if ($marked -contains $i) { $box = '[x]' }
+            Write-Host ('  {0} {1}  {2}' -f $box, $Keys[$i], $Lines[$i])
         }
-        Write-Host "  Press a port's key to mark or unmark it (at most $Max), Enter to take the marked ports, Esc to cancel."
+        Write-Host "  Press a line's key to mark or unmark it (at most $Max), Enter to take the marked lines, Esc to cancel."
         $k = Read-Key
-        if ("$($k.Key)" -eq 'Escape') { return @{ Picked = @(); Cancelled = $true; Shown = $true } }
+        if ("$($k.Key)" -eq 'Escape') { return @{ Indexes = @(); Cancelled = $true; Shown = $true } }
         if ("$($k.Key)" -eq 'Enter') {
-            if ($marked.Count -ge 1) { return @{ Picked = @($Plan | Where-Object { $marked -contains $_.Number } | ForEach-Object { $_.Target }); Cancelled = $false; Shown = $true } }
-            Write-Line 'WARN' 'Mark at least one port.'
+            if ($marked.Count -ge 1) { return @{ Indexes = @($marked | Sort-Object); Cancelled = $false; Shown = $true } }
+            Write-Line 'WARN' 'Mark at least one line.'
             continue
         }
-        $hit = @($Plan | Where-Object { (Get-PortKey $_.Number) -eq "$($k.KeyChar)".ToLower() }) | Select-Object -First 1
-        $d = 0
-        if ($hit) { $d = [int]$hit.Number }
-        if ($d -gt 0) {
-            if ($marked -contains $d) { $marked.Remove($d) }
-            elseif ($marked.Count -ge $Max) { Write-Line 'WARN' "At most $Max ports: unmark one first." }
-            else { $null = $marked.Add($d) }
+        $i = [array]::IndexOf([string[]]$Keys, "$($k.KeyChar)".ToLower())
+        if ($i -ge 0) {
+            if ($marked -contains $i) { $marked.Remove($i) }
+            elseif ($Max -eq 1) { $marked.Clear(); $null = $marked.Add($i) }
+            elseif ($marked.Count -ge $Max) { Write-Line 'WARN' "At most $Max can be marked: unmark one first." }
+            else { $null = $marked.Add($i) }
         }
     }
 }
@@ -1862,20 +2211,25 @@ function Invoke-Setup {
     if ($role -eq 'NoServerManager') { Write-Line 'FAIL' 'Get-WindowsFeature is missing: this needs Windows Server.'; return 1 }
     $running = ($role -eq 'Running')
     $ports = @(Get-PortPlan)
+    # Names held by another adapter are settled first, so the table, the window and the saved
+    # answers use the name each port will really have.
+    $portWarn = @(Set-PortRenameHolds -Plan $ports)
     Write-Section 'PORTS'
     Show-Ports $ports
 
     # ---------------------------------------------------------------- way 1: the questions
-    if ($Cfg.Apply -and $Cfg.Source -eq 'questions') {
-        $code = Invoke-Wizard -Cfg $Cfg -Rows $rows -Protected $protected -Running $running -Ports $ports
+    # Saved answers of an earlier run count as given: only what they do not hold is asked
+    # (for example the place for the VMs, after an update of the script).
+    $asked = ($Cfg.Apply -and ($Cfg.Source -eq 'questions' -or "$($Cfg.Source)".StartsWith('saved answers')))
+    if ($asked) {
+        $code = Invoke-Wizard -Cfg $Cfg -Protected $protected -Running $running -Ports $ports
         if ($code -eq 2) { Write-Line 'INFO' 'Cancelled. Nothing was changed.'; return 2 }
         if ($code -ne 0) { Write-Line 'FAIL' 'No valid answer. Nothing was changed.'; return 1 }
     }
 
-    $portWarn = @(Set-PortRenameHolds -Plan $ports)
     $swExists = $false
     if ($Cfg.SwitchName -and (Get-Command -Name Get-VMSwitch -ErrorAction SilentlyContinue)) { $swExists = ((Get-SwitchState $Cfg) -eq 'ready') }
-    if ($swExists -and $Cfg.Source -ne 'questions' -and $Cfg.Given -notcontains 'VMVlanId' -and [int]$Cfg.VMVlanId -eq 0 -and (Get-Command -Name Get-VMNetworkAdapterVlan -ErrorAction SilentlyContinue)) {
+    if ($swExists -and -not $asked -and $Cfg.Given -notcontains 'VMVlanId' -and [int]$Cfg.VMVlanId -eq 0 -and (Get-Command -Name Get-VMNetworkAdapterVlan -ErrorAction SilentlyContinue)) {
         $hc = @(Get-VMNetworkAdapterVlan -ManagementOS -VMNetworkAdapterName $Cfg.SwitchName -ErrorAction SilentlyContinue | Where-Object { "$($_.OperationMode)" -eq 'Access' -and [int]$_.AccessVlanId -gt 0 })
         if ($hc.Count -gt 0) {
             $Cfg.VMVlanId = [int]$hc[0].AccessVlanId
@@ -1887,21 +2241,49 @@ function Invoke-Setup {
         if ($sel.Error) { Write-Line 'FAIL' "NetAdapterName: $($sel.Error)"; return 1 }
         $Cfg.NetAdapterName = $sel.Targets
         $hv = Get-HostVlan -Cfg $Cfg -Plan $ports
-        if ($hv -gt 0 -and $Cfg.Source -ne 'questions' -and $Cfg.Given -notcontains 'VMVlanId' -and [int]$Cfg.VMVlanId -eq 0) {
+        if ($hv -gt 0 -and -not $asked -and $Cfg.Given -notcontains 'VMVlanId' -and [int]$Cfg.VMVlanId -eq 0) {
             $Cfg.VMVlanId = $hv
             Write-Line 'INFO' "VMVlanId: VLAN $hv of the ports (their driver tagged the VMs' traffic too); set VMVlanId to change it."
         }
     }
     $renames = @($ports | Where-Object { $_.Current -ne $_.Target })
-    $volume = Get-DataVolumeState -Cfg $Cfg -Protected $protected
+    $volume = Get-DataVolumeState -Cfg $Cfg
     $pick = $null
+    $target = $null
     if ($volume.State -eq 'conflict') { Write-Line 'FAIL' $volume.Detail; return 1 }
+    if ($volume.State -eq 'ready' -and $Cfg.DataTarget) { Write-Line 'INFO' "DataTarget '$($Cfg.DataTarget)' is not used: $($Cfg.DriveLetter): exists and is the place for the VMs." }
     if ($volume.State -eq 'absent') {
-        $pick = Select-DataDisk -Cfg $Cfg -Rows $rows
-        if (-not $pick.Row) { Write-Line 'FAIL' $pick.Reason; return 1 }
-        if ($Cfg.DiskNumber -ge 0 -and -not $Cfg.DiskUniqueId) {
-            $Cfg.DiskUniqueId = $pick.Row.UniqueId
-            if ($Cfg.Apply -and $Cfg.Source -eq 'questions') { Save-Answers $Cfg }
+        $cands = @(Get-StorageCandidates -Disks $disks -Protected $protected)
+        Write-Section 'STORAGE'
+        if ($cands.Count -gt 0) { Show-Storage $cands } else { Write-Line 'INFO' 'No volume, free space or empty disk of 100 GB or more qualifies.' }
+        if ($Cfg.DataTarget -or $Cfg.DataTargetId) {
+            $found = Resolve-DataTarget -Cfg $Cfg -Rows $cands
+            $target = $found.Row
+            if (-not $target) {
+                $how = 'Set DataTarget to a key of the STORAGE list above.'
+                if ($Cfg.DataTargetId) { $how = 'Mark it again (-Apply, the questions), or set DataTarget to a key of the STORAGE list above and DataTargetId to empty.' }
+                Write-Line 'FAIL' "$($found.Why). $how"
+                return 1
+            }
+            if ($target.Kind -eq 'asis') {
+                Write-Line 'FAIL' ("{0} is in use ({1}) and keeps its letter. To put the VMs on it as it is, set DriveLetter to {2} and DataTarget to empty." -f $target.Key, $target.Users, $target.Letter)
+                return 1
+            }
+            if ($found.Note) { Write-Line 'INFO' $found.Note }
+            $Cfg.DataTarget = $target.Key
+            $Cfg.DataTargetId = Get-PlaceId $target
+        }
+        else {
+            $pick = Select-DataDisk -Cfg $Cfg -Rows $rows
+            if (-not $pick.Row) {
+                if ($Cfg.DiskNumber -ge 0) { Write-Line 'FAIL' "DiskNumber: $($pick.Reason)"; return 1 }
+                if ($cands.Count -eq 0) { Write-Line 'FAIL' $script:NoPlaceText; return 1 }
+                $pick = $null   # nothing chosen yet: the PLAN asks for it
+            }
+            elseif ($Cfg.DiskNumber -ge 0 -and -not $Cfg.DiskUniqueId) {
+                $Cfg.DiskUniqueId = $pick.Row.UniqueId
+                if ($asked) { Save-Answers $Cfg }
+            }
         }
     }
     $fwMissing = @(Get-MissingFirewallRules)
@@ -1938,8 +2320,29 @@ function Invoke-Setup {
     $portText = @($chosen | ForEach-Object { $ip = ''; if ($_.IPv4) { $ip = ", $($_.IPv4)" }; "$($_.Target) ($($_.Card)$ip)" }) -join ', '
     $remoteWhy = "this server's own network ($portText) moves to the switch: run the script from the iDRAC virtual console or at the server, not over RDP or PowerShell remoting"
     $finishRows = @()
-    if ($volume.State -eq 'ready') { Write-Line 'OK' "1 Storage: $($volume.Detail)" }
-    else { $todo++; Write-Line 'TODO' ("1 Storage: ERASE disk {0} ({1}, {2}) -> GPT, NTFS 64 KB, {3}: '{4}'" -f $pick.Row.Number, $pick.Row.Name, $pick.Row.Size, $Cfg.DriveLetter, $Cfg.VolumeLabel) }
+    if ($volume.State -eq 'ready') { Write-Line 'OK' "1 Storage: $($volume.Detail); Hyper-V's folders in $($Cfg.Root)" }
+    elseif ($target) {
+        $todo++
+        switch ($target.Kind) {
+            'volume' {
+                Write-Line 'TODO' ("1 Storage: the volume {0} ('{1}', {2} {3}, {4} free, {5}) gets the letter {6}:; nothing on it is erased; Hyper-V's folders go to {7}" -f $target.Key, $target.Label, (Format-Size $target.SizeBytes), $target.FileSystem, (Format-Size $target.FreeBytes), $target.Disk, $Cfg.DriveLetter, $Cfg.Root)
+                if ($target.Letter -and $target.Letter -ne $Cfg.DriveLetter -and $Cfg.IsoPath -like "$($target.Letter):\*") {
+                    $isoNew = $Cfg.DriveLetter + $Cfg.IsoPath.Substring(1)
+                    if ($asked) { Write-Line 'INFO' "1 Storage: the ISO on $($target.Letter): is then read as $isoNew (the saved answers change with it)" }
+                    else { Write-Line 'WARN' "1 Storage: the ISO on $($target.Letter): is then read as $isoNew. Change IsoPath in the settings file to it for the next runs." }
+                }
+            }
+            'free' { Write-Line 'TODO' ("1 Storage: a new volume {0}: '{1}' (NTFS 64 KB) in the {2} free space of {3}; the other partitions stay as they are; Hyper-V's folders go to {4}" -f $Cfg.DriveLetter, $Cfg.VolumeLabel, (Format-Size $target.SizeBytes), $target.Disk, $Cfg.Root) }
+            default { Write-Line 'TODO' ("1 Storage: ERASE the RAW {0} ({1}) and set it up as {2}: '{3}' (GPT, NTFS 64 KB); Hyper-V's folders go to {4}" -f $target.Disk, (Format-Size $target.SizeBytes), $Cfg.DriveLetter, $Cfg.VolumeLabel, $Cfg.Root) }
+        }
+        $need = [int64]$Cfg.DiskGB * 1GB + 20GB
+        if ($target.FreeBytes -lt $need) { Write-Line 'WARN' ("1 Storage: only {0} free on {1}; the VM disk can grow to {2} GB" -f (Format-Size $target.FreeBytes), $target.Key, $Cfg.DiskGB) }
+    }
+    elseif ($pick) { $todo++; Write-Line 'TODO' ("1 Storage: ERASE disk {0} ({1}, {2}) -> GPT, NTFS 64 KB, {3}: '{4}'" -f $pick.Row.Number, $pick.Row.Name, $pick.Row.Size, $Cfg.DriveLetter, $Cfg.VolumeLabel) }
+    else {
+        $todo++; $missing += 'DataTarget'
+        Write-Line 'ASK' ("1 Storage: the place for the VMs (it gets {0}: and Hyper-V's folders): mark it in the STORAGE list (the questions of -Apply), or set DataTarget to its key in the JSON file" -f $Cfg.DriveLetter)
+    }
     if (@(Get-NetFirewallProfile -PolicyStore ActiveStore -ErrorAction SilentlyContinue | Where-Object { "$($_.AllowLocalFirewallRules)" -eq 'False' }).Count -gt 0) {
         Write-Line 'WARN' '2 Firewall: a domain policy ignores local firewall rules on this server: TCP 6600 and 445 must be opened by that policy (check 12 shows the rules in effect)'
     }
@@ -1975,7 +2378,7 @@ function Invoke-Setup {
         }
     }
     else {
-        if ($hostChanges.Count -eq 0) { Write-Line 'OK' "4 Host: folders on $($Cfg.DriveLetter):, live migration, Kerberos, SMB, networks" }
+        if ($hostChanges.Count -eq 0) { Write-Line 'OK' "4 Host: Hyper-V's default folders in $($Cfg.Root), live migration, Kerberos, SMB, networks" }
         else { $todo++; foreach ($c in $hostChanges) { Write-Line 'TODO' "4 Host: $c" } }
         $finishCard = $false
         if ($switchState -eq 'ready') {
@@ -2050,6 +2453,15 @@ function Invoke-Setup {
     # ---------------------------------------------------------------- confirm
     Write-Section 'CONFIRM'
     if ($pick) { Write-Line 'WARN' ("Disk {0} ({1}, {2}) will be ERASED and become {3}:" -f $pick.Row.Number, $pick.Row.Name, $pick.Row.Size, $Cfg.DriveLetter) }
+    if ($target -and $target.Kind -eq 'volume' -and $target.Letter -and $target.Letter -ne $Cfg.DriveLetter) {
+        Write-Line 'WARN' ("{0} becomes {1}: (its data stays). No share, service program, AD DS, SYSVOL, SQL Server, DHCP, WSUS, IIS, DFS Replication, search index, page file, crash dump or VM setting was found on {0}; data that other programs keep on {0} is not checked: change their paths to {1}:." -f $target.Key, $Cfg.DriveLetter)
+    }
+    if ($target -and $target.Kind -eq 'free') { Write-Line 'WARN' ("A new volume {0}: is made in the {1} of free space on {2}; the other partitions there stay as they are." -f $Cfg.DriveLetter, (Format-Size $target.SizeBytes), $target.Disk) }
+    if ($target -and $target.Kind -eq 'disk') {
+        $sn = ''
+        if ($target.Serial) { $sn = ", serial $($target.Serial)" }
+        Write-Line 'WARN' ("The RAW {0} ({1}{2}) is ERASED and set up as {3}:. RAW means Windows reads no partitions on it: make sure no other system uses it." -f $target.Disk, (Format-Size $target.SizeBytes), $sn, $Cfg.DriveLetter)
+    }
     if ($role -in @('Available', 'RestartPending') -and $Cfg.RestartIfNeeded) { Write-Line 'WARN' 'Windows RESTARTS by itself at the end of this run, for Hyper-V.' }
     if ($renames.Count -gt 0) { Write-Line 'INFO' ("The ports are renamed: " + (($renames | ForEach-Object { "'$($_.Current)' -> $($_.Target)" }) -join ', ')) }
     if ($running -and $switchState -eq 'absent') { Write-Line 'WARN' "The network on $($Cfg.NetAdapterName -join ', ') drops for a few seconds when the switch is created$vlanNote." }
@@ -2066,7 +2478,18 @@ function Invoke-Setup {
             if ($chosenNums.Count -gt 0) { $Cfg.NetAdapterName = @($ports | Where-Object { $chosenNums -contains $_.Number } | ForEach-Object { $_.Target }) }
             Write-Line 'OK' "$step done"
         }
-        if ($pick) { $step = '1 Storage'; Initialize-DataDisk -Cfg $Cfg -Row $pick.Row; Write-Line 'OK' "$step done" }
+        if ($target) {
+            $step = '1 Storage'
+            Set-DataTarget -Cfg $Cfg -Target $target
+            Write-Line 'OK' "$step done: $($Cfg.DriveLetter): is the place for the VMs"
+            if ($target.Kind -eq 'volume' -and $target.Letter -and $target.Letter -ne $Cfg.DriveLetter -and $Cfg.IsoPath -like "$($target.Letter):\*") {
+                $Cfg.IsoPath = $Cfg.DriveLetter + $Cfg.IsoPath.Substring(1)
+                Write-Line 'INFO' "IsoPath is now $($Cfg.IsoPath): its volume got the letter $($Cfg.DriveLetter):."
+            }
+            # V: exists now and is found by its letter: the place's key and identity are not needed any more.
+            if ($asked) { $Cfg.DataTarget = ''; $Cfg.DataTargetId = ''; Save-Answers $Cfg }
+        }
+        elseif ($pick) { $step = '1 Storage'; Initialize-DataDisk -Cfg $Cfg -Row $pick.Row; Write-Line 'OK' "$step done" }
         if ($fwMissing.Count -gt 0) { $step = '2 Firewall'; Add-FirewallRules -Rules $fwMissing; Write-Line 'OK' "$step done" }
         if ($role -in @('Available', 'NoModule')) {
             $step = '3 Hyper-V'
@@ -2154,7 +2577,7 @@ function Resolve-Config {
             }
         }
         if ($saved -and (Test-Path -LiteralPath $saved -PathType Leaf)) {
-            if ($first.CheckReady -or $first.PrepareMove) { $file = $saved; $source = "saved answers $saved" }
+            if ($first.CheckReady -or $first.PrepareMove -or -not $first.Apply) { $file = $saved; $source = "saved answers $saved" }
             elseif ($first.Apply -and (Test-CanAsk)) {
                 $use = "$(Read-Answer "Use the answers saved in $saved ? [Y/n]")".Trim()
                 if ($use -notmatch '^(n|no|nein)$') { $file = $saved; $source = "saved answers $saved" }
@@ -2169,6 +2592,8 @@ function Resolve-Config {
     }
     foreach ($k in $Bound.Keys) { $merged[$k] = $Bound[$k] }
     if (@($Bound.Keys) -contains 'DiskNumber' -and @($Bound.Keys) -notcontains 'DiskUniqueId') { $merged['DiskUniqueId'] = '' }
+    # A place named on the command line is found by its key, not by an identity saved for another one.
+    if (@($Bound.Keys) -contains 'DataTarget') { $merged['DataTargetId'] = '' }
     $cfg = New-NodeConfig -Values $merged
     if (-not $first.Apply -and -not $file) { $source = 'defaults and command line (the questions come with -Apply)' }
     elseif (-not (Test-CanAsk) -and -not $file) { $source = 'defaults and command line (this session cannot ask)' }

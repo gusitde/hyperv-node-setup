@@ -66,7 +66,7 @@ h2{break-after:avoid}tr{break-inside:avoid}}
 <header class="bar"><a href="GUIDE.html" class="here" aria-current="page">Hyper-V node setup: the guide</a><a href="WIZARD-MOCKUP.html">The questions, shown</a></header>
 <main>
 <h1>Hyper-V node setup: step by step</h1>
-<p class="lede">Setup-HyperVNode.ps1 turns the Dell server into a Hyper-V host with one VM that is ready for a shared-nothing live migration to the destination cluster. Without -Apply it changes nothing. It takes its settings in one of two ways: it asks you (way 1), or it reads a JSON file (way 2).</p>
+<p class="lede">Setup-HyperVNode.ps1 (version 1.3.0) turns the Dell server into a Hyper-V host with one VM that is ready for a shared-nothing live migration to the destination cluster. Without -Apply it changes nothing. It takes its settings in one of two ways: it asks you (way 1), or it reads a JSON file (way 2).</p>
 <nav class="toc" aria-label="Contents"><p class="toc-title">Contents</p><ul>
 <li><a href="#what-you-need-before-you-start">What you need before you start</a></li>
 <li><a href="#the-questions-shown">The questions, shown</a></li>
@@ -86,15 +86,21 @@ h2{break-after:avoid}tr{break-inside:avoid}}
 <h2 id="what-you-need-before-you-start">What you need before you start</h2>
 <ul>
 <li>iDRAC console access to the Dell server.</li>
-<li>One PERC virtual disk created in the PERC, empty, at least 5 TB.</li>
-<li>Windows Server 2022 (a plain install with the desktop) on the C: drive. Its own Windows PowerShell 5.1 is all the script needs: the first lines of every run check that the PowerShell modules it uses are there (Storage, NetAdapter, NetTCPIP, NetSecurity, NetConnection, CimCmdlets, ServerManager) and stop with a FAIL that names a missing one. The Hyper-V module comes with the Hyper-V role.</li>
+<li>A place for the VMs of at least 100 GB, normally the 7 TB of the PERC. It can be:<ul><li>an existing volume, for example D:</li><li>free space on a disk, also on the disk of C:</li><li>an empty PERC virtual disk</li></ul><p>The script lists every place it may use and you mark one. Nothing on an existing volume is erased.</p></li>
+<li>Windows Server 2022 (a plain install with the desktop) on the C: drive. Its own Windows PowerShell 5.1 is all the script needs.<ul><li>The first lines of every run check that the PowerShell modules it uses are there (Storage, NetAdapter, NetTCPIP, NetSecurity, NetConnection, CimCmdlets, ServerManager). A missing one stops the run with a FAIL that names it.</li><li>The Hyper-V module comes with the Hyper-V role.</li></ul></li>
 <li>Administrator rights on the server.</li>
 <li>The installation ISO for the guest OS.</li>
 <li>The exact name of the virtual switch used on the destination cluster nodes.</li>
-<li>Which network port(s) carry the switch. The script renames every port Port1, Port2 ... in hardware order and lists them by number, so you only pick the numbers.</li>
+<li>Which network port(s) carry the switch. The script renames every port Port1, Port2 ... in hardware order and lists them by number, so you only mark the ports.</li>
 </ul>
 <h2 id="the-questions-shown">The questions, shown</h2>
-<p>Before you run the script, open <a href="WIZARD-MOCKUP.html">the wizard mock-up</a> in the same folder. It shows each of the 16 questions as the console asks it, with its default, when it is asked, how the answer is checked and its key in the JSON file. Type an answer to see the script's check; a drawing of this server and of the destination cluster lights up what the answer changes. Below the drawing: in which run and step each answer is used, and your answers as the JSON file of way 2. It is a mock-up: it changes nothing on any server.</p>
+<p>Before you run the script, open <a href="WIZARD-MOCKUP.html">the wizard mock-up</a> in the same folder. It shows each of the 16 questions as the console asks it, with:</p>
+<ul>
+<li>its default and when it is asked</li>
+<li>how the answer is checked</li>
+<li>its key in the JSON file</li>
+</ul>
+<p>Type an answer to see the script's check. A drawing of this server and of the destination cluster lights up what the answer changes. Below the drawing: in which run and step each answer is used, and your answers as the JSON file of way 2. It is a mock-up: it changes nothing on any server.</p>
 <h2 id="step-1-copy-the-folder-to-the-server">Step 1: copy the folder to the server</h2>
 <ol>
 <li>Copy the <code>HYPERV-NODE-SCRIPT</code> folder to the server, for example to <code>C:\Tools\HYPERV-NODE-SCRIPT</code>.</li>
@@ -113,10 +119,10 @@ h2{break-after:avoid}tr{break-inside:avoid}}
 </ol>
 <pre><code>.\Setup-HyperVNode.ps1</code></pre>
 <ol start="2">
-<li>Read the <strong>PORTS</strong> section: every network port with its number, the new name it gets (Port1, Port2 ... in hardware order), its present name, status, speed, VLAN ID and address. The iDRAC USB card is not listed and keeps its name.</li>
-<li>Read the <strong>DISKS</strong> section. USE = the empty PERC virtual disk the script takes by itself. CHOOSE = an empty disk on another bus, used only if you choose its number. SKIP = never used; the Reason column says why (C:, boot, offline, holds partitions, too small).</li>
-<li>Read the <strong>PLAN</strong> section: it shows the steps that would run, starting with 0 Ports (the renaming).</li>
-<li>Nothing changes. Nothing is asked.</li>
+<li>Read the <strong>PORTS</strong> section. It lists every network port with:<ul><li>its number and the new name it gets (Port1, Port2 ... in hardware order)</li><li>its present name, status, speed, VLAN ID and address</li></ul><p>The iDRAC USB card is not listed and keeps its name.</p></li>
+<li>Read the <strong>STORAGE</strong> section (shown while the data volume V: does not exist yet). It lists every place the VMs can go, each with a key. See "Where the VMs go" below.</li>
+<li>Read the <strong>PLAN</strong> section: it shows the steps that would run, starting with 0 Ports (the renaming). While no place is chosen, step 1 says "ASK 1 Storage".</li>
+<li>Nothing changes. Nothing is asked. If an earlier run saved its answers next to the script, the dry run shows the plan for those answers.</li>
 </ol>
 <h2 id="step-3-way-1-answer-the-questions">Step 3, way 1: answer the questions</h2>
 <ol>
@@ -124,25 +130,25 @@ h2{break-after:avoid}tr{break-inside:avoid}}
 </ol>
 <pre><code>.\Setup-HyperVNode.ps1 -Apply</code></pre>
 <ol start="2">
-<li>Answer each question (the <a href="WIZARD-MOCKUP.html">wizard mock-up</a> explains each one). The default is shown in brackets. Press Enter to keep it. Where there is no default, Enter cancels and nothing is changed. A value you give on the command line is not asked.</li>
+<li>Answer each question (the <a href="WIZARD-MOCKUP.html">wizard mock-up</a> explains each one).<ul><li>The default is shown in brackets. Press Enter to keep it.</li><li>Where there is no default, Enter cancels and nothing is changed.</li><li>A value you give on the command line is not asked.</li><li>If an earlier run saved its answers, the script offers to use them. Then it asks only what they do not hold, for example the place for the VMs after an update of the script.</li></ul></li>
 </ol>
 <div class="table-wrap"><table class="cols-4">
 <thead><tr><th>#</th><th>Question</th><th>Default</th><th>When asked</th></tr></thead>
 <tbody>
-<tr><td>1</td><td>Drive letter of the data volume (asked again if the letter is taken)</td><td>V</td><td>Until the data volume exists</td></tr>
-<tr><td>2</td><td>Label of the data volume</td><td>HyperV-Data</td><td>Until the data volume exists</td></tr>
-<tr><td>3</td><td>Disk for the data volume (a USE or CHOOSE number of the DISKS table)</td><td>none</td><td>Only when the disk is not clear: several PERC disks qualify, or none does but a disk on another bus could be used</td></tr>
+<tr><td>1</td><td>Drive letter of the data volume: the place you mark gets it (asked again if the letter is taken)</td><td>V</td><td>Until the data volume exists</td></tr>
+<tr><td>2</td><td>Mark where the VMs go: one line of the STORAGE list, in a window with check boxes or a check list in the console (press its key, then Enter). Nothing is typed.</td><td>none</td><td>Until the data volume exists</td></tr>
+<tr><td>3</td><td>Label of the data volume</td><td>HyperV-Data</td><td>Only for a new volume (free space or an empty disk)</td></tr>
 <tr><td>4</td><td>Subnet for the live-migration traffic, e.g. 10.10.50.0/24</td><td>empty = any network</td><td>Always</td></tr>
 <tr><td>5</td><td>Live migrations at the same time</td><td>2</td><td>Always</td></tr>
 <tr><td>6</td><td>Name of the virtual switch: EXACTLY the switch name on the destination cluster nodes</td><td>none</td><td>Always</td></tr>
 <tr><td>7</td><td>Ports for the switch: mark 1 or 2 ports (two make a teamed switch). A window with check boxes opens on a server with a desktop; without one, a check list in the console (press the port's key, 1 to 9 then a to z, to mark it; Enter takes the marked ports). Nothing is typed: where neither can be shown (a remote session), the run stops and you use a JSON file instead.</td><td>none</td><td>When the switch must still be created</td></tr>
 <tr><td>8</td><td>Name of the VM</td><td>VM01</td><td>Always</td></tr>
-<tr><td>9</td><td>Virtual processors</td><td>4</td><td>When the VM does not exist yet</td></tr>
-<tr><td>10</td><td>Memory in GB</td><td>8</td><td>When the VM does not exist yet</td></tr>
+<tr><td>9</td><td>Virtual processors (asked again if more than this server has)</td><td>4</td><td>When the VM does not exist yet</td></tr>
+<tr><td>10</td><td>Memory in GB (asked again if not less than this server has)</td><td>8</td><td>When the VM does not exist yet</td></tr>
 <tr><td>11</td><td>System disk of the VM in GB</td><td>127</td><td>When the VM does not exist yet</td></tr>
 <tr><td>12</td><td>Guest OS, Windows or Linux (chooses the Secure Boot template)</td><td>Windows</td><td>When the VM does not exist yet</td></tr>
-<tr><td>13</td><td>VLAN ID for the VM network card (0 = no VLAN, untagged)</td><td>the VLAN ID of the marked ports, else 0</td><td>When the VM does not exist yet</td></tr>
-<tr><td>14</td><td>Destination version: 9.0 = Windows Server 2019, 10.0 = 2022, 12.0 = 2025</td><td>10.0</td><td>When the VM does not exist yet</td></tr>
+<tr><td>13</td><td>VLAN ID for the VM network card (0 = no VLAN, untagged)</td><td>the VLAN ID of the marked ports (on an existing switch: of the host's card), else 0</td><td>When the VM does not exist yet</td></tr>
+<tr><td>14</td><td>Destination version: 8.0 = Windows Server 2016, 9.0 = 2019, 10.0 = 2022, 11.0 = newer Windows 11 and Azure Local builds, 12.0 = 2025</td><td>10.0</td><td>When the VM does not exist yet</td></tr>
 <tr><td>15</td><td>The installation ISO: a file window if the server has a desktop, otherwise the full path</td><td>none</td><td>When the VM does not exist yet</td></tr>
 <tr><td>16</td><td>Restart Windows by itself after Hyper-V is installed? (y/n)</td><td>n</td><td>Before Hyper-V is installed</td></tr>
 </tbody></table></div>
@@ -150,21 +156,41 @@ h2{break-after:avoid}tr{break-inside:avoid}}
 <li>Read the PLAN. Type <strong>YES</strong> (in English, also on a German Windows) to make the changes; anything else cancels.</li>
 <li>The answers are saved in <code>HyperV-Node.answers.json</code> next to the script. You can use that file later as a JSON file (way 2).</li>
 </ol>
+<h3 id="where-the-vms-go">Where the VMs go</h3>
+<p>The place you mark gets the drive letter of question 1 (V: by default). Hyper-V's default folders for VMs and virtual disks go to <code>V:\Hyper-V</code>, and the ISO is copied to <code>V:\ISO</code>.</p>
+<div class="table-wrap"><table class="cols-3">
+<thead><tr><th>Key in the STORAGE list</th><th>What it is</th><th>What the script does</th></tr></thead>
+<tbody>
+<tr><td>D: (or Disk1Part3 when it has no letter)</td><td>An existing NTFS or ReFS volume</td><td>It only gets the drive letter. Nothing on it is erased.</td></tr>
+<tr><td>E: (listed as "in use, keeps the letter E:")</td><td>An existing volume that something uses by its letter: a share, a service, AD DS or SYSVOL, SQL Server, DHCP, WSUS, IIS, DFS Replication, the search index, a page file, the crash dump, a VM, or this script, its log and TEMP</td><td>It keeps its letter and the VMs go on it as it is: E: becomes the data volume, <code>E:\Hyper-V</code>. Nothing on it changes.</td></tr>
+<tr><td>Disk0Free</td><td>The free space on a GPT disk, also on the disk of C:</td><td>A new volume (NTFS, 64 KB clusters) is made there. The other partitions stay as they are.</td></tr>
+<tr><td>Disk2</td><td>A RAW disk: Windows reads no partitions on it</td><td>It is ERASED and becomes a GPT disk with one NTFS volume. Make sure no other system uses it.</td></tr>
+</tbody></table></div>
+<ul>
+<li><strong>Never listed:</strong><ul><li>C:, and the Windows, boot, system, EFI, reserved, recovery and hidden partitions</li><li>USB, SD, virtual, iSCSI, Fibre Channel and Storage Spaces disks</li><li>clustered disks, offline disks (they may belong to another host) and read-only disks</li><li>places under 100 GB</li></ul></li>
+</ul>
+<ul>
+<li><strong>Nothing is listed?</strong> If C: fills the whole virtual disk, shrink C: first (Disk Management: right-click C: &gt; Shrink Volume). The freed space is then listed as free space. Or make a second virtual disk in the PERC (iDRAC: Storage &gt; Virtual Disks).</li>
+<li><strong>A volume that changes letter:</strong> if you mark D: and the letter is V:, the CONFIRM step warns that D: becomes V:. The script has looked for shares, service programs, AD DS, SQL Server, DHCP, WSUS, IIS, DFS Replication, the search index, page file and crash dump settings and VMs on D: (any of them makes D: "in use"), but not for the data of other programs: change their paths to V:. If the ISO of question 15 is on D:, the script reads it from V: afterwards and changes the saved answers with it.</li>
+<li><strong>The safety check:</strong> the place you mark is saved with its identity (the disk's unique ID and the partition's position), so a later run finds it even when the disk numbers change, and refuses it when it is no longer the same place. If a saved key and the saved identity name different places (for example after the answers file was edited), the place is never guessed: the questions mark it again, and a settings file stops the run. Right before the change, the script checks again that the place is the one of the plan: same disk (unique ID and serial number), same partition, the same free space. If not, it stops and changes nothing. A key you write yourself in a settings file names the place by its number: read the PLAN and CONFIRM lines, which name the disk with its size and serial number, before you type YES.</li>
+<li><strong>Little free space:</strong> if the place has less free space than the VM disk plus 20 GB, the plan shows a WARN.</li>
+</ul>
 <h3 id="network-ports-and-vlans">Network ports and VLANs</h3>
 <ul>
-<li>Every physical port is renamed Port1, Port2 ... in hardware order (step 0 of the plan), so no name has a space. A port that already has a PortN name keeps it, so the numbers stay the same on every run. The old and new names are kept in <code>HyperV-Node.port-names.json</code> next to the script, and an old name still works in a JSON file. A port whose new name is taken by another adapter keeps its old name; the plan says so.</li>
-<li>At most 2 ports carry the switch (two make a teamed switch). Ports in an old Windows NIC team (LBFO) are refused: remove that team first. A team in which both ports carry an address is refused too: the switch keeps only one address, so remove the other first.</li>
-<li>If the marked ports carry a VLAN ID in their driver (the host's own network), the script moves it when it builds the switch: the host's virtual card on the switch gets that VLAN ID, the ports' driver VLAN goes to 0, and the script waits until the host's address is back and the default gateway answers. If they do not within 120 seconds, the script removes the switch again, puts the VLAN back on the ports, puts the saved address, gateway and DNS back on the port, and stops with a sentence that says exactly what came back (check that the physical switch ports carry that VLAN tagged). Both ports of a team must carry the same VLAN ID, otherwise the run stops before any change.</li>
-<li>The host gets a virtual card on the switch only when the marked ports carry its address (a self-assigned 169.254.x.x address does not count). The undo saves and restores the IPv4 settings only; put a static IPv6 setting back by hand if the port had one. Because the switch step moves the server's own network, it is refused over RDP or PowerShell remoting: run it from the iDRAC virtual console or at the server.</li>
-<li>Question 13 gives the VM's own network card a VLAN ID. Its default is the VLAN of the marked ports, because their driver tagged the VMs' traffic too. The destination cluster's switch must carry that VLAN; check 7 shows it.</li>
+<li><strong>Port names:</strong> every physical port is renamed Port1, Port2 ... in hardware order (step 0 of the plan), so no name has a space.<ul><li>A port that already has a PortN name keeps it, so the numbers stay the same on every run.</li><li>The old and new names are kept in <code>HyperV-Node.port-names.json</code> next to the script. An old name still works in a JSON file.</li><li>A port whose new name is held by another adapter keeps its old name, and the plan says so. To free the name: Device Manager &gt; View &gt; Show hidden devices, then uninstall the greyed-out adapter.</li></ul></li>
+<li><strong>Which ports:</strong> at most 2 ports carry the switch (two make a teamed switch).<ul><li>Ports in an old Windows NIC team (LBFO) are refused: remove that team first.</li><li>A team in which both ports carry an address is refused too: the switch keeps only one address, so remove the other first.</li></ul></li>
+<li><strong>A VLAN on the ports:</strong> if the marked ports carry a VLAN ID in their driver (the host's own network), the script moves it when it builds the switch:<ol><li>The host's virtual card on the switch gets that VLAN ID, and the ports' driver VLAN goes to 0.</li><li>The script waits until the host's address is back and the default gateway answers.</li><li>If they do not within 120 seconds, the script undoes the switch: it removes it, puts the VLAN back on the ports, and puts the saved address, gateway and DNS back on the port. It stops with a sentence that says exactly what came back. Then check that the physical switch ports carry that VLAN tagged.</li></ol><p>Both ports of a team must carry the same VLAN ID, otherwise the run stops before any change.</p></li>
+<li><strong>The host's own network:</strong> the host gets a virtual card on the switch only when the marked ports carry its address (a self-assigned 169.254.x.x address does not count).<ul><li>The undo saves and restores the IPv4 settings only: put a static IPv6 setting back by hand if the port had one.</li><li>Because the switch step moves the server's own network, it is refused over RDP or PowerShell remoting: run it from the iDRAC virtual console or at the server.</li></ul></li>
+<li><strong>The VM's VLAN:</strong> question 13 gives the VM's own network card a VLAN ID. Its default is the VLAN of the marked ports, because their driver tagged the VMs' traffic too. The destination cluster's switch must carry that VLAN; check 7 shows it.</li>
 </ul>
 <h2 id="step-3-way-2-fill-in-a-json-file">Step 3, way 2: fill in a JSON file</h2>
 <ol>
+<li>Run the dry run first (Step 2) and note the key of the place for the VMs in the STORAGE list, e.g. <code>D:</code> or <code>Disk0Free</code>.</li>
 <li>Copy <code>HyperV-Node.example.json</code> to <code>HyperV-Node.json</code>.</li>
-<li>Fill in the values. Every backslash in a path is written twice. An empty value takes the default. <code>DiskNumber</code> -1 means: the script picks the empty PERC disk itself. <code>NetAdapterName</code> takes 1 or 2 port numbers from the PORTS list, e.g. <code>[1, 2]</code>. Save the file as UTF-8 (Notepad: Save as &gt; Encoding UTF-8).</li>
+<li>Fill in the values:<ul><li>Every backslash in a path is written twice. An empty value takes the default.</li><li><code>DataTarget</code> is the key from the STORAGE list. Left empty, the script takes the one empty PERC virtual disk by itself, or the disk given by <code>DiskNumber</code>. For a volume listed as "in use", leave <code>DataTarget</code> empty and set <code>DriveLetter</code> to its letter instead. The saved answers also hold <code>DataTargetId</code>, the identity of the marked place: leave it out of a file you write yourself.</li><li><code>NetAdapterName</code> takes 1 or 2 port numbers from the PORTS list, e.g. <code>[1, 2]</code>.</li><li><code>VMVlanId</code> left empty takes the VLAN of the marked ports; 0 means no VLAN.</li><li>Save the file as UTF-8 (Notepad: Save as &gt; Encoding UTF-8).</li></ul></li>
 </ol>
 <pre><code>{
-  "DiskNumber": -1,
+  "DataTarget": "D:",
   "DriveLetter": "V",
   "VolumeLabel": "HyperV-Data",
   "MigrationNetwork": "",
@@ -176,22 +202,22 @@ h2{break-after:avoid}tr{break-inside:avoid}}
   "MemoryGB": 8,
   "DiskGB": 127,
   "GuestOS": "Windows",
-  "VMVlanId": 20,
+  "VMVlanId": "",
   "TargetVersion": "10.0",
   "IsoPath": "D:\\ISO\\WS2022.iso",
   "RestartIfNeeded": false
 }</code></pre>
-<ol start="3">
+<ol start="4">
 <li>Run the script with the file:</li>
 </ol>
 <pre><code>.\Setup-HyperVNode.ps1 -Apply -ConfigFile .\HyperV-Node.json</code></pre>
-<ol start="4">
+<ol start="5">
 <li>A value given on the command line wins over the file.</li>
-<li>SwitchName, NetAdapterName (port numbers) and IsoPath have no default. If one is missing, the script stops before it changes anything, also before Hyper-V is installed.</li>
+<li>SwitchName, NetAdapterName (port numbers) and IsoPath have no default. If one of them is missing, or no place for the VMs is chosen, the script stops before it changes anything, also before Hyper-V is installed.</li>
 </ol>
 <h2 id="step-4-restart-and-run-again">Step 4: restart and run again</h2>
 <ol>
-<li>After the Hyper-V role is installed, the script ends with exit code 10. If you answered y to question 15, it restarts Windows by itself (the CONFIRM step says so before you type YES).</li>
+<li>After the Hyper-V role is installed, the script ends with exit code 10. If you answered y to question 16, it restarts Windows by itself (the CONFIRM step says so before you type YES).</li>
 <li>Restart Windows.</li>
 <li>Run the same command again.</li>
 <li>The script offers to use the saved answers from <code>HyperV-Node.answers.json</code>.</li>
@@ -227,14 +253,29 @@ h2{break-after:avoid}tr{break-inside:avoid}}
 <tr><td>WARN</td><td>Not ideal, but it does not block the move. The WARN on check 10 (constrained delegation not set yet) is expected for now.</td></tr>
 <tr><td>FAIL</td><td>It blocks the move. The line says what to do.</td></tr>
 </tbody></table></div>
-<p>The 12 checks: configuration version, processor compatibility, all files on the data volume, no ISO attached, no checkpoints, no pass-through devices, switch name, live migration on, transport SMB, sign-in, migration network, firewall.</p>
+<p>The 12 checks:</p>
+<ol>
+<li>configuration version</li>
+<li>processor compatibility</li>
+<li>all files on the data volume</li>
+<li>no ISO attached</li>
+<li>no checkpoints</li>
+<li>no pass-through devices</li>
+<li>switch name</li>
+<li>live migration on</li>
+<li>transport SMB</li>
+<li>sign-in</li>
+<li>migration network</li>
+<li>firewall</li>
+</ol>
 <h2 id="optional-parameters">Optional parameters</h2>
 <div class="table-wrap"><table class="cols-2">
 <thead><tr><th>Parameter</th><th>What it does</th></tr></thead>
 <tbody>
+<tr><td>-DataTarget D:</td><td>The place for the VMs, by its key in the STORAGE list (D:, Disk0Free, Disk2, Disk1Part3).</td></tr>
 <tr><td>-DestinationHost node01.domain.local</td><td>With -CheckReady: also tests that this destination node answers on TCP 6600 and 445, and checks the delegation for that node.</td></tr>
-<tr><td>-MinDiskTB 5</td><td>Smallest disk (in TB) that may become the data volume. A safety limit, never asked.</td></tr>
-<tr><td>-DiskNumber 3</td><td>Uses this disk for the data volume (see the DISKS table).</td></tr>
+<tr><td>-MinDiskTB 5</td><td>Smallest empty PERC disk (in TB) that way 2 takes by itself when DataTarget is empty. A safety limit, never asked.</td></tr>
+<tr><td>-DiskNumber 3</td><td>Uses this empty disk for the data volume (see the DISKS table).</td></tr>
 </tbody></table></div>
 <h2 id="later-the-move">Later: the move</h2>
 <ol>
@@ -254,13 +295,13 @@ h2{break-after:avoid}tr{break-inside:avoid}}
 <tr><td>0</td><td>Done (setup finished, or dry run OK); with -CheckReady: no FAIL</td></tr>
 <tr><td>1</td><td>Cannot go on (see the FAIL line)</td></tr>
 <tr><td>2</td><td>Cancelled</td></tr>
-<tr><td>3</td><td>A change failed</td></tr>
+<tr><td>3</td><td>A change failed: read the FAIL line and fix its cause first, then run the same command again (finished steps are skipped)</td></tr>
 <tr><td>10</td><td>Restart, then run again</td></tr>
 </tbody></table></div>
 <h2 id="if-something-goes-wrong">If something goes wrong</h2>
 <ul>
 <li>A FAIL line in the plan: read it and fix the cause, then run again.</li>
-<li>Exit code 3: run the same command again.</li>
+<li>Exit code 3: read the FAIL line and fix its cause first, then run the same command again.</li>
 <li>The network drops when the switch is created: use the iDRAC console, not RDP on that card.</li>
 <li>The log file <code>HyperV-Node_&lt;time&gt;.log</code> is written next to the script, or to the TEMP folder when that is not writable.</li>
 </ul>
@@ -271,20 +312,30 @@ h2{break-after:avoid}tr{break-inside:avoid}}
 <pre><code>Stop-VM -Name VM01 -TurnOff
 Remove-VM -Name VM01 -Force</code></pre>
 <ol start="2">
-<li>Remove the virtual switch (the network on its card drops for a few seconds):</li>
+<li>Remove the virtual switch. Run this from the iDRAC virtual console: the network on its ports drops, and the host's address may go with it. First note the VLAN of the host's card, then remove the switch:</li>
 </ol>
-<pre><code>Remove-VMSwitch -Name '&lt;SwitchName&gt;' -Force</code></pre>
+<pre><code>Get-VMNetworkAdapterVlan -ManagementOS
+Remove-VMSwitch -Name '&lt;SwitchName&gt;' -Force</code></pre>
 <ol start="3">
+<li>If the script had moved a VLAN from the ports to the host's card, put it back in the port's driver. Use the keyword that <code>Get-NetAdapterAdvancedProperty -Name Port1</code> shows for VLAN ID (VlanID, VLanID or *VlanID):</li>
+</ol>
+<pre><code>Set-NetAdapterAdvancedProperty -Name Port1 -RegistryKeyword VlanID -RegistryValue &lt;VLAN&gt;</code></pre>
+<ol start="4">
+<li>Check the host's address with <code>ipconfig</code>. If it is gone, set it again on the port.</li>
 <li>Remove the two firewall rules of the script:</li>
 </ol>
 <pre><code>Remove-NetFirewallRule -Name HVNode-LiveMigration-TCP-6600, HVNode-SMB-TCP-445</code></pre>
-<ol start="4">
+<ol start="6">
 <li>Uninstall the Hyper-V role (Windows restarts):</li>
 </ol>
 <pre><code>Uninstall-WindowsFeature -Name Hyper-V -Restart</code></pre>
-<ol start="5">
-<li>The script never deletes the data volume. To free the disk, delete the volume in Disk Management by hand.</li>
-<li>Also left on the server: the ISO copy in V:\ISO and the saved answers <code>HyperV-Node.answers.json</code> next to the script. Delete them by hand if you do not need them. The host settings for live migration go away with the Hyper-V role.</li>
+<ol start="7">
+<li>The data volume is never deleted by the script.<ul><li>If the script gave an existing volume a new letter (D: became V:), give it its old letter back in Disk Management, or run <code>Set-Partition -DriveLetter V -NewDriveLetter D</code>.</li><li>If it made a new volume in free space or on a RAW disk, delete that volume in Disk Management to free the space.</li></ul></li>
+<li>The ports keep their names Port1, Port2 ... <code>HyperV-Node.port-names.json</code> lists their old names. To give a port its old name back:</li>
+</ol>
+<pre><code>Rename-NetAdapter -Name Port1 -NewName '&lt;old name&gt;'</code></pre>
+<ol start="9">
+<li>Files left on the server, to delete by hand if you do not need them:<ul><li>the ISO copy in V:\ISO</li><li>next to the script: <code>HyperV-Node.answers.json</code> (the saved answers), <code>HyperV-Node.port-names.json</code> (the port names) and the logs <code>HyperV-Node_&lt;time&gt;.log</code></li></ul><p>The host settings for live migration go away with the Hyper-V role.</p></li>
 </ol>
 </main>
 <footer>Built from GUIDE.md on 4 December 2026. A local file: nothing in it is loaded from the internet.</footer>
