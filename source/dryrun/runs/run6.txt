@@ -3,7 +3,7 @@
  HYPER-V NODE SETUP 
 ███▓▓▓▒▒▒░░░
   Dell host to Hyper-V node, linked with Azure Local  
-V 2.1.0
+V 2.1.1
   set up ─ link ─ scan ─ report ─ move
   Every run is logged next to the script  -  Ctrl+C exits at any time
   ──────────────────────────────────────────────────────────────────────
@@ -19,7 +19,7 @@ V 2.1.0
   OK    Member of the domain corp.example
 
 -- First page ----------------------------------------------------------------
-  INFO  Settings from: saved answers C:\HyperV-Node-Setup\HyperV-Node.answers.json
+  INFO  Settings from: saved answers C:\Program Files\HyperV-Node-Setup\HyperV-Node.answers.json
 
   What would you like to do?
 
@@ -48,7 +48,7 @@ V 2.1.0
   ASK     >
   TYPED AZL-OLD
   OK    Cluster AZL-OLD (azl-old.corp.example): 3 node(s): AZL-N1 (Up), AZL-N2 (Up), AZL-N3 (Up)
-  INFO  Answers saved in C:\HyperV-Node-Setup\HyperV-Node.answers.json
+  INFO  Answers saved in C:\Program Files\HyperV-Node-Setup\HyperV-Node.answers.json
 
 ==== CLUSTER AZL-OLD =========================================================
 
@@ -209,7 +209,7 @@ AZL-N3     4 of 4 name(s)   yes
   TYPED <Enter>
 
 -- First page ----------------------------------------------------------------
-  INFO  Settings from: saved answers C:\HyperV-Node-Setup\HyperV-Node.answers.json
+  INFO  Settings from: saved answers C:\Program Files\HyperV-Node-Setup\HyperV-Node.answers.json
 
   What would you like to do?
 

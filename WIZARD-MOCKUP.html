@@ -1563,7 +1563,7 @@ AZL-N3 FS01      Running 10.0       4 16     1,730      2,400       2 checkpoint
 <span class="t-dim">  Moves VMs between the cluster and this server while they run, with their disks.</span>
 <span class="t-dim">  Each VM is checked, explained and asked on its own.</span>
 <span class="t-warn">  WARN  Microsoft does not support live migration between Windows Server and Azure Local, in either direction. Onto Azure Local it supports the move of a VM that is shut down; away from Azure Local it names no supported way at all. This wizard moves a running VM with Hyper-V's own commands only after your yes.</span>
-<span class="t-info">  INFO  The record of the moves: C:\HyperV-Node-Setup\HyperV-Node.moves.json</span>
+<span class="t-info">  INFO  The record of the moves: C:\Program Files\HyperV-Node-Setup\HyperV-Node.moves.json</span>
 <span class="t-info">  INFO  It is made with the first move. Keep it with the script: a new version needs it in its folder.</span>
 <span class="t-info">  INFO  The cluster commands (the Windows feature RSAT-Clustering-PowerShell) are not on this server.</span>
 
@@ -1602,7 +1602,7 @@ AZL-N3 FS01      Running 10.0       4 16     1,730      2,400       2 checkpoint
 <span class="t-dim">  Moves VMs between the cluster and this server while they run, with their disks.</span>
 <span class="t-dim">  Each VM is checked, explained and asked on its own.</span>
 <span class="t-warn">  WARN  Microsoft does not support live migration between Windows Server and Azure Local, in either direction. Onto Azure Local it supports the move of a VM that is shut down; away from Azure Local it names no supported way at all. This wizard moves a running VM with Hyper-V's own commands only after your yes.</span>
-<span class="t-info">  INFO  The record of the moves: C:\HyperV-Node-Setup\HyperV-Node.moves.json</span>
+<span class="t-info">  INFO  The record of the moves: C:\Program Files\HyperV-Node-Setup\HyperV-Node.moves.json</span>
 <span class="t-warn">  WARN  Azure Local's cloud layer (MOC) runs on this cluster (the service wssdagent is on AZL-N1, AZL-N2, AZL-N3). Microsoft does not support moving an Azure Local VM (one made in Azure) out of its cluster or moving its storage: such a VM can become unmanageable from Azure, and there is no supported way to turn a moved VM back into an Azure Local VM. This server cannot see which VMs were made in Azure. VMs of AKS on this cluster may not be known by their name: check each VM before you mark it.</span>
 
 <span class="t-sec">==== STATE ===================================================================</span>
@@ -2083,7 +2083,7 @@ APP-SQL01 failed at I.4: the network between the two sides dropped; its role was
 <span class="t-dim">  Moves VMs between the cluster and this server while they run, with their disks.</span>
 <span class="t-dim">  Each VM is checked, explained and asked on its own.</span>
 <span class="t-warn">  WARN  Microsoft does not support live migration between Windows Server and Azure Local, in either direction. Onto Azure Local it supports the move of a VM that is shut down; away from Azure Local it names no supported way at all. This wizard moves a running VM with Hyper-V's own commands only after your yes.</span>
-<span class="t-info">  INFO  The record of the moves: C:\HyperV-Node-Setup\HyperV-Node.moves.json</span>
+<span class="t-info">  INFO  The record of the moves: C:\Program Files\HyperV-Node-Setup\HyperV-Node.moves.json</span>
 <span class="t-warn">  WARN  Azure Local's cloud layer (MOC) runs on this cluster (the service wssdagent is on AZL-N1, AZL-N2, AZL-N3). Microsoft does not support moving an Azure Local VM (one made in Azure) out of its cluster or moving its storage: such a VM can become unmanageable from Azure, and there is no supported way to turn a moved VM back into an Azure Local VM. This server cannot see which VMs were made in Azure. VMs of AKS on this cluster may not be known by their name: check each VM before you mark it.</span>
 
 <span class="t-sec">==== STATE ===================================================================</span>
@@ -2136,7 +2136,7 @@ APP-SQL01 failed at I.4: the network between the two sides dropped; its role was
       <div class="term"><div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="title">A session that cannot ask: .\Setup-HyperVNode.ps1 -CheckReady</span></div>
 <pre>
   &#9617;&#9617;&#9617;▒▒▒▓▓▓&#9608;&#9608;&#9608; HYPER-V NODE SETUP &#9608;&#9608;&#9608;▓▓▓▒▒▒&#9617;&#9617;&#9617;
-  Dell host to Hyper-V node, linked with Azure Local  V 2.1.0
+  Dell host to Hyper-V node, linked with Azure Local  V 2.1.1
   set up ─ link ─ scan ─ report ─ move
   Every run is logged next to the script  -  Ctrl+C exits at any time
   ──────────────────────────────────────────────────────────────────────
@@ -2358,7 +2358,7 @@ ClusterName                                          default, or not answered ye
   Enter = back to the first page:</pre></div>
   </section>
 </div>
-<footer>Mock-up of Setup-HyperVNode.ps1 2.1.0: the first page, the phases and their steps. The console lines, prompts, defaults and checks are those of the wizard; the disks, cards, names, sizes, dates and times are examples. A local file: nothing is loaded from the internet.</footer>
+<footer>Mock-up of Setup-HyperVNode.ps1 2.1.1: the first page, the phases and their steps. The console lines, prompts, defaults and checks are those of the wizard; the disks, cards, names, sizes, dates and times are examples. A local file: nothing is loaded from the internet.</footer>
 <script>
 (function () {
   'use strict';
@@ -2476,8 +2476,8 @@ ClusterName                                          default, or not answered ye
     { n: 15, key: 'IsoPath', group: 'Phase 1: the test VM', title: 'The installation ISO', short: 'ISO',
       prompt: 'Full path of the installation ISO (e.g. D:\\ISO\\WS2022.iso or ' +
           '\\\\server\\share\\WS2022.iso)', def: '', required: true, type: 'iso', why: 'The test VM starts from it to install its operating system.',
-      step: ['Phase 1, step 1.7 ISO', 'first page, 6: Prepare the test VM, M.1'],
-      does: 'Copied to V:\\ISO and put in the VM\'s DVD drive, so the VM starts the installation. After the OS is installed, entry 6 of the first ' +
+      step: ['Phase 1, step 1.7 ISO', 'first page, 7: Prepare the test VM, M.1'],
+      does: 'Copied to V:\\ISO and put in the VM\'s DVD drive, so the VM starts the installation. After the OS is installed, entry 7 of the first ' +
           'page ("Prepare the test VM for a move") takes it out again: an attached ISO stops the move (0xC03A0014).',
       when: 'When the VM does not exist yet. A file window opens first if the server has a desktop; this typed question is the fallback (Server Core, ' +
           'remote session).',
@@ -3016,7 +3016,7 @@ ClusterName                                          default, or not answered ye
   var MORE = ['Check the test VM: is it ready to move?', 'Prepare the test VM for a move (the ISO leaves it)',
     'Settings: show them, or have the questions asked again', 'Exit'];
   var MORE_LINKS = ['#check', '#prepare', '#settings', ''];
-  var SAVED = 'saved answers C:\\HyperV-Node-Setup\\HyperV-Node.answers.json';
+  var SAVED = 'saved answers C:\\Program Files\\HyperV-Node-Setup\\HyperV-Node.answers.json';
   var NEW = 'not run yet';
   // What the page says after a phase name (Start/PhaseState.ps1): the word of the last result, and when.
   var STATES = [
@@ -3039,7 +3039,7 @@ ClusterName                                          default, or not answered ye
     var g = rep('\u2591', 3) + rep('\u2592', 3) + rep('\u2593', 3) + rep('\u2588', 3);
     var r = rep('\u2588', 3) + rep('\u2593', 3) + rep('\u2592', 3) + rep('\u2591', 3);
     return '\n<span class="t-sec">  ' + g + '</span><span class="t-hi"> HYPER-V NODE SETUP </span><span class="t-sec">' + r + '</span>\n' +
-      '<span class="t-sec">  Dell host to Hyper-V node, linked with Azure Local  </span>' + line('dim', 'V 2.1.0') +
+      '<span class="t-sec">  Dell host to Hyper-V node, linked with Azure Local  </span>' + line('dim', 'V 2.1.1') +
       line('dim', '  set up \u2500 link \u2500 scan \u2500 report \u2500 move') +
       line('dim', '  Every run is logged next to the script  -  Ctrl+C exits at any time') +
       line('sec', '  ' + rep('\u2500', 70)) + '\n' +

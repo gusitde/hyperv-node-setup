@@ -113,12 +113,23 @@ function Invoke-MoveCareOffIn {
     $null = Save-MoveRecord -Record $record
 }
 
-# Step T.5: the role is read again (its owner must be the node of the proof); it is removed; then the
-# test VM is read once and the trip notes what the cluster's care came to.
+# Step T.5: the role is read again (its owner must be the node of the proof); the test VM is read on
+# its node, and the step fails with nothing changed when it does not run: T.5 shows whether a running
+# VM keeps running, so the role stays and the care of the trip is left as it was (Ctx.CareKept says
+# why: 'gone' or 'off'; the end of the proof reads it). Then the role is removed, the test VM is read
+# once and the trip notes what the cluster's care came to.
 function Invoke-MoveCareOffTest {
     param($Ctx)
     $moved = Get-MoveRoleMoved -Ctx $Ctx
     if ($moved) { throw "$moved`: nothing was changed" }
+    $node = "$($Ctx.Node.Name)"
+    $vm = Get-MoveVM -Id $Ctx.Id -Fqdn "$($Ctx.Node.Fqdn)"
+    if (-not $vm) { $Ctx.CareKept = 'gone'; throw "the test VM is not on $node any more: nothing was changed" }
+    if ("$($vm.State)" -ne 'Running') {
+        $Ctx.CareKept = 'off'
+        throw ("the test VM is $($vm.State) on ${node}: this step shows whether a running VM keeps running. Start it on $node (Start-VM), then " +
+            "choose 'Prove the path' again; nothing was changed")
+    }
     try { Remove-ClusterVMGroup -Cluster $Ctx.Run.ClusterAddress -Id $Ctx.Id }
     catch {
         Set-MoveTripCare -Ctx $Ctx -Care 'failed' -Why "the removal of its role failed: $(Get-MoveErrorLine $_)"

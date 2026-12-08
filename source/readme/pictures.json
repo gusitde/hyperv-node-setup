@@ -1,0 +1,33 @@
+{
+  "about": [
+    "The console pictures of the README, built by tools/build_readme_pictures.py into docs/img/<name>.svg.",
+    "Each is cut from a stored run in source/dryrun/runs/: first and last are patterns for its first and last line",
+    "(last is looked for from the first line on), or count gives the number of lines.",
+    "one_line: pairs of line offsets from the first line; the run lines from the one to the other are shown as one",
+    "console line, because the code writes them with Write-Host -NoNewline (HyperVNode/UI/Banner.ps1)."
+  ],
+  "pictures": [
+    {
+      "name": "first-page",
+      "run": "run10.txt",
+      "first": "^  \\u2591",
+      "last": "^     9\\) Exit$",
+      "one_line": [[0, 2], [3, 4]],
+      "title": "Setup-HyperVNode.ps1: the first page"
+    },
+    {
+      "name": "step",
+      "run": "run11.txt",
+      "first": "^  STEP \\d+/\\d+  I\\.2  Out of the cluster's care",
+      "last": "^  OK    checked: ",
+      "title": "Setup-HyperVNode.ps1: phase 5, one step of a move"
+    },
+    {
+      "name": "moves",
+      "run": "run11.txt",
+      "first": "^  STEP 3/3  I\\.5  Verify",
+      "last": "^  TYPED <Enter>$",
+      "title": "Setup-HyperVNode.ps1: the end of a run that moved VMs"
+    }
+  ]
+}

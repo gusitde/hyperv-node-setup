@@ -1,0 +1,46 @@
+name: Gap
+description: Something you needed and did not find, in the wizard, the guide or the pages.
+title: "Gap: "
+labels: ["gap"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        A case the wizard does not handle, a question the guide does not answer, or a check that is missing. Say what you were doing and what you needed.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Where it belongs
+      options:
+        - Phase 1, set up this node
+        - Phase 2, link with the cluster
+        - Phase 3, scan both sides
+        - Phase 4, the sizing report
+        - Phase 5, move VMs
+        - The test VM, the settings or a run without a person
+        - The guide or the pages
+        - Something else
+    validations:
+      required: true
+  - type: textarea
+    id: needed
+    attributes:
+      label: What you needed
+      description: What you were doing, and what you needed the wizard or the guide to do or say.
+    validations:
+      required: true
+  - type: textarea
+    id: looked
+    attributes:
+      label: Where you looked
+      description: The chapters of the guide or the lines of the wizard that came nearest.
+  - type: textarea
+    id: help
+    attributes:
+      label: What would help
+      description: A step, a check, a line or a chapter, as you see it.
+  - type: input
+    id: version
+    attributes:
+      label: Version of the wizard
+      placeholder: 2.1.1

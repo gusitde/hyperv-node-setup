@@ -6,7 +6,7 @@ BeforeAll {
     . (Join-Path $PSScriptRoot 'Helpers/Extra.Security.ps1')
     $script:Python = (Get-Command -Name python3 -ErrorAction SilentlyContinue)
     $script:Files = @('Setup-HyperVNode.ps1', 'HyperV-Node.example.json', 'REPORT-TEMPLATE.html', 'GUIDE.html', 'WIZARD-MOCKUP.html',
-        'REPORT-SAMPLE.html', 'DRY-RUN.html')
+        'REPORT-SAMPLE.html', 'DRY-RUN.html', 'LICENSE')
     function script:New-SecProjectCopy {
         $root = Join-Path ([System.IO.Path]::GetTempPath()) ('hvrel-' + [guid]::NewGuid().ToString('N'))
         $null = [System.IO.Directory]::CreateDirectory((Join-Path $root 'tools'))
@@ -36,6 +36,7 @@ Describe 'tools/build_release.py on a copy of the project' {
         $r.Code | Should -Be 0 -Because $r.Text
         $r.Lines | Should -Contain 'HyperVNode/Parts.psd1'
         $r.Lines | Should -Contain 'DRY-RUN.html'
+        $r.Lines | Should -Contain 'LICENSE'
         $r.Lines | Should -Contain 'HyperVNode/Core/Names.ps1'
         $r.Lines[-1] | Should -Match '^\d+ files$'
     }

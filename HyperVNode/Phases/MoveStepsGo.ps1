@@ -107,16 +107,17 @@ function Save-MoveGoIntent {
 }
 
 # After a move that failed: a repair that changed the running VM is noted for this cluster (no card
-# is repaired there any more); the trip of the test VM notes the failure.
+# is repaired there any more). The trip of the test VM (T.2) and its way back (T.6) are written by
+# where the VM is now, as after a check that did not pass (Write-MoveGoResult): Move-VM can fail
+# after it moved the VM. Such a move has no known time (0 seconds). O.2 and I.4 are written once the
+# flow has read where the VM is (Complete-MoveOut, Complete-MoveIn).
 function Close-MoveGoFault {
     param($Ctx, [string]$Id, [string]$Line)
     $record = $Ctx.Run.Record
     if ($Ctx.Plan.SourceChanged) { Set-MoveRepairUnsafe -Record $record -Cluster $Ctx.Run.Cluster -Node "$($Ctx.Node.Name)" }
-    if ($Id -eq 'T.2') { $Ctx.Entry.result = "not moved: $Line" }
-    if ($Id -eq 'T.6') {
-        $back = New-MoveEntry -Plan $Ctx.Plan -Way 'test back' -Group $null -Live $Ctx.Run.LiveAt
-        $back.result = "not moved: $Line"
-        Add-MoveEntry -Record $record -Entry $back
+    if ($Id -eq 'T.2' -or $Id -eq 'T.6') {
+        $Ctx.Seconds = 0
+        Write-MoveGoResult -Ctx $Ctx -Id $Id -Check @{ Ok = $false; Text = $Line } -NoSave
     }
     $null = Save-MoveRecord -Record $record
 }
@@ -140,11 +141,13 @@ function Get-MoveGoArrival {
 }
 
 # Writes how a move onto the cluster (O.2), the trip of the test VM (T.2) or its way back (T.6) ended,
-# once the step's check has read where the VM is: 'moved' when it is at the destination, 'not moved:
-# <what the check read>' when it is still at its source. When that cannot be told, the entry of O.2
-# and T.2 stays 'moving' and the way back gets no entry: the next start looks for the VM.
+# once the step's check (or Close-MoveGoFault, after a move that failed) has read where the VM is:
+# 'moved' when it is at the destination, 'not moved: <what the check read, or the first line of the
+# error>' when it is still at its source. When that cannot be told, the entry of O.2
+# and T.2 stays 'moving' and the way back gets no entry: the next start looks for the VM. -NoSave
+# leaves the save to the caller (Close-MoveGoFault saves the record once).
 function Write-MoveGoResult {
-    param($Ctx, [string]$Id, $Check)
+    param($Ctx, [string]$Id, $Check, [switch]$NoSave)
     $at = 'there'
     if (-not $Check.Ok) { $at = Get-MoveGoArrival -Ctx $Ctx }
     if (-not $at) { return }
@@ -159,7 +162,7 @@ function Write-MoveGoResult {
     if (-not $entry) { return }
     $entry.result = $result
     if ($at -eq 'there') { $entry.seconds = $Ctx.Seconds }
-    $null = Save-MoveRecord -Record $Ctx.Run.Record
+    if (-not $NoSave) { $null = Save-MoveRecord -Record $Ctx.Run.Record }
 }
 
 # Reads step I.4, O.2, T.2 or T.6 back by where the VM is now (Test-VMMoved): Move-VM can end without
@@ -174,7 +177,8 @@ function Test-MoveGoDone {
 
 # Step I.4, O.2, T.2 or T.6: the entry FIRST (O.2, T.2), the state of the VM right before the move,
 # then the move (Invoke-VMMove). Ctx.Moved says that the move command ended; where the VM is, and so
-# how the move ended, is read by the step's check (Test-MoveGoDone).
+# how the move ended, is read by the step's check (Test-MoveGoDone), or by Close-MoveGoFault when the
+# move command failed.
 function Invoke-MoveGo {
     param($Ctx, [string]$Id)
     if ($Id -eq 'O.2' -or $Id -eq 'T.2') { Save-MoveGoIntent -Ctx $Ctx -Id $Id }

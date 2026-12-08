@@ -1,0 +1,96 @@
+{
+  "schema": "luca-kit/1",
+  "id": "hyperv-node-setup",
+  "name": "Hyper-V Node Setup",
+  "category": "Virtualization and VM migration",
+  "runtime": "Windows PowerShell 5.1",
+  "summary": "A wizard that turns a Dell server into a Hyper-V node with one test VM, links it with an Azure Local cluster, scans both sides, writes a sizing report and moves VMs between the cluster and the server in both directions. Every change is a step of its own that is shown with its command, asked first and read back from the server.",
+  "license": "MIT",
+  "entry": {
+    "shell": "powershell",
+    "requiresAdmin": true
+  },
+  "tools": [
+    {
+      "id": "wizard",
+      "label": "Wizard",
+      "command": ".\\Setup-HyperVNode.ps1",
+      "description": "The first page: five phases chosen by number (set up this node, link with the cluster, scan both sides, create the report, move VMs), the two entries for the test VM and the settings. Run it on the server, in Windows PowerShell 5.1 as Administrator."
+    },
+    {
+      "id": "check-ready",
+      "label": "Readiness list",
+      "command": ".\\Setup-HyperVNode.ps1 -CheckReady",
+      "description": "Prints the readiness list of the test VM and of this host and ends. It changes nothing; exit code 0 without a FAIL, else 1."
+    },
+    {
+      "id": "scan",
+      "label": "Phase 3 alone",
+      "command": ".\\Setup-HyperVNode.ps1 -Phase 3",
+      "description": "Scans this server and the cluster and ends, without the first page. At a console it still asks before the transfer test; started with powershell.exe -NonInteractive it only reads, and the transfer test is left out."
+    },
+    {
+      "id": "report",
+      "label": "Phase 4 alone",
+      "command": ".\\Setup-HyperVNode.ps1 -Phase 4",
+      "description": "Makes the sizing report from the saved scan and ends, without the first page. It touches no server."
+    },
+    {
+      "id": "tests",
+      "label": "Tests",
+      "command": "pwsh -NoProfile -Command \"Invoke-Pester -Path ./tests\"",
+      "description": "Pester 5 tests on PowerShell 7 against a stand-in server and cluster; no server needed."
+    },
+    {
+      "id": "code-rules",
+      "label": "Code rule (PowerShell)",
+      "command": "pwsh -NoProfile -File ./tools/Test-CodeRules.ps1 ./HyperVNode ./Setup-HyperVNode.ps1 ./tools ./tests",
+      "description": "Files under 300 lines, functions under 30 lines, nesting at most 3 levels, lines at most 160 characters. Exit code 1 when there is a break."
+    },
+    {
+      "id": "source-rules",
+      "label": "Code rule (page sources)",
+      "command": "python3 tools/Test-SourceRules.py source tools",
+      "description": "The same rule over the sources of the pages and the build scripts. Exit code 1 when there is a break."
+    }
+  ],
+  "prerequisites": [
+    "A Dell server with Windows Server 2022 or 2025, and access to its iDRAC virtual console or to the server itself: the switch step is refused over RDP or PowerShell remoting",
+    "Windows PowerShell 5.1 (powershell.exe) started as Administrator; PowerShell 7 (pwsh) is refused",
+    "Virtualization switched on in the BIOS",
+    "A place for the VMs of at least 100 GB, and the installation ISO for the operating system of the test VM",
+    "The exact name of the virtual switch on the cluster nodes, and the network port or ports that carry the switch",
+    "For phase 2: this server in the Active Directory domain of the cluster, and a domain account that is an administrator of this server and of the cluster nodes and may change computer accounts (members of Domain Admins may); Windows Remote Management (TCP 5985) from this server to the cluster",
+    "For phase 5: phase 2 done for the cluster, a usable cluster node, a workload volume on the cluster, an account that Active Directory can delegate, and the Windows feature RSAT-Clustering-PowerShell on this server (phase 5 offers to install it)",
+    "For the tests only: PowerShell 7, Pester 5 or later and Python 3 as the command python3, on any computer"
+  ],
+  "docs": [
+    {
+      "label": "README",
+      "path": "README.md"
+    },
+    {
+      "label": "Guide, step by step",
+      "path": "GUIDE.html"
+    },
+    {
+      "label": "Dry run: every screen of every step",
+      "path": "DRY-RUN.html"
+    },
+    {
+      "label": "Mock-up of the wizard",
+      "path": "WIZARD-MOCKUP.html"
+    },
+    {
+      "label": "Sample sizing report",
+      "path": "REPORT-SAMPLE.html"
+    },
+    {
+      "label": "Contributing",
+      "path": "CONTRIBUTING.md"
+    }
+  ],
+  "claudePrompt": "Read README.md and GUIDE.html first. Help me read DRY-RUN.html and run the tests, then go through the wizard with me one phase at a time: explain the dry run of a phase and each step (what it does, why, the command) before I answer it. Stop and ask before anything that changes a server, Active Directory or a cluster. Never answer a question of the wizard for me: I type every answer myself.",
+  "documents": [],
+  "brands": {}
+}

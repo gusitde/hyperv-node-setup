@@ -64,7 +64,7 @@ The cluster is not asked here. Phase 2 asks for it.
 
 **Question 14, the configuration version.** The wizard accepts 8.0, 9.0, 10.0, 11.0 and 12.0. The question names 9.0 = Windows Server 2019, 10.0 = Windows Server 2022 and 12.0 = Windows Server 2025. Every version above 10.0 needs a host with Windows Server 2025. VMs of Azure Local often carry such versions (the report names 10.5, 11.0, 11.2 and 12.0). This host can make VMs only up to the version its own Windows Server runs, and a version it cannot make is refused. Phase 2 shows a WARN for every cluster node that does not run the version you chose, so you can see it there before a move.
 
-After the questions, the answers are saved in `HyperV-Node.answers.json` next to the script ("Answers saved in ..."). The next run uses them and asks only what is missing. To be asked everything again, choose **7) Settings** on the first page and answer y to "Have the questions asked again?" The old answers then stand in [brackets]. Nothing on the server changes by this.
+After the questions, the answers are saved in `HyperV-Node.answers.json` next to the script ("Answers saved in ..."). The next run uses them and asks only what is missing. To be asked everything again, choose **8) Settings** on the first page and answer y to "Have the questions asked again?" The old answers then stand in [brackets]. Nothing on the server changes by this.
 
 ### The steps of phase 1
 

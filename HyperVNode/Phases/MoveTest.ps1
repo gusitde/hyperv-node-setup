@@ -156,15 +156,19 @@ function Get-MoveTestStart {
 
 # Where the test VM of a proof that did not end is, read now by its id (the cluster may have moved it
 # to another node), as the WARN line of the end: the node that alone holds it, this server, a twin,
-# or that it was not found on one node alone. $Stop: step T.5 was answered no, so it keeps its
-# cluster role.
+# or that it was not found on one node alone. $Stop: step T.5 was answered no (or refused a test VM
+# that does not run or is not on its node), so it keeps its cluster role; $Also ends the line on one
+# node then. $Stayed: step T.2 failed, so a test VM on this server never left it.
 function Get-MoveTestLeftText {
-    param($Ctx, [bool]$Stop)
+    param($Ctx, [bool]$Stop, [bool]$Stayed, [string]$Also = '')
     $where = Find-MoveVM -Id $Ctx.Id -Nodes $Ctx.Run.Nodes
     $on = @($where.Nodes)
     $node = "$($Ctx.Node.Name)"
     $clear = (@($where.Unread).Count -eq 0)
-    if ($clear -and $where.Here -and $on.Count -eq 0) {
+    if ($where.Here -and $on.Count -eq 0 -and ($clear -or $Stayed)) {
+        $unread = @($where.Unread) -join ', '
+        if (-not $clear) { return "The test VM is on this server, and $unread could not be asked: choose 'Prove the path' again once every node answers." }
+        if ($Stayed) { return "The test VM stayed on this server: choose 'Prove the path' again for a new proof." }
         return "The test VM is on this server again, but the proof did not end: choose 'Prove the path' again for a new proof."
     }
     $places = @(Get-MovePlaces -Where $where)
@@ -178,22 +182,30 @@ function Get-MoveTestLeftText {
             "$others. 'Prove the path' brings it back once it is on one usable node.")
     }
     $moved = ($on[0] -ne $node)
-    if ($Stop -and $moved) { return "The test VM is on $($on[0]) now, not on $node, under the cluster's care. The next 'Prove the path' starts at step T.5." }
-    if ($Stop) { return "The test VM stays on $node under the cluster's care. The next 'Prove the path' starts at step T.5." }
+    $next = "The next 'Prove the path' starts at step T.5.$Also"
+    if ($Stop -and $moved) { return "The test VM is on $($on[0]) now, not on $node, under the cluster's care. $next" }
+    if ($Stop) { return "The test VM stays on $node under the cluster's care. $next" }
     if ($moved) { return "The test VM is on $($on[0]) now, not on ${node}: choose 'Prove the path' again to bring it back." }
     return "The test VM is still on ${node}: choose 'Prove the path' again to bring it back."
 }
 
 # The lines after the steps of the proof: where the test VM is left when the proof did not end (read
-# now, never taken from the node the proof started on; also after a T.2 whose move ended and whose
-# check failed), and what a failed care means for flow I.
+# now, never taken from the node the proof started on; also after a T.2 that failed, whether or not
+# Move-VM moved the VM before it failed), and what a failed care means for flow I. A T.5 that refused
+# the test VM with nothing changed (Ctx.CareKept) counts as a no at T.5 here.
 function Write-MoveTestEnd {
     param($Ctx, [object[]]$Rows)
     $result = @{}
     foreach ($row in @($Rows)) { $result["$($row.Id)"] = "$($row.Result)" }
-    $out = ($result['T.2'] -eq 'OK' -or -not $result.ContainsKey('T.2') -or ($result['T.2'] -eq 'FAIL' -and $Ctx.Moved))
-    $stop = ($result['T.5'] -eq 'STOP')
-    if ($stop -or ($Ctx.Trip -and $out -and "$($result['T.6'])" -ne 'OK')) { Write-Line 'WARN' (Get-MoveTestLeftText -Ctx $Ctx -Stop $stop) }
+    $failed = ($result['T.2'] -eq 'FAIL')
+    $out = ($result['T.2'] -eq 'OK' -or -not $result.ContainsKey('T.2') -or $failed)
+    $kept = ($result['T.5'] -eq 'FAIL' -and "$($Ctx.CareKept)")
+    $stop = ($result['T.5'] -eq 'STOP' -or $kept)
+    $also = ''
+    if ($kept -and "$($Ctx.CareKept)" -eq 'off') { $also = ' Start it there first (Start-VM).' }
+    if ($stop -or ($Ctx.Trip -and $out -and "$($result['T.6'])" -ne 'OK')) {
+        Write-Line 'WARN' (Get-MoveTestLeftText -Ctx $Ctx -Stop $stop -Stayed $failed -Also $also)
+    }
     $proof = $Ctx.Run.Record.Proof
     if ($result['T.7'] -eq 'OK' -and "$($proof.care)" -eq 'failed') {
         Write-Line 'WARN' "Flow I does not take a VM's cluster role away on this cluster: $($proof.careWhy)."

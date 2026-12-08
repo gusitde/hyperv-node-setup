@@ -150,9 +150,11 @@ function Write-MoveUnclearCare {
 }
 
 # The VM cannot be placed after its flow: a usable node could not be asked, it is a twin, or it is
-# found nowhere. The entry gets the sentence as its note (it stays open). A twin (one VM on two
-# servers) is always a failure, and it ends the list; a VM that could not be asked about or is
-# found nowhere is a failure when anything was changed for it in this run, else it keeps its kind.
+# found nowhere. The entry gets the sentence as its note. It stays open, except in flow O after a
+# plain no at O.3 or when this server makes no cluster role: Close-MoveOutDeclined closes it then. A
+# twin (one VM on two servers) is always a failure, and it ends the list; a VM that could not be asked
+# about or is found nowhere is a failure when anything was changed for it in this run, else it keeps
+# its kind.
 function Close-MoveInUnclear {
     param($Run, $Ctx, $Out, $Where)
     $places = @(Get-MovePlaces -Where $Where)

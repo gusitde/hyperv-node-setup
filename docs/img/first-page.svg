@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="851" height="618" viewBox="0 0 851 618" role="img" aria-label="Setup-HyperVNode.ps1: the first page">
+<title>Setup-HyperVNode.ps1: the first page</title>
+<rect width="851" height="618" rx="10" ry="10" fill="#11161b"/>
+<path d="M0 10 a10 10 0 0 1 10 -10 h831 a10 10 0 0 1 10 10 v20 h-851 z" fill="#232b33"/>
+<text x="425" y="19" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" fill="#9aa6b1">Setup-HyperVNode.ps1: the first page</text>
+<g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" fill="#d5dce2">
+<text x="16" y="57" xml:space="preserve">  &#9617;&#9617;&#9617;&#9618;&#9618;&#9618;&#9619;&#9619;&#9619;&#9608;&#9608;&#9608; HYPER-V NODE SETUP &#9608;&#9608;&#9608;&#9619;&#9619;&#9619;&#9618;&#9618;&#9618;&#9617;&#9617;&#9617;</text>
+<text x="16" y="75" xml:space="preserve">  Dell host to Hyper-V node, linked with Azure Local  V 2.1.1</text>
+<text x="16" y="93" xml:space="preserve">  set up &#9472; link &#9472; scan &#9472; report &#9472; move</text>
+<text x="16" y="111" xml:space="preserve">  Every run is logged next to the script  -  Ctrl+C exits at any time</text>
+<text x="16" y="129" xml:space="preserve">  &#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;</text>
+<text x="16" y="165" xml:space="preserve">  This walks you through one phase at a time. Nothing is changed without</text>
+<text x="16" y="183" xml:space="preserve">  showing you first and asking.</text>
+<text x="16" y="219" xml:space="preserve"><tspan fill="#6cc4e0">==== SERVER ==================================================================</tspan></text>
+<text x="16" y="237" xml:space="preserve">  <tspan fill="#5fd0a8">OK</tspan>    PowerShell modules present: Storage, NetAdapter, NetTCPIP, DnsClient, NetSecurity, NetConnection,</text>
+<text x="16" y="255" xml:space="preserve">        CimCmdlets, ServerManager (PowerShell 5.1.25398.2849)</text>
+<text x="16" y="273" xml:space="preserve">  <tspan fill="#9aa6b1">INFO</tspan>  Dell Inc. PowerEdge R740   Service Tag: ABC1234   Host: HV-NODE-01</text>
+<text x="16" y="291" xml:space="preserve">  <tspan fill="#9aa6b1">INFO</tspan>  Windows Server Datacenter (build 25398)</text>
+<text x="16" y="309" xml:space="preserve">  <tspan fill="#9aa6b1">INFO</tspan>  Storage controller: PERC H740P</text>
+<text x="16" y="327" xml:space="preserve">  <tspan fill="#5fd0a8">OK</tspan>    Member of the domain corp.example</text>
+<text x="16" y="363" xml:space="preserve"><tspan fill="#6cc4e0">-- First page ----------------------------------------------------------------</tspan></text>
+<text x="16" y="381" xml:space="preserve">  <tspan fill="#9aa6b1">INFO</tspan>  Settings from: saved answers C:\Program Files\HyperV-Node-Setup\HyperV-Node.answers.json</text>
+<text x="16" y="417" xml:space="preserve">  What would you like to do?</text>
+<text x="16" y="453" xml:space="preserve">     1) Phase 1 - Set up this node         done (2026-12-08 09:00)</text>
+<text x="16" y="471" xml:space="preserve">     2) Phase 2 - Link with the cluster    done (2026-12-08 09:00)</text>
+<text x="16" y="489" xml:space="preserve">     3) Phase 3 - Scan both sides          done (2026-12-08 09:00)</text>
+<text x="16" y="507" xml:space="preserve">     4) Phase 4 - Create the report        done (2026-12-08 09:00)</text>
+<text x="16" y="525" xml:space="preserve">     5) Phase 5 - Move VMs                 not run yet</text>
+<text x="16" y="543" xml:space="preserve">     6) Check the test VM: is it ready to move?</text>
+<text x="16" y="561" xml:space="preserve">     7) Prepare the test VM for a move (the ISO leaves it)</text>
+<text x="16" y="579" xml:space="preserve">     8) Settings: show them, or have the questions asked again</text>
+<text x="16" y="597" xml:space="preserve">     9) Exit</text>
+</g>
+</svg>

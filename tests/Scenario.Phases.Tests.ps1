@@ -1,7 +1,8 @@
 # The scenarios of the wizard, each run through Invoke-HyperVNode on the stand-in server: a blank host and its
 # questions, the restart, a session that cannot ask, then a finished host with a three-node cluster.
 # With the environment variable HV_SCENARIO_OUT set to a folder, the console text of each run is saved there
-# as run1.txt to run6.txt. Fictional names only: corp.example, HV-NODE-01, AZL-OLD, AZL-N1 to AZL-N3.
+# as phases-run1.txt to phases-run6.txt. These are not the stored runs of source/dryrun/runs/.
+# Fictional names only: corp.example, HV-NODE-01, AZL-OLD, AZL-N1 to AZL-N3.
 
 BeforeAll {
     . (Join-Path $PSScriptRoot 'Helpers/Load.ps1')
@@ -21,7 +22,7 @@ Describe 'Scenario: a blank host, phase 1 in two runs' {
         Enable-HVMarking
         Set-HVAnswers @('1', '', '', '10.10.50.0/24', '', 'ExtSwitch', '', '', '', '', '', '', '', $script:Iso, 'n', 'y', 'yes', 'y', 'y')
         $code = Get-HVExit (Invoke-HyperVNode -Bound @{})
-        & $script:Save 'run1.txt'
+        & $script:Save 'phases-run1.txt'
         $code | Should -Be 10
         @(Get-HVChangeCalls) -join ',' | Should -Be 'Initialize-Disk,New-Partition,Format-Volume,New-NetFirewallRule,New-NetFirewallRule,Install-WindowsFeature'
         $global:HVAnswers.Count | Should -Be 0 -Because 'every scripted answer was taken by the question it was meant for'
@@ -48,7 +49,7 @@ Describe 'Scenario: a blank host, phase 1 in two runs' {
         Set-HVOneIp
         Set-HVAnswers @('1', 'y', 'y', 'y', 'y', 'y', '', '9')
         $code = Get-HVExit (Invoke-HyperVNode -Bound @{})
-        & $script:Save 'run2.txt'
+        & $script:Save 'phases-run2.txt'
         $code | Should -Be 0
         $chain = 'Set-VMHost,Enable-VMMigration,Set-VMHost,Add-VMMigrationNetwork,Set-VMHost,New-VMSwitch,Copy-IsoToDataVolume,New-VM,'
         @(Get-HVChangeCalls) -join ',' | Should -Be ($chain + 'Set-VM,Set-VMProcessor,Add-VMDvdDrive,Set-VMFirmware')
@@ -64,7 +65,7 @@ Describe 'Scenario: a blank host, phase 1 in two runs' {
         Clear-HVRun
         Set-HVAnswers @('1', '', '8', 'n', '', '6', '', '7', 'y', 'y', '', '9')
         $code = Get-HVExit (Invoke-HyperVNode -Bound @{})
-        & $script:Save 'run3.txt'
+        & $script:Save 'phases-run3.txt'
         $code | Should -Be 0
         @(Get-HVChangeCalls) -join ',' | Should -Be 'Set-VMDvdDrive,Set-VMFirmware'
         (Get-HVLineMatch '^OK 1\.7 and 1\.8 VM: VM01 exists and is kept as it is').Count | Should -Be 1
@@ -78,7 +79,7 @@ Describe 'Scenario: a blank host, phase 1 in two runs' {
         Clear-HVRun
         Set-HVCanAsk $false
         $code = Get-HVExit (Invoke-HyperVNode -Bound @{})
-        & $script:Save 'run4.txt'
+        & $script:Save 'phases-run4.txt'
         $code | Should -Be 0
         @(Get-HVChangeCalls).Count | Should -Be 0
         Get-HVCallCount 'Read-Answer' | Should -Be 0
@@ -125,7 +126,7 @@ Describe 'Scenario: a finished host and a three-node cluster, phases 2 to 4 from
         $W.Nodes['azl-n3.corp.example'].VMs = @((New-HVClusterVm -Name 'FS01' -Cpu 4 -MemGB 16 -DiskGB 2400 -UsedGB 1730 -Snaps 2))
         Set-HVAnswers @('2', 'AZL-OLD', 'y', 'y', 'y', 'y', 'y', 'y', '', '3', 'n', '', '4', '', '9')
         $code = Get-HVExit (Invoke-HyperVNode -Bound @{ SwitchName = 'ExtSwitch' })
-        & $script:Save 'run5.txt'
+        & $script:Save 'phases-run5.txt'
         $code | Should -Be 0
         $global:HVAnswers.Count | Should -Be 0
         @($global:HVAdCalls) | Should -Be @('HV-NODE-01 +12 flag=True', 'AZL-N1 +4 flag=True', 'AZL-N2 +4 flag=True', 'AZL-N3 +4 flag=True')
@@ -151,7 +152,7 @@ Describe 'Scenario: a finished host and a three-node cluster, phases 2 to 4 from
         Clear-HVRun
         Set-HVAnswers @('2', '', '9')
         $code = Get-HVExit (Invoke-HyperVNode -Bound @{ SwitchName = 'ExtSwitch' })
-        & $script:Save 'run6.txt'
+        & $script:Save 'phases-run6.txt'
         $code | Should -Be 0
         @($global:HVAdCalls).Count | Should -Be 0
         @(Get-HVChangeCalls).Count | Should -Be 0

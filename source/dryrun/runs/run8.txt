@@ -3,7 +3,7 @@
  HYPER-V NODE SETUP 
 ███▓▓▓▒▒▒░░░
   Dell host to Hyper-V node, linked with Azure Local  
-V 2.1.0
+V 2.1.1
   set up ─ link ─ scan ─ report ─ move
   Every run is logged next to the script  -  Ctrl+C exits at any time
   ──────────────────────────────────────────────────────────────────────
@@ -19,7 +19,7 @@ V 2.1.0
   OK    Member of the domain corp.example
 
 -- First page ----------------------------------------------------------------
-  INFO  Settings from: saved answers C:\HyperV-Node-Setup\HyperV-Node.answers.json
+  INFO  Settings from: saved answers C:\Program Files\HyperV-Node-Setup\HyperV-Node.answers.json
 
   What would you like to do?
 
@@ -70,8 +70,8 @@ V 2.1.0
   [██████████████████████░░░░░░░░]  3/4 steps
       What: writes HyperV-Node.report.html next to the script: six tabs, no internet needed.
       Why:  the page is what you read, send and plan with; in it you can tick VMs on and off.
-  OK    The sizing report is in C:\HyperV-Node-Setup\HyperV-Node.report.html (open it in a browser; it needs no internet)
-  OK    checked: the page is there: C:\HyperV-Node-Setup\HyperV-Node.report.html
+  OK    The sizing report is in C:\Program Files\HyperV-Node-Setup\HyperV-Node.report.html (open it in a browser; it needs no internet)
+  OK    checked: the page is there: C:\Program Files\HyperV-Node-Setup\HyperV-Node.report.html
 
   ========================================================================
   Phase 4 - Create the report
@@ -88,7 +88,7 @@ V 2.1.0
   TYPED <Enter>
 
 -- First page ----------------------------------------------------------------
-  INFO  Settings from: saved answers C:\HyperV-Node-Setup\HyperV-Node.answers.json
+  INFO  Settings from: saved answers C:\Program Files\HyperV-Node-Setup\HyperV-Node.answers.json
 
   What would you like to do?
 

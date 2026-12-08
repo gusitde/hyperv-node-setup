@@ -21,13 +21,16 @@ function Get-MoveNotSetLine {
 }
 
 # Step R.1 when it comes up: the VM by its id on exactly one usable node (Ctx.Node, Ctx.Vm), without a
-# cluster role. Returns '' or the reason to leave the step out; throws when the role cannot be read.
+# cluster role. Returns '' or the reason to leave the step out (also while this server makes no
+# cluster role: Get-MoveCareGapText); throws when the role cannot be read.
 function Find-MoveFinishVM {
     param($Ctx)
     $where = Find-MoveVM -Id $Ctx.Id -Nodes $Ctx.Run.Nodes
     if (@($where.Unread).Count -gt 0) { return "$(@($where.Unread) -join ', ') could not be asked where $($Ctx.Name) is now" }
     $on = @($where.Nodes)
     if ($where.Here -or $on.Count -ne 1) { return "$($Ctx.Name) is $(Get-MovePlacesText -Places (Get-MovePlaces -Where $where)), not on one usable node alone" }
+    $gap = Get-MoveCareGapText -Run $Ctx.Run -Id $Ctx.Id -Node $on[0]
+    if ($gap) { return $gap }
     $Ctx.Node = @($Ctx.Run.Nodes | Where-Object { "$($_.Name)" -eq $on[0] })[0]
     $Ctx.Vm = Get-MoveVM -Id $Ctx.Id -Fqdn "$($Ctx.Node.Fqdn)"
     $role = Get-MoveRoleState -Cluster $Ctx.Run.ClusterAddress -Id $Ctx.Id -Vm $Ctx.Vm
@@ -37,12 +40,13 @@ function Find-MoveFinishVM {
 }
 
 # Why this server makes no cluster role, or '': its Windows is older than the cluster's and the
-# cluster's care was not proven from here. The sentence names the command to run on the node ($Node)
-# for the VM ($Id).
+# cluster's care was not proven from here (a proof made for another cluster does not count). The
+# sentence names the command to run on the node ($Node) for the VM ($Id).
 function Get-MoveCareGapText {
     param($Run, [string]$Id, [string]$Node)
     $gap = $Run.Gap
-    if (-not $gap -or "$($Run.Record.Proof.care)" -eq 'proven') { return '' }
+    $proven = ((Test-MoveProof -Record $Run.Record -Cluster $Run.Cluster) -and "$($Run.Record.Proof.care)" -eq 'proven')
+    if (-not $gap -or $proven) { return '' }
     return ("this server's Windows is older than $($gap.Node)'s, and the cluster's care was not proven from here: on $Node, run " +
         "Add-ClusterVirtualMachineRole -VMId $(Get-MoveQuoted $Id)")
 }

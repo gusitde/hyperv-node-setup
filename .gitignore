@@ -8,6 +8,10 @@ HyperV-Node.port-names.json
 HyperV-Node.phases.json
 HyperV-Node.delegation-record.json
 HyperV-Node.delegation-commands.txt
+HyperV-Node.delegation-commands.txt.old
+HyperV-Node.moves.json
+HyperV-Node.moves.json.bak
+HyperV-Node.moves.*.json
 HyperV-Node.scan.json
 HyperV-Node.vms.csv
 HyperV-Node.report.html

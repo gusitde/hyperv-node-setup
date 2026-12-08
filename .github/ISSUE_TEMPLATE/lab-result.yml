@@ -1,0 +1,85 @@
+name: Lab result
+description: A result from a real server, domain or cluster, for one check of the guide chapter "The lab run" (L1 to L65).
+title: "Lab result: L"
+labels: ["lab-result"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you. Nothing of version 2 has run on a real server, domain or cluster yet, so every result from a real lab counts, also one that is just as the guide says.
+        Before you post: replace every name of a server, node, cluster, VM and account, the domain, the Service Tag, and every IP and MAC address with made-up ones (for example HV-NODE-01, AZL-OLD, corp.example). Keep the rest of each line as it was.
+  - type: input
+    id: check
+    attributes:
+      label: Number of the lab check
+      description: The number of the line in the guide chapter "The lab run".
+      placeholder: L12
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version of the wizard
+      description: The version in the banner (V 2.1.1) or in the name of the zip.
+      placeholder: 2.1.1
+    validations:
+      required: true
+  - type: dropdown
+    id: windows
+    attributes:
+      label: Windows of this server
+      options:
+        - Windows Server 2022
+        - Windows Server 2025
+        - A Windows Server older than 2022
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: cluster
+    attributes:
+      label: The cluster, if the check reaches it
+      description: Its version of Azure Local (for example 23H2 or 24H2), and whether Azure Local's cloud layer (the service wssdagent) runs on its nodes.
+      placeholder: Azure Local 23H2, with the cloud layer
+  - type: dropdown
+    id: outcome
+    attributes:
+      label: Result
+      options:
+        - As the guide says
+        - Different from what the guide says
+        - The wizard stopped with a FAIL or an error
+    validations:
+      required: true
+  - type: textarea
+    id: done
+    attributes:
+      label: What you did
+      description: The exact command, or the choice that you made in the wizard, and your answers.
+    validations:
+      required: true
+  - type: textarea
+    id: printed
+    attributes:
+      label: What it printed
+      description: Copy the text, do not retype it. For an error, its text, its CategoryInfo.Category and its FullyQualifiedErrorId. Add the exit code.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: numbers
+    attributes:
+      label: Times and numbers
+      description: The times and the numbers that the check asks for, if any.
+  - type: textarea
+    id: differs
+    attributes:
+      label: What differs from the guide
+      description: Anything that the guide or the chapter on phase 5 says otherwise.
+  - type: checkboxes
+    id: cleaned
+    attributes:
+      label: Before you post
+      options:
+        - label: I replaced every name, the domain, the Service Tag and every address with made-up ones.
+          required: true

@@ -112,8 +112,8 @@
     { n: 15, key: 'IsoPath', group: 'Phase 1: the test VM', title: 'The installation ISO', short: 'ISO',
       prompt: 'Full path of the installation ISO (e.g. D:\\ISO\\WS2022.iso or ' +
           '\\\\server\\share\\WS2022.iso)', def: '', required: true, type: 'iso', why: 'The test VM starts from it to install its operating system.',
-      step: ['Phase 1, step 1.7 ISO', 'first page, 6: Prepare the test VM, M.1'],
-      does: 'Copied to V:\\ISO and put in the VM\'s DVD drive, so the VM starts the installation. After the OS is installed, entry 6 of the first ' +
+      step: ['Phase 1, step 1.7 ISO', 'first page, 7: Prepare the test VM, M.1'],
+      does: 'Copied to V:\\ISO and put in the VM\'s DVD drive, so the VM starts the installation. After the OS is installed, entry 7 of the first ' +
           'page ("Prepare the test VM for a move") takes it out again: an attached ISO stops the move (0xC03A0014).',
       when: 'When the VM does not exist yet. A file window opens first if the server has a desktop; this typed question is the fallback (Server Core, ' +
           'remote session).',

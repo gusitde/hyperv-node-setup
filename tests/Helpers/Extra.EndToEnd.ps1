@@ -3,7 +3,7 @@
 
 # The folder of the stored runs (source/dryrun/runs) and the name that the temp folder gets in the text.
 function global:Get-HVE2ERunsFolder { return (Join-Path $global:HVRoot 'source/dryrun/runs') }
-function global:Get-HVE2EShownFolder { return 'C:\HyperV-Node-Setup' }
+function global:Get-HVE2EShownFolder { return 'C:\Program Files\HyperV-Node-Setup' }
 
 # A session that remembers what was typed: after Install-HVMocks the answers are put on the console, one line
 # "  TYPED <text>" after the question ("<Enter>" when nothing was typed). The marked lists take keys, not text.
@@ -17,7 +17,7 @@ function global:Install-HVE2EMocks {
     }
 }
 
-# The temp folder of the test becomes C:\HyperV-Node-Setup, with the rest of the path in Windows form.
+# The temp folder of the test becomes C:\Program Files\HyperV-Node-Setup, with the rest of the path in Windows form.
 function global:Convert-HVE2EPaths {
     param([string]$Text)
     $shown = Get-HVE2EShownFolder
@@ -36,10 +36,13 @@ function global:Convert-HVE2ETimes {
 }
 
 # What differs from machine to machine or from minute to minute is a stand-in value: the version of PowerShell that runs
-# the stand-in server (a Windows Server 2022 has 5.1) and the time of the notes of the phases.
+# the stand-in server (Windows PowerShell 5.1, whose third number is the build of its Windows, as the run shows it) and the
+# time of the notes of the phases.
 function global:Convert-HVE2EFixed {
     param([string]$Text)
-    $Text = $Text -replace '\(PowerShell \d+(\.\d+)*\)', '(PowerShell 5.1.20348.2849)'
+    $build = '20348'
+    if ($Text -match '\(build (\d+)\)') { $build = $Matches[1] }
+    $Text = $Text -replace '\(PowerShell \d+(\.\d+)*\)', "(PowerShell 5.1.$build.2849)"
     return ($Text -replace '\d{4}-\d\d-\d\d \d\d:\d\d', '2026-12-08 09:00')
 }
 

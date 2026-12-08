@@ -176,7 +176,7 @@ function global:Get-HVMoveCim {
     if ($ClassName -eq 'Win32_OperatingSystem' -and -not $node -and $null -ne $W.HostFreeMemGB) {
         $os = Get-HVCimOs -Node $null
         $os.FreePhysicalMemory = [int64]([double]$W.HostFreeMemGB * 1MB)
-        if ($W.HostBuild) { $os.BuildNumber = "$($W.HostBuild)" }
+        if ($W.HostBuild) { $os.BuildNumber = "$($W.HostBuild)"; $os.Caption = Get-HVCaptionOf -Build "$($W.HostBuild)" }
         return @{ Rows = @($os) }
     }
     return (Get-HVMoveStorageCim -ClassName $ClassName -ComputerName $ComputerName)

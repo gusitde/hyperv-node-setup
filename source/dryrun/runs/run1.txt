@@ -3,7 +3,7 @@
  HYPER-V NODE SETUP 
 ███▓▓▓▒▒▒░░░
   Dell host to Hyper-V node, linked with Azure Local  
-V 2.1.0
+V 2.1.1
   set up ─ link ─ scan ─ report ─ move
   Every run is logged next to the script  -  Ctrl+C exits at any time
   ──────────────────────────────────────────────────────────────────────
@@ -52,7 +52,7 @@ Number Do   Size    Bus  Style Name     Reason
   TODO  1.4 Hyper-V: install the role with its tools (Windows must restart; then phase 1 is chosen again)
   INFO  1.5 to 1.8 Host settings, switch, ISO and VM: after Hyper-V runs (phase 1 is chosen again then). Their settings are checked now:
   INFO  1.6 Switch: 'ExtSwitch' on Port1 (Intel E810-XXV #1, 10.10.50.5); then the host's address and gateway must answer
-  TODO  1.7 ISO: copy C:\HyperV-Node-Setup\WS2022.iso to V:\ISO
+  TODO  1.7 ISO: copy C:\Program Files\HyperV-Node-Setup\WS2022.iso to V:\ISO
   TODO  1.8 VM: VM01, Gen 2, version 10.0, 4 vCPU, 8 GB, 127 GB disk on V:, processor compatibility on, Secure Boot (Windows), no VLAN
 
   INFO  DRY RUN: nothing was changed. This session cannot ask: to make the changes, start Setup-HyperVNode.ps1 at the console of the server and choose phase 1.

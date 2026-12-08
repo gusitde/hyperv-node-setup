@@ -3,7 +3,7 @@
  HYPER-V NODE SETUP 
 ███▓▓▓▒▒▒░░░
   Dell host to Hyper-V node, linked with Azure Local  
-V 2.1.0
+V 2.1.1
   set up ─ link ─ scan ─ report ─ move
   Every run is logged next to the script  -  Ctrl+C exits at any time
   ──────────────────────────────────────────────────────────────────────
@@ -12,14 +12,14 @@ V 2.1.0
   showing you first and asking.
 
 ==== SERVER ==================================================================
-  OK    PowerShell modules present: Storage, NetAdapter, NetTCPIP, DnsClient, NetSecurity, NetConnection, CimCmdlets, ServerManager (PowerShell 5.1.20348.2849)
+  OK    PowerShell modules present: Storage, NetAdapter, NetTCPIP, DnsClient, NetSecurity, NetConnection, CimCmdlets, ServerManager (PowerShell 5.1.25398.2849)
   INFO  Dell Inc. PowerEdge R740   Service Tag: ABC1234   Host: HV-NODE-01
-  INFO  Windows Server 2022 Datacenter (build 25398)
+  INFO  Windows Server Datacenter (build 25398)
   INFO  Storage controller: PERC H740P
   OK    Member of the domain corp.example
 
 -- First page ----------------------------------------------------------------
-  INFO  Settings from: saved answers C:\HyperV-Node-Setup\HyperV-Node.answers.json
+  INFO  Settings from: saved answers C:\Program Files\HyperV-Node-Setup\HyperV-Node.answers.json
 
   What would you like to do?
 
@@ -40,7 +40,7 @@ V 2.1.0
   Moves VMs between the cluster and this server while they run, with their disks.
   Each VM is checked, explained and asked on its own.
   WARN  Microsoft does not support live migration between Windows Server and Azure Local, in either direction. Onto Azure Local it supports the move of a VM that is shut down; away from Azure Local it names no supported way at all. This wizard moves a running VM with Hyper-V's own commands only after your yes.
-  INFO  The record of the moves: C:\HyperV-Node-Setup\HyperV-Node.moves.json
+  INFO  The record of the moves: C:\Program Files\HyperV-Node-Setup\HyperV-Node.moves.json
   WARN  Azure Local's cloud layer (MOC) runs on this cluster (the service wssdagent is on AZL-N1, AZL-N2, AZL-N3). Microsoft does not support moving an Azure Local VM (one made in Azure) out of its cluster or moving its storage: such a VM can become unmanageable from Azure, and there is no supported way to turn a moved VM back into an Azure Local VM. This server cannot see which VMs were made in Azure. VMs of AKS on this cluster may not be known by their name: check each VM before you mark it.
 
 ==== STATE ===================================================================
@@ -169,7 +169,7 @@ APP-WEB01 moved  00:00 AZL-N1
   TYPED <Enter>
 
 -- First page ----------------------------------------------------------------
-  INFO  Settings from: saved answers C:\HyperV-Node-Setup\HyperV-Node.answers.json
+  INFO  Settings from: saved answers C:\Program Files\HyperV-Node-Setup\HyperV-Node.answers.json
 
   What would you like to do?
 

@@ -3,7 +3,7 @@
  HYPER-V NODE SETUP 
 ███▓▓▓▒▒▒░░░
   Dell host to Hyper-V node, linked with Azure Local  
-V 2.1.0
+V 2.1.1
   set up ─ link ─ scan ─ report ─ move
   Every run is logged next to the script  -  Ctrl+C exits at any time
   ──────────────────────────────────────────────────────────────────────
@@ -19,7 +19,7 @@ V 2.1.0
   OK    Member of the domain corp.example
 
 -- First page ----------------------------------------------------------------
-  INFO  Settings from: saved answers C:\HyperV-Node-Setup\HyperV-Node.answers.json
+  INFO  Settings from: saved answers C:\Program Files\HyperV-Node-Setup\HyperV-Node.answers.json
 
   What would you like to do?
 
@@ -51,10 +51,10 @@ V 2.1.0
   INFO  Enter keeps the value in [brackets]. Where there is none, Enter cancels; nothing is changed then.
   INFO  Switches on this host: ExtSwitch (External)
   INFO  The VM VM01 exists: it is kept as it is.
-  INFO  Answers saved in C:\HyperV-Node-Setup\HyperV-Node.answers.json
+  INFO  Answers saved in C:\Program Files\HyperV-Node-Setup\HyperV-Node.answers.json
 
 -- Dry run first: nothing is changed -----------------------------------------
-  INFO  Settings from: saved answers C:\HyperV-Node-Setup\HyperV-Node.answers.json
+  INFO  Settings from: saved answers C:\Program Files\HyperV-Node-Setup\HyperV-Node.answers.json
   OK    1.1 Ports: Port1, Port2
   OK    1.2 Storage: V: HyperV-Data, 7.00 TB, NTFS, 6.99 TB free; Hyper-V's folders in V:\Hyper-V
   OK    1.3 Firewall: TCP 6600 and 445 rules present
@@ -115,7 +115,7 @@ V 2.1.0
   TYPED <Enter>
 
 -- First page ----------------------------------------------------------------
-  INFO  Settings from: saved answers C:\HyperV-Node-Setup\HyperV-Node.answers.json
+  INFO  Settings from: saved answers C:\Program Files\HyperV-Node-Setup\HyperV-Node.answers.json
 
   What would you like to do?
 
@@ -189,7 +189,7 @@ AZL-N3     4 of 4 name(s)   yes
   TYPED <Enter>
 
 -- First page ----------------------------------------------------------------
-  INFO  Settings from: saved answers C:\HyperV-Node-Setup\HyperV-Node.answers.json
+  INFO  Settings from: saved answers C:\Program Files\HyperV-Node-Setup\HyperV-Node.answers.json
 
   What would you like to do?
 
@@ -265,7 +265,7 @@ AZL-N1 APP-SQL01 Running 10.0      16 128    820        1,200  210  ok
 AZL-N1 DC01      Running 10.0       2 8      38         127         ok
 AZL-N2 BI-RPT01  Running 10.0       8 32     205        400         ok
 AZL-N3 FS01      Running 10.0       4 16     1,730      2,400       2 checkpoint(s)
-  OK    checked: the scan is saved in C:\HyperV-Node-Setup\HyperV-Node.scan.json; the VM list is in C:\HyperV-Node-Setup\HyperV-Node.vms.csv (opens in Excel)
+  OK    checked: the scan is saved in C:\Program Files\HyperV-Node-Setup\HyperV-Node.scan.json; the VM list is in C:\Program Files\HyperV-Node-Setup\HyperV-Node.vms.csv (opens in Excel)
 
   ========================================================================
   Phase 3 - Scan both sides
@@ -283,7 +283,7 @@ AZL-N3 FS01      Running 10.0       4 16     1,730      2,400       2 checkpoint
   TYPED <Enter>
 
 -- First page ----------------------------------------------------------------
-  INFO  Settings from: saved answers C:\HyperV-Node-Setup\HyperV-Node.answers.json
+  INFO  Settings from: saved answers C:\Program Files\HyperV-Node-Setup\HyperV-Node.answers.json
 
   What would you like to do?
 
@@ -334,8 +334,8 @@ AZL-N3 FS01      Running 10.0       4 16     1,730      2,400       2 checkpoint
   [██████████████████████░░░░░░░░]  3/4 steps
       What: writes HyperV-Node.report.html next to the script: six tabs, no internet needed.
       Why:  the page is what you read, send and plan with; in it you can tick VMs on and off.
-  OK    The sizing report is in C:\HyperV-Node-Setup\HyperV-Node.report.html (open it in a browser; it needs no internet)
-  OK    checked: the page is there: C:\HyperV-Node-Setup\HyperV-Node.report.html
+  OK    The sizing report is in C:\Program Files\HyperV-Node-Setup\HyperV-Node.report.html (open it in a browser; it needs no internet)
+  OK    checked: the page is there: C:\Program Files\HyperV-Node-Setup\HyperV-Node.report.html
 
   ========================================================================
   Phase 4 - Create the report
@@ -352,7 +352,7 @@ AZL-N3 FS01      Running 10.0       4 16     1,730      2,400       2 checkpoint
   TYPED <Enter>
 
 -- First page ----------------------------------------------------------------
-  INFO  Settings from: saved answers C:\HyperV-Node-Setup\HyperV-Node.answers.json
+  INFO  Settings from: saved answers C:\Program Files\HyperV-Node-Setup\HyperV-Node.answers.json
 
   What would you like to do?
 

@@ -15,8 +15,16 @@ function global:Get-HVCimOs {
     }
     $build = '20348'
     if ($W.Build) { $build = "$($W.Build)" }
-    return [pscustomobject]@{ Caption = 'Windows Server 2022 Datacenter'; BuildNumber = $build; ProductType = $W.ProductType
+    return [pscustomobject]@{ Caption = Get-HVCaptionOf -Build $build; BuildNumber = $build; ProductType = $W.ProductType
         FreePhysicalMemory = [int64]($W.Ram / 2KB) }
+}
+
+# The Windows name that goes with a build: 20348 is Server 2022, 26100 is Server 2025, any other build has the plain name.
+function global:Get-HVCaptionOf {
+    param([string]$Build)
+    if ($Build -eq '20348') { return 'Windows Server 2022 Datacenter' }
+    if ($Build -eq '26100') { return 'Windows Server 2025 Datacenter' }
+    return 'Windows Server Datacenter'
 }
 
 # Win32_ComputerSystem of this host, or of a node ($Node, its full name $Fqdn). A node gives its computer name (Name) and its

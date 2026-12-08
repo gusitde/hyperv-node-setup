@@ -1,0 +1,56 @@
+name: Correction
+description: A line of the wizard, a sentence of the guide or a page of this repository that says something a server, a cluster or Active Directory does not do.
+title: "Correction: "
+labels: ["correction"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        A clear description of what happened when you followed the text is enough to act on. A link to Microsoft's documentation that shows the right behaviour is welcome but not required.
+        Before you post a log or a console text: replace every name, the domain, the Service Tag and every IP and MAC address with made-up ones.
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where is the text
+      options:
+        - A line that the wizard prints
+        - The guide (GUIDE.html)
+        - DRY-RUN.html, WIZARD-MOCKUP.html or REPORT-SAMPLE.html
+        - The sizing report
+        - The README or another file of this repository
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version of the wizard
+      placeholder: 2.1.1
+    validations:
+      required: true
+  - type: textarea
+    id: says
+    attributes:
+      label: What the text says
+      description: Copy it, with the phase and the step, or the chapter of the guide.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: truth
+    attributes:
+      label: What is true
+      description: What the server, the cluster or Active Directory did, and how you know it (the command and what it printed, or a link).
+    validations:
+      required: true
+  - type: textarea
+    id: lab
+    attributes:
+      label: Lab check, if any
+      description: The number of the check in the guide chapter "The lab run" (L1 to L65), when the correction comes from one.
+  - type: checkboxes
+    id: cleaned
+    attributes:
+      label: Before you post
+      options:
+        - label: Every name and address in what I copied is made up.
+          required: true

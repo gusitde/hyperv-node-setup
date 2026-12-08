@@ -3,7 +3,7 @@
     var g = rep('\u2591', 3) + rep('\u2592', 3) + rep('\u2593', 3) + rep('\u2588', 3);
     var r = rep('\u2588', 3) + rep('\u2593', 3) + rep('\u2592', 3) + rep('\u2591', 3);
     return '\n<span class="t-sec">  ' + g + '</span><span class="t-hi"> HYPER-V NODE SETUP </span><span class="t-sec">' + r + '</span>\n' +
-      '<span class="t-sec">  Dell host to Hyper-V node, linked with Azure Local  </span>' + line('dim', 'V 2.1.0') +
+      '<span class="t-sec">  Dell host to Hyper-V node, linked with Azure Local  </span>' + line('dim', 'V 2.1.1') +
       line('dim', '  set up \u2500 link \u2500 scan \u2500 report \u2500 move') +
       line('dim', '  Every run is logged next to the script  -  Ctrl+C exits at any time') +
       line('sec', '  ' + rep('\u2500', 70)) + '\n' +

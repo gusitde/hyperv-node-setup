@@ -54,7 +54,7 @@ Use way 2 when you want the same settings in every run and no questions.
 6. `SwitchName`, `NetAdapterName` and `IsoPath` have no default. If one of them is missing, or no place for the VMs is chosen, phase 1 stops before it changes anything, also before Hyper-V is installed. It says "Missing setting(s)".
 7. If `IsoPath` is on the volume that gets a new letter, change `IsoPath` in your file to the new letter before the run after the restart (the dry run warns about it). The same holds for the settings file itself when it is on that volume.
 8. A setting that is wrong stops the run at once, with the name of the setting and the reason. A key that the wizard does not know is refused ("unknown setting").
-9. To see every setting and where its value comes from, choose **7) Settings** on the first page. For a settings file, the wizard says that the settings come from a file: change them there.
+9. To see every setting and where its value comes from, choose **8) Settings** on the first page. For a settings file, the wizard says that the settings come from a file: change them there.
 
 The limits of the settings. A value outside them is refused with the name of the setting and the reason, in a file and on the command line alike:
 

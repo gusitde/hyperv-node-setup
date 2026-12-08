@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="890" height="402" viewBox="0 0 890 402" role="img" aria-label="Setup-HyperVNode.ps1: phase 5, one step of a move">
+<title>Setup-HyperVNode.ps1: phase 5, one step of a move</title>
+<rect width="890" height="402" rx="10" ry="10" fill="#11161b"/>
+<path d="M0 10 a10 10 0 0 1 10 -10 h870 a10 10 0 0 1 10 10 v20 h-890 z" fill="#232b33"/>
+<text x="445" y="19" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" fill="#9aa6b1">Setup-HyperVNode.ps1: phase 5, one step of a move</text>
+<g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" fill="#d5dce2">
+<text x="16" y="57" xml:space="preserve">  <tspan fill="#6cc4e0" font-weight="700">STEP</tspan> 2/5  I.2  Out of the cluster's care  [CHANGES THE CLUSTER]</text>
+<text x="16" y="75" xml:space="preserve"><tspan fill="#7b8792">  [&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;]  1/5 steps</tspan></text>
+<text x="16" y="93" xml:space="preserve">      <tspan fill="#ffffff" font-weight="700">What:</tspan> takes APP-WEB01 out of the care of the cluster AZL-OLD: its cluster role 'APP-WEB01' is removed,</text>
+<text x="16" y="111" xml:space="preserve">            and with it what the role carries: its priority (Medium (2000)), its preferred owners (none), its</text>
+<text x="16" y="129" xml:space="preserve">            anti-affinity classes (none), its failover threshold and period (1 in 6 hours) and its failback</text>
+<text x="16" y="147" xml:space="preserve">            setting (Prevent).</text>
+<text x="16" y="165" xml:space="preserve">            The VM itself is not changed and keeps running on AZL-N1.</text>
+<text x="16" y="183" xml:space="preserve">            From then on the cluster does not restart it or move it when a node fails, and an update run of</text>
+<text x="16" y="201" xml:space="preserve">            the cluster does not take it along: when its node restarts for updates, the VM stops with it.</text>
+<text x="16" y="219" xml:space="preserve">      <tspan fill="#ffffff" font-weight="700">Why:</tspan>  Hyper-V does not move a VM to a server outside the cluster while the cluster cares for it. The</text>
+<text x="16" y="237" xml:space="preserve">            move back puts it under the cluster's care again; the wizard then gives the role its old name, but</text>
+<text x="16" y="255" xml:space="preserve">            not the rest of what it carried.</text>
+<text x="16" y="273" xml:space="preserve">      <tspan fill="#ffffff" font-weight="700">Command:</tspan> Remove-ClusterGroup -Cluster 'azl-old.corp.example' -VMId</text>
+<text x="16" y="291" xml:space="preserve">               '9b45fb77-3ce8-3401-0c66-c152979951db' -RemoveResources -Force</text>
+<text x="16" y="327" xml:space="preserve">  Take APP-WEB01 out of the cluster's care?</text>
+<text x="16" y="345" xml:space="preserve">  <tspan fill="#f2c14e">ASK</tspan>     &gt; [y/N]</text>
+<text x="16" y="363" xml:space="preserve">  <tspan fill="#f2c14e">TYPED</tspan><tspan fill="#ffffff" font-weight="700"> y</tspan></text>
+<text x="16" y="381" xml:space="preserve">  <tspan fill="#5fd0a8">OK</tspan>    checked: APP-WEB01 has no cluster role any more and is running on AZL-N1, as before</text>
+</g>
+</svg>

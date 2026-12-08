@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Hyper-V Node Setup 2.1.0: a dry run, end to end</title>
+<title>Hyper-V Node Setup 2.1.1: a dry run, end to end</title>
 <style>
 :root{
   --bg:#f5f4ef;--panel:#ffffff;--panel-2:#faf9f5;--ink:#1b2127;--muted:#5b6670;--line:#dcd8cf;
@@ -103,9 +103,9 @@ pre.con{margin:0;padding:12px 14px;font:12.5px/1.55 ui-monospace,SFMono-Regular,
 <a class="skip" href="#main">Skip to the runs</a>
 <header class="top">
   <button class="themebtn" id="theme" type="button" aria-label="Switch light or dark">Light / dark</button>
-  <p class="eyebrow">Setup-HyperVNode 2.1.0 &middot; a dry run, end to end</p>
+  <p class="eyebrow">Setup-HyperVNode 2.1.1 &middot; a dry run, end to end</p>
   <h1>What the wizard does, step by step</h1>
-  <p class="lede">This page shows the real wizard, version 2.1.0, at work. It was run on 8 December 2026, on a stand-in server, in thirteen runs one after the
+  <p class="lede">This page shows the real wizard, version 2.1.1, at work. It was run on 8 December 2026, on a stand-in server, in thirteen runs one after the
   other. Every console line on this page was printed by the real code. Nothing here ran on real hardware, and no line was typed in by hand.</p>
   <p class="lede">A stand-in server is a test double: the wizard's code ran on a development computer, and every Windows command it called was
   answered the way a server answers. So this page shows what the wizard says and does at each step. It does not prove how a real server behaves.</p>
@@ -403,7 +403,7 @@ APP-WEB01 HV-NODE-01 Running 96 GB 16.1      ExtSwitch no           came from AZ
     <span class="s-ok">OK</span>, <span class="s-info">INFO</span>, <span class="s-todo">TODO</span>, <span class="s-ask">ASK</span>,
     <span class="s-warn">WARN</span> and <span class="s-fail">FAIL</span>.</p>
   <p class="small">Some values are fixed so that the page is the same every time it is built. The folder of the files is shown as
-  C:\HyperV-Node-Setup (on a real server use C:\Program Files\HyperV-Node-Setup, as the guide says), every step took 00:00, and the
+  C:\Program Files\HyperV-Node-Setup, the folder the guide recommends, every step took 00:00, and the
   version of PowerShell is a stand-in value. The sizes, speeds and names belong to the stand-in
   server. A list with [ ] boxes is shown again after every mark: first with nothing marked, then with each mark that was set.
   The keys that were pressed are not printed by the wizard, so you see them only as the marks.</p>
@@ -419,7 +419,7 @@ APP-WEB01 HV-NODE-01 Running 96 GB 16.1      ExtSwitch no           came from AZ
  HYPER-V NODE SETUP 
 ███▓▓▓▒▒▒░░░
   Dell host to Hyper-V node, linked with Azure Local  
-V 2.1.0
+V 2.1.1
   set up ─ link ─ scan ─ report ─ move
   Every run is logged next to the script  -  Ctrl+C exits at any time
   ──────────────────────────────────────────────────────────────────────
@@ -478,7 +478,7 @@ Number Do   Size    Bus  Style Name     Reason
   <span class="s-todo">TODO</span>  1.4 Hyper-V: install the role with its tools (Windows must restart; then phase 1 is chosen again)
   <span class="s-info">INFO</span>  1.5 to 1.8 Host settings, switch, ISO and VM: after Hyper-V runs (phase 1 is chosen again then). Their settings are checked now:
   <span class="s-info">INFO</span>  1.6 Switch: 'ExtSwitch' on Port1 (Intel E810-XXV #1, 10.10.50.5); then the host's address and gateway must answer
-  <span class="s-todo">TODO</span>  1.7 ISO: copy C:\HyperV-Node-Setup\WS2022.iso to V:\ISO
+  <span class="s-todo">TODO</span>  1.7 ISO: copy C:\Program Files\HyperV-Node-Setup\WS2022.iso to V:\ISO
   <span class="s-todo">TODO</span>  1.8 VM: VM01, Gen 2, version 10.0, 4 vCPU, 8 GB, 127 GB disk on V:, processor compatibility on, Secure Boot (Windows), no VLAN
 
   <span class="s-info">INFO</span>  DRY RUN: nothing was changed. This session cannot ask: to make the changes, start Setup-HyperVNode.ps1 at the console of the server and choose phase 1.</pre>
@@ -496,7 +496,7 @@ Number Do   Size    Bus  Style Name     Reason
  HYPER-V NODE SETUP 
 ███▓▓▓▒▒▒░░░
   Dell host to Hyper-V node, linked with Azure Local  
-V 2.1.0
+V 2.1.1
   set up ─ link ─ scan ─ report ─ move
   Every run is logged next to the script  -  Ctrl+C exits at any time
   ──────────────────────────────────────────────────────────────────────
@@ -669,7 +669,7 @@ Disk1 7.00 TB RAW disk: ERASED and set up whole (GPT, NTFS 64 KB) -   disk 1 DEL
   Full path of the installation ISO (e.g. D:\ISO\WS2022.iso or \\server\share\WS2022.iso)
   The test VM starts from it to install its operating system.
   <span class="s-ask">ASK</span>     &gt; (Enter cancels)
-<span class="typed"><span class="typed-lab">you typed</span> <b>C:\HyperV-Node-Setup\WS2022.iso</b></span></pre>
+<span class="typed"><span class="typed-lab">you typed</span> <b>C:\Program Files\HyperV-Node-Setup\WS2022.iso</b></span></pre>
 </article>
 <article class="card k-question" id="r2-c20">
 <header class="card-head"><h3>Restart Windows by itself after the Hyper-V role is installed?</h3><span class="kind">Question</span></header>
@@ -680,7 +680,7 @@ Disk1 7.00 TB RAW disk: ERASED and set up whole (GPT, NTFS 64 KB) -   disk 1 DEL
 </article>
 <article class="card k-after" id="r2-c21">
 <header class="card-head"><h3>After the answer</h3></header>
-<pre class="con" tabindex="0">  <span class="s-info">INFO</span>  Answers saved in C:\HyperV-Node-Setup\HyperV-Node.answers.json</pre>
+<pre class="con" tabindex="0">  <span class="s-info">INFO</span>  Answers saved in C:\Program Files\HyperV-Node-Setup\HyperV-Node.answers.json</pre>
 </article>
 <article class="card k-section" id="r2-c22">
 <header class="card-head"><h3>STORAGE</h3></header>
@@ -700,7 +700,7 @@ Disk1 7.00 TB RAW disk: ERASED and set up whole (GPT, NTFS 64 KB) -   disk 1 DEL
   <span class="s-todo">TODO</span>  1.4 Hyper-V: install the role with its tools (Windows must restart; then phase 1 is chosen again)
   <span class="s-info">INFO</span>  1.5 to 1.8 Host settings, switch, ISO and VM: after Hyper-V runs (phase 1 is chosen again then). Their settings are checked now:
   <span class="s-info">INFO</span>  1.6 Switch: 'ExtSwitch' on Port1 (Intel E810-XXV #1, 10.10.50.5); then the host's address and gateway must answer
-  <span class="s-todo">TODO</span>  1.7 ISO: copy C:\HyperV-Node-Setup\WS2022.iso to V:\ISO
+  <span class="s-todo">TODO</span>  1.7 ISO: copy C:\Program Files\HyperV-Node-Setup\WS2022.iso to V:\ISO
   <span class="s-todo">TODO</span>  1.8 VM: VM01, Gen 2, version 10.0, 4 vCPU, 8 GB, 127 GB disk on V:, processor compatibility on, Secure Boot (Windows), no VLAN</pre>
 </article>
 <article class="card k-question" id="r2-c24">
@@ -722,7 +722,7 @@ Disk1 7.00 TB RAW disk: ERASED and set up whole (GPT, NTFS 64 KB) -   disk 1 DEL
   Run this step?
   <span class="s-ask">ASK</span>     &gt; [y/N]
 <span class="typed"><span class="typed-lab">you typed</span> <b>y</b></span>
-  <span class="s-info">INFO</span>  Old and new port names are kept in C:\HyperV-Node-Setup\HyperV-Node.portmap.json
+  <span class="s-info">INFO</span>  Old and new port names are kept in C:\Program Files\HyperV-Node-Setup\HyperV-Node.portmap.json
   <span class="s-ok">OK</span>    1.1 Ports done
   <span class="s-ok">OK</span>    checked: the ports are named Port1, Port2</pre>
 </article>
@@ -738,7 +738,7 @@ Disk1 7.00 TB RAW disk: ERASED and set up whole (GPT, NTFS 64 KB) -   disk 1 DEL
   <span class="s-ask">ASK</span>     Type yes (in English; YES, Yes or yes) to do it (anything else: not done)
 <span class="typed"><span class="typed-lab">you typed</span> <b>yes</b></span>
   <span class="s-ok">OK</span>    1.2 Storage done: V: is the place for the VMs
-  <span class="s-info">INFO</span>  Answers saved in C:\HyperV-Node-Setup\HyperV-Node.answers.json
+  <span class="s-info">INFO</span>  Answers saved in C:\Program Files\HyperV-Node-Setup\HyperV-Node.answers.json
   <span class="s-ok">OK</span>    checked: the data volume is there: V: HyperV-Data, 7.00 TB, NTFS, 6.99 TB free</pre>
 </article>
 <article class="card k-step" id="r2-1.3">
@@ -805,7 +805,7 @@ Disk1 7.00 TB RAW disk: ERASED and set up whole (GPT, NTFS 64 KB) -   disk 1 DEL
  HYPER-V NODE SETUP 
 ███▓▓▓▒▒▒░░░
   Dell host to Hyper-V node, linked with Azure Local  
-V 2.1.0
+V 2.1.1
   set up ─ link ─ scan ─ report ─ move
   Every run is logged next to the script  -  Ctrl+C exits at any time
   ──────────────────────────────────────────────────────────────────────
@@ -823,7 +823,7 @@ V 2.1.0
 <article class="card k-block" id="r3-c1">
 <header class="card-head"><h3>First page</h3></header>
 <pre class="con" tabindex="0"><span class="s-sec">-- First page ----------------------------------------------------------------</span>
-  <span class="s-info">INFO</span>  Settings from: saved answers C:\HyperV-Node-Setup\HyperV-Node.answers.json
+  <span class="s-info">INFO</span>  Settings from: saved answers C:\Program Files\HyperV-Node-Setup\HyperV-Node.answers.json
 
   What would you like to do?
 
@@ -859,12 +859,12 @@ V 2.1.0
 <header class="card-head"><h3>QUESTIONS</h3></header>
 <pre class="con" tabindex="0"><span class="s-sec">==== QUESTIONS ===============================================================</span>
   <span class="s-info">INFO</span>  Enter keeps the value in [brackets]. Where there is none, Enter cancels; nothing is changed then.
-  <span class="s-info">INFO</span>  Answers saved in C:\HyperV-Node-Setup\HyperV-Node.answers.json</pre>
+  <span class="s-info">INFO</span>  Answers saved in C:\Program Files\HyperV-Node-Setup\HyperV-Node.answers.json</pre>
 </article>
 <article class="card k-block" id="r3-c5">
 <header class="card-head"><h3>Dry run first: nothing is changed</h3></header>
 <pre class="con" tabindex="0"><span class="s-sec">-- Dry run first: nothing is changed -----------------------------------------</span>
-  <span class="s-info">INFO</span>  Settings from: saved answers C:\HyperV-Node-Setup\HyperV-Node.answers.json
+  <span class="s-info">INFO</span>  Settings from: saved answers C:\Program Files\HyperV-Node-Setup\HyperV-Node.answers.json
   <span class="s-ok">OK</span>    1.1 Ports: Port1, Port2
   <span class="s-ok">OK</span>    1.2 Storage: V: HyperV-Data, 7.00 TB, NTFS, 6.99 TB free; Hyper-V's folders in V:\Hyper-V
   <span class="s-ok">OK</span>    1.3 Firewall: TCP 6600 and 445 rules present
@@ -877,7 +877,7 @@ V 2.1.0
   <span class="s-todo">TODO</span>  1.5 Host: migration network: add 10.10.50.0/24
   <span class="s-todo">TODO</span>  1.5 Host: live migration only on the migration network(s)
   <span class="s-todo">TODO</span>  1.6 Switch: create 'ExtSwitch' on Port1 (Intel E810-XXV #1, 10.10.50.5); then the host's address and gateway must answer
-  <span class="s-todo">TODO</span>  1.7 ISO: copy C:\HyperV-Node-Setup\WS2022.iso to V:\ISO
+  <span class="s-todo">TODO</span>  1.7 ISO: copy C:\Program Files\HyperV-Node-Setup\WS2022.iso to V:\ISO
   <span class="s-todo">TODO</span>  1.8 VM: VM01, Gen 2, version 10.0, 4 vCPU, 8 GB, 127 GB disk on V:, processor compatibility on, Secure Boot (Windows), no VLAN</pre>
 </article>
 <article class="card k-question" id="r3-c6">
@@ -928,7 +928,7 @@ V 2.1.0
 <article class="card k-step" id="r3-1.7">
 <header class="card-head"><h3><span class="sid">1.7</span> ISO</h3><span class="chip chip-ok" title="done, then read back and checked">OK</span><span class="flag">Changes This Server</span></header>
 <pre class="con" tabindex="0"><span class="s-dim">  [████████████░░░░░░░░░░░░░░░░░░]  2/5 steps</span>
-      <span class="lab">What:</span> copies the installation ISO C:\HyperV-Node-Setup\WS2022.iso to V:\ISO. A copy that is there already is kept when it is the same file.
+      <span class="lab">What:</span> copies the installation ISO C:\Program Files\HyperV-Node-Setup\WS2022.iso to V:\ISO. A copy that is there already is kept when it is the same file.
       <span class="lab">Why:</span>  the VM starts from it to install its operating system. On the data volume it stays there for the VM,
             whatever happens to the place it came from.
       <span class="lab">Command:</span> Copy-Item
@@ -1014,7 +1014,7 @@ V 2.1.0
 <article class="card k-block" id="r3-c15">
 <header class="card-head"><h3>First page</h3></header>
 <pre class="con" tabindex="0"><span class="s-sec">-- First page ----------------------------------------------------------------</span>
-  <span class="s-info">INFO</span>  Settings from: saved answers C:\HyperV-Node-Setup\HyperV-Node.answers.json
+  <span class="s-info">INFO</span>  Settings from: saved answers C:\Program Files\HyperV-Node-Setup\HyperV-Node.answers.json
 
   What would you like to do?
 
@@ -1044,7 +1044,7 @@ V 2.1.0
  HYPER-V NODE SETUP 
 ███▓▓▓▒▒▒░░░
   Dell host to Hyper-V node, linked with Azure Local  
-V 2.1.0
+V 2.1.1
   set up ─ link ─ scan ─ report ─ move
   Every run is logged next to the script  -  Ctrl+C exits at any time
   ──────────────────────────────────────────────────────────────────────
@@ -1062,7 +1062,7 @@ V 2.1.0
 <article class="card k-block" id="r4-c1">
 <header class="card-head"><h3>First page</h3></header>
 <pre class="con" tabindex="0"><span class="s-sec">-- First page ----------------------------------------------------------------</span>
-  <span class="s-info">INFO</span>  Settings from: saved answers C:\HyperV-Node-Setup\HyperV-Node.answers.json
+  <span class="s-info">INFO</span>  Settings from: saved answers C:\Program Files\HyperV-Node-Setup\HyperV-Node.answers.json
 
   What would you like to do?
 
@@ -1082,7 +1082,7 @@ V 2.1.0
 <article class="card k-block" id="r4-c2">
 <header class="card-head"><h3>Check the test VM: is it ready to move?</h3></header>
 <pre class="con" tabindex="0"><span class="s-sec">-- Check the test VM: is it ready to move? -----------------------------------</span>
-  <span class="s-info">INFO</span>  Settings from: saved answers C:\HyperV-Node-Setup\HyperV-Node.answers.json</pre>
+  <span class="s-info">INFO</span>  Settings from: saved answers C:\Program Files\HyperV-Node-Setup\HyperV-Node.answers.json</pre>
 </article>
 <article class="card k-section" id="r4-c3">
 <header class="card-head"><h3>READY TO MOVE?</h3></header>
@@ -1108,7 +1108,7 @@ V 2.1.0
 <article class="card k-block" id="r4-c4">
 <header class="card-head"><h3>First page</h3></header>
 <pre class="con" tabindex="0"><span class="s-sec">-- First page ----------------------------------------------------------------</span>
-  <span class="s-info">INFO</span>  Settings from: saved answers C:\HyperV-Node-Setup\HyperV-Node.answers.json
+  <span class="s-info">INFO</span>  Settings from: saved answers C:\Program Files\HyperV-Node-Setup\HyperV-Node.answers.json
 
   What would you like to do?
 
@@ -1199,7 +1199,7 @@ V 2.1.0
 <article class="card k-block" id="r4-c11">
 <header class="card-head"><h3>First page</h3></header>
 <pre class="con" tabindex="0"><span class="s-sec">-- First page ----------------------------------------------------------------</span>
-  <span class="s-info">INFO</span>  Settings from: saved answers C:\HyperV-Node-Setup\HyperV-Node.answers.json
+  <span class="s-info">INFO</span>  Settings from: saved answers C:\Program Files\HyperV-Node-Setup\HyperV-Node.answers.json
 
   What would you like to do?
 
@@ -1229,7 +1229,7 @@ V 2.1.0
  HYPER-V NODE SETUP 
 ███▓▓▓▒▒▒░░░
   Dell host to Hyper-V node, linked with Azure Local  
-V 2.1.0
+V 2.1.1
   set up ─ link ─ scan ─ report ─ move
   Every run is logged next to the script  -  Ctrl+C exits at any time
   ──────────────────────────────────────────────────────────────────────
@@ -1290,7 +1290,7 @@ AZL-N3 Up    open     open    on, Kerberos   to set            to set           
  HYPER-V NODE SETUP 
 ███▓▓▓▒▒▒░░░
   Dell host to Hyper-V node, linked with Azure Local  
-V 2.1.0
+V 2.1.1
   set up ─ link ─ scan ─ report ─ move
   Every run is logged next to the script  -  Ctrl+C exits at any time
   ──────────────────────────────────────────────────────────────────────
@@ -1308,7 +1308,7 @@ V 2.1.0
 <article class="card k-block" id="r6-c1">
 <header class="card-head"><h3>First page</h3></header>
 <pre class="con" tabindex="0"><span class="s-sec">-- First page ----------------------------------------------------------------</span>
-  <span class="s-info">INFO</span>  Settings from: saved answers C:\HyperV-Node-Setup\HyperV-Node.answers.json
+  <span class="s-info">INFO</span>  Settings from: saved answers C:\Program Files\HyperV-Node-Setup\HyperV-Node.answers.json
 
   What would you like to do?
 
@@ -1344,7 +1344,7 @@ V 2.1.0
 <article class="card k-after" id="r6-c4">
 <header class="card-head"><h3>After the answer</h3></header>
 <pre class="con" tabindex="0">  <span class="s-ok">OK</span>    Cluster AZL-OLD (azl-old.corp.example): 3 node(s): AZL-N1 (Up), AZL-N2 (Up), AZL-N3 (Up)
-  <span class="s-info">INFO</span>  Answers saved in C:\HyperV-Node-Setup\HyperV-Node.answers.json</pre>
+  <span class="s-info">INFO</span>  Answers saved in C:\Program Files\HyperV-Node-Setup\HyperV-Node.answers.json</pre>
 </article>
 <article class="card k-section" id="r6-c5">
 <header class="card-head"><h3>CLUSTER AZL-OLD</h3></header>
@@ -1524,7 +1524,7 @@ AZL-N3     4 of 4 name(s)   yes
 <article class="card k-block" id="r6-c16">
 <header class="card-head"><h3>First page</h3></header>
 <pre class="con" tabindex="0"><span class="s-sec">-- First page ----------------------------------------------------------------</span>
-  <span class="s-info">INFO</span>  Settings from: saved answers C:\HyperV-Node-Setup\HyperV-Node.answers.json
+  <span class="s-info">INFO</span>  Settings from: saved answers C:\Program Files\HyperV-Node-Setup\HyperV-Node.answers.json
 
   What would you like to do?
 
@@ -1554,7 +1554,7 @@ AZL-N3     4 of 4 name(s)   yes
  HYPER-V NODE SETUP 
 ███▓▓▓▒▒▒░░░
   Dell host to Hyper-V node, linked with Azure Local  
-V 2.1.0
+V 2.1.1
   set up ─ link ─ scan ─ report ─ move
   Every run is logged next to the script  -  Ctrl+C exits at any time
   ──────────────────────────────────────────────────────────────────────
@@ -1572,7 +1572,7 @@ V 2.1.0
 <article class="card k-block" id="r7-c1">
 <header class="card-head"><h3>First page</h3></header>
 <pre class="con" tabindex="0"><span class="s-sec">-- First page ----------------------------------------------------------------</span>
-  <span class="s-info">INFO</span>  Settings from: saved answers C:\HyperV-Node-Setup\HyperV-Node.answers.json
+  <span class="s-info">INFO</span>  Settings from: saved answers C:\Program Files\HyperV-Node-Setup\HyperV-Node.answers.json
 
   What would you like to do?
 
@@ -1655,7 +1655,7 @@ AZL-N1 APP-SQL01 Running 10.0      16 128    820        1,200  210  ok
 AZL-N1 DC01      Running 10.0       2 8      38         127         ok
 AZL-N2 BI-RPT01  Running 10.0       8 32     205        400         ok
 AZL-N3 FS01      Running 10.0       4 16     1,730      2,400       2 checkpoint(s)
-  <span class="s-ok">OK</span>    checked: the scan is saved in C:\HyperV-Node-Setup\HyperV-Node.scan.json; the VM list is in C:\HyperV-Node-Setup\HyperV-Node.vms.csv (opens in Excel)</pre>
+  <span class="s-ok">OK</span>    checked: the scan is saved in C:\Program Files\HyperV-Node-Setup\HyperV-Node.scan.json; the VM list is in C:\Program Files\HyperV-Node-Setup\HyperV-Node.vms.csv (opens in Excel)</pre>
 </article>
 <article class="card k-table" id="r7-c8">
 <header class="card-head"><h3>Results table: Phase 3 - Scan both sides</h3><span class="kind">Results</span></header>
@@ -1680,7 +1680,7 @@ AZL-N3 FS01      Running 10.0       4 16     1,730      2,400       2 checkpoint
 <article class="card k-block" id="r7-c10">
 <header class="card-head"><h3>First page</h3></header>
 <pre class="con" tabindex="0"><span class="s-sec">-- First page ----------------------------------------------------------------</span>
-  <span class="s-info">INFO</span>  Settings from: saved answers C:\HyperV-Node-Setup\HyperV-Node.answers.json
+  <span class="s-info">INFO</span>  Settings from: saved answers C:\Program Files\HyperV-Node-Setup\HyperV-Node.answers.json
 
   What would you like to do?
 
@@ -1709,7 +1709,7 @@ AZL-N3 FS01      Running 10.0       4 16     1,730      2,400       2 checkpoint
  HYPER-V NODE SETUP 
 ███▓▓▓▒▒▒░░░
   Dell host to Hyper-V node, linked with Azure Local  
-V 2.1.0
+V 2.1.1
   set up ─ link ─ scan ─ report ─ move
   Every run is logged next to the script  -  Ctrl+C exits at any time
   ──────────────────────────────────────────────────────────────────────
@@ -1727,7 +1727,7 @@ V 2.1.0
 <article class="card k-block" id="r8-c1">
 <header class="card-head"><h3>First page</h3></header>
 <pre class="con" tabindex="0"><span class="s-sec">-- First page ----------------------------------------------------------------</span>
-  <span class="s-info">INFO</span>  Settings from: saved answers C:\HyperV-Node-Setup\HyperV-Node.answers.json
+  <span class="s-info">INFO</span>  Settings from: saved answers C:\Program Files\HyperV-Node-Setup\HyperV-Node.answers.json
 
   What would you like to do?
 
@@ -1784,8 +1784,8 @@ V 2.1.0
 <pre class="con" tabindex="0"><span class="s-dim">  [██████████████████████░░░░░░░░]  3/4 steps</span>
       <span class="lab">What:</span> writes HyperV-Node.report.html next to the script: six tabs, no internet needed.
       <span class="lab">Why:</span>  the page is what you read, send and plan with; in it you can tick VMs on and off.
-  <span class="s-ok">OK</span>    The sizing report is in C:\HyperV-Node-Setup\HyperV-Node.report.html (open it in a browser; it needs no internet)
-  <span class="s-ok">OK</span>    checked: the page is there: C:\HyperV-Node-Setup\HyperV-Node.report.html</pre>
+  <span class="s-ok">OK</span>    The sizing report is in C:\Program Files\HyperV-Node-Setup\HyperV-Node.report.html (open it in a browser; it needs no internet)
+  <span class="s-ok">OK</span>    checked: the page is there: C:\Program Files\HyperV-Node-Setup\HyperV-Node.report.html</pre>
 </article>
 <article class="card k-table" id="r8-c7">
 <header class="card-head"><h3>Results table: Phase 4 - Create the report</h3><span class="kind">Results</span></header>
@@ -1809,7 +1809,7 @@ V 2.1.0
 <article class="card k-block" id="r8-c9">
 <header class="card-head"><h3>First page</h3></header>
 <pre class="con" tabindex="0"><span class="s-sec">-- First page ----------------------------------------------------------------</span>
-  <span class="s-info">INFO</span>  Settings from: saved answers C:\HyperV-Node-Setup\HyperV-Node.answers.json
+  <span class="s-info">INFO</span>  Settings from: saved answers C:\Program Files\HyperV-Node-Setup\HyperV-Node.answers.json
 
   What would you like to do?
 
@@ -1839,7 +1839,7 @@ V 2.1.0
  HYPER-V NODE SETUP 
 ███▓▓▓▒▒▒░░░
   Dell host to Hyper-V node, linked with Azure Local  
-V 2.1.0
+V 2.1.1
   set up ─ link ─ scan ─ report ─ move
   Every run is logged next to the script  -  Ctrl+C exits at any time
   ──────────────────────────────────────────────────────────────────────
@@ -1857,7 +1857,7 @@ V 2.1.0
 <article class="card k-block" id="r9-c1">
 <header class="card-head"><h3>First page</h3></header>
 <pre class="con" tabindex="0"><span class="s-sec">-- First page ----------------------------------------------------------------</span>
-  <span class="s-info">INFO</span>  Settings from: saved answers C:\HyperV-Node-Setup\HyperV-Node.answers.json
+  <span class="s-info">INFO</span>  Settings from: saved answers C:\Program Files\HyperV-Node-Setup\HyperV-Node.answers.json
 
   What would you like to do?
 
@@ -1895,12 +1895,12 @@ V 2.1.0
   <span class="s-info">INFO</span>  Enter keeps the value in [brackets]. Where there is none, Enter cancels; nothing is changed then.
   <span class="s-info">INFO</span>  Switches on this host: ExtSwitch (External)
   <span class="s-info">INFO</span>  The VM VM01 exists: it is kept as it is.
-  <span class="s-info">INFO</span>  Answers saved in C:\HyperV-Node-Setup\HyperV-Node.answers.json</pre>
+  <span class="s-info">INFO</span>  Answers saved in C:\Program Files\HyperV-Node-Setup\HyperV-Node.answers.json</pre>
 </article>
 <article class="card k-block" id="r9-c5">
 <header class="card-head"><h3>Dry run first: nothing is changed</h3></header>
 <pre class="con" tabindex="0"><span class="s-sec">-- Dry run first: nothing is changed -----------------------------------------</span>
-  <span class="s-info">INFO</span>  Settings from: saved answers C:\HyperV-Node-Setup\HyperV-Node.answers.json
+  <span class="s-info">INFO</span>  Settings from: saved answers C:\Program Files\HyperV-Node-Setup\HyperV-Node.answers.json
   <span class="s-ok">OK</span>    1.1 Ports: Port1, Port2
   <span class="s-ok">OK</span>    1.2 Storage: V: HyperV-Data, 7.00 TB, NTFS, 6.99 TB free; Hyper-V's folders in V:\Hyper-V
   <span class="s-ok">OK</span>    1.3 Firewall: TCP 6600 and 445 rules present
@@ -1971,7 +1971,7 @@ V 2.1.0
 <article class="card k-block" id="r9-c10">
 <header class="card-head"><h3>First page</h3></header>
 <pre class="con" tabindex="0"><span class="s-sec">-- First page ----------------------------------------------------------------</span>
-  <span class="s-info">INFO</span>  Settings from: saved answers C:\HyperV-Node-Setup\HyperV-Node.answers.json
+  <span class="s-info">INFO</span>  Settings from: saved answers C:\Program Files\HyperV-Node-Setup\HyperV-Node.answers.json
 
   What would you like to do?
 
@@ -2059,7 +2059,7 @@ AZL-N3     4 of 4 name(s)   yes
 <article class="card k-block" id="r9-c17">
 <header class="card-head"><h3>First page</h3></header>
 <pre class="con" tabindex="0"><span class="s-sec">-- First page ----------------------------------------------------------------</span>
-  <span class="s-info">INFO</span>  Settings from: saved answers C:\HyperV-Node-Setup\HyperV-Node.answers.json
+  <span class="s-info">INFO</span>  Settings from: saved answers C:\Program Files\HyperV-Node-Setup\HyperV-Node.answers.json
 
   What would you like to do?
 
@@ -2142,7 +2142,7 @@ AZL-N1 APP-SQL01 Running 10.0      16 128    820        1,200  210  ok
 AZL-N1 DC01      Running 10.0       2 8      38         127         ok
 AZL-N2 BI-RPT01  Running 10.0       8 32     205        400         ok
 AZL-N3 FS01      Running 10.0       4 16     1,730      2,400       2 checkpoint(s)
-  <span class="s-ok">OK</span>    checked: the scan is saved in C:\HyperV-Node-Setup\HyperV-Node.scan.json; the VM list is in C:\HyperV-Node-Setup\HyperV-Node.vms.csv (opens in Excel)</pre>
+  <span class="s-ok">OK</span>    checked: the scan is saved in C:\Program Files\HyperV-Node-Setup\HyperV-Node.scan.json; the VM list is in C:\Program Files\HyperV-Node-Setup\HyperV-Node.vms.csv (opens in Excel)</pre>
 </article>
 <article class="card k-table" id="r9-c24">
 <header class="card-head"><h3>Results table: Phase 3 - Scan both sides</h3><span class="kind">Results</span></header>
@@ -2167,7 +2167,7 @@ AZL-N3 FS01      Running 10.0       4 16     1,730      2,400       2 checkpoint
 <article class="card k-block" id="r9-c26">
 <header class="card-head"><h3>First page</h3></header>
 <pre class="con" tabindex="0"><span class="s-sec">-- First page ----------------------------------------------------------------</span>
-  <span class="s-info">INFO</span>  Settings from: saved answers C:\HyperV-Node-Setup\HyperV-Node.answers.json
+  <span class="s-info">INFO</span>  Settings from: saved answers C:\Program Files\HyperV-Node-Setup\HyperV-Node.answers.json
 
   What would you like to do?
 
@@ -2224,8 +2224,8 @@ AZL-N3 FS01      Running 10.0       4 16     1,730      2,400       2 checkpoint
 <pre class="con" tabindex="0"><span class="s-dim">  [██████████████████████░░░░░░░░]  3/4 steps</span>
       <span class="lab">What:</span> writes HyperV-Node.report.html next to the script: six tabs, no internet needed.
       <span class="lab">Why:</span>  the page is what you read, send and plan with; in it you can tick VMs on and off.
-  <span class="s-ok">OK</span>    The sizing report is in C:\HyperV-Node-Setup\HyperV-Node.report.html (open it in a browser; it needs no internet)
-  <span class="s-ok">OK</span>    checked: the page is there: C:\HyperV-Node-Setup\HyperV-Node.report.html</pre>
+  <span class="s-ok">OK</span>    The sizing report is in C:\Program Files\HyperV-Node-Setup\HyperV-Node.report.html (open it in a browser; it needs no internet)
+  <span class="s-ok">OK</span>    checked: the page is there: C:\Program Files\HyperV-Node-Setup\HyperV-Node.report.html</pre>
 </article>
 <article class="card k-table" id="r9-c32">
 <header class="card-head"><h3>Results table: Phase 4 - Create the report</h3><span class="kind">Results</span></header>
@@ -2249,7 +2249,7 @@ AZL-N3 FS01      Running 10.0       4 16     1,730      2,400       2 checkpoint
 <article class="card k-block" id="r9-c34">
 <header class="card-head"><h3>First page</h3></header>
 <pre class="con" tabindex="0"><span class="s-sec">-- First page ----------------------------------------------------------------</span>
-  <span class="s-info">INFO</span>  Settings from: saved answers C:\HyperV-Node-Setup\HyperV-Node.answers.json
+  <span class="s-info">INFO</span>  Settings from: saved answers C:\Program Files\HyperV-Node-Setup\HyperV-Node.answers.json
 
   What would you like to do?
 
@@ -2280,7 +2280,7 @@ AZL-N3 FS01      Running 10.0       4 16     1,730      2,400       2 checkpoint
  HYPER-V NODE SETUP 
 ███▓▓▓▒▒▒░░░
   Dell host to Hyper-V node, linked with Azure Local  
-V 2.1.0
+V 2.1.1
   set up ─ link ─ scan ─ report ─ move
   Every run is logged next to the script  -  Ctrl+C exits at any time
   ──────────────────────────────────────────────────────────────────────
@@ -2289,16 +2289,16 @@ V 2.1.0
   showing you first and asking.
 
 <span class="s-sec">==== SERVER ==================================================================</span>
-  <span class="s-ok">OK</span>    PowerShell modules present: Storage, NetAdapter, NetTCPIP, DnsClient, NetSecurity, NetConnection, CimCmdlets, ServerManager (PowerShell 5.1.20348.2849)
+  <span class="s-ok">OK</span>    PowerShell modules present: Storage, NetAdapter, NetTCPIP, DnsClient, NetSecurity, NetConnection, CimCmdlets, ServerManager (PowerShell 5.1.25398.2849)
   <span class="s-info">INFO</span>  Dell Inc. PowerEdge R740   Service Tag: ABC1234   Host: HV-NODE-01
-  <span class="s-info">INFO</span>  Windows Server 2022 Datacenter (build 25398)
+  <span class="s-info">INFO</span>  Windows Server Datacenter (build 25398)
   <span class="s-info">INFO</span>  Storage controller: PERC H740P
   <span class="s-ok">OK</span>    Member of the domain corp.example</pre>
 </article>
 <article class="card k-block" id="r10-c1">
 <header class="card-head"><h3>First page</h3></header>
 <pre class="con" tabindex="0"><span class="s-sec">-- First page ----------------------------------------------------------------</span>
-  <span class="s-info">INFO</span>  Settings from: saved answers C:\HyperV-Node-Setup\HyperV-Node.answers.json
+  <span class="s-info">INFO</span>  Settings from: saved answers C:\Program Files\HyperV-Node-Setup\HyperV-Node.answers.json
 
   What would you like to do?
 
@@ -2321,7 +2321,7 @@ V 2.1.0
   Moves VMs between the cluster and this server while they run, with their disks.
   Each VM is checked, explained and asked on its own.
   <span class="s-warn">WARN</span>  Microsoft does not support live migration between Windows Server and Azure Local, in either direction. Onto Azure Local it supports the move of a VM that is shut down; away from Azure Local it names no supported way at all. This wizard moves a running VM with Hyper-V's own commands only after your yes.
-  <span class="s-info">INFO</span>  The record of the moves: C:\HyperV-Node-Setup\HyperV-Node.moves.json
+  <span class="s-info">INFO</span>  The record of the moves: C:\Program Files\HyperV-Node-Setup\HyperV-Node.moves.json
   <span class="s-info">INFO</span>  It is made with the first move. Keep it with the script: a new version needs it in its folder.
   <span class="s-info">INFO</span>  The cluster commands (the Windows feature RSAT-Clustering-PowerShell) are not on this server.</pre>
 </article>
@@ -2502,7 +2502,7 @@ V 2.1.0
 <article class="card k-block" id="r10-c19">
 <header class="card-head"><h3>First page</h3></header>
 <pre class="con" tabindex="0"><span class="s-sec">-- First page ----------------------------------------------------------------</span>
-  <span class="s-info">INFO</span>  Settings from: saved answers C:\HyperV-Node-Setup\HyperV-Node.answers.json
+  <span class="s-info">INFO</span>  Settings from: saved answers C:\Program Files\HyperV-Node-Setup\HyperV-Node.answers.json
 
   What would you like to do?
 
@@ -2532,7 +2532,7 @@ V 2.1.0
  HYPER-V NODE SETUP 
 ███▓▓▓▒▒▒░░░
   Dell host to Hyper-V node, linked with Azure Local  
-V 2.1.0
+V 2.1.1
   set up ─ link ─ scan ─ report ─ move
   Every run is logged next to the script  -  Ctrl+C exits at any time
   ──────────────────────────────────────────────────────────────────────
@@ -2541,16 +2541,16 @@ V 2.1.0
   showing you first and asking.
 
 <span class="s-sec">==== SERVER ==================================================================</span>
-  <span class="s-ok">OK</span>    PowerShell modules present: Storage, NetAdapter, NetTCPIP, DnsClient, NetSecurity, NetConnection, CimCmdlets, ServerManager (PowerShell 5.1.20348.2849)
+  <span class="s-ok">OK</span>    PowerShell modules present: Storage, NetAdapter, NetTCPIP, DnsClient, NetSecurity, NetConnection, CimCmdlets, ServerManager (PowerShell 5.1.25398.2849)
   <span class="s-info">INFO</span>  Dell Inc. PowerEdge R740   Service Tag: ABC1234   Host: HV-NODE-01
-  <span class="s-info">INFO</span>  Windows Server 2022 Datacenter (build 25398)
+  <span class="s-info">INFO</span>  Windows Server Datacenter (build 25398)
   <span class="s-info">INFO</span>  Storage controller: PERC H740P
   <span class="s-ok">OK</span>    Member of the domain corp.example</pre>
 </article>
 <article class="card k-block" id="r11-c1">
 <header class="card-head"><h3>First page</h3></header>
 <pre class="con" tabindex="0"><span class="s-sec">-- First page ----------------------------------------------------------------</span>
-  <span class="s-info">INFO</span>  Settings from: saved answers C:\HyperV-Node-Setup\HyperV-Node.answers.json
+  <span class="s-info">INFO</span>  Settings from: saved answers C:\Program Files\HyperV-Node-Setup\HyperV-Node.answers.json
 
   What would you like to do?
 
@@ -2573,7 +2573,7 @@ V 2.1.0
   Moves VMs between the cluster and this server while they run, with their disks.
   Each VM is checked, explained and asked on its own.
   <span class="s-warn">WARN</span>  Microsoft does not support live migration between Windows Server and Azure Local, in either direction. Onto Azure Local it supports the move of a VM that is shut down; away from Azure Local it names no supported way at all. This wizard moves a running VM with Hyper-V's own commands only after your yes.
-  <span class="s-info">INFO</span>  The record of the moves: C:\HyperV-Node-Setup\HyperV-Node.moves.json
+  <span class="s-info">INFO</span>  The record of the moves: C:\Program Files\HyperV-Node-Setup\HyperV-Node.moves.json
   <span class="s-warn">WARN</span>  Azure Local's cloud layer (MOC) runs on this cluster (the service wssdagent is on AZL-N1, AZL-N2, AZL-N3). Microsoft does not support moving an Azure Local VM (one made in Azure) out of its cluster or moving its storage: such a VM can become unmanageable from Azure, and there is no supported way to turn a moved VM back into an Azure Local VM. This server cannot see which VMs were made in Azure. VMs of AKS on this cluster may not be known by their name: check each VM before you mark it.</pre>
 </article>
 <article class="card k-section" id="r11-c3">
@@ -2804,7 +2804,7 @@ APP-DB02  moved  00:00 this server
 <article class="card k-block" id="r11-c21">
 <header class="card-head"><h3>First page</h3></header>
 <pre class="con" tabindex="0"><span class="s-sec">-- First page ----------------------------------------------------------------</span>
-  <span class="s-info">INFO</span>  Settings from: saved answers C:\HyperV-Node-Setup\HyperV-Node.answers.json
+  <span class="s-info">INFO</span>  Settings from: saved answers C:\Program Files\HyperV-Node-Setup\HyperV-Node.answers.json
 
   What would you like to do?
 
@@ -2834,7 +2834,7 @@ APP-DB02  moved  00:00 this server
  HYPER-V NODE SETUP 
 ███▓▓▓▒▒▒░░░
   Dell host to Hyper-V node, linked with Azure Local  
-V 2.1.0
+V 2.1.1
   set up ─ link ─ scan ─ report ─ move
   Every run is logged next to the script  -  Ctrl+C exits at any time
   ──────────────────────────────────────────────────────────────────────
@@ -2843,16 +2843,16 @@ V 2.1.0
   showing you first and asking.
 
 <span class="s-sec">==== SERVER ==================================================================</span>
-  <span class="s-ok">OK</span>    PowerShell modules present: Storage, NetAdapter, NetTCPIP, DnsClient, NetSecurity, NetConnection, CimCmdlets, ServerManager (PowerShell 5.1.20348.2849)
+  <span class="s-ok">OK</span>    PowerShell modules present: Storage, NetAdapter, NetTCPIP, DnsClient, NetSecurity, NetConnection, CimCmdlets, ServerManager (PowerShell 5.1.25398.2849)
   <span class="s-info">INFO</span>  Dell Inc. PowerEdge R740   Service Tag: ABC1234   Host: HV-NODE-01
-  <span class="s-info">INFO</span>  Windows Server 2022 Datacenter (build 25398)
+  <span class="s-info">INFO</span>  Windows Server Datacenter (build 25398)
   <span class="s-info">INFO</span>  Storage controller: PERC H740P
   <span class="s-ok">OK</span>    Member of the domain corp.example</pre>
 </article>
 <article class="card k-block" id="r12-c1">
 <header class="card-head"><h3>First page</h3></header>
 <pre class="con" tabindex="0"><span class="s-sec">-- First page ----------------------------------------------------------------</span>
-  <span class="s-info">INFO</span>  Settings from: saved answers C:\HyperV-Node-Setup\HyperV-Node.answers.json
+  <span class="s-info">INFO</span>  Settings from: saved answers C:\Program Files\HyperV-Node-Setup\HyperV-Node.answers.json
 
   What would you like to do?
 
@@ -2875,7 +2875,7 @@ V 2.1.0
   Moves VMs between the cluster and this server while they run, with their disks.
   Each VM is checked, explained and asked on its own.
   <span class="s-warn">WARN</span>  Microsoft does not support live migration between Windows Server and Azure Local, in either direction. Onto Azure Local it supports the move of a VM that is shut down; away from Azure Local it names no supported way at all. This wizard moves a running VM with Hyper-V's own commands only after your yes.
-  <span class="s-info">INFO</span>  The record of the moves: C:\HyperV-Node-Setup\HyperV-Node.moves.json
+  <span class="s-info">INFO</span>  The record of the moves: C:\Program Files\HyperV-Node-Setup\HyperV-Node.moves.json
   <span class="s-warn">WARN</span>  Azure Local's cloud layer (MOC) runs on this cluster (the service wssdagent is on AZL-N1, AZL-N2, AZL-N3). Microsoft does not support moving an Azure Local VM (one made in Azure) out of its cluster or moving its storage: such a VM can become unmanageable from Azure, and there is no supported way to turn a moved VM back into an Azure Local VM. This server cannot see which VMs were made in Azure. VMs of AKS on this cluster may not be known by their name: check each VM before you mark it.</pre>
 </article>
 <article class="card k-section" id="r12-c3">
@@ -3026,7 +3026,7 @@ APP-WEB01 moved  00:00 AZL-N1
 <article class="card k-block" id="r12-c15">
 <header class="card-head"><h3>First page</h3></header>
 <pre class="con" tabindex="0"><span class="s-sec">-- First page ----------------------------------------------------------------</span>
-  <span class="s-info">INFO</span>  Settings from: saved answers C:\HyperV-Node-Setup\HyperV-Node.answers.json
+  <span class="s-info">INFO</span>  Settings from: saved answers C:\Program Files\HyperV-Node-Setup\HyperV-Node.answers.json
 
   What would you like to do?
 
@@ -3056,7 +3056,7 @@ APP-WEB01 moved  00:00 AZL-N1
  HYPER-V NODE SETUP 
 ███▓▓▓▒▒▒░░░
   Dell host to Hyper-V node, linked with Azure Local  
-V 2.1.0
+V 2.1.1
   set up ─ link ─ scan ─ report ─ move
   Every run is logged next to the script  -  Ctrl+C exits at any time
   ──────────────────────────────────────────────────────────────────────
@@ -3065,16 +3065,16 @@ V 2.1.0
   showing you first and asking.
 
 <span class="s-sec">==== SERVER ==================================================================</span>
-  <span class="s-ok">OK</span>    PowerShell modules present: Storage, NetAdapter, NetTCPIP, DnsClient, NetSecurity, NetConnection, CimCmdlets, ServerManager (PowerShell 5.1.20348.2849)
+  <span class="s-ok">OK</span>    PowerShell modules present: Storage, NetAdapter, NetTCPIP, DnsClient, NetSecurity, NetConnection, CimCmdlets, ServerManager (PowerShell 5.1.25398.2849)
   <span class="s-info">INFO</span>  Dell Inc. PowerEdge R740   Service Tag: ABC1234   Host: HV-NODE-01
-  <span class="s-info">INFO</span>  Windows Server 2022 Datacenter (build 25398)
+  <span class="s-info">INFO</span>  Windows Server Datacenter (build 25398)
   <span class="s-info">INFO</span>  Storage controller: PERC H740P
   <span class="s-ok">OK</span>    Member of the domain corp.example</pre>
 </article>
 <article class="card k-block" id="r13-c1">
 <header class="card-head"><h3>First page</h3></header>
 <pre class="con" tabindex="0"><span class="s-sec">-- First page ----------------------------------------------------------------</span>
-  <span class="s-info">INFO</span>  Settings from: saved answers C:\HyperV-Node-Setup\HyperV-Node.answers.json
+  <span class="s-info">INFO</span>  Settings from: saved answers C:\Program Files\HyperV-Node-Setup\HyperV-Node.answers.json
 
   What would you like to do?
 
@@ -3097,7 +3097,7 @@ V 2.1.0
   Moves VMs between the cluster and this server while they run, with their disks.
   Each VM is checked, explained and asked on its own.
   <span class="s-warn">WARN</span>  Microsoft does not support live migration between Windows Server and Azure Local, in either direction. Onto Azure Local it supports the move of a VM that is shut down; away from Azure Local it names no supported way at all. This wizard moves a running VM with Hyper-V's own commands only after your yes.
-  <span class="s-info">INFO</span>  The record of the moves: C:\HyperV-Node-Setup\HyperV-Node.moves.json
+  <span class="s-info">INFO</span>  The record of the moves: C:\Program Files\HyperV-Node-Setup\HyperV-Node.moves.json
   <span class="s-warn">WARN</span>  Azure Local's cloud layer (MOC) runs on this cluster (the service wssdagent is on AZL-N1, AZL-N2, AZL-N3). Microsoft does not support moving an Azure Local VM (one made in Azure) out of its cluster or moving its storage: such a VM can become unmanageable from Azure, and there is no supported way to turn a moved VM back into an Azure Local VM. This server cannot see which VMs were made in Azure. VMs of AKS on this cluster may not be known by their name: check each VM before you mark it.</pre>
 </article>
 <article class="card k-section" id="r13-c3">
@@ -3275,7 +3275,7 @@ APP-SQL01 failed at I.4: the network between the two sides dropped; its role was
 <article class="card k-block" id="r13-c18">
 <header class="card-head"><h3>First page</h3></header>
 <pre class="con" tabindex="0"><span class="s-sec">-- First page ----------------------------------------------------------------</span>
-  <span class="s-info">INFO</span>  Settings from: saved answers C:\HyperV-Node-Setup\HyperV-Node.answers.json
+  <span class="s-info">INFO</span>  Settings from: saved answers C:\Program Files\HyperV-Node-Setup\HyperV-Node.answers.json
 
   What would you like to do?
 
@@ -3298,7 +3298,7 @@ APP-SQL01 failed at I.4: the network between the two sides dropped; its role was
   Moves VMs between the cluster and this server while they run, with their disks.
   Each VM is checked, explained and asked on its own.
   <span class="s-warn">WARN</span>  Microsoft does not support live migration between Windows Server and Azure Local, in either direction. Onto Azure Local it supports the move of a VM that is shut down; away from Azure Local it names no supported way at all. This wizard moves a running VM with Hyper-V's own commands only after your yes.
-  <span class="s-info">INFO</span>  The record of the moves: C:\HyperV-Node-Setup\HyperV-Node.moves.json
+  <span class="s-info">INFO</span>  The record of the moves: C:\Program Files\HyperV-Node-Setup\HyperV-Node.moves.json
   <span class="s-warn">WARN</span>  Azure Local's cloud layer (MOC) runs on this cluster (the service wssdagent is on AZL-N1, AZL-N2, AZL-N3). Microsoft does not support moving an Azure Local VM (one made in Azure) out of its cluster or moving its storage: such a VM can become unmanageable from Azure, and there is no supported way to turn a moved VM back into an Azure Local VM. This server cannot see which VMs were made in Azure. VMs of AKS on this cluster may not be known by their name: check each VM before you mark it.</pre>
 </article>
 <article class="card k-section" id="r13-c20">
@@ -3326,7 +3326,7 @@ APP-SQL01 failed at I.4: the network between the two sides dropped; its role was
 <article class="card k-block" id="r13-c22">
 <header class="card-head"><h3>First page</h3></header>
 <pre class="con" tabindex="0"><span class="s-sec">-- First page ----------------------------------------------------------------</span>
-  <span class="s-info">INFO</span>  Settings from: saved answers C:\HyperV-Node-Setup\HyperV-Node.answers.json
+  <span class="s-info">INFO</span>  Settings from: saved answers C:\Program Files\HyperV-Node-Setup\HyperV-Node.answers.json
 
   What would you like to do?
 

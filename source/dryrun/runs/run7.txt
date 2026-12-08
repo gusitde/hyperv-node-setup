@@ -3,7 +3,7 @@
  HYPER-V NODE SETUP 
 ███▓▓▓▒▒▒░░░
   Dell host to Hyper-V node, linked with Azure Local  
-V 2.1.0
+V 2.1.1
   set up ─ link ─ scan ─ report ─ move
   Every run is logged next to the script  -  Ctrl+C exits at any time
   ──────────────────────────────────────────────────────────────────────
@@ -19,7 +19,7 @@ V 2.1.0
   OK    Member of the domain corp.example
 
 -- First page ----------------------------------------------------------------
-  INFO  Settings from: saved answers C:\HyperV-Node-Setup\HyperV-Node.answers.json
+  INFO  Settings from: saved answers C:\Program Files\HyperV-Node-Setup\HyperV-Node.answers.json
 
   What would you like to do?
 
@@ -95,7 +95,7 @@ AZL-N1 APP-SQL01 Running 10.0      16 128    820        1,200  210  ok
 AZL-N1 DC01      Running 10.0       2 8      38         127         ok
 AZL-N2 BI-RPT01  Running 10.0       8 32     205        400         ok
 AZL-N3 FS01      Running 10.0       4 16     1,730      2,400       2 checkpoint(s)
-  OK    checked: the scan is saved in C:\HyperV-Node-Setup\HyperV-Node.scan.json; the VM list is in C:\HyperV-Node-Setup\HyperV-Node.vms.csv (opens in Excel)
+  OK    checked: the scan is saved in C:\Program Files\HyperV-Node-Setup\HyperV-Node.scan.json; the VM list is in C:\Program Files\HyperV-Node-Setup\HyperV-Node.vms.csv (opens in Excel)
 
   ========================================================================
   Phase 3 - Scan both sides
@@ -113,7 +113,7 @@ AZL-N3 FS01      Running 10.0       4 16     1,730      2,400       2 checkpoint
   TYPED <Enter>
 
 -- First page ----------------------------------------------------------------
-  INFO  Settings from: saved answers C:\HyperV-Node-Setup\HyperV-Node.answers.json
+  INFO  Settings from: saved answers C:\Program Files\HyperV-Node-Setup\HyperV-Node.answers.json
 
   What would you like to do?
 

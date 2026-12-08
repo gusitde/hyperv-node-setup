@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="890" height="600" viewBox="0 0 890 600" role="img" aria-label="Setup-HyperVNode.ps1: the end of a run that moved VMs">
+<title>Setup-HyperVNode.ps1: the end of a run that moved VMs</title>
+<rect width="890" height="600" rx="10" ry="10" fill="#11161b"/>
+<path d="M0 10 a10 10 0 0 1 10 -10 h870 a10 10 0 0 1 10 10 v20 h-890 z" fill="#232b33"/>
+<text x="445" y="19" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" fill="#9aa6b1">Setup-HyperVNode.ps1: the end of a run that moved VMs</text>
+<g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" fill="#d5dce2">
+<text x="16" y="57" xml:space="preserve">  <tspan fill="#6cc4e0" font-weight="700">STEP</tspan> 3/3  I.5  Verify</text>
+<text x="16" y="75" xml:space="preserve"><tspan fill="#7b8792">  [&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;]  2/3 steps</tspan></text>
+<text x="16" y="93" xml:space="preserve">      <tspan fill="#ffffff" font-weight="700">What:</tspan> reads where APP-DB02 is now (this server and every usable node), its MAC addresses, whether it</text>
+<text x="16" y="111" xml:space="preserve">            answers a ping where it did before the move, and the folder it left. It changes nothing.</text>
+<text x="16" y="129" xml:space="preserve">      <tspan fill="#ffffff" font-weight="700">Why:</tspan>  a move is done when its result is read back, not when the command ended.</text>
+<text x="16" y="147" xml:space="preserve">  <tspan fill="#9aa6b1">INFO</tspan>  the folder C:\ClusterStorage\Volume1\APP-DB02 on AZL-N2 is gone</text>
+<text x="16" y="165" xml:space="preserve">  <tspan fill="#f39a4b">WARN</tspan>  APP-DB02 did not answer a ping before the move: its network was not checked</text>
+<text x="16" y="183" xml:space="preserve">  <tspan fill="#5fd0a8">OK</tspan>    checked: APP-DB02 is on this server and on no other server that was asked, with its MAC addresses; its</text>
+<text x="16" y="201" xml:space="preserve">        network was not checked</text>
+<text x="16" y="237" xml:space="preserve"><tspan fill="#6cc4e0">  ========================================================================</tspan></text>
+<text x="16" y="255" xml:space="preserve">  Move APP-DB02 to this server</text>
+<text x="16" y="273" xml:space="preserve">  Step  Name                                             Result Time</text>
+<text x="16" y="291" xml:space="preserve">  I.1   Check                                            <tspan fill="#5fd0a8">OK</tspan>     00:00</text>
+<text x="16" y="309" xml:space="preserve">  I.2   Out of the cluster's care                        <tspan fill="#5fd0a8">DONE</tspan>   -</text>
+<text x="16" y="327" xml:space="preserve">  I.3   Check again                                      <tspan fill="#5fd0a8">DONE</tspan>   -</text>
+<text x="16" y="345" xml:space="preserve">  I.4   Move                                             <tspan fill="#5fd0a8">OK</tspan>     00:00</text>
+<text x="16" y="363" xml:space="preserve">  I.5   Verify                                           <tspan fill="#5fd0a8">OK</tspan>     00:00</text>
+<text x="16" y="381" xml:space="preserve">  ------------------------------------------------------------------------</text>
+<text x="16" y="399" xml:space="preserve">  totals: 5 done, 0 failed, 0 not done</text>
+<text x="16" y="435" xml:space="preserve"><tspan fill="#6cc4e0">==== THE VMS OF THIS RUN =====================================================</tspan></text>
+<text x="16" y="471" xml:space="preserve">VM        Result Time  Now on</text>
+<text x="16" y="489" xml:space="preserve">--        ------ ----  ------</text>
+<text x="16" y="507" xml:space="preserve">APP-WEB01 moved  00:00 this server</text>
+<text x="16" y="525" xml:space="preserve">APP-DB02  moved  00:00 this server</text>
+<text x="16" y="561" xml:space="preserve">  <tspan fill="#f2c14e">ASK</tspan>     Enter = back to the first page</text>
+<text x="16" y="579" xml:space="preserve">  <tspan fill="#f2c14e">TYPED</tspan><tspan fill="#ffffff" font-weight="700"> &lt;Enter&gt;</tspan></text>
+</g>
+</svg>

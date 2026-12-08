@@ -2,9 +2,9 @@
 
 Two entries of the first page are for the test VM. Both need Hyper-V to run ("Hyper-V is not running on this host: phase 1 first."). Neither shows a dry run.
 
-Entry 6 needs the VM to exist. Without it, it says "There is no VM named VM01: phase 1 builds it." and ends with exit code 1. Entry 5 runs without the VM too: the lines about the VM then show FAIL ("no VM named VM01 on this host").
+Entry 7 needs the VM to exist. Without it, it says "There is no VM named VM01: phase 1 builds it." and ends with exit code 1. Entry 6 runs without the VM too: the lines about the VM then show FAIL ("no VM named VM01 on this host").
 
-### Prepare the test VM for a move (entry 6)
+### Prepare the test VM for a move (entry 7)
 
 Choose this after the operating system is installed. It changes the test VM only. Like phase 1, it does not run on a server that is itself a node of a failover cluster (it stops with the FAIL line of the chapter on phase 1). It has three steps:
 
@@ -18,7 +18,7 @@ Each of M.1 and M.2 asks yes or no and reads the result back. After M.2 the wiza
 
 The result is 0 when no FAIL is left in the readiness list, and 1 when one is left.
 
-### Check the test VM (entry 5)
+### Check the test VM (entry 6)
 
 This prints the readiness list for the test VM and for this host. It only reads. Each line has one of three results:
 
