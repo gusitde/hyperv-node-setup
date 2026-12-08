@@ -24,14 +24,16 @@ function New-MarkDialogLabel {
     return $text
 }
 
-# The list with one check box per line; a line wider than the list can be scrolled to.
+# The list with one check box per line; a line wider than the list can be scrolled to. A line holds
+# names that Windows gave (a disk, a port): it is shown cleaned (ConvertTo-ShownText).
 function New-MarkDialogList {
     param([string[]]$Lines)
+    $shown = @($Lines | ForEach-Object { ConvertTo-ShownText "$_" })
     $list = New-Object System.Windows.Forms.CheckedListBox
     $list.CheckOnClick = $true; $list.SetBounds(12, 38, 876, 226)
     $list.Font = New-Object System.Drawing.Font('Consolas', 10)
-    foreach ($l in $Lines) { $null = $list.Items.Add($l) }
-    $longest = @($Lines | Sort-Object Length -Descending | Select-Object -First 1)
+    foreach ($l in $shown) { $null = $list.Items.Add($l) }
+    $longest = @($shown | Sort-Object Length -Descending | Select-Object -First 1)
     if ($longest.Count -gt 0) {
         $list.HorizontalScrollbar = $true
         $list.HorizontalExtent = [System.Windows.Forms.TextRenderer]::MeasureText("$($longest[0])", $list.Font).Width + 40

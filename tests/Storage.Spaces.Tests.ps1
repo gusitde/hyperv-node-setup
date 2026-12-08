@@ -1,4 +1,4 @@
-# Storage Spaces virtual disks are places for the VMs, and the server of the owner (a BOSS boot disk and a
+# Storage Spaces virtual disks are places for the VMs, and a server from the field (a BOSS boot disk and a
 # Storage Spaces disk with E:) shows what the list and phase 1 do with them. Fictional names only.
 
 BeforeAll { . (Join-Path $PSScriptRoot 'Helpers/Load.ps1') }
@@ -29,7 +29,7 @@ Describe 'Storage Spaces disks' {
     }
 }
 
-Describe 'Storage Spaces: the owner server, BOSS boot disk and a RAID5Disk with E:' {
+Describe 'Storage Spaces: a field server, BOSS boot disk and a ParityDisk with E:' {
     BeforeEach {
         Reset-HV -Kind 'running'
         Install-HVMocks
@@ -40,7 +40,7 @@ Describe 'Storage Spaces: the owner server, BOSS boot disk and a RAID5Disk with 
         $boss = New-HVDisk -Number 0 -Boot $true -System $true -Bus 'NVMe' -Style 'GPT' -Size 447GB -UniqueId 'UID-BOSS'
         $boss.FriendlyName = 'BOSS NVMe'
         $r5 = New-HVDisk -Number 5 -Bus 'Spaces' -Style 'GPT' -Size 7932GB -UniqueId 'UID-R5'
-        $r5.FriendlyName = 'RAID5Disk'
+        $r5.FriendlyName = 'ParityDisk'
         $W.Disks = @($boss, $r5)
         $W.DiskParts = @{}; $W.Volumes = @{}; $W.LetterDisk = @{}; $W.PartVols = @{}
         Add-HVPart -W $W -Disk 0 -Num 1 -Type 'System' -Size 100MB -FS 'FAT32' | Out-Null
@@ -60,7 +60,7 @@ Describe 'Storage Spaces: the owner server, BOSS boot disk and a RAID5Disk with 
         $rows[1].What | Should -Be 'keeps E:, the VMs go to E:\Hyper-V; nothing changes'
         $rows[1].Users | Should -BeExactly ''
         $rows[1].Letter | Should -Be 'E'
-        $rows[0].Disk | Should -Match 'RAID5Disk \(.*Spaces\)'
+        $rows[0].Disk | Should -Match 'ParityDisk \(.*Spaces\)'
     }
     It 'no Not listed line: the C: line shows only when the list is empty' {
         $null = Get-HVCands

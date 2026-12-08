@@ -29,6 +29,7 @@ Describe 'New-DelegationChange' {
     It 'targets to add and no flag yet: the flag is set, and Widens because the account has targets but not the flag' {
         $c = New-DelegationChange -Ad $script:Ad -Add @('cifs/HV') -HasFlag $false -To 'HV-NODE-01'
         $c.Account | Should -Be 'AZL-N1'
+        $c.To | Should -BeExactly 'HV-NODE-01' -Because 'the step of the change names the same computers as its plan line'
         $c.Flag | Should -BeTrue
         $c.Widens | Should -BeTrue
         $c.What | Should -Match 'gets constrained delegation to HV-NODE-01'

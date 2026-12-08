@@ -561,7 +561,7 @@ Disk1 7.00 TB RAW disk: ERASED and set up whole (GPT, NTFS 64 KB) -   disk 1 DEL
   &gt; [HyperV-Data]:
 
 <span class="t-hi">  Subnet for the live-migration traffic, e.g. 10.10.50.0/24 (Enter = any network)</span>
-<span class="t-dim">  With a subnet, a move uses only the network cards in it. With Enter, Hyper-V takes any network that reaches the other host.</span>
+<span class="t-dim">  With a subnet, a move uses only the network cards in it. With Enter, Hyper-V takes any network that reaches the other host. A move sends the memory and the disks of a VM as they are (not encrypted, unless SMB encryption is on): name a network kept for it where you can.</span>
   &gt;: 10.10.50.0/24
 
 <span class="t-hi">  Live migrations at the same time</span>
@@ -620,7 +620,7 @@ Disk1 7.00 TB RAW disk: ERASED and set up whole (GPT, NTFS 64 KB) -   disk 1 DEL
 <span class="t-hi">  Restart Windows by itself after the Hyper-V role is installed? (y/n)</span>
 <span class="t-dim">  The role needs one restart. With n you restart the server yourself; then phase 1 is chosen again.</span>
   &gt; [n]:
-<span class="t-info">  INFO  Answers saved in C:\Tools\HyperV-Node-Setup\HyperV-Node.answers.json</span>
+<span class="t-info">  INFO  Answers saved in C:\Program Files\HyperV-Node-Setup\HyperV-Node.answers.json</span>
 
 <span class="t-sec">==== STORAGE =================================================================</span>
 
@@ -666,7 +666,7 @@ Disk1 7.00 TB RAW disk: ERASED and set up whole (GPT, NTFS 64 KB) -   disk 1 DEL
 <span class="t-hi">  Erase that disk and make it the data volume?</span>
   Type yes (in English; YES, Yes or yes) to do it (anything else: not done): yes
 <span class="t-ok">  OK    1.2 Storage done: V: is the place for the VMs</span>
-<span class="t-info">  INFO  Answers saved in C:\Tools\HyperV-Node-Setup\HyperV-Node.answers.json</span>
+<span class="t-info">  INFO  Answers saved in C:\Program Files\HyperV-Node-Setup\HyperV-Node.answers.json</span>
 <span class="t-ok">  OK    checked: the data volume is there: V: HyperV-Data, 7.00 TB, NTFS, 6.99 TB free</span>
 
 <span class="t-hi">  STEP 3/9  1.3  Firewall</span>  <span class="t-warn">[CHANGES THIS SERVER]</span>
@@ -712,7 +712,7 @@ Disk1 7.00 TB RAW disk: ERASED and set up whole (GPT, NTFS 64 KB) -   disk 1 DEL
 <span class="t-warn">  WARN  Windows must restart for Hyper-V. After the restart start the wizard and choose phase 1 again: it goes on at step 1.5.</span></pre></div>
       <div class="term"><div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="title">Phase 1 chosen again after the restart: the saved answers are used, steps 1.5 to 1.9, then the first page</span></div>
 <pre><span class="t-sec">-- First page ----------------------------------------------------------------</span>
-<span class="t-info">  INFO  Settings from: saved answers C:\Tools\HyperV-Node-Setup\HyperV-Node.answers.json</span>
+<span class="t-info">  INFO  Settings from: saved answers C:\Program Files\HyperV-Node-Setup\HyperV-Node.answers.json</span>
 
 <span class="t-hi">  What would you like to do?</span>
 
@@ -740,10 +740,10 @@ Disk1 7.00 TB RAW disk: ERASED and set up whole (GPT, NTFS 64 KB) -   disk 1 DEL
 
 <span class="t-sec">==== QUESTIONS ===============================================================</span>
 <span class="t-info">  INFO  Enter keeps the value in [brackets]. Where there is none, Enter cancels; nothing is changed then.</span>
-<span class="t-info">  INFO  Answers saved in C:\Tools\HyperV-Node-Setup\HyperV-Node.answers.json</span>
+<span class="t-info">  INFO  Answers saved in C:\Program Files\HyperV-Node-Setup\HyperV-Node.answers.json</span>
 
 <span class="t-sec">-- Dry run first: nothing is changed -----------------------------------------</span>
-<span class="t-info">  INFO  Settings from: saved answers C:\Tools\HyperV-Node-Setup\HyperV-Node.answers.json</span>
+<span class="t-info">  INFO  Settings from: saved answers C:\Program Files\HyperV-Node-Setup\HyperV-Node.answers.json</span>
 <span class="t-ok">  OK    1.1 Ports: Port1, Port2</span>
 <span class="t-ok">  OK    1.2 Storage: V: HyperV-Data, 7.00 TB, NTFS, 6.99 TB free; Hyper-V's folders in V:\Hyper-V</span>
 <span class="t-ok">  OK    1.3 Firewall: TCP 6600 and 445 rules present</span>
@@ -777,6 +777,7 @@ Disk1 7.00 TB RAW disk: ERASED and set up whole (GPT, NTFS 64 KB) -   disk 1 DEL
 
 <span class="t-hi">  Run this step?</span>
   &gt; [y/N]: y
+<span class="t-info">  INFO  Before this step: default VM folder C:\ProgramData\Microsoft\Windows\Hyper-V; default disk folder C:\Users\Public\Documents\Hyper-V\Virtual Hard Disks; live migration off; sign-in CredSSP; transport TCPIP; at most 2 at the same time; on any network; migration networks: none</span>
 <span class="t-ok">  OK    1.5 Host settings done</span>
 <span class="t-ok">  OK    checked: Hyper-V's folders are in V:\Hyper-V; live migration is on, with Kerberos sign-in over SMB</span>
 
@@ -797,7 +798,7 @@ Disk1 7.00 TB RAW disk: ERASED and set up whole (GPT, NTFS 64 KB) -   disk 1 DEL
 
 <span class="t-hi">  STEP 3/5  1.7  ISO</span>  <span class="t-warn">[CHANGES THIS SERVER]</span>
   <span class="t-sec">[&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;</span><span class="t-dim">&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;</span><span class="t-sec">]</span><span class="t-dim">  2/5 steps</span>
-      What: copies the installation ISO D:\ISO\WS2022.iso to V:\ISO. A copy that is there already is kept.
+      What: copies the installation ISO D:\ISO\WS2022.iso to V:\ISO. A copy that is there already is kept when it is the same file.
       Why:  the VM starts from it to install its operating system. On the data volume it stays there for the VM,
             whatever happens to the place it came from.
 <span class="t-sec">      Command: Copy-Item</span>
@@ -869,7 +870,7 @@ Disk1 7.00 TB RAW disk: ERASED and set up whole (GPT, NTFS 64 KB) -   disk 1 DEL
   Enter = back to the first page:
 
 <span class="t-sec">-- First page ----------------------------------------------------------------</span>
-<span class="t-info">  INFO  Settings from: saved answers C:\Tools\HyperV-Node-Setup\HyperV-Node.answers.json</span>
+<span class="t-info">  INFO  Settings from: saved answers C:\Program Files\HyperV-Node-Setup\HyperV-Node.answers.json</span>
 
 <span class="t-hi">  What would you like to do?</span>
 
@@ -885,7 +886,7 @@ Disk1 7.00 TB RAW disk: ERASED and set up whole (GPT, NTFS 64 KB) -   disk 1 DEL
     choice # [2]:</pre></div>
       <div class="term"><div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="title">Phase 1 chosen once more, when nothing is left to do: only the check of step 1.9</span></div>
 <pre><span class="t-sec">-- First page ----------------------------------------------------------------</span>
-<span class="t-info">  INFO  Settings from: saved answers C:\Tools\HyperV-Node-Setup\HyperV-Node.answers.json</span>
+<span class="t-info">  INFO  Settings from: saved answers C:\Program Files\HyperV-Node-Setup\HyperV-Node.answers.json</span>
 
 <span class="t-hi">  What would you like to do?</span>
 
@@ -915,10 +916,10 @@ Disk1 7.00 TB RAW disk: ERASED and set up whole (GPT, NTFS 64 KB) -   disk 1 DEL
 <span class="t-info">  INFO  Enter keeps the value in [brackets]. Where there is none, Enter cancels; nothing is changed then.</span>
 <span class="t-info">  INFO  Switches on this host: ExtSwitch (External)</span>
 <span class="t-info">  INFO  The VM VM01 exists: it is kept as it is.</span>
-<span class="t-info">  INFO  Answers saved in C:\Tools\HyperV-Node-Setup\HyperV-Node.answers.json</span>
+<span class="t-info">  INFO  Answers saved in C:\Program Files\HyperV-Node-Setup\HyperV-Node.answers.json</span>
 
 <span class="t-sec">-- Dry run first: nothing is changed -----------------------------------------</span>
-<span class="t-info">  INFO  Settings from: saved answers C:\Tools\HyperV-Node-Setup\HyperV-Node.answers.json</span>
+<span class="t-info">  INFO  Settings from: saved answers C:\Program Files\HyperV-Node-Setup\HyperV-Node.answers.json</span>
 <span class="t-ok">  OK    1.1 Ports: Port1, Port2</span>
 <span class="t-ok">  OK    1.2 Storage: V: HyperV-Data, 7.00 TB, NTFS, 6.99 TB free; Hyper-V's folders in V:\Hyper-V</span>
 <span class="t-ok">  OK    1.3 Firewall: TCP 6600 and 445 rules present</span>
@@ -988,7 +989,7 @@ Disk1 7.00 TB RAW disk: ERASED and set up whole (GPT, NTFS 64 KB) -   disk 1 DEL
 2 Port2    Port2 Up     10 Gbps -               PCI 1:0:1 Intel X710 #2
 
 <span class="t-sec">-- Dry run first: nothing is changed -----------------------------------------</span>
-<span class="t-info">  INFO  Settings from: saved answers C:\Tools\HyperV-Node-Setup\HyperV-Node.answers.json</span>
+<span class="t-info">  INFO  Settings from: saved answers C:\Program Files\HyperV-Node-Setup\HyperV-Node.answers.json</span>
 <span class="t-ok">  OK    1.1 Ports: Port1, Port2</span>
 <span class="t-ok">  OK    1.2 Storage: V: HyperV-Data, 7.00 TB, NTFS, 6.99 TB free; Hyper-V's folders in V:\Hyper-V</span>
 <span class="t-ok">  OK    1.3 Firewall: TCP 6600 and 445 rules present</span>
@@ -1048,19 +1049,20 @@ Number Do   Size    Bus  Style Name     Reason
 <div class="phasebody">
   <section class="card screens" id="screens" aria-label="The screens of phase 2">
       <h3>Phase 2, as the console shows it</h3>
-      <p class="note">An example with a made-up cluster AZL-OLD of three nodes and the host HV-NODE-01. The console lines are those of the wizard; the names are examples.</p>
+      <p class="note">An example with a made-up cluster AZL-OLD of three nodes and the host HV-NODE-01. The console lines are those of the wizard; the names are examples. Before the wizard looks at any node, it asks the cluster itself, over a connection that demands Kerberos, and checks that it is the cluster that was named. When it is, the console shows nothing for this; the screens at the end of this phase show what it says when it is not.</p>
       <div class="term"><div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="title">Phase 2 chosen with 2 on the first page: what it does and why, its one question, the dry run</span></div>
 <pre><span class="t-sec">-- Phase 2 - Link with the cluster -------------------------------------------</span>
 <span class="t-dim">  Lets this host and the Azure Local cluster move VMs to each other (shared-nothing live migration).</span>
 <span class="t-dim">  It changes Active Directory: the computer accounts of this host and of every node get constrained delegation.</span>
 <span class="t-dim">  On this host it only refreshes the Kerberos tickets. No cluster node is changed.</span>
+<span class="t-dim">  After it, this host and the nodes trust each other fully: whoever controls one of them can act on the others as any user.</span>
 <span class="t-dim">  It needs a domain account that may set delegation (Domain Admins may).</span>
 
 <span class="t-hi">  Azure Local cluster to link this host with: its name, or the name of one of its nodes (Enter = none)</span>
 <span class="t-dim">  The name as Failover Cluster Manager shows it. The cluster is asked for its nodes; this answer changes nothing.</span>
   &gt;: AZL-OLD
 <span class="t-ok">  OK    Cluster AZL-OLD (azl-old.corp.example): 3 node(s): AZL-N1 (Up), AZL-N2 (Up), AZL-N3 (Up)</span>
-<span class="t-info">  INFO  Answers saved in C:\Tools\HyperV-Node-Setup\HyperV-Node.answers.json</span>
+<span class="t-info">  INFO  Answers saved in C:\Program Files\HyperV-Node-Setup\HyperV-Node.answers.json</span>
 
 <span class="t-sec">==== CLUSTER AZL-OLD =========================================================</span>
 
@@ -1090,23 +1092,15 @@ AZL-N3 Up    open     open    on, Kerberos   to set            to set           
             Sets "use any authentication protocol" on HV-NODE-01.
             Nothing is removed; nothing else on the account changes.
             Written on the domain controller dc01.corp.example, as CORP\hvadmin, through ADSI (no extra module is needed).
-            The names:
-              Microsoft Virtual System Migration Service/AZL-N1
-              Microsoft Virtual System Migration Service/azl-n1.corp.example
-              cifs/AZL-N1
-              cifs/azl-n1.corp.example
-              Microsoft Virtual System Migration Service/AZL-N2
-              Microsoft Virtual System Migration Service/azl-n2.corp.example
-              cifs/AZL-N2
-              cifs/azl-n2.corp.example
-              Microsoft Virtual System Migration Service/AZL-N3
-              Microsoft Virtual System Migration Service/azl-n3.corp.example
-              cifs/AZL-N3
-              cifs/azl-n3.corp.example
+            The names, each written as service/computer:
+              Microsoft Virtual System Migration Service: AZL-N1, azl-n1.corp.example, AZL-N2, azl-n2.corp.example
+                                                          AZL-N3, azl-n3.corp.example
+              cifs: AZL-N1, azl-n1.corp.example, AZL-N2, azl-n2.corp.example, AZL-N3, azl-n3.corp.example
       Why:  a move is started by an administrator, but HV-NODE-01 then talks to the node in that administrator's name.
-            Active Directory allows that only towards the services on this list.
-            What it allows: the system account of HV-NODE-01 may then act for any domain user that is not marked sensitive, also one
-            who is not signed in, towards these two services on those nodes, and towards nothing else. A live migration needs exactly this.
+            Active Directory allows that only towards the services on this list. A live migration needs exactly this.
+            What it allows in effect: whoever controls HV-NODE-01 (its system account) can then act on those nodes as any domain
+            user that is not marked sensitive, an administrator too, and also one who is not signed in. On the file service that is
+            full control of each of those nodes. Accounts marked sensitive, or in the group Protected Users, are not reached.
 <span class="t-sec">      Command: Set-ADComputer -Identity 'HV-NODE-01$' -Add @{ 'msDS-AllowedToDelegateTo' = &lt;the names&gt; }; Set-ADAccountControl -Identity 'HV-NODE-01$' -TrustedToAuthForDelegation $true</span>
 
 <span class="t-hi">  Make this change on HV-NODE-01 in Active Directory?</span>
@@ -1121,15 +1115,13 @@ AZL-N3 Up    open     open    on, Kerberos   to set            to set           
             Sets "use any authentication protocol" on AZL-N1.
             Nothing is removed; nothing else on the account changes.
             Written on the domain controller dc01.corp.example, as CORP\hvadmin, through ADSI (no extra module is needed).
-            The names:
-              Microsoft Virtual System Migration Service/HV-NODE-01
-              Microsoft Virtual System Migration Service/hv-node-01.corp.example
-              cifs/HV-NODE-01
-              cifs/hv-node-01.corp.example
+            The names, each written as service/computer:
+              Microsoft Virtual System Migration Service: HV-NODE-01, hv-node-01.corp.example
+              cifs: HV-NODE-01, hv-node-01.corp.example
       Why:  the same in the other direction: in a move from the cluster to this host, AZL-N1 talks to this host
             in the administrator's name.
-            What it allows: the system account of AZL-N1 may then act for any domain user that is not marked sensitive towards
-            these two services on this host, and towards nothing else.
+            What it allows in effect: whoever controls AZL-N1 (its system account) can then act on this host as any domain
+            user that is not marked sensitive, an administrator too: on the file service that is full control of this host.
 <span class="t-sec">      Command: Set-ADComputer -Identity 'AZL-N1$' -Add @{ 'msDS-AllowedToDelegateTo' = &lt;the names&gt; }; Set-ADAccountControl -Identity 'AZL-N1$' -TrustedToAuthForDelegation $true</span>
 
 <span class="t-hi">  Make this change on AZL-N1 in Active Directory?</span>
@@ -1144,15 +1136,13 @@ AZL-N3 Up    open     open    on, Kerberos   to set            to set           
             Sets "use any authentication protocol" on AZL-N2.
             Nothing is removed; nothing else on the account changes.
             Written on the domain controller dc01.corp.example, as CORP\hvadmin, through ADSI (no extra module is needed).
-            The names:
-              Microsoft Virtual System Migration Service/HV-NODE-01
-              Microsoft Virtual System Migration Service/hv-node-01.corp.example
-              cifs/HV-NODE-01
-              cifs/hv-node-01.corp.example
+            The names, each written as service/computer:
+              Microsoft Virtual System Migration Service: HV-NODE-01, hv-node-01.corp.example
+              cifs: HV-NODE-01, hv-node-01.corp.example
       Why:  the same in the other direction: in a move from the cluster to this host, AZL-N2 talks to this host
             in the administrator's name.
-            What it allows: the system account of AZL-N2 may then act for any domain user that is not marked sensitive towards
-            these two services on this host, and towards nothing else.
+            What it allows in effect: whoever controls AZL-N2 (its system account) can then act on this host as any domain
+            user that is not marked sensitive, an administrator too: on the file service that is full control of this host.
 <span class="t-sec">      Command: Set-ADComputer -Identity 'AZL-N2$' -Add @{ 'msDS-AllowedToDelegateTo' = &lt;the names&gt; }; Set-ADAccountControl -Identity 'AZL-N2$' -TrustedToAuthForDelegation $true</span>
 
 <span class="t-hi">  Make this change on AZL-N2 in Active Directory?</span>
@@ -1167,15 +1157,13 @@ AZL-N3 Up    open     open    on, Kerberos   to set            to set           
             Sets "use any authentication protocol" on AZL-N3.
             Nothing is removed; nothing else on the account changes.
             Written on the domain controller dc01.corp.example, as CORP\hvadmin, through ADSI (no extra module is needed).
-            The names:
-              Microsoft Virtual System Migration Service/HV-NODE-01
-              Microsoft Virtual System Migration Service/hv-node-01.corp.example
-              cifs/HV-NODE-01
-              cifs/hv-node-01.corp.example
+            The names, each written as service/computer:
+              Microsoft Virtual System Migration Service: HV-NODE-01, hv-node-01.corp.example
+              cifs: HV-NODE-01, hv-node-01.corp.example
       Why:  the same in the other direction: in a move from the cluster to this host, AZL-N3 talks to this host
             in the administrator's name.
-            What it allows: the system account of AZL-N3 may then act for any domain user that is not marked sensitive towards
-            these two services on this host, and towards nothing else.
+            What it allows in effect: whoever controls AZL-N3 (its system account) can then act on this host as any domain
+            user that is not marked sensitive, an administrator too: on the file service that is full control of this host.
 <span class="t-sec">      Command: Set-ADComputer -Identity 'AZL-N3$' -Add @{ 'msDS-AllowedToDelegateTo' = &lt;the names&gt; }; Set-ADAccountControl -Identity 'AZL-N3$' -TrustedToAuthForDelegation $true</span>
 
 <span class="t-hi">  Make this change on AZL-N3 in Active Directory?</span>
@@ -1234,28 +1222,20 @@ AZL-N3     4 of 4 name(s)   yes
             Sets "use any authentication protocol" on HV-NODE-01.
             Nothing is removed; nothing else on the account changes.
             Written on the domain controller dc01.corp.example, as CORP\hvadmin, through ADSI (no extra module is needed).
-            The names:
-              Microsoft Virtual System Migration Service/AZL-N1
-              Microsoft Virtual System Migration Service/azl-n1.corp.example
-              cifs/AZL-N1
-              cifs/azl-n1.corp.example
-              Microsoft Virtual System Migration Service/AZL-N2
-              Microsoft Virtual System Migration Service/azl-n2.corp.example
-              cifs/AZL-N2
-              cifs/azl-n2.corp.example
-              Microsoft Virtual System Migration Service/AZL-N3
-              Microsoft Virtual System Migration Service/azl-n3.corp.example
-              cifs/AZL-N3
-              cifs/azl-n3.corp.example
+            The names, each written as service/computer:
+              Microsoft Virtual System Migration Service: AZL-N1, azl-n1.corp.example, AZL-N2, azl-n2.corp.example
+                                                          AZL-N3, azl-n3.corp.example
+              cifs: AZL-N1, azl-n1.corp.example, AZL-N2, azl-n2.corp.example, AZL-N3, azl-n3.corp.example
       Why:  a move is started by an administrator, but HV-NODE-01 then talks to the node in that administrator's name.
-            Active Directory allows that only towards the services on this list.
-            What it allows: the system account of HV-NODE-01 may then act for any domain user that is not marked sensitive, also one
-            who is not signed in, towards these two services on those nodes, and towards nothing else. A live migration needs exactly this.
+            Active Directory allows that only towards the services on this list. A live migration needs exactly this.
+            What it allows in effect: whoever controls HV-NODE-01 (its system account) can then act on those nodes as any domain
+            user that is not marked sensitive, an administrator too, and also one who is not signed in. On the file service that is
+            full control of each of those nodes. Accounts marked sensitive, or in the group Protected Users, are not reached.
 <span class="t-sec">      Command: Set-ADComputer -Identity 'HV-NODE-01$' -Add @{ 'msDS-AllowedToDelegateTo' = &lt;the names&gt; }; Set-ADAccountControl -Identity 'HV-NODE-01$' -TrustedToAuthForDelegation $true</span>
 
 <span class="t-hi">  Make this change on HV-NODE-01 in Active Directory?</span>
   &gt; [y/N]: y
-<span class="t-warn">  FAIL  Step 2.3 Account HV-NODE-01 failed: Active Directory refused the change of the computer account HV-NODE-01 (Access is denied). The account CORP\hvadmin may not set delegation: Domain Admins may. The commands for a domain administrator are saved in C:\Tools\HyperV-Node-Setup\HyperV-Node.delegation-commands.txt; after they ran, choose phase 2 again: it then refreshes this host's Kerberos tickets and checks every node.</span>
+<span class="t-warn">  FAIL  Step 2.3 Account HV-NODE-01 failed: Active Directory refused the change of the computer account HV-NODE-01 (Access is denied). The account CORP\hvadmin may not set delegation: Domain Admins may. The commands for a domain administrator are saved in C:\Program Files\HyperV-Node-Setup\HyperV-Node.delegation-commands.txt; after they ran, choose phase 2 again: it then refreshes this host's Kerberos tickets and checks every node.</span>
 
 <span class="t-sec">  ========================================================================</span>
 <span class="t-sec">  Phase 2 - Link with the cluster</span>
@@ -1275,6 +1255,7 @@ AZL-N3     4 of 4 name(s)   yes
 <span class="t-dim">  Lets this host and the Azure Local cluster move VMs to each other (shared-nothing live migration).</span>
 <span class="t-dim">  It changes Active Directory: the computer accounts of this host and of every node get constrained delegation.</span>
 <span class="t-dim">  On this host it only refreshes the Kerberos tickets. No cluster node is changed.</span>
+<span class="t-dim">  After it, this host and the nodes trust each other fully: whoever controls one of them can act on the others as any user.</span>
 <span class="t-dim">  It needs a domain account that may set delegation (Domain Admins may).</span>
 <span class="t-ok">  OK    Cluster AZL-OLD (azl-old.corp.example): 3 node(s): AZL-N1 (Up), AZL-N2 (Up), AZL-N3 (Up)</span>
 
@@ -1332,6 +1313,42 @@ AZL-N3     4 of 4 name(s)   yes
 <span class="t-ok">  OK    checked: constrained delegation is set both ways for all 3 node(s)</span>
 <span class="t-ok">  OK    Phase 2 is complete: constrained delegation is set both ways. No cluster node was changed.</span>
 <span class="t-warn">  WARN  Not every node is ready on its own side: AZL-N2 (the lines of step 2.6 say what). The cluster's administrator changes that; this wizard never changes a cluster node.</span></pre></div>
+      <div class="term"><div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="title">A node that is left out: the cluster shows AZL-N3 as Down, and the node says it has no failover cluster. Nothing is written for it, the other accounts are written, and phase 2 ends with exit code 1 (excerpts)</span></div>
+<pre><span class="t-warn">  WARN  2.2 Nodes: AZL-N3 is Down: it could not be checked</span>
+<span class="t-ask">  TODO  2.3 Account HV-NODE-01: gets constrained delegation to AZL-N1, AZL-N2 (cifs and Microsoft Virtual System Migration Service), with 'any authentication protocol'</span>
+<span class="t-warn">  WARN  2.4c Account AZL-N3: AZL-N3 could not be asked whether it is a node of AZL-OLD (the cluster shows it as Down, and it answers that it has no failover cluster). Nothing is written for it until the cluster shows it as Up and it confirms: no change of its account, and none of its names on HV-NODE-01.</span>
+
+<span class="t-hi">  STEP 4/6  2.4c  Account AZL-N3</span>
+      What: nothing in this run: AZL-N3 could not be asked whether it is a node of AZL-OLD
+            (the cluster shows it as Down, and it answers that it has no failover cluster).
+      Why:  the cluster says which computers are its nodes. Each of them must say so itself before the wizard writes anything for it:
+            one wrong answer of the cluster must not give another computer the two-way delegation.
+<span class="t-info">  INFO  2.4c Account AZL-N3: not done, AZL-N3 could not be asked whether it is a node of AZL-OLD (the cluster shows it as Down, and it answers that it has no failover cluster); wait until the cluster shows AZL-N3 as Up, or no longer lists it; then choose phase 2 again. Nothing was changed by this step.</span>
+
+Account    May delegate to Any protocol
+-------    --------------- ------------
+HV-NODE-01 8 of 12 name(s) yes
+AZL-N1     4 of 4 name(s)  yes
+AZL-N2     4 of 4 name(s)  yes
+AZL-N3     0 of 4 name(s)  NO
+<span class="t-warn">  WARN  Node AZL-N3: Down: not checked</span>
+<span class="t-ok">  OK    checked: constrained delegation is set both ways for 2 of 3 node(s); left out: AZL-N3 (a node that could not be asked gets nothing written)</span>
+
+  Step  Name                                             Result Time
+<span class="t-ok">  2.4b  Account AZL-N2                                   OK     00:00</span>
+<span class="t-dim">  2.4c  Account AZL-N3                                   SKIP   00:00</span>
+  totals: 7 done, 0 failed, 1 not done
+<span class="t-warn">  WARN  Phase 2 is not complete for AZL-N3: a node that could not be asked whether it belongs to AZL-OLD gets nothing written. Wait until the cluster shows AZL-N3 as Up, or no longer lists it; then choose phase 2 again.</span></pre></div>
+      <div class="term"><div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="title">The cluster cannot be confirmed: it has no account in Active Directory, or it is not the cluster that was named, or it cannot be asked itself with Kerberos. No node is looked up or asked, and nothing is written</span></div>
+<pre><span class="t-warn">  FAIL  The link with AZL-OLD: the cluster DAG01: no computer account named DAG01 was found in Active Directory. The wizard links only a cluster that Active Directory knows under its name: nothing is written.</span>
+
+<span class="t-warn">  FAIL  The link with AZL-OLD: 'AZL-OLD' was asked, and the cluster DAG01 answered: asked itself under the full name of its account (dag01.corp.example), DAG01 names its nodes EXCH01, EXCH02, and 'AZL-OLD' is neither that cluster nor one of its nodes. The wizard links only the cluster that was named: nothing is written. Have the computer that answers under 'AZL-OLD' looked at before anything else.</span>
+
+<span class="t-warn">  FAIL  The link with AZL-OLD: the cluster AZL-OLD could not be asked itself under the full name of its account, azl-old.corp.example (it could not be asked with Kerberos, and the wizard asks no other way: WinRM cannot process the request. The following error with errorcode 0x80090322 occurred while using Kerberos authentication: An unknown security error occurred.). The wizard links only a cluster that it has asked itself, with Kerberos: nothing is written. Check that azl-old.corp.example resolves to AZL-OLD itself, that the clocks of this host and AZL-OLD agree, and that no account other than AZL-OLD holds the name HTTP/azl-old.corp.example (setspn -Q HTTP/azl-old.corp.example).</span></pre></div>
+      <div class="term"><div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="title">A node that Kerberos could not ask: the reason says what to check, and the node is left out until it can be asked with Kerberos</span></div>
+<pre><span class="t-warn">  WARN  2.4b Account AZL-N2: AZL-N2 could not be asked whether it is a node of AZL-OLD (it could not be asked with Kerberos, and the wizard asks no other way: WinRM cannot process the request. The following error with errorcode 0x80090322 occurred while using Kerberos authentication: An unknown security error occurred.). Nothing is written for it until it can be asked with Kerberos: no change of its account, and none of its names on HV-NODE-01.</span>
+
+<span class="t-warn">  WARN  Phase 2 is not complete for AZL-N2: a node that could not be asked whether it belongs to AZL-OLD gets nothing written. Check that azl-n2.corp.example resolves to AZL-N2 itself, that the clocks of this host and AZL-N2 agree, and that no account other than AZL-N2 holds the name HTTP/azl-n2.corp.example (setspn -Q HTTP/azl-n2.corp.example); then choose phase 2 again.</span></pre></div>
   </section>
 </div>
 <div class="phasehead" id="phase3">
@@ -1405,7 +1422,7 @@ AZL-N1 APP-SQL01 Running 10.0      16 128    820        1,200  210  ok
 AZL-N1 DC01      Running 10.0       2 8      38         127         ok
 AZL-N2 BI-RPT01  Running 10.0       8 32     205        400         ok
 AZL-N3 FS01      Running 10.0       4 16     1,730      2,400       2 checkpoint(s)
-<span class="t-ok">  OK    checked: the scan is saved in C:\Tools\HyperV-Node-Setup\HyperV-Node.scan.json; the VM list is in C:\Tools\HyperV-Node-Setup\HyperV-Node.vms.csv (opens in Excel)</span>
+<span class="t-ok">  OK    checked: the scan is saved in C:\Program Files\HyperV-Node-Setup\HyperV-Node.scan.json; the VM list is in C:\Program Files\HyperV-Node-Setup\HyperV-Node.vms.csv (opens in Excel)</span>
 
 <span class="t-sec">  ========================================================================</span>
 <span class="t-sec">  Phase 3 - Scan both sides</span>
@@ -1490,8 +1507,8 @@ AZL-N3 FS01      Running 10.0       4 16     1,730      2,400       2 checkpoint
   <span class="t-sec">[&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;</span><span class="t-dim">&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;</span><span class="t-sec">]</span><span class="t-dim">  3/4 steps</span>
       What: writes HyperV-Node.report.html next to the script: six tabs, no internet needed.
       Why:  the page is what you read, send and plan with; in it you can tick VMs on and off.
-<span class="t-ok">  OK    The sizing report is in C:\Tools\HyperV-Node-Setup\HyperV-Node.report.html (open it in a browser; it needs no internet)</span>
-<span class="t-ok">  OK    checked: the page is there: C:\Tools\HyperV-Node-Setup\HyperV-Node.report.html</span>
+<span class="t-ok">  OK    The sizing report is in C:\Program Files\HyperV-Node-Setup\HyperV-Node.report.html (open it in a browser; it needs no internet)</span>
+<span class="t-ok">  OK    checked: the page is there: C:\Program Files\HyperV-Node-Setup\HyperV-Node.report.html</span>
 
 <span class="t-sec">  ========================================================================</span>
 <span class="t-sec">  Phase 4 - Create the report</span>
@@ -1523,7 +1540,7 @@ AZL-N3 FS01      Running 10.0       4 16     1,730      2,400       2 checkpoint
       <p class="note">The example is the test VM of phase 1 before its ISO has left it. The console lines are those of the wizard; the names are examples.</p>
       <div class="term"><div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="title">Chosen with 5 on the first page</span></div>
 <pre><span class="t-sec">-- Check the test VM: is it ready to move? -----------------------------------</span>
-<span class="t-info">  INFO  Settings from: saved answers C:\Tools\HyperV-Node-Setup\HyperV-Node.answers.json</span>
+<span class="t-info">  INFO  Settings from: saved answers C:\Program Files\HyperV-Node-Setup\HyperV-Node.answers.json</span>
 
 <span class="t-sec">==== READY TO MOVE? ==========================================================</span>
 <span class="t-ok">  PASS   1. Configuration version      10.0 (destination needs 10.0 or lower)</span>
@@ -1545,7 +1562,7 @@ AZL-N3 FS01      Running 10.0       4 16     1,730      2,400       2 checkpoint
       <div class="term"><div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="title">A session that cannot ask: .\Setup-HyperVNode.ps1 -CheckReady</span></div>
 <pre>
   &#9617;&#9617;&#9617;▒▒▒▓▓▓&#9608;&#9608;&#9608; HYPER-V NODE SETUP &#9608;&#9608;&#9608;▓▓▓▒▒▒&#9617;&#9617;&#9617;
-  Dell host to Hyper-V node, linked with Azure Local  V 2.0.0
+  Dell host to Hyper-V node, linked with Azure Local  V 2.0.1
   set up ─ link ─ scan ─ report ─ move
   Every run is logged next to the script  -  Ctrl+C exits at any time
   ──────────────────────────────────────────────────────────────────────
@@ -1561,7 +1578,7 @@ AZL-N3 FS01      Running 10.0       4 16     1,730      2,400       2 checkpoint
 <span class="t-ok">  OK    Member of the domain corp.example</span>
 
 <span class="t-sec">-- Check the test VM: is it ready to move? -----------------------------------</span>
-<span class="t-info">  INFO  Settings from: saved answers C:\Tools\HyperV-Node-Setup\HyperV-Node.answers.json</span>
+<span class="t-info">  INFO  Settings from: saved answers C:\Program Files\HyperV-Node-Setup\HyperV-Node.answers.json</span>
 
 <span class="t-sec">==== READY TO MOVE? ==========================================================</span>
 <span class="t-ok">  PASS   1. Configuration version      10.0 (destination needs 10.0 or lower)</span>
@@ -1676,7 +1693,7 @@ AZL-N3 FS01      Running 10.0       4 16     1,730      2,400       2 checkpoint
       <p class="note">The example is the server of phase 1 after its restart. The console lines are those of the wizard; the names are examples.</p>
       <div class="term"><div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="title">Chosen with 7 on the first page; the answer is no</span></div>
 <pre><span class="t-sec">-- Settings ------------------------------------------------------------------</span>
-<span class="t-info">  INFO  From: saved answers C:\Tools\HyperV-Node-Setup\HyperV-Node.answers.json</span>
+<span class="t-info">  INFO  From: saved answers C:\Program Files\HyperV-Node-Setup\HyperV-Node.answers.json</span>
 
 Setting          Value                               From
 -------          -----                               ----
@@ -1711,7 +1728,7 @@ ClusterName                                          default, or not answered ye
 <span class="t-ok">  OK    The questions are asked again the next time phase 1 or phase 2 is chosen.</span></pre></div>
       <div class="term"><div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="title">The settings come from a settings file: nothing is asked</span></div>
 <pre><span class="t-sec">-- Settings ------------------------------------------------------------------</span>
-<span class="t-info">  INFO  From: file C:\Tools\HyperV-Node-Setup\HyperV-Node.json</span>
+<span class="t-info">  INFO  From: file C:\Program Files\HyperV-Node-Setup\HyperV-Node.json</span>
 
 Setting          Value             From
 -------          -----             ----
@@ -1737,7 +1754,7 @@ ClusterName      AZL-OLD           command line or settings file
   Enter = back to the first page:</pre></div>
       <div class="term"><div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="title">If the session can no longer answer (the console is closed): the question is taken as no</span></div>
 <pre><span class="t-sec">-- Settings ------------------------------------------------------------------</span>
-<span class="t-info">  INFO  From: saved answers C:\Tools\HyperV-Node-Setup\HyperV-Node.answers.json</span>
+<span class="t-info">  INFO  From: saved answers C:\Program Files\HyperV-Node-Setup\HyperV-Node.answers.json</span>
 
 Setting          Value                               From
 -------          -----                               ----
@@ -1767,7 +1784,7 @@ ClusterName                                          default, or not answered ye
   Enter = back to the first page:</pre></div>
   </section>
 </div>
-<footer>Mock-up of Setup-HyperVNode.ps1 2.0.0: the first page, the phases and their steps. The console lines, prompts, defaults and checks are those of the wizard; the disks, cards, names, sizes, dates and times are examples. A local file: nothing is loaded from the internet.</footer>
+<footer>Mock-up of Setup-HyperVNode.ps1 2.0.1: the first page, the phases and their steps. The console lines, prompts, defaults and checks are those of the wizard; the disks, cards, names, sizes, dates and times are examples. A local file: nothing is loaded from the internet.</footer>
 <script>
 (function () {
   'use strict';
@@ -1806,7 +1823,8 @@ ClusterName                                          default, or not answered ye
       check: 'Letters, digits, space, _ or -, at most 32.' },
     { n: 4, key: 'MigrationNetwork', group: 'Phase 1: live migration', title: 'Migration network', short: 'subnet',
       prompt: 'Subnet for the live-migration traffic, e.g. 10.10.50.0/24 (Enter = any network)', def: '', type: 'cidr',
-      why: 'With a subnet, a move uses only the network cards in it. With Enter, Hyper-V takes any network that reaches the other host.',
+      why: 'With a subnet, a move uses only the network cards in it. With Enter, Hyper-V takes any network that reaches the other host. ' +
+          'A move sends the memory and the disks of a VM as they are (not encrypted, unless SMB encryption is on): name a network kept for it where you can.',
       step: ['Phase 1, step 1.5 Host settings'],
       does: 'Live migrations go only over this network (Add-VMMigrationNetwork, any-network off). Empty: Hyper-V may use any network of the host, and ' +
           'check 11 shows a WARN.',
@@ -1931,7 +1949,7 @@ ClusterName                                          default, or not answered ye
     { k: 'Disk1', id: 'raw:6D09466047E81C002E8B1B4C7A9E0F15', kind: 'disk', size: '1.92 TB', what: 'RAW disk: ERASED and set up whole (GPT, NTFS 64 ' +
         'KB)', now: '-', where: 'disk 1 DELL PERC H755 (1.92 TB, RAID)', disk: 'disk 1' },
     { k: 'keep E:', id: '', kind: 'asis', size: '1.20 TB', what: 'in use, keeps the letter E: (the DHCP database)', now: "E: 'Backup' NTFS, 850 GB " +
-        "free", where: 'disk 2 RAID5Disk (1.20 TB, Spaces)', label: 'Backup', disk: 'disk 2', letter: 'E' }];
+        "free", where: 'disk 2 ParityDisk (1.20 TB, Spaces)', label: 'Backup', disk: 'disk 2', letter: 'E' }];
   function place() { var k = A.AsIs || A.DataTarget; return STORE.filter(function (r) { return r.k === k; })[0]; }
   var vlanSetByUser = false;
   var A = {}; Q.forEach(function (q) { A[q.key] = q.def; });
@@ -2054,7 +2072,8 @@ ClusterName                                          default, or not answered ye
     if (result.note) return out + line('info', '  INFO  ' + result.note);
     if (q.type !== 'cluster') return out;
     if (result.value === '') return out + line('info', '  INFO  No cluster is named: there is nothing to link. Phase 2 is not done.');
-    return out + line('ok', clusterFound(result.value)) + line('info', '  INFO  Answers saved in C:\\Tools\\HyperV-Node-Setup\\HyperV-Node.answers.json');
+    var saved = '  INFO  Answers saved in C:\\Program Files\\HyperV-Node-Setup\\HyperV-Node.answers.json';
+    return out + line('ok', clusterFound(result.value)) + line('info', saved);
   }
   function sectionHead(q) {
     if (q.n === 17) {
@@ -2062,6 +2081,7 @@ ClusterName                                          default, or not answered ye
         line('dim', '  Lets this host and the Azure Local cluster move VMs to each other (shared-nothing live migration).') +
         line('dim', '  It changes Active Directory: the computer accounts of this host and of every node get constrained delegation.') +
         line('dim', '  On this host it only refreshes the Kerberos tickets. No cluster node is changed.') +
+        line('dim', '  After it, this host and the nodes trust each other fully: whoever controls one of them can act on the others as any user.') +
         line('dim', '  It needs a domain account that may set delegation (Domain Admins may).');
     }
     return line('sec', '==== QUESTIONS ' + rep('=', 63)) +
@@ -2234,7 +2254,7 @@ ClusterName                                          default, or not answered ye
     var q = Q[cur], keys = savedKeys();
     var lines = ['{', '  "_saved": "2026-12-08 09:14:00",',
       '  "_note": "Answers of the Setup-HyperVNode questions. Use them again with -ConfigFile, or edit them.",',
-      '  "_computer": "HV-NODE-01",', '  "_serviceTag": "7XK2QF3",'];
+      '  "_computer": "HV-NODE-01",', '  "_serviceTag": "ABC1234",'];
     keys.forEach(function (k, i) {
       var txt = '  "' + k + '": ' + jsonValue(k, A[k]) + (i < keys.length - 1 ? ',' : '');
       lines.push(k === q.key ? '<span class="cur">' + esc(txt) + '</span>' : esc(txt));
@@ -2422,7 +2442,7 @@ ClusterName                                          default, or not answered ye
   var MORE = ['Check the test VM: is it ready to move?', 'Prepare the test VM for a move (the ISO leaves it)',
     'Settings: show them, or have the questions asked again', 'Exit'];
   var MORE_LINKS = ['#check', '#prepare', '#settings', ''];
-  var SAVED = 'saved answers C:\\Tools\\HyperV-Node-Setup\\HyperV-Node.answers.json';
+  var SAVED = 'saved answers C:\\Program Files\\HyperV-Node-Setup\\HyperV-Node.answers.json';
   var NEW = 'not run yet';
   // What the page says after a phase name (Start/PhaseState.ps1): the word of the last result, and when.
   var STATES = [
@@ -2439,7 +2459,7 @@ ClusterName                                          default, or not answered ye
     var g = rep('\u2591', 3) + rep('\u2592', 3) + rep('\u2593', 3) + rep('\u2588', 3);
     var r = rep('\u2588', 3) + rep('\u2593', 3) + rep('\u2592', 3) + rep('\u2591', 3);
     return '\n<span class="t-sec">  ' + g + '</span><span class="t-hi"> HYPER-V NODE SETUP </span><span class="t-sec">' + r + '</span>\n' +
-      '<span class="t-sec">  Dell host to Hyper-V node, linked with Azure Local  </span>' + line('dim', 'V 2.0.0') +
+      '<span class="t-sec">  Dell host to Hyper-V node, linked with Azure Local  </span>' + line('dim', 'V 2.0.1') +
       line('dim', '  set up \u2500 link \u2500 scan \u2500 report \u2500 move') +
       line('dim', '  Every run is logged next to the script  -  Ctrl+C exits at any time') +
       line('sec', '  ' + rep('\u2500', 70)) + '\n' +

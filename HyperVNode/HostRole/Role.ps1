@@ -44,9 +44,29 @@ function Get-HostChanges {
     return $changes
 }
 
+# The host's settings for live migration as they stand, in one line. Step 1.5 writes it before it
+# changes anything: the log then holds the values that were replaced, for an exact undo by hand.
+function Get-HostSettingsLine {
+    param($VMHost, [object[]]$Networks)
+    $nets = @($Networks | ForEach-Object { "$($_.Subnet)" } | Where-Object { $_ })
+    $on = 'off'
+    if ($VMHost.VirtualMachineMigrationEnabled) { $on = 'on' }
+    $where = 'only on the migration network(s)'
+    if ($VMHost.UseAnyNetworkForMigration) { $where = 'on any network' }
+    $named = 'none'
+    if ($nets.Count -gt 0) { $named = $nets -join ', ' }
+    return "default VM folder $($VMHost.VirtualMachinePath); default disk folder $($VMHost.VirtualHardDiskPath); live migration $on; " +
+        "sign-in $($VMHost.VirtualMachineMigrationAuthenticationType); transport $($VMHost.VirtualMachineMigrationPerformanceOption); " +
+        "at most $($VMHost.MaximumVirtualMachineMigrations) at the same time; $where; migration networks: $named"
+}
+
+# Step 1.5. Hyper-V's folders on the data volume are not used when they are there already with an
+# owner that is not an administrator: the step fails before anything is changed.
 function Set-HostMigration {
     param($Cfg)
     $vhdPath = "$($Cfg.Root)\Virtual Hard Disks"
+    foreach ($dir in @($Cfg.Root, $vhdPath)) { Assert-FolderOwner -Path $dir }
+    Write-Line 'INFO' ('Before this step: ' + (Get-HostSettingsLine -VMHost (Get-VMHost) -Networks @(Get-VMMigrationNetwork)))
     foreach ($dir in @($Cfg.Root, $vhdPath)) {
         if (-not (Test-Path -LiteralPath $dir)) { $null = New-Item -ItemType Directory -Path $dir }
     }

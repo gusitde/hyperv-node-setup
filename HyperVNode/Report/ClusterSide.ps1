@@ -80,8 +80,14 @@ function Read-ReportNode {
 function Add-ReportNode {
     param($Scan, $LinkNode, $HostFlag, $HostSide)
     $node = New-ReportNode -LinkNode $LinkNode -HostFlag $HostFlag
-    if ($LinkNode.State -eq 'Up') { Read-ReportNode -Scan $Scan -Node $node -LinkNode $LinkNode -HostSide $HostSide }
-    else { Write-Line 'WARN' "$($LinkNode.Name) is $($LinkNode.State): its VMs are not scanned." }
+    if ($LinkNode.State -ne 'Up') { Write-Line 'WARN' "$($LinkNode.Name) is $($LinkNode.State): its VMs are not scanned." }
+    elseif ($LinkNode.Facts.Reachable -eq $false) {
+        # Up for the cluster, but closed for this host: said once, and none of the reads is tried (each would wait for its time-out).
+        $node.error = "$($LinkNode.Facts.Error)"
+        Write-Line 'FAIL' "$($LinkNode.Name) could not be scanned ($($node.error)): its VMs are missing from the scan."
+        $Scan.Code = 1
+    }
+    else { Read-ReportNode -Scan $Scan -Node $node -LinkNode $LinkNode -HostSide $HostSide }
     $Scan.Nodes += $node
 }
 

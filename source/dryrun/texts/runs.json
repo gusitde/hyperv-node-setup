@@ -1,0 +1,134 @@
+[
+  {
+    "file": "run1.txt",
+    "title": "Dry run of phase 1 on a blank server",
+    "text": [
+      [
+        "The wizard is started in a window that cannot ask questions, so it does not ask.",
+        "It reads the server, lists what it would do, and stops."
+      ],
+      [
+        "The switch name, the port and the ISO file are given as settings.",
+        "Nothing is changed.",
+        "The list says what is to do, one line for each step."
+      ]
+    ]
+  },
+  {
+    "file": "run2.txt",
+    "title": "Phase 1, first run: the questions and the first four steps",
+    "text": [
+      [
+        "The wizard is started from its first page and phase 1 is chosen.",
+        "It asks what it still needs to know: the drive letter, the place for the VMs, the switch, the test VM and the ISO.",
+        "Under each question you see what was typed."
+      ],
+      [
+        "Then the wizard shows its dry run and goes through the steps one by one.",
+        "It stops after step 1.4, because Windows must restart for Hyper-V."
+      ]
+    ]
+  },
+  {
+    "file": "run3.txt",
+    "title": "Phase 1 again, after the restart",
+    "text": [
+      [
+        "Windows has restarted.",
+        "The first page now says that phase 1 waited for the restart.",
+        "Phase 1 is chosen again and goes on at step 1.5.",
+        "The steps 1.1 to 1.4 are found done."
+      ],
+      [
+        "The steps 1.5 to 1.9 are explained, asked, done and checked.",
+        "The last step reads the whole server again.",
+        "One check shows FAIL, because the ISO is still in the test VM.",
+        "That is expected until Windows is installed in it."
+      ]
+    ]
+  },
+  {
+    "file": "run4.txt",
+    "title": "Check the test VM, then prepare it for a move",
+    "text": [
+      [
+        "Imagine that Windows is now installed in the test VM.",
+        "First the check is run on its own from the first page.",
+        "It still finds the ISO in the DVD drive."
+      ],
+      [
+        "Then the VM is prepared in three steps: the ISO leaves the VM, the disk becomes the first boot device, and the check is read again.",
+        "This time every check passes."
+      ]
+    ]
+  },
+  {
+    "file": "run5.txt",
+    "title": "Dry run of phase 2 on the cluster",
+    "text": [
+      [
+        "The cluster AZL-OLD, with three nodes, can now be reached.",
+        "The wizard is started in a window that cannot ask.",
+        "It reads the cluster and lists what it would write in Active Directory."
+      ],
+      [
+        "Nothing is written."
+      ]
+    ]
+  },
+  {
+    "file": "run6.txt",
+    "title": "Phase 2: link this server with the cluster",
+    "text": [
+      [
+        "Phase 2 asks for the name of the cluster.",
+        "The wizard shows its dry run and goes through the steps."
+      ],
+      [
+        "Every computer account has a step of its own: first this server, then each of the three nodes.",
+        "Each one is explained, asked, written, and read back from Active Directory."
+      ]
+    ]
+  },
+  {
+    "file": "run7.txt",
+    "title": "Phase 3: scan both sides",
+    "text": [
+      [
+        "Phase 3 reads this server and every node of the cluster.",
+        "The steps that only read are not asked."
+      ],
+      [
+        "One step writes two test files to measure how fast data moves between the two sides.",
+        "That step is asked on its own, and the answer is yes."
+      ]
+    ]
+  },
+  {
+    "file": "run8.txt",
+    "title": "Phase 4: create the report",
+    "text": [
+      [
+        "Phase 4 reads the saved scan.",
+        "It writes the report page and the list of VMs next to the script.",
+        "No server is touched, so no question is asked."
+      ]
+    ]
+  },
+  {
+    "file": "run9.txt",
+    "title": "Everything once more: nothing is left to change",
+    "text": [
+      [
+        "Every phase is chosen once more on the same server.",
+        "Each one finds its work already done.",
+        "The steps that change something are not needed, and the results table says DONE."
+      ],
+      [
+        "Only the steps that read are run again.",
+        "The transfer test is asked again, and this time the answer is no, so that nothing is written.",
+        "Nothing is changed in this run."
+      ]
+    ]
+  }
+]

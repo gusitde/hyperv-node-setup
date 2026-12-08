@@ -3,8 +3,9 @@
 A wizard for Windows PowerShell 5.1 that turns a Dell server into a Hyper-V node with one test VM,
 links it with an Azure Local cluster, scans both sides and writes a sizing report: do the VMs of
 the cluster fit on this node, and how long would the move take. The wizard moves no VM.
+This is version 2.0.1.
 
-It runs on the server itself, as Administrator. Nothing is changed without showing you first and
+It runs on the server itself, as Administrator, in Windows PowerShell 5.1: it refuses to start in PowerShell 7. Nothing is changed without showing you first and
 asking: every change is a step of its own that says what it does, why, and the command behind it,
 asks yes or no, and then reads the result back from the server.
 
@@ -12,21 +13,28 @@ asks yes or no, and then reads the result back from the server.
 
 Each release on the releases page holds `HyperV-Node-Setup-<version>.zip`, with its SHA-256 in the
 release notes. A version that has not yet run on a real server is marked as a pre-release there.
-Unzip it and copy the whole folder to the server: the script needs the folder `HyperVNode` next to it.
+Compare `Get-FileHash <zip> -Algorithm SHA256` with that SHA-256 before you unzip. Unzip it and copy the
+whole folder to `C:\Program Files\HyperV-Node-Setup`: the script needs the folder `HyperVNode` next to it.
+Under C:\ every user of the server may add files to a new folder; under Program Files only
+administrators may. The wizard does not start when a file of `HyperVNode` is missing or a script was
+added to it. When its folder is on a file share or on a drive that is not fixed, or when accounts other
+than the administrators group, the system and the account that runs the wizard can change it, the wizard
+warns, and phase 1, phase 2 and "Prepare the test VM for a move" do not start from that folder.
 
 | In the zip | What it is |
 |---|---|
 | `Setup-HyperVNode.ps1` | the wizard: start this one |
-| `HyperVNode/` | its code, as a PowerShell module of small files |
+| `HyperVNode/` | its code, as a PowerShell module of small files, and `HyperVNode/Parts.psd1`, the list of those files |
 | `HyperV-Node.example.json` | the settings as a file, for a run without the questions |
 | `REPORT-TEMPLATE.html` | the page of the sizing report: the wizard fills it; keep it next to the script |
 | `GUIDE.html` | the guide, step by step: open it in a browser first |
 | `WIZARD-MOCKUP.html` | every screen of the wizard, to look at before the first run |
+| `DRY-RUN.html` | every screen of every step, as the real code prints it on a stand-in server |
 | `REPORT-SAMPLE.html` | a sample of the sizing report, made with a made-up cluster |
 
 ## In short
 
-1. Copy the folder to the server, open Windows PowerShell as Administrator, go to the folder and
+1. Copy the folder to the server (to `C:\Program Files\HyperV-Node-Setup`), open Windows PowerShell as Administrator, go to the folder and
    run `Set-ExecutionPolicy -Scope Process Bypass -Force`.
 2. Start `.\Setup-HyperVNode.ps1`. The first page lists what the wizard does; you choose by number:
 
@@ -44,6 +52,7 @@ Unzip it and copy the whole folder to the server: the script needs the folder `H
 3. A phase shows a dry run first, then goes through its steps. A phase can be chosen again at any
    time: it reads the server first and does only what is still to do.
 4. Phase 1 needs one restart of Windows for the Hyper-V role. After the restart choose phase 1 again.
+5. All settings, with their limits, are in guide chapter 6.
 
 Run phase 1 from the iDRAC virtual console or at the server: making the virtual switch moves the
 server's own network for some seconds, and that step is refused over RDP or PowerShell remoting.
@@ -60,6 +69,59 @@ server's own network for some seconds, and that step is refused over RDP or Powe
 For a scheduled task there are two switches: `-Phase 3` or `-Phase 4` run one phase without the
 first page (unattended they only read: the transfer test is left out), and `-CheckReady` prints the
 readiness list. Phases 1 and 2 show their dry run only when nobody can answer.
+
+## New in 2.0.1
+
+After a check of the security and of the production use of 2.0.0:
+
+- **Safer to start.** The wizard refuses PowerShell 7, warns on a Windows Server older than 2022, and
+  warns when its folder is not on the server's own disk (a path that starts with two backslashes, or
+  a drive that is not fixed, such as a mapped drive or a USB stick). It also warns when accounts other
+  than the administrators group, the system and the account that runs the wizard can change the
+  folder or a file or folder in it (hidden ones too): an owner of that kind, or permissions that let
+  others write. From such a folder phase 1, phase 2 and "Prepare the test VM for a move" do not start;
+  phases 3 and 4 and the checks go on. The warning says what to do: copy the folder from the zip again to
+  `C:\Program Files\HyperV-Node-Setup` and take a saved file along only after reading it. The wizard
+  loads only the files named in `HyperVNode/Parts.psd1` and stops when one is missing or one was
+  added, a hidden one too.
+- **Names are checked.** What a cluster or Active Directory answers is used only when it is a
+  computer name, and the commands file for a domain administrator writes every name as quoted
+  text. A sign that only looks like a letter (the Kelvin sign) is no letter of a name. Every control
+  character that a name could carry, and every character that reorders or hides text, is shown as
+  `?` on the screen: in lines, tables, marked lists, questions and the last FAILED line.
+- **Phase 2 says what the link means.** After it, this host and the nodes trust each other fully.
+  Each account step shows every name it writes and what it allows in effect. A link that would
+  reach a domain controller or a protected account is refused. The commands file says: read every line first. The guide's
+  undo of phase 2 calls the commands with the values of the record, first with `-WhatIf`.
+- **The ISO, the folders on the data volume and the VM list.** A copy of the ISO that is already
+  there is kept only when its content is the same (SHA-256) and nobody but the administrators can
+  change it. An ISO that you give at its place on the data volume gets the same checks. The copy is
+  made under a name nobody can foresee, and a copy that fails or is stopped is removed again: the
+  error says what is left. A folder that phase 1 puts files into (`V:\ISO`, `V:\Hyper-V`, the folder
+  of the test VM, its disk folder and its folder `Virtual Machines`) is not used when it is there
+  already with an owner other than the administrators group, the system or the account that runs the
+  wizard. In the VM list a text that starts like a formula, also after
+  spaces or with a wide sign, has an apostrophe in front; a dash alone stays a dash.
+- **The cluster is asked itself.** Phase 2 looks up the computer account of the cluster in Active
+  Directory and asks the cluster over a connection that demands Kerberos. It must be the cluster that
+  you named, and its own list of nodes is the list of the link. Each node must say itself that it
+  belongs to it (Kerberos too). A node that cannot be asked is left out: nothing is written for it,
+  the others are written, and the phase ends with exit code 1. A node that the cluster does not show as
+  Up and that says it has no failover cluster is left out the same way. When Kerberos failed, the line
+  says what to check. A cluster that Active Directory does not know, or that is not the one you named,
+  ends the link before any node is asked.
+- **Step 1.3 says** that its two rules allow their ports from any address in the Domain and Private
+  profiles.
+- **Better for a run on its own.** With `-NonInteractive` in the console window the wizard never
+  asks; an editor that starts its own console that way can still ask. Every log ends with the line
+  "Exit code n: ...", and a second log in the same second gets `-2`.
+- **Step 1.5 prints "Before this step: ..."** with the host settings it replaces: the source of an
+  exact undo.
+- **Phase 3 and 4.** A node that is up but does not answer on TCP 5985 is said so once and left out
+  (exit code 1). A line comes every 25 VMs while a node is read. Phase 4 warns when the scan is a
+  day old, and the report names the version that made the scan.
+- **The question about the migration network** now says that a move is not encrypted unless SMB
+  encryption is on.
 
 ## New in 2.0.0
 
@@ -103,16 +165,19 @@ finds done on the server is shown as DONE and not done again.
 |---|---|
 | `HyperVNode/` | the module: `Start` (first page, phases), `Flow` (the step engine), `Phases`, `Setup`, `Storage`, `Network`, `HostRole`, `VM`, `Cluster`, `Scan`, `Report`, `Readiness`, `Settings`, `Wizard`, `UI`, `Core` |
 | `tests/` | Pester tests by subject, with every Windows cmdlet stubbed and a stand-in server, so they run wherever PowerShell 7 runs |
-| `tools/` | `Test-CodeRules.ps1` and `Test-SourceRules.py` check the code rule over the module, the tests and the page sources; `build_release.py` makes the release zip |
-| `source/` | the sources of the three pages: `guide/`, `report/`, `mockup/`, each with its build script |
+| `tools/` | `Test-CodeRules.ps1` and `Test-SourceRules.py` check the code rule over the module, the tests and the page sources; `build_release.py` makes the release zip, and `build_release.py --parts` writes `HyperVNode/Parts.psd1` (run it after a part file is added or removed) |
+| `source/` | the sources of the four pages: `guide/`, `report/`, `mockup/`, `dryrun/`, each with its build script |
 
 Run the tests: `pwsh -NoProfile -Command "Invoke-Pester -Path ./tests"` (Pester 5 or later).
 Check the rule: `pwsh -NoProfile -File ./tools/Test-CodeRules.ps1 ./HyperVNode ./Setup-HyperVNode.ps1 ./tools ./tests`
 and `python3 tools/Test-SourceRules.py source tools`.
 Build the pages: `python3 source/build_guide.py`, `python3 source/build_report.py`,
-`python3 source/build_mockup.py`.
+`python3 source/build_mockup.py`, `python3 source/build_dryrun.py`.
+The dry run page is built from the console text of nine runs on the stand-in server, stored in
+`source/dryrun/runs/`. `tests/Scenario.EndToEnd.Tests.ps1` compares them with what the code prints; with
+`HV_SCENARIO_OUT` set to that folder it writes them again.
 Make the release zip: `python3 tools/build_release.py`. It packs the launcher, the module, the example
-settings file and the four pages under one folder, and prints the SHA-256.
+settings file and the pages under one folder, and prints the SHA-256.
 
 The tests run against stand-ins on PowerShell 7. The wizard itself is written for Windows
 PowerShell 5.1 on Windows Server 2022 and 2025.

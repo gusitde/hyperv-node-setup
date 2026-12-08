@@ -80,7 +80,7 @@ function Test-AnswersRun {
 # The notes at the head of the saved answers: when, what the file is, which server it belongs to.
 function New-AnswersHead {
     return [ordered]@{
-        _saved = (Get-Date).ToString('yyyy-MM-dd HH:mm:ss')
+        _saved = (Get-TimeStamp 'yyyy-MM-dd HH:mm:ss')
         _note  = 'Answers of the Setup-HyperVNode questions. Use them again with -ConfigFile, or edit them.'
         _computer = "$env:COMPUTERNAME"
         _serviceTag = "$(Get-ServiceTag)"

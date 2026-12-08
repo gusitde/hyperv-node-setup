@@ -1,0 +1,110 @@
+# Security (C9 of 2.0.1): tools/build_release.py and the list of parts. On a COPY of the project in a temp folder: --list works with a
+# current list and stops with its message when a part was added without --parts (and no zip is made); --parts repairs it. python3 -B is
+# run from the test. ASCII only.
+
+BeforeAll {
+    . (Join-Path $PSScriptRoot 'Helpers/Extra.Security.ps1')
+    $script:Python = (Get-Command -Name python3 -ErrorAction SilentlyContinue)
+    $script:Files = @('Setup-HyperVNode.ps1', 'HyperV-Node.example.json', 'REPORT-TEMPLATE.html', 'GUIDE.html', 'WIZARD-MOCKUP.html',
+        'REPORT-SAMPLE.html', 'DRY-RUN.html')
+    function script:New-SecProjectCopy {
+        $root = Join-Path ([System.IO.Path]::GetTempPath()) ('hvrel-' + [guid]::NewGuid().ToString('N'))
+        $null = [System.IO.Directory]::CreateDirectory((Join-Path $root 'tools'))
+        foreach ($f in $script:Files) { Copy-Item -LiteralPath (Join-Path $global:HVSecProject $f) -Destination $root }
+        Copy-SecFolder -From (Join-Path $global:HVSecProject 'HyperVNode') -To (Join-Path $root 'HyperVNode')
+        Copy-Item -LiteralPath (Join-Path $global:HVSecProject 'tools/build_release.py') -Destination (Join-Path $root 'tools')
+        return $root
+    }
+    function script:Invoke-SecBuild {
+        param([string]$Root, [string[]]$Arguments)
+        $out = @(& $script:Python.Source -B (Join-Path $Root 'tools/build_release.py') @Arguments 2>&1 | ForEach-Object { "$_" })
+        return @{ Lines = $out; Code = $LASTEXITCODE; Text = ($out -join "`n") }
+    }
+    function script:Add-SecPart {
+        param([string]$Root, [string]$Relative = 'HyperVNode/Core/Added.ps1')
+        [System.IO.File]::WriteAllText((Join-Path $Root $Relative), "# added part`n")
+    }
+}
+
+Describe 'tools/build_release.py on a copy of the project' {
+    BeforeEach { $script:Root = New-SecProjectCopy }
+    AfterEach { Remove-Item -LiteralPath $script:Root -Recurse -Force -ErrorAction SilentlyContinue }
+
+    It 'python3 is there' { $script:Python | Should -Not -BeNullOrEmpty }
+    It '--list works with a current list: exit 0, the list, the parts file and the dry run page in it' {
+        $r = Invoke-SecBuild -Root $script:Root -Arguments @('--list')
+        $r.Code | Should -Be 0 -Because $r.Text
+        $r.Lines | Should -Contain 'HyperVNode/Parts.psd1'
+        $r.Lines | Should -Contain 'DRY-RUN.html'
+        $r.Lines | Should -Contain 'HyperVNode/Core/Names.ps1'
+        $r.Lines[-1] | Should -Match '^\d+ files$'
+    }
+    It '--list stops with its message when a part was added without --parts' {
+        Add-SecPart -Root $script:Root
+        $r = Invoke-SecBuild -Root $script:Root -Arguments @('--list')
+        $r.Code | Should -Not -Be 0
+        $r.Text | Should -Match 'HyperVNode/Parts\.psd1 does not name the part files as they are: run tools/build_release\.py --parts'
+        $r.Lines | Should -Not -Contain 'HyperVNode/Core/Added.ps1'
+    }
+    It 'a build without --list stops the same way and makes no zip' {
+        Add-SecPart -Root $script:Root
+        $r = Invoke-SecBuild -Root $script:Root -Arguments @('--out', $script:Root)
+        $r.Code | Should -Not -Be 0
+        $r.Text | Should -Match 'run tools/build_release\.py --parts'
+        @(Get-ChildItem -LiteralPath $script:Root -Filter '*.zip').Count | Should -Be 0
+    }
+    It 'a part that was removed without --parts stops it too' {
+        Remove-Item -LiteralPath (Join-Path $script:Root 'HyperVNode/Core/Names.ps1')
+        $r = Invoke-SecBuild -Root $script:Root -Arguments @('--list')
+        $r.Code | Should -Not -Be 0
+        $r.Text | Should -Match 'run tools/build_release\.py --parts'
+    }
+    It 'a list that was edited by hand stops it' {
+        $list = Join-Path $script:Root 'HyperVNode/Parts.psd1'
+        [System.IO.File]::WriteAllText($list, ([System.IO.File]::ReadAllText($list) + "# a note`n"))
+        (Invoke-SecBuild -Root $script:Root -Arguments @('--list')).Code | Should -Not -Be 0
+    }
+    It 'a list that is missing stops it' {
+        Remove-Item -LiteralPath (Join-Path $script:Root 'HyperVNode/Parts.psd1')
+        $r = Invoke-SecBuild -Root $script:Root -Arguments @('--list')
+        $r.Code | Should -Not -Be 0
+        $r.Text | Should -Match 'run tools/build_release\.py --parts'
+    }
+    It '--parts then repairs it: the list names the new part, and --list works' {
+        Add-SecPart -Root $script:Root
+        $w = Invoke-SecBuild -Root $script:Root -Arguments @('--parts')
+        $w.Code | Should -Be 0 -Because $w.Text
+        $w.Text | Should -Match '^HyperVNode/Parts\.psd1: \d+ parts'
+        ([System.IO.File]::ReadAllText((Join-Path $script:Root 'HyperVNode/Parts.psd1'))) | Should -Match "'Core/Added\.ps1'"
+        $r = Invoke-SecBuild -Root $script:Root -Arguments @('--list')
+        $r.Code | Should -Be 0 -Because $r.Text
+        $r.Lines | Should -Contain 'HyperVNode/Core/Added.ps1'
+    }
+    It '--parts writes the list that the module accepts: the copy loads' {
+        Add-SecPart -Root $script:Root
+        $null = Invoke-SecBuild -Root $script:Root -Arguments @('--parts')
+        $r = Import-SecModule -Copy (Join-Path $script:Root 'HyperVNode')
+        $r.Ok | Should -BeTrue -Because $r.Message
+    }
+    It '--parts removes a part that is gone from the list' {
+        Remove-Item -LiteralPath (Join-Path $script:Root 'HyperVNode/Core/Version.ps1')
+        $null = Invoke-SecBuild -Root $script:Root -Arguments @('--parts')
+        ([System.IO.File]::ReadAllText((Join-Path $script:Root 'HyperVNode/Parts.psd1'))) | Should -Not -Match 'Core/Version\.ps1'
+    }
+    It 'the list of the project itself is written by --parts exactly as it is (the copy is unchanged by --parts)' {
+        $before = [System.IO.File]::ReadAllText((Join-Path $script:Root 'HyperVNode/Parts.psd1'))
+        $null = Invoke-SecBuild -Root $script:Root -Arguments @('--parts')
+        [System.IO.File]::ReadAllText((Join-Path $script:Root 'HyperVNode/Parts.psd1')) | Should -BeExactly $before
+    }
+    It 'a full build of a current copy makes a zip that holds the list and the dry run page' {
+        $r = Invoke-SecBuild -Root $script:Root -Arguments @('--out', $script:Root)
+        $r.Code | Should -Be 0 -Because $r.Text
+        $zip = @(Get-ChildItem -LiteralPath $script:Root -Filter 'HyperV-Node-Setup-*.zip')
+        $zip.Count | Should -Be 1
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        $archive = [System.IO.Compression.ZipFile]::OpenRead($zip[0].FullName)
+        try { $names = @($archive.Entries | ForEach-Object { $_.FullName }) } finally { $archive.Dispose() }
+        $names | Should -Contain 'HyperV-Node-Setup/HyperVNode/Parts.psd1'
+        $names | Should -Contain 'HyperV-Node-Setup/DRY-RUN.html'
+    }
+}

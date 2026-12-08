@@ -1,0 +1,129 @@
+
+  ░░░▒▒▒▓▓▓███
+ HYPER-V NODE SETUP 
+███▓▓▓▒▒▒░░░
+  Dell host to Hyper-V node, linked with Azure Local  
+V 2.0.1
+  set up ─ link ─ scan ─ report ─ move
+  Every run is logged next to the script  -  Ctrl+C exits at any time
+  ──────────────────────────────────────────────────────────────────────
+
+  This walks you through one phase at a time. Nothing is changed without
+  showing you first and asking.
+
+==== SERVER ==================================================================
+  OK    PowerShell modules present: Storage, NetAdapter, NetTCPIP, DnsClient, NetSecurity, NetConnection, CimCmdlets, ServerManager (PowerShell 5.1.20348.2849)
+  INFO  Dell Inc. PowerEdge R740   Service Tag: ABC1234   Host: HV-NODE-01
+  INFO  Windows Server 2022 Datacenter (build 20348)
+  INFO  Storage controller: PERC H740P
+  OK    Member of the domain corp.example
+
+-- First page ----------------------------------------------------------------
+  INFO  Settings from: saved answers C:\HyperV-Node-Setup\HyperV-Node.answers.json
+
+  What would you like to do?
+
+     1) Phase 1 - Set up this node         done (2026-12-08 09:00)
+     2) Phase 2 - Link with the cluster    done (2026-12-08 09:00)
+     3) Phase 3 - Scan both sides          not run yet
+     4) Phase 4 - Create the report        not run yet
+     5) Check the test VM: is it ready to move?
+     6) Prepare the test VM for a move (the ISO leaves it)
+     7) Settings: show them, or have the questions asked again
+     8) Exit
+
+  ASK       choice # [3]
+  TYPED 3
+
+-- Phase 3 - Scan both sides -------------------------------------------------
+  Reads this host and every node of the cluster AZL-OLD.
+  It changes nothing on either side: the one step that writes, the transfer test, is asked on its own.
+  What it finds is saved next to the script.
+
+  STEP 1/5  3.1  This host
+  [░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░]  0/5 steps
+      What: reads the processors, the memory, the data volume and the VMs of this host.
+      Why:  the cluster's VMs are sized against what this host can give.
+  INFO  Reading this host (HV-NODE-01) ...
+  OK    checked: HV-NODE-01: 64 logical processors, 512 GB memory, V: 6.37 TB (6.36 TB free), 1 VM(s)
+
+  STEP 2/5  3.2  The cluster
+  [██████░░░░░░░░░░░░░░░░░░░░░░░░]  1/5 steps
+      What: reads every node that is up: its hardware, its VMs with their sizes, the health of the storage.
+      Why:  these are the VMs that would move; what stops one of them is found here.
+  INFO  Reading the cluster AZL-OLD ...
+  INFO  AZL-N1: 2 VM(s)
+  INFO  AZL-N2: 1 VM(s)
+  INFO  AZL-N3: 1 VM(s)
+  OK    checked: AZL-OLD: 3 of 3 node(s) scanned, 4 VM(s)
+
+  STEP 3/5  3.3  The path
+  [████████████░░░░░░░░░░░░░░░░░░]  2/5 steps
+      What: reads the link speed of both sides and this host's live-migration settings.
+      Why:  the time a move takes depends on the slowest part of this path.
+  OK    checked: the slowest link between the two sides: 25.0 Gbps
+
+  STEP 4/5  3.4  Transfer test  [WRITES TEST FILES]
+  [██████████████████░░░░░░░░░░░░]  3/5 steps
+      What: writes a 1 GB test file to V: on this host and one to the temp folder of AZL-N1 (ADMIN$\Temp),
+            reads it back from the node and deletes both. Nothing else on the node is touched.
+      Why:  the move time in the report then rests on a measured rate, not on an assumption.
+      Command: HVNode-speedtest-<8 characters>.tmp written and read with [System.IO.FileStream], then Remove-Item
+
+  Measure the transfer rate?
+  ASK     > [y/N]
+  TYPED y
+  OK    checked: measured with AZL-N1: 880 MB/s from the node, 905 MB/s to it; this host's data volume takes 311 MB/s
+
+  STEP 5/5  3.5  Save
+  [████████████████████████░░░░░░]  4/5 steps
+      What: shows the VMs of both sides and saves the scan and the VM list next to the script.
+      Why:  phase 4 makes the report from the saved scan, as often as you like.
+
+==== VMS ON THIS HOST (HV-NODE-01) ===========================================
+
+Name State Version vCPU Mem GB On disk GB Max GB Switch    VLAN On the cluster
+---- ----- ------- ---- ------ ---------- ------ ------    ---- --------------
+VM01 Off   10.0       2 8      11         127    ExtSwitch      ok
+
+==== VMS ON THE CLUSTER AZL-OLD ==============================================
+
+Node   Name      State   Version vCPU Mem GB On disk GB Max GB VLAN On this host
+----   ----      -----   ------- ---- ------ ---------- ------ ---- ------------
+AZL-N1 APP-SQL01 Running 10.0      16 128    820        1,200  210  ok
+AZL-N1 DC01      Running 10.0       2 8      38         127         ok
+AZL-N2 BI-RPT01  Running 10.0       8 32     205        400         ok
+AZL-N3 FS01      Running 10.0       4 16     1,730      2,400       2 checkpoint(s)
+  OK    checked: the scan is saved in C:\HyperV-Node-Setup\HyperV-Node.scan.json; the VM list is in C:\HyperV-Node-Setup\HyperV-Node.vms.csv (opens in Excel)
+
+  ========================================================================
+  Phase 3 - Scan both sides
+  Step  Name                                             Result Time
+  3.1   This host                                        OK     00:00
+  3.2   The cluster                                      OK     00:00
+  3.3   The path                                         OK     00:00
+  3.4   Transfer test                                    OK     00:00
+  3.5   Save                                             OK     00:00
+  ------------------------------------------------------------------------
+  totals: 5 done, 0 failed, 0 not done
+  OK    Phase 3 is complete. Nothing was changed on this host or on the cluster.
+
+  ASK     Enter = back to the first page
+  TYPED <Enter>
+
+-- First page ----------------------------------------------------------------
+  INFO  Settings from: saved answers C:\HyperV-Node-Setup\HyperV-Node.answers.json
+
+  What would you like to do?
+
+     1) Phase 1 - Set up this node         done (2026-12-08 09:00)
+     2) Phase 2 - Link with the cluster    done (2026-12-08 09:00)
+     3) Phase 3 - Scan both sides          done (2026-12-08 09:00)
+     4) Phase 4 - Create the report        not run yet
+     5) Check the test VM: is it ready to move?
+     6) Prepare the test VM for a move (the ISO leaves it)
+     7) Settings: show them, or have the questions asked again
+     8) Exit
+
+  ASK       choice # [4]
+  TYPED 8

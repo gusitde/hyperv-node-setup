@@ -9,23 +9,15 @@
             Sets "use any authentication protocol" on HV-NODE-01.
             Nothing is removed; nothing else on the account changes.
             Written on the domain controller dc01.corp.example, as CORP\hvadmin, through ADSI (no extra module is needed).
-            The names:
-              Microsoft Virtual System Migration Service/AZL-N1
-              Microsoft Virtual System Migration Service/azl-n1.corp.example
-              cifs/AZL-N1
-              cifs/azl-n1.corp.example
-              Microsoft Virtual System Migration Service/AZL-N2
-              Microsoft Virtual System Migration Service/azl-n2.corp.example
-              cifs/AZL-N2
-              cifs/azl-n2.corp.example
-              Microsoft Virtual System Migration Service/AZL-N3
-              Microsoft Virtual System Migration Service/azl-n3.corp.example
-              cifs/AZL-N3
-              cifs/azl-n3.corp.example
+            The names, each written as service/computer:
+              Microsoft Virtual System Migration Service: AZL-N1, azl-n1.corp.example, AZL-N2, azl-n2.corp.example
+                                                          AZL-N3, azl-n3.corp.example
+              cifs: AZL-N1, azl-n1.corp.example, AZL-N2, azl-n2.corp.example, AZL-N3, azl-n3.corp.example
       Why:  a move is started by an administrator, but HV-NODE-01 then talks to the node in that administrator's name.
-            Active Directory allows that only towards the services on this list.
-            What it allows: the system account of HV-NODE-01 may then act for any domain user that is not marked sensitive, also one
-            who is not signed in, towards these two services on those nodes, and towards nothing else. A live migration needs exactly this.
+            Active Directory allows that only towards the services on this list. A live migration needs exactly this.
+            What it allows in effect: whoever controls HV-NODE-01 (its system account) can then act on those nodes as any domain
+            user that is not marked sensitive, an administrator too, and also one who is not signed in. On the file service that is
+            full control of each of those nodes. Accounts marked sensitive, or in the group Protected Users, are not reached.
 <span class="t-sec">      Command: Set-ADComputer -Identity 'HV-NODE-01$' -Add @{ 'msDS-AllowedToDelegateTo' = &lt;the names&gt; }; {{+}}
   Set-ADAccountControl -Identity 'HV-NODE-01$' -TrustedToAuthForDelegation $true</span>
 
@@ -33,7 +25,7 @@
   &gt; [y/N]: y
 <span class="t-warn">  FAIL  Step 2.3 Account HV-NODE-01 failed: Active Directory refused the change of the computer account HV-NODE-01 (Access is {{+}}
   denied). The account CORP\hvadmin may not set delegation: Domain Admins may. The commands for a domain administrator are saved in {{+}}
-  C:\Tools\HyperV-Node-Setup\HyperV-Node.delegation-commands.txt; after they ran, choose phase 2 again: it then refreshes this host's Kerberos {{+}}
+  C:\Program Files\HyperV-Node-Setup\HyperV-Node.delegation-commands.txt; after they ran, choose phase 2 again: it then refreshes this host's Kerberos {{+}}
   tickets and checks every node.</span>
 
 <span class="t-sec">  ========================================================================</span>
@@ -55,6 +47,7 @@
 <span class="t-dim">  Lets this host and the Azure Local cluster move VMs to each other (shared-nothing live migration).</span>
 <span class="t-dim">  It changes Active Directory: the computer accounts of this host and of every node get constrained delegation.</span>
 <span class="t-dim">  On this host it only refreshes the Kerberos tickets. No cluster node is changed.</span>
+<span class="t-dim">  After it, this host and the nodes trust each other fully: whoever controls one of them can act on the others as any user.</span>
 <span class="t-dim">  It needs a domain account that may set delegation (Domain Admins may).</span>
 <span class="t-ok">  OK    Cluster AZL-OLD (azl-old.corp.example): 3 node(s): AZL-N1 (Up), AZL-N2 (Up), AZL-N3 (Up)</span>
 
@@ -121,5 +114,70 @@ AZL-N3     4 of 4 name(s)   yes
 <span class="t-ok">  OK    Phase 2 is complete: constrained delegation is set both ways. No cluster node was changed.</span>
 <span class="t-warn">  WARN  Not every node is ready on its own side: AZL-N2 (the lines of step 2.6 say what). The cluster's administrator changes {{+}}
   that; this wizard never changes a cluster node.</span></pre></div>
+      <div class="term"><div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="title">A {{+}}
+  node that is left out: the cluster shows AZL-N3 as Down, and the node says it has no failover cluster. Nothing {{+}}
+  is written for it, the other accounts are written, and phase 2 ends with exit code 1 (excerpts)</span></div>
+<pre><span class="t-warn">  WARN  2.2 Nodes: AZL-N3 is Down: it could not be checked</span>
+<span class="t-ask">  TODO  2.3 Account HV-NODE-01: gets constrained delegation to AZL-N1, AZL-N2 (cifs and Microsoft Virtual System {{+}}
+  Migration Service), with 'any authentication protocol'</span>
+<span class="t-warn">  WARN  2.4c Account AZL-N3: AZL-N3 could not be asked whether it is a node of AZL-OLD (the cluster shows it as Down, {{+}}
+  and it answers that it has no failover cluster). Nothing is written for it until the cluster shows it as Up and it {{+}}
+  confirms: no change of its account, and none of its names on HV-NODE-01.</span>
+
+<span class="t-hi">  STEP 4/6  2.4c  Account AZL-N3</span>
+      What: nothing in this run: AZL-N3 could not be asked whether it is a node of AZL-OLD
+            (the cluster shows it as Down, and it answers that it has no failover cluster).
+      Why:  the cluster says which computers are its nodes. Each of them must say so itself before the wizard writes {{+}}
+  anything for it:
+            one wrong answer of the cluster must not give another computer the two-way delegation.
+<span class="t-info">  INFO  2.4c Account AZL-N3: not done, AZL-N3 could not be asked whether it is a node of AZL-OLD (the cluster shows it {{+}}
+  as Down, and it answers that it has no failover cluster); wait until the cluster shows AZL-N3 as Up, or no longer {{+}}
+  lists it; then choose phase 2 again. Nothing was changed by this step.</span>
+
+Account    May delegate to Any protocol
+-------    --------------- ------------
+HV-NODE-01 8 of 12 name(s) yes
+AZL-N1     4 of 4 name(s)  yes
+AZL-N2     4 of 4 name(s)  yes
+AZL-N3     0 of 4 name(s)  NO
+<span class="t-warn">  WARN  Node AZL-N3: Down: not checked</span>
+<span class="t-ok">  OK    checked: constrained delegation is set both ways for 2 of 3 node(s); left out: AZL-N3 (a node that could not be {{+}}
+  asked gets nothing written)</span>
+
+  Step  Name                                             Result Time
+<span class="t-ok">  2.4b  Account AZL-N2                                   OK     00:00</span>
+<span class="t-dim">  2.4c  Account AZL-N3                                   SKIP   00:00</span>
+  totals: 7 done, 0 failed, 1 not done
+<span class="t-warn">  WARN  Phase 2 is not complete for AZL-N3: a node that could not be asked whether it belongs to AZL-OLD gets nothing {{+}}
+  written. Wait until the cluster shows AZL-N3 as Up, or no longer lists it; then choose phase 2 again.</span></pre></div>
+      <div class="term"><div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="title">The {{+}}
+  cluster cannot be confirmed: it has no account in Active Directory, or it is not the cluster that was named, {{+}}
+  or it cannot be asked itself with Kerberos. No node is looked up or asked, and nothing is written</span></div>
+<pre><span class="t-warn">  FAIL  The link with AZL-OLD: the cluster DAG01: no computer account named DAG01 was found in Active Directory. The {{+}}
+  wizard links only a cluster that Active Directory knows under its name: nothing is written.</span>
+
+<span class="t-warn">  FAIL  The link with AZL-OLD: 'AZL-OLD' was asked, and the cluster DAG01 answered: asked itself under the full name of {{+}}
+  its account (dag01.corp.example), DAG01 names its nodes EXCH01, EXCH02, and 'AZL-OLD' is neither that cluster nor one {{+}}
+  of its nodes. The wizard links only the cluster that was named: nothing is written. Have the computer that answers {{+}}
+  under 'AZL-OLD' looked at before anything else.</span>
+
+<span class="t-warn">  FAIL  The link with AZL-OLD: the cluster AZL-OLD could not be asked itself under the full name of its account, {{+}}
+  azl-old.corp.example (it could not be asked with Kerberos, and the wizard asks no other way: WinRM cannot process the {{+}}
+  request. The following error with errorcode 0x80090322 occurred while using Kerberos authentication: An unknown {{+}}
+  security error occurred.). The wizard links only a cluster that it has asked itself, with Kerberos: nothing is {{+}}
+  written. Check that azl-old.corp.example resolves to AZL-OLD itself, that the clocks of this host and AZL-OLD agree, {{+}}
+  and that no account other than AZL-OLD holds the name HTTP/azl-old.corp.example (setspn -Q HTTP/azl-old.corp.example).</span></pre></div>
+      <div class="term"><div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="title">A {{+}}
+  node that Kerberos could not ask: the reason says what to check, and the node is left out until it can be {{+}}
+  asked with Kerberos</span></div>
+<pre><span class="t-warn">  WARN  2.4b Account AZL-N2: AZL-N2 could not be asked whether it is a node of AZL-OLD (it could not be asked with {{+}}
+  Kerberos, and the wizard asks no other way: WinRM cannot process the request. The following error with errorcode {{+}}
+  0x80090322 occurred while using Kerberos authentication: An unknown security error occurred.). Nothing is written for {{+}}
+  it until it can be asked with Kerberos: no change of its account, and none of its names on HV-NODE-01.</span>
+
+<span class="t-warn">  WARN  Phase 2 is not complete for AZL-N2: a node that could not be asked whether it belongs to AZL-OLD gets nothing {{+}}
+  written. Check that azl-n2.corp.example resolves to AZL-N2 itself, that the clocks of this host and AZL-N2 agree, and {{+}}
+  that no account other than AZL-N2 holds the name HTTP/azl-n2.corp.example (setspn -Q HTTP/azl-n2.corp.example); then {{+}}
+  choose phase 2 again.</span></pre></div>
   </section>
 </div>

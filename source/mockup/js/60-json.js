@@ -19,7 +19,7 @@
     var q = Q[cur], keys = savedKeys();
     var lines = ['{', '  "_saved": "2026-12-08 09:14:00",',
       '  "_note": "Answers of the Setup-HyperVNode questions. Use them again with -ConfigFile, or edit them.",',
-      '  "_computer": "HV-NODE-01",', '  "_serviceTag": "7XK2QF3",'];
+      '  "_computer": "HV-NODE-01",', '  "_serviceTag": "ABC1234",'];
     keys.forEach(function (k, i) {
       var txt = '  "' + k + '": ' + jsonValue(k, A[k]) + (i < keys.length - 1 ? ',' : '');
       lines.push(k === q.key ? '<span class="cur">' + esc(txt) + '</span>' : esc(txt));

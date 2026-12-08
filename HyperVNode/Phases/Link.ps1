@@ -37,6 +37,30 @@ function Read-PhaseLink {
     return @{ Code = 1; Link = $null }
 }
 
+# The account lines of the dry run, in the order of the steps: a change is a TODO line, and a node
+# that is left out is a WARN line that says why it could not be asked and until when nothing is
+# written for it (Get-LinkUntilText). Every change is shown, also one whose account is neither this
+# host nor a node (there is none; it would come last), and each account once.
+function Write-LinkPlanAccounts {
+    param($Link)
+    $left = @(Get-LinkLeftOut -Link $Link)
+    if (@($Link.Changes).Count -eq 0 -and $left.Count -eq 0) {
+        Write-Line 'OK' '2.3 and 2.4 Accounts: constrained delegation is set both ways (any authentication protocol)'
+    }
+    $accounts = @("$($Link.HostName)") + @($Link.Nodes | ForEach-Object { "$($_.Name)" })
+    $accounts += @($Link.Changes | ForEach-Object { "$($_.Account)" } | Where-Object { $accounts -notcontains $_ })
+    foreach ($account in @($accounts | Select-Object -Unique)) {
+        $id = Get-LinkStepId -Link $Link -Account $account
+        foreach ($change in @($Link.Changes | Where-Object { $_.Account -ieq $account })) {
+            Write-Line 'TODO' "$id Account $($change.Account): $($change.What)"
+        }
+        $node = @($left | Where-Object { $_.Name -ieq $account }) | Select-Object -First 1
+        if (-not $node) { continue }
+        Write-Line 'WARN' ("$id Account $account`: $(Get-LinkLeftOutText -Link $Link -Node $node). Nothing is written for it until " +
+            "$(Get-LinkUntilText -Node $node): no change of its account, and none of its names on $($Link.HostName).")
+    }
+}
+
 # The dry run of phase 2: what was found, what the nodes still need, and what would be written.
 function Write-LinkPlan {
     param($Cfg, $Link)
@@ -46,11 +70,7 @@ function Write-LinkPlan {
     $needs = @(Get-ClusterNeeds -Cfg $Cfg -Link $Link)
     foreach ($need in $needs) { Write-Line $need.Level "2.2 Nodes: $($need.Long)" }
     if ($needs.Count -eq 0) { Write-Line 'OK' '2.2 Nodes: every node is up and ready on its side' }
-    if (@($Link.Changes).Count -eq 0) { Write-Line 'OK' '2.3 and 2.4 Accounts: constrained delegation is set both ways (any authentication protocol)' }
-    foreach ($change in @($Link.Changes)) {
-        $id = Get-LinkStepId -Link $Link -Account $change.Account
-        Write-Line 'TODO' "$id Account $($change.Account): $($change.What)"
-    }
+    Write-LinkPlanAccounts -Link $Link
     if (Test-LinkTicketsDue -Link $Link) {
         Write-Line 'TODO' "2.5 Tickets: this host's Kerberos tickets are refreshed, so the setting in Active Directory is used at once"
     }
@@ -59,10 +79,12 @@ function Write-LinkPlan {
 
 # True when this host's Kerberos tickets are to be refreshed: after a change of this run, and once
 # when the link was completed outside this wizard (a domain administrator ran the saved commands):
-# phase 2 has then never ended as done on this server.
+# phase 2 has then never ended as done on this server. Not while a node is left out and nothing is
+# changed: the link is then not complete, and the run that writes the rest refreshes the tickets.
 function Test-LinkTicketsDue {
     param($Link)
     if (@($Link.Changes).Count -gt 0) { return $true }
+    if (@(Get-LinkLeftOut -Link $Link).Count -gt 0) { return $false }
     $note = (Read-PhaseState)['2']
     return (-not $note -or [int]$note.code -ne 0)
 }
@@ -74,6 +96,60 @@ function Write-LinkAccountWarning {
     if (-not $block) { return }
     Write-Line 'WARN' ("The account $(Get-CurrentAccount) $block`: Active Directory never lets a server act for it. It can make this link, " +
         'but a move that it starts from a third computer fails to sign in. Start moves while signed in on the source server, or with another account.')
+}
+
+# The advice under a stop at a domain controller or a protected account ($Found: the accounts that
+# the stop names; $Is: what they are). A node among them was named by the cluster: then $NodeAdvice.
+# Otherwise the advice names the account of this host, the cluster's own account, or both: a domain
+# administrator looks at them, the cluster's node list did not name them.
+function Get-LinkStopAdvice {
+    param($Link, [string[]]$Found, [string]$Is, [string]$NodeAdvice)
+    $cluster = "$($Link.Cluster.Name)"
+    if (@($Found | Where-Object { $_ -ine $Link.HostName -and $_ -ine $cluster }).Count -gt 0) { return $NodeAdvice }
+    $advice = @()
+    if (@($Found | Where-Object { $_ -ieq $Link.HostName }).Count -gt 0) { $advice += "Have a domain administrator look at why the account of this host $Is." }
+    if (@($Found | Where-Object { $_ -ieq $cluster }).Count -gt 0) {
+        $advice += "Have a domain administrator look at why the account of the cluster $cluster $Is."
+    }
+    return ($advice -join ' ')
+}
+
+# Says so and returns $true when a computer account of the link is a domain controller: the link is
+# then not made at all. After the link, whoever controls one side can act as any user on the other;
+# with a domain controller on one side that would reach the whole domain. The cluster itself says
+# which computers are its nodes, so a wrong answer there must never get this far. The advice names
+# the cluster's node list only when a node is among them (Get-LinkStopAdvice).
+function Stop-LinkAtDomainController {
+    param($Link)
+    $found = @(Get-LinkDomainControllers -Link $Link)
+    if ($found.Count -eq 0) { return $false }
+    Write-Line 'FAIL' ("The link with $($Link.Cluster.Name) is not made: $($found -join ', ') is a domain controller. The wizard never sets " +
+        'delegation to or from a domain controller: after the link, whoever controls one side can act as any user on the other, and on a ' +
+        'domain controller that reaches the whole domain. Nothing was written.')
+    $node = 'If that computer is not a node of this cluster, the cluster named a computer that does not belong to it: ' +
+        'have the cluster looked at before anything else.'
+    Write-Line 'INFO' (Get-LinkStopAdvice -Link $Link -Found $found -Is 'is marked as a domain controller' -NodeAdvice $node)
+    return $true
+}
+
+# Says so and returns $true when a computer account of the link is one that Active Directory
+# protects (adminCount 1): the link is then not made at all, for the reason that holds for a domain
+# controller. Such an account is in a group like Domain Admins, or was: whoever controls the other
+# side of the link could act on that computer as any user. The advice names the cluster's node list
+# only when a node is among them (Get-LinkStopAdvice).
+function Stop-LinkAtProtectedAccount {
+    param($Link)
+    $found = @(Get-LinkProtectedAccounts -Link $Link)
+    if ($found.Count -eq 0) { return $false }
+    $is = 'is a protected account'
+    if ($found.Count -gt 1) { $is = 'are protected accounts' }
+    Write-Line 'FAIL' ("The link with $($Link.Cluster.Name) is not made: $($found -join ', ') $is of the domain. Active Directory marks such an " +
+        'account with adminCount 1, as it does for the members of groups like Domain Admins. The wizard sets no delegation to or from such an ' +
+        'account. Nothing was written.')
+    $node = 'If that computer is not a node of this cluster, the cluster named a computer that does not belong to it: ' +
+        'have the cluster looked at before anything else. If it is one, have a domain administrator look at why its account is protected.'
+    Write-Line 'INFO' (Get-LinkStopAdvice -Link $Link -Found $found -Is 'is protected' -NodeAdvice $node)
+    return $true
 }
 
 # Notes on the computer accounts of the link that are trusted more widely than a move needs.
@@ -117,17 +193,30 @@ function Get-LinkSteps {
     return $steps
 }
 
+# Says what the link still lacks after the steps, and returns $true when there is such a thing:
+# accounts that are still to change (a step was declined), and nodes that are left out because they
+# could not be asked, with what to do before phase 2 is chosen again (Get-LinkAgainText). $Link is
+# the link as step 2.6 read it again.
+function Write-LinkNotComplete {
+    param($Link)
+    $open = (@($Link.Changes).Count -gt 0)
+    if ($open) { Write-Line 'WARN' 'Phase 2 is not complete: some accounts are still to change. Choose phase 2 again when you are ready.' }
+    $left = @(Get-LinkLeftOut -Link $Link)
+    if ($left.Count -eq 0) { return $open }
+    Write-Line 'WARN' ("Phase 2 is not complete for $(@($left | ForEach-Object { $_.Name }) -join ', '): a node that could not be asked whether " +
+        "it belongs to $($Link.Cluster.Name) gets nothing written. $(ConvertTo-SentenceText (Get-LinkAgainText -Nodes $left))")
+    return $true
+}
+
 # Runs the steps and closes the phase. Returns the exit code: 0 the link is complete, 1 it is not
-# complete yet, 2 stopped by the operator, 3 a step failed.
+# complete yet (an account is still to change, or a node was left out), 2 stopped by the operator,
+# 3 a step failed.
 function Complete-PhaseLink {
     param($Cfg, $Link)
     $ctx = @{ Exit = $null; Cfg = $Cfg; Link = $Link; Done = @(); After = $null }
     $run = Invoke-FlowSteps -Title 'Phase 2 - Link with the cluster' -Steps (Get-LinkSteps -Link $Link) -Ctx $ctx
     if ($run.Exit -ne 0) { return $run.Exit }
-    if (@($ctx.After.Changes).Count -gt 0) {
-        Write-Line 'WARN' 'Phase 2 is not complete: some accounts are still to change. Choose phase 2 again when you are ready.'
-        return 1
-    }
+    if (Write-LinkNotComplete -Link $ctx.After) { return 1 }
     $after = $ctx.After
     $open = @($after.Nodes | Where-Object { (Get-ClusterNodeReadiness -Cfg $Cfg -Node $_ -HostFlag ([bool]$after.HostFlag)).Result -ne 'PASS' })
     if ($open.Count -eq 0) {
@@ -147,13 +236,17 @@ function Invoke-PhaseLink {
     Write-Explain 'Lets this host and the Azure Local cluster move VMs to each other (shared-nothing live migration).',
         'It changes Active Directory: the computer accounts of this host and of every node get constrained delegation.',
         "On this host it only refreshes the Kerberos tickets. No cluster node is changed.",
+        'After it, this host and the nodes trust each other fully: whoever controls one of them can act on the others as any user.',
         'It needs a domain account that may set delegation (Domain Admins may).'
+    if (Stop-AtOpenFolder -What 'Phase 2') { return 1 }
     if (Test-HyperVMissing) { return 1 }
     $read = Read-PhaseLink -Cfg $Cfg
     if (-not $read.Link) { return $read.Code }
     $link = $read.Link
     Write-Section "CLUSTER $($link.Cluster.Name)"
     Show-ClusterLink $link
+    if (Stop-LinkAtDomainController -Link $link) { return 1 }
+    if (Stop-LinkAtProtectedAccount -Link $link) { return 1 }
     Write-Title 'Dry run first: nothing is changed'
     Write-LinkPlan -Cfg $Cfg -Link $link
     Write-LinkAccountWarning

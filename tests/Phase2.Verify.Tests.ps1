@@ -31,13 +31,29 @@ Describe 'Phase 2: the proof (2.6)' {
         $lines[1].'May delegate to' | Should -Be '0 of 4 name(s)'
         @($lines | ForEach-Object { $_.'Any protocol' } | Sort-Object -Unique) | Should -Be @('NO')
     }
-    It 'a node that is down is a WARN line "not checked", a closed port a WARN; the delegation decides the exit code' {
+    It 'a node that is down and answers itself is a WARN line "not checked", a closed port a WARN; the delegation decides the exit code' {
         Add-HVCluster -W $global:HVWorld -States @('0', '1', '0')
+        $global:HVWorld.Ports.Remove('azl-n2.corp.example:5985')
         $global:HVWorld.Ports['azl-n3.corp.example:445'] = $false
         Invoke-HVLinkRun | Should -Be 0
         (Get-HVLineMatch '^WARN Node AZL-N2: Down: not checked$').Count | Should -Be 1
         (Get-HVLineMatch '^WARN Node AZL-N3: TCP 445 does not answer from this host').Count | Should -Be 1
         (Get-HVLineMatch '^PASS Node AZL-N1: ').Count | Should -Be 1
+        @($global:HVAdCalls).Count | Should -Be 4 -Because 'the node confirmed that it is a node of the cluster, so its account is written too'
+    }
+    It 'a node that is down and does not answer is left out: the same lines of the nodes, and the phase is not complete (exit 1)' {
+        Add-HVCluster -W $global:HVWorld -States @('0', '1', '0')
+        $global:HVWorld.Ports['azl-n3.corp.example:445'] = $false
+        Invoke-HVLinkRun | Should -Be 1
+        (Get-HVLineMatch '^WARN Node AZL-N2: Down: not checked$').Count | Should -Be 1
+        (Get-HVLineMatch '^WARN Node AZL-N3: TCP 445 does not answer from this host').Count | Should -Be 1
+        (Get-HVLineMatch '^PASS Node AZL-N1: ').Count | Should -Be 1
+        @($global:HVAdCalls) | Should -Be @('HV-NODE-01 +8 flag=True', 'AZL-N1 +4 flag=True', 'AZL-N3 +4 flag=True')
+        (Get-HVConsoleMatch '(?m)^AZL-N2 +0 of 4 name\(s\) +NO\s*$').Count | Should -Be 1
+        $proof = '^OK checked: constrained delegation is set both ways for 2 of 3 node\(s\); left out: AZL-N2 ' +
+            '\(a node that could not be asked gets nothing written\)$'
+        (Get-HVLineMatch $proof).Count | Should -Be 1
+        (Get-HVLineMatch '^WARN Phase 2 is not complete for AZL-N2: ').Count | Should -Be 1
     }
     It 'a node whose live migration is off is a FAIL line, and the phase still ends by the delegation: exit 0' {
         $global:HVWorld.Nodes['azl-n1.corp.example'].Host.VirtualMachineMigrationEnabled = $false

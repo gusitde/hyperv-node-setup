@@ -28,13 +28,16 @@ function Get-VMRows {
     if ($ComputerName) { $remote['ComputerName'] = $ComputerName }
     $has = Get-VMCmdletSet
     $rows = @()
-    foreach ($vm in @(Get-VM @remote -ErrorAction Stop | Sort-Object Name)) {
+    $vms = @(Get-VM @remote -ErrorAction Stop | Sort-Object Name)
+    foreach ($vm in $vms) {
         $parts = [ordered]@{ Vm = $vm; Side = $Side; Label = $Label }
         $parts.Net = Get-VMNetworkFacts -Vm $vm
         $parts.Disks = Get-VMDiskFacts -Vm $vm -Remote $remote
         $parts.Compat = Get-VMCompatFacts -Vm $vm
         $parts.Guard = Get-VMGuardFacts -Vm $vm -Has $has
         $rows += New-VMRow @parts
+        # A computer with many VMs takes minutes: a line every 25 VMs says that the reading goes on.
+        if ($rows.Count % 25 -eq 0 -and $rows.Count -lt $vms.Count) { Write-Line 'INFO' "${Label}: $($rows.Count) of $($vms.Count) VMs read ..." }
     }
     foreach ($row in $rows) { $row.memNeedGB = Get-VMMemoryNeedGB $row }
     return $rows

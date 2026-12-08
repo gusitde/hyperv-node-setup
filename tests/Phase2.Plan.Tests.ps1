@@ -174,22 +174,27 @@ Describe 'Notes on accounts that are trusted more widely than a move needs' {
         Set-HVCanAsk $false
     }
 
-    It 'Get-LinkTrustNote: a domain controller, an account trusted for any service, an ordinary account' {
-        Get-LinkTrustNote -Account 'AZL-N1' -Uac (4096 -bor 0x2000) | Should -Be ('AZL-N1 is a domain controller: its account is trusted for any ' +
-            'delegation by design. A Hyper-V host on a domain controller is not recommended.')
-        Get-LinkTrustNote -Account 'AZL-N2' -Uac (4096 -bor 0x80000) | Should -Be ('AZL-N2 is trusted for delegation to ANY service already ' +
+    It 'Get-LinkTrustNote knows only the account trusted for any service; a domain controller flag has its own stop' {
+        $unconstrained = ('AZL-N2 is trusted for delegation to ANY service already ' +
             '(unconstrained). The wizard leaves that as it is; a move does not need it: review it.')
+        Get-LinkTrustNote -Account 'AZL-N2' -Uac (4096 -bor 0x80000) | Should -Be $unconstrained
+        Get-LinkTrustNote -Account 'AZL-N1' -Uac (4096 -bor 0x2000) | Should -Be ''
         Get-LinkTrustNote -Account 'AZL-N3' -Uac 4096 | Should -Be ''
-        Get-LinkTrustNote -Account 'AZL-N3' -Uac (0x2000 -bor 0x80000) | Should -Match 'is a domain controller'
+        Get-LinkTrustNote -Account 'AZL-N2' -Uac (0x2000 -bor 0x80000) | Should -Be $unconstrained
     }
-    It 'the dry run warns of a domain controller account and of an account trusted for any service, and of no other' {
-        $global:HVWorld.AD['HV-NODE-01'].Uac = [int64](4096 -bor 0x2000)
+    It 'the dry run warns of an account trusted for any service, and of no other' {
         $global:HVWorld.AD['AZL-N2'].Uac = [int64](4096 -bor 0x80000)
         Invoke-HVLinkRun | Should -Be 0
-        (Get-HVLineMatch '^WARN HV-NODE-01 is a domain controller').Count | Should -Be 1
         (Get-HVLineMatch '^WARN AZL-N2 is trusted for delegation to ANY service already').Count | Should -Be 1
         (Get-HVLineMatch '^WARN AZL-N[13] ').Count | Should -Be 0
-        (Get-HVLineMatch 'is a domain controller|ANY service').Count | Should -Be 2
+        (Get-HVLineMatch 'is a domain controller|ANY service').Count | Should -Be 1
+    }
+    It 'a domain controller account on this host is no WARN note any more: the link is refused with exit code 1, nothing is written' {
+        $global:HVWorld.AD['HV-NODE-01'].Uac = [int64](4096 -bor 0x2000)
+        Invoke-HVLinkRun | Should -Be 1
+        (Get-HVLineMatch '^FAIL The link with AZL-OLD is not made: HV-NODE-01 is a domain controller\.').Count | Should -Be 1
+        (Get-HVLineMatch '^WARN .*(domain controller|ANY service)').Count | Should -Be 0
+        @($global:HVAdCalls).Count | Should -Be 0
     }
     It 'an ordinary link gets no trust note' {
         Invoke-HVLinkRun | Should -Be 0

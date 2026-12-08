@@ -68,7 +68,8 @@ Describe 'Phase 4: the same report, no server touched' {
     }
 
     Context 'the page and the desktop' {
-        BeforeEach { Invoke-HVTestScan | Should -Be 0 }
+        BeforeEach { $script:OldRoot = $env:SystemRoot; $env:SystemRoot = 'C:\Windows'; Invoke-HVTestScan | Should -Be 0 }
+        AfterEach { $env:SystemRoot = $script:OldRoot }
         It 'a template that is not there: step 4.4 fails, exit 3, a WARN says why' {
             Mock Get-ReportTemplatePath { Join-Path (Get-HVFolder) 'no-template.html' }
             Invoke-HVTestReport | Should -Be 3
@@ -77,14 +78,16 @@ Describe 'Phase 4: the same report, no server touched' {
             (Get-HVConsoleMatch '^  4\.4 +Report page +FAIL +\d\d:\d\d').Count | Should -Be 1
             (Get-HVLineMatch '^OK Phase 4 is complete').Count | Should -Be 0
         }
-        It 'a server with a desktop opens the page, one without does not' {
+        It 'a server with a desktop opens the page through explorer.exe with the page as a quoted argument, one without does not' {
             Mock Start-Process { Add-HVCall 'Start-Process' }
             $null = Invoke-HVTestReport
             Get-HVCallCount 'Start-Process' | Should -Be 0
             $global:HVDesktop = $true
             $null = Invoke-HVTestReport
             Get-HVCallCount 'Start-Process' | Should -Be 1
-            Should -Invoke Start-Process -ParameterFilter { $FilePath -eq $script:Page }
+            Should -Invoke Start-Process -Times 1 -Exactly -ParameterFilter {
+                $FilePath -eq 'C:\Windows\explorer.exe' -and $ArgumentList -eq ('"' + $script:Page + '"')
+            }
         }
         It 'a page that cannot be opened is not an error' {
             Mock Start-Process { throw 'no browser' }

@@ -16,6 +16,18 @@ Phase 3 shows no dry run and no "Go through the steps now?" question. Its steps 
 | 3.4 Transfer test | Optional. It writes test files and is asked on its own (below). |
 | 3.5 Save | Prints the VMs of this node and of the cluster, and saves the scan and the VM list. |
 
+**A node that is up but closed.** Before a node is read, the wizard tries TCP 5985 (Windows Remote Management) on it. When a node is up for the cluster but does not answer there, the wizard says so once and leaves the node out, without trying the reads that would each wait for their time-out:
+
+```
+FAIL  AZL-N2 could not be scanned (it does not answer on Windows Remote Management (TCP 5985)): its VMs are missing from the scan.
+```
+
+The other nodes are scanned and the scan is saved from what was read. The exit code is 1. Open TCP 5985 from this host to that node (or bring the node back), then choose phase 3 again.
+
+**The cluster is confirmed first.** Phase 3 reads the cluster through the same link as phase 2 (see the chapter on phase 2). The cluster is asked itself, over a connection that demands Kerberos, and it must be the cluster that was named. Every node that is up must say itself that it belongs to it. When that fails, the line "FAIL  The cluster: ..." gives the reason, step 3.2 fails, no VM of any node is read, the scan is not saved, and the exit code is 3. A node that the cluster does not show as Up and that says it has no failover cluster is only left out: its VMs are not scanned, and the others are.
+
+**How long it takes.** While a node is read, a line comes every 25 VMs: "AZL-N1: 25 of 120 VMs read ...". A scan of some hundred VMs takes minutes, because each VM is read by several calls one after the other. The wizard is not stuck while the lines come.
+
 ### The transfer test
 
 Step 3.4 is marked [WRITES TEST FILES]. It is asked like any step that changes something:

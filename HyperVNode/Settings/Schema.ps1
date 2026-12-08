@@ -19,7 +19,9 @@ $script:Settings = @(
         Why = 'The name the new volume shows in Windows.' }
     @{ Key = 'MigrationNetwork'; Type = 'cidr'; Default = ''; Required = $false
         Ask = 'Subnet for the live-migration traffic, e.g. 10.10.50.0/24 (Enter = any network)'
-        Why = 'With a subnet, a move uses only the network cards in it. With Enter, Hyper-V takes any network that reaches the other host.' }
+        Why = 'With a subnet, a move uses only the network cards in it. With Enter, Hyper-V takes any network that reaches the other host. ' +
+            'A move sends the memory and the disks of a VM as they are (not encrypted, unless SMB encryption is on): ' +
+            'name a network kept for it where you can.' }
     @{ Key = 'MaxMigrations'; Type = 'int'; Min = 1; Max = 16; Default = 2; Required = $true
         Ask = 'Live migrations at the same time'
         Why = 'How many VMs this host sends or receives at once. 2 is what Windows uses by itself.' }

@@ -9,20 +9,23 @@
   <section class="card screens" id="screens" aria-label="The screens of phase 2">
       <h3>Phase 2, as the console shows it</h3>
       <p class="note">An example with a made-up cluster AZL-OLD of three nodes and the host HV-NODE-01. The console lines are those of the wizard; {{+}}
-  the names are examples.</p>
+  the names are examples. {{+}}
+  Before the wizard looks at any node, it asks the cluster itself, over a connection that demands Kerberos, and checks that it is the cluster that {{+}}
+  was named. When it is, the console shows nothing for this; the screens at the end of this phase show what it says when it is not.</p>
       <div class="term"><div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="title">Phase 2 {{+}}
   chosen with 2 on the first page: what it does and why, its one question, the dry run</span></div>
 <pre><span class="t-sec">-- Phase 2 - Link with the cluster -------------------------------------------</span>
 <span class="t-dim">  Lets this host and the Azure Local cluster move VMs to each other (shared-nothing live migration).</span>
 <span class="t-dim">  It changes Active Directory: the computer accounts of this host and of every node get constrained delegation.</span>
 <span class="t-dim">  On this host it only refreshes the Kerberos tickets. No cluster node is changed.</span>
+<span class="t-dim">  After it, this host and the nodes trust each other fully: whoever controls one of them can act on the others as any user.</span>
 <span class="t-dim">  It needs a domain account that may set delegation (Domain Admins may).</span>
 
 <span class="t-hi">  Azure Local cluster to link this host with: its name, or the name of one of its nodes (Enter = none)</span>
 <span class="t-dim">  The name as Failover Cluster Manager shows it. The cluster is asked for its nodes; this answer changes nothing.</span>
   &gt;: AZL-OLD
 <span class="t-ok">  OK    Cluster AZL-OLD (azl-old.corp.example): 3 node(s): AZL-N1 (Up), AZL-N2 (Up), AZL-N3 (Up)</span>
-<span class="t-info">  INFO  Answers saved in C:\Tools\HyperV-Node-Setup\HyperV-Node.answers.json</span>
+<span class="t-info">  INFO  Answers saved in C:\Program Files\HyperV-Node-Setup\HyperV-Node.answers.json</span>
 
 <span class="t-sec">==== CLUSTER AZL-OLD =========================================================</span>
 
@@ -59,23 +62,15 @@ AZL-N3 Up    open     open    on, Kerberos   to set            to set           
             Sets "use any authentication protocol" on HV-NODE-01.
             Nothing is removed; nothing else on the account changes.
             Written on the domain controller dc01.corp.example, as CORP\hvadmin, through ADSI (no extra module is needed).
-            The names:
-              Microsoft Virtual System Migration Service/AZL-N1
-              Microsoft Virtual System Migration Service/azl-n1.corp.example
-              cifs/AZL-N1
-              cifs/azl-n1.corp.example
-              Microsoft Virtual System Migration Service/AZL-N2
-              Microsoft Virtual System Migration Service/azl-n2.corp.example
-              cifs/AZL-N2
-              cifs/azl-n2.corp.example
-              Microsoft Virtual System Migration Service/AZL-N3
-              Microsoft Virtual System Migration Service/azl-n3.corp.example
-              cifs/AZL-N3
-              cifs/azl-n3.corp.example
+            The names, each written as service/computer:
+              Microsoft Virtual System Migration Service: AZL-N1, azl-n1.corp.example, AZL-N2, azl-n2.corp.example
+                                                          AZL-N3, azl-n3.corp.example
+              cifs: AZL-N1, azl-n1.corp.example, AZL-N2, azl-n2.corp.example, AZL-N3, azl-n3.corp.example
       Why:  a move is started by an administrator, but HV-NODE-01 then talks to the node in that administrator's name.
-            Active Directory allows that only towards the services on this list.
-            What it allows: the system account of HV-NODE-01 may then act for any domain user that is not marked sensitive, also one
-            who is not signed in, towards these two services on those nodes, and towards nothing else. A live migration needs exactly this.
+            Active Directory allows that only towards the services on this list. A live migration needs exactly this.
+            What it allows in effect: whoever controls HV-NODE-01 (its system account) can then act on those nodes as any domain
+            user that is not marked sensitive, an administrator too, and also one who is not signed in. On the file service that is
+            full control of each of those nodes. Accounts marked sensitive, or in the group Protected Users, are not reached.
 <span class="t-sec">      Command: Set-ADComputer -Identity 'HV-NODE-01$' -Add @{ 'msDS-AllowedToDelegateTo' = &lt;the names&gt; }; {{+}}
   Set-ADAccountControl -Identity 'HV-NODE-01$' -TrustedToAuthForDelegation $true</span>
 
@@ -93,15 +88,13 @@ AZL-N3 Up    open     open    on, Kerberos   to set            to set           
             Sets "use any authentication protocol" on AZL-N1.
             Nothing is removed; nothing else on the account changes.
             Written on the domain controller dc01.corp.example, as CORP\hvadmin, through ADSI (no extra module is needed).
-            The names:
-              Microsoft Virtual System Migration Service/HV-NODE-01
-              Microsoft Virtual System Migration Service/hv-node-01.corp.example
-              cifs/HV-NODE-01
-              cifs/hv-node-01.corp.example
+            The names, each written as service/computer:
+              Microsoft Virtual System Migration Service: HV-NODE-01, hv-node-01.corp.example
+              cifs: HV-NODE-01, hv-node-01.corp.example
       Why:  the same in the other direction: in a move from the cluster to this host, AZL-N1 talks to this host
             in the administrator's name.
-            What it allows: the system account of AZL-N1 may then act for any domain user that is not marked sensitive towards
-            these two services on this host, and towards nothing else.
+            What it allows in effect: whoever controls AZL-N1 (its system account) can then act on this host as any domain
+            user that is not marked sensitive, an administrator too: on the file service that is full control of this host.
 <span class="t-sec">      Command: Set-ADComputer -Identity 'AZL-N1$' -Add @{ 'msDS-AllowedToDelegateTo' = &lt;the names&gt; }; Set-ADAccountControl {{+}}
   -Identity 'AZL-N1$' -TrustedToAuthForDelegation $true</span>
 
@@ -119,15 +112,13 @@ AZL-N3 Up    open     open    on, Kerberos   to set            to set           
             Sets "use any authentication protocol" on AZL-N2.
             Nothing is removed; nothing else on the account changes.
             Written on the domain controller dc01.corp.example, as CORP\hvadmin, through ADSI (no extra module is needed).
-            The names:
-              Microsoft Virtual System Migration Service/HV-NODE-01
-              Microsoft Virtual System Migration Service/hv-node-01.corp.example
-              cifs/HV-NODE-01
-              cifs/hv-node-01.corp.example
+            The names, each written as service/computer:
+              Microsoft Virtual System Migration Service: HV-NODE-01, hv-node-01.corp.example
+              cifs: HV-NODE-01, hv-node-01.corp.example
       Why:  the same in the other direction: in a move from the cluster to this host, AZL-N2 talks to this host
             in the administrator's name.
-            What it allows: the system account of AZL-N2 may then act for any domain user that is not marked sensitive towards
-            these two services on this host, and towards nothing else.
+            What it allows in effect: whoever controls AZL-N2 (its system account) can then act on this host as any domain
+            user that is not marked sensitive, an administrator too: on the file service that is full control of this host.
 <span class="t-sec">      Command: Set-ADComputer -Identity 'AZL-N2$' -Add @{ 'msDS-AllowedToDelegateTo' = &lt;the names&gt; }; Set-ADAccountControl {{+}}
   -Identity 'AZL-N2$' -TrustedToAuthForDelegation $true</span>
 
@@ -145,15 +136,13 @@ AZL-N3 Up    open     open    on, Kerberos   to set            to set           
             Sets "use any authentication protocol" on AZL-N3.
             Nothing is removed; nothing else on the account changes.
             Written on the domain controller dc01.corp.example, as CORP\hvadmin, through ADSI (no extra module is needed).
-            The names:
-              Microsoft Virtual System Migration Service/HV-NODE-01
-              Microsoft Virtual System Migration Service/hv-node-01.corp.example
-              cifs/HV-NODE-01
-              cifs/hv-node-01.corp.example
+            The names, each written as service/computer:
+              Microsoft Virtual System Migration Service: HV-NODE-01, hv-node-01.corp.example
+              cifs: HV-NODE-01, hv-node-01.corp.example
       Why:  the same in the other direction: in a move from the cluster to this host, AZL-N3 talks to this host
             in the administrator's name.
-            What it allows: the system account of AZL-N3 may then act for any domain user that is not marked sensitive towards
-            these two services on this host, and towards nothing else.
+            What it allows in effect: whoever controls AZL-N3 (its system account) can then act on this host as any domain
+            user that is not marked sensitive, an administrator too: on the file service that is full control of this host.
 <span class="t-sec">      Command: Set-ADComputer -Identity 'AZL-N3$' -Add @{ 'msDS-AllowedToDelegateTo' = &lt;the names&gt; }; Set-ADAccountControl {{+}}
   -Identity 'AZL-N3$' -TrustedToAuthForDelegation $true</span>
 

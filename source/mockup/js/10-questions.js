@@ -33,7 +33,8 @@
       check: 'Letters, digits, space, _ or -, at most 32.' },
     { n: 4, key: 'MigrationNetwork', group: 'Phase 1: live migration', title: 'Migration network', short: 'subnet',
       prompt: 'Subnet for the live-migration traffic, e.g. 10.10.50.0/24 (Enter = any network)', def: '', type: 'cidr',
-      why: 'With a subnet, a move uses only the network cards in it. With Enter, Hyper-V takes any network that reaches the other host.',
+      why: 'With a subnet, a move uses only the network cards in it. With Enter, Hyper-V takes any network that reaches the other host. ' +
+          'A move sends the memory and the disks of a VM as they are (not encrypted, unless SMB encryption is on): name a network kept for it where you can.',
       step: ['Phase 1, step 1.5 Host settings'],
       does: 'Live migrations go only over this network (Add-VMMigrationNetwork, any-network off). Empty: Hyper-V may use any network of the host, and ' +
           'check 11 shows a WARN.',
@@ -158,5 +159,5 @@
     { k: 'Disk1', id: 'raw:6D09466047E81C002E8B1B4C7A9E0F15', kind: 'disk', size: '1.92 TB', what: 'RAW disk: ERASED and set up whole (GPT, NTFS 64 ' +
         'KB)', now: '-', where: 'disk 1 DELL PERC H755 (1.92 TB, RAID)', disk: 'disk 1' },
     { k: 'keep E:', id: '', kind: 'asis', size: '1.20 TB', what: 'in use, keeps the letter E: (the DHCP database)', now: "E: 'Backup' NTFS, 850 GB " +
-        "free", where: 'disk 2 RAID5Disk (1.20 TB, Spaces)', label: 'Backup', disk: 'disk 2', letter: 'E' }];
+        "free", where: 'disk 2 ParityDisk (1.20 TB, Spaces)', label: 'Backup', disk: 'disk 2', letter: 'E' }];
   function place() { var k = A.AsIs || A.DataTarget; return STORE.filter(function (r) { return r.k === k; })[0]; }

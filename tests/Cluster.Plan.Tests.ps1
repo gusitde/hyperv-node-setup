@@ -28,6 +28,13 @@ Describe 'Get-ClusterNeeds: one need per node-side gap, each with a level' {
         $w[6] | Should -Be 'N-BAD does not run VMs of configuration version 12.0 (it runs 10.0)'
         @($w | Where-Object { $_ -match 'N-OK' }).Count | Should -Be 0
     }
+    It 'a node that is not up and is left out is not said to be linkable: its account line of the dry run says why nothing is written' {
+        $script:Link.Nodes[0] | Add-Member -NotePropertyName LeftOut -NotePropertyValue $true
+        $w = @((Get-ClusterNeeds -Cfg $script:Cfg -Link $script:Link) | ForEach-Object { $_.Long })
+        $w.Count | Should -Be 8
+        $w[0] | Should -Be 'N-DOWN is Down: it could not be checked'
+        @(Get-ClusterNeeds -Cfg $script:Cfg -Link $script:Link)[0].Short | Should -Be 'Down: not checked'
+    }
     It 'live migration switched off is the one need of level FAIL; every other need is a WARN' {
         $n = @(Get-ClusterNeeds -Cfg $script:Cfg -Link $script:Link)
         @($n | Where-Object { $_.Level -eq 'FAIL' }).Count | Should -Be 1

@@ -15,13 +15,14 @@ function Get-PortKey {
     return [string][char](96 + $Number - 9)
 }
 
-# Writes the list with a box per line (marked or not) and the line that says what the keys do.
+# Writes the list with a box per line (marked or not) and the line that says what the keys do. A
+# line holds names that Windows gave (a disk, a port): it is shown cleaned (ConvertTo-ShownText).
 function Write-MarkList {
     param([string[]]$Lines, [string[]]$Keys, $Marked, [int]$Max)
     for ($i = 0; $i -lt $Lines.Count; $i++) {
         $box = '[ ]'
         if ($Marked -contains $i) { $box = '[x]' }
-        Write-Host ('  {0} {1}  {2}' -f $box, $Keys[$i], $Lines[$i])
+        Write-Host ('  {0} {1}  {2}' -f $box, $Keys[$i], (ConvertTo-ShownText "$($Lines[$i])"))
     }
     Write-Host "  Press a line's key to mark or unmark it (at most $Max), Enter to take the marked lines, Esc to cancel."
 }

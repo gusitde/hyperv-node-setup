@@ -1,0 +1,58 @@
+
+  ░░░▒▒▒▓▓▓███
+ HYPER-V NODE SETUP 
+███▓▓▓▒▒▒░░░
+  Dell host to Hyper-V node, linked with Azure Local  
+V 2.0.1
+  set up ─ link ─ scan ─ report ─ move
+  Every run is logged next to the script  -  Ctrl+C exits at any time
+  ──────────────────────────────────────────────────────────────────────
+
+  This walks you through one phase at a time. Nothing is changed without
+  showing you first and asking.
+
+==== SERVER ==================================================================
+  OK    PowerShell modules present: Storage, NetAdapter, NetTCPIP, DnsClient, NetSecurity, NetConnection, CimCmdlets, ServerManager (PowerShell 5.1.20348.2849)
+  INFO  Dell Inc. PowerEdge R740   Service Tag: ABC1234   Host: HV-NODE-01
+  INFO  Windows Server 2022 Datacenter (build 20348)
+  INFO  Storage controller: PERC H740P
+  OK    Member of the domain corp.example
+  INFO  This session cannot ask: the first page is left out, and phase 1 shows its dry run. -Phase 1 to 4 names another phase.
+
+-- Phase 1 - Set up this node ------------------------------------------------
+  Turns this server into a Hyper-V node with one test VM: the ports, the place for the VMs, the firewall,
+  the Hyper-V role, the host settings, the virtual switch, the ISO and the VM. It changes this server only.
+
+==== PORTS ===================================================================
+
+# New name Now        Status Speed   VLAN IPv4         Where     Card
+- -------- ---        ------ -----   ---- ----         -----     ----
+1 Port1    Ethernet 1 Up     25 Gbps -    10.10.50.5   PCI 1:0:0 Intel E810-XXV #1
+2 Port2    Ethernet 2 Up     25 Gbps -    192.168.1.10 PCI 1:0:1 Intel E810-XXV #2
+
+==== STORAGE =================================================================
+
+Key   Size    What happens                                        Now Where
+---   ----    ------------                                        --- -----
+Disk1 7.00 TB RAW disk: ERASED and set up whole (GPT, NTFS 64 KB) -   disk 1 DELL VD1 (7.00 TB, RAID)
+
+==== DISKS ===================================================================
+  INFO  The settings name no place (DataTarget): the empty disk marked USE is taken by itself. CHOOSE: only when DiskNumber names it. SKIP: never used.
+
+Number Do   Size    Bus  Style Name     Reason
+------ --   ----    ---  ----- ----     ------
+     0 SKIP 480 GB  RAID GPT   DELL VD0 boot disk; system disk; holds C:
+     1 USE  7.00 TB RAID RAW   DELL VD1
+
+-- Dry run first: nothing is changed -----------------------------------------
+  INFO  Settings from: defaults and command line (this session cannot ask)
+  TODO  1.1 Ports: rename 'Ethernet 1' -> Port1, 'Ethernet 2' -> Port2
+  TODO  1.2 Storage: ERASE disk 1 (DELL VD1, 7.00 TB) -> GPT, NTFS 64 KB, V: 'HyperV-Data'
+  TODO  1.3 Firewall: add HVNode-LiveMigration-TCP-6600, HVNode-SMB-TCP-445
+  TODO  1.4 Hyper-V: install the role with its tools (Windows must restart; then phase 1 is chosen again)
+  INFO  1.5 to 1.8 Host settings, switch, ISO and VM: after Hyper-V runs (phase 1 is chosen again then). Their settings are checked now:
+  INFO  1.6 Switch: 'ExtSwitch' on Port1 (Intel E810-XXV #1, 10.10.50.5); then the host's address and gateway must answer
+  TODO  1.7 ISO: copy C:\HyperV-Node-Setup\WS2022.iso to V:\ISO
+  TODO  1.8 VM: VM01, Gen 2, version 10.0, 4 vCPU, 8 GB, 127 GB disk on V:, processor compatibility on, Secure Boot (Windows), no VLAN
+
+  INFO  DRY RUN: nothing was changed. This session cannot ask: to make the changes, start Setup-HyperVNode.ps1 at the console of the server and choose phase 1.

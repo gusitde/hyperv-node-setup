@@ -56,8 +56,84 @@ function global:New-HVAdAccount {
     return @{ Found = $true; Error = ''; Name = $Name; Dns = $Dns; Dn = "CN=$Name,OU=Servers,DC=corp,DC=example"; Uac = [int64]4096; Targets = @() }
 }
 
-# The cluster AZL-OLD with three nodes in the domain corp.example, their computer accounts, and this host HV-NODE-01.
-# States: the state of each node, 0 = Up, 1 = Down, 2 = Paused, 3 = Joining.
+# What one node answers when it is asked itself which cluster it is a node of (phase 2 asks every node; the answer is
+# given by Get-HVNodeOwnCluster in Mocks.System.ps1). Without this every node confirms: it names the cluster of the world.
+#   -Cluster 'X'   it names the cluster X ('' = its answer names no cluster)
+#   -NoCluster     it has no failover cluster: the question fails with the error number of a namespace that is not there
+#   -Refuses       the question fails: access is refused (its error number), or with the text of -Message and no number
+#   -Confirms      back to the default
+# A node that does not answer at all is a closed port: $W.Ports['azl-n2.corp.example:5985'] = $false.
+function global:Set-HVNodeSays {
+    param($W, [string]$Node, [string]$Cluster = '', [switch]$NoCluster, [switch]$Refuses, [string]$Message = '', [switch]$Confirms)
+    $entry = $W.Nodes["$($Node.ToLower()).corp.example"]
+    $cim = 'Microsoft.Management.Infrastructure.CimCmdlets.GetCimInstanceCommand'
+    $entry.Says = $Cluster
+    if ($NoCluster) { $entry.Says = New-HVCimError -Message 'Ungueltiger Namespace' -ErrorId "HRESULT 0x8004100e,$cim" }
+    if ($Refuses) { $entry.Says = New-HVCimError -Message 'Zugriff verweigert' -ErrorId "HRESULT 0x80070005,$cim" }
+    if ($Refuses -and $Message) { $entry.Says = New-HVCimError -Message $Message -ErrorId $cim }
+    if ($Confirms) { $entry.Remove('Says') }
+}
+
+# The error of a session that demands Kerberos and cannot be made, as WinRM words it, with the number 0x80090322 (the computer
+# that answers does not own the name). $First is its first line, the part that phase 2 shows.
+function global:New-HVKerberosError {
+    param([string]$First = '', [string]$ErrorId = 'HRESULT 0x8033809d,Microsoft.Management.Infrastructure.CimCmdlets.NewCimSessionCommand')
+    if (-not $First) {
+        $First = 'WinRM cannot process the request. The following error with errorcode 0x80090322 occurred while using Kerberos ' +
+            'authentication: An unknown security error occurred.'
+    }
+    $more = ' Possible causes are:', '  -The user name or password specified are invalid.',
+        '  -The Service Principal Name (SPN) for the remote computer name and port does not exist.'
+    return (New-HVCimError -Message ((@($First) + $more) -join "`r`n") -ErrorId $ErrorId)
+}
+
+# Makes one node a node that phase 2 cannot ask, in one of the ways that happens: Port (it does not answer on TCP 5985),
+# Down (the cluster shows it as Down, and it does not answer), Refused (access is refused), TimeOut (the question fails for
+# another reason), Empty (its answer names no cluster), NoName (its account carries no full name in Active Directory),
+# Kerberos (no session that demands Kerberos can be made to it: world key NoKerberos of the node holds the error that
+# New-CimSession then fails with; a session that signs in another way is still made, and the node answers as before),
+# DownNo (the cluster shows it as Down, it answers, and it has no failover cluster: a server being built again; its "no" is
+# then taken as "could not be asked").
+function global:Set-HVNodeUnasked {
+    param($W, [string]$Node, [string]$Kind)
+    $full = "$($Node.ToLower()).corp.example"
+    if ($Kind -in @('Down', 'DownNo')) {
+        @($W.Cluster.Nodes | Where-Object { $_.Name -eq $Node })[0].State = 1
+        @($W.ClusterResult.Nodes | Where-Object { $_.Name -eq $Node })[0].State = 'Down'
+    }
+    switch ($Kind) {
+        'Port' { $W.Ports["$full`:5985"] = $false }
+        'Down' { $W.Ports["$full`:5985"] = $false }
+        'DownNo' { $W.Ports.Remove("$full`:5985"); Set-HVNodeSays -W $W -Node $Node -NoCluster }
+        'Refused' { Set-HVNodeSays -W $W -Node $Node -Refuses }
+        'TimeOut' { Set-HVNodeSays -W $W -Node $Node -Refuses -Message 'The WinRM client cannot complete the operation within the time specified.' }
+        'Empty' { Set-HVNodeSays -W $W -Node $Node -Cluster '' }
+        'NoName' { $W.AD[$Node].Dns = '' }
+        'Kerberos' { $W.Nodes[$full].NoKerberos = New-HVKerberosError }
+        default { throw "Set-HVNodeUnasked: there is no kind '$Kind'" }
+    }
+}
+
+# What a cluster answers itself when it is asked over a session to the full name of its own computer account (phase 2 asks
+# it there before any node; Get-HVClusterSelf in Mocks.System.ps1 gives the answer). Without this, the computer of that name
+# answers as any computer that is no node: with the world's cluster ($W.Cluster), as under the name that was given.
+#   -Fqdn        the full name of the cluster's account (azl-old.corp.example when not given)
+#   -Name        the name it gives itself, with -Nodes: its nodes, @(@{ Name; State }) with State 0 = Up, 1 = Down, 2 = Paused
+#   -NoKerberos  no session that demands Kerberos can be made to it: New-CimSession fails with this error
+#   -Throws      the read over the session fails with this error
+function global:Set-HVClusterSelf {
+    param($W, [string]$Fqdn = 'azl-old.corp.example', [string]$Name, [object[]]$Nodes = @(), $NoKerberos = $null, $Throws = $null)
+    $entry = @{ NoKerberos = $NoKerberos; Throws = $Throws }
+    if ($PSBoundParameters.ContainsKey('Name')) { $entry.Name = $Name; $entry.Nodes = @($Nodes) }
+    if (-not $W.Clusters) { $W.Clusters = @{} }
+    $W.Clusters[$Fqdn.ToLower()] = $entry
+}
+
+# The cluster AZL-OLD with three nodes in the domain corp.example, their computer accounts, the cluster's own account (its
+# full name azl-old.corp.example), and this host HV-NODE-01.
+# States: the state of each node, 0 = Up, 1 = Down, 2 = Paused, 3 = Joining. A node that the cluster shows as Down does not
+# answer on Windows Remote Management (TCP 5985 is closed for it), as a server that is switched off: phase 2 cannot ask it.
+# Every other node answers and confirms that it is a node of AZL-OLD. The cluster asked itself answers as under its name.
 function global:Add-HVCluster {
     param($W, [string[]]$States = @('0', '0', '0'))
     $env:COMPUTERNAME = 'HV-NODE-01'
@@ -72,8 +148,12 @@ function global:Add-HVCluster {
         $rows += [pscustomobject]@{ Name = $n; Fqdn = $f; State = $words["$($States[$i])"] }
         $W.AD[$n] = New-HVAdAccount -Name $n -Dns $f
         $W.Nodes[$f] = New-HVClusterNode
+        $W.Ports.Remove("$f`:5985")
+        if ([int]$States[$i] -eq 1) { $W.Ports["$f`:5985"] = $false }
     }
     $W.AD['HV-NODE-01'] = New-HVAdAccount -Name 'HV-NODE-01' -Dns "hv-node-01.$dom"
+    $W.AD['AZL-OLD'] = New-HVAdAccount -Name 'AZL-OLD' -Dns "azl-old.$dom"
+    $W.Clusters = @{}
     $W.ClusterResult = @{ Error = ''; Name = 'AZL-OLD'; Fqdn = "azl-old.$dom"; Domain = $dom; AdDomain = $dom; Nodes = $rows }
     $W.Account = 'CORP\hvadmin'
     $W.CsvVolumes = @([pscustomobject]@{ Name = 'C:\ClusterStorage\Vol1\'; Label = 'Vol1'; Capacity = 9000GB; FreeSpace = 2600GB })
@@ -99,7 +179,8 @@ function global:Set-HVScanFacts {
         MemoryMinimum = [int64]8GB; MemoryMaximum = [int64]8GB; IsClustered = $false; ReplicationState = 'Disabled'; ParentSnapshotId = $null
         ParentCheckpointId = $null; VMId = [guid]::NewGuid(); CPUUsage = 0 }
     foreach ($kv in $extra.GetEnumerator()) { $W.VM | Add-Member -NotePropertyName $kv.Key -NotePropertyValue $kv.Value -Force }
-    $W.Volumes['V'] | Add-Member -NotePropertyName SizeRemaining -NotePropertyValue ([int64]6800GB) -Force
+    # Free space: the 7 TB volume (6,519 GB as Windows counts) less the 11 GB that the disk of VM01 holds.
+    $W.Volumes['V'] | Add-Member -NotePropertyName SizeRemaining -NotePropertyValue ([int64]6508GB) -Force
     $W.Vhds['V:\Hyper-V\VM01\Virtual Hard Disks\VM01.vhdx'] = [pscustomobject]@{ Size = [int64]127GB; FileSize = [int64]11GB }
     $W.Cpus = 64; $W.Ram = [int64]512GB
 }

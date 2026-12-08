@@ -11,31 +11,36 @@ The wizard has no undo command. This chapter says how to take each phase back by
 
 The undo must take back exactly what the wizard wrote, and nothing else. A name that was in the list before the wizard stays. "Any authentication protocol" goes off again only on the accounts where the wizard switched it on. The wizard keeps what it wrote in `HyperV-Node.delegation-record.json` next to the script, so use that file.
 
-A domain administrator does this, in PowerShell with the ActiveDirectory module (a domain controller has it). Start in the folder of the script, or give the full path of the record.
+A domain administrator does this, in PowerShell with the ActiveDirectory module (a domain controller has it). Start in the folder of the script, or give the full path of the record. Do not paste command lines from anywhere else: the commands below take every value from the record.
 
-1. Print the undo commands from the record. This prints and changes nothing:
+1. Say what the undo would do. The record is read as data: the commands are called with its values, and `-WhatIf` makes each one only say what it would do. This changes nothing. The script checks each entry first: the account must be a computer name (letters, digits, hyphen and underscore, at most 15 characters), and each name must be the file service (cifs) or the Microsoft Virtual System Migration Service of a computer. An entry that does not fit is shown as a warning and skipped, with nothing removed for it:
 
 ```powershell
+$w = @{ WhatIf = $true }
 $record = Get-Content .\HyperV-Node.delegation-record.json -Raw | ConvertFrom-Json
+$nameOk = '^(cifs|Microsoft Virtual System Migration Service)/[A-Za-z0-9][A-Za-z0-9._-]*$'
 foreach ($e in @($record)) {
-    $names = (@($e.added) | ForEach-Object { "'$_'" }) -join ', '
-    if (@($e.added).Count -gt 0) {
-        "Set-ADComputer -Identity '$($e.account)`$' -Remove @{ 'msDS-AllowedToDelegateTo' = $names }"
+    $names = @($e.added)
+    $bad = @($names | Where-Object { "$_" -cnotmatch $nameOk })
+    if ("$($e.account)" -notmatch '^[A-Za-z0-9][A-Za-z0-9_-]{0,14}$' -or $bad.Count -gt 0) {
+        Write-Warning "Skipped, does not fit: account '$($e.account)', names '$($names -join ', ')'"
+        continue
+    }
+    $account = "$($e.account)`$"
+    if ($names.Count -gt 0) {
+        Set-ADComputer -Identity $account -Remove @{ 'msDS-AllowedToDelegateTo' = $names } @w
     }
     if ($e.flagSet) {
-        "Set-ADAccountControl -Identity '$($e.account)`$' -TrustedToAuthForDelegation `$false"
+        Set-ADAccountControl -Identity $account -TrustedToAuthForDelegation $false @w
     }
 }
 ```
 
-2. Read the lines. There is one `Set-ADComputer` line for every account the wizard wrote to, with exactly the names it added. For example:
+2. Read what it says. There is one `Set-ADComputer` call for every account the wizard wrote to, and it takes away only the names that the record holds for that account. A `Set-ADAccountControl` call appears only for an account where the record says `flagSet` is true. Check the accounts and the names against the log of phase 2 ("written to <account>"). If something is not as you expect, stop here.
 
-```powershell
-Set-ADComputer -Identity 'AZL-N1$' -Remove @{ 'msDS-AllowedToDelegateTo' = 'Microsoft Virtual System Migration Service/HV-NODE-01', 'Microsoft Virtual System Migration Service/hv-node-01.corp.example', 'cifs/HV-NODE-01', 'cifs/hv-node-01.corp.example' }
-Set-ADAccountControl -Identity 'AZL-N1$' -TrustedToAuthForDelegation $false
-```
+3. Read the warnings too: a skipped entry is not undone. When one is skipped, look at the record and at the log before you go on. Run it for real: the same script with the first line changed to `$w = @{}`. Then `@w` adds nothing, and the commands act.
 
-3. Run the lines. The `Set-ADAccountControl` line appears only for an account where the record says `flagSet` is true: the wizard switched "any authentication protocol" on there, so it was off before. Switch it off again on that account **even when the account is still trusted for other services**. Those services were "Kerberos only" before the wizard (the dry run said "changes from 'Kerberos only' to 'any authentication protocol'" for such an account). After this line they are "Kerberos only" again. An account whose record says `flagSet` false had the setting before the wizard: it stays on. One caution: on the account of a cluster node the setting is shared by every host that is linked with that node. If another Hyper-V host was linked with the same cluster after this one, leave the setting on: the moves to that host need it. The record holds what each write really changed, read at the moment of the write: a name that was there already, or a setting that was on already, is not in it.
+   The `Set-ADAccountControl` call runs only for an account where the record says `flagSet` is true: the wizard switched "any authentication protocol" on there, so it was off before. Switch it off again on that account **even when the account is still trusted for other services**. Those services were "Kerberos only" before the wizard (the dry run said "changes from 'Kerberos only' to 'any authentication protocol'" for such an account). After this line they are "Kerberos only" again. An account whose record says `flagSet` false had the setting before the wizard: it stays on. One caution: on the account of a cluster node the setting is shared by every host that is linked with that node. If another Hyper-V host was linked with the same cluster after this one, leave the setting on: the moves to that host need it. The record holds what each write really changed, read at the moment of the write: a name that was there already, or a setting that was on already, is not in it.
 4. Check one account:
 
 ```powershell
@@ -50,7 +55,7 @@ klist.exe -li 0x3e7 purge
 
 If the record file is not there (it could not be saved, or the wizard shows a WARN about it), use the log of the run: the account steps print the names they add and "written to <account>", and the dry run names every account that changes from "Kerberos only". If a domain administrator made the changes from `HyperV-Node.delegation-commands.txt`, use that file: take each `Set-ADComputer ... -Add` line and run it with `-Remove`, and each `Set-ADAccountControl ... $true` line with `$false`.
 
-An account that was already right when phase 2 ran has no entry in the record and needs no undo.
+An account that was already right when phase 2 ran has no entry in the record and needs no undo. The same holds for a node that was left out: nothing was written for it.
 
 ### Phase 1: this server (last step first)
 
@@ -61,7 +66,7 @@ Stop-VM -Name VM01 -TurnOff
 Remove-VM -Name VM01 -Force
 ```
 
-2. **The ISO copy (1.7).** Delete the copy in `V:\ISO`, but only if the log says "Copying the ISO ... to V:\ISO\...". An ISO that was already there (for example in D:\ISO before D: became V:) was used where it was, and is your original.
+2. **The ISO copy (1.7).** Delete the copy in `V:\ISO`, but only if the log says "Copying the ISO ... to V:\ISO\...". When the log says "A file named ... is there already: its content is compared with the ISO", the file was there before and is not yours to delete. An ISO that was already there (for example in D:\ISO before D: became V:) was used where it was, and is your original.
 3. **The switch (1.6).** Run this from the iDRAC virtual console: the network on its ports drops, and the address of the host may go with it. First note the VLAN of the host's card, then remove the switch:
 
 ```powershell
@@ -75,18 +80,27 @@ Remove-VMSwitch -Name '<SwitchName>' -Force
 Set-NetAdapterAdvancedProperty -Name Port1 -RegistryKeyword VlanID -RegistryValue <VLAN>
 ```
 
-   Check the addresses of the host with `ipconfig`. If one is gone (a second address of a team was on its own host card), set it again on its port.
-4. **The host settings (1.5).** The wizard changed Hyper-V's default folders, live migration, the sign-in method, the transport, the number of live migrations and the migration network. It does not keep the values it replaced. `Set-VMHost` shows the present values and sets them again.
-5. **The firewall rules (1.3):**
+   Check the addresses of the host with `ipconfig`. If one is gone (a second address of a team was on its own host card), set it again on its port. The old addresses and VLANs of the ports are in the PORTS table at the top of the log of the run that made the switch.
+4. **The host settings (1.5).** The wizard changed Hyper-V's default folders, live migration, the sign-in method, the transport, the number of live migrations and the migration network. Do this before the role is removed, while Hyper-V still runs. The old values are in the log of the run that did the step, in the line "Before this step: ..." (the line before "Host settings done"). Put them back with `Set-VMHost`, and take away a migration network that the line does not list with `Remove-VMMigrationNetwork`. For example, when the line says "live migration off ... on any network ... migration networks: none":
+
+```powershell
+Set-VMHost -VirtualMachinePath '<default VM folder>' -VirtualHardDiskPath '<default disk folder>' -VirtualMachineMigrationAuthenticationType <sign-in> -VirtualMachineMigrationPerformanceOption <transport> -MaximumVirtualMachineMigrations <n> -UseAnyNetworkForMigration $true
+Remove-VMMigrationNetwork -Subnet <the subnet the wizard added>
+Disable-VMMigration
+```
+
+   Without that log, `Get-VMHost` shows the present values only: the wizard did not keep the old ones anywhere else.
+
+5. **The Hyper-V role (1.4)** (Windows restarts; do the steps that follow after the restart):
+
+```powershell
+Uninstall-WindowsFeature -Name Hyper-V -IncludeManagementTools -Restart
+```
+
+6. **The firewall rules (1.3):**
 
 ```powershell
 Remove-NetFirewallRule -Name HVNode-LiveMigration-TCP-6600, HVNode-SMB-TCP-445
-```
-
-6. **The Hyper-V role (1.4)** (Windows restarts):
-
-```powershell
-Uninstall-WindowsFeature -Name Hyper-V -Restart
 ```
 
 7. **The data volume (1.2).** The wizard never deletes a volume.

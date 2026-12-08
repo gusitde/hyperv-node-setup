@@ -20,7 +20,7 @@ $script:RequiredCommands = [ordered]@{
     'DnsClient'     = @('Get-DnsClientServerAddress', 'Set-DnsClientServerAddress')
     'NetSecurity'   = @('Get-NetFirewallRule', 'New-NetFirewallRule', 'Enable-NetFirewallRule', 'Get-NetFirewallPortFilter', 'Get-NetFirewallProfile')
     'NetConnection' = @('Get-NetConnectionProfile')
-    'CimCmdlets'    = @('Get-CimInstance')
+    'CimCmdlets'    = @('Get-CimInstance', 'New-CimSession', 'Remove-CimSession')
     'ServerManager' = @('Get-WindowsFeature', 'Install-WindowsFeature')
 }
 $script:MaxSwitchPorts = 2

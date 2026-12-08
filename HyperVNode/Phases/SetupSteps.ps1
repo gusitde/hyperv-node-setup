@@ -66,8 +66,9 @@ function New-SetupStepStorage {
 function New-SetupStepFirewall {
     param($State)
     $rules = @($State.FwMissing | ForEach-Object { "  $($_.Name)  (TCP $($_.Port))" })
+    $any = 'The rules allow their ports from any address in the Domain and Private profiles: the wizard does not know your networks.'
     $step = @{ Id = '1.3'; Name = 'Firewall'; Needed = ($rules.Count -gt 0); Changes = 'server'
-        What = @('adds or turns on the inbound rule(s) of this wizard, for the Domain and Private profiles:') + $rules
+        What = @('adds or turns on the inbound rule(s) of this wizard, for the Domain and Private profiles:') + $rules + @($any)
         Why = 'a move into this host connects to it on TCP 6600 (live migration) and TCP 445 (SMB, for the disks).'
         Command = 'New-NetFirewallRule -Direction Inbound -Protocol TCP -Action Allow (Enable-NetFirewallRule for a rule that exists)' }
     $step.Action = { param($c) Add-FirewallRules -Rules $c.FwMissing; Write-Line 'OK' '1.3 Firewall done' }

@@ -55,7 +55,7 @@ function Write-StepText {
     foreach ($line in @($Lines)) {
         $lead = '            '
         if ($first) { $lead = "      $Label " }
-        Write-Host ($lead + $line)
+        Write-Host ($lead + (ConvertTo-ShownText "$line"))
         $first = $false
     }
 }
@@ -67,9 +67,9 @@ function Write-StepHead {
     if ($script:ChangeMarks.ContainsKey("$($Step.Changes)")) { $text += "  [$($script:ChangeMarks["$($Step.Changes)"])]" }
     foreach ($mark in @($Step.Marks)) { $text += "  [$mark]" }
     Write-Host ''
-    Write-Host $text -ForegroundColor White
+    Write-Host (ConvertTo-ShownText $text) -ForegroundColor White
     Write-FlowStrip -Done ($Number - 1) -Total $Total
     Write-StepText -Label 'What:' -Lines $Step.What
     Write-StepText -Label 'Why: ' -Lines $Step.Why
-    if ($Step.Command) { Write-Host ('      Command: ' + $Step.Command) -ForegroundColor DarkCyan }
+    if ($Step.Command) { Write-Host ('      Command: ' + (ConvertTo-ShownText "$($Step.Command)")) -ForegroundColor DarkCyan }
 }

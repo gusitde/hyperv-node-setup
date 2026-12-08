@@ -1,0 +1,46 @@
+
+  ░░░▒▒▒▓▓▓███
+ HYPER-V NODE SETUP 
+███▓▓▓▒▒▒░░░
+  Dell host to Hyper-V node, linked with Azure Local  
+V 2.0.1
+  set up ─ link ─ scan ─ report ─ move
+  Every run is logged next to the script  -  Ctrl+C exits at any time
+  ──────────────────────────────────────────────────────────────────────
+
+  This walks you through one phase at a time. Nothing is changed without
+  showing you first and asking.
+
+==== SERVER ==================================================================
+  OK    PowerShell modules present: Storage, NetAdapter, NetTCPIP, DnsClient, NetSecurity, NetConnection, CimCmdlets, ServerManager (PowerShell 5.1.20348.2849)
+  INFO  Dell Inc. PowerEdge R740   Service Tag: ABC1234   Host: HV-NODE-01
+  INFO  Windows Server 2022 Datacenter (build 20348)
+  INFO  Storage controller: PERC H740P
+  OK    Member of the domain corp.example
+
+-- Phase 2 - Link with the cluster -------------------------------------------
+  Lets this host and the Azure Local cluster move VMs to each other (shared-nothing live migration).
+  It changes Active Directory: the computer accounts of this host and of every node get constrained delegation.
+  On this host it only refreshes the Kerberos tickets. No cluster node is changed.
+  After it, this host and the nodes trust each other fully: whoever controls one of them can act on the others as any user.
+  It needs a domain account that may set delegation (Domain Admins may).
+  OK    Cluster AZL-OLD (azl-old.corp.example): 3 node(s): AZL-N1 (Up), AZL-N2 (Up), AZL-N3 (Up)
+
+==== CLUSTER AZL-OLD =========================================================
+
+Node   State TCP 6600 TCP 445 Live migration This host to node Node to this host System
+----   ----- -------- ------- -------------- ----------------- ----------------- ------
+AZL-N1 Up    open     open    on, Kerberos   to set            to set            Microsoft Azure Stack HCI (25398)
+AZL-N2 Up    open     open    on, Kerberos   to set            to set            Microsoft Azure Stack HCI (25398)
+AZL-N3 Up    open     open    on, Kerberos   to set            to set            Microsoft Azure Stack HCI (25398)
+
+-- Dry run first: nothing is changed -----------------------------------------
+  OK    2.1 Find: AZL-OLD (azl-old.corp.example) answers; 3 node(s) mapped: AZL-N1, AZL-N2, AZL-N3
+  OK    2.2 Nodes: every node is up and ready on its side
+  TODO  2.3 Account HV-NODE-01: gets constrained delegation to AZL-N1, AZL-N2, AZL-N3 (cifs and Microsoft Virtual System Migration Service), with 'any authentication protocol'
+  TODO  2.4a Account AZL-N1: gets constrained delegation to HV-NODE-01 (cifs and Microsoft Virtual System Migration Service), with 'any authentication protocol'
+  TODO  2.4b Account AZL-N2: gets constrained delegation to HV-NODE-01 (cifs and Microsoft Virtual System Migration Service), with 'any authentication protocol'
+  TODO  2.4c Account AZL-N3: gets constrained delegation to HV-NODE-01 (cifs and Microsoft Virtual System Migration Service), with 'any authentication protocol'
+  TODO  2.5 Tickets: this host's Kerberos tickets are refreshed, so the setting in Active Directory is used at once
+  INFO  2.6 Verify: every account is read back from Active Directory, and every node is checked
+  INFO  DRY RUN: nothing was changed. This session cannot ask: to make the changes, start Setup-HyperVNode.ps1 at the console of the server and choose phase 2.

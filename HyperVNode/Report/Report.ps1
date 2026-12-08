@@ -25,8 +25,11 @@ function New-ReportClusterData {
 function New-ReportData {
     param($Meta, $HostSide, $Scan, $Path, $Incoming, $Policy)
     $fit = Get-FitSummary -HostCap $HostSide.Cap -Volume $HostSide.Volume -HostVMs $HostSide.Rows -Incoming $Incoming -Policy $Policy
+    # The page says "Scanned ... by Setup-HyperVNode <version>": that is the version that made the scan, as the scan names it.
+    $scannedBy = "$($Meta.script)"
+    if (-not $scannedBy) { $scannedBy = $script:ScriptVersion }
     $data = [ordered]@{
-        meta = [ordered]@{ script = $script:ScriptVersion; scannedAt = "$($Meta.scannedAt)"; account = "$($Meta.account)"
+        meta = [ordered]@{ script = $scannedBy; scannedAt = "$($Meta.scannedAt)"; account = "$($Meta.account)"
             accountBlock = "$($Meta.accountBlock)" }
         policy = [ordered]@{
             comfortPercent = $Policy.ComfortPercent; cpuRatio = $Policy.CpuRatio; hostReserveGB = $Policy.HostReserveGB

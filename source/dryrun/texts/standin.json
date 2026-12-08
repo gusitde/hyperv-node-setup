@@ -1,0 +1,39 @@
+[
+  {
+    "run": "run2.txt",
+    "section": "SERVER",
+    "title": "The server",
+    "note": "What the wizard reads about the server at the start of every run."
+  },
+  {
+    "run": "run1.txt",
+    "section": "PORTS",
+    "title": "The network ports",
+    "note": "In run 1 the ports still carry the names Windows gave them (the column Now). Step 1.1 gives them the short names in the column New."
+  },
+  {
+    "run": "run1.txt",
+    "section": "DISKS",
+    "title": "The disks",
+    "note": "The empty disk (RAW) is the one the wizard offers for the VMs. The boot disk is never touched."
+  },
+  {
+    "run": "run5.txt",
+    "section": "CLUSTER AZL-OLD",
+    "title": "The cluster",
+    "note": "The cluster that this server is linked with, as the wizard reads its nodes."
+  },
+  {
+    "run": "run7.txt",
+    "section": "VMS ON THE CLUSTER AZL-OLD",
+    "stop": "  OK ",
+    "title": "The VMs on the cluster",
+    "note": "The VMs that phase 3 reads from the three nodes."
+  },
+  {
+    "run": "run7.txt",
+    "section": "VMS ON THIS HOST (HV-NODE-01)",
+    "title": "The test VM on this server",
+    "note": "The test VM that phase 1 built."
+  }
+]

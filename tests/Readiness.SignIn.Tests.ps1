@@ -157,3 +157,44 @@ Describe 'Get-ReadinessReport: the node rows' {
         $rows[14].Detail | Should -Be 'its settings could not be read (Access is denied)'
     }
 }
+
+Describe 'Get-ReadinessReport: every node of the link was asked itself' {
+    BeforeEach {
+        Reset-HV -Kind 'ended'
+        Install-HVMocks
+        Install-HVMocksExtraCluster
+        Add-HVCluster -W $global:HVWorld
+        Set-HVLinkDone -W $global:HVWorld
+        $script:Cfg2 = New-HVCfg -Extra @{ ClusterName = 'AZL-OLD'; MigrationNetwork = '10.10.50.0/24' }
+    }
+
+    It 'a node that could not be asked and lacks the delegation: check 10 names it, and its own row is a FAIL that names phase 2' {
+        $W = $global:HVWorld
+        $W.AD['HV-NODE-01'].Targets = @($W.AD['HV-NODE-01'].Targets | Where-Object { $_ -notmatch '(?i)azl-n2' })
+        $W.AD['AZL-N2'].Targets = @()
+        Set-HVNodeUnasked -W $W -Node 'AZL-N2' -Kind 'Refused'
+        $rows = @(Get-ReadinessReport $script:Cfg2)
+        $rows.Count | Should -Be 15
+        $rows[9].Result | Should -Be 'FAIL'
+        $rows[9].Detail | Should -Be 'Kerberos; constrained delegation from this host is missing for AZL-N2 (phase 2 sets it)'
+        $rows[13].Check | Should -Be 'Node AZL-N2'
+        $rows[13].Result | Should -Be 'FAIL'
+        $rows[13].Detail | Should -Be ('constrained delegation from this host to AZL-N2 is missing (phase 2); ' +
+            'constrained delegation from AZL-N2 to this host is missing (phase 2)')
+        @($rows[12, 14] | ForEach-Object Result) | Should -Be @('PASS', 'PASS')
+    }
+    It 'a node that could not be asked and has all it needs: the list is as with a node that confirmed' {
+        Set-HVNodeUnasked -W $global:HVWorld -Node 'AZL-N2' -Kind 'Refused'
+        $rows = @(Get-ReadinessReport $script:Cfg2)
+        $rows[9].Result | Should -Be 'PASS'
+        @($rows[12..14] | ForEach-Object Result | Sort-Object -Unique) | Should -Be @('PASS')
+    }
+    It 'a node that answers and does not confirm: check 10 is a WARN with the reason, and no node has a row (12 rows)' {
+        Set-HVNodeSays -W $global:HVWorld -Node 'AZL-N2' -NoCluster
+        $rows = @(Get-ReadinessReport $script:Cfg2)
+        $rows.Count | Should -Be 12
+        $rows[9].Result | Should -Be 'WARN'
+        $reason = Get-NodeDenialError -Node 'AZL-N2' -Fqdn 'azl-n2.corp.example' -Cluster 'AZL-OLD' -Why 'it has no failover cluster'
+        $rows[9].Detail | Should -Be "Kerberos; the cluster AZL-OLD could not be checked: $reason"
+    }
+}

@@ -53,7 +53,7 @@ function New-SetupStepIso {
     param($Cfg, $State)
     $source = Get-SetupIsoPath -Cfg $Cfg -Target $State.Target
     $step = @{ Id = '1.7'; Name = 'ISO'; Needed = (-not $State.VmExists); Changes = 'server'; Command = 'Copy-Item'
-        What = "copies the installation ISO $source to $($Cfg.IsoDir). A copy that is there already is kept."
+        What = "copies the installation ISO $source to $($Cfg.IsoDir). A copy that is there already is kept when it is the same file."
         Why = 'the VM starts from it to install its operating system. On the data volume it stays there for the VM,',
         'whatever happens to the place it came from.' }
     $step.Action = { param($c) Invoke-SetupStepIso -Cfg $c.Cfg -State $c }

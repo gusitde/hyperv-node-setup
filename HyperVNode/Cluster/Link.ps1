@@ -1,9 +1,19 @@
 # The link between this host and the cluster, read only: nodes, accounts, ports, settings.
 
 # What one cluster node says about itself for a move. Read only (remote CIM and Hyper-V reads).
+# The port of Windows Remote Management is tried first: a node that does not answer there cannot be
+# read, and each of the reads below would wait for its own time-out before saying so. $Open is what
+# that port said when the node was asked before (Get-NodeClusterAnswer): it is then not tried again.
 function Get-NodeFacts {
-    param([string]$Fqdn)
-    $f = @{ Known = $false; Error = ''; Os = ''; Build = ''; MigEnabled = $false; Auth = ''; AnyNet = $false; Nets = @(); Versions = @(); Switches = @() }
+    param([string]$Fqdn, $Open = $null)
+    $f = @{ Known = $false; Reachable = $true; Error = ''; Os = ''; Build = ''; MigEnabled = $false; Auth = ''; AnyNet = $false; Nets = @()
+        Versions = @(); Switches = @() }
+    if ($null -eq $Open) { $Open = Test-TcpPort -ComputerName $Fqdn -Port 5985 }
+    if (-not $Open) {
+        $f.Reachable = $false
+        $f.Error = 'it does not answer on Windows Remote Management (TCP 5985)'
+        return $f
+    }
     try {
         $os = Get-CimInstance -ComputerName $Fqdn -ClassName Win32_OperatingSystem -ErrorAction Stop
         $f.Os = "$($os.Caption)".Trim()
@@ -79,8 +89,40 @@ function Get-ClusterNodeAccount {
     return $out
 }
 
-# One node for the link: its computer account, the delegation missing on both sides, its ports and
-# facts. Returns @{ Error; Row; Changes }: Changes holds the change to the node's own account, if any.
+# The row of one node in the link: its state, its ports and facts, what is missing on both sides,
+# its account flags, and what the node said itself. Unasked is why it could not be asked ('' when
+# it confirmed that it is a node of the cluster); LeftOut is set when all nodes are read. The ports
+# of a move and the facts are read from a node that is up. The port of Windows Remote Management
+# was tried when the node was asked ($Said.Open): the facts are read with that answer.
+# Only a yes counts as confirmed. Anything else is a node that was not asked, and it never goes
+# without a reason: the reason is what keeps its account and its names out of the changes. Retry
+# says what must happen before it can be asked again (see Get-NodeClusterAnswer, Get-LinkAgainText).
+function New-ClusterLinkRow {
+    param($Node, [string]$Fqdn, $Ad, $Said, [bool]$Running, [string[]]$ToNode, [string[]]$FromNode)
+    $p6600 = $false; $p445 = $false
+    $facts = @{ Known = $false; Error = 'not read' }
+    if ($Node.State -eq 'Up') {
+        $p6600 = Test-TcpPort -ComputerName $Fqdn -Port 6600
+        $p445 = Test-TcpPort -ComputerName $Fqdn -Port 445
+        if ($Running) { $facts = Get-NodeFacts -Fqdn $Fqdn -Open $Said.Open }
+    }
+    $unasked = ''
+    if ($Said.Said -ne 'yes') { $unasked = "$($Said.Why)".Trim() }
+    if ($Said.Said -ne 'yes' -and -not $unasked) { $unasked = 'it gave no answer' }
+    return [pscustomobject]@{ Name = $Node.Name; Fqdn = $Fqdn; State = $Node.State; Port6600 = $p6600; Port445 = $p445
+        ToNodeMissing = @($ToNode); FromNodeMissing = @($FromNode); NodeFlag = (([int64]$Ad.Uac -band $script:UacAnyProtocol) -ne 0)
+        Uac = [int64]$Ad.Uac; AdminCount = [int]$Ad.AdminCount; Facts = $facts; Unasked = $unasked; LeftOut = $false
+        Retry = $(if ($Said.Said -eq 'yes') { '' } else { "$($Said.Retry)" }) }
+}
+
+# One node for the link: its computer account, what the node says itself, the delegation missing on
+# both sides, its ports and facts. Returns @{ Error; Row; Changes }: Changes holds the change to the
+# node's own account, if any. A node that the cluster shows as Up and that answers without naming
+# this cluster is the error of the whole link. A node in any other state that does so is taken as
+# a node that could not be asked, with its answer as the reason (ConvertTo-NodeNotUpAnswer). For a
+# node that could not be asked there is no change: nothing is written for a node until it has said
+# itself that it belongs to the cluster. The node is asked under the full name of its account in
+# Active Directory ($ad.Dns), never under a name that the cluster gave.
 function Get-ClusterLinkNode {
     param($Node, $Link, $HostAd, $HostSpns, [bool]$Running)
     $out = @{ Error = ''; Row = $null; Changes = @() }
@@ -88,27 +130,27 @@ function Get-ClusterLinkNode {
     if ($account.Error) { $out.Error = $account.Error; return $out }
     $ad = $account.Ad
     $fqdn = $account.Fqdn
+    $said = Get-NodeClusterAnswer -Fqdn "$($ad.Dns)" -Cluster $Link.Cluster.Name
+    if ($said.Said -eq 'no' -and $Node.State -eq 'Up') {
+        $out.Error = Get-NodeDenialError -Node $Node.Name -Fqdn $fqdn -Cluster $Link.Cluster.Name -Why $said.Why
+        return $out
+    }
+    if ($said.Said -eq 'no') { $said = ConvertTo-NodeNotUpAnswer -Said $said -State $Node.State }
     $toNode = @(Get-MissingSpns -Have $HostAd.Targets -Need (Get-MoveSpns -Short $Node.Name -Fqdn $fqdn))
     $fromNode = @(Get-MissingSpns -Have $ad.Targets -Need $HostSpns)
     $nodeFlag = (([int64]$ad.Uac -band $script:UacAnyProtocol) -ne 0)
-    if ($fromNode.Count -gt 0 -or -not $nodeFlag) {
+    if ($said.Said -eq 'yes' -and ($fromNode.Count -gt 0 -or -not $nodeFlag)) {
         $out.Changes += New-DelegationChange -Ad $ad -Add $fromNode -HasFlag $nodeFlag -To $Link.HostName
     }
-    $up = ($Node.State -eq 'Up')
-    $p6600 = $false; $p445 = $false
-    $facts = @{ Known = $false; Error = 'not read' }
-    if ($up) {
-        $p6600 = Test-TcpPort -ComputerName $fqdn -Port 6600
-        $p445 = Test-TcpPort -ComputerName $fqdn -Port 445
-        if ($Running) { $facts = Get-NodeFacts -Fqdn $fqdn }
-    }
-    $out.Row = [pscustomobject]@{ Name = $Node.Name; Fqdn = $fqdn; State = $Node.State; Port6600 = $p6600; Port445 = $p445
-        ToNodeMissing = $toNode; FromNodeMissing = $fromNode; NodeFlag = $nodeFlag; Uac = [int64]$ad.Uac; Facts = $facts }
+    $out.Row = New-ClusterLinkRow -Node $Node -Fqdn $fqdn -Ad $ad -Said $said -Running $Running -ToNode $toNode -FromNode $fromNode
     return $out
 }
 
 # Reads every node into the link: the rows, then the changes (this host's account first). A node
-# without a computer account ends the reading: the link then carries the error, no row, no change.
+# without a computer account, or one that is Up and says itself that it does not belong to the
+# cluster, ends the reading: the link then carries the error, no row, no change. The names of a node that could
+# not be asked do not go onto this host's account, and this host's account is not changed at all
+# while no node has confirmed.
 function Add-ClusterLinkNodes {
     param($Link, $HostAd, [bool]$Running)
     $hostSpns = Get-MoveSpns -Short $Link.HostName -Fqdn $Link.HostFqdn
@@ -119,24 +161,30 @@ function Add-ClusterLinkNodes {
     foreach ($n in $Link.Cluster.Nodes) {
         $read = Get-ClusterLinkNode -Node $n -Link $Link -HostAd $HostAd -HostSpns $hostSpns -Running $Running
         if ($read.Error) { $Link.Error = $read.Error; return }
-        if ($read.Row.ToNodeMissing.Count -gt 0) { $hostAdd += $read.Row.ToNodeMissing; $hostTo += $n.Name }
+        if (-not $read.Row.Unasked -and $read.Row.ToNodeMissing.Count -gt 0) { $hostAdd += $read.Row.ToNodeMissing; $hostTo += $n.Name }
         $nodeChanges += $read.Changes
         $rows += $read.Row
     }
     $Link.Nodes = $rows
-    if ($hostAdd.Count -gt 0 -or -not $Link.HostFlag) {
+    $confirmed = (@($rows | Where-Object { -not $_.Unasked }).Count -gt 0)
+    if ($confirmed -and ($hostAdd.Count -gt 0 -or -not $Link.HostFlag)) {
         $Link.Changes += New-DelegationChange -Ad $HostAd -Add $hostAdd -HasFlag $Link.HostFlag -To ($hostTo -join ', ')
     }
     $Link.Changes += $nodeChanges
+    Set-ClusterLinkLeftOut -Link $Link -HostWaits (-not $Link.HostFlag -and -not $confirmed)
 }
 
 # Everything the link between this host and the cluster needs, read only: the cluster and its nodes,
-# the computer accounts in Active Directory, the ports, and each node's live-migration settings.
-# Returns @{ Error; Cluster; HostName; HostFqdn; HostFlag; Domain; Nodes; Changes }.
+# the computer accounts in Active Directory, what the cluster and each node say themselves, the
+# ports, and each node's live-migration settings. The cluster that answered is confirmed before any
+# node is looked up (Confirm-ClusterAnswer): from there on the cluster and its nodes are what the
+# cluster said itself, and this host must not be one of those nodes either.
+# Returns @{ Error; Cluster; HostName; HostFqdn; HostFlag; HostUac; HostAdminCount; ClusterUac; ClusterAdminCount; Domain; Server;
+# Nodes; Changes }.
 function Get-ClusterLink {
     param($Cfg, [bool]$Running)
     $link = @{ Error = ''; Cluster = $null; HostName = "$env:COMPUTERNAME".ToUpperInvariant(); HostFqdn = ''; HostFlag = $false
-        HostUac = [int64]0; Domain = ''; Server = ''; Nodes = @(); Changes = @() }
+        HostUac = [int64]0; HostAdminCount = 0; ClusterUac = [int64]0; ClusterAdminCount = 0; Domain = ''; Server = ''; Nodes = @(); Changes = @() }
     $here = Get-ClusterLinkHostDomain
     $link.Domain = $here.Domain
     if ($here.Error) { $link.Error = $here.Error; return $link }
@@ -146,12 +194,16 @@ function Get-ClusterLink {
     $obstacle = Get-ClusterLinkObstacle -Link $link
     if ($obstacle) { $link.Error = $obstacle; return $link }
     $link.Server = Get-WritableDomainController
+    $link.Error = Confirm-ClusterAnswer -Link $link -Asked "$($Cfg.ClusterName)"
+    if (-not $link.Error) { $link.Error = Get-ClusterLinkObstacle -Link $link }
+    if ($link.Error) { return $link }
     $hostAd = Get-DirectoryComputer -Name $link.HostName -Domain $link.Domain -Server $link.Server
     if (-not $hostAd.Found) { $link.Error = $hostAd.Error; return $link }
     $link.HostFqdn = $hostAd.Dns
     if (-not $link.HostFqdn) { $link.HostFqdn = ("$env:COMPUTERNAME.$($link.Domain)").ToLowerInvariant() }
     $link.HostFlag = (([int64]$hostAd.Uac -band $script:UacAnyProtocol) -ne 0)
     $link.HostUac = [int64]$hostAd.Uac
+    $link.HostAdminCount = [int]$hostAd.AdminCount
     Add-ClusterLinkNodes -Link $link -HostAd $hostAd -Running $Running
     return $link
 }

@@ -1,20 +1,102 @@
 # Steps 1.7 and 1.8: the installation ISO and the VM.
 
+# True when two files hold the same content (the SHA-256 of both is compared).
+function Test-SameFileContent {
+    param([string]$One, [string]$Other)
+    $first = (Get-FileHash -LiteralPath $One -Algorithm SHA256).Hash
+    return ($first -eq (Get-FileHash -LiteralPath $Other -Algorithm SHA256).Hash)
+}
+
+# A file of the ISO's name that is there already is kept only when it is the same ISO (same size and
+# same content) and nobody but the administrators can change it: owner and permissions are those of
+# a file that an administrator put there. Throws, with which of the two it is, when it is not kept.
+function Assert-KeptIso {
+    param([string]$Source, [string]$Target, [int64]$Length)
+    $same = ((Get-Item -LiteralPath $Target).Length -eq $Length)
+    if ($same) {
+        Write-Line 'INFO' "A file named $Target is there already: its content is compared with the ISO (this can take a minute) ..."
+        $same = Test-SameFileContent -One $Source -Other $Target
+    }
+    if (-not $same) { throw "A different file named $Target already exists. Rename or remove it, then choose phase 1 again." }
+    $open = Get-IsoOpenText -Path $Target
+    if (-not $open) { return }
+    throw ("The file $Target is the same ISO, but $open. Remove it, then choose phase 1 again: the ISO is copied again.")
+}
+
+# Who besides the trusted accounts can change an ISO file, as the end of a sentence; '' when nobody.
+function Get-IsoOpenText {
+    param([string]$Path)
+    $open = @(Get-ItemTrustFindings -Path $Path | ForEach-Object { "$_ it" })
+    if ($open.Count -eq 0) { return '' }
+    return ('accounts other than the administrators group, the system and the account that runs the wizard can change it ' +
+        "($($open -join '; '))")
+}
+
+# An ISO that was given at its place on the data volume is used as it is only when nobody but the
+# trusted accounts can change it (the same owner and permission checks as for a kept ISO).
+function Assert-IsoInPlace {
+    param([string]$Target)
+    $open = Get-IsoOpenText -Path $Target
+    if (-not $open) { return }
+    throw ("The ISO $Target was given at its place on the data volume, but $open. Remove it, give the ISO from a folder that " +
+        'only administrators can change, then choose phase 1 again: the ISO is copied again.')
+}
+
+# Removes the file of a copy that was not finished; says what is left, as a sentence for the error.
+function Remove-IsoPartial {
+    param([string]$Partial)
+    if (-not (Test-Path -LiteralPath $Partial)) { return 'No part of the copy was left behind.' }
+    Remove-Item -LiteralPath $Partial -Force -ErrorAction SilentlyContinue
+    if (-not (Test-Path -LiteralPath $Partial)) { return 'The copy was removed again.' }
+    return "The copy could not be removed: delete $Partial by hand."
+}
+
+# Copies the ISO under a name nobody can foresee (a part of a new GUID before .partial), then gives
+# the copy the name of the ISO. A copy that fails, comes out short or cannot be given that name is
+# removed again, and the error says so; a run that is stopped during the copy removes it too.
+function Copy-IsoFile {
+    param([string]$Source, [string]$Target, [int64]$Length)
+    $partial = '{0}.{1}.partial' -f $Target, ([guid]::NewGuid().ToString('N').Substring(0, 12))
+    Write-Line 'INFO' ('Copying the ISO ({0}) to {1} ...' -f (Format-Size $Length), $Target)
+    $step = 'copy'
+    try {
+        Copy-Item -LiteralPath $Source -Destination $partial -Force -ErrorAction Stop
+        if ((Get-Item -LiteralPath $partial -ErrorAction Stop).Length -ne $Length) { $step = 'short'; throw 'short' }
+        $step = 'name'
+        Rename-Item -LiteralPath $partial -NewName ([System.IO.Path]::GetFileName($Target)) -ErrorAction Stop
+        $step = 'done'
+    }
+    catch { throw (Get-IsoCopyError -Step $step -Partial $partial -Target $Target -Why $_.Exception.Message) }
+    finally { if ($step -ne 'done') { Remove-Item -LiteralPath $partial -Force -ErrorAction SilentlyContinue } }
+}
+
+# The error of a copy of the ISO that did not end with its name: what failed, and what is left of it.
+function Get-IsoCopyError {
+    param([string]$Step, [string]$Partial, [string]$Target, [string]$Why)
+    $left = Remove-IsoPartial -Partial $Partial
+    if ($Step -eq 'short') { return "The copy of the ISO to $Partial is incomplete. $left" }
+    if ($Step -eq 'name') { return "The copy of the ISO could not be given its name $Target ($Why). $left" }
+    return "The copy of the ISO to $Partial failed ($Why). $left"
+}
+
+# Copies the installation ISO to the data volume and returns the path of the copy. The test VM boots
+# from it, so a file that somebody else put there under that name, or that others can change, is
+# never used, and nothing is put into an ISO folder whose owner is not a trusted account.
 function Copy-IsoToDataVolume {
     param($Cfg, [string]$Source)
     $target = Join-Path $Cfg.IsoDir ([System.IO.Path]::GetFileName($Source))
-    if ($Source -ieq $target) { return $target }
+    Assert-FolderOwner -Path $Cfg.IsoDir
+    if ($Source -ieq $target) {
+        Assert-IsoInPlace -Target $target
+        return $target
+    }
     $sourceLength = (Get-Item -LiteralPath $Source).Length
     if (Test-Path -LiteralPath $target -PathType Leaf) {
-        if ((Get-Item -LiteralPath $target).Length -eq $sourceLength) { return $target }
-        throw "A different file named $target already exists. Rename or remove it, then choose phase 1 again."
+        Assert-KeptIso -Source $Source -Target $target -Length $sourceLength
+        return $target
     }
     if (-not (Test-Path -LiteralPath $Cfg.IsoDir)) { $null = New-Item -ItemType Directory -Path $Cfg.IsoDir }
-    $partial = "$target.partial"
-    Write-Line 'INFO' ('Copying the ISO ({0}) to {1} ...' -f (Format-Size $sourceLength), $target)
-    Copy-Item -LiteralPath $Source -Destination $partial -Force
-    if ((Get-Item -LiteralPath $partial).Length -ne $sourceLength) { throw "The copy of the ISO to $partial is incomplete." }
-    Rename-Item -LiteralPath $partial -NewName ([System.IO.Path]::GetFileName($target))
+    Copy-IsoFile -Source $Source -Target $target -Length $sourceLength
     return $target
 }
 
@@ -29,9 +111,15 @@ function Get-VhdPath {
     return (Join-Path (Join-Path (Join-Path $Cfg.Root $Cfg.VMName) 'Virtual Hard Disks') "$($Cfg.VMName).vhdx")
 }
 
+# Builds the test VM. Its folder, the folder of its disk and the folder of its configuration (New-VM
+# -Path puts it into <Root>\<VM>\Virtual Machines) are not used when they are there already with an
+# owner that is not a trusted account: the step fails before anything is put there.
 function New-NodeVM {
     param($Cfg, [string]$Iso)
     $vhd = Get-VhdPath $Cfg
+    $vmDir = Join-Path $Cfg.Root $Cfg.VMName
+    $dirs = @($vmDir, (Join-Path $vmDir 'Virtual Hard Disks'), (Join-Path $vmDir 'Virtual Machines'))
+    foreach ($dir in $dirs) { Assert-FolderOwner -Path $dir }
     if (Test-Path -LiteralPath $vhd) { throw "$vhd already exists but no VM named $($Cfg.VMName) does. Move or delete the file, then choose phase 1 again." }
     try {
         $vhdDir = $vhd -replace '[\\/][^\\/]+$', ''

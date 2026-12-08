@@ -19,21 +19,40 @@ function Invoke-HyperVNode {
     return (Invoke-Phase -Number 1 -Cfg $cfg)
 }
 
+# The path of a new log in a folder: HyperV-Node_<date-time>.log, with -2, -3 ... behind the time
+# when a run of the same second has that name already (two scheduled tasks at one trigger).
+function Get-NewLogPath {
+    param([string]$Folder, [string]$Stamp)
+    $path = Join-Path $Folder "HyperV-Node_$Stamp.log"
+    for ($n = 2; $n -le 99 -and (Test-Path -LiteralPath $path); $n++) { $path = Join-Path $Folder "HyperV-Node_$Stamp-$n.log" }
+    return $path
+}
+
 # Starts the log of a run: next to the script, or in TEMP when that folder cannot be written.
 # Returns true when a log is being written.
 function Start-RunLog {
-    $logName = 'HyperV-Node_{0:yyyyMMdd-HHmmss}.log' -f (Get-Date)
+    $stamp = Get-TimeStamp 'yyyyMMdd-HHmmss'
     foreach ($dir in @((Get-ScriptFolder), [System.IO.Path]::GetTempPath())) {
         if (-not $dir) { continue }
-        $script:LogFile = Join-Path $dir $logName
+        $script:LogFile = Get-NewLogPath -Folder $dir -Stamp $stamp
         try { $null = Start-Transcript -Path $script:LogFile -ErrorAction Stop; return $true } catch { $script:LogFile = '' }
     }
     Write-Host 'No log file could be written.' -ForegroundColor Yellow
     return $false
 }
 
+# The last line of a run, for the log: how it ended, as its exit code and in words. A run that is
+# stopped from outside (Ctrl+C, a closed window) gets no such line: a log without it was cut short.
+function Write-RunEnd {
+    param([int]$ExitCode)
+    $words = @{ '0' = 'done'; '1' = 'it cannot go on, or it is not complete: see the FAIL or WARN line'; '2' = 'stopped by you'
+        '3' = 'a step failed'; '10' = 'Windows must restart first' }
+    Write-Line 'INFO' "Exit code $ExitCode`: $($words["$ExitCode"])."
+}
+
 # What Setup-HyperVNode.ps1 calls: one run with a log. $Bound holds the parameters that were given,
-# $ScriptRoot the folder of Setup-HyperVNode.ps1. Returns the exit code of the run.
+# $ScriptRoot the folder of Setup-HyperVNode.ps1. Returns the exit code of the run. The message of
+# an error that nothing else caught can carry a name from outside: it is shown cleaned.
 function Start-HyperVNode {
     param([System.Collections.IDictionary]$Bound, [string]$ScriptRoot)
     $script:ScriptRoot = $ScriptRoot
@@ -41,9 +60,11 @@ function Start-HyperVNode {
     $script:TypedAnswers = 0
     $logging = Start-RunLog
     $exitCode = 3
-    try { $exitCode = [int]@(Invoke-HyperVNode -Bound $Bound)[-1] }
-    catch { Write-Host "FAILED: $($_.Exception.Message)" -ForegroundColor Red; $exitCode = 3 }
+    $ended = $false
+    try { $exitCode = [int]@(Invoke-HyperVNode -Bound $Bound)[-1]; $ended = $true }
+    catch { Write-Host ('FAILED: ' + (ConvertTo-ShownText "$($_.Exception.Message)")) -ForegroundColor Red; $exitCode = 3; $ended = $true }
     finally {
+        if ($ended) { Write-RunEnd -ExitCode $exitCode }
         if ($logging) { $null = Stop-Transcript; Write-Host "Log: $script:LogFile" }
     }
     return $exitCode

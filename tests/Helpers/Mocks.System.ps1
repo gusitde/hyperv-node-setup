@@ -1,4 +1,6 @@
-# Mocks of the operating system: CIM, the server roles, the restart.
+# Mocks of the operating system: CIM (also its sessions), the server roles, the restart, the edition of PowerShell, the
+# folder's permissions.
+# World key Build: the build number of this host's Windows (20348 when not set).
 #   Install-WindowsFeature  with RestartNeeded 'Yes' (world key, the default) the feature state becomes 'InstallPending';
 #                           with 'No' it becomes 'Installed' and the hypervisor is present. For the name
 #                           Hyper-V-PowerShell nothing changes: the call is recorded.
@@ -11,7 +13,9 @@ function global:Get-HVCimOs {
     if ($Node) {
         return [pscustomobject]@{ Caption = $Node.Cap.Os; BuildNumber = $Node.Cap.Build; FreePhysicalMemory = [int64]($Node.Cap.Free / 1KB); ProductType = 3 }
     }
-    return [pscustomobject]@{ Caption = 'Windows Server 2022 Datacenter'; BuildNumber = '20348'; ProductType = $W.ProductType
+    $build = '20348'
+    if ($W.Build) { $build = "$($W.Build)" }
+    return [pscustomobject]@{ Caption = 'Windows Server 2022 Datacenter'; BuildNumber = $build; ProductType = $W.ProductType
         FreePhysicalMemory = [int64]($W.Ram / 2KB) }
 }
 
@@ -39,13 +43,75 @@ function global:Get-HVCimProcessor {
     return @($row, $row)
 }
 
+# What one node of the cluster answers when it is asked itself which cluster it is a node of (phase 2 asks every node
+# under its full name). World key Says of the node (Set-HVNodeSays in World.Cluster.ps1): not set, it confirms: the answer
+# is the cluster of the world, as for any other computer. A text: it names that cluster ('' = it names none). An error
+# (New-HVCimError): the question fails with it.
+function global:Get-HVNodeOwnCluster {
+    param($Node)
+    if (-not $Node.ContainsKey('Says')) { return (Get-HVCimOther -ClassName 'MSCluster_Cluster') }
+    if ($Node.Says -is [System.Management.Automation.ErrorRecord]) { throw $Node.Says }
+    return [pscustomobject]@{ Name = "$($Node.Says)"; Fqdn = '' }
+}
+
+# What a cluster answers itself over a session to the full name of its account (Set-HVClusterSelf): the read fails with
+# its Throws; an entry without a Name answers with the world's cluster; else MSCluster_Cluster is its Name (and that full
+# name), and MSCluster_Node its Nodes.
+function global:Get-HVClusterSelf {
+    param($Entry, [string]$Fqdn, [string]$ClassName)
+    if ($Entry.Throws) { throw $Entry.Throws }
+    if (-not $Entry.ContainsKey('Name')) { return (Get-HVCimOther -ClassName $ClassName) }
+    if ($ClassName -eq 'MSCluster_Cluster') { return [pscustomobject]@{ Name = $Entry.Name; Fqdn = $Fqdn } }
+    foreach ($x in @($Entry.Nodes)) { [pscustomobject]@{ Name = $x.Name; State = [uint32]$x.State } }
+}
+
+# New-CimSession: a session that carries what it was asked for (the computer, the way to sign in, the time-out), kept in
+# $W.CimSessions in the order they were made. A session that demands Kerberos cannot be made to a node whose world key
+# NoKerberos holds an error (Set-HVNodeUnasked -Kind Kerberos), nor to a cluster whose entry holds one (Set-HVClusterSelf):
+# it fails with that error. A session that signs in another way is still made to it, as one that falls back to NTLM would
+# be. World key CimSessionGone: no session is handed back.
+function global:New-HVCimSession {
+    param([string[]]$ComputerName, [string]$Authentication, $OperationTimeoutSec)
+    $W = $global:HVWorld
+    $name = "$(@($ComputerName)[0])"
+    $node = $W.Nodes[$name.ToLower()]
+    if (-not $node -and $W.Clusters) { $node = $W.Clusters[$name.ToLower()] }
+    if ($node -and $node.NoKerberos -and $Authentication -eq 'Kerberos') { throw $node.NoKerberos }
+    $session = [pscustomobject]@{ Id = $W.CimSessions.Count + 1; ComputerName = $name; Authentication = "$Authentication"
+        OperationTimeoutSec = $OperationTimeoutSec; Asked = @(); Removed = $false }
+    [void]$W.CimSessions.Add($session)
+    if ($W.CimSessionGone) { return }
+    return $session
+}
+
+# The computer that a CIM read goes to: the computer of its session (-CimSession), or -ComputerName ('' = this host). The
+# class read over a session is noted in it (Asked). A session that was removed fails the read, as a real one does.
+function global:Get-HVCimTarget {
+    param([string]$ComputerName, $CimSession, [string]$ClassName)
+    if ($null -eq $CimSession) { return $ComputerName }
+    $session = @($CimSession)[0]
+    if ($session.Removed) { throw 'The CIM session was removed.' }
+    $session.Asked = @($session.Asked) + $ClassName
+    return "$($session.ComputerName)"
+}
+
+# Remove-CimSession: the session is marked removed. World key CimRemoveThrow: the removal fails with that text afterwards.
+function global:Remove-HVCimSession {
+    param($CimSession)
+    foreach ($s in @($CimSession)) { $s.Removed = $true }
+    if ($global:HVWorld.CimRemoveThrow) { throw $global:HVWorld.CimRemoveThrow }
+}
+
 # The answer of Get-CimInstance for one class.
 function global:Get-HVCim {
     param([string]$ClassName, [string]$ComputerName)
     $W = $global:HVWorld
     $cn = "$ComputerName".ToLower()
+    $self = ($cn -and $W.Clusters -and $W.Clusters.ContainsKey($cn) -and $ClassName -like 'MSCluster_*')
+    if ($self) { return (Get-HVClusterSelf -Entry $W.Clusters[$cn] -Fqdn $cn -ClassName $ClassName) }
     $node = $null
     if ($cn -and $W.Nodes.ContainsKey($cn)) { $node = $W.Nodes[$cn] }
+    if ($node -and $ClassName -eq 'MSCluster_Cluster') { return (Get-HVNodeOwnCluster -Node $node) }
     switch ($ClassName) {
         'Win32_OperatingSystem' { Get-HVCimOs -Node $node }
         'Win32_ComputerSystem' { Get-HVCimComputer -Node $node }
@@ -103,7 +169,15 @@ function global:Set-HVFeatureInstalled {
 }
 
 function global:Install-HVMocksSystem {
-    Mock Get-CimInstance { Add-HVCall 'Get-CimInstance'; Get-HVCim -ClassName $ClassName -ComputerName $ComputerName }
+    Mock Get-CimInstance {
+        Add-HVCall 'Get-CimInstance'
+        Get-HVCim -ClassName $ClassName -ComputerName (Get-HVCimTarget -ComputerName $ComputerName -CimSession $CimSession -ClassName $ClassName)
+    }
+    Mock New-CimSession {
+        Add-HVCall 'New-CimSession'
+        New-HVCimSession -ComputerName $ComputerName -Authentication $Authentication -OperationTimeoutSec $OperationTimeoutSec
+    }
+    Mock Remove-CimSession { Add-HVCall 'Remove-CimSession'; Remove-HVCimSession -CimSession $CimSession }
     Mock Get-WindowsFeature { Add-HVCall 'Get-WindowsFeature'; [pscustomobject]@{ InstallState = $global:HVWorld.FeatureState } }
     Mock Install-WindowsFeature {
         Add-HVCall 'Install-WindowsFeature'
@@ -111,4 +185,8 @@ function global:Install-HVMocksSystem {
         [pscustomobject]@{ Success = $true; RestartNeeded = $global:HVWorld.RestartNeeded }
     }
     Mock Restart-Computer { Add-HVCall 'Restart-Computer' }
+    # The stand-in server runs Windows PowerShell 5.1 (world key Edition = 'Core' for PowerShell 7), and nobody but
+    # administrators writes in the folder of the wizard (world key OpenWriters = the names of those who also may).
+    Mock Get-PowerShellEdition { if ($global:HVWorld.Edition) { return "$($global:HVWorld.Edition)" }; return 'Desktop' }
+    Mock Get-OpenFolderWriters { return @($global:HVWorld.OpenWriters | Where-Object { $_ }) }
 }

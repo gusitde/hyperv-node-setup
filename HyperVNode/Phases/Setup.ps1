@@ -73,6 +73,7 @@ function Invoke-PhaseSetup {
     Write-Explain 'Turns this server into a Hyper-V node with one test VM: the ports, the place for the VMs, the firewall,',
         'the Hyper-V role, the host settings, the virtual switch, the ISO and the VM. It changes this server only.'
     if (Test-ThisIsClusterNode) { return 1 }
+    if (Stop-AtOpenFolder -What 'Phase 1') { return 1 }
     $state = New-SetupState
     $code = Invoke-SetupPass -Cfg $Cfg -State $state
     if (-not $state.Again -or $code -ne 0) { return $code }

@@ -1,4 +1,4 @@
-# How the wizard writes numbers and sizes, in one place.
+# How the wizard writes numbers, sizes and times, in one place.
 
 # A number with thousands separators and a point, whatever the language of the server: the tables
 # of the wizard, the report and the report page all write their figures the same way. A half is
@@ -10,6 +10,14 @@ function Format-Number {
     $rounded = [math]::Round([double]$Value, $Decimals, [System.MidpointRounding]::AwayFromZero)
     if ($rounded -eq 0) { $rounded = [double]0 }
     return $rounded.ToString("N$Decimals", [System.Globalization.CultureInfo]::InvariantCulture)
+}
+
+# The date and time of now as the wizard writes it into its files and file names: 2026-12-08 09:41
+# by default. It reads the same on every server: the calendar and the separators of the server's
+# language are not used (a Thai server would write the year 2569, a Finnish one 09.41).
+function Get-TimeStamp {
+    param([string]$Format = 'yyyy-MM-dd HH:mm')
+    return (Get-Date).ToString($Format, [System.Globalization.CultureInfo]::InvariantCulture)
 }
 
 # The size of a disk or a volume in the lists of phase 1, from bytes, the way the makers of disks

@@ -83,6 +83,7 @@ function Invoke-PrepareMove {
     Write-Title 'Prepare the test VM for a move'
     Write-Explain 'For the time after the operating system is installed in the test VM. It changes that VM only.'
     if (Test-ThisIsClusterNode) { return 1 }
+    if (Stop-AtOpenFolder -What 'The preparation of the test VM') { return 1 }
     if (Test-HyperVMissing) { return 1 }
     $vm = Get-VM -Name $Cfg.VMName -ErrorAction SilentlyContinue | Select-Object -First 1
     if (-not $vm) { Write-Line 'FAIL' "There is no VM named $($Cfg.VMName): phase 1 builds it."; return 1 }

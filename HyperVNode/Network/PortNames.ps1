@@ -36,7 +36,7 @@ function Save-PortNameMap {
             $_.Old -and $_.Old -notlike 'HVTmp-*' -and $_.Target -notlike 'HVTmp-*' -and $_.Current -eq $_.Target -and $_.Old -ne $_.Target })
     foreach ($r in $renamed) {
         $map = @($map | Where-Object { "$($_.Mac)" -ne $r.Mac }) +
-            @([pscustomobject]@{ Old = $r.Old; New = $r.Target; Mac = $r.Mac; Card = $r.Card; At = (Get-Date).ToString('yyyy-MM-dd HH:mm:ss') })
+            @([pscustomobject]@{ Old = $r.Old; New = $r.Target; Mac = $r.Mac; Card = $r.Card; At = (Get-TimeStamp 'yyyy-MM-dd HH:mm:ss') })
     }
     $path = Get-PortMapPath
     try {

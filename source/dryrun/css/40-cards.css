@@ -1,0 +1,31 @@
+.run{margin:0 0 30px}
+.run>h2{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.run-no{font-size:.8rem;text-transform:uppercase;letter-spacing:.1em;color:var(--accent);font-weight:700}
+.run>p{max-width:62rem}
+.cards{display:grid;gap:12px;margin-top:12px}
+.card{background:var(--term-bg);border:1px solid var(--term-line);border-radius:12px;min-width:0;overflow:hidden;color:var(--term-ink)}
+.card:target{outline:2px solid var(--accent);outline-offset:2px}
+.card-head{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:9px 14px;border-bottom:1px solid var(--term-line);background:#161d24;color:#fff}
+.card-head h3{font-size:.95rem;min-width:0;overflow-wrap:anywhere}
+.k-step .card-head{background:#12302a}
+.k-question .card-head{background:#2d2a14}
+.k-table .card-head,.k-closing .card-head{background:#1b2a3a}
+.sid{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--term-ok);margin-right:4px}
+.kind,.flag{font-size:.7rem;letter-spacing:.06em;text-transform:uppercase;border-radius:999px;padding:1px 8px;border:1px solid #3b4752;color:#aab6c0}
+.flag{border-color:#7a5a1d;color:var(--term-ask)}
+.chip{display:inline-block;font:650 .72rem/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;border-radius:999px;padding:0 9px;
+  border:1px solid currentColor}
+.chip-ok{color:var(--accent);background:var(--accent-soft)}
+.chip-dim{color:var(--muted);background:var(--panel-2)}
+.chip-fail,.chip-warn{color:var(--danger);background:var(--danger-soft)}
+.chip-info,.chip-todo,.chip-ask{color:var(--hit);background:var(--hit-soft)}
+.card-head .chip-ok{color:var(--term-ok);background:transparent}
+.card-head .chip-dim{color:var(--term-dim);background:transparent}
+.card-head .chip-fail{color:var(--term-fail);background:transparent}
+.legend{list-style:none;display:flex;flex-wrap:wrap;gap:6px 22px;margin:0 0 12px;padding:0}
+.how{margin:0 0 12px;padding-left:20px}
+.how li{margin:0 0 6px}
+.standin{display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+.standin figure{margin:0;min-width:0}
+.standin figcaption{font-size:.88rem;color:var(--muted);margin:0 0 4px}
+@media (min-width:1100px){.standin{grid-template-columns:repeat(2,minmax(0,1fr))}}

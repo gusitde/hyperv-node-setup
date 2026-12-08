@@ -1,0 +1,26 @@
+<section class="panel" id="how-to-read">
+  <h2>How to read a step</h2>
+  <p>Each step of the wizard is one card. The heading holds the step number, its name and its result.
+  Below it is the console text, as the wizard printed it.</p>
+  <ol class="how">
+    <li><b>What, Why, Command.</b> The wizard says what the step does, why it is needed, and which Windows command it uses.</li>
+    <li><b>The question.</b> A yellow ASK line is a question. The mark <span class="typed"><span class="typed-lab">you typed</span> <b>y</b></span>
+    shows the answer. Here every step is answered yes. The one exception is the transfer test in the last run.</li>
+    <li><b>The work and the check.</b> A green OK line says the step was done. The next line starts with checked: the wizard read the server
+    again and found the result there.</li>
+  </ol>
+  <p>The result of a step:</p>
+  <ul class="legend">
+    <li><span class="chip chip-ok">OK</span> done, then read back and checked</li>
+    <li><span class="chip chip-ok">DONE</span> it was already so, nothing to do</li>
+    <li><span class="chip chip-dim">SKIP</span> asked, and not done</li>
+    <li><span class="chip chip-dim">LEFT</span> not reached in this run</li>
+    <li><span class="chip chip-fail">FAIL</span> failed</li>
+  </ul>
+  <p>The words at the start of a console line have colours:
+    <span class="s-ok">OK</span>, <span class="s-info">INFO</span>, <span class="s-todo">TODO</span>, <span class="s-ask">ASK</span>,
+    <span class="s-warn">WARN</span> and <span class="s-fail">FAIL</span>.</p>
+  <p class="small">Some values are fixed so that the page is the same every time it is built. The folder of the files is shown as
+  C:\HyperV-Node-Setup, every step took 00:00, and the version of PowerShell is a stand-in value. The sizes, speeds and names belong to the stand-in
+  server. A list with [ ] boxes is shown twice: first with nothing marked, then with the marks.</p>
+</section>

@@ -12,6 +12,33 @@ function Get-CurrentAccount {
     catch { return '' }
 }
 
+# True when a command line of PowerShell holds -NonInteractive (also shortened, as in -NonI, and
+# with a slash as in /NonInteractive).
+function Test-NonInteractiveArgument {
+    param([string[]]$Arguments)
+    return (@($Arguments | Where-Object { "$_" -match '\A[-/]noni' }).Count -gt 0)
+}
+
+# The name of the program that runs PowerShell: ConsoleHost in a console window (powershell.exe, a
+# scheduled task), another name in an editor or in the ISE.
+function Get-PowerShellHostName {
+    return "$($Host.Name)"
+}
+
+# True when PowerShell was started with -NonInteractive in a console window: the one who started it
+# says that nobody will answer. Read from the command line of this process. It counts only in the
+# console window: an editor starts its own console with -NonInteractive and can still ask.
+function Test-StartedNonInteractive {
+    if ((Get-PowerShellHostName) -ne 'ConsoleHost') { return $false }
+    try { return (Test-NonInteractiveArgument -Arguments @([Environment]::GetCommandLineArgs())) }
+    catch { return $false }
+}
+
+# The edition of PowerShell that runs the wizard: Desktop is Windows PowerShell 5.1, Core is PowerShell 7.
+function Get-PowerShellEdition {
+    return "$($PSVersionTable.PSEdition)"
+}
+
 # True when a TCP port answers within the time given (Test-NetConnection waits far longer on a
 # host that does not answer).
 function Test-TcpPort {

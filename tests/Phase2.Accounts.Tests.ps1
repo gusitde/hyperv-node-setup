@@ -130,9 +130,15 @@ Describe 'Phase 2: each account step is explained before it is asked' {
             Should -Be 1
         (Get-HVConsoleMatch '^            Sets "use any authentication protocol" on HV-NODE-01\.$').Count | Should -Be 1
         (Get-HVConsoleMatch '^            Written on the domain controller dc01\.corp\.example, as CORP\\hvadmin, through ADSI').Count | Should -Be 4
-        (Get-HVConsoleMatch '^            The names:$').Count | Should -Be 4
-        (Get-HVConsoleMatch '^              Microsoft Virtual System Migration Service/azl-n3\.corp\.example$').Count | Should -Be 1
+        (Get-HVConsoleMatch '^            The names, each written as service/computer:$').Count | Should -Be 4
+        (Get-HVConsoleMatch '^              Microsoft Virtual System Migration Service: AZL-N1, azl-n1\.corp\.example, AZL-N2, azl-n2\.corp\.example,$').Count |
+            Should -Be 1
+        (Get-HVConsoleMatch '^ {58}AZL-N3, azl-n3\.corp\.example$').Count | Should -Be 1
+        (Get-HVConsoleMatch '^              cifs: AZL-N1, azl-n1\.corp\.example, AZL-N2, azl-n2\.corp\.example, AZL-N3, azl-n3\.corp\.example$').Count |
+            Should -Be 1
         (Get-HVConsoleMatch '^      Why:  a move is started by an administrator').Count | Should -Be 1
+        (Get-HVConsoleMatch '^            What it allows in effect: whoever controls HV-NODE-01 \(its system account\) can then act on those nodes').Count |
+            Should -Be 1
         $command = "^      Command: Set-ADComputer -Identity 'HV-NODE-01\$' -Add @\{ 'msDS-AllowedToDelegateTo' = <the names> \}; " +
             "Set-ADAccountControl -Identity 'HV-NODE-01\$' -TrustedToAuthForDelegation \`$true$"
         (Get-HVConsoleMatch $command).Count | Should -Be 1

@@ -1,0 +1,239 @@
+
+  ░░░▒▒▒▓▓▓███
+ HYPER-V NODE SETUP 
+███▓▓▓▒▒▒░░░
+  Dell host to Hyper-V node, linked with Azure Local  
+V 2.0.1
+  set up ─ link ─ scan ─ report ─ move
+  Every run is logged next to the script  -  Ctrl+C exits at any time
+  ──────────────────────────────────────────────────────────────────────
+
+  This walks you through one phase at a time. Nothing is changed without
+  showing you first and asking.
+
+==== SERVER ==================================================================
+  OK    PowerShell modules present: Storage, NetAdapter, NetTCPIP, DnsClient, NetSecurity, NetConnection, CimCmdlets, ServerManager (PowerShell 5.1.20348.2849)
+  INFO  Dell Inc. PowerEdge R740   Service Tag: ABC1234   Host: HV-NODE-01
+  INFO  Windows Server 2022 Datacenter (build 20348)
+  INFO  Storage controller: PERC H740P
+  OK    Member of the domain corp.example
+
+-- First page ----------------------------------------------------------------
+  INFO  Settings from: questions
+
+  What would you like to do?
+
+     1) Phase 1 - Set up this node         not run yet
+     2) Phase 2 - Link with the cluster    not run yet
+     3) Phase 3 - Scan both sides          not run yet
+     4) Phase 4 - Create the report        not run yet
+     5) Check the test VM: is it ready to move?
+     6) Prepare the test VM for a move (the ISO leaves it)
+     7) Settings: show them, or have the questions asked again
+     8) Exit
+
+  ASK       choice # [1]
+  TYPED 1
+
+-- Phase 1 - Set up this node ------------------------------------------------
+  Turns this server into a Hyper-V node with one test VM: the ports, the place for the VMs, the firewall,
+  the Hyper-V role, the host settings, the virtual switch, the ISO and the VM. It changes this server only.
+
+==== PORTS ===================================================================
+
+# New name Now        Status Speed   VLAN IPv4         Where     Card
+- -------- ---        ------ -----   ---- ----         -----     ----
+1 Port1    Ethernet 1 Up     25 Gbps -    10.10.50.5   PCI 1:0:0 Intel E810-XXV #1
+2 Port2    Ethernet 2 Up     25 Gbps -    192.168.1.10 PCI 1:0:1 Intel E810-XXV #2
+
+==== QUESTIONS ===============================================================
+  INFO  Enter keeps the value in [brackets]. Where there is none, Enter cancels; nothing is changed then.
+
+  Drive letter of the data volume
+  The place you mark next gets this letter, and Hyper-V keeps its VMs there. C: is never used.
+  ASK     > [V]
+  TYPED <Enter>
+  ASK   Mark where the VMs go; Hyper-V's folders go there. A 'keep' line keeps its own drive letter; any other place gets V:.
+
+Key   Size    What happens                                        Now Where
+---   ----    ------------                                        --- -----
+Disk1 7.00 TB RAW disk: ERASED and set up whole (GPT, NTFS 64 KB) -   disk 1 DELL VD1 (7.00 TB, RAID)
+  [ ] 1  Disk1        7.00 TB   RAW disk: ERASED and set up whole (GPT, NTFS 64 KB)        -                                  disk 1 DELL VD1 (7.00 TB, RAID)
+  Press a line's key to mark or unmark it (at most 1), Enter to take the marked lines, Esc to cancel.
+  [x] 1  Disk1        7.00 TB   RAW disk: ERASED and set up whole (GPT, NTFS 64 KB)        -                                  disk 1 DELL VD1 (7.00 TB, RAID)
+  Press a line's key to mark or unmark it (at most 1), Enter to take the marked lines, Esc to cancel.
+
+  Label of the data volume
+  The name the new volume shows in Windows.
+  ASK     > [HyperV-Data]
+  TYPED <Enter>
+
+  Subnet for the live-migration traffic, e.g. 10.10.50.0/24 (Enter = any network)
+  With a subnet, a move uses only the network cards in it. With Enter, Hyper-V takes any network that reaches the other host. A move sends the memory and the disks of a VM as they are (not encrypted, unless SMB encryption is on): name a network kept for it where you can.
+  ASK     >
+  TYPED 10.10.50.0/24
+
+  Live migrations at the same time
+  How many VMs this host sends or receives at once. 2 is what Windows uses by itself.
+  ASK     > [2]
+  TYPED <Enter>
+
+  Name of the virtual switch
+  EXACTLY the switch name on the cluster nodes (Get-VMSwitch on a node shows it): a moved VM is connected again by that name.
+  ASK     > (Enter cancels)
+  TYPED ExtSwitch
+  ASK   Mark the port(s) for the switch, at most 2 (two make a teamed switch). The network on them drops for a few seconds:
+
+# New name Now        Status Speed   VLAN IPv4         Where     Card
+- -------- ---        ------ -----   ---- ----         -----     ----
+1 Port1    Ethernet 1 Up     25 Gbps -    10.10.50.5   PCI 1:0:0 Intel E810-XXV #1
+2 Port2    Ethernet 2 Up     25 Gbps -    192.168.1.10 PCI 1:0:1 Intel E810-XXV #2
+  [ ] 1  Port1  now Ethernet 1           Up           25 Gbps   no VLAN   10.10.50.5      Intel E810-XXV #1
+  [ ] 2  Port2  now Ethernet 2           Up           25 Gbps   no VLAN   192.168.1.10    Intel E810-XXV #2
+  Press a line's key to mark or unmark it (at most 2), Enter to take the marked lines, Esc to cancel.
+  [x] 1  Port1  now Ethernet 1           Up           25 Gbps   no VLAN   10.10.50.5      Intel E810-XXV #1
+  [ ] 2  Port2  now Ethernet 2           Up           25 Gbps   no VLAN   192.168.1.10    Intel E810-XXV #2
+  Press a line's key to mark or unmark it (at most 2), Enter to take the marked lines, Esc to cancel.
+
+  Name of the test VM
+  One small VM is built here to try a move with. It is not one of the workloads.
+  ASK     > [VM01]
+  TYPED <Enter>
+
+  Virtual processors of the test VM
+  Not more than this host has logical processors.
+  ASK     > [4]
+  TYPED <Enter>
+
+  Memory of the test VM in GB
+  Fixed memory, taken from this host while the VM runs.
+  ASK     > [8]
+  TYPED <Enter>
+
+  System disk of the test VM in GB
+  A dynamic disk: on the data volume it takes only the room that is written.
+  ASK     > [127]
+  TYPED <Enter>
+
+  Guest OS of the test VM: Windows or Linux
+  It chooses the Secure Boot template; nothing is installed by this answer.
+  ASK     > [Windows]
+  TYPED <Enter>
+
+  VLAN ID for the network card of the test VM (0 = no VLAN, untagged)
+  The VLAN the VM talks in. A value in brackets is the VLAN that the marked ports carried.
+  ASK     > [0]
+  TYPED <Enter>
+
+  Configuration version of the test VM: 9.0 = Windows Server 2019, 10.0 = 2022, 12.0 = 2025
+  The oldest system the VM must still be able to move to: a VM moves to the same or a newer version, never to an older one.
+  ASK     > [10.0]
+  TYPED <Enter>
+  ASK   Where is the installation ISO? A file window opens if this server has a desktop.
+
+  Full path of the installation ISO (e.g. D:\ISO\WS2022.iso or \\server\share\WS2022.iso)
+  The test VM starts from it to install its operating system.
+  ASK     > (Enter cancels)
+  TYPED C:\HyperV-Node-Setup\WS2022.iso
+
+  Restart Windows by itself after the Hyper-V role is installed? (y/n)
+  The role needs one restart. With n you restart the server yourself; then phase 1 is chosen again.
+  ASK     > [n]
+  TYPED n
+  INFO  Answers saved in C:\HyperV-Node-Setup\HyperV-Node.answers.json
+
+==== STORAGE =================================================================
+
+Key   Size    What happens                                        Now Where
+---   ----    ------------                                        --- -----
+Disk1 7.00 TB RAW disk: ERASED and set up whole (GPT, NTFS 64 KB) -   disk 1 DELL VD1 (7.00 TB, RAID)
+
+-- Dry run first: nothing is changed -----------------------------------------
+  INFO  Settings from: questions
+  TODO  1.1 Ports: rename 'Ethernet 1' -> Port1, 'Ethernet 2' -> Port2
+  TODO  1.2 Storage: ERASE the RAW disk 1 DELL VD1 (7.00 TB, RAID) and set it up as V: 'HyperV-Data' (GPT, NTFS 64 KB); Hyper-V's folders go to V:\Hyper-V
+  TODO  1.3 Firewall: add HVNode-LiveMigration-TCP-6600, HVNode-SMB-TCP-445
+  TODO  1.4 Hyper-V: install the role with its tools (Windows must restart; then phase 1 is chosen again)
+  INFO  1.5 to 1.8 Host settings, switch, ISO and VM: after Hyper-V runs (phase 1 is chosen again then). Their settings are checked now:
+  INFO  1.6 Switch: 'ExtSwitch' on Port1 (Intel E810-XXV #1, 10.10.50.5); then the host's address and gateway must answer
+  TODO  1.7 ISO: copy C:\HyperV-Node-Setup\WS2022.iso to V:\ISO
+  TODO  1.8 VM: VM01, Gen 2, version 10.0, 4 vCPU, 8 GB, 127 GB disk on V:, processor compatibility on, Secure Boot (Windows), no VLAN
+
+  Go through the steps now? Each change is explained and asked on its own before it is made.
+  ASK     > [y/N]
+  TYPED y
+
+  STEP 1/9  1.1  Ports  [CHANGES THIS SERVER]
+  [░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░]  0/9 steps
+      What: gives every physical network port a short name, in hardware order:
+              'Ethernet 1' -> Port1
+              'Ethernet 2' -> Port2
+      Why:  the names then have no spaces and are the same on every server, so the ports of the switch are chosen by number.
+            Addresses and VLANs do not change. The iDRAC USB card keeps its name.
+      Command: Rename-NetAdapter, once per port
+
+  Run this step?
+  ASK     > [y/N]
+  TYPED y
+  INFO  Old and new port names are kept in C:\HyperV-Node-Setup\HyperV-Node.portmap.json
+  OK    1.1 Ports done
+  OK    checked: the ports are named Port1, Port2
+
+  STEP 2/9  1.2  Storage  [CHANGES THIS SERVER]  [ERASES A DISK]
+  [███░░░░░░░░░░░░░░░░░░░░░░░░░░░]  1/9 steps
+      What: the RAW disk 1 DELL VD1 (7.00 TB, RAID) is ERASED and set up as one NTFS volume V: 'HyperV-Data' (GPT, 64 KB clusters).
+            RAW means that Windows reads no partitions on it: make sure no other system uses it.
+      Why:  the VMs get a volume of their own, never C:: their files stay together there, and a full volume cannot stop Windows.
+      Command: Initialize-Disk -Number 1 -PartitionStyle GPT; New-Partition -UseMaximumSize -DriveLetter V; Format-Volume -FileSystem NTFS -AllocationUnitSize 65536
+
+  Erase that disk and make it the data volume?
+  ASK     Type yes (in English; YES, Yes or yes) to do it (anything else: not done)
+  TYPED yes
+  OK    1.2 Storage done: V: is the place for the VMs
+  INFO  Answers saved in C:\HyperV-Node-Setup\HyperV-Node.answers.json
+  OK    checked: the data volume is there: V: HyperV-Data, 7.00 TB, NTFS, 6.99 TB free
+
+  STEP 3/9  1.3  Firewall  [CHANGES THIS SERVER]
+  [███████░░░░░░░░░░░░░░░░░░░░░░░]  2/9 steps
+      What: adds or turns on the inbound rule(s) of this wizard, for the Domain and Private profiles:
+              HVNode-LiveMigration-TCP-6600  (TCP 6600)
+              HVNode-SMB-TCP-445  (TCP 445)
+            The rules allow their ports from any address in the Domain and Private profiles: the wizard does not know your networks.
+      Why:  a move into this host connects to it on TCP 6600 (live migration) and TCP 445 (SMB, for the disks).
+      Command: New-NetFirewallRule -Direction Inbound -Protocol TCP -Action Allow (Enable-NetFirewallRule for a rule that exists)
+
+  Run this step?
+  ASK     > [y/N]
+  TYPED y
+  OK    1.3 Firewall done
+  OK    checked: both inbound rules are there and on (TCP 6600 and TCP 445)
+
+  STEP 4/9  1.4  Hyper-V role  [CHANGES THIS SERVER]  [WINDOWS MUST RESTART]
+  [██████████░░░░░░░░░░░░░░░░░░░░]  3/9 steps
+      What: installs the Hyper-V role with its management tools. The phase ends after this step: Windows must restart.
+      Why:  without the role this server can neither run nor receive VMs.
+      Command: Install-WindowsFeature Hyper-V -IncludeManagementTools
+
+  Run this step?
+  ASK     > [y/N]
+  TYPED y
+  OK    1.4 Hyper-V role done
+  OK    checked: the Hyper-V role is installed; it runs after Windows has restarted
+
+  ========================================================================
+  Phase 1 - Set up this node
+  Step  Name                                             Result Time
+  1.1   Ports                                            OK     00:00
+  1.2   Storage                                          OK     00:00
+  1.3   Firewall                                         OK     00:00
+  1.4   Hyper-V role                                     OK     00:00
+  1.5   Host settings                                    LEFT   -
+  1.6   Switch                                           LEFT   -
+  1.7   ISO                                              LEFT   -
+  1.8   Test VM                                          LEFT   -
+  1.9   Verify                                           LEFT   -
+  ------------------------------------------------------------------------
+  totals: 4 done, 0 failed, 5 not done
+
+==== RESTART =================================================================
+  WARN  Windows must restart for Hyper-V. After the restart start the wizard and choose phase 1 again: it goes on at step 1.5.

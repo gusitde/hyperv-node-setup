@@ -16,7 +16,7 @@ Use way 2 when you want the same settings in every run and no questions.
 3. Fill in the values:
    - Every backslash in a path is written twice. An empty value takes the default. Keys that start with an underscore are notes.
    - `DataTarget` is the key from the STORAGE list. Left empty, the wizard takes the one empty PERC virtual disk by itself, or the disk given by `DiskNumber`. For a "keep" line (a volume used as it is), leave `DataTarget` empty and set `DriveLetter` to its letter instead. The saved answers also hold `DiskUniqueId` and `DataTargetId`, the identity of the marked place: leave them out of a file you write yourself.
-   - `DiskNumber` is -1 when no disk number is given.
+   - `DiskNumber` is -1 when no disk number is given. A `DiskNumber` in a file is trusted by its number alone: the wizard cannot tell that it is the disk you meant. Give the place by its key (`DataTarget`) where you can: the STORAGE list shows its name, size and serial number before you answer.
    - `NetAdapterName` takes 1 or 2 port numbers from the PORTS list, for example `[1, 2]`. The names `["Port1", "Port2"]` work too.
    - `VMVlanId` left empty takes the VLAN of the marked ports. 0 means no VLAN.
    - `ClusterName` is the cluster to link this host with (phase 2). Left empty, nothing is linked: phase 2 has nothing to do, and phase 3 scans this host only.
@@ -55,6 +55,27 @@ Use way 2 when you want the same settings in every run and no questions.
 7. If `IsoPath` is on the volume that gets a new letter, change `IsoPath` in your file to the new letter before the run after the restart (the dry run warns about it). The same holds for the settings file itself when it is on that volume.
 8. A setting that is wrong stops the run at once, with the name of the setting and the reason. A key that the wizard does not know is refused ("unknown setting").
 9. To see every setting and where its value comes from, choose **7) Settings** on the first page. For a settings file, the wizard says that the settings come from a file: change them there.
+
+The limits of the settings. A value outside them is refused with the name of the setting and the reason, in a file and on the command line alike:
+
+| Setting | Limit |
+|---------|-------|
+| `DriveLetter` | one letter from D to Z (`V:` is taken as V) |
+| `VolumeLabel` | letters, digits, space, `_` or `-`, 1 to 32 characters |
+| `MigrationNetwork` | empty, or an IPv4 subnet like `10.10.50.0/24` |
+| `MaxMigrations` | 1 to 16 |
+| `SwitchName` | 1 to 100 characters, without a backslash, slash, colon, asterisk, question mark, quote, angle bracket, vertical bar or square bracket |
+| `NetAdapterName` | 1 or 2 ports, by number or by name |
+| `VMName` | letters, digits, `.` `_` `-`, starting with a letter or digit, at most 63 |
+| `CpuCount` | 1 to 240 |
+| `MemoryGB` | 1 to 4096 |
+| `DiskGB` | 20 to 65536 |
+| `VMVlanId` | 0 to 4094 |
+| `GuestOS` | Windows or Linux |
+| `TargetVersion` | 8.0, 9.0, 10.0, 11.0 or 12.0 |
+| `DiskNumber` | -1 to 999 |
+| `ClusterName` | a computer name (letters, digits, hyphens, dots), not an address |
+| `DiskUniqueId`, `DataTargetId` | text of at most 300 characters |
 
 These options belong to the command line. `-DataTarget` and `-DiskNumber` are also keys of the settings file. `-MinDiskTB` is not: it is command line only.
 

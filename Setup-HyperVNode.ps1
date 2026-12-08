@@ -12,6 +12,15 @@
 
         .\Setup-HyperVNode.ps1
 
+    Keep the folder on the server's own disk, where only administrators write, for example
+    under C:\Program Files: what the wizard saves next to itself is trusted at the next run.
+    The start says so when the folder is on a file share or on a drive that is not fixed (a
+    mapped drive, a USB stick), or when accounts other than the administrators group, the
+    system and the account that runs the wizard may add files to it. Phase 1, phase 2 and
+    "Prepare the test VM" do not start from such a folder. The wizard does not start in
+    PowerShell 7 (pwsh), and not when a file of the folder HyperVNode is missing or a script
+    was added to it.
+
     THE FIRST PAGE lists what the wizard does. You choose by number:
       1  Phase 1 - Set up this node
       2  Phase 2 - Link with the cluster
@@ -64,7 +73,10 @@
                         card on the switch. The network on those ports drops for some seconds:
                         run the wizard from the iDRAC virtual console, not over RDP. When the
                         host's network does not come back, the switch is removed again.
-      1.7 ISO           the installation ISO is copied to V:\ISO.
+      1.7 ISO           the installation ISO is copied to V:\ISO (a copy that is there is kept
+                        only when it is the same file and only administrators can change it;
+                        an ISO given at its place gets the same checks). A copy that fails is
+                        removed again, and the error says so.
       1.8 Test VM       a Generation 2 VM at the configuration version of the destination,
                         with processor compatibility on, Secure Boot, its disk on V:, the ISO
                         in its DVD drive. No virtual TPM (its keys would have to move too).
@@ -73,6 +85,15 @@
     PHASE 2 - LINK WITH THE CLUSTER (changes Active Directory and refreshes this host's
     Kerberos tickets, never a cluster node; the cluster must be in the Active Directory
     domain of this server)
+    What the link means: after it, whoever controls this host can act on every node as any
+    domain user that is not marked sensitive, an administrator too, and the other way round.
+    The cluster is asked itself, over a connection that demands Kerberos, and must be the
+    cluster that was named; its own list of nodes is the list of the link. Each node must
+    say itself that it belongs to it. A node that cannot be asked, or that the cluster does
+    not show as Up and that says no, is left out: nothing is written for it, the phase ends
+    with exit code 1, and the others are written. Read every account name before you say
+    yes. A link that would reach a domain controller or a protected account is refused, and
+    nothing is written.
       2.1 Find the cluster   by its name or the name of one node; the cluster names its nodes.
       2.2 Check the nodes    state, TCP 6600 and 445, live-migration settings.
       2.3 Account of this host, 2.4 one step per node account: constrained delegation for
@@ -109,7 +130,9 @@
         asked; every change is still asked. A required setting that is missing stops the phase.
       A value given on the command line wins over both.
 
-    A RUN WITHOUT THE FIRST PAGE, for a scheduled task or another script
+    A RUN WITHOUT THE FIRST PAGE, for a scheduled task or another script. Start PowerShell
+    with -NonInteractive for such a run (powershell.exe -NonInteractive -File ...): the wizard
+    then never asks, also when the task runs in the session of a signed-in user.
       -Phase 3, -Phase 4   scan, and make the report. Unattended they only read: the
                            transfer test is left out when nobody can answer.
       -Phase 1, -Phase 2   in a session that cannot ask they show their dry run only. Changes
@@ -120,11 +143,11 @@
     itself, the operating system inside the VM.
 
     A log of every run is written next to the script, or to the TEMP folder when that is not
-    writable (HyperV-Node_<time>.log).
+    writable (HyperV-Node_<time>.log). Its last line names the exit code.
     Exit codes: 0 done, 1 cannot go on, not complete, or nobody could answer a question
-    (see the FAIL line), 2 stopped by you, 3 a step failed, 10 Windows must restart, then
-    choose phase 1 again. A run with the first page ends with the code of the last thing
-    that was done in it.
+    (see the FAIL or WARN line: phase 2 gives 1 also for a node that was left out), 2 stopped
+    by you, 3 a step failed, 10 Windows must restart, then choose phase 1 again. A run with
+    the first page ends with the code of the last thing that was done in it.
 
 .PARAMETER Phase
     Run one phase (1 to 4) without the first page, then end.
@@ -169,11 +192,11 @@
     VLAN ID of the test VM's network card. Default: the VLAN ID set in the chosen ports'
     drivers (or of the host's card on an existing switch); 0 = no VLAN (untagged).
 .PARAMETER TargetVersion
-    Configuration version of the test VM. Default 10.0 (a Windows Server 2022 destination).
-    8.0 = Windows Server 2016, 9.0 = Windows Server 2019, 10.0 = Windows Server 2022,
-    12.0 = Windows Server 2025. Versions between them (10.5, 11.0, 11.2) are those of Azure
-    Local and Windows 11 builds: a host with Windows Server 2022 makes and runs VMs up to
-    10.0, a host with Windows Server 2025 all of them.
+    Configuration version of the test VM: 8.0, 9.0, 10.0, 11.0 or 12.0. Default 10.0 (a
+    Windows Server 2022 destination). 8.0 = Windows Server 2016, 9.0 = Windows Server 2019,
+    10.0 = Windows Server 2022, 12.0 = Windows Server 2025; 11.0 is a version of Azure Local
+    and of Windows 11 builds. A host with Windows Server 2022 makes and runs VMs up to 10.0,
+    a host with Windows Server 2025 all of them.
 .PARAMETER IsoPath
     The installation ISO.
 .PARAMETER RestartIfNeeded

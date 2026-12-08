@@ -34,7 +34,8 @@
     if (result.note) return out + line('info', '  INFO  ' + result.note);
     if (q.type !== 'cluster') return out;
     if (result.value === '') return out + line('info', '  INFO  No cluster is named: there is nothing to link. Phase 2 is not done.');
-    return out + line('ok', clusterFound(result.value)) + line('info', '  INFO  Answers saved in C:\\Tools\\HyperV-Node-Setup\\HyperV-Node.answers.json');
+    var saved = '  INFO  Answers saved in C:\\Program Files\\HyperV-Node-Setup\\HyperV-Node.answers.json';
+    return out + line('ok', clusterFound(result.value)) + line('info', saved);
   }
   function sectionHead(q) {
     if (q.n === 17) {
@@ -42,6 +43,7 @@
         line('dim', '  Lets this host and the Azure Local cluster move VMs to each other (shared-nothing live migration).') +
         line('dim', '  It changes Active Directory: the computer accounts of this host and of every node get constrained delegation.') +
         line('dim', '  On this host it only refreshes the Kerberos tickets. No cluster node is changed.') +
+        line('dim', '  After it, this host and the nodes trust each other fully: whoever controls one of them can act on the others as any user.') +
         line('dim', '  It needs a domain account that may set delegation (Domain Admins may).');
     }
     return line('sec', '==== QUESTIONS ' + rep('=', 63)) +

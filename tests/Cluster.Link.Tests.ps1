@@ -111,7 +111,7 @@ Describe 'Get-ClusterLink: the rows and the changes' {
         @($n.Facts.Versions) | Should -Contain '10.0'
         @($n.Facts.Switches) | Should -Be @('ExtSwitch')
     }
-    It 'a node that is not Up: no port test, no facts' {
+    It 'a node that is not Up: it is asked on TCP 5985 like every node, but the ports of a move are not tested and no facts are read' {
         Add-HVCluster -W $global:HVWorld -States @('0', '1', '0')
         $l = Get-ClusterLink -Cfg $script:Cfg -Running $true
         $d = $l.Nodes[1]
@@ -119,8 +119,21 @@ Describe 'Get-ClusterLink: the rows and the changes' {
         $d.Port6600 | Should -BeFalse
         $d.Port445 | Should -BeFalse
         $d.Facts.Known | Should -BeFalse
-        Should -Invoke Test-TcpPort -Times 0 -ParameterFilter { $ComputerName -eq 'azl-n2.corp.example' }
-        Should -Invoke Test-TcpPort -Times 2 -ParameterFilter { $ComputerName -eq 'azl-n1.corp.example' }
+        Should -Invoke Test-TcpPort -Times 1 -Exactly -ParameterFilter { $ComputerName -eq 'azl-n2.corp.example' -and $Port -eq 5985 }
+        Should -Invoke Test-TcpPort -Times 0 -Exactly -ParameterFilter { $ComputerName -eq 'azl-n2.corp.example' -and $Port -ne 5985 }
+        Should -Invoke Get-VMHost -Times 0 -Exactly -ParameterFilter { $ComputerName -eq 'azl-n2.corp.example' }
+        foreach ($want in 5985, 6600, 445) {
+            Should -Invoke Test-TcpPort -Times 1 -Exactly -ParameterFilter { $ComputerName -eq 'azl-n1.corp.example' -and $Port -eq $want } -Because "$want"
+        }
+    }
+    It 'a node that is not Up and answers (Paused): asked and confirmed, and still no port of a move is tested and no facts are read' {
+        Add-HVCluster -W $global:HVWorld -States @('0', '2', '0')
+        $l = Get-ClusterLink -Cfg $script:Cfg -Running $true
+        $l.Nodes[1].State | Should -Be 'Paused'
+        $l.Nodes[1].Unasked | Should -BeExactly ''
+        $l.Nodes[1].Facts.Known | Should -BeFalse
+        Should -Invoke Test-TcpPort -Times 0 -Exactly -ParameterFilter { $ComputerName -eq 'azl-n2.corp.example' -and $Port -ne 5985 }
+        @($l.Changes | ForEach-Object Account) | Should -Be @('HV-NODE-01', 'AZL-N1', 'AZL-N2', 'AZL-N3')
     }
     It 'facts are read only when Hyper-V runs here (Running false: not read)' {
         $l = Get-ClusterLink -Cfg $script:Cfg -Running $false
@@ -161,10 +174,14 @@ Describe 'Get-ClusterLink: the rows and the changes' {
         (@($l.Changes | Where-Object Account -eq 'AZL-N2')[0]).Widens | Should -BeTrue
         (@($l.Changes | Where-Object Account -eq 'AZL-N1')[0]).Widens | Should -BeFalse
     }
-    It 'a node reached by its short name only (no dnshostname in Active Directory) gets the FQDN of the cluster domain' {
+    It 'a node whose account has no dnshostname in Active Directory gets the FQDN of the cluster domain for its row, and is not asked under it' {
         $global:HVWorld.AD['AZL-N1'].Dns = ''
         $l = Get-ClusterLink -Cfg $script:Cfg -Running $true
         $l.Nodes[0].Fqdn | Should -Be 'azl-n1.corp.example'
+        $l.Nodes[0].Unasked | Should -Be 'its computer account carries no full name in Active Directory, and a node is asked only under that name'
+        Should -Invoke Get-CimInstance -Times 0 -Exactly -ParameterFilter { $ClassName -eq 'MSCluster_Cluster' -and $ComputerName -eq 'azl-n1.corp.example' }
+        Should -Invoke New-CimSession -Times 0 -Exactly -ParameterFilter { "$ComputerName" -eq 'azl-n1.corp.example' }
+        $l.Nodes[0].Facts.Known | Should -BeTrue -Because 'the ports and the facts are still read under the name of the cluster domain'
     }
     It 'the account flags of the host and of the nodes are carried for the trust notes' {
         $global:HVWorld.AD['HV-NODE-01'].Uac = [int64](4096 -bor 0x2000)

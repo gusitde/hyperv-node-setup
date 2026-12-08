@@ -83,12 +83,24 @@ function Test-PreflightProcessorUnfit {
     return $unfit
 }
 
+# Says so and returns $true when the wizard was started in PowerShell 7: it is made for Windows
+# PowerShell 5.1, and the Windows modules it uses behave differently in PowerShell 7 (some arrive
+# there as copies of their objects). Nothing of it was ever run there, so it does not start there.
+function Test-PreflightWrongEdition {
+    if ((Get-PowerShellEdition) -ne 'Core') { return $false }
+    Write-Line 'FAIL' ("This is PowerShell $($PSVersionTable.PSVersion) (pwsh). The wizard is made for Windows PowerShell 5.1: " +
+        'start "Windows PowerShell" as administrator (powershell.exe) and run it there. Nothing was changed.')
+    return $true
+}
+
 # Returns $true when the run cannot go on.
 function Get-Preflight {
     $fail = $false
     Write-Section 'SERVER'
     if (-not (Test-IsAdmin)) { Write-Line 'FAIL' 'Run PowerShell as Administrator.'; return $true }
+    if (Test-PreflightWrongEdition) { return $true }
     if (Test-PreflightModulesMissing) { return $true }
+    Write-OpenFolderWarning
     $os = Get-CimInstance -ClassName Win32_OperatingSystem
     $cs = Get-CimInstance -ClassName Win32_ComputerSystem
     $bios = Get-CimInstance -ClassName Win32_BIOS -ErrorAction SilentlyContinue
@@ -99,6 +111,10 @@ function Get-Preflight {
     if ([int]$os.ProductType -eq 1) {
         Write-Line 'FAIL' 'This is not Windows Server (it is a client Windows). The script needs Windows Server; 2022 or 2025 for a version 10.0 VM.'
         $fail = $true
+    }
+    elseif ("$($os.BuildNumber)" -match '\A\d+\z' -and [int]$os.BuildNumber -lt 20348) {
+        Write-Line 'WARN' ("This Windows Server (build $($os.BuildNumber)) is older than Windows Server 2022. The wizard is made for " +
+            '2022 and 2025, and nothing of it was tested on an older one: read every dry run with care.')
     }
     if ($cs.PartOfDomain) { Write-Line 'OK' "Member of the domain $($cs.Domain)" }
     else { Write-Line 'WARN' 'Not in a domain. Kerberos live migration needs both hosts in Active Directory: join the domain before the move.' }

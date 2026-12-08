@@ -32,7 +32,7 @@ function Read-PhaseState {
 function Save-PhaseResult {
     param([int]$Phase, [int]$Code)
     $state = Read-PhaseState
-    $state["$Phase"] = [pscustomobject]@{ code = $Code; at = (Get-Date).ToString('yyyy-MM-dd HH:mm') }
+    $state["$Phase"] = [pscustomobject]@{ code = $Code; at = (Get-TimeStamp) }
     $out = [ordered]@{ _note = 'The result of the last run of each phase, as the first page of Setup-HyperVNode shows it.' }
     $out['_computer'] = "$env:COMPUTERNAME"
     foreach ($key in @($state.Keys | Sort-Object)) { $out[$key] = $state[$key] }

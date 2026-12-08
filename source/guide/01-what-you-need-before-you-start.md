@@ -1,6 +1,6 @@
 # Hyper-V node setup: step by step
 
-Setup-HyperVNode.ps1 (version 2.0.0) is a wizard. It turns a Dell server into a Hyper-V node with one test VM. It can also link this node with an Azure Local cluster, scan both sides and write a sizing report: do the VMs of the cluster fit on this node? It moves nothing. You start it with one command and it shows a first page with a numbered list. Nothing is changed without showing you first and asking you.
+Setup-HyperVNode.ps1 (version 2.0.1) is a wizard. It turns a Dell server into a Hyper-V node with one test VM. It can also link this node with an Azure Local cluster, scan both sides and write a sizing report: do the VMs of the cluster fit on this node? It moves nothing. You start it with one command and it shows a first page with a numbered list. Nothing is changed without showing you first and asking you. Every screen of every step, as the real code prints it on a stand-in server, is on one page: [DRY-RUN.html](DRY-RUN.html).
 
 ## How the wizard works
 
@@ -35,8 +35,8 @@ The results table uses these words:
 ## What you need before you start
 
 - Access to the iDRAC virtual console of the Dell server, or the server itself. The switch step moves the network of the server, so it is refused over RDP or PowerShell remoting.
-- Windows Server 2022 or 2025. A client Windows is refused. On a server with the desktop the wizard opens windows to mark a place or a file. Without a desktop it shows a list in the console instead.
-- Windows PowerShell 5.1, started as Administrator. The first lines of every run check this and check that the PowerShell modules it uses are there (Storage, NetAdapter, NetTCPIP, DnsClient, NetSecurity, NetConnection, CimCmdlets, ServerManager). A missing one stops the run with a FAIL that names it. The Hyper-V module comes with the Hyper-V role.
+- Windows Server 2022 or 2025. A client Windows is refused. A Windows Server older than 2022 gets a WARN: nothing of the wizard was tested on it. On a server with the desktop the wizard opens windows to mark a place or a file. Without a desktop it shows a list in the console instead.
+- Windows PowerShell 5.1 (powershell.exe), started as Administrator. PowerShell 7 (pwsh) is refused. The first lines of every run check this and check that the PowerShell modules it uses are there (Storage, NetAdapter, NetTCPIP, DnsClient, NetSecurity, NetConnection, CimCmdlets, ServerManager). A missing one stops the run with a FAIL that names it. The Hyper-V module comes with the Hyper-V role.
 - Virtualization switched on in the BIOS (F2 System Setup, System BIOS, Processor Settings, Virtualization Technology: Enabled). Until Hyper-V runs, the wizard stops with a FAIL if the processor shows it is off.
 - A place for the VMs of at least 100 GB, normally the 7 TB of the PERC. It can be an existing NTFS or ReFS volume, free space on a GPT disk (also on the disk of C:), or an empty (RAW) disk. A Storage Spaces disk is listed too. The wizard lists every place it may use and you mark one. Nothing on an existing volume is erased.
 - The installation ISO for the operating system of the test VM. Its name ends in .iso and it is at least 1 MB.

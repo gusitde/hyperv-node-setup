@@ -12,6 +12,8 @@ For a scheduled task or another script, the wizard can run one thing and end, wi
 
 `-Phase` takes a number from 1 to 4.
 
+In every example below, add `-NonInteractive` to the command line of PowerShell. It tells the wizard that nobody can answer: the wizard then never asks. This counts in the console window (powershell.exe, a scheduled task). An editor that starts its own console with `-NonInteractive` can still ask, so the wizard does not take it as a sign that nobody answers. Phases 1 and 2 show their dry run and change nothing, and the transfer test of phase 3 is left out. Without it, a run that has a console could wait at a question. The last line of the log names the exit code ("Exit code 0: done.").
+
 ### Phases 3 and 4
 
 They have no dry run and ask nothing, except the transfer test of phase 3, so they run unattended. Phase 3 does not do the transfer test in a session that cannot ask: it never confirms anything by itself. Step 3.4 says "3.4 Transfer test: not done, this session cannot ask, and the test writes files only after a yes. Nothing was changed by this step." and its row is SKIP. The move time in the report then rests on an assumption. Phase 4 needs the saved scan of phase 3. Both phases note their result for the first page.
@@ -21,6 +23,8 @@ At a console, `-Phase 3` asks "Measure the transfer rate?" in step 3.4, as it do
 ### Phases 1 and 2
 
 In a session that cannot ask (a scheduled task, for example), they show their dry run only and change nothing. The wizard says: "DRY RUN: nothing was changed. This session cannot ask: to make the changes, start Setup-HyperVNode.ps1 at the console of the server and choose phase 1." Changes are made at the console, where each one is asked. The exit code of phase 1 is 0, or 1 when something stops the phase (a FAIL line, or a missing setting). Phase 2 needs the cluster name in the settings, because it cannot ask for it. Without a name it says "No cluster is named: there is nothing to link. Give ClusterName in the settings file or on the command line, or start the wizard at the console to be asked." and ends with exit code 1.
+
+Phase 2 in such a session gives these codes. When its dry run has accounts to change, it ends with exit code 0, also when a node was left out as well: nothing is changed, and the dry run shows the WARN line of the node. When the only thing left is a node that could not be asked (a node that is down, or one that Kerberos could not ask), nothing is to change, and phase 2 ends with exit code 1: it runs step 2.6, which only reads, and ends with the WARN "Phase 2 is not complete for ...". That WARN says what to check or what to wait for. When the cluster cannot be confirmed (the cluster has no account in Active Directory, or it could not be asked itself with Kerberos, or it is not the cluster that was named), phase 2 ends with exit code 1 and a FAIL line. So a scheduled check reads the code and the last lines of the log together: 0 can be a dry run with changes still to make.
 
 No question is put in such a session, so a scheduled task never waits for an answer. If a session stops being able to ask while the questions of phase 1 run, phase 1 ends with exit code 1 and says "The questions were not answered to the end: this session cannot ask. Nothing was changed. Start the wizard at the console of the server, or give the settings in a file (-ConfigFile)." A step that is declined because nobody can answer says "not done, nobody can answer. Nothing was changed by this step." and the phase ends with exit code 1.
 
@@ -33,8 +37,17 @@ A run without the first page takes its settings from the saved answers, or from 
 For example, a scheduled task can start the scan again each week and make a new report:
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\Tools\HyperV-Node-Setup\Setup-HyperVNode.ps1 -Phase 3
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\Tools\HyperV-Node-Setup\Setup-HyperVNode.ps1 -Phase 4
+powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "C:\Program Files\HyperV-Node-Setup\Setup-HyperVNode.ps1" -Phase 3
+powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "C:\Program Files\HyperV-Node-Setup\Setup-HyperVNode.ps1" -Phase 4
+```
+
+To make the report only when the scan worked, run phase 4 only when phase 3 ended with 0 (a phase 3 that ended with 1 saved a scan that lacks a node):
+
+```powershell
+powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "C:\Program Files\HyperV-Node-Setup\Setup-HyperVNode.ps1" -Phase 3
+if ($LASTEXITCODE -eq 0) {
+    powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "C:\Program Files\HyperV-Node-Setup\Setup-HyperVNode.ps1" -Phase 4
+}
 ```
 
 The account of the task must be able to read the cluster, as for phase 3 at the console.

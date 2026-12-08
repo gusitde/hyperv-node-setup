@@ -3,7 +3,7 @@
   var MORE = ['Check the test VM: is it ready to move?', 'Prepare the test VM for a move (the ISO leaves it)',
     'Settings: show them, or have the questions asked again', 'Exit'];
   var MORE_LINKS = ['#check', '#prepare', '#settings', ''];
-  var SAVED = 'saved answers C:\\Tools\\HyperV-Node-Setup\\HyperV-Node.answers.json';
+  var SAVED = 'saved answers C:\\Program Files\\HyperV-Node-Setup\\HyperV-Node.answers.json';
   var NEW = 'not run yet';
   // What the page says after a phase name (Start/PhaseState.ps1): the word of the last result, and when.
   var STATES = [

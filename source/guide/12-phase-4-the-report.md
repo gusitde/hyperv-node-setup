@@ -2,7 +2,17 @@
 
 Choose **4) Phase 4 - Create the report**. Phase 4 makes the sizing report from the scan that phase 3 saved. It reads one file (`HyperV-Node.scan.json`) and writes one page (`HyperV-Node.report.html`). It touches no server, so it can be chosen again at any time, for example after you change what you want to tick in the report. If there is no saved scan, it stops with "there is no saved scan yet: choose phase 3 first" (exit code 1).
 
-It needs `REPORT-TEMPLATE.html` next to the script. On a server with a desktop, the wizard opens the page in the browser. The page needs no internet. A sample of a report, made with a made-up cluster, is in the folder: [REPORT-SAMPLE.html](REPORT-SAMPLE.html).
+It needs `REPORT-TEMPLATE.html` next to the script. On a server with a desktop, the wizard hands the page to the desktop (explorer.exe), which opens it in the browser: the browser then runs with the rights of the desktop user, not with those of the administrator window. The page needs no internet. A sample of a report, made with a made-up cluster, is in the folder: [REPORT-SAMPLE.html](REPORT-SAMPLE.html).
+
+When the scan is a day old or more, the wizard says so, because a phase 3 that failed leaves the scan of an earlier day in place:
+
+```
+WARN  This scan is 2 day(s) old: the report shows both sides as they were then. Choose phase 3 first for the figures of today.
+```
+
+The top of the page says "Scanned <time> by Setup-HyperVNode <version>". That is the version that made the scan, which can be an older one than the version that made the page.
+
+**Look before you send it on.** The page and the VM list (`HyperV-Node.vms.csv`) hold the names of VMs, nodes and switches, and the account that scanned. Read them before you send them to anybody. In the VM list, a text that starts like a formula (with `=`, `+`, `-` or `@`) has an apostrophe in front, so that Excel shows it as text and does not run it.
 
 ### The steps
 

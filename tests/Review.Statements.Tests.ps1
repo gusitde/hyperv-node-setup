@@ -114,7 +114,9 @@ Describe 'Write-ReportPage: the page is opened for a person at a desktop only' {
         Mock Start-Process { Add-HVCall 'Start-Process' }
         Invoke-HVTestScan | Should -Be 0
         $global:HVDesktop = $true
+        $script:OldRoot = $env:SystemRoot; $env:SystemRoot = 'C:\Windows'
     }
+    AfterEach { $env:SystemRoot = $script:OldRoot }
 
     It 'a session that cannot ask (a scheduled -Phase 4): the page is written, Start-Process is not called' {
         Set-HVCanAsk $false
@@ -125,6 +127,7 @@ Describe 'Write-ReportPage: the page is opened for a person at a desktop only' {
     It 'a person is there and a desktop exists: the page is opened once' {
         Invoke-HVTestReport | Should -Be 0
         Get-HVCallCount 'Start-Process' | Should -Be 1
+        Should -Invoke Start-Process -Times 1 -Exactly -ParameterFilter { $FilePath -eq 'C:\Windows\explorer.exe' }
     }
     It 'a person is there and no desktop exists: the page is not opened' {
         $global:HVDesktop = $false

@@ -47,8 +47,10 @@ function Write-ReportPage {
     if (-not $Ctx.Page) { throw 'the report page could not be written' }
     Write-Line 'OK' "The sizing report is in $($Ctx.Page) (open it in a browser; it needs no internet)"
     # The page is opened only for a person: a scheduled run would leave a browser behind that nobody sees.
+    # It is handed to the desktop (explorer.exe) to open: the browser then runs with the rights of the
+    # desktop, not with the administrator rights of this window.
     if ((Test-CanAsk) -and (Test-DesktopDialog)) {
-        try { Start-Process -FilePath $Ctx.Page } catch { $null = $_ }
+        try { Start-Process -FilePath (Join-Path "$env:SystemRoot" 'explorer.exe') -ArgumentList "`"$($Ctx.Page)`"" } catch { $null = $_ }
     }
 }
 
@@ -76,13 +78,27 @@ function Get-ReportSteps {
     return $steps
 }
 
-# Which scan the report is made from, in one line.
+# The age of a scan in whole days, from the time it names (2026-12-08 09:41); -1 when that cannot be read.
+function Get-ScanAgeDays {
+    param([string]$ScannedAt)
+    $at = [datetime]::MinValue
+    $plain = [System.Globalization.CultureInfo]::InvariantCulture
+    $read = [datetime]::TryParseExact("$ScannedAt", 'yyyy-MM-dd HH:mm', $plain, [System.Globalization.DateTimeStyles]::None, [ref]$at)
+    if (-not $read) { return -1 }
+    return [int][math]::Floor(((Get-Date) - $at).TotalDays)
+}
+
+# Which scan the report is made from, in one line; and a warning when that scan is a day old or
+# more (a phase 3 that failed leaves the scan of an earlier day in place).
 function Write-ReportSource {
     param($Saved)
     $text = "From the scan of $($Saved.Meta.scannedAt): $($Saved.HostSide.Name)"
     $cluster = $Saved.Scan.Cluster
     if ($cluster.name) { $text += " and the cluster $($cluster.name) ($(@($Saved.Scan.Nodes).Count) node(s), $(@($Saved.Scan.Rows).Count) VM(s))" }
     Write-Line 'INFO' $text
+    $age = Get-ScanAgeDays -ScannedAt "$($Saved.Meta.scannedAt)"
+    if ($age -lt 1) { return }
+    Write-Line 'WARN' "This scan is $age day(s) old: the report shows both sides as they were then. Choose phase 3 first for the figures of today."
 }
 
 # Phase 4. Returns the exit code: 0 done, 1 there is no usable scan, 3 a step failed.

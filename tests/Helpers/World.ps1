@@ -87,6 +87,7 @@ function global:New-HVWorldCluster {
         Nodes = @{}; Cluster = @{ Name = 'AZL-OLD'; Fqdn = 'AZL-OLD.corp.example'; Nodes = @() }; ClusterCimThrow = ''
         AD = @{}; AdFail = ''; AdClusterMachines = @(); NodeFacts = @{}; VmRowsFail = @(); Transfer = $null; ClusterResult = $null
         ClusterService = ''; ServicesThrow = ''
+        CimSessions = (New-Object System.Collections.ArrayList); CimSessionGone = $false; CimRemoveThrow = ''
     }
 }
 

@@ -1,0 +1,2149 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hyper-V Node Setup 2.0.1: a dry run, end to end</title>
+<style>
+:root{
+  --bg:#f5f4ef;--panel:#ffffff;--panel-2:#faf9f5;--ink:#1b2127;--muted:#5b6670;--line:#dcd8cf;
+  --safe:#3f6f9e;--accent:#0d7a69;--accent-soft:#e1f0ec;--danger:#b42318;--danger-soft:#fbe9e7;--hit:#c76a06;--hit-soft:#fcefdc;
+  --term-bg:#11161b;--term-line:#232b33;--term-ink:#d5dce2;--term-dim:#7b8792;--term-ok:#5fd0a8;--term-ask:#f2c14e;
+  --term-warn:#f39a4b;--term-info:#9aa6b1;--term-cyan:#6cc4e0;--term-fail:#ff7b72;
+  --shadow:0 1px 2px rgba(20,24,28,.06),0 6px 24px rgba(20,24,28,.06);
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0f1215;--panel:#171b1f;--panel-2:#1b2025;--ink:#e7e4dd;--muted:#9aa4ad;--line:#2a3138;
+  --safe:#7fb0e0;--accent:#4cc2ac;--accent-soft:#132d28;--danger:#f6776c;--danger-soft:#381714;--hit:#f3a53a;--hit-soft:#33250e;--shadow:none}}
+:root[data-theme="dark"]{
+  --bg:#0f1215;--panel:#171b1f;--panel-2:#1b2025;--ink:#e7e4dd;--muted:#9aa4ad;--line:#2a3138;
+  --safe:#7fb0e0;--accent:#4cc2ac;--accent-soft:#132d28;--danger:#f6776c;--danger-soft:#381714;--hit:#f3a53a;--hit-soft:#33250e;--shadow:none}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;scroll-padding-top:12px}
+body{margin:0;background:var(--bg);color:var(--ink);font:15.5px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+code,kbd,.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+a{color:var(--accent)}
+.skip{position:absolute;left:-999px;top:0;background:var(--panel);padding:8px 12px;z-index:10}
+.skip:focus{left:8px;top:8px}
+header.top{max-width:1360px;margin:0 auto;padding:28px 16px 8px;position:relative}
+.eyebrow{font-size:.75rem;letter-spacing:.12em;text-transform:uppercase;color:var(--accent);font-weight:650;margin:0 0 6px;padding-right:110px}
+h1{font-family:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;font-size:2.05rem;line-height:1.15;margin:0 0 10px;letter-spacing:-.01em}
+.lede{color:var(--muted);max-width:62rem;margin:0 0 10px}
+.themebtn{position:absolute;right:16px;top:24px;font:inherit;font-size:.82rem;padding:5px 12px;border-radius:8px;border:1px solid var(--line);
+  background:var(--panel);color:var(--ink);cursor:pointer}
+.themebtn:focus-visible,a:focus-visible,pre:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+h2{font-size:1.35rem;line-height:1.25;margin:0 0 8px}
+h3{font-size:1rem;line-height:1.3;margin:0}
+p{margin:0 0 10px}
+.small{font-size:.86rem;color:var(--muted)}
+.layout{max-width:1360px;margin:0 auto;padding:8px 16px 40px;display:grid;grid-template-columns:minmax(0,1fr);gap:18px}
+nav.index{min-width:0}
+nav.index details{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 12px}
+nav.index summary{cursor:pointer;font-weight:650}
+main{min-width:0}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);padding:16px 18px;margin:0 0 18px}
+.runs-nav{list-style:none;margin:8px 0 0;padding:0;font-size:.88rem}
+.runs-nav>li{margin:0 0 8px}
+.runs-nav ul{list-style:none;margin:2px 0 0;padding:0 0 0 12px;border-left:2px solid var(--line)}
+.runs-nav li a{display:block;padding:2px 4px;text-decoration:none;color:var(--ink);border-radius:6px;overflow-wrap:anywhere}
+.runs-nav li a:hover{background:var(--accent-soft)}
+.runs-nav .sid{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-weight:650;color:var(--accent)}
+.runs-nav .chip{font-size:.68rem;padding:0 6px}
+@media (min-width:1100px){
+  .layout{grid-template-columns:300px minmax(0,1fr);align-items:start}
+  nav.index{position:sticky;top:8px;max-height:calc(100vh - 16px);overflow:auto}
+}
+.run{margin:0 0 30px}
+.run>h2{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.run-no{font-size:.8rem;text-transform:uppercase;letter-spacing:.1em;color:var(--accent);font-weight:700}
+.run>p{max-width:62rem}
+.cards{display:grid;gap:12px;margin-top:12px}
+.card{background:var(--term-bg);border:1px solid var(--term-line);border-radius:12px;min-width:0;overflow:hidden;color:var(--term-ink)}
+.card:target{outline:2px solid var(--accent);outline-offset:2px}
+.card-head{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:9px 14px;border-bottom:1px solid var(--term-line);background:#161d24;color:#fff}
+.card-head h3{font-size:.95rem;min-width:0;overflow-wrap:anywhere}
+.k-step .card-head{background:#12302a}
+.k-question .card-head{background:#2d2a14}
+.k-table .card-head,.k-closing .card-head{background:#1b2a3a}
+.sid{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--term-ok);margin-right:4px}
+.kind,.flag{font-size:.7rem;letter-spacing:.06em;text-transform:uppercase;border-radius:999px;padding:1px 8px;border:1px solid #3b4752;color:#aab6c0}
+.flag{border-color:#7a5a1d;color:var(--term-ask)}
+.chip{display:inline-block;font:650 .72rem/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;border-radius:999px;padding:0 9px;
+  border:1px solid currentColor}
+.chip-ok{color:var(--accent);background:var(--accent-soft)}
+.chip-dim{color:var(--muted);background:var(--panel-2)}
+.chip-fail,.chip-warn{color:var(--danger);background:var(--danger-soft)}
+.chip-info,.chip-todo,.chip-ask{color:var(--hit);background:var(--hit-soft)}
+.card-head .chip-ok{color:var(--term-ok);background:transparent}
+.card-head .chip-dim{color:var(--term-dim);background:transparent}
+.card-head .chip-fail{color:var(--term-fail);background:transparent}
+.legend{list-style:none;display:flex;flex-wrap:wrap;gap:6px 22px;margin:0 0 12px;padding:0}
+.how{margin:0 0 12px;padding-left:20px}
+.how li{margin:0 0 6px}
+.standin{display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+.standin figure{margin:0;min-width:0}
+.standin figcaption{font-size:.88rem;color:var(--muted);margin:0 0 4px}
+@media (min-width:1100px){.standin{grid-template-columns:repeat(2,minmax(0,1fr))}}
+pre.con{margin:0;padding:12px 14px;font:12.5px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre;overflow-x:auto;
+  max-width:100%;color:var(--term-ink);tab-size:4}
+.s-ok{color:var(--term-ok)} .s-info{color:var(--term-info)} .s-ask{color:var(--term-ask)} .s-warn{color:var(--term-warn)}
+.s-fail{color:var(--term-fail)} .s-todo{color:var(--term-cyan)} .s-dim{color:var(--term-dim)} .s-sec{color:var(--term-cyan)}
+.lab{color:#fff;font-weight:650}
+.typed{display:inline-block;background:#2d2a14;border:1px solid #7a5a1d;border-radius:6px;padding:0 8px;color:var(--term-ask)}
+.typed b{color:#fff;font-weight:650}
+.typed-lab{font-size:.85em;opacity:.85}
+.panel .typed{background:var(--hit-soft);border-color:var(--hit);color:var(--hit)}
+.panel .typed b{color:var(--ink)}
+.panel .s-ok{color:var(--accent)} .panel .s-info{color:var(--muted)} .panel .s-ask,.panel .s-warn{color:var(--hit)}
+.panel .s-fail{color:var(--danger)} .panel .s-todo{color:var(--safe)}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the runs</a>
+<header class="top">
+  <button class="themebtn" id="theme" type="button" aria-label="Switch light or dark">Light / dark</button>
+  <p class="eyebrow">Setup-HyperVNode 2.0.1 &middot; a dry run, end to end</p>
+  <h1>What the wizard does, step by step</h1>
+  <p class="lede">This page shows the real wizard, version 2.0.1, at work. It was run on 8 December 2026, on a stand-in server, in nine runs one after the
+  other. Every console line on this page was printed by the real code. Nothing here ran on real hardware, and no line was typed in by hand.</p>
+  <p class="lede">A stand-in server is a test double: the wizard's code ran on a development computer, and every Windows command it called was
+  answered the way a server answers. So this page shows what the wizard says and does at each step. It does not prove how a real server behaves.</p>
+  <p class="lede">The wizard is built to be safe. At every step it says what it will do, why, and with which command. It asks yes or no. It does the
+  work, and then it reads the result back from the server. A test runs the wizard again and checks that each line on this page
+  is still what the code prints.</p>
+</header>
+<div class="layout">
+<nav class="index" aria-label="The runs and their steps">
+<details id="index-box">
+<summary>The runs and their steps</summary>
+<ol class="runs-nav">
+<li class="run-link"><a href="#run-1"><b>Run 1</b> Dry run of phase 1 on a blank server</a></li>
+<li class="run-link"><a href="#run-2"><b>Run 2</b> Phase 1, first run: the questions and the first four steps</a><ul class="steps">
+<li><a href="#r2-1.1"><span class="sid">1.1</span> Ports <span class="chip chip-ok" title="done, then read back and checked">OK</span></a></li>
+<li><a href="#r2-1.2"><span class="sid">1.2</span> Storage <span class="chip chip-ok" title="done, then read back and checked">OK</span></a></li>
+<li><a href="#r2-1.3"><span class="sid">1.3</span> Firewall <span class="chip chip-ok" title="done, then read back and checked">OK</span></a></li>
+<li><a href="#r2-1.4"><span class="sid">1.4</span> Hyper-V role <span class="chip chip-ok" title="done, then read back and checked">OK</span></a></li>
+<li><a href="#r2-c23"><span class="sid">1.5</span> Host settings <span class="chip chip-dim" title="not reached in this run">LEFT</span></a></li>
+<li><a href="#r2-c23"><span class="sid">1.6</span> Switch <span class="chip chip-dim" title="not reached in this run">LEFT</span></a></li>
+<li><a href="#r2-c23"><span class="sid">1.7</span> ISO <span class="chip chip-dim" title="not reached in this run">LEFT</span></a></li>
+<li><a href="#r2-c23"><span class="sid">1.8</span> Test VM <span class="chip chip-dim" title="not reached in this run">LEFT</span></a></li>
+<li><a href="#r2-c29"><span class="sid">1.9</span> Verify <span class="chip chip-dim" title="not reached in this run">LEFT</span></a></li>
+</ul></li>
+<li class="run-link"><a href="#run-3"><b>Run 3</b> Phase 1 again, after the restart</a><ul class="steps">
+<li><a href="#r3-c5"><span class="sid">1.1</span> Ports <span class="chip chip-ok" title="it was already so: nothing to do">DONE</span></a></li>
+<li><a href="#r3-c5"><span class="sid">1.2</span> Storage <span class="chip chip-ok" title="it was already so: nothing to do">DONE</span></a></li>
+<li><a href="#r3-c5"><span class="sid">1.3</span> Firewall <span class="chip chip-ok" title="it was already so: nothing to do">DONE</span></a></li>
+<li><a href="#r3-c5"><span class="sid">1.4</span> Hyper-V role <span class="chip chip-ok" title="it was already so: nothing to do">DONE</span></a></li>
+<li><a href="#r3-1.5"><span class="sid">1.5</span> Host settings <span class="chip chip-ok" title="done, then read back and checked">OK</span></a></li>
+<li><a href="#r3-1.6"><span class="sid">1.6</span> Switch <span class="chip chip-ok" title="done, then read back and checked">OK</span></a></li>
+<li><a href="#r3-1.7"><span class="sid">1.7</span> ISO <span class="chip chip-ok" title="done, then read back and checked">OK</span></a></li>
+<li><a href="#r3-1.8"><span class="sid">1.8</span> Test VM <span class="chip chip-ok" title="done, then read back and checked">OK</span></a></li>
+<li><a href="#r3-1.9"><span class="sid">1.9</span> Verify <span class="chip chip-ok" title="done, then read back and checked">OK</span></a></li>
+</ul></li>
+<li class="run-link"><a href="#run-4"><b>Run 4</b> Check the test VM, then prepare it for a move</a><ul class="steps">
+<li><a href="#r4-M.1"><span class="sid">M.1</span> ISO out of the VM <span class="chip chip-ok" title="done, then read back and checked">OK</span></a></li>
+<li><a href="#r4-M.2"><span class="sid">M.2</span> Boot from the disk <span class="chip chip-ok" title="done, then read back and checked">OK</span></a></li>
+<li><a href="#r4-M.3"><span class="sid">M.3</span> Verify <span class="chip chip-ok" title="done, then read back and checked">OK</span></a></li>
+</ul></li>
+<li class="run-link"><a href="#run-5"><b>Run 5</b> Dry run of phase 2 on the cluster</a></li>
+<li class="run-link"><a href="#run-6"><b>Run 6</b> Phase 2: link this server with the cluster</a><ul class="steps">
+<li><a href="#r6-c6"><span class="sid">2.1</span> Find the cluster <span class="chip chip-ok" title="it was already so: nothing to do">DONE</span></a></li>
+<li><a href="#r6-c6"><span class="sid">2.2</span> Check the nodes <span class="chip chip-ok" title="it was already so: nothing to do">DONE</span></a></li>
+<li><a href="#r6-2.3"><span class="sid">2.3</span> Account HV-NODE-01 <span class="chip chip-ok" title="done, then read back and checked">OK</span></a></li>
+<li><a href="#r6-2.4a"><span class="sid">2.4a</span> Account AZL-N1 <span class="chip chip-ok" title="done, then read back and checked">OK</span></a></li>
+<li><a href="#r6-2.4b"><span class="sid">2.4b</span> Account AZL-N2 <span class="chip chip-ok" title="done, then read back and checked">OK</span></a></li>
+<li><a href="#r6-2.4c"><span class="sid">2.4c</span> Account AZL-N3 <span class="chip chip-ok" title="done, then read back and checked">OK</span></a></li>
+<li><a href="#r6-2.5"><span class="sid">2.5</span> Tickets <span class="chip chip-ok" title="done, then read back and checked">OK</span></a></li>
+<li><a href="#r6-2.6"><span class="sid">2.6</span> Verify <span class="chip chip-ok" title="done, then read back and checked">OK</span></a></li>
+</ul></li>
+<li class="run-link"><a href="#run-7"><b>Run 7</b> Phase 3: scan both sides</a><ul class="steps">
+<li><a href="#r7-3.1"><span class="sid">3.1</span> This host <span class="chip chip-ok" title="done, then read back and checked">OK</span></a></li>
+<li><a href="#r7-3.2"><span class="sid">3.2</span> The cluster <span class="chip chip-ok" title="done, then read back and checked">OK</span></a></li>
+<li><a href="#r7-3.3"><span class="sid">3.3</span> The path <span class="chip chip-ok" title="done, then read back and checked">OK</span></a></li>
+<li><a href="#r7-3.4"><span class="sid">3.4</span> Transfer test <span class="chip chip-ok" title="done, then read back and checked">OK</span></a></li>
+<li><a href="#r7-3.5"><span class="sid">3.5</span> Save <span class="chip chip-ok" title="done, then read back and checked">OK</span></a></li>
+</ul></li>
+<li class="run-link"><a href="#run-8"><b>Run 8</b> Phase 4: create the report</a><ul class="steps">
+<li><a href="#r8-4.1"><span class="sid">4.1</span> Sizing <span class="chip chip-ok" title="done, then read back and checked">OK</span></a></li>
+<li><a href="#r8-4.2"><span class="sid">4.2</span> Move time <span class="chip chip-ok" title="done, then read back and checked">OK</span></a></li>
+<li><a href="#r8-4.3"><span class="sid">4.3</span> Checks <span class="chip chip-ok" title="done, then read back and checked">OK</span></a></li>
+<li><a href="#r8-4.4"><span class="sid">4.4</span> Report page <span class="chip chip-ok" title="done, then read back and checked">OK</span></a></li>
+</ul></li>
+<li class="run-link"><a href="#run-9"><b>Run 9</b> Everything once more: nothing is left to change</a><ul class="steps">
+<li><a href="#r9-c5"><span class="sid">1.1</span> Ports <span class="chip chip-ok" title="it was already so: nothing to do">DONE</span></a></li>
+<li><a href="#r9-c5"><span class="sid">1.2</span> Storage <span class="chip chip-ok" title="it was already so: nothing to do">DONE</span></a></li>
+<li><a href="#r9-c5"><span class="sid">1.3</span> Firewall <span class="chip chip-ok" title="it was already so: nothing to do">DONE</span></a></li>
+<li><a href="#r9-c5"><span class="sid">1.4</span> Hyper-V role <span class="chip chip-ok" title="it was already so: nothing to do">DONE</span></a></li>
+<li><a href="#r9-c5"><span class="sid">1.5</span> Host settings <span class="chip chip-ok" title="it was already so: nothing to do">DONE</span></a></li>
+<li><a href="#r9-c5"><span class="sid">1.6</span> Switch <span class="chip chip-ok" title="it was already so: nothing to do">DONE</span></a></li>
+<li><a href="#r9-c5"><span class="sid">1.7</span> ISO <span class="chip chip-ok" title="it was already so: nothing to do">DONE</span></a></li>
+<li><a href="#r9-c5"><span class="sid">1.8</span> Test VM <span class="chip chip-ok" title="it was already so: nothing to do">DONE</span></a></li>
+<li><a href="#r9-1.9"><span class="sid">1.9</span> Verify <span class="chip chip-ok" title="done, then read back and checked">OK</span></a></li>
+<li><a href="#r9-c13"><span class="sid">2.1</span> Find the cluster <span class="chip chip-ok" title="it was already so: nothing to do">DONE</span></a></li>
+<li><a href="#r9-c13"><span class="sid">2.2</span> Check the nodes <span class="chip chip-ok" title="it was already so: nothing to do">DONE</span></a></li>
+<li><a href="#r9-c13"><span class="sid">2.3</span> Account HV-NODE-01 <span class="chip chip-ok" title="it was already so: nothing to do">DONE</span></a></li>
+<li><a href="#r9-c13"><span class="sid">2.4a</span> Account AZL-N1 <span class="chip chip-ok" title="it was already so: nothing to do">DONE</span></a></li>
+<li><a href="#r9-c13"><span class="sid">2.4b</span> Account AZL-N2 <span class="chip chip-ok" title="it was already so: nothing to do">DONE</span></a></li>
+<li><a href="#r9-c13"><span class="sid">2.4c</span> Account AZL-N3 <span class="chip chip-ok" title="it was already so: nothing to do">DONE</span></a></li>
+<li><a href="#r9-c7"><span class="sid">2.5</span> Tickets <span class="chip chip-ok" title="it was already so: nothing to do">DONE</span></a></li>
+<li><a href="#r9-2.6"><span class="sid">2.6</span> Verify <span class="chip chip-ok" title="done, then read back and checked">OK</span></a></li>
+<li><a href="#r9-3.1"><span class="sid">3.1</span> This host <span class="chip chip-ok" title="done, then read back and checked">OK</span></a></li>
+<li><a href="#r9-3.2"><span class="sid">3.2</span> The cluster <span class="chip chip-ok" title="done, then read back and checked">OK</span></a></li>
+<li><a href="#r9-3.3"><span class="sid">3.3</span> The path <span class="chip chip-ok" title="done, then read back and checked">OK</span></a></li>
+<li><a href="#r9-3.4"><span class="sid">3.4</span> Transfer test <span class="chip chip-dim" title="asked, and not done">SKIP</span></a></li>
+<li><a href="#r9-3.5"><span class="sid">3.5</span> Save <span class="chip chip-ok" title="done, then read back and checked">OK</span></a></li>
+<li><a href="#r9-4.1"><span class="sid">4.1</span> Sizing <span class="chip chip-ok" title="done, then read back and checked">OK</span></a></li>
+<li><a href="#r9-4.2"><span class="sid">4.2</span> Move time <span class="chip chip-ok" title="done, then read back and checked">OK</span></a></li>
+<li><a href="#r9-4.3"><span class="sid">4.3</span> Checks <span class="chip chip-ok" title="done, then read back and checked">OK</span></a></li>
+<li><a href="#r9-4.4"><span class="sid">4.4</span> Report page <span class="chip chip-ok" title="done, then read back and checked">OK</span></a></li>
+</ul></li>
+</ol>
+</details>
+</nav>
+<main id="main">
+<section class="panel" id="stand-in">
+<h2>The stand-in server and the cluster</h2>
+<p>The wizard ran against a made-up server and a made-up cluster. This is how the wizard itself describes them. The text below is taken from the runs.</p>
+<div class="standin">
+<figure><figcaption><b>The server.</b> What the wizard reads about the server at the start of every run.</figcaption>
+<div class="card"><pre class="con" tabindex="0"><span class="s-sec">==== SERVER ==================================================================</span>
+  <span class="s-ok">OK</span>    PowerShell modules present: Storage, NetAdapter, NetTCPIP, DnsClient, NetSecurity, NetConnection, CimCmdlets, ServerManager (PowerShell 5.1.20348.2849)
+  <span class="s-info">INFO</span>  Dell Inc. PowerEdge R740   Service Tag: ABC1234   Host: HV-NODE-01
+  <span class="s-info">INFO</span>  Windows Server 2022 Datacenter (build 20348)
+  <span class="s-info">INFO</span>  Storage controller: PERC H740P
+  <span class="s-ok">OK</span>    Member of the domain corp.example</pre></div></figure>
+<figure><figcaption><b>The network ports.</b> In run 1 the ports still carry the names Windows gave them (the column Now). Step 1.1 gives them the short names in the column New.</figcaption>
+<div class="card"><pre class="con" tabindex="0"><span class="s-sec">==== PORTS ===================================================================</span>
+
+# New name Now        Status Speed   VLAN IPv4         Where     Card
+- -------- ---        ------ -----   ---- ----         -----     ----
+1 Port1    Ethernet 1 Up     25 Gbps -    10.10.50.5   PCI 1:0:0 Intel E810-XXV #1
+2 Port2    Ethernet 2 Up     25 Gbps -    192.168.1.10 PCI 1:0:1 Intel E810-XXV #2</pre></div></figure>
+<figure><figcaption><b>The disks.</b> The empty disk (RAW) is the one the wizard offers for the VMs. The boot disk is never touched.</figcaption>
+<div class="card"><pre class="con" tabindex="0"><span class="s-sec">==== DISKS ===================================================================</span>
+  <span class="s-info">INFO</span>  The settings name no place (DataTarget): the empty disk marked USE is taken by itself. CHOOSE: only when DiskNumber names it. SKIP: never used.
+
+Number Do   Size    Bus  Style Name     Reason
+------ --   ----    ---  ----- ----     ------
+     0 SKIP 480 GB  RAID GPT   DELL VD0 boot disk; system disk; holds C:
+     1 USE  7.00 TB RAID RAW   DELL VD1</pre></div></figure>
+<figure><figcaption><b>The cluster.</b> The cluster that this server is linked with, as the wizard reads its nodes.</figcaption>
+<div class="card"><pre class="con" tabindex="0"><span class="s-sec">==== CLUSTER AZL-OLD =========================================================</span>
+
+Node   State TCP 6600 TCP 445 Live migration This host to node Node to this host System
+----   ----- -------- ------- -------------- ----------------- ----------------- ------
+AZL-N1 Up    open     open    on, Kerberos   to set            to set            Microsoft Azure Stack HCI (25398)
+AZL-N2 Up    open     open    on, Kerberos   to set            to set            Microsoft Azure Stack HCI (25398)
+AZL-N3 Up    open     open    on, Kerberos   to set            to set            Microsoft Azure Stack HCI (25398)</pre></div></figure>
+<figure><figcaption><b>The VMs on the cluster.</b> The VMs that phase 3 reads from the three nodes.</figcaption>
+<div class="card"><pre class="con" tabindex="0"><span class="s-sec">==== VMS ON THE CLUSTER AZL-OLD ==============================================</span>
+
+Node   Name      State   Version vCPU Mem GB On disk GB Max GB VLAN On this host
+----   ----      -----   ------- ---- ------ ---------- ------ ---- ------------
+AZL-N1 APP-SQL01 Running 10.0      16 128    820        1,200  210  ok
+AZL-N1 DC01      Running 10.0       2 8      38         127         ok
+AZL-N2 BI-RPT01  Running 10.0       8 32     205        400         ok
+AZL-N3 FS01      Running 10.0       4 16     1,730      2,400       2 checkpoint(s)</pre></div></figure>
+<figure><figcaption><b>The test VM on this server.</b> The test VM that phase 1 built.</figcaption>
+<div class="card"><pre class="con" tabindex="0"><span class="s-sec">==== VMS ON THIS HOST (HV-NODE-01) ===========================================</span>
+
+Name State Version vCPU Mem GB On disk GB Max GB Switch    VLAN On the cluster
+---- ----- ------- ---- ------ ---------- ------ ------    ---- --------------
+VM01 Off   10.0       2 8      11         127    ExtSwitch      ok</pre></div></figure>
+</div>
+</section>
+<section class="panel" id="how-to-read">
+  <h2>How to read a step</h2>
+  <p>Each step of the wizard is one card. The heading holds the step number, its name and its result.
+  Below it is the console text, as the wizard printed it.</p>
+  <ol class="how">
+    <li><b>What, Why, Command.</b> The wizard says what the step does, why it is needed, and which Windows command it uses.</li>
+    <li><b>The question.</b> A yellow ASK line is a question. The mark <span class="typed"><span class="typed-lab">you typed</span> <b>y</b></span>
+    shows the answer. Here every step is answered yes. The one exception is the transfer test in the last run.</li>
+    <li><b>The work and the check.</b> A green OK line says the step was done. The next line starts with checked: the wizard read the server
+    again and found the result there.</li>
+  </ol>
+  <p>The result of a step:</p>
+  <ul class="legend">
+    <li><span class="chip chip-ok">OK</span> done, then read back and checked</li>
+    <li><span class="chip chip-ok">DONE</span> it was already so, nothing to do</li>
+    <li><span class="chip chip-dim">SKIP</span> asked, and not done</li>
+    <li><span class="chip chip-dim">LEFT</span> not reached in this run</li>
+    <li><span class="chip chip-fail">FAIL</span> failed</li>
+  </ul>
+  <p>The words at the start of a console line have colours:
+    <span class="s-ok">OK</span>, <span class="s-info">INFO</span>, <span class="s-todo">TODO</span>, <span class="s-ask">ASK</span>,
+    <span class="s-warn">WARN</span> and <span class="s-fail">FAIL</span>.</p>
+  <p class="small">Some values are fixed so that the page is the same every time it is built. The folder of the files is shown as
+  C:\HyperV-Node-Setup, every step took 00:00, and the version of PowerShell is a stand-in value. The sizes, speeds and names belong to the stand-in
+  server. A list with [ ] boxes is shown twice: first with nothing marked, then with the marks.</p>
+</section>
+<section class="run" id="run-1">
+<h2><span class="run-no">Run 1</span> Dry run of phase 1 on a blank server</h2>
+<p>The wizard is started in a window that cannot ask questions, so it does not ask. It reads the server, lists what it would do, and stops.</p>
+<p>The switch name, the port and the ISO file are given as settings. Nothing is changed. The list says what is to do, one line for each step.</p>
+<div class="cards">
+<article class="card k-start" id="r1-c0">
+<header class="card-head"><h3>The start: the banner and the server</h3></header>
+<pre class="con" tabindex="0">  ░░░▒▒▒▓▓▓███
+ HYPER-V NODE SETUP 
+███▓▓▓▒▒▒░░░
+  Dell host to Hyper-V node, linked with Azure Local  
+V 2.0.1
+  set up ─ link ─ scan ─ report ─ move
+  Every run is logged next to the script  -  Ctrl+C exits at any time
+  ──────────────────────────────────────────────────────────────────────
+
+  This walks you through one phase at a time. Nothing is changed without
+  showing you first and asking.
+
+<span class="s-sec">==== SERVER ==================================================================</span>
+  <span class="s-ok">OK</span>    PowerShell modules present: Storage, NetAdapter, NetTCPIP, DnsClient, NetSecurity, NetConnection, CimCmdlets, ServerManager (PowerShell 5.1.20348.2849)
+  <span class="s-info">INFO</span>  Dell Inc. PowerEdge R740   Service Tag: ABC1234   Host: HV-NODE-01
+  <span class="s-info">INFO</span>  Windows Server 2022 Datacenter (build 20348)
+  <span class="s-info">INFO</span>  Storage controller: PERC H740P
+  <span class="s-ok">OK</span>    Member of the domain corp.example
+  <span class="s-info">INFO</span>  This session cannot ask: the first page is left out, and phase 1 shows its dry run. -Phase 1 to 4 names another phase.</pre>
+</article>
+<article class="card k-block" id="r1-c1">
+<header class="card-head"><h3>Phase 1 - Set up this node</h3></header>
+<pre class="con" tabindex="0"><span class="s-sec">-- Phase 1 - Set up this node ------------------------------------------------</span>
+  Turns this server into a Hyper-V node with one test VM: the ports, the place for the VMs, the firewall,
+  the Hyper-V role, the host settings, the virtual switch, the ISO and the VM. It changes this server only.</pre>
+</article>
+<article class="card k-section" id="r1-c2">
+<header class="card-head"><h3>PORTS</h3></header>
+<pre class="con" tabindex="0"><span class="s-sec">==== PORTS ===================================================================</span>
+
+# New name Now        Status Speed   VLAN IPv4         Where     Card
+- -------- ---        ------ -----   ---- ----         -----     ----
+1 Port1    Ethernet 1 Up     25 Gbps -    10.10.50.5   PCI 1:0:0 Intel E810-XXV #1
+2 Port2    Ethernet 2 Up     25 Gbps -    192.168.1.10 PCI 1:0:1 Intel E810-XXV #2</pre>
+</article>
+<article class="card k-section" id="r1-c3">
+<header class="card-head"><h3>STORAGE</h3></header>
+<pre class="con" tabindex="0"><span class="s-sec">==== STORAGE =================================================================</span>
+
+Key   Size    What happens                                        Now Where
+---   ----    ------------                                        --- -----
+Disk1 7.00 TB RAW disk: ERASED and set up whole (GPT, NTFS 64 KB) -   disk 1 DELL VD1 (7.00 TB, RAID)</pre>
+</article>
+<article class="card k-section" id="r1-c4">
+<header class="card-head"><h3>DISKS</h3></header>
+<pre class="con" tabindex="0"><span class="s-sec">==== DISKS ===================================================================</span>
+  <span class="s-info">INFO</span>  The settings name no place (DataTarget): the empty disk marked USE is taken by itself. CHOOSE: only when DiskNumber names it. SKIP: never used.
+
+Number Do   Size    Bus  Style Name     Reason
+------ --   ----    ---  ----- ----     ------
+     0 SKIP 480 GB  RAID GPT   DELL VD0 boot disk; system disk; holds C:
+     1 USE  7.00 TB RAID RAW   DELL VD1</pre>
+</article>
+<article class="card k-block" id="r1-c5">
+<header class="card-head"><h3>Dry run first: nothing is changed</h3></header>
+<pre class="con" tabindex="0"><span class="s-sec">-- Dry run first: nothing is changed -----------------------------------------</span>
+  <span class="s-info">INFO</span>  Settings from: defaults and command line (this session cannot ask)
+  <span class="s-todo">TODO</span>  1.1 Ports: rename 'Ethernet 1' -&gt; Port1, 'Ethernet 2' -&gt; Port2
+  <span class="s-todo">TODO</span>  1.2 Storage: ERASE disk 1 (DELL VD1, 7.00 TB) -&gt; GPT, NTFS 64 KB, V: 'HyperV-Data'
+  <span class="s-todo">TODO</span>  1.3 Firewall: add HVNode-LiveMigration-TCP-6600, HVNode-SMB-TCP-445
+  <span class="s-todo">TODO</span>  1.4 Hyper-V: install the role with its tools (Windows must restart; then phase 1 is chosen again)
+  <span class="s-info">INFO</span>  1.5 to 1.8 Host settings, switch, ISO and VM: after Hyper-V runs (phase 1 is chosen again then). Their settings are checked now:
+  <span class="s-info">INFO</span>  1.6 Switch: 'ExtSwitch' on Port1 (Intel E810-XXV #1, 10.10.50.5); then the host's address and gateway must answer
+  <span class="s-todo">TODO</span>  1.7 ISO: copy C:\HyperV-Node-Setup\WS2022.iso to V:\ISO
+  <span class="s-todo">TODO</span>  1.8 VM: VM01, Gen 2, version 10.0, 4 vCPU, 8 GB, 127 GB disk on V:, processor compatibility on, Secure Boot (Windows), no VLAN
+
+  <span class="s-info">INFO</span>  DRY RUN: nothing was changed. This session cannot ask: to make the changes, start Setup-HyperVNode.ps1 at the console of the server and choose phase 1.</pre>
+</article>
+</div>
+</section>
+<section class="run" id="run-2">
+<h2><span class="run-no">Run 2</span> Phase 1, first run: the questions and the first four steps</h2>
+<p>The wizard is started from its first page and phase 1 is chosen. It asks what it still needs to know: the drive letter, the place for the VMs, the switch, the test VM and the ISO. Under each question you see what was typed.</p>
+<p>Then the wizard shows its dry run and goes through the steps one by one. It stops after step 1.4, because Windows must restart for Hyper-V.</p>
+<div class="cards">
+<article class="card k-start" id="r2-c0">
+<header class="card-head"><h3>The start: the banner and the server</h3></header>
+<pre class="con" tabindex="0">  ░░░▒▒▒▓▓▓███
+ HYPER-V NODE SETUP 
+███▓▓▓▒▒▒░░░
+  Dell host to Hyper-V node, linked with Azure Local  
+V 2.0.1
+  set up ─ link ─ scan ─ report ─ move
+  Every run is logged next to the script  -  Ctrl+C exits at any time
+  ──────────────────────────────────────────────────────────────────────
+
+  This walks you through one phase at a time. Nothing is changed without
+  showing you first and asking.
+
+<span class="s-sec">==== SERVER ==================================================================</span>
+  <span class="s-ok">OK</span>    PowerShell modules present: Storage, NetAdapter, NetTCPIP, DnsClient, NetSecurity, NetConnection, CimCmdlets, ServerManager (PowerShell 5.1.20348.2849)
+  <span class="s-info">INFO</span>  Dell Inc. PowerEdge R740   Service Tag: ABC1234   Host: HV-NODE-01
+  <span class="s-info">INFO</span>  Windows Server 2022 Datacenter (build 20348)
+  <span class="s-info">INFO</span>  Storage controller: PERC H740P
+  <span class="s-ok">OK</span>    Member of the domain corp.example</pre>
+</article>
+<article class="card k-block" id="r2-c1">
+<header class="card-head"><h3>First page</h3></header>
+<pre class="con" tabindex="0"><span class="s-sec">-- First page ----------------------------------------------------------------</span>
+  <span class="s-info">INFO</span>  Settings from: questions
+
+  What would you like to do?
+
+     1) Phase 1 - Set up this node         not run yet
+     2) Phase 2 - Link with the cluster    not run yet
+     3) Phase 3 - Scan both sides          not run yet
+     4) Phase 4 - Create the report        not run yet
+     5) Check the test VM: is it ready to move?
+     6) Prepare the test VM for a move (the ISO leaves it)
+     7) Settings: show them, or have the questions asked again
+     8) Exit
+
+  <span class="s-ask">ASK</span>       choice # [1]
+<span class="typed"><span class="typed-lab">you typed</span> <b>1</b></span></pre>
+</article>
+<article class="card k-block" id="r2-c2">
+<header class="card-head"><h3>Phase 1 - Set up this node</h3></header>
+<pre class="con" tabindex="0"><span class="s-sec">-- Phase 1 - Set up this node ------------------------------------------------</span>
+  Turns this server into a Hyper-V node with one test VM: the ports, the place for the VMs, the firewall,
+  the Hyper-V role, the host settings, the virtual switch, the ISO and the VM. It changes this server only.</pre>
+</article>
+<article class="card k-section" id="r2-c3">
+<header class="card-head"><h3>PORTS</h3></header>
+<pre class="con" tabindex="0"><span class="s-sec">==== PORTS ===================================================================</span>
+
+# New name Now        Status Speed   VLAN IPv4         Where     Card
+- -------- ---        ------ -----   ---- ----         -----     ----
+1 Port1    Ethernet 1 Up     25 Gbps -    10.10.50.5   PCI 1:0:0 Intel E810-XXV #1
+2 Port2    Ethernet 2 Up     25 Gbps -    192.168.1.10 PCI 1:0:1 Intel E810-XXV #2</pre>
+</article>
+<article class="card k-section" id="r2-c4">
+<header class="card-head"><h3>QUESTIONS</h3></header>
+<pre class="con" tabindex="0"><span class="s-sec">==== QUESTIONS ===============================================================</span>
+  <span class="s-info">INFO</span>  Enter keeps the value in [brackets]. Where there is none, Enter cancels; nothing is changed then.</pre>
+</article>
+<article class="card k-question" id="r2-c5">
+<header class="card-head"><h3>Drive letter of the data volume</h3><span class="kind">Question</span></header>
+<pre class="con" tabindex="0">  Drive letter of the data volume
+  The place you mark next gets this letter, and Hyper-V keeps its VMs there. C: is never used.
+  <span class="s-ask">ASK</span>     &gt; [V]
+<span class="typed"><span class="typed-lab">you pressed</span> <b>Enter</b></span></pre>
+</article>
+<article class="card k-question" id="r2-c6">
+<header class="card-head"><h3>Mark where the VMs go</h3><span class="kind">Question</span></header>
+<pre class="con" tabindex="0">  <span class="s-ask">ASK</span>   Mark where the VMs go; Hyper-V's folders go there. A 'keep' line keeps its own drive letter; any other place gets V:.
+
+Key   Size    What happens                                        Now Where
+---   ----    ------------                                        --- -----
+Disk1 7.00 TB RAW disk: ERASED and set up whole (GPT, NTFS 64 KB) -   disk 1 DELL VD1 (7.00 TB, RAID)
+  [ ] 1  Disk1        7.00 TB   RAW disk: ERASED and set up whole (GPT, NTFS 64 KB)        -                                  disk 1 DELL VD1 (7.00 TB, RAID)
+  Press a line's key to mark or unmark it (at most 1), Enter to take the marked lines, Esc to cancel.
+  [x] 1  Disk1        7.00 TB   RAW disk: ERASED and set up whole (GPT, NTFS 64 KB)        -                                  disk 1 DELL VD1 (7.00 TB, RAID)
+  Press a line's key to mark or unmark it (at most 1), Enter to take the marked lines, Esc to cancel.</pre>
+</article>
+<article class="card k-question" id="r2-c7">
+<header class="card-head"><h3>Label of the data volume</h3><span class="kind">Question</span></header>
+<pre class="con" tabindex="0">  Label of the data volume
+  The name the new volume shows in Windows.
+  <span class="s-ask">ASK</span>     &gt; [HyperV-Data]
+<span class="typed"><span class="typed-lab">you pressed</span> <b>Enter</b></span></pre>
+</article>
+<article class="card k-question" id="r2-c8">
+<header class="card-head"><h3>Subnet for the live-migration traffic, e.g. 10.10.50.0/24</h3><span class="kind">Question</span></header>
+<pre class="con" tabindex="0">  Subnet for the live-migration traffic, e.g. 10.10.50.0/24 (Enter = any network)
+  With a subnet, a move uses only the network cards in it. With Enter, Hyper-V takes any network that reaches the other host. A move sends the memory and the disks of a VM as they are (not encrypted, unless SMB encryption is on): name a network kept for it where you can.
+  <span class="s-ask">ASK</span>     &gt;
+<span class="typed"><span class="typed-lab">you typed</span> <b>10.10.50.0/24</b></span></pre>
+</article>
+<article class="card k-question" id="r2-c9">
+<header class="card-head"><h3>Live migrations at the same time</h3><span class="kind">Question</span></header>
+<pre class="con" tabindex="0">  Live migrations at the same time
+  How many VMs this host sends or receives at once. 2 is what Windows uses by itself.
+  <span class="s-ask">ASK</span>     &gt; [2]
+<span class="typed"><span class="typed-lab">you pressed</span> <b>Enter</b></span></pre>
+</article>
+<article class="card k-question" id="r2-c10">
+<header class="card-head"><h3>Name of the virtual switch</h3><span class="kind">Question</span></header>
+<pre class="con" tabindex="0">  Name of the virtual switch
+  EXACTLY the switch name on the cluster nodes (Get-VMSwitch on a node shows it): a moved VM is connected again by that name.
+  <span class="s-ask">ASK</span>     &gt; (Enter cancels)
+<span class="typed"><span class="typed-lab">you typed</span> <b>ExtSwitch</b></span></pre>
+</article>
+<article class="card k-question" id="r2-c11">
+<header class="card-head"><h3>Mark the port(s) for the switch, at most 2</h3><span class="kind">Question</span></header>
+<pre class="con" tabindex="0">  <span class="s-ask">ASK</span>   Mark the port(s) for the switch, at most 2 (two make a teamed switch). The network on them drops for a few seconds:
+
+# New name Now        Status Speed   VLAN IPv4         Where     Card
+- -------- ---        ------ -----   ---- ----         -----     ----
+1 Port1    Ethernet 1 Up     25 Gbps -    10.10.50.5   PCI 1:0:0 Intel E810-XXV #1
+2 Port2    Ethernet 2 Up     25 Gbps -    192.168.1.10 PCI 1:0:1 Intel E810-XXV #2
+  [ ] 1  Port1  now Ethernet 1           Up           25 Gbps   no VLAN   10.10.50.5      Intel E810-XXV #1
+  [ ] 2  Port2  now Ethernet 2           Up           25 Gbps   no VLAN   192.168.1.10    Intel E810-XXV #2
+  Press a line's key to mark or unmark it (at most 2), Enter to take the marked lines, Esc to cancel.
+  [x] 1  Port1  now Ethernet 1           Up           25 Gbps   no VLAN   10.10.50.5      Intel E810-XXV #1
+  [ ] 2  Port2  now Ethernet 2           Up           25 Gbps   no VLAN   192.168.1.10    Intel E810-XXV #2
+  Press a line's key to mark or unmark it (at most 2), Enter to take the marked lines, Esc to cancel.</pre>
+</article>
+<article class="card k-question" id="r2-c12">
+<header class="card-head"><h3>Name of the test VM</h3><span class="kind">Question</span></header>
+<pre class="con" tabindex="0">  Name of the test VM
+  One small VM is built here to try a move with. It is not one of the workloads.
+  <span class="s-ask">ASK</span>     &gt; [VM01]
+<span class="typed"><span class="typed-lab">you pressed</span> <b>Enter</b></span></pre>
+</article>
+<article class="card k-question" id="r2-c13">
+<header class="card-head"><h3>Virtual processors of the test VM</h3><span class="kind">Question</span></header>
+<pre class="con" tabindex="0">  Virtual processors of the test VM
+  Not more than this host has logical processors.
+  <span class="s-ask">ASK</span>     &gt; [4]
+<span class="typed"><span class="typed-lab">you pressed</span> <b>Enter</b></span></pre>
+</article>
+<article class="card k-question" id="r2-c14">
+<header class="card-head"><h3>Memory of the test VM in GB</h3><span class="kind">Question</span></header>
+<pre class="con" tabindex="0">  Memory of the test VM in GB
+  Fixed memory, taken from this host while the VM runs.
+  <span class="s-ask">ASK</span>     &gt; [8]
+<span class="typed"><span class="typed-lab">you pressed</span> <b>Enter</b></span></pre>
+</article>
+<article class="card k-question" id="r2-c15">
+<header class="card-head"><h3>System disk of the test VM in GB</h3><span class="kind">Question</span></header>
+<pre class="con" tabindex="0">  System disk of the test VM in GB
+  A dynamic disk: on the data volume it takes only the room that is written.
+  <span class="s-ask">ASK</span>     &gt; [127]
+<span class="typed"><span class="typed-lab">you pressed</span> <b>Enter</b></span></pre>
+</article>
+<article class="card k-question" id="r2-c16">
+<header class="card-head"><h3>Guest OS of the test VM</h3><span class="kind">Question</span></header>
+<pre class="con" tabindex="0">  Guest OS of the test VM: Windows or Linux
+  It chooses the Secure Boot template; nothing is installed by this answer.
+  <span class="s-ask">ASK</span>     &gt; [Windows]
+<span class="typed"><span class="typed-lab">you pressed</span> <b>Enter</b></span></pre>
+</article>
+<article class="card k-question" id="r2-c17">
+<header class="card-head"><h3>VLAN ID for the network card of the test VM</h3><span class="kind">Question</span></header>
+<pre class="con" tabindex="0">  VLAN ID for the network card of the test VM (0 = no VLAN, untagged)
+  The VLAN the VM talks in. A value in brackets is the VLAN that the marked ports carried.
+  <span class="s-ask">ASK</span>     &gt; [0]
+<span class="typed"><span class="typed-lab">you pressed</span> <b>Enter</b></span></pre>
+</article>
+<article class="card k-question" id="r2-c18">
+<header class="card-head"><h3>Configuration version of the test VM</h3><span class="kind">Question</span></header>
+<pre class="con" tabindex="0">  Configuration version of the test VM: 9.0 = Windows Server 2019, 10.0 = 2022, 12.0 = 2025
+  The oldest system the VM must still be able to move to: a VM moves to the same or a newer version, never to an older one.
+  <span class="s-ask">ASK</span>     &gt; [10.0]
+<span class="typed"><span class="typed-lab">you pressed</span> <b>Enter</b></span></pre>
+</article>
+<article class="card k-question" id="r2-c19">
+<header class="card-head"><h3>Full path of the installation ISO</h3><span class="kind">Question</span></header>
+<pre class="con" tabindex="0">  <span class="s-ask">ASK</span>   Where is the installation ISO? A file window opens if this server has a desktop.
+
+  Full path of the installation ISO (e.g. D:\ISO\WS2022.iso or \\server\share\WS2022.iso)
+  The test VM starts from it to install its operating system.
+  <span class="s-ask">ASK</span>     &gt; (Enter cancels)
+<span class="typed"><span class="typed-lab">you typed</span> <b>C:\HyperV-Node-Setup\WS2022.iso</b></span></pre>
+</article>
+<article class="card k-question" id="r2-c20">
+<header class="card-head"><h3>Restart Windows by itself after the Hyper-V role is installed?</h3><span class="kind">Question</span></header>
+<pre class="con" tabindex="0">  Restart Windows by itself after the Hyper-V role is installed? (y/n)
+  The role needs one restart. With n you restart the server yourself; then phase 1 is chosen again.
+  <span class="s-ask">ASK</span>     &gt; [n]
+<span class="typed"><span class="typed-lab">you typed</span> <b>n</b></span></pre>
+</article>
+<article class="card k-after" id="r2-c21">
+<header class="card-head"><h3>After the answer</h3></header>
+<pre class="con" tabindex="0">  <span class="s-info">INFO</span>  Answers saved in C:\HyperV-Node-Setup\HyperV-Node.answers.json</pre>
+</article>
+<article class="card k-section" id="r2-c22">
+<header class="card-head"><h3>STORAGE</h3></header>
+<pre class="con" tabindex="0"><span class="s-sec">==== STORAGE =================================================================</span>
+
+Key   Size    What happens                                        Now Where
+---   ----    ------------                                        --- -----
+Disk1 7.00 TB RAW disk: ERASED and set up whole (GPT, NTFS 64 KB) -   disk 1 DELL VD1 (7.00 TB, RAID)</pre>
+</article>
+<article class="card k-block" id="r2-c23">
+<header class="card-head"><h3>Dry run first: nothing is changed</h3></header>
+<pre class="con" tabindex="0"><span class="s-sec">-- Dry run first: nothing is changed -----------------------------------------</span>
+  <span class="s-info">INFO</span>  Settings from: questions
+  <span class="s-todo">TODO</span>  1.1 Ports: rename 'Ethernet 1' -&gt; Port1, 'Ethernet 2' -&gt; Port2
+  <span class="s-todo">TODO</span>  1.2 Storage: ERASE the RAW disk 1 DELL VD1 (7.00 TB, RAID) and set it up as V: 'HyperV-Data' (GPT, NTFS 64 KB); Hyper-V's folders go to V:\Hyper-V
+  <span class="s-todo">TODO</span>  1.3 Firewall: add HVNode-LiveMigration-TCP-6600, HVNode-SMB-TCP-445
+  <span class="s-todo">TODO</span>  1.4 Hyper-V: install the role with its tools (Windows must restart; then phase 1 is chosen again)
+  <span class="s-info">INFO</span>  1.5 to 1.8 Host settings, switch, ISO and VM: after Hyper-V runs (phase 1 is chosen again then). Their settings are checked now:
+  <span class="s-info">INFO</span>  1.6 Switch: 'ExtSwitch' on Port1 (Intel E810-XXV #1, 10.10.50.5); then the host's address and gateway must answer
+  <span class="s-todo">TODO</span>  1.7 ISO: copy C:\HyperV-Node-Setup\WS2022.iso to V:\ISO
+  <span class="s-todo">TODO</span>  1.8 VM: VM01, Gen 2, version 10.0, 4 vCPU, 8 GB, 127 GB disk on V:, processor compatibility on, Secure Boot (Windows), no VLAN</pre>
+</article>
+<article class="card k-question" id="r2-c24">
+<header class="card-head"><h3>Go through the steps now?</h3><span class="kind">Question</span></header>
+<pre class="con" tabindex="0">  Go through the steps now? Each change is explained and asked on its own before it is made.
+  <span class="s-ask">ASK</span>     &gt; [y/N]
+<span class="typed"><span class="typed-lab">you typed</span> <b>y</b></span></pre>
+</article>
+<article class="card k-step" id="r2-1.1">
+<header class="card-head"><h3><span class="sid">1.1</span> Ports</h3><span class="chip chip-ok" title="done, then read back and checked">OK</span><span class="flag">Changes This Server</span></header>
+<pre class="con" tabindex="0"><span class="s-dim">  [░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░]  0/9 steps</span>
+      <span class="lab">What:</span> gives every physical network port a short name, in hardware order:
+              'Ethernet 1' -&gt; Port1
+              'Ethernet 2' -&gt; Port2
+      <span class="lab">Why:</span>  the names then have no spaces and are the same on every server, so the ports of the switch are chosen by number.
+            Addresses and VLANs do not change. The iDRAC USB card keeps its name.
+      <span class="lab">Command:</span> Rename-NetAdapter, once per port
+
+  Run this step?
+  <span class="s-ask">ASK</span>     &gt; [y/N]
+<span class="typed"><span class="typed-lab">you typed</span> <b>y</b></span>
+  <span class="s-info">INFO</span>  Old and new port names are kept in C:\HyperV-Node-Setup\HyperV-Node.portmap.json
+  <span class="s-ok">OK</span>    1.1 Ports done
+  <span class="s-ok">OK</span>    checked: the ports are named Port1, Port2</pre>
+</article>
+<article class="card k-step" id="r2-1.2">
+<header class="card-head"><h3><span class="sid">1.2</span> Storage</h3><span class="chip chip-ok" title="done, then read back and checked">OK</span><span class="flag">Changes This Server</span><span class="flag">Erases A Disk</span></header>
+<pre class="con" tabindex="0"><span class="s-dim">  [███░░░░░░░░░░░░░░░░░░░░░░░░░░░]  1/9 steps</span>
+      <span class="lab">What:</span> the RAW disk 1 DELL VD1 (7.00 TB, RAID) is ERASED and set up as one NTFS volume V: 'HyperV-Data' (GPT, 64 KB clusters).
+            RAW means that Windows reads no partitions on it: make sure no other system uses it.
+      <span class="lab">Why:</span>  the VMs get a volume of their own, never C:: their files stay together there, and a full volume cannot stop Windows.
+      <span class="lab">Command:</span> Initialize-Disk -Number 1 -PartitionStyle GPT; New-Partition -UseMaximumSize -DriveLetter V; Format-Volume -FileSystem NTFS -AllocationUnitSize 65536
+
+  Erase that disk and make it the data volume?
+  <span class="s-ask">ASK</span>     Type yes (in English; YES, Yes or yes) to do it (anything else: not done)
+<span class="typed"><span class="typed-lab">you typed</span> <b>yes</b></span>
+  <span class="s-ok">OK</span>    1.2 Storage done: V: is the place for the VMs
+  <span class="s-info">INFO</span>  Answers saved in C:\HyperV-Node-Setup\HyperV-Node.answers.json
+  <span class="s-ok">OK</span>    checked: the data volume is there: V: HyperV-Data, 7.00 TB, NTFS, 6.99 TB free</pre>
+</article>
+<article class="card k-step" id="r2-1.3">
+<header class="card-head"><h3><span class="sid">1.3</span> Firewall</h3><span class="chip chip-ok" title="done, then read back and checked">OK</span><span class="flag">Changes This Server</span></header>
+<pre class="con" tabindex="0"><span class="s-dim">  [███████░░░░░░░░░░░░░░░░░░░░░░░]  2/9 steps</span>
+      <span class="lab">What:</span> adds or turns on the inbound rule(s) of this wizard, for the Domain and Private profiles:
+              HVNode-LiveMigration-TCP-6600  (TCP 6600)
+              HVNode-SMB-TCP-445  (TCP 445)
+            The rules allow their ports from any address in the Domain and Private profiles: the wizard does not know your networks.
+      <span class="lab">Why:</span>  a move into this host connects to it on TCP 6600 (live migration) and TCP 445 (SMB, for the disks).
+      <span class="lab">Command:</span> New-NetFirewallRule -Direction Inbound -Protocol TCP -Action Allow (Enable-NetFirewallRule for a rule that exists)
+
+  Run this step?
+  <span class="s-ask">ASK</span>     &gt; [y/N]
+<span class="typed"><span class="typed-lab">you typed</span> <b>y</b></span>
+  <span class="s-ok">OK</span>    1.3 Firewall done
+  <span class="s-ok">OK</span>    checked: both inbound rules are there and on (TCP 6600 and TCP 445)</pre>
+</article>
+<article class="card k-step" id="r2-1.4">
+<header class="card-head"><h3><span class="sid">1.4</span> Hyper-V role</h3><span class="chip chip-ok" title="done, then read back and checked">OK</span><span class="flag">Changes This Server</span><span class="flag">Windows Must Restart</span></header>
+<pre class="con" tabindex="0"><span class="s-dim">  [██████████░░░░░░░░░░░░░░░░░░░░]  3/9 steps</span>
+      <span class="lab">What:</span> installs the Hyper-V role with its management tools. The phase ends after this step: Windows must restart.
+      <span class="lab">Why:</span>  without the role this server can neither run nor receive VMs.
+      <span class="lab">Command:</span> Install-WindowsFeature Hyper-V -IncludeManagementTools
+
+  Run this step?
+  <span class="s-ask">ASK</span>     &gt; [y/N]
+<span class="typed"><span class="typed-lab">you typed</span> <b>y</b></span>
+  <span class="s-ok">OK</span>    1.4 Hyper-V role done
+  <span class="s-ok">OK</span>    checked: the Hyper-V role is installed; it runs after Windows has restarted</pre>
+</article>
+<article class="card k-table" id="r2-c29">
+<header class="card-head"><h3>Results table: Phase 1 - Set up this node</h3><span class="kind">Results</span></header>
+<pre class="con" tabindex="0"><span class="s-sec">  ========================================================================</span>
+  Phase 1 - Set up this node
+  Step  Name                                             Result Time
+  1.1   Ports                                            <span class="s-ok">OK</span>     00:00
+  1.2   Storage                                          <span class="s-ok">OK</span>     00:00
+  1.3   Firewall                                         <span class="s-ok">OK</span>     00:00
+  1.4   Hyper-V role                                     <span class="s-ok">OK</span>     00:00
+  1.5   Host settings                                    <span class="s-dim">LEFT</span>   -
+  1.6   Switch                                           <span class="s-dim">LEFT</span>   -
+  1.7   ISO                                              <span class="s-dim">LEFT</span>   -
+  1.8   Test VM                                          <span class="s-dim">LEFT</span>   -
+  1.9   Verify                                           <span class="s-dim">LEFT</span>   -
+  ------------------------------------------------------------------------
+  totals: 4 done, 0 failed, 5 not done</pre>
+</article>
+<article class="card k-section" id="r2-c30">
+<header class="card-head"><h3>RESTART</h3></header>
+<pre class="con" tabindex="0"><span class="s-sec">==== RESTART =================================================================</span>
+  <span class="s-warn">WARN</span>  Windows must restart for Hyper-V. After the restart start the wizard and choose phase 1 again: it goes on at step 1.5.</pre>
+</article>
+</div>
+</section>
+<section class="run" id="run-3">
+<h2><span class="run-no">Run 3</span> Phase 1 again, after the restart</h2>
+<p>Windows has restarted. The first page now says that phase 1 waited for the restart. Phase 1 is chosen again and goes on at step 1.5. The steps 1.1 to 1.4 are found done.</p>
+<p>The steps 1.5 to 1.9 are explained, asked, done and checked. The last step reads the whole server again. One check shows FAIL, because the ISO is still in the test VM. That is expected until Windows is installed in it.</p>
+<div class="cards">
+<article class="card k-start" id="r3-c0">
+<header class="card-head"><h3>The start: the banner and the server</h3></header>
+<pre class="con" tabindex="0">  ░░░▒▒▒▓▓▓███
+ HYPER-V NODE SETUP 
+███▓▓▓▒▒▒░░░
+  Dell host to Hyper-V node, linked with Azure Local  
+V 2.0.1
+  set up ─ link ─ scan ─ report ─ move
+  Every run is logged next to the script  -  Ctrl+C exits at any time
+  ──────────────────────────────────────────────────────────────────────
+
+  This walks you through one phase at a time. Nothing is changed without
+  showing you first and asking.
+
+<span class="s-sec">==== SERVER ==================================================================</span>
+  <span class="s-ok">OK</span>    PowerShell modules present: Storage, NetAdapter, NetTCPIP, DnsClient, NetSecurity, NetConnection, CimCmdlets, ServerManager (PowerShell 5.1.20348.2849)
+  <span class="s-info">INFO</span>  Dell Inc. PowerEdge R740   Service Tag: ABC1234   Host: HV-NODE-01
+  <span class="s-info">INFO</span>  Windows Server 2022 Datacenter (build 20348)
+  <span class="s-info">INFO</span>  Storage controller: PERC H740P
+  <span class="s-ok">OK</span>    Member of the domain corp.example</pre>
+</article>
+<article class="card k-block" id="r3-c1">
+<header class="card-head"><h3>First page</h3></header>
+<pre class="con" tabindex="0"><span class="s-sec">-- First page ----------------------------------------------------------------</span>
+  <span class="s-info">INFO</span>  Settings from: saved answers C:\HyperV-Node-Setup\HyperV-Node.answers.json
+
+  What would you like to do?
+
+     1) Phase 1 - Set up this node         waits for the restart of Windows (2026-12-08 09:00)
+     2) Phase 2 - Link with the cluster    not run yet
+     3) Phase 3 - Scan both sides          not run yet
+     4) Phase 4 - Create the report        not run yet
+     5) Check the test VM: is it ready to move?
+     6) Prepare the test VM for a move (the ISO leaves it)
+     7) Settings: show them, or have the questions asked again
+     8) Exit
+
+  <span class="s-ask">ASK</span>       choice # [1]
+<span class="typed"><span class="typed-lab">you typed</span> <b>1</b></span></pre>
+</article>
+<article class="card k-block" id="r3-c2">
+<header class="card-head"><h3>Phase 1 - Set up this node</h3></header>
+<pre class="con" tabindex="0"><span class="s-sec">-- Phase 1 - Set up this node ------------------------------------------------</span>
+  Turns this server into a Hyper-V node with one test VM: the ports, the place for the VMs, the firewall,
+  the Hyper-V role, the host settings, the virtual switch, the ISO and the VM. It changes this server only.</pre>
+</article>
+<article class="card k-section" id="r3-c3">
+<header class="card-head"><h3>PORTS</h3></header>
+<pre class="con" tabindex="0"><span class="s-sec">==== PORTS ===================================================================</span>
+
+# New name Now   Status Speed   VLAN IPv4       Where     Card
+- -------- ---   ------ -----   ---- ----       -----     ----
+1 Port1    Port1 Up     25 Gbps -    10.10.50.5 PCI 1:0:0 Intel E810-XXV #1
+2 Port2    Port2 Up     25 Gbps -               PCI 1:0:1 Intel E810-XXV #2</pre>
+</article>
+<article class="card k-section" id="r3-c4">
+<header class="card-head"><h3>QUESTIONS</h3></header>
+<pre class="con" tabindex="0"><span class="s-sec">==== QUESTIONS ===============================================================</span>
+  <span class="s-info">INFO</span>  Enter keeps the value in [brackets]. Where there is none, Enter cancels; nothing is changed then.
+  <span class="s-info">INFO</span>  Answers saved in C:\HyperV-Node-Setup\HyperV-Node.answers.json</pre>
+</article>
+<article class="card k-block" id="r3-c5">
+<header class="card-head"><h3>Dry run first: nothing is changed</h3></header>
+<pre class="con" tabindex="0"><span class="s-sec">-- Dry run first: nothing is changed -----------------------------------------</span>
+  <span class="s-info">INFO</span>  Settings from: saved answers C:\HyperV-Node-Setup\HyperV-Node.answers.json
+  <span class="s-ok">OK</span>    1.1 Ports: Port1, Port2
+  <span class="s-ok">OK</span>    1.2 Storage: V: HyperV-Data, 7.00 TB, NTFS, 6.99 TB free; Hyper-V's folders in V:\Hyper-V
+  <span class="s-ok">OK</span>    1.3 Firewall: TCP 6600 and 445 rules present
+  <span class="s-ok">OK</span>    1.4 Hyper-V: installed and running
+  <span class="s-todo">TODO</span>  1.5 Host: default VM folder -&gt; V:\Hyper-V
+  <span class="s-todo">TODO</span>  1.5 Host: default disk folder -&gt; V:\Hyper-V\Virtual Hard Disks
+  <span class="s-todo">TODO</span>  1.5 Host: live migration on
+  <span class="s-todo">TODO</span>  1.5 Host: sign-in for live migration: Kerberos
+  <span class="s-todo">TODO</span>  1.5 Host: live migration transport: SMB
+  <span class="s-todo">TODO</span>  1.5 Host: migration network: add 10.10.50.0/24
+  <span class="s-todo">TODO</span>  1.5 Host: live migration only on the migration network(s)
+  <span class="s-todo">TODO</span>  1.6 Switch: create 'ExtSwitch' on Port1 (Intel E810-XXV #1, 10.10.50.5); then the host's address and gateway must answer
+  <span class="s-todo">TODO</span>  1.7 ISO: copy C:\HyperV-Node-Setup\WS2022.iso to V:\ISO
+  <span class="s-todo">TODO</span>  1.8 VM: VM01, Gen 2, version 10.0, 4 vCPU, 8 GB, 127 GB disk on V:, processor compatibility on, Secure Boot (Windows), no VLAN</pre>
+</article>
+<article class="card k-question" id="r3-c6">
+<header class="card-head"><h3>Go through the steps now?</h3><span class="kind">Question</span></header>
+<pre class="con" tabindex="0">  Go through the steps now? Each change is explained and asked on its own before it is made.
+  <span class="s-ask">ASK</span>     &gt; [y/N]
+<span class="typed"><span class="typed-lab">you typed</span> <b>y</b></span></pre>
+</article>
+<article class="card k-step" id="r3-1.5">
+<header class="card-head"><h3><span class="sid">1.5</span> Host settings</h3><span class="chip chip-ok" title="done, then read back and checked">OK</span><span class="flag">Changes This Server</span></header>
+<pre class="con" tabindex="0"><span class="s-dim">  [░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░]  0/5 steps</span>
+      <span class="lab">What:</span> sets what Hyper-V on this host needs to keep, send and receive VMs:
+              default VM folder -&gt; V:\Hyper-V
+              default disk folder -&gt; V:\Hyper-V\Virtual Hard Disks
+              live migration on
+              sign-in for live migration: Kerberos
+              live migration transport: SMB
+              migration network: add 10.10.50.0/24
+              live migration only on the migration network(s)
+      <span class="lab">Why:</span>  new VMs then land on the data volume, and a live migration signs in with Kerberos and copies over SMB.
+      <span class="lab">Command:</span> Set-VMHost, Enable-VMMigration, Add-VMMigrationNetwork
+
+  Run this step?
+  <span class="s-ask">ASK</span>     &gt; [y/N]
+<span class="typed"><span class="typed-lab">you typed</span> <b>y</b></span>
+  <span class="s-info">INFO</span>  Before this step: default VM folder C:\ProgramData\Microsoft\Windows\Hyper-V; default disk folder C:\Users\Public\Documents\Hyper-V\Virtual Hard Disks; live migration off; sign-in CredSSP; transport TCPIP; at most 2 at the same time; on any network; migration networks: none
+  <span class="s-ok">OK</span>    1.5 Host settings done
+  <span class="s-ok">OK</span>    checked: Hyper-V's folders are in V:\Hyper-V; live migration is on, with Kerberos sign-in over SMB</pre>
+</article>
+<article class="card k-step" id="r3-1.6">
+<header class="card-head"><h3><span class="sid">1.6</span> Switch</h3><span class="chip chip-ok" title="done, then read back and checked">OK</span><span class="flag">Changes This Server</span><span class="flag">The Network Drops For Some Seconds</span></header>
+<pre class="con" tabindex="0"><span class="s-dim">  [██████░░░░░░░░░░░░░░░░░░░░░░░░]  1/5 steps</span>
+      <span class="lab">What:</span> makes the external virtual switch 'ExtSwitch' on Port1 (Intel E810-XXV #1, 10.10.50.5).
+              - then the host's address and gateway must answer
+            If the network of the host does not come back within 120 seconds, the switch is removed again and the ports get their
+            VLAN and address back.
+      <span class="lab">Why:</span>  the VMs reach the network through this switch. Its name must equal the switch name on the cluster nodes:
+            a moved VM is connected again by that name.
+      <span class="lab">Command:</span> New-VMSwitch (-EnableEmbeddedTeaming for two ports); Set-VMNetworkAdapterVlan; Set-NetAdapterAdvancedProperty
+
+  Run this step?
+  <span class="s-ask">ASK</span>     &gt; [y/N]
+<span class="typed"><span class="typed-lab">you typed</span> <b>y</b></span>
+  <span class="s-info">INFO</span>  The switch is made. The host's network is proven through it now; that can take up to three minutes. If it does not come back, or if you stop the wizard now, the switch is removed again by itself.
+  <span class="s-ok">OK</span>    1.6 Switch done
+  <span class="s-ok">OK</span>    checked: 'ExtSwitch' is an External switch on Port1; no driver VLAN is left on its port(s)</pre>
+</article>
+<article class="card k-step" id="r3-1.7">
+<header class="card-head"><h3><span class="sid">1.7</span> ISO</h3><span class="chip chip-ok" title="done, then read back and checked">OK</span><span class="flag">Changes This Server</span></header>
+<pre class="con" tabindex="0"><span class="s-dim">  [████████████░░░░░░░░░░░░░░░░░░]  2/5 steps</span>
+      <span class="lab">What:</span> copies the installation ISO C:\HyperV-Node-Setup\WS2022.iso to V:\ISO. A copy that is there already is kept when it is the same file.
+      <span class="lab">Why:</span>  the VM starts from it to install its operating system. On the data volume it stays there for the VM,
+            whatever happens to the place it came from.
+      <span class="lab">Command:</span> Copy-Item
+
+  Run this step?
+  <span class="s-ask">ASK</span>     &gt; [y/N]
+<span class="typed"><span class="typed-lab">you typed</span> <b>y</b></span>
+  <span class="s-ok">OK</span>    1.7 ISO done: V:\ISO\WS2022.iso
+  <span class="s-ok">OK</span>    checked: the ISO is on the data volume: V:\ISO\WS2022.iso (5.0 GB)</pre>
+</article>
+<article class="card k-step" id="r3-1.8">
+<header class="card-head"><h3><span class="sid">1.8</span> Test VM</h3><span class="chip chip-ok" title="done, then read back and checked">OK</span><span class="flag">Changes This Server</span></header>
+<pre class="con" tabindex="0"><span class="s-dim">  [██████████████████░░░░░░░░░░░░]  3/5 steps</span>
+      <span class="lab">What:</span> builds the VM VM01: Generation 2, configuration version 10.0, 4 virtual processors,
+            8 GB memory, a 127 GB disk on V:, Secure Boot (Windows), the ISO in its DVD drive,
+            its network card on 'ExtSwitch' with no VLAN. The VM is not started.
+      <span class="lab">Why:</span>  built like this it can move to the cluster as it is: the destination runs this version, and processor compatibility is on,
+            so the VM does not depend on the processor model of this host. No virtual TPM: its keys would have to move too.
+      <span class="lab">Command:</span> New-VM -Generation 2 -Version; Set-VMProcessor -CompatibilityForMigrationEnabled; Set-VMFirmware; Add-VMDvdDrive
+
+  Run this step?
+  <span class="s-ask">ASK</span>     &gt; [y/N]
+<span class="typed"><span class="typed-lab">you typed</span> <b>y</b></span>
+  <span class="s-ok">OK</span>    1.8 Test VM done
+  <span class="s-ok">OK</span>    checked: VM01 is there: Generation 2, configuration version 10.0, state Off</pre>
+</article>
+<article class="card k-step" id="r3-1.9">
+<header class="card-head"><h3><span class="sid">1.9</span> Verify</h3><span class="chip chip-ok" title="done, then read back and checked">OK</span></header>
+<pre class="con" tabindex="0"><span class="s-dim">  [████████████████████████░░░░░░]  4/5 steps</span>
+      <span class="lab">What:</span> reads the readiness checks of the test VM and of this host (the list READY TO MOVE?).
+      <span class="lab">Why:</span>  the phase is done when the server shows it, not when the commands ran. A FAIL in the list is work for later:
+            the ISO leaves the VM after its operating system is installed, and phase 2 links the cluster.
+
+<span class="s-sec">==== READY TO MOVE? ==========================================================</span>
+  <span class="s-ok">PASS</span>   1. Configuration version      10.0 (destination needs 10.0 or lower)
+  <span class="s-ok">PASS</span>   2. Processor compatibility    on
+  <span class="s-ok">PASS</span>   3. All files on V:\           4 paths checked
+  <span class="s-fail">FAIL</span>   4. No ISO attached            V:\ISO\WS2022.iso (stops the move with 0xC03A0014): choose "Prepare the test VM for a move" on the first page
+  <span class="s-ok">PASS</span>   5. No checkpoints             none
+  <span class="s-ok">PASS</span>   6. No pass-through devices    none
+  <span class="s-ok">PASS</span>   7. Switch name                'ExtSwitch', untagged: the destination nodes need a switch with exactly this name that carries this VLAN
+  <span class="s-ok">PASS</span>   8. Live migration on          up to 2 at a time
+  <span class="s-ok">PASS</span>   9. Transport SMB              SMB
+  <span class="s-ok">PASS</span>  10. Sign-in                    Kerberos, constrained delegation (migration and cifs) set for: node1; check these are the destination nodes, which need the same back
+  <span class="s-ok">PASS</span>  11. Migration network          10.10.50.0/24
+  <span class="s-ok">PASS</span>  12. Firewall                   TCP 6600 and 445 open (Domain, Private)
+
+  <span class="s-fail">FAIL</span>  1 FAIL, 0 WARN: fix the FAIL lines before the move.
+  <span class="s-ok">OK</span>    checked: 12 checks read: 11 PASS, 0 WARN, 1 FAIL</pre>
+</article>
+<article class="card k-table" id="r3-c12">
+<header class="card-head"><h3>Results table: Phase 1 - Set up this node</h3><span class="kind">Results</span></header>
+<pre class="con" tabindex="0"><span class="s-sec">  ========================================================================</span>
+  Phase 1 - Set up this node
+  Step  Name                                             Result Time
+  1.1   Ports                                            <span class="s-ok">DONE</span>   -
+  1.2   Storage                                          <span class="s-ok">DONE</span>   -
+  1.3   Firewall                                         <span class="s-ok">DONE</span>   -
+  1.4   Hyper-V role                                     <span class="s-ok">DONE</span>   -
+  1.5   Host settings                                    <span class="s-ok">OK</span>     00:00
+  1.6   Switch                                           <span class="s-ok">OK</span>     00:00
+  1.7   ISO                                              <span class="s-ok">OK</span>     00:00
+  1.8   Test VM                                          <span class="s-ok">OK</span>     00:00
+  1.9   Verify                                           <span class="s-ok">OK</span>     00:00
+  ------------------------------------------------------------------------
+  totals: 9 done, 0 failed, 0 not done</pre>
+</article>
+<article class="card k-closing" id="r3-c13">
+<header class="card-head"><h3>How it ended</h3><span class="kind">Closing lines</span></header>
+<pre class="con" tabindex="0">  <span class="s-ok">OK</span>    Phase 1 is complete: this server is a Hyper-V node, and the test VM VM01 is built.</pre>
+</article>
+<article class="card k-section" id="r3-c14">
+<header class="card-head"><h3>NEXT</h3></header>
+<pre class="con" tabindex="0"><span class="s-sec">==== NEXT ====================================================================</span>
+  <span class="s-info">INFO</span>  1. Start the VM and install its operating system:  Start-VM VM01; vmconnect.exe localhost VM01
+  <span class="s-info">INFO</span>  2. Then choose "Prepare the test VM for a move" on the first page: the ISO leaves the VM.
+  <span class="s-info">INFO</span>  3. Phase 2 links this host with the Azure Local cluster, phase 3 scans both sides, phase 4 writes the sizing report.
+  <span class="s-info">INFO</span>  The move itself is not done by this wizard.
+
+  <span class="s-ask">ASK</span>     Enter = back to the first page
+<span class="typed"><span class="typed-lab">you pressed</span> <b>Enter</b></span></pre>
+</article>
+<article class="card k-block" id="r3-c15">
+<header class="card-head"><h3>First page</h3></header>
+<pre class="con" tabindex="0"><span class="s-sec">-- First page ----------------------------------------------------------------</span>
+  <span class="s-info">INFO</span>  Settings from: saved answers C:\HyperV-Node-Setup\HyperV-Node.answers.json
+
+  What would you like to do?
+
+     1) Phase 1 - Set up this node         done (2026-12-08 09:00)
+     2) Phase 2 - Link with the cluster    not run yet
+     3) Phase 3 - Scan both sides          not run yet
+     4) Phase 4 - Create the report        not run yet
+     5) Check the test VM: is it ready to move?
+     6) Prepare the test VM for a move (the ISO leaves it)
+     7) Settings: show them, or have the questions asked again
+     8) Exit
+
+  <span class="s-ask">ASK</span>       choice # [2]
+<span class="typed"><span class="typed-lab">you typed</span> <b>8</b></span></pre>
+</article>
+</div>
+</section>
+<section class="run" id="run-4">
+<h2><span class="run-no">Run 4</span> Check the test VM, then prepare it for a move</h2>
+<p>Imagine that Windows is now installed in the test VM. First the check is run on its own from the first page. It still finds the ISO in the DVD drive.</p>
+<p>Then the VM is prepared in three steps: the ISO leaves the VM, the disk becomes the first boot device, and the check is read again. This time every check passes.</p>
+<div class="cards">
+<article class="card k-start" id="r4-c0">
+<header class="card-head"><h3>The start: the banner and the server</h3></header>
+<pre class="con" tabindex="0">  ░░░▒▒▒▓▓▓███
+ HYPER-V NODE SETUP 
+███▓▓▓▒▒▒░░░
+  Dell host to Hyper-V node, linked with Azure Local  
+V 2.0.1
+  set up ─ link ─ scan ─ report ─ move
+  Every run is logged next to the script  -  Ctrl+C exits at any time
+  ──────────────────────────────────────────────────────────────────────
+
+  This walks you through one phase at a time. Nothing is changed without
+  showing you first and asking.
+
+<span class="s-sec">==== SERVER ==================================================================</span>
+  <span class="s-ok">OK</span>    PowerShell modules present: Storage, NetAdapter, NetTCPIP, DnsClient, NetSecurity, NetConnection, CimCmdlets, ServerManager (PowerShell 5.1.20348.2849)
+  <span class="s-info">INFO</span>  Dell Inc. PowerEdge R740   Service Tag: ABC1234   Host: HV-NODE-01
+  <span class="s-info">INFO</span>  Windows Server 2022 Datacenter (build 20348)
+  <span class="s-info">INFO</span>  Storage controller: PERC H740P
+  <span class="s-ok">OK</span>    Member of the domain corp.example</pre>
+</article>
+<article class="card k-block" id="r4-c1">
+<header class="card-head"><h3>First page</h3></header>
+<pre class="con" tabindex="0"><span class="s-sec">-- First page ----------------------------------------------------------------</span>
+  <span class="s-info">INFO</span>  Settings from: saved answers C:\HyperV-Node-Setup\HyperV-Node.answers.json
+
+  What would you like to do?
+
+     1) Phase 1 - Set up this node         done (2026-12-08 09:00)
+     2) Phase 2 - Link with the cluster    not run yet
+     3) Phase 3 - Scan both sides          not run yet
+     4) Phase 4 - Create the report        not run yet
+     5) Check the test VM: is it ready to move?
+     6) Prepare the test VM for a move (the ISO leaves it)
+     7) Settings: show them, or have the questions asked again
+     8) Exit
+
+  <span class="s-ask">ASK</span>       choice # [2]
+<span class="typed"><span class="typed-lab">you typed</span> <b>5</b></span></pre>
+</article>
+<article class="card k-block" id="r4-c2">
+<header class="card-head"><h3>Check the test VM: is it ready to move?</h3></header>
+<pre class="con" tabindex="0"><span class="s-sec">-- Check the test VM: is it ready to move? -----------------------------------</span>
+  <span class="s-info">INFO</span>  Settings from: saved answers C:\HyperV-Node-Setup\HyperV-Node.answers.json</pre>
+</article>
+<article class="card k-section" id="r4-c3">
+<header class="card-head"><h3>READY TO MOVE?</h3></header>
+<pre class="con" tabindex="0"><span class="s-sec">==== READY TO MOVE? ==========================================================</span>
+  <span class="s-ok">PASS</span>   1. Configuration version      10.0 (destination needs 10.0 or lower)
+  <span class="s-ok">PASS</span>   2. Processor compatibility    on
+  <span class="s-ok">PASS</span>   3. All files on V:\           4 paths checked
+  <span class="s-fail">FAIL</span>   4. No ISO attached            V:\ISO\WS2022.iso (stops the move with 0xC03A0014): choose "Prepare the test VM for a move" on the first page
+  <span class="s-ok">PASS</span>   5. No checkpoints             none
+  <span class="s-ok">PASS</span>   6. No pass-through devices    none
+  <span class="s-ok">PASS</span>   7. Switch name                'ExtSwitch', untagged: the destination nodes need a switch with exactly this name that carries this VLAN
+  <span class="s-ok">PASS</span>   8. Live migration on          up to 2 at a time
+  <span class="s-ok">PASS</span>   9. Transport SMB              SMB
+  <span class="s-ok">PASS</span>  10. Sign-in                    Kerberos, constrained delegation (migration and cifs) set for: node1; check these are the destination nodes, which need the same back
+  <span class="s-ok">PASS</span>  11. Migration network          10.10.50.0/24
+  <span class="s-ok">PASS</span>  12. Firewall                   TCP 6600 and 445 open (Domain, Private)
+
+  <span class="s-fail">FAIL</span>  1 FAIL, 0 WARN: fix the FAIL lines before the move.
+
+  <span class="s-ask">ASK</span>     Enter = back to the first page
+<span class="typed"><span class="typed-lab">you pressed</span> <b>Enter</b></span></pre>
+</article>
+<article class="card k-block" id="r4-c4">
+<header class="card-head"><h3>First page</h3></header>
+<pre class="con" tabindex="0"><span class="s-sec">-- First page ----------------------------------------------------------------</span>
+  <span class="s-info">INFO</span>  Settings from: saved answers C:\HyperV-Node-Setup\HyperV-Node.answers.json
+
+  What would you like to do?
+
+     1) Phase 1 - Set up this node         done (2026-12-08 09:00)
+     2) Phase 2 - Link with the cluster    not run yet
+     3) Phase 3 - Scan both sides          not run yet
+     4) Phase 4 - Create the report        not run yet
+     5) Check the test VM: is it ready to move?
+     6) Prepare the test VM for a move (the ISO leaves it)
+     7) Settings: show them, or have the questions asked again
+     8) Exit
+
+  <span class="s-ask">ASK</span>       choice # [2]
+<span class="typed"><span class="typed-lab">you typed</span> <b>6</b></span></pre>
+</article>
+<article class="card k-block" id="r4-c5">
+<header class="card-head"><h3>Prepare the test VM for a move</h3></header>
+<pre class="con" tabindex="0"><span class="s-sec">-- Prepare the test VM for a move --------------------------------------------</span>
+  For the time after the operating system is installed in the test VM. It changes that VM only.</pre>
+</article>
+<article class="card k-step" id="r4-M.1">
+<header class="card-head"><h3><span class="sid">M.1</span> ISO out of the VM</h3><span class="chip chip-ok" title="done, then read back and checked">OK</span><span class="flag">Changes The Test Vm</span></header>
+<pre class="con" tabindex="0"><span class="s-dim">  [░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░]  0/3 steps</span>
+      <span class="lab">What:</span> takes the ISO out of the DVD drive of VM01. The drive stays, and the file stays on the data volume:
+              V:\ISO\WS2022.iso
+      <span class="lab">Why:</span>  a VM with an ISO attached cannot move: Hyper-V stops the move with error 0xC03A0014.
+      <span class="lab">Command:</span> Set-VMDvdDrive -Path $null
+
+  Run this step?
+  <span class="s-ask">ASK</span>     &gt; [y/N]
+<span class="typed"><span class="typed-lab">you typed</span> <b>y</b></span>
+  <span class="s-ok">OK</span>    M.1 done: the DVD drive is empty
+  <span class="s-ok">OK</span>    checked: the DVD drive of VM01 is empty</pre>
+</article>
+<article class="card k-step" id="r4-M.2">
+<header class="card-head"><h3><span class="sid">M.2</span> Boot from the disk</h3><span class="chip chip-ok" title="done, then read back and checked">OK</span><span class="flag">Changes The Test Vm</span></header>
+<pre class="con" tabindex="0"><span class="s-dim">  [██████████░░░░░░░░░░░░░░░░░░░░]  1/3 steps</span>
+      <span class="lab">What:</span> makes the disk of VM01 its first boot device.
+      <span class="lab">Why:</span>  the VM then starts from its installed system at once, and does not try the empty DVD drive first.
+      <span class="lab">Command:</span> Set-VMFirmware -FirstBootDevice
+
+  Run this step?
+  <span class="s-ask">ASK</span>     &gt; [y/N]
+<span class="typed"><span class="typed-lab">you typed</span> <b>y</b></span>
+  <span class="s-ok">OK</span>    M.2 done: the VM starts from its disk
+  <span class="s-ok">OK</span>    checked: the first boot device is the disk V:\Hyper-V\VM01\Virtual Hard Disks\VM01.vhdx</pre>
+</article>
+<article class="card k-step" id="r4-M.3">
+<header class="card-head"><h3><span class="sid">M.3</span> Verify</h3><span class="chip chip-ok" title="done, then read back and checked">OK</span></header>
+<pre class="con" tabindex="0"><span class="s-dim">  [████████████████████░░░░░░░░░░]  2/3 steps</span>
+      <span class="lab">What:</span> reads the readiness checks of the test VM and of this host (the list READY TO MOVE?).
+      <span class="lab">Why:</span>  the list says what still stops a move of this VM, if anything.
+
+<span class="s-sec">==== READY TO MOVE? ==========================================================</span>
+  <span class="s-ok">PASS</span>   1. Configuration version      10.0 (destination needs 10.0 or lower)
+  <span class="s-ok">PASS</span>   2. Processor compatibility    on
+  <span class="s-ok">PASS</span>   3. All files on V:\           4 paths checked
+  <span class="s-ok">PASS</span>   4. No ISO attached            DVD drive empty
+  <span class="s-ok">PASS</span>   5. No checkpoints             none
+  <span class="s-ok">PASS</span>   6. No pass-through devices    none
+  <span class="s-ok">PASS</span>   7. Switch name                'ExtSwitch', untagged: the destination nodes need a switch with exactly this name that carries this VLAN
+  <span class="s-ok">PASS</span>   8. Live migration on          up to 2 at a time
+  <span class="s-ok">PASS</span>   9. Transport SMB              SMB
+  <span class="s-ok">PASS</span>  10. Sign-in                    Kerberos, constrained delegation (migration and cifs) set for: node1; check these are the destination nodes, which need the same back
+  <span class="s-ok">PASS</span>  11. Migration network          10.10.50.0/24
+  <span class="s-ok">PASS</span>  12. Firewall                   TCP 6600 and 445 open (Domain, Private)
+
+  <span class="s-ok">OK</span>    No FAIL (0 WARN). WARN does not block the move.
+  <span class="s-ok">OK</span>    checked: 12 checks read: 12 PASS, 0 WARN, 0 FAIL</pre>
+</article>
+<article class="card k-table" id="r4-c9">
+<header class="card-head"><h3>Results table: Prepare the test VM for a move</h3><span class="kind">Results</span></header>
+<pre class="con" tabindex="0"><span class="s-sec">  ========================================================================</span>
+  Prepare the test VM for a move
+  Step  Name                                             Result Time
+  M.1   ISO out of the VM                                <span class="s-ok">OK</span>     00:00
+  M.2   Boot from the disk                               <span class="s-ok">OK</span>     00:00
+  M.3   Verify                                           <span class="s-ok">OK</span>     00:00
+  ------------------------------------------------------------------------
+  totals: 3 done, 0 failed, 0 not done</pre>
+</article>
+<article class="card k-closing" id="r4-c10">
+<header class="card-head"><h3>How it ended</h3><span class="kind">Closing lines</span></header>
+<pre class="con" tabindex="0">  <span class="s-ask">ASK</span>     Enter = back to the first page
+<span class="typed"><span class="typed-lab">you pressed</span> <b>Enter</b></span></pre>
+</article>
+<article class="card k-block" id="r4-c11">
+<header class="card-head"><h3>First page</h3></header>
+<pre class="con" tabindex="0"><span class="s-sec">-- First page ----------------------------------------------------------------</span>
+  <span class="s-info">INFO</span>  Settings from: saved answers C:\HyperV-Node-Setup\HyperV-Node.answers.json
+
+  What would you like to do?
+
+     1) Phase 1 - Set up this node         done (2026-12-08 09:00)
+     2) Phase 2 - Link with the cluster    not run yet
+     3) Phase 3 - Scan both sides          not run yet
+     4) Phase 4 - Create the report        not run yet
+     5) Check the test VM: is it ready to move?
+     6) Prepare the test VM for a move (the ISO leaves it)
+     7) Settings: show them, or have the questions asked again
+     8) Exit
+
+  <span class="s-ask">ASK</span>       choice # [2]
+<span class="typed"><span class="typed-lab">you typed</span> <b>8</b></span></pre>
+</article>
+</div>
+</section>
+<section class="run" id="run-5">
+<h2><span class="run-no">Run 5</span> Dry run of phase 2 on the cluster</h2>
+<p>The cluster AZL-OLD, with three nodes, can now be reached. The wizard is started in a window that cannot ask. It reads the cluster and lists what it would write in Active Directory.</p>
+<p>Nothing is written.</p>
+<div class="cards">
+<article class="card k-start" id="r5-c0">
+<header class="card-head"><h3>The start: the banner and the server</h3></header>
+<pre class="con" tabindex="0">  ░░░▒▒▒▓▓▓███
+ HYPER-V NODE SETUP 
+███▓▓▓▒▒▒░░░
+  Dell host to Hyper-V node, linked with Azure Local  
+V 2.0.1
+  set up ─ link ─ scan ─ report ─ move
+  Every run is logged next to the script  -  Ctrl+C exits at any time
+  ──────────────────────────────────────────────────────────────────────
+
+  This walks you through one phase at a time. Nothing is changed without
+  showing you first and asking.
+
+<span class="s-sec">==== SERVER ==================================================================</span>
+  <span class="s-ok">OK</span>    PowerShell modules present: Storage, NetAdapter, NetTCPIP, DnsClient, NetSecurity, NetConnection, CimCmdlets, ServerManager (PowerShell 5.1.20348.2849)
+  <span class="s-info">INFO</span>  Dell Inc. PowerEdge R740   Service Tag: ABC1234   Host: HV-NODE-01
+  <span class="s-info">INFO</span>  Windows Server 2022 Datacenter (build 20348)
+  <span class="s-info">INFO</span>  Storage controller: PERC H740P
+  <span class="s-ok">OK</span>    Member of the domain corp.example</pre>
+</article>
+<article class="card k-block" id="r5-c1">
+<header class="card-head"><h3>Phase 2 - Link with the cluster</h3></header>
+<pre class="con" tabindex="0"><span class="s-sec">-- Phase 2 - Link with the cluster -------------------------------------------</span>
+  Lets this host and the Azure Local cluster move VMs to each other (shared-nothing live migration).
+  It changes Active Directory: the computer accounts of this host and of every node get constrained delegation.
+  On this host it only refreshes the Kerberos tickets. No cluster node is changed.
+  After it, this host and the nodes trust each other fully: whoever controls one of them can act on the others as any user.
+  It needs a domain account that may set delegation (Domain Admins may).
+  <span class="s-ok">OK</span>    Cluster AZL-OLD (azl-old.corp.example): 3 node(s): AZL-N1 (Up), AZL-N2 (Up), AZL-N3 (Up)</pre>
+</article>
+<article class="card k-section" id="r5-c2">
+<header class="card-head"><h3>CLUSTER AZL-OLD</h3></header>
+<pre class="con" tabindex="0"><span class="s-sec">==== CLUSTER AZL-OLD =========================================================</span>
+
+Node   State TCP 6600 TCP 445 Live migration This host to node Node to this host System
+----   ----- -------- ------- -------------- ----------------- ----------------- ------
+AZL-N1 Up    open     open    on, Kerberos   to set            to set            Microsoft Azure Stack HCI (25398)
+AZL-N2 Up    open     open    on, Kerberos   to set            to set            Microsoft Azure Stack HCI (25398)
+AZL-N3 Up    open     open    on, Kerberos   to set            to set            Microsoft Azure Stack HCI (25398)</pre>
+</article>
+<article class="card k-block" id="r5-c3">
+<header class="card-head"><h3>Dry run first: nothing is changed</h3></header>
+<pre class="con" tabindex="0"><span class="s-sec">-- Dry run first: nothing is changed -----------------------------------------</span>
+  <span class="s-ok">OK</span>    2.1 Find: AZL-OLD (azl-old.corp.example) answers; 3 node(s) mapped: AZL-N1, AZL-N2, AZL-N3
+  <span class="s-ok">OK</span>    2.2 Nodes: every node is up and ready on its side
+  <span class="s-todo">TODO</span>  2.3 Account HV-NODE-01: gets constrained delegation to AZL-N1, AZL-N2, AZL-N3 (cifs and Microsoft Virtual System Migration Service), with 'any authentication protocol'
+  <span class="s-todo">TODO</span>  2.4a Account AZL-N1: gets constrained delegation to HV-NODE-01 (cifs and Microsoft Virtual System Migration Service), with 'any authentication protocol'
+  <span class="s-todo">TODO</span>  2.4b Account AZL-N2: gets constrained delegation to HV-NODE-01 (cifs and Microsoft Virtual System Migration Service), with 'any authentication protocol'
+  <span class="s-todo">TODO</span>  2.4c Account AZL-N3: gets constrained delegation to HV-NODE-01 (cifs and Microsoft Virtual System Migration Service), with 'any authentication protocol'
+  <span class="s-todo">TODO</span>  2.5 Tickets: this host's Kerberos tickets are refreshed, so the setting in Active Directory is used at once
+  <span class="s-info">INFO</span>  2.6 Verify: every account is read back from Active Directory, and every node is checked
+  <span class="s-info">INFO</span>  DRY RUN: nothing was changed. This session cannot ask: to make the changes, start Setup-HyperVNode.ps1 at the console of the server and choose phase 2.</pre>
+</article>
+</div>
+</section>
+<section class="run" id="run-6">
+<h2><span class="run-no">Run 6</span> Phase 2: link this server with the cluster</h2>
+<p>Phase 2 asks for the name of the cluster. The wizard shows its dry run and goes through the steps.</p>
+<p>Every computer account has a step of its own: first this server, then each of the three nodes. Each one is explained, asked, written, and read back from Active Directory.</p>
+<div class="cards">
+<article class="card k-start" id="r6-c0">
+<header class="card-head"><h3>The start: the banner and the server</h3></header>
+<pre class="con" tabindex="0">  ░░░▒▒▒▓▓▓███
+ HYPER-V NODE SETUP 
+███▓▓▓▒▒▒░░░
+  Dell host to Hyper-V node, linked with Azure Local  
+V 2.0.1
+  set up ─ link ─ scan ─ report ─ move
+  Every run is logged next to the script  -  Ctrl+C exits at any time
+  ──────────────────────────────────────────────────────────────────────
+
+  This walks you through one phase at a time. Nothing is changed without
+  showing you first and asking.
+
+<span class="s-sec">==== SERVER ==================================================================</span>
+  <span class="s-ok">OK</span>    PowerShell modules present: Storage, NetAdapter, NetTCPIP, DnsClient, NetSecurity, NetConnection, CimCmdlets, ServerManager (PowerShell 5.1.20348.2849)
+  <span class="s-info">INFO</span>  Dell Inc. PowerEdge R740   Service Tag: ABC1234   Host: HV-NODE-01
+  <span class="s-info">INFO</span>  Windows Server 2022 Datacenter (build 20348)
+  <span class="s-info">INFO</span>  Storage controller: PERC H740P
+  <span class="s-ok">OK</span>    Member of the domain corp.example</pre>
+</article>
+<article class="card k-block" id="r6-c1">
+<header class="card-head"><h3>First page</h3></header>
+<pre class="con" tabindex="0"><span class="s-sec">-- First page ----------------------------------------------------------------</span>
+  <span class="s-info">INFO</span>  Settings from: saved answers C:\HyperV-Node-Setup\HyperV-Node.answers.json
+
+  What would you like to do?
+
+     1) Phase 1 - Set up this node         done (2026-12-08 09:00)
+     2) Phase 2 - Link with the cluster    not run yet
+     3) Phase 3 - Scan both sides          not run yet
+     4) Phase 4 - Create the report        not run yet
+     5) Check the test VM: is it ready to move?
+     6) Prepare the test VM for a move (the ISO leaves it)
+     7) Settings: show them, or have the questions asked again
+     8) Exit
+
+  <span class="s-ask">ASK</span>       choice # [2]
+<span class="typed"><span class="typed-lab">you typed</span> <b>2</b></span></pre>
+</article>
+<article class="card k-block" id="r6-c2">
+<header class="card-head"><h3>Phase 2 - Link with the cluster</h3></header>
+<pre class="con" tabindex="0"><span class="s-sec">-- Phase 2 - Link with the cluster -------------------------------------------</span>
+  Lets this host and the Azure Local cluster move VMs to each other (shared-nothing live migration).
+  It changes Active Directory: the computer accounts of this host and of every node get constrained delegation.
+  On this host it only refreshes the Kerberos tickets. No cluster node is changed.
+  After it, this host and the nodes trust each other fully: whoever controls one of them can act on the others as any user.
+  It needs a domain account that may set delegation (Domain Admins may).</pre>
+</article>
+<article class="card k-question" id="r6-c3">
+<header class="card-head"><h3>Azure Local cluster to link this host with</h3><span class="kind">Question</span></header>
+<pre class="con" tabindex="0">  Azure Local cluster to link this host with: its name, or the name of one of its nodes (Enter = none)
+  The name as Failover Cluster Manager shows it. The cluster is asked for its nodes; this answer changes nothing.
+  <span class="s-ask">ASK</span>     &gt;
+<span class="typed"><span class="typed-lab">you typed</span> <b>AZL-OLD</b></span></pre>
+</article>
+<article class="card k-after" id="r6-c4">
+<header class="card-head"><h3>After the answer</h3></header>
+<pre class="con" tabindex="0">  <span class="s-ok">OK</span>    Cluster AZL-OLD (azl-old.corp.example): 3 node(s): AZL-N1 (Up), AZL-N2 (Up), AZL-N3 (Up)
+  <span class="s-info">INFO</span>  Answers saved in C:\HyperV-Node-Setup\HyperV-Node.answers.json</pre>
+</article>
+<article class="card k-section" id="r6-c5">
+<header class="card-head"><h3>CLUSTER AZL-OLD</h3></header>
+<pre class="con" tabindex="0"><span class="s-sec">==== CLUSTER AZL-OLD =========================================================</span>
+
+Node   State TCP 6600 TCP 445 Live migration This host to node Node to this host System
+----   ----- -------- ------- -------------- ----------------- ----------------- ------
+AZL-N1 Up    open     open    on, Kerberos   to set            to set            Microsoft Azure Stack HCI (25398)
+AZL-N2 Up    open     open    on, Kerberos   to set            to set            Microsoft Azure Stack HCI (25398)
+AZL-N3 Up    open     open    on, Kerberos   to set            to set            Microsoft Azure Stack HCI (25398)</pre>
+</article>
+<article class="card k-block" id="r6-c6">
+<header class="card-head"><h3>Dry run first: nothing is changed</h3></header>
+<pre class="con" tabindex="0"><span class="s-sec">-- Dry run first: nothing is changed -----------------------------------------</span>
+  <span class="s-ok">OK</span>    2.1 Find: AZL-OLD (azl-old.corp.example) answers; 3 node(s) mapped: AZL-N1, AZL-N2, AZL-N3
+  <span class="s-ok">OK</span>    2.2 Nodes: every node is up and ready on its side
+  <span class="s-todo">TODO</span>  2.3 Account HV-NODE-01: gets constrained delegation to AZL-N1, AZL-N2, AZL-N3 (cifs and Microsoft Virtual System Migration Service), with 'any authentication protocol'
+  <span class="s-todo">TODO</span>  2.4a Account AZL-N1: gets constrained delegation to HV-NODE-01 (cifs and Microsoft Virtual System Migration Service), with 'any authentication protocol'
+  <span class="s-todo">TODO</span>  2.4b Account AZL-N2: gets constrained delegation to HV-NODE-01 (cifs and Microsoft Virtual System Migration Service), with 'any authentication protocol'
+  <span class="s-todo">TODO</span>  2.4c Account AZL-N3: gets constrained delegation to HV-NODE-01 (cifs and Microsoft Virtual System Migration Service), with 'any authentication protocol'
+  <span class="s-todo">TODO</span>  2.5 Tickets: this host's Kerberos tickets are refreshed, so the setting in Active Directory is used at once
+  <span class="s-info">INFO</span>  2.6 Verify: every account is read back from Active Directory, and every node is checked</pre>
+</article>
+<article class="card k-question" id="r6-c7">
+<header class="card-head"><h3>Go through the steps now?</h3><span class="kind">Question</span></header>
+<pre class="con" tabindex="0">  Go through the steps now? Each change is explained and asked on its own before it is made.
+  <span class="s-ask">ASK</span>     &gt; [y/N]
+<span class="typed"><span class="typed-lab">you typed</span> <b>y</b></span></pre>
+</article>
+<article class="card k-step" id="r6-2.3">
+<header class="card-head"><h3><span class="sid">2.3</span> Account HV-NODE-01</h3><span class="chip chip-ok" title="done, then read back and checked">OK</span><span class="flag">Changes Active Directory</span></header>
+<pre class="con" tabindex="0"><span class="s-dim">  [░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░]  0/6 steps</span>
+      <span class="lab">What:</span> adds 12 name(s) to the list "may delegate to" of the computer account HV-NODE-01:
+            the file service (cifs) and the migration service of AZL-N1, AZL-N2, AZL-N3, by short and by full name.
+            Sets "use any authentication protocol" on HV-NODE-01.
+            Nothing is removed; nothing else on the account changes.
+            Written on the domain controller dc01.corp.example, as CORP\hvadmin, through ADSI (no extra module is needed).
+            The names, each written as service/computer:
+              Microsoft Virtual System Migration Service: AZL-N1, azl-n1.corp.example, AZL-N2, azl-n2.corp.example,
+                                                          AZL-N3, azl-n3.corp.example
+              cifs: AZL-N1, azl-n1.corp.example, AZL-N2, azl-n2.corp.example, AZL-N3, azl-n3.corp.example
+      <span class="lab">Why:</span>  a move is started by an administrator, but HV-NODE-01 then talks to the node in that administrator's name.
+            Active Directory allows that only towards the services on this list. A live migration needs exactly this.
+            What it allows in effect: whoever controls HV-NODE-01 (its system account) can then act on those nodes as any domain
+            user that is not marked sensitive, an administrator too, and also one who is not signed in. On the file service that is
+            full control of each of those nodes. Accounts marked sensitive, or in the group Protected Users, are not reached.
+      <span class="lab">Command:</span> Set-ADComputer -Identity 'HV-NODE-01$' -Add @{ 'msDS-AllowedToDelegateTo' = &lt;the names&gt; }; Set-ADAccountControl -Identity 'HV-NODE-01$' -TrustedToAuthForDelegation $true
+
+  Make this change on HV-NODE-01 in Active Directory?
+  <span class="s-ask">ASK</span>     &gt; [y/N]
+<span class="typed"><span class="typed-lab">you typed</span> <b>y</b></span>
+  <span class="s-ok">OK</span>    written to HV-NODE-01
+  <span class="s-ok">OK</span>    checked: HV-NODE-01 read back from dc01.corp.example: 12 of 12 name(s) present, "any authentication protocol" set</pre>
+</article>
+<article class="card k-step" id="r6-2.4a">
+<header class="card-head"><h3><span class="sid">2.4a</span> Account AZL-N1</h3><span class="chip chip-ok" title="done, then read back and checked">OK</span><span class="flag">Changes Active Directory</span></header>
+<pre class="con" tabindex="0"><span class="s-dim">  [█████░░░░░░░░░░░░░░░░░░░░░░░░░]  1/6 steps</span>
+      <span class="lab">What:</span> adds 4 name(s) to the list "may delegate to" of the computer account AZL-N1:
+            the file service (cifs) and the migration service of HV-NODE-01, by short and by full name.
+            Sets "use any authentication protocol" on AZL-N1.
+            Nothing is removed; nothing else on the account changes.
+            Written on the domain controller dc01.corp.example, as CORP\hvadmin, through ADSI (no extra module is needed).
+            The names, each written as service/computer:
+              Microsoft Virtual System Migration Service: HV-NODE-01, hv-node-01.corp.example
+              cifs: HV-NODE-01, hv-node-01.corp.example
+      <span class="lab">Why:</span>  the same in the other direction: in a move from the cluster to this host, AZL-N1 talks to this host
+            in the administrator's name.
+            What it allows in effect: whoever controls AZL-N1 (its system account) can then act on this host as any domain
+            user that is not marked sensitive, an administrator too: on the file service that is full control of this host.
+      <span class="lab">Command:</span> Set-ADComputer -Identity 'AZL-N1$' -Add @{ 'msDS-AllowedToDelegateTo' = &lt;the names&gt; }; Set-ADAccountControl -Identity 'AZL-N1$' -TrustedToAuthForDelegation $true
+
+  Make this change on AZL-N1 in Active Directory?
+  <span class="s-ask">ASK</span>     &gt; [y/N]
+<span class="typed"><span class="typed-lab">you typed</span> <b>y</b></span>
+  <span class="s-ok">OK</span>    written to AZL-N1
+  <span class="s-ok">OK</span>    checked: AZL-N1 read back from dc01.corp.example: 4 of 4 name(s) present, "any authentication protocol" set</pre>
+</article>
+<article class="card k-step" id="r6-2.4b">
+<header class="card-head"><h3><span class="sid">2.4b</span> Account AZL-N2</h3><span class="chip chip-ok" title="done, then read back and checked">OK</span><span class="flag">Changes Active Directory</span></header>
+<pre class="con" tabindex="0"><span class="s-dim">  [██████████░░░░░░░░░░░░░░░░░░░░]  2/6 steps</span>
+      <span class="lab">What:</span> adds 4 name(s) to the list "may delegate to" of the computer account AZL-N2:
+            the file service (cifs) and the migration service of HV-NODE-01, by short and by full name.
+            Sets "use any authentication protocol" on AZL-N2.
+            Nothing is removed; nothing else on the account changes.
+            Written on the domain controller dc01.corp.example, as CORP\hvadmin, through ADSI (no extra module is needed).
+            The names, each written as service/computer:
+              Microsoft Virtual System Migration Service: HV-NODE-01, hv-node-01.corp.example
+              cifs: HV-NODE-01, hv-node-01.corp.example
+      <span class="lab">Why:</span>  the same in the other direction: in a move from the cluster to this host, AZL-N2 talks to this host
+            in the administrator's name.
+            What it allows in effect: whoever controls AZL-N2 (its system account) can then act on this host as any domain
+            user that is not marked sensitive, an administrator too: on the file service that is full control of this host.
+      <span class="lab">Command:</span> Set-ADComputer -Identity 'AZL-N2$' -Add @{ 'msDS-AllowedToDelegateTo' = &lt;the names&gt; }; Set-ADAccountControl -Identity 'AZL-N2$' -TrustedToAuthForDelegation $true
+
+  Make this change on AZL-N2 in Active Directory?
+  <span class="s-ask">ASK</span>     &gt; [y/N]
+<span class="typed"><span class="typed-lab">you typed</span> <b>y</b></span>
+  <span class="s-ok">OK</span>    written to AZL-N2
+  <span class="s-ok">OK</span>    checked: AZL-N2 read back from dc01.corp.example: 4 of 4 name(s) present, "any authentication protocol" set</pre>
+</article>
+<article class="card k-step" id="r6-2.4c">
+<header class="card-head"><h3><span class="sid">2.4c</span> Account AZL-N3</h3><span class="chip chip-ok" title="done, then read back and checked">OK</span><span class="flag">Changes Active Directory</span></header>
+<pre class="con" tabindex="0"><span class="s-dim">  [███████████████░░░░░░░░░░░░░░░]  3/6 steps</span>
+      <span class="lab">What:</span> adds 4 name(s) to the list "may delegate to" of the computer account AZL-N3:
+            the file service (cifs) and the migration service of HV-NODE-01, by short and by full name.
+            Sets "use any authentication protocol" on AZL-N3.
+            Nothing is removed; nothing else on the account changes.
+            Written on the domain controller dc01.corp.example, as CORP\hvadmin, through ADSI (no extra module is needed).
+            The names, each written as service/computer:
+              Microsoft Virtual System Migration Service: HV-NODE-01, hv-node-01.corp.example
+              cifs: HV-NODE-01, hv-node-01.corp.example
+      <span class="lab">Why:</span>  the same in the other direction: in a move from the cluster to this host, AZL-N3 talks to this host
+            in the administrator's name.
+            What it allows in effect: whoever controls AZL-N3 (its system account) can then act on this host as any domain
+            user that is not marked sensitive, an administrator too: on the file service that is full control of this host.
+      <span class="lab">Command:</span> Set-ADComputer -Identity 'AZL-N3$' -Add @{ 'msDS-AllowedToDelegateTo' = &lt;the names&gt; }; Set-ADAccountControl -Identity 'AZL-N3$' -TrustedToAuthForDelegation $true
+
+  Make this change on AZL-N3 in Active Directory?
+  <span class="s-ask">ASK</span>     &gt; [y/N]
+<span class="typed"><span class="typed-lab">you typed</span> <b>y</b></span>
+  <span class="s-ok">OK</span>    written to AZL-N3
+  <span class="s-ok">OK</span>    checked: AZL-N3 read back from dc01.corp.example: 4 of 4 name(s) present, "any authentication protocol" set</pre>
+</article>
+<article class="card k-step" id="r6-2.5">
+<header class="card-head"><h3><span class="sid">2.5</span> Tickets</h3><span class="chip chip-ok" title="done, then read back and checked">OK</span><span class="flag">Changes This Server</span></header>
+<pre class="con" tabindex="0"><span class="s-dim">  [████████████████████░░░░░░░░░░]  4/6 steps</span>
+      <span class="lab">What:</span> throws away the Kerberos tickets of this server's system account. They come back by themselves.
+      <span class="lab">Why:</span>  Hyper-V on this host then asks for new tickets, so the setting in Active Directory is used at once and not hours later.
+      <span class="lab">Command:</span> klist.exe -li 0x3e7 purge
+
+  Run this step?
+  <span class="s-ask">ASK</span>     &gt; [y/N]
+<span class="typed"><span class="typed-lab">you typed</span> <b>y</b></span>
+  <span class="s-ok">OK</span>    this host's Kerberos tickets are refreshed</pre>
+</article>
+<article class="card k-step" id="r6-2.6">
+<header class="card-head"><h3><span class="sid">2.6</span> Verify</h3><span class="chip chip-ok" title="done, then read back and checked">OK</span></header>
+<pre class="con" tabindex="0"><span class="s-dim">  [█████████████████████████░░░░░]  5/6 steps</span>
+      <span class="lab">What:</span> reads every account back from Active Directory and checks every node again.
+      <span class="lab">Why:</span>  the phase is done when the proof says so, not when the changes were sent.
+
+Account    May delegate to  Any protocol
+-------    ---------------  ------------
+HV-NODE-01 12 of 12 name(s) yes
+AZL-N1     4 of 4 name(s)   yes
+AZL-N2     4 of 4 name(s)   yes
+AZL-N3     4 of 4 name(s)   yes
+  <span class="s-ok">PASS</span>  Node AZL-N1: up, TCP 6600 and 445 open, delegation both ways, live migration on with Kerberos, switch and version 10.0 present
+  <span class="s-ok">PASS</span>  Node AZL-N2: up, TCP 6600 and 445 open, delegation both ways, live migration on with Kerberos, switch and version 10.0 present
+  <span class="s-ok">PASS</span>  Node AZL-N3: up, TCP 6600 and 445 open, delegation both ways, live migration on with Kerberos, switch and version 10.0 present
+  <span class="s-ok">OK</span>    The domain controller dc02.corp.example has the change too.
+  <span class="s-ok">OK</span>    checked: constrained delegation is set both ways for all 3 node(s)</pre>
+</article>
+<article class="card k-table" id="r6-c14">
+<header class="card-head"><h3>Results table: Phase 2 - Link with the cluster</h3><span class="kind">Results</span></header>
+<pre class="con" tabindex="0"><span class="s-sec">  ========================================================================</span>
+  Phase 2 - Link with the cluster
+  Step  Name                                             Result Time
+  2.1   Find the cluster                                 <span class="s-ok">DONE</span>   -
+  2.2   Check the nodes                                  <span class="s-ok">DONE</span>   -
+  2.3   Account HV-NODE-01                               <span class="s-ok">OK</span>     00:00
+  2.4a  Account AZL-N1                                   <span class="s-ok">OK</span>     00:00
+  2.4b  Account AZL-N2                                   <span class="s-ok">OK</span>     00:00
+  2.4c  Account AZL-N3                                   <span class="s-ok">OK</span>     00:00
+  2.5   Tickets                                          <span class="s-ok">OK</span>     00:00
+  2.6   Verify                                           <span class="s-ok">OK</span>     00:00
+  ------------------------------------------------------------------------
+  totals: 8 done, 0 failed, 0 not done</pre>
+</article>
+<article class="card k-closing" id="r6-c15">
+<header class="card-head"><h3>How it ended</h3><span class="kind">Closing lines</span></header>
+<pre class="con" tabindex="0">  <span class="s-ok">OK</span>    Phase 2 is complete: this host and the cluster can move VMs to each other. No cluster node was changed.
+
+  <span class="s-ask">ASK</span>     Enter = back to the first page
+<span class="typed"><span class="typed-lab">you pressed</span> <b>Enter</b></span></pre>
+</article>
+<article class="card k-block" id="r6-c16">
+<header class="card-head"><h3>First page</h3></header>
+<pre class="con" tabindex="0"><span class="s-sec">-- First page ----------------------------------------------------------------</span>
+  <span class="s-info">INFO</span>  Settings from: saved answers C:\HyperV-Node-Setup\HyperV-Node.answers.json
+
+  What would you like to do?
+
+     1) Phase 1 - Set up this node         done (2026-12-08 09:00)
+     2) Phase 2 - Link with the cluster    done (2026-12-08 09:00)
+     3) Phase 3 - Scan both sides          not run yet
+     4) Phase 4 - Create the report        not run yet
+     5) Check the test VM: is it ready to move?
+     6) Prepare the test VM for a move (the ISO leaves it)
+     7) Settings: show them, or have the questions asked again
+     8) Exit
+
+  <span class="s-ask">ASK</span>       choice # [3]
+<span class="typed"><span class="typed-lab">you typed</span> <b>8</b></span></pre>
+</article>
+</div>
+</section>
+<section class="run" id="run-7">
+<h2><span class="run-no">Run 7</span> Phase 3: scan both sides</h2>
+<p>Phase 3 reads this server and every node of the cluster. The steps that only read are not asked.</p>
+<p>One step writes two test files to measure how fast data moves between the two sides. That step is asked on its own, and the answer is yes.</p>
+<div class="cards">
+<article class="card k-start" id="r7-c0">
+<header class="card-head"><h3>The start: the banner and the server</h3></header>
+<pre class="con" tabindex="0">  ░░░▒▒▒▓▓▓███
+ HYPER-V NODE SETUP 
+███▓▓▓▒▒▒░░░
+  Dell host to Hyper-V node, linked with Azure Local  
+V 2.0.1
+  set up ─ link ─ scan ─ report ─ move
+  Every run is logged next to the script  -  Ctrl+C exits at any time
+  ──────────────────────────────────────────────────────────────────────
+
+  This walks you through one phase at a time. Nothing is changed without
+  showing you first and asking.
+
+<span class="s-sec">==== SERVER ==================================================================</span>
+  <span class="s-ok">OK</span>    PowerShell modules present: Storage, NetAdapter, NetTCPIP, DnsClient, NetSecurity, NetConnection, CimCmdlets, ServerManager (PowerShell 5.1.20348.2849)
+  <span class="s-info">INFO</span>  Dell Inc. PowerEdge R740   Service Tag: ABC1234   Host: HV-NODE-01
+  <span class="s-info">INFO</span>  Windows Server 2022 Datacenter (build 20348)
+  <span class="s-info">INFO</span>  Storage controller: PERC H740P
+  <span class="s-ok">OK</span>    Member of the domain corp.example</pre>
+</article>
+<article class="card k-block" id="r7-c1">
+<header class="card-head"><h3>First page</h3></header>
+<pre class="con" tabindex="0"><span class="s-sec">-- First page ----------------------------------------------------------------</span>
+  <span class="s-info">INFO</span>  Settings from: saved answers C:\HyperV-Node-Setup\HyperV-Node.answers.json
+
+  What would you like to do?
+
+     1) Phase 1 - Set up this node         done (2026-12-08 09:00)
+     2) Phase 2 - Link with the cluster    done (2026-12-08 09:00)
+     3) Phase 3 - Scan both sides          not run yet
+     4) Phase 4 - Create the report        not run yet
+     5) Check the test VM: is it ready to move?
+     6) Prepare the test VM for a move (the ISO leaves it)
+     7) Settings: show them, or have the questions asked again
+     8) Exit
+
+  <span class="s-ask">ASK</span>       choice # [3]
+<span class="typed"><span class="typed-lab">you typed</span> <b>3</b></span></pre>
+</article>
+<article class="card k-block" id="r7-c2">
+<header class="card-head"><h3>Phase 3 - Scan both sides</h3></header>
+<pre class="con" tabindex="0"><span class="s-sec">-- Phase 3 - Scan both sides -------------------------------------------------</span>
+  Reads this host and every node of the cluster AZL-OLD.
+  It changes nothing on either side: the one step that writes, the transfer test, is asked on its own.
+  What it finds is saved next to the script.</pre>
+</article>
+<article class="card k-step" id="r7-3.1">
+<header class="card-head"><h3><span class="sid">3.1</span> This host</h3><span class="chip chip-ok" title="done, then read back and checked">OK</span></header>
+<pre class="con" tabindex="0"><span class="s-dim">  [░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░]  0/5 steps</span>
+      <span class="lab">What:</span> reads the processors, the memory, the data volume and the VMs of this host.
+      <span class="lab">Why:</span>  the cluster's VMs are sized against what this host can give.
+  <span class="s-info">INFO</span>  Reading this host (HV-NODE-01) ...
+  <span class="s-ok">OK</span>    checked: HV-NODE-01: 64 logical processors, 512 GB memory, V: 6.37 TB (6.36 TB free), 1 VM(s)</pre>
+</article>
+<article class="card k-step" id="r7-3.2">
+<header class="card-head"><h3><span class="sid">3.2</span> The cluster</h3><span class="chip chip-ok" title="done, then read back and checked">OK</span></header>
+<pre class="con" tabindex="0"><span class="s-dim">  [██████░░░░░░░░░░░░░░░░░░░░░░░░]  1/5 steps</span>
+      <span class="lab">What:</span> reads every node that is up: its hardware, its VMs with their sizes, the health of the storage.
+      <span class="lab">Why:</span>  these are the VMs that would move; what stops one of them is found here.
+  <span class="s-info">INFO</span>  Reading the cluster AZL-OLD ...
+  <span class="s-info">INFO</span>  AZL-N1: 2 VM(s)
+  <span class="s-info">INFO</span>  AZL-N2: 1 VM(s)
+  <span class="s-info">INFO</span>  AZL-N3: 1 VM(s)
+  <span class="s-ok">OK</span>    checked: AZL-OLD: 3 of 3 node(s) scanned, 4 VM(s)</pre>
+</article>
+<article class="card k-step" id="r7-3.3">
+<header class="card-head"><h3><span class="sid">3.3</span> The path</h3><span class="chip chip-ok" title="done, then read back and checked">OK</span></header>
+<pre class="con" tabindex="0"><span class="s-dim">  [████████████░░░░░░░░░░░░░░░░░░]  2/5 steps</span>
+      <span class="lab">What:</span> reads the link speed of both sides and this host's live-migration settings.
+      <span class="lab">Why:</span>  the time a move takes depends on the slowest part of this path.
+  <span class="s-ok">OK</span>    checked: the slowest link between the two sides: 25.0 Gbps</pre>
+</article>
+<article class="card k-step" id="r7-3.4">
+<header class="card-head"><h3><span class="sid">3.4</span> Transfer test</h3><span class="chip chip-ok" title="done, then read back and checked">OK</span><span class="flag">Writes Test Files</span></header>
+<pre class="con" tabindex="0"><span class="s-dim">  [██████████████████░░░░░░░░░░░░]  3/5 steps</span>
+      <span class="lab">What:</span> writes a 1 GB test file to V: on this host and one to the temp folder of AZL-N1 (ADMIN$\Temp),
+            reads it back from the node and deletes both. Nothing else on the node is touched.
+      <span class="lab">Why:</span>  the move time in the report then rests on a measured rate, not on an assumption.
+      <span class="lab">Command:</span> HVNode-speedtest-&lt;8 characters&gt;.tmp written and read with [System.IO.FileStream], then Remove-Item
+
+  Measure the transfer rate?
+  <span class="s-ask">ASK</span>     &gt; [y/N]
+<span class="typed"><span class="typed-lab">you typed</span> <b>y</b></span>
+  <span class="s-ok">OK</span>    checked: measured with AZL-N1: 880 MB/s from the node, 905 MB/s to it; this host's data volume takes 311 MB/s</pre>
+</article>
+<article class="card k-step" id="r7-3.5">
+<header class="card-head"><h3><span class="sid">3.5</span> Save</h3><span class="chip chip-ok" title="done, then read back and checked">OK</span></header>
+<pre class="con" tabindex="0"><span class="s-dim">  [████████████████████████░░░░░░]  4/5 steps</span>
+      <span class="lab">What:</span> shows the VMs of both sides and saves the scan and the VM list next to the script.
+      <span class="lab">Why:</span>  phase 4 makes the report from the saved scan, as often as you like.
+
+<span class="s-sec">==== VMS ON THIS HOST (HV-NODE-01) ===========================================</span>
+
+Name State Version vCPU Mem GB On disk GB Max GB Switch    VLAN On the cluster
+---- ----- ------- ---- ------ ---------- ------ ------    ---- --------------
+VM01 Off   10.0       2 8      11         127    ExtSwitch      ok
+
+<span class="s-sec">==== VMS ON THE CLUSTER AZL-OLD ==============================================</span>
+
+Node   Name      State   Version vCPU Mem GB On disk GB Max GB VLAN On this host
+----   ----      -----   ------- ---- ------ ---------- ------ ---- ------------
+AZL-N1 APP-SQL01 Running 10.0      16 128    820        1,200  210  ok
+AZL-N1 DC01      Running 10.0       2 8      38         127         ok
+AZL-N2 BI-RPT01  Running 10.0       8 32     205        400         ok
+AZL-N3 FS01      Running 10.0       4 16     1,730      2,400       2 checkpoint(s)
+  <span class="s-ok">OK</span>    checked: the scan is saved in C:\HyperV-Node-Setup\HyperV-Node.scan.json; the VM list is in C:\HyperV-Node-Setup\HyperV-Node.vms.csv (opens in Excel)</pre>
+</article>
+<article class="card k-table" id="r7-c8">
+<header class="card-head"><h3>Results table: Phase 3 - Scan both sides</h3><span class="kind">Results</span></header>
+<pre class="con" tabindex="0"><span class="s-sec">  ========================================================================</span>
+  Phase 3 - Scan both sides
+  Step  Name                                             Result Time
+  3.1   This host                                        <span class="s-ok">OK</span>     00:00
+  3.2   The cluster                                      <span class="s-ok">OK</span>     00:00
+  3.3   The path                                         <span class="s-ok">OK</span>     00:00
+  3.4   Transfer test                                    <span class="s-ok">OK</span>     00:00
+  3.5   Save                                             <span class="s-ok">OK</span>     00:00
+  ------------------------------------------------------------------------
+  totals: 5 done, 0 failed, 0 not done</pre>
+</article>
+<article class="card k-closing" id="r7-c9">
+<header class="card-head"><h3>How it ended</h3><span class="kind">Closing lines</span></header>
+<pre class="con" tabindex="0">  <span class="s-ok">OK</span>    Phase 3 is complete. Nothing was changed on this host or on the cluster.
+
+  <span class="s-ask">ASK</span>     Enter = back to the first page
+<span class="typed"><span class="typed-lab">you pressed</span> <b>Enter</b></span></pre>
+</article>
+<article class="card k-block" id="r7-c10">
+<header class="card-head"><h3>First page</h3></header>
+<pre class="con" tabindex="0"><span class="s-sec">-- First page ----------------------------------------------------------------</span>
+  <span class="s-info">INFO</span>  Settings from: saved answers C:\HyperV-Node-Setup\HyperV-Node.answers.json
+
+  What would you like to do?
+
+     1) Phase 1 - Set up this node         done (2026-12-08 09:00)
+     2) Phase 2 - Link with the cluster    done (2026-12-08 09:00)
+     3) Phase 3 - Scan both sides          done (2026-12-08 09:00)
+     4) Phase 4 - Create the report        not run yet
+     5) Check the test VM: is it ready to move?
+     6) Prepare the test VM for a move (the ISO leaves it)
+     7) Settings: show them, or have the questions asked again
+     8) Exit
+
+  <span class="s-ask">ASK</span>       choice # [4]
+<span class="typed"><span class="typed-lab">you typed</span> <b>8</b></span></pre>
+</article>
+</div>
+</section>
+<section class="run" id="run-8">
+<h2><span class="run-no">Run 8</span> Phase 4: create the report</h2>
+<p>Phase 4 reads the saved scan. It writes the report page and the list of VMs next to the script. No server is touched, so no question is asked.</p>
+<div class="cards">
+<article class="card k-start" id="r8-c0">
+<header class="card-head"><h3>The start: the banner and the server</h3></header>
+<pre class="con" tabindex="0">  ░░░▒▒▒▓▓▓███
+ HYPER-V NODE SETUP 
+███▓▓▓▒▒▒░░░
+  Dell host to Hyper-V node, linked with Azure Local  
+V 2.0.1
+  set up ─ link ─ scan ─ report ─ move
+  Every run is logged next to the script  -  Ctrl+C exits at any time
+  ──────────────────────────────────────────────────────────────────────
+
+  This walks you through one phase at a time. Nothing is changed without
+  showing you first and asking.
+
+<span class="s-sec">==== SERVER ==================================================================</span>
+  <span class="s-ok">OK</span>    PowerShell modules present: Storage, NetAdapter, NetTCPIP, DnsClient, NetSecurity, NetConnection, CimCmdlets, ServerManager (PowerShell 5.1.20348.2849)
+  <span class="s-info">INFO</span>  Dell Inc. PowerEdge R740   Service Tag: ABC1234   Host: HV-NODE-01
+  <span class="s-info">INFO</span>  Windows Server 2022 Datacenter (build 20348)
+  <span class="s-info">INFO</span>  Storage controller: PERC H740P
+  <span class="s-ok">OK</span>    Member of the domain corp.example</pre>
+</article>
+<article class="card k-block" id="r8-c1">
+<header class="card-head"><h3>First page</h3></header>
+<pre class="con" tabindex="0"><span class="s-sec">-- First page ----------------------------------------------------------------</span>
+  <span class="s-info">INFO</span>  Settings from: saved answers C:\HyperV-Node-Setup\HyperV-Node.answers.json
+
+  What would you like to do?
+
+     1) Phase 1 - Set up this node         done (2026-12-08 09:00)
+     2) Phase 2 - Link with the cluster    done (2026-12-08 09:00)
+     3) Phase 3 - Scan both sides          done (2026-12-08 09:00)
+     4) Phase 4 - Create the report        not run yet
+     5) Check the test VM: is it ready to move?
+     6) Prepare the test VM for a move (the ISO leaves it)
+     7) Settings: show them, or have the questions asked again
+     8) Exit
+
+  <span class="s-ask">ASK</span>       choice # [4]
+<span class="typed"><span class="typed-lab">you typed</span> <b>4</b></span></pre>
+</article>
+<article class="card k-block" id="r8-c2">
+<header class="card-head"><h3>Phase 4 - Create the report</h3></header>
+<pre class="con" tabindex="0"><span class="s-sec">-- Phase 4 - Create the report -----------------------------------------------</span>
+  Makes the sizing report from the saved scan. It reads one file and writes one page; no server is touched.
+  <span class="s-info">INFO</span>  From the scan of 2026-12-08 09:00: HV-NODE-01 and the cluster AZL-OLD (3 node(s), 4 VM(s))</pre>
+</article>
+<article class="card k-step" id="r8-4.1">
+<header class="card-head"><h3><span class="sid">4.1</span> Sizing</h3><span class="chip chip-ok" title="done, then read back and checked">OK</span></header>
+<pre class="con" tabindex="0"><span class="s-dim">  [░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░]  0/4 steps</span>
+      <span class="lab">What:</span> marks every VM of the cluster against this host and adds up memory, disk and processors.
+      <span class="lab">Why:</span>  this says how many of the VMs fit comfortably, and what runs out first.
+  <span class="s-info">INFO</span>  This host: 64 logical processors, 512 GB memory, V: 6.37 TB (6.36 TB free)
+  <span class="s-info">INFO</span>  Cluster AZL-OLD: 4 VM(s) on 3 node(s) scanned; 4 are in the fit
+  <span class="s-ok">OK</span>    Memory: the VMs in the fit need 192 GB; with this host's own VMs that is 39.7 % of its 504 GB (comfortable up to 80 %)
+  <span class="s-ok">OK</span>    Disk: the VMs in the fit hold 2.73 TB on disk; the data volume would be 43.1 % full (comfortable up to 80 %)
+  <span class="s-ok">OK</span>    Processors: 32 virtual processors on 64 logical processors = 0.50 to 1 (comfortable up to 4 to 1)
+  <span class="s-ok">OK</span>    Fit: all 4 VM(s) fit comfortably on this host
+  <span class="s-ok">OK</span>    checked: 4 of 4 VM(s) in the fit fit comfortably</pre>
+</article>
+<article class="card k-step" id="r8-4.2">
+<header class="card-head"><h3><span class="sid">4.2</span> Move time</h3><span class="chip chip-ok" title="done, then read back and checked">OK</span></header>
+<pre class="con" tabindex="0"><span class="s-dim">  [████████░░░░░░░░░░░░░░░░░░░░░░]  1/4 steps</span>
+      <span class="lab">What:</span> adds up the data a move carries and divides it by the rate of the path.
+      <span class="lab">Why:</span>  this says how long the move windows must be.
+  <span class="s-info">INFO</span>  Move: 2.91 TB to transfer for the VMs in the fit; about 3.4 hours of transfer (248 MB/s, measured with AZL-N1)
+  <span class="s-ok">OK</span>    checked: 2.91 TB to transfer; about 3.4 hours of transfer; rate measured</pre>
+</article>
+<article class="card k-step" id="r8-4.3">
+<header class="card-head"><h3><span class="sid">4.3</span> Checks</h3><span class="chip chip-ok" title="done, then read back and checked">OK</span></header>
+<pre class="con" tabindex="0"><span class="s-dim">  [███████████████░░░░░░░░░░░░░░░]  2/4 steps</span>
+      <span class="lab">What:</span> lists what stops a VM, what needs a step first, and what is fine.
+      <span class="lab">Why:</span>  each finding in the report says what to do about it.
+  <span class="s-info">INFO</span>  Findings: 0 FAIL, 3 WARN, 8 PASS, 4 INFO. The report shows each with what to do.
+  <span class="s-ok">OK</span>    checked: 15 finding(s) are in the report</pre>
+</article>
+<article class="card k-step" id="r8-4.4">
+<header class="card-head"><h3><span class="sid">4.4</span> Report page</h3><span class="chip chip-ok" title="done, then read back and checked">OK</span></header>
+<pre class="con" tabindex="0"><span class="s-dim">  [██████████████████████░░░░░░░░]  3/4 steps</span>
+      <span class="lab">What:</span> writes HyperV-Node.report.html next to the script: six tabs, no internet needed.
+      <span class="lab">Why:</span>  the page is what you read, send and plan with; in it you can tick VMs on and off.
+  <span class="s-ok">OK</span>    The sizing report is in C:\HyperV-Node-Setup\HyperV-Node.report.html (open it in a browser; it needs no internet)
+  <span class="s-ok">OK</span>    checked: the page is there: C:\HyperV-Node-Setup\HyperV-Node.report.html</pre>
+</article>
+<article class="card k-table" id="r8-c7">
+<header class="card-head"><h3>Results table: Phase 4 - Create the report</h3><span class="kind">Results</span></header>
+<pre class="con" tabindex="0"><span class="s-sec">  ========================================================================</span>
+  Phase 4 - Create the report
+  Step  Name                                             Result Time
+  4.1   Sizing                                           <span class="s-ok">OK</span>     00:00
+  4.2   Move time                                        <span class="s-ok">OK</span>     00:00
+  4.3   Checks                                           <span class="s-ok">OK</span>     00:00
+  4.4   Report page                                      <span class="s-ok">OK</span>     00:00
+  ------------------------------------------------------------------------
+  totals: 4 done, 0 failed, 0 not done</pre>
+</article>
+<article class="card k-closing" id="r8-c8">
+<header class="card-head"><h3>How it ended</h3><span class="kind">Closing lines</span></header>
+<pre class="con" tabindex="0">  <span class="s-ok">OK</span>    Phase 4 is complete. Nothing was moved. Nothing on the cluster was changed.
+
+  <span class="s-ask">ASK</span>     Enter = back to the first page
+<span class="typed"><span class="typed-lab">you pressed</span> <b>Enter</b></span></pre>
+</article>
+<article class="card k-block" id="r8-c9">
+<header class="card-head"><h3>First page</h3></header>
+<pre class="con" tabindex="0"><span class="s-sec">-- First page ----------------------------------------------------------------</span>
+  <span class="s-info">INFO</span>  Settings from: saved answers C:\HyperV-Node-Setup\HyperV-Node.answers.json
+
+  What would you like to do?
+
+     1) Phase 1 - Set up this node         done (2026-12-08 09:00)
+     2) Phase 2 - Link with the cluster    done (2026-12-08 09:00)
+     3) Phase 3 - Scan both sides          done (2026-12-08 09:00)
+     4) Phase 4 - Create the report        done (2026-12-08 09:00)
+     5) Check the test VM: is it ready to move?
+     6) Prepare the test VM for a move (the ISO leaves it)
+     7) Settings: show them, or have the questions asked again
+     8) Exit
+
+  <span class="s-ask">ASK</span>       choice # [4]
+<span class="typed"><span class="typed-lab">you typed</span> <b>8</b></span></pre>
+</article>
+</div>
+</section>
+<section class="run" id="run-9">
+<h2><span class="run-no">Run 9</span> Everything once more: nothing is left to change</h2>
+<p>Every phase is chosen once more on the same server. Each one finds its work already done. The steps that change something are not needed, and the results table says DONE.</p>
+<p>Only the steps that read are run again. The transfer test is asked again, and this time the answer is no, so that nothing is written. Nothing is changed in this run.</p>
+<div class="cards">
+<article class="card k-start" id="r9-c0">
+<header class="card-head"><h3>The start: the banner and the server</h3></header>
+<pre class="con" tabindex="0">  ░░░▒▒▒▓▓▓███
+ HYPER-V NODE SETUP 
+███▓▓▓▒▒▒░░░
+  Dell host to Hyper-V node, linked with Azure Local  
+V 2.0.1
+  set up ─ link ─ scan ─ report ─ move
+  Every run is logged next to the script  -  Ctrl+C exits at any time
+  ──────────────────────────────────────────────────────────────────────
+
+  This walks you through one phase at a time. Nothing is changed without
+  showing you first and asking.
+
+<span class="s-sec">==== SERVER ==================================================================</span>
+  <span class="s-ok">OK</span>    PowerShell modules present: Storage, NetAdapter, NetTCPIP, DnsClient, NetSecurity, NetConnection, CimCmdlets, ServerManager (PowerShell 5.1.20348.2849)
+  <span class="s-info">INFO</span>  Dell Inc. PowerEdge R740   Service Tag: ABC1234   Host: HV-NODE-01
+  <span class="s-info">INFO</span>  Windows Server 2022 Datacenter (build 20348)
+  <span class="s-info">INFO</span>  Storage controller: PERC H740P
+  <span class="s-ok">OK</span>    Member of the domain corp.example</pre>
+</article>
+<article class="card k-block" id="r9-c1">
+<header class="card-head"><h3>First page</h3></header>
+<pre class="con" tabindex="0"><span class="s-sec">-- First page ----------------------------------------------------------------</span>
+  <span class="s-info">INFO</span>  Settings from: saved answers C:\HyperV-Node-Setup\HyperV-Node.answers.json
+
+  What would you like to do?
+
+     1) Phase 1 - Set up this node         done (2026-12-08 09:00)
+     2) Phase 2 - Link with the cluster    done (2026-12-08 09:00)
+     3) Phase 3 - Scan both sides          done (2026-12-08 09:00)
+     4) Phase 4 - Create the report        done (2026-12-08 09:00)
+     5) Check the test VM: is it ready to move?
+     6) Prepare the test VM for a move (the ISO leaves it)
+     7) Settings: show them, or have the questions asked again
+     8) Exit
+
+  <span class="s-ask">ASK</span>       choice # [4]
+<span class="typed"><span class="typed-lab">you typed</span> <b>1</b></span></pre>
+</article>
+<article class="card k-block" id="r9-c2">
+<header class="card-head"><h3>Phase 1 - Set up this node</h3></header>
+<pre class="con" tabindex="0"><span class="s-sec">-- Phase 1 - Set up this node ------------------------------------------------</span>
+  Turns this server into a Hyper-V node with one test VM: the ports, the place for the VMs, the firewall,
+  the Hyper-V role, the host settings, the virtual switch, the ISO and the VM. It changes this server only.</pre>
+</article>
+<article class="card k-section" id="r9-c3">
+<header class="card-head"><h3>PORTS</h3></header>
+<pre class="con" tabindex="0"><span class="s-sec">==== PORTS ===================================================================</span>
+
+# New name Now   Status Speed   VLAN IPv4       Where     Card
+- -------- ---   ------ -----   ---- ----       -----     ----
+1 Port1    Port1 Up     25 Gbps -    10.10.50.5 PCI 1:0:0 Intel E810-XXV #1
+2 Port2    Port2 Up     25 Gbps -               PCI 1:0:1 Intel E810-XXV #2</pre>
+</article>
+<article class="card k-section" id="r9-c4">
+<header class="card-head"><h3>QUESTIONS</h3></header>
+<pre class="con" tabindex="0"><span class="s-sec">==== QUESTIONS ===============================================================</span>
+  <span class="s-info">INFO</span>  Enter keeps the value in [brackets]. Where there is none, Enter cancels; nothing is changed then.
+  <span class="s-info">INFO</span>  Switches on this host: ExtSwitch (External)
+  <span class="s-info">INFO</span>  The VM VM01 exists: it is kept as it is.
+  <span class="s-info">INFO</span>  Answers saved in C:\HyperV-Node-Setup\HyperV-Node.answers.json</pre>
+</article>
+<article class="card k-block" id="r9-c5">
+<header class="card-head"><h3>Dry run first: nothing is changed</h3></header>
+<pre class="con" tabindex="0"><span class="s-sec">-- Dry run first: nothing is changed -----------------------------------------</span>
+  <span class="s-info">INFO</span>  Settings from: saved answers C:\HyperV-Node-Setup\HyperV-Node.answers.json
+  <span class="s-ok">OK</span>    1.1 Ports: Port1, Port2
+  <span class="s-ok">OK</span>    1.2 Storage: V: HyperV-Data, 7.00 TB, NTFS, 6.99 TB free; Hyper-V's folders in V:\Hyper-V
+  <span class="s-ok">OK</span>    1.3 Firewall: TCP 6600 and 445 rules present
+  <span class="s-ok">OK</span>    1.4 Hyper-V: installed and running
+  <span class="s-ok">OK</span>    1.5 Host: Hyper-V's default folders in V:\Hyper-V, live migration, Kerberos, SMB, networks
+  <span class="s-ok">OK</span>    1.6 Switch: 'ExtSwitch' (External)
+  <span class="s-ok">OK</span>    1.7 and 1.8 VM: VM01 exists and is kept as it is</pre>
+</article>
+<article class="card k-step" id="r9-1.9">
+<header class="card-head"><h3><span class="sid">1.9</span> Verify</h3><span class="chip chip-ok" title="done, then read back and checked">OK</span></header>
+<pre class="con" tabindex="0"><span class="s-dim">  [░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░]  0/1 steps</span>
+      <span class="lab">What:</span> reads the readiness checks of the test VM and of this host (the list READY TO MOVE?).
+      <span class="lab">Why:</span>  the phase is done when the server shows it, not when the commands ran. A FAIL in the list is work for later:
+            the ISO leaves the VM after its operating system is installed, and phase 2 links the cluster.
+
+<span class="s-sec">==== READY TO MOVE? ==========================================================</span>
+  <span class="s-ok">PASS</span>   1. Configuration version      10.0 (destination needs 10.0 or lower)
+  <span class="s-ok">PASS</span>   2. Processor compatibility    on
+  <span class="s-ok">PASS</span>   3. All files on V:\           4 paths checked
+  <span class="s-ok">PASS</span>   4. No ISO attached            DVD drive empty
+  <span class="s-ok">PASS</span>   5. No checkpoints             none
+  <span class="s-ok">PASS</span>   6. No pass-through devices    none
+  <span class="s-ok">PASS</span>   7. Switch name                'ExtSwitch', untagged: the destination nodes need a switch with exactly this name that carries this VLAN
+  <span class="s-ok">PASS</span>   8. Live migration on          up to 2 at a time
+  <span class="s-ok">PASS</span>   9. Transport SMB              SMB
+  <span class="s-ok">PASS</span>  10. Sign-in                    Kerberos; constrained delegation from this host to all 3 node(s) of AZL-OLD (any authentication protocol)
+  <span class="s-ok">PASS</span>  11. Migration network          10.10.50.0/24
+  <span class="s-ok">PASS</span>  12. Firewall                   TCP 6600 and 445 open (Domain, Private)
+  <span class="s-ok">PASS</span>  13. Node AZL-N1                up, TCP 6600 and 445 open, delegation both ways, live migration on with Kerberos, switch and version 10.0 present
+  <span class="s-ok">PASS</span>  14. Node AZL-N2                up, TCP 6600 and 445 open, delegation both ways, live migration on with Kerberos, switch and version 10.0 present
+  <span class="s-ok">PASS</span>  15. Node AZL-N3                up, TCP 6600 and 445 open, delegation both ways, live migration on with Kerberos, switch and version 10.0 present
+
+  <span class="s-ok">OK</span>    No FAIL (0 WARN). WARN does not block the move.
+  <span class="s-ok">OK</span>    checked: 15 checks read: 15 PASS, 0 WARN, 0 FAIL</pre>
+</article>
+<article class="card k-table" id="r9-c7">
+<header class="card-head"><h3>Results table: Phase 1 - Set up this node</h3><span class="kind">Results</span></header>
+<pre class="con" tabindex="0"><span class="s-sec">  ========================================================================</span>
+  Phase 1 - Set up this node
+  Step  Name                                             Result Time
+  1.1   Ports                                            <span class="s-ok">DONE</span>   -
+  1.2   Storage                                          <span class="s-ok">DONE</span>   -
+  1.3   Firewall                                         <span class="s-ok">DONE</span>   -
+  1.4   Hyper-V role                                     <span class="s-ok">DONE</span>   -
+  1.5   Host settings                                    <span class="s-ok">DONE</span>   -
+  1.6   Switch                                           <span class="s-ok">DONE</span>   -
+  1.7   ISO                                              <span class="s-ok">DONE</span>   -
+  1.8   Test VM                                          <span class="s-ok">DONE</span>   -
+  1.9   Verify                                           <span class="s-ok">OK</span>     00:00
+  ------------------------------------------------------------------------
+  totals: 9 done, 0 failed, 0 not done</pre>
+</article>
+<article class="card k-closing" id="r9-c8">
+<header class="card-head"><h3>How it ended</h3><span class="kind">Closing lines</span></header>
+<pre class="con" tabindex="0">  <span class="s-ok">OK</span>    Phase 1 is complete: this server is a Hyper-V node, and the test VM VM01 is built.</pre>
+</article>
+<article class="card k-section" id="r9-c9">
+<header class="card-head"><h3>NEXT</h3></header>
+<pre class="con" tabindex="0"><span class="s-sec">==== NEXT ====================================================================</span>
+  <span class="s-info">INFO</span>  1. Start the VM and install its operating system:  Start-VM VM01; vmconnect.exe localhost VM01
+  <span class="s-info">INFO</span>  2. Then choose "Prepare the test VM for a move" on the first page: the ISO leaves the VM.
+  <span class="s-info">INFO</span>  3. Phase 2 links this host with the Azure Local cluster, phase 3 scans both sides, phase 4 writes the sizing report.
+  <span class="s-info">INFO</span>  The move itself is not done by this wizard.
+
+  <span class="s-ask">ASK</span>     Enter = back to the first page
+<span class="typed"><span class="typed-lab">you pressed</span> <b>Enter</b></span></pre>
+</article>
+<article class="card k-block" id="r9-c10">
+<header class="card-head"><h3>First page</h3></header>
+<pre class="con" tabindex="0"><span class="s-sec">-- First page ----------------------------------------------------------------</span>
+  <span class="s-info">INFO</span>  Settings from: saved answers C:\HyperV-Node-Setup\HyperV-Node.answers.json
+
+  What would you like to do?
+
+     1) Phase 1 - Set up this node         done (2026-12-08 09:00)
+     2) Phase 2 - Link with the cluster    done (2026-12-08 09:00)
+     3) Phase 3 - Scan both sides          done (2026-12-08 09:00)
+     4) Phase 4 - Create the report        done (2026-12-08 09:00)
+     5) Check the test VM: is it ready to move?
+     6) Prepare the test VM for a move (the ISO leaves it)
+     7) Settings: show them, or have the questions asked again
+     8) Exit
+
+  <span class="s-ask">ASK</span>       choice # [4]
+<span class="typed"><span class="typed-lab">you typed</span> <b>2</b></span></pre>
+</article>
+<article class="card k-block" id="r9-c11">
+<header class="card-head"><h3>Phase 2 - Link with the cluster</h3></header>
+<pre class="con" tabindex="0"><span class="s-sec">-- Phase 2 - Link with the cluster -------------------------------------------</span>
+  Lets this host and the Azure Local cluster move VMs to each other (shared-nothing live migration).
+  It changes Active Directory: the computer accounts of this host and of every node get constrained delegation.
+  On this host it only refreshes the Kerberos tickets. No cluster node is changed.
+  After it, this host and the nodes trust each other fully: whoever controls one of them can act on the others as any user.
+  It needs a domain account that may set delegation (Domain Admins may).
+  <span class="s-ok">OK</span>    Cluster AZL-OLD (azl-old.corp.example): 3 node(s): AZL-N1 (Up), AZL-N2 (Up), AZL-N3 (Up)</pre>
+</article>
+<article class="card k-section" id="r9-c12">
+<header class="card-head"><h3>CLUSTER AZL-OLD</h3></header>
+<pre class="con" tabindex="0"><span class="s-sec">==== CLUSTER AZL-OLD =========================================================</span>
+
+Node   State TCP 6600 TCP 445 Live migration This host to node Node to this host System
+----   ----- -------- ------- -------------- ----------------- ----------------- ------
+AZL-N1 Up    open     open    on, Kerberos   set               set               Microsoft Azure Stack HCI (25398)
+AZL-N2 Up    open     open    on, Kerberos   set               set               Microsoft Azure Stack HCI (25398)
+AZL-N3 Up    open     open    on, Kerberos   set               set               Microsoft Azure Stack HCI (25398)</pre>
+</article>
+<article class="card k-block" id="r9-c13">
+<header class="card-head"><h3>Dry run first: nothing is changed</h3></header>
+<pre class="con" tabindex="0"><span class="s-sec">-- Dry run first: nothing is changed -----------------------------------------</span>
+  <span class="s-ok">OK</span>    2.1 Find: AZL-OLD (azl-old.corp.example) answers; 3 node(s) mapped: AZL-N1, AZL-N2, AZL-N3
+  <span class="s-ok">OK</span>    2.2 Nodes: every node is up and ready on its side
+  <span class="s-ok">OK</span>    2.3 and 2.4 Accounts: constrained delegation is set both ways (any authentication protocol)
+  <span class="s-info">INFO</span>  2.6 Verify: every account is read back from Active Directory, and every node is checked</pre>
+</article>
+<article class="card k-step" id="r9-2.6">
+<header class="card-head"><h3><span class="sid">2.6</span> Verify</h3><span class="chip chip-ok" title="done, then read back and checked">OK</span></header>
+<pre class="con" tabindex="0"><span class="s-dim">  [░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░]  0/1 steps</span>
+      <span class="lab">What:</span> reads every account back from Active Directory and checks every node again.
+      <span class="lab">Why:</span>  the phase is done when the proof says so, not when the changes were sent.
+
+Account    May delegate to  Any protocol
+-------    ---------------  ------------
+HV-NODE-01 12 of 12 name(s) yes
+AZL-N1     4 of 4 name(s)   yes
+AZL-N2     4 of 4 name(s)   yes
+AZL-N3     4 of 4 name(s)   yes
+  <span class="s-ok">PASS</span>  Node AZL-N1: up, TCP 6600 and 445 open, delegation both ways, live migration on with Kerberos, switch and version 10.0 present
+  <span class="s-ok">PASS</span>  Node AZL-N2: up, TCP 6600 and 445 open, delegation both ways, live migration on with Kerberos, switch and version 10.0 present
+  <span class="s-ok">PASS</span>  Node AZL-N3: up, TCP 6600 and 445 open, delegation both ways, live migration on with Kerberos, switch and version 10.0 present
+  <span class="s-ok">OK</span>    checked: constrained delegation is set both ways for all 3 node(s)</pre>
+</article>
+<article class="card k-table" id="r9-c15">
+<header class="card-head"><h3>Results table: Phase 2 - Link with the cluster</h3><span class="kind">Results</span></header>
+<pre class="con" tabindex="0"><span class="s-sec">  ========================================================================</span>
+  Phase 2 - Link with the cluster
+  Step  Name                                             Result Time
+  2.1   Find the cluster                                 <span class="s-ok">DONE</span>   -
+  2.2   Check the nodes                                  <span class="s-ok">DONE</span>   -
+  2.3   Account HV-NODE-01                               <span class="s-ok">DONE</span>   -
+  2.4a  Account AZL-N1                                   <span class="s-ok">DONE</span>   -
+  2.4b  Account AZL-N2                                   <span class="s-ok">DONE</span>   -
+  2.4c  Account AZL-N3                                   <span class="s-ok">DONE</span>   -
+  2.5   Tickets                                          <span class="s-ok">DONE</span>   -
+  2.6   Verify                                           <span class="s-ok">OK</span>     00:00
+  ------------------------------------------------------------------------
+  totals: 8 done, 0 failed, 0 not done</pre>
+</article>
+<article class="card k-closing" id="r9-c16">
+<header class="card-head"><h3>How it ended</h3><span class="kind">Closing lines</span></header>
+<pre class="con" tabindex="0">  <span class="s-ok">OK</span>    Phase 2 is complete: this host and the cluster can move VMs to each other. No cluster node was changed.
+
+  <span class="s-ask">ASK</span>     Enter = back to the first page
+<span class="typed"><span class="typed-lab">you pressed</span> <b>Enter</b></span></pre>
+</article>
+<article class="card k-block" id="r9-c17">
+<header class="card-head"><h3>First page</h3></header>
+<pre class="con" tabindex="0"><span class="s-sec">-- First page ----------------------------------------------------------------</span>
+  <span class="s-info">INFO</span>  Settings from: saved answers C:\HyperV-Node-Setup\HyperV-Node.answers.json
+
+  What would you like to do?
+
+     1) Phase 1 - Set up this node         done (2026-12-08 09:00)
+     2) Phase 2 - Link with the cluster    done (2026-12-08 09:00)
+     3) Phase 3 - Scan both sides          done (2026-12-08 09:00)
+     4) Phase 4 - Create the report        done (2026-12-08 09:00)
+     5) Check the test VM: is it ready to move?
+     6) Prepare the test VM for a move (the ISO leaves it)
+     7) Settings: show them, or have the questions asked again
+     8) Exit
+
+  <span class="s-ask">ASK</span>       choice # [4]
+<span class="typed"><span class="typed-lab">you typed</span> <b>3</b></span></pre>
+</article>
+<article class="card k-block" id="r9-c18">
+<header class="card-head"><h3>Phase 3 - Scan both sides</h3></header>
+<pre class="con" tabindex="0"><span class="s-sec">-- Phase 3 - Scan both sides -------------------------------------------------</span>
+  Reads this host and every node of the cluster AZL-OLD.
+  It changes nothing on either side: the one step that writes, the transfer test, is asked on its own.
+  What it finds is saved next to the script.</pre>
+</article>
+<article class="card k-step" id="r9-3.1">
+<header class="card-head"><h3><span class="sid">3.1</span> This host</h3><span class="chip chip-ok" title="done, then read back and checked">OK</span></header>
+<pre class="con" tabindex="0"><span class="s-dim">  [░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░]  0/5 steps</span>
+      <span class="lab">What:</span> reads the processors, the memory, the data volume and the VMs of this host.
+      <span class="lab">Why:</span>  the cluster's VMs are sized against what this host can give.
+  <span class="s-info">INFO</span>  Reading this host (HV-NODE-01) ...
+  <span class="s-ok">OK</span>    checked: HV-NODE-01: 64 logical processors, 512 GB memory, V: 6.37 TB (6.36 TB free), 1 VM(s)</pre>
+</article>
+<article class="card k-step" id="r9-3.2">
+<header class="card-head"><h3><span class="sid">3.2</span> The cluster</h3><span class="chip chip-ok" title="done, then read back and checked">OK</span></header>
+<pre class="con" tabindex="0"><span class="s-dim">  [██████░░░░░░░░░░░░░░░░░░░░░░░░]  1/5 steps</span>
+      <span class="lab">What:</span> reads every node that is up: its hardware, its VMs with their sizes, the health of the storage.
+      <span class="lab">Why:</span>  these are the VMs that would move; what stops one of them is found here.
+  <span class="s-info">INFO</span>  Reading the cluster AZL-OLD ...
+  <span class="s-info">INFO</span>  AZL-N1: 2 VM(s)
+  <span class="s-info">INFO</span>  AZL-N2: 1 VM(s)
+  <span class="s-info">INFO</span>  AZL-N3: 1 VM(s)
+  <span class="s-ok">OK</span>    checked: AZL-OLD: 3 of 3 node(s) scanned, 4 VM(s)</pre>
+</article>
+<article class="card k-step" id="r9-3.3">
+<header class="card-head"><h3><span class="sid">3.3</span> The path</h3><span class="chip chip-ok" title="done, then read back and checked">OK</span></header>
+<pre class="con" tabindex="0"><span class="s-dim">  [████████████░░░░░░░░░░░░░░░░░░]  2/5 steps</span>
+      <span class="lab">What:</span> reads the link speed of both sides and this host's live-migration settings.
+      <span class="lab">Why:</span>  the time a move takes depends on the slowest part of this path.
+  <span class="s-ok">OK</span>    checked: the slowest link between the two sides: 25.0 Gbps</pre>
+</article>
+<article class="card k-step" id="r9-3.4">
+<header class="card-head"><h3><span class="sid">3.4</span> Transfer test</h3><span class="chip chip-dim" title="asked, and not done">SKIP</span><span class="flag">Writes Test Files</span></header>
+<pre class="con" tabindex="0"><span class="s-dim">  [██████████████████░░░░░░░░░░░░]  3/5 steps</span>
+      <span class="lab">What:</span> writes a 1 GB test file to V: on this host and one to the temp folder of AZL-N1 (ADMIN$\Temp),
+            reads it back from the node and deletes both. Nothing else on the node is touched.
+      <span class="lab">Why:</span>  the move time in the report then rests on a measured rate, not on an assumption.
+      <span class="lab">Command:</span> HVNode-speedtest-&lt;8 characters&gt;.tmp written and read with [System.IO.FileStream], then Remove-Item
+
+  Measure the transfer rate?
+  <span class="s-ask">ASK</span>     &gt; [y/N]
+<span class="typed"><span class="typed-lab">you typed</span> <b>n</b></span>
+  <span class="s-info">INFO</span>  3.4 Transfer test: not done, by your answer. Nothing was changed by this step.</pre>
+</article>
+<article class="card k-step" id="r9-3.5">
+<header class="card-head"><h3><span class="sid">3.5</span> Save</h3><span class="chip chip-ok" title="done, then read back and checked">OK</span></header>
+<pre class="con" tabindex="0"><span class="s-dim">  [████████████████████████░░░░░░]  4/5 steps</span>
+      <span class="lab">What:</span> shows the VMs of both sides and saves the scan and the VM list next to the script.
+      <span class="lab">Why:</span>  phase 4 makes the report from the saved scan, as often as you like.
+
+<span class="s-sec">==== VMS ON THIS HOST (HV-NODE-01) ===========================================</span>
+
+Name State Version vCPU Mem GB On disk GB Max GB Switch    VLAN On the cluster
+---- ----- ------- ---- ------ ---------- ------ ------    ---- --------------
+VM01 Off   10.0       2 8      11         127    ExtSwitch      ok
+
+<span class="s-sec">==== VMS ON THE CLUSTER AZL-OLD ==============================================</span>
+
+Node   Name      State   Version vCPU Mem GB On disk GB Max GB VLAN On this host
+----   ----      -----   ------- ---- ------ ---------- ------ ---- ------------
+AZL-N1 APP-SQL01 Running 10.0      16 128    820        1,200  210  ok
+AZL-N1 DC01      Running 10.0       2 8      38         127         ok
+AZL-N2 BI-RPT01  Running 10.0       8 32     205        400         ok
+AZL-N3 FS01      Running 10.0       4 16     1,730      2,400       2 checkpoint(s)
+  <span class="s-ok">OK</span>    checked: the scan is saved in C:\HyperV-Node-Setup\HyperV-Node.scan.json; the VM list is in C:\HyperV-Node-Setup\HyperV-Node.vms.csv (opens in Excel)</pre>
+</article>
+<article class="card k-table" id="r9-c24">
+<header class="card-head"><h3>Results table: Phase 3 - Scan both sides</h3><span class="kind">Results</span></header>
+<pre class="con" tabindex="0"><span class="s-sec">  ========================================================================</span>
+  Phase 3 - Scan both sides
+  Step  Name                                             Result Time
+  3.1   This host                                        <span class="s-ok">OK</span>     00:00
+  3.2   The cluster                                      <span class="s-ok">OK</span>     00:00
+  3.3   The path                                         <span class="s-ok">OK</span>     00:00
+  3.4   Transfer test                                    <span class="s-dim">SKIP</span>   00:00
+  3.5   Save                                             <span class="s-ok">OK</span>     00:00
+  ------------------------------------------------------------------------
+  totals: 4 done, 0 failed, 1 not done</pre>
+</article>
+<article class="card k-closing" id="r9-c25">
+<header class="card-head"><h3>How it ended</h3><span class="kind">Closing lines</span></header>
+<pre class="con" tabindex="0">  <span class="s-ok">OK</span>    Phase 3 is complete. Nothing was changed on this host or on the cluster.
+
+  <span class="s-ask">ASK</span>     Enter = back to the first page
+<span class="typed"><span class="typed-lab">you pressed</span> <b>Enter</b></span></pre>
+</article>
+<article class="card k-block" id="r9-c26">
+<header class="card-head"><h3>First page</h3></header>
+<pre class="con" tabindex="0"><span class="s-sec">-- First page ----------------------------------------------------------------</span>
+  <span class="s-info">INFO</span>  Settings from: saved answers C:\HyperV-Node-Setup\HyperV-Node.answers.json
+
+  What would you like to do?
+
+     1) Phase 1 - Set up this node         done (2026-12-08 09:00)
+     2) Phase 2 - Link with the cluster    done (2026-12-08 09:00)
+     3) Phase 3 - Scan both sides          done (2026-12-08 09:00)
+     4) Phase 4 - Create the report        done (2026-12-08 09:00)
+     5) Check the test VM: is it ready to move?
+     6) Prepare the test VM for a move (the ISO leaves it)
+     7) Settings: show them, or have the questions asked again
+     8) Exit
+
+  <span class="s-ask">ASK</span>       choice # [4]
+<span class="typed"><span class="typed-lab">you typed</span> <b>4</b></span></pre>
+</article>
+<article class="card k-block" id="r9-c27">
+<header class="card-head"><h3>Phase 4 - Create the report</h3></header>
+<pre class="con" tabindex="0"><span class="s-sec">-- Phase 4 - Create the report -----------------------------------------------</span>
+  Makes the sizing report from the saved scan. It reads one file and writes one page; no server is touched.
+  <span class="s-info">INFO</span>  From the scan of 2026-12-08 09:00: HV-NODE-01 and the cluster AZL-OLD (3 node(s), 4 VM(s))</pre>
+</article>
+<article class="card k-step" id="r9-4.1">
+<header class="card-head"><h3><span class="sid">4.1</span> Sizing</h3><span class="chip chip-ok" title="done, then read back and checked">OK</span></header>
+<pre class="con" tabindex="0"><span class="s-dim">  [░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░]  0/4 steps</span>
+      <span class="lab">What:</span> marks every VM of the cluster against this host and adds up memory, disk and processors.
+      <span class="lab">Why:</span>  this says how many of the VMs fit comfortably, and what runs out first.
+  <span class="s-info">INFO</span>  This host: 64 logical processors, 512 GB memory, V: 6.37 TB (6.36 TB free)
+  <span class="s-info">INFO</span>  Cluster AZL-OLD: 4 VM(s) on 3 node(s) scanned; 4 are in the fit
+  <span class="s-ok">OK</span>    Memory: the VMs in the fit need 192 GB; with this host's own VMs that is 39.7 % of its 504 GB (comfortable up to 80 %)
+  <span class="s-ok">OK</span>    Disk: the VMs in the fit hold 2.73 TB on disk; the data volume would be 43.1 % full (comfortable up to 80 %)
+  <span class="s-ok">OK</span>    Processors: 32 virtual processors on 64 logical processors = 0.50 to 1 (comfortable up to 4 to 1)
+  <span class="s-ok">OK</span>    Fit: all 4 VM(s) fit comfortably on this host
+  <span class="s-ok">OK</span>    checked: 4 of 4 VM(s) in the fit fit comfortably</pre>
+</article>
+<article class="card k-step" id="r9-4.2">
+<header class="card-head"><h3><span class="sid">4.2</span> Move time</h3><span class="chip chip-ok" title="done, then read back and checked">OK</span></header>
+<pre class="con" tabindex="0"><span class="s-dim">  [████████░░░░░░░░░░░░░░░░░░░░░░]  1/4 steps</span>
+      <span class="lab">What:</span> adds up the data a move carries and divides it by the rate of the path.
+      <span class="lab">Why:</span>  this says how long the move windows must be.
+  <span class="s-info">INFO</span>  Move: 2.91 TB to transfer for the VMs in the fit; about 0.9 hours of transfer (894 MB/s, assumed from the 25.0 Gbps link)
+  <span class="s-ok">OK</span>    checked: 2.91 TB to transfer; about 0.9 hours of transfer; rate assumed</pre>
+</article>
+<article class="card k-step" id="r9-4.3">
+<header class="card-head"><h3><span class="sid">4.3</span> Checks</h3><span class="chip chip-ok" title="done, then read back and checked">OK</span></header>
+<pre class="con" tabindex="0"><span class="s-dim">  [███████████████░░░░░░░░░░░░░░░]  2/4 steps</span>
+      <span class="lab">What:</span> lists what stops a VM, what needs a step first, and what is fine.
+      <span class="lab">Why:</span>  each finding in the report says what to do about it.
+  <span class="s-info">INFO</span>  Findings: 0 FAIL, 2 WARN, 7 PASS, 5 INFO. The report shows each with what to do.
+  <span class="s-ok">OK</span>    checked: 14 finding(s) are in the report</pre>
+</article>
+<article class="card k-step" id="r9-4.4">
+<header class="card-head"><h3><span class="sid">4.4</span> Report page</h3><span class="chip chip-ok" title="done, then read back and checked">OK</span></header>
+<pre class="con" tabindex="0"><span class="s-dim">  [██████████████████████░░░░░░░░]  3/4 steps</span>
+      <span class="lab">What:</span> writes HyperV-Node.report.html next to the script: six tabs, no internet needed.
+      <span class="lab">Why:</span>  the page is what you read, send and plan with; in it you can tick VMs on and off.
+  <span class="s-ok">OK</span>    The sizing report is in C:\HyperV-Node-Setup\HyperV-Node.report.html (open it in a browser; it needs no internet)
+  <span class="s-ok">OK</span>    checked: the page is there: C:\HyperV-Node-Setup\HyperV-Node.report.html</pre>
+</article>
+<article class="card k-table" id="r9-c32">
+<header class="card-head"><h3>Results table: Phase 4 - Create the report</h3><span class="kind">Results</span></header>
+<pre class="con" tabindex="0"><span class="s-sec">  ========================================================================</span>
+  Phase 4 - Create the report
+  Step  Name                                             Result Time
+  4.1   Sizing                                           <span class="s-ok">OK</span>     00:00
+  4.2   Move time                                        <span class="s-ok">OK</span>     00:00
+  4.3   Checks                                           <span class="s-ok">OK</span>     00:00
+  4.4   Report page                                      <span class="s-ok">OK</span>     00:00
+  ------------------------------------------------------------------------
+  totals: 4 done, 0 failed, 0 not done</pre>
+</article>
+<article class="card k-closing" id="r9-c33">
+<header class="card-head"><h3>How it ended</h3><span class="kind">Closing lines</span></header>
+<pre class="con" tabindex="0">  <span class="s-ok">OK</span>    Phase 4 is complete. Nothing was moved. Nothing on the cluster was changed.
+
+  <span class="s-ask">ASK</span>     Enter = back to the first page
+<span class="typed"><span class="typed-lab">you pressed</span> <b>Enter</b></span></pre>
+</article>
+<article class="card k-block" id="r9-c34">
+<header class="card-head"><h3>First page</h3></header>
+<pre class="con" tabindex="0"><span class="s-sec">-- First page ----------------------------------------------------------------</span>
+  <span class="s-info">INFO</span>  Settings from: saved answers C:\HyperV-Node-Setup\HyperV-Node.answers.json
+
+  What would you like to do?
+
+     1) Phase 1 - Set up this node         done (2026-12-08 09:00)
+     2) Phase 2 - Link with the cluster    done (2026-12-08 09:00)
+     3) Phase 3 - Scan both sides          done (2026-12-08 09:00)
+     4) Phase 4 - Create the report        done (2026-12-08 09:00)
+     5) Check the test VM: is it ready to move?
+     6) Prepare the test VM for a move (the ISO leaves it)
+     7) Settings: show them, or have the questions asked again
+     8) Exit
+
+  <span class="s-ask">ASK</span>       choice # [4]
+<span class="typed"><span class="typed-lab">you typed</span> <b>8</b></span></pre>
+</article>
+</div>
+</section>
+</main>
+</div>
+<script>
+(function () {
+  'use strict';
+  // The light / dark button: it sets data-theme on the page, and the choice is kept for the session only.
+  var root = document.documentElement;
+  var button = document.getElementById('theme');
+  function dark() {
+    return root.getAttribute('data-theme') === 'dark' ||
+      (!root.getAttribute('data-theme') && window.matchMedia('(prefers-color-scheme: dark)').matches);
+  }
+  button.addEventListener('click', function () { root.setAttribute('data-theme', dark() ? 'light' : 'dark'); });
+  // The index is open on a wide screen and closed on a narrow one; a link in it closes it again on a narrow screen.
+  var details = document.getElementById('index-box');
+  var wide = window.matchMedia('(min-width: 1100px)');
+  function place() { details.open = wide.matches; }
+  place();
+  wide.addEventListener('change', place);
+  details.addEventListener('click', function (event) {
+    if (event.target.closest('a') && !wide.matches) { details.open = false; }
+  });
+})();
+</script>
+</body>
+</html>

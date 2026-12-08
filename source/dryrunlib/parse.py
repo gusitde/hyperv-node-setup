@@ -1,0 +1,187 @@
+"""Cuts the stored console text of one run into cards: one card per step, and cards for what is not a step
+(the start, the first page, the questions, the dry run, the results table, the closing lines).
+
+A card is a dict: kind (start, block, section, question, after, step, table, closing), title, lines, and for a
+step also id, name, flags and result. Every line of a card comes from the stored run; nothing is added to it."""
+import re
+
+STEP_HEAD = re.compile(r'^  STEP (\d+)/(\d+)  (\S+)  (.+?)((?:  \[[^\]]+\])*)$')
+TABLE_MARK = re.compile(r'^  ={72}$')
+TABLE_ROW = re.compile(r'^  ((?:\d|M)\.\d[a-c]?) +(.+?) +(OK|DONE|FAIL|SKIP|STOP|LEFT) +(\S+)$')
+SECTION = re.compile(r'^==== (.+?) =+$')
+BLOCK = re.compile(r'^-- (.+?) -+$')
+ASK = re.compile(r'^  ASK ')
+TYPED = re.compile(r'^  TYPED ')
+
+
+def new_card(kind, title, lines=None, **more):
+    """A card with its lines; a step also has id, name, flags and result."""
+    card = {'kind': kind, 'title': title, 'lines': list(lines or [])}
+    card.update(more)
+    return card
+
+
+def starts_unit(line, kind):
+    """The kind of unit that this line opens, or an empty text (the line goes on in the unit before)."""
+    if STEP_HEAD.match(line):
+        return 'step'
+    if TABLE_MARK.match(line):
+        return 'table'
+    if BLOCK.match(line):
+        return 'block'
+    if SECTION.match(line) and kind not in ('step', 'start'):
+        return 'section'
+    return ''
+
+
+def unit_of(kind, line):
+    """The first card of a unit that a marker line opens."""
+    if kind == 'step':
+        m = STEP_HEAD.match(line)
+        flags = re.findall(r'\[([^\]]+)\]', m.group(5))
+        return new_card('step', m.group(4), id=m.group(3), name=m.group(4), flags=flags, result='')
+    if kind == 'table':
+        return new_card('table', 'Results table', [line])
+    if kind == 'block':
+        return new_card('block', BLOCK.match(line).group(1), [line])
+    return new_card('section', SECTION.match(line).group(1), [line])
+
+
+def units(lines):
+    """The coarse units: the start, then one unit per marker line (block, section, step, results table, closing lines)."""
+    found = [new_card('start', 'The start: the banner and the server')]
+    for line in lines:
+        cur = found[-1]
+        kind = starts_unit(line, cur['kind'])
+        if kind:
+            found.append(unit_of(kind, line))
+        elif cur['kind'] == 'table' and cur['lines'][-1].startswith('  totals:'):
+            found.append(new_card('closing', 'How it ended', [line]))
+        else:
+            cur['lines'].append(line)
+    return found
+
+
+def cut_points(lines):
+    """The indexes after which a card ends: an answer, or a marked list (it is shown twice, before and after the marks)."""
+    cuts, presses = [], 0
+    for at, line in enumerate(lines):
+        if line.startswith("  Press a line's key"):
+            presses += 1
+        if TYPED.match(line) or presses == 2:
+            cuts.append(at + 1)
+            presses = 0
+    return cuts
+
+
+def trim(lines):
+    """The lines without blank lines at the start and the end."""
+    first, last = 0, len(lines)
+    while first < last and not lines[first].strip():
+        first += 1
+    while last > first and not lines[last - 1].strip():
+        last -= 1
+    return lines[first:last]
+
+
+def short(text):
+    """The start of a sentence, for a title: up to a semicolon, a colon, an opening bracket or a question mark."""
+    return re.split(r'[;:]| \(|(?<=\?) ', re.sub(r'^ASK +', '', text.strip()))[0].strip()[:80]
+
+
+def segments(lines):
+    """The lines of a unit cut after every answer and after every marked list; the rest is the last segment."""
+    out, start = [], 0
+    for cut in cut_points(lines) + [len(lines)]:
+        part = trim(lines[start:cut])
+        if part:
+            out.append(part)
+        start = cut
+    return out
+
+
+def split_question(part):
+    """A segment that ends with an answer: (the text before the question, the question). The question starts after the
+    last blank line. A question that starts with its own ASK line, or a note that is an ASK line, is not cut."""
+    blanks = [at for at, line in enumerate(part) if not line.strip()]
+    if not blanks or ASK.match(part[blanks[-1] + 1]):
+        return [], part
+    before, region = trim(part[:blanks[-1]]), part[blanks[-1] + 1:]
+    if not before:
+        return [], region
+    return ([], part) if ASK.match(before[0]) else (before, region)
+
+
+def question_title(part, unit_title):
+    """The title of a card that holds a question: its first line after the last blank line, or the unit's title."""
+    blanks = [at for at, line in enumerate(part) if not line.strip()]
+    region = part[blanks[-1] + 1:] if blanks else part
+    return unit_title if ASK.match(region[0]) else short(region[0])
+
+
+def question_cards(unit, part):
+    """The cards of a segment that ends with an answer: the text before the question (if any), and the question."""
+    before, region = split_question(part)
+    out = [new_card(unit['kind'], unit['title'], before)] if before else []
+    title = question_title(region, unit['title'])
+    return out + [new_card('question' if title != unit['title'] else unit['kind'], title, region)]
+
+
+def cards_of_unit(unit):
+    """The cards of one non-step unit."""
+    out, asked = [], False
+    for part in segments(unit['lines']):
+        if TYPED.match(part[-1]):
+            out += question_cards(unit, part)
+            asked = True
+        elif any(x.startswith('  [x]') for x in part):
+            out.append(new_card('question', short(part[0]), part))
+            asked = True
+        else:
+            out.append(new_card('after' if asked else unit['kind'], 'After the answer' if asked else unit['title'], part))
+    return out
+
+
+def row_of(line):
+    """The results table row of a line: (id, {name, result, time}), or None."""
+    m = TABLE_ROW.match(line)
+    return (m.group(1), {'name': m.group(2).strip(), 'result': m.group(3), 'time': m.group(4)}) if m else None
+
+
+def table_rows(cards):
+    """The rows of every results table: id -> {name, result, time}."""
+    lines = [x for card in cards if card['kind'] == 'table' for x in card['lines']]
+    return dict(r for r in (row_of(x) for x in lines) if r)
+
+
+def parse_run(text):
+    """The cards of one stored run, in order. A step gets the result that the results table of the run gives it."""
+    cards = []
+    for unit in units(text.split('\n')[:-1] if text.endswith('\n') else text.split('\n')):
+        if unit['kind'] in ('step', 'table'):
+            unit['lines'] = trim(unit['lines'])
+            cards.append(unit)
+        else:
+            cards += cards_of_unit(unit) if trim(unit['lines']) else []
+    rows = table_rows(cards)
+    for card in cards:
+        if card['kind'] == 'step':
+            card['result'] = rows.get(card['id'], {}).get('result', '')
+        if card['kind'] == 'table':
+            card['title'] = 'Results table: ' + card['lines'][1].strip()
+    return cards, rows
+
+
+def section_lines(text, name, stop=""):
+    """The lines of one section of a run (from its ==== line up to the next marker, or up to a line that matches stop),
+    without blank lines at the ends."""
+    out = None
+    for line in text.split('\n'):
+        marker = SECTION.match(line) or BLOCK.match(line) or STEP_HEAD.match(line) or TABLE_MARK.match(line)
+        if out is not None and (marker or (stop and re.match(stop, line))):
+            break
+        if out is None and SECTION.match(line) and SECTION.match(line).group(1) == name:
+            out = []
+        if out is not None:
+            out.append(line)
+    return trim(out or [])

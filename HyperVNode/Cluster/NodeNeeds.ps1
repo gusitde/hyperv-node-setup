@@ -89,13 +89,16 @@ function Get-NodeSettingNeeds {
 
 # What the nodes of a link still need on their own side, node by node: the list of the dry run of
 # phase 2. On Azure Local the live-migration settings belong to the cluster (Network ATC), so each
-# sentence names who changes it. The delegation is not in this list: phase 2 itself sets it.
+# sentence names who changes it. The delegation is not in this list: phase 2 itself sets it. A node
+# that is left out is not linked until it answers (its account line of the dry run says so), so its
+# sentence here does not say that it can be linked.
 function Get-ClusterNeeds {
     param($Cfg, $Link)
     $needs = @()
     foreach ($n in @($Link.Nodes)) {
         if ($n.State -ne 'Up') {
             $long = "$($n.Name) is $($n.State): it can be linked in Active Directory, but it could not be checked"
+            if ($n.LeftOut) { $long = "$($n.Name) is $($n.State): it could not be checked" }
             $needs += New-NodeNeed -Level 'WARN' -Short "$($n.State): not checked" -Long $long
             continue
         }

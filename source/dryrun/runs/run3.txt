@@ -1,0 +1,202 @@
+
+  ░░░▒▒▒▓▓▓███
+ HYPER-V NODE SETUP 
+███▓▓▓▒▒▒░░░
+  Dell host to Hyper-V node, linked with Azure Local  
+V 2.0.1
+  set up ─ link ─ scan ─ report ─ move
+  Every run is logged next to the script  -  Ctrl+C exits at any time
+  ──────────────────────────────────────────────────────────────────────
+
+  This walks you through one phase at a time. Nothing is changed without
+  showing you first and asking.
+
+==== SERVER ==================================================================
+  OK    PowerShell modules present: Storage, NetAdapter, NetTCPIP, DnsClient, NetSecurity, NetConnection, CimCmdlets, ServerManager (PowerShell 5.1.20348.2849)
+  INFO  Dell Inc. PowerEdge R740   Service Tag: ABC1234   Host: HV-NODE-01
+  INFO  Windows Server 2022 Datacenter (build 20348)
+  INFO  Storage controller: PERC H740P
+  OK    Member of the domain corp.example
+
+-- First page ----------------------------------------------------------------
+  INFO  Settings from: saved answers C:\HyperV-Node-Setup\HyperV-Node.answers.json
+
+  What would you like to do?
+
+     1) Phase 1 - Set up this node         waits for the restart of Windows (2026-12-08 09:00)
+     2) Phase 2 - Link with the cluster    not run yet
+     3) Phase 3 - Scan both sides          not run yet
+     4) Phase 4 - Create the report        not run yet
+     5) Check the test VM: is it ready to move?
+     6) Prepare the test VM for a move (the ISO leaves it)
+     7) Settings: show them, or have the questions asked again
+     8) Exit
+
+  ASK       choice # [1]
+  TYPED 1
+
+-- Phase 1 - Set up this node ------------------------------------------------
+  Turns this server into a Hyper-V node with one test VM: the ports, the place for the VMs, the firewall,
+  the Hyper-V role, the host settings, the virtual switch, the ISO and the VM. It changes this server only.
+
+==== PORTS ===================================================================
+
+# New name Now   Status Speed   VLAN IPv4       Where     Card
+- -------- ---   ------ -----   ---- ----       -----     ----
+1 Port1    Port1 Up     25 Gbps -    10.10.50.5 PCI 1:0:0 Intel E810-XXV #1
+2 Port2    Port2 Up     25 Gbps -               PCI 1:0:1 Intel E810-XXV #2
+
+==== QUESTIONS ===============================================================
+  INFO  Enter keeps the value in [brackets]. Where there is none, Enter cancels; nothing is changed then.
+  INFO  Answers saved in C:\HyperV-Node-Setup\HyperV-Node.answers.json
+
+-- Dry run first: nothing is changed -----------------------------------------
+  INFO  Settings from: saved answers C:\HyperV-Node-Setup\HyperV-Node.answers.json
+  OK    1.1 Ports: Port1, Port2
+  OK    1.2 Storage: V: HyperV-Data, 7.00 TB, NTFS, 6.99 TB free; Hyper-V's folders in V:\Hyper-V
+  OK    1.3 Firewall: TCP 6600 and 445 rules present
+  OK    1.4 Hyper-V: installed and running
+  TODO  1.5 Host: default VM folder -> V:\Hyper-V
+  TODO  1.5 Host: default disk folder -> V:\Hyper-V\Virtual Hard Disks
+  TODO  1.5 Host: live migration on
+  TODO  1.5 Host: sign-in for live migration: Kerberos
+  TODO  1.5 Host: live migration transport: SMB
+  TODO  1.5 Host: migration network: add 10.10.50.0/24
+  TODO  1.5 Host: live migration only on the migration network(s)
+  TODO  1.6 Switch: create 'ExtSwitch' on Port1 (Intel E810-XXV #1, 10.10.50.5); then the host's address and gateway must answer
+  TODO  1.7 ISO: copy C:\HyperV-Node-Setup\WS2022.iso to V:\ISO
+  TODO  1.8 VM: VM01, Gen 2, version 10.0, 4 vCPU, 8 GB, 127 GB disk on V:, processor compatibility on, Secure Boot (Windows), no VLAN
+
+  Go through the steps now? Each change is explained and asked on its own before it is made.
+  ASK     > [y/N]
+  TYPED y
+
+  STEP 1/5  1.5  Host settings  [CHANGES THIS SERVER]
+  [░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░]  0/5 steps
+      What: sets what Hyper-V on this host needs to keep, send and receive VMs:
+              default VM folder -> V:\Hyper-V
+              default disk folder -> V:\Hyper-V\Virtual Hard Disks
+              live migration on
+              sign-in for live migration: Kerberos
+              live migration transport: SMB
+              migration network: add 10.10.50.0/24
+              live migration only on the migration network(s)
+      Why:  new VMs then land on the data volume, and a live migration signs in with Kerberos and copies over SMB.
+      Command: Set-VMHost, Enable-VMMigration, Add-VMMigrationNetwork
+
+  Run this step?
+  ASK     > [y/N]
+  TYPED y
+  INFO  Before this step: default VM folder C:\ProgramData\Microsoft\Windows\Hyper-V; default disk folder C:\Users\Public\Documents\Hyper-V\Virtual Hard Disks; live migration off; sign-in CredSSP; transport TCPIP; at most 2 at the same time; on any network; migration networks: none
+  OK    1.5 Host settings done
+  OK    checked: Hyper-V's folders are in V:\Hyper-V; live migration is on, with Kerberos sign-in over SMB
+
+  STEP 2/5  1.6  Switch  [CHANGES THIS SERVER]  [THE NETWORK DROPS FOR SOME SECONDS]
+  [██████░░░░░░░░░░░░░░░░░░░░░░░░]  1/5 steps
+      What: makes the external virtual switch 'ExtSwitch' on Port1 (Intel E810-XXV #1, 10.10.50.5).
+              - then the host's address and gateway must answer
+            If the network of the host does not come back within 120 seconds, the switch is removed again and the ports get their
+            VLAN and address back.
+      Why:  the VMs reach the network through this switch. Its name must equal the switch name on the cluster nodes:
+            a moved VM is connected again by that name.
+      Command: New-VMSwitch (-EnableEmbeddedTeaming for two ports); Set-VMNetworkAdapterVlan; Set-NetAdapterAdvancedProperty
+
+  Run this step?
+  ASK     > [y/N]
+  TYPED y
+  INFO  The switch is made. The host's network is proven through it now; that can take up to three minutes. If it does not come back, or if you stop the wizard now, the switch is removed again by itself.
+  OK    1.6 Switch done
+  OK    checked: 'ExtSwitch' is an External switch on Port1; no driver VLAN is left on its port(s)
+
+  STEP 3/5  1.7  ISO  [CHANGES THIS SERVER]
+  [████████████░░░░░░░░░░░░░░░░░░]  2/5 steps
+      What: copies the installation ISO C:\HyperV-Node-Setup\WS2022.iso to V:\ISO. A copy that is there already is kept when it is the same file.
+      Why:  the VM starts from it to install its operating system. On the data volume it stays there for the VM,
+            whatever happens to the place it came from.
+      Command: Copy-Item
+
+  Run this step?
+  ASK     > [y/N]
+  TYPED y
+  OK    1.7 ISO done: V:\ISO\WS2022.iso
+  OK    checked: the ISO is on the data volume: V:\ISO\WS2022.iso (5.0 GB)
+
+  STEP 4/5  1.8  Test VM  [CHANGES THIS SERVER]
+  [██████████████████░░░░░░░░░░░░]  3/5 steps
+      What: builds the VM VM01: Generation 2, configuration version 10.0, 4 virtual processors,
+            8 GB memory, a 127 GB disk on V:, Secure Boot (Windows), the ISO in its DVD drive,
+            its network card on 'ExtSwitch' with no VLAN. The VM is not started.
+      Why:  built like this it can move to the cluster as it is: the destination runs this version, and processor compatibility is on,
+            so the VM does not depend on the processor model of this host. No virtual TPM: its keys would have to move too.
+      Command: New-VM -Generation 2 -Version; Set-VMProcessor -CompatibilityForMigrationEnabled; Set-VMFirmware; Add-VMDvdDrive
+
+  Run this step?
+  ASK     > [y/N]
+  TYPED y
+  OK    1.8 Test VM done
+  OK    checked: VM01 is there: Generation 2, configuration version 10.0, state Off
+
+  STEP 5/5  1.9  Verify
+  [████████████████████████░░░░░░]  4/5 steps
+      What: reads the readiness checks of the test VM and of this host (the list READY TO MOVE?).
+      Why:  the phase is done when the server shows it, not when the commands ran. A FAIL in the list is work for later:
+            the ISO leaves the VM after its operating system is installed, and phase 2 links the cluster.
+
+==== READY TO MOVE? ==========================================================
+  PASS   1. Configuration version      10.0 (destination needs 10.0 or lower)
+  PASS   2. Processor compatibility    on
+  PASS   3. All files on V:\           4 paths checked
+  FAIL   4. No ISO attached            V:\ISO\WS2022.iso (stops the move with 0xC03A0014): choose "Prepare the test VM for a move" on the first page
+  PASS   5. No checkpoints             none
+  PASS   6. No pass-through devices    none
+  PASS   7. Switch name                'ExtSwitch', untagged: the destination nodes need a switch with exactly this name that carries this VLAN
+  PASS   8. Live migration on          up to 2 at a time
+  PASS   9. Transport SMB              SMB
+  PASS  10. Sign-in                    Kerberos, constrained delegation (migration and cifs) set for: node1; check these are the destination nodes, which need the same back
+  PASS  11. Migration network          10.10.50.0/24
+  PASS  12. Firewall                   TCP 6600 and 445 open (Domain, Private)
+
+  FAIL  1 FAIL, 0 WARN: fix the FAIL lines before the move.
+  OK    checked: 12 checks read: 11 PASS, 0 WARN, 1 FAIL
+
+  ========================================================================
+  Phase 1 - Set up this node
+  Step  Name                                             Result Time
+  1.1   Ports                                            DONE   -
+  1.2   Storage                                          DONE   -
+  1.3   Firewall                                         DONE   -
+  1.4   Hyper-V role                                     DONE   -
+  1.5   Host settings                                    OK     00:00
+  1.6   Switch                                           OK     00:00
+  1.7   ISO                                              OK     00:00
+  1.8   Test VM                                          OK     00:00
+  1.9   Verify                                           OK     00:00
+  ------------------------------------------------------------------------
+  totals: 9 done, 0 failed, 0 not done
+  OK    Phase 1 is complete: this server is a Hyper-V node, and the test VM VM01 is built.
+
+==== NEXT ====================================================================
+  INFO  1. Start the VM and install its operating system:  Start-VM VM01; vmconnect.exe localhost VM01
+  INFO  2. Then choose "Prepare the test VM for a move" on the first page: the ISO leaves the VM.
+  INFO  3. Phase 2 links this host with the Azure Local cluster, phase 3 scans both sides, phase 4 writes the sizing report.
+  INFO  The move itself is not done by this wizard.
+
+  ASK     Enter = back to the first page
+  TYPED <Enter>
+
+-- First page ----------------------------------------------------------------
+  INFO  Settings from: saved answers C:\HyperV-Node-Setup\HyperV-Node.answers.json
+
+  What would you like to do?
+
+     1) Phase 1 - Set up this node         done (2026-12-08 09:00)
+     2) Phase 2 - Link with the cluster    not run yet
+     3) Phase 3 - Scan both sides          not run yet
+     4) Phase 4 - Create the report        not run yet
+     5) Check the test VM: is it ready to move?
+     6) Prepare the test VM for a move (the ISO leaves it)
+     7) Settings: show them, or have the questions asked again
+     8) Exit
+
+  ASK       choice # [2]
+  TYPED 8

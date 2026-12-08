@@ -57,13 +57,33 @@ function ConvertTo-ClusterNode {
 
 # The Active Directory domain of the computer that answers under a name ('' when it cannot be read,
 # 'workgroup' names for a computer in no domain). For a cluster name this is the domain of its nodes.
+# An answer that is no domain name counts as not read.
 function Get-ComputerAdDomain {
     param([string]$Name)
     try {
         $cs = Get-CimInstance -ComputerName $Name -ClassName Win32_ComputerSystem -ErrorAction Stop
-        return "$($cs.Domain)".ToLowerInvariant()
+        $domain = "$($cs.Domain)".ToLowerInvariant()
+        if ((Test-ComputerFqdn $domain) -or (Test-ComputerName $domain)) { return $domain }
+        return ''
     }
     catch { return '' }
+}
+
+# Why a cluster's answer is not taken: the first name in it that is not a computer name, in a
+# sentence; '' when every name is one: the cluster's own name, its full name (it may be empty) and
+# each node's name. The names are used to find computer accounts and to write delegation, so
+# nothing else may pass. $Asked is the name the cluster was asked under.
+function Get-ClusterNameError {
+    param([string]$Asked, $Cluster, [object[]]$Nodes)
+    $bad = $null
+    $full = "$($Cluster.Fqdn)"
+    if ($full -and -not (Test-ComputerFqdn $full) -and -not (Test-ComputerName $full)) { $bad = $full }
+    foreach ($name in (@($Nodes | ForEach-Object { "$($_.Name)" }) + @("$($Cluster.Name)"))) {
+        if (-not (Test-ComputerName $name)) { $bad = $name }
+    }
+    if ($null -eq $bad) { return '' }
+    return "'$Asked' answers with a name that is not a computer name ('$(Get-RefusedNameText $bad)'). " +
+        'Nothing more is read from it, and nothing is written.'
 }
 
 # Asks the failover cluster for itself and its nodes (CIM, root\MSCluster: no cluster tools are
@@ -86,6 +106,8 @@ function Find-Cluster {
         return $out
     }
     if (-not $c -or $n.Count -eq 0) { $out.Error = "'$Name' answers, but named no cluster nodes."; return $out }
+    $out.Error = Get-ClusterNameError -Asked $Name -Cluster $c -Nodes $n
+    if ($out.Error) { return $out }
     $out.Name = "$($c.Name)".ToUpperInvariant()
     $out.Fqdn = "$($c.Fqdn)".ToLowerInvariant()
     $domain = ''

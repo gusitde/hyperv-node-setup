@@ -12,10 +12,11 @@ The wizard writes its files in the folder of `Setup-HyperVNode.ps1`. Only the lo
 | `HyperV-Node.scan.json` | Phase 3, step 3.5 | Everything the scan found. Phase 4 reads it. |
 | `HyperV-Node.vms.csv` | Phase 3, step 3.5 | The VM list of both sides, for Excel. |
 | `HyperV-Node.report.html` | Phase 4, step 4.4 | The sizing report. One page, no internet needed. |
-| `HyperV-Node_<time>.log` | Every run | The log of the run, from the start to the end. It is written next to the script, or to the TEMP folder when that is not writable. |
+| `HyperV-Node_<time>.log` | Every run | The log of the run, from the start to the end. It is written next to the script, or to the TEMP folder when that is not writable. A second run in the same second gets `-2` after the time (`-3` and so on). The last line is "Exit code n: ...", with the words for the code. A run that was cut (Ctrl+C, a closed window) has no such line. The wizard never removes a log. |
 
 Other files:
 
+- `HyperVNode\Parts.psd1` is the list of the files of the wizard, in the folder `HyperVNode`. The wizard loads these files and no other, and stops when one is missing or one was added (see the chapter on copying the folder). Do not edit it.
 - `HyperV-Node.json` (the name is up to you) is your own settings file of way 2. The wizard only reads it.
 - Phase 1 copies the ISO to `V:\ISO` on the data volume.
 - The transfer test of phase 3 (step 3.4) writes test files for a short time and deletes them (see the chapter on phase 3).

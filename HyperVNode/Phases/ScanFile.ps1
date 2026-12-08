@@ -39,7 +39,7 @@ function ConvertTo-Record {
 function New-ScanRecord {
     param($HostSide, $Scan, $Path)
     return [ordered]@{
-        meta = [ordered]@{ script = $script:ScriptVersion; scannedAt = (Get-Date).ToString('yyyy-MM-dd HH:mm'); account = (Get-CurrentAccount)
+        meta = [ordered]@{ script = $script:ScriptVersion; scannedAt = (Get-TimeStamp); account = (Get-CurrentAccount)
             accountBlock = "$(Get-AccountDelegationBlock)" }
         host = [ordered]@{
             name = $HostSide.Name; versions = @($HostSide.Versions); switches = @($HostSide.Switches)

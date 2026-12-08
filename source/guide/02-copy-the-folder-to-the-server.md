@@ -1,21 +1,36 @@
 ## Copy the folder to the server
 
-1. If you downloaded the zip file: right-click it > Properties > check **Unblock** if Windows shows it > OK. Do this before you unzip, so that no file in the folder is blocked.
-2. Unzip the file and copy the whole folder `HyperV-Node-Setup` to the server, for example to `C:\Tools\HyperV-Node-Setup`. The folder must hold at least:
-   - `Setup-HyperVNode.ps1`, the launcher
-   - the folder `HyperVNode`, which holds the work. It must stay next to the launcher.
-   - `REPORT-TEMPLATE.html`, the page that phase 4 fills in
-   - `HyperV-Node.example.json`, the example of the settings file (way 2)
-
-   Copy the whole folder, not the script alone. Without the folder `HyperVNode` the script stops at once with the message that the folder is not next to it. Without `REPORT-TEMPLATE.html` phase 4 warns and writes no report page.
-3. Open PowerShell as Administrator: Start > type PowerShell > right-click > Run as administrator.
-4. Change to the folder:
+1. Before you unzip, compare the SHA-256 of the zip file with the SHA-256 on the release page. They must be the same. If they are not, do not use the file.
 
 ```powershell
-cd C:\Tools\HyperV-Node-Setup
+Get-FileHash .\HyperV-Node-Setup-2.0.1.zip -Algorithm SHA256
 ```
 
-5. Allow the script to run in this session:
+2. If you downloaded the zip file: right-click it > Properties > check **Unblock** if Windows shows it > OK. Do this before you unzip, so that no file in the folder is blocked.
+3. Unzip the file and copy the whole folder `HyperV-Node-Setup` to the server, to `C:\Program Files\HyperV-Node-Setup`. Why there: under C:\ every user of the server may add files to a new folder, and the wizard trusts what it finds in its folder. Under Program Files only administrators may. The folder must hold at least:
+   - `Setup-HyperVNode.ps1`, the launcher
+   - the folder `HyperVNode`, which holds the work, with `HyperVNode\Parts.psd1`, the list of its files. It must stay next to the launcher.
+   - `REPORT-TEMPLATE.html`, the page that phase 4 fills in
+   - `HyperV-Node.example.json`, the example of the settings file (way 2)
+   - `DRY-RUN.html`, every screen of every step as the wizard prints it (you read it; the wizard does not need it)
+
+   Copy the whole folder, not the script alone. Without the folder `HyperVNode` the script stops at once with the message that the folder is not next to it. Without `REPORT-TEMPLATE.html` phase 4 warns and writes no report page.
+
+   The wizard also checks its own folder before it reads anything on the server. When a file of `HyperVNode` is missing, or a script was added to it that is not in the zip, it stops with exit code 3 and says:
+
+```
+FAILED: the module HyperVNode could not be loaded: the folder HyperVNode is not as the zip holds it (missing: ...; not a part of the wizard: ...). Copy the whole folder from the zip again. Nothing was run.
+```
+
+   Copy the whole folder from the zip again. Do not add your own files to `HyperVNode`.
+4. Open PowerShell as Administrator: Start > type PowerShell > right-click > Run as administrator. It must be Windows PowerShell, not PowerShell 7.
+5. Change to the folder:
+
+```powershell
+cd "C:\Program Files\HyperV-Node-Setup"
+```
+
+6. Allow the script to run in this session:
 
 ```powershell
 Set-ExecutionPolicy -Scope Process Bypass -Force
@@ -23,4 +38,22 @@ Set-ExecutionPolicy -Scope Process Bypass -Force
 
 If the folder was unzipped from a zip file that was still blocked, unblock its files once, in the folder: `Get-ChildItem -Recurse | Unblock-File`.
 
-The wizard writes its files next to the script (see the chapter on the files). Use a folder where you may write. The log of a run goes to the TEMP folder when the script folder cannot be written.
+The wizard writes its files next to the script (see the chapter on the files). It trusts what it finds there: the saved answers name the cluster of phase 2, and the record of phase 2 is the source of its undo. Keep the folder on the server's own disk, where only administrators may write. The first lines of every run check this. The wizard looks at the folder and at everything in it, hidden files too. It says so with a WARN when the owner of an entry is not one of the administrators group, the system and the account that runs the wizard, or when an entry lets any other account add or change files. The WARN names the folder and says who and what, for example which file.
+
+**A folder on a file share, or on a drive that is not fixed.** The wizard also looks at the place of the folder. A path that starts with two backslashes (`\\server\share\...`) is a file share: its permissions are those of the file server, and its administrators are not the administrators of this server. A drive that Windows does not call a fixed drive (a network drive that was mapped to a letter, a USB stick) is no better, and so is a drive whose type the wizard cannot read. Such a folder counts as open, whatever its permissions say. The WARN of a run reads, for a share:
+
+```
+WARN  The folder of the wizard (\\fs01\tools\HyperV-Node-Setup) is on a file share. The wizard changes a server only when it is started from a folder on the server's own disk, so phase 1, phase 2 and "Prepare the test VM for a move" do not start from it. Copy the folder from the zip again to C:\Program Files\HyperV-Node-Setup and start the wizard there. Take a saved file along only after you have read it.
+```
+
+For a drive of another type the place says "is on a drive of the type Removable, not on a fixed drive of this server", and for a drive that cannot be read "is on a drive whose type could not be read".
+
+A folder like that is refused for everything that changes something: phase 1, phase 2 and "Prepare the test VM for a move" do not start from it. They stop with a FAIL and exit code 1, before the permissions are read, and nothing is changed. The FAIL names the folder and the place and says that the wizard changes a server only when it is started from a folder on the server's own disk:
+
+```
+FAIL  Phase 2 is not started: the folder of the wizard (\\fs01\tools\HyperV-Node-Setup) is on a file share, and the wizard changes a server only when it is started from a folder on the server's own disk. Copy the folder from the zip again to C:\Program Files\HyperV-Node-Setup and start the wizard there; take a saved file along only after you have read it. Nothing was changed.
+```
+
+Phase 3, phase 4 and the check of readiness go on with the WARN only.
+
+The wizard prints no command that closes the folder. Closing it afterwards does not make a file trustworthy that somebody put there before. Copy the folder from the zip again to `C:\Program Files\HyperV-Node-Setup` and start the wizard there. Take a saved file along only after you have read it. The log of a run goes to the TEMP folder when the script folder cannot be written.

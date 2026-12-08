@@ -2,11 +2,15 @@
 # numbered lists, the default in [ ], a typed yes for anything that erases.
 
 # True when somebody can answer: an interactive session in which the questions are still answered.
-# After 40 empty answers in a row, or when a question cannot be shown at all, nobody is there.
+# After 40 empty answers in a row, or when a question cannot be shown at all, nobody is there. And
+# nobody is asked when PowerShell was started with -NonInteractive in a console window: that is how
+# a scheduled task says that no person sits at it, also when it runs in the session of a signed-in
+# user. An editor starts its own console that way too, and can ask (Test-StartedNonInteractive).
 $script:EmptyAnswers = 0
 $script:TypedAnswers = 0
 function Test-CanAsk {
-    return ([Environment]::UserInteractive -and $script:EmptyAnswers -lt 40)
+    if (-not [Environment]::UserInteractive -or $script:EmptyAnswers -ge 40) { return $false }
+    return (-not (Test-StartedNonInteractive))
 }
 
 # The word that confirms a change: yes in English, in any case, with spaces around it allowed.
@@ -19,11 +23,12 @@ function Test-Yes {
 # One typed answer. In a session that cannot ask nothing is shown and no answer is waited for (a
 # scheduled task would wait for ever). A question that cannot be shown counts as no answer, and nothing is asked after
 # it; empty answers are counted, so that a session without a person cannot go round for ever, and
-# typed ones too (the first page looks at them).
+# typed ones too (the first page looks at them). The prompt can carry a saved value in [ ]: it is
+# shown cleaned (ConvertTo-ShownText).
 function Read-Answer {
     param([string]$Prompt)
     if (-not (Test-CanAsk)) { return '' }
-    try { $answer = Read-Host -Prompt $Prompt }
+    try { $answer = Read-Host -Prompt (ConvertTo-ShownText $Prompt) }
     catch {
         Write-Line 'INFO' "This session cannot answer questions ($($_.Exception.Message)): taken as no answer."
         $script:EmptyAnswers = 40
@@ -45,13 +50,14 @@ function Clear-PendingInput {
 # Explanation lines under a title or a question.
 function Write-Explain {
     param([string[]]$Text)
-    foreach ($line in @($Text)) { Write-Host ('  ' + $line) -ForegroundColor DarkGray }
+    foreach ($line in @($Text)) { Write-Host ('  ' + (ConvertTo-ShownText "$line")) -ForegroundColor DarkGray }
 }
 
 # The title of a stage of the run (a phase, its dry run, an entry of the first page), with a rule
 # after it. The head of a list of facts inside a stage is Write-Section (Core/Console.ps1).
 function Write-Title {
     param([string]$Text)
+    $Text = ConvertTo-ShownText $Text
     Write-Host ''
     Write-Host ("-- $Text " + ('-' * [math]::Max(2, 74 - $Text.Length))) -ForegroundColor Cyan
 }
@@ -65,7 +71,7 @@ function Read-YesNo {
     if ($DefaultYes) { $hint = 'Y/n' }
     for ($try = 1; $try -le 3; $try++) {
         Write-Host ''
-        Write-Host ('  ' + $Question) -ForegroundColor White
+        Write-Host ('  ' + (ConvertTo-ShownText $Question)) -ForegroundColor White
         Write-Explain $Why
         $answer = "$(Read-Answer "  > [$hint]")".Trim()
         if ($answer -eq '') { return ($DefaultYes -and (Test-CanAsk)) }
@@ -81,7 +87,7 @@ function Read-TypedYes {
     param([string]$Question, [string[]]$Why = @())
     Clear-PendingInput
     Write-Host ''
-    Write-Host ('  ' + $Question) -ForegroundColor White
+    Write-Host ('  ' + (ConvertTo-ShownText $Question)) -ForegroundColor White
     Write-Explain $Why
     return (Test-Yes (Read-Answer '  Type yes (in English; YES, Yes or yes) to do it (anything else: not done)'))
 }
@@ -92,9 +98,9 @@ function Read-Choice {
     param([string]$Question, [string[]]$Options, [int]$Default = -1)
     Clear-PendingInput
     Write-Host ''
-    Write-Host ('  ' + $Question) -ForegroundColor White
+    Write-Host ('  ' + (ConvertTo-ShownText $Question)) -ForegroundColor White
     Write-Host ''
-    for ($i = 0; $i -lt $Options.Count; $i++) { Write-Host ('    {0,2}) {1}' -f ($i + 1), $Options[$i]) }
+    for ($i = 0; $i -lt $Options.Count; $i++) { Write-Host ('    {0,2}) {1}' -f ($i + 1), (ConvertTo-ShownText "$($Options[$i])")) }
     Write-Host ''
     $hint = ''
     if ($Default -ge 0) { $hint = " [$($Default + 1)]" }
