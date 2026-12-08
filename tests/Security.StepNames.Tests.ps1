@@ -1,4 +1,4 @@
-# Security (C7 of 2.0.1): what a step of phase 2 shows. Every name that an account step writes is on the screen (with 3 nodes and with
+# Security: what a step of phase 2 shows. Every name that an account step writes is on the screen (with 3 nodes and with
 # 16 nodes: no name only in the log, no "and n more" line), and the Why text says what the delegation allows in effect: full control. ASCII only.
 
 BeforeAll {

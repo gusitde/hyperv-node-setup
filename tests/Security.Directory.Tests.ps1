@@ -1,4 +1,4 @@
-# Security (C4 of 2.0.1): Active Directory. The real Get-DirectoryComputer and Add-DirectoryDelegation with a stand-in searcher
+# Security: Active Directory. The real Get-DirectoryComputer and Add-DirectoryDelegation with a stand-in searcher
 # (New-DirectoryComputerSearcher is mocked and counted): a name that is no computer name is never searched, an account whose full
 # name does not fit it is not found, and a write that is not one of the two services of a computer throws before the search. ASCII only.
 

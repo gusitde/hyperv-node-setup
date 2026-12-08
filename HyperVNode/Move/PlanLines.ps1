@@ -1,0 +1,180 @@
+# The plan of a move in words: the INFO lines of a check step, the WARN lines that go with them, and
+# the WARN lines after a move (what Hyper-V does not carry over and the wizard does not set).
+# Commands that these lines print are never run by the wizard: every name in them is a quoted literal.
+
+# The priority of a cluster role in words (the cluster counts 3000, 2000, 1000 and 0).
+function Format-MovePriority {
+    param($Priority)
+    $words = @{ '3000' = 'High'; '2000' = 'Medium'; '1000' = 'Low'; '0' = 'No Auto Start' }
+    if ($words.ContainsKey("$Priority")) { return "$($words["$Priority"]) ($Priority)" }
+    return "$Priority"
+}
+
+# A list for a sentence, or 'none'.
+function Format-MoveList {
+    param([object[]]$Items)
+    $all = @($Items | Where-Object { "$_" } | ForEach-Object { "$_" })
+    if ($all.Count -eq 0) { return 'none' }
+    return ($all -join ', ')
+}
+
+# The cluster role of a VM in one line: its name, where it is, and all that it carries: priority,
+# preferred owners, anti-affinity classes, failover threshold and period, failback.
+function Get-MoveGroupLine {
+    param($Group)
+    $failover = "$($Group.FailoverThreshold) in $($Group.FailoverPeriod) hours"
+    return ("its cluster role '$($Group.Name)' (on $($Group.Owner), priority $(Format-MovePriority $Group.Priority), preferred owners: " +
+        "$(Format-MoveList $Group.Preferred), anti-affinity classes: $(Format-MoveList $Group.AntiAffinity), failover threshold and period: " +
+        "$failover, failback: $($Group.AutoFailback))")
+}
+
+# The VLAN of a card for a line of the plan.
+function Format-MoveVlan {
+    param([string]$Vlan)
+    if ($Vlan -eq 'trunk') { return 'trunk (VLANs not read)' }
+    if ($Vlan -eq 'not read') { return 'its VLAN could not be read' }
+    if (-not $Vlan) { return 'untagged' }
+    return $Vlan
+}
+
+# What a card gets at the destination of a plan: the switch, '' (it stays unconnected), or $null
+# (none is there). What Hyper-V said (Connect, Disconnect) rules; before Hyper-V answered, the names
+# of the switches at the destination decide.
+function Get-MoveCardTarget {
+    param($Plan, $Card)
+    $mac = ConvertTo-MoveMac "$($Card.Mac)"
+    if (@($Plan.Disconnect | Where-Object { "$($_.Mac)" -eq $mac }).Count -gt 0) { return '' }
+    $said = @($Plan.Connect | Where-Object { "$($_.Mac)" -eq $mac }) | Select-Object -First 1
+    if ($said) { return "$($said.To)" }
+    return (Get-MoveCardSwitch -Card $Card -Have @($Plan.Have) -Wishes $Plan.Wishes -Chosen $Plan.Switches)
+}
+
+# The cards of the VM of a plan, one line each: its MAC, the switch it is on now, what becomes of it
+# at the destination, its VLAN, and whether its MAC address is dynamic.
+function Get-MoveCardLines {
+    param($Plan)
+    $there = Get-MoveSideText -Plan $Plan -Side 'to'
+    $lines = @()
+    foreach ($card in @($Plan.Row.cards | Where-Object { $_ })) {
+        $to = Get-MoveCardTarget -Plan $Plan -Card $card
+        $text = "card '$($card.Name)' ($(ConvertTo-MoveMac "$($card.Mac)")): on the switch '$($card.Switch)' now; "
+        if (-not "$($card.Switch)") { $text = "card '$($card.Name)' ($(ConvertTo-MoveMac "$($card.Mac)")): not connected to a switch, and it stays so" }
+        elseif ($null -eq $to) { $text += "$there has no switch of that name, and none is chosen for it" }
+        elseif ("$to" -eq '') { $text += 'stays unconnected: Azure verification for VMs works only on Azure Local' }
+        elseif ("$to" -eq "$($card.Switch)") { $text += "it goes on the switch of that name on $there" }
+        else { $text += "$there has no switch of that name: it is connected to '$to' there" }
+        $text += "; $(Format-MoveVlan "$($card.Vlan)")"
+        if ($card.DynamicMac) { $text += ' (its MAC address is dynamic: Hyper-V gives it another one when the VM is next turned on there)' }
+        $lines += $text
+    }
+    return $lines
+}
+
+# The parent disks of a VM that lie outside its own folder: Hyper-V copies them, and they stay at
+# the source (a parent that other VMs may share is not the VM's own).
+function Get-MoveParentLines {
+    param($Plan)
+    $from = Get-MoveSideText -Plan $Plan -Side 'from'
+    $root = "$($Plan.Row.path)"
+    $outside = @(@($Plan.Row.files | Where-Object { $_ }) | ForEach-Object { @($_.Parents) } | Where-Object {
+            $_ -and -not (Test-MoveFolderUnder -Path "$_" -Root $root) } | Sort-Object -Unique)
+    return @($outside | ForEach-Object { "the parent $_ is copied and stays on $from" })
+}
+
+# The room on a volume of the cluster in a line: the free space of the volume and of the pool side by side.
+function Get-MoveRoomLine {
+    param($Target)
+    $line = "room on $($Target.Volume.Path): $(Format-GB $Target.VolumeFreeGB) free on the volume"
+    if ($Target.Thin -and $null -ne $Target.PoolRoomGB) {
+        $line += ", $(Format-GB $Target.PoolRoomGB) of room in the storage pool that all volumes share (for this volume: $(Format-GB $Target.FreeGB))"
+    }
+    return $line
+}
+
+# The plan in lines, for the INFO lines of a check step: from where to where and into which folder,
+# the size, the state, the start action, every card, the cluster role that is given up ($Group, or
+# $null), the parent disks that stay, Hyper-V's answers that are checked again at step I.3, and for
+# a move onto the cluster the room on the volume and in its pool.
+function Get-MovePlanLines {
+    param($Plan, $Group, $Target)
+    $row = $Plan.Row
+    $from = Get-MoveSideText -Plan $Plan -Side 'from'
+    $first = "$($row.name) moves from $from to $(Get-MoveSideText -Plan $Plan -Side 'to'), into the folder $($Plan.Folder)"
+    $chosen = "$($Plan.ChosenVolume.Path)"
+    if ($Plan.Volume -and $chosen -and "$($Plan.Volume.Path)" -ine $chosen) { $first += " on $($Plan.Volume.Path), where it came from, not to $chosen" }
+    $size = "its disks hold $(Format-GB $row.usedGB) now, in $($row.disks) disk(s)"
+    if ([int]$row.checkpoints -gt 0) { $size += "; its $($row.checkpoints) checkpoint(s) travel with it and make the move longer" }
+    $lines = @($first, $size)
+    if ($row.running) { $lines += 'it is running, and it keeps running during the move' }
+    else { $lines += "it is $("$($row.state)".ToLowerInvariant()), and it is moved as it is" }
+    $lines += "its automatic start action when its server starts: $($row.startAction)"
+    $lines += @(Get-MoveCardLines -Plan $Plan)
+    if ($Group) { $lines += "$(Get-MoveGroupLine -Group $Group) is given up before the move" }
+    $lines += @(Get-MoveParentLines -Plan $Plan) + @($Plan.Deferred | Where-Object { $_ })
+    if ($Target -and "$($Target.Side)" -eq 'cluster' -and $Target.Volume) { $lines += Get-MoveRoomLine -Target $Target }
+    return $lines
+}
+
+# The WARN lines of a plan: a card that stays unconnected loses Azure verification for VMs, and a
+# move that takes a thin pool past its lowest alert line.
+function Get-MovePlanWarnings {
+    param($Plan, $Target)
+    $found = @()
+    $lost = 0
+    foreach ($card in @($Plan.Row.cards | Where-Object { $_ -and "$($_.Switch)" })) {
+        $to = Get-MoveCardTarget -Plan $Plan -Card $card
+        if ($null -ne $to -and "$to" -eq '') { $lost++ }
+    }
+    if ($lost -gt 0) { $found += "$($Plan.Row.name) loses Azure verification for VMs on $(Get-MoveSideText -Plan $Plan -Side 'to')" }
+    if ($Target -and $Target.Thin -and $null -ne $Target.AlertRoomGB -and $null -ne $Plan.Row.usedGB) {
+        $need = [math]::Round([double]$Plan.Row.usedGB * 1.05 + 10, 1)
+        if ($need -gt [double]$Target.AlertRoomGB) {
+            $below = [math]::Max([double]$Target.AlertRoomGB, 0)
+            $free = "$(Format-Number $below 1) GB are free below that line"
+            $found += "the storage pool passes $($Target.AlertPct)% used with this move: it needs $(Format-Number $need 1) GB, $free"
+        }
+    }
+    return $found
+}
+
+# The WARN lines after a move: what the VM does not keep by itself. Way 'to this server': a start
+# action Nothing (the cluster started it before). Both ways: a dynamic MAC address. Way 'to the
+# cluster': a card that the record says was on a switch of Azure Local itself and is not connected.
+function Get-MoveVerifyWarnings {
+    param($Row, $Plan, [string]$Way)
+    $id = ConvertTo-QuotedLiteral "$($Row.id)"
+    $get = "Get-VM -Id $id"
+    $range = "this server's range"
+    if ($Way -eq 'to the cluster') { $get += " -ComputerName $(ConvertTo-QuotedLiteral "$($Plan.To)")"; $range = "the range of $($Plan.ToLabel)" }
+    $found = @()
+    if ($Way -eq 'to this server' -and "$($Row.startAction)" -eq 'Nothing') {
+        $found += ("$($Row.name) does not start by itself when this server restarts. The cluster started it before. This command sets it (the wizard " +
+            "does not run it): $get | Set-VM -AutomaticStartAction StartIfRunning")
+    }
+    foreach ($card in @($Row.cards | Where-Object { $_ -and $_.DynamicMac })) {
+        $m = ConvertTo-MoveMac "$($card.Mac)"
+        $q = ConvertTo-QuotedLiteral $m
+        $found += ("card '$($card.Name)' keeps the MAC $m while $($Row.name) runs, but gets a new one from $range the next time it is turned on " +
+            "(DHCP reservations and licences tied to the MAC break). To keep it, with the VM off: $get | Get-VMNetworkAdapter | Where-Object " +
+            "{ `$_.MacAddress -eq $q } | Set-VMNetworkAdapter -StaticMacAddress $q")
+    }
+    if ($Way -eq 'to the cluster') { $found += @(Get-MoveImdsWarnings -Row $Row -Plan $Plan -Get $get) }
+    return $found
+}
+
+# For a move onto the cluster: each card that the record says was on a switch of Azure Local itself
+# there and is not connected now.
+function Get-MoveImdsWarnings {
+    param($Row, $Plan, [string]$Get)
+    $found = @()
+    foreach ($card in @($Row.cards | Where-Object { $_ -and -not "$($_.Switch)" })) {
+        $m = ConvertTo-MoveMac "$($card.Mac)"
+        $was = "$($Plan.Wishes[$m])"
+        if (-not $was -or -not (Test-MovePlatformSwitch -Name $was)) { continue }
+        $found += ("card '$($card.Name)' is not connected: Azure verification for VMs needs it on the switch '$was' of $($Plan.ToLabel). The command " +
+            "(the wizard does not run it): $Get | Get-VMNetworkAdapter | Where-Object { `$_.MacAddress -eq $(ConvertTo-QuotedLiteral $m) } | " +
+            'Connect-VMNetworkAdapter ' +
+            "-SwitchName $(ConvertTo-QuotedLiteral $was)")
+    }
+    return $found
+}

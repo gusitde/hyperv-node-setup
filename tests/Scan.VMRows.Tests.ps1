@@ -65,6 +65,38 @@ Describe 'Scan: the rows of the VMs of one computer' {
         }
     }
 
+    Context 'the platform names that phase 5 knows (2.1.0): the names AKS and the Arc resource bridge give their VMs' {
+        It 'the name <Name> is a VM of Azure Local itself, in the function and in its row' -ForEach @(
+            @{ Name = 'b67d7e3c201037ef0b2112df0457905679bd893c97e6e-control-plancmxhm-66d496b5' }
+            @{ Name = 'c8bf39ad-67bd-4a7d-ac77-638be6eecf46-control-plane-0-d38498de' }
+            @{ Name = 'my-cluster-control-plane-q9mbp-ae97a3e5' }, @{ Name = 'gpunodepool-md-58d9b96dd9-vsdbl' }
+            @{ Name = '7aa9df718d1c5b5354c576d7238450ff1d8671d9bc296-control-plane-0-44134e1a' }
+            @{ Name = 'GPUNODEPOOL-MD-58D9B96DD9-VSDBL' }, @{ Name = 'B67D7E3C201037EF0B21-x' }, @{ Name = 'b67d7e3c201037ef0b21-' }
+            @{ Name = 'aks-load-balancer-1' }, @{ Name = 'AKSHCI-host' }, @{ Name = 'linuxnodepool-md-1a2b-3c4d' }
+        ) {
+            Test-PlatformVMName -Name $Name | Should -BeTrue
+            (& $script:Row (New-HVClusterVm -Name $Name -Dir 'V:\x')).platform | Should -BeTrue
+        }
+        It 'a customer VM errs on the safe side: <Name> is treated as one of Azure Local itself too' -ForEach @(
+            @{ Name = 'srv-md-01-x' }, @{ Name = 'web-md-a-b' }
+        ) {
+            Test-PlatformVMName -Name $Name | Should -BeTrue
+        }
+        It 'the name <Name> of an ordinary VM is not one of Azure Local itself' -ForEach @(
+            @{ Name = 'srv-md-01' }, @{ Name = 'APP-WEB01' }, @{ Name = 'APP-SQL01' }, @{ Name = 'abc123-web' }, @{ Name = 'deadbeef-vm' }
+            @{ Name = 'b67d7e3c201037ef0b2-x' }, @{ Name = 'b67d7e3c201037ef0b2112df' }, @{ Name = 'x-b67d7e3c201037ef0b2112df-vm' }
+            @{ Name = 'DC01' }, @{ Name = 'md-58d9b96dd9-vsdbl' }, @{ Name = 'node-pool-1' }, @{ Name = 'vm-md' }, @{ Name = 'MD-1' }
+            @{ Name = 'WEB-01-DB' }, @{ Name = 'controlplane1' }, @{ Name = 'balancer-1' }, @{ Name = '' }
+        ) {
+            Test-PlatformVMName -Name $Name | Should -BeFalse
+        }
+        It 'a name that carries a line break or a quote is judged on its text, and never throws' {
+            { Test-PlatformVMName -Name "x'; Remove-Item C:\ -Recurse #" } | Should -Not -Throw
+            Test-PlatformVMName -Name "x'; Remove-Item C:\ -Recurse #" | Should -BeFalse
+            Test-PlatformVMName -Name "APP`nnodepool" | Should -BeTrue -Because 'the pattern is not anchored at the line'
+        }
+    }
+
     Context 'the disks of a VM' {
         It 'a pass-through disk (DiskNumber set) counts as pass-through, not as a file; the disk size is that of the files' {
             $r = & $script:Row (New-HVClusterVm -Name 'PT' -Pass 2 -DiskGB 100 -UsedGB 10 -Dir 'V:\x')

@@ -1,8 +1,8 @@
-# Security (C17 of 2.0.1): the ISO of step 1.7. The real Copy-IsoToDataVolume on real files in a temp folder: a file of the same name and
+# Security: the ISO of step 1.7. The real Copy-IsoToDataVolume on real files in a temp folder: a file of the same name and
 # the same size but other content (one byte changed at the start, in the middle, at the end) is refused with the old error text; the
-# same content is kept and says that it compared; no file is copied. After the second review: the same content is kept only when
+# same content is kept and says that it compared; no file is copied. The same content is kept only when
 # nobody but the administrators can change it, an ISO folder of another owner is not used, the copy goes to a name nobody can
-# foresee, and a copy that cannot be given its name is removed again. After the third review: an ISO given at its place on the data
+# foresee, and a copy that cannot be given its name is removed again. An ISO given at its place on the data
 # volume gets the same owner and permission checks before it is used. Owners and findings come from the world. ASCII only.
 
 BeforeAll {

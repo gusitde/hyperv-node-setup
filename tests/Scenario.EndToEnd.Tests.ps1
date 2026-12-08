@@ -63,7 +63,7 @@ Describe 'End to end: one stand-in server, nine runs' {
     It 'run 3: phase 1 after the restart: the remaining steps, the results table, Phase 1 is complete' {
         Complete-HVRestart
         Set-HVOneIp
-        & $script:Run 'run3' @('1', 'y', 'y', 'y', 'y', 'y', '', '8')
+        & $script:Run 'run3' @('1', 'y', 'y', 'y', 'y', 'y', '', '9')
         $script:Code | Should -Be 0
         $rows = New-HVE2EExpected $script:P1 'OK' @{ '1.1' = 'DONE'; '1.2' = 'DONE'; '1.3' = 'DONE'; '1.4' = 'DONE' }
         Test-HVE2ERows $rows @('1.5', '1.6', '1.7', '1.8', '1.9')
@@ -72,7 +72,7 @@ Describe 'End to end: one stand-in server, nine runs' {
     }
 
     It 'run 4: check the test VM, then prepare it for a move' {
-        & $script:Run 'run4' @('5', '', '6', 'y', 'y', '', '8')
+        & $script:Run 'run4' @('6', '', '7', 'y', 'y', '', '9')
         $script:Code | Should -Be 0
         @(Get-HVChangeCalls) -join ',' | Should -Be 'Set-VMDvdDrive,Set-VMFirmware'
         Test-HVE2ERows (New-HVE2EExpected @('M.1', 'M.2', 'M.3') 'OK') @('M.1', 'M.2', 'M.3')
@@ -93,7 +93,7 @@ Describe 'End to end: one stand-in server, nine runs' {
 
     It 'run 6: phase 2 with the three-node cluster: one computer account per step' {
         Set-HVCanAsk $true
-        & $script:Run 'run6' @('2', 'AZL-OLD', 'y', 'y', 'y', 'y', 'y', 'y', '', '8')
+        & $script:Run 'run6' @('2', 'AZL-OLD', 'y', 'y', 'y', 'y', 'y', 'y', '', '9')
         $script:Code | Should -Be 0
         @($global:HVAdCalls) | Should -Be @('HV-NODE-01 +12 flag=True', 'AZL-N1 +4 flag=True', 'AZL-N2 +4 flag=True', 'AZL-N3 +4 flag=True')
         $rows = New-HVE2EExpected $script:P2 'OK' @{ '2.1' = 'DONE'; '2.2' = 'DONE' }
@@ -102,7 +102,7 @@ Describe 'End to end: one stand-in server, nine runs' {
     }
 
     It 'run 7: phase 3 with the transfer test answered yes' {
-        & $script:Run 'run7' @('3', 'y', '', '8')
+        & $script:Run 'run7' @('3', 'y', '', '9')
         $script:Code | Should -Be 0
         Get-HVCallCount 'Measure-TransferPath' | Should -Be 1
         Test-HVE2ERows (New-HVE2EExpected $script:P3 'OK') $script:P3
@@ -110,7 +110,7 @@ Describe 'End to end: one stand-in server, nine runs' {
     }
 
     It 'run 8: phase 4 writes the report page and the VM list' {
-        & $script:Run 'run8' @('4', '', '8')
+        & $script:Run 'run8' @('4', '', '9')
         $script:Code | Should -Be 0
         Test-HVE2ERows (New-HVE2EExpected $script:P4 'OK') $script:P4
         foreach ($f in 'HyperV-Node.scan.json', 'HyperV-Node.vms.csv', 'HyperV-Node.report.html') {
@@ -120,7 +120,7 @@ Describe 'End to end: one stand-in server, nine runs' {
     }
 
     It 'run 9: every phase chosen once more: everything is found done, nothing is changed' {
-        $a = @('1', '', '2', '', '3', 'n', '', '4', '', '8')
+        $a = @('1', '', '2', '', '3', 'n', '', '4', '', '9')
         & $script:Run 'run9' $a
         $script:Code | Should -Be 0
         $script:Changing['run9'] | Should -Be 0

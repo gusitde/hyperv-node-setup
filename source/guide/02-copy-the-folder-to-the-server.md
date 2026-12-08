@@ -3,7 +3,7 @@
 1. Before you unzip, compare the SHA-256 of the zip file with the SHA-256 on the release page. They must be the same. If they are not, do not use the file.
 
 ```powershell
-Get-FileHash .\HyperV-Node-Setup-2.0.1.zip -Algorithm SHA256
+Get-FileHash .\HyperV-Node-Setup-2.1.0.zip -Algorithm SHA256
 ```
 
 2. If you downloaded the zip file: right-click it > Properties > check **Unblock** if Windows shows it > OK. Do this before you unzip, so that no file in the folder is blocked.
@@ -43,16 +43,18 @@ The wizard writes its files next to the script (see the chapter on the files). I
 **A folder on a file share, or on a drive that is not fixed.** The wizard also looks at the place of the folder. A path that starts with two backslashes (`\\server\share\...`) is a file share: its permissions are those of the file server, and its administrators are not the administrators of this server. A drive that Windows does not call a fixed drive (a network drive that was mapped to a letter, a USB stick) is no better, and so is a drive whose type the wizard cannot read. Such a folder counts as open, whatever its permissions say. The WARN of a run reads, for a share:
 
 ```
-WARN  The folder of the wizard (\\fs01\tools\HyperV-Node-Setup) is on a file share. The wizard changes a server only when it is started from a folder on the server's own disk, so phase 1, phase 2 and "Prepare the test VM for a move" do not start from it. Copy the folder from the zip again to C:\Program Files\HyperV-Node-Setup and start the wizard there. Take a saved file along only after you have read it.
+WARN  The folder of the wizard (\\fs01\tools\HyperV-Node-Setup) is on a file share. The wizard changes a server only when it is started from a folder on the server's own disk, so phase 1, phase 2, phase 5 and "Prepare the test VM for a move" do not start from it. Copy the folder from the zip again to C:\Program Files\HyperV-Node-Setup and start the wizard there. Take a saved file along only after you have read it.
 ```
 
 For a drive of another type the place says "is on a drive of the type Removable, not on a fixed drive of this server", and for a drive that cannot be read "is on a drive whose type could not be read".
 
-A folder like that is refused for everything that changes something: phase 1, phase 2 and "Prepare the test VM for a move" do not start from it. They stop with a FAIL and exit code 1, before the permissions are read, and nothing is changed. The FAIL names the folder and the place and says that the wizard changes a server only when it is started from a folder on the server's own disk:
+A folder like that is refused for everything that changes something: phase 1, phase 2, phase 5 and "Prepare the test VM for a move" do not start from it. They stop with a FAIL and exit code 1, before the permissions are read, and nothing is changed. The FAIL names the folder and the place and says that the wizard changes a server only when it is started from a folder on the server's own disk:
 
 ```
 FAIL  Phase 2 is not started: the folder of the wizard (\\fs01\tools\HyperV-Node-Setup) is on a file share, and the wizard changes a server only when it is started from a folder on the server's own disk. Copy the folder from the zip again to C:\Program Files\HyperV-Node-Setup and start the wizard there; take a saved file along only after you have read it. Nothing was changed.
 ```
+
+For a folder that other accounts can change, the FAIL says that other accounts can change it, and why that matters. For phase 5 it reads: "Phase 5 is not started: accounts other than the administrators group, the system and the account that runs the wizard can change the folder of the wizard (<folder>), and what is saved there steers the next run. Copy the folder from the zip again to C:\Program Files\HyperV-Node-Setup and start the wizard there; take a saved file along only after you have read it. Nothing was changed."
 
 Phase 3, phase 4 and the check of readiness go on with the WARN only.
 

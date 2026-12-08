@@ -35,5 +35,23 @@
     "section": "VMS ON THIS HOST (HV-NODE-01)",
     "title": "The test VM on this server",
     "note": "The test VM that phase 1 built."
+  },
+  {
+    "run": "run11.txt",
+    "section": "VMS THAT CAN MOVE",
+    "title": "The VMs of the cluster in run 11",
+    "note": "From run 11 the cluster holds these VMs. APP-DB02 is off and has no cluster role. Every VM keeps its Windows name on its card."
+  },
+  {
+    "run": "run11.txt",
+    "section": "CANNOT MOVE AS THEY ARE",
+    "title": "A VM that never moves",
+    "note": "A VM of Azure Local itself is known by its name and is never moved or stopped by hand."
+  },
+  {
+    "run": "run12.txt",
+    "section": "VMS THAT CAN MOVE",
+    "title": "The VMs on this server in run 12",
+    "note": "The test VM is not listed: it moves only with the proof of the path. The note says where each VM came from."
   }
 ]

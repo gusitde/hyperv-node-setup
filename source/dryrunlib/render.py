@@ -6,7 +6,7 @@ import re
 STATUS = re.compile(r'^(  )(OK|INFO|WARN|FAIL|TODO|ASK|PASS|SKIP)( +)(.*)$')
 TYPED = re.compile(r'^  TYPED (.*)$')
 BAR = re.compile(r'^  \[[' + chr(0x2588) + chr(0x2591) + r']+\]  \d+/\d+ steps')
-ROW = re.compile(r'^(  (?:\d|M)\.\d[a-c]? +.+? +)(OK|DONE|FAIL|SKIP|STOP|LEFT)( +\S+)$')
+ROW = re.compile(r'^(  [\dMCTIOR]\.\d[a-c]? +.+? +)(OK|DONE|FAIL|SKIP|STOP|LEFT)( +\S+)$')
 LABEL = re.compile(r'^(      )(What|Why|Command):(.*)$')
 CLASSES = {'OK': 'ok', 'PASS': 'ok', 'DONE': 'ok', 'INFO': 'info', 'WARN': 'warn', 'ASK': 'ask', 'FAIL': 'fail', 'TODO': 'todo',
            'SKIP': 'dim', 'STOP': 'warn', 'LEFT': 'dim'}

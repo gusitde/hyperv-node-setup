@@ -1,4 +1,4 @@
-# Each of the four phases starts alone and does only its own work: started with -Phase N, and chosen on the first page.
+# Each of the five phases starts alone and does only its own work: started with -Phase N, and chosen on the first page.
 # A host is made for the phase (blank for phase 1, a finished host with a cluster for 2 to 4); the run is read afterwards.
 
 BeforeAll {
@@ -126,5 +126,52 @@ Describe 'Phase 4 alone, from a saved scan' -ForEach @(@{ Page = $false; Via = '
         Get-HVExit (Invoke-PhaseReport -Cfg (New-HVCfg -Extra @{ ClusterName = 'AZL-OLD' })) | Should -Be 0
         @($global:HVCalls | Where-Object { $_ -ne 'Read-Answer' }).Count | Should -Be 0
         Test-FileThere 'HyperV-Node.report.html' | Should -BeTrue
+    }
+}
+
+Describe 'Phase 5 alone, on a finished host with a cluster (the stand-in world of the moves)' {
+    BeforeEach {
+        Initialize-HVMoveTest
+        Install-HVNoRemote
+        $script:Bound = @{ ClusterName = 'AZL-OLD'; SwitchName = 'ExtSwitch' }
+    }
+
+    It 'through -Phase 5 in a session that cannot ask: it reads and reports, moves nothing (exit 0), and notes nothing on the first page' {
+        Set-HVCanAsk $false
+        $code = Get-HVExit (Invoke-HyperVNode -Bound (@{ Phase = 5 } + $script:Bound))
+        $code | Should -Be 0
+        (Get-HVConsoleMatch '^-- Phase 5 - Move VMs ').Count | Should -Be 1
+        $say = '^INFO This session cannot ask: nothing is moved\. Start Setup-HyperVNode\.ps1 at the console of the server and choose phase 5\.$'
+        (Get-HVLineMatch $say).Count | Should -Be 1
+        @(Get-HVChangeCalls).Count | Should -Be 0
+        Get-HVCallCount 'REMOTE' | Should -Be 0
+        Test-Path -LiteralPath $global:HVPhaseStatePath | Should -BeFalse
+        (Get-HVConsoleMatch '^-- First page').Count | Should -Be 0
+    }
+    It 'through -Phase 5 with the answer "Back to the first page": nothing is moved, exit 2, and the note says "stopped by you"' {
+        Set-HVAnswers @('4')
+        $code = Get-HVExit (Invoke-HyperVNode -Bound (@{ Phase = 5 } + $script:Bound))
+        $code | Should -Be 2
+        @(Get-HVChangeCalls).Count | Should -Be 0
+        (Read-PhaseState)['5'].code | Should -Be 2
+        $global:HVAnswers.Count | Should -Be 0
+    }
+    It 'through the first page: choice 5 shows the page of phase 5, "Back" returns to the first page, which shows the result; Exit ends with 2' {
+        Set-HVAnswers @('5', '4', '', '9')
+        $code = Get-HVExit (Invoke-HyperVNode -Bound $script:Bound)
+        $code | Should -Be 2
+        $global:HVAnswers.Count | Should -Be 0
+        (Get-HVConsoleMatch '^-- Phase 5 - Move VMs ').Count | Should -Be 1
+        (Get-HVConsoleMatch '^     5\) Phase 5 - Move VMs +not run yet$').Count | Should -Be 1
+        (Get-HVConsoleMatch '^     5\) Phase 5 - Move VMs +stopped by you \(\d{4}-\d\d-\d\d \d\d:\d\d\)$').Count | Should -Be 1
+        @(Get-HVChangeCalls).Count | Should -Be 0
+        Get-HVCallCount 'REMOTE' | Should -Be 0
+    }
+    It 'Enter on the first page never starts phase 5: with the phases 1 to 4 noted as done, Enter offers 4' {
+        foreach ($n in 1, 2, 3, 4) { Save-PhaseResult -Phase $n -Code 0 }
+        Set-HVAnswers @('9')
+        $null = Invoke-HyperVNode -Bound $script:Bound
+        @($global:HVPrompts)[0] | Should -Be '    choice # [4]'
+        (Get-HVConsoleMatch '^-- Phase 5 - Move VMs ').Count | Should -Be 0
     }
 }

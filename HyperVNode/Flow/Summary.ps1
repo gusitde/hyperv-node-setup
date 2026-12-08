@@ -22,22 +22,25 @@ function Format-StepTime {
     return ('{0:00}:{1:00}' -f [math]::Floor($Seconds / 60), ($Seconds % 60))
 }
 
+# One row of the table. The name of a step may hold a name from outside (phase 5 names the VM in
+# it): it is cleaned before it is cut, so no control character reaches the console.
 function Write-FlowSummaryRow {
     param($Row)
     $colors = @{ OK = 'Green'; DONE = 'Green'; FAIL = 'Red'; SKIP = 'Yellow'; STOP = 'Yellow'; LEFT = 'DarkGray' }
-    $name = "$($Row.Name)"
+    $name = ConvertTo-ShownText "$($Row.Name)"
     if ($name.Length -gt 48) { $name = $name.Substring(0, 45) + '...' }
     $text = '  {0,-5} {1,-48} {2,-6} {3}' -f $Row.Id, $name, $Row.Result, (Format-StepTime $Row.Seconds)
     Write-Host $text -ForegroundColor $colors["$($Row.Result)"]
 }
 
 # The table, the totals and where the log is. DONE: the server was already so. LEFT: not reached.
+# The title may hold a name from outside (a VM's name in phase 5): it is shown cleaned.
 function Write-FlowSummary {
     param([string]$Title, [object[]]$Rows)
     $count = { param($what) @($Rows | Where-Object { $_.Result -eq $what }).Count }
     Write-Host ''
     Write-Host ('  ' + ('=' * 72)) -ForegroundColor DarkCyan
-    Write-Host "  $Title" -ForegroundColor Cyan
+    Write-Host ('  ' + (ConvertTo-ShownText $Title)) -ForegroundColor Cyan
     Write-Host ('  {0,-5} {1,-48} {2,-6} {3}' -f 'Step', 'Name', 'Result', 'Time') -ForegroundColor Cyan
     foreach ($row in @($Rows)) { Write-FlowSummaryRow -Row $row }
     Write-Host ('  ' + ('-' * 72)) -ForegroundColor DarkCyan

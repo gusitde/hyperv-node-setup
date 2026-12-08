@@ -115,21 +115,24 @@ Describe 'Phase 2 refuses a link with a protected account' {
         foreach ($f in $script:Files) { Test-Path -LiteralPath (Join-Path (Get-HVFolder) $f) | Should -BeFalse -Because $f }
         Get-HVCallCount 'Read-Answer' | Should -Be 0
     }
-    It "this host and the cluster's own account: one FAIL line names both, and the advice names both accounts" {
+    It "this host and the cluster's own account: the stop at the cluster's account comes first, this host is not looked up" {
         $global:HVWorld.AD['HV-NODE-01'].AdminCount = 1
         $global:HVWorld.AD['AZL-OLD'].AdminCount = 1
         Invoke-HVLinkRun | Should -Be 1
-        $fail = "FAIL The link with AZL-OLD is not made: HV-NODE-01, AZL-OLD are protected accounts$script:Tail"
+        $fail = "FAIL The link with AZL-OLD is not made: AZL-OLD is a protected account$script:Tail"
         @($global:HVLines | Where-Object { $_ -ceq $fail }).Count | Should -Be 1
-        $global:HVLines[-1] | Should -BeExactly ('INFO Have a domain administrator look at why the account of this host is protected. ' +
-            'Have a domain administrator look at why the account of the cluster AZL-OLD is protected.')
+        @($global:HVLines | Where-Object { $_ -match '^FAIL ' }).Count | Should -Be 1
+        $global:HVLines[-1] | Should -BeExactly 'INFO Have a domain administrator look at why the account of the cluster AZL-OLD is protected.'
+        Should -Invoke Get-DirectoryComputer -Times 0 -Exactly -ParameterFilter { $Name -eq 'HV-NODE-01' }
     }
-    It "the cluster's own account and a node: the advice is the one for a node" {
+    It "the cluster's own account and a node: the stop at the cluster's account comes first, no node is looked up or asked" {
         $global:HVWorld.AD['AZL-OLD'].AdminCount = 1
         $global:HVWorld.AD['AZL-N1'].AdminCount = 1
         Invoke-HVLinkRun | Should -Be 1
-        (Get-HVLineMatch '^FAIL The link with AZL-OLD is not made: AZL-OLD, AZL-N1 are protected accounts of the domain\.').Count | Should -Be 1
-        $global:HVLines[-1] | Should -BeExactly $script:NodeAdvice
+        (Get-HVLineMatch '^FAIL The link with AZL-OLD is not made: AZL-OLD is a protected account of the domain\.').Count | Should -Be 1
+        $global:HVLines[-1] | Should -BeExactly 'INFO Have a domain administrator look at why the account of the cluster AZL-OLD is protected.'
+        Should -Invoke Get-DirectoryComputer -Times 0 -Exactly -ParameterFilter { $Name -match '^AZL-N' }
+        @($global:HVWorld.CimSessions | Where-Object { $_.ComputerName -ne 'azl-old.corp.example' }).Count | Should -Be 0
     }
 }
 

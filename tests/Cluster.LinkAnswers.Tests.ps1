@@ -44,7 +44,7 @@ Describe 'Get-ClusterLink: every node is asked itself' {
             Should -Invoke New-CimSession -Times 1 -Exactly -ParameterFilter { "$ComputerName" -eq $f -and $Authentication -eq 'Kerberos' } -Because $f
             $s = @(Get-HVCimSessions $f)
             $s.Count | Should -Be 1 -Because $f
-            $s[0].Asked | Should -Be @('MSCluster_Cluster') -Because $f
+            $s[0].Asked | Should -Be @('MSCluster_Cluster', 'Win32_ComputerSystem') -Because $f
             $s[0].Removed | Should -BeTrue -Because $f
         }
         Should -Invoke Get-CimInstance -Times 0 -Exactly -ParameterFilter { $ClassName -eq 'MSCluster_Cluster' -and $ComputerName }
@@ -63,7 +63,7 @@ Describe 'Get-ClusterLink: every node is asked itself' {
         Should -Invoke New-CimSession -Times 0 -Exactly -ParameterFilter { "$ComputerName" -like '*.wrong.example' }
         Should -Invoke Test-TcpPort -Times 0 -Exactly -ParameterFilter { "$ComputerName" -like '*.wrong.example' }
         Should -Invoke New-CimSession -Times 1 -Exactly -ParameterFilter { "$ComputerName" -eq 'azl-n1.corp.example' -and $Authentication -eq 'Kerberos' }
-        @(Get-HVCimSessions 'azl-n1.corp.example')[0].Asked | Should -Be @('MSCluster_Cluster')
+        @(Get-HVCimSessions 'azl-n1.corp.example')[0].Asked | Should -Be @('MSCluster_Cluster', 'Win32_ComputerSystem')
     }
     It 'an account without a full name is not asked under the name the cluster gave either: the node is left out' {
         $global:HVWorld.AD['AZL-N1'].Dns = ''

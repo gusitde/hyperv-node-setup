@@ -1,10 +1,11 @@
 # What one node says about the cluster's storage, and how far away a computer is.
 
 # The health of the cluster's storage as one node reports it: virtual disks that are not healthy, and
-# storage jobs (repairs, rebalancing) that still run. Read only.
+# storage jobs (repairs, rebalancing) that still run. Read only. When it cannot be read, known is
+# false and error holds the first line of the error ('' when it was read).
 function Get-ClusterStorageHealth {
     param([string]$Fqdn)
-    $h = [ordered]@{ known = $false; virtualDisks = 0; unhealthy = @(); jobs = 0 }
+    $h = [ordered]@{ known = $false; virtualDisks = 0; unhealthy = @(); jobs = 0; error = '' }
     $space = 'root\Microsoft\Windows\Storage'
     try {
         $disks = @(Get-CimInstance -ComputerName $Fqdn -Namespace $space -ClassName MSFT_VirtualDisk -ErrorAction Stop)
@@ -14,7 +15,12 @@ function Get-ClusterStorageHealth {
         $h.jobs = @($jobs | Where-Object { [int]$_.JobState -lt 7 }).Count
         $h.known = $true
     }
-    catch { $h.known = $false }
+    catch {
+        $h.known = $false
+        $h.error = ("$($_.Exception.Message)" -split "`r?`n")[0].Trim()
+        if ($h.error.Length -gt 300) { $h.error = $h.error.Substring(0, 300) }
+        if (-not $h.error) { $h.error = 'the node gave no reason' }
+    }
     return $h
 }
 

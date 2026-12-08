@@ -17,3 +17,14 @@ For phase 3 the codes mean:
 | 0 | Both sides were read. A node that is down is only a WARN. A transfer test that was declined, left out or failed does not change this. |
 | 1 | A node that is up could not be scanned while others could, or Hyper-V does not run here. Then only the line "Phase 3 is not complete: ..." is printed, not "Phase 3 is complete". |
 | 3 | A step failed: this host or the cluster could not be read at all. |
+
+For phase 5 the codes mean:
+
+| Code | Meaning |
+|------|---------|
+| 0 | Done: every marked VM was moved, or the path was proven. In a session that cannot ask: phase 5 read and reported and found nothing left half done. |
+| 1 | A gate stopped it (this server is a cluster node, the folder is open, Hyper-V is missing, no cluster is named, the link has an error, no usable node, the record cannot be read, the account cannot be delegated for this flow, the path is not proven yet, nothing to mark, the test VM is missing or not one, a row of the readiness list that matters shows FAIL, no node or workload volume to choose from, the VMs cannot be read). Or a VM was not moved because something stops it, or a VM is left on a node without the cluster's care. Also: the proof was not written although no step failed, and "Finish what was left" found the VM or its node unusable (its step was left out). In a session that cannot ask: something was left half done. |
+| 2 | Stopped by you: a no to the cluster commands, to a step, to the live question ("Move running VMs although Microsoft does not support it?") or to the confirmation "not made in Azure", you cancelled the marking, you chose "Back to the first page", or no usable answer came to a choice. |
+| 3 | A step failed for at least one VM after something was changed for it (the end table says at which step and why). The next VMs of the list were not started. Also: a step of the cluster commands failed, or the check of the proof found what stops it (step T.1). |
+
+In flows I and O the exit code of the flow is worked out from the end table: 3 when a step failed for any VM after something was changed for it; else 1 when a VM was not moved because something stops it (a step that failed before anything was changed counts so), or is left on a node without the cluster's care; else 2 when you said no to a VM; else 0.

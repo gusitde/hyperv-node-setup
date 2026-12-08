@@ -8,9 +8,10 @@ For a scheduled task or another script, the wizard can run one thing and end, wi
 | `.\Setup-HyperVNode.ps1 -Phase 4` | Runs phase 4 (report) and ends. |
 | `.\Setup-HyperVNode.ps1 -Phase 1` | Runs phase 1 and ends. |
 | `.\Setup-HyperVNode.ps1 -Phase 2` | Runs phase 2 and ends. |
+| `.\Setup-HyperVNode.ps1 -Phase 5` | Runs phase 5 (move VMs) and ends. In a session that cannot ask it reads and reports, and moves nothing. |
 | `.\Setup-HyperVNode.ps1 -CheckReady` | Prints the readiness list of the test VM and of this host. It changes nothing. |
 
-`-Phase` takes a number from 1 to 4.
+`-Phase` takes a number from 1 to 5.
 
 In every example below, add `-NonInteractive` to the command line of PowerShell. It tells the wizard that nobody can answer: the wizard then never asks. This counts in the console window (powershell.exe, a scheduled task). An editor that starts its own console with `-NonInteractive` can still ask, so the wizard does not take it as a sign that nobody answers. Phases 1 and 2 show their dry run and change nothing, and the transfer test of phase 3 is left out. Without it, a run that has a console could wait at a question. The last line of the log names the exit code ("Exit code 0: done.").
 
@@ -30,9 +31,25 @@ No question is put in such a session, so a scheduled task never waits for an ans
 
 At a console, `-Phase 1` or `-Phase 2` works as the same choice on the first page, and then the wizard ends. If you start the wizard without a switch in a session that cannot ask, it says "This session cannot ask: the first page is left out, and phase 1 shows its dry run."
 
+### Phase 5
+
+Phase 5 moves VMs, so nothing is moved in a session that cannot ask. It reads, says what it found and what is left, and ends. In order:
+
+1. It shows its title, the explanation and the WARN line "Microsoft and live moves", and runs its gates. A gate is a FAIL line and ends the run with exit code 1: this server is a node of a cluster, the folder is open, Hyper-V is missing, no cluster is named ("No cluster is named: phase 2 links this server with the cluster first."; give `ClusterName` in the settings), the link with the cluster has an error, or no node is usable.
+2. It reads the record of the moves. A record that cannot be read is a FAIL and exit code 1. It is never taken for empty and never written over.
+3. When the cluster commands are not on this server, it installs nothing: step C.1 is not asked, and the run ends here with the INFO line of point 5 and exit code 0. Before it, an INFO line says "The cluster commands (the Windows feature RSAT-Clustering-PowerShell) are not on this server."
+4. Otherwise it prints the warnings and the state of the run, and the VMs that were left half done, one line each (a WARN line, or an INFO line when the VM is settled). It writes nothing to the record.
+5. It ends with this INFO line:
+
+```
+INFO  This session cannot ask: nothing is moved. Start Setup-HyperVNode.ps1 at the console of the server and choose phase 5.
+```
+
+The exit code is 0, except when point 4 printed a WARN line for something that was left half done: then it is 1 (a VM that runs on a node without the cluster's care, for example). A scheduled task can read that as a signal. The moves themselves are made at the console, where each one is asked. At a console, `-Phase 5` works as the same choice on the first page, and then the wizard ends.
+
 ### Where the settings come from
 
-A run without the first page takes its settings from the saved answers, or from the file named with `-ConfigFile`. A value on the command line wins over both. It is checked by the same table as a settings file, so both ways take the same values: `-DataTarget D` is taken as D: and `-DriveLetter V:` as V. A value that is refused ends the run: "FAIL  The command line: <Setting>: <why>. Nothing was changed." (exit code 1). Only `-Phase` (1 to 4) and `-MinDiskTB` (1 to 1000) have limits of their own in the launcher. Nothing can be asked, so a setting that is missing is not asked: phase 1 stops with "Missing setting(s)", and phases 3 and 4 use what the settings hold. Phase 3 scans the cluster named in `ClusterName`; without one it scans this node only.
+A run without the first page takes its settings from the saved answers, or from the file named with `-ConfigFile`. A value on the command line wins over both. It is checked by the same table as a settings file, so both ways take the same values: `-DataTarget D` is taken as D: and `-DriveLetter V:` as V. A value that is refused ends the run: "FAIL  The command line: <Setting>: <why>. Nothing was changed." (exit code 1). Only `-Phase` (1 to 5) and `-MinDiskTB` (1 to 1000) have limits of their own in the launcher. Nothing can be asked, so a setting that is missing is not asked: phase 1 stops with "Missing setting(s)", and phases 3 and 4 use what the settings hold. Phase 3 scans the cluster named in `ClusterName`; without one it scans this node only.
 
 For example, a scheduled task can start the scan again each week and make a new report:
 

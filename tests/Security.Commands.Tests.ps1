@@ -1,4 +1,4 @@
-# Security (C5 of 2.0.1): the commands file for a domain administrator. Hostile accounts and names go through
+# Security: the commands file for a domain administrator. Hostile accounts and names go through
 # Get-DelegationCommandLines and Get-DelegationCommands directly, and through phase 2 with an account that Active Directory
 # refuses (world key AdFail). The file must parse without an error and its only commands are Set-ADComputer and
 # Set-ADAccountControl (the syntax tree is walked, nothing is run). ASCII only.
@@ -80,17 +80,20 @@ Describe 'Get-DelegationCommands: the whole file' {
         @(Get-SecCommandNames $file | Sort-Object -Unique) | Should -Be $script:Allowed
         @(Get-SecCommandNames $file).Count | Should -Be 2
     }
-    It 'the file for ordinary names: the lines of 2.0.0 and one new line of advice' {
+    It 'the file for ordinary names: the lines of 2.0.0, the three lines of the run that wrote it, and one new line of advice' {
         $link = [pscustomobject]@{ HostName = 'HV-NODE-01'; Cluster = [pscustomobject]@{ Name = 'AZL-OLD' } }
         $change = [pscustomobject]@{ Account = 'AZL-N1'; Add = @('cifs/HV-NODE-01'); Flag = $true }
         $lines = @(Get-DelegationCommands -Link $link -Changes @($change))
         $lines[0] | Should -Be '# Constrained delegation for Hyper-V live migration between HV-NODE-01 and the cluster AZL-OLD, both ways.'
-        $lines[1] | Should -Match '^# Run in PowerShell with the ActiveDirectory module'
-        $lines[2] | Should -Be '# Read every line first: each one names the computer account it changes and the names it adds.'
-        $lines[3] | Should -Be ''
-        $lines[4] | Should -Be "Set-ADComputer -Identity 'AZL-N1`$' -Add @{ 'msDS-AllowedToDelegateTo' = 'cifs/HV-NODE-01' }"
+        $lines[1] | Should -Match '^# Saved \d{4}-\d\d-\d\d \d\d:\d\d on HV-NODE-01 by phase 2, for the cluster AZL-OLD\.$'
+        $lines[2] | Should -Be '# The nodes that confirmed themselves in that run as nodes of AZL-OLD: none.'
+        $lines[3] | Should -Match '^# These commands hold for that run only: '
+        $lines[4] | Should -Match '^# Run in PowerShell with the ActiveDirectory module'
+        $lines[5] | Should -Be '# Read every line first: each one names the computer account it changes and the names it adds.'
+        $lines[6] | Should -Be ''
+        $lines[7] | Should -Be "Set-ADComputer -Identity 'AZL-N1`$' -Add @{ 'msDS-AllowedToDelegateTo' = 'cifs/HV-NODE-01' }"
         $lines[-2] | Should -Be '# Then, on HV-NODE-01: start Setup-HyperVNode.ps1 and choose phase 2 again.'
-        $lines.Count | Should -Be 9
+        $lines.Count | Should -Be 12
     }
     It 'a control character in a name never reaches a comment line as such' {
         $name = Join-SecText 'AZL' 0x1B '[2J' 0x07 0x9B

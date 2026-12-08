@@ -3,7 +3,7 @@
  HYPER-V NODE SETUP 
 ███▓▓▓▒▒▒░░░
   Dell host to Hyper-V node, linked with Azure Local  
-V 2.0.1
+V 2.1.0
   set up ─ link ─ scan ─ report ─ move
   Every run is logged next to the script  -  Ctrl+C exits at any time
   ──────────────────────────────────────────────────────────────────────
@@ -17,7 +17,7 @@ V 2.0.1
   INFO  Windows Server 2022 Datacenter (build 20348)
   INFO  Storage controller: PERC H740P
   OK    Member of the domain corp.example
-  INFO  This session cannot ask: the first page is left out, and phase 1 shows its dry run. -Phase 1 to 4 names another phase.
+  INFO  This session cannot ask: the first page is left out, and phase 1 shows its dry run. -Phase 1 to 5 names another phase.
 
 -- Phase 1 - Set up this node ------------------------------------------------
   Turns this server into a Hyper-V node with one test VM: the ports, the place for the VMs, the firewall,

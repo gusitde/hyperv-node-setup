@@ -12,11 +12,11 @@ Describe 'Invoke-HyperVNode' {
     BeforeEach {
         Reset-HV
         Install-HVMocks
-        Install-HVMocksExtraFlow
+        Install-HVMocksExtraFlowMove
     }
 
     It 'it starts with the banner and the SERVER section' {
-        Set-HVAnswers @('8')
+        Set-HVAnswers @('9')
         $null = Invoke-HyperVNode -Bound @{}
         (Get-HVConsoleMatch 'HYPER-V NODE SETUP').Count | Should -Be 1
         (Get-HVConsoleMatch '^==== SERVER ').Count | Should -Be 1
@@ -29,7 +29,7 @@ Describe 'Invoke-HyperVNode' {
     }
     It 'with Phase <Number>: only that phase, with its code, and no first page, no question' -ForEach @(
         @{ Number = 1; Name = 'Invoke-PhaseSetup' }, @{ Number = 2; Name = 'Invoke-PhaseLink' }
-        @{ Number = 3; Name = 'Invoke-PhaseScan' }, @{ Number = 4; Name = 'Invoke-PhaseReport' }
+        @{ Number = 3; Name = 'Invoke-PhaseScan' }, @{ Number = 4; Name = 'Invoke-PhaseReport' }, @{ Number = 5; Name = 'Invoke-PhaseMove' }
     ) {
         Set-HVFakeCode $Name 2
         Invoke-HyperVNode -Bound @{ Phase = $Number } | Select-Object -Last 1 | Should -Be 2
@@ -37,7 +37,7 @@ Describe 'Invoke-HyperVNode' {
         (Get-HVConsoleMatch '^-- First page').Count | Should -Be 0
     }
     It 'a session that can ask and names no phase shows the first page' {
-        Set-HVAnswers @('8')
+        Set-HVAnswers @('9')
         Invoke-HyperVNode -Bound @{} | Select-Object -Last 1 | Should -Be 0
         (Get-HVConsoleMatch '^-- First page').Count | Should -Be 1
         @($global:HVPrompts).Count | Should -Be 1
@@ -49,6 +49,13 @@ Describe 'Invoke-HyperVNode' {
         @(Get-HVNonServerCalls) | Should -Be @('Invoke-PhaseSetup')
         (Get-HVLineMatch '^INFO This session cannot ask: the first page is left out, and phase 1 shows its dry run').Count | Should -Be 1
         (Get-HVConsoleMatch '^-- First page').Count | Should -Be 0
+    }
+    It 'the line of a session that cannot ask names the phases that -Phase takes: 1 to 5' {
+        Set-HVCanAsk $false
+        Set-HVFakeCode 'Invoke-PhaseSetup' 1
+        $null = Invoke-HyperVNode -Bound @{}
+        (Get-HVLineMatch '-Phase 1 to 5 names another phase\.$').Count | Should -Be 1
+        (Get-HVLineMatch '-Phase 1 to 4').Count | Should -Be 0
     }
     It 'a failed preflight ends with 1 before anything else: no settings, no phase, no first page' {
         Mock Test-IsAdmin { $false }

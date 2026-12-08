@@ -1,8 +1,8 @@
-# Phase 1 and the folders on the data volume (2.0.1 after the second review): a folder that is there already and whose owner is
+# Phase 1 and the folders on the data volume: a folder that is there already and whose owner is
 # not an administrator is not used. Step 1.5 (Hyper-V's folders), step 1.7 (V:\ISO) and step 1.8 (the folder of the test VM)
 # fail before anything is put there, name the folder and its owner and say what to do. The owners come from the world (key
-# Owners). Step 1.8 also looks at <Root>\<VM>\Virtual Machines, where New-VM -Path puts the configuration of the VM (after the
-# third review). And the text of step 1.3: the two rules allow their ports from any address in the Domain and Private profiles.
+# Owners). Step 1.8 also looks at <Root>\<VM>\Virtual Machines, where New-VM -Path puts the configuration of the VM.
+# And the text of step 1.3: the two rules allow their ports from any address in the Domain and Private profiles.
 # ASCII only.
 
 BeforeAll {

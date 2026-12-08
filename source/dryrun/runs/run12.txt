@@ -1,0 +1,187 @@
+
+  ░░░▒▒▒▓▓▓███
+ HYPER-V NODE SETUP 
+███▓▓▓▒▒▒░░░
+  Dell host to Hyper-V node, linked with Azure Local  
+V 2.1.0
+  set up ─ link ─ scan ─ report ─ move
+  Every run is logged next to the script  -  Ctrl+C exits at any time
+  ──────────────────────────────────────────────────────────────────────
+
+  This walks you through one phase at a time. Nothing is changed without
+  showing you first and asking.
+
+==== SERVER ==================================================================
+  OK    PowerShell modules present: Storage, NetAdapter, NetTCPIP, DnsClient, NetSecurity, NetConnection, CimCmdlets, ServerManager (PowerShell 5.1.20348.2849)
+  INFO  Dell Inc. PowerEdge R740   Service Tag: ABC1234   Host: HV-NODE-01
+  INFO  Windows Server 2022 Datacenter (build 25398)
+  INFO  Storage controller: PERC H740P
+  OK    Member of the domain corp.example
+
+-- First page ----------------------------------------------------------------
+  INFO  Settings from: saved answers C:\HyperV-Node-Setup\HyperV-Node.answers.json
+
+  What would you like to do?
+
+     1) Phase 1 - Set up this node         done (2026-12-08 09:00)
+     2) Phase 2 - Link with the cluster    done (2026-12-08 09:00)
+     3) Phase 3 - Scan both sides          done (2026-12-08 09:00)
+     4) Phase 4 - Create the report        done (2026-12-08 09:00)
+     5) Phase 5 - Move VMs                 done (2026-12-08 09:00)
+     6) Check the test VM: is it ready to move?
+     7) Prepare the test VM for a move (the ISO leaves it)
+     8) Settings: show them, or have the questions asked again
+     9) Exit
+
+  ASK       choice # [4]
+  TYPED 5
+
+-- Phase 5 - Move VMs --------------------------------------------------------
+  Moves VMs between the cluster and this server while they run, with their disks.
+  Each VM is checked, explained and asked on its own.
+  WARN  Microsoft does not support live migration between Windows Server and Azure Local, in either direction. Onto Azure Local it supports the move of a VM that is shut down; away from Azure Local it names no supported way at all. This wizard moves a running VM with Hyper-V's own commands only after your yes.
+  INFO  The record of the moves: C:\HyperV-Node-Setup\HyperV-Node.moves.json
+  WARN  Azure Local's cloud layer (MOC) runs on this cluster (the service wssdagent is on AZL-N1, AZL-N2, AZL-N3). Microsoft does not support moving an Azure Local VM (one made in Azure) out of its cluster or moving its storage: such a VM can become unmanageable from Azure, and there is no supported way to turn a moved VM back into an Azure Local VM. This server cannot see which VMs were made in Azure. VMs of AKS on this cluster may not be known by their name: check each VM before you mark it.
+
+==== STATE ===================================================================
+  INFO  The path is proven with AZL-N1 (AZL-OLD) on 2026-12-08 09:00; the cluster let the test VM go without stopping it, and this server gave it its role back.
+  INFO  The test VM VM01 is on this server.
+  INFO  On this server from the cluster (the record says so): APP-WEB01, APP-DB02
+
+  What would you like to do?
+
+     1) Prove the path: move the test VM to a cluster node and back
+     2) Move VMs from the cluster to this server
+     3) Move VMs from this server to the cluster
+     4) Back to the first page
+
+  ASK       choice #
+  TYPED 3
+
+-- Move VMs from this server to the cluster ----------------------------------
+  INFO  The test VM VM01 is not listed: it moves with 'Prove the path'.
+
+==== VMS THAT CAN MOVE =======================================================
+
+VM        On         State   Disks Memory GB Switch    Cluster role Note
+--        --         -----   ----- --------- ------    ------------ ----
+APP-DB02  HV-NODE-01 Off     30 GB 8.1       ExtSwitch no           came from AZL-N2, C:\ClusterStorage\Volume1\APP-DB02
+APP-WEB01 HV-NODE-01 Running 96 GB 16.1      ExtSwitch no           came from AZL-N1, C:\ClusterStorage\Volume1\APP-WEB01
+  INFO  A VM that arrives on this cluster is a plain Hyper-V VM for Azure: Azure does not show it.
+
+  Move VMs from this server to the cluster. Mark the VMs to move. They move one at a time, in the order of the list; each is checked and asked again on its own.
+  [ ] 1  APP-DB02                     HV-NODE-01   Off          30 GB   ExtSwitch
+  [ ] 2  APP-WEB01                    HV-NODE-01   Running      96 GB   ExtSwitch
+  Press a line's key to mark or unmark it (at most 2), Enter to take the marked lines, Esc to cancel.
+  [ ] 1  APP-DB02                     HV-NODE-01   Off          30 GB   ExtSwitch
+  [x] 2  APP-WEB01                    HV-NODE-01   Running      96 GB   ExtSwitch
+  Press a line's key to mark or unmark it (at most 2), Enter to take the marked lines, Esc to cancel.
+
+  Which node of the cluster?
+
+     1) AZL-N1 (azl-n1.corp.example)
+     2) AZL-N2 (azl-n2.corp.example)
+     3) AZL-N3 (azl-n3.corp.example)
+
+  ASK       choice #
+  TYPED 1
+
+  Which volume of the cluster?
+
+     1) C:\ClusterStorage\Volume1   2.54 TB free of 8.79 TB
+     2) C:\ClusterStorage\Volume2   2.93 TB free of 3.91 TB
+
+  ASK       choice #
+  TYPED 1
+
+  Move running VMs although Microsoft does not support it?
+  Microsoft does not support live migration between Windows Server and Azure Local, in either direction.
+  Onto Azure Local it supports the move of a VM that is shut down; away from Azure Local it names no supported way at all.
+  A no leaves every running VM of this run where it is; a VM that is off is moved as it is.
+  ASK     > [y/N]
+  TYPED y
+
+  STEP 1/4  O.1  Check
+  [░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░]  0/4 steps
+      What: reads APP-WEB01 again by its id, the destination as it is now, the processors of both sides and the folder there, and asks Hyper-V whether the move can be made (Compare-VM, the dry run of a move). It changes nothing.
+      Why:  everything that stops the move is found here, before anything is changed.
+  INFO  APP-WEB01 moves from this server to AZL-N1, into the folder C:\ClusterStorage\Volume1\APP-WEB01
+  INFO  its disks hold 96 GB now, in 1 disk(s)
+  INFO  it is running, and it keeps running during the move
+  INFO  its automatic start action when its server starts: StartIfRunning
+  INFO  card 'Network Adapter' (00155D100002): on the switch 'ExtSwitch' now; it goes on the switch of that name on AZL-N1; untagged
+  INFO  room on C:\ClusterStorage\Volume1: 2.54 TB free on the volume
+  INFO  APP-WEB01 answers a ping at 10.20.30.12 now: step Verify asks it again after the move.
+  OK    checked: nothing stops the move
+
+  STEP 2/4  O.2  Move  [MOVES A VM]  [PLACES A VM ON THE NODE AZL-N1]
+  [████████░░░░░░░░░░░░░░░░░░░░░░]  1/4 steps
+      What: moves APP-WEB01 with its disks (96 GB) from this server to the node AZL-N1, into C:\ClusterStorage\Volume1\APP-WEB01.
+            It keeps running.
+            card 'Network Adapter': on the switch 'ExtSwitch' on AZL-N1
+            Hyper-V removes the VM's own files on this server when the move is done.
+      Why:  this is the move itself.
+      Command: $vm = Get-VM -Id '9b45fb77-3ce8-3401-0c66-c152979951db'; $r = Compare-VM -VM $vm -DestinationHost 'azl-n1.corp.example' -IncludeStorage -DestinationStoragePath 'C:\ClusterStorage\Volume1\APP-WEB01'; Move-VM -CompatibilityReport $r
+
+  Move APP-WEB01 to AZL-N1 now?
+  ASK     > [y/N]
+  TYPED y
+  INFO  The move of APP-WEB01 to AZL-N1 starts now (96 GB on disk). Hyper-V shows the progress in its own bar. Leave this window open until the move has ended.
+  INFO  If this window closes during a move, Hyper-V may finish or stop it. The next start of phase 5 shows where the VM is and offers what is left.
+  OK    checked: APP-WEB01 is on AZL-N1, running as before, and on no other server that was asked
+
+  STEP 3/4  O.3  Under the cluster's care  [CHANGES THE CLUSTER]
+  [███████████████░░░░░░░░░░░░░░░]  2/4 steps
+      What: puts APP-WEB01 under the care of the cluster AZL-OLD: the cluster makes a role for it, named 'APP-WEB01' as before, restarts it when a node fails and may move it between its nodes.
+      Why:  a VM on a node that the cluster does not care for stops with its node.
+      Command: Add-ClusterVirtualMachineRole -Cluster 'azl-old.corp.example' -VMId '9b45fb77-3ce8-3401-0c66-c152979951db' -Name 'APP-WEB01'
+
+  Put APP-WEB01 under the cluster's care?
+  ASK     > [y/N]
+  TYPED y
+  INFO  The wizard does not set again: priority Medium (2000), preferred owners none, anti-affinity classes none, failover threshold and period 1 in 6 hours, failback Prevent. The cluster's administrator sets them in Failover Cluster Manager.
+  OK    checked: the cluster cares for APP-WEB01 now: its role 'APP-WEB01' is Online, the VM is Running
+
+  STEP 4/4  O.4  Verify
+  [██████████████████████░░░░░░░░]  3/4 steps
+      What: reads where APP-WEB01 is now (this server and every usable node), its MAC addresses, whether it answers a ping where it did before the move, and the folder it left. It changes nothing.
+      Why:  a move is done when its result is read back, not when the command ended.
+  INFO  the folder V:\Hyper-V\APP-WEB01 on this server is gone
+  OK    checked: APP-WEB01 is on AZL-N1 and on no other server that was asked, with its MAC addresses; it answers a ping at 10.20.30.12
+
+  ========================================================================
+  Move APP-WEB01 to the cluster
+  Step  Name                                             Result Time
+  O.1   Check                                            OK     00:00
+  O.2   Move                                             OK     00:00
+  O.3   Under the cluster's care                         OK     00:00
+  O.4   Verify                                           OK     00:00
+  ------------------------------------------------------------------------
+  totals: 4 done, 0 failed, 0 not done
+
+==== THE VMS OF THIS RUN =====================================================
+
+VM        Result Time  Now on
+--        ------ ----  ------
+APP-WEB01 moved  00:00 AZL-N1
+
+  ASK     Enter = back to the first page
+  TYPED <Enter>
+
+-- First page ----------------------------------------------------------------
+  INFO  Settings from: saved answers C:\HyperV-Node-Setup\HyperV-Node.answers.json
+
+  What would you like to do?
+
+     1) Phase 1 - Set up this node         done (2026-12-08 09:00)
+     2) Phase 2 - Link with the cluster    done (2026-12-08 09:00)
+     3) Phase 3 - Scan both sides          done (2026-12-08 09:00)
+     4) Phase 4 - Create the report        done (2026-12-08 09:00)
+     5) Phase 5 - Move VMs                 done (2026-12-08 09:00)
+     6) Check the test VM: is it ready to move?
+     7) Prepare the test VM for a move (the ISO leaves it)
+     8) Settings: show them, or have the questions asked again
+     9) Exit
+
+  ASK       choice # [4]
+  TYPED 9

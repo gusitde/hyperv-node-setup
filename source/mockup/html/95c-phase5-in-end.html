@@ -1,0 +1,87 @@
+  <section class="card screens" id="mvinend" aria-label="The second VM and the table at the end">
+      <h3>Move VMs from the cluster to this server: the second VM, and the table at the end</h3>
+      <p class="note">The same run as the screen before. The marked VMs move one at a time, in the order of the list. APP-DB02 is off and has no cluster {{+}}
+  role: its move needs no step out of the cluster's care and no second check, so the table says DONE for I.2 and I.3, and the VM is moved as it is. The {{+}}
+  path was proven with AZL-N1, not with AZL-N2, where this VM is: the check says so. Its network is not checked after the move, because an off VM answers {{+}}
+  no ping.</p>
+      <div class="term"><div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="title">The second marked {{+}}
+  VM, APP-DB02: off, without a cluster role; the table of each VM and the table at the end (run 11)</span></div>
+<pre><span class="t-hi">  APP-DB02 was NOT made in Azure: move it?</span>
+<span class="t-dim">  Microsoft lists as unsupported for Azure Local VMs (VMs made in Azure): 'Live migrate a VM from one cluster to another' and 'Storage {{+}}
+  live migration on a VM'.</span>
+<span class="t-dim">  Microsoft: 'Performing these operations can lead to Azure Local VMs becoming unmanageable from the Azure portal.'</span>
+<span class="t-dim">  Microsoft: 'Currently, conversion of an Azure Arc-enabled server or an unmanaged VM to an Azure Local VM isn't supported.' A VM made {{+}}
+  in Azure that is moved here cannot be made an Azure Local VM again.</span>
+<span class="t-dim">  This server cannot see which VMs were made in Azure. Type yes only when you know that APP-DB02 was not.</span>
+  Type yes (in English; YES, Yes or yes) to do it (anything else: not done): yes
+
+<span class="t-hi">  STEP 1/3  I.1  Check</span>
+  <span class="t-sec">[</span><span class="t-dim">&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;{{+}}
+  &#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;</span><span class="t-sec">]</span>{{+}}
+  <span class="t-dim">  0/3 steps</span>
+      What: reads APP-DB02 again by its id, its cluster role, the destination as it is now, the processors of both sides and the folder there, and asks {{+}}
+  Hyper-V whether the move can be made (Compare-VM, the dry run of a move). It changes nothing.
+      Why:  everything that stops the move is found here, before anything is changed.
+<span class="t-info">  INFO  APP-DB02 moves from AZL-N2 to this server, into the folder V:\Hyper-V\APP-DB02</span>
+<span class="t-info">  INFO  its disks hold 30 GB now, in 1 disk(s)</span>
+<span class="t-info">  INFO  it is off, and it is moved as it is</span>
+<span class="t-info">  INFO  its automatic start action when its server starts: StartIfRunning</span>
+<span class="t-info">  INFO  card 'Network Adapter' (00155D100004): on the switch 'ExtSwitch' now; it goes on the switch of that name on this server; {{+}}
+  untagged</span>
+<span class="t-info">  INFO  Once APP-DB02 is shut down and started again on this server, it may take processor features the cluster's nodes lack. A move {{+}}
+  back while it runs is then refused, and it can go back only shut down.</span>
+<span class="t-warn">  WARN  AZL-N2 has not carried the test VM: the path through it is not proven</span>
+<span class="t-info">  INFO  APP-DB02 does not answer a ping now, or reports no address: its network is not checked after the move.</span>
+<span class="t-ok">  OK    checked: nothing stops the move</span>
+
+<span class="t-hi">  STEP 2/3  I.4  Move</span>  <span class="t-warn">[MOVES A VM]</span>
+  <span class="t-sec">[</span><span class="t-sec">&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;</span><span class="t-dim">&#9617;{{+}}
+  &#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;</span>{{+}}
+  <span class="t-sec">]</span><span class="t-dim">  1/3 steps</span>
+      What: moves APP-DB02 with its disks (30 GB) from AZL-N2 to this server, into V:\Hyper-V\APP-DB02.
+            It is off and is moved as it is.
+            card 'Network Adapter': on the switch 'ExtSwitch' here
+            Hyper-V removes the VM's own files on the cluster volume when the move is done; a parent disk that is not the VM's own is copied and stays there.
+      Why:  this is the move itself.
+<span class="t-sec">      Command: $vm = Get-VM -Id 'ff41b756-5bfd-db76-b101-bed80c6b51fc' -ComputerName 'azl-n2.corp.example'; $r = Compare-VM -VM $vm {{+}}
+  -DestinationHost 'hv-node-01.corp.example' -IncludeStorage -DestinationStoragePath 'V:\Hyper-V\APP-DB02'; Move-VM -CompatibilityReport $r</span>
+
+<span class="t-hi">  Move APP-DB02 now?</span>
+  &gt; [y/N]: y
+<span class="t-info">  INFO  The move of APP-DB02 to this server starts now (30 GB on disk). Hyper-V shows the progress in its own bar. Leave this window {{+}}
+  open until the move has ended.</span>
+<span class="t-info">  INFO  If this window closes during a move, Hyper-V may finish or stop it. The next start of phase 5 shows where the VM is and {{+}}
+  offers what is left.</span>
+<span class="t-ok">  OK    checked: APP-DB02 is on this server, off as before, and on no other server that was asked</span>
+
+<span class="t-hi">  STEP 3/3  I.5  Verify</span>
+  <span class="t-sec">[</span><span class="t-sec">&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;{{+}}
+  &#9608;&#9608;&#9608;&#9608;&#9608;</span><span class="t-dim">&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;</span>{{+}}
+  <span class="t-sec">]</span><span class="t-dim">  2/3 steps</span>
+      What: reads where APP-DB02 is now (this server and every usable node), its MAC addresses, whether it answers a ping where it did before the move, {{+}}
+  and the folder it left. It changes nothing.
+      Why:  a move is done when its result is read back, not when the command ended.
+<span class="t-info">  INFO  the folder C:\ClusterStorage\Volume1\APP-DB02 on AZL-N2 is gone</span>
+<span class="t-warn">  WARN  APP-DB02 did not answer a ping before the move: its network was not checked</span>
+<span class="t-ok">  OK    checked: APP-DB02 is on this server and on no other server that was asked, with its MAC addresses; its network was not checked</span>
+
+<span class="t-sec">  ========================================================================</span>
+<span class="t-sec">  Move APP-DB02 to this server</span>
+<span class="t-sec">  Step  Name                                             Result Time</span>
+<span class="t-ok">  I.1   Check                                            OK     00:00</span>
+<span class="t-ok">  I.2   Out of the cluster's care                        DONE   -</span>
+<span class="t-ok">  I.3   Check again                                      DONE   -</span>
+<span class="t-ok">  I.4   Move                                             OK     00:00</span>
+<span class="t-ok">  I.5   Verify                                           OK     00:00</span>
+<span class="t-sec">  ------------------------------------------------------------------------</span>
+  totals: 5 done, 0 failed, 0 not done
+
+<span class="t-sec">==== THE VMS OF THIS RUN =====================================================</span>
+
+VM        Result Time  Now on
+<span class="t-sec">--        ------ ----  ------</span>
+APP-WEB01 moved  00:00 this server
+APP-DB02  moved  00:00 this server
+
+  Enter = back to the first page: </pre></div>
+  </section>

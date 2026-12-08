@@ -5,10 +5,14 @@
   <ol class="how">
     <li><b>What, Why, Command.</b> The wizard says what the step does, why it is needed, and which Windows command it uses.</li>
     <li><b>The question.</b> A yellow ASK line is a question. The mark <span class="typed"><span class="typed-lab">you typed</span> <b>y</b></span>
-    shows the answer. Here every step is answered yes. The one exception is the transfer test in the last run.</li>
+    shows the answer. Here every step is answered yes. The one exception is the transfer test in run 9.</li>
     <li><b>The work and the check.</b> A green OK line says the step was done. The next line starts with checked: the wizard read the server
     again and found the result there.</li>
   </ol>
+  <p>Phase 5 has steps with other letters: C.1 installs the cluster commands, T.1 to T.7 prove the path with the test VM,
+  I.1 to I.5 move a VM from the cluster to this server, O.1 to O.4 move one to the cluster, and R.1 puts a VM back under the
+  cluster's care. A word in square brackets at the head of a step, such as MOVES A VM, says what the step changes. A question
+  that asks for the typed word yes is shown with that word as typed.</p>
   <p>The result of a step:</p>
   <ul class="legend">
     <li><span class="chip chip-ok">OK</span> done, then read back and checked</li>
@@ -21,6 +25,8 @@
     <span class="s-ok">OK</span>, <span class="s-info">INFO</span>, <span class="s-todo">TODO</span>, <span class="s-ask">ASK</span>,
     <span class="s-warn">WARN</span> and <span class="s-fail">FAIL</span>.</p>
   <p class="small">Some values are fixed so that the page is the same every time it is built. The folder of the files is shown as
-  C:\HyperV-Node-Setup, every step took 00:00, and the version of PowerShell is a stand-in value. The sizes, speeds and names belong to the stand-in
-  server. A list with [ ] boxes is shown twice: first with nothing marked, then with the marks.</p>
+  C:\HyperV-Node-Setup (on a real server use C:\Program Files\HyperV-Node-Setup, as the guide says), every step took 00:00, and the
+  version of PowerShell is a stand-in value. The sizes, speeds and names belong to the stand-in
+  server. A list with [ ] boxes is shown again after every mark: first with nothing marked, then with each mark that was set.
+  The keys that were pressed are not printed by the wizard, so you see them only as the marks.</p>
 </section>

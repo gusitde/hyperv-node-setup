@@ -1,4 +1,4 @@
-# A folder of the wizard that others than administrators can change (2.0.1 after the second review). Phase 1, phase 2 and
+# A folder of the wizard that others than administrators can change. Phase 1, phase 2 and
 # "Prepare the test VM for a move" do not start from it: exit code 1, the FAIL line, no change, no question. The same runs
 # without a finding go on and change the server, so the refusal is the folder's. Phase 3, phase 4 and -CheckReady go on with
 # the WARN only. The findings come from the world (key OpenWriters). ASCII only.

@@ -1,7 +1,7 @@
 # The first page: the phases with the result of their last run, and what else the wizard does.
 # The operator chooses by number. Nothing is chosen with switches.
 
-# The entries of the list, in order: the four phases, the two things for the test VM, the settings
+# The entries of the list, in order: the five phases, the two things for the test VM, the settings
 # and the way out. Each has its Text and either the Phase it runs or the Action it stands for.
 function Get-FirstPageEntries {
     param([hashtable]$State)

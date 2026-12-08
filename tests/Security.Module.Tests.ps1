@@ -1,4 +1,4 @@
-# Security (C9 of 2.0.1): the module loads only the parts that Parts.psd1 names. Every test works on a COPY of the module folder in a
+# Security: the module loads only the parts that Parts.psd1 names. Every test works on a COPY of the module folder in a
 # temp folder, never on the project. A copy that is complete loads; a copy with a part missing, a script added (in a new sub folder, next to
 # a part, anywhere), or without the list does not load, says why, and the added script did NOT run. ASCII only.
 

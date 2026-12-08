@@ -1,0 +1,171 @@
+# The check of one move in phase 5 (steps I.1, O.1, T.1, and the plan back of T.6): the VM read
+# again by its id, the destination read now, the plan, every blocker and Hyper-V's own check. It
+# only reads. What it finds is kept in the context of the VM's flow ($Ctx): Vm, Row, Target, Plan,
+# Group and Blocked (the reasons that stop the move, as sentences).
+
+# The processor of one side, read once per run ($Node $null: this server), with the name of its
+# computer in Name.
+function Get-MoveRunCpu {
+    param($Run, $Node)
+    $key = ''
+    $name = 'this server'
+    if ($Node) { $key = "$($Node.Fqdn)"; $name = "$($Node.Name)" }
+    if (-not $Run.Cpu.ContainsKey($key)) {
+        $cpu = Get-MoveProcessor -Fqdn $key
+        $cpu.Name = $name
+        $Run.Cpu[$key] = $cpu
+    }
+    return $Run.Cpu[$key]
+}
+
+# The time when repairing Hyper-V's report changed a running VM on this cluster, or ''.
+function Get-MoveNoRepair {
+    param($Run)
+    $repair = $Run.Record.Repair
+    if ($repair -and [string]::Equals("$($repair.cluster)", "$($Run.Cluster)", [System.StringComparison]::OrdinalIgnoreCase)) { return "$($repair.at)" }
+    return ''
+}
+
+# The VM of a move from the cluster, read again by its id: on its node, else on the other usable
+# nodes (the cluster may have moved it). Sets Ctx.Vm and Ctx.Node. Returns '' or the reason why it
+# cannot be moved from here.
+function Find-MoveSourceVM {
+    param($Ctx)
+    $vm = Get-MoveVM -Id $Ctx.Id -Fqdn "$($Ctx.Node.Fqdn)"
+    if ($vm) { $Ctx.Vm = $vm; return '' }
+    $where = Find-MoveVM -Id $Ctx.Id -Nodes $Ctx.Run.Nodes
+    $on = @($where.Nodes)
+    if ($on.Count -eq 1 -and -not $where.Here -and @($where.Unread).Count -eq 0) {
+        $Ctx.Node = @($Ctx.Run.Nodes | Where-Object { "$($_.Name)" -eq $on[0] })[0]
+        $Ctx.Vm = Get-MoveVM -Id $Ctx.Id -Fqdn "$($Ctx.Node.Fqdn)"
+        if ($Ctx.Vm) { return '' }
+    }
+    $asked = ''
+    if (@($where.Unread).Count -gt 0) { $asked = "; not asked: $(@($where.Unread) -join ', ')" }
+    $places = Get-MovePlacesText -Places (Get-MovePlaces -Where $where)
+    return "it is not on $($Ctx.Node.Name) any more, and it is not on exactly one usable node: it is $places$asked"
+}
+
+# This server as the destination of a move from the cluster: read now, with the switches the
+# record says the cards were on here ($Before: the entry of its last way to the cluster, or the trip
+# of the test VM), and the settings' switch for a card whose switch this server lacks.
+function Get-MoveInTarget {
+    param($Ctx, $Before)
+    $t = Get-HostMoveTarget -Cfg $Ctx.Run.Cfg
+    $t.Wishes = Get-MoveWishes -Origin $Before
+    $t.NoRepair = Get-MoveNoRepair -Run $Ctx.Run
+    foreach ($card in @($Ctx.Row.cards | Where-Object { $_ -and "$($_.Switch)" })) {
+        $name = "$($card.Switch)"
+        if ($t.Switch -and @($t.Switches) -notcontains $name) { $t.Chosen[$name] = $t.Switch }
+    }
+    return $t
+}
+
+# A node with the volume of the folder as the destination of a move onto the cluster, read now,
+# with the switches chosen in the place and the switches the record says the cards were on there.
+function Get-MoveOutTarget {
+    param($Ctx, $Volume, $Origin)
+    $t = Get-NodeMoveTarget -Node $Ctx.Node -Volume $Volume -Nodes @($Ctx.Run.Link.Nodes).Count
+    $t.Wishes = Get-MoveWishes -Origin $Origin
+    $t.NoRepair = Get-MoveNoRepair -Run $Ctx.Run
+    foreach ($key in @($Ctx.Place.Switches.Keys)) { $t.Chosen["$key"] = "$($Ctx.Place.Switches[$key])" }
+    return $t
+}
+
+# Whether the folders of the destination may take the files of the VM (Get-MoveFolderTrust): below
+# Hyper-V's folder of the settings on this server, below the volume of the plan on a node. Asked only
+# when the folder would take the files ($State none or empty): one that holds files or could not be
+# looked at stops the move already. The root is kept in the plan (Plan.Root): the move looks at the
+# folder again right before it starts (Assert-MoveFolderNow).
+function Get-MoveCheckTrust {
+    param($Ctx, [string]$FolderFqdn, [string]$State)
+    $root = "$($Ctx.Run.Cfg.Root)"
+    if ($FolderFqdn) { $root = "$($Ctx.Plan.Volume.Path)" }
+    $Ctx.Plan.Root = $root
+    if (@('none', 'empty') -notcontains $State) { return @() }
+    return @(Get-MoveFolderTrust -Fqdn $FolderFqdn -Path "$($Ctx.Plan.Folder)" -Root $root)
+}
+
+# The blockers of a planned move that do not depend on the cluster role: the VM, the processors of
+# both sides, the room, twins, the folder at the destination (its files, and who owns the folders of
+# its path and whether one leads elsewhere), the cards, the live answer, and the node of the move as
+# the cluster shows it now.
+function Get-MoveCheckReasons {
+    param($Ctx, $FromNode, $ToNode, [string]$FolderFqdn)
+    $run = $Ctx.Run
+    $where = Find-MoveVM -Id $Ctx.Id -Nodes $run.Nodes
+    $files = Get-NodeFolderFiles -Fqdn $FolderFqdn -Path "$($Ctx.Plan.Folder)"
+    $trust = @(Get-MoveCheckTrust -Ctx $Ctx -FolderFqdn $FolderFqdn -State $files.State)
+    $cpu = @{ From = (Get-MoveRunCpu -Run $run -Node $FromNode); To = (Get-MoveRunCpu -Run $run -Node $ToNode) }
+    $found = @(Get-MoveBlockers -Row $Ctx.Row -Target $Ctx.Target -Where $where -FolderState $files.State -FolderFiles $files.Files -Cpu $cpu -Live $run.Live `
+            -FolderTrust $trust)
+    $node = $FromNode
+    if ($ToNode) { $node = $ToNode }
+    $now = Get-ClusterNodeNow -Cluster $run.ClusterAddress -Name "$($node.Name)"
+    if ($now) { $found += $now }
+    return $found
+}
+
+# The cluster role of a VM on a node, read now (Ctx.Role, Ctx.Group), and what in it, in the path
+# proof and in the Windows builds stops the move.
+function Get-MoveInRoleReasons {
+    param($Ctx)
+    $run = $Ctx.Run
+    $Ctx.Role = Get-MoveRoleState -Cluster $run.ClusterAddress -Id $Ctx.Id -Vm $Ctx.Vm
+    $Ctx.Group = $Ctx.Role.Group
+    if ($Ctx.Role.State -eq 'unknown') { return @("whether the cluster cares for it could not be read: $($Ctx.Role.Why)") }
+    $found = @(Get-MoveRoleBlockers -Group $Ctx.Group -Row $Ctx.Row)
+    $found += @(Get-MoveCareBlockers -Group $Ctx.Group -Proof $run.Record.Proof -Gap $run.Gap -Id $Ctx.Id)
+    if ($Ctx.Group -and $Ctx.ListRow -and -not $Ctx.ListRow.clustered) {
+        $found += 'it was not clustered when the list was read and has a cluster role now: choose it again'
+    }
+    return $found
+}
+
+# The check of a move from a node to this server. $Before is the entry that says where the VM was on
+# this server before (its folder and switches), or $null. -WithRole reads the cluster role and its
+# blockers (step I.1); without it the VM is taken as having no role (the way back of the test VM).
+function Read-MoveInCheck {
+    param($Ctx, $Before, [switch]$WithRole)
+    $run = $Ctx.Run
+    $Ctx.Blocked = @()
+    $lost = Find-MoveSourceVM -Ctx $Ctx
+    if ($lost) { $Ctx.Blocked = @($lost); return }
+    $Ctx.Row = Get-MoveRow -Vm $Ctx.Vm -Fqdn "$($Ctx.Node.Fqdn)" -Side 'cluster' -Label "$($Ctx.Node.Name)"
+    $Ctx.StateBefore = "$($Ctx.Row.state)"
+    $Ctx.Target = Get-MoveInTarget -Ctx $Ctx -Before $Before
+    $folder = Get-HostMoveFolder -Cfg $run.Cfg -Row $Ctx.Row -Wish "$($Before.fromFolder)"
+    $plan = New-MovePlan -Row $Ctx.Row -Vm $Ctx.Vm -From "$($Ctx.Node.Fqdn)" -FromLabel "$($Ctx.Node.Name)" -To $run.HostFqdn `
+        -ToLabel $Ctx.Target.Label -Folder $folder -Switches $Ctx.Target.Chosen
+    $plan.Have = @($Ctx.Target.Switches); $plan.Wishes = $Ctx.Target.Wishes
+    $Ctx.Plan = $plan
+    $reasons = @(Get-MoveCheckReasons -Ctx $Ctx -FromNode $Ctx.Node -ToNode $null -FolderFqdn '')
+    if ($WithRole) { $reasons += @(Get-MoveInRoleReasons -Ctx $Ctx) }
+    if ($WithRole -and $Ctx.Group) { Test-MovePlan -Plan $plan -Clustered $run.Record.Proof.clustered }
+    else { Test-MovePlan -Plan $plan }
+    $Ctx.Blocked = @(@($reasons) + @($plan.Refused) | Where-Object { $_ })
+}
+
+# The check of a move from this server to a node (Ctx.Node, with the place in Ctx.Place). The
+# folder is the one the VM came from when the record says so and it lies on a workload volume, else
+# a new one on the chosen volume ($Folder: given for the test VM).
+function Read-MoveOutCheck {
+    param($Ctx, [string]$Folder = '')
+    $run = $Ctx.Run
+    $Ctx.Blocked = @()
+    $Ctx.Vm = Get-MoveVM -Id $Ctx.Id -Fqdn ''
+    if (-not $Ctx.Vm) { $Ctx.Blocked = @('it is not on this server any more'); return }
+    $Ctx.Row = Get-MoveRow -Vm $Ctx.Vm -Fqdn '' -Side 'host' -Label $run.HostLabel
+    $Ctx.StateBefore = "$($Ctx.Row.state)"
+    $origin = Get-MoveOrigin -Record $run.Record -Id $Ctx.Id
+    $spot = @{ Folder = $Folder; Volume = $Ctx.Place.Volume }
+    if (-not $Folder) { $spot = Get-MoveFolder -Volume $Ctx.Place.Volume -Volumes $Ctx.Place.All -Row $Ctx.Row -Origin $origin -Fqdn "$($Ctx.Node.Fqdn)" }
+    $Ctx.Target = Get-MoveOutTarget -Ctx $Ctx -Volume $spot.Volume -Origin $origin
+    $plan = New-MovePlan -Row $Ctx.Row -Vm $Ctx.Vm -From '' -FromLabel $run.HostLabel -To "$($Ctx.Node.Fqdn)" -ToLabel "$($Ctx.Node.Name)" `
+        -Folder $spot.Folder -Switches $Ctx.Target.Chosen
+    $plan.Have = @($Ctx.Target.Switches); $plan.Wishes = $Ctx.Target.Wishes; $plan.Volume = $spot.Volume; $plan.ChosenVolume = $Ctx.Place.Volume
+    $Ctx.Plan = $plan
+    $reasons = @(Get-MoveCheckReasons -Ctx $Ctx -FromNode $null -ToNode $Ctx.Node -FolderFqdn "$($Ctx.Node.Fqdn)")
+    Test-MovePlan -Plan $plan
+    $Ctx.Blocked = @(@($reasons) + @($plan.Refused) | Where-Object { $_ })
+}

@@ -2,8 +2,16 @@
 
 A wizard for Windows PowerShell 5.1 that turns a Dell server into a Hyper-V node with one test VM,
 links it with an Azure Local cluster, scans both sides and writes a sizing report: do the VMs of
-the cluster fit on this node, and how long would the move take. The wizard moves no VM.
-This is version 2.0.1.
+the cluster fit on this node, and how long would the move take. Phase 5 then moves the VMs, in
+both directions, one at a time, each one only after your yes.
+This is version 2.1.0; phase 5 is new in it.
+Microsoft does not support live migration between Windows Server and Azure Local: read the guide
+chapter on phase 5 before you choose it.
+
+Nothing of version 2 has run on a real server, domain or cluster yet: every test ran against
+stand-ins on PowerShell 7. The last version that ran on a real server is 1.3.2. Run version 2 in a
+lab first: the guide chapter "The lab run" lists, as numbered checks (L1 to L65), what only real
+machines can show.
 
 It runs on the server itself, as Administrator, in Windows PowerShell 5.1: it refuses to start in PowerShell 7. Nothing is changed without showing you first and
 asking: every change is a step of its own that says what it does, why, and the command behind it,
@@ -19,7 +27,7 @@ Under C:\ every user of the server may add files to a new folder; under Program 
 administrators may. The wizard does not start when a file of `HyperVNode` is missing or a script was
 added to it. When its folder is on a file share or on a drive that is not fixed, or when accounts other
 than the administrators group, the system and the account that runs the wizard can change it, the wizard
-warns, and phase 1, phase 2 and "Prepare the test VM for a move" do not start from that folder.
+warns, and phase 1, phase 2, phase 5 and "Prepare the test VM for a move" do not start from that folder.
 
 | In the zip | What it is |
 |---|---|
@@ -43,11 +51,14 @@ warns, and phase 1, phase 2 and "Prepare the test VM for a move" do not start fr
    2) Phase 2 - Link with the cluster
    3) Phase 3 - Scan both sides
    4) Phase 4 - Create the report
-   5) Check the test VM: is it ready to move?
-   6) Prepare the test VM for a move (the ISO leaves it)
-   7) Settings: show them, or have the questions asked again
-   8) Exit
+   5) Phase 5 - Move VMs
+   6) Check the test VM: is it ready to move?
+   7) Prepare the test VM for a move (the ISO leaves it)
+   8) Settings: show them, or have the questions asked again
+   9) Exit
    ```
+
+   Enter alone never takes phase 5: you type its number.
 
 3. A phase shows a dry run first, then goes through its steps. A phase can be chosen again at any
    time: it reads the server first and does only what is still to do.
@@ -57,7 +68,7 @@ warns, and phase 1, phase 2 and "Prepare the test VM for a move" do not start fr
 Run phase 1 from the iDRAC virtual console or at the server: making the virtual switch moves the
 server's own network for some seconds, and that step is refused over RDP or PowerShell remoting.
 
-## The four phases
+## The five phases
 
 | Phase | What it does | What it changes |
 |---|---|---|
@@ -65,10 +76,56 @@ server's own network for some seconds, and that step is refused over RDP or Powe
 | 2 Link with the cluster | constrained delegation between this host and every cluster node, both ways, one computer account per step, each read back; a record for an exact undo | Active Directory, and this host's Kerberos tickets; never a cluster node |
 | 3 Scan both sides | hardware, every VM with its size and state, storage health, the path between the two sides; a transfer test as a step of its own, only after a yes | nothing (the transfer test writes two test files and deletes them) |
 | 4 Create the report | the sizing report as one HTML page, made from the saved scan | nothing |
+| 5 Move VMs | first the path is proved with the test VM (to a cluster node and back); then VMs move from the cluster to this server and back, running (Hyper-V's `Move-VM` with their disks) or shut down. Each VM is marked in a list, checked, explained and asked on its own. It may take a VM out of the cluster's care (`Remove-ClusterGroup`) and put it back (`Add-ClusterVirtualMachineRole`), each after your yes, with the command shown. A record of the moves is kept in `HyperV-Node.moves.json` | the VMs you mark, on both sides, and the cluster role of each; nothing else on the cluster; never a VM that it knows as one of Azure Local itself |
 
 For a scheduled task there are two switches: `-Phase 3` or `-Phase 4` run one phase without the
 first page (unattended they only read: the transfer test is left out), and `-CheckReady` prints the
-readiness list. Phases 1 and 2 show their dry run only when nobody can answer.
+readiness list. Phases 1 and 2 show their dry run only when nobody can answer. `-Phase 5` in a
+session that cannot ask reads, reports what was left half done and moves nothing.
+
+## Phase 5: move VMs (new in 2.1.0)
+
+- **What Microsoft supports.** Microsoft does not support live migration between Windows Server
+  and Azure Local, in either direction. Onto Azure Local it supports the move of a VM that is shut
+  down; away from Azure Local it names no supported way at all. The page of phase 5 always says so.
+  Each run asks one yes before the first step that moves a running VM; a VM that is off is moved as
+  it is.
+- **VMs made in Azure.** On a cluster that runs Azure Local's cloud layer, this server cannot see
+  which VMs were made in Azure. Each VM that moves to this server is confirmed with the typed word
+  yes, with Microsoft's words about the risk. VMs that the wizard knows as Azure Local's own (by
+  their name, or by their files on Azure Local's own volume) are never moved. Their real names
+  have not been seen on a real cluster yet: check each VM before you mark it.
+- **Prove the path first.** The test VM goes to a cluster node and back; the wizard notes whether
+  the cluster lets a VM go without stopping it. Moves need this proof for the cluster of the link.
+- **The cluster commands.** They come with the Windows feature `RSAT-Clustering-PowerShell`, which
+  phase 5 offers to install first (no cluster service, no restart, this server does not become a
+  node). They run on this server, never in a remote session.
+- **What the cluster loses.** A VM taken out of the cluster's care is not restarted when its node
+  fails and stops when its node restarts for updates. The wizard gives the role its old name when
+  it makes it again, but not its priority, preferred owners, anti-affinity classes, failover
+  threshold and period, or failback setting: the cluster's administrator sets those again.
+- **Nothing is left in silence.** What a failed or cut run left half done is shown at the next
+  start, and a VM that it left on a node without the cluster's care is offered as "Finish what was
+  left". Two cases are not offered again: after your own no at step O.3 you make the role by hand,
+  and while this server's Windows is older than the cluster's and the cluster's care was not
+  proven, the line names the command to run on the node. The record `HyperV-Node.moves.json` (and
+  its `.bak`) belongs with the script: carry both into the folder of a new version. A record that another computer wrote is
+  copied to `HyperV-Node.moves.<computer>.json` before this server writes its own.
+- **Not seen on real machines yet.** Guide chapter "The lab run" lists what only a real server,
+  domain and cluster can show.
+
+## New in 2.1.0
+
+- **Phase 5, Move VMs.** See the section above and the guide chapter on phase 5. The first page
+  gets a fifth phase, and the entries after it move down by one number.
+- **A run without a person** can be `-Phase 5` (1 to 5 now): it reads and reports and moves nothing.
+- **New files:** `HyperV-Node.moves.json` and `HyperV-Node.moves.json.bak`, the record of the moves,
+  and, once, `HyperV-Node.moves.<computer>.json` when the record of another computer was found.
+- **Mended since 2.0.1.** A cluster whose own list of nodes holds its own name is refused, and each
+  node says which computer it is. Phase 2 stops at a cluster account that is a domain controller or
+  a protected account before any node is asked. A commands file for a domain administrator from an
+  earlier run is set aside as `.old` by the next run of phase 2 that reaches the cluster's identity
+  check.
 
 ## New in 2.0.1
 
@@ -79,7 +136,7 @@ After a check of the security and of the production use of 2.0.0:
   a drive that is not fixed, such as a mapped drive or a USB stick). It also warns when accounts other
   than the administrators group, the system and the account that runs the wizard can change the
   folder or a file or folder in it (hidden ones too): an owner of that kind, or permissions that let
-  others write. From such a folder phase 1, phase 2 and "Prepare the test VM for a move" do not start;
+  others write. From such a folder phase 1, phase 2, phase 5 and "Prepare the test VM for a move" do not start;
   phases 3 and 4 and the checks go on. The warning says what to do: copy the folder from the zip again to
   `C:\Program Files\HyperV-Node-Setup` and take a saved file along only after reading it. The wizard
   loads only the files named in `HyperVNode/Parts.psd1` and stops when one is missing or one was
@@ -173,9 +230,9 @@ Check the rule: `pwsh -NoProfile -File ./tools/Test-CodeRules.ps1 ./HyperVNode .
 and `python3 tools/Test-SourceRules.py source tools`.
 Build the pages: `python3 source/build_guide.py`, `python3 source/build_report.py`,
 `python3 source/build_mockup.py`, `python3 source/build_dryrun.py`.
-The dry run page is built from the console text of nine runs on the stand-in server, stored in
-`source/dryrun/runs/`. `tests/Scenario.EndToEnd.Tests.ps1` compares them with what the code prints; with
-`HV_SCENARIO_OUT` set to that folder it writes them again.
+The dry run page is built from the console text of thirteen runs on the stand-in server, stored in
+`source/dryrun/runs/`. `tests/Scenario.EndToEnd.Tests.ps1` and `tests/Scenario.EndToEndMoves.Tests.ps1`
+compare them with what the code prints; with `HV_SCENARIO_OUT` set to that folder they write them again.
 Make the release zip: `python3 tools/build_release.py`. It packs the launcher, the module, the example
 settings file and the pages under one folder, and prints the SHA-256.
 

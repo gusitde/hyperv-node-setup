@@ -116,23 +116,25 @@ function New-ClusterLinkRow {
 }
 
 # One node for the link: its computer account, what the node says itself, the delegation missing on
-# both sides, its ports and facts. Returns @{ Error; Row; Changes }: Changes holds the change to the
-# node's own account, if any. A node that the cluster shows as Up and that answers without naming
-# this cluster is the error of the whole link. A node in any other state that does so is taken as
+# both sides, its ports and facts. Returns @{ Error; Denied; Row; Changes }: Changes holds the change
+# to the node's own account, if any. A node that the cluster shows as Up and that answers without
+# naming this cluster, or as a computer of another name, is the error of the whole link (Denied: the
+# node's own answer refused it). A node in any other state that does so is taken as
 # a node that could not be asked, with its answer as the reason (ConvertTo-NodeNotUpAnswer). For a
 # node that could not be asked there is no change: nothing is written for a node until it has said
 # itself that it belongs to the cluster. The node is asked under the full name of its account in
 # Active Directory ($ad.Dns), never under a name that the cluster gave.
 function Get-ClusterLinkNode {
     param($Node, $Link, $HostAd, $HostSpns, [bool]$Running)
-    $out = @{ Error = ''; Row = $null; Changes = @() }
+    $out = @{ Error = ''; Denied = $false; Row = $null; Changes = @() }
     $account = Get-ClusterNodeAccount -Node $Node -Link $Link
     if ($account.Error) { $out.Error = $account.Error; return $out }
     $ad = $account.Ad
     $fqdn = $account.Fqdn
-    $said = Get-NodeClusterAnswer -Fqdn "$($ad.Dns)" -Cluster $Link.Cluster.Name
+    $said = Get-NodeClusterAnswer -Fqdn "$($ad.Dns)" -Cluster $Link.Cluster.Name -Node $Node.Name
     if ($said.Said -eq 'no' -and $Node.State -eq 'Up') {
         $out.Error = Get-NodeDenialError -Node $Node.Name -Fqdn $fqdn -Cluster $Link.Cluster.Name -Why $said.Why
+        $out.Denied = $true
         return $out
     }
     if ($said.Said -eq 'no') { $said = ConvertTo-NodeNotUpAnswer -Said $said -State $Node.State }
@@ -148,7 +150,8 @@ function Get-ClusterLinkNode {
 
 # Reads every node into the link: the rows, then the changes (this host's account first). A node
 # without a computer account, or one that is Up and says itself that it does not belong to the
-# cluster, ends the reading: the link then carries the error, no row, no change. The names of a node that could
+# cluster, ends the reading: the link then carries the error, no row, no change (and Refused, when
+# the node's own answer refused it). The names of a node that could
 # not be asked do not go onto this host's account, and this host's account is not changed at all
 # while no node has confirmed.
 function Add-ClusterLinkNodes {
@@ -160,7 +163,7 @@ function Add-ClusterLinkNodes {
     $rows = @()
     foreach ($n in $Link.Cluster.Nodes) {
         $read = Get-ClusterLinkNode -Node $n -Link $Link -HostAd $HostAd -HostSpns $hostSpns -Running $Running
-        if ($read.Error) { $Link.Error = $read.Error; return }
+        if ($read.Error) { $Link.Error = $read.Error; $Link.Refused = [bool]$read.Denied; return }
         if (-not $read.Row.Unasked -and $read.Row.ToNodeMissing.Count -gt 0) { $hostAdd += $read.Row.ToNodeMissing; $hostTo += $n.Name }
         $nodeChanges += $read.Changes
         $rows += $read.Row
@@ -174,17 +177,37 @@ function Add-ClusterLinkNodes {
     Set-ClusterLinkLeftOut -Link $Link -HostWaits (-not $Link.HostFlag -and -not $confirmed)
 }
 
+# This host's own computer account into the link: its full name, its setting "any authentication
+# protocol", its flags and adminCount. Returns the account, or $null when it was not found (the link
+# then carries the error).
+function Add-ClusterLinkHost {
+    param($Link)
+    $hostAd = Get-DirectoryComputer -Name $Link.HostName -Domain $Link.Domain -Server $Link.Server
+    if (-not $hostAd.Found) { $Link.Error = $hostAd.Error; return $null }
+    $Link.HostFqdn = $hostAd.Dns
+    if (-not $Link.HostFqdn) { $Link.HostFqdn = ("$env:COMPUTERNAME.$($Link.Domain)").ToLowerInvariant() }
+    $Link.HostFlag = (([int64]$hostAd.Uac -band $script:UacAnyProtocol) -ne 0)
+    $Link.HostUac = [int64]$hostAd.Uac
+    $Link.HostAdminCount = [int]$hostAd.AdminCount
+    return $hostAd
+}
+
 # Everything the link between this host and the cluster needs, read only: the cluster and its nodes,
 # the computer accounts in Active Directory, what the cluster and each node say themselves, the
 # ports, and each node's live-migration settings. The cluster that answered is confirmed before any
 # node is looked up (Confirm-ClusterAnswer): from there on the cluster and its nodes are what the
-# cluster said itself, and this host must not be one of those nodes either.
-# Returns @{ Error; Cluster; HostName; HostFqdn; HostFlag; HostUac; HostAdminCount; ClusterUac; ClusterAdminCount; Domain; Server;
-# Nodes; Changes }.
+# cluster said itself, and this host must not be one of those nodes either. $ForWrite: the reading
+# of phase 2 before its steps. A cluster whose own account is a domain controller or protected then
+# ends the reading right there (Stop, see Get-ClusterLinkStop), before this host or any node is
+# looked up or asked; the stops of phase 2 say so.
+# Returns @{ Error; Refused; Stop; Cluster; HostName; HostFqdn; HostFlag; HostUac; HostAdminCount; ClusterUac; ClusterAdminCount;
+# Domain; Server; Nodes; Changes }. Refused: the error is a refusal of the identity check (the cluster
+# did not confirm itself, or a node that is Up refused it).
 function Get-ClusterLink {
-    param($Cfg, [bool]$Running)
-    $link = @{ Error = ''; Cluster = $null; HostName = "$env:COMPUTERNAME".ToUpperInvariant(); HostFqdn = ''; HostFlag = $false
-        HostUac = [int64]0; HostAdminCount = 0; ClusterUac = [int64]0; ClusterAdminCount = 0; Domain = ''; Server = ''; Nodes = @(); Changes = @() }
+    param($Cfg, [bool]$Running, [bool]$ForWrite = $false)
+    $link = @{ Error = ''; Refused = $false; Stop = ''; Cluster = $null; HostName = "$env:COMPUTERNAME".ToUpperInvariant(); HostFqdn = ''
+        HostFlag = $false; HostUac = [int64]0; HostAdminCount = 0; ClusterUac = [int64]0; ClusterAdminCount = 0; Domain = ''; Server = ''
+        Nodes = @(); Changes = @() }
     $here = Get-ClusterLinkHostDomain
     $link.Domain = $here.Domain
     if ($here.Error) { $link.Error = $here.Error; return $link }
@@ -195,16 +218,12 @@ function Get-ClusterLink {
     if ($obstacle) { $link.Error = $obstacle; return $link }
     $link.Server = Get-WritableDomainController
     $link.Error = Confirm-ClusterAnswer -Link $link -Asked "$($Cfg.ClusterName)"
-    if (-not $link.Error) { $link.Error = Get-ClusterLinkObstacle -Link $link }
-    if ($link.Error) { return $link }
-    $hostAd = Get-DirectoryComputer -Name $link.HostName -Domain $link.Domain -Server $link.Server
-    if (-not $hostAd.Found) { $link.Error = $hostAd.Error; return $link }
-    $link.HostFqdn = $hostAd.Dns
-    if (-not $link.HostFqdn) { $link.HostFqdn = ("$env:COMPUTERNAME.$($link.Domain)").ToLowerInvariant() }
-    $link.HostFlag = (([int64]$hostAd.Uac -band $script:UacAnyProtocol) -ne 0)
-    $link.HostUac = [int64]$hostAd.Uac
-    $link.HostAdminCount = [int]$hostAd.AdminCount
-    Add-ClusterLinkNodes -Link $link -HostAd $hostAd -Running $Running
+    $link.Refused = [bool]$link.Error
+    if (-not $link.Error -and $ForWrite) { $link.Stop = Get-ClusterLinkStop -Link $link }
+    if (-not $link.Error -and -not $link.Stop) { $link.Error = Get-ClusterLinkObstacle -Link $link }
+    if ($link.Error -or $link.Stop) { return $link }
+    $hostAd = Add-ClusterLinkHost -Link $link
+    if ($hostAd) { Add-ClusterLinkNodes -Link $link -HostAd $hostAd -Running $Running }
     return $link
 }
 

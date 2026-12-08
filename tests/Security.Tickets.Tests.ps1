@@ -1,4 +1,4 @@
-# Security (C8 of 2.0.1): Invoke-TicketPurge runs klist.exe by its full path under $env:SystemRoot\System32, not the program of that name
+# Security: Invoke-TicketPurge runs klist.exe by its full path under $env:SystemRoot\System32, not the program of that name
 # that the search path finds first. The real function runs against stand-in programs (shell scripts named klist.exe) in temp folders: the one in
 # the System32 of the stand-in root must run, a decoy on the path and one in the current folder must not. Not run on Windows. ASCII only.
 

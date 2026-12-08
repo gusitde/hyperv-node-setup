@@ -1,5 +1,5 @@
 <section class="process" id="phases" aria-label="The phases">
-  <h2>The first page, and the four phases with their steps</h2>
+  <h2>The first page, and the five phases with their steps</h2>
   <div class="phaseboard">
     <article class="phase" id="pc1">
       <header><span class="n">1</span><h3>Set up this node</h3><span class="badge2 chg">changes this server</span></header>
@@ -65,5 +65,22 @@
       <p class="ends">It can be made again at any time without touching the cluster.</p>
       <p class="start">To start it: choose <kbd>4</kbd> on the first page.</p>
       <a class="go" href="#phase4">Screen and report of phase 4</a>
+    </article>
+    <article class="phase" id="pc5">
+      <header><span class="n">5</span><h3>Move VMs</h3><span class="badge2 chg">moves VMs</span></header>
+      <p class="who">An administrator of this host and of the cluster nodes. Its screens are runs of the wizard on a stand-in server: phase 5 has not run {{+}}
+  on real hardware yet.</p>
+      <ol class="tasks">
+        <li><b>C.1</b><span><b>Cluster commands</b> asked only when they are missing: the Windows feature RSAT-Clustering-PowerShell; no cluster service, {{+}}
+  no restart</span></li>
+        <li><b>T.1-7</b><span><b>Prove the path</b> the test VM goes to a node and back; its cluster role is made and taken away to try the cluster's {{+}}
+  care</span></li>
+        <li><b>I.1-5</b><span><b>From the cluster to this server</b> check, out of the cluster's care, check again, move, verify; one VM at a time</span></li>
+        <li><b>O.1-4</b><span><b>From this server to the cluster</b> check, move, under the cluster's care, verify</span></li>
+        <li><b>R.1</b><span><b>Put a VM back under the cluster's care</b> after a move that did not happen; also what the next start offers first</span></li>
+      </ol>
+      <p class="ends">VMs are marked in a list. Every VM is checked, explained and asked on its own, and read back. Nothing else on the cluster is changed.</p>
+      <p class="start">To start it: choose <kbd>5</kbd> on the first page. Enter never offers it.</p>
+      <a class="go" href="#phase5">Screens of phase 5</a>
     </article>
   </div>

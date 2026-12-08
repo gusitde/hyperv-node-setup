@@ -15,7 +15,7 @@ function Invoke-HyperVNode {
     if ($cfg.CheckReady) { return (Invoke-CheckReady -Cfg $cfg) }
     if ([int]$cfg.Phase -gt 0) { return (Invoke-Phase -Number ([int]$cfg.Phase) -Cfg $cfg) }
     if (Test-CanAsk) { return (Invoke-FirstPage -Cfg $cfg) }
-    Write-Line 'INFO' 'This session cannot ask: the first page is left out, and phase 1 shows its dry run. -Phase 1 to 4 names another phase.'
+    Write-Line 'INFO' 'This session cannot ask: the first page is left out, and phase 1 shows its dry run. -Phase 1 to 5 names another phase.'
     return (Invoke-Phase -Number 1 -Cfg $cfg)
 }
 

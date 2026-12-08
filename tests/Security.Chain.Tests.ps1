@@ -1,4 +1,4 @@
-# Security (C3, C4, C5 of 2.0.1): the whole chain of phase 2 with hostile names. With the real Find-Cluster and the real
+# Security: the whole chain of phase 2 with hostile names. With the real Find-Cluster and the real
 # Get-DirectoryComputer a hostile answer ends the phase before anything is written and no commands file is made. With only the
 # first answer taken as given, the cluster asked itself does not list the hostile name, and the phase ends the same way. With the
 # cluster's answer taken as given (both first gates removed), the commands file that Active Directory's refusal saves still parses

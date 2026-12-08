@@ -46,7 +46,7 @@ Describe 'Scenario: a blank host, phase 1 in two runs' {
         Clear-HVRun
         Complete-HVRestart
         Set-HVOneIp
-        Set-HVAnswers @('1', 'y', 'y', 'y', 'y', 'y', '', '8')
+        Set-HVAnswers @('1', 'y', 'y', 'y', 'y', 'y', '', '9')
         $code = Get-HVExit (Invoke-HyperVNode -Bound @{})
         & $script:Save 'run2.txt'
         $code | Should -Be 0
@@ -62,7 +62,7 @@ Describe 'Scenario: a blank host, phase 1 in two runs' {
 
     It 'run 3: everything is there; phase 1 only verifies; settings shown; check; prepare the VM for the move' {
         Clear-HVRun
-        Set-HVAnswers @('1', '', '7', 'n', '', '5', '', '6', 'y', 'y', '', '8')
+        Set-HVAnswers @('1', '', '8', 'n', '', '6', '', '7', 'y', 'y', '', '9')
         $code = Get-HVExit (Invoke-HyperVNode -Bound @{})
         & $script:Save 'run3.txt'
         $code | Should -Be 0
@@ -123,7 +123,7 @@ Describe 'Scenario: a finished host and a three-node cluster, phases 2 to 4 from
         $W.Nodes['azl-n2.corp.example'].VMs = @((New-HVClusterVm -Name 'BI-RPT01' -Cpu 8 -MemGB 32 -DiskGB 400 -UsedGB 205 `
             -Dynamic $true -MaxGB 64 -AssignedGB 38))
         $W.Nodes['azl-n3.corp.example'].VMs = @((New-HVClusterVm -Name 'FS01' -Cpu 4 -MemGB 16 -DiskGB 2400 -UsedGB 1730 -Snaps 2))
-        Set-HVAnswers @('2', 'AZL-OLD', 'y', 'y', 'y', 'y', 'y', 'y', '', '3', 'n', '', '4', '', '8')
+        Set-HVAnswers @('2', 'AZL-OLD', 'y', 'y', 'y', 'y', 'y', 'y', '', '3', 'n', '', '4', '', '9')
         $code = Get-HVExit (Invoke-HyperVNode -Bound @{ SwitchName = 'ExtSwitch' })
         & $script:Save 'run5.txt'
         $code | Should -Be 0
@@ -149,7 +149,7 @@ Describe 'Scenario: a finished host and a three-node cluster, phases 2 to 4 from
 
     It 'run 6: the wizard is started again: the cluster is remembered, phase 2 finds nothing to change' {
         Clear-HVRun
-        Set-HVAnswers @('2', '', '8')
+        Set-HVAnswers @('2', '', '9')
         $code = Get-HVExit (Invoke-HyperVNode -Bound @{ SwitchName = 'ExtSwitch' })
         & $script:Save 'run6.txt'
         $code | Should -Be 0

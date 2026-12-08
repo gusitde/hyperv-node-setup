@@ -1,11 +1,56 @@
 ## Undo, per phase
 
-The wizard has no undo command. This chapter says how to take each phase back by hand. Do it in this order: phase 2 first (it is the part that changes the domain), then phase 1 from the last step to the first. Phases 3 and 4 change nothing on a server.
+The wizard has no undo command. This chapter says how to take each phase back by hand. Do it in this order: phase 5 first (it moves VMs and the cluster's care of them, and it needs the link of phase 2 to bring them back), then phase 2 (it is the part that changes the domain), then phase 1 from the last step to the first. Phases 3 and 4 change nothing on a server.
 
 ### Prepare the test VM
 
 - M.1 took the ISO out of the DVD drive. To put it back: `Set-VMDvdDrive -VMName VM01 -Path V:\ISO\<file>.iso`. The ISO file is still on the data volume.
 - M.2 made the disk the first boot device. Nothing needs to be undone.
+
+### Phase 5: moved VMs, cluster roles, the record and the cluster commands
+
+Do this part first. A move back needs what phase 2 wrote, so the link must still be in place while VMs come back. A move of phase 5 is not undone by the wizard by itself: you choose the way back, and each VM is asked again.
+
+**A VM that was moved.** The way back is the other flow: "Move VMs from this server to the cluster" for a VM that came here, "Move VMs from the cluster to this server" for one that went to the cluster. Mark the VM (a VM with an entry that is still open is not offered: finish what was left first). The wizard takes it back to the folder and the switches that the record says it had. A VM that the record does not know goes, when it comes here, into a folder named after it under Hyper-V's folder of the settings (V:\Hyper-V by default), and when it goes to the cluster, into a folder named after it on the volume that you choose. Without the wizard, run on this server. For a VM that is on this server, to the cluster:
+
+```powershell
+Get-VM -Id '<id>' | Move-VM -DestinationHost <node>.<domain> -IncludeStorage -DestinationStoragePath 'C:\ClusterStorage\<volume>\<folder>'
+```
+
+For a VM that is on a node, to this server (its cluster role must be removed first, as the wizard does in step I.2):
+
+```powershell
+Get-VM -Id '<id>' -ComputerName <node>.<domain> | Move-VM -DestinationHost <this server>.<domain> -IncludeStorage -DestinationStoragePath '<folder>'
+```
+
+Take the id from the record (`id`), the folder from `fromFolder`. A VM is found by its id, never by its name. A VM that runs is then moved live, which Microsoft does not support between Windows Server and Azure Local: shut it down first when you want to stay as near as you can to what Microsoft names (it names the move of a shut-down VM onto Azure Local only; away from Azure Local it names none). A VM of Azure Local itself is never moved.
+
+**A cluster role that must be made again by hand.** A VM that stands on a node without the cluster's care stops with its node. Make its role again, on this server with the cluster commands, or on the node that runs the VM:
+
+```powershell
+Add-ClusterVirtualMachineRole -Cluster '<cluster>' -VMId '<id>' -Name '<old role name>'
+Add-ClusterVirtualMachineRole -VMId '<id>'
+```
+
+The first line runs on this server, the second on the node. Leave `-Name` out when the record holds no name: the cluster gives a default name. The record holds, for each VM that left the cluster, the facts of its role (`group`: `name`, `priority`, `preferred`, `antiAffinity`, `failoverThreshold`, `failoverPeriod`, `autoFailback`). Read them as data:
+
+```powershell
+(Get-Content .\HyperV-Node.moves.json -Raw | ConvertFrom-Json).moves | Where-Object { $_.vm -eq '<name>' } | Select-Object at, way, result, group
+```
+
+**What the role does not get back.** A new role starts with the cluster's defaults. Neither the wizard nor this undo sets again: the priority, the preferred owners, the anti-affinity classes, the failover threshold and period, and the failback setting. The cluster's administrator sets them in Failover Cluster Manager from the values in the record. The start action of the VM is not changed by a new role either: compare it with `startAction` in the record.
+
+**The record of the moves and its backup.** The record is `HyperV-Node.moves.json`. `HyperV-Node.moves.json.bak` is the record as it was before the last save. `HyperV-Node.moves.<computer>.json` is the copy of a record that another computer wrote, made before this server wrote its own. When the record is broken and phase 5 will not start, put the `.bak` in its place, or move the broken file away. Do not delete the record while a VM is left half done, or while you still need to know where a VM came from: without it the wizard does not know the folder or the switches a VM had, and the proof of the path must be made again. Delete it only when no VM of phase 5 is left on the other side.
+
+**Folders left behind.** A move may leave a folder on the side it came from, for example with a parent disk that is not the VM's own. The INFO lines name them. Remove them by hand. The folder `HVNode-PathTest` on the cluster volume is the one of the path proof; remove its test VM folder when the proof is no longer needed.
+
+**The Windows feature for the cluster commands.** Step C.1 installed `RSAT-Clustering-PowerShell`, with the commands only: no cluster service and no restart. To take it off:
+
+```powershell
+Uninstall-WindowsFeature -Name RSAT-Clustering-PowerShell
+```
+
+Do it last, after the roles that must be made again from this server are made. Read the answer of the command: when it says that a restart is needed, restart.
 
 ### Phase 2: the link with the cluster (Active Directory)
 
@@ -53,7 +98,7 @@ Get-ADComputer -Identity 'AZL-N1$' -Properties msDS-AllowedToDelegateTo, Trusted
 klist.exe -li 0x3e7 purge
 ```
 
-If the record file is not there (it could not be saved, or the wizard shows a WARN about it), use the log of the run: the account steps print the names they add and "written to <account>", and the dry run names every account that changes from "Kerberos only". If a domain administrator made the changes from `HyperV-Node.delegation-commands.txt`, use that file: take each `Set-ADComputer ... -Add` line and run it with `-Remove`, and each `Set-ADAccountControl ... $true` line with `$false`.
+If the record file is not there (it could not be saved, or the wizard shows a WARN about it), use the log of the run: the account steps print the names they add and "written to <account>", and the dry run names every account that changes from "Kerberos only". If a domain administrator made the changes from `HyperV-Node.delegation-commands.txt`, use that file (after the next run of phase 2 it is named `HyperV-Node.delegation-commands.txt.old`, or it is the copy you kept): take each `Set-ADComputer ... -Add` line and run it with `-Remove`, and each `Set-ADAccountControl ... $true` line with `$false`.
 
 An account that was already right when phase 2 ran has no entry in the record and needs no undo. The same holds for a node that was left out: nothing was written for it.
 
@@ -118,7 +163,7 @@ They change nothing on a server. If a WARN said that a transfer test file could 
 
 ### Files left on the server
 
-Delete them by hand when you do not need them. Delete `HyperV-Node.delegation-record.json` only after the undo of phase 2 is done.
+Delete them by hand when you do not need them. Delete `HyperV-Node.delegation-record.json` only after the undo of phase 2 is done, and `HyperV-Node.moves.json` only after the undo of phase 5 is done.
 
-- Next to the script: `HyperV-Node.answers.json`, `HyperV-Node.port-names.json`, `HyperV-Node.phases.json`, `HyperV-Node.delegation-record.json`, `HyperV-Node.delegation-commands.txt`, `HyperV-Node.scan.json`, `HyperV-Node.vms.csv`, `HyperV-Node.report.html` and the logs `HyperV-Node_<time>.log`.
+- Next to the script: `HyperV-Node.answers.json`, `HyperV-Node.port-names.json`, `HyperV-Node.phases.json`, `HyperV-Node.delegation-record.json`, `HyperV-Node.delegation-commands.txt`, `HyperV-Node.delegation-commands.txt.old`, `HyperV-Node.moves.json`, `HyperV-Node.moves.json.bak`, `HyperV-Node.moves.<computer>.json`, `HyperV-Node.scan.json`, `HyperV-Node.vms.csv`, `HyperV-Node.report.html` and the logs `HyperV-Node_<time>.log`.
 - The folders `V:\Hyper-V` and `V:\ISO` on the data volume, when you do not need them.

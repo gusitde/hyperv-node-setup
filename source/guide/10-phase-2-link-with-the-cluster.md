@@ -83,7 +83,7 @@ When Active Directory copies the change to its other domain controllers, a move 
 **The cluster is asked itself, and it must be the cluster that you named.** The first answer comes from the name you gave. It names a cluster and its nodes, and one computer that answers under a name must not decide alone which cluster that is: a computer could name another cluster and some of its real nodes, and those nodes would then truthfully say that they belong to it. So the wizard anchors the cluster in Active Directory and asks it itself, before it looks up or asks any node:
 
 - The cluster that the first answer names must have its own computer account in the domain of this host, with a full name. Without one, phase 2 ends: the wizard links only a cluster that Active Directory knows under its name.
-- The wizard asks the cluster itself, under the full name of that account, over a Windows Remote Management session that demands Kerberos (as it asks a node). Only a node of that cluster holds the key of the account of the cluster, so the answer surely comes from that cluster. It gives its name and the names of its nodes. The name must be the same as in the first answer, and every node name must be a computer name. A session that cannot be made, or a read that fails, ends phase 2: it is never a reason to go on.
+- The wizard asks the cluster itself, under the full name of that account, over a Windows Remote Management session that demands Kerberos (as it asks a node). Only a node of that cluster holds the key of the account of the cluster, so the answer surely comes from that cluster. It gives its name and the names of its nodes. The name must be the same as in the first answer, every node name must be a computer name, and the list must not hold the name of the cluster itself. A session that cannot be made, or a read that fails, ends phase 2: it is never a reason to go on.
 - The name that you gave must be the cluster or one of the nodes that the cluster lists itself.
 - Every node that the first answer named must be in the list that the cluster gave itself. From here on the nodes of the link are the nodes of that list, with the states the cluster gave.
 
@@ -96,7 +96,7 @@ FAIL  The link with AZL-OLD: 'AZL-OLD' was asked, and the cluster DAG01 answered
 
 When the cluster cannot be asked with Kerberos, the line says "The wizard links only a cluster that it has asked itself, with Kerberos: nothing is written." and, when Kerberos itself failed, what to check: that its full name leads to the cluster, that the clocks agree, and that no other account holds the name HTTP/<its full name> (`setspn -Q HTTP/<its full name>`). Have the cluster looked at before you try again.
 
-**Each node must say it belongs to the cluster.** The cluster names its nodes, but one answer of one computer must not decide which accounts get the delegation. So the wizard asks each node itself, over its own Windows Remote Management session (TCP 5985), which cluster it is a node of. That connection demands Kerberos, which proves that the answer comes from the computer that owns the node's account in Active Directory, and a node that cannot be asked that way is left out, as below. It does this for every node, whatever state the cluster shows for it. There are three results:
+**Each node must say it belongs to the cluster.** The cluster names its nodes, but one answer of one computer must not decide which accounts get the delegation. So the wizard asks each node itself, over its own Windows Remote Management session (TCP 5985), which cluster it is a node of, and which computer it is. Its computer name must be the node name that the cluster gave: a network name of the cluster or of one of its roles is answered by a node of another name, and that counts as an answer that does not name this cluster. That connection demands Kerberos, which proves that the answer comes from the computer that owns the node's account in Active Directory, and a node that cannot be asked that way is left out, as below. It does this for every node, whatever state the cluster shows for it. There are three results:
 
 - The node names the same cluster. Everything goes on, and the console prints nothing new.
 - The node answers and does not name this cluster, or it has no failover cluster at all, and the cluster shows it as Up. Then the cluster named a computer that does not belong to it. The link is refused: phase 2 ends with exit code 1 before its dry run, nothing is written, and the line names the computer and what it answered. Have the cluster looked at. Phase 3 does not read that cluster either.
@@ -116,7 +116,7 @@ FAIL  The link with AZL-OLD is not made: AZL-N2 is a domain controller. The wiza
 INFO  If that computer is not a node of this cluster, the cluster named a computer that does not belong to it: have the cluster looked at before anything else.
 ```
 
-When only this host or the cluster itself is the domain controller, the INFO line says instead: "Have a domain administrator look at why the account of this host is marked as a domain controller." or "Have a domain administrator look at why the account of the cluster AZL-OLD is marked as a domain controller."
+When the account of the cluster itself is a domain controller or protected, phase 2 stops right after the cluster was asked itself: before the CLUSTER table, and before the account of this host or of any node is looked up or a node is asked. The FAIL line then names the cluster only. When only this host or the cluster itself is the domain controller, the INFO line says instead: "Have a domain administrator look at why the account of this host is marked as a domain controller." or "Have a domain administrator look at why the account of the cluster AZL-OLD is marked as a domain controller."
 
 **A protected account is refused the same way.** When the computer account of this host, of the cluster itself or of a node has adminCount 1 (Active Directory marks the members of groups like Domain Admins so), phase 2 prints a FAIL line after the CLUSTER table: "The link with AZL-OLD is not made: AZL-N2 is a protected account of the domain." It says that Active Directory marks such an account with adminCount 1, that the wizard sets no delegation to or from it, and that nothing was written. It shows no dry run and ends with exit code 1. When only this host or the cluster itself is protected, the INFO line says: "Have a domain administrator look at why the account of this host is protected." or "Have a domain administrator look at why the account of the cluster AZL-OLD is protected." When a node is among them, it says that the cluster named a computer that does not belong to it, if that computer is no node, and that a domain administrator looks at why the account is protected, if it is one.
 
@@ -136,10 +136,13 @@ If your account may not change the computer account, Active Directory refuses. T
 - that a "referral" means that the domain controller that answered holds no writable copy of the account, if the reason says so
 - where the commands for a domain administrator are saved
 
-The wizard saves them in `HyperV-Node.delegation-commands.txt` next to the script. The file holds only the changes that are still open. Every account that was written before the refusal is not in it. It looks like this:
+The wizard saves them in `HyperV-Node.delegation-commands.txt` next to the script. The file holds only the changes that are still open. Every account that was written before the refusal is not in it. Its top says when it was saved, on which host, for which cluster, and which nodes confirmed themselves in that run. It looks like this:
 
 ```
 # Constrained delegation for Hyper-V live migration between HV-NODE-01 and the cluster AZL-OLD, both ways.
+# Saved 2026-12-08 09:41 on HV-NODE-01 by phase 2, for the cluster AZL-OLD.
+# The nodes that confirmed themselves in that run as nodes of AZL-OLD: AZL-N1, AZL-N2, AZL-N3.
+# These commands hold for that run only: a later run of phase 2 sets this file aside as a file that ends in .old. Never run that one.
 # Run in PowerShell with the ActiveDirectory module (a domain controller has it), as a member of Domain Admins.
 # Read every line first: each one names the computer account it changes and the names it adds.
 
@@ -154,7 +157,9 @@ Set-ADAccountControl -Identity 'HV-NODE-01$' -TrustedToAuthForDelegation $true
 2. On this server start the wizard and choose phase 2 again.
 3. Phase 2 reads every account. It sees that the delegation is set, refreshes the Kerberos tickets of this host (step 2.5) and checks every node.
 
-Because the domain administrator made the changes, the wizard has no record of them. For the undo, keep the commands file: its lines say exactly what was added, and a `Set-ADAccountControl ... $true` line means that "any authentication protocol" was off before.
+The file holds for the run that saved it only. The next run of phase 2 sets it aside when that run has checked the cluster and reaches its dry run, and also when the check of the cluster refuses the link: the file is renamed to `HyperV-Node.delegation-commands.txt.old` (an older `.old` file is replaced), and an INFO line says so. Never run a file that ends in `.old`: the cluster may have changed since. When Active Directory refuses again, the run saves a new file.
+
+Because the domain administrator made the changes, the wizard has no record of them. For the undo, keep the commands file: its lines say exactly what was added, and a `Set-ADAccountControl ... $true` line means that "any authentication protocol" was off before. Copy it to a safe place before you choose phase 2 again: that run renames it to `.old`, and a later run replaces that `.old` file.
 
 ### What phase 2 never does
 

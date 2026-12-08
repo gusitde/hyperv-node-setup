@@ -1,4 +1,4 @@
-# Security (C9 of 2.0.1): tools/build_release.py and the list of parts. On a COPY of the project in a temp folder: --list works with a
+# Security: tools/build_release.py and the list of parts. On a COPY of the project in a temp folder: --list works with a
 # current list and stops with its message when a part was added without --parts (and no zip is made); --parts repairs it. python3 -B is
 # run from the test. ASCII only.
 

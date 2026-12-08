@@ -74,7 +74,7 @@ $h = Get-Help $path -Full
     It 'Get-Help shows the synopsis: a wizard that turns a Dell server into a Hyper-V node' {
         $line = @($script:Help.Lines | Where-Object { $_ -like 'SYNOPSIS=*' })[0]
         $line | Should -Match 'wizard that turns a Dell server into a Hyper-V node'
-        $line | Should -Match 'Nothing is moved\.$'
+        $line | Should -Match 'Phase 5 then moves the VMs, one at a time, each only after your yes\.$'
     }
     It 'Get-Help lists the parameters Phase and CheckReady' {
         $script:Names | Should -Contain 'Phase'

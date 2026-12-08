@@ -19,7 +19,7 @@ Use way 2 when you want the same settings in every run and no questions.
    - `DiskNumber` is -1 when no disk number is given. A `DiskNumber` in a file is trusted by its number alone: the wizard cannot tell that it is the disk you meant. Give the place by its key (`DataTarget`) where you can: the STORAGE list shows its name, size and serial number before you answer.
    - `NetAdapterName` takes 1 or 2 port numbers from the PORTS list, for example `[1, 2]`. The names `["Port1", "Port2"]` work too.
    - `VMVlanId` left empty takes the VLAN of the marked ports. 0 means no VLAN.
-   - `ClusterName` is the cluster to link this host with (phase 2). Left empty, nothing is linked: phase 2 has nothing to do, and phase 3 scans this host only.
+   - `ClusterName` is the cluster to link this host with (phase 2). Left empty, nothing is linked: phase 2 has nothing to do, phase 3 scans this host only, and phase 5 stops with "No cluster is named: phase 2 links this server with the cluster first."
    - Save the file as UTF-8 (Notepad: Save as > Encoding UTF-8).
 
 ```json

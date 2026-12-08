@@ -88,4 +88,4 @@ Steps 1.5 to 1.9 need Hyper-V to run. While it does not, the dry run says "1.5 t
 
 **The result of step 1.9.** The readiness list can show a FAIL at this point, and that is expected: "No ISO attached" fails while the ISO is in the DVD drive. Choose "Prepare the test VM for a move" later (see the chapter on the test VM). Check 10 (sign-in) may show a WARN until phase 2 has linked the cluster.
 
-When every step is done, phase 1 says "Phase 1 is complete" and shows what comes next: start the VM and install its operating system, prepare the test VM, then phases 2, 3 and 4. The move itself is not done by this wizard.
+When every step is done, phase 1 says "Phase 1 is complete" and shows what comes next: start the VM and install its operating system, prepare the test VM, then phases 2, 3 and 4. A fourth line says where the move is: "Phase 5 moves VMs between the cluster and this server; its number is typed on the first page."

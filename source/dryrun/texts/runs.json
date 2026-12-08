@@ -130,5 +130,74 @@
         "Nothing is changed in this run."
       ]
     ]
+  },
+  {
+    "file": "run10.txt",
+    "title": "Phase 5: the cluster commands, then the path is proven with the test VM",
+    "text": [
+      [
+        "Phase 5 moves VMs between the cluster and this server while they run.",
+        "Its number is typed on the first page: Enter never offers it.",
+        "Before the run, the operator started the test VM with Start-VM. It needs no operating system for this."
+      ],
+      [
+        "The page starts with a warning about what Microsoft supports.",
+        "This server does not have the PowerShell commands for a failover cluster yet. Step C.1 installs them, after a yes.",
+        "The cluster has the cloud layer of Azure Local, so the page warns about that too."
+      ],
+      [
+        "Then the path is proven before any VM that matters travels it.",
+        "The test VM goes to a node and back. In between it is put under the cluster's care and taken out again.",
+        "Each step is explained, asked, done and read back. Every question is answered yes."
+      ]
+    ]
+  },
+  {
+    "file": "run11.txt",
+    "title": "Phase 5: two VMs of the cluster move to this server",
+    "text": [
+      [
+        "The path is proven now, so the VMs of the cluster can be moved here.",
+        "The VMs are marked in a list, never typed. Two are marked: APP-WEB01 runs and is cared for by the cluster, APP-DB02 is off and has no cluster role.",
+        "The VM of Azure Local itself is on the list of the VMs that cannot move."
+      ],
+      [
+        "The wizard asks once whether running VMs may move although Microsoft does not support it.",
+        "Because the cluster has the cloud layer, each VM is confirmed on its own with the typed word yes: it was not made in Azure.",
+        "APP-WEB01 leaves the cluster's care first, then it moves. APP-DB02 has no role, so those steps are not needed and the table says DONE.",
+        "Its node AZL-N2 has not carried the test VM, so a WARN line says that the path through it is not proven.",
+        "A VM that is off does not answer a ping, so its network is not checked after the move."
+      ]
+    ]
+  },
+  {
+    "file": "run12.txt",
+    "title": "Phase 5: one VM goes back to the cluster and is put under its care",
+    "text": [
+      [
+        "APP-WEB01 moves back to the cluster. The list says where each VM came from.",
+        "The place on the cluster is chosen: the node and the volume.",
+        "Moving a VM to the cluster needs no word about Azure: only a move to this server does."
+      ],
+      [
+        "After the move, step O.3 puts the VM under the care of the cluster again, after a yes.",
+        "The wizard says which settings of the old role it does not set again."
+      ]
+    ]
+  },
+  {
+    "file": "run13.txt",
+    "title": "Phase 5: a move fails after the VM left the cluster's care",
+    "text": [
+      [
+        "APP-SQL01 is moved to this server. In this run the stand-in server makes the move fail at step I.4: the network between the two sides drops.",
+        "By then the VM has already left the cluster's care. The VM stays on its node and keeps running there."
+      ],
+      [
+        "The wizard says so in a warning and offers one more step: put the VM back under the cluster's care. It is answered yes.",
+        "Then the first page comes back and phase 5 is started again. This time nothing is left half done, and the page offers the usual choices.",
+        "Back to the first page is chosen without a move, and the first page then says \"stopped by you\" for phase 5."
+      ]
+    ]
   }
 ]

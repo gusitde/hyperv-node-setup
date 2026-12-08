@@ -11,9 +11,9 @@ Describe 'The launcher: one mode at a time' {
         Set-HVCanAsk $false
     }
 
-    It '-Phase 4 with -CheckReady is refused by PowerShell before anything is loaded or read' {
+    It '-Phase <Number> with -CheckReady is refused by PowerShell before anything is loaded or read' -ForEach @(@{ Number = 4 }, @{ Number = 5 }) {
         $path = Join-Path $global:HVRoot 'Setup-HyperVNode.ps1'
-        { & $path -Phase 4 -CheckReady } | Should -Throw '*Parameter set cannot be resolved*'
+        { & $path -Phase $Number -CheckReady } | Should -Throw '*Parameter set cannot be resolved*'
         @(Get-HVChangeCalls).Count | Should -Be 0
         $global:HVCalls.Count | Should -Be 0
     }
@@ -30,9 +30,11 @@ Describe 'The launcher: one mode at a time' {
     }
     It 'no -Phase: the first page comes (a numbered list), and Exit ends the run with exit 0' {
         Set-HVCanAsk $true
-        Set-HVAnswers @('8')
+        Set-HVAnswers @('9')
         @(Invoke-HyperVNode -Bound @{})[-1] | Should -Be 0
         (Get-HVConsoleMatch 'Exit').Count | Should -BeGreaterThan 0
+        (Get-HVConsoleMatch '^     5\) Phase 5 - Move VMs +not run yet$').Count | Should -Be 1
+        (Get-HVConsoleMatch '^     9\) Exit$').Count | Should -Be 1
         @(Get-HVChangeCalls).Count | Should -Be 0
     }
 }

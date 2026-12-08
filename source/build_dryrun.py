@@ -4,10 +4,11 @@
   python3 source/build_dryrun.py            writes DRY-RUN.html in the project folder
   python3 source/build_dryrun.py --check    writes nothing; exit 1 when that page differs from the sources
 
-The console text on the page is the stored text of the nine runs (source/dryrun/runs/run1.txt ...), which
-tests/Scenario.EndToEnd.Tests.ps1 captures from the real code and compares with what the code prints now. Nothing
-of it is typed here: the page only cuts it into cards and colours its status words. The short texts are in
-source/dryrun/texts/, the skeleton in source/dryrun/page.html. Standard library only.
+The console text on the page is the stored text of the thirteen runs (source/dryrun/runs/run1.txt ...). Runs 1 to 9 are
+captured from the real code by tests/Scenario.EndToEnd.Tests.ps1, runs 10 to 13 by tests/Scenario.EndToEndMoves.Tests.ps1;
+each test compares the runs with what the code prints now. Nothing of it is typed here: the page only cuts it into cards and
+colours its status words. The short texts are in source/dryrun/texts/, the skeleton in source/dryrun/page.html.
+Standard library only.
 """
 import argparse
 import json

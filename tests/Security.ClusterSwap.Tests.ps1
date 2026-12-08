@@ -1,9 +1,9 @@
-# Security, round 3: the cluster is asked itself before any node (Cluster/ClusterAnswer.ps1). The name that was given asks
+# Security: the cluster is asked itself before any node (Cluster/ClusterAnswer.ps1). The name that was given asks
 # a computer which cluster it belongs to; that first answer names a cluster and its nodes. The cluster it names must have
 # its own computer account in Active Directory with a full name, must answer itself over a session that demands Kerberos
 # under that full name, with the same name and computer names for its nodes, and must list every node of the first answer.
 # The name that was given must be that cluster or one of the nodes it lists. Otherwise the link ends: no node is looked up
-# or asked, nothing is written, no record entry and no commands file is made. The review's attack (the answer under AZL-OLD
+# or asked, nothing is written, no record entry and no commands file is made. The attack (the answer under AZL-OLD
 # names the cluster DAG01 and one of its real nodes, EXCH01) is one of the cases. Fictional names only. ASCII only.
 
 BeforeAll {
@@ -15,7 +15,7 @@ BeforeAll {
         Clear-HVRun
         return (Get-HVExit (Invoke-PhaseLink -Cfg (New-HVCfg -Extra @{ ClusterName = $Name })))
     }
-    # The review's world: the answer under AZL-OLD (the CIM answer of the world) names DAG01 with AZL-N1 (the attacker's node,
+    # The world of the attack: the answer under AZL-OLD (the CIM answer of the world) names DAG01 with AZL-N1 (the attacker's node,
     # made to say DAG01) and EXCH01, a real node of DAG01 that truthfully says so. -Real: DAG01 is a real cluster with its own
     # account, and asked itself it lists its real nodes EXCH01 and EXCH02.
     function script:Set-SwapWorld {
@@ -60,7 +60,7 @@ AfterAll {
     Restore-HVEnvironment
 }
 
-Describe 'The review attack: the answer under AZL-OLD names the cluster DAG01 and its real node EXCH01' {
+Describe 'The attack: the answer under AZL-OLD names the cluster DAG01 and its real node EXCH01' {
     BeforeEach {
         Reset-HV
         Install-HVMocks
@@ -71,7 +71,7 @@ Describe 'The review attack: the answer under AZL-OLD names the cluster DAG01 an
         Set-SwapWorld -W $global:HVWorld
     }
 
-    It 'as the review ran it (DAG01 has no account here): refused, EXCH01 gets nothing, AD refusing the writer saves no file' {
+    It 'as the attack runs (DAG01 has no account here): refused, EXCH01 gets nothing, AD refusing the writer saves no file' {
         $global:HVWorld.AdFail = '*'
         $code = Invoke-HVLinkRun
         $fail = 'AZL-OLD: the cluster DAG01: no computer account named DAG01 was found in Active Directory. The wizard links only a ' +

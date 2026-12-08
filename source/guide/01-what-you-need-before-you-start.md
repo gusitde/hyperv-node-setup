@@ -1,10 +1,12 @@
 # Hyper-V node setup: step by step
 
-Setup-HyperVNode.ps1 (version 2.0.1) is a wizard. It turns a Dell server into a Hyper-V node with one test VM. It can also link this node with an Azure Local cluster, scan both sides and write a sizing report: do the VMs of the cluster fit on this node? It moves nothing. You start it with one command and it shows a first page with a numbered list. Nothing is changed without showing you first and asking you. Every screen of every step, as the real code prints it on a stand-in server, is on one page: [DRY-RUN.html](DRY-RUN.html).
+Setup-HyperVNode.ps1 (version 2.1.0) is a wizard. It turns a Dell server into a Hyper-V node with one test VM. It can also link this node with an Azure Local cluster, scan both sides and write a sizing report: do the VMs of the cluster fit on this node? With phase 5 it also moves VMs between the cluster and this node, each one only after your yes. You start it with one command and it shows a first page with a numbered list. Nothing is changed without showing you first and asking you. Every screen of every step, as the real code prints it on a stand-in server, is on one page: [DRY-RUN.html](DRY-RUN.html).
+
+Nothing of version 2 has run on a real server, domain or cluster yet: it is tested against stand-ins. The last version that ran on a real server is 1.3.2. Run version 2 in a lab first: the chapter "The lab run: what only real machines can show" lists what to check there.
 
 ## How the wizard works
 
-The wizard has four phases. You choose them by number on the first page.
+The wizard has five phases. You choose them by number on the first page.
 
 | Phase | What it does | What it changes |
 |-------|--------------|-----------------|
@@ -12,11 +14,12 @@ The wizard has four phases. You choose them by number on the first page.
 | 2 Link with the cluster | Constrained delegation between this node and the cluster nodes | Active Directory (the computer accounts). On this host only the Kerberos tickets are refreshed. Never a cluster node. |
 | 3 Scan both sides | Reads this node and the cluster. Saves what it finds. | Nothing on a server. It writes two files next to the script. The one step that writes test files, the transfer test, is optional and asked on its own. |
 | 4 Create the report | Makes the sizing report from the saved scan | Nothing on a server. It writes one page next to the script. |
+| 5 Move VMs | Moves VMs between the cluster and this node, in both directions, while they run. First it proves the path with the test VM. | The VMs that you mark, on both sides, and the cluster's care of each (its cluster role), each after your yes. Nothing else on the cluster. The first page never offers it by itself. |
 
 Every phase works in the same way:
 
 1. It reads the server first. A phase can be chosen again at any time: it does only what is still to do.
-2. A phase that changes something (1 and 2) shows a dry run. Nothing is changed yet. Phases 3 and 4 and the two entries for the test VM go straight to their steps.
+2. A phase that changes something (1 and 2) shows a dry run. Nothing is changed yet. Phases 3, 4 and 5 and the two entries for the test VM have no dry run: phases 3 and 4 go straight to their steps, and phase 5 shows its page and asks before each step.
 3. It goes through its steps one by one. Each step says what it does, why, and the command behind it. A step that changes something asks yes or no. The step that erases a disk asks for the typed word yes.
 4. After a change, the step reads the result back. A step is done when the server shows it.
 5. A results table ends the phase.
@@ -35,7 +38,7 @@ The results table uses these words:
 ## What you need before you start
 
 - Access to the iDRAC virtual console of the Dell server, or the server itself. The switch step moves the network of the server, so it is refused over RDP or PowerShell remoting.
-- Windows Server 2022 or 2025. A client Windows is refused. A Windows Server older than 2022 gets a WARN: nothing of the wizard was tested on it. On a server with the desktop the wizard opens windows to mark a place or a file. Without a desktop it shows a list in the console instead.
+- Windows Server 2022 or 2025. A client Windows is refused. A Windows Server older than 2022 gets a WARN: the wizard is made for 2022 and 2025, not for an older one. On a server with the desktop the wizard opens windows to mark a place or a file. Without a desktop it shows a list in the console instead.
 - Windows PowerShell 5.1 (powershell.exe), started as Administrator. PowerShell 7 (pwsh) is refused. The first lines of every run check this and check that the PowerShell modules it uses are there (Storage, NetAdapter, NetTCPIP, DnsClient, NetSecurity, NetConnection, CimCmdlets, ServerManager). A missing one stops the run with a FAIL that names it. The Hyper-V module comes with the Hyper-V role.
 - Virtualization switched on in the BIOS (F2 System Setup, System BIOS, Processor Settings, Virtualization Technology: Enabled). Until Hyper-V runs, the wizard stops with a FAIL if the processor shows it is off.
 - A place for the VMs of at least 100 GB, normally the 7 TB of the PERC. It can be an existing NTFS or ReFS volume, free space on a GPT disk (also on the disk of C:), or an empty (RAW) disk. A Storage Spaces disk is listed too. The wizard lists every place it may use and you mark one. Nothing on an existing volume is erased.
@@ -50,5 +53,7 @@ For phase 2 (the link with the cluster) you also need:
 - This server in the same domain as the cluster. The wizard shows "Member of the domain ..." on its first page.
 - A domain account to sign in with: not a local account. It must be an administrator of this server and of the cluster nodes. Windows Remote Management (TCP 5985) must reach the cluster from this server.
 - To write the delegation, that account must be allowed to change computer accounts in Active Directory. Members of Domain Admins may. If your account may not, the wizard saves the commands for a domain administrator (see the chapter on phase 2).
+
+For phase 5 (the move) you also need: phase 2 done for the cluster; at least one cluster node that phase 5 can use (it is up, it said itself that it belongs to the cluster, the delegation is set for it, and it signs in to live migration with Kerberos); a workload volume on the cluster (Azure Local keeps `Infrastructure_1` for itself); an account that Active Directory can delegate, for moves that start from this server for a VM on a node (not a member of Protected Users, not marked "sensitive and cannot be delegated"); and, on this server, the Windows feature `RSAT-Clustering-PowerShell`, which phase 5 offers to install as its first step. Read the chapter on phase 5 first: Microsoft does not support live migration between Windows Server and Azure Local.
 
 For the transfer test of phase 3 (it is optional) the account must also be able to open the administrative share ADMIN$ of a cluster node, on TCP 445.

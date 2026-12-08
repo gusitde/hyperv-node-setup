@@ -1,4 +1,4 @@
-# Security (C2, C3 of 2.0.1): the checks of names that come from outside. Test-ComputerName, Test-ComputerFqdn,
+# Security: the checks of names that come from outside. Test-ComputerName, Test-ComputerFqdn,
 # Get-RefusedNameText and ConvertTo-QuotedLiteral, each with a table of hostile and of good values. The literal is also read
 # back by PowerShell's own parser (never run): it must be one string constant that equals the text. ASCII only.
 

@@ -1,4 +1,4 @@
-# Security (C6 of 2.0.1): a domain controller in the link. When the account of a node, of this host or of the cluster itself
+# Security: a domain controller in the link. When the account of a node, of this host or of the cluster itself
 # carries the flag 0x2000 (a server trust account) or the flag 0x4000000 (a read-only domain controller), phase 2 prints the FAIL
 # line and ends with exit code 1: no dry run, no question about the steps, no write. The INFO line after it names the cluster's
 # node list only when a node is among them; otherwise it is about the account of this host or of the cluster.

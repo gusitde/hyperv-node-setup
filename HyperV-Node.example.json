@@ -10,7 +10,8 @@
   "_NetAdapterName": "1 or 2 ports by number from the PORTS list that phase 1 prints, e.g. [1, 2]; the port names [\"Port1\", \"Port2\"] work too.",
   "_VMVlanId": "VLAN ID of the test VM's network card. Empty = the VLAN of the chosen ports (on an existing switch: of the host's card); 0 = untagged.",
   "_ClusterName": "The Azure Local cluster (its network name, or one of its nodes): phase 2 links this host with it, phase 3 scans it.",
-  "_ClusterName2": "Empty = no cluster: phase 2 has nothing to link, and phase 3 scans this host only.",
+  "_ClusterName2": "Empty = no cluster: phase 2 has nothing to link, phase 3 scans this host only, and phase 5 does not start.",
+  "_ClusterName3": "Phase 5 moves VMs between this cluster and this host, in both directions, each one only after your yes.",
 
   "DataTarget": "",
   "DiskNumber": -1,

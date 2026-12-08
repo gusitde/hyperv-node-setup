@@ -1,8 +1,8 @@
 # Who may change the folder of the wizard, and the files and folders that a step uses. What lies in
 # the folder of the wizard is trusted at the next run (the saved settings name the cluster of phase
 # 2) and is run by an administrator (the record of phase 2 is the source of its undo). A folder made
-# under C:\ lets every user of the server add files to it: the start says so, and phase 1, phase 2
-# and "Prepare the test VM for a move" do not start from such a folder.
+# under C:\ lets every user of the server add files to it: the start says so, and phase 1, phase 2,
+# phase 5 and "Prepare the test VM for a move" do not start from such a folder.
 
 # True for an account that may write there without a word: the system, the administrators, the
 # owner entry of Windows, the installer of Windows, the domain's administrator groups, the built-in
@@ -152,7 +152,7 @@ function Get-FolderPlaceProblem {
 
 # Says so and returns $true when the folder of the wizard is not on this server's own disk, or when
 # accounts other than the administrators group, the system and the account that runs the wizard can
-# change it: phase 1, phase 2 and "Prepare the test VM for a move" then do not start. What is saved
+# change it: phase 1, phase 2, phase 5 and "Prepare the test VM for a move" then do not start. What is saved
 # in that folder steers the next run (the saved settings name the cluster of phase 2), and a domain
 # administrator runs what is saved there (the commands file, the record for the undo): so nothing
 # is changed from a folder that somebody else can write in. $What names what was to start.
@@ -182,7 +182,7 @@ function Stop-AtOpenFolder {
 function Write-OpenFolderWarning {
     $folder = Get-ScriptFolder
     if (-not $folder) { return }
-    $then = 'phase 1, phase 2 and "Prepare the test VM for a move" do not start from it. Copy the folder from the zip again to ' +
+    $then = 'phase 1, phase 2, phase 5 and "Prepare the test VM for a move" do not start from it. Copy the folder from the zip again to ' +
         'C:\Program Files\HyperV-Node-Setup and start the wizard there. Take a saved file along only after you have read it.'
     $place = Get-FolderPlaceProblem -Path $folder
     if ($place) {

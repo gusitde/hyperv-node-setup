@@ -8,11 +8,12 @@
 #  2. the cluster is asked itself, over a session that demands Kerberos, under the full name of that
 #     account (Read-KerberosCluster). Only a node of that cluster holds the key of its account, so
 #     the answer comes from that cluster. It must give the same name, and computer names for its
-#     nodes. A session that cannot be made or a read that fails ends the link;
+#     nodes, not its own among them. A session that cannot be made or a read that fails ends the link;
 #  3. the name that was given (its short form) is that cluster or one of the nodes it lists itself;
 #  4. every node that the first answer named is one that the cluster lists itself.
-# The nodes of the link are then the nodes that the cluster lists itself. Until all of this holds,
-# no node is looked up or asked, and nothing is written. Names are compared without regard to case
+# The nodes of the link are then the nodes that the cluster lists itself; each of them still says
+# itself which computer it is and which cluster it belongs to (Get-NodeClusterAnswer). Until the
+# cluster has confirmed itself, no node is looked up or asked, and nothing is written. Names are compared without regard to case
 # (ordinal: a sign that only looks like a letter does not pass).
 
 # True when $Name is one of $Names, compared without regard to case.
@@ -67,8 +68,10 @@ function Read-ClusterOwnAnswer {
 }
 
 # What the cluster said itself, checked: it names itself and at least one node, every name in it is
-# a computer name, and it gives the name $Name that the first answer gave. $Asked is the name that
-# was given. Returns the error of the link, or ''.
+# a computer name, it gives the name $Name that the first answer gave, and its list of nodes holds
+# node computers only: not its own name (a node of the link gets the two-way delegation, and the
+# name of the cluster belongs to no node). $Asked is the name that was given. Returns the error of
+# the link, or ''.
 function Get-ClusterOwnAnswerError {
     param([string]$Asked, [string]$Name, [string]$Fqdn, $Own)
     $self = "the cluster $Name, asked itself under the full name of its account ($Fqdn),"
@@ -76,10 +79,14 @@ function Get-ClusterOwnAnswerError {
     $bad = Get-ClusterNameError -Asked $Fqdn -Cluster $Own.Cluster -Nodes $Own.Nodes
     if ($bad) { return $bad }
     $said = "$($Own.Cluster.Name)"
-    if ([string]::Equals($said, $Name, [System.StringComparison]::OrdinalIgnoreCase)) { return '' }
-    $asked = Get-RefusedNameText $Asked
-    return "'$asked' answers as the cluster $Name, but $self answers as the cluster '$said'. The wizard links only a cluster that " +
-        "answers under its own account: nothing is written. Have the computer that answers under '$asked' looked at before anything else."
+    if (-not [string]::Equals($said, $Name, [System.StringComparison]::OrdinalIgnoreCase)) {
+        $asked = Get-RefusedNameText $Asked
+        return "'$asked' answers as the cluster $Name, but $self answers as the cluster '$said'. The wizard links only a cluster that " +
+            "answers under its own account: nothing is written. Have the computer that answers under '$asked' looked at before anything else."
+    }
+    if (-not (Test-ClusterNameIn -Name $Name -Names @($Own.Nodes | ForEach-Object { "$($_.Name)" }))) { return '' }
+    return "$self names itself among its nodes. The name of a cluster is no node, and the wizard writes delegation only for the " +
+        'computers that are its nodes: nothing is written. Have the cluster looked at before anything else.'
 }
 
 # What the name that was given ($Asked) and the first answer must fit, now that the cluster has said
@@ -132,5 +139,17 @@ function Confirm-ClusterAnswer {
     $Link.ClusterUac = [int64]$account.Ad.Uac
     $Link.ClusterAdminCount = [int]$account.Ad.AdminCount
     $Link.Cluster = New-ConfirmedCluster -Cluster $Link.Cluster -Fqdn $fqdn -Nodes $own.Nodes
+    return ''
+}
+
+# The stop of phase 2 at the cluster's own account, right after the cluster confirmed itself: an
+# account that is a domain controller (0x2000, or 0x4000000 for a read-only one) or protected
+# (adminCount 1) ends the link before this host or any node is looked up or asked. Returns
+# 'DomainController', 'Protected' or ''. Phase 2 then says so with the lines of its stops
+# (Stop-LinkAtDomainController, Stop-LinkAtProtectedAccount), which read the same flags.
+function Get-ClusterLinkStop {
+    param($Link)
+    if (([int64]$Link.ClusterUac -band 0x4002000) -ne 0) { return 'DomainController' }
+    if ([int]$Link.ClusterAdminCount -eq 1) { return 'Protected' }
     return ''
 }

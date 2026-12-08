@@ -46,12 +46,20 @@ function Test-NodeHasNoCluster {
     return ("$($Problem.FullyQualifiedErrorId) $($e.Message)" -match 'Invalid namespace|0x8004100E')
 }
 
-# Reads classes of root\MSCluster from one computer over a session that demands Kerberos and allows
-# no other way to sign in: a node (Read-NodeOwnCluster) or the cluster itself (Read-ClusterOwnAnswer).
-# $Fqdn is the full name of the computer's account in Active Directory. Returns a table: for each
-# class in $ClassName, the list of what was read. Throws when the session cannot be made (that error
-# then carries the mark HVNodeNoSession) or when a read fails. The session is always removed again;
-# a failure of the removal is ignored.
+# The namespace of a class that Read-KerberosCluster reads: the computer's own name (Win32_*) is in
+# root\cimv2, everything about the cluster in root\MSCluster.
+function Get-KerberosClassSpace {
+    param([string]$ClassName)
+    if ($ClassName -like 'Win32_*') { return 'root\cimv2' }
+    return 'root\MSCluster'
+}
+
+# Reads classes from one computer over a session that demands Kerberos and allows no other way to
+# sign in: a node (Read-NodeOwnCluster) or the cluster itself (Read-ClusterOwnAnswer). $Fqdn is the
+# full name of the computer's account in Active Directory. Returns a table: for each class in
+# $ClassName, the list of what was read (its namespace: Get-KerberosClassSpace). Throws when the
+# session cannot be made (that error then carries the mark HVNodeNoSession) or when a read fails.
+# The session is always removed again; a failure of the removal is ignored.
 function Read-KerberosCluster {
     param([string]$Fqdn, [string[]]$ClassName)
     try {
@@ -62,7 +70,8 @@ function Read-KerberosCluster {
     try {
         $read = @{}
         foreach ($class in $ClassName) {
-            $read[$class] = @(Get-CimInstance -CimSession $session -Namespace 'root\MSCluster' -ClassName $class -ErrorAction Stop)
+            $space = Get-KerberosClassSpace -ClassName $class
+            $read[$class] = @(Get-CimInstance -CimSession $session -Namespace $space -ClassName $class -ErrorAction Stop)
         }
         return $read
     }
@@ -71,31 +80,67 @@ function Read-KerberosCluster {
     }
 }
 
-# Asks one node which failover cluster it is a node of (Read-KerberosCluster), and returns the name
-# that the node gives ('' when its answer names none). Throws as Read-KerberosCluster does.
+# Asks one node over one session (Read-KerberosCluster) which failover cluster it is a node of, and
+# which computer it is: a network name of the cluster or of one of its roles is answered by a node
+# of another name. Returns @{ Cluster; Computer; Dns }: the name of its cluster ('' when its answer
+# names none), its computer name and its host name (Win32_ComputerSystem Name and DNSHostName).
+# Throws as Read-KerberosCluster does.
 function Read-NodeOwnCluster {
     param([string]$Fqdn)
-    $own = @((Read-KerberosCluster -Fqdn $Fqdn -ClassName 'MSCluster_Cluster')['MSCluster_Cluster']) | Select-Object -First 1
-    return "$($own.Name)"
+    $read = Read-KerberosCluster -Fqdn $Fqdn -ClassName 'MSCluster_Cluster', 'Win32_ComputerSystem'
+    $own = @($read['MSCluster_Cluster']) | Select-Object -First 1
+    $cs = @($read['Win32_ComputerSystem']) | Select-Object -First 1
+    return @{ Cluster = "$($own.Name)"; Computer = "$($cs.Name)"; Dns = "$($cs.DNSHostName)" }
 }
 
-# Asks one node which failover cluster it is a node of (Read-NodeOwnCluster). $Fqdn is the full name
-# that Active Directory gives for the node's computer account, and no other name: Kerberos then
-# proves that the computer that answers owns that account. An account without a full name is not
-# asked at all. TCP 5985 is tried first: a node that does not answer there cannot be asked, and
-# the question would wait for its own time-out.
+# True when the computer that answered ($Own, from Read-NodeOwnCluster) carries the name $Node: its
+# computer name or its host name, compared without regard to case. An empty name never fits.
+function Test-NodeOwnComputer {
+    param($Own, [string]$Node)
+    $names = @(@("$($Own.Computer)", "$($Own.Dns)") | Where-Object { $_ })
+    return (Test-ClusterNameIn -Name $Node -Names $names)
+}
+
+# Judges what a node said itself ($Own, from Read-NodeOwnCluster) and puts it into $Out (see
+# Get-NodeClusterAnswer). $Node is the name the cluster gave the node: the computer that answers
+# must carry it (its computer name or its host name, without regard to case). A computer of another
+# name is a "no": the name of the node is then a network name of the cluster or of one of its
+# roles, which a node answers. An answer without a cluster or without a computer name confirms nothing.
+function Set-NodeOwnVerdict {
+    param($Out, $Own, [string]$Cluster, [string]$Node)
+    $name = "$($Own.Cluster)"
+    if (-not $name) { $Out.Why = 'its answer names no cluster'; return }
+    if (-not "$($Own.Computer)") { $Out.Why = 'its answer names no computer'; return }
+    if (-not (Test-NodeOwnComputer -Own $Own -Node $Node)) {
+        $Out.Said = 'no'
+        $Out.Why = "it is the computer '$(Get-RefusedNameText "$($Own.Computer)")', not $Node`: so $Node is a network name of another " +
+            'computer (the cluster and its roles have such names), not a node'
+        return
+    }
+    if ([string]::Equals($name, $Cluster, [System.StringComparison]::OrdinalIgnoreCase)) { $Out.Said = 'yes'; return }
+    $Out.Said = 'no'
+    $Out.Why = "it is a node of the cluster '$(Get-RefusedNameText $name)'"
+}
+
+# Asks one node which failover cluster it is a node of, and which computer it is
+# (Read-NodeOwnCluster). $Fqdn is the full name that Active Directory gives for the node's computer
+# account, and no other name: Kerberos then proves that the computer that answers owns that account.
+# $Node is the name the cluster gave the node: the computer that answers must carry it. An account
+# without a full name is not asked at all. TCP 5985 is tried first: a node that does not answer
+# there cannot be asked, and the question would wait for its own time-out.
 # Returns @{ Open; Said; Why; Retry }:
 #   Open  what the port of Windows Remote Management said (the facts of the node are read with it);
 #         $null when the port was not tried
-#   Said  'yes': it names $Cluster (compared without regard to case).
-#         'no': it answers and names another cluster, or it has no failover cluster at all.
+#   Said  'yes': it is the computer $Node and names $Cluster (both compared without regard to case).
+#         'no': it answers and names another cluster, it is a computer of another name, or it has
+#         no failover cluster at all.
 #         '': it could not be asked (it does not answer, no session with Kerberos could be made, the
 #         question failed, or it named nothing).
 #   Why   what it answered ('no'), or why it could not be asked ('')
 #   Retry 'Kerberos' when it could not be asked because Kerberos failed: then what to check comes
 #         before phase 2 is chosen again (Get-LinkAgainText); '' otherwise
 function Get-NodeClusterAnswer {
-    param([string]$Fqdn, [string]$Cluster)
+    param([string]$Fqdn, [string]$Cluster, [string]$Node)
     $out = @{ Open = $null; Said = ''; Why = ''; Retry = '' }
     if (-not $Fqdn) {
         $out.Why = 'its computer account carries no full name in Active Directory, and a node is asked only under that name'
@@ -103,13 +148,7 @@ function Get-NodeClusterAnswer {
     }
     $out.Open = [bool](Test-TcpPort -ComputerName $Fqdn -Port 5985)
     if (-not $out.Open) { $out.Why = 'it does not answer on Windows Remote Management (TCP 5985)'; return $out }
-    try {
-        $name = Read-NodeOwnCluster -Fqdn $Fqdn
-        if (-not $name) { $out.Why = 'its answer names no cluster'; return $out }
-        if ([string]::Equals($name, $Cluster, [System.StringComparison]::OrdinalIgnoreCase)) { $out.Said = 'yes'; return $out }
-        $out.Said = 'no'
-        $out.Why = "it is a node of the cluster '$(Get-RefusedNameText $name)'"
-    }
+    try { Set-NodeOwnVerdict -Out $out -Own (Read-NodeOwnCluster -Fqdn $Fqdn) -Cluster $Cluster -Node $Node }
     catch {
         $out.Why = Get-NodeAskFault -Problem $_
         if (Test-NodeKerberosFault -Problem $_) { $out.Retry = 'Kerberos' }

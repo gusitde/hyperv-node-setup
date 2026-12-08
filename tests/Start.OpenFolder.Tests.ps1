@@ -1,4 +1,4 @@
-# Who may change a file or a folder (Start/Folder.ps1, 2.0.1 after the second review). Get-ItemOwner and Get-ItemTrustFindings
+# Who may change a file or a folder (Start/Folder.ps1). Get-ItemOwner and Get-ItemTrustFindings
 # with stand-in permission lists (Get-Acl exists only on Windows); Get-OpenFolderWriters on a real folder of the temp folder,
 # with every file, sub folder and hidden file in it, the findings of each item given by the world; Assert-FolderOwner, the
 # folder that a step does not use. ASCII only.
@@ -166,7 +166,7 @@ Describe 'Get-OpenFolderWriters: the folder and everything in it' {
         $global:HVWorld.Untrusted[(Join-Path $link 'inside.txt')] = @('CORP\bob owns')
         @(Get-OpenFolderWritersReal -Path $script:Dir) | Should -Be @('CORP\bob owns link')
     }
-    It 'permissions that cannot be read anywhere: nothing is found (the real judge, Get-Acl refused)' {
+    It 'permissions that cannot be read anywhere: nothing is found (the real check, Get-Acl refused)' {
         Import-HVRealFunction -Name 'Get-ItemTrustFindings'
         Mock Get-ItemTrustFindings { Get-ItemTrustFindingsReal -Path $Path -Self $Self }
         Mock Get-Acl { throw 'Attempted to perform an unauthorized operation.' }

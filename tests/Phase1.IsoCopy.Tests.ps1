@@ -1,4 +1,4 @@
-# Step 1.7 (2.0.1 after the third review): a copy of the ISO that fails part way, comes out short, or is stopped, leaves no
+# Step 1.7: a copy of the ISO that fails part way, comes out short, or is stopped, leaves no
 # '<name>.<12 hex>.partial' file behind, and its error says so. The real Copy-IsoToDataVolume and Copy-IsoFile on real files
 # in a temp folder; only Copy-Item answers as a copy that broke off would (it writes 1000 of the 4096 bytes). The stop of a
 # run is a real stop of a second PowerShell in this process. ASCII only.

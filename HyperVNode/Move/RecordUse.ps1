@@ -1,0 +1,153 @@
+# What the flows of phase 5 ask of the record of the moves, and the entries they write into it. The
+# record in memory is changed here; Save-MoveRecord or Save-MoveIntent writes it.
+
+# Adds an entry to the record in memory. The entry stays the same object: the flow fills in how the
+# move ended. The record keeps the last 400 entries.
+function Add-MoveEntry {
+    param($Record, $Entry)
+    $all = @($Record.Moves | Where-Object { $_ }) + @($Entry)
+    if ($all.Count -gt 400) { $all = @($all[($all.Count - 400)..($all.Count - 1)]) }
+    $Record.Moves = $all
+}
+
+# The entries of one id, in the order they were written.
+function Get-MoveEntries {
+    param($Record, [string]$Id)
+    $want = ConvertTo-MoveId -Id $Id
+    if (-not $want) { return @() }
+    return @($Record.Moves | Where-Object { $_ -and "$($_.id)" -eq $want })
+}
+
+# The latest entry of an id, or $null.
+function Get-MoveLast {
+    param($Record, [string]$Id)
+    $all = @(Get-MoveEntries -Record $Record -Id $Id)
+    if ($all.Count -eq 0) { return $null }
+    return $all[-1]
+}
+
+# Where a VM on this server came from: the latest entry 'to this server' with the result 'moved'
+# for its id, or $null when the record holds none.
+function Get-MoveOrigin {
+    param($Record, [string]$Id)
+    $found = @(Get-MoveEntries -Record $Record -Id $Id | Where-Object { "$($_.way)" -eq 'to this server' -and "$($_.result)" -eq 'moved' })
+    if ($found.Count -eq 0) { return $null }
+    return $found[-1]
+}
+
+# Where a VM on the cluster was on this server before: the latest entry 'to the cluster' after which
+# it was on the cluster (result moved, role made, or moved without the cluster's care), or $null.
+# Its fromFolder is the folder it had here, the 'was' of its cards the switches it was on here.
+function Get-MoveHomeEntry {
+    param($Record, [string]$Id)
+    $found = @(Get-MoveEntries -Record $Record -Id $Id | Where-Object {
+            "$($_.way)" -eq 'to the cluster' -and ("$($_.result)" -in 'moved', 'role made' -or "$($_.result)" -like 'moved, without*') })
+    if ($found.Count -eq 0) { return $null }
+    return $found[-1]
+}
+
+# True when the record holds the proof of the path for this cluster (its name, case ignored).
+function Test-MoveProof {
+    param($Record, [string]$Cluster)
+    if (-not $Record -or -not $Record.Proof -or -not $Cluster) { return $false }
+    return [string]::Equals("$($Record.Proof.cluster)", $Cluster, [System.StringComparison]::OrdinalIgnoreCase)
+}
+
+# Notes the proof of the path in the record in memory: the cluster, the node the test VM went to
+# and came back from, the time, what the cluster's care came to (proven, skipped or failed, with
+# careWhy), and what Hyper-V answered for the test VM while the cluster cared for it.
+function Set-MoveProof {
+    param($Record, [string]$Cluster, [string]$Node, [string]$Care = 'skipped', [string]$CareWhy = '', $Clustered = $null)
+    if (@('proven', 'skipped', 'failed') -cnotcontains $Care) { $Care = 'skipped' }
+    $Record.Proof = [ordered]@{ cluster = $Cluster; node = $Node; at = (Get-TimeStamp); care = $Care; careWhy = $CareWhy
+        clustered = (ConvertTo-MoveClustered -Value $Clustered) }
+}
+
+# Notes that repairing Hyper-V's report changed a running VM on this cluster: from then on the
+# wizard repairs no cards there.
+function Set-MoveRepairUnsafe {
+    param($Record, [string]$Cluster, [string]$Node)
+    $Record.Repair = [ordered]@{ cluster = $Cluster; node = $Node; at = (Get-TimeStamp) }
+}
+
+# One card of a new entry: the switch it is on now, the switch the plan gives it at the destination
+# ('' when it stays unconnected), whether its MAC is dynamic, and its VLAN.
+function New-MoveEntryCard {
+    param($Plan, $Card)
+    $now = "$(Get-MoveCardTarget -Plan $Plan -Card $Card)"
+    if (-not "$($Card.Switch)") { $now = '' }
+    return [ordered]@{ name = "$($Card.Name)"; mac = (ConvertTo-MoveMac "$($Card.Mac)"); was = "$($Card.Switch)"; now = $now
+        dynamic = [bool]$Card.DynamicMac; vlan = "$($Card.Vlan)" }
+}
+
+# The facts of a cluster role for an entry (Get-ClusterVMGroup), or $null.
+function ConvertTo-MoveGroupFacts {
+    param($Group)
+    if (-not $Group) { return $null }
+    return [ordered]@{ name = "$($Group.Name)"; priority = [int]$Group.Priority; preferred = @($Group.Preferred | Where-Object { $_ } | ForEach-Object { "$_" })
+        antiAffinity = @($Group.AntiAffinity | Where-Object { $_ } | ForEach-Object { "$_" }); failoverThreshold = "$($Group.FailoverThreshold)"
+        failoverPeriod = "$($Group.FailoverPeriod)"; autoFailback = "$($Group.AutoFailback)" }
+}
+
+# A new entry for the record, made from a plan before the move: who, from where to where, into which
+# folder, the folder and the state it had, its start action, the time of the run's yes to live moves
+# ($Live, for a running VM), its cluster role ($Group, or $null) and its cards. The result stays
+# empty until the flow says how the move went.
+function New-MoveEntry {
+    param($Plan, [string]$Way, $Group, [string]$Live = '')
+    $row = $Plan.Row
+    $cards = @($row.cards | Where-Object { $_ } | ForEach-Object { New-MoveEntryCard -Plan $Plan -Card $_ })
+    if (-not $row.running) { $Live = '' }
+    return [ordered]@{ at = (Get-TimeStamp); vm = "$($row.name)"; id = (ConvertTo-MoveId -Id "$($row.id)"); way = $Way
+        from = "$($Plan.FromLabel)"; to = "$($Plan.ToLabel)"; folder = "$($Plan.Folder)"; fromFolder = "$($row.path)"; state = "$($row.state)"
+        startAction = "$($row.startAction)"; live = $Live; group = (ConvertTo-MoveGroupFacts -Group $Group); cards = $cards; result = ''; note = ''
+        seconds = 0; net = ''; care = ''; careWhy = ''; clustered = $null }
+}
+
+# The entries that a run left half done: for each id its latest entry, when it is one of way 'to
+# this server' with the result 'removing role' or 'role removed', or of way 'to the cluster' with
+# 'moving' or 'moved' (the run ended before its care step). The test VM's trip is not counted.
+function Get-MoveLeft {
+    param($Record)
+    $open = @()
+    foreach ($id in @($Record.Moves | Where-Object { $_ } | ForEach-Object { "$($_.id)" } | Select-Object -Unique)) {
+        $last = Get-MoveLast -Record $Record -Id $id
+        $in = ("$($last.way)" -eq 'to this server' -and "$($last.result)" -in 'removing role', 'role removed')
+        $out = ("$($last.way)" -eq 'to the cluster' -and "$($last.result)" -in 'moving', 'moved')
+        if ($in -or $out) { $open += $last }
+    }
+    return $open
+}
+
+# The trip of the test VM that a proof left open: the latest entry 'test to the cluster' with no
+# later entry 'test back' with the result 'moved' for its id, or $null.
+function Get-MoveTestTrip {
+    param($Record)
+    $all = @($Record.Moves | Where-Object { $_ })
+    for ($i = $all.Count - 1; $i -ge 0; $i--) {
+        if ("$($all[$i].way)" -ne 'test to the cluster') { continue }
+        $id = "$($all[$i].id)"
+        $later = @($all[($i + 1)..($all.Count)] | Where-Object { $_ -and "$($_.way)" -eq 'test back' -and "$($_.result)" -eq 'moved' -and "$($_.id)" -eq $id })
+        if ($later.Count -gt 0) { return $null }
+        return $all[$i]
+    }
+    return $null
+}
+
+# The nodes that carried the test VM: the node of the proof, and the node of every 'test back' entry
+# with the result 'moved'.
+function Get-MoveCarriedNodes {
+    param($Record)
+    $names = @()
+    if ($Record.Proof) { $names += "$($Record.Proof.node)" }
+    $names += @($Record.Moves | Where-Object { $_ -and "$($_.way)" -eq 'test back' -and "$($_.result)" -eq 'moved' } | ForEach-Object { "$($_.from)" })
+    return @($names | Where-Object { $_ } | Select-Object -Unique)
+}
+
+# The VLANs that carried a VM to this server: the VLAN texts of the cards of entries 'to this server'
+# with the result 'moved' whose VM answered a ping after the move.
+function Get-MoveCarriedVlans {
+    param($Record)
+    $done = @($Record.Moves | Where-Object { $_ -and "$($_.way)" -eq 'to this server' -and "$($_.result)" -eq 'moved' -and "$($_.net)" -eq 'answered' })
+    return @($done | ForEach-Object { @($_.cards) } | ForEach-Object { "$($_.vlan)" } | Where-Object { $_ } | Select-Object -Unique)
+}

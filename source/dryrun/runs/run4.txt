@@ -3,7 +3,7 @@
  HYPER-V NODE SETUP 
 ███▓▓▓▒▒▒░░░
   Dell host to Hyper-V node, linked with Azure Local  
-V 2.0.1
+V 2.1.0
   set up ─ link ─ scan ─ report ─ move
   Every run is logged next to the script  -  Ctrl+C exits at any time
   ──────────────────────────────────────────────────────────────────────
@@ -27,13 +27,14 @@ V 2.0.1
      2) Phase 2 - Link with the cluster    not run yet
      3) Phase 3 - Scan both sides          not run yet
      4) Phase 4 - Create the report        not run yet
-     5) Check the test VM: is it ready to move?
-     6) Prepare the test VM for a move (the ISO leaves it)
-     7) Settings: show them, or have the questions asked again
-     8) Exit
+     5) Phase 5 - Move VMs                 not run yet
+     6) Check the test VM: is it ready to move?
+     7) Prepare the test VM for a move (the ISO leaves it)
+     8) Settings: show them, or have the questions asked again
+     9) Exit
 
   ASK       choice # [2]
-  TYPED 5
+  TYPED 6
 
 -- Check the test VM: is it ready to move? -----------------------------------
   INFO  Settings from: saved answers C:\HyperV-Node-Setup\HyperV-Node.answers.json
@@ -66,13 +67,14 @@ V 2.0.1
      2) Phase 2 - Link with the cluster    not run yet
      3) Phase 3 - Scan both sides          not run yet
      4) Phase 4 - Create the report        not run yet
-     5) Check the test VM: is it ready to move?
-     6) Prepare the test VM for a move (the ISO leaves it)
-     7) Settings: show them, or have the questions asked again
-     8) Exit
+     5) Phase 5 - Move VMs                 not run yet
+     6) Check the test VM: is it ready to move?
+     7) Prepare the test VM for a move (the ISO leaves it)
+     8) Settings: show them, or have the questions asked again
+     9) Exit
 
   ASK       choice # [2]
-  TYPED 6
+  TYPED 7
 
 -- Prepare the test VM for a move --------------------------------------------
   For the time after the operating system is installed in the test VM. It changes that VM only.
@@ -145,10 +147,11 @@ V 2.0.1
      2) Phase 2 - Link with the cluster    not run yet
      3) Phase 3 - Scan both sides          not run yet
      4) Phase 4 - Create the report        not run yet
-     5) Check the test VM: is it ready to move?
-     6) Prepare the test VM for a move (the ISO leaves it)
-     7) Settings: show them, or have the questions asked again
-     8) Exit
+     5) Phase 5 - Move VMs                 not run yet
+     6) Check the test VM: is it ready to move?
+     7) Prepare the test VM for a move (the ISO leaves it)
+     8) Settings: show them, or have the questions asked again
+     9) Exit
 
   ASK       choice # [2]
-  TYPED 8
+  TYPED 9

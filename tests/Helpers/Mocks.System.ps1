@@ -19,12 +19,20 @@ function global:Get-HVCimOs {
         FreePhysicalMemory = [int64]($W.Ram / 2KB) }
 }
 
+# Win32_ComputerSystem of this host, or of a node ($Node, its full name $Fqdn). A node gives its computer name (Name) and its
+# host name (DNSHostName): the first part of its full name, or its world key ComputerName (a network name of a cluster role
+# that a node of another name answers); its host name is that name in small letters, or its world key HostName.
 function global:Get-HVCimComputer {
-    param($Node)
+    param($Node, [string]$Fqdn = '')
     $W = $global:HVWorld
     if ($Node) {
+        $name = ($Fqdn -split '\.')[0].ToUpper()
+        if ($Node.ComputerName) { $name = "$($Node.ComputerName)" }
+        $dns = $name.ToLower()
+        if ($Node.HostName) { $dns = "$($Node.HostName)" }
         return [pscustomobject]@{ Manufacturer = 'Dell Inc.'; Model = 'PowerEdge R760'; PartOfDomain = $true; Domain = 'corp.example'
-            HypervisorPresent = $true; NumberOfLogicalProcessors = $Node.Cap.Lp; TotalPhysicalMemory = $Node.Cap.Mem }
+            HypervisorPresent = $true; NumberOfLogicalProcessors = $Node.Cap.Lp; TotalPhysicalMemory = $Node.Cap.Mem
+            Name = $name; DNSHostName = $dns }
     }
     return [pscustomobject]@{ Manufacturer = 'Dell Inc.'; Model = 'PowerEdge R740'; PartOfDomain = $W.PartOfDomain; Domain = 'corp.example'
         HypervisorPresent = $W.Hypervisor; NumberOfLogicalProcessors = $W.Cpus; TotalPhysicalMemory = $W.Ram }
@@ -63,6 +71,16 @@ function global:Get-HVClusterSelf {
     if (-not $Entry.ContainsKey('Name')) { return (Get-HVCimOther -ClassName $ClassName) }
     if ($ClassName -eq 'MSCluster_Cluster') { return [pscustomobject]@{ Name = $Entry.Name; Fqdn = $Fqdn } }
     foreach ($x in @($Entry.Nodes)) { [pscustomobject]@{ Name = $x.Name; State = [uint32]$x.State } }
+}
+
+# Win32_ComputerSystem under the full name of a cluster's account: the node that holds the cluster's name answers with its
+# own computer name. Its entry's Owner, else the first node the entry lists, else the first node of the world's cluster.
+function global:Get-HVClusterOwner {
+    param($Entry)
+    $owner = "$($Entry.Owner)"
+    if (-not $owner -and @($Entry.Nodes).Count -gt 0) { $owner = "$(@($Entry.Nodes)[0].Name)" }
+    if (-not $owner) { $owner = "$(@($global:HVWorld.Cluster.Nodes)[0].Name)" }
+    return [pscustomobject]@{ Name = $owner; DNSHostName = $owner.ToLower(); PartOfDomain = $true; Domain = 'corp.example' }
 }
 
 # New-CimSession: a session that carries what it was asked for (the computer, the way to sign in, the time-out), kept in
@@ -107,14 +125,15 @@ function global:Get-HVCim {
     param([string]$ClassName, [string]$ComputerName)
     $W = $global:HVWorld
     $cn = "$ComputerName".ToLower()
-    $self = ($cn -and $W.Clusters -and $W.Clusters.ContainsKey($cn) -and $ClassName -like 'MSCluster_*')
-    if ($self) { return (Get-HVClusterSelf -Entry $W.Clusters[$cn] -Fqdn $cn -ClassName $ClassName) }
+    $self = ($cn -and $W.Clusters -and $W.Clusters.ContainsKey($cn))
+    if ($self -and $ClassName -like 'MSCluster_*') { return (Get-HVClusterSelf -Entry $W.Clusters[$cn] -Fqdn $cn -ClassName $ClassName) }
+    if ($self -and $ClassName -eq 'Win32_ComputerSystem') { return (Get-HVClusterOwner -Entry $W.Clusters[$cn]) }
     $node = $null
     if ($cn -and $W.Nodes.ContainsKey($cn)) { $node = $W.Nodes[$cn] }
     if ($node -and $ClassName -eq 'MSCluster_Cluster') { return (Get-HVNodeOwnCluster -Node $node) }
     switch ($ClassName) {
         'Win32_OperatingSystem' { Get-HVCimOs -Node $node }
-        'Win32_ComputerSystem' { Get-HVCimComputer -Node $node }
+        'Win32_ComputerSystem' { Get-HVCimComputer -Node $node -Fqdn $cn }
         'Win32_Processor' { Get-HVCimProcessor -Node $node }
         'MSFT_NetAdapter' {
             if ($node) { [pscustomobject]@{ ConnectorPresent = $true; Virtual = $false; MediaConnectState = 1; Speed = $node.Cap.Nic } }

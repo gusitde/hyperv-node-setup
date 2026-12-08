@@ -1,4 +1,4 @@
-# Security (C2, C3 of 2.0.1): the real Find-Cluster against the stand-in CIM answers. A cluster that names itself, its full name
+# Security: the real Find-Cluster against the stand-in CIM answers. A cluster that names itself, its full name
 # or one of its nodes with something that is not a computer name is refused: the error names the refused text without control
 # characters and cut short, and no node is handed on. Good names still pass. ASCII only.
 

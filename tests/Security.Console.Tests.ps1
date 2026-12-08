@@ -1,7 +1,7 @@
-# Security (C1 of 2.0.1): what reaches the console. ConvertTo-ShownText with a table, and the printing functions of the product (the
+# Security: what reaches the console. ConvertTo-ShownText with a table, and the printing functions of the product (the
 # real ones, not the mocks that only record text) with names that carry an escape character (0x1B), a bell (0x07) or a C1 control
-# (0x9B): a VM, a switch, a node, a question, a step text. No console line holds such a character as it came. After the second
-# review: the characters that reorder or hide text, every cell of a table, the FAILED line, the prompt and the marked lists too.
+# (0x9B): a VM, a switch, a node, a question, a step text. No console line holds such a character as it came. The same holds for
+# the characters that reorder or hide text, every cell of a table, the FAILED line, the prompt and the marked lists.
 # ASCII only.
 
 BeforeDiscovery {

@@ -45,7 +45,7 @@ Describe 'Get-NodeClusterAnswer: the session that demands Kerberos' {
         Install-HVMocks
         Install-HVMocksExtraCluster
         Add-HVCluster -W $global:HVWorld
-        $script:Ask = { Get-NodeClusterAnswer -Fqdn $script:Fqdn -Cluster 'AZL-OLD' }
+        $script:Ask = { Get-NodeClusterAnswer -Fqdn $script:Fqdn -Cluster 'AZL-OLD' -Node 'AZL-N2' }
     }
 
     It 'it is made once, under the full name, with Kerberos and a time-out of 30 seconds, and never another way' {
@@ -57,7 +57,7 @@ Describe 'Get-NodeClusterAnswer: the session that demands Kerberos' {
         $s = @(Get-HVCimSessions $script:Fqdn)
         $s.Count | Should -Be 1
         $s[0].Authentication | Should -BeExactly 'Kerberos'
-        $s[0].Asked | Should -Be @('MSCluster_Cluster')
+        $s[0].Asked | Should -Be @('MSCluster_Cluster', 'Win32_ComputerSystem')
     }
     It 'it is removed after <Label>, once, after the question' -ForEach $endings {
         if ($Says -eq 'NoCluster') { Set-HVNodeSays -W $global:HVWorld -Node 'AZL-N2' -NoCluster }
@@ -162,11 +162,11 @@ Describe 'How a failure of the question is told' {
     It 'the answer of a node carries Retry Kerberos only for a failure of Kerberos' {
         Mock Test-TcpPort { $true }
         Mock Read-NodeOwnCluster { throw (New-HVKerberosError) }
-        (Get-NodeClusterAnswer -Fqdn 'k.corp.example' -Cluster 'AZL-OLD').Retry | Should -BeExactly 'Kerberos'
+        (Get-NodeClusterAnswer -Fqdn 'k.corp.example' -Cluster 'AZL-OLD' -Node 'K').Retry | Should -BeExactly 'Kerberos'
         Mock Read-NodeOwnCluster { throw (New-HVCimError -Message 'Zugriff verweigert' -ErrorId 'HRESULT 0x80070005,x') }
-        (Get-NodeClusterAnswer -Fqdn 'k.corp.example' -Cluster 'AZL-OLD').Retry | Should -BeExactly ''
-        Mock Read-NodeOwnCluster { 'AZL-OLD' }
-        (Get-NodeClusterAnswer -Fqdn 'k.corp.example' -Cluster 'AZL-OLD').Retry | Should -BeExactly ''
+        (Get-NodeClusterAnswer -Fqdn 'k.corp.example' -Cluster 'AZL-OLD' -Node 'K').Retry | Should -BeExactly ''
+        Mock Read-NodeOwnCluster { @{ Cluster = 'AZL-OLD'; Computer = 'K'; Dns = 'k' } }
+        (Get-NodeClusterAnswer -Fqdn 'k.corp.example' -Cluster 'AZL-OLD' -Node 'K').Retry | Should -BeExactly ''
     }
     It 'Test-NodeHasNoCluster: <Label>: <Want>' -ForEach @(
         @{ Label = 'the number of a missing namespace, from the question'; Id = 'HRESULT 0x8004100e,x'; Message = 'x'; Mark = $false; Want = $true }
@@ -268,7 +268,13 @@ Describe 'The product never asks a node by name in root\MSCluster any more' {
         $lines = @($code -split "`r?`n" | Where-Object { $_ -notmatch '^\s*#' })
         @($lines | Where-Object { $_ -match 'Get-CimInstance' -and $_ -match '-ComputerName' }).Count | Should -Be 0
         @($lines | Where-Object { $_ -match 'Get-CimInstance' }).Count | Should -Be 1
-        @($lines | Where-Object { $_ -match "Get-CimInstance -CimSession \`$session -Namespace 'root\\MSCluster'" }).Count | Should -Be 1
+        @($lines | Where-Object { $_ -match 'Get-CimInstance -CimSession \$session -Namespace \$space -ClassName \$class ' }).Count | Should -Be 1
+        # The namespace of each class: root\MSCluster for the cluster, root\cimv2 for the computer's own name, and no other.
+        @($lines | Where-Object { $_ -match "return 'root\\(MSCluster|cimv2)'" }).Count | Should -Be 2
+        @($lines | Where-Object { $_ -match "'root\\" -and $_ -notmatch "return 'root\\(MSCluster|cimv2)'" }).Count | Should -Be 0
+        Get-KerberosClassSpace -ClassName 'MSCluster_Cluster' | Should -BeExactly 'root\MSCluster'
+        Get-KerberosClassSpace -ClassName 'MSCluster_Node' | Should -BeExactly 'root\MSCluster'
+        Get-KerberosClassSpace -ClassName 'Win32_ComputerSystem' | Should -BeExactly 'root\cimv2'
         @($lines | Where-Object { $_ -match 'New-CimSession' }).Count | Should -Be 1
         @($lines | Where-Object { $_ -match 'New-CimSession -ComputerName \$Fqdn -Authentication Kerberos ' }).Count | Should -Be 1
         @($lines | Where-Object { $_ -match 'Remove-CimSession -CimSession \$session' }).Count | Should -Be 1

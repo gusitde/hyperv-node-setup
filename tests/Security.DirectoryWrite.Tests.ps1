@@ -1,4 +1,4 @@
-# Security (C4 of 2.0.1): the last gate before a write to Active Directory. The real Add-DirectoryDelegation throws before the
+# Security: the last gate before a write to Active Directory. The real Add-DirectoryDelegation throws before the
 # searcher is asked when an account is no computer name or when one of the names to write is not one of the two services of a
 # computer; a fitting write goes through. ASCII only.
 

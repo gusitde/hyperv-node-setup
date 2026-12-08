@@ -10,6 +10,7 @@ main{min-width:0}
 .runs-nav li a{display:block;padding:2px 4px;text-decoration:none;color:var(--ink);border-radius:6px;overflow-wrap:anywhere}
 .runs-nav li a:hover{background:var(--accent-soft)}
 .runs-nav .sid{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-weight:650;color:var(--accent)}
+.runs-nav .grp{margin:6px 0 2px;font-size:.8rem;color:var(--muted);font-weight:650}
 .runs-nav .chip{font-size:.68rem;padding:0 6px}
 @media (min-width:1100px){
   .layout{grid-template-columns:300px minmax(0,1fr);align-items:start}

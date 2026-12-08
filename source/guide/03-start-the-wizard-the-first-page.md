@@ -10,8 +10,8 @@ There is no dry-run switch. A phase that changes something shows a dry run first
 
 ### What you see first
 
-1. A banner with the version (V 2.0.1).
-2. A SERVER section: the PowerShell modules, the server model and Service Tag, the Windows version, the storage controller, and whether the server is a member of a domain. Without a domain it shows a WARN: Kerberos live migration needs both hosts in Active Directory. The run stops here, with a FAIL and exit code 1, when you are not Administrator, when this is PowerShell 7, when a module is missing, when this is a client Windows, or when the processor cannot run Hyper-V. Two things only warn, and the run goes on: a Windows Server older than 2022 (build below 20348), and a folder of the wizard that is not on the server's own disk (a file share, a drive that is not fixed) or that accounts other than the administrators group, the system and the account that runs the wizard can change. For that folder the WARN says the place, or who and what, and that phase 1, phase 2 and "Prepare the test VM for a move" do not start from it. Phases 3 and 4 and the checks go on. See the chapter on copying the folder. The PowerShell 7 line says: "This is PowerShell 7.x (pwsh). The wizard is made for Windows PowerShell 5.1: start "Windows PowerShell" as administrator (powershell.exe) and run it there. Nothing was changed."
+1. A banner with the version (V 2.1.0).
+2. A SERVER section: the PowerShell modules, the server model and Service Tag, the Windows version, the storage controller, and whether the server is a member of a domain. Without a domain it shows a WARN: Kerberos live migration needs both hosts in Active Directory. The run stops here, with a FAIL and exit code 1, when you are not Administrator, when this is PowerShell 7, when a module is missing, when this is a client Windows, or when the processor cannot run Hyper-V. Two things only warn, and the run goes on: a Windows Server older than 2022 (build below 20348), and a folder of the wizard that is not on the server's own disk (a file share, a drive that is not fixed) or that accounts other than the administrators group, the system and the account that runs the wizard can change. For that folder the WARN says the place, or who and what, and that phase 1, phase 2, phase 5 and "Prepare the test VM for a move" do not start from it. Phases 3 and 4 and the checks go on. A phase that does not start says so with a FAIL (see the chapter on copying the folder). The PowerShell 7 line says: "This is PowerShell 7.x (pwsh). The wizard is made for Windows PowerShell 5.1: start "Windows PowerShell" as administrator (powershell.exe) and run it there. Nothing was changed."
 3. The first page:
 
 ```
@@ -24,23 +24,25 @@ There is no dry-run switch. A phase that changes something shows a dry run first
      2) Phase 2 - Link with the cluster    not run yet
      3) Phase 3 - Scan both sides          not run yet
      4) Phase 4 - Create the report        not run yet
-     5) Check the test VM: is it ready to move?
-     6) Prepare the test VM for a move (the ISO leaves it)
-     7) Settings: show them, or have the questions asked again
-     8) Exit
+     5) Phase 5 - Move VMs                 not run yet
+     6) Check the test VM: is it ready to move?
+     7) Prepare the test VM for a move (the ISO leaves it)
+     8) Settings: show them, or have the questions asked again
+     9) Exit
 
     choice # [1]: 
 ```
 
-Type the number and press Enter. Enter alone takes the number in [brackets]: that is the first phase that is not done yet.
+Type the number and press Enter. Enter alone takes the number in [brackets]: that is the first of the phases 1 to 4 that is not done yet. Enter never offers phase 5: it moves VMs, so you type its number.
 
 | Number | What it does |
 |--------|--------------|
 | 1 to 4 | Runs that phase (see the next chapters). |
-| 5 Check the test VM | Prints the readiness list READY TO MOVE? of the test VM and of this host. It only reads. See the chapter on the test VM. |
-| 6 Prepare the test VM | Takes the ISO out of the test VM and sets its boot order. See the chapter on the test VM. |
-| 7 Settings | Shows every setting, where its value comes from, and offers to have the questions asked again. |
-| 8 Exit | Ends the wizard. |
+| 5 Phase 5 - Move VMs | Moves VMs between the cluster and this node. It has its own page and flows. See the chapter on phase 5. |
+| 6 Check the test VM | Prints the readiness list READY TO MOVE? of the test VM and of this host. It only reads. See the chapter on the test VM. |
+| 7 Prepare the test VM | Takes the ISO out of the test VM and sets its boot order. See the chapter on the test VM. |
+| 8 Settings | Shows every setting, where its value comes from, and offers to have the questions asked again. |
+| 9 Exit | Ends the wizard. |
 
 After each thing that ran, the wizard waits for Enter and shows the first page again. The exit code of the wizard is the exit code of the last thing that ran. The only exception: when Windows must restart, the wizard ends at once (exit code 10).
 
@@ -57,7 +59,7 @@ The first page shows how the last run of each phase ended:
 | a step failed | Exit code 3. |
 | waits for the restart of Windows | Exit code 10. |
 
-This is only a note, kept in `HyperV-Node.phases.json` next to the script. It is never a proof: every phase reads the real state of the server each time it runs. A note written on another server is not used. A dry run of phase 1 or 2 in a session that cannot ask is not noted.
+This is only a note, kept in `HyperV-Node.phases.json` next to the script. It is never a proof: every phase reads the real state of the server each time it runs. A note written on another server is not used. A dry run of phase 1 or 2 in a session that cannot ask is not noted, and neither is a run of phase 5 in such a session. Otherwise phase 5 gets its note from its exit code, in the same words: "Back to the first page" is noted as "stopped by you".
 
 ### The line "Settings from"
 
@@ -80,7 +82,7 @@ The first page and the dry run of phase 1 say where the settings come from:
    - FAIL: this stops the phase
    - INFO: a fact
    - ASK: a setting is still missing
-4. When something is to be changed, the wizard asks: **Go through the steps now?** Each change is explained and asked on its own before it is made. Answer n and nothing is changed (exit code 2). Phases 3 and 4 and the two entries for the test VM have no dry run and no such question: they go straight to their steps.
+4. When something is to be changed, the wizard asks: **Go through the steps now?** Each change is explained and asked on its own before it is made. Answer n and nothing is changed (exit code 2). Phases 3, 4 and 5 and the two entries for the test VM have no dry run and no such question: phases 3 and 4 and the two entries go straight to their steps, and phase 5 shows its page, then asks before each step of the flow that you choose.
 5. Each step is shown like this:
 
 ```

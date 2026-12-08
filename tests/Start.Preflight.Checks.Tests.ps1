@@ -60,7 +60,7 @@ Describe 'Preflight: a Windows Server older than Windows Server 2022' {
         $global:HVWorld.Build = $Build
         Get-Preflight | Should -BeFalse -Because 'a WARN does not stop the run'
         $says = "^WARN This Windows Server \(build $Build\) is older than Windows Server 2022\. The wizard is made for 2022 and 2025, " +
-            'and nothing of it was tested on an older one: read every dry run with care\.$'
+            'not for an older one: read every step with care\.$'
         (Get-HVLineMatch $says).Count | Should -Be $Warn
         (Get-HVLineMatch '^WARN This Windows Server').Count | Should -Be $Warn
     }
@@ -86,7 +86,7 @@ Describe 'Preflight: the folder of the wizard is open for others' {
         $warn = '^WARN Accounts other than the administrators group, the system and the account that runs the wizard can change ' +
             'the folder of the wizard \(' + [regex]::Escape($script:Folder) + '\): ' +
             'BUILTIN\\Users may write to the folder itself; CORP\\bob owns HyperV-Node\.answers\.json\. ' +
-            'What is saved in this folder steers the next run, so phase 1, phase 2 and "Prepare the test VM for a move" do not ' +
+            'What is saved in this folder steers the next run, so phase 1, phase 2, phase 5 and "Prepare the test VM for a move" do not ' +
             'start from it\. Copy the folder from the zip again to C:\\Program Files\\HyperV-Node-Setup and start the wizard there\. ' +
             'Take a saved file along only after you have read it\.$'
         (Get-HVLineMatch $warn).Count | Should -Be 1

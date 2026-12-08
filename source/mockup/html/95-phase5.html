@@ -1,0 +1,96 @@
+<div class="phasehead" id="phase5">
+  <p class="eyebrow">Phase 5 &middot; moves VMs; on your yes, changes the cluster's care of one VM; installs the cluster commands here when they are missing</p>
+  <h2>Move VMs</h2>
+  <p class="say">No setting is asked. The page reads the cluster and the record of the moves, says what it found, and asks what you would like to do. {{+}}
+  Every VM is checked, explained and asked on its own. A VM that runs is moved while it runs, with its disks; a VM that is off is moved as it is. {{+}}
+  Microsoft does not support live migration between Windows Server and Azure Local: the page always says so, and each run asks one yes to it before the {{+}}
+  first running VM moves. On your yes for each VM the wizard takes it out of the cluster's care, or puts it back. It changes nothing else on the cluster, {{+}}
+  ever.</p>
+  <p class="laterline"><b>The screens of phase 5:</b> <a href="#mvpage">the page of phase 5</a> &middot; <a href="#mvprove">Prove the path with the test {{+}}
+  VM</a> &middot; <a href="#mvin">Move VMs from the cluster to this server</a> (<a href="#mvinend">the second VM and the table at the end</a>) &middot; {{+}}
+  <a href="#mvout">Move VMs from this server to the cluster</a> &middot; <a href="#mvwrong">When something goes wrong</a></p>
+</div>
+<div class="phasebody">
+  <section class="card screens" id="mvpage" aria-label="The page of phase 5">
+      <h3>The page of phase 5, as the console shows it</h3>
+      <p class="note">Lines of real runs of the wizard on a stand-in server, with a made-up cluster AZL-OLD of three nodes and the host HV-NODE-01: {{+}}
+  nothing here ran on real hardware. The page is read in this order: the title and what the phase does, Microsoft's sentence about live moves, the record, {{+}}
+  the one change the page can make itself (the cluster commands), the warnings that apply, the state, and the choices. The names and sizes belong to the {{+}}
+  stand-in server; every time reads 00:00.</p>
+      <div class="term"><div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="title">Phase 5 chosen {{+}}
+  with 5 on the first page: the cluster commands are not on this server yet, so one asked step comes first (run 10)</span></div>
+<pre><span class="t-sec">-- Phase 5 - Move VMs --------------------------------------------------------</span>
+<span class="t-dim">  Moves VMs between the cluster and this server while they run, with their disks.</span>
+<span class="t-dim">  Each VM is checked, explained and asked on its own.</span>
+<span class="t-warn">  WARN  Microsoft does not support live migration between Windows Server and Azure Local, in either direction. Onto Azure Local it {{+}}
+  supports the move of a VM that is shut down; away from Azure Local it names no supported way at all. This wizard moves a running VM with Hyper-V's own {{+}}
+  commands only after your yes.</span>
+<span class="t-info">  INFO  The record of the moves: C:\HyperV-Node-Setup\HyperV-Node.moves.json</span>
+<span class="t-info">  INFO  It is made with the first move. Keep it with the script: a new version needs it in its folder.</span>
+<span class="t-info">  INFO  The cluster commands (the Windows feature RSAT-Clustering-PowerShell) are not on this server.</span>
+
+<span class="t-hi">  STEP 1/1  C.1  Cluster commands</span>  <span class="t-warn">[CHANGES THIS SERVER]</span>
+  <span class="t-sec">[</span><span class="t-dim">&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;{{+}}
+  &#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;</span><span class="t-sec">]</span>{{+}}
+  <span class="t-dim">  0/1 steps</span>
+      What: installs the Windows feature RSAT-Clustering-PowerShell on this server: the PowerShell commands for a failover cluster. Nothing else comes {{+}}
+  with it: no cluster service, no restart, and this server does not become a node.
+      Why:  phase 5 reads the cluster role of a VM with these commands and, after your yes, takes a VM out of the cluster's care or puts it back. They {{+}}
+  must run here: inside a remote session on a node they are refused.
+<span class="t-sec">      Command: Install-WindowsFeature -Name RSAT-Clustering-PowerShell</span>
+
+<span class="t-hi">  Install the cluster commands on this server?</span>
+  &gt; [y/N]: y
+<span class="t-ok">  OK    checked: the cluster commands are on this server</span>
+
+<span class="t-sec">  ========================================================================</span>
+<span class="t-sec">  Cluster commands for this server</span>
+<span class="t-sec">  Step  Name                                             Result Time</span>
+<span class="t-ok">  C.1   Cluster commands                                 OK     00:00</span>
+<span class="t-sec">  ------------------------------------------------------------------------</span>
+  totals: 1 done, 0 failed, 0 not done
+<span class="t-warn">  WARN  Azure Local's cloud layer (MOC) runs on this cluster (the service wssdagent is on AZL-N1, AZL-N2, AZL-N3). Microsoft does not {{+}}
+  support moving an Azure Local VM (one made in Azure) out of its cluster or moving its storage: such a VM can become unmanageable from Azure, and there {{+}}
+  is no supported way to turn a moved VM back into an Azure Local VM. This server cannot see which VMs were made in Azure. VMs of AKS on this cluster may {{+}}
+  not be known by their name: check each VM before you mark it.</span>
+
+<span class="t-sec">==== STATE ===================================================================</span>
+<span class="t-info">  INFO  The path is not proven yet for AZL-OLD: 'Prove the path' moves the test VM to a node and back.</span>
+<span class="t-info">  INFO  The test VM VM01 is on this server.</span>
+
+<span class="t-hi">  What would you like to do?</span>
+
+     1) Prove the path: move the test VM to a cluster node and back
+     2) Move VMs from the cluster to this server
+     3) Move VMs from this server to the cluster
+     4) Back to the first page
+
+    choice #: 1</pre></div>
+      <div class="term"><div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="title">Phase 5 chosen {{+}}
+  again after the path was proven: the cluster commands are there, so the page goes straight to the warnings, the state and the choices (run 11)</span></div>
+<pre><span class="t-sec">-- Phase 5 - Move VMs --------------------------------------------------------</span>
+<span class="t-dim">  Moves VMs between the cluster and this server while they run, with their disks.</span>
+<span class="t-dim">  Each VM is checked, explained and asked on its own.</span>
+<span class="t-warn">  WARN  Microsoft does not support live migration between Windows Server and Azure Local, in either direction. Onto Azure Local it {{+}}
+  supports the move of a VM that is shut down; away from Azure Local it names no supported way at all. This wizard moves a running VM with Hyper-V's own {{+}}
+  commands only after your yes.</span>
+<span class="t-info">  INFO  The record of the moves: C:\HyperV-Node-Setup\HyperV-Node.moves.json</span>
+<span class="t-warn">  WARN  Azure Local's cloud layer (MOC) runs on this cluster (the service wssdagent is on AZL-N1, AZL-N2, AZL-N3). Microsoft does not {{+}}
+  support moving an Azure Local VM (one made in Azure) out of its cluster or moving its storage: such a VM can become unmanageable from Azure, and there {{+}}
+  is no supported way to turn a moved VM back into an Azure Local VM. This server cannot see which VMs were made in Azure. VMs of AKS on this cluster may {{+}}
+  not be known by their name: check each VM before you mark it.</span>
+
+<span class="t-sec">==== STATE ===================================================================</span>
+<span class="t-info">  INFO  The path is proven with AZL-N1 (AZL-OLD) on 2026-12-08 09:00; the cluster let the test VM go without stopping it, and this {{+}}
+  server gave it its role back.</span>
+<span class="t-info">  INFO  The test VM VM01 is on this server.</span>
+
+<span class="t-hi">  What would you like to do?</span>
+
+     1) Prove the path: move the test VM to a cluster node and back
+     2) Move VMs from the cluster to this server
+     3) Move VMs from this server to the cluster
+     4) Back to the first page
+
+    choice #: 2</pre></div>
+  </section>

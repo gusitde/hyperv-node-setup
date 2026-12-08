@@ -1,3 +1,3 @@
 # The version of the script. The manifest HyperVNode.psd1 carries the same number; a test keeps the two equal.
 
-$script:ScriptVersion = '2.0.1'
+$script:ScriptVersion = '2.1.0'

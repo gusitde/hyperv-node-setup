@@ -214,7 +214,7 @@ svg .stepn{fill:var(--panel);font:700 10px system-ui,-apple-system,"Segoe UI",Ar
   <a class="themebtn" href="GUIDE.html" style="margin-right:8px">Step-by-step guide</a>
   <p class="eyebrow">Setup-HyperVNode.ps1 &middot; mock-up of the whole process</p>
   <h1>The wizard runs in phases: you choose the phase on its first page</h1>
-  <p class="lede">The wizard opens the way the other kits do: a banner, the state of this server, and a numbered list. You choose a phase by its number. The phase says what it will do and why, asks its own questions, shows a dry run, and then goes step by step: every change is explained and asked before it runs, and checked after. Below: the first page, every phase with its steps, the screens of each phase, and the three other entries of the first page.</p>
+  <p class="lede">The wizard opens with a banner, the state of this server, and a numbered list. You choose a phase by its number. The phase says what it will do and why and asks its own questions. Phases 1 and 2 show a dry run first; phase 5 shows its page. Then it goes step by step: every change is explained and asked before it runs, and checked after. Below: the first page, every phase with its steps, the screens of each phase, and the three other entries of the first page.</p>
   <div class="ways">
     <div class="way"><span class="n">1</span><div><b>Way 1: the questions</b><span><code>.\Setup-HyperVNode.ps1</code> opens the first page. Choose a phase: it asks what is not in the saved answers. Enter keeps the value in [brackets].</span></div></div>
     <div class="way"><span class="n">2</span><div><b>Way 2: a JSON file</b><span><code>.\Setup-HyperVNode.ps1 -ConfigFile .\HyperV-Node.json</code> opens the same first page. No setting is asked; every change is still asked. Same keys, same checks.</span></div></div>
@@ -222,7 +222,7 @@ svg .stepn{fill:var(--panel);font:700 10px system-ui,-apple-system,"Segoe UI",Ar
 </header>
 
 <section class="process" id="phases" aria-label="The phases">
-  <h2>The first page, and the four phases with their steps</h2>
+  <h2>The first page, and the five phases with their steps</h2>
   <div class="phaseboard">
     <article class="phase" id="pc1">
       <header><span class="n">1</span><h3>Set up this node</h3><span class="badge2 chg">changes this server</span></header>
@@ -286,6 +286,20 @@ svg .stepn{fill:var(--panel);font:700 10px system-ui,-apple-system,"Segoe UI",Ar
       <p class="start">To start it: choose <kbd>4</kbd> on the first page.</p>
       <a class="go" href="#phase4">Screen and report of phase 4</a>
     </article>
+    <article class="phase" id="pc5">
+      <header><span class="n">5</span><h3>Move VMs</h3><span class="badge2 chg">moves VMs</span></header>
+      <p class="who">An administrator of this host and of the cluster nodes. Its screens are runs of the wizard on a stand-in server: phase 5 has not run on real hardware yet.</p>
+      <ol class="tasks">
+        <li><b>C.1</b><span><b>Cluster commands</b> asked only when they are missing: the Windows feature RSAT-Clustering-PowerShell; no cluster service, no restart</span></li>
+        <li><b>T.1-7</b><span><b>Prove the path</b> the test VM goes to a node and back; its cluster role is made and taken away to try the cluster's care</span></li>
+        <li><b>I.1-5</b><span><b>From the cluster to this server</b> check, out of the cluster's care, check again, move, verify; one VM at a time</span></li>
+        <li><b>O.1-4</b><span><b>From this server to the cluster</b> check, move, under the cluster's care, verify</span></li>
+        <li><b>R.1</b><span><b>Put a VM back under the cluster's care</b> after a move that did not happen; also what the next start offers first</span></li>
+      </ol>
+      <p class="ends">VMs are marked in a list. Every VM is checked, explained and asked on its own, and read back. Nothing else on the cluster is changed.</p>
+      <p class="start">To start it: choose <kbd>5</kbd> on the first page. Enter never offers it.</p>
+      <a class="go" href="#phase5">Screens of phase 5</a>
+    </article>
   </div>
   <div class="menuwrap" id="firstpage">
     <div class="card term" aria-label="The first page of the wizard as the console shows it">
@@ -299,16 +313,17 @@ svg .stepn{fill:var(--panel);font:700 10px system-ui,-apple-system,"Segoe UI",Ar
       <div class="states" id="states" role="group" aria-label="Example states of a server"></div>
       <dl class="facts">
         <dt><kbd>1</kbd> to <kbd>4</kbd></dt><dd>starts that phase, also one that is done: it reads the server first and does only what is still to do</dd>
-        <dt><kbd>5</kbd> <kbd>6</kbd> <kbd>7</kbd></dt><dd>check the test VM, prepare it for a move, show the settings: a screen each, below the four phases</dd>
-        <dt><kbd>8</kbd></dt><dd>Exit</dd>
-        <dt><kbd>Enter</kbd></dt><dd>takes the number in [ ]: the next phase that is not done</dd>
+        <dt><kbd>5</kbd></dt><dd>starts phase 5, Move VMs: it moves VMs between the cluster and this server. Enter never offers it: its number is typed. <a href="#phase5">Its screens</a></dd>
+        <dt><kbd>6</kbd> <kbd>7</kbd> <kbd>8</kbd></dt><dd>check the test VM, prepare it for a move, show the settings: a screen each, below the five phases</dd>
+        <dt><kbd>9</kbd></dt><dd>Exit</dd>
+        <dt><kbd>Enter</kbd></dt><dd>takes the number in [ ]: the next of the phases 1 to 4 that is not done</dd>
         <dt>Every phase</dt><dd>says what it does and why, asks its questions (each with its reason), and shows a dry run first: nothing is changed</dd>
         <dt>Every change</dt><dd>is its own step: what it does, why, the command behind it, then yes or no. Anything that erases needs a typed yes</dd>
-        <dt>At the end</dt><dd>a results table: step, result, time. OK, DONE (the server was already so), FAIL, SKIP (declined, or left out with its reason: the phase goes on), STOP (declined, the phase ends), LEFT (not reached). Enter brings the first page back</dd>
+        <dt>At the end</dt><dd>a results table: step, result, time. OK, DONE (the server was already so), FAIL, SKIP (declined, or left out with its reason: the phase goes on), STOP (declined, the phase ends; in a list of VMs of phase 5 only that VM's flow ends, and the list goes on), LEFT (not reached). Enter brings the first page back</dd>
       </dl>
     </div>
   </div>
-  <p class="laterline"><b>Also on the first page:</b> <kbd>5</kbd> <a href="#check">Check the test VM</a> runs the 12 readiness checks, <kbd>6</kbd> <a href="#prepare">Prepare the test VM for a move</a> takes the ISO out of the VM (steps M.1 to M.3), <kbd>7</kbd> <a href="#settings">Settings</a> shows what the wizard holds. <b>Not done by this wizard:</b> joining the domain, any change on a cluster node, the move itself.</p>
+  <p class="laterline"><b>Also on the first page:</b> <kbd>6</kbd> <a href="#check">Check the test VM</a> runs the 12 readiness checks, <kbd>7</kbd> <a href="#prepare">Prepare the test VM for a move</a> takes the ISO out of the VM (steps M.1 to M.3), <kbd>8</kbd> <a href="#settings">Settings</a> shows what the wizard holds. <b>Not done by this wizard:</b> joining the domain, and any change on the cluster other than the one that phase 5 makes for one VM at a time and only on your yes: taking a VM out of the cluster's care, or putting it back.</p>
 </section>
 
 <div class="phasehead" id="phase1">
@@ -522,10 +537,11 @@ svg .stepn{fill:var(--panel);font:700 10px system-ui,-apple-system,"Segoe UI",Ar
      2) Phase 2 - Link with the cluster    not run yet
      3) Phase 3 - Scan both sides          not run yet
      4) Phase 4 - Create the report        not run yet
-     5) Check the test VM: is it ready to move?
-     6) Prepare the test VM for a move (the ISO leaves it)
-     7) Settings: show them, or have the questions asked again
-     8) Exit
+     5) Phase 5 - Move VMs                 not run yet
+     6) Check the test VM: is it ready to move?
+     7) Prepare the test VM for a move (the ISO leaves it)
+     8) Settings: show them, or have the questions asked again
+     9) Exit
 
     choice # [1]: 1
 
@@ -720,10 +736,11 @@ Disk1 7.00 TB RAW disk: ERASED and set up whole (GPT, NTFS 64 KB) -   disk 1 DEL
      2) Phase 2 - Link with the cluster    not run yet
      3) Phase 3 - Scan both sides          not run yet
      4) Phase 4 - Create the report        not run yet
-     5) Check the test VM: is it ready to move?
-     6) Prepare the test VM for a move (the ISO leaves it)
-     7) Settings: show them, or have the questions asked again
-     8) Exit
+     5) Phase 5 - Move VMs                 not run yet
+     6) Check the test VM: is it ready to move?
+     7) Prepare the test VM for a move (the ISO leaves it)
+     8) Settings: show them, or have the questions asked again
+     9) Exit
 
     choice # [1]: 1
 
@@ -878,10 +895,11 @@ Disk1 7.00 TB RAW disk: ERASED and set up whole (GPT, NTFS 64 KB) -   disk 1 DEL
      2) Phase 2 - Link with the cluster    not run yet
      3) Phase 3 - Scan both sides          not run yet
      4) Phase 4 - Create the report        not run yet
-     5) Check the test VM: is it ready to move?
-     6) Prepare the test VM for a move (the ISO leaves it)
-     7) Settings: show them, or have the questions asked again
-     8) Exit
+     5) Phase 5 - Move VMs                 not run yet
+     6) Check the test VM: is it ready to move?
+     7) Prepare the test VM for a move (the ISO leaves it)
+     8) Settings: show them, or have the questions asked again
+     9) Exit
 
     choice # [2]:</pre></div>
       <div class="term"><div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="title">Phase 1 chosen once more, when nothing is left to do: only the check of step 1.9</span></div>
@@ -894,10 +912,11 @@ Disk1 7.00 TB RAW disk: ERASED and set up whole (GPT, NTFS 64 KB) -   disk 1 DEL
      2) Phase 2 - Link with the cluster    not run yet
      3) Phase 3 - Scan both sides          not run yet
      4) Phase 4 - Create the report        not run yet
-     5) Check the test VM: is it ready to move?
-     6) Prepare the test VM for a move (the ISO leaves it)
-     7) Settings: show them, or have the questions asked again
-     8) Exit
+     5) Phase 5 - Move VMs                 not run yet
+     6) Check the test VM: is it ready to move?
+     7) Prepare the test VM for a move (the ISO leaves it)
+     8) Settings: show them, or have the questions asked again
+     9) Exit
 
     choice # [2]: 1
 
@@ -1529,8 +1548,563 @@ AZL-N3 FS01      Running 10.0       4 16     1,730      2,400       2 checkpoint
       <iframe class="reportframe" src="REPORT-SAMPLE.html" title="Sample of the sizing report"></iframe>
   </section>
 </div>
+<div class="phasehead" id="phase5">
+  <p class="eyebrow">Phase 5 &middot; moves VMs; on your yes, changes the cluster's care of one VM; installs the cluster commands here when they are missing</p>
+  <h2>Move VMs</h2>
+  <p class="say">No setting is asked. The page reads the cluster and the record of the moves, says what it found, and asks what you would like to do. Every VM is checked, explained and asked on its own. A VM that runs is moved while it runs, with its disks; a VM that is off is moved as it is. Microsoft does not support live migration between Windows Server and Azure Local: the page always says so, and each run asks one yes to it before the first running VM moves. On your yes for each VM the wizard takes it out of the cluster's care, or puts it back. It changes nothing else on the cluster, ever.</p>
+  <p class="laterline"><b>The screens of phase 5:</b> <a href="#mvpage">the page of phase 5</a> &middot; <a href="#mvprove">Prove the path with the test VM</a> &middot; <a href="#mvin">Move VMs from the cluster to this server</a> (<a href="#mvinend">the second VM and the table at the end</a>) &middot; <a href="#mvout">Move VMs from this server to the cluster</a> &middot; <a href="#mvwrong">When something goes wrong</a></p>
+</div>
+<div class="phasebody">
+  <section class="card screens" id="mvpage" aria-label="The page of phase 5">
+      <h3>The page of phase 5, as the console shows it</h3>
+      <p class="note">Lines of real runs of the wizard on a stand-in server, with a made-up cluster AZL-OLD of three nodes and the host HV-NODE-01: nothing here ran on real hardware. The page is read in this order: the title and what the phase does, Microsoft's sentence about live moves, the record, the one change the page can make itself (the cluster commands), the warnings that apply, the state, and the choices. The names and sizes belong to the stand-in server; every time reads 00:00.</p>
+      <div class="term"><div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="title">Phase 5 chosen with 5 on the first page: the cluster commands are not on this server yet, so one asked step comes first (run 10)</span></div>
+<pre><span class="t-sec">-- Phase 5 - Move VMs --------------------------------------------------------</span>
+<span class="t-dim">  Moves VMs between the cluster and this server while they run, with their disks.</span>
+<span class="t-dim">  Each VM is checked, explained and asked on its own.</span>
+<span class="t-warn">  WARN  Microsoft does not support live migration between Windows Server and Azure Local, in either direction. Onto Azure Local it supports the move of a VM that is shut down; away from Azure Local it names no supported way at all. This wizard moves a running VM with Hyper-V's own commands only after your yes.</span>
+<span class="t-info">  INFO  The record of the moves: C:\HyperV-Node-Setup\HyperV-Node.moves.json</span>
+<span class="t-info">  INFO  It is made with the first move. Keep it with the script: a new version needs it in its folder.</span>
+<span class="t-info">  INFO  The cluster commands (the Windows feature RSAT-Clustering-PowerShell) are not on this server.</span>
+
+<span class="t-hi">  STEP 1/1  C.1  Cluster commands</span>  <span class="t-warn">[CHANGES THIS SERVER]</span>
+  <span class="t-sec">[</span><span class="t-dim">&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;</span><span class="t-sec">]</span><span class="t-dim">  0/1 steps</span>
+      What: installs the Windows feature RSAT-Clustering-PowerShell on this server: the PowerShell commands for a failover cluster. Nothing else comes with it: no cluster service, no restart, and this server does not become a node.
+      Why:  phase 5 reads the cluster role of a VM with these commands and, after your yes, takes a VM out of the cluster's care or puts it back. They must run here: inside a remote session on a node they are refused.
+<span class="t-sec">      Command: Install-WindowsFeature -Name RSAT-Clustering-PowerShell</span>
+
+<span class="t-hi">  Install the cluster commands on this server?</span>
+  &gt; [y/N]: y
+<span class="t-ok">  OK    checked: the cluster commands are on this server</span>
+
+<span class="t-sec">  ========================================================================</span>
+<span class="t-sec">  Cluster commands for this server</span>
+<span class="t-sec">  Step  Name                                             Result Time</span>
+<span class="t-ok">  C.1   Cluster commands                                 OK     00:00</span>
+<span class="t-sec">  ------------------------------------------------------------------------</span>
+  totals: 1 done, 0 failed, 0 not done
+<span class="t-warn">  WARN  Azure Local's cloud layer (MOC) runs on this cluster (the service wssdagent is on AZL-N1, AZL-N2, AZL-N3). Microsoft does not support moving an Azure Local VM (one made in Azure) out of its cluster or moving its storage: such a VM can become unmanageable from Azure, and there is no supported way to turn a moved VM back into an Azure Local VM. This server cannot see which VMs were made in Azure. VMs of AKS on this cluster may not be known by their name: check each VM before you mark it.</span>
+
+<span class="t-sec">==== STATE ===================================================================</span>
+<span class="t-info">  INFO  The path is not proven yet for AZL-OLD: 'Prove the path' moves the test VM to a node and back.</span>
+<span class="t-info">  INFO  The test VM VM01 is on this server.</span>
+
+<span class="t-hi">  What would you like to do?</span>
+
+     1) Prove the path: move the test VM to a cluster node and back
+     2) Move VMs from the cluster to this server
+     3) Move VMs from this server to the cluster
+     4) Back to the first page
+
+    choice #: 1</pre></div>
+      <div class="term"><div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="title">Phase 5 chosen again after the path was proven: the cluster commands are there, so the page goes straight to the warnings, the state and the choices (run 11)</span></div>
+<pre><span class="t-sec">-- Phase 5 - Move VMs --------------------------------------------------------</span>
+<span class="t-dim">  Moves VMs between the cluster and this server while they run, with their disks.</span>
+<span class="t-dim">  Each VM is checked, explained and asked on its own.</span>
+<span class="t-warn">  WARN  Microsoft does not support live migration between Windows Server and Azure Local, in either direction. Onto Azure Local it supports the move of a VM that is shut down; away from Azure Local it names no supported way at all. This wizard moves a running VM with Hyper-V's own commands only after your yes.</span>
+<span class="t-info">  INFO  The record of the moves: C:\HyperV-Node-Setup\HyperV-Node.moves.json</span>
+<span class="t-warn">  WARN  Azure Local's cloud layer (MOC) runs on this cluster (the service wssdagent is on AZL-N1, AZL-N2, AZL-N3). Microsoft does not support moving an Azure Local VM (one made in Azure) out of its cluster or moving its storage: such a VM can become unmanageable from Azure, and there is no supported way to turn a moved VM back into an Azure Local VM. This server cannot see which VMs were made in Azure. VMs of AKS on this cluster may not be known by their name: check each VM before you mark it.</span>
+
+<span class="t-sec">==== STATE ===================================================================</span>
+<span class="t-info">  INFO  The path is proven with AZL-N1 (AZL-OLD) on 2026-12-08 09:00; the cluster let the test VM go without stopping it, and this server gave it its role back.</span>
+<span class="t-info">  INFO  The test VM VM01 is on this server.</span>
+
+<span class="t-hi">  What would you like to do?</span>
+
+     1) Prove the path: move the test VM to a cluster node and back
+     2) Move VMs from the cluster to this server
+     3) Move VMs from this server to the cluster
+     4) Back to the first page
+
+    choice #: 2</pre></div>
+  </section>
+  <section class="card screens" id="mvprove" aria-label="Prove the path with the test VM">
+      <h3>Prove the path with the test VM</h3>
+      <p class="note">Choice 1 of the page. The test VM VM01 of phase 1 runs and has no ISO (the operator started it with Start-VM before this run). It goes to a node of the cluster and comes back, with the cluster's care tried on it in between (steps T.3 to T.5): that is how the path is proven before a VM that matters travels it. The node, the volume and the live question are asked first; a switch is asked only when the node lacks the switch the test VM's card is on (here every node has ExtSwitch). What Hyper-V says at step T.4 is not known until the lab run: the stand-in server answers "nothing".</p>
+      <div class="term"><div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="title">Choice 1 on the page of phase 5: the place, the live question, then steps T.1 to T.7 (run 10)</span></div>
+<pre><span class="t-sec">-- Prove the path with the test VM -------------------------------------------</span>
+
+<span class="t-hi">  Which node of the cluster?</span>
+
+     1) AZL-N1 (azl-n1.corp.example)
+     2) AZL-N2 (azl-n2.corp.example)
+     3) AZL-N3 (azl-n3.corp.example)
+
+    choice #: 1
+
+<span class="t-hi">  Which volume of the cluster?</span>
+
+     1) C:\ClusterStorage\Volume1   2.54 TB free of 8.79 TB
+     2) C:\ClusterStorage\Volume2   2.93 TB free of 3.91 TB
+
+    choice #: 1
+
+<span class="t-hi">  Move running VMs although Microsoft does not support it?</span>
+<span class="t-dim">  Microsoft does not support live migration between Windows Server and Azure Local, in either direction.</span>
+<span class="t-dim">  Onto Azure Local it supports the move of a VM that is shut down; away from Azure Local it names no supported way at all.</span>
+<span class="t-dim">  A no leaves every running VM of this run where it is; a VM that is off is moved as it is.</span>
+  &gt; [y/N]: y
+
+<span class="t-hi">  STEP 1/7  T.1  Check</span>
+  <span class="t-sec">[</span><span class="t-dim">&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;</span><span class="t-sec">]</span><span class="t-dim">  0/7 steps</span>
+      What: reads VM01 again by its id, the destination as it is now, the processors of both sides and the folder there, and asks Hyper-V whether the move can be made (Compare-VM, the dry run of a move). It changes nothing.
+      Why:  everything that stops the move is found here, before anything is changed.
+<span class="t-info">  INFO  VM01 moves from this server to AZL-N1, into the folder C:\ClusterStorage\Volume1\HVNode-PathTest\VM01</span>
+<span class="t-info">  INFO  its disks hold 11 GB now, in 1 disk(s)</span>
+<span class="t-info">  INFO  it is running, and it keeps running during the move</span>
+<span class="t-info">  INFO  its automatic start action when its server starts: StartIfRunning</span>
+<span class="t-info">  INFO  card 'Network Adapter' (00155D100001): on the switch 'ExtSwitch' now; it goes on the switch of that name on AZL-N1; untagged</span>
+<span class="t-info">  INFO  room on C:\ClusterStorage\Volume1: 2.54 TB free on the volume</span>
+<span class="t-ok">  OK    checked: nothing stops the move</span>
+
+<span class="t-hi">  STEP 2/7  T.2  To the node</span>  <span class="t-warn">[MOVES A VM]</span>  <span class="t-warn">[PLACES A VM ON THE NODE AZL-N1]</span>
+  <span class="t-sec">[</span><span class="t-sec">&#9608;&#9608;&#9608;&#9608;</span><span class="t-dim">&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;</span><span class="t-sec">]</span><span class="t-dim">  1/7 steps</span>
+      What: moves VM01 with its disk from this server to the node AZL-N1, into C:\ClusterStorage\Volume1\HVNode-PathTest\VM01. The VM keeps running during the move.
+      Why:  this proves the way to the cluster before a VM that matters travels it: the sign-in between the two sides, the network of the move, and the storage there.
+<span class="t-sec">      Command: $vm = Get-VM -Id '2746ed56-6f87-0c05-6d38-140ca35d128b'; $r = Compare-VM -VM $vm -DestinationHost 'azl-n1.corp.example' -IncludeStorage -DestinationStoragePath 'C:\ClusterStorage\Volume1\HVNode-PathTest\VM01'; Move-VM -CompatibilityReport $r</span>
+
+<span class="t-hi">  Move VM01 to AZL-N1 now?</span>
+  &gt; [y/N]: y
+<span class="t-info">  INFO  The move of VM01 to AZL-N1 starts now (11 GB on disk). Hyper-V shows the progress in its own bar. Leave this window open until the move has ended.</span>
+<span class="t-info">  INFO  If this window closes during a move, Hyper-V may finish or stop it. The next start of phase 5 shows where the VM is and offers what is left.</span>
+<span class="t-ok">  OK    checked: VM01 is on AZL-N1, running as before, and on no other server that was asked</span>
+
+<span class="t-hi">  STEP 3/7  T.3  Under the cluster's care</span>  <span class="t-warn">[CHANGES THE CLUSTER]</span>
+  <span class="t-sec">[</span><span class="t-sec">&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;</span><span class="t-dim">&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;</span><span class="t-sec">]</span><span class="t-dim">  2/7 steps</span>
+      What: puts the test VM under the care of the cluster AZL-OLD for a moment: the cluster makes a role for it. Step T.5 takes the role away again.
+      Why:  a VM of the cluster must leave the cluster's care before it can move here, and it must keep running while it does. This tries exactly that on the test VM, before a VM that matters is touched. It also shows that this server can give a VM its role back.
+<span class="t-sec">      Command: Add-ClusterVirtualMachineRole -Cluster 'azl-old.corp.example' -VMId '2746ed56-6f87-0c05-6d38-140ca35d128b'</span>
+
+<span class="t-hi">  Put VM01 under the cluster's care for this test?</span>
+  &gt; [y/N]: y
+<span class="t-ok">  OK    checked: the cluster cares for VM01 now: its role 'VM01' is Online, the VM is Running</span>
+
+<span class="t-hi">  STEP 4/7  T.4  Hyper-V's answer under the cluster's care</span>
+  <span class="t-sec">[</span><span class="t-sec">&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;</span><span class="t-dim">&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;</span><span class="t-sec">]</span><span class="t-dim">  3/7 steps</span>
+      What: asks Hyper-V whether the test VM could move to this server while the cluster cares for it (Compare-VM, the dry run of a move: it changes nothing). The answer is noted with the proof.
+      Why:  a VM of the cluster is checked at step I.1 while it still has its role; this answer tells which of Hyper-V's objections there only mean 'it is clustered'. Those are checked again once the role is gone (step I.3).
+<span class="t-sec">      Command: Compare-VM -VM (Get-VM -Id '2746ed56-6f87-0c05-6d38-140ca35d128b' -ComputerName 'azl-n1.corp.example') -DestinationHost 'hv-node-01.corp.example' -IncludeStorage -DestinationStoragePath 'V:\Hyper-V\VM01'</span>
+<span class="t-ok">  OK    checked: Hyper-V says for a VM under the cluster's care: nothing</span>
+
+<span class="t-hi">  STEP 5/7  T.5  Out of the cluster's care</span>  <span class="t-warn">[CHANGES THE CLUSTER]</span>
+  <span class="t-sec">[</span><span class="t-sec">&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;</span><span class="t-dim">&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;</span><span class="t-sec">]</span><span class="t-dim">  4/7 steps</span>
+      What: takes the test VM out of the cluster's care again: its cluster role is removed. The VM itself is not changed; this step shows whether it keeps running on AZL-N1.
+      Why:  this is the step every VM of the cluster takes before it moves here.
+<span class="t-sec">      Command: Remove-ClusterGroup -Cluster 'azl-old.corp.example' -VMId '2746ed56-6f87-0c05-6d38-140ca35d128b' -RemoveResources -Force</span>
+
+<span class="t-hi">  Take VM01 out of the cluster's care again?</span>
+  &gt; [y/N]: y
+<span class="t-ok">  OK    checked: VM01 has no cluster role any more and is running on AZL-N1, as before</span>
+
+<span class="t-hi">  STEP 6/7  T.6  Back to this server</span>  <span class="t-warn">[MOVES A VM]</span>
+  <span class="t-sec">[</span><span class="t-sec">&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;</span><span class="t-dim">&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;</span><span class="t-sec">]</span><span class="t-dim">  5/7 steps</span>
+      What: moves VM01 back to this server, into V:\Hyper-V\VM01 (where it was before step T.2), each card back on the switch it was on.
+      Why:  this is the way the VMs of the cluster will come.
+<span class="t-sec">      Command: $vm = Get-VM -Id '2746ed56-6f87-0c05-6d38-140ca35d128b' -ComputerName 'azl-n1.corp.example'; $r = Compare-VM -VM $vm -DestinationHost 'hv-node-01.corp.example' -IncludeStorage -DestinationStoragePath 'V:\Hyper-V\VM01'; Move-VM -CompatibilityReport $r</span>
+
+<span class="t-hi">  Move VM01 back to this server now?</span>
+  &gt; [y/N]: y
+<span class="t-info">  INFO  The move of VM01 to this server starts now (11 GB on disk). Hyper-V shows the progress in its own bar. Leave this window open until the move has ended.</span>
+<span class="t-info">  INFO  If this window closes during a move, Hyper-V may finish or stop it. The next start of phase 5 shows where the VM is and offers what is left.</span>
+<span class="t-ok">  OK    checked: VM01 is on this server, running as before, and on no other server that was asked</span>
+
+<span class="t-hi">  STEP 7/7  T.7  Verify</span>
+  <span class="t-sec">[</span><span class="t-sec">&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;</span><span class="t-dim">&#9617;&#9617;&#9617;&#9617;</span><span class="t-sec">]</span><span class="t-dim">  6/7 steps</span>
+      What: reads where the test VM is now, its state and its MAC addresses, looks at the folder it left on the node, and writes the proof into the record of the moves.
+      Why:  the path is proven when the test VM is back as it was, and the record says so.
+<span class="t-info">  INFO  the folder C:\ClusterStorage\Volume1\HVNode-PathTest\VM01 on AZL-N1 is gone</span>
+<span class="t-ok">  OK    checked: the path is proven both ways with AZL-N1 (AZL-OLD), and the cluster let the test VM go without stopping it</span>
+
+<span class="t-sec">  ========================================================================</span>
+<span class="t-sec">  Prove the path with the test VM</span>
+<span class="t-sec">  Step  Name                                             Result Time</span>
+<span class="t-ok">  T.1   Check                                            OK     00:00</span>
+<span class="t-ok">  T.2   To the node                                      OK     00:00</span>
+<span class="t-ok">  T.3   Under the cluster's care                         OK     00:00</span>
+<span class="t-ok">  T.4   Hyper-V's answer under the cluster's care        OK     00:00</span>
+<span class="t-ok">  T.5   Out of the cluster's care                        OK     00:00</span>
+<span class="t-ok">  T.6   Back to this server                              OK     00:00</span>
+<span class="t-ok">  T.7   Verify                                           OK     00:00</span>
+<span class="t-sec">  ------------------------------------------------------------------------</span>
+  totals: 7 done, 0 failed, 0 not done
+
+  Enter = back to the first page: </pre></div>
+  </section>
+  <section class="card screens" id="mvin" aria-label="Move VMs from the cluster to this server">
+      <h3>Move VMs from the cluster to this server</h3>
+      <p class="note">Choice 2 of the page, after the path was proven. This part shows the two lists, the marking, the live question and the first VM in full: APP-WEB01 runs on AZL-N1 and has a cluster role, and AZL-OLD runs Azure Local's cloud layer, so each VM is confirmed on its own. The next screen shows the second marked VM and the table at the end. The VMs are marked in a list, never typed. The VM of Azure Local itself is on the list of the VMs that cannot move. The names and sizes belong to the stand-in server.</p>
+      <div class="term"><div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="title">Choice 2: the lists, the marking and the live question (run 11)</span></div>
+<pre><span class="t-sec">-- Move VMs from the cluster to this server ----------------------------------</span>
+<span class="t-info">  INFO  The test VM VM01 is not listed: it moves with 'Prove the path'.</span>
+
+<span class="t-sec">==== VMS THAT CAN MOVE =======================================================</span>
+
+VM        On     State   Disks  Memory GB Switch    Cluster role Note
+<span class="t-sec">--        --     -----   -----  --------- ------    ------------ ----</span>
+APP-SQL01 AZL-N1 Running 400 GB 32.3      ExtSwitch yes          
+APP-WEB01 AZL-N1 Running 96 GB  16.1      ExtSwitch yes          
+APP-DB02  AZL-N2 Off     30 GB  8.1       ExtSwitch no
+
+<span class="t-sec">==== CANNOT MOVE AS THEY ARE =================================================</span>
+
+VM                                     On     Why
+<span class="t-sec">--                                     --     ---</span>
+azl-old-arcbridge-control-plane-0-7f3c AZL-N3 it is treated as a VM of Azure Local itself (by its name): such a VM is never moved or stopped by hand
+<span class="t-info">  INFO  The list is read now from the cluster: it is the list of the report as it is at this moment.</span>
+<span class="t-info">  INFO  Each VM you mark is confirmed on its own: this server cannot see which VMs were made in Azure.</span>
+
+  Move VMs from the cluster to this server. Mark the VMs to move. They move one at a time, in the order of the list; each is checked and asked again on its own.
+  [ ] 1  APP-SQL01                    AZL-N1       Running     400 GB   ExtSwitch
+  [ ] 2  APP-WEB01                    AZL-N1       Running      96 GB   ExtSwitch
+  [ ] 3  APP-DB02                     AZL-N2       Off          30 GB   ExtSwitch
+  Press a line's key to mark or unmark it (at most 3), Enter to take the marked lines, Esc to cancel.
+  [ ] 1  APP-SQL01                    AZL-N1       Running     400 GB   ExtSwitch
+  [x] 2  APP-WEB01                    AZL-N1       Running      96 GB   ExtSwitch
+  [ ] 3  APP-DB02                     AZL-N2       Off          30 GB   ExtSwitch
+  Press a line's key to mark or unmark it (at most 3), Enter to take the marked lines, Esc to cancel.
+  [ ] 1  APP-SQL01                    AZL-N1       Running     400 GB   ExtSwitch
+  [x] 2  APP-WEB01                    AZL-N1       Running      96 GB   ExtSwitch
+  [x] 3  APP-DB02                     AZL-N2       Off          30 GB   ExtSwitch
+  Press a line's key to mark or unmark it (at most 3), Enter to take the marked lines, Esc to cancel.
+
+<span class="t-hi">  Move running VMs although Microsoft does not support it?</span>
+<span class="t-dim">  Microsoft does not support live migration between Windows Server and Azure Local, in either direction.</span>
+<span class="t-dim">  Onto Azure Local it supports the move of a VM that is shut down; away from Azure Local it names no supported way at all.</span>
+<span class="t-dim">  A no leaves every running VM of this run where it is; a VM that is off is moved as it is.</span>
+  &gt; [y/N]: y</pre></div>
+      <div class="term"><div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="title">The first marked VM, APP-WEB01: the confirmation for a cluster with Azure Local's cloud layer, then steps I.1 to I.5 (run 11)</span></div>
+<pre><span class="t-hi">  APP-WEB01 was NOT made in Azure: move it?</span>
+<span class="t-dim">  Microsoft lists as unsupported for Azure Local VMs (VMs made in Azure): 'Live migrate a VM from one cluster to another' and 'Storage live migration on a VM'.</span>
+<span class="t-dim">  Microsoft: 'Performing these operations can lead to Azure Local VMs becoming unmanageable from the Azure portal.'</span>
+<span class="t-dim">  Microsoft: 'Currently, conversion of an Azure Arc-enabled server or an unmanaged VM to an Azure Local VM isn't supported.' A VM made in Azure that is moved here cannot be made an Azure Local VM again.</span>
+<span class="t-dim">  This server cannot see which VMs were made in Azure. Type yes only when you know that APP-WEB01 was not.</span>
+  Type yes (in English; YES, Yes or yes) to do it (anything else: not done): yes
+
+<span class="t-hi">  STEP 1/5  I.1  Check</span>
+  <span class="t-sec">[</span><span class="t-dim">&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;</span><span class="t-sec">]</span><span class="t-dim">  0/5 steps</span>
+      What: reads APP-WEB01 again by its id, its cluster role, the destination as it is now, the processors of both sides and the folder there, and asks Hyper-V whether the move can be made (Compare-VM, the dry run of a move). It changes nothing.
+      Why:  everything that stops the move is found here, before anything is changed.
+<span class="t-info">  INFO  APP-WEB01 moves from AZL-N1 to this server, into the folder V:\Hyper-V\APP-WEB01</span>
+<span class="t-info">  INFO  its disks hold 96 GB now, in 1 disk(s)</span>
+<span class="t-info">  INFO  it is running, and it keeps running during the move</span>
+<span class="t-info">  INFO  its automatic start action when its server starts: StartIfRunning</span>
+<span class="t-info">  INFO  card 'Network Adapter' (00155D100002): on the switch 'ExtSwitch' now; it goes on the switch of that name on this server; untagged</span>
+<span class="t-info">  INFO  its cluster role 'APP-WEB01' (on AZL-N1, priority Medium (2000), preferred owners: none, anti-affinity classes: none, failover threshold and period: 1 in 6 hours, failback: Prevent) is given up before the move</span>
+<span class="t-info">  INFO  Once APP-WEB01 is shut down and started again on this server, it may take processor features the cluster's nodes lack. A move back while it runs is then refused, and it can go back only shut down.</span>
+<span class="t-info">  INFO  APP-WEB01 answers a ping at 10.20.30.12 now: step Verify asks it again after the move.</span>
+<span class="t-ok">  OK    checked: nothing stops the move</span>
+
+<span class="t-hi">  STEP 2/5  I.2  Out of the cluster's care</span>  <span class="t-warn">[CHANGES THE CLUSTER]</span>
+  <span class="t-sec">[</span><span class="t-sec">&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;</span><span class="t-dim">&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;</span><span class="t-sec">]</span><span class="t-dim">  1/5 steps</span>
+      What: takes APP-WEB01 out of the care of the cluster AZL-OLD: its cluster role 'APP-WEB01' is removed, and with it what the role carries: its priority (Medium (2000)), its preferred owners (none), its anti-affinity classes (none), its failover threshold and period (1 in 6 hours) and its failback setting (Prevent).
+            The VM itself is not changed and keeps running on AZL-N1.
+            From then on the cluster does not restart it or move it when a node fails, and an update run of the cluster does not take it along: when its node restarts for updates, the VM stops with it.
+      Why:  Hyper-V does not move a VM to a server outside the cluster while the cluster cares for it. The move back puts it under the cluster's care again; the wizard then gives the role its old name, but not the rest of what it carried.
+<span class="t-sec">      Command: Remove-ClusterGroup -Cluster 'azl-old.corp.example' -VMId '9b45fb77-3ce8-3401-0c66-c152979951db' -RemoveResources -Force</span>
+
+<span class="t-hi">  Take APP-WEB01 out of the cluster's care?</span>
+  &gt; [y/N]: y
+<span class="t-ok">  OK    checked: APP-WEB01 has no cluster role any more and is running on AZL-N1, as before</span>
+
+<span class="t-hi">  STEP 3/5  I.3  Check again</span>
+  <span class="t-sec">[</span><span class="t-sec">&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;</span><span class="t-dim">&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;</span><span class="t-sec">]</span><span class="t-dim">  2/5 steps</span>
+      What: waits until Hyper-V on AZL-N1 shows APP-WEB01 as no longer clustered (at most 120 seconds), then asks Hyper-V again whether the move can be made (Compare-VM).
+      Why:  some of Hyper-V's objections at step I.1 only meant that the cluster still cared for the VM; they are checked here, once the role is gone, before anything moves.
+<span class="t-sec">      Command: Get-VM -Id '9b45fb77-3ce8-3401-0c66-c152979951db' -ComputerName 'azl-n1.corp.example'; Compare-VM -VM $vm -DestinationHost 'hv-node-01.corp.example' -IncludeStorage -DestinationStoragePath 'V:\Hyper-V\APP-WEB01'</span>
+<span class="t-ok">  OK    checked: Hyper-V has no objection now</span>
+
+<span class="t-hi">  STEP 4/5  I.4  Move</span>  <span class="t-warn">[MOVES A VM]</span>
+  <span class="t-sec">[</span><span class="t-sec">&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;</span><span class="t-dim">&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;</span><span class="t-sec">]</span><span class="t-dim">  3/5 steps</span>
+      What: moves APP-WEB01 with its disks (96 GB) from AZL-N1 to this server, into V:\Hyper-V\APP-WEB01.
+            It keeps running.
+            card 'Network Adapter': on the switch 'ExtSwitch' here
+            Hyper-V removes the VM's own files on the cluster volume when the move is done; a parent disk that is not the VM's own is copied and stays there.
+      Why:  this is the move itself.
+<span class="t-sec">      Command: $vm = Get-VM -Id '9b45fb77-3ce8-3401-0c66-c152979951db' -ComputerName 'azl-n1.corp.example'; $r = Compare-VM -VM $vm -DestinationHost 'hv-node-01.corp.example' -IncludeStorage -DestinationStoragePath 'V:\Hyper-V\APP-WEB01'; Move-VM -CompatibilityReport $r</span>
+
+<span class="t-hi">  Move APP-WEB01 now?</span>
+  &gt; [y/N]: y
+<span class="t-info">  INFO  The move of APP-WEB01 to this server starts now (96 GB on disk). Hyper-V shows the progress in its own bar. Leave this window open until the move has ended.</span>
+<span class="t-info">  INFO  If this window closes during a move, Hyper-V may finish or stop it. The next start of phase 5 shows where the VM is and offers what is left.</span>
+<span class="t-ok">  OK    checked: APP-WEB01 is on this server, running as before, and on no other server that was asked</span>
+
+<span class="t-hi">  STEP 5/5  I.5  Verify</span>
+  <span class="t-sec">[</span><span class="t-sec">&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;</span><span class="t-dim">&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;</span><span class="t-sec">]</span><span class="t-dim">  4/5 steps</span>
+      What: reads where APP-WEB01 is now (this server and every usable node), its MAC addresses, whether it answers a ping where it did before the move, and the folder it left. It changes nothing.
+      Why:  a move is done when its result is read back, not when the command ended.
+<span class="t-info">  INFO  the folder C:\ClusterStorage\Volume1\APP-WEB01 on AZL-N1 is gone</span>
+<span class="t-ok">  OK    checked: APP-WEB01 is on this server and on no other server that was asked, with its MAC addresses; it answers a ping at 10.20.30.12</span>
+
+<span class="t-sec">  ========================================================================</span>
+<span class="t-sec">  Move APP-WEB01 to this server</span>
+<span class="t-sec">  Step  Name                                             Result Time</span>
+<span class="t-ok">  I.1   Check                                            OK     00:00</span>
+<span class="t-ok">  I.2   Out of the cluster's care                        OK     00:00</span>
+<span class="t-ok">  I.3   Check again                                      OK     00:00</span>
+<span class="t-ok">  I.4   Move                                             OK     00:00</span>
+<span class="t-ok">  I.5   Verify                                           OK     00:00</span>
+<span class="t-sec">  ------------------------------------------------------------------------</span>
+  totals: 5 done, 0 failed, 0 not done</pre></div>
+  </section>
+  <section class="card screens" id="mvinend" aria-label="The second VM and the table at the end">
+      <h3>Move VMs from the cluster to this server: the second VM, and the table at the end</h3>
+      <p class="note">The same run as the screen before. The marked VMs move one at a time, in the order of the list. APP-DB02 is off and has no cluster role: its move needs no step out of the cluster's care and no second check, so the table says DONE for I.2 and I.3, and the VM is moved as it is. The path was proven with AZL-N1, not with AZL-N2, where this VM is: the check says so. Its network is not checked after the move, because an off VM answers no ping.</p>
+      <div class="term"><div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="title">The second marked VM, APP-DB02: off, without a cluster role; the table of each VM and the table at the end (run 11)</span></div>
+<pre><span class="t-hi">  APP-DB02 was NOT made in Azure: move it?</span>
+<span class="t-dim">  Microsoft lists as unsupported for Azure Local VMs (VMs made in Azure): 'Live migrate a VM from one cluster to another' and 'Storage live migration on a VM'.</span>
+<span class="t-dim">  Microsoft: 'Performing these operations can lead to Azure Local VMs becoming unmanageable from the Azure portal.'</span>
+<span class="t-dim">  Microsoft: 'Currently, conversion of an Azure Arc-enabled server or an unmanaged VM to an Azure Local VM isn't supported.' A VM made in Azure that is moved here cannot be made an Azure Local VM again.</span>
+<span class="t-dim">  This server cannot see which VMs were made in Azure. Type yes only when you know that APP-DB02 was not.</span>
+  Type yes (in English; YES, Yes or yes) to do it (anything else: not done): yes
+
+<span class="t-hi">  STEP 1/3  I.1  Check</span>
+  <span class="t-sec">[</span><span class="t-dim">&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;</span><span class="t-sec">]</span><span class="t-dim">  0/3 steps</span>
+      What: reads APP-DB02 again by its id, its cluster role, the destination as it is now, the processors of both sides and the folder there, and asks Hyper-V whether the move can be made (Compare-VM, the dry run of a move). It changes nothing.
+      Why:  everything that stops the move is found here, before anything is changed.
+<span class="t-info">  INFO  APP-DB02 moves from AZL-N2 to this server, into the folder V:\Hyper-V\APP-DB02</span>
+<span class="t-info">  INFO  its disks hold 30 GB now, in 1 disk(s)</span>
+<span class="t-info">  INFO  it is off, and it is moved as it is</span>
+<span class="t-info">  INFO  its automatic start action when its server starts: StartIfRunning</span>
+<span class="t-info">  INFO  card 'Network Adapter' (00155D100004): on the switch 'ExtSwitch' now; it goes on the switch of that name on this server; untagged</span>
+<span class="t-info">  INFO  Once APP-DB02 is shut down and started again on this server, it may take processor features the cluster's nodes lack. A move back while it runs is then refused, and it can go back only shut down.</span>
+<span class="t-warn">  WARN  AZL-N2 has not carried the test VM: the path through it is not proven</span>
+<span class="t-info">  INFO  APP-DB02 does not answer a ping now, or reports no address: its network is not checked after the move.</span>
+<span class="t-ok">  OK    checked: nothing stops the move</span>
+
+<span class="t-hi">  STEP 2/3  I.4  Move</span>  <span class="t-warn">[MOVES A VM]</span>
+  <span class="t-sec">[</span><span class="t-sec">&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;</span><span class="t-dim">&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;</span><span class="t-sec">]</span><span class="t-dim">  1/3 steps</span>
+      What: moves APP-DB02 with its disks (30 GB) from AZL-N2 to this server, into V:\Hyper-V\APP-DB02.
+            It is off and is moved as it is.
+            card 'Network Adapter': on the switch 'ExtSwitch' here
+            Hyper-V removes the VM's own files on the cluster volume when the move is done; a parent disk that is not the VM's own is copied and stays there.
+      Why:  this is the move itself.
+<span class="t-sec">      Command: $vm = Get-VM -Id 'ff41b756-5bfd-db76-b101-bed80c6b51fc' -ComputerName 'azl-n2.corp.example'; $r = Compare-VM -VM $vm -DestinationHost 'hv-node-01.corp.example' -IncludeStorage -DestinationStoragePath 'V:\Hyper-V\APP-DB02'; Move-VM -CompatibilityReport $r</span>
+
+<span class="t-hi">  Move APP-DB02 now?</span>
+  &gt; [y/N]: y
+<span class="t-info">  INFO  The move of APP-DB02 to this server starts now (30 GB on disk). Hyper-V shows the progress in its own bar. Leave this window open until the move has ended.</span>
+<span class="t-info">  INFO  If this window closes during a move, Hyper-V may finish or stop it. The next start of phase 5 shows where the VM is and offers what is left.</span>
+<span class="t-ok">  OK    checked: APP-DB02 is on this server, off as before, and on no other server that was asked</span>
+
+<span class="t-hi">  STEP 3/3  I.5  Verify</span>
+  <span class="t-sec">[</span><span class="t-sec">&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;</span><span class="t-dim">&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;</span><span class="t-sec">]</span><span class="t-dim">  2/3 steps</span>
+      What: reads where APP-DB02 is now (this server and every usable node), its MAC addresses, whether it answers a ping where it did before the move, and the folder it left. It changes nothing.
+      Why:  a move is done when its result is read back, not when the command ended.
+<span class="t-info">  INFO  the folder C:\ClusterStorage\Volume1\APP-DB02 on AZL-N2 is gone</span>
+<span class="t-warn">  WARN  APP-DB02 did not answer a ping before the move: its network was not checked</span>
+<span class="t-ok">  OK    checked: APP-DB02 is on this server and on no other server that was asked, with its MAC addresses; its network was not checked</span>
+
+<span class="t-sec">  ========================================================================</span>
+<span class="t-sec">  Move APP-DB02 to this server</span>
+<span class="t-sec">  Step  Name                                             Result Time</span>
+<span class="t-ok">  I.1   Check                                            OK     00:00</span>
+<span class="t-ok">  I.2   Out of the cluster's care                        DONE   -</span>
+<span class="t-ok">  I.3   Check again                                      DONE   -</span>
+<span class="t-ok">  I.4   Move                                             OK     00:00</span>
+<span class="t-ok">  I.5   Verify                                           OK     00:00</span>
+<span class="t-sec">  ------------------------------------------------------------------------</span>
+  totals: 5 done, 0 failed, 0 not done
+
+<span class="t-sec">==== THE VMS OF THIS RUN =====================================================</span>
+
+VM        Result Time  Now on
+<span class="t-sec">--        ------ ----  ------</span>
+APP-WEB01 moved  00:00 this server
+APP-DB02  moved  00:00 this server
+
+  Enter = back to the first page: </pre></div>
+  </section>
+  <section class="card screens" id="mvout" aria-label="Move VMs from this server to the cluster">
+      <h3>Move VMs from this server to the cluster</h3>
+      <p class="note">Choice 3 of the page. APP-WEB01, which came from the cluster, goes back. The list holds the VMs of this server and says where each came from; the node and the volume are chosen once for all marked VMs, from what the cluster shows now. No word about Azure is asked on this way. The names and sizes belong to the stand-in server.</p>
+      <div class="term"><div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="title">Choice 3: the lists, the marking, the place and the live question (run 12)</span></div>
+<pre><span class="t-sec">-- Move VMs from this server to the cluster ----------------------------------</span>
+<span class="t-info">  INFO  The test VM VM01 is not listed: it moves with 'Prove the path'.</span>
+
+<span class="t-sec">==== VMS THAT CAN MOVE =======================================================</span>
+
+VM        On         State   Disks Memory GB Switch    Cluster role Note
+<span class="t-sec">--        --         -----   ----- --------- ------    ------------ ----</span>
+APP-DB02  HV-NODE-01 Off     30 GB 8.1       ExtSwitch no           came from AZL-N2, C:\ClusterStorage\Volume1\APP-DB02
+APP-WEB01 HV-NODE-01 Running 96 GB 16.1      ExtSwitch no           came from AZL-N1, C:\ClusterStorage\Volume1\APP-WEB01
+<span class="t-info">  INFO  A VM that arrives on this cluster is a plain Hyper-V VM for Azure: Azure does not show it.</span>
+
+  Move VMs from this server to the cluster. Mark the VMs to move. They move one at a time, in the order of the list; each is checked and asked again on its own.
+  [ ] 1  APP-DB02                     HV-NODE-01   Off          30 GB   ExtSwitch
+  [ ] 2  APP-WEB01                    HV-NODE-01   Running      96 GB   ExtSwitch
+  Press a line's key to mark or unmark it (at most 2), Enter to take the marked lines, Esc to cancel.
+  [ ] 1  APP-DB02                     HV-NODE-01   Off          30 GB   ExtSwitch
+  [x] 2  APP-WEB01                    HV-NODE-01   Running      96 GB   ExtSwitch
+  Press a line's key to mark or unmark it (at most 2), Enter to take the marked lines, Esc to cancel.
+
+<span class="t-hi">  Which node of the cluster?</span>
+
+     1) AZL-N1 (azl-n1.corp.example)
+     2) AZL-N2 (azl-n2.corp.example)
+     3) AZL-N3 (azl-n3.corp.example)
+
+    choice #: 1
+
+<span class="t-hi">  Which volume of the cluster?</span>
+
+     1) C:\ClusterStorage\Volume1   2.54 TB free of 8.79 TB
+     2) C:\ClusterStorage\Volume2   2.93 TB free of 3.91 TB
+
+    choice #: 1
+
+<span class="t-hi">  Move running VMs although Microsoft does not support it?</span>
+<span class="t-dim">  Microsoft does not support live migration between Windows Server and Azure Local, in either direction.</span>
+<span class="t-dim">  Onto Azure Local it supports the move of a VM that is shut down; away from Azure Local it names no supported way at all.</span>
+<span class="t-dim">  A no leaves every running VM of this run where it is; a VM that is off is moved as it is.</span>
+  &gt; [y/N]: y</pre></div>
+      <div class="term"><div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="title">APP-WEB01: steps O.1 to O.4, then the table at the end (run 12)</span></div>
+<pre><span class="t-hi">  STEP 1/4  O.1  Check</span>
+  <span class="t-sec">[</span><span class="t-dim">&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;</span><span class="t-sec">]</span><span class="t-dim">  0/4 steps</span>
+      What: reads APP-WEB01 again by its id, the destination as it is now, the processors of both sides and the folder there, and asks Hyper-V whether the move can be made (Compare-VM, the dry run of a move). It changes nothing.
+      Why:  everything that stops the move is found here, before anything is changed.
+<span class="t-info">  INFO  APP-WEB01 moves from this server to AZL-N1, into the folder C:\ClusterStorage\Volume1\APP-WEB01</span>
+<span class="t-info">  INFO  its disks hold 96 GB now, in 1 disk(s)</span>
+<span class="t-info">  INFO  it is running, and it keeps running during the move</span>
+<span class="t-info">  INFO  its automatic start action when its server starts: StartIfRunning</span>
+<span class="t-info">  INFO  card 'Network Adapter' (00155D100002): on the switch 'ExtSwitch' now; it goes on the switch of that name on AZL-N1; untagged</span>
+<span class="t-info">  INFO  room on C:\ClusterStorage\Volume1: 2.54 TB free on the volume</span>
+<span class="t-info">  INFO  APP-WEB01 answers a ping at 10.20.30.12 now: step Verify asks it again after the move.</span>
+<span class="t-ok">  OK    checked: nothing stops the move</span>
+
+<span class="t-hi">  STEP 2/4  O.2  Move</span>  <span class="t-warn">[MOVES A VM]</span>  <span class="t-warn">[PLACES A VM ON THE NODE AZL-N1]</span>
+  <span class="t-sec">[</span><span class="t-sec">&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;</span><span class="t-dim">&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;</span><span class="t-sec">]</span><span class="t-dim">  1/4 steps</span>
+      What: moves APP-WEB01 with its disks (96 GB) from this server to the node AZL-N1, into C:\ClusterStorage\Volume1\APP-WEB01.
+            It keeps running.
+            card 'Network Adapter': on the switch 'ExtSwitch' on AZL-N1
+            Hyper-V removes the VM's own files on this server when the move is done.
+      Why:  this is the move itself.
+<span class="t-sec">      Command: $vm = Get-VM -Id '9b45fb77-3ce8-3401-0c66-c152979951db'; $r = Compare-VM -VM $vm -DestinationHost 'azl-n1.corp.example' -IncludeStorage -DestinationStoragePath 'C:\ClusterStorage\Volume1\APP-WEB01'; Move-VM -CompatibilityReport $r</span>
+
+<span class="t-hi">  Move APP-WEB01 to AZL-N1 now?</span>
+  &gt; [y/N]: y
+<span class="t-info">  INFO  The move of APP-WEB01 to AZL-N1 starts now (96 GB on disk). Hyper-V shows the progress in its own bar. Leave this window open until the move has ended.</span>
+<span class="t-info">  INFO  If this window closes during a move, Hyper-V may finish or stop it. The next start of phase 5 shows where the VM is and offers what is left.</span>
+<span class="t-ok">  OK    checked: APP-WEB01 is on AZL-N1, running as before, and on no other server that was asked</span>
+
+<span class="t-hi">  STEP 3/4  O.3  Under the cluster's care</span>  <span class="t-warn">[CHANGES THE CLUSTER]</span>
+  <span class="t-sec">[</span><span class="t-sec">&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;</span><span class="t-dim">&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;</span><span class="t-sec">]</span><span class="t-dim">  2/4 steps</span>
+      What: puts APP-WEB01 under the care of the cluster AZL-OLD: the cluster makes a role for it, named 'APP-WEB01' as before, restarts it when a node fails and may move it between its nodes.
+      Why:  a VM on a node that the cluster does not care for stops with its node.
+<span class="t-sec">      Command: Add-ClusterVirtualMachineRole -Cluster 'azl-old.corp.example' -VMId '9b45fb77-3ce8-3401-0c66-c152979951db' -Name 'APP-WEB01'</span>
+
+<span class="t-hi">  Put APP-WEB01 under the cluster's care?</span>
+  &gt; [y/N]: y
+<span class="t-info">  INFO  The wizard does not set again: priority Medium (2000), preferred owners none, anti-affinity classes none, failover threshold and period 1 in 6 hours, failback Prevent. The cluster's administrator sets them in Failover Cluster Manager.</span>
+<span class="t-ok">  OK    checked: the cluster cares for APP-WEB01 now: its role 'APP-WEB01' is Online, the VM is Running</span>
+
+<span class="t-hi">  STEP 4/4  O.4  Verify</span>
+  <span class="t-sec">[</span><span class="t-sec">&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;</span><span class="t-dim">&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;</span><span class="t-sec">]</span><span class="t-dim">  3/4 steps</span>
+      What: reads where APP-WEB01 is now (this server and every usable node), its MAC addresses, whether it answers a ping where it did before the move, and the folder it left. It changes nothing.
+      Why:  a move is done when its result is read back, not when the command ended.
+<span class="t-info">  INFO  the folder V:\Hyper-V\APP-WEB01 on this server is gone</span>
+<span class="t-ok">  OK    checked: APP-WEB01 is on AZL-N1 and on no other server that was asked, with its MAC addresses; it answers a ping at 10.20.30.12</span>
+
+<span class="t-sec">  ========================================================================</span>
+<span class="t-sec">  Move APP-WEB01 to the cluster</span>
+<span class="t-sec">  Step  Name                                             Result Time</span>
+<span class="t-ok">  O.1   Check                                            OK     00:00</span>
+<span class="t-ok">  O.2   Move                                             OK     00:00</span>
+<span class="t-ok">  O.3   Under the cluster's care                         OK     00:00</span>
+<span class="t-ok">  O.4   Verify                                           OK     00:00</span>
+<span class="t-sec">  ------------------------------------------------------------------------</span>
+  totals: 4 done, 0 failed, 0 not done
+
+<span class="t-sec">==== THE VMS OF THIS RUN =====================================================</span>
+
+VM        Result Time  Now on
+<span class="t-sec">--        ------ ----  ------</span>
+APP-WEB01 moved  00:00 AZL-N1
+
+  Enter = back to the first page: </pre></div>
+  </section>
+  <section class="card screens" id="mvwrong" aria-label="When something goes wrong">
+      <h3>When something goes wrong</h3>
+      <p class="note">A move from the cluster to this server that fails after the VM left the cluster's care. The stand-in server lets the move fail at step I.4 (the network between the two sides drops). The VM keeps running on its node without the cluster's care, so the wizard says so at once and offers one asked step to put it back. The table at the end says what happened to the VM. Then the next start of phase 5: nothing is left half done, so the page offers its usual choices. After the failed run the first page says "a step failed" for phase 5. Back to the first page is chosen here without a move, and the first page then says "stopped by you": both words are among the examples of the first page.</p>
+      <div class="term"><div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="title">APP-SQL01: the move fails at I.4, after its role was removed; R.1 puts the VM back under the cluster's care (run 13)</span></div>
+<pre><span class="t-hi">  STEP 4/5  I.4  Move</span>  <span class="t-warn">[MOVES A VM]</span>
+  <span class="t-sec">[</span><span class="t-sec">&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;</span><span class="t-dim">&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;</span><span class="t-sec">]</span><span class="t-dim">  3/5 steps</span>
+      What: moves APP-SQL01 with its disks (400 GB) from AZL-N1 to this server, into V:\Hyper-V\APP-SQL01.
+            It keeps running.
+            card 'Network Adapter': on the switch 'ExtSwitch' here
+            Hyper-V removes the VM's own files on the cluster volume when the move is done; a parent disk that is not the VM's own is copied and stays there.
+      Why:  this is the move itself.
+<span class="t-sec">      Command: $vm = Get-VM -Id 'f7093a1b-788b-6c58-4beb-135c4c116139' -ComputerName 'azl-n1.corp.example'; $r = Compare-VM -VM $vm -DestinationHost 'hv-node-01.corp.example' -IncludeStorage -DestinationStoragePath 'V:\Hyper-V\APP-SQL01'; Move-VM -CompatibilityReport $r</span>
+
+<span class="t-hi">  Move APP-SQL01 now?</span>
+  &gt; [y/N]: y
+<span class="t-info">  INFO  The move of APP-SQL01 to this server starts now (400 GB on disk). Hyper-V shows the progress in its own bar. Leave this window open until the move has ended.</span>
+<span class="t-info">  INFO  If this window closes during a move, Hyper-V may finish or stop it. The next start of phase 5 shows where the VM is and offers what is left.</span>
+<span class="t-warn">  FAIL  Step I.4 Move failed: the network between the two sides dropped</span>
+
+<span class="t-sec">  ========================================================================</span>
+<span class="t-sec">  Move APP-SQL01 to this server</span>
+<span class="t-sec">  Step  Name                                             Result Time</span>
+<span class="t-ok">  I.1   Check                                            OK     00:00</span>
+<span class="t-ok">  I.2   Out of the cluster's care                        OK     00:00</span>
+<span class="t-ok">  I.3   Check again                                      OK     00:00</span>
+<span class="t-warn">  I.4   Move                                             FAIL   00:00</span>
+<span class="t-dim">  I.5   Verify                                           LEFT   -</span>
+<span class="t-sec">  ------------------------------------------------------------------------</span>
+  totals: 3 done, 1 failed, 1 not done
+<span class="t-warn">  WARN  APP-SQL01 is on AZL-N1 WITHOUT the cluster's care: the cluster does not restart it when its node fails, and an update run does not take it along</span>
+
+<span class="t-hi">  STEP 1/1  R.1  Put APP-SQL01 back under the cluster's care</span>  <span class="t-warn">[CHANGES THE CLUSTER]</span>
+  <span class="t-sec">[</span><span class="t-dim">&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;</span><span class="t-sec">]</span><span class="t-dim">  0/1 steps</span>
+      What: puts APP-SQL01 under the care of the cluster AZL-OLD again: the cluster makes a role for it, named 'APP-SQL01' as before.
+            The wizard does not set again: priority Medium (2000), preferred owners none, anti-affinity classes none, failover threshold and period 1 in 6 hours, failback Prevent. The cluster's administrator sets them in Failover Cluster Manager.
+      Why:  its move did not happen, and a VM on a node that the cluster does not care for stops with its node.
+<span class="t-sec">      Command: Add-ClusterVirtualMachineRole -Cluster 'azl-old.corp.example' -VMId 'f7093a1b-788b-6c58-4beb-135c4c116139' -Name 'APP-SQL01'</span>
+
+<span class="t-hi">  Put APP-SQL01 back under the cluster's care?</span>
+  &gt; [y/N]: y
+<span class="t-ok">  OK    checked: the cluster cares for APP-SQL01 now: its role 'APP-SQL01' is Online, the VM is Running</span>
+
+<span class="t-sec">  ========================================================================</span>
+<span class="t-sec">  Put APP-SQL01 back under the cluster's care</span>
+<span class="t-sec">  Step  Name                                             Result Time</span>
+<span class="t-ok">  R.1   Put APP-SQL01 back under the cluster's care      OK     00:00</span>
+<span class="t-sec">  ------------------------------------------------------------------------</span>
+  totals: 1 done, 0 failed, 0 not done
+
+<span class="t-sec">==== THE VMS OF THIS RUN =====================================================</span>
+
+VM        Result                                                                            Time Now on
+<span class="t-sec">--        ------                                                                            ---- ------</span>
+APP-SQL01 failed at I.4: the network between the two sides dropped; its role was made again -    AZL-N1
+
+  Enter = back to the first page: </pre></div>
+      <div class="term"><div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="title">The next start of phase 5: nothing is left half done (run 13)</span></div>
+<pre><span class="t-sec">-- Phase 5 - Move VMs --------------------------------------------------------</span>
+<span class="t-dim">  Moves VMs between the cluster and this server while they run, with their disks.</span>
+<span class="t-dim">  Each VM is checked, explained and asked on its own.</span>
+<span class="t-warn">  WARN  Microsoft does not support live migration between Windows Server and Azure Local, in either direction. Onto Azure Local it supports the move of a VM that is shut down; away from Azure Local it names no supported way at all. This wizard moves a running VM with Hyper-V's own commands only after your yes.</span>
+<span class="t-info">  INFO  The record of the moves: C:\HyperV-Node-Setup\HyperV-Node.moves.json</span>
+<span class="t-warn">  WARN  Azure Local's cloud layer (MOC) runs on this cluster (the service wssdagent is on AZL-N1, AZL-N2, AZL-N3). Microsoft does not support moving an Azure Local VM (one made in Azure) out of its cluster or moving its storage: such a VM can become unmanageable from Azure, and there is no supported way to turn a moved VM back into an Azure Local VM. This server cannot see which VMs were made in Azure. VMs of AKS on this cluster may not be known by their name: check each VM before you mark it.</span>
+
+<span class="t-sec">==== STATE ===================================================================</span>
+<span class="t-info">  INFO  The path is proven with AZL-N1 (AZL-OLD) on 2026-12-08 09:00; the cluster let the test VM go without stopping it, and this server gave it its role back.</span>
+<span class="t-info">  INFO  The test VM VM01 is on this server.</span>
+<span class="t-info">  INFO  On this server from the cluster (the record says so): APP-DB02</span>
+
+<span class="t-hi">  What would you like to do?</span>
+
+     1) Prove the path: move the test VM to a cluster node and back
+     2) Move VMs from the cluster to this server
+     3) Move VMs from this server to the cluster
+     4) Back to the first page
+
+    choice #: 4
+
+  Enter = back to the first page: </pre></div>
+  </section>
+</div>
 <div class="phasehead" id="check">
-  <p class="eyebrow">First page &middot; 5 &middot; reads only</p>
+  <p class="eyebrow">First page &middot; 6 &middot; reads only</p>
   <h2>Check the test VM: is it ready to move?</h2>
   <p class="say">The 12 readiness checks of the test VM and of this host, one PASS, WARN or FAIL each. It only reads. It is also what <code>-CheckReady</code> prints, without the first page.</p>
 </div>
@@ -1538,7 +2112,7 @@ AZL-N3 FS01      Running 10.0       4 16     1,730      2,400       2 checkpoint
   <section class="card screens" id="p5screens" aria-label="The screens of the check">
       <h3>The check, as the console shows it</h3>
       <p class="note">The example is the test VM of phase 1 before its ISO has left it. The console lines are those of the wizard; the names are examples.</p>
-      <div class="term"><div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="title">Chosen with 5 on the first page</span></div>
+      <div class="term"><div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="title">Chosen with 6 on the first page</span></div>
 <pre><span class="t-sec">-- Check the test VM: is it ready to move? -----------------------------------</span>
 <span class="t-info">  INFO  Settings from: saved answers C:\Program Files\HyperV-Node-Setup\HyperV-Node.answers.json</span>
 
@@ -1562,7 +2136,7 @@ AZL-N3 FS01      Running 10.0       4 16     1,730      2,400       2 checkpoint
       <div class="term"><div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="title">A session that cannot ask: .\Setup-HyperVNode.ps1 -CheckReady</span></div>
 <pre>
   &#9617;&#9617;&#9617;▒▒▒▓▓▓&#9608;&#9608;&#9608; HYPER-V NODE SETUP &#9608;&#9608;&#9608;▓▓▓▒▒▒&#9617;&#9617;&#9617;
-  Dell host to Hyper-V node, linked with Azure Local  V 2.0.1
+  Dell host to Hyper-V node, linked with Azure Local  V 2.1.0
   set up ─ link ─ scan ─ report ─ move
   Every run is logged next to the script  -  Ctrl+C exits at any time
   ──────────────────────────────────────────────────────────────────────
@@ -1601,7 +2175,7 @@ AZL-N3 FS01      Running 10.0       4 16     1,730      2,400       2 checkpoint
   </section>
 </div>
 <div class="phasehead" id="prepare">
-  <p class="eyebrow">First page &middot; 6 &middot; changes the test VM only</p>
+  <p class="eyebrow">First page &middot; 7 &middot; changes the test VM only</p>
   <h2>Prepare the test VM for a move</h2>
   <p class="say">For the time after the operating system is installed in the test VM: the ISO leaves it, the readiness checks are read again, and its disk becomes the first boot device where it is not yet (a VM with Windows installed starts from its disk already). Each change is its own step: M.1 to M.3.</p>
 </div>
@@ -1609,7 +2183,7 @@ AZL-N3 FS01      Running 10.0       4 16     1,730      2,400       2 checkpoint
   <section class="card screens" id="p6screens" aria-label="The screens of the preparation">
       <h3>The preparation, as the console shows it</h3>
       <p class="note">The example is the test VM VM01 after its operating system is installed. The console lines are those of the wizard; the names and times are examples. Step M.2 "Boot from the disk" is not asked here and shows as DONE: with Windows installed, the VM starts from its disk already. It is asked for a VM that is off and still starts from its DVD drive first.</p>
-      <div class="term"><div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="title">Chosen with 6 on the first page</span></div>
+      <div class="term"><div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="title">Chosen with 7 on the first page</span></div>
 <pre><span class="t-sec">-- Prepare the test VM for a move --------------------------------------------</span>
 <span class="t-dim">  For the time after the operating system is installed in the test VM. It changes that VM only.</span>
 
@@ -1683,7 +2257,7 @@ AZL-N3 FS01      Running 10.0       4 16     1,730      2,400       2 checkpoint
   </section>
 </div>
 <div class="phasehead" id="settings">
-  <p class="eyebrow">First page &middot; 7 &middot; changes nothing</p>
+  <p class="eyebrow">First page &middot; 8 &middot; changes nothing</p>
   <h2>Settings: show them, or have the questions asked again</h2>
   <p class="say">What the wizard holds now, and where each value comes from: a saved answer, the command line or a settings file, or a default. For the wizard's own answers it offers to have the questions asked again: nothing is deleted, the answers so far become the values in [brackets].</p>
 </div>
@@ -1691,7 +2265,7 @@ AZL-N3 FS01      Running 10.0       4 16     1,730      2,400       2 checkpoint
   <section class="card screens" id="p7screens" aria-label="The screens of the settings">
       <h3>The settings, as the console shows it</h3>
       <p class="note">The example is the server of phase 1 after its restart. The console lines are those of the wizard; the names are examples.</p>
-      <div class="term"><div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="title">Chosen with 7 on the first page; the answer is no</span></div>
+      <div class="term"><div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="title">Chosen with 8 on the first page; the answer is no</span></div>
 <pre><span class="t-sec">-- Settings ------------------------------------------------------------------</span>
 <span class="t-info">  INFO  From: saved answers C:\Program Files\HyperV-Node-Setup\HyperV-Node.answers.json</span>
 
@@ -1784,7 +2358,7 @@ ClusterName                                          default, or not answered ye
   Enter = back to the first page:</pre></div>
   </section>
 </div>
-<footer>Mock-up of Setup-HyperVNode.ps1 2.0.1: the first page, the phases and their steps. The console lines, prompts, defaults and checks are those of the wizard; the disks, cards, names, sizes, dates and times are examples. A local file: nothing is loaded from the internet.</footer>
+<footer>Mock-up of Setup-HyperVNode.ps1 2.1.0: the first page, the phases and their steps. The console lines, prompts, defaults and checks are those of the wizard; the disks, cards, names, sizes, dates and times are examples. A local file: nothing is loaded from the internet.</footer>
 <script>
 (function () {
   'use strict';
@@ -2437,29 +3011,35 @@ ClusterName                                          default, or not answered ye
       (!r.getAttribute('data-theme') && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
     r.setAttribute('data-theme', dark ? 'light' : 'dark');
   }
-  // The first page (Start/FirstPage.ps1): the four phases with the result of their last run, then what else the wizard does.
-  var P = ['Set up this node', 'Link with the cluster', 'Scan both sides', 'Create the report'];
+  // The first page (Start/FirstPage.ps1): the five phases with the result of their last run, then what else the wizard does.
+  var P = ['Set up this node', 'Link with the cluster', 'Scan both sides', 'Create the report', 'Move VMs'];
   var MORE = ['Check the test VM: is it ready to move?', 'Prepare the test VM for a move (the ISO leaves it)',
     'Settings: show them, or have the questions asked again', 'Exit'];
   var MORE_LINKS = ['#check', '#prepare', '#settings', ''];
-  var SAVED = 'saved answers C:\\Program Files\\HyperV-Node-Setup\\HyperV-Node.answers.json';
+  var SAVED = 'saved answers C:\\HyperV-Node-Setup\\HyperV-Node.answers.json';
   var NEW = 'not run yet';
   // What the page says after a phase name (Start/PhaseState.ps1): the word of the last result, and when.
   var STATES = [
-    { name: 'New server', source: 'questions', next: 1, rows: [NEW, NEW, NEW, NEW] },
-    { name: 'Waiting for the restart', source: SAVED, next: 1, rows: ['waits for the restart of Windows (2026-12-08 09:14)', NEW, NEW, NEW] },
-    { name: 'Phase 1 done', source: SAVED, next: 2, rows: ['done (2026-12-08 09:31)', NEW, NEW, NEW] },
-    { name: 'A step failed', source: SAVED, next: 2, rows: ['done (2026-12-08 09:31)', 'a step failed (2026-12-08 09:36)', NEW, NEW] },
-    { name: 'Linked', source: SAVED, next: 3, rows: ['done (2026-12-08 09:31)', 'done (2026-12-08 09:40)', NEW, NEW] },
-    { name: 'Scanned', source: SAVED, next: 4, rows: ['done (2026-12-08 09:31)', 'done (2026-12-08 09:40)', 'done (2026-12-08 09:48)', NEW] },
+    { name: 'New server', source: 'questions', next: 1, rows: [NEW, NEW, NEW, NEW, NEW] },
+    { name: 'Waiting for the restart', source: SAVED, next: 1, rows: ['waits for the restart of Windows (2026-12-08 09:14)', NEW, NEW, NEW, NEW] },
+    { name: 'Phase 1 done', source: SAVED, next: 2, rows: ['done (2026-12-08 09:31)', NEW, NEW, NEW, NEW] },
+    { name: 'A step failed', source: SAVED, next: 2, rows: ['done (2026-12-08 09:31)', 'a step failed (2026-12-08 09:36)', NEW, NEW, NEW] },
+    { name: 'Linked', source: SAVED, next: 3, rows: ['done (2026-12-08 09:31)', 'done (2026-12-08 09:40)', NEW, NEW, NEW] },
+    { name: 'Scanned', source: SAVED, next: 4, rows: ['done (2026-12-08 09:31)', 'done (2026-12-08 09:40)', 'done (2026-12-08 09:48)', NEW, NEW] },
     { name: 'All done', source: SAVED, next: 4, rows: ['done (2026-12-08 09:31)', 'done (2026-12-08 09:40)', 'done (2026-12-08 09:48)',
-      'done (2026-12-08 09:49)'] }];
+      'done (2026-12-08 09:49)', NEW] },
+    { name: 'Moves done', source: SAVED, next: 4, rows: ['done (2026-12-08 09:31)', 'done (2026-12-08 09:40)', 'done (2026-12-08 09:48)',
+      'done (2026-12-08 09:49)', 'done (2026-12-08 10:05)'] },
+    { name: 'A move failed', source: SAVED, next: 4, rows: ['done (2026-12-08 09:31)', 'done (2026-12-08 09:40)', 'done (2026-12-08 09:48)',
+      'done (2026-12-08 09:49)', 'a step failed (2026-12-08 10:05)'] },
+    { name: 'Phase 5 left with Back', source: SAVED, next: 4, rows: ['done (2026-12-08 09:31)', 'done (2026-12-08 09:40)',
+      'done (2026-12-08 09:48)', 'done (2026-12-08 09:49)', 'stopped by you (2026-12-08 10:07)'] }];
   function rep(ch, n) { var s = ''; while (n-- > 0) s += ch; return s; }
   function banner() {
     var g = rep('\u2591', 3) + rep('\u2592', 3) + rep('\u2593', 3) + rep('\u2588', 3);
     var r = rep('\u2588', 3) + rep('\u2593', 3) + rep('\u2592', 3) + rep('\u2591', 3);
     return '\n<span class="t-sec">  ' + g + '</span><span class="t-hi"> HYPER-V NODE SETUP </span><span class="t-sec">' + r + '</span>\n' +
-      '<span class="t-sec">  Dell host to Hyper-V node, linked with Azure Local  </span>' + line('dim', 'V 2.0.1') +
+      '<span class="t-sec">  Dell host to Hyper-V node, linked with Azure Local  </span>' + line('dim', 'V 2.1.0') +
       line('dim', '  set up \u2500 link \u2500 scan \u2500 report \u2500 move') +
       line('dim', '  Every run is logged next to the script  -  Ctrl+C exits at any time') +
       line('sec', '  ' + rep('\u2500', 70)) + '\n' +
@@ -2469,7 +3049,7 @@ ClusterName                                          default, or not answered ye
   function serverBlock() {
     return '\n' + line('sec', '==== SERVER ' + rep('=', 66)) +
       line('ok', '  OK    PowerShell modules present: Storage, NetAdapter, NetTCPIP, DnsClient, NetSecurity, NetConnection, CimCmdlets, ' +
-        'ServerManager (PowerShell 5.1.20348.2527)') +
+        'ServerManager (PowerShell 5.1.20348.2849)') +
       line('info', '  INFO  Dell Inc. PowerEdge R740   Service Tag: ABC1234   Host: HV-NODE-01') +
       line('info', '  INFO  Windows Server 2022 Datacenter (build 20348)') + line('info', '  INFO  Storage controller: PERC H740P') +
       line('ok', '  OK    Member of the domain corp.example');
@@ -2482,7 +3062,7 @@ ClusterName                                          default, or not answered ye
     var s = STATES[i], out = banner() + serverBlock() + '\n' + line('sec', '-- First page ' + rep('-', 64)) +
       line('info', '  INFO  Settings from: ' + s.source) + '\n' + line('hi', '  What would you like to do?') + '\n';
     s.rows.forEach(function (r, n) { out += menuRow('Phase ' + (n + 1) + ' - ' + pad(P[n], 24) + ' ' + r, n + 1, '#phase' + (n + 1)); });
-    MORE.forEach(function (m, n) { out += menuRow(m, n + 5, MORE_LINKS[n]); });
+    MORE.forEach(function (m, n) { out += menuRow(m, n + 6, MORE_LINKS[n]); });
     $('menu').innerHTML = out + '\n' + esc('    choice # [' + s.next + ']:');
     Array.prototype.forEach.call($('states').children, function (b, k) { b.setAttribute('aria-pressed', k === i ? 'true' : 'false'); });
   }

@@ -3,7 +3,7 @@
  HYPER-V NODE SETUP 
 ███▓▓▓▒▒▒░░░
   Dell host to Hyper-V node, linked with Azure Local  
-V 2.0.1
+V 2.1.0
   set up ─ link ─ scan ─ report ─ move
   Every run is logged next to the script  -  Ctrl+C exits at any time
   ──────────────────────────────────────────────────────────────────────
@@ -27,10 +27,11 @@ V 2.0.1
      2) Phase 2 - Link with the cluster    not run yet
      3) Phase 3 - Scan both sides          not run yet
      4) Phase 4 - Create the report        not run yet
-     5) Check the test VM: is it ready to move?
-     6) Prepare the test VM for a move (the ISO leaves it)
-     7) Settings: show them, or have the questions asked again
-     8) Exit
+     5) Phase 5 - Move VMs                 not run yet
+     6) Check the test VM: is it ready to move?
+     7) Prepare the test VM for a move (the ISO leaves it)
+     8) Settings: show them, or have the questions asked again
+     9) Exit
 
   ASK       choice # [1]
   TYPED 1
@@ -179,7 +180,7 @@ V 2.0.1
   INFO  1. Start the VM and install its operating system:  Start-VM VM01; vmconnect.exe localhost VM01
   INFO  2. Then choose "Prepare the test VM for a move" on the first page: the ISO leaves the VM.
   INFO  3. Phase 2 links this host with the Azure Local cluster, phase 3 scans both sides, phase 4 writes the sizing report.
-  INFO  The move itself is not done by this wizard.
+  INFO  Phase 5 moves VMs between the cluster and this server; its number is typed on the first page.
 
   ASK     Enter = back to the first page
   TYPED <Enter>
@@ -193,10 +194,11 @@ V 2.0.1
      2) Phase 2 - Link with the cluster    not run yet
      3) Phase 3 - Scan both sides          not run yet
      4) Phase 4 - Create the report        not run yet
-     5) Check the test VM: is it ready to move?
-     6) Prepare the test VM for a move (the ISO leaves it)
-     7) Settings: show them, or have the questions asked again
-     8) Exit
+     5) Phase 5 - Move VMs                 not run yet
+     6) Check the test VM: is it ready to move?
+     7) Prepare the test VM for a move (the ISO leaves it)
+     8) Settings: show them, or have the questions asked again
+     9) Exit
 
   ASK       choice # [2]
-  TYPED 8
+  TYPED 9

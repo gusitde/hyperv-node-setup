@@ -1,4 +1,4 @@
-# Helpers of the disk, volume, firewall, VM and restart tests (T25, part 3). ASCII only.
+# Helpers of the disk, volume, firewall, VM and restart tests. ASCII only.
 
 # Extra mocks of these tests, called in BeforeEach after Install-HVMocks.
 # Restart-Computer also leaves a marker in the console text, so that a test can tell what was printed before it.

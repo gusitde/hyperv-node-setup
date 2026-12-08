@@ -35,7 +35,7 @@ Describe 'Scan: the health of the storage and the latency' {
         It 'the record keeps its keys in order, also when it is unknown' {
             $global:HVWorld.StorageCimThrow = $true
             $h = Get-ClusterStorageHealth -Fqdn 'azl-n1.corp.example'
-            @($h.Keys) -join ',' | Should -Be 'known,virtualDisks,unhealthy,jobs'
+            @($h.Keys) -join ',' | Should -Be 'known,virtualDisks,unhealthy,jobs,error'
         }
         It 'the node is asked in the storage namespace' {
             $null = Get-ClusterStorageHealth -Fqdn 'azl-n2.corp.example'

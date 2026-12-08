@@ -105,13 +105,13 @@ Describe 'The parameters of the launcher' {
         $script:Checked | Should -Be @('Phase', 'MinDiskTB')
         foreach ($s in $script:Settings) { $script:Checked | Should -Not -Contain $s.Key }
     }
-    It 'Phase is limited to 1 to 4 and MinDiskTB to 1 to 1000' {
+    It 'Phase is limited to 1 to 5 and MinDiskTB to 1 to 1000' {
         $ranges = @{}
         foreach ($p in $script:LauncherParams) {
             $a = @($p.Attributes | Where-Object { $_.TypeName.Name -eq 'ValidateRange' })
             if ($a.Count -gt 0) { $ranges[$p.Name.VariablePath.UserPath] = @($a[0].PositionalArguments | ForEach-Object { $_.Value }) }
         }
-        $ranges['Phase'] | Should -Be @(1, 4)
+        $ranges['Phase'] | Should -Be @(1, 5)
         $ranges['MinDiskTB'] | Should -Be @(1, 1000)
     }
 }

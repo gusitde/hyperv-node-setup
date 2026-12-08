@@ -70,7 +70,7 @@ function global:Get-HVE2EHowTo {
     return 'To capture the runs again set HV_SCENARIO_OUT to the folder source/dryrun/runs and run this file, then build DRY-RUN.html again.'
 }
 
-# The step ids (1.1 ... 4.4, M.1 ... M.3) that a run showed with a step head ("STEP n/m  1.2  Storage").
+# The step ids (1.1 ... 4.4, M.1 ... M.3, C.1, T.1 ... R.1) that a run showed with a step head ("STEP n/m  1.2  Storage").
 function global:Get-HVE2EShownSteps {
     $heads = @($global:HVConsole | Where-Object { $_ -match '^  STEP \d+/\d+ +\S+ ' })
     return @($heads | ForEach-Object { ($_ -split '\s+')[3] })
@@ -78,7 +78,7 @@ function global:Get-HVE2EShownSteps {
 
 # The results table of the run: Id, Name, Result of each row ("  1.2   Storage   OK     00:00").
 function global:Get-HVE2ETableRows {
-    $rows = @($global:HVConsole | Where-Object { $_ -match '^  (\d|M)\.\d[a-c]? +.{1,48} +(OK|DONE|FAIL|SKIP|STOP|LEFT) +(\d\d:\d\d|-)$' })
+    $rows = @($global:HVConsole | Where-Object { $_ -match '^  (\d|[MCTIOR])\.\d[a-c]? +.{1,48} +(OK|DONE|FAIL|SKIP|STOP|LEFT) +(\d\d:\d\d|-)$' })
     return @($rows | ForEach-Object { $_ -replace '^  (\S+) +.{1,48} +(\S+) +(\S+)$', '$1 $2' })
 }
 

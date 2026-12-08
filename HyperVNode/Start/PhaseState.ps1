@@ -1,4 +1,4 @@
-# The four phases, and what the first page knows about them: the result of the last run of each,
+# The five phases, and what the first page knows about them: the result of the last run of each,
 # kept next to the script. It is a note for the operator, not a proof: a phase reads the real
 # state of the server every time it runs.
 
@@ -7,6 +7,7 @@ $script:Phases = @(
     @{ Number = 2; Title = 'Link with the cluster'; Run = { param($Cfg) Invoke-PhaseLink -Cfg $Cfg } }
     @{ Number = 3; Title = 'Scan both sides'; Run = { param($Cfg) Invoke-PhaseScan -Cfg $Cfg } }
     @{ Number = 4; Title = 'Create the report'; Run = { param($Cfg) Invoke-PhaseReport -Cfg $Cfg } }
+    @{ Number = 5; Title = 'Move VMs'; Run = { param($Cfg) Invoke-PhaseMove -Cfg $Cfg } }
 )
 $script:PhaseResultWords = @{ 0 = 'done'; 1 = 'not complete'; 2 = 'stopped by you'; 3 = 'a step failed'; 10 = 'waits for the restart of Windows' }
 
@@ -14,7 +15,7 @@ function Get-PhaseStatePath {
     return (Get-OutputPath -Name 'HyperV-Node.phases.json')
 }
 
-# Reads the notes. Returns a table by phase number ('1' to '4'): empty when there is no file,
+# Reads the notes. Returns a table by phase number ('1' to '5'): empty when there is no file,
 # when it cannot be read, or when another server wrote it.
 function Read-PhaseState {
     $state = @{}
@@ -23,7 +24,7 @@ function Read-PhaseState {
     try { $saved = Get-Content -LiteralPath $path -Raw -Encoding UTF8 -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop }
     catch { return $state }
     if ("$($saved._computer)" -ne "$env:COMPUTERNAME") { return $state }
-    foreach ($p in @($saved.PSObject.Properties | Where-Object { $_.Name -match '^[1-4]$' })) { $state[$p.Name] = $p.Value }
+    foreach ($p in @($saved.PSObject.Properties | Where-Object { $_.Name -match '\A[1-5]\z' })) { $state[$p.Name] = $p.Value }
     return $state
 }
 
@@ -50,7 +51,8 @@ function Get-PhaseStateText {
     return "$word ($($note.at))"
 }
 
-# The phase the first page offers: the first one that is not done.
+# The phase the first page offers: the first of the phases 1 to 4 that is not done. Phase 5 moves VMs:
+# it is never offered, its number is typed.
 function Get-NextPhase {
     param([hashtable]$State)
     foreach ($n in 1..4) {
@@ -59,7 +61,7 @@ function Get-NextPhase {
     return 4
 }
 
-# Runs one phase and notes its result. A run of phase 1 or 2 in a session that cannot ask, or that
+# Runs one phase and notes its result. A run of phase 1, 2 or 5 in a session that cannot ask, or that
 # stopped being able to ask on the way, is not noted: it says nothing about the phase.
 # Returns the exit code.
 function Invoke-Phase {
@@ -67,6 +69,6 @@ function Invoke-Phase {
     $phase = @($script:Phases | Where-Object { $_.Number -eq $Number })[0]
     $couldChange = (Test-CanAsk)
     $code = [int]@(& $phase.Run $Cfg)[-1]
-    if (($couldChange -and (Test-CanAsk)) -or $Number -ge 3) { Save-PhaseResult -Phase $Number -Code $code }
+    if (($couldChange -and (Test-CanAsk)) -or $Number -in 3, 4) { Save-PhaseResult -Phase $Number -Code $code }
     return $code
 }

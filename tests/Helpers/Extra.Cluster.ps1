@@ -74,9 +74,11 @@ function global:Get-HVNodeTrace {
 }
 
 # The answer of the cluster taken as given, for the tests of a gate that comes after it: the cluster is not looked up in
-# Active Directory and not asked itself (Confirm-ClusterAnswer confirms the first answer as it is). Call it after the mocks.
+# Active Directory and not asked itself (Confirm-ClusterAnswer confirms the first answer as it is), and the computer that
+# answers for a node is taken to carry the name the cluster gave it (Test-NodeOwnComputer). Call it after the mocks.
 function global:Install-HVClusterAsGiven {
     Mock Confirm-ClusterAnswer { Add-HVCall 'Confirm-ClusterAnswer'; '' }
+    Mock Test-NodeOwnComputer { $true }
 }
 
 # The mocks that the link tests add to Install-HVMocks.

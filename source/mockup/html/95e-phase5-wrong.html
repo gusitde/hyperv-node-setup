@@ -1,0 +1,103 @@
+  <section class="card screens" id="mvwrong" aria-label="When something goes wrong">
+      <h3>When something goes wrong</h3>
+      <p class="note">A move from the cluster to this server that fails after the VM left the cluster's care. The stand-in server lets the move fail at {{+}}
+  step I.4 (the network between the two sides drops). The VM keeps running on its node without the cluster's care, so the wizard says so at once and {{+}}
+  offers one asked step to put it back. The table at the end says what happened to the VM. Then the next start of phase 5: nothing is left half done, so {{+}}
+  the page offers its usual choices. After the failed run the first page says "a step failed" for phase 5. Back to the first page is {{+}}
+  chosen here without a move, and the first page then says "stopped by you": both words are among the examples of the first page.</p>
+      <div class="term"><div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="title">APP-SQL01: the {{+}}
+  move fails at I.4, after its role was removed; R.1 puts the VM back under the cluster's care (run 13)</span></div>
+<pre><span class="t-hi">  STEP 4/5  I.4  Move</span>  <span class="t-warn">[MOVES A VM]</span>
+  <span class="t-sec">[</span><span class="t-sec">&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;{{+}}
+  &#9608;&#9608;&#9608;</span><span class="t-dim">&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;</span>{{+}}
+  <span class="t-sec">]</span><span class="t-dim">  3/5 steps</span>
+      What: moves APP-SQL01 with its disks (400 GB) from AZL-N1 to this server, into V:\Hyper-V\APP-SQL01.
+            It keeps running.
+            card 'Network Adapter': on the switch 'ExtSwitch' here
+            Hyper-V removes the VM's own files on the cluster volume when the move is done; a parent disk that is not the VM's own is copied and stays there.
+      Why:  this is the move itself.
+<span class="t-sec">      Command: $vm = Get-VM -Id 'f7093a1b-788b-6c58-4beb-135c4c116139' -ComputerName 'azl-n1.corp.example'; $r = Compare-VM -VM $vm {{+}}
+  -DestinationHost 'hv-node-01.corp.example' -IncludeStorage -DestinationStoragePath 'V:\Hyper-V\APP-SQL01'; Move-VM -CompatibilityReport $r</span>
+
+<span class="t-hi">  Move APP-SQL01 now?</span>
+  &gt; [y/N]: y
+<span class="t-info">  INFO  The move of APP-SQL01 to this server starts now (400 GB on disk). Hyper-V shows the progress in its own bar. Leave this {{+}}
+  window open until the move has ended.</span>
+<span class="t-info">  INFO  If this window closes during a move, Hyper-V may finish or stop it. The next start of phase 5 shows where the VM is and {{+}}
+  offers what is left.</span>
+<span class="t-warn">  FAIL  Step I.4 Move failed: the network between the two sides dropped</span>
+
+<span class="t-sec">  ========================================================================</span>
+<span class="t-sec">  Move APP-SQL01 to this server</span>
+<span class="t-sec">  Step  Name                                             Result Time</span>
+<span class="t-ok">  I.1   Check                                            OK     00:00</span>
+<span class="t-ok">  I.2   Out of the cluster's care                        OK     00:00</span>
+<span class="t-ok">  I.3   Check again                                      OK     00:00</span>
+<span class="t-warn">  I.4   Move                                             FAIL   00:00</span>
+<span class="t-dim">  I.5   Verify                                           LEFT   -</span>
+<span class="t-sec">  ------------------------------------------------------------------------</span>
+  totals: 3 done, 1 failed, 1 not done
+<span class="t-warn">  WARN  APP-SQL01 is on AZL-N1 WITHOUT the cluster's care: the cluster does not restart it when its node fails, and an update run {{+}}
+  does not take it along</span>
+
+<span class="t-hi">  STEP 1/1  R.1  Put APP-SQL01 back under the cluster's care</span>  <span class="t-warn">[CHANGES THE CLUSTER]</span>
+  <span class="t-sec">[</span><span class="t-dim">&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;{{+}}
+  &#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;</span><span class="t-sec">]</span>{{+}}
+  <span class="t-dim">  0/1 steps</span>
+      What: puts APP-SQL01 under the care of the cluster AZL-OLD again: the cluster makes a role for it, named 'APP-SQL01' as before.
+            The wizard does not set again: priority Medium (2000), preferred owners none, anti-affinity classes none, failover threshold and period 1 in 6 {{+}}
+  hours, failback Prevent. The cluster's administrator sets them in Failover Cluster Manager.
+      Why:  its move did not happen, and a VM on a node that the cluster does not care for stops with its node.
+<span class="t-sec">      Command: Add-ClusterVirtualMachineRole -Cluster 'azl-old.corp.example' -VMId 'f7093a1b-788b-6c58-4beb-135c4c116139' -Name {{+}}
+  'APP-SQL01'</span>
+
+<span class="t-hi">  Put APP-SQL01 back under the cluster's care?</span>
+  &gt; [y/N]: y
+<span class="t-ok">  OK    checked: the cluster cares for APP-SQL01 now: its role 'APP-SQL01' is Online, the VM is Running</span>
+
+<span class="t-sec">  ========================================================================</span>
+<span class="t-sec">  Put APP-SQL01 back under the cluster's care</span>
+<span class="t-sec">  Step  Name                                             Result Time</span>
+<span class="t-ok">  R.1   Put APP-SQL01 back under the cluster's care      OK     00:00</span>
+<span class="t-sec">  ------------------------------------------------------------------------</span>
+  totals: 1 done, 0 failed, 0 not done
+
+<span class="t-sec">==== THE VMS OF THIS RUN =====================================================</span>
+
+VM        Result                                                                            Time Now on
+<span class="t-sec">--        ------                                                                            ---- ------</span>
+APP-SQL01 failed at I.4: the network between the two sides dropped; its role was made again -    AZL-N1
+
+  Enter = back to the first page: </pre></div>
+      <div class="term"><div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="title">The next start of {{+}}
+  phase 5: nothing is left half done (run 13)</span></div>
+<pre><span class="t-sec">-- Phase 5 - Move VMs --------------------------------------------------------</span>
+<span class="t-dim">  Moves VMs between the cluster and this server while they run, with their disks.</span>
+<span class="t-dim">  Each VM is checked, explained and asked on its own.</span>
+<span class="t-warn">  WARN  Microsoft does not support live migration between Windows Server and Azure Local, in either direction. Onto Azure Local it {{+}}
+  supports the move of a VM that is shut down; away from Azure Local it names no supported way at all. This wizard moves a running VM with Hyper-V's own {{+}}
+  commands only after your yes.</span>
+<span class="t-info">  INFO  The record of the moves: C:\HyperV-Node-Setup\HyperV-Node.moves.json</span>
+<span class="t-warn">  WARN  Azure Local's cloud layer (MOC) runs on this cluster (the service wssdagent is on AZL-N1, AZL-N2, AZL-N3). Microsoft does not {{+}}
+  support moving an Azure Local VM (one made in Azure) out of its cluster or moving its storage: such a VM can become unmanageable from Azure, and there {{+}}
+  is no supported way to turn a moved VM back into an Azure Local VM. This server cannot see which VMs were made in Azure. VMs of AKS on this cluster may {{+}}
+  not be known by their name: check each VM before you mark it.</span>
+
+<span class="t-sec">==== STATE ===================================================================</span>
+<span class="t-info">  INFO  The path is proven with AZL-N1 (AZL-OLD) on 2026-12-08 09:00; the cluster let the test VM go without stopping it, and this {{+}}
+  server gave it its role back.</span>
+<span class="t-info">  INFO  The test VM VM01 is on this server.</span>
+<span class="t-info">  INFO  On this server from the cluster (the record says so): APP-DB02</span>
+
+<span class="t-hi">  What would you like to do?</span>
+
+     1) Prove the path: move the test VM to a cluster node and back
+     2) Move VMs from the cluster to this server
+     3) Move VMs from this server to the cluster
+     4) Back to the first page
+
+    choice #: 4
+
+  Enter = back to the first page: </pre></div>
+  </section>
+</div>

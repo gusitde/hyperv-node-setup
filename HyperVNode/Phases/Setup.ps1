@@ -84,12 +84,12 @@ function Invoke-PhaseSetup {
     return $code
 }
 
-# What comes after phase 1, in three lines.
+# What comes after phase 1, in three lines, and where the move is: phase 5.
 function Write-NextSteps {
     param($Cfg)
     Write-Section 'NEXT'
     Write-Line 'INFO' "1. Start the VM and install its operating system:  Start-VM $($Cfg.VMName); vmconnect.exe localhost $($Cfg.VMName)"
     Write-Line 'INFO' '2. Then choose "Prepare the test VM for a move" on the first page: the ISO leaves the VM.'
     Write-Line 'INFO' '3. Phase 2 links this host with the Azure Local cluster, phase 3 scans both sides, phase 4 writes the sizing report.'
-    Write-Line 'INFO' 'The move itself is not done by this wizard.'
+    Write-Line 'INFO' 'Phase 5 moves VMs between the cluster and this server; its number is typed on the first page.'
 }

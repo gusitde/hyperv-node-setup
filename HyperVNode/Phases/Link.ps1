@@ -17,7 +17,10 @@ function Close-LinkWithoutCluster {
 
 # Asks for the cluster where none is named, and reads the link. A name that does not work is asked
 # again (three tries), unless it came from the command line or a settings file. The name that
-# worked is kept in the saved answers: phase 3 scans that cluster.
+# worked is kept in the saved answers: phase 3 scans that cluster. A link that stops at the
+# cluster's own account (its Stop: no host or node was read) is handed on: the stops of
+# Invoke-PhaseLink say so. A link that the identity check refused sets aside the commands file of
+# an earlier run.
 # Returns @{ Code; Link }: Link is $null when the phase ends here, with Code as its exit code.
 function Read-PhaseLink {
     param($Cfg)
@@ -25,12 +28,13 @@ function Read-PhaseLink {
         $code = Request-WizardCluster -Cfg $Cfg
         if ($code -ne 0) { return @{ Code = $code; Link = $null } }
         if (-not $Cfg.ClusterName) { return @{ Code = (Close-LinkWithoutCluster -Cfg $Cfg); Link = $null } }
-        $link = Get-ClusterLink -Cfg $Cfg -Running $true
+        $link = Get-ClusterLink -Cfg $Cfg -Running $true -ForWrite $true
         if (-not $link.Error) {
             if ((Test-AnswersRun $Cfg) -and $Cfg.Given -notcontains 'ClusterName') { Save-Answer -Cfg $Cfg -Key 'ClusterName' }
             return @{ Code = 0; Link = $link }
         }
         Write-Line 'FAIL' "The link with $($Cfg.ClusterName): $($link.Error)"
+        if ($link.Refused) { Move-DelegationCommandsAside }
         if (-not (Test-CanAsk) -or (Test-GivenFixed $Cfg 'ClusterName')) { break }
         $Cfg.Given = @($Cfg.Given | Where-Object { $_ -ne 'ClusterName' })
     }
@@ -243,10 +247,10 @@ function Invoke-PhaseLink {
     $read = Read-PhaseLink -Cfg $Cfg
     if (-not $read.Link) { return $read.Code }
     $link = $read.Link
-    Write-Section "CLUSTER $($link.Cluster.Name)"
-    Show-ClusterLink $link
+    if (-not $link.Stop) { Write-Section "CLUSTER $($link.Cluster.Name)"; Show-ClusterLink $link }
     if (Stop-LinkAtDomainController -Link $link) { return 1 }
     if (Stop-LinkAtProtectedAccount -Link $link) { return 1 }
+    Move-DelegationCommandsAside
     Write-Title 'Dry run first: nothing is changed'
     Write-LinkPlan -Cfg $Cfg -Link $link
     Write-LinkAccountWarning

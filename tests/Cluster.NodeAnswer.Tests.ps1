@@ -12,10 +12,10 @@ Describe 'Get-NodeClusterAnswer: it confirms' {
         Install-HVMocks
         Install-HVMocksExtraCluster
         Add-HVCluster -W $global:HVWorld
-        $script:Ask = { Get-NodeClusterAnswer -Fqdn 'azl-n2.corp.example' -Cluster 'AZL-OLD' }
+        $script:Ask = { Get-NodeClusterAnswer -Fqdn 'azl-n2.corp.example' -Cluster 'AZL-OLD' -Node 'AZL-N2' }
     }
 
-    It 'yes, without a reason: asked once over a Kerberos session to its full name, in root\MSCluster, after its port 5985 answered' {
+    It 'yes, without a reason: asked once over a Kerberos session to its full name, in root\MSCluster and its name, after its port 5985 answered' {
         $a = & $script:Ask
         $a.Said | Should -Be 'yes'
         $a.Why | Should -Be ''
@@ -26,11 +26,15 @@ Describe 'Get-NodeClusterAnswer: it confirms' {
         $asked = { -not $ComputerName -and @($CimSession)[0].ComputerName -eq 'azl-n2.corp.example' -and $Namespace -eq 'root\MSCluster' -and
             $ClassName -eq 'MSCluster_Cluster' }
         Should -Invoke Get-CimInstance -Times 1 -Exactly -ParameterFilter $asked
-        foreach ($c in 'Test-TcpPort', 'New-CimSession', 'Get-CimInstance', 'Remove-CimSession') { Get-HVCallCount $c | Should -Be 1 -Because $c }
+        $name = { -not $ComputerName -and @($CimSession)[0].ComputerName -eq 'azl-n2.corp.example' -and $Namespace -eq 'root\cimv2' -and
+            $ClassName -eq 'Win32_ComputerSystem' }
+        Should -Invoke Get-CimInstance -Times 1 -Exactly -ParameterFilter $name -Because 'the computer says its own name over the same session'
+        foreach ($c in 'Test-TcpPort', 'New-CimSession', 'Remove-CimSession') { Get-HVCallCount $c | Should -Be 1 -Because $c }
+        Get-HVCallCount 'Get-CimInstance' | Should -Be 2
         Test-HVCallOrder @('Test-TcpPort', 'New-CimSession', 'Get-CimInstance', 'Remove-CimSession') | Should -BeTrue
         $s = @(Get-HVCimSessions 'azl-n2.corp.example')
         $s.Count | Should -Be 1
-        $s[0].Asked | Should -Be @('MSCluster_Cluster')
+        $s[0].Asked | Should -Be @('MSCluster_Cluster', 'Win32_ComputerSystem')
         $s[0].Removed | Should -BeTrue
     }
     It 'the name of the cluster is compared without regard to case: the node says <Says>' -ForEach @(@{ Says = 'azl-old' }, @{ Says = 'Azl-Old' }) {
@@ -51,7 +55,7 @@ Describe 'Get-NodeClusterAnswer: it answers and does not confirm' {
         Install-HVMocks
         Install-HVMocksExtraCluster
         Add-HVCluster -W $global:HVWorld
-        $script:Ask = { Get-NodeClusterAnswer -Fqdn 'azl-n2.corp.example' -Cluster 'AZL-OLD' }
+        $script:Ask = { Get-NodeClusterAnswer -Fqdn 'azl-n2.corp.example' -Cluster 'AZL-OLD' -Node 'AZL-N2' }
     }
 
     It 'another cluster: no, and the reason says which' {
@@ -89,7 +93,7 @@ Describe 'Get-NodeClusterAnswer: it answers and does not confirm' {
         $a.Why | Should -Be 'it has no failover cluster'
     }
     It 'asked for a cluster without a name, a node that names one does not confirm' {
-        (Get-NodeClusterAnswer -Fqdn 'azl-n2.corp.example' -Cluster '').Said | Should -Be 'no'
+        (Get-NodeClusterAnswer -Fqdn 'azl-n2.corp.example' -Cluster '' -Node 'AZL-N2').Said | Should -Be 'no'
     }
 }
 
@@ -99,7 +103,7 @@ Describe 'Get-NodeClusterAnswer: it could not be asked' {
         Install-HVMocks
         Install-HVMocksExtraCluster
         Add-HVCluster -W $global:HVWorld
-        $script:Ask = { Get-NodeClusterAnswer -Fqdn 'azl-n2.corp.example' -Cluster 'AZL-OLD' }
+        $script:Ask = { Get-NodeClusterAnswer -Fqdn 'azl-n2.corp.example' -Cluster 'AZL-OLD' -Node 'AZL-N2' }
     }
 
     It 'its port 5985 does not answer: no yes and no no, and the question is not sent' {
@@ -139,10 +143,11 @@ Describe 'Get-NodeClusterAnswer: it could not be asked' {
         $a = & $script:Ask
         $a.Said | Should -BeExactly ''
         $a.Why | Should -Be 'its answer names no cluster'
-        (Get-NodeClusterAnswer -Fqdn 'azl-n2.corp.example' -Cluster '').Said | Should -BeExactly '' -Because 'two empty names are no confirmation'
+        $empty = Get-NodeClusterAnswer -Fqdn 'azl-n2.corp.example' -Cluster '' -Node 'AZL-N2'
+        $empty.Said | Should -BeExactly '' -Because 'two empty names are no confirmation'
     }
     It 'no full name from Active Directory: it is not asked at all, under no other name' {
-        $a = Get-NodeClusterAnswer -Fqdn '' -Cluster 'AZL-OLD'
+        $a = Get-NodeClusterAnswer -Fqdn '' -Cluster 'AZL-OLD' -Node 'AZL-N2'
         $a.Said | Should -BeExactly ''
         $a.Open | Should -BeNullOrEmpty
         $a.Why | Should -Be 'its computer account carries no full name in Active Directory, and a node is asked only under that name'

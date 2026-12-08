@@ -1,12 +1,12 @@
 # One step of a phase, and how its head is shown.
 
 $script:ChangeMarks = @{ server = 'CHANGES THIS SERVER'; directory = 'CHANGES ACTIVE DIRECTORY'; files = 'WRITES TEST FILES'
-    vm = 'CHANGES THE TEST VM' }
+    vm = 'CHANGES THE TEST VM'; cluster = 'CHANGES THE CLUSTER'; move = 'MOVES A VM' }
 
 # A step knows what it is, whether it is needed, how to do its work and how to check its result.
 #   Id, Name    1.6, Switch
 #   Needed      $false when the server is already as the step would leave it
-#   Changes     what it changes: '' (it only reads), server, directory, files or vm
+#   Changes     what it changes: '' (it only reads), server, directory, files, vm, cluster or move
 #   Marks       further warnings for the head line, for example WINDOWS MUST RESTART
 #   What, Why   the explanation shown before the question
 #   Command     the command behind the step, shown for the record

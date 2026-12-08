@@ -1,8 +1,8 @@
-# A folder of the wizard that is not on the server's own disk (2.0.1 after the third review). On a file share (\\server\share,
+# A folder of the wizard that is not on the server's own disk. On a file share (\\server\share,
 # or a drive that leads to one) the permissions are those of the file server, whose administrators and system count as this
-# server's by their numbers. Such a folder counts as open for phase 1, phase 2 and "Prepare the test VM for a move": exit code 1,
+# server's by their numbers. Such a folder counts as open for phase 1, phase 2, phase 5 and "Prepare the test VM for a move": exit code 1,
 # a FAIL line that says why, no change. A drive whose type cannot be read counts as not fixed. The entries that only read go
-# on with a WARN. The type of the drive comes from the world (key DriveType); the reviewer's share from stand-in lists. ASCII only.
+# on with a WARN. The type of the drive comes from the world (key DriveType); a share whose permissions look trusted comes from stand-in lists. ASCII only.
 
 BeforeAll {
     . (Join-Path $PSScriptRoot 'Helpers/Load.ps1')
@@ -19,7 +19,7 @@ BeforeAll {
     function script:Get-PlaceWarn {
         param([string]$Folder, [string]$Place)
         return ("WARN The folder of the wizard ($Folder) $Place. The wizard changes a server only when it is started from a folder on " +
-            "the server's own disk, so phase 1, phase 2 and `"Prepare the test VM for a move`" do not start from it. $script:Copy. " +
+            "the server's own disk, so phase 1, phase 2, phase 5 and `"Prepare the test VM for a move`" do not start from it. $script:Copy. " +
             'Take a saved file along only after you have read it.')
     }
     function script:Get-ExactLines { param([string]$Line) return @($global:HVLines | Where-Object { $_ -ceq $Line }) }
@@ -86,7 +86,7 @@ Describe 'Get-PathDriveType: the real one' {
     }
 }
 
-Describe 'Stop-AtOpenFolder: the folder of the wizard on a file share (the reviewer''s case)' {
+Describe 'Stop-AtOpenFolder: the folder of the wizard on a file share whose permissions look trusted' {
     BeforeEach {
         Reset-HV
         Install-HVMocks

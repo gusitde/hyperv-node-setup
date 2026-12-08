@@ -1,0 +1,129 @@
+  <section class="card screens" id="mvout" aria-label="Move VMs from this server to the cluster">
+      <h3>Move VMs from this server to the cluster</h3>
+      <p class="note">Choice 3 of the page. APP-WEB01, which came from the cluster, goes back. The list holds the VMs of this server and says where each {{+}}
+  came from; the node and the volume are chosen once for all marked VMs, from what the cluster shows now. No word about Azure is asked on this way. The {{+}}
+  names and sizes belong to the stand-in server.</p>
+      <div class="term"><div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="title">Choice 3: the {{+}}
+  lists, the marking, the place and the live question (run 12)</span></div>
+<pre><span class="t-sec">-- Move VMs from this server to the cluster ----------------------------------</span>
+<span class="t-info">  INFO  The test VM VM01 is not listed: it moves with 'Prove the path'.</span>
+
+<span class="t-sec">==== VMS THAT CAN MOVE =======================================================</span>
+
+VM        On         State   Disks Memory GB Switch    Cluster role Note
+<span class="t-sec">--        --         -----   ----- --------- ------    ------------ ----</span>
+APP-DB02  HV-NODE-01 Off     30 GB 8.1       ExtSwitch no           came from AZL-N2, C:\ClusterStorage\Volume1\APP-DB02
+APP-WEB01 HV-NODE-01 Running 96 GB 16.1      ExtSwitch no           came from AZL-N1, C:\ClusterStorage\Volume1\APP-WEB01
+<span class="t-info">  INFO  A VM that arrives on this cluster is a plain Hyper-V VM for Azure: Azure does not show it.</span>
+
+  Move VMs from this server to the cluster. Mark the VMs to move. They move one at a time, in the order of the list; each is checked and asked again on its own.
+  [ ] 1  APP-DB02                     HV-NODE-01   Off          30 GB   ExtSwitch
+  [ ] 2  APP-WEB01                    HV-NODE-01   Running      96 GB   ExtSwitch
+  Press a line's key to mark or unmark it (at most 2), Enter to take the marked lines, Esc to cancel.
+  [ ] 1  APP-DB02                     HV-NODE-01   Off          30 GB   ExtSwitch
+  [x] 2  APP-WEB01                    HV-NODE-01   Running      96 GB   ExtSwitch
+  Press a line's key to mark or unmark it (at most 2), Enter to take the marked lines, Esc to cancel.
+
+<span class="t-hi">  Which node of the cluster?</span>
+
+     1) AZL-N1 (azl-n1.corp.example)
+     2) AZL-N2 (azl-n2.corp.example)
+     3) AZL-N3 (azl-n3.corp.example)
+
+    choice #: 1
+
+<span class="t-hi">  Which volume of the cluster?</span>
+
+     1) C:\ClusterStorage\Volume1   2.54 TB free of 8.79 TB
+     2) C:\ClusterStorage\Volume2   2.93 TB free of 3.91 TB
+
+    choice #: 1
+
+<span class="t-hi">  Move running VMs although Microsoft does not support it?</span>
+<span class="t-dim">  Microsoft does not support live migration between Windows Server and Azure Local, in either direction.</span>
+<span class="t-dim">  Onto Azure Local it supports the move of a VM that is shut down; away from Azure Local it names no supported way at all.</span>
+<span class="t-dim">  A no leaves every running VM of this run where it is; a VM that is off is moved as it is.</span>
+  &gt; [y/N]: y</pre></div>
+      <div class="term"><div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="title">APP-WEB01: steps {{+}}
+  O.1 to O.4, then the table at the end (run 12)</span></div>
+<pre><span class="t-hi">  STEP 1/4  O.1  Check</span>
+  <span class="t-sec">[</span><span class="t-dim">&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;{{+}}
+  &#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;</span><span class="t-sec">]</span>{{+}}
+  <span class="t-dim">  0/4 steps</span>
+      What: reads APP-WEB01 again by its id, the destination as it is now, the processors of both sides and the folder there, and asks Hyper-V whether the {{+}}
+  move can be made (Compare-VM, the dry run of a move). It changes nothing.
+      Why:  everything that stops the move is found here, before anything is changed.
+<span class="t-info">  INFO  APP-WEB01 moves from this server to AZL-N1, into the folder C:\ClusterStorage\Volume1\APP-WEB01</span>
+<span class="t-info">  INFO  its disks hold 96 GB now, in 1 disk(s)</span>
+<span class="t-info">  INFO  it is running, and it keeps running during the move</span>
+<span class="t-info">  INFO  its automatic start action when its server starts: StartIfRunning</span>
+<span class="t-info">  INFO  card 'Network Adapter' (00155D100002): on the switch 'ExtSwitch' now; it goes on the switch of that name on AZL-N1; untagged</span>
+<span class="t-info">  INFO  room on C:\ClusterStorage\Volume1: 2.54 TB free on the volume</span>
+<span class="t-info">  INFO  APP-WEB01 answers a ping at 10.20.30.12 now: step Verify asks it again after the move.</span>
+<span class="t-ok">  OK    checked: nothing stops the move</span>
+
+<span class="t-hi">  STEP 2/4  O.2  Move</span>  <span class="t-warn">[MOVES A VM]</span>  <span class="t-warn">[PLACES A VM ON THE NODE AZL-N1]</span>
+  <span class="t-sec">[</span><span class="t-sec">&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;</span><span class="t-dim">&#9617;&#9617;&#9617;{{+}}
+  &#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;</span>{{+}}
+  <span class="t-sec">]</span><span class="t-dim">  1/4 steps</span>
+      What: moves APP-WEB01 with its disks (96 GB) from this server to the node AZL-N1, into C:\ClusterStorage\Volume1\APP-WEB01.
+            It keeps running.
+            card 'Network Adapter': on the switch 'ExtSwitch' on AZL-N1
+            Hyper-V removes the VM's own files on this server when the move is done.
+      Why:  this is the move itself.
+<span class="t-sec">      Command: $vm = Get-VM -Id '9b45fb77-3ce8-3401-0c66-c152979951db'; $r = Compare-VM -VM $vm -DestinationHost 'azl-n1.corp.example' {{+}}
+  -IncludeStorage -DestinationStoragePath 'C:\ClusterStorage\Volume1\APP-WEB01'; Move-VM -CompatibilityReport $r</span>
+
+<span class="t-hi">  Move APP-WEB01 to AZL-N1 now?</span>
+  &gt; [y/N]: y
+<span class="t-info">  INFO  The move of APP-WEB01 to AZL-N1 starts now (96 GB on disk). Hyper-V shows the progress in its own bar. Leave this window open {{+}}
+  until the move has ended.</span>
+<span class="t-info">  INFO  If this window closes during a move, Hyper-V may finish or stop it. The next start of phase 5 shows where the VM is and {{+}}
+  offers what is left.</span>
+<span class="t-ok">  OK    checked: APP-WEB01 is on AZL-N1, running as before, and on no other server that was asked</span>
+
+<span class="t-hi">  STEP 3/4  O.3  Under the cluster's care</span>  <span class="t-warn">[CHANGES THE CLUSTER]</span>
+  <span class="t-sec">[</span><span class="t-sec">&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;{{+}}
+  </span><span class="t-dim">&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;</span>{{+}}
+  <span class="t-sec">]</span><span class="t-dim">  2/4 steps</span>
+      What: puts APP-WEB01 under the care of the cluster AZL-OLD: the cluster makes a role for it, named 'APP-WEB01' as before, restarts it when a node {{+}}
+  fails and may move it between its nodes.
+      Why:  a VM on a node that the cluster does not care for stops with its node.
+<span class="t-sec">      Command: Add-ClusterVirtualMachineRole -Cluster 'azl-old.corp.example' -VMId '9b45fb77-3ce8-3401-0c66-c152979951db' -Name {{+}}
+  'APP-WEB01'</span>
+
+<span class="t-hi">  Put APP-WEB01 under the cluster's care?</span>
+  &gt; [y/N]: y
+<span class="t-info">  INFO  The wizard does not set again: priority Medium (2000), preferred owners none, anti-affinity classes none, failover threshold {{+}}
+  and period 1 in 6 hours, failback Prevent. The cluster's administrator sets them in Failover Cluster Manager.</span>
+<span class="t-ok">  OK    checked: the cluster cares for APP-WEB01 now: its role 'APP-WEB01' is Online, the VM is Running</span>
+
+<span class="t-hi">  STEP 4/4  O.4  Verify</span>
+  <span class="t-sec">[</span><span class="t-sec">&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;{{+}}
+  &#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;</span><span class="t-dim">&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;</span>{{+}}
+  <span class="t-sec">]</span><span class="t-dim">  3/4 steps</span>
+      What: reads where APP-WEB01 is now (this server and every usable node), its MAC addresses, whether it answers a ping where it did before the move, {{+}}
+  and the folder it left. It changes nothing.
+      Why:  a move is done when its result is read back, not when the command ended.
+<span class="t-info">  INFO  the folder V:\Hyper-V\APP-WEB01 on this server is gone</span>
+<span class="t-ok">  OK    checked: APP-WEB01 is on AZL-N1 and on no other server that was asked, with its MAC addresses; it answers a ping at {{+}}
+  10.20.30.12</span>
+
+<span class="t-sec">  ========================================================================</span>
+<span class="t-sec">  Move APP-WEB01 to the cluster</span>
+<span class="t-sec">  Step  Name                                             Result Time</span>
+<span class="t-ok">  O.1   Check                                            OK     00:00</span>
+<span class="t-ok">  O.2   Move                                             OK     00:00</span>
+<span class="t-ok">  O.3   Under the cluster's care                         OK     00:00</span>
+<span class="t-ok">  O.4   Verify                                           OK     00:00</span>
+<span class="t-sec">  ------------------------------------------------------------------------</span>
+  totals: 4 done, 0 failed, 0 not done
+
+<span class="t-sec">==== THE VMS OF THIS RUN =====================================================</span>
+
+VM        Result Time  Now on
+<span class="t-sec">--        ------ ----  ------</span>
+APP-WEB01 moved  00:00 AZL-N1
+
+  Enter = back to the first page: </pre></div>
+  </section>

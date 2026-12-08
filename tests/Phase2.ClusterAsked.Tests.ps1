@@ -76,7 +76,7 @@ Describe 'Phase 2 and phase 3 after "Have the questions asked again"' {
     It 'the first page: Settings, y, then phase 2 with Enter, then phase 3: the scan reads the cluster' {
         $cfg = New-HVCfgAsked -Extra @{ ClusterName = 'AZL-OLD' } -FromSaved $script:Keys
         $cfg.Given = $script:Keys
-        Set-HVAnswers @('7', 'y', '', '2', '', 'n', '', '3', 'n', '', '8')
+        Set-HVAnswers @('8', 'y', '', '2', '', 'n', '', '3', 'n', '', '9')
         Get-HVExit (Invoke-FirstPage -Cfg $cfg) | Should -Be 0
         $global:HVAnswers.Count | Should -Be 0
         $global:HVPrompts -contains '  > [AZL-OLD]' | Should -BeTrue

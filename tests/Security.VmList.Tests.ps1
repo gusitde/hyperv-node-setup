@@ -1,6 +1,6 @@
-# Security (C16 of 2.0.1): the VM list for Excel. A VM named like a formula stands in HyperV-Node.vms.csv with an apostrophe in front;
-# numbers and true/false are untouched; the columns and their order are those of 2.0.0. ConvertTo-ListCell with a table. After the
-# second review: spaces before the sign and the wide forms of the four signs get the apostrophe too; a dash alone (the scan's
+# Security: the VM list for Excel. A VM named like a formula stands in HyperV-Node.vms.csv with an apostrophe in front;
+# numbers and true/false are untouched; the columns and their order are those of 2.0.0. ConvertTo-ListCell with a table. Spaces
+# before the sign and the wide forms of the four signs get the apostrophe too; a dash alone (the scan's
 # "nothing to compare with") stays as it is. ASCII only.
 
 BeforeDiscovery {
