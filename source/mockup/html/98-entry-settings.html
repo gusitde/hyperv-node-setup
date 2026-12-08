@@ -1,0 +1,108 @@
+<div class="phasehead" id="settings">
+  <p class="eyebrow">First page &middot; 7 &middot; changes nothing</p>
+  <h2>Settings: show them, or have the questions asked again</h2>
+  <p class="say">What the wizard holds now, and where each value comes from: a saved answer, the command line or a settings file, or a default. For {{+}}
+  the wizard's own answers it offers to have the questions asked again: nothing is deleted, the answers so far become the values in [brackets].</p>
+</div>
+<div class="phasebody">
+  <section class="card screens" id="p7screens" aria-label="The screens of the settings">
+      <h3>The settings, as the console shows it</h3>
+      <p class="note">The example is the server of phase 1 after its restart. The console lines are those of the wizard; the names are examples.</p>
+      <div class="term"><div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="title">Chosen with 7 {{+}}
+  on the first page; the answer is no</span></div>
+<pre><span class="t-sec">-- Settings ------------------------------------------------------------------</span>
+<span class="t-info">  INFO  From: saved answers C:\Tools\HyperV-Node-Setup\HyperV-Node.answers.json</span>
+
+Setting          Value                               From
+-------          -----                               ----
+DriveLetter      V                                   saved answer
+VolumeLabel      HyperV-Data                         saved answer
+MigrationNetwork 10.10.50.0/24                       saved answer
+MaxMigrations    2                                   saved answer
+SwitchName       ExtSwitch                           saved answer
+NetAdapterName   Port1                               saved answer
+VMName           VM01                                saved answer
+CpuCount         4                                   saved answer
+MemoryGB         8                                   saved answer
+DiskGB           127                                 saved answer
+GuestOS          Windows                             saved answer
+VMVlanId         0                                   saved answer
+TargetVersion    10.0                                saved answer
+IsoPath          D:\ISO\WS2022.iso saved answer
+RestartIfNeeded  n                                   saved answer
+ClusterName                                          default, or not answered yet
+
+<span class="t-hi">  Have the questions asked again?</span>
+<span class="t-dim">  Phase 1 then asks every question again, and phase 2 the cluster, with the values above in [brackets]: Enter keeps each.</span>
+<span class="t-dim">  Nothing on the server is changed by this answer.</span>
+  &gt; [y/N]: n
+
+  Enter = back to the first page:</pre></div>
+      <div class="term"><div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="title">The same, the {{+}}
+  answer is yes (the end of the screen)</span></div>
+<pre><span class="t-hi">  Have the questions asked again?</span>
+<span class="t-dim">  Phase 1 then asks every question again, and phase 2 the cluster, with the values above in [brackets]: Enter keeps each.</span>
+<span class="t-dim">  Nothing on the server is changed by this answer.</span>
+  &gt; [y/N]: y
+<span class="t-ok">  OK    The questions are asked again the next time phase 1 or phase 2 is chosen.</span></pre></div>
+      <div class="term"><div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="title">The settings {{+}}
+  come from a settings file: nothing is asked</span></div>
+<pre><span class="t-sec">-- Settings ------------------------------------------------------------------</span>
+<span class="t-info">  INFO  From: file C:\Tools\HyperV-Node-Setup\HyperV-Node.json</span>
+
+Setting          Value             From
+-------          -----             ----
+DriveLetter      V                 command line or settings file
+VolumeLabel      HyperV-Data       command line or settings file
+MigrationNetwork 10.10.50.0/24     command line or settings file
+MaxMigrations    2                 command line or settings file
+SwitchName       ExtSwitch         command line or settings file
+NetAdapterName   Port1             command line or settings file
+VMName           VM01              command line or settings file
+CpuCount         4                 command line or settings file
+MemoryGB         8                 command line or settings file
+DiskGB           127               command line or settings file
+GuestOS          Windows           command line or settings file
+VMVlanId         0                 command line or settings file
+TargetVersion    10.0              command line or settings file
+IsoPath          D:\ISO\WS2022.iso command line or settings file
+RestartIfNeeded  n                 command line or settings file
+ClusterName      AZL-OLD           command line or settings file
+
+<span class="t-info">  INFO  These settings come from a settings file: change them there. The wizard asks none of them.</span>
+
+  Enter = back to the first page:</pre></div>
+      <div class="term"><div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="title">If the {{+}}
+  session can no longer answer (the console is closed): the question is taken as no</span></div>
+<pre><span class="t-sec">-- Settings ------------------------------------------------------------------</span>
+<span class="t-info">  INFO  From: saved answers C:\Tools\HyperV-Node-Setup\HyperV-Node.answers.json</span>
+
+Setting          Value                               From
+-------          -----                               ----
+DriveLetter      V                                   saved answer
+VolumeLabel      HyperV-Data                         saved answer
+MigrationNetwork 10.10.50.0/24                       saved answer
+MaxMigrations    2                                   saved answer
+SwitchName       ExtSwitch                           saved answer
+NetAdapterName   Port1                               saved answer
+VMName           VM01                                saved answer
+CpuCount         4                                   saved answer
+MemoryGB         8                                   saved answer
+DiskGB           127                                 saved answer
+GuestOS          Windows                             saved answer
+VMVlanId         0                                   saved answer
+TargetVersion    10.0                                saved answer
+IsoPath          D:\ISO\WS2022.iso saved answer
+RestartIfNeeded  n                                   saved answer
+ClusterName                                          default, or not answered yet
+
+
+  Have the questions asked again?
+  Phase 1 then asks every question again, and phase 2 the cluster, with the values above in [brackets]: Enter keeps each.
+  Nothing on the server is changed by this answer.
+<span class="t-info">  INFO  This session cannot answer questions (Windows PowerShell is in NonInteractive mode. Read and Prompt functionality is not {{+}}
+  available.): taken as no answer.</span>
+
+  Enter = back to the first page:</pre></div>
+  </section>
+</div>

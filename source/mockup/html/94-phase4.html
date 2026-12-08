@@ -1,0 +1,82 @@
+<div class="phasehead" id="phase4">
+  <p class="eyebrow">Phase 4 &middot; reads only</p>
+  <h2>Create the report</h2>
+  <p class="say">No question. The report is made from the saved scan, so it can be made again at any time without touching the {{+}}
+  cluster.</p>
+</div>
+<div class="phasebody">
+  <section class="card screens" id="p4screens" aria-label="The screen of phase 4">
+      <h3>Phase 4, as the console shows it</h3>
+      <p class="note">An example with a made-up cluster AZL-OLD of three nodes and the host HV-NODE-01. The console lines are those of the wizard; {{+}}
+  the names, sizes and times are examples.</p>
+      <div class="term"><div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="title">Phase 4 {{+}}
+  chosen with 4 on the first page</span></div>
+<pre><span class="t-sec">-- Phase 4 - Create the report -----------------------------------------------</span>
+<span class="t-dim">  Makes the sizing report from the saved scan. It reads one file and writes one page; no server is touched.</span>
+<span class="t-info">  INFO  From the scan of 2026-12-08 09:14: HV-NODE-01 and the cluster AZL-OLD (3 node(s), 4 VM(s))</span>
+
+<span class="t-hi">  STEP 1/4  4.1  Sizing</span>
+  <span class="t-sec">[</span><span class="t-dim">&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;{{+}}
+  &#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;{{+}}
+  </span><span class="t-sec">]</span><span class="t-dim">  0/4 steps</span>
+      What: marks every VM of the cluster against this host and adds up memory, disk and processors.
+      Why:  this says how many of the VMs fit comfortably, and what runs out first.
+<span class="t-info">  INFO  This host: 64 logical processors, 512 GB memory, V: 6.37 TB (6.37 TB free)</span>
+<span class="t-info">  INFO  Cluster AZL-OLD: 4 VM(s) on 3 node(s) scanned; 4 are in the fit</span>
+<span class="t-ok">  OK    Memory: the VMs in the fit need 192 GB; with this host's own VMs that is 39.7 % of its 504 GB (comfortable up to 80 {{+}}
+  %)</span>
+<span class="t-ok">  OK    Disk: the VMs in the fit hold 2.73 TB on disk; the data volume would be 42.9 % full (comfortable up to 80 %)</span>
+<span class="t-ok">  OK    Processors: 32 virtual processors on 64 logical processors = 0.50 to 1 (comfortable up to 4 to 1)</span>
+<span class="t-ok">  OK    Fit: all 4 VM(s) fit comfortably on this host</span>
+<span class="t-ok">  OK    checked: 4 of 4 VM(s) in the fit fit comfortably</span>
+
+<span class="t-hi">  STEP 2/4  4.2  Move time</span>
+  <span class="t-sec">[&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;</span><span class="t-dim">&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;{{+}}
+  &#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;{{+}}
+  </span><span class="t-sec">]</span><span class="t-dim">  1/4 steps</span>
+      What: adds up the data a move carries and divides it by the rate of the path.
+      Why:  this says how long the move windows must be.
+<span class="t-info">  INFO  Move: 2.91 TB to transfer for the VMs in the fit; about 0.9 hours of transfer (894 MB/s, assumed from the 25.0 Gbps {{+}}
+  link)</span>
+<span class="t-ok">  OK    checked: 2.91 TB to transfer; about 0.9 hours of transfer; rate assumed</span>
+
+<span class="t-hi">  STEP 3/4  4.3  Checks</span>
+  <span class="t-sec">[&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;{{+}}
+  </span><span class="t-dim">&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;{{+}}
+  </span><span class="t-sec">]</span><span class="t-dim">  2/4 steps</span>
+      What: lists what stops a VM, what needs a step first, and what is fine.
+      Why:  each finding in the report says what to do about it.
+<span class="t-info">  INFO  Findings: 0 FAIL, 2 WARN, 7 PASS, 5 INFO. The report shows each with what to do.</span>
+<span class="t-ok">  OK    checked: 14 finding(s) are in the report</span>
+
+<span class="t-hi">  STEP 4/4  4.4  Report page</span>
+  <span class="t-sec">[&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;{{+}}
+  &#9608;&#9608;&#9608;&#9608;</span><span class="t-dim">&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;{{+}}
+  </span><span class="t-sec">]</span><span class="t-dim">  3/4 steps</span>
+      What: writes HyperV-Node.report.html next to the script: six tabs, no internet needed.
+      Why:  the page is what you read, send and plan with; in it you can tick VMs on and off.
+<span class="t-ok">  OK    The sizing report is in C:\Tools\HyperV-Node-Setup\HyperV-Node.report.html (open it in a browser; it needs no {{+}}
+  internet)</span>
+<span class="t-ok">  OK    checked: the page is there: C:\Tools\HyperV-Node-Setup\HyperV-Node.report.html</span>
+
+<span class="t-sec">  ========================================================================</span>
+<span class="t-sec">  Phase 4 - Create the report</span>
+<span class="t-sec">  Step  Name                                             Result Time</span>
+<span class="t-ok">  4.1   Sizing                                           OK     00:01</span>
+<span class="t-ok">  4.2   Move time                                        OK     00:00</span>
+<span class="t-ok">  4.3   Checks                                           OK     00:00</span>
+<span class="t-ok">  4.4   Report page                                      OK     00:01</span>
+<span class="t-sec">  ------------------------------------------------------------------------</span>
+  totals: 4 done, 0 failed, 0 not done
+<span class="t-ok">  OK    Phase 4 is complete. Nothing was moved. Nothing on the cluster was changed.</span>
+
+  Enter = back to the first page:</pre></div>
+  </section>
+  <section class="card screens" id="report" aria-label="The sizing report">
+      <h3>The sizing report (sample)</h3>
+      <p class="note">Phase 4 writes this page as <code>HyperV-Node.report.html</code>. It has six tabs: the fit, processors memory and disk, the {{+}}
+  workloads (tick VMs to see how many fit), the move time, the network path, and the checks. This sample holds another made-up cluster {{+}}
+  than the screens above. <a href="REPORT-SAMPLE.html" target="_blank" rel="noopener">Open the sample in its own tab</a>.</p>
+      <iframe class="reportframe" src="REPORT-SAMPLE.html" title="Sample of the sizing report"></iframe>
+  </section>
+</div>

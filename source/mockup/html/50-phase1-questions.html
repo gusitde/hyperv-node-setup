@@ -1,0 +1,29 @@
+<div class="layout">
+  <nav class="steps" aria-label="The questions">
+    <div class="groups" id="groups"></div>
+  </nav>
+
+  <main class="stage">
+    <div class="pair">
+      <section class="card term" aria-label="Console mock-up">
+        <div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="title">Administrator: Windows PowerShell {{+}}
+  &mdash; .\Setup-HyperVNode.ps1</span></div>
+        <pre id="console" aria-live="polite"></pre>
+        <div class="promptline" id="promptline"><label for="answer" id="prompt"></label><input id="answer" autocomplete="off" spellcheck="false"></div>
+        <div class="picker" id="picker" hidden role="dialog" aria-label="Ports for the virtual switch"></div>
+        <div class="termfoot"><span id="verdict">Enter keeps the default.</span><span><button type="button" id="prev">&larr; Back</button> <button {{+}}
+  type="button" id="next">Next &rarr;</button></span></div>
+      </section>
+      <section class="card info" aria-live="polite">
+        <h3 id="i-title"></h3>
+        <span class="key mono" id="i-key"></span>
+        <p class="does" id="i-does"></p>
+        <dl class="facts">
+          <dt>Default</dt><dd id="i-def"></dd>
+          <dt>Asked</dt><dd id="i-when"></dd>
+          <dt>Checked</dt><dd id="i-check"></dd>
+          <dt>Used in</dt><dd id="i-step"></dd>
+        </dl>
+      </section>
+    </div>
+

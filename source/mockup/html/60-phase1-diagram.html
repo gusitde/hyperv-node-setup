@@ -1,0 +1,160 @@
+    <section class="card diagram" aria-label="What the answer changes">
+      <div class="cap"><span id="d-cap">The Dell host, the Azure Local cluster and the flow between them, phase by phase</span>
+        <span class="legend"><span><i style="background:var(--hit)"></i>changed by this answer</span><span><i {{+}}
+  style="background:var(--danger)"></i>erased</span><span><i style="background:var(--safe)"></i>never touched</span><span><i {{+}}
+  style="background:var(--fixed)"></i>fixed, not asked</span><span><i style="background:var(--accent);border-radius:50%"></i>number: the step that makes {{+}}
+  it (1.6 = step 1.6 Switch)</span></span></div>
+      <p class="swipe">Swipe sideways to see the whole drawing.</p>
+      <div class="scroller">
+      <svg id="svg" viewBox="0 0 1220 600" role="img" aria-labelledby="svgtitle">
+        <title id="svgtitle">The Dell host with what each step of phase 1 makes on it, the Azure Local cluster with its nodes, and the flow between them: {{+}}
+  phase 2 finds the cluster, maps its nodes and sets delegation both ways; phase 3 scans both sides; phase 4 writes the sizing report; later the VMs move {{+}}
+  to this host</title>
+        <defs>
+          <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 {{+}}
+  z" fill="var(--accent)"/></marker>
+        </defs>
+        <rect class="frame" x="12" y="12" width="640" height="576" rx="16"/>
+        <text class="sub" x="30" y="38" style="font-weight:650;letter-spacing:.08em">DELL SERVER (THIS HOST)</text>
+
+        <!-- disks -->
+        <g data-q="2"><rect class="box protect" x="30" y="52" width="180" height="88" rx="10"/>
+          <text class="lbl" x="44" y="76">C: Windows</text><text class="sub" x="44" y="96">boot, EFI, recovery</text><text class="sub" x="44" {{+}}
+  y="114">never listed</text>
+          <text class="mono" x="44" y="131">disk 0</text></g>
+        <g data-q="2"><rect class="box" id="r-place" x="226" y="52" width="196" height="88" rx="10"/>
+          <text class="lbl" x="240" y="76" id="t-place">The place you mark</text><text class="sub" x="240" y="96" id="t-disk">~7 TB, bus RAID</text><text {{+}}
+  class="sub" x="240" y="114" id="t-act">question 2</text>
+          <text class="mono" x="240" y="131" id="t-key">STORAGE list</text></g>
+        <g data-q="1 2 3 8 15"><rect class="box" x="438" y="52" width="198" height="140" rx="10"/>
+          <text class="lbl" x="452" y="76" id="t-vol">V:  HyperV-Data</text><text class="sub" x="452" y="96" id="t-volfs">NTFS, 64 KB clusters</text>
+          <text class="mono" x="452" y="122" id="t-f1">V:\Hyper-V\VM01\</text><text class="sub" x="452" y="140">Hyper-V's default folders</text>
+          <text class="mono" x="452" y="158" id="t-f2">V:\ISO\WS2022.iso</text></g>
+        <path class="wire" d="M422,96 L438,96"/>
+
+        <!-- Hyper-V + host settings + firewall -->
+        <g data-q="16"><rect class="box" x="30" y="158" width="180" height="96" rx="10"/>
+          <text class="lbl" x="44" y="182">Hyper-V role</text><text class="sub" x="44" y="202">installed with its tools</text>
+          <text class="sub" x="44" y="220" id="t-restart">restart: you, then choose 1 again</text><text class="mono" x="44" y="242">exit code 10</text></g>
+        <g data-q="4 5"><rect class="box" x="226" y="158" width="196" height="96" rx="10"/>
+          <text class="lbl" x="240" y="182">Live migration settings</text><text class="sub" x="240" y="202" id="t-max">on, 2 at the same time</text>
+          <text class="sub" x="240" y="220" id="t-net">network: any</text>
+          <rect class="badge" x="240" y="230" width="58" height="17" rx="8"/><text class="badgetxt" x="248" y="242">Kerberos</text>
+          <rect class="badge" x="304" y="230" width="38" height="17" rx="8"/><text class="badgetxt" x="312" y="242">SMB</text></g>
+        <g><rect class="box" x="438" y="208" width="198" height="46" rx="10"/>
+          <text class="lbl" x="452" y="228">Firewall</text><rect class="badge" x="520" y="216" width="104" height="17" rx="8"/><text class="badgetxt" {{+}}
+  x="528" y="228">TCP 6600 + 445</text>
+          <text class="sub" x="452" y="246">Domain, Private</text></g>
+
+        <!-- VM -->
+        <g data-q="8 9 10 11 12 13 14 15"><rect class="box" x="30" y="272" width="392" height="188" rx="12"/>
+          <text class="lbl" x="46" y="298" id="t-vm">VM  VM01</text>
+          <rect class="badge" x="300" y="285" width="58" height="17" rx="8"/><text class="badgetxt" x="308" y="297">Gen 2</text>
+          <rect class="badge" x="300" y="306" width="108" height="17" rx="8"/><text class="badgetxt" x="308" y="318">no virtual TPM</text>
+        </g>
+        <g data-q="9"><text class="sub" x="46" y="318" id="t-cpu">4 virtual processors, compatibility for migration on</text></g>
+        <g data-q="10"><text class="sub" x="46" y="336" id="t-mem">8 GB memory (static)</text></g>
+        <g data-q="11"><text class="sub" x="46" y="354" id="t-vhd">127 GB system disk, dynamic VHDX on V:</text></g>
+        <g data-q="12"><text class="sub" x="46" y="372" id="t-sb">Secure Boot: Microsoft Windows template</text></g>
+        <g data-q="13"><text class="sub" x="46" y="390" id="t-vlan">network card: untagged (no VLAN)</text></g>
+        <g data-q="14"><text class="sub" x="46" y="408" id="t-ver">configuration version 10.0</text></g>
+        <g data-q="15"><text class="sub" x="46" y="426" id="t-dvd">DVD drive: WS2022.iso, first in boot order</text></g>
+        <g data-q="15"><text class="mono" x="46" y="446">first page, 6: the ISO leaves it</text></g>
+
+        <!-- switch and cards -->
+        <g data-q="6 7"><rect class="box" id="r-sw" x="438" y="300" width="198" height="92" rx="10"/>
+          <text class="lbl" x="452" y="324">External switch</text><text class="mono" x="452" y="344" id="t-sw">'vSwitch-External'</text><text {{+}}
+  class="mono" x="452" y="358" id="t-swb"></text>
+          <text class="sub" x="452" y="364" id="t-team">1 port, no team</text><text class="sub" x="452" y="382" id="t-hvlan">port VLAN goes to host {{+}}
+  card</text></g>
+        <g data-q="6"><path class="wire" d="M422,340 L438,340"/></g>
+        <g data-q="7 4"><rect class="box" x="438" y="408" width="94" height="56" rx="10"/><text class="lbl" x="452" y="430" id="t-nic1">Port1</text><text {{+}}
+  class="sub" x="452" y="448" id="t-nic1s">was NIC 1</text></g>
+        <g data-q="7 4"><rect class="box" x="542" y="408" width="94" height="56" rx="10"/><text class="lbl" x="556" y="430" id="t-nic2">Port2</text><text {{+}}
+  class="sub" x="556" y="448" id="t-nic2s">not used</text></g>
+        <g data-q="7"><path class="wire" id="w-sw" d="M485,392 L485,408 M589,392 L589,408"/></g>
+
+        <!-- what is never used -->
+        <g data-q="2"><rect class="box protect" x="30" y="470" width="392" height="100" rx="10"/>
+          <text class="lbl" x="46" y="494">Never listed for V:</text>
+          <text class="sub" x="46" y="514">C:, boot, system, EFI, recovery; places under 100 GB</text>
+          <text class="sub" x="46" y="532">USB, SD, virtual, iSCSI, Fibre Channel disks</text>
+          <text class="sub" x="46" y="550">offline, read-only, cluster disks: a line says why</text></g>
+        <g><rect class="box" x="438" y="486" width="198" height="84" rx="10"/>
+          <text class="lbl" x="452" y="510">Saved answers</text><text class="mono" x="452" y="530">HyperV-Node.answers.json</text>
+          <text class="sub" x="452" y="550">used again after the restart</text></g>
+
+        <!-- the step of phase 1 that makes each part -->
+        <g class="steps" aria-hidden="true">
+          <circle class="stepc" cx="438" cy="52" r="13"/><text class="stepn" x="438" y="55.5">1.2</text>
+          <circle class="stepc" cx="438" cy="208" r="13"/><text class="stepn" x="438" y="211.5">1.3</text>
+          <circle class="stepc" cx="30" cy="158" r="13"/><text class="stepn" x="30" y="161.5">1.4</text>
+          <circle class="stepc" cx="226" cy="158" r="13"/><text class="stepn" x="226" y="161.5">1.5</text>
+          <circle class="stepc" cx="438" cy="300" r="13"/><text class="stepn" x="438" y="303.5">1.6</text>
+          <circle class="stepc" cx="620" cy="154" r="12"/><text class="stepn" x="620" y="157.5">1.7</text>
+          <circle class="stepc" cx="30" cy="272" r="13"/><text class="stepn" x="30" y="275.5">1.8</text>
+          <circle class="stepc" cx="438" cy="408" r="13"/><text class="stepn" x="438" y="411.5">1.1</text>
+          <circle class="stepc" cx="542" cy="408" r="13"/><text class="stepn" x="542" y="411.5">1.1</text>
+        </g>
+
+        <!-- the flow between this host and the cluster, phase by phase -->
+        <g data-q="17">
+          <circle class="stepc" cx="674" cy="52" r="13"/><text class="stepn" x="674" y="55.5" style="font-size:12px">2</text>
+          <text class="sub" x="694" y="57" style="font-weight:650;letter-spacing:.08em">PHASE 2: THE LINK</text>
+          <text class="sub" x="664" y="82">its name is asked; it is found</text>
+          <path class="wire" d="M664,92 L870,92" marker-end="url(#arrow)"/>
+          <text class="sub" x="664" y="116">its nodes answer and are mapped</text>
+          <path class="wire" d="M870,126 L664,126" marker-end="url(#arrow)"/>
+          <text class="sub" x="664" y="150">constrained delegation, both ways</text>
+          <path class="wire" d="M664,160 L870,160" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+        </g>
+        <g data-q="17">
+          <circle class="stepc" cx="674" cy="198" r="13"/><text class="stepn" x="674" y="201.5" style="font-size:12px">3</text>
+          <text class="sub" x="694" y="203" style="font-weight:650;letter-spacing:.08em">PHASE 3: THE SCAN</text>
+          <text class="sub" x="664" y="228">both sides read: VMs, sizes, path</text>
+          <path class="wire" d="M870,238 L664,238" marker-end="url(#arrow)"/>
+        </g>
+        <g data-q="17">
+          <circle class="stepc" cx="674" cy="276" r="13"/><text class="stepn" x="674" y="279.5" style="font-size:12px">4</text>
+          <text class="sub" x="694" y="281" style="font-weight:650;letter-spacing:.08em">PHASE 4: THE REPORT</text>
+          <rect class="box" x="676" y="298" width="184" height="60" rx="10"/>
+          <text class="lbl" x="690" y="322">Sizing report</text><text class="sub" x="690" y="342">what fits, how long it takes</text>
+        </g>
+        <g>
+          <text class="sub" x="664" y="398" style="font-weight:650;letter-spacing:.08em">LATER: THE MOVE</text>
+          <text class="sub" x="664" y="422" style="fill:var(--accent);font-weight:600">the VMs move to this host</text>
+          <path class="move" d="M870,436 L668,436" marker-end="url(#arrow)"/>
+          <text class="sub" x="664" y="460">shared-nothing live migration</text>
+          <text class="sub" x="664" y="478">SMB, TCP 445 and 6600</text>
+          <text class="sub" x="664" y="496">not done by this script</text>
+        </g>
+
+        <!-- the Azure Local cluster -->
+        <rect class="frame" x="880" y="12" width="328" height="576" rx="16"/>
+        <text class="sub" x="898" y="38" id="t-cname" style="font-weight:650;letter-spacing:.08em">AZURE LOCAL CLUSTER</text>
+        <g data-q="17"><rect class="box" x="896" y="52" width="296" height="58" rx="10"/>
+          <text class="lbl" x="910" y="76">Found by its name</text><text class="sub" x="910" y="96" id="t-link">phase 2 asks the cluster's name</text></g>
+        <g data-q="17"><rect class="box" x="896" y="126" width="92" height="88" rx="10"/>
+          <text class="lbl" x="908" y="150" id="t-n1">Node 1</text><text class="sub" x="908" y="170">Up</text><text class="sub" x="908" y="190" {{+}}
+  id="t-n1v">its VMs</text></g>
+        <g data-q="17"><rect class="box" x="998" y="126" width="92" height="88" rx="10"/>
+          <text class="lbl" x="1010" y="150" id="t-n2">Node 2</text><text class="sub" x="1010" y="170">Up</text><text class="sub" x="1010" y="190" {{+}}
+  id="t-n2v">its VMs</text></g>
+        <g data-q="17"><rect class="box" x="1100" y="126" width="92" height="88" rx="10"/>
+          <text class="lbl" x="1112" y="150" id="t-n3">Node 3</text><text class="sub" x="1112" y="170">Up</text><text class="sub" x="1112" y="190" {{+}}
+  id="t-n3v">its VMs</text></g>
+        <g data-q="6 13"><rect class="box" x="896" y="230" width="296" height="74" rx="10"/>
+          <text class="lbl" x="910" y="254">Switch name on every node</text><text class="mono" x="910" y="274" id="t-sw1">'vSwitch-External'</text><text {{+}}
+  class="sub" x="910" y="292" id="t-dvl1"></text></g>
+        <g data-q="14"><rect class="box" x="896" y="320" width="296" height="58" rx="10"/>
+          <text class="lbl" x="910" y="344">VM versions</text><text class="sub" x="910" y="364" id="t-dver">every node must run version 10.0</text></g>
+        <g data-q="17"><rect class="box" x="896" y="394" width="296" height="58" rx="10"/>
+          <text class="lbl" x="910" y="418">Its VMs, scanned</text><text class="sub" x="910" y="438">processors, memory, disks, what stops a move</text></g>
+        <g data-q="4 5"><rect class="box" x="896" y="468" width="296" height="58" rx="10"/>
+          <text class="lbl" x="910" y="492">Migration network</text><text class="mono" x="910" y="512" id="t-net2">any network of the host</text></g>
+        <g><rect class="box protect" x="896" y="542" width="296" height="34" rx="10"/>
+          <text class="lbl" x="910" y="564">Never changed by the script</text></g>
+      </svg>
+      </div>
+    </section>
+

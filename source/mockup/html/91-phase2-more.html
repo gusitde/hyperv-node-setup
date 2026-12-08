@@ -1,0 +1,125 @@
+      <div class="term"><div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="title">If the {{+}}
+  signed-in account may not change Active Directory: the step fails, the commands are saved for a domain administrator</span></div>
+<pre><span class="t-hi">  STEP 1/6  2.3  Account HV-NODE-01</span>  <span class="t-warn">[CHANGES ACTIVE DIRECTORY]</span>
+  <span class="t-sec">[</span><span class="t-dim">&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;{{+}}
+  &#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;{{+}}
+  </span><span class="t-sec">]</span><span class="t-dim">  0/6 steps</span>
+      What: adds 12 name(s) to the list "may delegate to" of the computer account HV-NODE-01:
+            the file service (cifs) and the migration service of AZL-N1, AZL-N2, AZL-N3, by short and by full name.
+            Sets "use any authentication protocol" on HV-NODE-01.
+            Nothing is removed; nothing else on the account changes.
+            Written on the domain controller dc01.corp.example, as CORP\hvadmin, through ADSI (no extra module is needed).
+            The names:
+              Microsoft Virtual System Migration Service/AZL-N1
+              Microsoft Virtual System Migration Service/azl-n1.corp.example
+              cifs/AZL-N1
+              cifs/azl-n1.corp.example
+              Microsoft Virtual System Migration Service/AZL-N2
+              Microsoft Virtual System Migration Service/azl-n2.corp.example
+              cifs/AZL-N2
+              cifs/azl-n2.corp.example
+              Microsoft Virtual System Migration Service/AZL-N3
+              Microsoft Virtual System Migration Service/azl-n3.corp.example
+              cifs/AZL-N3
+              cifs/azl-n3.corp.example
+      Why:  a move is started by an administrator, but HV-NODE-01 then talks to the node in that administrator's name.
+            Active Directory allows that only towards the services on this list.
+            What it allows: the system account of HV-NODE-01 may then act for any domain user that is not marked sensitive, also one
+            who is not signed in, towards these two services on those nodes, and towards nothing else. A live migration needs exactly this.
+<span class="t-sec">      Command: Set-ADComputer -Identity 'HV-NODE-01$' -Add @{ 'msDS-AllowedToDelegateTo' = &lt;the names&gt; }; {{+}}
+  Set-ADAccountControl -Identity 'HV-NODE-01$' -TrustedToAuthForDelegation $true</span>
+
+<span class="t-hi">  Make this change on HV-NODE-01 in Active Directory?</span>
+  &gt; [y/N]: y
+<span class="t-warn">  FAIL  Step 2.3 Account HV-NODE-01 failed: Active Directory refused the change of the computer account HV-NODE-01 (Access is {{+}}
+  denied). The account CORP\hvadmin may not set delegation: Domain Admins may. The commands for a domain administrator are saved in {{+}}
+  C:\Tools\HyperV-Node-Setup\HyperV-Node.delegation-commands.txt; after they ran, choose phase 2 again: it then refreshes this host's Kerberos {{+}}
+  tickets and checks every node.</span>
+
+<span class="t-sec">  ========================================================================</span>
+<span class="t-sec">  Phase 2 - Link with the cluster</span>
+<span class="t-sec">  Step  Name                                             Result Time</span>
+<span class="t-ok">  2.1   Find the cluster                                 DONE   -</span>
+<span class="t-ok">  2.2   Check the nodes                                  DONE   -</span>
+<span class="t-warn">  2.3   Account HV-NODE-01                               FAIL   00:01</span>
+<span class="t-dim">  2.4a  Account AZL-N1                                   LEFT   -</span>
+<span class="t-dim">  2.4b  Account AZL-N2                                   LEFT   -</span>
+<span class="t-dim">  2.4c  Account AZL-N3                                   LEFT   -</span>
+<span class="t-dim">  2.5   Tickets                                          LEFT   -</span>
+<span class="t-dim">  2.6   Verify                                           LEFT   -</span>
+<span class="t-sec">  ------------------------------------------------------------------------</span>
+  totals: 2 done, 1 failed, 5 not done</pre></div>
+      <div class="term"><div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="title">Phase 2 {{+}}
+  chosen again after that: nothing is left to change, only step 2.6 reads everything back</span></div>
+<pre><span class="t-sec">-- Phase 2 - Link with the cluster -------------------------------------------</span>
+<span class="t-dim">  Lets this host and the Azure Local cluster move VMs to each other (shared-nothing live migration).</span>
+<span class="t-dim">  It changes Active Directory: the computer accounts of this host and of every node get constrained delegation.</span>
+<span class="t-dim">  On this host it only refreshes the Kerberos tickets. No cluster node is changed.</span>
+<span class="t-dim">  It needs a domain account that may set delegation (Domain Admins may).</span>
+<span class="t-ok">  OK    Cluster AZL-OLD (azl-old.corp.example): 3 node(s): AZL-N1 (Up), AZL-N2 (Up), AZL-N3 (Up)</span>
+
+<span class="t-sec">==== CLUSTER AZL-OLD =========================================================</span>
+
+Node   State TCP 6600 TCP 445 Live migration This host to node Node to this host System
+----   ----- -------- ------- -------------- ----------------- ----------------- ------
+AZL-N1 Up    open     open    on, Kerberos   set               set               Microsoft Azure Stack HCI (25398)
+AZL-N2 Up    open     open    on, Kerberos   set               set               Microsoft Azure Stack HCI (25398)
+AZL-N3 Up    open     open    on, Kerberos   set               set               Microsoft Azure Stack HCI (25398)
+
+<span class="t-sec">-- Dry run first: nothing is changed -----------------------------------------</span>
+<span class="t-ok">  OK    2.1 Find: AZL-OLD (azl-old.corp.example) answers; 3 node(s) mapped: AZL-N1, AZL-N2, AZL-N3</span>
+<span class="t-ok">  OK    2.2 Nodes: every node is up and ready on its side</span>
+<span class="t-ok">  OK    2.3 and 2.4 Accounts: constrained delegation is set both ways (any authentication protocol)</span>
+<span class="t-info">  INFO  2.6 Verify: every account is read back from Active Directory, and every node is checked</span>
+
+<span class="t-hi">  STEP 1/1  2.6  Verify</span>
+  <span class="t-sec">[</span><span class="t-dim">&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;{{+}}
+  &#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;{{+}}
+  </span><span class="t-sec">]</span><span class="t-dim">  0/1 steps</span>
+      What: reads every account back from Active Directory and checks every node again.
+      Why:  the phase is done when the proof says so, not when the changes were sent.
+
+Account    May delegate to  Any protocol
+-------    ---------------  ------------
+HV-NODE-01 12 of 12 name(s) yes
+AZL-N1     4 of 4 name(s)   yes
+AZL-N2     4 of 4 name(s)   yes
+AZL-N3     4 of 4 name(s)   yes
+<span class="t-ok">  PASS  Node AZL-N1: up, TCP 6600 and 445 open, delegation both ways, live migration on with Kerberos, switch and version 10.0 {{+}}
+  present</span>
+<span class="t-ok">  PASS  Node AZL-N2: up, TCP 6600 and 445 open, delegation both ways, live migration on with Kerberos, switch and version 10.0 {{+}}
+  present</span>
+<span class="t-ok">  PASS  Node AZL-N3: up, TCP 6600 and 445 open, delegation both ways, live migration on with Kerberos, switch and version 10.0 {{+}}
+  present</span>
+<span class="t-ok">  OK    checked: constrained delegation is set both ways for all 3 node(s)</span>
+
+<span class="t-sec">  ========================================================================</span>
+<span class="t-sec">  Phase 2 - Link with the cluster</span>
+<span class="t-sec">  Step  Name                                             Result Time</span>
+<span class="t-ok">  2.1   Find the cluster                                 DONE   -</span>
+<span class="t-ok">  2.2   Check the nodes                                  DONE   -</span>
+<span class="t-ok">  2.3   Account HV-NODE-01                               DONE   -</span>
+<span class="t-ok">  2.4a  Account AZL-N1                                   DONE   -</span>
+<span class="t-ok">  2.4b  Account AZL-N2                                   DONE   -</span>
+<span class="t-ok">  2.4c  Account AZL-N3                                   DONE   -</span>
+<span class="t-ok">  2.5   Tickets                                          DONE   -</span>
+<span class="t-ok">  2.6   Verify                                           OK     00:04</span>
+<span class="t-sec">  ------------------------------------------------------------------------</span>
+  totals: 8 done, 0 failed, 0 not done
+<span class="t-ok">  OK    Phase 2 is complete: this host and the cluster can move VMs to each other. No cluster node was changed.</span>
+
+  Enter = back to the first page:</pre></div>
+      <div class="term"><div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="title">The end of phase 2 {{+}}
+  when live migration is off on the node AZL-N2: the link is made all the same</span></div>
+<pre><span class="t-warn">  FAIL  2.2 Nodes: live migration is off on AZL-N2: it does not send its VMs until the cluster's administrator turns it on</span>
+<span class="t-ok">  PASS  Node AZL-N1: up, TCP 6600 and 445 open, delegation both ways, live migration on with Kerberos, switch and version 10.0 {{+}}
+  present</span>
+<span class="t-warn">  FAIL  Node AZL-N2: live migration is off there</span>
+<span class="t-ok">  PASS  Node AZL-N3: up, TCP 6600 and 445 open, delegation both ways, live migration on with Kerberos, switch and version 10.0 {{+}}
+  present</span>
+<span class="t-ok">  OK    checked: constrained delegation is set both ways for all 3 node(s)</span>
+<span class="t-ok">  OK    Phase 2 is complete: constrained delegation is set both ways. No cluster node was changed.</span>
+<span class="t-warn">  WARN  Not every node is ready on its own side: AZL-N2 (the lines of step 2.6 say what). The cluster's administrator changes {{+}}
+  that; this wizard never changes a cluster node.</span></pre></div>
+  </section>
+</div>

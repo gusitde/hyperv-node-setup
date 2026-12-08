@@ -1,0 +1,97 @@
+# Finding the Azure Local cluster and its nodes (read only).
+
+# TRUSTED_TO_AUTH_FOR_DELEGATION in userAccountControl: "use any authentication protocol". Live
+# migration needs it on Windows Server 2016 and later ("Kerberos only" is not enough there).
+$script:UacAnyProtocol = 0x1000000
+
+# Why the cluster did not answer, in words an administrator can act on. $ErrorId is the error's
+# FullyQualifiedErrorId: it carries the error number, which is the same in every language of
+# Windows; the message text is not.
+function Get-ClusterReadError {
+    param([string]$Name, [string]$Message, [string]$ErrorId = '')
+    $m = ("$Message" -split "`r?`n")[0]
+    if ($m.Length -gt 300) { $m = $m.Substring(0, 300) }
+    $all = "$ErrorId $m"
+    $give = "Give the cluster's network name (the one Failover Cluster Manager and Get-Cluster show, not its name in Azure), or the name of one of its nodes."
+    if ($Name -match '^[\d.]+$') { return "'$Name' is an address: Windows Remote Management signs in by name only. $give" }
+    if ($all -match 'cannot be resolved|could not be resolved|No such host|Cannot find the computer|0x803381B9|0x80070035') {
+        return "'$Name' was not found in DNS or Active Directory. $give"
+    }
+    if ($all -match 'Access is denied|0x80070005') {
+        return "'$Name' refuses the account $(Get-CurrentAccount): it must be an administrator on the cluster nodes."
+    }
+    if ($all -match 'Invalid namespace|0x8004100E') { return "'$Name' answers, but it is not a failover cluster (no cluster service there)." }
+    if ($all -match 'TrustedHosts|not joined to a domain') {
+        return "This host cannot sign in to '$Name' with Kerberos: is this host in the domain, and are you signed in with a domain account? ($m)"
+    }
+    if ($all -match 'WinRM|WS-Management|0x80338126|firewall') {
+        return "'$Name' does not answer on Windows Remote Management (TCP 5985): check the name, the network path and the firewall. ($m)"
+    }
+    return "'$Name' could not be read: $m"
+}
+
+# The Azure Local machines that Active Directory knows (their computer accounts name the operating
+# system), at most twelve names: a hint when a typed cluster name is not found.
+function Get-DirectoryClusterMachines {
+    try {
+        $searcher = New-Object System.DirectoryServices.DirectorySearcher
+        $searcher.Filter = '(&(objectCategory=computer)(|(operatingSystem=Azure Stack HCI*)(operatingSystem=Azure Local*)))'
+        $searcher.SizeLimit = 12
+        $null = $searcher.PropertiesToLoad.Add('name')
+        return @($searcher.FindAll() | ForEach-Object { "$(@($_.Properties['name'])[0])" } | Where-Object { $_ } | Sort-Object)
+    }
+    catch { return @() }
+}
+
+# One node the way Find-Cluster hands it on: its name in upper case, its full name in the cluster's
+# domain ('' = no domain known: the short name), and its state as a word (the cluster counts: 0 = Up).
+function ConvertTo-ClusterNode {
+    param($Node, [string]$Domain)
+    $states = @{ '0' = 'Up'; '1' = 'Down'; '2' = 'Paused'; '3' = 'Joining' }
+    $state = 'Unknown'
+    if ($states.ContainsKey("$($Node.State)")) { $state = $states["$($Node.State)"] }
+    $fqdn = "$($Node.Name)".ToLowerInvariant()
+    if ($Domain) { $fqdn = "$fqdn.$Domain" }
+    return [pscustomobject]@{ Name = "$($Node.Name)".ToUpperInvariant(); Fqdn = $fqdn; State = $state }
+}
+
+# The Active Directory domain of the computer that answers under a name ('' when it cannot be read,
+# 'workgroup' names for a computer in no domain). For a cluster name this is the domain of its nodes.
+function Get-ComputerAdDomain {
+    param([string]$Name)
+    try {
+        $cs = Get-CimInstance -ComputerName $Name -ClassName Win32_ComputerSystem -ErrorAction Stop
+        return "$($cs.Domain)".ToLowerInvariant()
+    }
+    catch { return '' }
+}
+
+# Asks the failover cluster for itself and its nodes (CIM, root\MSCluster: no cluster tools are
+# needed on this host). $Name is the cluster's network name or one of its nodes.
+# Returns @{ Error; Name; Fqdn; Domain; AdDomain; Nodes = @(Name, Fqdn, State) }: Domain is the DNS
+# domain of the cluster's name, AdDomain the Active Directory domain its computers are in.
+function Find-Cluster {
+    param([string]$Name)
+    $out = @{ Error = ''; Name = ''; Fqdn = ''; Domain = ''; AdDomain = ''; Nodes = @() }
+    try {
+        $c = @(Get-CimInstance -ComputerName $Name -Namespace 'root\MSCluster' -ClassName 'MSCluster_Cluster' -ErrorAction Stop) | Select-Object -First 1
+        $n = @(Get-CimInstance -ComputerName $Name -Namespace 'root\MSCluster' -ClassName 'MSCluster_Node' -ErrorAction Stop)
+    }
+    catch {
+        $out.Error = Get-ClusterReadError -Name $Name -Message $_.Exception.Message -ErrorId "$($_.FullyQualifiedErrorId)"
+        if ($out.Error -like '*was not found in DNS*') {
+            $known = @(Get-DirectoryClusterMachines)
+            if ($known.Count -gt 0) { $out.Error += " Azure Local machines that Active Directory knows: $($known -join ', ')." }
+        }
+        return $out
+    }
+    if (-not $c -or $n.Count -eq 0) { $out.Error = "'$Name' answers, but named no cluster nodes."; return $out }
+    $out.Name = "$($c.Name)".ToUpperInvariant()
+    $out.Fqdn = "$($c.Fqdn)".ToLowerInvariant()
+    $domain = ''
+    if ($out.Fqdn -match '^[^.]+\.(.+)$') { $domain = $Matches[1] }
+    $out.Domain = $domain
+    $out.AdDomain = Get-ComputerAdDomain -Name $Name
+    $out.Nodes = @($n | Sort-Object Name | ForEach-Object { ConvertTo-ClusterNode -Node $_ -Domain $domain })
+    return $out
+}

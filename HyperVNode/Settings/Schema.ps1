@@ -1,0 +1,66 @@
+# The settings table: one row per setting, with its default, its question and why it is asked.
+
+# The settings, one row each: the wizard asks them in this order, the JSON file holds the same
+# keys, and both check a value with Test-SettingValue. Why is shown under the question.
+$script:Settings = @(
+    @{ Key = 'DiskNumber'; Type = 'int'; Min = -1; Max = 999; Default = -1; Required = $true
+        Ask = 'Disk for the data volume (a USE number of the DISKS table)' }
+    @{ Key = 'DiskUniqueId'; Type = 'text'; Default = ''; Required = $false
+        Ask = 'UniqueId of the chosen disk (written by the questions, not asked)' }
+    @{ Key = 'DataTargetId'; Type = 'text'; Default = ''; Required = $false
+        Ask = 'Identity of the marked place (written by the questions, not asked)' }
+    @{ Key = 'DataTarget'; Type = 'target'; Default = ''; Required = $false
+        Ask = 'Where the VMs go (a key of the STORAGE list: D:, Disk0Free, Disk2 ...)' }
+    @{ Key = 'DriveLetter'; Type = 'letter'; Default = 'V'; Required = $true
+        Ask = 'Drive letter of the data volume'
+        Why = 'The place you mark next gets this letter, and Hyper-V keeps its VMs there. C: is never used.' }
+    @{ Key = 'VolumeLabel'; Type = 'label'; Default = 'HyperV-Data'; Required = $true
+        Ask = 'Label of the data volume'
+        Why = 'The name the new volume shows in Windows.' }
+    @{ Key = 'MigrationNetwork'; Type = 'cidr'; Default = ''; Required = $false
+        Ask = 'Subnet for the live-migration traffic, e.g. 10.10.50.0/24 (Enter = any network)'
+        Why = 'With a subnet, a move uses only the network cards in it. With Enter, Hyper-V takes any network that reaches the other host.' }
+    @{ Key = 'MaxMigrations'; Type = 'int'; Min = 1; Max = 16; Default = 2; Required = $true
+        Ask = 'Live migrations at the same time'
+        Why = 'How many VMs this host sends or receives at once. 2 is what Windows uses by itself.' }
+    @{ Key = 'SwitchName'; Type = 'switchname'; Default = ''; Required = $true
+        Ask = 'Name of the virtual switch'
+        Why = 'EXACTLY the switch name on the cluster nodes (Get-VMSwitch on a node shows it): a moved VM is connected again by that name.' }
+    @{ Key = 'NetAdapterName'; Type = 'adapters'; Default = @(); Required = $true
+        Ask = 'Ports for the switch, by number from the list (e.g. 1 or 1,2)' }
+    @{ Key = 'VMName'; Type = 'vmname'; Default = 'VM01'; Required = $true
+        Ask = 'Name of the test VM'
+        Why = 'One small VM is built here to try a move with. It is not one of the workloads.' }
+    @{ Key = 'CpuCount'; Type = 'int'; Min = 1; Max = 240; Default = 4; Required = $true
+        Ask = 'Virtual processors of the test VM'
+        Why = 'Not more than this host has logical processors.' }
+    @{ Key = 'MemoryGB'; Type = 'int'; Min = 1; Max = 4096; Default = 8; Required = $true
+        Ask = 'Memory of the test VM in GB'
+        Why = 'Fixed memory, taken from this host while the VM runs.' }
+    @{ Key = 'DiskGB'; Type = 'int'; Min = 20; Max = 65536; Default = 127; Required = $true
+        Ask = 'System disk of the test VM in GB'
+        Why = 'A dynamic disk: on the data volume it takes only the room that is written.' }
+    @{ Key = 'GuestOS'; Type = 'choice'; Choices = @('Windows', 'Linux'); Default = 'Windows'; Required = $true
+        Ask = 'Guest OS of the test VM: Windows or Linux'
+        Why = 'It chooses the Secure Boot template; nothing is installed by this answer.' }
+    @{ Key = 'VMVlanId'; Type = 'int'; Min = 0; Max = 4094; Default = 0; Required = $true
+        Ask = 'VLAN ID for the network card of the test VM (0 = no VLAN, untagged)'
+        Why = 'The VLAN the VM talks in. A value in brackets is the VLAN that the marked ports carried.' }
+    @{ Key = 'TargetVersion'; Type = 'choice'; Choices = @('8.0', '9.0', '10.0', '11.0', '12.0'); Default = '10.0'; Required = $true
+        Ask = 'Configuration version of the test VM: 9.0 = Windows Server 2019, 10.0 = 2022, 12.0 = 2025'
+        Why = 'The oldest system the VM must still be able to move to: a VM moves to the same or a newer version, never to an older one.' }
+    @{ Key = 'IsoPath'; Type = 'iso'; Default = ''; Required = $true
+        Ask = 'Full path of the installation ISO (e.g. D:\ISO\WS2022.iso or \\server\share\WS2022.iso)'
+        Why = 'The test VM starts from it to install its operating system.' }
+    @{ Key = 'RestartIfNeeded'; Type = 'bool'; Default = $false; Required = $true
+        Ask = 'Restart Windows by itself after the Hyper-V role is installed? (y/n)'
+        Why = 'The role needs one restart. With n you restart the server yourself; then phase 1 is chosen again.' }
+    @{ Key = 'ClusterName'; Type = 'cluster'; Default = ''; Required = $false
+        Ask = 'Azure Local cluster to link this host with: its name, or the name of one of its nodes (Enter = none)'
+        Why = 'The name as Failover Cluster Manager shows it. The cluster is asked for its nodes; this answer changes nothing.' }
+)
+# What a run can be given besides the settings: a phase for a run without the first page, the
+# read-only checks, the settings file, the safety limit for a disk picked by itself, a node to test.
+$script:Defaults = [ordered]@{ Phase = 0; CheckReady = $false; ConfigFile = ''; MinDiskTB = 5; DestinationHost = '' }
+foreach ($s in $script:Settings) { $script:Defaults[$s.Key] = $s.Default }
+$script:ModeKeys = @('Phase', 'CheckReady', 'ConfigFile', 'MinDiskTB', 'DestinationHost')

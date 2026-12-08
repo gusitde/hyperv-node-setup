@@ -1,0 +1,52 @@
+    <section class="card json" aria-label="The same answers as a JSON file">
+      <div class="jsonwrap">
+        <div><h3>Way 2: your answers as a JSON file</h3>
+          <p>The questions save exactly these answers as <code>HyperV-Node.answers.json</code> next to the script; an answer that is empty is left {{+}}
+  out, except the migration network. The cluster is saved once phase 2 has found it. Copy the file as <code>HyperV-Node.json</code> to another server {{+}}
+  and edit it: set DataTarget to a key of that server's STORAGE list and DataTargetId to empty (they name a place on this server), check IsoPath and {{+}}
+  ClusterName (the file carries the cluster found here; empty means no link), then start the wizard with {{+}}
+  <code>-ConfigFile .\HyperV-Node.json</code> and choose 1. No setting is asked then. The highlighted line belongs to the question shown above.</p>
+          <pre id="json"></pre></div>
+        <div><h3>Fixed by the wizard, never asked</h3>
+          <p>These follow from the agreed design: moves between this host and the cluster, in both directions.</p>
+          <div class="fixedgrid">
+            <div class="fixed"><b>Kerberos</b>sign-in for live migration; constrained delegation (any authentication protocol, cifs and the migration {{+}}
+  service, both ways) is set by phase 2 (steps 2.3 and 2.4)</div>
+            <div class="fixed"><b>SMB</b>transport of the live migration</div>
+            <div class="fixed"><b>Processor compatibility on</b>the VM moves to other CPU models</div>
+            <div class="fixed"><b>Generation 2, Secure Boot</b>template from the guest OS answer</div>
+            <div class="fixed"><b>No virtual TPM</b>its keys would have to move with the VM</div>
+            <div class="fixed"><b>NTFS, 64 KB clusters</b>for a new volume; an existing volume keeps its file system and its data</div>
+            <div class="fixed"><b>Firewall TCP 6600 + 445</b>own rules, by fixed names, so the Windows language does not matter</div>
+            <div class="fixed"><b>100 GB at least</b>smaller places are never listed; way 2 without DataTarget takes an empty PERC disk of at least {{+}}
+  MinDiskTB 5 by itself</div>
+            <div class="fixed"><b>Ports renamed Port1, Port2 ...</b>every physical port, in hardware order; the iDRAC USB card keeps its name</div>
+            <div class="fixed"><b>PowerShell modules checked</b>first lines of every run: Storage, NetAdapter, NetTCPIP, NetSecurity, NetConnection, {{+}}
+  DnsClient, CimCmdlets, ServerManager</div>
+          </div></div>
+      </div>
+    </section>
+    <section class="card screens" aria-label="Way 2 without DataTarget: the STORAGE and DISKS lists">
+      <h3>Way 2 without DataTarget: the older way to name the place</h3>
+      <p class="note">With no DataTarget in the file, phase 1 prints the DISKS table under the STORAGE list. The empty disk 1 is the only {{+}}
+  empty PERC disk, so it is taken by itself; DiskNumber names another disk. A run with the questions marks the place in the STORAGE list {{+}}
+  and prints no DISKS table.</p>
+      <div class="term"><div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="title">Phase 1 {{+}}
+  started with -ConfigFile and no DataTarget</span></div>
+<pre><span class="t-sec">==== STORAGE =================================================================</span>
+
+Key   Size    What happens                                        Now Where
+---   ----    ------------                                        --- -----
+Disk1 7.00 TB RAW disk: ERASED and set up whole (GPT, NTFS 64 KB) -   disk 1 DELL VD1 (7.00 TB, RAID)
+
+<span class="t-sec">==== DISKS ===================================================================</span>
+<span class="t-info">  INFO  The settings name no place (DataTarget): the empty disk marked USE is taken by itself. CHOOSE: only when {{+}}
+  DiskNumber names it. SKIP: never used.</span>
+
+Number Do   Size    Bus  Style Name     Reason
+------ --   ----    ---  ----- ----     ------
+     0 SKIP 480 GB  RAID GPT   DELL VD0 boot disk; system disk; holds C:
+     1 USE  7.00 TB RAID RAW   DELL VD1</pre></div>
+    </section>
+  </main>
+</div>

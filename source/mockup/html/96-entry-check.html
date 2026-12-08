@@ -1,0 +1,82 @@
+<div class="phasehead" id="check">
+  <p class="eyebrow">First page &middot; 5 &middot; reads only</p>
+  <h2>Check the test VM: is it ready to move?</h2>
+  <p class="say">The 12 readiness checks of the test VM and of this host, one PASS, WARN or FAIL each. It only reads. It is also what {{+}}
+  <code>-CheckReady</code> prints, without the first page.</p>
+</div>
+<div class="phasebody">
+  <section class="card screens" id="p5screens" aria-label="The screens of the check">
+      <h3>The check, as the console shows it</h3>
+      <p class="note">The example is the test VM of phase 1 before its ISO has left it. The console lines are those of the wizard; the names are examples.</p>
+      <div class="term"><div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="title">Chosen with 5 {{+}}
+  on the first page</span></div>
+<pre><span class="t-sec">-- Check the test VM: is it ready to move? -----------------------------------</span>
+<span class="t-info">  INFO  Settings from: saved answers C:\Tools\HyperV-Node-Setup\HyperV-Node.answers.json</span>
+
+<span class="t-sec">==== READY TO MOVE? ==========================================================</span>
+<span class="t-ok">  PASS   1. Configuration version      10.0 (destination needs 10.0 or lower)</span>
+<span class="t-ok">  PASS   2. Processor compatibility    on</span>
+<span class="t-ok">  PASS   3. All files on V:\           4 paths checked</span>
+<span class="t-warn">  FAIL   4. No ISO attached            V:\ISO\WS2022.iso (stops the move with 0xC03A0014): choose "Prepare the test VM for a {{+}}
+  move" on the first page</span>
+<span class="t-ok">  PASS   5. No checkpoints             none</span>
+<span class="t-ok">  PASS   6. No pass-through devices    none</span>
+<span class="t-ok">  PASS   7. Switch name                'ExtSwitch', untagged: the destination nodes need a switch with exactly this name that {{+}}
+  carries this VLAN</span>
+<span class="t-ok">  PASS   8. Live migration on          up to 2 at a time</span>
+<span class="t-ok">  PASS   9. Transport SMB              SMB</span>
+<span class="t-ok">  PASS  10. Sign-in                    Kerberos, constrained delegation (migration and cifs) set for: node1; check these are the {{+}}
+  destination nodes, which need the same back</span>
+<span class="t-ok">  PASS  11. Migration network          10.10.50.0/24</span>
+<span class="t-ok">  PASS  12. Firewall                   TCP 6600 and 445 open (Domain, Private)</span>
+
+<span class="t-warn">  FAIL  1 FAIL, 0 WARN: fix the FAIL lines before the move.</span>
+
+  Enter = back to the first page:</pre></div>
+      <div class="term"><div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="title">A session {{+}}
+  that cannot ask: .\Setup-HyperVNode.ps1 -CheckReady</span></div>
+<pre>
+  &#9617;&#9617;&#9617;▒▒▒▓▓▓&#9608;&#9608;&#9608; HYPER-V NODE SETUP &#9608;&#9608;&#9608;▓▓▓▒▒▒&#9617;&#9617;&#9617;
+  Dell host to Hyper-V node, linked with Azure Local  V 2.0.0
+  set up ─ link ─ scan ─ report ─ move
+  Every run is logged next to the script  -  Ctrl+C exits at any time
+  ──────────────────────────────────────────────────────────────────────
+
+  This walks you through one phase at a time. Nothing is changed without
+  showing you first and asking.
+
+<span class="t-sec">==== SERVER ==================================================================</span>
+<span class="t-ok">  OK    PowerShell modules present: Storage, NetAdapter, NetTCPIP, DnsClient, NetSecurity, NetConnection, CimCmdlets, {{+}}
+  ServerManager (PowerShell 5.1.20348.2527)</span>
+<span class="t-info">  INFO  Dell Inc. PowerEdge R740   Service Tag: ABC1234   Host: HV-NODE-01</span>
+<span class="t-info">  INFO  Windows Server 2022 Datacenter (build 20348)</span>
+<span class="t-info">  INFO  Storage controller: PERC H740P</span>
+<span class="t-ok">  OK    Member of the domain corp.example</span>
+
+<span class="t-sec">-- Check the test VM: is it ready to move? -----------------------------------</span>
+<span class="t-info">  INFO  Settings from: saved answers C:\Tools\HyperV-Node-Setup\HyperV-Node.answers.json</span>
+
+<span class="t-sec">==== READY TO MOVE? ==========================================================</span>
+<span class="t-ok">  PASS   1. Configuration version      10.0 (destination needs 10.0 or lower)</span>
+<span class="t-ok">  PASS   2. Processor compatibility    on</span>
+<span class="t-ok">  PASS   3. All files on V:\           4 paths checked</span>
+<span class="t-warn">  FAIL   4. No ISO attached            V:\ISO\WS2022.iso (stops the move with 0xC03A0014): choose "Prepare the test VM for a {{+}}
+  move" on the first page</span>
+<span class="t-ok">  PASS   5. No checkpoints             none</span>
+<span class="t-ok">  PASS   6. No pass-through devices    none</span>
+<span class="t-ok">  PASS   7. Switch name                'ExtSwitch', untagged: the destination nodes need a switch with exactly this name that {{+}}
+  carries this VLAN</span>
+<span class="t-ok">  PASS   8. Live migration on          up to 2 at a time</span>
+<span class="t-ok">  PASS   9. Transport SMB              SMB</span>
+<span class="t-ok">  PASS  10. Sign-in                    Kerberos, constrained delegation (migration and cifs) set for: node1; check these are the {{+}}
+  destination nodes, which need the same back</span>
+<span class="t-ok">  PASS  11. Migration network          10.10.50.0/24</span>
+<span class="t-ok">  PASS  12. Firewall                   TCP 6600 and 445 open (Domain, Private)</span>
+
+<span class="t-warn">  FAIL  1 FAIL, 0 WARN: fix the FAIL lines before the move.</span></pre></div>
+      <div class="term"><div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="title">Before phase {{+}}
+  1 has made the Hyper-V role run</span></div>
+<pre><span class="t-sec">-- Check the test VM: is it ready to move? -----------------------------------</span>
+<span class="t-warn">  FAIL  Hyper-V is not running on this host: phase 1 first.</span></pre></div>
+  </section>
+</div>

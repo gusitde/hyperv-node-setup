@@ -1,0 +1,75 @@
+# One step of a phase, and how its head is shown.
+
+$script:ChangeMarks = @{ server = 'CHANGES THIS SERVER'; directory = 'CHANGES ACTIVE DIRECTORY'; files = 'WRITES TEST FILES'
+    vm = 'CHANGES THE TEST VM' }
+
+# A step knows what it is, whether it is needed, how to do its work and how to check its result.
+#   Id, Name    1.6, Switch
+#   Needed      $false when the server is already as the step would leave it
+#   Changes     what it changes: '' (it only reads), server, directory, files or vm
+#   Marks       further warnings for the head line, for example WINDOWS MUST RESTART
+#   What, Why   the explanation shown before the question
+#   Command     the command behind the step, shown for the record
+#   Ask         the question before the change; Typed: the answer must be the typed word yes
+#   OnNo        after a no: stop (the phase ends there) or skip (the next step goes on)
+#   OnFail      when it fails: stop (the phase ends there) or continue (an extra the phase can do without)
+#   Data        anything the step's own action and check need
+#   Ready       { param($Ctx, $Step) } for a step that depends on what earlier steps of the same run
+#               read: it runs when the step comes up, may complete the step's text, and returns ''
+#               or the reason why the step is left out this time (it is then not asked and not done)
+#   Action      { param($Ctx, $Step) } does the work; it throws when it fails
+#   Check       { param($Ctx, $Step) } reads the result back; returns @{ Ok; Text } (New-StepCheck)
+function New-FlowStep {
+    param([string]$Id, [string]$Name, [bool]$Needed = $true, [string]$Changes = '', [string[]]$Marks = @(),
+        [string[]]$What = @(), [string[]]$Why = @(), [string]$Command = '', [string]$Ask = 'Run this step?',
+        [switch]$Typed, [string]$OnNo = 'stop', [string]$OnFail = 'stop', $Data = $null, [scriptblock]$Ready, [scriptblock]$Action, [scriptblock]$Check)
+    return [pscustomobject]@{
+        Id = $Id; Name = $Name; Needed = $Needed; Changes = $Changes; Marks = @($Marks); What = @($What); Why = @($Why)
+        Command = $Command; Ask = $Ask; Typed = [bool]$Typed; OnNo = $OnNo; OnFail = $OnFail; Data = $Data
+        Ready = $Ready; Action = $Action; Check = $Check
+    }
+}
+
+# What a check answers: Ok, and one sentence about what it read ($Good when the result is there,
+# $Bad when it is not).
+function New-StepCheck {
+    param([bool]$Ok, [string]$Good, [string]$Bad)
+    $text = $Bad
+    if ($Ok) { $text = $Good }
+    return @{ Ok = $Ok; Text = $text }
+}
+
+# A bar of the steps done so far.
+function Write-FlowStrip {
+    param([int]$Done, [int]$Total, [int]$Width = 30)
+    if ($Total -le 0) { return }
+    $n = [int][math]::Round(($Done / [double]$Total) * $Width)
+    $bar = ((Get-Glyph Full) * $n) + ((Get-Glyph Light) * ($Width - $n))
+    Write-Host ("  [$bar]  $Done/$Total steps") -ForegroundColor DarkCyan
+}
+
+# Explanation lines of a step under one label: the first line carries the label.
+function Write-StepText {
+    param([string]$Label, [string[]]$Lines)
+    $first = $true
+    foreach ($line in @($Lines)) {
+        $lead = '            '
+        if ($first) { $lead = "      $Label " }
+        Write-Host ($lead + $line)
+        $first = $false
+    }
+}
+
+# The head of a step: its place in the run, its id and name, what it changes, the explanation.
+function Write-StepHead {
+    param($Step, [int]$Number, [int]$Total)
+    $text = '  STEP {0}/{1}  {2}  {3}' -f $Number, $Total, $Step.Id, $Step.Name
+    if ($script:ChangeMarks.ContainsKey("$($Step.Changes)")) { $text += "  [$($script:ChangeMarks["$($Step.Changes)"])]" }
+    foreach ($mark in @($Step.Marks)) { $text += "  [$mark]" }
+    Write-Host ''
+    Write-Host $text -ForegroundColor White
+    Write-FlowStrip -Done ($Number - 1) -Total $Total
+    Write-StepText -Label 'What:' -Lines $Step.What
+    Write-StepText -Label 'Why: ' -Lines $Step.Why
+    if ($Step.Command) { Write-Host ('      Command: ' + $Step.Command) -ForegroundColor DarkCyan }
+}

@@ -1,0 +1,132 @@
+<div class="phasehead" id="phase3">
+  <p class="eyebrow">Phase 3 &middot; reads; test files only on your yes</p>
+  <h2>Scan both sides</h2>
+  <p class="say">One question, at step 3.4: whether to measure the transfer rate. It is the one step that writes (two test files, deleted {{+}}
+  again). The scan reads this host and every node of the cluster and saves what it found. Without a cluster name phase 3 reads this host {{+}}
+  only. Choose it again whenever something changed on either side.</p>
+</div>
+<div class="phasebody">
+  <section class="card screens" id="p3screens" aria-label="The screens of phase 3">
+      <h3>Phase 3, as the console shows it</h3>
+      <p class="note">An example with a made-up cluster AZL-OLD of three nodes and the host HV-NODE-01. The console lines are those of the wizard; {{+}{{+}}
+  }
+  the names, sizes and times are examples.</p>
+      <div class="term"><div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="title">Phase 3 {{+}}
+  chosen with 3 on the first page: the transfer test answered with y</span></div>
+<pre><span class="t-sec">-- Phase 3 - Scan both sides -------------------------------------------------</span>
+<span class="t-dim">  Reads this host and every node of the cluster AZL-OLD.</span>
+<span class="t-dim">  It changes nothing on either side: the one step that writes, the transfer test, is asked on its own.</span>
+<span class="t-dim">  What it finds is saved next to the script.</span>
+
+<span class="t-hi">  STEP 1/5  3.1  This host</span>
+  <span class="t-sec">[</span><span class="t-dim">&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;{{+}}
+  &#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;{{+}}
+  &#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;{{+}}
+  &#9617;</span><span class="t-sec">]</span><span class="t-dim">  0/5 steps</span>
+      What: reads the processors, the memory, the data volume and the VMs of this host.
+      Why:  the cluster's VMs are sized against what this host can give.
+<span class="t-info">  INFO  Reading this host (HV-NODE-01) ...</span>
+<span class="t-ok">  OK    checked: HV-NODE-01: 64 logical processors, 512 GB memory, V: 6.37 TB (6.37 TB free), 1 VM(s)</span>
+
+<span class="t-hi">  STEP 2/5  3.2  The cluster</span>
+  <span class="t-sec">[&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;</span><span class="t-dim">&#9617;&#9617;{{+}}
+  &#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;{{+}}
+  &#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;{{+}}
+  &#9617;</span><span class="t-sec">]</span><span class="t-dim">  1/5 steps</span>
+      What: reads every node that is up: its hardware, its VMs with their sizes, the health of the storage.
+      Why:  these are the VMs that would move; what stops one of them is found here.
+<span class="t-info">  INFO  Reading the cluster AZL-OLD ...</span>
+<span class="t-info">  INFO  AZL-N1: 2 VM(s)</span>
+<span class="t-info">  INFO  AZL-N2: 1 VM(s)</span>
+<span class="t-info">  INFO  AZL-N3: 1 VM(s)</span>
+<span class="t-ok">  OK    checked: AZL-OLD: 3 of 3 node(s) scanned, 4 VM(s)</span>
+
+<span class="t-hi">  STEP 3/5  3.3  The path</span>
+  <span class="t-sec">[&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;{{+}}
+  &#9608;&#9608;&#9608;&#9608;&#9608;&#9608;</span><span class="t-dim">&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;{{+}}
+  &#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;</span><span class="t-sec">]</span><span class="t-dim">  2/5 steps</span>
+      What: reads the link speed of both sides and this host's live-migration settings.
+      Why:  the time a move takes depends on the slowest part of this path.
+<span class="t-ok">  OK    checked: the slowest link between the two sides: 25.0 Gbps</span>
+
+<span class="t-hi">  STEP 4/5  3.4  Transfer test</span>  <span class="t-warn">[WRITES TEST FILES]</span>
+  <span class="t-sec">[&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;{{+}}
+  &#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;</span><span class="t-dim">&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;{{+}}
+  &#9617;&#9617;&#9617;&#9617;&#9617;&#9617;</span><span class="t-sec">]</span><span class="t-dim">  3/5 steps</span>
+      What: writes a 1 GB test file to V: on this host and one to the temp folder of AZL-N1 (ADMIN$\Temp),
+            reads it back from the node and deletes both. Nothing else on the node is touched.
+      Why:  the move time in the report then rests on a measured rate, not on an assumption.
+<span class="t-sec">      Command: HVNode-speedtest-&lt;8 characters&gt;.tmp written and read with [System.IO.FileStream], then Remove-Item</span>
+
+<span class="t-hi">  Measure the transfer rate?</span>
+  &gt;: y
+<span class="t-info">  INFO  Transfer test: writing 1024 MB to V:\HVNode-speedtest-1a2b3c4d.tmp</span>
+<span class="t-info">  INFO  Transfer test: sending 1024 MB to AZL-N1 and reading it back</span>
+<span class="t-ok">  OK    checked: measured with AZL-N1: 880 MB/s from the node, 905 MB/s to it; this host's data volume takes 311 MB/s</span>
+
+<span class="t-hi">  STEP 5/5  3.5  Save</span>
+  <span class="t-sec">[&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;{{+}}
+  &#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;{{+}}
+  &#9608;</span><span class="t-dim">&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;</span><span class="t-sec">]</span><span class="t-dim">  4/5 steps</span>
+      What: shows the VMs of both sides and saves the scan and the VM list next to the script.
+      Why:  phase 4 makes the report from the saved scan, as often as you like.
+
+<span class="t-sec">==== VMS ON THIS HOST (HV-NODE-01) ===========================================</span>
+
+Name State Version vCPU Mem GB On disk GB Max GB Switch    VLAN On the cluster
+---- ----- ------- ---- ------ ---------- ------ ------    ---- --------------
+VM01 Off   10.0       2 8      11         127    ExtSwitch      ok
+
+<span class="t-sec">==== VMS ON THE CLUSTER AZL-OLD ==============================================</span>
+
+Node   Name      State   Version vCPU Mem GB On disk GB Max GB VLAN On this host
+----   ----      -----   ------- ---- ------ ---------- ------ ---- ------------
+AZL-N1 APP-SQL01 Running 10.0      16 128    820        1,200  210  ok
+AZL-N1 DC01      Running 10.0       2 8      38         127         ok
+AZL-N2 BI-RPT01  Running 10.0       8 32     205        400         ok
+AZL-N3 FS01      Running 10.0       4 16     1,730      2,400       2 checkpoint(s)
+<span class="t-ok">  OK    checked: the scan is saved in C:\Tools\HyperV-Node-Setup\HyperV-Node.scan.json; the VM list is in {{+}}
+  C:\Tools\HyperV-Node-Setup\HyperV-Node.vms.csv (opens in Excel)</span>
+
+<span class="t-sec">  ========================================================================</span>
+<span class="t-sec">  Phase 3 - Scan both sides</span>
+<span class="t-sec">  Step  Name                                             Result Time</span>
+<span class="t-ok">  3.1   This host                                        OK     00:03</span>
+<span class="t-ok">  3.2   The cluster                                      OK     00:41</span>
+<span class="t-ok">  3.3   The path                                         OK     00:19</span>
+<span class="t-ok">  3.4   Transfer test                                    OK     00:47</span>
+<span class="t-ok">  3.5   Save                                             OK     00:01</span>
+<span class="t-sec">  ------------------------------------------------------------------------</span>
+  totals: 5 done, 0 failed, 0 not done
+<span class="t-ok">  OK    Phase 3 is complete. Nothing was changed on this host or on the cluster.</span>
+
+  Enter = back to the first page:</pre></div>
+      <div class="term"><div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="title">Step 3.4 {{+}}
+  answered with n: the test is skipped and the phase goes on to 3.5</span></div>
+<pre>
+<span class="t-hi">  STEP 4/5  3.4  Transfer test</span>  <span class="t-warn">[WRITES TEST FILES]</span>
+  <span class="t-sec">[&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;{{+}}
+  &#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;</span><span class="t-dim">&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;{{+}}
+  &#9617;&#9617;&#9617;&#9617;&#9617;&#9617;</span><span class="t-sec">]</span><span class="t-dim">  3/5 steps</span>
+      What: writes a 1 GB test file to V: on this host and one to the temp folder of AZL-N1 (ADMIN$\Temp),
+            reads it back from the node and deletes both. Nothing else on the node is touched.
+      Why:  the move time in the report then rests on a measured rate, not on an assumption.
+<span class="t-sec">      Command: HVNode-speedtest-&lt;8 characters&gt;.tmp written and read with [System.IO.FileStream], then Remove-Item</span>
+
+<span class="t-hi">  Measure the transfer rate?</span>
+  &gt;: n
+<span class="t-info">  INFO  3.4 Transfer test: not done, by your answer. Nothing was changed by this step.</span>
+
+<span class="t-sec">  ========================================================================</span>
+<span class="t-sec">  Phase 3 - Scan both sides</span>
+<span class="t-sec">  Step  Name                                             Result Time</span>
+<span class="t-ok">  3.1   This host                                        OK     00:03</span>
+<span class="t-ok">  3.2   The cluster                                      OK     00:41</span>
+<span class="t-ok">  3.3   The path                                         OK     00:19</span>
+<span class="t-warn">  3.4   Transfer test                                    SKIP   00:00</span>
+<span class="t-ok">  3.5   Save                                             OK     00:01</span>
+<span class="t-sec">  ------------------------------------------------------------------------</span>
+  totals: 4 done, 0 failed, 1 not done
+<span class="t-ok">  OK    Phase 3 is complete. Nothing was changed on this host or on the cluster.</span></pre></div>
+  </section>
+</div>

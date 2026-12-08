@@ -1,0 +1,69 @@
+<section class="process" id="phases" aria-label="The phases">
+  <h2>The first page, and the four phases with their steps</h2>
+  <div class="phaseboard">
+    <article class="phase" id="pc1">
+      <header><span class="n">1</span><h3>Set up this node</h3><span class="badge2 chg">changes this server</span></header>
+      <p class="who">An administrator of the server; step 1.6 from the iDRAC console.</p>
+      <ol class="tasks">
+        <li><b>1.1</b><span><b>Ports</b> every physical port is renamed Port1, Port2 ...</span></li>
+        <li><b>1.2</b><span><b>Storage</b> the place you mark becomes the data volume</span></li>
+        <li><b>1.3</b><span><b>Firewall</b> two inbound rules: TCP 6600 and 445</span></li>
+        <li><b>1.4</b><span><b>Hyper-V role</b> installed; Windows restarts; choose phase 1 again</span></li>
+        <li><b>1.5</b><span><b>Host settings</b> Hyper-V's folders, live migration (Kerberos, SMB), the migration network</span></li>
+        <li><b>1.6</b><span><b>Switch</b> the virtual switch; two ports make one team</span></li>
+        <li><b>1.7</b><span><b>ISO</b> the installation ISO is copied to the data volume</span></li>
+        <li><b>1.8</b><span><b>Test VM</b> one Generation 2 VM, built to move</span></li>
+        <li><b>1.9</b><span><b>Verify</b> the 12 readiness checks of the host and the VM (READY TO MOVE?)</span></li>
+      </ol>
+      <p class="ends">Every step is explained, asked, done and checked.</p>
+      <p class="start">To start it: choose <kbd>1</kbd> on the first page.</p>
+      <a class="go" href="#phase1">Questions and screens of phase 1</a>
+    </article>
+    <article class="phase" id="pc2">
+      <header><span class="n">2</span><h3>Link with the cluster</h3><span class="badge2 ad">changes Active Directory</span></header>
+      <p class="who">A domain account that may set delegation. No cluster node is changed.</p>
+      <ol class="tasks">
+        <li><b>2.1</b><span><b>Find the cluster</b> its name is asked; the cluster names its nodes</span></li>
+        <li><b>2.2</b><span><b>Check the nodes</b> state, TCP 6600 and 445, live-migration settings (read only)</span></li>
+        <li><b>2.3</b><span><b>Account HV-NODE-01</b> this host's account may act towards every node (delegation)</span></li>
+        <li><b>2.4a</b><span><b>Account AZL-N1</b> the node's account may act towards this host (delegation)</span></li>
+        <li><b>2.4b</b><span><b>Account AZL-N2</b> the same for the second node</span></li>
+        <li><b>2.4c</b><span><b>Account AZL-N3</b> the same for the third node: one step per node account</span></li>
+        <li><b>2.5</b><span><b>Tickets</b> this host's Kerberos tickets are refreshed</span></li>
+        <li><b>2.6</b><span><b>Verify</b> every account is read back; one PASS line per node</span></li>
+      </ol>
+      <p class="ends">Each change is explained, asked on its own and read back. If Active Directory refuses, the step fails and the commands are {{+}}
+  saved for a domain administrator.</p>
+      <p class="start">To start it: choose <kbd>2</kbd> on the first page.</p>
+      <a class="go" href="#phase2">Screens of phase 2</a>
+    </article>
+    <article class="phase" id="pc3">
+      <header><span class="n">3</span><h3>Scan both sides</h3><span class="badge2 read">reads; test files on yes</span></header>
+      <p class="who">An administrator of this host and of the cluster nodes.</p>
+      <ol class="tasks">
+        <li><b>3.1</b><span><b>This host</b> processors, memory, the data volume, its VMs</span></li>
+        <li><b>3.2</b><span><b>The cluster</b> every node that is up: hardware, VMs with their sizes, storage health (left out when no cluster is {{+}}
+  named)</span></li>
+        <li><b>3.3</b><span><b>The path</b> link speed of both sides and this host's live-migration settings</span></li>
+        <li><b>3.4</b><span><b>Transfer test</b> its own asked step, marked WRITES TEST FILES: a 1 GB test file on each side, read back and {{+}}
+  deleted (left out when no cluster is named)</span></li>
+        <li><b>3.5</b><span><b>Save</b> shows the VMs of both sides; saves the scan and the VM list for Excel</span></li>
+      </ol>
+      <p class="ends">It changes nothing on either side. Choose it again whenever something changed.</p>
+      <p class="start">To start it: choose <kbd>3</kbd> on the first page.</p>
+      <a class="go" href="#phase3">Screen of phase 3</a>
+    </article>
+    <article class="phase" id="pc4">
+      <header><span class="n">4</span><h3>Create the report</h3><span class="badge2 read">reads only</span></header>
+      <p class="who">Anyone who may run the script. It works from the saved scan: no new scan.</p>
+      <ol class="tasks">
+        <li><b>4.1</b><span><b>Sizing</b> memory, disk, processors: how many VMs fit comfortably</span></li>
+        <li><b>4.2</b><span><b>Move time</b> the data to transfer, and the rate</span></li>
+        <li><b>4.3</b><span><b>Checks</b> what stops a VM, what needs a step first</span></li>
+        <li><b>4.4</b><span><b>Report page</b> HyperV-Node.report.html, six tabs, no internet needed</span></li>
+      </ol>
+      <p class="ends">It can be made again at any time without touching the cluster.</p>
+      <p class="start">To start it: choose <kbd>4</kbd> on the first page.</p>
+      <a class="go" href="#phase4">Screen and report of phase 4</a>
+    </article>
+  </div>

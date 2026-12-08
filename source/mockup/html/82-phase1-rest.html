@@ -1,0 +1,125 @@
+      <div class="term"><div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="title">Phase 1 {{+}}
+  chosen once more, when nothing is left to do: only the check of step 1.9</span></div>
+<pre><span class="t-sec">-- First page ----------------------------------------------------------------</span>
+<span class="t-info">  INFO  Settings from: saved answers C:\Tools\HyperV-Node-Setup\HyperV-Node.answers.json</span>
+
+<span class="t-hi">  What would you like to do?</span>
+
+     1) Phase 1 - Set up this node         done (2026-12-08 09:14)
+     2) Phase 2 - Link with the cluster    not run yet
+     3) Phase 3 - Scan both sides          not run yet
+     4) Phase 4 - Create the report        not run yet
+     5) Check the test VM: is it ready to move?
+     6) Prepare the test VM for a move (the ISO leaves it)
+     7) Settings: show them, or have the questions asked again
+     8) Exit
+
+    choice # [2]: 1
+
+<span class="t-sec">-- Phase 1 - Set up this node ------------------------------------------------</span>
+<span class="t-dim">  Turns this server into a Hyper-V node with one test VM: the ports, the place for the VMs, the firewall,</span>
+<span class="t-dim">  the Hyper-V role, the host settings, the virtual switch, the ISO and the VM. It changes this server only.</span>
+
+<span class="t-sec">==== PORTS ===================================================================</span>
+
+# New name Now   Status Speed   VLAN IPv4       Where     Card
+- -------- ---   ------ -----   ---- ----       -----     ----
+1 Port1    Port1 Up     10 Gbps -    10.10.50.5 PCI 1:0:0 Intel X710 #1
+2 Port2    Port2 Up     10 Gbps -               PCI 1:0:1 Intel X710 #2
+
+<span class="t-sec">==== QUESTIONS ===============================================================</span>
+<span class="t-info">  INFO  Enter keeps the value in [brackets]. Where there is none, Enter cancels; nothing is changed then.</span>
+<span class="t-info">  INFO  Switches on this host: ExtSwitch (External)</span>
+<span class="t-info">  INFO  The VM VM01 exists: it is kept as it is.</span>
+<span class="t-info">  INFO  Answers saved in C:\Tools\HyperV-Node-Setup\HyperV-Node.answers.json</span>
+
+<span class="t-sec">-- Dry run first: nothing is changed -----------------------------------------</span>
+<span class="t-info">  INFO  Settings from: saved answers C:\Tools\HyperV-Node-Setup\HyperV-Node.answers.json</span>
+<span class="t-ok">  OK    1.1 Ports: Port1, Port2</span>
+<span class="t-ok">  OK    1.2 Storage: V: HyperV-Data, 7.00 TB, NTFS, 6.99 TB free; Hyper-V's folders in V:\Hyper-V</span>
+<span class="t-ok">  OK    1.3 Firewall: TCP 6600 and 445 rules present</span>
+<span class="t-ok">  OK    1.4 Hyper-V: installed and running</span>
+<span class="t-ok">  OK    1.5 Host: Hyper-V's default folders in V:\Hyper-V, live migration, Kerberos, SMB, networks</span>
+<span class="t-ok">  OK    1.6 Switch: 'ExtSwitch' (External)</span>
+<span class="t-ok">  OK    1.7 and 1.8 VM: VM01 exists and is kept as it is</span>
+
+<span class="t-hi">  STEP 1/1  1.9  Verify</span>
+  <span class="t-sec">[</span><span class="t-dim">&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;{{+}}
+  &#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;{{+}}
+  </span><span class="t-sec">]</span><span class="t-dim">  0/1 steps</span>
+      What: reads the readiness checks of the test VM and of this host (the list READY TO MOVE?).
+      Why:  the phase is done when the server shows it, not when the commands ran. A FAIL in the list is work for later:
+            the ISO leaves the VM after its operating system is installed, and phase 2 links the cluster.
+
+<span class="t-sec">==== READY TO MOVE? ==========================================================</span>
+<span class="t-ok">  PASS   1. Configuration version      10.0 (destination needs 10.0 or lower)</span>
+<span class="t-ok">  PASS   2. Processor compatibility    on</span>
+<span class="t-ok">  PASS   3. All files on V:\           4 paths checked</span>
+<span class="t-warn">  FAIL   4. No ISO attached            V:\ISO\WS2022.iso (stops the move with 0xC03A0014): choose "Prepare the test VM for a {{+}}
+  move" on the first page</span>
+<span class="t-ok">  PASS   5. No checkpoints             none</span>
+<span class="t-ok">  PASS   6. No pass-through devices    none</span>
+<span class="t-ok">  PASS   7. Switch name                'ExtSwitch', untagged: the destination nodes need a switch with exactly this name that {{+}}
+  carries this VLAN</span>
+<span class="t-ok">  PASS   8. Live migration on          up to 2 at a time</span>
+<span class="t-ok">  PASS   9. Transport SMB              SMB</span>
+<span class="t-ok">  PASS  10. Sign-in                    Kerberos, constrained delegation (migration and cifs) set for: node1; check these are the {{+}}
+  destination nodes, which need the same back</span>
+<span class="t-ok">  PASS  11. Migration network          10.10.50.0/24</span>
+<span class="t-ok">  PASS  12. Firewall                   TCP 6600 and 445 open (Domain, Private)</span>
+
+<span class="t-warn">  FAIL  1 FAIL, 0 WARN: fix the FAIL lines before the move.</span>
+<span class="t-ok">  OK    checked: 12 checks read: 11 PASS, 0 WARN, 1 FAIL</span>
+
+<span class="t-sec">  ========================================================================</span>
+<span class="t-sec">  Phase 1 - Set up this node</span>
+<span class="t-sec">  Step  Name                                             Result Time</span>
+<span class="t-ok">  1.1   Ports                                            DONE   -</span>
+<span class="t-ok">  1.2   Storage                                          DONE   -</span>
+<span class="t-ok">  1.3   Firewall                                         DONE   -</span>
+<span class="t-ok">  1.4   Hyper-V role                                     DONE   -</span>
+<span class="t-ok">  1.5   Host settings                                    DONE   -</span>
+<span class="t-ok">  1.6   Switch                                           DONE   -</span>
+<span class="t-ok">  1.7   ISO                                              DONE   -</span>
+<span class="t-ok">  1.8   Test VM                                          DONE   -</span>
+<span class="t-ok">  1.9   Verify                                           OK     00:06</span>
+<span class="t-sec">  ------------------------------------------------------------------------</span>
+  totals: 9 done, 0 failed, 0 not done
+<span class="t-ok">  OK    Phase 1 is complete: this server is a Hyper-V node, and the test VM VM01 is built.</span>
+
+<span class="t-sec">==== NEXT ====================================================================</span>
+<span class="t-info">  INFO  1. Start the VM and install its operating system:  Start-VM VM01; vmconnect.exe localhost VM01</span>
+<span class="t-info">  INFO  2. Then choose "Prepare the test VM for a move" on the first page: the ISO leaves the VM.</span>
+<span class="t-info">  INFO  3. Phase 2 links this host with the Azure Local cluster, phase 3 scans both sides, phase 4 writes the sizing {{+}}
+  report.</span>
+<span class="t-info">  INFO  The move itself is not done by this wizard.</span>
+
+  Enter = back to the first page:</pre></div>
+      <div class="term"><div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="title">A session {{+}}
+  that cannot ask (a scheduled run): no first page, the dry run only</span></div>
+<pre><span class="t-info">  INFO  This session cannot ask: the first page is left out, and phase 1 shows its dry run. -Phase 1 to 4 names another {{+}}
+  phase.</span>
+
+<span class="t-sec">-- Phase 1 - Set up this node ------------------------------------------------</span>
+<span class="t-dim">  Turns this server into a Hyper-V node with one test VM: the ports, the place for the VMs, the firewall,</span>
+<span class="t-dim">  the Hyper-V role, the host settings, the virtual switch, the ISO and the VM. It changes this server only.</span>
+
+<span class="t-sec">==== PORTS ===================================================================</span>
+
+# New name Now   Status Speed   VLAN IPv4       Where     Card
+- -------- ---   ------ -----   ---- ----       -----     ----
+1 Port1    Port1 Up     10 Gbps -    10.10.50.5 PCI 1:0:0 Intel X710 #1
+2 Port2    Port2 Up     10 Gbps -               PCI 1:0:1 Intel X710 #2
+
+<span class="t-sec">-- Dry run first: nothing is changed -----------------------------------------</span>
+<span class="t-info">  INFO  Settings from: saved answers C:\Tools\HyperV-Node-Setup\HyperV-Node.answers.json</span>
+<span class="t-ok">  OK    1.1 Ports: Port1, Port2</span>
+<span class="t-ok">  OK    1.2 Storage: V: HyperV-Data, 7.00 TB, NTFS, 6.99 TB free; Hyper-V's folders in V:\Hyper-V</span>
+<span class="t-ok">  OK    1.3 Firewall: TCP 6600 and 445 rules present</span>
+<span class="t-ok">  OK    1.4 Hyper-V: installed and running</span>
+<span class="t-ok">  OK    1.5 Host: Hyper-V's default folders in V:\Hyper-V, live migration, Kerberos, SMB, networks</span>
+<span class="t-ok">  OK    1.6 Switch: 'ExtSwitch' (External)</span>
+<span class="t-ok">  OK    1.7 and 1.8 VM: VM01 exists and is kept as it is</span>
+
+<span class="t-info">  INFO  DRY RUN: nothing was changed, and phase 1 has nothing left to do.</span></pre></div>
+    </section>

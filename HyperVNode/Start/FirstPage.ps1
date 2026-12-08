@@ -1,0 +1,76 @@
+# The first page: the phases with the result of their last run, and what else the wizard does.
+# The operator chooses by number. Nothing is chosen with switches.
+
+# The entries of the list, in order: the four phases, the two things for the test VM, the settings
+# and the way out. Each has its Text and either the Phase it runs or the Action it stands for.
+function Get-FirstPageEntries {
+    param([hashtable]$State)
+    $entries = @()
+    foreach ($p in $script:Phases) {
+        $text = 'Phase {0} - {1,-24} {2}' -f $p.Number, $p.Title, (Get-PhaseStateText -State $State -Phase $p.Number)
+        $entries += @{ Text = $text; Phase = $p.Number; Action = '' }
+    }
+    $entries += @{ Text = 'Check the test VM: is it ready to move?'; Phase = 0; Action = 'check' }
+    $entries += @{ Text = 'Prepare the test VM for a move (the ISO leaves it)'; Phase = 0; Action = 'prepare' }
+    $entries += @{ Text = 'Settings: show them, or have the questions asked again'; Phase = 0; Action = 'settings' }
+    $entries += @{ Text = 'Exit'; Phase = 0; Action = 'exit' }
+    return $entries
+}
+
+# Does what was chosen. Returns its exit code.
+function Invoke-FirstPageEntry {
+    param($Entry, $Cfg)
+    if ($Entry.Phase -gt 0) { return (Invoke-Phase -Number $Entry.Phase -Cfg $Cfg) }
+    switch ($Entry.Action) {
+        'check' { return (Invoke-CheckReady -Cfg $Cfg) }
+        'prepare' { return (Invoke-PrepareMove -Cfg $Cfg) }
+        'settings' { return (Show-Settings -Cfg $Cfg) }
+    }
+    return 0
+}
+
+# Shows the list and takes the choice. Returns the chosen entry, or $null for Exit and for no
+# usable answer. With $OfferNext, Enter takes the next phase to do; without it a number must be typed.
+function Read-FirstPageChoice {
+    param($Cfg, [bool]$OfferNext = $true)
+    $state = Read-PhaseState
+    $entries = @(Get-FirstPageEntries -State $state)
+    Write-Title 'First page'
+    Write-Line 'INFO' "Settings from: $($Cfg.Source)"
+    $options = @($entries | ForEach-Object { $_.Text })
+    $default = -1
+    if ($OfferNext) { $default = (Get-NextPhase -State $state) - 1 }
+    $pick = Read-Choice -Question 'What would you like to do?' -Options $options -Default $default
+    if ($pick -lt 0 -or $entries[$pick].Action -eq 'exit') { return $null }
+    return $entries[$pick]
+}
+
+# The first page, shown again after each thing done, until Exit is chosen, Windows must restart, or
+# nobody answers any more. After a round in which nothing was typed (Enter alone took the next phase
+# and answered everything in it), Enter no longer takes a phase: a number must be typed. So a session
+# without a person shows one dry run at most and ends. Returns the exit code of the last thing that ran.
+function Invoke-FirstPage {
+    param($Cfg)
+    $code = 0
+    $typed = $true
+    while (Test-CanAsk) {
+        $script:TypedAnswers = 0
+        $entry = Read-FirstPageChoice -Cfg $Cfg -OfferNext $typed
+        if (-not $entry) { return $code }
+        $code = [int]@(Invoke-FirstPageEntry -Entry $entry -Cfg $Cfg)[-1]
+        if ($code -eq 10) { return $code }
+        Write-Host ''
+        $null = Read-Answer '  Enter = back to the first page'
+        $typed = ($script:TypedAnswers -gt 0)
+    }
+    return $code
+}
+
+# The readiness list of the test VM and of this host. It only reads. Returns 0 without a FAIL, else 1.
+function Invoke-CheckReady {
+    param($Cfg)
+    Write-Title 'Check the test VM: is it ready to move?'
+    if (Test-HyperVMissing) { return 1 }
+    Write-Line 'INFO' "Settings from: $($Cfg.Source)"
+    return (Write-Readiness (Get-ReadinessReport $Cfg))
+}

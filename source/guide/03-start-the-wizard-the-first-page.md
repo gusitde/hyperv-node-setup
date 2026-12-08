@@ -1,0 +1,108 @@
+## Start the wizard: the first page
+
+Start the wizard from the folder, in the PowerShell window that you opened as Administrator:
+
+```powershell
+.\Setup-HyperVNode.ps1
+```
+
+There is no dry-run switch. A phase that changes something shows a dry run first, and the wizard asks before it changes anything.
+
+### What you see first
+
+1. A banner with the version (V 2.0.0).
+2. A SERVER section: the PowerShell modules, the server model and Service Tag, the Windows version, the storage controller, and whether the server is a member of a domain. Without a domain it shows a WARN: Kerberos live migration needs both hosts in Active Directory. The run stops here, with a FAIL, when you are not Administrator, when a module is missing, when this is a client Windows, or when the processor cannot run Hyper-V.
+3. The first page:
+
+```
+-- First page ----------------------------------------------------------------
+  INFO  Settings from: questions
+
+  What would you like to do?
+
+     1) Phase 1 - Set up this node         not run yet
+     2) Phase 2 - Link with the cluster    not run yet
+     3) Phase 3 - Scan both sides          not run yet
+     4) Phase 4 - Create the report        not run yet
+     5) Check the test VM: is it ready to move?
+     6) Prepare the test VM for a move (the ISO leaves it)
+     7) Settings: show them, or have the questions asked again
+     8) Exit
+
+    choice # [1]: 
+```
+
+Type the number and press Enter. Enter alone takes the number in [brackets]: that is the first phase that is not done yet.
+
+| Number | What it does |
+|--------|--------------|
+| 1 to 4 | Runs that phase (see the next chapters). |
+| 5 Check the test VM | Prints the readiness list READY TO MOVE? of the test VM and of this host. It only reads. See the chapter on the test VM. |
+| 6 Prepare the test VM | Takes the ISO out of the test VM and sets its boot order. See the chapter on the test VM. |
+| 7 Settings | Shows every setting, where its value comes from, and offers to have the questions asked again. |
+| 8 Exit | Ends the wizard. |
+
+After each thing that ran, the wizard waits for Enter and shows the first page again. The exit code of the wizard is the exit code of the last thing that ran. The only exception: when Windows must restart, the wizard ends at once (exit code 10).
+
+### The note after each phase
+
+The first page shows how the last run of each phase ended:
+
+| Text | Meaning |
+|------|---------|
+| not run yet | There is no note for this phase on this server. |
+| done (date time) | The phase ended with exit code 0. |
+| not complete | Exit code 1: the phase could not go on, or is not complete. |
+| stopped by you | Exit code 2. |
+| a step failed | Exit code 3. |
+| waits for the restart of Windows | Exit code 10. |
+
+This is only a note, kept in `HyperV-Node.phases.json` next to the script. It is never a proof: every phase reads the real state of the server each time it runs. A note written on another server is not used. A dry run of phase 1 or 2 in a session that cannot ask is not noted.
+
+### The line "Settings from"
+
+The first page and the dry run of phase 1 say where the settings come from:
+
+| Text | Meaning |
+|------|---------|
+| questions | No answers are saved yet. Phase 1 asks its questions. |
+| saved answers (file) | The answers of an earlier run, saved in `HyperV-Node.answers.json`. Only what they do not hold is asked. |
+| file (name) | You started the wizard with `-ConfigFile`. No setting is asked (see the chapter on the settings file). |
+
+### How a phase runs
+
+1. The phase shows its title and one explanation. It reads the server and prints what it found, for example the table PORTS.
+2. Phases 1 and 2 ask what they still need to know: the questions of phase 1, the cluster in phase 2. A setting that is already known is not asked.
+3. Phases 1 and 2 show **Dry run first: nothing is changed**. Its lines start with:
+   - OK: it is so already
+   - TODO: this will be changed
+   - WARN: look at this; it does not stop the phase
+   - FAIL: this stops the phase
+   - INFO: a fact
+   - ASK: a setting is still missing
+4. When something is to be changed, the wizard asks: **Go through the steps now?** Each change is explained and asked on its own before it is made. Answer n and nothing is changed (exit code 2). Phases 3 and 4 and the two entries for the test VM have no dry run and no such question: they go straight to their steps.
+5. Each step is shown like this:
+
+```
+  STEP 2/8  1.3  Firewall  [CHANGES THIS SERVER]
+  [████░░░░░░░░░░░░░░░░░░░░░░░░░░]  1/8 steps
+      What: adds or turns on the inbound rule(s) of this wizard, for the Domain and Private profiles:
+              HVNode-LiveMigration-TCP-6600  (TCP 6600)
+              HVNode-SMB-TCP-445  (TCP 445)
+      Why:  a move into this host connects to it on TCP 6600 (live migration) and TCP 445 (SMB, for the disks).
+      Command: New-NetFirewallRule -Direction Inbound -Protocol TCP -Action Allow (Enable-NetFirewallRule for a rule that exists)
+
+  Run this step?
+  > [y/N]: 
+```
+
+   - The head says what the step changes: [CHANGES THIS SERVER], [CHANGES ACTIVE DIRECTORY] or [CHANGES THE TEST VM]. Other marks warn you: [ERASES A DISK], [WINDOWS MUST RESTART], [THE NETWORK DROPS FOR SOME SECONDS].
+   - Answer y or yes for yes, n or no for no. Enter takes the default, which is no. Anything else is answered with "Answer y or n." and the question is asked again; it is asked three times in all, and then counts as no.
+   - A step that erases a disk asks: **Type yes (in English; YES, Yes or yes) to do it**. Only the word yes counts. Not y, not ja, not an empty line.
+   - After the change the step reads the result back: a line "checked: ..." says what the server shows. If the result is not there, the step is FAIL.
+   - A step that only reads (for example 1.9 Verify) is not asked.
+6. The results table ends the phase, with the totals and the name of the log file.
+
+If you answer no to a step, the phase ends there (STOP, exit code 2) or goes on without it (SKIP). The line says "not done, by your answer. Nothing was changed by this step." In a session where nobody can answer, a declined step says "not done, nobody can answer. Nothing was changed by this step." and the phase ends with exit code 1. A step can also be left out by itself, with its reason: "<id> <name>: not done, <reason>. Nothing was changed by this step." Its row in the results table is SKIP and the phase goes on. A step that is an extra (the transfer test of phase 3) can fail without ending the phase: its row is FAIL, its line ends "The phase goes on without it." Any other FAIL ends the phase with exit code 3.
+
+Ctrl+C ends the wizard at any time. Every run is logged next to the script (see the chapter on the files). If you stop it while step 1.6 proves the network of the host through the new switch, the switch is removed again first and the ports get their VLAN and address back: wait for the line that says so. First the wizard prints "The switch step was stopped: it is undone now. Wait for the next line (up to a minute); do not press Ctrl+C again." Then it prints "The switch step was stopped before the host's network was proven." and says what was undone. If the stop came while the switch was being made and no switch is found within 30 seconds, that line ends with: "If a switch named '<name>' still appears later (Get-VMSwitch), remove it from the iDRAC console: Remove-VMSwitch -Name '<name>' -Force."

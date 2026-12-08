@@ -1,0 +1,108 @@
+# How the wizard asks: explanations, yes or no, a numbered list. The habits are the same everywhere:
+# numbered lists, the default in [ ], a typed yes for anything that erases.
+
+# True when somebody can answer: an interactive session in which the questions are still answered.
+# After 40 empty answers in a row, or when a question cannot be shown at all, nobody is there.
+$script:EmptyAnswers = 0
+$script:TypedAnswers = 0
+function Test-CanAsk {
+    return ([Environment]::UserInteractive -and $script:EmptyAnswers -lt 40)
+}
+
+# The word that confirms a change: yes in English, in any case, with spaces around it allowed.
+# Nothing else confirms: not y, not ja, not an empty line.
+function Test-Yes {
+    param([string]$Answer)
+    return ("$Answer".Trim() -ieq 'yes')
+}
+
+# One typed answer. In a session that cannot ask nothing is shown and no answer is waited for (a
+# scheduled task would wait for ever). A question that cannot be shown counts as no answer, and nothing is asked after
+# it; empty answers are counted, so that a session without a person cannot go round for ever, and
+# typed ones too (the first page looks at them).
+function Read-Answer {
+    param([string]$Prompt)
+    if (-not (Test-CanAsk)) { return '' }
+    try { $answer = Read-Host -Prompt $Prompt }
+    catch {
+        Write-Line 'INFO' "This session cannot answer questions ($($_.Exception.Message)): taken as no answer."
+        $script:EmptyAnswers = 40
+        return ''
+    }
+    if ("$answer".Trim()) { $script:EmptyAnswers = 0; $script:TypedAnswers++ } else { $script:EmptyAnswers++ }
+    return $answer
+}
+
+# Typed-ahead keys must not answer the next question: a step can run for minutes, and what was
+# typed meanwhile would be taken by the next prompt at once.
+function Clear-PendingInput {
+    try {
+        if (-not [Console]::IsInputRedirected) { $Host.UI.RawUI.FlushInputBuffer() }
+    }
+    catch { $null = $_ }
+}
+
+# Explanation lines under a title or a question.
+function Write-Explain {
+    param([string[]]$Text)
+    foreach ($line in @($Text)) { Write-Host ('  ' + $line) -ForegroundColor DarkGray }
+}
+
+# The title of a stage of the run (a phase, its dry run, an entry of the first page), with a rule
+# after it. The head of a list of facts inside a stage is Write-Section (Core/Console.ps1).
+function Write-Title {
+    param([string]$Text)
+    Write-Host ''
+    Write-Host ("-- $Text " + ('-' * [math]::Max(2, 74 - $Text.Length))) -ForegroundColor Cyan
+}
+
+# One question answered with yes or no. Returns $true for yes. Enter takes the default. A session
+# that cannot answer gives no: a silent answer never confirms anything.
+function Read-YesNo {
+    param([string]$Question, [string[]]$Why = @(), [bool]$DefaultYes = $false)
+    Clear-PendingInput
+    $hint = 'y/N'
+    if ($DefaultYes) { $hint = 'Y/n' }
+    for ($try = 1; $try -le 3; $try++) {
+        Write-Host ''
+        Write-Host ('  ' + $Question) -ForegroundColor White
+        Write-Explain $Why
+        $answer = "$(Read-Answer "  > [$hint]")".Trim()
+        if ($answer -eq '') { return ($DefaultYes -and (Test-CanAsk)) }
+        if ($answer -match '^(y|yes)$') { return $true }
+        if ($answer -match '^(n|no)$') { return $false }
+        Write-Line 'WARN' 'Answer y or n.'
+    }
+    return $false
+}
+
+# The confirmation of a step that erases: the word yes, typed in full. Returns $true for yes.
+function Read-TypedYes {
+    param([string]$Question, [string[]]$Why = @())
+    Clear-PendingInput
+    Write-Host ''
+    Write-Host ('  ' + $Question) -ForegroundColor White
+    Write-Explain $Why
+    return (Test-Yes (Read-Answer '  Type yes (in English; YES, Yes or yes) to do it (anything else: not done)'))
+}
+
+# A numbered list. Returns the index of the chosen option (from 0), or -1 when no usable answer
+# came. Enter takes the default, shown in [ ].
+function Read-Choice {
+    param([string]$Question, [string[]]$Options, [int]$Default = -1)
+    Clear-PendingInput
+    Write-Host ''
+    Write-Host ('  ' + $Question) -ForegroundColor White
+    Write-Host ''
+    for ($i = 0; $i -lt $Options.Count; $i++) { Write-Host ('    {0,2}) {1}' -f ($i + 1), $Options[$i]) }
+    Write-Host ''
+    $hint = ''
+    if ($Default -ge 0) { $hint = " [$($Default + 1)]" }
+    for ($try = 1; $try -le 3; $try++) {
+        $answer = "$(Read-Answer "    choice #$hint")".Trim()
+        if ($answer -eq '' -and $Default -ge 0) { return $Default }
+        if ($answer -match '^\d+$' -and [int]$answer -ge 1 -and [int]$answer -le $Options.Count) { return ([int]$answer - 1) }
+        Write-Line 'WARN' "Choose 1 to $($Options.Count)."
+    }
+    return -1
+}

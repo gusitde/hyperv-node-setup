@@ -66,45 +66,81 @@ h2{break-after:avoid}tr{break-inside:avoid}}
 <header class="bar"><a href="GUIDE.html" class="here" aria-current="page">Hyper-V node setup: the guide</a><a href="WIZARD-MOCKUP.html">The questions, shown</a></header>
 <main>
 <h1>Hyper-V node setup: step by step</h1>
-<p class="lede">Setup-HyperVNode.ps1 (version 1.3.2) turns the Dell server into a Hyper-V host with one VM that is ready for a shared-nothing live migration to the destination cluster. Without -Apply it changes nothing. It takes its settings in one of two ways: it asks you (way 1), or it reads a JSON file (way 2).</p>
+<p class="lede">Setup-HyperVNode.ps1 (version 2.0.0) is a wizard. It turns a Dell server into a Hyper-V node with one test VM. It can also link this node with an Azure Local cluster, scan both sides and write a sizing report: do the VMs of the cluster fit on this node? It moves nothing. You start it with one command and it shows a first page with a numbered list. Nothing is changed without showing you first and asking you.</p>
 <nav class="toc" aria-label="Contents"><p class="toc-title">Contents</p><ul>
+<li><a href="#how-the-wizard-works">How the wizard works</a></li>
 <li><a href="#what-you-need-before-you-start">What you need before you start</a></li>
-<li><a href="#the-questions-shown">The questions, shown</a></li>
-<li><a href="#step-1-copy-the-folder-to-the-server">Step 1: copy the folder to the server</a></li>
-<li><a href="#step-2-dry-run">Step 2: dry run</a></li>
-<li><a href="#step-3-way-1-answer-the-questions">Step 3, way 1: answer the questions</a></li>
-<li><a href="#step-3-way-2-fill-in-a-json-file">Step 3, way 2: fill in a JSON file</a></li>
-<li><a href="#step-4-restart-and-run-again">Step 4: restart and run again</a></li>
-<li><a href="#step-5-install-the-os-in-the-vm">Step 5: install the OS in the VM</a></li>
-<li><a href="#step-6-prepare-the-move">Step 6: prepare the move</a></li>
-<li><a href="#optional-parameters">Optional parameters</a></li>
-<li><a href="#later-the-move">Later: the move</a></li>
+<li><a href="#copy-the-folder-to-the-server">Copy the folder to the server</a></li>
+<li><a href="#start-the-wizard-the-first-page">Start the wizard: the first page</a></li>
+<li><a href="#phase-1-set-up-this-node">Phase 1: set up this node</a></li>
+<li><a href="#phase-1-the-place-for-the-vms-the-ports-and-the-switch">Phase 1: the place for the VMs, the ports and the switch</a></li>
+<li><a href="#the-settings-as-a-json-file-way-2">The settings as a JSON file (way 2)</a></li>
+<li><a href="#the-restart-and-phase-1-again">The restart, and phase 1 again</a></li>
+<li><a href="#install-the-operating-system-in-the-test-vm">Install the operating system in the test VM</a></li>
+<li><a href="#check-and-prepare-the-test-vm">Check and prepare the test VM</a></li>
+<li><a href="#phase-2-link-with-the-cluster">Phase 2: link with the cluster</a></li>
+<li><a href="#phase-3-scan-both-sides">Phase 3: scan both sides</a></li>
+<li><a href="#phase-4-the-report">Phase 4: the report</a></li>
+<li><a href="#a-run-without-the-first-page">A run without the first page</a></li>
+<li><a href="#the-files-next-to-the-script">The files next to the script</a></li>
 <li><a href="#exit-codes">Exit codes</a></li>
 <li><a href="#if-something-goes-wrong">If something goes wrong</a></li>
-<li><a href="#undo">Undo</a></li>
+<li><a href="#undo-per-phase">Undo, per phase</a></li>
+<li><a href="#later-the-move">Later: the move</a></li>
 </ul></nav>
+<h2 id="how-the-wizard-works">How the wizard works</h2>
+<p>The wizard has four phases. You choose them by number on the first page.</p>
+<div class="table-wrap"><table class="cols-3">
+<thead><tr><th>Phase</th><th>What it does</th><th>What it changes</th></tr></thead>
+<tbody>
+<tr><td>1 Set up this node</td><td>Ports, place for the VMs, firewall, Hyper-V role, host settings, virtual switch, ISO, test VM</td><td>This server only</td></tr>
+<tr><td>2 Link with the cluster</td><td>Constrained delegation between this node and the cluster nodes</td><td>Active Directory (the computer accounts). On this host only the Kerberos tickets are refreshed. Never a cluster node.</td></tr>
+<tr><td>3 Scan both sides</td><td>Reads this node and the cluster. Saves what it finds.</td><td>Nothing on a server. It writes two files next to the script. The one step that writes test files, the transfer test, is optional and asked on its own.</td></tr>
+<tr><td>4 Create the report</td><td>Makes the sizing report from the saved scan</td><td>Nothing on a server. It writes one page next to the script.</td></tr>
+</tbody></table></div>
+<p>Every phase works in the same way:</p>
+<ol>
+<li>It reads the server first. A phase can be chosen again at any time: it does only what is still to do.</li>
+<li>A phase that changes something (1 and 2) shows a dry run. Nothing is changed yet. Phases 3 and 4 and the two entries for the test VM go straight to their steps.</li>
+<li>It goes through its steps one by one. Each step says what it does, why, and the command behind it. A step that changes something asks yes or no. The step that erases a disk asks for the typed word yes.</li>
+<li>After a change, the step reads the result back. A step is done when the server shows it.</li>
+<li>A results table ends the phase.</li>
+</ol>
+<p>The results table uses these words:</p>
+<div class="table-wrap"><table class="cols-2">
+<thead><tr><th>Result</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td>OK</td><td>The step ran and its result was read back from the server.</td></tr>
+<tr><td>DONE</td><td>The server was already as the step would leave it. The step did nothing.</td></tr>
+<tr><td>FAIL</td><td>The step failed, or its result was not there afterwards. The phase ends, except after an extra step (the transfer test of phase 3): the phase goes on without it.</td></tr>
+<tr><td>SKIP</td><td>You answered no (or nobody could answer), or the step was left out with a reason (the line says it). The phase goes on without this step.</td></tr>
+<tr><td>STOP</td><td>You answered no (or nobody could answer), and the phase ends there.</td></tr>
+<tr><td>LEFT</td><td>The phase ended before it reached this step.</td></tr>
+</tbody></table></div>
 <h2 id="what-you-need-before-you-start">What you need before you start</h2>
 <ul>
-<li>iDRAC console access to the Dell server.</li>
-<li>A place for the VMs of at least 100 GB, normally the 7 TB of the PERC. It can be:<ul><li>an existing volume, for example D:</li><li>free space on a disk, also on the disk of C:</li><li>an empty PERC virtual disk</li><li>a Storage Spaces disk, for example a RAID 5 built from single drives (its volume, often E:, is listed)</li></ul><p>The script lists every place it may use and you mark one. Nothing on an existing volume is erased.</p></li>
-<li>Windows Server 2022 (a plain install with the desktop) on the C: drive. Its own Windows PowerShell 5.1 is all the script needs.<ul><li>The first lines of every run check that the PowerShell modules it uses are there (Storage, NetAdapter, NetTCPIP, NetSecurity, NetConnection, DnsClient, CimCmdlets, ServerManager). A missing one stops the run with a FAIL that names it.</li><li>The Hyper-V module comes with the Hyper-V role.</li></ul></li>
-<li>Administrator rights on the server.</li>
-<li>The installation ISO for the guest OS.</li>
-<li>The exact name of the virtual switch used on the destination cluster nodes.</li>
-<li>Which network port(s) carry the switch. The script renames every port Port1, Port2 ... in hardware order and lists them by number, so you only mark the ports.</li>
+<li>Access to the iDRAC virtual console of the Dell server, or the server itself. The switch step moves the network of the server, so it is refused over RDP or PowerShell remoting.</li>
+<li>Windows Server 2022 or 2025. A client Windows is refused. On a server with the desktop the wizard opens windows to mark a place or a file. Without a desktop it shows a list in the console instead.</li>
+<li>Windows PowerShell 5.1, started as Administrator. The first lines of every run check this and check that the PowerShell modules it uses are there (Storage, NetAdapter, NetTCPIP, DnsClient, NetSecurity, NetConnection, CimCmdlets, ServerManager). A missing one stops the run with a FAIL that names it. The Hyper-V module comes with the Hyper-V role.</li>
+<li>Virtualization switched on in the BIOS (F2 System Setup, System BIOS, Processor Settings, Virtualization Technology: Enabled). Until Hyper-V runs, the wizard stops with a FAIL if the processor shows it is off.</li>
+<li>A place for the VMs of at least 100 GB, normally the 7 TB of the PERC. It can be an existing NTFS or ReFS volume, free space on a GPT disk (also on the disk of C:), or an empty (RAW) disk. A Storage Spaces disk is listed too. The wizard lists every place it may use and you mark one. Nothing on an existing volume is erased.</li>
+<li>The installation ISO for the operating system of the test VM. Its name ends in .iso and it is at least 1 MB.</li>
+<li>The exact name of the virtual switch on the cluster nodes. A moved VM is connected again by that name.</li>
+<li>Which network port or ports carry the switch. The wizard renames every port Port1, Port2 and so on, and you mark the ports by number.</li>
+<li>A person at the console. The wizard asks before every change.</li>
 </ul>
-<h2 id="the-questions-shown">The questions, shown</h2>
-<p>Before you run the script, open <a href="WIZARD-MOCKUP.html">the wizard mock-up</a> in the same folder. It shows each of the 16 questions as the console asks it, with:</p>
+<p>For phase 2 (the link with the cluster) you also need:</p>
 <ul>
-<li>its default and when it is asked</li>
-<li>how the answer is checked</li>
-<li>its key in the JSON file</li>
+<li>The network name of the cluster, as Failover Cluster Manager shows it, or the name of one of its nodes. Not its name in Azure. Not an address.</li>
+<li>This server in the same domain as the cluster. The wizard shows "Member of the domain ..." on its first page.</li>
+<li>A domain account to sign in with: not a local account. It must be an administrator of this server and of the cluster nodes. Windows Remote Management (TCP 5985) must reach the cluster from this server.</li>
+<li>To write the delegation, that account must be allowed to change computer accounts in Active Directory. Members of Domain Admins may. If your account may not, the wizard saves the commands for a domain administrator (see the chapter on phase 2).</li>
 </ul>
-<p>Type an answer to see the script's check. A drawing of this server and of the destination cluster lights up what the answer changes. Below the drawing: in which run and step each answer is used, and your answers as the JSON file of way 2. It is a mock-up: it changes nothing on any server.</p>
-<h2 id="step-1-copy-the-folder-to-the-server">Step 1: copy the folder to the server</h2>
+<p>For the transfer test of phase 3 (it is optional) the account must also be able to open the administrative share ADMIN$ of a cluster node, on TCP 445.</p>
+<h2 id="copy-the-folder-to-the-server">Copy the folder to the server</h2>
 <ol>
-<li>Unzip <code>HyperV-Node-Setup-&lt;version&gt;.zip</code> and copy its folder <code>HyperV-Node-Setup</code> to the server, for example to <code>C:\Tools\HyperV-Node-Setup</code>.</li>
-<li>Right-click <code>Setup-HyperVNode.ps1</code> &gt; Properties &gt; check <strong>Unblock</strong> if Windows shows it.</li>
+<li>If you downloaded the zip file: right-click it &gt; Properties &gt; check <strong>Unblock</strong> if Windows shows it &gt; OK. Do this before you unzip, so that no file in the folder is blocked.</li>
+<li>Unzip the file and copy the whole folder <code>HyperV-Node-Setup</code> to the server, for example to <code>C:\Tools\HyperV-Node-Setup</code>. The folder must hold at least:<ul><li><code>Setup-HyperVNode.ps1</code>, the launcher</li><li>the folder <code>HyperVNode</code>, which holds the work. It must stay next to the launcher.</li><li><code>REPORT-TEMPLATE.html</code>, the page that phase 4 fills in</li><li><code>HyperV-Node.example.json</code>, the example of the settings file (way 2)</li></ul><p>Copy the whole folder, not the script alone. Without the folder <code>HyperVNode</code> the script stops at once with the message that the folder is not next to it. Without <code>REPORT-TEMPLATE.html</code> phase 4 warns and writes no report page.</p></li>
 <li>Open PowerShell as Administrator: Start &gt; type PowerShell &gt; right-click &gt; Run as administrator.</li>
 <li>Change to the folder:</li>
 </ol>
@@ -113,83 +149,210 @@ h2{break-after:avoid}tr{break-inside:avoid}}
 <li>Allow the script to run in this session:</li>
 </ol>
 <pre><code>Set-ExecutionPolicy -Scope Process Bypass -Force</code></pre>
-<h2 id="step-2-dry-run">Step 2: dry run</h2>
-<ol>
-<li>Run the script without <code>-Apply</code>:</li>
-</ol>
+<p>If the folder was unzipped from a zip file that was still blocked, unblock its files once, in the folder: <code>Get-ChildItem -Recurse | Unblock-File</code>.</p>
+<p>The wizard writes its files next to the script (see the chapter on the files). Use a folder where you may write. The log of a run goes to the TEMP folder when the script folder cannot be written.</p>
+<h2 id="start-the-wizard-the-first-page">Start the wizard: the first page</h2>
+<p>Start the wizard from the folder, in the PowerShell window that you opened as Administrator:</p>
 <pre><code>.\Setup-HyperVNode.ps1</code></pre>
-<ol start="2">
-<li>Read the <strong>PORTS</strong> section. It lists every network port with:<ul><li>its number and the new name it gets (Port1, Port2 ... in hardware order)</li><li>its present name, status, speed, VLAN ID and address</li></ul><p>The iDRAC USB card is not listed and keeps its name.</p></li>
-<li>Read the <strong>STORAGE</strong> section (shown while the data volume V: does not exist yet). It lists every place the VMs can go, each with a key. See "Where the VMs go" below.</li>
-<li>Read the <strong>PLAN</strong> section: it shows the steps that would run, starting with 0 Ports (the renaming). While no place is chosen, step 1 says "ASK 1 Storage".</li>
-<li>Nothing changes. Nothing is asked. If an earlier run saved its answers next to the script, the dry run shows the plan for those answers.</li>
-</ol>
-<h2 id="step-3-way-1-answer-the-questions">Step 3, way 1: answer the questions</h2>
+<p>There is no dry-run switch. A phase that changes something shows a dry run first, and the wizard asks before it changes anything.</p>
+<h3 id="what-you-see-first">What you see first</h3>
 <ol>
-<li>Run the script with <code>-Apply</code>:</li>
+<li>A banner with the version (V 2.0.0).</li>
+<li>A SERVER section: the PowerShell modules, the server model and Service Tag, the Windows version, the storage controller, and whether the server is a member of a domain. Without a domain it shows a WARN: Kerberos live migration needs both hosts in Active Directory. The run stops here, with a FAIL, when you are not Administrator, when a module is missing, when this is a client Windows, or when the processor cannot run Hyper-V.</li>
+<li>The first page:</li>
 </ol>
-<pre><code>.\Setup-HyperVNode.ps1 -Apply</code></pre>
-<ol start="2">
-<li>Answer each question (the <a href="WIZARD-MOCKUP.html">wizard mock-up</a> explains each one).<ul><li>The default is shown in brackets. Press Enter to keep it.</li><li>Where there is no default, Enter cancels and nothing is changed.</li><li>A value you give on the command line is not asked.</li><li>If an earlier run saved its answers, the script offers to use them. Then it asks only what they do not hold, for example the place for the VMs after an update of the script.</li></ul></li>
-</ol>
-<div class="table-wrap"><table class="cols-4">
-<thead><tr><th>#</th><th>Question</th><th>Default</th><th>When asked</th></tr></thead>
+<pre><code>-- First page ----------------------------------------------------------------
+  INFO  Settings from: questions
+
+  What would you like to do?
+
+     1) Phase 1 - Set up this node         not run yet
+     2) Phase 2 - Link with the cluster    not run yet
+     3) Phase 3 - Scan both sides          not run yet
+     4) Phase 4 - Create the report        not run yet
+     5) Check the test VM: is it ready to move?
+     6) Prepare the test VM for a move (the ISO leaves it)
+     7) Settings: show them, or have the questions asked again
+     8) Exit
+
+    choice # [1]: </code></pre>
+<p>Type the number and press Enter. Enter alone takes the number in [brackets]: that is the first phase that is not done yet.</p>
+<div class="table-wrap"><table class="cols-2">
+<thead><tr><th>Number</th><th>What it does</th></tr></thead>
 <tbody>
-<tr><td>1</td><td>Drive letter of the data volume: the place you mark gets it. If an NTFS or ReFS volume of 100 GB or more already has this letter, it is used as it is and question 2 is not asked; asked again only for a DVD, network or unusable drive.</td><td>V</td><td>Until the data volume exists</td></tr>
-<tr><td>2</td><td>Mark where the VMs go: one line of the STORAGE list, in a window with check boxes or a check list in the console (press its key, then Enter). A "keep" line keeps its own drive letter; any other place gets the letter of question 1. Nothing is typed.</td><td>none</td><td>Until the data volume exists</td></tr>
-<tr><td>3</td><td>Label of the data volume</td><td>HyperV-Data</td><td>Only for a new volume (free space or an empty disk)</td></tr>
-<tr><td>4</td><td>Subnet for the live-migration traffic, e.g. 10.10.50.0/24</td><td>empty = any network</td><td>Always</td></tr>
-<tr><td>5</td><td>Live migrations at the same time</td><td>2</td><td>Always</td></tr>
-<tr><td>6</td><td>Name of the virtual switch: EXACTLY the switch name on the destination cluster nodes</td><td>none</td><td>Always</td></tr>
-<tr><td>7</td><td>Ports for the switch: mark 1 or 2 ports (two make one teamed switch, SET). A window with check boxes opens on a server with a desktop; without one, a check list in the console (press the port's key, 1 to 9 then a to z, to mark it; Enter takes the marked ports). Nothing is typed: where neither can be shown (a remote session), the run stops and you use a JSON file instead.</td><td>none</td><td>When the switch must still be created</td></tr>
-<tr><td>8</td><td>Name of the VM</td><td>VM01</td><td>Always</td></tr>
-<tr><td>9</td><td>Virtual processors (asked again if more than this server has)</td><td>4</td><td>When the VM does not exist yet</td></tr>
-<tr><td>10</td><td>Memory in GB (asked again if not less than this server has)</td><td>8</td><td>When the VM does not exist yet</td></tr>
-<tr><td>11</td><td>System disk of the VM in GB</td><td>127</td><td>When the VM does not exist yet</td></tr>
-<tr><td>12</td><td>Guest OS, Windows or Linux (chooses the Secure Boot template)</td><td>Windows</td><td>When the VM does not exist yet</td></tr>
-<tr><td>13</td><td>VLAN ID for the VM network card (0 = no VLAN, untagged)</td><td>the VLAN ID of the marked ports (on an existing switch: of the host's card), else 0</td><td>When the VM does not exist yet</td></tr>
-<tr><td>14</td><td>Destination version: 8.0 = Windows Server 2016, 9.0 = 2019, 10.0 = 2022, 11.0 = newer Windows 11 and Azure Local builds, 12.0 = 2025</td><td>10.0</td><td>When the VM does not exist yet</td></tr>
-<tr><td>15</td><td>The installation ISO: a file window if the server has a desktop, otherwise the full path</td><td>none</td><td>When the VM does not exist yet</td></tr>
-<tr><td>16</td><td>Restart Windows by itself after Hyper-V is installed? (y/n)</td><td>n</td><td>Before Hyper-V is installed</td></tr>
+<tr><td>1 to 4</td><td>Runs that phase (see the next chapters).</td></tr>
+<tr><td>5 Check the test VM</td><td>Prints the readiness list READY TO MOVE? of the test VM and of this host. It only reads. See the chapter on the test VM.</td></tr>
+<tr><td>6 Prepare the test VM</td><td>Takes the ISO out of the test VM and sets its boot order. See the chapter on the test VM.</td></tr>
+<tr><td>7 Settings</td><td>Shows every setting, where its value comes from, and offers to have the questions asked again.</td></tr>
+<tr><td>8 Exit</td><td>Ends the wizard.</td></tr>
 </tbody></table></div>
-<ol start="3">
-<li>Read the PLAN. Type <strong>yes</strong> (in English, in any case: YES, Yes or yes; also on a German Windows) to make the changes; anything else cancels.</li>
-<li>The answers are saved in <code>HyperV-Node.answers.json</code> next to the script. You can use that file later as a JSON file (way 2).</li>
+<p>After each thing that ran, the wizard waits for Enter and shows the first page again. The exit code of the wizard is the exit code of the last thing that ran. The only exception: when Windows must restart, the wizard ends at once (exit code 10).</p>
+<h3 id="the-note-after-each-phase">The note after each phase</h3>
+<p>The first page shows how the last run of each phase ended:</p>
+<div class="table-wrap"><table class="cols-2">
+<thead><tr><th>Text</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td>not run yet</td><td>There is no note for this phase on this server.</td></tr>
+<tr><td>done (date time)</td><td>The phase ended with exit code 0.</td></tr>
+<tr><td>not complete</td><td>Exit code 1: the phase could not go on, or is not complete.</td></tr>
+<tr><td>stopped by you</td><td>Exit code 2.</td></tr>
+<tr><td>a step failed</td><td>Exit code 3.</td></tr>
+<tr><td>waits for the restart of Windows</td><td>Exit code 10.</td></tr>
+</tbody></table></div>
+<p>This is only a note, kept in <code>HyperV-Node.phases.json</code> next to the script. It is never a proof: every phase reads the real state of the server each time it runs. A note written on another server is not used. A dry run of phase 1 or 2 in a session that cannot ask is not noted.</p>
+<h3 id="the-line-settings-from">The line "Settings from"</h3>
+<p>The first page and the dry run of phase 1 say where the settings come from:</p>
+<div class="table-wrap"><table class="cols-2">
+<thead><tr><th>Text</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td>questions</td><td>No answers are saved yet. Phase 1 asks its questions.</td></tr>
+<tr><td>saved answers (file)</td><td>The answers of an earlier run, saved in <code>HyperV-Node.answers.json</code>. Only what they do not hold is asked.</td></tr>
+<tr><td>file (name)</td><td>You started the wizard with <code>-ConfigFile</code>. No setting is asked (see the chapter on the settings file).</td></tr>
+</tbody></table></div>
+<h3 id="how-a-phase-runs">How a phase runs</h3>
+<ol>
+<li>The phase shows its title and one explanation. It reads the server and prints what it found, for example the table PORTS.</li>
+<li>Phases 1 and 2 ask what they still need to know: the questions of phase 1, the cluster in phase 2. A setting that is already known is not asked.</li>
+<li>Phases 1 and 2 show <strong>Dry run first: nothing is changed</strong>. Its lines start with:<ul><li>OK: it is so already</li><li>TODO: this will be changed</li><li>WARN: look at this; it does not stop the phase</li><li>FAIL: this stops the phase</li><li>INFO: a fact</li><li>ASK: a setting is still missing</li></ul></li>
+<li>When something is to be changed, the wizard asks: <strong>Go through the steps now?</strong> Each change is explained and asked on its own before it is made. Answer n and nothing is changed (exit code 2). Phases 3 and 4 and the two entries for the test VM have no dry run and no such question: they go straight to their steps.</li>
+<li>Each step is shown like this:</li>
 </ol>
-<h3 id="where-the-vms-go">Where the VMs go</h3>
-<p>The place you mark gets the drive letter of question 1 (V: by default). Hyper-V's default folders for VMs and virtual disks go to <code>V:\Hyper-V</code>, and the ISO is copied to <code>V:\ISO</code>.</p>
+<pre><code>  STEP 2/8  1.3  Firewall  [CHANGES THIS SERVER]
+  [████░░░░░░░░░░░░░░░░░░░░░░░░░░]  1/8 steps
+      What: adds or turns on the inbound rule(s) of this wizard, for the Domain and Private profiles:
+              HVNode-LiveMigration-TCP-6600  (TCP 6600)
+              HVNode-SMB-TCP-445  (TCP 445)
+      Why:  a move into this host connects to it on TCP 6600 (live migration) and TCP 445 (SMB, for the disks).
+      Command: New-NetFirewallRule -Direction Inbound -Protocol TCP -Action Allow (Enable-NetFirewallRule for a rule that exists)
+
+  Run this step?
+  &gt; [y/N]: </code></pre>
+<p>- The head says what the step changes: [CHANGES THIS SERVER], [CHANGES ACTIVE DIRECTORY] or [CHANGES THE TEST VM]. Other marks warn you: [ERASES A DISK], [WINDOWS MUST RESTART], [THE NETWORK DROPS FOR SOME SECONDS]. - Answer y or yes for yes, n or no for no. Enter takes the default, which is no. Anything else is answered with "Answer y or n." and the question is asked again; it is asked three times in all, and then counts as no. - A step that erases a disk asks: <strong>Type yes (in English; YES, Yes or yes) to do it</strong>. Only the word yes counts. Not y, not ja, not an empty line. - After the change the step reads the result back: a line "checked: ..." says what the server shows. If the result is not there, the step is FAIL. - A step that only reads (for example 1.9 Verify) is not asked.</p>
+<ol start="6">
+<li>The results table ends the phase, with the totals and the name of the log file.</li>
+</ol>
+<p>If you answer no to a step, the phase ends there (STOP, exit code 2) or goes on without it (SKIP). The line says "not done, by your answer. Nothing was changed by this step." In a session where nobody can answer, a declined step says "not done, nobody can answer. Nothing was changed by this step." and the phase ends with exit code 1. A step can also be left out by itself, with its reason: "&lt;id&gt; &lt;name&gt;: not done, &lt;reason&gt;. Nothing was changed by this step." Its row in the results table is SKIP and the phase goes on. A step that is an extra (the transfer test of phase 3) can fail without ending the phase: its row is FAIL, its line ends "The phase goes on without it." Any other FAIL ends the phase with exit code 3.</p>
+<p>Ctrl+C ends the wizard at any time. Every run is logged next to the script (see the chapter on the files). If you stop it while step 1.6 proves the network of the host through the new switch, the switch is removed again first and the ports get their VLAN and address back: wait for the line that says so. First the wizard prints "The switch step was stopped: it is undone now. Wait for the next line (up to a minute); do not press Ctrl+C again." Then it prints "The switch step was stopped before the host's network was proven." and says what was undone. If the stop came while the switch was being made and no switch is found within 30 seconds, that line ends with: "If a switch named '&lt;name&gt;' still appears later (Get-VMSwitch), remove it from the iDRAC console: Remove-VMSwitch -Name '&lt;name&gt;' -Force."</p>
+<h2 id="phase-1-set-up-this-node">Phase 1: set up this node</h2>
+<p>Choose <strong>1) Phase 1 - Set up this node</strong> on the first page. Phase 1 changes this server only. It reads the disks and the ports (the table PORTS), asks the questions below, shows the dry run, and then goes through nine steps.</p>
+<p>Phase 1 does not run on a server that is itself a node of a failover cluster: the wizard never changes a cluster node. A server counts as a node when its cluster service (ClusSvc) exists and is not disabled, also when the service is stopped (maintenance, a crash). The wizard says so and ends:</p>
+<pre><code>FAIL  This server is a node of the failover cluster AZL-OLD. The wizard never changes a cluster node: start it on the server that becomes the Hyper-V node.</code></pre>
+<p>Start the wizard on the server that becomes the Hyper-V node.</p>
+<p>When the cluster service is there but no cluster answers on the server, the line is another one:</p>
+<pre><code>FAIL  This server has the cluster service of a failover cluster node, and no cluster answers on it (the service is stopped, or the server left its cluster without being cleared). The wizard never changes a cluster node. If this server is in no cluster any more, clear its old cluster setup first (Clear-ClusterNode -Force), then start the wizard again.</code></pre>
+<p>Run <code>Clear-ClusterNode -Force</code> only when you are sure that this server belongs to no cluster any more (for example a node of the old cluster that was evicted while it was off): the command removes the cluster configuration from this server. When the services of the server cannot be read at all, the wizard says "It could not be read whether this server is a node of a failover cluster (...)" and does nothing either.</p>
+<ol>
+<li>Read the <strong>PORTS</strong> table: every physical network port with its number, the new name it gets (Port1, Port2 ... in hardware order), its present name, status, speed, VLAN ID and address. The iDRAC USB card and other USB cards are not listed and keep their names.</li>
+<li>Answer the questions (next section). Where the answers are already known, they are not asked.</li>
+<li>Read the dry run. Answer y to <strong>Go through the steps now?</strong></li>
+<li>Answer each step.</li>
+</ol>
+<p><strong>The DISKS table.</strong> Phase 1 starts with the sections SERVER and PORTS. The table DISKS appears only when the data volume does not exist yet and no place for the VMs is named (no <code>DataTarget</code>: the older way, with <code>DiskNumber</code>, or the one empty PERC disk taken by itself). It is printed under the STORAGE list, with this line first:</p>
+<pre><code>INFO  The settings name no place (DataTarget): the empty disk marked USE is taken by itself. CHOOSE: only when DiskNumber names it. SKIP: never used.</code></pre>
+<p>It lists every disk with its number, what is done with it (the column Do), its size, bus, partition style, name and the reason. In a run with the questions the place is marked in the STORAGE list, so DISKS does not appear there. The column Do says:</p>
+<div class="table-wrap"><table class="cols-2">
+<thead><tr><th>Do</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td>USE</td><td>An empty PERC virtual disk (bus RAID). It is taken by itself when it is the only one.</td></tr>
+<tr><td>CHOOSE</td><td>An empty disk on another bus. It is taken only when <code>DiskNumber</code> names it.</td></tr>
+<tr><td>SKIP</td><td>The disk is never used. The column Reason says why.</td></tr>
+</tbody></table></div>
+<h3 id="the-questions">The questions</h3>
+<p>Every question shows a short reason under it ("why"). The default is in [brackets]. Enter keeps it. Where there is no default, Enter cancels and nothing is changed. A value that is refused is asked again, three times, and then the phase ends with "No valid answer. Nothing was changed." If the questions run out of answers because the session cannot ask (PowerShell started with -NonInteractive, for example), the phase ends with exit code 1 and says: "The questions were not answered to the end: this session cannot ask. Nothing was changed. Start the wizard at the console of the server, or give the settings in a file (-ConfigFile)."</p>
+<div class="table-wrap"><table class="cols-4">
+<thead><tr><th>#</th><th>Question</th><th>Default</th><th>When it is asked, and what to answer</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>Drive letter of the data volume</td><td>V</td><td>Until a usable data volume exists. The place you mark in question 2 gets this letter, and Hyper-V keeps its VMs there. C: is never used. If the letter you give already belongs to a usable NTFS or ReFS volume, that volume is used as it is and questions 2 and 3 are not asked.</td></tr>
+<tr><td>2</td><td>Mark where the VMs go</td><td>none</td><td>Until the data volume exists. A list of the places (the STORAGE list, see the next chapter). Press a line's key, then Enter. Esc cancels. You never type the place.</td></tr>
+<tr><td>3</td><td>Label of the data volume</td><td>HyperV-Data</td><td>Only when a new volume is made (free space or a RAW disk). It is the name the volume shows in Windows.</td></tr>
+<tr><td>4</td><td>Subnet for the live-migration traffic, e.g. 10.10.50.0/24</td><td>empty: any network</td><td>Always. With a subnet, a move uses only the network cards in it. With Enter, Hyper-V takes any network that reaches the other host.</td></tr>
+<tr><td>5</td><td>Live migrations at the same time</td><td>2</td><td>Always. How many VMs this host sends or receives at once. 2 is what Windows uses by itself.</td></tr>
+<tr><td>6</td><td>Name of the virtual switch</td><td>none</td><td>Always. EXACTLY the switch name on the cluster nodes (Get-VMSwitch on a node shows it). A moved VM is connected again by that name.</td></tr>
+<tr><td>7</td><td>Mark the port(s) for the switch</td><td>none</td><td>Only while the switch does not exist yet (that includes the time before Hyper-V is installed). Mark 1 or 2 ports, by their numbers in the PORTS table. Two ports make one teamed switch (SET). The network on them drops for a few seconds.</td></tr>
+<tr><td>8</td><td>Name of the test VM</td><td>VM01</td><td>Always. One small VM is built here to try a move with. It is not one of the workloads. If a VM of this name exists already, it is kept as it is and questions 9 to 15 are not asked.</td></tr>
+<tr><td>9</td><td>Virtual processors of the test VM</td><td>4</td><td>Not more than this host has logical processors; if you give more, you are asked again.</td></tr>
+<tr><td>10</td><td>Memory of the test VM in GB</td><td>8</td><td>Fixed memory, taken from this host while the VM runs. It must be less than the memory of this host.</td></tr>
+<tr><td>11</td><td>System disk of the test VM in GB</td><td>127</td><td>A dynamic disk: on the data volume it takes only the room that is written.</td></tr>
+<tr><td>12</td><td>Guest OS of the test VM: Windows or Linux</td><td>Windows</td><td>It chooses the Secure Boot template. Nothing is installed by this answer.</td></tr>
+<tr><td>13</td><td>VLAN ID for the network card of the test VM (0 = no VLAN, untagged)</td><td>the VLAN of the marked ports, else 0</td><td>The VLAN the VM talks in. A value in brackets is the VLAN that the marked ports carried.</td></tr>
+<tr><td>14</td><td>Configuration version of the test VM</td><td>10.0</td><td>The oldest system the VM must still be able to move to. A VM moves to the same or a newer version, never to an older one. See the note below.</td></tr>
+<tr><td>15</td><td>Where is the installation ISO?</td><td>none</td><td>On a server with the desktop a file window opens. If not, or if the file is refused, type the full path, for example D:\ISO\WS2022.iso or \\server\share\WS2022.iso.</td></tr>
+<tr><td>16</td><td>Restart Windows by itself after the Hyper-V role is installed? (y/n)</td><td>n</td><td>Only while Hyper-V does not run yet. The role needs one restart. With n you restart the server yourself, and then choose phase 1 again.</td></tr>
+</tbody></table></div>
+<p>The cluster is not asked here. Phase 2 asks for it.</p>
+<p><strong>Question 14, the configuration version.</strong> The wizard accepts 8.0, 9.0, 10.0, 11.0 and 12.0. The question names 9.0 = Windows Server 2019, 10.0 = Windows Server 2022 and 12.0 = Windows Server 2025. Every version above 10.0 needs a host with Windows Server 2025. VMs of Azure Local often carry such versions (the report names 10.5, 11.0, 11.2 and 12.0). This host can make VMs only up to the version its own Windows Server runs, and a version it cannot make is refused. Phase 2 shows a WARN for every cluster node that does not run the version you chose, so you can see it there before a move.</p>
+<p>After the questions, the answers are saved in <code>HyperV-Node.answers.json</code> next to the script ("Answers saved in ..."). The next run uses them and asks only what is missing. To be asked everything again, choose <strong>7) Settings</strong> on the first page and answer y to "Have the questions asked again?" The old answers then stand in [brackets]. Nothing on the server changes by this.</p>
+<h3 id="the-steps-of-phase-1">The steps of phase 1</h3>
 <div class="table-wrap"><table class="cols-3">
-<thead><tr><th>Key in the STORAGE list</th><th>What it is</th><th>What the script does</th></tr></thead>
+<thead><tr><th>Step</th><th>What it does</th><th>Question before it</th></tr></thead>
+<tbody>
+<tr><td>1.1 Ports</td><td>Gives every physical port its short name (Port1, Port2 ...). Addresses and VLANs do not change.</td><td>Run this step?</td></tr>
+<tr><td>1.2 Storage</td><td>Makes the place you marked the data volume. See the next chapter.</td><td>Run this step? For a RAW disk: the typed yes.</td></tr>
+<tr><td>1.3 Firewall</td><td>Adds two inbound rules of its own for the Domain and Private profiles: TCP 6600 (live migration) and TCP 445 (SMB).</td><td>Run this step?</td></tr>
+<tr><td>1.4 Hyper-V role</td><td>Installs the role with its management tools. Windows must restart: the phase ends here with exit code 10. With question 16 on, the step ends: "Windows then RESTARTS by itself 15 seconds after the results table, as the setting RestartIfNeeded says." When the role was installed earlier and only the restart is left, it ends: "After the results table you are asked whether Windows restarts now: only the typed word yes restarts it."</td><td>Run this step?</td></tr>
+<tr><td>1.5 Host settings</td><td>Sets Hyper-V's default folders on the data volume (V:\Hyper-V, and V:\Hyper-V\Virtual Hard Disks for disks), turns live migration on, sets Kerberos sign-in and SMB transport, the number of live migrations at the same time, and the migration network.</td><td>Run this step?</td></tr>
+<tr><td>1.6 Switch</td><td>Makes the external virtual switch. See the next chapter.</td><td>Run this step?</td></tr>
+<tr><td>1.7 ISO</td><td>Copies the installation ISO to V:\ISO. A copy that is already there with the same size is kept. A different file of the same name there stops the step.</td><td>Run this step?</td></tr>
+<tr><td>1.8 Test VM</td><td>Builds the test VM (see below). It is not started.</td><td>Run this step?</td></tr>
+<tr><td>1.9 Verify</td><td>Reads the readiness list READY TO MOVE? of the test VM and of this host.</td><td>None: it only reads.</td></tr>
+</tbody></table></div>
+<p>Steps 1.5 to 1.9 need Hyper-V to run. While it does not, the dry run says "1.5 to 1.8 Host settings, switch, ISO and VM: after Hyper-V runs" and checks their settings, and the results table shows them as LEFT.</p>
+<p><strong>The test VM (step 1.8).</strong> It is a Generation 2 VM at the configuration version you chose, with the processors, memory and disk you gave, its disk on the data volume, Secure Boot (the template of the guest OS), the ISO in its DVD drive and its network card on the switch (with the VLAN of question 13). Processor compatibility is on, so the VM does not depend on the processor model of this host. There is no virtual TPM: its keys would have to move too. The VM is built in the folder V:\Hyper-V (its disk is V:\Hyper-V\VM01\Virtual Hard Disks\VM01.vhdx when the VM is called VM01).</p>
+<p><strong>The result of step 1.9.</strong> The readiness list can show a FAIL at this point, and that is expected: "No ISO attached" fails while the ISO is in the DVD drive. Choose "Prepare the test VM for a move" later (see the chapter on the test VM). Check 10 (sign-in) may show a WARN until phase 2 has linked the cluster.</p>
+<p>When every step is done, phase 1 says "Phase 1 is complete" and shows what comes next: start the VM and install its operating system, prepare the test VM, then phases 2, 3 and 4. The move itself is not done by this wizard.</p>
+<h2 id="phase-1-the-place-for-the-vms-the-ports-and-the-switch">Phase 1: the place for the VMs, the ports and the switch</h2>
+<h3 id="where-the-vms-go-steps-1-2-and-question-2">Where the VMs go (steps 1.2 and question 2)</h3>
+<p>While the data volume does not exist, phase 1 prints a <strong>STORAGE</strong> list. Each line is a place with a key. You mark one line. The place you mark gets the drive letter of question 1 (V: by default). Hyper-V's default folders then go to <code>V:\Hyper-V</code> and the ISO is copied to <code>V:\ISO</code>.</p>
+<div class="table-wrap"><table class="cols-3">
+<thead><tr><th>Key in the STORAGE list</th><th>What it is</th><th>What the wizard does</th></tr></thead>
 <tbody>
 <tr><td>D: (or Disk1Part3 when it has no letter)</td><td>An existing NTFS or ReFS volume</td><td>It gets the drive letter of question 1 (D: becomes V:). Nothing on it is erased.</td></tr>
-<tr><td>keep D:</td><td>The same volume, used as it is</td><td>It keeps its letter and the VMs go on it: D: becomes the data volume, <code>D:\Hyper-V</code>. Nothing on it changes. Every volume with a letter has this line.</td></tr>
-<tr><td>keep E: (listed as "in use, keeps the letter E:")</td><td>An existing volume that something uses by its letter: a share, a service, AD DS or SYSVOL, SQL Server, DHCP, WSUS, IIS, DFS Replication, the search index, a page file, the crash dump, a VM, or this script, its log and TEMP</td><td>Only the "keep" line is offered: a new letter would break those. The VMs go on it as it is.</td></tr>
+<tr><td>keep D:</td><td>The same volume, used as it is</td><td>It keeps its letter and the VMs go on it: <code>D:\Hyper-V</code>. Nothing on it changes. Every volume with a letter has this line.</td></tr>
+<tr><td>keep E: (shown as "in use, keeps the letter E:")</td><td>A volume that something uses by its letter: a share, a service, AD DS or SYSVOL, SQL Server, DHCP, WSUS, IIS, DFS Replication, the search index, a page file, the crash dump, a VM, or this wizard with its log and TEMP</td><td>Only the "keep" line is offered, because a new letter would break those. The VMs go on it as it is.</td></tr>
 <tr><td>Disk0Free</td><td>The free space on a GPT disk, also on the disk of C:</td><td>A new volume (NTFS, 64 KB clusters) is made there. The other partitions stay as they are.</td></tr>
 <tr><td>Disk2</td><td>A RAW disk: Windows reads no partitions on it</td><td>It is ERASED and becomes a GPT disk with one NTFS volume. Make sure no other system uses it.</td></tr>
 </tbody></table></div>
 <ul>
-<li><strong>Never listed:</strong><ul><li>C:, and the Windows, boot, system, EFI, reserved, recovery and hidden partitions</li><li>USB, SD, virtual, iSCSI and Fibre Channel disks (Storage Spaces disks are listed)</li><li>clustered disks, offline disks (they may belong to another host) and read-only disks</li><li>places under 100 GB</li></ul></li>
+<li><strong>Never listed:</strong><ul><li>C:, and the Windows, boot, system, EFI, reserved, recovery and hidden partitions</li><li>USB, SD, virtual, iSCSI and Fibre Channel disks (Storage Spaces disks are listed). A drive letter that is on such a disk is refused too, with the reason</li><li>clustered disks, offline disks and read-only disks</li><li>places under 100 GB</li></ul></li>
+<li><strong>Why is a disk not listed?</strong> Under the list, lines "Not listed: ..." name every disk or partition of 100 GB or more that gives no place. Each says why and what to do, for example the command that brings an offline disk online.</li>
+<li><strong>Nothing is listed?</strong> Read the "Not listed" lines. If C: fills a GPT disk, shrink C: first (Disk Management: right-click C: &gt; Shrink Volume): the freed space is then listed. On an MBR disk the free space is not used: make a second virtual disk in the PERC (iDRAC: Storage &gt; Virtual Disks).</li>
+<li><strong>A volume that changes letter:</strong> if you mark D: and the letter is V:, the dry run says that D: becomes V:. The wizard has looked for shares, service programs, AD DS, SQL Server, DHCP, WSUS, IIS, DFS Replication, the search index, page file and crash dump settings and VMs on D: (any of them makes D: "in use"). It has not looked for the data of other programs: change their paths to V:. If the ISO of question 15 is on D:, the wizard reads it from V: afterwards and keeps that path in the saved answers.</li>
+<li><strong>The safety check:</strong> the place you mark is saved with its identity (the disk's unique ID and the position of the partition), so a later run finds it even when the disk numbers change, and refuses it when it is no longer the same place. If a saved key and the saved identity name different places, the place is never guessed: the questions mark it again, and a settings file stops the run. Right before the change the wizard checks again that the place is still the one of the plan: same disk (unique ID and serial number), same partition, the same free space. If not, it stops with "Nothing was changed". Read the name of the disk, its size and its serial number in the step before you answer.</li>
+<li><strong>Little free space:</strong> if the place has less free space than the VM disk plus 20 GB, the dry run shows a WARN.</li>
 </ul>
+<h3 id="the-network-ports-step-1-1">The network ports (step 1.1)</h3>
+<p>Every physical port is renamed Port1, Port2 and so on, in hardware order. Then no name has a space and you choose ports by number.</p>
 <ul>
-<li><strong>Why is a disk not listed?</strong> Under the list, a line "Not listed: ..." names every disk or partition of 100 GB or more that gives no place, with the reason and what to do (for example an offline disk, with the command that brings it online).</li>
-<li><strong>Nothing is listed?</strong> Read the "Not listed" lines. If C: fills a GPT virtual disk, shrink C: first (Disk Management: right-click C: &gt; Shrink Volume): the freed space is then listed. On an MBR disk free space is not used: make a second virtual disk in the PERC (iDRAC: Storage &gt; Virtual Disks).</li>
-<li><strong>A volume that changes letter:</strong> if you mark D: and the letter is V:, the CONFIRM step warns that D: becomes V:. The script has looked for shares, service programs, AD DS, SQL Server, DHCP, WSUS, IIS, DFS Replication, the search index, page file and crash dump settings and VMs on D: (any of them makes D: "in use"), but not for the data of other programs: change their paths to V:. If the ISO of question 15 is on D:, the script reads it from V: afterwards and changes the saved answers with it.</li>
-<li><strong>The safety check:</strong> the place you mark is saved with its identity (the disk's unique ID and the partition's position), so a later run finds it even when the disk numbers change, and refuses it when it is no longer the same place. If a saved key and the saved identity name different places (for example after the answers file was edited), the place is never guessed: the questions mark it again, and a settings file stops the run. Right before the change, the script checks again that the place is the one of the plan: same disk (unique ID and serial number), same partition, the same free space. If not, it stops before the storage change (the port names of step 0 may already be changed). A key you write yourself in a settings file names the place by its number: read the PLAN and CONFIRM lines, which name the disk with its size and serial number, before you type yes.</li>
-<li><strong>Little free space:</strong> if the place has less free space than the VM disk plus 20 GB, the plan shows a WARN.</li>
+<li>A port that already has a PortN name keeps it, so the numbers stay the same in every run.</li>
+<li>The old and new names are kept in <code>HyperV-Node.port-names.json</code> next to the script. An old name still works in a settings file.</li>
+<li>A port whose new name is held by another adapter keeps its old name, and the dry run says so. To free the name: Device Manager &gt; View &gt; Show hidden devices, then uninstall the greyed-out adapter.</li>
 </ul>
-<h3 id="network-ports-and-vlans">Network ports and VLANs</h3>
+<h3 id="the-virtual-switch-step-1-6">The virtual switch (step 1.6)</h3>
+<p>The name of the switch MUST be the name of the switch on the cluster nodes. A VM that moves is connected again by that name.</p>
 <ul>
-<li><strong>Port names:</strong> every physical port is renamed Port1, Port2 ... in hardware order (step 0 of the plan), so no name has a space.<ul><li>A port that already has a PortN name keeps it, so the numbers stay the same on every run.</li><li>The old and new names are kept in <code>HyperV-Node.port-names.json</code> next to the script. An old name still works in a JSON file.</li><li>A port whose new name is held by another adapter keeps its old name, and the plan says so. To free the name: Device Manager &gt; View &gt; Show hidden devices, then uninstall the greyed-out adapter.</li></ul></li>
-<li><strong>Which ports:</strong> at most 2 ports carry the switch. Two marked ports always make one teamed switch (Switch Embedded Teaming, SET):<ul><li>Their driver VLANs may differ: the host's card gets the VLAN of the port that carries the host's address, and the driver VLAN of both ports goes to 0 (the switch carries the VLANs).</li><li>If both ports carry an address, the port with the default gateway gives its address to the host's card on the switch, and the other port's address moves to its own host card, <code>vEthernet (Port5)</code> for example, with that port's VLAN: nothing is lost.</li><li>Two ports of different card models or speeds give a warning in the plan: Microsoft supports a SET team only on identical ports (two ports of the same card are best).</li><li>Ports in an old Windows NIC team (LBFO) are refused, because a Hyper-V switch cannot use one on Windows Server 2022: remove that team first (from the iDRAC console), give its address back to one port, then run again.</li></ul></li>
-<li><strong>A VLAN on the ports:</strong> if the marked ports carry a VLAN ID in their driver (the host's own network), the script moves it when it builds the switch:<ol><li>The host's virtual card on the switch gets that VLAN ID, and the ports' driver VLAN goes to 0.</li><li>The script waits until the host's address is back and the default gateway answers.</li><li>If they do not within 120 seconds, the script undoes the switch: it removes it, gives each port its own VLAN back, and puts the saved addresses, gateway and DNS back on their ports. It stops with a sentence that says exactly what came back. Then check that the physical switch ports carry those VLANs tagged.</li></ol></li>
-<li><strong>The host's own network:</strong> the host gets a virtual card on the switch only when the marked ports carry its address (a self-assigned 169.254.x.x address does not count).<ul><li>The undo saves and restores the IPv4 settings only: put a static IPv6 setting back by hand if the port had one.</li><li>Because the switch step moves the server's own network, it is refused over RDP or PowerShell remoting: run it from the iDRAC virtual console or at the server.</li></ul></li>
-<li><strong>The VM's VLAN:</strong> question 13 gives the VM's own network card a VLAN ID. Its default is the VLAN of the port that carries the host's address (else the VLAN of the marked ports), because their driver tagged the VMs' traffic too. The destination cluster's switch must carry that VLAN; check 7 shows it.</li>
+<li><strong>Which ports:</strong> at most 2. Two marked ports always make one teamed switch (Switch Embedded Teaming, SET). Both physical switch ports must carry the same VLANs. Two ports of different card models or speeds give a warning: Microsoft supports a SET team only on identical ports.</li>
+<li><strong>A port in an old Windows NIC team (LBFO)</strong> is refused, because a Hyper-V switch cannot use one on Windows Server 2022. Remove that team first, from the iDRAC console (the message names the command, <code>Remove-NetLbfoTeam -Name '&lt;team&gt;'</code>), give its address back to one of its ports, then choose phase 1 again. The switch then makes its own team (SET) of the two ports.</li>
+<li><strong>The host's own network:</strong> the host gets a virtual card on the switch only when the marked ports carry its address (a self-assigned 169.254.x.x address does not count). If it does, the dry run says so and lists what moves: the VLAN of the host, the driver VLANs of the ports, and a second address that gets its own host card, for example <code>vEthernet (Port2)</code>.</li>
+<li><strong>The network drops for some seconds.</strong> Run the wizard from the iDRAC virtual console or at the server. When the host's own network moves to the switch, the wizard refuses to run the step over RDP or PowerShell remoting.</li>
+<li><strong>If the network does not come back:</strong> after the switch is made, the wizard waits up to 120 seconds for the host's address and the default gateway to answer. If they do not, the wizard removes the switch again, gives each port its VLAN back, and puts the saved addresses, gateway and DNS back on their ports. It stops with a sentence that says exactly what came back. Then check that the physical switch ports carry those VLANs tagged. Only the IPv4 settings are saved and restored: put a static IPv6 setting back by hand if the port had one.</li>
+<li><strong>Ctrl+C during the step:</strong> the wizard undoes the step as it does after a failed proof. It prints "The switch step was stopped: it is undone now. Wait for the next line (up to a minute); do not press Ctrl+C again." and then "The switch step was stopped before the host's network was proven." with what was undone. See the chapter on the first page.</li>
+<li><strong>A switch of this name already exists:</strong> if it is an External switch, it is kept. If it exists but is not External, phase 1 stops with a FAIL. If an earlier run left the move of a VLAN half done, step 1.6 finishes it.</li>
+<li><strong>The VM's VLAN:</strong> question 13 gives the test VM's own network card a VLAN ID. Its default is the VLAN of the port that carries the host's address, else the VLAN of the marked ports, because their driver tagged the traffic of the VMs too. The switch on the cluster nodes must carry that VLAN. The readiness list (check 7) shows the switch name and the VLAN.</li>
 </ul>
-<h2 id="step-3-way-2-fill-in-a-json-file">Step 3, way 2: fill in a JSON file</h2>
+<h2 id="the-settings-as-a-json-file-way-2">The settings as a JSON file (way 2)</h2>
+<p>The settings come from one of two places.</p>
+<div class="table-wrap"><table class="cols-2">
+<thead><tr><th>Way</th><th>What happens</th></tr></thead>
+<tbody>
+<tr><td>1 Questions</td><td>Phase 1 asks what it needs, with the reason under each question and the default in [brackets]. Phase 2 asks for the cluster. The answers are saved in <code>HyperV-Node.answers.json</code> next to the script and used again in the next run.</td></tr>
+<tr><td>2 A JSON file</td><td>You start the wizard with <code>-ConfigFile &lt;file&gt;</code>. No setting is asked. Every change is still asked. A required setting that is missing stops the phase.</td></tr>
+</tbody></table></div>
+<p>A value that you give on the command line wins over both. The wizard never writes a settings file of way 2. It only reads it.</p>
+<p>Use way 2 when you want the same settings in every run and no questions.</p>
 <ol>
-<li>Run the dry run first (Step 2) and note the key of the place for the VMs in the STORAGE list, e.g. <code>D:</code> or <code>Disk0Free</code>.</li>
 <li>Copy <code>HyperV-Node.example.json</code> to <code>HyperV-Node.json</code>.</li>
-<li>Fill in the values:<ul><li>Every backslash in a path is written twice. An empty value takes the default.</li><li><code>DataTarget</code> is the key from the STORAGE list. Left empty, the script takes the one empty PERC virtual disk by itself, or the disk given by <code>DiskNumber</code>. For a "keep" line (a volume used as it is), leave <code>DataTarget</code> empty and set <code>DriveLetter</code> to its letter instead. The saved answers also hold <code>DataTargetId</code>, the identity of the marked place: leave it out of a file you write yourself.</li><li><code>NetAdapterName</code> takes 1 or 2 port numbers from the PORTS list, e.g. <code>[1, 2]</code>.</li><li><code>VMVlanId</code> left empty takes the VLAN of the marked ports; 0 means no VLAN.</li><li>Save the file as UTF-8 (Notepad: Save as &gt; Encoding UTF-8).</li></ul></li>
+<li>Find out the port numbers and the key of the place for the VMs. Start phase 1 at the console: it prints the PORTS table before its questions. Answer question 1 with Enter, read the STORAGE list that question 2 shows, then press Esc. The wizard says "Cancelled. Nothing was changed." Note the numbers of the ports and the key of the place, for example <code>D:</code> or <code>Disk0Free</code>.</li>
+<li>Fill in the values:<ul><li>Every backslash in a path is written twice. An empty value takes the default. Keys that start with an underscore are notes.</li><li><code>DataTarget</code> is the key from the STORAGE list. Left empty, the wizard takes the one empty PERC virtual disk by itself, or the disk given by <code>DiskNumber</code>. For a "keep" line (a volume used as it is), leave <code>DataTarget</code> empty and set <code>DriveLetter</code> to its letter instead. The saved answers also hold <code>DiskUniqueId</code> and <code>DataTargetId</code>, the identity of the marked place: leave them out of a file you write yourself.</li><li><code>DiskNumber</code> is -1 when no disk number is given.</li><li><code>NetAdapterName</code> takes 1 or 2 port numbers from the PORTS list, for example <code>[1, 2]</code>. The names <code>["Port1", "Port2"]</code> work too.</li><li><code>VMVlanId</code> left empty takes the VLAN of the marked ports. 0 means no VLAN.</li><li><code>ClusterName</code> is the cluster to link this host with (phase 2). Left empty, nothing is linked: phase 2 has nothing to do, and phase 3 scans this host only.</li><li>Save the file as UTF-8 (Notepad: Save as &gt; Encoding UTF-8).</li></ul></li>
 </ol>
 <pre><code>{
   "DataTarget": "D:",
@@ -207,25 +370,46 @@ h2{break-after:avoid}tr{break-inside:avoid}}
   "VMVlanId": "",
   "TargetVersion": "10.0",
   "IsoPath": "C:\\ISO\\WS2022.iso",
-  "RestartIfNeeded": false
+  "RestartIfNeeded": false,
+  "ClusterName": "AZL-OLD"
 }</code></pre>
 <ol start="4">
-<li>Run the script with the file:</li>
+<li>Start the wizard with the file. The first page then says "Settings from: file ...":</li>
 </ol>
-<pre><code>.\Setup-HyperVNode.ps1 -Apply -ConfigFile .\HyperV-Node.json</code></pre>
+<pre><code>.\Setup-HyperVNode.ps1 -ConfigFile .\HyperV-Node.json</code></pre>
 <ol start="5">
-<li>A value given on the command line wins over the file.</li>
-<li>If IsoPath is on the volume that gets the new letter, change IsoPath in your file to the new letter before the run after the restart (the PLAN warns about it). The same for the settings file itself.</li>
-<li>SwitchName, NetAdapterName (port numbers) and IsoPath have no default. If one of them is missing, or no place for the VMs is chosen, the script stops before it changes anything, also before Hyper-V is installed.</li>
+<li>Use the same command again after the restart of Windows. The wizard reads the file again each time.</li>
+<li><code>SwitchName</code>, <code>NetAdapterName</code> and <code>IsoPath</code> have no default. If one of them is missing, or no place for the VMs is chosen, phase 1 stops before it changes anything, also before Hyper-V is installed. It says "Missing setting(s)".</li>
+<li>If <code>IsoPath</code> is on the volume that gets a new letter, change <code>IsoPath</code> in your file to the new letter before the run after the restart (the dry run warns about it). The same holds for the settings file itself when it is on that volume.</li>
+<li>A setting that is wrong stops the run at once, with the name of the setting and the reason. A key that the wizard does not know is refused ("unknown setting").</li>
+<li>To see every setting and where its value comes from, choose <strong>7) Settings</strong> on the first page. For a settings file, the wizard says that the settings come from a file: change them there.</li>
 </ol>
-<h2 id="step-4-restart-and-run-again">Step 4: restart and run again</h2>
+<p>These options belong to the command line. <code>-DataTarget</code> and <code>-DiskNumber</code> are also keys of the settings file. <code>-MinDiskTB</code> is not: it is command line only.</p>
+<div class="table-wrap"><table class="cols-2">
+<thead><tr><th>Parameter</th><th>What it does</th></tr></thead>
+<tbody>
+<tr><td><code>-DataTarget D:</code></td><td>The place for the VMs, by its key in the STORAGE list (D:, Disk0Free, Disk2, Disk1Part3).</td></tr>
+<tr><td><code>-DiskNumber 3</code></td><td>Older way to name an empty disk for the data volume. <code>DataTarget</code> Disk3 does the same.</td></tr>
+<tr><td><code>-MinDiskTB 5</code></td><td>The smallest empty PERC disk (in TB) that the wizard takes by itself when <code>DataTarget</code> is empty. A safety limit, never asked, command line only.</td></tr>
+</tbody></table></div>
+<p>Every setting of the questions can also be given on the command line, with the name used in the JSON file (for example <code>-SwitchName</code>, <code>-VMName</code>, <code>-IsoPath</code>, <code>-ClusterName</code>). A setting given there is not asked. A value on the command line is checked by the same table as a value in a settings file, so both take the same forms: <code>-DataTarget D</code> is taken as D: and <code>-DriveLetter V:</code> as V. A value that is refused ends the run with "FAIL  The command line: &lt;Setting&gt;: &lt;why&gt;. Nothing was changed." (exit code 1). Only <code>-Phase</code> (1 to 4) and <code>-MinDiskTB</code> (1 to 1000) have limits of their own.</p>
+<h2 id="the-restart-and-phase-1-again">The restart, and phase 1 again</h2>
 <ol>
-<li>After the Hyper-V role is installed, the script ends with exit code 10. If you answered y to question 16, it restarts Windows by itself (the CONFIRM step says so before you type yes).</li>
+<li>Step 1.4 installs the Hyper-V role. Windows must then restart. The phase ends with the results table, steps 1.5 to 1.9 shown as LEFT, and the message "Windows must restart for Hyper-V". The exit code is 10.</li>
+<li>If you answered y to question 16 (RestartIfNeeded), the wizard restarts Windows by itself 15 seconds after the results table. Ctrl+C stops it. This holds for the run that installed the role: your yes to step 1.4 covered that restart, and the step said so. When the role was installed earlier and only the restart is left, the wizard asks for the typed word yes before it restarts Windows.</li>
 <li>Restart Windows.</li>
-<li>Run the same command again.</li>
-<li>The script offers to use the saved answers from <code>HyperV-Node.answers.json</code>. With way 2 the same command uses your settings file again.</li>
+<li>Start the wizard again:</li>
 </ol>
-<h2 id="step-5-install-the-os-in-the-vm">Step 5: install the OS in the VM</h2>
+<pre><code>.\Setup-HyperVNode.ps1</code></pre>
+<p>With way 2, start it with the same <code>-ConfigFile</code> as before.</p>
+<ol start="5">
+<li>The first page now says for phase 1: "waits for the restart of Windows". Choose 1. The saved answers are used, so only what is missing is asked. Phase 1 reads the server again. Steps 1.1 to 1.4 show as DONE, and it goes on with step 1.5.</li>
+<li>Go through steps 1.5 to 1.9. When Hyper-V runs without a restart (only its PowerShell commands were missing), phase 1 goes on with steps 1.5 to 1.9 by itself, in the same run.</li>
+<li>When Windows has not restarted yet, the dry run shows "1.4 Hyper-V: installed, Windows must restart". If it stays like this after the restart, check that virtualization is on in the BIOS.</li>
+</ol>
+<p>At the end phase 1 says "Phase 1 is complete: this server is a Hyper-V node, and the test VM VM01 is built."</p>
+<h2 id="install-the-operating-system-in-the-test-vm">Install the operating system in the test VM</h2>
+<p>The wizard does not install the operating system in the VM. You do it.</p>
 <ol>
 <li>Start the VM:</li>
 </ol>
@@ -236,112 +420,474 @@ h2{break-after:avoid}tr{break-inside:avoid}}
 <pre><code>vmconnect.exe localhost VM01</code></pre>
 <ol start="3">
 <li>Install the operating system from the ISO.</li>
+<li>Shut the VM down if you want its boot order set as well: step M.2 of the next chapter is offered only while the VM is off.</li>
 </ol>
-<h2 id="step-6-prepare-the-move">Step 6: prepare the move</h2>
-<p>If you used a settings file (way 2), add <code>-ConfigFile .\HyperV-Node.json</code> to both commands below: they then use your file, not saved answers.</p>
-<ol>
-<li>Remove the ISO from the VM. If the VM is shut down, its disk also becomes the first boot device (while it runs, the empty DVD drive is simply skipped). The script shows what it will change and asks you to type yes:</li>
-</ol>
-<pre><code>.\Setup-HyperVNode.ps1 -PrepareMove -Apply</code></pre>
-<ol start="2">
-<li>Run the 12 readiness checks:</li>
-</ol>
-<pre><code>.\Setup-HyperVNode.ps1 -CheckReady</code></pre>
-<ol start="3">
-<li>Read the results. Each of the 12 checks shows one of three results:</li>
-</ol>
+<p>The same two commands are printed at the end of phase 1, with the name of your VM.</p>
+<h2 id="check-and-prepare-the-test-vm">Check and prepare the test VM</h2>
+<p>Two entries of the first page are for the test VM. Both need Hyper-V to run ("Hyper-V is not running on this host: phase 1 first."). Neither shows a dry run.</p>
+<p>Entry 6 needs the VM to exist. Without it, it says "There is no VM named VM01: phase 1 builds it." and ends with exit code 1. Entry 5 runs without the VM too: the lines about the VM then show FAIL ("no VM named VM01 on this host").</p>
+<h3 id="prepare-the-test-vm-for-a-move-entry-6">Prepare the test VM for a move (entry 6)</h3>
+<p>Choose this after the operating system is installed. It changes the test VM only. Like phase 1, it does not run on a server that is itself a node of a failover cluster (it stops with the FAIL line of the chapter on phase 1). It has three steps:</p>
+<div class="table-wrap"><table class="cols-3">
+<thead><tr><th>Step</th><th>What it does</th><th>Why</th></tr></thead>
+<tbody>
+<tr><td>M.1 ISO out of the VM</td><td>Takes the ISO out of the DVD drive. The drive stays and the file stays on the data volume.</td><td>A VM with an ISO attached cannot move: Hyper-V stops the move with error 0xC03A0014.</td></tr>
+<tr><td>M.2 Boot from the disk</td><td>Makes the disk of the VM its first boot device. Only when the VM is off and does not start from its disk already. After Windows is installed, the VM starts from its disk (the Windows Boot Manager on the disk comes first in its boot order), so the step is not asked and shows as DONE. Where the boot order cannot be read, the step is still offered. When the VM is running, its boot order stays (an empty DVD drive is skipped at start-up): the wizard says so.</td><td>The VM then starts from its installed system at once.</td></tr>
+<tr><td>M.3 Verify</td><td>Reads the readiness list READY TO MOVE?</td><td>It says what still stops a move, if anything.</td></tr>
+</tbody></table></div>
+<p>Each of M.1 and M.2 asks yes or no and reads the result back. After M.2 the wizard may say that the boot order was set but could not be read back here. That is not a failure.</p>
+<p>The result is 0 when no FAIL is left in the readiness list, and 1 when one is left.</p>
+<h3 id="check-the-test-vm-entry-5">Check the test VM (entry 5)</h3>
+<p>This prints the readiness list for the test VM and for this host. It only reads. Each line has one of three results:</p>
 <div class="table-wrap"><table class="cols-2">
 <thead><tr><th>Result</th><th>Meaning</th></tr></thead>
 <tbody>
 <tr><td>PASS</td><td>The check is met.</td></tr>
-<tr><td>WARN</td><td>Not ideal, but it does not block the move. The WARN on check 10 (constrained delegation not set yet) is expected for now.</td></tr>
+<tr><td>WARN</td><td>Not ideal, but it does not block the move. Before phase 2, a WARN on check 10 (the constrained delegation is not set yet) is expected.</td></tr>
 <tr><td>FAIL</td><td>It blocks the move. The line says what to do.</td></tr>
 </tbody></table></div>
 <p>The 12 checks:</p>
 <ol>
-<li>configuration version</li>
-<li>processor compatibility</li>
-<li>all files on the data volume</li>
-<li>no ISO attached</li>
-<li>no checkpoints</li>
-<li>no pass-through devices</li>
-<li>switch name</li>
-<li>live migration on</li>
-<li>transport SMB</li>
-<li>sign-in</li>
-<li>migration network</li>
-<li>firewall</li>
+<li>Configuration version</li>
+<li>Processor compatibility</li>
+<li>All files on the data volume</li>
+<li>No ISO attached</li>
+<li>No checkpoints</li>
+<li>No pass-through devices</li>
+<li>Switch name</li>
+<li>Live migration on</li>
+<li>Transport SMB</li>
+<li>Sign-in (Kerberos and constrained delegation)</li>
+<li>Migration network</li>
+<li>Firewall</li>
 </ol>
-<h2 id="optional-parameters">Optional parameters</h2>
+<p>After the last line the wizard says "No FAIL" or "n FAIL, n WARN: fix the FAIL lines before the move". The exit code is 0 without a FAIL, else 1.</p>
+<p>When the settings name a cluster (phase 2), there is one more line for every node: the node is up, answers on TCP 6600 and 445, the delegation is set both ways, live migration is on with Kerberos, and the switch and the configuration version exist there. Check 10 then says whether the delegation from this host reaches every node. If the account you are signed in with can never be acted for (see the chapter on phase 2), check 10 shows a WARN.</p>
+<p>The readiness list is also printed by step 1.9 of phase 1 and by step M.3. The same list can be printed without the first page, with <code>-CheckReady</code> (see the chapter on a run without the first page).</p>
+<h2 id="phase-2-link-with-the-cluster">Phase 2: link with the cluster</h2>
+<p>Choose <strong>2) Phase 2 - Link with the cluster</strong>. Phase 2 lets this node and the Azure Local cluster move VMs to each other (shared-nothing live migration), in both directions. It changes <strong>Active Directory</strong>: the computer accounts of this host and of every node get constrained delegation. On this host it only refreshes the Kerberos tickets (step 2.5, marked [CHANGES THIS SERVER]). No cluster node is changed.</p>
+<p>This kind of delegation works only inside one Active Directory domain. Phase 2 reads the domain of the cluster's computers. It stops, before it looks up or writes any account, when that is another domain than that of this server. It stops the same way when the domain cannot be read:</p>
+<pre><code>FAIL  The link with AZL-OLD: the Active Directory domain of the cluster AZL-OLD could not be read (its computers did not say which domain they are in). The link is made only when it is the domain of this host (corp.example): nothing was looked up or written. Choose phase 2 again; when it stays so, check that your account may read WMI on the cluster nodes</code></pre>
+<p>Phase 2 needs Hyper-V to run on this server (phase 1 first), a server that is in a domain, and a domain account to sign in with (see "What you need before you start").</p>
+<h3 id="the-question-which-cluster">The question: which cluster</h3>
+<p>If the settings do not name the cluster, phase 2 asks:</p>
+<pre><code>  Azure Local cluster to link this host with: its name, or the name of one of its nodes (Enter = none)
+  The name as Failover Cluster Manager shows it. The cluster is asked for its nodes; this answer changes nothing.
+  &gt;: </code></pre>
+<p>The wizard asks the cluster for its nodes (by name, through Windows Remote Management) and prints them: "Cluster AZL-OLD (azl-old.corp.example): 3 node(s): AZL-N1 (Up), AZL-N2 (Up), AZL-N3 (Up)". A name that does not answer is asked again, three times. If the name was given in a settings file or on the command line, a wrong name ends the phase. The name that worked is saved in the answers, and phase 3 scans that cluster. An empty answer means no link: phase 2 says "No cluster is named: there is nothing to link. Phase 2 is not done." and ends with exit code 2. Where nobody could be asked (a settings file or the command line names none, or the session cannot ask), phase 2 says "No cluster is named: there is nothing to link. Give ClusterName in the settings file or on the command line, or start the wizard at the console to be asked." as a FAIL and ends with exit code 1.</p>
+<p>If the name is not found, give the network name of the cluster (the one Failover Cluster Manager shows, not its name in Azure) or one of its nodes. The wizard lists the Azure Local machines that Active Directory knows.</p>
+<h3 id="what-phase-2-shows-first">What phase 2 shows first</h3>
+<p>A CLUSTER table with one line for each node: its state, whether TCP 6600 and 445 answer from this server, its live-migration sign-in, and whether the delegation is set in each direction ("set" or "to set"). Then the dry run:</p>
+<pre><code>  OK    2.1 Find: AZL-OLD (azl-old.corp.example) answers; 3 node(s) mapped: AZL-N1, AZL-N2, AZL-N3
+  OK    2.2 Nodes: every node is up and ready on its side
+  TODO  2.3 Account HV-NODE-01: gets constrained delegation to AZL-N1, AZL-N2, AZL-N3 (cifs and Microsoft Virtual System Migration Service), with 'any authentication protocol'
+  TODO  2.4a Account AZL-N1: gets constrained delegation to HV-NODE-01 (cifs and Microsoft Virtual System Migration Service), with 'any authentication protocol'
+  TODO  2.4b Account AZL-N2: ...
+  TODO  2.5 Tickets: this host's Kerberos tickets are refreshed, so the setting in Active Directory is used at once
+  INFO  2.6 Verify: every account is read back from Active Directory, and every node is checked</code></pre>
+<p>The line "2.2 Nodes" is printed once for each finding of a node, with the level of the finding: WARN, or FAIL for the one finding that stops a move with that node:</p>
+<pre><code>  FAIL  2.2 Nodes: live migration is off on AZL-N2: it does not send its VMs until the cluster's administrator turns it on</code></pre>
+<p>The link can be made all the same, and the phase goes on. Step 2.6 and the readiness list show the same finding as FAIL ("live migration is off there"): the dry run, step 2.6 and the readiness list use one list of findings.</p>
+<h3 id="the-steps">The steps</h3>
 <div class="table-wrap"><table class="cols-2">
-<thead><tr><th>Parameter</th><th>What it does</th></tr></thead>
+<thead><tr><th>Step</th><th>What it does</th></tr></thead>
 <tbody>
-<tr><td>-DataTarget D:</td><td>The place for the VMs, by its key in the STORAGE list (D:, Disk0Free, Disk2, Disk1Part3).</td></tr>
-<tr><td>-DestinationHost node01.domain.local</td><td>With -CheckReady: also tests that this destination node answers on TCP 6600 and 445, and checks the delegation for that node.</td></tr>
-<tr><td>-MinDiskTB 5</td><td>Smallest empty PERC disk (in TB) that way 2 takes by itself when DataTarget is empty. A safety limit, never asked.</td></tr>
-<tr><td>-DiskNumber 3</td><td>Uses this empty disk for the data volume (see the DISKS table).</td></tr>
+<tr><td>2.1 Find the cluster</td><td>Finds the cluster and its nodes (done before the dry run).</td></tr>
+<tr><td>2.2 Check the nodes</td><td>Reads the state of each node, TCP 6600 and 445, and its live-migration settings (done before the dry run).</td></tr>
+<tr><td>2.3 Account of this host</td><td>Writes the delegation on the computer account of this server.</td></tr>
+<tr><td>2.4 One step for each node</td><td>Writes the delegation on the computer account of one node: 2.4 for one node, 2.4a, 2.4b, 2.4c ... for several.</td></tr>
+<tr><td>2.5 Tickets</td><td>Throws away the Kerberos tickets of this server's system account (<code>klist.exe -li 0x3e7 purge</code>). They come back by themselves. Hyper-V then asks for new ones, so the new setting is used at once.</td></tr>
+<tr><td>2.6 Verify</td><td>Reads every account back and checks every node again.</td></tr>
 </tbody></table></div>
-<h2 id="later-the-move">Later: the move</h2>
+<p>An account that is already right is not changed: its step shows as DONE. Step 2.5 is done after a change, and also when phase 2 has never ended as done on this server, for example when a domain administrator made the changes (see below). When nothing is left to change and phase 2 has been done before, the wizard goes straight to step 2.6.</p>
+<h3 id="what-is-written-in-active-directory-one-account-for-each-step">What is written in Active Directory: one account for each step</h3>
+<p>Each account step is explained and asked on its own:</p>
+<ul>
+<li>It adds names to the list "may delegate to" (the attribute msDS-AllowedToDelegateTo) of one computer account. The names are the file service (cifs) and the Microsoft Virtual System Migration Service, each by short name and by full name: four names for each computer. The step lists the names (at most twelve; all are in the log).</li>
+<li>On this host's account (2.3) the names are those of every cluster node. On the account of each node (2.4) the names are those of this host. So the delegation works both ways.</li>
+<li>It sets "use any authentication protocol" on the account, which live migration needs on Windows Server 2016 and later.</li>
+<li>Nothing is removed from the account, and nothing else on the account changes.</li>
+<li>It is written on one domain controller, as the account you are signed in with, through ADSI. No extra module is needed. The step names the domain controller.</li>
+<li>The Why lines say what this allows: the system account of that computer may act for any domain user that is not marked sensitive, towards these two services on the other computer, and towards nothing else.</li>
+<li>The question is "Make this change on HV-NODE-01 in Active Directory?" (y/N). If you answer n, the step is SKIP and phase 2 ends as "not complete".</li>
+<li>After the write, the account is read back from the same domain controller: "read back from dc01.corp.example: 12 of 12 name(s) present, "any authentication protocol" set".</li>
+</ul>
+<p>When Active Directory copies the change to its other domain controllers, a move can fail with a sign-in error until it has arrived (it takes minutes). Step 2.6 says whether another domain controller has the change. If it has not got it yet, wait, and refresh the tickets of this host again if a move still fails.</p>
+<p><strong>A record of what was written.</strong> After each account the wizard adds an entry to <code>HyperV-Node.delegation-record.json</code> next to the script: the account, the names it added, whether it switched "any authentication protocol" on, the time, the account you were signed in with and the domain controller. The undo of phase 2 uses this file (see the chapter on undo). Do not delete it. If the wizard cannot save the record, it shows a WARN with the path. Then write down from the log which accounts were changed.</p>
+<p><strong>An account that was "Kerberos only".</strong> When an account is already trusted for other services with "Kerberos only", switching on "any authentication protocol" holds for those services too. The dry run says so ("changes from 'Kerberos only' to 'any authentication protocol' (also for the n service(s) it is trusted for today)") and the step repeats it. The record keeps that the wizard switched it on, so that the undo can switch it off exactly.</p>
+<p><strong>Notes on accounts that are trusted more widely than a move needs.</strong> The dry run shows a WARN when the computer account of this host or of a node is a domain controller (its account is trusted for any delegation by design; a Hyper-V host on a domain controller is not recommended), or is already trusted for delegation to any service (unconstrained). The wizard leaves that as it is. A move does not need it: review it.</p>
+<p><strong>An account in Protected Users.</strong> Look at the account you sign in with. If it is marked "sensitive and cannot be delegated", or is a member of the group Protected Users, Active Directory never lets a server act for it. Such an account can make this link. But a move that it starts from a third computer fails to sign in. Phase 2 shows a WARN about it, and so does check 10 of the readiness list. Start moves while you are signed in on the source server, or with another account.</p>
+<h3 id="when-active-directory-refuses">When Active Directory refuses</h3>
+<p>If your account may not change the computer account, Active Directory refuses. The step is FAIL, the phase ends with exit code 3, and the message says:</p>
+<ul>
+<li>the reason Active Directory gave, and that Domain Admins may set delegation</li>
+<li>that a "referral" means that the domain controller that answered holds no writable copy of the account, if the reason says so</li>
+<li>where the commands for a domain administrator are saved</li>
+</ul>
+<p>The wizard saves them in <code>HyperV-Node.delegation-commands.txt</code> next to the script. The file holds only the changes that are still open. Every account that was written before the refusal is not in it. It looks like this:</p>
+<pre><code># Constrained delegation for Hyper-V live migration between HV-NODE-01 and the cluster AZL-OLD, both ways.
+# Run in PowerShell with the ActiveDirectory module (a domain controller has it), as a member of Domain Admins.
+
+Set-ADComputer -Identity 'HV-NODE-01$' -Add @{ 'msDS-AllowedToDelegateTo' = 'cifs/AZL-N1', 'cifs/azl-n1.corp.example', ... }
+Set-ADAccountControl -Identity 'HV-NODE-01$' -TrustedToAuthForDelegation $true
+...
+# Then, on HV-NODE-01: start Setup-HyperVNode.ps1 and choose phase 2 again.</code></pre>
 <ol>
-<li>Constrained delegation on this host and on the destination is not done by the script. Set it later.</li>
-<li>From this host, move the VM:</li>
+<li>Give the file to a domain administrator. They run the commands in a PowerShell window that has the ActiveDirectory module.</li>
+<li>On this server start the wizard and choose phase 2 again.</li>
+<li>Phase 2 reads every account. It sees that the delegation is set, refreshes the Kerberos tickets of this host (step 2.5) and checks every node.</li>
 </ol>
-<pre><code>Move-VM -Name VM01 -DestinationHost &lt;node&gt;.&lt;domain&gt; -IncludeStorage `
-        -DestinationStoragePath 'C:\ClusterStorage\&lt;volume&gt;\VM01'</code></pre>
-<ol start="3">
-<li>On the destination cluster, add the VM to the cluster:</li>
-</ol>
-<pre><code>Add-ClusterVirtualMachineRole -VMName VM01</code></pre>
+<p>Because the domain administrator made the changes, the wizard has no record of them. For the undo, keep the commands file: its lines say exactly what was added, and a <code>Set-ADAccountControl ... $true</code> line means that "any authentication protocol" was off before.</p>
+<h3 id="what-phase-2-never-does">What phase 2 never does</h3>
+<p>It changes no cluster node. What a node itself still needs is shown as a WARN, with the fix, or as a FAIL for the one finding that stops a move with that node (live migration is off):</p>
+<ul>
+<li>a node that does not answer on TCP 6600 or 445 from this host. This matters only for a move from this host back to the cluster.</li>
+<li>a node on which live migration is off (FAIL: it sends no VMs until the cluster's administrator turns it on)</li>
+<li>a node that signs in to live migration with CredSSP: a move from it works only when started while signed in on that node. For a move started from elsewhere the cluster's administrator sets Kerberos there.</li>
+<li>a node that does not run VMs of the configuration version you chose, or has no virtual switch with the name of your switch</li>
+</ul>
+<p>On Azure Local the live-migration networks belong to the cluster (Network ATC): its administrator changes them.</p>
+<p>Phase 2 also stops with a message when this server is itself a node of the cluster, when you are signed in with a local account, or when the computer account of a node is not in the domain of this server.</p>
+<h3 id="the-end-of-phase-2">The end of phase 2</h3>
+<p>Step 2.6 prints a table, one line for each account:</p>
+<pre><code>Account    May delegate to  Any protocol
+-------    ---------------  ------------
+HV-NODE-01 12 of 12 name(s) yes
+AZL-N1     4 of 4 name(s)   yes</code></pre>
+<p>It then prints a PASS, WARN or FAIL line for each node. When all is set, it says "constrained delegation is set both ways for all 3 node(s)". Then the closing lines depend on step 2.6:</p>
+<ul>
+<li>Every node is PASS: "OK  Phase 2 is complete: this host and the cluster can move VMs to each other. No cluster node was changed."</li>
+<li>A node has a WARN or a FAIL in 2.6: "OK  Phase 2 is complete: constrained delegation is set both ways. No cluster node was changed." and "WARN  Not every node is ready on its own side: AZL-N2 (the lines of step 2.6 say what). The cluster's administrator changes that; this wizard never changes a cluster node." The exit code is 0 in both cases.</li>
+</ul>
+<p>The exit codes are 0 (complete), 1 (not complete, for example an account was skipped), 2 (stopped by you) and 3 (a step failed).</p>
+<h2 id="phase-3-scan-both-sides">Phase 3: scan both sides</h2>
+<p>Choose <strong>3) Phase 3 - Scan both sides</strong>. Phase 3 reads this node and every node of the cluster that is up. It changes nothing on either side. What it finds is saved next to the script, and phase 4 makes the report from it. Hyper-V must run on this server (phase 1).</p>
+<p>If the settings name no cluster, phase 3 scans this node only. The opening line of the phase says so: "Reads this host only: no cluster is named yet (phase 2 names it)." Step 3.2 and step 3.4 are then not in the list of steps.</p>
+<h3 id="the-steps">The steps</h3>
+<p>Phase 3 shows no dry run and no "Go through the steps now?" question. Its steps that only read are not asked one by one: each shows what it does and why. The one step that writes, the transfer test, is asked on its own.</p>
+<div class="table-wrap"><table class="cols-2">
+<thead><tr><th>Step</th><th>What it reads or does</th></tr></thead>
+<tbody>
+<tr><td>3.1 This host</td><td>The processors, the memory, the data volume and the VMs of this node.</td></tr>
+<tr><td>3.2 The cluster</td><td>Every node that is up: its hardware, its VMs with their processors, memory, disks, switch, VLAN and state, and the health of the cluster's storage (virtual disks that are not healthy, and repairs or rebalancing that still run). It also reads the cluster volumes and how long a network round trip to the node takes. A node that is not up (Down, Paused or Joining) is not scanned: a WARN says so.</td></tr>
+<tr><td>3.3 The path</td><td>The link speed of both sides and this host's live-migration settings. The speed is that of the fastest connected physical port of this node and of each scanned node. The slowest of them counts. The step ends with a line such as "checked: the slowest link between the two sides: 25.0 Gbps".</td></tr>
+<tr><td>3.4 Transfer test</td><td>Optional. It writes test files and is asked on its own (below).</td></tr>
+<tr><td>3.5 Save</td><td>Prints the VMs of this node and of the cluster, and saves the scan and the VM list.</td></tr>
+</tbody></table></div>
+<h3 id="the-transfer-test">The transfer test</h3>
+<p>Step 3.4 is marked [WRITES TEST FILES]. It is asked like any step that changes something:</p>
+<pre><code>  STEP 4/5  3.4  Transfer test  [WRITES TEST FILES]
+  [██████████████████░░░░░░░░░░░░]  3/5 steps
+      What: writes a 1 GB test file to V: on this host and one to the temp folder of AZL-N1 (ADMIN$\Temp),
+            reads it back from the node and deletes both. Nothing else on the node is touched.
+      Why:  the move time in the report then rests on a measured rate, not on an assumption.
+      Command: HVNode-speedtest-&lt;8 characters&gt;.tmp written and read with [System.IO.FileStream], then Remove-Item
+
+  Measure the transfer rate?
+  &gt; [y/N]: </code></pre>
+<p>The test uses the first scanned node that answers on TCP 445. Answer y and this is exactly what the test does:</p>
+<div class="table-wrap"><table class="cols-3">
+<thead><tr><th>Where</th><th>What is written</th><th>What happens to it</th></tr></thead>
+<tbody>
+<tr><td>On this server, in the root folder of the data volume (for example <code>V:\</code>)</td><td>One file <code>HVNode-speedtest-&lt;8 characters&gt;.tmp</code>, 1 GB of random data</td><td>It is written once, to measure how fast the volume takes data. It is deleted at the end.</td></tr>
+<tr><td>On the node, through its administrative share: <code>\\&lt;node&gt;\ADMIN$\Temp</code> (the folder Temp inside the Windows folder of the node)</td><td>One file of the same kind and size</td><td>It is written from this server (the rate to the node), read back to this server (the rate from the node) and deleted at the end.</td></tr>
+</tbody></table></div>
+<ul>
+<li>Before it writes, the wizard deletes test files with this name pattern (<code>HVNode-speedtest-*.tmp</code>) that an earlier run left in those two folders. After the test it deletes its own files. If a file cannot be deleted, a WARN names it: delete it by hand.</li>
+<li>Each pass of the test stops after 30 seconds at the latest.</li>
+<li>A network figure above what the link can carry is cut to that.</li>
+</ul>
+<p>What the step says, by case:</p>
+<div class="table-wrap"><table class="cols-3">
+<thead><tr><th>Case</th><th>Console</th><th>Row in the results table</th></tr></thead>
+<tbody>
+<tr><td>You answer n</td><td>"3.4 Transfer test: not done, by your answer. Nothing was changed by this step." The phase goes on to 3.5.</td><td>SKIP</td></tr>
+<tr><td>No scanned node answers on TCP 445 from this host</td><td>"3.4 Transfer test: not done, no scanned node answers on TCP 445 from this host. Nothing was changed by this step." No question is asked.</td><td>SKIP</td></tr>
+<tr><td>The session cannot ask</td><td>"3.4 Transfer test: not done, this session cannot ask, and the test writes files only after a yes. Nothing was changed by this step." No question is asked.</td><td>SKIP</td></tr>
+<tr><td>The test does not write to this place</td><td>"3.4 Transfer test: not done, the data volume V: has less than 2048 MB free. Nothing was changed by this step." No question is asked. The other reasons of this kind: the data volume is the Windows drive, the data volume was not found, the system drive of the node has less than 10 GB free.</td><td>SKIP</td></tr>
+<tr><td>The test worked</td><td>"checked: measured with AZL-N1: 880 MB/s from the node, 905 MB/s to it; this host's data volume takes 311 MB/s"</td><td>OK</td></tr>
+<tr><td>The test does not work</td><td>"FAIL  Step 3.4 Transfer test failed: &lt;why&gt;. The phase goes on without it." The scan is still saved.</td><td>FAIL</td></tr>
+</tbody></table></div>
+<p>The test does not work, and says why, when the node cannot be written to or read from (its administrative share ADMIN$ must be open to your account, on TCP 445). After the results table the wizard then says: "WARN  The transfer rate was not measured: the move time in the report rests on the link speed, not on a measured rate." The phase goes on to step 3.5 and its exit code is not changed by the failed test.</p>
+<h3 id="what-is-saved">What is saved</h3>
+<p>Step 3.5 writes two files next to the script:</p>
+<ul>
+<li><code>HyperV-Node.scan.json</code>: everything the scan found, who scanned and when. Phase 4 reads it.</li>
+<li><code>HyperV-Node.vms.csv</code>: the VM list, for Excel. It uses the list separator of the language of this server, so that Excel opens it in columns.</li>
+</ul>
+<h3 id="the-end-of-phase-3">The end of phase 3</h3>
+<p>When both sides were read, phase 3 says "OK  Phase 3 is complete. Nothing was changed on this host or on the cluster." (exit code 0). When a part of the cluster could not be read, it says only this, and not the line above:</p>
+<pre><code>WARN  Phase 3 is not complete: a part of the cluster could not be read (see the FAIL lines above). What was read is saved. Nothing was changed on this host or on the cluster.</code></pre>
+<p>If a file of the transfer test could not be deleted, both closing lines say so in place of "Nothing was changed on this host or on the cluster.": "A file of the transfer test is still there: &lt;path&gt;. Delete it by hand. Nothing else was changed."</p>
+<p>The exit code is:</p>
+<div class="table-wrap"><table class="cols-2">
+<thead><tr><th>Code</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td>0</td><td>Both sides were read. A node that is not up is only a WARN: its VMs are missing from the scan. A transfer test that was declined, left out or failed does not change this code.</td></tr>
+<tr><td>1</td><td>Hyper-V does not run here. Or a node that is up could not be scanned while others could: the scan is saved from what was read, and the wizard says that it is not complete (see the FAIL lines).</td></tr>
+<tr><td>3</td><td>A step failed, for example this host could not be read, or the cluster could not be read at all, or no node could be scanned. The scan is not saved then.</td></tr>
+</tbody></table></div>
+<p>A phase 3 that ended with code 1 or 3 can be chosen again when the cause is fixed.</p>
+<h2 id="phase-4-the-report">Phase 4: the report</h2>
+<p>Choose <strong>4) Phase 4 - Create the report</strong>. Phase 4 makes the sizing report from the scan that phase 3 saved. It reads one file (<code>HyperV-Node.scan.json</code>) and writes one page (<code>HyperV-Node.report.html</code>). It touches no server, so it can be chosen again at any time, for example after you change what you want to tick in the report. If there is no saved scan, it stops with "there is no saved scan yet: choose phase 3 first" (exit code 1).</p>
+<p>It needs <code>REPORT-TEMPLATE.html</code> next to the script. On a server with a desktop, the wizard opens the page in the browser. The page needs no internet. A sample of a report, made with a made-up cluster, is in the folder: <a href="REPORT-SAMPLE.html">REPORT-SAMPLE.html</a>.</p>
+<h3 id="the-steps">The steps</h3>
+<p>The steps only read, so they are not asked one by one.</p>
+<div class="table-wrap"><table class="cols-2">
+<thead><tr><th>Step</th><th>What it does</th></tr></thead>
+<tbody>
+<tr><td>4.1 Sizing</td><td>Marks every VM of the cluster against this node and adds up memory, disk and processors. It says how many VMs fit comfortably and what runs out first.</td></tr>
+<tr><td>4.2 Move time</td><td>Adds up the data a move carries and divides it by the rate of the path.</td></tr>
+<tr><td>4.3 Checks</td><td>Lists what stops a VM, what needs a step first, and what is fine.</td></tr>
+<tr><td>4.4 Report page</td><td>Writes <code>HyperV-Node.report.html</code>.</td></tr>
+</tbody></table></div>
+<p>The console shows the result of 4.1 and 4.2 in a few lines. For example:</p>
+<pre><code>  INFO  This host: 64 logical processors, 512 GB memory, V: 6.37 TB (6.37 TB free)
+  OK    Memory: the VMs in the fit need 192 GB; with this host's own VMs that is 39.7 % of its 504 GB (comfortable up to 80 %)
+  OK    Disk: the VMs in the fit hold 2.73 TB on disk; the data volume would be 42.9 % full (comfortable up to 80 %)
+  OK    Processors: 32 virtual processors on 64 logical processors = 0.50 to 1 (comfortable up to 4 to 1)
+  OK    Fit: all 4 VM(s) fit comfortably on this host
+  INFO  Move: 2.91 TB to transfer for the VMs in the fit; about 0.9 hours of transfer (894 MB/s, assumed from the 25.0 Gbps link)</code></pre>
+<h3 id="what-fits-comfortably-means">What "fits comfortably" means</h3>
+<p>The wizard does not say that VMs fit when they only just fit. It uses three limits. They are the numbers in the code, and you can change each of them in the report page.</p>
+<div class="table-wrap"><table class="cols-3">
+<thead><tr><th>Resource</th><th>Comfortable means</th><th>How it is counted</th></tr></thead>
+<tbody>
+<tr><td>Memory</td><td>Up to 80 % of what this node can give</td><td>Memory the node can give = its physical memory minus 8 GB, which is kept for Windows, Hyper-V and agents. The VMs already on this node count, with the VMs that would move in.</td></tr>
+<tr><td>Disk</td><td>Up to 80 % of the data volume</td><td>The space already used on the data volume plus the space the incoming VMs hold on disk today.</td></tr>
+<tr><td>Processors</td><td>Up to 4 virtual processors for each logical processor</td><td>The virtual processors of the VMs already on this node plus those of the incoming VMs. This counts what is assigned, not what is used.</td></tr>
+</tbody></table></div>
+<p>How a VM is counted:</p>
+<ul>
+<li><strong>Memory of a VM</strong> is its start-up memory (with dynamic memory: what it holds now, when that is more), plus Hyper-V's own share for it: 32 MB for the first GB and 8 MB for each further GB.</li>
+<li><strong>The levels:</strong> PASS up to the comfortable share. WARN above it. For memory and disk, FAIL above 100 %. The disk is also WARN when the virtual disks can grow past the volume: a full volume pauses every VM on it.</li>
+<li><strong>How many fit:</strong> the wizard orders the VMs, smallest first (each is sized by the largest share it takes of the comfortable memory, processors or disk). It adds them one by one while all three limits hold. A VM that does not fit is left out and the next one is tried. The console says which resource runs out first.</li>
+<li><strong>Left out of the fit:</strong> VMs that cannot move as they are, that is a configuration version this host cannot run, a pass-through disk, an assigned device or GPU partition, a shared virtual disk (guest cluster), and a VM larger than this host. Also the platform VMs of Azure Local (the Arc resource bridge, AKS nodes), which are found by their names. If one of them is a workload of yours, tick it in the Workloads tab.</li>
+<li><strong>If this node could not be read</strong> (memory, processors or data volume), the fit is not judged, and the report says so. An unread node never reads as "everything fits".</li>
+<li><strong>Sizes</strong> are in GB as Windows and Hyper-V show them (1 GB = 1,024 MB). The STORAGE list of phase 1 shows disk sizes in decimal units, as the disk makers do, so its figures are a little higher.</li>
+</ul>
+<h3 id="how-the-move-time-is-worked-out">How the move time is worked out</h3>
+<ul>
+<li><strong>Data</strong> that a move carries, for each VM: its virtual disks as they are on disk now (with every parent of a checkpoint), plus the memory of a running VM, plus the saved state of a saved VM.</li>
+<li><strong>The rate:</strong><ul><li>After a transfer test: the slower of the rate from the node and the rate at which this node's data volume takes data, less 20 % that a real move loses.</li><li>Without a transfer test: 30 % of the link speed, taken as an assumption (1 Gbps counts as 119.209 MB per second). The report and the console say "assumed".</li></ul></li>
+<li><strong>The time</strong> is the data divided by the rate, one stream after another. The page also shows how many move windows that is, for a window of 8 hours that you can change.</li>
+</ul>
+<h3 id="the-report-page">The report page</h3>
+<p>The page has six tabs:</p>
+<div class="table-wrap"><table class="cols-2">
+<thead><tr><th>Tab</th><th>What it shows</th></tr></thead>
+<tbody>
+<tr><td>Overview</td><td>The verdict: do the chosen VMs fit comfortably. Memory, disk and processors as bars, with the comfortable level marked.</td></tr>
+<tr><td>CPU, memory, disk</td><td>The two sides side by side, this node, every cluster node, and the largest VMs.</td></tr>
+<tr><td>Workloads</td><td>Every VM of the cluster. Tick VMs on and off: every figure of the report follows. The buttons "All that can move", "The most that fit" and "None" tick many at once. The boxes "Memory and disk up to", "Virtual per logical processor" and "Memory kept for the host" change the three limits.</td></tr>
+<tr><td>Move time</td><td>The data to transfer, the rate (measured or assumed; you can type another one), the time, and how many move windows that is.</td></tr>
+<tr><td>Network path</td><td>The path of a move, with the measured rates, and node by node: ports, delegation, sign-in, link speed.</td></tr>
+<tr><td>Checks</td><td>The findings. FAIL stops something, for example a configuration version this host cannot run. WARN needs a step or a decision first, for example a virtual TPM, checkpoints, an ISO attached, or a switch name this host lacks. INFO is worth knowing. PASS was checked and is fine.</td></tr>
+</tbody></table></div>
+<p>Read the Checks tab before you plan a move. Each finding says what to do. The page also prints. Nothing in the page moves a VM.</p>
+<h2 id="a-run-without-the-first-page">A run without the first page</h2>
+<p>For a scheduled task or another script, the wizard can run one thing and end, without the first page. There are two switches for this. They cannot be used together.</p>
+<div class="table-wrap"><table class="cols-2">
+<thead><tr><th>Command</th><th>What it does</th></tr></thead>
+<tbody>
+<tr><td><code>.\Setup-HyperVNode.ps1 -Phase 3</code></td><td>Runs phase 3 (scan) and ends.</td></tr>
+<tr><td><code>.\Setup-HyperVNode.ps1 -Phase 4</code></td><td>Runs phase 4 (report) and ends.</td></tr>
+<tr><td><code>.\Setup-HyperVNode.ps1 -Phase 1</code></td><td>Runs phase 1 and ends.</td></tr>
+<tr><td><code>.\Setup-HyperVNode.ps1 -Phase 2</code></td><td>Runs phase 2 and ends.</td></tr>
+<tr><td><code>.\Setup-HyperVNode.ps1 -CheckReady</code></td><td>Prints the readiness list of the test VM and of this host. It changes nothing.</td></tr>
+</tbody></table></div>
+<p><code>-Phase</code> takes a number from 1 to 4.</p>
+<h3 id="phases-3-and-4">Phases 3 and 4</h3>
+<p>They have no dry run and ask nothing, except the transfer test of phase 3, so they run unattended. Phase 3 does not do the transfer test in a session that cannot ask: it never confirms anything by itself. Step 3.4 says "3.4 Transfer test: not done, this session cannot ask, and the test writes files only after a yes. Nothing was changed by this step." and its row is SKIP. The move time in the report then rests on an assumption. Phase 4 needs the saved scan of phase 3. Both phases note their result for the first page.</p>
+<p>At a console, <code>-Phase 3</code> asks "Measure the transfer rate?" in step 3.4, as it does from the first page.</p>
+<h3 id="phases-1-and-2">Phases 1 and 2</h3>
+<p>In a session that cannot ask (a scheduled task, for example), they show their dry run only and change nothing. The wizard says: "DRY RUN: nothing was changed. This session cannot ask: to make the changes, start Setup-HyperVNode.ps1 at the console of the server and choose phase 1." Changes are made at the console, where each one is asked. The exit code of phase 1 is 0, or 1 when something stops the phase (a FAIL line, or a missing setting). Phase 2 needs the cluster name in the settings, because it cannot ask for it. Without a name it says "No cluster is named: there is nothing to link. Give ClusterName in the settings file or on the command line, or start the wizard at the console to be asked." and ends with exit code 1.</p>
+<p>No question is put in such a session, so a scheduled task never waits for an answer. If a session stops being able to ask while the questions of phase 1 run, phase 1 ends with exit code 1 and says "The questions were not answered to the end: this session cannot ask. Nothing was changed. Start the wizard at the console of the server, or give the settings in a file (-ConfigFile)." A step that is declined because nobody can answer says "not done, nobody can answer. Nothing was changed by this step." and the phase ends with exit code 1.</p>
+<p>At a console, <code>-Phase 1</code> or <code>-Phase 2</code> works as the same choice on the first page, and then the wizard ends. If you start the wizard without a switch in a session that cannot ask, it says "This session cannot ask: the first page is left out, and phase 1 shows its dry run."</p>
+<h3 id="where-the-settings-come-from">Where the settings come from</h3>
+<p>A run without the first page takes its settings from the saved answers, or from the file named with <code>-ConfigFile</code>. A value on the command line wins over both. It is checked by the same table as a settings file, so both ways take the same values: <code>-DataTarget D</code> is taken as D: and <code>-DriveLetter V:</code> as V. A value that is refused ends the run: "FAIL  The command line: &lt;Setting&gt;: &lt;why&gt;. Nothing was changed." (exit code 1). Only <code>-Phase</code> (1 to 4) and <code>-MinDiskTB</code> (1 to 1000) have limits of their own in the launcher. Nothing can be asked, so a setting that is missing is not asked: phase 1 stops with "Missing setting(s)", and phases 3 and 4 use what the settings hold. Phase 3 scans the cluster named in <code>ClusterName</code>; without one it scans this node only.</p>
+<p>For example, a scheduled task can start the scan again each week and make a new report:</p>
+<pre><code>powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\Tools\HyperV-Node-Setup\Setup-HyperVNode.ps1 -Phase 3
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\Tools\HyperV-Node-Setup\Setup-HyperVNode.ps1 -Phase 4</code></pre>
+<p>The account of the task must be able to read the cluster, as for phase 3 at the console.</p>
+<h3 id="the-readiness-list-checkready-and-destinationhost">The readiness list: -CheckReady and -DestinationHost</h3>
+<p><code>-CheckReady</code> prints the READY TO MOVE? list and ends. The exit code is 0 without a FAIL, else 1. Hyper-V must run on this server.</p>
+<p><code>-DestinationHost &lt;name&gt;</code> goes with <code>-CheckReady</code> and adds a line "Destination answers": it tests that this node answers on TCP 6600 and 445 from this server. It also does this:</p>
+<ul>
+<li>When the settings name <strong>no cluster</strong>, check 10 (sign-in) looks at whether the constrained delegation of this server is set for that destination. Give the name of the destination, not its address: for an address, the check says that it cannot check the delegation for it.</li>
+<li>When the settings <strong>name a cluster</strong>, check 10 looks at the nodes of that cluster only. The name you give with <code>-DestinationHost</code> is then used for the port test alone, so a PASS in check 10 is not a statement about that destination.</li>
+</ul>
+<pre><code>.\Setup-HyperVNode.ps1 -CheckReady -DestinationHost node01.corp.example</code></pre>
+<h2 id="the-files-next-to-the-script">The files next to the script</h2>
+<p>The wizard writes its files in the folder of <code>Setup-HyperVNode.ps1</code>. Only the log may go to the TEMP folder (see below).</p>
+<div class="table-wrap"><table class="cols-3">
+<thead><tr><th>File</th><th>Written by</th><th>What it holds</th></tr></thead>
+<tbody>
+<tr><td><code>HyperV-Node.answers.json</code></td><td>Phase 1 (after the questions) and phase 2 (the cluster name)</td><td>The answers of way 1, with a note of when, and the computer name and Service Tag of this server. Used again in the next run. Answers saved by another server are not used. You can copy it to use it as a settings file (way 2).</td></tr>
+<tr><td><code>HyperV-Node.port-names.json</code></td><td>Step 1.1</td><td>The old and new name of each port that was renamed, with its MAC address and card. Used for the undo.</td></tr>
+<tr><td><code>HyperV-Node.phases.json</code></td><td>Every phase</td><td>The result of the last run of each phase, for the first page. A note only.</td></tr>
+<tr><td><code>HyperV-Node.delegation-record.json</code></td><td>Phase 2, one entry after each account that was written</td><td>The account, the names that were added, whether "any authentication protocol" was switched on, the time, the account that signed in and the domain controller. The exact undo of phase 2 uses it.</td></tr>
+<tr><td><code>HyperV-Node.delegation-commands.txt</code></td><td>Phase 2, only when Active Directory refuses</td><td>The commands for a domain administrator, with only the changes that are still open.</td></tr>
+<tr><td><code>HyperV-Node.scan.json</code></td><td>Phase 3, step 3.5</td><td>Everything the scan found. Phase 4 reads it.</td></tr>
+<tr><td><code>HyperV-Node.vms.csv</code></td><td>Phase 3, step 3.5</td><td>The VM list of both sides, for Excel.</td></tr>
+<tr><td><code>HyperV-Node.report.html</code></td><td>Phase 4, step 4.4</td><td>The sizing report. One page, no internet needed.</td></tr>
+<tr><td><code>HyperV-Node_&lt;time&gt;.log</code></td><td>Every run</td><td>The log of the run, from the start to the end. It is written next to the script, or to the TEMP folder when that is not writable.</td></tr>
+</tbody></table></div>
+<p>Other files:</p>
+<ul>
+<li><code>HyperV-Node.json</code> (the name is up to you) is your own settings file of way 2. The wizard only reads it.</li>
+<li>Phase 1 copies the ISO to <code>V:\ISO</code> on the data volume.</li>
+<li>The transfer test of phase 3 (step 3.4) writes test files for a short time and deletes them (see the chapter on phase 3).</li>
+</ul>
+<p>Keep <code>HyperV-Node.delegation-record.json</code> and the logs as long as the link of phase 2 exists. You need them to undo it exactly.</p>
 <h2 id="exit-codes">Exit codes</h2>
 <div class="table-wrap"><table class="cols-2">
 <thead><tr><th>Code</th><th>Meaning</th></tr></thead>
 <tbody>
-<tr><td>0</td><td>Done (setup finished, or dry run OK); with -CheckReady: no FAIL</td></tr>
-<tr><td>1</td><td>Cannot go on (see the FAIL line)</td></tr>
-<tr><td>2</td><td>Cancelled</td></tr>
-<tr><td>3</td><td>A change failed: read the FAIL line and fix its cause first, then run the same command again (finished steps are skipped)</td></tr>
-<tr><td>10</td><td>Restart, then run again</td></tr>
+<tr><td>0</td><td>Done. Phase 1 is complete, phase 2 is complete, phase 3 read both sides, phase 4 made the report. With <code>-CheckReady</code>: no FAIL. Phase 2 gives 0 also when a node has a WARN or a FAIL in step 2.6: the wizard says which nodes are not ready, and their administrator changes that. In a session that cannot ask, phases 1 and 2: the dry run is shown and there is nothing that stops it.</td></tr>
+<tr><td>1</td><td>The wizard cannot go on, or the phase is not complete. Read the FAIL line. Examples: Hyper-V does not run; a setting is missing; no saved scan; the cluster is not found; phase 2 has accounts that are still to change; phase 3 could not scan a node that is up; <code>-CheckReady</code> has a FAIL. More examples: the questions ran out of answers because the session cannot ask ("The questions were not answered to the end"); a step was declined because nobody can answer ("not done, nobody can answer"); phase 2 has no cluster name in a settings file or in a session that cannot ask; a value on the command line is refused ("The command line: ..."); phase 1 or "Prepare the test VM for a move" was started on a server that is a node of a failover cluster.</td></tr>
+<tr><td>2</td><td>Stopped by you: you answered no to "Go through the steps now?" or to a step, you pressed Esc in a list, or you left a required question empty. Nothing was changed by the step you declined.</td></tr>
+<tr><td>3</td><td>A step failed (its FAIL line says why), or the wizard itself failed (it prints "FAILED: ..."), or the folder <code>HyperVNode</code> is not next to the script. Fix the cause, then choose the phase again: the steps that are done show as DONE and are not done twice.</td></tr>
+<tr><td>10</td><td>Windows must restart for Hyper-V. Restart, start the wizard again and choose phase 1 again.</td></tr>
+</tbody></table></div>
+<p>On the first page, the exit code of the wizard is the exit code of the last thing that ran, except that code 10 ends the wizard at once.</p>
+<p>For phase 3 the codes mean:</p>
+<div class="table-wrap"><table class="cols-2">
+<thead><tr><th>Code</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td>0</td><td>Both sides were read. A node that is down is only a WARN. A transfer test that was declined, left out or failed does not change this.</td></tr>
+<tr><td>1</td><td>A node that is up could not be scanned while others could, or Hyper-V does not run here. Then only the line "Phase 3 is not complete: ..." is printed, not "Phase 3 is complete".</td></tr>
+<tr><td>3</td><td>A step failed: this host or the cluster could not be read at all.</td></tr>
 </tbody></table></div>
 <h2 id="if-something-goes-wrong">If something goes wrong</h2>
 <ul>
-<li>A FAIL line in the plan: read it and fix the cause, then run again.</li>
-<li>Exit code 3: read the FAIL line and fix its cause first, then run the same command again.</li>
-<li>The network drops when the switch is created: use the iDRAC console, not RDP on that card.</li>
-<li>The log file <code>HyperV-Node_&lt;time&gt;.log</code> is written next to the script, or to the TEMP folder when that is not writable.</li>
+<li><strong>Read the FAIL line.</strong> It says what is wrong and, most of the time, what to do. Fix the cause, then choose the same phase again. A phase reads the server every time, so it does only what is still to do. The steps that are done show as DONE.</li>
+<li><strong>A step says "the step ran, but its result is not there".</strong> The wizard read the server after the change and did not find the result. The step is FAIL and the phase ends with exit code 3. Read the text after the colon. Fix it and choose the phase again.</li>
+<li><strong>The wizard stops at the start.</strong> Not Administrator, a PowerShell module is missing, this is a client Windows, or the processor cannot run Hyper-V: the FAIL line says which. If it says that the folder <code>HyperVNode</code> is not next to the script, copy the whole folder (exit code 3).</li>
+<li><strong>"This server is a node of the failover cluster ..."</strong> Phase 1 and "Prepare the test VM for a move" never change a cluster node, also when its cluster service is stopped. Start them on the server that becomes the Hyper-V node. If the line says that no cluster answers on this server, and the server is in no cluster any more (it was evicted while it was off, for example), clear its old cluster setup with <code>Clear-ClusterNode -Force</code> and start the wizard again.</li>
+<li><strong>A settings file is refused.</strong> The message names the file and the setting. In JSON every backslash of a path is written twice. A key the wizard does not know is refused.</li>
+<li><strong>No place for the VMs.</strong> Read the "Not listed" lines of the STORAGE list. They say why each big disk gives no place and what to do. Then choose phase 1 again.</li>
+<li><strong>A different file with the ISO's name is in V:\ISO, or the VM disk exists but no VM.</strong> Phase 1 stops with a message that names the file. Rename or remove it, then choose phase 1 again. A half-made VM is removed again by the wizard, and it says what is left, if anything.</li>
+<li><strong>You pressed Ctrl+C in the switch step.</strong> Wait for the line "The switch step was stopped before the host's network was proven." It says what was undone. If it ends with "If a switch named '&lt;name&gt;' still appears later (Get-VMSwitch), remove it from the iDRAC console", do that.</li>
+<li><strong>The network drops when the switch is made.</strong> Use the iDRAC console, not RDP. If the host's network does not come back within 120 seconds, the wizard removes the switch and puts the VLANs and addresses back (see the chapter on the switch). Then check that the physical switch ports carry the VLANs tagged, and choose phase 1 again.</li>
+<li><strong>Phase 2 cannot find the cluster.</strong> Give the network name of the cluster or the name of a node, not an address and not its name in Azure. The message says if the name was not found, if your account is refused (it must be an administrator on the cluster nodes), or if Windows Remote Management (TCP 5985) does not answer.</li>
+<li><strong>Phase 2 says the Active Directory domain of the cluster could not be read.</strong> Nothing was looked up or written. Choose phase 2 again; when it stays so, check that your account may read WMI on the cluster nodes.</li>
+<li><strong>Active Directory refuses a change.</strong> See the chapter on phase 2: the commands for a domain administrator are saved in <code>HyperV-Node.delegation-commands.txt</code>.</li>
+<li><strong>A move fails with a sign-in error shortly after phase 2.</strong> Active Directory may not have copied the change to every domain controller yet (it takes minutes). Wait, then refresh the tickets of this server again: <code>klist.exe -li 0x3e7 purge</code>. Also see "An account in Protected Users" in the chapter on phase 2.</li>
+<li><strong>Phase 3 says a node could not be scanned.</strong> The VMs of that node are missing from the scan and from the report. The FAIL line says why. Fix it and choose phase 3 again, then phase 4.</li>
+<li><strong>Phase 3 says "Step 3.4 Transfer test failed".</strong> The phase went on without it, and the scan is saved. The line says why, for example that the administrative share ADMIN$ of the node must be open to your account, on TCP 445. The move time in the report rests on the link speed until you choose phase 3 again and answer y to the test. If a WARN says a test file could not be deleted, delete it by hand.</li>
+<li><strong>Phase 4 says there is no saved scan, or writes no page.</strong> Choose phase 3 first. For no page: <code>REPORT-TEMPLATE.html</code> must be next to the script.</li>
+<li><strong>The first page shows "not complete" for a phase.</strong> That is only a note of the last run. Choose the phase again: it reads the server and shows what is still to do.</li>
+<li><strong>The log.</strong> Every run writes <code>HyperV-Node_&lt;time&gt;.log</code> next to the script, or in the TEMP folder when the script folder cannot be written. It holds everything that the console showed. The last line of a run names it ("Log: ...").</li>
 </ul>
-<h2 id="undo">Undo</h2>
+<h2 id="undo-per-phase">Undo, per phase</h2>
+<p>The wizard has no undo command. This chapter says how to take each phase back by hand. Do it in this order: phase 2 first (it is the part that changes the domain), then phase 1 from the last step to the first. Phases 3 and 4 change nothing on a server.</p>
+<h3 id="prepare-the-test-vm">Prepare the test VM</h3>
+<ul>
+<li>M.1 took the ISO out of the DVD drive. To put it back: <code>Set-VMDvdDrive -VMName VM01 -Path V:\ISO\&lt;file&gt;.iso</code>. The ISO file is still on the data volume.</li>
+<li>M.2 made the disk the first boot device. Nothing needs to be undone.</li>
+</ul>
+<h3 id="phase-2-the-link-with-the-cluster-active-directory">Phase 2: the link with the cluster (Active Directory)</h3>
+<p>The undo must take back exactly what the wizard wrote, and nothing else. A name that was in the list before the wizard stays. "Any authentication protocol" goes off again only on the accounts where the wizard switched it on. The wizard keeps what it wrote in <code>HyperV-Node.delegation-record.json</code> next to the script, so use that file.</p>
+<p>A domain administrator does this, in PowerShell with the ActiveDirectory module (a domain controller has it). Start in the folder of the script, or give the full path of the record.</p>
 <ol>
-<li>Remove the VM. Its files stay on V:\Hyper-V\VM01 until you delete them:</li>
+<li>Print the undo commands from the record. This prints and changes nothing:</li>
+</ol>
+<pre><code>$record = Get-Content .\HyperV-Node.delegation-record.json -Raw | ConvertFrom-Json
+foreach ($e in @($record)) {
+    $names = (@($e.added) | ForEach-Object { "'$_'" }) -join ', '
+    if (@($e.added).Count -gt 0) {
+        "Set-ADComputer -Identity '$($e.account)`$' -Remove @{ 'msDS-AllowedToDelegateTo' = $names }"
+    }
+    if ($e.flagSet) {
+        "Set-ADAccountControl -Identity '$($e.account)`$' -TrustedToAuthForDelegation `$false"
+    }
+}</code></pre>
+<ol start="2">
+<li>Read the lines. There is one <code>Set-ADComputer</code> line for every account the wizard wrote to, with exactly the names it added. For example:</li>
+</ol>
+<pre><code>Set-ADComputer -Identity 'AZL-N1$' -Remove @{ 'msDS-AllowedToDelegateTo' = 'Microsoft Virtual System Migration Service/HV-NODE-01', 'Microsoft Virtual System Migration Service/hv-node-01.corp.example', 'cifs/HV-NODE-01', 'cifs/hv-node-01.corp.example' }
+Set-ADAccountControl -Identity 'AZL-N1$' -TrustedToAuthForDelegation $false</code></pre>
+<ol start="3">
+<li>Run the lines. The <code>Set-ADAccountControl</code> line appears only for an account where the record says <code>flagSet</code> is true: the wizard switched "any authentication protocol" on there, so it was off before. Switch it off again on that account <strong>even when the account is still trusted for other services</strong>. Those services were "Kerberos only" before the wizard (the dry run said "changes from 'Kerberos only' to 'any authentication protocol'" for such an account). After this line they are "Kerberos only" again. An account whose record says <code>flagSet</code> false had the setting before the wizard: it stays on. One caution: on the account of a cluster node the setting is shared by every host that is linked with that node. If another Hyper-V host was linked with the same cluster after this one, leave the setting on: the moves to that host need it. The record holds what each write really changed, read at the moment of the write: a name that was there already, or a setting that was on already, is not in it.</li>
+<li>Check one account:</li>
+</ol>
+<pre><code>Get-ADComputer -Identity 'AZL-N1$' -Properties msDS-AllowedToDelegateTo, TrustedToAuthForDelegation</code></pre>
+<ol start="5">
+<li>On this server, refresh the Kerberos tickets so that the change is used at once:</li>
+</ol>
+<pre><code>klist.exe -li 0x3e7 purge</code></pre>
+<p>If the record file is not there (it could not be saved, or the wizard shows a WARN about it), use the log of the run: the account steps print the names they add and "written to &lt;account&gt;", and the dry run names every account that changes from "Kerberos only". If a domain administrator made the changes from <code>HyperV-Node.delegation-commands.txt</code>, use that file: take each <code>Set-ADComputer ... -Add</code> line and run it with <code>-Remove</code>, and each <code>Set-ADAccountControl ... $true</code> line with <code>$false</code>.</p>
+<p>An account that was already right when phase 2 ran has no entry in the record and needs no undo.</p>
+<h3 id="phase-1-this-server-last-step-first">Phase 1: this server (last step first)</h3>
+<ol>
+<li><strong>The VM (1.8).</strong> Remove the VM. Its files stay in <code>V:\Hyper-V\VM01</code> until you delete them:</li>
 </ol>
 <pre><code>Stop-VM -Name VM01 -TurnOff
 Remove-VM -Name VM01 -Force</code></pre>
 <ol start="2">
-<li>Remove the virtual switch. Run this from the iDRAC virtual console: the network on its ports drops, and the host's address may go with it. First note the VLAN of the host's card, then remove the switch:</li>
+<li><strong>The ISO copy (1.7).</strong> Delete the copy in <code>V:\ISO</code>, but only if the log says "Copying the ISO ... to V:\ISO\...". An ISO that was already there (for example in D:\ISO before D: became V:) was used where it was, and is your original.</li>
+<li><strong>The switch (1.6).</strong> Run this from the iDRAC virtual console: the network on its ports drops, and the address of the host may go with it. First note the VLAN of the host's card, then remove the switch:</li>
 </ol>
 <pre><code>Get-VMNetworkAdapterVlan -ManagementOS
 Remove-VMSwitch -Name '&lt;SwitchName&gt;' -Force</code></pre>
-<ol start="3">
-<li>If the script had set a port's driver VLAN to 0, put each VLAN back on its own port: the log line "The driver VLAN is 0 now on Port6 (was 125), Port5 (was 50)" names every port and its old VLAN (both ports of a team). Use the keyword that <code>Get-NetAdapterAdvancedProperty -Name Port1</code> shows for VLAN ID (VlanID, VLanID or *VlanID), once per port:</li>
-</ol>
+<p>If the wizard had set a port's driver VLAN to 0, put each VLAN back on its own port. The log line "The driver VLAN is 0 now on Port6 (was 125), Port5 (was 50)" names every port and its old VLAN. Use the keyword that <code>Get-NetAdapterAdvancedProperty -Name Port1</code> shows for the VLAN ID (VlanID, VLanID or *VlanID), once for each port:</p>
 <pre><code>Set-NetAdapterAdvancedProperty -Name Port1 -RegistryKeyword VlanID -RegistryValue &lt;VLAN&gt;</code></pre>
+<p>Check the addresses of the host with <code>ipconfig</code>. If one is gone (a second address of a team was on its own host card), set it again on its port.</p>
 <ol start="4">
-<li>Check the host's addresses with <code>ipconfig</code>. If one is gone (a second address of a team was on its own host card), set it again on its port.</li>
-<li>Remove the two firewall rules of the script:</li>
+<li><strong>The host settings (1.5).</strong> The wizard changed Hyper-V's default folders, live migration, the sign-in method, the transport, the number of live migrations and the migration network. It does not keep the values it replaced. <code>Set-VMHost</code> shows the present values and sets them again.</li>
+<li><strong>The firewall rules (1.3):</strong></li>
 </ol>
 <pre><code>Remove-NetFirewallRule -Name HVNode-LiveMigration-TCP-6600, HVNode-SMB-TCP-445</code></pre>
 <ol start="6">
-<li>Uninstall the Hyper-V role (Windows restarts):</li>
+<li><strong>The Hyper-V role (1.4)</strong> (Windows restarts):</li>
 </ol>
 <pre><code>Uninstall-WindowsFeature -Name Hyper-V -Restart</code></pre>
 <ol start="7">
-<li>The data volume is never deleted by the script.<ul><li>If the script gave an existing volume a new letter (D: became V:), give it its old letter back in Disk Management, or run <code>Set-Partition -DriveLetter V -NewDriveLetter D</code>.</li><li>If it made a new volume in free space or on a RAW disk, delete that volume in Disk Management to free the space.</li></ul></li>
-<li>The ports keep their names Port1, Port2 ... <code>HyperV-Node.port-names.json</code> lists their old names. To give a port its old name back:</li>
+<li><strong>The data volume (1.2).</strong> The wizard never deletes a volume.<ul><li>If it gave an existing volume a new letter (D: became V:), give it its old letter back in Disk Management, or run <code>Set-Partition -DriveLetter V -NewDriveLetter D</code>.</li><li>If it made a new volume in free space or on a RAW disk, delete that volume in Disk Management to free the space. A RAW disk was erased: what was on it cannot be restored by the wizard.</li></ul></li>
+<li><strong>The port names (1.1).</strong> The ports keep their names Port1, Port2 and so on. <code>HyperV-Node.port-names.json</code> lists their old names. To give a port its old name back:</li>
 </ol>
 <pre><code>Rename-NetAdapter -Name Port1 -NewName '&lt;old name&gt;'</code></pre>
-<ol start="9">
-<li>Files left on the server, to delete by hand if you do not need them:<ul><li>the ISO copy in V:\ISO, only if the log says "Copying the ISO ... to V:\ISO\...": an ISO that was already there (for example in D:\ISO before D: became V:) was used in place and is your original</li><li>next to the script: <code>HyperV-Node.answers.json</code> (the saved answers), <code>HyperV-Node.port-names.json</code> (the port names) and the logs <code>HyperV-Node_&lt;time&gt;.log</code></li></ul><p>The host settings for live migration go away with the Hyper-V role.</p></li>
+<h3 id="phases-3-and-4">Phases 3 and 4</h3>
+<p>They change nothing on a server. If a WARN said that a transfer test file could not be deleted, delete <code>HVNode-speedtest-&lt;8 characters&gt;.tmp</code> by hand from the root of the data volume and from <code>\\&lt;node&gt;\ADMIN$\Temp</code>.</p>
+<h3 id="files-left-on-the-server">Files left on the server</h3>
+<p>Delete them by hand when you do not need them. Delete <code>HyperV-Node.delegation-record.json</code> only after the undo of phase 2 is done.</p>
+<ul>
+<li>Next to the script: <code>HyperV-Node.answers.json</code>, <code>HyperV-Node.port-names.json</code>, <code>HyperV-Node.phases.json</code>, <code>HyperV-Node.delegation-record.json</code>, <code>HyperV-Node.delegation-commands.txt</code>, <code>HyperV-Node.scan.json</code>, <code>HyperV-Node.vms.csv</code>, <code>HyperV-Node.report.html</code> and the logs <code>HyperV-Node_&lt;time&gt;.log</code>.</li>
+<li>The folders <code>V:\Hyper-V</code> and <code>V:\ISO</code> on the data volume, when you do not need them.</li>
+</ul>
+<h2 id="later-the-move">Later: the move</h2>
+<p>The wizard does not move VMs. When phase 1 to 4 are done and the report says what fits, the move is your work, with the cluster's administrator. The commands below are standard Hyper-V and cluster commands, given here for orientation. They are not run by the wizard.</p>
+<ol>
+<li>Constrained delegation is set by phase 2, both ways. Without the link, set it yourself before the move.</li>
+<li>Ask the other side whether a VM could move there, without moving it:</li>
+</ol>
+<pre><code>Compare-VM -Name &lt;vm&gt; -DestinationHost &lt;other side&gt;.&lt;domain&gt; -IncludeStorage `
+           -DestinationStoragePath '&lt;path on the other side&gt;'</code></pre>
+<ol start="3">
+<li>A VM of the cluster that is a role of the cluster leaves its role first, before it moves off the cluster. This keeps the VM on its node. Run it on the node that holds the VM:</li>
+</ol>
+<pre><code>Remove-ClusterGroup -Name &lt;vm&gt; -RemoveResources -Force</code></pre>
+<ol start="4">
+<li>Move the VM from the cluster to this node. Run it on the node that holds the VM:</li>
+</ol>
+<pre><code>Move-VM -Name &lt;vm&gt; -DestinationHost &lt;this host&gt;.&lt;domain&gt; -IncludeStorage `
+        -DestinationStoragePath 'V:\Hyper-V\&lt;vm&gt;'</code></pre>
+<ol start="5">
+<li>The other way, from this node to the cluster, for example the test VM:</li>
+</ol>
+<pre><code>Move-VM -Name VM01 -DestinationHost &lt;node&gt;.&lt;domain&gt; -IncludeStorage `
+        -DestinationStoragePath 'C:\ClusterStorage\&lt;volume&gt;\VM01'</code></pre>
+<ol start="6">
+<li>On the cluster, add the VM to the cluster again if it is to be a cluster role:</li>
+</ol>
+<pre><code>Add-ClusterVirtualMachineRole -VMName VM01</code></pre>
+<ol start="7">
+<li>A VM that Azure manages on Azure Local leaves its Azure resource behind when it is moved by hand: plan that with the cluster's owner. The platform VMs of Azure Local (the Arc resource bridge, AKS nodes) stay with the cluster.</li>
+<li>Read the Checks tab of the report again before each move window. It lists what needs a step first: a virtual TPM, checkpoints, a switch name this node lacks, a configuration version this node cannot run.</li>
+<li>After each move, check that the VM is gone from the side it left: one copy only. A copy left behind with the same network address takes the VM's traffic.</li>
 </ol>
 </main>
-<footer>Built from GUIDE.md on 4 December 2026. A local file: nothing in it is loaded from the internet.</footer>
+<footer>Built from the chapters in source/guide on 8 December 2026. A local file: nothing in it is loaded from the internet.</footer>
 </body>
 </html>

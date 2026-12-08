@@ -1,72 +1,118 @@
 # Hyper-V node setup
 
-`Setup-HyperVNode.ps1` turns a Dell server (C: plus a PERC virtual disk of about 7 TB) into a
-Hyper-V host with one Generation 2 VM that is ready for a shared-nothing live migration to a
-Windows Server 2022 (or later) cluster. Constrained delegation is left for later, by design.
+A wizard for Windows PowerShell 5.1 that turns a Dell server into a Hyper-V node with one test VM,
+links it with an Azure Local cluster, scans both sides and writes a sizing report: do the VMs of
+the cluster fit on this node, and how long would the move take. The wizard moves no VM.
+
+It runs on the server itself, as Administrator. Nothing is changed without showing you first and
+asking: every change is a step of its own that says what it does, why, and the command behind it,
+asks yes or no, and then reads the result back from the server.
 
 ## Download
 
-The latest release holds `HyperV-Node-Setup-<version>.zip` with everything below. Its SHA-256 is in
-the release notes.
+Each release on the releases page holds `HyperV-Node-Setup-<version>.zip`, with its SHA-256 in the
+release notes. A version that has not yet run on a real server is marked as a pre-release there.
+Unzip it and copy the whole folder to the server: the script needs the folder `HyperVNode` next to it.
 
-| File | What it is |
+| In the zip | What it is |
 |---|---|
-| `Setup-HyperVNode.ps1` | the script (Windows PowerShell 5.1, run as Administrator on the server) |
-| `Setup-HyperVNode.ps1.txt` | the same script as text, for mail filters that block .ps1 |
-| `HyperV-Node.example.json` | the settings file for way 2 |
-| `GUIDE.html` | the step-by-step guide: open it in a browser first |
-| `WIZARD-MOCKUP.html` | each of the 16 questions, what it does and what it changes |
-
-## New in 1.3.2
-
-- Two marked ports always make one teamed switch (Switch Embedded Teaming, SET). Their driver VLANs may differ: the host's card gets the VLAN of the port that carries the host's address, and both drivers go to VLAN 0. If both ports carry an address, the second one moves to its own host card on the switch (`vEthernet (Port5)` for example) with its VLAN, so nothing is lost.
-- If the network does not come back, the undo gives each port its own VLAN and address back.
-- Two ports of different card models or speeds give a warning in the plan (Microsoft supports SET only on identical ports). Ports in an old Windows NIC team (LBFO) are still refused, with the steps to remove the team.
-
-## New in 1.3.1
-
-- The confirmation takes yes in any case: YES, Yes or yes.
-- Storage Spaces disks are listed. On the first real server the 7 TB is a Storage Spaces RAID 5 with the volume E:, which 1.3.0 left out of the list.
-- Every volume with a letter has two lines: "E:" (it gets the new letter) and "keep E:" (it keeps its letter and the VMs go on it as it is). A volume in use has only its "keep" line.
-- Under the list, "Not listed: ..." names every disk or partition of 100 GB or more that is left out, with the reason and what to do (an offline disk, an MBR disk, a volume without NTFS, C: filling its disk).
-- A volume in use shows its label and free space in the list.
-
-## New in 1.3.0
-
-- The script lists every place the VMs can go: an existing NTFS or ReFS volume (it only gets the drive letter; nothing on it is erased), the free space on a GPT disk, also on the disk of C: (a new volume there), or a RAW disk (erased and set up). You mark one in a window, never type it; in a JSON file it is `DataTarget`. The place gets the drive letter (V: by default) and Hyper-V's default folders.
-- A volume that something uses by its letter (a share, a service, AD DS, SQL Server, IIS, a page file, a VM ...) never gets a new letter: it is listed as "in use, keeps the letter", and marking it puts the VMs on it as it is.
-- The marked place is saved with its identity (the disk's unique ID and the partition's position): a later run finds it when disk numbers change, and refuses it when it changed or when an edited key names another place.
-- Saved answers of an earlier run are used by the dry run; with -Apply, only what they lack is asked.
-- Fixes from the peer review of 1.2.0, and `Get-Help .\Setup-HyperVNode.ps1` shows the help again.
-
-1.2.0 ran on the first real server and stopped safely, before any change, at storage: the 7 TB was not an empty disk. 1.3.0 is the answer to that run.
-
-## New in 1.2.0
-
-- Every physical network port is renamed Port1, Port2 ... in hardware order (no spaces); a port that already has a PortN name keeps it. Old and new names are kept in `HyperV-Node.port-names.json` next to the script.
-- The ports for the switch are marked, never typed: a window with check boxes (or a console check list without a desktop), at most 2 ports.
-- A VLAN ID set in the ports' drivers moves to the host's virtual card when the switch is built. If the host's address and gateway do not come back within 120 seconds, the switch is removed, the VLAN and the saved address are put back, and the run stops with what came back.
-- A new question gives the VM's network card a VLAN ID (default: the ports' VLAN).
-- The first lines of every run check that the PowerShell modules it needs are on the server.
+| `Setup-HyperVNode.ps1` | the wizard: start this one |
+| `HyperVNode/` | its code, as a PowerShell module of small files |
+| `HyperV-Node.example.json` | the settings as a file, for a run without the questions |
+| `REPORT-TEMPLATE.html` | the page of the sizing report: the wizard fills it; keep it next to the script |
+| `GUIDE.html` | the guide, step by step: open it in a browser first |
+| `WIZARD-MOCKUP.html` | every screen of the wizard, to look at before the first run |
+| `REPORT-SAMPLE.html` | a sample of the sizing report, made with a made-up cluster |
 
 ## In short
 
-1. Copy the folder to C: on the server, open PowerShell as Administrator,
-   `Set-ExecutionPolicy -Scope Process Bypass -Force`.
-2. `.\Setup-HyperVNode.ps1` is a dry run: it shows the plan and changes nothing.
-3. Way 1: `.\Setup-HyperVNode.ps1 -Apply` asks the settings (the place for the VMs and the ports are marked in a window). Way 2:
-   `.\Setup-HyperVNode.ps1 -Apply -ConfigFile .\HyperV-Node.json` reads them from a file.
-4. Type yes. After the Hyper-V restart (exit code 10) run the same command again.
-5. After the OS is installed in the VM: `-PrepareMove -Apply`, then `-CheckReady`.
+1. Copy the folder to the server, open Windows PowerShell as Administrator, go to the folder and
+   run `Set-ExecutionPolicy -Scope Process Bypass -Force`.
+2. Start `.\Setup-HyperVNode.ps1`. The first page lists what the wizard does; you choose by number:
 
-Run it from the iDRAC console or at the server: creating the switch moves the server's own network, and that step is refused over RDP or PowerShell remoting.
-Run the dry run first, and read the STORAGE list and the PLAN before you type yes.
+   ```
+   1) Phase 1 - Set up this node
+   2) Phase 2 - Link with the cluster
+   3) Phase 3 - Scan both sides
+   4) Phase 4 - Create the report
+   5) Check the test VM: is it ready to move?
+   6) Prepare the test VM for a move (the ISO leaves it)
+   7) Settings: show them, or have the questions asked again
+   8) Exit
+   ```
 
-## Tests and sources
+3. A phase shows a dry run first, then goes through its steps. A phase can be chosen again at any
+   time: it reads the server first and does only what is still to do.
+4. Phase 1 needs one restart of Windows for the Hyper-V role. After the restart choose phase 1 again.
+
+Run phase 1 from the iDRAC virtual console or at the server: making the virtual switch moves the
+server's own network for some seconds, and that step is refused over RDP or PowerShell remoting.
+
+## The four phases
+
+| Phase | What it does | What it changes |
+|---|---|---|
+| 1 Set up this node | port names, the volume for the VMs, firewall rules, the Hyper-V role, host settings, the virtual switch, the ISO, one test VM, the readiness list | this server only |
+| 2 Link with the cluster | constrained delegation between this host and every cluster node, both ways, one computer account per step, each read back; a record for an exact undo | Active Directory, and this host's Kerberos tickets; never a cluster node |
+| 3 Scan both sides | hardware, every VM with its size and state, storage health, the path between the two sides; a transfer test as a step of its own, only after a yes | nothing (the transfer test writes two test files and deletes them) |
+| 4 Create the report | the sizing report as one HTML page, made from the saved scan | nothing |
+
+For a scheduled task there are two switches: `-Phase 3` or `-Phase 4` run one phase without the
+first page (unattended they only read: the transfer test is left out), and `-CheckReady` prints the
+readiness list. Phases 1 and 2 show their dry run only when nobody can answer.
+
+## New in 2.0.0
+
+- **A first page and four phases.** The switches `-Apply`, `-Report`, `-SpeedTest` and
+  `-PrepareMove` are gone. You start the wizard and choose a phase by number.
+- **Every change is a step.** What, why, the command, yes or no (the typed word yes before a disk
+  is erased), then a check that reads the server again. A results table ends the phase.
+- **Link with an Azure Local cluster (phase 2).** The wizard finds the cluster by its name, maps
+  its nodes and sets constrained delegation in Active Directory, both ways, for the file service
+  and the Microsoft Virtual System Migration Service, with "use any authentication protocol". What
+  it wrote is kept in `HyperV-Node.delegation-record.json`. When Active Directory refuses, the
+  commands for a domain administrator are saved in `HyperV-Node.delegation-commands.txt`.
+- **Scan and sizing report (phases 3 and 4).** How many of the cluster's VMs fit comfortably on
+  this node, processors, memory and disk side by side, the workloads with a what-if selection, an
+  estimate of the move time, the network path, and what stops a VM or needs a step first.
+- **A team of two ports is tested port by port**, so a physical switch port that does not carry
+  the host's network is found at once and not at the first failover.
+- **The code is a module of small files** under one rule: files under 300 lines, functions under
+  30 lines, nesting at most 3 levels.
+- **The command line is checked like a settings file.** One settings table checks both, so
+  `-DriveLetter V:` and `-DataTarget D` are taken the same way as in a JSON file.
+
+Coming from 1.3.2: the saved answers (`HyperV-Node.answers.json`) are read as before. What phase 1
+finds done on the server is shown as DONE and not done again.
+
+## Earlier versions
+
+- **1.3.2** Two marked ports always make one teamed switch (SET); a second address moves to its
+  own host card; the undo gives each port its VLAN and address back.
+- **1.3.1** Storage Spaces disks are listed; a volume can keep its letter ("keep E:"); "Not
+  listed" lines say why a disk is left out.
+- **1.3.0** The STORAGE list: an existing volume gets the drive letter and nothing on it is
+  erased, or a new volume is made in free space, or a RAW disk is set up. The place is marked,
+  never typed, and is found again by its identity.
+- **1.2.0** Ports renamed Port1, Port2 ... in hardware order and marked in a window; the host's
+  VLAN moves to its virtual card, with an undo when the network does not come back.
+
+## Code, tests and sources
 
 | Folder | What it is |
 |---|---|
-| `tests/` | Pester tests of the script (743), with every Windows cmdlet stubbed, so they run anywhere PowerShell 7 runs |
-| `source/` | `GUIDE.md`, the source of `GUIDE.html`, and `build-html.py`, which builds it (`python3 source/build-html.py`) |
+| `HyperVNode/` | the module: `Start` (first page, phases), `Flow` (the step engine), `Phases`, `Setup`, `Storage`, `Network`, `HostRole`, `VM`, `Cluster`, `Scan`, `Report`, `Readiness`, `Settings`, `Wizard`, `UI`, `Core` |
+| `tests/` | Pester tests by subject, with every Windows cmdlet stubbed and a stand-in server, so they run wherever PowerShell 7 runs |
+| `tools/` | `Test-CodeRules.ps1` and `Test-SourceRules.py` check the code rule over the module, the tests and the page sources; `build_release.py` makes the release zip |
+| `source/` | the sources of the three pages: `guide/`, `report/`, `mockup/`, each with its build script |
 
-Run the tests: `pwsh -NoProfile -Command "Invoke-Pester -Path ./tests -Output Detailed"` (Pester 5 or later).
+Run the tests: `pwsh -NoProfile -Command "Invoke-Pester -Path ./tests"` (Pester 5 or later).
+Check the rule: `pwsh -NoProfile -File ./tools/Test-CodeRules.ps1 ./HyperVNode ./Setup-HyperVNode.ps1 ./tools ./tests`
+and `python3 tools/Test-SourceRules.py source tools`.
+Build the pages: `python3 source/build_guide.py`, `python3 source/build_report.py`,
+`python3 source/build_mockup.py`.
+Make the release zip: `python3 tools/build_release.py`. It packs the launcher, the module, the example
+settings file and the four pages under one folder, and prints the SHA-256.
+
+The tests run against stand-ins on PowerShell 7. The wizard itself is written for Windows
+PowerShell 5.1 on Windows Server 2022 and 2025.

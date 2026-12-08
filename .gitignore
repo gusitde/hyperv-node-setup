@@ -1,0 +1,19 @@
+# Python caches of the page builds
+__pycache__/
+*.pyc
+
+# What the wizard writes next to the script when it is run from this folder
+HyperV-Node.answers.json
+HyperV-Node.port-names.json
+HyperV-Node.phases.json
+HyperV-Node.delegation-record.json
+HyperV-Node.delegation-commands.txt
+HyperV-Node.scan.json
+HyperV-Node.vms.csv
+HyperV-Node.report.html
+HyperV-Node_*.log
+
+# The release zip is made by tools/build_release.py and published with the release, not kept in the tree
+HyperV-Node-Setup-*.zip
+
+.DS_Store

@@ -1,0 +1,30 @@
+# How the wizard writes numbers and sizes, in one place.
+
+# A number with thousands separators and a point, whatever the language of the server: the tables
+# of the wizard, the report and the report page all write their figures the same way. A half is
+# rounded up, and that is said here in so many words: left to the formatter, Windows PowerShell 5.1
+# rounds 64.5 to 65 and PowerShell 7 to 64. A figure that rounds to zero from below is written 0
+# (PowerShell 7 would write -0, Windows PowerShell 5.1 writes 0).
+function Format-Number {
+    param($Value, [int]$Decimals = 0)
+    $rounded = [math]::Round([double]$Value, $Decimals, [System.MidpointRounding]::AwayFromZero)
+    if ($rounded -eq 0) { $rounded = [double]0 }
+    return $rounded.ToString("N$Decimals", [System.Globalization.CultureInfo]::InvariantCulture)
+}
+
+# The size of a disk or a volume in the lists of phase 1, from bytes, the way the makers of disks
+# count (1 TB = 10^12 bytes): a "7 TB" disk reads 7.00 TB here.
+function Format-Size {
+    param([double]$Bytes)
+    if ($Bytes -ge 1e12) { return ((Format-Number ($Bytes / 1e12) 2) + ' TB') }
+    return ((Format-Number ($Bytes / 1e9)) + ' GB')
+}
+
+# The sizes of the scan and the report, from GB as Windows and Hyper-V show them (1 GB = 1024 MB,
+# 1 TB = 1024 GB).
+function Format-GB {
+    param($GB)
+    if ($null -eq $GB) { return '?' }
+    if ([double]$GB -ge 1024) { return ((Format-Number ([double]$GB / 1024) 2) + ' TB') }
+    return ((Format-Number $GB) + ' GB')
+}

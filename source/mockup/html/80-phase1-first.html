@@ -1,0 +1,225 @@
+    <section class="card screens" id="p1screens" aria-label="The screens of phase 1">
+      <h3>Phase 1 after the questions: the dry run, then step by step</h3>
+      <p class="note">An example on a new server, HV-NODE-01, with one empty 7 TB disk. The console lines are those of the wizard; the names, sizes {{+}}
+  and times are examples. A server with a desktop shows the two marking lists as windows (see the questions above); here they are the console check {{+}}
+  lists.</p>
+      <div class="term"><div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="title">First start {{+}}
+  of phase 1: the server is read, the questions are asked, the dry run</span></div>
+<pre><span class="t-sec">-- First page ----------------------------------------------------------------</span>
+<span class="t-info">  INFO  Settings from: questions</span>
+
+<span class="t-hi">  What would you like to do?</span>
+
+     1) Phase 1 - Set up this node         not run yet
+     2) Phase 2 - Link with the cluster    not run yet
+     3) Phase 3 - Scan both sides          not run yet
+     4) Phase 4 - Create the report        not run yet
+     5) Check the test VM: is it ready to move?
+     6) Prepare the test VM for a move (the ISO leaves it)
+     7) Settings: show them, or have the questions asked again
+     8) Exit
+
+    choice # [1]: 1
+
+<span class="t-sec">-- Phase 1 - Set up this node ------------------------------------------------</span>
+<span class="t-dim">  Turns this server into a Hyper-V node with one test VM: the ports, the place for the VMs, the firewall,</span>
+<span class="t-dim">  the Hyper-V role, the host settings, the virtual switch, the ISO and the VM. It changes this server only.</span>
+
+<span class="t-sec">==== PORTS ===================================================================</span>
+
+# New name Now            Status Speed   VLAN IPv4         Where     Card
+- -------- ---            ------ -----   ---- ----         -----     ----
+1 Port1    Embedded NIC 1 Up     10 Gbps -    10.10.50.5   PCI 1:0:0 Intel X710 #1
+2 Port2    Embedded NIC 2 Up     10 Gbps -    192.168.1.10 PCI 1:0:1 Intel X710 #2
+
+<span class="t-sec">==== QUESTIONS ===============================================================</span>
+<span class="t-info">  INFO  Enter keeps the value in [brackets]. Where there is none, Enter cancels; nothing is changed then.</span>
+
+<span class="t-hi">  Drive letter of the data volume</span>
+<span class="t-dim">  The place you mark next gets this letter, and Hyper-V keeps its VMs there. C: is never used.</span>
+  &gt; [V]:
+<span class="t-ask">  ASK   Mark where the VMs go; Hyper-V's folders go there. A 'keep' line keeps its own drive letter; any other place gets {{+}}
+  V:.</span>
+
+Key   Size    What happens                                        Now Where
+---   ----    ------------                                        --- -----
+Disk1 7.00 TB RAW disk: ERASED and set up whole (GPT, NTFS 64 KB) -   disk 1 DELL VD1 (7.00 TB, RAID)
+  [ ] 1  Disk1        7.00 TB   RAW disk: ERASED and set up whole (GPT, NTFS 64 KB)        -                                  disk 1 DELL VD1 (7.00 {{+}}
+  TB, RAID)
+  Press a line's key to mark or unmark it (at most 1), Enter to take the marked lines, Esc to cancel.
+  [x] 1  Disk1        7.00 TB   RAW disk: ERASED and set up whole (GPT, NTFS 64 KB)        -                                  disk 1 DELL VD1 (7.00 {{+}}
+  TB, RAID)
+  Press a line's key to mark or unmark it (at most 1), Enter to take the marked lines, Esc to cancel.
+
+<span class="t-hi">  Label of the data volume</span>
+<span class="t-dim">  The name the new volume shows in Windows.</span>
+  &gt; [HyperV-Data]:
+
+<span class="t-hi">  Subnet for the live-migration traffic, e.g. 10.10.50.0/24 (Enter = any network)</span>
+<span class="t-dim">  With a subnet, a move uses only the network cards in it. With Enter, Hyper-V takes any network that reaches the other {{+}}
+  host.</span>
+  &gt;: 10.10.50.0/24
+
+<span class="t-hi">  Live migrations at the same time</span>
+<span class="t-dim">  How many VMs this host sends or receives at once. 2 is what Windows uses by itself.</span>
+  &gt; [2]:
+
+<span class="t-hi">  Name of the virtual switch</span>
+<span class="t-dim">  EXACTLY the switch name on the cluster nodes (Get-VMSwitch on a node shows it): a moved VM is connected again by that {{+}}
+  name.</span>
+  &gt; (Enter cancels): ExtSwitch
+<span class="t-ask">  ASK   Mark the port(s) for the switch, at most 2 (two make a teamed switch). The network on them drops for a few seconds:</span>
+
+# New name Now            Status Speed   VLAN IPv4         Where     Card
+- -------- ---            ------ -----   ---- ----         -----     ----
+1 Port1    Embedded NIC 1 Up     10 Gbps -    10.10.50.5   PCI 1:0:0 Intel X710 #1
+2 Port2    Embedded NIC 2 Up     10 Gbps -    192.168.1.10 PCI 1:0:1 Intel X710 #2
+  [ ] 1  Port1  now Embedded NIC 1       Up           10 Gbps   no VLAN   10.10.50.5      Intel X710 #1
+  [ ] 2  Port2  now Embedded NIC 2       Up           10 Gbps   no VLAN   192.168.1.10    Intel X710 #2
+  Press a line's key to mark or unmark it (at most 2), Enter to take the marked lines, Esc to cancel.
+  [x] 1  Port1  now Embedded NIC 1       Up           10 Gbps   no VLAN   10.10.50.5      Intel X710 #1
+  [ ] 2  Port2  now Embedded NIC 2       Up           10 Gbps   no VLAN   192.168.1.10    Intel X710 #2
+  Press a line's key to mark or unmark it (at most 2), Enter to take the marked lines, Esc to cancel.
+
+<span class="t-hi">  Name of the test VM</span>
+<span class="t-dim">  One small VM is built here to try a move with. It is not one of the workloads.</span>
+  &gt; [VM01]:
+
+<span class="t-hi">  Virtual processors of the test VM</span>
+<span class="t-dim">  Not more than this host has logical processors.</span>
+  &gt; [4]:
+
+<span class="t-hi">  Memory of the test VM in GB</span>
+<span class="t-dim">  Fixed memory, taken from this host while the VM runs.</span>
+  &gt; [8]:
+
+<span class="t-hi">  System disk of the test VM in GB</span>
+<span class="t-dim">  A dynamic disk: on the data volume it takes only the room that is written.</span>
+  &gt; [127]:
+
+<span class="t-hi">  Guest OS of the test VM: Windows or Linux</span>
+<span class="t-dim">  It chooses the Secure Boot template; nothing is installed by this answer.</span>
+  &gt; [Windows]:
+
+<span class="t-hi">  VLAN ID for the network card of the test VM (0 = no VLAN, untagged)</span>
+<span class="t-dim">  The VLAN the VM talks in. A value in brackets is the VLAN that the marked ports carried.</span>
+  &gt; [0]:
+
+<span class="t-hi">  Configuration version of the test VM: 9.0 = Windows Server 2019, 10.0 = 2022, 12.0 = 2025</span>
+<span class="t-dim">  The oldest system the VM must still be able to move to: a VM moves to the same or a newer version, never to an older one.</span>
+  &gt; [10.0]:
+<span class="t-ask">  ASK   Where is the installation ISO? A file window opens if this server has a desktop.</span>
+
+<span class="t-hi">  Full path of the installation ISO (e.g. D:\ISO\WS2022.iso or \\server\share\WS2022.iso)</span>
+<span class="t-dim">  The test VM starts from it to install its operating system.</span>
+  &gt; (Enter cancels): D:\ISO\WS2022.iso
+
+<span class="t-hi">  Restart Windows by itself after the Hyper-V role is installed? (y/n)</span>
+<span class="t-dim">  The role needs one restart. With n you restart the server yourself; then phase 1 is chosen again.</span>
+  &gt; [n]:
+<span class="t-info">  INFO  Answers saved in C:\Tools\HyperV-Node-Setup\HyperV-Node.answers.json</span>
+
+<span class="t-sec">==== STORAGE =================================================================</span>
+
+Key   Size    What happens                                        Now Where
+---   ----    ------------                                        --- -----
+Disk1 7.00 TB RAW disk: ERASED and set up whole (GPT, NTFS 64 KB) -   disk 1 DELL VD1 (7.00 TB, RAID)
+
+<span class="t-sec">-- Dry run first: nothing is changed -----------------------------------------</span>
+<span class="t-info">  INFO  Settings from: questions</span>
+<span class="t-ask">  TODO  1.1 Ports: rename 'Embedded NIC 1' -&gt; Port1, 'Embedded NIC 2' -&gt; Port2</span>
+<span class="t-ask">  TODO  1.2 Storage: ERASE the RAW disk 1 DELL VD1 (7.00 TB, RAID) and set it up as V: 'HyperV-Data' (GPT, NTFS 64 KB); Hyper-V's {{+}}
+  folders go to V:\Hyper-V</span>
+<span class="t-ask">  TODO  1.3 Firewall: add HVNode-LiveMigration-TCP-6600, HVNode-SMB-TCP-445</span>
+<span class="t-ask">  TODO  1.4 Hyper-V: install the role with its tools (Windows must restart; then phase 1 is chosen again)</span>
+<span class="t-info">  INFO  1.5 to 1.8 Host settings, switch, ISO and VM: after Hyper-V runs (phase 1 is chosen again then). Their settings are {{+}}
+  checked now:</span>
+<span class="t-info">  INFO  1.6 Switch: 'ExtSwitch' on Port1 (Intel X710 #1, 10.10.50.5); then the host's address and gateway must answer</span>
+<span class="t-ask">  TODO  1.7 ISO: copy D:\ISO\WS2022.iso to V:\ISO</span>
+<span class="t-ask">  TODO  1.8 VM: VM01, Gen 2, version 10.0, 4 vCPU, 8 GB, 127 GB disk on V:, processor compatibility on, Secure Boot (Windows), no {{+}}
+  VLAN</span>
+
+<span class="t-hi">  Go through the steps now? Each change is explained and asked on its own before it is made.</span>
+  &gt; [y/N]: y</pre></div>
+      <div class="term"><div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="title">Phase 1 goes {{+}}
+  on: steps 1.1 to 1.4, the results table, then Windows must restart</span></div>
+<pre><span class="t-hi">  STEP 1/9  1.1  Ports</span>  <span class="t-warn">[CHANGES THIS SERVER]</span>
+  <span class="t-sec">[</span><span class="t-dim">&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;{{+}}
+  &#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;{{+}}
+  </span><span class="t-sec">]</span><span class="t-dim">  0/9 steps</span>
+      What: gives every physical network port a short name, in hardware order:
+              'Embedded NIC 1' -&gt; Port1
+              'Embedded NIC 2' -&gt; Port2
+      Why:  the names then have no spaces and are the same on every server, so the ports of the switch are chosen by number.
+            Addresses and VLANs do not change. The iDRAC USB card keeps its name.
+<span class="t-sec">      Command: Rename-NetAdapter, once per port</span>
+
+<span class="t-hi">  Run this step?</span>
+  &gt; [y/N]: y
+<span class="t-ok">  OK    1.1 Ports done</span>
+<span class="t-ok">  OK    checked: the ports are named Port1, Port2</span>
+
+<span class="t-hi">  STEP 2/9  1.2  Storage</span>  <span class="t-warn">[CHANGES THIS SERVER]</span>  <span class="t-warn">[ERASES A DISK]</span>
+  <span class="t-sec">[&#9608;&#9608;&#9608;</span><span class="t-dim">&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;{{+}}
+  &#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;{{+}}
+  </span><span class="t-sec">]</span><span class="t-dim">  1/9 steps</span>
+      What: the RAW disk 1 DELL VD1 (7.00 TB, RAID) is ERASED and set up as one NTFS volume V: 'HyperV-Data' (GPT, 64 KB clusters).
+            RAW means that Windows reads no partitions on it: make sure no other system uses it.
+      Why:  the VMs get a volume of their own, never C:: their files stay together there, and a full volume cannot stop Windows.
+<span class="t-sec">      Command: Initialize-Disk -Number 1 -PartitionStyle GPT; New-Partition -UseMaximumSize -DriveLetter V; Format-Volume {{+}}
+  -FileSystem NTFS -AllocationUnitSize 65536</span>
+
+<span class="t-hi">  Erase that disk and make it the data volume?</span>
+  Type yes (in English; YES, Yes or yes) to do it (anything else: not done): yes
+<span class="t-ok">  OK    1.2 Storage done: V: is the place for the VMs</span>
+<span class="t-info">  INFO  Answers saved in C:\Tools\HyperV-Node-Setup\HyperV-Node.answers.json</span>
+<span class="t-ok">  OK    checked: the data volume is there: V: HyperV-Data, 7.00 TB, NTFS, 6.99 TB free</span>
+
+<span class="t-hi">  STEP 3/9  1.3  Firewall</span>  <span class="t-warn">[CHANGES THIS SERVER]</span>
+  <span class="t-sec">[&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;</span><span class="t-dim">&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;{{+}}
+  &#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;{{+}}
+  </span><span class="t-sec">]</span><span class="t-dim">  2/9 steps</span>
+      What: adds or turns on the inbound rule(s) of this wizard, for the Domain and Private profiles:
+              HVNode-LiveMigration-TCP-6600  (TCP 6600)
+              HVNode-SMB-TCP-445  (TCP 445)
+      Why:  a move into this host connects to it on TCP 6600 (live migration) and TCP 445 (SMB, for the disks).
+<span class="t-sec">      Command: New-NetFirewallRule -Direction Inbound -Protocol TCP -Action Allow (Enable-NetFirewallRule for a rule that {{+}}
+  exists)</span>
+
+<span class="t-hi">  Run this step?</span>
+  &gt; [y/N]: y
+<span class="t-ok">  OK    1.3 Firewall done</span>
+<span class="t-ok">  OK    checked: both inbound rules are there and on (TCP 6600 and TCP 445)</span>
+
+<span class="t-hi">  STEP 4/9  1.4  Hyper-V role</span>  <span class="t-warn">[CHANGES THIS SERVER]</span>  <span class="t-warn">[WINDOWS MUST {{+}}
+  RESTART]</span>
+  <span class="t-sec">[&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;</span><span class="t-dim">&#9617;&#9617;&#9617;&#9617;{{+}}
+  &#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;{{+}}
+  </span><span class="t-sec">]</span><span class="t-dim">  3/9 steps</span>
+      What: installs the Hyper-V role with its management tools. The phase ends after this step: Windows must restart.
+      Why:  without the role this server can neither run nor receive VMs.
+<span class="t-sec">      Command: Install-WindowsFeature Hyper-V -IncludeManagementTools</span>
+
+<span class="t-hi">  Run this step?</span>
+  &gt; [y/N]: y
+<span class="t-ok">  OK    1.4 Hyper-V role done</span>
+<span class="t-ok">  OK    checked: the Hyper-V role is installed; it runs after Windows has restarted</span>
+
+<span class="t-sec">  ========================================================================</span>
+<span class="t-sec">  Phase 1 - Set up this node</span>
+<span class="t-sec">  Step  Name                                             Result Time</span>
+<span class="t-ok">  1.1   Ports                                            OK     00:03</span>
+<span class="t-ok">  1.2   Storage                                          OK     00:07</span>
+<span class="t-ok">  1.3   Firewall                                         OK     00:01</span>
+<span class="t-ok">  1.4   Hyper-V role                                     OK     01:52</span>
+<span class="t-dim">  1.5   Host settings                                    LEFT   -</span>
+<span class="t-dim">  1.6   Switch                                           LEFT   -</span>
+<span class="t-dim">  1.7   ISO                                              LEFT   -</span>
+<span class="t-dim">  1.8   Test VM                                          LEFT   -</span>
+<span class="t-dim">  1.9   Verify                                           LEFT   -</span>
+<span class="t-sec">  ------------------------------------------------------------------------</span>
+  totals: 4 done, 0 failed, 5 not done
+
+<span class="t-sec">==== RESTART =================================================================</span>
+<span class="t-warn">  WARN  Windows must restart for Hyper-V. After the restart start the wizard and choose phase 1 again: it goes on at step {{+}}
+  1.5.</span></pre></div>

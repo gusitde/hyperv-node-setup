@@ -1,0 +1,97 @@
+<div class="phasehead" id="prepare">
+  <p class="eyebrow">First page &middot; 6 &middot; changes the test VM only</p>
+  <h2>Prepare the test VM for a move</h2>
+  <p class="say">For the time after the operating system is installed in the test VM: the ISO leaves it, the readiness checks are {{+}}
+  read again, and its disk becomes the first boot device where it is not yet (a VM with Windows installed starts from its disk {{+}}
+  already). Each change is its own step: M.1 to M.3.</p>
+</div>
+<div class="phasebody">
+  <section class="card screens" id="p6screens" aria-label="The screens of the preparation">
+      <h3>The preparation, as the console shows it</h3>
+      <p class="note">The example is the test VM VM01 after its operating system is installed. The console lines are those of the wizard; the names {{+}}
+  and times are examples. Step M.2 "Boot from the disk" is not asked here and shows as DONE: with Windows installed, the VM {{+}}
+  starts from its disk already. It is asked for a VM that is off and still starts from its DVD drive first.</p>
+      <div class="term"><div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="title">Chosen with 6 {{+}}
+  on the first page</span></div>
+<pre><span class="t-sec">-- Prepare the test VM for a move --------------------------------------------</span>
+<span class="t-dim">  For the time after the operating system is installed in the test VM. It changes that VM only.</span>
+
+<span class="t-hi">  STEP 1/2  M.1  ISO out of the VM</span>  <span class="t-warn">[CHANGES THE TEST VM]</span>
+  <span class="t-sec">[</span><span class="t-dim">&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;{{+}}
+  &#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;{{+}}
+  </span><span class="t-sec">]</span><span class="t-dim">  0/2 steps</span>
+      What: takes the ISO out of the DVD drive of VM01. The drive stays, and the file stays on the data volume:
+              V:\ISO\WS2022.iso
+      Why:  a VM with an ISO attached cannot move: Hyper-V stops the move with error 0xC03A0014.
+<span class="t-sec">      Command: Set-VMDvdDrive -Path $null</span>
+
+<span class="t-hi">  Run this step?</span>
+  &gt; [y/N]: y
+<span class="t-ok">  OK    M.1 done: the DVD drive is empty</span>
+<span class="t-ok">  OK    checked: the DVD drive of VM01 is empty</span>
+
+<span class="t-hi">  STEP 2/2  M.3  Verify</span>
+  <span class="t-sec">[&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;{{+}}
+  &#9608;&#9608;&#9608;&#9608;&#9608;</span><span class="t-dim">&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;{{+}}
+  &#9617;&#9617;&#9617;&#9617;&#9617;</span><span class="t-sec">]</span><span class="t-dim">  1/2 steps</span>
+      What: reads the readiness checks of the test VM and of this host (the list READY TO MOVE?).
+      Why:  the list says what still stops a move of this VM, if anything.
+
+<span class="t-sec">==== READY TO MOVE? ==========================================================</span>
+<span class="t-ok">  PASS   1. Configuration version      10.0 (destination needs 10.0 or lower)</span>
+<span class="t-ok">  PASS   2. Processor compatibility    on</span>
+<span class="t-ok">  PASS   3. All files on V:\           4 paths checked</span>
+<span class="t-ok">  PASS   4. No ISO attached            DVD drive empty</span>
+<span class="t-ok">  PASS   5. No checkpoints             none</span>
+<span class="t-ok">  PASS   6. No pass-through devices    none</span>
+<span class="t-ok">  PASS   7. Switch name                'ExtSwitch', untagged: the destination nodes need a switch with exactly this name that {{+}}
+  carries this VLAN</span>
+<span class="t-ok">  PASS   8. Live migration on          up to 2 at a time</span>
+<span class="t-ok">  PASS   9. Transport SMB              SMB</span>
+<span class="t-ok">  PASS  10. Sign-in                    Kerberos, constrained delegation (migration and cifs) set for: node1; check these are the {{+}}
+  destination nodes, which need the same back</span>
+<span class="t-ok">  PASS  11. Migration network          10.10.50.0/24</span>
+<span class="t-ok">  PASS  12. Firewall                   TCP 6600 and 445 open (Domain, Private)</span>
+
+<span class="t-ok">  OK    No FAIL (0 WARN). WARN does not block the move.</span>
+<span class="t-ok">  OK    checked: 12 checks read: 12 PASS, 0 WARN, 0 FAIL</span>
+
+<span class="t-sec">  ========================================================================</span>
+<span class="t-sec">  Prepare the test VM for a move</span>
+<span class="t-sec">  Step  Name                                             Result Time</span>
+<span class="t-ok">  M.1   ISO out of the VM                                OK     00:02</span>
+<span class="t-ok">  M.2   Boot from the disk                               DONE   -</span>
+<span class="t-ok">  M.3   Verify                                           OK     00:06</span>
+<span class="t-sec">  ------------------------------------------------------------------------</span>
+  totals: 3 done, 0 failed, 0 not done
+
+  Enter = back to the first page:</pre></div>
+      <div class="term"><div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="title">If the {{+}}
+  session can no longer answer (the console is closed): the step is taken as no, nothing is changed</span></div>
+<pre><span class="t-sec">-- Prepare the test VM for a move --------------------------------------------</span>
+<span class="t-dim">  For the time after the operating system is installed in the test VM. It changes that VM only.</span>
+
+<span class="t-hi">  STEP 1/2  M.1  ISO out of the VM</span>  <span class="t-warn">[CHANGES THE TEST VM]</span>
+  <span class="t-sec">[</span><span class="t-dim">&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;{{+}}
+  &#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;{{+}}
+  </span><span class="t-sec">]</span><span class="t-dim">  0/2 steps</span>
+      What: takes the ISO out of the DVD drive of VM01. The drive stays, and the file stays on the data volume:
+              V:\ISO\WS2022.iso
+      Why:  a VM with an ISO attached cannot move: Hyper-V stops the move with error 0xC03A0014.
+<span class="t-sec">      Command: Set-VMDvdDrive -Path $null</span>
+
+  Run this step?
+<span class="t-info">  INFO  This session cannot answer questions (Windows PowerShell is in NonInteractive mode. Read and Prompt functionality is not {{+}}
+  available.): taken as no answer.</span>
+<span class="t-info">  INFO  M.1 ISO out of the VM: not done, nobody can answer. Nothing was changed by this step.</span>
+
+<span class="t-sec">  ========================================================================</span>
+<span class="t-sec">  Prepare the test VM for a move</span>
+<span class="t-sec">  Step  Name                                             Result Time</span>
+<span class="t-warn">  M.1   ISO out of the VM                                STOP   00:00</span>
+<span class="t-ok">  M.2   Boot from the disk                               DONE   -</span>
+<span class="t-dim">  M.3   Verify                                           LEFT   -</span>
+<span class="t-sec">  ------------------------------------------------------------------------</span>
+  totals: 1 done, 0 failed, 2 not done</pre></div>
+  </section>
+</div>

@@ -1,0 +1,54 @@
+# Hyper-V node setup: step by step
+
+Setup-HyperVNode.ps1 (version 2.0.0) is a wizard. It turns a Dell server into a Hyper-V node with one test VM. It can also link this node with an Azure Local cluster, scan both sides and write a sizing report: do the VMs of the cluster fit on this node? It moves nothing. You start it with one command and it shows a first page with a numbered list. Nothing is changed without showing you first and asking you.
+
+## How the wizard works
+
+The wizard has four phases. You choose them by number on the first page.
+
+| Phase | What it does | What it changes |
+|-------|--------------|-----------------|
+| 1 Set up this node | Ports, place for the VMs, firewall, Hyper-V role, host settings, virtual switch, ISO, test VM | This server only |
+| 2 Link with the cluster | Constrained delegation between this node and the cluster nodes | Active Directory (the computer accounts). On this host only the Kerberos tickets are refreshed. Never a cluster node. |
+| 3 Scan both sides | Reads this node and the cluster. Saves what it finds. | Nothing on a server. It writes two files next to the script. The one step that writes test files, the transfer test, is optional and asked on its own. |
+| 4 Create the report | Makes the sizing report from the saved scan | Nothing on a server. It writes one page next to the script. |
+
+Every phase works in the same way:
+
+1. It reads the server first. A phase can be chosen again at any time: it does only what is still to do.
+2. A phase that changes something (1 and 2) shows a dry run. Nothing is changed yet. Phases 3 and 4 and the two entries for the test VM go straight to their steps.
+3. It goes through its steps one by one. Each step says what it does, why, and the command behind it. A step that changes something asks yes or no. The step that erases a disk asks for the typed word yes.
+4. After a change, the step reads the result back. A step is done when the server shows it.
+5. A results table ends the phase.
+
+The results table uses these words:
+
+| Result | Meaning |
+|--------|---------|
+| OK | The step ran and its result was read back from the server. |
+| DONE | The server was already as the step would leave it. The step did nothing. |
+| FAIL | The step failed, or its result was not there afterwards. The phase ends, except after an extra step (the transfer test of phase 3): the phase goes on without it. |
+| SKIP | You answered no (or nobody could answer), or the step was left out with a reason (the line says it). The phase goes on without this step. |
+| STOP | You answered no (or nobody could answer), and the phase ends there. |
+| LEFT | The phase ended before it reached this step. |
+
+## What you need before you start
+
+- Access to the iDRAC virtual console of the Dell server, or the server itself. The switch step moves the network of the server, so it is refused over RDP or PowerShell remoting.
+- Windows Server 2022 or 2025. A client Windows is refused. On a server with the desktop the wizard opens windows to mark a place or a file. Without a desktop it shows a list in the console instead.
+- Windows PowerShell 5.1, started as Administrator. The first lines of every run check this and check that the PowerShell modules it uses are there (Storage, NetAdapter, NetTCPIP, DnsClient, NetSecurity, NetConnection, CimCmdlets, ServerManager). A missing one stops the run with a FAIL that names it. The Hyper-V module comes with the Hyper-V role.
+- Virtualization switched on in the BIOS (F2 System Setup, System BIOS, Processor Settings, Virtualization Technology: Enabled). Until Hyper-V runs, the wizard stops with a FAIL if the processor shows it is off.
+- A place for the VMs of at least 100 GB, normally the 7 TB of the PERC. It can be an existing NTFS or ReFS volume, free space on a GPT disk (also on the disk of C:), or an empty (RAW) disk. A Storage Spaces disk is listed too. The wizard lists every place it may use and you mark one. Nothing on an existing volume is erased.
+- The installation ISO for the operating system of the test VM. Its name ends in .iso and it is at least 1 MB.
+- The exact name of the virtual switch on the cluster nodes. A moved VM is connected again by that name.
+- Which network port or ports carry the switch. The wizard renames every port Port1, Port2 and so on, and you mark the ports by number.
+- A person at the console. The wizard asks before every change.
+
+For phase 2 (the link with the cluster) you also need:
+
+- The network name of the cluster, as Failover Cluster Manager shows it, or the name of one of its nodes. Not its name in Azure. Not an address.
+- This server in the same domain as the cluster. The wizard shows "Member of the domain ..." on its first page.
+- A domain account to sign in with: not a local account. It must be an administrator of this server and of the cluster nodes. Windows Remote Management (TCP 5985) must reach the cluster from this server.
+- To write the delegation, that account must be allowed to change computer accounts in Active Directory. Members of Domain Admins may. If your account may not, the wizard saves the commands for a domain administrator (see the chapter on phase 2).
+
+For the transfer test of phase 3 (it is optional) the account must also be able to open the administrative share ADMIN$ of a cluster node, on TCP 445.

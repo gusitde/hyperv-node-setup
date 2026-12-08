@@ -1,0 +1,72 @@
+# The four phases, and what the first page knows about them: the result of the last run of each,
+# kept next to the script. It is a note for the operator, not a proof: a phase reads the real
+# state of the server every time it runs.
+
+$script:Phases = @(
+    @{ Number = 1; Title = 'Set up this node'; Run = { param($Cfg) Invoke-PhaseSetup -Cfg $Cfg } }
+    @{ Number = 2; Title = 'Link with the cluster'; Run = { param($Cfg) Invoke-PhaseLink -Cfg $Cfg } }
+    @{ Number = 3; Title = 'Scan both sides'; Run = { param($Cfg) Invoke-PhaseScan -Cfg $Cfg } }
+    @{ Number = 4; Title = 'Create the report'; Run = { param($Cfg) Invoke-PhaseReport -Cfg $Cfg } }
+)
+$script:PhaseResultWords = @{ 0 = 'done'; 1 = 'not complete'; 2 = 'stopped by you'; 3 = 'a step failed'; 10 = 'waits for the restart of Windows' }
+
+function Get-PhaseStatePath {
+    return (Get-OutputPath -Name 'HyperV-Node.phases.json')
+}
+
+# Reads the notes. Returns a table by phase number ('1' to '4'): empty when there is no file,
+# when it cannot be read, or when another server wrote it.
+function Read-PhaseState {
+    $state = @{}
+    $path = Get-PhaseStatePath
+    if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { return $state }
+    try { $saved = Get-Content -LiteralPath $path -Raw -Encoding UTF8 -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop }
+    catch { return $state }
+    if ("$($saved._computer)" -ne "$env:COMPUTERNAME") { return $state }
+    foreach ($p in @($saved.PSObject.Properties | Where-Object { $_.Name -match '^[1-4]$' })) { $state[$p.Name] = $p.Value }
+    return $state
+}
+
+# Notes the result of a phase that just ran. A note that cannot be written is left out: the first
+# page then says "not run yet", and the phase itself still reads the truth.
+function Save-PhaseResult {
+    param([int]$Phase, [int]$Code)
+    $state = Read-PhaseState
+    $state["$Phase"] = [pscustomobject]@{ code = $Code; at = (Get-Date).ToString('yyyy-MM-dd HH:mm') }
+    $out = [ordered]@{ _note = 'The result of the last run of each phase, as the first page of Setup-HyperVNode shows it.' }
+    $out['_computer'] = "$env:COMPUTERNAME"
+    foreach ($key in @($state.Keys | Sort-Object)) { $out[$key] = $state[$key] }
+    try { ConvertTo-Json -InputObject $out -Depth 3 | Set-Content -LiteralPath (Get-PhaseStatePath) -Encoding UTF8 -ErrorAction Stop }
+    catch { $null = $_ }
+}
+
+# What the first page says after the name of a phase.
+function Get-PhaseStateText {
+    param([hashtable]$State, [int]$Phase)
+    $note = $State["$Phase"]
+    if (-not $note) { return 'not run yet' }
+    $word = $script:PhaseResultWords[[int]$note.code]
+    if (-not $word) { $word = "ended with code $($note.code)" }
+    return "$word ($($note.at))"
+}
+
+# The phase the first page offers: the first one that is not done.
+function Get-NextPhase {
+    param([hashtable]$State)
+    foreach ($n in 1..4) {
+        if (-not $State["$n"] -or [int]$State["$n"].code -ne 0) { return $n }
+    }
+    return 4
+}
+
+# Runs one phase and notes its result. A run of phase 1 or 2 in a session that cannot ask, or that
+# stopped being able to ask on the way, is not noted: it says nothing about the phase.
+# Returns the exit code.
+function Invoke-Phase {
+    param([int]$Number, $Cfg)
+    $phase = @($script:Phases | Where-Object { $_.Number -eq $Number })[0]
+    $couldChange = (Test-CanAsk)
+    $code = [int]@(& $phase.Run $Cfg)[-1]
+    if (($couldChange -and (Test-CanAsk)) -or $Number -ge 3) { Save-PhaseResult -Phase $Number -Code $code }
+    return $code
+}

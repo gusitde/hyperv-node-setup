@@ -1,0 +1,17 @@
+<header class="top">
+  <button class="themebtn" id="theme" type="button" aria-label="Switch light or dark">Light / dark</button>
+  <a class="themebtn" href="GUIDE.html" style="margin-right:8px">Step-by-step guide</a>
+  <p class="eyebrow">Setup-HyperVNode.ps1 &middot; mock-up of the whole process</p>
+  <h1>The wizard runs in phases: you choose the phase on its first page</h1>
+  <p class="lede">The wizard opens the way the other kits do: a banner, the state of this server, and a numbered list. You choose a phase by its number. {{+}}
+  The phase says what it will do and why, asks its own questions, shows a dry run, and then goes step by step: every change is explained and asked before {{+}}
+  it runs, and checked after. Below: the first page, every phase with its steps, the screens of each phase, and the three other entries of the first {{+}}
+  page.</p>
+  <div class="ways">
+    <div class="way"><span class="n">1</span><div><b>Way 1: the questions</b><span><code>.\Setup-HyperVNode.ps1</code> opens the first page. Choose a {{+}}
+  phase: it asks what is not in the saved answers. Enter keeps the value in [brackets].</span></div></div>
+    <div class="way"><span class="n">2</span><div><b>Way 2: a JSON file</b><span><code>.\Setup-HyperVNode.ps1 -ConfigFile .\HyperV-Node.json</code> opens {{+}}
+  the same first page. No setting is asked; every change is still asked. Same keys, same checks.</span></div></div>
+  </div>
+</header>
+

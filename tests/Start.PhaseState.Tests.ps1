@@ -1,0 +1,149 @@
+# The notes of the first page: the result of the last run of each phase, kept in HyperV-Node.phases.json.
+
+BeforeAll { . (Join-Path $PSScriptRoot 'Helpers/Load.ps1') }
+AfterAll {
+    Remove-HVExtraFlow
+    Restore-HVEnvironment
+}
+
+Describe 'Saving and reading the notes' {
+    BeforeEach {
+        Reset-HV
+        Install-HVMocks
+    }
+
+    It 'there is no file: the state is empty' {
+        (Read-PhaseState).Count | Should -Be 0
+    }
+    It 'a saved result is read back with its code and the time' {
+        Save-PhaseResult -Phase 1 -Code 10
+        $state = Read-PhaseState
+        $state['1'].code | Should -Be 10
+        $state['1'].at | Should -Match '^\d{4}-\d\d-\d\d \d\d:\d\d$'
+        Test-Path -LiteralPath $global:HVPhaseStatePath | Should -BeTrue
+    }
+    It 'a second phase is added, the first stays; a new run of a phase replaces its note' {
+        Save-PhaseResult -Phase 1 -Code 0
+        Save-PhaseResult -Phase 3 -Code 2
+        Save-PhaseResult -Phase 1 -Code 3
+        $state = Read-PhaseState
+        @($state.Keys | Sort-Object) | Should -Be @('1', '3')
+        $state['1'].code | Should -Be 3
+        $state['3'].code | Should -Be 2
+    }
+    It 'the file names the computer and carries a note for the reader' {
+        Save-PhaseResult -Phase 2 -Code 0
+        $json = Get-Content -LiteralPath $global:HVPhaseStatePath -Raw | ConvertFrom-Json
+        $json._computer | Should -Be 'HV-NODE-01'
+        $json._note | Should -Match 'first page'
+    }
+    It 'a file written by another computer is ignored' {
+        Save-PhaseResult -Phase 1 -Code 0
+        $env:COMPUTERNAME = 'OTHER-HOST'
+        (Read-PhaseState).Count | Should -Be 0
+        $env:COMPUTERNAME = 'HV-NODE-01'
+        (Read-PhaseState).Count | Should -Be 1
+    }
+    It 'an unreadable file gives an empty state, and a new save starts again' {
+        Set-Content -LiteralPath $global:HVPhaseStatePath -Value 'this is { not json'
+        (Read-PhaseState).Count | Should -Be 0
+        Save-PhaseResult -Phase 4 -Code 0
+        (Read-PhaseState)['4'].code | Should -Be 0
+    }
+    It 'only the keys 1 to 4 are taken from the file' {
+        $text = '{ "_computer": "HV-NODE-01", "1": { "code": 0, "at": "x" }, "5": { "code": 0, "at": "x" }, "abc": 1 }'
+        Set-Content -LiteralPath $global:HVPhaseStatePath -Value $text
+        @((Read-PhaseState).Keys) | Should -Be @('1')
+    }
+    It 'a note that cannot be written is left out without an error' {
+        $global:HVPhaseStatePath = Join-Path (Join-Path (Get-HVFolder) 'no-such-folder') 'HyperV-Node.phases.json'
+        { Save-PhaseResult -Phase 1 -Code 0 } | Should -Not -Throw
+        (Read-PhaseState).Count | Should -Be 0
+    }
+}
+
+Describe 'What the first page says about a phase' {
+    BeforeEach {
+        Reset-HV
+        Install-HVMocks
+    }
+
+    It 'the code <Code> reads "<Words>"' -ForEach @(
+        @{ Code = 0; Words = 'done' }, @{ Code = 1; Words = 'not complete' }, @{ Code = 2; Words = 'stopped by you' }
+        @{ Code = 3; Words = 'a step failed' }, @{ Code = 10; Words = 'waits for the restart of Windows' }
+    ) {
+        $state = @{ '2' = [pscustomobject]@{ code = $Code; at = '2026-12-07 09:30' } }
+        Get-PhaseStateText -State $state -Phase 2 | Should -Be "$Words (2026-12-07 09:30)"
+    }
+    It 'an unknown code says "ended with code n"' {
+        $state = @{ '1' = [pscustomobject]@{ code = 7; at = '2026-12-07 09:30' } }
+        Get-PhaseStateText -State $state -Phase 1 | Should -Be 'ended with code 7 (2026-12-07 09:30)'
+    }
+    It 'a phase without a note is "not run yet"' {
+        Get-PhaseStateText -State @{} -Phase 3 | Should -Be 'not run yet'
+    }
+}
+
+Describe 'The next phase to do' {
+    BeforeEach { $script:Done = [pscustomobject]@{ code = 0; at = 'x' } }
+
+    It 'nothing run yet: phase 1' {
+        Get-NextPhase -State @{} | Should -Be 1
+    }
+    It 'the first phase that is not done: 1 done gives 2, 1 and 2 done give 3' {
+        Get-NextPhase -State @{ '1' = $script:Done } | Should -Be 2
+        Get-NextPhase -State @{ '1' = $script:Done; '2' = $script:Done } | Should -Be 3
+    }
+    It 'a phase that ended with a code other than 0 is offered again' {
+        $failed = [pscustomobject]@{ code = 10; at = 'x' }
+        Get-NextPhase -State @{ '1' = $failed; '2' = $script:Done } | Should -Be 1
+    }
+    It 'a phase not done after a later one that is: the first gap wins' {
+        Get-NextPhase -State @{ '1' = $script:Done; '3' = $script:Done } | Should -Be 2
+    }
+    It 'all four done: phase 4' {
+        $all = @{ '1' = $script:Done; '2' = $script:Done; '3' = $script:Done; '4' = $script:Done }
+        Get-NextPhase -State $all | Should -Be 4
+    }
+}
+
+Describe 'Invoke-Phase' {
+    BeforeEach {
+        Reset-HV
+        Install-HVMocks
+        Install-HVMocksExtraFlow
+        $script:Cfg = @{ Source = 'a test' }
+    }
+
+    It 'phase <Number> runs only <Name>, with the settings, and returns its code' -ForEach @(
+        @{ Number = 1; Name = 'Invoke-PhaseSetup' }, @{ Number = 2; Name = 'Invoke-PhaseLink' }
+        @{ Number = 3; Name = 'Invoke-PhaseScan' }, @{ Number = 4; Name = 'Invoke-PhaseReport' }
+    ) {
+        Set-HVFakeCode $Name 3
+        Invoke-Phase -Number $Number -Cfg $script:Cfg | Should -Be 3
+        @($global:HVCalls) | Should -Be @($Name)
+        Should -Invoke $Name -Times 1 -Exactly -ParameterFilter { $Cfg.Source -eq 'a test' }
+    }
+    It 'in a session that can ask every phase is noted with its code' -ForEach @(
+        @{ Number = 1 }, @{ Number = 2 }, @{ Number = 3 }, @{ Number = 4 }
+    ) {
+        $null = Invoke-Phase -Number $Number -Cfg $script:Cfg
+        (Read-PhaseState)["$Number"].code | Should -Be 0
+    }
+    It 'in a session that cannot ask, phase <Number> is NOT noted (a dry run says nothing about it)' -ForEach @(
+        @{ Number = 1 }, @{ Number = 2 }
+    ) {
+        Set-HVCanAsk $false
+        $null = Invoke-Phase -Number $Number -Cfg $script:Cfg
+        (Read-PhaseState).Count | Should -Be 0
+        Test-Path -LiteralPath $global:HVPhaseStatePath | Should -BeFalse
+    }
+    It 'in a session that cannot ask, phase <Number> IS noted (it reads, it does its work)' -ForEach @(
+        @{ Number = 3 }, @{ Number = 4 }
+    ) {
+        Set-HVCanAsk $false
+        Set-HVFakeCode (@('', '', '', 'Invoke-PhaseScan', 'Invoke-PhaseReport')[$Number]) 1
+        $null = Invoke-Phase -Number $Number -Cfg $script:Cfg
+        (Read-PhaseState)["$Number"].code | Should -Be 1
+    }
+}

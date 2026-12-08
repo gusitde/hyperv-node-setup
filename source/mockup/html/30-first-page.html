@@ -1,0 +1,34 @@
+  <div class="menuwrap" id="firstpage">
+    <div class="card term" aria-label="The first page of the wizard as the console shows it">
+      <div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="title">Administrator: Windows PowerShell {{+}}
+  &mdash; .\Setup-HyperVNode.ps1</span></div>
+      <pre id="menu" aria-live="polite"></pre>
+      <div class="termfoot"><span>The banner, the SERVER lines every run prints, then the first page: a numbered list, the default in [ ]. Click an {{+}}
+  entry to see {{+}}
+  its screens.</span></div>
+    </div>
+    <div class="card info">
+      <h3>The first page: choose by number</h3>
+      <p class="does">No switch is typed to choose a phase. The page shows how the last run of each phase ended and when, and offers the first phase {{+}}
+  that is {{+}}
+  not done. A phase reads the server itself every time it runs. Choose an example to see the page change:</p>
+      <div class="states" id="states" role="group" aria-label="Example states of a server"></div>
+      <dl class="facts">
+        <dt><kbd>1</kbd> to <kbd>4</kbd></dt><dd>starts that phase, also one that is done: it reads the server first and does only what is still to do</dd>
+        <dt><kbd>5</kbd> <kbd>6</kbd> <kbd>7</kbd></dt><dd>check the test VM, prepare it for a move, show the settings: a screen each, below the four {{+}}
+  phases</dd>
+        <dt><kbd>8</kbd></dt><dd>Exit</dd>
+        <dt><kbd>Enter</kbd></dt><dd>takes the number in [ ]: the next phase that is not done</dd>
+        <dt>Every phase</dt><dd>says what it does and why, asks its questions (each with its reason), and shows a dry run first: nothing is changed</dd>
+        <dt>Every change</dt><dd>is its own step: what it does, why, the command behind it, then yes or no. Anything that erases needs a typed yes</dd>
+        <dt>At the end</dt><dd>a results table: step, result, time. OK, DONE (the server was already so), FAIL, {{+}}
+  SKIP (declined, or left out with {{+}}
+  its reason: the phase goes on), STOP (declined, the phase ends), LEFT (not reached). Enter brings the first page back</dd>
+      </dl>
+    </div>
+  </div>
+  <p class="laterline"><b>Also on the first page:</b> <kbd>5</kbd> <a href="#check">Check the test VM</a> runs the 12 readiness checks, <kbd>6</kbd> {{+}}
+  <a href="#prepare">Prepare the test VM for a move</a> takes the ISO out of the VM (steps M.1 to M.3), <kbd>7</kbd> <a href="#settings">Settings</a> {{+}}
+  shows what the wizard holds. <b>Not done by this wizard:</b> joining the domain, any change on a cluster node, the move itself.</p>
+</section>
+

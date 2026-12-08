@@ -1,0 +1,21 @@
+.diagram{padding:12px 12px 6px}
+.diagram .cap{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:2px 6px 8px;font-size:.84rem;color:var(--muted)}
+.legend{display:flex;gap:14px;flex-wrap:wrap}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+svg{display:block;width:100%;height:auto}
+svg .box{fill:var(--panel-2);stroke:var(--line);stroke-width:1.5;transition:fill .2s,stroke .2s,opacity .2s}
+svg .frame{fill:none;stroke:var(--line);stroke-width:1.5;stroke-dasharray:5 5}
+svg .lbl{fill:var(--ink);font:600 13px system-ui,-apple-system,"Segoe UI",sans-serif}
+svg .sub{fill:var(--muted);font:12px system-ui,-apple-system,"Segoe UI",sans-serif}
+svg .mono{fill:var(--muted);font:11.5px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+svg .wire{fill:none;stroke:var(--muted);stroke-width:1.6;opacity:.55;transition:stroke .2s,opacity .2s}
+svg .move{fill:none;stroke:var(--accent);stroke-width:2.2;stroke-dasharray:8 6}
+svg .badge{fill:var(--fixed-soft);stroke:var(--fixed);stroke-width:1}
+svg .badgetxt{fill:var(--fixed);font:600 10.5px system-ui,-apple-system,"Segoe UI",sans-serif}
+svg .protect{fill:var(--safe-soft);stroke:var(--safe)}
+svg .erase{fill:var(--danger-soft);stroke:var(--danger)}
+svg.focus [data-q]{opacity:.38}
+svg.focus [data-q].hit{opacity:1}
+svg [data-q].hit .box, svg .box.hit{fill:var(--hit-soft);stroke:var(--hit);stroke-width:2.4}
+svg [data-q].hit .wire, svg .wire.hit{stroke:var(--hit);opacity:1;stroke-width:2.4}
+svg [data-q].hit .lbl{fill:var(--hit)}

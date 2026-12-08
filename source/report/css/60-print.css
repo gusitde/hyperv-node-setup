@@ -1,0 +1,19 @@
+@media print{
+nav.tabs,.tools,.controls,th button .arrow{display:none!important}
+section.panel[hidden]{display:block!important}
+:root:not([data-theme="light"]){--bg:#fff;--panel:#fff;--panel-2:#f0f2f5;--ink:#17202a;--muted:#5b6672;--line:#d7dce2;--accent:#1d4ed8;
+--accent-soft:#dbe6fd;--host:#7c8794;--ok:#15803d;--ok-soft:#dcfce7;--warn:#b45309;--warn-soft:#fef3c7;--fail:#b91c1c;--fail-soft:#fee2e2;
+--info:#0e7490;--info-soft:#cffafe;--shadow:none}
+body{background:#fff}
+.card,.kpi{box-shadow:none;break-inside:avoid}
+section.panel{break-before:page}
+section.panel:first-of-type{break-before:auto}
+.tablewrap{overflow:visible;border:0}
+table{font-size:.72rem}
+th,td{white-space:normal;overflow-wrap:anywhere;padding:4px 5px}
+td.num,th.num,.chip{white-space:normal}
+th{position:static}
+.g2,.g3{grid-template-columns:minmax(0,1fr)}
+.kpis,.kpis.k4{grid-template-columns:repeat(3,minmax(0,1fr))}
+.meter .seg,.meter .track,.bars .bar,.bars .bar i,.legend i,.state,.chip,.verdict,.stage,.count{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}

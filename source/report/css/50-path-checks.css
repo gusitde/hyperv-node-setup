@@ -1,0 +1,20 @@
+.stages{display:grid;grid-template-columns:minmax(0,1fr) 36px minmax(0,1fr) 36px minmax(0,1fr);align-items:stretch}
+.stage{background:var(--panel-2);border:1.5px solid var(--line);border-radius:12px;padding:12px 14px;min-width:0}
+.stage.slow{border:3px solid var(--warn)}
+.stage .t{margin:0 0 4px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.stage .m{margin:0;color:var(--muted);font-size:.84rem;overflow-wrap:anywhere}
+.flow{align-self:center;justify-self:center;color:var(--accent);font-size:1.5rem;line-height:1;font-weight:700}
+@media (max-width:700px){.stages{grid-template-columns:minmax(0,1fr)}.flow{transform:rotate(90deg);margin:6px 0}}
+.note-under{margin:10px 0 0}
+.check{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;padding:11px 0;border-bottom:1px solid var(--line)}
+.check:last-child{border-bottom:0}
+.check>div{min-width:0}
+.check .ttl{margin:0;font-weight:650;overflow-wrap:anywhere}
+.check details{overflow-wrap:anywhere}
+.check .det{margin:2px 0 0;color:var(--muted);font-size:.88rem;overflow-wrap:anywhere}
+.check details{margin-top:4px;font-size:.84rem}
+.check summary{cursor:pointer;color:var(--accent)}
+.assume{font-size:.86rem;color:var(--muted)}
+.assume li{margin:2px 0}
+footer{color:var(--muted);font-size:.8rem;padding:0 0 30px}
+.empty{padding:40px 18px;text-align:center}

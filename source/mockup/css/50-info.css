@@ -1,0 +1,11 @@
+.info{padding:16px 18px}
+.info h3{font-family:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;font-size:1.32rem;margin:0 0 4px;line-height:1.2}
+.info .key{display:inline-block;font-size:.78rem;color:var(--accent);background:var(--accent-soft);border-radius:6px;padding:1px 8px;margin-bottom:10px}
+.info p.does{margin:4px 0 12px}
+dl.facts{display:grid;grid-template-columns:max-content 1fr;gap:6px 14px;margin:0;font-size:.9rem}
+dl.facts dt{color:var(--muted);font-size:.78rem;letter-spacing:.04em;text-transform:uppercase;padding-top:2px}
+dl.facts dd{margin:0}
+.chip{display:inline-block;font-size:.76rem;border-radius:999px;padding:1px 9px;border:1px solid var(--line);color:var(--muted);margin:2px 4px 2px 0;
+  white-space:nowrap}
+.chip.hit{border-color:var(--hit);color:var(--hit);background:var(--hit-soft)}
+.chip.danger{border-color:var(--danger);color:var(--danger);background:var(--danger-soft)}

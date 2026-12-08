@@ -1,0 +1,214 @@
+<div class="phasehead" id="phase2">
+  <p class="eyebrow">Phase 2 &middot; changes Active Directory</p>
+  <h2>Link with the cluster</h2>
+  <p class="say">One question: the name of the Azure Local cluster. The wizard finds it, maps its nodes, checks them, and sets {{+}}
+  constrained delegation both ways in Active Directory, one account at a time. On this host it only refreshes the Kerberos tickets; {{+}}
+  it never changes a cluster node.</p>
+</div>
+<div class="phasebody">
+  <section class="card screens" id="screens" aria-label="The screens of phase 2">
+      <h3>Phase 2, as the console shows it</h3>
+      <p class="note">An example with a made-up cluster AZL-OLD of three nodes and the host HV-NODE-01. The console lines are those of the wizard; {{+}}
+  the names are examples.</p>
+      <div class="term"><div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="title">Phase 2 {{+}}
+  chosen with 2 on the first page: what it does and why, its one question, the dry run</span></div>
+<pre><span class="t-sec">-- Phase 2 - Link with the cluster -------------------------------------------</span>
+<span class="t-dim">  Lets this host and the Azure Local cluster move VMs to each other (shared-nothing live migration).</span>
+<span class="t-dim">  It changes Active Directory: the computer accounts of this host and of every node get constrained delegation.</span>
+<span class="t-dim">  On this host it only refreshes the Kerberos tickets. No cluster node is changed.</span>
+<span class="t-dim">  It needs a domain account that may set delegation (Domain Admins may).</span>
+
+<span class="t-hi">  Azure Local cluster to link this host with: its name, or the name of one of its nodes (Enter = none)</span>
+<span class="t-dim">  The name as Failover Cluster Manager shows it. The cluster is asked for its nodes; this answer changes nothing.</span>
+  &gt;: AZL-OLD
+<span class="t-ok">  OK    Cluster AZL-OLD (azl-old.corp.example): 3 node(s): AZL-N1 (Up), AZL-N2 (Up), AZL-N3 (Up)</span>
+<span class="t-info">  INFO  Answers saved in C:\Tools\HyperV-Node-Setup\HyperV-Node.answers.json</span>
+
+<span class="t-sec">==== CLUSTER AZL-OLD =========================================================</span>
+
+Node   State TCP 6600 TCP 445 Live migration This host to node Node to this host System
+----   ----- -------- ------- -------------- ----------------- ----------------- ------
+AZL-N1 Up    open     open    on, Kerberos   to set            to set            Microsoft Azure Stack HCI (25398)
+AZL-N2 Up    open     open    on, Kerberos   to set            to set            Microsoft Azure Stack HCI (25398)
+AZL-N3 Up    open     open    on, Kerberos   to set            to set            Microsoft Azure Stack HCI (25398)
+
+<span class="t-sec">-- Dry run first: nothing is changed -----------------------------------------</span>
+<span class="t-ok">  OK    2.1 Find: AZL-OLD (azl-old.corp.example) answers; 3 node(s) mapped: AZL-N1, AZL-N2, AZL-N3</span>
+<span class="t-ok">  OK    2.2 Nodes: every node is up and ready on its side</span>
+<span class="t-ask">  TODO  2.3 Account HV-NODE-01: gets constrained delegation to AZL-N1, AZL-N2, AZL-N3 (cifs and Microsoft Virtual System {{+}}
+  Migration Service), with 'any authentication protocol'</span>
+<span class="t-ask">  TODO  2.4a Account AZL-N1: gets constrained delegation to HV-NODE-01 (cifs and Microsoft Virtual System Migration Service), {{+}}
+  with 'any authentication protocol'</span>
+<span class="t-ask">  TODO  2.4b Account AZL-N2: gets constrained delegation to HV-NODE-01 (cifs and Microsoft Virtual System Migration Service), {{+}}
+  with 'any authentication protocol'</span>
+<span class="t-ask">  TODO  2.4c Account AZL-N3: gets constrained delegation to HV-NODE-01 (cifs and Microsoft Virtual System Migration Service), {{+}}
+  with 'any authentication protocol'</span>
+<span class="t-ask">  TODO  2.5 Tickets: this host's Kerberos tickets are refreshed, so the setting in Active Directory is used at once</span>
+<span class="t-info">  INFO  2.6 Verify: every account is read back from Active Directory, and every node is checked</span>
+
+<span class="t-hi">  Go through the steps now? Each change is explained and asked on its own before it is made.</span>
+  &gt; [y/N]: y</pre></div>
+      <div class="term"><div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="title">Phase 2 step {{+}}
+  by step: every account is explained, asked on its own, written and read back</span></div>
+<pre><span class="t-hi">  STEP 1/6  2.3  Account HV-NODE-01</span>  <span class="t-warn">[CHANGES ACTIVE DIRECTORY]</span>
+  <span class="t-sec">[</span><span class="t-dim">&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;{{+}}
+  &#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;{{+}}
+  </span><span class="t-sec">]</span><span class="t-dim">  0/6 steps</span>
+      What: adds 12 name(s) to the list "may delegate to" of the computer account HV-NODE-01:
+            the file service (cifs) and the migration service of AZL-N1, AZL-N2, AZL-N3, by short and by full name.
+            Sets "use any authentication protocol" on HV-NODE-01.
+            Nothing is removed; nothing else on the account changes.
+            Written on the domain controller dc01.corp.example, as CORP\hvadmin, through ADSI (no extra module is needed).
+            The names:
+              Microsoft Virtual System Migration Service/AZL-N1
+              Microsoft Virtual System Migration Service/azl-n1.corp.example
+              cifs/AZL-N1
+              cifs/azl-n1.corp.example
+              Microsoft Virtual System Migration Service/AZL-N2
+              Microsoft Virtual System Migration Service/azl-n2.corp.example
+              cifs/AZL-N2
+              cifs/azl-n2.corp.example
+              Microsoft Virtual System Migration Service/AZL-N3
+              Microsoft Virtual System Migration Service/azl-n3.corp.example
+              cifs/AZL-N3
+              cifs/azl-n3.corp.example
+      Why:  a move is started by an administrator, but HV-NODE-01 then talks to the node in that administrator's name.
+            Active Directory allows that only towards the services on this list.
+            What it allows: the system account of HV-NODE-01 may then act for any domain user that is not marked sensitive, also one
+            who is not signed in, towards these two services on those nodes, and towards nothing else. A live migration needs exactly this.
+<span class="t-sec">      Command: Set-ADComputer -Identity 'HV-NODE-01$' -Add @{ 'msDS-AllowedToDelegateTo' = &lt;the names&gt; }; {{+}}
+  Set-ADAccountControl -Identity 'HV-NODE-01$' -TrustedToAuthForDelegation $true</span>
+
+<span class="t-hi">  Make this change on HV-NODE-01 in Active Directory?</span>
+  &gt; [y/N]: y
+<span class="t-ok">  OK    written to HV-NODE-01</span>
+<span class="t-ok">  OK    checked: HV-NODE-01 read back from dc01.corp.example: 12 of 12 name(s) present, "any authentication protocol" set</span>
+
+<span class="t-hi">  STEP 2/6  2.4a  Account AZL-N1</span>  <span class="t-warn">[CHANGES ACTIVE DIRECTORY]</span>
+  <span class="t-sec">[&#9608;&#9608;&#9608;&#9608;&#9608;</span><span class="t-dim">&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;{{+}}
+  &#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;{{+}}
+  </span><span class="t-sec">]</span><span class="t-dim">  1/6 steps</span>
+      What: adds 4 name(s) to the list "may delegate to" of the computer account AZL-N1:
+            the file service (cifs) and the migration service of HV-NODE-01, by short and by full name.
+            Sets "use any authentication protocol" on AZL-N1.
+            Nothing is removed; nothing else on the account changes.
+            Written on the domain controller dc01.corp.example, as CORP\hvadmin, through ADSI (no extra module is needed).
+            The names:
+              Microsoft Virtual System Migration Service/HV-NODE-01
+              Microsoft Virtual System Migration Service/hv-node-01.corp.example
+              cifs/HV-NODE-01
+              cifs/hv-node-01.corp.example
+      Why:  the same in the other direction: in a move from the cluster to this host, AZL-N1 talks to this host
+            in the administrator's name.
+            What it allows: the system account of AZL-N1 may then act for any domain user that is not marked sensitive towards
+            these two services on this host, and towards nothing else.
+<span class="t-sec">      Command: Set-ADComputer -Identity 'AZL-N1$' -Add @{ 'msDS-AllowedToDelegateTo' = &lt;the names&gt; }; Set-ADAccountControl {{+}}
+  -Identity 'AZL-N1$' -TrustedToAuthForDelegation $true</span>
+
+<span class="t-hi">  Make this change on AZL-N1 in Active Directory?</span>
+  &gt; [y/N]: y
+<span class="t-ok">  OK    written to AZL-N1</span>
+<span class="t-ok">  OK    checked: AZL-N1 read back from dc01.corp.example: 4 of 4 name(s) present, "any authentication protocol" set</span>
+
+<span class="t-hi">  STEP 3/6  2.4b  Account AZL-N2</span>  <span class="t-warn">[CHANGES ACTIVE DIRECTORY]</span>
+  <span class="t-sec">[&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;</span><span class="t-dim">&#9617;&#9617;&#9617;&#9617;{{+}}
+  &#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;{{+}}
+  </span><span class="t-sec">]</span><span class="t-dim">  2/6 steps</span>
+      What: adds 4 name(s) to the list "may delegate to" of the computer account AZL-N2:
+            the file service (cifs) and the migration service of HV-NODE-01, by short and by full name.
+            Sets "use any authentication protocol" on AZL-N2.
+            Nothing is removed; nothing else on the account changes.
+            Written on the domain controller dc01.corp.example, as CORP\hvadmin, through ADSI (no extra module is needed).
+            The names:
+              Microsoft Virtual System Migration Service/HV-NODE-01
+              Microsoft Virtual System Migration Service/hv-node-01.corp.example
+              cifs/HV-NODE-01
+              cifs/hv-node-01.corp.example
+      Why:  the same in the other direction: in a move from the cluster to this host, AZL-N2 talks to this host
+            in the administrator's name.
+            What it allows: the system account of AZL-N2 may then act for any domain user that is not marked sensitive towards
+            these two services on this host, and towards nothing else.
+<span class="t-sec">      Command: Set-ADComputer -Identity 'AZL-N2$' -Add @{ 'msDS-AllowedToDelegateTo' = &lt;the names&gt; }; Set-ADAccountControl {{+}}
+  -Identity 'AZL-N2$' -TrustedToAuthForDelegation $true</span>
+
+<span class="t-hi">  Make this change on AZL-N2 in Active Directory?</span>
+  &gt; [y/N]: y
+<span class="t-ok">  OK    written to AZL-N2</span>
+<span class="t-ok">  OK    checked: AZL-N2 read back from dc01.corp.example: 4 of 4 name(s) present, "any authentication protocol" set</span>
+
+<span class="t-hi">  STEP 4/6  2.4c  Account AZL-N3</span>  <span class="t-warn">[CHANGES ACTIVE DIRECTORY]</span>
+  <span class="t-sec">[&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;{{+}}
+  </span><span class="t-dim">&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;{{+}}
+  </span><span class="t-sec">]</span><span class="t-dim">  3/6 steps</span>
+      What: adds 4 name(s) to the list "may delegate to" of the computer account AZL-N3:
+            the file service (cifs) and the migration service of HV-NODE-01, by short and by full name.
+            Sets "use any authentication protocol" on AZL-N3.
+            Nothing is removed; nothing else on the account changes.
+            Written on the domain controller dc01.corp.example, as CORP\hvadmin, through ADSI (no extra module is needed).
+            The names:
+              Microsoft Virtual System Migration Service/HV-NODE-01
+              Microsoft Virtual System Migration Service/hv-node-01.corp.example
+              cifs/HV-NODE-01
+              cifs/hv-node-01.corp.example
+      Why:  the same in the other direction: in a move from the cluster to this host, AZL-N3 talks to this host
+            in the administrator's name.
+            What it allows: the system account of AZL-N3 may then act for any domain user that is not marked sensitive towards
+            these two services on this host, and towards nothing else.
+<span class="t-sec">      Command: Set-ADComputer -Identity 'AZL-N3$' -Add @{ 'msDS-AllowedToDelegateTo' = &lt;the names&gt; }; Set-ADAccountControl {{+}}
+  -Identity 'AZL-N3$' -TrustedToAuthForDelegation $true</span>
+
+<span class="t-hi">  Make this change on AZL-N3 in Active Directory?</span>
+  &gt; [y/N]: y
+<span class="t-ok">  OK    written to AZL-N3</span>
+<span class="t-ok">  OK    checked: AZL-N3 read back from dc01.corp.example: 4 of 4 name(s) present, "any authentication protocol" set</span>
+
+<span class="t-hi">  STEP 5/6  2.5  Tickets</span>  <span class="t-warn">[CHANGES THIS SERVER]</span>
+  <span class="t-sec">[&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;{{+}}
+  &#9608;&#9608;</span><span class="t-dim">&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;{{+}}
+  </span><span class="t-sec">]</span><span class="t-dim">  4/6 steps</span>
+      What: throws away the Kerberos tickets of this server's system account. They come back by themselves.
+      Why:  Hyper-V on this host then asks for new tickets, so the setting in Active Directory is used at once and not hours later.
+<span class="t-sec">      Command: klist.exe -li 0x3e7 purge</span>
+
+<span class="t-hi">  Run this step?</span>
+  &gt; [y/N]: y
+<span class="t-ok">  OK    this host's Kerberos tickets are refreshed</span>
+
+<span class="t-hi">  STEP 6/6  2.6  Verify</span>
+  <span class="t-sec">[&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;{{+}}
+  &#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;</span><span class="t-dim">&#9617;&#9617;&#9617;&#9617;&#9617;{{+}}
+  </span><span class="t-sec">]</span><span class="t-dim">  5/6 steps</span>
+      What: reads every account back from Active Directory and checks every node again.
+      Why:  the phase is done when the proof says so, not when the changes were sent.
+
+Account    May delegate to  Any protocol
+-------    ---------------  ------------
+HV-NODE-01 12 of 12 name(s) yes
+AZL-N1     4 of 4 name(s)   yes
+AZL-N2     4 of 4 name(s)   yes
+AZL-N3     4 of 4 name(s)   yes
+<span class="t-ok">  PASS  Node AZL-N1: up, TCP 6600 and 445 open, delegation both ways, live migration on with Kerberos, switch and version 10.0 {{+}}
+  present</span>
+<span class="t-ok">  PASS  Node AZL-N2: up, TCP 6600 and 445 open, delegation both ways, live migration on with Kerberos, switch and version 10.0 {{+}}
+  present</span>
+<span class="t-ok">  PASS  Node AZL-N3: up, TCP 6600 and 445 open, delegation both ways, live migration on with Kerberos, switch and version 10.0 {{+}}
+  present</span>
+<span class="t-ok">  OK    The domain controller dc02.corp.example has the change too.</span>
+<span class="t-ok">  OK    checked: constrained delegation is set both ways for all 3 node(s)</span>
+
+<span class="t-sec">  ========================================================================</span>
+<span class="t-sec">  Phase 2 - Link with the cluster</span>
+<span class="t-sec">  Step  Name                                             Result Time</span>
+<span class="t-ok">  2.1   Find the cluster                                 DONE   -</span>
+<span class="t-ok">  2.2   Check the nodes                                  DONE   -</span>
+<span class="t-ok">  2.3   Account HV-NODE-01                               OK     00:01</span>
+<span class="t-ok">  2.4a  Account AZL-N1                                   OK     00:01</span>
+<span class="t-ok">  2.4b  Account AZL-N2                                   OK     00:01</span>
+<span class="t-ok">  2.4c  Account AZL-N3                                   OK     00:01</span>
+<span class="t-ok">  2.5   Tickets                                          OK     00:01</span>
+<span class="t-ok">  2.6   Verify                                           OK     00:04</span>
+<span class="t-sec">  ------------------------------------------------------------------------</span>
+  totals: 8 done, 0 failed, 0 not done
+<span class="t-ok">  OK    Phase 2 is complete: this host and the cluster can move VMs to each other. No cluster node was changed.</span>
+
+  Enter = back to the first page:</pre></div>

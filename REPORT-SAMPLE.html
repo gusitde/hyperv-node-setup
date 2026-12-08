@@ -1,0 +1,1218 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hyper-V node sizing report</title>
+<style>
+:root{--bg:#f5f6f8;--panel:#fff;--panel-2:#f0f2f5;--ink:#17202a;--muted:#5b6672;--line:#d7dce2;--accent:#1d4ed8;--accent-soft:#dbe6fd;
+--host:#7c8794;--ok:#15803d;--ok-soft:#dcfce7;--warn:#b45309;--warn-soft:#fef3c7;--fail:#b91c1c;--fail-soft:#fee2e2;--info:#0e7490;
+--info-soft:#cffafe;--shadow:0 1px 3px rgba(16,24,40,.08)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f141a;--panel:#18202a;--panel-2:#202b37;--ink:#e6ebf0;--muted:#9aa7b4;
+--line:#2f3b48;--accent:#7aa5ff;--accent-soft:#1e2f55;
+--host:#8a96a3;--ok:#4ade80;--ok-soft:#113321;--warn:#fbbf24;--warn-soft:#3a2c0b;--fail:#f87171;--fail-soft:#3b1616;--info:#22d3ee;
+--info-soft:#0c3038;--shadow:none}}
+:root[data-theme="dark"]{--bg:#0f141a;--panel:#18202a;--panel-2:#202b37;--ink:#e6ebf0;--muted:#9aa7b4;--line:#2f3b48;--accent:#7aa5ff;
+--accent-soft:#1e2f55;
+--host:#8a96a3;--ok:#4ade80;--ok-soft:#113321;--warn:#fbbf24;--warn-soft:#3a2c0b;--fail:#f87171;--fail-soft:#3b1616;--info:#22d3ee;
+--info-soft:#0c3038;--shadow:none}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+header.top{background:var(--panel);border-bottom:1px solid var(--line)}
+header.top .wrap{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:flex-end;justify-content:space-between;padding-top:18px;padding-bottom:14px}
+.eyebrow{margin:0;color:var(--muted);font-size:.78rem;letter-spacing:.08em;text-transform:uppercase;font-weight:650}
+h1{margin:2px 0 4px;font-size:1.55rem;line-height:1.2;text-wrap:balance;overflow-wrap:anywhere}
+.sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.meta{margin:0;color:var(--muted);font-size:.86rem;overflow-wrap:anywhere}
+.tools{display:flex;gap:8px}
+button,.btn{font:inherit;font-size:.86rem;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 12px;
+cursor:pointer}
+button:hover{border-color:var(--accent)}
+button:focus-visible,input:focus-visible,th button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+nav.tabs{background:var(--panel);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+nav.tabs .wrap{display:flex;gap:4px;overflow-x:auto}
+nav.tabs button{border:0;border-bottom:3px solid transparent;border-radius:0;background:none;padding:11px 14px;color:var(--muted);font-weight:600;
+white-space:nowrap}
+nav.tabs button[aria-selected="true"]{color:var(--accent);border-bottom-color:var(--accent)}
+nav.tabs .count{display:inline-block;margin-left:6px;padding:0 7px;border-radius:999px;font-size:.74rem;background:var(--fail-soft);color:var(--fail)}
+nav.tabs .count.warn{background:var(--warn-soft);color:var(--warn)}
+main{padding:20px 0 48px}
+section.panel[hidden]{display:none}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);padding:16px 18px;margin-bottom:16px}
+.card h2{margin:0 0 4px;font-size:1.05rem}
+.card h3{margin:14px 0 6px;font-size:.92rem}
+.sub{margin:0 0 12px;color:var(--muted);font-size:.86rem}
+.grid{display:grid;gap:16px}
+.g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media (max-width:900px){.g3,.g2{grid-template-columns:minmax(0,1fr)}}
+.verdict{border-left:6px solid var(--muted);padding:14px 18px}
+.verdict.ok{border-left-color:var(--ok);background:var(--ok-soft)}
+.verdict.warn{border-left-color:var(--warn);background:var(--warn-soft)}
+.verdict.fail{border-left-color:var(--fail);background:var(--fail-soft)}
+.verdict.info{border-left-color:var(--info);background:var(--info-soft)}
+.verdict .big{margin:0;font-size:1.25rem;font-weight:700;line-height:1.3;text-wrap:balance}
+.verdict p{margin:4px 0 0;overflow-wrap:anywhere}
+.kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-bottom:16px}
+.kpis.k4{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media (max-width:900px){.kpis,.kpis.k4{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;box-shadow:var(--shadow);min-width:0}
+.kpi .lbl{margin:0;color:var(--muted);font-size:.76rem;text-transform:uppercase;letter-spacing:.06em;font-weight:650}
+.kpi .val{margin:2px 0 0;font-size:1.45rem;font-weight:700;line-height:1.2;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.kpi .note{margin:0;color:var(--muted);font-size:.8rem}
+.meter{margin:10px 0 4px}
+.meter .track{position:relative;height:26px;background:var(--panel-2);border:1px solid var(--line);border-radius:7px;overflow:hidden;display:flex}
+.meter .seg{height:100%}
+.seg.host{background:var(--host)}
+.seg.in{background:var(--accent)}
+.seg.over{background:var(--fail)}
+.meter .mark{position:absolute;top:-1px;bottom:-1px;width:0;border-left:2px dashed var(--ink)}
+.meter .scale{display:flex;justify-content:space-between;color:var(--muted);font-size:.74rem;margin-top:2px}
+.state{display:inline-block;padding:1px 9px;border-radius:999px;font-size:.76rem;font-weight:700;letter-spacing:.03em}
+.state.ok{background:var(--ok-soft);color:var(--ok)}
+.state.warn{background:var(--warn-soft);color:var(--warn)}
+.state.fail{background:var(--fail-soft);color:var(--fail)}
+.state.info{background:var(--info-soft);color:var(--info)}
+.figs{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:.86rem;color:var(--muted);margin:6px 0 0}
+.figs b{color:var(--ink);font-variant-numeric:tabular-nums}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:.8rem;color:var(--muted);margin:8px 0 0}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:10px}
+table{border-collapse:collapse;width:100%;font-size:.86rem}
+th,td{padding:7px 10px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
+tbody tr:last-child td{border-bottom:0}
+th{background:var(--panel-2);font-weight:650;white-space:nowrap;position:sticky;top:0}
+th button{border:0;background:none;padding:0;font-weight:650;color:inherit;font-size:inherit}
+th button .arrow{color:var(--accent)}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tr.blocked td{color:var(--muted)}
+.other{color:var(--muted);font-size:.8rem;margin-top:2px}
+.policy-now{margin:0 0 10px;font-size:.88rem}
+.figs span{overflow-wrap:anywhere}
+.chip{display:inline-block;margin:1px 4px 1px 0;padding:0 7px;border-radius:6px;font-size:.74rem;border:1px solid var(--line);white-space:nowrap}
+.chip.fail{border-color:var(--fail);color:var(--fail)}
+.chip.warn{border-color:var(--warn);color:var(--warn)}
+.controls{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-bottom:12px}
+.controls label{font-size:.84rem;color:var(--muted);display:flex;gap:6px;align-items:center}
+input[type=text],input[type=number]{font:inherit;font-size:.9rem;color:var(--ink);background:var(--panel);border:1px solid var(--line);
+border-radius:7px;padding:5px 8px}
+input[type=number]{width:92px}
+input[type=text]{width:220px;max-width:100%}
+.bars{display:grid;grid-template-columns:minmax(90px,220px) minmax(0,1fr) auto;gap:6px 10px;align-items:center;font-size:.84rem}
+.bars .name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bars .bar{height:14px;background:var(--panel-2);border-radius:4px;overflow:hidden}
+.bars .bar i{display:block;height:100%;background:var(--accent);border-radius:4px}
+.bars .bar i.host{background:var(--host)}
+.bars .v{font-variant-numeric:tabular-nums;color:var(--muted);white-space:nowrap}
+.stages{display:grid;grid-template-columns:minmax(0,1fr) 36px minmax(0,1fr) 36px minmax(0,1fr);align-items:stretch}
+.stage{background:var(--panel-2);border:1.5px solid var(--line);border-radius:12px;padding:12px 14px;min-width:0}
+.stage.slow{border:3px solid var(--warn)}
+.stage .t{margin:0 0 4px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.stage .m{margin:0;color:var(--muted);font-size:.84rem;overflow-wrap:anywhere}
+.flow{align-self:center;justify-self:center;color:var(--accent);font-size:1.5rem;line-height:1;font-weight:700}
+@media (max-width:700px){.stages{grid-template-columns:minmax(0,1fr)}.flow{transform:rotate(90deg);margin:6px 0}}
+.note-under{margin:10px 0 0}
+.check{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;padding:11px 0;border-bottom:1px solid var(--line)}
+.check:last-child{border-bottom:0}
+.check>div{min-width:0}
+.check .ttl{margin:0;font-weight:650;overflow-wrap:anywhere}
+.check details{overflow-wrap:anywhere}
+.check .det{margin:2px 0 0;color:var(--muted);font-size:.88rem;overflow-wrap:anywhere}
+.check details{margin-top:4px;font-size:.84rem}
+.check summary{cursor:pointer;color:var(--accent)}
+.assume{font-size:.86rem;color:var(--muted)}
+.assume li{margin:2px 0}
+footer{color:var(--muted);font-size:.8rem;padding:0 0 30px}
+.empty{padding:40px 18px;text-align:center}
+@media print{
+nav.tabs,.tools,.controls,th button .arrow{display:none!important}
+section.panel[hidden]{display:block!important}
+:root:not([data-theme="light"]){--bg:#fff;--panel:#fff;--panel-2:#f0f2f5;--ink:#17202a;--muted:#5b6672;--line:#d7dce2;--accent:#1d4ed8;
+--accent-soft:#dbe6fd;--host:#7c8794;--ok:#15803d;--ok-soft:#dcfce7;--warn:#b45309;--warn-soft:#fef3c7;--fail:#b91c1c;--fail-soft:#fee2e2;
+--info:#0e7490;--info-soft:#cffafe;--shadow:none}
+body{background:#fff}
+.card,.kpi{box-shadow:none;break-inside:avoid}
+section.panel{break-before:page}
+section.panel:first-of-type{break-before:auto}
+.tablewrap{overflow:visible;border:0}
+table{font-size:.72rem}
+th,td{white-space:normal;overflow-wrap:anywhere;padding:4px 5px}
+td.num,th.num,.chip{white-space:normal}
+th{position:static}
+.g2,.g3{grid-template-columns:minmax(0,1fr)}
+.kpis,.kpis.k4{grid-template-columns:repeat(3,minmax(0,1fr))}
+.meter .seg,.meter .track,.bars .bar,.bars .bar i,.legend i,.state,.chip,.verdict,.stage,.count{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <div>
+    <p class="eyebrow">Hyper-V node setup &middot; sizing report</p>
+    <h1 id="title">Sizing report</h1>
+    <p class="meta" id="meta"></p>
+  </div>
+  <div class="tools"><button type="button" id="theme">Light / dark</button><button type="button" id="print">Print</button></div>
+</div></header>
+<nav class="tabs" aria-label="Report sections"><div class="wrap" role="tablist" id="tablist"></div></nav>
+<main><div class="wrap" id="panels"></div></main>
+<footer><div class="wrap" id="foot"></div></footer>
+
+<script id="report-data" type="application/json">{"meta":{"script":"2.0.0","scannedAt":"2026-12-07 23:18","account":"CORP\\hv-admin","accountBlock":"","sample":true},"policy":{"comfortPercent":80,"cpuRatio":4,"hostReserveGB":8,"rateEfficiency":80,"assumedLinkPercent":30},"host":{"name":"HV-NODE-01","versions":["8.0","8.1","8.2","8.3","9.0","9.1","9.2","9.3","10.0"],"switches":["ConvergedSwitch(management_compute)"],"volume":{"letter":"E","label":"RAID5","sizeGB":7932.0,"freeGB":7801.0},"known":true,"error":"","os":"Microsoft Windows Server 2022 Standard","build":"20348","cpuModel":"Intel(R) Xeon(R) Gold 6430 CPU @ 2.10GHz","cpuId":"Intel64 Family 6 Model 143 Stepping 8","cpuVendor":"GenuineIntel","sockets":2,"cores":64,"logical":128,"memoryGB":512.0,"memoryFreeGB":498.0,"nicGbps":25.0,"inbound":{"migrationOn":true,"anyNetwork":true,"networks":[],"port6600":"open","port445":"open"}},"cluster":{"name":"AZL-OLD","fqdn":"azl-old.corp.example","error":"","storage":{"known":true,"virtualDisks":3,"unhealthy":[],"jobs":0},"missingNodes":0},"nodes":[{"name":"AZL-N1","fqdn":"azl-n1.corp.example","state":"Up","scanned":true,"error":"","port6600":true,"port445":true,"delegationTo":true,"delegationFrom":true,"auth":"Kerberos","migrationOn":true,"anyNetwork":true,"networks":[],"versions":["8.0","8.1","8.2","8.3","9.0","9.1","9.2","9.3","10.0","10.5","11.0"],"switches":["ConvergedSwitch(management_compute)"],"latencyMs":0.4,"vms":7,"os":"Microsoft Azure Stack HCI","build":"25398","cpuModel":"Intel(R) Xeon(R) Gold 6248R CPU @ 3.00GHz","cpuId":"Intel64 Family 6 Model 85 Stepping 7","cpuVendor":"GenuineIntel","sockets":2,"cores":48,"logical":96,"memoryGB":384.0,"memoryFreeGB":96.0,"nicGbps":25.0,"known":true},{"name":"AZL-N2","fqdn":"azl-n2.corp.example","state":"Up","scanned":true,"error":"","port6600":true,"port445":true,"delegationTo":true,"delegationFrom":true,"auth":"Kerberos","migrationOn":true,"anyNetwork":true,"networks":[],"versions":["8.0","8.1","8.2","8.3","9.0","9.1","9.2","9.3","10.0","10.5","11.0"],"switches":["ConvergedSwitch(management_compute)"],"latencyMs":0.4,"vms":6,"os":"Microsoft Azure Stack HCI","build":"25398","cpuModel":"Intel(R) Xeon(R) Gold 6248R CPU @ 3.00GHz","cpuId":"Intel64 Family 6 Model 85 Stepping 7","cpuVendor":"GenuineIntel","sockets":2,"cores":48,"logical":96,"memoryGB":384.0,"memoryFreeGB":96.0,"nicGbps":25.0,"known":true},{"name":"AZL-N3","fqdn":"azl-n3.corp.example","state":"Up","scanned":true,"error":"","port6600":true,"port445":true,"delegationTo":true,"delegationFrom":true,"auth":"Kerberos","migrationOn":true,"anyNetwork":true,"networks":[],"versions":["8.0","8.1","8.2","8.3","9.0","9.1","9.2","9.3","10.0","10.5","11.0"],"switches":["ConvergedSwitch(management_compute)"],"latencyMs":0.4,"vms":6,"os":"Microsoft Azure Stack HCI","build":"25398","cpuModel":"Intel(R) Xeon(R) Gold 6248R CPU @ 3.00GHz","cpuId":"Intel64 Family 6 Model 85 Stepping 7","cpuVendor":"GenuineIntel","sockets":2,"cores":48,"logical":96,"memoryGB":384.0,"memoryFreeGB":96.0,"nicGbps":25.0,"known":true}],"volumes":[{"name":"C:\\ClusterStorage\\UserStorage_1","label":"UserStorage_1","sizeGB":9000.0,"freeGB":2600.0},{"name":"C:\\ClusterStorage\\UserStorage_2","label":"UserStorage_2","sizeGB":9000.0,"freeGB":5100.0}],"vms":[{"side":"cluster","computer":"AZL-N1","name":"APP-SQL01","id":"8b1adc0f-b3cf-4c06-886b-af617f5c42c0","state":"Running","running":true,"version":"10.0","generation":2,"cpu":16,"cpuUsage":5,"memoryGB":128.0,"memAssignedGB":128.0,"memDemandGB":77.0,"dynamic":false,"memMinGB":64.0,"memMaxGB":128.0,"memNeedGB":129.02,"disks":1,"diskGB":1200.0,"usedGB":820.0,"passThrough":0,"sharedDisk":false,"switches":"ConvergedSwitch(management_compute)","vlans":"210","checkpoints":0,"clustered":true,"compat":false,"compatMode":"","tpm":false,"devices":0,"iso":0,"replication":"","platform":false,"flags":"compat,clustered","blockers":"","movable":true,"counted":true,"otherSide":"processor compatibility is off and the processors differ: Hyper-V checks that at the move"},{"side":"cluster","computer":"AZL-N1","name":"APP-WEB01","id":"5f0923c2-57d3-46a1-9336-c143ae0b4123","state":"Running","running":true,"version":"10.0","generation":2,"cpu":4,"cpuUsage":7,"memoryGB":16.0,"memAssignedGB":16.0,"memDemandGB":10.0,"dynamic":false,"memMinGB":8.0,"memMaxGB":16.0,"memNeedGB":16.15,"disks":1,"diskGB":200.0,"usedGB":96.0,"passThrough":0,"sharedDisk":false,"switches":"ConvergedSwitch(management_compute)","vlans":"210","checkpoints":0,"clustered":true,"compat":true,"compatMode":"","tpm":false,"devices":0,"iso":0,"replication":"","platform":false,"flags":"clustered","blockers":"","movable":true,"counted":true,"otherSide":"ok"},{"side":"cluster","computer":"AZL-N1","name":"azl-old-arcbridge-control-plane-0-7f3c","id":"39718dc3-8644-4699-96fa-1ac6fa6759b6","state":"Running","running":true,"version":"11.0","generation":2,"cpu":4,"cpuUsage":7,"memoryGB":16.0,"memAssignedGB":16.0,"memDemandGB":10.0,"dynamic":false,"memMinGB":8.0,"memMaxGB":16.0,"memNeedGB":16.15,"disks":1,"diskGB":100.0,"usedGB":42.0,"passThrough":0,"sharedDisk":false,"switches":"ConvergedSwitch(management_compute)","vlans":"126","checkpoints":0,"clustered":true,"compat":true,"compatMode":"","tpm":false,"devices":0,"iso":0,"replication":"","platform":true,"flags":"version,platform,clustered","blockers":"configuration version 11.0 does not run on this host","movable":false,"counted":false,"otherSide":"configuration version 11.0 does not run on this host; looks like a VM of Azure Local itself (Arc resource bridge or AKS): left out of the fit"},{"side":"cluster","computer":"AZL-N1","name":"DC01","id":"370e0b8c-868a-40e4-9c50-4d41b0909a6f","state":"Running","running":true,"version":"10.0","generation":2,"cpu":2,"cpuUsage":5,"memoryGB":8.0,"memAssignedGB":8.0,"memDemandGB":5.0,"dynamic":false,"memMinGB":4.0,"memMaxGB":8.0,"memNeedGB":8.09,"disks":1,"diskGB":127.0,"usedGB":38.0,"passThrough":0,"sharedDisk":false,"switches":"ConvergedSwitch(management_compute)","vlans":"126","checkpoints":0,"clustered":true,"compat":true,"compatMode":"","tpm":false,"devices":0,"iso":0,"replication":"","platform":false,"flags":"clustered","blockers":"","movable":true,"counted":true,"otherSide":"ok"},{"side":"cluster","computer":"AZL-N1","name":"ERP-APP01","id":"aa7d0513-268b-4980-a836-710a50649fb2","state":"Running","running":true,"version":"11.0","generation":2,"cpu":8,"cpuUsage":4,"memoryGB":64.0,"memAssignedGB":64.0,"memDemandGB":38.0,"dynamic":false,"memMinGB":32.0,"memMaxGB":64.0,"memNeedGB":64.52,"disks":1,"diskGB":500.0,"usedGB":310.0,"passThrough":0,"sharedDisk":false,"switches":"ConvergedSwitch(management_compute)","vlans":"126","checkpoints":0,"clustered":true,"compat":true,"compatMode":"","tpm":false,"devices":0,"iso":0,"replication":"","platform":false,"flags":"version,clustered","blockers":"configuration version 11.0 does not run on this host","movable":false,"counted":false,"otherSide":"configuration version 11.0 does not run on this host"},{"side":"cluster","computer":"AZL-N1","name":"MES-APP01","id":"ee6ddd03-15f8-4969-9b8d-bfe6914ac352","state":"Running","running":true,"version":"10.0","generation":2,"cpu":4,"cpuUsage":7,"memoryGB":24.0,"memAssignedGB":24.0,"memDemandGB":14.0,"dynamic":false,"memMinGB":12.0,"memMaxGB":24.0,"memNeedGB":24.21,"disks":1,"diskGB":250.0,"usedGB":140.0,"passThrough":0,"sharedDisk":false,"switches":"ConvergedSwitch(management_compute)","vlans":"320","checkpoints":0,"clustered":true,"compat":true,"compatMode":"","tpm":true,"devices":0,"iso":0,"replication":"","platform":false,"flags":"tpm,clustered","blockers":"","movable":true,"counted":true,"otherSide":"virtual TPM: its key protector must be on this host first"},{"side":"cluster","computer":"AZL-N1","name":"TEST-OLD01","id":"d7e7d197-5ab2-4991-a24a-a9bbee1c50d1","state":"Off","running":false,"version":"9.0","generation":2,"cpu":2,"cpuUsage":0,"memoryGB":4.0,"memAssignedGB":0.0,"memDemandGB":0.0,"dynamic":false,"memMinGB":2.0,"memMaxGB":4.0,"memNeedGB":4.05,"disks":1,"diskGB":127.0,"usedGB":29.0,"passThrough":0,"sharedDisk":false,"switches":"ConvergedSwitch(management_compute)","vlans":"126","checkpoints":0,"clustered":true,"compat":true,"compatMode":"","tpm":false,"devices":0,"iso":0,"replication":"","platform":false,"flags":"off,clustered","blockers":"","movable":true,"counted":true,"otherSide":"ok"},{"side":"cluster","computer":"AZL-N2","name":"APP-SQL02","id":"cc164604-ecff-4eef-9f79-3e5c37d062e4","state":"Running","running":true,"version":"10.0","generation":2,"cpu":16,"cpuUsage":5,"memoryGB":128.0,"memAssignedGB":128.0,"memDemandGB":77.0,"dynamic":false,"memMinGB":64.0,"memMaxGB":128.0,"memNeedGB":129.02,"disks":1,"diskGB":1200.0,"usedGB":790.0,"passThrough":0,"sharedDisk":false,"switches":"ConvergedSwitch(management_compute)","vlans":"210","checkpoints":0,"clustered":true,"compat":false,"compatMode":"","tpm":false,"devices":0,"iso":0,"replication":"","platform":false,"flags":"compat,clustered","blockers":"","movable":true,"counted":true,"otherSide":"processor compatibility is off and the processors differ: Hyper-V checks that at the move"},{"side":"cluster","computer":"AZL-N2","name":"APP-WEB02","id":"5ccaa417-6257-4069-9a77-04e207e2d043","state":"Running","running":true,"version":"10.0","generation":2,"cpu":4,"cpuUsage":7,"memoryGB":16.0,"memAssignedGB":16.0,"memDemandGB":10.0,"dynamic":false,"memMinGB":8.0,"memMaxGB":16.0,"memNeedGB":16.15,"disks":1,"diskGB":200.0,"usedGB":91.0,"passThrough":0,"sharedDisk":false,"switches":"ConvergedSwitch(management_compute)","vlans":"210","checkpoints":0,"clustered":true,"compat":true,"compatMode":"","tpm":false,"devices":0,"iso":0,"replication":"","platform":false,"flags":"clustered","blockers":"","movable":true,"counted":true,"otherSide":"ok"},{"side":"cluster","computer":"AZL-N2","name":"BI-RPT01","id":"58321516-27be-4a6c-96e9-9f17c3769895","state":"Running","running":true,"version":"10.0","generation":2,"cpu":8,"cpuUsage":4,"memoryGB":32.0,"memAssignedGB":38.0,"memDemandGB":19.0,"dynamic":true,"memMinGB":16.0,"memMaxGB":64.0,"memNeedGB":38.32,"disks":1,"diskGB":400.0,"usedGB":205.0,"passThrough":0,"sharedDisk":false,"switches":"ConvergedSwitch(management_compute)","vlans":"126","checkpoints":0,"clustered":true,"compat":true,"compatMode":"","tpm":false,"devices":0,"iso":0,"replication":"","platform":false,"flags":"dynamic,clustered","blockers":"","movable":true,"counted":true,"otherSide":"ok"},{"side":"cluster","computer":"AZL-N2","name":"DC02","id":"a51bec5b-db5f-4b7e-bc91-843f240ebdcf","state":"Running","running":true,"version":"10.0","generation":2,"cpu":2,"cpuUsage":5,"memoryGB":8.0,"memAssignedGB":8.0,"memDemandGB":5.0,"dynamic":false,"memMinGB":4.0,"memMaxGB":8.0,"memNeedGB":8.09,"disks":1,"diskGB":127.0,"usedGB":37.0,"passThrough":0,"sharedDisk":false,"switches":"ConvergedSwitch(management_compute)","vlans":"126","checkpoints":0,"clustered":true,"compat":true,"compatMode":"","tpm":false,"devices":0,"iso":0,"replication":"","platform":false,"flags":"clustered","blockers":"","movable":true,"counted":true,"otherSide":"ok"},{"side":"cluster","computer":"AZL-N2","name":"MON01","id":"6b05e12b-ef13-435c-b128-d0b139f49da7","state":"Running","running":true,"version":"10.0","generation":2,"cpu":4,"cpuUsage":7,"memoryGB":16.0,"memAssignedGB":16.0,"memDemandGB":10.0,"dynamic":false,"memMinGB":8.0,"memMaxGB":16.0,"memNeedGB":16.15,"disks":1,"diskGB":300.0,"usedGB":180.0,"passThrough":0,"sharedDisk":false,"switches":"ConvergedSwitch(management_compute)","vlans":"126","checkpoints":0,"clustered":true,"compat":true,"compatMode":"","tpm":false,"devices":0,"iso":0,"replication":"","platform":false,"flags":"clustered","blockers":"","movable":true,"counted":true,"otherSide":"ok"},{"side":"cluster","computer":"AZL-N2","name":"PRINT01","id":"819b962d-64e4-4088-9bbb-d34e0db160f5","state":"Running","running":true,"version":"10.0","generation":2,"cpu":2,"cpuUsage":5,"memoryGB":8.0,"memAssignedGB":8.0,"memDemandGB":5.0,"dynamic":false,"memMinGB":4.0,"memMaxGB":8.0,"memNeedGB":8.09,"disks":1,"diskGB":127.0,"usedGB":52.0,"passThrough":0,"sharedDisk":false,"switches":"vSwitch-Legacy","vlans":"126","checkpoints":0,"clustered":true,"compat":true,"compatMode":"","tpm":false,"devices":0,"iso":0,"replication":"","platform":false,"flags":"switch,clustered","blockers":"","movable":true,"counted":true,"otherSide":"no switch 'vSwitch-Legacy' on this host"},{"side":"cluster","computer":"AZL-N3","name":"APP-WEB03","id":"25e8875e-3071-45b7-9899-0a06c98a823f","state":"Running","running":true,"version":"10.0","generation":2,"cpu":4,"cpuUsage":7,"memoryGB":16.0,"memAssignedGB":16.0,"memDemandGB":10.0,"dynamic":false,"memMinGB":8.0,"memMaxGB":16.0,"memNeedGB":16.15,"disks":1,"diskGB":200.0,"usedGB":88.0,"passThrough":0,"sharedDisk":false,"switches":"ConvergedSwitch(management_compute)","vlans":"210","checkpoints":0,"clustered":true,"compat":true,"compatMode":"","tpm":false,"devices":0,"iso":0,"replication":"","platform":false,"flags":"clustered","blockers":"","movable":true,"counted":true,"otherSide":"ok"},{"side":"cluster","computer":"AZL-N3","name":"ERP-DB01","id":"0f7c4b5c-9393-4923-a35a-945feadbcee5","state":"Running","running":true,"version":"11.0","generation":2,"cpu":12,"cpuUsage":8,"memoryGB":96.0,"memAssignedGB":96.0,"memDemandGB":58.0,"dynamic":false,"memMinGB":48.0,"memMaxGB":96.0,"memNeedGB":96.77,"disks":1,"diskGB":900.0,"usedGB":640.0,"passThrough":0,"sharedDisk":false,"switches":"ConvergedSwitch(management_compute)","vlans":"126","checkpoints":0,"clustered":true,"compat":true,"compatMode":"","tpm":false,"devices":0,"iso":0,"replication":"","platform":false,"flags":"version,clustered","blockers":"configuration version 11.0 does not run on this host","movable":false,"counted":false,"otherSide":"configuration version 11.0 does not run on this host"},{"side":"cluster","computer":"AZL-N3","name":"FS01","id":"5b3acc08-b283-4de3-8f69-d28f6513c9e8","state":"Running","running":true,"version":"10.0","generation":2,"cpu":4,"cpuUsage":7,"memoryGB":16.0,"memAssignedGB":16.0,"memDemandGB":10.0,"dynamic":false,"memMinGB":8.0,"memMaxGB":16.0,"memNeedGB":16.15,"disks":1,"diskGB":2400.0,"usedGB":1730.0,"passThrough":0,"sharedDisk":false,"switches":"ConvergedSwitch(management_compute)","vlans":"126","checkpoints":2,"clustered":true,"compat":true,"compatMode":"","tpm":false,"devices":0,"iso":0,"replication":"","platform":false,"flags":"checkpoint,clustered","blockers":"","movable":true,"counted":true,"otherSide":"2 checkpoint(s)"},{"side":"cluster","computer":"AZL-N3","name":"JUMP01","id":"1f9184e9-5e72-4129-aa8e-07a1f30343ff","state":"Running","running":true,"version":"10.0","generation":2,"cpu":2,"cpuUsage":5,"memoryGB":8.0,"memAssignedGB":14.0,"memDemandGB":5.0,"dynamic":true,"memMinGB":4.0,"memMaxGB":16.0,"memNeedGB":14.13,"disks":1,"diskGB":127.0,"usedGB":44.0,"passThrough":0,"sharedDisk":false,"switches":"ConvergedSwitch(management_compute)","vlans":"126","checkpoints":0,"clustered":true,"compat":true,"compatMode":"","tpm":false,"devices":0,"iso":0,"replication":"","platform":false,"flags":"dynamic,clustered","blockers":"","movable":true,"counted":true,"otherSide":"ok"},{"side":"cluster","computer":"AZL-N3","name":"LIC01","id":"dc598949-9b1e-499d-82d2-e0c0ddee4cd1","state":"Running","running":true,"version":"10.0","generation":2,"cpu":2,"cpuUsage":5,"memoryGB":4.0,"memAssignedGB":4.0,"memDemandGB":2.0,"dynamic":false,"memMinGB":2.0,"memMaxGB":4.0,"memNeedGB":4.05,"disks":1,"diskGB":80.0,"usedGB":31.0,"passThrough":0,"sharedDisk":false,"switches":"ConvergedSwitch(management_compute)","vlans":"126","checkpoints":0,"clustered":true,"compat":true,"compatMode":"","tpm":false,"devices":0,"iso":1,"replication":"","platform":false,"flags":"iso,clustered","blockers":"","movable":true,"counted":true,"otherSide":"an ISO is attached: eject it first"},{"side":"cluster","computer":"AZL-N3","name":"MES-HIST01","id":"be8346c1-355f-4e8c-a2f5-0f456dbc04dc","state":"Running","running":true,"version":"10.0","generation":2,"cpu":6,"cpuUsage":9,"memoryGB":48.0,"memAssignedGB":48.0,"memDemandGB":29.0,"dynamic":false,"memMinGB":24.0,"memMaxGB":48.0,"memNeedGB":48.4,"disks":1,"diskGB":1600.0,"usedGB":1240.0,"passThrough":0,"sharedDisk":false,"switches":"ConvergedSwitch(management_compute)","vlans":"320","checkpoints":0,"clustered":true,"compat":true,"compatMode":"","tpm":false,"devices":0,"iso":0,"replication":"","platform":false,"flags":"clustered","blockers":"","movable":true,"counted":true,"otherSide":"ok"},{"side":"host","computer":"HV-NODE-01","name":"VM01","id":"6e0967b2-a4af-43ca-8c3e-3cea00fc6a5e","state":"Off","running":false,"version":"10.0","generation":2,"cpu":2,"cpuUsage":0,"memoryGB":8.0,"memAssignedGB":0.0,"memDemandGB":0.0,"dynamic":false,"memMinGB":4.0,"memMaxGB":8.0,"memNeedGB":8.09,"disks":1,"diskGB":127.0,"usedGB":11.0,"passThrough":0,"sharedDisk":false,"switches":"ConvergedSwitch(management_compute)","vlans":"126","checkpoints":0,"clustered":false,"compat":true,"compatMode":"","tpm":false,"devices":0,"iso":0,"replication":"","platform":false,"flags":"","blockers":"","movable":true,"counted":true,"otherSide":"ok"}],"path":{"measured":true,"node":"AZL-N1","sizeMB":1024,"diskWriteMBps":310.5,"uploadMBps":905.2,"downloadMBps":880.4,"error":"","direct":true,"capped":false,"linkGbps":25.0,"maxMigrations":2,"maxStorageMigrations":2,"option":"SMB","auth":"Kerberos"},"fit":{"vms":16,"memUsableGB":504.0,"memHostGB":8.1,"memIncomingGB":496.2,"memPercent":100.1,"memWorstPercent":105.6,"cpuLogical":128,"cpuHost":2,"cpuIncoming":82,"cpuRatio":0.66,"diskSizeGB":7932.0,"diskUsedNowGB":131.0,"diskIncomingGB":5611.0,"diskIncomingMaxGB":8665.0,"diskPercent":72.4,"diskWorstPercent":110.9,"fitsAll":false,"fitCount":15,"limit":"memory","judged":true,"unknown":[],"memLevel":"FAIL","diskLevel":"WARN","cpuLevel":"PASS","noSize":0},"estimate":{"dataGB":6099.0,"rateMBps":248.4,"rateExactMBps":248.4,"basis":"measured","hours":7.0},"checks":[{"level":"PASS","area":"Source","title":"The cluster's storage is healthy: 3 virtual disk(s), no storage job running","detail":"Read from one node at the scan. Read it again right before each move window.","vms":[]},{"level":"FAIL","area":"Version","title":"2 VM(s) have a configuration version this host cannot run","detail":"This host runs the versions 8.0, 8.1, 8.2, 8.3, 9.0, 9.1, 9.2, 9.3, 10.0. A version is never lowered, and Azure Local carries versions that Windows Server 2022 does not run (such as 10.5, 11.0, 11.2 and 12.0). The usual way for such a VM: a new VM on this host around copies of its virtual disks. The guest system is kept; the VM gets a new ID and loses its virtual TPM, so have BitLocker recovery keys at hand. The other way: a host with a newer Windows Server.","vms":["ERP-APP01","ERP-DB01"]},{"level":"WARN","area":"Platform","title":"1 VM(s) look like VMs of Azure Local itself (Arc resource bridge, AKS)","detail":"They belong to the cluster and are left out of the fit. If one is a workload of yours, tick it in the Workloads tab. Do not move the cluster's own VMs by hand. They are found by their names: an AKS worker VM of a node pool with another name is not recognised and counts as a workload: untick it in the Workloads tab.","vms":["azl-old-arcbridge-control-plane-0-7f3c"]},{"level":"FAIL","area":"Memory","title":"Memory: the VMs in the fit need 496 GB; with this host's own VMs that is 100.1 % of its 504 GB","detail":"Comfortable up to 80 %. The host keeps 8 GB for itself. If every VM with dynamic memory grows to its maximum: 105.6 %.","vms":[]},{"level":"WARN","area":"Disk","title":"Disk: the VMs in the fit hold 5.48 TB on disk; the data volume would be 72.4 % full, and 110.9 % if their disks grow to full size","detail":"Comfortable up to 80 %. Their virtual disks can grow to 8.46 TB: then the volume would be 110.9 % full. That is more than the volume holds, and a full volume pauses every VM on it.","vms":[]},{"level":"PASS","area":"Processors","title":"Processors: 84 virtual processors on 128 logical processors = 0.66 to 1","detail":"Comfortable up to 4 to 1. This counts what is assigned, not what is used.","vms":[]},{"level":"WARN","area":"Processors","title":"2 VM(s) have processor compatibility off, and this host has another processor model","detail":"This host: Intel(R) Xeon(R) Gold 6430 CPU @ 2.10GHz. Hyper-V checks at the move whether the VM can run on these processors (Compare-VM shows it beforehand). If it refuses: turn processor compatibility on with the VM shut down once, or move the VM shut down.","vms":["APP-SQL01","APP-SQL02"]},{"level":"WARN","area":"Network","title":"1 VM(s) use a virtual switch name this host does not have","detail":"This host has: ConvergedSwitch(management_compute). Hyper-V refuses a move when the VM's switch is not found here: make a switch of the same name on this host first, or give the VM another switch as part of the move.","vms":["PRINT01"]},{"level":"INFO","area":"Network","title":"The VMs use the VLAN IDs 126, 210, 320","detail":"The physical switch ports of this host must carry these VLANs tagged, or the VMs have no network after the move. VLANs of trunk cards are not read here.","vms":[]},{"level":"WARN","area":"Security","title":"1 VM(s) have a virtual TPM","detail":"The VM's key protector must be usable on this host before the move, or the VM does not start here. On Azure Local a VM with Trusted launch keeps its key in the cluster's own key vault: plan that move with the cluster's owner.","vms":["MES-APP01"]},{"level":"WARN","area":"Disk","title":"1 VM(s) have an ISO attached","detail":"An attached ISO stops the move (0xC03A0014) unless this host reaches the same path: eject it first.","vms":["LIC01"]},{"level":"WARN","area":"Disk","title":"1 VM(s) have checkpoints","detail":"Checkpoints move too and make the move longer: delete or apply them first. Their data is counted in the sizes of this report.","vms":["FS01"]},{"level":"WARN","area":"Platform","title":"19 VM(s) are roles of the cluster","detail":"A VM leaves its cluster role before it moves off the cluster (Remove-ClusterGroup \u003cvm> -RemoveResources keeps the VM). A VM that Azure manages on Azure Local keeps its Azure resource behind: plan that with the cluster's owner.","vms":[]},{"level":"INFO","area":"Scope","title":"1 VM(s) are not running","detail":"They are counted with their start-up memory, and only their disks (and a saved state) take move time.","vms":["TEST-OLD01"]},{"level":"WARN","area":"Platform","title":"This host runs Windows Server Standard: its licence covers two Windows Server VMs","detail":"On Azure Local the Windows Server guests may be licensed through the cluster (its Windows Server subscription or Azure Hybrid Benefit). On this host they need Windows Server licences of their own: Standard covers two Windows Server VMs for each full licensing of the host's cores, Datacenter any number. Windows Server Datacenter: Azure Edition runs only on Azure and Azure Local.","vms":[]},{"level":"INFO","area":"Platform","title":"This host is one server","detail":"After the move the VMs have no failover to another server: a host fault or its maintenance stops them. Plan backup and restore for it.","vms":[]},{"level":"INFO","area":"After a move","title":"One copy only: check that the VM is gone from the cluster after its move","detail":"A copy left behind with the same network address takes the VM's traffic, and a second copy of a domain controller damages the directory. A live move removes the original by itself; an export or a copy does not. Move domain controllers one at a time and check their replication after each.","vms":[]},{"level":"PASS","area":"Path","title":"This host accepts a move: live migration is on, TCP 6600 and 445 are let in","detail":"It takes live migrations on any network.","vms":[]},{"level":"PASS","area":"Path","title":"Constrained delegation is set both ways for every node","detail":"Kerberos, any authentication protocol, for cifs and the Microsoft Virtual System Migration Service.","vms":[]},{"level":"PASS","area":"Path","title":"Transfer measured with AZL-N1: 880 MB/s from the node, 905 MB/s to it; this host's data volume takes 310 MB/s","detail":"A test file of 1024 MB, written to and read from the node's system drive under its management name (SMB). A real move reads the VMs from the cluster's storage and may use other network cards: take the figure as a floor, not as a promise.","vms":[]},{"level":"WARN","area":"Path","title":"This host's data volume is the slowest stage: 310 MB/s against 880 MB/s from the network","detail":"The move takes as long as the volume needs to write. A parity volume (RAID 5) writes slowly: that also slows the VMs later.","vms":[]}]}</script>
+<script>
+(function () {
+  'use strict';
+  var D = JSON.parse(document.getElementById('report-data').textContent);
+  var $ = function (id) { return document.getElementById(id); };
+  function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  // A figure of the data as a number, read as the script's [double] reads it: a missing figure is 0.
+  function num(x) { var n = Number(x); return isFinite(n) ? n : 0; }
+  // "1 VM", "2 VMs".
+  function plural(n, one, many) { return n + ' ' + (n === 1 ? one : (many || one + 's')); }
+  // A text of the data with one full stop at the end; sentence() also gives it a capital first.
+  function clause(s) {
+    var t = String(s == null ? '' : s).trim();
+    return t + (!t || /[.!?]$/.test(t) ? '' : '.');
+  }
+  function sentence(s) { var t = clause(s); return t.charAt(0).toUpperCase() + t.slice(1); }
+  $('theme').addEventListener('click', function () {
+    var r = document.documentElement, dark = r.getAttribute('data-theme') === 'dark' ||
+      (!r.getAttribute('data-theme') && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+    r.setAttribute('data-theme', dark ? 'light' : 'dark');
+  });
+  // On paper every list of VM names is open; the lists that were closed close again after printing.
+  var printOpened = [];
+  function openForPrint() {
+    Array.prototype.forEach.call(document.querySelectorAll('details:not([open])'), function (d) { d.open = true; printOpened.push(d); });
+  }
+  function closeAfterPrint() {
+    printOpened.forEach(function (d) { d.open = false; });
+    printOpened = [];
+  }
+  window.addEventListener('beforeprint', openForPrint);
+  window.addEventListener('afterprint', closeAfterPrint);
+  $('print').addEventListener('click', function () { openForPrint(); window.print(); });
+  var TEMPLATE_NOTE = '<div class="card empty"><h2>This page is the template of the sizing report</h2>' +
+    '<p class="sub">It holds no data. On the Hyper-V host start <code>.\\Setup-HyperVNode.ps1</code> and choose on its first page ' +
+    'phase 3 (it scans this host and the cluster), then phase 4 (it makes the report from that scan): ' +
+    'phase 4 writes <code>HyperV-Node.report.html</code> next to the script, with the data inside.</p></div>';
+  if (typeof D === 'string' || !D || !D.host) {
+    $('panels').innerHTML = TEMPLATE_NOTE;
+    return;
+  }
+
+  // ---------------------------------------------------------------- data
+  var H = D.host, VOL = H.volume || { letter: '?', label: '', sizeGB: 0, freeGB: 0 }, CL = D.cluster || {};
+  var hasCluster = !!(CL.name && !CL.error);
+  var VMS = (D.vms || []).filter(function (v) { return v.side === 'cluster'; });
+  var HOSTVMS = (D.vms || []).filter(function (v) { return v.side === 'host'; });
+  var NODES = D.nodes || [];
+  var MISSING = NODES.filter(function (n) { return !n.scanned; });
+  // A VM of the cluster is in the fit unless the reader decides otherwise: it can move as it is and is
+  // not a VM of Azure Local itself (the script's "counted").
+  function counted(v) { return v.counted == null ? !!(v.movable && !v.platform) : !!v.counted; }
+  function scanPolicy() {
+    var p = D.policy || {};
+    return { comfortPercent: num(p.comfortPercent) || 80, cpuRatio: num(p.cpuRatio) || 4, hostReserveGB: num(p.hostReserveGB),
+      rateEfficiency: num(p.rateEfficiency), assumedLinkPercent: num(p.assumedLinkPercent) };
+  }
+  // The rate of the scan in MB/s before it was rounded (older data has only the rounded one).
+  function scanRate() {
+    var e = D.estimate || {};
+    return num(e.rateExactMBps != null ? e.rateExactMBps : e.rateMBps);
+  }
+  // S.sel holds the chosen VMs by their place in VMS: a VM ID is not needed to be unique there.
+  var S = { pol: scanPolicy(), sel: {}, rate: scanRate(), windowHours: 8, sort: { key: 'memNeedGB', dir: -1 }, filter: '', tab: 'overview' };
+  function selectOnly(list) {
+    S.sel = {};
+    list.forEach(function (v) { S.sel[VMS.indexOf(v)] = true; });
+  }
+  function selectScan() { selectOnly(VMS.filter(counted)); }
+  function selected() { return VMS.filter(function (v, i) { return S.sel[i]; }); }
+  function movableVms() { return VMS.filter(function (v) { return v.movable; }); }
+  selectScan();
+
+  // The flags the script sets on a VM: [kind, label]. A flag the page does not know shows as it is.
+  var FLAGS = { version: ['fail', 'version'], passthrough: ['fail', 'pass-through disk'], device: ['fail', 'device'],
+    shared: ['fail', 'shared disk'], toobig: ['fail', 'larger than this host'], platform: ['warn', 'Azure Local VM'],
+    'switch': ['warn', 'switch name'], vendor: ['warn', 'other CPU maker'], compat: ['warn', 'CPU compatibility off'],
+    compatmode: ['warn', 'cluster CPU mode'], tpm: ['warn', 'virtual TPM'], iso: ['warn', 'ISO attached'], checkpoint: ['warn', 'checkpoints'],
+    replica: ['warn', 'replica'], nosize: ['warn', 'size unknown'], off: ['', 'off'], saved: ['', 'saved'], dynamic: ['', 'dynamic memory'],
+    clustered: ['', 'cluster role'] };
+  function own(map, key) { return Object.prototype.hasOwnProperty.call(map, key); }
+  function flagsOf(v) { return String(v.flags || '').split(',').filter(Boolean); }
+  function flagOf(fl) { return own(FLAGS, fl) ? FLAGS[fl] : ['', fl]; }
+
+  // ---------------------------------------------------------------- numbers, as the script writes them
+  // [math]::Round of the script: a half goes to the even neighbour.
+  function roundEven(x, digits) {
+    var p = Math.pow(10, digits), s = x * p, r = Math.round(s);
+    if (r - s === 0.5 && r % 2 !== 0) r -= 1;
+    return r / p;
+  }
+  // A figure rounded to d decimals as Windows PowerShell 5.1 rounds it for its N formats: first to 15
+  // significant digits, then a half rounds away from zero (310.5 gives 311, 100.05 gives 100.1).
+  function roundShown(v, d) {
+    var s = Math.abs(v).toPrecision(15);
+    if (s.indexOf('e') >= 0) return Math.abs(v);
+    var dot = s.indexOf('.'), ip = dot < 0 ? s : s.slice(0, dot), fp = (dot < 0 ? '' : s.slice(dot + 1)) + '000';
+    return (Number(ip + fp.slice(0, d)) + (fp.charAt(d) >= '5' ? 1 : 0)) / Math.pow(10, d);
+  }
+  // Format-Number: thousands separators and a point, whatever the language of the browser.
+  function fmt(x, decimals) {
+    var d = decimals || 0, v = num(x), r = roundShown(v, d);
+    return (v < 0 && r > 0 ? '-' : '') + r.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
+  }
+  // Format-GB: 1 TB = 1,024 GB; ? when the size is not known.
+  function gb(x) {
+    if (x == null) return '?';
+    return num(x) >= 1024 ? fmt(num(x) / 1024, 2) + ' TB' : fmt(x) + ' GB';
+  }
+  // A figure the reader typed, with no more decimals than it has (as the script writes $Policy figures).
+  function plainNumber(x) { return num(x).toLocaleString('en-US', { maximumFractionDigits: 3 }); }
+  // A shown percentage (already rounded up to one decimal), or "unknown" when its base is not known.
+  function pctText(p) { return p == null ? 'unknown' : fmt(p, 1) + ' %'; }
+  function ratioText(r) { return r == null ? 'unknown' : fmt(r, 2) + ' to 1'; }
+  function dur(hours) {
+    if (hours == null || !isFinite(hours)) return 'unknown';
+    var m = Math.round(hours * 60);
+    if (m < 1) return 'under 1 min';
+    if (m < 60) return m + ' min';
+    var d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60), mm = m % 60;
+    if (d > 0) return d + ' d ' + h + ' h';
+    return h + ' h ' + (mm < 10 ? '0' : '') + mm + ' min';
+  }
+
+  // ---------------------------------------------------------------- the fit: the twin of the script's Scan/Fit.ps1
+  // Every function here does what the script's function of the same purpose does, in the same order,
+  // so that the page and the console give the same figures for the same VMs.
+  var EPS = 1e-9;
+  // Get-ShownPercent: rounded up to one decimal, so that a figure over a limit never reads as the limit.
+  function shownPercent(part, whole) {
+    if (!(whole > 0)) return null;
+    var p = 100 * part / whole;
+    if (p <= 0) return 0;
+    return Math.ceil((p - EPS) * 10) / 10;
+  }
+  // Get-VMWorstMemoryGB: its need, or its dynamic maximum when that is more, but never more than the host can give.
+  function worstMemory(v, usable) {
+    var need = num(v.memNeedGB), worst = need;
+    if (v.dynamic && num(v.memMaxGB) > worst) worst = num(v.memMaxGB);
+    if (usable > 0 && worst > usable) worst = Math.max(need, usable);
+    return worst;
+  }
+  function addIncoming(t, v) {
+    t.memIn += num(v.memNeedGB); t.cpuIn += num(v.cpu);
+    t.memWorst += worstMemory(v, t.usable);
+    if (v.usedGB == null) { t.noSize++; return; }
+    t.diskIn += num(v.usedGB); t.diskMax += num(v.diskGB);
+  }
+  // Get-FitTotals: what is on this host now and what would come in, in GB.
+  function fitTotals(list, P) {
+    var t = { memHost: 0, cpuHost: 0, memIn: 0, cpuIn: 0, diskIn: 0, diskMax: 0, memWorst: 0, noSize: 0 };
+    t.usable = Math.max(0, num(H.memoryGB) - num(P.hostReserveGB));
+    t.size = num(VOL.sizeGB);
+    t.usedNow = Math.max(0, t.size - num(VOL.freeGB));
+    HOSTVMS.forEach(function (v) { t.memHost += num(v.memNeedGB); t.cpuHost += num(v.cpu); });
+    list.forEach(function (v) { addIncoming(t, v); });
+    return t;
+  }
+  // Get-FitUnknown: what of this host could not be read. The fit is not judged while it is not empty.
+  function fitUnknown(t) {
+    var u = [];
+    if (!H.known || !(num(H.memoryGB) > 0)) u.push('memory');
+    if (!(num(H.logical) > 0)) u.push('processors');
+    if (!(t.size > 0)) u.push('data volume');
+    return u;
+  }
+  // Get-FitLevel: FAIL over the whole, WARN over the comfortable share; judged on the raw share.
+  function fitLevel(used, whole, comfort) {
+    if (!(whole > 0)) return 'UNKNOWN';
+    var share = used / whole;
+    if (share > 1 + EPS) return 'FAIL';
+    if (share > comfort + EPS) return 'WARN';
+    return 'PASS';
+  }
+  // Get-FitLevels: the disk is also WARN when the virtual disks can grow past the volume.
+  function fitLevels(t, P) {
+    var c = num(P.comfortPercent) / 100, lg = num(H.logical), lv = { mem: fitLevel(t.memHost + t.memIn, t.usable, c) };
+    lv.disk = fitLevel(t.usedNow + t.diskIn, t.size, c);
+    if (lv.disk === 'PASS' && (t.usedNow + t.diskMax) > t.size + EPS) lv.disk = 'WARN';
+    lv.cpu = 'UNKNOWN';
+    if (lg > 0) lv.cpu = (t.cpuHost + t.cpuIn) / lg > num(P.cpuRatio) + EPS ? 'WARN' : 'PASS';
+    return lv;
+  }
+  // New-FitRecord: the figures as the script's data and console show them. t keeps the sums before rounding.
+  function fitRecord(t, count, lv) {
+    var lg = num(H.logical);
+    return { vms: count, memUsableGB: roundEven(t.usable, 1), memHostGB: roundEven(t.memHost, 1), memIncomingGB: roundEven(t.memIn, 1),
+      memPercent: shownPercent(t.memHost + t.memIn, t.usable), memWorstPercent: shownPercent(t.memHost + t.memWorst, t.usable),
+      cpuLogical: lg, cpuHost: t.cpuHost, cpuIncoming: t.cpuIn, cpuRatio: lg > 0 ? roundEven((t.cpuHost + t.cpuIn) / lg, 2) : null,
+      diskSizeGB: roundEven(t.size, 1), diskUsedNowGB: roundEven(t.usedNow, 1), diskIncomingGB: roundEven(t.diskIn, 1),
+      diskIncomingMaxGB: roundEven(t.diskMax, 1), diskPercent: shownPercent(t.usedNow + t.diskIn, t.size),
+      diskWorstPercent: shownPercent(t.usedNow + t.diskMax, t.size), fitsAll: false, fitCount: 0, limit: '', judged: false, unknown: [],
+      memLevel: lv.mem, diskLevel: lv.disk, cpuLevel: lv.cpu, noSize: t.noSize, most: [], t: t };
+  }
+
+  // ---------------------------------------------------------------- the most that fit: the twin of Get-FitOrder and Get-FitCount
+  // Get-FitOrder: each VM is sized by the largest share it takes of what is comfortable; equal sizes go
+  // by the VM's id in lower case, compared code by code (the script sorts the same ids).
+  function fitShare(part, cap) { return cap <= 0 ? 1e9 : part / cap; }
+  function byScoreThenId(a, b) { return a.s - b.s || (a.id < b.id ? -1 : (a.id > b.id ? 1 : 0)); }
+  function fitOrder(list, caps) {
+    return list.map(function (v) {
+      var d = v.usedGB == null ? 0 : num(v.usedGB);
+      var s = Math.max(fitShare(num(v.memNeedGB), caps.mem), fitShare(num(v.cpu), caps.cpu), fitShare(d, caps.disk));
+      return { v: v, d: d, s: s, id: String(v.id == null ? '' : v.id).toLowerCase() };
+    }).sort(byScoreThenId);
+  }
+  // What one VM runs out of when it is added: memory first, then disk, then processors; '' when it fits.
+  function leftOutBy(o, sum, caps) {
+    if (sum.mem + num(o.v.memNeedGB) > caps.mem + EPS) return 'memory';
+    if (sum.disk + o.d > caps.disk + EPS) return 'disk';
+    if (sum.cpu + num(o.v.cpu) > caps.cpu + EPS) return 'processors';
+    return '';
+  }
+  // Get-FitCount: a VM that does not fit is left out and the next is tried. limit: what the first VM
+  // left out ran out of. list: the VMs that fit, in the order they were taken.
+  function fitCount(order, t, caps) {
+    var sum = { mem: t.memHost, cpu: t.cpuHost, disk: t.usedNow }, out = { count: 0, limit: '', list: [] };
+    order.forEach(function (o) {
+      var why = leftOutBy(o, sum, caps);
+      if (why && !out.limit) out.limit = why;
+      if (why) return;
+      sum.mem += num(o.v.memNeedGB); sum.cpu += num(o.v.cpu); sum.disk += o.d;
+      out.count++; out.list.push(o.v);
+    });
+    return out;
+  }
+  // Get-FitSummary: how the chosen VMs fill this host. When this host could not be read, nothing fits.
+  function fitSummary(list) {
+    var P = S.pol, t = fitTotals(list, P), f = fitRecord(t, list.length, fitLevels(t, P));
+    f.unknown = fitUnknown(t);
+    f.judged = f.unknown.length === 0;
+    if (!f.judged) return f;
+    var c = num(P.comfortPercent) / 100, caps = { mem: t.usable * c, cpu: num(H.logical) * num(P.cpuRatio), disk: t.size * c };
+    var r = fitCount(fitOrder(list, caps), t, caps);
+    f.fitCount = r.count; f.limit = r.limit; f.fitsAll = r.count === list.length; f.most = r.list;
+    return f;
+  }
+
+  // ---------------------------------------------------------------- the move: the twin of the script's Scan/Estimate.ps1
+  // 1 Gbps carries 119.209 MB per second in the binary megabytes of Windows and of this page.
+  var MB_PER_GBPS = 119.209;
+  // Get-VMMoveGB: the disks as they are on disk now, the memory of a running VM, the saved state of a saved one.
+  function moveGB(v) {
+    var g = 0;
+    if (v.usedGB != null) g += num(v.usedGB);
+    if (v.running) g += num(v.memAssignedGB);
+    else if (String(v.state) === 'Saved') g += num(v.memoryGB);
+    return g;
+  }
+  // Get-MoveEstimate with the rate of S.rate (the scan's rate before rounding, or one the reader typed).
+  function estimate(list) {
+    var g = 0;
+    list.forEach(function (v) { g += moveGB(v); });
+    var hours = S.rate > 0 ? g * 1024 / S.rate / 3600 : null;
+    return { gb: g, dataGB: roundEven(g, 1), hours: hours, hoursShown: hours == null ? null : roundEven(hours, 1) };
+  }
+  // Get-ReportTimeText: the time of the move as the console says it.
+  function timeText(e) {
+    if (e.dataGB <= 0) return 'nothing to transfer';
+    if (e.hoursShown == null) return 'time unknown';
+    if (e.hoursShown < 0.1) return 'a few minutes of transfer';
+    return 'about ' + fmt(e.hoursShown, 1) + ' hours of transfer';
+  }
+  // The same, short, for a key figure.
+  function timeShort(e) {
+    if (e.dataGB <= 0) return 'nothing';
+    if (e.hoursShown == null) return 'unknown';
+    if (e.hoursShown < 0.1) return 'a few minutes';
+    return 'about ' + fmt(e.hoursShown, 1) + ' h';
+  }
+  function rateTyped() { return Math.abs(S.rate - scanRate()) > 1e-9; }
+  // Where the rate comes from: measured, assumed, none (as the script's estimate.basis), or typed by the reader.
+  function rateBasis() {
+    if (rateTyped()) return S.rate > 0 ? 'typed' : 'none';
+    return String((D.estimate || {}).basis || 'none');
+  }
+  function gbpsOf(mbps) { return mbps / MB_PER_GBPS; }
+  // A rate as the console writes it: rounded to 0.1 MB/s first (the script's rateMBps), then shown whole.
+  function rateText(r) { return fmt(roundEven(r, 1)) + ' MB/s'; }
+
+  // ---------------------------------------------------------------- the verdict: says what the script's Write-ReportFitVerdict says
+  // Returns { kind: OK | WARN | FAIL | INFO (the console's), big, more: [sentences] }.
+  function missingCount() { return CL.missingNodes != null ? num(CL.missingNodes) : MISSING.length; }
+  function names(list) { return list.map(function (x) { return x.name; }).join(', '); }
+  // The clauses the console adds to the Fit line: nodes missing from the scan, VMs counted without their disks.
+  function verdictTails(list, f) {
+    var out = [], m = missingCount(), noSize = list.filter(function (v) { return v.usedGB == null; });
+    if (m > 0) {
+      out.push(m + ' of ' + NODES.length + ' nodes ' + (m === 1 ? 'is' : 'are') + ' missing from the scan (' + names(MISSING) +
+        '): ' + (m === 1 ? 'its' : 'their') + ' VMs are not in these figures, so this counts the scanned VMs only.');
+    }
+    if (f.noSize > 0) {
+      out.push(plural(f.noSize, 'VM') + (f.noSize === 1 ? ' is counted without its disks' : ' are counted without their disks') +
+        ' (size not readable): ' + names(noSize) + '. The real need is higher.');
+    }
+    return out;
+  }
+  function unjudgedVerdict(f) {
+    var vol = f.unknown.indexOf('data volume') >= 0 ? 'For the data volume: check its drive letter (' + VOL.letter + ':) in the settings. ' : '';
+    return { kind: 'FAIL', big: 'The fit cannot be judged: this host\'s ' + f.unknown.join(' and ') + ' could not be read.',
+      more: ['Nothing is said to fit until it is read. ' + vol + 'Then choose phase 3 on the wizard\'s first page to scan again, and phase 4 ' +
+        'for the report.'] };
+  }
+  function noClusterVerdict() {
+    if (CL.error) {
+      return { kind: 'INFO', big: 'The cluster ' + CL.name + ' could not be read, so no VM of it is in the fit.',
+        more: [sentence(CL.error) + ' See the Checks tab.'] };
+    }
+    return { kind: 'INFO', big: 'No cluster is linked: only this host was scanned, so no VM of a cluster is in the fit.',
+      more: ['On the wizard\'s first page choose phase 2 to link the cluster, then phase 3 to scan both sides and phase 4 for the report.'] };
+  }
+  function noneVerdict() {
+    if (!hasCluster) return noClusterVerdict();
+    if (!VMS.length) {
+      return { kind: 'INFO', big: 'No VM was found on the cluster ' + CL.name + ', so no VM is in the fit.',
+        more: [MISSING.length ? 'See the Checks tab for the nodes that could not be scanned.' : 'The cluster runs no VM.'] };
+    }
+    var can = movableVms().length;
+    return { kind: 'INFO', big: 'No VM of the cluster is in the fit.',
+      more: [can ? 'Tick VMs in the Workloads tab to size a move.' : 'None of the ' + plural(VMS.length, 'VM') + ' can move as it is: see the Checks tab.'] };
+  }
+
+  // The resources over the comfortable level, as words.
+  function diskNote(f) {
+    var t = f.t, over = (t.usedNow + t.diskIn) / t.size > num(S.pol.comfortPercent) / 100 + EPS;
+    if (!over) return 'disk ' + pctText(f.diskWorstPercent) + ' if every virtual disk grows to its size';
+    return 'disk ' + pctText(f.diskPercent) + (f.diskLevel === 'FAIL' ? ', more than the data volume holds' : '');
+  }
+  function overNotes(f) {
+    var out = [];
+    if (f.memLevel === 'FAIL' || f.memLevel === 'WARN') {
+      out.push('memory ' + pctText(f.memPercent) + (f.memLevel === 'FAIL' ? ', more than this host can give' : ''));
+    }
+    if (f.diskLevel === 'FAIL' || f.diskLevel === 'WARN') out.push(diskNote(f));
+    if (f.cpuLevel === 'WARN') out.push('processors ' + ratioText(f.cpuRatio));
+    return out;
+  }
+  function figuresNote(f) {
+    return 'Memory ' + pctText(f.memPercent) + ', disk ' + pctText(f.diskPercent) + ', ' + fmt(f.cpuRatio, 2) +
+      ' virtual processors per logical processor.';
+  }
+  function someVerdict(list, f, tails) {
+    var limit = f.limit + (/s$/.test(f.limit) ? ' run' : ' runs') + ' out first', over = overNotes(f), more = tails.slice();
+    var big = f.fitCount + ' of the ' + plural(list.length, 'chosen VM') + (f.fitCount === 1 ? ' fits' : ' fit') + ' comfortably on ' +
+      H.name + ', the smallest first; ' + limit + '.';
+    if (over.length) more.push('Over the comfortable level: ' + over.join('; ') + '.');
+    if (f.fitCount > 0) more.push('"The most that fit" in the Workloads tab ticks only ' + (f.fitCount === 1 ? 'that VM.' : 'those ' + f.fitCount + '.'));
+    return { kind: 'WARN', big: big, more: more };
+  }
+  function allVerdict(list, f, tails) {
+    var big = (list.length === 1 ? 'The 1 chosen VM fits' : 'All ' + list.length + ' chosen VMs fit') + ' comfortably on ' + H.name + '.';
+    var over = overNotes(f), more = tails.concat([figuresNote(f)]);
+    if (over.length) more.push('Watch: ' + over.join('; ') + '.');
+    return { kind: tails.length ? 'WARN' : 'OK', big: big, more: more };
+  }
+  // The verdict for the chosen VMs, in the console's order: not judged, none in the fit, some fit, all fit.
+  function verdictOf(list, f) {
+    if (!f.judged) return unjudgedVerdict(f);
+    if (!list.length) return noneVerdict();
+    var tails = verdictTails(list, f);
+    return f.fitsAll ? allVerdict(list, f, tails) : someVerdict(list, f, tails);
+  }
+  // The colour: the console's kind; red when the chosen VMs need more memory or disk than this host has.
+  function verdictClass(v, f) {
+    if (v.kind === 'WARN' && (f.memLevel === 'FAIL' || f.diskLevel === 'FAIL')) return 'fail';
+    return { OK: 'ok', WARN: 'warn', FAIL: 'fail', INFO: 'info' }[v.kind] || 'info';
+  }
+  // What the scan left out of the choice: VMs that cannot move as they are, VMs of Azure Local itself.
+  function scopeNotes(list) {
+    var out = [], blocked = VMS.length - movableVms().length;
+    var own = VMS.filter(function (v) { return v.movable && v.platform && list.indexOf(v) < 0; }).length;
+    if (blocked > 0 && blocked < VMS.length) {
+      out.push(plural(blocked, 'VM') + (blocked === 1 ? ' cannot move as it is' : ' cannot move as they are') + ': see the Checks tab.');
+    }
+    if (own === 1) out.push('1 VM looks like a VM of Azure Local itself and is left out: tick it in the Workloads tab if it is a workload of yours.');
+    if (own > 1) out.push(own + ' VMs look like VMs of Azure Local itself and are left out: tick one in the Workloads tab if it is a workload of yours.');
+    return out;
+  }
+
+  // ---------------------------------------------------------------- pieces
+  var BADGE_CLASS = { PASS: 'ok', OK: 'ok', WARN: 'warn', FAIL: 'fail', INFO: 'info' };
+  function badge(level, text) {
+    return '<span class="state ' + (own(BADGE_CLASS, level) ? BADGE_CLASS[level] : 'info') + '">' + esc(text || level) + '</span>';
+  }
+  // The level of one resource (the script's memLevel, diskLevel, cpuLevel) as a badge.
+  var LEVEL_WORDS = { PASS: ['OK', 'comfortable'], WARN: ['WARN', 'tight'], FAIL: ['FAIL', 'does not fit'], UNKNOWN: ['INFO', 'unknown'] };
+  function levelBadge(level) {
+    var w = own(LEVEL_WORDS, level) ? LEVEL_WORDS[level] : ['INFO', level];
+    return badge(w[0], w[1]);
+  }
+  // A bar from 0 to its capacity: what the host's own VMs take, what the chosen VMs add, and a dashed mark at "comfortable".
+  function meter(hostPart, inPart, capacity, comfortAt, unit) {
+    var total = hostPart + inPart, scale = Math.max(capacity, total, 0.0001);
+    var a = 100 * Math.min(hostPart, scale) / scale, b = 100 * Math.min(inPart, Math.max(0, capacity - hostPart)) / scale;
+    var over = total > capacity ? 100 * (total - Math.max(capacity, hostPart)) / scale : 0;
+    var mark = 100 * comfortAt / scale;
+    return '<div class="meter"><div class="track" role="img" aria-label="' + esc(unit(total) + ' of ' + unit(capacity)) + '">' +
+      '<div class="seg host" style="width:' + a + '%"></div><div class="seg in" style="width:' + b + '%"></div>' +
+      (over > 0 ? '<div class="seg over" style="width:' + over + '%"></div>' : '') +
+      '<div class="mark" style="left:' + mark + '%" title="comfortable up to here"></div></div>' +
+      '<div class="scale"><span>0</span><span>comfortable up to ' + esc(unit(comfortAt)) + '</span><span>' + esc(unit(scale)) +
+      '</span></div></div>';
+  }
+  function resourceCard(title, level, body) {
+    return '<div class="card"><h2>' + esc(title) + ' ' + levelBadge(level) + '</h2>' + body + '</div>';
+  }
+  function barRow(r, max, cls) {
+    var width = max > 0 ? Math.max(1, 100 * r.value / max) : 0;
+    return '<span class="name" title="' + esc(r.name) + '">' + esc(r.name) + '</span>' +
+      '<span class="bar"><i class="' + (cls || '') + '" style="width:' + width + '%"></i></span>' +
+      '<span class="v">' + esc(r.text) + '</span>';
+  }
+  function barList(rows, max, cls) {
+    if (!rows.length) return '<p class="sub">Nothing to show.</p>';
+    return '<div class="bars">' + rows.map(function (r) { return barRow(r, max, cls); }).join('') + '</div>';
+  }
+  // A key figure. fig names the figure for a test that compares the page with the script.
+  function kpi(label, value, note, fig) {
+    return '<div class="kpi"><p class="lbl">' + esc(label) + '</p><p class="val"' + (fig ? ' data-fig="' + fig + '"' : '') + '>' + esc(value) +
+      '</p><p class="note">' + esc(note) + '</p></div>';
+  }
+  function figure(name, text) { return '<b data-fig="' + name + '">' + esc(text) + '</b>'; }
+  function row2(a, b) { return '<tr><th scope="row">' + a + '</th><td>' + b + '</td></tr>'; }
+
+  // ---------------------------------------------------------------- tabs
+  var failCount = (D.checks || []).filter(function (c) { return c.level === 'FAIL'; }).length;
+  var TABS = [['overview', 'Overview'], ['capacity', 'CPU, memory, disk'], ['workloads', 'Workloads'], ['time', 'Move time'],
+    ['path', 'Network path'], ['checks', 'Checks']];
+  // The Checks tab carries the number of findings that fail, and the number of nodes whose VMs are missing.
+  function checkCounts() {
+    var out = failCount ? '<span class="count" title="findings that fail" aria-label=", ' + failCount + ' fail">' + failCount + '</span>' : '';
+    if (MISSING.length) {
+      out += '<span class="count warn" title="nodes not scanned: their VMs are missing" aria-label=", ' +
+        plural(MISSING.length, 'node') + ' not scanned">' + plural(MISSING.length, 'node') + ' not scanned</span>';
+    }
+    return out;
+  }
+  function tabButton(t) {
+    return '<button type="button" role="tab" id="tabbtn-' + t[0] + '" aria-controls="tab-' + t[0] +
+      '" aria-selected="false" tabindex="-1">' + t[1] + (t[0] === 'checks' ? checkCounts() : '') + '</button>';
+  }
+  function tabPanel(t) {
+    return '<section class="panel" role="tabpanel" id="tab-' + t[0] + '" aria-labelledby="tabbtn-' + t[0] + '" hidden></section>';
+  }
+  $('tablist').innerHTML = TABS.map(tabButton).join('');
+  $('panels').innerHTML = TABS.map(tabPanel).join('');
+  function showTab(id, focus) {
+    S.tab = id;
+    TABS.forEach(function (t) {
+      var on = t[0] === id, b = $('tabbtn-' + t[0]);
+      b.setAttribute('aria-selected', on ? 'true' : 'false'); b.tabIndex = on ? 0 : -1;
+      $('tab-' + t[0]).hidden = !on;
+      if (on && focus) b.focus();
+    });
+  }
+  function onTabClick(e) {
+    var b = e.target.closest('button[role=tab]');
+    if (b) showTab(b.id.replace('tabbtn-', ''));
+  }
+  function onTabKey(e) {
+    var i = TABS.map(function (t) { return t[0]; }).indexOf(S.tab);
+    if (e.key === 'ArrowRight') { showTab(TABS[(i + 1) % TABS.length][0], true); e.preventDefault(); }
+    if (e.key === 'ArrowLeft') { showTab(TABS[(i + TABS.length - 1) % TABS.length][0], true); e.preventDefault(); }
+  }
+  $('tablist').addEventListener('click', onTabClick);
+  $('tablist').addEventListener('keydown', onTabKey);
+
+  // ---------------------------------------------------------------- header
+  $('title').textContent = hasCluster ? 'Does the cluster ' + CL.name + ' fit on ' + H.name + '?' : 'Sizing of ' + H.name;
+  $('meta').textContent = (D.meta && D.meta.sample ? 'SAMPLE with made-up names and figures, to show the report. ' : '') +
+    'Scanned ' + (D.meta || {}).scannedAt + ' by Setup-HyperVNode ' + (D.meta || {}).script +
+    ((D.meta || {}).account ? ', as ' + D.meta.account : '') + '. Nothing was moved or changed.';
+  document.title = (hasCluster ? CL.name + ' to ' + H.name : H.name) + ': sizing report';
+  $('foot').textContent = 'Sizes are in GB and TB as Windows and Hyper-V show them (1 GB = 1,024 MB, 1 TB = 1,024 GB); ' +
+    'rates are in MB/s of the same megabytes (1 Gbps = 119.209 MB/s). ' +
+    'The figures are what the two sides reported at the scan; move times are estimates. ' +
+    'A local file: nothing is loaded from the internet.';
+
+  // ---------------------------------------------------------------- overview
+  function verdictCard(v, f) {
+    return '<div class="card verdict ' + verdictClass(v, f) + '" id="verdict"><p class="big">' + esc(v.big) + '</p>' +
+      v.more.map(function (m) { return '<p>' + esc(m) + '</p>'; }).join('') + '</div>';
+  }
+  function memoryKpiNote(f) {
+    if (fitUnknownOfHost('memory')) return 'this host\'s memory could not be read';
+    return gb(f.memUsableGB) + ' usable on this host';
+  }
+  function diskKpiNote() {
+    if (!(num(VOL.sizeGB) > 0)) return VOL.letter + ': could not be read';
+    return gb(VOL.freeGB) + ' free on ' + VOL.letter + ':';
+  }
+  function fitUnknownOfHost(what) { return fitUnknown({ size: num(VOL.sizeGB) }).indexOf(what) >= 0; }
+  function kpiRow(list, f, e) {
+    var can = movableVms().length;
+    return '<div class="kpis">' +
+      kpi('VMs chosen', list.length + ' of ' + VMS.length, plural(can, 'VM') + (can === 1 ? ' can move as it is' : ' can move as they are'), 'chosen') +
+      kpi('Virtual processors', fmt(f.cpuIncoming),
+        f.cpuLogical > 0 ? fmt(f.cpuLogical) + ' logical on this host' : 'this host\'s processors could not be read', 'cpuIncoming') +
+      kpi('Memory needed', gb(f.memIncomingGB), memoryKpiNote(f), 'memIncomingGB') +
+      kpi('On disk today', gb(f.diskIncomingGB), diskKpiNote(), 'diskIncomingGB') +
+      kpi('Transfer time', timeShort(e), gb(e.dataGB) + (S.rate > 0 ? ' at ' + rateText(S.rate) : ', no rate known'), 'time') + '</div>';
+  }
+  function figs(a, b) { return '<div class="figs"><span>' + a + '</span><span>' + b + '</span></div>'; }
+  function unreadText(what) { return '<p class="sub">' + esc(what) + ' could not be read: nothing is said to fit.</p>'; }
+  function memoryBody(f, P) {
+    var t = f.t;
+    if (fitUnknownOfHost('memory')) return unreadText('This host\'s memory');
+    if (!(t.usable > 0)) return '<p class="sub">' + esc('No memory is left for VMs: ' + plainNumber(P.hostReserveGB) + ' GB of ' + gb(H.memoryGB) +
+      ' are kept for the host.') + '</p>';
+    return meter(t.memHost, t.memIn, t.usable, t.usable * P.comfortPercent / 100, gb);
+  }
+  function memoryCard(f, P) {
+    return resourceCard('Memory', f.memLevel, memoryBody(f, P) +
+      figs('Used after the move: ' + figure('memPercent', pctText(f.memPercent)) + (f.memPercent == null ? '' : ' of what this host can give'),
+        'worst case: ' + figure('memWorstPercent', pctText(f.memWorstPercent)) + ' (dynamic memory at its maximum, at most what this host can give)'));
+  }
+  function diskCard(f, P) {
+    var t = f.t, body = t.size > 0 ? meter(t.usedNow, t.diskIn, t.size, t.size * P.comfortPercent / 100, gb)
+      : unreadText('The data volume ' + VOL.letter + ':');
+    return resourceCard('Disk on ' + VOL.letter + ':', f.diskLevel, body +
+      figs('Full after the move: ' + figure('diskPercent', pctText(f.diskPercent)),
+        'if every virtual disk grows to its size: ' + figure('diskWorstPercent', pctText(f.diskWorstPercent))));
+  }
+  function vcpu(x) { return fmt(x) + ' vCPU'; }
+  function cpuCard(f, P) {
+    var t = f.t, cap = num(H.logical) * P.cpuRatio;
+    var body = num(H.logical) > 0 ? meter(t.cpuHost, t.cpuIn, cap, cap, vcpu) : unreadText('This host\'s processors');
+    return resourceCard('Processors', f.cpuLevel, body +
+      figs('Virtual to logical: ' + figure('cpuRatio', ratioText(f.cpuRatio)), 'counts what is assigned, not what is used'));
+  }
+  function resourceGrid(f) { return '<div class="grid g3">' + memoryCard(f, S.pol) + diskCard(f, S.pol) + cpuCard(f, S.pol) + '</div>'; }
+  function renderOverview() {
+    var list = selected(), f = fitSummary(list), v = verdictOf(list, f);
+    if (hasCluster && VMS.length) v.more = v.more.concat(scopeNotes(list));
+    $('tab-overview').innerHTML = verdictCard(v, f) + kpiRow(list, f, estimate(list)) + resourceGrid(f) + policyCard();
+    bindPolicy();
+  }
+
+  // ---------------------------------------------------------------- what "comfortable" means
+  function legendHtml() {
+    return '<div class="legend"><span><i style="background:var(--host)"></i>already on this host</span>' +
+      '<span><i style="background:var(--accent)"></i>the chosen VMs</span>' +
+      '<span><i style="background:var(--fail)"></i>more than the host has (processors: more than the comfortable ratio)</span>' +
+      '<span>dashed line: comfortable up to here</span></div>';
+  }
+  function policyControls(P) {
+    return '<div class="controls">' +
+      '<label>Memory and disk up to <input type="number" id="p-comfort" min="50" max="100" step="5" value="' + P.comfortPercent + '"> %</label>' +
+      '<label>Virtual per logical processor <input type="number" id="p-ratio" min="1" max="16" step="0.5" value="' + P.cpuRatio + '"></label>' +
+      '<label>Memory kept for the host <input type="number" id="p-reserve" min="0" max="512" step="1" value="' + P.hostReserveGB + '"> GB</label>' +
+      '<button type="button" id="p-reset">Back to the scan\'s figures</button></div>';
+  }
+  function policyWords(P) {
+    return 'memory and disk up to ' + plainNumber(P.comfortPercent) + ' %, ' + plainNumber(P.cpuRatio) + ' virtual processors per logical processor, ' +
+      plainNumber(P.hostReserveGB) + ' GB of memory kept for the host';
+  }
+  function policyChanged() {
+    var s = scanPolicy(), P = S.pol;
+    return P.comfortPercent !== s.comfortPercent || P.cpuRatio !== s.cpuRatio || P.hostReserveGB !== s.hostReserveGB;
+  }
+  // The figures in force as a sentence: it is also what the paper shows, where the fields are left out.
+  function policySentence() {
+    var tail = policyChanged() ? ' (you changed them; the scan had ' + policyWords(scanPolicy()) + ').' : ': the scan\'s figures.';
+    return '<p class="policy-now" id="policy-now">Comfortable here: ' + esc(policyWords(S.pol) + tail) + '</p>';
+  }
+  function policyAssumptions() {
+    return '<ul class="assume"><li>A VM needs its start-up memory (with dynamic memory: what it holds now, when that is more), ' +
+      'plus Hyper-V\'s own share for it. The worst case takes dynamic memory at its maximum, but never more than this host can give.</li>' +
+      '<li>Disk counts what the virtual disks hold on disk today; "its size" is how far they can grow.</li>' +
+      '<li>Tick VMs in the Workloads tab: the Overview and the Move time follow. The Checks tab and the side-by-side figures of the ' +
+      'second tab stay as scanned.</li></ul>';
+  }
+  function policyCard() {
+    return '<div class="card">' + legendHtml() + '<h3>What "comfortable" means here</h3>' + policySentence() + policyControls(S.pol) +
+      policyAssumptions() + '</div>';
+  }
+  function numberField(id, lo, hi, old) {
+    var x = parseFloat($(id).value);
+    return isFinite(x) ? Math.min(hi, Math.max(lo, x)) : old;
+  }
+  function onPolicyChange() {
+    S.pol.comfortPercent = numberField('p-comfort', 50, 100, S.pol.comfortPercent);
+    S.pol.cpuRatio = numberField('p-ratio', 1, 16, S.pol.cpuRatio);
+    S.pol.hostReserveGB = numberField('p-reserve', 0, 512, S.pol.hostReserveGB);
+    renderSoon();
+  }
+  function bindPolicy() {
+    ['p-comfort', 'p-ratio', 'p-reserve'].forEach(function (id) { $(id).addEventListener('change', onPolicyChange); });
+    $('p-reset').addEventListener('click', function () { S.pol = scanPolicy(); renderAll(); });
+  }
+
+  // ---------------------------------------------------------------- capacity
+  function entry(name, value, text) { return { name: name, value: value, text: text }; }
+  function sideBars(title, a, b, max) { return '<h3>' + title + '</h3>' + barList([a, b], max); }
+  function clusterSums() {
+    var s = { mem: 0, cpu: 0, disk: 0, max: 0 };
+    VMS.forEach(function (v) {
+      s.mem += num(v.memNeedGB); s.cpu += num(v.cpu);
+      if (v.usedGB != null) { s.disk += num(v.usedGB); s.max += num(v.diskGB); }
+    });
+    return s;
+  }
+  function sidesIntro() {
+    var inFit = VMS.filter(counted).length;
+    return '<p class="sub">What all ' + plural(VMS.length, 'VM') + ' of the scan use today, also those that cannot move as they are, ' +
+      'against what this host has. The fit counts ' + inFit + ' of them as scanned. Each pair of bars shares one scale.</p>';
+  }
+  function sidesCard() {
+    var s = clusterSums(), who = 'All VMs of ' + (CL.name || 'the cluster'), mem = num(H.memoryGB), lg = num(H.logical), size = num(VOL.sizeGB);
+    return '<div class="card"><h2>The two sides, side by side</h2>' + sidesIntro() +
+      sideBars('Memory', entry(who, s.mem, gb(s.mem) + ' needed'), entry(H.name, mem, mem > 0 ? gb(mem) + ' installed' : 'could not be read'),
+        Math.max(s.mem, mem)) +
+      sideBars('Processors', entry(who, s.cpu, fmt(s.cpu) + ' virtual'),
+        entry(H.name, lg, lg > 0 ? fmt(lg) + ' logical (' + fmt(H.cores) + ' cores)' : 'could not be read'), Math.max(s.cpu, lg)) +
+      sideBars('Disk', entry(who, s.disk, gb(s.disk) + ' on disk, ' + gb(s.max) + ' if full'),
+        entry(H.name + ' ' + VOL.letter + ':', size, size > 0 ? gb(size) + ' (' + gb(VOL.freeGB) + ' free)' : 'could not be read'),
+        Math.max(s.disk, size)) + '</div>';
+  }
+  function hostRows() {
+    var mem = num(H.memoryGB) > 0 ? gb(H.memoryGB) + ' (' + gb(H.memoryFreeGB) + ' free now)' : 'could not be read';
+    var vol = num(VOL.sizeGB) > 0 ? gb(VOL.sizeGB) + ', ' + gb(VOL.freeGB) + ' free' : 'could not be read';
+    return row2('Processor', esc(H.cpuModel || '?') + ' &times; ' + num(H.sockets)) +
+      row2('Cores / logical processors', num(H.logical) > 0 ? fmt(H.cores) + ' / ' + fmt(H.logical) : 'could not be read') +
+      row2('Memory', esc(mem)) + row2('Data volume', esc(VOL.letter + ': ' + (VOL.label || '')) + ' &middot; ' + esc(vol)) +
+      row2('Runs VM versions', esc((H.versions || []).join(', ') || '?')) +
+      row2('Virtual switches', esc((H.switches || []).join(', ') || 'none')) +
+      row2('Fastest network link', num(H.nicGbps) > 0 ? fmt(H.nicGbps, 1) + ' Gbps' : '?') + row2('VMs here today', String(HOSTVMS.length));
+  }
+  function hostCard() {
+    var sys = H.os ? H.os + ' (build ' + H.build + ')' : 'Windows could not be read' + (H.error ? ': ' + H.error : '');
+    return '<div class="card"><h2>This host: ' + esc(H.name) + '</h2><p class="sub">' + esc(sys) + '</p>' +
+      '<div class="tablewrap" data-wrap="host"><table><tbody>' + hostRows() + '</tbody></table></div></div>';
+  }
+  function nodeRow(n) {
+    return '<tr><td>' + esc(n.name) + '</td><td>' + esc(n.state) + (n.scanned ? '' : ' ' + badge('WARN', 'not scanned')) + '</td>' +
+      '<td class="num">' + (n.scanned ? esc(n.vms) : '-') + '</td><td class="num">' + (num(n.logical) ? fmt(n.logical) : '-') + '</td>' +
+      '<td class="num">' + (num(n.memoryGB) ? gb(n.memoryGB) : '-') + '</td><td>' + esc(n.cpuModel || '-') + '</td>' +
+      '<td>' + esc(n.os ? n.os + ' (' + n.build + ')' : '-') + '</td></tr>';
+  }
+  function nodesTable() {
+    if (!NODES.length) return '<p class="sub">No node was scanned.</p>';
+    return '<div class="tablewrap" data-wrap="nodes"><table><thead><tr><th>Node</th><th>State</th><th class="num">VMs</th>' +
+      '<th class="num">Logical</th><th class="num">Memory</th><th>Processor</th><th>System</th></tr></thead><tbody>' +
+      NODES.map(nodeRow).join('') + '</tbody></table></div>';
+  }
+  function volumeEntry(c) {
+    return entry(String(c.name || '').replace(/^.*\\/, '') + (c.label ? ' (' + c.label + ')' : ''), num(c.sizeGB) - num(c.freeGB),
+      gb(num(c.sizeGB) - num(c.freeGB)) + ' used of ' + gb(c.sizeGB));
+  }
+  function volumesBars() {
+    if (!(D.volumes || []).length) return '';
+    var biggest = Math.max.apply(null, D.volumes.map(function (c) { return num(c.sizeGB); }));
+    return '<h3>Cluster volumes</h3>' + barList(D.volumes.map(volumeEntry), biggest);
+  }
+  function clusterCard(scanned) {
+    var cMem = 0, cLog = 0, cCores = 0;
+    scanned.forEach(function (n) { cMem += num(n.memoryGB); cLog += num(n.logical); cCores += num(n.cores); });
+    return '<div class="card"><h2>The cluster' + (CL.name ? ': ' + esc(CL.name) : '') + '</h2><p class="sub">' +
+      scanned.length + ' of ' + plural(NODES.length, 'node') + ' scanned &middot; ' + fmt(cCores) + ' cores, ' + fmt(cLog) +
+      ' logical processors, ' + gb(cMem) + ' memory</p>' + nodesTable() + volumesBars() + '</div>';
+  }
+  function topList(key, text) {
+    return VMS.slice().sort(function (a, b) { return num(b[key]) - num(a[key]); }).slice(0, 10).map(function (v) {
+      return { name: v.name, value: num(v[key]), text: text(v) };
+    });
+  }
+  function topCard(title, rows) {
+    return '<div class="card"><h2>' + title + '</h2>' + barList(rows, rows.length ? rows[0].value : 0) + '</div>';
+  }
+  function busyText(v) { return v.running ? ', ' + num(v.cpuUsage) + ' % of its node' : ''; }
+  function topGrid() {
+    var tm = topList('memNeedGB', function (v) { return gb(v.memNeedGB); });
+    var td = topList('usedGB', function (v) { return v.usedGB == null ? '?' : gb(v.usedGB) + ' of ' + gb(v.diskGB); });
+    var tc = topList('cpu', function (v) { return v.cpu + ' vCPU' + busyText(v); });
+    return '<div class="grid g3">' + topCard('Largest by memory', tm) + topCard('Largest by disk', td) +
+      topCard('Largest by processors', tc) + '</div>';
+  }
+  function renderCapacity() {
+    var scanned = NODES.filter(function (n) { return n.scanned; });
+    $('tab-capacity').innerHTML = sidesCard() + '<div class="grid g2">' + hostCard() + clusterCard(scanned) + '</div>' + topGrid();
+  }
+
+  // ---------------------------------------------------------------- workloads
+  var COLS = [['name', 'VM', ''], ['computer', 'Node', ''], ['state', 'State', ''], ['cpu', 'vCPU', 'num'], ['memNeedGB', 'Memory', 'num'],
+    ['usedGB', 'On disk', 'num'], ['diskGB', 'Disk size', 'num'], ['version', 'Version', ''], ['flags', 'Notes', '']];
+  // A configuration version as numbers: 9.0 before 10.0 before 11.0.
+  function versionParts(s) { return String(s == null ? '' : s).split('.').map(function (p) { return parseInt(p, 10) || 0; }); }
+  function compareVersions(a, b) {
+    var x = versionParts(a), y = versionParts(b);
+    for (var i = 0; i < Math.max(x.length, y.length); i++) {
+      if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) - (y[i] || 0);
+    }
+    return 0;
+  }
+  function compareKey(a, b, k) {
+    if (k === 'version') return compareVersions(a.version, b.version);
+    var x = a[k], y = b[k];
+    if (x == null) x = -1;
+    if (y == null) y = -1;
+    return typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y));
+  }
+  function byNameThenId(a, b) {
+    var x = String(a.name).toLowerCase(), y = String(b.name).toLowerCase(), i = String(a.id), j = String(b.id);
+    return x < y ? -1 : (x > y ? 1 : (i < j ? -1 : (i > j ? 1 : 0)));
+  }
+  function compareVms(k, dir) { return function (a, b) { return compareKey(a, b, k) * dir || byNameThenId(a, b); }; }
+  // What the Find field searches: the row as it is shown, with the notes in their words and the text under them.
+  function searchText(v) {
+    var labels = flagsOf(v).map(function (fl) { return flagOf(fl)[1]; }).join(' ');
+    return [v.name, v.computer, v.state, v.version, v.flags, labels, v.otherSide, v.switches, v.blockers].join(' ').toLowerCase();
+  }
+  function visibleRows() {
+    var q = S.filter.toLowerCase().trim();
+    return VMS.filter(function (v) { return !q || searchText(v).indexOf(q) >= 0; }).sort(compareVms(S.sort.key, S.sort.dir));
+  }
+  function fitBadge(list, f) {
+    if (!f.judged) return badge('FAIL', 'cannot be judged');
+    if (!list.length) return badge('INFO', 'none chosen');
+    if (f.fitsAll) return verdictTails(list, f).length ? badge('WARN', 'all fit, see the Overview') : badge('OK', 'all fit comfortably');
+    return badge(f.memLevel === 'FAIL' || f.diskLevel === 'FAIL' ? 'FAIL' : 'WARN', f.fitCount + ' of ' + list.length + ' fit comfortably');
+  }
+  function bestButton(list, f) {
+    var off = !f.judged ? 'the fit cannot be judged' : (!list.length ? 'no VM is chosen' : (f.fitsAll ? 'every chosen VM fits already' : ''));
+    return '<button type="button" id="w-best"' + (off ? ' disabled title="' + off + '"' : ' title="keeps the ' + f.fitCount + ' that fit"') +
+      '>The most that fit</button>';
+  }
+  function workloadsIntro(list, f) {
+    return '<div class="card"><h2>The VMs of the cluster</h2><p class="sub">Tick the VMs to count. The Overview and the Move time follow; ' +
+      'the Checks tab and the side-by-side figures stay as scanned. "The most that fit" keeps, of the VMs now ticked, those that fit ' +
+      'comfortably, the smallest first, as the console counts them.</p><p class="sub">Now: ' + plural(list.length, 'VM') + ' chosen, ' +
+      gb(f.memIncomingGB) + ' memory, ' + gb(f.diskIncomingGB) + ' on disk, ' + fmt(f.cpuIncoming) + ' vCPU &middot; ' + fitBadge(list, f) + '</p>' +
+      '<div class="controls"><label>Find <input type="text" id="w-filter" placeholder="name, node, note" value="' + esc(S.filter) + '"></label>' +
+      '<button type="button" id="w-scan">Back to the scan\'s choice</button><button type="button" id="w-movable">All that can move</button>' +
+      bestButton(list, f) + '<button type="button" id="w-none">None</button></div>';
+  }
+  function sortHeader(c) {
+    var k = S.sort.key, dir = S.sort.dir, arrow = k === c[0] ? ' <span class="arrow">' + (dir > 0 ? '&uarr;' : '&darr;') + '</span>' : '';
+    return '<th class="' + c[2] + '" aria-sort="' + (k === c[0] ? (dir > 0 ? 'ascending' : 'descending') : 'none') + '">' +
+      '<button type="button" data-sort="' + c[0] + '">' + c[1] + arrow + '</button></th>';
+  }
+  function chipsOf(v) {
+    return flagsOf(v).map(function (fl) {
+      var d = flagOf(fl);
+      return '<span class="chip ' + d[0] + '">' + esc(d[1]) + '</span>';
+    }).join(' ');
+  }
+  function countBox(v, i) {
+    var why = v.platform ? ' title="looks like a VM of Azure Local itself: left out of the fit unless you tick it"' : '';
+    if (!v.movable) why = ' disabled title="' + esc(v.blockers) + '"';
+    return '<input type="checkbox" data-vm="' + i + '" aria-label="Count ' + esc(v.name) + '"' + (S.sel[i] ? ' checked' : '') + why + '>';
+  }
+  function vmRow(v) {
+    var other = v.otherSide && v.otherSide !== 'ok' ? '<div class="other">' + esc(v.otherSide) + '</div>' : '';
+    return '<tr class="' + (v.movable ? '' : 'blocked') + '"><td>' + countBox(v, VMS.indexOf(v)) + '</td><td>' + esc(v.name) + '</td><td>' +
+      esc(v.computer) + '</td><td>' + esc(v.state) + '</td><td class="num">' + esc(v.cpu) + '</td><td class="num">' + gb(v.memNeedGB) +
+      '</td><td class="num">' + gb(v.usedGB) + '</td><td class="num">' + gb(v.diskGB) + '</td><td>' + esc(v.version) + '</td><td>' +
+      (chipsOf(v) || '<span class="chip">no note</span>') + other + '</td></tr>';
+  }
+  function emptyRow() {
+    var text = VMS.length ? 'No VM matches.' : (hasCluster ? 'No VM was found on the cluster.' : 'No VM of a cluster was scanned.');
+    return '<tr><td colspan="10">' + text + '</td></tr>';
+  }
+  function vmTable(rows) {
+    return '<div class="tablewrap" data-wrap="vms"><table id="w-table"><thead><tr><th><span class="sr">Count</span></th>' +
+      COLS.map(sortHeader).join('') + '</tr></thead><tbody>' + (rows.map(vmRow).join('') || emptyRow()) + '</tbody></table></div></div>';
+  }
+  function hostVmRow(v) {
+    return '<tr><td>' + esc(v.name) + '</td><td>' + esc(v.state) + '</td><td class="num">' + esc(v.cpu) + '</td><td class="num">' +
+      gb(v.memNeedGB) + '</td><td class="num">' + gb(v.usedGB) + '</td><td>' + esc(v.version) + '</td></tr>';
+  }
+  function hostVmsCard() {
+    if (!HOSTVMS.length) return '';
+    return '<div class="card"><h2>Already on ' + esc(H.name) + '</h2><p class="sub">These VMs keep their share of the host: ' +
+      'they are counted in every figure.</p><div class="tablewrap" data-wrap="hostvms"><table><thead><tr><th>VM</th><th>State</th>' +
+      '<th class="num">vCPU</th><th class="num">Memory</th><th class="num">On disk</th><th>Version</th></tr></thead><tbody>' +
+      HOSTVMS.map(hostVmRow).join('') + '</tbody></table></div></div>';
+  }
+
+  // ---------------------------------------------------------------- workloads: what the reader does
+  function onFilter() {
+    S.filter = this.value;
+    var pos = this.selectionStart;
+    keep(renderWorkloads);
+    var el = $('w-filter');
+    el.focus();
+    el.setSelectionRange(pos, pos);
+  }
+  function onTableChange(e) {
+    var i = e.target.getAttribute('data-vm');
+    if (i == null) return;
+    if (e.target.checked) S.sel[i] = true; else delete S.sel[i];
+    renderAll();
+  }
+  function onTableClick(e) {
+    var b = e.target.closest('button[data-sort]');
+    if (!b) return;
+    var key = b.getAttribute('data-sort');
+    S.sort = { key: key, dir: S.sort.key === key ? -S.sort.dir : (key === 'name' || key === 'computer' ? 1 : -1) };
+    keep(renderWorkloads);
+  }
+  // "The most that fit": of the VMs now chosen, those that fit comfortably, the smallest first (the script's count).
+  function onBest() {
+    selectOnly(fitSummary(selected()).most);
+    renderAll();
+  }
+  function bindWorkloads() {
+    $('w-filter').addEventListener('input', onFilter);
+    $('w-scan').addEventListener('click', function () { selectScan(); renderAll(); });
+    $('w-movable').addEventListener('click', function () { selectOnly(movableVms()); renderAll(); });
+    $('w-best').addEventListener('click', onBest);
+    $('w-none').addEventListener('click', function () { S.sel = {}; renderAll(); });
+    $('w-table').addEventListener('change', onTableChange);
+    $('w-table').addEventListener('click', onTableClick);
+  }
+  function renderWorkloads() {
+    var rows = visibleRows(), list = selected(), f = fitSummary(list);
+    $('tab-workloads').innerHTML = workloadsIntro(list, f) + vmTable(rows) + hostVmsCard();
+    bindWorkloads();
+  }
+
+  // ---------------------------------------------------------------- move time
+  var AGAIN = 'For a measured rate choose phase 3 again on the wizard\'s first page and say yes to the transfer test, then phase 4 for the report.';
+  function assumedWords(p) {
+    return 'not measured: ' + plainNumber(S.pol.assumedLinkPercent) + ' % of the ' + fmt(p.linkGbps, 1) + ' Gbps link ' +
+      '(the fastest connected card of the slower side; 1 Gbps = 119.209 MB/s).';
+  }
+  function measuredWords(p) {
+    var eff = plainNumber(S.pol.rateEfficiency) + ' %';
+    if (!(num(p.diskWriteMBps) > 0)) {
+      return 'measured with ' + p.node + ': what the network brings (' + fmt(p.downloadMBps) + ' MB/s), times ' + eff + '. The write rate of ' +
+        VOL.letter + ': could not be measured, so the time rests on the network rate alone.';
+    }
+    return 'measured with ' + p.node + ': the slower of what the network brings (' + fmt(p.downloadMBps) + ' MB/s) and what ' + VOL.letter +
+      ': takes (' + fmt(p.diskWriteMBps) + ' MB/s), times ' + eff + '.';
+  }
+  // Where the rate comes from, as one sentence.
+  function rateWords(p) {
+    var basis = rateBasis();
+    if (basis === 'typed') return 'A rate you typed. The scan\'s rate is ' + (scanRate() > 0 ? rateText(scanRate()) + '.' : 'not known.');
+    if (basis === 'measured') return sentence(measuredWords(p));
+    var failed = p.error ? 'The transfer test did not work: ' + clause(p.error) + ' ' : '';
+    if (basis === 'assumed') return failed + sentence(assumedWords(p)) + ' ' + AGAIN;
+    return failed + 'No rate is known: type one. ' + AGAIN;
+  }
+  function timeKpis(list, e, p) {
+    var windows = e.hours != null && e.dataGB > 0 && S.windowHours > 0 ? Math.ceil(e.hours / S.windowHours - 1e-9) : null;
+    return '<div class="kpis">' +
+      kpi('To transfer', gb(e.dataGB), plural(list.length, 'VM') + ': disks as they are on disk now, the memory of the running ones, ' +
+        'the saved state of saved ones', 'dataGB') +
+      kpi('Rate', S.rate > 0 ? rateText(S.rate) : 'unknown', S.rate > 0 ? fmt(gbpsOf(S.rate), 2) + ' Gbps on the wire' : 'type a rate below', 'rate') +
+      kpi('Transfer time', timeShort(e), e.hours == null ? 'no rate known' : dur(e.hours) + ', one stream after another', 'hours') +
+      kpi('Move windows', windows == null ? '-' : String(windows), 'of ' + plainNumber(S.windowHours) + ' hours each') +
+      kpi('Moves at once', String(p.maxMigrations || '?') + ' / ' + String(p.maxStorageMigrations || '?'),
+        'live / storage, this host\'s setting') + '</div>';
+  }
+  function rateCard(p) {
+    return '<div class="card"><h2>The rate</h2><p class="sub" data-fig="basis" data-basis="' + esc(rateBasis()) + '">' + esc(rateWords(p)) +
+      '</p><div class="controls"><label>Rate <input type="number" id="t-rate" min="1" max="20000" step="10" value="' +
+      (S.rate > 0 ? Math.round(S.rate) : '') + '"> MB/s</label>' +
+      '<label>One move window <input type="number" id="t-window" min="1" max="72" step="1" value="' + S.windowHours + '"> hours</label>' +
+      '<button type="button" id="t-reset">Back to the scan\'s rate</button></div>' +
+      '<ul class="assume"><li>The time is the data divided by the rate. Moves that run at the same time share the same path, ' +
+      'so the total hardly changes.</li>' +
+      '<li>A running VM also sends the memory pages it changes during the move: a busy VM takes longer than its size says.</li>' +
+      '<li>Not in the time: the checks before each move, shutting a VM down where that is needed, and the tests after it.</li></ul></div>';
+  }
+  function moveRows(list) {
+    return list.map(function (v) {
+      var g = moveGB(v);
+      return { name: v.name, value: g, text: gb(g) + (S.rate > 0 ? ', ' + dur(g * 1024 / S.rate / 3600) : '') };
+    }).sort(function (a, b) { return b.value - a.value; });
+  }
+  function perVmCard(list) {
+    var rows = moveRows(list), shown = rows.slice(0, 25);
+    var sub = rows.length > shown.length ? 'The ' + shown.length + ' largest of ' + rows.length + ' chosen VMs.' : 'The chosen VMs, largest first.';
+    return '<div class="card"><h2>Per VM</h2>' + (rows.length ? '<p class="sub">' + sub + '</p>' + barList(shown, shown[0].value) :
+      '<p class="sub">No VM is chosen.</p>') + '</div>';
+  }
+  function onRate() {
+    var x = parseFloat(this.value);
+    S.rate = isFinite(x) && x > 0 ? x : 0;
+    renderSoon();
+  }
+  function onWindow() {
+    var x = parseFloat(this.value);
+    S.windowHours = isFinite(x) && x > 0 ? x : 8;
+    renderSoon();
+  }
+  function renderTime() {
+    var list = selected(), e = estimate(list), p = D.path || {};
+    $('tab-time').innerHTML = timeKpis(list, e, p) + rateCard(p) + perVmCard(list);
+    $('t-rate').addEventListener('change', onRate);
+    $('t-window').addEventListener('change', onWindow);
+    $('t-reset').addEventListener('click', function () { S.rate = scanRate(); renderAll(); });
+  }
+
+  // ---------------------------------------------------------------- path
+  function stage(title, lines, slow) {
+    return '<div class="stage' + (slow ? ' slow' : '') + '"><p class="t" title="' + esc(title) + '">' + esc(title) + '</p>' +
+      lines.map(function (l) { return '<p class="m">' + esc(l) + '</p>'; }).join('') + '</div>';
+  }
+  function networkLines(p) {
+    if (p.measured) return [fmt(p.downloadMBps) + ' MB/s from the node', fmt(p.uploadMBps) + ' MB/s to the node', 'SMB, TCP 445 and 6600'];
+    var link = num(p.linkGbps) > 0 ? fmt(p.linkGbps, 1) + ' Gbps link' : 'link speed unknown';
+    return [link, p.error ? 'the transfer test did not work' : 'not measured', 'SMB, TCP 445 and 6600'];
+  }
+  function diskLines(p) {
+    var w = num(p.diskWriteMBps), write = 'write rate not measured';
+    if (w > 0) write = (p.measured ? 'takes ' : 'the test wrote ') + fmt(w) + ' MB/s';
+    else if (p.measured) write = 'write rate could not be measured';
+    var free = num(VOL.sizeGB) > 0 ? gb(VOL.freeGB) + ' free' : 'the volume could not be read';
+    return [write, free, (p.option || '') + (p.auth ? ', ' + p.auth : '')];
+  }
+  function pathNote(p) {
+    if (p.measured) {
+      var w = num(p.diskWriteMBps) > 0 ? '' : ' The write rate of ' + VOL.letter + ': could not be measured: the move time rests on the network rate alone.';
+      return 'Measured with a ' + fmt(p.sizeMB) + ' MB test file between ' + p.node + ' and this host; the slowest stage has the thick border.' + w;
+    }
+    var wrote = num(p.diskWriteMBps) > 0 ? ' The write to ' + VOL.letter + ': reached ' + fmt(p.diskWriteMBps) + ' MB/s.' : '';
+    if (p.error) return 'The transfer test did not work: ' + clause(p.error) + wrote + ' The move time rests on an assumption. ' + AGAIN;
+    return 'Nothing was measured. ' + AGAIN;
+  }
+  function pathCard(p) {
+    var slowDisk = p.measured && num(p.diskWriteMBps) > 0 && num(p.diskWriteMBps) < num(p.downloadMBps), slowNet = p.measured && !slowDisk;
+    var who = CL.name || 'The cluster', arrow = '<span class="flow" aria-hidden="true">&rarr;</span>';
+    return '<div class="card"><h2>The path a move takes</h2><p class="sub">From a cluster node, over the network, onto this host\'s data volume. ' +
+      esc(pathNote(p)) + '</p><div class="stages" role="img" aria-label="The path of a move: cluster, network, this host\'s data volume">' +
+      stage(who, [plural(NODES.length, 'node') + ', ' + plural(VMS.length, 'VM'), 'reads the VM\'s disks', '(not measured)'], false) + arrow +
+      stage('Network', networkLines(p), slowNet) + arrow + stage(H.name + ' ' + VOL.letter + ':', diskLines(p), slowDisk) + '</div></div>';
+  }
+  function portState(x) { return x === 'open' ? badge('OK', 'open') : badge('FAIL', String(x || 'unknown')); }
+  function inboundRows(inb, p) {
+    var nets = inb.anyNetwork ? 'any network' : ((inb.networks || []).join(', ') || 'none named');
+    return row2('Live migration into this host', inb.migrationOn ? badge('OK', 'on') : badge('FAIL', 'off')) +
+      row2('TCP 6600 (live migration)', portState(inb.port6600)) + row2('TCP 445 (the VM\'s storage)', portState(inb.port445)) +
+      row2('Takes live migrations on', esc(nets)) +
+      row2('Sign-in, transport', esc((p.auth || '?') + ', ' + (p.option || '?'))) +
+      row2('Moves at once', esc((p.maxMigrations || '?') + ' live, ' + (p.maxStorageMigrations || '?') + ' storage'));
+  }
+  // What a move from the cluster INTO this host needs of this host: it connects to this host's TCP 6600 and 445.
+  function inboundCard(p) {
+    var inb = H.inbound;
+    var body = inb ? '<div class="tablewrap" data-wrap="inbound"><table><tbody>' + inboundRows(inb, p) + '</tbody></table></div>'
+      : '<p class="sub">This scan holds no figures about it.</p>';
+    return '<div class="card"><h2>What a move into this host needs</h2><p class="sub">A move from the cluster connects to this host on ' +
+      'TCP 6600 (the live migration) and TCP 445 (the storage of the VM).</p>' + body + '</div>';
+  }
+
+  // ---------------------------------------------------------------- path: node by node
+  function answers(up, ok) { return up ? (ok ? badge('OK', 'answers') : badge('WARN', 'no answer')) : '-'; }
+  function setOrMissing(flag) { return flag ? badge('OK', 'set') : badge('FAIL', 'missing'); }
+  function signIn(n) {
+    if (!n.auth) return '-';
+    return n.auth === 'Kerberos' ? badge('OK', 'Kerberos') : badge('WARN', n.auth);
+  }
+  function nodeNetworks(n) {
+    if (!n.auth) return '-';
+    return n.anyNetwork ? 'any' : esc((n.networks || []).join(', ') || 'none named');
+  }
+  function checkNodeRow(n) {
+    var up = n.state === 'Up';
+    return '<tr><td>' + esc(n.name) + '</td><td>' + esc(n.state) + '</td><td>' + answers(up, n.port6600) + '</td><td>' + answers(up, n.port445) +
+      '</td><td>' + setOrMissing(n.delegationTo) + '</td><td>' + setOrMissing(n.delegationFrom) + '</td><td>' + signIn(n) + '</td><td>' +
+      nodeNetworks(n) + '</td><td class="num">' + (num(n.nicGbps) ? fmt(n.nicGbps, 1) + ' Gbps' : '-') + '</td><td class="num">' +
+      (n.latencyMs == null ? '-' : fmt(n.latencyMs, 1) + ' ms') + '</td></tr>';
+  }
+  function nodeByNodeCard() {
+    return '<div class="card"><h2>Node by node</h2><div class="tablewrap" data-wrap="pathnodes"><table><thead><tr><th>Node</th><th>State</th>' +
+      '<th>TCP 6600 to the node</th><th>TCP 445 to the node</th><th>Delegation to it</th><th>Delegation from it</th><th>Sign-in there</th>' +
+      '<th>Sends migrations on</th><th class="num">Link</th><th class="num">Round trip</th></tr></thead><tbody>' +
+      (NODES.map(checkNodeRow).join('') || '<tr><td colspan="10">No cluster was scanned.</td></tr>') + '</tbody></table></div>' +
+      '<p class="sub note-under">The two port columns are tried from this host to the node. They matter only for a move from this host ' +
+      'back to the cluster: a move from the cluster to this host connects to this host\'s TCP 6600 and 445 (above), not to the node\'s.</p></div>';
+  }
+  function renderPath() {
+    var p = D.path || {};
+    $('tab-path').innerHTML = pathCard(p) + inboundCard(p) + nodeByNodeCard();
+  }
+
+  // ---------------------------------------------------------------- checks
+  var CHECK_ORDER = { FAIL: 0, WARN: 1, INFO: 2, PASS: 3 };
+  function checkKpis(count) {
+    return '<div class="kpis k4">' +
+      kpi('Fail', String(count.FAIL), 'stops VMs or the move') + kpi('Warn', String(count.WARN), 'needs a step or a decision first') +
+      kpi('Info', String(count.INFO), 'worth knowing') + kpi('Pass', String(count.PASS), 'checked and fine') + '</div>';
+  }
+  function checkVms(c) {
+    var vms = Array.isArray(c.vms) ? c.vms : [];
+    if (!vms.length) return '';
+    return '<details><summary>' + plural(vms.length, 'VM') + '</summary>' + esc(vms.join(', ')) + '</details>';
+  }
+  function checkItem(c) {
+    return '<div class="check"><div>' + badge(c.level, c.level) + '</div><div><p class="ttl">' + esc(c.title) + ' <span class="chip">' +
+      esc(c.area) + '</span></p><p class="det">' + esc(c.detail) + '</p>' + checkVms(c) + '</div></div>';
+  }
+  function checkRank(c) { return own(CHECK_ORDER, c.level) ? CHECK_ORDER[c.level] : 4; }
+  // The findings are the scan's: what they were made for, and whether the reader has changed it since.
+  function checksIntro() {
+    var scan = VMS.filter(counted).length, list = selected();
+    if (!VMS.length) return '<p class="sub">What the scan found, as it was made.</p>';
+    var same = !policyChanged() && list.length === scan && list.every(counted);
+    return '<p class="sub">The checks compare what the cluster\'s VMs need with what this host has, as scanned. The memory, disk and ' +
+      'processor lines are for the ' + plural(scan, 'VM') + ' in the fit as scanned, at the scan\'s figures (' + esc(policyWords(scanPolicy())) +
+      ').' + (same ? '' : ' You changed the choice or the figures since: the Overview and the Move time show your choice, these lines do not.') +
+      '</p>';
+  }
+  function renderChecks() {
+    var list = (D.checks || []).slice().sort(function (a, b) { return checkRank(a) - checkRank(b); });
+    var count = { FAIL: 0, WARN: 0, INFO: 0, PASS: 0 };
+    list.forEach(function (c) { if (own(count, c.level)) count[c.level]++; });
+    $('tab-checks').innerHTML = checkKpis(count) + '<div class="card"><h2>What the scan found</h2>' + checksIntro() +
+      list.map(checkItem).join('') + '</div>';
+  }
+
+  // ---------------------------------------------------------------- start
+  // A redraw keeps what has the keyboard focus and how far each table is scrolled sideways.
+  function focusKey(el) {
+    if (!el || el === document.body || !el.getAttribute) return null;
+    if (el.getAttribute('data-vm') != null) return '[data-vm="' + el.getAttribute('data-vm') + '"]';
+    if (el.getAttribute('data-sort') != null) return '[data-sort="' + el.getAttribute('data-sort') + '"]';
+    return el.id ? '#' + el.id : null;
+  }
+  function wrapScrolls() {
+    var out = {};
+    Array.prototype.forEach.call(document.querySelectorAll('[data-wrap]'), function (w) { out[w.getAttribute('data-wrap')] = w.scrollLeft; });
+    return out;
+  }
+  function keep(draw) {
+    var key = focusKey(document.activeElement), scrolls = wrapScrolls();
+    draw();
+    Array.prototype.forEach.call(document.querySelectorAll('[data-wrap]'), function (w) {
+      var x = scrolls[w.getAttribute('data-wrap')];
+      if (x) w.scrollLeft = x;
+    });
+    var el = key && document.querySelector(key);
+    if (el && el !== document.activeElement) el.focus({ preventScroll: true });
+  }
+  function drawAll() { renderOverview(); renderCapacity(); renderWorkloads(); renderTime(); renderPath(); renderChecks(); expose(); }
+  function renderAll() { keep(drawAll); }
+  // After a field's change event: Chrome fires it while the focus is on its way to the next field, so the
+  // redraw waits until the focus has arrived there.
+  function renderSoon() { window.setTimeout(renderAll, 0); }
+  // The figures of the page as data, so that a test can compare them with the script's own sums.
+  function expose() {
+    var list = selected(), f = fitSummary(list);
+    window.__report = { chosen: list.map(function (v) { return v.id; }), fit: f, estimate: estimate(list), rate: S.rate,
+      basis: rateBasis(), policy: S.pol, verdict: verdictOf(list, f) };
+  }
+  renderAll();
+  showTab('overview');
+})();
+</script>
+</body>
+</html>

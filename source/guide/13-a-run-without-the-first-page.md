@@ -1,0 +1,53 @@
+## A run without the first page
+
+For a scheduled task or another script, the wizard can run one thing and end, without the first page. There are two switches for this. They cannot be used together.
+
+| Command | What it does |
+|---------|--------------|
+| `.\Setup-HyperVNode.ps1 -Phase 3` | Runs phase 3 (scan) and ends. |
+| `.\Setup-HyperVNode.ps1 -Phase 4` | Runs phase 4 (report) and ends. |
+| `.\Setup-HyperVNode.ps1 -Phase 1` | Runs phase 1 and ends. |
+| `.\Setup-HyperVNode.ps1 -Phase 2` | Runs phase 2 and ends. |
+| `.\Setup-HyperVNode.ps1 -CheckReady` | Prints the readiness list of the test VM and of this host. It changes nothing. |
+
+`-Phase` takes a number from 1 to 4.
+
+### Phases 3 and 4
+
+They have no dry run and ask nothing, except the transfer test of phase 3, so they run unattended. Phase 3 does not do the transfer test in a session that cannot ask: it never confirms anything by itself. Step 3.4 says "3.4 Transfer test: not done, this session cannot ask, and the test writes files only after a yes. Nothing was changed by this step." and its row is SKIP. The move time in the report then rests on an assumption. Phase 4 needs the saved scan of phase 3. Both phases note their result for the first page.
+
+At a console, `-Phase 3` asks "Measure the transfer rate?" in step 3.4, as it does from the first page.
+
+### Phases 1 and 2
+
+In a session that cannot ask (a scheduled task, for example), they show their dry run only and change nothing. The wizard says: "DRY RUN: nothing was changed. This session cannot ask: to make the changes, start Setup-HyperVNode.ps1 at the console of the server and choose phase 1." Changes are made at the console, where each one is asked. The exit code of phase 1 is 0, or 1 when something stops the phase (a FAIL line, or a missing setting). Phase 2 needs the cluster name in the settings, because it cannot ask for it. Without a name it says "No cluster is named: there is nothing to link. Give ClusterName in the settings file or on the command line, or start the wizard at the console to be asked." and ends with exit code 1.
+
+No question is put in such a session, so a scheduled task never waits for an answer. If a session stops being able to ask while the questions of phase 1 run, phase 1 ends with exit code 1 and says "The questions were not answered to the end: this session cannot ask. Nothing was changed. Start the wizard at the console of the server, or give the settings in a file (-ConfigFile)." A step that is declined because nobody can answer says "not done, nobody can answer. Nothing was changed by this step." and the phase ends with exit code 1.
+
+At a console, `-Phase 1` or `-Phase 2` works as the same choice on the first page, and then the wizard ends. If you start the wizard without a switch in a session that cannot ask, it says "This session cannot ask: the first page is left out, and phase 1 shows its dry run."
+
+### Where the settings come from
+
+A run without the first page takes its settings from the saved answers, or from the file named with `-ConfigFile`. A value on the command line wins over both. It is checked by the same table as a settings file, so both ways take the same values: `-DataTarget D` is taken as D: and `-DriveLetter V:` as V. A value that is refused ends the run: "FAIL  The command line: <Setting>: <why>. Nothing was changed." (exit code 1). Only `-Phase` (1 to 4) and `-MinDiskTB` (1 to 1000) have limits of their own in the launcher. Nothing can be asked, so a setting that is missing is not asked: phase 1 stops with "Missing setting(s)", and phases 3 and 4 use what the settings hold. Phase 3 scans the cluster named in `ClusterName`; without one it scans this node only.
+
+For example, a scheduled task can start the scan again each week and make a new report:
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\Tools\HyperV-Node-Setup\Setup-HyperVNode.ps1 -Phase 3
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\Tools\HyperV-Node-Setup\Setup-HyperVNode.ps1 -Phase 4
+```
+
+The account of the task must be able to read the cluster, as for phase 3 at the console.
+
+### The readiness list: -CheckReady and -DestinationHost
+
+`-CheckReady` prints the READY TO MOVE? list and ends. The exit code is 0 without a FAIL, else 1. Hyper-V must run on this server.
+
+`-DestinationHost <name>` goes with `-CheckReady` and adds a line "Destination answers": it tests that this node answers on TCP 6600 and 445 from this server. It also does this:
+
+- When the settings name **no cluster**, check 10 (sign-in) looks at whether the constrained delegation of this server is set for that destination. Give the name of the destination, not its address: for an address, the check says that it cannot check the delegation for it.
+- When the settings **name a cluster**, check 10 looks at the nodes of that cluster only. The name you give with `-DestinationHost` is then used for the port test alone, so a PASS in check 10 is not a statement about that destination.
+
+```powershell
+.\Setup-HyperVNode.ps1 -CheckReady -DestinationHost node01.corp.example
+```

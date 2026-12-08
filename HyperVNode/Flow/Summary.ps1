@@ -1,0 +1,48 @@
+# The results table of a phase: every step with its result and its time.
+
+# One row per step of the phase, in order: the row of its run, DONE for a step that was not needed
+# (the server was already so), LEFT for a needed step that the run did not reach.
+function Get-FlowRows {
+    param([object[]]$Steps, [object[]]$Rows)
+    $out = @()
+    foreach ($step in @($Steps)) {
+        $ran = @($Rows | Where-Object { $_.Id -eq $step.Id }) | Select-Object -First 1
+        if ($ran) { $out += $ran; continue }
+        $result = 'LEFT'
+        if (-not $step.Needed) { $result = 'DONE' }
+        $out += [pscustomobject]@{ Id = $step.Id; Name = $step.Name; Result = $result; Seconds = -1; Detail = '' }
+    }
+    return $out
+}
+
+# Seconds as mm:ss; a step that did not run has no time.
+function Format-StepTime {
+    param([int]$Seconds)
+    if ($Seconds -lt 0) { return '-' }
+    return ('{0:00}:{1:00}' -f [math]::Floor($Seconds / 60), ($Seconds % 60))
+}
+
+function Write-FlowSummaryRow {
+    param($Row)
+    $colors = @{ OK = 'Green'; DONE = 'Green'; FAIL = 'Red'; SKIP = 'Yellow'; STOP = 'Yellow'; LEFT = 'DarkGray' }
+    $name = "$($Row.Name)"
+    if ($name.Length -gt 48) { $name = $name.Substring(0, 45) + '...' }
+    $text = '  {0,-5} {1,-48} {2,-6} {3}' -f $Row.Id, $name, $Row.Result, (Format-StepTime $Row.Seconds)
+    Write-Host $text -ForegroundColor $colors["$($Row.Result)"]
+}
+
+# The table, the totals and where the log is. DONE: the server was already so. LEFT: not reached.
+function Write-FlowSummary {
+    param([string]$Title, [object[]]$Rows)
+    $count = { param($what) @($Rows | Where-Object { $_.Result -eq $what }).Count }
+    Write-Host ''
+    Write-Host ('  ' + ('=' * 72)) -ForegroundColor DarkCyan
+    Write-Host "  $Title" -ForegroundColor Cyan
+    Write-Host ('  {0,-5} {1,-48} {2,-6} {3}' -f 'Step', 'Name', 'Result', 'Time') -ForegroundColor Cyan
+    foreach ($row in @($Rows)) { Write-FlowSummaryRow -Row $row }
+    Write-Host ('  ' + ('-' * 72)) -ForegroundColor DarkCyan
+    $done = (& $count 'OK') + (& $count 'DONE')
+    $open = (& $count 'SKIP') + (& $count 'STOP') + (& $count 'LEFT')
+    Write-Host "  totals: $done done, $(& $count 'FAIL') failed, $open not done"
+    if ($script:LogFile) { Write-Host "  log   : $script:LogFile" -ForegroundColor DarkGray }
+}
