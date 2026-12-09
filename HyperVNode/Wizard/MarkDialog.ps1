@@ -80,7 +80,7 @@ function Show-MarkDialogWindow {
             if ($form.ShowDialog() -ne [System.Windows.Forms.DialogResult]::OK) { return @{ Indexes = @(); Cancelled = $true; Shown = $true } }
             return @{ Indexes = @($list.CheckedIndices | ForEach-Object { [int]$_ }); Cancelled = $false; Shown = $true }
         }
-        finally { $form.Dispose() }
+        finally { $form.Dispose(); Reset-WindowContext }
     }
     catch {
         Write-MarkDialogUnavailable
