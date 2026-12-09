@@ -34,7 +34,7 @@ Describe 'The help text of the launcher: what the wizard does' {
     It 'it names the phases 1 to 4 with their steps' {
         $d = $script:Help.Description
         foreach ($s in 'PHASE 1 - SET UP THIS NODE', 'PHASE 2 - LINK WITH THE CLUSTER', 'PHASE 3 - SCAN BOTH SIDES', 'PHASE 4 - CREATE THE REPORT',
-            '1.2 Storage', '1.6 Switch', '1.9 Verify', '2.6 Verify', '3.4 Transfer test', '3.5 Save', '4.4 Report page') {
+            '1.2 Storage', '1.6 Switch', '1.9 System', '1.10 Verify', '2.6 Verify', '3.4 Transfer test', '3.5 Save', '4.4 Report page') {
             $d | Should -Match ([regex]::Escape($s))
         }
     }

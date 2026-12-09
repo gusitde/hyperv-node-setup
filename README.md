@@ -17,7 +17,7 @@ it in a browser from the unzipped folder.
   <br><sub>The first page, from a stored run on the stand-in server. All names are made up.</sub>
 </p>
 
-**At a glance** (`V 2.1.1`): five phases chosen by number on one first page, every change a step of
+**At a glance** (`V 2.2.0`): six phases chosen by number on one first page, every change a step of
 its own with its command, a sizing report on one page that needs no internet, four pages to read
 before the first run, thirteen stored end-to-end runs, 65 numbered lab checks (L1 to L65) and more
 than 5,900 automated tests that need no server.
@@ -223,14 +223,14 @@ know the step is done. Its chapter 1 (prepare the loaner, scan the workloads, mo
 workloads) is what the wizard does today; chapters 2 and 3 (the new cluster, more nodes, the
 clean-up) are coming.
 
-1. Download `HyperV-Node-Setup-2.1.1.zip` from the
+1. Download `HyperV-Node-Setup-2.2.0.zip` from the
    [releases page](https://github.com/gusitde/hyperv-node-setup/releases). Each release holds
    `HyperV-Node-Setup-<version>.zip`, with its SHA-256 in the release notes. A version that has not
    yet run on a real server is marked as a pre-release there.
 2. Compare the SHA-256 before you unzip. If it is not the same, do not use the file.
 
    ```powershell
-   Get-FileHash .\HyperV-Node-Setup-2.1.1.zip -Algorithm SHA256
+   Get-FileHash .\HyperV-Node-Setup-2.2.0.zip -Algorithm SHA256
    ```
 
 3. If Windows shows **Unblock** in the properties of the zip, check it before you unzip. Unzip it and
@@ -370,6 +370,7 @@ the server needs:
 | `GUIDE.html` | The guide, step by step: open it in a browser first |
 | `WIZARD-MOCKUP.html` | Every screen of the wizard, to look at before the first run |
 | `DRY-RUN.html` | Every screen of every step, as the real code prints it on a stand-in server |
+| `DEPLOYMENT-GUIDE.md` | Chapter 1 one step at a time, as the wizard works in this version: read it where it differs from the pages above |
 | `REPORT-SAMPLE.html` | A sample of the sizing report, made with a made-up cluster |
 | `LICENSE` | The licence (MIT) |
 
@@ -415,6 +416,33 @@ with the release.
   byte, so the SHA-256 in the release notes can be made again from the repository at the tag.
 
 ## What is new
+
+**2.2.0: chapter 1**
+
+Chapter 1 of the work (prepare the loaner, scan the workloads, move the first workloads, write the
+migration report) as it was run on real servers. [DEPLOYMENT-GUIDE.md](DEPLOYMENT-GUIDE.md) takes
+you through it one step at a time.
+
+- **Storage (number 0 on the first page).** A RAID drive for the VMs, made through the server's own
+  iDRAC, where the server has no place for them yet.
+- **Phase 1** builds the test VM all the way: Windows goes from the ISO onto its disk without the
+  pages of Setup, and the VM gets its address.
+- **Phase 5 moves by copy** where Windows moves no VM directly (Windows Server and Azure Local are
+  two editions): the VM is shut down, its files are copied and compared by SHA-256, it is
+  registered at the other side with the same identity and started; only then is it taken off the
+  source, and its old disk files are removed there.
+- **Phase 6, the migration report (new).** One page, `HyperV-Node.migration.html`: what was moved,
+  from where to where, when, how long each VM was away, where it is now, and what to look at.
+  It changes nothing. `-Phase 6` writes it without the first page.
+- **The first page has new numbers:** 0 Storage, 1 to 6 the phases, 7 Check the test VM, 8 Prepare
+  the test VM, 9 Settings, 10 Exit.
+- **Repairs from the runs on real servers:** the link of phase 2 with a cluster whose network name
+  refuses Kerberos; the cluster commands go to a node where the cluster's name does not answer,
+  also right after they were installed; a role install that stayed at "Collecting data" after a
+  window of the wizard was shown.
+- **Not in step yet:** `GUIDE.html`, `DRY-RUN.html`, the mock-up and the pictures of this README
+  show version 2.1.1 (five phases, the old numbers). A part of the automated tests still expects
+  that version too.
 
 **2.1.1**
 

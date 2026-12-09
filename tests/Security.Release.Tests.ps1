@@ -6,7 +6,7 @@ BeforeAll {
     . (Join-Path $PSScriptRoot 'Helpers/Extra.Security.ps1')
     $script:Python = (Get-Command -Name python3 -ErrorAction SilentlyContinue)
     $script:Files = @('Setup-HyperVNode.ps1', 'HyperV-Node.example.json', 'REPORT-TEMPLATE.html', 'GUIDE.html', 'WIZARD-MOCKUP.html',
-        'REPORT-SAMPLE.html', 'DRY-RUN.html', 'LICENSE')
+        'REPORT-SAMPLE.html', 'DRY-RUN.html', 'DEPLOYMENT-GUIDE.md', 'LICENSE')
     function script:New-SecProjectCopy {
         $root = Join-Path ([System.IO.Path]::GetTempPath()) ('hvrel-' + [guid]::NewGuid().ToString('N'))
         $null = [System.IO.Directory]::CreateDirectory((Join-Path $root 'tools'))
