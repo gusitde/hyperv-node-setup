@@ -3,13 +3,17 @@
 # three results: PASS (it was tested and is there), FAIL (it was tested and is not there), NOT KNOWN
 # (it could not be tested, or cannot be tested without a change). NOT KNOWN is never read as a yes.
 
-# The rights, in the order of the table: the phases that need each one, and its name.
+# The rows, in the order of the table: the phases that need each one, and its name. The two
+# questions of the first day come first: does the account have the rights in the domain (Write,
+# Grant), and do this server and the cluster fit together (Versions, Os)?
 $script:RightsNames = [ordered]@{
+    Write     = @('2', 'May write the delegation settings of the computer accounts')
+    Grant     = @('2', 'Holds the right to set delegation')
+    Versions  = @('all', 'This server runs the versions of the cluster''s VMs')
+    Os        = @('all', 'The Windows of this server')
     Admin     = @('all', 'Administrator of this server')
     Domain    = @('2 to 5', 'Signed in with an account of the domain')
     Acted     = @('5', 'A server may act for the account')
-    Write     = @('2', 'May write the delegation settings of the computer accounts')
-    Grant     = @('2', 'Holds the right to set delegation')
     Session   = @('2 to 5', 'A Kerberos session to every node')
     NodeAdmin = @('2 to 5', 'Administrator of every node')
     HyperV    = @('3 to 5', 'May read Hyper-V on every node')

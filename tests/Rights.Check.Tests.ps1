@@ -23,7 +23,7 @@ BeforeAll {
     }
     function script:Get-Row { param([object[]]$Rows, [string]$Key) return @($Rows | Where-Object { $_.Key -eq $Key })[0] }
     function script:Get-Cfg { return (New-HVCfg -Extra @{ ClusterName = 'AZL-OLD' }) }
-    $script:Keys = @('Admin', 'Domain', 'Acted', 'Write', 'Grant', 'Session', 'NodeAdmin', 'HyperV', 'Cluster', 'Path')
+    $script:Keys = @('Write', 'Grant', 'Versions', 'Os', 'Admin', 'Domain', 'Acted', 'Session', 'NodeAdmin', 'HyperV', 'Cluster', 'Path')
     $script:Other = 'Have a domain administrator at the console for phase 2: step 2.2a asks for the account there. ' +
         'Or let a domain administrator run the commands that phase 2 saves.'
 }
@@ -41,7 +41,7 @@ Describe 'Check the rights: the rows' {
     It 'S-RIGHTS-01: every right has its row in every run, in the order of the table, with the phases that need it' {
         $rows = @(Get-RightsRows -Cfg (Get-Cfg))
         @($rows | ForEach-Object { $_.Key }) | Should -Be $script:Keys
-        @($rows | ForEach-Object { $_.Phase }) | Should -Be @('all', '2 to 5', '5', '2', '2', '2 to 5', '2 to 5', '3 to 5', '5', '5')
+        @($rows | ForEach-Object { $_.Phase }) | Should -Be @('2', '2', 'all', 'all', 'all', '2 to 5', '5', '2 to 5', '2 to 5', '3 to 5', '5', '5')
         @($rows | Where-Object { $_.Result -notin 'PASS', 'FAIL', 'NOT KNOWN' }).Count | Should -Be 0
     }
     It 'S-RIGHTS-01: with everything there and proved, every row is a PASS and the exit code is 0' {
@@ -49,7 +49,7 @@ Describe 'Check the rights: the rows' {
         $global:HVRights.Access = @(New-AccessRow -Sid 'S-1-5-32-544')
         $global:HVRights.Proof = @{ at = '2026-12-09 10:55' }
         Invoke-CheckRights -Cfg (Get-Cfg) | Should -Be 0
-        (Get-HVLineMatch '^OK Every right was tested and is there: 10 of 10\.$').Count | Should -Be 1
+        (Get-HVLineMatch '^OK Every row was tested and is a PASS: 12 of 12\.$').Count | Should -Be 1
         (Get-HVLineMatch '^(FAIL|WARN) ').Count | Should -Be 0
     }
     It 'S-RIGHTS-02: on day 0 the cluster commands and the proof of the path are not there: NOT KNOWN, never PASS, exit code 1' {
@@ -57,10 +57,10 @@ Describe 'Check the rights: the rows' {
         (Get-Row $rows 'Cluster').Result | Should -Be 'NOT KNOWN'
         (Get-Row $rows 'Cluster').Found | Should -Be 'the cluster commands are not on this server yet'
         (Get-Row $rows 'Path').Result | Should -Be 'NOT KNOWN'
-        @($rows | Where-Object { $_.Result -eq 'PASS' }).Count | Should -Be 8
+        @($rows | Where-Object { $_.Result -eq 'PASS' }).Count | Should -Be 10
         Clear-HVRun
         Invoke-CheckRights -Cfg (Get-Cfg) | Should -Be 1
-        $count = '^WARN 8 of 10 rights are there\. Missing: 0\. Could not be tested: 2\. A right that could not be tested is not counted as there\.$'
+        $count = '^WARN 10 of 12 rows are a PASS\. FAIL: 0\. Could not be tested: 2\. A row that could not be tested is not counted as a PASS\.$'
         (Get-HVLineMatch $count).Count | Should -Be 1
     }
     It 'S-RIGHTS-02: Hyper-V is not on this server yet: what it reads on the nodes is NOT KNOWN' {
@@ -74,7 +74,7 @@ Describe 'Check the rights: the rows' {
         $rows = @(Get-RightsRows -Cfg (New-HVCfg))
         (Get-Row $rows 'Admin').Result | Should -Be 'PASS'
         (Get-Row $rows 'Domain').Result | Should -Be 'PASS'
-        foreach ($key in 'Write', 'Grant', 'Session', 'NodeAdmin', 'HyperV', 'Cluster') {
+        foreach ($key in 'Write', 'Grant', 'Versions', 'Session', 'NodeAdmin', 'HyperV', 'Cluster') {
             (Get-Row $rows $key).Result | Should -Be 'NOT KNOWN'
             (Get-Row $rows $key).Found | Should -Be 'no cluster is named yet'
         }
@@ -83,8 +83,8 @@ Describe 'Check the rights: the rows' {
         $global:HVWorld.Account = "$env:COMPUTERNAME\localadmin"
         $rows = @(Get-RightsRows -Cfg (Get-Cfg))
         (Get-Row $rows 'Domain').Result | Should -Be 'FAIL'
-        @($rows | Where-Object { $_.Key -notin 'Admin', 'Domain' } | ForEach-Object { $_.Result } | Select-Object -Unique) | Should -Be @('NOT KNOWN')
-        $rows.Count | Should -Be 10
+        @($rows | Where-Object { $_.Key -notin 'Os', 'Admin', 'Domain' } | ForEach-Object { $_.Result } | Select-Object -Unique) | Should -Be @('NOT KNOWN')
+        $rows.Count | Should -Be 12
     }
     It 'S-RIGHTS-03: Active Directory does not let the account change some computer accounts: FAIL, they are named' {
         $global:HVWorld.NoWrite = @{ '' = @('AZL-N1', 'AZL-N3') }
@@ -188,7 +188,8 @@ Describe 'Check the rights: the entry R of the first page' {
         $entry.Action | Should -Be 'rights'
         Invoke-FirstPageEntry -Entry $entry -Cfg (New-HVCfg) | Should -Be 0
         Get-HVCallCount 'Invoke-CheckRights' | Should -Be 1
-        @($global:HVConsole | Where-Object { $_ -ceq '     R) Check the rights of this account for every phase (it only reads)' }).Count | Should -Be 1
+        $line = '     R) Day 0: validate this server and this account before anything else (it only reads)'
+        @($global:HVConsole | Where-Object { $_ -ceq $line }).Count | Should -Be 1
         @($global:HVConsole | Where-Object { $_ -match '^    10\) Exit$' }).Count | Should -Be 1
         @(Get-FirstPageEntries -State @{}).Count | Should -Be 11
     }

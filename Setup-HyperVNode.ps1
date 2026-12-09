@@ -32,7 +32,7 @@
       8  Prepare the test VM for a move (the ISO leaves it)
       9  Settings: show them, or have the questions asked again
       10 Exit
-      R  Check the rights of this account for every phase (it only reads)
+      R  Day 0: validate this server and this account before anything else (it only reads)
     The page shows how the last run of each phase ended, and offers the next phase to do (Enter
     never offers phase 5: you type its number, and that of phase 6). A phase can be chosen again at any time:
     it reads the server first and does only what is still to do.

@@ -55,6 +55,24 @@ function global:Get-HVSignIn {
     return ''
 }
 
+# The stand-ins of the day-0 validation.
+function global:Install-HVMocksDayZero {
+    # The day-0 validation: the versions of the VMs on a node (world key NodeVMVersions: full name of the node -> list; 'throw' fails
+    # the read), and the versions this server runs (world key HostVMVersions; the default is what Windows Server 2022 runs).
+    Mock Get-NodeVMVersions {
+        $said = $null
+        if ($global:HVWorld.NodeVMVersions) { $said = $global:HVWorld.NodeVMVersions["$Fqdn".ToLower()] }
+        if ("$said" -eq 'throw') { throw 'the node could not be read' }
+        if ($null -eq $said) { return @('9.0', '10.0') }
+        return @($said)
+    }
+    Mock Get-HostVMVersions {
+        if ($global:HVWorld.HostVMVersions) { return $global:HVWorld.HostVMVersions }
+        return @{ Versions = @('8.0', '8.1', '8.2', '8.3', '9.0', '9.1', '9.2', '9.3', '10.0'); How = 'Hyper-V on this server says so' }
+    }
+    Mock Get-HostBuild { if ($global:HVWorld.HostBuild) { [int]$global:HVWorld.HostBuild } else { 20348 } }
+}
+
 function global:Install-HVMocksDirectory {
     Mock Get-CurrentAccount { $global:HVWorld.Account }
     Mock Get-DirectoryClusterMachines { Add-HVCall 'Get-DirectoryClusterMachines'; @($global:HVWorld.AdClusterMachines) }
@@ -71,6 +89,7 @@ function global:Install-HVMocksDirectory {
     Mock Get-DelegationTargets { $global:HVWorld.Delegation }
     Mock Get-DirectoryWriteRights { Get-HVWriteRights -Name $Name -Credential $Credential }
     Mock Test-DirectorySignIn { Get-HVSignIn -Credential $Credential }
+    Install-HVMocksDayZero
     Mock Get-DirectoryDelegationAdmin { if ($global:HVWorld.WriterAdmin) { "$($global:HVWorld.WriterAdmin)" } else { 'yes' } }
 }
 

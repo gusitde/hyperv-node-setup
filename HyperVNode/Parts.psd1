@@ -112,6 +112,7 @@
         'Rights/Check.ps1',
         'Rights/Nodes.ps1',
         'Rights/Rows.ps1',
+        'Rights/Versions.ps1',
         'Scan/Capacity.ps1',
         'Scan/Estimate.ps1',
         'Scan/Fit.ps1',

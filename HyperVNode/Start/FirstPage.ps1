@@ -1,7 +1,7 @@
 # The first page: the phases with the result of their last run, and what else the wizard does.
 # The operator chooses by number. Nothing is chosen with switches. One entry has a letter, so that
 # no number moves: R, the check of the rights of the signed-in account (Rights/Check.ps1).
-$script:RightsEntry = @{ Text = 'Check the rights of this account for every phase (it only reads)'; Phase = 0; Action = 'rights' }
+$script:RightsEntry = @{ Text = 'Day 0: validate this server and this account before anything else (it only reads)'; Phase = 0; Action = 'rights' }
 
 # The entries of the list, in the order of the work: the storage (number 0: it comes before phase 1,
 # where a server has no place for the VMs yet), the six phases (phase 1 is number 1), the two things

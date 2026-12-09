@@ -1,9 +1,11 @@
-# "Check the rights" of the first page: one table of what the signed-in account may do, for every
-# phase, to read on day 0 and again at any time. It only reads. The cluster is asked for when none is
-# named yet, as phase 2 asks, and its name is kept.
+# The validation of the first day (entry R of the first page): one table that answers two questions
+# before anything is set up, and then every right for every phase. Does the signed-in account have
+# the rights in the domain? Do this server and the cluster fit together (the Windows of this server
+# against the versions of the cluster's VMs)? It only reads, and it can be run again at any time. The
+# cluster is asked for when none is named yet, as phase 2 asks, and its name is kept.
 
-# The rights that need the cluster: without a link that could be read, none of them was tested.
-$script:RightsOfCluster = @('Write', 'Grant', 'Session', 'NodeAdmin', 'HyperV', 'Cluster')
+# The rows that need the cluster: without a link that could be read, none of them was tested.
+$script:RightsOfCluster = @('Write', 'Grant', 'Versions', 'Session', 'NodeAdmin', 'HyperV', 'Cluster')
 
 # Reads the link with the cluster as phase 2 reads it, without its stops for a write. Returns
 # @{ Link; Why }: Why says why there is no link (no cluster is named, or it could not be read).
@@ -22,6 +24,7 @@ function Get-RightsClusterRows {
     param($Link, [bool]$Running)
     $admin = Get-RightsNodeAdminRow -Link $Link
     $rows = @(Get-RightsDirectoryRows -Link $Link)
+    $rows += Get-RightsVersionsRow -Link $Link
     $rows += Get-RightsSessionRow -Link $Link
     $rows += $admin
     $rows += Get-RightsHyperVRow -Link $Link -Running $Running
@@ -29,14 +32,26 @@ function Get-RightsClusterRows {
     return $rows
 }
 
-# Every row of the table, in its order. Without a domain account nothing beyond this server can be
-# tested; without a cluster that could be read, nothing on the cluster's side.
+# The rows in the order of the table (the order of $script:RightsNames).
+function Get-RightsSorted {
+    param([object[]]$Rows)
+    return @(foreach ($key in $script:RightsNames.Keys) { $Rows | Where-Object { $_.Key -eq $key } })
+}
+
+# Every row of the table. Without a domain account nothing beyond this server can be tested; without
+# a cluster that could be read, nothing on the cluster's side.
 function Get-RightsRows {
     param($Cfg)
+    return (Get-RightsSorted -Rows @(Get-RightsRowsRead -Cfg $Cfg))
+}
+
+# The rows as they are read: this server first, then the domain, then the cluster.
+function Get-RightsRowsRead {
+    param($Cfg)
     $here = Get-ClusterLinkHostDomain
-    $rows = @((Get-RightsAdminRow), (Get-RightsDomainRow -Here $here))
+    $rows = @((Get-RightsOsRow), (Get-RightsAdminRow), (Get-RightsDomainRow -Here $here))
     if ($here.Error) {
-        $do = 'Sign in with a domain account, then check the rights again.'
+        $do = 'Sign in with a domain account, then validate again.'
         return @($rows) + @(Get-RightsUnknownRows -Keys (@('Acted') + $script:RightsOfCluster + @('Path')) -Why 'no domain account is signed in' -Do $do)
     }
     $rows += Get-RightsActedRow
@@ -44,7 +59,7 @@ function Get-RightsRows {
     $read = Read-RightsLink -Cfg $Cfg -Running $running
     if ($read.Link) { $rows += @(Get-RightsClusterRows -Link $read.Link -Running $running) }
     else {
-        $do = 'Name the cluster, or see why it could not be read, then check the rights again.'
+        $do = 'Name the cluster, or see why it could not be read, then validate again.'
         $rows += @(Get-RightsUnknownRows -Keys $script:RightsOfCluster -Why $read.Why -Do $do)
     }
     $rows += Get-RightsPathRow
@@ -59,11 +74,25 @@ function Get-RightsPhaseText {
     return "phase $Phase"
 }
 
-# Shows the table, one line per right that is not a PASS with what to do, and the count. Returns the
-# exit code: 0 when every right was tested and is there, else 1.
+# One of the two questions of the first day, answered from its rows: NO when one is a FAIL, NOT KNOWN
+# when one could not be tested, else YES.
+function Write-RightsAnswer {
+    param([object[]]$Rows, [string]$Question, [string[]]$Keys)
+    $mine = @($Rows | Where-Object { $Keys -contains $_.Key })
+    $answer = 'YES'; $level = 'OK'
+    if (@($mine | Where-Object { $_.Result -eq 'NOT KNOWN' }).Count -gt 0) { $answer = 'NOT KNOWN'; $level = 'WARN' }
+    if (@($mine | Where-Object { $_.Result -eq 'FAIL' }).Count -gt 0) { $answer = 'NO'; $level = 'FAIL' }
+    Write-Line $level "$Question $answer."
+}
+
+# Shows the two answers of the first day, the table, one line per row that is not a PASS with what
+# to do, and the count. Returns the exit code: 0 when every row was tested and is a PASS, else 1.
 function Write-RightsRows {
     param([object[]]$Rows)
-    Write-Section 'RIGHTS OF THE SIGNED-IN ACCOUNT'
+    Write-Section 'THE FIRST DAY: TWO QUESTIONS'
+    Write-RightsAnswer -Rows $Rows -Question 'Does the signed-in account have the rights in the domain that phase 2 needs?' -Keys 'Domain', 'Write', 'Grant'
+    Write-RightsAnswer -Rows $Rows -Question 'Do this server and the cluster fit together (Windows and the versions of the VMs)?' -Keys 'Os', 'Versions'
+    Write-Section 'EVERY ROW, FOR EVERY PHASE'
     Write-Table @($Rows | Select-Object Phase, Right, Result, Found)
     foreach ($row in @($Rows | Where-Object { $_.Result -ne 'PASS' })) {
         $level = 'WARN'
@@ -75,19 +104,20 @@ function Write-RightsRows {
     $unknown = @($Rows | Where-Object { $_.Result -eq 'NOT KNOWN' }).Count
     Write-Line 'INFO' "Checked as $(Get-CurrentAccount) at $(Get-TimeStamp). Nothing was changed."
     if (($fail + $unknown) -eq 0) {
-        Write-Line 'OK' "Every right was tested and is there: $($Rows.Count) of $($Rows.Count)."
+        Write-Line 'OK' "Every row was tested and is a PASS: $($Rows.Count) of $($Rows.Count)."
         return 0
     }
-    Write-Line 'WARN' ("$($Rows.Count - $fail - $unknown) of $($Rows.Count) rights are there. Missing: $fail. Could not be tested: $unknown. " +
-        'A right that could not be tested is not counted as there.')
+    Write-Line 'WARN' ("$($Rows.Count - $fail - $unknown) of $($Rows.Count) rows are a PASS. FAIL: $fail. Could not be tested: $unknown. " +
+        'A row that could not be tested is not counted as a PASS.')
     return 1
 }
 
 # The check of rights. Returns its exit code.
 function Invoke-CheckRights {
     param($Cfg)
-    Write-Title 'Check the rights of this account'
-    Write-Explain 'Shows what the signed-in account may do, for every phase: on this server, in Active Directory, on the nodes and on the cluster.',
-        'It only reads: nothing is changed. A right that cannot be tested without a change is shown as NOT KNOWN, never as there.'
+    Write-Title 'Day 0 - Validate this server and this account'
+    Write-Explain 'Answers two questions before anything is set up: does the signed-in account have the rights in the domain, and do this',
+        'server and the cluster fit together? Then it shows every right for every phase: on this server, in Active Directory, on the',
+        'nodes and on the cluster. It only reads: nothing is changed. What cannot be tested is shown as NOT KNOWN, never as a PASS.'
     return (Write-RightsRows -Rows @(Get-RightsRows -Cfg $Cfg))
 }
