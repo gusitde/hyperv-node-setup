@@ -517,6 +517,7 @@ work.
 | The phase 5 page offers only "Finish what was left" | A VM is on a node without a cluster role, or an earlier run did not end. | Choose that entry: the wizard puts the VM back under the care of the cluster. |
 | A WARN says that a VM is registered on two servers | A twin. Two copies of one VM must never run. | Start neither. Look at both, and decide with the owner of the VM which one is the VM. |
 | "The path is not proven yet" | Phase 5 moves no VM before the test VM has travelled the way. | Do step 11. |
+| Right after the cluster commands were installed, "Prove the path" stops with "The shared volumes of the cluster could not be read (The name used to access to the cluster is not currently available ...)" | Version 2.1.1 picks the name for the cluster commands before it installs them. Nothing was moved. | Press Enter and choose phase 5 again: its page then says that the commands go to a node. Later versions pick the name after the install. |
 | Step 2.6 fails right after the link was written | Active Directory has not brought the change to every domain controller yet. | Wait ten minutes and choose phase 2 again. |
 
 More cases, each with the exact message, are in [GUIDE.html](GUIDE.html): the chapter "If something

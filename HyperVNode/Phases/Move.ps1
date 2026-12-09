@@ -130,6 +130,10 @@ function Write-MoveCannotAsk {
 
 # Flow C: installs the cluster commands when this server lacks them (one asked step). Returns $null to
 # go on, or the exit code: 2 after a no, 3 when the step failed, 0 in a session that cannot ask.
+# After the install the name for the cluster commands is picked again: the gates picked it while no
+# cluster command was here, so no name could answer and the cluster's own name was kept. Seen on the
+# first run of phase 5 against a real Azure Local cluster: every command of that run then failed with
+# "the name used to access the cluster is not currently available", until phase 5 was chosen again.
 function Invoke-ClusterToolsFlow {
     param($Run)
     if (Test-ClusterTools) { return $null }
@@ -138,6 +142,7 @@ function Invoke-ClusterToolsFlow {
     $ctx = @{ Exit = $null; Restart = $false }
     $flow = Invoke-FlowSteps -Title 'Cluster commands for this server' -Steps @(New-ClusterToolsStep) -Ctx $ctx
     if ($flow.Exit -ne 0) { return $flow.Exit }
+    if ($Run.Link) { $Run.ClusterAddress = Get-MoveClusterAddress -Link $Run.Link -Nodes $Run.Nodes }
     return $null
 }
 
