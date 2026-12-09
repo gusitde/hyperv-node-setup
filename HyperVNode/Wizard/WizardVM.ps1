@@ -62,11 +62,15 @@ function Request-WizardVM {
     param($Cfg, [bool]$Running, [object[]]$Ports)
     $c = Get-WizardCode (Request-Setting $Cfg 'VMName'); if ($c) { return $c }
     $vmExists = $Running -and [bool](Get-VM -Name $Cfg.VMName -ErrorAction SilentlyContinue)
-    if ($vmExists) { Write-Line 'INFO' "The VM $($Cfg.VMName) exists: it is kept as it is."; return 0 }
+    if ($vmExists) {
+        Write-Line 'INFO' "The VM $($Cfg.VMName) exists: it is kept as it is."
+        if (Test-GuestInstallDue -Cfg $Cfg -VmExists $true) { return (Request-WizardGuest -Cfg $Cfg) }
+        return 0
+    }
     Set-WizardVlanDefault -Cfg $Cfg -Running $Running -Ports $Ports
     $c = Request-WizardVMSize -Cfg $Cfg; if ($c) { return $c }
     foreach ($k in 'DiskGB', 'GuestOS', 'VMVlanId') { $c = Get-WizardCode (Request-Setting $Cfg $k); if ($c) { return $c } }
     $c = Request-WizardVersion -Cfg $Cfg -Running $Running; if ($c) { return $c }
     if ($Cfg.Given -notcontains 'IsoPath') { $c = Request-WizardIso -Cfg $Cfg; if ($c) { return $c } }
-    return 0
+    return (Request-WizardGuest -Cfg $Cfg)
 }

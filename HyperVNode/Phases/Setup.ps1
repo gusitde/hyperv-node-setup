@@ -2,7 +2,7 @@
 # the dry run shows what would change, and then every change is a step of its own: explained,
 # asked, made, and checked by reading the server again.
 
-# The nine steps of phase 1, each with what it has to do on this server.
+# The ten steps of phase 1, each with what it has to do on this server.
 function Get-SetupSteps {
     param($Cfg, $State)
     return @(
@@ -14,6 +14,7 @@ function Get-SetupSteps {
         (New-SetupStepSwitch -Cfg $Cfg -State $State),
         (New-SetupStepIso -Cfg $Cfg -State $State),
         (New-SetupStepVM -Cfg $Cfg -State $State),
+        (New-SetupStepGuest -Cfg $Cfg -State $State),
         (New-SetupStepVerify))
 }
 
@@ -46,7 +47,7 @@ function Complete-PhaseSetup {
     }
     if ($Code -ne 0 -or $State.Again) { return $Code }
     Write-Line 'OK' "Phase 1 is complete: this server is a Hyper-V node, and the test VM $($Cfg.VMName) is built."
-    Write-NextSteps $Cfg
+    Write-NextSteps -Cfg $Cfg -State $State
     return 0
 }
 
@@ -77,19 +78,10 @@ function Invoke-PhaseSetup {
     $state = New-SetupState
     $code = Invoke-SetupPass -Cfg $Cfg -State $state
     if (-not $state.Again -or $code -ne 0) { return $code }
-    Write-Line 'INFO' 'Hyper-V runs now, without a restart: the phase goes on with the steps 1.5 to 1.9.'
+    Write-Line 'INFO' 'Hyper-V runs now, without a restart: the phase goes on with the steps 1.5 to 1.10.'
     $state = New-SetupState
     $code = Invoke-SetupPass -Cfg $Cfg -State $state
     if ($state.Again) { Write-Line 'WARN' 'Phase 1 is not complete: choose it again.'; return 1 }
     return $code
 }
 
-# What comes after phase 1, in three lines, and where the move is: phase 5.
-function Write-NextSteps {
-    param($Cfg)
-    Write-Section 'NEXT'
-    Write-Line 'INFO' "1. Start the VM and install its operating system:  Start-VM $($Cfg.VMName); vmconnect.exe localhost $($Cfg.VMName)"
-    Write-Line 'INFO' '2. Then choose "Prepare the test VM for a move" on the first page: the ISO leaves the VM.'
-    Write-Line 'INFO' '3. Phase 2 links this host with the Azure Local cluster, phase 3 scans both sides, phase 4 writes the sizing report.'
-    Write-Line 'INFO' 'Phase 5 moves VMs between the cluster and this server; its number is typed on the first page.'
-}

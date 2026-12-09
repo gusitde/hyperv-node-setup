@@ -22,6 +22,7 @@
     was added to it.
 
     THE FIRST PAGE lists what the wizard does. You choose by number:
+      0  Storage - make a RAID drive for the VMs (before phase 1, only where it is needed)
       1  Phase 1 - Set up this node
       2  Phase 2 - Link with the cluster
       3  Phase 3 - Scan both sides
@@ -82,7 +83,8 @@
       1.8 Test VM       a Generation 2 VM at the configuration version of the destination,
                         with processor compatibility on, Secure Boot, its disk on V:, the ISO
                         in its DVD drive. No virtual TPM (its keys would have to move too).
-      1.9 Verify        the readiness list of the test VM and of this host.
+      1.9 System        Windows goes from the ISO onto the VM's disk and starts; dhcp or a fixed address.
+      1.10 Verify       the readiness list of the test VM and of this host.
 
     PHASE 2 - LINK WITH THE CLUSTER (changes Active Directory and refreshes this host's
     Kerberos tickets, never a cluster node; the cluster must be in the Active Directory
@@ -141,6 +143,11 @@
     install it (no cluster service, no restart). The moves are recorded in HyperV-Node.moves.json:
     keep it, and its .bak, with the script. A record that another computer wrote is copied to
     HyperV-Node.moves.<computer>.json before this server writes its own.
+
+    STORAGE (entry 0), before phase 1 and only where it is needed. RAID drives, for a Dell server with
+    a RAID controller, before phase 1: the wizard signs in to the iDRAC of this server (the password
+    is typed, not shown, not saved), shows its disks and RAID drives, and deletes a RAID drive or
+    makes one from free disks only after the typed word yes. A new drive is left empty for phase 1.
 
     THE SETTINGS COME FROM ONE OF TWO PLACES
       1 Questions: phase 1 asks what it needs, with the reason under each question and the
@@ -230,7 +237,6 @@
     name, as Failover Cluster Manager shows it, or the name of one of its nodes.
 .PARAMETER DestinationHost
     With the readiness checks: also test that this node answers on TCP 6600 and 445.
-
 .EXAMPLE
     .\Setup-HyperVNode.ps1
     The wizard: the first page, then the phase you choose.

@@ -33,7 +33,7 @@ function Get-NodeDiskPool {
 function Get-PoolReserveGB {
     param([string]$Fqdn, $Pool, [int]$Nodes)
     $disks = @(Get-CimAssociatedInstance -InputObject $Pool -ResultClassName MSFT_PhysicalDisk -ErrorAction Stop)
-    $capacity = @($disks | Where-Object { [int]$_.Usage -ne 5 } | ForEach-Object { [double]$_.Size })
+    $capacity = @($disks | Where-Object { (Get-CimNumber -Object $_ -Name 'Usage' -Names $script:CimUsageNames) -ne 5 } | ForEach-Object { [double]$_.Size })
     if ($capacity.Count -eq 0) { throw "the storage pool on $Fqdn lists no capacity disk" }
     $largest = ($capacity | Measure-Object -Maximum).Maximum
     return [math]::Round($largest / 1GB * [math]::Min([math]::Max($Nodes, 1), 4), 1)

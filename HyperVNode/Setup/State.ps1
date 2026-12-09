@@ -10,7 +10,10 @@
 #   Disks to FwMissing   the server as it was read
 #   HostChanges to Blocked   what the dry run found
 #   HostOnPorts to FinishCard   what the switch step says and finishes
-#   Iso, Ready   what the steps 1.7 and 1.9 leave for the next step and for the check
+#   Iso, Guest, Ready   what the steps 1.7, 1.9 and 1.10 leave for the next step and for the check
+#   GuestDue   $true when step 1.9 has a system to install
+#   VmOutside  the files of a test VM that is there, as far as they are not on the data volume
+#   StorageMade   $true when this pass made the place for the VMs (step 1.2)
 function New-SetupState {
     return @{
         Exit = $null; Again = $false; Installed = $false; Cfg = $null
@@ -19,6 +22,6 @@ function New-SetupState {
         HostChanges = @(); SwitchState = 'unknown'; VmExists = $false; Todo = 0; Missing = @(); Blocked = @()
         HostOnPorts = $null; SwitchBits = @(); VlanNote = ''; TeamWarn = $null; PortText = $null; RemoteWhy = $null
         FinishRows = @(); FinishCard = $null
-        Iso = ''; Ready = @()
+        Iso = ''; Ready = @(); GuestDue = $false; Guest = $null; VmOutside = @(); StorageMade = $false
     }
 }

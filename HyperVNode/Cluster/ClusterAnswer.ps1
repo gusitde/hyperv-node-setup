@@ -5,10 +5,14 @@
 # nodes the two-way delegation. So the identity of the cluster is anchored in Active Directory:
 #  1. the cluster that the first answer names has its own computer account in the domain of this
 #     host, and that account carries a full name;
-#  2. the cluster is asked itself, over a session that demands Kerberos, under the full name of that
-#     account (Read-KerberosCluster). Only a node of that cluster holds the key of its account, so
-#     the answer comes from that cluster. It must give the same name, and computer names for its
-#     nodes, not its own among them. A session that cannot be made or a read that fails ends the link;
+#  2. the cluster is confirmed by its own nodes: each node that the first answer names is asked,
+#     over a session that demands Kerberos, under the full name of its own computer account
+#     (Read-ClusterNodeOwnAnswer), which computer it is, which cluster it is a node of and which nodes
+#     that cluster has. Kerberos proves the computer that answers owns that account. Every node that
+#     answers must be that computer, name the cluster, and give the same list of nodes; at least one
+#     must answer. The cluster's network name itself cannot be asked this way: it belongs to the
+#     cluster's account, and the node that answers under it signs in under its own (0x80090322, on
+#     every failover cluster). The list must hold computer names, not the cluster's own name;
 #  3. the name that was given (its short form) is that cluster or one of the nodes it lists itself;
 #  4. every node that the first answer named is one that the cluster lists itself.
 # The nodes of the link are then the nodes that the cluster lists itself; each of them still says
@@ -41,29 +45,88 @@ function Get-ClusterOwnAccount {
     return @{ Error = ''; Ad = $ad }
 }
 
-# The error of a cluster that could not be asked itself: why not, and after a failure of Kerberos,
-# what to check. Never a reason to go on without its answer.
-function Get-ClusterAskError {
-    param([string]$Name, [string]$Fqdn, $Problem)
-    $why = Get-NodeAskFault -Problem $Problem
-    if (Test-NodeHasNoCluster -Problem $Problem) { $why = 'it has no failover cluster' }
-    $text = "the cluster $Name could not be asked itself under the full name of its account, $Fqdn ($why). " +
-        'The wizard links only a cluster that it has asked itself, with Kerberos: nothing is written.'
-    if (Test-NodeKerberosFault -Problem $Problem) { $text += ' ' + (ConvertTo-SentenceText (Get-KerberosChecksText -Name $Name -Fqdn $Fqdn)) }
-    return $text
-}
-
-# Reads the cluster itself under the full name of its account: what it says it is called, and its
-# nodes. Returns @{ Error; Cluster; Nodes }.
-function Read-ClusterOwnAnswer {
-    param([string]$Name, [string]$Fqdn)
-    $out = @{ Error = ''; Cluster = $null; Nodes = @() }
+# One node that the first answer names, asked itself: the full name of its computer account in Active
+# Directory, and over a session to that name that demands Kerberos which computer it is, which cluster
+# it is a node of and which nodes that cluster has. Returns @{ Fault; Kerberos; Node; Own; Cluster;
+# Nodes }: Fault says why it could not be asked ('' when it answered), Own is @{ Computer; Dns }.
+function Read-ClusterNodeOwnAnswer {
+    param($Link, [string]$Node)
+    $out = @{ Fault = ''; Kerberos = $false; Node = $Node; Own = $null; Cluster = $null; Nodes = @() }
+    $ad = Get-DirectoryComputer -Name $Node -Domain $Link.Domain -Server $Link.Server
+    if (-not $ad.Found) { $out.Fault = "$Node`: $($ad.Error)"; return $out }
+    if (-not $ad.Dns) { $out.Fault = "$Node`: its computer account carries no full name"; return $out }
     try {
-        $read = Read-KerberosCluster -Fqdn $Fqdn -ClassName 'MSCluster_Cluster', 'MSCluster_Node'
+        $read = Read-KerberosCluster -Fqdn "$($ad.Dns)" -ClassName 'MSCluster_Cluster', 'MSCluster_Node', 'Win32_ComputerSystem'
+        $cs = @($read['Win32_ComputerSystem']) | Select-Object -First 1
+        $out.Own = @{ Computer = "$($cs.Name)"; Dns = "$($cs.DNSHostName)" }
         $out.Cluster = @($read['MSCluster_Cluster']) | Select-Object -First 1
         $out.Nodes = @($read['MSCluster_Node'])
     }
-    catch { $out.Error = Get-ClusterAskError -Name $Name -Fqdn $Fqdn -Problem $_ }
+    catch {
+        $out.Fault = "$Node ($($ad.Dns)): $(Get-NodeAskFault -Problem $_)"
+        $out.Kerberos = Test-NodeKerberosFault -Problem $_
+    }
+    return $out
+}
+
+# The node names of a list of nodes, upper case, sorted, as one text: two lists are the same when
+# their texts are.
+function Get-ClusterNodeListText {
+    param([object[]]$Nodes)
+    return (@(@($Nodes) | ForEach-Object { "$($_.Name)".ToUpperInvariant() } | Sort-Object) -join ', ')
+}
+
+# What one node said itself ($Said, from Read-ClusterNodeOwnAnswer), against the cluster that the first
+# answer names ($Name) and the nodes that an earlier node gave ($Seen; none for the first node that
+# answered). Returns the error of the link, or ''.
+function Get-ClusterNodeOwnError {
+    param($Said, [string]$Name, [object[]]$Seen)
+    $node = "$($Said.Node)"
+    $tail = 'nothing is written. Have the cluster looked at before anything else.'
+    if (-not $Said.Own -or -not (Test-NodeOwnComputer -Own $Said.Own -Node $node)) {
+        return "the computer that answers under the account of the node $node is '$(Get-RefusedNameText "$($Said.Own.Computer)")', not $node`: $tail"
+    }
+    $itsCluster = "$($Said.Cluster.Name)"
+    if (-not [string]::Equals($itsCluster, $Name, [System.StringComparison]::OrdinalIgnoreCase)) {
+        return "the node $node, asked itself under its own account, is a node of the cluster '$(Get-RefusedNameText $itsCluster)', not of $Name`: $tail"
+    }
+    if (@($Seen).Count -eq 0) { return '' }
+    $before = Get-ClusterNodeListText -Nodes $Seen
+    $now = Get-ClusterNodeListText -Nodes $Said.Nodes
+    if ($before -eq $now) { return '' }
+    return "the nodes of the cluster $Name do not agree on its nodes: one names $before, the node $node names $now`: $tail"
+}
+
+# The error of a cluster that none of its nodes confirmed: which node could not be asked and why.
+# Never a reason to go on without their answer.
+function Get-ClusterNoNodeError {
+    param([string]$Name, [string[]]$Faults, [bool]$Kerberos)
+    $text = "none of the nodes that the cluster $Name names could be asked itself under its own account ($(@($Faults) -join '; ')). " +
+        'The wizard links only a cluster that its own nodes confirm, with Kerberos: nothing is written.'
+    if ($Kerberos) {
+        $text += ' For each node, check that its full name resolves to it, that the clocks of this host and the node agree, and that ' +
+            'no other account holds the name HTTP/<its full name> (setspn -Q).'
+    }
+    return $text
+}
+
+# The cluster as its own nodes say it (see the head of this file): every node that the first answer
+# names is asked itself; one that cannot be asked is passed over, one that answers must confirm the
+# cluster and agree on its nodes. Returns @{ Error; Cluster; Nodes }: the cluster as the first node
+# that answered gave it, and its list of nodes.
+function Read-ClusterOwnAnswer {
+    param($Link)
+    $out = @{ Error = ''; Cluster = $null; Nodes = @() }
+    $faults = @()
+    $kerberos = $false
+    foreach ($n in @($Link.Cluster.Nodes)) {
+        $said = Read-ClusterNodeOwnAnswer -Link $Link -Node "$($n.Name)"
+        if ($said.Fault) { $faults += $said.Fault; $kerberos = $kerberos -or $said.Kerberos; continue }
+        $out.Error = Get-ClusterNodeOwnError -Said $said -Name "$($Link.Cluster.Name)" -Seen $out.Nodes
+        if ($out.Error) { return $out }
+        if (-not $out.Cluster) { $out.Cluster = $said.Cluster; $out.Nodes = @($said.Nodes) }
+    }
+    if (-not $out.Cluster) { $out.Error = Get-ClusterNoNodeError -Name "$($Link.Cluster.Name)" -Faults $faults -Kerberos $kerberos }
     return $out
 }
 
@@ -74,8 +137,8 @@ function Read-ClusterOwnAnswer {
 # the link, or ''.
 function Get-ClusterOwnAnswerError {
     param([string]$Asked, [string]$Name, [string]$Fqdn, $Own)
-    $self = "the cluster $Name, asked itself under the full name of its account ($Fqdn),"
-    if (-not $Own.Cluster -or @($Own.Nodes).Count -eq 0) { return "$self answers, but names no cluster nodes: nothing is written." }
+    $self = "the cluster $Name ($Fqdn), as its own nodes say it,"
+    if (-not $Own.Cluster -or @($Own.Nodes).Count -eq 0) { return "$self names no cluster nodes: nothing is written." }
     $bad = Get-ClusterNameError -Asked $Fqdn -Cluster $Own.Cluster -Nodes $Own.Nodes
     if ($bad) { return $bad }
     $said = "$($Own.Cluster.Name)"
@@ -99,8 +162,8 @@ function Get-ClusterAnswerFitError {
     $own = @($Own.Nodes | ForEach-Object { "$($_.Name)".ToUpperInvariant() })
     $tail = "nothing is written. Have the computer that answers under '$asked' looked at before anything else."
     if (-not (Test-ClusterNameIn -Name $short -Names (@($name) + $own))) {
-        return "'$asked' was asked, and the cluster $name answered: asked itself under the full name of its account ($Fqdn), $name names " +
-            "its nodes $($own -join ', '), and '$asked' is neither that cluster nor one of its nodes. " +
+        return "'$asked' was asked, and the cluster $name answered: as its own nodes say it ($Fqdn), $name has " +
+            "the nodes $($own -join ', '), and '$asked' is neither that cluster nor one of its nodes. " +
             "The wizard links only the cluster that was named: $tail"
     }
     $extra = @(@($Link.Cluster.Nodes) | Where-Object { -not (Test-ClusterNameIn -Name "$($_.Name)" -Names $own) })
@@ -108,7 +171,7 @@ function Get-ClusterAnswerFitError {
     $them = 'it'
     if ($extra.Count -gt 1) { $them = 'them' }
     return "'$asked' names $(@($extra | ForEach-Object { Get-RefusedNameText "$($_.Name)" }) -join ', ') among the nodes of the cluster $name, " +
-        "but $name, asked itself under the full name of its account ($Fqdn), does not list $them (its nodes: $($own -join ', ')). " +
+        "but $name, as its own nodes say it ($Fqdn), does not have $them (its nodes: $($own -join ', ')). " +
         "So that answer named a computer that does not belong to the cluster: $tail"
 }
 
@@ -132,7 +195,7 @@ function Confirm-ClusterAnswer {
     $account = Get-ClusterOwnAccount -Link $Link
     if ($account.Error) { return $account.Error }
     $fqdn = "$($account.Ad.Dns)"
-    $own = Read-ClusterOwnAnswer -Name $Link.Cluster.Name -Fqdn $fqdn
+    $own = Read-ClusterOwnAnswer -Link $Link
     if (-not $own.Error) { $own.Error = Get-ClusterOwnAnswerError -Asked $Asked -Name $Link.Cluster.Name -Fqdn $fqdn -Own $own }
     if (-not $own.Error) { $own.Error = Get-ClusterAnswerFitError -Link $Link -Asked $Asked -Fqdn $fqdn -Own $own }
     if ($own.Error) { return $own.Error }

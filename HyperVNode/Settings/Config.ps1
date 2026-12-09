@@ -35,9 +35,11 @@ function New-NodeConfig {
     return $cfg
 }
 
-# Returns @{ Error; Values } from a JSON settings file. Keys starting with _ are notes.
+# Returns @{ Error; Values } from a JSON settings file. Keys starting with _ are notes. With -Saved the
+# file is the wizard's own saved answers: a key that is no setting of this version (an older or newer
+# version of the wizard wrote it) is said and left out, where a settings file given by hand is refused.
 function Read-ConfigFile {
-    param([string]$Path)
+    param([string]$Path, [switch]$Saved)
     if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { return @{ Error = "The settings file $Path was not found."; Values = $null } }
     try { $obj = Get-Content -LiteralPath $Path -Raw -Encoding UTF8 -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop }
     catch { return @{ Error = "$Path is not valid JSON: $($_.Exception.Message) (in JSON every \ of a path is written \\)"; Values = $null } }
@@ -46,6 +48,7 @@ function Read-ConfigFile {
     foreach ($p in @($obj.PSObject.Properties)) {
         if ($p.Name.StartsWith('_')) { continue }
         $spec = Get-SettingSpec $p.Name
+        if (-not $spec -and $Saved) { Write-Line 'INFO' "The saved answers hold '$($p.Name)', which is no setting of this version: it is not used."; continue }
         if (-not $spec) { $errors += "unknown setting '$($p.Name)'"; continue }
         # an empty MigrationNetwork or ClusterName is kept as a given value: any network; no link
         if ($p.Name -in @('MigrationNetwork', 'ClusterName') -and $p.Value -is [string] -and -not $p.Value.Trim()) { $values[$p.Name] = ''; continue }
@@ -140,7 +143,7 @@ function Save-Answer {
     $o = New-AnswersHead
     $saved = Find-SavedAnswersFile
     if ($saved) {
-        $read = Read-ConfigFile -Path $saved
+        $read = Read-ConfigFile -Path $saved -Saved
         if (-not $read.Error) { foreach ($k in $read.Values.Keys) { $o[$k] = $read.Values[$k] } }
     }
     $o[$Key] = $Cfg.$Key

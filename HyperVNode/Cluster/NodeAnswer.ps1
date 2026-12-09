@@ -55,7 +55,7 @@ function Get-KerberosClassSpace {
 }
 
 # Reads classes from one computer over a session that demands Kerberos and allows no other way to
-# sign in: a node (Read-NodeOwnCluster) or the cluster itself (Read-ClusterOwnAnswer). $Fqdn is the
+# sign in: a node (Read-NodeOwnCluster, Read-ClusterNodeOwnAnswer). $Fqdn is the
 # full name of the computer's account in Active Directory. Returns a table: for each class in
 # $ClassName, the list of what was read (its namespace: Get-KerberosClassSpace). Throws when the
 # session cannot be made (that error then carries the mark HVNodeNoSession) or when a read fails.

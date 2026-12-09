@@ -32,3 +32,9 @@ $script:NoPlaceText = 'No place for the VMs: no NTFS or ReFS volume, free space 
 $script:HyperVCommands = @('Get-VMHost', 'Set-VMHost', 'Enable-VMMigration', 'Get-VMSwitch', 'New-VMSwitch', 'Remove-VMSwitch', 'Get-VMNetworkAdapter',
     'New-VM', 'Set-VMProcessor', 'Set-VMFirmware', 'Add-VMDvdDrive', 'Set-VMDvdDrive', 'Get-VMNetworkAdapterVlan', 'Set-VMNetworkAdapterVlan',
     'Get-VMHostSupportedVersion')
+# The names Windows' Storage module shows for numbers of MSFT_* storage classes once it is loaded
+# (its type data): read through Get-CimNumber, which takes the number when the instance holds one.
+$script:CimHealthNames = @{ 'Healthy' = 0; 'Warning' = 1; 'Unhealthy' = 2; 'Unknown' = 5 }
+$script:CimUsageNames = @{ 'Unknown' = 0; 'Auto-Select' = 1; 'Manual-Select' = 2; 'Hot Spare' = 3; 'Retired' = 4; 'Journal' = 5 }
+$script:CimJobStateNames = @{ 'New' = 2; 'Starting' = 3; 'Running' = 4; 'Suspended' = 5; 'Shutting Down' = 6; 'Completed' = 7
+    'Terminated' = 8; 'Killed' = 9; 'Exception' = 10; 'Service' = 11 }

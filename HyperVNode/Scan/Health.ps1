@@ -10,9 +10,10 @@ function Get-ClusterStorageHealth {
     try {
         $disks = @(Get-CimInstance -ComputerName $Fqdn -Namespace $space -ClassName MSFT_VirtualDisk -ErrorAction Stop)
         $h.virtualDisks = $disks.Count
-        $h.unhealthy = @($disks | Where-Object { "$($_.HealthStatus)" -ne '0' } | ForEach-Object { "$($_.FriendlyName)" })
+        $sick = @($disks | Where-Object { (Get-CimNumber -Object $_ -Name 'HealthStatus' -Names $script:CimHealthNames) -ne 0 })
+        $h.unhealthy = @($sick | ForEach-Object { "$($_.FriendlyName)" })
         $jobs = @(Get-CimInstance -ComputerName $Fqdn -Namespace $space -ClassName MSFT_StorageJob -ErrorAction SilentlyContinue)
-        $h.jobs = @($jobs | Where-Object { [int]$_.JobState -lt 7 }).Count
+        $h.jobs = @($jobs | Where-Object { $s = Get-CimNumber -Object $_ -Name 'JobState' -Names $script:CimJobStateNames; $null -eq $s -or $s -lt 7 }).Count
         $h.known = $true
     }
     catch {
