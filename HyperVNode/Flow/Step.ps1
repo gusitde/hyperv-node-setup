@@ -19,14 +19,17 @@ $script:ChangeMarks = @{ server = 'CHANGES THIS SERVER'; directory = 'CHANGES AC
 #               or the reason why the step is left out this time (it is then not asked and not done)
 #   Action      { param($Ctx, $Step) } does the work; it throws when it fails
 #   Check       { param($Ctx, $Step) } reads the result back; returns @{ Ok; Text } (New-StepCheck)
+#   Again       the action can be repeated as it is: after a failure the step can be tried again in place
+#               (Test-FlowStepAgain). A step that only reads always can.
 function New-FlowStep {
     param([string]$Id, [string]$Name, [bool]$Needed = $true, [string]$Changes = '', [string[]]$Marks = @(),
         [string[]]$What = @(), [string[]]$Why = @(), [string]$Command = '', [string]$Ask = 'Run this step?',
-        [switch]$Typed, [string]$OnNo = 'stop', [string]$OnFail = 'stop', $Data = $null, [scriptblock]$Ready, [scriptblock]$Action, [scriptblock]$Check)
+        [switch]$Typed, [string]$OnNo = 'stop', [string]$OnFail = 'stop', $Data = $null, [scriptblock]$Ready, [scriptblock]$Action, [scriptblock]$Check,
+        [switch]$Again)
     return [pscustomobject]@{
         Id = $Id; Name = $Name; Needed = $Needed; Changes = $Changes; Marks = @($Marks); What = @($What); Why = @($Why)
         Command = $Command; Ask = $Ask; Typed = [bool]$Typed; OnNo = $OnNo; OnFail = $OnFail; Data = $Data
-        Ready = $Ready; Action = $Action; Check = $Check
+        Ready = $Ready; Action = $Action; Check = $Check; Again = [bool]$Again
     }
 }
 

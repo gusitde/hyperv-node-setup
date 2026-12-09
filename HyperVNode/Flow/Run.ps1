@@ -61,9 +61,45 @@ function Set-FlowStepFailed {
     return $Row
 }
 
+# True when a failed step can be tried again in place: somebody is there to say so, and the step only
+# reads, or its action can be repeated as it is (Again). Any other step is tried again by choosing
+# its phase again: the phase then reads the server first, and a step that is half done is seen.
+function Test-FlowStepAgain {
+    param($Step)
+    if (-not (Test-CanAsk)) { return $false }
+    return ((-not $Step.Changes) -or [bool]$Step.Again)
+}
+
+# Asks after a failed step whether to try it again here. Only the letter r does: Enter, and any other
+# answer, leaves the step as failed. Returns $true to try again.
+function Read-FlowAgain {
+    param($Step)
+    Clear-PendingInput
+    Write-Host ''
+    Write-Host (ConvertTo-ShownText "  Step $($Step.Id) $($Step.Name) can be tried again here: the phase does not start again.") -ForegroundColor White
+    if ("$(Read-Answer '  > r = try this step again, Enter = stop here')".Trim() -ine 'r') { return $false }
+    Write-Line 'INFO' "$($Step.Id) $($Step.Name): trying again."
+    return $true
+}
+
+# Does the work of one step once: its action, then its check. Returns $true when the result is there.
+# A failure is said, and written to the row.
+function Invoke-FlowStepWork {
+    param($Step, $Row, $Ctx)
+    try {
+        $null = & $Step.Action $Ctx $Step
+        $Row.Detail = Get-StepCheck -Step $Step -Ctx $Ctx
+        $Row.Result = 'OK'
+        return $true
+    }
+    catch { $null = Set-FlowStepFailed -Step $Step -Row $Row -Message $_.Exception.Message }
+    return $false
+}
+
 # Runs one step. Returns its row of the results table: Id, Name, Result, Seconds, Detail.
 # Result: OK, FAIL, SKIP (declined or left out, the phase goes on) or STOP (declined, the phase ends).
 # A Ready that throws fails the step like an action that throws: the step is not asked and not done.
+# A step that failed can be tried again in place when Test-FlowStepAgain says so: as often as the answer is r.
 function Invoke-FlowStep {
     param($Step, [int]$Number, [int]$Total, $Ctx)
     $row = [pscustomobject]@{ Id = $Step.Id; Name = $Step.Name; Result = 'OK'; Seconds = 0; Detail = '' }
@@ -75,11 +111,10 @@ function Invoke-FlowStep {
     if ($unready) { return (Set-FlowStepFailed -Step $Step -Row $row -Message $unready) }
     if ($leftOut -or -not (Confirm-FlowStep -Step $Step)) { return (Close-FlowStepUndone -Step $Step -Row $row -LeftOut $leftOut) }
     $watch = [System.Diagnostics.Stopwatch]::StartNew()
-    try {
-        $null = & $Step.Action $Ctx $Step
-        $row.Detail = Get-StepCheck -Step $Step -Ctx $Ctx
+    $done = Invoke-FlowStepWork -Step $Step -Row $row -Ctx $Ctx
+    while (-not $done -and (Test-FlowStepAgain -Step $Step) -and (Read-FlowAgain -Step $Step)) {
+        $done = Invoke-FlowStepWork -Step $Step -Row $row -Ctx $Ctx
     }
-    catch { $null = Set-FlowStepFailed -Step $Step -Row $row -Message $_.Exception.Message }
     $row.Seconds = [int]$watch.Elapsed.TotalSeconds
     return $row
 }

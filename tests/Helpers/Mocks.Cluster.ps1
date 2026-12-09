@@ -28,6 +28,33 @@ function global:Set-HVDelegation {
     return @{ Added = @($added); FlagSet = [bool]$flagSet }
 }
 
+# What the stand-in directory lets an account write on a computer account (Get-DirectoryWriteRights). The world
+# key NoWrite maps the name of the account that asks ('' = the signed-in account) to the computer accounts it may
+# not write: a list of short names, '*' for all of them, or 'unread' when it cannot be read. Every question is noted
+# in HVWriteAsked as "who>ACCOUNT".
+function global:Get-HVWriteRights {
+    param([string]$Name, $Credential)
+    $who = ''
+    if ($Credential) { $who = "$($Credential.UserName)" }
+    $short = Get-HVShortName -Name $Name
+    $global:HVWriteAsked = @($global:HVWriteAsked) + "$who>$short"
+    $no = @()
+    if ($global:HVWorld.NoWrite -and $global:HVWorld.NoWrite.ContainsKey($who)) { $no = @($global:HVWorld.NoWrite[$who]) }
+    if ($no -contains 'unread') { return @{ Known = $false; Targets = $false; Flags = $false; Why = 'Active Directory could not be asked (Stub)' } }
+    $may = -not ($no -contains '*' -or $no -contains $short)
+    return @{ Known = $true; Targets = $may; Flags = $may; Why = '' }
+}
+
+# The sign-in of another account at the stand-in directory (Test-DirectorySignIn): '' when it works. The world key
+# SignInFault maps an account name to the sentence of its failed sign-in. Every sign-in is noted in HVSignIns.
+function global:Get-HVSignIn {
+    param($Credential)
+    $who = "$($Credential.UserName)"
+    $global:HVSignIns = @($global:HVSignIns) + $who
+    if ($global:HVWorld.SignInFault -and $global:HVWorld.SignInFault.ContainsKey($who)) { return "$($global:HVWorld.SignInFault[$who])" }
+    return ''
+}
+
 function global:Install-HVMocksDirectory {
     Mock Get-CurrentAccount { $global:HVWorld.Account }
     Mock Get-DirectoryClusterMachines { Add-HVCall 'Get-DirectoryClusterMachines'; @($global:HVWorld.AdClusterMachines) }
@@ -42,6 +69,9 @@ function global:Install-HVMocksDirectory {
     Mock Get-OtherDomainController { 'dc02.corp.example' }
     Mock Get-AccountDelegationBlock { '' }
     Mock Get-DelegationTargets { $global:HVWorld.Delegation }
+    Mock Get-DirectoryWriteRights { Get-HVWriteRights -Name $Name -Credential $Credential }
+    Mock Test-DirectorySignIn { Get-HVSignIn -Credential $Credential }
+    Mock Get-DirectoryDelegationAdmin { if ($global:HVWorld.WriterAdmin) { "$($global:HVWorld.WriterAdmin)" } else { 'yes' } }
 }
 
 function global:Install-HVMocksReach {
