@@ -247,7 +247,7 @@ function New-LinkAccountStep {
         $step.Ask = "Make this change on $Account in Active Directory?"
         # The write adds what is missing and can be repeated as it is; the text names the account that writes.
         $step.Again = $true
-        $step.Ready = { param($c, $s) $s.What = @(Get-LinkWhat -Link $c.Link -Change $s.Data -Writer (Get-LinkWriterName -Ctx $c)); '' }
+        $step.Ready = { param($c, $s) Set-LinkStepWriter -Ctx $c -Step $s }
     }
     $step.Action = { param($c, $s) Set-LinkAccount -Ctx $c -Change $s.Data }
     $step.Check = { param($c, $s) Test-LinkAccount -Ctx $c -Change $s.Data }

@@ -124,6 +124,9 @@ Describe 'Day 0: the versions a server runs' {
         $here = Get-HostVMVersions
         Get-HighestVersion -Versions $here.Versions | Should -Be '10.0'
         $here.How | Should -Be 'by the build of its Windows (20348)'
+        Mock Get-HostBuild { 26100 }
+        Get-HighestVersion -Versions (Get-HostVMVersions).Versions | Should -Be '12.0'
+        @((Get-HostVMVersions).Versions) -contains '11.2' | Should -BeTrue
         Mock Get-HostBuild { 99999 }
         @((Get-HostVMVersions).Versions).Count | Should -Be 0
     }

@@ -34,7 +34,7 @@ function Get-RightsNodeAdminRow {
     param($Link)
     $no = @(); $unread = @()
     foreach ($node in @($Link.Nodes)) {
-        if ($node.State -ne 'Up' -or -not $node.Port445) { $unread += "$($node.Name) could not be asked (not up, or TCP 445 does not answer)"; continue }
+        if ($node.Unasked) { $unread += "$($node.Name) was not tested (it did not answer the wizard)"; continue }
         $open = $false
         try { $open = Test-NodeAdminShare -Fqdn "$($node.Fqdn)" } catch { $open = $false }
         if (-not $open) { $no += "the administrators' share of $($node.Name) does not open" }

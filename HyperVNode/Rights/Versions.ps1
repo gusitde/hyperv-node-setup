@@ -8,6 +8,7 @@
 # Hyper-V yet. Only what was read on real servers is listed here; another build is not known.
 $script:BuildVMVersions = @{
     '20348' = @('8.0', '8.1', '8.2', '8.3', '9.0', '9.1', '9.2', '9.3', '10.0')
+    '26100' = @('8.0', '8.1', '8.2', '8.3', '9.0', '9.1', '9.2', '9.3', '10.0', '10.5', '11.0', '11.1', '11.2', '12.0')
 }
 
 # The oldest Windows Server the wizard is made for, as a build, and its name.

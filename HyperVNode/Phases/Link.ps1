@@ -218,7 +218,7 @@ function Write-LinkNotComplete {
 # 3 a step failed.
 function Complete-PhaseLink {
     param($Cfg, $Link)
-    $ctx = @{ Exit = $null; Cfg = $Cfg; Link = $Link; Done = @(); After = $null; Writer = $null; Refused = $false }
+    $ctx = @{ Exit = $null; Cfg = $Cfg; Link = $Link; Done = @(); After = $null; Writer = $null; Refused = $false; ByFile = '' }
     $run = Invoke-FlowSteps -Title 'Phase 2 - Link with the cluster' -Steps (Get-LinkSteps -Link $Link) -Ctx $ctx
     if ($run.Exit -ne 0) { return $run.Exit }
     if (Write-LinkNotComplete -Link $ctx.After) { return 1 }

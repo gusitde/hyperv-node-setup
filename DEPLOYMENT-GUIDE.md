@@ -221,11 +221,15 @@ Enter: you type 5 or 6. A phase that is done shows the time it was done.
 Done when: the lines above the first page show OK for the PowerShell modules and "Member of the
 domain" with the name of your domain. A FAIL there names what is missing: fix it and start again.
 
-**Check the rights on the first day.** Type **R** on the first page. The wizard shows one table of
-what your account may do for every phase: on the server, in Active Directory, on every node and on
-the cluster. It only reads. A row that is not PASS says what to do. NOT KNOWN means that the right
-could not be tested yet: some rights can be tested only after phase 1 or in phase 5, and the table
-says which.
+**Validate on the first day, before anything else.** Type **R** on the first page. The wizard
+answers two questions first: does your account have the rights in the domain that phase 2 needs,
+and do this server and the cluster fit together? For the second one it compares the configuration
+version of every VM on the cluster with the versions the Windows of this server runs. If the
+answer is NO, stop here: no later phase can change it. Put a Windows Server on the server that
+runs those versions (Windows Server 2022 runs up to 10.0; Windows Server 2025 runs up to 12.0),
+then start again. After the two answers a table shows every right for every phase. It only reads.
+A row that is not PASS says what to do. NOT KNOWN means that it could not be tested yet: some
+rights can be tested only after phase 1 or in phase 5, and the table says which.
 
 ### Step 5. Make the place for the VMs (only where the server has none)
 
@@ -340,10 +344,13 @@ trust as you trust this server.
 1. Choose **2** on the first page.
 2. Type the name of the cluster, or of one of its nodes.
 3. The wizard finds the cluster and checks every node (steps 2.1 and 2.2). It changes nothing yet.
-4. Step 2.2a validates your account: it reads from Active Directory what your account may write
-   on each computer account. If it may not, the wizard asks for another account. A domain
-   administrator types the name and the password at the console. The password is not shown and
-   not saved, and only the changes of the next steps are made as that account.
+4. Step 2.2a validates your account: what it may write in Active Directory on each computer
+   account, and its rights on the nodes that the moves need. If it may write, nothing is asked.
+   If it may not, you choose one of two ways. A domain administrator signs in at the console: the
+   name and the password are typed there, the password is not shown and not saved, and only the
+   changes of the next steps are made as that account. Or the wizard saves the commands: a domain
+   administrator runs them elsewhere, you press Enter, and the wizard reads back from Active
+   Directory that every change was made.
 5. For each computer account it shows the change and asks "Make this change on <account> in
    Active Directory?" (step 2.3 for this server, step 2.4 for each node). Say yes to each.
 6. Step 2.5 refreshes the Kerberos tickets of this server. Step 2.6 reads every account back and

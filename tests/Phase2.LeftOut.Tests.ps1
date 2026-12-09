@@ -78,7 +78,7 @@ Describe 'Phase 2: one node could not be asked, the others are written' {
     It '<Kind>: the step of the node is shown with the reason, not asked, and it is SKIP in the results table' -ForEach $unasked {
         Set-HVNodeUnasked -W $global:HVWorld -Node 'AZL-N2' -Kind $Kind
         Invoke-HVLinkRun | Should -Be 1
-        (Get-HVConsoleMatch '^  STEP 3/6  2\.4b  Account AZL-N2$').Count | Should -Be 1 -Because 'the head carries no mark of a change'
+        (Get-HVConsoleMatch '^  STEP 4/7  2\.4b  Account AZL-N2$').Count | Should -Be 1 -Because 'the head carries no mark of a change'
         (Get-HVConsoleMatch '^      What: nothing in this run: AZL-N2 could not be asked whether it is a node of AZL-OLD$').Count | Should -Be 1
         @($global:HVConsole | Where-Object { $_ -ceq "            ($Why)." }).Count | Should -Be 1
         (Get-HVConsoleMatch '^      Why:  the cluster says which computers are its nodes\. Each of them must say so itself before the wizard writes').Count |

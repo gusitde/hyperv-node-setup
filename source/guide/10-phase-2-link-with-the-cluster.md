@@ -133,9 +133,18 @@ What to do about a domain controller: a Hyper-V host on a domain controller is n
 
 The person who runs the wizard is often not the person who may change Active Directory. Step 2.2a finds that out before anything is written. It reads what your account may write on the computer account of this server and of each node.
 
-- **Your account may write.** The step asks nothing, and the changes are made as your account.
-- **Your account may not.** The step says on which computer accounts, and asks for another account: `Account for the changes (DOMAIN\name; Enter = none)`, then its password. A domain administrator types both at the console. The password is not shown and not saved. The wizard signs in to the domain controller with it before anything is written. A sign-in that does not work is said and asked once more: two tries at most, because a wrong password counts towards the lockout of that account. Only the changes of steps 2.3 and 2.4 are made as that account. The wizard itself stays signed in as you, and the record of each change names the account that wrote it.
-- **No other account is named.** The step is FAIL, nothing is written, and the commands for a domain administrator are saved (see below).
+The step also validates the rights of your account on the nodes that the moves of phase 5 need (a Kerberos session to every node, administrator of every node, reading Hyper-V there). A right that is missing does not stop the link: the step says it with a WARN line, so that you know it now and not at the first move.
+
+There are three ways to make the changes:
+
+1. **Your own account, when it was validated.** The step asks nothing, and the changes are made as your account.
+2. **Another account, signed in at the console.** The step says on which computer accounts your account may not write, and asks how the changes shall be made. With the first answer it asks for another account: `Account for the changes (DOMAIN\name; Enter = none)`, then its password. A domain administrator types both at the console.
+3. **The commands file.** With the second answer the wizard saves the changes as commands in `HyperV-Node.delegation-commands.txt` and writes nothing itself. A domain administrator runs them elsewhere, in PowerShell with the ActiveDirectory module. Then press Enter at the wizard: it reads every account back from Active Directory. When every change is there, the account steps show as SKIP with the reason, and the phase goes on with the tickets and the proof. When something is not there yet, the wizard says what, and asks again. The answer `s` stops there: the phase ends as not complete, and you choose phase 2 again after the commands ran.
+
+About the second way:
+
+- **The password and the sign-in.** The password is not shown and not saved. The wizard signs in to the domain controller with it before anything is written. A sign-in that does not work is said and asked once more: two tries at most, because a wrong password counts towards the lockout of that account. Only the changes of steps 2.3 and 2.4 are made as that account. The wizard itself stays signed in as you, and the record of each change names the account that wrote it.
+- **No way is chosen, or no other account is named.** The step is FAIL, nothing is written, and the commands for a domain administrator are saved (see below).
 
 One right the step cannot read: "Enable computer and user accounts to be trusted for delegation". A policy on the domain controllers gives it, by default to the domain's Administrators, Domain Admins and Enterprise Admins. For an account that is in none of these groups the step prints a WARN and goes on: the write itself shows whether the right is there.
 

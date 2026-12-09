@@ -102,15 +102,16 @@ Describe 'Get-LinkSteps: the dry run and the steps use the same ids' {
 
     It 'the steps are 2.1, 2.2, 2.3, 2.4a, 2.4b, 2.4c, 2.5, 2.6 and the account steps are needed' {
         $steps = @(Get-LinkSteps -Link $script:Link)
-        @($steps | ForEach-Object Id) | Should -Be @('2.1', '2.2', '2.3', '2.4a', '2.4b', '2.4c', '2.5', '2.6')
-        @($steps | Where-Object { $_.Needed } | ForEach-Object Id) | Should -Be @('2.3', '2.4a', '2.4b', '2.4c', '2.5', '2.6')
-        $steps[2].Name | Should -Be 'Account HV-NODE-01'
+        @($steps | ForEach-Object Id) | Should -Be @('2.1', '2.2', '2.2a', '2.3', '2.4a', '2.4b', '2.4c', '2.5', '2.6')
+        @($steps | Where-Object { $_.Needed } | ForEach-Object Id) | Should -Be @('2.2a', '2.3', '2.4a', '2.4b', '2.4c', '2.5', '2.6')
+        $steps[2].Name | Should -Be 'Validate the account'
+        $steps[3].Name | Should -Be 'Account HV-NODE-01'
     }
     It 'with one node the account step is 2.4' {
         $global:HVWorld.Cluster.Nodes = @($global:HVWorld.Cluster.Nodes[0])
         $global:HVWorld.ClusterResult.Nodes = @($global:HVWorld.ClusterResult.Nodes[0])
         $l = Get-ClusterLink -Cfg (New-HVCfg -Extra @{ ClusterName = 'AZL-OLD' }) -Running $true
-        @(Get-LinkSteps -Link $l | ForEach-Object Id) | Should -Be @('2.1', '2.2', '2.3', '2.4', '2.5', '2.6')
+        @(Get-LinkSteps -Link $l | ForEach-Object Id) | Should -Be @('2.1', '2.2', '2.2a', '2.3', '2.4', '2.5', '2.6')
     }
 }
 

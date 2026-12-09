@@ -117,7 +117,7 @@ Describe 'Phase 2: the tickets (2.5)' {
 
     It 'the step is explained: what, why, the klist command, and marked as a change of this server' {
         $null = Invoke-HVLinkRun
-        (Get-HVConsoleMatch '^  STEP 5/6  2\.5  Tickets  \[CHANGES THIS SERVER\]$').Count | Should -Be 1
+        (Get-HVConsoleMatch '^  STEP 6/7  2\.5  Tickets  \[CHANGES THIS SERVER\]$').Count | Should -Be 1
         (Get-HVConsoleMatch "^      What: throws away the Kerberos tickets of this server's system account\. They come back by themselves\.$").Count |
             Should -Be 1
         (Get-HVConsoleMatch '^      Command: klist\.exe -li 0x3e7 purge$').Count | Should -Be 1
@@ -128,7 +128,7 @@ Describe 'Phase 2: the tickets (2.5)' {
         Test-HVCallOrder @('Add-DirectoryDelegation', 'Invoke-TicketPurge') | Should -BeTrue
         $console = @($global:HVConsole)
         $purge = $console.IndexOf(@($console | Where-Object { $_ -match '^  OK    this host''s Kerberos tickets are refreshed$' })[0])
-        $proof = $console.IndexOf(@($console | Where-Object { $_ -match '^  STEP 6/6  2\.6  Verify' })[0])
+        $proof = $console.IndexOf(@($console | Where-Object { $_ -match '^  STEP 7/7  2\.6  Verify' })[0])
         $purge | Should -BeLessThan $proof
     }
     It 'a purge that does not work fails the step: the step engine fails a step that throws, exit 3' {
