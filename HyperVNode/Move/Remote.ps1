@@ -13,6 +13,7 @@ function Test-ClusterTools {
 # only. Throws when Windows does not install it. Returns $true when Windows asks for a restart,
 # which this feature is not expected to do.
 function Install-ClusterTools {
+    Reset-WindowContext
     $result = Install-WindowsFeature -Name RSAT-Clustering-PowerShell -ErrorAction Stop
     if (-not $result.Success) { throw 'Install-WindowsFeature RSAT-Clustering-PowerShell did not succeed.' }
     return ("$($result.RestartNeeded)" -ne 'No')
