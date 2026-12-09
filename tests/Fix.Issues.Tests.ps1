@@ -139,6 +139,12 @@ Describe 'Entry 12: the page and the helpers' {
         (Get-HVLineMatch $warn).Count | Should -Be 1
         (Get-HVConsoleMatch '^    12\.1  Processor compatibility is off +0 VM\(s\)$').Count | Should -Be 1
     }
+    It 'S-FIX-08: without Hyper-V on this server the helpers do not start: phase 1 first' {
+        Mock Get-HyperVRoleState { 'Available' }
+        Invoke-Fix | Should -Be 1
+        (Get-HVLineMatch '^FAIL Hyper-V is not running on this host: phase 1 first\.$').Count | Should -Be 1
+        @($global:HVFix.Calls).Count | Should -Be 0
+    }
     It 'S-FIX-08: without a cluster nothing is read and nothing is changed' {
         Clear-HVRun
         Get-HVExit (Invoke-FixIssues -Cfg (New-HVCfg)) | Should -Be 1

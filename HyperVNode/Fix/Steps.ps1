@@ -1,6 +1,6 @@
 # Entry 12, "Fix issues": one step per VM and helper. Each step says what it does, why, its risk
 # (what stops, what cannot be taken back, whether the VM restarts) and the command behind it, asks,
-# does it on the node that holds the VM, and reads the result back. A step that stops a running VM
+# does it on the node that holds the VM (from this server), and reads the result back. A step that stops a running VM
 # or deletes something asks for the typed word yes.
 
 # What every helper step has in common.

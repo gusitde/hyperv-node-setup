@@ -23,7 +23,7 @@ Things to know:
 - **You need processor compatibility only for a move while the VM runs.** A move by copy, which is how this wizard moves a VM between Windows Server and Azure Local, shuts the VM down anyway. Use 12.1 and 12.2 when you plan live moves between servers with different processors.
 - **A guest that does not shut down fails the step.** The VM is started again as it was, and nothing is changed. Shut the guest down yourself, then answer `r` to try the step again.
 - **A step that fails does not stop the others.** The helper goes on with the next VM; its results table shows FAIL for the one, and the exit code is 3.
-- **The changes run on the node, as your account.** Your account must be an administrator of the node (the validation of the first day checks that). No setting of a node is changed: only the VM you chose.
+- **The changes are made from this server, on the node that holds the VM, as your account.** They use the Hyper-V commands of this server pointed at the node, as phase 5 does, so Hyper-V must be on this server (phase 1). Your account must be an administrator of the node (the validation of the first day checks that). No setting of a node is changed: only the VM you chose.
 - **What has no helper.** A configuration version that this server does not run (a version is never lowered: see the validation of the first day), a shared virtual disk of a guest cluster, a virtual TPM, a pass-through disk, an assigned device, Hyper-V Replica. Each needs a decision of yours. The report names the VMs and says what to plan.
 
 The report of phase 4 names the helper next to each finding, with the risk of the fix.

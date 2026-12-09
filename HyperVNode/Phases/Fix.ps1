@@ -97,6 +97,7 @@ function Invoke-FixIssues {
     Write-Title 'Fix issues - helpers for what the report found on the VMs'
     Write-Explain 'Each helper changes one thing on one VM of the cluster, on the node that holds it, after it said what it does, why,',
         'what the risk is (a restart of the VM, something that cannot be taken back) and asked. No cluster node is changed.'
+    if (Test-HyperVMissing) { return 1 }
     $code = 0
     while ($true) {
         $page = Read-FixPage -Cfg $Cfg
