@@ -100,6 +100,30 @@ Describe 'Day 0: do this server and the cluster fit together, and does the accou
         $null = Invoke-CheckRights -Cfg (Get-Cfg)
         (Get-HVLineMatch ($script:Domain -f 'WARN', 'NOT KNOWN')).Count | Should -Be 1
     }
+    It 'S-DAY0-07: only an account that phase 2 still changes is tested: one that is done and cannot be written is no FAIL' {
+        Set-HVDefaultAnswer 'yes'
+        $global:HVWorld.AdFail = 'AZL-N2'
+        Invoke-HVLinkRun | Should -Be 3
+        $global:HVWorld.AdFail = ''
+        $global:HVWorld.NoWrite = @{ '' = @('HV-NODE-01', 'AZL-N1') }
+        $row = Get-Row @(Get-RightsRows -Cfg (Get-Cfg)) 'Write'
+        $row.Result | Should -Be 'PASS'
+        $row.Found | Should -Be 'on every account that phase 2 still changes: AZL-N2, AZL-N3'
+        $global:HVWorld.NoWrite = @{ '' = @('AZL-N3') }
+        (Get-Row @(Get-RightsRows -Cfg (Get-Cfg)) 'Write').Found | Should -Be 'Active Directory does not let it change: AZL-N3'
+    }
+    It 'S-DAY0-07: the day-0 row and step 2.2a use one test: they name the same accounts' {
+        $global:HVWorld.NoWrite = @{ '' = @('AZL-N1', 'AZL-N3') }
+        $link = Get-ClusterLink -Cfg (Get-Cfg) -Running $true
+        $gaps = Get-LinkWriteGaps -Ctx @{ Link = $link; Writer = $null }
+        (Get-Row @(Get-RightsRows -Cfg (Get-Cfg)) 'Write').Found | Should -Be "Active Directory does not let it change: $($gaps.Refused -join ', ')"
+    }
+    It 'S-DAY0-07: a node that could not be asked gets nothing written yet: what it will need is NOT KNOWN, never a PASS' {
+        Set-HVNodeUnasked -W $global:HVWorld -Node 'AZL-N2' -Kind 'Port'
+        $row = Get-Row @(Get-RightsRows -Cfg (Get-Cfg)) 'Write'
+        $row.Result | Should -Be 'NOT KNOWN'
+        $row.Found | Should -Be 'what is written for AZL-N2 is not known until it answers'
+    }
     It 'S-DAY0-06: the two answers come before the table' {
         $null = Invoke-CheckRights -Cfg (Get-Cfg)
         $text = @($global:HVConsole | ForEach-Object { "$_" })

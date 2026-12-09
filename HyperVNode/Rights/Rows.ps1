@@ -67,28 +67,24 @@ function Get-RightsActedRow {
     return (New-RightsRow -Key 'Acted' -Result 'PASS' -Found 'not marked sensitive, not in Protected Users')
 }
 
-# The computer accounts of the link whose delegation settings phase 2 writes: this server's and every node's.
-function Get-RightsAccounts {
-    param($Link)
-    return @(@("$($Link.HostName)") + @($Link.Nodes | ForEach-Object { "$($_.Name)" }) | Where-Object { $_ } | Select-Object -Unique)
-}
-
-# What Active Directory lets the signed-in account write on those computer accounts.
+# What Active Directory lets the signed-in account write, for the changes that phase 2 still makes.
+# It is the test of step 2.2a itself (Get-LinkWriteGaps), so the two never disagree: only an account
+# that still gets a change is tested, and only for what that change writes (the list, the flag). A
+# node that could not be asked gets nothing written until it answers: what it will need is NOT KNOWN.
 function Get-RightsWriteRow {
     param($Link)
-    $no = @(); $unread = @()
-    foreach ($account in @(Get-RightsAccounts -Link $Link)) {
-        $may = Get-DirectoryWriteRights -Name $account -Domain $Link.Domain -Server $Link.Server
-        if (-not $may.Known) { $unread += $account }
-        elseif (-not ($may.Targets -and $may.Flags)) { $no += $account }
+    $gaps = Get-LinkWriteGaps -Ctx @{ Link = $Link; Writer = $null }
+    if (@($gaps.Refused).Count -gt 0) {
+        $found = "Active Directory does not let it change: $($gaps.Refused -join ', ')"
+        return (New-RightsRow -Key 'Write' -Result 'FAIL' -Found $found -Do $script:RightsOtherAccount)
     }
-    if ($no.Count -gt 0) {
-        return (New-RightsRow -Key 'Write' -Result 'FAIL' -Found "Active Directory does not let it change: $($no -join ', ')" -Do $script:RightsOtherAccount)
-    }
-    if ($unread.Count -gt 0) {
-        return (New-RightsRow -Key 'Write' -Result 'NOT KNOWN' -Found "it could not be read for: $($unread -join ', ')" -Do $script:RightsOtherAccount)
-    }
-    return (New-RightsRow -Key 'Write' -Result 'PASS' -Found "on $(@(Get-RightsAccounts -Link $Link) -join ', ')")
+    $open = @()
+    if (@($gaps.Unread).Count -gt 0) { $open += "it could not be read for: $($gaps.Unread -join ', ')" }
+    $left = @(Get-LinkLeftOut -Link $Link | ForEach-Object { "$($_.Name)" })
+    if ($left.Count -gt 0) { $open += "what is written for $($left -join ', ') is not known until it answers" }
+    if ($open.Count -gt 0) { return (New-RightsRow -Key 'Write' -Result 'NOT KNOWN' -Found ($open -join '; ') -Do $script:RightsOtherAccount) }
+    $names = @($Link.Changes | ForEach-Object { "$($_.Account)" }) -join ', '
+    return (New-RightsRow -Key 'Write' -Result 'PASS' -Found "on every account that phase 2 still changes: $names")
 }
 
 # The right "Enable computer and user accounts to be trusted for delegation". A policy on the domain
