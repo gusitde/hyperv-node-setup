@@ -71,9 +71,8 @@ function global:Install-HVMocksDayZero {
         return @{ Versions = @('8.0', '8.1', '8.2', '8.3', '9.0', '9.1', '9.2', '9.3', '10.0'); How = 'Hyper-V on this server says so' }
     }
     # The rights on the nodes that step 2.2a and the day-0 validation read: the administrators' share of a node opens unless the
-    # world key ShareClosed names the node, and Active Directory lets a server act for the account unless AccountBlock says otherwise.
+    # world key ShareClosed names the node.
     Mock Test-NodeAdminShare { -not (@($global:HVWorld.ShareClosed) -contains (Get-HVShortName -Name $Fqdn)) }
-    Mock Get-MoveAccountBlock { if ($global:HVWorld.AccountBlock) { $global:HVWorld.AccountBlock } else { @{ Why = ''; Unread = '' } } }
     Mock Get-HostBuild { if ($global:HVWorld.HostBuild) { [int]$global:HVWorld.HostBuild } else { 20348 } }
 }
 

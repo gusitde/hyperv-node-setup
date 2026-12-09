@@ -109,11 +109,11 @@ function Get-LinkNoWriterText {
 
 # The rights of the signed-in account on the nodes that the moves of phase 5 need, validated at the
 # link: the link is made for those moves. A right that is not there does not stop the link: it is said.
+# (Whether a server may act for the account is said by the phase's own warning, Write-LinkAccountWarning.)
 function Write-LinkMoveRights {
     param($Ctx)
     $link = $Ctx.Link
-    $rows = @((Get-RightsActedRow), (Get-RightsSessionRow -Link $link), (Get-RightsNodeAdminRow -Link $link),
-        (Get-RightsHyperVRow -Link $link -Running $true))
+    $rows = @((Get-RightsSessionRow -Link $link), (Get-RightsNodeAdminRow -Link $link), (Get-RightsHyperVRow -Link $link -Running $true))
     $open = @($rows | Where-Object { $_.Result -ne 'PASS' })
     foreach ($row in $open) {
         Write-Line 'WARN' "For the moves: $($row.Right): $($row.Result). $(ConvertTo-SentenceText "$($row.Found)") $($row.Do)"
