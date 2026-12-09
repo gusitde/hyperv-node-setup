@@ -28,14 +28,14 @@
       3  Phase 3 - Scan both sides
       4  Phase 4 - Create the report
       5  Phase 5 - Move VMs
-      6  Check the test VM: is it ready to move?
-      7  Prepare the test VM for a move (the ISO leaves it)
-      8  Settings: show them, or have the questions asked again
-      9  Exit
+      6  Phase 6 - Migration report
+      7  Check the test VM: is it ready to move?
+      8  Prepare the test VM for a move (the ISO leaves it)
+      9  Settings: show them, or have the questions asked again
+      10 Exit
     The page shows how the last run of each phase ended, and offers the next phase to do (Enter
-    never offers phase 5: you type its number). A
-    phase can be chosen again at any time: it reads the server first and does only what is
-    still to do.
+    never offers phase 5: you type its number, and that of phase 6). A phase can be chosen again at any time:
+    it reads the server first and does only what is still to do.
 
     NOTHING IS CHANGED WITHOUT SHOWING YOU FIRST AND ASKING. A phase that changes something
     shows a dry run first. Then it goes through its steps one by one: each step says what it
@@ -167,6 +167,7 @@
       -Phase 5             in a session that cannot ask it reads and reports and moves nothing:
                            exit code 0, or 1 when something was left half done (1 too
                            when a gate stops it, for example an open folder).
+      -Phase 6             writes the migration report of what phase 5 moved. It only reads.
       -CheckReady          the readiness list: exit code 0 without a FAIL, else 1.
 
     NOT done by this wizard: joining the domain, any change on a cluster node (phase 2 changes
@@ -181,7 +182,7 @@
     the first page ends with the code of the last thing that was done in it.
 
 .PARAMETER Phase
-    Run one phase (1 to 5) without the first page, then end.
+    Run one phase (1 to 6) without the first page, then end.
 .PARAMETER CheckReady
     Only print the readiness checks of the test VM and of this host. Changes nothing.
 .PARAMETER ConfigFile
@@ -256,7 +257,7 @@
 [CmdletBinding(DefaultParameterSetName = 'Wizard')]
 param(
     [Parameter(ParameterSetName = 'Phase', Mandatory = $true)]
-    [ValidateRange(1, 5)]
+    [ValidateRange(1, 6)]
     [int]$Phase,
     [Parameter(ParameterSetName = 'Check', Mandatory = $true)]
     [switch]$CheckReady,
@@ -284,11 +285,10 @@ param(
     [string]$DestinationHost
 )
 
-# This file only starts the run. The work is in the module next to it: the folder HyperVNode,
-# one small file per subject (see HyperVNode\HyperVNode.psm1). The values of the settings are
-# checked there, against the one settings table, for the command line and a settings file alike:
-# so the parameters above carry a type and no limits of their own (MinDiskTB is no setting of the
-# table: its limit is here).
+# This file only starts the run. The work is in the module next to it: the folder HyperVNode, one small file per
+# subject (see HyperVNode\HyperVNode.psm1). The values of the settings are checked there, against the one settings
+# table, for the command line and a settings file alike: so the parameters above carry a type and no limits of
+# their own (MinDiskTB is no setting of the table: its limit is here).
 $modulePath = Join-Path (Join-Path $PSScriptRoot 'HyperVNode') 'HyperVNode.psd1'
 if (-not (Test-Path -LiteralPath $modulePath -PathType Leaf)) {
     Write-Host "The folder 'HyperVNode' is not next to this script. Copy the whole unzipped folder to the server, not this file alone." -ForegroundColor Red

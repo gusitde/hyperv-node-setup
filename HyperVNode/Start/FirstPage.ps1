@@ -2,7 +2,7 @@
 # The operator chooses by number. Nothing is chosen with switches.
 
 # The entries of the list, in the order of the work: the storage (number 0: it comes before phase 1,
-# where a server has no place for the VMs yet), the five phases (phase 1 is number 1), the two things
+# where a server has no place for the VMs yet), the six phases (phase 1 is number 1), the two things
 # for the test VM, the settings and the way out. Each has its Text and either the Phase it runs or the Action it stands for.
 function Get-FirstPageEntries {
     param([hashtable]$State)
