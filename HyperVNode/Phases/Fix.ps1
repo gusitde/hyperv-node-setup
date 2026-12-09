@@ -9,7 +9,10 @@ function Write-FixList {
     Write-Host ''
     foreach ($id in $script:FixKinds.Keys) {
         $count = @(Get-FixRowsOf -Rows $Rows -Id $id).Count
-        Write-Host ('    {0}  {1,-54} {2} VM(s)' -f $id, (ConvertTo-ShownText "$($script:FixKinds[$id].Name)"), $count)
+        $line = '    {0}  {1,-54} {2} VM(s)' -f $id, (ConvertTo-ShownText "$($script:FixKinds[$id].Name)"), $count
+        $waiting = @(Get-FixRowsOf -Rows $Rows -Id $id -Waiting).Count
+        if ($waiting -gt 0) { $line += ", and $waiting more that are saved or paused" }
+        Write-Host $line
     }
     Write-Host ''
 }
@@ -62,6 +65,11 @@ function Invoke-FixKind {
     $mine = @(Get-FixRowsOf -Rows $Rows -Id $Id)
     $name = "$Id $($script:FixKinds[$Id].Name)"
     Write-Title $name
+    $waiting = @(Get-FixRowsOf -Rows $Rows -Id $Id -Waiting | ForEach-Object { "$($_.Name) ($($_.State))" })
+    if ($waiting.Count -gt 0) {
+        Write-Line 'WARN' ("Not listed: $($waiting -join ', '). The setting can change only on a VM that is running or off: start it or turn " +
+            'it off first, then choose this helper again.')
+    }
     if ($mine.Count -eq 0) { Write-Line 'OK' 'No VM of the cluster has this issue now.'; return 0 }
     $picked = @(Read-FixVMs -Rows $mine)
     if ($picked.Count -eq 0) { Write-Line 'INFO' 'No VM was chosen. Nothing was changed.'; return 0 }

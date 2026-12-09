@@ -19,6 +19,14 @@ function Test-FixRow {
     return $false
 }
 
+# True when a helper can change the VM as it is now. Processor compatibility (12.1, 12.2) changes only
+# on a VM that is running or off: a VM that is saved or paused must be started or turned off first.
+function Test-FixRowReady {
+    param($Row, [string]$Key)
+    if ($Key -ne 'compat' -and $Key -ne 'mode') { return $true }
+    return (@('Running', 'Off') -contains "$($Row.State)")
+}
+
 # One line of the node's answer (Node.ps1, $script:FixReadDo) as a row, or $null when the line is
 # not one: nine fields, and an id that is a GUID (the id goes into a command on the node).
 function ConvertTo-FixRow {
@@ -46,11 +54,13 @@ function Read-FixRows {
     return $out
 }
 
-# The VMs that have the issue of one helper, sorted by node and name.
+# The VMs that have the issue of one helper and that it can change now, sorted by node and name.
+# With -Waiting: those that have the issue and must be started or turned off first.
 function Get-FixRowsOf {
-    param([object[]]$Rows, [string]$Id)
+    param([object[]]$Rows, [string]$Id, [switch]$Waiting)
     $key = "$($script:FixKinds[$Id].Key)"
-    return @($Rows | Where-Object { Test-FixRow -Row $_ -Key $key } | Sort-Object Node, Name)
+    $mine = @($Rows | Where-Object { Test-FixRow -Row $_ -Key $key })
+    return @($mine | Where-Object { (Test-FixRowReady -Row $_ -Key $key) -ne [bool]$Waiting } | Sort-Object Node, Name)
 }
 
 # The numbers typed for a list of $Count entries: "a" is all of them, else numbers divided by

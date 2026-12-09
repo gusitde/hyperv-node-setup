@@ -21,6 +21,7 @@ Type the number of a helper (12.1, or only 1). It lists the VMs with that issue.
 Things to know:
 
 - **You need processor compatibility only for a move while the VM runs.** A move by copy, which is how this wizard moves a VM between Windows Server and Azure Local, shuts the VM down anyway. Use 12.1 and 12.2 when you plan live moves between servers with different processors.
+- **A VM that is saved or paused is not listed for 12.1 and 12.2.** The setting can change only on a VM that is running or off. The page counts such VMs apart ("and 2 more that are saved or paused"), and the helper names them: start them or turn them off first, then choose the helper again.
 - **A guest that does not shut down fails the step.** The VM is started again as it was, and nothing is changed. Shut the guest down yourself, then answer `r` to try the step again.
 - **A step that fails does not stop the others.** The helper goes on with the next VM; its results table shows FAIL for the one, and the exit code is 3.
 - **The changes are made from this server, on the node that holds the VM, as your account.** They use the Hyper-V commands of this server pointed at the node, as phase 5 does, so Hyper-V must be on this server (phase 1). Your account must be an administrator of the node (the validation of the first day checks that). No setting of a node is changed: only the VM you chose.

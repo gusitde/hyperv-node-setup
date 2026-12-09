@@ -102,6 +102,15 @@ Describe 'Entry 12: the page and the helpers' {
         Get-Changes | Should -Be @('compat@azl-n1.corp.example:02')
         (Get-HVLineMatch '^OK checked: APP-VM-02: processor compatibility on \(MinimumFeatureSet\), the VM is Off$').Count | Should -Be 1
     }
+    It 'S-FIX-02: a VM that is saved or paused is counted apart, named, and not offered: the setting changes only on a VM that is running or off' {
+        $global:HVFix.Vms['azl-n3.corp.example'] = @((New-FixVm 'APP-VM-06' '06' -State 'Saved' -Compat 'False' -Mode 'CommonClusterFeatureSet'),
+            (New-FixVm 'APP-VM-07' '07' -State 'Paused' -Compat 'False' -Mode 'CommonClusterFeatureSet'))
+        Invoke-Fix -Answers '12.1', 'a', 'yes', 'y' | Should -Be 0
+        (Get-HVConsoleMatch '^    12\.1  Processor compatibility is off +2 VM\(s\), and 2 more that are saved or paused$').Count | Should -BeGreaterThan 0
+        $warn = '^WARN Not listed: APP-VM-06 \(Saved\), APP-VM-07 \(Paused\)\. The setting can change only on a VM that is running or off: '
+        (Get-HVLineMatch $warn).Count | Should -Be 1
+        Get-Changes | Should -Be @('compat@azl-n1.corp.example:01', 'compat@azl-n1.corp.example:02')
+    }
     It 'S-FIX-03: 12.2 takes a VM out of the cluster''s own mode' {
         Invoke-Fix -Answers '12.2', 'a', 'yes' | Should -Be 0
         Get-Changes | Should -Be @('compat@azl-n1.corp.example:03')
