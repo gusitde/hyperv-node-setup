@@ -3,7 +3,7 @@
 1. Before you unzip, compare the SHA-256 of the zip file with the SHA-256 on the release page. They must be the same. If they are not, do not use the file.
 
 ```powershell
-Get-FileHash .\HyperV-Node-Setup-2.1.1.zip -Algorithm SHA256
+Get-FileHash .\HyperV-Node-Setup-2.2.0.zip -Algorithm SHA256
 ```
 
 2. If you downloaded the zip file: right-click it > Properties > check **Unblock** if Windows shows it > OK. Do this before you unzip, so that no file in the folder is blocked.
