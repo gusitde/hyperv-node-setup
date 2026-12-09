@@ -57,10 +57,18 @@ function Test-MoveProof {
 # and came back from, the time, what the cluster's care came to (proven, skipped or failed, with
 # careWhy), and what Hyper-V answered for the test VM while the cluster cared for it.
 function Set-MoveProof {
-    param($Record, [string]$Cluster, [string]$Node, [string]$Care = 'skipped', [string]$CareWhy = '', $Clustered = $null)
+    param($Record, [string]$Cluster, [string]$Node, [string]$Care = 'skipped', [string]$CareWhy = '', $Clustered = $null, [string]$Method = 'live')
     if (@('proven', 'skipped', 'failed') -cnotcontains $Care) { $Care = 'skipped' }
     $Record.Proof = [ordered]@{ cluster = $Cluster; node = $Node; at = (Get-TimeStamp); care = $Care; careWhy = $CareWhy
-        clustered = (ConvertTo-MoveClustered -Value $Clustered) }
+        clustered = (ConvertTo-MoveClustered -Value $Clustered); method = (ConvertTo-MoveMethod -Value $Method) }
+}
+
+# The way a pair of servers moves VMs, as the record keeps it: copy, or live (also for a record
+# that names none: it was written before the move by copy existed).
+function ConvertTo-MoveMethod {
+    param($Value)
+    if ("$Value" -ceq 'copy') { return 'copy' }
+    return 'live'
 }
 
 # Notes that repairing Hyper-V's report changed a running VM on this cluster: from then on the
@@ -91,8 +99,9 @@ function ConvertTo-MoveGroupFacts {
 
 # A new entry for the record, made from a plan before the move: who, from where to where, into which
 # folder, the folder and the state it had, its start action, the time of the run's yes to live moves
-# ($Live, for a running VM), its cluster role ($Group, or $null) and its cards. The result stays
-# empty until the flow says how the move went.
+# ($Live, for a running VM), its cluster role ($Group, or $null), its cards, and how it is moved
+# (method: live or copy; for a move by copy the seconds of the entry are the time the VM was away).
+# The result stays empty until the flow says how the move went.
 function New-MoveEntry {
     param($Plan, [string]$Way, $Group, [string]$Live = '')
     $row = $Plan.Row
@@ -101,7 +110,7 @@ function New-MoveEntry {
     return [ordered]@{ at = (Get-TimeStamp); vm = "$($row.name)"; id = (ConvertTo-MoveId -Id "$($row.id)"); way = $Way
         from = "$($Plan.FromLabel)"; to = "$($Plan.ToLabel)"; folder = "$($Plan.Folder)"; fromFolder = "$($row.path)"; state = "$($row.state)"
         startAction = "$($row.startAction)"; live = $Live; group = (ConvertTo-MoveGroupFacts -Group $Group); cards = $cards; result = ''; note = ''
-        seconds = 0; net = ''; care = ''; careWhy = ''; clustered = $null }
+        seconds = 0; net = ''; care = ''; careWhy = ''; clustered = $null; method = (ConvertTo-MoveMethod -Value "$($Plan.Method)") }
 }
 
 # The entries that a run left half done: for each id its latest entry, when it is one of way 'to

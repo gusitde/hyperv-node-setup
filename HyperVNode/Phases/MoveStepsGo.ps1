@@ -2,6 +2,16 @@
 # the cluster (I.3). A move onto the cluster (O.2, T.2) writes its entry FIRST, saved and read back:
 # when that fails nothing is moved. Every move is read back by where the VM is afterwards.
 
+# What a move step says of a move by copy: from where to where, what the copy means for the VM
+# (Get-MoveCopyWords), and what becomes of each card.
+function Get-MoveCopyGoWhat {
+    param($Ctx)
+    $plan = $Ctx.Plan
+    $to = Get-MoveSideText -Plan $plan -Side 'to'
+    $first = "moves $($Ctx.Name) from $(Get-MoveSideText -Plan $plan -Side 'from') to $to, into $($plan.Folder)."
+    return @($first) + @(Get-MoveCopyWords -Plan $plan) + @(Get-MoveGoCardLines -Plan $plan -There "on $to")
+}
+
 # The lines of a move step for the cards: the switch each card gets at the destination, or that it
 # stays unconnected.
 function Get-MoveGoCardLines {
@@ -46,12 +56,24 @@ function Get-MoveGoText {
 }
 
 # The VM at the source of the plan, read now. Returns '' or why the move cannot start: it is not
-# there any more, or it runs now while this run has no yes to move running VMs.
+# there any more, or it runs now while this run has no yes to move running VMs (for a move by
+# copy: to shut them down). For a copy plan it also reads whether the VM takes a shut-down from
+# outside now (Plan.Hard: it does not, the move can only turn it off).
 function Get-MoveLiveNow {
     param($Ctx)
     $vm = Get-MoveVM -Id $Ctx.Id -Fqdn "$($Ctx.Plan.From)"
     if (-not $vm) { return "$($Ctx.Name) is not on $(Get-MoveSideText -Plan $Ctx.Plan -Side 'from') any more" }
-    if ("$($vm.State)" -eq 'Running' -and $Ctx.Run.Live -ne 'yes') { return 'it runs now, and this run has no yes to move running VMs' }
+    $copy = ("$($Ctx.Plan.Method)" -eq 'copy')
+    $runs = ("$($vm.State)" -eq 'Running')
+    $Ctx.Plan.Vm = $vm
+    $Ctx.Plan.Hard = $false
+    if ($runs -and $Ctx.Run.Live -ne 'yes') {
+        if ($copy) { return 'it runs now, and this run has no yes to shut running VMs down' }
+        return 'it runs now, and this run has no yes to move running VMs'
+    }
+    if (-not ($copy -and $runs)) { return '' }
+    try { $Ctx.Plan.Hard = -not (Test-MoveCopyShutdown -Vm $vm) }
+    catch { return "whether it takes a shut-down from outside could not be read ($((Get-MoveErrorLine $_).TrimEnd('.')))" }
     return ''
 }
 
@@ -75,7 +97,8 @@ function Read-MoveTestBack {
 }
 
 # When a move step comes up: what stopped the move, the plan back (T.6), the node now, the VM now,
-# and the step's texts and command from the plan.
+# and the step's texts and command from the plan. A move by copy that can only turn the VM off
+# asks for the typed word yes.
 function Initialize-MoveGo {
     param($Ctx, $Step)
     $halt = Get-MoveStepHalt -Ctx $Ctx
@@ -86,6 +109,10 @@ function Initialize-MoveGo {
     $live = Get-MoveLiveNow -Ctx $Ctx
     if ($live) { $Ctx.Halt = $live; return $live }
     $text = Get-MoveGoText -Ctx $Ctx -Id $Step.Id
+    if ("$($Ctx.Plan.Method)" -eq 'copy') {
+        $Ctx.Run.Method = 'copy'
+        $text.What = @(Get-MoveCopyGoWhat -Ctx $Ctx); $Step.Typed = [bool]$Ctx.Plan.Hard
+    }
     $Step.What = $text.What; $Step.Why = $text.Why; $Step.Ask = $text.Ask
     $Step.Command = Get-MoveCommandText -Plan $Ctx.Plan
     return ''
@@ -187,7 +214,7 @@ function Invoke-MoveGo {
     $Ctx.StateBefore = "$($vm.State)"
     $Ctx.Plan.Vm = $vm
     $Ctx.Started = $true
-    try { $Ctx.Seconds = Invoke-VMMove -Plan $Ctx.Plan }
+    try { $Ctx.Seconds = Invoke-VMMove -Plan $Ctx.Plan -Cfg $Ctx.Run.Cfg }
     catch {
         Close-MoveGoFault -Ctx $Ctx -Id $Id -Line (Get-MoveErrorLine $_)
         throw
@@ -226,6 +253,8 @@ function Invoke-MoveRecheck {
 # The check text of step I.3: no objection, and the cards that get another switch or are disconnected.
 function Get-MoveRecheckText {
     param($Ctx)
+    $copy = 'Hyper-V moves no VM directly between the two servers (it is moved by copy), and nothing stops the copy now'
+    if ("$($Ctx.Plan.Method)" -eq 'copy') { return $copy }
     $cards = @($Ctx.Plan.Connect | ForEach-Object { "card '$($_.Card)' goes on '$($_.To)'" })
     $cards += @($Ctx.Plan.Disconnect | ForEach-Object { "card '$($_.Card)' stays unconnected" })
     if ($cards.Count -eq 0) { return 'Hyper-V has no objection now' }

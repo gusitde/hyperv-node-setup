@@ -1,5 +1,6 @@
 # Phase 5: move VMs between the old cluster and this server, in both directions, while they run
-# (shared-nothing live migration with their disks); a VM that is off is moved as it is. The page
+# (shared-nothing live migration with their disks) where Hyper-V moves them directly, and shut down
+# and by copy where it does not (Move/CopyPlan.ps1); a VM that is off is moved as it is. The page
 # reads first and warns; then the operator chooses one flow: prove the path with the test VM, move
 # VMs from the cluster to this server, move VMs from this server to the cluster, or finish what an
 # earlier run left half done. Each VM is checked, explained and asked on its own. The cluster
@@ -186,7 +187,8 @@ function Invoke-MovePhaseFlow {
 function Invoke-PhaseMove {
     param($Cfg)
     Write-Title 'Phase 5 - Move VMs'
-    Write-Explain 'Moves VMs between the cluster and this server while they run, with their disks.',
+    Write-Explain 'Moves VMs between the cluster and this server, with their disks: while they run where Windows moves them directly,',
+        'shut down and by copy where it does not (Windows Server and Azure Local are two editions). Hyper-V itself is asked which.',
         'Each VM is checked, explained and asked on its own.'
     Write-MoveLiveWarning
     $run = New-MoveRun -Cfg $Cfg

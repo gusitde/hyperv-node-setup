@@ -43,7 +43,8 @@ function Get-MoveOpenBlocker {
 # The answer is kept in the run, a yes with its time.
 function Set-MoveRunLive {
     param($Run, [object[]]$Rows)
-    $Run.Live = Confirm-LiveMoves -Rows $Rows
+    if (-not $Run.Method -and $Run.Record -and $Run.Record.Proof) { $Run.Method = "$($Run.Record.Proof.method)" }
+    $Run.Live = Confirm-LiveMoves -Rows $Rows -Copy:($Run.Method -eq 'copy')
     if ($Run.Live -eq 'yes') { $Run.LiveAt = Get-TimeStamp }
 }
 

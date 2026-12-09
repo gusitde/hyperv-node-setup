@@ -79,6 +79,10 @@ $script:Settings = @(
         Ask = 'Name of the built-in administrator in the image of the ISO (not asked; another language names it otherwise)' }
     @{ Key = 'GuestWaitMinutes'; FileOnly = $true; Type = 'int'; Min = 1; Max = 240; Default = 30; Required = $false
         Ask = 'Minutes to wait for the test VM to finish its first start, and for its address (not asked)' }
+    @{ Key = 'CopyVerify'; FileOnly = $true; Type = 'choice'; Choices = @('hash', 'size'); Default = 'hash'; Required = $false
+        Ask = 'How a copied VM file is compared in phase 5: hash (the copy is read back, safe, takes the copy time once more) or size (not asked)' }
+    @{ Key = 'GuestStopMinutes'; FileOnly = $true; Type = 'int'; Min = 1; Max = 240; Default = 10; Required = $false
+        Ask = 'Minutes a VM may take to shut down, and to answer again after its start, in a move by copy (not asked)' }
     @{ Key = 'PollSeconds'; FileOnly = $true; Type = 'int'; Min = 1; Max = 300; Default = 5; Required = $false
         Ask = 'Seconds between two readings while the wizard waits for something to finish (not asked)' }
     @{ Key = 'SettleSeconds'; FileOnly = $true; Type = 'int'; Min = 0; Max = 600; Default = 15; Required = $false

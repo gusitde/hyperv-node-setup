@@ -1,0 +1,233 @@
+# The move by copy: the run. The order keeps a VM whole at every moment: what can be known before
+# is checked before, then the VM is shut down, its files are copied and compared, it is registered
+# at the destination with the identity it had (Hyper-V reads the copied configuration in place),
+# and only then is it taken off the source and its old files removed. When anything fails before
+# it is registered there, the copies are removed, the VM is started again where it was, and nothing
+# was moved. What Hyper-V answers to an import in place was read on real servers: the folders of
+# the VM are taken over by themselves, each disk must be pointed to its copy (message 40010), and a
+# network card arrives unconnected.
+
+# The VM of one side of a plan (from, to), read now, or $null.
+function Get-MoveCopyVM {
+    param($Plan, [string]$Side)
+    $fqdn = "$($Plan.From)"
+    if ($Side -eq 'to') { $fqdn = ''; if (-not "$($Plan.From)") { $fqdn = "$($Plan.To)" } }
+    return (Get-MoveVM -Id "$($Plan.Row.id)" -Fqdn $fqdn)
+}
+
+# Waits until the VM of one side shows a state, for at most the minutes of the setting
+# GuestStopMinutes. Returns $true when it does.
+function Wait-MoveCopyState {
+    param($Plan, [string]$Side, [string]$State, $Cfg)
+    $wait = @{ Read = { "$((Get-MoveCopyVM -Plan $Plan -Side $Side).State)" }; Done = { param($s) "$($s[0])" -eq $State }
+        Seconds = 60 * [int]$Cfg.GuestStopMinutes; PollSeconds = [int]$Cfg.PollSeconds }
+    return ("$(@(Wait-ForValue @wait)[0])" -eq $State)
+}
+
+# The shut-down service of a VM, by the end of its id in Hyper-V: the same on every server and in
+# every language of Windows (its name is not).
+$script:MoveShutdownService = '9F8233AC-BE49-4C79-8EE3-E7E1985B2077'
+
+# True when the VM takes a shut-down from outside now: its shut-down service is on and answers
+# (Hyper-V's own word for its state, Ok, not a text in the language of Windows). An error of the
+# read goes to the caller.
+function Test-MoveCopyShutdown {
+    param($Vm)
+    $all = @(Get-VMIntegrationService -VM $Vm -ErrorAction Stop)
+    $mine = { "$($_.Id)".EndsWith($script:MoveShutdownService, [System.StringComparison]::OrdinalIgnoreCase) }
+    $service = @($all | Where-Object $mine) | Select-Object -First 1
+    return [bool]($service -and $service.Enabled -and "$($service.PrimaryOperationalStatus)" -eq 'Ok')
+}
+
+# True when the VM of a plan runs and takes no shut-down from outside: a move by copy can then only
+# turn it off. When that cannot be read, $false: the move step reads it again and says so.
+function Test-MoveCopyHard {
+    param($Plan)
+    if ("$($Plan.Vm.State)" -ne 'Running') { return $false }
+    try { return (-not (Test-MoveCopyShutdown -Vm $Plan.Vm)) } catch { return $false }
+}
+
+# Sends the shut-down to a VM ($Soft), or turns it off. Returns '' or what Hyper-V said against it,
+# as a sentence that starts with a blank.
+function Send-MoveCopyStop {
+    param($Vm, [string]$Name, [bool]$Soft)
+    try {
+        if ($Soft) { Write-Line 'INFO' "Shutting $Name down by its own shut-down ..."; Stop-VM -VM $Vm -Force -ErrorAction Stop }
+        else { Write-Line 'INFO' "Turning $Name off ..."; Stop-VM -VM $Vm -TurnOff -Force -ErrorAction Stop }
+        return ''
+    }
+    catch { return " Hyper-V said: $((Get-MoveErrorLine $_).TrimEnd('.'))." }
+}
+
+# Shuts the VM down at its source and waits until it is off. A VM that is off stays so. A VM that
+# takes a shut-down from outside is shut down that way; one that does not is turned off, and only
+# when the move step said so and got the typed word yes (Plan.Hard). Returns @{ Vm; Ran; Beat }:
+# the VM as it is now, whether it ran, and the heartbeat it gave while it ran. Throws, with
+# nothing moved, when it is in another state or does not go off.
+function Stop-MoveCopyVM {
+    param($Plan, $Cfg)
+    $name = "$($Plan.Row.name)"
+    $vm = Get-MoveCopyVM -Plan $Plan -Side 'from'
+    if (-not $vm) { throw "$name is not on $(Get-MoveSideText -Plan $Plan -Side 'from') any more. Nothing was moved." }
+    if ("$($vm.State)" -eq 'Off') { return @{ Vm = $vm; Ran = $false; Beat = '' } }
+    if ("$($vm.State)" -ne 'Running') { throw "$name is $($vm.State): a move by copy takes a VM that runs or is off. Nothing was moved." }
+    $beat = "$($vm.Heartbeat)"
+    $soft = Test-MoveCopyShutdown -Vm $vm
+    if (-not $soft -and -not $Plan.Hard) {
+        throw "$name takes no shut-down from outside now, and this step did not ask to turn it off. Nothing was moved: choose the move again."
+    }
+    $said = Send-MoveCopyStop -Vm $vm -Name $name -Soft $soft
+    if ($said -and "$((Get-MoveCopyVM -Plan $Plan -Side 'from').State)" -eq 'Running') { throw "$name could not be shut down.$said Nothing was moved." }
+    if (-not (Wait-MoveCopyState -Plan $Plan -Side 'from' -State 'Off' -Cfg $Cfg)) {
+        $now = "$((Get-MoveCopyVM -Plan $Plan -Side 'from').State)"
+        throw ("$name is not off after $($Cfg.GuestStopMinutes) minutes (it is $now).$said Nothing was moved. It may still go off by itself: " +
+            'look at it, and start it again or choose the move again.')
+    }
+    return @{ Vm = (Get-MoveCopyVM -Plan $Plan -Side 'from'); Ran = $true; Beat = $beat }
+}
+
+# Points every disk of Hyper-V's report to its copy.
+function Set-MoveCopyDisks {
+    param($Plan, $Report, [object[]]$List)
+    foreach ($drive in @(Get-VMHardDiskDrive -VM $Report.VM -ErrorAction Stop | Where-Object { "$($_.Path)" })) {
+        $leaf = [System.IO.Path]::GetFileName("$($drive.Path)")
+        $copied = @($List | Where-Object { $_.Kind -eq 'disk' -and $_.Leaf -eq $leaf })
+        if ($copied.Count -ne 1) { throw "the disk $($drive.Path) of the copied VM was not copied" }
+        $there = [System.IO.Path]::Combine("$($Plan.Folder)", 'Virtual Hard Disks', $leaf)
+        Set-VMHardDiskDrive -VMHardDiskDrive $drive -Path $there -ErrorAction Stop
+    }
+}
+
+# Connects every card of Hyper-V's report to the switch the plan gives it (a card that stays
+# unconnected is left so). A card is known by its name and its MAC address; a card of the report
+# that the check did not see stops the import.
+function Connect-MoveCopyCards {
+    param($Plan, $Report)
+    foreach ($nic in @(Get-VMNetworkAdapter -VM $Report.VM -ErrorAction Stop)) {
+        $key = Get-MoveCopyCardKey -Name "$($nic.Name)" -Mac "$($nic.MacAddress)"
+        $card = @($Plan.Row.cards | Where-Object { $_ -and (Get-MoveCopyCardKey -Name "$($_.Name)" -Mac "$($_.Mac)") -eq $key }) | Select-Object -First 1
+        if (-not $card) { throw "the card '$($nic.Name)' of the copied VM is not a card the check saw" }
+        $to = Get-MoveCardTarget -Plan $Plan -Card $card
+        if ("$to") { $null = Connect-VMNetworkAdapter -VMNetworkAdapter $nic -SwitchName "$to" -ErrorAction Stop }
+    }
+}
+
+# Registers the copied VM at the destination, in place and with its identity: Hyper-V reads the
+# copied configuration, the report is repaired (disks, cards), Hyper-V reads it again, and anything
+# it still objects to stops the import. Returns the VM. Throws with Hyper-V's own words.
+function Import-MoveCopy {
+    param($Plan, [object[]]$List)
+    $where = @{}
+    if (-not "$($Plan.From)") { $where['ComputerName'] = "$($Plan.To)" }
+    $leaf = "$(@($List | Where-Object { $_.Kind -eq 'configuration' -and $_.Leaf -like '*.vmcx' })[0].Leaf)"
+    $config = [System.IO.Path]::Combine("$($Plan.Folder)", 'Virtual Machines', $leaf)
+    $report = Compare-VM @where -Path $config -Register -ErrorAction Stop
+    Set-MoveCopyDisks -Plan $Plan -Report $report -List $List
+    Connect-MoveCopyCards -Plan $Plan -Report $report
+    $again = Compare-VM -CompatibilityReport $report -ErrorAction Stop
+    $left = @($again.Incompatibilities | Where-Object { $_ } | ForEach-Object { Get-MoveReportText -Entry $_ })
+    if ($left.Count -gt 0) { throw "Hyper-V on $(Get-MoveSideText -Plan $Plan -Side 'to') does not take the copy: $($left -join '; ')" }
+    return (Import-VM -CompatibilityReport $again -ErrorAction Stop)
+}
+
+# After a move by copy that failed before the VM was registered at the destination: the copies this
+# run made are removed, and the VM is started again where it was when it ran before. Returns the
+# end of the error sentence: what was put back, and what could not be.
+function Undo-MoveCopy {
+    param($Plan, $Stop, [object[]]$List)
+    $left = @(Remove-MoveCopies -List $List)
+    $said = 'Nothing was moved: the copies were removed'
+    if ($left.Count -gt 0) { $said = "Nothing was moved, but these copies could not be removed: $($left -join '; ')" }
+    if (-not $Stop.Ran) { return "$said." }
+    try { Start-VM -VM $Stop.Vm -ErrorAction Stop; return "$said, and $($Plan.Row.name) was started again where it was." }
+    catch { return "$said. $($Plan.Row.name) could NOT be started again where it was ($(Get-MoveErrorLine $_)): start it there." }
+}
+
+# Starts the VM at the destination and, when it gave a heartbeat before, waits for it to give one
+# again. A VM that does not answer in time is said with a WARN: it is registered and started.
+function Start-MoveCopyVM {
+    param($Plan, $Cfg, [string]$Beat)
+    $name = "$($Plan.Row.name)"
+    Start-VM -VM (Get-MoveCopyVM -Plan $Plan -Side 'to') -ErrorAction Stop
+    if ($Beat -notlike 'Ok*') { Write-Line 'INFO' "$name is started (it gave no heartbeat before the move, so none is waited for)."; return }
+    Write-Line 'INFO' "$name is started: waiting for it to answer (heartbeat) ..."
+    $wait = @{ Read = { "$((Get-MoveCopyVM -Plan $Plan -Side 'to').Heartbeat)" }; Done = { param($h) "$($h[0])" -like 'Ok*' }
+        Seconds = 60 * [int]$Cfg.GuestStopMinutes; PollSeconds = [int]$Cfg.PollSeconds }
+    $now = "$(@(Wait-ForValue @wait)[0])"
+    if ($now -like 'Ok*') { Write-Line 'OK' "$name answers again (heartbeat $now)."; return }
+    Write-Line 'WARN' "$name is started, but it gave no heartbeat within $($Cfg.GuestStopMinutes) minutes (now: $now): look at its screen."
+}
+
+# The old disk files at the source, once the VM is the copy: removed when each copy was read back
+# and is the same file (the setting CopyVerify says hash); left where they are, and named, when the
+# copies were compared by their size only.
+function Remove-MoveCopyOld {
+    param($Plan, $Cfg, [object[]]$List)
+    $from = Get-MoveSideText -Plan $Plan -Side 'from'
+    $old = @($List | Where-Object { $_.Kind -eq 'disk' })
+    if ("$($Cfg.CopyVerify)" -eq 'size') {
+        Write-Line 'WARN' ("The old disk files on $from are left where they are, because the copies were compared by their size only: " +
+            "$(@($old | ForEach-Object { $_.Source }) -join '; '). Delete them once the VM is seen working.")
+        return
+    }
+    $left = @()
+    foreach ($file in $old) {
+        Remove-Item -LiteralPath $file.From -Force -ErrorAction SilentlyContinue
+        if (Test-Path -LiteralPath $file.From) { $left += "$($file.Source)" }
+    }
+    if ($left.Count -gt 0) { Write-Line 'WARN' "The old disk files on $from could not be removed: $($left -join '; '). They are not used any more." }
+    else { Write-Line 'INFO' "The old disk files on $from are removed: the VM is the copy now." }
+}
+
+# After the VM is registered at the destination: it is taken off the source (its registration; the
+# copy at the destination is the VM now), started again when it ran before, and its old disk files
+# at the source are removed (Remove-MoveCopyOld).
+function Complete-MoveCopy {
+    param($Plan, $Cfg, $Stop, [object[]]$List)
+    $name = "$($Plan.Row.name)"
+    $from = Get-MoveSideText -Plan $Plan -Side 'from'
+    try { Remove-VM -VM $Stop.Vm -Force -ErrorAction Stop }
+    catch {
+        throw ("$name is registered at the destination, but it could not be taken off $from ($(Get-MoveErrorLine $_)): " +
+            "it is on both now, off. Remove it on $from.")
+    }
+    try { if ($Stop.Ran) { Start-MoveCopyVM -Plan $Plan -Cfg $Cfg -Beat $Stop.Beat } }
+    catch {
+        throw ("$name is on $(Get-MoveSideText -Plan $Plan -Side 'to') now, with its copied files, but it did not start there " +
+            "($(Get-MoveErrorLine $_)). Its old disk files are still on $from.")
+    }
+    Remove-MoveCopyOld -Plan $Plan -Cfg $Cfg -List $List
+}
+
+# Before the VM is shut down: what can be known now is checked now, so that no VM is shut down for
+# a move that cannot be made. Returns the files to copy. Throws with nothing changed.
+function Get-MoveCopyReady {
+    param($Plan)
+    $vm = Get-MoveCopyVM -Plan $Plan -Side 'from'
+    if (-not $vm) { throw "$($Plan.Row.name) is not on $(Get-MoveSideText -Plan $Plan -Side 'from') any more. Nothing was moved." }
+    try { $list = @(Get-MoveCopyList -Plan $Plan -ConfigFolder "$($vm.ConfigurationLocation)") }
+    catch { throw "$((Get-MoveErrorLine $_).TrimEnd('.')). Nothing was moved." }
+    Assert-MoveFolderNow -Plan $Plan
+    return $list
+}
+
+# Moves the VM of a copy plan. Returns the seconds from its shut-down until it was started again
+# (or registered, for a VM that was off): the time it was away. Throws when it fails; up to the
+# registration at the destination nothing was moved, and the error says what was put back.
+function Invoke-VMCopyMove {
+    param($Plan, $Cfg)
+    $list = @(Get-MoveCopyReady -Plan $Plan)
+    $from = Get-MoveSideText -Plan $Plan -Side 'from'
+    Write-Line 'INFO' ("If this window closes during the copy, $($Plan.Row.name) stays on $from, whole and shut down: start it there again. " +
+        "The files copied until then lie in $($Plan.Folder) and can be deleted.")
+    $watch = [System.Diagnostics.Stopwatch]::StartNew()
+    $stop = Stop-MoveCopyVM -Plan $Plan -Cfg $Cfg
+    try {
+        Write-Line 'INFO' "The copy of $($Plan.Row.name) to $(Get-MoveSideText -Plan $Plan -Side 'to') starts now. Leave this window open until it has ended."
+        Copy-MoveFiles -List $list -Cfg $Cfg
+        $null = Import-MoveCopy -Plan $Plan -List $list
+    }
+    catch { throw "$((Get-MoveErrorLine $_).TrimEnd('.')). $(Undo-MoveCopy -Plan $Plan -Stop $stop -List $list)" }
+    Complete-MoveCopy -Plan $Plan -Cfg $Cfg -Stop $stop -List $list
+    return [int]$watch.Elapsed.TotalSeconds
+}

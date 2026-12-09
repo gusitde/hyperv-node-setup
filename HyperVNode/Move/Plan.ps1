@@ -16,12 +16,14 @@
 #                    "clustered" and are checked again once the role is gone; Compared: Hyper-V answered
 #   SourceChanged    the repair of the report changed the running VM (Invoke-VMMove)
 #   Root             the folder below which the folders of the path to Folder are looked at (set by the check)
+#   Method           live (Hyper-V moves it) or copy (shut down, its files copied, imported in place: Move/CopyPlan.ps1)
+#   Hard             a copy plan whose VM runs and takes no shut-down from outside: the move can only turn it off
 function New-MovePlan {
     param($Row, $Vm, [string]$From, [string]$FromLabel, [string]$To, [string]$ToLabel, [string]$Folder, $Switches = @{})
     if ($null -eq $Switches) { $Switches = @{} }
     return @{ Row = $Row; Vm = $Vm; From = $From; FromLabel = $FromLabel; To = $To; ToLabel = $ToLabel; Folder = $Folder; Volume = $null
         Switches = $Switches; Have = @(); Wishes = @{}; Connect = @(); Disconnect = @(); Refused = @(); Deferred = @(); Compared = $false
-        SourceChanged = $false; ChosenVolume = $null; Root = '' }
+        SourceChanged = $false; ChosenVolume = $null; Root = ''; Method = 'live'; Hard = $false }
 }
 
 # One side of a plan as it stands in a sentence: "this server", or the name of the node.
@@ -125,7 +127,10 @@ function Test-MovePlan {
         Set-MovePlanFindings -Plan $Plan -Found @($report.Incompatibilities | Where-Object { $_ }) -Clustered $Clustered
         $Plan.Compared = $true
     }
-    catch { Set-MovePlanThrow -Plan $Plan -Problem $_ -Clustered $Clustered -ForRole $forRole }
+    catch {
+        if (Test-MoveEditionRefusal -Problem $_) { Set-MoveCopyPlan -Plan $Plan; return }
+        Set-MovePlanThrow -Plan $Plan -Problem $_ -Clustered $Clustered -ForRole $forRole
+    }
     if ($forRole -and -not $Clustered -and $Plan.Compared) {
         $Plan.Refused = @(@($Plan.Refused) | ForEach-Object { if ("$_" -like 'Hyper-V says:*') { "$_.$($script:MoveClusteredHint)" } else { "$_" } })
     }
@@ -136,6 +141,7 @@ function Test-MovePlan {
 # its place in Hyper-V's report.
 function Get-MoveCommandText {
     param($Plan)
+    if ("$($Plan.Method)" -eq 'copy') { return (Get-MoveCopyCommandText -Plan $Plan) }
     $get = "`$vm = Get-VM -Id $(ConvertTo-QuotedLiteral "$($Plan.Row.id)")"
     if ("$($Plan.From)") { $get += " -ComputerName $(ConvertTo-QuotedLiteral "$($Plan.From)")" }
     $compare = "`$r = Compare-VM -VM `$vm -DestinationHost $(ConvertTo-QuotedLiteral "$($Plan.To)") -IncludeStorage " +

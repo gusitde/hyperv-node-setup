@@ -46,10 +46,14 @@ function Select-MoveTestPlace {
     return @{ Code = 0; Place = $place; Folder = "$("$($volume.Value.Path)".TrimEnd('\'))\HVNode-PathTest\$name" }
 }
 
-# The live question of the proof, when the test VM runs. Returns $null to go on, or 2 after a no.
+# The proof first asks Hyper-V whether this pair of servers moves a VM directly at all (the probe:
+# Test-MovePairCopy); the answer is kept in the run and written with the proof. Then the live
+# question, when the test VM runs, in the words that fit. Returns $null to go on, or 2 after a no.
 function Confirm-MoveTestLive {
-    param($Run, $Vm)
-    $Run.Live = Confirm-LiveMoves -Rows @([pscustomobject]@{ state = "$($Vm.State)" })
+    param($Run, $Vm, [string]$To, [string]$Folder)
+    if (Test-MovePairCopy -Vm $Vm -To $To -Folder $Folder) { $Run.Method = 'copy'; Write-Line 'INFO' $script:MovePairCopyLine }
+    else { $Run.Method = 'live' }
+    $Run.Live = Confirm-LiveMoves -Rows @([pscustomobject]@{ state = "$($Vm.State)" }) -Copy:($Run.Method -eq 'copy')
     if ($Run.Live -eq 'yes') { $Run.LiveAt = Get-TimeStamp }
     if ($Run.Live -ne 'no') { return $null }
     Write-Line 'INFO' 'Nothing was moved.'
@@ -73,7 +77,7 @@ function Get-MoveTestFresh {
     if ($null -ne $stop) { return @{ Code = $stop } }
     $spot = Select-MoveTestPlace -Run $Run -Vm $vms[0]
     if ($spot.Code -ne 0) { return @{ Code = $spot.Code } }
-    $stop = Confirm-MoveTestLive -Run $Run -Vm $vms[0]
+    $stop = Confirm-MoveTestLive -Run $Run -Vm $vms[0] -To "$($spot.Place.Node.Fqdn)" -Folder "$($spot.Folder)"
     if ($null -ne $stop) { return @{ Code = $stop } }
     $ctx = New-MoveTestCtx -Run $Run -Vm $vms[0] -Node $spot.Place.Node
     $ctx.Place = $spot.Place
@@ -93,7 +97,8 @@ function Get-MoveTestResume {
         return @{ Code = 1 }
     }
     Write-Line 'INFO' "The test VM is on $NodeName since $($Trip.at), from a proof that did not end: the steps still to do run now."
-    $stop = Confirm-MoveTestLive -Run $Run -Vm $vm
+    $back = Get-HostMoveFolder -Cfg $Run.Cfg -Row @{ name = "$($vm.Name)"; id = "$($Trip.id)" } -Wish "$($Trip.fromFolder)"
+    $stop = Confirm-MoveTestLive -Run $Run -Vm $vm -To $Run.HostFqdn -Folder $back
     if ($null -ne $stop) { return @{ Code = $stop } }
     $ctx = New-MoveTestCtx -Run $Run -Vm $vm -Node $node
     $ctx.Trip = $Trip; $ctx.Role = $role; $ctx.Group = $role.Group

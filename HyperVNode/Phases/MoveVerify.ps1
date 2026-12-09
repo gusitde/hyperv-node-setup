@@ -25,11 +25,14 @@ function Get-MoveMacText {
 }
 
 # The cards of the VM at the destination have the MAC addresses it had at the check. Throws otherwise.
+# After a move by copy only the fixed addresses are compared: the VM was started anew on another
+# server, and Hyper-V gives a dynamic MAC address anew then.
 function Assert-MoveMacs {
     param($Ctx, [string]$Fqdn, [object[]]$Before)
     $vm = Get-MoveVM -Id $Ctx.Id -Fqdn $Fqdn
-    $now = Get-MoveMacText -Cards @(Get-MoveCards -Vm $vm)
-    $then = Get-MoveMacText -Cards $Before
+    $copy = ("$($Ctx.Plan.Method)" -eq 'copy')
+    $now = Get-MoveMacText -Cards @(Get-MoveCards -Vm $vm | Where-Object { -not ($copy -and $_.DynamicMac) })
+    $then = Get-MoveMacText -Cards @($Before | Where-Object { $_ -and -not ($copy -and $_.DynamicMac) })
     if ($now -ne $then) { throw "the MAC addresses of $($Ctx.Name) are $now now; they were $then before the move" }
 }
 
@@ -44,6 +47,7 @@ function Assert-MoveGuestNow {
         return
     }
     if (Test-MoveGuest -Ip $Ctx.Answer) { $Ctx.Net = 'answered'; return }
+    if ("$($Ctx.Plan.Method)" -eq 'copy' -and (Find-MoveGuestNow -Ctx $Ctx -Id $Id)) { return }
     $Ctx.Net = 'no answer after the move'
     $vlans = (@($Ctx.Row.cards | Where-Object { $_ -and "$($_.Switch)" } | ForEach-Object { Format-MoveVlan "$($_.Vlan)" } | Select-Object -Unique) -join ', ')
     $ports = 'the switch ports of this server'
@@ -53,15 +57,36 @@ function Assert-MoveGuestNow {
         "the physical switch must allow it tagged. To move it back: choose '$back' and mark it.")
 }
 
+# After a move by copy the VM was started anew, with a new dynamic MAC address, and a DHCP service
+# gives another address to another MAC address. So where the old address is silent, the addresses
+# the VM reports now are tried, for at most the minutes of the settings. Returns $true, with
+# Ctx.Answer and Ctx.Net set, when one of them answers.
+function Find-MoveGuestNow {
+    param($Ctx, [string]$Id)
+    $fqdn = ''
+    if ($Id -eq 'O.4') { $fqdn = "$($Ctx.Node.Fqdn)" }
+    $vmId = $Ctx.Id
+    $read = { $vm = Get-MoveVM -Id $vmId -Fqdn $fqdn; if ($vm) { Get-MoveGuestAnswer -Row @{ cards = @(Get-MoveCards -Vm $vm) } } }
+    $wait = @{ Read = $read; Done = { param($a) "$($a[0])" }; Seconds = 60 * [int]$Ctx.Run.Cfg.GuestStopMinutes; PollSeconds = [int]$Ctx.Run.Cfg.PollSeconds }
+    $now = "$(@(Wait-ForValue @wait)[0])"
+    if (-not $now) { return $false }
+    Write-Line 'INFO' "$($Ctx.Name) answers a ping at $now now (before the move: $($Ctx.Answer)). Started anew on another server, it got a new address."
+    $Ctx.Answer = $now; $Ctx.Net = 'answered'
+    return $true
+}
+
 # The folder a VM left at the source, looked at (through the administrative share of a node): what is
-# still in it is named. The wizard deletes nothing.
+# still in it is named. The wizard deletes nothing there; after a move by copy (-Copy) it has
+# removed the files of the VM itself, as Hyper-V does after a move, and nothing else.
 function Write-MoveLeftFolder {
-    param([string]$Fqdn, [string]$Path, [string]$Where)
+    param([string]$Fqdn, [string]$Path, [string]$Where, [switch]$Copy)
     if (-not $Path) { return }
     $left = Get-NodeFolderFiles -Fqdn $Fqdn -Path $Path -Max 5
+    $note = 'the wizard deletes nothing'
+    if ($Copy) { $note = 'the wizard removed only the files of the VM itself' }
     $text = "the folder $Path on $Where could not be looked at"
-    if ($left.State -eq 'files') { $text = "left in $Path on ${Where}: $(@($left.Files) -join ', ') (the wizard deletes nothing)" }
-    if ($left.State -eq 'empty') { $text = "the folder $Path on $Where holds no file now (the wizard deletes nothing)" }
+    if ($left.State -eq 'files') { $text = "left in $Path on ${Where}: $(@($left.Files) -join ', ') ($note)" }
+    if ($left.State -eq 'empty') { $text = "the folder $Path on $Where holds no file now ($note)" }
     if ($left.State -eq 'none') { $text = "the folder $Path on $Where is gone" }
     Write-Line 'INFO' $text
 }
@@ -79,7 +104,7 @@ function Invoke-MoveVerify {
     Assert-MoveMacs -Ctx $Ctx -Fqdn $there -Before @($Ctx.Row.cards)
     # The WARN lines and the folder come before the ping: a lost network fails the step, and they still matter then.
     foreach ($line in @(Get-MoveVerifyWarnings -Row $Ctx.Row -Plan $Ctx.Plan -Way $Ctx.Way)) { Write-Line 'WARN' $line }
-    Write-MoveLeftFolder -Fqdn $from -Path "$($Ctx.Row.path)" -Where $fromText
+    Write-MoveLeftFolder -Fqdn $from -Path "$($Ctx.Row.path)" -Where $fromText -Copy:("$($Ctx.Plan.Method)" -eq 'copy')
     Assert-MoveGuestNow -Ctx $Ctx -Id $Id
     $ping = 'its network was not checked'
     if ($Ctx.Net -eq 'answered') { $ping = "it answers a ping at $($Ctx.Answer)" }
