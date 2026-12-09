@@ -43,6 +43,9 @@ Type the number and press Enter. Enter alone takes the number in [brackets]: tha
 | 7 Prepare the test VM | Takes the ISO out of the test VM and sets its boot order. See the chapter on the test VM. |
 | 8 Settings | Shows every setting, where its value comes from, and offers to have the questions asked again. |
 | 9 Exit | Ends the wizard. |
+| R Check the rights | Shows what the account you are signed in with may do, for every phase. It only reads. It is chosen by its letter. |
+
+**R, Check the rights.** Type the letter R to see one table of what your account may do: on this server, in Active Directory, on every node and on the cluster. Do it on the first day, before phase 1, and again whenever an account changes. Each right has one of three results: PASS (it was tested and is there), FAIL (it was tested and is not there), NOT KNOWN (it could not be tested: never read as a yes). Under the table, each row that is not a PASS says what to do. The exit code is 0 only when every right is a PASS. Three rights can be tested only later, and the table says so: reading Hyper-V on the nodes (after phase 1), full control of the cluster (when the cluster commands are on this server: phase 5 installs them), and the file path between the two sides (proved by "Prove the path" in phase 5).
 
 After each thing that ran, the wizard waits for Enter and shows the first page again. The exit code of the wizard is the exit code of the last thing that ran. The only exception: when Windows must restart, the wizard ends at once (exit code 10).
 

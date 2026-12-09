@@ -122,6 +122,8 @@ For the cluster:
       the link of phase 2 it must be allowed to change computer accounts in Active Directory
       (members of Domain Admins may). The account must not be in the group Protected Users and
       must not be marked "sensitive and cannot be delegated".
+- [ ] If that account may not change computer accounts: a domain administrator who can come to
+      the console for phase 2 (step 8), or who runs the commands that the wizard saves.
 - [ ] Windows Remote Management (TCP 5985) and file sharing (TCP 445) open from the server to the
       nodes.
 
@@ -218,6 +220,12 @@ Enter: you type 5 or 6. A phase that is done shows the time it was done.
 
 Done when: the lines above the first page show OK for the PowerShell modules and "Member of the
 domain" with the name of your domain. A FAIL there names what is missing: fix it and start again.
+
+**Check the rights on the first day.** Type **R** on the first page. The wizard shows one table of
+what your account may do for every phase: on the server, in Active Directory, on every node and on
+the cluster. It only reads. A row that is not PASS says what to do. NOT KNOWN means that the right
+could not be tested yet: some rights can be tested only after phase 1 or in phase 5, and the table
+says which.
 
 ### Step 5. Make the place for the VMs (only where the server has none)
 
@@ -332,17 +340,24 @@ trust as you trust this server.
 1. Choose **2** on the first page.
 2. Type the name of the cluster, or of one of its nodes.
 3. The wizard finds the cluster and checks every node (steps 2.1 and 2.2). It changes nothing yet.
-4. For each computer account it shows the change and asks "Make this change on <account> in
+4. Step 2.2a validates your account: it reads from Active Directory what your account may write
+   on each computer account. If it may not, the wizard asks for another account. A domain
+   administrator types the name and the password at the console. The password is not shown and
+   not saved, and only the changes of the next steps are made as that account.
+5. For each computer account it shows the change and asks "Make this change on <account> in
    Active Directory?" (step 2.3 for this server, step 2.4 for each node). Say yes to each.
-5. Step 2.5 refreshes the Kerberos tickets of this server. Step 2.6 reads every account back and
+6. Step 2.5 refreshes the Kerberos tickets of this server. Step 2.6 reads every account back and
    checks every node again.
 
 Done when: step 2.6 is OK. A change in Active Directory needs some minutes to reach every domain
 controller. If step 2.6 says that a node does not see the change yet, wait ten minutes and choose
 phase 2 again.
 
-If your account may not change computer accounts, the wizard saves the commands for a domain
-administrator. Hand them over, then choose phase 2 again.
+If no account at the console may change computer accounts, the wizard saves the commands for a
+domain administrator. Hand them over, then choose phase 2 again.
+
+If a step fails and the wizard asks "r = try this step again", type r to try it at once: the phase
+does not start again. After a refusal of Active Directory it asks for another account first.
 
 ### Step 9. Phase 3: scan both sides
 
@@ -551,7 +566,7 @@ work.
 |--------------|---------------|-------------|
 | FAIL lines at a check step (I.1, O.1, T.1), and the steps after it show as not done | Something stops the move. Nothing was changed. | Read the reasons, fix them, and choose the flow again. |
 | Step 1.4 (the Hyper-V role) or the cluster commands of phase 5 stay at "Collecting data", and Windows repeats "The plug-in for Hyper-V is taking more time to load than expected" for more than five minutes | The feature installer of Windows waits in this PowerShell window and will not end there. Nothing was installed. Seen on a real server, after the wizard had shown its windows for the ports and the ISO in the same PowerShell window; the wizard now clears what those windows leave behind, but another program in the same window can cause the same. | Press Ctrl+C: the wizard ends. Close the PowerShell window, open a new one as Administrator, start the wizard again and choose the phase again. Your answers are saved, no window is shown, and the phase goes on at that step. |
-| A step shows FAIL in the results table | The step did not reach its result. The table and the log say why. | Read the line under the step. Choose the phase again: it goes on with the steps that are not done. |
+| A step shows FAIL in the results table | The step did not reach its result. The table and the log say why. | Read the line under the step. Where the wizard asks "r = try this step again", type r to try it at once. Otherwise choose the phase again: it goes on with the steps that are not done. |
 | The copy failed before the VM was registered at the other side | The wizard removed its copies and started the VM again where it was. Nothing was moved. | Fix the cause (room, network) and move the VM again. |
 | The window closed during a copy | The VM is at its source, whole and shut down. | Start it there again. Delete the files copied until then from the folder the wizard named. |
 | The phase 5 page offers only "Finish what was left" | A VM is on a node without a cluster role, or an earlier run did not end. | Choose that entry: the wizard puts the VM back under the care of the cluster. |

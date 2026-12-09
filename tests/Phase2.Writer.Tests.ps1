@@ -49,7 +49,8 @@ Describe 'Phase 2: the account that writes' {
         @($global:HVWriters) | Should -Be @('', '', '', '')
         (Get-HVConsoleMatch '^  2\.2a +Validate the account +OK ').Count | Should -Be 1
         (Get-HVLineMatch '^OK checked: the changes are written as CORP\\hvadmin$').Count | Should -Be 1
-        @(Get-Content -LiteralPath $script:Record -Raw | ConvertFrom-Json | ForEach-Object { $_.by } | Select-Object -Unique) | Should -Be @('CORP\hvadmin')
+        $by = @(Get-Content -LiteralPath $script:Record -Raw | ConvertFrom-Json | ForEach-Object { $_.by } | Select-Object -Unique)
+        $by | Should -Be @('CORP\hvadmin')
     }
     It 'S-ADUSER-01: step 2.2a is not needed when nothing is to be written' {
         Invoke-HVLinkRun | Should -Be 0
@@ -60,8 +61,9 @@ Describe 'Phase 2: the account that writes' {
     It 'S-ADUSER-02: it may not write: another account is asked for, signed in, and every write is made as that account' {
         $global:HVWorld.NoWrite = @{ '' = '*' }
         Invoke-HVLinkRun -Answers 'y', 'CORP\adm.one' | Should -Be 0
-        (Get-HVLineMatch '^WARN Active Directory does not let the account CORP\\hvadmin change the delegation settings of HV-NODE-01, AZL-N1, AZL-N2, AZL-N3\.$').Count |
-            Should -Be 1
+        $warn = '^WARN Active Directory does not let the account CORP\\hvadmin change the delegation settings of ' +
+            'HV-NODE-01, AZL-N1, AZL-N2, AZL-N3\.$'
+        (Get-HVLineMatch $warn).Count | Should -Be 1
         @($global:HVSignIns) | Should -Be @('CORP\adm.one')
         (Get-HVLineMatch '^OK signed in to Active Directory as CORP\\adm\.one$').Count | Should -Be 1
         @($global:HVWriters) | Should -Be @('CORP\adm.one', 'CORP\adm.one', 'CORP\adm.one', 'CORP\adm.one')
@@ -71,7 +73,8 @@ Describe 'Phase 2: the account that writes' {
     It 'S-ADUSER-04: the step text and the record of the change name the other account; the read-back and the tickets are the wizard''s own' {
         $global:HVWorld.NoWrite = @{ '' = '*' }
         Invoke-HVLinkRun -Answers 'y', 'CORP\adm.one' | Should -Be 0
-        @($global:HVConsole | Where-Object { $_ -like '*Written on the domain controller dc01.corp.example, as CORP\adm.one, through ADSI*' }).Count | Should -Be 4
+        $as = '*Written on the domain controller dc01.corp.example, as CORP\adm.one, through ADSI*'
+        @($global:HVConsole | Where-Object { $_ -like $as }).Count | Should -Be 4
         @(Get-Content -LiteralPath $script:Record -Raw | ConvertFrom-Json | ForEach-Object { $_.by } | Select-Object -Unique) | Should -Be @('CORP\adm.one')
         Get-HVCallCount 'Invoke-TicketPurge' | Should -Be 1
         (Get-HVLineMatch '^OK Phase 2 is complete').Count | Should -Be 1
@@ -125,16 +128,18 @@ Describe 'Phase 2: the account that writes' {
         $global:HVWorld.NoWrite = @{ '' = @('AZL-N2') }
         Invoke-HVLinkRun -Answers 'y', '' | Should -Be 3
         @($global:HVWriters).Count | Should -Be 0
-        (Get-HVLineMatch '^FAIL Step 2\.2a Validate the account failed: Active Directory does not let the account CORP\\hvadmin change the delegation settings of AZL-N2: ').Count |
-            Should -Be 1
+        $fail = '^FAIL Step 2\.2a Validate the account failed: Active Directory does not let the account CORP\\hvadmin change ' +
+            'the delegation settings of AZL-N2: '
+        (Get-HVLineMatch $fail).Count | Should -Be 1
         @(Get-Content -LiteralPath $script:Commands | Where-Object { $_ -like 'Set-ADComputer -Identity*' }).Count | Should -Be 4
     }
     It 'S-ADUSER-06: the other account may not write either: the step fails, and it is named' {
         $global:HVWorld.NoWrite = @{ '' = '*'; 'CORP\adm.one' = @('AZL-N1') }
         Invoke-HVLinkRun -Answers 'y', 'CORP\adm.one' | Should -Be 3
         @($global:HVWriters).Count | Should -Be 0
-        (Get-HVLineMatch '^FAIL Step 2\.2a Validate the account failed: Active Directory does not let the account CORP\\adm\.one change the delegation settings of AZL-N1: ').Count |
-            Should -Be 1
+        $fail = '^FAIL Step 2\.2a Validate the account failed: Active Directory does not let the account CORP\\adm\.one change ' +
+            'the delegation settings of AZL-N1: '
+        (Get-HVLineMatch $fail).Count | Should -Be 1
     }
     It 'S-ADUSER-07: after a failed step 2.2a the answer r starts it again, and another account can be named then' {
         $global:HVWorld.NoWrite = @{ '' = '*' }
@@ -169,7 +174,8 @@ Describe 'Phase 2: the account that writes' {
         $global:HVWorld.NoWrite = @{ '' = 'unread' }
         $global:HVWorld.WriterAdmin = 'unknown'
         Invoke-HVLinkRun | Should -Be 0
-        (Get-HVLineMatch '^WARN What CORP\\hvadmin may write on HV-NODE-01, AZL-N1, AZL-N2, AZL-N3 could not be read from Active Directory: ').Count | Should -Be 1
+        $warn = '^WARN What CORP\\hvadmin may write on HV-NODE-01, AZL-N1, AZL-N2, AZL-N3 could not be read from Active Directory: '
+        (Get-HVLineMatch $warn).Count | Should -Be 1
         (Get-HVLineMatch '^WARN CORP\\hvadmin could not be read as a member of ').Count | Should -Be 1
         @($global:HVPrompts | Where-Object { $_ -ceq $script:NamePrompt }).Count | Should -Be 0
     }

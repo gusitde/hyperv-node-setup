@@ -417,6 +417,16 @@ with the release.
 
 ## What is new
 
+**After 2.2.0 (in the code, not in a release yet)**
+
+- Phase 2 validates the account before it writes (step 2.2a). If your account may not change the
+  computer accounts, a domain administrator types another account at the console, and only the
+  changes are made as that account. The password is not shown and not saved.
+- A failed step can be tried again in place: answer `r`. The phase does not start again. It is
+  offered for a step that only reads and for a step whose change can be repeated as it is.
+- The first page has the entry **R**, "Check the rights": one table of what your account may do
+  for every phase, to read on the first day. It only reads.
+
 **2.2.0: chapter 1**
 
 Chapter 1 of the work (prepare the loaner, scan the workloads, move the first workloads, write the
