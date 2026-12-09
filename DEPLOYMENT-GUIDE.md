@@ -36,8 +36,9 @@ PowerEdge server with Windows Server 2022 and a two-node Azure Local cluster (24
 - Run there: the RAID drive (step 5), phase 1 with the test VM built all the way to Windows with
   an address from DHCP (steps 6 and 7), phases 2, 3 and 4 (steps 8 to 10), the path proof (step 11),
   and VMs moved from the cluster to the server and back (steps 12 and 14).
-- Not run on real servers yet: a fixed address for the test VM, a test VM with Linux, a server with
-  Windows Server 2025, and a run from a settings file without a person.
+- Not run on real servers yet: the install of the Hyper-V role with its restart (step 1.4: the lab
+  server had the role already), a fixed address for the test VM, a test VM with Linux, a server
+  with Windows Server 2025, and a run from a settings file without a person.
 
 ## How the wizard works with you
 
