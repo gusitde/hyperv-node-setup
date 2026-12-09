@@ -7,12 +7,15 @@ function Add-ReportProcessorSteps {
     $detail = 'A running VM cannot move between Intel and AMD: these move shut down.'
     Add-ReportFlagCheck @flag -Flag 'vendor' -Title "{0} VM(s) run on processors of another maker than this host's" -Detail $detail
     $detail = "This host: $($Data.host.cpuModel). Hyper-V checks at the move whether the VM can run on these processors" +
-        ' (Compare-VM shows it beforehand). If it refuses: turn processor compatibility on with the VM shut down once, or move the VM shut down.'
+        ' (Compare-VM shows it beforehand). If it refuses: turn processor compatibility on with the VM shut down once, or move the VM shut down.' +
+        ' Helper: entry 12.1 of the wizard turns it on. Risk of the fix: the setting cannot change while the VM runs, so a running VM is shut' +
+        ' down and started again (minutes without its guest); afterwards the guest sees fewer processor features.'
     $title = '{0} VM(s) have processor compatibility off, and this host has another processor model'
     Add-ReportFlagCheck @flag -Flag 'compat' -Title $title -Detail $detail
     $detail = 'Their compatibility mode is CommonClusterFeatureSet: they use the processor features that all nodes of the cluster share,' +
         ' which can be more than this host has. Hyper-V checks at the move. If it refuses: set MinimumFeatureSet with the VM shut down once' +
-        ' (Set-VMProcessor -CompatibilityForMigrationMode MinimumFeatureSet), or move the VM shut down.'
+        ' (Set-VMProcessor -CompatibilityForMigrationMode MinimumFeatureSet), or move the VM shut down.' +
+        ' Helper: entry 12.2 of the wizard sets it. Risk of the fix: as for 12.1, a running VM is shut down and started again.'
     $title = "{0} VM(s) have processor compatibility in the cluster's own mode, and this host has another processor model"
     Add-ReportFlagCheck @flag -Flag 'compatmode' -Title $title -Detail $detail
 }
@@ -39,9 +42,12 @@ function Add-ReportVMSteps {
     $detail = "The VM's key protector must be usable on this host before the move, or the VM does not start here." +
         " On Azure Local a VM with Trusted launch keeps its key in the cluster's own key vault: plan that move with the cluster's owner."
     Add-ReportFlagCheck @flag -Flag 'tpm' -Area 'Security' -Title '{0} VM(s) have a virtual TPM' -Detail $detail
-    $detail = 'An attached ISO stops the move (0xC03A0014) unless this host reaches the same path: eject it first.'
+    $detail = 'An attached ISO stops the move (0xC03A0014) unless this host reaches the same path: eject it first.' +
+        ' Helper: entry 12.3 of the wizard takes it out. Risk of the fix: no restart; the guest loses the disc at once.'
     Add-ReportFlagCheck @flag -Flag 'iso' -Area 'Disk' -Title '{0} VM(s) have an ISO attached' -Detail $detail
-    $detail = 'Checkpoints move too and make the move longer: delete or apply them first. Their data is counted in the sizes of this report.'
+    $detail = 'Checkpoints move too and make the move longer: delete or apply them first. Their data is counted in the sizes of this report.' +
+        ' Helper: entry 12.4 of the wizard deletes the checkpoints that a person made. Risk of the fix: it cannot be taken back; the merge' +
+        ' needs free room on the volume and loads the storage; no restart.'
     Add-ReportFlagCheck @flag -Flag 'checkpoint' -Area 'Disk' -Title '{0} VM(s) have checkpoints' -Detail $detail
     $detail = 'Replication is set up again after the move.'
     Add-ReportFlagCheck @flag -Flag 'replica' -Area 'Platform' -Title '{0} VM(s) take part in Hyper-V Replica' -Detail $detail
