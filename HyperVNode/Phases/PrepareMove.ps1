@@ -9,13 +9,25 @@ function Remove-PrepareMoveIso {
     foreach ($d in @($Ctx.Dvds)) {
         Set-VMDvdDrive -VMName $Ctx.Cfg.VMName -ControllerNumber $d.ControllerNumber -ControllerLocation $d.ControllerLocation -Path $null
     }
-    Write-Line 'OK' 'M.1 done: the DVD drive is empty'
+    Write-Line 'OK' 'M.1 done: the ISO was taken out'
 }
 
+# The ISOs still in a DVD drive of the test VM, by path.
+function Get-PrepareMoveIsoLeft {
+    param($Cfg)
+    return @(Get-VMDvdDrive -VMName $Cfg.VMName | Where-Object { $_.Path } | ForEach-Object { "$($_.Path)" })
+}
+
+# The DVD drives are read back until they are empty, for at most the seconds of the setting
+# SettleSeconds: on a running VM Set-VMDvdDrive returns before Hyper-V has let go of the media
+# (seen on a real server: the path is still shown right after the command and is gone seconds later).
 function Test-PrepareMoveIso {
     param($Ctx)
-    $left = @(Get-VMDvdDrive -VMName $Ctx.Cfg.VMName | Where-Object { $_.Path } | ForEach-Object { "$($_.Path)" })
-    return (New-StepCheck -Ok ($left.Count -eq 0) -Good "the DVD drive of $($Ctx.Cfg.VMName) is empty" -Bad "still attached: $($left -join '; ')")
+    $cfg = $Ctx.Cfg
+    $wait = @{ Read = { Get-PrepareMoveIsoLeft -Cfg $cfg }; Done = { param($l) $l.Count -eq 0 }
+        Seconds = [int]$cfg.SettleSeconds; PollSeconds = [int]$cfg.PollSeconds }
+    $left = @(Wait-ForValue @wait)
+    return (New-StepCheck -Ok ($left.Count -eq 0) -Good "the DVD drive of $($cfg.VMName) is empty" -Bad "still attached: $($left -join '; ')")
 }
 
 # Step M.2: the disk of the VM becomes its first boot device.

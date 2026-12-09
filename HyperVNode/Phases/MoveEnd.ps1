@@ -43,7 +43,8 @@ function Get-MoveOpenBlocker {
 # The answer is kept in the run, a yes with its time.
 function Set-MoveRunLive {
     param($Run, [object[]]$Rows)
-    $Run.Live = Confirm-LiveMoves -Rows $Rows
+    if (-not $Run.Method -and $Run.Record -and $Run.Record.Proof) { $Run.Method = "$($Run.Record.Proof.method)" }
+    $Run.Live = Confirm-LiveMoves -Rows $Rows -Copy:($Run.Method -eq 'copy')
     if ($Run.Live -eq 'yes') { $Run.LiveAt = Get-TimeStamp }
 }
 
@@ -65,11 +66,21 @@ function Add-MoveResult {
     if ($Kind -eq 'left') { $Run.Ended = "$Name was left without the cluster's care" }
 }
 
-# The end table: every marked VM with its result, its time and where it is now.
+# The longest result that still stands in a table: a longer one (a failure with its reason) is
+# broken in the middle of the columns by the window (seen on a real server).
+$script:MoveEndTextMax = 60
+
+# The end of a run: every marked VM with its result, its time and where it is now. A table while
+# every result is short; else one line for each VM.
 function Write-MoveEndTable {
     param($Run)
     Write-Section 'THE VMS OF THIS RUN'
-    Write-Table (@($Run.Results) | ForEach-Object { [pscustomobject]@{ VM = $_.VM; Result = $_.Result; Time = $_.Time; 'Now on' = $_.'Now on' } })
+    $rows = @($Run.Results | Where-Object { $_ })
+    if (@($rows | Where-Object { "$($_.Result)".Length -gt $script:MoveEndTextMax }).Count -eq 0) {
+        Write-Table ($rows | ForEach-Object { [pscustomobject]@{ VM = $_.VM; Result = $_.Result; Time = $_.Time; 'Now on' = $_.'Now on' } })
+        return
+    }
+    foreach ($r in $rows) { Write-Line 'INFO' "$($r.VM) (now on $($r.'Now on'), time $($r.Time)): $($r.Result)" }
 }
 
 # The exit code of a flow over its VMs: 3 when a step failed for any VM; else 1 when a VM was not

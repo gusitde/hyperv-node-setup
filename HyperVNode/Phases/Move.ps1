@@ -1,5 +1,6 @@
 # Phase 5: move VMs between the old cluster and this server, in both directions, while they run
-# (shared-nothing live migration with their disks); a VM that is off is moved as it is. The page
+# (shared-nothing live migration with their disks) where Hyper-V moves them directly, and shut down
+# and by copy where it does not (Move/CopyPlan.ps1); a VM that is off is moved as it is. The page
 # reads first and warns; then the operator chooses one flow: prove the path with the test VM, move
 # VMs from the cluster to this server, move VMs from this server to the cluster, or finish what an
 # earlier run left half done. Each VM is checked, explained and asked on its own. The cluster
@@ -16,13 +17,38 @@ function Set-MoveRunLink {
     param($Run, $Link)
     $Run.Link = $Link
     $Run.Cluster = "$($Link.Cluster.Name)"
-    $Run.ClusterAddress = $Run.Cluster
-    if (Test-ComputerFqdn "$($Link.Cluster.Fqdn)") { $Run.ClusterAddress = "$($Link.Cluster.Fqdn)" }
     $Run.HostFqdn = "$($Link.HostFqdn)"
     $nodes = Get-UsableNodes -Cfg $Run.Cfg -Link $Link
     $Run.Nodes = @($nodes.Usable)
     $Run.Others = @($nodes.Others)
     foreach ($other in $Run.Others) { Write-Line 'INFO' "$($other.Name) is not used by phase 5: $($other.Why)." }
+    $Run.ClusterAddress = Get-MoveClusterAddress -Link $Link -Nodes $Run.Nodes
+}
+
+# True when the management of the cluster answers under $Address (Get-Cluster). False when it does
+# not, or when the cluster commands are not on this server.
+function Test-MoveClusterAnswers {
+    param([string]$Address)
+    try { $null = Get-Cluster -Name $Address -ErrorAction Stop; return $true } catch { return $false }
+}
+
+# The name the cluster commands of phase 5 are sent to: the cluster's full name when its management
+# answers there, else the full name of the first usable node that answers (the cluster commands take
+# a node's name as well). Seen on a real Azure Local cluster: under its own network name the cluster
+# answered "the name used to access the cluster is not currently available; try a cluster node name".
+# The nodes are those of the link, each confirmed under its own account.
+function Get-MoveClusterAddress {
+    param($Link, [object[]]$Nodes)
+    $name = "$($Link.Cluster.Name)"
+    if (Test-ComputerFqdn "$($Link.Cluster.Fqdn)") { $name = "$($Link.Cluster.Fqdn)" }
+    if (Test-MoveClusterAnswers -Address $name) { return $name }
+    foreach ($node in @($Nodes)) {
+        $fqdn = "$($node.Fqdn)"
+        if (-not (Test-ComputerFqdn $fqdn) -or -not (Test-MoveClusterAnswers -Address $fqdn)) { continue }
+        Write-Line 'INFO' "The cluster's management does not answer under $name; its commands go to its node $fqdn."
+        return $fqdn
+    }
+    return $name
 }
 
 # The gates of phase 5, each a FAIL line: this server is a cluster node, the folder of the wizard is
@@ -104,6 +130,10 @@ function Write-MoveCannotAsk {
 
 # Flow C: installs the cluster commands when this server lacks them (one asked step). Returns $null to
 # go on, or the exit code: 2 after a no, 3 when the step failed, 0 in a session that cannot ask.
+# After the install the name for the cluster commands is picked again: the gates picked it while no
+# cluster command was here, so no name could answer and the cluster's own name was kept. Seen on the
+# first run of phase 5 against a real Azure Local cluster: every command of that run then failed with
+# "the name used to access the cluster is not currently available", until phase 5 was chosen again.
 function Invoke-ClusterToolsFlow {
     param($Run)
     if (Test-ClusterTools) { return $null }
@@ -112,6 +142,7 @@ function Invoke-ClusterToolsFlow {
     $ctx = @{ Exit = $null; Restart = $false }
     $flow = Invoke-FlowSteps -Title 'Cluster commands for this server' -Steps @(New-ClusterToolsStep) -Ctx $ctx
     if ($flow.Exit -ne 0) { return $flow.Exit }
+    if ($Run.Link) { $Run.ClusterAddress = Get-MoveClusterAddress -Link $Run.Link -Nodes $Run.Nodes }
     return $null
 }
 
@@ -161,7 +192,8 @@ function Invoke-MovePhaseFlow {
 function Invoke-PhaseMove {
     param($Cfg)
     Write-Title 'Phase 5 - Move VMs'
-    Write-Explain 'Moves VMs between the cluster and this server while they run, with their disks.',
+    Write-Explain 'Moves VMs between the cluster and this server, with their disks: while they run where Windows moves them directly,',
+        'shut down and by copy where it does not (Windows Server and Azure Local are two editions). Hyper-V itself is asked which.',
         'Each VM is checked, explained and asked on its own.'
     Write-MoveLiveWarning
     $run = New-MoveRun -Cfg $Cfg

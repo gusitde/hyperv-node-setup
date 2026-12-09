@@ -13,6 +13,7 @@ function Test-ClusterTools {
 # only. Throws when Windows does not install it. Returns $true when Windows asks for a restart,
 # which this feature is not expected to do.
 function Install-ClusterTools {
+    Reset-WindowContext
     $result = Install-WindowsFeature -Name RSAT-Clustering-PowerShell -ErrorAction Stop
     if (-not $result.Success) { throw 'Install-WindowsFeature RSAT-Clustering-PowerShell did not succeed.' }
     return ("$($result.RestartNeeded)" -ne 'No')
@@ -27,26 +28,35 @@ function Get-ClusterObjectName {
     return "$Thing"
 }
 
-# True when an error says that the thing asked for is not there (its category is ObjectNotFound).
-# What else a command answers for an unknown id is not proven: the lab run shows it.
-function Test-MoveNotFound {
-    param($Problem)
-    return ($Problem -is [System.Management.Automation.ErrorRecord] -and "$($Problem.CategoryInfo.Category)" -eq 'ObjectNotFound')
+# The cluster resource of a VM: the resource of type Virtual Machine whose VmID is the VM's id, or
+# $null when the cluster has none (then it has no role for the VM). The cluster's own list is read
+# and compared. Asking by the id (Get-ClusterGroup -VMId) is not used for it: for a VM without a
+# role, and for an id of no VM at all, that command throws an error of the kind InvalidArgument
+# with a text in the language of Windows, which cannot be told from a real fault (seen on a real
+# cluster: it made a role that was removed look like a failed step). An error of the read goes to
+# the caller: a role that could not be read is never taken as "no role".
+function Get-ClusterVMResource {
+    param([string]$Cluster, [string]$Id)
+    $want = "$([guid]$Id)"
+    $all = @(Get-ClusterResource -Cluster $Cluster -ErrorAction Stop | Where-Object { (Get-ClusterObjectName $_.ResourceType) -eq 'Virtual Machine' })
+    foreach ($res in $all) {
+        $has = "$((Get-ClusterParameter -InputObject $res -Name VmID -ErrorAction Stop).Value)"
+        if ($has -ieq $want) { return $res }
+    }
+    return $null
 }
 
-# The cluster role (group) of a VM, found by the VM's id. Returns $null when the cluster has no role
-# for it (also when the read says ObjectNotFound), else @{ Name; State; Owner; Priority; Preferred;
+# The cluster role (group) of a VM, found by the VM's id (Get-ClusterVMResource). Returns $null when
+# the cluster has no role for it, else @{ Name; State; Owner; Priority; Preferred;
 # Types; AntiAffinity; FailoverThreshold; FailoverPeriod; AutoFailback }: Owner is the node the role
 # is on, Types the resource types in the role (a role that holds more than the VM and its
-# configuration is not removed by this wizard). Any other error goes to the caller: a role that
+# configuration is not removed by this wizard). An error goes to the caller: a role that
 # could not be read is never taken as "no role".
 function Get-ClusterVMGroup {
     param([string]$Cluster, [string]$Id)
-    try { $group = @(Get-ClusterGroup -Cluster $Cluster -VMId ([guid]$Id) -ErrorAction Stop) | Select-Object -First 1 }
-    catch {
-        if (Test-MoveNotFound $_) { return $null }
-        throw
-    }
+    $mine = Get-ClusterVMResource -Cluster $Cluster -Id $Id
+    if (-not $mine) { return $null }
+    $group = $mine.OwnerGroup
     if (-not $group) { return $null }
     $name = "$($group.Name)"
     $inRole = @(Get-ClusterResource -Cluster $Cluster -ErrorAction Stop | Where-Object { (Get-ClusterObjectName $_.OwnerGroup) -eq $name })

@@ -135,7 +135,7 @@ function Close-MoveOutDeclined {
 function Close-MoveOutOnNode {
     param($Run, $Ctx, $Out, [string]$Node)
     $role = Read-MoveRoleOnNode -Run $Run -Ctx $Ctx -Node $Node
-    $kind = 'moved'; $text = 'moved'
+    $kind = 'moved'; $text = Get-MoveDoneWord -Ctx $Ctx
     if ($Out.Kind -eq 'failed') { $kind = 'failed'; $text = $Out.Text }
     $result = 'role made'; $note = ''
     if ($role.State -ne 'role') {

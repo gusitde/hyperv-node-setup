@@ -12,8 +12,12 @@ function Get-HyperVRoleState {
     return 'Running'
 }
 
+# Installs the Hyper-V role, or only its PowerShell module when the role is there without it.
+# Returns $true when Windows asks for a restart. A window of the wizard that was shown before in
+# this PowerShell window would keep Install-WindowsFeature from ever ending (Reset-WindowContext).
 function Install-HyperVRole {
     param([string]$State)
+    Reset-WindowContext
     if ($State -eq 'NoModule') {
         $null = Install-WindowsFeature -Name Hyper-V-PowerShell
         return $false

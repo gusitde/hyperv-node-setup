@@ -93,22 +93,24 @@ function Read-TypedYes {
 }
 
 # A numbered list. Returns the index of the chosen option (from 0), or -1 when no usable answer
-# came. Enter takes the default, shown in [ ].
+# came. Enter takes the default, shown in [ ]. The numbers start at $From (the first page starts at
+# 0, so that phase 1 is number 1).
 function Read-Choice {
-    param([string]$Question, [string[]]$Options, [int]$Default = -1)
+    param([string]$Question, [string[]]$Options, [int]$Default = -1, [int]$From = 1)
     Clear-PendingInput
     Write-Host ''
     Write-Host ('  ' + (ConvertTo-ShownText $Question)) -ForegroundColor White
     Write-Host ''
-    for ($i = 0; $i -lt $Options.Count; $i++) { Write-Host ('    {0,2}) {1}' -f ($i + 1), (ConvertTo-ShownText "$($Options[$i])")) }
+    for ($i = 0; $i -lt $Options.Count; $i++) { Write-Host ('    {0,2}) {1}' -f ($i + $From), (ConvertTo-ShownText "$($Options[$i])")) }
     Write-Host ''
     $hint = ''
-    if ($Default -ge 0) { $hint = " [$($Default + 1)]" }
+    $last = $Options.Count - 1 + $From
+    if ($Default -ge 0) { $hint = " [$($Default + $From)]" }
     for ($try = 1; $try -le 3; $try++) {
         $answer = "$(Read-Answer "    choice #$hint")".Trim()
         if ($answer -eq '' -and $Default -ge 0) { return $Default }
-        if ($answer -match '^\d+$' -and [int]$answer -ge 1 -and [int]$answer -le $Options.Count) { return ([int]$answer - 1) }
-        Write-Line 'WARN' "Choose 1 to $($Options.Count)."
+        if ($answer -match '^\d+$' -and [int]$answer -ge $From -and [int]$answer -le $last) { return ([int]$answer - $From) }
+        Write-Line 'WARN' "Choose $From to $last."
     }
     return -1
 }

@@ -92,6 +92,13 @@ function ConvertTo-MoveMac {
     return ("$Mac" -replace '[-:]', '').ToUpperInvariant()
 }
 
+# True for a card that has no MAC address yet: a dynamic one of a VM that was never turned on
+# (Hyper-V shows twelve zeros for it).
+function Test-MoveNoMac {
+    param([string]$Mac)
+    return ((ConvertTo-MoveMac $Mac) -match '\A0*\z')
+}
+
 # True when a text is a computer name that the record may hold: a short name or a full name.
 function Test-MoveComputer {
     param([string]$Name)

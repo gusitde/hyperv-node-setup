@@ -38,3 +38,19 @@ function Get-ObjProp {
     }
     return $null
 }
+
+# The number of an enumerated property $Name of a CIM instance (HealthStatus, Usage, JobState ...).
+# With Windows' Storage module loaded, its type data shows such properties of MSFT_* classes by name
+# ('Healthy', 'Auto-Select', 'Completed'; seen on a real server); the number is then read from the
+# instance itself. $Names maps a name to its number for an object that holds only the name.
+# Returns $null when neither gives a number.
+function Get-CimNumber {
+    param($Object, [string]$Name, [hashtable]$Names = @{})
+    $value = $null
+    try { $value = $Object.CimInstanceProperties[$Name].Value } catch { $value = $null }
+    if ($null -eq $value) { $value = $Object.$Name }
+    $text = "$value"
+    if ($text -match '^\d+$') { return [int]$text }
+    if ($Names.ContainsKey($text)) { return [int]$Names[$text] }
+    return $null
+}

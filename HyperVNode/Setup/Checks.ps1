@@ -67,7 +67,7 @@ function Test-SetupVM {
     return (New-StepCheck -Ok $ok -Good "$($cfg.VMName) is there: $facts" -Bad "$($cfg.VMName) is there, but not as planned: $facts")
 }
 
-# Step 1.9 reads the readiness list. A FAIL in it does not fail the step: right after the setup the
+# Step 1.10 reads the readiness list. A FAIL in it does not fail the step: right after the setup the
 # ISO is still in the VM, and the cluster is linked in phase 2.
 function Test-SetupReady {
     param($State)

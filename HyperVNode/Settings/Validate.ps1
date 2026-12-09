@@ -33,6 +33,9 @@ function Test-SettingValue {
         'choice' { return (Test-ChoiceSetting -Spec $Spec -Value $Value -Text $text) }
         'iso' { return (Test-IsoSetting -Spec $Spec -Text $text) }
         'bool' { return (Test-BoolSetting -Spec $Spec -Value $Value -Text $text) }
+        'computer' { return (Test-ComputerSetting -Spec $Spec -Text $text) }
+        'address' { return (Test-AddressSetting -Spec $Spec -Text $text) }
+        'iplist' { return (Test-IpListSetting -Spec $Spec -Value $Value) }
     }
     return (Get-SettingRefusal -Spec $Spec -Why "unknown type $($Spec.Type)")
 }

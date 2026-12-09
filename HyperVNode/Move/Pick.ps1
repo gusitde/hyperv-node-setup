@@ -24,7 +24,9 @@ function ConvertTo-MoveTableRow {
 }
 
 # The two lists of a flow: the VMs that can move (they can be marked), and the VMs that cannot move
-# as they are, each with its reasons. $Cannot holds @{ Row; Why } each.
+# as they are, each with its reasons. $Cannot holds @{ Row; Why } each. A reason is a whole
+# sentence, often longer than the window is wide: each VM that cannot move is a line of its own, not
+# a row of a table (a table breaks a long text in the middle of its columns: seen on a real server).
 function Write-MoveLists {
     param([object[]]$Can, [object[]]$Cannot)
     Write-Section 'VMS THAT CAN MOVE'
@@ -33,7 +35,7 @@ function Write-MoveLists {
     $stopped = @($Cannot | Where-Object { $_ })
     if ($stopped.Count -eq 0) { return }
     Write-Section 'CANNOT MOVE AS THEY ARE'
-    Write-Table ($stopped | ForEach-Object { [pscustomobject]@{ VM = $_.Row.name; On = $_.Row.computer; Why = (@($_.Why) -join '; ') } })
+    foreach ($s in $stopped) { Write-Line 'INFO' "$($s.Row.name) on $($s.Row.computer): $(@($s.Why) -join '; ')" }
 }
 
 # Writes one page of the list to mark: its lines with their keys, and, when the list has more pages
@@ -119,12 +121,21 @@ function Select-MoveVMs {
 $script:MoveLiveWords = @('Microsoft does not support live migration between Windows Server and Azure Local, in either direction.',
     'Onto Azure Local it supports the move of a VM that is shut down; away from Azure Local it names no supported way at all.')
 
+# What is said under the question for a pair of servers that moves VMs by copy.
+$script:MoveCopyWords = @('Windows does not move a VM directly between this server and this cluster (two editions of Windows): a VM is moved by copy.',
+    'A VM that runs is shut down by its own shut-down, copied, and started again at the other side: it is away for as long as the copy takes.',
+    'A no leaves every running VM of this run where it is; a VM that is off is moved as it is.')
+
 # The live question, asked once per run: whether running VMs are moved although Microsoft does not
 # support it. Returns 'yes', 'no', or '' when no row is Running (nothing is asked then: a VM that is
 # off is moved as it is).
 function Confirm-LiveMoves {
-    param([object[]]$Rows)
+    param([object[]]$Rows, [switch]$Copy)
     if (@($Rows | Where-Object { $_ -and "$($_.state)" -eq 'Running' }).Count -eq 0) { return '' }
+    if ($Copy) {
+        if (Read-YesNo -Question 'Shut running VMs down for their move?' -Why $script:MoveCopyWords) { return 'yes' }
+        return 'no'
+    }
     $why = @($script:MoveLiveWords) + @('A no leaves every running VM of this run where it is; a VM that is off is moved as it is.')
     if (Read-YesNo -Question 'Move running VMs although Microsoft does not support it?' -Why $why) { return 'yes' }
     return 'no'

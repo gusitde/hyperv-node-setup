@@ -15,6 +15,7 @@ The wizard writes its files in the folder of `Setup-HyperVNode.ps1`. Only the lo
 | `HyperV-Node.scan.json` | Phase 3, step 3.5 | Everything the scan found. Phase 4 reads it. |
 | `HyperV-Node.vms.csv` | Phase 3, step 3.5 | The VM list of both sides, for Excel. |
 | `HyperV-Node.report.html` | Phase 4, step 4.4 | The sizing report. One page, no internet needed. |
+| `HyperV-Node.migration.html` | Phase 6, step 6.3 | The migration report: what phase 5 moved, and where each of those VMs is on this server now. One page, no internet needed. |
 | `HyperV-Node_<time>.log` | Every run | The log of the run, from the start to the end. It is written next to the script, or to the TEMP folder when that is not writable. A second run in the same second gets `-2` after the time (`-3` and so on). The last line is "Exit code n: ...", with the words for the code. A run that was cut (Ctrl+C, a closed window) has no such line. The wizard never removes a log. |
 
 Other files:

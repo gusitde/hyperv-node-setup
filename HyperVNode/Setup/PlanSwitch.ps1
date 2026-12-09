@@ -49,7 +49,11 @@ function Write-SetupPlanAfterRole {
         'absent' { Write-SetupPlanSwitchNew -Cfg $Cfg -State $State }
         default { $State.Todo += 1; $State.Missing += 'SwitchName'; Write-Line 'ASK' '1.6 Switch: its name (must equal the destination) and its port(s)' }
     }
-    if ($State.VmExists) { Write-Line 'OK' "1.7 and 1.8 VM: $($Cfg.VMName) exists and is kept as it is" }
+    if ($State.VmExists -and @($State.VmOutside).Count -gt 0) {
+        $State.Todo += 1
+        Write-Line 'TODO' "1.8 VM: $($Cfg.VMName) exists; its files move to the data volume, into $(Get-NodeVMHome -Cfg $Cfg)"
+    }
+    elseif ($State.VmExists) { Write-Line 'OK' "1.7 and 1.8 VM: $($Cfg.VMName) exists and is kept as it is" }
     else {
         $State.Todo += 1
         $vmIn = Test-VMInputs $Cfg

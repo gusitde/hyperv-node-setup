@@ -157,7 +157,7 @@ Describe 'Phase 5 alone, on a finished host with a cluster (the stand-in world o
         $global:HVAnswers.Count | Should -Be 0
     }
     It 'through the first page: choice 5 shows the page of phase 5, "Back" returns to the first page, which shows the result; Exit ends with 2' {
-        Set-HVAnswers @('5', '4', '', '9')
+        Set-HVAnswers @('5', '4', '', '10')
         $code = Get-HVExit (Invoke-HyperVNode -Bound $script:Bound)
         $code | Should -Be 2
         $global:HVAnswers.Count | Should -Be 0
@@ -169,7 +169,7 @@ Describe 'Phase 5 alone, on a finished host with a cluster (the stand-in world o
     }
     It 'Enter on the first page never starts phase 5: with the phases 1 to 4 noted as done, Enter offers 4' {
         foreach ($n in 1, 2, 3, 4) { Save-PhaseResult -Phase $n -Code 0 }
-        Set-HVAnswers @('9')
+        Set-HVAnswers @('10')
         $null = Invoke-HyperVNode -Bound $script:Bound
         @($global:HVPrompts)[0] | Should -Be '    choice # [4]'
         (Get-HVConsoleMatch '^-- Phase 5 - Move VMs ').Count | Should -Be 0

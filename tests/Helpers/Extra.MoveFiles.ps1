@@ -186,7 +186,10 @@ function global:Install-HVMocksMoveFiles {
     $unc = { "$LiteralPath$Path" -match '^\\\\[^\\]+\\[A-Za-z]\$' }
     Mock Test-Path { Test-HVMoveFolderExists -Target (Get-HVMovePathTarget -Path "$LiteralPath$Path") } -ParameterFilter $unc
     Mock Get-ChildItem { Get-HVMoveChildren -Path "$LiteralPath$Path" } -ParameterFilter $unc
-    $local = { $global:HVWorld.ContainsKey('HostFolders') -and "$LiteralPath$Path" -match '^[A-Za-z]:\\' -and "$LiteralPath$Path" -notmatch '\.vhdx$' }
+    # The folder of the test itself holds real files (the record, the answers, the pages): on Windows it has a drive letter too, and
+    # it is never answered from the world.
+    $local = { $global:HVWorld.ContainsKey('HostFolders') -and "$LiteralPath$Path" -match '^[A-Za-z]:\\' -and "$LiteralPath$Path" -notmatch '\.vhdx$' -and
+        -not ("$global:HVTempFolder" -and "$LiteralPath$Path".StartsWith("$global:HVTempFolder", [System.StringComparison]::OrdinalIgnoreCase)) }
     Mock Test-Path { Test-HVMoveFolderExists -Target (Get-HVMovePathTarget -Path "$LiteralPath$Path") } -ParameterFilter $local
     Mock Get-ChildItem { Get-HVMoveChildren -Path "$LiteralPath$Path" } -ParameterFilter $local
 }

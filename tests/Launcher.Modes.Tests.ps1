@@ -30,7 +30,7 @@ Describe 'The launcher: one mode at a time' {
     }
     It 'no -Phase: the first page comes (a numbered list), and Exit ends the run with exit 0' {
         Set-HVCanAsk $true
-        Set-HVAnswers @('9')
+        Set-HVAnswers @('10')
         @(Invoke-HyperVNode -Bound @{})[-1] | Should -Be 0
         (Get-HVConsoleMatch 'Exit').Count | Should -BeGreaterThan 0
         (Get-HVConsoleMatch '^     5\) Phase 5 - Move VMs +not run yet$').Count | Should -Be 1

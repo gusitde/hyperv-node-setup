@@ -217,6 +217,12 @@ before you start". On a server of another maker the wizard warns and works the s
 steps of the guide then mean that maker's remote console. The cluster can also be another Windows
 failover cluster, but everything here is described and tested for Azure Local.
 
+For the work in its order, one step at a time, as it was run on real servers, read the
+[deployment guide](DEPLOYMENT-GUIDE.md): what you do at each step, what the wizard does, and how you
+know the step is done. Its chapter 1 (prepare the loaner, scan the workloads, move the first
+workloads) is what the wizard does today; chapters 2 and 3 (the new cluster, more nodes, the
+clean-up) are coming.
+
 1. Download `HyperV-Node-Setup-2.1.1.zip` from the
    [releases page](https://github.com/gusitde/hyperv-node-setup/releases). Each release holds
    `HyperV-Node-Setup-<version>.zip`, with its SHA-256 in the release notes. A version that has not
@@ -253,15 +259,17 @@ folder.
 
   What would you like to do?
 
+     0) Storage - make a RAID drive for the VMs (before phase 1, only where it is needed)
      1) Phase 1 - Set up this node         not run yet
      2) Phase 2 - Link with the cluster    not run yet
      3) Phase 3 - Scan both sides          not run yet
      4) Phase 4 - Create the report        not run yet
      5) Phase 5 - Move VMs                 not run yet
-     6) Check the test VM: is it ready to move?
-     7) Prepare the test VM for a move (the ISO leaves it)
-     8) Settings: show them, or have the questions asked again
-     9) Exit
+     6) Phase 6 - Migration report         not run yet
+     7) Check the test VM: is it ready to move?
+     8) Prepare the test VM for a move (the ISO leaves it)
+     9) Settings: show them, or have the questions asked again
+    10) Exit
 
     choice # [1]:
 ```

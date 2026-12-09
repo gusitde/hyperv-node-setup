@@ -22,7 +22,7 @@ Describe 'Check the test VM' {
         (Get-HVLineMatch '^FAIL Hyper-V is not running on this host: phase 1 first').Count | Should -Be 1
     }
     It 'the first-page entry "Check" ends with the list and goes back to the page' {
-        Set-HVAnswers @('6', '', '9')
+        Set-HVAnswers @('7', '', '10')
         Get-HVExit (Invoke-HyperVNode -Bound @{ MigrationNetwork = '10.10.50.0/24' }) | Should -Be 0
         (Get-HVConsoleMatch '==== READY TO MOVE\? ').Count | Should -Be 1
         @(Get-HVChangeCalls).Count | Should -Be 0
@@ -97,7 +97,7 @@ Describe 'Prepare the test VM for a move' {
     }
     It 'the first-page entry "Prepare" runs the three steps and goes back to the page' {
         Set-HVDefaultAnswer ''
-        Set-HVAnswers @('7', 'y', 'y', '', '9')
+        Set-HVAnswers @('8', 'y', 'y', '', '10')
         Get-HVExit (Invoke-HyperVNode -Bound @{ MigrationNetwork = '10.10.50.0/24' }) | Should -Be 0
         @(Get-HVChangeCalls) -join ',' | Should -Be 'Set-VMDvdDrive,Set-VMFirmware'
     }

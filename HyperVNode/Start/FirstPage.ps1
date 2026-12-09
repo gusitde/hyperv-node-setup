@@ -1,11 +1,12 @@
 # The first page: the phases with the result of their last run, and what else the wizard does.
 # The operator chooses by number. Nothing is chosen with switches.
 
-# The entries of the list, in order: the five phases, the two things for the test VM, the settings
-# and the way out. Each has its Text and either the Phase it runs or the Action it stands for.
+# The entries of the list, in the order of the work: the storage (number 0: it comes before phase 1,
+# where a server has no place for the VMs yet), the six phases (phase 1 is number 1), the two things
+# for the test VM, the settings and the way out. Each has its Text and either the Phase it runs or the Action it stands for.
 function Get-FirstPageEntries {
     param([hashtable]$State)
-    $entries = @()
+    $entries = @(@{ Text = 'Storage - make a RAID drive for the VMs (before phase 1, only where it is needed)'; Phase = 0; Action = 'storage' })
     foreach ($p in $script:Phases) {
         $text = 'Phase {0} - {1,-24} {2}' -f $p.Number, $p.Title, (Get-PhaseStateText -State $State -Phase $p.Number)
         $entries += @{ Text = $text; Phase = $p.Number; Action = '' }
@@ -25,6 +26,7 @@ function Invoke-FirstPageEntry {
         'check' { return (Invoke-CheckReady -Cfg $Cfg) }
         'prepare' { return (Invoke-PrepareMove -Cfg $Cfg) }
         'settings' { return (Show-Settings -Cfg $Cfg) }
+        'storage' { return (Invoke-StoragePage -Cfg $Cfg) }
     }
     return 0
 }
@@ -39,8 +41,8 @@ function Read-FirstPageChoice {
     Write-Line 'INFO' "Settings from: $($Cfg.Source)"
     $options = @($entries | ForEach-Object { $_.Text })
     $default = -1
-    if ($OfferNext) { $default = (Get-NextPhase -State $state) - 1 }
-    $pick = Read-Choice -Question 'What would you like to do?' -Options $options -Default $default
+    if ($OfferNext) { $default = Get-NextPhase -State $state }
+    $pick = Read-Choice -Question 'What would you like to do?' -Options $options -Default $default -From 0
     if ($pick -lt 0 -or $entries[$pick].Action -eq 'exit') { return $null }
     return $entries[$pick]
 }

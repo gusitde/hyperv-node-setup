@@ -175,12 +175,14 @@ function Assert-MoveFolderNow {
 # asked again (Compare-VM); anything but a card that needs another switch or is disconnected stops
 # the move, and so does an answer that differs from what the step showed; the report is repaired
 # (Repair-MoveReport); the folder at the destination is looked at again (Assert-MoveFolderNow).
+# A copy plan (Method copy) is moved by copy instead (Invoke-VMCopyMove, with the settings in $Cfg).
 # Returns the seconds the move took. Throws when it is refused or fails: up to the line that says
 # the move starts, nothing was moved. Move-VM can end without an error and not
 # have moved: the caller judges the result by where the VM is afterwards.
 function Invoke-VMMove {
-    param($Plan)
+    param($Plan, $Cfg = $null)
     if (-not (Test-MoveFolderPath -Path "$($Plan.Folder)")) { throw 'no folder at the destination is named for the VM. Nothing was moved.' }
+    if ("$($Plan.Method)" -eq 'copy') { return (Invoke-VMCopyMove -Plan $Plan -Cfg $Cfg) }
     $shown = Get-MoveConnectKey -Plan $Plan
     $report = Compare-VM -VM $Plan.Vm -DestinationHost "$($Plan.To)" -IncludeStorage -DestinationStoragePath "$($Plan.Folder)" -ErrorAction Stop
     Set-MovePlanFindings -Plan $Plan -Found @($report.Incompatibilities | Where-Object { $_ })

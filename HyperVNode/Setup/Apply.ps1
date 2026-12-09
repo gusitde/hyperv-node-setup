@@ -27,11 +27,13 @@ function Invoke-SetupStepStorage {
     $target = $State.Target
     if (-not $target) {
         Initialize-DataDisk -Cfg $Cfg -Row $State.Pick.Row
+        $State.StorageMade = $true
         Write-Line 'OK' '1.2 Storage done'
         return
     }
     $iso = Get-SetupIsoPath -Cfg $Cfg -Target $target
     Set-DataTarget -Cfg $Cfg -Target $target
+    $State.StorageMade = $true
     Write-Line 'OK' "1.2 Storage done: $($Cfg.DriveLetter): is the place for the VMs"
     if ($iso -ne "$($Cfg.IsoPath)") {
         $Cfg.IsoPath = $iso

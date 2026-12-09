@@ -11,11 +11,13 @@
 #   Get-HVCleanName                a name as the console shows it: each such character is a question mark
 #   Get-HVCommandTree              the syntax tree of a Command line (never run): commands, variables, strings
 
-# The phases of the first page are faked (Install-HVMocksExtraFlow), and so is phase 5: it records its call and gives the code
-# set with Set-HVFakeCode 'Invoke-PhaseMove' n. Call it after Install-HVMocks.
+# The phases of the first page are faked (Install-HVMocksExtraFlow), and so are phase 5, phase 6 and the storage page: each records
+# its call and gives the code set with Set-HVFakeCode '<its function>' n. Call it after Install-HVMocks.
 function global:Install-HVMocksExtraFlowMove {
     Install-HVMocksExtraFlow
     Mock Invoke-PhaseMove { Add-HVCall 'Invoke-PhaseMove'; [int]$global:HVFakeCodes['Invoke-PhaseMove'] }
+    Mock Invoke-PhaseMigration { Add-HVCall 'Invoke-PhaseMigration'; [int]$global:HVFakeCodes['Invoke-PhaseMigration'] }
+    Mock Invoke-StoragePage { Add-HVCall 'Invoke-StoragePage'; [int]$global:HVFakeCodes['Invoke-StoragePage'] }
 }
 
 # The kinds of hostile name of the tests. Each is a name that a VM, a switch, a cluster role, a volume or a node could carry.

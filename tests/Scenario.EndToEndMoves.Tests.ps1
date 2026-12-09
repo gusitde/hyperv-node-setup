@@ -37,7 +37,7 @@ Describe 'End to end: phase 5, four more runs on the same stand-in server' {
     BeforeEach { Install-HVMocks; Install-HVMocksMove; Install-HVE2EMocks }
 
     It 'run 10: the cluster commands are installed, then the path is proven with the test VM' {
-        $a = @('5', 'y', '1', '1', '1', 'y', 'y', 'y', 'y', 'y', '', '9')
+        $a = @('5', 'y', '1', '1', '1', 'y', 'y', 'y', 'y', 'y', '', '10')
         & $script:Go 'run10' $a
         $script:Code | Should -Be 0
         $chain = 'Install-WindowsFeature,Move-VM,Add-ClusterVirtualMachineRole,Remove-ClusterGroup,Move-VM'
@@ -51,7 +51,7 @@ Describe 'End to end: phase 5, four more runs on the same stand-in server' {
     }
 
     It 'run 11: two VMs of the cluster come to this server: one running with its role, one off without a role' {
-        $a = @('5', '2', 'y', 'yes', 'y', 'y', 'yes', 'y', '', '9')
+        $a = @('5', '2', 'y', 'yes', 'y', 'y', 'yes', 'y', '', '10')
         & $script:Go 'run11' $a @('2', '3', 'Enter')
         $script:Code | Should -Be 0
         @($script:Changing['run11']) -join ',' | Should -Be 'Remove-ClusterGroup,Move-VM,Move-VM'
@@ -64,7 +64,7 @@ Describe 'End to end: phase 5, four more runs on the same stand-in server' {
     }
 
     It 'run 12: one of them goes back to the cluster and is put under its care' {
-        & $script:Go 'run12' @('5', '3', '1', '1', 'y', 'y', 'y', '', '9') @('2', 'Enter')
+        & $script:Go 'run12' @('5', '3', '1', '1', 'y', 'y', 'y', '', '10') @('2', 'Enter')
         $script:Code | Should -Be 0
         @($script:Changing['run12']) -join ',' | Should -Be 'Move-VM,Add-ClusterVirtualMachineRole'
         Test-HVE2EMoveRows @('O.1 OK', 'O.2 OK', 'O.3 OK', 'O.4 OK') @('O.1', 'O.2', 'O.3', 'O.4')
@@ -73,7 +73,7 @@ Describe 'End to end: phase 5, four more runs on the same stand-in server' {
 
     It 'run 13: a move fails after the VM left the care of the cluster: the offer to put it back, and the next start' {
         $global:HVWorld.MoveFails = @{ 'APP-SQL01' = 'the network between the two sides dropped' }
-        & $script:Go 'run13' @('5', '2', 'y', 'yes', 'y', 'y', 'y', '', '5', '4', '', '9') @('1', 'Enter')
+        & $script:Go 'run13' @('5', '2', 'y', 'yes', 'y', 'y', 'y', '', '5', '4', '', '10') @('1', 'Enter')
         $script:Code | Should -Be 2
         @($script:Changing['run13']) -join ',' | Should -Be 'Remove-ClusterGroup,Move-VM,Add-ClusterVirtualMachineRole'
         Test-HVE2EMoveRows @('I.1 OK', 'I.2 OK', 'I.3 OK', 'I.4 FAIL', 'I.5 LEFT', 'R.1 OK') @('I.1', 'I.2', 'I.3', 'I.4', 'R.1')

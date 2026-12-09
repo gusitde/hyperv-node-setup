@@ -114,7 +114,7 @@ function Resolve-Config {
     $source = $from.Source
     $merged = [ordered]@{}
     if ($file) {
-        $read = Read-ConfigFile -Path $file
+        $read = Read-ConfigFile -Path $file -Saved:("$source".StartsWith('saved answers'))
         if ($read.Error) { Write-Line 'FAIL' $read.Error; return @{ Cfg = $first; Code = 1 } }
         foreach ($k in $read.Values.Keys) { $merged[$k] = $read.Values[$k] }
     }

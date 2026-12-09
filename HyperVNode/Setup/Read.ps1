@@ -151,11 +151,14 @@ function Read-SetupHost {
     param($Cfg, $State)
     $running = $State.Running
     $State.FwMissing = @(Get-MissingFirewallRules)
+    $State.GuestDue = Test-GuestInstallDue -Cfg $Cfg -VmExists $false
     if ($running) {
         $State.HostChanges = @(Get-HostChanges -Cfg $Cfg -VMHost (Get-VMHost) -Networks @(Get-VMMigrationNetwork))
         $State.SwitchState = Get-SwitchState $Cfg
         $vmExists = [bool](Get-VM -Name $Cfg.VMName -ErrorAction SilentlyContinue)
         $State.VmExists = $vmExists
+        $State.GuestDue = Test-GuestInstallDue -Cfg $Cfg -VmExists $vmExists
+        if ($vmExists) { $State.VmOutside = @(Get-NodeVMOutside -Cfg $Cfg -VM (Get-VM -Name $Cfg.VMName | Select-Object -First 1)) }
         if (-not $vmExists -and -not (Test-VersionSupported $Cfg)) {
             Write-Line 'FAIL' "This host cannot create VMs of configuration version $($Cfg.TargetVersion) (Get-VMHostSupportedVersion)."
             $State.Exit = 1

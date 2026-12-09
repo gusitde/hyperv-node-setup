@@ -1,4 +1,4 @@
-# Phase 1, the steps 1.5 to 1.9: what is done when Hyper-V runs. While it does not run yet they
+# Phase 1, the steps 1.5 to 1.8 and 1.10: what is done when Hyper-V runs (1.9 is in SetupStepsGuest). While it does not run yet they
 # are still to do, and the results table shows them as LEFT.
 
 # Step 1.5: Hyper-V's folders and the live-migration settings of this host.
@@ -64,6 +64,7 @@ function New-SetupStepIso {
 # Step 1.8: the test VM.
 function New-SetupStepVM {
     param($Cfg, $State)
+    if ($State.VmExists -and @($State.VmOutside).Count -gt 0) { return (New-SetupStepVMHome -Cfg $Cfg -State $State) }
     $vlan = 'no VLAN'
     if ([int]$Cfg.VMVlanId -gt 0) { $vlan = "VLAN $($Cfg.VMVlanId)" }
     $step = @{ Id = '1.8'; Name = 'Test VM'; Needed = (-not $State.VmExists); Changes = 'server'
@@ -78,9 +79,9 @@ function New-SetupStepVM {
     return (New-FlowStep @step)
 }
 
-# Step 1.9: the readiness list of the test VM and of this host. It only reads.
+# Step 1.10: the readiness list of the test VM and of this host. It only reads.
 function New-SetupStepVerify {
-    $step = @{ Id = '1.9'; Name = 'Verify'
+    $step = @{ Id = '1.10'; Name = 'Verify'
         What = 'reads the readiness checks of the test VM and of this host (the list READY TO MOVE?).'
         Why = 'the phase is done when the server shows it, not when the commands ran. A FAIL in the list is work for later:',
         'the ISO leaves the VM after its operating system is installed, and phase 2 links the cluster.' }

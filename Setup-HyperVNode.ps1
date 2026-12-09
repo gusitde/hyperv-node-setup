@@ -22,19 +22,20 @@
     was added to it.
 
     THE FIRST PAGE lists what the wizard does. You choose by number:
+      0  Storage - make a RAID drive for the VMs (before phase 1, only where it is needed)
       1  Phase 1 - Set up this node
       2  Phase 2 - Link with the cluster
       3  Phase 3 - Scan both sides
       4  Phase 4 - Create the report
       5  Phase 5 - Move VMs
-      6  Check the test VM: is it ready to move?
-      7  Prepare the test VM for a move (the ISO leaves it)
-      8  Settings: show them, or have the questions asked again
-      9  Exit
+      6  Phase 6 - Migration report
+      7  Check the test VM: is it ready to move?
+      8  Prepare the test VM for a move (the ISO leaves it)
+      9  Settings: show them, or have the questions asked again
+      10 Exit
     The page shows how the last run of each phase ended, and offers the next phase to do (Enter
-    never offers phase 5: you type its number). A
-    phase can be chosen again at any time: it reads the server first and does only what is
-    still to do.
+    never offers phase 5: you type its number, and that of phase 6). A phase can be chosen again at any time:
+    it reads the server first and does only what is still to do.
 
     NOTHING IS CHANGED WITHOUT SHOWING YOU FIRST AND ASKING. A phase that changes something
     shows a dry run first. Then it goes through its steps one by one: each step says what it
@@ -82,7 +83,8 @@
       1.8 Test VM       a Generation 2 VM at the configuration version of the destination,
                         with processor compatibility on, Secure Boot, its disk on V:, the ISO
                         in its DVD drive. No virtual TPM (its keys would have to move too).
-      1.9 Verify        the readiness list of the test VM and of this host.
+      1.9 System        Windows goes from the ISO onto the VM's disk and starts; dhcp or a fixed address.
+      1.10 Verify       the readiness list of the test VM and of this host.
 
     PHASE 2 - LINK WITH THE CLUSTER (changes Active Directory and refreshes this host's
     Kerberos tickets, never a cluster node; the cluster must be in the Active Directory
@@ -142,6 +144,11 @@
     keep it, and its .bak, with the script. A record that another computer wrote is copied to
     HyperV-Node.moves.<computer>.json before this server writes its own.
 
+    STORAGE (entry 0), before phase 1 and only where it is needed. RAID drives, for a Dell server with
+    a RAID controller, before phase 1: the wizard signs in to the iDRAC of this server (the password
+    is typed, not shown, not saved), shows its disks and RAID drives, and deletes a RAID drive or
+    makes one from free disks only after the typed word yes. A new drive is left empty for phase 1.
+
     THE SETTINGS COME FROM ONE OF TWO PLACES
       1 Questions: phase 1 asks what it needs, with the reason under each question and the
         default in [brackets] (Enter keeps it); phase 2 asks for the cluster. The answers are
@@ -160,6 +167,7 @@
       -Phase 5             in a session that cannot ask it reads and reports and moves nothing:
                            exit code 0, or 1 when something was left half done (1 too
                            when a gate stops it, for example an open folder).
+      -Phase 6             writes the migration report of what phase 5 moved. It only reads.
       -CheckReady          the readiness list: exit code 0 without a FAIL, else 1.
 
     NOT done by this wizard: joining the domain, any change on a cluster node (phase 2 changes
@@ -174,7 +182,7 @@
     the first page ends with the code of the last thing that was done in it.
 
 .PARAMETER Phase
-    Run one phase (1 to 5) without the first page, then end.
+    Run one phase (1 to 6) without the first page, then end.
 .PARAMETER CheckReady
     Only print the readiness checks of the test VM and of this host. Changes nothing.
 .PARAMETER ConfigFile
@@ -230,7 +238,6 @@
     name, as Failover Cluster Manager shows it, or the name of one of its nodes.
 .PARAMETER DestinationHost
     With the readiness checks: also test that this node answers on TCP 6600 and 445.
-
 .EXAMPLE
     .\Setup-HyperVNode.ps1
     The wizard: the first page, then the phase you choose.
@@ -250,7 +257,7 @@
 [CmdletBinding(DefaultParameterSetName = 'Wizard')]
 param(
     [Parameter(ParameterSetName = 'Phase', Mandatory = $true)]
-    [ValidateRange(1, 5)]
+    [ValidateRange(1, 6)]
     [int]$Phase,
     [Parameter(ParameterSetName = 'Check', Mandatory = $true)]
     [switch]$CheckReady,
@@ -278,11 +285,10 @@ param(
     [string]$DestinationHost
 )
 
-# This file only starts the run. The work is in the module next to it: the folder HyperVNode,
-# one small file per subject (see HyperVNode\HyperVNode.psm1). The values of the settings are
-# checked there, against the one settings table, for the command line and a settings file alike:
-# so the parameters above carry a type and no limits of their own (MinDiskTB is no setting of the
-# table: its limit is here).
+# This file only starts the run. The work is in the module next to it: the folder HyperVNode, one small file per
+# subject (see HyperVNode\HyperVNode.psm1). The values of the settings are checked there, against the one settings
+# table, for the command line and a settings file alike: so the parameters above carry a type and no limits of
+# their own (MinDiskTB is no setting of the table: its limit is here).
 $modulePath = Join-Path (Join-Path $PSScriptRoot 'HyperVNode') 'HyperVNode.psd1'
 if (-not (Test-Path -LiteralPath $modulePath -PathType Leaf)) {
     Write-Host "The folder 'HyperVNode' is not next to this script. Copy the whole unzipped folder to the server, not this file alone." -ForegroundColor Red

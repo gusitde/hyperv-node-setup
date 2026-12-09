@@ -9,6 +9,16 @@ function Test-DesktopDialog {
     return $true
 }
 
+# Takes the synchronization context of Windows Forms off this thread. Windows Forms puts it there
+# when the first window is made and leaves it there. A command of Windows that waits for its own
+# background work then never ends in this PowerShell window: seen on a real server, where
+# Install-WindowsFeature stayed at "Collecting data" and repeated "The plug-in for Hyper-V is
+# taking more time to load than expected" after the ports window and the ISO window had been
+# shown. Called after every window, and again right before Windows installs a feature.
+function Reset-WindowContext {
+    try { [System.Threading.SynchronizationContext]::SetSynchronizationContext($null) } catch { $null = $_ }
+}
+
 function Show-IsoDialog {
     if (-not (Test-DesktopDialog)) { return '' }
     try {
@@ -22,7 +32,7 @@ function Show-IsoDialog {
         try {
             if ($dialog.ShowDialog($owner) -eq [System.Windows.Forms.DialogResult]::OK) { return $dialog.FileName }
         }
-        finally { $owner.Dispose(); $dialog.Dispose() }
+        finally { $owner.Dispose(); $dialog.Dispose(); Reset-WindowContext }
     }
     catch { Write-Line 'INFO' 'No file window could be shown; type the path instead.' }
     return ''

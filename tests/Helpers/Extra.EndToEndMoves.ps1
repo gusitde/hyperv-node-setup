@@ -21,13 +21,13 @@ function global:Initialize-HVE2EEarlier {
     Invoke-HVE2EEarlierRun $a
     Complete-HVRestart
     Set-HVOneIp
-    Invoke-HVE2EEarlierRun @('1', 'y', 'y', 'y', 'y', 'y', '', '9')
-    Invoke-HVE2EEarlierRun @('6', '', '7', 'y', 'y', '', '9')
+    Invoke-HVE2EEarlierRun @('1', 'y', 'y', 'y', 'y', 'y', '', '10')
+    Invoke-HVE2EEarlierRun @('7', '', '8', 'y', 'y', '', '10')
     Set-HVScanFacts $global:HVWorld
     Add-HVE2ECluster -W $global:HVWorld
-    Invoke-HVE2EEarlierRun @('2', 'AZL-OLD', 'y', 'y', 'y', 'y', 'y', 'y', '', '9')
-    Invoke-HVE2EEarlierRun @('3', 'y', '', '9')
-    Invoke-HVE2EEarlierRun @('4', '', '9')
+    Invoke-HVE2EEarlierRun @('2', 'AZL-OLD', 'y', 'y', 'y', 'y', 'y', 'y', '', '10')
+    Invoke-HVE2EEarlierRun @('3', 'y', '', '10')
+    Invoke-HVE2EEarlierRun @('4', '', '10')
 }
 
 # A fixed id for a VM name: the same on every run (the ids show in the commands of phase 5).

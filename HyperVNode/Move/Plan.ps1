@@ -16,12 +16,14 @@
 #                    "clustered" and are checked again once the role is gone; Compared: Hyper-V answered
 #   SourceChanged    the repair of the report changed the running VM (Invoke-VMMove)
 #   Root             the folder below which the folders of the path to Folder are looked at (set by the check)
+#   Method           live (Hyper-V moves it) or copy (shut down, its files copied, imported in place: Move/CopyPlan.ps1)
+#   Hard             a copy plan whose VM runs and takes no shut-down from outside: the move can only turn it off
 function New-MovePlan {
     param($Row, $Vm, [string]$From, [string]$FromLabel, [string]$To, [string]$ToLabel, [string]$Folder, $Switches = @{})
     if ($null -eq $Switches) { $Switches = @{} }
     return @{ Row = $Row; Vm = $Vm; From = $From; FromLabel = $FromLabel; To = $To; ToLabel = $ToLabel; Folder = $Folder; Volume = $null
         Switches = $Switches; Have = @(); Wishes = @{}; Connect = @(); Disconnect = @(); Refused = @(); Deferred = @(); Compared = $false
-        SourceChanged = $false; ChosenVolume = $null; Root = '' }
+        SourceChanged = $false; ChosenVolume = $null; Root = ''; Method = 'live'; Hard = $false }
 }
 
 # One side of a plan as it stands in a sentence: "this server", or the name of the node.
@@ -114,18 +116,26 @@ function Set-MovePlanThrow {
 # Asks Hyper-V whether the plan can be made (Compare-VM with the destination and the folder). Fills
 # Connect, Disconnect, Refused and Deferred, and sets Compared when Hyper-V answered. -Clustered is
 # given for a VM that still has its cluster role: the proof's answer for the clustered test VM
-# ($null when the proof holds none). Never throws. Changes nothing.
+# ($null when the proof holds none). -Pair is how the path proof says these two servers move a VM
+# ('copy' or 'live'; '' when it is not known): on a copy pair, a VM that still has its role gets a
+# copy plan although Hyper-V cannot be asked about it yet (Set-MoveCopyRolePlan). Every call decides
+# the way of the move anew. Never throws. Changes nothing.
 function Test-MovePlan {
-    param($Plan, $Clustered = $null)
+    param($Plan, $Clustered = $null, [string]$Pair = '')
     $forRole = $PSBoundParameters.ContainsKey('Clustered')
     $Plan.Connect = @(); $Plan.Disconnect = @(); $Plan.Refused = @(); $Plan.Deferred = @(); $Plan.Compared = $false
+    $Plan.Method = 'live'; $Plan.Hard = $false
     if (-not (Test-MoveFolderPath -Path "$($Plan.Folder)")) { $Plan.Refused = @('no folder at the destination could be named for it'); return }
     try {
         $report = Compare-VM -VM $Plan.Vm -DestinationHost "$($Plan.To)" -IncludeStorage -DestinationStoragePath "$($Plan.Folder)" -ErrorAction Stop
         Set-MovePlanFindings -Plan $Plan -Found @($report.Incompatibilities | Where-Object { $_ }) -Clustered $Clustered
         $Plan.Compared = $true
     }
-    catch { Set-MovePlanThrow -Plan $Plan -Problem $_ -Clustered $Clustered -ForRole $forRole }
+    catch {
+        if (Test-MoveEditionRefusal -Problem $_) { Set-MoveCopyPlan -Plan $Plan; return }
+        if ($forRole -and $Pair -eq 'copy' -and -not (Get-MoveSignInHint -Problem $_)) { Set-MoveCopyRolePlan -Plan $Plan -Problem $_; return }
+        Set-MovePlanThrow -Plan $Plan -Problem $_ -Clustered $Clustered -ForRole $forRole
+    }
     if ($forRole -and -not $Clustered -and $Plan.Compared) {
         $Plan.Refused = @(@($Plan.Refused) | ForEach-Object { if ("$_" -like 'Hyper-V says:*') { "$_.$($script:MoveClusteredHint)" } else { "$_" } })
     }
@@ -136,6 +146,7 @@ function Test-MovePlan {
 # its place in Hyper-V's report.
 function Get-MoveCommandText {
     param($Plan)
+    if ("$($Plan.Method)" -eq 'copy') { return (Get-MoveCopyCommandText -Plan $Plan) }
     $get = "`$vm = Get-VM -Id $(ConvertTo-QuotedLiteral "$($Plan.Row.id)")"
     if ("$($Plan.From)") { $get += " -ComputerName $(ConvertTo-QuotedLiteral "$($Plan.From)")" }
     $compare = "`$r = Compare-VM -VM `$vm -DestinationHost $(ConvertTo-QuotedLiteral "$($Plan.To)") -IncludeStorage " +

@@ -88,7 +88,7 @@ function Get-SetupRoleText {
     if ($Role -eq 'RestartPending') {
         return @{ Changes = ''; Command = ''
             What = 'the Hyper-V role is installed, but Windows has not restarted since: the phase ends here until it has.'
-            Why = 'the hypervisor starts with Windows. The steps 1.5 to 1.9 need it running.' }
+            Why = 'the hypervisor starts with Windows. The steps 1.5 to 1.10 need it running.' }
     }
     return @{ Changes = 'server'; Command = 'Install-WindowsFeature Hyper-V -IncludeManagementTools'; Marks = @('WINDOWS MUST RESTART')
         What = 'installs the Hyper-V role with its management tools. The phase ends after this step: Windows must restart.'

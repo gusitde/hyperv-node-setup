@@ -2,6 +2,8 @@
 
 # The settings, one row each: the wizard asks them in this order, the JSON file holds the same
 # keys, and both check a value with Test-SettingValue. Why is shown under the question.
+# A row with FileOnly is never asked and is no parameter of the launcher: it is a time the wizard
+# waits, set in the settings file (or in the saved answers) by whoever needs another one.
 $script:Settings = @(
     @{ Key = 'DiskNumber'; Type = 'int'; Min = -1; Max = 999; Default = -1; Required = $true
         Ask = 'Disk for the data volume (a USE number of the DISKS table)' }
@@ -57,6 +59,38 @@ $script:Settings = @(
     @{ Key = 'RestartIfNeeded'; Type = 'bool'; Default = $false; Required = $true
         Ask = 'Restart Windows by itself after the Hyper-V role is installed? (y/n)'
         Why = 'The role needs one restart. With n you restart the server yourself; then phase 1 is chosen again.' }
+    @{ Key = 'VMInstallOS'; FileOnly = $true; Type = 'bool'; Default = $true; Required = $true
+        Ask = 'Install the operating system into the test VM by itself, from the ISO? (y/n)'
+        Why = 'With y the wizard puts Windows from the ISO onto the disk of the VM, starts the VM and gives it its address: nothing is typed ' +
+            'inside the VM. With n the VM is built with the ISO in its DVD drive, and you install it yourself.' }
+    @{ Key = 'VMImageName'; FileOnly = $true; Type = 'text'; Default = ''; Required = $false
+        Ask = 'Edition of the ISO that the test VM gets (its name as the ISO lists it; the questions show the list)' }
+    @{ Key = 'VMComputerName'; FileOnly = $true; Type = 'computer'; Default = ''; Required = $false
+        Ask = 'Computer name of the test VM inside Windows (Enter = the name of the VM)'
+        Why = 'At most 15 letters, digits or hyphens. It is the name the VM shows on the network.' }
+    @{ Key = 'VMAddress'; FileOnly = $true; Type = 'address'; Default = 'dhcp'; Required = $true
+        Ask = 'Address of the test VM: dhcp, or a fixed IPv4 address with its prefix (10.10.30.50/24)'
+        Why = 'With dhcp the network behind the switch gives the address. A fixed address is set inside the VM once it runs; it must be free.' }
+    @{ Key = 'VMGateway'; FileOnly = $true; Type = 'iplist'; Max = 1; Default = ''; Required = $false
+        Ask = 'Default gateway of the test VM, for a fixed address (Enter = none)' }
+    @{ Key = 'VMDns'; FileOnly = $true; Type = 'iplist'; Max = 4; Default = ''; Required = $false
+        Ask = 'DNS servers of the test VM, for a fixed address, with commas (Enter = none)' }
+    @{ Key = 'VMAdminUser'; FileOnly = $true; Type = 'text'; Default = 'Administrator'; Required = $false
+        Ask = 'Name of the built-in administrator in the image of the ISO (not asked; another language names it otherwise)' }
+    @{ Key = 'GuestWaitMinutes'; FileOnly = $true; Type = 'int'; Min = 1; Max = 240; Default = 30; Required = $false
+        Ask = 'Minutes to wait for the test VM to finish its first start, and for its address (not asked)' }
+    @{ Key = 'CopyVerify'; FileOnly = $true; Type = 'choice'; Choices = @('hash', 'size'); Default = 'hash'; Required = $false
+        Ask = 'How a copied VM file is compared in phase 5: hash (the copy is read back, safe, takes the copy time once more) or size (not asked)' }
+    @{ Key = 'GuestStopMinutes'; FileOnly = $true; Type = 'int'; Min = 1; Max = 240; Default = 10; Required = $false
+        Ask = 'Minutes a VM may take to shut down, and to answer again after its start, in a move by copy (not asked)' }
+    @{ Key = 'PollSeconds'; FileOnly = $true; Type = 'int'; Min = 1; Max = 300; Default = 5; Required = $false
+        Ask = 'Seconds between two readings while the wizard waits for something to finish (not asked)' }
+    @{ Key = 'SettleSeconds'; FileOnly = $true; Type = 'int'; Min = 0; Max = 600; Default = 15; Required = $false
+        Ask = 'Seconds Windows may take to show a change it was just asked for: a DVD drive lets go of its ISO, a mounted ISO gets its letter (not asked)' }
+    @{ Key = 'IdracTimeoutSeconds'; FileOnly = $true; Type = 'int'; Min = 5; Max = 600; Default = 30; Required = $false
+        Ask = 'Seconds to wait for one answer of the iDRAC (Tools, RAID drives; not asked)' }
+    @{ Key = 'RaidJobMinutes'; FileOnly = $true; Type = 'int'; Min = 1; Max = 720; Default = 20; Required = $false
+        Ask = 'Minutes to wait for a RAID job of the iDRAC, and for Windows to show its result (not asked)' }
     @{ Key = 'ClusterName'; Type = 'cluster'; Default = ''; Required = $false
         Ask = 'Azure Local cluster to link this host with: its name, or the name of one of its nodes (Enter = none)'
         Why = 'The name as Failover Cluster Manager shows it. The cluster is asked for its nodes; this answer changes nothing.' }

@@ -8,13 +8,14 @@
 #   Record                 the record of the moves (Read-MoveRecord)
 #   Account, Gap, Cloud    Get-MoveAccountBlock, Get-MoveBuildGap, Get-MoveCloudSign
 #   Live, LiveAt           the answer to the live question of this run ('yes', 'no', '') and its time
+#   Method                 how this pair of servers moves VMs when it is known: copy, live, or ''
 #   Cpu                    the processors read in this run, by computer
 #   Results, Ended         the end table, and why the list ended ('' while it goes on)
 #   Left                   what an earlier run left half done (Get-MoveLeftRows)
 function New-MoveRun {
     param($Cfg)
     return @{ Cfg = $Cfg; Link = $null; Cluster = ''; ClusterAddress = ''; Nodes = @(); Others = @(); Record = $null
-        Account = @{ Why = ''; Unread = '' }; Gap = $null; Cloud = @{ State = 'no'; Yes = @(); Unread = @() }; Live = ''; LiveAt = ''
+        Account = @{ Why = ''; Unread = '' }; Gap = $null; Cloud = @{ State = 'no'; Yes = @(); Unread = @() }; Live = ''; LiveAt = ''; Method = ''
         Cpu = @{}; Results = @(); Ended = ''; Left = @(); HostLabel = "$env:COMPUTERNAME".ToUpperInvariant(); HostFqdn = '' }
 }
 

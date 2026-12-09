@@ -129,3 +129,35 @@ function Test-BoolSetting {
     if ($Text -match '^(n|no|nein|false|0)$') { return @{ Ok = $true; Value = $false; Reason = '' } }
     return (Get-SettingRefusal -Spec $Spec -Why 'y or n')
 }
+
+# Type computer: the name of a computer inside Windows (at most 15 letters, digits or hyphens, not
+# only digits). An empty value is allowed: the name of the VM is taken then.
+function Test-ComputerSetting {
+    param($Spec, [string]$Text)
+    if (-not $Text) { return @{ Ok = $true; Value = ''; Reason = '' } }
+    $ok = ($Text -match '\A[A-Za-z0-9]([A-Za-z0-9-]{0,13}[A-Za-z0-9])?\z' -and $Text -notmatch '\A\d+\z')
+    if (-not $ok) { return (Get-SettingRefusal -Spec $Spec -Why 'at most 15 letters, digits or hyphens, not only digits, no hyphen at an end') }
+    return @{ Ok = $true; Value = $Text.ToUpperInvariant(); Reason = '' }
+}
+
+# Type address: dhcp, or an IPv4 address with its prefix (10.10.30.50/24), returned so.
+function Test-AddressSetting {
+    param($Spec, [string]$Text)
+    if ($Text -match '\A(dhcp)?\z') { return @{ Ok = $true; Value = 'dhcp'; Reason = '' } }
+    $why = "'$Text' is neither dhcp nor an IPv4 address with its prefix like 10.10.30.50/24"
+    if ($Text -notmatch '\A(\d{1,3}(\.\d{1,3}){3})/(\d{1,2})\z') { return (Get-SettingRefusal -Spec $Spec -Why $why) }
+    $ip = $Matches[1]; $prefix = [int]$Matches[3]
+    if (-not (Test-Ipv4Text $ip) -or $prefix -lt 1 -or $prefix -gt 30) { return (Get-SettingRefusal -Spec $Spec -Why $why) }
+    return @{ Ok = $true; Value = "$ip/$prefix"; Reason = '' }
+}
+
+# Type iplist: IPv4 addresses with commas, at most Max of the setting, returned as one text with
+# commas. An empty value is allowed.
+function Test-IpListSetting {
+    param($Spec, $Value)
+    $list = @(@($Value) | ForEach-Object { "$_" -split '[\s,;]+' } | Where-Object { $_ })
+    $bad = @($list | Where-Object { -not (Test-Ipv4Text $_) })
+    if ($bad.Count -gt 0) { return (Get-SettingRefusal -Spec $Spec -Why "'$($bad[0])' is not an IPv4 address like 10.10.30.1") }
+    if ($list.Count -gt [int]$Spec.Max) { return (Get-SettingRefusal -Spec $Spec -Why "at most $($Spec.Max)") }
+    return @{ Ok = $true; Value = ($list -join ','); Reason = '' }
+}

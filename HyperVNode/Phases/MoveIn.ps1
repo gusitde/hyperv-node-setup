@@ -101,7 +101,7 @@ function Close-MoveInHere {
     }
     $Ctx.Entry.result = 'moved'; $Ctx.Entry.seconds = $Ctx.Seconds; $Ctx.Entry.net = $Ctx.Net
     if (-not $Ctx.Net) { $Ctx.Entry.net = 'not checked' }
-    $kind = 'moved'; $text = 'moved'
+    $kind = 'moved'; $text = Get-MoveDoneWord -Ctx $Ctx
     if ($Out.Kind -eq 'failed') { $kind = 'failed'; $text = $Out.Text; $Ctx.Entry.note = $Out.Text }
     $null = Save-MoveRecord -Record $Run.Record
     Add-MoveResult -Run $Run -Name $Ctx.Name -Result $text -On 'this server' -Seconds $Ctx.Seconds -Kind $kind

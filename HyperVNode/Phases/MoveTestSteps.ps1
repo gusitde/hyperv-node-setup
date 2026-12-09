@@ -4,10 +4,13 @@
 # A proof that did not end runs only the steps still to do.
 
 # When step T.4 comes up: the test VM must have a cluster role; the folder of the way back is named.
+# It is left out for a pair of servers that moves VMs by copy: Hyper-V's check of a move cannot be
+# made between them, with or without the cluster's care.
 function Initialize-MoveTestAnswer {
     param($Ctx, $Step)
     $halt = Get-MoveStepHalt -Ctx $Ctx
     if ($halt) { return $halt }
+    if ("$($Ctx.Run.Method)" -eq 'copy') { return 'these two servers move VMs by copy: Hyper-V gives no answer about a move between them' }
     $none = Read-MoveTestRole -Ctx $Ctx
     if ($none) { return $none }
     $Ctx.BackFolder = Get-HostMoveFolder -Cfg $Ctx.Run.Cfg -Row @{ name = $Ctx.Name; id = $Ctx.Id } -Wish "$($Ctx.Trip.fromFolder)"
@@ -75,13 +78,15 @@ function Invoke-MoveTestVerify {
     if (-not $where.Here -or @($where.Nodes).Count -gt 0) { throw "the test VM is $(Get-MovePlacesText -Places (Get-MovePlaces -Where $where))" }
     $vm = Get-MoveVM -Id $Ctx.Id -Fqdn ''
     if ("$($vm.State)" -ne $Ctx.StateBefore) { throw "the test VM is $($vm.State) now; it was $($Ctx.StateBefore) right before step T.6" }
-    $now = Get-MoveMacText -Cards @(Get-MoveCards -Vm $vm)
-    $then = (@($Ctx.Trip.cards | ForEach-Object { "$($_.mac)" } | Sort-Object) -join ', ')
+    $copy = ("$($Ctx.Run.Method)" -eq 'copy' -or "$($Ctx.Plan.Method)" -eq 'copy')
+    $now = Get-MoveMacText -Cards @(Get-MoveCards -Vm $vm | Where-Object { -not ($copy -and $_.DynamicMac) })
+    $then = (@($Ctx.Trip.cards | Where-Object { -not ($copy -and $_.dynamic) } | ForEach-Object { "$($_.mac)" } | Sort-Object) -join ', ')
     if ($now -ne $then) { throw "the MAC addresses of the test VM are $now now; they were $then at step T.2" }
-    Write-MoveLeftFolder -Fqdn "$($Ctx.Node.Fqdn)" -Path "$($Ctx.Trip.folder)" -Where "$($Ctx.Node.Name)"
+    Write-MoveLeftFolder -Fqdn "$($Ctx.Node.Fqdn)" -Path "$($Ctx.Trip.folder)" -Where "$($Ctx.Node.Name)" -Copy:$copy
     $care = "$($Ctx.Trip.care)"
     if (-not $care) { $care = 'skipped' }
-    $proof = @{ Cluster = $Ctx.Run.Cluster; Node = "$($Ctx.Node.Name)"; Care = $care; CareWhy = "$($Ctx.Trip.careWhy)"; Clustered = $Ctx.Trip.clustered }
+    $proof = @{ Cluster = $Ctx.Run.Cluster; Node = "$($Ctx.Node.Name)"; Care = $care; CareWhy = "$($Ctx.Trip.careWhy)"; Clustered = $Ctx.Trip.clustered
+        Method = $(if ($copy) { 'copy' } else { 'live' }) }
     Set-MoveProof -Record $Ctx.Run.Record @proof
     $Ctx.ProofSaved = Save-MoveRecord -Record $Ctx.Run.Record
 }
@@ -92,6 +97,7 @@ function Test-MoveTestProof {
     if (-not $Ctx.ProofSaved) { return (New-StepCheck -Ok $false -Bad "the proof could not be saved in $(Get-MoveRecordPath)") }
     $proof = $Ctx.Run.Record.Proof
     $text = "the path is proven both ways with $($proof.node) ($($proof.cluster))"
+    if ("$($proof.method)" -eq 'copy') { $text += ', by copy with the VM shut down (Windows moves no VM directly between the two)' }
     if ($proof.care -eq 'proven') { $text += ', and the cluster let the test VM go without stopping it' }
     elseif ($proof.care -eq 'failed') { $text += ", but the cluster's care failed: $($proof.careWhy)" }
     else { $text += ", the cluster's care was not tried" }

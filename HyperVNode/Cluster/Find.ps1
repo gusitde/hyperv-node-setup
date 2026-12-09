@@ -21,6 +21,11 @@ function Get-ClusterReadError {
         return "'$Name' refuses the account $(Get-CurrentAccount): it must be an administrator on the cluster nodes."
     }
     if ($all -match 'Invalid namespace|0x8004100E') { return "'$Name' answers, but it is not a failover cluster (no cluster service there)." }
+    if ($all -match '0x80090322') {
+        return "'$Name' could not be asked with Kerberos (0x80090322): the computer that answers under that name signs in under another " +
+            "account. That is always so for the network name of a failover cluster, which belongs to the cluster's own account: " +
+            'give the name of one of its nodes.'
+    }
     if ($all -match 'TrustedHosts|not joined to a domain') {
         return "This host cannot sign in to '$Name' with Kerberos: is this host in the domain, and are you signed in with a domain account? ($m)"
     }

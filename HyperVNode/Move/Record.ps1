@@ -127,7 +127,8 @@ function ConvertTo-MoveEntry {
         fromFolder = (Get-RecordFolder $Entry.fromFolder); state = $words.state; startAction = $words.startAction; live = (Get-RecordStamp $Entry.live)
         group = (ConvertTo-MoveGroup -Group $Entry.group); cards = @(@($Entry.cards) | ForEach-Object { ConvertTo-MoveCard -Card $_ } | Where-Object { $_ })
         result = (Get-RecordText -Value $Entry.result -Max 300); note = (Get-RecordText -Value $Entry.note -Max 300)
-        seconds = (Get-RecordNumber $Entry.seconds 7); net = $net; care = $care.care; careWhy = $care.careWhy; clustered = $care.clustered }
+        seconds = (Get-RecordNumber $Entry.seconds 7); net = $net; care = $care.care; careWhy = $care.careWhy; clustered = $care.clustered
+        method = (ConvertTo-MoveMethod -Value $Entry.method) }
 }
 
 # The proof of the record as it is kept, or $null: the cluster and the node must be computer names.
@@ -135,6 +136,7 @@ function ConvertTo-MoveEntry {
 #             skipped (the care steps were not done; also for a care that the record does not name),
 #             failed (careWhy says why)
 #   clustered what Hyper-V answered for the test VM while the cluster cared for it (step T.4)
+#   method    how this pair of servers moves VMs, as the proof found it: live or copy
 function ConvertTo-MoveProof {
     param($Proof)
     if ($null -eq $Proof) { return $null }
@@ -144,7 +146,8 @@ function ConvertTo-MoveProof {
     $care = Get-RecordText -Value $Proof.care -Max 10
     if (@('proven', 'skipped', 'failed') -cnotcontains $care) { $care = 'skipped' }
     return [ordered]@{ cluster = $cluster; node = $node; at = (Get-RecordStamp $Proof.at); care = $care
-        careWhy = (Get-RecordText -Value $Proof.careWhy -Max 300); clustered = (ConvertTo-MoveClustered -Value $Proof.clustered) }
+        careWhy = (Get-RecordText -Value $Proof.careWhy -Max 300); clustered = (ConvertTo-MoveClustered -Value $Proof.clustered)
+        method = (ConvertTo-MoveMethod -Value $Proof.method) }
 }
 
 # Reads the record. Returns @{ Proof; Moves; Repair; State; Path; Why; Computer }. State:

@@ -46,11 +46,10 @@ function Add-ReadinessFilesRow {
     $check = "All files on $letter"
     if (-not $VM) { & $Add $check 'FAIL' $NoVM }
     else {
-        $paths = @("$($VM.ConfigurationLocation)", "$($VM.SnapshotFileLocation)", "$($VM.SmartPagingFilePath)") +
-        @(Get-VMHardDiskDrive -VMName $Cfg.VMName | ForEach-Object { "$($_.Path)" })
-        $outside = @($paths | Where-Object { $_ -and -not $_.StartsWith($letter, [System.StringComparison]::OrdinalIgnoreCase) })
-        if ($outside.Count -eq 0) { & $Add $check 'PASS' "$(@($paths | Where-Object { $_ }).Count) paths checked" }
-        else { & $Add $check 'FAIL' ('outside: ' + ($outside -join '; ')) }
+        $paths = @(Get-NodeVMPaths -Cfg $Cfg -VM $VM)
+        $outside = @(Get-NodeVMOutside -Cfg $Cfg -VM $VM)
+        if ($outside.Count -eq 0) { & $Add $check 'PASS' "$($paths.Count) paths checked" }
+        else { & $Add $check 'FAIL' ('outside: ' + (@($outside | Select-Object -Unique) -join '; ') + ': phase 1 moves them (step 1.8)') }
     }
 }
 

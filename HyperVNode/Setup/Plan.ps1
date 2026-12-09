@@ -1,6 +1,6 @@
 # Phase 1, the dry run: its frame, the ports, the notes on the switch, the firewall, the role.
 
-# The dry run: the steps 1.1 to 1.8 as OK, TODO, WARN or ASK lines. Counts what there is to do
+# The dry run: the steps 1.1 to 1.9 as OK, TODO, WARN or ASK lines. Counts what there is to do
 # (State.Todo) and collects the settings still missing (State.Missing) and the reasons that stop
 # the run (State.Blocked). Ends the run on a switch that exists but is not External.
 function Write-SetupPlan {
@@ -14,6 +14,7 @@ function Write-SetupPlan {
     Write-SetupPlanRole -State $State
     if (-not $State.Running) { Write-SetupPlanBeforeRole -Cfg $Cfg -State $State }
     else { Write-SetupPlanAfterRole -Cfg $Cfg -State $State }
+    if ($null -eq $State.Exit) { Write-SetupPlanGuest -Cfg $Cfg -State $State }
 }
 
 # Step 1.1 of the dry run: the ports and the names they get.

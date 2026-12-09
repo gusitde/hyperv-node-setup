@@ -64,7 +64,9 @@ function Get-MoveCardLines {
         elseif ("$to" -eq "$($card.Switch)") { $text += "it goes on the switch of that name on $there" }
         else { $text += "$there has no switch of that name: it is connected to '$to' there" }
         $text += "; $(Format-MoveVlan "$($card.Vlan)")"
-        if ($card.DynamicMac) { $text += ' (its MAC address is dynamic: Hyper-V gives it another one when the VM is next turned on there)' }
+        $none = ($card.DynamicMac -and (Test-MoveNoMac "$($card.Mac)"))
+        if ($none) { $text += ' (it has no MAC address yet: Hyper-V gives it one when the VM is first turned on)' }
+        elseif ($card.DynamicMac) { $text += ' (its MAC address is dynamic: Hyper-V gives it another one when the VM is next turned on there)' }
         $lines += $text
     }
     return $lines
@@ -105,7 +107,8 @@ function Get-MovePlanLines {
     $size = "its disks hold $(Format-GB $row.usedGB) now, in $($row.disks) disk(s)"
     if ([int]$row.checkpoints -gt 0) { $size += "; its $($row.checkpoints) checkpoint(s) travel with it and make the move longer" }
     $lines = @($first, $size)
-    if ($row.running) { $lines += 'it is running, and it keeps running during the move' }
+    if ("$($Plan.Method)" -eq 'copy') { $lines += @(Get-MoveCopyWords -Plan $Plan | ForEach-Object { "$_".TrimEnd('.') }) }
+    elseif ($row.running) { $lines += 'it is running, and it keeps running during the move' }
     else { $lines += "it is $("$($row.state)".ToLowerInvariant()), and it is moved as it is" }
     $lines += "its automatic start action when its server starts: $($row.startAction)"
     $lines += @(Get-MoveCardLines -Plan $Plan)
@@ -138,7 +141,9 @@ function Get-MovePlanWarnings {
 }
 
 # The WARN lines after a move: what the VM does not keep by itself. Way 'to this server': a start
-# action Nothing (the cluster started it before). Both ways: a dynamic MAC address. Way 'to the
+# action Nothing (the cluster started it before). Both ways: a dynamic MAC address (a VM that a
+# move by copy started anew has got its new one already; a card that has no MAC address yet has
+# none to keep and gets no line). Way 'to the
 # cluster': a card that the record says was on a switch of Azure Local itself and is not connected.
 function Get-MoveVerifyWarnings {
     param($Row, $Plan, [string]$Way)
@@ -151,12 +156,14 @@ function Get-MoveVerifyWarnings {
         $found += ("$($Row.name) does not start by itself when this server restarts. The cluster started it before. This command sets it (the wizard " +
             "does not run it): $get | Set-VM -AutomaticStartAction StartIfRunning")
     }
-    foreach ($card in @($Row.cards | Where-Object { $_ -and $_.DynamicMac })) {
+    $started = ("$($Plan.Method)" -eq 'copy' -and $Row.running)
+    foreach ($card in @($Row.cards | Where-Object { $_ -and $_.DynamicMac -and -not (Test-MoveNoMac "$($_.Mac)") })) {
         $m = ConvertTo-MoveMac "$($card.Mac)"
         $q = ConvertTo-QuotedLiteral $m
-        $found += ("card '$($card.Name)' keeps the MAC $m while $($Row.name) runs, but gets a new one from $range the next time it is turned on " +
-            "(DHCP reservations and licences tied to the MAC break). To keep it, with the VM off: $get | Get-VMNetworkAdapter | Where-Object " +
-            "{ `$_.MacAddress -eq $q } | Set-VMNetworkAdapter -StaticMacAddress $q")
+        $said = "keeps the MAC $m while $($Row.name) runs, but gets a new one from $range the next time it is turned on"
+        if ($started) { $said = "had the MAC ${m}: started anew by the move, it got its MAC from $range (another one, unless the ranges are the same)" }
+        $found += ("card '$($card.Name)' $said (DHCP reservations and licences tied to the MAC break). To keep $m, with the VM off: $get | " +
+            "Get-VMNetworkAdapter | Where-Object { `$_.MacAddress -eq $q } | Set-VMNetworkAdapter -StaticMacAddress $q")
     }
     if ($Way -eq 'to the cluster') { $found += @(Get-MoveImdsWarnings -Row $Row -Plan $Plan -Get $get) }
     return $found
