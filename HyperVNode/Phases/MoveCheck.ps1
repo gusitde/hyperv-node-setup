@@ -141,7 +141,7 @@ function Read-MoveInCheck {
     $Ctx.Plan = $plan
     $reasons = @(Get-MoveCheckReasons -Ctx $Ctx -FromNode $Ctx.Node -ToNode $null -FolderFqdn '')
     if ($WithRole) { $reasons += @(Get-MoveInRoleReasons -Ctx $Ctx) }
-    if ($WithRole -and $Ctx.Group) { Test-MovePlan -Plan $plan -Clustered $run.Record.Proof.clustered }
+    if ($WithRole -and $Ctx.Group) { Test-MovePlan -Plan $plan -Clustered $run.Record.Proof.clustered -Pair "$($run.Record.Proof.method)" }
     else { Test-MovePlan -Plan $plan }
     $Ctx.Blocked = @(@($reasons) + @($plan.Refused) | Where-Object { $_ })
 }

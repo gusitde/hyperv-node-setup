@@ -64,7 +64,9 @@ function Get-MoveCardLines {
         elseif ("$to" -eq "$($card.Switch)") { $text += "it goes on the switch of that name on $there" }
         else { $text += "$there has no switch of that name: it is connected to '$to' there" }
         $text += "; $(Format-MoveVlan "$($card.Vlan)")"
-        if ($card.DynamicMac) { $text += ' (its MAC address is dynamic: Hyper-V gives it another one when the VM is next turned on there)' }
+        $none = ($card.DynamicMac -and (Test-MoveNoMac "$($card.Mac)"))
+        if ($none) { $text += ' (it has no MAC address yet: Hyper-V gives it one when the VM is first turned on)' }
+        elseif ($card.DynamicMac) { $text += ' (its MAC address is dynamic: Hyper-V gives it another one when the VM is next turned on there)' }
         $lines += $text
     }
     return $lines
@@ -140,7 +142,8 @@ function Get-MovePlanWarnings {
 
 # The WARN lines after a move: what the VM does not keep by itself. Way 'to this server': a start
 # action Nothing (the cluster started it before). Both ways: a dynamic MAC address (a VM that a
-# move by copy started anew has got its new one already). Way 'to the
+# move by copy started anew has got its new one already; a card that has no MAC address yet has
+# none to keep and gets no line). Way 'to the
 # cluster': a card that the record says was on a switch of Azure Local itself and is not connected.
 function Get-MoveVerifyWarnings {
     param($Row, $Plan, [string]$Way)
@@ -154,7 +157,7 @@ function Get-MoveVerifyWarnings {
             "does not run it): $get | Set-VM -AutomaticStartAction StartIfRunning")
     }
     $started = ("$($Plan.Method)" -eq 'copy' -and $Row.running)
-    foreach ($card in @($Row.cards | Where-Object { $_ -and $_.DynamicMac })) {
+    foreach ($card in @($Row.cards | Where-Object { $_ -and $_.DynamicMac -and -not (Test-MoveNoMac "$($_.Mac)") })) {
         $m = ConvertTo-MoveMac "$($card.Mac)"
         $q = ConvertTo-QuotedLiteral $m
         $said = "keeps the MAC $m while $($Row.name) runs, but gets a new one from $range the next time it is turned on"

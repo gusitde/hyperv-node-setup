@@ -24,7 +24,9 @@ function ConvertTo-MoveTableRow {
 }
 
 # The two lists of a flow: the VMs that can move (they can be marked), and the VMs that cannot move
-# as they are, each with its reasons. $Cannot holds @{ Row; Why } each.
+# as they are, each with its reasons. $Cannot holds @{ Row; Why } each. A reason is a whole
+# sentence, often longer than the window is wide: each VM that cannot move is a line of its own, not
+# a row of a table (a table breaks a long text in the middle of its columns: seen on a real server).
 function Write-MoveLists {
     param([object[]]$Can, [object[]]$Cannot)
     Write-Section 'VMS THAT CAN MOVE'
@@ -33,7 +35,7 @@ function Write-MoveLists {
     $stopped = @($Cannot | Where-Object { $_ })
     if ($stopped.Count -eq 0) { return }
     Write-Section 'CANNOT MOVE AS THEY ARE'
-    Write-Table ($stopped | ForEach-Object { [pscustomobject]@{ VM = $_.Row.name; On = $_.Row.computer; Why = (@($_.Why) -join '; ') } })
+    foreach ($s in $stopped) { Write-Line 'INFO' "$($s.Row.name) on $($s.Row.computer): $(@($s.Why) -join '; ')" }
 }
 
 # Writes one page of the list to mark: its lines with their keys, and, when the list has more pages
