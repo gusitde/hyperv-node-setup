@@ -23,6 +23,7 @@ h1{margin:6px 0 4px;font-size:30px} h2{margin:34px 0 10px;font-size:19px}
 table{border-collapse:collapse;width:100%;background:#fff;border:1px solid #dfe3e8;font-size:14px}
 th{text-align:left;background:#eef1f5;padding:9px 12px;font-size:12px;letter-spacing:.05em;color:#3b4350}
 td{padding:10px 12px;border-top:1px solid #e8ebef;vertical-align:top}
+th{white-space:nowrap} td:first-child{min-width:170px} td:nth-child(2){min-width:150px} td:nth-child(8){min-width:190px}
 .sub{color:#6a7380;font-size:12px;margin-top:3px;word-break:break-all} .small{font-size:12.5px}
 .num{white-space:nowrap;font-variant-numeric:tabular-nums}
 .pill{display:inline-block;padding:2px 9px;border-radius:10px;font-size:12px;font-weight:600}
