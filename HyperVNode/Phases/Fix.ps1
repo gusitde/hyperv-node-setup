@@ -58,7 +58,7 @@ function Read-FixVMs {
 # One helper: the VMs that have its issue, the choice, and one step per chosen VM. Returns the exit
 # code of the steps (0 when every chosen VM is done, or none was chosen).
 function Invoke-FixKind {
-    param([string]$Id, [object[]]$Rows)
+    param([string]$Id, [object[]]$Rows, $Cfg)
     $mine = @(Get-FixRowsOf -Rows $Rows -Id $Id)
     $name = "$Id $($script:FixKinds[$Id].Name)"
     Write-Title $name
@@ -66,7 +66,7 @@ function Invoke-FixKind {
     $picked = @(Read-FixVMs -Rows $mine)
     if ($picked.Count -eq 0) { Write-Line 'INFO' 'No VM was chosen. Nothing was changed.'; return 0 }
     $steps = @($picked | ForEach-Object { New-FixStep -Id $Id -Row $_ })
-    $run = Invoke-FlowSteps -Title $name -Steps $steps -Ctx @{ Exit = $null; Said = '' }
+    $run = Invoke-FlowSteps -Title $name -Steps $steps -Ctx @{ Exit = $null; Said = ''; Cfg = $Cfg }
     $failed = @($run.Rows | Where-Object { $_.Result -eq 'FAIL' }).Count
     if ($run.Exit -eq 0 -and $failed -gt 0) { return 3 }
     return $run.Exit
@@ -107,6 +107,6 @@ function Invoke-FixIssues {
         if (-not (Test-CanAsk)) { return $code }
         $id = Read-FixKind
         if (-not $id) { return $code }
-        $code = [int](Invoke-FixKind -Id $id -Rows $page.Rows)
+        $code = [int](Invoke-FixKind -Id $id -Rows $page.Rows -Cfg $Cfg)
     }
 }

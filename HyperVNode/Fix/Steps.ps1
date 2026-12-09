@@ -56,14 +56,22 @@ function New-FixIsoStep {
     $step.Command = 'Get-VMDvdDrive | Set-VMDvdDrive -Path $null'
     $step.Ask = "Take the ISO out of $($Row.Name)?"
     $step.Action = { param($c, $s) $c.Said = "$(Invoke-FixOnNode -Fqdn $s.Data.Fqdn -Do $script:FixIsoDo -Arguments @($s.Data.Id))" }
-    $step.Check = { param($c, $s) Test-FixIso -Said $c.Said -Row $s.Data }
+    $step.Check = { param($c, $s) Test-FixIso -Ctx $c -Row $s.Data }
     return (New-FlowStep @step)
 }
 
-# Reads 12.3 back: no ISO is attached any more.
+# Reads 12.3 back: no ISO is attached any more. The drives are read until they are empty, for at
+# most the seconds of the setting SettleSeconds: Hyper-V lets go of the media a moment after the
+# command returns (seen on real machines: still shown right after it, gone seconds later).
 function Test-FixIso {
-    param([string]$Said, $Row)
-    return (New-StepCheck -Ok ("$Said" -eq '0') -Good "$($Row.Name): no ISO is attached" -Bad "$($Row.Name): $Said ISO file(s) still attached")
+    param($Ctx, $Row)
+    $left = "$($Ctx.Said)"
+    if ($left -ne '0') {
+        $wait = @{ Read = { "$(Invoke-FixOnNode -Fqdn $Row.Fqdn -Do $script:FixIsoLeftDo -Arguments @($Row.Id))" }; Done = { param($l) "$($l[0])" -eq '0' }
+            Seconds = [int]$Ctx.Cfg.SettleSeconds; PollSeconds = [int]$Ctx.Cfg.PollSeconds }
+        $left = "$(@(Wait-ForValue @wait)[0])"
+    }
+    return (New-StepCheck -Ok ($left -eq '0') -Good "$($Row.Name): no ISO is attached" -Bad "$($Row.Name): $left ISO file(s) still attached")
 }
 
 # 12.4: the checkpoints that a person made are deleted, and Hyper-V merges them.

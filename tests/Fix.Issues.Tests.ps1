@@ -11,21 +11,26 @@ BeforeAll {
         return @{ Name = $Name; Id = "11111111-2222-3333-4444-0000000000$Tail"; State = $State; Version = $Version; Compat = $Compat; Mode = $Mode
             Iso = $Iso; Own = $Own; Other = $Other }
     }
-    # The stand-in for the nodes: HVFix.Vms holds the VMs of each node, HVFix.Calls every call ("kind@node:id"), and
-    # HVFix.Throw the kinds that fail. A change is made to the stand-in VM, and the answer is what the node reads back.
-    function script:Install-FixMocks {
+    # The VMs of the stand-in nodes: one with each issue, one of Azure Local itself, and one of a version the server does not run.
+    function script:New-FixWorld {
         $n1 = @((New-FixVm 'APP-VM-01' '01' -Compat 'False' -Mode 'CommonClusterFeatureSet'),
             (New-FixVm 'APP-VM-02' '02' -State 'Off' -Compat 'False' -Mode 'CommonClusterFeatureSet' -Iso 1),
             (New-FixVm 'APP-VM-03' '03' -Mode 'CommonClusterFeatureSet' -Own 2 -Other 1))
         $n2 = @((New-FixVm 'APP-VM-04' '04' -Iso 2 -Version '12.0'), (New-FixVm 'AZL-OLD-arcbridge-control-plane' '05' -Compat 'False'))
         $vms = @{ 'azl-n1.corp.example' = $n1; 'azl-n2.corp.example' = $n2; 'azl-n3.corp.example' = @() }
-        $global:HVFix = @{ Calls = @(); Throw = @(); Vms = $vms }
+        return @{ Calls = @(); Throw = @(); Vms = $vms; Slow = 0 }
+    }
+    # The stand-in for the nodes: HVFix.Vms holds the VMs of each node, HVFix.Calls every call ("kind@node:id"), and
+    # HVFix.Throw the kinds that fail. A change is made to the stand-in VM, and the answer is what the node reads back.
+    function script:Install-FixMocks {
+        $global:HVFix = New-FixWorld
         Mock Invoke-FixOnNode {
             $text = "$Do"
             $kind = 'read'
             if ($text -like '*Set-VMProcessor*') { $kind = 'compat' }
             if ($text -like '*Set-VMDvdDrive*') { $kind = 'iso' }
             if ($text -like '*Remove-VMSnapshot*') { $kind = 'checkpoint' }
+            if ($kind -eq 'read' -and $Arguments) { $kind = 'isoleft' }
             $tail = ''
             if ($Arguments) { $tail = ':' + "$($Arguments[0])".Substring(34) }
             $global:HVFix.Calls += "$kind@$Fqdn$tail"
@@ -36,7 +41,9 @@ BeforeAll {
                 return @($global:HVFix.Vms[$Fqdn] | ForEach-Object $line)
             }
             $vm = @($global:HVFix.Vms[$Fqdn] | Where-Object { $_.Id -eq "$($Arguments[0])" })[0]
+            if ($kind -eq 'isoleft') { $global:HVFix.Slow--; if ($global:HVFix.Slow -le 0) { $vm.Iso = 0 }; return "$($vm.Iso)" }
             if ($kind -eq 'compat') { $vm.Compat = 'True'; $vm.Mode = 'MinimumFeatureSet'; return "True|MinimumFeatureSet|$($vm.State)" }
+            if ($text -like '*Set-VMDvdDrive*' -and $global:HVFix.Slow -gt 0) { return "$($vm.Iso)" }
             if ($kind -eq 'iso') { $vm.Iso = 0; return '0' }
             $vm.Own = 0
             return "0|$($vm.Other)"
@@ -105,6 +112,12 @@ Describe 'Entry 12: the page and the helpers' {
         Get-Changes | Should -Be @('iso@azl-n1.corp.example:02', 'iso@azl-n2.corp.example:04')
         (Get-HVConsoleMatch '^      Risk: No restart: the VM keeps running\.$').Count | Should -Be 2
         (Get-HVLineMatch '^OK checked: APP-VM-04: no ISO is attached$').Count | Should -Be 1
+    }
+    It 'S-FIX-04: Hyper-V lets go of the ISO a moment later: the read-back waits and reads again before it says that it failed' {
+        $global:HVFix.Slow = 2
+        Invoke-Fix -Answers '12.3', '1', 'y' | Should -Be 0
+        @($global:HVFix.Calls | Where-Object { $_ -like 'isoleft@*' }).Count | Should -Be 2
+        (Get-HVLineMatch '^OK checked: APP-VM-02: no ISO is attached$').Count | Should -Be 1
     }
     It 'S-FIX-05: 12.4 deletes only the checkpoints a person made, after the typed word yes, and says that it cannot be taken back' {
         Invoke-Fix -Answers '12.4', '1', 'yes' | Should -Be 0

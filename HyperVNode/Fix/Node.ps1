@@ -57,6 +57,12 @@ $script:FixIsoDo = {
     "$(@(Get-VMDvdDrive -VM $vm | Where-Object { $_.Path }).Count)"
 }
 
+# The number of ISO files attached to one VM now.
+$script:FixIsoLeftDo = {
+    param([string]$Fqdn, [string]$Id)
+    "$(@(Get-VMDvdDrive -VM (Get-VM -ComputerName $Fqdn -Id $Id -ErrorAction Stop) | Where-Object { $_.Path }).Count)"
+}
+
 # Deletes the checkpoints of one VM that a person made (type Standard). Hyper-V merges their files
 # into the disks afterwards, by itself, while the VM keeps running. A checkpoint of a backup or of
 # Hyper-V Replica is left alone: what made it removes it. Returns "left|other": the checkpoints of a
