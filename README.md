@@ -217,9 +217,11 @@ before you start". On a server of another maker the wizard warns and works the s
 steps of the guide then mean that maker's remote console. The cluster can also be another Windows
 failover cluster, but everything here is described and tested for Azure Local.
 
-For the whole deployment in the order of the work, one step at a time, as it was run on real
-servers, read the [deployment guide](DEPLOYMENT-GUIDE.md): what you do at each step, what the wizard
-does, and how you know the step is done.
+For the work in its order, one step at a time, as it was run on real servers, read the
+[deployment guide](DEPLOYMENT-GUIDE.md): what you do at each step, what the wizard does, and how you
+know the step is done. Its chapter 1 (prepare the loaner, scan the workloads, move the first
+workloads) is what the wizard does today; chapters 2 and 3 (the new cluster, more nodes, the
+clean-up) are coming.
 
 1. Download `HyperV-Node-Setup-2.1.1.zip` from the
    [releases page](https://github.com/gusitde/hyperv-node-setup/releases). Each release holds
