@@ -36,13 +36,15 @@ function Get-DirectorySignInFault {
     return ('Active Directory did not take the sign-in (error 0x{0:X8})' -f $code)
 }
 
-# Signs in to Active Directory as $Credential and reads one thing. Returns '' when it worked, or
-# one sentence why not.
+# Signs in to Active Directory as $Credential and reads the entry. Returns '' when it worked, or
+# one sentence why not. The read is a method (RefreshCache), never a property: PowerShell hides the
+# error of a property that cannot be read, and a wrong password would then look like a sign-in
+# that worked (seen on real machines on 9 Dec 2026).
 function Test-DirectorySignIn {
     param([string]$Root, $Credential)
     try {
         $entry = New-DirectoryRootEntry -Root $Root -Credential $Credential
-        $null = $entry.psbase.NativeObject
+        $entry.psbase.RefreshCache()
         return ''
     }
     catch { return (Get-DirectorySignInFault -Problem $_) }

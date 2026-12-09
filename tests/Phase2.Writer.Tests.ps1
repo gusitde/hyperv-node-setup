@@ -184,7 +184,7 @@ Describe 'Phase 2: the account that writes' {
 Describe 'The reads behind step 2.2a' {
     BeforeAll { Reset-HV }
 
-    It 'a sign-in is made signed and encrypted, as the account that was typed, and never without a place to sign in to' {
+    It 'a sign-in is made signed and encrypted, as the account that was typed, and never without a place to sign in to' -Skip:($env:OS -ne 'Windows_NT') {
         $secret = New-Object System.Security.SecureString
         foreach ($c in 'x1'.ToCharArray()) { $secret.AppendChar($c) }
         $credential = New-Object System.Management.Automation.PSCredential('CORP\adm.one', $secret)
@@ -193,6 +193,13 @@ Describe 'The reads behind step 2.2a' {
         $entry.psbase.Username | Should -Be 'CORP\adm.one'
         $entry.psbase.Path | Should -Be 'LDAP://dc01.corp.example'
         { New-DirectoryRootEntry -Root '' -Credential $credential } | Should -Throw '*no domain and no domain controller is known*'
+    }
+    # The read is a method: a property would hide the error.
+    It 'a sign-in that cannot be made is never taken as one that worked' -Skip:($env:OS -ne 'Windows_NT') {
+        $secret = New-Object System.Security.SecureString
+        foreach ($c in 'x1'.ToCharArray()) { $secret.AppendChar($c) }
+        $credential = New-Object System.Management.Automation.PSCredential('CORP\adm.one', $secret)
+        Test-DirectorySignIn -Root '127.0.0.1:1' -Credential $credential | Should -Not -BeNullOrEmpty
     }
     It 'a failed sign-in is said by its code, never by the text of the error: <Code>' -ForEach @(
         @{ Code = -2147023570; Said = 'the name or the password is not right' }

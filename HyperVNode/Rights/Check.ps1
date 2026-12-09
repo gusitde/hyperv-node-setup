@@ -68,7 +68,8 @@ function Write-RightsRows {
     foreach ($row in @($Rows | Where-Object { $_.Result -ne 'PASS' })) {
         $level = 'WARN'
         if ($row.Result -eq 'FAIL') { $level = 'FAIL' }
-        Write-Line $level "$($row.Right) ($(Get-RightsPhaseText -Phase $row.Phase)): $($row.Result). $($row.Found). $($row.Do)"
+        $where = Get-RightsPhaseText -Phase $row.Phase
+        Write-Line $level "$($row.Right) ($where): $($row.Result). $(ConvertTo-SentenceText "$($row.Found)") $($row.Do)"
     }
     $fail = @($Rows | Where-Object { $_.Result -eq 'FAIL' }).Count
     $unknown = @($Rows | Where-Object { $_.Result -eq 'NOT KNOWN' }).Count
@@ -77,8 +78,8 @@ function Write-RightsRows {
         Write-Line 'OK' "Every right was tested and is there: $($Rows.Count) of $($Rows.Count)."
         return 0
     }
-    Write-Line 'WARN' ("$($Rows.Count - $fail - $unknown) of $($Rows.Count) rights are there, $fail are missing, and $unknown could not be " +
-        'tested. A right that could not be tested is not counted as there.')
+    Write-Line 'WARN' ("$($Rows.Count - $fail - $unknown) of $($Rows.Count) rights are there. Missing: $fail. Could not be tested: $unknown. " +
+        'A right that could not be tested is not counted as there.')
     return 1
 }
 

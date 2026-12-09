@@ -60,7 +60,7 @@ Describe 'Check the rights: the rows' {
         @($rows | Where-Object { $_.Result -eq 'PASS' }).Count | Should -Be 8
         Clear-HVRun
         Invoke-CheckRights -Cfg (Get-Cfg) | Should -Be 1
-        $count = '^WARN 8 of 10 rights are there, 0 are missing, and 2 could not be tested\. A right that could not be tested is not counted as there\.$'
+        $count = '^WARN 8 of 10 rights are there\. Missing: 0\. Could not be tested: 2\. A right that could not be tested is not counted as there\.$'
         (Get-HVLineMatch $count).Count | Should -Be 1
     }
     It 'S-RIGHTS-02: Hyper-V is not on this server yet: what it reads on the nodes is NOT KNOWN' {
@@ -156,8 +156,9 @@ Describe 'Check the rights: the rows' {
         @($rows | Where-Object { $_.Result -ne 'PASS' -and -not $_.Do }).Count | Should -Be 0
         Clear-HVRun
         Invoke-CheckRights -Cfg (Get-Cfg) | Should -Be 1
-        (Get-HVLineMatch '^FAIL May write the delegation settings of the computer accounts \(phase 2\): FAIL\. ').Count | Should -Be 1
-        (Get-HVLineMatch '^WARN Holds the right to set delegation \(phase 2\): NOT KNOWN\. ').Count | Should -Be 1
+        $fail = '^FAIL May write the delegation settings of the computer accounts \(phase 2\): FAIL\. Active Directory does not let it '
+        (Get-HVLineMatch $fail).Count | Should -Be 1
+        (Get-HVLineMatch '^WARN Holds the right to set delegation \(phase 2\): NOT KNOWN\. Not a member of ').Count | Should -Be 1
         (Get-HVLineMatch '^WARN Full control of the cluster \(phase 5\): NOT KNOWN\. ').Count | Should -Be 1
     }
     It 'S-RIGHTS-05: the run says as which account and when it checked, and that nothing was changed' {
