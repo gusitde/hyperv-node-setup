@@ -50,11 +50,11 @@ Describe 'Saving and reading the notes' {
         Save-PhaseResult -Phase 4 -Code 0
         (Read-PhaseState)['4'].code | Should -Be 0
     }
-    It 'only the keys 1 to 5 are taken from the file' {
+    It 'only the keys 1 to 6 are taken from the file' {
         $text = ('{ "_computer": "HV-NODE-01", "0": { "code": 0, "at": "x" }, "1": { "code": 0, "at": "x" }, "5": { "code": 1, "at": "y" }, ' +
-            '"6": { "code": 0, "at": "x" }, "55": { "code": 0, "at": "x" }, "abc": 1 }')
+            '"6": { "code": 0, "at": "x" }, "7": { "code": 0, "at": "x" }, "55": { "code": 0, "at": "x" }, "abc": 1 }')
         Set-Content -LiteralPath $global:HVPhaseStatePath -Value $text
-        @((Read-PhaseState).Keys | Sort-Object) | Should -Be @('1', '5')
+        @((Read-PhaseState).Keys | Sort-Object) | Should -Be @('1', '5', '6')
         (Read-PhaseState)['5'].code | Should -Be 1
     }
     It 'a saved result of phase 5 is read back with its code and the time' {
@@ -147,6 +147,7 @@ Describe 'Invoke-Phase' {
     It 'phase <Number> runs only <Name>, with the settings, and returns its code' -ForEach @(
         @{ Number = 1; Name = 'Invoke-PhaseSetup' }, @{ Number = 2; Name = 'Invoke-PhaseLink' }
         @{ Number = 3; Name = 'Invoke-PhaseScan' }, @{ Number = 4; Name = 'Invoke-PhaseReport' }, @{ Number = 5; Name = 'Invoke-PhaseMove' }
+        @{ Number = 6; Name = 'Invoke-PhaseMigration' }
     ) {
         Set-HVFakeCode $Name 3
         Invoke-Phase -Number $Number -Cfg $script:Cfg | Should -Be 3

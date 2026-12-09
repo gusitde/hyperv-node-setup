@@ -16,7 +16,7 @@ Describe 'Invoke-HyperVNode' {
     }
 
     It 'it starts with the banner and the SERVER section' {
-        Set-HVAnswers @('9')
+        Set-HVAnswers @('10')
         $null = Invoke-HyperVNode -Bound @{}
         (Get-HVConsoleMatch 'HYPER-V NODE SETUP').Count | Should -Be 1
         (Get-HVConsoleMatch '^==== SERVER ').Count | Should -Be 1
@@ -37,7 +37,7 @@ Describe 'Invoke-HyperVNode' {
         (Get-HVConsoleMatch '^-- First page').Count | Should -Be 0
     }
     It 'a session that can ask and names no phase shows the first page' {
-        Set-HVAnswers @('9')
+        Set-HVAnswers @('10')
         Invoke-HyperVNode -Bound @{} | Select-Object -Last 1 | Should -Be 0
         (Get-HVConsoleMatch '^-- First page').Count | Should -Be 1
         @($global:HVPrompts).Count | Should -Be 1
@@ -50,11 +50,11 @@ Describe 'Invoke-HyperVNode' {
         (Get-HVLineMatch '^INFO This session cannot ask: the first page is left out, and phase 1 shows its dry run').Count | Should -Be 1
         (Get-HVConsoleMatch '^-- First page').Count | Should -Be 0
     }
-    It 'the line of a session that cannot ask names the phases that -Phase takes: 1 to 5' {
+    It 'the line of a session that cannot ask names the phases that -Phase takes: 1 to 6' {
         Set-HVCanAsk $false
         Set-HVFakeCode 'Invoke-PhaseSetup' 1
         $null = Invoke-HyperVNode -Bound @{}
-        (Get-HVLineMatch '-Phase 1 to 5 names another phase\.$').Count | Should -Be 1
+        (Get-HVLineMatch '-Phase 1 to 6 names another phase\.$').Count | Should -Be 1
         (Get-HVLineMatch '-Phase 1 to 4').Count | Should -Be 0
     }
     It 'a failed preflight ends with 1 before anything else: no settings, no phase, no first page' {

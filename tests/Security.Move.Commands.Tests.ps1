@@ -180,7 +180,7 @@ Describe 'An open folder of the wizard: phase 5 does not start' {
     }
     It 'through the first page (choice 5): the FAIL line, no change, exit 1 at Exit' {
         Clear-HVRun
-        Set-HVAnswers @('5', '', '9')
+        Set-HVAnswers @('5', '', '10')
         Get-HVExit (Invoke-HyperVNode -Bound @{ ClusterName = 'AZL-OLD'; SwitchName = 'ExtSwitch' }) | Should -Be 1
         (Get-HVLineMatch $script:Fail).Count | Should -Be 1
         @(Get-HVChangeCalls).Count | Should -Be 0

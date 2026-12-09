@@ -6,7 +6,7 @@ while the cluster is made anew. The work has three chapters:
 
 | Chapter | What happens | In this guide |
 |---------|--------------|---------------|
-| 1 | Prepare the loaner, scan the workloads, move the first workloads | steps 1 to 15, below |
+| 1 | Prepare the loaner, scan the workloads, move the first workloads, write the migration report | steps 1 to 16, below |
 | 2 | Set up the new cluster, and move more workloads: from the loaner to the new cluster, and from the old cluster to the loaner | coming soon |
 | 3 | Add two more nodes to the new Azure Local cluster, clean up the loaner, clean up the records of the old cluster | coming soon |
 
@@ -22,8 +22,9 @@ and every step as the wizard prints it is in [DRY-RUN.html](DRY-RUN.html). Open 
 a browser, from the unzipped folder.
 
 Where this guide and those two pages differ, this guide says how the wizard works now: they do not
-show the storage step (step 5) and the operating system of the test VM (step 7) yet, and they
-describe phase 5 as it was before the move by copy (steps 11 to 14).
+show the storage step (step 5), the operating system of the test VM (step 7) and the migration
+report (step 15) yet, they describe phase 5 as it was before the move by copy (steps 11 to 14), and
+their first page has the numbers of the earlier version (see step 4 for the numbers of today).
 
 The names in this guide are made up: the loaner is `HV-NODE-01`, the old cluster is `AZL-OLD` with
 the nodes `AZL-N1` and `AZL-N2`, the domain is `corp.example`, and a VM is `APP-VM-01`.
@@ -33,14 +34,17 @@ the nodes `AZL-N1` and `AZL-N2`, the domain is `corp.example`, and a VM is `APP-
 The steps below were run in this order on real servers, at the console, in December 2026: a Dell
 PowerEdge server with Windows Server 2022 and a two-node Azure Local cluster (24H2).
 
-- Run there: the RAID drive (step 5), phase 1 with the test VM built all the way to Windows with
-  an address from DHCP (steps 6 and 7), phases 2, 3 and 4 (steps 8 to 10), the path proof (step 11),
-  and VMs moved from the cluster to the server and back (steps 12 and 14).
+- Run there: the RAID drive (step 5), phase 1 with the install of the Hyper-V role and its
+  restart and the test VM built all the way to Windows with an address from DHCP (steps 6 and 7),
+  phases 2, 3 and 4 (steps 8 to 10), the path proof (step 11), VMs moved from the cluster to the
+  server and back (steps 12 and 14), among them a VM in daily use, and the migration report
+  (step 15).
 - Also run there, by hand: the undo of phase 2 and of phase 1 as the chapter "Undo, per phase" of
   [GUIDE.html](GUIDE.html) gives it (the link in Active Directory, the test VM, the switch, the
   host settings, the role, the firewall rules and the port names; not the data volume).
-- Not run on real servers yet: the install of the Hyper-V role with its restart (step 1.4: the lab
-  server had the role already), a fixed address for the test VM, a test VM with Linux, a server
+- Not run on real servers yet: two repairs that the runs led to (the name for the cluster
+  commands is picked again after their install; the window context is cleared before a Windows
+  feature is installed: both are in "If something stops"), a fixed address for the test VM, a test VM with Linux, a server
   with Windows Server 2025, and a run from a settings file without a person.
 
 ## How the wizard works with you
@@ -63,8 +67,8 @@ PowerEdge server with Windows Server 2022 and a two-node Azure Local cluster (24
 
 An empty Dell server becomes a Hyper-V node with one test VM: the loaner. It is linked with the
 old cluster. Both sides are scanned and a sizing report is written. Then the first workloads move
-from the old cluster to the loaner. At the end of this chapter the loaner runs them, and you know
-from the report what fits where.
+from the old cluster to the loaner. At the end of this chapter the loaner runs them, you know
+from the report what fits where, and the migration report says what was moved.
 
 ### Chapter 1 on one page
 
@@ -84,7 +88,8 @@ from the report what fits where.
 | 12 | Phase 5: move VMs from the cluster to the server | the VMs you mark, and their cluster roles |
 | 13 | Look at each VM that arrived | nothing |
 | 14 | Phase 5: move VMs from the server to the cluster (the way back) | the VMs you mark, and their cluster roles |
-| 15 | At the end of chapter 1 | nothing |
+| 15 | Phase 6: write the migration report | nothing (it writes one page next to the script) |
+| 16 | At the end of chapter 1 | nothing |
 
 ---
 
@@ -201,14 +206,15 @@ The wizard checks the server and shows its first page:
      3) Phase 3 - Scan both sides
      4) Phase 4 - Create the report
      5) Phase 5 - Move VMs
-     6) Check the test VM: is it ready to move?
-     7) Prepare the test VM for a move (the ISO leaves it)
-     8) Settings: show them, or have the questions asked again
-     9) Exit
+     6) Phase 6 - Migration report
+     7) Check the test VM: is it ready to move?
+     8) Prepare the test VM for a move (the ISO leaves it)
+     9) Settings: show them, or have the questions asked again
+    10) Exit
 ```
 
-You choose by number. Enter takes the number in brackets. Phase 5 is never offered by Enter: you
-type 5. A phase that is done shows the time it was done.
+You choose by number. Enter takes the number in brackets. Phase 5 and phase 6 are never offered by
+Enter: you type 5 or 6. A phase that is done shows the time it was done.
 
 Done when: the lines above the first page show OK for the PowerShell modules and "Member of the
 domain" with the name of your domain. A FAIL there names what is missing: fix it and start again.
@@ -281,7 +287,7 @@ server that has the Hyper-V role already there is no restart: the phase goes on 
 step 7.
 
 Your answers are saved next to the script in `HyperV-Node.answers.json`. To change one later,
-choose **8** on the first page.
+choose **9** on the first page.
 
 ### Step 7. Phase 1, second part: switch, test VM, operating system
 
@@ -310,7 +316,7 @@ Done when: step 1.10 is OK, and entry **6** of the first page ("Check the test V
 move?") shows no FAIL.
 
 If you chose to install the operating system by hand instead, install it from the ISO in the
-console of the VM, then choose **7** on the first page: the ISO must leave the VM before it can
+console of the VM, then choose **8** on the first page: the ISO must leave the VM before it can
 move.
 
 ### Step 8. Phase 2: link the server with the cluster
@@ -488,18 +494,51 @@ Manager shows a role for each VM.
 
 Then look at each VM as in step 13.
 
-### Step 15. At the end of chapter 1
+### Step 15. Phase 6: write the migration report
+
+Phase 6 is the last phase of this chapter. It writes one page that says what was moved, for your
+records and for the owners of the workloads. It changes nothing.
+
+1. Choose **6** on the first page.
+2. The wizard goes through three steps and asks nothing:
+
+   | Step | What it does |
+   |------|--------------|
+   | 6.1 The record | reads the record of the moves that phase 5 keeps (`HyperV-Node.moves.json`) |
+   | 6.2 This server now | reads each VM of the record on this server: is it here, its state, its heartbeat, the size of its disk files |
+   | 6.3 Report page | writes `HyperV-Node.migration.html` next to the script and, on a server with a desktop, opens it |
+
+3. Read the page. For each move it has one row: the VM, from where to where, when, how (by copy or
+   live), how long the VM was away, where it is now, its network cards with switch and MAC
+   address, and what to look at (for example a VM that does not start by itself when the server
+   restarts). Entries of the record that do not say "moved" are listed apart, and so are the trips
+   of the test VM.
+4. Know what the page does not know. It asks no other server: for a VM that went to the cluster it
+   says what the record says. A VM that you marked and then did not confirm is not in the record,
+   so it is not on the page.
+5. Run phase 6 again after every round of moves: the page is written anew each time. A run
+   without a person writes it too: `.\Setup-HyperVNode.ps1 -Phase 6`.
+
+With no move on record the wizard says so and writes no page. When this server cannot be read, the
+page is written all the same and says so in each row, and the phase ends as "not complete".
+
+Done when: the page is there, every VM you moved has its row, and you have read the column "to
+look at".
+
+### Step 16. At the end of chapter 1
 
 1. Keep the folder of the wizard on the loaner. It holds the record of the moves
-   (`HyperV-Node.moves.json`), which the next start reads, and the logs.
+   (`HyperV-Node.moves.json`), which the next start reads, the migration report
+   (`HyperV-Node.migration.html`) and the logs.
 2. Keep the test VM. The path to another cluster is proven with it again.
 3. Do not clean up the loaner now: it carries workloads until chapter 3. Until the wizard has
    the steps of chapter 3, the chapter "Undo, per phase" in [GUIDE.html](GUIDE.html) says how to
    take back by hand what the phases did. The order: the VMs first (phase 5 brings them back, and
    it needs the link to do so), then the link of phase 2, then phase 1. Do not leave the link in
    place when the loaner goes: it is a trust between the loaner and the cluster.
-4. Before you send a log, the scan, the VM list or the report to anybody, replace the names of
-   your servers, VMs and accounts, and every IP and MAC address, with made-up ones.
+4. Before you send a log, the scan, the VM list, the report or the migration report to anybody
+   outside, replace the names of your servers, VMs and accounts, and every IP and MAC address,
+   with made-up ones.
 
 Done when: every VM of your plan for this chapter runs on the loaner, and its owner has seen it
 work.

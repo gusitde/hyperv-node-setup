@@ -13,11 +13,11 @@ Describe 'The launcher parameters' {
     ) {
         $script:Launcher.Parameters.ContainsKey($Name) | Should -BeFalse
     }
-    It 'a phase is named with -Phase 1 to 5 and the readiness list with -CheckReady' {
+    It 'a phase is named with -Phase 1 to 6 and the readiness list with -CheckReady' {
         $script:Launcher.Parameters.ContainsKey('Phase') | Should -BeTrue
         $script:Launcher.Parameters.ContainsKey('CheckReady') | Should -BeTrue
         $range = $script:Launcher.Parameters['Phase'].Attributes | Where-Object { $_ -is [System.Management.Automation.ValidateRangeAttribute] }
-        @($range.MinRange, $range.MaxRange) | Should -Be @(1, 5)
+        @($range.MinRange, $range.MaxRange) | Should -Be @(1, 6)
     }
     It '-Phase and -CheckReady cannot be given together: no parameter set holds both' {
         $withBoth = @($script:Launcher.ParameterSets | Where-Object { $_.Parameters.Name -contains 'Phase' -and $_.Parameters.Name -contains 'CheckReady' })
@@ -38,7 +38,7 @@ Describe 'The launcher parameters' {
             @($script:Launcher.Parameters[$n].ParameterSets.Keys) | Should -Contain '__AllParameterSets' -Because "$n is a parameter of every set"
         }
     }
-    It 'a Phase value outside 1 to 5 is refused: <Value>' -ForEach @(@{ Value = 0 }, @{ Value = 6 }, @{ Value = -1 }) {
+    It 'a Phase value outside 1 to 6 is refused: <Value>' -ForEach @(@{ Value = 0 }, @{ Value = 7 }, @{ Value = -1 }) {
         { & $script:Launcher.Path -Phase $Value } | Should -Throw
     }
 }

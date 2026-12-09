@@ -31,7 +31,9 @@ Describe 'Phase 6: the page from the record of the moves' {
 
     It 'ends with 0, its three steps are OK, and the page is next to the script' {
         Invoke-P6 | Should -Be 0
-        foreach ($step in '6\.1 +The record', '6\.2 +This server now', '6\.3 +Report page') { (Get-HVConsoleMatch "^  $step +OK +\d\d:\d\d").Count | Should -Be 1 }
+        foreach ($step in '6\.1 +The record', '6\.2 +This server now', '6\.3 +Report page') {
+            (Get-HVConsoleMatch "^  $step +OK +\d\d:\d\d").Count | Should -Be 1
+        }
         (Get-HVLineMatch '^OK checked: 2 move\(s\) of 2 workload VM\(s\) are on record, and 0 entry\(ies\) that do not say moved$').Count | Should -Be 1
         (Get-HVLineMatch '^OK checked: 2 of 2 VM\(s\) of the record are on this server now$').Count | Should -Be 1
         (Get-HVLineMatch '^OK Phase 6 is complete\. Nothing was moved\. Nothing was changed\.$').Count | Should -Be 1
@@ -68,7 +70,9 @@ Describe 'Phase 6: the page from the record of the moves' {
             Get-HVCallCount 'Start-Process' | Should -Be 0
             $global:HVDesktop = $true
             $null = Invoke-P6
-            Should -Invoke Start-Process -Times 1 -Exactly -ParameterFilter { $FilePath -eq 'C:\Windows\explorer.exe' -and $ArgumentList -eq ('"' + (Get-Page) + '"') }
+            Should -Invoke Start-Process -Times 1 -Exactly -ParameterFilter {
+                $FilePath -eq 'C:\Windows\explorer.exe' -and $ArgumentList -eq ('"' + (Get-Page) + '"')
+            }
         }
         finally { $env:SystemRoot = $old }
     }
@@ -85,7 +89,8 @@ Describe 'Phase 6: what the page says when the record and this server differ' {
     }
     It 'a VM that went to the cluster is said to be there by the record, and that server is not asked' {
         $vm = New-HVMoveVm -Name 'APP-BACK01'
-        $back = @{ Vm = $vm; Way = 'to the cluster'; Result = 'role made'; From = "$env:COMPUTERNAME"; To = 'AZL-N1'; Folder = 'C:\ClusterStorage\Volume1\APP-BACK01' }
+        $back = @{ Vm = $vm; Way = 'to the cluster'; Result = 'role made'; From = "$env:COMPUTERNAME"; To = 'AZL-N1'
+            Folder = 'C:\ClusterStorage\Volume1\APP-BACK01' }
         $null = Set-HVMoveProof -Moves @((New-HVMoveEntry @back))
         Invoke-P6 | Should -Be 0
         Read-Page | Should -Match 'not on this server: the record says it went to AZL-N1 \(that server was not asked\)'
@@ -132,7 +137,8 @@ Describe 'Phase 6: no page without a record to report' {
     It 'no record: an INFO line, exit 1, no page, no step' {
         if ([System.IO.File]::Exists((Get-HVMoveRecordPath))) { Remove-Item -LiteralPath (Get-HVMoveRecordPath) }
         Invoke-P6 | Should -Be 1
-        (Get-HVLineMatch '^INFO No move is on record yet \(.+HyperV-Node\.moves\.json\): phase 5 moves VMs first\. No page was written\.$').Count | Should -Be 1
+        $said = '^INFO No move is on record yet \(.+HyperV-Node\.moves\.json\): phase 5 moves VMs first\. No page was written\.$'
+        (Get-HVLineMatch $said).Count | Should -Be 1
         [System.IO.File]::Exists((Get-Page)) | Should -BeFalse
         (Get-HVConsoleMatch 'STEP 1/3').Count | Should -Be 0
     }
@@ -145,15 +151,16 @@ Describe 'Phase 6: no page without a record to report' {
     It 'a record that cannot be read: a FAIL line names the file, exit 1, no page, and the record is not touched' {
         $path = Set-HVMoveRecord -Text '{ cut'
         Invoke-P6 | Should -Be 1
-        (Get-HVLineMatch '^FAIL Phase 6: the record of the moves .+HyperV-Node\.moves\.json cannot be read \(.+\)\. No page was written\.$').Count | Should -Be 1
+        $said = '^FAIL Phase 6: the record of the moves .+HyperV-Node\.moves\.json cannot be read \(.+\)\. No page was written\.$'
+        (Get-HVLineMatch $said).Count | Should -Be 1
         [System.IO.File]::Exists((Get-Page)) | Should -BeFalse
         [System.IO.File]::ReadAllText($path) | Should -Be '{ cut'
     }
     It 'a record that another computer wrote: a FAIL line names that computer, exit 1, no page' {
         $null = Set-HVMoveProof -Computer 'HV-NODE-77' -Moves @((Add-Arrived -Name 'APP-WEB01'))
         Invoke-P6 | Should -Be 1
-        (Get-HVLineMatch '^FAIL Phase 6: the record of the moves .+ was written on HV-NODE-77: it is not this server''s record\. No page was written\.$').Count |
-            Should -Be 1
+        $said = '^FAIL Phase 6: the record of the moves .+ was written on HV-NODE-77: it is not this server''s record\. No page was written\.$'
+        (Get-HVLineMatch $said).Count | Should -Be 1
         [System.IO.File]::Exists((Get-Page)) | Should -BeFalse
     }
 }

@@ -20,8 +20,8 @@ Describe 'The help text of the launcher: what the wizard does' {
         $d = $script:Help.Description
         $d | Should -Match 'THE FIRST PAGE'
         foreach ($line in '1  Phase 1 - Set up this node', '2  Phase 2 - Link with the cluster', '3  Phase 3 - Scan both sides',
-            '4  Phase 4 - Create the report', '5  Phase 5 - Move VMs', '6  Check the test VM', '7  Prepare the test VM for a move',
-            '8  Settings', '9  Exit') {
+            '4  Phase 4 - Create the report', '5  Phase 5 - Move VMs', '6  Phase 6 - Migration report', '7  Check the test VM',
+            '8  Prepare the test VM for a move', '9  Settings', '10 Exit', '0  Storage - make a RAID drive for the VMs') {
             $d | Should -Match ([regex]::Escape($line))
         }
     }
@@ -61,6 +61,7 @@ Describe 'The help text of the launcher: what the wizard does' {
         $d | Should -Match 'A RUN WITHOUT THE FIRST PAGE'
         $d | Should -Match '-Phase 3, -Phase 4'
         $d | Should -Match '-Phase 5\s+in a session that cannot ask it reads and reports and moves nothing:'
+        $d | Should -Match '-Phase 6\s+writes the migration report of what phase 5 moved\. It only reads\.'
         $d | Should -Match 'exit code 0, or 1 when something was left half done'
         $d | Should -Match 'Exit codes: 0 done, 1 cannot go on, not complete, or nobody could answer a question'
     }

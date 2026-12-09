@@ -259,15 +259,17 @@ folder.
 
   What would you like to do?
 
+     0) Storage - make a RAID drive for the VMs (before phase 1, only where it is needed)
      1) Phase 1 - Set up this node         not run yet
      2) Phase 2 - Link with the cluster    not run yet
      3) Phase 3 - Scan both sides          not run yet
      4) Phase 4 - Create the report        not run yet
      5) Phase 5 - Move VMs                 not run yet
-     6) Check the test VM: is it ready to move?
-     7) Prepare the test VM for a move (the ISO leaves it)
-     8) Settings: show them, or have the questions asked again
-     9) Exit
+     6) Phase 6 - Migration report         not run yet
+     7) Check the test VM: is it ready to move?
+     8) Prepare the test VM for a move (the ISO leaves it)
+     9) Settings: show them, or have the questions asked again
+    10) Exit
 
     choice # [1]:
 ```
