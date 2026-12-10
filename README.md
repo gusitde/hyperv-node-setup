@@ -17,7 +17,7 @@ it in a browser from the unzipped folder.
   <br><sub>The first page, from a stored run on the stand-in server. All names are made up.</sub>
 </p>
 
-**At a glance** (`V 2.2.0`): six phases chosen by number on one first page, every change a step of
+**At a glance** (`V 2.3.0`): six phases chosen by number on one first page, every change a step of
 its own with its command, a sizing report on one page that needs no internet, four pages to read
 before the first run, thirteen stored end-to-end runs, 65 numbered lab checks (L1 to L65) and more
 than 5,900 automated tests that need no server.
@@ -223,14 +223,14 @@ know the step is done. Its chapter 1 (prepare the loaner, scan the workloads, mo
 workloads) is what the wizard does today; chapters 2 and 3 (the new cluster, more nodes, the
 clean-up) are coming.
 
-1. Download `HyperV-Node-Setup-2.2.0.zip` from the
+1. Download `HyperV-Node-Setup-2.3.0.zip` from the
    [releases page](https://github.com/gusitde/hyperv-node-setup/releases). Each release holds
    `HyperV-Node-Setup-<version>.zip`, with its SHA-256 in the release notes. A version that has not
    yet run on a real server is marked as a pre-release there.
 2. Compare the SHA-256 before you unzip. If it is not the same, do not use the file.
 
    ```powershell
-   Get-FileHash .\HyperV-Node-Setup-2.2.0.zip -Algorithm SHA256
+   Get-FileHash .\HyperV-Node-Setup-2.3.0.zip -Algorithm SHA256
    ```
 
 3. If Windows shows **Unblock** in the properties of the zip, check it before you unzip. Unzip it and
@@ -417,7 +417,10 @@ with the release.
 
 ## What is new
 
-**After 2.2.0 (in the code, not in a release yet)**
+**2.3.0: validate on the first day, fix what the report finds, keep a second copy**
+
+What the first run with a customer asked for. Each part below was run on real servers (a
+two-node cluster and one server) before this release, except where a line says otherwise.
 
 - **A move by copy can keep the old disk files at the source.** A run of phase 5 that moves by
   copy asks once "Keep the old disk files at the source after each move?". Enter means no, as
@@ -443,6 +446,12 @@ with the release.
   runs them elsewhere, and the wizard reads back that they were made.
 - A failed step can be tried again in place: answer `r`. The phase does not start again. It is
   offered for a step that only reads and for a step whose change can be repeated as it is.
+- **Not run on real servers yet:** the way of phase 2 that saves the commands for a domain
+  administrator to run elsewhere; and, for the kept files, a second try of a removal that stopped
+  half way and the two cases where the clean-up holds back (a node that phase 5 does not use, a
+  VM that uses a kept file). The automated tests cover them.
+- **Not in step yet, as in 2.2.0:** `GUIDE.html`, `DRY-RUN.html`, the mock-up and the pictures of
+  this README show version 2.1.1. A part of the automated tests still expects older texts.
 
 **2.2.0: chapter 1**
 
