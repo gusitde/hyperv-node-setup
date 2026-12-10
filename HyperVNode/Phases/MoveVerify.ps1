@@ -78,17 +78,22 @@ function Find-MoveGuestNow {
 # The folder a VM left at the source, looked at (through the administrative share of a node): what is
 # still in it is named. The wizard deletes nothing there; after a move by copy (-Copy) it has
 # removed the files of the VM itself, as Hyper-V does after a move, and nothing else; when the run
-# kept the old disk files (-Kept), the line says that they stay on purpose.
+# kept the old disk files (-Kept), the line says that they stay on purpose; a folder that holds
+# no file then (the disks lay elsewhere) says that the kept files are not in it.
 function Write-MoveLeftFolder {
     param([string]$Fqdn, [string]$Path, [string]$Where, [switch]$Copy, [switch]$Kept)
     if (-not $Path) { return }
     $left = Get-NodeFolderFiles -Fqdn $Fqdn -Path $Path -Max 5
     $note = 'the wizard deletes nothing'
     if ($Copy) { $note = 'the wizard removed only the files of the VM itself' }
-    if ($Copy -and $Kept) { $note = 'the old disk files stay there, as this run asked: the record of the moves names them' }
+    $empty = $note
+    if ($Copy -and $Kept) {
+        $note = 'the old disk files stay there, as this run asked: the record of the moves names them'
+        $empty = 'the old disk files that this run kept are not in this folder: the record of the moves names them'
+    }
     $text = "the folder $Path on $Where could not be looked at"
     if ($left.State -eq 'files') { $text = "left in $Path on ${Where}: $(@($left.Files) -join ', ') ($note)" }
-    if ($left.State -eq 'empty') { $text = "the folder $Path on $Where holds no file now ($note)" }
+    if ($left.State -eq 'empty') { $text = "the folder $Path on $Where holds no file now ($empty)" }
     if ($left.State -eq 'none') { $text = "the folder $Path on $Where is gone" }
     Write-Line 'INFO' $text
 }

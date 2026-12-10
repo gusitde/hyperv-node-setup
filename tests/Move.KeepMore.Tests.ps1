@@ -206,6 +206,10 @@ Describe 'The clean-up of kept files' {
         Clear-HVRun
         Write-MoveLeftFolder -Fqdn $global:HVKeepNode -Path $script:Folder -Where 'AZL-N1' -Copy
         @(Get-HVLineMatch '^INFO left in .*\(the wizard removed only the files of the VM itself\)$').Count | Should -Be 1
+        Clear-HVRun
+        Mock Get-NodeFolderFiles { @{ State = 'empty'; Files = @() } }
+        Write-MoveLeftFolder -Fqdn $global:HVKeepNode -Path $script:Folder -Where 'AZL-N1' -Copy -Kept
+        @(Get-HVLineMatch '^INFO the folder .* holds no file now \(the old disk files that this run kept are not in this folder: ').Count | Should -Be 1
     }
     It 'the other direction: files kept on this server by a move to the cluster are removed once the VM is on a node alone' {
         $path = 'V:\Hyper-V\APP-VM-02\Virtual Hard Disks\APP-VM-02.vhdx'
