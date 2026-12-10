@@ -99,7 +99,7 @@ function Close-MoveKept {
     $null = Save-MoveRecord -Record $Run.Record
 }
 
-# The work of step K.1: looked at again right before the removal (the VM is still at the other side
+# The work of a step K.n: looked at again right before the removal (the VM is still at the other side
 # alone, and no VM uses a kept file), then each kept file that is there now is removed. Every file
 # is looked at again here, not taken from the list of the page: when the step is tried again, a
 # file that an earlier try removed is passed over. Only a path that the record names and
@@ -116,7 +116,7 @@ function Remove-MoveKeptFiles {
     foreach ($file in @($now | Where-Object { $_.State -eq 'there' })) { Remove-Item -LiteralPath $file.Open -Force -ErrorAction Stop }
 }
 
-# Reads step K.1 back: every kept file of the entry is gone now. Then the entry says so with the
+# Reads a step K.n back: every kept file of the entry is gone now. Then the entry says so with the
 # time (Close-MoveKept). A file that is still there, or cannot be looked at, fails the step: the
 # entry stays as it was, and the files are offered again.
 function Test-MoveKeptGone {
@@ -128,13 +128,15 @@ function Test-MoveKeptGone {
     return (New-StepCheck -Ok ($left.Count -eq 0) -Good $good -Bad "still there, or not to be looked at: $($left -join '; ')")
 }
 
-# Step K.1 for one VM: its kept files are deleted after the typed word yes. A no leaves them.
+# Step K.n for one VM: its kept files are deleted after the typed word yes. A no leaves them. $Number
+# counts the VMs that are offered (K.1, K.2, ...): the results table finds the row of a step by its
+# id, so two VMs must never share one.
 function New-MoveKeptStep {
-    param($Row)
+    param($Row, [int]$Number = 1)
     $entry = $Row.Entry
     $name = "$($entry.vm)"
     $there = @($Row.Files | Where-Object { $_.State -eq 'there' })
-    $step = @{ Id = 'K.1'; Name = "Remove the old files: $name"; Changes = 'server'; Typed = $true; OnNo = 'skip'; OnFail = 'continue'
+    $step = @{ Id = "K.$Number"; Name = "Remove the old files: $name"; Changes = 'server'; Typed = $true; OnNo = 'skip'; OnFail = 'continue'
         Again = $true; Data = $Row }
     if ($Row.Fqdn) { $step.Changes = 'cluster' }
     $step.What = @("deletes the $($there.Count) old disk file(s) of $name on $($Row.Side) that the move of $($entry.at) kept:") +
@@ -166,7 +168,9 @@ function Invoke-MoveKept {
     $held = @($rows | Where-Object { $_.Why }).Count
     $offer = @($rows | Where-Object { -not $_.Gone -and -not $_.Why })
     if ($offer.Count -eq 0) { Write-Line 'INFO' 'No old file can be removed now. Nothing was removed.'; return [int]($held -gt 0) }
-    $flow = Invoke-FlowSteps -Title $script:MoveKeepChoice -Steps @($offer | ForEach-Object { New-MoveKeptStep -Row $_ }) -Ctx @{ Exit = $null; Run = $Run }
+    $steps = @()
+    foreach ($row in $offer) { $steps += New-MoveKeptStep -Row $row -Number ($steps.Count + 1) }
+    $flow = Invoke-FlowSteps -Title $script:MoveKeepChoice -Steps $steps -Ctx @{ Exit = $null; Run = $Run }
     $results = @($flow.Rows | ForEach-Object { "$($_.Result)" })
     if ($results -contains 'FAIL') { return 3 }
     if ($held -gt 0) { return 1 }
