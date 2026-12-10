@@ -17,7 +17,7 @@ it in a browser from the unzipped folder.
   <br><sub>The first page, from a stored run on the stand-in server. All names are made up.</sub>
 </p>
 
-**At a glance** (`V 2.3.0`): six phases chosen by number on one first page, every change a step of
+**At a glance** (`V 2.4.0`): six phases chosen by number on one first page, every change a step of
 its own with its command, a sizing report on one page that needs no internet, four pages to read
 before the first run, thirteen stored end-to-end runs, 65 numbered lab checks (L1 to L65) and more
 than 5,900 automated tests that need no server.
@@ -26,7 +26,7 @@ than 5,900 automated tests that need no server.
 
 > [!IMPORTANT]
 > **This is a pre-release.** Version 2 has run on real servers in one lab only: one Dell server
-> with Windows Server 2022 and one two-node Azure Local cluster. "What is new" says which parts
+> (with Windows Server 2022, then with 2025) and one two-node Azure Local cluster. "What is new" says which parts
 > ran there; everything else is tested against stand-ins on PowerShell 7. Run it in a lab of your
 > own first. The guide chapter "The lab run" lists, as numbered checks (L1 to L65), what only
 > real machines can show and what to send back.
@@ -224,14 +224,14 @@ know the step is done. Its chapter 1 (prepare the loaner, scan the workloads, mo
 workloads) is what the wizard does today; chapters 2 and 3 (the new cluster, more nodes, the
 clean-up) are coming.
 
-1. Download `HyperV-Node-Setup-2.3.0.zip` from the
+1. Download `HyperV-Node-Setup-2.4.0.zip` from the
    [releases page](https://github.com/gusitde/hyperv-node-setup/releases). Each release holds
    `HyperV-Node-Setup-<version>.zip`, with its SHA-256 in the release notes. A version that has not
    yet run on a real server is marked as a pre-release there.
 2. Compare the SHA-256 before you unzip. If it is not the same, do not use the file.
 
    ```powershell
-   Get-FileHash .\HyperV-Node-Setup-2.3.0.zip -Algorithm SHA256
+   Get-FileHash .\HyperV-Node-Setup-2.4.0.zip -Algorithm SHA256
    ```
 
 3. If Windows shows **Unblock** in the properties of the zip, check it before you unzip. Unzip it and
@@ -417,6 +417,44 @@ with the release.
   byte, so the SHA-256 in the release notes can be made again from the repository at the tag.
 
 ## What is new
+
+**2.4.0: moves without the link, and a server with Windows Server 2025**
+
+What the first run at a customer's site asked for. Each part below was run on real servers (a
+two-node Azure Local cluster and one server with Windows Server 2025) before this release, except
+where a line says otherwise.
+
+- **Phase 5 moves VMs between Windows Server and Azure Local without the link of phase 2.**
+  Windows does not move a VM directly between the two editions, so such a pair moves by copy: the
+  VM is shut down, copied, compared by SHA-256 and registered with the same identity, with the
+  rights of your own account on each side (a local administrator of this server and of the
+  nodes). That needs no constrained delegation, no domain administrator and no change of how the
+  nodes sign in to live migration. The page of phase 5, the validation of the first day and the
+  readiness list of the test VM say so. Before, phase 5 ended with "No node ... can be used".
+- **A move by copy no longer stops on a file that Hyper-V still writes.** The size of a copy is
+  compared with what was read, not with what the folder lists, and a configuration file that
+  changed while it was copied is copied again. Before, the move back of the path proof could end
+  with "the copy of <id>.VMRS has another size than the file".
+- **Step 1.9 writes the boot files of the test VM on a server with Windows Server 2025.** With an
+  ISO of Windows Server 2022, the step could end with "bcdboot ended with 193". It now writes the
+  boot files as for the disk of another computer (`bcdboot /offline`) and has two more ways
+  behind that one. When none works, the FAIL line names each way and what bcdboot said. A step
+  1.9 that failed is offered again in the next run: phase 1 no longer reads as complete while the
+  disk of the test VM is empty.
+- **Step 1.4 on Windows Server 2025.** Where Windows runs a hypervisor before the Hyper-V role is
+  there, the step now waits for the restart instead of ending with "the state of the Hyper-V
+  role is NoModule".
+- **Not run on real servers yet:** the second and the third way of step 1.9 inside the wizard
+  (on the lab server the first way worked; the other two were run by hand there); the case of
+  step 1.4 above; what a move by copy says to a VM that it must refuse (a checkpoint, a virtual
+  TPM, two disks of one name), and a copy that is cut while it runs. The automated tests cover
+  them.
+- **Not in step yet:** `DEPLOYMENT-GUIDE.md` and the guide still say in places that phase 5 needs
+  the link of phase 2 (between Windows Server and Azure Local it does not), and the guide's
+  chapter on the test VM still says that you install its operating system yourself (step 1.9
+  does it after your yes). As in 2.3.0, `GUIDE.html`, `DRY-RUN.html`, the mock-up and the
+  pictures of this README show version 2.1.1, and a part of the automated tests still expects
+  older texts.
 
 **2.3.0: validate on the first day, fix what the report finds, keep a second copy**
 
