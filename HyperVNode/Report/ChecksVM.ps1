@@ -14,7 +14,8 @@ function Add-ReportVersionCheck {
     $detail = "$runs A version is never lowered, and Azure Local carries versions that Windows Server 2022 does not run" +
         ' (such as 10.5, 11.0, 11.2 and 12.0). The usual way for such a VM: a new VM on this host around copies of its virtual disks.' +
         ' The guest system is kept; the VM gets a new ID and loses its virtual TPM, so have BitLocker recovery keys at hand.' +
-        ' The other way: a host with a newer Windows Server.'
+        ' The other way: a host with a newer Windows Server. No helper of the wizard changes a version: the validation of the first day' +
+        ' (entry R of the first page) finds this before anything is set up.'
     $title = "$($names.Count) VM(s) have a configuration version this host cannot run"
     Add-ReportCheck -Checks $Checks -Level 'FAIL' -Area 'Version' -Title $title -Detail $detail -Vms $names
 }

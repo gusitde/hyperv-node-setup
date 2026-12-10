@@ -7,8 +7,7 @@
     fit on this node? Phase 5 then moves the VMs, one at a time, each only after your yes.
 
 .DESCRIPTION
-    Run it on the server itself, in Windows PowerShell 5.1 as Administrator, from the unzipped
-    folder (the folder HyperVNode must be next to this file):
+    Run it on the server itself, in Windows PowerShell 5.1 as Administrator, from the unzipped folder (the folder HyperVNode must be next to this file):
 
         .\Setup-HyperVNode.ps1
 
@@ -33,6 +32,7 @@
       9  Settings: show them, or have the questions asked again
       10 Exit
       R  Day 0: validate this server and this account before anything else (it only reads)
+      12 Fix issues: helpers for what the report found on the VMs (each is explained and asked)
     The page shows how the last run of each phase ended, and offers the next phase to do (Enter
     never offers phase 5: you type its number, and that of phase 6). A phase can be chosen again at any time:
     it reads the server first and does only what is still to do.

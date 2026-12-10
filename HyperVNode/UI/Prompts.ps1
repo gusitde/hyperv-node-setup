@@ -94,17 +94,19 @@ function Read-TypedYes {
 
 # A numbered list. Returns the index of the chosen option (from 0), or -1 when no usable answer
 # came. Enter takes the default, shown in [ ]. The numbers start at $From (the first page starts at
-# 0, so that phase 1 is number 1). $Key and $KeyText add one more option that is chosen by a letter
-# and not by a number, shown after the list: it returns the index after the last option.
+# 0, so that phase 1 is number 1). $Key and $KeyText add options that are chosen by their own key
+# (a letter, or a number outside the list) and are shown after the list: the first returns the
+# index after the last option, the second the one after that.
 function Read-Choice {
-    param([string]$Question, [string[]]$Options, [int]$Default = -1, [int]$From = 1, [string]$Key = '', [string]$KeyText = '')
+    param([string]$Question, [string[]]$Options, [int]$Default = -1, [int]$From = 1, [string[]]$Key = @(), [string[]]$KeyText = @())
     Clear-PendingInput
     Write-Host ''
     Write-Host ('  ' + (ConvertTo-ShownText $Question)) -ForegroundColor White
     Write-Host ''
     for ($i = 0; $i -lt $Options.Count; $i++) { Write-Host ('    {0,2}) {1}' -f ($i + $From), (ConvertTo-ShownText "$($Options[$i])")) }
     $range = "$From to $($Options.Count - 1 + $From)"
-    if ($Key) { Write-Host ('    {0,2}) {1}' -f $Key, (ConvertTo-ShownText $KeyText)); $range += ", or $Key" }
+    for ($k = 0; $k -lt @($Key).Count; $k++) { Write-Host ('    {0,2}) {1}' -f $Key[$k], (ConvertTo-ShownText "$($KeyText[$k])")) }
+    if (@($Key).Count -gt 0) { $range += ", or $(@($Key) -join ' or ')" }
     Write-Host ''
     $hint = ''
     $last = $Options.Count - 1 + $From
@@ -113,7 +115,7 @@ function Read-Choice {
         $answer = "$(Read-Answer "    choice #$hint")".Trim()
         if ($answer -eq '' -and $Default -ge 0) { return $Default }
         if ($answer -match '^\d+$' -and [int]$answer -ge $From -and [int]$answer -le $last) { return ([int]$answer - $From) }
-        if ($Key -and $answer -ieq $Key) { return $Options.Count }
+        for ($k = 0; $k -lt @($Key).Count; $k++) { if ($answer -ieq $Key[$k]) { return ($Options.Count + $k) } }
         Write-Line 'WARN' "Choose $range."
     }
     return -1

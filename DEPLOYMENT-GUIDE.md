@@ -397,6 +397,15 @@ each VM has agreed.
 The report and the VM list (`HyperV-Node.vms.csv`) hold the names of your VMs, nodes and switches.
 Read them before you send them to anybody.
 
+**Fix what the report found, with entry 12.** The report names findings on single VMs: processor
+compatibility off or in the cluster's own mode, an attached ISO, checkpoints. Type **12** on the
+first page: the wizard reads the VMs now and offers one helper for each of these (12.1 to 12.4).
+Each helper says what it changes and what the fix risks before it asks. Two of them need the
+typed word yes: 12.1 and 12.2 shut a running VM down and start it again (minutes without its
+guest), and 12.4 deletes checkpoints, which cannot be taken back. Plan the stop time with the
+owner of each VM. Processor compatibility is needed only for a move while the VM runs; a move by
+copy shuts the VM down anyway.
+
 ### Step 11. Phase 5: prove the path with the test VM
 
 Before a VM that matters moves, the test VM travels the whole way: to a cluster node, under the

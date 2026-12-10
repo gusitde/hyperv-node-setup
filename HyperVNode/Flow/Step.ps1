@@ -1,7 +1,7 @@
 # One step of a phase, and how its head is shown.
 
 $script:ChangeMarks = @{ server = 'CHANGES THIS SERVER'; directory = 'CHANGES ACTIVE DIRECTORY'; files = 'WRITES TEST FILES'
-    vm = 'CHANGES THE TEST VM'; cluster = 'CHANGES THE CLUSTER'; move = 'MOVES A VM' }
+    vm = 'CHANGES THE TEST VM'; cluster = 'CHANGES THE CLUSTER'; move = 'MOVES A VM'; clustervm = 'CHANGES A VM OF THE CLUSTER' }
 
 # A step knows what it is, whether it is needed, how to do its work and how to check its result.
 #   Id, Name    1.6, Switch
@@ -9,6 +9,7 @@ $script:ChangeMarks = @{ server = 'CHANGES THIS SERVER'; directory = 'CHANGES AC
 #   Changes     what it changes: '' (it only reads), server, directory, files, vm, cluster or move
 #   Marks       further warnings for the head line, for example WINDOWS MUST RESTART
 #   What, Why   the explanation shown before the question
+#   Risk        what the step can cost: a restart, something that cannot be taken back (shown after Why)
 #   Command     the command behind the step, shown for the record
 #   Ask         the question before the change; Typed: the answer must be the typed word yes
 #   OnNo        after a no: stop (the phase ends there) or skip (the next step goes on)
@@ -25,11 +26,11 @@ function New-FlowStep {
     param([string]$Id, [string]$Name, [bool]$Needed = $true, [string]$Changes = '', [string[]]$Marks = @(),
         [string[]]$What = @(), [string[]]$Why = @(), [string]$Command = '', [string]$Ask = 'Run this step?',
         [switch]$Typed, [string]$OnNo = 'stop', [string]$OnFail = 'stop', $Data = $null, [scriptblock]$Ready, [scriptblock]$Action, [scriptblock]$Check,
-        [switch]$Again)
+        [switch]$Again, [string[]]$Risk = @())
     return [pscustomobject]@{
         Id = $Id; Name = $Name; Needed = $Needed; Changes = $Changes; Marks = @($Marks); What = @($What); Why = @($Why)
         Command = $Command; Ask = $Ask; Typed = [bool]$Typed; OnNo = $OnNo; OnFail = $OnFail; Data = $Data
-        Ready = $Ready; Action = $Action; Check = $Check; Again = [bool]$Again
+        Ready = $Ready; Action = $Action; Check = $Check; Again = [bool]$Again; Risk = @($Risk)
     }
 }
 
@@ -74,5 +75,6 @@ function Write-StepHead {
     Write-FlowStrip -Done ($Number - 1) -Total $Total
     Write-StepText -Label 'What:' -Lines $Step.What
     Write-StepText -Label 'Why: ' -Lines $Step.Why
+    if (@($Step.Risk).Count -gt 0) { Write-StepText -Label 'Risk:' -Lines $Step.Risk }
     if ($Step.Command) { Write-Host ('      Command: ' + (ConvertTo-ShownText "$($Step.Command)")) -ForegroundColor DarkCyan }
 }

@@ -196,7 +196,7 @@ Describe 'Check the rights: the entry R of the first page' {
     It 'an answer that is neither a number of the list nor the letter is asked again, and the letter is named' {
         Set-HVAnswers @('x', 'R')
         (Read-FirstPageChoice -Cfg (New-HVCfg)).Action | Should -Be 'rights'
-        (Get-HVLineMatch '^WARN Choose 0 to 10, or R\.$').Count | Should -Be 1
+        (Get-HVLineMatch '^WARN Choose 0 to 10, or R or 12\.$').Count | Should -Be 1
     }
     It 'a list without a letter is as it was: only its numbers are taken' {
         Set-HVAnswers @('R', '2')

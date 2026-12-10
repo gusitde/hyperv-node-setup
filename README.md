@@ -419,6 +419,11 @@ with the release.
 
 **After 2.2.0 (in the code, not in a release yet)**
 
+- The first page has the entry **12**, "Fix issues": helpers for what the report finds on the
+  VMs. 12.1 turns processor compatibility on, 12.2 takes a VM out of the cluster's own mode,
+  12.3 takes an attached ISO out, 12.4 deletes checkpoints. Each says what the fix risks (a
+  restart of the VM, something that cannot be taken back) before it asks, and the report names
+  the helper and the risk next to each finding.
 - The first page has the entry **R**, the validation of the first day. It answers two questions
   before anything is set up: does your account have the rights in the domain, and do this server
   and the cluster fit together (the Windows of the server against the configuration versions of

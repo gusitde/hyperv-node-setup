@@ -1,6 +1,8 @@
 # The first page: the phases with the result of their last run, and what else the wizard does.
-# The operator chooses by number. Nothing is chosen with switches. One entry has a letter, so that
-# no number moves: R, the check of the rights of the signed-in account (Rights/Check.ps1).
+# The operator chooses by number. Nothing is chosen with switches. Two entries have a key of their
+# own, so that no number of the list moves: R, the validation of the first day (Rights/Check.ps1),
+# and 12, the helpers for the issues of the VMs (Phases/Fix.ps1; its steps are 12.1, 12.2 ...).
+$script:FixEntry = @{ Text = 'Fix issues: helpers for what the report found on the VMs (each is explained and asked)'; Phase = 0; Action = 'fix' }
 $script:RightsEntry = @{ Text = 'Day 0: validate this server and this account before anything else (it only reads)'; Phase = 0; Action = 'rights' }
 
 # The entries of the list, in the order of the work: the storage (number 0: it comes before phase 1,
@@ -30,6 +32,7 @@ function Invoke-FirstPageEntry {
         'settings' { return (Show-Settings -Cfg $Cfg) }
         'storage' { return (Invoke-StoragePage -Cfg $Cfg) }
         'rights' { return (Invoke-CheckRights -Cfg $Cfg) }
+        'fix' { return (Invoke-FixIssues -Cfg $Cfg) }
     }
     return 0
 }
@@ -45,8 +48,10 @@ function Read-FirstPageChoice {
     $options = @($entries | ForEach-Object { $_.Text })
     $default = -1
     if ($OfferNext) { $default = Get-NextPhase -State $state }
-    $pick = Read-Choice -Question 'What would you like to do?' -Options $options -Default $default -From 0 -Key 'R' -KeyText $script:RightsEntry.Text
+    $keys = @{ Key = @('R', '12'); KeyText = @($script:RightsEntry.Text, $script:FixEntry.Text) }
+    $pick = Read-Choice -Question 'What would you like to do?' -Options $options -Default $default -From 0 @keys
     if ($pick -eq $entries.Count) { return $script:RightsEntry }
+    if ($pick -eq $entries.Count + 1) { return $script:FixEntry }
     if ($pick -lt 0 -or $entries[$pick].Action -eq 'exit') { return $null }
     return $entries[$pick]
 }
