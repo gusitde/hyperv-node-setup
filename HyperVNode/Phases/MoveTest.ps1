@@ -46,12 +46,15 @@ function Select-MoveTestPlace {
     return @{ Code = 0; Place = $place; Folder = "$("$($volume.Value.Path)".TrimEnd('\'))\HVNode-PathTest\$name" }
 }
 
-# The proof first asks Hyper-V whether this pair of servers moves a VM directly at all (the probe:
+# The proof first finds how this pair of servers moves a VM: by copy when the node of the proof
+# ($Node) and this server run two editions of Windows (their edition numbers say so: Hyper-V is not
+# asked, Move/Pair.ps1), else Hyper-V is asked whether it moves a VM directly at all (the probe:
 # Test-MovePairCopy); the answer is kept in the run and written with the proof. Then the live
 # question, when the test VM runs, in the words that fit. Returns $null to go on, or 2 after a no.
 function Confirm-MoveTestLive {
-    param($Run, $Vm, [string]$To, [string]$Folder)
-    if (Test-MovePairCopy -Vm $Vm -To $To -Folder $Folder) { $Run.Method = 'copy'; Write-Line 'INFO' $script:MovePairCopyLine }
+    param($Run, $Vm, [string]$To, [string]$Folder, $Node = $null)
+    if ($Node -and $Node.TwoEditions) { $Run.Method = 'copy'; Write-Line 'INFO' $script:MoveEditionsCopyLine }
+    elseif (Test-MovePairCopy -Vm $Vm -To $To -Folder $Folder) { $Run.Method = 'copy'; Write-Line 'INFO' $script:MovePairCopyLine }
     else { $Run.Method = 'live' }
     $Run.Live = Confirm-LiveMoves -Rows @([pscustomobject]@{ state = "$($Vm.State)" }) -Copy:($Run.Method -eq 'copy')
     if ($Run.Live -eq 'yes') { $Run.LiveAt = Get-TimeStamp }
@@ -77,7 +80,7 @@ function Get-MoveTestFresh {
     if ($null -ne $stop) { return @{ Code = $stop } }
     $spot = Select-MoveTestPlace -Run $Run -Vm $vms[0]
     if ($spot.Code -ne 0) { return @{ Code = $spot.Code } }
-    $stop = Confirm-MoveTestLive -Run $Run -Vm $vms[0] -To "$($spot.Place.Node.Fqdn)" -Folder "$($spot.Folder)"
+    $stop = Confirm-MoveTestLive -Run $Run -Vm $vms[0] -To "$($spot.Place.Node.Fqdn)" -Folder "$($spot.Folder)" -Node $spot.Place.Node
     if ($null -ne $stop) { return @{ Code = $stop } }
     $ctx = New-MoveTestCtx -Run $Run -Vm $vms[0] -Node $spot.Place.Node
     $ctx.Place = $spot.Place
@@ -98,7 +101,7 @@ function Get-MoveTestResume {
     }
     Write-Line 'INFO' "The test VM is on $NodeName since $($Trip.at), from a proof that did not end: the steps still to do run now."
     $back = Get-HostMoveFolder -Cfg $Run.Cfg -Row @{ name = "$($vm.Name)"; id = "$($Trip.id)" } -Wish "$($Trip.fromFolder)"
-    $stop = Confirm-MoveTestLive -Run $Run -Vm $vm -To $Run.HostFqdn -Folder $back
+    $stop = Confirm-MoveTestLive -Run $Run -Vm $vm -To $Run.HostFqdn -Folder $back -Node $node
     if ($null -ne $stop) { return @{ Code = $stop } }
     $ctx = New-MoveTestCtx -Run $Run -Vm $vm -Node $node
     $ctx.Trip = $Trip; $ctx.Role = $role; $ctx.Group = $role.Group

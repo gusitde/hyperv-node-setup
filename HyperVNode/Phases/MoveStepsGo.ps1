@@ -226,7 +226,8 @@ function Invoke-MoveGo {
 
 # When step I.3 comes up: what stopped the move; it is left out for a VM that had no cluster role at
 # step I.1 (nothing was taken from it, and I.1 asked Hyper-V without a role already); its text names
-# the node the check found the VM on, and its command comes from the plan.
+# the node the check found the VM on, and its command comes from the plan. Between two editions of
+# Windows (Plan.Editions) the move by copy is checked again without asking Hyper-V (Set-MoveRecheckCopy).
 function Initialize-MoveRecheck {
     param($Ctx, $Step)
     $halt = Get-MoveStepHalt -Ctx $Ctx
@@ -236,7 +237,18 @@ function Initialize-MoveRecheck {
         'again whether the move can be made (Compare-VM).'))
     $Step.Command =("Get-VM -Id $(Get-MoveQuoted $Ctx.Id) -ComputerName $(Get-MoveQuoted "$($Ctx.Node.Fqdn)"); Compare-VM -VM `$vm -DestinationHost " +
         "$(Get-MoveQuoted $Ctx.Plan.To) -IncludeStorage -DestinationStoragePath $(Get-MoveQuoted $Ctx.Plan.Folder)")
+    if ($Ctx.Plan.Editions) { Set-MoveRecheckCopy -Ctx $Ctx -Step $Step }
     return ''
+}
+
+# The words and the command of step I.3 between two editions of Windows: the VM is read again and
+# its move by copy is checked again by what the wizard reads itself; Hyper-V is not asked.
+function Set-MoveRecheckCopy {
+    param($Ctx, $Step)
+    $Step.What = @(("waits until Hyper-V on $($Ctx.Node.Name) shows $($Ctx.Name) as no longer clustered (at most 120 seconds), then checks " +
+        'its move by copy again: this server and the cluster run two editions of Windows, so Hyper-V is not asked.'))
+    $Step.Why = @('the copy is checked again once the role is gone, with the VM as it is now, before anything moves.')
+    $Step.Command = "Get-VM -Id $(Get-MoveQuoted $Ctx.Id) -ComputerName $(Get-MoveQuoted "$($Ctx.Node.Fqdn)")"
 }
 
 # Step I.3: waits until Hyper-V shows the VM as not clustered (at most 120 seconds), reads it again,

@@ -1,7 +1,9 @@
 # The check of rights: what the signed-in account may do, for every phase. It only reads: nothing is
 # changed on this server, in Active Directory or on the cluster. Each right is one row with one of
-# three results: PASS (it was tested and is there), FAIL (it was tested and is not there), NOT KNOWN
-# (it could not be tested, or cannot be tested without a change). NOT KNOWN is never read as a yes.
+# four results: PASS (it was tested and is there), FAIL (it was tested and is not there), NOT KNOWN
+# (it could not be tested, or cannot be tested without a change), NOT NEEDED (nothing here needs it:
+# the rights of phase 2 when this server and the cluster run two editions of Windows). NOT KNOWN and
+# NOT NEEDED are never read as a yes.
 
 # The rows, in the order of the table: the phases that need each one, and its name. The two
 # questions of the first day come first: does the account have the rights in the domain (Write,
@@ -102,12 +104,18 @@ function Get-RightsGrantRow {
     return (New-RightsRow -Key 'Grant' -Result 'NOT KNOWN' -Found $found -Do $script:RightsOtherAccount)
 }
 
-# The two rows of phase 2. When nothing is left to write, no right is needed for it.
+# The two rows of phase 2. When nothing is left to write, no right is needed for it. When this server
+# and every node run two editions of Windows, VMs move by copy and phase 2 is not needed at all: both
+# rows are NOT NEEDED, which claims no right that the account may lack (Move/Pair.ps1).
 function Get-RightsDirectoryRows {
     param($Link)
     if (@($Link.Changes).Count -eq 0 -and @(Get-LinkLeftOut -Link $Link).Count -eq 0) {
         $set = 'nothing is left to write: the delegation is set both ways'
         return @((New-RightsRow -Key 'Write' -Result 'PASS' -Found $set), (New-RightsRow -Key 'Grant' -Result 'PASS' -Found $set))
+    }
+    if (Test-ClusterLinkTwoEditions -Link $Link) {
+        $why = "$($script:MoveEditionsNoLink), so this right is not needed"
+        return @((New-RightsRow -Key 'Write' -Result 'NOT NEEDED' -Found $why), (New-RightsRow -Key 'Grant' -Result 'NOT NEEDED' -Found $why))
     }
     return @((Get-RightsWriteRow -Link $Link), (Get-RightsGrantRow -Link $Link))
 }

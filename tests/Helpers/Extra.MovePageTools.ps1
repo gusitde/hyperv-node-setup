@@ -111,7 +111,8 @@ function global:Get-HVP5GatePattern {
     $p[2] = '^FAIL Phase 5 is not started: accounts other than the administrators group, the system and the account that runs the wizard ' +
         'can change the folder of the wizard \(.+\), and what is saved there steers the next run\.'
     $p[3] = '^FAIL Hyper-V is not running on this host: phase 1 first\.$'
-    $p[4] = '^FAIL No cluster is named: phase 2 links this server with the cluster first\.$'
+    $p[4] = '^FAIL No cluster is named: phase 5 needs the cluster that the VMs move to and from\. Give ClusterName in the settings file or ' +
+        'on the command line, or answer the question at the console\.$'
     $p[5] = "^FAIL The link with AZL-OLD: 'AZL-OLD' was not found in DNS\.$"
     $p[6] = '^FAIL No node of AZL-OLD can be used by phase 5 \(the INFO lines above say why\)\. Nothing was moved\.$'
     return $p[$N]

@@ -19,12 +19,13 @@
 #   Method           live (Hyper-V moves it) or copy (shut down, its files copied, imported in place: Move/CopyPlan.ps1)
 #   Hard             a copy plan whose VM runs and takes no shut-down from outside: the move can only turn it off
 #   Keep, Kept       a copy plan: the run asked to keep the old disk files at the source, and the files that were kept (Move/Keep.ps1)
+#   Editions         the node and this server run two editions of Windows (Move/Pair.ps1): the plan is a copy plan, Hyper-V is not asked
 function New-MovePlan {
     param($Row, $Vm, [string]$From, [string]$FromLabel, [string]$To, [string]$ToLabel, [string]$Folder, $Switches = @{})
     if ($null -eq $Switches) { $Switches = @{} }
     return @{ Row = $Row; Vm = $Vm; From = $From; FromLabel = $FromLabel; To = $To; ToLabel = $ToLabel; Folder = $Folder; Volume = $null
         Switches = $Switches; Have = @(); Wishes = @{}; Connect = @(); Disconnect = @(); Refused = @(); Deferred = @(); Compared = $false
-        SourceChanged = $false; ChosenVolume = $null; Root = ''; Method = 'live'; Hard = $false; Keep = $false; Kept = @() }
+        SourceChanged = $false; ChosenVolume = $null; Root = ''; Method = 'live'; Hard = $false; Keep = $false; Kept = @(); Editions = $false }
 }
 
 # One side of a plan as it stands in a sentence: "this server", or the name of the node.
@@ -119,14 +120,17 @@ function Set-MovePlanThrow {
 # given for a VM that still has its cluster role: the proof's answer for the clustered test VM
 # ($null when the proof holds none). -Pair is how the path proof says these two servers move a VM
 # ('copy' or 'live'; '' when it is not known): on a copy pair, a VM that still has its role gets a
-# copy plan although Hyper-V cannot be asked about it yet (Set-MoveCopyRolePlan). Every call decides
-# the way of the move anew. Never throws. Changes nothing.
+# copy plan although Hyper-V cannot be asked about it yet (Set-MoveCopyRolePlan). A plan between this
+# server and a node of two editions (Plan.Editions) is a copy plan without asking Hyper-V, with or
+# without a role (Set-MoveEditionsPlan). Every call decides the way of the move anew. Never throws.
+# Changes nothing.
 function Test-MovePlan {
     param($Plan, $Clustered = $null, [string]$Pair = '')
     $forRole = $PSBoundParameters.ContainsKey('Clustered')
     $Plan.Connect = @(); $Plan.Disconnect = @(); $Plan.Refused = @(); $Plan.Deferred = @(); $Plan.Compared = $false
     $Plan.Method = 'live'; $Plan.Hard = $false
     if (-not (Test-MoveFolderPath -Path "$($Plan.Folder)")) { $Plan.Refused = @('no folder at the destination could be named for it'); return }
+    if ($Plan.Editions) { Set-MoveEditionsPlan -Plan $Plan; return }
     try {
         $report = Compare-VM -VM $Plan.Vm -DestinationHost "$($Plan.To)" -IncludeStorage -DestinationStoragePath "$($Plan.Folder)" -ErrorAction Stop
         Set-MovePlanFindings -Plan $Plan -Found @($report.Incompatibilities | Where-Object { $_ }) -Clustered $Clustered

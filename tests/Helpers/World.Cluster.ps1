@@ -160,6 +160,15 @@ function global:Add-HVCluster {
     $W.VDisks = @([pscustomobject]@{ FriendlyName = 'Vol1'; HealthStatus = 0 })
 }
 
+# This host and every node of the cluster run two editions of Windows: this host Windows Server (edition number 79, Standard
+# Evaluation), every node Azure Local (406), as on real servers. The number is what the wizard reads (OperatingSystemSKU); the
+# names of the world stay as they are. Without this both sides run one edition (Get-HVCimOs in Mocks.System.ps1).
+function global:Set-HVTwoEditions {
+    param($W, [int]$HostSku = 79, [int]$NodeSku = 406)
+    $W.Sku = $HostSku
+    foreach ($fqdn in @($W.Nodes.Keys)) { $W.Nodes[$fqdn].Cap.Sku = $NodeSku }
+}
+
 # Active Directory finished for the link: both ways, every account with the flag.
 function global:Set-HVLinkDone {
     param($W)

@@ -40,6 +40,7 @@
         'Move/Gates.ps1',
         'Move/Keep.ps1',
         'Move/Names.ps1',
+        'Move/Pair.ps1',
         'Move/Pick.ps1',
         'Move/Place.ps1',
         'Move/Plan.ps1',

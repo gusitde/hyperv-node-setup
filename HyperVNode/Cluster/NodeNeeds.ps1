@@ -123,11 +123,24 @@ function Get-ClusterNodeReadiness {
     return @{ Result = 'PASS'; Detail = $ok }
 }
 
+# What the readiness list says about a node that makes a pair of two editions with this server
+# (Move/Pair.ps1): VMs move there by copy, which needs neither the delegation nor live migration. A
+# copy does need the node up and read (it is, or it would be no such pair), its TCP 445 (its
+# administrators' share), and the configuration version and the switch of the test VM there.
+function Get-ClusterNodeCopyReadiness {
+    param($Cfg, $Node)
+    $warn = @(Get-NodeVMNeeds -Cfg $Cfg -Node $Node | ForEach-Object { $_.Short })
+    if (-not $Node.Port445) { $warn = @('TCP 445 does not answer from this host (a move by copy needs it)') + $warn }
+    if ($warn.Count -gt 0) { return @{ Result = 'WARN'; Detail = ((@($warn) + @($script:MoveEditionsNoLink)) -join '; ') } }
+    return @{ Result = 'PASS'; Detail = "up, TCP 445 open, switch and version $($Cfg.TargetVersion) present; $($script:MoveEditionsNoLink)" }
+}
+
 # The readiness rows of a linked cluster: one per node. $Add is the row writer of the report.
 function Add-ClusterReadiness {
     param($Cfg, $Link, [scriptblock]$Add)
     foreach ($n in @($Link.Nodes)) {
-        $verdict = Get-ClusterNodeReadiness -Cfg $Cfg -Node $n -HostFlag ([bool]$Link.HostFlag)
+        if ($n.TwoEditions) { $verdict = Get-ClusterNodeCopyReadiness -Cfg $Cfg -Node $n }
+        else { $verdict = Get-ClusterNodeReadiness -Cfg $Cfg -Node $n -HostFlag ([bool]$Link.HostFlag) }
         & $Add "Node $($n.Name)" $verdict.Result $verdict.Detail
     }
 }

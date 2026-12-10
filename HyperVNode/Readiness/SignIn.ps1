@@ -19,9 +19,12 @@ function Add-ReadinessSignInRow {
 }
 
 # Check 10 with a cluster name: constrained delegation from this host to every node, as the link says.
+# When this server and every node run two editions of Windows, VMs move by copy: no delegation is
+# needed, and that is the row (Move/Pair.ps1).
 function Add-ReadinessClusterSignInRow {
     param($Cfg, $Link, [scriptblock]$Add)
     if ($Link.Error) { & $Add 'Sign-in' 'WARN' "Kerberos; the cluster $($Cfg.ClusterName) could not be checked: $($Link.Error)"; return }
+    if (Test-ClusterLinkTwoEditions -Link $Link) { & $Add 'Sign-in' 'PASS' "Kerberos; $($script:MoveEditionsNoLink)"; return }
     $lacking = @($Link.Nodes | Where-Object { $_.ToNodeMissing.Count -gt 0 } | ForEach-Object { $_.Name })
     if ($lacking.Count -gt 0) {
         & $Add 'Sign-in' 'FAIL' "Kerberos; constrained delegation from this host is missing for $($lacking -join ', ') (phase 2 sets it)"
