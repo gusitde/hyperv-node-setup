@@ -4,10 +4,11 @@
 # The port of Windows Remote Management is tried first: a node that does not answer there cannot be
 # read, and each of the reads below would wait for its own time-out before saying so. $Open is what
 # that port said when the node was asked before (Get-NodeClusterAnswer): it is then not tried again.
+# Sku is the edition number of its Windows (406: Azure Local), read with its name (Move/Pair.ps1).
 function Get-NodeFacts {
     param([string]$Fqdn, $Open = $null)
     $f = @{ Known = $false; Reachable = $true; Error = ''; Os = ''; Build = ''; MigEnabled = $false; Auth = ''; AnyNet = $false; Nets = @()
-        Versions = @(); Switches = @() }
+        Versions = @(); Switches = @(); Sku = '' }
     if ($null -eq $Open) { $Open = Test-TcpPort -ComputerName $Fqdn -Port 5985 }
     if (-not $Open) {
         $f.Reachable = $false
@@ -18,6 +19,7 @@ function Get-NodeFacts {
         $os = Get-CimInstance -ComputerName $Fqdn -ClassName Win32_OperatingSystem -ErrorAction Stop
         $f.Os = "$($os.Caption)".Trim()
         $f.Build = "$($os.BuildNumber)"
+        $f.Sku = "$($os.OperatingSystemSKU)"
         $h = Get-VMHost -ComputerName $Fqdn -ErrorAction Stop
         $f.MigEnabled = [bool]$h.VirtualMachineMigrationEnabled
         $f.Auth = "$($h.VirtualMachineMigrationAuthenticationType)"
@@ -97,6 +99,8 @@ function Get-ClusterNodeAccount {
 # Only a yes counts as confirmed. Anything else is a node that was not asked, and it never goes
 # without a reason: the reason is what keeps its account and its names out of the changes. Retry
 # says what must happen before it can be asked again (see Get-NodeClusterAnswer, Get-LinkAgainText).
+# TwoEditions is set once every node is read: the node and this server make a pair of two editions
+# (Set-ClusterLinkEditions).
 function New-ClusterLinkRow {
     param($Node, [string]$Fqdn, $Ad, $Said, [bool]$Running, [string[]]$ToNode, [string[]]$FromNode)
     $p6600 = $false; $p445 = $false
@@ -111,7 +115,7 @@ function New-ClusterLinkRow {
     if ($Said.Said -ne 'yes' -and -not $unasked) { $unasked = 'it gave no answer' }
     return [pscustomobject]@{ Name = $Node.Name; Fqdn = $Fqdn; State = $Node.State; Port6600 = $p6600; Port445 = $p445
         ToNodeMissing = @($ToNode); FromNodeMissing = @($FromNode); NodeFlag = (([int64]$Ad.Uac -band $script:UacAnyProtocol) -ne 0)
-        Uac = [int64]$Ad.Uac; AdminCount = [int]$Ad.AdminCount; Facts = $facts; Unasked = $unasked; LeftOut = $false
+        Uac = [int64]$Ad.Uac; AdminCount = [int]$Ad.AdminCount; Facts = $facts; Unasked = $unasked; LeftOut = $false; TwoEditions = $false
         Retry = $(if ($Said.Said -eq 'yes') { '' } else { "$($Said.Retry)" }) }
 }
 
@@ -201,13 +205,14 @@ function Add-ClusterLinkHost {
 # ends the reading right there (Stop, see Get-ClusterLinkStop), before this host or any node is
 # looked up or asked; the stops of phase 2 say so.
 # Returns @{ Error; Refused; Stop; Cluster; HostName; HostFqdn; HostFlag; HostUac; HostAdminCount; ClusterUac; ClusterAdminCount;
-# Domain; Server; Nodes; Changes }. Refused: the error is a refusal of the identity check (the cluster
-# did not confirm itself, or a node that is Up refused it).
+# Domain; Server; Nodes; Changes; HostSku }. Refused: the error is a refusal of the identity check (the cluster
+# did not confirm itself, or a node that is Up refused it). HostSku: the edition number of this
+# server's Windows, read once the facts of a node were (Set-ClusterLinkEditions marks the nodes).
 function Get-ClusterLink {
     param($Cfg, [bool]$Running, [bool]$ForWrite = $false)
     $link = @{ Error = ''; Refused = $false; Stop = ''; Cluster = $null; HostName = "$env:COMPUTERNAME".ToUpperInvariant(); HostFqdn = ''
         HostFlag = $false; HostUac = [int64]0; HostAdminCount = 0; ClusterUac = [int64]0; ClusterAdminCount = 0; Domain = ''; Server = ''
-        Nodes = @(); Changes = @() }
+        Nodes = @(); Changes = @(); HostSku = '' }
     $here = Get-ClusterLinkHostDomain
     $link.Domain = $here.Domain
     if ($here.Error) { $link.Error = $here.Error; return $link }
@@ -224,6 +229,7 @@ function Get-ClusterLink {
     if ($link.Error -or $link.Stop) { return $link }
     $hostAd = Add-ClusterLinkHost -Link $link
     if ($hostAd) { Add-ClusterLinkNodes -Link $link -HostAd $hostAd -Running $Running }
+    Set-ClusterLinkEditions -Link $link
     return $link
 }
 

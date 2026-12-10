@@ -75,18 +75,21 @@ function Get-RightsPhaseText {
 }
 
 # One of the two questions of the first day, answered from its rows: NO when one is a FAIL, NOT KNOWN
-# when one could not be tested, else YES.
+# when one could not be tested, NOT NEEDED when one is not needed (never a YES for a right that was
+# not tested), else YES.
 function Write-RightsAnswer {
     param([object[]]$Rows, [string]$Question, [string[]]$Keys)
     $mine = @($Rows | Where-Object { $Keys -contains $_.Key })
     $answer = 'YES'; $level = 'OK'
+    if (@($mine | Where-Object { $_.Result -eq 'NOT NEEDED' }).Count -gt 0) { $answer = 'NOT NEEDED'; $level = 'INFO' }
     if (@($mine | Where-Object { $_.Result -eq 'NOT KNOWN' }).Count -gt 0) { $answer = 'NOT KNOWN'; $level = 'WARN' }
     if (@($mine | Where-Object { $_.Result -eq 'FAIL' }).Count -gt 0) { $answer = 'NO'; $level = 'FAIL' }
     Write-Line $level "$Question $answer."
 }
 
 # Shows the two answers of the first day, the table, one line per row that is not a PASS with what
-# to do, and the count. Returns the exit code: 0 when every row was tested and is a PASS, else 1.
+# to do (an INFO line for a row that is not needed), and the count. Returns the exit code of the
+# count (Write-RightsCount).
 function Write-RightsRows {
     param([object[]]$Rows)
     Write-Section 'THE FIRST DAY: TWO QUESTIONS'
@@ -97,17 +100,27 @@ function Write-RightsRows {
     foreach ($row in @($Rows | Where-Object { $_.Result -ne 'PASS' })) {
         $level = 'WARN'
         if ($row.Result -eq 'FAIL') { $level = 'FAIL' }
+        if ($row.Result -eq 'NOT NEEDED') { $level = 'INFO' }
         $where = Get-RightsPhaseText -Phase $row.Phase
-        Write-Line $level "$($row.Right) ($where): $($row.Result). $(ConvertTo-SentenceText "$($row.Found)") $($row.Do)"
+        Write-Line $level "$($row.Right) ($where): $($row.Result). $(ConvertTo-SentenceText "$($row.Found)") $($row.Do)".TrimEnd()
     }
+    Write-Line 'INFO' "Checked as $(Get-CurrentAccount) at $(Get-TimeStamp). Nothing was changed."
+    return (Write-RightsCount -Rows $Rows)
+}
+
+# The count under the table. A row that is not needed is neither a PASS nor a failure: it is counted
+# on its own. Returns the exit code: 0 when every row that is needed was tested and is a PASS, else 1.
+function Write-RightsCount {
+    param([object[]]$Rows)
     $fail = @($Rows | Where-Object { $_.Result -eq 'FAIL' }).Count
     $unknown = @($Rows | Where-Object { $_.Result -eq 'NOT KNOWN' }).Count
-    Write-Line 'INFO' "Checked as $(Get-CurrentAccount) at $(Get-TimeStamp). Nothing was changed."
-    if (($fail + $unknown) -eq 0) {
-        Write-Line 'OK' "Every row was tested and is a PASS: $($Rows.Count) of $($Rows.Count)."
-        return 0
-    }
-    Write-Line 'WARN' ("$($Rows.Count - $fail - $unknown) of $($Rows.Count) rows are a PASS. FAIL: $fail. Could not be tested: $unknown. " +
+    $skip = @($Rows | Where-Object { $_.Result -eq 'NOT NEEDED' }).Count
+    $pass = $Rows.Count - $fail - $unknown - $skip
+    $also = ''
+    if ($skip -gt 0) { $also = " Not needed: $skip." }
+    if (($fail + $unknown + $skip) -eq 0) { Write-Line 'OK' "Every row was tested and is a PASS: $($Rows.Count) of $($Rows.Count)."; return 0 }
+    if (($fail + $unknown) -eq 0) { Write-Line 'OK' "Every row that is needed was tested and is a PASS: $pass of $($Rows.Count).$also"; return 0 }
+    Write-Line 'WARN' ("$pass of $($Rows.Count) rows are a PASS. FAIL: $fail. Could not be tested: $unknown.$also " +
         'A row that could not be tested is not counted as a PASS.')
     return 1
 }

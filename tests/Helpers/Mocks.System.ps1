@@ -1,6 +1,8 @@
 # Mocks of the operating system: CIM (also its sessions), the server roles, the restart, the edition of PowerShell, the
 # folder's permissions.
 # World key Build: the build number of this host's Windows (20348 when not set).
+# World key Sku: the edition number of this host's Windows (OperatingSystemSKU; 8, Datacenter, when not set). A node's Cap.Sku is its
+#   own; not set, it is this host's: both sides run one edition unless a test says otherwise (Set-HVTwoEditions in World.Cluster.ps1).
 #   Install-WindowsFeature  with RestartNeeded 'Yes' (world key, the default) the feature state becomes 'InstallPending';
 #                           with 'No' it becomes 'Installed' and the hypervisor is present. For the name
 #                           Hyper-V-PowerShell nothing changes: the call is recorded.
@@ -16,13 +18,17 @@
 function global:Get-HVCimOs {
     param($Node)
     $W = $global:HVWorld
+    $sku = [uint32]8
+    if ($W.Sku) { $sku = [uint32]$W.Sku }
     if ($Node) {
-        return [pscustomobject]@{ Caption = $Node.Cap.Os; BuildNumber = $Node.Cap.Build; FreePhysicalMemory = [int64]($Node.Cap.Free / 1KB); ProductType = 3 }
+        if ($Node.Cap.Sku) { $sku = [uint32]$Node.Cap.Sku }
+        return [pscustomobject]@{ Caption = $Node.Cap.Os; BuildNumber = $Node.Cap.Build; FreePhysicalMemory = [int64]($Node.Cap.Free / 1KB); ProductType = 3
+            OperatingSystemSKU = $sku }
     }
     $build = '20348'
     if ($W.Build) { $build = "$($W.Build)" }
     return [pscustomobject]@{ Caption = Get-HVCaptionOf -Build $build; BuildNumber = $build; ProductType = $W.ProductType
-        FreePhysicalMemory = [int64]($W.Ram / 2KB) }
+        FreePhysicalMemory = [int64]($W.Ram / 2KB); OperatingSystemSKU = $sku }
 }
 
 # The Windows name that goes with a build: 20348 is Server 2022, 26100 is Server 2025, any other build has the plain name.

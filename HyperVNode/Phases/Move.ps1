@@ -13,7 +13,8 @@ function Write-MoveLiveWarning {
 }
 
 # The link and the nodes of the run: the cluster's name, the name its commands are sent to, this
-# server's full name, the usable nodes, and an INFO line for each node that is not usable.
+# server's full name, the usable nodes, an INFO line for each node that is not usable, and one INFO
+# line when a usable node and this server run two editions of Windows (Move/Pair.ps1).
 function Set-MoveRunLink {
     param($Run, $Link)
     $Run.Link = $Link
@@ -23,6 +24,7 @@ function Set-MoveRunLink {
     $Run.Nodes = @($nodes.Usable)
     $Run.Others = @($nodes.Others)
     foreach ($other in $Run.Others) { Write-Line 'INFO' "$($other.Name) is not used by phase 5: $($other.Why)." }
+    if (@($Run.Nodes | Where-Object { $_.TwoEditions }).Count -gt 0) { Write-Line 'INFO' $script:MoveEditionsLinkLine }
     $Run.ClusterAddress = Get-MoveClusterAddress -Link $Link -Nodes $Run.Nodes
 }
 
@@ -52,17 +54,35 @@ function Get-MoveClusterAddress {
     return $name
 }
 
+# Gate 4: a cluster is named. When none is, it is asked for as phase 2 and the validation of the
+# first day ask (Request-WizardCluster: only when somebody can answer). Returns $null to go on, else
+# the exit code: that of the question, or 1 with the FAIL line when still no cluster is named.
+function Request-MoveCluster {
+    param($Cfg)
+    if ("$($Cfg.ClusterName)") { return $null }
+    $code = Request-WizardCluster -Cfg $Cfg
+    if ($code -ne 0) { return $code }
+    if ("$($Cfg.ClusterName)") { return $null }
+    Write-Line 'FAIL' ('No cluster is named: phase 5 needs the cluster that the VMs move to and from. Give ClusterName in the settings file or ' +
+        'on the command line, or answer the question at the console.')
+    return 1
+}
+
 # The gates of phase 5, each a FAIL line: this server is a cluster node, the folder of the wizard is
-# open to others, Hyper-V does not run, no cluster is named, the link cannot be read, no node is
-# usable. Returns $null to go on, else the exit code (1).
+# open to others, Hyper-V does not run, no cluster is named (it is asked for first when somebody can
+# answer, and kept as phase 2 keeps it), the link cannot be read, no node is usable. Returns $null to
+# go on, else the exit code (1, or that of the cluster question).
 function Test-MovePhaseGates {
     param($Run)
     if (Test-ThisIsClusterNode) { return 1 }
     if (Stop-AtOpenFolder -What 'Phase 5') { return 1 }
     if (Test-HyperVMissing) { return 1 }
-    if (-not "$($Run.Cfg.ClusterName)") { Write-Line 'FAIL' 'No cluster is named: phase 2 links this server with the cluster first.'; return 1 }
+    $asked = (-not "$($Run.Cfg.ClusterName)")
+    $stop = Request-MoveCluster -Cfg $Run.Cfg
+    if ($null -ne $stop) { return $stop }
     $link = Get-ClusterLink -Cfg $Run.Cfg -Running $true
     if ($link.Error) { Write-Line 'FAIL' "The link with $($Run.Cfg.ClusterName): $($link.Error)"; return 1 }
+    if ($asked -and (Test-AnswersRun $Run.Cfg) -and $Run.Cfg.Given -notcontains 'ClusterName') { Save-Answer -Cfg $Run.Cfg -Key 'ClusterName' }
     Set-MoveRunLink -Run $Run -Link $link
     if (@($Run.Nodes).Count -gt 0) { return $null }
     Write-Line 'FAIL' "No node of $($Run.Cluster) can be used by phase 5 (the INFO lines above say why). Nothing was moved."

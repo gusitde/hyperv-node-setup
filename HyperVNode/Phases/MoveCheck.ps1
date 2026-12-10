@@ -1,5 +1,6 @@
 # The check of one move in phase 5 (steps I.1, O.1, T.1, and the plan back of T.6): the VM read
-# again by its id, the destination read now, the plan, every blocker and Hyper-V's own check. It
+# again by its id, the destination read now, the plan, every blocker and Hyper-V's own check (not
+# asked when the node and this server run two editions of Windows: Plan.Editions, Move/Pair.ps1). It
 # only reads. What it finds is kept in the context of the VM's flow ($Ctx): Vm, Row, Target, Plan,
 # Group and Blocked (the reasons that stop the move, as sentences).
 
@@ -140,7 +141,7 @@ function Read-MoveInCheck {
     $folder = Get-HostMoveFolder -Cfg $run.Cfg -Row $Ctx.Row -Wish "$($Before.fromFolder)"
     $plan = New-MovePlan -Row $Ctx.Row -Vm $Ctx.Vm -From "$($Ctx.Node.Fqdn)" -FromLabel "$($Ctx.Node.Name)" -To $run.HostFqdn `
         -ToLabel $Ctx.Target.Label -Folder $folder -Switches $Ctx.Target.Chosen
-    $plan.Have = @($Ctx.Target.Switches); $plan.Wishes = $Ctx.Target.Wishes; $plan.Keep = [bool]$run.Keep
+    $plan.Have = @($Ctx.Target.Switches); $plan.Wishes = $Ctx.Target.Wishes; $plan.Keep = [bool]$run.Keep; $plan.Editions = [bool]$Ctx.Node.TwoEditions
     $Ctx.Plan = $plan
     $reasons = @(Get-MoveCheckReasons -Ctx $Ctx -FromNode $Ctx.Node -ToNode $null -FolderFqdn '')
     if ($WithRole) { $reasons += @(Get-MoveInRoleReasons -Ctx $Ctx) }
@@ -167,7 +168,7 @@ function Read-MoveOutCheck {
     $plan = New-MovePlan -Row $Ctx.Row -Vm $Ctx.Vm -From '' -FromLabel $run.HostLabel -To "$($Ctx.Node.Fqdn)" -ToLabel "$($Ctx.Node.Name)" `
         -Folder $spot.Folder -Switches $Ctx.Target.Chosen
     $plan.Have = @($Ctx.Target.Switches); $plan.Wishes = $Ctx.Target.Wishes; $plan.Volume = $spot.Volume; $plan.ChosenVolume = $Ctx.Place.Volume
-    $plan.Keep = [bool]$run.Keep
+    $plan.Keep = [bool]$run.Keep; $plan.Editions = [bool]$Ctx.Node.TwoEditions
     $Ctx.Plan = $plan
     $reasons = @(Get-MoveCheckReasons -Ctx $Ctx -FromNode $null -ToNode $Ctx.Node -FolderFqdn "$($Ctx.Node.Fqdn)")
     Test-MovePlan -Plan $plan

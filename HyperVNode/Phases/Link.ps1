@@ -234,7 +234,9 @@ function Complete-PhaseLink {
     return 0
 }
 
-# Phase 2. Returns the exit code.
+# Phase 2. Returns the exit code. When this server and every node run two editions of Windows, an
+# INFO line says that VMs move between them by copy and that phase 2 is not needed for that; the
+# phase stays as it is and can still be run (Move/Pair.ps1).
 function Invoke-PhaseLink {
     param($Cfg)
     Write-Title 'Phase 2 - Link with the cluster'
@@ -249,6 +251,7 @@ function Invoke-PhaseLink {
     if (-not $read.Link) { return $read.Code }
     $link = $read.Link
     if (-not $link.Stop) { Write-Section "CLUSTER $($link.Cluster.Name)"; Show-ClusterLink $link }
+    if (Test-ClusterLinkTwoEditions -Link $link) { Write-Line 'INFO' $script:LinkEditionsLine }
     if (Stop-LinkAtDomainController -Link $link) { return 1 }
     if (Stop-LinkAtProtectedAccount -Link $link) { return 1 }
     Move-DelegationCommandsAside

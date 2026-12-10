@@ -6,11 +6,14 @@
 # Why phase 5 does not use a node of the link, or '' for a usable node. Usable: the cluster shows
 # it Up, it said itself that it is a node of the cluster, the delegation is set both ways (phase
 # 2), its settings could be read, live migration is on there, and it signs in with Kerberos (tested
-# on its own: any other value, an empty one too, is a reason).
+# on its own: any other value, an empty one too, is a reason). A node that makes a pair of two
+# editions with this server (TwoEditions: its facts were read) needs neither the delegation nor
+# live migration: VMs move there by copy (Move/Pair.ps1).
 function Get-NodeUnusableWhy {
     param($Cfg, $Node, [bool]$HostFlag)
     if ("$($Node.State)" -ne 'Up') { return "the cluster shows it as $($Node.State)" }
     if ("$($Node.Unasked)" -or $Node.LeftOut) { return "it did not confirm that it is a node of the cluster ($($Node.Unasked))" }
+    if ($Node.TwoEditions) { return '' }
     $missing = @(Get-NodeLinkNeeds -Node $Node -HostFlag $HostFlag | ForEach-Object { "$($_.Short)" })
     if ($missing.Count -gt 0) { return ($missing -join '; ') }
     if (-not $Node.Facts.Known) { return "its settings could not be read ($($Node.Facts.Error))" }

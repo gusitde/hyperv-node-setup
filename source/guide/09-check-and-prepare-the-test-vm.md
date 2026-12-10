@@ -45,7 +45,7 @@ The 12 checks:
 
 After the last line the wizard says "No FAIL" or "n FAIL, n WARN: fix the FAIL lines before the move". The exit code is 0 without a FAIL, else 1.
 
-When the settings name a cluster (phase 2), there is one more line for every node: the node is up, answers on TCP 6600 and 445, the delegation is set both ways, live migration is on with Kerberos, and the switch and the configuration version exist there. Check 10 then says whether the delegation from this host reaches every node. If the account you are signed in with can never be acted for (see the chapter on phase 2), check 10 shows a WARN.
+When the settings name a cluster (phase 2), there is one more line for every node: the node is up, answers on TCP 6600 and 445, the delegation is set both ways, live migration is on with Kerberos, and the switch and the configuration version exist there. Check 10 then says whether the delegation from this host reaches every node. When this server and every node run two editions of Windows (Windows Server on one side, Azure Local on the other), VMs move between them by copy: check 10 is then a PASS that says the delegation is not needed, and the line of such a node names only what a copy needs (the node up, TCP 445, the switch and the configuration version). If the account you are signed in with can never be acted for (see the chapter on phase 2), check 10 shows a WARN.
 
 Phase 5 reads the same list when you choose "Prove the path": a FAIL in the rows that matter for a move (configuration version, processor compatibility, files, ISO, checkpoints, pass-through devices, switch name, live migration, transport, migration network, firewall, destination) ends that flow. See the chapter on phase 5.
 
