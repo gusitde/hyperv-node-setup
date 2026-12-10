@@ -136,7 +136,7 @@ function global:Remove-HVCimSession {
 
 # The answer of Get-CimInstance for one class.
 function global:Get-HVCim {
-    param([string]$ClassName, [string]$ComputerName)
+    param([string]$ClassName, [string]$ComputerName, [string]$Filter)
     $W = $global:HVWorld
     $cn = "$ComputerName".ToLower()
     $self = ($cn -and $W.Clusters -and $W.Clusters.ContainsKey($cn))
@@ -153,7 +153,7 @@ function global:Get-HVCim {
             if ($node) { [pscustomobject]@{ ConnectorPresent = $true; Virtual = $false; MediaConnectState = 1; Speed = $node.Cap.Nic } }
             else { foreach ($x in @($W.HostNics)) { $x } }
         }
-        default { Get-HVCimOther -ClassName $ClassName }
+        default { Get-HVCimOther -ClassName $ClassName -Filter $Filter }
     }
 }
 
@@ -174,6 +174,8 @@ function global:Get-HVClusterServiceRow {
 
 # The management service of Hyper-V as Win32_Service shows it: there when the feature is installed and Windows has
 # restarted since the install (world key RoleNotStarted: the feature shows Installed, the role has not started yet).
+# It answers only a read that asks for it by name, as the product reads it: a read of all services (what uses a drive
+# letter) sees the services a test names itself.
 function global:Get-HVRoleServiceRow {
     $W = $global:HVWorld
     if ("$($W.FeatureState)" -ne 'Installed' -or $W.RoleNotStarted) { return }
@@ -183,7 +185,7 @@ function global:Get-HVRoleServiceRow {
 
 # The classes that are not about a node.
 function global:Get-HVCimOther {
-    param([string]$ClassName)
+    param([string]$ClassName, [string]$Filter)
     $W = $global:HVWorld
     switch ($ClassName) {
         'MSCluster_Cluster' { if ($W.ClusterCimThrow) { throw $W.ClusterCimThrow }; [pscustomobject]@{ Name = $W.Cluster.Name; Fqdn = $W.Cluster.Fqdn } }
@@ -198,7 +200,8 @@ function global:Get-HVCimOther {
         'Win32_Service' {
             if ($W.ServicesThrow) { throw $W.ServicesThrow }
             foreach ($x in @($W.Services)) { $x }
-            Get-HVClusterServiceRow; Get-HVRoleServiceRow
+            Get-HVClusterServiceRow
+            if ("$Filter" -match "'vmms'") { Get-HVRoleServiceRow }
         }
         'Win32_PageFileUsage' { [pscustomobject]@{ Name = $W.PageFile } }
         'Win32_LogicalDisk' { [pscustomobject]@{ FreeSpace = [int64]$(if ($null -eq $W.NodeFree) { 200GB } else { $W.NodeFree }) } }
@@ -218,7 +221,8 @@ function global:Set-HVFeatureInstalled {
 function global:Install-HVMocksSystem {
     Mock Get-CimInstance {
         Add-HVCall 'Get-CimInstance'
-        Get-HVCim -ClassName $ClassName -ComputerName (Get-HVCimTarget -ComputerName $ComputerName -CimSession $CimSession -ClassName $ClassName)
+        $cn = Get-HVCimTarget -ComputerName $ComputerName -CimSession $CimSession -ClassName $ClassName
+        Get-HVCim -ClassName $ClassName -ComputerName $cn -Filter $Filter
     }
     Mock New-CimSession {
         Add-HVCall 'New-CimSession'
