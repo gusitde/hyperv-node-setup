@@ -3,7 +3,8 @@
 # and by copy where it does not (Move/CopyPlan.ps1); a VM that is off is moved as it is. The page
 # reads first and warns; then the operator chooses one flow: prove the path with the test VM, move
 # VMs from the cluster to this server, move VMs from this server to the cluster, or finish what an
-# earlier run left half done. Each VM is checked, explained and asked on its own. The cluster
+# earlier run left half done; and, while the record names old disk files that a move by copy kept
+# at its source, remove those files. Each VM is checked, explained and asked on its own. The cluster
 # commands run on this server; phase 5 opens no remote session.
 
 # The WARN line "Microsoft and live moves": always on the page.
@@ -155,7 +156,8 @@ function Write-MovePhasePage {
 
 # What can be chosen. While something is left half done (a VM without the cluster's care, or one that
 # Hyper-V is busy with), only "Finish what was left" for each VM that can be finished and "Back to
-# the first page". Returns @{ Flow = 'T'|'I'|'O'|'F'|''; Entry }: '' for back or no usable answer.
+# the first page". "Remove the old files that earlier moves kept" is offered while the record names
+# kept files. Returns @{ Flow = 'T'|'I'|'O'|'K'|'F'|''; Entry }: '' for back or no usable answer.
 function Select-MovePhaseFlow {
     param($Run)
     $choices = @()
@@ -168,6 +170,7 @@ function Select-MovePhaseFlow {
         $choices += @{ Text = 'Prove the path: move the test VM to a cluster node and back'; Flow = 'T'; Entry = $null }
         $choices += @{ Text = 'Move VMs from the cluster to this server'; Flow = 'I'; Entry = $null }
         $choices += @{ Text = 'Move VMs from this server to the cluster'; Flow = 'O'; Entry = $null }
+        if (@(Get-MoveKeptEntries -Record $Run.Record).Count -gt 0) { $choices += @{ Text = $script:MoveKeepChoice; Flow = 'K'; Entry = $null } }
     }
     $choices += @{ Text = 'Back to the first page'; Flow = ''; Entry = $null }
     $pick = Read-Choice -Question 'What would you like to do?' -Options @($choices | ForEach-Object { $_.Text })
@@ -182,6 +185,7 @@ function Invoke-MovePhaseFlow {
         'T' { return (Invoke-MoveTest -Run $Run) }
         'I' { return (Invoke-MoveIn -Run $Run) }
         'O' { return (Invoke-MoveOut -Run $Run) }
+        'K' { return (Invoke-MoveKept -Run $Run) }
         'F' { return (Invoke-MoveFinish -Run $Run -Entry $Pick.Entry) }
     }
     return 2

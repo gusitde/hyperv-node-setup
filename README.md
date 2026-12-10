@@ -419,6 +419,14 @@ with the release.
 
 **After 2.2.0 (in the code, not in a release yet)**
 
+- **A move by copy can keep the old disk files at the source.** A run of phase 5 that moves by
+  copy asks once "Keep the old disk files at the source after each move?". Enter means no, as
+  before. After a yes the files stay as a second copy: the copies are still compared by SHA-256,
+  a WARN line and the record of the moves name each kept file, and the migration report shows
+  them. A move back into a folder that holds them is refused before the VM is shut down. The
+  new choice "Remove the old files that earlier moves kept" on the page of phase 5 deletes them
+  later: only the files the record names, only while the VM is at the other side alone, and
+  after the typed word yes for each VM.
 - The first page has the entry **12**, "Fix issues": helpers for what the report finds on the
   VMs. 12.1 turns processor compatibility on, 12.2 takes a VM out of the cluster's own mode,
   12.3 takes an attached ISO out, 12.4 deletes checkpoints. Each says what the fix risks (a

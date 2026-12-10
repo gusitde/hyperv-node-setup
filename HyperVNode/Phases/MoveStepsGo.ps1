@@ -205,7 +205,7 @@ function Test-MoveGoDone {
 # Step I.4, O.2, T.2 or T.6: the entry FIRST (O.2, T.2), the state of the VM right before the move,
 # then the move (Invoke-VMMove). Ctx.Moved says that the move command ended; where the VM is, and so
 # how the move ended, is read by the step's check (Test-MoveGoDone), or by Close-MoveGoFault when the
-# move command failed.
+# move command failed. Old disk files that a move by copy kept go into the entry (Set-MoveEntryKept).
 function Invoke-MoveGo {
     param($Ctx, [string]$Id)
     if ($Id -eq 'O.2' -or $Id -eq 'T.2') { Save-MoveGoIntent -Ctx $Ctx -Id $Id }
@@ -216,9 +216,11 @@ function Invoke-MoveGo {
     $Ctx.Started = $true
     try { $Ctx.Seconds = Invoke-VMMove -Plan $Ctx.Plan -Cfg $Ctx.Run.Cfg }
     catch {
+        Set-MoveEntryKept -Ctx $Ctx
         Close-MoveGoFault -Ctx $Ctx -Id $Id -Line (Get-MoveErrorLine $_)
         throw
     }
+    Set-MoveEntryKept -Ctx $Ctx
     $Ctx.Moved = $true
 }
 

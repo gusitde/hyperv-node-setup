@@ -142,6 +142,7 @@ Then flows T and I run.
 | Prove the path: move the test VM to a cluster node and back | Flow T. Needed once for each cluster, before any other move. |
 | Move VMs from the cluster to this server | Flow I. Needs the proof. |
 | Move VMs from this server to the cluster | Flow O. Needs the proof. |
+| Remove the old files that earlier moves kept | Flow K. Shown only while the record of the moves names old disk files that a move by copy kept at its source. |
 | Back to the first page | Leaves phase 5 with exit code 2. The first page then notes "stopped by you". |
 
 The chosen flow runs once, and its exit code is the exit code of the phase. When no usable answer comes (three tries), the phase ends with exit code 2 as well. The first page comes back by itself.

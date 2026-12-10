@@ -28,3 +28,5 @@ For phase 5 the codes mean:
 | 3 | A step failed for at least one VM after something was changed for it (the end table says at which step and why). The next VMs of the list were not started. Also: a step of the cluster commands failed, or the check of the proof found what stops it (step T.1). |
 
 In flows I and O the exit code of the flow is worked out from the end table: 3 when a step failed for any VM after something was changed for it; else 1 when a VM was not moved because something stops it (a step that failed before anything was changed counts so), or is left on a node without the cluster's care; else 2 when you said no to a VM; else 0.
+
+In flow K ("Remove the old files that earlier moves kept") the exit code is 3 when a removal failed; else 1 when the old files of a VM were not offered (the WARN line says why); else 2 when you did not type yes for a VM; else 0.

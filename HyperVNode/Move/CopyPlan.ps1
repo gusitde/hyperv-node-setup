@@ -118,8 +118,10 @@ function Get-MoveCopyWords {
         $lines += "it runs now: it is shut down by its own shut-down (not a power-off), copied, and started again on $to."
     }
     else { $lines += 'it is off, and it is copied as it is.' }
+    $old = 'its old disk files removed'
+    if ($Plan.Keep) { $old = 'its old disk files stay there, as this run asked: a second copy, named in the record of the moves' }
     $lines += ("its files are copied and compared ($(Format-GB $Plan.Row.usedGB) on disk), it is registered on $to with the same identity, and only " +
-        "then is it taken off $from and its old disk files removed.")
+        "then is it taken off $from and $old.")
     return $lines
 }
 

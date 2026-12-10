@@ -1,7 +1,8 @@
 # The move by copy: the run. The order keeps a VM whole at every moment: what can be known before
 # is checked before, then the VM is shut down, its files are copied and compared, it is registered
 # at the destination with the identity it had (Hyper-V reads the copied configuration in place),
-# and only then is it taken off the source and its old files removed. When anything fails before
+# and only then is it taken off the source and its old files removed, or kept there when the run
+# asked for that (Move/Keep.ps1). When anything fails before
 # it is registered there, the copies are removed, the VM is started again where it was, and nothing
 # was moved. What Hyper-V answers to an import in place was read on real servers: the folders of
 # the VM are taken over by themselves, each disk must be pointed to its copy (message 40010), and a
@@ -158,13 +159,15 @@ function Start-MoveCopyVM {
     Write-Line 'WARN' "$name is started, but it gave no heartbeat within $($Cfg.GuestStopMinutes) minutes (now: $now): look at its screen."
 }
 
-# The old disk files at the source, once the VM is the copy: removed when each copy was read back
-# and is the same file (the setting CopyVerify says hash); left where they are, and named, when the
-# copies were compared by their size only.
+# The old disk files at the source, once the VM is the copy: kept and named when the run asked for
+# it (Plan.Keep: Write-MoveKept; the compare of the copies is the same either way); else removed
+# when each copy was read back and is the same file (the setting CopyVerify says hash); left where
+# they are, and named, when the copies were compared by their size only.
 function Remove-MoveCopyOld {
     param($Plan, $Cfg, [object[]]$List)
     $from = Get-MoveSideText -Plan $Plan -Side 'from'
     $old = @($List | Where-Object { $_.Kind -eq 'disk' })
+    if ($Plan.Keep) { Write-MoveKept -Plan $Plan -Old $old; return }
     if ("$($Cfg.CopyVerify)" -eq 'size') {
         Write-Line 'WARN' ("The old disk files on $from are left where they are, because the copies were compared by their size only: " +
             "$(@($old | ForEach-Object { $_.Source }) -join '; '). Delete them once the VM is seen working.")
@@ -181,7 +184,9 @@ function Remove-MoveCopyOld {
 
 # After the VM is registered at the destination: it is taken off the source (its registration; the
 # copy at the destination is the VM now), started again when it ran before, and its old disk files
-# at the source are removed (Remove-MoveCopyOld).
+# at the source are removed, or kept when the run asked for it (Remove-MoveCopyOld). Kept files are
+# noted in the plan as soon as the VM is off its source: they are a second copy from then on, also
+# when the VM does not start at the destination.
 function Complete-MoveCopy {
     param($Plan, $Cfg, $Stop, [object[]]$List)
     $name = "$($Plan.Row.name)"
@@ -191,6 +196,7 @@ function Complete-MoveCopy {
         throw ("$name is registered at the destination, but it could not be taken off $from ($(Get-MoveErrorLine $_)): " +
             "it is on both now, off. Remove it on $from.")
     }
+    if ($Plan.Keep) { Set-MovePlanKept -Plan $Plan -List $List }
     try { if ($Stop.Ran) { Start-MoveCopyVM -Plan $Plan -Cfg $Cfg -Beat $Stop.Beat } }
     catch {
         throw ("$name is on $(Get-MoveSideText -Plan $Plan -Side 'to') now, with its copied files, but it did not start there " +

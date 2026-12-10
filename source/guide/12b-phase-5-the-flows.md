@@ -236,3 +236,54 @@ The end table, the end of a list and the exit code are as in flow I. The changin
 #### Flow F: finish what was left
 
 Choose **Finish what was left: put <VM> back under the cluster's care**. It is one run, title "Finish what was left: <VM>", with the step R.1 of flow I for the VM of the open entry, on the node where it is now. Its result goes into the record ("role made again" for a VM that came to this server, "role made" for one that went to the cluster). After a no, a step left out or a failure the entry keeps its result and gets the note "R.1 was not done: <why>". The exit code of the flow is the exit code of the phase: 0 done, 1 the step was left out, 2 a no, 3 a failure.
+
+#### A move by copy: keep the old disk files at the source
+
+Where Windows moves no VM directly between the two servers, flows I and O move a VM by copy: it is shut down, its files are copied and each copy is compared (SHA-256), it is registered at the other side and started, and it is taken off its source. Then its old disk files at the source are removed. A run can keep them instead.
+
+**The question.** After the question "Shut running VMs down for their move?" (or in its place, when no marked VM runs), a run that moves by copy asks once:
+
+```
+  Keep the old disk files at the source after each move?
+  > [y/N]
+```
+
+- **Enter or no:** as before. The old disk files are removed after each move, and the copy at the other side is then the only copy of the VM, apart from your backups.
+- **yes:** the old disk files of every VM of this run stay where they are. They are a second copy, and they take their room at the source.
+
+The question is asked once for the run, not for each VM, and the answer is not saved: the next run asks again. It is not asked for "Prove the path" (the test VM), and not where the two servers move VMs live. The compare of the copies is the same with either answer: the setting `CopyVerify` alone says how copies are compared, and the wizard does not change it.
+
+**After a move that kept them.** The move step says before you answer: "its old disk files stay there, as this run asked: a second copy, named in the record of the moves". After the move, one WARN line names each file:
+
+```
+WARN  Kept on <source>: <path of the disk file>. It is a second copy of a disk of <VM>.
+INFO  The record of the moves names them: 'Remove the old files that earlier moves kept' on the page of phase 5 removes them once the VM is seen working.
+```
+
+The entry of the move in the record names each kept file with its full path (key `kept`), and the migration report of phase 6 shows "old files kept at the source" for that move. The files are noted as soon as the VM is off its source, also when it then does not start at the other side.
+
+**A move back.** A VM is never moved into a folder that holds its kept files: the check (step I.1 or O.1) stops, before the VM is shut down, with "the folder <folder> holds the old disk files that the move of <VM> on <time> kept there (<names>): they are its second copy, and a move never writes into them. Remove them first with 'Remove the old files that earlier moves kept' on the page of phase 5, then choose the move again". Nothing is moved, and the VM keeps running.
+
+#### Flow K: remove the old files that earlier moves kept
+
+Choose **Remove the old files that earlier moves kept**. The choice is on the page only while the record names kept files. The flow lists each such move with its files and their size:
+
+```
+==== OLD FILES THAT EARLIER MOVES KEPT ====
+INFO  <VM>, moved on <time> from <source> to <destination>: <n> old file(s) kept on <source>, <size> there now.
+INFO    <path of the disk file> (<size>)
+```
+
+The files of a VM are offered only when the wizard can vouch for the removal. They are not offered, and a WARN line says why ("The old files of <VM> are not offered: <why>. Nothing of them is removed."), when:
+
+- the VM is not at the other side alone now: it was moved again, it is found nowhere, or it is on both sides ("these files may be its only other copy");
+- where the VM is could not be read, because a server could not be asked;
+- the files are on a node that phase 5 cannot use now, or they could not be looked at;
+- the files are on the cluster, and phase 5 does not use every node of the cluster now ("the VMs on <nodes> could not be asked whether one of them uses these files"): the wizard never talks to a node it does not use, so it cannot know that no VM there uses a file. Make the node usable again (the page of phase 5 names the reason), or remove the files by hand;
+- a VM of the source side uses one of the files now ("it is not an old file any more"), or the disks of those VMs could not be read.
+
+For each VM that is offered, step **K.1 Remove the old files: <VM>** shows the files, the risk ("It cannot be taken back: the files are deleted, not put into a recycle bin." and "Afterwards the copy on <the other side> is the only copy of <VM>, apart from your backups.") and the commands, and asks "Delete the old disk files of <VM> on <source>?" with the typed word `yes`. Any other answer leaves the files. After a yes the wizard looks again (the VM is still at the other side alone, no VM uses a file), deletes only the files that the record names, and reads back that they are gone. Then the entry says so with the time (key `keptGone`), and the choice leaves the page when no kept file is left. Nothing else in the folders is touched.
+
+A removal that fails (a file that is in use, a share that does not answer) fails the step: the entry stays as it was, the line names the file that is still there, and the step can be tried again in place with `r`. A second try looks at every file again: a file that the first try removed is passed over, and the rest is removed. An entry whose files are all gone already (you removed them by hand) gets its note without a question.
+
+The exit code of flow K: 3 when a removal failed; else 1 when the files of a VM were not offered; else 2 when you said no to a VM; else 0.
