@@ -183,6 +183,30 @@ Describe 'The clean-up of kept files' {
         $global:HVPrompts.Count | Should -Be 0
         @(Get-HVKeepState) | Should -Be $before
     }
+    It 'two VMs, a yes for the first and a no for the second: one row per VM in the table, the second keeps its files, exit 2' {
+        $null = Add-HVKeepDisks
+        $two = 'C:\ClusterStorage\Volume1\APP-VM-02\Virtual Hard Disks\APP-VM-02.vhdx'
+        $null = Add-HVKeepFile -Path $two -Fqdn $global:HVKeepNode
+        $first = New-HVKeepEntry
+        $second = New-HVKeepEntry -Kept @($two) -More @{ vm = 'APP-VM-02'; id = '7a2d3c4b-5e6f-4a71-9b8c-0d1e2f3a4b5c' }
+        $run = New-HVKeepRun -Entries @($first, $second)
+        Set-HVAnswers @('yes', 'no')
+        Invoke-MoveKept -Run $run | Should -Be 2
+        (Get-HVConsoleMatch '^  K\.1 +Remove the old files: APP-VM-01 +OK ').Count | Should -Be 1
+        (Get-HVConsoleMatch '^  K\.2 +Remove the old files: APP-VM-02 +SKIP ').Count | Should -Be 1
+        @(Get-HVKeepState) | Should -Be @('gone', 'gone')
+        Test-HVKeepFile -Path $two -Fqdn $global:HVKeepNode | Should -BeTrue
+        $first.keptGone | Should -Not -Be ''
+        $second.keptGone | Should -Be ''
+    }
+    It 'the line of the folder a VM left says that the old disk files stay on purpose when the run kept them' {
+        Mock Get-NodeFolderFiles { @{ State = 'files'; Files = @('APP-VM-01.vhdx') } }
+        Write-MoveLeftFolder -Fqdn $global:HVKeepNode -Path $script:Folder -Where 'AZL-N1' -Copy -Kept
+        @(Get-HVLineMatch '^INFO left in .*APP-VM-01 on AZL-N1: APP-VM-01\.vhdx \(the old disk files stay there, as this run asked: ').Count | Should -Be 1
+        Clear-HVRun
+        Write-MoveLeftFolder -Fqdn $global:HVKeepNode -Path $script:Folder -Where 'AZL-N1' -Copy
+        @(Get-HVLineMatch '^INFO left in .*\(the wizard removed only the files of the VM itself\)$').Count | Should -Be 1
+    }
     It 'the other direction: files kept on this server by a move to the cluster are removed once the VM is on a node alone' {
         $path = 'V:\Hyper-V\APP-VM-02\Virtual Hard Disks\APP-VM-02.vhdx'
         $null = Add-HVKeepFile -Path $path
