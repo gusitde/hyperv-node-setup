@@ -52,13 +52,35 @@ function Get-ImageLanguage {
     return "$($languages[[math]::Max(0, [math]::Min([int]$image.DefaultLanguageIndex, $languages.Count - 1))])"
 }
 
-# True when the disk of the test VM is still empty: its file holds less than an operating system.
+# True when a disk file that is not small holds nothing all the same: the VM is off, its disk is
+# opened read-only without a drive letter, and Windows shows it as not initialized. That is what
+# step 1.9 leaves when it fails after the image was put on: Install-GuestImage empties the disk
+# again, but the file does not shrink. A disk that cannot be opened is not known to be empty, and
+# only a disk that this function opened is closed by it.
+function Test-GuestDiskBlank {
+    param($Cfg, [string]$Vhd)
+    $vm = Get-VM -Name $Cfg.VMName -ErrorAction SilentlyContinue | Select-Object -First 1
+    if (-not $vm -or "$($vm.State)" -ne 'Off') { return $false }
+    $opened = $false
+    try {
+        $image = Mount-VHD -Path $Vhd -ReadOnly -NoDriveLetter -Passthru -ErrorAction Stop
+        $opened = $true
+        return ("$(($image | Get-Disk).PartitionStyle)" -eq 'RAW')
+    }
+    catch { return $false }
+    finally { if ($opened) { Dismount-VHD -Path $Vhd -ErrorAction SilentlyContinue } }
+}
+
+# True when the disk of the test VM is still empty: its file holds less than an operating system,
+# or it is larger and holds no partition (Test-GuestDiskBlank: an installation that did not end).
 function Test-GuestDiskEmpty {
     param($Cfg)
     $drive = Get-VMHardDiskDrive -VMName $Cfg.VMName -ErrorAction SilentlyContinue | Select-Object -First 1
     if (-not $drive -or -not $drive.Path) { return $false }
     $vhd = Get-VHD -Path $drive.Path -ErrorAction SilentlyContinue
-    return ([bool]$vhd -and [int64]$vhd.FileSize -lt $script:EmptyVhdBytes)
+    if (-not $vhd) { return $false }
+    if ([int64]$vhd.FileSize -lt $script:EmptyVhdBytes) { return $true }
+    return (Test-GuestDiskBlank -Cfg $Cfg -Vhd "$($drive.Path)")
 }
 
 # True when step 1.9 has work: the settings ask for it, the guest is Windows, and the VM is not
@@ -97,12 +119,43 @@ function New-GuestDiskLayout {
     return $letters
 }
 
-# Puts the image on the Windows partition and writes the boot files to the EFI system partition.
+# Runs one bcdboot.exe and returns @{ Code; Said }: its exit code and its lines. On its own, so
+# that a test can stand in for the program.
+function Invoke-BcdBoot {
+    param([string]$Exe, [string[]]$With)
+    $said = & $Exe @With
+    return @{ Code = [int]$LASTEXITCODE; Said = @($said | ForEach-Object { "$_".Trim() } | Where-Object { $_ }) }
+}
+
+# Writes the boot files with one bcdboot.exe and returns @{ Code; Why }. It is run with /v: without
+# it bcdboot says only that it failed, with it the line that names the cause is there. Why holds
+# its lines that name an error or a failure (the last six), or all it said when none does.
+function Write-GuestBootFiles {
+    param([string]$Exe, $Letters)
+    $ran = Invoke-BcdBoot -Exe $Exe -With @("$($Letters.Windows):\Windows", '/s', "$($Letters.System):", '/f', 'UEFI', '/v')
+    $why = @($ran.Said | Where-Object { $_ -match 'error|fail' })
+    if ($why.Count -eq 0) { $why = @($ran.Said) }
+    return @{ Code = [int]$ran.Code; Why = (@($why | Select-Object -Last 6) -join ' | ') }
+}
+
+# Puts the image on the Windows partition and writes the boot files to the EFI system partition:
+# with the bcdboot of this server, and when that one fails, with the bcdboot of the image itself. A
+# newer Windows does not always write the boot files of an older one (it looks for boot files that
+# an older image does not hold), and the image's own bcdboot knows its own files. Both failures are
+# named in what is thrown, each with what bcdboot said.
 function Copy-GuestImage {
     param([string]$ImageFile, [int]$Index, $Letters)
     $null = Expand-WindowsImage -ImagePath $ImageFile -Index $Index -ApplyPath "$($Letters.Windows):\" -ErrorAction Stop
-    $said = & bcdboot.exe "$($Letters.Windows):\Windows" /s "$($Letters.System):" /f UEFI
-    if ($LASTEXITCODE -ne 0) { throw "the boot files could not be written (bcdboot ended with $LASTEXITCODE): $(@($said) -join ' ')" }
+    $first = Write-GuestBootFiles -Exe (Join-Path (Join-Path "$env:SystemRoot" 'System32') 'bcdboot.exe') -Letters $Letters
+    if ($first.Code -eq 0) { return }
+    $failed = "the boot files could not be written (bcdboot ended with $($first.Code)): $($first.Why)"
+    $inImage = "$($Letters.Windows):\Windows\System32\bcdboot.exe"
+    if (-not (Test-Path -LiteralPath $inImage -PathType Leaf)) { throw $failed }
+    Write-Line 'INFO' ("The bcdboot of this server did not write the boot files (it ended with $($first.Code): $($first.Why)). " +
+        'The bcdboot of the image itself is run now.')
+    $second = Write-GuestBootFiles -Exe $inImage -Letters $Letters
+    if ($second.Code -eq 0) { Write-Line 'OK' 'the boot files are written, with the bcdboot of the image itself'; return }
+    throw "$failed. The bcdboot of the image itself ended with $($second.Code): $($second.Why)"
 }
 
 # Mounts the disk of the VM, makes sure it is empty, makes its partitions, puts the image and the

@@ -97,10 +97,12 @@ function New-SetupStepGuest {
     $step = @{ Id = '1.9'; Name = 'Operating system'; Needed = [bool]$State.GuestDue; Changes = 'vm'; OnNo = 'skip'
         What = "puts '$($Cfg.VMImageName)' from the ISO onto the empty disk of $($Cfg.VMName), without the pages of Windows Setup, and starts",
         "the VM. Windows finishes by itself (some minutes). The VM gets $(Get-GuestAddressText -Cfg $Cfg).",
-        'The password of its administrator is asked now: typed twice, not shown, not saved. The ISO leaves the DVD drive.'
+        'The password of its administrator is asked now: typed twice, not shown, not saved. The ISO leaves the DVD drive.',
+        'The boot files are written by the bcdboot of this server; when it cannot write those of this image, the bcdboot that the',
+        'image itself holds is run on this server (a program from the ISO).'
         Why = 'a VM with a running system shows after a move that it really works: it starts, it answers, it has its address.',
         'With n the VM stays as it is, and you install its system from the ISO yourself.'
-        Command = 'Mount-VHD; Expand-WindowsImage; bcdboot; Start-VM; Invoke-Command -VMName (PowerShell Direct)'
+        Command = 'Mount-VHD; Expand-WindowsImage; bcdboot /v; Start-VM; Invoke-Command -VMName (PowerShell Direct)'
         Ask = 'Install the operating system into the VM now?' }
     $step.Action = { param($c) Invoke-SetupStepGuest -Cfg $c.Cfg -State $c }
     $step.Check = { param($c) Test-SetupGuest -State $c }
