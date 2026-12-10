@@ -183,11 +183,12 @@ function Get-LinkSteps {
     $steps = @(
         (New-FlowStep -Id '2.1' -Name 'Find the cluster' -Needed $false),
         (New-FlowStep -Id '2.2' -Name 'Check the nodes' -Needed $false),
+        (New-LinkWriterStep -Link $Link),
         (New-LinkAccountStep -Link $Link -Id '2.3' -Account $Link.HostName))
     foreach ($n in @($Link.Nodes)) { $steps += New-LinkAccountStep -Link $Link -Id (Get-LinkStepId -Link $Link -Account $n.Name) -Account $n.Name }
     $why = @('Hyper-V on this host then asks for new tickets, so the setting in Active Directory is used at once and not hours later.')
     if (@($Link.Changes).Count -eq 0) { $why += 'The link was completed outside this wizard: this host has not asked for new tickets since.' }
-    $tickets = @{ Id = '2.5'; Name = 'Tickets'; Needed = (Test-LinkTicketsDue -Link $Link); Changes = 'server'; OnNo = 'skip'; Why = $why
+    $tickets = @{ Id = '2.5'; Name = 'Tickets'; Needed = (Test-LinkTicketsDue -Link $Link); Changes = 'server'; OnNo = 'skip'; Why = $why; Again = $true
         What = "throws away the Kerberos tickets of this server's system account. They come back by themselves."
         Command = 'klist.exe -li 0x3e7 purge' }
     $steps += New-FlowStep @tickets -Action { Reset-LinkTickets }
@@ -217,7 +218,7 @@ function Write-LinkNotComplete {
 # 3 a step failed.
 function Complete-PhaseLink {
     param($Cfg, $Link)
-    $ctx = @{ Exit = $null; Cfg = $Cfg; Link = $Link; Done = @(); After = $null }
+    $ctx = @{ Exit = $null; Cfg = $Cfg; Link = $Link; Done = @(); After = $null; Writer = $null; Refused = $false; ByFile = '' }
     $run = Invoke-FlowSteps -Title 'Phase 2 - Link with the cluster' -Steps (Get-LinkSteps -Link $Link) -Ctx $ctx
     if ($run.Exit -ne 0) { return $run.Exit }
     if (Write-LinkNotComplete -Link $ctx.After) { return 1 }

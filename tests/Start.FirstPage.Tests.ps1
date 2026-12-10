@@ -182,7 +182,7 @@ Describe 'What ends the first page' {
     It 'nobody answers (only empty answers): one round at most, then a number must be typed, and the page ends' {
         Invoke-FirstPage -Cfg $script:Cfg | Should -Be 0
         Get-HVCallCount 'Read-Answer' | Should -Be 5 -Because 'the choice, back to the page, then three tries without a default'
-        (Get-HVLineMatch '^WARN Choose 0 to 10\.').Count | Should -Be 3
+        (Get-HVLineMatch '^WARN Choose 0 to 10, or R\.').Count | Should -Be 3
         @($global:HVPrompts | Where-Object { $_ -match 'choice #' })[0] | Should -Match '\[1\]'
         @($global:HVPrompts | Where-Object { $_ -match 'choice #' })[1] | Should -Not -Match '\['
     }
@@ -202,13 +202,13 @@ Describe 'What ends the first page' {
         Set-HVAnswers @('x', '99', '11', '10')
         Invoke-FirstPage -Cfg $script:Cfg | Should -Be 0
         Get-HVCallCount 'Read-Answer' | Should -Be 3
-        (Get-HVLineMatch '^WARN Choose 0 to 10\.').Count | Should -Be 3
+        (Get-HVLineMatch '^WARN Choose 0 to 10, or R\.').Count | Should -Be 3
         @($global:HVCalls | Where-Object { $_ -ne 'Read-Answer' }).Count | Should -Be 0
     }
     It 'the number 11 is no choice: the page asks again' {
         Set-HVAnswers @('11', '10')
         Invoke-FirstPage -Cfg $script:Cfg | Should -Be 0
-        (Get-HVLineMatch '^WARN Choose 0 to 10\.').Count | Should -Be 1
+        (Get-HVLineMatch '^WARN Choose 0 to 10, or R\.').Count | Should -Be 1
         @($global:HVCalls | Where-Object { $_ -ne 'Read-Answer' }).Count | Should -Be 0
     }
     It 'a session that cannot ask never shows the page' {

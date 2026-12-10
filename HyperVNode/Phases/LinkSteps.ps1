@@ -36,8 +36,10 @@ function Get-LinkNameLines {
 
 # What one change does, in words. The change of this host's account names the nodes whose names it
 # adds (its To): not a node that is left out, and not a node whose names are there already.
+# $Writer: the account that writes ('' = the signed-in account).
 function Get-LinkWhat {
-    param($Link, $Change)
+    param($Link, $Change, [string]$Writer = '')
+    if (-not $Writer) { $Writer = Get-CurrentAccount }
     $to = "$($Link.HostName)"
     if ($Change.Account -ieq $Link.HostName) { $to = "$($Change.To)" }
     $what = @()
@@ -50,7 +52,7 @@ function Get-LinkWhat {
     $what += 'Nothing is removed; nothing else on the account changes.'
     $where = 'Active Directory'
     if ($Link.Server) { $where = "the domain controller $($Link.Server)" }
-    $what += "Written on $where, as $(Get-CurrentAccount), through ADSI (no extra module is needed)."
+    $what += "Written on $where, as $Writer, through ADSI (no extra module is needed)."
     return @($what) + @(Get-LinkNameLines -Change $Change)
 }
 
@@ -114,23 +116,28 @@ function Get-LinkGateText {
         'Choose phase 2 again; when it stays so, keep the log and have the cluster looked at.'
 }
 
-# Writes one change. A refusal by Active Directory saves the open changes as commands for a domain
-# administrator and ends the step with the reason. A refusal by the wizard's own last gate ends the
-# step with a sentence of its own, and saves no commands.
+# Writes one change, as the account that step 2.2a left (Ctx.Writer; none = the signed-in account).
+# A refusal by Active Directory saves the open changes as commands for a domain administrator and
+# ends the step with the reason; when the step is then tried again, another account can be named
+# first. A refusal by the wizard's own last gate ends the step with a sentence of its own, and saves
+# no commands.
 function Set-LinkAccount {
     param($Ctx, $Change)
     $link = $Ctx.Link
+    if ($Ctx.Refused) { Request-LinkWriterAgain -Ctx $Ctx }
     $write = @{ Name = $Change.Account; Domain = $link.Domain; Server = $link.Server; Spns = $Change.Add; Flag = $Change.Flag }
+    if ($Ctx.Writer) { $write.Credential = $Ctx.Writer }
     $wrote = $null
     try { $wrote = @(Add-DirectoryDelegation @write)[-1] }
     catch {
         if (Test-WriteGateRefusal $_) { throw (Get-LinkGateText -Change $Change) }
+        $Ctx.Refused = $true
         throw (Get-LinkRefusalText -Ctx $Ctx -Change $Change -Problem $_)
     }
     $Ctx.Done += $Change.Account
     # Without an account of what was written, the plan is recorded: it is what the write was asked to do.
     if ($wrote -isnot [System.Collections.IDictionary]) { $wrote = @{ Added = @($Change.Add); FlagSet = [bool]$Change.Flag } }
-    Add-LinkRecord -Link $link -Change $Change -Wrote $wrote
+    Add-LinkRecord -Link $link -Change $Change -Wrote $wrote -By (Get-LinkWriterName -Ctx $Ctx)
     Write-Line 'OK' "written to $($Change.Account)"
 }
 
@@ -160,7 +167,7 @@ function Get-LinkRefusalText {
     $open = @($Ctx.Link.Changes | Where-Object { $Ctx.Done -notcontains $_.Account })
     $file = Save-DelegationCommands -Link $Ctx.Link -Changes $open
     $text = "Active Directory refused the change of the computer account $($Change.Account) ($why). " +
-        "The account $(Get-CurrentAccount) may not set delegation: Domain Admins may."
+        "The account $(Get-LinkWriterName -Ctx $Ctx) may not set delegation: Domain Admins may."
     if ($why -match 'referral') { $text += ' A referral means that the domain controller that answered holds no writable copy of the account.' }
     if ($file) {
         $text += " The commands for a domain administrator are saved in $file; after they ran, choose phase 2 again: " +
@@ -172,10 +179,11 @@ function Get-LinkRefusalText {
 # Keeps a record of what this write really changed ($Wrote: the names it added, and whether it
 # switched the setting on), so that it can be taken back exactly (the guide's undo).
 function Add-LinkRecord {
-    param($Link, $Change, $Wrote)
+    param($Link, $Change, $Wrote, [string]$By = '')
+    if (-not $By) { $By = Get-CurrentAccount }
     $path = Get-OutputPath -Name 'HyperV-Node.delegation-record.json'
     $entry = [ordered]@{ account = $Change.Account; added = @($Wrote.Added); flagSet = [bool]$Wrote.FlagSet
-        at = (Get-TimeStamp); by = (Get-CurrentAccount); server = "$($Link.Server)" }
+        at = (Get-TimeStamp); by = $By; server = "$($Link.Server)" }
     try {
         $all = @()
         # The inner parentheses unroll the list: Windows PowerShell 5.1's ConvertFrom-Json hands a JSON array on as one object.
@@ -237,6 +245,9 @@ function New-LinkAccountStep {
         $step.Why = Get-LinkWhy -Link $Link -Change $change
         $step.Command = (@(Get-DelegationCommandLines -Change $change) -join '; ') -replace "= '.*' \}", '= <the names> }'
         $step.Ask = "Make this change on $Account in Active Directory?"
+        # The write adds what is missing and can be repeated as it is; the text names the account that writes.
+        $step.Again = $true
+        $step.Ready = { param($c, $s) Set-LinkStepWriter -Ctx $c -Step $s }
     }
     $step.Action = { param($c, $s) Set-LinkAccount -Ctx $c -Change $s.Data }
     $step.Check = { param($c, $s) Test-LinkAccount -Ctx $c -Change $s.Data }

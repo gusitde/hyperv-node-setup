@@ -124,7 +124,7 @@ Describe 'Phase 2: each account step is explained before it is asked' {
     }
 
     It 'the head of 2.3: the step, what it changes, the names that are added, why, and the command' {
-        (Get-HVConsoleMatch '^  STEP 1/6  2\.3  Account HV-NODE-01  \[CHANGES ACTIVE DIRECTORY\]$').Count | Should -Be 1
+        (Get-HVConsoleMatch '^  STEP 2/7  2\.3  Account HV-NODE-01  \[CHANGES ACTIVE DIRECTORY\]$').Count | Should -Be 1
         (Get-HVConsoleMatch '^      What: adds 12 name\(s\) to the list "may delegate to" of the computer account HV-NODE-01:$').Count | Should -Be 1
         (Get-HVConsoleMatch '^            the file service \(cifs\) and the migration service of AZL-N1, AZL-N2, AZL-N3, by short and by full name\.$').Count |
             Should -Be 1

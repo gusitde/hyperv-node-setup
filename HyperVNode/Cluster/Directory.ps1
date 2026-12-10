@@ -10,12 +10,14 @@ function ConvertTo-LdapValue {
 # A search for one computer account in Active Directory through ADSI (no ActiveDirectory module is
 # needed). $Domain: the DNS name of the domain ('' = the domain of the signed-in account).
 # $Server: one domain controller to ask, so that what was written there is read back from there.
+# $Credential: another account to ask as ($null = the signed-in account); it needs a domain or a
+# domain controller to sign in to (New-DirectoryRootEntry).
 function New-DirectoryComputerSearcher {
-    param([string]$Short, [string]$Domain, [string]$Server)
+    param([string]$Short, [string]$Domain, [string]$Server, $Credential = $null)
     $searcher = New-Object System.DirectoryServices.DirectorySearcher
     $root = $Domain
     if ($Server) { $root = $Server }
-    if ($root) { $searcher.SearchRoot = New-Object System.DirectoryServices.DirectoryEntry("LDAP://$root") }
+    if ($root -or $Credential) { $searcher.SearchRoot = New-DirectoryRootEntry -Root $root -Credential $Credential }
     $searcher.Filter = "(&(objectCategory=computer)(sAMAccountName=$(ConvertTo-LdapValue $Short)`$))"
     $read = 'distinguishedname', 'dnshostname', 'useraccountcontrol', 'msds-allowedtodelegateto', 'admincount'
     foreach ($p in $read) { $null = $searcher.PropertiesToLoad.Add($p) }
@@ -93,14 +95,15 @@ function Test-WriteGateRefusal {
 # marked error (New-WriteGateRefusal) when what it was asked to write does not pass its gate.
 # Returns @{ Added; FlagSet }: the names this write really added (a name that was there by now is
 # not counted) and whether it switched the setting on (it was off until now). The record for the
-# undo is made from this, not from what was planned.
+# undo is made from this, not from what was planned. $Credential: the account that writes ($null =
+# the signed-in account).
 function Add-DirectoryDelegation {
-    param([string]$Name, [string]$Domain, [string[]]$Spns, [bool]$Flag, [string]$Server)
+    param([string]$Name, [string]$Domain, [string[]]$Spns, [bool]$Flag, [string]$Server, $Credential = $null)
     $short = ("$Name" -split '\.')[0]
     # The last gate before the write: only the two services of a computer, on a computer account.
     $odd = @($Spns | Where-Object { -not (Test-MoveSpn "$_") })
     if ($odd.Count -gt 0 -or -not (Test-ComputerName $short)) { throw (New-WriteGateRefusal) }
-    $found = (New-DirectoryComputerSearcher -Short $short -Domain $Domain -Server $Server).FindOne()
+    $found = (New-DirectoryComputerSearcher -Short $short -Domain $Domain -Server $Server -Credential $Credential).FindOne()
     if (-not $found) { throw "no computer account named $short was found in Active Directory" }
     $entry = $found.GetDirectoryEntry()
     $have = @($entry.psbase.Properties['msDS-AllowedToDelegateTo'] | ForEach-Object { "$_" })

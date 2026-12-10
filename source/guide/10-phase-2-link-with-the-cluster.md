@@ -54,6 +54,7 @@ The link can be made all the same, and the phase goes on. Step 2.6 and the readi
 |------|--------------|
 | 2.1 Find the cluster | Finds the cluster and its nodes (done before the dry run). |
 | 2.2 Check the nodes | Reads the state of each node, TCP 6600 and 445, and its live-migration settings (done before the dry run). |
+| 2.2a Validate the account | Reads from Active Directory what the account you are signed in with may write on each computer account that is to change, before anything is written. If it may not, it asks for another account: see "Another account for the changes" below. The step is there only when something is to be written. |
 | 2.3 Account of this host | Writes the delegation on the computer account of this server, for the nodes that confirmed. While it still waits for a node that could not be asked, and nothing is written to it in this run, its step is shown the same way as the step of a left-out node and is SKIP. |
 | 2.4 One step for each node | Writes the delegation on the computer account of one node: 2.4 for one node, 2.4a, 2.4b, 2.4c ... for several. A node that could not be asked is left out: its step is shown with the reason, is not asked and is SKIP in the results table. |
 | 2.5 Tickets | Throws away the Kerberos tickets of this server's system account (`klist.exe -li 0x3e7 purge`). They come back by themselves. Hyper-V then asks for new ones, so the new setting is used at once. |
@@ -128,6 +129,25 @@ What to do about a domain controller: a Hyper-V host on a domain controller is n
 
 **An account in Protected Users.** Look at the account you sign in with. If it is marked "sensitive and cannot be delegated", or is a member of the group Protected Users, Active Directory never lets a server act for it. Such an account can make this link. But a move that it starts from a third computer fails to sign in. Phase 2 shows a WARN about it, and so does check 10 of the readiness list. Start moves while you are signed in on the source server, or with another account.
 
+### Another account for the changes
+
+The person who runs the wizard is often not the person who may change Active Directory. Step 2.2a finds that out before anything is written. It reads what your account may write on the computer account of this server and of each node.
+
+The step also validates the rights of your account on the nodes that the moves of phase 5 need (a Kerberos session to every node, administrator of every node, reading Hyper-V there). A right that is missing does not stop the link: the step says it with a WARN line, so that you know it now and not at the first move.
+
+There are three ways to make the changes:
+
+1. **Your own account, when it was validated.** The step asks nothing, and the changes are made as your account.
+2. **Another account, signed in at the console.** The step says on which computer accounts your account may not write, and asks how the changes shall be made. With the first answer it asks for another account: `Account for the changes (DOMAIN\name; Enter = none)`, then its password. A domain administrator types both at the console.
+3. **The commands file.** With the second answer the wizard saves the changes as commands in `HyperV-Node.delegation-commands.txt` and writes nothing itself. A domain administrator runs them elsewhere, in PowerShell with the ActiveDirectory module. Then press Enter at the wizard: it reads every account back from Active Directory. When every change is there, the account steps show as SKIP with the reason, and the phase goes on with the tickets and the proof. When something is not there yet, the wizard says what, and asks again. The answer `s` stops there: the phase ends as not complete, and you choose phase 2 again after the commands ran.
+
+About the second way:
+
+- **The password and the sign-in.** The password is not shown and not saved. The wizard signs in to the domain controller with it before anything is written. A sign-in that does not work is said and asked once more: two tries at most, because a wrong password counts towards the lockout of that account. Only the changes of steps 2.3 and 2.4 are made as that account. The wizard itself stays signed in as you, and the record of each change names the account that wrote it.
+- **No way is chosen, or no other account is named.** The step is FAIL, nothing is written, and the commands for a domain administrator are saved (see below).
+
+One right the step cannot read: "Enable computer and user accounts to be trusted for delegation". A policy on the domain controllers gives it, by default to the domain's Administrators, Domain Admins and Enterprise Admins. For an account that is in none of these groups the step prints a WARN and goes on: the write itself shows whether the right is there.
+
 ### When Active Directory refuses
 
 If your account may not change the computer account, Active Directory refuses. The step is FAIL, the phase ends with exit code 3, and the message says:
@@ -135,6 +155,8 @@ If your account may not change the computer account, Active Directory refuses. T
 - the reason Active Directory gave, and that Domain Admins may set delegation
 - that a "referral" means that the domain controller that answered holds no writable copy of the account, if the reason says so
 - where the commands for a domain administrator are saved
+
+At the console the step can be tried again at once: answer `r` to the question under the FAIL line. The wizard then asks for another account first, and writes that change again as that account. Enter stops there, and the phase ends as described here.
 
 The wizard saves them in `HyperV-Node.delegation-commands.txt` next to the script. The file holds only the changes that are still open. Every account that was written before the refusal is not in it. Its top says when it was saved, on which host, for which cluster, and which nodes confirmed themselves in that run. It looks like this:
 

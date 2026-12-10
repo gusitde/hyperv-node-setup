@@ -18,8 +18,7 @@
     mapped drive, a USB stick), or when accounts other than the administrators group, the
     system and the account that runs the wizard may add files to it. Phase 1, phase 2, phase 5
     and "Prepare the test VM" do not start from such a folder. The wizard does not start in
-    PowerShell 7 (pwsh), and not when a file of the folder HyperVNode is missing or a script
-    was added to it.
+    PowerShell 7 (pwsh), and not when a file of the folder HyperVNode is missing or a script was added to it.
 
     THE FIRST PAGE lists what the wizard does. You choose by number:
       0  Storage - make a RAID drive for the VMs (before phase 1, only where it is needed)
@@ -33,6 +32,7 @@
       8  Prepare the test VM for a move (the ISO leaves it)
       9  Settings: show them, or have the questions asked again
       10 Exit
+      R  Day 0: validate this server and this account before anything else (it only reads)
     The page shows how the last run of each phase ended, and offers the next phase to do (Enter
     never offers phase 5: you type its number, and that of phase 6). A phase can be chosen again at any time:
     it reads the server first and does only what is still to do.

@@ -109,7 +109,7 @@ function New-ClusterToolsStep {
             'Nothing else comes with it: no cluster service, no restart, and this server does not become a node.'))
         Why = @(("phase 5 reads the cluster role of a VM with these commands and, after your yes, takes a VM out of the cluster's care or puts it " +
             'back. They must run here: inside a remote session on a node they are refused.'))
-        Ask = 'Install the cluster commands on this server?' }
+        Ask = 'Install the cluster commands on this server?'; Again = $true }
     $step.Action = { param($c) $c.Restart = Install-ClusterTools }
     $step.Check = { param($c) Test-ClusterToolsStep -Ctx $c }
     return (New-FlowStep @step)

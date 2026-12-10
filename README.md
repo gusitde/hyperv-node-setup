@@ -417,6 +417,20 @@ with the release.
 
 ## What is new
 
+**After 2.2.0 (in the code, not in a release yet)**
+
+- The first page has the entry **R**, the validation of the first day. It answers two questions
+  before anything is set up: does your account have the rights in the domain, and do this server
+  and the cluster fit together (the Windows of the server against the configuration versions of
+  the cluster's VMs)? Then it shows every right for every phase. It only reads.
+- Phase 2 validates the account before it writes (step 2.2a), also for the rights that the moves
+  need. If your account may not change the computer accounts, there are two more ways: a domain
+  administrator signs in at the console (the password is not shown and not saved, and only the
+  changes are made as that account), or the wizard saves the commands, a domain administrator
+  runs them elsewhere, and the wizard reads back that they were made.
+- A failed step can be tried again in place: answer `r`. The phase does not start again. It is
+  offered for a step that only reads and for a step whose change can be repeated as it is.
+
 **2.2.0: chapter 1**
 
 Chapter 1 of the work (prepare the loaner, scan the workloads, move the first workloads, write the

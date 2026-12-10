@@ -15,7 +15,7 @@ Describe 'a refusal changes nothing: no changing command, no record, the test VM
         (Get-HVLineMatch ($said + " and choose 'Prove the path' again\.$")).Count | Should -Be 1
         (Get-HVLineMatch '^FAIL Step T\.1 Check failed: .*Nothing was moved\.').Count | Should -Be 1
         Get-HVProofText | Should -Not -Match 'Move running VMs although'
-        $global:HVPrompts.Count | Should -Be 3
+        $global:HVPrompts.Count | Should -Be 4 -Because 'the check only reads: it can be tried again in place, and that is asked'
         $run.Calls.Count | Should -Be 0
         Get-HVProofRecord | Should -BeNullOrEmpty
         Get-HVProofPlaces | Should -Contain "VM01@host=$State"
