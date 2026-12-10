@@ -119,12 +119,25 @@ function New-GuestDiskLayout {
     return $letters
 }
 
-# Runs one bcdboot.exe and returns @{ Code; Said }: its exit code and its lines. On its own, so
-# that a test can stand in for the program.
+# Runs one bcdboot.exe and returns @{ Code; Said }: its exit code and its lines, also those it
+# writes as errors. Both are taken from the program itself, so that none of them lands on the
+# screen: with /v bcdboot writes many lines that read like failures also when it ends well (seen on
+# a real server). On its own, so that a test can stand in for the program.
 function Invoke-BcdBoot {
     param([string]$Exe, [string[]]$With)
-    $said = & $Exe @With
-    return @{ Code = [int]$LASTEXITCODE; Said = @($said | ForEach-Object { "$_".Trim() } | Where-Object { $_ }) }
+    $info = New-Object System.Diagnostics.ProcessStartInfo
+    $info.FileName = $Exe
+    $info.Arguments = ($With -join ' ')
+    $info.UseShellExecute = $false
+    $info.CreateNoWindow = $true
+    $info.RedirectStandardOutput = $true
+    $info.RedirectStandardError = $true
+    $run = [System.Diagnostics.Process]::Start($info)
+    $errors = $run.StandardError.ReadToEndAsync()
+    $text = $run.StandardOutput.ReadToEnd()
+    $run.WaitForExit()
+    $said = @("$text`n$($errors.Result)" -split "`r?`n" | ForEach-Object { "$_".Trim() } | Where-Object { $_ })
+    return @{ Code = [int]$run.ExitCode; Said = $said }
 }
 
 # Writes the boot files with one bcdboot.exe and returns @{ Code; Why }. It is run with /v: without
