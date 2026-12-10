@@ -140,35 +140,79 @@ function Invoke-BcdBoot {
     return @{ Code = [int]$run.ExitCode; Said = $said }
 }
 
-# Writes the boot files with one bcdboot.exe and returns @{ Code; Why }. It is run with /v: without
-# it bcdboot says only that it failed, with it the line that names the cause is there. Why holds
-# its lines that name an error or a failure (the last six), or all it said when none does.
+# True when a bcdboot.exe knows the option /offline: asked of the program itself (its help).
+function Test-BcdBootOffline {
+    param([string]$Exe)
+    $help = Invoke-BcdBoot -Exe $Exe -With @('/?')
+    return (@($help.Said | Where-Object { $_ -match '^/offline(\s|$)' }).Count -gt 0)
+}
+
+# The ways to write the boot files, in the order they are tried: @{ Name; Exe; More; Copy }.
+# 1. The bcdboot of this server with /offline, when it knows that option. The disk belongs to
+#    another computer. Without /offline a newer bcdboot lets the firmware of THIS server decide
+#    which boot files it takes: on a server whose firmware trusts the newer boot manager it asks
+#    the image for boot files that an older image does not hold, and ends with 193 (seen on real
+#    servers; with /offline the same image was written and started a VM with Secure Boot).
+# 2. The bcdboot of this server as it is (an older Windows does not know /offline).
+# 3. The bcdboot of the image itself, run from a copy (Copy-GuestBcdBoot).
+function Get-GuestBootWays {
+    param($Letters)
+    $own = Join-Path (Join-Path "$env:SystemRoot" 'System32') 'bcdboot.exe'
+    $ways = @()
+    if (Test-BcdBootOffline -Exe $own) { $ways += @{ Name = 'with the bcdboot of this server and /offline'; Exe = $own; More = @('/offline') } }
+    $ways += @{ Name = 'with the bcdboot of this server'; Exe = $own; More = @() }
+    $inImage = "$($Letters.Windows):\Windows\System32\bcdboot.exe"
+    if (-not (Test-Path -LiteralPath $inImage -PathType Leaf)) { return $ways }
+    $ways += @{ Name = 'with the bcdboot of the image itself'; Exe = $inImage; More = @(); Copy = $true }
+    return $ways
+}
+
+# The bcdboot of the image, copied alone into a new folder of this server's temp folder; returns
+# the path of the copy. Started where it lies in the image it loads the image's own program
+# libraries, and a newer Windows ends it at once (0xC0E90002, seen on a real server); the copy
+# alone loads the libraries of this server and runs.
+function Copy-GuestBcdBoot {
+    param([string]$From)
+    $folder = Join-Path ([System.IO.Path]::GetTempPath()) ('hvnode-bcdboot-' + [guid]::NewGuid().ToString('N'))
+    $null = New-Item -ItemType Directory -Path $folder -ErrorAction Stop
+    $exe = Join-Path $folder 'bcdboot.exe'
+    Copy-Item -LiteralPath $From -Destination $exe -ErrorAction Stop
+    return $exe
+}
+
+# Writes the boot files in one way ($Way of Get-GuestBootWays) and returns @{ Code; Why }. bcdboot
+# is run with /v: without it bcdboot says only that it failed, with it the line that names the
+# cause is there. Why holds its lines that name an error or a failure (the last six; not the lines
+# of its sixty tries of one copy), or all it said when none does. A copy of the image's bcdboot is
+# removed again with its folder.
 function Write-GuestBootFiles {
-    param([string]$Exe, $Letters)
-    $ran = Invoke-BcdBoot -Exe $Exe -With @("$($Letters.Windows):\Windows", '/s', "$($Letters.System):", '/f', 'UEFI', '/v')
-    $why = @($ran.Said | Where-Object { $_ -match 'error|fail' })
+    param($Way, $Letters)
+    $with = @("$($Letters.Windows):\Windows", '/s', "$($Letters.System):", '/f', 'UEFI', '/v') + @($Way.More | Where-Object { $_ })
+    $exe = "$($Way.Exe)"
+    if ($Way.Copy) { $exe = Copy-GuestBcdBoot -From $exe }
+    try { $ran = Invoke-BcdBoot -Exe $exe -With $with }
+    finally { if ($Way.Copy) { Remove-Item -LiteralPath (Split-Path -Parent $exe) -Recurse -Force -ErrorAction SilentlyContinue } }
+    $why = @($ran.Said | Where-Object { $_ -match 'error|fail' -and $_ -notmatch '\(Attempt \d+ of \d+\)' })
     if ($why.Count -eq 0) { $why = @($ran.Said) }
     return @{ Code = [int]$ran.Code; Why = (@($why | Select-Object -Last 6) -join ' | ') }
 }
 
-# Puts the image on the Windows partition and writes the boot files to the EFI system partition:
-# with the bcdboot of this server, and when that one fails, with the bcdboot of the image itself. A
-# newer Windows does not always write the boot files of an older one (it looks for boot files that
-# an older image does not hold), and the image's own bcdboot knows its own files. Both failures are
-# named in what is thrown, each with what bcdboot said.
+# Puts the image on the Windows partition and writes the boot files to the EFI system partition,
+# in the first way of Get-GuestBootWays that works. Nothing is said when the first way works. When
+# a later one does, each way that failed is named in an INFO line with what bcdboot said, and the
+# one that worked in an OK line. When none works, what is thrown names every way and its result.
 function Copy-GuestImage {
     param([string]$ImageFile, [int]$Index, $Letters)
     $null = Expand-WindowsImage -ImagePath $ImageFile -Index $Index -ApplyPath "$($Letters.Windows):\" -ErrorAction Stop
-    $first = Write-GuestBootFiles -Exe (Join-Path (Join-Path "$env:SystemRoot" 'System32') 'bcdboot.exe') -Letters $Letters
-    if ($first.Code -eq 0) { return }
-    $failed = "the boot files could not be written (bcdboot ended with $($first.Code)): $($first.Why)"
-    $inImage = "$($Letters.Windows):\Windows\System32\bcdboot.exe"
-    if (-not (Test-Path -LiteralPath $inImage -PathType Leaf)) { throw $failed }
-    Write-Line 'INFO' ("The bcdboot of this server did not write the boot files (it ended with $($first.Code): $($first.Why)). " +
-        'The bcdboot of the image itself is run now.')
-    $second = Write-GuestBootFiles -Exe $inImage -Letters $Letters
-    if ($second.Code -eq 0) { Write-Line 'OK' 'the boot files are written, with the bcdboot of the image itself'; return }
-    throw "$failed. The bcdboot of the image itself ended with $($second.Code): $($second.Why)"
+    $failed = @()
+    foreach ($way in @(Get-GuestBootWays -Letters $Letters)) {
+        $ran = Write-GuestBootFiles -Way $way -Letters $Letters
+        if ($ran.Code -ne 0) { $failed += "$($way.Name) bcdboot ended with $($ran.Code) ($($ran.Why))"; continue }
+        foreach ($line in $failed) { Write-Line 'INFO' "The boot files were not written $line." }
+        if ($failed.Count -gt 0) { Write-Line 'OK' "the boot files are written $($way.Name)" }
+        return
+    }
+    throw "the boot files could not be written: $($failed -join '; ')"
 }
 
 # Mounts the disk of the VM, makes sure it is empty, makes its partitions, puts the image and the
