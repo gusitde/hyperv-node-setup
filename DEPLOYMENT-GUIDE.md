@@ -452,6 +452,13 @@ Do this in the time you agreed for these VMs.
    desktop). Mark only what your plan says for this sitting. They move one at a time, in the order
    of the list.
 4. Answer "Shut running VMs down for their move?". A no leaves every running VM where it is.
+   Then answer "Keep the old disk files at the source after each move?". Enter means no: the
+   old disk files on the cluster are removed after each move, and the copy on the server is then
+   the only copy of the VM, apart from your backups. Answer yes when your plan asks for a
+   second copy on the cluster until the VM is seen working: the files stay, the record of the
+   moves names them, and **Remove the old files that earlier moves kept** on the page of
+   phase 5 deletes them later, after the typed word yes for each VM. While they are there, the
+   VM cannot be moved back into its old folder: remove them first.
 5. On a cluster where the cloud layer of Azure Local runs, the wizard asks for each VM
    "<VM> was NOT made in Azure: move it?". Type `yes` only when you know that it was not (step 2,
    point 4).

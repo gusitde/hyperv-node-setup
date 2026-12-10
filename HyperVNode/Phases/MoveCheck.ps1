@@ -89,7 +89,8 @@ function Get-MoveCheckTrust {
 # The blockers of a planned move that do not depend on the cluster role: the VM, the processors of
 # both sides, the room, twins, the folder at the destination (its files, and who owns the folders of
 # its path and whether one leads elsewhere), the cards, the live answer, and the node of the move as
-# the cluster shows it now.
+# the cluster shows it now. A folder that holds old files which an earlier move kept is said first,
+# with the choice that removes them (Get-MoveKeptBlocker).
 function Get-MoveCheckReasons {
     param($Ctx, $FromNode, $ToNode, [string]$FolderFqdn)
     $run = $Ctx.Run
@@ -103,6 +104,8 @@ function Get-MoveCheckReasons {
     if ($ToNode) { $node = $ToNode }
     $now = Get-ClusterNodeNow -Cluster $run.ClusterAddress -Name "$($node.Name)"
     if ($now) { $found += $now }
+    $kept = Get-MoveKeptBlocker -Record $run.Record -Folder "$($Ctx.Plan.Folder)" -Fqdn $FolderFqdn
+    if ($kept) { $found = @($kept) + @($found) }
     return $found
 }
 
@@ -137,7 +140,7 @@ function Read-MoveInCheck {
     $folder = Get-HostMoveFolder -Cfg $run.Cfg -Row $Ctx.Row -Wish "$($Before.fromFolder)"
     $plan = New-MovePlan -Row $Ctx.Row -Vm $Ctx.Vm -From "$($Ctx.Node.Fqdn)" -FromLabel "$($Ctx.Node.Name)" -To $run.HostFqdn `
         -ToLabel $Ctx.Target.Label -Folder $folder -Switches $Ctx.Target.Chosen
-    $plan.Have = @($Ctx.Target.Switches); $plan.Wishes = $Ctx.Target.Wishes
+    $plan.Have = @($Ctx.Target.Switches); $plan.Wishes = $Ctx.Target.Wishes; $plan.Keep = [bool]$run.Keep
     $Ctx.Plan = $plan
     $reasons = @(Get-MoveCheckReasons -Ctx $Ctx -FromNode $Ctx.Node -ToNode $null -FolderFqdn '')
     if ($WithRole) { $reasons += @(Get-MoveInRoleReasons -Ctx $Ctx) }
@@ -164,6 +167,7 @@ function Read-MoveOutCheck {
     $plan = New-MovePlan -Row $Ctx.Row -Vm $Ctx.Vm -From '' -FromLabel $run.HostLabel -To "$($Ctx.Node.Fqdn)" -ToLabel "$($Ctx.Node.Name)" `
         -Folder $spot.Folder -Switches $Ctx.Target.Chosen
     $plan.Have = @($Ctx.Target.Switches); $plan.Wishes = $Ctx.Target.Wishes; $plan.Volume = $spot.Volume; $plan.ChosenVolume = $Ctx.Place.Volume
+    $plan.Keep = [bool]$run.Keep
     $Ctx.Plan = $plan
     $reasons = @(Get-MoveCheckReasons -Ctx $Ctx -FromNode $null -ToNode $Ctx.Node -FolderFqdn "$($Ctx.Node.Fqdn)")
     Test-MovePlan -Plan $plan

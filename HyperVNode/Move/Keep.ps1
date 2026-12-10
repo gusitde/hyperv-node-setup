@@ -1,0 +1,123 @@
+# A move by copy can leave the old disk files of the VM at its source: a second copy, until the
+# operator removes it on purpose. This part holds the question of a run, the lines and the list of
+# the files that were kept, what an entry of the record says about them, and what stops a move into
+# a folder that still holds them. The removal is a choice of its own on the page of phase 5
+# (Phases/MoveKept.ps1). The answer changes nothing about the compare of the copies: the setting
+# CopyVerify alone says how copies are compared.
+
+# The choice on the page of phase 5 that removes kept files. The sentences that name it use this text.
+$script:MoveKeepChoice = 'Remove the old files that earlier moves kept'
+
+# What is said under the question of a run.
+$script:MoveKeepWords = @(
+    'A move by copy removes the old disk files at the source once the copy is compared, registered at the other side and started.',
+    'A no (Enter) does that: the copy at the other side is then the only copy of the VM, apart from your backups.',
+    'A yes leaves the old disk files of every VM of this run where they are: a second copy, which takes its room there.',
+    "The record of the moves names them, and '$script:MoveKeepChoice' on the page of phase 5 removes them later.")
+
+# The question of a run that moves by copy, asked once, after the question about running VMs: keep
+# the old disk files at the source? Enter means no, which removes them as before. Not asked, and
+# $false, for a pair of servers that moves VMs live, and when no marked VM will move (each of them
+# runs, and the run has a no to shutting running VMs down). The trip of the test VM never asks it.
+function Confirm-KeepOldFiles {
+    param($Run, [object[]]$Rows)
+    if ("$($Run.Method)" -ne 'copy') { return $false }
+    $moving = @($Rows | Where-Object { $_ -and -not ("$($_.state)" -eq 'Running' -and "$($Run.Live)" -eq 'no') })
+    if ($moving.Count -eq 0) { return $false }
+    return [bool](Read-YesNo -Question 'Keep the old disk files at the source after each move?' -Why $script:MoveKeepWords)
+}
+
+# True when a text is the path of a kept file as the record takes it: a drive path that
+# Test-MoveFolderPath takes, with the file type of a virtual disk. Nothing else is written into the
+# record as kept, and nothing else is read from it: the clean-up deletes what the record names.
+function Test-MoveKeptPath {
+    param([string]$Path)
+    return ((Test-MoveFolderPath -Path $Path) -and "$Path" -match '\.(vhdx|vhd|avhdx|avhd|vhds)\z')
+}
+
+# The kept files of an entry as the record is read: a list, of which every text that
+# Test-MoveKeptPath takes is kept, each once. Anything else gives none.
+function Get-RecordKept {
+    param($Value)
+    if ($Value -isnot [array]) { return @() }
+    return @($Value | ForEach-Object { Get-RecordText -Value $_ -Max 240 } | Where-Object { Test-MoveKeptPath -Path $_ } | Select-Object -Unique)
+}
+
+# Notes in the plan which old disk files stay at the source (Plan.Kept): the disks of the copy list
+# by their path on the source, as far as the record takes the path. Called once the VM is taken off
+# its source: from then on the files are a second copy, whatever happens after it.
+function Set-MovePlanKept {
+    param($Plan, [object[]]$List)
+    $disks = @($List | Where-Object { $_ -and $_.Kind -eq 'disk' } | ForEach-Object { "$($_.Source)" })
+    $Plan.Kept = @($disks | Where-Object { Test-MoveKeptPath -Path $_ })
+}
+
+# The lines of a move that kept the old disk files: a WARN line names each file, and says so when
+# the record cannot name it (its path is not one the record takes: it is then removed by hand).
+function Write-MoveKept {
+    param($Plan, [object[]]$Old)
+    $from = Get-MoveSideText -Plan $Plan -Side 'from'
+    foreach ($file in @($Old | Where-Object { $_ })) {
+        $said = "Kept on ${from}: $($file.Source). It is a second copy of a disk of $($Plan.Row.name)."
+        if (@($Plan.Kept) -notcontains "$($file.Source)") { $said += ' The record of the moves cannot name this path: remove the file by hand later.' }
+        Write-Line 'WARN' $said
+    }
+    Write-Line 'INFO' "The record of the moves names them: '$script:MoveKeepChoice' on the page of phase 5 removes them once the VM is seen working."
+}
+
+# After the move command of a step: the files that the plan kept go into the entry of the move when
+# there is one already (a move onto the cluster writes its entry first; a VM whose cluster role was
+# removed has one too). An entry that is made later takes them from the plan (New-MoveEntry).
+function Set-MoveEntryKept {
+    param($Ctx)
+    $kept = @($Ctx.Plan.Kept | Where-Object { $_ })
+    if ($Ctx.Entry -and $kept.Count -gt 0) { $Ctx.Entry.kept = $kept }
+}
+
+# The entries of the record that name kept files which are not removed yet, in the order of the record.
+function Get-MoveKeptEntries {
+    param($Record)
+    if (-not $Record) { return @() }
+    return @($Record.Moves | Where-Object { $_ -and -not "$($_.keptGone)" -and @($_.kept | Where-Object { $_ }).Count -gt 0 })
+}
+
+# One kept file as it is now, on this server ($Fqdn '') or on a node through its administrative
+# share: @{ Path; Open; State; Bytes }. Open is the path as this server opens it. State is there,
+# gone, or unread: the drive must answer before "gone" is said, because a share that cannot be
+# reached must never look like a file that is gone.
+function Get-MoveKeptFile {
+    param([string]$Fqdn, [string]$Path)
+    $out = @{ Path = $Path; Open = ''; State = 'unread'; Bytes = [int64]0 }
+    if (-not (Test-MoveKeptPath -Path $Path)) { return $out }
+    try {
+        $out.Open = ConvertTo-MoveCopyPath -Fqdn $Fqdn -Path $Path
+        $drive = ConvertTo-MoveCopyPath -Fqdn $Fqdn -Path $Path.Substring(0, 3)
+        if (-not (Test-Path -LiteralPath $drive -ErrorAction Stop)) { return $out }
+        if (-not (Test-Path -LiteralPath $out.Open -PathType Leaf -ErrorAction Stop)) { $out.State = 'gone'; return $out }
+        $out.Bytes = [int64](Get-Item -LiteralPath $out.Open -Force -ErrorAction Stop).Length
+        $out.State = 'there'
+    }
+    catch { $out.State = 'unread' }
+    return $out
+}
+
+# What stops a move into a folder that holds old files which an earlier move kept, as a sentence, or
+# ''. $Fqdn is the destination of the move ('' = this server): on this server lie the files that
+# moves to the cluster kept, on the cluster those that moves to this server kept. A kept file that
+# cannot be looked at counts as there. The sentence names the move that kept them and the choice
+# that removes them.
+function Get-MoveKeptBlocker {
+    param($Record, [string]$Folder, [string]$Fqdn)
+    $way = 'to the cluster'
+    if ($Fqdn) { $way = 'to this server' }
+    foreach ($entry in @(Get-MoveKeptEntries -Record $Record | Where-Object { "$($_.way)" -eq $way })) {
+        $under = @($entry.kept | Where-Object { Test-MoveFolderUnder -Path "$_" -Root $Folder })
+        $inside = @($under | Where-Object { (Get-MoveKeptFile -Fqdn $Fqdn -Path "$_").State -ne 'gone' })
+        if ($inside.Count -eq 0) { continue }
+        $names = @($inside | ForEach-Object { [System.IO.Path]::GetFileName("$_") }) -join ', '
+        return ("the folder $Folder holds the old disk files that the move of $($entry.vm) on $($entry.at) kept there ($names): they are its " +
+            "second copy, and a move never writes into them. Remove them first with '$script:MoveKeepChoice' on the page of phase 5, then choose " +
+            'the move again')
+    }
+    return ''
+}

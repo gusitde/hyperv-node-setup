@@ -119,5 +119,8 @@ function Get-MigrationNotes {
     if ($entry.group -and "$($entry.way)" -eq 'to this server' -and $Row.Moved) {
         $notes += "it had the cluster role '$($entry.group.name)': on this server no cluster restarts or moves it"
     }
+    $kept = @($entry.kept | Where-Object { $_ })
+    if ($kept.Count -gt 0 -and "$($entry.keptGone)") { $notes += "old files kept at the source ($($entry.from)) were removed on $($entry.keptGone)" }
+    elseif ($kept.Count -gt 0) { $notes += "old files kept at the source ($($entry.from)): $($kept -join '; '). Phase 5 removes them when you choose it" }
     return $notes
 }

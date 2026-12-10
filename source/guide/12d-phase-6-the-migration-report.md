@@ -39,6 +39,7 @@ Only the last move of a VM says where it is now; an earlier row says "moved agai
 - It asks no other server. For a VM that went to the cluster it says what the record says ("that server was not asked").
 - A VM that you marked and then did not confirm is not in the record, so it is not on the page.
 - The record does not say how the copies of a move were compared. The page says what the setting `CopyVerify` says now.
+- For a move by copy that kept the old disk files at the source, the column TO LOOK AT says "old files kept at the source (<source>): <paths>", from the record. The page does not look at the source: whether the files are still there is read by "Remove the old files that earlier moves kept" in phase 5. Once that choice removed them, the row says "old files kept at the source (<source>) were removed on <time>".
 
 ### When there is nothing to report
 

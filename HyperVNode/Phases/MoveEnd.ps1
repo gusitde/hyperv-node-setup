@@ -40,12 +40,14 @@ function Get-MoveOpenBlocker {
 }
 
 # The live question of a run, asked once after the marking (and the place) when a marked VM runs.
-# The answer is kept in the run, a yes with its time.
+# The answer is kept in the run, a yes with its time. A run that moves by copy is then asked once
+# whether the old disk files stay at the source (Confirm-KeepOldFiles).
 function Set-MoveRunLive {
     param($Run, [object[]]$Rows)
     if (-not $Run.Method -and $Run.Record -and $Run.Record.Proof) { $Run.Method = "$($Run.Record.Proof.method)" }
     $Run.Live = Confirm-LiveMoves -Rows $Rows -Copy:($Run.Method -eq 'copy')
     if ($Run.Live -eq 'yes') { $Run.LiveAt = Get-TimeStamp }
+    $Run.Keep = Confirm-KeepOldFiles -Run $Run -Rows $Rows
 }
 
 # True when a result of this kind ends the list: the VMs after it are not started. A step failed

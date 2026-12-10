@@ -101,7 +101,9 @@ function ConvertTo-MoveGroupFacts {
 # folder, the folder and the state it had, its start action, the time of the run's yes to live moves
 # ($Live, for a running VM), its cluster role ($Group, or $null), its cards, and how it is moved
 # (method: live or copy; for a move by copy the seconds of the entry are the time the VM was away).
-# The result stays empty until the flow says how the move went.
+# The result stays empty until the flow says how the move went. kept names the old disk files that
+# the move left at the source (from the plan; Set-MoveEntryKept fills an entry made before the move),
+# keptGone the time they were removed.
 function New-MoveEntry {
     param($Plan, [string]$Way, $Group, [string]$Live = '')
     $row = $Plan.Row
@@ -110,7 +112,8 @@ function New-MoveEntry {
     return [ordered]@{ at = (Get-TimeStamp); vm = "$($row.name)"; id = (ConvertTo-MoveId -Id "$($row.id)"); way = $Way
         from = "$($Plan.FromLabel)"; to = "$($Plan.ToLabel)"; folder = "$($Plan.Folder)"; fromFolder = "$($row.path)"; state = "$($row.state)"
         startAction = "$($row.startAction)"; live = $Live; group = (ConvertTo-MoveGroupFacts -Group $Group); cards = $cards; result = ''; note = ''
-        seconds = 0; net = ''; care = ''; careWhy = ''; clustered = $null; method = (ConvertTo-MoveMethod -Value "$($Plan.Method)") }
+        seconds = 0; net = ''; care = ''; careWhy = ''; clustered = $null; method = (ConvertTo-MoveMethod -Value "$($Plan.Method)")
+        kept = @($Plan.Kept | Where-Object { $_ } | ForEach-Object { "$_" }); keptGone = '' }
 }
 
 # The entries that a run left half done: for each id its latest entry, when it is one of way 'to

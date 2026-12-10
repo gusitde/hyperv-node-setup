@@ -18,12 +18,13 @@
 #   Root             the folder below which the folders of the path to Folder are looked at (set by the check)
 #   Method           live (Hyper-V moves it) or copy (shut down, its files copied, imported in place: Move/CopyPlan.ps1)
 #   Hard             a copy plan whose VM runs and takes no shut-down from outside: the move can only turn it off
+#   Keep, Kept       a copy plan: the run asked to keep the old disk files at the source, and the files that were kept (Move/Keep.ps1)
 function New-MovePlan {
     param($Row, $Vm, [string]$From, [string]$FromLabel, [string]$To, [string]$ToLabel, [string]$Folder, $Switches = @{})
     if ($null -eq $Switches) { $Switches = @{} }
     return @{ Row = $Row; Vm = $Vm; From = $From; FromLabel = $FromLabel; To = $To; ToLabel = $ToLabel; Folder = $Folder; Volume = $null
         Switches = $Switches; Have = @(); Wishes = @{}; Connect = @(); Disconnect = @(); Refused = @(); Deferred = @(); Compared = $false
-        SourceChanged = $false; ChosenVolume = $null; Root = ''; Method = 'live'; Hard = $false }
+        SourceChanged = $false; ChosenVolume = $null; Root = ''; Method = 'live'; Hard = $false; Keep = $false; Kept = @() }
 }
 
 # One side of a plan as it stands in a sentence: "this server", or the name of the node.
