@@ -1,4 +1,5 @@
-# What the wizard writes to the console: the head of a list of facts, one line, a table.
+# What the wizard writes to the console: the head of a list of facts, one line, a table. Each of the
+# three goes to the detail log of the run too, as a LINE (Log/DetailLog.ps1), when one is open.
 
 # A text as it is shown and logged. Names that another computer gave (a VM, a switch, a node) are
 # printed as they came, and such a name may carry a control character that moves the cursor or wipes
@@ -46,14 +47,17 @@ function Write-Section {
     param([string]$Title)
     Write-Host ''
     Write-Host ('==== {0} ' -f (ConvertTo-ShownText $Title)).PadRight(78, '=') -ForegroundColor Cyan
+    Write-DetailLog -Kind 'LINE' -Text "==== $Title"
 }
 
+# One line with its status word. The detail log (Log/DetailLog.ps1) gets the same line.
 function Write-Line {
     param([string]$Status, [string]$Text)
     $colors = @{ OK = 'Green'; PASS = 'Green'; TODO = 'Cyan'; ASK = 'Yellow'; WARN = 'Yellow'; FAIL = 'Red'; SKIP = 'DarkGray'; INFO = 'Gray' }
     $color = 'Gray'
     if ($colors.ContainsKey($Status)) { $color = $colors[$Status] }
     Write-Host ('  {0,-5} {1}' -f $Status, (ConvertTo-ShownText $Text)) -ForegroundColor $color
+    Write-DetailLog -Kind 'LINE' -Text ('{0,-5} {1}' -f $Status, $Text)
 }
 
 # A table. Every cell is cleaned before the table is formatted: a carriage return in a cell must not
@@ -65,4 +69,5 @@ function Write-Table {
     # -Property *: without it Format-Table shows only the first ten columns
     $text = ($shown | Format-Table -Property * -AutoSize -Wrap | Out-String -Width 220).TrimEnd()
     Write-Host (ConvertTo-ShownText $text -KeepBreaks)
+    Write-DetailLog -Kind 'LINE' -Text $text.TrimStart("`r", "`n")
 }

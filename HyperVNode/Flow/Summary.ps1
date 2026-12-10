@@ -31,6 +31,7 @@ function Write-FlowSummaryRow {
     if ($name.Length -gt 48) { $name = $name.Substring(0, 45) + '...' }
     $text = '  {0,-5} {1,-48} {2,-6} {3}' -f $Row.Id, $name, $Row.Result, (Format-StepTime $Row.Seconds)
     Write-Host $text -ForegroundColor $colors["$($Row.Result)"]
+    Write-DetailLog -Kind 'LINE' -Text $text.Trim()
 }
 
 # The table, the totals and where the log is. DONE: the server was already so. LEFT: not reached.
@@ -41,6 +42,7 @@ function Write-FlowSummary {
     Write-Host ''
     Write-Host ('  ' + ('=' * 72)) -ForegroundColor DarkCyan
     Write-Host ('  ' + (ConvertTo-ShownText $Title)) -ForegroundColor Cyan
+    Write-DetailLog -Kind 'LINE' -Text "results: $Title"
     Write-Host ('  {0,-5} {1,-48} {2,-6} {3}' -f 'Step', 'Name', 'Result', 'Time') -ForegroundColor Cyan
     foreach ($row in @($Rows)) { Write-FlowSummaryRow -Row $row }
     Write-Host ('  ' + ('-' * 72)) -ForegroundColor DarkCyan

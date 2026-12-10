@@ -76,6 +76,10 @@ The limits of the settings. A value outside them is refused with the name of the
 | `DiskNumber` | -1 to 999 |
 | `ClusterName` | a computer name (letters, digits, hyphens, dots), not an address |
 | `DiskUniqueId`, `DataTargetId` | text of at most 300 characters |
+| `EventLogs` | the names of the Windows event logs that the detail log reads (see the chapter on the files): a list, or one text with commas; at most 40 names of at most 200 characters each. Left out, it is 16 logs: System, Application, and the logs of Hyper-V, of the failover cluster, of SMB, of WinRM, of Kerberos, of DISM and of Code Integrity (which names a program that Windows blocked) |
+| `EventMaxPerRead` | 10 to 100000 (2000 when left out): the most events that one read of one log takes |
+
+`EventLogs` and `EventMaxPerRead` are only keys of the settings file: they are never asked and are no parameters.
 
 These options belong to the command line. `-DataTarget` and `-DiskNumber` are also keys of the settings file. `-MinDiskTB` is not: it is command line only.
 

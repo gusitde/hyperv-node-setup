@@ -42,12 +42,13 @@ function Show-IsoDialog {
 # the value that Enter keeps in [brackets]. Returns ok | cancelled | invalid.
 function Request-Setting {
     param($Cfg, [string]$Key, [switch]$Force)
-    if (-not $Force -and $Cfg.Given -contains $Key) { return 'ok' }
+    if (-not $Force -and $Cfg.Given -contains $Key) { Write-DetailSettingGiven -Cfg $Cfg -Key $Key; return 'ok' }
     $spec = Get-SettingSpec $Key
     Clear-PendingInput
     Write-Host ''
     Write-Host ('  ' + $spec.Ask) -ForegroundColor White
     if ($spec.Why) { Write-Explain $spec.Why }
+    Write-DetailLog -Kind 'ASK' -Text "$($spec.Ask)"
     for ($try = 1; $try -le 3; $try++) {
         $shown = Format-SettingValue -Spec $spec -Value $Cfg.$Key
         $prompt = '  >'

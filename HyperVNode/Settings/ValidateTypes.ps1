@@ -151,6 +151,17 @@ function Test-AddressSetting {
     return @{ Ok = $true; Value = "$ip/$prefix"; Reason = '' }
 }
 
+# Type names: a list of names, as a list or as one text with commas (the names of Windows event logs).
+# Each name has 1 to 200 characters and no control character; at most Max of the setting. Returns the list.
+function Test-NamesSetting {
+    param($Spec, $Value)
+    $list = @(@($Value) | ForEach-Object { "$_".Split(',') } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+    $bad = @($list | Where-Object { $_.Length -gt 200 -or $_ -match '[\p{Cc}]' })
+    if ($bad.Count -gt 0) { return (Get-SettingRefusal -Spec $Spec -Why 'a name of 1 to 200 characters without a control character') }
+    if ($list.Count -gt [int]$Spec.Max) { return (Get-SettingRefusal -Spec $Spec -Why "at most $($Spec.Max) names") }
+    return @{ Ok = $true; Value = $list; Reason = '' }
+}
+
 # Type iplist: IPv4 addresses with commas, at most Max of the setting, returned as one text with
 # commas. An empty value is allowed.
 function Test-IpListSetting {

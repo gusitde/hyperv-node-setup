@@ -91,6 +91,16 @@ $script:Settings = @(
         Ask = 'Seconds to wait for one answer of the iDRAC (Tools, RAID drives; not asked)' }
     @{ Key = 'RaidJobMinutes'; FileOnly = $true; Type = 'int'; Min = 1; Max = 720; Default = 20; Required = $false
         Ask = 'Minutes to wait for a RAID job of the iDRAC, and for Windows to show its result (not asked)' }
+    @{ Key = 'EventLogs'; FileOnly = $true; Type = 'names'; Max = 40; Required = $false
+        Default = @('System', 'Application', 'Microsoft-Windows-Hyper-V-VMMS-Admin', 'Microsoft-Windows-Hyper-V-VMMS-Operational',
+            'Microsoft-Windows-Hyper-V-Worker-Admin', 'Microsoft-Windows-Hyper-V-Hypervisor-Admin', 'Microsoft-Windows-Hyper-V-VmSwitch-Operational',
+            'Microsoft-Windows-FailoverClustering/Operational', 'Microsoft-Windows-FailoverClustering-Client/Diagnostic',
+            'Microsoft-Windows-SMBClient/Security', 'Microsoft-Windows-SMBClient/Connectivity', 'Microsoft-Windows-SMBServer/Security',
+            'Microsoft-Windows-WinRM/Operational', 'Microsoft-Windows-Kerberos/Operational', 'Microsoft-Windows-Dism-Api/Operational',
+            'Microsoft-Windows-CodeIntegrity/Operational')
+        Ask = 'The Windows event logs whose events of the run go into the detail log and the events file (not asked)' }
+    @{ Key = 'EventMaxPerRead'; FileOnly = $true; Type = 'int'; Min = 10; Max = 100000; Default = 2000; Required = $false
+        Ask = 'The most events read from one Windows event log in one read, for the detail log (not asked)' }
     @{ Key = 'ClusterName'; Type = 'cluster'; Default = ''; Required = $false
         Ask = 'Azure Local cluster to link this host with: its name, or the name of one of its nodes (Enter = none)'
         Why = 'The name as Failover Cluster Manager shows it. The cluster is asked for its nodes; this answer changes nothing.' }

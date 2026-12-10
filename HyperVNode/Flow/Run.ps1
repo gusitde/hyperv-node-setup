@@ -50,14 +50,16 @@ function Close-FlowStepUndone {
 }
 
 # A step that failed: its row gets FAIL and the reason, and the FAIL line is printed. For an extra
-# (OnFail continue) the line says that the phase goes on. Returns the row.
+# (OnFail continue) the line says that the phase goes on. The detail log gets the full error and what
+# Windows logged since the step began, and the console one line that names the detail log. Returns the row.
 function Set-FlowStepFailed {
-    param($Step, $Row, [string]$Message)
+    param($Step, $Row, [string]$Message, $ErrorRecord = $null)
     $Row.Result = 'FAIL'
     $Row.Detail = ("$Message" -split "`r?`n")[0]
     $said = "Step $($Step.Id) $($Step.Name) failed: $($Row.Detail)"
     if ($Step.OnFail -eq 'continue') { $said = $said.TrimEnd('.') + '. The phase goes on without it.' }
     Write-Line 'FAIL' $said
+    Write-DetailFailure -What $said -ErrorRecord $ErrorRecord -Message $Message -Events
     return $Row
 }
 
@@ -92,23 +94,33 @@ function Invoke-FlowStepWork {
         $Row.Result = 'OK'
         return $true
     }
-    catch { $null = Set-FlowStepFailed -Step $Step -Row $Row -Message $_.Exception.Message }
+    catch { $null = Set-FlowStepFailed -Step $Step -Row $Row -Message $_.Exception.Message -ErrorRecord $_ }
     return $false
 }
 
-# Runs one step. Returns its row of the results table: Id, Name, Result, Seconds, Detail.
-# Result: OK, FAIL, SKIP (declined or left out, the phase goes on) or STOP (declined, the phase ends).
-# A Ready that throws fails the step like an action that throws: the step is not asked and not done.
-# A step that failed can be tried again in place when Test-FlowStepAgain says so: as often as the answer is r.
+# Runs one step, between its begin and its end in the detail log (STEP). Returns its row of the
+# results table: Id, Name, Result, Seconds, Detail (Invoke-FlowStepRun).
 function Invoke-FlowStep {
+    param($Step, [int]$Number, [int]$Total, $Ctx)
+    Write-DetailStepBegin -Step $Step
+    $row = Invoke-FlowStepRun -Step $Step -Number $Number -Total $Total -Ctx $Ctx
+    Write-DetailStepEnd -Step $Step -Row $row
+    return $row
+}
+
+# The run of one step. Result: OK, FAIL, SKIP (declined or left out, the phase goes on) or STOP (declined,
+# the phase ends). A Ready that throws fails the step like an action that throws: the step is not asked
+# and not done. A step that failed can be tried again in place when Test-FlowStepAgain says so: as often
+# as the answer is r.
+function Invoke-FlowStepRun {
     param($Step, [int]$Number, [int]$Total, $Ctx)
     $row = [pscustomobject]@{ Id = $Step.Id; Name = $Step.Name; Result = 'OK'; Seconds = 0; Detail = '' }
     $leftOut = ''
     $unready = ''
     try { if ($Step.Ready) { $leftOut = "$(& $Step.Ready $Ctx $Step)" } }
-    catch { $unready = "it could not be prepared: $($_.Exception.Message)" }
+    catch { $unready = "it could not be prepared: $($_.Exception.Message)"; $unreadyError = $_ }
     Write-StepHead -Step $Step -Number $Number -Total $Total
-    if ($unready) { return (Set-FlowStepFailed -Step $Step -Row $row -Message $unready) }
+    if ($unready) { return (Set-FlowStepFailed -Step $Step -Row $row -Message $unready -ErrorRecord $unreadyError) }
     if ($leftOut -or -not (Confirm-FlowStep -Step $Step)) { return (Close-FlowStepUndone -Step $Step -Row $row -LeftOut $leftOut) }
     $watch = [System.Diagnostics.Stopwatch]::StartNew()
     $done = Invoke-FlowStepWork -Step $Step -Row $row -Ctx $Ctx
@@ -146,6 +158,7 @@ function Invoke-FlowSteps {
         if ($null -ne $end) { $exit = [int]$end; break }
     }
     $all = @(Get-FlowRows -Steps $Steps -Rows $rows)
+    Write-DetailStepRows -Rows $all
     Write-FlowSummary -Title $Title -Rows $all
     return @{ Exit = $exit; Rows = $all }
 }
