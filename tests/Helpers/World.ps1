@@ -45,6 +45,7 @@ function global:New-HVWorldHost {
     }
     return @{
         FeatureState = 'Installed'; Hypervisor = $true; PartOfDomain = $true; RestartNeeded = 'Yes'
+        InstalledBeforeRestart = $false; RoleNotStarted = $false
         ProductType = 3; Cpus = 32; Ram = [int64]256GB; Serial = 'ABC1234'; Account = 'CORP\hvadmin'
         VMHost = $vmHost; MigNets = @(); Versions = @('8.0', '9.0', '10.0', '11.0', '12.0')
         Delegation = @{ Known = $true; Targets = @('cifs/node1.corp', 'Microsoft Virtual System Migration Service/node1.corp') }

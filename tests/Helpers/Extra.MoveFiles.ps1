@@ -200,7 +200,7 @@ function global:Install-HVMocksMoveSystem {
         $cn = Get-HVCimTarget -ComputerName $ComputerName -CimSession $CimSession -ClassName $ClassName
         $r = Get-HVMoveCim -ClassName $ClassName -ComputerName $cn -Filter $Filter
         if ($null -ne $r) { return @($r.Rows) }
-        Get-HVCim -ClassName $ClassName -ComputerName $cn
+        Get-HVCim -ClassName $ClassName -ComputerName $cn -Filter $Filter
     }
     Mock Install-WindowsFeature {
         Add-HVMoveCall 'Install-WindowsFeature' @{ Name = (@($Name) -join ',') }

@@ -67,4 +67,7 @@ function global:Set-HVStorage {
 }
 
 # Windows has restarted after the Hyper-V role was installed: the role runs.
-function global:Complete-HVRestart { $global:HVWorld.FeatureState = 'Installed'; $global:HVWorld.Hypervisor = $true }
+function global:Complete-HVRestart {
+    if ($global:HVWorld.RoleNotStarted) { $global:HVHidden = '' }
+    $global:HVWorld.FeatureState = 'Installed'; $global:HVWorld.Hypervisor = $true; $global:HVWorld.RoleNotStarted = $false
+}

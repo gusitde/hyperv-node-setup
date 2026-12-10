@@ -22,6 +22,20 @@ Describe 'Role: Get-HyperVRoleState' {
         $global:HVWorld.Hypervisor = $false
         Get-HyperVRoleState | Should -Be 'RestartPending'
     }
+    It 'the feature shows Installed and a hypervisor runs, but the service of the role is not there yet: RestartPending' {
+        $global:HVWorld.RoleNotStarted = $true
+        Get-HyperVRoleState | Should -Be 'RestartPending'
+    }
+    It 'the same when the PowerShell commands of Hyper-V are not there yet either: RestartPending, not NoModule' {
+        $global:HVWorld.RoleNotStarted = $true
+        Hide-HVCommand 'Get-VMHost'
+        Get-HyperVRoleState | Should -Be 'RestartPending'
+    }
+    It 'the services of the server cannot be read: nothing is taken from them, the role counts as before (Running)' {
+        $global:HVWorld.RoleNotStarted = $true
+        $global:HVWorld.ServicesThrow = 'Access denied'
+        Get-HyperVRoleState | Should -Be 'Running'
+    }
     It 'the feature is not installed: Available' {
         $global:HVWorld.FeatureState = 'Available'
         Get-HyperVRoleState | Should -Be 'Available'

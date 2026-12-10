@@ -8,8 +8,20 @@ function Get-HyperVRoleState {
     if ($state -eq 'InstallPending') { return 'RestartPending' }
     if ($state -ne 'Installed') { return 'Available' }
     if (-not (Get-CimInstance -ClassName Win32_ComputerSystem).HypervisorPresent) { return 'RestartPending' }
+    # A hypervisor can run before the role does: Windows starts one for its own protection (virtualization-based
+    # security, which Windows Server 2025 turns on by itself), and it then shows the feature as Installed right
+    # after the install. The role runs only after the restart: from then on its management service is there.
+    if (-not (Test-HyperVServiceThere)) { return 'RestartPending' }
     if (@(Get-MissingModules -Required ([ordered]@{ 'Hyper-V' = $script:HyperVCommands })).Count -gt 0) { return 'NoModule' }
     return 'Running'
+}
+
+# Whether the management service of Hyper-V (vmms) is on this server. Windows adds it at its first start after the
+# role is installed. When the services cannot be read, nothing is taken from them: the hypervisor's answer stands.
+function Test-HyperVServiceThere {
+    try { $services = @(Get-CimInstance -ClassName Win32_Service -Filter "Name='vmms'" -ErrorAction Stop) }
+    catch { return $true }
+    return (@($services | Where-Object { "$($_.Name)" -eq 'vmms' }).Count -gt 0)
 }
 
 # Installs the Hyper-V role, or only its PowerShell module when the role is there without it.

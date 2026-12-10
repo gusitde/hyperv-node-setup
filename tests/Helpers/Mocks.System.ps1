@@ -4,6 +4,12 @@
 #   Install-WindowsFeature  with RestartNeeded 'Yes' (world key, the default) the feature state becomes 'InstallPending';
 #                           with 'No' it becomes 'Installed' and the hypervisor is present. For the name
 #                           Hyper-V-PowerShell nothing changes: the call is recorded.
+#                           World key InstalledBeforeRestart (a Windows that runs a hypervisor before the role does, as
+#                           Windows Server 2025): with RestartNeeded 'Yes' the feature state becomes 'Installed' at once and
+#                           the world key RoleNotStarted is set: the service of the role (vmms) is not there before the restart,
+#                           and neither is the command Get-VMHost (in a test that called Hide-HVCommand before: it sets the mocks).
+#   Win32_Service           the world's Services, the cluster service, and the service of the Hyper-V role (vmms) when the
+#                           feature is installed and Windows has restarted since (world key RoleNotStarted not set).
 # ASCII only.
 
 # The facts of this host, or of a node of the cluster when ComputerName names one.
@@ -130,7 +136,7 @@ function global:Remove-HVCimSession {
 
 # The answer of Get-CimInstance for one class.
 function global:Get-HVCim {
-    param([string]$ClassName, [string]$ComputerName)
+    param([string]$ClassName, [string]$ComputerName, [string]$Filter)
     $W = $global:HVWorld
     $cn = "$ComputerName".ToLower()
     $self = ($cn -and $W.Clusters -and $W.Clusters.ContainsKey($cn))
@@ -147,7 +153,7 @@ function global:Get-HVCim {
             if ($node) { [pscustomobject]@{ ConnectorPresent = $true; Virtual = $false; MediaConnectState = 1; Speed = $node.Cap.Nic } }
             else { foreach ($x in @($W.HostNics)) { $x } }
         }
-        default { Get-HVCimOther -ClassName $ClassName }
+        default { Get-HVCimOther -ClassName $ClassName -Filter $Filter }
     }
 }
 
@@ -166,9 +172,20 @@ function global:Get-HVClusterServiceRow {
         PathName = 'C:\Windows\Cluster\clussvc.exe' }
 }
 
+# The management service of Hyper-V as Win32_Service shows it: there when the feature is installed and Windows has
+# restarted since the install (world key RoleNotStarted: the feature shows Installed, the role has not started yet).
+# It answers only a read that asks for it by name, as the product reads it: a read of all services (what uses a drive
+# letter) sees the services a test names itself.
+function global:Get-HVRoleServiceRow {
+    $W = $global:HVWorld
+    if ("$($W.FeatureState)" -ne 'Installed' -or $W.RoleNotStarted) { return }
+    return [pscustomobject]@{ Name = 'vmms'; DisplayName = 'Hyper-V Virtual Machine Management'; State = 'Running'; StartMode = 'Auto'
+        PathName = 'C:\Windows\system32\vmms.exe' }
+}
+
 # The classes that are not about a node.
 function global:Get-HVCimOther {
-    param([string]$ClassName)
+    param([string]$ClassName, [string]$Filter)
     $W = $global:HVWorld
     switch ($ClassName) {
         'MSCluster_Cluster' { if ($W.ClusterCimThrow) { throw $W.ClusterCimThrow }; [pscustomobject]@{ Name = $W.Cluster.Name; Fqdn = $W.Cluster.Fqdn } }
@@ -180,7 +197,12 @@ function global:Get-HVCimOther {
         'MSFT_StorageJob' { foreach ($x in @($W.StorageJobs)) { $x } }
         'DfsrReplicatedFolderConfig' { foreach ($x in @($W.Dfsr)) { $x } }
         'Win32_Share' { foreach ($x in @($W.Shares)) { $x } }
-        'Win32_Service' { if ($W.ServicesThrow) { throw $W.ServicesThrow }; foreach ($x in @($W.Services)) { $x }; Get-HVClusterServiceRow }
+        'Win32_Service' {
+            if ($W.ServicesThrow) { throw $W.ServicesThrow }
+            foreach ($x in @($W.Services)) { $x }
+            Get-HVClusterServiceRow
+            if ("$Filter" -match "'vmms'") { Get-HVRoleServiceRow }
+        }
         'Win32_PageFileUsage' { [pscustomobject]@{ Name = $W.PageFile } }
         'Win32_LogicalDisk' { [pscustomobject]@{ FreeSpace = [int64]$(if ($null -eq $W.NodeFree) { 200GB } else { $W.NodeFree }) } }
     }
@@ -192,13 +214,15 @@ function global:Set-HVFeatureInstalled {
     $W = $global:HVWorld
     if (@($Name) -contains 'Hyper-V-PowerShell') { return }
     if ("$($W.RestartNeeded)" -eq 'No') { $W.FeatureState = 'Installed'; $W.Hypervisor = $true }
+    elseif ($W.InstalledBeforeRestart) { $W.FeatureState = 'Installed'; $W.RoleNotStarted = $true; $global:HVHidden = 'Get-VMHost' }
     else { $W.FeatureState = 'InstallPending' }
 }
 
 function global:Install-HVMocksSystem {
     Mock Get-CimInstance {
         Add-HVCall 'Get-CimInstance'
-        Get-HVCim -ClassName $ClassName -ComputerName (Get-HVCimTarget -ComputerName $ComputerName -CimSession $CimSession -ClassName $ClassName)
+        $cn = Get-HVCimTarget -ComputerName $ComputerName -CimSession $CimSession -ClassName $ClassName
+        Get-HVCim -ClassName $ClassName -ComputerName $cn -Filter $Filter
     }
     Mock New-CimSession {
         Add-HVCall 'New-CimSession'
