@@ -87,11 +87,12 @@ Describe 'Wizard: Request-Setting' {
 }
 
 Describe 'Wizard: the settings table says why' {
-    It 'finds the settings that the wizard files ask (15 of them)' {
+    It 'finds the settings that the wizard files ask (20 of them)' {
         $asked = Get-HVAskedKeys
-        $asked.Count | Should -Be 15
+        $asked.Count | Should -Be 20
         foreach ($k in 'DriveLetter', 'VolumeLabel', 'MigrationNetwork', 'MaxMigrations', 'SwitchName', 'VMName', 'CpuCount', 'MemoryGB',
-            'DiskGB', 'GuestOS', 'VMVlanId', 'TargetVersion', 'IsoPath', 'RestartIfNeeded', 'ClusterName') { $asked | Should -Contain $k }
+            'DiskGB', 'GuestOS', 'VMVlanId', 'TargetVersion', 'IsoPath', 'RestartIfNeeded', 'ClusterName',
+            'VMInstallOS', 'VMComputerName', 'VMAddress', 'VMGateway', 'VMDns') { $asked | Should -Contain $k }
     }
     It 'every setting that the wizard asks has a why of its own' {
         foreach ($k in (Get-HVAskedKeys)) {

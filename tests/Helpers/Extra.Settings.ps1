@@ -8,20 +8,23 @@ function global:New-HVQuestionsCfg {
 }
 
 # The keys of the settings in the order that phase 1 asks them on a host where Hyper-V runs and the data
-# volume is still to be made (the place is marked with keys, the ports too, the ISO is typed).
+# volume is still to be made (the place is marked with keys, the ports too, the ISO is typed). VMInstallOS
+# (step 1.9) is asked after the ISO, for a Windows guest only.
 function global:Get-HVAskOrder {
     return @('DriveLetter', 'VolumeLabel', 'MigrationNetwork', 'MaxMigrations', 'SwitchName', 'VMName', 'CpuCount',
-        'MemoryGB', 'DiskGB', 'GuestOS', 'VMVlanId', 'TargetVersion', 'IsoPath')
+        'MemoryGB', 'DiskGB', 'GuestOS', 'VMVlanId', 'TargetVersion', 'IsoPath', 'VMInstallOS')
 }
 
 # The typed answers of phase 1 in that order: Enter for every key, the value of -Typed where one is given.
-# -Skip leaves out the keys that the command line gave (they are not asked).
+# VMInstallOS is answered n unless -Typed gives it: step 1.9 is left out, as in New-HVCfg; it is not asked
+# (and not in the list) when -Typed makes the guest Linux. -Skip leaves out the keys that the command line gave.
 function global:New-HVAnswerList {
     param([hashtable]$Typed = @{}, [string[]]$Skip = @())
     $list = @()
+    $own = @{ VMInstallOS = 'n' }
     foreach ($key in (Get-HVAskOrder)) {
-        if ($Skip -contains $key) { continue }
-        if ($Typed.ContainsKey($key)) { $list += [string]$Typed[$key] } else { $list += '' }
+        if ($Skip -contains $key -or ($key -eq 'VMInstallOS' -and "$($Typed['GuestOS'])" -eq 'Linux')) { continue }
+        if ($Typed.ContainsKey($key)) { $list += [string]$Typed[$key] } elseif ($own.ContainsKey($key)) { $list += $own[$key] } else { $list += '' }
     }
     return $list
 }

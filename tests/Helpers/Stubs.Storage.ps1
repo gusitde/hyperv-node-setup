@@ -15,3 +15,8 @@ function global:Format-Volume {
     [CmdletBinding(SupportsShouldProcess)]
     param([string]$DriveLetter, $Partition, [string]$FileSystem, [int]$AllocationUnitSize, [string]$NewFileSystemLabel)
 }
+# The editions of an installation ISO (step 1.9) are read with the ISO mounted. Without these stubs a call would reach the
+# real modules of the test computer, and the module Storage, loaded by it, would replace the stubs above for the rest of the file.
+function global:Mount-DiskImage { [CmdletBinding()] param($ImagePath, $Access, [switch]$PassThru) }
+function global:Dismount-DiskImage { [CmdletBinding()] param($ImagePath) }
+function global:Get-WindowsImage { [CmdletBinding()] param($ImagePath, $Index) }

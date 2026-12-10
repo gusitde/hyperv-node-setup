@@ -1,7 +1,7 @@
 # The finished host: every phase 1 step is done and the test VM VM01 is built. ASCII only.
 
-# The test VM as phase 1 leaves it: off, version 10.0, its disk on V:, an empty DVD drive, and the DVD drive as its
-# first boot device (step 1.8 sets that, so that the VM starts from the ISO).
+# The test VM as phase 1 leaves it: off, version 10.0, its disk on V: with a system on it (11 GB written, so step 1.9 has
+# nothing to do), an empty DVD drive, and the DVD drive as its first boot device (step 1.8 sets that).
 function global:Add-HVReadyVM {
     param($W, [string]$SwitchName = 'ExtSwitch')
     $W.VM = [pscustomobject]@{
@@ -10,6 +10,7 @@ function global:Add-HVReadyVM {
     }
     $W.ProcCompat = $true
     $W.HardDisks = @([pscustomobject]@{ Path = 'V:\Hyper-V\VM01\Virtual Hard Disks\VM01.vhdx'; DiskNumber = $null })
+    $W.Vhds['V:\Hyper-V\VM01\Virtual Hard Disks\VM01.vhdx'] = [pscustomobject]@{ Size = [int64]127GB; FileSize = [int64]11GB }
     $W.Dvds = @([pscustomobject]@{ Path = $null; ControllerNumber = 0; ControllerLocation = 1 })
     $W.BootFirst = $W.Dvds[0]
     $W.Snaps = @()

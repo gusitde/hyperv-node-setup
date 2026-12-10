@@ -79,9 +79,9 @@ Describe 'Phase 1: the steps on a host where Hyper-V runs' {
         }
         It 'asks the go question and one question for each of the six steps that change something; only the erase is typed' {
             $null = & $script:Setup
-            Get-HVCallCount 'Read-Answer' | Should -Be 7 -Because 'the go question, then 1.2, 1.3, 1.5, 1.6, 1.7 and 1.8 (1.9 only reads)'
+            Get-HVCallCount 'Read-Answer' | Should -Be 7 -Because 'the go question, then 1.2, 1.3, 1.5, 1.6, 1.7 and 1.8 (1.10 only reads)'
             @($global:HVPrompts | Where-Object { $_ -match 'Type yes' }).Count | Should -Be 1
-            (Get-HVConsoleMatch 'STEP \d/7 +1\.9 +Verify').Count | Should -Be 1
+            (Get-HVConsoleMatch 'STEP \d/7 +1\.10 +Verify').Count | Should -Be 1
         }
         It 'every step is checked by reading the server again, and the world shows the result' {
             $null = & $script:Setup

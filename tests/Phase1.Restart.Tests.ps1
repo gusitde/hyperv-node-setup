@@ -19,11 +19,11 @@ Describe 'Phase 1: step 1.4 on a blank host ends the pass for the restart' {
         $script:Run = { param([hashtable]$Extra = @{}) Get-HVExit (Invoke-PhaseSetup -Cfg (New-HVCfg -Extra (@{ IsoPath = $script:Iso } + $Extra))) }
     }
 
-    It 'exit 10, the RESTART section is printed, the steps 1.5 to 1.9 are LEFT, and nothing restarts without RestartIfNeeded' {
+    It 'exit 10, the RESTART section is printed, the steps 1.5 to 1.8 and 1.10 are LEFT, and nothing restarts without RestartIfNeeded' {
         & $script:Run | Should -Be 10
         (Get-HVConsoleMatch '^==== RESTART ').Count | Should -Be 1
         (Get-HVLineMatch '^WARN Windows must restart for Hyper-V\. After the restart start the wizard and choose phase 1 again').Count | Should -Be 1
-        (Get-HVConsoleMatch '^  1\.[5-9] .* LEFT ').Count | Should -Be 5
+        (Get-HVConsoleMatch '^  1\.([5-8]|10) .* LEFT ').Count | Should -Be 5
         (Get-HVConsoleMatch '^  1\.4 +Hyper-V role +OK +\d\d:\d\d').Count | Should -Be 1
         Get-HVCallCount 'Restart-Computer' | Should -Be 0
         (Get-HVLineMatch 'Windows restarts in 15 seconds').Count | Should -Be 0
@@ -42,7 +42,7 @@ Describe 'Phase 1: step 1.4 on a blank host ends the pass for the restart' {
         Get-HVCallCount 'Start-Sleep:15' | Should -Be 1
         $text = @($global:HVConsole)
         $at = { param($pattern) @(0..($text.Count - 1) | Where-Object { $text[$_] -match $pattern })[0] }
-        $totals = & $at 'totals: 4 done, 0 failed, 5 not done'
+        $totals = & $at 'totals: 5 done, 0 failed, 5 not done'
         $says = & $at 'Windows restarts in 15 seconds for Hyper-V'
         $restart = & $at '<<Restart-Computer>>'
         $totals | Should -BeGreaterThan 0
@@ -113,9 +113,9 @@ Describe 'Phase 1: only the PowerShell commands of Hyper-V are missing (role sta
         Get-HVCallCount 'Install-WindowsFeature:Hyper-V-PowerShell' | Should -Be 1
         Get-HVCallCount 'Install-WindowsFeature' | Should -Be 1
         Get-HVCallCount 'Restart-Computer' | Should -Be 0
-        (Get-HVLineMatch '^INFO Hyper-V runs now, without a restart: the phase goes on with the steps 1\.5 to 1\.9').Count | Should -Be 1
-        (Get-HVConsoleMatch '^  1\.[5-9] .* LEFT ').Count | Should -Be 5 -Because 'the first pass shows them as LEFT'
-        (Get-HVConsoleMatch '^  1\.[5-9] .* OK +\d\d:\d\d').Count | Should -Be 5 -Because 'the second pass does them'
+        (Get-HVLineMatch '^INFO Hyper-V runs now, without a restart: the phase goes on with the steps 1\.5 to 1\.10').Count | Should -Be 1
+        (Get-HVConsoleMatch '^  1\.([5-8]|10) .* LEFT ').Count | Should -Be 5 -Because 'the first pass shows them as LEFT'
+        (Get-HVConsoleMatch '^  1\.([5-8]|10) .* OK +\d\d:\d\d').Count | Should -Be 5 -Because 'the second pass does them'
         (Get-HVConsoleMatch 'STEP \d/5 +1\.5 +Host settings').Count | Should -Be 1
         Get-HVCallCount 'New-VM' | Should -Be 1
     }

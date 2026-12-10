@@ -14,7 +14,7 @@ Describe 'The DISKS table' {
             'CHOOSE: only when DiskNumber names it\. SKIP: never used\.$'
         $script:RunFile = {
             param($Extra)
-            $values = [ordered]@{ SwitchName = 'ExtSwitch'; NetAdapterName = @('Port1'); IsoPath = $script:Iso } + $Extra
+            $values = [ordered]@{ SwitchName = 'ExtSwitch'; NetAdapterName = @('Port1'); IsoPath = $script:Iso; VMInstallOS = $false } + $Extra
             $path = Join-Path (Get-HVFolder) 'disks-settings.json'
             ConvertTo-Json -InputObject $values | Set-Content -LiteralPath $path -Encoding UTF8
             Set-HVCanAsk $false
@@ -25,7 +25,7 @@ Describe 'The DISKS table' {
     It 'a run with the questions marks the place in the STORAGE list and prints no DISKS table' {
         Clear-HVRun
         Enable-HVMarking
-        Set-HVAnswers @('1', '', '', '10.10.50.0/24', '', 'ExtSwitch', '', '', '', '', '', '', '', $script:Iso, 'n', 'y', 'yes', 'y', 'y')
+        Set-HVAnswers @('1', '', '', '10.10.50.0/24', '', 'ExtSwitch', '', '', '', '', '', '', '', $script:Iso, 'n', 'n', 'y', 'yes', 'y', 'y')
         Get-HVExit (Invoke-HyperVNode -Bound @{}) | Should -Be 10
         (Get-HVConsoleMatch '^==== STORAGE ').Count | Should -Be 1
         (Get-HVConsoleMatch '^==== DISKS ').Count | Should -Be 0
@@ -34,7 +34,7 @@ Describe 'The DISKS table' {
     It 'phase 1 starts with SERVER and PORTS, not with DISKS' {
         Clear-HVRun
         Enable-HVMarking
-        Set-HVAnswers @('1', '', '', '10.10.50.0/24', '', 'ExtSwitch', '', '', '', '', '', '', '', $script:Iso, 'n', 'y', 'yes', 'y', 'y')
+        Set-HVAnswers @('1', '', '', '10.10.50.0/24', '', 'ExtSwitch', '', '', '', '', '', '', '', $script:Iso, 'n', 'n', 'y', 'yes', 'y', 'y')
         $null = Invoke-HyperVNode -Bound @{}
         $sections = @($global:HVConsole | Where-Object { $_ -match '^==== ' } | ForEach-Object { ($_ -replace '^==== ', '' -replace ' =+$', '') })
         $sections[0] | Should -Match '^SERVER'

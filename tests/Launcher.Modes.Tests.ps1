@@ -34,7 +34,7 @@ Describe 'The launcher: one mode at a time' {
         @(Invoke-HyperVNode -Bound @{})[-1] | Should -Be 0
         (Get-HVConsoleMatch 'Exit').Count | Should -BeGreaterThan 0
         (Get-HVConsoleMatch '^     5\) Phase 5 - Move VMs +not run yet$').Count | Should -Be 1
-        (Get-HVConsoleMatch '^     9\) Exit$').Count | Should -Be 1
+        (Get-HVConsoleMatch '^    10\) Exit$').Count | Should -Be 1
         @(Get-HVChangeCalls).Count | Should -Be 0
     }
 }

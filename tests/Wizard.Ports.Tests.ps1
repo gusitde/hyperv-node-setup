@@ -13,13 +13,13 @@ Describe 'Wizard: marking the ports' {
         $script:ToSwitch = @('', '', '', '', 'ExtSw')
     }
 
-    It 'the wizard takes the marked ports without a typed question (13 questions, then the go question)' {
+    It 'the wizard takes the marked ports without a typed question (14 questions, then the go question)' {
         Set-HVOneIp
         Enable-HVMarking @('1', '2', 'Enter')
         $code = Invoke-HVQuestionsRun -Cfg $script:Cfg -Answers (New-HVAnswerList @{ SwitchName = 'ExtSw'; IsoPath = $script:Iso })
         $code | Should -Be 0
         @($script:Cfg.NetAdapterName) | Should -Be @('Port1', 'Port2')
-        $global:HVPrompts[13] | Should -Be '  > [y/N]' -Because 'no question for the ports is typed: 13 questions, then the go question'
+        $global:HVPrompts[14] | Should -Be '  > [y/N]' -Because 'no question for the ports is typed: 14 questions, then the go question'
         (Get-HVConsoleMatch '^  Ports for the switch').Count | Should -Be 0
         Should -Invoke New-VMSwitch -Times 1 -Exactly -ParameterFilter { $EnableEmbeddedTeaming -eq $true }
     }
