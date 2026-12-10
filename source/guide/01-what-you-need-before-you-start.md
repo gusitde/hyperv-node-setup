@@ -2,7 +2,7 @@
 
 Setup-HyperVNode.ps1 (version 2.3.0) is a wizard. It turns a Dell server into a Hyper-V node with one test VM. It can also link this node with an Azure Local cluster, scan both sides and write a sizing report: do the VMs of the cluster fit on this node? With phase 5 it also moves VMs between the cluster and this node, each one only after your yes. You start it with one command and it shows a first page with a numbered list. Nothing is changed without showing you first and asking you. Every screen of every step, as the real code prints it on a stand-in server, is on one page: [DRY-RUN.html](DRY-RUN.html).
 
-Nothing of version 2 has run on a real server, domain or cluster yet: it is tested against stand-ins. The last version that ran on a real server is 1.3.2. Run version 2 in a lab first: the chapter "The lab run: what only real machines can show" lists what to check there.
+Version 2 has run on real servers in one lab only: one Dell server with Windows Server 2022 and one two-node Azure Local cluster. The README says under "What is new" which parts ran there; everything else is tested against stand-ins. Run version 2 in a lab of your own first: the chapter "The lab run: what only real machines can show" lists what to check there.
 
 ## How the wizard works
 

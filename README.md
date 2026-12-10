@@ -25,10 +25,11 @@ than 5,900 automated tests that need no server.
 **On this page:** [Why teams use it](#why-teams-use-it) | [What you get](#what-you-get) | [How it fits together](#how-it-fits-together) | [What it changes](#what-it-changes-and-what-it-never-does) | [See what you get](#see-what-you-get) | [Try it without a server](#try-it-without-a-server) | [On a server](#on-a-server) | [Phase 5](#phase-5-move-vms) | [What is in the box](#what-is-in-the-box) | [How it is checked](#how-it-is-checked) | [What is new](#what-is-new) | [Known limitations](#known-limitations-and-contributing) | [Licence](#licence)
 
 > [!IMPORTANT]
-> **This is a pre-release.** Nothing of version 2 has run on a real server, domain or cluster yet:
-> every test ran against stand-ins on PowerShell 7. The last version that ran on a real server
-> is 1.3.2. Run it in a lab first. The guide chapter "The lab run" lists, as numbered checks (L1
-> to L65), what only real machines can show and what to send back.
+> **This is a pre-release.** Version 2 has run on real servers in one lab only: one Dell server
+> with Windows Server 2022 and one two-node Azure Local cluster. "What is new" says which parts
+> ran there; everything else is tested against stand-ins on PowerShell 7. Run it in a lab of your
+> own first. The guide chapter "The lab run" lists, as numbered checks (L1 to L65), what only
+> real machines can show and what to send back.
 
 > [!WARNING]
 > **What Microsoft supports.** The wizard says it on the page of phase 5, every time: "Microsoft
