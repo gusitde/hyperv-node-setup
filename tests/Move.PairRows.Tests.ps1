@@ -25,7 +25,9 @@ BeforeAll {
         Mock Get-MoveAccountBlock { @{ Why = ''; Unread = '' } }
         Mock Test-NodeAdminShare { $true }
         Mock Test-ClusterTools { $true }
-        Mock Get-ClusterAccessRows { @([pscustomobject]@{ Sid = 'S-1-5-32-544'; IdentityReference = 'admins'; AccessControlType = 'Allow'; ClusterRights = 'Full' }) }
+        Mock Get-ClusterAccessRows {
+            @([pscustomobject]@{ Sid = 'S-1-5-32-544'; IdentityReference = 'admins'; AccessControlType = 'Allow'; ClusterRights = 'Full' })
+        }
         Mock Get-RightsRowSid { "$($Row.Sid)" }
         Mock Get-MoveTokenSids { @('S-1-5-21-11-22-33-513', 'S-1-5-21-11-22-33-1104', 'S-1-5-32-544') }
         Mock Read-MoveRecord { @{ State = 'ok'; Proof = @{ at = '2026-12-09 10:55' }; Moves = @() } }
