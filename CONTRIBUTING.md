@@ -6,7 +6,7 @@ tracker or from a fork.
 ## The three things most worth reporting
 
 **A result from a real machine.** Version 2 has run on real servers in one lab only (one Dell
-server with Windows Server 2022 and one two-node Azure Local cluster); every other test ran
+server, with Windows Server 2022 and then with 2025, and one two-node Azure Local cluster); every other test ran
 against stand-ins. So a result from another real lab is the most valuable help there is. The guide chapter "The lab run" (in [GUIDE.html](GUIDE.html)) lists, as numbered checks (L1 to
 L65), what only real machines can show. Run one, and
 [report a lab result](https://github.com/gusitde/hyperv-node-setup/issues/new?template=lab-result.yml) with the number of the check, the

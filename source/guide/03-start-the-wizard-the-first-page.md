@@ -10,7 +10,7 @@ There is no dry-run switch. A phase that changes something shows a dry run first
 
 ### What you see first
 
-1. A banner with the version (V 2.3.0).
+1. A banner with the version (V 2.4.0).
 2. A SERVER section: the PowerShell modules, the server model and Service Tag, the Windows version, the storage controller, and whether the server is a member of a domain. Without a domain it shows a WARN: Kerberos live migration needs both hosts in Active Directory. The run stops here, with a FAIL and exit code 1, when you are not Administrator, when this is PowerShell 7, when a module is missing, when this is a client Windows, or when the processor cannot run Hyper-V. Two things only warn, and the run goes on: a Windows Server older than 2022 (build below 20348), and a folder of the wizard that is not on the server's own disk (a file share, a drive that is not fixed) or that accounts other than the administrators group, the system and the account that runs the wizard can change. For that folder the WARN says the place, or who and what, and that phase 1, phase 2, phase 5 and "Prepare the test VM for a move" do not start from it. Phases 3 and 4 and the checks go on. A phase that does not start says so with a FAIL (see the chapter on copying the folder). The PowerShell 7 line says: "This is PowerShell 7.x (pwsh). The wizard is made for Windows PowerShell 5.1: start "Windows PowerShell" as administrator (powershell.exe) and run it there. Nothing was changed."
 3. The first page:
 
