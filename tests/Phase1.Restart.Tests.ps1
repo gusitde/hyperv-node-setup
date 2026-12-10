@@ -59,6 +59,56 @@ Describe 'Phase 1: step 1.4 on a blank host ends the pass for the restart' {
     }
 }
 
+Describe 'Phase 1: Windows runs a hypervisor before the role does (as Windows Server 2025 with its own protection on)' {
+    BeforeEach {
+        Reset-HV -Kind 'blank'
+        $global:HVWorld.Hypervisor = $true
+        $global:HVWorld.InstalledBeforeRestart = $true
+        Install-HVMocks
+        Install-HVMocksExtraDisks
+        # The mocks that can hide a command, with nothing hidden yet: the install hides Get-VMHost until the restart.
+        Hide-HVCommand 'Get-VMHost'
+        $global:HVHidden = ''
+        Set-HVDefaultAnswer 'yes'
+        $script:Iso = New-HVIso -Dir $TestDrive
+        $script:Run = { param([hashtable]$Extra = @{}) Get-HVExit (Invoke-PhaseSetup -Cfg (New-HVCfg -Extra (@{ IsoPath = $script:Iso } + $Extra))) }
+    }
+
+    It 'after the install the feature shows Installed at once: step 1.4 is OK, not failed, and the pass ends for the restart (exit 10)' {
+        & $script:Run | Should -Be 10
+        $global:HVWorld.FeatureState | Should -Be 'Installed'
+        Get-HyperVRoleState | Should -Be 'RestartPending'
+        (Get-HVConsoleMatch '^  1\.4 +Hyper-V role +OK +\d\d:\d\d').Count | Should -Be 1
+        (Get-HVConsoleMatch '^  1\.4 +Hyper-V role +FAIL').Count | Should -Be 0
+        (Get-HVLineMatch 'the state of the Hyper-V role is').Count | Should -Be 0
+        (Get-HVConsoleMatch '^  1\.([5-8]|10) .* LEFT ').Count | Should -Be 5
+        Get-HVCallCount 'Install-WindowsFeature' | Should -Be 1
+    }
+    It 'with RestartIfNeeded Windows is restarted once, after the results table' {
+        & $script:Run @{ RestartIfNeeded = $true } | Should -Be 10
+        Get-HVCallCount 'Restart-Computer' | Should -Be 1
+        Get-HVCallCount 'Start-Sleep:15' | Should -Be 1
+        (Get-HVConsoleMatch 'totals: 5 done, 0 failed, 5 not done').Count | Should -Be 1
+    }
+    It 'the wizard started again before the restart: nothing is installed again, only the restart is left and the typed yes restarts' {
+        $null = & $script:Run
+        $global:HVHidden | Should -Be 'Get-VMHost' -Because 'the commands of Hyper-V are not there before the restart'
+        $global:HVCalls.Clear()
+        & $script:Run @{ RestartIfNeeded = $true } | Should -Be 10
+        Get-HVCallCount 'Install-WindowsFeature' | Should -Be 0
+        (Get-HVConsoleMatch '^  Restart Windows now\?').Count | Should -Be 1
+        Get-HVCallCount 'Restart-Computer' | Should -Be 1
+    }
+    It 'after the restart the phase goes on at 1.5: the role is not installed again and the VM is built' {
+        $null = & $script:Run
+        Complete-HVRestart
+        $global:HVCalls.Clear()
+        & $script:Run | Should -Be 0
+        Get-HVCallCount 'Install-WindowsFeature' | Should -Be 0
+        Get-HVCallCount 'New-VM' | Should -Be 1
+    }
+}
+
 Describe 'Phase 1: only the restart is left (Request-SetupRestart)' {
     BeforeEach {
         Reset-HV -Kind 'ended'
