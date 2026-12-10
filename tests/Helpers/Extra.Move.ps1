@@ -72,6 +72,7 @@ function global:Remove-ClusterGroup {
 function global:Add-ClusterVirtualMachineRole { [CmdletBinding()] param([string]$Cluster, [guid[]]$VMId, $VirtualMachine, [string]$Name) }
 function global:Get-ClusterSharedVolume { [CmdletBinding()] param([string]$Cluster, $Name) }
 function global:Get-ClusterResource { [CmdletBinding()] param([string]$Cluster, $Name) }
+function global:Get-ClusterParameter { [CmdletBinding()] param($InputObject, [string]$Name) }
 function global:Get-ClusterOwnerNode { [CmdletBinding()] param([string]$Cluster, $Group) }
 function global:Get-ClusterNode { [CmdletBinding()] param([string]$Cluster, $Name) }
 

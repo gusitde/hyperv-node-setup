@@ -17,7 +17,7 @@ Describe 'Wizard: given settings, saved answers and the end of the questions' {
         $bound = @{ SwitchName = 'Given'; VMName = 'GivenVM'; IsoPath = $script:Iso }
         $cfg = New-HVQuestionsCfg $bound
         $answers = New-HVAnswerList -Skip $bound.Keys
-        $answers.Count | Should -Be 10
+        $answers.Count | Should -Be 11
         $null = Invoke-HVQuestionsRun -Cfg $cfg -Answers $answers
         $global:HVAnswers.Count | Should -Be 0
         (Get-HVConsoleMatch '^  Name of the virtual switch$').Count | Should -Be 0
@@ -44,7 +44,7 @@ Describe 'Wizard: given settings, saved answers and the end of the questions' {
         $answers = (New-HVAnswerList @{ SwitchName = 'ExtSw'; IsoPath = $script:Iso }) + @('n')
         $code = Invoke-HVQuestionsRun -Cfg (New-HVQuestionsCfg) -Answers $answers
         $code | Should -Be 10
-        $global:HVPrompts[13] | Should -Be '  > [n]'
+        $global:HVPrompts[14] | Should -Be '  > [n]'
         (Get-HVConsoleMatch '^  Restart Windows by itself after the Hyper-V role is installed\? \(y/n\)$').Count | Should -Be 1
         (Get-HVConsoleMatch '^  The role needs one restart\.').Count | Should -Be 1
         Get-HVCallCount 'Install-WindowsFeature' | Should -Be 1

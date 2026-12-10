@@ -189,6 +189,6 @@ Describe 'Phase 1: a step whose change did not happen fails its step' {
         Get-HVExit (Invoke-PhaseSetup -Cfg $script:Cfg) | Should -Be 3
         (Get-HVLineMatch ($script:Fail -f '1\.8 Test VM', 'there is no VM named VM01')).Count | Should -Be 1
         (Get-HVConsoleMatch '^  1\.8 +Test VM +FAIL +\d\d:\d\d').Count | Should -Be 1
-        (Get-HVConsoleMatch '^  1\.9 +Verify +LEFT').Count | Should -Be 1
+        (Get-HVConsoleMatch '^  1\.10 +Verify +LEFT').Count | Should -Be 1
     }
 }

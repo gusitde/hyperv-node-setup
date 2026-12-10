@@ -62,7 +62,7 @@ Describe 'Phase 5 flow I: a running VM with a cluster role' {
     }
 
     It 'reads the role again before it is removed: the owner is looked at a second time' {
-        $reads = @(Get-HVInCallAt 'Get-ClusterGroup')
+        $reads = @(Get-HVInCallAt 'Get-ClusterResource')
         $reads.Count | Should -BeGreaterThan 1
         @($reads | Where-Object { $_ -lt (Get-HVInCallAt 'Remove-ClusterGroup')[0] }).Count | Should -BeGreaterThan 1
     }

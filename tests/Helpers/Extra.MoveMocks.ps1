@@ -4,7 +4,7 @@
 # and a call throws that the term is not recognized. There is no stub of Invoke-Command: a product that calls it fails the test.
 
 $global:HVClusterCommandNames = @('Get-ClusterGroup', 'Remove-ClusterGroup', 'Add-ClusterVirtualMachineRole', 'Get-ClusterSharedVolume',
-    'Get-ClusterResource', 'Get-ClusterOwnerNode', 'Get-ClusterNode')
+    'Get-ClusterResource', 'Get-ClusterParameter', 'Get-ClusterOwnerNode', 'Get-ClusterNode')
 
 # The check that every cluster command makes first: the tools are here, the cluster is the one of the world, nothing fails to read.
 function global:Assert-HVMoveCluster {
@@ -103,15 +103,29 @@ function global:New-HVMoveVolumeObject {
     return [pscustomobject]@{ Name = "$($V.Name)"; State = "$($V.State)"; SharedVolumeInfo = @($info) }
 }
 
-# The resources of all roles: one row per resource type of a role.
+# The resources of all roles: one row per resource type of a role. Each carries the group it belongs to (as the cluster's own
+# objects do) and, for the stand-in of Get-ClusterParameter, the id of the VM that its role cares for.
 function global:Get-HVMoveResources {
     $roles = $global:HVWorld.ClusterRoles
     foreach ($k in @($roles.Keys | Sort-Object)) {
         $r = $roles[$k]
         foreach ($type in @($r.Types)) {
-            [pscustomobject]@{ Name = "$type $($r.Name)"; ResourceType = "$type"; OwnerGroup = (New-HVMoveNamed -Name "$($r.Name)"); State = 'Online' }
+            $group = New-HVMoveGroup -Role $r
+            # As with the cluster's own object, the text form of a resource's group is the group's name.
+            $group | Add-Member -MemberType ScriptMethod -Name ToString -Value { "$($this.Name)" } -Force
+            [pscustomobject]@{ Name = "$type $($r.Name)"; ResourceType = "$type"; OwnerGroup = $group; State = 'Online'; HVVmId = "$($r.VMId)" }
         }
     }
+}
+
+# Get-ClusterParameter: the private property VmID of a resource, the id of the VM that its role cares for. The product finds the role
+# of a VM by it, so a read of it is a read of that VM's group (the world key ClusterMovesVm counts it, as with Get-ClusterGroup -VMId).
+function global:Get-HVMoveParameter {
+    param($Resource, [string]$Name)
+    if ($Name -ne 'VmID') { throw "The stand-in knows only the parameter VmID, not '$Name'." }
+    Add-HVMoveCall 'Get-ClusterParameter' @{ Resource = "$($Resource.Name)"; Name = $Name }
+    if ("$($Resource.HVVmId)") { Invoke-HVMoveClusterMoves -Id "$($Resource.HVVmId)" }
+    return [pscustomobject]@{ ClusterObject = "$($Resource.Name)"; Name = 'VmID'; Value = "$($Resource.HVVmId)" }
 }
 
 function global:Install-HVMocksMoveGroups {
@@ -151,6 +165,7 @@ function global:Install-HVMocksMoveCluster {
         Assert-HVMoveCluster -Cluster $Cluster -Command 'Get-ClusterResource' -Read
         Get-HVMoveResources
     }
+    Mock Get-ClusterParameter { Get-HVMoveParameter -Resource $InputObject -Name "$Name" }
     Mock Get-ClusterOwnerNode {
         Add-HVMoveCall 'Get-ClusterOwnerNode' @{ Cluster = $Cluster; Group = "$Group" }
         Assert-HVMoveCluster -Cluster $Cluster -Command 'Get-ClusterOwnerNode' -Read
