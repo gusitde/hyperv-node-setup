@@ -1,8 +1,9 @@
 # Phase 5, flow K: remove the old disk files that earlier moves by copy kept at their source. Every
 # entry of the record that names kept files is listed with its files and their size. The files of a
 # VM are offered only when the wizard can vouch for their removal: they can be looked at, the VM is
-# at the other side now and nowhere else, and no VM of the source side uses one of them. Each VM is
-# asked on its own with the typed word yes, and only the files that the record names are removed.
+# at the other side now and nowhere else, and no VM of the source side uses one of them (for files
+# on the cluster: every node could be asked). Each VM is asked on its own with the typed word yes,
+# and only the files that the record names are removed.
 
 # Every disk file that a VM of one side uses now (its disks and the disks they stand on), in lower
 # case: the VMs of this server, or those of every usable node ($OnCluster; a file on a cluster volume
@@ -24,8 +25,9 @@ function Get-MoveKeptUsed {
 
 # Why the wizard cannot vouch for the removal of the kept files of a row, or '': where the VM is
 # cannot be read, it is not at the other side alone (it was moved again, it is found nowhere, or it
-# is on both sides), the disks of the VMs of the source side cannot be read, or one of those VMs
-# uses a kept file now.
+# is on both sides), the files are on the cluster and phase 5 does not use every node now (it never
+# talks to such a node, so the VMs there cannot be asked), the disks of the VMs of the source side
+# cannot be read, or one of those VMs uses a kept file now.
 function Get-MoveKeptWhy {
     param($Run, $Row)
     $entry = $Row.Entry
@@ -36,6 +38,10 @@ function Get-MoveKeptWhy {
     $places = @(Get-MovePlaces -Where $where)
     if ($places.Count -ne 1 -or [bool]$where.Here -ne $toHere) {
         return "$name is not at the other side alone now (it is $(Get-MovePlacesText -Places $places)): these files may be its only other copy"
+    }
+    $unasked = @($Run.Others | Where-Object { $_ } | ForEach-Object { "$($_.Name)" })
+    if ($toHere -and $unasked.Count -gt 0) {
+        return "the VMs on $($unasked -join ', ') could not be asked whether one of them uses these files (phase 5 does not use every node of the cluster now)"
     }
     try { $used = @(Get-MoveKeptUsed -Run $Run -OnCluster $toHere) }
     catch { return "the disks of the VMs on the side of $($Row.Side) could not be read ($((Get-MoveErrorLine $_).TrimEnd('.')))" }
@@ -94,16 +100,20 @@ function Close-MoveKept {
 }
 
 # The work of step K.1: looked at again right before the removal (the VM is still at the other side
-# alone, and no VM uses a kept file), then each kept file that is there is removed. Only a path that
-# the record names and Test-MoveKeptPath takes is removed. Throws, with nothing removed, when the
-# wizard cannot vouch for the removal now.
+# alone, and no VM uses a kept file), then each kept file that is there now is removed. Every file
+# is looked at again here, not taken from the list of the page: when the step is tried again, a
+# file that an earlier try removed is passed over. Only a path that the record names and
+# Test-MoveKeptPath takes is removed. Throws, with nothing removed in this try, when the wizard
+# cannot vouch for the removal now, or when a file cannot be looked at.
 function Remove-MoveKeptFiles {
     param($Run, $Row)
     $why = Get-MoveKeptWhy -Run $Run -Row $Row
-    if ($why) { throw "$why. Nothing was removed." }
-    foreach ($file in @($Row.Files | Where-Object { $_.State -eq 'there' -and (Test-MoveKeptPath -Path "$($_.Path)") })) {
-        Remove-Item -LiteralPath $file.Open -Force -ErrorAction Stop
-    }
+    if ($why) { throw "$why. Nothing was removed in this try." }
+    $paths = @($Row.Entry.kept | Where-Object { $_ -and (Test-MoveKeptPath -Path "$_") })
+    $now = @($paths | ForEach-Object { Get-MoveKeptFile -Fqdn $Row.Fqdn -Path "$_" })
+    $blind = @($now | Where-Object { $_.State -eq 'unread' } | ForEach-Object { "$($_.Path)" })
+    if ($blind.Count -gt 0) { throw "$($blind -join '; ') could not be looked at now. Nothing was removed in this try." }
+    foreach ($file in @($now | Where-Object { $_.State -eq 'there' })) { Remove-Item -LiteralPath $file.Open -Force -ErrorAction Stop }
 }
 
 # Reads step K.1 back: every kept file of the entry is gone now. Then the entry says so with the

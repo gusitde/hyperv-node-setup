@@ -154,11 +154,41 @@ Describe 'The clean-up of kept files' {
         $entry.keptGone | Should -Be ''
         @(Get-HVKeepState | Where-Object { $_ -eq 'gone' }).Count | Should -Be 0
     }
+    It 'a removal that stopped half way is finished when the step is tried again: a file that is gone already is passed over' {
+        $null = Add-HVKeepDisks
+        $entry = New-HVKeepEntry
+        $run = New-HVKeepRun -Entries @($entry)
+        $global:HVKeepTries = 0
+        Mock Remove-Item {
+            $global:HVKeepTries++
+            if ($global:HVKeepTries -eq 2) { throw 'the file is in use' }
+            if (-not [System.IO.File]::Exists($LiteralPath)) { throw 'the path is not there' }
+            [System.IO.File]::Delete($LiteralPath)
+        }
+        Set-HVAnswers @('yes', 'r')
+        Invoke-MoveKept -Run $run | Should -Be 0
+        @(Get-HVLineMatch '^FAIL .*the file is in use').Count | Should -Be 1
+        $global:HVKeepTries | Should -Be 3
+        @(Get-HVKeepState) | Should -Be @('gone', 'gone')
+        $entry.keptGone | Should -Not -Be ''
+    }
+    It 'does not offer files on the cluster while phase 5 does not use every node: the VMs there cannot be asked' {
+        $before = @(Add-HVKeepDisks)
+        $run = New-HVKeepRun -Entries @(New-HVKeepEntry)
+        $run.Others = @(@{ Name = 'AZL-N3'; Why = 'live migration is off there' })
+        Set-HVDefaultAnswer 'yes'
+        Invoke-MoveKept -Run $run | Should -Be 1
+        @(Get-HVLineMatch '^WARN The old files of APP-VM-01 are not offered: the VMs on AZL-N3 could not be asked whether one of them uses').Count |
+            Should -Be 1
+        $global:HVPrompts.Count | Should -Be 0
+        @(Get-HVKeepState) | Should -Be $before
+    }
     It 'the other direction: files kept on this server by a move to the cluster are removed once the VM is on a node alone' {
         $path = 'V:\Hyper-V\APP-VM-02\Virtual Hard Disks\APP-VM-02.vhdx'
         $null = Add-HVKeepFile -Path $path
         $entry = New-HVKeepEntry -Kept @($path) -More @{ vm = 'APP-VM-02'; way = 'to the cluster'; from = 'HV-NODE-01'; to = 'AZL-N1' }
         $run = New-HVKeepRun -Entries @($entry) -Where @{ Here = $true; Nodes = @(); Unread = @() }
+        $run.Others = @(@{ Name = 'AZL-N3'; Why = 'live migration is off there' })
         Invoke-MoveKept -Run $run | Should -Be 1
         Test-HVKeepFile -Path $path | Should -BeTrue
         $global:HVKeepWhere = @{ Here = $false; Nodes = @('AZL-N2'); Unread = @() }

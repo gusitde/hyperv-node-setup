@@ -279,10 +279,11 @@ The files of a VM are offered only when the wizard can vouch for the removal. Th
 - the VM is not at the other side alone now: it was moved again, it is found nowhere, or it is on both sides ("these files may be its only other copy");
 - where the VM is could not be read, because a server could not be asked;
 - the files are on a node that phase 5 cannot use now, or they could not be looked at;
+- the files are on the cluster, and phase 5 does not use every node of the cluster now ("the VMs on <nodes> could not be asked whether one of them uses these files"): the wizard never talks to a node it does not use, so it cannot know that no VM there uses a file. Make the node usable again (the page of phase 5 names the reason), or remove the files by hand;
 - a VM of the source side uses one of the files now ("it is not an old file any more"), or the disks of those VMs could not be read.
 
 For each VM that is offered, step **K.1 Remove the old files: <VM>** shows the files, the risk ("It cannot be taken back: the files are deleted, not put into a recycle bin." and "Afterwards the copy on <the other side> is the only copy of <VM>, apart from your backups.") and the commands, and asks "Delete the old disk files of <VM> on <source>?" with the typed word `yes`. Any other answer leaves the files. After a yes the wizard looks again (the VM is still at the other side alone, no VM uses a file), deletes only the files that the record names, and reads back that they are gone. Then the entry says so with the time (key `keptGone`), and the choice leaves the page when no kept file is left. Nothing else in the folders is touched.
 
-A removal that fails (a file that is in use, a share that does not answer) fails the step: the entry stays as it was, the line names the file that is still there, and the step can be tried again in place with `r`. An entry whose files are all gone already (you removed them by hand) gets its note without a question.
+A removal that fails (a file that is in use, a share that does not answer) fails the step: the entry stays as it was, the line names the file that is still there, and the step can be tried again in place with `r`. A second try looks at every file again: a file that the first try removed is passed over, and the rest is removed. An entry whose files are all gone already (you removed them by hand) gets its note without a question.
 
 The exit code of flow K: 3 when a removal failed; else 1 when the files of a VM were not offered; else 2 when you said no to a VM; else 0.
