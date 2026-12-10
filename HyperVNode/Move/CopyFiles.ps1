@@ -88,8 +88,9 @@ function Read-MoveFileStream {
 }
 
 # Copies one file of the list ($File) and returns the SHA-256 of what was read from the source, as
-# hex. The file at the destination must not be there: it is made new, never written over, and only
-# a file that this run made is marked so (Made), which is what an undo may remove.
+# hex; the count of the bytes that were read is noted in the file's entry (Bytes). The file at the
+# destination must not be there: it is made new, never written over, and only a file that this run
+# made is marked so (Made), which is what an undo may remove.
 function Copy-MoveFile {
     param($File, [string]$What, [int]$PollSeconds)
     $dir = [System.IO.Path]::GetDirectoryName($File.To)
@@ -100,19 +101,20 @@ function Copy-MoveFile {
     $write = { param($buffer, $n) $out.Write($buffer, 0, $n); $null = $sha.TransformBlock($buffer, 0, $n, $null, 0) }
     $read = @{ Path = $File.From; What = $What; PollSeconds = $PollSeconds; Each = $write; Shared = ($File.Kind -eq 'configuration') }
     try {
-        $null = Read-MoveFileStream @read
+        $File.Bytes = [int64](Read-MoveFileStream @read)
         $null = $sha.TransformFinalBlock((New-Object byte[] 0), 0, 0)
     }
     finally { $out.Close() }
     return ([System.BitConverter]::ToString($sha.Hash) -replace '-', '')
 }
 
-# The SHA-256 of a file as it is now, read to its end, as hex.
+# The SHA-256 of a file as it is now, read to its end, as hex. -Shared reads it beside a writer (a
+# configuration file, which Hyper-V holds open).
 function Get-MoveFileHash {
-    param([string]$Path, [string]$What, [int]$PollSeconds)
+    param([string]$Path, [string]$What, [int]$PollSeconds, [switch]$Shared)
     $sha = [System.Security.Cryptography.SHA256]::Create()
     $add = { param($buffer, $n) $null = $sha.TransformBlock($buffer, 0, $n, $null, 0) }
-    $null = Read-MoveFileStream -Path $Path -What $What -PollSeconds $PollSeconds -Each $add
+    $null = Read-MoveFileStream -Path $Path -What $What -PollSeconds $PollSeconds -Each $add -Shared:$Shared
     $null = $sha.TransformFinalBlock((New-Object byte[] 0), 0, 0)
     return ([System.BitConverter]::ToString($sha.Hash) -replace '-', '')
 }
@@ -135,28 +137,85 @@ function Get-MoveCopySumText {
     return "$text."
 }
 
-# Copies every file of the list and compares each copy with what was read: by its size, and (unless
-# the setting CopyVerify says size) by reading the copy back and comparing its SHA-256. Throws at
-# the first file that differs or cannot be copied; what was copied until then stays for the caller
-# to remove.
+# The size of a file as it is now, asked of the file itself through an open handle. The size that
+# a folder lists can be an old one while a program holds the file open: Hyper-V holds the
+# configuration files of a VM, and the run state file of a VM that was just shut down on a node was
+# listed with the size it had before (seen on real servers: the move back stopped on it).
+function Get-MoveFileLength {
+    param([string]$Path)
+    $share = [System.IO.FileShare]'ReadWrite, Delete'
+    $in = New-Object System.IO.FileStream($Path, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, $share)
+    try { return [int64]$in.Length } finally { $in.Close() }
+}
+
+# True when a file is still what was read from it: its size now, and its SHA-256 read again.
+function Test-MoveFileAsRead {
+    param($File, [int]$PollSeconds)
+    if ((Get-MoveFileLength -Path $File.From) -ne [int64]$File.Bytes) { return $false }
+    $now = Get-MoveFileHash -Path $File.From -What "Reading $($File.Leaf) again" -PollSeconds $PollSeconds -Shared
+    return ($now -eq $File.Hash)
+}
+
+# Copies one file of the list. A disk is opened so that nobody writes it meanwhile. A configuration
+# file is read beside Hyper-V, which may still write it for a moment after the VM went off: when
+# the file is not what was read any more, the copy is removed and made again, every PollSeconds and
+# for at most the minutes of the setting GuestStopMinutes.
+function Copy-MoveFileSettled {
+    param($File, $Cfg)
+    $poll = [int]$Cfg.PollSeconds
+    $until = [DateTime]::UtcNow.AddMinutes([int]$Cfg.GuestStopMinutes)
+    while ($true) {
+        $File.Hash = Copy-MoveFile -File $File -What "Copying $($File.Leaf)" -PollSeconds $poll
+        if ($File.Kind -ne 'configuration' -or (Test-MoveFileAsRead -File $File -PollSeconds $poll)) { return }
+        if ([DateTime]::UtcNow -ge $until) { throw "$($File.Leaf) kept changing while it was copied: Hyper-V still writes it" }
+        Write-Line 'INFO' "$($File.Leaf) changed while it was copied (Hyper-V still wrote it): it is copied again."
+        Remove-Item -LiteralPath $File.To -Force -ErrorAction Stop
+        Start-Sleep -Seconds ([math]::Max(1, $poll))
+    }
+}
+
+# Compares one copy with what was read: by its size (the bytes that were read, not a size from a
+# list), and (unless the setting CopyVerify says size) by reading the copy back and comparing its
+# SHA-256. Returns the seconds of the read back. Throws when the copy differs.
+function Confirm-MoveFileCopy {
+    param($File, $Cfg)
+    if ((Get-MoveFileLength -Path $File.To) -ne [int64]$File.Bytes) { throw "the copy of $($File.Leaf) has another size than the file" }
+    if ("$($Cfg.CopyVerify)" -eq 'size') { return [double]0 }
+    $watch = [System.Diagnostics.Stopwatch]::StartNew()
+    $back = Get-MoveFileHash -Path $File.To -What "Reading the copy of $($File.Leaf) back" -PollSeconds ([int]$Cfg.PollSeconds)
+    if ($back -ne $File.Hash) { throw "the copy of $($File.Leaf) is not the file that was read (its SHA-256 differs)" }
+    Write-Line 'OK' "$($File.Leaf): the copy is the same as the file (SHA-256 $($File.Hash.Substring(0, 16))...)"
+    return $watch.Elapsed.TotalSeconds
+}
+
+# After the disks are copied, which takes the longest: every configuration file is read once more
+# at its source. One that Hyper-V wrote meanwhile is copied and compared again, so that the copies
+# are the files as they are at the end.
+function Update-MoveConfigCopies {
+    param([object[]]$List, $Cfg)
+    foreach ($file in @($List | Where-Object { $_ -and $_.Kind -eq 'configuration' })) {
+        if (Test-MoveFileAsRead -File $file -PollSeconds ([int]$Cfg.PollSeconds)) { continue }
+        Write-Line 'INFO' "$($file.Leaf) was written by Hyper-V during the copy of the disks: it is copied again."
+        Remove-Item -LiteralPath $file.To -Force -ErrorAction Stop
+        Copy-MoveFileSettled -File $file -Cfg $Cfg
+        $null = Confirm-MoveFileCopy -File $file -Cfg $Cfg
+    }
+}
+
+# Copies every file of the list and compares each copy with what was read (Confirm-MoveFileCopy).
+# Throws at the first file that differs or cannot be copied; what was copied until then stays for
+# the caller to remove.
 function Copy-MoveFiles {
     param([object[]]$List, $Cfg)
-    $poll = [int]$Cfg.PollSeconds
     $sum = @{ Bytes = [int64]0; Copy = [double]0; Back = [double]0 }
     foreach ($file in @($List)) {
-        $bytes = [int64](Get-Item -LiteralPath $file.From -ErrorAction Stop).Length
-        Write-Line 'INFO' "Copying the $($file.Kind) $($file.Leaf) ($(Format-MoveFileSize $bytes)) ..."
+        Write-Line 'INFO' "Copying the $($file.Kind) $($file.Leaf) ($(Format-MoveFileSize (Get-MoveFileLength -Path $file.From))) ..."
         $watch = [System.Diagnostics.Stopwatch]::StartNew()
-        $file.Hash = Copy-MoveFile -File $file -What "Copying $($file.Leaf)" -PollSeconds $poll
-        $sum.Bytes += $bytes; $sum.Copy += $watch.Elapsed.TotalSeconds
-        if ((Get-Item -LiteralPath $file.To).Length -ne $bytes) { throw "the copy of $($file.Leaf) has another size than the file" }
-        if ("$($Cfg.CopyVerify)" -eq 'size') { continue }
-        $watch.Restart()
-        $back = Get-MoveFileHash -Path $file.To -What "Reading the copy of $($file.Leaf) back" -PollSeconds $poll
-        $sum.Back += $watch.Elapsed.TotalSeconds
-        if ($back -ne $file.Hash) { throw "the copy of $($file.Leaf) is not the file that was read (its SHA-256 differs)" }
-        Write-Line 'OK' "$($file.Leaf): the copy is the same as the file (SHA-256 $($file.Hash.Substring(0, 16))...)"
+        Copy-MoveFileSettled -File $file -Cfg $Cfg
+        $sum.Bytes += [int64]$file.Bytes; $sum.Copy += $watch.Elapsed.TotalSeconds
+        $sum.Back += Confirm-MoveFileCopy -File $file -Cfg $Cfg
     }
+    Update-MoveConfigCopies -List $List -Cfg $Cfg
     Write-Line 'INFO' (Get-MoveCopySumText -Sum $sum)
 }
 
