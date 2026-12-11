@@ -51,6 +51,7 @@ function Read-FirstPageChoice {
     $entries = @(Get-FirstPageEntries -State $state -Live $live)
     Write-Title 'First page'
     Write-Line 'INFO' "Settings from: $($Cfg.Source)"
+    if ($live.ContainsKey('5')) { Write-MoveBrokenLines }
     $options = @($entries | ForEach-Object { $_.Text })
     $default = -1
     if ($OfferNext) { $default = Get-NextPhase -State $state -Live $live }

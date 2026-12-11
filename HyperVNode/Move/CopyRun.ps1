@@ -219,23 +219,49 @@ function Get-MoveCopyReady {
     return $list
 }
 
-# Moves the VM of a copy plan. Returns the seconds from its shut-down until it was started again
-# (or registered, for a VM that was off): the time it was away. Throws when it fails; up to the
-# registration at the destination nothing was moved, and the error says what was put back.
+# The steps of a move by copy once its mark is written: the shut-down, the copy, the registration at
+# the destination, and the end at the source. $Run.Stage says how far it got (for the lines of a copy
+# that is broken off). Returns the seconds from its shut-down until it was started again (or
+# registered, for a VM that was off). Throws when it fails; up to the registration nothing was
+# moved, and the error says what was put back.
+function Invoke-MoveCopySteps {
+    param($Plan, $Cfg, [object[]]$List, $Run)
+    $watch = [System.Diagnostics.Stopwatch]::StartNew()
+    $stop = Stop-MoveCopyVM -Plan $Plan -Cfg $Cfg
+    $Run.Stage = 'copying'
+    try {
+        Write-Line 'INFO' "The copy of $($Plan.Row.name) to $(Get-MoveSideText -Plan $Plan -Side 'to') starts now. Leave this window open until it has ended."
+        Copy-MoveFiles -List $List -Cfg $Cfg
+        $Run.Stage = 'importing'
+        $null = Import-MoveCopy -Plan $Plan -List $List
+    }
+    catch { throw "$((Get-MoveErrorLine $_).TrimEnd('.')). $(Undo-MoveCopy -Plan $Plan -Stop $stop -List $List)" }
+    $Run.Stage = 'imported'
+    Complete-MoveCopy -Plan $Plan -Cfg $Cfg -Stop $stop -List $List
+    return [int]$watch.Elapsed.TotalSeconds
+}
+
+# Moves the VM of a copy plan (Invoke-MoveCopySteps). Its mark goes into the record first and is
+# read back (Plan.Record; when that fails nothing is changed), and it is closed when the move ends,
+# however it ends. A copy that is broken off (the window closes, or Ctrl+C: no catch runs then, only
+# the finally) leaves its mark open and says in two lines where the VM and the files are.
 function Invoke-VMCopyMove {
     param($Plan, $Cfg)
     $list = @(Get-MoveCopyReady -Plan $Plan)
-    $from = Get-MoveSideText -Plan $Plan -Side 'from'
-    Write-Line 'INFO' ("If this window closes during the copy, $($Plan.Row.name) stays on $from, whole and shut down: start it there again. " +
-        "The files copied until then lie in $($Plan.Folder) and can be deleted.")
-    $watch = [System.Diagnostics.Stopwatch]::StartNew()
-    $stop = Stop-MoveCopyVM -Plan $Plan -Cfg $Cfg
+    $mark = New-MoveCopyMark -Plan $Plan -List $list
+    if ($Plan.Record) { Save-MoveCopyMark -Record $Plan.Record -Mark $mark }
+    Write-Line 'INFO' (Get-MoveCopyBreakText -Plan $Plan)
+    $run = @{ Stage = 'stopping'; Ended = $false }
     try {
-        Write-Line 'INFO' "The copy of $($Plan.Row.name) to $(Get-MoveSideText -Plan $Plan -Side 'to') starts now. Leave this window open until it has ended."
-        Copy-MoveFiles -List $list -Cfg $Cfg
-        $null = Import-MoveCopy -Plan $Plan -List $list
+        $seconds = Invoke-MoveCopySteps -Plan $Plan -Cfg $Cfg -List $list -Run $run
+        $run.Ended = $true
+        Close-MoveCopyMark -Record $Plan.Record -Mark $mark -Result 'moved'
+        return $seconds
     }
-    catch { throw "$((Get-MoveErrorLine $_).TrimEnd('.')). $(Undo-MoveCopy -Plan $Plan -Stop $stop -List $list)" }
-    Complete-MoveCopy -Plan $Plan -Cfg $Cfg -Stop $stop -List $list
-    return [int]$watch.Elapsed.TotalSeconds
+    catch {
+        $run.Ended = $true
+        Close-MoveCopyMark -Record $Plan.Record -Mark $mark -Result "ended with an error: $(Get-MoveErrorLine $_)"
+        throw
+    }
+    finally { if (-not $run.Ended) { Write-MoveCopyBroken -Plan $Plan -Mark $mark -Stage $run.Stage } }
 }

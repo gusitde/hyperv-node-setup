@@ -213,6 +213,7 @@ function Invoke-MoveGo {
     if (-not $vm) { throw "$($Ctx.Name) is not on $(Get-MoveSideText -Plan $Ctx.Plan -Side 'from') any more. Nothing was moved." }
     $Ctx.StateBefore = "$($vm.State)"
     $Ctx.Plan.Vm = $vm
+    $Ctx.Plan.Record = $Ctx.Run.Record
     $Ctx.Started = $true
     try { $Ctx.Seconds = Invoke-VMMove -Plan $Ctx.Plan -Cfg $Ctx.Run.Cfg }
     catch {

@@ -1,0 +1,130 @@
+# A move by copy that is broken off (Move/CopyMark.ps1, Move/CopyRun.ps1, Phases/MoveBroken.ps1, Phases/MoveBrokenFix.ps1,
+# Start/PhaseState.ps1): its mark is in the record before the VM is shut down and is closed at its end; a copy that is broken off
+# says where the VM and the files are, and the next start names it from what the servers show and offers the two repairs. The
+# record and the files of the copy are real files in the test drive; a "node" is a folder there. Fictional names only. ASCII only.
+
+BeforeAll {
+    . (Join-Path $PSScriptRoot 'Helpers/Load.ps1')
+    $script:Id = '7a6b5c4d-3e2f-4a1b-9c8d-7e6f5a4b3c2d'
+    $script:Folder = 'C:\ClusterStorage\Volume1\APP-COPY02'
+    $script:List = @(@{ Kind = 'configuration'; Leaf = '7A6B.vmcx' }, @{ Kind = 'disk'; Leaf = 'APP-COPY02.vhdx' })
+    function script:New-CopyPlan {
+        $row = [pscustomobject]@{ name = 'APP-COPY02'; id = $script:Id; startAction = 'StartIfRunning'; files = @(); cards = @() }
+        $plan = New-MovePlan -Row $row -Vm ([pscustomobject]@{ State = 'Running' }) -From '' -FromLabel '' -To 'azl-n1.corp.example' `
+            -ToLabel 'AZL-N1' -Folder $script:Folder
+        $plan.Method = 'copy'; $plan.Record = Read-MoveRecord
+        return $plan
+    }
+}
+AfterAll { Restore-HVEnvironment }
+
+Describe 'A move by copy that is broken off' {
+    BeforeEach {
+        Reset-HV
+        Install-HVMocks
+        Clear-HVRun
+        $script:RecordPath = Join-Path $TestDrive 'HyperV-Node.moves.json'
+        if (Test-Path -LiteralPath $script:RecordPath) { Remove-Item -LiteralPath $script:RecordPath -Force }
+        Mock Get-MoveRecordPath { $script:RecordPath }
+        Mock Get-MoveCopyReady { $script:List }
+        Mock Stop-MoveCopyVM { $global:HVMarksAtStop = @((Read-MoveRecord).Copies).Count; @{ Vm = $null; Ran = $true; Beat = '' } }
+        foreach ($name in 'Import-MoveCopy', 'Complete-MoveCopy') { Mock $name { } }
+        Mock ConvertTo-MoveCopyPath { if ($Fqdn) { Join-Path $TestDrive ('node\' + $Path.Substring(3)) } else { $Path } }
+        # The files of the copy are real files in the test drive: the file commands reach them (the world mocks every drive path).
+        $script:Drive = "$TestDrive"
+        $inDrive = { "$LiteralPath" -like "$($script:Drive)*" }
+        Mock Test-Path { $a = @{ LiteralPath = $LiteralPath }; if ($PathType) { $a.PathType = $PathType }; & $global:RealTestPath @a } -ParameterFilter $inDrive
+        Mock Remove-Item { & $global:RealRemoveItem -LiteralPath $LiteralPath -Force } -ParameterFilter $inDrive
+        function script:New-CopyFile { param([string]$Path) $null = [System.IO.Directory]::CreateDirectory((Split-Path -Path $Path -Parent))
+            [System.IO.File]::WriteAllBytes($Path, [byte[]](@(7) * 4096)) }
+    }
+
+    # S-BROKEN-1 The copy is on record before the VM is shut down, and a copy that is broken off says where everything is.
+    #   Given   a VM that runs on this server and moves by copy to a node,
+    #   When    the move runs to its end; and when a second move is broken off during the copy (no catch runs, only the finally),
+    #   Then    its mark is in the record file before the shut-down, with the VM, its id, the way, the node, the folder, the files the
+    #           copy writes there, its state and its start action; the mark is closed with "moved" at the end; the broken copy
+    #           leaves its mark open and ends with exactly two lines: where the VM is and in what state, where the files lie, and
+    #           that the next start offers both repairs,
+    #   So that a copy broken off by a closed window or Ctrl+C is never forgotten, and the person knows at once what is where,
+    #   As measured by the record file read at the shut-down and after the move, and the last two lines written.
+    It 'S-BROKEN-1: the mark is written before the shut-down, closed at the end, and a broken copy ends with its two lines' {
+        Mock Copy-MoveFiles { }
+        $null = Invoke-VMCopyMove -Plan (New-CopyPlan) -Cfg @{}
+        $global:HVMarksAtStop | Should -Be 1
+        $mark = @((Read-MoveRecord).Copies)[0]
+        $mark.vm | Should -Be 'APP-COPY02'
+        $mark.id | Should -Be $script:Id
+        $mark.way | Should -Be 'to the cluster'
+        $mark.node | Should -Be 'azl-n1.corp.example'
+        $mark.folder | Should -Be $script:Folder
+        @($mark.files) | Should -Be @('Virtual Machines\7A6B.vmcx', 'Virtual Hard Disks\APP-COPY02.vhdx')
+        "$($mark.state)|$($mark.startAction)|$($mark.result)" | Should -Be 'Running|StartIfRunning|moved'
+        $mark.ended | Should -Not -BeNullOrEmpty
+
+        Mock Copy-MoveFiles { break cut }
+        :cut foreach ($once in 1) { $null = Invoke-VMCopyMove -Plan (New-CopyPlan) -Cfg @{} }
+        @(Get-MoveCopyOpen -Record (Read-MoveRecord)).Count | Should -Be 1
+        $last = @($global:HVLines)[-2..-1]
+        $last[0] | Should -Be ('WARN The copy was broken off. APP-COPY02 is on this server, whole and off: it was shut down for its copy ' +
+            '(it was Running before).')
+        $last[1] | Should -Be ("WARN The files of the broken copy lie in $($script:Folder) on AZL-N1. The next start of the wizard names this copy and " +
+            'offers to start APP-COPY02 again on this server, and to remove these files.')
+        Get-PhaseLiveMoves | Should -Match '^broken off: the move by copy of APP-COPY02 \(.+\) did not end$'
+    }
+
+    # S-BROKEN-2 The next start names the broken copy from what the servers show now and offers the two repairs, each on its own.
+    #   Given   an open mark of a copy of a VM that ran, the VM off on this server and not on the node, and the two files of the copy
+    #           in its folder on the node,
+    #   When    the page of phase 5 reads it and the person says y to the start and types yes to the removal; then the same with a VM
+    #           of the node that has a disk in that folder; then with no node to ask; then with a node whose VMs cannot be read,
+    #   Then    one WARN line says what is where, with the size of each file; the VM is started and read back; only the two files
+    #           and the then empty folders are removed, and the mark is closed; a folder in use, or one that no node was asked
+    #           about, is not offered; a read that fails offers nothing,
+    #   So that a broken copy is repaired by the wizard, and never at the cost of a file that a VM uses,
+    #   As measured by the lines, the questions, Start-VM, the files and folders in the test drive, and the record file.
+    It 'S-BROKEN-2: the next start reads the broken copy now and offers the start and the removal, each on its own' {
+        Mock Copy-MoveFiles { break cut }
+        :cut foreach ($once in 1) { $null = Invoke-VMCopyMove -Plan (New-CopyPlan) -Cfg @{} }
+        $base = Join-Path $TestDrive 'node\ClusterStorage\Volume1\APP-COPY02'
+        $made = foreach ($f in 'Virtual Machines\7A6B.vmcx', 'Virtual Hard Disks\APP-COPY02.vhdx') { Join-Path $base $f }
+        foreach ($f in $made) { New-CopyFile -Path $f }
+        $global:HVCopyState = 'Off'
+        Mock Get-MoveVM { if ($Fqdn) { $null } else { [pscustomobject]@{ Name = 'APP-COPY02'; State = $global:HVCopyState } } }
+        Mock Start-VM { $global:HVCopyState = 'Running' }
+        Mock Get-VM { @() }
+        $run = @{ Record = Read-MoveRecord; Nodes = @(@{ Name = 'AZL-N1'; Fqdn = 'azl-n1.corp.example' }); Others = @() }
+        Set-HVAnswers @('y', 'yes')
+        Invoke-MoveBroken -Run $run
+        $read = '^WARN The move by copy of APP-COPY02 to AZL-N1, begun .+, was broken off\. Read now: it is registered on this server, Off \(it was ' +
+            'Running before the move\); no VM of its id is on AZL-N1; files of the copy in .+7A6B\.vmcx \(4 KB\), .+APP-COPY02\.vhdx \(4 KB\)\.$'
+        @(Get-HVLineMatch $read).Count | Should -Be 1
+        @(Get-HVConsoleMatch 'Start APP-COPY02 again on this server\?').Count | Should -Be 1
+        @(Get-HVConsoleMatch 'Remove the files of the broken copy of APP-COPY02 on AZL-N1\?').Count | Should -Be 1
+        Should -Invoke Start-VM -Times 1 -Exactly
+        Test-Path -LiteralPath (Join-Path $TestDrive 'node\ClusterStorage\Volume1\APP-COPY02') | Should -BeFalse
+        @(Get-MoveCopyOpen -Record (Read-MoveRecord)).Count | Should -Be 0
+
+        :cut foreach ($once in 1) { $null = Invoke-VMCopyMove -Plan (New-CopyPlan) -Cfg @{} }
+        foreach ($f in $made) { New-CopyFile -Path $f }
+        $global:HVCopyState = 'Off'
+        Mock Get-VM { @([pscustomobject]@{ Name = 'APP-OTHER01'; ConfigurationLocation = 'C:\ClusterStorage\Volume1\APP-OTHER01'; Path = '' }) }
+        Mock Get-MoveDiskFiles { @(@{ Path = "$($script:Folder)\Virtual Hard Disks\APP-COPY02.vhdx"; Parents = @() }) }
+        Clear-HVRun
+        Set-HVAnswers @('n')
+        Invoke-MoveBroken -Run @{ Record = Read-MoveRecord; Nodes = $run.Nodes; Others = @() }
+        @(Get-HVLineMatch '^WARN The files of the broken copy of APP-COPY02 are not offered for removal: the VM APP-OTHER01 has its').Count | Should -Be 1
+        @(Get-HVConsoleMatch 'Remove the files of the broken copy').Count | Should -Be 0
+        foreach ($f in $made) { Test-Path -LiteralPath $f | Should -BeTrue }
+        Clear-HVRun
+        Set-HVAnswers @('n')
+        Invoke-MoveBroken -Run @{ Record = Read-MoveRecord; Nodes = @(); Others = @() }
+        @(Get-HVLineMatch 'not offered for removal: no node of the cluster can be asked whether one of its VMs uses').Count | Should -Be 1
+
+        Mock Get-MoveVM { throw 'The node does not answer' } -ParameterFilter { $Fqdn }
+        Clear-HVRun
+        Invoke-MoveBroken -Run @{ Record = Read-MoveRecord; Nodes = $run.Nodes; Others = @() }
+        @(Get-HVLineMatch 'could not be read \(The node does not answer\)\. Nothing is offered for it until it can be read\.$').Count | Should -Be 1
+        $global:HVPrompts.Count | Should -Be 0
+    }
+}

@@ -266,6 +266,8 @@ The entry of the move in the record names each kept file with its full path (key
 
 **A move back.** A VM is never moved into a folder that holds its kept files: the check (step I.1 or O.1) stops, before the VM is shut down, with "the folder <folder> holds the old disk files that the move of <VM> on <time> kept there (<names>): they are its second copy, and a move never writes into them. Remove them first with 'Remove the old files that earlier moves kept' on the page of phase 5, then choose the move again". Nothing is moved, and the VM keeps running.
 
+**A copy that was broken off.** When the window closes, or Ctrl+C is pressed, during a copy, the next start names the copy and offers two repairs: see "A copy that was broken off".
+
 #### Flow K: remove the old files that earlier moves kept
 
 Choose **Remove the old files that earlier moves kept**. The choice is on the page only while the record names kept files. The flow lists each such move with its files and their size:

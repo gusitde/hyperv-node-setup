@@ -157,12 +157,13 @@ function ConvertTo-MoveProof {
 #   none    no file: an empty record
 #   other   another computer wrote it (Computer names it): an empty record
 #   ok      read: Proof is $null while the path is not proven, Moves the entries in the order they
-#           were written, Repair the note of a repair that changed a running VM
+#           were written, Repair the note of a repair that changed a running VM, Copies the marks of
+#           the moves by copy (Move/CopyMark.ps1)
 #   broken  it cannot be read (Why: the first line): never taken for an empty record
 # It writes no line: the phase does.
 function Read-MoveRecord {
     $path = Get-MoveRecordPath
-    $record = @{ Proof = $null; Moves = @(); Repair = $null; State = 'none'; Path = $path; Why = ''; Computer = '' }
+    $record = @{ Proof = $null; Moves = @(); Repair = $null; Copies = @(); State = 'none'; Path = $path; Why = ''; Computer = '' }
     if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { return $record }
     try { $saved = Get-Content -LiteralPath $path -Raw -Encoding UTF8 -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop }
     catch { $record.State = 'broken'; $record.Why = Get-MoveErrorLine $_; return $record }
@@ -173,6 +174,7 @@ function Read-MoveRecord {
     $record.Proof = ConvertTo-MoveProof -Proof $saved.proof
     $record.Repair = ConvertTo-MoveRepair -Value $saved.repairUnsafe
     $record.Moves = @(@($saved.moves) | ForEach-Object { ConvertTo-MoveEntry -Entry $_ } | Where-Object { $_ })
+    $record.Copies = @(@($saved.copies) | ForEach-Object { ConvertTo-MoveCopyMark -Mark $_ } | Where-Object { $_ })
     return $record
 }
 
@@ -234,8 +236,11 @@ function Write-MoveRecordFile {
     # A new list, filled here: Windows PowerShell 5.1 writes a list that came out of a function as an object with "value" and "Count".
     $moves = New-Object System.Collections.ArrayList
     foreach ($entry in @($Record.Moves | Where-Object { $_ })) { Limit-MoveEntryTexts -Entry $entry; $null = $moves.Add($entry) }
+    $copies = New-Object System.Collections.ArrayList
+    foreach ($mark in @($Record.Copies | Where-Object { $_ })) { $null = $copies.Add($mark) }
     $note = 'The moves that phase 5 of Setup-HyperVNode made, and the proof of the path. A note: the servers are read again at every run.'
-    $out = [ordered]@{ _note = $note; _computer = "$env:COMPUTERNAME"; proof = $Record.Proof; repairUnsafe = $Record.Repair; moves = $moves.ToArray() }
+    $out = [ordered]@{ _note = $note; _computer = "$env:COMPUTERNAME"; proof = $Record.Proof; repairUnsafe = $Record.Repair; moves = $moves.ToArray()
+        copies = $copies.ToArray() }
     $temp = "$path.tmp"
     [System.IO.File]::WriteAllText($temp, (ConvertTo-Json -InputObject $out -Depth 6), (New-Object System.Text.UTF8Encoding $false))
     if ([System.IO.File]::Exists($path)) { [System.IO.File]::Replace($temp, $path, "$path.bak") }

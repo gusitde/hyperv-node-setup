@@ -63,18 +63,36 @@ function Get-NextPhase {
     return 4
 }
 
-# What the first page reads now, beyond the notes: phase 1 noted done while the test VM is not on
-# this server (its dry run would build it again). One read of this server's VMs, only then; when
-# Hyper-V's commands are not here or the read fails, the note stands. Returns a table by phase
-# number with the line to show instead of the note.
+# Phase 1 noted done while the test VM is not on this server (its dry run would build it again): the
+# line for it, or ''. One read of this server's VMs, only then; when Hyper-V's commands are not here
+# or the read fails, the note stands.
+function Get-PhaseLiveTest {
+    param($Cfg, [hashtable]$State)
+    $note = $State['1']
+    if (-not $note -or [int]$note.code -ne 0 -or -not "$($Cfg.VMName)") { return '' }
+    if (-not (Get-Command -Name Get-VM -ErrorAction SilentlyContinue)) { return '' }
+    try { $vms = @(Get-VM -ErrorAction Stop | Where-Object { "$($_.Name)" -eq "$($Cfg.VMName)" }) } catch { return '' }
+    if ($vms.Count -eq 0) { return "has work again: the test VM $($Cfg.VMName) is not on this server (done $($note.at))" }
+    return ''
+}
+
+# Phase 5 when the record of the moves holds a move by copy that began and did not end: the line for
+# it, or ''. The record is a file next to the script; the servers are read by the lines of the page.
+function Get-PhaseLiveMoves {
+    try { $open = @(Get-MoveCopyOpen -Record (Read-MoveRecord)) } catch { return '' }
+    if ($open.Count -eq 0) { return '' }
+    return "broken off: the move by copy of $(@($open | ForEach-Object { "$($_.vm) ($($_.at))" }) -join ', ') did not end"
+}
+
+# What the first page reads now, beyond the notes (Get-PhaseLiveTest, Get-PhaseLiveMoves). Returns a
+# table by phase number with the line to show instead of the note.
 function Get-PhaseLive {
     param($Cfg, [hashtable]$State)
     $live = @{}
-    $note = $State['1']
-    if (-not $note -or [int]$note.code -ne 0 -or -not "$($Cfg.VMName)") { return $live }
-    if (-not (Get-Command -Name Get-VM -ErrorAction SilentlyContinue)) { return $live }
-    try { $vms = @(Get-VM -ErrorAction Stop | Where-Object { "$($_.Name)" -eq "$($Cfg.VMName)" }) } catch { return $live }
-    if ($vms.Count -eq 0) { $live['1'] = "has work again: the test VM $($Cfg.VMName) is not on this server (done $($note.at))" }
+    $test = Get-PhaseLiveTest -Cfg $Cfg -State $State
+    if ($test) { $live['1'] = $test }
+    $moves = Get-PhaseLiveMoves
+    if ($moves) { $live['5'] = $moves }
     return $live
 }
 

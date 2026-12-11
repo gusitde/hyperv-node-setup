@@ -143,7 +143,8 @@ function Write-MoveVMsState {
 }
 
 # The state of phase 5, read now: the proof, the test VM, the VMs from the cluster, and what was
-# left half done (Run.Left; in a session that can ask, the entries that are settled are written).
+# left half done (Run.Left; in a session that can ask, the entries that are settled are written), and
+# every move by copy that was broken off, with its repairs (Invoke-MoveBroken).
 function Read-MoveState {
     param($Run)
     Write-Section 'STATE'
@@ -151,6 +152,7 @@ function Read-MoveState {
     Write-MoveVMsState -Run $Run
     $Run.Left = @(Get-MoveLeftRows -Run $Run)
     Write-MoveLeft -Run $Run -Rows $Run.Left
+    Invoke-MoveBroken -Run $Run
 }
 
 # The WARN line of an open entry whose VM, or whose role, cannot be read on its node: what could not

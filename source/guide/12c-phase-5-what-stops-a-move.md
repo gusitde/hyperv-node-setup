@@ -130,6 +130,7 @@ Every write into the record happens in the order that keeps the truth: before th
 | A failure at O.3 (or O.3 not run, or not offered for a reason other than an older Windows, or its role cannot be read) | The VM is on the node, perhaps without the cluster's care. | The WARN line and the end table say so. The entry stays open: the next start offers "Finish what was left" for it. |
 | A no at O.3, or O.3 not offered or not reached because this server's Windows is older than the cluster's | The VM runs on the node without the cluster's care. | The WARN line and the end table say so. The entry is closed, and nothing is offered for it: make its role by hand (see the chapter on undo), or from a node as the WARN line says. |
 | The window closed in a move | Hyper-V may finish or stop the move. | The next start finds the VM by its id and says where it is. |
+| The window closed, or Ctrl+C, in a move by copy | The VM is on its source, off when its copy had begun (or, late in the copy, registered at the destination too). A part of its files lies in the folder of the copy. | The mark of the copy stays open: the first page and phase 5 name it from a new read, and phase 5 offers to start the VM again and to remove the files of the copy (see "A copy that was broken off" below). |
 
 **Left half done.** At every start of phase 5, in every session, the wizard reads the record and looks for the VMs of the open entries by their id, on this server and on the usable nodes. An entry is open when it is the latest entry of its VM and it says: to this server with "removing role" or "role removed", or to the cluster with "moving" or "moved". The test VM's trip is not counted here: "Prove the path" handles it. For each open entry one line is printed:
 
@@ -146,6 +147,39 @@ Every write into the record happens in the order that keeps the truth: before th
 Only a VM on a node without the cluster's care (but not in the case of the older Windows, above) and a VM that Hyper-V reports something for lock the page. A lock that nothing could lift would close phase 5 for good, so the other cases only print their WARN line, at every start. While an entry stays open, flows I and O do not offer its VM for marking: the list shows it under CANNOT MOVE AS THEY ARE with the reason "an earlier run left it half done ('<result>'): its WARN line on the page says what to do".
 
 A session that cannot ask writes nothing to the record.
+
+### A copy that was broken off
+
+Before a VM is shut down for its copy (see "A move by copy: keep the old disk files at the source"), the move writes a mark into the record of the moves (key `copies`) and reads it back: when the copy began, the VM and its id, the two servers, the folder at the destination, the files that the copy writes there, and the state and automatic start action of the VM before the move. When the record cannot be saved, nothing is moved: the step fails with "the record could not be saved in <file>: nothing is changed". The mark is closed when the move ends, however it ends ("moved", or "ended with an error: <why>"). Before the copy, one INFO line says what a closed window would leave:
+
+```
+INFO  If this window closes during the copy, <VM> stays on <source>, whole and shut down. The next start of the wizard names the broken copy and offers to start it there again and to remove the files copied until then (they lie in <folder>).
+```
+
+When the copy is broken off with Ctrl+C, the run ends with two lines, and nothing else:
+
+```
+WARN  The copy was broken off. <VM> is on <source>, whole and off: it was shut down for its copy (it was Running before).
+WARN  The files of the broken copy lie in <folder> on <destination>. The next start of the wizard names this copy and offers to start <VM> again on <source>, and to remove these files.
+```
+
+The first line follows how far the copy got: the VM was still being shut down ("nothing was copied yet"), its files were being copied, Hyper-V was taking in the copy at the destination ("it may be registered on <destination> as well"), or had taken it in ("it may still be registered on <source> too"). The offer to start the VM again is named only for a VM that was running before. When the window itself is closed, Windows may end the wizard before these lines are written; the mark stays open all the same.
+
+**At the next start.** The first page reads the record each time it is shown. From the first start after the break, its line for phase 5 reads "broken off: the move by copy of <VM> (<time>) did not end", and above the list one WARN line for each broken copy says what the servers show now:
+
+```
+WARN  The move by copy of <VM> to <destination>, begun <time>, was broken off. Read now: it is registered on <source>, Off (it was Running before the move); no VM of its id is on <destination>; files of the copy in <folder>: <folder>\Virtual Hard Disks\<file> (<size>), ...
+INFO  Phase 5 offers the repairs of a broken copy.
+```
+
+When the VMs of a side, or the files in the folder, cannot be read, the line says what could not be read and ends "Nothing is offered for it until it can be read."
+
+**The two repairs.** Phase 5 shows the same lines under STATE, and then asks for each broken copy, each question on its own:
+
+- "Start <VM> again on <source>?" [y/N], only when the VM is registered on its source and not at the destination (it is whole: the copy never took it off its source), is off, and was running before the move. The Why names the command. A yes starts it and reads it back: "checked: <VM> runs again on <source>".
+- "Remove the files of the broken copy of <VM> on <destination>?", answered with the typed word yes. It removes only the files that the mark names and that are there now, then the folders `Virtual Machines`, `Virtual Hard Disks` and the folder of the copy, each only when it is empty then, and looks again: "checked: no file of the broken copy of <VM> is left in <folder>". It is not offered while a VM of the destination has its configuration or a disk in that folder (for the cluster: a VM of any node), or while those VMs cannot be read; a WARN line says why.
+
+Nothing is offered for a VM that is registered on both sides ("Two copies of one VM must never run") or on neither side (the files of the copy may be its only copy). A VM of that id at the destination alone ended its move after all: the mark is closed with that note, and its files are its own. The mark is closed when nothing is left to repair; after a no, it stays open and the next start names it again. A session that cannot ask only shows the lines. A move by copy from a node to this server (flow I) works the same way, with the node as the source.
 
 ### What to check by hand after a move
 

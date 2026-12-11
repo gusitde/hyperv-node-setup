@@ -11,6 +11,7 @@ function global:Get-VMMigrationNetwork { [CmdletBinding()] param($ComputerName) 
 function global:Add-VMMigrationNetwork { [CmdletBinding()] param([string]$Subnet) }
 function global:Get-VMHostSupportedVersion { [CmdletBinding()] param($ComputerName) }
 function global:Remove-VM { [CmdletBinding()] param($Name, $VM, [switch]$Force) }
+function global:Start-VM { [CmdletBinding()] param($Name, $VM, $ComputerName) }
 function global:Get-VMSwitch { [CmdletBinding()] param($Name, $ComputerName) }
 function global:New-VMSwitch {
     [CmdletBinding()]
