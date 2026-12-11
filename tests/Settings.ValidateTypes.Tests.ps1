@@ -130,8 +130,9 @@ Describe 'Settings: the cluster, target and text types' {
         $t = Test-SettingValue -Spec $spec -Value @(1..41 | ForEach-Object { "Log$_" })
         $t.Ok | Should -BeFalse
         $t.Reason | Should -Match '^EventLogs: at most 40 names$'
-        @($script:Defaults.EventLogs).Count | Should -Be 16
-        $script:Defaults.EventLogs | Should -Contain 'Microsoft-Windows-CodeIntegrity/Operational'
+        @($script:Defaults.EventLogs) | Should -Be @('*')
+        $skip = @('Security', 'Microsoft-Windows-PowerShell/Operational', 'Windows PowerShell', 'PowerShellCore/Operational')
+        @($script:Defaults.EventLogsSkip) | Should -Be $skip
         $script:Defaults.EventMaxPerRead | Should -Be 2000
     }
 }

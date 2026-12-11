@@ -32,7 +32,7 @@ function Write-DetailSettings {
         }
         $free = Read-DetailFact -Read { Get-DetailFreeSpace -Drive "$($Cfg.DriveLetter):" }
         Write-DetailLog -Kind 'FACT' -Text "free space of the data drive: $free"
-        Initialize-DetailEvents -Names @($Cfg.EventLogs) -Max ([int]$Cfg.EventMaxPerRead)
+        Initialize-DetailEvents -Names @($Cfg.EventLogs) -Skip @($Cfg.EventLogsSkip) -Max ([int]$Cfg.EventMaxPerRead)
     }
     catch { Stop-DetailLog -Why (Get-DetailWhy $_) }
 }

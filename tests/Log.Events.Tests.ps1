@@ -65,8 +65,53 @@ Describe 'The detail log: the Windows events of a failed step and of the run' {
         $facts = @(Get-HVDetailKind -Path $path -Kind 'FACT')
         @($facts | Where-Object { $_ -match 'Fabrikam-Not-There/Operational' }).Count | Should -Be 1
         $facts | Should -Contain ('Windows event logs read: 2 of 3, at most 50 events of a log in one read; left out (not on this server, or switched off): ' +
-            'Fabrikam-Not-There/Operational')
+            'Fabrikam-Not-There/Operational. Only the events of this server are read: those of a node only after a step that failed on it.')
         @($facts | Where-Object { $_ -match '^the Windows events of the run: 4 written to ' }).Count | Should -Be 1
         @(Get-HVDetailKind -Path $path -Kind 'END') | Should -Match '^exit code 3 \(0x00000003\), total time '
+    }
+
+    # S-LOG-10 EventLogs * reads every enabled log that holds events of the run, less the logs of EventLogsSkip.
+    #   Given   EventLogs * with the default of EventLogsSkip, and a server with a log written during the run, one written before
+    #           it, one that is empty, one that is switched off, and two of the skip list that were written during the run,
+    #   When    the run looks up its logs, and its events are written at the end; then again with EventLogs naming * and Security,
+    #   Then    one FACT line says that every enabled log with events of the run is read, the most events of one read, the logs
+    #           never read unless named, and that only this server's events are read; only the log written during the run is
+    #           read, and the FACT line of the events file names it and the two logs that EventLogsSkip left out; a log of the
+    #           skip list that EventLogs names is read,
+    #   So that the events of every program are in the zip without a list to keep, and the logs that may hold what an account
+    #           typed are read only when someone names them,
+    #   As measured by the FACT lines and the logs that Get-WinEvent was asked for.
+    It 'S-LOG-10: EventLogs * reads every enabled log with events of the run, less EventLogsSkip, and says which' {
+        $path = Open-HVDetailLog
+        $start = $script:DetailLog.StartLocal
+        $global:HVLogs = @(
+            [pscustomobject]@{ LogName = 'System'; IsEnabled = $true; RecordCount = 9; LastWriteTime = $start.AddMinutes(1) }
+            [pscustomobject]@{ LogName = 'Application'; IsEnabled = $true; RecordCount = 9; LastWriteTime = $start.AddMinutes(-5) }
+            [pscustomobject]@{ LogName = 'Fabrikam-Empty/Operational'; IsEnabled = $true; RecordCount = 0; LastWriteTime = $start.AddMinutes(1) }
+            [pscustomobject]@{ LogName = 'Fabrikam-Off/Debug'; IsEnabled = $false; RecordCount = 3; LastWriteTime = $start.AddMinutes(1) }
+            [pscustomobject]@{ LogName = 'Security'; IsEnabled = $true; RecordCount = 9; LastWriteTime = $start.AddMinutes(1) }
+            [pscustomobject]@{ LogName = 'Microsoft-Windows-PowerShell/Operational'; IsEnabled = $true; RecordCount = 9; LastWriteTime = $start.AddMinutes(1) })
+        Mock Get-WinEvent { @($global:HVLogs | Where-Object { $ListLog -contains '*' -or $ListLog -contains $_.LogName }) } -ParameterFilter { $ListLog }
+        Mock Get-WinEvent { @(New-HVEvent) } -ParameterFilter { $FilterHashtable }
+        $skip = @($script:Defaults.EventLogsSkip)
+        Initialize-DetailEvents -Names @('*') -Skip $skip -Max 2000
+        Save-DetailEvents
+        $said = 'Windows event logs read: every enabled log that holds events of the run (EventLogs *), at most 2000 events of a log in one read; ' +
+            'never read unless named (EventLogsSkip): Security, Microsoft-Windows-PowerShell/Operational, Windows PowerShell, ' +
+            'PowerShellCore/Operational. Only the events of this server are read: those of a node only after a step that failed on it.'
+        @(Get-HVDetailKind -Path $path -Kind 'FACT') | Should -Contain $said
+        Should -Invoke Get-WinEvent -Times 1 -Exactly -ParameterFilter { $FilterHashtable }
+        Should -Invoke Get-WinEvent -Times 1 -Exactly -ParameterFilter { $FilterHashtable -and $FilterHashtable[0].LogName -eq 'System' }
+        $text = [System.IO.File]::ReadAllText($path)
+        $text | Should -Match 'the Windows events of the run: 1 written to .+\r\n    read: System(: 1 event)?\r\n'
+        $text | Should -Match '    left out by EventLogsSkip, with events of the run: Security, Microsoft-Windows-PowerShell/Operational\r\n'
+
+        Initialize-DetailEvents -Names @('*', 'Security') -Skip $skip -Max 2000
+        Save-DetailEvents
+        Should -Invoke Get-WinEvent -Times 1 -Exactly -ParameterFilter { $FilterHashtable -and $FilterHashtable[0].LogName -eq 'Security' }
+        @(Get-HVDetailKind -Path $path -Kind 'FACT') | Should -Contain ('Windows event logs read: every enabled log that holds events of the run ' +
+            '(EventLogs *), and Security, at most 2000 events of a log in one read; never read unless named (EventLogsSkip): ' +
+            'Microsoft-Windows-PowerShell/Operational, Windows PowerShell, PowerShellCore/Operational. Only the events of this server are read: ' +
+            'those of a node only after a step that failed on it.')
     }
 }

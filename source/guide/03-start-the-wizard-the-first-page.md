@@ -41,7 +41,7 @@ Type the number and press Enter. Enter alone takes the number in [brackets]: tha
 | 5 Phase 5 - Move VMs | Moves VMs between the cluster and this node. It has its own page and flows. See the chapter on phase 5. |
 | 6 Check the test VM | Prints the readiness list READY TO MOVE? of the test VM and of this host. It only reads. See the chapter on the test VM. |
 | 7 Prepare the test VM | Takes the ISO out of the test VM and sets its boot order. See the chapter on the test VM. |
-| 8 Settings | Shows every setting, where its value comes from, and offers to have the questions asked again. A list longer than the column, such as `EventLogs`, shows at most its first three names and its count, for example `System, Application, ... (16 in all)`; a line under the table says where the whole list is (the detail log of the run). |
+| 8 Settings | Shows every setting, where its value comes from, and offers to have the questions asked again. A list longer than the column, such as `EventLogsSkip`, shows at most its first three names and its count, for example `Security, ... (4 in all)`; a line under the table says where the whole list is (the detail log of the run). |
 | 9 Exit | Ends the wizard. |
 | 12 Fix issues | Helpers for what the report found on the VMs of the cluster: processor compatibility, an attached ISO, checkpoints. Each is explained, says its risk, and is asked. It is chosen by typing 12. See the chapter on entry 12. |
 | R Day 0: validate | Validates this server and the account you are signed in with, before anything is set up. It only reads. It is chosen by its letter. |

@@ -120,7 +120,7 @@ Describe 'Settings page: Show-Settings' {
         @($script:Cfg.Given) | Should -Be $given
     }
     # S-SET-1 A long list never widens the settings page.
-    #   Given   the 16 event logs of the default and 8 ports from the settings file (any list, not only EventLogs),
+    #   Given   the 4 event logs of the default of EventLogsSkip and 8 ports from the settings file (any list),
     #   When    the settings page is shown,
     #   Then    each list longer than the column shows its first names (up to three, as many as fit) and "... (N in all)",
     #           the other rows stay whole, and one INFO line per cut list says where the whole list is (no detail log is
@@ -133,7 +133,8 @@ Describe 'Settings page: Show-Settings' {
         $script:Cfg.Given = @($script:Cfg.Given) + 'NetAdapterName'
         $script:Cfg.ConfigFile = 'C:\x\my.json'
         $rows = @(Get-SettingRows -Cfg $script:Cfg)
-        ($rows | Where-Object { $_.Setting -eq 'EventLogs' }).Value | Should -Be 'System, Application, ... (16 in all)'
+        ($rows | Where-Object { $_.Setting -eq 'EventLogsSkip' }).Value | Should -Be 'Security, ... (4 in all)'
+        ($rows | Where-Object { $_.Setting -eq 'EventLogs' }).Value | Should -Be '*'
         ($rows | Where-Object { $_.Setting -eq 'NetAdapterName' }).Value | Should -Be 'NIC-Fab-01, NIC-Fab-02, NIC-Fab-03, ... (8 in all)'
         Show-Settings -Cfg $script:Cfg | Should -Be 0
         (Get-HVConsoleMatch 'SwitchName +Saved +saved answer').Count | Should -Be 1
@@ -142,7 +143,7 @@ Describe 'Settings page: Show-Settings' {
         ($table -split "`r?`n" | Measure-Object -Property Length -Maximum).Maximum | Should -BeLessOrEqual 120
         $cut = '^INFO {0}: the page shows the first names and the count\. The whole list is in {1}\.$'
         (Get-HVLineMatch ($cut -f 'NetAdapterName', 'the settings file C:\\x\\my\.json')).Count | Should -Be 1
-        (Get-HVLineMatch ($cut -f 'EventLogs', 'GUIDE\.html, chapter "The settings as a JSON file", which names the defaults')).Count | Should -Be 1
+        (Get-HVLineMatch ($cut -f 'EventLogsSkip', 'GUIDE\.html, chapter "The settings as a JSON file", which names the defaults')).Count | Should -Be 1
         (Get-HVLineMatch '^INFO \w+: the page shows').Count | Should -Be 2
     }
 }
