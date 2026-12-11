@@ -165,6 +165,25 @@ function Set-NodeVMSettings {
     if ([int]$Cfg.VMVlanId -gt 0) { $null = Set-VMNetworkAdapterVlan -VMName $Cfg.VMName -Access -VlanId ([int]$Cfg.VMVlanId) }
 }
 
+# The dry-run line of step 1.7. DONE when the ISO is in its place already: given there (it is used as
+# it is), or a file of its name is there with the same size as the ISO (only the sizes are compared
+# here, which is quick; the step compares the content before it keeps the file). Else TODO.
+function Write-IsoPlanLine {
+    param($Cfg)
+    $source = "$($Cfg.IsoPath)"
+    $target = Join-Path $Cfg.IsoDir ([System.IO.Path]::GetFileName($source))
+    if ($source -ieq $target) { Write-Line 'DONE' "1.7 ISO: $target is in its place already, and it is used as it is"; return }
+    $size = $null
+    try {
+        $there = (Test-Path -LiteralPath $target -PathType Leaf)
+        if ($there -and (Get-Item -LiteralPath $target).Length -eq (Get-Item -LiteralPath $source).Length) { $size = (Get-Item -LiteralPath $source).Length }
+    }
+    catch { $size = $null }
+    if ($null -eq $size) { Write-Line 'TODO' "1.7 ISO: copy $source to $($Cfg.IsoDir)"; return }
+    Write-Line 'DONE' ("1.7 ISO: $target is there already, with the same size as $source ($(Format-Size $size); only the sizes are compared " +
+        'here, the step compares the content before it keeps the file)')
+}
+
 # Steps 1.7 and 1.8 in the dry run: the ISO and the VM's size, checked before anything is built.
 # Returns @{ Missing; Blocked }.
 function Test-VMInputs {
@@ -174,7 +193,7 @@ function Test-VMInputs {
     else {
         $why = Test-IsoFile $Cfg.IsoPath
         if ($why) { $blocked += "IsoPath '$($Cfg.IsoPath)': $why"; Write-Line 'FAIL' "1.7 ISO: $($Cfg.IsoPath): $why" }
-        else { Write-Line 'TODO' "1.7 ISO: copy $($Cfg.IsoPath) to $($Cfg.IsoDir)" }
+        else { Write-IsoPlanLine -Cfg $Cfg }
     }
     $cs = Get-CimInstance -ClassName Win32_ComputerSystem
     if ($cs.NumberOfLogicalProcessors -and $Cfg.CpuCount -gt [int]$cs.NumberOfLogicalProcessors) {

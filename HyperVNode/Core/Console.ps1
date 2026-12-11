@@ -53,7 +53,8 @@ function Write-Section {
 # One line with its status word. The detail log (Log/DetailLog.ps1) gets the same line.
 function Write-Line {
     param([string]$Status, [string]$Text)
-    $colors = @{ OK = 'Green'; PASS = 'Green'; TODO = 'Cyan'; ASK = 'Yellow'; WARN = 'Yellow'; FAIL = 'Red'; SKIP = 'DarkGray'; INFO = 'Gray' }
+    $colors = @{ OK = 'Green'; PASS = 'Green'; DONE = 'Green'; TODO = 'Cyan'; ASK = 'Yellow'; WARN = 'Yellow'; FAIL = 'Red'; STOP = 'Red'; SKIP = 'DarkGray'
+        INFO = 'Gray' }
     $color = 'Gray'
     if ($colors.ContainsKey($Status)) { $color = $colors[$Status] }
     Write-Host ('  {0,-5} {1}' -f $Status, (ConvertTo-ShownText $Text)) -ForegroundColor $color
