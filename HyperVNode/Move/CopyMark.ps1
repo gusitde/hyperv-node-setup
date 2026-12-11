@@ -68,12 +68,26 @@ function Get-MoveCopyOpen {
     return @(@($Record.Copies) | Where-Object { $_ -and -not "$($_.ended)" })
 }
 
+# The marks the record keeps: every open one (a broken copy is named until it is repaired), and the
+# last 400 closed ones, as many as the entries of the moves (Add-MoveEntry). The order stays.
+function Limit-MoveCopyMarks {
+    param([object[]]$Marks)
+    $all = @($Marks | Where-Object { $_ })
+    $drop = @($all | Where-Object { "$($_.ended)" }).Count - 400
+    $kept = @()
+    foreach ($m in $all) {
+        if ($drop -gt 0 -and "$($m.ended)") { $drop--; continue }
+        $kept += $m
+    }
+    return $kept
+}
+
 # Writes a new mark into the record and reads it back, before the VM is shut down. Throws "the
 # record could not be saved in <file>: nothing is changed" when it is not there afterwards; the
 # mark is then taken out of the record in memory again.
 function Save-MoveCopyMark {
     param($Record, $Mark)
-    $Record.Copies = @($Record.Copies | Where-Object { $_ }) + @($Mark)
+    $Record.Copies = @(Limit-MoveCopyMarks -Marks (@($Record.Copies) + @($Mark)))
     $why = ''
     try { Write-MoveRecordFile -Record $Record } catch { $why = " ($(Get-MoveErrorLine $_))" }
     if (-not $why) {

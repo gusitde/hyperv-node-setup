@@ -188,4 +188,33 @@ Describe 'A move by copy that is broken off' {
         @(Get-HVLineMatch '^INFO APP-IN01 is not offered a start on AZL-N1 while its cluster role cannot be read').Count | Should -Be 1
         $global:HVPrompts.Count | Should -Be 0
     }
+
+    # S-BROKEN-4 The record keeps every open mark and the last 400 closed ones.
+    #   Given   a record with 2 open marks among 405 closed ones, the oldest closed first,
+    #   When    a new mark is saved before a copy,
+    #   Then    the record file holds the 2 open marks, the last 400 closed ones and the new mark, in their order: the 5 oldest
+    #           closed ones are gone, and an open mark older than all of them is kept,
+    #   So that the record does not grow without end and never forgets a copy that was broken off,
+    #   As measured by the marks in the record file.
+    It 'S-BROKEN-4: the record keeps every open mark and the last 400 closed ones' {
+        $marks = for ($i = 1; $i -le 407; $i++) {
+            $ended = '2026-12-01 10:00'; if ($i -in 1, 200) { $ended = '' }
+            [ordered]@{ at = '2026-12-01 09:00'; vm = "APP-K$i"; id = ('00000000-0000-4000-8000-{0:d12}' -f $i); way = 'to the cluster'
+                node = 'azl-n1.corp.example'; nodeLabel = 'AZL-N1'; folder = 'C:\ClusterStorage\Volume1\K'; files = @(); state = 'Off'
+                startAction = 'Nothing'; ended = $ended; result = '' }
+        }
+        $record = Read-MoveRecord; $record.Copies = @($marks); Write-MoveRecordFile -Record $record
+        $record = Read-MoveRecord
+        $new = [ordered]@{ at = '2026-12-02 09:00'; vm = 'APP-NEW'; id = '00000000-0000-4000-8000-999999999999'; way = 'to the cluster'
+            node = 'azl-n1.corp.example'; nodeLabel = 'AZL-N1'; folder = 'C:\ClusterStorage\Volume1\N'; files = @(); state = 'Off'
+            startAction = 'Nothing'; ended = ''; result = '' }
+        Save-MoveCopyMark -Record $record -Mark $new
+        $names = @((Read-MoveRecord).Copies | ForEach-Object { "$($_.vm)" })
+        $names.Count | Should -Be 403
+        $names[0] | Should -Be 'APP-K1'
+        $names[1] | Should -Be 'APP-K7'
+        $names[-1] | Should -Be 'APP-NEW'
+        @($names | Where-Object { $_ -in 'APP-K2', 'APP-K3', 'APP-K4', 'APP-K5', 'APP-K6' }).Count | Should -Be 0
+        @(Get-MoveCopyOpen -Record (Read-MoveRecord) | ForEach-Object { "$($_.vm)" }) | Should -Be @('APP-K1', 'APP-K200', 'APP-NEW')
+    }
 }
