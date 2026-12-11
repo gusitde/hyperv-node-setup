@@ -132,7 +132,7 @@ function Get-MovePlanWarnings {
     if ($lost -gt 0) { $found += "$($Plan.Row.name) loses Azure verification for VMs on $(Get-MoveSideText -Plan $Plan -Side 'to')" }
     if ($Target -and $Target.Thin -and $null -ne $Target.AlertRoomGB -and $null -ne $Plan.Row.usedGB) {
         $need = [math]::Round([double]$Plan.Row.usedGB * 1.05 + 10, 1)
-        if ($need -gt [double]$Target.AlertRoomGB) { $found += Get-MovePoolWarnText -Target $Target -NeedGB $need }
+        if ($need -gt [double]$Target.AlertRoomGB) { $found += Get-MovePoolWarnText -Target $Target -NeedGB $need -Row $Plan.Row }
     }
     return $found
 }
@@ -144,22 +144,33 @@ function Get-MovePoolCopies {
     return "$(Format-Number ([double]$Target.Ratio) 0) copies"
 }
 
+# What a move adds to a pool, in plain words: what the disks of the VM ($Row) hold now, and up to what
+# they can grow (their full size; dynamic disks grow later, in the pool).
+function Get-MovePoolAddText {
+    param($Row)
+    $grow = 'how far they can grow could not be read'
+    if ($null -ne $Row.diskGB) { $grow = "they can grow up to $(Format-Number ([double]$Row.diskGB) 1) GB" }
+    return "$(Format-Number ([double]$Row.usedGB) 1) GB of disks now, and $grow"
+}
+
 # The WARN of a move that takes a thin pool past its lowest alert line, in plain words: the size of
-# the pool, what is used of it now, where the line is, what the move adds, and whether the move itself
+# the pool, what is used of it now, where the line is, what the move adds now and up to what its disks
+# can grow (Get-MovePoolAddText), what the check counts for it ($NeedGB), and whether the move itself
 # has room on the volume (it may have room and still pass the line). A pool that is past the line
 # already before the move is said so: the move does not take it there.
 function Get-MovePoolWarnText {
-    param($Target, [double]$NeedGB)
+    param($Target, [double]$NeedGB, $Row)
     $size = [double]$Target.PoolSizeGB; $used = [double]$Target.PoolUsedGB
     $pct = 0
     if ($size -gt 0) { $pct = $used / $size * 100 }
+    $adds = Get-MovePoolAddText -Row $Row
     $text = ('the storage pool passes its alert line with this move: the pool holds {0} GB, {1} GB of it are used now ({2}%), the alert line ' +
-        'is at {3}% ({4} GB); the move adds {5} GB of disks, and the pool keeps {6} of each') -f (Format-Number $size 1), (Format-Number $used 1),
-    (Format-Number $pct 1), $Target.AlertPct, (Format-Number ($size * [double]$Target.AlertPct / 100) 1), (Format-Number $NeedGB 1),
-    (Get-MovePoolCopies $Target)
+        'is at {3}% ({4} GB); the move adds {5} (the check counts {6} GB for it, with its margin), and the pool keeps {7} of each') -f
+    (Format-Number $size 1), (Format-Number $used 1), (Format-Number $pct 1), $Target.AlertPct, (Format-Number ($size * [double]$Target.AlertPct / 100) 1),
+    $adds, (Format-Number $NeedGB 1), (Get-MovePoolCopies $Target)
     if ($size -gt 0 -and $pct -ge [double]$Target.AlertPct) {
-        $text = 'the storage pool is past its alert line already ({0}% used, the line is at {1}%); this move adds {2} GB' -f (Format-Number $pct 1),
-        $Target.AlertPct, (Format-Number $NeedGB 1)
+        $text = 'the storage pool is past its alert line already ({0}% used, the line is at {1}%); this move adds {2}' -f (Format-Number $pct 1),
+        $Target.AlertPct, $adds
     }
     $free = "$(Format-Number ([double]$Target.FreeGB) 1) GB are free for it"
     if ($null -ne $Target.FreeGB -and $NeedGB -le [double]$Target.FreeGB) { return "$text. The move itself has room: $free." }
