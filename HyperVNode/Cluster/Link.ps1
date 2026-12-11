@@ -8,7 +8,7 @@
 function Get-NodeFacts {
     param([string]$Fqdn, $Open = $null)
     $f = @{ Known = $false; Reachable = $true; Error = ''; Os = ''; Build = ''; MigEnabled = $false; Auth = ''; AnyNet = $false; Nets = @()
-        Versions = @(); Switches = @(); Sku = '' }
+        Versions = @(); Switches = @(); SwitchTypes = @{}; Sku = '' }
     if ($null -eq $Open) { $Open = Test-TcpPort -ComputerName $Fqdn -Port 5985 }
     if (-not $Open) {
         $f.Reachable = $false
@@ -26,7 +26,9 @@ function Get-NodeFacts {
         $f.AnyNet = [bool]$h.UseAnyNetworkForMigration
         $f.Nets = @(Get-VMMigrationNetwork -ComputerName $Fqdn -ErrorAction SilentlyContinue | ForEach-Object { "$($_.Subnet)" })
         $f.Versions = @(Get-VMHostSupportedVersion -ComputerName $Fqdn -ErrorAction SilentlyContinue | ForEach-Object { "$($_.Version)" })
-        $f.Switches = @(Get-VMSwitch -ComputerName $Fqdn -ErrorAction SilentlyContinue | ForEach-Object { "$($_.Name)" })
+        $sw = @(Get-VMSwitch -ComputerName $Fqdn -ErrorAction SilentlyContinue)
+        $f.Switches = @($sw | ForEach-Object { "$($_.Name)" })
+        foreach ($one in $sw) { $f.SwitchTypes["$($one.Name)"] = "$($one.SwitchType)" }
         $f.Known = $true
     }
     catch { $f.Error = ("$($_.Exception.Message)" -split "`r?`n")[0] }

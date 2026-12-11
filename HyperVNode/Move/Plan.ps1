@@ -8,10 +8,10 @@
 # here, else the full name of its node; $To is the full name of the destination.
 #   Row, Vm          the row of the VM and the VM as Hyper-V returned it
 #   Folder, Volume   the folder at the destination, and the volume it lies on (a move onto the cluster)
-#   Switches         switch name at the source -> the switch chosen for it at the destination
+#   Switches         switch name at the source -> the switch chosen for it at the destination ('' = not connected)
 #   Have, Wishes     the switches the destination has, and MAC address -> the switch a card was on there before
 #   Connect          the cards of Hyper-V's report that get another switch (Test-MovePlan fills it)
-#   Disconnect       the cards of the report that are disconnected (a switch of Azure Local itself)
+#   Disconnect       the cards of the report that are disconnected (a switch of Azure Local itself, or left so)
 #   Refused          what stops the move, as sentences; Deferred: Hyper-V's answers that only mean
 #                    "clustered" and are checked again once the role is gone; Compared: Hyper-V answered
 #   SourceChanged    the repair of the report changed the running VM (Invoke-VMMove)
@@ -44,8 +44,9 @@ function Get-MoveReportText {
 }
 
 # Sorts one entry 33012 ("Could not find Ethernet switch") into the plan: its Source is a card in
-# Hyper-V's report. A card on a switch of Azure Local itself goes to Disconnect; another goes to
-# Connect with the switch it gets there; a card without one is a refusal.
+# Hyper-V's report. A card on a switch of Azure Local itself goes to Disconnect, and so does one that
+# is to be left not connected there; another goes to Connect with the switch it gets there; a card
+# without one is a refusal.
 function Add-MovePlanCard {
     param($Plan, $Entry, [int]$Index)
     $card = @{ Name = "$($Entry.Source.Name)"; Switch = "$($Entry.Source.SwitchName)"; Mac = (ConvertTo-MoveMac "$($Entry.Source.MacAddress)") }
@@ -54,6 +55,7 @@ function Add-MovePlanCard {
     $have = @($Plan.Have | Where-Object { $_ -and $_ -ne $card.Switch })
     $to = Get-MoveCardSwitch -Card $card -Have $have -Wishes $Plan.Wishes -Chosen $Plan.Switches
     if ($to) { $item.To = "$to"; $Plan.Connect = @($Plan.Connect) + @($item); return }
+    if ($null -ne $to -and $card.Switch) { $Plan.Disconnect = @($Plan.Disconnect) + @($item); return }
     $there = Get-MoveSideText -Plan $Plan -Side 'to'
     $Plan.Refused = @($Plan.Refused) + "the card '$($card.Name)' needs a switch on $there and none is chosen (there is no switch '$($card.Switch)' there)"
 }

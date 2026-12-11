@@ -107,6 +107,7 @@ function Close-MoveInHere {
     if ($Out.Kind -eq 'failed') { $kind = 'failed'; $text = $Out.Text; $Ctx.Entry.note = $Out.Text }
     $null = Save-MoveRecord -Record $Run.Record
     Add-MoveResult -Run $Run -Name $Ctx.Name -Result $text -On 'this server' -Seconds $Ctx.Seconds -Kind $kind
+    $Run.CardNotes = @($Run.CardNotes) + @(Get-MoveCardFates -Plan $Ctx.Plan)
 }
 
 # The cluster role of a VM that was found on a node after its flow, read now. Hyper-V's word on the

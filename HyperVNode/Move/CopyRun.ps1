@@ -99,9 +99,10 @@ function Set-MoveCopyDisks {
     }
 }
 
-# Connects every card of Hyper-V's report to the switch the plan gives it (a card that stays
-# unconnected is left so). A card is known by its name and its MAC address; a card of the report
-# that the check did not see stops the import.
+# Connects every card of Hyper-V's report to the switch the plan gives it; a card that stays
+# unconnected there is disconnected when the copied configuration still names a switch. A card is
+# known by its name and its MAC address; a card of the report that the check did not see stops the
+# import.
 function Connect-MoveCopyCards {
     param($Plan, $Report)
     foreach ($nic in @(Get-VMNetworkAdapter -VM $Report.VM -ErrorAction Stop)) {
@@ -110,6 +111,7 @@ function Connect-MoveCopyCards {
         if (-not $card) { throw "the card '$($nic.Name)' of the copied VM is not a card the check saw" }
         $to = Get-MoveCardTarget -Plan $Plan -Card $card
         if ("$to") { $null = Connect-VMNetworkAdapter -VMNetworkAdapter $nic -SwitchName "$to" -ErrorAction Stop }
+        elseif ("$($nic.SwitchName)") { $null = Disconnect-VMNetworkAdapter -VMNetworkAdapter $nic -ErrorAction Stop }
     }
 }
 

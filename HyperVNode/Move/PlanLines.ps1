@@ -60,7 +60,7 @@ function Get-MoveCardLines {
         $text = "card '$($card.Name)' ($(ConvertTo-MoveMac "$($card.Mac)")): on the switch '$($card.Switch)' now; "
         if (-not "$($card.Switch)") { $text = "card '$($card.Name)' ($(ConvertTo-MoveMac "$($card.Mac)")): not connected to a switch, and it stays so" }
         elseif ($null -eq $to) { $text += "$there has no switch of that name, and none is chosen for it" }
-        elseif ("$to" -eq '') { $text += 'stays unconnected: Azure verification for VMs works only on Azure Local' }
+        elseif ("$to" -eq '') { $text += (Get-MoveUnconnectedText -Card $card) }
         elseif ("$to" -eq "$($card.Switch)") { $text += "it goes on the switch of that name on $there" }
         else { $text += "$there has no switch of that name: it is connected to '$to' there" }
         $text += "; $(Format-MoveVlan "$($card.Vlan)")"
@@ -127,7 +127,7 @@ function Get-MovePlanWarnings {
     $lost = 0
     foreach ($card in @($Plan.Row.cards | Where-Object { $_ -and "$($_.Switch)" })) {
         $to = Get-MoveCardTarget -Plan $Plan -Card $card
-        if ($null -ne $to -and "$to" -eq '') { $lost++ }
+        if ($null -ne $to -and "$to" -eq '' -and (Test-MovePlatformSwitch -Name "$($card.Switch)")) { $lost++ }
     }
     if ($lost -gt 0) { $found += "$($Plan.Row.name) loses Azure verification for VMs on $(Get-MoveSideText -Plan $Plan -Side 'to')" }
     if ($Target -and $Target.Thin -and $null -ne $Target.AlertRoomGB -and $null -ne $Plan.Row.usedGB) {

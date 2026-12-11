@@ -100,8 +100,10 @@ function Select-MoveVolume {
 
 # The switches of a node for the switch names that the cards want there and the node lacks: one
 # question per such name ($Wanted). A switch of Azure Local itself is never asked for: its cards
-# stay unconnected. Returns @{ Code; Value }: Value is a table wanted name -> switch of the node
-# (empty when nothing is missing); Code 1 when the node has no switch, 2 when no choice was made.
+# stay unconnected. A private or internal switch here that would go onto an external one there is
+# asked about (Confirm-MoveSwitchKind). Returns @{ Code; Value }: Value is a table wanted name ->
+# switch of the node ('' for cards left not connected; empty when nothing is missing); Code 1 when the
+# node has no switch, 2 when no choice was made.
 function Select-MoveSwitches {
     param($Node, [string[]]$Wanted)
     $have = @($Node.Facts.Switches | Where-Object { $_ } | ForEach-Object { "$_" })
@@ -113,7 +115,9 @@ function Select-MoveSwitches {
         $pick = Select-MoveOne @ask -Values $have -Texts $have
         if ($pick.Code -eq 1) { Write-Line 'FAIL' "$($Node.Name) shows no virtual switch: a card that needs one cannot be connected there. Nothing was moved." }
         if ($pick.Code -ne 0) { return @{ Code = $pick.Code; Value = $null } }
-        $chosen[$name] = "$($pick.Value)"
+        $kind = Confirm-MoveSwitchKind -Node $Node -Name $name -To "$($pick.Value)"
+        if ($kind.Code -ne 0) { return @{ Code = $kind.Code; Value = $null } }
+        $chosen[$name] = "$($kind.Value)"
     }
     return @{ Code = 0; Value = $chosen }
 }

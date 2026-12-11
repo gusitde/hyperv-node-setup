@@ -155,6 +155,7 @@ function Close-MoveOutOnNode {
         $null = Save-MoveRecord -Record $Run.Record
     }
     Add-MoveResult -Run $Run -Name $Ctx.Name -Result $text -On $Node -Seconds $Ctx.Seconds -Kind $kind
+    $Run.CardNotes = @($Run.CardNotes) + @(Get-MoveCardFates -Plan $Ctx.Plan)
 }
 
 # After the steps of one VM: where it is now, by its id here and on every usable node, and the final

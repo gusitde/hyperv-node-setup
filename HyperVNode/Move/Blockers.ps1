@@ -197,7 +197,8 @@ function Get-MoveBlockers {
 # switch of the same name when the destination has one: Hyper-V connects a card by the name of its
 # switch. Else the switch the card was on before it left that side ($Wishes: MAC address -> switch)
 # when the destination has it; else the switch chosen for its switch name ($Chosen: name -> switch,
-# looked up under the wished name first). $null when it needs one and none is there.
+# looked up under the wished name first; '' when the cards on it are to be left not connected).
+# $null when it needs one and none is there.
 function Get-MoveCardSwitch {
     param($Card, [string[]]$Have, $Wishes, $Chosen)
     $now = "$($Card.Switch)"
@@ -209,7 +210,8 @@ function Get-MoveCardSwitch {
     if ($Wishes) { $wish = "$($Wishes[(ConvertTo-MoveMac "$($Card.Mac)")])" }
     if ($wish -and $have -contains $wish) { return $wish }
     foreach ($key in @($wish, $now)) {
-        if ($key -and $Chosen -and $Chosen.ContainsKey($key) -and $have -contains "$($Chosen[$key])") { return "$($Chosen[$key])" }
+        if (-not ($key -and $Chosen -and $Chosen.ContainsKey($key))) { continue }
+        if ("$($Chosen[$key])" -eq '' -or $have -contains "$($Chosen[$key])") { return "$($Chosen[$key])" }
     }
     return $null
 }

@@ -20,7 +20,7 @@ function Get-MoveGoCardLines {
     foreach ($card in @($Plan.Row.cards | Where-Object { $_ })) {
         $to = Get-MoveCardTarget -Plan $Plan -Card $card
         if (-not "$($card.Switch)") { $lines += "card '$($card.Name)': not connected, and it stays so"; continue }
-        if ("$to" -eq '') { $lines += "card '$($card.Name)': stays unconnected: Azure verification for VMs works only on Azure Local"; continue }
+        if ("$to" -eq '') { $lines += "card '$($card.Name)': $(Get-MoveUnconnectedText -Card $card)"; continue }
         $lines += "card '$($card.Name)': on the switch '$to' $There"
     }
     return $lines
