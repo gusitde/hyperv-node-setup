@@ -35,7 +35,7 @@ Describe 'flow O: the node has too little' {
         $code = Invoke-HVOutRun -Answers @('1', 'y')
         $pool = 'the storage pool that all volumes of the cluster share has room for 30.0 GB'
         Assert-HVOutRefusal -Code $code -Before $script:Before -Reason "too little free space on AZL-N1: its disks need 31.0 GB; $pool"
-        Get-HVOutSaid '^WARN the storage pool passes 70% used with this move: it needs 31\.0 GB, 0\.0 GB are free below that line$' | Should -Be 1
+        Get-HVOutSaid '^WARN the storage pool passes its alert line .+\. The move itself has no room: 30\.0 GB are free for it\.$' | Should -Be 1
     }
     It 'a pool that is full on a fixed volume does not stop the move: a fixed volume has its space' {
         $W = $global:HVWorld
@@ -48,14 +48,22 @@ Describe 'flow O: the node has too little' {
         Assert-HVOutChanges @{ 'Move-VM' = 1; 'Add-ClusterVirtualMachineRole' = 1 }
         Assert-HVOutWhere @{ 'APP-NEW01' = 'azl-n1.corp.example' }
     }
-    It 'a move that takes the pool past its alert line is a WARN, not a refusal' {
+    # S-POOL-1 The WARN of a move past the pool's alert line says it in plain words.
+    #   Given   a thin volume of 2 TB free over a pool of 60000 GB with 41990 GB used, and a VM whose disks need 31 GB,
+    #   When    the move to the cluster is checked,
+    #   Then    one WARN names the pool's size, what is used now, the alert line, what the move adds, and that the move has room,
+    #   So that the person reads at once that the pool, not the move, is the concern; As measured by the WARN, exit 0, no FAIL.
+    It 'S-POOL-1: a move that takes the pool past its alert line is a WARN in plain words, not a refusal' {
         $W = $global:HVWorld
         Clear-HVMoveVolumes -W $W
         Add-HVMovePool -W $W -SizeGB 60000 -AllocatedGB 41990
         Add-HVMoveVolume -W $W -Name 'Cluster Virtual Disk (Thin1)' -Path 'C:\ClusterStorage\Volume9' -FreeGB 2000 -SizeGB 4000 -Thin
         $code = Invoke-HVOutRun -Answers @('1', 'y', 'y', 'y')
         $code | Should -Be 0
-        Get-HVOutSaid '^WARN the storage pool passes 70% used with this move: it needs 31\.0 GB, ' | Should -Be 1
+        $warn = '^WARN the storage pool passes its alert line with this move: the pool holds 60,?000\.0 GB, 41,?990\.0 GB of it are used ' +
+            'now \(70\.0%\), the alert line is at 70% \(42,?000\.0 GB\); the move adds 31\.0 GB of disks, and the pool keeps (one copy|\d+ copies) ' +
+            'of each\. The move itself has room: [\d,.]+ GB are free for it\.$'
+        Get-HVOutSaid $warn | Should -Be 1
         Get-HVOutSaid '^FAIL' | Should -Be 0
         Assert-HVOutChanges @{ 'Move-VM' = 1; 'Add-ClusterVirtualMachineRole' = 1 }
         Assert-HVOutWhere @{ 'APP-NEW01' = 'azl-n1.corp.example' }

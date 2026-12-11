@@ -131,13 +131,33 @@ function Get-MovePlanWarnings {
     if ($lost -gt 0) { $found += "$($Plan.Row.name) loses Azure verification for VMs on $(Get-MoveSideText -Plan $Plan -Side 'to')" }
     if ($Target -and $Target.Thin -and $null -ne $Target.AlertRoomGB -and $null -ne $Plan.Row.usedGB) {
         $need = [math]::Round([double]$Plan.Row.usedGB * 1.05 + 10, 1)
-        if ($need -gt [double]$Target.AlertRoomGB) {
-            $below = [math]::Max([double]$Target.AlertRoomGB, 0)
-            $free = "$(Format-Number $below 1) GB are free below that line"
-            $found += "the storage pool passes $($Target.AlertPct)% used with this move: it needs $(Format-Number $need 1) GB, $free"
-        }
+        if ($need -gt [double]$Target.AlertRoomGB) { $found += Get-MovePoolWarnText -Target $Target -NeedGB $need }
     }
     return $found
+}
+
+# How many copies of each disk the pool keeps, in words.
+function Get-MovePoolCopies {
+    param($Target)
+    if ([double]$Target.Ratio -eq 1) { return 'one copy' }
+    return "$(Format-Number ([double]$Target.Ratio) 0) copies"
+}
+
+# The WARN of a move that takes a thin pool past its lowest alert line, in plain words: the size of
+# the pool, what is used of it now, where the line is, what the move adds, and whether the move itself
+# has room on the volume (it may have room and still pass the line).
+function Get-MovePoolWarnText {
+    param($Target, [double]$NeedGB)
+    $size = [double]$Target.PoolSizeGB; $used = [double]$Target.PoolUsedGB
+    $pct = 0
+    if ($size -gt 0) { $pct = $used / $size * 100 }
+    $text = ('the storage pool passes its alert line with this move: the pool holds {0} GB, {1} GB of it are used now ({2}%), the alert line ' +
+        'is at {3}% ({4} GB); the move adds {5} GB of disks, and the pool keeps {6} of each') -f (Format-Number $size 1), (Format-Number $used 1),
+    (Format-Number $pct 1), $Target.AlertPct, (Format-Number ($size * [double]$Target.AlertPct / 100) 1), (Format-Number $NeedGB 1),
+    (Get-MovePoolCopies $Target)
+    $free = "$(Format-Number ([double]$Target.FreeGB) 1) GB are free for it"
+    if ($null -ne $Target.FreeGB -and $NeedGB -le [double]$Target.FreeGB) { return "$text. The move itself has room: $free." }
+    return "$text. The move itself has no room: $free."
 }
 
 # The WARN lines after a move: what the VM does not keep by itself. Way 'to this server': a start

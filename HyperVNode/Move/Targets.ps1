@@ -23,6 +23,7 @@ function New-MoveTarget {
     return @{ Side = $Side; Label = $Label; Fqdn = $Fqdn; Versions = @($Versions | Where-Object { $_ }); FreeGB = $FreeGB
         FreeMemoryGB = $FreeMemoryGB; Rows = @($Rows | Where-Object { $_ }); Switches = $null; Switch = ''; Wishes = @{}; Chosen = @{}
         Unread = @(); Stops = @(); Unhealthy = @(); Jobs = 0; Limit = 'volume'; AlertPct = $null; AlertRoomGB = $null; NoRepair = ''
+        PoolSizeGB = $null; PoolUsedGB = $null; Ratio = 1
         Volume = $null; VolumeFreeGB = $null; PoolRoomGB = $null; Thin = $false }
 }
 
@@ -108,6 +109,7 @@ function Set-NodeTargetVolume {
     if (-not $room.Known) { Add-MoveUnread -Target $Target -What "the storage pool of $($now.Path)" -Why $room.Why; return }
     $Target.FreeGB = $room.FreeGB; $Target.Limit = $room.Limit; $Target.Thin = $room.Thin
     $Target.PoolRoomGB = $room.PoolRoomGB; $Target.AlertPct = $room.AlertPct; $Target.AlertRoomGB = $room.AlertRoomGB
+    $Target.PoolSizeGB = $room.PoolSizeGB; $Target.PoolUsedGB = $room.PoolUsedGB; $Target.Ratio = $room.Ratio
 }
 
 # A node with a volume as the destination of a move, read now: the volume and its pool, the node's
