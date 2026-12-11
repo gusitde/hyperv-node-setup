@@ -107,14 +107,16 @@ function Set-MoveCopyDisks {
 
 # Registers the copied VM at the destination, in place and with its identity: Hyper-V reads the
 # copied configuration, the report is repaired (disks; cards: Move/CopyCards.ps1), Hyper-V reads it
-# again, and anything it still objects to stops the import. Returns the VM. Throws with Hyper-V's own words.
+# again, and anything it still objects to stops the import. Returns the VM. Throws with Hyper-V's own words
+# (a failed register that names a delete: Get-MoveRegisterError).
 function Import-MoveCopy {
     param($Plan, [object[]]$List)
     $where = @{}
     if (-not "$($Plan.From)") { $where['ComputerName'] = "$($Plan.To)" }
     $leaf = "$(@($List | Where-Object { $_.Kind -eq 'configuration' -and $_.Leaf -like '*.vmcx' })[0].Leaf)"
     $config = [System.IO.Path]::Combine("$($Plan.Folder)", 'Virtual Machines', $leaf)
-    $report = Compare-VM @where -Path $config -Register -ErrorAction Stop
+    try { $report = Compare-VM @where -Path $config -Register -ErrorAction Stop }
+    catch { throw (Get-MoveRegisterError -Plan $Plan -Problem $_) }
     Set-MoveCopyDisks -Plan $Plan -Report $report -List $List
     Connect-MoveCopyCards -Plan $Plan -Report $report
     $again = Compare-VM -CompatibilityReport $report -ErrorAction Stop

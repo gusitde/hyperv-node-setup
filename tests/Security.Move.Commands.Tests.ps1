@@ -52,12 +52,13 @@ Describe 'The code of phase 5 opens no remote session and runs no text' {
         { Enter-PSSession -ComputerName 'azl-n1' } | Should -Throw '*opens no remote session*'
         Get-HVCallCount 'REMOTE' | Should -Be 3
     }
-    It 'Invoke-CimMethod runs only DestroySystem, in Remove-MovePlannedVM, which gives Hyper-V nothing but a planned VM' {
-        @(Get-HVMoveCimMethods) | Should -Be @('Remove-MovePlannedVM:DestroySystem')
+    It 'Invoke-CimMethod runs only DestroySystem, in Invoke-MovePlannedDestroy, which gives Hyper-V nothing but a planned VM' {
+        @(Get-HVMoveCimMethods) | Should -Be @('Invoke-MovePlannedDestroy:DestroySystem')
         $null = Initialize-HVHostile
         Mock Invoke-CimMethod -RemoveParameterType 'InputObject' { [pscustomobject]@{ ReturnValue = 0 } }
         $vm = [pscustomobject]@{ Name = 'A1B2C3D4-E5F6-4A7B-8C9D-0E1F2A3B4C5D'; CimSystemProperties = [pscustomobject]@{ ClassName = 'Msvm_ComputerSystem' } }
         Remove-MovePlannedVM -Planned $vm -Fqdn 'azl-n1.corp.example' -Cfg @{ SettleSeconds = 0; PollSeconds = 1 } | Should -BeLike '*not touched'
+        { Invoke-MovePlannedDestroy -Planned $vm -Fqdn 'azl-n1.corp.example' } | Should -Throw 'only a planned VM is ever given to DestroySystem'
         Should -Invoke Invoke-CimMethod -Times 0 -Exactly
     }
     It 'the commands that change something (outside the functions of the wizard) are the six of the design and no other' {

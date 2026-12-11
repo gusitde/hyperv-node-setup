@@ -7,7 +7,8 @@
 # of the VM, and the method DestroySystem of Msvm_VirtualSystemManagementService. Only an object of
 # that class is ever given to DestroySystem, never a VM (Msvm_ComputerSystem). The undo of a failed
 # copy, the check before the shut-down and the repair of a broken copy (Phases/MoveBrokenFix.ps1)
-# use it.
+# use it. The discard goes through Hyper-V's module first, so that the module of this window stays in
+# step with what Hyper-V holds (Remove-MovePlannedHeld).
 
 $script:MoveHyperVSpace = 'root\virtualization\v2'
 $script:MovePlannedClass = 'Msvm_PlannedComputerSystem'
@@ -33,28 +34,91 @@ function Get-MovePlannedHandText {
         'Invoke-CimMethod -InputObject $s -MethodName DestroySystem -Arguments @{ AffectedSystem = $p }')
 }
 
+# Discards the planned VM of an id through Hyper-V's own module (Remove-VM -Force on the object that
+# Get-VM -Id returns), so that the module of this window knows that it is gone: a planned VM discarded
+# behind its back stays in what it holds, and its next Compare-VM -Register of that id tries to delete
+# it again and fails ("Deleting '<VM>' failed"). Only when the list of VMs there holds no VM of the id
+# (Read-MoveVM); the caller has read the id as a Msvm_PlannedComputerSystem. Returns $true when the
+# module took the order, else $false with the reason in the detail log (the caller then discards it
+# through WMI). Never throws.
+function Remove-MovePlannedHeld {
+    param([string]$Id, [string]$Fqdn)
+    $on = 'this server'
+    if ($Fqdn) { $on = $Fqdn }
+    $say = { param($Why) Write-DetailLog -Kind 'FACT' -Text "planned VM $Id on ${on}: discarded through WMI (DestroySystem), not the Hyper-V module: $Why" }
+    try { $read = Read-MoveVM -Id $Id -Fqdn $Fqdn }
+    catch { & $say "the module could not read it ($((Get-MoveErrorLine $_).TrimEnd('.')))"; return $false }
+    if ($read.Vm) { & $say 'a VM of that id is registered there, so Remove-VM is not used'; return $false }
+    if (-not $read.Held) { & $say 'Get-VM -Id does not find it there'; return $false }
+    try { Remove-VM -VM $read.Held -Force -ErrorAction Stop }
+    catch { & $say "Remove-VM refused it ($((Get-MoveErrorLine $_).TrimEnd('.')))"; return $false }
+    Write-DetailLog -Kind 'FACT' -Text "planned VM $Id on ${on}: discarded through the Hyper-V module (Remove-VM -Force)"
+    return $true
+}
+
+# Gives one planned VM to DestroySystem of Hyper-V's WMI service on one computer ('' = this server) and
+# returns Hyper-V's answer (0 done, 4096 a job). An object of another class is never given: this
+# throws. An error goes to the caller. Called by Remove-MovePlannedVM only.
+function Invoke-MovePlannedDestroy {
+    param($Planned, [string]$Fqdn)
+    if ("$($Planned.CimSystemProperties.ClassName)" -ne $script:MovePlannedClass) { throw 'only a planned VM is ever given to DestroySystem' }
+    $where = @{}
+    if ($Fqdn) { $where['ComputerName'] = $Fqdn }
+    $service = @(Get-CimInstance @where -Namespace $script:MoveHyperVSpace -ClassName Msvm_VirtualSystemManagementService -ErrorAction Stop) |
+        Select-Object -First 1
+    return [int](Invoke-CimMethod -InputObject $service -MethodName DestroySystem -Arguments @{ AffectedSystem = $Planned } -ErrorAction Stop).ReturnValue
+}
+
+# After a discard: Hyper-V's module is loaded again in this window (Remove-Module, then Import-Module
+# of the version that was loaded, as auto-loading loads it), so that it forgets a planned VM it held.
+# Said in the detail log. Never throws. Whether this clears what the module holds is not proven on a
+# server: the error of a later Compare-VM -Register says to start the wizard again (Get-MoveRegisterError).
+function Update-MoveHyperVModule {
+    $mod = @(Get-Module -Name 'Hyper-V') | Sort-Object Version -Descending | Select-Object -First 1
+    if (-not $mod) { Write-DetailLog -Kind 'FACT' -Text 'the Hyper-V module is not loaded in this window: nothing to load again'; return }
+    try {
+        Remove-Module -Name 'Hyper-V' -Force -ErrorAction Stop
+        Import-Module -Name 'Hyper-V' -RequiredVersion $mod.Version -Global -ErrorAction Stop
+        Write-DetailLog -Kind 'FACT' -Text "the Hyper-V module $($mod.Version) is loaded again in this window (Remove-Module, Import-Module) after a discard"
+    }
+    catch { Write-DetailLog -Kind 'FACT' -Text "the Hyper-V module $($mod.Version) could not be loaded again: $(Get-MoveErrorLine $_)" }
+}
+
 # Discards a planned VM that Get-MovePlannedVM read on one computer ('' = this server) and reads back
 # that it is gone, for at most the seconds of the setting SettleSeconds (Hyper-V may answer with a
-# job, 4096, that ends a moment later). Returns '' when it is gone, else why not, in words. Never
-# throws. An object of another class than Msvm_PlannedComputerSystem is never given to Hyper-V.
+# job, 4096, that ends a moment later). Through Hyper-V's module first (Remove-MovePlannedHeld), and
+# through WMI (DestroySystem) only when that is not possible; then the module is loaded again
+# (Update-MoveHyperVModule). Returns '' when it is gone, else why not, in words. Never throws. An
+# object of another class than Msvm_PlannedComputerSystem is never given to Hyper-V.
 function Remove-MovePlannedVM {
     param($Planned, [string]$Fqdn, $Cfg)
     $class = "$($Planned.CimSystemProperties.ClassName)"
     if ($class -ne $script:MovePlannedClass) { return "it is read as '$class', not as a planned VM, so it was not touched" }
-    $where = @{}
-    if ($Fqdn) { $where['ComputerName'] = $Fqdn }
     $id = "$($Planned.Name)"
     try {
-        $service = @(Get-CimInstance @where -Namespace $script:MoveHyperVSpace -ClassName Msvm_VirtualSystemManagementService -ErrorAction Stop) |
-            Select-Object -First 1
-        $code = [int](Invoke-CimMethod -InputObject $service -MethodName DestroySystem -Arguments @{ AffectedSystem = $Planned } -ErrorAction Stop).ReturnValue
+        $code = 0
+        if (-not (Remove-MovePlannedHeld -Id $id -Fqdn $Fqdn)) { $code = Invoke-MovePlannedDestroy -Planned $Planned -Fqdn $Fqdn }
         if ($code -ne 0 -and $code -ne 4096) { return "Hyper-V answered the order to discard it with the code $code" }
+        Update-MoveHyperVModule
         $wait = @{ Read = { [bool](Get-MovePlannedVM -Id $id -Fqdn $Fqdn) }; Done = { param($v) -not $v[0] }
             Seconds = [int]$Cfg.SettleSeconds; PollSeconds = [int]$Cfg.PollSeconds }
         if (@(Wait-ForValue @wait)[0]) { return "it is still there $([int]$Cfg.SettleSeconds) seconds after Hyper-V took the order" }
     }
     catch { return (Get-MoveErrorLine $_).TrimEnd('.') }
     return ''
+}
+
+# The error of a Compare-VM -Register that failed: Hyper-V's own error, unless its words name a delete.
+# Then Hyper-V's module of this window may still hold a planned VM of the id that is gone (discarded
+# behind its back): it tries to delete it again and fails, and a new window does not hold it. The
+# sentence says so, and what to do first.
+function Get-MoveRegisterError {
+    param($Plan, $Problem)
+    $line = (Get-MoveErrorLine $Problem).TrimEnd('.')
+    if ($line -notmatch '(?i)delet') { return $Problem }
+    return ("Hyper-V on $(Get-MoveSideText -Plan $Plan -Side 'to') could not register the copy: start the wizard again (a new PowerShell window) " +
+        "and run the move once more. The Hyper-V module of this window may still hold an old planned VM of $($Plan.Row.name) that is gone " +
+        "(Hyper-V said: $line)")
 }
 
 # The planned VM of a copy plan at its destination, discarded and read back. Returns a sentence about

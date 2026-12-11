@@ -198,4 +198,55 @@ Describe 'A planned VM that a move by copy leaves at the destination' {
         @(Get-MoveCopyReady -Plan $plan -Cfg $script:Cfg).Count | Should -Be 1
         $global:HVPrompts.Count | Should -Be 0 -Because 'no planned VM is left, so nothing is asked'
     }
+
+    # S-COPYSTALE-1 A discard keeps Hyper-V's module of this window in step, and a register that names a delete says to start again.
+    #   Given   a planned VM of the id of APP-COPY03 on AZL-N1 that Get-VM -Id finds there and the list of VMs does not hold, and the
+    #           Hyper-V module 2.0.0.0 loaded in this window; then one that Remove-VM refuses; then one with a VM of its id registered
+    #           there as well; then a copy whose Compare-VM -Register fails with "Deleting 'APP-COPY03' failed.",
+    #   When    the planned VM is discarded (Remove-MovePlannedVM), and the move by copy registers its copy (Invoke-MoveCopySteps),
+    #   Then    it is discarded by Remove-VM -Force on the object that Get-VM -Id returned and not by DestroySystem, then the module is
+    #           removed and imported again with -RequiredVersion 2.0.0.0, and the detail log says both; a refused Remove-VM falls back
+    #           to DestroySystem, and with a registered VM of the id Remove-VM is not called at all, each said in the detail log; the
+    #           error of the failed register says "start the wizard again (a new PowerShell window) and run the move once more",
+    #   So that the next Compare-VM -Register of the id in this window does not try to delete a planned VM that is gone, and when it
+    #           still does, the person reads the one step that clears it,
+    #   As measured by the calls of Remove-VM, DestroySystem, Remove-Module and Import-Module in their order, the FACT entries, and the error.
+    It 'S-COPYSTALE-1: a planned VM is discarded through the Hyper-V module, which is loaded again, and a register that names a delete says start again' {
+        $global:HVHeld = [pscustomobject]@{ VMId = [guid]$script:Id; Name = 'APP-COPY03'; State = 'Off' }
+        $global:HVRealOn = $false; $global:HVRefuse = $false; $global:HVFacts = @()
+        Mock Get-VM { if ($PesterBoundParameters.ContainsKey('Id') -or $global:HVRealOn) { $global:HVHeld } }
+        Mock Remove-VM { $global:HVOrder += 'remove-vm'; if ($global:HVRefuse) { throw 'The operation failed.' }; $global:HVPlannedOn[$script:Node] = @() }
+        Mock Get-Module { [pscustomobject]@{ Name = 'Hyper-V'; Version = [version]'2.0.0.0' } } -ParameterFilter { $Name -eq 'Hyper-V' }
+        Mock Remove-Module { $global:HVOrder += 'unload' } -ParameterFilter { $Name -eq 'Hyper-V' }
+        Mock Import-Module { $global:HVOrder += "load $RequiredVersion" } -ParameterFilter { $Name -eq 'Hyper-V' }
+        Mock Write-DetailLog { $global:HVFacts += "$Kind $Text" }
+        Remove-MovePlannedVM -Planned (New-HVPlanned) -Fqdn $script:Node -Cfg $script:Cfg | Should -BeExactly ''
+        $global:HVOrder | Should -Be @('remove-vm', 'unload', 'load 2.0.0.0')
+        Should -Invoke Remove-VM -Times 1 -Exactly -ParameterFilter { $VM.Name -eq 'APP-COPY03' -and $Force }
+        Should -Invoke Invoke-CimMethod -Times 0 -Exactly
+        @($global:HVFacts -like "FACT planned VM $($script:Id.ToUpper()) on ${script:Node}: discarded through the Hyper-V module (Remove-VM -Force)").Count |
+            Should -Be 1
+        @($global:HVFacts -like 'FACT the Hyper-V module 2.0.0.0 is loaded again in this window*').Count | Should -Be 1
+
+        $global:HVRefuse = $true; $global:HVOrder = @(); $global:HVPlannedOn[$script:Node] = @(New-HVPlanned)
+        Remove-MovePlannedVM -Planned (New-HVPlanned) -Fqdn $script:Node -Cfg $script:Cfg | Should -BeExactly ''
+        $global:HVOrder | Should -Be @('remove-vm', 'discard', 'unload', 'load 2.0.0.0')
+        @($global:HVFacts -like '*discarded through WMI (DestroySystem), not the Hyper-V module: Remove-VM refused it (The operation failed)').Count |
+            Should -Be 1
+        $global:HVRefuse = $false; $global:HVRealOn = $true; $global:HVOrder = @(); $global:HVPlannedOn[$script:Node] = @(New-HVPlanned)
+        Remove-MovePlannedVM -Planned (New-HVPlanned) -Fqdn $script:Node -Cfg $script:Cfg | Should -BeExactly ''
+        $global:HVOrder | Should -Be @('discard', 'unload', 'load 2.0.0.0')
+        @($global:HVFacts -like '*not the Hyper-V module: a VM of that id is registered there, so Remove-VM is not used').Count | Should -Be 1
+        Should -Invoke Invoke-CimMethod -Times 2 -Exactly -ParameterFilter $script:DestroyFilter
+
+        Mock Stop-MoveCopyVM { @{ Ran = $false } }
+        Mock Copy-MoveFiles { }
+        Mock Remove-MoveCopies { @() }
+        Mock Compare-VM { throw "Deleting 'APP-COPY03' failed." }
+        $list = @(@{ Kind = 'configuration'; Leaf = 'A1B2.vmcx' })
+        { $null = Invoke-MoveCopySteps -Plan (New-UndoPlan) -Cfg $script:Cfg -List $list -Run @{ Stage = '' } } | Should -Throw (
+            'Hyper-V on AZL-N1 could not register the copy: start the wizard again (a new PowerShell window) and run the move once more. The ' +
+            "Hyper-V module of this window may still hold an old planned VM of APP-COPY03 that is gone (Hyper-V said: Deleting 'APP-COPY03' " +
+            'failed). Nothing was moved: the copies were removed.')
+    }
 }
