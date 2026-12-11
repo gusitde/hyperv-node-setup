@@ -218,7 +218,8 @@ function Invoke-PhaseMove {
     param($Cfg)
     Write-Title 'Phase 5 - Move VMs'
     Write-Explain 'Moves VMs between the cluster and this server, with their disks: while they run where Windows moves them directly,',
-        'shut down and by copy where it does not (Windows Server and Azure Local are two editions). Hyper-V itself is asked which.',
+        'shut down and by copy where it does not. Between two editions (Windows Server and Azure Local) every move is by copy,',
+        'told by the editions, and Hyper-V is not asked; between servers of one edition Hyper-V itself is asked which.',
         'Each VM is checked, explained and asked on its own.'
     Write-MoveLiveWarning
     $run = New-MoveRun -Cfg $Cfg
