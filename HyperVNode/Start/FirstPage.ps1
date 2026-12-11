@@ -11,10 +11,12 @@ $script:LogsEntry = @{ Text = 'Logs: collect them in one zip for support (it onl
 # where a server has no place for the VMs yet), the six phases (phase 1 is number 1), the two things
 # for the test VM, the settings and the way out. Each has its Text and either the Phase it runs or the Action it stands for.
 function Get-FirstPageEntries {
-    param([hashtable]$State)
+    param([hashtable]$State, [hashtable]$Live = @{})
     $entries = @(@{ Text = 'Storage - make a RAID drive for the VMs (before phase 1, only where it is needed)'; Phase = 0; Action = 'storage' })
     foreach ($p in $script:Phases) {
-        $text = 'Phase {0} - {1,-24} {2}' -f $p.Number, $p.Title, (Get-PhaseStateText -State $State -Phase $p.Number)
+        $said = Get-PhaseStateText -State $State -Phase $p.Number
+        if ($Live.ContainsKey("$($p.Number)")) { $said = $Live["$($p.Number)"] }
+        $text = 'Phase {0} - {1,-24} {2}' -f $p.Number, $p.Title, $said
         $entries += @{ Text = $text; Phase = $p.Number; Action = '' }
     }
     $entries += @{ Text = 'Check the test VM: is it ready to move?'; Phase = 0; Action = 'check' }
@@ -45,12 +47,13 @@ function Invoke-FirstPageEntry {
 function Read-FirstPageChoice {
     param($Cfg, [bool]$OfferNext = $true)
     $state = Read-PhaseState
-    $entries = @(Get-FirstPageEntries -State $state)
+    $live = Get-PhaseLive -Cfg $Cfg -State $state
+    $entries = @(Get-FirstPageEntries -State $state -Live $live)
     Write-Title 'First page'
     Write-Line 'INFO' "Settings from: $($Cfg.Source)"
     $options = @($entries | ForEach-Object { $_.Text })
     $default = -1
-    if ($OfferNext) { $default = Get-NextPhase -State $state }
+    if ($OfferNext) { $default = Get-NextPhase -State $state -Live $live }
     $keys = @{ Key = @('R', '12', 'L'); KeyText = @($script:RightsEntry.Text, $script:FixEntry.Text, $script:LogsEntry.Text) }
     $pick = Read-Choice -Question 'What would you like to do?' -Options $options -Default $default -From 0 @keys
     if ($pick -eq $entries.Count) { return $script:RightsEntry }

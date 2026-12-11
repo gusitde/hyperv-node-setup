@@ -52,14 +52,30 @@ function Get-PhaseStateText {
     return "$word ($($note.at))"
 }
 
-# The phase the first page offers: the first of the phases 1 to 4 that is not done. Phase 5 moves VMs:
-# it is never offered, its number is typed. Phase 6 reports what phase 5 moved: its number is typed too.
+# The phase the first page offers: the first of the phases 1 to 4 that is not done, or whose line
+# says it has work again ($Live). Phase 5 moves VMs: it is never offered, its number is typed. Phase
+# 6 reports what phase 5 moved: its number is typed too.
 function Get-NextPhase {
-    param([hashtable]$State)
+    param([hashtable]$State, [hashtable]$Live = @{})
     foreach ($n in 1..4) {
-        if (-not $State["$n"] -or [int]$State["$n"].code -ne 0) { return $n }
+        if (-not $State["$n"] -or [int]$State["$n"].code -ne 0 -or $Live.ContainsKey("$n")) { return $n }
     }
     return 4
+}
+
+# What the first page reads now, beyond the notes: phase 1 noted done while the test VM is not on
+# this server (its dry run would build it again). One read of this server's VMs, only then; when
+# Hyper-V's commands are not here or the read fails, the note stands. Returns a table by phase
+# number with the line to show instead of the note.
+function Get-PhaseLive {
+    param($Cfg, [hashtable]$State)
+    $live = @{}
+    $note = $State['1']
+    if (-not $note -or [int]$note.code -ne 0 -or -not "$($Cfg.VMName)") { return $live }
+    if (-not (Get-Command -Name Get-VM -ErrorAction SilentlyContinue)) { return $live }
+    try { $vms = @(Get-VM -ErrorAction Stop | Where-Object { "$($_.Name)" -eq "$($Cfg.VMName)" }) } catch { return $live }
+    if ($vms.Count -eq 0) { $live['1'] = "has work again: the test VM $($Cfg.VMName) is not on this server (done $($note.at))" }
+    return $live
 }
 
 # Runs one phase and notes its result. A run of phase 1, 2 or 5 in a session that cannot ask, or that

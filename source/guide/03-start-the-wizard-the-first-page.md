@@ -65,6 +65,7 @@ The first page shows how the last run of each phase ended:
 | stopped by you | Exit code 2. |
 | a step failed | Exit code 3. |
 | waits for the restart of Windows | Exit code 10. |
+| has work again: the test VM <name> is not on this server (done date time) | Phase 1 ended with exit code 0, but its test VM is not on this server now: a run of phase 1 would build it again, and Enter takes phase 1. The first page reads the VMs of this server for this line each time it is shown, only while phase 1 reads "done"; when they cannot be read, the note stands. |
 
 This is only a note, kept in `HyperV-Node.phases.json` next to the script. It is never a proof: every phase reads the real state of the server each time it runs. A note written on another server is not used. A dry run of phase 1 or 2 in a session that cannot ask is not noted, and neither is a run of phase 5 in such a session. Otherwise phase 5 gets its note from its exit code, in the same words: "Back to the first page" is noted as "stopped by you".
 
@@ -109,7 +110,7 @@ The first page and the dry run of phase 1 say where the settings come from:
    - Answer y or yes for yes, n or no for no. Enter takes the default, which is no. Anything else is answered with "Answer y or n." and the question is asked again; it is asked three times in all, and then counts as no.
    - A step that erases a disk asks: **Type yes (in English; YES, Yes or yes) to do it**. Only the word yes counts. Not y, not ja, not an empty line.
    - After the change the step reads the result back: a line "checked: ..." says what the server shows. If the result is not there, the step is FAIL.
-   - A step that only reads (for example 1.9 Verify) is not asked.
+   - A step that only reads (for example 1.10 Verify) is not asked.
 6. The results table ends the phase, with the totals and the name of the log file.
 
 If you answer no to a step, the phase ends there (STOP, exit code 2) or goes on without it (SKIP). The line says "not done, by your answer. Nothing was changed by this step." In a session where nobody can answer, a declined step says "not done, nobody can answer. Nothing was changed by this step." and the phase ends with exit code 1. A step can also be left out by itself, with its reason: "<id> <name>: not done, <reason>. Nothing was changed by this step." Its row in the results table is SKIP and the phase goes on. A step that is an extra (the transfer test of phase 3) can fail without ending the phase: its row is FAIL, its line ends "The phase goes on without it." Any other FAIL ends the phase with exit code 3.
