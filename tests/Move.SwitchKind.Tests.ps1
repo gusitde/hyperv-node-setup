@@ -72,4 +72,56 @@ Describe 'A card on a private or internal switch, and a node that has only an ex
         Write-MoveEndTable -Run $run
         @(Get-HVLineMatch "^INFO APP-PRIV01, card 'Net1': left not connected on AZL-N1 \(it was on 'LabPrivate'\)$").Count | Should -Be 1
     }
+    # S-SWITCH-1, second case: the type of the switch here cannot be read.
+    #   Given   a card on the switch 'LabGone', whose type this server does not show, and a node whose only switch is external,
+    #   When    the place question runs; then the switches of this server cannot be read at all,
+    #   Then    one WARN line says that the type could not be read, that the cards are placed as before on 'ExtSwitch', and to look
+    #           at them after the move; no question is asked, and 'ExtSwitch' is taken,
+    #   So that a card is never placed in silence when the wizard cannot tell what its switch reaches,
+    #   As measured by the WARN line, the questions asked and the table of chosen switches.
+    It 'S-SWITCH-1, second case: a switch type here that cannot be read is a WARN line, and the card is placed as before' {
+        $r = Select-MoveSwitches -Node $script:Node -Wanted @('LabGone')
+        $r.Value['LabGone'] | Should -Be 'ExtSwitch'
+        $warn = "^WARN The type of the switch 'LabGone' on this server could not be read, so its cards are placed as before, on 'ExtSwitch' " +
+            'on AZL-N1: look at them after the move\.$'
+        @(Get-HVLineMatch $warn).Count | Should -Be 1
+        Mock Get-VMSwitch { throw 'The operation failed: access denied.' }
+        (Select-MoveSwitches -Node $script:Node -Wanted @('LabPrivate')).Value['LabPrivate'] | Should -Be 'ExtSwitch'
+        @(Get-HVLineMatch "^WARN The type of the switch 'LabPrivate' on this server could not be read").Count | Should -Be 1
+        $global:HVPrompts.Count | Should -Be 0
+    }
+
+    # S-SWITCH-1, third case: flow I, the same rule the other way.
+    #   Given   a VM on AZL-N1 with a card on the node's private switch 'NodePriv' and one on its external switch 'NodeExt', and this
+    #           server, which lacks both, with the switch 'LabExt' of the settings, an external one,
+    #   When    the marked VM is asked about after the marking and Enter is pressed,
+    #   Then    a WARN line says what 'NodePriv' reaches on AZL-N1 and that 'LabExt' reaches the physical network, one question asks
+    #           about 'NodePriv' (none about 'NodeExt'), Enter leaves its cards not connected, the target of the VM's check takes ''
+    #           for it and 'LabExt' for 'NodeExt', and the plan line names the switch on AZL-N1,
+    #   So that a card that reached only the VMs of a node is never put on the network of this server without the person's word,
+    #   As measured by the WARN line, the questions, the table of the run, the chosen switches of the target and the plan line.
+    It 'S-SWITCH-1, third case: in flow I a private switch of the node onto an external one here is asked about the same way' {
+        $script:Node.Facts.SwitchTypes = @{ NodePriv = 'Private'; NodeExt = 'External' }
+        $run = @{ Cfg = @{ SwitchName = 'LabExt' }; Nodes = @($script:Node) }
+        $row = @{ computer = 'AZL-N1'; cards = @(@{ Name = 'Net1'; Switch = 'NodePriv' }, @{ Name = 'Net2'; Switch = 'NodeExt' }) }
+        Set-HVAnswers @('')
+        $r = Confirm-MoveInSwitchKinds -Run $run -Rows @($row)
+        $r.Code | Should -Be 0
+        $r.Value['AZL-N1|NodePriv'] | Should -Be ''
+        $r.Value['AZL-N1|NodeExt'] | Should -Be 'LabExt'
+        $warn = "^WARN 'NodePriv' is a private switch on AZL-N1: a card on it reaches only the VMs of AZL-N1\. 'LabExt' on this server is an " +
+            'external switch: a card on it reaches the physical network there\.'
+        @(Get-HVLineMatch $warn).Count | Should -Be 1
+        @(Get-HVConsoleMatch "What becomes of the cards on 'NodePriv' on this server\?").Count | Should -Be 1
+        $global:HVPrompts.Count | Should -Be 1
+
+        Mock Get-HostMoveTarget { @{ Switch = 'LabExt'; Switches = @('LabExt'); Chosen = @{}; Wishes = @{}; NoRepair = '' } }
+        $ctx = @{ Run = @{ Cfg = $run.Cfg; Record = @{}; InSwitches = $r.Value }; Row = $row; Node = $script:Node }
+        $t = Get-MoveInTarget -Ctx $ctx -Before $null
+        $t.Chosen['NodePriv'] | Should -Be ''
+        $t.Chosen['NodeExt'] | Should -Be 'LabExt'
+        $plan = @{ Row = $row; From = 'azl-n1.corp.example'; FromLabel = 'AZL-N1'; Have = @('LabExt'); Wishes = @{}; Switches = $t.Chosen }
+        $said = "stays unconnected there, as you chose: 'NodePriv' is a private or internal switch on AZL-N1"
+        (@(Get-MoveCardLines -Plan $plan) -join ' ') | Should -Match $said
+    }
 }

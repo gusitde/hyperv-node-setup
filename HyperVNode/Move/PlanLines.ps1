@@ -60,7 +60,7 @@ function Get-MoveCardLines {
         $text = "card '$($card.Name)' ($(ConvertTo-MoveMac "$($card.Mac)")): on the switch '$($card.Switch)' now; "
         if (-not "$($card.Switch)") { $text = "card '$($card.Name)' ($(ConvertTo-MoveMac "$($card.Mac)")): not connected to a switch, and it stays so" }
         elseif ($null -eq $to) { $text += "$there has no switch of that name, and none is chosen for it" }
-        elseif ("$to" -eq '') { $text += (Get-MoveUnconnectedText -Card $card) }
+        elseif ("$to" -eq '') { $text += (Get-MoveUnconnectedText -Card $card -Plan $Plan) }
         elseif ("$to" -eq "$($card.Switch)") { $text += "it goes on the switch of that name on $there" }
         else { $text += "$there has no switch of that name: it is connected to '$to' there" }
         $text += "; $(Format-MoveVlan "$($card.Vlan)")"

@@ -13,12 +13,13 @@
 #   Cpu                    the processors read in this run, by computer
 #   Results, Ended         the end table, and why the list ended ('' while it goes on)
 #   CardNotes              the lines for the cards whose switch name the destination lacked (Get-MoveCardFates)
+#   InSwitches             flow I: '<node>|<switch name>' -> the switch of this server for such cards, '' = not connected
 #   Left                   what an earlier run left half done (Get-MoveLeftRows)
 function New-MoveRun {
     param($Cfg)
     return @{ Cfg = $Cfg; Link = $null; Cluster = ''; ClusterAddress = ''; Nodes = @(); Others = @(); Record = $null
         Account = @{ Why = ''; Unread = '' }; Gap = $null; Cloud = @{ State = 'no'; Yes = @(); Unread = @() }; Live = ''; LiveAt = ''; Method = ''
-        Keep = $false; CardNotes = @()
+        Keep = $false; CardNotes = @(); InSwitches = @{}
         Cpu = @{}; Results = @(); Ended = ''; Left = @(); HostLabel = "$env:COMPUTERNAME".ToUpperInvariant(); HostFqdn = '' }
 }
 

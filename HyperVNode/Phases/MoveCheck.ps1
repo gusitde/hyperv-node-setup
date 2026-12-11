@@ -49,15 +49,20 @@ function Find-MoveSourceVM {
 
 # This server as the destination of a move from the cluster: read now, with the switches the
 # record says the cards were on here ($Before: the entry of its last way to the cluster, or the trip
-# of the test VM), and the settings' switch for a card whose switch this server lacks.
+# of the test VM), and the settings' switch for a card whose switch this server lacks, or '' where
+# the run chose to leave such cards not connected (Run.InSwitches, Confirm-MoveInSwitchKinds).
 function Get-MoveInTarget {
     param($Ctx, $Before)
     $t = Get-HostMoveTarget -Cfg $Ctx.Run.Cfg
     $t.Wishes = Get-MoveWishes -Origin $Before
     $t.NoRepair = Get-MoveNoRepair -Run $Ctx.Run
+    $chosen = $Ctx.Run.InSwitches
     foreach ($card in @($Ctx.Row.cards | Where-Object { $_ -and "$($_.Switch)" })) {
         $name = "$($card.Switch)"
-        if ($t.Switch -and @($t.Switches) -notcontains $name) { $t.Chosen[$name] = $t.Switch }
+        if (-not $t.Switch -or @($t.Switches) -contains $name) { continue }
+        $t.Chosen[$name] = $t.Switch
+        $key = "$($Ctx.Node.Name)|$name"
+        if ($chosen -and $chosen.ContainsKey($key)) { $t.Chosen[$name] = "$($chosen[$key])" }
     }
     return $t
 }

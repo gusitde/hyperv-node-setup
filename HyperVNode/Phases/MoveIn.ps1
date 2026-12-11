@@ -234,6 +234,9 @@ function Invoke-MoveIn {
     $pick = Select-MoveVMs -Rows $list.Can -Title 'Move VMs from the cluster to this server'
     if ($pick.Code -ne 0) { return $pick.Code }
     Set-MoveRunLive -Run $Run -Rows $pick.Rows
+    $kinds = Confirm-MoveInSwitchKinds -Run $Run -Rows $pick.Rows
+    if ($kinds.Code -ne 0) { return $kinds.Code }
+    $Run.InSwitches = $kinds.Value
     foreach ($row in @($pick.Rows)) { Invoke-MoveInVM -Run $Run -Row $row }
     Write-MoveEndTable -Run $Run
     return (Get-MoveRunExit -Run $Run)
