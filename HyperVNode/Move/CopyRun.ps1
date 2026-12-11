@@ -205,7 +205,7 @@ function Get-MoveCopyReady {
 # the destination, and the end at the source. $Run.Stage says how far it got (for the lines of a copy
 # that is broken off). Returns the seconds from its shut-down until it was started again (or
 # registered, for a VM that was off). Throws when it fails; up to the registration nothing was
-# moved, and the error says what was put back.
+# moved, and the error says what was put back ($Run.Error, $Run.Undo: Hyper-V's line, what was put back).
 function Invoke-MoveCopySteps {
     param($Plan, $Cfg, [object[]]$List, $Run)
     $watch = [System.Diagnostics.Stopwatch]::StartNew()
@@ -217,10 +217,29 @@ function Invoke-MoveCopySteps {
         $Run.Stage = 'importing'
         $null = Import-MoveCopy -Plan $Plan -List $List
     }
-    catch { throw "$((Get-MoveErrorLine $_).TrimEnd('.')). $(Undo-MoveCopy -Plan $Plan -Cfg $Cfg -Stop $stop -List $List)" }
+    catch {
+        $Run.Error = (Get-MoveErrorLine $_).TrimEnd('.')
+        $Run.Undo = Undo-MoveCopy -Plan $Plan -Cfg $Cfg -Stop $stop -List $List
+        throw "$($Run.Error). $($Run.Undo)"
+    }
     $Run.Stage = 'imported'
     Complete-MoveCopy -Plan $Plan -Cfg $Cfg -Stop $stop -List $List
     return [int]$watch.Elapsed.TotalSeconds
+}
+
+# How far a move by copy got when it ended with an error, as the record of the moves says it.
+$script:MoveCopyEndAt = @{ stopping = 'while it was shut down for its copy'; copying = 'while its files were copied'
+    importing = 'while Hyper-V took in the copy (its registration and import)'; imported = 'after the copy was imported' }
+
+# The result of the mark of a copy that ended with an error: how far it got, what was put back, and
+# the error last (the record keeps 300 characters of it).
+function Get-MoveCopyEndText {
+    param($Run, $Problem)
+    $line = "$($Run.Error)"
+    if (-not $line) { $line = (Get-MoveErrorLine $Problem).TrimEnd('.') }
+    $undo = ''
+    if ($Run.Undo) { $undo = " $($Run.Undo)" }
+    return "ended with an error $($script:MoveCopyEndAt["$($Run.Stage)"]).$undo The error: $line"
 }
 
 # Moves the VM of a copy plan (Invoke-MoveCopySteps). Its mark goes into the record first and is
@@ -233,7 +252,7 @@ function Invoke-VMCopyMove {
     $mark = New-MoveCopyMark -Plan $Plan -List $list
     if ($Plan.Record) { Save-MoveCopyMark -Record $Plan.Record -Mark $mark }
     Write-Line 'INFO' (Get-MoveCopyBreakText -Plan $Plan)
-    $run = @{ Stage = 'stopping'; Ended = $false }
+    $run = @{ Stage = 'stopping'; Ended = $false; Error = ''; Undo = '' }
     try {
         $seconds = Invoke-MoveCopySteps -Plan $Plan -Cfg $Cfg -List $list -Run $run
         $run.Ended = $true
@@ -242,7 +261,7 @@ function Invoke-VMCopyMove {
     }
     catch {
         $run.Ended = $true
-        Close-MoveCopyMark -Record $Plan.Record -Mark $mark -Result "ended with an error: $(Get-MoveErrorLine $_)"
+        Close-MoveCopyMark -Record $Plan.Record -Mark $mark -Result (Get-MoveCopyEndText -Run $run -Problem $_)
         throw
     }
     finally { if (-not $run.Ended) { Write-MoveCopyBroken -Plan $Plan -Mark $mark -Stage $run.Stage } }

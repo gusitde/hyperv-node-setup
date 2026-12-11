@@ -1,11 +1,12 @@
 # The results table of a phase: every step with its result and its time.
 
 # One row per step of the phase, in order: the row of its run, DONE for a step that was not needed
-# (the server was already so), LEFT for a needed step that the run did not reach.
+# (the server was already so), LEFT for a needed step that the run did not reach. A step that does
+# not apply this time (Applies $false) has no row.
 function Get-FlowRows {
     param([object[]]$Steps, [object[]]$Rows)
     $out = @()
-    foreach ($step in @($Steps)) {
+    foreach ($step in @($Steps | Where-Object { $false -ne $_.Applies })) {
         $ran = @($Rows | Where-Object { $_.Id -eq $step.Id }) | Select-Object -First 1
         if ($ran) { $out += $ran; continue }
         $result = 'LEFT'

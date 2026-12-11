@@ -70,15 +70,15 @@ function New-MoveCheckStep {
     return (New-FlowStep @step)
 }
 
-# Step I.2 or T.5: out of the cluster's care. I.2 is needed only for a VM that the list showed as
-# clustered; T.5 reads the role of the test VM when it comes up.
+# Step I.2 or T.5: out of the cluster's care. I.2 applies only to a VM that the list showed as
+# clustered (else it is not run, not shown and not counted); T.5 reads the role of the test VM when it comes up.
 function New-MoveCareOffStep {
     param([string]$Id, $Ctx)
     $command = "Remove-ClusterGroup -Cluster $(Get-MoveQuoted $Ctx.Run.ClusterAddress) -VMId $(Get-MoveQuoted $Ctx.Id) -RemoveResources -Force"
     $step = @{ Id = $Id; Name = "Out of the cluster's care"; Changes = 'cluster'; Command = $command; Ask = "Take $($Ctx.Name) out of the cluster's care again?"
         Why = @('this is the step every VM of the cluster takes before it moves here.') }
     if ($Id -eq 'I.2') {
-        $step.Needed = [bool]$Ctx.ListRow.clustered
+        $step.Needed = [bool]$Ctx.ListRow.clustered; $step.Applies = $step.Needed
         $step.Ask = "Take $($Ctx.Name) out of the cluster's care?"
         $step.Why = @(('Hyper-V does not move a VM to a server outside the cluster while the cluster cares for it. The move back puts it under ' +
             "the cluster's care again; the wizard then gives the role its old name, but not the rest of what it carried."))
@@ -89,11 +89,11 @@ function New-MoveCareOffStep {
     return (New-FlowStep @step)
 }
 
-# Step I.3: the check again, once the role is gone. Needed only for a VM that the list showed as
+# Step I.3: the check again, once the role is gone. It applies only to a VM that the list showed as
 # clustered. It reads; when Hyper-V still objects, it fails and the VM's flow ends there.
 function New-MoveRecheckStep {
     param([string]$Id, $Ctx)
-    $step = @{ Id = $Id; Name = 'Check again'; Needed = [bool]$Ctx.ListRow.clustered
+    $step = @{ Id = $Id; Name = 'Check again'; Needed = [bool]$Ctx.ListRow.clustered; Applies = [bool]$Ctx.ListRow.clustered
         What = @(("waits until Hyper-V on $($Ctx.Node.Name) shows $($Ctx.Name) as no longer clustered (at most 120 seconds), then asks Hyper-V " +
             'again whether the move can be made (Compare-VM).'))
         Why = @(("some of Hyper-V's objections at step I.1 only meant that the cluster still cared for the VM; they are checked here, once the " +

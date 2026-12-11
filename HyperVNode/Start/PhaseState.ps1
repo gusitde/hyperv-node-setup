@@ -12,6 +12,16 @@ $script:Phases = @(
 )
 $script:PhaseResultWords = @{ 0 = 'done'; 1 = 'not complete'; 2 = 'stopped by you'; 3 = 'a step failed'; 10 = 'waits for the restart of Windows' }
 
+# What phase 5 notes for the result of its run (Set-PhaseNoCare): the number of VMs it left on a node
+# without the cluster's care by a plain no at step O.3, when nothing else stayed undone. The first
+# page then says "done; <n> VM(s) left without the cluster's care" for its exit code 1. 0 = no note.
+$script:PhaseNoCare = 0
+
+function Set-PhaseNoCare {
+    param([int]$Count)
+    $script:PhaseNoCare = $Count
+}
+
 function Get-PhaseStatePath {
     return (Get-OutputPath -Name 'HyperV-Node.phases.json')
 }
@@ -32,9 +42,11 @@ function Read-PhaseState {
 # Notes the result of a phase that just ran. A note that cannot be written is left out: the first
 # page then says "not run yet", and the phase itself still reads the truth.
 function Save-PhaseResult {
-    param([int]$Phase, [int]$Code)
+    param([int]$Phase, [int]$Code, [int]$NoCare = 0)
     $state = Read-PhaseState
-    $state["$Phase"] = [pscustomobject]@{ code = $Code; at = (Get-TimeStamp) }
+    $one = [ordered]@{ code = $Code; at = (Get-TimeStamp) }
+    if ($NoCare -gt 0) { $one['noCare'] = $NoCare }
+    $state["$Phase"] = [pscustomobject]$one
     $out = [ordered]@{ _note = 'The result of the last run of each phase, as the first page of Setup-HyperVNode shows it.' }
     $out['_computer'] = "$env:COMPUTERNAME"
     foreach ($key in @($state.Keys | Sort-Object)) { $out[$key] = $state[$key] }
@@ -49,6 +61,10 @@ function Get-PhaseStateText {
     if (-not $note) { return 'not run yet' }
     $word = $script:PhaseResultWords[[int]$note.code]
     if (-not $word) { $word = "ended with code $($note.code)" }
+    $n = 0
+    if ([int]$note.code -eq 1 -and [int]::TryParse("$($note.noCare)", [ref]$n) -and $n -gt 0) {
+        $word = "done; $n VM$(if ($n -ne 1) { 's' }) left without the cluster's care"
+    }
     return "$word ($($note.at))"
 }
 
@@ -125,7 +141,8 @@ function Invoke-Phase {
     param([int]$Number, $Cfg)
     $phase = @($script:Phases | Where-Object { $_.Number -eq $Number })[0]
     $couldChange = (Test-CanAsk)
+    $script:PhaseNoCare = 0
     $code = [int]@(& $phase.Run $Cfg)[-1]
-    if (($couldChange -and (Test-CanAsk)) -or $Number -in 3, 4, 6) { Save-PhaseResult -Phase $Number -Code $code }
+    if (($couldChange -and (Test-CanAsk)) -or $Number -in 3, 4, 6) { Save-PhaseResult -Phase $Number -Code $code -NoCare $script:PhaseNoCare }
     return $code
 }

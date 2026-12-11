@@ -36,6 +36,41 @@ function Assert-MoveMacs {
     if ($now -ne $then) { throw "the MAC addresses of $($Ctx.Name) are $now now; they were $then before the move" }
 }
 
+# What the verify step says of the MAC addresses ($Cards: the cards at the check): that the cards
+# kept them, where a card had one to compare; and each card that had none to compare, by name: no
+# MAC address yet (a VM never turned on), or a dynamic one that a move by copy does not compare.
+function Get-MoveMacSaid {
+    param($Ctx, [object[]]$Cards)
+    $copy = ("$($Ctx.Plan.Method)" -eq 'copy')
+    $all = @($Cards | Where-Object { $_ })
+    $none = @($all | Where-Object { Test-MoveNoMac "$($_.Mac)" } | ForEach-Object { "'$($_.Name)'" })
+    $new = @($all | Where-Object { $copy -and $_.DynamicMac -and -not (Test-MoveNoMac "$($_.Mac)") } | ForEach-Object { "'$($_.Name)'" })
+    $said = ''
+    if ($all.Count -gt $none.Count + $new.Count) { $said = ', with its MAC addresses' }
+    if ($none.Count -gt 0) { $said += "; no MAC address yet on the card $($none -join ', ') (Hyper-V gives one when the VM is first turned on)" }
+    if ($new.Count -gt 0) { $said += "; the dynamic MAC address of the card $($new -join ', ') is not compared after a move by copy" }
+    return $said
+}
+
+# After the move of step I.4 or O.2 (the import, for a move by copy): one INFO line for each card of the
+# VM, read back at the destination: the switch it is on there, or that it is not connected. A read that
+# fails is one INFO line, and nothing is said when the VM is not there: the step's check says where it is.
+function Write-MoveCardsNow {
+    param($Plan)
+    $there = Get-MoveSideText -Plan $Plan -Side 'to'
+    try {
+        $vm = Get-MoveVM -Id "$($Plan.Row.id)" -Fqdn (Get-MoveCopyFqdn -Plan $Plan -Side 'to')
+        if (-not $vm) { return }
+        $nics = @(Get-VMNetworkAdapter -VM $vm -ErrorAction Stop | Where-Object { $_ })
+    }
+    catch { Write-Line 'INFO' "The cards of $($Plan.Row.name) on $there could not be read now ($((Get-MoveErrorLine $_).TrimEnd('.')))."; return }
+    foreach ($nic in $nics) {
+        $on = "not connected on $there"
+        if ("$($nic.SwitchName)") { $on = "on '$($nic.SwitchName)' on $there" }
+        Write-Line 'INFO' "card '$($nic.Name)': $on"
+    }
+}
+
 # The ping after the move: where the VM answered at the check (Ctx.Answer), it must answer now (else
 # it throws with the likely cause: the VLAN); where it did not, its network is not checked (WARN).
 # Sets Ctx.Net.
@@ -118,5 +153,6 @@ function Invoke-MoveVerify {
     if ($Ctx.Net -eq 'answered') { $ping = "it answers a ping at $($Ctx.Answer)" }
     $others = Get-MoveOthersText -Others $Ctx.Run.Others
     $to = Get-MoveSideText -Plan $Ctx.Plan -Side 'to'
-    $Ctx.VerifyText = "$($Ctx.Name) is on $to and on no other server that was asked$others, with its MAC addresses; $ping"
+    $macs = Get-MoveMacSaid -Ctx $Ctx -Cards @($Ctx.Row.cards)
+    $Ctx.VerifyText = "$($Ctx.Name) is on $to and on no other server that was asked$others$macs; $ping"
 }

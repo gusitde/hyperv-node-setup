@@ -72,9 +72,21 @@ function Add-MoveResult {
 # broken in the middle of the columns by the window (seen on a real server).
 $script:MoveEndTextMax = 60
 
+# What the time of a VM in the end table measures, by how the run moved (Run.Method): how long the VM
+# was off for its move by copy, or how long Hyper-V's live move took. A move step's own time is longer.
+function Get-MoveEndTimeText {
+    param($Run)
+    $what = 'how long the move of the VM itself took'
+    if ("$($Run.Method)" -eq 'copy') {
+        $what = 'how long the VM was off for its move by copy, from its shut-down until it was started again (registered, for a VM that was off)'
+    }
+    elseif ("$($Run.Method)" -eq 'live') { $what = "how long Hyper-V's move of the running VM (Move-VM) took" }
+    return "Time: $what. The time of the move step (I.4, O.2) in the table of each VM is longer: it holds the reads and checks of the step too."
+}
+
 # The end of a run: every marked VM with its result, its time and where it is now. A table while
-# every result is short; else one line for each VM. Then a line for each card of a VM that arrived
-# whose switch name the destination lacked (Get-MoveCardFates).
+# every result is short; else one line for each VM. Then what the time measures (when a VM has one),
+# and a line for each card of a VM that arrived whose switch name the destination lacked (Get-MoveCardFates).
 function Write-MoveEndTable {
     param($Run)
     Write-Section 'THE VMS OF THIS RUN'
@@ -83,7 +95,19 @@ function Write-MoveEndTable {
         Write-Table ($rows | ForEach-Object { [pscustomobject]@{ VM = $_.VM; Result = $_.Result; Time = $_.Time; 'Now on' = $_.'Now on' } })
     }
     else { foreach ($r in $rows) { Write-Line 'INFO' "$($r.VM) (now on $($r.'Now on'), time $($r.Time)): $($r.Result)" } }
+    if (@($rows | Where-Object { "$($_.Time)" -ne '-' }).Count -gt 0) { Write-Line 'INFO' (Get-MoveEndTimeText -Run $Run) }
     foreach ($note in @($Run.CardNotes | Where-Object { $_ })) { Write-Line 'INFO' $note }
+}
+
+# After flow O: when every VM of the run is moved, and the ones on a node without the cluster's care
+# are there by a plain no at step O.3 or because this server makes no role (Run.NoCare: their entries
+# are closed), the first page says "done" with their number (Set-PhaseNoCare). The exit code stays 1.
+function Set-MoveRunNote {
+    param($Run)
+    $left = @($Run.Results | Where-Object { "$($_.Kind)" -eq 'left' })
+    if ($left.Count -eq 0 -or @($Run.Results | Where-Object { "$($_.Kind)" -notin 'moved', 'left' }).Count -gt 0) { return }
+    if (@($left | Where-Object { @($Run.NoCare) -notcontains "$($_.VM)" }).Count -gt 0) { return }
+    Set-PhaseNoCare -Count $left.Count
 }
 
 # The exit code of a flow over its VMs: 3 when a step failed for any VM; else 1 when a VM was not

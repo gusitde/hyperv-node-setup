@@ -22,13 +22,16 @@ $script:ChangeMarks = @{ server = 'CHANGES THIS SERVER'; directory = 'CHANGES AC
 #   Check       { param($Ctx, $Step) } reads the result back; returns @{ Ok; Text } (New-StepCheck)
 #   Again       the action can be repeated as it is: after a failure the step can be tried again in place
 #               (Test-FlowStepAgain). A step that only reads always can.
+#   Applies     $false for a step that does not apply this time (step I.2 for a VM without a cluster role):
+#               it is not run, not shown in the results table and not counted. Needed $false is a step
+#               whose result is there already: it is shown DONE.
 function New-FlowStep {
-    param([string]$Id, [string]$Name, [bool]$Needed = $true, [string]$Changes = '', [string[]]$Marks = @(),
+    param([string]$Id, [string]$Name, [bool]$Needed = $true, [bool]$Applies = $true, [string]$Changes = '', [string[]]$Marks = @(),
         [string[]]$What = @(), [string[]]$Why = @(), [string]$Command = '', [string]$Ask = 'Run this step?',
         [switch]$Typed, [string]$OnNo = 'stop', [string]$OnFail = 'stop', $Data = $null, [scriptblock]$Ready, [scriptblock]$Action, [scriptblock]$Check,
         [switch]$Again, [string[]]$Risk = @())
     return [pscustomobject]@{
-        Id = $Id; Name = $Name; Needed = $Needed; Changes = $Changes; Marks = @($Marks); What = @($What); Why = @($Why)
+        Id = $Id; Name = $Name; Needed = $Needed; Applies = $Applies; Changes = $Changes; Marks = @($Marks); What = @($What); Why = @($Why)
         Command = $Command; Ask = $Ask; Typed = [bool]$Typed; OnNo = $OnNo; OnFail = $OnFail; Data = $Data
         Ready = $Ready; Action = $Action; Check = $Check; Again = [bool]$Again; Risk = @($Risk)
     }

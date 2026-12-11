@@ -64,6 +64,7 @@ The first page shows how the last run of each phase ended:
 | not run yet | There is no note for this phase on this server. |
 | done (date time) | The phase ended with exit code 0. |
 | not complete | Exit code 1: the phase could not go on, or is not complete. |
+| done; <n> VM(s) left without the cluster's care | Phase 5 ended with exit code 1 only because it left VMs on a node without the cluster's care by your plain no at step O.3 (or because this server makes no cluster role): every other marked VM was moved. Phase 5 names them under STATE at its next start. |
 | stopped by you | Exit code 2. |
 | a step failed | Exit code 3. |
 | waits for the restart of Windows | Exit code 10. |

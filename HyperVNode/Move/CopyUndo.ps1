@@ -151,10 +151,10 @@ function Confirm-MoveCopyPlanned {
     catch { throw "Whether Hyper-V holds a planned VM of $name on $to could not be read ($((Get-MoveErrorLine $_).TrimEnd('.'))). Nothing was moved." }
     if (-not $planned) { return }
     $hand = Get-MovePlannedHandText -Id "$($Plan.Row.id)" -Fqdn $fqdn
-    $why = @("Hyper-V on $to holds a planned VM of the id of $name ($($Plan.Row.id)): a copy read there before and never imported. Get-VM -Id " +
-        'finds it, the list of VMs does not. It is not a VM and never ran.',
-        "A move by copy reads its copy there as a planned VM of the same id: phase 5 moves $name only once this one is gone. Discarding it " +
-        "touches no VM: $name stays on $(Get-MoveSideText -Plan $Plan -Side 'from').", "Command: $hand")
+    $why = @(("What:    Hyper-V on $to holds a planned VM of the id of $name ($($Plan.Row.id)): a copy read there before and never imported. " +
+        'Get-VM -Id finds it, the list of VMs does not. It is not a VM and never ran.'),
+        ("Why:     a move by copy reads its copy there as a planned VM of the same id: phase 5 moves $name only once this one is gone. " +
+        "Discarding it touches no VM: $name stays on $(Get-MoveSideText -Plan $Plan -Side 'from')."), "Command: $hand")
     if (-not (Read-YesNo -Question "Discard the planned VM of $name on ${to}?" -Why $why)) {
         throw "$name is not moved: the planned VM of its id on $to stays (it is discarded by hand with: $hand). Nothing was moved."
     }

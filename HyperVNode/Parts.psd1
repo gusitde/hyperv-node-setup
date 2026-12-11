@@ -39,6 +39,7 @@
         'Log/Facts.ps1',
         'Log/SupportZip.ps1',
         'Move/Blockers.ps1',
+        'Move/CardBack.ps1',
         'Move/CardSwitch.ps1',
         'Move/CopyCards.ps1',
         'Move/CopyFiles.ps1',

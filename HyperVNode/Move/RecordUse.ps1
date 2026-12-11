@@ -46,6 +46,29 @@ function Get-MoveHomeEntry {
     return $found[-1]
 }
 
+# The VMs that the record shows on a node without the cluster's care, their entries closed: for each
+# id whose latest entry went to the cluster with the result "moved, without the cluster's care: <why>"
+# (a plain no at step O.3, or this server makes no role). The entries, oldest first.
+function Get-MoveNoCareEntries {
+    param($Record)
+    $out = @()
+    foreach ($id in @($Record.Moves | Where-Object { $_ } | ForEach-Object { "$($_.id)" } | Select-Object -Unique)) {
+        $last = Get-MoveLast -Record $Record -Id $id
+        if ("$($last.way)" -eq 'to the cluster' -and "$($last.result)" -like "moved, without the cluster's care*") { $out += $last }
+    }
+    return $out
+}
+
+# The mark of a move by copy of an entry that ended with an error (Get-MoveCopyEndText): the latest
+# closed mark of its id and way, begun at the time of the entry or later. $null when there is none.
+function Get-MoveCopyFailed {
+    param($Record, $Entry)
+    $marks = @(@($Record.Copies) | Where-Object { $_ -and "$($_.id)" -eq "$($Entry.id)" -and "$($_.way)" -eq "$($Entry.way)" -and
+            "$($_.ended)" -and [string]::CompareOrdinal("$($_.at)", "$($Entry.at)") -ge 0 })
+    if ($marks.Count -eq 0 -or "$($marks[-1].result)" -notlike 'ended with an error*') { return $null }
+    return $marks[-1]
+}
+
 # True when the record holds the proof of the path for this cluster (its name, case ignored).
 function Test-MoveProof {
     param($Record, [string]$Cluster)
@@ -86,7 +109,7 @@ function Set-MoveRepairUnsafe {
 function New-MoveEntryCard {
     param($Plan, $Card)
     $now = "$(Get-MoveCardTarget -Plan $Plan -Card $Card)"
-    if (-not "$($Card.Switch)") { $now = '' }
+    if (-not "$($Card.Switch)") { $now = Get-MoveBackSwitch -Plan $Plan -Card $Card }
     return [ordered]@{ name = "$($Card.Name)"; mac = (ConvertTo-MoveMac "$($Card.Mac)"); was = "$($Card.Switch)"; now = $now
         dynamic = [bool]$Card.DynamicMac; vlan = "$($Card.Vlan)" }
 }

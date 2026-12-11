@@ -145,6 +145,7 @@ function Close-MoveOutOnNode {
         $result = "moved, without the cluster's care: $($care.Why)"
         if ($care.Open) { $result = 'moved'; $note = "without the cluster's care: $($care.Why)" }
         if ($kind -ne 'failed') { $kind = 'left' }
+        if (-not $care.Open) { $Run.NoCare = @($Run.NoCare) + @($Ctx.Name) }
         $left = "left on $Node without the cluster's care"
         if ($role.State -eq 'unknown') { $left = "left on $Node, perhaps without the cluster's care" }
         $text = "$text; $left"
@@ -205,5 +206,6 @@ function Invoke-MoveOut {
     Set-MoveRunLive -Run $Run -Rows $pick.Rows
     foreach ($row in @($pick.Rows)) { Invoke-MoveOutVM -Run $Run -Row $row -Place $place }
     Write-MoveEndTable -Run $Run
+    Set-MoveRunNote -Run $Run
     return (Get-MoveRunExit -Run $Run)
 }

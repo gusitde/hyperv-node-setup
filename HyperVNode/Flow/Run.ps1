@@ -164,7 +164,7 @@ function Get-FlowEnd {
 # Returns @{ Exit; Rows }: Exit is 0 when every needed step is done.
 function Invoke-FlowSteps {
     param([string]$Title, [object[]]$Steps, $Ctx)
-    $todo = @($Steps | Where-Object { $_.Needed })
+    $todo = @($Steps | Where-Object { $_.Needed -and $false -ne $_.Applies })
     $rows = @()
     $exit = 0
     for ($i = 0; $i -lt $todo.Count; $i++) {
