@@ -33,17 +33,22 @@ function Request-MoveBrokenStart {
 # Why the files of a mark are not offered for removal, or '': a VM of the destination side has its
 # configuration or a disk in the folder (the VMs of this server, or of every node of the cluster: a
 # shared volume is reached from each, so a node that phase 5 does not use stops the offer), or
-# those VMs cannot be read.
+# those VMs cannot be read. An INFO line says before the read what is read and why: on a cluster
+# with many VMs the read takes a while.
 function Get-MoveBrokenUseWhy {
     param($Run, $Now)
     $folder = "$($Now.Mark.folder)".TrimEnd('\')
     $computers = @('')
+    $where = 'this server'
     if ($Now.Sides.To) {
         $unasked = @($Run.Others | Where-Object { $_ } | ForEach-Object { "$($_.Name)" })
         if ($unasked.Count -gt 0) { return "the VMs on $($unasked -join ', ') could not be asked whether one of them uses $folder" }
         $computers = @($Run.Nodes | Where-Object { $_ } | ForEach-Object { "$($_.Fqdn)" })
         if ($computers.Count -eq 0) { return "no node of the cluster can be asked whether one of its VMs uses $folder" }
+        $where = "every node of the cluster ($(@($Run.Nodes | Where-Object { $_ } | ForEach-Object { "$($_.Name)" }) -join ', '))"
     }
+    Write-Line 'INFO' ("Reading every VM of $where now, with its disks: the files of the broken copy of $($Now.Mark.vm) are offered for " +
+        "removal only when no VM has its configuration or a disk in $folder.")
     $inside = { param($p) $p -and ("$p".TrimEnd('\') -ieq $folder -or (Test-MoveFolderUnder -Path "$p" -Root $folder)) }
     try { $vms = @($computers | ForEach-Object { Get-MoveBrokenVMs -Fqdn $_ }) }
     catch { return "the VMs of $($Now.Sides.ToText) could not be read ($((Get-MoveErrorLine $_).TrimEnd('.')))" }

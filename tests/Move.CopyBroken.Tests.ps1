@@ -78,7 +78,8 @@ Describe 'A move by copy that is broken off' {
     #           in its folder on the node,
     #   When    the page of phase 5 reads it and the person says y to the start and types yes to the removal; then the same with a VM
     #           of the node that has a disk in that folder; then with no node to ask; then with a node whose VMs cannot be read,
-    #   Then    one WARN line says what is where, with the size of each file; the VM is started and read back; only the two files
+    #   Then    one WARN line says what is where, with the size of each file; an INFO line says before the read of the VMs of every
+    #           node what is read and why; the VM is started and read back; only the two files
     #           and the then empty folders are removed, and the mark is closed; a folder in use, or one that no node was asked
     #           about, is not offered; a read that fails offers nothing,
     #   So that a broken copy is repaired by the wizard, and never at the cost of a file that a VM uses,
@@ -99,6 +100,9 @@ Describe 'A move by copy that is broken off' {
         $read = '^WARN The move by copy of APP-COPY02 to AZL-N1, begun .+, was broken off\. Read now: it is registered on this server, Off \(it was ' +
             'Running before the move\); no VM of its id is on AZL-N1; files of the copy in .+7A6B\.vmcx \(4 KB\), .+APP-COPY02\.vhdx \(4 KB\)\.$'
         @(Get-HVLineMatch $read).Count | Should -Be 1
+        $info = '^INFO Reading every VM of every node of the cluster \(AZL-N1\) now, with its disks: the files of the broken copy of APP-COPY02 ' +
+            'are offered for removal only when no VM has its configuration or a disk in .+APP-COPY02\.$'
+        @(Get-HVLineMatch $info).Count | Should -Be 1
         @(Get-HVConsoleMatch 'Start APP-COPY02 again on this server\?').Count | Should -Be 1
         @(Get-HVConsoleMatch 'Remove the files of the broken copy of APP-COPY02 on AZL-N1\?').Count | Should -Be 1
         Should -Invoke Start-VM -Times 1 -Exactly
