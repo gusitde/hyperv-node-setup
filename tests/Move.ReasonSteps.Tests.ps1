@@ -12,8 +12,9 @@ Describe 'What a person can do about a VM that cannot move' {
     #           whose reason no entry knows,
     #   When    the lists of a flow are written,
     #   Then    under each VM's reasons one INFO line "what you can do:" gives the step of each known reason: for the TPM that
-    #           this wizard does not move such a VM and how to move it yourself (the key of its guardian exported at the source
-    #           and imported at the destination, then your own tools); for the two disks to rename one disk file with the VM shut
+    #           this wizard does not move such a VM and how to move it yourself (the two certificates of its guardian with their
+    #           private keys, exported from the store 'Shielded VM Local Certificates' of the source and imported into the same store
+    #           at the destination, then your own tools); for the two disks to rename one disk file with the VM shut
     #           down and attach it again; a reason that names its step already (the ISO) and an unknown one get none,
     #   So that a VM that cannot move is never a dead end, and nothing is promised that the wizard does not do,
     #   As measured by the INFO lines of the list.
@@ -24,8 +25,9 @@ Describe 'What a person can do about a VM that cannot move' {
                 'an ISO is attached: Hyper-V stops the move with error 0xC03A0014: eject it first') }
         $odd = @{ Row = @{ name = 'APP-ODD01'; computer = 'HV-NODE-01' }; Why = @('something the wizard has no word for') }
         Write-MoveLists -Can @() -Cannot @($tpm, $twin, $odd)
-        $step = '^INFO APP-TPM01: what you can do: this wizard does not move such a VM\. To move it yourself: export the key of its guardian ' +
-            '\(its key protector\) at the source, import it at the destination, and move the VM with your own tools\.$'
+        $step = '^INFO APP-TPM01: what you can do: this wizard does not move such a VM\. To move it yourself: export the two certificates of ' +
+            'its guardian with their private keys \(certificate store ''Shielded VM Local Certificates'' of the source server\), import them ' +
+            'into the same store at the destination, and move the VM with your own tools\.$'
         (Get-HVLineMatch $step).Count | Should -Be 1
         $step = '^INFO APP-TWO01: what you can do: shut the VM down, rename one of the two disk files, attach it again under its new name, ' +
             'then run the move again\.$'

@@ -29,7 +29,7 @@ In the list before the marking, a VM that a reason keeps from moving stands unde
 | A pass-through disk | Copy the data of the pass-through disk into a virtual disk, take the pass-through disk out of the VM, then run the move again. |
 | An assigned device or a GPU partition | Remove the device or the GPU partition from the VM (Hyper-V Manager), then run the move again. |
 | A shared virtual disk | This wizard does not move a VM of a guest cluster: move it with your own tools. |
-| A virtual TPM | This wizard does not move such a VM. To move it yourself: export the key of its guardian (its key protector) at the source, import it at the destination, and move the VM with your own tools. |
+| A virtual TPM | This wizard does not move such a VM. To move it yourself: export the two certificates of its guardian with their private keys (certificate store 'Shielded VM Local Certificates' of the source server), import them into the same store at the destination, and move the VM with your own tools. |
 | Hyper-V Replica | Remove its replication first, and set it up again at the destination after the move. |
 | The size of its disks could not be read | Make sure that its disk files can be reached from this server, then run the move again. |
 | Two disks of one file name | Shut the VM down, rename one of the two disk files, attach it again under its new name, then run the move again. |

@@ -19,8 +19,9 @@ $script:MoveReasonSteps = @(
     @{ Match = '^it has an assigned device or a GPU partition'; Step = ('remove the device or the GPU partition from the VM (Hyper-V ' +
             'Manager), then run the move again') }
     @{ Match = '^it has a shared virtual disk'; Step = 'this wizard does not move a VM of a guest cluster: move it with your own tools' }
-    @{ Match = '^it has a virtual TPM'; Step = ('this wizard does not move such a VM. To move it yourself: export the key of its guardian (its key ' +
-            'protector) at the source, import it at the destination, and move the VM with your own tools') }
+    @{ Match = '^it has a virtual TPM'; Step = ('this wizard does not move such a VM. To move it yourself: export the two certificates of its ' +
+            'guardian with their private keys (certificate store ''Shielded VM Local Certificates'' of the source server), import them into ' +
+            'the same store at the destination, and move the VM with your own tools') }
     @{ Match = '^Hyper-V Replica is set up'; Step = 'remove its replication first, and set it up again at the destination after the move' }
     @{ Match = '^the size of its disks could not be read'; Step = 'make sure that its disk files can be reached from this server, then run the move again' }
     @{ Match = '^two of its disks have the same file name'; Step = $script:MoveSameNameStep }
