@@ -60,7 +60,7 @@ function Get-MoveCardLines {
         $text = "card '$($card.Name)' ($(ConvertTo-MoveMac "$($card.Mac)")): on the switch '$($card.Switch)' now; "
         if (-not "$($card.Switch)") { $text = "card '$($card.Name)' ($(ConvertTo-MoveMac "$($card.Mac)")): not connected to a switch, and it stays so" }
         elseif ($null -eq $to) { $text += "$there has no switch of that name, and none is chosen for it" }
-        elseif ("$to" -eq '') { $text += 'stays unconnected: Azure verification for VMs works only on Azure Local' }
+        elseif ("$to" -eq '') { $text += (Get-MoveUnconnectedText -Card $card -Plan $Plan) }
         elseif ("$to" -eq "$($card.Switch)") { $text += "it goes on the switch of that name on $there" }
         else { $text += "$there has no switch of that name: it is connected to '$to' there" }
         $text += "; $(Format-MoveVlan "$($card.Vlan)")"
@@ -105,7 +105,8 @@ function Get-MovePlanLines {
     $chosen = "$($Plan.ChosenVolume.Path)"
     if ($Plan.Volume -and $chosen -and "$($Plan.Volume.Path)" -ine $chosen) { $first += " on $($Plan.Volume.Path), where it came from, not to $chosen" }
     $size = "its disks hold $(Format-GB $row.usedGB) now, in $($row.disks) disk(s)"
-    if ([int]$row.checkpoints -gt 0) { $size += "; its $($row.checkpoints) checkpoint(s) travel with it and make the move longer" }
+    $travel = ([int]$row.checkpoints -gt 0 -and "$($Plan.Method)" -ne 'copy')
+    if ($travel) { $size += "; its $($row.checkpoints) checkpoint(s) travel with it and make the move longer" }
     $lines = @($first, $size)
     if ("$($Plan.Method)" -eq 'copy') { $lines += @(Get-MoveCopyWords -Plan $Plan | ForEach-Object { "$_".TrimEnd('.') }) }
     elseif ($row.running) { $lines += 'it is running, and it keeps running during the move' }
@@ -126,22 +127,58 @@ function Get-MovePlanWarnings {
     $lost = 0
     foreach ($card in @($Plan.Row.cards | Where-Object { $_ -and "$($_.Switch)" })) {
         $to = Get-MoveCardTarget -Plan $Plan -Card $card
-        if ($null -ne $to -and "$to" -eq '') { $lost++ }
+        if ($null -ne $to -and "$to" -eq '' -and (Test-MovePlatformSwitch -Name "$($card.Switch)")) { $lost++ }
     }
     if ($lost -gt 0) { $found += "$($Plan.Row.name) loses Azure verification for VMs on $(Get-MoveSideText -Plan $Plan -Side 'to')" }
     if ($Target -and $Target.Thin -and $null -ne $Target.AlertRoomGB -and $null -ne $Plan.Row.usedGB) {
         $need = [math]::Round([double]$Plan.Row.usedGB * 1.05 + 10, 1)
-        if ($need -gt [double]$Target.AlertRoomGB) {
-            $below = [math]::Max([double]$Target.AlertRoomGB, 0)
-            $free = "$(Format-Number $below 1) GB are free below that line"
-            $found += "the storage pool passes $($Target.AlertPct)% used with this move: it needs $(Format-Number $need 1) GB, $free"
-        }
+        if ($need -gt [double]$Target.AlertRoomGB) { $found += Get-MovePoolWarnText -Target $Target -NeedGB $need -Row $Plan.Row }
     }
     return $found
 }
 
-# The WARN lines after a move: what the VM does not keep by itself. Way 'to this server': a start
-# action Nothing (the cluster started it before). Both ways: a dynamic MAC address (a VM that a
+# How many copies of each disk the pool keeps, in words.
+function Get-MovePoolCopies {
+    param($Target)
+    if ([double]$Target.Ratio -eq 1) { return 'one copy' }
+    return "$(Format-Number ([double]$Target.Ratio) 0) copies"
+}
+
+# What a move adds to a pool, in plain words: what the disks of the VM ($Row) hold now, and up to what
+# they can grow (their full size; dynamic disks grow later, in the pool).
+function Get-MovePoolAddText {
+    param($Row)
+    $grow = 'how far they can grow could not be read'
+    if ($null -ne $Row.diskGB) { $grow = "they can grow up to $(Format-Number ([double]$Row.diskGB) 1) GB" }
+    return "$(Format-Number ([double]$Row.usedGB) 1) GB of disks now, and $grow"
+}
+
+# The WARN of a move that takes a thin pool past its lowest alert line, in plain words: the size of
+# the pool, what is used of it now, where the line is, what the move adds now and up to what its disks
+# can grow (Get-MovePoolAddText), what the check counts for it ($NeedGB), and whether the move itself
+# has room on the volume (it may have room and still pass the line). A pool that is past the line
+# already before the move is said so: the move does not take it there.
+function Get-MovePoolWarnText {
+    param($Target, [double]$NeedGB, $Row)
+    $size = [double]$Target.PoolSizeGB; $used = [double]$Target.PoolUsedGB
+    $pct = 0
+    if ($size -gt 0) { $pct = $used / $size * 100 }
+    $adds = Get-MovePoolAddText -Row $Row
+    $text = ('the storage pool passes its alert line with this move: the pool holds {0} GB, {1} GB of it are used now ({2}%), the alert line ' +
+        'is at {3}% ({4} GB); the move adds {5} (the check counts {6} GB for it, with its margin), and the pool keeps {7} of each') -f
+    (Format-Number $size 1), (Format-Number $used 1), (Format-Number $pct 1), $Target.AlertPct, (Format-Number ($size * [double]$Target.AlertPct / 100) 1),
+    $adds, (Format-Number $NeedGB 1), (Get-MovePoolCopies $Target)
+    if ($size -gt 0 -and $pct -ge [double]$Target.AlertPct) {
+        $text = 'the storage pool is past its alert line already ({0}% used, the line is at {1}%); this move adds {2}' -f (Format-Number $pct 1),
+        $Target.AlertPct, $adds
+    }
+    $free = "$(Format-Number ([double]$Target.FreeGB) 1) GB are free for it"
+    if ($null -ne $Target.FreeGB -and $NeedGB -le [double]$Target.FreeGB) { return "$text. The move itself has room: $free." }
+    return "$text. The move itself has no room: $free."
+}
+
+# The WARN lines after a move: what the VM does not keep by itself (its start action: Write-MoveStartLine).
+# Both ways: a dynamic MAC address (a VM that a
 # move by copy started anew has got its new one already; a card that has no MAC address yet has
 # none to keep and gets no line). Way 'to the
 # cluster': a card that the record says was on a switch of Azure Local itself and is not connected.
@@ -152,10 +189,6 @@ function Get-MoveVerifyWarnings {
     $range = "this server's range"
     if ($Way -eq 'to the cluster') { $get += " -ComputerName $(ConvertTo-QuotedLiteral "$($Plan.To)")"; $range = "the range of $($Plan.ToLabel)" }
     $found = @()
-    if ($Way -eq 'to this server' -and "$($Row.startAction)" -eq 'Nothing') {
-        $found += ("$($Row.name) does not start by itself when this server restarts. The cluster started it before. This command sets it (the wizard " +
-            "does not run it): $get | Set-VM -AutomaticStartAction StartIfRunning")
-    }
     $started = ("$($Plan.Method)" -eq 'copy' -and $Row.running)
     foreach ($card in @($Row.cards | Where-Object { $_ -and $_.DynamicMac -and -not (Test-MoveNoMac "$($_.Mac)") })) {
         $m = ConvertTo-MoveMac "$($card.Mac)"

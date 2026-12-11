@@ -120,4 +120,19 @@ Describe 'Settings: the cluster, target and text types' {
         $t.Ok | Should -BeFalse
         $t.Reason | Should -Match 'at most 300'
     }
+    It 'names: a list or one text with commas gives the list; a control character, a name over 200 characters or 41 names are refused' {
+        $spec = Get-SettingSpec 'EventLogs'
+        @((Test-SettingValue -Spec $spec -Value @('System', ' Application ')).Value) | Should -Be @('System', 'Application')
+        $two = @((Test-SettingValue -Spec $spec -Value 'System, Microsoft-Windows-WinRM/Operational').Value)
+        $two | Should -Be @('System', 'Microsoft-Windows-WinRM/Operational')
+        (Test-SettingValue -Spec $spec -Value ('Sys' + [char]7 + 'tem')).Ok | Should -BeFalse
+        (Test-SettingValue -Spec $spec -Value ('x' * 201)).Ok | Should -BeFalse
+        $t = Test-SettingValue -Spec $spec -Value @(1..41 | ForEach-Object { "Log$_" })
+        $t.Ok | Should -BeFalse
+        $t.Reason | Should -Match '^EventLogs: at most 40 names$'
+        @($script:Defaults.EventLogs) | Should -Be @('*')
+        $skip = @('Security', 'Microsoft-Windows-PowerShell/Operational', 'Windows PowerShell', 'PowerShellCore/Operational')
+        @($script:Defaults.EventLogsSkip) | Should -Be $skip
+        $script:Defaults.EventMaxPerRead | Should -Be 2000
+    }
 }

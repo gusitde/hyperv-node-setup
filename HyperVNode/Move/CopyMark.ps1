@@ -1,0 +1,140 @@
+# The mark of a move by copy in the record of the moves (key copies). It is written, and read back,
+# before the VM is shut down for its copy, and closed when the move ends, however it ends. A mark
+# that stays open says that a copy was broken off (the window closed, or Ctrl+C): the next start
+# names it from what the servers show then, and offers the two repairs (Phases/MoveBroken.ps1).
+#   at, vm, id        when the copy began, the VM and its id
+#   way               'to the cluster' (from this server to a node) or 'to this server' (from a node)
+#   node, nodeLabel   the full name of the node of the move, and the name shown for it
+#   folder            the folder at the destination; files: the files the copy writes there, as paths
+#                     below that folder ('Virtual Machines\<leaf>', 'Virtual Hard Disks\<leaf>')
+#   state, startAction   the state of the VM and its automatic start action before the move
+#   ended, result     when and how the move ended ('' while it is open)
+
+# The two folders below the folder of a copy that the copy writes into (Get-MoveCopyList).
+$script:MoveCopySubs = @('Virtual Machines', 'Virtual Hard Disks')
+
+# The path of a file of the copy list below the folder of the copy.
+function Get-MoveCopyMarkPath {
+    param($Item)
+    $sub = 'Virtual Machines'
+    if ("$($Item.Kind)" -eq 'disk') { $sub = 'Virtual Hard Disks' }
+    return "$sub\$($Item.Leaf)"
+}
+
+# A new mark for the plan of a move by copy and its list of files (Get-MoveCopyList).
+function New-MoveCopyMark {
+    param($Plan, [object[]]$List)
+    $way = 'to the cluster'; $node = "$($Plan.To)"; $label = "$($Plan.ToLabel)"
+    if ("$($Plan.From)") { $way = 'to this server'; $node = "$($Plan.From)"; $label = "$($Plan.FromLabel)" }
+    $files = @($List | Where-Object { $_ } | ForEach-Object { Get-MoveCopyMarkPath -Item $_ })
+    return [ordered]@{ at = (Get-TimeStamp); vm = "$($Plan.Row.name)"; id = (ConvertTo-MoveId -Id "$($Plan.Row.id)"); way = $way; node = $node
+        nodeLabel = $label; folder = "$($Plan.Folder)"; files = $files; state = "$($Plan.Vm.State)"; startAction = "$($Plan.Row.startAction)"
+        ended = ''; result = '' }
+}
+
+# True when a text is a file of a mark as the record takes it: below one of the two folders of a
+# copy, one name deep, with no way out of the folder.
+function Test-MoveCopyMarkFile {
+    param([string]$Path)
+    $parts = @("$Path" -split '\\')
+    if ($parts.Count -ne 2 -or $script:MoveCopySubs -cnotcontains $parts[0]) { return $false }
+    return ($parts[1] -and $parts[1] -notmatch '[\\/:*?"<>|]' -and $parts[1] -ne '.' -and $parts[1] -ne '..')
+}
+
+# One mark of the record as it is kept, every field checked; $null when it does not fit (its id is no
+# GUID, its way is neither of the two, its folder is no path the record takes).
+function ConvertTo-MoveCopyMark {
+    param($Mark)
+    if ($null -eq $Mark) { return $null }
+    $id = ConvertTo-MoveId -Id (Get-RecordText -Value $Mark.id -Max 40)
+    $way = Get-RecordText -Value $Mark.way -Max 40
+    $folder = Get-RecordFolder $Mark.folder
+    if (-not $id -or @('to the cluster', 'to this server') -cnotcontains $way -or -not $folder) { return $null }
+    $files = @(@($Mark.files) | ForEach-Object { Get-RecordText -Value $_ -Max 200 } | Where-Object { Test-MoveCopyMarkFile -Path $_ } |
+            Select-Object -Unique)
+    $words = @{}
+    foreach ($key in 'state', 'startAction') {
+        $words[$key] = Get-RecordText -Value $Mark.$key -Max 30
+        if ($words[$key] -notmatch '\A[A-Za-z]*\z') { $words[$key] = '' }
+    }
+    return [ordered]@{ at = (Get-RecordStamp $Mark.at); vm = (Get-RecordText $Mark.vm); id = $id; way = $way; node = (Get-RecordComputer $Mark.node)
+        nodeLabel = (Get-RecordText -Value $Mark.nodeLabel -Max 64); folder = $folder; files = $files; state = $words.state
+        startAction = $words.startAction; ended = (Get-RecordStamp $Mark.ended); result = (Get-RecordText -Value $Mark.result -Max 300) }
+}
+
+# The marks of the record that are open: copies that began and did not end.
+function Get-MoveCopyOpen {
+    param($Record)
+    return @(@($Record.Copies) | Where-Object { $_ -and -not "$($_.ended)" })
+}
+
+# The marks the record keeps: every open one (a broken copy is named until it is repaired), and the
+# last 400 closed ones, as many as the entries of the moves (Add-MoveEntry). The order stays.
+function Limit-MoveCopyMarks {
+    param([object[]]$Marks)
+    $all = @($Marks | Where-Object { $_ })
+    $drop = @($all | Where-Object { "$($_.ended)" }).Count - 400
+    $kept = @()
+    foreach ($m in $all) {
+        if ($drop -gt 0 -and "$($m.ended)") { $drop--; continue }
+        $kept += $m
+    }
+    return $kept
+}
+
+# Writes a new mark into the record and reads it back, before the VM is shut down. Throws "the
+# record could not be saved in <file>: nothing is changed" when it is not there afterwards; the
+# mark is then taken out of the record in memory again.
+function Save-MoveCopyMark {
+    param($Record, $Mark)
+    $Record.Copies = @(Limit-MoveCopyMarks -Marks (@($Record.Copies) + @($Mark)))
+    $why = ''
+    try { Write-MoveRecordFile -Record $Record } catch { $why = " ($(Get-MoveErrorLine $_))" }
+    if (-not $why) {
+        $back = Read-MoveRecord
+        $key = "$($Mark.id)|$($Mark.at)"
+        if ($back.State -eq 'ok' -and @($back.Copies | Where-Object { "$($_.id)|$($_.at)" -eq $key }).Count -gt 0) { return }
+    }
+    $Record.Copies = @($Record.Copies | Where-Object { -not [object]::ReferenceEquals($_, $Mark) })
+    throw "the record could not be saved in $(Get-MoveRecordPath): nothing is changed$why"
+}
+
+# Closes a mark: when, and how the move ended. The record is saved (a failed save is a WARN line).
+function Close-MoveCopyMark {
+    param($Record, $Mark, [string]$Result)
+    if (-not $Record -or -not $Mark -or "$($Mark.ended)") { return }
+    $Mark.ended = Get-TimeStamp
+    $Mark.result = $Result
+    $null = Save-MoveRecord -Record $Record
+}
+
+# The line before a move by copy: what a closed window leaves, and that the next start repairs it.
+function Get-MoveCopyBreakText {
+    param($Plan)
+    $from = Get-MoveSideText -Plan $Plan -Side 'from'
+    return ("If this window closes during the copy, $($Plan.Row.name) stays on $from, whole and shut down. The next start of the wizard " +
+        "names the broken copy and offers to start it there again and to remove the files copied until then (they lie in $($Plan.Folder)).")
+}
+
+# Where the VM of a broken copy is, by how far the copy got.
+$script:MoveCopyBrokenAt = @{
+    stopping  = 'is on {0}, whole: it was being shut down for its copy (it was {1} before), and nothing was copied yet'
+    copying   = 'is on {0}, whole and off: it was shut down for its copy (it was {1} before)'
+    importing = ('is on {0}, off (it was {1} before), and it may be registered on {2} as well, or held there as a planned VM (the copy, ' +
+        'read and not imported): Hyper-V was taking in the copy there')
+    imported  = 'is registered on {2}, and it may still be registered on {0} too (it was {1} before)' }
+
+# The two lines of a copy that was broken off (the finally of Invoke-VMCopyMove), and nothing else:
+# where the VM is and in what state, where the files of the copy lie, and that the next start offers
+# the repairs.
+function Write-MoveCopyBroken {
+    param($Plan, $Mark, [string]$Stage)
+    $from = Get-MoveSideText -Plan $Plan -Side 'from'
+    $to = Get-MoveSideText -Plan $Plan -Side 'to'
+    $state = "$($Mark.state)"
+    if (-not $state) { $state = 'in a state that was not read' }
+    Write-Line 'WARN' ("The copy was broken off. $($Plan.Row.name) " + ($script:MoveCopyBrokenAt[$Stage] -f $from, $state, $to) + '.')
+    $repairs = 'to remove these files'
+    if ($state -eq 'Running') { $repairs = "to start $($Plan.Row.name) again on $from, and to remove these files" }
+    Write-Line 'WARN' "The files of the broken copy lie in $($Plan.Folder) on $to. The next start of the wizard names this copy and offers $repairs."
+}

@@ -12,12 +12,14 @@
 #   Method                 how this pair of servers moves VMs when it is known: copy, live, or ''
 #   Cpu                    the processors read in this run, by computer
 #   Results, Ended         the end table, and why the list ended ('' while it goes on)
+#   CardNotes              the lines for the cards whose switch name the destination lacked (Get-MoveCardFates)
+#   InSwitches             flow I: '<node>|<switch name>' -> the switch of this server for such cards, '' = not connected
 #   Left                   what an earlier run left half done (Get-MoveLeftRows)
 function New-MoveRun {
     param($Cfg)
     return @{ Cfg = $Cfg; Link = $null; Cluster = ''; ClusterAddress = ''; Nodes = @(); Others = @(); Record = $null
         Account = @{ Why = ''; Unread = '' }; Gap = $null; Cloud = @{ State = 'no'; Yes = @(); Unread = @() }; Live = ''; LiveAt = ''; Method = ''
-        Keep = $false
+        Keep = $false; CardNotes = @(); InSwitches = @{}
         Cpu = @{}; Results = @(); Ended = ''; Left = @(); HostLabel = "$env:COMPUTERNAME".ToUpperInvariant(); HostFqdn = '' }
 }
 
@@ -95,7 +97,7 @@ function Get-MoveTripLine {
     $places = @(Get-MovePlaces -Where $Where)
     $unread = @($Where.Unread | Where-Object { $_ }) -join ', '
     if ($unread) {
-        $text = ("The test VM of a proof that did not end is $(Get-MovePlacesText -Places $places); not asked: $unread. 'Prove the path' goes on " +
+        $text = ("The test VM of a proof that did not end is $(Get-MoveWhereText -Where $Where); not asked: $unread. 'Prove the path' goes on " +
             "once $unread can be asked.")
         return @{ Status = 'WARN'; Text = $text }
     }
@@ -106,6 +108,20 @@ function Get-MoveTripLine {
         return @{ Status = 'INFO'; Text = "The test VM is on $($places[0]) since $($Trip.at), a proof that did not end: 'Prove the path' brings it back." }
     }
     return $null
+}
+
+# The text that says the proof of the path is of an earlier test VM, or '': the proof of this cluster
+# names the id of its test VM, and the test VM of that name on this server now has another id (it was
+# made again). Not a stop: the path was proven, but not with the test VM that is here now. A proof
+# without an id (an older record), or no test VM of that name here, says nothing.
+function Get-MoveProofStaleText {
+    param($Run, [object[]]$Here)
+    $proof = $Run.Record.Proof
+    if (-not (Test-MoveProof -Record $Run.Record -Cluster $Run.Cluster) -or -not "$($proof.vmId)") { return '' }
+    $now = @($Here | Where-Object { "$($_.name)" -eq "$($Run.Cfg.VMName)" } | ForEach-Object { ConvertTo-MoveId -Id "$($_.id)" })
+    if ($now.Count -eq 0 -or $now -contains "$($proof.vmId)") { return '' }
+    return ("The proof of the path (with $($proof.node) on $($proof.at)) is of an earlier test VM (id $($proof.vmId)): the test VM " +
+        "$($Run.Cfg.VMName) on this server has the id $($now[0]) now, it was made again. Run 'Prove the path' again before you rely on the proof.")
 }
 
 # Where the test VM is: on a node since a proof that did not end (with a node that could not be asked,
@@ -121,12 +137,15 @@ function Write-MoveVMsState {
     if ($line) { Write-Line $line.Status $line.Text }
     elseif (@($here | Where-Object { "$($_.name)" -eq $name }).Count -gt 0) { Write-Line 'INFO' "The test VM $name is on this server." }
     else { Write-Line 'INFO' "The test VM $name was not found on this server." }
+    $stale = Get-MoveProofStaleText -Run $Run -Here $here
+    if ($stale) { Write-Line 'WARN' $stale }
     $came = @($here | Where-Object { Get-MoveOrigin -Record $Run.Record -Id "$($_.id)" } | ForEach-Object { "$($_.name)" })
     if ($came.Count -gt 0) { Write-Line 'INFO' "On this server from the cluster (the record says so): $($came -join ', ')" }
 }
 
 # The state of phase 5, read now: the proof, the test VM, the VMs from the cluster, and what was
-# left half done (Run.Left; in a session that can ask, the entries that are settled are written).
+# left half done (Run.Left; in a session that can ask, the entries that are settled are written), and
+# every move by copy that was broken off, with its repairs (Invoke-MoveBroken).
 function Read-MoveState {
     param($Run)
     Write-Section 'STATE'
@@ -134,6 +153,7 @@ function Read-MoveState {
     Write-MoveVMsState -Run $Run
     $Run.Left = @(Get-MoveLeftRows -Run $Run)
     Write-MoveLeft -Run $Run -Rows $Run.Left
+    Invoke-MoveBroken -Run $Run
 }
 
 # The WARN line of an open entry whose VM, or whose role, cannot be read on its node: what could not

@@ -5,13 +5,15 @@
 
 # One thing chosen from a list by number. Returns @{ Code; Value }: Code 0 with the chosen value,
 # 1 when there is nothing to choose from, 2 when no usable answer came. One choice only is taken
-# without a question, and an INFO line says so.
+# without a question, and an INFO line says so; $Only says it in other words when a question about
+# it follows (Get-MoveOnlySwitchText).
 function Select-MoveOne {
-    param([string]$What, [string]$Question, [object[]]$Values, [string[]]$Texts)
+    param([string]$What, [string]$Question, [object[]]$Values, [string[]]$Texts, [string]$Only = '')
     $all = @($Values | Where-Object { $_ })
     if ($all.Count -eq 0) { return @{ Code = 1; Value = $null } }
+    if (-not $Only) { $Only = 'the only one, so it is taken without a question' }
     if ($all.Count -eq 1) {
-        Write-Line 'INFO' "${What}: $(@($Texts)[0]) (the only one, so it is taken without a question)"
+        Write-Line 'INFO' "${What}: $(@($Texts)[0]) ($Only)"
         return @{ Code = 0; Value = $all[0] }
     }
     $pick = Read-Choice -Question $Question -Options @($Texts)
@@ -100,8 +102,10 @@ function Select-MoveVolume {
 
 # The switches of a node for the switch names that the cards want there and the node lacks: one
 # question per such name ($Wanted). A switch of Azure Local itself is never asked for: its cards
-# stay unconnected. Returns @{ Code; Value }: Value is a table wanted name -> switch of the node
-# (empty when nothing is missing); Code 1 when the node has no switch, 2 when no choice was made.
+# stay unconnected. A private or internal switch here that would go onto an external one there is
+# asked about (Confirm-MoveSwitchKind). Returns @{ Code; Value }: Value is a table wanted name ->
+# switch of the node ('' for cards left not connected; empty when nothing is missing); Code 1 when the
+# node has no switch, 2 when no choice was made.
 function Select-MoveSwitches {
     param($Node, [string[]]$Wanted)
     $have = @($Node.Facts.Switches | Where-Object { $_ } | ForEach-Object { "$_" })
@@ -109,11 +113,15 @@ function Select-MoveSwitches {
     $chosen = @{}
     foreach ($name in $lost) {
         Write-Line 'INFO' "$($Node.Name) has no switch named '$name': a card on it needs another switch there."
-        $ask = @{ What = "The switch on $($Node.Name) for '$name'"; Question = "Which switch of $($Node.Name) for the cards on '$name'?" }
+        $type = Get-MoveHostSwitchType -Name $name
+        $ask = @{ What = "The switch on $($Node.Name) for '$name'"; Question = "Which switch of $($Node.Name) for the cards on '$name'?"
+            Only = (Get-MoveOnlySwitchText -Node $Node -Name $name -Kind $type -Have $have) }
         $pick = Select-MoveOne @ask -Values $have -Texts $have
         if ($pick.Code -eq 1) { Write-Line 'FAIL' "$($Node.Name) shows no virtual switch: a card that needs one cannot be connected there. Nothing was moved." }
         if ($pick.Code -ne 0) { return @{ Code = $pick.Code; Value = $null } }
-        $chosen[$name] = "$($pick.Value)"
+        $kind = Confirm-MoveSwitchKind -Node $Node -Name $name -Kind $type -To "$($pick.Value)"
+        if ($kind.Code -ne 0) { return @{ Code = $kind.Code; Value = $null } }
+        $chosen[$name] = "$($kind.Value)"
     }
     return @{ Code = 0; Value = $chosen }
 }

@@ -91,5 +91,5 @@ function Get-MoveCheckResult {
     param($Ctx)
     $n = @($Ctx.Blocked).Count
     if ($n -eq 0) { return (New-StepCheck -Ok $true -Good 'nothing stops the move') }
-    return (New-StepCheck -Ok $true -Good "$n reason(s) stop the move")
+    return (New-StepCheck -Ok $true -Good "$n reason(s) stop the move" -Stops)
 }

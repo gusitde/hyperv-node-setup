@@ -47,12 +47,15 @@ function Test-IdracIsOwn {
 }
 
 # The password of the iDRAC account, typed at the console and not shown. $null when nobody can
-# answer or the console cannot take it.
+# answer or the console cannot take it. The detail log gets "(not shown)": never the password.
 function Read-IdracPassword {
-    if (-not (Test-CanAsk)) { return $null }
+    Write-DetailLog -Kind 'ASK' -Text 'Password of the iDRAC account (it is not shown)'
+    if (-not (Test-CanAsk)) { Write-DetailLog -Kind 'ANSWER' -Text 'nobody can answer'; return $null }
     Clear-PendingInput
-    try { return (Read-Host -Prompt '  Password (it is not shown)' -AsSecureString) }
-    catch { return $null }
+    try { $secret = Read-Host -Prompt '  Password (it is not shown)' -AsSecureString }
+    catch { Write-DetailLog -Kind 'ANSWER' -Text 'nobody can answer'; return $null }
+    Write-DetailLog -Kind 'ANSWER' -Text '(not shown)'
+    return $secret
 }
 
 # Sends the sign-in. The password is in clear only inside this function, and only in the body of

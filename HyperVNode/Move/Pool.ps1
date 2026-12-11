@@ -63,6 +63,8 @@ function Set-PoolRoomThin {
     $Out.AlertPct = 70
     if ($alerts.Count -gt 0) { $Out.AlertPct = ($alerts | Measure-Object -Minimum).Minimum }
     $Out.AlertRoomGB = [math]::Round(([double]$pool.Size * $Out.AlertPct / 100 - [double]$pool.AllocatedSize) / 1GB / $Out.Ratio, 1)
+    $Out.PoolSizeGB = [math]::Round([double]$pool.Size / 1GB, 1)
+    $Out.PoolUsedGB = [math]::Round([double]$pool.AllocatedSize / 1GB, 1)
 }
 
 # The room for VMs on a shared volume, read now on a node. $Volume is a volume of Get-ClusterVolumes.
@@ -73,7 +75,7 @@ function Set-PoolRoomThin {
 function Get-NodePoolRoom {
     param([string]$Fqdn, $Volume, [int]$Nodes)
     $out = @{ Known = $false; Why = ''; Thin = $false; Ratio = 1; FsFreeGB = $Volume.FreeGB; PoolRoomGB = $null; FreeGB = $null
-        Limit = 'volume'; AlertPct = $null; AlertRoomGB = $null }
+        Limit = 'volume'; AlertPct = $null; AlertRoomGB = $null; PoolSizeGB = $null; PoolUsedGB = $null }
     if ($null -eq $Volume.FreeGB) { $out.Why = 'the volume shows no free space (it is not Online)'; return $out }
     try {
         $disk = Get-NodeVirtualDisk -Fqdn $Fqdn -Name "$($Volume.Disk)"

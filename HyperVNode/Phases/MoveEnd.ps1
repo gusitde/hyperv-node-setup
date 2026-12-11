@@ -73,16 +73,17 @@ function Add-MoveResult {
 $script:MoveEndTextMax = 60
 
 # The end of a run: every marked VM with its result, its time and where it is now. A table while
-# every result is short; else one line for each VM.
+# every result is short; else one line for each VM. Then a line for each card of a VM that arrived
+# whose switch name the destination lacked (Get-MoveCardFates).
 function Write-MoveEndTable {
     param($Run)
     Write-Section 'THE VMS OF THIS RUN'
     $rows = @($Run.Results | Where-Object { $_ })
     if (@($rows | Where-Object { "$($_.Result)".Length -gt $script:MoveEndTextMax }).Count -eq 0) {
         Write-Table ($rows | ForEach-Object { [pscustomobject]@{ VM = $_.VM; Result = $_.Result; Time = $_.Time; 'Now on' = $_.'Now on' } })
-        return
     }
-    foreach ($r in $rows) { Write-Line 'INFO' "$($r.VM) (now on $($r.'Now on'), time $($r.Time)): $($r.Result)" }
+    else { foreach ($r in $rows) { Write-Line 'INFO' "$($r.VM) (now on $($r.'Now on'), time $($r.Time)): $($r.Result)" } }
+    foreach ($note in @($Run.CardNotes | Where-Object { $_ })) { Write-Line 'INFO' $note }
 }
 
 # The exit code of a flow over its VMs: 3 when a step failed for any VM; else 1 when a VM was not

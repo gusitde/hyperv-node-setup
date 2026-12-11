@@ -11,8 +11,9 @@ BeforeDiscovery {
 
 BeforeAll {
     . (Join-Path $PSScriptRoot 'Helpers/Load.ps1')
+    # Invoke-CimMethod runs one method only: DestroySystem of Hyper-V's WMI service, on a planned VM (Move/CopyUndo.ps1; see below).
     $script:Six = @('Remove-ClusterGroup', 'Add-ClusterVirtualMachineRole', 'Move-VM', 'Connect-VMNetworkAdapter', 'Disconnect-VMNetworkAdapter',
-        'Install-WindowsFeature')
+        'Install-WindowsFeature', 'Invoke-CimMethod')
     $script:Own = @('GET-VM', 'COMPARE-VM', 'MOVE-VM', 'REMOVE-CLUSTERGROUP', 'ADD-CLUSTERVIRTUALMACHINEROLE', 'CONNECT-VMNETWORKADAPTER',
         'DISCONNECT-VMNETWORKADAPTER')
     # The files of phase 5 as syntax trees, the functions of the wizard, and the commands and parameters that the files use.
@@ -50,6 +51,14 @@ Describe 'The code of phase 5 opens no remote session and runs no text' {
         { New-PSSession -ComputerName 'azl-n1' } | Should -Throw '*opens no remote session*'
         { Enter-PSSession -ComputerName 'azl-n1' } | Should -Throw '*opens no remote session*'
         Get-HVCallCount 'REMOTE' | Should -Be 3
+    }
+    It 'Invoke-CimMethod runs only DestroySystem, in Remove-MovePlannedVM, which gives Hyper-V nothing but a planned VM' {
+        @(Get-HVMoveCimMethods) | Should -Be @('Remove-MovePlannedVM:DestroySystem')
+        $null = Initialize-HVHostile
+        Mock Invoke-CimMethod -RemoveParameterType 'InputObject' { [pscustomobject]@{ ReturnValue = 0 } }
+        $vm = [pscustomobject]@{ Name = 'A1B2C3D4-E5F6-4A7B-8C9D-0E1F2A3B4C5D'; CimSystemProperties = [pscustomobject]@{ ClassName = 'Msvm_ComputerSystem' } }
+        Remove-MovePlannedVM -Planned $vm -Fqdn 'azl-n1.corp.example' -Cfg @{ SettleSeconds = 0; PollSeconds = 1 } | Should -BeLike '*not touched'
+        Should -Invoke Invoke-CimMethod -Times 0 -Exactly
     }
     It 'the commands that change something (outside the functions of the wizard) are the six of the design and no other' {
         $external = @($script:Used | Where-Object { $script:Known -notcontains $_ })

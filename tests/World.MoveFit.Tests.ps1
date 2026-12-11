@@ -23,7 +23,8 @@ Describe 'the code of phase 5 and the commands of the world' {
         $script:Audit.Missing | Should -BeNullOrEmpty
     }
     It 'phase 5 opens no remote session: no Invoke-Command and no PSSession in its code' {
-        $script:Audit.Remote | Should -BeNullOrEmpty
+        @($script:Audit.Remote | Where-Object { $_ -ne 'Invoke-CimMethod' }) | Should -BeNullOrEmpty
+        @(Get-HVMoveCimMethods) | Should -Be @('Remove-MovePlannedVM:DestroySystem') -Because 'one method of the WMI service of Hyper-V, in one place'
         (Get-Command -Name Invoke-Command -CommandType Function -ErrorAction SilentlyContinue) | Should -BeNullOrEmpty
     }
 }

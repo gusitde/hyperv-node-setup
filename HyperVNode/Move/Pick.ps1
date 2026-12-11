@@ -35,7 +35,11 @@ function Write-MoveLists {
     $stopped = @($Cannot | Where-Object { $_ })
     if ($stopped.Count -eq 0) { return }
     Write-Section 'CANNOT MOVE AS THEY ARE'
-    foreach ($s in $stopped) { Write-Line 'INFO' "$($s.Row.name) on $($s.Row.computer): $(@($s.Why) -join '; ')" }
+    foreach ($s in $stopped) {
+        Write-Line 'INFO' "$($s.Row.name) on $($s.Row.computer): $(@($s.Why) -join '; ')"
+        $steps = @(Get-MoveReasonSteps -Why @($s.Why))
+        if ($steps.Count -gt 0) { Write-Line 'INFO' "$($s.Row.name): what you can do: $($steps -join '; ')." }
+    }
 }
 
 # Writes one page of the list to mark: its lines with their keys, and, when the list has more pages

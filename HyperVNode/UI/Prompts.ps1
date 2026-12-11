@@ -27,14 +27,17 @@ function Test-Yes {
 # shown cleaned (ConvertTo-ShownText).
 function Read-Answer {
     param([string]$Prompt)
-    if (-not (Test-CanAsk)) { return '' }
+    Write-DetailLog -Kind 'ASK' -Text $Prompt.Trim()
+    if (-not (Test-CanAsk)) { Write-DetailLog -Kind 'ANSWER' -Text 'nobody can answer'; return '' }
     try { $answer = Read-Host -Prompt (ConvertTo-ShownText $Prompt) }
     catch {
         Write-Line 'INFO' "This session cannot answer questions ($($_.Exception.Message)): taken as no answer."
+        Write-DetailLog -Kind 'ANSWER' -Text "nobody can answer ($($_.Exception.GetType().Name))"
         $script:EmptyAnswers = 40
         return ''
     }
     if ("$answer".Trim()) { $script:EmptyAnswers = 0; $script:TypedAnswers++ } else { $script:EmptyAnswers++ }
+    Write-DetailAnswer -Prompt $Prompt -Answer $answer
     return $answer
 }
 
@@ -60,6 +63,7 @@ function Write-Title {
     $Text = ConvertTo-ShownText $Text
     Write-Host ''
     Write-Host ("-- $Text " + ('-' * [math]::Max(2, 74 - $Text.Length))) -ForegroundColor Cyan
+    Write-DetailLog -Kind 'LINE' -Text "-- $Text"
 }
 
 # One question answered with yes or no. Returns $true for yes. Enter takes the default. A session
@@ -73,6 +77,7 @@ function Read-YesNo {
         Write-Host ''
         Write-Host ('  ' + (ConvertTo-ShownText $Question)) -ForegroundColor White
         Write-Explain $Why
+        Write-DetailLog -Kind 'ASK' -Text $Question
         $answer = "$(Read-Answer "  > [$hint]")".Trim()
         if ($answer -eq '') { return ($DefaultYes -and (Test-CanAsk)) }
         if ($answer -match '^(y|yes)$') { return $true }
@@ -89,6 +94,7 @@ function Read-TypedYes {
     Write-Host ''
     Write-Host ('  ' + (ConvertTo-ShownText $Question)) -ForegroundColor White
     Write-Explain $Why
+    Write-DetailLog -Kind 'ASK' -Text $Question
     return (Test-Yes (Read-Answer '  Type yes (in English; YES, Yes or yes) to do it (anything else: not done)'))
 }
 
@@ -108,6 +114,7 @@ function Read-Choice {
     for ($k = 0; $k -lt @($Key).Count; $k++) { Write-Host ('    {0,2}) {1}' -f $Key[$k], (ConvertTo-ShownText "$($KeyText[$k])")) }
     if (@($Key).Count -gt 0) { $range += ", or $(@($Key) -join ' or ')" }
     Write-Host ''
+    Write-DetailChoice -Question $Question -Options $Options -From $From -Key $Key -KeyText $KeyText
     $hint = ''
     $last = $Options.Count - 1 + $From
     if ($Default -ge 0) { $hint = " [$($Default + $From)]" }

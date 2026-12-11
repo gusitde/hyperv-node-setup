@@ -41,13 +41,17 @@ function Test-GuestSecretSame {
     return ((ConvertFrom-GuestSecret -Secret $One) -ceq (ConvertFrom-GuestSecret -Secret $Other))
 }
 
-# One password prompt that does not show what is typed. $null when the console cannot take it.
+# One password prompt that does not show what is typed. $null when the console cannot take it. The
+# detail log gets the prompt and "(not shown)": never the password, never its length.
 function Read-GuestSecret {
     param([string]$Prompt)
-    if (-not (Test-CanAsk)) { return $null }
+    Write-DetailLog -Kind 'ASK' -Text $Prompt.Trim()
+    if (-not (Test-CanAsk)) { Write-DetailLog -Kind 'ANSWER' -Text 'nobody can answer'; return $null }
     Clear-PendingInput
-    try { return (Read-Host -Prompt $Prompt -AsSecureString) }
-    catch { return $null }
+    try { $secret = Read-Host -Prompt $Prompt -AsSecureString }
+    catch { Write-DetailLog -Kind 'ANSWER' -Text 'nobody can answer'; return $null }
+    Write-DetailLog -Kind 'ANSWER' -Text '(not shown)'
+    return $secret
 }
 
 # The password of the VM's administrator: typed twice, three tries. Returns it, or $null.

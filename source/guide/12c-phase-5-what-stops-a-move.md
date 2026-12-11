@@ -18,6 +18,25 @@ A VM that stands on a node without the cluster's care stops with its node. That 
 
 All reasons are collected, and each is one sentence in a FAIL line. Nothing is moved and no cluster role is removed while one stands. What to do about each is in its own sentence; most mean "put it right, then choose the VM again".
 
+In the list before the marking, a VM that a reason keeps from moving stands under CANNOT MOVE AS THEY ARE with its reasons in one line. A second line under it says what you can do: "<VM>: what you can do: <steps>." Each step is named once, in the order of the reasons. A reason that names its step itself (an ISO: "eject it first"; processors of two makers: "shut it down to move it"; a disk that stands on another disk: "To move it: ...") gets no second step, and a reason that has no step of its own gets none. The steps:
+
+| Reason | What you can do |
+|--------|-----------------|
+| Its state | Start it, resume it or shut it down, then run the move again. |
+| Hyper-V reports something for it | Wait until the backup, the merge or the move has ended (Hyper-V Manager shows it), then move it again. |
+| A VM of Azure Local itself | Nothing: Azure Local moves its own VMs, and this one stays where it is. |
+| Its configuration version | Move it only to a server that runs its configuration version, or build the VM anew there. |
+| A pass-through disk | Copy the data of the pass-through disk into a virtual disk, take the pass-through disk out of the VM, then run the move again. |
+| An assigned device or a GPU partition | Remove the device or the GPU partition from the VM (Hyper-V Manager), then run the move again. |
+| A shared virtual disk | This wizard does not move a VM of a guest cluster: move it with your own tools. |
+| A virtual TPM | This wizard does not move such a VM. To move it yourself: export the two certificates of its guardian with their private keys (certificate store 'Shielded VM Local Certificates' of the source server), import them into the same store at the destination, and move the VM with your own tools. |
+| Hyper-V Replica | Remove its replication first, and set it up again at the destination after the move. |
+| The size of its disks could not be read | Make sure that its disk files can be reached from this server, then run the move again. |
+| Two disks of one file name | Shut the VM down, rename one of the two disk files, attach it again under its new name, then run the move again. |
+| The network controller | This wizard does not move it: move it with the tools that manage the network controller. |
+| Too little free space | Make room on that volume, or choose a volume or a node that has it. |
+| Too little free memory | Free memory on that node, choose another node, or shut the VM down and move it while it is off. |
+
 **The VM itself**
 
 - Its state is other than Running or Off (the state is named). Wait or start or stop it.
@@ -77,17 +96,17 @@ A VM that is off moves without the processor check. Processor compatibility can 
 
 **Hyper-V's own check** (`Compare-VM`)
 
-- Whatever it says other than "could not find the Ethernet switch" (message 33012: a missing switch is repaired in the report, or the card is disconnected, as the plan shows). The sentence is "Hyper-V says: <Hyper-V's own message> (message <id>)". A card for which no switch is chosen: "the card '<c>' needs a switch on <destination> and none is chosen (there is no switch '<s>' there)".
+- Whatever it says other than "could not find the Ethernet switch" (message 33012: a missing switch is repaired in the report, or the card is disconnected, as the plan shows. In a move by copy the card is repaired on the report's own card of the copied VM, so a card that is to be left not connected is disconnected there even when the copied VM shows no switch for it). The sentence is "Hyper-V says: <Hyper-V's own message> (message <id>)". A card for which no switch is chosen: "the card '<c>' needs a switch on <destination> and none is chosen (there is no switch '<s>' there)".
 - For a VM that still has its cluster role (step I.1 only): an answer whose message id is one that the proof saw for the clustered test VM is not a blocker. It is a plan line: "Hyper-V says <message> (message <id>) while the cluster cares for it, as it did for the test VM: checked again at step I.3 once the role is gone". Without such an answer in the proof, the refusal stays a blocker, with the hint to choose "Prove the path" with its care steps: it shows which of Hyper-V's objections only mean "clustered".
 - `Compare-VM` could not run: "Hyper-V's own check of the move (Compare-VM) could not run: <first line of the error>." With 0x8009030E the sentence goes on: "The node could not act for your account: an account in Protected Users or marked 'sensitive and cannot be delegated' is never delegated, and the delegation of phase 2 needs some minutes to reach every domain controller." With credentials, logon or 0x80090322: "The sign-in between the two servers failed: phase 2 sets it, and a change in Active Directory needs some minutes to reach every domain controller." When the proof shows that it threw for the clustered test VM too, and the error is no sign-in error, it is a plan line and not a blocker: "Compare-VM could not run for it while the cluster cares for it (<first line>), as for the test VM: checked again at step I.3 once the role is gone". When no folder can be named for the VM: "no folder at the destination could be named for it".
 
-Checkpoints do not stop a move: they travel with the VM, and the plan says so.
+Checkpoints do not stop a move between servers of one edition: they travel with the VM, and the plan says so. A move by copy (between two editions) takes only disks that stand alone: a disk that stands on another disk, a checkpoint or a differencing disk, stops it with "its disk <path> stands on another disk (a checkpoint or a differencing disk): a move by copy takes only disks that stand alone. To move it: delete its checkpoints in Hyper-V Manager (that merges them into its disk) and wait until the merge has ended, or merge a differencing disk into a disk that stands alone (Edit Disk, Merge); then run the move again". Its plan does not say that the checkpoints travel. Where the wizard knows before the marking that the move will be by copy (flow O: every usable node runs the other edition; flow I: the node of the VM does), the VM already stands under CANNOT MOVE AS THEY ARE with this reason. Two disks of one file name stop a move by copy too ("two of its disks have the same file name: they would land in one folder. Shut the VM down, rename one of the two disk files, attach it again under its new name, then run the move again").
 
 **Old files that an earlier move kept**
 
 - The folder at the destination holds old disk files that an earlier move by copy kept there (a run that answered yes to "Keep the old disk files at the source after each move?"). The sentence comes first among the reasons: "the folder <folder> holds the old disk files that the move of <VM> on <time> kept there (<names>): they are its second copy, and a move never writes into them. Remove them first with 'Remove the old files that earlier moves kept' on the page of phase 5, then choose the move again". A kept file that cannot be looked at counts as there.
 
-**Warnings that do not stop a move.** The plan lines also say: that a card on a switch of Azure Local itself stays unconnected ("<VM> loses Azure verification for VMs on <where>"); that a parent disk outside the VM's folder is copied and stays at the source ("the parent <path> is copied and stays on <source>"); that a MAC address is dynamic; that the VM starts by itself when its server starts; and, for a move onto the cluster, a WARN when the move takes the storage pool past its lowest alert threshold ("the storage pool passes <t>% used with this move: it needs <x> GB, <y> GB are free below that line").
+**Warnings that do not stop a move.** The plan lines also say: that a card on a switch of Azure Local itself stays unconnected ("<VM> loses Azure verification for VMs on <where>"); that a parent disk outside the VM's folder is copied and stays at the source ("the parent <path> is copied and stays on <source>"); that a MAC address is dynamic; that the VM starts by itself when its server starts; and, for a move onto the cluster, a WARN when the move takes the storage pool past its lowest alert threshold ("the storage pool passes its alert line with this move: ..."; it names the size of the pool, what is used now, where the line is, what the move adds now and up to what its disks can grow, and whether the move itself has room; for a pool past the line already: "the storage pool is past its alert line already ...").
 
 ### What ends a list
 
@@ -111,6 +130,7 @@ Every write into the record happens in the order that keeps the truth: before th
 | A failure at O.3 (or O.3 not run, or not offered for a reason other than an older Windows, or its role cannot be read) | The VM is on the node, perhaps without the cluster's care. | The WARN line and the end table say so. The entry stays open: the next start offers "Finish what was left" for it. |
 | A no at O.3, or O.3 not offered or not reached because this server's Windows is older than the cluster's | The VM runs on the node without the cluster's care. | The WARN line and the end table say so. The entry is closed, and nothing is offered for it: make its role by hand (see the chapter on undo), or from a node as the WARN line says. |
 | The window closed in a move | Hyper-V may finish or stop the move. | The next start finds the VM by its id and says where it is. |
+| The window closed, or Ctrl+C, in a move by copy | The VM is on its source, off when its copy had begun (or, late in the copy, registered at the destination too, or held there as a planned VM). A part of its files lies in the folder of the copy. | The mark of the copy stays open: the first page and phase 5 name it from a new read, and phase 5 offers to start the VM again and to remove what is left of the copy (see "A copy that was broken off" below). |
 
 **Left half done.** At every start of phase 5, in every session, the wizard reads the record and looks for the VMs of the open entries by their id, on this server and on the usable nodes. An entry is open when it is the latest entry of its VM and it says: to this server with "removing role" or "role removed", or to the cluster with "moving" or "moved". The test VM's trip is not counted here: "Prove the path" handles it. For each open entry one line is printed:
 
@@ -128,6 +148,52 @@ Only a VM on a node without the cluster's care (but not in the case of the older
 
 A session that cannot ask writes nothing to the record.
 
+### A copy that was broken off
+
+Before a VM is shut down for its copy (see "A move by copy: keep the old disk files at the source"), the move writes a mark into the record of the moves (key `copies`) and reads it back: when the copy began, the VM and its id, the two servers, the folder at the destination, the files that the copy writes there, and the state and automatic start action of the VM before the move. When the record cannot be saved, nothing is moved: the step fails with "the record could not be saved in <file>: nothing is changed". The mark is closed when the move ends, however it ends ("moved", or "ended with an error: <why>"). Before the copy, one INFO line says what a closed window would leave:
+
+```
+INFO  If this window closes during the copy, <VM> stays on <source>, whole and shut down. The next start of the wizard names the broken copy and offers to start it there again and to remove the files copied until then (they lie in <folder>).
+```
+
+When the copy is broken off with Ctrl+C, the run ends with two lines, and nothing else:
+
+```
+WARN  The copy was broken off. <VM> is on <source>, whole and off: it was shut down for its copy (it was Running before).
+WARN  The files of the broken copy lie in <folder> on <destination>. The next start of the wizard names this copy and offers to start <VM> again on <source>, and to remove these files.
+```
+
+The first line follows how far the copy got: the VM was still being shut down ("nothing was copied yet"), its files were being copied, Hyper-V was taking in the copy at the destination ("it may be registered on <destination> as well, or held there as a planned VM"), or had taken it in ("it may still be registered on <source> too"). The offer to start the VM again is named only for a VM that was running before. When the window itself is closed, Windows may end the wizard before these lines are written; the mark stays open all the same.
+
+**At the next start.** The first page reads the record each time it is shown. From the first start after the break, its line for phase 5 reads "broken off: the move by copy of <VM> (<time>) did not end", and above the list one WARN line for each broken copy says what the servers show now:
+
+```
+WARN  The move by copy of <VM> to <destination>, begun <time>, was broken off. Read now: it is registered on <source>, Off (it was Running before the move); no VM of its id is on <destination>; files of the copy in <folder>: <folder>\Virtual Hard Disks\<file> (<size>), ...
+INFO  Phase 5 offers the repairs of a broken copy.
+```
+
+When a planned VM of its id is at the destination (see "A planned VM at the destination" below), the line says "no VM of its id is on <destination>, but a planned VM of its id is (the copy, read by Hyper-V and never imported)". When the VMs of a side, its planned VMs, or the files in the folder, cannot be read, the line says what could not be read and ends "Nothing is offered for it until it can be read."
+
+**The two repairs.** Phase 5 shows the same lines under STATE, and then asks for each broken copy, each question on its own:
+
+- "Start <VM> again on <source>?" [y/N], only when the VM is registered on its source and not at the destination (it is whole: the copy never took it off its source), is off, and was running before the move. The Why names the command. A yes starts it and reads it back: "checked: <VM> runs again on <source>".
+- "Remove the files of the broken copy of <VM> on <destination>?", answered with the typed word yes. It removes only the files that the mark names and that are there now, then the folders `Virtual Machines`, `Virtual Hard Disks` and the folder of the copy, each only when it is empty then, and looks again: "checked: no file of the broken copy of <VM> is left in <folder>". It is not offered while a VM of the destination has its configuration or a disk in that folder (for the cluster: a VM of any node), or while those VMs cannot be read; a WARN line says why. When a planned VM of its id is at the destination, the question reads "Discard the planned VM and remove the files of the broken copy of <VM> on <destination>?" (also when no file is left), and the Why names the command that discards it. After the typed yes, the planned VM is discarded first and read back ("checked: no planned VM of <VM> is left on <destination>"), and only then are the files removed. When it cannot be discarded, a WARN line says why and gives the command, and the files stay. Before it reads those VMs, one INFO line says what is read and why: "Reading every VM of every node of the cluster (<nodes>) now, with its disks: the files of the broken copy of <VM> are offered for removal only when no VM has its configuration or a disk in <folder>."
+
+Nothing is offered for a VM that is registered on both sides ("Two copies of one VM must never run") or on neither side (the files of the copy may be its only copy). A VM of that id at the destination alone ended its move after all: the mark is closed with that note, and its files are its own. The mark is closed when nothing is left to repair; after a no, it stays open and the next start names it again. A session that cannot ask only shows the lines. A move by copy from a node to this server (flow I) works the same way, with the node as the source. Flow I takes the cluster role off at I.2, before the copy at I.4, so after a broken copy of flow I the VM is on its node, off, and without its role. The line says so, from a read of the cluster, never a guess: "..., Off (it was Running before the move), WITHOUT its cluster role (the move took it off before the copy): 'Finish what was left' on the page of phase 5 puts the role back (step R.1); ...". The role comes first: phase 5 offers "Finish what was left: put <VM> back under the cluster's care" (step R.1, see "Left half done"), and in place of the start one INFO line says "<VM> is started again on <node> only once its cluster role is back: choose 'Finish what was left: put <VM> back under the cluster's care' (step R.1); the next start of phase 5 then offers its start." When this page does not offer step R.1 for it, the INFO line says so and points to the lines above. Once the role is back, the line says ", with its cluster role '<role>'", and the start is asked; a yes starts the VM through the cluster (`Start-ClusterGroup`), and the Why names that command. A role that cannot be read is said so ("its cluster role could not be read (<why>)"), and no start is offered until it can be read.
+
+### A planned VM at the destination
+
+A move by copy hands the copied configuration to Hyper-V at the destination (`Compare-VM -Register`). From that moment Hyper-V holds a **planned VM** of the VM's id there, until the copy is imported (`Import-VM`). A planned VM is not a VM: it never ran, the list of VMs (`Get-VM`) and `Get-VM -Name` do not show it, but `Get-VM -Id '<id>'` finds it (Off, its path the folder of the copy, not clustered). The wizard never takes it for the VM: wherever it says where a VM is, it names a planned VM as such ("; a planned VM of its id (a copy read by Hyper-V and never imported: not a VM) is on <node>").
+
+- **A copy that fails before its import.** The wizard discards the planned VM at the destination (Hyper-V's own WMI service: `DestroySystem` of `Msvm_VirtualSystemManagementService`, given only the `Msvm_PlannedComputerSystem` whose Name is the VM's id, never a VM), reads back that it is gone, then removes the copies and starts the VM again where it was. The error ends with "The planned VM that Hyper-V had made of the copy on <destination> was discarded (checked: it is gone)." When it cannot be discarded, the error says what was put back, that the planned VM is still there and why, and the command that discards it by hand.
+- **Before the shut-down.** Each move by copy looks on the destination for a planned VM of the VM's id before the VM is shut down. When there is one, it asks "Discard the planned VM of <VM> on <destination>?" [y/N]; the Why names the command. Enter or no: nothing is moved ("<VM> is not moved: the planned VM of its id on <destination> stays ..."). A yes discards it and reads it back ("checked: the planned VM of <VM> on <destination> is discarded"), and the move goes on. When the planned VMs of the destination cannot be read, nothing is moved.
+
+The command that discards a planned VM by hand, on the server that holds it (add `-ComputerName '<node>'` to both `Get-CimInstance` from another server):
+
+```
+$s = Get-CimInstance -Namespace root\virtualization\v2 -ClassName Msvm_VirtualSystemManagementService; $p = Get-CimInstance -Namespace root\virtualization\v2 -ClassName Msvm_PlannedComputerSystem -Filter "Name='<id>'"; Invoke-CimMethod -InputObject $s -MethodName DestroySystem -Arguments @{ AffectedSystem = $p }
+```
+
 ### What to check by hand after a move
 
 The wizard reads back what it can. It cannot see inside the VM or on the physical network. After a move, look at these, in this order:
@@ -135,7 +201,7 @@ The wizard reads back what it can. It cannot see inside the VM or on the physica
 1. **The server.** Is the VM on the server it should be on, once, in the state it had? `Get-VM -Id '<id>'` on this server, and on each node, shows where the id is. The VM must be in one place only. A copy left behind with the same address takes the VM's traffic.
 2. **The MAC address.** Each card must have the MAC address that was printed at the check. A dynamic MAC address stays while the VM runs, and the next time it is turned on, the new server gives it another one. DHCP reservations and licences tied to a MAC address break then. The WARN line gives the command that keeps it, with the VM off.
 3. **The network.** Does the VM answer, and do its services work? The wizard pings the addresses it knows. A VM that answered before and does not now most likely has a VLAN that the physical switch ports of the new place do not carry tagged. A VM that did not answer before was not checked. Look at the guest's own network and at the physical switch.
-4. **The start action.** Does the VM start by itself when its server starts? On this server it does so only when the start action says so (the WARN line gave the command).
+4. **The start action.** Does the VM start by itself when its server starts? On this server it does so only when the start action says so (after step I.5 you were asked for a VM that the cluster cared for; the INFO line gave the command).
 5. **The cluster's care.** For a VM that went to the cluster: `Get-ClusterGroup -Cluster '<c>'` shows its role, Online, on the node that runs it. The facts the role carried are set again by the administrator.
 6. **The folder it left.** The INFO line names what is left in the folder of the old place. Check it, and remove it when you are sure. The wizard deletes nothing. A parent disk that was shared with other VMs stays where it was.
 7. **Azure.** Microsoft says that moving a VM made in Azure "can lead to Azure Local VMs becoming unmanageable from the Azure portal". Look at the portal for such a VM. A VM that arrives on the cluster is a plain Hyper-V VM for Azure: Azure does not show it.

@@ -65,6 +65,36 @@ function global:Get-HVMoveUnknownParams {
     return $bad
 }
 
+# Every call of Invoke-CimMethod in the code of phase 5 as "<function>:<method>", the method as written ('?' when it is not a plain
+# word). Phase 5 calls one method of Hyper-V's WMI service: DestroySystem, in Remove-MovePlannedVM (Move/CopyUndo.ps1).
+function global:Get-HVMoveCimMethods {
+    $out = @()
+    foreach ($f in (Get-HVMoveCodeFiles)) {
+        $ast = [System.Management.Automation.Language.Parser]::ParseFile($f.FullName, [ref]$null, [ref]$null)
+        $calls = @($ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.CommandAst] -and $n.GetCommandName() -eq 'Invoke-CimMethod' }, $true))
+        foreach ($c in $calls) { $out += "$(Get-HVMoveOuterFunction -Node $c):$(Get-HVMoveParamText -Call $c -Name 'MethodName')" }
+    }
+    return $out
+}
+
+# The name of the function that holds a node of a syntax tree, or ''.
+function global:Get-HVMoveOuterFunction {
+    param($Node)
+    for ($n = $Node.Parent; $n; $n = $n.Parent) { if ($n -is [System.Management.Automation.Language.FunctionDefinitionAst]) { return $n.Name } }
+    return ''
+}
+
+# The value of a parameter of one call when it is a plain word or a constant text, else '?'.
+function global:Get-HVMoveParamText {
+    param($Call, [string]$Name)
+    $els = @($Call.CommandElements)
+    for ($i = 0; $i -lt $els.Count - 1; $i++) {
+        if ($els[$i] -isnot [System.Management.Automation.Language.CommandParameterAst] -or $els[$i].ParameterName -ne $Name) { continue }
+        if ($els[$i + 1] -is [System.Management.Automation.Language.StringConstantExpressionAst]) { return $els[$i + 1].Value }
+    }
+    return '?'
+}
+
 # The audit: @{ Called = name -> parameters; Unknown = "Command -Parameter" lines; Missing = commands nothing stands for; Remote = remote commands }.
 function global:Get-HVMoveAudit {
     $called = Get-HVMoveCalledCommands -Own (Get-HVMoveOwnFunctions)

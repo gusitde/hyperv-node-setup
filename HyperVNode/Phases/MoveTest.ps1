@@ -141,7 +141,7 @@ function Write-MoveTripLost {
     }
     $others = (@($Run.Others | ForEach-Object { "$($_.Name) ($($_.Why))" }) + @($Where.Unread)) -join ', '
     if (-not $others) { $others = 'none' }
-    Write-Line 'FAIL' ("The test VM of a proof that did not end is $(Get-MovePlacesText -Places (Get-MovePlaces -Where $Where)); it was looked for on " +
+    Write-Line 'FAIL' ("The test VM of a proof that did not end is $(Get-MoveWhereText -Where $Where); it was looked for on " +
         "this server and on the usable nodes; not asked: $others. Nothing was moved.")
 }
 
@@ -186,7 +186,7 @@ function Get-MoveTestLeftText {
     if (-not $clear -or $where.Here -or $on.Count -ne 1) {
         $others = (@($Ctx.Run.Others | ForEach-Object { "$($_.Name) ($($_.Why))" }) + @($where.Unread)) -join ', '
         if (-not $others) { $others = 'none' }
-        return ("The test VM was not found on one node alone: it is $(Get-MovePlacesText -Places (Get-MovePlaces -Where $where)); not asked: " +
+        return ("The test VM was not found on one node alone: it is $(Get-MoveWhereText -Where $where); not asked: " +
             "$others. 'Prove the path' brings it back once it is on one usable node.")
     }
     $moved = ($on[0] -ne $node)

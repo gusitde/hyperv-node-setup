@@ -17,12 +17,14 @@
 #   Touched, Started, Moved   its role removal was started, the move was started, the move command ended
 #   Back                 the test VM is back on this server by step T.6 of this run (its check read it here)
 #   CareGap              step O.3 was not offered because this server's Windows is older than the cluster's
+#   StartAsk             after I.5: ask whether the VM shall start by itself here (Write-MoveStartLine)
 function New-MoveCtx {
     param($Run, [string]$Way, $Row, $Node)
     return @{ Exit = $null; Run = $Run; Way = $Way; ListRow = $Row; Row = $Row; Id = (ConvertTo-MoveId -Id "$($Row.id)"); Name = "$($Row.name)"
         Node = $Node; Vm = $null; Role = $null; Group = $null; Plan = $null; Target = $null; Blocked = @(); Halt = ''; Answer = ''; Net = ''
         StateBefore = ''; Entry = $null; Trip = $null; Touched = $false; Started = $false; Moved = $false; Seconds = 0; Place = $null; Folder = ''
-        Rows = @(); VerifyText = ''; AnswerText = ''; BackFolder = ''; ProofSaved = $false; Back = $false; CareGap = $false }
+        Rows = @(); VerifyText = ''; AnswerText = ''; BackFolder = ''; ProofSaved = $false; Back = $false; CareGap = $false
+        StartAsk = $false }
 }
 
 # Why a step that changes something is left out now: what the check found, or what left an earlier
@@ -49,6 +51,10 @@ function Get-MoveQuoted {
     return (ConvertTo-QuotedLiteral $Text)
 }
 
+# The end of the What of a check between two editions: Hyper-V is not asked there.
+$script:MoveCheckCopyWhat = ('and checks what a move by copy needs (disks that stand alone, their file names, a switch for each card). Hyper-V ' +
+    'is not asked: between two editions (Windows Server and Azure Local) it moves no VM directly. It changes nothing.')
+
 # Step I.1, O.1 or T.1: the check. It reads, and changes nothing. I.1 and O.1 do not fail: what stops
 # the move is a FAIL line each, kept in Ctx.Blocked, and the steps that change are left out. T.1
 # fails when something stops the proof.
@@ -57,6 +63,7 @@ function New-MoveCheckStep {
     $step = @{ Id = $Id; Name = 'Check'; Why = @('everything that stops the move is found here, before anything is changed.') }
     $step.What = @("reads $($Ctx.Name) again by its id, the destination as it is now, the processors of both sides and the folder there, " +
         'and asks Hyper-V whether the move can be made (Compare-VM, the dry run of a move). It changes nothing.')
+    if ($Ctx.Node -and $Ctx.Node.TwoEditions) { $step.What = @($step.What[0] -replace 'and asks Hyper-V.+$', $script:MoveCheckCopyWhat) }
     if ($Id -eq 'I.1') { $step.What = @($step.What[0] -replace 'the destination', 'its cluster role, the destination') }
     $step.Action = { param($c, $s) Invoke-MoveCheck -Ctx $c -Id $s.Id }
     $step.Check = { param($c) Get-MoveCheckResult -Ctx $c }

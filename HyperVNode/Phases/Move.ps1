@@ -29,10 +29,11 @@ function Set-MoveRunLink {
 }
 
 # True when the management of the cluster answers under $Address (Get-Cluster). False when it does
-# not, or when the cluster commands are not on this server.
+# not, or when the cluster commands are not on this server. Asked quietly: a cluster that does not
+# answer under its own name is expected (a node then takes the commands), not an error of the run.
 function Test-MoveClusterAnswers {
     param([string]$Address)
-    try { $null = Get-Cluster -Name $Address -ErrorAction Stop; return $true } catch { return $false }
+    try { return [bool](Get-Cluster -Name $Address -ErrorAction SilentlyContinue) } catch { return $false }
 }
 
 # The name the cluster commands of phase 5 are sent to: the cluster's full name when its management
@@ -217,7 +218,8 @@ function Invoke-PhaseMove {
     param($Cfg)
     Write-Title 'Phase 5 - Move VMs'
     Write-Explain 'Moves VMs between the cluster and this server, with their disks: while they run where Windows moves them directly,',
-        'shut down and by copy where it does not (Windows Server and Azure Local are two editions). Hyper-V itself is asked which.',
+        'shut down and by copy where it does not. Between two editions (Windows Server and Azure Local) every move is by copy,',
+        'told by the editions, and Hyper-V is not asked; between servers of one edition Hyper-V itself is asked which.',
         'Each VM is checked, explained and asked on its own.'
     Write-MoveLiveWarning
     $run = New-MoveRun -Cfg $Cfg

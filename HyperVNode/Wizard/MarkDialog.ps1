@@ -112,5 +112,8 @@ function Show-MarkDialog {
         $ok.Enabled = ($count -ge 1 -and $count -le $Max)
     }.GetNewClosure()) }
     catch { Write-MarkDialogUnavailable; return $none }
-    return (Show-MarkDialogWindow -Ui $ui -None $none)
+    Write-DetailLog -Kind 'ASK' -Text ("$Title`: $Label (a window, at most $Max)`n" + (@($Lines) -join "`n"))
+    $answer = Show-MarkDialogWindow -Ui $ui -None $none
+    if (-not $answer.Shown) { return $answer }
+    return (Write-DetailMarked -Lines $Lines -Answer $answer)
 }

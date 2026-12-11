@@ -20,7 +20,7 @@ function Get-MoveGoCardLines {
     foreach ($card in @($Plan.Row.cards | Where-Object { $_ })) {
         $to = Get-MoveCardTarget -Plan $Plan -Card $card
         if (-not "$($card.Switch)") { $lines += "card '$($card.Name)': not connected, and it stays so"; continue }
-        if ("$to" -eq '') { $lines += "card '$($card.Name)': stays unconnected: Azure verification for VMs works only on Azure Local"; continue }
+        if ("$to" -eq '') { $lines += "card '$($card.Name)': $(Get-MoveUnconnectedText -Card $card -Plan $Plan)"; continue }
         $lines += "card '$($card.Name)': on the switch '$to' $There"
     }
     return $lines
@@ -213,6 +213,7 @@ function Invoke-MoveGo {
     if (-not $vm) { throw "$($Ctx.Name) is not on $(Get-MoveSideText -Plan $Ctx.Plan -Side 'from') any more. Nothing was moved." }
     $Ctx.StateBefore = "$($vm.State)"
     $Ctx.Plan.Vm = $vm
+    $Ctx.Plan.Record = $Ctx.Run.Record
     $Ctx.Started = $true
     try { $Ctx.Seconds = Invoke-VMMove -Plan $Ctx.Plan -Cfg $Ctx.Run.Cfg }
     catch {

@@ -202,12 +202,22 @@ function Invoke-VMMove {
 }
 
 # Where a VM is, as the end of a sentence: "on this server", "on AZL-N1", "on this server and on
-# AZL-N1", or that it was not found.
+# AZL-N1", or that it was not found; then where a planned VM of its id is ($Planned, Find-MoveVM),
+# which is named as such and never as the VM.
 function Get-MovePlacesText {
-    param([string[]]$Places)
+    param([string[]]$Places, [string[]]$Planned = @())
     $at = @($Places | Where-Object { $_ })
-    if ($at.Count -eq 0) { return 'found neither on this server nor on a usable node' }
-    return ('on ' + ($at -join ' and on '))
+    $text = 'found neither on this server nor on a usable node'
+    if ($at.Count -gt 0) { $text = 'on ' + ($at -join ' and on ') }
+    $held = @($Planned | Where-Object { $_ })
+    if ($held.Count -eq 0) { return $text }
+    return "$text; a planned VM of its id (a copy read by Hyper-V and never imported: not a VM) is on $($held -join ' and on ')"
+}
+
+# Where a VM is, from what Find-MoveVM read, as the end of a sentence (Get-MovePlacesText).
+function Get-MoveWhereText {
+    param($Where)
+    return (Get-MovePlacesText -Places @(Get-MovePlaces -Where $Where) -Planned @($Where.Planned))
 }
 
 # The nodes that were not asked (not usable), as the end of a good check text, or ''.
@@ -233,7 +243,7 @@ function Test-VMMoved {
     $unread = @($where.Unread | Where-Object { $_ })
     if ($unread.Count -gt 0) { return (New-StepCheck -Ok $false -Bad "$($unread -join ', ') could not be asked where $name is now") }
     $arrived = ($toHere -and $where.Here) -or (-not $toHere -and @($where.Nodes) -contains "$($Plan.ToLabel)")
-    if (-not $arrived) { return (New-StepCheck -Ok $false -Bad "$name is not on ${there}: it is $(Get-MovePlacesText -Places $places)") }
+    if (-not $arrived) { return (New-StepCheck -Ok $false -Bad "$name is not on ${there}: it is $(Get-MoveWhereText -Where $where)") }
     if ($places.Count -gt 1) {
         return (New-StepCheck -Ok $false -Bad "$name is registered $(Get-MovePlacesText -Places $places): a twin. Two copies of one VM must never run")
     }

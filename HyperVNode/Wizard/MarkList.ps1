@@ -35,12 +35,14 @@ function Show-MarkList {
         return @{ Indexes = @(); Cancelled = $false; Shown = $false }
     }
     $marked = New-Object System.Collections.ArrayList
+    Write-DetailLog -Kind 'ASK' -Text ("Mark at most $Max of these lines (console list):`n" + (@($Lines) -join "`n"))
     while ($true) {
         Write-MarkList -Lines $Lines -Keys $Keys -Marked $marked -Max $Max
         $k = Read-Key
-        if ("$($k.Key)" -eq 'Escape') { return @{ Indexes = @(); Cancelled = $true; Shown = $true } }
+        if ("$($k.Key)" -eq 'Escape') { return (Write-DetailMarked -Lines $Lines -Answer @{ Indexes = @(); Cancelled = $true; Shown = $true }) }
         if ("$($k.Key)" -eq 'Enter') {
-            if ($marked.Count -ge 1) { return @{ Indexes = @($marked | Sort-Object); Cancelled = $false; Shown = $true } }
+            $taken = @{ Indexes = @($marked | Sort-Object); Cancelled = $false; Shown = $true }
+            if ($marked.Count -ge 1) { return (Write-DetailMarked -Lines $Lines -Answer $taken) }
             Write-Line 'WARN' 'Mark at least one line.'
             continue
         }

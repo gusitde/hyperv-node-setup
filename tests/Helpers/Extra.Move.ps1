@@ -50,8 +50,10 @@ function global:Get-VM { [CmdletBinding()] param($Name, $ComputerName, [guid]$Id
 function global:Get-VMDvdDrive { [CmdletBinding()] param([string]$VMName, $VM) }
 function global:Compare-VM {
     [CmdletBinding()]
-    param($VM, [string]$DestinationHost, [switch]$IncludeStorage, [string]$DestinationStoragePath, $CompatibilityReport)
+    param($VM, [string]$DestinationHost, [switch]$IncludeStorage, [string]$DestinationStoragePath, $CompatibilityReport, [string[]]$ComputerName,
+        [string]$Path, [switch]$Register)
 }
+function global:Import-VM { [CmdletBinding()] param($CompatibilityReport) }
 function global:Move-VM {
     [CmdletBinding()]
     param($VM, [string]$DestinationHost, [switch]$IncludeStorage, [string]$DestinationStoragePath, $CompatibilityReport, [switch]$PassThru)
@@ -75,6 +77,7 @@ function global:Get-ClusterResource { [CmdletBinding()] param([string]$Cluster, 
 function global:Get-ClusterParameter { [CmdletBinding()] param($InputObject, [string]$Name) }
 function global:Get-ClusterOwnerNode { [CmdletBinding()] param([string]$Cluster, $Group) }
 function global:Get-ClusterNode { [CmdletBinding()] param([string]$Cluster, $Name) }
+function global:Start-ClusterGroup { [CmdletBinding()] param([string]$Cluster, $Name) }
 
 foreach ($cmd in 'Move-VM', 'Connect-VMNetworkAdapter', 'Disconnect-VMNetworkAdapter', 'Remove-ClusterGroup', 'Add-ClusterVirtualMachineRole') {
     if ($global:HVChangingCmdlets -notcontains $cmd) { $global:HVChangingCmdlets = @($global:HVChangingCmdlets) + $cmd }

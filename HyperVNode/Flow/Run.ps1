@@ -26,14 +26,17 @@ function Confirm-FlowStep {
     return (Read-YesNo -Question $Step.Ask)
 }
 
-# Reads the result of a step back. Returns the check's text; throws when the result is not there.
+# Reads the result of a step back. Returns @{ Text; Stops }: Stops when the check found what stops the
+# work (a check step of phase 5: its line then reads STOP); throws when the result is not there.
 function Get-StepCheck {
     param($Step, $Ctx)
-    if (-not $Step.Check) { return '' }
+    if (-not $Step.Check) { return @{ Text = ''; Stops = $false } }
     $check = & $Step.Check $Ctx $Step
     if (-not $check.Ok) { throw "the step ran, but its result is not there: $($check.Text)" }
-    Write-Line 'OK' "checked: $($check.Text)"
-    return "$($check.Text)"
+    $word = 'OK'
+    if ($check.Stops) { $word = 'STOP' }
+    Write-Line $word "checked: $($check.Text)"
+    return @{ Text = "$($check.Text)"; Stops = [bool]$check.Stops }
 }
 
 # A step that is not done: left out by its own Ready (with the reason), or declined. Says so and
@@ -49,15 +52,26 @@ function Close-FlowStepUndone {
     return $Row
 }
 
+# The node a step works on, for the detail log: Ctx.Node of phase 5 (Name, Fqdn) when it names one,
+# else $null.
+function Get-FlowStepNode {
+    param($Ctx)
+    if ($Ctx -isnot [System.Collections.IDictionary] -or -not $Ctx.Contains('Node') -or $null -eq $Ctx.Node) { return $null }
+    if ($Ctx.Node -is [string] -or -not "$($Ctx.Node.Fqdn)") { return $null }
+    return $Ctx.Node
+}
+
 # A step that failed: its row gets FAIL and the reason, and the FAIL line is printed. For an extra
-# (OnFail continue) the line says that the phase goes on. Returns the row.
+# (OnFail continue) the line says that the phase goes on. The detail log gets the full error and what
+# Windows logged since the step began, and the console one line that names the detail log. Returns the row.
 function Set-FlowStepFailed {
-    param($Step, $Row, [string]$Message)
+    param($Step, $Row, [string]$Message, $ErrorRecord = $null, $Node = $null)
     $Row.Result = 'FAIL'
     $Row.Detail = ("$Message" -split "`r?`n")[0]
     $said = "Step $($Step.Id) $($Step.Name) failed: $($Row.Detail)"
     if ($Step.OnFail -eq 'continue') { $said = $said.TrimEnd('.') + '. The phase goes on without it.' }
     Write-Line 'FAIL' $said
+    Write-DetailFailure -What $said -ErrorRecord $ErrorRecord -Message $Message -Events -Node $Node
     return $Row
 }
 
@@ -88,27 +102,40 @@ function Invoke-FlowStepWork {
     param($Step, $Row, $Ctx)
     try {
         $null = & $Step.Action $Ctx $Step
-        $Row.Detail = Get-StepCheck -Step $Step -Ctx $Ctx
+        $checked = Get-StepCheck -Step $Step -Ctx $Ctx
+        $Row.Detail = $checked.Text
         $Row.Result = 'OK'
+        if ($checked.Stops) { $Row.Result = 'STOP'; $Row.Found = $true }
         return $true
     }
-    catch { $null = Set-FlowStepFailed -Step $Step -Row $Row -Message $_.Exception.Message }
+    catch { $null = Set-FlowStepFailed -Step $Step -Row $Row -Message $_.Exception.Message -ErrorRecord $_ -Node (Get-FlowStepNode -Ctx $Ctx) }
     return $false
 }
 
-# Runs one step. Returns its row of the results table: Id, Name, Result, Seconds, Detail.
-# Result: OK, FAIL, SKIP (declined or left out, the phase goes on) or STOP (declined, the phase ends).
-# A Ready that throws fails the step like an action that throws: the step is not asked and not done.
-# A step that failed can be tried again in place when Test-FlowStepAgain says so: as often as the answer is r.
+# Runs one step, between its begin and its end in the detail log (STEP). Returns its row of the
+# results table: Id, Name, Result, Seconds, Detail (Invoke-FlowStepRun).
 function Invoke-FlowStep {
     param($Step, [int]$Number, [int]$Total, $Ctx)
-    $row = [pscustomobject]@{ Id = $Step.Id; Name = $Step.Name; Result = 'OK'; Seconds = 0; Detail = '' }
+    Write-DetailStepBegin -Step $Step
+    $row = Invoke-FlowStepRun -Step $Step -Number $Number -Total $Total -Ctx $Ctx
+    Write-DetailStepEnd -Step $Step -Row $row
+    return $row
+}
+
+# The run of one step. Result: OK, FAIL, SKIP (declined or left out, the phase goes on) or STOP (declined,
+# the phase ends; or a check that found what stops the work: Found, and the flow goes on, its later steps
+# say why they are left out). A Ready that throws fails the step like an action that throws: the step is not asked
+# and not done. A step that failed can be tried again in place when Test-FlowStepAgain says so: as often
+# as the answer is r.
+function Invoke-FlowStepRun {
+    param($Step, [int]$Number, [int]$Total, $Ctx)
+    $row = [pscustomobject]@{ Id = $Step.Id; Name = $Step.Name; Result = 'OK'; Seconds = 0; Detail = ''; Found = $false }
     $leftOut = ''
     $unready = ''
     try { if ($Step.Ready) { $leftOut = "$(& $Step.Ready $Ctx $Step)" } }
-    catch { $unready = "it could not be prepared: $($_.Exception.Message)" }
+    catch { $unready = "it could not be prepared: $($_.Exception.Message)"; $unreadyError = $_ }
     Write-StepHead -Step $Step -Number $Number -Total $Total
-    if ($unready) { return (Set-FlowStepFailed -Step $Step -Row $row -Message $unready) }
+    if ($unready) { return (Set-FlowStepFailed -Step $Step -Row $row -Message $unready -ErrorRecord $unreadyError -Node (Get-FlowStepNode -Ctx $Ctx)) }
     if ($leftOut -or -not (Confirm-FlowStep -Step $Step)) { return (Close-FlowStepUndone -Step $Step -Row $row -LeftOut $leftOut) }
     $watch = [System.Diagnostics.Stopwatch]::StartNew()
     $done = Invoke-FlowStepWork -Step $Step -Row $row -Ctx $Ctx
@@ -125,6 +152,7 @@ function Invoke-FlowStep {
 # restart that Hyper-V needs gives 10).
 function Get-FlowEnd {
     param($Row, $Ctx, $Step = $null)
+    if ($Row.Result -eq 'STOP' -and $Row.PSObject.Properties['Found'] -and $Row.Found) { return $Ctx.Exit }
     if ($Row.Result -eq 'FAIL' -and $Step -and $Step.OnFail -eq 'continue') { return $Ctx.Exit }
     if ($Row.Result -eq 'FAIL') { return 3 }
     if ($Row.Result -eq 'STOP' -and -not (Test-CanAsk)) { return 1 }
@@ -146,6 +174,7 @@ function Invoke-FlowSteps {
         if ($null -ne $end) { $exit = [int]$end; break }
     }
     $all = @(Get-FlowRows -Steps $Steps -Rows $rows)
+    Write-DetailStepRows -Rows $all
     Write-FlowSummary -Title $Title -Rows $all
     return @{ Exit = $exit; Rows = $all }
 }

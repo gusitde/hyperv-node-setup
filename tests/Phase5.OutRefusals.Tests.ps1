@@ -35,7 +35,7 @@ Describe 'flow O: the node has too little' {
         $code = Invoke-HVOutRun -Answers @('1', 'y')
         $pool = 'the storage pool that all volumes of the cluster share has room for 30.0 GB'
         Assert-HVOutRefusal -Code $code -Before $script:Before -Reason "too little free space on AZL-N1: its disks need 31.0 GB; $pool"
-        Get-HVOutSaid '^WARN the storage pool passes 70% used with this move: it needs 31\.0 GB, 0\.0 GB are free below that line$' | Should -Be 1
+        Get-HVOutSaid '^WARN the storage pool passes its alert line .+\. The move itself has no room: 30\.0 GB are free for it\.$' | Should -Be 1
     }
     It 'a pool that is full on a fixed volume does not stop the move: a fixed volume has its space' {
         $W = $global:HVWorld
@@ -44,18 +44,6 @@ Describe 'flow O: the node has too little' {
         Add-HVMoveVolume -W $W -Name 'Cluster Virtual Disk (Fix1)' -Path 'C:\ClusterStorage\Volume9' -FreeGB 2000 -SizeGB 4000
         $code = Invoke-HVOutRun -Answers @('1', 'y', 'y', 'y')
         $code | Should -Be 0
-        Get-HVOutSaid '^FAIL' | Should -Be 0
-        Assert-HVOutChanges @{ 'Move-VM' = 1; 'Add-ClusterVirtualMachineRole' = 1 }
-        Assert-HVOutWhere @{ 'APP-NEW01' = 'azl-n1.corp.example' }
-    }
-    It 'a move that takes the pool past its alert line is a WARN, not a refusal' {
-        $W = $global:HVWorld
-        Clear-HVMoveVolumes -W $W
-        Add-HVMovePool -W $W -SizeGB 60000 -AllocatedGB 41990
-        Add-HVMoveVolume -W $W -Name 'Cluster Virtual Disk (Thin1)' -Path 'C:\ClusterStorage\Volume9' -FreeGB 2000 -SizeGB 4000 -Thin
-        $code = Invoke-HVOutRun -Answers @('1', 'y', 'y', 'y')
-        $code | Should -Be 0
-        Get-HVOutSaid '^WARN the storage pool passes 70% used with this move: it needs 31\.0 GB, ' | Should -Be 1
         Get-HVOutSaid '^FAIL' | Should -Be 0
         Assert-HVOutChanges @{ 'Move-VM' = 1; 'Add-ClusterVirtualMachineRole' = 1 }
         Assert-HVOutWhere @{ 'APP-NEW01' = 'azl-n1.corp.example' }

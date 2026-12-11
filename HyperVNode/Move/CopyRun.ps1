@@ -2,18 +2,24 @@
 # is checked before, then the VM is shut down, its files are copied and compared, it is registered
 # at the destination with the identity it had (Hyper-V reads the copied configuration in place),
 # and only then is it taken off the source and its old files removed, or kept there when the run
-# asked for that (Move/Keep.ps1). When anything fails before
-# it is registered there, the copies are removed, the VM is started again where it was, and nothing
-# was moved. What Hyper-V answers to an import in place was read on real servers: the folders of
-# the VM are taken over by themselves, each disk must be pointed to its copy (message 40010), and a
-# network card arrives unconnected.
+# asked for that (Move/Keep.ps1). When anything fails before it is imported there, the planned VM
+# that Hyper-V made of the copy is discarded (Move/CopyUndo.ps1), the copies are removed, the VM is
+# started again where it was, and nothing was moved. What Hyper-V answers to an import in place was
+# read on real servers: the folders of the VM are taken over by themselves, each disk must be
+# pointed to its copy (message 40010), and a network card arrives unconnected.
+
+# The computer of one side of a plan (from, to): its full name, or '' for this server.
+function Get-MoveCopyFqdn {
+    param($Plan, [string]$Side)
+    if ($Side -ne 'to') { return "$($Plan.From)" }
+    if ("$($Plan.From)") { return '' }
+    return "$($Plan.To)"
+}
 
 # The VM of one side of a plan (from, to), read now, or $null.
 function Get-MoveCopyVM {
     param($Plan, [string]$Side)
-    $fqdn = "$($Plan.From)"
-    if ($Side -eq 'to') { $fqdn = ''; if (-not "$($Plan.From)") { $fqdn = "$($Plan.To)" } }
-    return (Get-MoveVM -Id "$($Plan.Row.id)" -Fqdn $fqdn)
+    return (Get-MoveVM -Id "$($Plan.Row.id)" -Fqdn (Get-MoveCopyFqdn -Plan $Plan -Side $Side))
 }
 
 # Waits until the VM of one side shows a state, for at most the minutes of the setting
@@ -99,17 +105,38 @@ function Set-MoveCopyDisks {
     }
 }
 
-# Connects every card of Hyper-V's report to the switch the plan gives it (a card that stays
-# unconnected is left so). A card is known by its name and its MAC address; a card of the report
-# that the check did not see stops the import.
+# The cards for which Hyper-V's report holds an entry 33012 ("Could not find Ethernet switch"): the
+# card key (name and MAC address) -> the report's own card object, the Source of that entry.
+function Get-MoveCopyMissingCards {
+    param($Report)
+    $out = @{}
+    foreach ($e in @($Report.Incompatibilities | Where-Object { $_ -and "$($_.MessageId)" -eq '33012' -and $null -ne $_.Source })) {
+        $out[(Get-MoveCopyCardKey -Name "$($e.Source.Name)" -Mac "$($e.Source.MacAddress)")] = $e.Source
+    }
+    return $out
+}
+
+# Connects every card of Hyper-V's report to the switch the plan gives it, and disconnects every card
+# that the plan leaves not connected. On the planned VM of Compare-VM -Path -Register a card whose
+# switch is missing there reads no switch name while the report holds an entry 33012 for it: such a
+# card is acted on through the Source of that entry, whatever its switch name reads (as the live
+# move does, Connect-MoveCards); a card without one is disconnected only when it names a switch. A
+# card is known by its name and its MAC address; a card that the check did not see stops the import.
 function Connect-MoveCopyCards {
     param($Plan, $Report)
-    foreach ($nic in @(Get-VMNetworkAdapter -VM $Report.VM -ErrorAction Stop)) {
+    $missing = Get-MoveCopyMissingCards -Report $Report
+    $nics = @(Get-VMNetworkAdapter -VM $Report.VM -ErrorAction Stop)
+    $seen = @($nics | ForEach-Object { Get-MoveCopyCardKey -Name "$($_.Name)" -Mac "$($_.MacAddress)" })
+    $nics += @($missing.Keys | Where-Object { $seen -notcontains $_ } | ForEach-Object { $missing[$_] })
+    foreach ($nic in $nics) {
         $key = Get-MoveCopyCardKey -Name "$($nic.Name)" -Mac "$($nic.MacAddress)"
         $card = @($Plan.Row.cards | Where-Object { $_ -and (Get-MoveCopyCardKey -Name "$($_.Name)" -Mac "$($_.Mac)") -eq $key }) | Select-Object -First 1
         if (-not $card) { throw "the card '$($nic.Name)' of the copied VM is not a card the check saw" }
+        $own = $nic
+        if ($missing.ContainsKey($key)) { $own = $missing[$key] }
         $to = Get-MoveCardTarget -Plan $Plan -Card $card
-        if ("$to") { $null = Connect-VMNetworkAdapter -VMNetworkAdapter $nic -SwitchName "$to" -ErrorAction Stop }
+        if ("$to") { $null = Connect-VMNetworkAdapter -VMNetworkAdapter $own -SwitchName "$to" -ErrorAction Stop }
+        elseif ($missing.ContainsKey($key) -or "$($nic.SwitchName)") { $null = Disconnect-VMNetworkAdapter -VMNetworkAdapter $own -ErrorAction Stop }
     }
 }
 
@@ -129,19 +156,6 @@ function Import-MoveCopy {
     $left = @($again.Incompatibilities | Where-Object { $_ } | ForEach-Object { Get-MoveReportText -Entry $_ })
     if ($left.Count -gt 0) { throw "Hyper-V on $(Get-MoveSideText -Plan $Plan -Side 'to') does not take the copy: $($left -join '; ')" }
     return (Import-VM -CompatibilityReport $again -ErrorAction Stop)
-}
-
-# After a move by copy that failed before the VM was registered at the destination: the copies this
-# run made are removed, and the VM is started again where it was when it ran before. Returns the
-# end of the error sentence: what was put back, and what could not be.
-function Undo-MoveCopy {
-    param($Plan, $Stop, [object[]]$List)
-    $left = @(Remove-MoveCopies -List $List)
-    $said = 'Nothing was moved: the copies were removed'
-    if ($left.Count -gt 0) { $said = "Nothing was moved, but these copies could not be removed: $($left -join '; ')" }
-    if (-not $Stop.Ran) { return "$said." }
-    try { Start-VM -VM $Stop.Vm -ErrorAction Stop; return "$said, and $($Plan.Row.name) was started again where it was." }
-    catch { return "$said. $($Plan.Row.name) could NOT be started again where it was ($(Get-MoveErrorLine $_)): start it there." }
 }
 
 # Starts the VM at the destination and, when it gave a heartbeat before, waits for it to give one
@@ -206,34 +220,63 @@ function Complete-MoveCopy {
 }
 
 # Before the VM is shut down: what can be known now is checked now, so that no VM is shut down for
-# a move that cannot be made. Returns the files to copy. Throws with nothing changed.
+# a move that cannot be made, and last a planned VM of its id at the destination is said and only
+# discarded after a yes (Confirm-MoveCopyPlanned). Returns the files to copy. Throws with nothing
+# moved.
 function Get-MoveCopyReady {
-    param($Plan)
+    param($Plan, $Cfg)
     $vm = Get-MoveCopyVM -Plan $Plan -Side 'from'
     if (-not $vm) { throw "$($Plan.Row.name) is not on $(Get-MoveSideText -Plan $Plan -Side 'from') any more. Nothing was moved." }
     try { $list = @(Get-MoveCopyList -Plan $Plan -ConfigFolder "$($vm.ConfigurationLocation)") }
     catch { throw "$((Get-MoveErrorLine $_).TrimEnd('.')). Nothing was moved." }
     Assert-MoveFolderNow -Plan $Plan
+    Confirm-MoveCopyPlanned -Plan $Plan -Cfg $Cfg
     return $list
 }
 
-# Moves the VM of a copy plan. Returns the seconds from its shut-down until it was started again
-# (or registered, for a VM that was off): the time it was away. Throws when it fails; up to the
-# registration at the destination nothing was moved, and the error says what was put back.
-function Invoke-VMCopyMove {
-    param($Plan, $Cfg)
-    $list = @(Get-MoveCopyReady -Plan $Plan)
-    $from = Get-MoveSideText -Plan $Plan -Side 'from'
-    Write-Line 'INFO' ("If this window closes during the copy, $($Plan.Row.name) stays on $from, whole and shut down: start it there again. " +
-        "The files copied until then lie in $($Plan.Folder) and can be deleted.")
+# The steps of a move by copy once its mark is written: the shut-down, the copy, the registration at
+# the destination, and the end at the source. $Run.Stage says how far it got (for the lines of a copy
+# that is broken off). Returns the seconds from its shut-down until it was started again (or
+# registered, for a VM that was off). Throws when it fails; up to the registration nothing was
+# moved, and the error says what was put back.
+function Invoke-MoveCopySteps {
+    param($Plan, $Cfg, [object[]]$List, $Run)
     $watch = [System.Diagnostics.Stopwatch]::StartNew()
     $stop = Stop-MoveCopyVM -Plan $Plan -Cfg $Cfg
+    $Run.Stage = 'copying'
     try {
         Write-Line 'INFO' "The copy of $($Plan.Row.name) to $(Get-MoveSideText -Plan $Plan -Side 'to') starts now. Leave this window open until it has ended."
-        Copy-MoveFiles -List $list -Cfg $Cfg
-        $null = Import-MoveCopy -Plan $Plan -List $list
+        Copy-MoveFiles -List $List -Cfg $Cfg
+        $Run.Stage = 'importing'
+        $null = Import-MoveCopy -Plan $Plan -List $List
     }
-    catch { throw "$((Get-MoveErrorLine $_).TrimEnd('.')). $(Undo-MoveCopy -Plan $Plan -Stop $stop -List $list)" }
-    Complete-MoveCopy -Plan $Plan -Cfg $Cfg -Stop $stop -List $list
+    catch { throw "$((Get-MoveErrorLine $_).TrimEnd('.')). $(Undo-MoveCopy -Plan $Plan -Cfg $Cfg -Stop $stop -List $List)" }
+    $Run.Stage = 'imported'
+    Complete-MoveCopy -Plan $Plan -Cfg $Cfg -Stop $stop -List $List
     return [int]$watch.Elapsed.TotalSeconds
+}
+
+# Moves the VM of a copy plan (Invoke-MoveCopySteps). Its mark goes into the record first and is
+# read back (Plan.Record; when that fails nothing is changed), and it is closed when the move ends,
+# however it ends. A copy that is broken off (the window closes, or Ctrl+C: no catch runs then, only
+# the finally) leaves its mark open and says in two lines where the VM and the files are.
+function Invoke-VMCopyMove {
+    param($Plan, $Cfg)
+    $list = @(Get-MoveCopyReady -Plan $Plan -Cfg $Cfg)
+    $mark = New-MoveCopyMark -Plan $Plan -List $list
+    if ($Plan.Record) { Save-MoveCopyMark -Record $Plan.Record -Mark $mark }
+    Write-Line 'INFO' (Get-MoveCopyBreakText -Plan $Plan)
+    $run = @{ Stage = 'stopping'; Ended = $false }
+    try {
+        $seconds = Invoke-MoveCopySteps -Plan $Plan -Cfg $Cfg -List $list -Run $run
+        $run.Ended = $true
+        Close-MoveCopyMark -Record $Plan.Record -Mark $mark -Result 'moved'
+        return $seconds
+    }
+    catch {
+        $run.Ended = $true
+        Close-MoveCopyMark -Record $Plan.Record -Mark $mark -Result "ended with an error: $(Get-MoveErrorLine $_)"
+        throw
+    }
+    finally { if (-not $run.Ended) { Write-MoveCopyBroken -Plan $Plan -Mark $mark -Stage $run.Stage } }
 }

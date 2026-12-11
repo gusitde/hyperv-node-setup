@@ -12,6 +12,7 @@ function Invoke-HyperVNode {
     $resolved = Resolve-Config -Bound $Bound
     if ($resolved.Code -ne 0) { return $resolved.Code }
     $cfg = $resolved.Cfg
+    Write-DetailSettings -Cfg $cfg
     if ($cfg.CheckReady) { return (Invoke-CheckReady -Cfg $cfg) }
     if ([int]$cfg.Phase -gt 0) { return (Invoke-Phase -Number ([int]$cfg.Phase) -Cfg $cfg) }
     if (Test-CanAsk) { return (Invoke-FirstPage -Cfg $cfg) }
@@ -50,21 +51,32 @@ function Write-RunEnd {
     Write-Line 'INFO' "Exit code $ExitCode`: $($words["$ExitCode"])."
 }
 
-# What Setup-HyperVNode.ps1 calls: one run with a log. $Bound holds the parameters that were given,
-# $ScriptRoot the folder of Setup-HyperVNode.ps1. Returns the exit code of the run. The message of
-# an error that nothing else caught can carry a name from outside: it is shown cleaned.
+# An error that nothing else caught, at the top of the wizard: FAILED with its message (shown cleaned:
+# it can carry a name from outside), and the full error in the detail log.
+function Write-RunFailed {
+    param($ErrorRecord)
+    $said = 'FAILED: ' + (ConvertTo-ShownText "$($ErrorRecord.Exception.Message)")
+    Write-Host $said -ForegroundColor Red
+    Write-DetailFailure -What $said -ErrorRecord $ErrorRecord
+}
+
+# What Setup-HyperVNode.ps1 calls: one run with a log and its detail log (Log/DetailLog.ps1). $Bound
+# holds the parameters that were given, $ScriptRoot the folder of Setup-HyperVNode.ps1. Returns the
+# exit code of the run.
 function Start-HyperVNode {
     param([System.Collections.IDictionary]$Bound, [string]$ScriptRoot)
     $script:ScriptRoot = $ScriptRoot
     $script:EmptyAnswers = 0
     $script:TypedAnswers = 0
     $logging = Start-RunLog
+    if ($logging) { Start-DetailLog -LogPath $script:LogFile }
     $exitCode = 3
     $ended = $false
     try { $exitCode = [int]@(Invoke-HyperVNode -Bound $Bound)[-1]; $ended = $true }
-    catch { Write-Host ('FAILED: ' + (ConvertTo-ShownText "$($_.Exception.Message)")) -ForegroundColor Red; $exitCode = 3; $ended = $true }
+    catch { Write-RunFailed -ErrorRecord $_; $exitCode = 3; $ended = $true }
     finally {
         if ($ended) { Write-RunEnd -ExitCode $exitCode }
+        Close-DetailLog -ExitCode $exitCode -Ended $ended
         if ($logging) { $null = Stop-Transcript; Write-Host "Log: $script:LogFile" }
     }
     return $exitCode

@@ -22,13 +22,15 @@ function Test-MoveIsTestVM {
 }
 
 # What the list's facts already show against a move of a VM of the cluster to this server: the VM,
-# the processors, the room, twins and names, the cards, and the care rules for a VM with a role.
+# the processors, the room, twins and names, the cards, the care rules for a VM with a role, and, on a
+# node of the other edition (every move from it is by copy), a disk that stands on another disk.
 function Get-MoveInReasons {
     param($Run, $Row, $Target)
     $node = @($Run.Nodes | Where-Object { "$($_.Name)" -eq "$($Row.computer)" })[0]
     $cpu = @{ From = (Get-MoveRunCpu -Run $Run -Node $node); To = (Get-MoveRunCpu -Run $Run -Node $null) }
     $found = @(Get-MoveBlockers -Row $Row -Target $Target -Where $null -FolderState '' -Cpu $cpu -Live 'yes')
     if ($Row.clustered) { $found += @(Get-MoveCareBlockers -Group @{ Name = '' } -Proof $Run.Record.Proof -Gap $Run.Gap -Id "$($Row.id)") }
+    if ($node -and $node.TwoEditions) { $found += @(Get-MoveCopyParentBlockers -Row $Row) }
     return $found
 }
 
@@ -105,6 +107,8 @@ function Close-MoveInHere {
     if ($Out.Kind -eq 'failed') { $kind = 'failed'; $text = $Out.Text; $Ctx.Entry.note = $Out.Text }
     $null = Save-MoveRecord -Record $Run.Record
     Add-MoveResult -Run $Run -Name $Ctx.Name -Result $text -On 'this server' -Seconds $Ctx.Seconds -Kind $kind
+    $Run.CardNotes = @($Run.CardNotes) + @(Get-MoveCardFates -Plan $Ctx.Plan)
+    if ($kind -eq 'moved') { Request-MoveStartAction -Ctx $Ctx }
 }
 
 # The cluster role of a VM that was found on a node after its flow, read now. Hyper-V's word on the
@@ -158,7 +162,7 @@ function Write-MoveUnclearCare {
 function Close-MoveInUnclear {
     param($Run, $Ctx, $Out, $Where)
     $places = @(Get-MovePlaces -Where $Where)
-    $said = "$($Ctx.Name) is $(Get-MovePlacesText -Places $places)"
+    $said = "$($Ctx.Name) is $(Get-MoveWhereText -Where $Where)"
     if (@($Where.Unread).Count -gt 0) { $said += "; not asked: $(@($Where.Unread) -join ', ')" }
     Write-Line 'WARN' "$said. Look for it before anything else is done with it."
     $care = Write-MoveUnclearCare -Run $Run -Ctx $Ctx -Where $Where
@@ -230,6 +234,9 @@ function Invoke-MoveIn {
     $pick = Select-MoveVMs -Rows $list.Can -Title 'Move VMs from the cluster to this server'
     if ($pick.Code -ne 0) { return $pick.Code }
     Set-MoveRunLive -Run $Run -Rows $pick.Rows
+    $kinds = Confirm-MoveInSwitchKinds -Run $Run -Rows $pick.Rows
+    if ($kinds.Code -ne 0) { return $kinds.Code }
+    $Run.InSwitches = $kinds.Value
     foreach ($row in @($pick.Rows)) { Invoke-MoveInVM -Run $Run -Row $row }
     Write-MoveEndTable -Run $Run
     return (Get-MoveRunExit -Run $Run)

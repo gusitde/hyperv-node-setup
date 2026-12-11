@@ -37,10 +37,10 @@ function New-FlowStep {
 # What a check answers: Ok, and one sentence about what it read ($Good when the result is there,
 # $Bad when it is not).
 function New-StepCheck {
-    param([bool]$Ok, [string]$Good, [string]$Bad)
+    param([bool]$Ok, [string]$Good, [string]$Bad, [switch]$Stops)
     $text = $Bad
     if ($Ok) { $text = $Good }
-    return @{ Ok = $Ok; Text = $text }
+    return @{ Ok = $Ok; Text = $text; Stops = [bool]$Stops }
 }
 
 # A bar of the steps done so far.
@@ -62,6 +62,7 @@ function Write-StepText {
         Write-Host ($lead + (ConvertTo-ShownText "$line"))
         $first = $false
     }
+    if (@($Lines).Count -gt 0) { Write-DetailLog -Kind 'LINE' -Text ("$Label " + (@($Lines) -join "`n")) }
 }
 
 # The head of a step: its place in the run, its id and name, what it changes, the explanation.
@@ -72,9 +73,11 @@ function Write-StepHead {
     foreach ($mark in @($Step.Marks)) { $text += "  [$mark]" }
     Write-Host ''
     Write-Host (ConvertTo-ShownText $text) -ForegroundColor White
+    Write-DetailLog -Kind 'LINE' -Text $text.Trim()
     Write-FlowStrip -Done ($Number - 1) -Total $Total
     Write-StepText -Label 'What:' -Lines $Step.What
     Write-StepText -Label 'Why: ' -Lines $Step.Why
     if (@($Step.Risk).Count -gt 0) { Write-StepText -Label 'Risk:' -Lines $Step.Risk }
     if ($Step.Command) { Write-Host ('      Command: ' + (ConvertTo-ShownText "$($Step.Command)")) -ForegroundColor DarkCyan }
+    if ($Step.Command) { Write-DetailLog -Kind 'LINE' -Text "Command: $($Step.Command)" }
 }

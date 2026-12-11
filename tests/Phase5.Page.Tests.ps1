@@ -16,15 +16,16 @@ AfterAll { Restore-HVEnvironment }
 Describe 'The top of the page' {
     BeforeEach { Initialize-HVP5 -Proof 'proven'; $script:Before = Get-HVP5Snapshot }
 
-    It 'the title, the three lines that say what the phase does, then the WARN line, then the record line' {
+    It 'the title, the four lines that say what the phase does, then the WARN line, then the record line' {
         Invoke-HVP5 -Answers @('4') | Should -Be 2
         $text = @($global:HVConsole | ForEach-Object { "$_" })
         $text[1] | Should -Match '^-- Phase 5 - Move VMs -+$'
         $text[2] | Should -Be '  Moves VMs between the cluster and this server, with their disks: while they run where Windows moves them directly,'
-        $text[3] | Should -Be '  shut down and by copy where it does not (Windows Server and Azure Local are two editions). Hyper-V itself is asked which.'
-        $text[4] | Should -Be '  Each VM is checked, explained and asked on its own.'
-        $text[5] | Should -Match '^  WARN  Microsoft does not support live migration'
-        $text[6] | Should -Match '^  INFO  The record of the moves: '
+        $text[3] | Should -Be '  shut down and by copy where it does not. Between two editions (Windows Server and Azure Local) every move is by copy,'
+        $text[4] | Should -Be '  told by the editions, and Hyper-V is not asked; between servers of one edition Hyper-V itself is asked which.'
+        $text[5] | Should -Be '  Each VM is checked, explained and asked on its own.'
+        $text[6] | Should -Match '^  WARN  Microsoft does not support live migration'
+        $text[7] | Should -Match '^  INFO  The record of the moves: '
     }
     It 'the WARN line about Microsoft and live moves says what Microsoft supports in each direction' {
         $null = Invoke-HVP5 -Answers @('4')

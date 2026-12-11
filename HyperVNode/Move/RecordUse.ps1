@@ -55,12 +55,15 @@ function Test-MoveProof {
 
 # Notes the proof of the path in the record in memory: the cluster, the node the test VM went to
 # and came back from, the time, what the cluster's care came to (proven, skipped or failed, with
-# careWhy), and what Hyper-V answered for the test VM while the cluster cared for it.
+# careWhy), what Hyper-V answered for the test VM while the cluster cared for it, and the id of the
+# test VM that made the trip (vmId: a test VM made again later has another id, and the proof is then
+# of an earlier one).
 function Set-MoveProof {
-    param($Record, [string]$Cluster, [string]$Node, [string]$Care = 'skipped', [string]$CareWhy = '', $Clustered = $null, [string]$Method = 'live')
+    param($Record, [string]$Cluster, [string]$Node, [string]$Care = 'skipped', [string]$CareWhy = '', $Clustered = $null, [string]$Method = 'live',
+        [string]$VmId = '')
     if (@('proven', 'skipped', 'failed') -cnotcontains $Care) { $Care = 'skipped' }
     $Record.Proof = [ordered]@{ cluster = $Cluster; node = $Node; at = (Get-TimeStamp); care = $Care; careWhy = $CareWhy
-        clustered = (ConvertTo-MoveClustered -Value $Clustered); method = (ConvertTo-MoveMethod -Value $Method) }
+        clustered = (ConvertTo-MoveClustered -Value $Clustered); method = (ConvertTo-MoveMethod -Value $Method); vmId = (ConvertTo-MoveId -Id $VmId) }
 }
 
 # The way a pair of servers moves VMs, as the record keeps it: copy, or live (also for a record
@@ -111,7 +114,8 @@ function New-MoveEntry {
     if (-not $row.running) { $Live = '' }
     return [ordered]@{ at = (Get-TimeStamp); vm = "$($row.name)"; id = (ConvertTo-MoveId -Id "$($row.id)"); way = $Way
         from = "$($Plan.FromLabel)"; to = "$($Plan.ToLabel)"; folder = "$($Plan.Folder)"; fromFolder = "$($row.path)"; state = "$($row.state)"
-        startAction = "$($row.startAction)"; live = $Live; group = (ConvertTo-MoveGroupFacts -Group $Group); cards = $cards; result = ''; note = ''
+        startAction = "$($row.startAction)"; startDelay = "$($row.startDelay)"; live = $Live; group = (ConvertTo-MoveGroupFacts -Group $Group)
+        cards = $cards; result = ''; note = ''
         seconds = 0; net = ''; care = ''; careWhy = ''; clustered = $null; method = (ConvertTo-MoveMethod -Value "$($Plan.Method)")
         kept = @($Plan.Kept | Where-Object { $_ } | ForEach-Object { "$_" }); keptGone = '' }
 }

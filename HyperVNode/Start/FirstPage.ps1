@@ -1,18 +1,22 @@
 # The first page: the phases with the result of their last run, and what else the wizard does.
-# The operator chooses by number. Nothing is chosen with switches. Two entries have a key of their
+# The operator chooses by number. Nothing is chosen with switches. Three entries have a key of their
 # own, so that no number of the list moves: R, the validation of the first day (Rights/Check.ps1),
-# and 12, the helpers for the issues of the VMs (Phases/Fix.ps1; its steps are 12.1, 12.2 ...).
+# 12, the helpers for the issues of the VMs (Phases/Fix.ps1; its steps are 12.1, 12.2 ...), and L,
+# the zip of the logs for support (Log/SupportZip.ps1).
 $script:FixEntry = @{ Text = 'Fix issues: helpers for what the report found on the VMs (each is explained and asked)'; Phase = 0; Action = 'fix' }
 $script:RightsEntry = @{ Text = 'Day 0: validate this server and this account before anything else (it only reads)'; Phase = 0; Action = 'rights' }
+$script:LogsEntry = @{ Text = 'Logs: collect them in one zip for support (it only reads, and writes one zip file)'; Phase = 0; Action = 'logs' }
 
 # The entries of the list, in the order of the work: the storage (number 0: it comes before phase 1,
 # where a server has no place for the VMs yet), the six phases (phase 1 is number 1), the two things
 # for the test VM, the settings and the way out. Each has its Text and either the Phase it runs or the Action it stands for.
 function Get-FirstPageEntries {
-    param([hashtable]$State)
+    param([hashtable]$State, [hashtable]$Live = @{})
     $entries = @(@{ Text = 'Storage - make a RAID drive for the VMs (before phase 1, only where it is needed)'; Phase = 0; Action = 'storage' })
     foreach ($p in $script:Phases) {
-        $text = 'Phase {0} - {1,-24} {2}' -f $p.Number, $p.Title, (Get-PhaseStateText -State $State -Phase $p.Number)
+        $said = Get-PhaseStateText -State $State -Phase $p.Number
+        if ($Live.ContainsKey("$($p.Number)")) { $said = $Live["$($p.Number)"] }
+        $text = 'Phase {0} - {1,-24} {2}' -f $p.Number, $p.Title, $said
         $entries += @{ Text = $text; Phase = $p.Number; Action = '' }
     }
     $entries += @{ Text = 'Check the test VM: is it ready to move?'; Phase = 0; Action = 'check' }
@@ -33,6 +37,7 @@ function Invoke-FirstPageEntry {
         'storage' { return (Invoke-StoragePage -Cfg $Cfg) }
         'rights' { return (Invoke-CheckRights -Cfg $Cfg) }
         'fix' { return (Invoke-FixIssues -Cfg $Cfg) }
+        'logs' { return (Invoke-SupportZip -Cfg $Cfg) }
     }
     return 0
 }
@@ -42,16 +47,19 @@ function Invoke-FirstPageEntry {
 function Read-FirstPageChoice {
     param($Cfg, [bool]$OfferNext = $true)
     $state = Read-PhaseState
-    $entries = @(Get-FirstPageEntries -State $state)
+    $live = Get-PhaseLive -Cfg $Cfg -State $state
+    $entries = @(Get-FirstPageEntries -State $state -Live $live)
     Write-Title 'First page'
     Write-Line 'INFO' "Settings from: $($Cfg.Source)"
+    if ($live.ContainsKey('5')) { Write-MoveBrokenLines }
     $options = @($entries | ForEach-Object { $_.Text })
     $default = -1
-    if ($OfferNext) { $default = Get-NextPhase -State $state }
-    $keys = @{ Key = @('R', '12'); KeyText = @($script:RightsEntry.Text, $script:FixEntry.Text) }
+    if ($OfferNext) { $default = Get-NextPhase -State $state -Live $live }
+    $keys = @{ Key = @('R', '12', 'L'); KeyText = @($script:RightsEntry.Text, $script:FixEntry.Text, $script:LogsEntry.Text) }
     $pick = Read-Choice -Question 'What would you like to do?' -Options $options -Default $default -From 0 @keys
     if ($pick -eq $entries.Count) { return $script:RightsEntry }
     if ($pick -eq $entries.Count + 1) { return $script:FixEntry }
+    if ($pick -eq $entries.Count + 2) { return $script:LogsEntry }
     if ($pick -lt 0 -or $entries[$pick].Action -eq 'exit') { return $null }
     return $entries[$pick]
 }

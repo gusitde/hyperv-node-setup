@@ -15,7 +15,7 @@ function Assert-MoveArrived {
     }
     $toHere = [bool]"$($Ctx.Plan.From)"
     $arrived = ($toHere -and $where.Here) -or (-not $toHere -and @($where.Nodes) -contains "$($Ctx.Node.Name)")
-    if (-not $arrived) { throw "$($Ctx.Name) is not on $(Get-MoveSideText -Plan $Ctx.Plan -Side 'to'): it is $(Get-MovePlacesText -Places $places)" }
+    if (-not $arrived) { throw "$($Ctx.Name) is not on $(Get-MoveSideText -Plan $Ctx.Plan -Side 'to'): it is $(Get-MoveWhereText -Where $where)" }
 }
 
 # The MAC addresses of a VM, sorted, as one text.
@@ -111,6 +111,7 @@ function Invoke-MoveVerify {
     Assert-MoveMacs -Ctx $Ctx -Fqdn $there -Before @($Ctx.Row.cards)
     # The WARN lines and the folder come before the ping: a lost network fails the step, and they still matter then.
     foreach ($line in @(Get-MoveVerifyWarnings -Row $Ctx.Row -Plan $Ctx.Plan -Way $Ctx.Way)) { Write-Line 'WARN' $line }
+    if ($Ctx.Way -eq 'to this server') { Write-MoveStartLine -Ctx $Ctx }
     Write-MoveLeftFolder -Fqdn $from -Path "$($Ctx.Row.path)" -Where $fromText -Copy:("$($Ctx.Plan.Method)" -eq 'copy') -Kept:([bool]$Ctx.Plan.Keep)
     Assert-MoveGuestNow -Ctx $Ctx -Id $Id
     $ping = 'its network was not checked'

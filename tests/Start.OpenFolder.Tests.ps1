@@ -33,6 +33,7 @@ Describe 'Get-ItemTrustFindings: one file or folder' {
         Import-HVRealFunction -Name 'Get-ItemTrustFindings'
         $global:SecAcl = $null
         Mock Get-Acl { if ($null -eq $global:SecAcl) { throw 'Attempted to perform an unauthorized operation.' }; $global:SecAcl }
+        Mock Test-PathThere { $true } # the paths here are names only: Get-Acl is the stand-in
     }
 
     It 'owner and entries of trusted accounts only (administrators, the system, users who only read): nothing' {
@@ -90,6 +91,7 @@ Describe 'Get-ItemOwner: the owner of a file or folder' {
         Import-HVRealFunction -Name 'Get-ItemOwner'
         $global:SecAcl = $null
         Mock Get-Acl { if ($null -eq $global:SecAcl) { throw 'Cannot find path because it does not exist.' }; $global:SecAcl }
+        Mock Test-PathThere { $true } # the paths here are names only: Get-Acl is the stand-in
     }
 
     It 'gives the number and the name of the owner' {
