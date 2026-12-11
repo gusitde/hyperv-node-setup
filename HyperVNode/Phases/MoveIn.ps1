@@ -22,13 +22,15 @@ function Test-MoveIsTestVM {
 }
 
 # What the list's facts already show against a move of a VM of the cluster to this server: the VM,
-# the processors, the room, twins and names, the cards, and the care rules for a VM with a role.
+# the processors, the room, twins and names, the cards, the care rules for a VM with a role, and, on a
+# node of the other edition (every move from it is by copy), a disk that stands on another disk.
 function Get-MoveInReasons {
     param($Run, $Row, $Target)
     $node = @($Run.Nodes | Where-Object { "$($_.Name)" -eq "$($Row.computer)" })[0]
     $cpu = @{ From = (Get-MoveRunCpu -Run $Run -Node $node); To = (Get-MoveRunCpu -Run $Run -Node $null) }
     $found = @(Get-MoveBlockers -Row $Row -Target $Target -Where $null -FolderState '' -Cpu $cpu -Live 'yes')
     if ($Row.clustered) { $found += @(Get-MoveCareBlockers -Group @{ Name = '' } -Proof $Run.Record.Proof -Gap $Run.Gap -Id "$($Row.id)") }
+    if ($node -and $node.TwoEditions) { $found += @(Get-MoveCopyParentBlockers -Row $Row) }
     return $found
 }
 

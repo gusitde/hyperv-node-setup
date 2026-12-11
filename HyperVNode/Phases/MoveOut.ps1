@@ -38,6 +38,7 @@ function Get-MoveOutList {
         $why = @(@(Get-MoveOpenBlocker -Open $open -Row $row) | Where-Object { $_ })
         $why += @(Get-MoveVMBlockers -Row $row -Target $side) + @(Get-MoveRoomBlockers -Row $row -Target $side)
         $why += @(Get-MoveTwinBlockers -Row $row -Target $side -Where $null)
+        if (Test-ClusterLinkTwoEditions -Link $Run.Link) { $why += @(Get-MoveCopyParentBlockers -Row $row) }
         if ($why.Count -eq 0) { $out.Can += $row } else { $out.Cannot += @{ Row = $row; Why = $why } }
     }
     return $out

@@ -61,16 +61,29 @@ function Get-MoveCopyCardBlockers {
     return $found
 }
 
-# What stops a move by copy, as sentences: a disk that stands on another disk (a checkpoint or a
-# differencing disk: the copy takes only disks that stand alone), two disks of the same file name
-# (they would land in one folder), and what its cards stop (Get-MoveCopyCardBlockers).
+# What the person does to move a VM whose disk stands on another disk by copy.
+$script:MoveCopyParentStep = ('To move it: delete its checkpoints in Hyper-V Manager (that merges them into its disk) and wait until the ' +
+    'merge has ended, or merge a differencing disk into a disk that stands alone (Edit Disk, Merge); then run the move again')
+
+# The disks of a row that stand on another disk (a checkpoint or a differencing disk: the copy takes
+# only disks that stand alone), each as a sentence with the way to move the VM all the same. Known
+# from the row alone: the list before the pick shows them where every move will be by copy.
+function Get-MoveCopyParentBlockers {
+    param($Row)
+    $found = @()
+    foreach ($f in @(@($Row.files | Where-Object { $_ }) | Where-Object { @($_.Parents).Count -gt 0 })) {
+        $found += ("its disk $($f.Path) stands on another disk (a checkpoint or a differencing disk): a move by copy takes only disks that " +
+            "stand alone. $($script:MoveCopyParentStep)")
+    }
+    return $found
+}
+
+# What stops a move by copy, as sentences: a disk that stands on another disk, two disks of the same
+# file name (they would land in one folder), and what its cards stop (Get-MoveCopyCardBlockers).
 function Get-MoveCopyBlockers {
     param($Plan)
-    $found = @()
+    $found = @(Get-MoveCopyParentBlockers -Row $Plan.Row)
     $files = @($Plan.Row.files | Where-Object { $_ })
-    foreach ($f in @($files | Where-Object { @($_.Parents).Count -gt 0 })) {
-        $found += "its disk $($f.Path) stands on another disk (a checkpoint or a differencing disk): a move by copy takes only disks that stand alone"
-    }
     $names = @($files | ForEach-Object { [System.IO.Path]::GetFileName("$($_.Path)").ToLowerInvariant() })
     if (@($names | Select-Object -Unique).Count -lt $names.Count) {
         $found += "two of its disks have the same file name: they would land in one folder. $($script:MoveSameNameStep)"

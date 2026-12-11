@@ -105,7 +105,8 @@ function Get-MovePlanLines {
     $chosen = "$($Plan.ChosenVolume.Path)"
     if ($Plan.Volume -and $chosen -and "$($Plan.Volume.Path)" -ine $chosen) { $first += " on $($Plan.Volume.Path), where it came from, not to $chosen" }
     $size = "its disks hold $(Format-GB $row.usedGB) now, in $($row.disks) disk(s)"
-    if ([int]$row.checkpoints -gt 0) { $size += "; its $($row.checkpoints) checkpoint(s) travel with it and make the move longer" }
+    $travel = ([int]$row.checkpoints -gt 0 -and "$($Plan.Method)" -ne 'copy')
+    if ($travel) { $size += "; its $($row.checkpoints) checkpoint(s) travel with it and make the move longer" }
     $lines = @($first, $size)
     if ("$($Plan.Method)" -eq 'copy') { $lines += @(Get-MoveCopyWords -Plan $Plan | ForEach-Object { "$_".TrimEnd('.') }) }
     elseif ($row.running) { $lines += 'it is running, and it keeps running during the move' }
