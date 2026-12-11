@@ -19,8 +19,57 @@ function Get-SettingRows {
     if (-not $Cfg.DataTarget) { $hidden += 'DataTarget' }
     $shown = @($script:Settings | Where-Object { $hidden -notcontains $_.Key })
     return @($shown | ForEach-Object {
-            [pscustomobject]@{ Setting = $_.Key; Value = (Format-SettingValue -Spec $_ -Value $Cfg.($_.Key)); From = (Get-SettingOrigin -Cfg $Cfg -Key $_.Key) }
+            [pscustomobject]@{ Setting = $_.Key; Value = (Format-SettingShown -Spec $_ -Value $Cfg.($_.Key)); From = (Get-SettingOrigin -Cfg $Cfg -Key $_.Key) }
         })
+}
+
+# The widest value of the page: with it a row of the three columns stays inside a window 120 wide.
+$script:SettingShownWidth = 60
+
+# A value as the page shows it. A list longer than the column is cut to its first names (up to
+# three, as many as fit, at least one) and its count, so that it never widens the table; the whole
+# list stays in the detail log and in the settings file. Every other value is shown as it is.
+function Format-SettingShown {
+    param($Spec, $Value)
+    $text = Format-SettingValue -Spec $Spec -Value $Value
+    $items = @($Value)
+    if ($items.Count -lt 2 -or $text.Length -le $script:SettingShownWidth) { return $text }
+    $tail = ", ... ($($items.Count) in all)"
+    $head = "$($items[0])"
+    foreach ($name in @($items[1..2])) {
+        if (($head.Length + 2 + "$name".Length + $tail.Length) -gt $script:SettingShownWidth) { break }
+        $head = "$head, $name"
+    }
+    return "$head$tail"
+}
+
+# The rows whose list the page cut.
+function Get-SettingCutRows {
+    param($Rows)
+    return @($Rows | Where-Object { "$($_.Value)" -match ', \.\.\. \(\d+ in all\)$' })
+}
+
+# Where the whole of a cut list can be read: the detail log of this run (it holds every setting), else
+# the place its value comes from: the settings file, the saved answers, or the guide for a default.
+function Get-SettingCutWhere {
+    param($Cfg, $Row)
+    $log = Get-DetailLogPath
+    if ($log) { return "the detail log $log" }
+    if ($Row.From -eq 'saved answer') { return "the saved answers $(Get-AnswersPath)" }
+    if ($Row.From -eq 'command line or settings file') {
+        if ($Cfg.ConfigFile) { return "the settings file $($Cfg.ConfigFile)" }
+        return 'the command line of this run'
+    }
+    return 'GUIDE.html, chapter "The settings as a JSON file", which names the defaults'
+}
+
+# One INFO line per cut list: the page shows its first names, and where the whole list is.
+function Write-SettingCutWhere {
+    param($Cfg, $Cut)
+    foreach ($row in @($Cut)) {
+        $where = Get-SettingCutWhere -Cfg $Cfg -Row $row
+        Write-Line 'INFO' ('{0}: the page shows the first names and the count. The whole list is in {1}.' -f $row.Setting, $where)
+    }
 }
 
 # Shows the settings. For the wizard's own answers it offers to have the questions asked again:
@@ -29,7 +78,10 @@ function Show-Settings {
     param($Cfg)
     Write-Title 'Settings'
     Write-Line 'INFO' "From: $($Cfg.Source)"
-    Write-Table (Get-SettingRows -Cfg $Cfg)
+    $rows = Get-SettingRows -Cfg $Cfg
+    Write-Table $rows
+    $cut = Get-SettingCutRows -Rows $rows
+    if ($cut.Count -gt 0) { Write-SettingCutWhere -Cfg $Cfg -Cut $cut }
     if (-not (Test-AnswersRun $Cfg)) {
         Write-Line 'INFO' 'These settings come from a settings file: change them there. The wizard asks none of them.'
         return 0
