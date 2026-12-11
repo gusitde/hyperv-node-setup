@@ -146,7 +146,8 @@ function Get-MovePoolCopies {
 
 # The WARN of a move that takes a thin pool past its lowest alert line, in plain words: the size of
 # the pool, what is used of it now, where the line is, what the move adds, and whether the move itself
-# has room on the volume (it may have room and still pass the line).
+# has room on the volume (it may have room and still pass the line). A pool that is past the line
+# already before the move is said so: the move does not take it there.
 function Get-MovePoolWarnText {
     param($Target, [double]$NeedGB)
     $size = [double]$Target.PoolSizeGB; $used = [double]$Target.PoolUsedGB
@@ -156,6 +157,10 @@ function Get-MovePoolWarnText {
         'is at {3}% ({4} GB); the move adds {5} GB of disks, and the pool keeps {6} of each') -f (Format-Number $size 1), (Format-Number $used 1),
     (Format-Number $pct 1), $Target.AlertPct, (Format-Number ($size * [double]$Target.AlertPct / 100) 1), (Format-Number $NeedGB 1),
     (Get-MovePoolCopies $Target)
+    if ($size -gt 0 -and $pct -ge [double]$Target.AlertPct) {
+        $text = 'the storage pool is past its alert line already ({0}% used, the line is at {1}%); this move adds {2} GB' -f (Format-Number $pct 1),
+        $Target.AlertPct, (Format-Number $NeedGB 1)
+    }
     $free = "$(Format-Number ([double]$Target.FreeGB) 1) GB are free for it"
     if ($null -ne $Target.FreeGB -and $NeedGB -le [double]$Target.FreeGB) { return "$text. The move itself has room: $free." }
     return "$text. The move itself has no room: $free."
