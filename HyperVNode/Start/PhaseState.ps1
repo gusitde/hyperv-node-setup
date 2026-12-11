@@ -58,22 +58,41 @@ function Get-PhaseStateText {
 function Get-NextPhase {
     param([hashtable]$State, [hashtable]$Live = @{})
     foreach ($n in 1..4) {
-        if (-not $State["$n"] -or [int]$State["$n"].code -ne 0 -or $Live.ContainsKey("$n")) { return $n }
+        $work = ($Live.ContainsKey("$n") -and @($Live['NoWork']) -notcontains "$n")
+        if (-not $State["$n"] -or [int]$State["$n"].code -ne 0 -or $work) { return $n }
     }
     return 4
 }
 
-# Phase 1 noted done while the test VM is not on this server (its dry run would build it again): the
-# line for it, or ''. One read of this server's VMs, only then; when Hyper-V's commands are not here
-# or the read fails, the note stands.
+# Where the wizard's own move took the test VM, from the record of the moves (the file next to the
+# script; no server is asked), or '': a move by copy of it that began and did not end, or its newest
+# entry by its name went to the cluster (a move or the trip of a proof) and arrived there; being the
+# newest, nothing brought it back.
+function Get-PhaseTestAway {
+    param([string]$Name)
+    try { $record = Read-MoveRecord } catch { return '' }
+    $mark = @(Get-MoveCopyOpen -Record $record | Where-Object { "$($_.vm)" -eq $Name }) | Select-Object -Last 1
+    if ($mark) { return "a move by copy of the test VM began $($mark.at) and did not end: phase 5 names it" }
+    $last = @($record.Moves | Where-Object { $_ -and "$($_.vm)" -eq $Name }) | Select-Object -Last 1
+    if (-not $last -or @('to the cluster', 'test to the cluster') -notcontains "$($last.way)") { return '' }
+    if (@('moved', 'role made') -notcontains "$($last.result)" -and "$($last.result)" -notlike 'moved, without*') { return '' }
+    return "the test VM is on $($last.to) since $($last.at): phase 5 moved it"
+}
+
+# Phase 1 noted done while the test VM is not on this server: @{ Text; Work } or $null. Its dry run
+# would build the VM again (Work: "has work again", and Enter takes phase 1), unless the wizard's own
+# move took it away (Get-PhaseTestAway: the note stands, with where it went). One read of this
+# server's VMs, only then; when Hyper-V's commands are not here or the read fails, the note stands.
 function Get-PhaseLiveTest {
     param($Cfg, [hashtable]$State)
     $note = $State['1']
-    if (-not $note -or [int]$note.code -ne 0 -or -not "$($Cfg.VMName)") { return '' }
-    if (-not (Get-Command -Name Get-VM -ErrorAction SilentlyContinue)) { return '' }
-    try { $vms = @(Get-VM -ErrorAction Stop | Where-Object { "$($_.Name)" -eq "$($Cfg.VMName)" }) } catch { return '' }
-    if ($vms.Count -eq 0) { return "has work again: the test VM $($Cfg.VMName) is not on this server (done $($note.at))" }
-    return ''
+    if (-not $note -or [int]$note.code -ne 0 -or -not "$($Cfg.VMName)") { return $null }
+    if (-not (Get-Command -Name Get-VM -ErrorAction SilentlyContinue)) { return $null }
+    try { $vms = @(Get-VM -ErrorAction Stop | Where-Object { "$($_.Name)" -eq "$($Cfg.VMName)" }) } catch { return $null }
+    if ($vms.Count -gt 0) { return $null }
+    $away = Get-PhaseTestAway -Name "$($Cfg.VMName)"
+    if ($away) { return @{ Text = "done ($($note.at)); $away"; Work = $false } }
+    return @{ Text = "has work again: the test VM $($Cfg.VMName) is not on this server (done $($note.at))"; Work = $true }
 }
 
 # Phase 5 when the record of the moves holds a move by copy that began and did not end: the line for
@@ -85,12 +104,14 @@ function Get-PhaseLiveMoves {
 }
 
 # What the first page reads now, beyond the notes (Get-PhaseLiveTest, Get-PhaseLiveMoves). Returns a
-# table by phase number with the line to show instead of the note.
+# table by phase number with the line to show instead of the note; key NoWork lists the phases whose
+# line is shown but that have no work again (Get-NextPhase does not offer them for it).
 function Get-PhaseLive {
     param($Cfg, [hashtable]$State)
     $live = @{}
     $test = Get-PhaseLiveTest -Cfg $Cfg -State $State
-    if ($test) { $live['1'] = $test }
+    if ($test) { $live['1'] = $test.Text }
+    if ($test -and -not $test.Work) { $live['NoWork'] = @('1') }
     $moves = Get-PhaseLiveMoves
     if ($moves) { $live['5'] = $moves }
     return $live
