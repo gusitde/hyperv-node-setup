@@ -120,7 +120,8 @@ function Get-MoveCopyBreakText {
 $script:MoveCopyBrokenAt = @{
     stopping  = 'is on {0}, whole: it was being shut down for its copy (it was {1} before), and nothing was copied yet'
     copying   = 'is on {0}, whole and off: it was shut down for its copy (it was {1} before)'
-    importing = 'is on {0}, off (it was {1} before), and it may be registered on {2} as well: Hyper-V was taking in the copy there'
+    importing = ('is on {0}, off (it was {1} before), and it may be registered on {2} as well, or held there as a planned VM (the copy, ' +
+        'read and not imported): Hyper-V was taking in the copy there')
     imported  = 'is registered on {2}, and it may still be registered on {0} too (it was {1} before)' }
 
 # The two lines of a copy that was broken off (the finally of Invoke-VMCopyMove), and nothing else:

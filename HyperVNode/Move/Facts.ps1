@@ -5,22 +5,32 @@
 # The feature of the network controller's port profile on a card (Microsoft's id of the feature).
 $script:MovePortProfileId = '9940cd46-8b06-43bb-b9d5-93d50381fd56'
 
-# The VM with this id on one computer ('' = this server), or $null when it is not registered there.
-# An error of Get-VM -Id is no answer: Hyper-V gives the category ObjectNotFound also when it cannot
-# reach that computer at all (no permission, its management service stopped), and another category
-# for an id it does not hold. So when Get-VM -Id gives no VM the list of all VMs of that computer
-# decides, and an error of the list goes to the caller, whatever its category. A computer that cannot
-# be asked is never taken as "the VM is not there". Get-VM -Id is asked quietly: many look-ups expect
-# no VM on that side, and its error would only put a TerminatingError line into the run's log.
-function Get-MoveVM {
+# Whether a VM with this id is on one computer ('' = this server): @{ Vm (the VM, or $null when it is
+# not registered there); Planned }. The list of all VMs of that computer decides, and an error of the
+# list goes to the caller, whatever its category: an error of Get-VM -Id is no answer (Hyper-V gives
+# the category ObjectNotFound also when it cannot reach that computer at all), and a computer that
+# cannot be asked is never taken as "the VM is not there". Get-VM -Id is asked too, quietly (many
+# look-ups expect no VM on that side, and its error would only put a TerminatingError line into the
+# run's log): a VM of the id that it finds and the list does not hold is a planned VM, a copy read and
+# never imported (Move/CopyUndo.ps1), never a VM. Planned is true then.
+function Read-MoveVM {
     param([string]$Id, [string]$Fqdn)
     $where = @{}
     if ($Fqdn) { $where['ComputerName'] = $Fqdn }
     $guid = [guid]$Id
     $found = @()
     try { $found = @(Get-VM @where -Id $guid -ErrorAction SilentlyContinue) } catch { $found = @() }
-    if ($found.Count -eq 0) { $found = @(Get-VM @where -ErrorAction Stop) }
-    return (@($found | Where-Object { $_ -and "$($_.VMId)" -ieq "$guid" }) | Select-Object -First 1)
+    $all = @(Get-VM @where -ErrorAction Stop)
+    $of = { param([object[]]$List) @($List | Where-Object { $_ -and "$($_.VMId)" -ieq "$guid" }) | Select-Object -First 1 }
+    $vm = & $of $all
+    return @{ Vm = $vm; Planned = ((-not $vm) -and [bool](& $of $found)) }
+}
+
+# The VM with this id on one computer ('' = this server), or $null when it is not registered there
+# (a planned VM of the id is not a VM: Read-MoveVM). An error of the read goes to the caller.
+function Get-MoveVM {
+    param([string]$Id, [string]$Fqdn)
+    return (Read-MoveVM -Id $Id -Fqdn $Fqdn).Vm
 }
 
 # The VMs of one computer ('' = this server) with what a twin check needs: id, name, state and the
@@ -163,17 +173,20 @@ function Get-MoveRows {
     return $rows
 }
 
-# Where an id is registered now: @{ Here; Nodes; Unread }. Here: on this server. Nodes: the names
-# of the usable nodes that hold it. Unread: who could not be asked ("this server", or a node's
-# name): a twin cannot be ruled out there. One VM (one id) on two servers must never happen.
+# Where an id is registered now: @{ Here; Nodes; Unread; Planned }. Here: on this server. Nodes: the
+# names of the usable nodes that hold it. Unread: who could not be asked ("this server", or a node's
+# name): a twin cannot be ruled out there. Planned: where a planned VM of the id is ("this server",
+# or a node's name; Read-MoveVM), which is no VM. One VM (one id) on two servers must never happen.
 function Find-MoveVM {
     param([string]$Id, [object[]]$Nodes)
-    $out = @{ Here = $false; Nodes = @(); Unread = @() }
-    try { $out.Here = [bool](Get-MoveVM -Id $Id -Fqdn '') }
-    catch { $out.Unread += 'this server' }
-    foreach ($node in @($Nodes | Where-Object { $_ })) {
-        try { if (Get-MoveVM -Id $Id -Fqdn "$($node.Fqdn)") { $out.Nodes += "$($node.Name)" } }
-        catch { $out.Unread += "$($node.Name)" }
+    $out = @{ Here = $false; Nodes = @(); Unread = @(); Planned = @() }
+    $asked = @(@{ Name = 'this server'; Fqdn = ''; Here = $true }) +
+        @($Nodes | Where-Object { $_ } | ForEach-Object { @{ Name = "$($_.Name)"; Fqdn = "$($_.Fqdn)"; Here = $false } })
+    foreach ($one in $asked) {
+        try { $read = Read-MoveVM -Id $Id -Fqdn $one.Fqdn } catch { $out.Unread += $one.Name; continue }
+        if ($read.Planned) { $out.Planned += $one.Name }
+        if (-not $read.Vm) { continue }
+        if ($one.Here) { $out.Here = $true } else { $out.Nodes += $one.Name }
     }
     return $out
 }

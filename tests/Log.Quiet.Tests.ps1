@@ -39,7 +39,7 @@ Describe 'Look-ups that expect "not there"' {
         Get-MoveVM -Id '1a2b3c4d-5e6f-4a1b-9c2d-3e4f5a6b7c8d' -Fqdn 'node1.contoso.test' | Should -BeNullOrEmpty
         $loud = { $PesterBoundParameters['ErrorAction'] -eq 'Stop' -and $PesterBoundParameters.ContainsKey('Id') }
         Should -Invoke Get-VM -Times 0 -Exactly -ParameterFilter $loud
-        Should -Invoke Get-VM -Times 1 -Exactly -ParameterFilter { -not $PesterBoundParameters.ContainsKey('Id') } -Because 'the list decides'
+        Should -Invoke Get-VM -Times 2 -Exactly -ParameterFilter { -not $PesterBoundParameters.ContainsKey('Id') } -Because 'the list decides, a hit too'
 
         Mock Get-Cluster { Write-Error -Message 'The cluster service is not running on clu01.' -Category ObjectNotFound }
         Test-MoveClusterAnswers -Address 'clu01.contoso.test' | Should -BeFalse

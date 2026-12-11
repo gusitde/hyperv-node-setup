@@ -76,7 +76,7 @@ function Invoke-MoveTestVerify {
     if (-not $Ctx.Trip -or -not $Ctx.Back) { throw 'the test VM did not go to the node and back in this run: no proof is written' }
     $where = Find-MoveVM -Id $Ctx.Id -Nodes $Ctx.Run.Nodes
     if (@($where.Unread).Count -gt 0) { throw "$(@($where.Unread) -join ', ') could not be asked where the test VM is now" }
-    if (-not $where.Here -or @($where.Nodes).Count -gt 0) { throw "the test VM is $(Get-MovePlacesText -Places (Get-MovePlaces -Where $where))" }
+    if (-not $where.Here -or @($where.Nodes).Count -gt 0) { throw "the test VM is $(Get-MoveWhereText -Where $where)" }
     $vm = Get-MoveVM -Id $Ctx.Id -Fqdn ''
     if ("$($vm.State)" -ne $Ctx.StateBefore) { throw "the test VM is $($vm.State) now; it was $($Ctx.StateBefore) right before step T.6" }
     $copy = ("$($Ctx.Run.Method)" -eq 'copy' -or "$($Ctx.Plan.Method)" -eq 'copy')

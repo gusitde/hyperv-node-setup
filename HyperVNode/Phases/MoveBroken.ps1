@@ -1,13 +1,15 @@
 # A move by copy that was broken off: its mark in the record is still open (Move/CopyMark.ps1). The
 # first page and the page of phase 5 name each one from what the servers show now: whether the VM is
-# registered at its source and in what state, whether a VM of its id is at the destination, and which
-# files of the copy lie in its folder there, with their size. A read that fails says so, and nothing
-# is offered for that mark. The page of phase 5 then asks, each on its own: to start the VM again at
-# its source (only when it is registered there and not at the destination, is off, and ran before
-# the move), and to remove the files of the broken copy (the typed word yes; only the files that the
-# mark names, only when no VM of the destination side has its configuration or a disk in that
-# folder, and each folder only when it is empty afterwards). The mark is closed when nothing is left
-# to repair, or when the VM is at the destination alone (the move ended after all).
+# registered at its source and in what state, whether a VM of its id is at the destination (or only
+# a planned VM of its id: the copy, read by Hyper-V and never imported), and which files of the copy
+# lie in its folder there, with their size. A read that fails says so, and nothing is offered for
+# that mark. The page of phase 5 then asks, each on its own: to start the VM again at its source
+# (only when it is registered there and not at the destination, is off, and ran before the move),
+# and to remove what is left of the broken copy (the typed word yes; first the planned VM of its id
+# there, if any, then only the files that the mark names, only when no VM of the destination side
+# has its configuration or a disk in that folder, and each folder only when it is empty afterwards).
+# The mark is closed when nothing is left to repair, or when the VM is at the destination alone (the
+# move ended after all).
 
 # The two sides of a mark: the full name of the source and of the destination ('' = this server),
 # and their names as shown.
@@ -44,13 +46,14 @@ function Get-MoveBrokenFile {
 
 # What the servers show now for a mark: @{ Mark; Sides; Src (the VM at its source, or $null); Role
 # (for a VM at its source on a node: its cluster role, Get-MoveRoleState, else $null); Dst (a VM of
-# its id at the destination, or $null); Files; Why (what could not be read, or '') }. Flow I takes
-# the role off at I.2, before the copy at I.4: the role is read, never guessed. $Cluster is the name
+# its id at the destination, or $null); Planned (a planned VM of its id is there, and no VM:
+# Move/CopyUndo.ps1); Files; Why (what could not be read, or '') }. Flow I takes the role off at
+# I.2, before the copy at I.4: the role is read, never guessed. $Cluster is the name
 # the cluster commands go to (the run's); without it (the first page) the node of the mark answers.
 function Read-MoveBrokenNow {
     param($Mark, [string]$Cluster = '')
     $s = Get-MoveBrokenSides -Mark $Mark
-    $now = @{ Mark = $Mark; Sides = $s; Src = $null; Role = $null; Dst = $null; Files = @(); Why = '' }
+    $now = @{ Mark = $Mark; Sides = $s; Src = $null; Role = $null; Dst = $null; Planned = $false; Files = @(); Why = '' }
     try { $now.Src = Get-MoveVM -Id "$($Mark.id)" -Fqdn $s.From }
     catch { $now.Why = "the VMs of $($s.FromText) could not be read ($(Get-MoveErrorLine $_))"; return $now }
     if ($now.Src -and $s.From) {
@@ -59,6 +62,8 @@ function Read-MoveBrokenNow {
     }
     try { $now.Dst = Get-MoveVM -Id "$($Mark.id)" -Fqdn $s.To }
     catch { $now.Why = "the VMs of $($s.ToText) could not be read ($(Get-MoveErrorLine $_))"; return $now }
+    try { if (-not $now.Dst) { $now.Planned = [bool](Get-MovePlannedVM -Id "$($Mark.id)" -Fqdn $s.To) } }
+    catch { $now.Why = "the planned VMs of $($s.ToText) could not be read ($(Get-MoveErrorLine $_))"; return $now }
     $now.Files = @($Mark.files | Where-Object { $_ } | ForEach-Object { Get-MoveBrokenFile -Fqdn $s.To -Folder "$($Mark.folder)" -File "$_" })
     if (@($now.Files | Where-Object { $_.State -eq 'unread' }).Count -gt 0) { $now.Why = "the files in $($Mark.folder) on $($s.ToText) could not be looked at" }
     return $now
@@ -85,6 +90,7 @@ function Get-MoveBrokenLine {
     if ($Now.Src) { $src = "it is registered on $($s.FromText), $($Now.Src.State) (it was $($m.state) before the move)$(Get-MoveBrokenRoleText -Now $Now)" }
     $dst = "no VM of its id is on $($s.ToText)"
     if ($Now.Dst) { $dst = "a VM of its id is on $($s.ToText), $($Now.Dst.State)" }
+    if ($Now.Planned) { $dst = "no VM of its id is on $($s.ToText), but a planned VM of its id is (the copy, read by Hyper-V and never imported)" }
     $there = @($Now.Files | Where-Object { $_.State -eq 'there' })
     $files = "no file of the copy is left in $($m.folder)"
     if ($there.Count -gt 0) {

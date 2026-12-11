@@ -28,7 +28,7 @@ function Find-MoveFinishVM {
     $where = Find-MoveVM -Id $Ctx.Id -Nodes $Ctx.Run.Nodes
     if (@($where.Unread).Count -gt 0) { return "$(@($where.Unread) -join ', ') could not be asked where $($Ctx.Name) is now" }
     $on = @($where.Nodes)
-    if ($where.Here -or $on.Count -ne 1) { return "$($Ctx.Name) is $(Get-MovePlacesText -Places (Get-MovePlaces -Where $where)), not on one usable node alone" }
+    if ($where.Here -or $on.Count -ne 1) { return "$($Ctx.Name) is $(Get-MoveWhereText -Where $where), not on one usable node alone" }
     $gap = Get-MoveCareGapText -Run $Ctx.Run -Id $Ctx.Id -Node $on[0]
     if ($gap) { return $gap }
     $Ctx.Node = @($Ctx.Run.Nodes | Where-Object { "$($_.Name)" -eq $on[0] })[0]
@@ -156,7 +156,7 @@ function Write-MoveCareNotes {
 function Get-MoveCareOnGone {
     param($Ctx, $Group)
     $where = Find-MoveVM -Id $Ctx.Id -Nodes $Ctx.Run.Nodes
-    $said = "$($Ctx.Name) is not on $($Ctx.Node.Name) any more: it is $(Get-MovePlacesText -Places (Get-MovePlaces -Where $where)) now, and its role is " +
+    $said = "$($Ctx.Name) is not on $($Ctx.Node.Name) any more: it is $(Get-MoveWhereText -Where $where) now, and its role is " +
         "$($Group.State)"
     if (@($where.Unread).Count -gt 0) { $said += "; not asked: $(@($where.Unread) -join ', ')" }
     return $said

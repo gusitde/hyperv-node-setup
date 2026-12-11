@@ -156,7 +156,7 @@ function Test-MoveCareOff {
     $where = Find-MoveVM -Id $Ctx.Id -Nodes $Ctx.Run.Nodes
     if (@($where.Unread).Count -gt 0) { return (New-StepCheck -Ok $false -Bad "$(@($where.Unread) -join ', ') could not be asked where $($Ctx.Name) is now") }
     $on = @($where.Nodes)
-    $places = Get-MovePlacesText -Places (Get-MovePlaces -Where $where)
+    $places = Get-MoveWhereText -Where $where
     if ($where.Here -or $on.Count -ne 1) { return (New-StepCheck -Ok $false -Bad "$($Ctx.Name) is $places") }
     if ($on[0] -ine "$($Ctx.Node.Name)") {
         return (New-StepCheck -Ok $false -Bad "the cluster moved it to $($on[0]) before its role was removed; it runs there without the cluster's care")

@@ -50,8 +50,10 @@ function global:Get-VM { [CmdletBinding()] param($Name, $ComputerName, [guid]$Id
 function global:Get-VMDvdDrive { [CmdletBinding()] param([string]$VMName, $VM) }
 function global:Compare-VM {
     [CmdletBinding()]
-    param($VM, [string]$DestinationHost, [switch]$IncludeStorage, [string]$DestinationStoragePath, $CompatibilityReport)
+    param($VM, [string]$DestinationHost, [switch]$IncludeStorage, [string]$DestinationStoragePath, $CompatibilityReport, [string[]]$ComputerName,
+        [string]$Path, [switch]$Register)
 }
+function global:Import-VM { [CmdletBinding()] param($CompatibilityReport) }
 function global:Move-VM {
     [CmdletBinding()]
     param($VM, [string]$DestinationHost, [switch]$IncludeStorage, [string]$DestinationStoragePath, $CompatibilityReport, [switch]$PassThru)

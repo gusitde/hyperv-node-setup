@@ -97,7 +97,7 @@ function Get-MoveTripLine {
     $places = @(Get-MovePlaces -Where $Where)
     $unread = @($Where.Unread | Where-Object { $_ }) -join ', '
     if ($unread) {
-        $text = ("The test VM of a proof that did not end is $(Get-MovePlacesText -Places $places); not asked: $unread. 'Prove the path' goes on " +
+        $text = ("The test VM of a proof that did not end is $(Get-MoveWhereText -Where $Where); not asked: $unread. 'Prove the path' goes on " +
             "once $unread can be asked.")
         return @{ Status = 'WARN'; Text = $text }
     }

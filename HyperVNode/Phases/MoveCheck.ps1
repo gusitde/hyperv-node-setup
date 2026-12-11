@@ -43,7 +43,7 @@ function Find-MoveSourceVM {
     }
     $asked = ''
     if (@($where.Unread).Count -gt 0) { $asked = "; not asked: $(@($where.Unread) -join ', ')" }
-    $places = Get-MovePlacesText -Places (Get-MovePlaces -Where $where)
+    $places = Get-MoveWhereText -Where $where
     return "it is not on $($Ctx.Node.Name) any more, and it is not on exactly one usable node: it is $places$asked"
 }
 

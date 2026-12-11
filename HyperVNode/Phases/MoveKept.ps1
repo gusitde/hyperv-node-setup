@@ -37,7 +37,7 @@ function Get-MoveKeptWhy {
     if (@($where.Unread).Count -gt 0) { return "where $name is now could not be read ($(@($where.Unread) -join ', ') could not be asked)" }
     $places = @(Get-MovePlaces -Where $where)
     if ($places.Count -ne 1 -or [bool]$where.Here -ne $toHere) {
-        return "$name is not at the other side alone now (it is $(Get-MovePlacesText -Places $places)): these files may be its only other copy"
+        return "$name is not at the other side alone now (it is $(Get-MoveWhereText -Where $where)): these files may be its only other copy"
     }
     $unasked = @($Run.Others | Where-Object { $_ } | ForEach-Object { "$($_.Name)" })
     if ($toHere -and $unasked.Count -gt 0) {

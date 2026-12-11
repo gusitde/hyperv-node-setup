@@ -162,7 +162,7 @@ function Write-MoveUnclearCare {
 function Close-MoveInUnclear {
     param($Run, $Ctx, $Out, $Where)
     $places = @(Get-MovePlaces -Where $Where)
-    $said = "$($Ctx.Name) is $(Get-MovePlacesText -Places $places)"
+    $said = "$($Ctx.Name) is $(Get-MoveWhereText -Where $Where)"
     if (@($Where.Unread).Count -gt 0) { $said += "; not asked: $(@($Where.Unread) -join ', ')" }
     Write-Line 'WARN' "$said. Look for it before anything else is done with it."
     $care = Write-MoveUnclearCare -Run $Run -Ctx $Ctx -Where $Where

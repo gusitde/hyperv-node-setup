@@ -44,6 +44,7 @@
         'Move/CopyMark.ps1',
         'Move/CopyPlan.ps1',
         'Move/CopyRun.ps1',
+        'Move/CopyUndo.ps1',
         'Move/Facts.ps1',
         'Move/Gates.ps1',
         'Move/Keep.ps1',

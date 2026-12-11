@@ -118,23 +118,59 @@ function Remove-MoveBrokenFiles {
     }
 }
 
-# Asks to remove the files of the broken copy (the typed word yes), and removes them after it; read
-# back. Returns $true when no file of the copy is left.
+# The question that removes what is left of a broken copy at its destination, and its lines:
+# @{ Question; Why }. A planned VM of its id there (Read-MoveBrokenNow) is discarded first.
+function Get-MoveBrokenRemoveAsk {
+    param($Now, [object[]]$There)
+    $m = $Now.Mark; $s = $Now.Sides
+    $ask = "Remove the files of the broken copy of $($m.vm) on $($s.ToText)?"
+    $text = @()
+    if ($Now.Planned) {
+        $ask = "Discard the planned VM and remove the files of the broken copy of $($m.vm) on $($s.ToText)?"
+        $text += ("First discards the planned VM of its id that Hyper-V holds on $($s.ToText) (the copy, read and never imported: not a " +
+            "VM). Command: $(Get-MovePlannedHandText -Id "$($m.id)" -Fqdn $s.To)")
+    }
+    $list = @($There | ForEach-Object { "$($_.Path) ($(Format-MoveFileSize $_.Bytes))" })
+    if ($list.Count -gt 0) { $text += "Removes only these files of the broken copy on $($s.ToText): $($list -join '; ')." }
+    $text += @("Then the folders $($m.folder)\Virtual Machines, $($m.folder)\Virtual Hard Disks and $($m.folder), each only when it is empty.",
+        "$($m.vm) itself is not touched: it is on $($s.FromText). It cannot be taken back.")
+    return @{ Question = $ask; Why = $text }
+}
+
+# Discards the planned VM of a mark at its destination and reads back that none is left (Move/CopyUndo.ps1),
+# in a line. Returns $true when none is left; else the files of the copy stay, and the line says how to
+# discard it by hand.
+function Clear-MoveBrokenPlanned {
+    param($Run, $Now)
+    $m = $Now.Mark; $s = $Now.Sides
+    $hand = "the files of the copy stay. Discard it there by hand: $(Get-MovePlannedHandText -Id "$($m.id)" -Fqdn $s.To)"
+    try { $planned = Get-MovePlannedVM -Id "$($m.id)" -Fqdn $s.To }
+    catch { Write-Line 'WARN' "The planned VM of $($m.vm) on $($s.ToText) could not be read ($((Get-MoveErrorLine $_).TrimEnd('.'))): $hand"; return $false }
+    $why = ''
+    if ($planned) { $why = Remove-MovePlannedVM -Planned $planned -Fqdn $s.To -Cfg $Run.Cfg }
+    if ($why) { Write-Line 'WARN' "The planned VM of $($m.vm) on $($s.ToText) could not be discarded ($why): $hand"; return $false }
+    Write-Line 'OK' "checked: no planned VM of $($m.vm) is left on $($s.ToText)."
+    return $true
+}
+
+# Asks to remove what is left of the broken copy (the typed word yes): a planned VM of its id at the
+# destination, discarded first, and the files; read back. Returns $true when no file of the copy and
+# no planned VM of it is left.
 function Request-MoveBrokenRemove {
     param($Run, $Now)
     $m = $Now.Mark; $s = $Now.Sides
     $there = @($Now.Files | Where-Object { $_.State -eq 'there' })
-    if ($there.Count -eq 0) { return $true }
+    if ($there.Count -eq 0 -and -not $Now.Planned) { return $true }
     $why = Get-MoveBrokenUseWhy -Run $Run -Now $Now
     if ($why) { Write-Line 'WARN' "The files of the broken copy of $($m.vm) are not offered for removal: $why."; return $false }
-    $list = @($there | ForEach-Object { "$($_.Path) ($(Format-MoveFileSize $_.Bytes))" })
-    $text = @("Removes only these files of the broken copy on $($s.ToText): $($list -join '; ').",
-        "Then the folders $($m.folder)\Virtual Machines, $($m.folder)\Virtual Hard Disks and $($m.folder), each only when it is empty.",
-        "$($m.vm) itself is not touched: it is on $($s.FromText). It cannot be taken back.")
-    if (-not (Read-TypedYes -Question "Remove the files of the broken copy of $($m.vm) on $($s.ToText)?" -Why $text)) {
-        Write-Line 'INFO' "The files of the broken copy of $($m.vm) stay where they are."
+    $ask = Get-MoveBrokenRemoveAsk -Now $Now -There $there
+    if (-not (Read-TypedYes -Question $ask.Question -Why $ask.Why)) {
+        $also = ''
+        if ($Now.Planned) { $also = ", and so does the planned VM of its id on $($s.ToText)" }
+        Write-Line 'INFO' "The files of the broken copy of $($m.vm) stay where they are$also."
         return $false
     }
+    if ($Now.Planned -and -not (Clear-MoveBrokenPlanned -Run $Run -Now $Now)) { return $false }
     try { Remove-MoveBrokenFiles -Now $Now } catch { Write-Line 'WARN' "Not every file could be removed: $(Get-MoveErrorLine $_)" }
     $left = @($m.files | Where-Object { $_ } | ForEach-Object { Get-MoveBrokenFile -Fqdn $s.To -Folder "$($m.folder)" -File "$_" }) |
         Where-Object { $_.State -ne 'gone' }

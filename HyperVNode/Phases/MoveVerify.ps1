@@ -15,7 +15,7 @@ function Assert-MoveArrived {
     }
     $toHere = [bool]"$($Ctx.Plan.From)"
     $arrived = ($toHere -and $where.Here) -or (-not $toHere -and @($where.Nodes) -contains "$($Ctx.Node.Name)")
-    if (-not $arrived) { throw "$($Ctx.Name) is not on $(Get-MoveSideText -Plan $Ctx.Plan -Side 'to'): it is $(Get-MovePlacesText -Places $places)" }
+    if (-not $arrived) { throw "$($Ctx.Name) is not on $(Get-MoveSideText -Plan $Ctx.Plan -Side 'to'): it is $(Get-MoveWhereText -Where $where)" }
 }
 
 # The MAC addresses of a VM, sorted, as one text.

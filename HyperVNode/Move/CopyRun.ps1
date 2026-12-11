@@ -2,18 +2,24 @@
 # is checked before, then the VM is shut down, its files are copied and compared, it is registered
 # at the destination with the identity it had (Hyper-V reads the copied configuration in place),
 # and only then is it taken off the source and its old files removed, or kept there when the run
-# asked for that (Move/Keep.ps1). When anything fails before
-# it is registered there, the copies are removed, the VM is started again where it was, and nothing
-# was moved. What Hyper-V answers to an import in place was read on real servers: the folders of
-# the VM are taken over by themselves, each disk must be pointed to its copy (message 40010), and a
-# network card arrives unconnected.
+# asked for that (Move/Keep.ps1). When anything fails before it is imported there, the planned VM
+# that Hyper-V made of the copy is discarded (Move/CopyUndo.ps1), the copies are removed, the VM is
+# started again where it was, and nothing was moved. What Hyper-V answers to an import in place was
+# read on real servers: the folders of the VM are taken over by themselves, each disk must be
+# pointed to its copy (message 40010), and a network card arrives unconnected.
+
+# The computer of one side of a plan (from, to): its full name, or '' for this server.
+function Get-MoveCopyFqdn {
+    param($Plan, [string]$Side)
+    if ($Side -ne 'to') { return "$($Plan.From)" }
+    if ("$($Plan.From)") { return '' }
+    return "$($Plan.To)"
+}
 
 # The VM of one side of a plan (from, to), read now, or $null.
 function Get-MoveCopyVM {
     param($Plan, [string]$Side)
-    $fqdn = "$($Plan.From)"
-    if ($Side -eq 'to') { $fqdn = ''; if (-not "$($Plan.From)") { $fqdn = "$($Plan.To)" } }
-    return (Get-MoveVM -Id "$($Plan.Row.id)" -Fqdn $fqdn)
+    return (Get-MoveVM -Id "$($Plan.Row.id)" -Fqdn (Get-MoveCopyFqdn -Plan $Plan -Side $Side))
 }
 
 # Waits until the VM of one side shows a state, for at most the minutes of the setting
@@ -152,19 +158,6 @@ function Import-MoveCopy {
     return (Import-VM -CompatibilityReport $again -ErrorAction Stop)
 }
 
-# After a move by copy that failed before the VM was registered at the destination: the copies this
-# run made are removed, and the VM is started again where it was when it ran before. Returns the
-# end of the error sentence: what was put back, and what could not be.
-function Undo-MoveCopy {
-    param($Plan, $Stop, [object[]]$List)
-    $left = @(Remove-MoveCopies -List $List)
-    $said = 'Nothing was moved: the copies were removed'
-    if ($left.Count -gt 0) { $said = "Nothing was moved, but these copies could not be removed: $($left -join '; ')" }
-    if (-not $Stop.Ran) { return "$said." }
-    try { Start-VM -VM $Stop.Vm -ErrorAction Stop; return "$said, and $($Plan.Row.name) was started again where it was." }
-    catch { return "$said. $($Plan.Row.name) could NOT be started again where it was ($(Get-MoveErrorLine $_)): start it there." }
-}
-
 # Starts the VM at the destination and, when it gave a heartbeat before, waits for it to give one
 # again. A VM that does not answer in time is said with a WARN: it is registered and started.
 function Start-MoveCopyVM {
@@ -227,14 +220,17 @@ function Complete-MoveCopy {
 }
 
 # Before the VM is shut down: what can be known now is checked now, so that no VM is shut down for
-# a move that cannot be made. Returns the files to copy. Throws with nothing changed.
+# a move that cannot be made, and last a planned VM of its id at the destination is said and only
+# discarded after a yes (Confirm-MoveCopyPlanned). Returns the files to copy. Throws with nothing
+# moved.
 function Get-MoveCopyReady {
-    param($Plan)
+    param($Plan, $Cfg)
     $vm = Get-MoveCopyVM -Plan $Plan -Side 'from'
     if (-not $vm) { throw "$($Plan.Row.name) is not on $(Get-MoveSideText -Plan $Plan -Side 'from') any more. Nothing was moved." }
     try { $list = @(Get-MoveCopyList -Plan $Plan -ConfigFolder "$($vm.ConfigurationLocation)") }
     catch { throw "$((Get-MoveErrorLine $_).TrimEnd('.')). Nothing was moved." }
     Assert-MoveFolderNow -Plan $Plan
+    Confirm-MoveCopyPlanned -Plan $Plan -Cfg $Cfg
     return $list
 }
 
@@ -254,7 +250,7 @@ function Invoke-MoveCopySteps {
         $Run.Stage = 'importing'
         $null = Import-MoveCopy -Plan $Plan -List $List
     }
-    catch { throw "$((Get-MoveErrorLine $_).TrimEnd('.')). $(Undo-MoveCopy -Plan $Plan -Stop $stop -List $List)" }
+    catch { throw "$((Get-MoveErrorLine $_).TrimEnd('.')). $(Undo-MoveCopy -Plan $Plan -Cfg $Cfg -Stop $stop -List $List)" }
     $Run.Stage = 'imported'
     Complete-MoveCopy -Plan $Plan -Cfg $Cfg -Stop $stop -List $List
     return [int]$watch.Elapsed.TotalSeconds
@@ -266,7 +262,7 @@ function Invoke-MoveCopySteps {
 # the finally) leaves its mark open and says in two lines where the VM and the files are.
 function Invoke-VMCopyMove {
     param($Plan, $Cfg)
-    $list = @(Get-MoveCopyReady -Plan $Plan)
+    $list = @(Get-MoveCopyReady -Plan $Plan -Cfg $Cfg)
     $mark = New-MoveCopyMark -Plan $Plan -List $list
     if ($Plan.Record) { Save-MoveCopyMark -Record $Plan.Record -Mark $mark }
     Write-Line 'INFO' (Get-MoveCopyBreakText -Plan $Plan)
