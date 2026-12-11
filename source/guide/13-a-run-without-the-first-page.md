@@ -13,7 +13,7 @@ For a scheduled task or another script, the wizard can run one thing and end, wi
 
 `-Phase` takes a number from 1 to 5.
 
-In every example below, add `-NonInteractive` to the command line of PowerShell. It tells the wizard that nobody can answer: the wizard then never asks. This counts in the console window (powershell.exe, a scheduled task). An editor that starts its own console with `-NonInteractive` can still ask, so the wizard does not take it as a sign that nobody answers. Phases 1 and 2 show their dry run and change nothing, and the transfer test of phase 3 is left out. Without it, a run that has a console could wait at a question. The last line of the log names the exit code ("Exit code 0: done.").
+In every example below, add `-NonInteractive` to the command line of PowerShell. It tells the wizard that nobody can answer: the wizard then never asks. This counts in the console window (powershell.exe, a scheduled task). An editor that starts its own console with `-NonInteractive` can still ask, so the wizard does not take it as a sign that nobody answers. Phases 1 and 2 show their dry run and change nothing, and the transfer test of phase 3 is left out. Without it, a run that has a console could wait at a question. The last line of the log names the exit code ("Exit code 0: done."). After a failed step the line before it says how to send the logs to support: start the wizard again and choose L on the first page.
 
 ### Phases 3 and 4
 

@@ -22,6 +22,8 @@ $script:SupportLogKinds = [ordered]@{ '.detail.log' = 'the detail log of a run: 
 }
 # The name of the list of the zip, its first file.
 $script:SupportListName = 'CONTENTS.txt'
+# Whether the first page named entry L after a failed step in this run (Write-SupportZipHint).
+$script:SupportHintSaid = $false
 
 # The files for the zip, as full paths: the logs of the folder, then the wizard's files that are there;
 # with $WithVmList the files with the VM list too.
@@ -42,6 +44,18 @@ function Get-SupportZipPath {
     $path = [System.IO.Path]::Combine($Folder, "HyperV-Node-support_$stamp.zip")
     for ($n = 2; $n -le 99 -and [System.IO.File]::Exists($path); $n++) { $path = [System.IO.Path]::Combine($Folder, "HyperV-Node-support_$stamp-$n.zip") }
     return $path
+}
+
+# After an entry or a run that ended with a failed step (exit code 3): one INFO line that names entry L. At the
+# first page it says so after each such entry. $AtEnd (the run ends): it says to start the wizard again, and only
+# when the first page did not say it in this run already.
+function Write-SupportZipHint {
+    param([int]$ExitCode, [switch]$AtEnd)
+    if ($ExitCode -ne 3 -or ($AtEnd -and $script:SupportHintSaid)) { return }
+    $how = 'choose L on the first page'
+    if ($AtEnd) { $how = 'start the wizard again and choose L on the first page' }
+    Write-Line 'INFO' "A step failed. To send its logs to support, $how`: it collects them in one zip (it only reads, and writes one zip file)."
+    $script:SupportHintSaid = $true
 }
 
 # What a file of the zip is, in words, by its name.

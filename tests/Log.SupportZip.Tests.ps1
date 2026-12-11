@@ -26,6 +26,7 @@ BeforeAll {
 AfterAll {
     Close-DetailLog
     Remove-Item -Path function:global:Get-HVZipNames, function:global:Read-HVZipList -ErrorAction SilentlyContinue
+    Remove-Variable -Name HVRun -Scope Global -ErrorAction SilentlyContinue
     Restore-HVEnvironment
 }
 
@@ -116,5 +117,45 @@ Describe 'The first page: the zip of the logs for support' {
         $read = Read-HVZipList -Path $second
         $read.Lengths[1] | Should -Be 8
         @($read.List | Where-Object { $_ -like 'HyperV-Node_20260131-111500.log | *' }) | Should -BeLike '* | 8 bytes | *'
+    }
+    # S-LOG-14 After a failed step, one line names entry L: at the first page after each such entry, at the end of a run only when the
+    #          first page did not say it in this run.
+    #   Given   a run whose first page runs a phase that ends with a failed step (exit code 3), then Exit; a run that does one phase
+    #           only, which ends with a failed step; and a run that ends with exit code 0,
+    #   When    each run ends,
+    #   Then    in the first run the line "A step failed. To send its logs to support, choose L on the first page: ..." comes right
+    #           after the failed step, once, and the end of that run does not say it again; the second run says "... start the wizard
+    #           again and choose L on the first page: ..." right before its exit line; the third run says nothing of it,
+    #   So that whoever meets a failed step learns at that moment how to send its logs to support,
+    #   As measured by the INFO lines and their place against the FAIL line and the exit line.
+    It 'S-LOG-14: after a failed step one line names entry L, at the first page or at the end of the run, once' {
+        Mock Start-Transcript { $Path }
+        Mock Stop-Transcript { }
+        Mock Invoke-Phase { Write-Line 'FAIL' 'Step 1.4 Probe failed: boom'; 3 }
+        Mock Invoke-HyperVNode { & $global:HVRun }
+        $hint = '^INFO A step failed\. To send its logs to support, '
+        $tail = ': it collects them in one zip \(it only reads, and writes one zip file\)\.$'
+
+        $global:HVRun = { Invoke-FirstPage -Cfg (New-HVCfg) }
+        Set-HVAnswers @('1', '', '10')
+        Start-HyperVNode -Bound @{} -ScriptRoot (Get-HVFolder) | Should -Be 3
+        $lines = @($global:HVLines)
+        @(Get-HVLineMatch $hint).Count | Should -Be 1
+        $at = [array]::IndexOf($lines, 'FAIL Step 1.4 Probe failed: boom')
+        $lines[$at + 1] | Should -Match ($hint + 'choose L on the first page' + $tail)
+        $lines[-1] | Should -Be 'INFO Exit code 3: a step failed.'
+
+        Clear-HVRun
+        $global:HVRun = { Invoke-Phase -Number 1 -Cfg (New-HVCfg) }
+        Start-HyperVNode -Bound @{} -ScriptRoot (Get-HVFolder) | Should -Be 3
+        $lines = @($global:HVLines)
+        @(Get-HVLineMatch $hint).Count | Should -Be 1
+        $lines[-2] | Should -Match ($hint + 'start the wizard again and choose L on the first page' + $tail)
+        $lines[-1] | Should -Be 'INFO Exit code 3: a step failed.'
+
+        Clear-HVRun
+        $global:HVRun = { 0 }
+        Start-HyperVNode -Bound @{} -ScriptRoot (Get-HVFolder) | Should -Be 0
+        @(Get-HVLineMatch $hint).Count | Should -Be 0
     }
 }

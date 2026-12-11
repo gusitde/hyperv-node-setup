@@ -61,13 +61,15 @@ function Write-RunFailed {
 }
 
 # What Setup-HyperVNode.ps1 calls: one run with a log and its detail log (Log/DetailLog.ps1). $Bound
-# holds the parameters that were given, $ScriptRoot the folder of Setup-HyperVNode.ps1. Returns the
-# exit code of the run.
+# holds the parameters that were given, $ScriptRoot the folder of Setup-HyperVNode.ps1. A run that ends
+# with a failed step names entry L before its exit line, unless the first page did. Returns the exit
+# code of the run.
 function Start-HyperVNode {
     param([System.Collections.IDictionary]$Bound, [string]$ScriptRoot)
     $script:ScriptRoot = $ScriptRoot
     $script:EmptyAnswers = 0
     $script:TypedAnswers = 0
+    $script:SupportHintSaid = $false
     $logging = Start-RunLog
     if ($logging) { Start-DetailLog -LogPath $script:LogFile }
     $exitCode = 3
@@ -75,7 +77,7 @@ function Start-HyperVNode {
     try { $exitCode = [int]@(Invoke-HyperVNode -Bound $Bound)[-1]; $ended = $true }
     catch { Write-RunFailed -ErrorRecord $_; $exitCode = 3; $ended = $true }
     finally {
-        if ($ended) { Write-RunEnd -ExitCode $exitCode }
+        if ($ended) { Write-SupportZipHint -ExitCode $exitCode -AtEnd; Write-RunEnd -ExitCode $exitCode }
         Close-DetailLog -ExitCode $exitCode -Ended $ended
         if ($logging) { $null = Stop-Transcript; Write-Host "Log: $script:LogFile" }
     }

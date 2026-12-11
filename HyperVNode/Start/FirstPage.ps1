@@ -67,7 +67,8 @@ function Read-FirstPageChoice {
 # The first page, shown again after each thing done, until Exit is chosen, Windows must restart, or
 # nobody answers any more. After a round in which nothing was typed (Enter alone took the next phase
 # and answered everything in it), Enter no longer takes a phase: a number must be typed. So a session
-# without a person shows one dry run at most and ends. Returns the exit code of the last thing that ran.
+# without a person shows one dry run at most and ends. After a failed step one line names entry L
+# (Write-SupportZipHint). Returns the exit code of the last thing that ran.
 function Invoke-FirstPage {
     param($Cfg)
     $code = 0
@@ -77,6 +78,7 @@ function Invoke-FirstPage {
         $entry = Read-FirstPageChoice -Cfg $Cfg -OfferNext $typed
         if (-not $entry) { return $code }
         $code = [int]@(Invoke-FirstPageEntry -Entry $entry -Cfg $Cfg)[-1]
+        Write-SupportZipHint -ExitCode $code
         if ($code -eq 10) { return $code }
         Write-Host ''
         $null = Read-Answer '  Enter = back to the first page'
