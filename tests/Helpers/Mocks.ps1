@@ -17,4 +17,5 @@ function global:Install-HVMocks {
     Install-HVMocksVM
     Install-HVMocksVMDevices
     Install-HVMocksCluster
+    Install-HVMocksPrereq
 }

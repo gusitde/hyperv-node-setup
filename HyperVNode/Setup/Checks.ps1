@@ -22,11 +22,17 @@ function Test-SetupFirewall {
     return (New-StepCheck -Ok ($left.Count -eq 0) -Good $good -Bad "not there or off: $($left -join ', ')")
 }
 
+# Reads step 1.4 back. A role that runs is a result only when the commands of Hyper-V load in this PowerShell window
+# (the module is imported and Get-VMHost is found: Prereq/Show.ps1); when they do not, the result says what is needed.
 function Test-SetupRole {
     $role = Get-HyperVRoleState
-    $good = 'the Hyper-V role is installed and running'
-    if ($role -eq 'RestartPending') { $good = 'the Hyper-V role is installed; it runs after Windows has restarted' }
-    return (New-StepCheck -Ok ($role -in @('Running', 'RestartPending')) -Good $good -Bad "the state of the Hyper-V role is $role")
+    $good = 'the Hyper-V role is installed and running, and its commands load in this PowerShell window'
+    if ($role -eq 'RestartPending') { return (New-StepCheck -Ok $true -Good 'the Hyper-V role is installed; it runs after Windows has restarted' -Bad '') }
+    $bad = "the state of the Hyper-V role is $role"
+    if ($role -notin @('Running', 'NoModule')) { return (New-StepCheck -Ok $false -Good $good -Bad $bad) }
+    $load = Test-PrereqLoads -Module 'Hyper-V' -Probe 'Get-VMHost'
+    if (-not $load.Ok) { $bad = "$($load.Why), then choose phase 1 again" }
+    return (New-StepCheck -Ok ($role -eq 'Running' -and $load.Ok) -Good $good -Bad $bad)
 }
 
 function Test-SetupHost {

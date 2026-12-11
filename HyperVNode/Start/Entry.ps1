@@ -70,6 +70,7 @@ function Start-HyperVNode {
     $script:EmptyAnswers = 0
     $script:TypedAnswers = 0
     $script:SupportHintSaid = $false
+    Reset-PrereqFeatures
     $logging = Start-RunLog
     if ($logging) { Start-DetailLog -LogPath $script:LogFile }
     $exitCode = 3

@@ -135,11 +135,13 @@ function Get-PhaseLive {
 
 # Runs one phase and notes its result. A run of phase 1, 2 or 5 in a session that cannot ask, or that
 # stopped being able to ask on the way, is not noted: it says nothing about the phase. The phases 3, 4
-# and 6 only read and write their own file: their result is noted in every session.
-# Returns the exit code.
+# and 6 only read and write their own file: their result is noted in every session. A phase that needs
+# something that is not usable here, and that no step of the wizard installs, does not start (exit code 1,
+# Prereq/Show.ps1). Returns the exit code.
 function Invoke-Phase {
     param([int]$Number, $Cfg)
     $phase = @($script:Phases | Where-Object { $_.Number -eq $Number })[0]
+    if (Test-PhaseNeedsMissing -Number $Number -Cfg $Cfg) { return 1 }
     $couldChange = (Test-CanAsk)
     $script:PhaseNoCare = 0
     $code = [int]@(& $phase.Run $Cfg)[-1]
