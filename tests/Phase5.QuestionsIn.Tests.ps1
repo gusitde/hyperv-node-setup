@@ -51,7 +51,7 @@ Describe 'Flow I: the order of the questions' {
             Should -Be @('APP-SQL01:to this server:moved', 'APP-DB02:to this server:moved')
         (Get-HVP5Entry 'APP-SQL01').live | Should -Not -BeNullOrEmpty
         (Get-HVP5Entry 'APP-DB02').live | Should -Be ''
-        (Get-HVConsoleMatch '(?m)^APP-SQL01 +moved +\d\d:\d\d +this server').Count | Should -Be 1
+        (Get-HVConsoleMatch '^  INFO  APP-SQL01 \(now on this server, time \d\d:\d\d\): moved$').Count | Should -Be 1
     }
     It 'two running VMs marked: the live question is asked once, with the two sentences of Microsoft and what a no does' {
         $null = Invoke-HVP5 -Answers @('2', 'y', 'y', 'y', 'y', 'y', 'y') -Keys @('1', '2', 'Enter')
@@ -96,7 +96,7 @@ Describe 'Flow I: each no' {
         Get-HVP5Where -Name 'APP-SQL01' | Should -Be 'AZL-N1'
         (Get-HVP5Role -Name 'APP-SQL01').State | Should -Be 'Online'
         Get-HVP5Where -Name 'APP-DB02' | Should -Be 'host'
-        (Get-HVConsoleMatch '(?m)^APP-SQL01 +not moved: live moves declined').Count | Should -Be 1
+        (Get-HVConsoleMatch '^  INFO  APP-SQL01 \(now on [^)]*\): not moved: live moves declined').Count | Should -Be 1
         @((Read-HVP5Record).moves | ForEach-Object { $_.vm }) | Should -Be @('APP-DB02')
     }
     It 'step I.2 for the first VM: it stays where it is with its role, the list goes on with the second, exit 2' {
@@ -107,7 +107,7 @@ Describe 'Flow I: each no' {
         (Get-HVP5Role -Name 'APP-SQL01').State | Should -Be 'Online'
         Get-HVP5Where -Name 'APP-DB02' | Should -Be 'host'
         (Get-HVP5Entry 'APP-SQL01') | Should -BeNullOrEmpty
-        (Get-HVConsoleMatch '(?m)^APP-SQL01 +stopped by you').Count | Should -Be 1
+        (Get-HVConsoleMatch '^  INFO  APP-SQL01 \(now on [^)]*\): stopped by you').Count | Should -Be 1
     }
     It 'step I.4 after I.2, then R.1 yes: the role is made again with its name, the list goes on, exit 2' {
         Invoke-HVP5 -Answers @('2', 'y', 'y', 'n', 'y', 'y', 'y') -Keys $script:SqlAndDb | Should -Be 2
@@ -137,8 +137,8 @@ Describe 'Flow I: each no' {
         $entry = Get-HVP5Entry 'APP-SQL01'
         $entry.result | Should -Be 'role removed'
         $entry.note | Should -Match '^R\.1 was not done: '
-        (Get-HVConsoleMatch "(?m)^APP-SQL01 .*left on AZL-N1 without the cluster's care").Count | Should -Be 1
-        (Get-HVConsoleMatch "(?m)^APP-DB02 +not started: APP-SQL01 was left without the cluster's care").Count | Should -Be 1
+        (Get-HVConsoleMatch "^  INFO  APP-SQL01 \(now on [^)]*\): .*left on AZL-N1 without the cluster's care").Count | Should -Be 1
+        (Get-HVConsoleMatch "^  INFO  APP-DB02 \(now on [^)]*\): not started: APP-SQL01 was left without the cluster's care").Count | Should -Be 1
         (Get-HVP5Entry 'APP-DB02') | Should -BeNullOrEmpty
     }
 }
@@ -156,7 +156,7 @@ Describe 'Flow I: the confirmation of a VM that may have been made in Azure' {
         Get-HVP5Where -Name 'APP-SQL01' | Should -Be 'AZL-N1'
         (Get-HVP5Role -Name 'APP-SQL01').State | Should -Be 'Online'
         Get-HVP5Where -Name 'APP-DB02' | Should -Be 'host'
-        (Get-HVConsoleMatch '(?m)^APP-SQL01 +not moved: not confirmed').Count | Should -Be 1
+        (Get-HVConsoleMatch '^  INFO  APP-SQL01 \(now on [^)]*\): not moved: not confirmed').Count | Should -Be 1
         (Get-HVP5Entry 'APP-SQL01') | Should -BeNullOrEmpty
     }
     It 'the word yes in any case is the confirmation: <Typed>' -ForEach @(@{ Typed = 'YES' }, @{ Typed = 'Yes' }) {

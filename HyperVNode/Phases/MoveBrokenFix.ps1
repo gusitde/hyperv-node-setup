@@ -128,7 +128,7 @@ function Get-MoveBrokenRemoveAsk {
     if ($Now.Planned) {
         $ask = "Discard the planned VM and remove the files of the broken copy of $($m.vm) on $($s.ToText)?"
         $text += ("First discards the planned VM of its id that Hyper-V holds on $($s.ToText) (the copy, read and never imported: not a " +
-            "VM). Command: $(Get-MovePlannedHandText -Id "$($m.id)" -Fqdn $s.To)")
+            "VM). Command: $(Get-MovePlannedRunText -Id "$($m.id)" -Fqdn $s.To)")
     }
     $list = @($There | ForEach-Object { "$($_.Path) ($(Format-MoveFileSize $_.Bytes))" })
     if ($list.Count -gt 0) { $text += "Removes only these files of the broken copy on $($s.ToText): $($list -join '; ')." }
@@ -144,7 +144,7 @@ function Get-MoveBrokenRemoveAsk {
 function Clear-MoveBrokenPlanned {
     param($Run, $Now)
     $m = $Now.Mark; $s = $Now.Sides
-    $hand = "the files of the copy stay. Discard it there by hand: $(Get-MovePlannedHandText -Id "$($m.id)" -Fqdn $s.To)"
+    $hand = "the files of the copy stay. Discard it there by hand: $(Get-MovePlannedHandText -Id "$($m.id)" -Fqdn $s.To). $script:MovePlannedHandAfter"
     try { $planned = Get-MovePlannedVM -Id "$($m.id)" -Fqdn $s.To }
     catch { Write-Line 'WARN' "The planned VM of $($m.vm) on $($s.ToText) could not be read ($((Get-MoveErrorLine $_).TrimEnd('.'))): $hand"; return $false }
     $why = ''

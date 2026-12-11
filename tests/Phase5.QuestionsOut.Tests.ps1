@@ -106,7 +106,7 @@ Describe 'Flow O: each no' {
         Get-HVP5Changes | Should -Be 'Move-VM=1 Add-ClusterVirtualMachineRole=1'
         Get-HVP5Where -Name 'APP-NEW01' | Should -Be 'host'
         Get-HVP5Where -Name 'APP-OFF01' | Should -Be 'AZL-N1'
-        (Get-HVConsoleMatch '(?m)^APP-NEW01 +not moved: live moves declined').Count | Should -Be 1
+        (Get-HVConsoleMatch '^  INFO  APP-NEW01 \(now on [^)]*\): not moved: live moves declined').Count | Should -Be 1
         @((Read-HVP5Record).moves | ForEach-Object { $_.vm }) | Should -Be @('APP-OFF01')
     }
     It 'step O.2 for the first VM: it stays on this server, the list goes on with the second, exit 2' {
@@ -116,7 +116,7 @@ Describe 'Flow O: each no' {
         Get-HVP5Where -Name 'APP-NEW01' | Should -Be 'host'
         Get-HVP5Where -Name 'APP-OFF01' | Should -Be 'AZL-N1'
         (Get-HVP5Entry 'APP-NEW01') | Should -BeNullOrEmpty
-        (Get-HVConsoleMatch '(?m)^APP-NEW01 +stopped by you').Count | Should -Be 1
+        (Get-HVConsoleMatch '^  INFO  APP-NEW01 \(now on [^)]*\): stopped by you').Count | Should -Be 1
     }
     It 'step O.2 for every VM: nothing is moved, exit 2, nothing is written' {
         Invoke-HVP5 -Answers @('3', '1', '1', 'y', 'n', 'n') -Keys $script:Both | Should -Be 2
@@ -134,8 +134,8 @@ Describe 'Flow O: each no' {
         Get-HVP5Role -Name 'APP-NEW01' | Should -BeNullOrEmpty
         Get-HVP5Where -Name 'APP-OFF01' | Should -Be 'host'
         (Get-HVP5Entry 'APP-NEW01').result | Should -Be "moved, without the cluster's care: step O.3 was declined"
-        (Get-HVConsoleMatch "(?m)^APP-NEW01 .*left on AZL-N1 without the cluster's care").Count | Should -Be 1
-        (Get-HVConsoleMatch "(?m)^APP-OFF01 +not started: APP-NEW01 was left without the cluster's care").Count | Should -Be 1
+        (Get-HVConsoleMatch "^  INFO  APP-NEW01 \(now on [^)]*\): .*left on AZL-N1 without the cluster's care").Count | Should -Be 1
+        (Get-HVConsoleMatch "^  INFO  APP-OFF01 \(now on [^)]*\): not started: APP-NEW01 was left without the cluster's care").Count | Should -Be 1
         (Get-HVP5Entry 'APP-OFF01') | Should -BeNullOrEmpty
     }
 }

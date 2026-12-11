@@ -23,8 +23,24 @@ function Get-MovePlannedVM {
     return (@($all | Where-Object { $_ -and "$($_.Name)" -ieq $guid }) | Select-Object -First 1)
 }
 
+# What a person does after a discard by hand in another window (Get-MovePlannedHandText): start the
+# wizard again, as the Hyper-V module of a wizard that runs still holds what was discarded behind its back.
+$script:MovePlannedHandAfter = ('After a discard by hand, start the wizard again: the Hyper-V module of a wizard that runs does not see ' +
+    'a discard made in another window.')
+
+# The command that the wizard runs to discard the planned VM of an id, as one line for a sentence ('' =
+# this server): Hyper-V's module first, and DestroySystem of its WMI service only when the module cannot
+# (Remove-MovePlannedVM).
+function Get-MovePlannedRunText {
+    param([string]$Id, [string]$Fqdn)
+    $on = ''
+    if ($Fqdn) { $on = " -ComputerName $(ConvertTo-QuotedLiteral $Fqdn)" }
+    return ("Remove-VM -VM (Get-VM$on -Id '$(([guid]$Id).ToString())') -Force (when Hyper-V's module cannot discard it: DestroySystem of " +
+        "Hyper-V's WMI service)")
+}
+
 # The command that discards the planned VM of an id by hand, as one line for a sentence ('' = it is
-# run on this server, else on the computer named).
+# run on this server, else on the computer named). Where a person is to run it, $script:MovePlannedHandAfter follows.
 function Get-MovePlannedHandText {
     param([string]$Id, [string]$Fqdn)
     $on = ''
@@ -112,7 +128,7 @@ function Clear-MoveCopyPlanned {
     $fqdn = Get-MoveCopyFqdn -Plan $Plan -Side 'to'
     $to = Get-MoveSideText -Plan $Plan -Side 'to'
     $hand = "a VM of its id that Get-VM -Id finds there and the list of VMs (Get-VM) does not show is one; discard it by hand there: " +
-        (Get-MovePlannedHandText -Id "$($Plan.Row.id)" -Fqdn $fqdn)
+        (Get-MovePlannedHandText -Id "$($Plan.Row.id)" -Fqdn $fqdn) + ". $script:MovePlannedHandAfter"
     try { $planned = Get-MovePlannedVM -Id "$($Plan.Row.id)" -Fqdn $fqdn }
     catch { return "Whether Hyper-V holds a planned VM of the copy on $to could not be read ($((Get-MoveErrorLine $_).TrimEnd('.'))): $hand" }
     if (-not $planned) { return '' }
@@ -150,13 +166,14 @@ function Confirm-MoveCopyPlanned {
     try { $planned = Get-MovePlannedVM -Id "$($Plan.Row.id)" -Fqdn $fqdn }
     catch { throw "Whether Hyper-V holds a planned VM of $name on $to could not be read ($((Get-MoveErrorLine $_).TrimEnd('.'))). Nothing was moved." }
     if (-not $planned) { return }
-    $hand = Get-MovePlannedHandText -Id "$($Plan.Row.id)" -Fqdn $fqdn
+    $hand = "$(Get-MovePlannedHandText -Id "$($Plan.Row.id)" -Fqdn $fqdn). $script:MovePlannedHandAfter"
     $why = @(("What:    Hyper-V on $to holds a planned VM of the id of $name ($($Plan.Row.id)): a copy read there before and never imported. " +
         'Get-VM -Id finds it, the list of VMs does not. It is not a VM and never ran.'),
         ("Why:     a move by copy reads its copy there as a planned VM of the same id: phase 5 moves $name only once this one is gone. " +
-        "Discarding it touches no VM: $name stays on $(Get-MoveSideText -Plan $Plan -Side 'from')."), "Command: $hand")
+        "Discarding it touches no VM: $name stays on $(Get-MoveSideText -Plan $Plan -Side 'from')."),
+        "Command: $(Get-MovePlannedRunText -Id "$($Plan.Row.id)" -Fqdn $fqdn)")
     if (-not (Read-YesNo -Question "Discard the planned VM of $name on ${to}?" -Why $why)) {
-        throw "$name is not moved: the planned VM of its id on $to stays (it is discarded by hand with: $hand). Nothing was moved."
+        throw "$name is not moved: the planned VM of its id on $to stays. Nothing was moved. Discard it there by hand: $hand"
     }
     $way = @{ Wmi = $false }
     $left = Remove-MovePlannedVM -Planned $planned -Fqdn $fqdn -Cfg $Cfg -Way $way

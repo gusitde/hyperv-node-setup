@@ -68,10 +68,6 @@ function Add-MoveResult {
     if ($Kind -eq 'left') { $Run.Ended = "$Name was left without the cluster's care" }
 }
 
-# The longest result that still stands in a table: a longer one (a failure with its reason) is
-# broken in the middle of the columns by the window (seen on a real server).
-$script:MoveEndTextMax = 60
-
 # What the time of a VM in the end table measures, by how the run moved (Run.Method): how long the VM
 # was off for its move by copy, or how long Hyper-V's live move took. A move step's own time is longer.
 function Get-MoveEndTimeText {
@@ -84,17 +80,15 @@ function Get-MoveEndTimeText {
     return "Time: $what. The time of the move step (I.4, O.2) in the table of each VM is longer: it holds the reads and checks of the step too."
 }
 
-# The end of a run: every marked VM with its result, its time and where it is now. A table while
-# every result is short; else one line for each VM. Then what the time measures (when a VM has one),
-# and a line for each card of a VM that arrived whose switch name the destination lacked (Get-MoveCardFates).
+# The end of a run: every marked VM with its result, its time and where it is now, one line for each
+# VM in every flow (a table would be broken in the middle of its columns by the window when a result is
+# long: seen on a real server). Then what the time measures (when a VM has one), and a line for each
+# card of a VM that arrived whose switch name the destination lacked (Get-MoveCardFates).
 function Write-MoveEndTable {
     param($Run)
     Write-Section 'THE VMS OF THIS RUN'
     $rows = @($Run.Results | Where-Object { $_ })
-    if (@($rows | Where-Object { "$($_.Result)".Length -gt $script:MoveEndTextMax }).Count -eq 0) {
-        Write-Table ($rows | ForEach-Object { [pscustomobject]@{ VM = $_.VM; Result = $_.Result; Time = $_.Time; 'Now on' = $_.'Now on' } })
-    }
-    else { foreach ($r in $rows) { Write-Line 'INFO' "$($r.VM) (now on $($r.'Now on'), time $($r.Time)): $($r.Result)" } }
+    foreach ($r in $rows) { Write-Line 'INFO' "$($r.VM) (now on $($r.'Now on'), time $($r.Time)): $($r.Result)" }
     if (@($rows | Where-Object { "$($_.Time)" -ne '-' }).Count -gt 0) { Write-Line 'INFO' (Get-MoveEndTimeText -Run $Run) }
     foreach ($note in @($Run.CardNotes | Where-Object { $_ })) { Write-Line 'INFO' $note }
 }

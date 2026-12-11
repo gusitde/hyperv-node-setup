@@ -135,6 +135,7 @@ Describe 'The first page: the zip of the logs for support' {
         Mock Invoke-HyperVNode { & $global:HVRun }
         $hint = '^INFO A step failed\. To send its logs to support, '
         $tail = ': it collects them in one zip \(it only reads, and writes one zip file\)\.$'
+        $events = 'INFO Reading the Windows events of the run for the log: this can take a minute.'
 
         $global:HVRun = { Invoke-FirstPage -Cfg (New-HVCfg) }
         Set-HVAnswers @('1', '', '10')
@@ -143,15 +144,17 @@ Describe 'The first page: the zip of the logs for support' {
         @(Get-HVLineMatch $hint).Count | Should -Be 1
         $at = [array]::IndexOf($lines, 'FAIL Step 1.4 Probe failed: boom')
         $lines[$at + 1] | Should -Match ($hint + 'choose L on the first page' + $tail)
-        $lines[-1] | Should -Be 'INFO Exit code 3: a step failed.'
+        $lines[-2] | Should -Be 'INFO Exit code 3: a step failed.'
+        $lines[-1] | Should -Be $events -Because 'the read of the Windows events for the detail log comes last'
 
         Clear-HVRun
         $global:HVRun = { Invoke-Phase -Number 1 -Cfg (New-HVCfg) }
         Start-HyperVNode -Bound @{} -ScriptRoot (Get-HVFolder) | Should -Be 3
         $lines = @($global:HVLines)
         @(Get-HVLineMatch $hint).Count | Should -Be 1
-        $lines[-2] | Should -Match ($hint + 'start the wizard again and choose L on the first page' + $tail)
-        $lines[-1] | Should -Be 'INFO Exit code 3: a step failed.'
+        $lines[-3] | Should -Match ($hint + 'start the wizard again and choose L on the first page' + $tail)
+        $lines[-2] | Should -Be 'INFO Exit code 3: a step failed.'
+        $lines[-1] | Should -Be $events
 
         Clear-HVRun
         $global:HVRun = { 0 }

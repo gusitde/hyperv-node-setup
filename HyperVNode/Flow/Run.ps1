@@ -128,7 +128,8 @@ function Invoke-FlowStep {
 # say why they are left out; after such a check ($AfterStop) the head of a step that is left out is shown
 # without What, Why and Command, as it does not run). A Ready that throws fails the step like an action
 # that throws: the step is not asked and not done. A step that failed can be tried again in place when
-# Test-FlowStepAgain says so: as often as the answer is r.
+# Test-FlowStepAgain says so: as often as the answer is r. Its time leaves out the seconds that questions
+# asked inside it waited for an answer (Get-AnswerSeconds).
 function Invoke-FlowStepRun {
     param($Step, [int]$Number, [int]$Total, $Ctx, [bool]$AfterStop = $false)
     $row = [pscustomobject]@{ Id = $Step.Id; Name = $Step.Name; Result = 'OK'; Seconds = 0; Detail = ''; Found = $false }
@@ -140,11 +141,12 @@ function Invoke-FlowStepRun {
     if ($unready) { return (Set-FlowStepFailed -Step $Step -Row $row -Message $unready -ErrorRecord $unreadyError -Node (Get-FlowStepNode -Ctx $Ctx)) }
     if ($leftOut -or -not (Confirm-FlowStep -Step $Step)) { return (Close-FlowStepUndone -Step $Step -Row $row -LeftOut $leftOut) }
     $watch = [System.Diagnostics.Stopwatch]::StartNew()
+    $asked = Get-AnswerSeconds
     $done = Invoke-FlowStepWork -Step $Step -Row $row -Ctx $Ctx
     while (-not $done -and (Test-FlowStepAgain -Step $Step) -and (Read-FlowAgain -Step $Step)) {
         $done = Invoke-FlowStepWork -Step $Step -Row $row -Ctx $Ctx
     }
-    $row.Seconds = [int]$watch.Elapsed.TotalSeconds
+    $row.Seconds = [int][math]::Max(0, $watch.Elapsed.TotalSeconds - ((Get-AnswerSeconds) - $asked))
     return $row
 }
 

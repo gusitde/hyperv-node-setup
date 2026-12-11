@@ -24,7 +24,7 @@ function Get-MoveVlanWarning {
 }
 
 # The notes of a move from the cluster: a VLAN of its cards that has not carried a VM to this
-# server yet, and what a restart here does to its processor features.
+# server yet, and what a start here does to its processor features (a restart, for a VM that runs).
 function Write-MoveInNotes {
     param($Ctx)
     $carried = @(Get-MoveCarriedVlans -Record $Ctx.Run.Record) + @(Get-MoveHostVlans)
@@ -32,8 +32,27 @@ function Write-MoveInNotes {
             Select-Object -Unique)
     foreach ($vlan in $new) { Write-Line 'WARN' (Get-MoveVlanWarning -Vlan $vlan -Name $Ctx.Name) }
     if ($Ctx.Row.compat -eq $true -and "$($Ctx.Row.compatMode)" -eq 'MinimumFeatureSet') { return }
-    Write-Line 'INFO' ("Once $($Ctx.Name) is shut down and started again on this server, it may take processor features the cluster's nodes " +
-        'lack. A move back while it runs is then refused, and it can go back only shut down.')
+    $once = "Once $($Ctx.Name) is started on this server"
+    if ("$($Ctx.Row.state)" -eq 'Running') { $once = "Once $($Ctx.Name) is shut down and started again on this server" }
+    Write-Line 'INFO' ("$once, it may take processor features the cluster's nodes lack. A move back while it runs is then refused, and it can go " +
+        'back only shut down.')
+}
+
+# A move by copy: a planned VM of its id at the destination (a copy read there before and never imported)
+# is named at the check, with the question that the move step then asks (Confirm-MoveCopyPlanned).
+function Write-MovePlannedNote {
+    param($Ctx)
+    if ("$($Ctx.Plan.Method)" -ne 'copy') { return }
+    $to = Get-MoveSideText -Plan $Ctx.Plan -Side 'to'
+    try { $planned = Get-MovePlannedVM -Id "$($Ctx.Id)" -Fqdn (Get-MoveCopyFqdn -Plan $Ctx.Plan -Side 'to') }
+    catch {
+        Write-Line 'INFO' ("Whether Hyper-V holds a planned VM of $($Ctx.Name) on $to could not be read now ($((Get-MoveErrorLine $_).TrimEnd('.'))): " +
+            'the move step reads it again before the shut-down.')
+        return
+    }
+    if (-not $planned) { return }
+    Write-Line 'INFO' ("A planned VM of $($Ctx.Name) is on $to (a copy read there before and never imported): the move step asks to discard it " +
+        'before the shut-down.')
 }
 
 # The notes of a move of a VM that matters: the node has not carried the test VM, and whether the
@@ -50,7 +69,8 @@ function Write-MovePathNotes {
     else { Write-Line 'INFO' "$($Ctx.Name) does not answer a ping now, or reports no address: its network is not checked after the move." }
 }
 
-# The lines of a check: the plan (INFO), its warnings (WARN), and the notes of the way.
+# The lines of a check: the plan (INFO), its warnings (WARN), a planned VM in the way of a copy, and
+# the notes of the way.
 function Write-MoveCheckLines {
     param($Ctx, [string]$Id)
     if (-not $Ctx.Plan) { return }
@@ -58,6 +78,7 @@ function Write-MoveCheckLines {
     if ($Id -eq 'I.1') { $group = $Ctx.Group }
     foreach ($line in @(Get-MovePlanLines -Plan $Ctx.Plan -Group $group -Target $Ctx.Target)) { Write-Line 'INFO' $line }
     foreach ($line in @(Get-MovePlanWarnings -Plan $Ctx.Plan -Target $Ctx.Target)) { Write-Line 'WARN' $line }
+    Write-MovePlannedNote -Ctx $Ctx
     if ($Id -eq 'I.1') { Write-MoveInNotes -Ctx $Ctx }
     if ($Id -ne 'T.1') { Write-MovePathNotes -Ctx $Ctx }
 }

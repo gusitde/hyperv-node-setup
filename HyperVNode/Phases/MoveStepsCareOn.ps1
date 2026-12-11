@@ -12,32 +12,28 @@ function Get-MoveOldRole {
     return $null
 }
 
-# What Failover Clustering gives a new VM role: priority Medium (2000), no preferred owner, no
-# anti-affinity class, failback prevented (0, Prevent), and at most n-1 failures in 6 hours (the
-# threshold 4294967295 stands for n-1; a cluster of n nodes may also show n-1 itself). Facts of Windows,
-# not settings: only what differs from them is named as not set again.
-$script:MoveRoleDefaults = @{ Priority = '2000'; Period = '6'; Failback = @('0', 'Prevent'); Threshold = '4294967295' }
-
-# The number of nodes of the cluster of a run: the usable ones and the others.
-function Get-MoveClusterSize {
-    param($Run)
-    return (@($Run.Nodes | Where-Object { $_ }).Count + @($Run.Others | Where-Object { $_ }).Count)
+# Two lists of names as one text to compare them: the names that are set, in upper case, sorted.
+function Get-MoveListKey {
+    param([object[]]$Items)
+    return (@($Items | Where-Object { "$_" } | ForEach-Object { "$_".ToUpperInvariant() } | Sort-Object) -join ',')
 }
 
-# What the wizard does not set again when a role is made anew, in one line: only the facts of the old
-# role that differ from what a new role gets ($script:MoveRoleDefaults; $Nodes: the nodes of the
-# cluster). '' when none differs.
+# What the wizard does not set again when a role is made anew, in one line: each fact of the old role
+# ($Old, as the record holds it) that the new role, read back after the step ($New, Get-ClusterVMGroup),
+# does not carry over. No value of Windows is assumed: the new role says what it has. '' when it has them all.
 function Get-MoveNotSetLine {
-    param($Group, [int]$Nodes = 0)
-    $d = $script:MoveRoleDefaults
+    param($Old, $New)
     $items = @()
-    if ("$($Group.priority)" -and "$($Group.priority)" -ne $d.Priority) { $items += "priority $(Format-MovePriority $Group.priority)" }
-    if (@($Group.preferred | Where-Object { "$_" }).Count -gt 0) { $items += "preferred owners $(Format-MoveList $Group.preferred)" }
-    if (@($Group.antiAffinity | Where-Object { "$_" }).Count -gt 0) { $items += "anti-affinity classes $(Format-MoveList $Group.antiAffinity)" }
-    $threshold = "$($Group.failoverThreshold)"; $period = "$($Group.failoverPeriod)"
-    $usual = (-not $threshold -or @($d.Threshold, "$($Nodes - 1)") -contains $threshold) -and (-not $period -or $period -eq $d.Period)
-    if (-not $usual) { $items += "failover threshold and period $threshold in $period hours" }
-    if ("$($Group.autoFailback)" -and @($d.Failback) -notcontains "$($Group.autoFailback)") { $items += "failback $($Group.autoFailback)" }
+    if ("$($Old.priority)" -and "$($Old.priority)" -ne "$($New.Priority)") { $items += "priority $(Format-MovePriority $Old.priority)" }
+    if ((Get-MoveListKey $Old.preferred) -ne (Get-MoveListKey $New.Preferred)) { $items += "preferred owners $(Format-MoveList $Old.preferred)" }
+    if ((Get-MoveListKey $Old.antiAffinity) -ne (Get-MoveListKey $New.AntiAffinity)) {
+        $items += "anti-affinity classes $(Format-MoveList $Old.antiAffinity)"
+    }
+    $failover = "$($Old.failoverThreshold) in $($Old.failoverPeriod) hours"
+    if ("$($Old.failoverThreshold)" -and $failover -ne "$($New.FailoverThreshold) in $($New.FailoverPeriod) hours") {
+        $items += "failover threshold and period $failover"
+    }
+    if ("$($Old.autoFailback)" -and "$($Old.autoFailback)" -ne "$($New.AutoFailback)") { $items += "failback $($Old.autoFailback)" }
     if ($items.Count -eq 0) { return '' }
     return "The wizard does not set again: $($items -join ', '). The cluster's administrator sets them in Failover Cluster Manager."
 }
@@ -114,9 +110,10 @@ function Set-MoveCareOnText {
         return
     }
     $Step.What = @("puts $($Ctx.Name) under the care of the cluster $cluster again: the cluster makes a role for it$named.")
-    $notSet = ''
-    if ($old) { $notSet = Get-MoveNotSetLine -Group $old -Nodes (Get-MoveClusterSize -Run $Ctx.Run) }
-    if ($notSet) { $Step.What += $notSet }
+    if ($old) {
+        $Step.What += ('After the step, the wizard names each fact of the old role that the new role does not carry over (priority, preferred ' +
+            'owners, anti-affinity classes, failover threshold and period, failback).')
+    }
     if ($Ctx.Way -eq 'to this server') { $Step.Why = @("its move did not happen, and $stops") }
     $Step.Ask = "Put $($Ctx.Name) back under the cluster's care?"
 }
@@ -163,14 +160,17 @@ function Invoke-MoveCareOn {
     Set-MoveTripCare -Ctx $Ctx -Care 'failed' -Why "$left (its role is $role)"
 }
 
-# After O.3: what the wizard did not set again (only what differs from a new role), and a start action
-# that differs from the one the VM had when it left the cluster.
+# After O.3 or R.1: what the wizard did not set again (each fact of the old role that the new role, read
+# back as $Group, does not carry over), and after O.3 a start action that differs from the one the VM
+# had when it left the cluster.
 function Write-MoveCareNotes {
-    param($Ctx, $Vm)
-    $origin = Get-MoveOrigin -Record $Ctx.Run.Record -Id $Ctx.Id
+    param($Ctx, $Vm, $Group, [string]$Id)
+    $old = Get-MoveOldRole -Ctx $Ctx -Id $Id
     $notSet = ''
-    if ($origin.group) { $notSet = Get-MoveNotSetLine -Group $origin.group -Nodes (Get-MoveClusterSize -Run $Ctx.Run) }
+    if ($old) { $notSet = Get-MoveNotSetLine -Old $old -New $Group }
     if ($notSet) { Write-Line 'INFO' $notSet }
+    if ($Id -ne 'O.3') { return }
+    $origin = Get-MoveOrigin -Record $Ctx.Run.Record -Id $Ctx.Id
     $now = "$($Vm.AutomaticStartAction)"
     if ("$($origin.startAction)" -and $now -ne "$($origin.startAction)") {
         Write-Line 'INFO' "Its start action is $now; it was $($origin.startAction) when it left the cluster."
@@ -205,6 +205,6 @@ function Test-MoveCareOn {
         $bad = ("$($Ctx.Name) is $state now: Start-ClusterGroup -Cluster $(Get-MoveQuoted $Ctx.Run.ClusterAddress) -Name " +
             "$(Get-MoveQuoted "$($group.Name)") starts it (the wizard does not run it)")
     }
-    if ($ok -and $Id -eq 'O.3') { Write-MoveCareNotes -Ctx $Ctx -Vm $vm }
+    if ($ok -and $Id -ne 'T.3') { Write-MoveCareNotes -Ctx $Ctx -Vm $vm -Group $group -Id $Id }
     return (New-StepCheck -Ok $ok -Good "the cluster cares for $($Ctx.Name) now: its role '$($group.Name)' is $($group.State), the VM is $state" -Bad $bad)
 }

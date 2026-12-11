@@ -83,7 +83,8 @@ Describe 'A planned VM that a move by copy leaves at the destination' {
         $said = Undo-MoveCopy -Plan (New-UndoPlan) -Cfg $script:Cfg -Stop @{ Ran = $false } -List $list
         $said | Should -BeExactly ('Nothing was moved: the copies were removed. The planned VM that Hyper-V made of the copy on AZL-N1 is still there ' +
             '(Hyper-V answered the order to discard it with the code 32775): a VM of its id that Get-VM -Id finds there and the list of VMs ' +
-            "(Get-VM) does not show is one; $($script:Hand)")
+            "(Get-VM) does not show is one; $($script:Hand). After a discard by hand, start the wizard again: the Hyper-V module of a wizard " +
+            'that runs does not see a discard made in another window.')
 
         Remove-MovePlannedVM -Planned (New-HVPlanned -Class 'Msvm_ComputerSystem') -Fqdn $script:Node -Cfg $script:Cfg |
             Should -BeExactly "it is read as 'Msvm_ComputerSystem', not as a planned VM, so it was not touched"
@@ -182,7 +183,8 @@ Describe 'A planned VM that a move by copy leaves at the destination' {
         Mock Get-MoveCopyList { @(@{ Kind = 'configuration'; Leaf = 'A1B2.vmcx' }) }
         Mock Assert-MoveFolderNow { }
         Mock Stop-MoveCopyVM { }
-        $no = 'APP-COPY03 is not moved: the planned VM of its id on AZL-N1 stays (it is discarded by hand with: *). Nothing was moved.'
+        $no = ('APP-COPY03 is not moved: the planned VM of its id on AZL-N1 stays. Nothing was moved. Discard it there by hand: *. After a ' +
+            'discard by hand, start the wizard again: *')
         Set-HVAnswers @('n', '')
         { $null = Invoke-VMCopyMove -Plan $plan -Cfg $script:Cfg } | Should -Throw $no
         { $null = Invoke-VMCopyMove -Plan $plan -Cfg $script:Cfg } | Should -Throw $no

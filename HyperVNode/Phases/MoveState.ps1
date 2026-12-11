@@ -145,7 +145,7 @@ function Write-MoveVMsState {
     $came = @($here | Where-Object { Get-MoveOrigin -Record $Run.Record -Id "$($_.id)" } | ForEach-Object { "$($_.name)" })
     if ($came.Count -gt 0) { Write-Line 'INFO' "On this server from the cluster (the record says so): $($came -join ', ')" }
     $bare = @(Get-MoveNoCareEntries -Record $Run.Record | ForEach-Object {
-            "$($_.vm) on $($_.to) since $($_.at) ($("$($_.result)" -replace "^moved, without the cluster's care: ", ''))" })
+            "$($_.vm) on $($_.to) since its move of $($_.at) ($("$($_.result)" -replace "^moved, without the cluster's care: ", ''))" })
     if ($bare.Count -gt 0) { Write-Line 'INFO' "On a node WITHOUT the cluster's care (the record says so): $($bare -join '; ')" }
 }
 
@@ -176,7 +176,8 @@ function Get-MoveLeftUnreadText {
 function Set-MoveLeftNoCare {
     param($Run, $Row, [string]$Node, $Vm)
     $e = $Row.Entry
-    $Row.Why = "$($e.vm) is on $Node WITHOUT the cluster's care since $($e.at) ($($Vm.State)): the cluster does not restart it when its node fails."
+    $Row.Why = ("$($e.vm) is on $Node WITHOUT the cluster's care since its move of $($e.at) ($($Vm.State)): the cluster does not restart it " +
+        'when its node fails.')
     $gap = Get-MoveCareGapText -Run $Run -Id "$($e.id)" -Node $Node
     if ($gap) {
         $Row.Why += " $($gap.Substring(0, 1).ToUpperInvariant())$($gap.Substring(1)), then choose phase 5 again."

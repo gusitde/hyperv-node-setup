@@ -112,9 +112,11 @@ function global:Get-HVInEntries {
     return @(@($record.moves) | Where-Object { $_.vm -eq $Name })
 }
 
-# The last table that the run wrote and that has this column (Why: the list of the VMs that cannot move; 'Now on': the end table).
+# The last table that the run wrote and that has this column (Why: the list of the VMs that cannot move); 'Now on': the lines of the
+# VMs of the run (Get-HVEndRows).
 function global:Get-HVInTable {
     param([string]$Column)
+    if ($Column -eq 'Now on') { return @(Get-HVEndRows) }
     $hits = @($global:HVInTables | Where-Object { @($_).Count -gt 0 -and $null -ne @($_)[0].PSObject.Properties[$Column] })
     if ($hits.Count -eq 0) { return @() }
     return @($hits[-1])

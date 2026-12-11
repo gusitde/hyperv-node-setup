@@ -20,15 +20,21 @@ function Test-Yes {
     return ("$Answer".Trim() -ieq 'yes')
 }
 
+# The seconds that the questions of this run waited for an answer (Read-Answer): the time of a step in
+# the results table leaves them out (Invoke-FlowStepRun).
+$script:AnswerSeconds = 0.0
+function Get-AnswerSeconds { return [double]$script:AnswerSeconds }
+
 # One typed answer. In a session that cannot ask nothing is shown and no answer is waited for (a
 # scheduled task would wait for ever). A question that cannot be shown counts as no answer, and nothing is asked after
 # it; empty answers are counted, so that a session without a person cannot go round for ever, and
 # typed ones too (the first page looks at them). The prompt can carry a saved value in [ ]: it is
-# shown cleaned (ConvertTo-ShownText).
+# shown cleaned (ConvertTo-ShownText). The wait is added to $script:AnswerSeconds.
 function Read-Answer {
     param([string]$Prompt)
     Write-DetailLog -Kind 'ASK' -Text $Prompt.Trim()
     if (-not (Test-CanAsk)) { Write-DetailLog -Kind 'ANSWER' -Text 'nobody can answer'; return '' }
+    $watch = [System.Diagnostics.Stopwatch]::StartNew()
     try { $answer = Read-Host -Prompt (ConvertTo-ShownText $Prompt) }
     catch {
         Write-Line 'INFO' "This session cannot answer questions ($($_.Exception.Message)): taken as no answer."
@@ -36,6 +42,7 @@ function Read-Answer {
         $script:EmptyAnswers = 40
         return ''
     }
+    finally { $script:AnswerSeconds += $watch.Elapsed.TotalSeconds }
     if ("$answer".Trim()) { $script:EmptyAnswers = 0; $script:TypedAnswers++ } else { $script:EmptyAnswers++ }
     Write-DetailAnswer -Prompt $Prompt -Answer $answer
     return $answer

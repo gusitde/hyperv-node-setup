@@ -77,11 +77,12 @@ Describe 'The words of phase 5 after stage I2' {
                 'when this server restarts. You are asked after this step.'))
         $off.StartAsk | Should -BeTrue
 
-        # (g) the facts of an old role that a new role does not get
+        # (g) the facts of an old role that the new role does not carry over (since S-WORDS-4 (u): compared with the new role read back)
         $usual = @{ priority = 2000; preferred = @(); antiAffinity = @(); failoverThreshold = '4294967295'; failoverPeriod = '6'; autoFailback = '0' }
-        Get-MoveNotSetLine -Group $usual -Nodes 2 | Should -BeExactly ''
-        $high = $usual + @{}; $high.priority = 3000; $high.failoverThreshold = '1'
-        Get-MoveNotSetLine -Group $high -Nodes 2 |
+        $new = @{ Priority = 2000; Preferred = @(); AntiAffinity = @(); FailoverThreshold = '4294967295'; FailoverPeriod = '6'; AutoFailback = '0' }
+        Get-MoveNotSetLine -Old $usual -New $new | Should -BeExactly ''
+        $high = $usual + @{}; $high.priority = 3000
+        Get-MoveNotSetLine -Old $high -New $new |
             Should -BeExactly "The wizard does not set again: priority High (3000). The cluster's administrator sets them in Failover Cluster Manager."
 
         # (h) the What of T.7 tells the same story as its line

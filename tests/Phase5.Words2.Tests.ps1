@@ -55,7 +55,8 @@ Describe 'The words of phase 5 after kit 11' {
             [pscustomobject]@{ Name = $script:Id.ToUpper(); CimSystemProperties = [pscustomobject]@{ ClassName = 'Msvm_PlannedComputerSystem' } }
         }
         Mock Read-YesNo { $global:HVWhy = @($Why); $false }
-        { Confirm-MoveCopyPlanned -Plan (New-WordsPlan) -Cfg @{ SettleSeconds = 0; PollSeconds = 1 } } | Should -Throw '*Nothing was moved.'
+        { Confirm-MoveCopyPlanned -Plan (New-WordsPlan) -Cfg @{ SettleSeconds = 0; PollSeconds = 1 } } |
+            Should -Throw '*Nothing was moved. Discard it there by hand: *'
         @($global:HVWhy | ForEach-Object { "$_".Split(':')[0] }) | Should -Be @('What', 'Why', 'Command')
 
         $entry = [ordered]@{ at = '2026-12-10 11:50'; vm = 'APP-OUT02'; id = $script:Id; way = 'to the cluster'; result = 'moving' }
@@ -73,8 +74,8 @@ Describe 'The words of phase 5 after kit 11' {
         Mock Get-MoveNames { @() }
         Clear-HVRun
         Write-MoveVMsState -Run @{ Cfg = @{ VMName = 'HV-TEST' }; Record = @{ Moves = @($bare); Copies = @() }; Nodes = @(); Cluster = 'CL1' }
-        @(Get-HVLineMatch ("^INFO On a node WITHOUT the cluster's care \(the record says so\): APP-OUT03 on AZL-N1 since 2026-12-10 12:00 " +
-            '\(step O\.3 was declined\)$')).Count | Should -Be 1
+        @(Get-HVLineMatch ("^INFO On a node WITHOUT the cluster's care \(the record says so\): APP-OUT03 on AZL-N1 since its move of " +
+            '2026-12-10 12:00 \(step O\.3 was declined\)$')).Count | Should -Be 1
 
         $skip = New-HVStep -Id 'I.2' -Changes 'cluster'
         $skip.Needed = $false; $skip.Applies = $false

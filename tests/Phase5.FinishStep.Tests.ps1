@@ -55,8 +55,8 @@ Describe 'Step R.1 for a VM whose role was removed' {
         (Get-HVConsoleMatch "^\s+STEP 1/1\s+R\.1\s+Put APP-WEB01 back under the cluster's care\s+\[CHANGES THE CLUSTER\]$").Count | Should -Be 1
         (Get-HVConsoleMatch ("What: puts APP-WEB01 under the care of the cluster AZL-OLD again: the cluster makes a role for it, named " +
             "'APP-WEB01' as before\.$")).Count | Should -Be 1
-        $notSet = '^\s+The wizard does not set again: failover threshold and period 1 in 6 hours\. The cluster''s administrator sets '
-        (Get-HVConsoleMatch $notSet).Count | Should -Be 1 -Because 'of three nodes a new role gets 2 in 6 hours; Medium, no owners and Prevent are not named'
+        (Get-HVConsoleMatch 'After the step, the wizard names each fact of the old role that the new role does not carry over').Count | Should -Be 1
+        (Get-HVConsoleMatch 'The wizard does not set again').Count | Should -Be 0 -Because 'no role was made: nothing is compared (S-WORDS-4)'
         (Get-HVConsoleMatch ("Why:\s+its move did not happen, and a VM on a node that the cluster does not care for stops with its node\.$")).Count |
             Should -Be 1
         $cmd = "^\s+Command: Add-ClusterVirtualMachineRole -Cluster 'azl-old\.corp\.example' -VMId '$($script:Id)' -Name 'APP-WEB01'$"

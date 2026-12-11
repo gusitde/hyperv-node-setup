@@ -84,8 +84,9 @@ function Start-HyperVNode {
 # The end of a run, in the order that leaves the most behind when the window is closed on the way (that
 # ends the process where it is): the exit line (after a failed step the line that names entry L before
 # it), the END entry of the detail log, which says that the Windows events of the run follow in their
-# file, the close of the run's log, and last the read of the Windows events (it can take seconds), with
-# its FACT entry after END (Close-DetailLog). A run stopped from outside ($Ended false) has no exit line.
+# file, the close of the run's log, and last the read of the Windows events (it can take a minute: an INFO
+# line says so first, so that the wait does not look like a hang), with its FACT entry after END
+# (Close-DetailLog). A run stopped from outside ($Ended false) has no exit line.
 function Close-Run {
     param([int]$ExitCode, [bool]$Ended, [bool]$Logging)
     if ($Ended) { Write-SupportZipHint -ExitCode $ExitCode -AtEnd; Write-RunEnd -ExitCode $ExitCode }
@@ -94,5 +95,6 @@ function Close-Run {
         try { $null = Stop-Transcript -ErrorAction Stop } catch { $null = $_ }
         Write-Host "Log: $script:LogFile"
     }
+    if (Test-DetailLogOpen) { Write-Line 'INFO' 'Reading the Windows events of the run for the log: this can take a minute.' }
     Close-DetailLog -ExitCode $ExitCode -Ended $Ended
 }

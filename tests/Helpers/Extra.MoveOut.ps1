@@ -134,7 +134,22 @@ function global:Get-HVOutRecordText {
 }
 
 # The rows of the last table of the run (the end table of a flow).
-function global:Get-HVOutEndRows { return @($global:HVOutTables[$global:HVOutTables.Count - 1]) }
+function global:Get-HVOutEndRows { return @(Get-HVEndRows) }
+
+# The rows of the last THE VMS OF THIS RUN of the console: one INFO line for each VM, "<VM> (now on <where>, time <t>): <result>",
+# as objects with VM, Result, Time and Now on (both flows).
+function global:Get-HVEndRows {
+    $lines = @($global:HVConsole)
+    $start = -1
+    for ($i = 0; $i -lt $lines.Count; $i++) { if ("$($lines[$i])" -like '==== THE VMS OF THIS RUN *') { $start = $i } }
+    if ($start -lt 0) { return @() }
+    $rows = @()
+    for ($i = $start + 1; $i -lt $lines.Count -and "$($lines[$i])" -notlike '==== *'; $i++) {
+        if ("$($lines[$i])" -notmatch '^  INFO  (?<vm>.+?) \(now on (?<on>.*?), time (?<time>[^)]*)\): (?<result>.*)$') { continue }
+        $rows += [pscustomobject][ordered]@{ VM = $Matches.vm; Result = $Matches.result; Time = $Matches.time; 'Now on' = $Matches.on }
+    }
+    return $rows
+}
 
 # True when the first console line that matches each pattern comes after the one of the pattern before it (the order of the questions).
 function global:Test-HVOutOrder {

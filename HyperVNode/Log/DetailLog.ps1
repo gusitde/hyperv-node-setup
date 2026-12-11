@@ -6,7 +6,8 @@
 # LINE (what the wizard wrote to the console through its own writers), ASK and ANSWER (every question
 # and how it was answered; a secret answer is "(not shown)"), STEP (the begin and the end of every
 # step), ERROR (the full error, Log/Errors.ps1), EVENT (what Windows logged while a step failed,
-# Log/Events.ps1) and END (the exit code and the total time).
+# Log/Events.ps1) and END (the exit code and the total time). END is not the last entry: after it come
+# the LINE that says the Windows events of the run are read, and the FACT of that read (Close-Run).
 # The log never stops, slows or changes a run: every part of it is in try/catch, the first part that
 # fails is said once (WARN) and nothing more is written in that run. Without an open detail log (the
 # tests, a part used alone) every function of these files returns at once and touches nothing.
@@ -119,7 +120,8 @@ function Close-DetailLog {
 }
 
 # The text of the END entry: the exit code and the total time, and the file that the Windows events of the
-# run follow in (they are read after it, so a log whose last entry is END was closed while they were read).
+# run follow in (they are read after it, so a log whose last entry is END, or the LINE that says they are
+# read, was closed while they were read).
 # A run stopped from outside also says that the lines 'TerminatingError(): "The pipeline has been stopped."'
 # of its console log belong to that stop: PowerShell writes one for each command the stop ran through.
 function Get-DetailEndText {

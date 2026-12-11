@@ -36,15 +36,19 @@ Describe 'Start-HyperVNode: the exit line is the last line before the log is clo
         $script:Folder = Get-HVFolder
     }
 
-    It 'a run that ends by itself with exit code <Code> prints the line last, then the log name' -ForEach @(
+    It 'a run that ends by itself with exit code <Code> prints the line last, then the log name and the line before the events are read' -ForEach @(
         @{ Code = 0; Words = 'done' }, @{ Code = 2; Words = 'stopped by you' }, @{ Code = 10; Words = 'Windows must restart first' }
     ) {
         Mock Invoke-HyperVNode { Write-Line 'INFO' 'the run'; $Code }
         Start-HyperVNode -Bound @{} -ScriptRoot $script:Folder | Should -Be $Code
         $end = @($global:HVLines | Where-Object { $_ -match '^INFO ' })
-        $end[-1] | Should -Be "INFO Exit code $Code`: $Words."
+        $end[-2] | Should -Be "INFO Exit code $Code`: $Words."
+        $end[-1] | Should -Be 'INFO Reading the Windows events of the run for the log: this can take a minute.'
         (Get-HVLineMatch '^INFO Exit code').Count | Should -Be 1
         (Get-HVConsoleMatch '^Log: ').Count | Should -Be 1
+        $all = @($global:HVConsole)
+        [array]::FindIndex($all, [Predicate[string]] { param($l) $l -match '^  INFO  Reading the Windows events' }) |
+            Should -BeGreaterThan ([array]::FindIndex($all, [Predicate[string]] { param($l) $l -match '^Log: ' }))
         Get-HVCallCount 'Stop-Transcript' | Should -Be 1
     }
     It 'a run that throws prints FAILED and then "Exit code 3: a step failed."' {
@@ -69,9 +73,10 @@ Describe 'Start-HyperVNode: the exit line is the last line before the log is clo
     #           where the window is closed while the Windows events are read (the read is cut off there),
     #   When    the run ends,
     #   Then    the exit line, then the END entry "exit code 3 (0x00000003), total time <t>; the Windows events of the run follow
-    #           in <file>", then the log of the run is closed, and only then are the events read, with one FACT entry after END that
-    #           names the file and its count, and the events file is written; in the run cut off, both logs hold their last lines
-    #           already: the exit line and END are there, the log of the run was closed before the read, and there is no events file,
+    #           in <file>", then the log of the run is closed, then a LINE says that the events are read, and only then are they read,
+    #           with one FACT entry after that LINE that names the file and its count, and the events file is written; in the run cut
+    #           off, both logs hold their last lines already: the exit line, END and that LINE are there, the log of the run was closed
+    #           before the read, and there is no events file,
     #   So that a reader of a run that was cut off at its end sees how it ended and which file is missing,
     #   As measured by the order of the calls (the close of the log, the read of the events), the entries of the detail log and
     #           their order, and the events file.
@@ -100,12 +105,14 @@ Describe 'Start-HyperVNode: the exit line is the last line before the log is clo
             [array]::FindIndex($all, [Predicate[string]] { param($l) $l -like 'LINE INFO *Exit code 3: a step failed.' }) |
                 Should -BeIn @(0..($end - 1))
             if ($cut) {
-                $end | Should -Be ($all.Count - 1)
+                $end | Should -Be ($all.Count - 2)
+                $all[-1] | Should -BeLike 'LINE INFO *Reading the Windows events of the run for the log: this can take a minute.'
                 [System.IO.File]::Exists($events) | Should -BeFalse
                 Close-DetailLog
                 continue
             }
-            $all.Count | Should -Be ($end + 2)
+            $all.Count | Should -Be ($end + 3)
+            $all[$end + 1] | Should -BeLike 'LINE INFO *Reading the Windows events of the run for the log: this can take a minute.'
             $all[-1].StartsWith("FACT the Windows events of the run: 0 written to $events") | Should -BeTrue
             [System.IO.File]::Exists($events) | Should -BeTrue
         }
