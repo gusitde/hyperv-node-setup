@@ -1,7 +1,7 @@
 # The look-ups where "not there" is expected are asked quietly, so that the run's log (the transcript) holds no
 # TerminatingError line for them: the VM by its id on the side where it is not (Move/Facts.ps1), the cluster under its own
-# name at the start of phase 5 (Phases/Move.ps1), and the permissions of a folder that step 1.8 makes later
-# (Start/Folder.ps1). Fictional names only. ASCII only.
+# name at the start of phase 5 (Phases/Move.ps1), the permissions of a folder that step 1.8 makes later
+# (Start/Folder.ps1), and a Windows event log with no event of the span (Log/Events.ps1). Fictional names only. ASCII only.
 
 BeforeAll {
     . (Join-Path $PSScriptRoot 'Helpers/Load.ps1')
@@ -54,5 +54,46 @@ Describe 'Look-ups that expect "not there"' {
         Should -Invoke Get-Acl -Times 0 -Exactly
         $null = Get-ItemOwner -Path "$TestDrive"
         Should -Invoke Get-Acl -Times 1 -Exactly -Because 'a folder that is there is still read'
+    }
+
+    # S-QUIET-2 A read of the Windows events that finds none writes nothing into the run's log; a log that cannot be read is said once.
+    #   Given   three named logs: one where Windows finds no event of the span (it says so as an error, as Windows does), one that
+    #           this account may not read (an error written as Windows writes it), and one whose read stops with an error,
+    #   When    a step fails, and the events of the step are read,
+    #   Then    Get-WinEvent is never asked with -ErrorAction Stop (that is what writes "PS>TerminatingError" into the transcript); the
+    #           quiet log gives no record and "none in the span"; the two others give no record and "not read (<type>)"; one FACT
+    #           line names the two and not the quiet one, and no line of the detail log is an ERROR,
+    #   So that the run's log holds real faults only, and a log that could not be read is still told apart from a quiet one,
+    #   As measured by the -ErrorAction of each Get-WinEvent call, the states of the reads, and the FACT and ERROR lines.
+    It 'S-QUIET-2: a log with no event of the span is read quietly; a log that cannot be read is said once' {
+        Install-HVMocks
+        $path = Open-HVDetailLog
+        $none = New-Object System.Exception 'No events were found that match the specified selection criteria.'
+        $global:HVNone = New-Object System.Management.Automation.ErrorRecord($none, 'NoMatchingEventsFound,Microsoft.PowerShell.Commands.GetWinEventCommand',
+            'ObjectNotFound', $null)
+        $denied = New-Object System.UnauthorizedAccessException 'Attempted to perform an unauthorized operation.'
+        $global:HVDenied = New-Object System.Management.Automation.ErrorRecord($denied, 'LogReadFailed', 'PermissionDenied', $null)
+        $names = @('Fabrikam-Quiet/Admin', 'Fabrikam-Closed/Admin', 'Fabrikam-Broken/Admin')
+        Mock Get-WinEvent { @($ListLog | ForEach-Object { [pscustomobject]@{ LogName = $_; IsEnabled = $true } }) } -ParameterFilter { $ListLog }
+        Mock Get-WinEvent {
+            $log = "$($FilterHashtable[0].LogName)"
+            if ($log -eq 'Fabrikam-Quiet/Admin') { Write-Error -ErrorRecord $global:HVNone; return }
+            if ($log -eq 'Fabrikam-Closed/Admin') { Write-Error -ErrorRecord $global:HVDenied; return }
+            throw (New-Object System.IO.InvalidDataException 'The event log file is corrupted.')
+        } -ParameterFilter { $FilterHashtable }
+        $since = [DateTime]::Now.AddMinutes(-1)
+        $quiet = Read-DetailEvents -Log 'Fabrikam-Quiet/Admin' -Since $since -Max 5
+        "$(@($quiet.Records).Count)|$($quiet.State)" | Should -Be '0|none in the span'
+        (Read-DetailEvents -Log 'Fabrikam-Closed/Admin' -Since $since -Max 5).State | Should -Be 'not read (UnauthorizedAccessException)'
+        (Read-DetailEvents -Log 'Fabrikam-Broken/Admin' -Since $since -Max 5).State | Should -Be 'not read (InvalidDataException)'
+        Initialize-DetailEvents -Names $names -Max 5
+        $step = New-FlowStep -Id '9.6' -Name 'Start the VM' -Action { throw 'the VM did not start' }
+        $null = Invoke-FlowSteps -Title 'Probe' -Steps @($step) -Ctx @{ Exit = $null }
+        Should -Invoke Get-WinEvent -Times 0 -Exactly -ParameterFilter { $FilterHashtable -and $PesterBoundParameters['ErrorAction'] -eq 'Stop' }
+        $gap = 'the events of the step did not all come in: Fabrikam-Closed/Admin: not read (UnauthorizedAccessException); ' +
+            'Fabrikam-Broken/Admin: not read (InvalidDataException)'
+        @(Get-HVDetailKind -Path $path -Kind 'FACT' | Where-Object { $_ -like 'the events of the step*' }) | Should -Be @($gap)
+        @(Get-HVDetailKind -Path $path -Kind 'ERROR' | Where-Object { $_ -match 'Get-WinEvent|No events were found' }).Count | Should -Be 0
+        Close-DetailLog
     }
 }

@@ -76,15 +76,18 @@ function Test-DetailLogWritten {
 # Critical, 2 Error, 3 Warning; none named: every level). One more than $Max is asked for, so that a
 # log with more is told from one with exactly $Max. Returns @{ Records; State }: State is "1 event",
 # "<n> events", "none in the span", "the newest <n>: more were logged" or "not read (<type of the error>)".
+# Windows is asked quietly: its "no events were found" is an answer, not an error, and is written
+# nowhere (asked with Stop it would put a TerminatingError line into the run's log); any other error
+# is "not read", which the FACT lines of the events say.
 function Read-DetailEvents {
     param([string]$Log, [DateTime]$Since, [int]$Max, [int[]]$Level = @())
     $filter = @{ LogName = $Log; StartTime = $Since }
     if (@($Level).Count -gt 0) { $filter.Level = $Level }
-    try { $got = @(Get-WinEvent -FilterHashtable $filter -MaxEvents ($Max + 1) -ErrorAction Stop) }
-    catch {
-        if ("$($_.FullyQualifiedErrorId)" -like 'NoMatchingEventsFound*') { return @{ Records = @(); State = 'none in the span' } }
-        return @{ Records = @(); State = "not read ($($_.Exception.GetType().Name))" }
-    }
+    $bad = @()
+    try { $got = @(Get-WinEvent -FilterHashtable $filter -MaxEvents ($Max + 1) -ErrorAction SilentlyContinue -ErrorVariable bad) }
+    catch { $got = @(); $bad = @($_) }
+    $real = @($bad | Where-Object { "$($_.FullyQualifiedErrorId)" -notlike 'NoMatchingEventsFound*' }) | Select-Object -First 1
+    if ($real) { return @{ Records = @(); State = "not read ($($real.Exception.GetType().Name))" } }
     if ($got.Count -eq 0) { return @{ Records = @(); State = 'none in the span' } }
     if ($got.Count -eq 1) { return @{ Records = $got; State = '1 event' } }
     if ($got.Count -le $Max) { return @{ Records = $got; State = "$($got.Count) events" } }
