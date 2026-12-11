@@ -146,7 +146,7 @@ Describe 'Get-TimeStamp: the same text on a server of any language' {
         @{ Culture = 'fa-IR' }, @{ Culture = 'ja-JP' }
     ) {
         $text = Invoke-HVInCulture -Culture $Culture -Script { Get-TimeStamp }
-        $text | Should -Match '^\d{4}-\d\d-\d\d \d\d:\d\d$'
+        $text | Should -Match '^\d{4}-\d\d-\d\d \d\d:\d\d UTC[+-]\d\d:\d\d$'
         $text.Substring(0, 4) | Should -Be (Get-HVThisYear)
         $text.Substring(13, 1) | Should -Be ':'
     }
@@ -169,7 +169,7 @@ Describe 'Get-TimeStamp: the same text on a server of any language' {
         Install-HVMocks
         Invoke-HVInCulture -Culture 'th-TH' -Script { Save-PhaseResult -Phase 3 -Code 0 }
         $note = Get-Content -LiteralPath (Get-PhaseStatePath) -Raw | ConvertFrom-Json
-        $note.'3'.at | Should -Match '^\d{4}-\d\d-\d\d \d\d:\d\d$'
+        $note.'3'.at | Should -Match '^\d{4}-\d\d-\d\d \d\d:\d\d UTC[+-]\d\d:\d\d$'
         $note.'3'.at.Substring(0, 4) | Should -Be (Get-HVThisYear)
         $head = Invoke-HVInCulture -Culture 'th-TH' -Script { New-AnswersHead }
         $head._saved | Should -Match '^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$'
@@ -177,6 +177,6 @@ Describe 'Get-TimeStamp: the same text on a server of any language' {
         $hostSide = [pscustomobject]@{ Name = 'H'; Versions = @(); Switches = @(); Rows = @() }
         $found = [pscustomobject]@{ Cluster = $null; Nodes = @(); Volumes = @(); Rows = @() }
         $scan = Invoke-HVInCulture -Culture 'fi-FI' -Script { New-ScanRecord -HostSide $hostSide -Scan $found -Path $null }
-        $scan.meta.scannedAt | Should -Match '^\d{4}-\d\d-\d\d \d\d:\d\d$'
+        $scan.meta.scannedAt | Should -Match '^\d{4}-\d\d-\d\d \d\d:\d\d UTC[+-]\d\d:\d\d$'
     }
 }

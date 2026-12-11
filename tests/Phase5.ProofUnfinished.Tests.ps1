@@ -219,6 +219,6 @@ Describe 'the proof per node: a move through a node that never carried the test 
     It 'the page names the node of the proof and when' {
         $null = Invoke-HVProof -Answers @('1', '2', '1', 'y', 'y', 'y', 'y', 'y')
         $null = Invoke-HVProof -Answers @('4')
-        (Get-HVLineMatch '^INFO The path is proven with AZL-N2 \(AZL-OLD\) on \d{4}-\d\d-\d\d \d\d:\d\d;').Count | Should -Be 1
+        (Get-HVLineMatch '^INFO The path is proven with AZL-N2 \(AZL-OLD\) on \d{4}-\d\d-\d\d \d\d:\d\d UTC[+-]\d\d:\d\d;').Count | Should -Be 1
     }
 }

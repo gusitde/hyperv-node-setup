@@ -120,11 +120,16 @@ function Close-DetailLog {
 
 # The text of the END entry: the exit code and the total time, and the file that the Windows events of the
 # run follow in (they are read after it, so a log whose last entry is END was closed while they were read).
+# A run stopped from outside also says that the lines 'TerminatingError(): "The pipeline has been stopped."'
+# of its console log belong to that stop: PowerShell writes one for each command the stop ran through.
 function Get-DetailEndText {
     param([int]$ExitCode, [bool]$Ended)
     $total = 'total time ' + (Format-DetailSince $script:DetailLog.Watch.Elapsed)
     $follow = "the Windows events of the run follow in $(Get-DetailEventsPath)"
-    if (-not $Ended) { return "the run was stopped from outside (Ctrl+C or a closed window): no exit code, $total; $follow" }
+    if (-not $Ended) {
+        return ("the run was stopped from outside (Ctrl+C or a closed window): no exit code, $total; the lines 'TerminatingError(): " +
+            "`"The pipeline has been stopped.`"' in the log of the console belong to this stop and are not errors; $follow")
+    }
     return "exit code $(Format-DetailCode $ExitCode), $total; $follow"
 }
 

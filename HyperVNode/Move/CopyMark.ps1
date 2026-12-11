@@ -108,33 +108,84 @@ function Close-MoveCopyMark {
     $null = Save-MoveRecord -Record $Record
 }
 
-# The line before a move by copy: what a closed window leaves, and that the next start repairs it.
+# The line before a move by copy: what a closed window leaves, and that the next start repairs it. The
+# computers are named; a VM that is off stays off, and no start is offered for it.
 function Get-MoveCopyBreakText {
     param($Plan)
     $from = Get-MoveSideText -Plan $Plan -Side 'from'
-    return ("If this window closes during the copy, $($Plan.Row.name) stays on $from, whole and shut down. The next start of the wizard " +
-        "names the broken copy and offers to start it there again and to remove the files copied until then (they lie in $($Plan.Folder)).")
+    $to = Get-MoveSideText -Plan $Plan -Side 'to'
+    $name = "$($Plan.Row.name)"
+    $files = "to remove the files copied until then (they lie in $($Plan.Folder) on $to)"
+    if ("$($Plan.Vm.State)" -ne 'Running') {
+        return ("If this window closes during the copy, $name stays on $from, whole and off, as it is now. The next start of the wizard names " +
+            "the broken copy and offers $files.")
+    }
+    return ("If this window closes during the copy, $name stays on $from, whole and off. The next start of the wizard names the broken copy " +
+        "and offers to start $name on $from again and $files.")
 }
 
-# Where the VM of a broken copy is, by how far the copy got.
+# Where the VM of a broken copy is, by how far the copy got: {0} the source, {1} its state before, {2}
+# the destination, {3} how it was stopped (shut down, turned off), {4} how it went off (Get-MoveCopyOffText).
 $script:MoveCopyBrokenAt = @{
-    stopping  = 'is on {0}, whole: it was being shut down for its copy (it was {1} before), and nothing was copied yet'
-    copying   = 'is on {0}, whole and off: it was shut down for its copy (it was {1} before)'
-    importing = ('is on {0}, off (it was {1} before), and it may be registered on {2} as well, or held there as a planned VM (the copy, ' +
+    stopping  = 'is on {0}, whole: it was being {3} for its copy (it was {1} before), and nothing was copied yet'
+    copying   = 'is on {0}, whole and off: {4}'
+    importing = ('is on {0}, off ({4}), and it may be registered on {2} as well, or held there as a planned VM (the copy, ' +
         'read and not imported): Hyper-V was taking in the copy there')
     imported  = 'is registered on {2}, and it may still be registered on {0} too (it was {1} before)' }
 
+# How the VM of a broken copy went off: shut down or turned off for its copy when it ran, else it was
+# off before the copy.
+function Get-MoveCopyOffText {
+    param([string]$State, [string]$Off)
+    if ($State -eq 'Running') { return "it was $Off for its copy (it was Running before)" }
+    return "it was $State before the copy"
+}
+
+# What the record shows of the cluster role of a VM of flow I whose copy was broken off: step I.2
+# removed it (its entry says 'role removed'), as a sentence that starts with a blank, or ''. Read from
+# the record in memory only, and never throws: it is said in the finally of a copy that was broken off.
+function Get-MoveCopyBrokenRole {
+    param($Plan, $Mark)
+    try {
+        $entry = @(@($Plan.Record.Moves) | Where-Object { $_ -and "$($_.id)" -eq "$($Mark.id)" -and "$($_.way)" -eq 'to this server' }) |
+            Select-Object -Last 1
+        if (-not $entry -or "$($entry.result)" -ne 'role removed') { return '' }
+        $named = ''
+        if ("$($entry.group.name)") { $named = " '$($entry.group.name)'" }
+        return " Its cluster role$named was removed at step I.2 (the record says so)."
+    }
+    catch { return '' }
+}
+
+# What the next start offers for a broken copy, as the end of a sentence: its role back first (when
+# step I.2 removed it), the start (when it ran), the removal of the files (once the copy began).
+function Get-MoveCopyBrokenOffer {
+    param([string]$Name, [string]$From, [bool]$Role, [bool]$Ran, [bool]$Files)
+    $offers = @()
+    if ($Role) { $offers += 'to put its cluster role back (step R.1)' }
+    if ($Ran -and $Role) { $offers += "then to start $Name again on $From" }
+    elseif ($Ran) { $offers += "to start $Name again on $From" }
+    if ($Files) { $offers += 'to remove these files' }
+    if ($offers.Count -eq 0) { return '.' }
+    if ($offers.Count -eq 1) { return " and offers $($offers[0])." }
+    return " and offers $(@($offers[0..($offers.Count - 2)]) -join ', '), and $($offers[-1])."
+}
+
 # The two lines of a copy that was broken off (the finally of Invoke-VMCopyMove), and nothing else:
-# where the VM is and in what state, where the files of the copy lie, and that the next start offers
-# the repairs.
+# where the VM is and in what state, where the files of the copy lie (none before the copy began),
+# what the record shows of its cluster role, and what the next start offers. $Off: how it was stopped.
 function Write-MoveCopyBroken {
-    param($Plan, $Mark, [string]$Stage)
+    param($Plan, $Mark, [string]$Stage, [string]$Off = 'shut down')
     $from = Get-MoveSideText -Plan $Plan -Side 'from'
     $to = Get-MoveSideText -Plan $Plan -Side 'to'
+    $name = "$($Plan.Row.name)"
     $state = "$($Mark.state)"
     if (-not $state) { $state = 'in a state that was not read' }
-    Write-Line 'WARN' ("The copy was broken off. $($Plan.Row.name) " + ($script:MoveCopyBrokenAt[$Stage] -f $from, $state, $to) + '.')
-    $repairs = 'to remove these files'
-    if ($state -eq 'Running') { $repairs = "to start $($Plan.Row.name) again on $from, and to remove these files" }
-    Write-Line 'WARN' "The files of the broken copy lie in $($Plan.Folder) on $to. The next start of the wizard names this copy and offers $repairs."
+    $how = Get-MoveCopyOffText -State $state -Off $Off
+    Write-Line 'WARN' ("The copy was broken off. $name " + ($script:MoveCopyBrokenAt[$Stage] -f $from, $state, $to, $Off, $how) + '.')
+    $role = Get-MoveCopyBrokenRole -Plan $Plan -Mark $Mark
+    $where = "The files of the broken copy lie in $($Plan.Folder) on $to."
+    if ($Stage -eq 'stopping') { $where = "Nothing was copied to $to yet." }
+    $offer = Get-MoveCopyBrokenOffer -Name $name -From $from -Role ([bool]$role) -Ran ($state -eq 'Running') -Files ($Stage -ne 'stopping')
+    Write-Line 'WARN' "$where$role The next start of the wizard names this copy$offer"
 }

@@ -148,7 +148,8 @@ Describe 'A planned VM that a move by copy leaves at the destination' {
         @(Get-HVConsoleMatch 'First discards the planned VM of its id that Hyper-V holds on AZL-N1').Count | Should -Be 1
         $global:HVOrder | Should -Be @('discard', 'files')
         Should -Invoke Invoke-CimMethod -Times 1 -Exactly -ParameterFilter $script:DestroyFilter
-        @(Get-HVLineMatch '^OK checked: no planned VM of APP-COPY03 is left on AZL-N1\.$').Count | Should -Be 1
+        $wmi = ' If the move then fails with a delete, start the wizard again\.'
+        @(Get-HVLineMatch "^OK checked: no planned VM of APP-COPY03 is left on AZL-N1\.$wmi`$").Count | Should -Be 1 -Because 'it was discarded through WMI'
 
         $global:HVOrder = @(); $global:HVDestroyCode = 32775; $global:HVPlannedOn[$script:Node] = @(New-HVPlanned)
         Set-HVAnswers @('yes')

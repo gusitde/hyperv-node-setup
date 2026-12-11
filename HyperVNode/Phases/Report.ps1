@@ -78,12 +78,14 @@ function Get-ReportSteps {
     return $steps
 }
 
-# The age of a scan in whole days, from the time it names (2026-12-08 09:41); -1 when that cannot be read.
+# The age of a scan in whole days, from the time it names (2026-12-08 09:41, with or without its zone,
+# UTC+01:00); -1 when that cannot be read.
 function Get-ScanAgeDays {
     param([string]$ScannedAt)
     $at = [datetime]::MinValue
     $plain = [System.Globalization.CultureInfo]::InvariantCulture
-    $read = [datetime]::TryParseExact("$ScannedAt", 'yyyy-MM-dd HH:mm', $plain, [System.Globalization.DateTimeStyles]::None, [ref]$at)
+    $local = "$ScannedAt" -replace ' UTC[+-][0-9]{2}:[0-9]{2}\z', ''
+    $read = [datetime]::TryParseExact($local, 'yyyy-MM-dd HH:mm', $plain, [System.Globalization.DateTimeStyles]::None, [ref]$at)
     if (-not $read) { return -1 }
     return [int][math]::Floor(((Get-Date) - $at).TotalDays)
 }

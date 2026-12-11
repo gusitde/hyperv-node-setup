@@ -35,7 +35,21 @@ function Write-FlowSummaryRow {
     Write-DetailLog -Kind 'LINE' -Text $text.Trim()
 }
 
+# What "not done" holds, in words, or '' when nothing is open: a check that found what stops the work
+# (STOP with Found), a step stopped by an answer (STOP), left out (SKIP), not reached (LEFT).
+function Get-FlowOpenText {
+    param([object[]]$Rows)
+    $found = @($Rows | Where-Object { $_.Result -eq 'STOP' -and $_.PSObject.Properties['Found'] -and $_.Found }).Count
+    $parts = @()
+    $counts = [ordered]@{ 'stopped by its check' = $found; 'stopped by an answer' = (@($Rows | Where-Object { $_.Result -eq 'STOP' }).Count - $found)
+        'left out' = @($Rows | Where-Object { $_.Result -eq 'SKIP' }).Count; 'not reached' = @($Rows | Where-Object { $_.Result -eq 'LEFT' }).Count }
+    foreach ($key in $counts.Keys) { if ($counts[$key] -gt 0) { $parts += "$($counts[$key]) $key" } }
+    if ($parts.Count -eq 0) { return '' }
+    return " ($($parts -join ', '))"
+}
+
 # The table, the totals and where the log is. DONE: the server was already so. LEFT: not reached.
+# The totals say what "not done" holds (Get-FlowOpenText): a step left out has not failed.
 # The title may hold a name from outside (a VM's name in phase 5): it is shown cleaned.
 function Write-FlowSummary {
     param([string]$Title, [object[]]$Rows)
@@ -49,6 +63,6 @@ function Write-FlowSummary {
     Write-Host ('  ' + ('-' * 72)) -ForegroundColor DarkCyan
     $done = (& $count 'OK') + (& $count 'DONE')
     $open = (& $count 'SKIP') + (& $count 'STOP') + (& $count 'LEFT')
-    Write-Host "  totals: $done done, $(& $count 'FAIL') failed, $open not done"
+    Write-Host "  totals: $done done, $(& $count 'FAIL') failed, $open not done$(Get-FlowOpenText -Rows @($Rows))"
     if ($script:LogFile) { Write-Host "  log   : $script:LogFile" -ForegroundColor DarkGray }
 }

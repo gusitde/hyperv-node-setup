@@ -162,7 +162,7 @@ Describe 'A move by copy that is broken off' {
             'page of phase 5 puts the role back \(step R\.1\); no VM of its id is on this server; no file of the copy is left in D:\\Hyper-V\\APP-IN01\.$'
         @(Get-HVLineMatch $line).Count | Should -Be 1
         $first = "^INFO APP-IN01 is started again on AZL-N1 only once its cluster role is back: choose 'Finish what was left: put APP-IN01 back " +
-            "under the cluster's care' \(step R\.1\); the next start of phase 5 then offers its start\.$"
+            "under the cluster's care' \(step R\.1\); its start is offered right after it\.$"
         @(Get-HVLineMatch $first).Count | Should -Be 1
         $global:HVPrompts.Count | Should -Be 0
         @(Get-MoveCopyOpen -Record (Read-MoveRecord)).Count | Should -Be 1
@@ -216,5 +216,54 @@ Describe 'A move by copy that is broken off' {
         $names[-1] | Should -Be 'APP-NEW'
         @($names | Where-Object { $_ -in 'APP-K2', 'APP-K3', 'APP-K4', 'APP-K5', 'APP-K6' }).Count | Should -Be 0
         @(Get-MoveCopyOpen -Record (Read-MoveRecord) | ForEach-Object { "$($_.vm)" }) | Should -Be @('APP-K1', 'APP-K200', 'APP-NEW')
+    }
+
+    # S-BROKEN-5 Once step R.1 gave the role back, the start of a broken copy's VM is offered in the same pass, and a page that only
+    #           repaired says so on the first page.
+    #   Given   an open mark of a copy from AZL-N1 to this server of a VM that ran, now off on AZL-N1 with its cluster role back, no
+    #           file of the copy left; a step R.1 that ends OK for its entry; a page of phase 5 that repaired one broken copy and
+    #           then "Back to the first page",
+    #   When    the start after the role is offered and y is answered; step R.1 runs as "Finish what was left"; phase 5 ends; the
+    #           first page reads the note,
+    #   Then    the cluster starts the VM, it is read back, the mark is closed and counted as repaired; R.1 offers that start for
+    #           the id of its entry; the note of the phase holds 1 repaired copy, and the first page reads "repaired: 1 broken
+    #           copy" for exit code 2, not "stopped by you",
+    #   So that a VM of flow I is running again after one pass of the page, and the first page says what was done,
+    #   As measured by the cluster command, the OK line, the record file, the call of the start, the note and the text.
+    It 'S-BROKEN-5: the start comes right after R.1, and a page that repaired says so on the first page' {
+        $id = '4d3c2b1a-0f9e-4d8c-7b6a-5f4e3d2c1b0a'
+        $mark = [ordered]@{ at = '2026-12-10 12:00'; vm = 'APP-IN05'; id = $id; way = 'to this server'; node = 'azl-n1.corp.example'
+            nodeLabel = 'AZL-N1'; folder = 'D:\Hyper-V\APP-IN05'; files = @(); state = 'Running'; startAction = 'StartIfRunning'; ended = ''; result = '' }
+        $record = Read-MoveRecord; $record.Copies = @($mark); Write-MoveRecordFile -Record $record
+        $global:HVInVm = [pscustomobject]@{ Name = 'APP-IN05'; State = 'Off'; IsClustered = $true }
+        Mock Get-MoveVM { if ($Fqdn) { $global:HVInVm } else { $null } }
+        Mock Get-ClusterVMGroup { @{ Name = 'APP-IN05'; State = 'Offline' } }
+        Mock Start-ClusterGroup { $global:HVInVm = [pscustomobject]@{ Name = 'APP-IN05'; State = 'Running'; IsClustered = $true } }
+        $run = @{ Nodes = @(@{ Name = 'AZL-N1'; Fqdn = 'azl-n1.corp.example' }); Others = @(); ClusterAddress = 'azl-clu.corp.example'
+            Record = Read-MoveRecord; Repaired = 0 }
+        Set-HVAnswers @('y')
+        Request-MoveBrokenStartAfterRole -Run $run -Id $id
+        Should -Invoke Start-ClusterGroup -ParameterFilter { $Cluster -eq 'azl-clu.corp.example' -and $Name -eq 'APP-IN05' } -Times 1 -Exactly
+        @(Get-HVLineMatch '^OK checked: APP-IN05 runs again on AZL-N1\.$').Count | Should -Be 1
+        @(Get-MoveCopyOpen -Record (Read-MoveRecord)).Count | Should -Be 0
+        $run.Repaired | Should -Be 1
+
+        Mock Invoke-FlowSteps { @{ Exit = 0; Rows = @([pscustomobject]@{ Id = 'R.1'; Result = 'OK'; Detail = '' }) } }
+        Mock Request-MoveBrokenStartAfterRole { }
+        Mock Save-MoveRecord { $true }
+        $entry = @{ id = $id; vm = 'APP-IN05'; way = 'to this server'; result = 'role removed'; group = @{ name = 'APP-IN05' } }
+        Invoke-MoveFinish -Run $run -Entry $entry | Should -Be 0
+        Should -Invoke Request-MoveBrokenStartAfterRole -Times 1 -Exactly -ParameterFilter { $Id -eq $id }
+
+        foreach ($name in 'Test-MovePhaseGates', 'Open-MoveRecord', 'Invoke-ClusterToolsFlow') { Mock $name { $null } }
+        Mock Read-MoveRunFacts { }
+        Mock Write-MovePhasePage { $Run.Repaired = 1 }
+        Mock Select-MovePhaseFlow { @{ Flow = ''; Entry = $null } }
+        Mock Set-PhaseRepaired { $global:HVRepaired = $Count }
+        $global:HVRepaired = 0
+        Invoke-PhaseMove -Cfg (New-HVCfg) | Should -Be 2
+        $global:HVRepaired | Should -Be 1
+        Get-PhaseStateText -State @{ '5' = [pscustomobject]@{ code = 2; at = '2026-12-10 12:40 UTC+01:00'; repaired = 1 } } -Phase 5 |
+            Should -BeExactly 'repaired: 1 broken copy (2026-12-10 12:40 UTC+01:00)'
     }
 }

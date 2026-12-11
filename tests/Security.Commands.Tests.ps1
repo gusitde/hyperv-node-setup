@@ -85,7 +85,7 @@ Describe 'Get-DelegationCommands: the whole file' {
         $change = [pscustomobject]@{ Account = 'AZL-N1'; Add = @('cifs/HV-NODE-01'); Flag = $true }
         $lines = @(Get-DelegationCommands -Link $link -Changes @($change))
         $lines[0] | Should -Be '# Constrained delegation for Hyper-V live migration between HV-NODE-01 and the cluster AZL-OLD, both ways.'
-        $lines[1] | Should -Match '^# Saved \d{4}-\d\d-\d\d \d\d:\d\d on HV-NODE-01 by phase 2, for the cluster AZL-OLD\.$'
+        $lines[1] | Should -Match '^# Saved \d{4}-\d\d-\d\d \d\d:\d\d UTC[+-]\d\d:\d\d on HV-NODE-01 by phase 2, for the cluster AZL-OLD\.$'
         $lines[2] | Should -Be '# The nodes that confirmed themselves in that run as nodes of AZL-OLD: none.'
         $lines[3] | Should -Match '^# These commands hold for that run only: '
         $lines[4] | Should -Match '^# Run in PowerShell with the ActiveDirectory module'

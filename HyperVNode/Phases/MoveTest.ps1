@@ -109,16 +109,16 @@ function Get-MoveTestResume {
 }
 
 # Where the test VM of an open trip is: on this server (the trip is closed: in a session that can ask
-# a trip still 'moving' becomes 'not moved: the run ended before the move'), on one usable node (the
-# proof is unfinished), or neither (FAIL). Returns @{ Code; Node }: Code 0 with Node '' for a fresh
-# proof, with the node's name for an unfinished one.
+# a trip still 'moving' becomes 'not moved: ...' with what the record shows of its copy,
+# Get-MoveCopyHereWords), on one usable node (the proof is unfinished), or neither (FAIL). Returns
+# @{ Code; Node }: Code 0 with Node '' for a fresh proof, with the node's name for an unfinished one.
 function Find-MoveTestTrip {
     param($Run, $Trip)
     $where = Find-MoveVM -Id "$($Trip.id)" -Nodes $Run.Nodes
     $on = @($where.Nodes)
     if (@($where.Unread).Count -eq 0 -and $where.Here -and $on.Count -eq 0) {
         if ("$($Trip.result)" -eq 'moving' -and (Test-CanAsk)) {
-            $Trip.result = 'not moved: the run ended before the move'
+            $Trip.result = (Get-MoveCopyHereWords -Record $Run.Record -Id "$($Trip.id)" -Way 'to the cluster' -At "$($Trip.at)").Update
             $null = Save-MoveRecord -Record $Run.Record
         }
         return @{ Code = 0; Node = '' }

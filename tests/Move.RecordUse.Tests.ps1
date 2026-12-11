@@ -22,7 +22,7 @@ Describe 'Set-MoveProof and Set-MoveRepairUnsafe' {
         Set-MoveProof -Record $r -Cluster 'AZL-OLD' -Node 'AZL-N1' -Care 'proven' -CareWhy '' -Clustered @{ ids = @(24777, '21026'); error = '' }
         $r.Proof.cluster | Should -Be 'AZL-OLD'
         $r.Proof.node | Should -Be 'AZL-N1'
-        $r.Proof.at | Should -Match '\A\d{4}-\d\d-\d\d \d\d:\d\d\z'
+        $r.Proof.at | Should -Match '\A\d{4}-\d\d-\d\d \d\d:\d\d UTC[+-]\d\d:\d\d\z'
         $r.Proof.care | Should -Be 'proven'
         @($r.Proof.clustered.ids) | Should -Be @(24777, 21026)
     }
@@ -47,7 +47,7 @@ Describe 'Set-MoveProof and Set-MoveRepairUnsafe' {
         Set-MoveRepairUnsafe -Record $r -Cluster 'AZL-OLD' -Node 'AZL-N2'
         $r.Repair.cluster | Should -Be 'AZL-OLD'
         $r.Repair.node | Should -Be 'AZL-N2'
-        $r.Repair.at | Should -Match '\A\d{4}-\d\d-\d\d \d\d:\d\d\z'
+        $r.Repair.at | Should -Match '\A\d{4}-\d\d-\d\d \d\d:\d\d UTC[+-]\d\d:\d\d\z'
     }
 }
 
@@ -165,7 +165,7 @@ Describe 'New-MoveEntry and New-MoveEntryCard: an entry made from a plan before 
         $e.result | Should -Be ''
         $e.live | Should -Be '2026-12-08 10:00'
         $e.group | Should -BeNullOrEmpty
-        $e.at | Should -Match '\A\d{4}-\d\d-\d\d \d\d:\d\d\z'
+        $e.at | Should -Match '\A\d{4}-\d\d-\d\d \d\d:\d\d UTC[+-]\d\d:\d\d\z'
     }
     It 'a VM that is off has no live time even when the run said yes' {
         $script:Plan.Row.running = $false

@@ -173,7 +173,7 @@ Describe 'The record of what was written (HyperV-Node.delegation-record.json)' {
         $record[0].flagSet | Should -BeTrue
         $record[0].by | Should -Be 'CORP\hvadmin'
         $record[0].server | Should -Be 'dc01.corp.example'
-        $record[0].at | Should -Match '^\d{4}-\d\d-\d\d \d\d:\d\d$'
+        $record[0].at | Should -Match '^\d{4}-\d\d-\d\d \d\d:\d\d UTC[+-]\d\d:\d\d$'
     }
     It 'an account that was skipped has no entry, and a later run adds to the file' {
         Set-HVAnswers @('y', 'y', 'n', 'y', 'y', 'y')

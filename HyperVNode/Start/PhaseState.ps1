@@ -22,6 +22,16 @@ function Set-PhaseNoCare {
     $script:PhaseNoCare = $Count
 }
 
+# What phase 5 notes when its page repaired broken copies and then "Back to the first page" was
+# chosen (Set-PhaseRepaired): their number. The first page then says "repaired: <n> broken copy" for
+# its exit code 2, not "stopped by you". 0 = no note.
+$script:PhaseRepaired = 0
+
+function Set-PhaseRepaired {
+    param([int]$Count)
+    $script:PhaseRepaired = $Count
+}
+
 function Get-PhaseStatePath {
     return (Get-OutputPath -Name 'HyperV-Node.phases.json')
 }
@@ -42,10 +52,11 @@ function Read-PhaseState {
 # Notes the result of a phase that just ran. A note that cannot be written is left out: the first
 # page then says "not run yet", and the phase itself still reads the truth.
 function Save-PhaseResult {
-    param([int]$Phase, [int]$Code, [int]$NoCare = 0)
+    param([int]$Phase, [int]$Code, [int]$NoCare = 0, [int]$Repaired = 0)
     $state = Read-PhaseState
     $one = [ordered]@{ code = $Code; at = (Get-TimeStamp) }
     if ($NoCare -gt 0) { $one['noCare'] = $NoCare }
+    if ($Repaired -gt 0) { $one['repaired'] = $Repaired }
     $state["$Phase"] = [pscustomobject]$one
     $out = [ordered]@{ _note = 'The result of the last run of each phase, as the first page of Setup-HyperVNode shows it.' }
     $out['_computer'] = "$env:COMPUTERNAME"
@@ -64,6 +75,9 @@ function Get-PhaseStateText {
     $n = 0
     if ([int]$note.code -eq 1 -and [int]::TryParse("$($note.noCare)", [ref]$n) -and $n -gt 0) {
         $word = "done; $n VM$(if ($n -ne 1) { 's' }) left without the cluster's care"
+    }
+    if ([int]$note.code -eq 2 -and [int]::TryParse("$($note.repaired)", [ref]$n) -and $n -gt 0) {
+        $word = "repaired: $n broken $(if ($n -ne 1) { 'copies' } else { 'copy' })"
     }
     return "$word ($($note.at))"
 }
@@ -143,8 +157,9 @@ function Invoke-Phase {
     $phase = @($script:Phases | Where-Object { $_.Number -eq $Number })[0]
     if (Test-PhaseNeedsMissing -Number $Number -Cfg $Cfg) { return 1 }
     $couldChange = (Test-CanAsk)
-    $script:PhaseNoCare = 0
+    $script:PhaseNoCare = 0; $script:PhaseRepaired = 0
     $code = [int]@(& $phase.Run $Cfg)[-1]
-    if (($couldChange -and (Test-CanAsk)) -or $Number -in 3, 4, 6) { Save-PhaseResult -Phase $Number -Code $code -NoCare $script:PhaseNoCare }
+    $notes = @{ NoCare = $script:PhaseNoCare; Repaired = $script:PhaseRepaired }
+    if (($couldChange -and (Test-CanAsk)) -or $Number -in 3, 4, 6) { Save-PhaseResult -Phase $Number -Code $code @notes }
     return $code
 }

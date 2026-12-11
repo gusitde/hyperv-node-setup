@@ -124,8 +124,8 @@ function New-MoveTestVerifyStep {
     param($Ctx)
     $step = @{ Id = 'T.7'; Name = 'Verify'; Why = @('the path is proven when the test VM is back as it was, and the record says so.')
         What = @(('reads where the test VM is now, its state and its MAC addresses, looks at the folder it left on the node, puts back the ' +
-            'automatic start action and start delay that step T.1 read (the cluster''s care changes them), and writes the proof into the ' +
-            'record of the moves.')) }
+            'automatic start action and start delay that step T.1 read when they differ now (the cluster role of step T.3 sets the start ' +
+            'action to Nothing, and the way back keeps what the VM had), and writes the proof into the record of the moves.')) }
     $step.Ready = { param($c) Get-MoveTestVerifyOut -Ctx $c }
     $step.Action = { param($c) Invoke-MoveTestVerify -Ctx $c }
     $step.Check = { param($c) Test-MoveTestProof -Ctx $c }

@@ -68,11 +68,12 @@ function Send-MoveCopyStop {
 
 # Shuts the VM down at its source and waits until it is off. A VM that is off stays so. A VM that
 # takes a shut-down from outside is shut down that way; one that does not is turned off, and only
-# when the move step said so and got the typed word yes (Plan.Hard). Returns @{ Vm; Ran; Beat }:
-# the VM as it is now, whether it ran, and the heartbeat it gave while it ran. Throws, with
-# nothing moved, when it is in another state or does not go off.
+# when the move step said so and got the typed word yes (Plan.Hard; $Run.Off then says 'turned off',
+# for the lines of a copy that is broken off). Returns @{ Vm; Ran; Beat }: the VM as it is now,
+# whether it ran, and the heartbeat it gave while it ran. Throws, with nothing moved, when it is in
+# another state or does not go off.
 function Stop-MoveCopyVM {
-    param($Plan, $Cfg)
+    param($Plan, $Cfg, [hashtable]$Run = @{})
     $name = "$($Plan.Row.name)"
     $vm = Get-MoveCopyVM -Plan $Plan -Side 'from'
     if (-not $vm) { throw "$name is not on $(Get-MoveSideText -Plan $Plan -Side 'from') any more. Nothing was moved." }
@@ -83,6 +84,7 @@ function Stop-MoveCopyVM {
     if (-not $soft -and -not $Plan.Hard) {
         throw "$name takes no shut-down from outside now, and this step did not ask to turn it off. Nothing was moved: choose the move again."
     }
+    if (-not $soft) { $Run.Off = 'turned off' }
     $said = Send-MoveCopyStop -Vm $vm -Name $name -Soft $soft
     if ($said -and "$((Get-MoveCopyVM -Plan $Plan -Side 'from').State)" -eq 'Running') { throw "$name could not be shut down.$said Nothing was moved." }
     if (-not (Wait-MoveCopyState -Plan $Plan -Side 'from' -State 'Off' -Cfg $Cfg)) {
@@ -209,7 +211,7 @@ function Get-MoveCopyReady {
 function Invoke-MoveCopySteps {
     param($Plan, $Cfg, [object[]]$List, $Run)
     $watch = [System.Diagnostics.Stopwatch]::StartNew()
-    $stop = Stop-MoveCopyVM -Plan $Plan -Cfg $Cfg
+    $stop = Stop-MoveCopyVM -Plan $Plan -Cfg $Cfg -Run $Run
     $Run.Stage = 'copying'
     try {
         Write-Line 'INFO' "The copy of $($Plan.Row.name) to $(Get-MoveSideText -Plan $Plan -Side 'to') starts now. Leave this window open until it has ended."
@@ -252,7 +254,7 @@ function Invoke-VMCopyMove {
     $mark = New-MoveCopyMark -Plan $Plan -List $list
     if ($Plan.Record) { Save-MoveCopyMark -Record $Plan.Record -Mark $mark }
     Write-Line 'INFO' (Get-MoveCopyBreakText -Plan $Plan)
-    $run = @{ Stage = 'stopping'; Ended = $false; Error = ''; Undo = '' }
+    $run = @{ Stage = 'stopping'; Ended = $false; Error = ''; Undo = ''; Off = 'shut down' }
     try {
         $seconds = Invoke-MoveCopySteps -Plan $Plan -Cfg $Cfg -List $list -Run $run
         $run.Ended = $true
@@ -264,5 +266,5 @@ function Invoke-VMCopyMove {
         Close-MoveCopyMark -Record $Plan.Record -Mark $mark -Result (Get-MoveCopyEndText -Run $run -Problem $_)
         throw
     }
-    finally { if (-not $run.Ended) { Write-MoveCopyBroken -Plan $Plan -Mark $mark -Stage $run.Stage } }
+    finally { if (-not $run.Ended) { Write-MoveCopyBroken -Plan $Plan -Mark $mark -Stage $run.Stage -Off $run.Off } }
 }

@@ -113,28 +113,30 @@ function Invoke-FlowStepWork {
 }
 
 # Runs one step, between its begin and its end in the detail log (STEP). Returns its row of the
-# results table: Id, Name, Result, Seconds, Detail (Invoke-FlowStepRun).
+# results table: Id, Name, Result, Seconds, Detail (Invoke-FlowStepRun). $AfterStop: an earlier step
+# of the run found what stops the work.
 function Invoke-FlowStep {
-    param($Step, [int]$Number, [int]$Total, $Ctx)
+    param($Step, [int]$Number, [int]$Total, $Ctx, [bool]$AfterStop = $false)
     Write-DetailStepBegin -Step $Step
-    $row = Invoke-FlowStepRun -Step $Step -Number $Number -Total $Total -Ctx $Ctx
+    $row = Invoke-FlowStepRun -Step $Step -Number $Number -Total $Total -Ctx $Ctx -AfterStop $AfterStop
     Write-DetailStepEnd -Step $Step -Row $row
     return $row
 }
 
 # The run of one step. Result: OK, FAIL, SKIP (declined or left out, the phase goes on) or STOP (declined,
 # the phase ends; or a check that found what stops the work: Found, and the flow goes on, its later steps
-# say why they are left out). A Ready that throws fails the step like an action that throws: the step is not asked
-# and not done. A step that failed can be tried again in place when Test-FlowStepAgain says so: as often
-# as the answer is r.
+# say why they are left out; after such a check ($AfterStop) the head of a step that is left out is shown
+# without What, Why and Command, as it does not run). A Ready that throws fails the step like an action
+# that throws: the step is not asked and not done. A step that failed can be tried again in place when
+# Test-FlowStepAgain says so: as often as the answer is r.
 function Invoke-FlowStepRun {
-    param($Step, [int]$Number, [int]$Total, $Ctx)
+    param($Step, [int]$Number, [int]$Total, $Ctx, [bool]$AfterStop = $false)
     $row = [pscustomobject]@{ Id = $Step.Id; Name = $Step.Name; Result = 'OK'; Seconds = 0; Detail = ''; Found = $false }
     $leftOut = ''
     $unready = ''
     try { if ($Step.Ready) { $leftOut = "$(& $Step.Ready $Ctx $Step)" } }
     catch { $unready = "it could not be prepared: $($_.Exception.Message)"; $unreadyError = $_ }
-    Write-StepHead -Step $Step -Number $Number -Total $Total
+    Write-StepHead -Step $Step -Number $Number -Total $Total -Short:([bool]$leftOut -and $AfterStop)
     if ($unready) { return (Set-FlowStepFailed -Step $Step -Row $row -Message $unready -ErrorRecord $unreadyError -Node (Get-FlowStepNode -Ctx $Ctx)) }
     if ($leftOut -or -not (Confirm-FlowStep -Step $Step)) { return (Close-FlowStepUndone -Step $Step -Row $row -LeftOut $leftOut) }
     $watch = [System.Diagnostics.Stopwatch]::StartNew()
@@ -167,9 +169,11 @@ function Invoke-FlowSteps {
     $todo = @($Steps | Where-Object { $_.Needed -and $false -ne $_.Applies })
     $rows = @()
     $exit = 0
+    $found = $false
     for ($i = 0; $i -lt $todo.Count; $i++) {
-        $row = Invoke-FlowStep -Step $todo[$i] -Number ($i + 1) -Total $todo.Count -Ctx $Ctx
+        $row = Invoke-FlowStep -Step $todo[$i] -Number ($i + 1) -Total $todo.Count -Ctx $Ctx -AfterStop $found
         $rows += $row
+        if ($row.Result -eq 'STOP' -and $row.Found) { $found = $true }
         $end = Get-FlowEnd -Row $row -Ctx $Ctx -Step $todo[$i]
         if ($null -ne $end) { $exit = [int]$end; break }
     }

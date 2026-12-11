@@ -68,9 +68,10 @@ function Write-StepText {
     if (@($Lines).Count -gt 0) { Write-DetailLog -Kind 'LINE' -Text ("$Label " + (@($Lines) -join "`n")) }
 }
 
-# The head of a step: its place in the run, its id and name, what it changes, the explanation.
+# The head of a step: its place in the run, its id and name, what it changes, the explanation. A step
+# that is left out after a check found what stops the work ($Short) shows no explanation: it does not run.
 function Write-StepHead {
-    param($Step, [int]$Number, [int]$Total)
+    param($Step, [int]$Number, [int]$Total, [switch]$Short)
     $text = '  STEP {0}/{1}  {2}  {3}' -f $Number, $Total, $Step.Id, $Step.Name
     if ($script:ChangeMarks.ContainsKey("$($Step.Changes)")) { $text += "  [$($script:ChangeMarks["$($Step.Changes)"])]" }
     foreach ($mark in @($Step.Marks)) { $text += "  [$mark]" }
@@ -78,6 +79,7 @@ function Write-StepHead {
     Write-Host (ConvertTo-ShownText $text) -ForegroundColor White
     Write-DetailLog -Kind 'LINE' -Text $text.Trim()
     Write-FlowStrip -Done ($Number - 1) -Total $Total
+    if ($Short) { return }
     Write-StepText -Label 'What:' -Lines $Step.What
     Write-StepText -Label 'Why: ' -Lines $Step.Why
     if (@($Step.Risk).Count -gt 0) { Write-StepText -Label 'Risk:' -Lines $Step.Risk }

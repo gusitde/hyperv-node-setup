@@ -163,7 +163,7 @@ Describe 'Phase 5 alone, on a finished host with a cluster (the stand-in world o
         $global:HVAnswers.Count | Should -Be 0
         (Get-HVConsoleMatch '^-- Phase 5 - Move VMs ').Count | Should -Be 1
         (Get-HVConsoleMatch '^     5\) Phase 5 - Move VMs +not run yet$').Count | Should -Be 1
-        (Get-HVConsoleMatch '^     5\) Phase 5 - Move VMs +stopped by you \(\d{4}-\d\d-\d\d \d\d:\d\d\)$').Count | Should -Be 1
+        (Get-HVConsoleMatch '^     5\) Phase 5 - Move VMs +stopped by you \(\d{4}-\d\d-\d\d \d\d:\d\d UTC[+-]\d\d:\d\d\)$').Count | Should -Be 1
         @(Get-HVChangeCalls).Count | Should -Be 0
         Get-HVCallCount 'REMOTE' | Should -Be 0
     }

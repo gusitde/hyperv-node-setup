@@ -12,11 +12,13 @@ function Format-Number {
     return $rounded.ToString("N$Decimals", [System.Globalization.CultureInfo]::InvariantCulture)
 }
 
-# The date and time of now as the wizard writes it into its files and file names: 2026-12-08 09:41
-# by default. It reads the same on every server: the calendar and the separators of the server's
-# language are not used (a Thai server would write the year 2569, a Finnish one 09.41).
+# The date and time of now as the wizard writes it into its files and file names. By default the local
+# time with this server's offset from UTC, so that a time that is shown says its zone: 2026-12-08 09:41
+# UTC+01:00. A form given in -Format (file names, seconds) is used as it is. It reads the same on every
+# server: the calendar and the separators of the server's language are not used (a Thai server would
+# write the year 2569, a Finnish one 09.41).
 function Get-TimeStamp {
-    param([string]$Format = 'yyyy-MM-dd HH:mm')
+    param([string]$Format = 'yyyy-MM-dd HH:mm \U\T\Czzz')
     return (Get-Date).ToString($Format, [System.Globalization.CultureInfo]::InvariantCulture)
 }
 

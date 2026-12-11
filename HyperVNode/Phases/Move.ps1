@@ -237,5 +237,7 @@ function Invoke-PhaseMove {
         Write-MoveCannotAsk
         return [int](@($run.Left | Where-Object { $_.Level -eq 'WARN' }).Count -gt 0)
     }
-    return (Invoke-MovePhaseFlow -Run $run -Pick (Select-MovePhaseFlow -Run $run))
+    $pick = Select-MovePhaseFlow -Run $run
+    if (-not $pick.Flow) { Set-PhaseRepaired -Count $run.Repaired }
+    return (Invoke-MovePhaseFlow -Run $run -Pick $pick)
 }

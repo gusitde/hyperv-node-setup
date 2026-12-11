@@ -59,14 +59,28 @@ function Get-MoveNoCareEntries {
     return $out
 }
 
-# The mark of a move by copy of an entry that ended with an error (Get-MoveCopyEndText): the latest
-# closed mark of its id and way, begun at the time of the entry or later. $null when there is none.
-function Get-MoveCopyFailed {
-    param($Record, $Entry)
-    $marks = @(@($Record.Copies) | Where-Object { $_ -and "$($_.id)" -eq "$($Entry.id)" -and "$($_.way)" -eq "$($Entry.way)" -and
-            "$($_.ended)" -and [string]::CompareOrdinal("$($_.at)", "$($Entry.at)") -ge 0 })
-    if ($marks.Count -eq 0 -or "$($marks[-1].result)" -notlike 'ended with an error*') { return $null }
-    return $marks[-1]
+# What the record shows of the copy of an entry whose VM is still at its source: @{ Copy; Why; Update }.
+# Copy is the latest mark of its id on the way given ('to the cluster', 'to this server'), begun at the
+# time of the entry or later: open (broken off), ended with an error (Get-MoveCopyEndText), or repaired
+# after it was broken off; Why ends the sentence "The record shows its copy to <node> of <at>, which".
+# Without such a mark (Copy $null) the run ended before the move.
+function Get-MoveCopyHereWords {
+    param($Record, [string]$Id, [string]$Way, [string]$At)
+    $none = @{ Copy = $null; Why = ''; Update = 'not moved: the run ended before the move' }
+    $marks = @(@($Record.Copies) | Where-Object { $_ -and "$($_.id)" -eq $Id -and "$($_.way)" -eq $Way -and
+            [string]::CompareOrdinal("$($_.at)", $At) -ge 0 })
+    if ($marks.Count -eq 0) { return $none }
+    $m = $marks[-1]
+    $broken = 'not moved: its copy was broken off'
+    if (-not "$($m.ended)") {
+        return @{ Copy = $m; Update = $broken
+            Why = 'was broken off before it ended (the window closed, or Ctrl+C); what is left of it is named on its own line.' }
+    }
+    if ("$($m.result)" -like 'ended with an error*') { return @{ Copy = $m; Why = "$($m.result)"; Update = 'not moved: its copy ended with an error' } }
+    if ("$($m.result)" -eq 'repaired after it was broken off') {
+        return @{ Copy = $m; Why = "was broken off before it ended, and repaired at $($m.ended)."; Update = $broken }
+    }
+    return $none
 }
 
 # True when the record holds the proof of the path for this cluster (its name, case ignored).

@@ -17,11 +17,12 @@
 #   InSwitches             flow I: '<node>|<switch name>' -> the switch of this server for such cards, '' = not connected
 #   InBack                 flow I: '<id>|<card key>' -> the switch here that a card left not connected goes back on (Move/CardBack.ps1)
 #   Left                   what an earlier run left half done (Get-MoveLeftRows)
+#   Repaired               the broken copies repaired in this run (Close-MoveBrokenRepaired), for the note of the phase
 function New-MoveRun {
     param($Cfg)
     return @{ Cfg = $Cfg; Link = $null; Cluster = ''; ClusterAddress = ''; Nodes = @(); Others = @(); Record = $null
         Account = @{ Why = ''; Unread = '' }; Gap = $null; Cloud = @{ State = 'no'; Yes = @(); Unread = @() }; Live = ''; LiveAt = ''; Method = ''
-        Keep = $false; CardNotes = @(); InSwitches = @{}; InBack = @{}; NoCare = @()
+        Keep = $false; CardNotes = @(); InSwitches = @{}; InBack = @{}; NoCare = @(); Repaired = 0
         Cpu = @{}; Results = @(); Ended = ''; Left = @(); HostLabel = "$env:COMPUTERNAME".ToUpperInvariant(); HostFqdn = '' }
 }
 
@@ -246,16 +247,16 @@ function Get-MoveLeftRow {
 }
 
 # An open entry of a move to the cluster whose VM is still on this server: what the record shows. A
-# copy that ended with an error is said with its mark (how far it got, what was put back, the error).
+# copy that was broken off, ended with an error (how far it got, what was put back, the error) or was
+# repaired is said with its mark (Get-MoveCopyHereWords); else the run ended before the move.
 function Set-MoveLeftHere {
     param($Run, $Row)
     $e = $Row.Entry
+    $said = Get-MoveCopyHereWords -Record $Run.Record -Id "$($e.id)" -Way "$($e.way)" -At "$($e.at)"
+    $Row.Update = $said.Update
     $Row.Why = "$($e.vm) is still on this server: the run that was to move it ended before the move."
-    $Row.Update = 'not moved: the run ended before the move'
-    $copy = Get-MoveCopyFailed -Record $Run.Record -Entry $e
-    if (-not $copy) { return }
-    $Row.Why = "$($e.vm) is still on this server. The record shows its copy to $($copy.nodeLabel) of $($copy.at), which $($copy.result)"
-    $Row.Update = 'not moved: its copy ended with an error'
+    if (-not $said.Copy) { return }
+    $Row.Why = "$($e.vm) is still on this server. The record shows its copy to $($said.Copy.nodeLabel) of $($said.Copy.at), which $($said.Why)"
 }
 
 # What earlier runs left half done (Get-MoveLeft), each looked for now on this server and on the

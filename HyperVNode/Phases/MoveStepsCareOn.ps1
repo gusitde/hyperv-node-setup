@@ -12,12 +12,34 @@ function Get-MoveOldRole {
     return $null
 }
 
-# What the wizard does not set again when a role is made anew, in one line.
+# What Failover Clustering gives a new VM role: priority Medium (2000), no preferred owner, no
+# anti-affinity class, failback prevented (0, Prevent), and at most n-1 failures in 6 hours (the
+# threshold 4294967295 stands for n-1; a cluster of n nodes may also show n-1 itself). Facts of Windows,
+# not settings: only what differs from them is named as not set again.
+$script:MoveRoleDefaults = @{ Priority = '2000'; Period = '6'; Failback = @('0', 'Prevent'); Threshold = '4294967295' }
+
+# The number of nodes of the cluster of a run: the usable ones and the others.
+function Get-MoveClusterSize {
+    param($Run)
+    return (@($Run.Nodes | Where-Object { $_ }).Count + @($Run.Others | Where-Object { $_ }).Count)
+}
+
+# What the wizard does not set again when a role is made anew, in one line: only the facts of the old
+# role that differ from what a new role gets ($script:MoveRoleDefaults; $Nodes: the nodes of the
+# cluster). '' when none differs.
 function Get-MoveNotSetLine {
-    param($Group)
-    return ("The wizard does not set again: priority $(Format-MovePriority $Group.priority), preferred owners $(Format-MoveList $Group.preferred), " +
-        "anti-affinity classes $(Format-MoveList $Group.antiAffinity), failover threshold and period $($Group.failoverThreshold) in " +
-        "$($Group.failoverPeriod) hours, failback $($Group.autoFailback). The cluster's administrator sets them in Failover Cluster Manager.")
+    param($Group, [int]$Nodes = 0)
+    $d = $script:MoveRoleDefaults
+    $items = @()
+    if ("$($Group.priority)" -and "$($Group.priority)" -ne $d.Priority) { $items += "priority $(Format-MovePriority $Group.priority)" }
+    if (@($Group.preferred | Where-Object { "$_" }).Count -gt 0) { $items += "preferred owners $(Format-MoveList $Group.preferred)" }
+    if (@($Group.antiAffinity | Where-Object { "$_" }).Count -gt 0) { $items += "anti-affinity classes $(Format-MoveList $Group.antiAffinity)" }
+    $threshold = "$($Group.failoverThreshold)"; $period = "$($Group.failoverPeriod)"
+    $usual = (-not $threshold -or @($d.Threshold, "$($Nodes - 1)") -contains $threshold) -and (-not $period -or $period -eq $d.Period)
+    if (-not $usual) { $items += "failover threshold and period $threshold in $period hours" }
+    if ("$($Group.autoFailback)" -and @($d.Failback) -notcontains "$($Group.autoFailback)") { $items += "failback $($Group.autoFailback)" }
+    if ($items.Count -eq 0) { return '' }
+    return "The wizard does not set again: $($items -join ', '). The cluster's administrator sets them in Failover Cluster Manager."
 }
 
 # Step R.1 when it comes up: the VM by its id on exactly one usable node (Ctx.Node, Ctx.Vm), without a
@@ -92,7 +114,9 @@ function Set-MoveCareOnText {
         return
     }
     $Step.What = @("puts $($Ctx.Name) under the care of the cluster $cluster again: the cluster makes a role for it$named.")
-    if ($old) { $Step.What += Get-MoveNotSetLine -Group $old }
+    $notSet = ''
+    if ($old) { $notSet = Get-MoveNotSetLine -Group $old -Nodes (Get-MoveClusterSize -Run $Ctx.Run) }
+    if ($notSet) { $Step.What += $notSet }
     if ($Ctx.Way -eq 'to this server') { $Step.Why = @("its move did not happen, and $stops") }
     $Step.Ask = "Put $($Ctx.Name) back under the cluster's care?"
 }
@@ -139,12 +163,14 @@ function Invoke-MoveCareOn {
     Set-MoveTripCare -Ctx $Ctx -Care 'failed' -Why "$left (its role is $role)"
 }
 
-# After O.3: what the wizard did not set again, and a start action that differs from the one the VM
-# had when it left the cluster.
+# After O.3: what the wizard did not set again (only what differs from a new role), and a start action
+# that differs from the one the VM had when it left the cluster.
 function Write-MoveCareNotes {
     param($Ctx, $Vm)
     $origin = Get-MoveOrigin -Record $Ctx.Run.Record -Id $Ctx.Id
-    if ($origin.group) { Write-Line 'INFO' (Get-MoveNotSetLine -Group $origin.group) }
+    $notSet = ''
+    if ($origin.group) { $notSet = Get-MoveNotSetLine -Group $origin.group -Nodes (Get-MoveClusterSize -Run $Ctx.Run) }
+    if ($notSet) { Write-Line 'INFO' $notSet }
     $now = "$($Vm.AutomaticStartAction)"
     if ("$($origin.startAction)" -and $now -ne "$($origin.startAction)") {
         Write-Line 'INFO' "Its start action is $now; it was $($origin.startAction) when it left the cluster."

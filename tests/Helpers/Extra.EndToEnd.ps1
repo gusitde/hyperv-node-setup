@@ -37,13 +37,13 @@ function global:Convert-HVE2ETimes {
 
 # What differs from machine to machine or from minute to minute is a stand-in value: the version of PowerShell that runs
 # the stand-in server (Windows PowerShell 5.1, whose third number is the build of its Windows, as the run shows it) and the
-# time of the notes of the phases.
+# time of the notes of the phases (with its zone, when it has one).
 function global:Convert-HVE2EFixed {
     param([string]$Text)
     $build = '20348'
     if ($Text -match '\(build (\d+)\)') { $build = $Matches[1] }
     $Text = $Text -replace '\(PowerShell \d+(\.\d+)*\)', "(PowerShell 5.1.$build.2849)"
-    return ($Text -replace '\d{4}-\d\d-\d\d \d\d:\d\d', '2026-12-08 09:00')
+    return ($Text -replace '\d{4}-\d\d-\d\d \d\d:\d\d( UTC[+-]\d\d:\d\d)?', '2026-12-08 09:00')
 }
 
 # The console text of the run as it is stored: one text, lines ended by LF, the same on every run.

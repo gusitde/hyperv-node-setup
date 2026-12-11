@@ -19,7 +19,7 @@ Describe 'Saving and reading the notes' {
         Save-PhaseResult -Phase 1 -Code 10
         $state = Read-PhaseState
         $state['1'].code | Should -Be 10
-        $state['1'].at | Should -Match '^\d{4}-\d\d-\d\d \d\d:\d\d$'
+        $state['1'].at | Should -Match '^\d{4}-\d\d-\d\d \d\d:\d\d UTC[+-]\d\d:\d\d$'
         Test-Path -LiteralPath $global:HVPhaseStatePath | Should -BeTrue
     }
     It 'a second phase is added, the first stays; a new run of a phase replaces its note' {
@@ -61,7 +61,7 @@ Describe 'Saving and reading the notes' {
         Save-PhaseResult -Phase 5 -Code 3
         $state = Read-PhaseState
         $state['5'].code | Should -Be 3
-        $state['5'].at | Should -Match '^\d{4}-\d\d-\d\d \d\d:\d\d$'
+        $state['5'].at | Should -Match '^\d{4}-\d\d-\d\d \d\d:\d\d UTC[+-]\d\d:\d\d$'
     }
     It 'a note that cannot be written is left out without an error' {
         $global:HVPhaseStatePath = Join-Path (Join-Path (Get-HVFolder) 'no-such-folder') 'HyperV-Node.phases.json'

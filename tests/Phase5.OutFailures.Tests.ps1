@@ -168,7 +168,8 @@ Describe 'flow O: a repair of Hyper-V''s report that changes the running VM' {
         $repair.node | Should -Be 'AZL-N1'
         Clear-HVOutRun
         $null = Invoke-HVOutRun -Answers @('1', '1', '1', 'y', 'y', 'y')
-        Get-HVOutSaid '^WARN On \d{4}-\d\d-\d\d \d\d:\d\d, repairing Hyper-V''s report for a move with AZL-N1 changed the running VM\.' | Should -Be 1
+        $said = '^WARN On \d{4}-\d\d-\d\d \d\d:\d\d UTC[+-]\d\d:\d\d, repairing Hyper-V''s report for a move with AZL-N1 changed the running VM\.'
+        Get-HVOutSaid $said | Should -Be 1
         Get-HVOutSaid '^FAIL a card of it needs another switch, or must be disconnected, on AZL-N1, and repairing Hyper-V''s report changed a running VM' |
             Should -Be 1
         Assert-HVOutChanges @{}

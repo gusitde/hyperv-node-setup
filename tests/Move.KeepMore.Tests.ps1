@@ -139,7 +139,7 @@ Describe 'The clean-up of kept files' {
         $null = Get-HVKeepOpen -Path 'C:\' -Fqdn $global:HVKeepNode
         Invoke-MoveKept -Run $run | Should -Be 0
         @(Get-HVLineMatch '^INFO The old files of APP-VM-01 are not there any more: the record of the moves says so now').Count | Should -Be 1
-        $entry.keptGone | Should -Match '\A\d{4}-\d\d-\d\d \d\d:\d\d\z'
+        $entry.keptGone | Should -Match '\A\d{4}-\d\d-\d\d \d\d:\d\d UTC[+-]\d\d:\d\d\z'
         $global:HVPrompts.Count | Should -Be 0
     }
     It 'a removal that fails leaves the entry open, says which file is still there, and can be tried again in place' {

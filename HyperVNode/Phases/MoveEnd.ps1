@@ -157,8 +157,9 @@ function New-MoveFinishCtx {
 # Step R.1 as a flow of its own: puts the VM of an entry back under the cluster's care, on the node
 # where it is found now (flow F, and after a move from the cluster that did not happen). The entry
 # gets 'role made again' (way 'to this server') or 'role made' (way 'to the cluster'); after a no, a
-# failure or a step left out it keeps its result with a note. Returns the exit code: 0 done, 1 left
-# out (the VM or its node cannot be used now), 2 no, 3 failed.
+# failure or a step left out it keeps its result with a note. Once the role is back, the start of a VM
+# whose copy was broken off is offered in the same pass (Request-MoveBrokenStartAfterRole). Returns the
+# exit code: 0 done, 1 left out (the VM or its node cannot be used now), 2 no, 3 failed.
 function Invoke-MoveFinish {
     param($Run, $Entry, [string]$Title = '')
     if (-not $Title) { $Title = "Finish what was left: $($Entry.vm)" }
@@ -177,5 +178,6 @@ function Invoke-MoveFinish {
         $Entry.note = "R.1 was not done: $what"
     }
     $null = Save-MoveRecord -Record $Run.Record
+    if ($code -eq 0) { Request-MoveBrokenStartAfterRole -Run $Run -Id "$($Entry.id)" }
     return $code
 }
