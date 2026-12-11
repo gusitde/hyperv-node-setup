@@ -32,7 +32,7 @@ function Write-DetailSettings {
         }
         $free = Read-DetailFact -Read { Get-DetailFreeSpace -Drive "$($Cfg.DriveLetter):" }
         Write-DetailLog -Kind 'FACT' -Text "free space of the data drive: $free"
-        Initialize-DetailEvents -Names @($Cfg.EventLogs) -Skip @($Cfg.EventLogsSkip) -Max ([int]$Cfg.EventMaxPerRead)
+        Initialize-DetailEvents -Names @($Cfg.EventLogs) -Skip @($Cfg.EventLogsSkip) -Max ([int]$Cfg.EventMaxPerRead) -NodeSeconds ([int]$Cfg.EventNodeSeconds)
     }
     catch { Stop-DetailLog -Why (Get-DetailWhy $_) }
 }
@@ -145,13 +145,15 @@ function Get-DetailErrorLines {
 }
 
 # A failure: the full error (ERROR), for a step also what Windows logged since the step began (EVENT,
-# Log/Events.ps1), and then one line on the console that names the detail log.
+# Log/Events.ps1) and, for a step that failed on a node ($Node: Name, Fqdn), what the node logged
+# (Log/EventsNode.ps1); then one line on the console that names the detail log.
 function Write-DetailFailure {
-    param([string]$What, $ErrorRecord, [string]$Message, [switch]$Events)
+    param([string]$What, $ErrorRecord, [string]$Message, [switch]$Events, $Node = $null)
     if (-not (Test-DetailLogOpen)) { return }
     try {
         Write-DetailLog -Kind 'ERROR' -Text ((@($What) + @(Get-DetailErrorLines -ErrorRecord $ErrorRecord -Message $Message)) -join "`n")
         if ($Events) { Write-DetailStepEvents }
+        if ($Events -and $Node -and "$($Node.Fqdn)") { Write-DetailNodeEvents -Node $Node }
     }
     catch { Stop-DetailLog -Why (Get-DetailWhy $_) }
     if (Test-DetailLogOpen) { Write-Line 'INFO' "The full error is in $(Get-DetailLogPath)" }

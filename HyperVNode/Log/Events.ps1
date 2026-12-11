@@ -12,9 +12,10 @@
 # Looks up which of the named logs can be read here, once per run, and says in one FACT line what the
 # run reads and what it leaves out.
 function Initialize-DetailEvents {
-    param([string[]]$Names, [string[]]$Skip = @(), [int]$Max)
+    param([string[]]$Names, [string[]]$Skip = @(), [int]$Max, [int]$NodeSeconds = 0)
     if (-not (Test-DetailLogOpen)) { return }
     if ($Max -le 0) { $Max = [int]$script:Defaults.EventMaxPerRead }
+    if ($NodeSeconds -le 0) { $NodeSeconds = [int]$script:Defaults.EventNodeSeconds }
     $named = @($Names | Where-Object { $_ -and $_ -ne '*' })
     $found = @()
     if ($named.Count -gt 0) {
@@ -22,7 +23,7 @@ function Initialize-DetailEvents {
     }
     $usable = @($found | ForEach-Object { "$($_.LogName)" })
     $script:DetailLog.Events = @{ All = (@($Names) -contains '*'); Logs = $usable; Skip = @($Skip | Where-Object { $_ -and $named -notcontains $_ })
-        Max = $Max; Left = @($named | Where-Object { $usable -notcontains $_ })
+        Max = $Max; NodeSeconds = $NodeSeconds; Left = @($named | Where-Object { $usable -notcontains $_ })
     }
     Write-DetailLog -Kind 'FACT' -Text (Get-DetailEventsSaid -Set $script:DetailLog.Events -Named $named.Count)
 }
@@ -45,7 +46,7 @@ function Get-DetailEventsSaid {
 function Get-DetailEventSet {
     if ($null -eq $script:DetailLog.Events) {
         $d = $script:Defaults
-        Initialize-DetailEvents -Names @($d.EventLogs) -Skip @($d.EventLogsSkip) -Max ([int]$d.EventMaxPerRead)
+        Initialize-DetailEvents -Names @($d.EventLogs) -Skip @($d.EventLogsSkip) -Max ([int]$d.EventMaxPerRead) -NodeSeconds ([int]$d.EventNodeSeconds)
     }
     return $script:DetailLog.Events
 }

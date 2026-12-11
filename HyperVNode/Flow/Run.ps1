@@ -52,17 +52,26 @@ function Close-FlowStepUndone {
     return $Row
 }
 
+# The node a step works on, for the detail log: Ctx.Node of phase 5 (Name, Fqdn) when it names one,
+# else $null.
+function Get-FlowStepNode {
+    param($Ctx)
+    if ($Ctx -isnot [System.Collections.IDictionary] -or -not $Ctx.Contains('Node') -or $null -eq $Ctx.Node) { return $null }
+    if ($Ctx.Node -is [string] -or -not "$($Ctx.Node.Fqdn)") { return $null }
+    return $Ctx.Node
+}
+
 # A step that failed: its row gets FAIL and the reason, and the FAIL line is printed. For an extra
 # (OnFail continue) the line says that the phase goes on. The detail log gets the full error and what
 # Windows logged since the step began, and the console one line that names the detail log. Returns the row.
 function Set-FlowStepFailed {
-    param($Step, $Row, [string]$Message, $ErrorRecord = $null)
+    param($Step, $Row, [string]$Message, $ErrorRecord = $null, $Node = $null)
     $Row.Result = 'FAIL'
     $Row.Detail = ("$Message" -split "`r?`n")[0]
     $said = "Step $($Step.Id) $($Step.Name) failed: $($Row.Detail)"
     if ($Step.OnFail -eq 'continue') { $said = $said.TrimEnd('.') + '. The phase goes on without it.' }
     Write-Line 'FAIL' $said
-    Write-DetailFailure -What $said -ErrorRecord $ErrorRecord -Message $Message -Events
+    Write-DetailFailure -What $said -ErrorRecord $ErrorRecord -Message $Message -Events -Node $Node
     return $Row
 }
 
@@ -99,7 +108,7 @@ function Invoke-FlowStepWork {
         if ($checked.Stops) { $Row.Result = 'STOP'; $Row.Found = $true }
         return $true
     }
-    catch { $null = Set-FlowStepFailed -Step $Step -Row $Row -Message $_.Exception.Message -ErrorRecord $_ }
+    catch { $null = Set-FlowStepFailed -Step $Step -Row $Row -Message $_.Exception.Message -ErrorRecord $_ -Node (Get-FlowStepNode -Ctx $Ctx) }
     return $false
 }
 
@@ -126,7 +135,7 @@ function Invoke-FlowStepRun {
     try { if ($Step.Ready) { $leftOut = "$(& $Step.Ready $Ctx $Step)" } }
     catch { $unready = "it could not be prepared: $($_.Exception.Message)"; $unreadyError = $_ }
     Write-StepHead -Step $Step -Number $Number -Total $Total
-    if ($unready) { return (Set-FlowStepFailed -Step $Step -Row $row -Message $unready -ErrorRecord $unreadyError) }
+    if ($unready) { return (Set-FlowStepFailed -Step $Step -Row $row -Message $unready -ErrorRecord $unreadyError -Node (Get-FlowStepNode -Ctx $Ctx)) }
     if ($leftOut -or -not (Confirm-FlowStep -Step $Step)) { return (Close-FlowStepUndone -Step $Step -Row $row -LeftOut $leftOut) }
     $watch = [System.Diagnostics.Stopwatch]::StartNew()
     $done = Invoke-FlowStepWork -Step $Step -Row $row -Ctx $Ctx

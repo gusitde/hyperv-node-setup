@@ -35,6 +35,7 @@
         'Log/DetailLog.ps1',
         'Log/Errors.ps1',
         'Log/Events.ps1',
+        'Log/EventsNode.ps1',
         'Log/Facts.ps1',
         'Log/SupportZip.ps1',
         'Move/Blockers.ps1',

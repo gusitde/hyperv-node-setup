@@ -65,6 +65,7 @@ function Read-KerberosCluster {
     try {
         $session = New-CimSession -ComputerName $Fqdn -Authentication Kerberos -OperationTimeoutSec 30 -ErrorAction Stop
         if ($null -eq $session) { throw 'no session to it was made' }
+        Add-DetailOpenWay -Fqdn $Fqdn
     }
     catch { $_.Exception.Data['HVNodeNoSession'] = $true; throw }
     try {

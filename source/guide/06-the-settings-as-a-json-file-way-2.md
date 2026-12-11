@@ -79,8 +79,9 @@ The limits of the settings. A value outside them is refused with the name of the
 | `EventLogs` | the names of the Windows event logs of this server that the detail log reads (see the chapter on the files): a list, or one text with commas; at most 40 names of at most 200 characters each. `*` stands for every enabled log that holds events of the run (Windows has written to it since the run began), less the logs of `EventLogsSkip`. Left out, it is `*`. Names next to `*` are read as well. |
 | `EventLogsSkip` | the logs that `*` leaves out: they are read only when `EventLogs` names them. Left out, it is 4 logs: Security, Microsoft-Windows-PowerShell/Operational, Windows PowerShell and PowerShellCore/Operational (they can hold what was typed at a console, and a script with a password in it) |
 | `EventMaxPerRead` | 10 to 100000 (2000 when left out): the most events that one read of one log takes |
+| `EventNodeSeconds` | 5 to 600 (30 when left out): the seconds that one read of the events of a node may take, after a step failed on that node |
 
-`EventLogs`, `EventLogsSkip` and `EventMaxPerRead` are only keys of the settings file: they are never asked and are no parameters.
+`EventLogs`, `EventLogsSkip`, `EventMaxPerRead` and `EventNodeSeconds` are only keys of the settings file: they are never asked and are no parameters.
 
 These options belong to the command line. `-DataTarget` and `-DiskNumber` are also keys of the settings file. `-MinDiskTB` is not: it is command line only.
 

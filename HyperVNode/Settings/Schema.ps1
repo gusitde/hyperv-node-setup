@@ -99,6 +99,8 @@ $script:Settings = @(
         Ask = 'The Windows event logs that * leaves out: they are read only when EventLogs names them (not asked)' }
     @{ Key = 'EventMaxPerRead'; FileOnly = $true; Type = 'int'; Min = 10; Max = 100000; Default = 2000; Required = $false
         Ask = 'The most events read from one Windows event log in one read, for the detail log (not asked)' }
+    @{ Key = 'EventNodeSeconds'; FileOnly = $true; Type = 'int'; Min = 5; Max = 600; Default = 30; Required = $false
+        Ask = 'Seconds that one read of the Windows events of a node may take, after a step failed on that node (not asked)' }
     @{ Key = 'ClusterName'; Type = 'cluster'; Default = ''; Required = $false
         Ask = 'Azure Local cluster to link this host with: its name, or the name of one of its nodes (Enter = none)'
         Why = 'The name as Failover Cluster Manager shows it. The cluster is asked for its nodes; this answer changes nothing.' }
