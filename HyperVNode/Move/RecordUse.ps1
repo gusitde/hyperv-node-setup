@@ -114,7 +114,8 @@ function New-MoveEntry {
     if (-not $row.running) { $Live = '' }
     return [ordered]@{ at = (Get-TimeStamp); vm = "$($row.name)"; id = (ConvertTo-MoveId -Id "$($row.id)"); way = $Way
         from = "$($Plan.FromLabel)"; to = "$($Plan.ToLabel)"; folder = "$($Plan.Folder)"; fromFolder = "$($row.path)"; state = "$($row.state)"
-        startAction = "$($row.startAction)"; live = $Live; group = (ConvertTo-MoveGroupFacts -Group $Group); cards = $cards; result = ''; note = ''
+        startAction = "$($row.startAction)"; startDelay = "$($row.startDelay)"; live = $Live; group = (ConvertTo-MoveGroupFacts -Group $Group)
+        cards = $cards; result = ''; note = ''
         seconds = 0; net = ''; care = ''; careWhy = ''; clustered = $null; method = (ConvertTo-MoveMethod -Value "$($Plan.Method)")
         kept = @($Plan.Kept | Where-Object { $_ } | ForEach-Object { "$_" }); keptGone = '' }
 }

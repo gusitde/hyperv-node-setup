@@ -69,7 +69,8 @@ function New-MoveTestAnswerStep {
 
 # Step T.7: the test VM is on this server once and on no usable node, in the state it had right
 # before T.6, with the MAC addresses its cards had at T.2; the folder it left on the node is named;
-# then the proof is written with what the cluster's care came to and Hyper-V's answer.
+# its start action and start delay of step T.1 are put back (Restore-MoveTestStart); then the proof
+# is written with what the cluster's care came to and Hyper-V's answer.
 function Invoke-MoveTestVerify {
     param($Ctx)
     if (-not $Ctx.Trip -or -not $Ctx.Back) { throw 'the test VM did not go to the node and back in this run: no proof is written' }
@@ -83,6 +84,7 @@ function Invoke-MoveTestVerify {
     $then = (@($Ctx.Trip.cards | Where-Object { -not ($copy -and $_.dynamic) } | ForEach-Object { "$($_.mac)" } | Sort-Object) -join ', ')
     if ($now -ne $then) { throw "the MAC addresses of the test VM are $now now; they were $then at step T.2" }
     Write-MoveLeftFolder -Fqdn "$($Ctx.Node.Fqdn)" -Path "$($Ctx.Trip.folder)" -Where "$($Ctx.Node.Name)" -Copy:$copy
+    Restore-MoveTestStart -Ctx $Ctx -Vm $vm
     $care = "$($Ctx.Trip.care)"
     if (-not $care) { $care = 'skipped' }
     $proof = @{ Cluster = $Ctx.Run.Cluster; Node = "$($Ctx.Node.Name)"; Care = $care; CareWhy = "$($Ctx.Trip.careWhy)"; Clustered = $Ctx.Trip.clustered
@@ -121,8 +123,9 @@ function Get-MoveTestVerifyOut {
 function New-MoveTestVerifyStep {
     param($Ctx)
     $step = @{ Id = 'T.7'; Name = 'Verify'; Why = @('the path is proven when the test VM is back as it was, and the record says so.')
-        What = @(('reads where the test VM is now, its state and its MAC addresses, looks at the folder it left on the node, and writes the ' +
-            'proof into the record of the moves.')) }
+        What = @(('reads where the test VM is now, its state and its MAC addresses, looks at the folder it left on the node, puts back the ' +
+            'automatic start action and start delay that step T.1 read (the cluster''s care changes them), and writes the proof into the ' +
+            'record of the moves.')) }
     $step.Ready = { param($c) Get-MoveTestVerifyOut -Ctx $c }
     $step.Action = { param($c) Invoke-MoveTestVerify -Ctx $c }
     $step.Check = { param($c) Test-MoveTestProof -Ctx $c }

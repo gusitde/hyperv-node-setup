@@ -114,14 +114,15 @@ function Get-MoveDiskFiles {
 }
 
 # Adds to a row of the VM list what a move needs beyond the report: path (the VM's folder), cards,
-# startAction, status (Hyper-V's text), statusOk (the first OperationalStatus is Ok), files (the disk
-# files with their parents) and factsWhy (a sentence for each of these that could not be read).
+# startAction, startDelay (seconds), status (Hyper-V's text), statusOk (the first OperationalStatus is
+# Ok), files (the disk files with their parents) and factsWhy (a sentence for each of these that could not be read).
 # Returns the row.
 function Add-MoveRowFacts {
     param($Row, $Vm, [object[]]$Cards, [object[]]$Files, [string[]]$Why)
     $ops = @($Vm.OperationalStatus)
     $facts = [ordered]@{ path = "$($Vm.Path)"; cards = @($Cards | Where-Object { $_ }); startAction = "$($Vm.AutomaticStartAction)"
-        status = "$($Vm.Status)"; statusOk = ("$($ops[0])" -eq 'Ok'); files = @($Files | Where-Object { $_ }); factsWhy = @($Why | Where-Object { $_ }) }
+        startDelay = "$($Vm.AutomaticStartDelay)"; status = "$($Vm.Status)"; statusOk = ("$($ops[0])" -eq 'Ok'); files = @($Files | Where-Object { $_ })
+        factsWhy = @($Why | Where-Object { $_ }) }
     foreach ($key in $facts.Keys) { $Row | Add-Member -NotePropertyName $key -NotePropertyValue $facts[$key] -Force }
     return $Row
 }

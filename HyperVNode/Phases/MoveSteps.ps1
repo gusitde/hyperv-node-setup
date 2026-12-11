@@ -17,12 +17,14 @@
 #   Touched, Started, Moved   its role removal was started, the move was started, the move command ended
 #   Back                 the test VM is back on this server by step T.6 of this run (its check read it here)
 #   CareGap              step O.3 was not offered because this server's Windows is older than the cluster's
+#   StartAsk             after I.5: ask whether the VM shall start by itself here (Write-MoveStartLine)
 function New-MoveCtx {
     param($Run, [string]$Way, $Row, $Node)
     return @{ Exit = $null; Run = $Run; Way = $Way; ListRow = $Row; Row = $Row; Id = (ConvertTo-MoveId -Id "$($Row.id)"); Name = "$($Row.name)"
         Node = $Node; Vm = $null; Role = $null; Group = $null; Plan = $null; Target = $null; Blocked = @(); Halt = ''; Answer = ''; Net = ''
         StateBefore = ''; Entry = $null; Trip = $null; Touched = $false; Started = $false; Moved = $false; Seconds = 0; Place = $null; Folder = ''
-        Rows = @(); VerifyText = ''; AnswerText = ''; BackFolder = ''; ProofSaved = $false; Back = $false; CareGap = $false }
+        Rows = @(); VerifyText = ''; AnswerText = ''; BackFolder = ''; ProofSaved = $false; Back = $false; CareGap = $false
+        StartAsk = $false }
 }
 
 # Why a step that changes something is left out now: what the check found, or what left an earlier

@@ -161,8 +161,8 @@ function Get-MovePoolWarnText {
     return "$text. The move itself has no room: $free."
 }
 
-# The WARN lines after a move: what the VM does not keep by itself. Way 'to this server': a start
-# action Nothing (the cluster started it before). Both ways: a dynamic MAC address (a VM that a
+# The WARN lines after a move: what the VM does not keep by itself (its start action: Write-MoveStartLine).
+# Both ways: a dynamic MAC address (a VM that a
 # move by copy started anew has got its new one already; a card that has no MAC address yet has
 # none to keep and gets no line). Way 'to the
 # cluster': a card that the record says was on a switch of Azure Local itself and is not connected.
@@ -173,10 +173,6 @@ function Get-MoveVerifyWarnings {
     $range = "this server's range"
     if ($Way -eq 'to the cluster') { $get += " -ComputerName $(ConvertTo-QuotedLiteral "$($Plan.To)")"; $range = "the range of $($Plan.ToLabel)" }
     $found = @()
-    if ($Way -eq 'to this server' -and "$($Row.startAction)" -eq 'Nothing') {
-        $found += ("$($Row.name) does not start by itself when this server restarts. The cluster started it before. This command sets it (the wizard " +
-            "does not run it): $get | Set-VM -AutomaticStartAction StartIfRunning")
-    }
     $started = ("$($Plan.Method)" -eq 'copy' -and $Row.running)
     foreach ($card in @($Row.cards | Where-Object { $_ -and $_.DynamicMac -and -not (Test-MoveNoMac "$($_.Mac)") })) {
         $m = ConvertTo-MoveMac "$($card.Mac)"

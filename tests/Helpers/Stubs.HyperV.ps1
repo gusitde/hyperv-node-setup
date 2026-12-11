@@ -36,7 +36,8 @@ function global:New-VM {
 }
 function global:Set-VM {
     [CmdletBinding()]
-    param([string]$Name, [bool]$AutomaticCheckpointsEnabled, [string]$CheckpointType, [string]$AutomaticStopAction)
+    param([string]$Name, [bool]$AutomaticCheckpointsEnabled, [string]$CheckpointType, [string]$AutomaticStopAction, $VM, [string]$AutomaticStartAction,
+        $AutomaticStartDelay)
 }
 function global:Set-VMProcessor {
     [CmdletBinding()]

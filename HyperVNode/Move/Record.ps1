@@ -125,7 +125,8 @@ function ConvertTo-MoveEntry {
     $care = Get-MoveEntryCare -Entry $Entry
     return [ordered]@{ at = (Get-RecordStamp $Entry.at); vm = (Get-RecordText $Entry.vm); id = $id; way = $way
         from = (Get-RecordComputer $Entry.from); to = (Get-RecordComputer $Entry.to); folder = (Get-RecordFolder $Entry.folder)
-        fromFolder = (Get-RecordFolder $Entry.fromFolder); state = $words.state; startAction = $words.startAction; live = (Get-RecordStamp $Entry.live)
+        fromFolder = (Get-RecordFolder $Entry.fromFolder); state = $words.state; startAction = $words.startAction
+        startDelay = (Get-RecordNumber $Entry.startDelay 5 ''); live = (Get-RecordStamp $Entry.live)
         group = (ConvertTo-MoveGroup -Group $Entry.group); cards = @(@($Entry.cards) | ForEach-Object { ConvertTo-MoveCard -Card $_ } | Where-Object { $_ })
         result = (Get-RecordText -Value $Entry.result -Max 300); note = (Get-RecordText -Value $Entry.note -Max 300)
         seconds = (Get-RecordNumber $Entry.seconds 7); net = $net; care = $care.care; careWhy = $care.careWhy; clustered = $care.clustered

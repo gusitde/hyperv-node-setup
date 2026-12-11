@@ -80,6 +80,7 @@
         'Phases/MoveIn.ps1',
         'Phases/MoveKept.ps1',
         'Phases/MoveOut.ps1',
+        'Phases/MoveStart.ps1',
         'Phases/MoveState.ps1',
         'Phases/MoveSteps.ps1',
         'Phases/MoveStepsCare.ps1',

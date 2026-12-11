@@ -203,13 +203,15 @@ Describe 'Phase 5 flow I: what is shown and read back after the move' {
         Clear-HVInVms
     }
 
-    It 'a start action Nothing is a WARN line with the command, and the wizard does not run it' {
+    It 'a start action Nothing of a VM with a cluster role is a WARN line and a question; Enter changes nothing and gives the command' {
         $null = Add-HVInVm -Name 'X' -Vm @{ StartAction = 'Nothing'; Ip = '10.20.30.65' }
         Invoke-HVIn -Answers @('y', 'y', 'y') | Should -Be 0
         $id = (Get-HVInVm 'X').VMId
-        $warn = 'X does not start by itself when this server restarts. The cluster started it before. This command sets it (the wizard does not run it): '
-        $warn += "Get-VM -Id '$id' | Set-VM -AutomaticStartAction StartIfRunning"
+        $warn = 'X does not start by itself when this server restarts. The cluster started it before. You are asked after this step.'
         (Get-HVInLines 'WARN' $warn).Count | Should -Be 1
+        Get-HVInAt 'Shall X start by itself when this server restarts?' | Should -BeGreaterThan 0
+        $keeps = "X keeps the automatic start action Nothing (it does not start by itself when this server restarts). To change it later: "
+        (Get-HVInLines 'INFO' ($keeps + "Get-VM -Id '$id' | Set-VM -AutomaticStartAction StartIfRunning")).Count | Should -Be 1
         Get-HVCallCount 'Set-VM' | Should -Be 0
         (Get-HVInVm 'X').AutomaticStartAction | Should -Be 'Nothing'
         @(Get-HVInEntries 'X')[0].startAction | Should -Be 'Nothing'
