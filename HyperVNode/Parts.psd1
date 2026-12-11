@@ -40,6 +40,7 @@
         'Log/SupportZip.ps1',
         'Move/Blockers.ps1',
         'Move/CardSwitch.ps1',
+        'Move/CopyCards.ps1',
         'Move/CopyFiles.ps1',
         'Move/CopyMark.ps1',
         'Move/CopyPlan.ps1',

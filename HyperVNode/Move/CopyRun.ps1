@@ -105,44 +105,9 @@ function Set-MoveCopyDisks {
     }
 }
 
-# The cards for which Hyper-V's report holds an entry 33012 ("Could not find Ethernet switch"): the
-# card key (name and MAC address) -> the report's own card object, the Source of that entry.
-function Get-MoveCopyMissingCards {
-    param($Report)
-    $out = @{}
-    foreach ($e in @($Report.Incompatibilities | Where-Object { $_ -and "$($_.MessageId)" -eq '33012' -and $null -ne $_.Source })) {
-        $out[(Get-MoveCopyCardKey -Name "$($e.Source.Name)" -Mac "$($e.Source.MacAddress)")] = $e.Source
-    }
-    return $out
-}
-
-# Connects every card of Hyper-V's report to the switch the plan gives it, and disconnects every card
-# that the plan leaves not connected. On the planned VM of Compare-VM -Path -Register a card whose
-# switch is missing there reads no switch name while the report holds an entry 33012 for it: such a
-# card is acted on through the Source of that entry, whatever its switch name reads (as the live
-# move does, Connect-MoveCards); a card without one is disconnected only when it names a switch. A
-# card is known by its name and its MAC address; a card that the check did not see stops the import.
-function Connect-MoveCopyCards {
-    param($Plan, $Report)
-    $missing = Get-MoveCopyMissingCards -Report $Report
-    $nics = @(Get-VMNetworkAdapter -VM $Report.VM -ErrorAction Stop)
-    $seen = @($nics | ForEach-Object { Get-MoveCopyCardKey -Name "$($_.Name)" -Mac "$($_.MacAddress)" })
-    $nics += @($missing.Keys | Where-Object { $seen -notcontains $_ } | ForEach-Object { $missing[$_] })
-    foreach ($nic in $nics) {
-        $key = Get-MoveCopyCardKey -Name "$($nic.Name)" -Mac "$($nic.MacAddress)"
-        $card = @($Plan.Row.cards | Where-Object { $_ -and (Get-MoveCopyCardKey -Name "$($_.Name)" -Mac "$($_.Mac)") -eq $key }) | Select-Object -First 1
-        if (-not $card) { throw "the card '$($nic.Name)' of the copied VM is not a card the check saw" }
-        $own = $nic
-        if ($missing.ContainsKey($key)) { $own = $missing[$key] }
-        $to = Get-MoveCardTarget -Plan $Plan -Card $card
-        if ("$to") { $null = Connect-VMNetworkAdapter -VMNetworkAdapter $own -SwitchName "$to" -ErrorAction Stop }
-        elseif ($missing.ContainsKey($key) -or "$($nic.SwitchName)") { $null = Disconnect-VMNetworkAdapter -VMNetworkAdapter $own -ErrorAction Stop }
-    }
-}
-
 # Registers the copied VM at the destination, in place and with its identity: Hyper-V reads the
-# copied configuration, the report is repaired (disks, cards), Hyper-V reads it again, and anything
-# it still objects to stops the import. Returns the VM. Throws with Hyper-V's own words.
+# copied configuration, the report is repaired (disks; cards: Move/CopyCards.ps1), Hyper-V reads it
+# again, and anything it still objects to stops the import. Returns the VM. Throws with Hyper-V's own words.
 function Import-MoveCopy {
     param($Plan, [object[]]$List)
     $where = @{}
