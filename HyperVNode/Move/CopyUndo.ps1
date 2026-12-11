@@ -69,37 +69,21 @@ function Invoke-MovePlannedDestroy {
     return [int](Invoke-CimMethod -InputObject $service -MethodName DestroySystem -Arguments @{ AffectedSystem = $Planned } -ErrorAction Stop).ReturnValue
 }
 
-# After a discard: Hyper-V's module is loaded again in this window (Remove-Module, then Import-Module
-# of the version that was loaded, as auto-loading loads it), so that it forgets a planned VM it held.
-# Said in the detail log. Never throws. Whether this clears what the module holds is not proven on a
-# server: the error of a later Compare-VM -Register says to start the wizard again (Get-MoveRegisterError).
-function Update-MoveHyperVModule {
-    $mod = @(Get-Module -Name 'Hyper-V') | Sort-Object Version -Descending | Select-Object -First 1
-    if (-not $mod) { Write-DetailLog -Kind 'FACT' -Text 'the Hyper-V module is not loaded in this window: nothing to load again'; return }
-    try {
-        Remove-Module -Name 'Hyper-V' -Force -ErrorAction Stop
-        Import-Module -Name 'Hyper-V' -RequiredVersion $mod.Version -Global -ErrorAction Stop
-        Write-DetailLog -Kind 'FACT' -Text "the Hyper-V module $($mod.Version) is loaded again in this window (Remove-Module, Import-Module) after a discard"
-    }
-    catch { Write-DetailLog -Kind 'FACT' -Text "the Hyper-V module $($mod.Version) could not be loaded again: $(Get-MoveErrorLine $_)" }
-}
-
 # Discards a planned VM that Get-MovePlannedVM read on one computer ('' = this server) and reads back
 # that it is gone, for at most the seconds of the setting SettleSeconds (Hyper-V may answer with a
 # job, 4096, that ends a moment later). Through Hyper-V's module first (Remove-MovePlannedHeld), and
-# through WMI (DestroySystem) only when that is not possible; then the module is loaded again
-# (Update-MoveHyperVModule). Returns '' when it is gone, else why not, in words. Never throws. An
-# object of another class than Msvm_PlannedComputerSystem is never given to Hyper-V.
+# through WMI (DestroySystem) only when that is not possible: $Way.Wmi is then $true (the module of
+# this window may still hold it: Get-MoveRegisterError). Returns '' when it is gone, else why not, in
+# words. Never throws. An object of another class than Msvm_PlannedComputerSystem is never given to Hyper-V.
 function Remove-MovePlannedVM {
-    param($Planned, [string]$Fqdn, $Cfg)
+    param($Planned, [string]$Fqdn, $Cfg, [hashtable]$Way = @{})
     $class = "$($Planned.CimSystemProperties.ClassName)"
     if ($class -ne $script:MovePlannedClass) { return "it is read as '$class', not as a planned VM, so it was not touched" }
     $id = "$($Planned.Name)"
     try {
         $code = 0
-        if (-not (Remove-MovePlannedHeld -Id $id -Fqdn $Fqdn)) { $code = Invoke-MovePlannedDestroy -Planned $Planned -Fqdn $Fqdn }
+        if (-not (Remove-MovePlannedHeld -Id $id -Fqdn $Fqdn)) { $Way.Wmi = $true; $code = Invoke-MovePlannedDestroy -Planned $Planned -Fqdn $Fqdn }
         if ($code -ne 0 -and $code -ne 4096) { return "Hyper-V answered the order to discard it with the code $code" }
-        Update-MoveHyperVModule
         $wait = @{ Read = { [bool](Get-MovePlannedVM -Id $id -Fqdn $Fqdn) }; Done = { param($v) -not $v[0] }
             Seconds = [int]$Cfg.SettleSeconds; PollSeconds = [int]$Cfg.PollSeconds }
         if (@(Wait-ForValue @wait)[0]) { return "it is still there $([int]$Cfg.SettleSeconds) seconds after Hyper-V took the order" }
@@ -155,7 +139,9 @@ function Undo-MoveCopy {
 
 # Before the shut-down of a move by copy: a planned VM of its id at the destination (a copy read there
 # before and never imported) is said, and discarded only after a yes (the default is no). On a no,
-# and when it cannot be read or discarded, nothing is moved: this throws.
+# and when it cannot be read or discarded, nothing is moved: this throws. When it was discarded through
+# WMI (the module of this window did not discard it), the OK line says to start the wizard again if the
+# move then fails with a delete.
 function Confirm-MoveCopyPlanned {
     param($Plan, $Cfg)
     $fqdn = Get-MoveCopyFqdn -Plan $Plan -Side 'to'
@@ -172,7 +158,10 @@ function Confirm-MoveCopyPlanned {
     if (-not (Read-YesNo -Question "Discard the planned VM of $name on ${to}?" -Why $why)) {
         throw "$name is not moved: the planned VM of its id on $to stays (it is discarded by hand with: $hand). Nothing was moved."
     }
-    $left = Remove-MovePlannedVM -Planned $planned -Fqdn $fqdn -Cfg $Cfg
+    $way = @{ Wmi = $false }
+    $left = Remove-MovePlannedVM -Planned $planned -Fqdn $fqdn -Cfg $Cfg -Way $way
     if ($left) { throw "The planned VM of $name on $to could not be discarded ($left). Nothing was moved. Discard it there by hand: $hand" }
-    Write-Line 'OK' "checked: the planned VM of $name on $to is discarded."
+    $then = ''
+    if ($way.Wmi) { $then = ' If the move then fails with a delete, start the wizard again.' }
+    Write-Line 'OK' "checked: the planned VM of $name on $to is discarded.$then"
 }
