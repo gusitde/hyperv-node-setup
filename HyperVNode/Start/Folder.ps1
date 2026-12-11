@@ -44,10 +44,19 @@ function Get-AclOwner {
     return [pscustomobject]@{ Sid = "$($sid.Value)"; Name = (Get-AccountNameOfSid -Sid $sid) }
 }
 
+# Whether a file or folder is there, for a read of its permissions: a path that is not there is
+# expected (a folder that a step makes later), and Get-Acl on it would only write an error into the
+# run's log. A path that Test-Path cannot judge counts as there: Get-Acl then decides, as before.
+function Test-PathThere {
+    param([string]$Path)
+    try { return [bool](Test-Path -LiteralPath $Path) } catch { return $true }
+}
+
 # The owner of a file or folder: @{ Sid; Name }. $null when it is not there, and when its
-# permissions cannot be read.
+# permissions cannot be read. A path that is not there is not read at all (Test-PathThere).
 function Get-ItemOwner {
     param([string]$Path)
+    if (-not (Test-PathThere -Path $Path)) { return $null }
     try { return (Get-AclOwner -Acl (Get-Acl -LiteralPath $Path -ErrorAction Stop)) }
     catch { return $null }
 }
@@ -58,6 +67,7 @@ function Get-ItemOwner {
 # is trusted, and when the permissions cannot be read.
 function Get-ItemTrustFindings {
     param([string]$Path, [string]$Self = (Get-SelfSid))
+    if (-not (Test-PathThere -Path $Path)) { return @() }
     try {
         $acl = Get-Acl -LiteralPath $Path -ErrorAction Stop
         $owner = Get-AclOwner -Acl $acl

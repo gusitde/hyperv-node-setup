@@ -29,10 +29,11 @@ function Set-MoveRunLink {
 }
 
 # True when the management of the cluster answers under $Address (Get-Cluster). False when it does
-# not, or when the cluster commands are not on this server.
+# not, or when the cluster commands are not on this server. Asked quietly: a cluster that does not
+# answer under its own name is expected (a node then takes the commands), not an error of the run.
 function Test-MoveClusterAnswers {
     param([string]$Address)
-    try { $null = Get-Cluster -Name $Address -ErrorAction Stop; return $true } catch { return $false }
+    try { return [bool](Get-Cluster -Name $Address -ErrorAction SilentlyContinue) } catch { return $false }
 }
 
 # The name the cluster commands of phase 5 are sent to: the cluster's full name when its management

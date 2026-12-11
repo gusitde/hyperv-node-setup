@@ -8,16 +8,18 @@ $script:MovePortProfileId = '9940cd46-8b06-43bb-b9d5-93d50381fd56'
 # The VM with this id on one computer ('' = this server), or $null when it is not registered there.
 # An error of Get-VM -Id is no answer: Hyper-V gives the category ObjectNotFound also when it cannot
 # reach that computer at all (no permission, its management service stopped), and another category
-# for an id it does not hold. So after any error the list of all VMs of that computer decides, and an
-# error of the list goes to the caller, whatever its category. A computer that cannot be asked is
-# never taken as "the VM is not there".
+# for an id it does not hold. So when Get-VM -Id gives no VM the list of all VMs of that computer
+# decides, and an error of the list goes to the caller, whatever its category. A computer that cannot
+# be asked is never taken as "the VM is not there". Get-VM -Id is asked quietly: many look-ups expect
+# no VM on that side, and its error would only put a TerminatingError line into the run's log.
 function Get-MoveVM {
     param([string]$Id, [string]$Fqdn)
     $where = @{}
     if ($Fqdn) { $where['ComputerName'] = $Fqdn }
     $guid = [guid]$Id
-    try { $found = @(Get-VM @where -Id $guid -ErrorAction Stop) }
-    catch { $found = @(Get-VM @where -ErrorAction Stop) }
+    $found = @()
+    try { $found = @(Get-VM @where -Id $guid -ErrorAction SilentlyContinue) } catch { $found = @() }
+    if ($found.Count -eq 0) { $found = @(Get-VM @where -ErrorAction Stop) }
     return (@($found | Where-Object { $_ -and "$($_.VMId)" -ieq "$guid" }) | Select-Object -First 1)
 }
 
