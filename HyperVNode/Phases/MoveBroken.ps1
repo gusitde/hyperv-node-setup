@@ -42,19 +42,37 @@ function Get-MoveBrokenFile {
     return $out
 }
 
-# What the servers show now for a mark: @{ Mark; Sides; Src (the VM at its source, or $null); Dst (a
-# VM of its id at the destination, or $null); Files; Why (what could not be read, or '') }.
+# What the servers show now for a mark: @{ Mark; Sides; Src (the VM at its source, or $null); Role
+# (for a VM at its source on a node: its cluster role, Get-MoveRoleState, else $null); Dst (a VM of
+# its id at the destination, or $null); Files; Why (what could not be read, or '') }. Flow I takes
+# the role off at I.2, before the copy at I.4: the role is read, never guessed. $Cluster is the name
+# the cluster commands go to (the run's); without it (the first page) the node of the mark answers.
 function Read-MoveBrokenNow {
-    param($Mark)
+    param($Mark, [string]$Cluster = '')
     $s = Get-MoveBrokenSides -Mark $Mark
-    $now = @{ Mark = $Mark; Sides = $s; Src = $null; Dst = $null; Files = @(); Why = '' }
+    $now = @{ Mark = $Mark; Sides = $s; Src = $null; Role = $null; Dst = $null; Files = @(); Why = '' }
     try { $now.Src = Get-MoveVM -Id "$($Mark.id)" -Fqdn $s.From }
     catch { $now.Why = "the VMs of $($s.FromText) could not be read ($(Get-MoveErrorLine $_))"; return $now }
+    if ($now.Src -and $s.From) {
+        if (-not $Cluster) { $Cluster = $s.From }
+        $now.Role = Get-MoveRoleState -Cluster $Cluster -Id "$($Mark.id)" -Vm $now.Src
+    }
     try { $now.Dst = Get-MoveVM -Id "$($Mark.id)" -Fqdn $s.To }
     catch { $now.Why = "the VMs of $($s.ToText) could not be read ($(Get-MoveErrorLine $_))"; return $now }
     $now.Files = @($Mark.files | Where-Object { $_ } | ForEach-Object { Get-MoveBrokenFile -Fqdn $s.To -Folder "$($Mark.folder)" -File "$_" })
     if (@($now.Files | Where-Object { $_.State -eq 'unread' }).Count -gt 0) { $now.Why = "the files in $($Mark.folder) on $($s.ToText) could not be looked at" }
     return $now
+}
+
+# What the line of a mark says of the cluster role of a VM at its source on a node ('' for none read).
+function Get-MoveBrokenRoleText {
+    param($Now)
+    $r = $Now.Role
+    if (-not $r) { return '' }
+    if ($r.State -eq 'role') { return ", with its cluster role '$($r.Group.Name)'" }
+    if ($r.State -eq 'unknown') { return ", and its cluster role could not be read ($("$($r.Why)".TrimEnd('.')))" }
+    return (", WITHOUT its cluster role (the move took it off before the copy): 'Finish what was left' on the page of phase 5 puts the " +
+        'role back (step R.1)')
 }
 
 # The line of a mark: the copy, and what the servers show now.
@@ -64,7 +82,7 @@ function Get-MoveBrokenLine {
     $head = "The move by copy of $($m.vm) to $($s.ToText), begun $($m.at), was broken off"
     if ($Now.Why) { return "${head}: $($Now.Why). Nothing is offered for it until it can be read." }
     $src = "it is not registered on $($s.FromText)"
-    if ($Now.Src) { $src = "it is registered on $($s.FromText), $($Now.Src.State) (it was $($m.state) before the move)" }
+    if ($Now.Src) { $src = "it is registered on $($s.FromText), $($Now.Src.State) (it was $($m.state) before the move)$(Get-MoveBrokenRoleText -Now $Now)" }
     $dst = "no VM of its id is on $($s.ToText)"
     if ($Now.Dst) { $dst = "a VM of its id is on $($s.ToText), $($Now.Dst.State)" }
     $there = @($Now.Files | Where-Object { $_.State -eq 'there' })

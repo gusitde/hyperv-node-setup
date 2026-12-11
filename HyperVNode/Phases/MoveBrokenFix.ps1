@@ -1,6 +1,8 @@
 # The two repairs of a broken copy on the page of phase 5 (Phases/MoveBroken.ps1), each asked on its
 # own: the start of the VM at its source, and the removal of the files of the copy. Nothing else is
-# changed, and a session that cannot ask only reads.
+# changed, and a session that cannot ask only reads. A VM of flow I is on its node without its
+# cluster role (I.2 took it off before the copy): its role comes back first ('Finish what was left',
+# offered on the same page), and only then its start.
 
 # True when the VM of a mark is to be started again at its source: it is registered there and not at
 # the destination (whole: the copy never took it off its source), it is off, and it ran before.
@@ -9,21 +11,55 @@ function Test-MoveBrokenStartDue {
     return (-not $Now.Why -and $Now.Src -and -not $Now.Dst -and "$($Now.Src.State)" -eq 'Off' -and "$($Now.Mark.state)" -eq 'Running')
 }
 
-# Asks to start the VM again at its source, and starts it after a yes; read back. Returns $true when
+# Why a VM on a node without its cluster role (flow I took it off at I.2, before the copy) is not
+# offered its start yet: the role comes back first, by 'Finish what was left' (step R.1) when this
+# page offers it for that VM ($Left, Get-MoveLeftRows); a role that cannot be read is said so.
+function Get-MoveBrokenRoleFirst {
+    param($Now, [object[]]$Left = @())
+    $m = $Now.Mark; $s = $Now.Sides
+    if ($Now.Role.State -eq 'unknown') {
+        return "$($m.vm) is not offered a start on $($s.FromText) while its cluster role cannot be read: choose phase 5 again once it can be read."
+    }
+    $head = "$($m.vm) is started again on $($s.FromText) only once its cluster role is back"
+    if (@($Left | Where-Object { $_ -and $_.Offer -and "$($_.Entry.id)" -eq "$($m.id)" }).Count -eq 0) {
+        return "${head}: this page does not offer step R.1 for it now; the lines above say what stands in the way."
+    }
+    return ("${head}: choose 'Finish what was left: put $($m.vm) back under the cluster's care' (step R.1); the next start of phase 5 " +
+        'then offers its start.')
+}
+
+# The command that starts the VM of a mark again: the cluster starts a VM that has its role
+# (Start-ClusterGroup, its group named), Hyper-V one without (Start-VM).
+function Get-MoveBrokenStartText {
+    param($Now, [string]$Cluster, [string]$Group)
+    if ($Group) { return "Start-ClusterGroup -Cluster $(ConvertTo-QuotedLiteral $Cluster) -Name $(ConvertTo-QuotedLiteral $Group)" }
+    $get = "Get-VM -Id $(ConvertTo-QuotedLiteral "$($Now.Mark.id)")"
+    if ($Now.Sides.From) { $get += " -ComputerName $(ConvertTo-QuotedLiteral $Now.Sides.From)" }
+    return "$get | Start-VM"
+}
+
+# Asks to start the VM again at its source, and starts it after a yes; read back. A VM on a node
+# without its cluster role gets its role back first (Get-MoveBrokenRoleFirst). Returns $true when
 # nothing is left to do about it (it was not due, or it runs now).
 function Request-MoveBrokenStart {
-    param($Now)
+    param($Now, [string]$Cluster = '', [object[]]$Left = @())
     if (-not (Test-MoveBrokenStartDue -Now $Now)) { return $true }
     $m = $Now.Mark; $s = $Now.Sides
-    $get = "Get-VM -Id $(ConvertTo-QuotedLiteral "$($m.id)")"
-    if ($s.From) { $get += " -ComputerName $(ConvertTo-QuotedLiteral $s.From)" }
-    $why = @("$($m.vm) was running before its move by copy. It is off on $($s.FromText) now, and whole: no VM of its id is on $($s.ToText).",
-        "Command: $get | Start-VM")
+    if ($Now.Role -and $Now.Role.State -ne 'role') { Write-Line 'INFO' (Get-MoveBrokenRoleFirst -Now $Now -Left $Left); return $false }
+    $group = ''
+    if ($Now.Role) { $group = "$($Now.Role.Group.Name)"; if (-not $Cluster) { $Cluster = $s.From } }
+    $care = ''
+    if ($group) { $care = ", with its cluster role '$group'" }
+    $why = @("$($m.vm) was running before its move by copy. It is off on $($s.FromText) now$care, and whole: no VM of its id is on $($s.ToText).",
+        "Command: $(Get-MoveBrokenStartText -Now $Now -Cluster $Cluster -Group $group)")
     if (-not (Read-YesNo -Question "Start $($m.vm) again on $($s.FromText)?" -Why $why)) {
         Write-Line 'INFO' "$($m.vm) stays off on $($s.FromText)."
         return $false
     }
-    try { Start-VM -VM $Now.Src -ErrorAction Stop; $state = "$((Get-MoveVM -Id "$($m.id)" -Fqdn $s.From).State)" }
+    try {
+        if ($group) { $null = Start-ClusterGroup -Cluster $Cluster -Name $group -ErrorAction Stop } else { Start-VM -VM $Now.Src -ErrorAction Stop }
+        $state = "$((Get-MoveVM -Id "$($m.id)" -Fqdn $s.From).State)"
+    }
     catch { Write-Line 'WARN' "$($m.vm) could not be started on $($s.FromText): $(Get-MoveErrorLine $_)"; return $false }
     if ($state -eq 'Running') { Write-Line 'OK' "checked: $($m.vm) runs again on $($s.FromText)."; return $true }
     Write-Line 'WARN' "$($m.vm) is $state on $($s.FromText) after the start."
@@ -100,7 +136,8 @@ function Request-MoveBrokenRemove {
         return $false
     }
     try { Remove-MoveBrokenFiles -Now $Now } catch { Write-Line 'WARN' "Not every file could be removed: $(Get-MoveErrorLine $_)" }
-    $left = @(Read-MoveBrokenNow -Mark $m).Files | Where-Object { $_.State -ne 'gone' }
+    $left = @($m.files | Where-Object { $_ } | ForEach-Object { Get-MoveBrokenFile -Fqdn $s.To -Folder "$($m.folder)" -File "$_" }) |
+        Where-Object { $_.State -ne 'gone' }
     if (@($left).Count -eq 0) { Write-Line 'OK' "checked: no file of the broken copy of $($m.vm) is left in $($m.folder)."; return $true }
     Write-Line 'WARN' "Still there, or not to be looked at: $(@($left | ForEach-Object { $_.Path }) -join '; ')"
     return $false
@@ -111,7 +148,7 @@ function Request-MoveBrokenRemove {
 # neither, gets nothing offered: its files may be its only other copy.
 function Invoke-MoveBrokenMark {
     param($Run, $Mark)
-    $now = Read-MoveBrokenNow -Mark $Mark
+    $now = Read-MoveBrokenNow -Mark $Mark -Cluster "$($Run.ClusterAddress)"
     Write-Line 'WARN' (Get-MoveBrokenLine -Now $now)
     if ($now.Why -or -not (Test-CanAsk)) { return }
     if ($now.Dst -and -not $now.Src) {
@@ -124,7 +161,7 @@ function Invoke-MoveBrokenMark {
         return
     }
     if ($now.Dst) { Write-Line 'WARN' "Nothing is offered for $($Mark.vm): it is registered on both sides. Two copies of one VM must never run."; return }
-    $started = Request-MoveBrokenStart -Now $now
+    $started = Request-MoveBrokenStart -Now $now -Cluster "$($Run.ClusterAddress)" -Left @($Run.Left)
     $removed = Request-MoveBrokenRemove -Run $Run -Now $now
     if ($started -and $removed) { Close-MoveCopyMark -Record $Run.Record -Mark $Mark -Result 'repaired after it was broken off' }
 }

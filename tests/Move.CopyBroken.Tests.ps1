@@ -131,4 +131,61 @@ Describe 'A move by copy that is broken off' {
         @(Get-HVLineMatch 'could not be read \(The node does not answer\)\. Nothing is offered for it until it can be read\.$').Count | Should -Be 1
         $global:HVPrompts.Count | Should -Be 0
     }
+    # S-BROKEN-3 A broken copy of flow I: the VM is on its node without its cluster role, and the role comes back before the start.
+    #   Given   an open mark of a copy from the node AZL-N1 to this server of a VM that ran, the VM off on AZL-N1 and not on this
+    #           server, and the cluster showing no role for it (flow I took it off at I.2, before the copy),
+    #   When    the first page and the page of phase 5 read it; then once its role is back and y is answered; then with a role
+    #           that cannot be read,
+    #   Then    the line says that it is WITHOUT its cluster role and that 'Finish what was left' (step R.1) puts it back, and no
+    #           start is asked, an INFO line names that repair (offered on the same page) first; with the role back the line names it, the start is asked,
+    #           the cluster starts the VM (Start-ClusterGroup) and it is read back, and the mark is closed; a role that cannot be
+    #           read is said so ("its cluster role could not be read"), and no start is asked,
+    #   So that a VM is never started on its node without the cluster's care, and the person meets the two repairs in the order
+    #           that works,
+    #   As measured by the lines, the questions, the cluster commands and their names, and the record file.
+    It 'S-BROKEN-3: a broken copy of flow I names the missing role, offers its repair first, and the start only once the role is back' {
+        $id = '3c2b1a09-8f7e-4d6c-5b4a-392817161514'
+        $mark = [ordered]@{ at = '2026-12-10 12:00'; vm = 'APP-IN01'; id = $id; way = 'to this server'; node = 'azl-n1.corp.example'
+            nodeLabel = 'AZL-N1'; folder = 'D:\Hyper-V\APP-IN01'; files = @(); state = 'Running'; startAction = 'StartIfRunning'; ended = ''; result = '' }
+        $record = Read-MoveRecord; $record.Copies = @($mark); Write-MoveRecordFile -Record $record
+        $global:HVInVm = [pscustomobject]@{ Name = 'APP-IN01'; State = 'Off'; IsClustered = $false }
+        Mock Get-MoveVM { if ($Fqdn) { $global:HVInVm } else { $null } }
+        Mock Get-ClusterVMGroup { $null }
+        $run = @{ Nodes = @(@{ Name = 'AZL-N1'; Fqdn = 'azl-n1.corp.example' }); Others = @(); ClusterAddress = 'azl-clu.corp.example'
+            Left = @(@{ Entry = @{ id = $id; vm = 'APP-IN01' }; Offer = $true; Lock = $true }) }
+        Write-MoveBrokenLines
+        Should -Invoke Get-ClusterVMGroup -ParameterFilter { $Cluster -eq 'azl-n1.corp.example' } -Times 1 -Exactly
+        Clear-HVRun
+        Invoke-MoveBroken -Run ($run + @{ Record = Read-MoveRecord })
+        $line = "^WARN The move by copy of APP-IN01 to this server, begun 2026-12-10 12:00, was broken off\. Read now: it is registered on AZL-N1, " +
+            "Off \(it was Running before the move\), WITHOUT its cluster role \(the move took it off before the copy\): 'Finish what was left' on the " +
+            'page of phase 5 puts the role back \(step R\.1\); no VM of its id is on this server; no file of the copy is left in D:\\Hyper-V\\APP-IN01\.$'
+        @(Get-HVLineMatch $line).Count | Should -Be 1
+        $first = "^INFO APP-IN01 is started again on AZL-N1 only once its cluster role is back: choose 'Finish what was left: put APP-IN01 back " +
+            "under the cluster's care' \(step R\.1\); the next start of phase 5 then offers its start\.$"
+        @(Get-HVLineMatch $first).Count | Should -Be 1
+        $global:HVPrompts.Count | Should -Be 0
+        @(Get-MoveCopyOpen -Record (Read-MoveRecord)).Count | Should -Be 1
+
+        Mock Get-ClusterVMGroup { @{ Name = 'APP-IN01'; State = 'Offline' } }
+        Mock Start-ClusterGroup { $global:HVInVm = [pscustomobject]@{ Name = 'APP-IN01'; State = 'Running'; IsClustered = $true } }
+        Clear-HVRun
+        Set-HVAnswers @('y')
+        Invoke-MoveBroken -Run ($run + @{ Record = Read-MoveRecord })
+        @(Get-HVLineMatch "Off \(it was Running before the move\), with its cluster role 'APP-IN01'; no VM of its id").Count | Should -Be 1
+        @(Get-HVConsoleMatch 'Start APP-IN01 again on AZL-N1\?').Count | Should -Be 1
+        Should -Invoke Start-ClusterGroup -ParameterFilter { $Cluster -eq 'azl-clu.corp.example' -and $Name -eq 'APP-IN01' } -Times 1 -Exactly
+        @(Get-HVLineMatch '^OK checked: APP-IN01 runs again on AZL-N1\.$').Count | Should -Be 1
+        @(Get-MoveCopyOpen -Record (Read-MoveRecord)).Count | Should -Be 0
+
+        $record = Read-MoveRecord; $record.Copies = @($mark); Write-MoveRecordFile -Record $record
+        $global:HVInVm = [pscustomobject]@{ Name = 'APP-IN01'; State = 'Off'; IsClustered = $true }
+        Mock Get-ClusterVMGroup { throw 'The cluster service is not running.' }
+        Clear-HVRun
+        Invoke-MoveBroken -Run ($run + @{ Record = Read-MoveRecord })
+        @(Get-HVLineMatch 'Off \(it was Running before the move\), and its cluster role could not be read \(The cluster service is not running\);').Count |
+            Should -Be 1
+        @(Get-HVLineMatch '^INFO APP-IN01 is not offered a start on AZL-N1 while its cluster role cannot be read').Count | Should -Be 1
+        $global:HVPrompts.Count | Should -Be 0
+    }
 }

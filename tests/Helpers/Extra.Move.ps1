@@ -75,6 +75,7 @@ function global:Get-ClusterResource { [CmdletBinding()] param([string]$Cluster, 
 function global:Get-ClusterParameter { [CmdletBinding()] param($InputObject, [string]$Name) }
 function global:Get-ClusterOwnerNode { [CmdletBinding()] param([string]$Cluster, $Group) }
 function global:Get-ClusterNode { [CmdletBinding()] param([string]$Cluster, $Name) }
+function global:Start-ClusterGroup { [CmdletBinding()] param([string]$Cluster, $Name) }
 
 foreach ($cmd in 'Move-VM', 'Connect-VMNetworkAdapter', 'Disconnect-VMNetworkAdapter', 'Remove-ClusterGroup', 'Add-ClusterVirtualMachineRole') {
     if ($global:HVChangingCmdlets -notcontains $cmd) { $global:HVChangingCmdlets = @($global:HVChangingCmdlets) + $cmd }
