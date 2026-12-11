@@ -62,11 +62,21 @@ Describe 'Prepare the test VM: when step M.2 is offered' {
         $global:HVWorld.BootEntry | Should -BeNullOrEmpty
         (Get-VMFirmware -VMName 'VM01').BootOrder[0].Device.Path | Should -Be $global:HVWorld.HardDisks[0].Path
     }
-    It 'a VM that is running keeps its boot order whatever the first device is' {
+    # S-BOOT-1 The table says that the boot order of a running test VM was kept, not done.
+    #   Given   the test VM runs and starts from its DVD drive first,
+    #   When    "Prepare the test VM" runs,
+    #   Then    step M.2 is not done, its line says why (the VM is running: its boot order stays), its row reads SKIP and not
+    #           DONE, nothing is asked for it and the boot order is not changed,
+    #   So that the table says what happened to the boot order,
+    #   As measured by the M.2 line, the M.2 row of the results table, no Set-VMFirmware call.
+    It 'S-BOOT-1: a running VM keeps its boot order, and M.2 reads SKIP with the reason, not DONE' {
         $global:HVWorld.BootFirst = $global:HVWorld.Dvds[0]
         $global:HVWorld.VM.State = 'Running'
         $null = Invoke-PrepareMove -Cfg $script:Cfg
-        (Get-HVConsoleMatch '^  STEP \d/\d  M\.2 ').Count | Should -Be 0
+        $why = '^INFO M\.2 Boot from the disk: not done, the VM is running: its boot order stays \(an empty DVD drive is skipped at start-up\)\.'
+        (Get-HVLineMatch $why).Count | Should -Be 1
+        (Get-HVConsoleMatch '^  M\.2 +Boot from the disk +SKIP').Count | Should -Be 1
+        (Get-HVConsoleMatch '^  M\.2 +Boot from the disk +DONE').Count | Should -Be 0
         Get-HVCallCount 'Set-VMFirmware' | Should -Be 0
     }
 }

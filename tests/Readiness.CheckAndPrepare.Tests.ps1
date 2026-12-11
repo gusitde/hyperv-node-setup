@@ -72,7 +72,7 @@ Describe 'Prepare the test VM for a move' {
         Get-HVCallCount 'Set-VMDvdDrive' | Should -Be 1
         Get-HVCallCount 'Set-VMFirmware' | Should -Be 0
         Get-HVCallCount 'Read-Answer' | Should -Be 1
-        (Get-HVLineMatch '^INFO The VM is running: its boot order stays').Count | Should -Be 1
+        (Get-HVLineMatch '^INFO M\.2 Boot from the disk: not done, the VM is running: its boot order stays').Count | Should -Be 1
     }
     It 'a running VM with an empty DVD drive has nothing to do: exit 0, no question, no change' {
         $global:HVWorld.VM.State = 'Running'

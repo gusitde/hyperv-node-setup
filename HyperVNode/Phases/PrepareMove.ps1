@@ -68,15 +68,17 @@ function Test-PrepareMoveBoot {
     return (New-StepCheck -Ok ($boot.State -eq 'disk') -Good "the first boot device is the disk $($boot.Path)" -Bad "the first boot device is $($boot.Path)")
 }
 
-# The steps: the ISO, the boot order (only for a VM that is off and does not start from its disk
-# already), and the readiness list. Each change is asked on its own; there is no dry run before.
+# The steps: the ISO, the boot order (made for a VM that is off and does not start from its disk
+# already; for a running VM the step is left out with $BootKept as its reason, so that its row says
+# SKIP, not DONE), and the readiness list. Each change is asked on its own; there is no dry run before.
 function Get-PrepareMoveSteps {
-    param($Cfg, [object[]]$Dvds, [bool]$BootDue)
+    param($Cfg, [object[]]$Dvds, [bool]$BootDue, [string]$BootKept = '')
     $isos = @($Dvds | ForEach-Object { "  $($_.Path)" })
     $one = @{ Id = 'M.1'; Name = 'ISO out of the VM'; Needed = ($isos.Count -gt 0); Changes = 'vm'; Command = 'Set-VMDvdDrive -Path $null'
         What = @("takes the ISO out of the DVD drive of $($Cfg.VMName). The drive stays, and the file stays on the data volume:") + $isos
         Why = 'a VM with an ISO attached cannot move: Hyper-V stops the move with error 0xC03A0014.' }
-    $two = @{ Id = 'M.2'; Name = 'Boot from the disk'; Needed = $BootDue; Changes = 'vm'; OnNo = 'skip'; Command = 'Set-VMFirmware -FirstBootDevice'
+    $two = @{ Id = 'M.2'; Name = 'Boot from the disk'; Needed = ($BootDue -or [bool]$BootKept); Changes = 'vm'; OnNo = 'skip'
+        Command = 'Set-VMFirmware -FirstBootDevice'; Ready = { param($c) "$($c.BootKept)" }
         What = "makes the disk of $($Cfg.VMName) its first boot device."
         Why = 'the VM then starts from its installed system at once, and does not try the empty DVD drive first.' }
     $three = @{ Id = 'M.3'; Name = 'Verify'; What = 'reads the readiness checks of the test VM and of this host (the list READY TO MOVE?).'
@@ -101,10 +103,11 @@ function Invoke-PrepareMove {
     if (-not $vm) { Write-Line 'FAIL' "There is no VM named $($Cfg.VMName): phase 1 builds it."; return 1 }
     $dvds = @(Get-VMDvdDrive -VMName $Cfg.VMName | Where-Object { $_.Path })
     $isOff = ("$($vm.State)" -eq 'Off')
-    if (-not $isOff) { Write-Line 'INFO' 'The VM is running: its boot order stays (an empty DVD drive is skipped at start-up).' }
+    $kept = ''
+    if (-not $isOff) { $kept = 'the VM is running: its boot order stays (an empty DVD drive is skipped at start-up)' }
     $bootDue = ($isOff -and (Get-PrepareMoveBoot -Cfg $Cfg).State -ne 'disk')
-    $ctx = @{ Exit = $null; Cfg = $Cfg; Dvds = $dvds; Ready = @() }
-    $steps = Get-PrepareMoveSteps -Cfg $Cfg -Dvds $dvds -BootDue $bootDue
+    $ctx = @{ Exit = $null; Cfg = $Cfg; Dvds = $dvds; Ready = @(); BootKept = $kept }
+    $steps = Get-PrepareMoveSteps -Cfg $Cfg -Dvds $dvds -BootDue $bootDue -BootKept $kept
     $run = Invoke-FlowSteps -Title 'Prepare the test VM for a move' -Steps $steps -Ctx $ctx
     if ($run.Exit -ne 0) { return $run.Exit }
     return [int](@($ctx.Ready | Where-Object { $_.Result -eq 'FAIL' }).Count -gt 0)
