@@ -17,7 +17,7 @@ it in a browser from the unzipped folder.
   <br><sub>The first page, from a stored run on the stand-in server. All names are made up.</sub>
 </p>
 
-**At a glance** (`V 2.4.0`): six phases chosen by number on one first page, every change a step of
+**At a glance** (`V 2.4.1`): six phases chosen by number on one first page, every change a step of
 its own with its command, a sizing report on one page that needs no internet, four pages to read
 before the first run, thirteen stored end-to-end runs, 65 numbered lab checks (L1 to L65) and more
 than 5,900 automated tests that need no server.
@@ -224,14 +224,14 @@ know the step is done. Its chapter 1 (prepare the loaner, scan the workloads, mo
 workloads) is what the wizard does today; chapters 2 and 3 (the new cluster, more nodes, the
 clean-up) are coming.
 
-1. Download `HyperV-Node-Setup-2.4.0.zip` from the
+1. Download `HyperV-Node-Setup-2.4.1.zip` from the
    [releases page](https://github.com/gusitde/hyperv-node-setup/releases). Each release holds
    `HyperV-Node-Setup-<version>.zip`, with its SHA-256 in the release notes. A version that has not
    yet run on a real server is marked as a pre-release there.
 2. Compare the SHA-256 before you unzip. If it is not the same, do not use the file.
 
    ```powershell
-   Get-FileHash .\HyperV-Node-Setup-2.4.0.zip -Algorithm SHA256
+   Get-FileHash .\HyperV-Node-Setup-2.4.1.zip -Algorithm SHA256
    ```
 
 3. If Windows shows **Unblock** in the properties of the zip, check it before you unzip. Unzip it and
@@ -417,6 +417,42 @@ with the release.
   byte, so the SHA-256 in the release notes can be made again from the repository at the tag.
 
 ## What is new
+
+**2.4.1: what a run at the console of 2.4.0 found, and a log for support**
+
+Release 2.4.0 was run from start to end at the console of a server with Windows Server 2025, moving
+VMs to a two-node Azure Local cluster and back with an account that is no domain administrator.
+The moves worked. This release fixes the places where the wizard said too little or something that
+was not so, and adds a log that support can read afterwards. How a VM is moved is the same as in
+2.4.0, except for the two fixes of the move by copy below.
+
+- **A log for support.** Each run writes a detail log next to its log (every line, question,
+  answer, step and error, with its time) and the Windows events of the run in a file of their own.
+  Entry **L** on the first page collects them in one zip; its first file, `CONTENTS.txt`, lists
+  what it holds. No password or key is written to any of them. A look-up that expects "not there"
+  no longer leaves an error line in the log.
+- **A move by copy of a VM whose card is on a private or internal switch** asks what becomes of
+  that card at the destination. The default leaves it not connected; such a card is never placed
+  on another switch without your answer. Before, the card went to the switch of the destination.
+- **Fixed in the move by copy:** a card that is to stay not connected is disconnected before the
+  import (before, Hyper-V refused the copy with message 33012); and a copy that Hyper-V read and
+  did not import no longer leaves a planned VM at the destination. One that an earlier run left is
+  named before the shut-down and discarded after your yes.
+- **A copy that is broken off** (Ctrl+C, a closed window, a lost link) is written down before the
+  VM is shut down. The next start names it on the first page, and phase 5 offers to start the VM
+  again where it was and to remove the files of that copy, and only those.
+- **A check that finds what stops a move reads STOP**, not FAIL; the end table says "not moved"
+  with the reason, and each reason that keeps a VM from moving says what you can do about it. A VM
+  with checkpoints is refused before you pick it.
+- **Clearer lines:** the pool warning says what a move adds now and up to what its disks can grow;
+  a move between two editions says that it is by copy; step M.2 of a running test VM reads SKIP;
+  the first page reads whether the test VM is still there; the start action of the test VM is put
+  back after a proof, and asked after a move back to this server.
+- **Run on real servers before this release:** the first page, entry 8, the page of phase 5, the
+  list of VMs that cannot move and the pool warning read as above; the switch question came as
+  above. The fixed move of a card that stays not connected, the discard of a planned VM, the
+  repairs of a broken copy and the support zip were being run on the lab server when this release
+  was published; the automated tests cover them.
 
 **2.4.0: moves without the link, and a server with Windows Server 2025**
 
