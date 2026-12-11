@@ -124,4 +124,29 @@ Describe 'A card on a private or internal switch, and a node that has only an ex
         $said = "stays unconnected there, as you chose: 'NodePriv' is a private or internal switch on AZL-N1"
         (@(Get-MoveCardLines -Plan $plan) -join ' ') | Should -Match $said
     }
+
+    # S-PLACE-1 The line of the only switch never says "without a question" when a question about its cards follows.
+    #   Given   a card on the private switch 'LabPrivate' of this server and a node whose only switch 'ExtSwitch' is external; then
+    #           a card on the external switch 'LabExt' here,
+    #   When    the place question runs for each,
+    #   Then    for 'LabPrivate' the INFO line says that 'ExtSwitch' is the only switch there and that the question below decides,
+    #           and the WARN line and the question follow it; for 'LabExt' the INFO line says that it is taken without a question,
+    #           and none follows,
+    #   So that the console never says that something is taken without a question right before it asks about it,
+    #   As measured by the INFO lines, their order against the question, and the questions asked.
+    It 'S-PLACE-1: the only switch of the node is said to be decided by the question below when one follows' {
+        Set-HVAnswers @('')
+        $null = Select-MoveSwitches -Node $script:Node -Wanted @('LabPrivate')
+        $only = "INFO The switch on AZL-N1 for 'LabPrivate': ExtSwitch (the only switch there; the question below decides what becomes of the " +
+            "cards on 'LabPrivate')"
+        @($global:HVLines)[1] | Should -BeExactly $only
+        @($global:HVLines)[2] | Should -BeLike "WARN 'LabPrivate' is a private switch on this server*"
+        @(Get-HVLineMatch 'taken without a question').Count | Should -Be 0
+        $global:HVPrompts.Count | Should -Be 1
+
+        Clear-HVRun
+        $null = Select-MoveSwitches -Node $script:Node -Wanted @('LabExt')
+        @(Get-HVLineMatch "^INFO The switch on AZL-N1 for 'LabExt': ExtSwitch \(the only one, so it is taken without a question\)$").Count | Should -Be 1
+        $global:HVPrompts.Count | Should -Be 0
+    }
 }

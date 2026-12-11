@@ -41,6 +41,14 @@ function Get-MoveSwitchKindWarn {
         'stay not connected unless you choose to connect them.')
 }
 
+# True when the cards on a switch of the type $Kind at the source, put on a switch of the type $ToKind
+# at the destination, are asked about (Confirm-MoveSwitchKindAt): a private or internal switch onto
+# one that is not known as private or internal.
+function Test-MoveSwitchKindAsks {
+    param([string]$Kind, [string]$ToKind)
+    return ((@('Private', 'Internal') -contains $Kind) -and (@('Private', 'Internal') -notcontains $ToKind))
+}
+
 # For a switch name $Name of the source ($From; its type $Kind) that the destination ($Dest) lacks,
 # and the switch $To taken for it there (its type $ToKind). Returns @{ Code; Value }: Value is $To,
 # or '' for "leave the cards not connected". Asked only when $Kind is private or internal and $To is
@@ -54,7 +62,7 @@ function Confirm-MoveSwitchKindAt {
             'look at them after the move.')
         return @{ Code = 0; Value = $To }
     }
-    if (@('Private', 'Internal') -notcontains $Kind) { return @{ Code = 0; Value = $To } }
+    if (-not (Test-MoveSwitchKindAsks -Kind $Kind -ToKind $ToKind)) { return @{ Code = 0; Value = $To } }
     Write-Line 'WARN' (Get-MoveSwitchKindWarn -Name $Name -Kind $Kind -To $To -ToKind $ToKind -From $From -Dest $Dest)
     $options = @("connect the cards to '$To' there", 'leave the cards not connected')
     $pick = Read-Choice -Question "What becomes of the cards on '$Name' on ${Dest}?" -Options $options -Default 1
@@ -63,12 +71,22 @@ function Confirm-MoveSwitchKindAt {
     return @{ Code = 0; Value = '' }
 }
 
-# Flow O: a switch name $Name of this server that the node lacks, and the switch $To taken for it
-# there (Confirm-MoveSwitchKindAt).
+# Flow O: a switch name $Name of this server (its type $Kind, Get-MoveHostSwitchType) that the node
+# lacks, and the switch $To taken for it there (Confirm-MoveSwitchKindAt).
 function Confirm-MoveSwitchKind {
-    param($Node, [string]$Name, [string]$To)
-    $ask = @{ Kind = (Get-MoveHostSwitchType -Name $Name); ToKind = (Get-MoveSwitchType -Types $Node.Facts.SwitchTypes -Name $To) }
+    param($Node, [string]$Name, [string]$Kind, [string]$To)
+    $ask = @{ Kind = $Kind; ToKind = (Get-MoveSwitchType -Types $Node.Facts.SwitchTypes -Name $To) }
     return (Confirm-MoveSwitchKindAt -Name $Name -To $To -From 'this server' -Dest "$($Node.Name)" @ask)
+}
+
+# Flow O: the words after the one switch of a node ($Have) that is taken for the switch name $Name of
+# this server (its type $Kind): when the question of Confirm-MoveSwitchKind follows for it, that it is
+# the only switch there and that the question below decides; else '' (Select-MoveOne's own words).
+function Get-MoveOnlySwitchText {
+    param($Node, [string]$Name, [string]$Kind, [string[]]$Have)
+    if (@($Have).Count -ne 1) { return '' }
+    if (-not (Test-MoveSwitchKindAsks -Kind $Kind -ToKind (Get-MoveSwitchType -Types $Node.Facts.SwitchTypes -Name $Have[0]))) { return '' }
+    return "the only switch there; the question below decides what becomes of the cards on '$Name'"
 }
 
 # Flow I, after the marking: each switch name of the cards of the marked VMs ($Rows) that this server
