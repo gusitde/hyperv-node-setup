@@ -86,7 +86,8 @@ function Confirm-MoveInSwitchKinds {
     $toKind = "$(@($here | Where-Object { "$($_.Name)" -eq $to })[0].SwitchType)"
     foreach ($row in @($Rows | Where-Object { $_ })) {
         $node = @($Run.Nodes | Where-Object { "$($_.Name)" -eq "$($row.computer)" })[0]
-        $names = @(@($row.cards) | ForEach-Object { "$($_.Switch)" } | Where-Object { $_ -and $have -notcontains $_ -and -not (Test-MovePlatformSwitch -Name $_) })
+        $names = @(@($row.cards) | ForEach-Object { "$($_.Switch)" } |
+            Where-Object { $_ -and $have -notcontains $_ -and -not (Test-MovePlatformSwitch -Name $_) })
         foreach ($name in @($names | Select-Object -Unique | Where-Object { -not $out.ContainsKey("$($node.Name)|$_") })) {
             $kind = Get-MoveSwitchType -Types $node.Facts.SwitchTypes -Name $name
             $pick = Confirm-MoveSwitchKindAt -Name $name -Kind $kind -To $to -ToKind $toKind -From "$($node.Name)" -Dest 'this server'
