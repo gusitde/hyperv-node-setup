@@ -138,6 +138,7 @@ function ConvertTo-MoveEntry {
 #             failed (careWhy says why)
 #   clustered what Hyper-V answered for the test VM while the cluster cared for it (step T.4)
 #   method    how this pair of servers moves VMs, as the proof found it: live or copy
+#   vmId      the id of the test VM that made the trip ('' in a record written before it was kept)
 function ConvertTo-MoveProof {
     param($Proof)
     if ($null -eq $Proof) { return $null }
@@ -148,7 +149,7 @@ function ConvertTo-MoveProof {
     if (@('proven', 'skipped', 'failed') -cnotcontains $care) { $care = 'skipped' }
     return [ordered]@{ cluster = $cluster; node = $node; at = (Get-RecordStamp $Proof.at); care = $care
         careWhy = (Get-RecordText -Value $Proof.careWhy -Max 300); clustered = (ConvertTo-MoveClustered -Value $Proof.clustered)
-        method = (ConvertTo-MoveMethod -Value $Proof.method) }
+        method = (ConvertTo-MoveMethod -Value $Proof.method); vmId = (ConvertTo-MoveId -Id "$($Proof.vmId)") }
 }
 
 # Reads the record. Returns @{ Proof; Moves; Repair; State; Path; Why; Computer }. State:

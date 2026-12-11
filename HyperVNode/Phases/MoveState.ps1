@@ -108,6 +108,20 @@ function Get-MoveTripLine {
     return $null
 }
 
+# The text that says the proof of the path is of an earlier test VM, or '': the proof of this cluster
+# names the id of its test VM, and the test VM of that name on this server now has another id (it was
+# made again). Not a stop: the path was proven, but not with the test VM that is here now. A proof
+# without an id (an older record), or no test VM of that name here, says nothing.
+function Get-MoveProofStaleText {
+    param($Run, [object[]]$Here)
+    $proof = $Run.Record.Proof
+    if (-not (Test-MoveProof -Record $Run.Record -Cluster $Run.Cluster) -or -not "$($proof.vmId)") { return '' }
+    $now = @($Here | Where-Object { "$($_.name)" -eq "$($Run.Cfg.VMName)" } | ForEach-Object { ConvertTo-MoveId -Id "$($_.id)" })
+    if ($now.Count -eq 0 -or $now -contains "$($proof.vmId)") { return '' }
+    return ("The proof of the path (with $($proof.node) on $($proof.at)) is of an earlier test VM (id $($proof.vmId)): the test VM " +
+        "$($Run.Cfg.VMName) on this server has the id $($now[0]) now, it was made again. Run 'Prove the path' again before you rely on the proof.")
+}
+
 # Where the test VM is: on a node since a proof that did not end (with a node that could not be asked,
 # and a twin), on this server, or not found. And the VMs on this server that the record says came
 # from the cluster.
@@ -121,6 +135,8 @@ function Write-MoveVMsState {
     if ($line) { Write-Line $line.Status $line.Text }
     elseif (@($here | Where-Object { "$($_.name)" -eq $name }).Count -gt 0) { Write-Line 'INFO' "The test VM $name is on this server." }
     else { Write-Line 'INFO' "The test VM $name was not found on this server." }
+    $stale = Get-MoveProofStaleText -Run $Run -Here $here
+    if ($stale) { Write-Line 'WARN' $stale }
     $came = @($here | Where-Object { Get-MoveOrigin -Record $Run.Record -Id "$($_.id)" } | ForEach-Object { "$($_.name)" })
     if ($came.Count -gt 0) { Write-Line 'INFO' "On this server from the cluster (the record says so): $($came -join ', ')" }
 }

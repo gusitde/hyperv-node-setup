@@ -86,7 +86,7 @@ function Invoke-MoveTestVerify {
     $care = "$($Ctx.Trip.care)"
     if (-not $care) { $care = 'skipped' }
     $proof = @{ Cluster = $Ctx.Run.Cluster; Node = "$($Ctx.Node.Name)"; Care = $care; CareWhy = "$($Ctx.Trip.careWhy)"; Clustered = $Ctx.Trip.clustered
-        Method = $(if ($copy) { 'copy' } else { 'live' }) }
+        Method = $(if ($copy) { 'copy' } else { 'live' }); VmId = "$($Ctx.Id)" }
     Set-MoveProof -Record $Ctx.Run.Record @proof
     $Ctx.ProofSaved = Save-MoveRecord -Record $Ctx.Run.Record
 }
