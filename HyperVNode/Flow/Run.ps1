@@ -26,14 +26,17 @@ function Confirm-FlowStep {
     return (Read-YesNo -Question $Step.Ask)
 }
 
-# Reads the result of a step back. Returns the check's text; throws when the result is not there.
+# Reads the result of a step back. Returns @{ Text; Stops }: Stops when the check found what stops the
+# work (a check step of phase 5: its line then reads STOP); throws when the result is not there.
 function Get-StepCheck {
     param($Step, $Ctx)
-    if (-not $Step.Check) { return '' }
+    if (-not $Step.Check) { return @{ Text = ''; Stops = $false } }
     $check = & $Step.Check $Ctx $Step
     if (-not $check.Ok) { throw "the step ran, but its result is not there: $($check.Text)" }
-    Write-Line 'OK' "checked: $($check.Text)"
-    return "$($check.Text)"
+    $word = 'OK'
+    if ($check.Stops) { $word = 'STOP' }
+    Write-Line $word "checked: $($check.Text)"
+    return @{ Text = "$($check.Text)"; Stops = [bool]$check.Stops }
 }
 
 # A step that is not done: left out by its own Ready (with the reason), or declined. Says so and
@@ -90,8 +93,10 @@ function Invoke-FlowStepWork {
     param($Step, $Row, $Ctx)
     try {
         $null = & $Step.Action $Ctx $Step
-        $Row.Detail = Get-StepCheck -Step $Step -Ctx $Ctx
+        $checked = Get-StepCheck -Step $Step -Ctx $Ctx
+        $Row.Detail = $checked.Text
         $Row.Result = 'OK'
+        if ($checked.Stops) { $Row.Result = 'STOP'; $Row.Found = $true }
         return $true
     }
     catch { $null = Set-FlowStepFailed -Step $Step -Row $Row -Message $_.Exception.Message -ErrorRecord $_ }
@@ -109,12 +114,13 @@ function Invoke-FlowStep {
 }
 
 # The run of one step. Result: OK, FAIL, SKIP (declined or left out, the phase goes on) or STOP (declined,
-# the phase ends). A Ready that throws fails the step like an action that throws: the step is not asked
+# the phase ends; or a check that found what stops the work: Found, and the flow goes on, its later steps
+# say why they are left out). A Ready that throws fails the step like an action that throws: the step is not asked
 # and not done. A step that failed can be tried again in place when Test-FlowStepAgain says so: as often
 # as the answer is r.
 function Invoke-FlowStepRun {
     param($Step, [int]$Number, [int]$Total, $Ctx)
-    $row = [pscustomobject]@{ Id = $Step.Id; Name = $Step.Name; Result = 'OK'; Seconds = 0; Detail = '' }
+    $row = [pscustomobject]@{ Id = $Step.Id; Name = $Step.Name; Result = 'OK'; Seconds = 0; Detail = ''; Found = $false }
     $leftOut = ''
     $unready = ''
     try { if ($Step.Ready) { $leftOut = "$(& $Step.Ready $Ctx $Step)" } }
@@ -137,6 +143,7 @@ function Invoke-FlowStepRun {
 # restart that Hyper-V needs gives 10).
 function Get-FlowEnd {
     param($Row, $Ctx, $Step = $null)
+    if ($Row.Result -eq 'STOP' -and $Row.PSObject.Properties['Found'] -and $Row.Found) { return $Ctx.Exit }
     if ($Row.Result -eq 'FAIL' -and $Step -and $Step.OnFail -eq 'continue') { return $Ctx.Exit }
     if ($Row.Result -eq 'FAIL') { return 3 }
     if ($Row.Result -eq 'STOP' -and -not (Test-CanAsk)) { return 1 }

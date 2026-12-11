@@ -37,10 +37,10 @@ function New-FlowStep {
 # What a check answers: Ok, and one sentence about what it read ($Good when the result is there,
 # $Bad when it is not).
 function New-StepCheck {
-    param([bool]$Ok, [string]$Good, [string]$Bad)
+    param([bool]$Ok, [string]$Good, [string]$Bad, [switch]$Stops)
     $text = $Bad
     if ($Ok) { $text = $Good }
-    return @{ Ok = $Ok; Text = $text }
+    return @{ Ok = $Ok; Text = $text; Stops = [bool]$Stops }
 }
 
 # A bar of the steps done so far.
