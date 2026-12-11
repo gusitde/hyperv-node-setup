@@ -4,6 +4,17 @@
 
 BeforeAll {
     . (Join-Path $PSScriptRoot 'Helpers/Load.ps1')
+    # The stand-in of four logs (S-LOG-11): three events, none of the span (as Windows says it), refused, and one event.
+    $none = New-Object System.Exception 'No events were found that match the specified selection criteria.'
+    $script:HVNoEvents = New-Object System.Management.Automation.ErrorRecord($none, 'NoMatchingEventsFound,Microsoft.PowerShell.Commands.GetWinEventCommand',
+        'ObjectNotFound', $null)
+    function script:Get-HVFourLogs {
+        param([string]$Log, [long]$Max)
+        if ($Log -eq 'Fabrikam-Quiet/Admin') { throw $script:HVNoEvents }
+        if ($Log -eq 'Fabrikam-Closed/Admin') { throw (New-Object System.UnauthorizedAccessException 'Attempted to perform an unauthorized operation.') }
+        if ($Log -eq 'Fabrikam-One/Admin') { return @(New-HVEvent -Id 9) }
+        return @($global:HVThree | Select-Object -First $Max)
+    }
 }
 AfterAll {
     Close-DetailLog
@@ -51,7 +62,7 @@ Describe 'The detail log: the Windows events of a failed step and of the run' {
         $warning.Count | Should -Be 1
         ($warning[0] -replace '^.*\| Warning \| ', '').Length | Should -BeLessOrEqual 400
         Should -Invoke Get-WinEvent -Times 2 -Exactly -ParameterFilter {
-            $FilterHashtable -and $FilterHashtable[0].Level -and $FilterHashtable[0].StartTime -ge $global:HVEventsFrom -and $MaxEvents -eq 50
+            $FilterHashtable -and $FilterHashtable[0].Level -and $FilterHashtable[0].StartTime -ge $global:HVEventsFrom -and $MaxEvents -eq 51
         }
         # Then: the events file holds every event of the run window, with its columns
         $csv = $path -replace '\.detail\.log$', '.events.csv'
@@ -103,7 +114,7 @@ Describe 'The detail log: the Windows events of a failed step and of the run' {
         Should -Invoke Get-WinEvent -Times 1 -Exactly -ParameterFilter { $FilterHashtable }
         Should -Invoke Get-WinEvent -Times 1 -Exactly -ParameterFilter { $FilterHashtable -and $FilterHashtable[0].LogName -eq 'System' }
         $text = [System.IO.File]::ReadAllText($path)
-        $text | Should -Match 'the Windows events of the run: 1 written to .+\r\n    read: System(: 1 event)?\r\n'
+        $text | Should -Match 'the Windows events of the run: 1 written to .+\r\n    read: System: 1 event\r\n'
         $text | Should -Match '    left out by EventLogsSkip, with events of the run: Security, Microsoft-Windows-PowerShell/Operational\r\n'
 
         Initialize-DetailEvents -Names @('*', 'Security') -Skip $skip -Max 2000
@@ -113,5 +124,40 @@ Describe 'The detail log: the Windows events of a failed step and of the run' {
             '(EventLogs *), and Security, at most 2000 events of a log in one read; never read unless named (EventLogsSkip): ' +
             'Microsoft-Windows-PowerShell/Operational, Windows PowerShell, PowerShellCore/Operational. Only the events of this server are read: ' +
             'those of a node only after a step that failed on it.')
+    }
+
+    # S-LOG-11 Each log says what its read came to: a log with no events is told from a read that failed, and a cut one says so.
+    #   Given   four named logs: one with three events and a most of two per read, one where Windows finds no event of the span,
+    #           one that this account may not read, and one with one event,
+    #   When    a step fails, and later the events of the run are written,
+    #   Then    one more event than the most is asked for; the cut log keeps its newest two and says "the newest 2: more were
+    #           logged"; the empty one "none in the span"; the refused one "not read (UnauthorizedAccessException)"; the last
+    #           "1 event"; after the failed step one FACT line names only the cut and the refused log,
+    #   So that a reader never takes a read that failed, or a cut one, for a quiet log,
+    #   As measured by the FACT lines, the rows of the events file and the MaxEvents asked for.
+    It 'S-LOG-11: each log says what its read came to: its events, none in the span, the newest only, or not read' {
+        $path = Open-HVDetailLog
+        $now = [DateTime]::Now
+        $global:HVThree = @((New-HVEvent -Id 1 -Time $now.AddSeconds(3)), (New-HVEvent -Id 2 -Time $now.AddSeconds(2)),
+            (New-HVEvent -Id 3 -Time $now.AddSeconds(1)))
+        $names = @('Fabrikam-Busy/Admin', 'Fabrikam-Quiet/Admin', 'Fabrikam-Closed/Admin', 'Fabrikam-One/Admin')
+        Mock Get-WinEvent { @($ListLog | ForEach-Object { [pscustomobject]@{ LogName = $_; IsEnabled = $true } }) } -ParameterFilter { $ListLog }
+        Mock Get-WinEvent { Get-HVFourLogs -Log $FilterHashtable[0].LogName -Max $MaxEvents } -ParameterFilter { $FilterHashtable }
+        Initialize-DetailEvents -Names $names -Max 2
+        $step = New-FlowStep -Id '9.6' -Name 'Start the VM' -Action { throw 'the VM did not start' }
+        $null = Invoke-FlowSteps -Title 'Probe' -Steps @($step) -Ctx @{ Exit = $null }
+        Save-DetailEvents
+        Should -Invoke Get-WinEvent -Times 8 -Exactly -ParameterFilter { $FilterHashtable -and $MaxEvents -eq 3 }
+        $gap = 'the events of the step did not all come in: Fabrikam-Busy/Admin: the newest 2: more were logged; ' +
+            'Fabrikam-Closed/Admin: not read (UnauthorizedAccessException)'
+        @(Get-HVDetailKind -Path $path -Kind 'FACT') | Should -Contain $gap
+        $text = [System.IO.File]::ReadAllText($path)
+        foreach ($said in 'Fabrikam-Busy/Admin: the newest 2: more were logged', 'Fabrikam-Quiet/Admin: none in the span',
+            'Fabrikam-Closed/Admin: not read (UnauthorizedAccessException)', 'Fabrikam-One/Admin: 1 event') {
+            $text | Should -Match ('\r\n    read: ' + [regex]::Escape($said) + '\r\n')
+        }
+        $rows = @(Import-Csv -LiteralPath ($path -replace '\.detail\.log$', '.events.csv'))
+        @($rows | Where-Object { $_.Log -eq 'Fabrikam-Busy/Admin' } | ForEach-Object { $_.Id }) | Sort-Object | Should -Be @('1', '2')
+        @($rows | Where-Object { $_.Log -eq 'Fabrikam-One/Admin' }).Count | Should -Be 1
     }
 }

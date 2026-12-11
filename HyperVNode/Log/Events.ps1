@@ -3,8 +3,8 @@
 # EventLogs: names, and * for every enabled log that holds events of the run, less the logs of the
 # setting EventLogsSkip (they are read only when EventLogs names them). A read takes at most
 # EventMaxPerRead events of one log (Settings/Schema.ps1). A named log that is not on this server, or
-# that is switched off, is left out and named once (FACT). Each read is in its own try/catch: a read
-# that fails or finds nothing is no error.
+# that is switched off, is left out and named once (FACT). Each read is in its own try/catch, and each
+# log says what its read came to: its events, none in the span, the newest of them only, or not read.
 #   When a step fails: its Critical, Error and Warning events since the step began, as EVENT lines.
 #   At the end of the run (and for the support zip): every event since the start of the run, in
 #   HyperV-Node_<stamp>.events.csv next to the detail log.
@@ -71,14 +71,23 @@ function Test-DetailLogWritten {
     return ([bool]$Log.IsEnabled -and $Log.RecordCount -gt 0 -and $null -ne $Log.LastWriteTime -and $Log.LastWriteTime -ge $Since)
 }
 
-# The events of one log from $Since to now, at most $Max (the newest), of the levels named (1 Critical,
-# 2 Error, 3 Warning; none named: every level). Nothing when the read fails or finds nothing.
+# One read of one log: its events from $Since to now, at most $Max (the newest), of the levels named (1
+# Critical, 2 Error, 3 Warning; none named: every level). One more than $Max is asked for, so that a
+# log with more is told from one with exactly $Max. Returns @{ Records; State }: State is "1 event",
+# "<n> events", "none in the span", "the newest <n>: more were logged" or "not read (<type of the error>)".
 function Read-DetailEvents {
     param([string]$Log, [DateTime]$Since, [int]$Max, [int[]]$Level = @())
     $filter = @{ LogName = $Log; StartTime = $Since }
     if (@($Level).Count -gt 0) { $filter.Level = $Level }
-    try { return @(Get-WinEvent -FilterHashtable $filter -MaxEvents $Max -ErrorAction Stop) }
-    catch { return @() }
+    try { $got = @(Get-WinEvent -FilterHashtable $filter -MaxEvents ($Max + 1) -ErrorAction Stop) }
+    catch {
+        if ("$($_.FullyQualifiedErrorId)" -like 'NoMatchingEventsFound*') { return @{ Records = @(); State = 'none in the span' } }
+        return @{ Records = @(); State = "not read ($($_.Exception.GetType().Name))" }
+    }
+    if ($got.Count -eq 0) { return @{ Records = @(); State = 'none in the span' } }
+    if ($got.Count -eq 1) { return @{ Records = $got; State = '1 event' } }
+    if ($got.Count -le $Max) { return @{ Records = $got; State = "$($got.Count) events" } }
+    return @{ Records = @($got[0..($Max - 1)]); State = "the newest ${Max}: more were logged" }
 }
 
 # One event as a row: TimeUtc, Log, Provider, Id, Level, Machine, Message (on one line). A part of the
@@ -95,8 +104,8 @@ function ConvertTo-DetailEventRow {
         Machine = "$($Record.MachineName)"; Message = $message }
 }
 
-# The events of the logs of the run since $Since: @{ Rows (in the order of their time); States (the logs
-# read); Skipped; Why } (Get-DetailReadLogs).
+# The events of the logs of the run since $Since: @{ Rows (in the order of their time); States ("<log>:
+# <what its read came to>", one per log read); Skipped; Why } (Get-DetailReadLogs).
 function Get-DetailEventRead {
     param([DateTime]$Since, [int[]]$Level = @())
     $set = Get-DetailEventSet
@@ -104,21 +113,32 @@ function Get-DetailEventRead {
     $rows = @()
     $states = @()
     foreach ($log in @($logs.Read)) {
-        $states += $log
-        $rows += @(Read-DetailEvents -Log $log -Since $Since -Max $set.Max -Level $Level | ForEach-Object { ConvertTo-DetailEventRow -Record $_ -Log $log })
+        $one = Read-DetailEvents -Log $log -Since $Since -Max $set.Max -Level $Level
+        $states += "${log}: $($one.State)"
+        $rows += @($one.Records | ForEach-Object { ConvertTo-DetailEventRow -Record $_ -Log $log })
     }
     return @{ Rows = @($rows | Sort-Object -Property TimeUtc); States = $states; Skipped = @($logs.Skipped); Why = $logs.Why }
 }
 
-# After a failed step: its Critical, Error and Warning events since it began, one EVENT line each; and
-# a list of the logs that could not be read is said in one FACT line.
+# What of a read did not come in whole: the list of the logs that could not be read, and each log that
+# was cut or not read ('' when every log came in whole or had nothing).
+function Get-DetailEventGaps {
+    param($Read)
+    $gaps = @($Read.States | Where-Object { $_ -notmatch ': (1 event|\d+ events|none in the span)$' })
+    if ($Read.Why) { $gaps = @($Read.Why) + $gaps }
+    return ($gaps -join '; ')
+}
+
+# After a failed step: its Critical, Error and Warning events since it began, one EVENT line each; then
+# one FACT line for the logs that were cut or not read.
 function Write-DetailStepEvents {
     if (-not (Test-DetailLogOpen)) { return }
     $since = $script:DetailLog.StepLocal
     if ($null -eq $since) { $since = $script:DetailLog.StartLocal }
     $read = Get-DetailEventRead -Since $since -Level 1, 2, 3
     foreach ($row in @($read.Rows)) { Write-DetailEventLine -Row $row }
-    if ($read.Why) { Write-DetailLog -Kind 'FACT' -Text "the events of the step did not all come in: $($read.Why)" }
+    $gaps = Get-DetailEventGaps -Read $read
+    if ($gaps) { Write-DetailLog -Kind 'FACT' -Text "the events of the step did not all come in: $gaps" }
 }
 
 # One EVENT line: the time, the log, the provider, the id, the level, the first 400 characters of the
@@ -138,8 +158,8 @@ function Get-DetailEventsPath {
 }
 
 # Writes every event of the run so far (all levels) to the events file, which is written again each
-# time, and says in one FACT line how many, which logs were read and which logs with events of the
-# run EventLogsSkip left out. A file that cannot be written is said; the log goes on.
+# time, and says in one FACT line how many, what the read of each log came to and which logs with
+# events of the run EventLogsSkip left out. A file that cannot be written is said; the log goes on.
 function Save-DetailEvents {
     if (-not (Test-DetailLogOpen)) { return }
     $path = Get-DetailEventsPath
