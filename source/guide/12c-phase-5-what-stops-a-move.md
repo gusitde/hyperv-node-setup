@@ -18,6 +18,25 @@ A VM that stands on a node without the cluster's care stops with its node. That 
 
 All reasons are collected, and each is one sentence in a FAIL line. Nothing is moved and no cluster role is removed while one stands. What to do about each is in its own sentence; most mean "put it right, then choose the VM again".
 
+In the list before the marking, a VM that a reason keeps from moving stands under CANNOT MOVE AS THEY ARE with its reasons in one line. A second line under it says what you can do: "<VM>: what you can do: <steps>." Each step is named once, in the order of the reasons. A reason that names its step itself (an ISO: "eject it first"; processors of two makers: "shut it down to move it"; a disk that stands on another disk: "To move it: ...") gets no second step, and a reason that has no step of its own gets none. The steps:
+
+| Reason | What you can do |
+|--------|-----------------|
+| Its state | Start it, resume it or shut it down, then run the move again. |
+| Hyper-V reports something for it | Wait until the backup, the merge or the move has ended (Hyper-V Manager shows it), then move it again. |
+| A VM of Azure Local itself | Nothing: Azure Local moves its own VMs, and this one stays where it is. |
+| Its configuration version | Move it only to a server that runs its configuration version, or build the VM anew there. |
+| A pass-through disk | Copy the data of the pass-through disk into a virtual disk, take the pass-through disk out of the VM, then run the move again. |
+| An assigned device or a GPU partition | Remove the device or the GPU partition from the VM (Hyper-V Manager), then run the move again. |
+| A shared virtual disk | This wizard does not move a VM of a guest cluster: move it with your own tools. |
+| A virtual TPM | This wizard does not move such a VM. To move it yourself: export the key of its guardian (its key protector) at the source, import it at the destination, and move the VM with your own tools. |
+| Hyper-V Replica | Remove its replication first, and set it up again at the destination after the move. |
+| The size of its disks could not be read | Make sure that its disk files can be reached from this server, then run the move again. |
+| Two disks of one file name | Shut the VM down, rename one of the two disk files, attach it again under its new name, then run the move again. |
+| The network controller | This wizard does not move it: move it with the tools that manage the network controller. |
+| Too little free space | Make room on that volume, or choose a volume or a node that has it. |
+| Too little free memory | Free memory on that node, choose another node, or shut the VM down and move it while it is off. |
+
 **The VM itself**
 
 - Its state is other than Running or Off (the state is named). Wait or start or stop it.

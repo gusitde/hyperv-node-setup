@@ -72,7 +72,9 @@ function Get-MoveCopyBlockers {
         $found += "its disk $($f.Path) stands on another disk (a checkpoint or a differencing disk): a move by copy takes only disks that stand alone"
     }
     $names = @($files | ForEach-Object { [System.IO.Path]::GetFileName("$($_.Path)").ToLowerInvariant() })
-    if (@($names | Select-Object -Unique).Count -lt $names.Count) { $found += 'two of its disks have the same file name: they would land in one folder' }
+    if (@($names | Select-Object -Unique).Count -lt $names.Count) {
+        $found += "two of its disks have the same file name: they would land in one folder. $($script:MoveSameNameStep)"
+    }
     return @($found) + @(Get-MoveCopyCardBlockers -Plan $Plan)
 }
 

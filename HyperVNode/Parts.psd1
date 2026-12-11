@@ -51,6 +51,7 @@
         'Move/Plan.ps1',
         'Move/PlanLines.ps1',
         'Move/Pool.ps1',
+        'Move/ReasonSteps.ps1',
         'Move/Record.ps1',
         'Move/RecordUse.ps1',
         'Move/Remote.ps1',
