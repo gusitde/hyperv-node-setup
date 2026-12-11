@@ -76,10 +76,22 @@ function Start-HyperVNode {
     $ended = $false
     try { $exitCode = [int]@(Invoke-HyperVNode -Bound $Bound)[-1]; $ended = $true }
     catch { Write-RunFailed -ErrorRecord $_; $exitCode = 3; $ended = $true }
-    finally {
-        if ($ended) { Write-SupportZipHint -ExitCode $exitCode -AtEnd; Write-RunEnd -ExitCode $exitCode }
-        Close-DetailLog -ExitCode $exitCode -Ended $ended
-        if ($logging) { $null = Stop-Transcript; Write-Host "Log: $script:LogFile" }
-    }
+    finally { Close-Run -ExitCode $exitCode -Ended $ended -Logging $logging }
     return $exitCode
+}
+
+# The end of a run, in the order that leaves the most behind when the window is closed on the way (that
+# ends the process where it is): the exit line (after a failed step the line that names entry L before
+# it), the END entry of the detail log, which says that the Windows events of the run follow in their
+# file, the close of the run's log, and last the read of the Windows events (it can take seconds), with
+# its FACT entry after END (Close-DetailLog). A run stopped from outside ($Ended false) has no exit line.
+function Close-Run {
+    param([int]$ExitCode, [bool]$Ended, [bool]$Logging)
+    if ($Ended) { Write-SupportZipHint -ExitCode $ExitCode -AtEnd; Write-RunEnd -ExitCode $ExitCode }
+    Write-DetailEnd -ExitCode $ExitCode -Ended $Ended
+    if ($Logging) {
+        try { $null = Stop-Transcript -ErrorAction Stop } catch { $null = $_ }
+        Write-Host "Log: $script:LogFile"
+    }
+    Close-DetailLog -ExitCode $ExitCode -Ended $Ended
 }
