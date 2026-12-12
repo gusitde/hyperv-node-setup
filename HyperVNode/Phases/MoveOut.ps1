@@ -155,7 +155,7 @@ function Close-MoveOutOnNode {
         if ($note) { $Ctx.Entry.note = $note }
         $null = Save-MoveRecord -Record $Run.Record
     }
-    Add-MoveResult -Run $Run -Name $Ctx.Name -Result $text -On $Node -Seconds $Ctx.Seconds -Kind $kind
+    Add-MoveResult -Run $Run -Name $Ctx.Name -Result $text -On $Node -Seconds $Ctx.Seconds -Kind $kind -Took (Get-MoveTookWords -Ctx $Ctx)
     $Run.CardNotes = @($Run.CardNotes) + @(Get-MoveCardFates -Plan $Ctx.Plan)
 }
 

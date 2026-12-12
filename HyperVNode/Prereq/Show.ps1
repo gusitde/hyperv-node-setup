@@ -40,15 +40,55 @@ function Write-PrereqFacts {
 }
 
 # The start of a phase: reads what the wizard needs and stops the phase, before anything is changed, with one FAIL
-# per thing that is not usable. Returns $true when the phase must not start.
+# per thing that is not usable. When nothing stops it, one OK line says what was read (Get-PrereqCheckedText).
+# Returns $true when the phase must not start.
 function Test-PhaseNeedsMissing {
     param([int]$Number, $Cfg)
     $rows = @(Get-PrereqRows)
     Write-PrereqFacts -Rows $rows
     $stops = @($rows | Where-Object { Test-PrereqBlocks -Row $_ -Phase $Number -Cfg $Cfg })
+    if ($stops.Count -eq 0) { Write-Line 'OK' (Get-PrereqCheckedText -Rows $rows -Number $Number); return $false }
     foreach ($row in $stops) { Write-Line 'FAIL' "Phase $Number needs $($row.Name) ($($row.Need)): $($row.State). $($row.Do)" }
-    if ($stops.Count -gt 0) { Write-Line 'INFO' "Phase $Number did not start: nothing was changed." }
-    return ($stops.Count -gt 0)
+    Write-Line 'INFO' "Phase $Number did not start: nothing was changed."
+    return $true
+}
+
+# The OK line at the start of a phase that nothing stops, from the rows read: what is present on this server,
+# counted by kind ($script:PrereqCountKinds), then what is not (Get-PrereqNotPresentText). Each row is a FACT
+# line of the detail log (Write-PrereqFacts).
+function Get-PrereqCheckedText {
+    param([object[]]$Rows, [int]$Number)
+    $rows = @($Rows | Where-Object { $script:PrereqCountKinds -contains "$($_.Kind)" })
+    $counts = foreach ($kind in $script:PrereqCountKinds) {
+        $n = @($rows | Where-Object { $_.Kind -eq $kind -and $_.State -eq 'present' }).Count
+        if ($n -eq 1) { "1 $kind" } else { "$n ${kind}s" }
+    }
+    $said = "checked for phase ${Number}: present on $("$env:COMPUTERNAME".ToUpperInvariant()): $(@($counts) -join ', ')"
+    $not = @($rows | Where-Object { $_.State -ne 'present' })
+    if ($not.Count -eq 0) { return "$said (each is named in the detail log)" }
+    return "$said; not present: $(Get-PrereqNotPresentText -Rows $not) - each is named in the detail log"
+}
+
+# The rows that are not present, for the OK line: the missing rows that a step of the wizard installs are
+# grouped by that step (By), in the order of the catalog; any other row is named with its state.
+function Get-PrereqNotPresentText {
+    param([object[]]$Rows)
+    $order = @(); $names = @{}
+    foreach ($row in @($Rows)) {
+        $by = ($row.By -and $row.State -eq 'missing')
+        $key = "$($row.Kind) $($row.Name) ($($row.State))"
+        if ($by) { $key = "$($row.By)" }
+        if (-not $names.ContainsKey($key)) { $order += $key; $names[$key] = @() }
+        if ($by) { $names[$key] += "$($row.Kind) $($row.Name)" }
+    }
+    $said = foreach ($key in $order) {
+        $n = @($names[$key])
+        if ($n.Count -eq 0) { $key; continue }
+        $them = 'them'
+        if ($n.Count -eq 1) { $them = 'it' }
+        "$($n -join ', ') ($key installs $them, after asking)"
+    }
+    return (@($said) -join '; ')
 }
 
 # The level of the line under the table for a row that is not present: FAIL for what stops a phase (with the

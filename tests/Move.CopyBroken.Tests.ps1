@@ -44,11 +44,11 @@ Describe 'A move by copy that is broken off' {
     #   When    the move runs to its end; and when a second move is broken off during the copy (no catch runs, only the finally),
     #   Then    its mark is in the record file before the shut-down, with the VM, its id, the way, the node, the folder, the files the
     #           copy writes there, its state and its start action; the mark is closed with "moved" at the end; the broken copy
-    #           leaves its mark open and ends with exactly two lines: where the VM is and in what state, where the files lie, and
-    #           that the next start offers both repairs,
+    #           leaves its mark open and ends with exactly two WARN lines: where the VM is and in what state, where the files lie,
+    #           and that the next start offers both repairs; then one INFO line on the lines of the stop in the log,
     #   So that a copy broken off by a closed window or Ctrl+C is never forgotten, and the person knows at once what is where,
-    #   As measured by the record file read at the shut-down and after the move, and the last two lines written.
-    It 'S-BROKEN-1: the mark is written before the shut-down, closed at the end, and a broken copy ends with its two lines' {
+    #   As measured by the record file read at the shut-down and after the move, and the last three lines written.
+    It 'S-BROKEN-1: the mark is written before the shut-down, closed at the end, and a broken copy ends with its two WARN lines' {
         Mock Copy-MoveFiles { }
         $null = Invoke-VMCopyMove -Plan (New-CopyPlan) -Cfg @{}
         $global:HVMarksAtStop | Should -Be 1
@@ -65,12 +65,13 @@ Describe 'A move by copy that is broken off' {
         Mock Copy-MoveFiles { break cut }
         :cut foreach ($once in 1) { $null = Invoke-VMCopyMove -Plan (New-CopyPlan) -Cfg @{} }
         @(Get-MoveCopyOpen -Record (Read-MoveRecord)).Count | Should -Be 1
-        $last = @($global:HVLines)[-2..-1]
+        $last = @($global:HVLines)[-3..-1]
         $last[0] | Should -Be ('WARN The copy was broken off. APP-COPY02 is on this server, whole and off: it was shut down for its copy ' +
             '(it was Running before).')
-        $last[1] | Should -Be ("WARN The files of the broken copy lie in $($script:Folder) on AZL-N1. The next start of the wizard names this copy and " +
-            'offers to start APP-COPY02 again on this server, and to remove these files.')
-        Get-PhaseLiveMoves | Should -Match '^broken off: the move by copy of APP-COPY02 \(.+\) did not end$'
+        $last[1] | Should -Be ("WARN The files of the broken copy lie in $($script:Folder) on AZL-N1: no file was copied whole. The next start of the " +
+            'wizard names this copy and offers to start APP-COPY02 again on this server, and to remove these files.')
+        $last[2] | Should -BeLike "INFO The lines 'TerminatingError(): *' in the log of the console belong to this stop and are not errors: *"
+        Get-PhaseLiveMoves | Should -Match '^broken off: the move by copy of APP-COPY02 \(began .+\) did not end$'
     }
 
     # S-BROKEN-2 The next start names the broken copy from what the servers show now and offers the two repairs, each on its own.
@@ -161,8 +162,8 @@ Describe 'A move by copy that is broken off' {
             "Off \(it was Running before the move\), WITHOUT its cluster role \(the move took it off before the copy\): 'Finish what was left' on the " +
             'page of phase 5 puts the role back \(step R\.1\); no VM of its id is on this server; no file of the copy is left in D:\\Hyper-V\\APP-IN01\.$'
         @(Get-HVLineMatch $line).Count | Should -Be 1
-        $first = "^INFO APP-IN01 is started again on AZL-N1 only once its cluster role is back: choose 'Finish what was left: put APP-IN01 back " +
-            "under the cluster's care' \(step R\.1\); its start is offered right after it\.$"
+        $first = "^INFO The cluster role of APP-IN01 comes back first: choose 'Finish what was left: put APP-IN01 back under the cluster's " +
+            "care' \(step R\.1\)\. Right after it, the same pass asks to start APP-IN01 again on AZL-N1\.$"
         @(Get-HVLineMatch $first).Count | Should -Be 1
         $global:HVPrompts.Count | Should -Be 0
         @(Get-MoveCopyOpen -Record (Read-MoveRecord)).Count | Should -Be 1
@@ -226,8 +227,8 @@ Describe 'A move by copy that is broken off' {
     #   When    the start after the role is offered and y is answered; step R.1 runs as "Finish what was left"; phase 5 ends; the
     #           first page reads the note,
     #   Then    the cluster starts the VM, it is read back, the mark is closed and counted as repaired; R.1 offers that start for
-    #           the id of its entry; the note of the phase holds 1 repaired copy, and the first page reads "repaired: 1 broken
-    #           copy" for exit code 2, not "stopped by you",
+    #           the id of its entry; the note of the phase holds 1 repaired copy, and the first page reads "stopped by you;
+    #           repaired: 1 broken copy" for exit code 2: the repair is never dropped,
     #   So that a VM of flow I is running again after one pass of the page, and the first page says what was done,
     #   As measured by the cluster command, the OK line, the record file, the call of the start, the note and the text.
     It 'S-BROKEN-5: the start comes right after R.1, and a page that repaired says so on the first page' {
@@ -264,6 +265,6 @@ Describe 'A move by copy that is broken off' {
         Invoke-PhaseMove -Cfg (New-HVCfg) | Should -Be 2
         $global:HVRepaired | Should -Be 1
         Get-PhaseStateText -State @{ '5' = [pscustomobject]@{ code = 2; at = '2026-12-10 12:40 UTC+01:00'; repaired = 1 } } -Phase 5 |
-            Should -BeExactly 'repaired: 1 broken copy (2026-12-10 12:40 UTC+01:00)'
+            Should -BeExactly 'stopped by you; repaired: 1 broken copy (phase ended 2026-12-10 12:40 UTC+01:00)'
     }
 }

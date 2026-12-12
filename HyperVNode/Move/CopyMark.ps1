@@ -108,20 +108,29 @@ function Close-MoveCopyMark {
     $null = Save-MoveRecord -Record $Record
 }
 
-# The line before a move by copy: what a closed window leaves, and that the next start repairs it. The
-# computers are named; a VM that is off stays off, and no start is offered for it.
+# One side of a plan for the line before a copy: a node by its name, and this server by its name too.
+function Get-MoveCopyBreakSide {
+    param($Plan, [string]$Side)
+    $text = Get-MoveSideText -Plan $Plan -Side $Side
+    if ($text -ne 'this server') { return $text }
+    return "this server ($("$env:COMPUTERNAME".ToUpperInvariant()))"
+}
+
+# The line before a move by copy: what a closed window leaves, and what the next start offers, in the
+# order of the WARN lines of a break (Get-MoveCopyBrokenOffer): the cluster role first when step I.2
+# removed it. Both computers are named; a VM that is off stays off, and no start is offered for it.
 function Get-MoveCopyBreakText {
     param($Plan)
-    $from = Get-MoveSideText -Plan $Plan -Side 'from'
-    $to = Get-MoveSideText -Plan $Plan -Side 'to'
+    $from = Get-MoveCopyBreakSide -Plan $Plan -Side 'from'
+    $to = Get-MoveCopyBreakSide -Plan $Plan -Side 'to'
     $name = "$($Plan.Row.name)"
-    $files = "to remove the files copied until then (they lie in $($Plan.Folder) on $to)"
-    if ("$($Plan.Vm.State)" -ne 'Running') {
-        return ("If this window closes during the copy, $name stays on $from, whole and off, as it is now. The next start of the wizard names " +
-            "the broken copy and offers $files.")
-    }
-    return ("If this window closes during the copy, $name stays on $from, whole and off. The next start of the wizard names the broken copy " +
-        "and offers to start $name on $from again and $files.")
+    $ran = ("$($Plan.Vm.State)" -eq 'Running')
+    $now = ''
+    if (-not $ran) { $now = ', as it is now' }
+    $role = [bool](Get-MoveCopyBrokenRole -Plan $Plan -Mark @{ id = "$($Plan.Row.id)" })
+    $files = "to remove the files copied until then, which lie in $($Plan.Folder) on $to"
+    $offer = Get-MoveCopyBrokenOffer -Name $name -From $from -Role $role -Ran $ran -Files $true -FilesText $files
+    return "If this window closes during the copy, $name stays on $from, whole and off$now. The next start of the wizard names the broken copy$offer"
 }
 
 # Where the VM of a broken copy is, by how far the copy got: {0} the source, {1} its state before, {2}
@@ -157,25 +166,52 @@ function Get-MoveCopyBrokenRole {
     catch { return '' }
 }
 
-# What the next start offers for a broken copy, as the end of a sentence: its role back first (when
-# step I.2 removed it), the start (when it ran), the removal of the files (once the copy began).
+# What the next start offers for a broken copy, as the end of a sentence, in the order it asks: its role
+# back first (when step I.2 removed it), the start (when it ran), the removal of the files (once the copy
+# began). When that start cannot offer step R.1 (Invoke-MoveBrokenMark), it asks the removal at once and
+# offers the start only once the role is back: the sentence says so.
 function Get-MoveCopyBrokenOffer {
-    param([string]$Name, [string]$From, [bool]$Role, [bool]$Ran, [bool]$Files)
+    param([string]$Name, [string]$From, [bool]$Role, [bool]$Ran, [bool]$Files, [string]$FilesText = 'to remove these files')
     $offers = @()
     if ($Role) { $offers += 'to put its cluster role back (step R.1)' }
     if ($Ran -and $Role) { $offers += "then to start $Name again on $From" }
     elseif ($Ran) { $offers += "to start $Name again on $From" }
-    if ($Files) { $offers += 'to remove these files' }
+    if ($Files) { $offers += $FilesText }
     if ($offers.Count -eq 0) { return '.' }
-    if ($offers.Count -eq 1) { return " and offers $($offers[0])." }
-    return " and offers $(@($offers[0..($offers.Count - 2)]) -join ', '), and $($offers[-1])."
+    $said = " and offers $($offers[0])"
+    if ($offers.Count -gt 1) { $said = " and offers $(@($offers[0..($offers.Count - 2)]) -join ', '), and $($offers[-1])" }
+    $otherwise = @()
+    if ($Role -and $Files) { $otherwise += 'asks the removal of the files at once' }
+    if ($Role -and $Ran) { $otherwise += 'offers the start only once the role is back' }
+    if ($otherwise.Count -gt 0) { $said += "; when it cannot offer step R.1, it $($otherwise -join ' and ')" }
+    return "$said."
 }
 
-# The two lines of a copy that was broken off (the finally of Invoke-VMCopyMove), and nothing else:
-# where the VM is and in what state, where the files of the copy lie (none before the copy began),
-# what the record shows of its cluster role, and what the next start offers. $Off: how it was stopped.
+# What a copy that was broken off had done, as the end of a sentence (from a colon), or '': the files
+# copied whole (read back the same) and the one that was being copied (not whole). Hyper-V takes in a
+# copy only once every file is whole. Never throws: it is said in the finally of a copy.
+function Get-MoveCopyBrokenDone {
+    param([string]$Stage, [object[]]$List)
+    try {
+        if ($Stage -eq 'stopping') { return '' }
+        if ($Stage -ne 'copying') { return ': every file of it was copied whole' }
+        $whole = @($List | Where-Object { $_ -and $_.Whole } | ForEach-Object { "$($_.Leaf)" })
+        $half = @($List | Where-Object { $_ -and $_.Made -and -not $_.Whole } | ForEach-Object { "$($_.Leaf)" })
+        $said = ': no file was copied whole'
+        if ($whole.Count -gt 0) { $said = ": copied whole: $($whole -join ', ')" }
+        if ($half.Count -gt 0) { $said += "; being copied when it broke (not whole): $($half -join ', ')" }
+        return $said
+    }
+    catch { return '' }
+}
+
+# The lines of a copy that was broken off (the finally of Invoke-VMCopyMove), and nothing else: two WARN
+# lines (where the VM is and in what state; where the files of the copy lie, which were copied whole and
+# which was being copied ($List), what the record shows of its cluster role, and what the next start
+# offers), then one INFO line on the lines that PowerShell writes into the log of the console for a stop.
+# It comes after the two WARN lines, so it cannot cost them. $Off: how it was stopped.
 function Write-MoveCopyBroken {
-    param($Plan, $Mark, [string]$Stage, [string]$Off = 'shut down')
+    param($Plan, $Mark, [string]$Stage, [string]$Off = 'shut down', [object[]]$List = @())
     $from = Get-MoveSideText -Plan $Plan -Side 'from'
     $to = Get-MoveSideText -Plan $Plan -Side 'to'
     $name = "$($Plan.Row.name)"
@@ -184,8 +220,10 @@ function Write-MoveCopyBroken {
     $how = Get-MoveCopyOffText -State $state -Off $Off
     Write-Line 'WARN' ("The copy was broken off. $name " + ($script:MoveCopyBrokenAt[$Stage] -f $from, $state, $to, $Off, $how) + '.')
     $role = Get-MoveCopyBrokenRole -Plan $Plan -Mark $Mark
-    $where = "The files of the broken copy lie in $($Plan.Folder) on $to."
+    $where = "The files of the broken copy lie in $($Plan.Folder) on $to$(Get-MoveCopyBrokenDone -Stage $Stage -List $List)."
     if ($Stage -eq 'stopping') { $where = "Nothing was copied to $to yet." }
     $offer = Get-MoveCopyBrokenOffer -Name $name -From $from -Role ([bool]$role) -Ran ($state -eq 'Running') -Files ($Stage -ne 'stopping')
     Write-Line 'WARN' "$where$role The next start of the wizard names this copy$offer"
+    Write-Line 'INFO' ("The lines 'TerminatingError(): `"The pipeline has been stopped.`"' in the log of the console belong to this stop and are " +
+        'not errors: PowerShell writes one for each command the stop runs through.')
 }

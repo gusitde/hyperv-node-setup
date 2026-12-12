@@ -106,7 +106,7 @@ function Close-MoveInHere {
     $kind = 'moved'; $text = Get-MoveDoneWord -Ctx $Ctx
     if ($Out.Kind -eq 'failed') { $kind = 'failed'; $text = $Out.Text; $Ctx.Entry.note = $Out.Text }
     $null = Save-MoveRecord -Record $Run.Record
-    Add-MoveResult -Run $Run -Name $Ctx.Name -Result $text -On 'this server' -Seconds $Ctx.Seconds -Kind $kind
+    Add-MoveResult -Run $Run -Name $Ctx.Name -Result $text -On 'this server' -Seconds $Ctx.Seconds -Kind $kind -Took (Get-MoveTookWords -Ctx $Ctx)
     $Run.CardNotes = @($Run.CardNotes) + @(Get-MoveCardFates -Plan $Ctx.Plan)
     if ($kind -eq 'moved') { Request-MoveStartAction -Ctx $Ctx }
 }

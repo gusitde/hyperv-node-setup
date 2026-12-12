@@ -1,8 +1,9 @@
 # The two repairs of a broken copy on the page of phase 5 (Phases/MoveBroken.ps1), each asked on its
 # own: the start of the VM at its source, and the removal of the files of the copy. Nothing else is
 # changed, and a session that cannot ask only reads. A VM of flow I is on its node without its
-# cluster role (I.2 took it off before the copy): its role comes back first ('Finish what was left',
-# offered on the same page), and its start is offered right after it (Request-MoveBrokenStartAfterRole).
+# cluster role (I.2 took it off before the copy): when the page offers its role back ('Finish what was
+# left', step R.1), the role comes first, and its start and then the removal are asked right after it,
+# in the same pass (Request-MoveBrokenStartAfterRole), in the order of the WARN lines of the break.
 
 # True when the VM of a mark is to be started again at its source: it is registered there and not at
 # the destination (whole: the copy never took it off its source), it is off, and it ran before.
@@ -11,21 +12,38 @@ function Test-MoveBrokenStartDue {
     return (-not $Now.Why -and $Now.Src -and -not $Now.Dst -and "$($Now.Src.State)" -eq 'Off' -and "$($Now.Mark.state)" -eq 'Running')
 }
 
-# Why a VM on a node without its cluster role (flow I took it off at I.2, before the copy) is not
-# offered its start yet: the role comes back first, by 'Finish what was left' (step R.1) when this
-# page offers it for that VM ($Left, Get-MoveLeftRows); a role that cannot be read is said so.
+# True when the VM of a mark is on its node without its cluster role (flow I took it off at I.2, before
+# the copy) and this page offers step R.1 for it ('Finish what was left', $Left: Get-MoveLeftRows).
+function Test-MoveBrokenRoleOffered {
+    param($Now, [object[]]$Left = @())
+    if (-not $Now.Role -or @('role', 'unknown') -contains "$($Now.Role.State)") { return $false }
+    return (@($Left | Where-Object { $_ -and $_.Offer -and "$($_.Entry.id)" -eq "$($Now.Mark.id)" }).Count -gt 0)
+}
+
+# True when something of a broken copy is left at its destination: a planned VM of its id, or a file.
+function Test-MoveBrokenFilesLeft {
+    param($Now)
+    return ([bool]$Now.Planned -or @($Now.Files | Where-Object { $_.State -eq 'there' }).Count -gt 0)
+}
+
+# What comes first for a VM on a node without its cluster role, in the order it will be asked: its role
+# by step R.1 when this page offers it (then its start, then the removal, in the same pass); else why its
+# start is not offered now (a role that cannot be read, or no R.1 on this page: the removal is asked now).
 function Get-MoveBrokenRoleFirst {
     param($Now, [object[]]$Left = @())
     $m = $Now.Mark; $s = $Now.Sides
     if ($Now.Role.State -eq 'unknown') {
         return "$($m.vm) is not offered a start on $($s.FromText) while its cluster role cannot be read: choose phase 5 again once it can be read."
     }
-    $head = "$($m.vm) is started again on $($s.FromText) only once its cluster role is back"
-    if (@($Left | Where-Object { $_ -and $_.Offer -and "$($_.Entry.id)" -eq "$($m.id)" }).Count -eq 0) {
-        return "${head}: this page does not offer step R.1 for it now; the lines above say what stands in the way."
+    if (-not (Test-MoveBrokenRoleOffered -Now $Now -Left $Left)) {
+        return ("$($m.vm) is started again on $($s.FromText) only once its cluster role is back: this page does not offer step R.1 for it now; " +
+            'the lines above say what stands in the way.')
     }
-    return ("${head}: choose 'Finish what was left: put $($m.vm) back under the cluster's care' (step R.1); its start is offered right " +
-        'after it.')
+    $after = @()
+    if (Test-MoveBrokenStartDue -Now $Now) { $after += "to start $($m.vm) again on $($s.FromText)" }
+    if (Test-MoveBrokenFilesLeft -Now $Now) { $after += "to remove what is left of its broken copy on $($s.ToText)" }
+    return ("The cluster role of $($m.vm) comes back first: choose 'Finish what was left: put $($m.vm) back under the cluster's care' (step " +
+        "R.1). Right after it, the same pass asks $($after -join ', then ').")
 }
 
 # The command that starts the VM of a mark again: the cluster starts a VM that has its role
@@ -118,23 +136,31 @@ function Remove-MoveBrokenFiles {
     }
 }
 
-# The question that removes what is left of a broken copy at its destination, and its lines:
-# @{ Question; Why }. A planned VM of its id there (Read-MoveBrokenNow) is discarded first.
+# The question that removes what is left of a broken copy at its destination, and its lines with the
+# labels of the other questions (What, Why, Command): @{ Question; Why }. A planned VM of its id there
+# (Read-MoveBrokenNow) is discarded first. The command names each file and folder as this server opens it.
 function Get-MoveBrokenRemoveAsk {
     param($Now, [object[]]$There)
     $m = $Now.Mark; $s = $Now.Sides
     $ask = "Remove the files of the broken copy of $($m.vm) on $($s.ToText)?"
-    $text = @()
+    $what = @(); $run = @()
     if ($Now.Planned) {
         $ask = "Discard the planned VM and remove the files of the broken copy of $($m.vm) on $($s.ToText)?"
-        $text += ("First discards the planned VM of its id that Hyper-V holds on $($s.ToText) (the copy, read and never imported: not a " +
-            "VM). Command: $(Get-MovePlannedRunText -Id "$($m.id)" -Fqdn $s.To)")
+        $what += "discards the planned VM of its id that Hyper-V holds on $($s.ToText) (the copy, read and never imported: not a VM)"
+        $run += Get-MovePlannedRunText -Id "$($m.id)" -Fqdn $s.To
     }
     $list = @($There | ForEach-Object { "$($_.Path) ($(Format-MoveFileSize $_.Bytes))" })
-    if ($list.Count -gt 0) { $text += "Removes only these files of the broken copy on $($s.ToText): $($list -join '; ')." }
-    $text += @("Then the folders $($m.folder)\Virtual Machines, $($m.folder)\Virtual Hard Disks and $($m.folder), each only when it is empty.",
-        "$($m.vm) itself is not touched: it is on $($s.FromText). It cannot be taken back.")
-    return @{ Question = $ask; Why = $text }
+    if ($list.Count -gt 0) { $what += "removes only these files of the broken copy on $($s.ToText): $($list -join ', ')" }
+    $folder = "$($m.folder)".TrimEnd('\')
+    $folders = @(@($script:MoveCopySubs | ForEach-Object { "$folder\$_" }) + $folder)
+    $what += "removes the folders $($folders -join ', '), each only when it is empty"
+    $run += @($There | ForEach-Object { "Remove-Item -LiteralPath $(ConvertTo-QuotedLiteral "$($_.Open)") -Force" })
+    $open = @($folders | ForEach-Object { ConvertTo-MoveCopyPath -Fqdn $s.To -Path $_ })
+    $run += "then for each folder that is empty: $(@($open | ForEach-Object { "Remove-Item -LiteralPath $(ConvertTo-QuotedLiteral $_) -Force" }) -join '; ')"
+    $what = $what -join '; then '
+    $what = $what.Substring(0, 1).ToUpperInvariant() + $what.Substring(1)
+    $why = "They are what is left of the copy that was broken off. $($m.vm) itself is not touched: it is on $($s.FromText). It cannot be taken back."
+    return @{ Question = $ask; Why = @("What:    $what.", "Why:     $why", "Command: $($run -join '; ')") }
 }
 
 # Discards the planned VM of a mark at its destination and reads back that none is left (Move/CopyUndo.ps1),
@@ -185,7 +211,8 @@ function Request-MoveBrokenRemove {
 
 # One open mark on the page of phase 5: its line, then the two repairs. A VM at the destination alone
 # closes the mark (the move ended after all: the files are its own). A VM on both sides, or on
-# neither, gets nothing offered: its files may be its only other copy.
+# neither, gets nothing offered: its files may be its only other copy. A VM whose cluster role comes
+# back first (Test-MoveBrokenRoleOffered) is asked nothing here: one line says what comes after R.1.
 function Invoke-MoveBrokenMark {
     param($Run, $Mark)
     $now = Read-MoveBrokenNow -Mark $Mark -Cluster "$($Run.ClusterAddress)"
@@ -201,6 +228,9 @@ function Invoke-MoveBrokenMark {
         return
     }
     if ($now.Dst) { Write-Line 'WARN' "Nothing is offered for $($Mark.vm): it is registered on both sides. Two copies of one VM must never run."; return }
+    $due = (Test-MoveBrokenStartDue -Now $now) -or (Test-MoveBrokenFilesLeft -Now $now)
+    $left = @($Run.Left)
+    if ($due -and (Test-MoveBrokenRoleOffered -Now $now -Left $left)) { Write-Line 'INFO' (Get-MoveBrokenRoleFirst -Now $now -Left $left); return }
     $started = Request-MoveBrokenStart -Now $now -Cluster "$($Run.ClusterAddress)" -Left @($Run.Left)
     $removed = Request-MoveBrokenRemove -Run $Run -Now $now
     if ($started -and $removed) { Close-MoveBrokenRepaired -Run $Run -Mark $Mark }
@@ -213,16 +243,18 @@ function Close-MoveBrokenRepaired {
     $Run.Repaired = [int]$Run.Repaired + 1
 }
 
-# After step R.1 gave a VM its cluster role back: the start of the VM of each open mark of its id is
-# offered in the same pass, read again now (Request-MoveBrokenStart). The mark is closed when it runs
-# (or was not due) and nothing of the copy is left at the destination.
+# After step R.1 gave a VM its cluster role back: for each open mark of its id, read again now, the
+# start of its VM (Request-MoveBrokenStart) and then the removal of what is left of the copy
+# (Request-MoveBrokenRemove), in the same pass and in the order of the WARN lines of the break. The mark
+# is closed when the VM runs (or was not due) and nothing of the copy is left at the destination.
 function Request-MoveBrokenStartAfterRole {
     param($Run, [string]$Id)
     foreach ($mark in @(Get-MoveCopyOpen -Record $Run.Record | Where-Object { "$($_.id)" -eq $Id })) {
         $now = Read-MoveBrokenNow -Mark $mark -Cluster "$($Run.ClusterAddress)"
         if ($now.Why -or -not $now.Src -or $now.Dst -or -not (Test-CanAsk)) { continue }
-        $left = ($now.Planned -or @($now.Files | Where-Object { $_.State -eq 'there' }).Count -gt 0)
-        if ((Request-MoveBrokenStart -Now $now -Cluster "$($Run.ClusterAddress)") -and -not $left) { Close-MoveBrokenRepaired -Run $Run -Mark $mark }
+        $started = Request-MoveBrokenStart -Now $now -Cluster "$($Run.ClusterAddress)"
+        $removed = Request-MoveBrokenRemove -Run $Run -Now $now
+        if ($started -and $removed) { Close-MoveBrokenRepaired -Run $Run -Mark $mark }
     }
 }
 

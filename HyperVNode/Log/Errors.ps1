@@ -57,10 +57,13 @@ function Write-DetailStepBegin {
     if (-not (Test-DetailLogOpen)) { return }
     $script:DetailLog.StepUtc = [DateTime]::UtcNow
     $script:DetailLog.StepLocal = [DateTime]::Now
+    $script:DetailLog.StepAsked = Get-AnswerSeconds
     Write-DetailLog -Kind 'STEP' -Text "begin $($Step.Id) $($Step.Name)"
 }
 
-# The end of a step: its result word (OK, FAIL, SKIP, STOP), its seconds since its begin, its detail.
+# The end of a step: its result word (OK, FAIL, SKIP, STOP), its seconds since its begin, of them the
+# seconds that its questions waited for an answer (Get-AnswerSeconds: the results table leaves them out),
+# and its detail.
 function Write-DetailStepEnd {
     param($Step, $Row)
     if (-not (Test-DetailLogOpen)) { return }
@@ -68,6 +71,9 @@ function Write-DetailStepEnd {
         $since = $script:DetailLog.StepUtc
         if ($null -eq $since) { $since = [DateTime]::UtcNow }
         $text = 'end   {0} {1}: {2} in {3} s' -f $Step.Id, $Step.Name, $Row.Result, (Format-Number ([DateTime]::UtcNow - $since).TotalSeconds 1)
+        $waited = '0.0'
+        if ($null -ne $script:DetailLog.StepAsked) { $waited = Format-Number ((Get-AnswerSeconds) - [double]$script:DetailLog.StepAsked) 1 }
+        if ($waited -ne '0.0') { $text += " (of it $waited s waiting for answers)" }
         if ("$($Row.Detail)") { $text += " ($($Row.Detail))" }
         Write-DetailLog -Kind 'STEP' -Text $text
     }

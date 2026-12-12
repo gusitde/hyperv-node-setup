@@ -81,11 +81,11 @@ Describe 'What the first page says about a phase' {
         @{ Code = 3; Words = 'a step failed' }, @{ Code = 10; Words = 'waits for the restart of Windows' }
     ) {
         $state = @{ '2' = [pscustomobject]@{ code = $Code; at = '2026-12-07 09:30' } }
-        Get-PhaseStateText -State $state -Phase 2 | Should -Be "$Words (2026-12-07 09:30)"
+        Get-PhaseStateText -State $state -Phase 2 | Should -Be "$Words (phase ended 2026-12-07 09:30)"
     }
     It 'an unknown code says "ended with code n"' {
         $state = @{ '1' = [pscustomobject]@{ code = 7; at = '2026-12-07 09:30' } }
-        Get-PhaseStateText -State $state -Phase 1 | Should -Be 'ended with code 7 (2026-12-07 09:30)'
+        Get-PhaseStateText -State $state -Phase 1 | Should -Be 'ended with code 7 (phase ended 2026-12-07 09:30)'
     }
     It 'a phase without a note is "not run yet"' {
         Get-PhaseStateText -State @{} -Phase 3 | Should -Be 'not run yet'
@@ -95,7 +95,7 @@ Describe 'What the first page says about a phase' {
         @{ Code = 0; Words = 'done' }, @{ Code = 1; Words = 'not complete' }, @{ Code = 2; Words = 'stopped by you' }, @{ Code = 3; Words = 'a step failed' }
     ) {
         $state = @{ '5' = [pscustomobject]@{ code = $Code; at = '2026-12-08 11:00' } }
-        Get-PhaseStateText -State $state -Phase 5 | Should -Be "$Words (2026-12-08 11:00)"
+        Get-PhaseStateText -State $state -Phase 5 | Should -Be "$Words (phase ended 2026-12-08 11:00)"
     }
 }
 

@@ -238,6 +238,7 @@ function Invoke-PhaseMove {
         return [int](@($run.Left | Where-Object { $_.Level -eq 'WARN' }).Count -gt 0)
     }
     $pick = Select-MovePhaseFlow -Run $run
-    if (-not $pick.Flow) { Set-PhaseRepaired -Count $run.Repaired }
-    return (Invoke-MovePhaseFlow -Run $run -Pick $pick)
+    $code = Invoke-MovePhaseFlow -Run $run -Pick $pick
+    Set-PhaseRepaired -Count $run.Repaired
+    return $code
 }

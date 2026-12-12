@@ -59,25 +59,43 @@ function Test-MoveListEnds {
 
 # Notes the result of one VM in the end table of the run. Kind: moved, no (the operator said no),
 # blocked (something stopped it), failed (a step failed), left (it is on a node without the cluster's
-# care), notstarted. A result that ends the list says so in Run.Ended.
+# care), notstarted. $Took: the words of its time (Get-MoveTookWords). A result that ends the list says
+# so in Run.Ended.
 function Add-MoveResult {
-    param($Run, [string]$Name, [string]$Result, [string]$On, [int]$Seconds = -1, [string]$Kind)
-    $Run.Results = @($Run.Results) + @([pscustomobject]@{ VM = $Name; Result = $Result; Time = (Format-StepTime $Seconds); 'Now on' = $On; Kind = $Kind })
+    param($Run, [string]$Name, [string]$Result, [string]$On, [int]$Seconds = -1, [string]$Kind, [string]$Took = 'time')
+    $row = [pscustomobject]@{ VM = $Name; Result = $Result; Time = (Format-StepTime $Seconds); 'Now on' = $On; Kind = $Kind; Took = $Took }
+    $Run.Results = @($Run.Results) + @($row)
     if ($Run.Ended -or -not (Test-MoveListEnds -Kind $Kind)) { return }
     $Run.Ended = "$Name failed first"
     if ($Kind -eq 'left') { $Run.Ended = "$Name was left without the cluster's care" }
 }
 
-# What the time of a VM in the end table measures, by how the run moved (Run.Method): how long the VM
-# was off for its move by copy, or how long Hyper-V's live move took. A move step's own time is longer.
+# The words of the time of a VM in its end line, by how it moved: how long a VM that ran was off for
+# its move by copy, how long the copy of a VM that was off took until it was registered, or how long
+# Hyper-V's own move of the VM (Move-VM) took.
+function Get-MoveTookWords {
+    param($Ctx)
+    if ("$($Ctx.Plan.Method)" -ne 'copy') { return 'moved in' }
+    if ("$($Ctx.StateBefore)" -eq 'Running') { return 'off for' }
+    return 'copied and registered in'
+}
+
+# What each of those words means, for the Time line.
+$script:MoveTookMeans = [ordered]@{
+    'off for'                  = '"off for" is how long a VM that ran was off for its move by copy, from its shut-down until it ran again'
+    'copied and registered in' = '"copied and registered in" is how long the copy of a VM that was off took, until Hyper-V had registered it'
+    'moved in'                 = "`"moved in`" is how long Hyper-V's move of the VM (Move-VM) took"
+    'time'                     = '"time" is how long the move of the VM itself took' }
+
+# The Time line under the end lines, in plain words: what the time of each VM of this run means (only the
+# words its lines use), and that the time of a step in the results table of a VM leaves out the waits for
+# an answer (Invoke-FlowStepRun).
 function Get-MoveEndTimeText {
     param($Run)
-    $what = 'how long the move of the VM itself took'
-    if ("$($Run.Method)" -eq 'copy') {
-        $what = 'how long the VM was off for its move by copy, from its shut-down until it was started again (registered, for a VM that was off)'
-    }
-    elseif ("$($Run.Method)" -eq 'live') { $what = "how long Hyper-V's move of the running VM (Move-VM) took" }
-    return "Time: $what. The time of the move step (I.4, O.2) in the table of each VM is longer: it holds the reads and checks of the step too."
+    $used = @($Run.Results | Where-Object { $_ -and "$($_.Time)" -ne '-' } | ForEach-Object { "$($_.Took)" })
+    $means = @($script:MoveTookMeans.Keys | Where-Object { $used -contains $_ } | ForEach-Object { $script:MoveTookMeans[$_] })
+    return ("Time: $($means -join '; '). The time of a step in the results table of each VM is the time the step worked: it holds the reads " +
+        'and checks of the step, and leaves out the time that its questions waited for your answer.')
 }
 
 # The end of a run: every marked VM with its result, its time and where it is now, one line for each
@@ -88,7 +106,11 @@ function Write-MoveEndTable {
     param($Run)
     Write-Section 'THE VMS OF THIS RUN'
     $rows = @($Run.Results | Where-Object { $_ })
-    foreach ($r in $rows) { Write-Line 'INFO' "$($r.VM) (now on $($r.'Now on'), time $($r.Time)): $($r.Result)" }
+    foreach ($r in $rows) {
+        $time = ''
+        if ("$($r.Time)" -ne '-') { $time = ", $($r.Took) $($r.Time)" }
+        Write-Line 'INFO' "$($r.VM) (now on $($r.'Now on')$time): $($r.Result)"
+    }
     if (@($rows | Where-Object { "$($_.Time)" -ne '-' }).Count -gt 0) { Write-Line 'INFO' (Get-MoveEndTimeText -Run $Run) }
     foreach ($note in @($Run.CardNotes | Where-Object { $_ })) { Write-Line 'INFO' $note }
 }
@@ -152,8 +174,9 @@ function New-MoveFinishCtx {
 # where it is found now (flow F, and after a move from the cluster that did not happen). The entry
 # gets 'role made again' (way 'to this server') or 'role made' (way 'to the cluster'); after a no, a
 # failure or a step left out it keeps its result with a note. Once the role is back, the start of a VM
-# whose copy was broken off is offered in the same pass (Request-MoveBrokenStartAfterRole). Returns the
-# exit code: 0 done, 1 left out (the VM or its node cannot be used now), 2 no, 3 failed.
+# whose copy was broken off, and then the removal of what is left of the copy, are offered in the same
+# pass (Request-MoveBrokenStartAfterRole). Returns the exit code: 0 done, 1 left out (the VM or its
+# node cannot be used now), 2 no, 3 failed.
 function Invoke-MoveFinish {
     param($Run, $Entry, [string]$Title = '')
     if (-not $Title) { $Title = "Finish what was left: $($Entry.vm)" }

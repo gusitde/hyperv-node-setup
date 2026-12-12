@@ -136,8 +136,8 @@ function global:Get-HVOutRecordText {
 # The rows of the last table of the run (the end table of a flow).
 function global:Get-HVOutEndRows { return @(Get-HVEndRows) }
 
-# The rows of the last THE VMS OF THIS RUN of the console: one INFO line for each VM, "<VM> (now on <where>, time <t>): <result>",
-# as objects with VM, Result, Time and Now on (both flows).
+# The rows of the last THE VMS OF THIS RUN of the console: one INFO line for each VM, "<VM> (now on <where>, <words> <t>): <result>"
+# ("<VM> (now on <where>): <result>" without a time), as objects with VM, Result, Time ('-' for none), Took (the words) and Now on.
 function global:Get-HVEndRows {
     $lines = @($global:HVConsole)
     $start = -1
@@ -145,8 +145,11 @@ function global:Get-HVEndRows {
     if ($start -lt 0) { return @() }
     $rows = @()
     for ($i = $start + 1; $i -lt $lines.Count -and "$($lines[$i])" -notlike '==== *'; $i++) {
-        if ("$($lines[$i])" -notmatch '^  INFO  (?<vm>.+?) \(now on (?<on>.*?), time (?<time>[^)]*)\): (?<result>.*)$') { continue }
-        $rows += [pscustomobject][ordered]@{ VM = $Matches.vm; Result = $Matches.result; Time = $Matches.time; 'Now on' = $Matches.on }
+        $took = '(?<took>off for|copied and registered in|moved in|time)'
+        if ("$($lines[$i])" -notmatch "^  INFO  (?<vm>.+?) \(now on (?<on>[^,)]*)(, $took (?<time>[^)]*))?\): (?<result>.*)$") { continue }
+        $time = '-'
+        if ($Matches.time) { $time = $Matches.time }
+        $rows += [pscustomobject][ordered]@{ VM = $Matches.vm; Result = $Matches.result; Time = $time; Took = "$($Matches.took)"; 'Now on' = $Matches.on }
     }
     return $rows
 }

@@ -110,11 +110,24 @@ function Find-MoveGuestNow {
     return $true
 }
 
+# How to remove by hand the empty folders that a VM left at the source, run on the server that holds
+# them (named: $Fqdn '' is this server): each folder with the call that refuses a folder that holds
+# anything ([IO.Directory]::Delete, never a removal with its contents), the deepest first, the folder last.
+function Get-MoveEmptyFolderHand {
+    param([string]$Path, [string]$Where, [string]$Fqdn = '')
+    if (-not $Fqdn) { $Where = "this server ($("$env:COMPUTERNAME".ToUpperInvariant()))" }
+    $quoted = ConvertTo-QuotedLiteral "$Path".TrimEnd('\')
+    return ("its empty folders stay (the wizard does not remove them). To remove them, run on ${Where}: Get-ChildItem -LiteralPath $quoted " +
+        "-Recurse -Directory -Force | Sort-Object { `$_.FullName.Length } -Descending | ForEach-Object { [IO.Directory]::Delete(`$_.FullName) }; " +
+        "[IO.Directory]::Delete($quoted) (each call fails on a folder that holds anything)")
+}
+
 # The folder a VM left at the source, looked at (through the administrative share of a node): what is
 # still in it is named. The wizard deletes nothing there; after a move by copy (-Copy) it has
 # removed the files of the VM itself, as Hyper-V does after a move, and nothing else; when the run
 # kept the old disk files (-Kept), the line says that they stay on purpose; a folder that holds
-# no file then (the disks lay elsewhere) says that the kept files are not in it.
+# no file then (the disks lay elsewhere) says that the kept files are not in it, and how to remove its
+# empty folders by hand (Get-MoveEmptyFolderHand).
 function Write-MoveLeftFolder {
     param([string]$Fqdn, [string]$Path, [string]$Where, [switch]$Copy, [switch]$Kept)
     if (-not $Path) { return }
@@ -128,7 +141,8 @@ function Write-MoveLeftFolder {
     }
     $text = "the folder $Path on $Where could not be looked at"
     if ($left.State -eq 'files') { $text = "left in $Path on ${Where}: $(@($left.Files) -join ', ') ($note)" }
-    if ($left.State -eq 'empty') { $text = "the folder $Path on $Where holds no file now ($empty)" }
+    $hand = Get-MoveEmptyFolderHand -Path $Path -Where $Where -Fqdn $Fqdn
+    if ($left.State -eq 'empty') { $text = "the folder $Path on $Where holds no file now ($empty); $hand" }
     if ($left.State -eq 'none') { $text = "the folder $Path on $Where is gone" }
     Write-Line 'INFO' $text
 }

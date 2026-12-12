@@ -31,6 +31,10 @@ $script:PrereqFeatures = @(
     @{ Name = 'RSAT-Clustering-PowerShell'; Need = 'the module FailoverClusters'; By = 'step C.1 of phase 5' }
 )
 
+# The kinds of rows that the OK line at the start of a phase counts (Get-PrereqCheckedText), in its order.
+# PowerShell itself is not counted: without it the wizard does not start at all.
+$script:PrereqCountKinds = @('module', 'feature', 'program')
+
 # The programs of Windows the code runs, in the folder System32 or the Windows folder.
 $script:PrereqPrograms = @(
     @{ Name = 'bcdboot.exe'; Need = 'phase 1 (the boot files of the test VM, 1.9; the copy in the image is the other way)'; Phases = @() }

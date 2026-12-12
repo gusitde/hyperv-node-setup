@@ -51,7 +51,7 @@ Describe 'Flow I: the order of the questions' {
             Should -Be @('APP-SQL01:to this server:moved', 'APP-DB02:to this server:moved')
         (Get-HVP5Entry 'APP-SQL01').live | Should -Not -BeNullOrEmpty
         (Get-HVP5Entry 'APP-DB02').live | Should -Be ''
-        (Get-HVConsoleMatch '^  INFO  APP-SQL01 \(now on this server, time \d\d:\d\d\): moved$').Count | Should -Be 1
+        (Get-HVConsoleMatch '^  INFO  APP-SQL01 \(now on this server, moved in \d\d:\d\d\): moved$').Count | Should -Be 1
     }
     It 'two running VMs marked: the live question is asked once, with the two sentences of Microsoft and what a no does' {
         $null = Invoke-HVP5 -Answers @('2', 'y', 'y', 'y', 'y', 'y', 'y') -Keys @('1', '2', 'Enter')

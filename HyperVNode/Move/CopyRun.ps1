@@ -266,5 +266,5 @@ function Invoke-VMCopyMove {
         Close-MoveCopyMark -Record $Plan.Record -Mark $mark -Result (Get-MoveCopyEndText -Run $run -Problem $_)
         throw
     }
-    finally { if (-not $run.Ended) { Write-MoveCopyBroken -Plan $Plan -Mark $mark -Stage $run.Stage -Off $run.Off } }
+    finally { if (-not $run.Ended) { Write-MoveCopyBroken -Plan $Plan -Mark $mark -Stage $run.Stage -Off $run.Off -List $list } }
 }

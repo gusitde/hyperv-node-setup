@@ -196,15 +196,17 @@ function Update-MoveConfigCopies {
     foreach ($file in @($List | Where-Object { $_ -and $_.Kind -eq 'configuration' })) {
         if (Test-MoveFileAsRead -File $file -PollSeconds ([int]$Cfg.PollSeconds)) { continue }
         Write-Line 'INFO' "$($file.Leaf) was written by Hyper-V during the copy of the disks: it is copied again."
+        $file.Whole = $false
         Remove-Item -LiteralPath $file.To -Force -ErrorAction Stop
         Copy-MoveFileSettled -File $file -Cfg $Cfg
         $null = Confirm-MoveFileCopy -File $file -Cfg $Cfg
+        $file.Whole = $true
     }
 }
 
 # Copies every file of the list and compares each copy with what was read (Confirm-MoveFileCopy).
-# Throws at the first file that differs or cannot be copied; what was copied until then stays for
-# the caller to remove.
+# A file whose copy is the same is marked Whole (for the lines of a copy that is broken off). Throws at
+# the first file that differs or cannot be copied; what was copied until then stays for the caller to remove.
 function Copy-MoveFiles {
     param([object[]]$List, $Cfg)
     $sum = @{ Bytes = [int64]0; Copy = [double]0; Back = [double]0 }
@@ -214,6 +216,7 @@ function Copy-MoveFiles {
         Copy-MoveFileSettled -File $file -Cfg $Cfg
         $sum.Bytes += [int64]$file.Bytes; $sum.Copy += $watch.Elapsed.TotalSeconds
         $sum.Back += Confirm-MoveFileCopy -File $file -Cfg $Cfg
+        $file.Whole = $true
     }
     Update-MoveConfigCopies -List $List -Cfg $Cfg
     Write-Line 'INFO' (Get-MoveCopySumText -Sum $sum)
