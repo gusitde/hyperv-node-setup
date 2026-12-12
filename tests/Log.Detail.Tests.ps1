@@ -43,7 +43,7 @@ Describe 'The detail log: its start, its lines, a write that fails, and no detai
         $facts | Should -Contain 'BIOS: not read (UnauthorizedAccessException)'
         $facts | Should -Contain "wizard version: $script:ScriptVersion"
         @($facts | Where-Object { $_ -match '^kit: \d+ part files, SHA-256 [0-9a-f]{64} ' }).Count | Should -Be 1
-        @(Get-HVDetailKind -Path $detail -Kind 'END') | Should -Match '^exit code 0 \(0x00000000\), total time \d\d:\d\d:\d\d\.\d$'
+        @(Get-HVDetailKind -Path $detail -Kind 'END') | Should -Match '^exit code 0 \(0x00000000\), total time \d\d:\d\d:\d\d\.\d; the Windows events '
     }
 
     It 'S-LOG-2: a console line of any status: the same status and text, with the UTC time and the time since the start; many lines stay lines' {

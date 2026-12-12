@@ -12,12 +12,30 @@ function Get-MoveOldRole {
     return $null
 }
 
-# What the wizard does not set again when a role is made anew, in one line.
+# Two lists of names as one text to compare them: the names that are set, in upper case, sorted.
+function Get-MoveListKey {
+    param([object[]]$Items)
+    return (@($Items | Where-Object { "$_" } | ForEach-Object { "$_".ToUpperInvariant() } | Sort-Object) -join ',')
+}
+
+# What the wizard does not set again when a role is made anew, in one line: each fact of the old role
+# ($Old, as the record holds it) that the new role, read back after the step ($New, Get-ClusterVMGroup),
+# does not carry over. No value of Windows is assumed: the new role says what it has. '' when it has them all.
 function Get-MoveNotSetLine {
-    param($Group)
-    return ("The wizard does not set again: priority $(Format-MovePriority $Group.priority), preferred owners $(Format-MoveList $Group.preferred), " +
-        "anti-affinity classes $(Format-MoveList $Group.antiAffinity), failover threshold and period $($Group.failoverThreshold) in " +
-        "$($Group.failoverPeriod) hours, failback $($Group.autoFailback). The cluster's administrator sets them in Failover Cluster Manager.")
+    param($Old, $New)
+    $items = @()
+    if ("$($Old.priority)" -and "$($Old.priority)" -ne "$($New.Priority)") { $items += "priority $(Format-MovePriority $Old.priority)" }
+    if ((Get-MoveListKey $Old.preferred) -ne (Get-MoveListKey $New.Preferred)) { $items += "preferred owners $(Format-MoveList $Old.preferred)" }
+    if ((Get-MoveListKey $Old.antiAffinity) -ne (Get-MoveListKey $New.AntiAffinity)) {
+        $items += "anti-affinity classes $(Format-MoveList $Old.antiAffinity)"
+    }
+    $failover = "$($Old.failoverThreshold) in $($Old.failoverPeriod) hours"
+    if ("$($Old.failoverThreshold)" -and $failover -ne "$($New.FailoverThreshold) in $($New.FailoverPeriod) hours") {
+        $items += "failover threshold and period $failover"
+    }
+    if ("$($Old.autoFailback)" -and "$($Old.autoFailback)" -ne "$($New.AutoFailback)") { $items += "failback $($Old.autoFailback)" }
+    if ($items.Count -eq 0) { return '' }
+    return "The wizard does not set again: $($items -join ', '). The cluster's administrator sets them in Failover Cluster Manager."
 }
 
 # Step R.1 when it comes up: the VM by its id on exactly one usable node (Ctx.Node, Ctx.Vm), without a
@@ -92,7 +110,10 @@ function Set-MoveCareOnText {
         return
     }
     $Step.What = @("puts $($Ctx.Name) under the care of the cluster $cluster again: the cluster makes a role for it$named.")
-    if ($old) { $Step.What += Get-MoveNotSetLine -Group $old }
+    if ($old) {
+        $Step.What += ('After the step, the wizard names each fact of the old role that the new role does not carry over (priority, preferred ' +
+            'owners, anti-affinity classes, failover threshold and period, failback).')
+    }
     if ($Ctx.Way -eq 'to this server') { $Step.Why = @("its move did not happen, and $stops") }
     $Step.Ask = "Put $($Ctx.Name) back under the cluster's care?"
 }
@@ -139,12 +160,17 @@ function Invoke-MoveCareOn {
     Set-MoveTripCare -Ctx $Ctx -Care 'failed' -Why "$left (its role is $role)"
 }
 
-# After O.3: what the wizard did not set again, and a start action that differs from the one the VM
+# After O.3 or R.1: what the wizard did not set again (each fact of the old role that the new role, read
+# back as $Group, does not carry over), and after O.3 a start action that differs from the one the VM
 # had when it left the cluster.
 function Write-MoveCareNotes {
-    param($Ctx, $Vm)
+    param($Ctx, $Vm, $Group, [string]$Id)
+    $old = Get-MoveOldRole -Ctx $Ctx -Id $Id
+    $notSet = ''
+    if ($old) { $notSet = Get-MoveNotSetLine -Old $old -New $Group }
+    if ($notSet) { Write-Line 'INFO' $notSet }
+    if ($Id -ne 'O.3') { return }
     $origin = Get-MoveOrigin -Record $Ctx.Run.Record -Id $Ctx.Id
-    if ($origin.group) { Write-Line 'INFO' (Get-MoveNotSetLine -Group $origin.group) }
     $now = "$($Vm.AutomaticStartAction)"
     if ("$($origin.startAction)" -and $now -ne "$($origin.startAction)") {
         Write-Line 'INFO' "Its start action is $now; it was $($origin.startAction) when it left the cluster."
@@ -179,6 +205,6 @@ function Test-MoveCareOn {
         $bad = ("$($Ctx.Name) is $state now: Start-ClusterGroup -Cluster $(Get-MoveQuoted $Ctx.Run.ClusterAddress) -Name " +
             "$(Get-MoveQuoted "$($group.Name)") starts it (the wizard does not run it)")
     }
-    if ($ok -and $Id -eq 'O.3') { Write-MoveCareNotes -Ctx $Ctx -Vm $vm }
+    if ($ok -and $Id -ne 'T.3') { Write-MoveCareNotes -Ctx $Ctx -Vm $vm -Group $group -Id $Id }
     return (New-StepCheck -Ok $ok -Good "the cluster cares for $($Ctx.Name) now: its role '$($group.Name)' is $($group.State), the VM is $state" -Bad $bad)
 }

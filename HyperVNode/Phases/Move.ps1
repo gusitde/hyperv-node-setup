@@ -137,12 +137,16 @@ function New-ClusterToolsStep {
     return (New-FlowStep @step)
 }
 
-# Reads step C.1 back: the command Get-ClusterGroup is found now, and Windows did not ask for a restart.
+# Reads step C.1 back: Windows did not ask for a restart, Get-ClusterGroup is found, and the commands load in this
+# PowerShell window (the module is imported and Get-ClusterGroup is found: Prereq/Show.ps1).
 function Test-ClusterToolsStep {
     param($Ctx)
-    $bad = 'Get-ClusterGroup is still not found on this server'
-    if ($Ctx.Restart) { $bad = 'Windows asks for a restart after the feature: restart this server, then choose phase 5 again' }
-    return (New-StepCheck -Ok ((Test-ClusterTools) -and -not $Ctx.Restart) -Good 'the cluster commands are on this server' -Bad $bad)
+    $good = 'the cluster commands are on this server, and they load in this PowerShell window'
+    $restart = 'Windows asks for a restart after the feature: restart this server, then choose phase 5 again'
+    if ($Ctx.Restart) { return (New-StepCheck -Ok $false -Good $good -Bad $restart) }
+    if (-not (Test-ClusterTools)) { return (New-StepCheck -Ok $false -Good $good -Bad 'Get-ClusterGroup is still not found on this server') }
+    $load = Test-PrereqLoads -Module 'FailoverClusters' -Probe 'Get-ClusterGroup'
+    return (New-StepCheck -Ok $load.Ok -Good $good -Bad "$($load.Why), then choose phase 5 again")
 }
 
 # The INFO line of a session that cannot ask.
@@ -233,5 +237,7 @@ function Invoke-PhaseMove {
         Write-MoveCannotAsk
         return [int](@($run.Left | Where-Object { $_.Level -eq 'WARN' }).Count -gt 0)
     }
-    return (Invoke-MovePhaseFlow -Run $run -Pick (Select-MovePhaseFlow -Run $run))
+    $pick = Select-MovePhaseFlow -Run $run
+    if (-not $pick.Flow) { Set-PhaseRepaired -Count $run.Repaired }
+    return (Invoke-MovePhaseFlow -Run $run -Pick $pick)
 }

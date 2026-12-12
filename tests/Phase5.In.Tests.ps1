@@ -202,7 +202,8 @@ Describe 'Phase 5 flow I: a VM without a cluster role' {
         $global:HVAnswers.Count | Should -Be 0
         Get-HVInAt "Take X out of the cluster's care?" | Should -Be -1
         Get-HVInAt 'Move X now?' | Should -BeGreaterThan 0
-        @(Get-HVConsoleMatch '^  I\.[23] +.* DONE +-').Count | Should -Be 2
+        @(Get-HVConsoleMatch '^  I\.[23] +').Count | Should -Be 0 -Because 'a step that does not apply is not in the results table (S-WORDS-2)'
+        @(Get-HVConsoleMatch 'totals: 3 done, 0 failed, 0 not done').Count | Should -Be 1
         Get-HVInAt 'STEP 1/3  I.1  Check' | Should -BeGreaterThan 0
     }
 

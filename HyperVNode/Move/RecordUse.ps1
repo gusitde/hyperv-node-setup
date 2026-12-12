@@ -46,6 +46,43 @@ function Get-MoveHomeEntry {
     return $found[-1]
 }
 
+# The VMs that the record shows on a node without the cluster's care, their entries closed: for each
+# id whose latest entry went to the cluster with the result "moved, without the cluster's care: <why>"
+# (a plain no at step O.3, or this server makes no role). The entries, oldest first.
+function Get-MoveNoCareEntries {
+    param($Record)
+    $out = @()
+    foreach ($id in @($Record.Moves | Where-Object { $_ } | ForEach-Object { "$($_.id)" } | Select-Object -Unique)) {
+        $last = Get-MoveLast -Record $Record -Id $id
+        if ("$($last.way)" -eq 'to the cluster' -and "$($last.result)" -like "moved, without the cluster's care*") { $out += $last }
+    }
+    return $out
+}
+
+# What the record shows of the copy of an entry whose VM is still at its source: @{ Copy; Why; Update }.
+# Copy is the latest mark of its id on the way given ('to the cluster', 'to this server'), begun at the
+# time of the entry or later: open (broken off), ended with an error (Get-MoveCopyEndText), or repaired
+# after it was broken off; Why ends the sentence "The record shows its copy to <node> of <at>, which".
+# Without such a mark (Copy $null) the run ended before the move.
+function Get-MoveCopyHereWords {
+    param($Record, [string]$Id, [string]$Way, [string]$At)
+    $none = @{ Copy = $null; Why = ''; Update = 'not moved: the run ended before the move' }
+    $marks = @(@($Record.Copies) | Where-Object { $_ -and "$($_.id)" -eq $Id -and "$($_.way)" -eq $Way -and
+            [string]::CompareOrdinal("$($_.at)", $At) -ge 0 })
+    if ($marks.Count -eq 0) { return $none }
+    $m = $marks[-1]
+    $broken = 'not moved: its copy was broken off'
+    if (-not "$($m.ended)") {
+        return @{ Copy = $m; Update = $broken
+            Why = 'was broken off before it ended (the window closed, or Ctrl+C); what is left of it is named on its own line.' }
+    }
+    if ("$($m.result)" -like 'ended with an error*') { return @{ Copy = $m; Why = "$($m.result)"; Update = 'not moved: its copy ended with an error' } }
+    if ("$($m.result)" -eq 'repaired after it was broken off') {
+        return @{ Copy = $m; Why = "was broken off before it ended, and repaired at $($m.ended)."; Update = $broken }
+    }
+    return $none
+}
+
 # True when the record holds the proof of the path for this cluster (its name, case ignored).
 function Test-MoveProof {
     param($Record, [string]$Cluster)
@@ -86,7 +123,7 @@ function Set-MoveRepairUnsafe {
 function New-MoveEntryCard {
     param($Plan, $Card)
     $now = "$(Get-MoveCardTarget -Plan $Plan -Card $Card)"
-    if (-not "$($Card.Switch)") { $now = '' }
+    if (-not "$($Card.Switch)") { $now = Get-MoveBackSwitch -Plan $Plan -Card $Card }
     return [ordered]@{ name = "$($Card.Name)"; mac = (ConvertTo-MoveMac "$($Card.Mac)"); was = "$($Card.Switch)"; now = $now
         dynamic = [bool]$Card.DynamicMac; vlan = "$($Card.Vlan)" }
 }

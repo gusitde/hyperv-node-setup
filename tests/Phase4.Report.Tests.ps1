@@ -35,8 +35,8 @@ Describe 'Phase 4: the report from the saved scan' {
         }
         It 'it says which scan the report is made from' {
             $null = Invoke-HVTestReport
-            (Get-HVLineMatch '^INFO From the scan of \d{4}-\d\d-\d\d \d\d:\d\d: HV-NODE-01 and the cluster AZL-OLD \(3 node\(s\), 7 VM\(s\)\)$').Count |
-                Should -Be 1
+            $from = '^INFO From the scan of \d{4}-\d\d-\d\d \d\d:\d\d UTC[+-]\d\d:\d\d: HV-NODE-01 and the cluster AZL-OLD \(3 node\(s\), 7 VM\(s\)\)$'
+            (Get-HVLineMatch $from).Count | Should -Be 1
         }
         It 'the sizing lines: the two sides, memory, disk, processors, the fit' {
             $null = Invoke-HVTestReport

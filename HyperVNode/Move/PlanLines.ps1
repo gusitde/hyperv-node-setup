@@ -42,6 +42,8 @@ function Format-MoveVlan {
 # of the switches at the destination decide.
 function Get-MoveCardTarget {
     param($Plan, $Card)
+    $back = Get-MoveBackSwitch -Plan $Plan -Card $Card
+    if ($back) { return $back }
     $mac = ConvertTo-MoveMac "$($Card.Mac)"
     if (@($Plan.Disconnect | Where-Object { "$($_.Mac)" -eq $mac }).Count -gt 0) { return '' }
     $said = @($Plan.Connect | Where-Object { "$($_.Mac)" -eq $mac }) | Select-Object -First 1
@@ -58,7 +60,8 @@ function Get-MoveCardLines {
     foreach ($card in @($Plan.Row.cards | Where-Object { $_ })) {
         $to = Get-MoveCardTarget -Plan $Plan -Card $card
         $text = "card '$($card.Name)' ($(ConvertTo-MoveMac "$($card.Mac)")): on the switch '$($card.Switch)' now; "
-        if (-not "$($card.Switch)") { $text = "card '$($card.Name)' ($(ConvertTo-MoveMac "$($card.Mac)")): not connected to a switch, and it stays so" }
+        $head = "card '$($card.Name)' ($(ConvertTo-MoveMac "$($card.Mac)")): "
+        if (-not "$($card.Switch)") { $text = $head + (Get-MoveNotConnectedText -Card $card -Plan $Plan) }
         elseif ($null -eq $to) { $text += "$there has no switch of that name, and none is chosen for it" }
         elseif ("$to" -eq '') { $text += (Get-MoveUnconnectedText -Card $card -Plan $Plan) }
         elseif ("$to" -eq "$($card.Switch)") { $text += "it goes on the switch of that name on $there" }

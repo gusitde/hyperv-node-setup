@@ -100,6 +100,7 @@ What phase 5 shows, in order. Reads and warnings come first, then the one change
    - whether the path is proven: "The path is proven with <node> (<cluster>) on <time>; <care>." The care is "the cluster let the test VM go without stopping it, and this server gave it its role back", "the cluster's care was not tried with the test VM", or "the cluster's care failed: <why>". When it is not proven: "The path is not proven yet for <cluster>: 'Prove the path' moves the test VM to a node and back." When the record proves it for another cluster, the line says so before the colon: "(the record proves it for <cluster>, another cluster)". When the test VM on this server is not the one that made the trip (it was made again, so its id differs), a WARN says: "The proof of the path (with <node> on <time>) is of an earlier test VM ...: Run 'Prove the path' again before you rely on the proof." It does not stop anything;
    - where the test VM is: "The test VM <name> is on this server.", "The test VM <name> was not found on this server.", or, for a proof that did not end, "The test VM is on <node> since <time>, a proof that did not end: 'Prove the path' brings it back." For a proof that did not end, two cases are a WARN line: a node that could not be asked ("The test VM of a proof that did not end is <where>; not asked: <names>. 'Prove the path' goes on once <names> can be asked.") and a twin ("The test VM is registered <places>: a twin. Two copies of one VM must never run."). When the VMs of this server cannot be read: WARN "The VMs of this server could not be read: <first line>";
    - the VMs on this server that the record says came from the cluster: "On this server from the cluster (the record says so): <names>";
+   - the VMs that the record shows on a node without the cluster's care, their entries closed (a plain no at step O.3, or this server makes no role): "On a node WITHOUT the cluster's care (the record says so): <VM> on <node> since its move of <time> (<why>); ...". It is what the record says, not read now. <time> is when the move of that VM began (its entry in the record); the first page shows the time the phase ended, a minute or so later;
    - what was left half done, one line for each such VM (see "What is left where");
    - each move by copy that was broken off, one WARN line read now, then its two repairs (see "A copy that was broken off").
 8. **The choice** "What would you like to do?".
@@ -144,7 +145,7 @@ Then flows T and I run.
 | Move VMs from the cluster to this server | Flow I. Needs the proof. |
 | Move VMs from this server to the cluster | Flow O. Needs the proof. |
 | Remove the old files that earlier moves kept | Flow K. Shown only while the record of the moves names old disk files that a move by copy kept at its source. |
-| Back to the first page | Leaves phase 5 with exit code 2. The first page then notes "stopped by you". |
+| Back to the first page | Leaves phase 5 with exit code 2. The first page then notes "stopped by you", or "repaired: <n> broken copy" when this page repaired moves by copy that were broken off. |
 
 The chosen flow runs once, and its exit code is the exit code of the phase. When no usable answer comes (three tries), the phase ends with exit code 2 as well. The first page comes back by itself.
 

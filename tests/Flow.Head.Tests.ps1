@@ -83,7 +83,7 @@ Describe 'The results table' {
             [pscustomobject]@{ Id = "1.$_"; Name = "n $_"; Result = $_; Seconds = 61; Detail = '' }
         }
         Write-FlowSummary -Title 'T' -Rows $rows
-        (Get-HVConsoleMatch '^  totals: 2 done, 1 failed, 3 not done$').Count | Should -Be 1
+        (Get-HVConsoleMatch '^  totals: 2 done, 1 failed, 3 not done \(1 stopped by an answer, 1 left out, 1 not reached\)$').Count | Should -Be 1
         (Get-HVConsoleMatch '^  1\.OK +n OK +OK +01:01$').Count | Should -Be 1
     }
     It 'a long name is cut to 45 characters and three dots' {

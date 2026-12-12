@@ -93,7 +93,7 @@ Describe 'Phase 3: a side that cannot be read' {
             $m = (& $script:Saved).meta
             $m.script | Should -Be $script:ScriptVersion; $m.account | Should -Be 'CORP\hvadmin'
             $m.accountBlock | Should -Be 'is marked "Account is sensitive and cannot be delegated"'
-            $m.scannedAt | Should -Match '^\d{4}-\d\d-\d\d \d\d:\d\d$'
+            $m.scannedAt | Should -Match '^\d{4}-\d\d-\d\d \d\d:\d\d UTC[+-]\d\d:\d\d$'
         }
         It 'no block: accountBlock is saved as an empty text' {
             Mock Get-AccountDelegationBlock { '' }

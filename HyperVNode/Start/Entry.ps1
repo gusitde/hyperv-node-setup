@@ -61,23 +61,40 @@ function Write-RunFailed {
 }
 
 # What Setup-HyperVNode.ps1 calls: one run with a log and its detail log (Log/DetailLog.ps1). $Bound
-# holds the parameters that were given, $ScriptRoot the folder of Setup-HyperVNode.ps1. Returns the
-# exit code of the run.
+# holds the parameters that were given, $ScriptRoot the folder of Setup-HyperVNode.ps1. A run that ends
+# with a failed step names entry L before its exit line, unless the first page did. Returns the exit
+# code of the run.
 function Start-HyperVNode {
     param([System.Collections.IDictionary]$Bound, [string]$ScriptRoot)
     $script:ScriptRoot = $ScriptRoot
     $script:EmptyAnswers = 0
     $script:TypedAnswers = 0
+    $script:SupportHintSaid = $false
+    Reset-PrereqFeatures
     $logging = Start-RunLog
     if ($logging) { Start-DetailLog -LogPath $script:LogFile }
     $exitCode = 3
     $ended = $false
     try { $exitCode = [int]@(Invoke-HyperVNode -Bound $Bound)[-1]; $ended = $true }
     catch { Write-RunFailed -ErrorRecord $_; $exitCode = 3; $ended = $true }
-    finally {
-        if ($ended) { Write-RunEnd -ExitCode $exitCode }
-        Close-DetailLog -ExitCode $exitCode -Ended $ended
-        if ($logging) { $null = Stop-Transcript; Write-Host "Log: $script:LogFile" }
-    }
+    finally { Close-Run -ExitCode $exitCode -Ended $ended -Logging $logging }
     return $exitCode
+}
+
+# The end of a run, in the order that leaves the most behind when the window is closed on the way (that
+# ends the process where it is): the exit line (after a failed step the line that names entry L before
+# it), the END entry of the detail log, which says that the Windows events of the run follow in their
+# file, the close of the run's log, and last the read of the Windows events (it can take a minute: an INFO
+# line says so first, so that the wait does not look like a hang), with its FACT entry after END
+# (Close-DetailLog). A run stopped from outside ($Ended false) has no exit line.
+function Close-Run {
+    param([int]$ExitCode, [bool]$Ended, [bool]$Logging)
+    if ($Ended) { Write-SupportZipHint -ExitCode $ExitCode -AtEnd; Write-RunEnd -ExitCode $ExitCode }
+    Write-DetailEnd -ExitCode $ExitCode -Ended $Ended
+    if ($Logging) {
+        try { $null = Stop-Transcript -ErrorAction Stop } catch { $null = $_ }
+        Write-Host "Log: $script:LogFile"
+    }
+    if (Test-DetailLogOpen) { Write-Line 'INFO' 'Reading the Windows events of the run for the log: this can take a minute.' }
+    Close-DetailLog -ExitCode $ExitCode -Ended $Ended
 }

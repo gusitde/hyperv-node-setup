@@ -6,7 +6,8 @@
 # LINE (what the wizard wrote to the console through its own writers), ASK and ANSWER (every question
 # and how it was answered; a secret answer is "(not shown)"), STEP (the begin and the end of every
 # step), ERROR (the full error, Log/Errors.ps1), EVENT (what Windows logged while a step failed,
-# Log/Events.ps1) and END (the exit code and the total time).
+# Log/Events.ps1) and END (the exit code and the total time). END is not the last entry: after it come
+# the LINE that says the Windows events of the run are read, and the FACT of that read (Close-Run).
 # The log never stops, slows or changes a run: every part of it is in try/catch, the first part that
 # fails is said once (WARN) and nothing more is written in that run. Without an open detail log (the
 # tests, a part used alone) every function of these files returns at once and touches nothing.
@@ -31,7 +32,7 @@ function Open-DetailLog {
     $script:DetailLog = $null
     if (-not $LogPath) { return }
     $script:DetailLog = @{ Path = [System.IO.Path]::ChangeExtension($LogPath, '.detail.log'); Watch = [System.Diagnostics.Stopwatch]::StartNew()
-        StartLocal = [DateTime]::Now; Dead = $false; StepUtc = $null; StepLocal = $null; Events = $null
+        StartLocal = [DateTime]::Now; Dead = $false; StepUtc = $null; StepLocal = $null; Events = $null; EndSaid = $false
     }
 }
 
@@ -97,24 +98,41 @@ function Write-DetailLog {
     catch { Stop-DetailLog -Why (Get-DetailWhy $_) }
 }
 
-# The end of the run: the Windows events of the run go into their file (Log/Events.ps1), then the last
-# entry says the exit code and the total time, and the detail log is closed. $Ended is false for a run
-# that was stopped from outside (Ctrl+C, a closed window): it has no exit code.
+# The END entry of the run: the exit code, the total time, and the file that the Windows events of the
+# run follow in. Written once. $Ended is false for a run that was stopped from outside (Ctrl+C, a closed
+# window): it has no exit code.
+function Write-DetailEnd {
+    param([int]$ExitCode, [bool]$Ended = $true)
+    if (-not (Test-DetailLogOpen) -or $script:DetailLog.EndSaid) { return }
+    $script:DetailLog.EndSaid = $true
+    try { Write-DetailLog -Kind 'END' -Text (Get-DetailEndText -ExitCode $ExitCode -Ended $Ended) } catch { $null = $_ }
+}
+
+# The close of the detail log: the END entry when it is not written yet, then the Windows events of the
+# run go into their file (Log/Events.ps1), with their FACT entry after END, and the detail log is closed.
 function Close-DetailLog {
     param([int]$ExitCode, [bool]$Ended = $true)
     if (Test-DetailLogOpen) {
-        try { Save-DetailEvents; Write-DetailLog -Kind 'END' -Text (Get-DetailEndText -ExitCode $ExitCode -Ended $Ended) }
-        catch { $null = $_ }
+        Write-DetailEnd -ExitCode $ExitCode -Ended $Ended
+        try { Save-DetailEvents } catch { $null = $_ }
     }
     $script:DetailLog = $null
 }
 
-# The text of the last entry: the exit code and the total time.
+# The text of the END entry: the exit code and the total time, and the file that the Windows events of the
+# run follow in (they are read after it, so a log whose last entry is END, or the LINE that says they are
+# read, was closed while they were read).
+# A run stopped from outside also says that the lines 'TerminatingError(): "The pipeline has been stopped."'
+# of its console log belong to that stop: PowerShell writes one for each command the stop ran through.
 function Get-DetailEndText {
     param([int]$ExitCode, [bool]$Ended)
     $total = 'total time ' + (Format-DetailSince $script:DetailLog.Watch.Elapsed)
-    if (-not $Ended) { return "the run was stopped from outside (Ctrl+C or a closed window): no exit code, $total" }
-    return "exit code $(Format-DetailCode $ExitCode), $total"
+    $follow = "the Windows events of the run follow in $(Get-DetailEventsPath)"
+    if (-not $Ended) {
+        return ("the run was stopped from outside (Ctrl+C or a closed window): no exit code, $total; the lines 'TerminatingError(): " +
+            "`"The pipeline has been stopped.`"' in the log of the console belong to this stop and are not errors; $follow")
+    }
+    return "exit code $(Format-DetailCode $ExitCode), $total; $follow"
 }
 
 # The answer to a typed question (Read-Answer): what was typed, or Enter with the default the prompt

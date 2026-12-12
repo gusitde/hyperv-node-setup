@@ -31,8 +31,8 @@ Describe 'A move left half done, the VM on a node without the cluster care: the 
         $null = Open-HVP5Left -Way $Way -Result $Result
         $before = Get-HVP5Snapshot
         Invoke-HVP5 -Answers @('2') | Should -Be 2
-        $warn = "^WARN APP-WEB01 is on AZL-N1 WITHOUT the cluster's care since 2026-12-08 10:30 \(Running\): the cluster does not restart it when its " +
-            'node fails\.$'
+        $warn = "^WARN APP-WEB01 is on AZL-N1 WITHOUT the cluster's care since its move of 2026-12-08 10:30 \(Running\): the cluster does not restart it " +
+            'when its node fails\.$'
         (Get-HVLineMatch $warn).Count | Should -Be 1
         Get-Choices | Should -Be @("Finish what was left: put APP-WEB01 back under the cluster's care", $script:Back)
         Get-HVP5Changes | Should -Be ''
@@ -44,7 +44,7 @@ Describe 'A move left half done, the VM on a node without the cluster care: the 
         $null = Add-NewVm -Result $Result
         Move-HVP5Vm -Name 'APP-NEW01' -To 'azl-n2.corp.example'
         $null = Invoke-HVP5 -Answers @('2')
-        (Get-HVLineMatch "^WARN APP-NEW01 is on AZL-N2 WITHOUT the cluster's care since 2026-12-08 10:30 \(Running\): the cluster does not restart it").Count |
+        (Get-HVLineMatch "^WARN APP-NEW01 is on AZL-N2 WITHOUT the cluster's care since its move of 2026-12-08 10:30 \(Running\): ").Count |
             Should -Be 1
         Get-Choices | Should -Be @("Finish what was left: put APP-NEW01 back under the cluster's care", $script:Back)
     }

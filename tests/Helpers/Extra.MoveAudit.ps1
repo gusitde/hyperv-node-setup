@@ -66,7 +66,7 @@ function global:Get-HVMoveUnknownParams {
 }
 
 # Every call of Invoke-CimMethod in the code of phase 5 as "<function>:<method>", the method as written ('?' when it is not a plain
-# word). Phase 5 calls one method of Hyper-V's WMI service: DestroySystem, in Remove-MovePlannedVM (Move/CopyUndo.ps1).
+# word). Phase 5 calls one method of Hyper-V's WMI service: DestroySystem, in Invoke-MovePlannedDestroy (Move/CopyUndo.ps1).
 function global:Get-HVMoveCimMethods {
     $out = @()
     foreach ($f in (Get-HVMoveCodeFiles)) {

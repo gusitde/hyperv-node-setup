@@ -30,6 +30,14 @@ function global:Get-HVDetailKind {
     return @(Get-HVDetailLines -Path $Path | Where-Object { $_ -match $head } | ForEach-Object { $_ -replace $head, '' })
 }
 
+# The entries of a detail log in their order, each as "<KIND> <text>" (the first line of its text).
+function global:Get-HVDetailEntries {
+    param([string]$Path)
+    $head = '^\S+ \| \+\S+ \| '
+    $lines = @(Get-HVDetailLines -Path $Path | Where-Object { $_ -match $head })
+    return @($lines | ForEach-Object { $part = $_ -split ' \| ', 4; "$($part[2].Trim()) $($part[3])" })
+}
+
 # A stand-in for one Windows event as Get-WinEvent returns it.
 function global:New-HVEvent {
     param([string]$Provider = 'Service Control Manager', [int]$Id = 7031, [int]$Level = 2, [string]$LevelName = 'Error',

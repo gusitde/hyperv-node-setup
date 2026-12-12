@@ -13,13 +13,16 @@
 #   Cpu                    the processors read in this run, by computer
 #   Results, Ended         the end table, and why the list ended ('' while it goes on)
 #   CardNotes              the lines for the cards whose switch name the destination lacked (Get-MoveCardFates)
+#   NoCare                 flow O: the VMs left on a node without the cluster's care whose entry is closed (Set-MoveRunNote)
 #   InSwitches             flow I: '<node>|<switch name>' -> the switch of this server for such cards, '' = not connected
+#   InBack                 flow I: '<id>|<card key>' -> the switch here that a card left not connected goes back on (Move/CardBack.ps1)
 #   Left                   what an earlier run left half done (Get-MoveLeftRows)
+#   Repaired               the broken copies repaired in this run (Close-MoveBrokenRepaired), for the note of the phase
 function New-MoveRun {
     param($Cfg)
     return @{ Cfg = $Cfg; Link = $null; Cluster = ''; ClusterAddress = ''; Nodes = @(); Others = @(); Record = $null
         Account = @{ Why = ''; Unread = '' }; Gap = $null; Cloud = @{ State = 'no'; Yes = @(); Unread = @() }; Live = ''; LiveAt = ''; Method = ''
-        Keep = $false; CardNotes = @(); InSwitches = @{}
+        Keep = $false; CardNotes = @(); InSwitches = @{}; InBack = @{}; NoCare = @(); Repaired = 0
         Cpu = @{}; Results = @(); Ended = ''; Left = @(); HostLabel = "$env:COMPUTERNAME".ToUpperInvariant(); HostFqdn = '' }
 }
 
@@ -141,6 +144,9 @@ function Write-MoveVMsState {
     if ($stale) { Write-Line 'WARN' $stale }
     $came = @($here | Where-Object { Get-MoveOrigin -Record $Run.Record -Id "$($_.id)" } | ForEach-Object { "$($_.name)" })
     if ($came.Count -gt 0) { Write-Line 'INFO' "On this server from the cluster (the record says so): $($came -join ', ')" }
+    $bare = @(Get-MoveNoCareEntries -Record $Run.Record | ForEach-Object {
+            "$($_.vm) on $($_.to) since its move of $($_.at) ($("$($_.result)" -replace "^moved, without the cluster's care: ", ''))" })
+    if ($bare.Count -gt 0) { Write-Line 'INFO' "On a node WITHOUT the cluster's care (the record says so): $($bare -join '; ')" }
 }
 
 # The state of phase 5, read now: the proof, the test VM, the VMs from the cluster, and what was
@@ -170,7 +176,8 @@ function Get-MoveLeftUnreadText {
 function Set-MoveLeftNoCare {
     param($Run, $Row, [string]$Node, $Vm)
     $e = $Row.Entry
-    $Row.Why = "$($e.vm) is on $Node WITHOUT the cluster's care since $($e.at) ($($Vm.State)): the cluster does not restart it when its node fails."
+    $Row.Why = ("$($e.vm) is on $Node WITHOUT the cluster's care since its move of $($e.at) ($($Vm.State)): the cluster does not restart it " +
+        'when its node fails.')
     $gap = Get-MoveCareGapText -Run $Run -Id "$($e.id)" -Node $Node
     if ($gap) {
         $Row.Why += " $($gap.Substring(0, 1).ToUpperInvariant())$($gap.Substring(1)), then choose phase 5 again."
@@ -236,11 +243,21 @@ function Get-MoveLeftRow {
     $row.Level = 'INFO'
     $row.Where = 'this server'
     if ("$($Entry.way)" -eq 'to this server') { $row.Why = "$name arrived on this server after the run that moved it ended."; $row.Update = 'moved' }
-    else {
-        $row.Why = "$name is still on this server: the run that was to move it ended before the move."
-        $row.Update = 'not moved: the run ended before the move'
-    }
+    else { Set-MoveLeftHere -Run $Run -Row $row }
     return $row
+}
+
+# An open entry of a move to the cluster whose VM is still on this server: what the record shows. A
+# copy that was broken off, ended with an error (how far it got, what was put back, the error) or was
+# repaired is said with its mark (Get-MoveCopyHereWords); else the run ended before the move.
+function Set-MoveLeftHere {
+    param($Run, $Row)
+    $e = $Row.Entry
+    $said = Get-MoveCopyHereWords -Record $Run.Record -Id "$($e.id)" -Way "$($e.way)" -At "$($e.at)"
+    $Row.Update = $said.Update
+    $Row.Why = "$($e.vm) is still on this server: the run that was to move it ended before the move."
+    if (-not $said.Copy) { return }
+    $Row.Why = "$($e.vm) is still on this server. The record shows its copy to $($said.Copy.nodeLabel) of $($said.Copy.at), which $($said.Why)"
 }
 
 # What earlier runs left half done (Get-MoveLeft), each looked for now on this server and on the

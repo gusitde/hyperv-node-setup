@@ -6,7 +6,7 @@ BeforeAll {
     . (Join-Path $PSScriptRoot 'Helpers/Load.ps1')
     $script:Ask = 'Keep the old disk files at the source after each move\?'
     $script:Choice = 'Remove the old files that earlier moves kept'
-    $script:Stamp = '\A\d{4}-\d\d-\d\d \d\d:\d\d\z'
+    $script:Stamp = '\A\d{4}-\d\d-\d\d \d\d:\d\d UTC[+-]\d\d:\d\d\z'
 }
 AfterAll { Restore-HVEnvironment }
 

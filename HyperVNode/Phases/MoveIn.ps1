@@ -237,6 +237,9 @@ function Invoke-MoveIn {
     $kinds = Confirm-MoveInSwitchKinds -Run $Run -Rows $pick.Rows
     if ($kinds.Code -ne 0) { return $kinds.Code }
     $Run.InSwitches = $kinds.Value
+    $back = Confirm-MoveInCardsBack -Run $Run -Rows $pick.Rows
+    if ($back.Code -ne 0) { return $back.Code }
+    $Run.InBack = $back.Value
     foreach ($row in @($pick.Rows)) { Invoke-MoveInVM -Run $Run -Row $row }
     Write-MoveEndTable -Run $Run
     return (Get-MoveRunExit -Run $Run)

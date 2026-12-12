@@ -12,6 +12,26 @@ $script:Phases = @(
 )
 $script:PhaseResultWords = @{ 0 = 'done'; 1 = 'not complete'; 2 = 'stopped by you'; 3 = 'a step failed'; 10 = 'waits for the restart of Windows' }
 
+# What phase 5 notes for the result of its run (Set-PhaseNoCare): the number of VMs it left on a node
+# without the cluster's care by a plain no at step O.3, when nothing else stayed undone. The first
+# page then says "done; <n> VM(s) left without the cluster's care" for its exit code 1. 0 = no note.
+$script:PhaseNoCare = 0
+
+function Set-PhaseNoCare {
+    param([int]$Count)
+    $script:PhaseNoCare = $Count
+}
+
+# What phase 5 notes when its page repaired broken copies and then "Back to the first page" was
+# chosen (Set-PhaseRepaired): their number. The first page then says "repaired: <n> broken copy" for
+# its exit code 2, not "stopped by you". 0 = no note.
+$script:PhaseRepaired = 0
+
+function Set-PhaseRepaired {
+    param([int]$Count)
+    $script:PhaseRepaired = $Count
+}
+
 function Get-PhaseStatePath {
     return (Get-OutputPath -Name 'HyperV-Node.phases.json')
 }
@@ -32,9 +52,12 @@ function Read-PhaseState {
 # Notes the result of a phase that just ran. A note that cannot be written is left out: the first
 # page then says "not run yet", and the phase itself still reads the truth.
 function Save-PhaseResult {
-    param([int]$Phase, [int]$Code)
+    param([int]$Phase, [int]$Code, [int]$NoCare = 0, [int]$Repaired = 0)
     $state = Read-PhaseState
-    $state["$Phase"] = [pscustomobject]@{ code = $Code; at = (Get-TimeStamp) }
+    $one = [ordered]@{ code = $Code; at = (Get-TimeStamp) }
+    if ($NoCare -gt 0) { $one['noCare'] = $NoCare }
+    if ($Repaired -gt 0) { $one['repaired'] = $Repaired }
+    $state["$Phase"] = [pscustomobject]$one
     $out = [ordered]@{ _note = 'The result of the last run of each phase, as the first page of Setup-HyperVNode shows it.' }
     $out['_computer'] = "$env:COMPUTERNAME"
     foreach ($key in @($state.Keys | Sort-Object)) { $out[$key] = $state[$key] }
@@ -49,6 +72,13 @@ function Get-PhaseStateText {
     if (-not $note) { return 'not run yet' }
     $word = $script:PhaseResultWords[[int]$note.code]
     if (-not $word) { $word = "ended with code $($note.code)" }
+    $n = 0
+    if ([int]$note.code -eq 1 -and [int]::TryParse("$($note.noCare)", [ref]$n) -and $n -gt 0) {
+        $word = "done; $n VM$(if ($n -ne 1) { 's' }) left without the cluster's care"
+    }
+    if ([int]$note.code -eq 2 -and [int]::TryParse("$($note.repaired)", [ref]$n) -and $n -gt 0) {
+        $word = "repaired: $n broken $(if ($n -ne 1) { 'copies' } else { 'copy' })"
+    }
     return "$word ($($note.at))"
 }
 
@@ -119,13 +149,17 @@ function Get-PhaseLive {
 
 # Runs one phase and notes its result. A run of phase 1, 2 or 5 in a session that cannot ask, or that
 # stopped being able to ask on the way, is not noted: it says nothing about the phase. The phases 3, 4
-# and 6 only read and write their own file: their result is noted in every session.
-# Returns the exit code.
+# and 6 only read and write their own file: their result is noted in every session. A phase that needs
+# something that is not usable here, and that no step of the wizard installs, does not start (exit code 1,
+# Prereq/Show.ps1). Returns the exit code.
 function Invoke-Phase {
     param([int]$Number, $Cfg)
     $phase = @($script:Phases | Where-Object { $_.Number -eq $Number })[0]
+    if (Test-PhaseNeedsMissing -Number $Number -Cfg $Cfg) { return 1 }
     $couldChange = (Test-CanAsk)
+    $script:PhaseNoCare = 0; $script:PhaseRepaired = 0
     $code = [int]@(& $phase.Run $Cfg)[-1]
-    if (($couldChange -and (Test-CanAsk)) -or $Number -in 3, 4, 6) { Save-PhaseResult -Phase $Number -Code $code }
+    $notes = @{ NoCare = $script:PhaseNoCare; Repaired = $script:PhaseRepaired }
+    if (($couldChange -and (Test-CanAsk)) -or $Number -in 3, 4, 6) { Save-PhaseResult -Phase $Number -Code $code @notes }
     return $code
 }

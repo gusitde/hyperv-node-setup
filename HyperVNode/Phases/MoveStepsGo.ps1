@@ -19,7 +19,8 @@ function Get-MoveGoCardLines {
     $lines = @()
     foreach ($card in @($Plan.Row.cards | Where-Object { $_ })) {
         $to = Get-MoveCardTarget -Plan $Plan -Card $card
-        if (-not "$($card.Switch)") { $lines += "card '$($card.Name)': not connected, and it stays so"; continue }
+        $none = Get-MoveNotConnectedText -Card $card -Plan $Plan -Stays 'not connected, and it stays so'
+        if (-not "$($card.Switch)") { $lines += "card '$($card.Name)': $none"; continue }
         if ("$to" -eq '') { $lines += "card '$($card.Name)': $(Get-MoveUnconnectedText -Card $card -Plan $Plan)"; continue }
         $lines += "card '$($card.Name)': on the switch '$to' $There"
     }
@@ -223,6 +224,8 @@ function Invoke-MoveGo {
     }
     Set-MoveEntryKept -Ctx $Ctx
     $Ctx.Moved = $true
+    if ($Id -eq 'I.4') { Connect-MoveBackCards -Plan $Ctx.Plan }
+    if ($Id -in 'I.4', 'O.2') { Write-MoveCardsNow -Plan $Ctx.Plan }
 }
 
 # When step I.3 comes up: what stopped the move; it is left out for a VM that had no cluster role at

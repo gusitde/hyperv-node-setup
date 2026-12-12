@@ -10,6 +10,7 @@
 #   Folder, Volume   the folder at the destination, and the volume it lies on (a move onto the cluster)
 #   Switches         switch name at the source -> the switch chosen for it at the destination ('' = not connected)
 #   Have, Wishes     the switches the destination has, and MAC address -> the switch a card was on there before
+#   Back             flow I: card key -> the switch here that a card that is not connected goes back on (Move/CardBack.ps1)
 #   Connect          the cards of Hyper-V's report that get another switch (Test-MovePlan fills it)
 #   Disconnect       the cards of the report that are disconnected (a switch of Azure Local itself, or left so)
 #   Refused          what stops the move, as sentences; Deferred: Hyper-V's answers that only mean
@@ -25,7 +26,7 @@ function New-MovePlan {
     param($Row, $Vm, [string]$From, [string]$FromLabel, [string]$To, [string]$ToLabel, [string]$Folder, $Switches = @{})
     if ($null -eq $Switches) { $Switches = @{} }
     return @{ Row = $Row; Vm = $Vm; From = $From; FromLabel = $FromLabel; To = $To; ToLabel = $ToLabel; Folder = $Folder; Volume = $null
-        Switches = $Switches; Have = @(); Wishes = @{}; Connect = @(); Disconnect = @(); Refused = @(); Deferred = @(); Compared = $false
+        Switches = $Switches; Have = @(); Wishes = @{}; Back = @{}; Connect = @(); Disconnect = @(); Refused = @(); Deferred = @(); Compared = $false
         SourceChanged = $false; ChosenVolume = $null; Root = ''; Method = 'live'; Hard = $false; Keep = $false; Kept = @(); Editions = $false
         Record = $null }
 }

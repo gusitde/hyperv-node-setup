@@ -36,12 +36,11 @@ Describe 'Phase 5 flow I: a no' {
         (Get-HVInEnd 'X').Result | Should -Be 'stopped by you; its role was made again'
     }
 
-    It 'R.1 says what it does, what it does not set again, and shows the command' {
+    It 'R.1 says what it does, that it names what the new role does not carry over, and shows the command' {
         Invoke-HVIn -Answers @('y', 'y', 'n', 'y') | Should -Be 2
         Get-HVInAt "puts X under the care of the cluster AZL-OLD again: the cluster makes a role for it, named 'X' as before." | Should -BeGreaterThan 0
-        $left = 'The wizard does not set again: priority Medium (2000), preferred owners none, anti-affinity classes none, '
-        $left += 'failover threshold and period 1 in 6 hours, failback Prevent. The cluster''s administrator sets them in Failover Cluster Manager.'
-        Get-HVInAt $left | Should -BeGreaterThan 0
+        Get-HVInAt 'After the step, the wizard names each fact of the old role that the new role does not carry over' | Should -BeGreaterThan 0
+        Get-HVInAt 'The wizard does not set again' | Should -Be -1 -Because 'the new role, read back, has every value of the old one'
         Get-HVInAt 'its move did not happen, and a VM on a node that the cluster does not care for stops with its node.' | Should -BeGreaterThan 0
         Get-HVInAt "Command: Add-ClusterVirtualMachineRole -Cluster 'azl-old.corp.example' -VMId '$($script:X.VMId)' -Name 'X'" | Should -BeGreaterThan 0
         (Get-HVInLines 'OK' "the cluster cares for X now: its role 'X' is Online, the VM is Running").Count | Should -Be 1

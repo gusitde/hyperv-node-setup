@@ -40,7 +40,8 @@ Describe 'Step C.1: the cluster commands on this server' {
         Get-HVP5Changes | Should -Be 'Install-WindowsFeature=1'
         (Get-HVMoveCalls -Name 'Install-WindowsFeature')[0].Args.Name | Should -Be 'RSAT-Clustering-PowerShell'
         $global:HVWorld.ClusterTools | Should -BeTrue
-        (Get-HVConsoleMatch '^\s+OK\s+checked: the cluster commands are on this server$').Count | Should -Be 1
+        (Get-HVConsoleMatch '^\s+OK\s+checked: the cluster commands are on this server, and they load in this PowerShell window$').Count |
+            Should -Be 1
         (Get-HVConsoleMatch '^  C\.1 +Cluster commands +OK +\d\d:\d\d').Count | Should -Be 1
         Get-HVCallCount 'Restart-Computer' | Should -Be 0
         Get-HVP5Questions | Should -Be @($script:Ask, 'What would you like to do?')

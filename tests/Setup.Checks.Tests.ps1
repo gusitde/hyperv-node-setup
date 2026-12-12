@@ -80,7 +80,7 @@ Describe 'Phase 1 checks on the role, the ISO, the VM and the list' {
     It 'Test-SetupRole is Ok when the role runs' {
         $r = Test-SetupRole
         $r.Ok | Should -BeTrue
-        $r.Text | Should -Be 'the Hyper-V role is installed and running'
+        $r.Text | Should -Be 'the Hyper-V role is installed and running, and its commands load in this PowerShell window'
     }
     It 'Test-SetupRole is Ok when the role waits for the restart, and says so' {
         $global:HVWorld.Hypervisor = $false

@@ -21,13 +21,19 @@ function Get-MoveStartWords {
 }
 
 # Step I.5, a VM that came to this server: the line about its start action. A VM that had a cluster
-# role at I.1 and has the start action Nothing gets the WARN and is asked after the step (StartAsk).
+# role at I.1 and has the start action Nothing is asked after the step (StartAsk): a WARN when it ran
+# before the move (the cluster started it), an INFO when it was off (nobody started it then).
 function Write-MoveStartLine {
     param($Ctx)
     $now = "$($Ctx.Row.startAction)"
     if ($Ctx.Group -and $now -eq 'Nothing') {
-        Write-Line 'WARN' "$($Ctx.Name) does not start by itself when this server restarts. The cluster started it before. You are asked after this step."
         $Ctx.StartAsk = $true
+        if ("$($Ctx.StateBefore)" -eq 'Running') {
+            Write-Line 'WARN' "$($Ctx.Name) does not start by itself when this server restarts. The cluster started it before. You are asked after this step."
+            return
+        }
+        Write-Line 'INFO' ("$($Ctx.Name) is off, and has the start action Nothing: once you start it, it does not start by itself when this " +
+            'server restarts. You are asked after this step.')
         return
     }
     Write-Line 'INFO' "$($Ctx.Name) keeps $(Get-MoveStartWords $now)."
@@ -39,7 +45,9 @@ function Request-MoveStartAction {
     param($Ctx)
     if (-not $Ctx.StartAsk) { return }
     $cmd = "Get-VM -Id $(ConvertTo-QuotedLiteral "$($Ctx.Id)") | Set-VM -AutomaticStartAction StartIfRunning"
-    $why = @("Its automatic start action is Nothing: the cluster started it before, and on this server nothing does.",
+    $was = 'the cluster started it before, and on this server nothing does'
+    if ("$($Ctx.StateBefore)" -ne 'Running') { $was = 'on this server nothing starts it after a restart' }
+    $why = @("Its automatic start action is Nothing: $was.",
         "A yes sets its automatic start action to 'start if it was running' (StartIfRunning): after a restart of this server it starts again " +
         "when it was running before. Command: $cmd")
     if (-not (Read-YesNo -Question "Shall $($Ctx.Name) start by itself when this server restarts?" -Why $why)) {
@@ -79,7 +87,7 @@ function Restore-MoveTestStart {
     catch { Write-Line 'WARN' "The test VM has $now; putting back $then of step T.1 failed: $(Get-MoveErrorLine $_)"; return }
     $read = Get-MoveStartText -Action "$($back.AutomaticStartAction)" -Delay "$($back.AutomaticStartDelay)"
     if ($read -eq $then -or ("$($back.AutomaticStartAction)" -eq $want -and $delay -eq '')) {
-        Write-Line 'INFO' "The test VM has $read again, as step T.1 read it (after the way back it had $now)."
+        Write-Line 'INFO' "The test VM has $read again, as step T.1 read it (after its way to the node and back it had $now)."
         return
     }
     Write-Line 'WARN' "The test VM has $read now; $then of step T.1 could not be put back."

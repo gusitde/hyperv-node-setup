@@ -125,12 +125,17 @@ function Write-RightsCount {
     return 1
 }
 
-# The check of rights. Returns its exit code.
+# The check of rights, then what the wizard needs on this server (Prereq/Show.ps1). Returns its exit code: 0 only
+# when both are 0.
 function Invoke-CheckRights {
     param($Cfg)
     Write-Title 'Day 0 - Validate this server and this account'
     Write-Explain 'Answers two questions before anything is set up: does the signed-in account have the rights in the domain, and do this',
         'server and the cluster fit together? Then it shows every right for every phase: on this server, in Active Directory, on the',
-        'nodes and on the cluster. It only reads: nothing is changed. What cannot be tested is shown as NOT KNOWN, never as a PASS.'
-    return (Write-RightsRows -Rows @(Get-RightsRows -Cfg $Cfg))
+        'nodes and on the cluster, and last what the wizard needs on this server. It only reads: nothing is changed. What cannot be',
+        'tested is shown as NOT KNOWN, never as a PASS.'
+    $code = Write-RightsRows -Rows @(Get-RightsRows -Cfg $Cfg)
+    $needs = Write-PrereqRows -Rows @(Get-PrereqRows) -Cfg $Cfg
+    if ($needs -ne 0) { return 1 }
+    return $code
 }

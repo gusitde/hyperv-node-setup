@@ -1,5 +1,5 @@
 # A card on a private or internal switch whose name the node lacks (Move/CardSwitch.ps1, Move/Place.ps1, Move/Blockers.ps1,
-# Move/Plan.ps1, Move/CopyRun.ps1, Phases/MoveEnd.ps1): the wizard never puts such a card on an external switch alone. It says why,
+# Move/Plan.ps1, Move/CopyCards.ps1, Phases/MoveEnd.ps1): the wizard never puts such a card on an external switch alone. It says why,
 # asks, and "not connected" is what Enter takes; a card on an external switch here keeps the way of before; the end of the run
 # names what became of each card. Fictional names only. ASCII only.
 

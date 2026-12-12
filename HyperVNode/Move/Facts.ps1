@@ -6,13 +6,14 @@
 $script:MovePortProfileId = '9940cd46-8b06-43bb-b9d5-93d50381fd56'
 
 # Whether a VM with this id is on one computer ('' = this server): @{ Vm (the VM, or $null when it is
-# not registered there); Planned }. The list of all VMs of that computer decides, and an error of the
-# list goes to the caller, whatever its category: an error of Get-VM -Id is no answer (Hyper-V gives
-# the category ObjectNotFound also when it cannot reach that computer at all), and a computer that
-# cannot be asked is never taken as "the VM is not there". Get-VM -Id is asked too, quietly (many
+# not registered there); Planned; Held }. The list of all VMs of that computer decides, and an error
+# of the list goes to the caller, whatever its category: an error of Get-VM -Id is no answer (Hyper-V
+# gives the category ObjectNotFound also when it cannot reach that computer at all), and a computer
+# that cannot be asked is never taken as "the VM is not there". Get-VM -Id is asked too, quietly (many
 # look-ups expect no VM on that side, and its error would only put a TerminatingError line into the
 # run's log): a VM of the id that it finds and the list does not hold is a planned VM, a copy read and
-# never imported (Move/CopyUndo.ps1), never a VM. Planned is true then.
+# never imported (Move/CopyUndo.ps1), never a VM. Planned is true then, and Held is that planned VM as
+# Get-VM -Id returned it (it is discarded through Hyper-V's module with it: Remove-MovePlannedHeld).
 function Read-MoveVM {
     param([string]$Id, [string]$Fqdn)
     $where = @{}
@@ -23,7 +24,9 @@ function Read-MoveVM {
     $all = @(Get-VM @where -ErrorAction Stop)
     $of = { param([object[]]$List) @($List | Where-Object { $_ -and "$($_.VMId)" -ieq "$guid" }) | Select-Object -First 1 }
     $vm = & $of $all
-    return @{ Vm = $vm; Planned = ((-not $vm) -and [bool](& $of $found)) }
+    $held = $null
+    if (-not $vm) { $held = & $of $found }
+    return @{ Vm = $vm; Planned = [bool]$held; Held = $held }
 }
 
 # The VM with this id on one computer ('' = this server), or $null when it is not registered there

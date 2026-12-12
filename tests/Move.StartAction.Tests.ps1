@@ -30,10 +30,10 @@ Describe 'The start action of a VM after a move' {
         Restore-MoveTestStart -Ctx @{ Id = $script:Id; Trip = @{ startAction = 'StartIfRunning'; startDelay = '30' } } -Vm $vm
         Should -Invoke Set-VM -Times 1 -Exactly -ParameterFilter { "$AutomaticStartAction" -eq 'StartIfRunning' -and $AutomaticStartDelay -eq 30 }
         $line = '^INFO The test VM has the automatic start action StartIfRunning with a start delay of 30 s again, as step T\.1 read it ' +
-            '\(after the way back it had the automatic start action Nothing with a start delay of 0 s\)\.$'
+            '\(after its way to the node and back it had the automatic start action Nothing with a start delay of 0 s\)\.$'
         @(Get-HVLineMatch $line).Count | Should -Be 1
 
-        $role = @{ Id = $script:Id; Name = 'APP-ROLE01'; Group = @{ Name = 'APP-ROLE01' }; Row = @{ startAction = 'Nothing' } }
+        $role = @{ Id = $script:Id; Name = 'APP-ROLE01'; Group = @{ Name = 'APP-ROLE01' }; Row = @{ startAction = 'Nothing' }; StateBefore = 'Running' }
         Write-MoveStartLine -Ctx $role
         $warn = '^WARN APP-ROLE01 does not start by itself when this server restarts\. The cluster started it before\. You are asked after this step\.$'
         @(Get-HVLineMatch $warn).Count | Should -Be 1

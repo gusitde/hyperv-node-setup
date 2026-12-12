@@ -2,7 +2,7 @@
 # own: the start of the VM at its source, and the removal of the files of the copy. Nothing else is
 # changed, and a session that cannot ask only reads. A VM of flow I is on its node without its
 # cluster role (I.2 took it off before the copy): its role comes back first ('Finish what was left',
-# offered on the same page), and only then its start.
+# offered on the same page), and its start is offered right after it (Request-MoveBrokenStartAfterRole).
 
 # True when the VM of a mark is to be started again at its source: it is registered there and not at
 # the destination (whole: the copy never took it off its source), it is off, and it ran before.
@@ -24,8 +24,8 @@ function Get-MoveBrokenRoleFirst {
     if (@($Left | Where-Object { $_ -and $_.Offer -and "$($_.Entry.id)" -eq "$($m.id)" }).Count -eq 0) {
         return "${head}: this page does not offer step R.1 for it now; the lines above say what stands in the way."
     }
-    return ("${head}: choose 'Finish what was left: put $($m.vm) back under the cluster's care' (step R.1); the next start of phase 5 " +
-        'then offers its start.')
+    return ("${head}: choose 'Finish what was left: put $($m.vm) back under the cluster's care' (step R.1); its start is offered right " +
+        'after it.')
 }
 
 # The command that starts the VM of a mark again: the cluster starts a VM that has its role
@@ -128,7 +128,7 @@ function Get-MoveBrokenRemoveAsk {
     if ($Now.Planned) {
         $ask = "Discard the planned VM and remove the files of the broken copy of $($m.vm) on $($s.ToText)?"
         $text += ("First discards the planned VM of its id that Hyper-V holds on $($s.ToText) (the copy, read and never imported: not a " +
-            "VM). Command: $(Get-MovePlannedHandText -Id "$($m.id)" -Fqdn $s.To)")
+            "VM). Command: $(Get-MovePlannedRunText -Id "$($m.id)" -Fqdn $s.To)")
     }
     $list = @($There | ForEach-Object { "$($_.Path) ($(Format-MoveFileSize $_.Bytes))" })
     if ($list.Count -gt 0) { $text += "Removes only these files of the broken copy on $($s.ToText): $($list -join '; ')." }
@@ -139,17 +139,21 @@ function Get-MoveBrokenRemoveAsk {
 
 # Discards the planned VM of a mark at its destination and reads back that none is left (Move/CopyUndo.ps1),
 # in a line. Returns $true when none is left; else the files of the copy stay, and the line says how to
-# discard it by hand.
+# discard it by hand. A discard through WMI (Hyper-V's module of this window did not discard it) adds to
+# the OK line that a move that then fails with a delete needs a new start of the wizard.
 function Clear-MoveBrokenPlanned {
     param($Run, $Now)
     $m = $Now.Mark; $s = $Now.Sides
-    $hand = "the files of the copy stay. Discard it there by hand: $(Get-MovePlannedHandText -Id "$($m.id)" -Fqdn $s.To)"
+    $hand = "the files of the copy stay. Discard it there by hand: $(Get-MovePlannedHandText -Id "$($m.id)" -Fqdn $s.To). $script:MovePlannedHandAfter"
     try { $planned = Get-MovePlannedVM -Id "$($m.id)" -Fqdn $s.To }
     catch { Write-Line 'WARN' "The planned VM of $($m.vm) on $($s.ToText) could not be read ($((Get-MoveErrorLine $_).TrimEnd('.'))): $hand"; return $false }
     $why = ''
-    if ($planned) { $why = Remove-MovePlannedVM -Planned $planned -Fqdn $s.To -Cfg $Run.Cfg }
+    $way = @{ Wmi = $false }
+    if ($planned) { $why = Remove-MovePlannedVM -Planned $planned -Fqdn $s.To -Cfg $Run.Cfg -Way $way }
     if ($why) { Write-Line 'WARN' "The planned VM of $($m.vm) on $($s.ToText) could not be discarded ($why): $hand"; return $false }
-    Write-Line 'OK' "checked: no planned VM of $($m.vm) is left on $($s.ToText)."
+    $then = ''
+    if ($way.Wmi) { $then = ' If the move then fails with a delete, start the wizard again.' }
+    Write-Line 'OK' "checked: no planned VM of $($m.vm) is left on $($s.ToText).$then"
     return $true
 }
 
@@ -199,7 +203,27 @@ function Invoke-MoveBrokenMark {
     if ($now.Dst) { Write-Line 'WARN' "Nothing is offered for $($Mark.vm): it is registered on both sides. Two copies of one VM must never run."; return }
     $started = Request-MoveBrokenStart -Now $now -Cluster "$($Run.ClusterAddress)" -Left @($Run.Left)
     $removed = Request-MoveBrokenRemove -Run $Run -Now $now
-    if ($started -and $removed) { Close-MoveCopyMark -Record $Run.Record -Mark $Mark -Result 'repaired after it was broken off' }
+    if ($started -and $removed) { Close-MoveBrokenRepaired -Run $Run -Mark $Mark }
+}
+
+# Closes the mark of a broken copy that is repaired, and counts it for the note of the phase (Run.Repaired).
+function Close-MoveBrokenRepaired {
+    param($Run, $Mark)
+    Close-MoveCopyMark -Record $Run.Record -Mark $Mark -Result 'repaired after it was broken off'
+    $Run.Repaired = [int]$Run.Repaired + 1
+}
+
+# After step R.1 gave a VM its cluster role back: the start of the VM of each open mark of its id is
+# offered in the same pass, read again now (Request-MoveBrokenStart). The mark is closed when it runs
+# (or was not due) and nothing of the copy is left at the destination.
+function Request-MoveBrokenStartAfterRole {
+    param($Run, [string]$Id)
+    foreach ($mark in @(Get-MoveCopyOpen -Record $Run.Record | Where-Object { "$($_.id)" -eq $Id })) {
+        $now = Read-MoveBrokenNow -Mark $mark -Cluster "$($Run.ClusterAddress)"
+        if ($now.Why -or -not $now.Src -or $now.Dst -or -not (Test-CanAsk)) { continue }
+        $left = ($now.Planned -or @($now.Files | Where-Object { $_.State -eq 'there' }).Count -gt 0)
+        if ((Request-MoveBrokenStart -Now $now -Cluster "$($Run.ClusterAddress)") -and -not $left) { Close-MoveBrokenRepaired -Run $Run -Mark $mark }
+    }
 }
 
 # Every copy that began and did not end, on the page of phase 5 (Read-MoveState).

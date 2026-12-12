@@ -50,7 +50,8 @@ Describe 'Under the build gap, the care of a proof counts only when the proof be
         $r = Set-MoveLeftNoCare -Run (New-GapRun -ProofCluster 'AZL-OTHER') -Row $row -Node 'AZL-N1' -Vm ([pscustomobject]@{ State = 'Off' })
         $r.Offer | Should -BeFalse
         $r.Lock | Should -BeFalse
-        $want = ("vm1 is on AZL-N1 WITHOUT the cluster's care since 2026-12-08 10:00 (Off): the cluster does not restart it when its node fails. " +
+        $want = ("vm1 is on AZL-N1 WITHOUT the cluster's care since its move of 2026-12-08 10:00 (Off): the cluster does not restart it " +
+            'when its node fails. ' +
             "This server's Windows is older than AZL-N1's, and the cluster's care was not proven from here: on AZL-N1, run " +
             "Add-ClusterVirtualMachineRole -VMId '$($global:HVFixId)', then choose phase 5 again.")
         $r.Why | Should -Be $want

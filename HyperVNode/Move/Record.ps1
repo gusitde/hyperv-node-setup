@@ -36,11 +36,12 @@ function Get-RecordFolder {
     return ''
 }
 
-# A time of the record as the wizard writes it (2026-12-08 09:41), or '' when it holds anything else.
+# A time of the record as the wizard writes it (2026-12-08 09:41 UTC+01:00; an older record has no zone),
+# or '' when it holds anything else.
 function Get-RecordStamp {
     param($Value)
     $text = Get-RecordText -Value $Value -Max 32
-    if ($text -match '\A[0-9][0-9 :.-]{0,31}\z') { return $text }
+    if ($text -match '\A[0-9][0-9 :.-]{0,31}( UTC[+-][0-9]{2}:[0-9]{2})?\z') { return $text }
     return ''
 }
 
