@@ -47,7 +47,7 @@ function Close-FlowStepUndone {
     if ($LeftOut -or $Step.OnNo -eq 'skip') { $Row.Result = 'SKIP' }
     $why = 'by your answer'
     if (-not (Test-CanAsk)) { $why = 'nobody can answer' }
-    if ($LeftOut) { $why = $LeftOut; $Row.Detail = $LeftOut }
+    if ($LeftOut) { $why = $LeftOut; $Row.Detail = $LeftOut } else { $Row.Answered = $true }
     Write-Line 'INFO' "$($Step.Id) $($Step.Name): not done, $why. Nothing was changed by this step."
     return $Row
 }
@@ -132,7 +132,7 @@ function Invoke-FlowStep {
 # asked inside it waited for an answer (Get-AnswerSeconds).
 function Invoke-FlowStepRun {
     param($Step, [int]$Number, [int]$Total, $Ctx, [bool]$AfterStop = $false)
-    $row = [pscustomobject]@{ Id = $Step.Id; Name = $Step.Name; Result = 'OK'; Seconds = 0; Detail = ''; Found = $false }
+    $row = [pscustomobject]@{ Id = $Step.Id; Name = $Step.Name; Result = 'OK'; Seconds = 0; Detail = ''; Found = $false; Answered = $false }
     $leftOut = ''
     $unready = ''
     try { if ($Step.Ready) { $leftOut = "$(& $Step.Ready $Ctx $Step)" } }

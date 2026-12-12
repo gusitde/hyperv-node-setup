@@ -1,6 +1,6 @@
 # What the wizard needs on this server (HyperVNode/Prereq): one row per thing in the day-0 validation, a feature that is
-# installed while its commands do not load, the stop at the start of a phase, and the proof after steps 1.4 and C.1 that the
-# commands load. The reads of the machine are stand-ins (Helpers/Extra.Prereq.ps1). Fictional names only. ASCII only.
+# installed while its commands do not load, the stop at the start of a phase, the OK line of a phase that nothing stops, and the
+# proof after steps 1.4 and C.1 that the commands load. The reads of the machine are stand-ins (Helpers/Extra.Prereq.ps1). Fictional names only. ASCII only.
 
 BeforeAll {
     . (Join-Path $PSScriptRoot 'Helpers/Load.ps1')
@@ -123,6 +123,45 @@ Describe 'What the wizard needs on this server' {
         Get-HVCallCount 'Invoke-PhaseMove' | Should -Be 1
         @(Get-PrereqRows | Where-Object { $_.Kind -eq 'module' -and $_.Name -eq 'FailoverClusters' })[0].Do |
             Should -Be 'It is installed by step C.1 of phase 5 of the wizard, which asks first.'
+    }
+
+    # S-PREREQ-5 A phase that nothing stops says in one OK line what was read, counted from the rows, and names what is not present.
+    #   Given   every row present; then the module FailoverClusters and the features RSAT-Clustering-PowerShell and Hyper-V
+    #           missing (steps C.1 and 1.4 install them) and explorer.exe missing (no step installs it, no phase stops for it);
+    #           then klist.exe missing as well, which stops phase 2,
+    #   When    phase 5 starts and reads what it needs, each time, and then phase 2,
+    #   Then    one OK line names this server and counts what is present by kind: 11 modules, 3 features, 3 programs; then 10
+    #           modules, 1 feature, 2 programs, and what is not present: the rows of one step in one group, in the order of the
+    #           catalog, with "it" for one row and "them" for more, and any other row with its state; each row is a FACT line of
+    #           the detail log; phase 2 gets its FAIL and no OK line,
+    #   So that the operator sees that the phase checked what it needs, and what a step will install, without a silent start,
+    #   As measured by the OK line, the FACT lines and the FAIL line.
+    It 'S-PREREQ-5: a phase that nothing stops says in one OK line what was read, counted from the rows, and what is not present' {
+        # Given: every row present
+        $global:HVPrereqFeatures = @{ 'Hyper-V' = 'Installed'; 'Hyper-V-PowerShell' = 'Installed'; 'RSAT-Clustering-PowerShell' = 'Installed' }
+        Mock Write-DetailLog { }
+        $server = "$env:COMPUTERNAME".ToUpperInvariant()
+        # When: phase 5 reads what it needs
+        Test-PhaseNeedsMissing -Number 5 -Cfg (New-HVCfg) | Should -BeFalse
+        # Then: one OK line with the counts by kind; every row is a FACT line of the detail log
+        @($global:HVLines) | Should -Be @("OK checked for phase 5: present on ${server}: 11 modules, 3 features, 3 programs (each is named in the detail log)")
+        Should -Invoke Write-DetailLog -Times 18 -Exactly -ParameterFilter { $Kind -eq 'FACT' -and $Text -like 'needed: *' }
+        # Given: rows that steps C.1 and 1.4 install are missing, and a program that no phase stops for
+        Hide-HVCommands @('Get-ClusterGroup')
+        $global:HVPrereqFeatures = @{ 'Hyper-V' = 'Available'; 'Hyper-V-PowerShell' = 'Installed'; 'RSAT-Clustering-PowerShell' = 'Available' }
+        $global:HVPrereqMissing = @('explorer.exe')
+        Clear-HVRun
+        Test-PhaseNeedsMissing -Number 5 -Cfg (New-HVCfg) | Should -BeFalse
+        # Then: the groups by step in the order of the catalog, "them" and "it", and the other row with its state
+        @($global:HVLines) | Should -Be @(("OK checked for phase 5: present on ${server}: 10 modules, 1 feature, 2 programs; not present: module " +
+                'FailoverClusters, feature RSAT-Clustering-PowerShell (step C.1 of phase 5 installs them, after asking); feature Hyper-V (step 1.4 ' +
+                'installs it, after asking); program explorer.exe (missing) - each is named in the detail log'))
+        # Given klist.exe missing too: phase 2 stops with its FAIL, and no OK line
+        $global:HVPrereqMissing = @('explorer.exe', 'klist.exe')
+        Clear-HVRun
+        Test-PhaseNeedsMissing -Number 2 -Cfg (New-HVCfg) | Should -BeTrue
+        @(Get-HVLineMatch '^FAIL Phase 2 needs klist\.exe ').Count | Should -Be 1
+        @(Get-HVLineMatch '^OK ').Count | Should -Be 0
     }
 
     # S-PREREQ-4 After step 1.4 or step C.1 installed its package, the step proves in this window that the commands load.

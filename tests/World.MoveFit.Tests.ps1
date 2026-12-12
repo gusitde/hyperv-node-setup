@@ -52,7 +52,7 @@ Describe 'the helpers of a run' {
         $null = Set-HVMoveProof
         Start-HVMovePhase -Choice 2 -Mark 3 | Should -Be 0
         Get-HVConsoleMatch '^\s+\[x\] 3  APP-DB02 ' | Should -Not -BeNullOrEmpty
-        Get-HVConsoleMatch '^  INFO  APP-DB02 \(now on this server, time \d\d:\d\d\): moved$' | Should -HaveCount 1
+        Get-HVConsoleMatch '^  INFO  APP-DB02 \(now on this server, moved in \d\d:\d\d\): moved$' | Should -HaveCount 1
     }
     It 'Read-HVMoveRecord reads the record that the run wrote, and says $null when there is none' {
         Read-HVMoveRecord | Should -BeNullOrEmpty
@@ -146,7 +146,7 @@ Describe 'flow I: one clustered running VM from the cluster to this server' {
     It 'lists the VM first among those that can move, and ends with exit code 0' {
         $script:Exit | Should -Be 0
         Get-HVConsoleMatch '^\s+\[x\] 1  APP-SQL01 ' | Should -Not -BeNullOrEmpty
-        Get-HVConsoleMatch '^  INFO  APP-SQL01 \(now on this server, time \d\d:\d\d\): moved$' | Should -HaveCount 1
+        Get-HVConsoleMatch '^  INFO  APP-SQL01 \(now on this server, moved in \d\d:\d\d\): moved$' | Should -HaveCount 1
     }
     It 'the VM is on this server once, still running, in its folder, with its MAC address, and not clustered' {
         $at = @(Get-HVMoveWhere -Id "$($script:Vm.VMId)")
@@ -194,7 +194,7 @@ Describe 'flow O: that VM back to the cluster and under the cluster care' {
     It 'the run in the other direction before it ended with 0, and this run ends with 0' {
         $script:Way | Should -Be 0
         $script:Exit | Should -Be 0
-        Get-HVConsoleMatch '^  INFO  APP-SQL01 \(now on AZL-N1, time \d\d:\d\d\): moved$' | Should -HaveCount 1
+        Get-HVConsoleMatch '^  INFO  APP-SQL01 \(now on AZL-N1, moved in \d\d:\d\d\): moved$' | Should -HaveCount 1
     }
     It 'the VM is on the node once, running, in the folder it came from, with its MAC address, under the cluster care' {
         $at = @(Get-HVMoveWhere -Id "$($script:Vm.VMId)")

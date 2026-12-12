@@ -24,7 +24,7 @@ Describe 'the end table of flow O' {
         Get-HVOutSeen '^==== THE VMS OF THIS RUN =+$' | Should -Be 1
         $rows = Get-HVOutEndRows
         @($rows | ForEach-Object { $_.VM }) | Should -Be @('APP-NEW01', 'APP-OFF01')
-        @($rows[0].PSObject.Properties.Name) | Should -Be @('VM', 'Result', 'Time', 'Now on')
+        @($rows[0].PSObject.Properties.Name) | Should -Be @('VM', 'Result', 'Time', 'Took', 'Now on')
         @($rows | ForEach-Object { $_.Result }) | Should -Be @('moved', 'moved')
         @($rows | ForEach-Object { $_.'Now on' }) | Should -Be @('AZL-N1', 'AZL-N1')
         $rows[0].Time | Should -Match '^\d\d:\d\d$'
@@ -123,7 +123,7 @@ Describe 'the end table of flow I' {
         $code | Should -Be 0
         $rows = Get-HVOutEndRows
         @($rows | ForEach-Object { $_.VM }) | Should -Be @('APP-WEB01', 'APP-DB02')
-        @($rows[0].PSObject.Properties.Name) | Should -Be @('VM', 'Result', 'Time', 'Now on')
+        @($rows[0].PSObject.Properties.Name) | Should -Be @('VM', 'Result', 'Time', 'Took', 'Now on')
         @($rows | ForEach-Object { $_.Result }) | Should -Be @('moved', 'moved')
         @($rows | ForEach-Object { $_.'Now on' }) | Should -Be @('this server', 'this server')
         Assert-HVOutChanges @{ 'Remove-ClusterGroup' = 2; 'Move-VM' = 2 }

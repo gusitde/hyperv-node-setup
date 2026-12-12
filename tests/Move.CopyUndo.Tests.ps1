@@ -146,7 +146,8 @@ Describe 'A planned VM that a move by copy leaves at the destination' {
         Set-HVAnswers @('yes')
         Request-MoveBrokenRemove -Run $run -Now $now | Should -BeTrue
         @(Get-HVConsoleMatch 'Discard the planned VM and remove the files of the broken copy of APP-COPY03 on AZL-N1\?').Count | Should -Be 1
-        @(Get-HVConsoleMatch 'First discards the planned VM of its id that Hyper-V holds on AZL-N1').Count | Should -Be 1
+        @(Get-HVConsoleMatch '^  What:    Discards the planned VM of its id that Hyper-V holds on AZL-N1').Count | Should -Be 1
+        @(Get-HVConsoleMatch "^  Command: Remove-VM -VM \(Get-VM -ComputerName '[^']+' -Id '[^']+'\) -Force ").Count | Should -Be 1
         $global:HVOrder | Should -Be @('discard', 'files')
         Should -Invoke Invoke-CimMethod -Times 1 -Exactly -ParameterFilter $script:DestroyFilter
         $wmi = ' If the move then fails with a delete, start the wizard again\.'

@@ -26,10 +26,10 @@ Describe 'The words of phase 5 after kit 11' {
     #           the note,
     #   Then    "with its MAC addresses" stands only for a card that had one, the others are named; one INFO line per card read
     #           back on AZL-N1 says its switch there or that it is not connected; a line under the end table says
-    #           that the time is how long the VM was off for its copy; the question has the lines What:, Why: and Command:; STATE says
-    #           the copy ended with an error while Hyper-V took in the copy, what was put back and the error; STATE names APP-OUT03 on
-    #           AZL-N1 without the cluster's care; I.2 is not in the table and the totals count 1 step; the first page reads "done; 1 VM
-    #           left without the cluster's care",
+    #           that the time "off for" is how long the VM was off for its copy (since S-WORDS-5 (bb)); the question has the
+    #           lines What:, Why: and Command:; STATE says the copy ended with an error while Hyper-V took in the copy, what was
+    #           put back and the error; STATE names APP-OUT03 on AZL-N1 without the cluster's care; I.2 is not in the table and
+    #           the totals count 1 step; the first page reads "done; 1 VM left without the cluster's care",
     #   So that a person reading the console or the first page is never told more than the wizard read,
     #   As measured by the texts, the lines, the console and the note.
     It 'S-WORDS-2: the verify text, the end table, the question, STATE, the results table and the first page say what was measured' {
@@ -40,9 +40,11 @@ Describe 'The words of phase 5 after kit 11' {
         Get-MoveMacSaid -Ctx @{ Plan = @{ Method = 'live' } } -Cards @($cards[1]) |
             Should -BeExactly "; no MAC address yet on the card 'New' (Hyper-V gives one when the VM is first turned on)"
 
-        $run = @{ Method = 'copy'; CardNotes = @(); Results = @([pscustomobject]@{ VM = 'APP-OUT02'; Result = 'moved'; Time = '00:05'; 'Now on' = 'AZL-N1' }) }
+        $run = @{ Method = 'copy'; CardNotes = @(); Results = @([pscustomobject]@{ VM = 'APP-OUT02'; Result = 'moved'; Time = '00:05'; 'Now on' = 'AZL-N1'
+                Took = 'off for' }) }
         Write-MoveEndTable -Run $run
-        @(Get-HVLineMatch '^INFO Time: how long the VM was off for its move by copy, from its shut-down until it was started again').Count | Should -Be 1
+        @(Get-HVLineMatch '^INFO Time: "off for" is how long a VM that ran was off for its move by copy, from its shut-down until it ran again').Count |
+            Should -Be 1
 
         Mock Get-MoveVM { [pscustomobject]@{ Name = 'APP-OUT02' } }
         Mock Get-VMNetworkAdapter { [pscustomobject]@{ Name = 'Front'; SwitchName = 'Lab-External' }; [pscustomobject]@{ Name = 'Back'; SwitchName = '' } }
@@ -89,6 +91,6 @@ Describe 'The words of phase 5 after kit 11' {
                 [pscustomobject]@{ VM = 'APP-OUT03'; Kind = 'left' }) }
         $global:HVNoCare | Should -Be 1
         Get-PhaseStateText -State @{ '5' = [pscustomobject]@{ code = 1; at = '2026-12-10 12:05'; noCare = 1 } } -Phase 5 |
-            Should -BeExactly "done; 1 VM left without the cluster's care (2026-12-10 12:05)"
+            Should -BeExactly "done; 1 VM left without the cluster's care (phase ended 2026-12-10 12:05)"
     }
 }

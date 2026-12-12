@@ -128,12 +128,19 @@ function Get-MoveUnconnectedText {
 }
 
 # The lines for the end of a run: each card of the VM of a plan whose switch name the destination
-# lacked, with the switch it was connected to there, or that it was left not connected.
+# lacked, with the switch it was connected to there, or that it was left not connected; and each card
+# that was not connected at the source and went back on its switch here (flow I, Get-MoveBackSwitch).
 function Get-MoveCardFates {
     param($Plan)
     if (-not $Plan) { return @() }
     $there = Get-MoveSideText -Plan $Plan -Side 'to'
     $lines = @()
+    foreach ($card in @($Plan.Row.cards | Where-Object { $_ -and -not "$($_.Switch)" })) {
+        $back = Get-MoveBackSwitch -Plan $Plan -Card $card
+        if (-not $back) { continue }
+        $lines += ("$($Plan.Row.name), card '$($card.Name)': back on '$back' on $there (it was there before it left, and not connected on " +
+            "$(Get-MoveSideText -Plan $Plan -Side 'from'))")
+    }
     foreach ($card in @($Plan.Row.cards | Where-Object { $_ -and "$($_.Switch)" })) {
         $to = Get-MoveCardTarget -Plan $Plan -Card $card
         if ($null -eq $to -or "$to" -eq "$($card.Switch)") { continue }

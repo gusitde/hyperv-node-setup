@@ -22,9 +22,9 @@ function Set-PhaseNoCare {
     $script:PhaseNoCare = $Count
 }
 
-# What phase 5 notes when its page repaired broken copies and then "Back to the first page" was
-# chosen (Set-PhaseRepaired): their number. The first page then says "repaired: <n> broken copy" for
-# its exit code 2, not "stopped by you". 0 = no note.
+# What phase 5 notes when its page repaired broken copies (Set-PhaseRepaired): their number. The first
+# page then adds "repaired: <n> broken copy" to the result, whatever it is ("done; repaired: 1 broken
+# copy", "stopped by you; repaired: 1 broken copy"). 0 = no note.
 $script:PhaseRepaired = 0
 
 function Set-PhaseRepaired {
@@ -65,7 +65,8 @@ function Save-PhaseResult {
     catch { $null = $_ }
 }
 
-# What the first page says after the name of a phase.
+# What the first page says after the name of a phase: its result, broken copies that its page repaired,
+# and when the phase ended (a VM's own time, in STATE, is when its move began).
 function Get-PhaseStateText {
     param([hashtable]$State, [int]$Phase)
     $note = $State["$Phase"]
@@ -76,10 +77,10 @@ function Get-PhaseStateText {
     if ([int]$note.code -eq 1 -and [int]::TryParse("$($note.noCare)", [ref]$n) -and $n -gt 0) {
         $word = "done; $n VM$(if ($n -ne 1) { 's' }) left without the cluster's care"
     }
-    if ([int]$note.code -eq 2 -and [int]::TryParse("$($note.repaired)", [ref]$n) -and $n -gt 0) {
-        $word = "repaired: $n broken $(if ($n -ne 1) { 'copies' } else { 'copy' })"
+    if ([int]::TryParse("$($note.repaired)", [ref]$n) -and $n -gt 0) {
+        $word += "; repaired: $n broken $(if ($n -ne 1) { 'copies' } else { 'copy' })"
     }
-    return "$word ($($note.at))"
+    return "$word (phase ended $($note.at))"
 }
 
 # The phase the first page offers: the first of the phases 1 to 4 that is not done, or whose line
@@ -121,8 +122,8 @@ function Get-PhaseLiveTest {
     try { $vms = @(Get-VM -ErrorAction Stop | Where-Object { "$($_.Name)" -eq "$($Cfg.VMName)" }) } catch { return $null }
     if ($vms.Count -gt 0) { return $null }
     $away = Get-PhaseTestAway -Name "$($Cfg.VMName)"
-    if ($away) { return @{ Text = "done ($($note.at)); $away"; Work = $false } }
-    return @{ Text = "has work again: the test VM $($Cfg.VMName) is not on this server (done $($note.at))"; Work = $true }
+    if ($away) { return @{ Text = "done (phase ended $($note.at)); $away"; Work = $false } }
+    return @{ Text = "has work again: the test VM $($Cfg.VMName) is not on this server (done, phase ended $($note.at))"; Work = $true }
 }
 
 # Phase 5 when the record of the moves holds a move by copy that began and did not end: the line for
@@ -130,7 +131,7 @@ function Get-PhaseLiveTest {
 function Get-PhaseLiveMoves {
     try { $open = @(Get-MoveCopyOpen -Record (Read-MoveRecord)) } catch { return '' }
     if ($open.Count -eq 0) { return '' }
-    return "broken off: the move by copy of $(@($open | ForEach-Object { "$($_.vm) ($($_.at))" }) -join ', ') did not end"
+    return "broken off: the move by copy of $(@($open | ForEach-Object { "$($_.vm) (began $($_.at))" }) -join ', ') did not end"
 }
 
 # What the first page reads now, beyond the notes (Get-PhaseLiveTest, Get-PhaseLiveMoves). Returns a

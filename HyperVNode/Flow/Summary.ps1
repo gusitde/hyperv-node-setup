@@ -36,13 +36,17 @@ function Write-FlowSummaryRow {
 }
 
 # What "not done" holds, in words, or '' when nothing is open: a check that found what stops the work
-# (STOP with Found), a step stopped by an answer (STOP), left out (SKIP), not reached (LEFT).
+# (STOP with Found), a step stopped by an answer (STOP, and a SKIP that a no or a session that cannot ask
+# gave: Answered), left out (any other SKIP: the step did not run), not reached (LEFT).
 function Get-FlowOpenText {
     param([object[]]$Rows)
     $found = @($Rows | Where-Object { $_.Result -eq 'STOP' -and $_.PSObject.Properties['Found'] -and $_.Found }).Count
+    $answered = @($Rows | Where-Object { $_.Result -eq 'SKIP' -and $_.PSObject.Properties['Answered'] -and $_.Answered }).Count
     $parts = @()
-    $counts = [ordered]@{ 'stopped by its check' = $found; 'stopped by an answer' = (@($Rows | Where-Object { $_.Result -eq 'STOP' }).Count - $found)
-        'left out' = @($Rows | Where-Object { $_.Result -eq 'SKIP' }).Count; 'not reached' = @($Rows | Where-Object { $_.Result -eq 'LEFT' }).Count }
+    $stopped = @($Rows | Where-Object { $_.Result -eq 'STOP' }).Count - $found + $answered
+    $left = @($Rows | Where-Object { $_.Result -eq 'SKIP' }).Count - $answered
+    $counts = [ordered]@{ 'stopped by its check' = $found; 'stopped by an answer' = $stopped; 'left out' = $left
+        'not reached' = @($Rows | Where-Object { $_.Result -eq 'LEFT' }).Count }
     foreach ($key in $counts.Keys) { if ($counts[$key] -gt 0) { $parts += "$($counts[$key]) $key" } }
     if ($parts.Count -eq 0) { return '' }
     return " ($($parts -join ', '))"

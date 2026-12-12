@@ -35,14 +35,15 @@ Describe 'The line of phase 1 on the first page' {
         $global:HVWorld.VM = $null
         $live = Get-PhaseLive -Cfg $script:Cfg -State $script:State
         $entry = @(Get-FirstPageEntries -State $script:State -Live $live) | Where-Object { $_.Phase -eq 1 }
-        $entry.Text | Should -Match 'Phase 1 - Set up this node +has work again: the test VM VM01 is not on this server \(done 2026-12-09 10:00:00\)$'
+        $entry.Text | Should -Match ('Phase 1 - Set up this node +has work again: the test VM VM01 is not on this server \(done, phase ended ' +
+            '2026-12-09 10:00:00\)$')
         Get-NextPhase -State $script:State -Live $live | Should -Be 1
 
         $global:HVWorld.VM = [pscustomobject]@{ Name = 'VM01'; State = 'Off' }
         $live = Get-PhaseLive -Cfg $script:Cfg -State $script:State
         $live.Count | Should -Be 0
         $entry = @(Get-FirstPageEntries -State $script:State -Live $live) | Where-Object { $_.Phase -eq 1 }
-        $entry.Text | Should -Match 'Phase 1 - Set up this node +done \(2026-12-09 10:00:00\)$'
+        $entry.Text | Should -Match 'Phase 1 - Set up this node +done \(phase ended 2026-12-09 10:00:00\)$'
 
         Mock Get-VM { throw 'The operation on computer failed: access denied.' }
         (Get-PhaseLive -Cfg $script:Cfg -State $script:State).Count | Should -Be 0 -Because 'a read that fails leaves the note as it is'
@@ -61,7 +62,7 @@ Describe 'The line of phase 1 on the first page' {
         Save-TestRecord -Way 'to the cluster' -Result 'role made'
         $live = Get-PhaseLive -Cfg $script:Cfg -State $script:State
         $entry = @(Get-FirstPageEntries -State $script:State -Live $live) | Where-Object { $_.Phase -eq 1 }
-        $entry.Text | Should -Match ('Phase 1 - Set up this node +done \(2026-12-09 10:00:00\); the test VM is on AZL-N1 since 2026-12-10 09:00: ' +
+        $entry.Text | Should -Match ('Phase 1 - Set up this node +done \(phase ended 2026-12-09 10:00:00\); the test VM is on AZL-N1 since 2026-12-10 09:00: ' +
             'phase 5 moved it$')
         Get-NextPhase -State $script:State -Live $live | Should -Be 2
 
@@ -76,7 +77,7 @@ Describe 'The line of phase 1 on the first page' {
             nodeLabel = 'AZL-N1'; folder = 'C:\ClusterStorage\Volume1\VM01'; files = @(); state = 'Off'; startAction = 'Nothing'; ended = ''; result = '' }
         Save-TestRecord -Way 'test to the cluster' -Result 'moving' -Mark $mark
         $live = Get-PhaseLive -Cfg $script:Cfg -State $script:State
-        $live['1'] | Should -Be 'done (2026-12-09 10:00:00); a move by copy of the test VM began 2026-12-10 11:00 and did not end: phase 5 names it'
+        $live['1'] | Should -Be 'done (phase ended 2026-12-09 10:00:00); a move by copy of the test VM began 2026-12-10 11:00 and did not end: phase 5 names it'
         Get-NextPhase -State $script:State -Live $live | Should -Be 2
     }
 }

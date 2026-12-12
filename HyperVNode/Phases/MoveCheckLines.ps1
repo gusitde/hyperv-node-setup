@@ -39,20 +39,23 @@ function Write-MoveInNotes {
 }
 
 # A move by copy: a planned VM of its id at the destination (a copy read there before and never imported)
-# is named at the check, with the question that the move step then asks (Confirm-MoveCopyPlanned).
+# is named at the check, with the question that the move step then asks (Confirm-MoveCopyPlanned): before
+# the shut-down of a VM that runs, before the copy of a VM that is off.
 function Write-MovePlannedNote {
     param($Ctx)
     if ("$($Ctx.Plan.Method)" -ne 'copy') { return }
     $to = Get-MoveSideText -Plan $Ctx.Plan -Side 'to'
+    $before = 'before the copy'
+    if ("$($Ctx.Plan.Vm.State)" -eq 'Running') { $before = 'before the shut-down' }
     try { $planned = Get-MovePlannedVM -Id "$($Ctx.Id)" -Fqdn (Get-MoveCopyFqdn -Plan $Ctx.Plan -Side 'to') }
     catch {
         Write-Line 'INFO' ("Whether Hyper-V holds a planned VM of $($Ctx.Name) on $to could not be read now ($((Get-MoveErrorLine $_).TrimEnd('.'))): " +
-            'the move step reads it again before the shut-down.')
+            "the move step reads it again $before.")
         return
     }
     if (-not $planned) { return }
     Write-Line 'INFO' ("A planned VM of $($Ctx.Name) is on $to (a copy read there before and never imported): the move step asks to discard it " +
-        'before the shut-down.')
+        "$before.")
 }
 
 # The notes of a move of a VM that matters: the node has not carried the test VM, and whether the

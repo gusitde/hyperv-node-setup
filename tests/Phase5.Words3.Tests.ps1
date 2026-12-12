@@ -37,11 +37,12 @@ Describe 'The words of phase 5 after stage I2' {
     #   So that the person is never told more, or other, than the wizard read,
     #   As measured by the texts, the lines, the console and the detail log.
     It 'S-WORDS-3: the lines of phase 5 hold for the case at hand' {
-        # (a) the line before a move by copy
-        Get-MoveCopyBreakText -Plan (New-Words3Plan -State 'Off') | Should -BeExactly ('If this window closes during the copy, APP-OUT05 stays on ' +
-            'this server, whole and off, as it is now. The next start of the wizard names the broken copy and offers to remove the files copied ' +
-            'until then (they lie in C:\ClusterStorage\Volume1\APP-OUT05 on AZL-N1).')
-        Get-MoveCopyBreakText -Plan (New-Words3Plan -State 'Running') | Should -Match 'offers to start APP-OUT05 on this server again and to remove'
+        # (a) the line before a move by copy (since S-WORDS-5 (y): this server is named)
+        $server = "$env:COMPUTERNAME".ToUpperInvariant()
+        Get-MoveCopyBreakText -Plan (New-Words3Plan -State 'Off') | Should -BeExactly ("If this window closes during the copy, APP-OUT05 stays on " +
+            "this server ($server), whole and off, as it is now. The next start of the wizard names the broken copy and offers to remove the files " +
+            'copied until then, which lie in C:\ClusterStorage\Volume1\APP-OUT05 on AZL-N1.')
+        Get-MoveCopyBreakText -Plan (New-Words3Plan -State 'Running') | Should -Match 'offers to start APP-OUT05 again on this server \(.+\), and to remove'
 
         # (b) a copy of flow I broken off while the VM was turned off, after I.2 removed its role
         $plan = New-Words3Plan -State 'Running' -From 'azl-n1.corp.example' -To ''
@@ -52,7 +53,10 @@ Describe 'The words of phase 5 after stage I2' {
             ('WARN The copy was broken off. APP-OUT05 is on AZL-N1, whole: it was being turned off for its copy (it was Running before), and ' +
                 'nothing was copied yet.'),
             ("WARN Nothing was copied to this server yet. Its cluster role 'APP-OUT05' was removed at step I.2 (the record says so). The next " +
-                'start of the wizard names this copy and offers to put its cluster role back (step R.1), and then to start APP-OUT05 again on AZL-N1.'))
+                'start of the wizard names this copy and offers to put its cluster role back (step R.1), and then to start APP-OUT05 again on ' +
+                'AZL-N1; when it cannot offer step R.1, it offers the start only once the role is back.'),
+            ("INFO The lines 'TerminatingError(): `"The pipeline has been stopped.`"' in the log of the console belong to this stop and are not " +
+                'errors: PowerShell writes one for each command the stop runs through.'))
 
         # (d) a VM still on this server whose copy was broken off, or repaired
         $entry = [ordered]@{ at = '2026-12-10 11:50'; vm = 'APP-OUT05'; id = $script:Id; way = 'to the cluster'; result = 'moving' }

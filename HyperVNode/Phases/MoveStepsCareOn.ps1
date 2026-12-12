@@ -161,14 +161,16 @@ function Invoke-MoveCareOn {
 }
 
 # After O.3 or R.1: what the wizard did not set again (each fact of the old role that the new role, read
-# back as $Group, does not carry over), and after O.3 a start action that differs from the one the VM
-# had when it left the cluster.
+# back as $Group, does not carry over); after R.1, whose What promises it, that the new role carries over
+# every fact when it does; and after O.3 a start action that differs from the one the VM had when it left
+# the cluster.
 function Write-MoveCareNotes {
     param($Ctx, $Vm, $Group, [string]$Id)
     $old = Get-MoveOldRole -Ctx $Ctx -Id $Id
     $notSet = ''
     if ($old) { $notSet = Get-MoveNotSetLine -Old $old -New $Group }
     if ($notSet) { Write-Line 'INFO' $notSet }
+    elseif ($old -and $Id -eq 'R.1') { Write-Line 'INFO' 'The new role carries over every fact of the old one.' }
     if ($Id -ne 'O.3') { return }
     $origin = Get-MoveOrigin -Record $Ctx.Run.Record -Id $Ctx.Id
     $now = "$($Vm.AutomaticStartAction)"

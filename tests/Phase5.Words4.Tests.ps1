@@ -101,9 +101,9 @@ Describe 'The words of phase 5 after stage J' {
 
         # (q) the VMs of a run are INFO lines in every flow, also when each result is short
         Clear-HVRun
-        $rows = @([pscustomobject]@{ VM = 'APP-IN06'; Result = 'moved'; Time = '0:42'; 'Now on' = 'this server' })
+        $rows = @([pscustomobject]@{ VM = 'APP-IN06'; Result = 'moved'; Time = '0:42'; 'Now on' = 'this server'; Took = 'off for' })
         Write-MoveEndTable -Run @{ Results = $rows; Method = 'copy'; CardNotes = @() }
-        @(Get-HVLineMatch '^INFO APP-IN06 \(now on this server, time 0:42\): moved$').Count | Should -Be 1
+        @(Get-HVLineMatch '^INFO APP-IN06 \(now on this server, off for 0:42\): moved$').Count | Should -Be 1
         Should -Invoke Write-Table -Times 0 -Exactly
         @(Get-HVEndRows | ForEach-Object { $_.VM }) | Should -Be @('APP-IN06')
 
@@ -137,7 +137,7 @@ Describe 'The words of phase 5 after stage J' {
                 'Failover Cluster Manager.'))
         Clear-HVRun
         Write-MoveCareNotes -Ctx $ctx -Vm ([pscustomobject]@{ AutomaticStartAction = 'Nothing' }) -Group (New-Words4Role -Priority 3000) -Id 'R.1'
-        $global:HVLines.Count | Should -Be 0 -Because 'the new role read back carries the priority'
+        @($global:HVLines) | Should -Be @('INFO The new role carries over every fact of the old one.') -Because 'the new role read back carries the priority'
         $old = $ctx.Group + @{}
         $old.preferred = @('AZL-N2'); $old.failoverThreshold = '2'
         Get-MoveNotSetLine -Old $old -New (New-Words4Role -Priority 3000) | Should -BeExactly ("The wizard does not set again: preferred owners AZL-N2, " +

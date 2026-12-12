@@ -17,7 +17,7 @@ it in a browser from the unzipped folder.
   <br><sub>The first page, from a stored run on the stand-in server. All names are made up.</sub>
 </p>
 
-**At a glance** (`V 2.4.1`): six phases chosen by number on one first page, every change a step of
+**At a glance** (`V 2.4.2`): six phases chosen by number on one first page, every change a step of
 its own with its command, a sizing report on one page that needs no internet, four pages to read
 before the first run, thirteen stored end-to-end runs, 65 numbered lab checks (L1 to L65) and more
 than 5,900 automated tests that need no server.
@@ -224,14 +224,14 @@ know the step is done. Its chapter 1 (prepare the loaner, scan the workloads, mo
 workloads) is what the wizard does today; chapters 2 and 3 (the new cluster, more nodes, the
 clean-up) are coming.
 
-1. Download `HyperV-Node-Setup-2.4.1.zip` from the
+1. Download `HyperV-Node-Setup-2.4.2.zip` from the
    [releases page](https://github.com/gusitde/hyperv-node-setup/releases). Each release holds
    `HyperV-Node-Setup-<version>.zip`, with its SHA-256 in the release notes. A version that has not
    yet run on a real server is marked as a pre-release there.
 2. Compare the SHA-256 before you unzip. If it is not the same, do not use the file.
 
    ```powershell
-   Get-FileHash .\HyperV-Node-Setup-2.4.1.zip -Algorithm SHA256
+   Get-FileHash .\HyperV-Node-Setup-2.4.2.zip -Algorithm SHA256
    ```
 
 3. If Windows shows **Unblock** in the properties of the zip, check it before you unzip. Unzip it and
@@ -417,6 +417,37 @@ with the release.
   byte, so the SHA-256 in the release notes can be made again from the repository at the tag.
 
 ## What is new
+
+**2.4.2: a second move after a failed one, a card that comes back, and clearer lines in phase 5**
+
+Release 2.4.1 was run at the console of a server with Windows Server 2025 again, moving VMs to a
+two-node Azure Local cluster and back. This release fixes what that run found. How a VM is moved is
+the same as in 2.4.1.
+
+- **Fixed: a second move of a VM in the same run.** After a move that failed, or after the wizard
+  discarded a planned VM, a second move of that VM in the same run failed with "Deleting '<VM>'
+  failed". The wizard now discards a planned VM through Hyper-V's own module, so the run that
+  discarded it can move that VM again; it no longer needs a new PowerShell window.
+- **A card comes back to its switch.** A VM whose card was left not connected when it left this
+  server is asked, on its way back, whether that card goes back on the switch it was on before;
+  that is the default.
+- **What a phase needs is read before it starts**, each module, feature and program, with the step
+  that installs what is missing. One OK line says what is present; the detail log names each one.
+- **The repairs of a broken copy come in the order they can be done.** When the copy of a VM whose
+  cluster role was taken off breaks, the role comes back first (step R.1); right after it, the same
+  pass offers to start the VM and then to remove the files of the broken copy. The removal question
+  has its What, Why and Command lines like every other question.
+- **Clearer lines in phase 5:** times carry their zone; step times leave out the time spent waiting
+  for an answer, and say so; the first page says that a phase's time is when it ended; a step you
+  declined counts as "stopped by an answer"; each VM's line says what happened to it in plain words
+  (off for, copied and registered in, moved in) and names its card; the lines name both computers;
+  the empty folder a moved VM leaves behind is not removed, and a line says how to remove it by hand
+  with a command that refuses a folder that still holds anything.
+- **Run on real servers before this release:** the second move after a discarded planned VM, the
+  card that comes back to its switch, the read of what a phase needs, a broken copy repaired after
+  its role came back, and the support zip were run at the console of the lab server. The order of
+  the repairs of a broken copy and the clearer lines of the last bullet, except the zones of the
+  times, are covered by the automated tests only; their run at the console follows.
 
 **2.4.1: what a run at the console of 2.4.0 found, and a log for support**
 

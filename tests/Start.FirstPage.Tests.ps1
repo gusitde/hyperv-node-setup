@@ -28,11 +28,11 @@ Describe 'The entries of the first page' {
             '5' = [pscustomobject]@{ code = 2; at = '2026-12-08 11:20' } }
         $entries = @(Get-FirstPageEntries -State $state)
         $entries[0].Text | Should -Be 'Storage - make a RAID drive for the VMs (before phase 1, only where it is needed)'
-        $entries[1].Text | Should -Match '^Phase 1 - Set up this node +waits for the restart of Windows \(2026-12-07 09:00\)$'
+        $entries[1].Text | Should -Match '^Phase 1 - Set up this node +waits for the restart of Windows \(phase ended 2026-12-07 09:00\)$'
         $entries[2].Text | Should -Match '^Phase 2 - Link with the cluster +not run yet$'
-        $entries[3].Text | Should -Match '^Phase 3 - Scan both sides +done \(2026-12-07 09:05\)$'
+        $entries[3].Text | Should -Match '^Phase 3 - Scan both sides +done \(phase ended 2026-12-07 09:05\)$'
         $entries[4].Text | Should -Match '^Phase 4 - Create the report +not run yet$'
-        $entries[5].Text | Should -Match '^Phase 5 - Move VMs +stopped by you \(2026-12-08 11:20\)$'
+        $entries[5].Text | Should -Match '^Phase 5 - Move VMs +stopped by you \(phase ended 2026-12-08 11:20\)$'
         $entries[6].Text | Should -Match '^Phase 6 - Migration report +not run yet$'
     }
     It 'phase 5 is a line of its own, number 5, with its title and "not run yet" before its first run' {
@@ -152,7 +152,7 @@ Describe 'What each entry calls' {
         Set-HVFakeCode 'Invoke-PhaseMove' $Code
         Set-HVAnswers @('5', '', '10')
         $null = Invoke-FirstPage -Cfg $script:Cfg
-        (Get-HVConsoleMatch "^     5\) Phase 5 - Move VMs +$Words \(\d{4}-\d\d-\d\d \d\d:\d\d").Count | Should -Be 1 -Because 'the second visit'
+        (Get-HVConsoleMatch "^     5\) Phase 5 - Move VMs +$Words \(phase ended \d{4}-\d\d-\d\d \d\d:\d\d").Count | Should -Be 1 -Because 'the second visit'
         (Get-HVConsoleMatch '^     5\) Phase 5 - Move VMs +not run yet$').Count | Should -Be 1 -Because 'the first visit'
         (Read-PhaseState)['5'].code | Should -Be $Code
     }
