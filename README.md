@@ -485,9 +485,9 @@ already use, so the phases you have done stay done. How a VM is moved is the sam
   5 steps done and 0 failed. Two of them were running: each was shut down, copied, compared,
   registered with the same identity and started again at the server, and answered on its address
   afterwards. Three runs kept the old disk files at the source. Those four moves ran on the first
-  build of this release; the final build was started on that server again and went as far as the
-  list of the VMs, where it was cancelled. The lines about two servers of one edition are covered
-  by tests only.
+  build of this release; a later build was started on that server again and went as far as the
+  list of the VMs, where it was cancelled, and what moves a VM did not change after it. The lines
+  about two servers of one edition are covered by tests only.
 - **The update and the import ran on that server too.** Its folder held version 2.4.2 with all six
   phases done. `Update-HyperVNode.ps1` put 2.4.3 into it: 201 files of the wizard replaced and
   compared, 62 other files with the same SHA-256 before and after, and the first page showed the
@@ -496,6 +496,14 @@ already use, so the phases you have done stay done. How a VM is moved is the sam
   folder, chosen in the folder window, and the first page of the new folder showed its phases. That
   run found two faults of the update, both fixed in this release: its question did not name the
   folder, and the log that the running wizard holds open stopped the update before any change.
+- **The final build ran there last.** A review of this release found two more points, fixed before
+  it went out: the import took a settings file of your own named `HyperV-Node.json`, and entry U
+  started the update with the program of the window, which is wrong in a window that is not a
+  console PowerShell. The final build then put itself into the folder by its own entry U (202 files
+  of the wizard replaced and compared, 77 other files with the same SHA-256 before and after), and
+  its entry I, from a freshly unzipped folder, took 76 saved files from a copy of the old folder,
+  left `HyperV-Node.json` there and said so. The start from a window that is not a console
+  PowerShell is covered by tests only.
 
 **2.4.2: a second move after a failed one, a card that comes back, and clearer lines in phase 5**
 
