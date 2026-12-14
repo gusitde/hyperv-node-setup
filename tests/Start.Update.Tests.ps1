@@ -1,5 +1,5 @@
 # Entry U of the first page (HyperVNode/Start/Update.ps1): a newer version of the wizard is put into this folder from its release
-# zip. The scenarios S-UPDATE-8 to S-UPDATE-12, one case each, named after its id. The folder and the zip are real files in the
+# zip. The scenarios S-UPDATE-8 to S-UPDATE-12, S-UPDATE-15 and S-UPDATE-16, one case each, named after its id. The folder and the zip are real files in the
 # temp folder; the zip holds the update script of the repository, which runs in a PowerShell of its own. Fictional names only.
 # ASCII only.
 
@@ -104,6 +104,29 @@ Describe 'The first page: entry U, the update of the wizard from a zip' {
         Set-HVAnswers @("`"$typed`"", 'y')
         Invoke-UpdateEntry -Cfg @{} | Should -Be 11
         [System.IO.File]::ReadAllText((Join-Path $global:HVUpdRoot 'HyperVNode\Core\Version.ps1')) | Should -Match "'99\.2\.0'"
+    }
+
+    It 'S-UPDATE-15: the update script is run by a console PowerShell, also when the window is of another program' {
+        $console = Join-Path $PSHOME 'powershell.exe'
+        $windows = 'C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe'
+        Get-UpdateShell -Own $windows | Should -Be $windows
+        Get-UpdateShell -Own 'C:\Tools\PowerShell\7\PWSH.EXE' | Should -Be 'C:\Tools\PowerShell\7\PWSH.EXE'
+        Get-UpdateShell -Own 'C:\Windows\System32\WindowsPowerShell\v1.0\powershell_ise.exe' | Should -Be $console
+        Get-UpdateShell -Own 'C:\Tools\Editor\Code.exe' | Should -Be $console
+        Get-UpdateShell -Own '' | Should -Be $console
+        [System.IO.Path]::GetFileName((Get-UpdateShell)) | Should -BeIn @('powershell.exe', 'pwsh.exe')
+    }
+
+    It 'S-UPDATE-16: an update script that ends without an error and leaves the old version is a FAIL, not an update' {
+        $global:HVUpdZip = New-HVUpdZip -Version '99.1.0'
+        Mock Invoke-UpdateFromZip { 0 }
+        Set-HVAnswers @('y')
+        Invoke-UpdateEntry -Cfg @{} | Should -Be 1
+        $said = "^FAIL The update script ended without an error, but this folder holds version '2\.0\.0', not 99\.1\.0: nothing more is done\.$"
+        @(Get-HVLineMatch $said).Count | Should -Be 1
+        @(Get-HVLineMatch '^OK This folder holds version').Count | Should -Be 0
+        Get-UpdateFolderVersion -Root $global:HVUpdRoot | Should -Be '2.0.0'
+        Get-UpdateFolderVersion -Root (Join-Path $global:HVUpdTop 'nowhere') | Should -Be ''
     }
 
     It 'S-UPDATE-12: the first page offers U, and ends at once when the folder holds the new version' {

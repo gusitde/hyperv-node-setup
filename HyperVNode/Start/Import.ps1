@@ -7,11 +7,13 @@
 # the saved files of two installs is refused. The folder the files come from is not changed. Each
 # file taken is compared by SHA-256. Then the wizard ends: the saved answers are read at its start.
 
-# The files that a run of the wizard saves next to the script, as patterns of their names. The
-# example settings file is a file of the wizard itself. A zip for support is not taken: entry L
-# makes a new one.
+# The files that a run of the wizard saves next to the script, as patterns of their names. Two
+# names of that form are not saved files and are never taken: the example settings file, which is
+# a file of the wizard itself, and HyperV-Node.json, the usual name of the operator's own settings
+# file (way 2), which the wizard only reads. A zip for support is not taken: entry L makes a new one.
 $script:ImportPatterns = @('HyperV-Node.*', 'HyperV-Node_*')
-$script:ImportNever = @('HyperV-Node.example.json')
+$script:ImportOwnSettings = 'HyperV-Node.json'
+$script:ImportNever = @('HyperV-Node.example.json', $script:ImportOwnSettings)
 
 # The folder of the earlier install: chosen in a folder window, or typed. '' when none was named.
 function Read-ImportFolderPath {
@@ -89,10 +91,14 @@ function Confirm-ImportEntry {
     $names = @(Get-ImportNames -Folder $Folder)
     $main = @($names | Where-Object { $_ -notlike 'HyperV-Node_*' })
     Write-Line 'INFO' "$Folder holds $($names.Count) file(s) that a wizard saved: $($main -join ', '), and $($names.Count - $main.Count) log file(s)."
+    $ownFile = $script:ImportOwnSettings
+    if ([System.IO.File]::Exists((Join-Path $Folder $ownFile))) {
+        Write-Line 'INFO' "It also holds $ownFile, a settings file of your own: that one is not taken. Copy it yourself if you start with -ConfigFile."
+    }
     $why = @('What is saved there steers the next run: the saved answers name the cluster of phase 2, and the record of phase 2 is the source of its undo.',
         'Take it only from the folder of your own earlier install on this server.',
         "The files are copied into this folder ($Root), each compared by SHA-256. The folder they come from is not changed.",
-        'A file that this folder holds already is never replaced. A zip for support is not taken.',
+        'A file that this folder holds already is never replaced. A zip for support and a settings file of your own are not taken.',
         'The wizard ends after the import: start it again, and the first page shows the phases you have done. A no changes nothing.')
     return (Read-YesNo -Question "Take what the wizard saved in $Folder into this folder?" -Why $why)
 }

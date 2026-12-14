@@ -10,6 +10,9 @@
 # earlier install (entry I): the wizard ends at once, and is started again.
 $script:UpdatedCode = 11
 
+# How the version file of the wizard (HyperVNode\Core\Version.ps1) names its version.
+$script:UpdateVersionPattern = "ScriptVersion\s*=\s*'([0-9]+(\.[0-9]+){1,3})'"
+
 # The zip of the new version: chosen in a file window, or typed. '' when none was named.
 function Read-UpdateZipPath {
     Write-Line 'ASK' 'Where is the zip of the new version? A file window opens if this server has a desktop.'
@@ -37,7 +40,7 @@ function Get-UpdateZipFacts {
         return @{ Ok = $false; Why = "it holds files outside its folder $top" }
     }
     $text = Get-ZipEntryText -Entry @($Zip.Entries | Where-Object { $_.FullName.Replace('\', '/') -eq $at[0] })[0]
-    $found = [regex]::Match($text, "ScriptVersion\s*=\s*'([0-9]+(\.[0-9]+){1,3})'")
+    $found = [regex]::Match($text, $script:UpdateVersionPattern)
     if (-not $found.Success) { return @{ Ok = $false; Why = 'its version could not be read' } }
     $version = $found.Groups[1].Value
     foreach ($need in @('Setup-HyperVNode.ps1', 'Update-HyperVNode.ps1')) {
@@ -78,11 +81,30 @@ function Confirm-UpdateEntry {
     return (Read-YesNo -Question "Put version $($Zip.Version) into this folder?" -Why $why)
 }
 
-# Runs the update script of the new version for this folder, with the PowerShell this window runs,
-# and shows each of its lines as a line of the wizard. Returns its exit code.
+# The PowerShell that runs the update script: the program of this window when it is a console
+# PowerShell, which runs a script named with -File. The program of another host (the ISE, an editor)
+# would open the script or refuse it: from there it is Windows PowerShell itself.
+function Get-UpdateShell {
+    param([string]$Own = "$((Get-Process -Id $PID).Path)")
+    if (@('powershell.exe', 'pwsh.exe') -contains [System.IO.Path]::GetFileName($Own)) { return $Own }
+    return (Join-Path $PSHOME 'powershell.exe')
+}
+
+# The version that a folder of the wizard holds, read from its version file; '' when it cannot be read.
+function Get-UpdateFolderVersion {
+    param([string]$Root)
+    $file = Join-Path $Root 'HyperVNode\Core\Version.ps1'
+    if (-not [System.IO.File]::Exists($file)) { return '' }
+    $found = [regex]::Match([System.IO.File]::ReadAllText($file), $script:UpdateVersionPattern)
+    if ($found.Success) { return $found.Groups[1].Value }
+    return ''
+}
+
+# Runs the update script of the new version for this folder in a PowerShell of its own, and shows
+# each of its lines as a line of the wizard. Returns its exit code.
 function Invoke-UpdateScript {
     param([string]$Kit, [string]$Root)
-    $exe = (Get-Process -Id $PID).Path
+    $exe = Get-UpdateShell
     $lines = @(& $exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $Kit 'Update-HyperVNode.ps1') -Folder $Root -Yes 2>&1)
     $code = $LASTEXITCODE
     foreach ($line in $lines) {
@@ -109,6 +131,7 @@ function Invoke-UpdateFromZip {
 
 # Entry U. Returns 11 when this folder holds the new version (the wizard ends), 1 after a FAIL (nothing
 # was changed, or the update script says how to put the folder back), 2 after a no or when no zip was named.
+# The exit code of the update script is not taken on trust: the version of the folder is read after it.
 function Invoke-UpdateEntry {
     param($Cfg)
     $null = $Cfg
@@ -127,6 +150,11 @@ function Invoke-UpdateEntry {
     try { $code = Invoke-UpdateFromZip -Zip $zip -Root $root }
     catch { Write-Line 'FAIL' "The update did not start: $("$($_.Exception.Message)".Trim()). Nothing was changed."; return 1 }
     if ($code -ne 0) { Write-Line 'FAIL' "The update did not end (its exit code is $code): see its lines above."; return 1 }
+    $now = Get-UpdateFolderVersion -Root $root
+    if ($now -ne $zip.Version) {
+        Write-Line 'FAIL' "The update script ended without an error, but this folder holds version '$now', not $($zip.Version): nothing more is done."
+        return 1
+    }
     Write-Line 'OK' "This folder holds version $($zip.Version) now. This window still runs version $($script:ScriptVersion)."
     Write-Line 'INFO' 'The wizard ends now. Start it again: it runs the new version, and the first page shows the phases you have done.'
     return $script:UpdatedCode

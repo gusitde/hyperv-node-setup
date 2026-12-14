@@ -462,6 +462,8 @@ already use, so the phases you have done stay done. How a VM is moved is the sam
   a new folder, choose the folder of the earlier install in a folder window, and the wizard copies
   what was saved there into the new folder. The old folder is not changed. Nothing is taken from a
   folder that others than administrators can change, and saved files of two installs are never mixed.
+  A settings file of your own (`HyperV-Node.json`) is not taken, and the wizard says so: copy it
+  yourself.
 
 - **A move without the proof.** Without a proof for this cluster, "Move VMs from the cluster to this
   server" and "Move VMs from this server to the cluster" say so in a WARN line and ask once: "Move

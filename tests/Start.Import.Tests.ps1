@@ -1,5 +1,5 @@
 # Entry I of the first page (HyperVNode/Start/Import.ps1): what the folder of an earlier install of the wizard saved is brought into
-# this folder. The scenarios S-IMPORT-1 to S-IMPORT-7, one case each, named after its id. Given is the set-up, When the action, Then
+# this folder. The scenarios S-IMPORT-1 to S-IMPORT-8, one case each, named after its id. Given is the set-up, When the action, Then
 # and As measured by the assertions. The two folders are real folders in the temp folder. Fictional names only. ASCII only.
 
 BeforeAll {
@@ -126,6 +126,25 @@ Describe 'The first page: entry I, the import of what an earlier install saved' 
         @(Get-HVLineMatch '^FAIL Nothing was changed: .+earlier install is on a file share: what is saved there is not taken\.').Count | Should -Be 1
         @(Get-HVConsoleMatch 'Take what the wizard saved').Count | Should -Be 0
         @(Get-HVImpState -Root $global:HVImpRoot) | Should -Be $before
+    }
+
+    It 'S-IMPORT-8: a settings file of your own with its usual name is not taken, is named, and is no clash' {
+        Add-HVImpFiles -Root $global:HVImpOld -Names @('HyperV-Node.json') -Mark 'the settings of the earlier install'
+        Add-HVImpFiles -Root $global:HVImpRoot -Names @('HyperV-Node.json') -Mark 'the settings of the new folder'
+        @(Get-ImportNames -Folder $global:HVImpOld) | Should -Not -Contain 'HyperV-Node.json'
+        @(Get-ImportClash -Folder $global:HVImpOld -Root $global:HVImpRoot).Count | Should -Be 0
+        Set-HVAnswers @('y')
+        Invoke-ImportEntry -Cfg @{} | Should -Be 11
+        $said = '^INFO It also holds HyperV-Node\.json, a settings file of your own: that one is not taken\. Copy it yourself '
+        @(Get-HVLineMatch $said).Count | Should -Be 1
+        @(Get-HVLineMatch '^OK 7 file\(s\) are in this folder now').Count | Should -Be 1
+        [System.IO.File]::ReadAllText((Join-Path $global:HVImpRoot 'HyperV-Node.json')) | Should -Be 'the settings of the new folder: HyperV-Node.json'
+        [System.IO.File]::ReadAllText((Join-Path $global:HVImpOld 'HyperV-Node.json')) | Should -Be 'the settings of the earlier install: HyperV-Node.json'
+        $only = Join-Path $global:HVImpTop 'only settings'
+        Add-HVImpFiles -Root $only -Names @('HyperV-Node.json', 'Setup-HyperVNode.ps1') -Mark 'a folder never run'
+        $global:HVImpPick = $only
+        Invoke-ImportEntry -Cfg @{} | Should -Be 1
+        @(Get-HVLineMatch '^FAIL Nothing was changed: .+only settings holds nothing that a wizard saved ').Count | Should -Be 1
     }
 
     It 'S-IMPORT-7: the first page offers I, and ends at once when the files are in this folder' {
