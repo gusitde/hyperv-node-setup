@@ -117,6 +117,34 @@ Describe 'Update-HyperVNode.ps1: a newer version into the folder in use' {
         [System.IO.File]::ReadAllText((Join-Path $script:Old 'HyperV-Node.phases.json')) | Should -Be 'saved: HyperV-Node.phases.json, phases 1 to 4 done'
     }
 
+    It 'S-UPDATE-13: a log that a running wizard holds open for writing does not stop the update, and it is named' {
+        $log = Join-Path $script:Old 'HyperV-Node_20260201-090000.log'
+        [System.IO.File]::WriteAllText($log, 'the log of the wizard that is running')
+        $held = [System.IO.File]::Open($log, [System.IO.FileMode]::Append, [System.IO.FileAccess]::Write, [System.IO.FileShare]::Read)
+        try {
+            $run = Invoke-HVUpd -Kit $script:New -Arguments @('-Folder', $script:Old, '-Yes')
+            $text = [System.Text.Encoding]::ASCII.GetBytes(' and one more line')
+            $held.Write($text, 0, $text.Length)
+        }
+        finally { $held.Dispose() }
+        $run.Code | Should -Be 0
+        $run.Text | Should -Match 'holds version 2\.4\.3 now: 6 file\(s\) of the wizard'
+        $run.Text | Should -Match '8 other file\(s\) are as they were \(SHA-256 before and after\)'
+        [System.IO.File]::ReadAllText($log) | Should -Be 'the log of the wizard that is running and one more line'
+        [System.IO.File]::ReadAllText((Join-Path $script:Old 'HyperV-Node.phases.json')) | Should -Be 'saved: HyperV-Node.phases.json, phases 1 to 4 done'
+    }
+
+    It 'S-UPDATE-14: a failure before anything is changed says that the folder was not changed, and names its copy' {
+        # Given: a file of the folder in use cannot be read (another program holds it), so its copy aside cannot be made
+        $lock = [System.IO.File]::Open((Join-Path $script:Old 'Setup-HyperVNode.ps1'), 'Open', 'Read', 'None')
+        try { $run = Invoke-HVUpd -Kit $script:New -Arguments @('-Folder', $script:Old, '-Yes') } finally { $lock.Dispose() }
+        $run.Code | Should -Be 1
+        $run.Text | Should -Match 'FAIL\s+The update did not end: '
+        $run.Text | Should -Match 'The folder was not changed\.'
+        [System.IO.File]::ReadAllText((Join-Path $script:Old 'Setup-HyperVNode.ps1')) | Should -Match 'the launcher of the old version'
+        Test-Path -LiteralPath (Join-Path $script:Old 'HyperVNode\Gone\Old.ps1') | Should -BeTrue
+    }
+
     It 'S-UPDATE-7: the same version is put again: a file of the wizard that was changed is as in the zip afterwards' {
         [System.IO.File]::WriteAllText((Join-Path $script:Old 'HyperVNode\Core\Version.ps1'), "`$script:ScriptVersion = '2.4.3'`r`n")
         $run = Invoke-HVUpd -Kit $script:New -Arguments @('-Folder', $script:Old, '-Yes')

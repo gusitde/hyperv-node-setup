@@ -95,12 +95,40 @@ function Get-UpdateOthers {
     return @(Get-ChildItem -LiteralPath $Folder -File -Force | Where-Object { $mine -notcontains $_.Name })
 }
 
-# The SHA-256 of each file of a list, by its name.
+# The SHA-256 of one file, read while another program may have it open for writing: a wizard that is running
+# from the folder (entry U of its first page starts this update) holds its own log open. '' when the file cannot
+# be read at all.
+function Get-UpdateHash {
+    param([string]$Path)
+    $stream = $null
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+    try {
+        $share = [System.IO.FileShare]::ReadWrite -bor [System.IO.FileShare]::Delete
+        $stream = New-Object System.IO.FileStream($Path, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, $share)
+        return ([System.BitConverter]::ToString($sha.ComputeHash($stream)) -replace '-', '')
+    }
+    catch { return '' }
+    finally { if ($stream) { $stream.Dispose() }; $sha.Dispose() }
+}
+
+# The SHA-256 of each file of a list, by its name ('' for a file that cannot be read).
 function Get-UpdateHashes {
     param([object[]]$Files)
     $all = @{}
-    foreach ($f in @($Files)) { $all[$f.Name] = (Get-FileHash -LiteralPath $f.FullName -Algorithm SHA256).Hash }
+    foreach ($f in @($Files)) { $all[$f.Name] = Get-UpdateHash -Path $f.FullName }
     return $all
+}
+
+# The two readings of the files that are not the wizard's, compared: @{ Kept; Busy }. Kept: the files that are as
+# they were. Busy: a log that a wizard which is running wrote to meanwhile, and a file that could not be read. Any
+# other file that is not as it was, or a file that came or went, stops the update: it throws with the names.
+function Compare-UpdateOthers {
+    param([hashtable]$Before, [hashtable]$After)
+    $changed = @($Before.Keys | Where-Object { $After[$_] -ne $Before[$_] })
+    $wrong = @($changed | Where-Object { $_ -notlike 'HyperV-Node_*' })
+    if ($wrong.Count -gt 0 -or $After.Count -ne $Before.Count) { throw "files that are not the wizard's are not as they were: $($wrong -join ', ')" }
+    $busy = @($Before.Keys | Where-Object { $changed -contains $_ -or -not $Before[$_] } | Sort-Object)
+    return @{ Kept = @($Before.Keys | Where-Object { $busy -notcontains $_ } | Sort-Object); Busy = $busy }
 }
 
 # Copies the folder, as it is, to a new folder next to it, and counts both. Returns the number of files.
@@ -147,20 +175,23 @@ function Get-UpdateDifferent {
     return $bad
 }
 
-# The steps that change the folder: the copy aside, the files of the wizard, then the two readings back.
-# Returns @{ Count; Kept }; throws with the reason when a reading does not fit.
+# True from the moment the update changes a file of the folder in use: a failure before it leaves that folder as it was.
+$script:UpdateChanged = $false
+
+# The steps of the update: the first reading of the files that are not the wizard's, the copy aside, the files of
+# the wizard, then the two readings back. Returns @{ Count; Kept; Busy }; throws with the reason when a step
+# fails or a reading does not fit.
 function Invoke-UpdateSteps {
     param([string]$Source, [string]$Folder, [string]$Backup)
+    $before = Get-UpdateHashes -Files (Get-UpdateOthers -Source $Source -Folder $Folder)
     $count = Copy-UpdateBackup -Folder $Folder -Backup $Backup
     Write-UpdateLine 'OK' "The folder as it was is copied to $Backup ($count file(s))."
-    $before = Get-UpdateHashes -Files (Get-UpdateOthers -Source $Source -Folder $Folder)
+    $script:UpdateChanged = $true
     Copy-UpdateProgram -Source $Source -Folder $Folder
     $bad = @(Get-UpdateDifferent -Source $Source -Folder $Folder)
     if ($bad.Count -gt 0) { throw "$($bad.Count) file(s) of the wizard are not as in this folder: $(@($bad | Select-Object -First 5) -join ', ')" }
-    $after = Get-UpdateHashes -Files (Get-UpdateOthers -Source $Source -Folder $Folder)
-    $changed = @($before.Keys | Where-Object { $after[$_] -ne $before[$_] })
-    if ($changed.Count -gt 0 -or $after.Count -ne $before.Count) { throw "files that are not the wizard's are not as they were: $($changed -join ', ')" }
-    return @{ Count = @(Get-UpdateProgram -Root $Source).Count; Kept = @($before.Keys | Sort-Object) }
+    $others = Compare-UpdateOthers -Before $before -After (Get-UpdateHashes -Files (Get-UpdateOthers -Source $Source -Folder $Folder))
+    return @{ Count = @(Get-UpdateProgram -Root $Source).Count; Kept = $others.Kept; Busy = $others.Busy }
 }
 
 # What will be done, and the one question. Returns $true after a yes.
@@ -185,7 +216,12 @@ function Confirm-Update {
 function Write-UpdateFailed {
     param($Problem, [string]$Folder, [string]$Backup)
     Write-UpdateLine 'FAIL' "The update did not end: $($Problem.Exception.Message)"
-    if (-not (Test-Path -LiteralPath $Backup)) { Write-UpdateLine 'INFO' 'The folder was not changed.'; return }
+    if (-not $script:UpdateChanged) {
+        $copy = ''
+        if (Test-Path -LiteralPath $Backup) { $copy = " Its copy $Backup can be removed." }
+        Write-UpdateLine 'INFO' "The folder was not changed.$copy"
+        return
+    }
     Write-UpdateLine 'INFO' ("To put the folder back as it was: Remove-Item -LiteralPath '$Folder' -Recurse -Force; " +
         "Rename-Item -LiteralPath '$Backup' -NewName '$(Split-Path -Leaf $Folder)'")
 }
@@ -209,6 +245,9 @@ function Invoke-Update {
     $logs = @($done.Kept).Count - $names.Count
     $kept = "$(@($done.Kept).Count) other file(s) are as they were (SHA-256 before and after)"
     Write-UpdateLine 'OK' "${kept}: $($names -join ', '), and $logs log and support file(s)."
+    if (@($done.Busy).Count -gt 0) {
+        Write-UpdateLine 'INFO' "Not compared, because a wizard that is running writes to it or holds it open: $(@($done.Busy) -join ', ')"
+    }
     Write-UpdateLine 'INFO' 'Those are what the wizard saved (answers, notes of the phases, scan, reports, records, logs) and what is yours.'
     Write-UpdateLine 'INFO' "Start the wizard in $Folder as before: the first page shows the phases you have done."
     Write-UpdateLine 'INFO' "The folder as it was (version $old) stays in ${backup}: remove it once the new version has run."
