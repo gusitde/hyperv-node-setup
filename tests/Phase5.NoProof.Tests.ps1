@@ -11,7 +11,7 @@ Describe 'Phase 5: a move without the proof of the path' {
         Clear-HVInVms
         $null = Add-HVInVm -Name 'X' -Vm @{ Ip = '10.20.30.151' }
         Invoke-HVIn -Answers @('y', 'y', 'y', 'y') | Should -Be 0
-        (Get-HVInLines 'WARN' 'The path is not proven for AZL-OLD: the test VM has not made the trip to a node and back.').Count | Should -Be 1
+        (Get-HVInLines 'WARN' 'The path is not proven for AZL-OLD: no test VM was moved from it to this server.').Count | Should -Be 1
         (Test-HVInAsked 'Move VMs although the path is not proven?') | Should -BeTrue
         (Get-HVInLines 'INFO' 'this run moves VMs without the proof of the path.').Count | Should -Be 1
         @($global:HVLines | Where-Object { $_.StartsWith('FAIL ') }).Count | Should -Be 0
@@ -32,7 +32,7 @@ Describe 'Phase 5: a move without the proof of the path' {
         Clear-HVInVms
         $null = Add-HVInVm -Name 'X' -Vm @{ Ip = '10.20.30.153' }
         Invoke-HVIn -Answers @('y', 'y', 'y', 'y') | Should -Be 0
-        $warn = "The proof of the path found the cluster's care failing (it stopped). The trip of the test VM is a rehearsal"
+        $warn = "The proof of the path found the cluster's care failing (it stopped). The move of a test VM is a rehearsal"
         (Get-HVInLines 'WARN' $warn).Count | Should -Be 1
         (Test-HVInAsked "The proof of the path found the cluster's care failing (it stopped): this step may fail") | Should -BeTrue
         Assert-HVInArrived -Name 'X'
@@ -106,8 +106,8 @@ Describe 'Phase 5: a move without the proof of the path' {
         $null = Add-HVInVm -Name 'X' -Vm @{ Ip = '10.20.30.159' }
         $global:HVWorld.MoveClusteredRefusal = @(@{ Message = 'The VM is clustered.'; MessageId = 21026 })
         Invoke-HVIn -Answers @('y', 'y', 'y', 'y') | Should -Be 0
-        $line = "Hyper-V says The VM is clustered (message 21026) while the cluster cares for it; the path was not proven, so it is not known " +
-            "whether that only means 'clustered': checked again at step I.3 once the role is gone"
+        $line = "Hyper-V says The VM is clustered (message 21026) while the cluster cares for it; it is not known whether that " +
+            "only means 'clustered': checked again at step I.3 once the role is gone"
         (Get-HVInLines 'INFO' $line).Count | Should -Be 1
         (Get-HVInLines 'FAIL' 'Prove the path').Count | Should -Be 0
         Assert-HVInCalls @{ 'Remove-ClusterGroup' = 1; 'Move-VM' = 1 }
@@ -128,10 +128,11 @@ Describe 'Phase 5: a move without the proof of the path' {
         $plan = @{ Deferred = @(); Refused = @() }
         Set-MovePlanThrow -Plan $plan -Problem $problem -Clustered $null -ForRole $true -Unproven $true
         @($plan.Refused).Count | Should -Be 0
-        @($plan.Deferred)[0] | Should -BeLike 'Compare-VM could not run for it while the cluster cares for it (The operation failed); the path was not proven*'
+        $later = 'Compare-VM could not run for it while the cluster cares for it (The operation failed); it is not known whether that only means*'
+        @($plan.Deferred)[0] | Should -BeLike $later
         $plan = @{ Deferred = @(); Refused = @() }
         Set-MovePlanThrow -Plan $plan -Problem $problem -Clustered $null -ForRole $true
         @($plan.Deferred).Count | Should -Be 0
-        @($plan.Refused)[0] | Should -BeLike "Hyper-V's own check of the move (Compare-VM) could not run: The operation failed.*Prove the path*"
+        @($plan.Refused)[0] | Should -Be "Hyper-V's own check of the move (Compare-VM) could not run: The operation failed."
     }
 }

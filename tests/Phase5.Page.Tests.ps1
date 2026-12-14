@@ -40,7 +40,7 @@ Describe 'The top of the page' {
     }
     It 'the page choice: the three flows and the way back, in this order' {
         $null = Invoke-HVP5 -Answers @('4')
-        Get-Choices | Should -Be @('Prove the path: move the test VM to a cluster node and back', 'Move VMs from the cluster to this server',
+        Get-Choices | Should -Be @('Prove the path: make a test VM in the cluster and move it to this server', 'Move VMs from the cluster to this server',
             'Move VMs from this server to the cluster', 'Back to the first page')
         Get-HVP5Questions | Should -Be @('What would you like to do?')
     }
@@ -59,7 +59,7 @@ Describe 'The top of the page' {
     ) {
         $null = Set-HVMoveProof -NoProof
         Invoke-HVP5 -Answers @($Pick, 'n') | Should -Be 2
-        (Get-HVLineMatch '^WARN The path is not proven for AZL-OLD: the test VM has not made the trip to a node and back\. ').Count | Should -Be 1
+        (Get-HVLineMatch '^WARN The path is not proven for AZL-OLD: no test VM was moved from it to this server\. ').Count | Should -Be 1
         (Get-HVLineMatch '^FAIL ').Count | Should -Be 0
         Get-HVP5Questions | Should -Be @('What would you like to do?', 'Move VMs although the path is not proven?')
         Get-HVP5Changes | Should -Be ''
@@ -188,7 +188,8 @@ Describe 'The record on the page' {
         $warn = '^WARN ' + [regex]::Escape($path) + ' was written on OTHER-PC: it is not used\. Before the first move or change of a cluster role, ' +
             "phase 5 copies it to $copy and then writes this server's own record in its place; when that copy cannot be made, nothing is changed\.$"
         (Get-HVLineMatch $warn).Count | Should -Be 1
-        (Get-HVLineMatch "^INFO The path is not proven yet for AZL-OLD: 'Prove the path' moves the test VM to a node and back\.$").Count | Should -Be 1
+        $unproven = "^INFO The path is not proven yet for AZL-OLD: 'Prove the path' makes a test VM in the cluster and moves it to this server\.$"
+        (Get-HVLineMatch $unproven).Count | Should -Be 1
         [System.IO.File]::ReadAllBytes($path) | Should -Be $bytes
     }
 }
@@ -199,10 +200,11 @@ Describe 'The state lines' {
     It 'the path is not proven: an INFO line says so and what "Prove the path" does' {
         $null = Invoke-HVP5 -Answers @('4')
         (Get-HVConsoleMatch '^==== STATE ').Count | Should -Be 1
-        (Get-HVLineMatch "^INFO The path is not proven yet for AZL-OLD: 'Prove the path' moves the test VM to a node and back\.$").Count | Should -Be 1
+        $unproven = "^INFO The path is not proven yet for AZL-OLD: 'Prove the path' makes a test VM in the cluster and moves it to this server\.$"
+        (Get-HVLineMatch $unproven).Count | Should -Be 1
     }
     It 'the path is proven with <Care>: the node, the cluster, the time and what the cluster care came to' -ForEach @(
-        @{ Care = 'proven'; Why = ''; Says = 'the cluster let the test VM go without stopping it, and this server gave it its role back' }
+        @{ Care = 'proven'; Why = ''; Says = 'the cluster let the test VM go' }
         @{ Care = 'skipped'; Why = ''; Says = "the cluster's care was not tried with the test VM" }
         @{ Care = 'failed'; Why = 'the removal of its role left it Off'; Says = "the cluster's care failed: the removal of its role left it Off" }
     ) {
@@ -215,7 +217,7 @@ Describe 'The state lines' {
     It 'a proof for another cluster does not count: the path is not proven for this one, and the other cluster is named' {
         $null = Set-HVMoveProof -Cluster 'AZL-OTHER'
         $null = Invoke-HVP5 -Answers @('4')
-        $want = "^INFO The path is not proven yet for AZL-OLD \(the record proves it for AZL-OTHER, another cluster\): 'Prove the path' moves the test VM"
+        $want = "^INFO The path is not proven yet for AZL-OLD \(the record proves it for AZL-OTHER, another cluster\): 'Prove the path' makes a test VM"
         (Get-HVLineMatch $want).Count | Should -Be 1
     }
     It 'the proof of a cluster is found whatever the case of its name' {
@@ -223,15 +225,14 @@ Describe 'The state lines' {
         $null = Invoke-HVP5 -Answers @('4')
         (Get-HVLineMatch '^INFO The path is proven with ').Count | Should -Be 1
     }
-    It 'the test VM is on this server: an INFO line' {
+    It 'the page says nothing about the test VM of this server, there or not: the proof does not use it' {
         $null = Invoke-HVP5 -Answers @('4')
-        (Get-HVLineMatch '^INFO The test VM VM01 is on this server\.$').Count | Should -Be 1
-    }
-    It 'the test VM is not on this server: an INFO line says it was not found' {
+        (Get-HVLineMatch '^(INFO|WARN) The test VM ').Count | Should -Be 0
+        Clear-HVRun
         $global:HVWorld.HostVMs = @()
         Set-HVMoveList -Where 'host' -List @()
         $null = Invoke-HVP5 -Answers @('4')
-        (Get-HVLineMatch '^INFO The test VM VM01 was not found on this server\.$').Count | Should -Be 1
+        (Get-HVLineMatch '^(INFO|WARN) The test VM ').Count | Should -Be 0
     }
     It 'the test VM is on a node since a proof that did not end: the INFO line names the node and the time, and no choice is locked' {
         $vm = Get-HVMoveVmOn -W $global:HVWorld -Where 'host' -Name 'VM01'

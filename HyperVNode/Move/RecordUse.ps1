@@ -158,9 +158,10 @@ function ConvertTo-MoveGroupFacts {
 # (method: live or copy; for a move by copy the seconds of the entry are the time the VM was away).
 # The result stays empty until the flow says how the move went. kept names the old disk files that
 # the move left at the source (from the plan; Set-MoveEntryKept fills an entry made before the move),
-# keptGone the time they were removed.
+# keptGone the time they were removed. test: the VM is the test VM that the proof of the path made
+# in the cluster: its move is the proof, and no workload.
 function New-MoveEntry {
-    param($Plan, [string]$Way, $Group, [string]$Live = '')
+    param($Plan, [string]$Way, $Group, [string]$Live = '', [bool]$Test = $false)
     $row = $Plan.Row
     $cards = @($row.cards | Where-Object { $_ } | ForEach-Object { New-MoveEntryCard -Plan $Plan -Card $_ })
     if (-not $row.running) { $Live = '' }
@@ -169,7 +170,7 @@ function New-MoveEntry {
         startAction = "$($row.startAction)"; startDelay = "$($row.startDelay)"; live = $Live; group = (ConvertTo-MoveGroupFacts -Group $Group)
         cards = $cards; result = ''; note = ''
         seconds = 0; net = ''; care = ''; careWhy = ''; clustered = $null; method = (ConvertTo-MoveMethod -Value "$($Plan.Method)")
-        kept = @($Plan.Kept | Where-Object { $_ } | ForEach-Object { "$_" }); keptGone = '' }
+        kept = @($Plan.Kept | Where-Object { $_ } | ForEach-Object { "$_" }); keptGone = ''; test = $Test }
 }
 
 # The entries that a run left half done: for each id its latest entry, when it is one of way 'to

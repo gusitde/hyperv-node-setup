@@ -16,6 +16,11 @@ BeforeAll {
         'Install-WindowsFeature', 'Invoke-CimMethod')
     $script:Own = @('GET-VM', 'COMPARE-VM', 'MOVE-VM', 'REMOVE-CLUSTERGROUP', 'ADD-CLUSTERVIRTUALMACHINEROLE', 'CONNECT-VMNETWORKADAPTER',
         'DISCONNECT-VMNETWORKADAPTER')
+    # Every command of Windows or of PowerShell that the files of phase 5 call and that changes something. A new one is added here on
+    # purpose, never by the way: the seven above (a move that Hyper-V does itself); those of a move by copy, of its repairs and of the
+    # files it leaves; New-VM, which makes the test VM of the proof of the path; and Write-Progress, which shows the copy.
+    $script:Changing = $script:Six + @('New-Item', 'Remove-Item', 'Stop-VM', 'Start-VM', 'Remove-VM', 'Set-VM', 'Set-VMHardDiskDrive',
+        'Start-ClusterGroup', 'New-VM', 'Write-Progress')
     # The files of phase 5 as syntax trees, the functions of the wizard, and the commands and parameters that the files use.
     $script:Trees = Get-HVMoveTrees
     $script:Known = Get-HVDefinedFunctions
@@ -61,11 +66,11 @@ Describe 'The code of phase 5 opens no remote session and runs no text' {
         { Invoke-MovePlannedDestroy -Planned $vm -Fqdn 'azl-n1.corp.example' } | Should -Throw 'only a planned VM is ever given to DestroySystem'
         Should -Invoke Invoke-CimMethod -Times 0 -Exactly
     }
-    It 'the commands that change something (outside the functions of the wizard) are the six of the design and no other' {
+    It 'the commands that change something (outside the functions of the wizard) are those of the list and no other' {
         $external = @($script:Used | Where-Object { $script:Known -notcontains $_ })
         $verbs = 'Add|Clear|Connect|Copy|Disable|Disconnect|Enable|Format|Install|Invoke|Move|New|Out|Remove|Rename|Restart|Set|Start|Stop|Write'
         $changing = @($external | Where-Object { $_ -match "^($verbs)-" -and $_ -notin 'Add-Member', 'New-Object', 'Start-Sleep', 'Write-Host' })
-        @($changing | Sort-Object) | Should -Be @($script:Six | Sort-Object)
+        @($changing | Sort-Object) | Should -Be @($script:Changing | Sort-Object)
     }
 }
 
@@ -206,9 +211,10 @@ Describe 'An open folder of the wizard: phase 5 does not start' {
     }
 }
 
-Describe 'The Command lines of a whole proof of the path (flow T), of the move there and of the move back' {
+Describe 'The Command lines of a whole proof of the path (flow T: the test VM is made in the cluster and moved here), and of flow I' {
     BeforeAll {
         $cfg = Initialize-HVHostile
+        Install-HVProveWorld
         $global:HVWorld.UnclusterPolls = 2
         $script:Proof = Invoke-HVHostileRun -Cfg $cfg -Answers @('1', '1', '1')
         $null = Set-HVMoveProof -Care 'proven' -Clustered @{ ids = @(); error = '' }
@@ -217,7 +223,8 @@ Describe 'The Command lines of a whole proof of the path (flow T), of the move t
     }
     It 'the proof ran: exit 0, and only the commands of the design changed anything' {
         $script:Proof.Code | Should -Be 0
-        @($script:Proof.Changes | Select-Object -Unique | Where-Object { $_ -notin $script:Six }).Count | Should -Be 0
+        @($script:Proof.Changes | Select-Object -Unique | Where-Object { $_ -notin @($script:Six + 'New-VM') }).Count | Should -Be 0
+        @($script:Proof.Changes)[0] | Should -Be 'New-VM'
         $script:Proof.Changes.Count | Should -BeGreaterThan 3
         $script:Proof.Remote | Should -Be 0
     }
@@ -227,10 +234,20 @@ Describe 'The Command lines of a whole proof of the path (flow T), of the move t
         foreach ($line in $lines) {
             $tree = Get-HVCommandTree -Text $line
             $tree.Errors.Count | Should -Be 0 -Because $line
-            @($tree.Commands | Where-Object { $script:Own -notcontains $_ }).Count | Should -Be 0 -Because $line
+            @($tree.Commands | Where-Object { @($script:Own + 'NEW-VM') -notcontains $_ }).Count | Should -Be 0 -Because $line
             @($tree.Variables | Where-Object { $_ -notin 'vm', 'r' }).Count | Should -Be 0 -Because $line
             $tree.Expandable.Count | Should -Be 0 -Because $line
         }
+    }
+    It 'the Command line that makes the test VM names the node, the VM, its folder and its disk as one quoted constant each' {
+        $line = @($script:Proof.Commands | Where-Object { $_ -match 'New-VM ' })
+        $line.Count | Should -Be 1
+        @(Get-HVParameterValues -Text $line[0] -Command 'New-VM' -Parameter 'ComputerName') | Should -Be @('azl-n1.corp.example')
+        @(Get-HVParameterValues -Text $line[0] -Command 'New-VM' -Parameter 'Name') | Should -Be @('VM01-path')
+        @(Get-HVParameterValues -Text $line[0] -Command 'New-VM' -Parameter 'Path').Count | Should -Be 1
+        @(Get-HVParameterValues -Text $line[0] -Command 'New-VM' -Parameter 'NewVHDPath').Count | Should -Be 1
+        @(Get-HVParameterValues -Text $line[0] -Command 'Add-ClusterVirtualMachineRole' -Parameter 'Cluster') | Should -Be @('azl-old.corp.example')
+        @(Get-HVParameterValues -Text $line[0] -Command 'Add-ClusterVirtualMachineRole' -Parameter 'Name') | Should -Be @('VM01-path')
     }
     It 'every id, computer and folder in those lines is one quoted constant: no argument of a command is a bare word that came from outside' {
         $lines = @($script:Proof.Commands) + @($script:In.Commands)

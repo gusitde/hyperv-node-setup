@@ -47,7 +47,7 @@ Describe 'flow O: a plain no to O.3, or O.3 not offered for an older Windows, is
         (Get-HVLineMatch "Start phase 5 again: it offers 'Finish what was left'").Count | Should -Be 0
         Clear-HVMoveRun
         Invoke-HVOutRun -Pick '4' | Should -Be 2
-        (Get-HVConsoleMatch 'Prove the path: move the test VM').Count | Should -BeGreaterThan 0
+        (Get-HVConsoleMatch 'Prove the path: make a test VM').Count | Should -BeGreaterThan 0
         (Get-HVConsoleMatch 'Finish what was left').Count | Should -Be 0
     }
     It 'O.3 not offered because this server is older: the entry ends as moved, without the cluster care' {

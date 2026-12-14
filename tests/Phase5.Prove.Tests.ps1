@@ -1,6 +1,6 @@
 # Phase 5, flow T (HyperVNode/Phases/MoveProve.ps1): the proof of the path. It proves one thing: that a VM can be moved from the
 # cluster to this server. The wizard makes a test VM in the cluster and moves it to this server with the steps of flow I. The
-# scenarios S-PROVE-1 to S-PROVE-8, one case each, named after its id. Given is the set-up, When the action, Then and As measured
+# scenarios S-PROVE-1 to S-PROVE-12, one case each, named after its id. Given is the set-up, When the action, Then and As measured
 # by the assertions. The world is the stand-in world of the moves; New-VM adds its VM to the node it names. Fictional names only.
 # ASCII only.
 
@@ -9,13 +9,7 @@ BeforeAll {
     # The start of a test: the world of flow I without a proof, and a New-VM that makes its VM on the node it names.
     function global:Initialize-HVProve {
         $null = Initialize-HVIn -NoProof
-        Mock Get-RightsMoveRows { @(New-RightsRow -Key 'Admin' -Result 'PASS' -Found 'this session runs as an administrator') }
-        Mock New-VM {
-            Add-HVMoveCall 'New-VM' @{ ComputerName = "$ComputerName"; Name = "$Name"; Path = "$Path"; NewVHDPath = "$NewVHDPath"; Version = "$Version" }
-            $made = New-HVMoveVm -Name $Name -State 'Off' -Dir $Path -StartAction 'Nothing'
-            $null = Add-HVMoveVm -W $global:HVWorld -Where "$ComputerName" -Vm $made -NoRole
-            $made
-        }
+        Install-HVProveWorld
     }
     # Runs phase 5 and chooses "Prove the path" (1 on the page); -Answers follow in their order. Returns the exit code.
     function global:Invoke-HVProve {
@@ -55,6 +49,8 @@ Describe 'Phase 5: the proof of the path, from the cluster to this server' {
         "$($proof.node)" | Should -Be 'AZL-N1'
         "$($proof.care)" | Should -Be 'proven'
         "$($proof.method)" | Should -Be 'live'
+        @((Get-HVProofRecord).moves)[-1].vm | Should -Be 'VM01-path'
+        @((Get-HVProofRecord).moves)[-1].test | Should -BeTrue
         $proven = '^OK The path is proven for AZL-OLD: the test VM VM01-path was made on AZL-N1 and moved to this server, directly\.$'
         @(Get-HVLineMatch $proven).Count | Should -Be 1
         @(Get-HVLineMatch '^INFO The test VM VM01-path stays on this server, off\. It holds nothing: ').Count | Should -Be 1
@@ -158,6 +154,31 @@ Describe 'Phase 5: the proof of the path, from the cluster to this server' {
         Invoke-HVProve | Should -Be 0
         @(Get-HVInCalls 'New-VM')[0].Args.Version | Should -Be '10.0'
         @(Get-HVConsoleMatch 'configuration version 10\.0 \(the node and this server both run it\)').Count | Should -Be 1
+    }
+
+    # S-PROVE-12 After the proof of this version, Hyper-V's word about a VM under the cluster's care does not stop that VM.
+    #   Given   the path is proven for this cluster by the move of a test VM (such a proof holds no answer of Hyper-V for a VM
+    #           under the cluster's care), and Hyper-V objects to a VM that still has its cluster role,
+    #   When    that VM is moved from the cluster to this server,
+    #   Then    nothing is asked about a missing proof, the plan shows the objection as a line, step I.3 asks Hyper-V again
+    #           once the role is gone, and the VM arrives,
+    #   So that a proof made by this version does not stop the VMs of the cluster,
+    #   As measured by the plan line, no question about the proof, one Remove-ClusterGroup, one Move-VM, and the VM here.
+    It 'S-PROVE-12: after this proof, what Hyper-V says about a VM under the care of the cluster is asked again at step I.3' {
+        $null = Initialize-HVIn
+        $null = Set-HVMoveProof -Care 'proven'
+        Clear-HVInVms
+        $null = Add-HVInVm -Name 'X' -Vm @{ Ip = '10.20.30.161' }
+        $global:HVWorld.MoveClusteredRefusal = @(@{ Message = 'The VM is clustered.'; MessageId = 21026 })
+        Invoke-HVIn -Answers @('y', 'y', 'y') | Should -Be 0
+        $line = "Hyper-V says The VM is clustered (message 21026) while the cluster cares for it; it is not known whether that " +
+            "only means 'clustered': checked again at step I.3 once the role is gone"
+        (Get-HVInLines 'INFO' $line).Count | Should -Be 1
+        (Test-HVInAsked 'Move VMs although the path is not proven?') | Should -BeFalse
+        Assert-HVInCalls @{ 'Remove-ClusterGroup' = 1; 'Move-VM' = 1 }
+        Assert-HVInArrived -Name 'X'
+        @((Get-HVProofRecord).moves)[-1].test | Should -BeFalse
+        (Get-MoveRoleProof -Run @{ Cluster = 'AZL-OLD'; Record = (Read-MoveRecord); Method = ''; Unproven = '' }).Unproven | Should -BeTrue
     }
 
     It 'S-PROVE-8: a proof of an earlier version that did not end is finished its own way first' {

@@ -163,7 +163,7 @@ function Get-MigrationPageHtml {
     $parts += Get-MigrationTiles -Data $Data
     $parts += '<h2>Workloads moved</h2>' + (Get-MigrationTable -Rows $work -None 'No workload is on record as moved.')
     $parts += '<h2>Not moved, or left half done</h2>' + (Get-MigrationOtherTable -Rows $Data.Other)
-    $parts += '<h2>The trips of the test VM (the proof of the path)</h2>' + (Get-MigrationTable -Rows $trips -None 'No trip of the test VM is on record.')
+    $parts += '<h2>The moves of the test VM (the proof of the path)</h2>' + (Get-MigrationTable -Rows $trips -None 'No move of a test VM is on record.')
     $parts += Get-MigrationHow -Cfg $Cfg
     $parts += '</div></body></html>'
     return ($parts -join "`n")

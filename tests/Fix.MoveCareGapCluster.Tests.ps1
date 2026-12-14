@@ -6,7 +6,7 @@
 BeforeAll {
     . (Join-Path $PSScriptRoot 'Helpers/Load.ps1')
     function script:Get-Choices { return @($global:HVConsole | ForEach-Object { if ("$_" -match '^\s+(\d)\) (.+)$') { $Matches[2] } }) }
-    $script:Four = @('Prove the path: move the test VM to a cluster node and back', 'Move VMs from the cluster to this server',
+    $script:Four = @('Prove the path: make a test VM in the cluster and move it to this server', 'Move VMs from the cluster to this server',
         'Move VMs from this server to the cluster', 'Back to the first page')
     $script:Why = ("this server's Windows is older than AZL-N1's, and the cluster's care was not proven from here: on AZL-N1, run " +
         "Add-ClusterVirtualMachineRole -VMId '$($global:HVFixId)'")
@@ -112,8 +112,8 @@ Describe 'The page under the build gap, with an open entry and a proof for anoth
             "fails\. This server's Windows is older than AZL-N1's, and the cluster's care was not proven from here: on AZL-N1, run " +
             "Add-ClusterVirtualMachineRole -VMId '$($script:Id)', then choose phase 5 again\.$")
         @(Get-HVLineMatch $warn).Count | Should -Be 1
-        $info = ("^INFO The path is not proven yet for AZL-OLD \(the record proves it for AZL-OTHER, another cluster\): 'Prove the path' moves " +
-            'the test VM to a node and back\.$')
+        $info = ("^INFO The path is not proven yet for AZL-OLD \(the record proves it for AZL-OTHER, another cluster\): 'Prove the path' makes " +
+            'a test VM in the cluster and moves it to this server\.$')
         @(Get-HVLineMatch $info).Count | Should -Be 1
     }
     It 'nothing is offered for the VM and nothing is locked: the four choices, Back gives 2, no role is made, the entry stays as it was' {

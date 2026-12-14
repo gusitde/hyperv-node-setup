@@ -109,7 +109,7 @@ function Close-MoveInHere {
         return
     }
     if (-not $Ctx.Entry) {
-        $Ctx.Entry = New-MoveEntry -Plan $Ctx.Plan -Way 'to this server' -Group $null -Live $Run.LiveAt
+        $Ctx.Entry = New-MoveEntry -Plan $Ctx.Plan -Way 'to this server' -Group $null -Live $Run.LiveAt -Test ([bool]$Run.Proving)
         Add-MoveEntry -Record $Run.Record -Entry $Ctx.Entry
     }
     $Ctx.Entry.result = 'moved'; $Ctx.Entry.seconds = $Ctx.Seconds; $Ctx.Entry.net = $Ctx.Net

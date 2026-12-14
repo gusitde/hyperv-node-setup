@@ -121,6 +121,16 @@ function Test-MoveProveMade {
             -Bad "$($Ctx.Name) is $($vm.State) on $($Ctx.Node.Name), and the read of its cluster role says '$($role.State)' $($role.Why)".TrimEnd())
 }
 
+# The commands of step T.1 as one line that PowerShell can read: New-VM with the parameters it is
+# given (each text as one quoted constant, each number as it is), then the cluster role for the VM
+# that New-VM returned.
+function Get-MoveProveCommand {
+    param($Made, [string]$Cluster)
+    $given = @($Made.Keys | ForEach-Object { if ($Made[$_] -is [string]) { "-$_ $(Get-MoveQuoted $Made[$_])" } else { "-$_ $($Made[$_])" } })
+    return ("`$vm = New-VM $($given -join ' '); Add-ClusterVirtualMachineRole -Cluster $(Get-MoveQuoted $Cluster) -VMId `$vm.VMId " +
+        "-Name $(Get-MoveQuoted $Made.Name)")
+}
+
 # What step T.1 says it does, and the commands it runs, for the test VM of a context.
 function Get-MoveProveMakeText {
     param($Ctx)
@@ -131,11 +141,8 @@ function Get-MoveProveMakeText {
     if ("$($Ctx.Version)") { $version = "configuration version $($Ctx.Version) (the node and this server both run it), " }
     $what = "makes the VM $($Ctx.Name) on $($Ctx.Node.Name), in $($Ctx.Root)\$($Ctx.Name): generation 2, $version$($Ctx.Run.Cfg.MemoryGB) GB of memory, "
     $what += "one new empty disk that grows (it takes some MB now, $($Ctx.Run.Cfg.DiskGB) GB at most); $card."
-    $command = "New-VM -ComputerName $(Get-MoveQuoted $made.ComputerName) -Name $(Get-MoveQuoted $made.Name) -Generation 2 -Path "
-    $command += "$(Get-MoveQuoted $made.Path) -NewVHDPath $(Get-MoveQuoted $made.NewVHDPath); Add-ClusterVirtualMachineRole -Cluster "
-    $command += "$(Get-MoveQuoted $Ctx.Run.ClusterAddress) -VMId <its id> -Name $(Get-MoveQuoted $made.Name)"
     $more = 'It has no operating system and stays off. Then it gets a cluster role with its own name, as the VMs of the cluster have one.'
-    return @{ What = @($what, $more); Command = $command }
+    return @{ What = @($what, $more); Command = (Get-MoveProveCommand -Made $made -Cluster "$($Ctx.Run.ClusterAddress)") }
 }
 
 # Step T.1 of the proof: the test VM is made in the cluster.

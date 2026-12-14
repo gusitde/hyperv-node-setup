@@ -266,11 +266,11 @@ Describe 'Phase 5 flow I: what is shown and read back after the move' {
         (Get-HVInLines 'WARN' 'has not carried a VM to this server yet').Count | Should -Be 0
     }
 
-    It 'a node that has not carried the test VM is a WARN line, the node of the proof is none' {
+    It 'a node with which no test VM was moved is a WARN line, the node of the proof is none' {
         $null = Add-HVInVm -Name 'X' -Node 'azl-n1' -Vm @{ Ip = '10.20.30.71' }
         $null = Add-HVInVm -Name 'Y' -Node 'azl-n2' -Vm @{ Ip = '10.20.30.72' }
         Invoke-HVIn -Marks @('1', '2') -Answers @('y', 'y', 'y', 'y', 'y', 'y') | Should -Be 0
-        (Get-HVInLines 'WARN' 'AZL-N2 has not carried the test VM: the path through it is not proven').Count | Should -Be 1
-        (Get-HVInLines 'WARN' 'AZL-N1 has not carried the test VM').Count | Should -Be 0
+        (Get-HVInLines 'WARN' 'No test VM was moved between AZL-N2 and this server yet: the path with it is not proven').Count | Should -Be 1
+        (Get-HVInLines 'WARN' 'No test VM was moved between AZL-N1 and this server').Count | Should -Be 0
     }
 }

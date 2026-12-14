@@ -114,7 +114,7 @@ function Get-MoveRoleMoved {
 function Invoke-MoveCareOffIn {
     param($Ctx)
     $record = $Ctx.Run.Record
-    $entry = New-MoveEntry -Plan $Ctx.Plan -Way 'to this server' -Group $Ctx.Group -Live $Ctx.Run.LiveAt
+    $entry = New-MoveEntry -Plan $Ctx.Plan -Way 'to this server' -Group $Ctx.Group -Live $Ctx.Run.LiveAt -Test ([bool]$Ctx.Run.Proving)
     $entry.result = 'removing role'
     try { Save-MoveIntent -Record $record -Entry $entry }
     catch { throw "the facts of its cluster role could not be saved in $(Get-MoveRecordPath): nothing is changed" }

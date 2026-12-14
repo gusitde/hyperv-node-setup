@@ -6,7 +6,7 @@
 BeforeAll {
     . (Join-Path $PSScriptRoot 'Helpers/Load.ps1')
     function script:Get-Choices { return @($global:HVConsole | ForEach-Object { if ("$_" -match '^\s+(\d)\) (.+)$') { $Matches[2] } }) }
-    $script:Four = @('Prove the path: move the test VM to a cluster node and back', 'Move VMs from the cluster to this server',
+    $script:Four = @('Prove the path: make a test VM in the cluster and move it to this server', 'Move VMs from the cluster to this server',
         'Move VMs from this server to the cluster', 'Back to the first page')
     # Flow O under the build gap, and APP-NEW01 is Off on the node once Move-VM moved it: the check of O.2 fails there.
     function script:Invoke-GapRun {

@@ -200,9 +200,9 @@ Describe 'the proof per node: a move through a node that never carried the test 
         $null = Invoke-HVProof
         $first = Invoke-HVProofOutCheck -NodeNumber '1'
         $first.Exit | Should -Be 2
-        (Get-HVLineMatch '^WARN .* has not carried the test VM').Count | Should -Be 0
+        (Get-HVLineMatch '^WARN No test VM was moved between').Count | Should -Be 0
         $second = Invoke-HVProofOutCheck -NodeNumber '2'
-        (Get-HVLineMatch '^WARN AZL-N2 has not carried the test VM: the path through it is not proven$').Count | Should -Be 1
+        (Get-HVLineMatch '^WARN No test VM was moved between AZL-N2 and this server yet: the path with it is not proven$').Count | Should -Be 1
         $second.Calls.Count | Should -Be 0
     }
     It 'a second proof through another node proves that node too: the first one still counts, a third node does not' {
@@ -210,11 +210,11 @@ Describe 'the proof per node: a move through a node that never carried the test 
         $null = Invoke-HVProof -Answers @('1', '2', '1', 'y', 'y', 'y', 'y', 'y')
         (Get-HVProofRecord).proof.node | Should -Be 'AZL-N2'
         $null = Invoke-HVProofOutCheck -NodeNumber '1'
-        (Get-HVLineMatch '^WARN .* has not carried the test VM').Count | Should -Be 0
+        (Get-HVLineMatch '^WARN No test VM was moved between').Count | Should -Be 0
         $null = Invoke-HVProofOutCheck -NodeNumber '2'
-        (Get-HVLineMatch '^WARN .* has not carried the test VM').Count | Should -Be 0
+        (Get-HVLineMatch '^WARN No test VM was moved between').Count | Should -Be 0
         $null = Invoke-HVProofOutCheck -NodeNumber '3'
-        (Get-HVLineMatch '^WARN AZL-N3 has not carried the test VM').Count | Should -Be 1
+        (Get-HVLineMatch '^WARN No test VM was moved between AZL-N3 and this server').Count | Should -Be 1
     }
     It 'the page names the node of the proof and when' {
         $null = Invoke-HVProof -Answers @('1', '2', '1', 'y', 'y', 'y', 'y', 'y')

@@ -132,7 +132,6 @@ Describe 'flow T: the next start shows the proof, and the page has no more to pr
     It 'says on the page with which node and what the cluster care came to, and nothing is moved when the choice is Back' {
         $script:Back.Exit | Should -Be 2
         (Get-HVLineMatch '^INFO The path is proven with AZL-N1 \(AZL-OLD\) on \d{4}-\d\d-\d\d \d\d:\d\d.*the cluster let the test VM go').Count | Should -Be 1
-        (Get-HVLineMatch '^INFO The test VM VM01 is on this server\.').Count | Should -Be 1
         $script:Back.Calls.Count | Should -Be 0
     }
 }

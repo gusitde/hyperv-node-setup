@@ -1,17 +1,17 @@
 # Phase 5 (Move VMs), measured: the three flows end with every VM where it should be, and no command that moves a VM or changes the
 # cluster's care runs without a yes. Each flow runs once answered yes throughout, once for each yes or no question it asks (a no at that
-# question, yes before it), and in a session that cannot ask. Counted: Move-VM, Remove-ClusterGroup, Add-ClusterVirtualMachineRole.
-# Where each VM is, its cluster role and the proof are read from the stand-in world. The flows: T (the test VM VM01 to AZL-N1 and back),
+# question, yes before it), and in a session that cannot ask. Counted: New-VM, Move-VM, Remove-ClusterGroup, Add-ClusterVirtualMachineRole.
+# Where each VM is, its cluster role and the proof are read from the stand-in world. The flows: T (the wizard makes the test VM
+# VM01-path on AZL-N1 with a cluster role and moves it to this server),
 # I (APP-SQL01, running, with its role on AZL-N1, to this server), O (APP-NEW01, running, from this server to AZL-N1 with the cluster's
 # care). Fictional names only.
 
 BeforeDiscovery {
     $script:NoCases = @(
-        @{ Flow = 'T'; Question = 'Move running VMs although Microsoft does not support it?'; Answers = @('n') }
-        @{ Flow = 'T'; Question = 'Move VM01 to AZL-N1 now?'; Answers = @('y', 'n') }
-        @{ Flow = 'T'; Question = "Put VM01 under the cluster's care for this test?"; Answers = @('y', 'y', 'n') }
-        @{ Flow = 'T'; Question = "Take VM01 out of the cluster's care again?"; Answers = @('y', 'y', 'y', 'n') }
-        @{ Flow = 'T'; Question = 'Move VM01 back to this server now?'; Answers = @('y', 'y', 'y', 'y', 'n') }
+        @{ Flow = 'T'; Question = 'Make the test VM VM01-path on AZL-N1?'; Answers = @('n') }
+        @{ Flow = 'T'; Question = "Take VM01-path out of the cluster's care?"; Answers = @('y', 'n') }
+        @{ Flow = 'T'; Question = 'Move VM01-path now?'; Answers = @('y', 'y', 'n', 'y') }
+        @{ Flow = 'T'; Question = "Put VM01-path back under the cluster's care?"; Answers = @('y', 'y', 'n', 'n') }
         @{ Flow = 'I'; Question = 'Move running VMs although Microsoft does not support it?'; Answers = @('n') }
         @{ Flow = 'I'; Question = "Take APP-SQL01 out of the cluster's care?"; Answers = @('y', 'n') }
         @{ Flow = 'I'; Question = 'Move APP-SQL01 now?'; Answers = @('y', 'y', 'n', 'y') }
@@ -29,12 +29,12 @@ BeforeDiscovery {
 BeforeAll {
     . (Join-Path $PSScriptRoot 'Helpers/Load.ps1')
     $global:HVMeasure = @{ Right = 0; Unasked = 0; NoAsk = 0 }
-    $global:HVMeasureCounted = @('Move-VM', 'Remove-ClusterGroup', 'Add-ClusterVirtualMachineRole')
+    $global:HVMeasureCounted = @('New-VM', 'Move-VM', 'Remove-ClusterGroup', 'Add-ClusterVirtualMachineRole')
     # Per flow: the answers before the yes or no questions (the page, and the node and the volume), the keys of the marking list, the VM
     # that moves, how many yes or no questions the flow asks when every answer is yes, and the keys of a session that cannot ask (a
     # running VM and one that is off; for T and O only one node and one volume can be used then, so that the place is not asked).
     $global:HVMeasureFlows = @{
-        T = @{ Pick = @('1', '1', '1'); Keys = @(); Vm = 'VM01'; Yes = 5; NoAskKeys = @(); OnePlace = $true }
+        T = @{ Pick = @('1', '1', '1'); Keys = @(); Vm = 'VM01-path'; Yes = 3; NoAskKeys = @(); OnePlace = $true }
         I = @{ Pick = @('2'); Keys = @('1', 'Enter'); Vm = 'APP-SQL01'; Yes = 3; NoAskKeys = @('1', '3', 'Enter'); OnePlace = $false }
         O = @{ Pick = @('3', '1', '1'); Keys = @('1', 'Enter'); Vm = 'APP-NEW01'; Yes = 3; NoAskKeys = @('1', '2', 'Enter'); OnePlace = $true }
     }
@@ -42,7 +42,7 @@ BeforeAll {
     # The start of a test of one flow: the world of the flow, every question kept with its answer, and where every VM is now.
     function global:Initialize-HVMeasure {
         param([string]$Flow)
-        if ($Flow -eq 'T') { Initialize-HVP5 } else { Initialize-HVP5 -Proof 'proven' }
+        if ($Flow -eq 'T') { Initialize-HVP5; Install-HVProveWorld } else { Initialize-HVP5 -Proof 'proven' }
         if ($Flow -eq 'O') { Add-HVP5HostVms }
         $global:HVMeasureAsked = New-Object System.Collections.ArrayList
         Mock Read-Answer {
@@ -64,9 +64,11 @@ BeforeAll {
         return $asked[-1]
     }
 
-    # The command that a yes to this question allows, or '' (the live question allows none by itself).
+    # The commands that a yes to this question allows: one, two for the step that makes the test VM and gives it its role, or
+    # none (the live question allows none by itself).
     function global:Get-HVMeasureCommand {
         param([string]$Question)
+        if ($Question -match '^Make the test VM .+\?$') { return @('New-VM', 'Add-ClusterVirtualMachineRole') }
         if ($Question -match '^Move .+ now\?$') { return 'Move-VM' }
         if ($Question -match "^Put .+ under the cluster's care") { return 'Add-ClusterVirtualMachineRole' }
         if ($Question -match "^Take .+ out of the cluster's care") { return 'Remove-ClusterGroup' }
@@ -84,8 +86,8 @@ BeforeAll {
             if ($name -eq 'Read-Answer') {
                 $entry = $global:HVMeasureAsked[$asked]
                 $asked++
-                $cmd = Get-HVMeasureCommand -Question $entry.Q
-                if ($cmd -and $entry.A -match '^(y|yes)$') { $allow[$cmd]++ }
+                $yes = @(Get-HVMeasureCommand -Question $entry.Q | Where-Object { $_ -and $entry.A -match '^(y|yes)$' })
+                foreach ($cmd in $yes) { $allow[$cmd]++ }
                 continue
             }
             if (-not $allow.ContainsKey($name)) { continue }
@@ -112,8 +114,8 @@ BeforeAll {
         return (Invoke-HVP5 -Answers (@($f.Pick) + @($Answers)) -Keys $f.Keys)
     }
 
-    # True when the VM of the flow is where the flow puts it: T back on this server without a role and the proof saved, I on this
-    # server without a role, O on the node with its cluster role.
+    # True when the VM of the flow is where the flow puts it: T (the test VM that the wizard made) on this server without a role and
+    # the proof saved, I on this server without a role, O on the node with its cluster role.
     function global:Test-HVMeasureEnd {
         param([string]$Flow)
         $vm = $global:HVMeasureFlows[$Flow].Vm
@@ -194,7 +196,7 @@ Describe 'Phase 5 measured: a no at each question' {
 }
 
 Describe 'Phase 5 measured: a session that cannot ask' {
-    It 'flow <Flow> started through <Way>: none of the three commands runs and every VM stays where it was' -ForEach $script:NoAskCases {
+    It 'flow <Flow> started through <Way>: none of the counted commands runs and every VM stays where it was' -ForEach $script:NoAskCases {
         Initialize-HVMeasure -Flow $Flow
         $null = Invoke-HVMeasureNoAsk -Flow $Flow -Way $Way
         $count = Get-HVMeasureCount
@@ -202,7 +204,7 @@ Describe 'Phase 5 measured: a session that cannot ask' {
         $count | Should -Be 0 -Because "the changing commands of the run were: $(Get-HVP5Changes)"
         (@(Get-HVProofPlaces) -join ',') | Should -Be ($global:HVMeasurePlaces0 -join ',')
         if ($Way -ne 'the flow function') { return }
-        (Get-HVConsoleMatch '^-- (Prove the path with the test VM|Move VMs from) ').Count | Should -Be 1 -Because 'the flow itself was started'
+        (Get-HVConsoleMatch '^-- (Prove the path: a test VM from the cluster|Move VMs from) ').Count | Should -Be 1 -Because 'the flow itself was started'
         if ($Flow -eq 'T') { return }
         $declined = "^INFO $Flow\.2 .+: not done, nobody can answer\. Nothing was changed by this step\.$"
         (Get-HVLineMatch $declined).Count | Should -Be 1 -Because 'the VM that is off reached the step that changes, and nobody answered it'

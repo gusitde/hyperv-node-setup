@@ -157,7 +157,7 @@ Describe 'An open entry for a VM that does not exist (<Way>, <Result>)' -ForEach
     }
     It 'the page is not locked for it: a lock that nothing can lift would close phase 5 for good, so the usual four choices stay' {
         @($script:Run.Console | Where-Object { $_ -match '^     \d\) ' }) | Should -Be @(
-            '     1) Prove the path: move the test VM to a cluster node and back'
+            '     1) Prove the path: make a test VM in the cluster and move it to this server'
             '     2) Move VMs from the cluster to this server'
             '     3) Move VMs from this server to the cluster'
             '     4) Back to the first page')

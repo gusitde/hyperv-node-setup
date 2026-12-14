@@ -129,12 +129,11 @@ function Get-MoveProofStaleText {
         "$($Run.Cfg.VMName) on this server has the id $($now[0]) now, it was made again. Run 'Prove the path' again before you rely on the proof.")
 }
 
-# Where the test VM is: on a node since a proof that did not end (with a node that could not be asked,
-# and a twin), on this server, or not found. And the VMs on this server that the record says came
-# from the cluster.
+# The test VM of a proof of an earlier version that did not end: the node it is on (with a node that
+# could not be asked, and a twin). A proof that names an earlier test VM. And the VMs on this server
+# that the record says came from the cluster.
 function Write-MoveVMsState {
     param($Run)
-    $name = "$($Run.Cfg.VMName)"
     $trip = Get-MoveTestTrip -Record $Run.Record
     try { $here = @(Get-MoveNames -Fqdn '') } catch { Write-Line 'WARN' "The VMs of this server could not be read: $(Get-MoveErrorLine $_)"; return }
     $line = $null

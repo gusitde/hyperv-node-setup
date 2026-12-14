@@ -15,8 +15,8 @@ Describe 'Phase 5 flow I: no proof and no account, no list' {
     It 'without the proof of the path: the WARN line and one question; a no is exit 2, no list, nothing changed' {
         [System.IO.File]::Delete((Get-HVMoveRecordPath))
         Invoke-HVIn -Answers @('n') | Should -Be 2
-        $warn = 'The path is not proven for AZL-OLD: the test VM has not made the trip to a node and back. '
-        (Get-HVInLines 'WARN' ($warn + 'The trip of the test VM is a rehearsal, not a condition: VMs can be moved without it.')).Count | Should -Be 1
+        $warn = 'The path is not proven for AZL-OLD: no test VM was moved from it to this server. '
+        (Get-HVInLines 'WARN' ($warn + 'The move of a test VM is a rehearsal, not a condition: VMs can be moved without it.')).Count | Should -Be 1
         (Test-HVInAsked 'Move VMs although the path is not proven?') | Should -BeTrue
         (Get-HVInLines 'INFO' 'You said no: nothing is moved over a path that is not proven.').Count | Should -Be 1
         @($global:HVLines | Where-Object { $_.StartsWith('FAIL ') }).Count | Should -Be 0
@@ -30,8 +30,8 @@ Describe 'Phase 5 flow I: no proof and no account, no list' {
     It 'a proof for another cluster is no proof for this one' {
         $null = Set-HVMoveProof -Cluster 'OTHER' -Care 'proven' -Clustered @{ ids = @(); error = '' }
         Invoke-HVIn -Answers @('n') | Should -Be 2
-        $warn = 'The path is not proven for AZL-OLD: the test VM has not made the trip to a node and back. '
-        (Get-HVInLines 'WARN' ($warn + 'The trip of the test VM is a rehearsal, not a condition: VMs can be moved without it.')).Count | Should -Be 1
+        $warn = 'The path is not proven for AZL-OLD: no test VM was moved from it to this server. '
+        (Get-HVInLines 'WARN' ($warn + 'The move of a test VM is a rehearsal, not a condition: VMs can be moved without it.')).Count | Should -Be 1
         (Get-HVInLines 'INFO' 'You said no: nothing is moved over a path that is not proven.').Count | Should -Be 1
         Get-HVInAt 'VMS THAT CAN MOVE' | Should -Be -1
         Assert-HVInNoChange
@@ -103,10 +103,10 @@ Describe 'Phase 5 flow I: the two lists' {
         $b.Why | Should -BeLike '*; an ISO is attached: Hyper-V stops the move with error 0xC03A0014: eject it first*'
     }
 
-    It 'does not list the test VM of this server, and says that it moves with Prove the path' {
+    It 'does not list the test VM of this server: it is no VM of the cluster' {
         @(Get-HVInTable -Column 'Cluster role' | Where-Object { $_.VM -eq 'VM01' }).Count | Should -Be 0
         @(Get-HVInTable -Column 'Why' | Where-Object { $_.VM -eq 'VM01' }).Count | Should -Be 0
-        (Get-HVInLines 'INFO' "The test VM VM01 is not listed: it moves with 'Prove the path'.").Count | Should -Be 1
+        @($global:HVLines | Where-Object { $_ -like '*is not listed*' }).Count | Should -Be 0
     }
 
     It 'says that the list is read now, shows it before the marking, and the cannot list after the can list' {

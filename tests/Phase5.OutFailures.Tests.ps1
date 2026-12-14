@@ -42,7 +42,7 @@ Describe 'flow O: a no of the operator' {
         Clear-HVOutRun
         $code = Invoke-HVOutRun -Pick '4' -Keys @()
         $code | Should -Be 2
-        Get-HVOutSeen '^     1\) Prove the path: move the test VM to a cluster node and back$' | Should -Be 1
+        Get-HVOutSeen '^     1\) Prove the path: make a test VM in the cluster and move it to this server$' | Should -Be 1
         Get-HVOutSeen '^     2\) Move VMs from the cluster to this server$' | Should -Be 1
         Get-HVOutSeen '^     3\) Move VMs from this server to the cluster$' | Should -Be 1
         Get-HVOutSeen 'Finish what was left' | Should -Be 0
