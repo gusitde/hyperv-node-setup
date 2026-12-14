@@ -32,7 +32,8 @@ Describe 'Phase 5: a move without the proof of the path' {
         Clear-HVInVms
         $null = Add-HVInVm -Name 'X' -Vm @{ Ip = '10.20.30.153' }
         Invoke-HVIn -Answers @('y', 'y', 'y', 'y') | Should -Be 0
-        (Get-HVInLines 'WARN' "The proof of the path found the cluster's care failing (it stopped). The trip of the test VM is a rehearsal").Count | Should -Be 1
+        $warn = "The proof of the path found the cluster's care failing (it stopped). The trip of the test VM is a rehearsal"
+        (Get-HVInLines 'WARN' $warn).Count | Should -Be 1
         (Test-HVInAsked "The proof of the path found the cluster's care failing (it stopped): this step may fail") | Should -BeTrue
         Assert-HVInArrived -Name 'X'
     }
@@ -88,5 +89,49 @@ Describe 'Phase 5: a move without the proof of the path' {
         @(Get-HVLineMatch '^WARN The path is not proven for AZL-OLD: ').Count | Should -Be 1
         @(Get-HVLineMatch '^INFO You said yes \(.+\): this run moves VMs without the proof of the path\.$').Count | Should -Be 1
         @(Get-HVConsoleMatch 'VMS THAT CAN MOVE').Count | Should -BeGreaterThan 0
+    }
+
+    It 'S-NOPROOF-11: flow O after a proof that found the care failing asks nothing: it takes no cluster role away' {
+        $run = @{ Cluster = 'AZL-OLD'; Record = @{ Proof = @{ cluster = 'AZL-OLD'; care = 'failed'; careWhy = 'it stopped' } } }
+        Get-MoveUnprovenWhy -Run $run | Should -Be ''
+        Get-MoveUnprovenWhy -Run $run -Care $true | Should -Be "The proof of the path found the cluster's care failing (it stopped)"
+        Get-MoveFlowGate -Run $run | Should -Be 0
+        $run.Record.Proof.cluster = 'AZL-OTHER'
+        Get-MoveUnprovenWhy -Run $run | Should -BeLike 'The path is not proven for AZL-OLD:*'
+    }
+
+    It 'S-NOPROOF-9: without the proof, what Hyper-V says while the cluster cares for the VM does not stop it: a plan line, and I.3 asks again' {
+        $null = Initialize-HVIn -NoProof
+        Clear-HVInVms
+        $null = Add-HVInVm -Name 'X' -Vm @{ Ip = '10.20.30.159' }
+        $global:HVWorld.MoveClusteredRefusal = @(@{ Message = 'The VM is clustered.'; MessageId = 21026 })
+        Invoke-HVIn -Answers @('y', 'y', 'y', 'y') | Should -Be 0
+        $line = "Hyper-V says The VM is clustered (message 21026) while the cluster cares for it; the path was not proven, so it is not known " +
+            "whether that only means 'clustered': checked again at step I.3 once the role is gone"
+        (Get-HVInLines 'INFO' $line).Count | Should -Be 1
+        (Get-HVInLines 'FAIL' 'Prove the path').Count | Should -Be 0
+        Assert-HVInCalls @{ 'Remove-ClusterGroup' = 1; 'Move-VM' = 1 }
+        Assert-HVInArrived -Name 'X'
+    }
+
+    It 'S-NOPROOF-10: a proof made for another cluster gives the plan nothing; a check that could not run is made again at I.3' {
+        $proof = @{ cluster = 'AZL-OTHER'; clustered = @{ ids = @(21026); error = '' }; method = 'copy'; care = 'proven' }
+        $use = Get-MoveRoleProof -Run @{ Cluster = 'AZL-OLD'; Record = @{ Proof = $proof }; Method = ''; Unproven = '2026-01-01 10:00 UTC+00:00' }
+        $use.Clustered | Should -BeNullOrEmpty
+        $use.Pair | Should -Be ''
+        $use.Unproven | Should -BeTrue
+        $own = Get-MoveRoleProof -Run @{ Cluster = 'azl-other'; Record = @{ Proof = $proof }; Method = ''; Unproven = '' }
+        @($own.Clustered.ids) | Should -Be @(21026)
+        $own.Pair | Should -Be 'copy'
+        $own.Unproven | Should -BeFalse
+        $problem = try { throw 'The operation failed.' } catch { $_ }
+        $plan = @{ Deferred = @(); Refused = @() }
+        Set-MovePlanThrow -Plan $plan -Problem $problem -Clustered $null -ForRole $true -Unproven $true
+        @($plan.Refused).Count | Should -Be 0
+        @($plan.Deferred)[0] | Should -BeLike 'Compare-VM could not run for it while the cluster cares for it (The operation failed); the path was not proven*'
+        $plan = @{ Deferred = @(); Refused = @() }
+        Set-MovePlanThrow -Plan $plan -Problem $problem -Clustered $null -ForRole $true
+        @($plan.Deferred).Count | Should -Be 0
+        @($plan.Refused)[0] | Should -BeLike "Hyper-V's own check of the move (Compare-VM) could not run: The operation failed.*Prove the path*"
     }
 }

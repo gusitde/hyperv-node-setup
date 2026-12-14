@@ -15,7 +15,8 @@ Describe 'Phase 5 flow I: no proof and no account, no list' {
     It 'without the proof of the path: the WARN line and one question; a no is exit 2, no list, nothing changed' {
         [System.IO.File]::Delete((Get-HVMoveRecordPath))
         Invoke-HVIn -Answers @('n') | Should -Be 2
-        (Get-HVInLines 'WARN' 'The path is not proven for AZL-OLD: the test VM has not made the trip to a node and back. The trip of the test VM is a rehearsal, not a condition: VMs can be moved without it.').Count | Should -Be 1
+        $warn = 'The path is not proven for AZL-OLD: the test VM has not made the trip to a node and back. '
+        (Get-HVInLines 'WARN' ($warn + 'The trip of the test VM is a rehearsal, not a condition: VMs can be moved without it.')).Count | Should -Be 1
         (Test-HVInAsked 'Move VMs although the path is not proven?') | Should -BeTrue
         (Get-HVInLines 'INFO' 'You said no: nothing is moved over a path that is not proven.').Count | Should -Be 1
         @($global:HVLines | Where-Object { $_.StartsWith('FAIL ') }).Count | Should -Be 0
@@ -29,7 +30,8 @@ Describe 'Phase 5 flow I: no proof and no account, no list' {
     It 'a proof for another cluster is no proof for this one' {
         $null = Set-HVMoveProof -Cluster 'OTHER' -Care 'proven' -Clustered @{ ids = @(); error = '' }
         Invoke-HVIn -Answers @('n') | Should -Be 2
-        (Get-HVInLines 'WARN' 'The path is not proven for AZL-OLD: the test VM has not made the trip to a node and back. The trip of the test VM is a rehearsal, not a condition: VMs can be moved without it.').Count | Should -Be 1
+        $warn = 'The path is not proven for AZL-OLD: the test VM has not made the trip to a node and back. '
+        (Get-HVInLines 'WARN' ($warn + 'The trip of the test VM is a rehearsal, not a condition: VMs can be moved without it.')).Count | Should -Be 1
         (Get-HVInLines 'INFO' 'You said no: nothing is moved over a path that is not proven.').Count | Should -Be 1
         Get-HVInAt 'VMS THAT CAN MOVE' | Should -Be -1
         Assert-HVInNoChange

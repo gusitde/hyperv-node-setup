@@ -147,7 +147,8 @@ Describe 'Phase 5 flow I: what the record and the VM can be' {
         $null = Add-HVInVm -Name 'X'
         Invoke-HVIn -Answers @('n') | Should -Be 2
         (Get-HVInLines 'WARN' 'was written on OTHER-PC: it is not used').Count | Should -Be 1
-        (Get-HVInLines 'WARN' 'The path is not proven for AZL-OLD: the test VM has not made the trip to a node and back. The trip of the test VM is a rehearsal, not a condition: VMs can be moved without it.').Count | Should -Be 1
+        $warn = 'The path is not proven for AZL-OLD: the test VM has not made the trip to a node and back. '
+        (Get-HVInLines 'WARN' ($warn + 'The trip of the test VM is a rehearsal, not a condition: VMs can be moved without it.')).Count | Should -Be 1
         (Get-HVInLines 'INFO' 'You said no: nothing is moved over a path that is not proven.').Count | Should -Be 1
         Assert-HVInNoChange
         Assert-HVInStays -Name 'X'

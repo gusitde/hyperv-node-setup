@@ -11,14 +11,16 @@ $script:MoveUnprovenWords = @('Without the proof, the first VM you move is the t
     "A no changes nothing; 'Prove the path' stays on the page.")
 
 # What the proof of the path does not show for this run, or '': the test VM never made the trip for
-# this cluster (a proof for another cluster does not count), or its trip found the cluster's care failing.
+# this cluster (a proof for another cluster does not count), or, with -Care (flow I, which takes
+# cluster roles away), its trip found the cluster's care failing. Flow O takes no role away: a failed
+# care asks nothing there, and only leaves out step O.3 on a server older than the cluster.
 function Get-MoveUnprovenWhy {
-    param($Run)
+    param($Run, [bool]$Care = $false)
     if (-not (Test-MoveProof -Record $Run.Record -Cluster $Run.Cluster)) {
         return "The path is not proven for $($Run.Cluster): the test VM has not made the trip to a node and back"
     }
-    if ("$($Run.Record.Proof.care)" -eq 'failed') { return "The proof of the path found the cluster's care failing ($($Run.Record.Proof.careWhy))" }
-    return ''
+    if (-not $Care -or "$($Run.Record.Proof.care)" -ne 'failed') { return '' }
+    return "The proof of the path found the cluster's care failing ($($Run.Record.Proof.careWhy))"
 }
 
 # The gate of the flows that move VMs (I and O). The trip of the test VM is a rehearsal, not a
@@ -26,8 +28,8 @@ function Get-MoveUnprovenWhy {
 # asks once; a yes is kept in the run with its time (Run.Unproven). Returns 0 to go on, 2 after a
 # no, 1 in a session that cannot ask.
 function Get-MoveFlowGate {
-    param($Run)
-    $why = Get-MoveUnprovenWhy -Run $Run
+    param($Run, [bool]$Care = $false)
+    $why = Get-MoveUnprovenWhy -Run $Run -Care $Care
     if (-not $why) { return 0 }
     Write-Line 'WARN' "$why. $($script:MoveUnprovenLine)"
     if (-not (Test-CanAsk)) {

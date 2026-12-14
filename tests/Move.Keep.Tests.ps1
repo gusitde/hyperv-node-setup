@@ -16,7 +16,8 @@ Describe 'Keep the old disk files at the source' {
     It 'S-KEEP-01: a run that moves by copy asks once, after the shut-down question; Enter means no; never for a live pair or the test VM' {
         $rows = @([pscustomobject]@{ name = 'APP-VM-01'; state = 'Running' }, [pscustomobject]@{ name = 'APP-VM-02'; state = 'Off' })
         $run = New-MoveRun -Cfg $null
-        $run.Record = @{ Proof = @{ method = 'copy' }; Moves = @() }
+        $run.Cluster = 'CLU-01'
+        $run.Record = @{ Proof = @{ cluster = 'CLU-01'; method = 'copy' }; Moves = @() }
         Set-HVAnswers @('y', '')
         Set-MoveRunLive -Run $run -Rows $rows
         $text = @($global:HVConsole | ForEach-Object { "$_" })
@@ -35,7 +36,8 @@ Describe 'Keep the old disk files at the source' {
         Clear-HVRun
         Set-HVAnswers @('y')
         $live = New-MoveRun -Cfg $null
-        $live.Record = @{ Proof = @{ method = 'live' }; Moves = @() }
+        $live.Cluster = 'CLU-01'
+        $live.Record = @{ Proof = @{ cluster = 'CLU-01'; method = 'live' }; Moves = @() }
         Set-MoveRunLive -Run $live -Rows $rows
         @(Get-HVConsoleMatch $script:Ask).Count | Should -Be 0
         $live.Keep | Should -BeFalse
