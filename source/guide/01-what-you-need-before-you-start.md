@@ -57,4 +57,14 @@ For phase 2 (the link with the cluster) you also need:
 
 For phase 5 (the move) you also need: phase 2 done for the cluster; at least one cluster node that phase 5 can use (it is up, it said itself that it belongs to the cluster, the delegation is set for it, and it signs in to live migration with Kerberos); a workload volume on the cluster (Azure Local keeps `Infrastructure_1` for itself); an account that Active Directory can delegate, for moves that start from this server for a VM on a node (not a member of Protected Users, not marked "sensitive and cannot be delegated"); and, on this server, the Windows feature `RSAT-Clustering-PowerShell`, which phase 5 offers to install as its first step. Read the chapter on phase 5 first: Microsoft does not support live migration between Windows Server and Azure Local.
 
+**The rights of the account for a move.** No domain administrator is needed. "Prove the path" in phase 5 names these rights and reads your account against each of them before it makes anything; a right that is missing is named with its place and with how it is given:
+
+- "In the domain: an account of the domain of this server and of the cluster is signed in (a plain domain user: no domain administrator)."
+- "In the domain: the account is not marked 'sensitive and cannot be delegated' and is not a member of the group Protected Users."
+- "On the cluster: every node answers the account on Windows Remote Management with Kerberos."
+- "On the cluster: the account is a member of the local group Administrators of every node."
+- "On the cluster: the account may manage Hyper-V on every node (the Administrators group of the node gives that)."
+- "On the cluster: the account has full control in the access list of the cluster (Grant-ClusterAccess -User <account> -Full)."
+- "On this server: the account is a member of the local group Administrators, and this window was started as administrator."
+
 For the transfer test of phase 3 (it is optional) the account must also be able to open the administrative share ADMIN$ of a cluster node, on TCP 445.

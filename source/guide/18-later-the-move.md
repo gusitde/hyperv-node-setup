@@ -1,6 +1,6 @@
 ## Later: the move
 
-Phase 5 moves the VMs (see the chapter on phase 5). When phases 1 to 4 are done and the report says what fits, choose phase 5: prove the path with the test VM first, then mark the VMs and move them. Phase 5 shows every command before it runs it, and asks.
+Phase 5 moves the VMs (see the chapter on phase 5). When phases 1 to 4 are done and the report says what fits, choose phase 5: prove the path first (the wizard makes a test VM in the cluster for it and moves it to this server), then mark the VMs and move them. Phase 5 shows every command before it runs it, and asks.
 
 The commands below are the ones that phase 5 runs, given here for orientation. Use them by hand only when you cannot use the wizard, for example for a node that phase 5 cannot use, and only with the cluster's administrator. Read "What Microsoft supports" in the chapter on phase 5 first: Microsoft does not support live migration between Windows Server and Azure Local, and the move of a VM that is shut down is the way it names onto Azure Local; away from Azure Local it names none. A VM is found by its id, never by its name, because names repeat.
 

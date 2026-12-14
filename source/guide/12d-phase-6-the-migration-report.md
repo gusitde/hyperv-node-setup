@@ -30,7 +30,7 @@ The steps only read, so they are not asked one by one.
 - **The tiles at the top:** the moves of workloads in each direction, the time the VMs were away in all and the longest, how many VMs of the record are on this server now, the entries that do not say moved, and the proof of the path.
 - **Workloads moved:** one row for each move. The VM with its id, from where to where and into which folder, when, how (by copy or live), how long it was away, where it is now, its cards with switch, MAC address and VLAN, and what to look at.
 - **Not moved, or left half done:** the entries of the record that do not say moved, each with what the record says.
-- **The trips of the test VM:** the proof of the path.
+- **The moves of the test VM:** the proof of the path. The test VM that the proof made in the cluster and moved to this server is listed here, not among the workloads.
 
 Only the last move of a VM says where it is now; an earlier row says "moved again later: see its last row". What to look at comes from the record and from this server: a network that was not checked or did not answer after the move, a VM that does not start by itself when this server restarts, a cluster role the VM had and no longer has on this server.
 
