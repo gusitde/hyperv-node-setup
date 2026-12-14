@@ -17,7 +17,7 @@ it in a browser from the unzipped folder.
   <br><sub>The first page, from a stored run on the stand-in server. All names are made up.</sub>
 </p>
 
-**At a glance** (`V 2.4.2`): six phases chosen by number on one first page, every change a step of
+**At a glance** (`V 2.4.3`): six phases chosen by number on one first page, every change a step of
 its own with its command, a sizing report on one page that needs no internet, four pages to read
 before the first run, thirteen stored end-to-end runs, 65 numbered lab checks (L1 to L65) and more
 than 5,900 automated tests that need no server.
@@ -224,14 +224,14 @@ know the step is done. Its chapter 1 (prepare the loaner, scan the workloads, mo
 workloads) is what the wizard does today; chapters 2 and 3 (the new cluster, more nodes, the
 clean-up) are coming.
 
-1. Download `HyperV-Node-Setup-2.4.2.zip` from the
+1. Download `HyperV-Node-Setup-2.4.3.zip` from the
    [releases page](https://github.com/gusitde/hyperv-node-setup/releases). Each release holds
    `HyperV-Node-Setup-<version>.zip`, with its SHA-256 in the release notes. A version that has not
    yet run on a real server is marked as a pre-release there.
 2. Compare the SHA-256 before you unzip. If it is not the same, do not use the file.
 
    ```powershell
-   Get-FileHash .\HyperV-Node-Setup-2.4.2.zip -Algorithm SHA256
+   Get-FileHash .\HyperV-Node-Setup-2.4.3.zip -Algorithm SHA256
    ```
 
 3. If Windows shows **Unblock** in the properties of the zip, check it before you unzip. Unzip it and
@@ -251,6 +251,26 @@ its folder is on a file share or on a drive that is not fixed, or when accounts 
 administrators group, the system and the account that runs the wizard can change it, the wizard
 warns, and phase 1, phase 2, phase 5 and "Prepare the test VM for a move" do not start from that
 folder.
+
+### A newer version: update the folder you use
+
+The wizard saves your answers, the notes of the phases, the scan, the reports and the records next
+to the script. A newer version goes into that same folder, so the phases you have done stay done:
+
+- **From the wizard (2.4.3 or newer):** type **U** on the first page, choose the zip of the new
+  version in the file window, compare the SHA-256 it shows with the release page, and say yes. The
+  wizard ends; start it again.
+- **From the new zip (any version 2):** unzip it to a new folder and run its update script there, as
+  Administrator, with the folder you use:
+
+  ```powershell
+  Set-ExecutionPolicy -Scope Process Bypass -Force
+  .\Update-HyperVNode.ps1 -Folder 'C:\Program Files\HyperV-Node-Setup'
+  ```
+
+Both copy the folder as it is to a folder next to it first, replace only the files of the wizard,
+compare each of them by SHA-256, and read every other file before and after to show that it was not
+changed. Nothing on the server is changed but that folder.
 
 ### The first page
 
@@ -417,6 +437,43 @@ with the release.
   byte, so the SHA-256 in the release notes can be made again from the repository at the tag.
 
 ## What is new
+
+**2.4.3: VMs can be moved without the proof of the path, and a newer version goes into the folder you use**
+
+Until now the trip of the test VM ("Prove the path") was a condition: without it, the flows that
+move VMs stopped. A site that cannot make that trip could not move any VM. The proof is now a
+rehearsal, not a condition. And a newer version of the wizard can be put into the folder you
+already use, so the phases you have done stay done. How a VM is moved is the same as in 2.4.2.
+
+- **Update without losing your progress.** The zip holds `Update-HyperVNode.ps1`: unzip the new
+  version to a new folder and run it there with the folder you use
+  (`.\Update-HyperVNode.ps1 -Folder 'C:\Program Files\HyperV-Node-Setup'`). It copies that folder
+  aside, replaces only the files of the wizard, compares each by SHA-256, and reads every other file
+  before and after to show that it was not changed: your answers, the notes of the phases, the scan,
+  the reports and the records stay. From this version on, the first page has the entry **U) Update**:
+  choose the zip in a file window, compare the SHA-256 it shows, say yes, and start the wizard again.
+
+- **A move without the proof.** Without a proof for this cluster, "Move VMs from the cluster to this
+  server" and "Move VMs from this server to the cluster" say so in a WARN line and ask once: "Move
+  VMs although the path is not proven?". The flow from the cluster asks the same after a proof that
+  found the cluster's care failing.
+  After a yes the flow goes on as always: each VM is checked, shown and asked on its own, and the
+  first VM you move is the test of the path. Begin with one VM that matters least. A no changes
+  nothing (exit code 2).
+- **The way of the run is read from the editions.** Between Windows Server and Azure Local a run
+  without a proof moves by copy, as a proven run does: the shut-down question and the question
+  whether the old disk files stay at the source are asked.
+- **Hyper-V's answer under the cluster's care is checked again.** In a run without the proof,
+  between two servers of one edition, what Hyper-V says about a VM that still has its cluster role
+  no longer stops that VM at step I.1: the plan shows it as a line, and step I.3 asks Hyper-V again
+  once the role is gone.
+- **A proof belongs to one cluster.** A proof made for another cluster gives nothing to this one.
+- **Run on real servers before this release:** with no proof in the record, four VMs were moved
+  from a two-node Azure Local cluster to a server with Windows Server 2025, one per run, each with
+  5 steps done and 0 failed. Two of them were running: each was shut down, copied, compared,
+  registered with the same identity and started again at the server, and answered on its address
+  afterwards. Three runs kept the old disk files at the source. The lines about two servers of one
+  edition are covered by tests only.
 
 **2.4.2: a second move after a failed one, a card that comes back, and clearer lines in phase 5**
 
