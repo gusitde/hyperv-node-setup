@@ -256,6 +256,7 @@ Describe 'A cluster whose full name carries <Label>: the link is refused, nothin
 Describe 'A test VM named <Label>: it is proven to the node and back' -ForEach $testKinds {
     BeforeAll {
         $cfg = Initialize-HVHostile -Extra @{ VMName = $Name }
+        Install-HVOldProof
         $vm = Get-HVMoveVmOn -W $global:HVWorld -Where 'host' -Name 'VM01'
         $vm.Name = $Name; $vm.State = 'Off'
         $script:Off = Invoke-HVHostileRun -Cfg $cfg -Answers @('1', '1', '1')

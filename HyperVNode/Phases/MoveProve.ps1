@@ -8,12 +8,26 @@
 # earlier version that did not end is finished its own way first (Phases/MoveTest.ps1), or that
 # flow says why it cannot be; only a trip that can never be finished lets the new proof go on.
 
+# True when a name can be the name of the test VM of the proof: a plain name (the rule of
+# Get-MoveFolderName: it becomes a folder on the cluster's volume, the name of a disk file and the
+# name of a cluster role), and no name that phase 5 takes for a VM of Azure Local itself, which it
+# never moves (Test-PlatformVMName).
+function Test-MoveProveName {
+    param([string]$Name)
+    return ([bool](Get-MoveFolderName -Name $Name -Id '') -and -not (Test-PlatformVMName -Name $Name))
+}
+
 # The name of the test VM of the proof: the name of the test VM of the settings with '-path', and a
-# number after it when a VM of that name is on this server or on the node already.
+# number after it when a VM of that name is on this server or on the node already. The name of the
+# settings is data from outside: it is taken only when the name it gives can be the name of the
+# test VM, with a number of three digits after it too (Test-MoveProveName). Otherwise the test VM
+# is named HVNode-test-path.
 function Get-MoveProveName {
     param([string]$Base, [string[]]$Taken)
-    $name = "$Base-path"
-    for ($n = 2; @($Taken) -contains $name; $n++) { $name = "$Base-path-$n" }
+    $first = "$Base-path"
+    if (-not (Test-MoveProveName -Name $first) -or -not (Test-MoveProveName -Name "$first-999")) { $first = 'HVNode-test-path' }
+    $name = $first
+    for ($n = 2; @($Taken) -contains $name; $n++) { $name = "$first-$n" }
     return $name
 }
 
