@@ -192,7 +192,7 @@ function Select-MovePhaseFlow {
         }
     }
     else {
-        $choices += @{ Text = 'Prove the path: move the test VM to a cluster node and back'; Flow = 'T'; Entry = $null }
+        $choices += @{ Text = 'Prove the path: make a test VM in the cluster and move it to this server'; Flow = 'T'; Entry = $null }
         $choices += @{ Text = 'Move VMs from the cluster to this server'; Flow = 'I'; Entry = $null }
         $choices += @{ Text = 'Move VMs from this server to the cluster'; Flow = 'O'; Entry = $null }
         if (@(Get-MoveKeptEntries -Record $Run.Record).Count -gt 0) { $choices += @{ Text = $script:MoveKeepChoice; Flow = 'K'; Entry = $null } }
@@ -207,7 +207,7 @@ function Select-MovePhaseFlow {
 function Invoke-MovePhaseFlow {
     param($Run, $Pick)
     switch ($Pick.Flow) {
-        'T' { return (Invoke-MoveTest -Run $Run) }
+        'T' { return (Invoke-MoveProve -Run $Run) }
         'I' { return (Invoke-MoveIn -Run $Run) }
         'O' { return (Invoke-MoveOut -Run $Run) }
         'K' { return (Invoke-MoveKept -Run $Run) }

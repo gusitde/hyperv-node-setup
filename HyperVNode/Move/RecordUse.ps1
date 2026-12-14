@@ -91,13 +91,16 @@ function Test-MoveProof {
 }
 
 # What the proof of the path gives the plan of a VM that still has its cluster role, as the
-# parameters of Test-MovePlan: Hyper-V's answer for the clustered test VM and the way of the pair
-# when the proof is for this cluster. A proof made for another cluster says nothing here: then
-# nothing of it, the way of the run, and whether the operator said yes to a move without the proof.
+# parameters of Test-MovePlan: the way of the pair, and Hyper-V's answer for a clustered test VM
+# when the proof is for this cluster and holds one (a proof of an earlier version can; a proof made
+# by moving a test VM from the cluster holds none). Without such an answer (Unproven) what Hyper-V
+# says under the cluster's care is checked again at step I.3. A proof made for another cluster says
+# nothing here: then the way of the run, and whether the operator said yes to a move without the proof.
 function Get-MoveRoleProof {
     param($Run)
     if (Test-MoveProof -Record $Run.Record -Cluster $Run.Cluster) {
-        return @{ Clustered = $Run.Record.Proof.clustered; Pair = "$($Run.Record.Proof.method)"; Unproven = $false }
+        $said = $Run.Record.Proof.clustered
+        return @{ Clustered = $said; Pair = "$($Run.Record.Proof.method)"; Unproven = ($null -eq $said) }
     }
     return @{ Clustered = $null; Pair = "$($Run.Method)"; Unproven = [bool]$Run.Unproven }
 }

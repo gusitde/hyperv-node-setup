@@ -17,6 +17,9 @@ $global:HVProofAll = @('1', '1', '1', 'y', 'y', 'y', 'y', 'y')
 
 function global:Initialize-HVProofTest {
     Initialize-HVMoveTest
+    # These tests are about the proof of earlier versions (the trip of this server's test VM to a node and back), which is still
+    # run to finish such a trip: the choice of the page leads to it here.
+    Mock Invoke-MoveProve { param($Run) Invoke-MoveTest -Run $Run }
     $global:HVProofCfg = New-HVCfg -Extra @{ ClusterName = 'azl-old' }
     $global:HVProofOthers0 = @(Get-HVProofOthers)
 }

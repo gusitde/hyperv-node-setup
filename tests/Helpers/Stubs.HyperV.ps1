@@ -33,7 +33,7 @@ function global:Get-VM { [CmdletBinding()] param($Name, $ComputerName) }
 function global:New-VM {
     [CmdletBinding()]
     param([string]$Name, [int]$Generation, [string]$Version, [int64]$MemoryStartupBytes, [string]$Path,
-        [string]$NewVHDPath, [uint64]$NewVHDSizeBytes, [string]$SwitchName)
+        [string]$NewVHDPath, [uint64]$NewVHDSizeBytes, [string]$SwitchName, [string]$ComputerName)
 }
 function global:Set-VM {
     [CmdletBinding()]

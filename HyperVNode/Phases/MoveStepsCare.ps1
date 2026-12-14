@@ -64,6 +64,7 @@ function Get-MoveCareOffWhat {
     $lines += $still
     $lines += ('From then on the cluster does not restart it or move it when a node fails, and an update run of the cluster does not take it ' +
         'along: when its node restarts for updates, the VM stops with it.')
+    if ($Ctx.Run.Proving) { return ($lines + 'This is the test VM of the proof: whether this cluster lets a VM go is what this step shows.') }
     $lines += @(Get-MoveCareUnshown -Care $care -Why "$($Ctx.Run.Record.Proof.careWhy)")
     return $lines
 }

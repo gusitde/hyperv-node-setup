@@ -114,14 +114,14 @@ function Get-RightsClusterRow {
     return (New-RightsRow -Key 'Cluster' -Result 'FAIL' -Found "the cluster's access list gives it: $level" -Do $do)
 }
 
-# The file path between the two sides, in the operator's name: only a real trip proves it ("Prove
+# The file path between the two sides, in the operator's name: only a real move proves it ("Prove
 # the path" of phase 5, after phase 2). PASS when this server's record of the moves holds that proof.
 function Get-RightsPathRow {
-    $do = 'After phase 2, choose phase 5 and "Prove the path": the test VM goes to the cluster and comes back.'
+    $do = 'After phase 2, choose phase 5 and "Prove the path": the wizard makes a test VM in the cluster and moves it to this server.'
     $record = $null
     try { $record = Read-MoveRecord } catch { $record = $null }
     if ($record -and $record.State -eq 'ok' -and $record.Proof) {
-        return (New-RightsRow -Key 'Path' -Result 'PASS' -Found "proved by the trip of the test VM on $($record.Proof.at)")
+        return (New-RightsRow -Key 'Path' -Result 'PASS' -Found "proved by the move of a test VM on $($record.Proof.at)")
     }
-    return (New-RightsRow -Key 'Path' -Result 'NOT KNOWN' -Found 'only a trip of the test VM proves it, and none is on record' -Do $do)
+    return (New-RightsRow -Key 'Path' -Result 'NOT KNOWN' -Found 'only the move of a test VM proves it, and none is on record' -Do $do)
 }

@@ -1,0 +1,160 @@
+# Phase 5, flow T (HyperVNode/Phases/MoveProve.ps1): the proof of the path. It proves one thing: that a VM can be moved from the
+# cluster to this server. The wizard makes a test VM in the cluster and moves it to this server with the steps of flow I. The
+# scenarios S-PROVE-1 to S-PROVE-8, one case each, named after its id. Given is the set-up, When the action, Then and As measured
+# by the assertions. The world is the stand-in world of the moves; New-VM adds its VM to the node it names. Fictional names only.
+# ASCII only.
+
+BeforeAll {
+    . (Join-Path $PSScriptRoot 'Helpers/Load.ps1')
+    # The start of a test: the world of flow I without a proof, and a New-VM that makes its VM on the node it names.
+    function global:Initialize-HVProve {
+        $null = Initialize-HVIn -NoProof
+        Mock Get-RightsMoveRows { @(New-RightsRow -Key 'Admin' -Result 'PASS' -Found 'this session runs as an administrator') }
+        Mock New-VM {
+            Add-HVMoveCall 'New-VM' @{ ComputerName = "$ComputerName"; Name = "$Name"; Path = "$Path"; NewVHDPath = "$NewVHDPath"; Version = "$Version" }
+            $made = New-HVMoveVm -Name $Name -State 'Off' -Dir $Path
+            $null = Add-HVMoveVm -W $global:HVWorld -Where "$ComputerName" -Vm $made -NoRole
+            $made
+        }
+    }
+    # Runs phase 5 and chooses "Prove the path" (1 on the page); -Answers follow in their order. Returns the exit code.
+    function global:Invoke-HVProve {
+        param([string[]]$Answers = @('1', '1', 'y', 'y', 'y'))
+        Clear-HVRun
+        $global:HVWorld.MoveCalls.Clear()
+        Set-HVAnswers (@('1') + @($Answers))
+        return (Get-HVExit (Invoke-PhaseMove -Cfg $global:HVInCfg))
+    }
+    # The proof in the record file, or $null.
+    function global:Get-HVProveProof {
+        $record = Get-HVProofRecord
+        if ($record) { return $record.proof }
+        return $null
+    }
+}
+AfterAll {
+    Remove-Item -Path function:global:Initialize-HVProve, function:global:Invoke-HVProve, function:global:Get-HVProveProof -ErrorAction SilentlyContinue
+    Restore-HVEnvironment
+}
+
+Describe 'Phase 5: the proof of the path, from the cluster to this server' {
+    BeforeEach { Initialize-HVProve }
+
+    It 'S-PROVE-1: the wizard makes the test VM on the chosen node and volume, moves it here by the steps of flow I, and writes the proof' {
+        Invoke-HVProve | Should -Be 0
+        $made = @(Get-HVInCalls 'New-VM')
+        $made.Count | Should -Be 1
+        $made[0].Args.ComputerName | Should -Be 'azl-n1.corp.example'
+        $made[0].Args.Name | Should -Be 'VM01-path'
+        $made[0].Args.Path | Should -Be 'C:\ClusterStorage\Volume1\HVNode-PathTest'
+        $made[0].Args.NewVHDPath | Should -Be 'C:\ClusterStorage\Volume1\HVNode-PathTest\VM01-path\Virtual Hard Disks\VM01-path.vhdx'
+        Assert-HVInCalls @{ 'Add-ClusterVirtualMachineRole' = 1; 'Remove-ClusterGroup' = 1; 'Move-VM' = 1 }
+        Assert-HVInArrived -Name 'VM01-path' -State 'Off'
+        $proof = Get-HVProveProof
+        "$($proof.cluster)" | Should -Be 'AZL-OLD'
+        "$($proof.node)" | Should -Be 'AZL-N1'
+        "$($proof.care)" | Should -Be 'proven'
+        "$($proof.method)" | Should -Be 'live'
+        $proven = '^OK The path is proven for AZL-OLD: the test VM VM01-path was made on AZL-N1 and moved to this server, directly\.$'
+        @(Get-HVLineMatch $proven).Count | Should -Be 1
+        @(Get-HVLineMatch '^INFO The test VM VM01-path stays on this server, off\. It holds nothing: ').Count | Should -Be 1
+        (Test-HVInOrder @('T.1  Make the test VM in the cluster', 'I.1  Check', "I.2  Out of the cluster's care", 'I.4  Move', 'I.5  Verify')) | Should -BeTrue
+    }
+
+    It 'S-PROVE-2: the proof asks nothing about a missing proof and nothing about Azure, and its role step says that it is the test VM' {
+        Invoke-HVProve | Should -Be 0
+        @(Get-HVConsoleMatch 'Move VMs although the path is not proven\?').Count | Should -Be 0
+        @(Get-HVConsoleMatch 'was NOT made in Azure').Count | Should -Be 0
+        @(Get-HVConsoleMatch 'This is the test VM of the proof: whether this cluster lets a VM go is what this step shows\.').Count | Should -Be 1
+        @(Get-HVLineMatch '^WARN .*the path with it is not proven').Count | Should -Be 0
+        @(Get-HVConsoleMatch 'Prove the path: make a test VM in the cluster and move it to this server').Count | Should -Be 1
+        $state = "^INFO The path is not proven yet for AZL-OLD: 'Prove the path' makes a test VM in the cluster and moves it to this server\.$"
+        @(Get-HVLineMatch $state).Count | Should -Be 1
+    }
+
+    It 'S-PROVE-3: a no to making the test VM: nothing is made, nothing is moved, no proof' {
+        Invoke-HVProve -Answers @('1', '1', 'n') | Should -Be 2
+        @(Get-HVInCalls 'New-VM').Count | Should -Be 0
+        Assert-HVInCalls @{}
+        @(Get-HVLineMatch '^INFO No test VM was made\. The path is not proven\.$').Count | Should -Be 1
+        Get-HVProveProof | Should -BeNullOrEmpty
+    }
+
+    It 'S-PROVE-4: the cluster role cannot be made: the step fails, the line says where the test VM is, no proof' {
+        Mock Add-ClusterVirtualMachineRole { Add-HVMoveCall 'Add-ClusterVirtualMachineRole' @{ VMId = "$VMId" }; throw 'The cluster refused the role.' }
+        Invoke-HVProve | Should -Be 3
+        @(Get-HVInCalls 'New-VM').Count | Should -Be 1
+        @(Get-HVInCalls 'Move-VM').Count | Should -Be 0
+        $failed = '^FAIL Step T\.1 Make the test VM in the cluster failed: the VM was made, but its cluster role was not: The cluster refused the role\.'
+        @(Get-HVLineMatch $failed).Count | Should -Be 1
+        $left = "^WARN The path is not proven\. The test VM VM01-path is on AZL-N1\. It holds nothing: move it with 'Move VMs from the cluster to this server'"
+        @(Get-HVLineMatch $left).Count | Should -Be 1
+        Get-HVProveProof | Should -BeNullOrEmpty
+    }
+
+    It 'S-PROVE-5: a no to the move: the test VM stays on its node, and the path is not proven' {
+        Invoke-HVProve -Answers @('1', '1', 'y', 'y', 'n', 'y') | Should -Not -Be 0
+        @(Get-HVInCalls 'Move-VM').Count | Should -Be 0
+        (Get-HVInWhere 'VM01-path') | Should -Match '^azl-n1'
+        @(Get-HVLineMatch '^WARN The path is not proven\. The test VM VM01-path is on AZL-N1\.').Count | Should -Be 1
+        Get-HVProveProof | Should -BeNullOrEmpty
+    }
+
+    It 'S-PROVE-6: a VM of the name is on this server already: the test VM gets a number' {
+        $null = Add-HVMoveVm -W $global:HVWorld -Where 'host' -Vm (New-HVMoveVm -Name 'VM01-path' -State 'Off' -Dir 'V:\Hyper-V') -NoRole
+        Invoke-HVProve | Should -Be 0
+        @(Get-HVInCalls 'New-VM')[0].Args.Name | Should -Be 'VM01-path-2'
+        Get-MoveProveName -Base 'VM01' -Taken @('vm01-path', 'VM01-path-2', 'other') | Should -Be 'VM01-path-3'
+    }
+
+    It 'S-PROVE-7: an account that Active Directory never delegates: the proof does not start, as flow I does not' {
+        $global:HVWorld.AccountSensitive = $true
+        Invoke-HVProve | Should -Be 1
+        @(Get-HVInCalls 'New-VM').Count | Should -Be 0
+        @($global:HVLines | Where-Object { $_.StartsWith('FAIL ') }).Count | Should -Be 1
+    }
+
+    It 'S-PROVE-9: a right of the account is missing: the proof says which, makes nothing, and no domain administrator is asked for' {
+        Mock Get-RightsMoveRows {
+            $do = 'Have the cluster''s administrator grant it full control.'
+            @((New-RightsRow -Key 'Admin' -Result 'PASS' -Found 'this session runs as an administrator'),
+                (New-RightsRow -Key 'Cluster' -Result 'FAIL' -Found "the cluster's access list gives it: read" -Do $do),
+                (New-RightsRow -Key 'HyperV' -Result 'NOT KNOWN' -Found 'AZL-N2 is Down' -Do 'Validate again when it is up.'))
+        }
+        Invoke-HVProve | Should -Be 1
+        @(Get-HVInCalls 'New-VM').Count | Should -Be 0
+        $said = "^FAIL MISSING\. On the cluster: Full control of the cluster\. The cluster's access list gives it: read\. Needed: the account has " +
+            "full control in the access list of the cluster \(Grant-ClusterAccess -User <account> -Full\)\. Have the cluster's administrator " +
+            "grant it full control\.$"
+        @(Get-HVLineMatch $said).Count | Should -Be 1
+        $untested = '^WARN NOT TESTED\. On the cluster: May read Hyper-V on every node\. AZL-N2 is Down\. Validate again when it is up\.$'
+        @(Get-HVLineMatch $untested).Count | Should -Be 1
+        $end = '^FAIL The rights of your account .+ are not enough for the proof of the path: 1 of 3 are missing\. Nothing was changed\. ' +
+            'A domain administrator is not needed'
+        @(Get-HVLineMatch $end).Count | Should -Be 1
+        (Test-HVInOrder @('THE RIGHTS THIS NEEDS', 'WHAT YOUR ACCOUNT HAS')) | Should -BeTrue
+    }
+
+    It 'S-PROVE-10: the node refuses the account when the VM is made: the step says that the rights are not enough, and what is needed' {
+        Mock New-VM { throw 'Access is denied. (0x80070005)' }
+        Invoke-HVProve | Should -Be 3
+        $said = '^FAIL Step T\.1 Make the test VM in the cluster failed: Access is denied\. \(0x80070005\)\. The rights of your account .+ are not ' +
+            'enough for this: to make a VM on AZL-N1 the account must be an administrator of AZL-N1'
+        @(Get-HVLineMatch $said).Count | Should -Be 1
+        @(Get-HVLineMatch '^INFO No test VM was made\. The path is not proven\.$').Count | Should -Be 1
+        $other = [System.Management.Automation.ErrorRecord]::new([Exception]::new('The disk is full.'), 'x', 'NotSpecified', $null)
+        Get-MoveProveRightsHint -Problem $other -Needs 'n' | Should -Be ''
+    }
+
+    It 'S-PROVE-8: a proof of an earlier version that did not end is finished its own way first' {
+        Mock Get-MoveTestTrip { @{ id = '11111111-2222-3333-4444-555555555555'; at = '2026-01-31 10:00' } }
+        Mock Find-MoveVM { @{ Here = $false; Nodes = @('AZL-N1'); Unread = @(); Planned = @() } }
+        Mock Invoke-MoveTest { 7 }
+        Invoke-MoveProve -Run @{ Record = @{}; Nodes = @() } | Should -Be 7
+        @(Get-HVLineMatch '^INFO A proof of an earlier version did not end: its test VM is still on a node\. It is brought back first\.$').Count | Should -Be 1
+        Mock Find-MoveVM { @{ Here = $true; Nodes = @(); Unread = @(); Planned = @() } }
+        Test-MoveProveOldTrip -Run @{ Record = @{}; Nodes = @() } | Should -BeFalse
+        Mock Find-MoveVM { @{ Here = $false; Nodes = @(); Unread = @(); Planned = @() } }
+        Test-MoveProveOldTrip -Run @{ Record = @{}; Nodes = @() } | Should -BeFalse
+    }
+}

@@ -19,11 +19,12 @@
 #   Left                   what an earlier run left half done (Get-MoveLeftRows)
 #   Repaired               the broken copies repaired in this run (Close-MoveBrokenRepaired), for the note of the phase
 #   Unproven               flows I and O: the time of the yes to moving although the path is not proven (Get-MoveFlowGate), else ''
+#   Proving, LastCtx       flow T: this run is the proof (its test VM is being moved); the context of the VM that flow I moved last
 function New-MoveRun {
     param($Cfg)
     return @{ Cfg = $Cfg; Link = $null; Cluster = ''; ClusterAddress = ''; Nodes = @(); Others = @(); Record = $null
         Account = @{ Why = ''; Unread = '' }; Gap = $null; Cloud = @{ State = 'no'; Yes = @(); Unread = @() }; Live = ''; LiveAt = ''; Method = ''
-        Unproven = ''; Keep = $false; CardNotes = @(); InSwitches = @{}; InBack = @{}; NoCare = @(); Repaired = 0
+        Unproven = ''; Proving = $false; LastCtx = $null; Keep = $false; CardNotes = @(); InSwitches = @{}; InBack = @{}; NoCare = @(); Repaired = 0
         Cpu = @{}; Results = @(); Ended = ''; Left = @(); HostLabel = "$env:COMPUTERNAME".ToUpperInvariant(); HostFqdn = '' }
 }
 
@@ -84,11 +85,11 @@ function Write-MoveProofState {
     if (-not (Test-MoveProof -Record $Run.Record -Cluster $Run.Cluster)) {
         $also = ''
         if ($proof) { $also = " (the record proves it for $($proof.cluster), another cluster)" }
-        Write-Line 'INFO' "The path is not proven yet for $($Run.Cluster)$also`: 'Prove the path' moves the test VM to a node and back."
+        Write-Line 'INFO' "The path is not proven yet for $($Run.Cluster)$also`: 'Prove the path' makes a test VM in the cluster and moves it to this server."
         return
     }
     $care = "the cluster's care was not tried with the test VM"
-    if ($proof.care -eq 'proven') { $care = 'the cluster let the test VM go without stopping it, and this server gave it its role back' }
+    if ($proof.care -eq 'proven') { $care = 'the cluster let the test VM go' }
     if ($proof.care -eq 'failed') { $care = "the cluster's care failed: $($proof.careWhy)" }
     Write-Line 'INFO' "The path is proven with $($proof.node) ($($proof.cluster)) on $($proof.at); $care."
 }
@@ -139,8 +140,6 @@ function Write-MoveVMsState {
     $line = $null
     if ($trip) { $line = Get-MoveTripLine -Trip $trip -Where (Find-MoveVM -Id "$($trip.id)" -Nodes $Run.Nodes) }
     if ($line) { Write-Line $line.Status $line.Text }
-    elseif (@($here | Where-Object { "$($_.name)" -eq $name }).Count -gt 0) { Write-Line 'INFO' "The test VM $name is on this server." }
-    else { Write-Line 'INFO' "The test VM $name was not found on this server." }
     $stale = Get-MoveProofStaleText -Run $Run -Here $here
     if ($stale) { Write-Line 'WARN' $stale }
     $came = @($here | Where-Object { Get-MoveOrigin -Record $Run.Record -Id "$($_.id)" } | ForEach-Object { "$($_.name)" })

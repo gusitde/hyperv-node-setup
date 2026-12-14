@@ -20,6 +20,7 @@ function Get-DetailFactList {
         @{ Name = 'BIOS'; Read = { "version $((Get-CimInstance -ClassName Win32_BIOS -ErrorAction Stop).SMBIOSBIOSVersion)" } }
         @{ Name = 'domain'; Read = { Get-DetailDomain } }
         @{ Name = 'account'; Read = { "$([System.Security.Principal.WindowsIdentity]::GetCurrent().Name), elevated: $(Test-IsAdmin)" } }
+        @{ Name = 'groups of the account'; Read = { Get-DetailAccountGroups } }
         @{ Name = 'session'; Read = { Get-DetailSession } }
         @{ Name = 'Hyper-V role'; Read = { Get-DetailHyperVRole } }
         @{ Name = 'cluster commands (RSAT-Clustering-PowerShell)'; Read = { Get-DetailFeatureCache -Name 'RSAT-Clustering-PowerShell' } }
@@ -104,6 +105,17 @@ function Get-DetailWindowsBuild {
 function Get-DetailHardware {
     $cs = Get-CimInstance -ClassName Win32_ComputerSystem -ErrorAction Stop
     return "manufacturer $($cs.Manufacturer), model $($cs.Model)"
+}
+
+# The groups of the signed-in account as this session holds them, by name (a group that Windows
+# cannot name is written as its number): when a step fails for a missing right, the log says what
+# the account was a member of.
+function Get-DetailAccountGroups {
+    $names = @()
+    foreach ($sid in @([System.Security.Principal.WindowsIdentity]::GetCurrent().Groups)) {
+        try { $names += "$($sid.Translate([System.Security.Principal.NTAccount]).Value)" } catch { $names += "$($sid.Value)" }
+    }
+    return (@($names | Sort-Object -Unique) -join '; ')
 }
 
 function Get-DetailDomain {
