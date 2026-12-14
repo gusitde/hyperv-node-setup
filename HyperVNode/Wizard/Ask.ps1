@@ -19,13 +19,16 @@ function Reset-WindowContext {
     try { [System.Threading.SynchronizationContext]::SetSynchronizationContext($null) } catch { $null = $_ }
 }
 
-function Show-IsoDialog {
+# A file window of Windows for one file: its title and the kind of file it shows. Returns the path
+# that was chosen, or '' when no window can be shown or nothing was chosen.
+function Show-FileDialog {
+    param([string]$Title, [string]$Filter)
     if (-not (Test-DesktopDialog)) { return '' }
     try {
         Add-Type -AssemblyName System.Windows.Forms -ErrorAction Stop
         $dialog = New-Object System.Windows.Forms.OpenFileDialog
-        $dialog.Title = 'Choose the installation ISO for the VM'
-        $dialog.Filter = 'ISO images (*.iso)|*.iso'
+        $dialog.Title = $Title
+        $dialog.Filter = $Filter
         $dialog.Multiselect = $false
         $owner = New-Object System.Windows.Forms.Form
         $owner.TopMost = $true
@@ -36,6 +39,33 @@ function Show-IsoDialog {
     }
     catch { Write-Line 'INFO' 'No file window could be shown; type the path instead.' }
     return ''
+}
+
+# A folder window of Windows: its text, and the folder it shows first. Returns the folder that was
+# chosen, or '' when no window can be shown or nothing was chosen.
+function Show-FolderDialog {
+    param([string]$Description, [string]$Start = '')
+    if (-not (Test-DesktopDialog)) { return '' }
+    try {
+        Add-Type -AssemblyName System.Windows.Forms -ErrorAction Stop
+        $dialog = New-Object System.Windows.Forms.FolderBrowserDialog
+        $dialog.Description = $Description
+        $dialog.ShowNewFolderButton = $false
+        if ($Start) { $dialog.SelectedPath = $Start }
+        $owner = New-Object System.Windows.Forms.Form
+        $owner.TopMost = $true
+        try {
+            if ($dialog.ShowDialog($owner) -eq [System.Windows.Forms.DialogResult]::OK) { return $dialog.SelectedPath }
+        }
+        finally { $owner.Dispose(); $dialog.Dispose(); Reset-WindowContext }
+    }
+    catch { Write-Line 'INFO' 'No folder window could be shown; type the path instead.' }
+    return ''
+}
+
+# The file window for the installation ISO of the test VM.
+function Show-IsoDialog {
+    return (Show-FileDialog -Title 'Choose the installation ISO for the VM' -Filter 'ISO images (*.iso)|*.iso')
 }
 
 # Asks one setting unless it was given: the question, why it is asked, then the answer line with

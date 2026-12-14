@@ -29,7 +29,9 @@ function Get-MoveInReasons {
     $node = @($Run.Nodes | Where-Object { "$($_.Name)" -eq "$($Row.computer)" })[0]
     $cpu = @{ From = (Get-MoveRunCpu -Run $Run -Node $node); To = (Get-MoveRunCpu -Run $Run -Node $null) }
     $found = @(Get-MoveBlockers -Row $Row -Target $Target -Where $null -FolderState '' -Cpu $cpu -Live 'yes')
-    if ($Row.clustered) { $found += @(Get-MoveCareBlockers -Group @{ Name = '' } -Proof $Run.Record.Proof -Gap $Run.Gap -Id "$($Row.id)") }
+    if ($Row.clustered) {
+        $found += @(Get-MoveCareBlockers -Group @{ Name = '' } -Proof $Run.Record.Proof -Gap $Run.Gap -Id "$($Row.id)" -Accepted ([bool]$Run.Unproven))
+    }
     if ($node -and $node.TwoEditions) { $found += @(Get-MoveCopyParentBlockers -Row $Row) }
     return $found
 }
@@ -225,7 +227,8 @@ function Complete-MoveIn {
 function Invoke-MoveIn {
     param($Run)
     Write-Title 'Move VMs from the cluster to this server'
-    if (-not (Test-MoveFlowProof -Run $Run)) { return 1 }
+    $gate = Get-MoveFlowGate -Run $Run -Care $true
+    if ($gate -ne 0) { return $gate }
     if ($Run.Account.Why) { Write-MoveAccountFail -Run $Run; return 1 }
     $list = Get-MoveInList -Run $Run
     Write-MoveLists -Can $list.Can -Cannot $list.Cannot

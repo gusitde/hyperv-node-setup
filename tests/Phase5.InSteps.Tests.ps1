@@ -142,12 +142,14 @@ Describe 'Phase 5 flow I: what the record and the VM can be' {
         Assert-HVInArrived -Name 'X'
     }
 
-    It 'does not use the record of another computer: no proof, the WARN line of the page, exit 1, nothing changed' {
+    It 'does not use the record of another computer: no proof, the WARN line of the page, the question; a no is exit 2, nothing changed' {
         $null = Set-HVMoveProof -Computer 'OTHER-PC' -Care 'proven' -Clustered @{ ids = @(); error = '' }
         $null = Add-HVInVm -Name 'X'
-        Invoke-HVIn -Answers @('y', 'y', 'y') | Should -Be 1
+        Invoke-HVIn -Answers @('n') | Should -Be 2
         (Get-HVInLines 'WARN' 'was written on OTHER-PC: it is not used').Count | Should -Be 1
-        (Get-HVInLines 'FAIL' "The path is not proven yet: choose 'Prove the path' first.").Count | Should -Be 1
+        $warn = 'The path is not proven for AZL-OLD: the test VM has not made the trip to a node and back. '
+        (Get-HVInLines 'WARN' ($warn + 'The trip of the test VM is a rehearsal, not a condition: VMs can be moved without it.')).Count | Should -Be 1
+        (Get-HVInLines 'INFO' 'You said no: nothing is moved over a path that is not proven.').Count | Should -Be 1
         Assert-HVInNoChange
         Assert-HVInStays -Name 'X'
     }

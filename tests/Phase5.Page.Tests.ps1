@@ -54,13 +54,14 @@ Describe 'The top of the page' {
         (Get-HVLineMatch '^WARN Choose 1 to 4\.$').Count | Should -Be 3
         Get-HVP5Changes | Should -Be ''
     }
-    It 'the chosen flow (<Flow>) runs once: without the proof it is the FAIL line and the phase code 1, the page is not asked again' -ForEach @(
+    It 'the chosen flow (<Flow>) runs once: without the proof it asks once, a no is the phase code 2, the page is not asked again' -ForEach @(
         @{ Flow = 'from the cluster'; Pick = '2' }, @{ Flow = 'to the cluster'; Pick = '3' }
     ) {
         $null = Set-HVMoveProof -NoProof
-        Invoke-HVP5 -Answers @($Pick) | Should -Be 1
-        (Get-HVLineMatch "^FAIL The path is not proven yet: choose 'Prove the path' first\.$").Count | Should -Be 1
-        Get-HVP5Questions | Should -Be @('What would you like to do?')
+        Invoke-HVP5 -Answers @($Pick, 'n') | Should -Be 2
+        (Get-HVLineMatch '^WARN The path is not proven for AZL-OLD: the test VM has not made the trip to a node and back\. ').Count | Should -Be 1
+        (Get-HVLineMatch '^FAIL ').Count | Should -Be 0
+        Get-HVP5Questions | Should -Be @('What would you like to do?', 'Move VMs although the path is not proven?')
         Get-HVP5Changes | Should -Be ''
     }
 }

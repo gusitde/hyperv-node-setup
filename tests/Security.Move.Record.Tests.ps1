@@ -67,7 +67,8 @@ Describe 'A record written on another computer (<Label>)' -ForEach @(
         $null = Remove-HVMoveRole -VMId (Get-HVMoveVmOn -W $global:HVWorld -Where 'azl-n1' -Name 'APP-NEW01').VMId -Resources $true -Force $true
         $null = Set-HVForgedRecord -Moves @($entry) -Computer $Computer
         $script:Before = Get-HVRecordBytes
-        $script:Run = Invoke-HVHostileRun -Cfg $cfg -Answers @('2')
+        # Flow I, and a no to its question: the path is not proven, because the record of another computer is not used.
+        $script:Run = Invoke-HVHostileRun -Cfg $cfg -Answers @('2', 'n')
     }
     It 'a WARN line names the computer cleaned and says the file is not used; the path is not proven' {
         $warn = '^  WARN  .* was written on ' + [regex]::Escape($Shown) + ': it is not used\. Before the first move or change of a cluster ' +
@@ -78,12 +79,14 @@ Describe 'A record written on another computer (<Label>)' -ForEach @(
         @($script:Run.Console | Where-Object { $_ -match "^  INFO  The path is not proven yet for AZL-OLD: 'Prove the path'" }).Count | Should -Be 1
         Get-HVUnsafeLines -Console $script:Run.Console | Should -Be @()
     }
-    It 'its open entry is not used: no line about a VM left half done, no "Finish what was left"; flow I is refused' {
+    It 'its open entry is not used: no line about a VM left half done, no "Finish what was left"; flow I asks first, and a no ends it' {
         @($script:Run.Console | Where-Object { $_ -match 'WITHOUT the cluster|left half done|Finish what was left' }).Count | Should -Be 0
-        @($script:Run.Console | Where-Object { $_ -match "^  FAIL  The path is not proven yet: choose 'Prove the path' first\.$" }).Count | Should -Be 1
-        $script:Run.Code | Should -Be 1
+        @($script:Run.Console | Where-Object { $_ -match '^  WARN  The path is not proven for AZL-OLD: ' }).Count | Should -Be 1
+        @($script:Run.Console | Where-Object { $_ -match 'Move VMs although the path is not proven\?' }).Count | Should -Be 1
+        @($script:Run.Console | Where-Object { $_ -match '^  INFO  You said no: nothing is moved over a path that is not proven\.$' }).Count | Should -Be 1
+        $script:Run.Code | Should -Be 2
     }
-    It 'nothing is moved or changed, and the file is the same bytes' {
+    It 'after the no nothing is moved or changed, and the file is the same bytes' {
         $script:Run.Changes | Should -Be @()
         Test-HVSameBytes -A $script:Before -B (Get-HVRecordBytes) | Should -BeTrue
     }
@@ -96,8 +99,9 @@ Describe 'A proof that is no proof for this cluster: <Label>' -ForEach $badProof
         $proof = [ordered]@{ cluster = $Cluster; node = $Node; at = '2026-12-08 10:00:00'; care = $Care; careWhy = ''; clustered = $null }
         $null = Set-HVForgedRecord -Proof $proof
         $script:Before = Get-HVRecordBytes
-        $script:In = Invoke-HVHostileRun -Cfg $cfg -Answers @('2')
-        $script:Out = Invoke-HVHostileRun -Cfg $cfg -Answers @('3', '1', '1')
+        # Each flow, and a no to its question: such a proof is none, so the path is not proven.
+        $script:In = Invoke-HVHostileRun -Cfg $cfg -Answers @('2', 'n')
+        $script:Out = Invoke-HVHostileRun -Cfg $cfg -Answers @('3', 'n')
     }
     It 'the page says the path is not proven yet, and names the other cluster only when the proof is for a cluster with a good name' {
         @($script:In.Console | Where-Object { $_ -match "^  INFO  The path is not proven yet for AZL-OLD" }).Count | Should -Be 1
@@ -106,10 +110,11 @@ Describe 'A proof that is no proof for this cluster: <Label>' -ForEach $badProof
         @($script:In.Console | Where-Object { $_ -match 'let the test VM go without stopping it' }).Count | Should -Be 0
         Get-HVUnsafeLines -Console $script:In.Console | Should -Be @()
     }
-    It 'flow I and flow O are refused with the same sentence, exit 1, and nothing is changed' {
+    It 'flow I and flow O ask with the same sentence before they move; after a no the exit code is 2 and nothing is changed' {
         foreach ($run in $script:In, $script:Out) {
-            $run.Code | Should -Be 1
-            @($run.Console | Where-Object { $_ -match "^  FAIL  The path is not proven yet: choose 'Prove the path' first\.$" }).Count | Should -Be 1
+            $run.Code | Should -Be 2
+            @($run.Console | Where-Object { $_ -match '^  WARN  The path is not proven for AZL-OLD: ' }).Count | Should -Be 1
+            @($run.Console | Where-Object { $_ -match 'Move VMs although the path is not proven\?' }).Count | Should -Be 1
             $run.Changes | Should -Be @()
             @($run.Calls | Where-Object { $_.Name -in $script:Six }).Count | Should -Be 0
         }

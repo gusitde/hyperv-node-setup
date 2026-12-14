@@ -3,12 +3,46 @@
 # flow that puts a VM back under the cluster's care (flow F, and R.1 after a move that did not
 # happen).
 
-# The flows that need the path proven for this cluster. Says so and returns $false when it is not.
-function Test-MoveFlowProof {
-    param($Run)
-    if (Test-MoveProof -Record $Run.Record -Cluster $Run.Cluster) { return $true }
-    Write-Line 'FAIL' "The path is not proven yet: choose 'Prove the path' first."
-    return $false
+# The words of the question that flows I and O ask when the path is not proven.
+$script:MoveUnprovenLine = 'The trip of the test VM is a rehearsal, not a condition: VMs can be moved without it.'
+$script:MoveUnprovenWords = @('Without the proof, the first VM you move is the test of the path.',
+    'Each VM is still checked, shown and asked on its own before anything is changed.',
+    'A move by copy takes a VM off its source only after its files are copied and compared and it is registered at the destination.',
+    "A no changes nothing; 'Prove the path' stays on the page.")
+
+# What the proof of the path does not show for this run, or '': the test VM never made the trip for
+# this cluster (a proof for another cluster does not count), or, with -Care (flow I, which takes
+# cluster roles away), its trip found the cluster's care failing. Flow O takes no role away: a failed
+# care asks nothing there, and only leaves out step O.3 on a server older than the cluster.
+function Get-MoveUnprovenWhy {
+    param($Run, [bool]$Care = $false)
+    if (-not (Test-MoveProof -Record $Run.Record -Cluster $Run.Cluster)) {
+        return "The path is not proven for $($Run.Cluster): the test VM has not made the trip to a node and back"
+    }
+    if (-not $Care -or "$($Run.Record.Proof.care)" -ne 'failed') { return '' }
+    return "The proof of the path found the cluster's care failing ($($Run.Record.Proof.careWhy))"
+}
+
+# The gate of the flows that move VMs (I and O). The trip of the test VM is a rehearsal, not a
+# condition: a path that is not proven does not stop a flow. The page says what was not shown and
+# asks once; a yes is kept in the run with its time (Run.Unproven). Returns 0 to go on, 2 after a
+# no, 1 in a session that cannot ask.
+function Get-MoveFlowGate {
+    param($Run, [bool]$Care = $false)
+    $why = Get-MoveUnprovenWhy -Run $Run -Care $Care
+    if (-not $why) { return 0 }
+    Write-Line 'WARN' "$why. $($script:MoveUnprovenLine)"
+    if (-not (Test-CanAsk)) {
+        Write-Line 'FAIL' 'This session cannot ask, so nothing is moved over a path that is not proven: run the wizard at the console.'
+        return 1
+    }
+    if (-not (Read-YesNo -Question 'Move VMs although the path is not proven?' -Why $script:MoveUnprovenWords)) {
+        Write-Line 'INFO' 'You said no: nothing is moved over a path that is not proven.'
+        return 2
+    }
+    $Run.Unproven = Get-TimeStamp
+    Write-Line 'INFO' "You said yes ($($Run.Unproven)): this run moves VMs without the proof of the path."
+    return 0
 }
 
 # The FAIL line for a flow that needs a node to act for the signed-in account, when Active Directory
@@ -41,10 +75,12 @@ function Get-MoveOpenBlocker {
 
 # The live question of a run, asked once after the marking (and the place) when a marked VM runs.
 # The answer is kept in the run, a yes with its time. A run that moves by copy is then asked once
-# whether the old disk files stay at the source (Confirm-KeepOldFiles).
+# whether the old disk files stay at the source (Confirm-KeepOldFiles). The method is the proof's;
+# a run without a proof for this cluster reads it from the editions (Test-MoveRunCopy).
 function Set-MoveRunLive {
     param($Run, [object[]]$Rows)
-    if (-not $Run.Method -and $Run.Record -and $Run.Record.Proof) { $Run.Method = "$($Run.Record.Proof.method)" }
+    if (-not $Run.Method -and (Test-MoveProof -Record $Run.Record -Cluster $Run.Cluster)) { $Run.Method = "$($Run.Record.Proof.method)" }
+    if (-not $Run.Method -and (Test-MoveRunCopy -Run $Run -Rows $Rows)) { $Run.Method = 'copy' }
     $Run.Live = Confirm-LiveMoves -Rows $Rows -Copy:($Run.Method -eq 'copy')
     if ($Run.Live -eq 'yes') { $Run.LiveAt = Get-TimeStamp }
     $Run.Keep = Confirm-KeepOldFiles -Run $Run -Rows $Rows

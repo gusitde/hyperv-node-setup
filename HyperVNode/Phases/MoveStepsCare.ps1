@@ -26,12 +26,32 @@ function Read-MoveTestRole {
     return ''
 }
 
+# What the proof of the path did not show of the cluster's care, for the step that removes a role:
+# nothing after a proof with its care steps; else that the care was not tried (the proof left it
+# out), that it failed in the proof, or that the path was not proven at all ($Care '').
+function Get-MoveCareUnshown {
+    param([string]$Care, [string]$Why)
+    $then = 'if the move fails after this step, the role may have to be made again on a node.'
+    if ($Care -eq 'proven') { return @() }
+    if ($Care -eq 'skipped') {
+        return @("It was not tried with the test VM whether this cluster lets a VM go without stopping it, nor whether this server can give a " +
+            "VM its role back: $then")
+    }
+    if ($Care -eq 'failed') {
+        return @("The proof of the path found the cluster's care failing ($Why): this step may fail, or the VM may stop when its role is " +
+            "removed; $then")
+    }
+    return @('The path was not proven with the test VM, so it was not tried whether this cluster lets a VM go without stopping it, nor ' +
+        "whether this server can give a VM its role back: $then")
+}
+
 # What step I.2 says it does: the role and everything it carries, what the VM does, what the cluster
 # no longer does, and what the path proof did not show.
 function Get-MoveCareOffWhat {
     param($Ctx)
     $g = $Ctx.Group
-    $care = "$($Ctx.Run.Record.Proof.care)"
+    $care = ''
+    if (Test-MoveProof -Record $Ctx.Run.Record -Cluster $Ctx.Run.Cluster) { $care = "$($Ctx.Run.Record.Proof.care)" }
     $lines = @(("takes $($Ctx.Name) out of the care of the cluster $($Ctx.Run.Cluster): its cluster role '$($g.Name)' is removed, and with it " +
             "what the role carries: its priority ($(Format-MovePriority $g.Priority)), its preferred owners ($(Format-MoveList $g.Preferred)), its " +
             "anti-affinity classes ($(Format-MoveList $g.AntiAffinity)), its failover threshold and period ($($g.FailoverThreshold) in " +
@@ -44,10 +64,7 @@ function Get-MoveCareOffWhat {
     $lines += $still
     $lines += ('From then on the cluster does not restart it or move it when a node fails, and an update run of the cluster does not take it ' +
         'along: when its node restarts for updates, the VM stops with it.')
-    if ($care -eq 'skipped') {
-        $lines += ("It was not tried with the test VM whether this cluster lets a VM go without stopping it, nor whether this server can give a " +
-            'VM its role back: if the move fails after this step, the role may have to be made again on a node.')
-    }
+    $lines += @(Get-MoveCareUnshown -Care $care -Why "$($Ctx.Run.Record.Proof.careWhy)")
     return $lines
 }
 

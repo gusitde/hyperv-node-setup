@@ -183,7 +183,7 @@ function Write-MoveOutNotes {
             'the node to act for your account: this flow runs.')
     }
     if ($Run.Cloud.State -ne 'no') { Write-Line 'INFO' 'A VM that arrives on this cluster is a plain Hyper-V VM for Azure: Azure does not show it.' }
-    if ($Run.Gap -and "$($Run.Record.Proof.care)" -ne 'proven') {
+    if ($Run.Gap -and -not ((Test-MoveProof -Record $Run.Record -Cluster $Run.Cluster) -and "$($Run.Record.Proof.care)" -eq 'proven')) {
         Write-Line 'WARN' ("Step O.3 is not offered: each VM arrives without the cluster's care, and the list ends after the first one. Prove the path " +
             'with its care steps first, or run the command that the step shows on a node.')
     }
@@ -194,7 +194,8 @@ function Write-MoveOutNotes {
 function Invoke-MoveOut {
     param($Run)
     Write-Title 'Move VMs from this server to the cluster'
-    if (-not (Test-MoveFlowProof -Run $Run)) { return 1 }
+    $gate = Get-MoveFlowGate -Run $Run
+    if ($gate -ne 0) { return $gate }
     $list = Get-MoveOutList -Run $Run
     if ($list.Code -ne 0) { return $list.Code }
     Write-MoveLists -Can $list.Can -Cannot $list.Cannot
