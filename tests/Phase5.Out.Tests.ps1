@@ -5,25 +5,27 @@
 BeforeAll { . (Join-Path $PSScriptRoot 'Helpers/Load.ps1') }
 AfterAll { Restore-HVEnvironment }
 
-Describe 'flow O needs the proof of the path' {
-    It 'no proof: FAIL, exit 1, nothing listed, nothing asked, nothing changed, no record written' {
+Describe 'flow O asks before it moves without the proof of the path' {
+    It 'no proof: the WARN line and one question; a no is exit 2, nothing listed, nothing changed, no record written' {
         Initialize-HVOut -NoProof
-        $code = Invoke-HVOutRun
-        $code | Should -Be 1
-        @(Get-HVLineMatch "^FAIL The path is not proven yet: choose 'Prove the path' first\.$").Count | Should -Be 1
+        $code = Invoke-HVOutRun -Answers @('n')
+        $code | Should -Be 2
+        @(Get-HVLineMatch '^WARN The path is not proven for AZL-OLD: the test VM has not made the trip to a node and back\. The trip of').Count | Should -Be 1
+        @(Get-HVLineMatch '^INFO You said no: nothing is moved over a path that is not proven\.$').Count | Should -Be 1
+        @(Get-HVLineMatch '^FAIL ').Count | Should -Be 0
         @(Get-HVConsoleMatch 'VMS THAT CAN MOVE').Count | Should -Be 0
-        Get-HVCallCount 'Read-Answer' | Should -Be 1 -Because 'only the choice of the flow was asked'
+        Get-HVCallCount 'Read-Answer' | Should -Be 2 -Because 'the choice of the flow and the one question were asked'
         Assert-HVOutChanges @{}
         Assert-HVOutWhere @{ 'APP-NEW01' = 'host'; 'APP-OFF01' = 'host' }
         Read-HVOutRecord | Should -BeNullOrEmpty
     }
-    It 'a proof for another cluster is no proof: FAIL, exit 1, the record stays as it was' {
+    It 'a proof for another cluster is no proof: the question; a no is exit 2, the record stays as it was' {
         Initialize-HVOut
         $null = Set-HVMoveProof -Cluster 'OTHER-CLUSTER'
         $before = Get-HVOutRecordText
-        $code = Invoke-HVOutRun
-        $code | Should -Be 1
-        @(Get-HVLineMatch "^FAIL The path is not proven yet").Count | Should -Be 1
+        $code = Invoke-HVOutRun -Answers @('n')
+        $code | Should -Be 2
+        @(Get-HVLineMatch '^WARN The path is not proven for AZL-OLD: ').Count | Should -Be 1
         @(Get-HVLineMatch '^INFO The path is not proven yet for AZL-OLD .*the record proves it for OTHER-CLUSTER').Count | Should -Be 1
         Assert-HVOutChanges @{}
         Assert-HVOutWhere @{ 'APP-NEW01' = 'host'; 'APP-OFF01' = 'host' }

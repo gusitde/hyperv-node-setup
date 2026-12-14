@@ -18,11 +18,12 @@
 #   InBack                 flow I: '<id>|<card key>' -> the switch here that a card left not connected goes back on (Move/CardBack.ps1)
 #   Left                   what an earlier run left half done (Get-MoveLeftRows)
 #   Repaired               the broken copies repaired in this run (Close-MoveBrokenRepaired), for the note of the phase
+#   Unproven               flows I and O: the time of the yes to moving although the path is not proven (Get-MoveFlowGate), else ''
 function New-MoveRun {
     param($Cfg)
     return @{ Cfg = $Cfg; Link = $null; Cluster = ''; ClusterAddress = ''; Nodes = @(); Others = @(); Record = $null
         Account = @{ Why = ''; Unread = '' }; Gap = $null; Cloud = @{ State = 'no'; Yes = @(); Unread = @() }; Live = ''; LiveAt = ''; Method = ''
-        Keep = $false; CardNotes = @(); InSwitches = @{}; InBack = @{}; NoCare = @(); Repaired = 0
+        Unproven = ''; Keep = $false; CardNotes = @(); InSwitches = @{}; InBack = @{}; NoCare = @(); Repaired = 0
         Cpu = @{}; Results = @(); Ended = ''; Left = @(); HostLabel = "$env:COMPUTERNAME".ToUpperInvariant(); HostFqdn = '' }
 }
 

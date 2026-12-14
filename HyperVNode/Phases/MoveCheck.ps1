@@ -124,7 +124,7 @@ function Get-MoveInRoleReasons {
     $Ctx.Group = $Ctx.Role.Group
     if ($Ctx.Role.State -eq 'unknown') { return @("whether the cluster cares for it could not be read: $($Ctx.Role.Why)") }
     $found = @(Get-MoveRoleBlockers -Group $Ctx.Group -Row $Ctx.Row)
-    $found += @(Get-MoveCareBlockers -Group $Ctx.Group -Proof $run.Record.Proof -Gap $run.Gap -Id $Ctx.Id)
+    $found += @(Get-MoveCareBlockers -Group $Ctx.Group -Proof $run.Record.Proof -Gap $run.Gap -Id $Ctx.Id -Accepted ([bool]$run.Unproven))
     if ($Ctx.Group -and $Ctx.ListRow -and -not $Ctx.ListRow.clustered) {
         $found += 'it was not clustered when the list was read and has a cluster role now: choose it again'
     }

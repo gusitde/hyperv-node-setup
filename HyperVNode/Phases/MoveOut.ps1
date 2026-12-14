@@ -194,7 +194,8 @@ function Write-MoveOutNotes {
 function Invoke-MoveOut {
     param($Run)
     Write-Title 'Move VMs from this server to the cluster'
-    if (-not (Test-MoveFlowProof -Run $Run)) { return 1 }
+    $gate = Get-MoveFlowGate -Run $Run
+    if ($gate -ne 0) { return $gate }
     $list = Get-MoveOutList -Run $Run
     if ($list.Code -ne 0) { return $list.Code }
     Write-MoveLists -Can $list.Can -Cannot $list.Cannot
