@@ -47,7 +47,8 @@ function Start-RunLog {
 function Write-RunEnd {
     param([int]$ExitCode)
     $words = @{ '0' = 'done'; '1' = 'it cannot go on, or it is not complete: see the FAIL or WARN line'; '2' = 'stopped by you'
-        '3' = 'a step failed'; '10' = 'Windows must restart first'; '11' = 'this folder holds a new version of the wizard: start it again' }
+        '3' = 'a step failed'; '10' = 'Windows must restart first'
+        '11' = 'this folder holds a new version of the wizard, or the files of an earlier install: start it again' }
     Write-Line 'INFO' "Exit code $ExitCode`: $($words["$ExitCode"])."
 }
 

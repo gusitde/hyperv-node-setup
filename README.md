@@ -272,6 +272,12 @@ Both copy the folder as it is to a folder next to it first, replace only the fil
 compare each of them by SHA-256, and read every other file before and after to show that it was not
 changed. Nothing on the server is changed but that folder.
 
+Or keep the old folder as it is and go on in a new one: unzip the new version to a new folder under
+`C:\Program Files`, start the wizard there, type **I** on the first page and choose the folder of
+the earlier install in the folder window. The wizard copies what was saved there (answers, notes of
+the phases, scan, reports, records, logs) into the new folder, compares each file by SHA-256, and
+ends; start it again. The folder of the earlier install is not changed.
+
 ### The first page
 
 ```
@@ -452,6 +458,10 @@ already use, so the phases you have done stay done. How a VM is moved is the sam
   before and after to show that it was not changed: your answers, the notes of the phases, the scan,
   the reports and the records stay. From this version on, the first page has the entry **U) Update**:
   choose the zip in a file window, compare the SHA-256 it shows, say yes, and start the wizard again.
+- **Or import into a new folder.** The first page also has **I) Import**: start the new version in
+  a new folder, choose the folder of the earlier install in a folder window, and the wizard copies
+  what was saved there into the new folder. The old folder is not changed. Nothing is taken from a
+  folder that others than administrators can change, and saved files of two installs are never mixed.
 
 - **A move without the proof.** Without a proof for this cluster, "Move VMs from the cluster to this
   server" and "Move VMs from this server to the cluster" say so in a WARN line and ask once: "Move

@@ -8,7 +8,7 @@
 | 3 | A step failed (its FAIL line says why), or the wizard itself failed (it prints "FAILED: ..."), or the folder `HyperVNode` is not next to the script. Fix the cause, then choose the phase again: the steps that are done show as DONE and are not done twice. |
 | 10 | Windows must restart for Hyper-V. Restart, start the wizard again and choose phase 1 again. |
 
-On the first page, the exit code of the wizard is the exit code of the last thing that ran, except that code 10 ends the wizard at once. So does code 11: entry U put a newer version of the wizard into this folder, and the window still runs the old one. Start the wizard again. Entry U ends with 1 when the zip was refused or the update did not end (the lines say why, and how to put the folder back), and with 2 after a no or when no zip was named.
+On the first page, the exit code of the wizard is the exit code of the last thing that ran, except that code 10 ends the wizard at once. So does code 11: entry U put a newer version of the wizard into this folder, and the window still runs the old one. Start the wizard again. Entry U ends with 1 when the zip was refused or the update did not end (the lines say why, and how to put the folder back), and with 2 after a no or when no zip was named. Entry I ends with 11 as well once the saved files of the earlier install are in this folder (the saved answers are read when the wizard starts), with 1 when it took nothing or the import did not end, and with 2 after a no or when no folder was named.
 
 `Update-HyperVNode.ps1`, the update script of the zip, has its own codes: 0 the folder holds the new version; 1 a check stopped it or a step failed; 2 you said no.
 

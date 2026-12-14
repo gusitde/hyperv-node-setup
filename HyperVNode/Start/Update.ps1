@@ -6,7 +6,8 @@
 # saved, so the phases that were done stay done. Then the wizard ends: its window still runs the
 # version it was started with.
 
-# The exit code of a run that put a new version into the folder: the wizard ends at once.
+# The exit code of a run that put a new version into the folder (entry U), or the saved files of an
+# earlier install (entry I): the wizard ends at once, and is started again.
 $script:UpdatedCode = 11
 
 # The zip of the new version: chosen in a file window, or typed. '' when none was named.

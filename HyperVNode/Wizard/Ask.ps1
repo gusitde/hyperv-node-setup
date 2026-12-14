@@ -41,6 +41,28 @@ function Show-FileDialog {
     return ''
 }
 
+# A folder window of Windows: its text, and the folder it shows first. Returns the folder that was
+# chosen, or '' when no window can be shown or nothing was chosen.
+function Show-FolderDialog {
+    param([string]$Description, [string]$Start = '')
+    if (-not (Test-DesktopDialog)) { return '' }
+    try {
+        Add-Type -AssemblyName System.Windows.Forms -ErrorAction Stop
+        $dialog = New-Object System.Windows.Forms.FolderBrowserDialog
+        $dialog.Description = $Description
+        $dialog.ShowNewFolderButton = $false
+        if ($Start) { $dialog.SelectedPath = $Start }
+        $owner = New-Object System.Windows.Forms.Form
+        $owner.TopMost = $true
+        try {
+            if ($dialog.ShowDialog($owner) -eq [System.Windows.Forms.DialogResult]::OK) { return $dialog.SelectedPath }
+        }
+        finally { $owner.Dispose(); $dialog.Dispose(); Reset-WindowContext }
+    }
+    catch { Write-Line 'INFO' 'No folder window could be shown; type the path instead.' }
+    return ''
+}
+
 # The file window for the installation ISO of the test VM.
 function Show-IsoDialog {
     return (Show-FileDialog -Title 'Choose the installation ISO for the VM' -Filter 'ISO images (*.iso)|*.iso')

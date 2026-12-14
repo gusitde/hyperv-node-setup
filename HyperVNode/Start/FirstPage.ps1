@@ -1,13 +1,15 @@
 # The first page: the phases with the result of their last run, and what else the wizard does.
-# The operator chooses by number. Nothing is chosen with switches. Four entries have a key of their
+# The operator chooses by number. Nothing is chosen with switches. Five entries have a key of their
 # own, so that no number of the list moves: R, the validation of the first day (Rights/Check.ps1),
 # 12, the helpers for the issues of the VMs (Phases/Fix.ps1; its steps are 12.1, 12.2 ...), L,
-# the zip of the logs for support (Log/SupportZip.ps1), and U, the update of the wizard in this
-# folder from the zip of a newer version (Start/Update.ps1).
+# the zip of the logs for support (Log/SupportZip.ps1), U, the update of the wizard in this
+# folder from the zip of a newer version (Start/Update.ps1), and I, the import of what an earlier
+# install saved in its folder (Start/Import.ps1).
 $script:FixEntry = @{ Text = 'Fix issues: helpers for what the report found on the VMs (each is explained and asked)'; Phase = 0; Action = 'fix' }
 $script:RightsEntry = @{ Text = 'Day 0: validate this server and this account before anything else (it only reads)'; Phase = 0; Action = 'rights' }
 $script:LogsEntry = @{ Text = 'Logs: collect them in one zip for support (it only reads, and writes one zip file)'; Phase = 0; Action = 'logs' }
 $script:UpdateEntry = @{ Text = 'Update: put a newer version of the wizard into this folder (what you have done stays)'; Phase = 0; Action = 'update' }
+$script:ImportEntry = @{ Text = 'Import: bring what an earlier install saved into this folder (its folder is not changed)'; Phase = 0; Action = 'import' }
 
 # The entries of the list, in the order of the work: the storage (number 0: it comes before phase 1,
 # where a server has no place for the VMs yet), the six phases (phase 1 is number 1), the two things
@@ -41,6 +43,7 @@ function Invoke-FirstPageEntry {
         'fix' { return (Invoke-FixIssues -Cfg $Cfg) }
         'logs' { return (Invoke-SupportZip -Cfg $Cfg) }
         'update' { return (Invoke-UpdateEntry -Cfg $Cfg) }
+        'import' { return (Invoke-ImportEntry -Cfg $Cfg) }
     }
     return 0
 }
@@ -58,19 +61,21 @@ function Read-FirstPageChoice {
     $options = @($entries | ForEach-Object { $_.Text })
     $default = -1
     if ($OfferNext) { $default = Get-NextPhase -State $state -Live $live }
-    $keys = @{ Key = @('R', '12', 'L', 'U')
-        KeyText = @($script:RightsEntry.Text, $script:FixEntry.Text, $script:LogsEntry.Text, $script:UpdateEntry.Text) }
+    $keys = @{ Key = @('R', '12', 'L', 'U', 'I')
+        KeyText = @($script:RightsEntry.Text, $script:FixEntry.Text, $script:LogsEntry.Text, $script:UpdateEntry.Text, $script:ImportEntry.Text) }
     $pick = Read-Choice -Question 'What would you like to do?' -Options $options -Default $default -From 0 @keys
     if ($pick -eq $entries.Count) { return $script:RightsEntry }
     if ($pick -eq $entries.Count + 1) { return $script:FixEntry }
     if ($pick -eq $entries.Count + 2) { return $script:LogsEntry }
     if ($pick -eq $entries.Count + 3) { return $script:UpdateEntry }
+    if ($pick -eq $entries.Count + 4) { return $script:ImportEntry }
     if ($pick -lt 0 -or $entries[$pick].Action -eq 'exit') { return $null }
     return $entries[$pick]
 }
 
 # The first page, shown again after each thing done, until Exit is chosen, Windows must restart, the
-# folder holds a new version of the wizard (entry U), or nobody answers any more. After a round in which nothing was typed (Enter alone took the next phase
+# folder holds a new version of the wizard (entry U) or the files of an earlier install (entry I), or
+# nobody answers any more. After a round in which nothing was typed (Enter alone took the next phase
 # and answered everything in it), Enter no longer takes a phase: a number must be typed. So a session
 # without a person shows one dry run at most and ends. After a failed step one line names entry L
 # (Write-SupportZipHint). Returns the exit code of the last thing that ran.
