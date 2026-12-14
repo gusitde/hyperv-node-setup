@@ -85,6 +85,19 @@ Describe 'The detail log: its start, its lines, a write that fails, and no detai
         (Get-HVLineMatch '^INFO The full error is in').Count | Should -Be 0
     }
 
+    It 'S-LOG-16: the head of the log names the groups of the account by their SIDs and asks nobody; only -Names names them' {
+        # Given: the fact list of the head, and a stand-in for the one function that asks Windows for the name of a group
+        Mock Get-DetailGroupName { "named $($Sid.Value)" }
+        # When: the fact is read as the head of the log reads it
+        $fact = @(Get-DetailFactList | Where-Object { $_.Name -eq 'groups of the account (SIDs)' })
+        $fact.Count | Should -Be 1
+        $text = Read-DetailFact -Read $fact[0].Read
+        # Then: SIDs only, and no name was asked for; with -Names each group is named
+        $text | Should -Match '^S-1-[0-9-]+(; S-1-[0-9-]+)*$'
+        Should -Invoke Get-DetailGroupName -Times 0 -Exactly
+        Get-DetailAccountGroups -Names | Should -Match '^named S-1-'
+    }
+
     It 'S-LOG-8: no detail log is open: every function of the detail log returns at once, writes no file and throws nothing' {
         # Given: no detail log is open
         Mock Add-DetailLogText { }

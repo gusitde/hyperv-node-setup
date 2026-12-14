@@ -131,7 +131,7 @@ function Get-MoveProofStaleText {
 
 # The test VM of a proof of an earlier version that did not end: the node it is on (with a node that
 # could not be asked, and a twin). A proof that names an earlier test VM. And the VMs on this server
-# that the record says came from the cluster.
+# that the record says came from the cluster, without the test VM that a proof of the path made.
 function Write-MoveVMsState {
     param($Run)
     $trip = Get-MoveTestTrip -Record $Run.Record
@@ -141,7 +141,8 @@ function Write-MoveVMsState {
     if ($line) { Write-Line $line.Status $line.Text }
     $stale = Get-MoveProofStaleText -Run $Run -Here $here
     if ($stale) { Write-Line 'WARN' $stale }
-    $came = @($here | Where-Object { Get-MoveOrigin -Record $Run.Record -Id "$($_.id)" } | ForEach-Object { "$($_.name)" })
+    $came = @($here | Where-Object { $from = Get-MoveOrigin -Record $Run.Record -Id "$($_.id)"; $from -and -not $from.test } |
+        ForEach-Object { "$($_.name)" })
     if ($came.Count -gt 0) { Write-Line 'INFO' "On this server from the cluster (the record says so): $($came -join ', ')" }
     $bare = @(Get-MoveNoCareEntries -Record $Run.Record | ForEach-Object {
             "$($_.vm) on $($_.to) since its move of $($_.at) ($("$($_.result)" -replace "^moved, without the cluster's care: ", ''))" })

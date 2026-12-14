@@ -18,7 +18,7 @@
 $global:HVProofAll = @('1', '1', '1', 'y', 'y', 'y', 'y', 'y')
 
 # For a test about the proof of earlier versions (the trip of this server's test VM to a node and back). The wizard still runs
-# that flow to finish such a trip (Test-MoveProveOldTrip); the choice of the page leads to it in the test that calls this.
+# that flow to finish such a trip (Get-MoveProveOldTrip); the choice of the page leads to it in the test that calls this.
 function global:Install-HVOldProof {
     Mock Invoke-MoveProve { param($Run) Invoke-MoveTest -Run $Run }
 }

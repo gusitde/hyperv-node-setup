@@ -52,7 +52,7 @@ function Write-RightsHas {
     param([object[]]$Rows)
     Write-Section 'WHAT YOUR ACCOUNT HAS'
     Write-Table @($Rows | ForEach-Object { [pscustomobject]@{ Where = (Get-RightsPlace $_); Right = $_.Right; Result = $_.Result; Found = $_.Found } })
-    Write-DetailLog -Kind 'FACT' -Text "rights read for $(Get-CurrentAccount); its groups: $(Get-DetailAccountGroups)"
+    Write-DetailLog -Kind 'FACT' -Text "rights read for $(Get-CurrentAccount); its groups: $(Get-DetailAccountGroups -Names)"
     foreach ($row in @($Rows)) { Write-DetailLog -Kind 'FACT' -Text "right '$($row.Right)' ($(Get-RightsPlace $row)): $($row.Result): $($row.Found)" }
 }
 

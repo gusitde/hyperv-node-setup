@@ -108,6 +108,15 @@ function Get-MoveTestResume {
     return @{ Code = 0; Resume = $true; Ctx = $ctx }
 }
 
+# Closes an open trip whose test VM is on this server alone: in a session that can ask, a trip still
+# 'moving' becomes 'not moved: ...' with what the record shows of its copy (Get-MoveCopyHereWords).
+function Close-MoveTestTrip {
+    param($Run, $Trip)
+    if ("$($Trip.result)" -ne 'moving' -or -not (Test-CanAsk)) { return }
+    $Trip.result = (Get-MoveCopyHereWords -Record $Run.Record -Id "$($Trip.id)" -Way 'to the cluster' -At "$($Trip.at)").Update
+    $null = Save-MoveRecord -Record $Run.Record
+}
+
 # Where the test VM of an open trip is: on this server (the trip is closed: in a session that can ask
 # a trip still 'moving' becomes 'not moved: ...' with what the record shows of its copy,
 # Get-MoveCopyHereWords), on one usable node (the proof is unfinished), or neither (FAIL). Returns
@@ -117,10 +126,7 @@ function Find-MoveTestTrip {
     $where = Find-MoveVM -Id "$($Trip.id)" -Nodes $Run.Nodes
     $on = @($where.Nodes)
     if (@($where.Unread).Count -eq 0 -and $where.Here -and $on.Count -eq 0) {
-        if ("$($Trip.result)" -eq 'moving' -and (Test-CanAsk)) {
-            $Trip.result = (Get-MoveCopyHereWords -Record $Run.Record -Id "$($Trip.id)" -Way 'to the cluster' -At "$($Trip.at)").Update
-            $null = Save-MoveRecord -Record $Run.Record
-        }
+        Close-MoveTestTrip -Run $Run -Trip $Trip
         return @{ Code = 0; Node = '' }
     }
     if (@($where.Unread).Count -eq 0 -and -not $where.Here -and $on.Count -eq 1) { return @{ Code = 0; Node = $on[0] } }

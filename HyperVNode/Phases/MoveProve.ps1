@@ -4,8 +4,9 @@
 # of the cluster have one), and moves it to this server with the steps of flow I (I.1 to I.5), as it
 # moves any VM of the cluster. Nothing goes back to the cluster. When the test VM is on this server,
 # the proof is written into the record of the moves. Before anything is made, the rights that this
-# needs are said and the signed-in account is read against them (Rights/Scope.ps1). A proof of an earlier version that did not end
-# (its test VM is still on a node) is finished its own way first (Phases/MoveTest.ps1).
+# needs are said and the signed-in account is read against them (Rights/Scope.ps1). A proof of an
+# earlier version that did not end is finished its own way first (Phases/MoveTest.ps1), or that
+# flow says why it cannot be; only a trip that can never be finished lets the new proof go on.
 
 # The name of the test VM of the proof: the name of the test VM of the settings with '-path', and a
 # number after it when a VM of that name is on this server or on the node already.
@@ -226,25 +227,38 @@ function Write-MoveProveLeft {
     Write-Line 'WARN' "The path is not proven. The test VM $($Ctx.Name) is $(Get-MoveWhereText -Where $where). It holds nothing: $do."
 }
 
-# True when a proof of an earlier version did not end: its test VM is on one usable node, and not on
-# this server. Such a test VM came from this server and is brought back the way it went.
-function Test-MoveProveOldTrip {
+# What a proof of an earlier version that did not end means for this run:
+#   'none'  there is no such trip, or its test VM is on this server alone (the trip is closed, as
+#           that version closed it);
+#   'gone'  every node of the cluster is used and was asked, and the test VM is nowhere: that trip
+#           can never be finished;
+#   'old'   anything else: its test VM is on a node, or is registered twice, or a node could not be
+#           asked or is not used. The flow of that version brings it back, or says why it cannot.
+function Get-MoveProveOldTrip {
     param($Run)
     $trip = Get-MoveTestTrip -Record $Run.Record
-    if (-not $trip) { return $false }
+    if (-not $trip) { return 'none' }
     $where = Find-MoveVM -Id "$($trip.id)" -Nodes $Run.Nodes
-    return (-not $where.Here -and @($where.Nodes).Count -eq 1 -and @($where.Unread).Count -eq 0)
+    $nowhere = (@($where.Unread).Count -eq 0 -and @($where.Nodes).Count -eq 0)
+    if ($nowhere -and $where.Here) { Close-MoveTestTrip -Run $Run -Trip $trip; return 'none' }
+    if ($nowhere -and @($Run.Others | Where-Object { $_ }).Count -eq 0) { return 'gone' }
+    return 'old'
 }
 
 # Flow T. Returns 0 when the path is proven; else the exit code of what stopped it (2 after a no, 3
 # after a step that failed, 1 when a check stopped it or the test VM did not arrive).
 function Invoke-MoveProve {
     param($Run)
-    if (Test-MoveProveOldTrip -Run $Run) {
-        Write-Line 'INFO' 'A proof of an earlier version did not end: its test VM is still on a node. It is brought back first.'
+    $old = Get-MoveProveOldTrip -Run $Run
+    if ($old -eq 'old') {
+        Write-Line 'INFO' 'A proof of an earlier version did not end. It is finished first, the way that version does it.'
         return (Invoke-MoveTest -Run $Run)
     }
     Write-Title 'Prove the path: a test VM from the cluster to this server'
+    if ($old -eq 'gone') {
+        Write-Line 'INFO' ('The test VM of a proof of an earlier version that did not end is on no node and not on this server, and every ' +
+            'node was asked: that trip cannot be finished. A new proof is made.')
+    }
     if ($Run.Account.Why) { Write-MoveAccountFail -Run $Run; return 1 }
     if (-not (Test-RightsScope -Rows @(Get-RightsMoveRows -Link $Run.Link) -For 'the proof of the path')) { return 1 }
     $spot = Select-MoveProvePlace -Run $Run

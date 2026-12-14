@@ -1,6 +1,6 @@
 # Phase 5, flow T (HyperVNode/Phases/MoveProve.ps1): the proof of the path. It proves one thing: that a VM can be moved from the
 # cluster to this server. The wizard makes a test VM in the cluster and moves it to this server with the steps of flow I. The
-# scenarios S-PROVE-1 to S-PROVE-12, one case each, named after its id. Given is the set-up, When the action, Then and As measured
+# scenarios S-PROVE-1 to S-PROVE-13, one case each, named after its id. Given is the set-up, When the action, Then and As measured
 # by the assertions. The world is the stand-in world of the moves; New-VM adds its VM to the node it names. Fictional names only.
 # ASCII only.
 
@@ -55,6 +55,9 @@ Describe 'Phase 5: the proof of the path, from the cluster to this server' {
         @(Get-HVLineMatch $proven).Count | Should -Be 1
         @(Get-HVLineMatch '^INFO The test VM VM01-path stays on this server, off\. It holds nothing: ').Count | Should -Be 1
         (Test-HVInOrder @('T.1  Make the test VM in the cluster', 'I.1  Check', "I.2  Out of the cluster's care", 'I.4  Move', 'I.5  Verify')) | Should -BeTrue
+        Clear-HVRun
+        Write-MoveVMsState -Run @{ Record = (Read-MoveRecord); Cluster = 'AZL-OLD'; Cfg = $global:HVInCfg; Nodes = @() }
+        @($global:HVLines | Where-Object { $_ -like '*VM01-path*' }).Count | Should -Be 0 -Because 'the test VM of the proof is no VM from the cluster'
     }
 
     It 'S-PROVE-2: the proof asks nothing about a missing proof and nothing about Azure, and its role step says that it is the test VM' {
@@ -181,15 +184,41 @@ Describe 'Phase 5: the proof of the path, from the cluster to this server' {
         (Get-MoveRoleProof -Run @{ Cluster = 'AZL-OLD'; Record = (Read-MoveRecord); Method = ''; Unproven = '' }).Unproven | Should -BeTrue
     }
 
-    It 'S-PROVE-8: a proof of an earlier version that did not end is finished its own way first' {
-        Mock Get-MoveTestTrip { @{ id = '11111111-2222-3333-4444-555555555555'; at = '2026-01-31 10:00' } }
-        Mock Find-MoveVM { @{ Here = $false; Nodes = @('AZL-N1'); Unread = @(); Planned = @() } }
+    It 'S-PROVE-8: a proof of an earlier version that did not end is finished its own way first, or that flow says why it cannot be' {
+        Mock Get-MoveTestTrip { @{ id = '11111111-2222-3333-4444-555555555555'; at = '2026-01-31 10:00'; to = 'AZL-N1'; result = 'moved' } }
         Mock Invoke-MoveTest { 7 }
-        Invoke-MoveProve -Run @{ Record = @{}; Nodes = @() } | Should -Be 7
-        @(Get-HVLineMatch '^INFO A proof of an earlier version did not end: its test VM is still on a node\. It is brought back first\.$').Count | Should -Be 1
-        Mock Find-MoveVM { @{ Here = $true; Nodes = @(); Unread = @(); Planned = @() } }
-        Test-MoveProveOldTrip -Run @{ Record = @{}; Nodes = @() } | Should -BeFalse
+        $run = @{ Record = @{}; Nodes = @(); Others = @() }
+        Mock Find-MoveVM { @{ Here = $false; Nodes = @('AZL-N1'); Unread = @(); Planned = @() } }
+        Get-MoveProveOldTrip -Run $run | Should -Be 'old'
+        Invoke-MoveProve -Run $run | Should -Be 7
+        @(Get-HVLineMatch '^INFO A proof of an earlier version did not end\. It is finished first, the way that version does it\.$').Count | Should -Be 1
+        Mock Find-MoveVM { @{ Here = $false; Nodes = @(); Unread = @('AZL-N2'); Planned = @() } }
+        Get-MoveProveOldTrip -Run $run | Should -Be 'old' -Because 'a node that could not be asked may hold the test VM'
+        Mock Find-MoveVM { @{ Here = $true; Nodes = @('AZL-N1'); Unread = @(); Planned = @() } }
+        Get-MoveProveOldTrip -Run $run | Should -Be 'old' -Because 'a twin is for the flow of that version to say'
         Mock Find-MoveVM { @{ Here = $false; Nodes = @(); Unread = @(); Planned = @() } }
-        Test-MoveProveOldTrip -Run @{ Record = @{}; Nodes = @() } | Should -BeFalse
+        $unused = @{ Record = @{}; Nodes = @(); Others = @(@{ Name = 'AZL-N3'; Why = 'the cluster shows it as Down' }) }
+        Get-MoveProveOldTrip -Run $unused | Should -Be 'old' -Because 'a node that is not used may hold the test VM'
+        Get-MoveProveOldTrip -Run $run | Should -Be 'gone'
+        Mock Find-MoveVM { @{ Here = $true; Nodes = @(); Unread = @(); Planned = @() } }
+        Get-MoveProveOldTrip -Run $run | Should -Be 'none'
+    }
+
+    # S-PROVE-13 A trip of an earlier version that can never be finished does not stop the proof of this version.
+    #   Given   the record holds a trip of an earlier version that did not end, every node of the cluster is used and answers, and
+    #           the test VM of that trip is neither on this server nor on a node (it was removed),
+    #   When    "Prove the path" is chosen,
+    #   Then    one INFO line says that the trip cannot be finished, and the proof of this version is made and written,
+    #   So that a site whose earlier proof broke has a way on,
+    #   As measured by the INFO line, exit 0, and the proof in the record.
+    It 'S-PROVE-13: a trip of an earlier version whose test VM is nowhere cannot be finished: it is said, and the new proof is made' {
+        $lost = New-HVMoveVm -Name 'VM01' -Dir 'V:\Hyper-V' -StartAction 'Nothing'
+        $trip = New-HVMoveEntry -Vm $lost -Way 'test to the cluster' -Result 'moved' -From "$env:COMPUTERNAME" -To 'AZL-N1'
+        $null = Set-HVMoveProof -NoProof -Moves @($trip)
+        Invoke-HVProve | Should -Be 0
+        $said = '^INFO The test VM of a proof of an earlier version that did not end is on no node and not on this server, and every node ' +
+            'was asked: that trip cannot be finished\. A new proof is made\.$'
+        @(Get-HVLineMatch $said).Count | Should -Be 1
+        "$((Get-HVProveProof).care)" | Should -Be 'proven'
     }
 }
