@@ -3,7 +3,7 @@
 1. Before you unzip, compare the SHA-256 of the zip file with the SHA-256 on the release page. They must be the same. If they are not, do not use the file.
 
 ```powershell
-Get-FileHash .\HyperV-Node-Setup-2.4.2.zip -Algorithm SHA256
+Get-FileHash .\HyperV-Node-Setup-2.4.3.zip -Algorithm SHA256
 ```
 
 2. If you downloaded the zip file: right-click it > Properties > check **Unblock** if Windows shows it > OK. Do this before you unzip, so that no file in the folder is blocked.
@@ -37,6 +37,25 @@ Set-ExecutionPolicy -Scope Process Bypass -Force
 ```
 
 If the folder was unzipped from a zip file that was still blocked, unblock its files once, in the folder: `Get-ChildItem -Recurse | Unblock-File`.
+
+**A newer version: update the folder you use.** Do not copy a new folder over the old one by hand, and do not start again in a new folder: the wizard saved your answers, the notes of the phases, the scan, the reports and the records next to the script, and the phases you have done are read from there. Download the zip of the new version to the server and compare its SHA-256 with the release page. Then there are two ways, and both do the same:
+
+- **From the wizard (version 2.4.3 or newer): entry U of the first page.** Type U. A file window opens (on a server without a desktop the path is typed): choose the zip. The wizard reads the zip and shows the version it holds and its SHA-256, then asks once: "Put version <new> into this folder?". After the yes it ends; start it again and it runs the new version.
+- **From the new zip (any version 2):** unzip it to a new folder, open Windows PowerShell as Administrator there and run the update script with the folder you use:
+
+```powershell
+Set-ExecutionPolicy -Scope Process Bypass -Force
+.\Update-HyperVNode.ps1 -Folder 'C:\Program Files\HyperV-Node-Setup'
+```
+
+What the update does, in this order: it copies the folder you use, as it is, to a folder next to it (`<folder>.before-<new version>-<date>-<time>`); it replaces `Setup-HyperVNode.ps1`, the pages and the folder `HyperVNode` as a whole with the files of the new version; it compares every one of those files by SHA-256 with the new version; and it reads every other file at the top of the folder before and after, also by SHA-256, and says that they are as they were. Its last lines are, for example:
+
+```
+  OK    C:\Program Files\HyperV-Node-Setup holds version 2.4.3 now: 201 file(s) of the wizard, each the same as in this folder (SHA-256).
+  OK    9 other file(s) are as they were (SHA-256 before and after): HyperV-Node.answers.json, HyperV-Node.phases.json, ...
+```
+
+It changes nothing on the server but that folder. It refuses, and changes nothing, when the folder holds no wizard, when it holds a newer version than the zip, and when the folder the update was started from was itself used by the wizard (it holds saved files): start it from a folder unzipped fresh from the zip. A no changes nothing (exit code 2). When a step of the update fails, its FAIL line gives the reason and the two commands that put the folder back as it was. Remove the copy next to the folder once the new version has run. Close the wizard before the update when it is open from that folder; the update from entry U ends it for you.
 
 The wizard writes its files next to the script (see the chapter on the files). It trusts what it finds there: the saved answers name the cluster of phase 2, and the record of phase 2 is the source of its undo. Keep the folder on the server's own disk, where only administrators may write. The first lines of every run check this. The wizard looks at the folder and at everything in it, hidden files too. It says so with a WARN when the owner of an entry is not one of the administrators group, the system and the account that runs the wizard, or when an entry lets any other account add or change files. The WARN names the folder and says who and what, for example which file.
 

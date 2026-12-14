@@ -166,6 +166,7 @@
         'Start/PhaseState.ps1',
         'Start/Preflight.ps1',
         'Start/SettingsPage.ps1',
+        'Start/Update.ps1',
         'Storage/CandidateRows.ps1',
         'Storage/Candidates.ps1',
         'Storage/DataVolume.ps1',

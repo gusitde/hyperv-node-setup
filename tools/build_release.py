@@ -5,7 +5,7 @@ Check:  python3 tools/build_release.py --list     prints the files that would go
 Parts:  python3 tools/build_release.py --parts    writes HyperVNode/Parts.psd1, the list of the part files
                                                   that the module loads; run it after adding or removing a part.
 
-In the zip, under the one folder HyperV-Node-Setup: the launcher, the module HyperVNode, the example
+In the zip, under the one folder HyperV-Node-Setup: the launcher, the update script, the module HyperVNode, the example
 settings file, the five pages, the deployment guide and the licence. Not in it: the tests, the tools, the sources of the pages,
 the README.
 No zip is made while Parts.psd1 does not name exactly the part files: the module would refuse to start.
@@ -24,7 +24,8 @@ import zipfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TOP = 'HyperV-Node-Setup'
 FILES = ('Setup-HyperVNode.ps1', 'HyperV-Node.example.json', 'REPORT-TEMPLATE.html', 'GUIDE.html',
-         'WIZARD-MOCKUP.html', 'REPORT-SAMPLE.html', 'DRY-RUN.html', 'DEPLOYMENT-GUIDE.md', 'LICENSE')
+         'WIZARD-MOCKUP.html', 'REPORT-SAMPLE.html', 'DRY-RUN.html', 'DEPLOYMENT-GUIDE.md', 'LICENSE',
+         'Update-HyperVNode.ps1')
 MODULE = 'HyperVNode'
 MODULE_ENDINGS = ('.ps1', '.psm1', '.psd1')
 PARTS_FILE = 'HyperVNode/Parts.psd1'
