@@ -65,13 +65,15 @@ Describe 'Update-HyperVNode.ps1: a newer version into the folder in use' {
         $kept.Count | Should -Be 1
         @(Get-HVUpdState -Root $kept[0].FullName) | Should -Be $before
         $run.Text | Should -Match 'holds version 2\.4\.3 now: 6 file\(s\) of the wizard, each the same as in this folder \(SHA-256\)'
-        $run.Text | Should -Match '7 other file\(s\) are as they were \(SHA-256 before and after\)'
+        $kept = '7 other file\(s\) are as they were \(SHA-256 before and after\): .*HyperV-Node\.phases\.json.*, and 1 log and support file\(s\)\.'
+        $run.Text | Should -Match $kept
     }
 
     It 'S-UPDATE-2: a no changes nothing and copies nothing' {
         $before = @(Get-HVUpdState -Root $script:Top)
         $run = Invoke-HVUpd -Kit $script:New -Arguments @('-Folder', $script:Old) -Typed @('n')
         $run.Code | Should -Be 2
+        $run.Text | Should -Match 'Put version 2\.4\.3 into .+in use\?'
         $run.Text | Should -Match 'You said no: nothing was changed\.'
         @(Get-HVUpdState -Root $script:Top) | Should -Be $before
     }

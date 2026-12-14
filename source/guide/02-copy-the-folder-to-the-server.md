@@ -52,7 +52,7 @@ What the update does, in this order: it copies the folder you use, as it is, to 
 
 ```
   OK    C:\Program Files\HyperV-Node-Setup holds version 2.4.3 now: 201 file(s) of the wizard, each the same as in this folder (SHA-256).
-  OK    9 other file(s) are as they were (SHA-256 before and after): HyperV-Node.answers.json, HyperV-Node.phases.json, ...
+  OK    21 other file(s) are as they were (SHA-256 before and after): HyperV-Node.answers.json, HyperV-Node.phases.json, HyperV-Node.scan.json, HyperV-Node.report.html, and 17 log and support file(s).
 ```
 
 It changes nothing on the server but that folder. It refuses, and changes nothing, when the folder holds no wizard, when it holds a newer version than the zip, and when the folder the update was started from was itself used by the wizard (it holds saved files): start it from a folder unzipped fresh from the zip. A no changes nothing (exit code 2). When a step of the update fails, its FAIL line gives the reason and the two commands that put the folder back as it was. Remove the copy next to the folder once the new version has run. Close the wizard before the update when it is open from that folder; the update from entry U ends it for you.

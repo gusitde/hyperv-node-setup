@@ -172,7 +172,9 @@ function Confirm-Update {
     Write-UpdateLine 'INFO' 'What the wizard saved stays as it is: answers, notes of the phases, scan, reports, records, logs.'
     Write-UpdateLine 'INFO' 'Close the wizard first when it is open from that folder.'
     if ($Yes) { return $true }
-    try { $answer = Read-Host "  Put version $New into $Folder? [y/N]" }
+    Write-Host ''
+    Write-Host "  Put version $New into ${Folder}?"
+    try { $answer = Read-Host '  y = yes, Enter = no' }
     catch { Write-UpdateLine 'FAIL' 'This session cannot ask: start the update again with -Yes.'; return $false }
     if ("$answer".Trim() -match '\A(y|yes)\z') { return $true }
     Write-UpdateLine 'INFO' 'You said no: nothing was changed.'
@@ -203,7 +205,10 @@ function Invoke-Update {
     try { $done = Invoke-UpdateSteps -Source $source -Folder $Folder -Backup $backup }
     catch { Write-UpdateFailed -Problem $_ -Folder $Folder -Backup $backup; return 1 }
     Write-UpdateLine 'OK' "$Folder holds version $new now: $($done.Count) file(s) of the wizard, each the same as in this folder (SHA-256)."
-    Write-UpdateLine 'OK' "$(@($done.Kept).Count) other file(s) are as they were (SHA-256 before and after): $(@($done.Kept) -join ', ')"
+    $names = @($done.Kept | Where-Object { $_ -notlike 'HyperV-Node_*' -and $_ -notlike 'HyperV-Node-support_*' })
+    $logs = @($done.Kept).Count - $names.Count
+    $kept = "$(@($done.Kept).Count) other file(s) are as they were (SHA-256 before and after)"
+    Write-UpdateLine 'OK' "${kept}: $($names -join ', '), and $logs log and support file(s)."
     Write-UpdateLine 'INFO' 'Those are what the wizard saved (answers, notes of the phases, scan, reports, records, logs) and what is yours.'
     Write-UpdateLine 'INFO' "Start the wizard in $Folder as before: the first page shows the phases you have done."
     Write-UpdateLine 'INFO' "The folder as it was (version $old) stays in ${backup}: remove it once the new version has run."
