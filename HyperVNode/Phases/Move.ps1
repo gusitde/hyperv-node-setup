@@ -82,7 +82,11 @@ function Test-MovePhaseGates {
     $stop = Request-MoveCluster -Cfg $Run.Cfg
     if ($null -ne $stop) { return $stop }
     $link = Get-ClusterLink -Cfg $Run.Cfg -Running $true
-    if ($link.Error) { Write-Line 'FAIL' "The link with $($Run.Cfg.ClusterName): $($link.Error)"; return 1 }
+    if ($link.Error) {
+        Write-Line 'FAIL' "The link with $($Run.Cfg.ClusterName): $($link.Error)"
+        if ("$($link.Error)" -match 'refuses the account') { Write-RightsMoveNeeds }
+        return 1
+    }
     if ($asked -and (Test-AnswersRun $Run.Cfg) -and $Run.Cfg.Given -notcontains 'ClusterName') { Save-Answer -Cfg $Run.Cfg -Key 'ClusterName' }
     Set-MoveRunLink -Run $Run -Link $link
     if (@($Run.Nodes).Count -gt 0) { return $null }

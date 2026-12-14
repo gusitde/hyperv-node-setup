@@ -69,6 +69,38 @@ Describe 'The rights of a task: the scope, then the scan of the signed-in accoun
         @(Get-HVLineMatch $end).Count | Should -Be 1
     }
 
+    It 'S-RIGHTS-5: a cluster that refuses the account: the rights on the cluster are a FAIL with the refusal, and no other name is asked for' {
+        $why = "'azl-old' refuses the account CORP\op: it must be an administrator on the cluster nodes"
+        Mock Find-Cluster { @{ Error = "$why." } }
+        Mock Request-WizardCluster { throw 'a cluster name was asked for' }
+        $read = Read-RightsLink -Cfg @{ ClusterName = 'azl-old' } -Running $true
+        $read.Refused | Should -BeTrue
+        $read.Why | Should -Be $why
+        $rows = @(Get-RightsRefusedRows -Why $read.Why)
+        @($rows | Where-Object { $_.Result -eq 'FAIL' } | ForEach-Object { $_.Key }) | Should -Be @('Session', 'NodeAdmin', 'HyperV', 'Cluster')
+        @($rows | Where-Object { $_.Result -eq 'FAIL' -and $_.Found -eq $why -and $_.Do -match 'Administrators group of each node' }).Count | Should -Be 4
+        @($rows | Where-Object { $_.Result -eq 'NOT KNOWN' } | ForEach-Object { $_.Key }) | Should -Be @('Write', 'Grant', 'Versions')
+        Mock Find-Cluster { @{ Error = "'azl-old' was not found in DNS or Active Directory." } }
+        Get-RightsRefusal -Cfg @{ ClusterName = 'azl-old' } | Should -Be ''
+        Get-RightsRefusal -Cfg @{ ClusterName = '' } | Should -Be ''
+    }
+
+    It 'S-RIGHTS-6: phase 5 is refused by the cluster: after the FAIL line the rights it needs are said, place by place' {
+        Mock Test-ThisIsClusterNode { $false }
+        Mock Stop-AtOpenFolder { $false }
+        Mock Test-HyperVMissing { $false }
+        Mock Request-MoveCluster { $null }
+        Mock Get-ClusterLink { @{ Error = "'azl-old' refuses the account CORP\op: it must be an administrator on the cluster nodes." } }
+        Test-MovePhaseGates -Run (New-MoveRun -Cfg @{ ClusterName = 'azl-old' }) | Should -Be 1
+        @(Get-HVLineMatch "^FAIL The link with azl-old: 'azl-old' refuses the account ").Count | Should -Be 1
+        @(Get-HVLineMatch '^INFO (In the domain|On the cluster|On this server): ').Count | Should -Be 7
+        @(Get-HVLineMatch '^INFO The cluster refused your account .+ the rights on the cluster are missing\. Entry R of the first page ').Count | Should -Be 1
+        Mock Get-ClusterLink { @{ Error = "'azl-old' was not found in DNS or Active Directory." } }
+        Clear-HVRun
+        Test-MovePhaseGates -Run (New-MoveRun -Cfg @{ ClusterName = 'azl-old' }) | Should -Be 1
+        @(Get-HVLineMatch '^INFO (In the domain|On the cluster|On this server): ').Count | Should -Be 0
+    }
+
     It 'S-RIGHTS-4: the log of the run holds the groups of the account and every right as it was read' {
         $rows = New-HVScopeRows -Change @{ Cluster = @('FAIL', "the cluster's access list gives it: read", 'Grant it.') }
         $null = Test-RightsScope -Rows $rows -For $script:For

@@ -38,6 +38,14 @@ function Write-RightsNeeds {
     foreach ($row in @($Rows)) { Write-Line 'INFO' "$(Get-RightsPlace $row): $(Get-RightsNeed $row)." }
 }
 
+# The scope of a move without a scan, for a cluster that refuses the account outright: what the
+# account needs, place by place, and where it is read one by one once the nodes let it in.
+function Write-RightsMoveNeeds {
+    Write-RightsNeeds -Rows @($script:RightsScope.Keys | ForEach-Object { @{ Key = $_ } })
+    Write-Line 'INFO' ("The cluster refused your account $(Get-CurrentAccount) before these could be read one by one: the rights on the cluster are " +
+        'missing. Entry R of the first page reads your account against each of them. A domain administrator is not needed.')
+}
+
 # The scan: what the signed-in account has of them, as a table, and in the log of the run with the
 # groups of the account.
 function Write-RightsHas {

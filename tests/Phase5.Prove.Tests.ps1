@@ -12,7 +12,7 @@ BeforeAll {
         Mock Get-RightsMoveRows { @(New-RightsRow -Key 'Admin' -Result 'PASS' -Found 'this session runs as an administrator') }
         Mock New-VM {
             Add-HVMoveCall 'New-VM' @{ ComputerName = "$ComputerName"; Name = "$Name"; Path = "$Path"; NewVHDPath = "$NewVHDPath"; Version = "$Version" }
-            $made = New-HVMoveVm -Name $Name -State 'Off' -Dir $Path
+            $made = New-HVMoveVm -Name $Name -State 'Off' -Dir $Path -StartAction 'Nothing'
             $null = Add-HVMoveVm -W $global:HVWorld -Where "$ComputerName" -Vm $made -NoRole
             $made
         }
@@ -65,6 +65,7 @@ Describe 'Phase 5: the proof of the path, from the cluster to this server' {
         Invoke-HVProve | Should -Be 0
         @(Get-HVConsoleMatch 'Move VMs although the path is not proven\?').Count | Should -Be 0
         @(Get-HVConsoleMatch 'was NOT made in Azure').Count | Should -Be 0
+        @(Get-HVConsoleMatch 'start by itself when this server restarts\?').Count | Should -Be 0
         @(Get-HVConsoleMatch 'This is the test VM of the proof: whether this cluster lets a VM go is what this step shows\.').Count | Should -Be 1
         @(Get-HVLineMatch '^WARN .*the path with it is not proven').Count | Should -Be 0
         @(Get-HVConsoleMatch 'Prove the path: make a test VM in the cluster and move it to this server').Count | Should -Be 1
@@ -144,6 +145,19 @@ Describe 'Phase 5: the proof of the path, from the cluster to this server' {
         @(Get-HVLineMatch '^INFO No test VM was made\. The path is not proven\.$').Count | Should -Be 1
         $other = [System.Management.Automation.ErrorRecord]::new([Exception]::new('The disk is full.'), 'x', 'NotSpecified', $null)
         Get-MoveProveRightsHint -Problem $other -Needs 'n' | Should -Be ''
+    }
+
+    It 'S-PROVE-11: the test VM gets a configuration version that its node can make and this server can take' {
+        Select-MoveProveVersion -Wanted '10.0' -Here @('9.0', '10.0', '12.0') -There @('9.0', '10.0', '11.0') | Should -Be '10.0'
+        Select-MoveProveVersion -Wanted '12.0' -Here @('9.0', '10.0', '12.0') -There @('9.0', '10.0', '11.0') | Should -Be '10.0'
+        Select-MoveProveVersion -Wanted '12.0' -Here @('10.0', '11.0', '12.0') -There @('10.0', '10.5', '11.0') | Should -Be '11.0'
+        Select-MoveProveVersion -Wanted '10.0' -Here @('10.0') -There @() | Should -Be '10.0'
+        Mock Get-MoveProveNodeVersions { @('9.0', '10.0') }
+        Mock Get-HostVMVersions { @{ Versions = @('9.0', '10.0', '12.0'); How = 'test' } }
+        $global:HVInCfg.TargetVersion = '12.0'
+        Invoke-HVProve | Should -Be 0
+        @(Get-HVInCalls 'New-VM')[0].Args.Version | Should -Be '10.0'
+        @(Get-HVConsoleMatch 'configuration version 10\.0 \(the node and this server both run it\)').Count | Should -Be 1
     }
 
     It 'S-PROVE-8: a proof of an earlier version that did not end is finished its own way first' {

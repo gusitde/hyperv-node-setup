@@ -49,16 +49,38 @@ function Get-MoveProveRightsHint {
     return " The rights of your account $(Get-CurrentAccount) are not enough for this: $Needs."
 }
 
-# The parameters of New-VM for the test VM on its node: generation 2; the configuration version, the
-# memory and the disk size of the settings (the disk is new and empty, and it grows: it takes some
-# MB); its folder; its card on the switch, or not connected.
+# The configuration version of the test VM, from the versions that its node ($There) and this server
+# ($Here) run: the version of the settings when both run it, else the highest one that both run, so
+# that the node can make the VM and this server can take it. The version of the settings when
+# either list is empty (New-VM then says what the node thinks of it).
+function Select-MoveProveVersion {
+    param([string]$Wanted, [string[]]$Here, [string[]]$There)
+    $both = @($There | Where-Object { $_ -and @($Here) -contains $_ })
+    if ($both.Count -eq 0 -or $both -contains $Wanted) { return $Wanted }
+    return (Get-HighestVersion -Versions $both)
+}
+
+# The versions that the node of the test VM runs, as Hyper-V on it says; none when it cannot be read.
+function Get-MoveProveNodeVersions {
+    param([string]$Fqdn)
+    try { return @(Get-VMHostSupportedVersion -ComputerName $Fqdn -ErrorAction Stop | ForEach-Object { "$($_.Version)" }) }
+    catch { return @() }
+}
+
+# The parameters of New-VM for the test VM on its node: generation 2; a configuration version that
+# both sides run (Select-MoveProveVersion); the memory and the disk size of the settings (the disk is
+# new and empty, and it grows: it takes some MB); its folder; its card on the switch, or not connected.
 function Get-MoveProveVmParams {
     param($Ctx)
     $cfg = $Ctx.Run.Cfg
+    if (-not $Ctx.ContainsKey('Version')) {
+        $there = @(Get-MoveProveNodeVersions -Fqdn "$($Ctx.Node.Fqdn)")
+        $Ctx.Version = Select-MoveProveVersion -Wanted "$($cfg.TargetVersion)" -Here @((Get-HostVMVersions).Versions) -There $there
+    }
     $made = [ordered]@{ ComputerName = "$($Ctx.Node.Fqdn)"; Name = "$($Ctx.Name)"; Generation = 2
         MemoryStartupBytes = ([int64]$cfg.MemoryGB * 1GB); Path = "$($Ctx.Root)"
         NewVHDPath = "$($Ctx.Root)\$($Ctx.Name)\Virtual Hard Disks\$($Ctx.Name).vhdx"; NewVHDSizeBytes = ([uint64]$cfg.DiskGB * 1GB) }
-    if ("$($cfg.TargetVersion)") { $made['Version'] = "$($cfg.TargetVersion)" }
+    if ("$($Ctx.Version)") { $made['Version'] = "$($Ctx.Version)" }
     if ($Ctx.Switch) { $made['SwitchName'] = "$($Ctx.Switch)" }
     return $made
 }
@@ -105,7 +127,9 @@ function Get-MoveProveMakeText {
     $made = Get-MoveProveVmParams -Ctx $Ctx
     $card = 'its card is not connected (the node has no switch with the name of the switch of this server)'
     if ($Ctx.Switch) { $card = "its card is on the switch '$($Ctx.Switch)'" }
-    $what = "makes the VM $($Ctx.Name) on $($Ctx.Node.Name), in $($Ctx.Root)\$($Ctx.Name): generation 2, $($Ctx.Run.Cfg.MemoryGB) GB of memory, "
+    $version = ''
+    if ("$($Ctx.Version)") { $version = "configuration version $($Ctx.Version) (the node and this server both run it), " }
+    $what = "makes the VM $($Ctx.Name) on $($Ctx.Node.Name), in $($Ctx.Root)\$($Ctx.Name): generation 2, $version$($Ctx.Run.Cfg.MemoryGB) GB of memory, "
     $what += "one new empty disk that grows (it takes some MB now, $($Ctx.Run.Cfg.DiskGB) GB at most); $card."
     $command = "New-VM -ComputerName $(Get-MoveQuoted $made.ComputerName) -Name $(Get-MoveQuoted $made.Name) -Generation 2 -Path "
     $command += "$(Get-MoveQuoted $made.Path) -NewVHDPath $(Get-MoveQuoted $made.NewVHDPath); Add-ClusterVirtualMachineRole -Cluster "
