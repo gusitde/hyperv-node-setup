@@ -144,8 +144,13 @@ Describe 'A copy without a good list does not load' {
         $outside = Join-Path (Split-Path -Parent $script:Copy) 'outside.ps1'
         [System.IO.File]::WriteAllText($outside, $script:Planted)
         $list = Join-Path $script:Copy 'Parts.psd1'
-        $text = [System.IO.File]::ReadAllText($list).Replace("    Parts = @(`n", "    Parts = @(`n        '$Entry',`n")
-        [System.IO.File]::WriteAllText($list, $text)
+        # The list has the line ends of the checkout (LF, or CR LF on Windows): the entry is added with the same ones.
+        $text = [System.IO.File]::ReadAllText($list)
+        $end = "`n"
+        if ($text.Contains("`r`n")) { $end = "`r`n" }
+        $head = '    Parts = @(' + $end
+        $text.Contains($head) | Should -BeTrue -Because 'the entry must really be in the list that is loaded'
+        [System.IO.File]::WriteAllText($list, $text.Replace($head, "$head        '$Entry',$end"))
         $r = Import-SecModule -Copy $script:Copy
         $r.Ok | Should -BeFalse
         $r.Message | Should -Match 'missing: '
