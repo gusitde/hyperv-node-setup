@@ -17,7 +17,7 @@ it in a browser from the unzipped folder.
   <br><sub>The first page, from a stored run on the stand-in server. All names are made up.</sub>
 </p>
 
-**At a glance** (`V 2.4.4`): six phases chosen by number on one first page, every change a step of
+**At a glance** (`V 2.4.5`): six phases chosen by number on one first page, every change a step of
 its own with its command, a sizing report on one page that needs no internet, four pages to read
 before the first run, thirteen stored end-to-end runs, 65 numbered lab checks (L1 to L65) and more
 than 5,900 automated tests that need no server.
@@ -226,14 +226,14 @@ know the step is done. Its chapter 1 (prepare the loaner, scan the workloads, mo
 workloads) is what the wizard does today; chapters 2 and 3 (the new cluster, more nodes, the
 clean-up) are coming.
 
-1. Download `HyperV-Node-Setup-2.4.4.zip` from the
+1. Download `HyperV-Node-Setup-2.4.5.zip` from the
    [releases page](https://github.com/gusitde/hyperv-node-setup/releases). Each release holds
    `HyperV-Node-Setup-<version>.zip`, with its SHA-256 in the release notes. A version that has not
    yet run on a real server is marked as a pre-release there.
 2. Compare the SHA-256 before you unzip. If it is not the same, do not use the file.
 
    ```powershell
-   Get-FileHash .\HyperV-Node-Setup-2.4.4.zip -Algorithm SHA256
+   Get-FileHash .\HyperV-Node-Setup-2.4.5.zip -Algorithm SHA256
    ```
 
 3. If Windows shows **Unblock** in the properties of the zip, check it before you unzip. Unzip it and
@@ -262,7 +262,7 @@ notes of the phases, the scan, the reports and the records next to the script. T
 them, so the phases you have done stay done. It changes nothing on the server but the folder of the
 wizard.
 
-For the update from 2.4.3 to 2.4.4 there is a page of its own, with what the screen shows at each
+For the update from 2.4.4 to 2.4.5 there is a page of its own, with what the screen shows at each
 step, how to go back, and what to do when it stops: [UPDATE.md](UPDATE.md).
 
 **First, on the server**
@@ -311,7 +311,7 @@ of them by SHA-256, and read every other file before and after to show that it w
 last lines say so. For example, on a server where the wizard had saved 97 files:
 
 ```
-  OK    C:\Program Files\HyperV-Node-Setup holds version 2.4.4 now: 204 file(s) of the wizard, each the same as in this folder (SHA-256).
+  OK    C:\Program Files\HyperV-Node-Setup holds version 2.4.5 now: 207 file(s) of the wizard, each the same as in this folder (SHA-256).
   OK    97 other file(s) are as they were (SHA-256 before and after): HyperV-Node.answers.json, HyperV-Node.migration.html, HyperV-Node.moves.json, ..., and 84 log and support file(s).
 ```
 
@@ -506,6 +506,29 @@ with the release.
   byte, so the SHA-256 in the release notes can be made again from the repository at the tag.
 
 ## What is new
+
+**2.4.5: the window to mark VMs shows every VM, only a critical finding blocks one, and the marked VMs are added up against the server**
+
+Found at a site: the window listed only the VMs that had no finding at all, so most VMs of the cluster
+were missing from it. How a VM is moved is the same as in 2.4.4. To put this version into the folder
+you use, see "Update from an earlier release" above: type U on the first page and choose the new zip.
+
+- **Every VM is in the list.** The window, and the console list where the server has no desktop,
+  holds every VM of the cluster. A VM that cannot be marked is still there, faded, with its reason,
+  and its box takes no tick.
+- **Only a critical finding keeps a VM from being marked:** an entry that an earlier run left open,
+  a VM of Azure Local itself, a configuration version this server does not run, a pass-through disk,
+  an assigned device or a GPU partition, a shared virtual disk, a twin or a name or a fixed MAC
+  address that is here already, and a VM that does not fit on this server even alone. Everything
+  else is a warning: the VM can be marked, the list says the warning, and the check of the VM judges
+  it again before anything is changed for it.
+- **The marked VMs are added up.** Under the list one line shows what the marked VMs take of this
+  server: their disks, the memory of the ones that run, and their virtual processors. A mark that
+  would overfill the server is not taken, and the line says why, with the figures.
+- **The processors do not stop a move by copy.** Between Windows Server and Azure Local a VM is shut
+  down, copied and started again, so the processors of the two sides are no longer judged for it.
+  Until now a running VM with processor compatibility off was kept out of the list on such a pair.
+- **Run on real machines before this release:** what the final build ran is in the release notes.
 
 **2.4.4: the proof of the path starts in the cluster, the rights of your account are named, and no domain administrator is needed**
 

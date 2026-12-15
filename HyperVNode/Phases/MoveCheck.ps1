@@ -104,6 +104,8 @@ function Get-MoveCheckReasons {
     $files = Get-NodeFolderFiles -Fqdn $FolderFqdn -Path "$($Ctx.Plan.Folder)"
     $trust = @(Get-MoveCheckTrust -Ctx $Ctx -FolderFqdn $FolderFqdn -State $files.State)
     $cpu = @{ From = (Get-MoveRunCpu -Run $run -Node $FromNode); To = (Get-MoveRunCpu -Run $run -Node $ToNode) }
+    # A move by copy shuts the VM down and starts it again at the other side: the processors of the two sides do not stop it.
+    if ($Ctx.Node -and $Ctx.Node.TwoEditions) { $cpu = $null }
     $found = @(Get-MoveBlockers -Row $Ctx.Row -Target $Ctx.Target -Where $where -FolderState $files.State -FolderFiles $files.Files -Cpu $cpu -Live $run.Live `
             -FolderTrust $trust)
     $node = $FromNode

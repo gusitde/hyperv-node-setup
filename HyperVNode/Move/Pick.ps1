@@ -23,23 +23,34 @@ function ConvertTo-MoveTableRow {
         'Memory GB' = (Format-Number $Row.memNeedGB 1); Switch = $Row.switches; 'Cluster role' = $role; Note = $note }
 }
 
-# The two lists of a flow: the VMs that can move (they can be marked), and the VMs that cannot move
-# as they are, each with its reasons. $Cannot holds @{ Row; Why } each. A reason is a whole
-# sentence, often longer than the window is wide: each VM that cannot move is a line of its own, not
-# a row of a table (a table breaks a long text in the middle of its columns: seen on a real server).
+# One VM with its reasons, as a line of its own, and what can be done about them.
+function Write-MoveReasonLines {
+    param($Entry)
+    Write-Line 'INFO' "$($Entry.Row.name) on $($Entry.Row.computer): $(@($Entry.Why) -join '; ')"
+    $steps = @(Get-MoveReasonSteps -Why @($Entry.Why))
+    if ($steps.Count -gt 0) { Write-Line 'INFO' "$($Entry.Row.name): what you can do: $($steps -join '; ')." }
+}
+
+# The lists of a flow: the VMs that can be marked, the ones among them that have a warning ($Warn),
+# and the VMs that cannot move as they are because of a critical finding ($Cannot), each with its
+# reasons. $Warn and $Cannot hold @{ Row; Why } each. A reason is a whole sentence, often longer
+# than the window is wide: each such VM is a line of its own, not a row of a table (a table breaks
+# a long text in the middle of its columns: seen on a real server).
 function Write-MoveLists {
-    param([object[]]$Can, [object[]]$Cannot)
+    param([object[]]$Can, [object[]]$Cannot, [object[]]$Warn = @())
     Write-Section 'VMS THAT CAN MOVE'
     if (@($Can).Count -eq 0) { Write-Line 'INFO' 'None.' }
     Write-Table (@($Can | Where-Object { $_ }) | ForEach-Object { ConvertTo-MoveTableRow -Row $_ })
+    $warned = @($Warn | Where-Object { $_ })
+    if ($warned.Count -gt 0) {
+        Write-Section 'CAN BE MARKED, WITH A WARNING'
+        Write-Line 'INFO' 'A warning keeps no VM out of the list: each marked VM is checked again on its own before anything is changed for it.'
+        foreach ($w in $warned) { Write-MoveReasonLines -Entry $w }
+    }
     $stopped = @($Cannot | Where-Object { $_ })
     if ($stopped.Count -eq 0) { return }
     Write-Section 'CANNOT MOVE AS THEY ARE'
-    foreach ($s in $stopped) {
-        Write-Line 'INFO' "$($s.Row.name) on $($s.Row.computer): $(@($s.Why) -join '; ')"
-        $steps = @(Get-MoveReasonSteps -Why @($s.Why))
-        if ($steps.Count -gt 0) { Write-Line 'INFO' "$($s.Row.name): what you can do: $($steps -join '; ')." }
-    }
+    foreach ($s in $stopped) { Write-MoveReasonLines -Entry $s }
 }
 
 # Writes one page of the list to mark: its lines with their keys, and, when the list has more pages
@@ -51,6 +62,7 @@ function Write-MarkPage {
     $keys = @(1..($last - $first + 1) | ForEach-Object { Get-PortKey $_ })
     $marked = @($State.Marked | Where-Object { $_ -ge $first -and $_ -le $last } | ForEach-Object { $_ - $first })
     Write-MarkList -Lines @($State.Lines[$first..$last]) -Keys $keys -Marked $marked -Max $State.Max
+    if ($State.Guard) { Write-Host ('  ' + (Get-MoveMarkStatus -Guard $State.Guard -Marked @($State.Marked))) }
     $pages = [int][math]::Ceiling($State.Lines.Count / [double]$State.Size)
     if ($pages -le 1) { return }
     Write-Host ("  Page $($State.Page + 1) of ${pages}: lines $($first + 1) to $($last + 1) of $($State.Lines.Count). " +
@@ -58,7 +70,9 @@ function Write-MarkPage {
 }
 
 # What one key does on a page: > and < turn the page, the key of a line marks or unmarks it. The
-# marks are numbers of lines in the whole list, so they stay when the page turns.
+# marks are numbers of lines in the whole list, so they stay when the page turns. With the rules of
+# a list of VMs ($State.Guard), a line that cannot be marked, or that would overfill this server,
+# is not marked: a WARN line says why.
 function Set-MarkPageKey {
     param($State, [string]$Char)
     $pages = [int][math]::Ceiling($State.Lines.Count / [double]$State.Size)
@@ -70,18 +84,21 @@ function Set-MarkPageKey {
     $at = [array]::IndexOf([string[]]$keys, $Char.ToLowerInvariant())
     if ($at -lt 0) { return }
     $line = $first + $at
-    if ($State.Marked -contains $line) { $State.Marked.Remove($line) }
-    elseif ($State.Marked.Count -ge $State.Max) { Write-Line 'WARN' "At most $($State.Max) can be marked: unmark one first." }
-    else { $null = $State.Marked.Add($line) }
+    if ($State.Marked -contains $line) { $State.Marked.Remove($line); return }
+    $no = ''
+    if ($State.Guard) { $no = "$((Get-MoveMarkAnswer -Guard $State.Guard -Index $line -Marked @($State.Marked)).Text)" }
+    if (-not $no -and $State.Marked.Count -ge $State.Max) { $no = "At most $($State.Max) can be marked: unmark one first." }
+    if ($no) { Write-Line 'WARN' $no; return }
+    $null = $State.Marked.Add($line)
 }
 
 # The console list in pages of 30 lines. Each line of a page has a key (1-9, then a-u): the key
 # marks or unmarks it, > and < turn the page, Enter takes the marked lines of all pages, Esc cancels.
 # Returns @{ Indexes; Cancelled; Shown }: Shown is $false when this console cannot read keys.
 function Show-MarkPages {
-    param([string[]]$Lines, [int]$Max)
+    param([string[]]$Lines, [int]$Max, $Guard = $null)
     if (@($Lines).Count -eq 0 -or -not (Test-CanReadKey)) { return @{ Indexes = @(); Cancelled = $false; Shown = $false } }
-    $state = @{ Page = 0; Size = $script:MarkPageSize; Lines = @($Lines); Max = $Max; Marked = (New-Object System.Collections.ArrayList) }
+    $state = @{ Page = 0; Size = $script:MarkPageSize; Lines = @($Lines); Max = $Max; Marked = (New-Object System.Collections.ArrayList); Guard = $Guard }
     while ($true) {
         Write-MarkPage -State $state
         $k = Read-Key
@@ -94,20 +111,23 @@ function Show-MarkPages {
     }
 }
 
-# Has the VMs to move marked. Returns @{ Code; Rows }: Code 0 with the marked rows in the order of
-# the list, 1 when there is nothing to mark or nothing to mark with (no window and no console that
-# reads keys; the FAIL line says which), 2 when the marking was cancelled.
+# Has the VMs to move marked. The list holds every VM: $Rows can be marked (the ones in $Warn carry
+# their warning), the VMs of $Blocked (a critical finding each) are listed after them and cannot be
+# marked. With $Budget (this server is the destination) the marked VMs are added up, and a mark
+# that would overfill this server is refused. Returns @{ Code; Rows }: Code 0 with the marked rows
+# in the order of the list, 1 when there is nothing to mark or nothing to mark with (no window and
+# no console that reads keys; the FAIL line says which), 2 when the marking was cancelled.
 function Select-MoveVMs {
-    param([object[]]$Rows, [string]$Title)
+    param([object[]]$Rows, [string]$Title, [object[]]$Blocked = @(), [object[]]$Warn = @(), $Budget = $null)
     $all = @($Rows | Where-Object { $_ })
     if ($all.Count -eq 0) { Write-Line 'FAIL' 'There is no VM to mark. Nothing was moved.'; return @{ Code = 1; Rows = @() } }
-    $lines = @($all | ForEach-Object { Format-MoveLine -Row $_ })
+    $guard = New-MoveMarkGuard -Can $all -Blocked $Blocked -Warn $Warn -Budget $Budget
     $label = 'Mark the VMs to move. They move one at a time, in the order of the list; each is checked and asked again on its own.'
-    $r = Show-MarkDialog -Title $Title -Label $label -Lines $lines -Max $all.Count
+    $r = Show-VmMarkDialog -Title $Title -Label $label -Guard $guard
     if (-not $r.Shown) {
         Write-Host ''
         Write-Host ('  ' + (ConvertTo-ShownText "$Title. $label")) -ForegroundColor White
-        $r = Show-MarkPages -Lines $lines -Max $all.Count
+        $r = Show-MarkPages -Lines $guard.Lines -Max $all.Count -Guard $guard
     }
     if (-not $r.Shown) {
         Write-Line 'FAIL' ('The VMs are marked in a list, never typed, and this session can show neither a window nor a list that reads keys. ' +
@@ -118,7 +138,7 @@ function Select-MoveVMs {
         Write-Line 'INFO' 'No VM was marked. Nothing was moved.'
         return @{ Code = 2; Rows = @() }
     }
-    return @{ Code = 0; Rows = @($r.Indexes | Sort-Object | ForEach-Object { $all[[int]$_] }) }
+    return @{ Code = 0; Rows = @($r.Indexes | Sort-Object | Where-Object { [int]$_ -lt $all.Count } | ForEach-Object { $all[[int]$_] }) }
 }
 
 # The first two sentences of the WARN line "Microsoft and live moves": what Microsoft supports.

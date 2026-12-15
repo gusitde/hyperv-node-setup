@@ -231,5 +231,6 @@ function global:Install-HVMocksMove {
     Install-HVMocksMoveStorage
     Install-HVMocksMoveNode
     Install-HVMocksMoveRights
+    Install-HVMocksMoveBudget
     if (-not $RealAccount) { Install-HVMocksMoveAccount }
 }

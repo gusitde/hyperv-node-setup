@@ -446,11 +446,13 @@ step 2.
 Do this in the time you agreed for these VMs.
 
 1. Choose **5** on the first page, then **2) Move VMs from the cluster to this server**.
-2. The wizard reads the VMs of the cluster now and shows two lists: the VMs that can move, and the
-   VMs that cannot move as they are, each with its reason.
-3. Mark the VMs to move, in a window with check boxes (or with keys, where the server has no
-   desktop). Mark only what your plan says for this sitting. They move one at a time, in the order
-   of the list.
+2. The wizard reads the VMs of the cluster now and shows them: the VMs that can move, the ones
+   among them that carry a warning, and the VMs that cannot move as they are, each with its reason.
+3. Mark the VMs to move, in a window (or with keys, where the server has no desktop). The window
+   lists every VM: a VM with a critical finding is faded and cannot be marked; a warning keeps no VM
+   out. Under the list the wizard adds up the disks, the memory and the processors of the marked
+   VMs against this server, and it does not take a mark that would overfill it. Mark only what your
+   plan says for this sitting. They move one at a time, in the order of the list.
 4. Answer "Shut running VMs down for their move?". A no leaves every running VM where it is.
    Then answer "Keep the old disk files at the source after each move?". Enter means no: the
    old disk files on the cluster are removed after each move, and the copy on the server is then
