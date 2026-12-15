@@ -1,7 +1,7 @@
 # The marking of VMs for a move (HyperVNode/Move/Critical.ps1, Move/Budget.ps1, Move/Pick.ps1, Wizard/VmDialog.ps1): the list holds
 # every VM; only a critical finding keeps a VM from being marked, and such a VM is still listed with its reason; a warning does not;
 # as VMs are marked their disks, memory and processors are added up against this server, and a mark that would overfill it is refused;
-# the processors of the two sides do not stop a move by copy. The scenarios S-MARK-1 to S-MARK-11, one case each, named after its id.
+# the processors of the two sides do not stop a move by copy. The scenarios S-MARK-1 to S-MARK-13, one case each, named after its id.
 # Given is the set-up, When the action, Then and As measured by the assertions. Fictional names only. ASCII only.
 
 BeforeAll {
@@ -147,6 +147,18 @@ Describe 'The marked VMs are added up against this server' {
         $taken.Allow | Should -BeTrue -Because 'a figure that was not read stops no mark: the check of the VM reads it again'
         Get-MoveMarkStatus -Guard $guard -Marked @(0) | Should -Be ('Marked: 1. Disks: not added up (the free space of the data volume could not be read). ' +
             'Memory: not added up (the free memory could not be read). Processors: not added up (access is denied).')
+    }
+
+    It 'S-MARK-13: a server that already runs more virtual processors than it takes still takes a VM that is off, and refuses one that runs' {
+        Mock Get-MoveHostCpu { @{ Logical = 4; Now = 20 } }
+        $can = @((New-HVMarkRow -Name 'OFF1' -Set @{ cpu = 8; state = 'Off' }), (New-HVMarkRow -Name 'RUN1'))
+        $guard = New-MoveMarkGuard -Can $can -Budget (New-MoveBudget -Target (New-HVMarkTarget))
+        (Get-MoveMarkAnswer -Guard $guard -Index 0 -Marked @()).Allow | Should -BeTrue -Because 'a VM that is off adds no processors'
+        Get-MoveMarkStatus -Guard $guard -Marked @(0) | Should -BeLike '*Virtual processors: 0 marked and 20 that run here, of at most 16.'
+        $no = Get-MoveMarkAnswer -Guard $guard -Index 1 -Marked @(0)
+        $no.Allow | Should -BeFalse -Because 'a VM that runs adds its processors to a server that is over its figure already'
+        $no.Text | Should -BeLike ('RUN1 is not marked: with it, the marked VMs that run have 2 virtual processors, 20 run here already, and ' +
+            'this server takes 16 (4 for each of its 4 logical processors).*')
     }
 }
 

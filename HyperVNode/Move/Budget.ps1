@@ -57,7 +57,8 @@ function Get-MoveBudgetCpuLimit {
 }
 
 # Why a set does not fit: one sentence for each resource that it would overfill. Nothing when it
-# fits, and nothing for a resource whose free amount is not known.
+# fits, and nothing for a resource whose free amount is not known. The processors are judged only
+# when the set adds some: a server that already runs more than it takes still takes VMs that are off.
 function Get-MoveBudgetOver {
     param($Budget, $Sum)
     $over = @()
@@ -68,7 +69,7 @@ function Get-MoveBudgetOver {
         $over += "the marked VMs that run need $(Format-Number $Sum.MemoryGB 1) GB of memory and $(Format-Number $Budget.FreeMemoryGB 1) GB are free"
     }
     $limit = Get-MoveBudgetCpuLimit -Budget $Budget
-    if ($null -ne $limit -and ([int]$Budget.CpuNow + [int]$Sum.Cpu) -gt $limit) {
+    if ($null -ne $limit -and [int]$Sum.Cpu -gt 0 -and ([int]$Budget.CpuNow + [int]$Sum.Cpu) -gt $limit) {
         $over += ("the marked VMs that run have $($Sum.Cpu) virtual processors, $($Budget.CpuNow) run here already, and this server takes " +
             "$limit ($($Budget.Ratio) for each of its $($Budget.Logical) logical processors)")
     }
