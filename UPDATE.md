@@ -126,8 +126,10 @@ Its first page has no entry U. The new zip brings its own update script, which d
    .\Update-HyperVNode.ps1 -Folder 'C:\Program Files\HyperV-Node-Setup'
    ```
 
-4. Answer **y** to its one question. Its last lines are the OK lines of step 7, and it ends with
-   exit code 0. A no ends it with exit code 2 and changes nothing.
+4. Answer **y** to its one question. Its last lines are the first three OK lines of step 7 (the
+   copy, "holds version 2.4.4 now: 204 file(s)", "other file(s) are as they were"), and it ends with
+   exit code 0. The lines about the window and about exit code 11 come only from entry U. A no ends
+   the script with exit code 2 and changes nothing.
 5. Start the wizard from the folder you use, as before.
 
 ## The other way: a new folder, and the old one stays as it is
