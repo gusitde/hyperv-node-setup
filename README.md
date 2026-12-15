@@ -17,7 +17,7 @@ it in a browser from the unzipped folder.
   <br><sub>The first page, from a stored run on the stand-in server. All names are made up.</sub>
 </p>
 
-**At a glance** (`V 2.4.3`): six phases chosen by number on one first page, every change a step of
+**At a glance** (`V 2.4.4`): six phases chosen by number on one first page, every change a step of
 its own with its command, a sizing report on one page that needs no internet, four pages to read
 before the first run, thirteen stored end-to-end runs, 65 numbered lab checks (L1 to L65) and more
 than 5,900 automated tests that need no server.
@@ -226,14 +226,14 @@ know the step is done. Its chapter 1 (prepare the loaner, scan the workloads, mo
 workloads) is what the wizard does today; chapters 2 and 3 (the new cluster, more nodes, the
 clean-up) are coming.
 
-1. Download `HyperV-Node-Setup-2.4.3.zip` from the
+1. Download `HyperV-Node-Setup-2.4.4.zip` from the
    [releases page](https://github.com/gusitde/hyperv-node-setup/releases). Each release holds
    `HyperV-Node-Setup-<version>.zip`, with its SHA-256 in the release notes. A version that has not
    yet run on a real server is marked as a pre-release there.
 2. Compare the SHA-256 before you unzip. If it is not the same, do not use the file.
 
    ```powershell
-   Get-FileHash .\HyperV-Node-Setup-2.4.3.zip -Algorithm SHA256
+   Get-FileHash .\HyperV-Node-Setup-2.4.4.zip -Algorithm SHA256
    ```
 
 3. If Windows shows **Unblock** in the properties of the zip, check it before you unzip. Unzip it and
@@ -503,6 +503,41 @@ with the release.
   byte, so the SHA-256 in the release notes can be made again from the repository at the tag.
 
 ## What is new
+
+**2.4.4: the proof of the path starts in the cluster, the rights of your account are named, and no domain administrator is needed**
+
+Phase 5 changes in three ways. How a VM is moved is the same as in 2.4.3. To put this version into
+the folder you use, see "Update from an earlier release" above: type U on the first page and choose
+the new zip.
+
+- **"Prove the path" starts in the cluster.** The wizard makes a small test VM on a node of the
+  cluster, on a workload volume that you choose, gives it a cluster role and moves it to this server
+  with the steps of any VM. That proves what a move needs: the cluster lets a VM go, and this server
+  takes it. The test VM of phase 1 is no longer used for the proof.
+- **The rights of your account, said and then read.** The wizard says what a move needs, place by
+  place: two rights in the domain, four on the cluster, one on this server. Then it reads the
+  signed-in account against each of them: at "Prove the path" and at the start of each of the two
+  flows that move VMs. A right that it does not find is named with its place, with what was found
+  and with how it is given, and the log of the run holds the groups of the account. No right needs
+  a domain administrator.
+- **A check ends no move by itself.** A right that the scan did not find is a warning and one
+  question: a no changes nothing, a yes goes on. The scan reads every node, so one node that does
+  not answer no longer stops the moves from the others. The row "Full control of the cluster" says
+  to join the Administrators group of the nodes when the cluster's access list gives full control
+  to that group.
+- **The proof names the account that made it.** The row "The file path between the two sides" is a
+  PASS only for that account; for another account it says who made the proof.
+- **The guide counts the entries of the first page as the page does**, and a test compares the two.
+- **Run on real machines before this release:** the proof of the path ran from a two-node Azure
+  Local cluster to a server with Windows Server 2025, as a domain administrator and as an account
+  that is no domain administrator. That account was a plain domain user in the Administrators group
+  of the server and of each node: every right was a PASS, the test VM was made in the cluster and
+  moved to the server, 5 steps done and 0 failed. It needed no right in the domain and no entry of
+  its own in the cluster's access list. With the account in the Administrators group of one node
+  only, the wizard named the other node for every right that it did not find, and made nothing.
+  With no right on the cluster at all, phase 5 stopped at its gate with the list of the seven
+  rights. Those runs used earlier builds of this release; what the final build ran is in the
+  release notes.
 
 **2.4.3: VMs can be moved without the proof of the path, and a newer version goes into the folder you use**
 
