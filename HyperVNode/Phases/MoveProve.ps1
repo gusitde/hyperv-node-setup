@@ -274,7 +274,8 @@ function Invoke-MoveProve {
             'node was asked: that trip cannot be finished. A new proof is made.')
     }
     if ($Run.Account.Why) { Write-MoveAccountFail -Run $Run; return 1 }
-    if (-not (Test-RightsScope -Rows @(Get-RightsMoveRows -Link $Run.Link) -For 'the proof of the path')) { return 1 }
+    $go = Confirm-RightsScope -Rows @(Get-RightsMoveRows -Link $Run.Link) -For 'the proof of the path'
+    if ($go -ne 0) { return $go }
     $spot = Select-MoveProvePlace -Run $Run
     if ($spot.Code -ne 0) { return $spot.Code }
     $ctx = @{ Exit = $null; Run = $Run; Node = $spot.Node; Root = $spot.Root; Name = $spot.Name; Switch = $spot.Switch; Id = '' }

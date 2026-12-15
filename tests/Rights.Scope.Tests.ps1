@@ -1,6 +1,6 @@
 # The rights of a task, scoped and then scanned (HyperVNode/Rights/Scope.ps1): first what the task needs, place by place, then
-# the signed-in account read against it. The scenarios S-RIGHTS-1 to S-RIGHTS-4, one case each, named after its id. Given is the
-# set-up, When the action, Then and As measured by the assertions. Fictional names only. ASCII only.
+# the signed-in account read against it. The scenarios S-RIGHTS-1 to S-RIGHTS-6, S-RIGHTS-14 and S-RIGHTS-17, one case each, named
+# after its id. Given is the set-up, When the action, Then and As measured by the assertions. Fictional names only. ASCII only.
 
 BeforeAll {
     . (Join-Path $PSScriptRoot 'Helpers/Load.ps1')
@@ -53,20 +53,45 @@ Describe 'The rights of a task: the scope, then the scan of the signed-in accoun
         @($global:HVLines | Where-Object { $_.StartsWith('FAIL ') -or $_.StartsWith('WARN ') }).Count | Should -Be 0
     }
 
-    It 'S-RIGHTS-3: a right is missing: it is named with its place, what was found, what is needed and how it is given' {
+    It 'S-RIGHTS-3: a right is not found: it is named with its place, what was found, what is needed and how it is given, as a warning' {
         $do = "Have the cluster's administrator put the account into the Administrators group of each node."
         $rows = New-HVScopeRows -Change @{
             NodeAdmin = @('FAIL', "the administrators' share of AZL-N2 does not open", $do)
             HyperV    = @('NOT KNOWN', 'AZL-N2 is Down', 'Validate again when it is up.') }
         Test-RightsScope -Rows $rows -For $script:For | Should -BeFalse
-        $missing = "FAIL MISSING. On the cluster: Administrator of every node. The administrators' share of AZL-N2 does not open. " +
+        $missing = "WARN MISSING. On the cluster: Administrator of every node. The administrators' share of AZL-N2 does not open. " +
             "Needed: the account is a member of the local group Administrators of every node. $do"
         @($global:HVLines | Where-Object { $_ -eq $missing }).Count | Should -Be 1
         $untested = 'WARN NOT TESTED. On the cluster: May read Hyper-V on every node. AZL-N2 is Down. Validate again when it is up.'
         @($global:HVLines | Where-Object { $_ -eq $untested }).Count | Should -Be 1
-        $end = '^FAIL The rights of your account .+ are not enough for the proof of the path: 1 of 7 are missing\. Nothing was changed\. ' +
+        $end = '^WARN The scan did not find 1 of the 7 rights that the proof of the path needs for your account .+\. Nothing was changed\. ' +
             'A domain administrator is not needed: the rights named above are\.$'
         @(Get-HVLineMatch $end).Count | Should -Be 1
+        @($global:HVLines | Where-Object { $_.StartsWith('FAIL ') }).Count | Should -Be 0 -Because 'the scan is one reading: it ends no task by itself'
+    }
+
+    It 'S-RIGHTS-14: a session that cannot ask: a right that the scan did not find is a FAIL there, nothing is asked, and the code is 1' {
+        $rows = New-HVScopeRows -Change @{ Cluster = @('FAIL', "the cluster's access list gives it: read", 'Grant it.') }
+        Set-HVCanAsk $false
+        Confirm-RightsScope -Rows $rows -For $script:For | Should -Be 1
+        $said = 'FAIL This session cannot ask, so the proof of the path does not start without the rights that the scan did not find: ' +
+            'run the wizard at the console.'
+        @($global:HVLines | Where-Object { $_ -eq $said }).Count | Should -Be 1
+        @(Get-HVConsoleMatch 'although the scan did not find').Count | Should -Be 0
+        Set-HVCanAsk $true
+        Confirm-RightsScope -Rows (New-HVScopeRows) -For $script:For | Should -Be 0 -Because 'with every right there, nothing is asked'
+        @(Get-HVConsoleMatch 'although the scan did not find').Count | Should -Be 0
+    }
+
+    It 'S-RIGHTS-17: what was found ends with a full stop already (an error text of Windows): the line gets no second one' {
+        $rows = New-HVScopeRows -Change @{ HyperV = @('FAIL', 'AZL-N2: Access is denied.', 'The account must be an administrator of the node.') }
+        $null = Test-RightsScope -Rows $rows -For $script:For
+        $line = @(Get-HVLineMatch '^WARN MISSING\. On the cluster: May read Hyper-V on every node\. ')
+        $line.Count | Should -Be 1
+        $line[0] | Should -Match 'AZL-N2: Access is denied\. Needed: '
+        $line[0] | Should -Not -Match '\.\.'
+        ConvertTo-SentenceText 'it is off' | Should -Be 'It is off.'
+        ConvertTo-SentenceText '' | Should -Be ''
     }
 
     It 'S-RIGHTS-5: a cluster that refuses the account: the rights on the cluster are a FAIL with the refusal, and no other name is asked for' {

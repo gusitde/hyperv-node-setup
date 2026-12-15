@@ -1,4 +1,4 @@
-# "Check the rights" (S-RIGHTS-01 to S-RIGHTS-06): one row per right for every phase, with one of three results.
+# "Check the rights" (S-RIGHTS-01 to S-RIGHTS-06, S-RIGHTS-15, S-RIGHTS-16): one row per right for every phase, with one of three results.
 # PASS only when the right was tested and is there; a right that could not be tested is NOT KNOWN and never counts
 # as there. It only reads. The entry of the first page is the letter R. Fictional names only. ASCII only.
 
@@ -26,6 +26,9 @@ BeforeAll {
     $script:Keys = @('Write', 'Grant', 'Versions', 'Os', 'Admin', 'Domain', 'Acted', 'Session', 'NodeAdmin', 'HyperV', 'Cluster', 'Path')
     $script:Other = 'Have a domain administrator at the console for phase 2: step 2.2a asks for the account there. ' +
         'Or let a domain administrator run the commands that phase 2 saves.'
+    $script:NodeGroup = "Have the cluster's administrator put the account into the Administrators group of each node."
+    $script:ByGroup = "the cluster's access list gives full control to the Administrators group of its nodes, " +
+        'and the account is not shown to be in that group on every node'
 }
 AfterAll { $global:HVRights = $null; Restore-HVEnvironment }
 
@@ -47,7 +50,7 @@ Describe 'Check the rights: the rows' {
     It 'S-RIGHTS-01: with everything there and proved, every row is a PASS and the exit code is 0' {
         $global:HVRights.Tools = $true
         $global:HVRights.Access = @(New-AccessRow -Sid 'S-1-5-32-544')
-        $global:HVRights.Proof = @{ at = '2026-12-09 10:55' }
+        $global:HVRights.Proof = @{ at = '2026-12-09 10:55'; by = 'CORP\hvadmin' }
         Invoke-CheckRights -Cfg (Get-Cfg) | Should -Be 0
         (Get-HVLineMatch '^OK Every row was tested and is a PASS: 12 of 12\.$').Count | Should -Be 1
         (Get-HVLineMatch '^(FAIL|WARN) ').Count | Should -Be 0
@@ -124,7 +127,7 @@ Describe 'Check the rights: the rows' {
         $global:HVRights.Block = $Block
         (Get-Row @(Get-RightsRows -Cfg (Get-Cfg)) 'Acted').Result | Should -Be $Result
     }
-    It 'S-RIGHTS-03: the administrators'' share of a node does not open: FAIL for that node, and the built-in Administrators do not count for the cluster' {
+    It 'S-RIGHTS-03: the administrators'' share of a node does not open: FAIL for that node; the cluster row follows it and names the node group' {
         $global:HVRights.Closed = @('AZL-N2')
         $global:HVRights.Tools = $true
         $global:HVRights.Access = @(New-AccessRow -Sid 'S-1-5-32-544')
@@ -132,7 +135,8 @@ Describe 'Check the rights: the rows' {
         (Get-Row $rows 'NodeAdmin').Result | Should -Be 'FAIL'
         (Get-Row $rows 'NodeAdmin').Found | Should -Be "the administrators' share of AZL-N2 does not open"
         (Get-Row $rows 'Cluster').Result | Should -Be 'FAIL'
-        (Get-Row $rows 'Cluster').Found | Should -Be "the cluster's access list gives it: none"
+        (Get-Row $rows 'Cluster').Found | Should -Be $script:ByGroup
+        (Get-Row $rows 'Cluster').Do | Should -Be $script:NodeGroup
     }
     It 'S-RIGHTS-03: the cluster''s access list: <Label>' -ForEach @(
         @{ Label = 'full control by a group of the account'; Rows = @(, @('S-1-5-21-11-22-33-1104', 'Full', 'Allow')); Result = 'PASS' }
@@ -148,6 +152,34 @@ Describe 'Check the rights: the rows' {
         $global:HVRights.Tools = $true
         $global:HVRights.Access = $null
         (Get-Row @(Get-RightsRows -Cfg (Get-Cfg)) 'Cluster').Result | Should -Be 'NOT KNOWN'
+    }
+    It 'S-RIGHTS-15: a node does not answer: the cluster row follows the row of the nodes'' administrators, and names the node group' {
+        Set-HVNodeUnasked -W $global:HVWorld -Node 'AZL-N2' -Kind Refused
+        $global:HVRights.Tools = $true
+        $global:HVRights.Access = @(New-AccessRow -Sid 'S-1-5-32-544')
+        $rows = @(Get-RightsRows -Cfg (Get-Cfg))
+        (Get-Row $rows 'NodeAdmin').Result | Should -Be 'NOT KNOWN'
+        $row = Get-Row $rows 'Cluster'
+        $row.Result | Should -Be 'NOT KNOWN'
+        $row.Found | Should -Be $script:ByGroup
+        $row.Do | Should -Be $script:NodeGroup
+        $global:HVRights.Access = @((New-AccessRow -Sid 'S-1-5-32-544'), (New-AccessRow -Sid 'S-1-5-21-11-22-33-1104'))
+        (Get-Row @(Get-RightsRows -Cfg (Get-Cfg)) 'Cluster').Result | Should -Be 'PASS' -Because 'a name of the account itself needs no node group'
+    }
+    It 'S-RIGHTS-16: a node was not read and the others run another edition: the two rights of phase 2 are NOT KNOWN, never a FAIL' {
+        Set-HVTwoEditions -W $global:HVWorld
+        Set-HVNodeUnasked -W $global:HVWorld -Node 'AZL-N2' -Kind Port
+        $global:HVWorld.NoWrite = @{ '' = '*' }
+        $rows = @(Get-RightsRows -Cfg (Get-Cfg))
+        $why = 'VMs move by copy between this server and the nodes that were read (two editions of Windows), so it is not needed for them; ' +
+            'not read: AZL-N2'
+        foreach ($key in 'Write', 'Grant') {
+            (Get-Row $rows $key).Result | Should -Be 'NOT KNOWN'
+            (Get-Row $rows $key).Found | Should -Be $why
+            (Get-Row $rows $key).Do | Should -Be 'Validate again when every node answers.'
+        }
+        $null = Write-RightsRows -Rows $rows
+        @(Get-HVLineMatch '^WARN Does the signed-in account have the rights in the domain that phase 2 needs\? NOT KNOWN\.$').Count | Should -Be 1
     }
     It 'S-RIGHTS-04: every row that is not a PASS says what to do, and has its line under the table' {
         $global:HVWorld.NoWrite = @{ '' = '*' }

@@ -45,6 +45,21 @@ function Get-MoveFlowGate {
     return 0
 }
 
+# The start of a flow that moves VMs, before anything else is asked. $In: flow I, where a node acts
+# for the signed-in account: an account that Active Directory never lets a server act for ends it.
+# Then the rights of the move are read for the signed-in account, whoever made the proof of the path:
+# one OK line when all are there; a right that the scan did not find is named with its place and how
+# it is given, and one question follows (Confirm-RightsScope): a check ends no move on its own
+# reading. Then the gate of the proof (Get-MoveFlowGate). Returns 0 to go on, else the exit code.
+function Get-MoveFlowStart {
+    param($Run, [bool]$In = $false)
+    if ($In -and $Run.Account.Why) { Write-MoveAccountFail -Run $Run; return 1 }
+    $rows = @(Get-RightsMoveRows -Link $Run.Link -NoActing:(-not $In))
+    $go = Confirm-RightsScope -Rows $rows -For 'a move of VMs' -Brief
+    if ($go -ne 0) { return $go }
+    return (Get-MoveFlowGate -Run $Run -Care $In)
+}
+
 # The FAIL line for a flow that needs a node to act for the signed-in account, when Active Directory
 # never lets it.
 function Write-MoveAccountFail {

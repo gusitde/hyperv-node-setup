@@ -2,6 +2,12 @@
 # cluster. Read only. The link is what phase 2 reads (Get-ClusterLink): a node that is not up, or
 # that could not be asked, gives NOT KNOWN for what depends on it, never a PASS.
 
+# How the rights on the nodes are given, and what the row of the cluster says when the cluster's
+# access list gives full control to the Administrators group of the nodes and to no other name of the account.
+$script:RightsNodeGroupDo = "Have the cluster's administrator put the account into the Administrators group of each node."
+$script:RightsClusterByGroup = "the cluster's access list gives full control to the Administrators group of its nodes, " +
+    'and the account is not shown to be in that group on every node'
+
 # True when the administrators' share of a computer opens for the signed-in account: only an
 # administrator of that computer opens it. A function of its own so that the tests can stand in.
 function Test-NodeAdminShare {
@@ -39,8 +45,8 @@ function Get-RightsNodeAdminRow {
         try { $open = Test-NodeAdminShare -Fqdn "$($node.Fqdn)" } catch { $open = $false }
         if (-not $open) { $no += "the administrators' share of $($node.Name) does not open" }
     }
-    $do = "Have the cluster's administrator put the account into the Administrators group of each node."
-    return (Get-RightsNodeRow -Key 'NodeAdmin' -No $no -Unread $unread -Good 'the administrators'' share of every node opens' -Do $do)
+    $good = 'the administrators'' share of every node opens'
+    return (Get-RightsNodeRow -Key 'NodeAdmin' -No $no -Unread $unread -Good $good -Do $script:RightsNodeGroupDo)
 }
 
 # Hyper-V on every node can be read by the signed-in account ($Running: Hyper-V runs on this server;
@@ -98,8 +104,12 @@ function Get-RightsClusterLevel {
 
 # Full control of the cluster: phase 5 takes a VM out of its cluster role and puts it back. Read from
 # the cluster's own access list, which needs the cluster commands on this server (phase 5 installs them).
+# $NodeAdmin is the result of the row of the nodes' administrators. A list that gives full control to
+# the Administrators group of the nodes gives it to the account on each node where it is in that
+# group: when that row is not a PASS, this row follows it and says how the group is joined, not how
+# the list is changed.
 function Get-RightsClusterRow {
-    param($Link, [bool]$NodeAdmin)
+    param($Link, [string]$NodeAdmin)
     $do = "Have the cluster's administrator give the account full control of the cluster (Grant-ClusterAccess -Full)."
     if (-not (Test-ClusterTools)) {
         $later = 'the cluster commands are not on this server yet'
@@ -109,19 +119,33 @@ function Get-RightsClusterRow {
     if (-not $node) { return (New-RightsRow -Key 'Cluster' -Result 'NOT KNOWN' -Found 'no node could be asked' -Do $do) }
     try { $rows = @(Get-ClusterAccessRows -Address "$($node.Fqdn)") }
     catch { return (New-RightsRow -Key 'Cluster' -Result 'NOT KNOWN' -Found "the cluster's access list could not be read" -Do $do) }
-    $level = Get-RightsClusterLevel -Rows $rows -Sids @(Get-RightsAccountSids -NodeAdmin $NodeAdmin)
+    $level = Get-RightsClusterLevel -Rows $rows -Sids @(Get-RightsAccountSids -NodeAdmin ($NodeAdmin -eq 'PASS'))
     if ($level -eq 'full') { return (New-RightsRow -Key 'Cluster' -Result 'PASS' -Found "the cluster's access list gives it full control") }
+    if ($NodeAdmin -ne 'PASS' -and (Get-RightsClusterLevel -Rows $rows -Sids @(Get-RightsAccountSids -NodeAdmin $true)) -eq 'full') {
+        $as = 'NOT KNOWN'
+        if ($NodeAdmin -eq 'FAIL') { $as = 'FAIL' }
+        return (New-RightsRow -Key 'Cluster' -Result $as -Found $script:RightsClusterByGroup -Do $script:RightsNodeGroupDo)
+    }
     return (New-RightsRow -Key 'Cluster' -Result 'FAIL' -Found "the cluster's access list gives it: $level" -Do $do)
 }
 
 # The file path between the two sides, in the operator's name: only a real move proves it ("Prove
-# the path" of phase 5, after phase 2). PASS when this server's record of the moves holds that proof.
+# the path" of phase 5, after phase 2). PASS when this server's record of the moves holds that proof
+# and the signed-in account made it. A proof that another account made, or one of an earlier version
+# that names no account, proves nothing for this account: NOT KNOWN, with who made it.
 function Get-RightsPathRow {
     $do = 'After phase 2, choose phase 5 and "Prove the path": the wizard makes a test VM in the cluster and moves it to this server.'
     $record = $null
     try { $record = Read-MoveRecord } catch { $record = $null }
-    if ($record -and $record.State -eq 'ok' -and $record.Proof) {
-        return (New-RightsRow -Key 'Path' -Result 'PASS' -Found "proved by the move of a test VM on $($record.Proof.at)")
+    if (-not ($record -and $record.State -eq 'ok' -and $record.Proof)) {
+        return (New-RightsRow -Key 'Path' -Result 'NOT KNOWN' -Found 'only the move of a test VM proves it, and none is on record' -Do $do)
     }
-    return (New-RightsRow -Key 'Path' -Result 'NOT KNOWN' -Found 'only the move of a test VM proves it, and none is on record' -Do $do)
+    $found = "proved by the move of a test VM on $($record.Proof.at)"
+    $by = "$($record.Proof.by)"
+    if ($by -and [string]::Equals($by, (Get-CurrentAccount), [System.StringComparison]::OrdinalIgnoreCase)) {
+        return (New-RightsRow -Key 'Path' -Result 'PASS' -Found "$found, by this account")
+    }
+    $who = 'the record does not say by which account'
+    if ($by) { $who = "by $by, not by this account" }
+    return (New-RightsRow -Key 'Path' -Result 'NOT KNOWN' -Found "$found, $who" -Do $do)
 }

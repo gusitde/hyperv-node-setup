@@ -28,6 +28,14 @@ function Get-RecordComputer {
     return ''
 }
 
+# An account of the record as Windows names it (DOMAIN\name), or '' when the text is none.
+function Get-RecordAccount {
+    param($Value)
+    $name = Get-RecordText -Value $Value -Max 120
+    if ($name -match '\A[^\\?]{1,60}\\[^\\?]{1,60}\z') { return $name }
+    return ''
+}
+
 # A folder path of the record, or '' when Test-MoveFolderPath does not take it.
 function Get-RecordFolder {
     param($Value)
@@ -143,6 +151,7 @@ function ConvertTo-MoveEntry {
 #   clustered what Hyper-V answered for the test VM while the cluster cared for it (step T.4)
 #   method    how this pair of servers moves VMs, as the proof found it: live or copy
 #   vmId      the id of the test VM that made the trip ('' in a record written before it was kept)
+#   by        the account that made the proof ('' in a record written before it was kept)
 function ConvertTo-MoveProof {
     param($Proof)
     if ($null -eq $Proof) { return $null }
@@ -153,7 +162,7 @@ function ConvertTo-MoveProof {
     if (@('proven', 'skipped', 'failed') -cnotcontains $care) { $care = 'skipped' }
     return [ordered]@{ cluster = $cluster; node = $node; at = (Get-RecordStamp $Proof.at); care = $care
         careWhy = (Get-RecordText -Value $Proof.careWhy -Max 300); clustered = (ConvertTo-MoveClustered -Value $Proof.clustered)
-        method = (ConvertTo-MoveMethod -Value $Proof.method); vmId = (ConvertTo-MoveId -Id "$($Proof.vmId)") }
+        method = (ConvertTo-MoveMethod -Value $Proof.method); vmId = (ConvertTo-MoveId -Id "$($Proof.vmId)"); by = (Get-RecordAccount $Proof.by) }
 }
 
 # Reads the record. Returns @{ Proof; Moves; Repair; State; Path; Why; Computer }. State:
