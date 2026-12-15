@@ -190,11 +190,13 @@ function Get-LinkLeftOutText {
     return "$($Node.Name) could not be asked whether it is a node of $($Link.Cluster.Name) ($($Node.Unasked))"
 }
 
-# A clause as a sentence of its own: its first letter in capitals, a full stop at the end.
+# A clause as a sentence of its own: its first letter in capitals, one full stop at the end (a
+# clause that ends with one already, as an error text of Windows does, gets no second one).
 function ConvertTo-SentenceText {
     param([string]$Clause)
-    if (-not $Clause) { return '' }
-    return $Clause.Substring(0, 1).ToUpperInvariant() + $Clause.Substring(1) + '.'
+    $text = "$Clause".TrimEnd('.')
+    if (-not $text) { return '' }
+    return $text.Substring(0, 1).ToUpperInvariant() + $text.Substring(1) + '.'
 }
 
 # What to check when a computer could not be asked with Kerberos, as a clause: its full name must

@@ -106,7 +106,9 @@ function Get-RightsGrantRow {
 
 # The two rows of phase 2. When nothing is left to write, no right is needed for it. When this server
 # and every node run two editions of Windows, VMs move by copy and phase 2 is not needed at all: both
-# rows are NOT NEEDED, which claims no right that the account may lack (Move/Pair.ps1).
+# rows are NOT NEEDED, which claims no right that the account may lack (Move/Pair.ps1). When that
+# holds for every node that was read and a node was not read, it is not known for that node: both
+# rows are NOT KNOWN, and no right is called missing that the nodes that answered do not need.
 function Get-RightsDirectoryRows {
     param($Link)
     if (@($Link.Changes).Count -eq 0 -and @(Get-LinkLeftOut -Link $Link).Count -eq 0) {
@@ -116,6 +118,13 @@ function Get-RightsDirectoryRows {
     if (Test-ClusterLinkTwoEditions -Link $Link) {
         $why = "$($script:MoveEditionsNoLink), so this right is not needed"
         return @((New-RightsRow -Key 'Write' -Result 'NOT NEEDED' -Found $why), (New-RightsRow -Key 'Grant' -Result 'NOT NEEDED' -Found $why))
+    }
+    $read = @($Link.Nodes | Where-Object { $_ -and $_.Facts.Known })
+    $unread = @($Link.Nodes | Where-Object { $_ -and -not $_.Facts.Known } | ForEach-Object { "$($_.Name)" })
+    if ($read.Count -gt 0 -and $unread.Count -gt 0 -and @($read | Where-Object { -not $_.TwoEditions }).Count -eq 0) {
+        $why = 'VMs move by copy between this server and the nodes that were read (two editions of Windows), so it is not needed for them; ' +
+            "not read: $($unread -join ', ')"
+        return @(Get-RightsUnknownRows -Keys @('Write', 'Grant') -Why $why -Do 'Validate again when every node answers.')
     }
     return @((Get-RightsWriteRow -Link $Link), (Get-RightsGrantRow -Link $Link))
 }

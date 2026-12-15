@@ -52,7 +52,7 @@ function Get-RightsClusterRows {
     $rows += Get-RightsSessionRow -Link $Link
     $rows += $admin
     $rows += Get-RightsHyperVRow -Link $Link -Running $Running
-    $rows += Get-RightsClusterRow -Link $Link -NodeAdmin ($admin.Result -eq 'PASS')
+    $rows += Get-RightsClusterRow -Link $Link -NodeAdmin "$($admin.Result)"
     return $rows
 }
 

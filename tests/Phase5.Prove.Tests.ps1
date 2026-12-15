@@ -114,24 +114,26 @@ Describe 'Phase 5: the proof of the path, from the cluster to this server' {
         @($global:HVLines | Where-Object { $_.StartsWith('FAIL ') }).Count | Should -Be 1
     }
 
-    It 'S-PROVE-9: a right of the account is missing: the proof says which, makes nothing, and no domain administrator is asked for' {
+    It 'S-PROVE-9: a right is not found: the proof says which and asks once; a no makes nothing; no domain administrator is asked for' {
         Mock Get-RightsMoveRows {
             $do = 'Have the cluster''s administrator grant it full control.'
             @((New-RightsRow -Key 'Admin' -Result 'PASS' -Found 'this session runs as an administrator'),
                 (New-RightsRow -Key 'Cluster' -Result 'FAIL' -Found "the cluster's access list gives it: read" -Do $do),
                 (New-RightsRow -Key 'HyperV' -Result 'NOT KNOWN' -Found 'AZL-N2 is Down' -Do 'Validate again when it is up.'))
         }
-        Invoke-HVProve | Should -Be 1
+        Invoke-HVProve -Answers @('n') | Should -Be 2
         @(Get-HVInCalls 'New-VM').Count | Should -Be 0
-        $said = "^FAIL MISSING\. On the cluster: Full control of the cluster\. The cluster's access list gives it: read\. Needed: the account has " +
+        $said = "^WARN MISSING\. On the cluster: Full control of the cluster\. The cluster's access list gives it: read\. Needed: the account has " +
             "full control in the access list of the cluster \(Grant-ClusterAccess -User <account> -Full\)\. Have the cluster's administrator " +
             "grant it full control\.$"
         @(Get-HVLineMatch $said).Count | Should -Be 1
         $untested = '^WARN NOT TESTED\. On the cluster: May read Hyper-V on every node\. AZL-N2 is Down\. Validate again when it is up\.$'
         @(Get-HVLineMatch $untested).Count | Should -Be 1
-        $end = '^FAIL The rights of your account .+ are not enough for the proof of the path: 1 of 3 are missing\. Nothing was changed\. ' +
+        $end = '^WARN The scan did not find 1 of the 3 rights that the proof of the path needs for your account .+\. Nothing was changed\. ' +
             'A domain administrator is not needed'
         @(Get-HVLineMatch $end).Count | Should -Be 1
+        @(Get-HVConsoleMatch 'Go on with the proof of the path although the scan did not find these rights\?').Count | Should -Be 1
+        @(Get-HVLineMatch '^INFO You said no: the proof of the path does not start\. Nothing was changed\.$').Count | Should -Be 1
         (Test-HVInOrder @('THE RIGHTS THIS NEEDS', 'WHAT YOUR ACCOUNT HAS')) | Should -BeTrue
     }
 

@@ -1,7 +1,8 @@
 # The rights are read for the account that moves (HyperVNode/Rights, the start of flows I and O of phase 5, the record of the moves):
 # the proof of the path names the account that made it, the row of the path is a PASS only for that account, and a move starts with
-# the rights of the signed-in account, before anything is asked. The scenarios S-RIGHTS-7 to S-RIGHTS-12, one case each, named after
-# its id. Given is the set-up, When the action, Then and As measured by the assertions. Fictional names only. ASCII only.
+# the rights of the signed-in account, before anything else is asked; a right that the scan did not find warns and asks once. The
+# scenarios S-RIGHTS-7 to S-RIGHTS-13, one case each, named after its id. Given is the set-up, When the action, Then and As measured
+# by the assertions. Fictional names only. ASCII only.
 
 BeforeAll {
     . (Join-Path $PSScriptRoot 'Helpers/Load.ps1')
@@ -27,13 +28,15 @@ BeforeAll {
     }
     $global:HVRightsOk = '^OK Your account CORP\\hvadmin has every right that a move of VMs needs and that could be tested \({0} of {0}\)\.$'
     $global:HVRightsScope = '^INFO (In the domain|On the cluster|On this server): '
+    $global:HVRightsNot = '^WARN The scan did not find 1 of the {0} rights that a move of VMs needs for your account CORP\\hvadmin\. '
+    $global:HVRightsAsked = 'Go on with a move of VMs although the scan did not find these rights\?'
 }
 AfterAll {
     Close-DetailLog
     foreach ($name in 'New-HVMoveRights', 'Install-HVRightsLog', 'Get-HVRightsChanges') {
         Remove-Item -Path "function:global:$name" -ErrorAction SilentlyContinue
     }
-    foreach ($name in 'HVRightsLog', 'HVRightsOk', 'HVRightsScope', 'HVPathProof') {
+    foreach ($name in 'HVRightsLog', 'HVRightsOk', 'HVRightsScope', 'HVRightsNot', 'HVRightsAsked', 'HVPathProof') {
         Remove-Variable -Name $name -Scope Global -ErrorAction SilentlyContinue
     }
     Restore-HVEnvironment
@@ -116,26 +119,39 @@ Describe 'A move starts with the rights of the signed-in account' {
         @(& $real -Link @{ Nodes = @() } -NoActing | ForEach-Object { $_.Key }) | Should -Be @('Domain', 'Session', 'NodeAdmin', 'HyperV', 'Cluster', 'Admin')
     }
 
-    It 'S-RIGHTS-11: a right is missing: the move ends before anything is asked, with the right, its place and how it is given' {
+    It 'S-RIGHTS-11: a right is not found: the move names it, warns and asks once before anything else; a no ends it, and nothing is changed' {
         $do = "Have the cluster's administrator give the account full control of the cluster (Grant-ClusterAccess -Full)."
         $change = @{ Cluster = @('FAIL', "the cluster's access list gives it: none", $do) }
-        $missing = "FAIL MISSING. On the cluster: Full control of the cluster. The cluster's access list gives it: none. " +
+        $missing = "WARN MISSING. On the cluster: Full control of the cluster. The cluster's access list gives it: none. " +
             "Needed: the account has full control in the access list of the cluster (Grant-ClusterAccess -User <account> -Full). $do"
         $null = Initialize-HVIn -NoProof
         $global:HVWorld.Rights = New-HVMoveRights -Change $change
-        Invoke-HVIn | Should -Be 1
+        Invoke-HVIn -Answers @('n') | Should -Be 2
         @($global:HVLines | Where-Object { $_ -eq $missing }).Count | Should -Be 1
         @(Get-HVLineMatch $global:HVRightsScope).Count | Should -Be 7
-        $end = '^FAIL The rights of your account CORP\\hvadmin are not enough for a move of VMs: 1 of 7 are missing\. Nothing was changed\. '
-        @(Get-HVLineMatch $end).Count | Should -Be 1
+        @(Get-HVLineMatch ($global:HVRightsNot -f 7)).Count | Should -Be 1
+        @(Get-HVConsoleMatch $global:HVRightsAsked).Count | Should -Be 1
+        @(Get-HVLineMatch '^INFO You said no: a move of VMs does not start\. Nothing was changed\.$').Count | Should -Be 1
+        @(Get-HVLineMatch '^FAIL ').Count | Should -Be 0 -Because 'a check ends no move on its own reading'
         @(Get-HVConsoleMatch 'although the path is not proven|The list is read now from the cluster').Count | Should -Be 0
         Get-HVRightsChanges | Should -Be 0
         Initialize-HVOut
         $global:HVWorld.Rights = New-HVMoveRights -Out -Change $change
-        Invoke-HVOutRun | Should -Be 1
+        Invoke-HVOutRun -Answers @('n') | Should -Be 2
         @($global:HVLines | Where-Object { $_ -eq $missing }).Count | Should -Be 1
-        @(Get-HVLineMatch '^FAIL The rights of your account CORP\\hvadmin are not enough for a move of VMs: 1 of 6 are missing\.').Count | Should -Be 1
+        @(Get-HVLineMatch ($global:HVRightsNot -f 6)).Count | Should -Be 1
         Get-HVRightsChanges | Should -Be 0
+    }
+
+    It 'S-RIGHTS-13: a yes goes on: the yes is said with its time, and the move reads the list of the cluster' {
+        $change = @{ NodeAdmin = @('FAIL', "the administrators' share of AZL-N2 does not open", 'Join the group.') }
+        $null = Initialize-HVIn
+        $global:HVWorld.Rights = New-HVMoveRights -Change $change
+        $null = Invoke-HVIn -Answers @('y')
+        @(Get-HVConsoleMatch $global:HVRightsAsked).Count | Should -Be 1
+        $yes = '^INFO You said yes \(.+\): a move of VMs goes on without the rights that the scan did not find\.$'
+        @(Get-HVLineMatch $yes).Count | Should -Be 1
+        (Test-HVInOrder @('The scan did not find 1 of the 7 rights', 'You said yes', 'The list is read now from the cluster')) | Should -BeTrue
     }
 
     It 'S-RIGHTS-12: the cluster refuses the account at phase 5: the log of the run names the groups of the account' {
