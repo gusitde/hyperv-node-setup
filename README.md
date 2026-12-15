@@ -254,31 +254,87 @@ administrators group, the system and the account that runs the wizard can change
 warns, and phase 1, phase 2, phase 5 and "Prepare the test VM for a move" do not start from that
 folder.
 
-### A newer version: update the folder you use
+### Update from an earlier release
 
-The wizard saves your answers, the notes of the phases, the scan, the reports and the records next
-to the script. A newer version goes into that same folder, so the phases you have done stay done:
+You already use the wizard on a server, and a newer release is out. **Do not copy the new folder over
+the old one by hand, and do not start again in an empty folder.** The wizard saved your answers, the
+notes of the phases, the scan, the reports and the records next to the script. The update keeps
+them, so the phases you have done stay done. It changes nothing on the server but the folder of the
+wizard.
 
-- **From the wizard (2.4.3 or newer):** type **U** on the first page, choose the zip of the new
-  version in the file window, compare the SHA-256 it shows with the release page, and say yes. The
-  wizard ends; start it again.
-- **From the new zip (any version 2):** unzip it to a new folder and run its update script there, as
-  Administrator, with the folder you use:
+**First, on the server**
 
-  ```powershell
-  Set-ExecutionPolicy -Scope Process Bypass -Force
-  .\Update-HyperVNode.ps1 -Folder 'C:\Program Files\HyperV-Node-Setup'
-  ```
+1. Download `HyperV-Node-Setup-<new version>.zip` from the
+   [releases page](https://github.com/gusitde/hyperv-node-setup/releases).
+2. Compare its SHA-256 with the one in the release notes. If it is not the same, do not use the file.
 
-Both copy the folder as it is to a folder next to it first, replace only the files of the wizard,
-compare each of them by SHA-256, and read every other file before and after to show that it was not
-changed. Nothing on the server is changed but that folder.
+   ```powershell
+   Get-FileHash .\HyperV-Node-Setup-<new version>.zip -Algorithm SHA256
+   ```
 
-Or keep the old folder as it is and go on in a new one: unzip the new version to a new folder under
-`C:\Program Files`, start the wizard there, type **I** on the first page and choose the folder of
-the earlier install in the folder window. The wizard copies what was saved there (answers, notes of
-the phases, scan, reports, records, logs) into the new folder, compares each file by SHA-256, and
-ends; start it again. The folder of the earlier install is not changed.
+3. Read the version you run now: the wizard shows it in its first lines (`V` and a number). Its
+   first page shows whether it has the entry **U) Update**.
+
+**Way 1, from the wizard: you run 2.4.3 or newer (the first page has the entry U)**
+
+1. Start the wizard as you always do, and type **U** on the first page.
+2. A file window opens: choose the zip you downloaded. On a server without a desktop the path is
+   typed.
+3. The wizard shows the version that the zip holds and its SHA-256. Compare the SHA-256 with the
+   release page, then answer **y** to "Put version <new> into this folder?".
+4. The wizard ends with exit code 11: the window still runs the old version. Start it again, and it
+   runs the new one.
+
+**Way 2, from the new zip: you run any version 2 (also one older than 2.4.3)**
+
+1. Close the wizard when it is open.
+2. Unzip the new zip to a new, empty folder. Not into the folder you use.
+3. Open Windows PowerShell as Administrator in that new folder and run the update script with the
+   folder you use:
+
+   ```powershell
+   Set-ExecutionPolicy -Scope Process Bypass -Force
+   .\Update-HyperVNode.ps1 -Folder 'C:\Program Files\HyperV-Node-Setup'
+   ```
+
+4. Answer **y** to its one question. It ends with exit code 0.
+5. Start the wizard from the folder you use, as before.
+
+**What both ways do, and how you know that it worked**
+
+Both copy the folder you use, as it is, to a folder next to it
+(`<folder>.before-<new version>-<date>-<time>`), replace only the files of the wizard, compare each
+of them by SHA-256, and read every other file before and after to show that it was not changed. The
+last lines say so, for example:
+
+```
+  OK    C:\Program Files\HyperV-Node-Setup holds version 2.4.3 now: 201 file(s) of the wizard, each the same as in this folder (SHA-256).
+  OK    21 other file(s) are as they were (SHA-256 before and after): HyperV-Node.answers.json, HyperV-Node.phases.json, HyperV-Node.scan.json, HyperV-Node.report.html, and 17 log and support file(s).
+```
+
+Then start the wizard: its first lines show the new version, and the first page shows the same
+phases as done as before the update. Remove the copy next to the folder once the new version has
+run.
+
+**When it stops**
+
+- A no changes nothing (exit code 2).
+- It refuses, and changes nothing, when the folder holds no wizard, when it holds a newer version
+  than the zip, and (way 2) when the update is started from a folder that the wizard itself used:
+  start it from a folder unzipped fresh from the zip.
+- When a step of the update fails, its FAIL line gives the reason and the two commands that put the
+  folder back as it was.
+
+**Way 3: keep the old folder as it is and go on in a new one**
+
+Unzip the new version to a new folder under `C:\Program Files` (for example
+`C:\Program Files\HyperV-Node-Setup-<new version>`), start the wizard there, type **I** on the first
+page and choose the folder of the earlier install in the folder window. After your yes the wizard
+copies what was saved there (answers, notes of the phases, scan, reports, records, logs) into the
+new folder, compares each file by SHA-256, and ends with exit code 11; start it again. The folder of
+the earlier install is not changed.
+
+Every detail is in the guide, in the chapter on copying the folder to the server.
 
 ### The first page
 
