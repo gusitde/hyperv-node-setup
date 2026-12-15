@@ -236,9 +236,8 @@ function Complete-MoveIn {
 function Invoke-MoveIn {
     param($Run)
     Write-Title 'Move VMs from the cluster to this server'
-    $gate = Get-MoveFlowGate -Run $Run -Care $true
+    $gate = Get-MoveFlowStart -Run $Run -In $true
     if ($gate -ne 0) { return $gate }
-    if ($Run.Account.Why) { Write-MoveAccountFail -Run $Run; return 1 }
     $list = Get-MoveInList -Run $Run
     Write-MoveLists -Can $list.Can -Cannot $list.Cannot
     Write-Line 'INFO' 'The list is read now from the cluster: it is the list of the report as it is at this moment.'

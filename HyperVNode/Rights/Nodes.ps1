@@ -115,13 +115,22 @@ function Get-RightsClusterRow {
 }
 
 # The file path between the two sides, in the operator's name: only a real move proves it ("Prove
-# the path" of phase 5, after phase 2). PASS when this server's record of the moves holds that proof.
+# the path" of phase 5, after phase 2). PASS when this server's record of the moves holds that proof
+# and the signed-in account made it. A proof that another account made, or one of an earlier version
+# that names no account, proves nothing for this account: NOT KNOWN, with who made it.
 function Get-RightsPathRow {
     $do = 'After phase 2, choose phase 5 and "Prove the path": the wizard makes a test VM in the cluster and moves it to this server.'
     $record = $null
     try { $record = Read-MoveRecord } catch { $record = $null }
-    if ($record -and $record.State -eq 'ok' -and $record.Proof) {
-        return (New-RightsRow -Key 'Path' -Result 'PASS' -Found "proved by the move of a test VM on $($record.Proof.at)")
+    if (-not ($record -and $record.State -eq 'ok' -and $record.Proof)) {
+        return (New-RightsRow -Key 'Path' -Result 'NOT KNOWN' -Found 'only the move of a test VM proves it, and none is on record' -Do $do)
     }
-    return (New-RightsRow -Key 'Path' -Result 'NOT KNOWN' -Found 'only the move of a test VM proves it, and none is on record' -Do $do)
+    $found = "proved by the move of a test VM on $($record.Proof.at)"
+    $by = "$($record.Proof.by)"
+    if ($by -and [string]::Equals($by, (Get-CurrentAccount), [System.StringComparison]::OrdinalIgnoreCase)) {
+        return (New-RightsRow -Key 'Path' -Result 'PASS' -Found "$found, by this account")
+    }
+    $who = 'the record does not say by which account'
+    if ($by) { $who = "by $by, not by this account" }
+    return (New-RightsRow -Key 'Path' -Result 'NOT KNOWN' -Found "$found, $who" -Do $do)
 }

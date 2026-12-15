@@ -30,7 +30,7 @@ BeforeAll {
         }
         Mock Get-RightsRowSid { "$($Row.Sid)" }
         Mock Get-MoveTokenSids { @('S-1-5-21-11-22-33-513', 'S-1-5-21-11-22-33-1104', 'S-1-5-32-544') }
-        Mock Read-MoveRecord { @{ State = 'ok'; Proof = @{ at = '2026-12-09 10:55' }; Moves = @() } }
+        Mock Read-MoveRecord { @{ State = 'ok'; Proof = @{ at = '2026-12-09 10:55'; by = 'CORP\hvadmin' }; Moves = @() } }
     }
     function script:Get-Row { param([object[]]$Rows, [string]$Name) return @($Rows | Where-Object { "$($_.Check)$($_.Key)" -eq $Name })[0] }
 }

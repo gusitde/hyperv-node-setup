@@ -109,13 +109,15 @@ function Get-MoveRoleProof {
 # and came back from, the time, what the cluster's care came to (proven, skipped or failed, with
 # careWhy), what Hyper-V answered for the test VM while the cluster cared for it, and the id of the
 # test VM that made the trip (vmId: a test VM made again later has another id, and the proof is then
-# of an earlier one).
+# of an earlier one), and the account that made the proof (by: the rights of the move were read for
+# that account, and for no other).
 function Set-MoveProof {
     param($Record, [string]$Cluster, [string]$Node, [string]$Care = 'skipped', [string]$CareWhy = '', $Clustered = $null, [string]$Method = 'live',
         [string]$VmId = '')
     if (@('proven', 'skipped', 'failed') -cnotcontains $Care) { $Care = 'skipped' }
     $Record.Proof = [ordered]@{ cluster = $Cluster; node = $Node; at = (Get-TimeStamp); care = $Care; careWhy = $CareWhy
-        clustered = (ConvertTo-MoveClustered -Value $Clustered); method = (ConvertTo-MoveMethod -Value $Method); vmId = (ConvertTo-MoveId -Id $VmId) }
+        clustered = (ConvertTo-MoveClustered -Value $Clustered); method = (ConvertTo-MoveMethod -Value $Method); vmId = (ConvertTo-MoveId -Id $VmId)
+        by = (Get-CurrentAccount) }
 }
 
 # The way a pair of servers moves VMs, as the record keeps it: copy, or live (also for a record

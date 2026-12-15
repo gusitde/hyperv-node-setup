@@ -47,7 +47,7 @@ Describe 'Check the rights: the rows' {
     It 'S-RIGHTS-01: with everything there and proved, every row is a PASS and the exit code is 0' {
         $global:HVRights.Tools = $true
         $global:HVRights.Access = @(New-AccessRow -Sid 'S-1-5-32-544')
-        $global:HVRights.Proof = @{ at = '2026-12-09 10:55' }
+        $global:HVRights.Proof = @{ at = '2026-12-09 10:55'; by = 'CORP\hvadmin' }
         Invoke-CheckRights -Cfg (Get-Cfg) | Should -Be 0
         (Get-HVLineMatch '^OK Every row was tested and is a PASS: 12 of 12\.$').Count | Should -Be 1
         (Get-HVLineMatch '^(FAIL|WARN) ').Count | Should -Be 0

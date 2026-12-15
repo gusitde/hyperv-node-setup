@@ -156,6 +156,15 @@ function global:Install-HVMocksMoveAccount {
     }
 }
 
+# The rights of a move, as flows T, I and O read them for the signed-in account before anything is asked: all there. The world key
+# Rights holds other rows (New-RightsRow) for a test of an account that lacks one.
+function global:Install-HVMocksMoveRights {
+    Mock Get-RightsMoveRows {
+        if ($global:HVWorld.Rights) { return @($global:HVWorld.Rights) }
+        @(New-RightsRow -Key 'Admin' -Result 'PASS' -Found 'this session runs as an administrator')
+    }
+}
+
 # The account of the test: -ProtectedUsers puts the group Protected Users (SID ending in -525) into the token, -Sensitive sets the flag
 # "sensitive and cannot be delegated", -TokenFails / -FlagFails make that read throw the text.
 function global:Set-HVMoveAccount {
