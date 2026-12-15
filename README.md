@@ -262,6 +262,9 @@ notes of the phases, the scan, the reports and the records next to the script. T
 them, so the phases you have done stay done. It changes nothing on the server but the folder of the
 wizard.
 
+For the update from 2.4.3 to 2.4.4 there is a page of its own, with what the screen shows at each
+step, how to go back, and what to do when it stops: [UPDATE.md](UPDATE.md).
+
 **First, on the server**
 
 1. Download `HyperV-Node-Setup-<new version>.zip` from the
