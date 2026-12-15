@@ -305,11 +305,11 @@ wizard.
 Both copy the folder you use, as it is, to a folder next to it
 (`<folder>.before-<new version>-<date>-<time>`), replace only the files of the wizard, compare each
 of them by SHA-256, and read every other file before and after to show that it was not changed. The
-last lines say so, for example:
+last lines say so. For example, on a server where the wizard had saved 97 files:
 
 ```
-  OK    C:\Program Files\HyperV-Node-Setup holds version 2.4.3 now: 201 file(s) of the wizard, each the same as in this folder (SHA-256).
-  OK    21 other file(s) are as they were (SHA-256 before and after): HyperV-Node.answers.json, HyperV-Node.phases.json, HyperV-Node.scan.json, HyperV-Node.report.html, and 17 log and support file(s).
+  OK    C:\Program Files\HyperV-Node-Setup holds version 2.4.4 now: 204 file(s) of the wizard, each the same as in this folder (SHA-256).
+  OK    97 other file(s) are as they were (SHA-256 before and after): HyperV-Node.answers.json, HyperV-Node.migration.html, HyperV-Node.moves.json, ..., and 84 log and support file(s).
 ```
 
 Then start the wizard: its first lines show the new version, and the first page shows the same
@@ -318,12 +318,14 @@ run.
 
 **When it stops**
 
-- A no changes nothing (exit code 2).
+- A no changes nothing: the wizard goes back to its first page (way 1), the update script ends with
+  exit code 2 (way 2).
 - It refuses, and changes nothing, when the folder holds no wizard, when it holds a newer version
   than the zip, and (way 2) when the update is started from a folder that the wizard itself used:
   start it from a folder unzipped fresh from the zip.
-- When a step of the update fails, its FAIL line gives the reason and the two commands that put the
-  folder back as it was.
+- When a step of the update fails, its FAIL line gives the reason. When the folder was changed by
+  then, the next line gives the two commands that put it back as it was; when it was not, that line
+  says "The folder was not changed."
 
 **Way 3: keep the old folder as it is and go on in a new one**
 
