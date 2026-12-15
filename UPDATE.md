@@ -103,15 +103,17 @@ as it was before the update.
 ## Going back to 2.4.3
 
 The copy of step 7 is the folder as it was. To go back, close the wizard and run, as Administrator,
-with the name of your copy:
+with the name of your copy. Nothing is deleted: the folder with 2.4.4 is set aside under another
+name.
 
 ```powershell
-Remove-Item -LiteralPath 'C:\Program Files\HyperV-Node-Setup' -Recurse -Force
+Rename-Item -LiteralPath 'C:\Program Files\HyperV-Node-Setup' -NewName 'HyperV-Node-Setup.with-2.4.4'
 Rename-Item -LiteralPath 'C:\Program Files\HyperV-Node-Setup.before-2.4.4-<date>-<time>' -NewName 'HyperV-Node-Setup'
 ```
 
-What the wizard saved after the update (new logs, a move that you made with 2.4.4) is then gone from
-that folder: copy those files aside first if you need them.
+Start the wizard as before: it runs 2.4.3 again. What the wizard saved after the update (new logs, a
+move that you made with 2.4.4) is in the folder `HyperV-Node-Setup.with-2.4.4`, not in the folder
+you went back to. Remove that folder only when you are sure that you need nothing from it.
 
 ## If your version is older than 2.4.3
 
