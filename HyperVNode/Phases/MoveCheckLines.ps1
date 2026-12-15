@@ -58,14 +58,15 @@ function Write-MovePlannedNote {
         "$before.")
 }
 
-# The notes of a move of a VM that matters: the node has not carried the test VM, and whether the
-# VM answers a ping now (Ctx.Answer: the verify checks it again after the move).
+# The notes of a move: no test VM was moved between the node and this server (not said while the
+# test VM of the proof itself moves), and whether the VM answers a ping now (Ctx.Answer: the verify
+# checks it again after the move).
 function Write-MovePathNotes {
     param($Ctx)
     # The record may name a node by its full name or its short one: the short names are compared, case ignored.
     $carried = @(Get-MoveCarriedNodes -Record $Ctx.Run.Record | ForEach-Object { (Get-MoveShortName -Name "$_").ToUpperInvariant() })
-    if ($carried -notcontains (Get-MoveShortName -Name "$($Ctx.Node.Name)").ToUpperInvariant()) {
-        Write-Line 'WARN' "$($Ctx.Node.Name) has not carried the test VM: the path through it is not proven"
+    if (-not $Ctx.Run.Proving -and $carried -notcontains (Get-MoveShortName -Name "$($Ctx.Node.Name)").ToUpperInvariant()) {
+        Write-Line 'WARN' "No test VM was moved between $($Ctx.Node.Name) and this server yet: the path with it is not proven"
     }
     $Ctx.Answer = Get-MoveGuestAnswer -Row $Ctx.Row
     if ($Ctx.Answer) { Write-Line 'INFO' "$($Ctx.Name) answers a ping at $($Ctx.Answer) now: step Verify asks it again after the move." }

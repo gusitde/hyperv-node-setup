@@ -106,7 +106,9 @@ Describe 'The record that cannot be read' {
 }
 
 Describe 'The nodes that phase 5 uses' {
-    BeforeEach { Initialize-HVP5 -Proof 'proven' }
+    # The list of the nodes is shown here by the proof of earlier versions, which chooses a destination among them: every flow takes
+    # its nodes from the same list. (The proof of this version reads the rights of the account on every node first: Rights.Scope.)
+    BeforeEach { Initialize-HVP5 -Proof 'proven'; Install-HVOldProof }
 
     It 'a node that <Name> is not used: an INFO line with the reason, never asked, never a destination, the phase goes on' -ForEach @(
         @{ Name = 'the cluster shows as Down'; Why = 'the cluster shows it as Down'

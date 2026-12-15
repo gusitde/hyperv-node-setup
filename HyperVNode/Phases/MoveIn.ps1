@@ -3,8 +3,9 @@
 # a time, in the order of the list (steps I.1 to I.5). A VM whose role was removed and that did not
 # move is never left without the cluster's care in silence: step R.1 is asked for it at once.
 
-# The ids of the test VM, which moves with "Prove the path" only: the VM of its name on this server
-# ($HostRows: the VMs of this server), and the VM of a proof that did not end (the open trip).
+# The ids of the test VM of this server, which the lists do not offer: the VM of its name on this
+# server ($HostRows: the VMs of this server), and the VM of a proof of an earlier version that did
+# not end (the open trip: "Prove the path" brings it back).
 function Get-MoveTestIds {
     param($Run, [object[]]$HostRows)
     $ids = @($HostRows | Where-Object { $_ -and "$($_.name)" -eq "$($Run.Cfg.VMName)" } | ForEach-Object { ConvertTo-MoveId -Id "$($_.id)" })
@@ -36,8 +37,17 @@ function Get-MoveInReasons {
     return $found
 }
 
+# A card on a switch whose name this server lacks goes on the switch of this server: the target of
+# the list says so for each such name, as the check of each VM does later.
+function Set-MoveInChosen {
+    param($Target, [object[]]$Rows)
+    foreach ($name in @($Rows | ForEach-Object { @($_.cards) } | ForEach-Object { "$($_.Switch)" } | Where-Object { $_ } | Select-Object -Unique)) {
+        if ($Target.Switch -and @($Target.Switches) -notcontains $name) { $Target.Chosen[$name] = $Target.Switch }
+    }
+}
+
 # The VMs of the usable nodes, read now, judged against this server. Returns @{ Can; Cannot }:
-# Cannot holds @{ Row; Why } each. The test VM is not listed; a node whose VMs cannot be read is said.
+# Cannot holds @{ Row; Why } each. A node whose VMs cannot be read is said.
 # A VM with an entry that an earlier run left open is never offered for marking.
 function Get-MoveInList {
     param($Run)
@@ -48,10 +58,7 @@ function Get-MoveInList {
         try { $rows += @(Get-MoveRows -Fqdn "$($node.Fqdn)" -Side 'cluster' -Label "$($node.Name)") }
         catch { Write-Line 'WARN' "The VMs of $($node.Name) could not be read ($(Get-MoveErrorLine $_)): they are not listed." }
     }
-    foreach ($name in @($rows | ForEach-Object { @($_.cards) } | ForEach-Object { "$($_.Switch)" } | Where-Object { $_ } | Select-Object -Unique)) {
-        if ($target.Switch -and @($target.Switches) -notcontains $name) { $target.Chosen[$name] = $target.Switch }
-    }
-    Write-Line 'INFO' "The test VM $($Run.Cfg.VMName) is not listed: it moves with 'Prove the path'."
+    Set-MoveInChosen -Target $target -Rows $rows
     $out = @{ Can = @(); Cannot = @() }
     $test = @(Get-MoveTestIds -Run $Run -HostRows @($target.Rows))
     $open = Get-MoveOpenById -Record $Run.Record
@@ -71,16 +78,17 @@ function Get-MoveInSteps {
 
 # One marked VM: not started when the list has ended, not moved when it ran at the marking and the
 # live question was answered no, or when the confirmation "not made in Azure" is not the typed yes;
-# else its steps, then Complete-MoveIn.
+# else its steps, then Complete-MoveIn. $Own: the wizard made this VM itself (the test VM of the
+# proof), so it is not asked about Azure. The context of the VM is kept in Run.LastCtx.
 function Invoke-MoveInVM {
-    param($Run, $Row)
+    param($Run, $Row, [bool]$Own = $false)
     $name = "$($Row.name)"
     if ($Run.Ended) { Add-MoveResult -Run $Run -Name $name -Result "not started: $($Run.Ended)" -On "$($Row.computer)" -Kind 'notstarted'; return }
     if ($Row.running -and $Run.Live -eq 'no') {
         Add-MoveResult -Run $Run -Name $name -Result 'not moved: live moves declined' -On "$($Row.computer)" -Kind 'no'
         return
     }
-    if ($Run.Cloud.State -ne 'no' -and -not (Confirm-NotAzureVM -Row $Row)) {
+    if (-not $Own -and $Run.Cloud.State -ne 'no' -and -not (Confirm-NotAzureVM -Row $Row)) {
         Add-MoveResult -Run $Run -Name $name -Result 'not moved: not confirmed' -On "$($Row.computer)" -Kind 'no'
         return
     }
@@ -88,6 +96,7 @@ function Invoke-MoveInVM {
     $ctx = New-MoveCtx -Run $Run -Way 'to this server' -Row $Row -Node $node
     $flow = Invoke-FlowSteps -Title "Move $name to this server" -Steps (Get-MoveInSteps -Ctx $ctx) -Ctx $ctx
     $ctx.Rows = @($flow.Rows)
+    $Run.LastCtx = $ctx
     Complete-MoveIn -Run $Run -Ctx $ctx
 }
 
@@ -100,7 +109,7 @@ function Close-MoveInHere {
         return
     }
     if (-not $Ctx.Entry) {
-        $Ctx.Entry = New-MoveEntry -Plan $Ctx.Plan -Way 'to this server' -Group $null -Live $Run.LiveAt
+        $Ctx.Entry = New-MoveEntry -Plan $Ctx.Plan -Way 'to this server' -Group $null -Live $Run.LiveAt -Test ([bool]$Run.Proving)
         Add-MoveEntry -Record $Run.Record -Entry $Ctx.Entry
     }
     $Ctx.Entry.result = 'moved'; $Ctx.Entry.seconds = $Ctx.Seconds; $Ctx.Entry.net = $Ctx.Net

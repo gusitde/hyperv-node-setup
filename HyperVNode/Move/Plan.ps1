@@ -103,13 +103,9 @@ function Get-MoveSignInHint {
         'every domain controller.')
 }
 
-# The hint for a VM that still has its cluster role while the path proof holds no answer of Hyper-V
-# for the clustered test VM.
-$script:MoveClusteredHint = " Choose 'Prove the path' with its care steps: it shows which of Hyper-V's objections only mean 'clustered'."
-
-# The end of a plan line of a run that moves without the proof, for an answer of Hyper-V about a VM
-# that still has its cluster role.
-$script:MoveUnprovenLater = "the path was not proven, so it is not known whether that only means 'clustered': checked again at step I.3 once the role is gone"
+# The end of a plan line for an answer of Hyper-V about a VM that still has its cluster role, when no
+# answer for a clustered test VM is on record (there is no proof, or the proof holds none).
+$script:MoveUnprovenLater = "it is not known whether that only means 'clustered': checked again at step I.3 once the role is gone"
 
 # A Compare-VM that could not run, sorted into the plan: Deferred when the proof says that it threw
 # for the clustered test VM too and the error is no sign-in error, else Refused. In a run that moves
@@ -127,9 +123,7 @@ function Set-MovePlanThrow {
             'once the role is gone'))
         return
     }
-    $more = ''
-    if ($ForRole -and -not $Clustered) { $more = $script:MoveClusteredHint }
-    $Plan.Refused = @("Hyper-V's own check of the move (Compare-VM) could not run: $why.$hint$more")
+    $Plan.Refused = @("Hyper-V's own check of the move (Compare-VM) could not run: $why.$hint")
 }
 
 # Asks Hyper-V whether the plan can be made (Compare-VM with the destination and the folder). Fills
@@ -159,9 +153,6 @@ function Test-MovePlan {
         if (Test-MoveEditionRefusal -Problem $_) { Set-MoveCopyPlan -Plan $Plan; return }
         if ($forRole -and $Pair -eq 'copy' -and -not (Get-MoveSignInHint -Problem $_)) { Set-MoveCopyRolePlan -Plan $Plan -Problem $_; return }
         Set-MovePlanThrow -Plan $Plan -Problem $_ -Clustered $Clustered -ForRole $forRole -Unproven $open
-    }
-    if ($forRole -and -not $Clustered -and $Plan.Compared) {
-        $Plan.Refused = @(@($Plan.Refused) | ForEach-Object { if ("$_" -like 'Hyper-V says:*') { "$_.$($script:MoveClusteredHint)" } else { "$_" } })
     }
 }
 

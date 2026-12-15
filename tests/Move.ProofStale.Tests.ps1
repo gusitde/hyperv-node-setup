@@ -32,7 +32,6 @@ Describe 'A proof of the path and a test VM made again' {
         $warn = '^WARN The proof of the path \(with node1 on .+\) is of an earlier test VM \(id {0}\): the test VM VM01 on this server ' +
             'has the id {1} now, it was made again\. Run ''Prove the path'' again before you rely on the proof\.$'
         (Get-HVLineMatch ($warn -f $global:HVProofOld, $global:HVProofNew)).Count | Should -Be 1
-        (Get-HVLineMatch '^INFO The test VM VM01 is on this server\.$').Count | Should -Be 1
 
         Clear-HVRun
         $record.Proof.vmId = $global:HVProofNew

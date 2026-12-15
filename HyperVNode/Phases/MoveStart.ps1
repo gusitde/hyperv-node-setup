@@ -22,11 +22,12 @@ function Get-MoveStartWords {
 
 # Step I.5, a VM that came to this server: the line about its start action. A VM that had a cluster
 # role at I.1 and has the start action Nothing is asked after the step (StartAsk): a WARN when it ran
-# before the move (the cluster started it), an INFO when it was off (nobody started it then).
+# before the move (the cluster started it), an INFO when it was off (nobody started it then). The
+# test VM of the proof is not asked: it is empty, and nobody starts it.
 function Write-MoveStartLine {
     param($Ctx)
     $now = "$($Ctx.Row.startAction)"
-    if ($Ctx.Group -and $now -eq 'Nothing') {
+    if ($Ctx.Group -and $now -eq 'Nothing' -and -not $Ctx.Run.Proving) {
         $Ctx.StartAsk = $true
         if ("$($Ctx.StateBefore)" -eq 'Running') {
             Write-Line 'WARN' "$($Ctx.Name) does not start by itself when this server restarts. The cluster started it before. You are asked after this step."

@@ -103,6 +103,20 @@ Describe 'Phase 6: what the page says when the record and this server differ' {
         $page | Should -Match '<td>not moved: the copy failed</td>'
         (Get-HVLineMatch '^OK checked: 1 move\(s\) of 1 workload VM\(s\) are on record, and 1 entry\(ies\) that do not say moved$').Count | Should -Be 1
     }
+    It 'the test VM that the proof of the path made is no workload: its move is listed with the proof' {
+        $made = Add-Arrived -Name 'VM01-path'
+        $made['test'] = $true
+        $null = Set-HVMoveProof -Moves @((Add-Arrived -Name 'APP-WEB01'), $made)
+        Invoke-P6 | Should -Be 0
+        (Get-HVLineMatch '^OK checked: 1 move\(s\) of 1 workload VM\(s\) are on record, and 0 entry\(ies\) that do not say moved$').Count | Should -Be 1
+        $page = Read-Page
+        $at = $page.IndexOf('The moves of the test VM (the proof of the path)')
+        $at | Should -BeGreaterThan 0
+        $page.IndexOf('<b>VM01-path</b>') | Should -BeGreaterThan $at
+        $page.IndexOf('<b>APP-WEB01</b>') | Should -BeLessThan $at
+        (ConvertTo-MoveEntry -Entry $made).test | Should -BeTrue
+        (ConvertTo-MoveEntry -Entry (Add-Arrived -Name 'APP-SQL09')).test | Should -BeFalse
+    }
     It 'only the last move of a VM says where it is now' {
         $first = Add-Arrived -Name 'APP-TWICE1'
         $vm = Get-HVMoveVmOn -W $global:HVWorld -Where 'host' -Name 'APP-TWICE1'

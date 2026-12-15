@@ -9,6 +9,7 @@ AfterAll { Restore-HVEnvironment }
 Describe 'the way back of the test VM waits until Hyper-V shows it as not clustered' {
     BeforeEach {
         Initialize-HVMoveTest
+        Install-HVOldProof
         $global:HVWorld.UnclusterPolls = 10
         Install-HVFixCompareSeen
     }

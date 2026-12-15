@@ -36,10 +36,11 @@ function Test-MigrationMoved {
     return ($result -in 'moved', 'role made' -or $result -like 'moved, without*')
 }
 
-# True for a trip of the test VM (the proof of the path), which is no workload.
+# True for a move of a test VM (the proof of the path), which is no workload: the move of the test VM
+# that the proof made in the cluster, or a trip of this server's test VM in a proof of an earlier version.
 function Test-MigrationTrip {
     param($Entry)
-    return ("$($Entry.way)" -like 'test *')
+    return ("$($Entry.way)" -like 'test *' -or $Entry.test -eq $true)
 }
 
 # The rows of the report from the record, in the order the moves were made. Each row:

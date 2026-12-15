@@ -10,7 +10,7 @@ Describe 'flow O asks before it moves without the proof of the path' {
         Initialize-HVOut -NoProof
         $code = Invoke-HVOutRun -Answers @('n')
         $code | Should -Be 2
-        @(Get-HVLineMatch '^WARN The path is not proven for AZL-OLD: the test VM has not made the trip to a node and back\. The trip of').Count | Should -Be 1
+        @(Get-HVLineMatch '^WARN The path is not proven for AZL-OLD: no test VM was moved from it to this server\. The move of').Count | Should -Be 1
         @(Get-HVLineMatch '^INFO You said no: nothing is moved over a path that is not proven\.$').Count | Should -Be 1
         @(Get-HVLineMatch '^FAIL ').Count | Should -Be 0
         @(Get-HVConsoleMatch 'VMS THAT CAN MOVE').Count | Should -Be 0
@@ -54,7 +54,7 @@ Describe 'flow O: the list' {
     }
     It 'lists the VMs of this server that can move, not the test VM, and says so' {
         @($script:Can | ForEach-Object { $_.VM }) | Should -Be @('APP-NEW01', 'APP-OFF01')
-        @(Get-HVLineMatch "^INFO The test VM VM01 is not listed: it moves with 'Prove the path'\.$").Count | Should -Be 1
+        @(Get-HVLineMatch '^INFO The test VM VM01 of this server is not listed: it is no VM of the cluster\.$').Count | Should -Be 1
         ($script:Can | Where-Object { $_.VM -eq 'APP-NEW01' }).State | Should -Be 'Running'
         ($script:Can | Where-Object { $_.VM -eq 'APP-OFF01' }).State | Should -Be 'Off'
     }

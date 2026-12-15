@@ -80,6 +80,8 @@ Describe 'the page: Microsoft and live moves' {
 Describe 'flow T: prove the path, every question answered yes' {
     BeforeAll {
         Initialize-HVMoveTest
+        # The proof of earlier versions (this server's test VM to a node and back): the wizard still runs it to finish such a trip.
+        Install-HVOldProof
         $script:W = $global:HVWorld
         $script:Test = Get-HVMoveVmOn -W $script:W -Where 'host' -Name 'VM01'
         $script:Mac = "$($script:Test.TestNics[0].MacAddress)"

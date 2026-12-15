@@ -109,7 +109,8 @@ function Get-MoveEntryCare {
 
 # One entry of the record as it is kept, every field checked. $null when the entry does not fit: its
 # id is no GUID, or its way is none of the four. A field that does not fit is left empty. kept: the
-# old disk files a move by copy left at the source (Get-RecordKept); keptGone: when they were removed.
+# old disk files a move by copy left at the source (Get-RecordKept); keptGone: when they were removed;
+# test: the entry is the move of the test VM of the proof of the path.
 function ConvertTo-MoveEntry {
     param($Entry)
     if ($null -eq $Entry) { return $null }
@@ -131,7 +132,8 @@ function ConvertTo-MoveEntry {
         group = (ConvertTo-MoveGroup -Group $Entry.group); cards = @(@($Entry.cards) | ForEach-Object { ConvertTo-MoveCard -Card $_ } | Where-Object { $_ })
         result = (Get-RecordText -Value $Entry.result -Max 300); note = (Get-RecordText -Value $Entry.note -Max 300)
         seconds = (Get-RecordNumber $Entry.seconds 7); net = $net; care = $care.care; careWhy = $care.careWhy; clustered = $care.clustered
-        method = (ConvertTo-MoveMethod -Value $Entry.method); kept = @(Get-RecordKept -Value $Entry.kept); keptGone = (Get-RecordStamp $Entry.keptGone) }
+        method = (ConvertTo-MoveMethod -Value $Entry.method); kept = @(Get-RecordKept -Value $Entry.kept); keptGone = (Get-RecordStamp $Entry.keptGone)
+        test = ($Entry.test -eq $true) }
 }
 
 # The proof of the record as it is kept, or $null: the cluster and the node must be computer names.

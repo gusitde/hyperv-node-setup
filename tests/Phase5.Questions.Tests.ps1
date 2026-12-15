@@ -1,8 +1,10 @@
-# Phase 5 (Move VMs), the order of the questions of flow T "Prove the path" as the design fixes it: the place (the node, the volume, the
-# switch of each card that the node lacks, each asked only when there is more than one choice), the live question (when the test VM
-# runs), then the questions of the steps T.2, T.3, T.5 and T.6; and what each no does. Every answer is scripted, so an extra or a missing
-# question shows at once (every scripted answer must be taken). Counted: Move-VM, Connect-VMNetworkAdapter, Remove-ClusterGroup,
-# Add-ClusterVirtualMachineRole with their values; read back: where the test VM is, its role, the record. Fictional names only.
+# Phase 5 (Move VMs), the order of the questions of the proof of earlier versions (the trip of this server's test VM to a node and back,
+# which the wizard still runs to finish such a trip; Install-HVOldProof leads the choice of the page to it) as the design fixes it: the
+# place (the node, the volume, the switch of each card that the node lacks, each asked only when there is more than one choice), the live
+# question (when the test VM runs), then the questions of the steps T.2, T.3, T.5 and T.6; and what each no does. Every answer is
+# scripted, so an extra or a missing question shows at once (every scripted answer must be taken). Counted: Move-VM, Connect-
+# VMNetworkAdapter, Remove-ClusterGroup, Add-ClusterVirtualMachineRole with their values; read back: where the test VM is, its role, the
+# record. Fictional names only.
 
 BeforeAll {
     . (Join-Path $PSScriptRoot 'Helpers/Load.ps1')
@@ -18,7 +20,7 @@ BeforeAll {
 AfterAll { Restore-HVEnvironment }
 
 Describe 'Flow T: the order of the questions' {
-    BeforeEach { Initialize-HVP5; $script:Test = Get-HVP5Vm -Name 'VM01' }
+    BeforeEach { Initialize-HVP5; Install-HVOldProof; $script:Test = Get-HVP5Vm -Name 'VM01' }
 
     It 'every answer yes: page, node, volume, live, T.2, T.3, T.5, T.6; each scripted answer is taken; the test VM is back and the path is proven' {
         Invoke-HVP5 -Answers @('1', '1', '1', 'y', 'y', 'y', 'y', 'y') | Should -Be 0
@@ -90,7 +92,7 @@ Describe 'Flow T: the order of the questions' {
 }
 
 Describe 'Flow T: each no' {
-    BeforeEach { Initialize-HVP5; $script:Test = Get-HVP5Vm -Name 'VM01'; $script:Before = Get-HVP5Snapshot }
+    BeforeEach { Initialize-HVP5; Install-HVOldProof; $script:Test = Get-HVP5Vm -Name 'VM01'; $script:Before = Get-HVP5Snapshot }
 
     It 'the live question: INFO that nothing was moved, exit 2, no changing command, nothing written' {
         Invoke-HVP5 -Answers @('1', '1', '1', 'n') | Should -Be 2

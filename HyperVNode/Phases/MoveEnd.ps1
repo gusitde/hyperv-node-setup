@@ -4,26 +4,26 @@
 # happen).
 
 # The words of the question that flows I and O ask when the path is not proven.
-$script:MoveUnprovenLine = 'The trip of the test VM is a rehearsal, not a condition: VMs can be moved without it.'
+$script:MoveUnprovenLine = 'The move of a test VM is a rehearsal, not a condition: VMs can be moved without it.'
 $script:MoveUnprovenWords = @('Without the proof, the first VM you move is the test of the path.',
     'Each VM is still checked, shown and asked on its own before anything is changed.',
     'A move by copy takes a VM off its source only after its files are copied and compared and it is registered at the destination.',
     "A no changes nothing; 'Prove the path' stays on the page.")
 
-# What the proof of the path does not show for this run, or '': the test VM never made the trip for
-# this cluster (a proof for another cluster does not count), or, with -Care (flow I, which takes
+# What the proof of the path does not show for this run, or '': no test VM was moved from this
+# cluster to this server (a proof for another cluster does not count), or, with -Care (flow I, which takes
 # cluster roles away), its trip found the cluster's care failing. Flow O takes no role away: a failed
 # care asks nothing there, and only leaves out step O.3 on a server older than the cluster.
 function Get-MoveUnprovenWhy {
     param($Run, [bool]$Care = $false)
     if (-not (Test-MoveProof -Record $Run.Record -Cluster $Run.Cluster)) {
-        return "The path is not proven for $($Run.Cluster): the test VM has not made the trip to a node and back"
+        return "The path is not proven for $($Run.Cluster): no test VM was moved from it to this server"
     }
     if (-not $Care -or "$($Run.Record.Proof.care)" -ne 'failed') { return '' }
     return "The proof of the path found the cluster's care failing ($($Run.Record.Proof.careWhy))"
 }
 
-# The gate of the flows that move VMs (I and O). The trip of the test VM is a rehearsal, not a
+# The gate of the flows that move VMs (I and O). The move of a test VM is a rehearsal, not a
 # condition: a path that is not proven does not stop a flow. The page says what was not shown and
 # asks once; a yes is kept in the run with its time (Run.Unproven). Returns 0 to go on, 2 after a
 # no, 1 in a session that cannot ask.

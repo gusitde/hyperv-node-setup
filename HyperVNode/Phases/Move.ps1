@@ -82,7 +82,11 @@ function Test-MovePhaseGates {
     $stop = Request-MoveCluster -Cfg $Run.Cfg
     if ($null -ne $stop) { return $stop }
     $link = Get-ClusterLink -Cfg $Run.Cfg -Running $true
-    if ($link.Error) { Write-Line 'FAIL' "The link with $($Run.Cfg.ClusterName): $($link.Error)"; return 1 }
+    if ($link.Error) {
+        Write-Line 'FAIL' "The link with $($Run.Cfg.ClusterName): $($link.Error)"
+        if ("$($link.Error)" -match 'refuses the account') { Write-RightsMoveNeeds }
+        return 1
+    }
     if ($asked -and (Test-AnswersRun $Run.Cfg) -and $Run.Cfg.Given -notcontains 'ClusterName') { Save-Answer -Cfg $Run.Cfg -Key 'ClusterName' }
     Set-MoveRunLink -Run $Run -Link $link
     if (@($Run.Nodes).Count -gt 0) { return $null }
@@ -192,7 +196,7 @@ function Select-MovePhaseFlow {
         }
     }
     else {
-        $choices += @{ Text = 'Prove the path: move the test VM to a cluster node and back'; Flow = 'T'; Entry = $null }
+        $choices += @{ Text = 'Prove the path: make a test VM in the cluster and move it to this server'; Flow = 'T'; Entry = $null }
         $choices += @{ Text = 'Move VMs from the cluster to this server'; Flow = 'I'; Entry = $null }
         $choices += @{ Text = 'Move VMs from this server to the cluster'; Flow = 'O'; Entry = $null }
         if (@(Get-MoveKeptEntries -Record $Run.Record).Count -gt 0) { $choices += @{ Text = $script:MoveKeepChoice; Flow = 'K'; Entry = $null } }
@@ -207,7 +211,7 @@ function Select-MovePhaseFlow {
 function Invoke-MovePhaseFlow {
     param($Run, $Pick)
     switch ($Pick.Flow) {
-        'T' { return (Invoke-MoveTest -Run $Run) }
+        'T' { return (Invoke-MoveProve -Run $Run) }
         'I' { return (Invoke-MoveIn -Run $Run) }
         'O' { return (Invoke-MoveOut -Run $Run) }
         'K' { return (Invoke-MoveKept -Run $Run) }

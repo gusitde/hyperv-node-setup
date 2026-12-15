@@ -39,7 +39,7 @@ Describe 'flow O: the node' {
         $code = Invoke-HVOutRun -Answers @('2', '1', 'y', 'y', 'y')
         $code | Should -Be 0
         Get-HVOutSeen '^     2\) AZL-N2 \(azl-n2\.corp\.example\)$' | Should -Be 1
-        Get-HVOutSaid '^WARN AZL-N2 has not carried the test VM: the path through it is not proven$' | Should -Be 1
+        Get-HVOutSaid '^WARN No test VM was moved between AZL-N2 and this server yet: the path with it is not proven$' | Should -Be 1
         Assert-HVOutChanges @{ 'Move-VM' = 1; 'Add-ClusterVirtualMachineRole' = 1 }
         (Get-HVMoveCalls -Name 'Move-VM')[0].Args.DestinationHost | Should -Be 'azl-n2.corp.example'
         Assert-HVOutWhere @{ 'APP-NEW01' = 'azl-n2.corp.example'; 'APP-OFF01' = 'host' }
@@ -49,7 +49,7 @@ Describe 'flow O: the node' {
     }
     It 'the node of the proof has carried the test VM: no WARN about it' {
         $null = Invoke-HVOutRun -Answers @('1', '1', 'y', 'y', 'y')
-        Get-HVOutSaid 'has not carried the test VM' | Should -Be 0
+        Get-HVOutSaid 'No test VM was moved between' | Should -Be 0
         Assert-HVOutWhere @{ 'APP-NEW01' = 'azl-n1.corp.example' }
     }
 }

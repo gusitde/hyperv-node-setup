@@ -20,6 +20,7 @@ function Get-DetailFactList {
         @{ Name = 'BIOS'; Read = { "version $((Get-CimInstance -ClassName Win32_BIOS -ErrorAction Stop).SMBIOSBIOSVersion)" } }
         @{ Name = 'domain'; Read = { Get-DetailDomain } }
         @{ Name = 'account'; Read = { "$([System.Security.Principal.WindowsIdentity]::GetCurrent().Name), elevated: $(Test-IsAdmin)" } }
+        @{ Name = 'groups of the account (SIDs)'; Read = { Get-DetailAccountGroups } }
         @{ Name = 'session'; Read = { Get-DetailSession } }
         @{ Name = 'Hyper-V role'; Read = { Get-DetailHyperVRole } }
         @{ Name = 'cluster commands (RSAT-Clustering-PowerShell)'; Read = { Get-DetailFeatureCache -Name 'RSAT-Clustering-PowerShell' } }
@@ -104,6 +105,25 @@ function Get-DetailWindowsBuild {
 function Get-DetailHardware {
     $cs = Get-CimInstance -ClassName Win32_ComputerSystem -ErrorAction Stop
     return "manufacturer $($cs.Manufacturer), model $($cs.Model)"
+}
+
+# The name of a group from its SID, or the SID when Windows cannot name it. For a group of the domain
+# this asks a domain controller.
+function Get-DetailGroupName {
+    param($Sid)
+    try { return "$($Sid.Translate([System.Security.Principal.NTAccount]).Value)" } catch { return "$($Sid.Value)" }
+}
+
+# The groups of the signed-in account as this session holds them: when a step fails for a missing
+# right, the log says what the account was a member of. Without -Names they are written as their
+# SIDs, which are in the token of this session: nothing is looked up, so the head of the log stays
+# local. -Names writes each group by its name; that asks the domain, and is used only where the
+# domain is asked anyway (the rights of a task, Rights/Scope.ps1).
+function Get-DetailAccountGroups {
+    param([switch]$Names)
+    $all = @([System.Security.Principal.WindowsIdentity]::GetCurrent().Groups)
+    if ($Names) { return (@($all | ForEach-Object { Get-DetailGroupName -Sid $_ } | Sort-Object -Unique) -join '; ') }
+    return (@($all | ForEach-Object { "$($_.Value)" } | Sort-Object -Unique) -join '; ')
 }
 
 function Get-DetailDomain {

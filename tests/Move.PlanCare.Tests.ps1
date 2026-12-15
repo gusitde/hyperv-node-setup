@@ -9,7 +9,6 @@ Describe 'Test-MovePlan for a VM that still has its cluster role (-Clustered: th
         Initialize-HVMoveTest
         $script:W = $global:HVWorld
         $script:W.MoveClusteredRefusal = @(@{ Message = 'The VM is clustered and cannot be moved.'; MessageId = 24777 })
-        $script:Hint = " Choose 'Prove the path' with its care steps: it shows which of Hyper-V's objections only mean 'clustered'."
     }
     It 'an id the proof saw is deferred: no refusal, checked again at step I.3, Compare-VM did run' {
         $p = New-HVEngPlan -Name 'APP-WEB01'
@@ -20,10 +19,10 @@ Describe 'Test-MovePlan for a VM that still has its cluster role (-Clustered: th
         $p.Compared | Should -BeTrue
         Get-HVChangeCalls | Should -HaveCount 0
     }
-    It 'with no answer in the proof the refusal stays a blocker, with the hint to prove the path with its care steps' {
+    It 'with no answer in the proof the refusal stays a blocker' {
         $p = New-HVEngPlan -Name 'APP-WEB01'
         Test-MovePlan -Plan $p -Clustered $null
-        $p.Refused | Should -Be @("Hyper-V says: The VM is clustered and cannot be moved (message 24777).$($script:Hint)")
+        $p.Refused | Should -Be @('Hyper-V says: The VM is clustered and cannot be moved (message 24777)')
         @($p.Deferred).Count | Should -Be 0
     }
     It 'an answer in the proof that does not hold this id leaves the refusal a blocker, without the hint' {
@@ -52,11 +51,11 @@ Describe 'Test-MovePlan for a VM that still has its cluster role (-Clustered: th
         @($p.Deferred).Count | Should -Be 0
         $p.Refused[0] | Should -BeLike '*could not run: Failed with 0x8009030E. The node could not act for your account*'
     }
-    It 'a throw when the proof holds no answer is a refusal with the hint' {
+    It 'a throw when the proof holds no answer is a refusal' {
         $script:W.MoveClusteredRefusal = 'The VM is a cluster role'
         $p = New-HVEngPlan -Name 'APP-WEB01'
         Test-MovePlan -Plan $p -Clustered $null
-        $p.Refused | Should -Be @("Hyper-V's own check of the move (Compare-VM) could not run: The VM is a cluster role.$($script:Hint)")
+        $p.Refused | Should -Be @("Hyper-V's own check of the move (Compare-VM) could not run: The VM is a cluster role.")
     }
     It 'a throw when the proof says Compare-VM did not throw for the test VM (error is empty) is a refusal, no hint' {
         $script:W.MoveClusteredRefusal = 'Something new'

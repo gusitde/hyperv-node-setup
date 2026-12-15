@@ -68,7 +68,6 @@ BeforeDiscovery {
         'my-cluster-control-plane-q9mbp-ae97a3e5', 'gpunodepool-md-58d9b96dd9-vsdbl', '7aa9df718d1c5b5354c576d7238450ff1d8671d9bc296-control-plane-0-44134e1a')
     $fit = ", which does not fit a VM that is Running (Online for a running VM, Offline for one that is off): the cluster may be moving or starting it"
     $care = "the cluster's care failed in the path proof (it stopped): a VM whose role is removed might stop, or could not be given its role back from here"
-    $hint = " Choose 'Prove the path' with its care steps: it shows which of Hyper-V's objections only mean 'clustered'."
     $signIn = "The node could not act for your account: an account in Protected Users or marked 'sensitive and cannot be delegated' is never delegated, "
     $signIn += 'and the delegation of phase 2 needs some minutes to reach every domain controller.'
     $roleRows = @(
@@ -86,9 +85,6 @@ BeforeDiscovery {
         @{ n = 'an answer of Hyper-V that the proof did not see'; role = { @{} }; vm = { @{} }
             w = { $global:HVWorld.MoveClusteredRefusal = @(@{ Message = 'The VM is clustered.'; MessageId = 21026 }) }
             text = 'Hyper-V says: The VM is clustered (message 21026)' }
-        @{ n = 'an answer of Hyper-V for a proof that holds no answer, with the hint'; role = { @{} }; vm = { @{} }
-            w = { $null = Set-HVMoveProof -Care 'proven'; $global:HVWorld.MoveClusteredRefusal = @(@{ Message = 'The VM is clustered.'; MessageId = 21026 }) }
-            text = "Hyper-V says: The VM is clustered (message 21026).$hint" }
         @{ n = 'a Compare-VM that cannot act for the account'; role = { @{} }; vm = { @{} }
             w = { $global:HVWorld.MoveCompareFails = 'The operation failed 0x8009030E' }
             text = "Hyper-V's own check of the move (Compare-VM) could not run: The operation failed 0x8009030E. $signIn" }

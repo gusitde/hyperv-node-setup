@@ -123,7 +123,7 @@ Describe 'T.6: Move-VM moves the test VM back to this server, then fails' {
         @($script:Lines1 | Where-Object { $_ -eq $script:Again }).Count | Should -Be 1
         @($script:Lines1 | Where-Object { $_ -match '^WARN The test VM' }).Count | Should -Be 1
         $script:Two.Exit | Should -Be 2
-        @(Get-HVLineMatch '^INFO The test VM VM01 is on this server\.$').Count | Should -Be 1
+        Get-HVProofPlaces | Should -Contain 'VM01@host=Running'
         @(Get-HVLineMatch 'a proof that did not end').Count | Should -Be 0
     }
 }

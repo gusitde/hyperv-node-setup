@@ -96,7 +96,10 @@ function global:Invoke-HVHostileRun {
 # The console lines that hold a control character (all but the line feed that a table is made of) or a character that reorders or hides text.
 function global:Get-HVUnsafeLines {
     param([object[]]$Console)
-    return @($Console | Where-Object { "$_" -match '[\x00-\x09\x0B-\x1F\x7F-\x9F\u00AD\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]' })
+    # A table is kept as one text with its line ends. A carriage return before a line feed is such a line end, and no part of a name;
+    # a carriage return anywhere else is a control character.
+    $unsafe = '[\x00-\x09\x0B-\x1F\x7F-\x9F\u00AD\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]'
+    return @($Console | Where-Object { ("$_" -replace "`r`n", "`n") -match $unsafe })
 }
 
 # A name as the console shows it: a control character and a character that reorders or hides text are a question mark.

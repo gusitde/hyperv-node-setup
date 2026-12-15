@@ -9,7 +9,7 @@ BeforeAll {
     function script:Get-Choices { return @($global:HVConsole | ForEach-Object { if ("$_" -match '^\s+(\d)\) (.+)$') { $Matches[2] } }) }
     function script:Get-Entry { param([string]$Name) return @((Read-HVP5Record).moves | Where-Object { $_.vm -eq $Name })[-1] }
     $script:Back = 'Back to the first page'
-    $script:Four = @('Prove the path: move the test VM to a cluster node and back', 'Move VMs from the cluster to this server',
+    $script:Four = @('Prove the path: make a test VM in the cluster and move it to this server', 'Move VMs from the cluster to this server',
         'Move VMs from this server to the cluster', $script:Back)
     # A VM on this server that is moving to the cluster, put on a node without a role (as a run that ended after the move leaves it).
     function script:Add-NewVm {

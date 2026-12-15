@@ -7,10 +7,34 @@
 # The rows that need the cluster: without a link that could be read, none of them was tested.
 $script:RightsOfCluster = @('Write', 'Grant', 'Versions', 'Session', 'NodeAdmin', 'HyperV', 'Cluster')
 
+# Why the cluster that is named refuses the signed-in account, or ''. It is asked before anything
+# else: a cluster that refuses the account is not one that is not named, and no other name is asked for.
+function Get-RightsRefusal {
+    param($Cfg)
+    if (-not "$($Cfg.ClusterName)") { return '' }
+    $found = Find-Cluster -Name "$($Cfg.ClusterName)"
+    if ("$($found.Error)" -match 'refuses the account') { return "$($found.Error)".TrimEnd('.') }
+    return ''
+}
+
+# The rows of the cluster when it refuses the account: the rights on the nodes and on the cluster are
+# missing, a FAIL each with the refusal as what was found; what only they let read is NOT KNOWN.
+function Get-RightsRefusedRows {
+    param([string]$Why)
+    $rows = @(Get-RightsUnknownRows -Keys @('Write', 'Grant', 'Versions') -Why 'the cluster refuses the account, so it could not be read' `
+            -Do 'Validate again once the account is an administrator of the nodes.')
+    $do = "Have the cluster's administrator put the account into the Administrators group of each node of the cluster, then validate again."
+    foreach ($key in @('Session', 'NodeAdmin', 'HyperV', 'Cluster')) { $rows += New-RightsRow -Key $key -Result 'FAIL' -Found $Why -Do $do }
+    return $rows
+}
+
 # Reads the link with the cluster as phase 2 reads it, without its stops for a write. Returns
-# @{ Link; Why }: Why says why there is no link (no cluster is named, or it could not be read).
+# @{ Link; Why; Refused }: Why says why there is no link (no cluster is named, it could not be read,
+# or, with Refused, it refuses the signed-in account).
 function Read-RightsLink {
     param($Cfg, [bool]$Running)
+    $refused = Get-RightsRefusal -Cfg $Cfg
+    if ($refused) { return @{ Link = $null; Why = $refused; Refused = $true } }
     $code = Request-WizardCluster -Cfg $Cfg
     if ($code -ne 0 -or -not $Cfg.ClusterName) { return @{ Link = $null; Why = 'no cluster is named yet' } }
     $link = Get-ClusterLink -Cfg $Cfg -Running $Running
@@ -58,6 +82,7 @@ function Get-RightsRowsRead {
     $running = ((Get-HyperVRoleState) -eq 'Running')
     $read = Read-RightsLink -Cfg $Cfg -Running $running
     if ($read.Link) { $rows += @(Get-RightsClusterRows -Link $read.Link -Running $running) }
+    elseif ($read.Refused) { $rows += @(Get-RightsRefusedRows -Why $read.Why) }
     else {
         $do = 'Name the cluster, or see why it could not be read, then validate again.'
         $rows += @(Get-RightsUnknownRows -Keys $script:RightsOfCluster -Why $read.Why -Do $do)

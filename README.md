@@ -48,10 +48,12 @@ than 5,900 automated tests that need no server.
 - **Phases 1 and 2 show a dry run first.** Their lines say what is so already (OK), what will be
   changed (TODO) and what stops the phase (FAIL), and nothing is changed before you answer "Go
   through the steps now?". In a session where nobody can answer they show the dry run only.
-- **The path is proven before a VM that matters moves.** The test VM goes to a cluster node and
-  back first. On the way it is offered to the cluster's care and taken out again, so the proof
-  shows whether the cluster lets a VM go without stopping it. No VM can be moved before this proof
-  has been made for the cluster of the link.
+- **The path is proven before a VM that matters moves.** "Prove the path" makes a small test VM in
+  the cluster, with a cluster role as the VMs of the cluster have one, and moves it to this server
+  with the same steps as any VM. Before that it says which rights this needs, in the domain, on the
+  cluster and on this server, and reads your account against each of them: a right that is missing
+  is named with its place and with how it is given. The proof is a rehearsal, not a condition: the
+  flows that move VMs run without it, after one question.
 - **A VM is never left without the cluster's care in silence.** When a run leaves a VM on a node
   without its cluster role, a WARN line and the end table say so. A VM that a failed or cut run left
   so is named at every start of phase 5, with the way to put it back. A record of the moves is kept
@@ -71,7 +73,7 @@ than 5,900 automated tests that need no server.
 | 2 Link with the cluster | Constrained delegation between this host and every cluster node, both ways, one computer account per step, each read back; a record for an exact undo | Active Directory, and this host's Kerberos tickets; never a cluster node |
 | 3 Scan both sides | Hardware, every VM with its size and state, storage health, the path between the two sides; a transfer test as a step of its own, only after a yes | Nothing (the transfer test writes two test files and deletes them) |
 | 4 Create the report | The sizing report as one HTML page, made from the saved scan | Nothing |
-| 5 Move VMs | First the path is proved with the test VM; then the VMs you mark move from the cluster to this server or back, one at a time, each checked, explained and asked (see [Phase 5](#phase-5-move-vms)) | The VMs you mark, on both sides, and the cluster role of each; after a yes, the Windows feature `RSAT-Clustering-PowerShell` on this server; never a VM that it knows as one of Azure Local itself |
+| 5 Move VMs | First the path is proved with a test VM that the wizard makes in the cluster; then the VMs you mark move from the cluster to this server or back, one at a time, each checked, explained and asked (see [Phase 5](#phase-5-move-vms)) | The VMs you mark, on both sides, and the cluster role of each; after a yes, the Windows feature `RSAT-Clustering-PowerShell` on this server; never a VM that it knows as one of Azure Local itself |
 
 The first page also has two entries for the test VM: "Check the test VM", which prints its readiness
 list and only reads, and "Prepare the test VM for a move", which takes the ISO out of it and sets its
@@ -348,7 +350,7 @@ warning at the top of this page and the guide chapter on phase 5 before you choo
 
 | Choice on its page | What it does |
 | --- | --- |
-| Prove the path | The test VM of phase 1 goes to a cluster node and back. Needed once for each cluster, before any other move |
+| Prove the path | The wizard reads the rights of your account, makes a test VM in the cluster and moves it to this server. The rehearsal: once for each cluster, before the first VM that matters |
 | Move VMs from the cluster to this server | You mark the VMs in a list; they are never typed. Each one is checked, explained (what, why, the command) and asked on its own, and they move one at a time. Taking a VM out of the cluster's care (`Remove-ClusterGroup`) is a step of its own, with its exact command and a yes or no for each VM |
 | Move VMs from this server to the cluster | The same way back. Putting the VM under the cluster's care (`Add-ClusterVirtualMachineRole`) is asked for each VM |
 | Finish what was left | Offered when a run left a VM on a node without the cluster's care: it puts the VM back under the cluster's care, after your yes |

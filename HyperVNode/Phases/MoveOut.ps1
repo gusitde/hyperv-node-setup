@@ -28,7 +28,7 @@ function Get-MoveOutList {
         return @{ Code = 1; Can = @(); Cannot = @() }
     }
     $side = Get-MoveClusterSide -Run $Run
-    Write-Line 'INFO' "The test VM $($Run.Cfg.VMName) is not listed: it moves with 'Prove the path'."
+    Write-Line 'INFO' "The test VM $($Run.Cfg.VMName) of this server is not listed: it is no VM of the cluster."
     $out = @{ Code = 0; Can = @(); Cannot = @() }
     $test = @(Get-MoveTestIds -Run $Run -HostRows $rows)
     $open = Get-MoveOpenById -Record $Run.Record
