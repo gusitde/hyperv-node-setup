@@ -20,29 +20,38 @@ There is no dry-run switch. A phase that changes something shows a dry run first
 
   What would you like to do?
 
+     0) Storage - make a RAID drive for the VMs (before phase 1, only where it is needed)
      1) Phase 1 - Set up this node         not run yet
      2) Phase 2 - Link with the cluster    not run yet
      3) Phase 3 - Scan both sides          not run yet
      4) Phase 4 - Create the report        not run yet
      5) Phase 5 - Move VMs                 not run yet
-     6) Check the test VM: is it ready to move?
-     7) Prepare the test VM for a move (the ISO leaves it)
-     8) Settings: show them, or have the questions asked again
-     9) Exit
+     6) Phase 6 - Migration report         not run yet
+     7) Check the test VM: is it ready to move?
+     8) Prepare the test VM for a move (the ISO leaves it)
+     9) Settings: show them, or have the questions asked again
+    10) Exit
+     R) Day 0: validate this server and this account before anything else (it only reads)
+    12) Fix issues: helpers for what the report found on the VMs (each is explained and asked)
+     L) Logs: collect them in one zip for support (it only reads, and writes one zip file)
+     U) Update: put a newer version of the wizard into this folder (what you have done stays)
+     I) Import: bring what an earlier install saved into this folder (its folder is not changed)
 
     choice # [1]: 
 ```
 
-Type the number and press Enter. Enter alone takes the number in [brackets]: that is the first of the phases 1 to 4 that is not done yet. Enter never offers phase 5: it moves VMs, so you type its number.
+Type the number, or the letter of an entry that has one, and press Enter. Enter alone takes the number in [brackets]: that is the first of the phases 1 to 4 that is not done yet. Enter never offers phase 5 (it moves VMs) or phase 6: you type their number.
 
 | Number | What it does |
 |--------|--------------|
+| 0 Storage | Makes a RAID drive for the VMs through the server's own iDRAC: before phase 1, and only where the server has no place for the VMs yet. A drive that is made here is left empty; phase 1 then makes the volume for the VMs on it. It has its own page. |
 | 1 to 4 | Runs that phase (see the next chapters). |
 | 5 Phase 5 - Move VMs | Moves VMs between the cluster and this node. It has its own page and flows. See the chapter on phase 5. |
-| 6 Check the test VM | Prints the readiness list READY TO MOVE? of the test VM and of this host. It only reads. See the chapter on the test VM. |
-| 7 Prepare the test VM | Takes the ISO out of the test VM and sets its boot order. See the chapter on the test VM. |
-| 8 Settings | Shows every setting, where its value comes from, and offers to have the questions asked again. A list longer than the column, such as `EventLogsSkip`, shows at most its first three names and its count, for example `Security, ... (4 in all)`; a line under the table says where the whole list is (the detail log of the run). |
-| 9 Exit | Ends the wizard. |
+| 6 Phase 6 - Migration report | Writes one page that says what phase 5 moved: the migration report. It reads the record of the moves and this server; no other server is asked, and nothing is moved or changed. See the chapter on phase 6. |
+| 7 Check the test VM | Prints the readiness list READY TO MOVE? of the test VM and of this host. It only reads. See the chapter on the test VM. |
+| 8 Prepare the test VM | Takes the ISO out of the test VM and sets its boot order. See the chapter on the test VM. |
+| 9 Settings | Shows every setting, where its value comes from, and offers to have the questions asked again. A list longer than the column, such as `EventLogsSkip`, shows at most its first three names and its count, for example `Security, ... (4 in all)`; a line under the table says where the whole list is (the detail log of the run). |
+| 10 Exit | Ends the wizard. |
 | 12 Fix issues | Helpers for what the report found on the VMs of the cluster: processor compatibility, an attached ISO, checkpoints. Each is explained, says its risk, and is asked. It is chosen by typing 12. See the chapter on entry 12. |
 | R Day 0: validate | Validates this server and the account you are signed in with, before anything is set up. It only reads. It is chosen by its letter. |
 | L Logs | Collects the logs of the wizard and its files in one zip next to the script, for support. It only reads, and writes the zip. It is chosen by its letter. |

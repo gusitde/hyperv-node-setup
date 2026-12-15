@@ -8,7 +8,7 @@ function Get-ReadinessFixText {
     $check = "$($Row.Check)"
     if ($check -like 'All files on *') { return 'choose phase 1 again: its step 1.8 moves the files of the test VM to the data volume' }
     if ($check -eq 'No ISO attached' -and $State.GuestDue) { return 'choose phase 1 again: its step 1.9 installs the system and takes the ISO out' }
-    if ($check -eq 'No ISO attached') { return 'choose "Prepare the test VM for a move" (entry 7): the ISO leaves the VM' }
+    if ($check -eq 'No ISO attached') { return 'choose "Prepare the test VM for a move" on the first page: the ISO leaves the VM' }
     if ($check -eq 'Sign-in' -or $check -like 'Node *') { return 'phase 2 (entry 2) links this host with the cluster and checks its nodes' }
     return 'its line in the list READY TO MOVE? says what it needs'
 }
