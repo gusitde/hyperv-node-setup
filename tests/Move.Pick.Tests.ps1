@@ -181,14 +181,14 @@ Describe 'Select-MoveVMs: the VMs to move, marked in a list' {
         $global:HVPrompts.Count | Should -Be 0
     }
     It 'where the server has a desktop the window is shown, with one line per VM and no limit but the list; the console list is not' {
-        Mock Show-MarkDialog { @{ Indexes = @(1, 3); Cancelled = $false; Shown = $true } }
+        Mock Show-VmMarkDialog { @{ Indexes = @(1, 3); Cancelled = $false; Shown = $true } }
         $r = Select-MoveVMs -Rows $script:Rows -Title 'Move VMs'
         $r.Rows.name | Should -Be @('VM02', 'VM04')
-        Should -Invoke Show-MarkDialog -Times 1 -Exactly -ParameterFilter { @($Lines).Count -eq 4 -and $Max -eq 4 }
+        Should -Invoke Show-VmMarkDialog -Times 1 -Exactly -ParameterFilter { @($Guard.Lines).Count -eq 4 -and $Guard.CanCount -eq 4 }
         Get-HVCallCount 'Read-Key' | Should -Be 0
     }
     It 'a window that is closed (cancelled) is code 2' {
-        Mock Show-MarkDialog { @{ Indexes = @(); Cancelled = $true; Shown = $true } }
+        Mock Show-VmMarkDialog { @{ Indexes = @(); Cancelled = $true; Shown = $true } }
         (Select-MoveVMs -Rows $script:Rows -Title 'Move VMs').Code | Should -Be 2
     }
     It 'a name with a control character is shown cleaned in the console list' {

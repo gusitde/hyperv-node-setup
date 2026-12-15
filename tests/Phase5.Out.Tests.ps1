@@ -53,7 +53,7 @@ Describe 'flow O: the list' {
         $script:Cannot = @($global:HVOutTables[1])
     }
     It 'lists the VMs of this server that can move, not the test VM, and says so' {
-        @($script:Can | ForEach-Object { $_.VM }) | Should -Be @('APP-NEW01', 'APP-OFF01')
+        @($script:Can | ForEach-Object { $_.VM }) | Should -Be @('APP-ISO01', 'APP-NEW01', 'APP-OFF01') -Because 'an ISO is a warning: it keeps no VM out'
         @(Get-HVLineMatch '^INFO The test VM VM01 of this server is not listed: it is no VM of the cluster\.$').Count | Should -Be 1
         ($script:Can | Where-Object { $_.VM -eq 'APP-NEW01' }).State | Should -Be 'Running'
         ($script:Can | Where-Object { $_.VM -eq 'APP-OFF01' }).State | Should -Be 'Off'

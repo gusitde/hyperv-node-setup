@@ -18,28 +18,29 @@ function Get-MoveClusterSide {
 }
 
 # The VMs of this server, judged against the cluster side, each with where the record says it came
-# from. Returns @{ Code; Can; Cannot }: Code 1 after the FAIL line when the VMs cannot be read. A VM
-# with an entry that an earlier run left open is never offered for marking.
+# from. Returns @{ Code; Can; Cannot; Warn }: Code 1 after the FAIL line when the VMs cannot be read.
+# Cannot holds the VMs with a critical finding, Warn the VMs of Can with a warning (Move/Critical.ps1).
+# A VM with an entry that an earlier run left open is never offered for marking.
 function Get-MoveOutList {
     param($Run)
     try { $rows = @(Get-MoveRows -Fqdn '' -Side 'host' -Label $Run.HostLabel) }
     catch {
         Write-Line 'FAIL' "The VMs of this server could not be read ($(Get-MoveErrorLine $_)). Nothing was moved."
-        return @{ Code = 1; Can = @(); Cannot = @() }
+        return @{ Code = 1; Can = @(); Cannot = @(); Warn = @() }
     }
     $side = Get-MoveClusterSide -Run $Run
     Write-Line 'INFO' "The test VM $($Run.Cfg.VMName) of this server is not listed: it is no VM of the cluster."
-    $out = @{ Code = 0; Can = @(); Cannot = @() }
+    $out = @{ Code = 0; Can = @(); Cannot = @(); Warn = @() }
     $test = @(Get-MoveTestIds -Run $Run -HostRows $rows)
     $open = Get-MoveOpenById -Record $Run.Record
     foreach ($row in @($rows | Where-Object { -not (Test-MoveIsTestVM -Ids $test -Row $_) })) {
         $origin = Get-MoveOrigin -Record $Run.Record -Id "$($row.id)"
         if ($origin) { $row | Add-Member -NotePropertyName note -NotePropertyValue "came from $($origin.from), $($origin.fromFolder)" -Force }
-        $why = @(@(Get-MoveOpenBlocker -Open $open -Row $row) | Where-Object { $_ })
-        $why += @(Get-MoveVMBlockers -Row $row -Target $side) + @(Get-MoveRoomBlockers -Row $row -Target $side)
+        $left = "$(Get-MoveOpenBlocker -Open $open -Row $row)"
+        $why = @(@($left) + @(Get-MoveVMBlockers -Row $row -Target $side) + @(Get-MoveRoomBlockers -Row $row -Target $side) | Where-Object { $_ })
         $why += @(Get-MoveTwinBlockers -Row $row -Target $side -Where $null)
         if (Test-ClusterLinkTwoEditions -Link $Run.Link) { $why += @(Get-MoveCopyParentBlockers -Row $row) }
-        if ($why.Count -eq 0) { $out.Can += $row } else { $out.Cannot += @{ Row = $row; Why = $why } }
+        Add-MoveListRow -Out $out -Row $row -Parts (Split-MoveReasons -Row $row -Target $side -Open $left -All $why)
     }
     return $out
 }
@@ -198,9 +199,9 @@ function Invoke-MoveOut {
     if ($gate -ne 0) { return $gate }
     $list = Get-MoveOutList -Run $Run
     if ($list.Code -ne 0) { return $list.Code }
-    Write-MoveLists -Can $list.Can -Cannot $list.Cannot
+    Write-MoveLists -Can $list.Can -Cannot $list.Cannot -Warn $list.Warn
     Write-MoveOutNotes -Run $Run
-    $pick = Select-MoveVMs -Rows $list.Can -Title 'Move VMs from this server to the cluster'
+    $pick = Select-MoveVMs -Rows $list.Can -Blocked $list.Cannot -Warn $list.Warn -Title 'Move VMs from this server to the cluster'
     if ($pick.Code -ne 0) { return $pick.Code }
     $place = Select-MoveOutPlace -Run $Run -Rows $pick.Rows
     if ($place.Code -ne 0) { return $place.Code }

@@ -165,6 +165,15 @@ function global:Install-HVMocksMoveRights {
     }
 }
 
+# The processors of this server for the sums of the marking: 64 logical processors and none in use, unless the world says otherwise
+# (world key HostCpuCount: @{ Logical; Now }).
+function global:Install-HVMocksMoveBudget {
+    Mock Get-MoveHostCpu {
+        if ($global:HVWorld.HostCpuCount) { return $global:HVWorld.HostCpuCount }
+        @{ Logical = 64; Now = 0 }
+    }
+}
+
 # The account of the test: -ProtectedUsers puts the group Protected Users (SID ending in -525) into the token, -Sensitive sets the flag
 # "sensitive and cannot be delegated", -TokenFails / -FlagFails make that read throw the text.
 function global:Set-HVMoveAccount {

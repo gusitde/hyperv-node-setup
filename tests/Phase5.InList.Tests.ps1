@@ -81,15 +81,15 @@ Describe 'Phase 5 flow I: the two lists' {
 
     It 'shows the VMs that can move with their node, state, disks and role, in the order of the nodes and names' {
         $can = @(Get-HVInTable -Column 'Cluster role')
-        @($can | ForEach-Object { $_.VM }) | Should -Be @('X', 'D')
-        $x = $can[0]
+        @($can | ForEach-Object { $_.VM }) | Should -Be @('B', 'X', 'D') -Because 'B has warnings only (a TPM, an ISO): a warning keeps no VM out'
+        $x = $can[1]
         $x.On | Should -Be 'AZL-N1'
         $x.State | Should -Be 'Running'
         $x.Disks | Should -Be '96 GB'
         $x.'Cluster role' | Should -Be 'yes'
         $x.Switch | Should -Be 'ExtSwitch'
-        $can[1].State | Should -Be 'Off'
-        $can[1].On | Should -Be 'AZL-N2'
+        $can[2].State | Should -Be 'Off'
+        $can[2].On | Should -Be 'AZL-N2'
     }
 
     It 'shows the VMs that cannot move with every reason in one row, the VM of Azure Local itself among them' {
@@ -187,7 +187,8 @@ Describe 'Phase 5 flow I: the marking' {
     }
 
     It 'with nothing that can move there is nothing to mark: FAIL line, exit 1' {
-        $global:HVWorld.PortFeatureFails = 'access is denied'
+        Clear-HVInVms
+        $null = Add-HVInVm -Name 'P' -Vm @{ Extra = @{ Pass = 1 } }
         Invoke-HVIn -Marks @('1') -Answers @('y', 'y', 'y') | Should -Be 1
         (Get-HVInLines 'FAIL' 'There is no VM to mark. Nothing was moved.').Count | Should -Be 1
         (Get-HVInLines 'INFO' 'None.').Count | Should -Be 1
@@ -201,8 +202,8 @@ Describe 'Phase 5 flow I: more than 30 VMs are marked in pages, and the marks st
         Clear-HVInVms
         foreach ($i in 1..35) { $null = Add-HVInVm -Name ('V{0:D2}' -f $i) }
         Invoke-HVIn -Marks @('1', '>', '1') -Answers @('n') | Should -Be 2
-        Get-HVInAt 'Page 1 of 2: lines 1 to 30 of 35.' | Should -BeGreaterThan 0
-        Get-HVInAt 'Page 2 of 2: lines 31 to 35 of 35.' | Should -BeGreaterThan 0
+        Get-HVInAt 'Page 1 of 2: lines 1 to 30 of 36.' | Should -BeGreaterThan 0 -Because 'the list holds every VM: 35 and the one of Azure Local itself'
+        Get-HVInAt 'Page 2 of 2: lines 31 to 36 of 36.' | Should -BeGreaterThan 0
         Get-HVInAt 'Marked on all pages: 2.' | Should -BeGreaterThan 0
         @(Get-HVInTable -Column 'Now on' | ForEach-Object { $_.VM }) | Should -Be @('V01', 'V31')
         Assert-HVInNoChange

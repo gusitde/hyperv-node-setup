@@ -24,11 +24,13 @@ function Test-MoveIsTestVM {
 
 # What the list's facts already show against a move of a VM of the cluster to this server: the VM,
 # the processors, the room, twins and names, the cards, the care rules for a VM with a role, and, on a
-# node of the other edition (every move from it is by copy), a disk that stands on another disk.
+# node of the other edition (every move from it is by copy), a disk that stands on another disk. The
+# processors are not judged for such a node: a move by copy shuts the VM down and starts it again.
 function Get-MoveInReasons {
     param($Run, $Row, $Target)
     $node = @($Run.Nodes | Where-Object { "$($_.Name)" -eq "$($Row.computer)" })[0]
-    $cpu = @{ From = (Get-MoveRunCpu -Run $Run -Node $node); To = (Get-MoveRunCpu -Run $Run -Node $null) }
+    $cpu = $null
+    if (-not ($node -and $node.TwoEditions)) { $cpu = @{ From = (Get-MoveRunCpu -Run $Run -Node $node); To = (Get-MoveRunCpu -Run $Run -Node $null) } }
     $found = @(Get-MoveBlockers -Row $Row -Target $Target -Where $null -FolderState '' -Cpu $cpu -Live 'yes')
     if ($Row.clustered) {
         $found += @(Get-MoveCareBlockers -Group @{ Name = '' } -Proof $Run.Record.Proof -Gap $Run.Gap -Id "$($Row.id)" -Accepted ([bool]$Run.Unproven))
@@ -46,8 +48,9 @@ function Set-MoveInChosen {
     }
 }
 
-# The VMs of the usable nodes, read now, judged against this server. Returns @{ Can; Cannot }:
-# Cannot holds @{ Row; Why } each. A node whose VMs cannot be read is said.
+# The VMs of the usable nodes, read now, judged against this server. Returns @{ Can; Cannot; Warn;
+# Target }: Cannot holds @{ Row; Why } for each VM with a critical finding (Move/Critical.ps1), Warn
+# the same for each VM of Can that has a warning. A node whose VMs cannot be read is said.
 # A VM with an entry that an earlier run left open is never offered for marking.
 function Get-MoveInList {
     param($Run)
@@ -59,12 +62,13 @@ function Get-MoveInList {
         catch { Write-Line 'WARN' "The VMs of $($node.Name) could not be read ($(Get-MoveErrorLine $_)): they are not listed." }
     }
     Set-MoveInChosen -Target $target -Rows $rows
-    $out = @{ Can = @(); Cannot = @() }
+    $out = @{ Can = @(); Cannot = @(); Warn = @(); Target = $target }
     $test = @(Get-MoveTestIds -Run $Run -HostRows @($target.Rows))
     $open = Get-MoveOpenById -Record $Run.Record
     foreach ($row in @($rows | Where-Object { -not (Test-MoveIsTestVM -Ids $test -Row $_) })) {
-        $why = @(@(Get-MoveOpenBlocker -Open $open -Row $row) + @(Get-MoveInReasons -Run $Run -Row $row -Target $target) | Where-Object { $_ })
-        if ($why.Count -eq 0) { $out.Can += $row } else { $out.Cannot += @{ Row = $row; Why = $why } }
+        $left = "$(Get-MoveOpenBlocker -Open $open -Row $row)"
+        $why = @(@($left) + @(Get-MoveInReasons -Run $Run -Row $row -Target $target) | Where-Object { $_ })
+        Add-MoveListRow -Out $out -Row $row -Parts (Split-MoveReasons -Row $row -Target $target -Open $left -All $why)
     }
     return $out
 }
@@ -239,10 +243,11 @@ function Invoke-MoveIn {
     $gate = Get-MoveFlowStart -Run $Run -In $true
     if ($gate -ne 0) { return $gate }
     $list = Get-MoveInList -Run $Run
-    Write-MoveLists -Can $list.Can -Cannot $list.Cannot
+    Write-MoveLists -Can $list.Can -Cannot $list.Cannot -Warn $list.Warn
     Write-Line 'INFO' 'The list is read now from the cluster: it is the list of the report as it is at this moment.'
     if ($Run.Cloud.State -ne 'no') { Write-Line 'INFO' 'Each VM you mark is confirmed on its own: this server cannot see which VMs were made in Azure.' }
-    $pick = Select-MoveVMs -Rows $list.Can -Title 'Move VMs from the cluster to this server'
+    $mark = @{ Rows = $list.Can; Blocked = $list.Cannot; Warn = $list.Warn; Budget = (New-MoveBudget -Target $list.Target) }
+    $pick = Select-MoveVMs @mark -Title 'Move VMs from the cluster to this server'
     if ($pick.Code -ne 0) { return $pick.Code }
     Set-MoveRunLive -Run $Run -Rows $pick.Rows
     $kinds = Confirm-MoveInSwitchKinds -Run $Run -Rows $pick.Rows

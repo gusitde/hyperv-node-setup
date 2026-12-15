@@ -42,17 +42,12 @@ function Get-MoveSameFileName {
 # what does not travel with a VM.
 function Get-MoveVMBlockers {
     param($Row, $Target)
-    $at = Get-MoveTargetText $Target
     $found = @()
     if (@('Running', 'Off') -notcontains "$($Row.state)") { $found += "its state is $($Row.state): only a VM that is running or off is moved" }
     if (-not $Row.statusOk) { $found += "Hyper-V reports '$($Row.status)' for it, not 'Operating normally': a backup, a merge or a move may be running" }
     $platform = Get-MovePlatformWhy -Row $Row
     if ($platform) { $found += $platform }
-    $versions = @($Target.Versions | Where-Object { $_ })
-    if ($versions.Count -gt 0 -and $versions -notcontains "$($Row.version)") {
-        $found += ("its configuration version $($Row.version) does not run on $at (which runs $($versions -join ', ')): a VM cannot be taken " +
-            'to an older configuration version, not even shut down')
-    }
+    $found += @(Get-MoveVersionBlockers -Row $Row -Target $Target)
     $found += @(Get-MoveDeviceBlockers -Row $Row)
     $same = Get-MoveSameFileName -Row $Row
     if ($same) { $found += "two of its disks have the same file name ($same): one folder cannot hold both" }
@@ -69,10 +64,7 @@ function Get-MoveVMBlockers {
 # key, an ISO, a replication, a size that could not be read.
 function Get-MoveDeviceBlockers {
     param($Row)
-    $found = @()
-    if ([int]$Row.passThrough -gt 0) { $found += 'it has a pass-through disk: a physical disk does not travel with a VM' }
-    if ([int]$Row.devices -gt 0) { $found += 'it has an assigned device or a GPU partition: hardware of its server does not travel with a VM' }
-    if ($Row.sharedDisk) { $found += 'it has a shared virtual disk (a guest cluster): such a disk does not travel with one VM' }
+    $found = @(Get-MoveHardwareBlockers -Row $Row)
     if ($Row.tpm) { $found += 'it has a virtual TPM: its key protector must be at the destination first, and this wizard does not carry it' }
     if ([int]$Row.iso -gt 0) { $found += 'an ISO is attached: Hyper-V stops the move with error 0xC03A0014: eject it first' }
     if ($Row.replication) { $found += "Hyper-V Replica is set up for it ($($Row.replication)): the replication does not follow a move made here" }
@@ -110,18 +102,7 @@ function Get-MoveCpuBlockers {
 function Get-MoveRoomBlockers {
     param($Row, $Target)
     $at = Get-MoveTargetText $Target
-    $found = @()
-    if ($null -ne $Row.usedGB -and $null -ne $Target.FreeGB) {
-        $need = [math]::Round([double]$Row.usedGB * 1.05 + 10, 1)
-        $free = "$(Format-Number $Target.FreeGB 1) GB are free on the volume"
-        if ($Target.Limit -eq 'pool') { $free = "the storage pool that all volumes of the cluster share has room for $(Format-Number $Target.FreeGB 1) GB" }
-        if ($need -gt [double]$Target.FreeGB) { $found += "too little free space on ${at}: its disks need $(Format-Number $need 1) GB; $free" }
-    }
-    if ($Row.running -and $null -ne $Target.FreeMemoryGB) {
-        $need = [math]::Round([double]$Row.memNeedGB + 2, 1)
-        $free = "$(Format-Number $Target.FreeMemoryGB 1) GB are free"
-        if ($need -gt [double]$Target.FreeMemoryGB) { $found += "too little free memory on $at for a running VM: it needs $(Format-Number $need 1) GB, $free" }
-    }
+    $found = @(Get-MoveFitBlockers -Row $Row -Target $Target)
     foreach ($fact in @($Target.Unread | Where-Object { $_ -and ($_.Only -ne 'running' -or $Row.running) })) {
         $found += "$($fact.What) could not be read on ${at}: $($fact.Why)"
     }
