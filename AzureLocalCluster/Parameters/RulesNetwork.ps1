@@ -121,7 +121,9 @@ function Get-ParametersIdracCheck {
 }
 
 # The first of the six addresses in a row for the cluster's own services: all six are addresses of machines in the
-# management network, and none is the gateway, a DNS server, or the address of a server or of an iDRAC of the plan.
+# management network, none lies in a range that Azure Local keeps for itself, and none is the gateway, a DNS server,
+# or the address of a server or of an iDRAC of the plan. Each of the six is looked at, not the first alone: in a
+# wide network a row can start outside a kept range and run into it.
 function Get-ParametersPoolCheck {
     param([string]$Value, $Bag, [int]$Index)
     $doubt = Get-ParametersAddressDoubt -Address $Value
@@ -130,7 +132,8 @@ function Get-ParametersPoolCheck {
     $taken = @(Get-ParametersOtherServers -Bag $Bag -Field 'address' -Index 0) + @(Get-ParametersIdracAddresses -Bag $Bag -Index 0)
     for ($number = $first; $number -le ($first + 5); $number++) {
         $address = ConvertTo-ParametersAddress $number
-        $why = Get-ParametersInSubnetDoubt -Address $address -Bag $Bag
+        $why = Get-ParametersAddressDoubt -Address $address
+        if (-not $why) { $why = Get-ParametersInSubnetDoubt -Address $address -Bag $Bag }
         if (-not $why -and $taken -contains $address) { $why = 'a server or an iDRAC of the plan has that address' }
         $run = "the six addresses run to $(ConvertTo-ParametersAddress ($first + 5))"
         if ($why) { return (New-ParametersCheck -Value $Value -Doubt "$run; $($address): $why") }

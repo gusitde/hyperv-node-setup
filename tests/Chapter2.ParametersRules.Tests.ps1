@@ -122,6 +122,13 @@ Describe 'Entry 22, step 22.2: the rules of the names and the addresses' {
         (Get-Prule poolFirst '172.20.1.50' 0 $high).Doubt | Should -Be ''
         (Get-Prule poolFirst '172.20.1.250' 0 $high).Doubt | Should -Match '\Athe six addresses run to 172\.20\.1\.255; 172\.20\.1\.255: it is no address'
         (ConvertTo-ParametersAddress (ConvertTo-ParametersNumber '255.255.255.254')) | Should -Be '255.255.255.254'
+        # A wide network: a row that starts outside a range that Azure Local keeps for itself and runs into it.
+        $wide = New-PruleBag -Gateway '10.0.0.1'
+        $wide.Now['network.prefix'] = '8'
+        $kept = 'Azure Local keeps that range for itself'
+        (Get-Prule poolFirst '10.243.255.252' 0 $wide).Doubt | Should -Be "the six addresses run to 10.244.0.1; 10.244.0.0: it lies in 10.244.0.0/16: $kept"
+        (Get-Prule poolFirst '10.95.255.254' 0 $wide).Doubt | Should -Be "the six addresses run to 10.96.0.3; 10.96.0.0: it lies in 10.96.0.0/24: $kept"
+        (Get-Prule poolFirst '10.243.255.250' 0 $wide).Doubt | Should -Be ''
     }
 
     # Given a typed name of the unit, of the deployment account, of the vault or of the witness; When its rule looks at
