@@ -5,8 +5,14 @@ function Get-ChapterTwoRunningAccount {
     return "$([System.Security.Principal.WindowsIdentity]::GetCurrent().Name)"
 }
 
-# An account of Active Directory by its sign-in name (DOMAIN\name, name, or name@domain): @{ Name; Enabled }, or $null
-# when the directory has no such account. A name with a character that no sign-in name has is not looked up.
+# The security identifier of the account that runs the wizard. One account has one, however its name is written
+# (DOMAIN\name, name, or name@domain): two names are the same account when it is the same.
+function Get-ChapterTwoRunningSid {
+    return "$([System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value)"
+}
+
+# An account of Active Directory by its sign-in name (DOMAIN\name, name, or name@domain): @{ Name; Enabled; Sid }, or
+# $null when the directory has no such account. A name with a character that no sign-in name has is not looked up.
 function Get-ChapterTwoDirectoryUser {
     param([string]$SignIn)
     $name = ("$SignIn".Trim() -split '\\')[-1]
@@ -15,7 +21,7 @@ function Get-ChapterTwoDirectoryUser {
     if ($name -like '*@*') { $by = 'UserPrincipalName' }
     $user = @(Get-ADUser -Filter "$by -eq '$name'" -ErrorAction Stop)[0]
     if (-not $user) { return $null }
-    return @{ Name = "$($user.SamAccountName)"; Enabled = [bool]$user.Enabled }
+    return @{ Name = "$($user.SamAccountName)"; Enabled = [bool]$user.Enabled; Sid = "$($user.SID)" }
 }
 
 # The units directly below a place of the directory, as distinguished names, by name.

@@ -8,11 +8,12 @@
     Runs = 'the loaner, by an administrator of the customer: a domain administrator who is owner or user access administrator of the subscription'
     Kind = 'It changes Active Directory and Azure: rights are given to two named accounts.'
     Lead = @(
-        'For the administrator who grants, not for the person who does the work. The two accounts of',
-        'that person are named: the account in Active Directory and the account in Azure. Before',
-        'anything is given, the entry explains every right in plain words: what it lets the account',
-        'do, where, which part of the work needs it, and what is not given. Then it gives exactly',
-        'these rights, and records them, so that they can be taken back when the work is done.'
+        'For the administrator who gives the rights, not for the person who does the work: they are',
+        'never one account. The entry takes the two accounts of that person from step 20.2. First it',
+        'tests that you can give every right. Before anything is given, it explains every right in',
+        'plain words: what it lets the account do, where, which part of the work needs it, and what',
+        'is not given. Then it gives exactly these rights, validates each one by reading it back, and',
+        'records them, so that they can be taken back when the work is done.'
     )
     Back = @(
         'Entry 21 again offers "Take the rights back": everything the record names is removed, and',
@@ -23,13 +24,15 @@
             Id = '21.1'; Name = 'The two accounts'
             Marks = @()
             What = @(
-                'asks: which account in Active Directory does the work, and which account in Azure? You type',
-                'the two sign-in names, for example consultant@corp.example and consultant@partner.example.',
-                'It reads the first in Active Directory and the second in Entra ID: each is there, is',
-                'enabled, and is not a protected account.'
+                'takes the two accounts of the person who does the work from the parameters file, as you',
+                'named them in step 20.2, for example consultant@corp.example and consultant@partner.example.',
+                'It reads the first in Active Directory and the second in Entra ID again: each is there, is',
+                'enabled, and is no administrator of the directory (not a protected account). It stops when',
+                'step 20.2 was answered by the person who does the work: this entry is the administrator''s.'
             )
             Why = @(
-                'rights go to named accounts of one person, not to a group that everybody is in.'
+                'rights go to named accounts of one person, not to a group that everybody is in, and never to',
+                'the account that gives them.'
             )
             Risk = @()
             Command = 'Get-ADUser; Get-AzADUser (reads only)'

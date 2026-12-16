@@ -1,5 +1,6 @@
-# Step 20.2 for real: who and where. It signs in to Azure, asks who does the work and where the new cluster will live,
-# offering a list wherever one can be read, and writes the answers into the parameters file. It changes no server, no
+# Step 20.2 for real: who and where. It signs in to Azure, asks where the new cluster will live, offering a list wherever
+# one can be read, and asks for the two people of the work: the administrator who gives the rights and the person who
+# does the work, who are never one account. It writes the answers into the parameters file. It changes no server, no
 # directory and no cloud: it writes one file next to the script.
 
 # The step, from its texts in the data file. Its question marks are its own questions: it asks no yes before them.
@@ -27,8 +28,14 @@ function Get-WhoStepLeftOut {
 # The answers as the sections of the parameters file.
 function ConvertTo-WhoSections {
     param($Answers)
+    $worker = $Answers.People.Worker
+    $own = $Answers.People.Administrator
+    $who = [ordered]@{ answeredBy = "$($Answers.People.Role)" }
+    $who.worker = [ordered]@{ directoryAccount = "$($worker.DirectoryAccount)"; azureAccount = "$($worker.AzureAccount)" }
+    $who.worker.azureObjectId = "$($worker.AzureId)"
+    $who.administrator = [ordered]@{ directoryAccount = "$($own.DirectoryAccount)"; azureAccount = "$($own.AzureAccount)" }
     return [ordered]@{
-        who = [ordered]@{ directoryAccount = "$($Answers.DirectoryAccount)"; azureAccount = "$($Answers.AzurePerson)"; signedInAs = "$($Answers.SignedIn)" }
+        who = $who
         azure = [ordered]@{ tenantId = "$($Answers.Subscription.TenantId)"; subscriptionId = "$($Answers.Subscription.Id)"
             subscriptionName = "$($Answers.Subscription.Name)"; region = "$($Answers.Region.Name)"; regionText = "$($Answers.Region.Text)"
             resourceGroup = "$($Answers.Group.Name)"; resourceGroupIsNew = [bool]$Answers.Group.IsNew }
@@ -47,8 +54,7 @@ function Invoke-WhoStep {
     $a.Subscription = Read-WhoSubscription
     $a.Region = Read-WhoRegion
     $a.Group = Read-WhoGroup -Region $a.Region
-    $a.DirectoryAccount = Read-WhoDirectoryAccount
-    $a.AzurePerson = Read-WhoAzurePerson -SignedIn $a.SignedIn
+    $a.People = Read-WhoPeople -SignedIn $a.SignedIn
     $a.UnitPlace = Read-WhoUnitPlace
     Save-ChapterTwoParameters -Sections (ConvertTo-WhoSections -Answers $a)
     $Step.Data.Answers = $a
@@ -62,11 +68,12 @@ function Test-WhoStep {
     $saved = Read-ChapterTwoParameters
     $kind = 'there already'
     if ($a.Group.IsNew) { $kind = 'new, not made yet' }
-    $good = "Active Directory account $($a.DirectoryAccount); Azure account $($a.AzurePerson); subscription $($a.Subscription.Name); " +
+    $good = "$(Get-WhoPeopleText -People $a.People); subscription $($a.Subscription.Name); " +
         "group $($a.Group.Name) ($kind) in $($a.Region.Text); the unit will be made in $($a.UnitPlace)"
-    $path = Get-ChapterTwoParametersPath
-    if ("$($saved.azure.subscriptionId)" -ne "$($a.Subscription.Id)" -or "$($saved.directory.unitPlace)" -ne "$($a.UnitPlace)") {
-        return (New-StepCheck -Ok $false -Good $good -Bad "the parameters file $path does not hold the answers")
+    $held = @("$($saved.azure.subscriptionId)", "$($saved.directory.unitPlace)", "$($saved.who.worker.directoryAccount)")
+    $asked = @("$($a.Subscription.Id)", "$($a.UnitPlace)", "$($a.People.Worker.DirectoryAccount)")
+    if (($held -join '|') -ne ($asked -join '|')) {
+        return (New-StepCheck -Ok $false -Good $good -Bad "the parameters file $(Get-ChapterTwoParametersPath) does not hold the answers")
     }
     $now = "$((Get-AzContext -ErrorAction SilentlyContinue).Subscription.Id)"
     return (New-StepCheck -Ok ($now -eq "$($a.Subscription.Id)") -Good $good -Bad 'this window does not work in the chosen subscription')
