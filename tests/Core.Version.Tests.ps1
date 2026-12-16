@@ -17,6 +17,10 @@ Describe 'The version is 2.4.5' {
         $manifest.ModuleVersion | Should -Be '2.4.5'
         $manifest.ModuleVersion | Should -Be $script:ScriptVersion
     }
+    It 'the manifest of chapter 2 (the module AzureLocalCluster) says the same: the zip carries one version' {
+        $manifest = Import-PowerShellDataFile -LiteralPath (Join-Path $global:HVRoot 'AzureLocalCluster/AzureLocalCluster.psd1')
+        $manifest.ModuleVersion | Should -Be $script:ScriptVersion
+    }
     It 'the banner shows it: V 2.4.5' {
         Write-Banner
         ($global:HVConsole -join "`n") | Should -Match 'V 2\.4\.5'

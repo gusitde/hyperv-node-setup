@@ -40,8 +40,9 @@ Fork, change, and open a pull request. The house rules:
    never typed.
 2. **The code rule.** Files under 300 lines, functions under 30 lines, nesting at most 3 levels,
    lines at most 160 characters. The code runs in Windows PowerShell 5.1: no ternary, no `??`, no
-   `&&` in PowerShell code, no `-Parallel`. After a part file of `HyperVNode/` is added or removed,
-   run `python3 -B tools/build_release.py --parts`.
+   `&&` in PowerShell code, no `-Parallel`. After a part file of `HyperVNode/` or of
+   `AzureLocalCluster/` is added or removed, run `python3 -B tools/build_release.py --parts`: it
+   writes the list of parts of both folders.
 3. **A console text changes together with its test and its page.** A test takes every expected text
    from the code or from a run, never from memory. When a line on the console changes, change in the
    same pull request the tests that expect it, the guide (`source/guide/`), the stored runs
@@ -63,7 +64,7 @@ tests and the second checker call it). From the root of the repository:
 
 ```shell
 pwsh -NoProfile -Command "Invoke-Pester -Path ./tests"
-pwsh -NoProfile -File ./tools/Test-CodeRules.ps1 ./HyperVNode ./Setup-HyperVNode.ps1 ./tools ./tests
+pwsh -NoProfile -File ./tools/Test-CodeRules.ps1 ./HyperVNode ./AzureLocalCluster ./Setup-HyperVNode.ps1 ./Setup-AzureLocalCluster.ps1 ./Update-HyperVNode.ps1 ./tools ./tests
 python3 tools/Test-SourceRules.py source tools
 ```
 

@@ -10,6 +10,7 @@ Get-FileHash .\HyperV-Node-Setup-2.4.5.zip -Algorithm SHA256
 3. Unzip the file and copy the whole folder `HyperV-Node-Setup` to the server, to `C:\Program Files\HyperV-Node-Setup`. Why there: under C:\ every user of the server may add files to a new folder, and the wizard trusts what it finds in its folder. Under Program Files only administrators may. The folder must hold at least:
    - `Setup-HyperVNode.ps1`, the launcher
    - the folder `HyperVNode`, which holds the work, with `HyperVNode\Parts.psd1`, the list of its files. It must stay next to the launcher.
+   - the folder `AzureLocalCluster`, which holds chapter 2 (the entries 20 to 30 of the first page), with `AzureLocalCluster\Parts.psd1`, the list of its files, and `Setup-AzureLocalCluster.ps1`, which starts chapter 2 alone. The folder must stay next to the folder `HyperVNode`. Without it the first page shows chapter 1 only.
    - `REPORT-TEMPLATE.html`, the page that phase 4 fills in
    - `HyperV-Node.example.json`, the example of the settings file (way 2)
    - `DRY-RUN.html`, every screen of every step as the wizard prints it (you read it; the wizard does not need it)
@@ -23,6 +24,12 @@ FAILED: the module HyperVNode could not be loaded: the folder HyperVNode is not 
 ```
 
    Copy the whole folder from the zip again. Do not add your own files to `HyperVNode`.
+
+   Chapter 2 is checked the same way, when one of its entries is chosen: chapter 1 starts and works whatever the state of the folder `AzureLocalCluster` is. When a file of that folder is missing, or a script was added to it, the entry does not start. It says the line below, and Enter takes you back to the first page:
+
+```
+  FAIL  Chapter 2 cannot start: the folder AzureLocalCluster is not as the zip holds it (missing: ...; not a part of the wizard: ...). Copy the whole folder from the zip again. Nothing was run.
+```
 4. Open PowerShell as Administrator: Start > type PowerShell > right-click > Run as administrator. It must be Windows PowerShell, not PowerShell 7.
 5. Change to the folder:
 
@@ -48,14 +55,14 @@ Set-ExecutionPolicy -Scope Process Bypass -Force
 .\Update-HyperVNode.ps1 -Folder 'C:\Program Files\HyperV-Node-Setup'
 ```
 
-What the update does, in this order: it copies the folder you use, as it is, to a folder next to it (`<folder>.before-<new version>-<date>-<time>`); it replaces `Setup-HyperVNode.ps1`, the pages and the folder `HyperVNode` as a whole with the files of the new version; it compares every one of those files by SHA-256 with the new version; and it reads every other file at the top of the folder before and after, also by SHA-256, and says that they are as they were. Its last lines are, for example:
+What the update does, in this order: it copies the folder you use, as it is, to a folder next to it (`<folder>.before-<new version>-<date>-<time>`); it replaces `Setup-HyperVNode.ps1`, `Setup-AzureLocalCluster.ps1`, the pages and the two folders `HyperVNode` and `AzureLocalCluster`, each as a whole, with the files of the new version (a folder that had no chapter 2 gets it here); it compares every one of those files by SHA-256 with the new version; and it reads every other file at the top of the folder before and after, also by SHA-256, and says that they are as they were. Its last lines are, for example:
 
 ```
   OK    C:\Program Files\HyperV-Node-Setup holds version 2.4.3 now: 201 file(s) of the wizard, each the same as in this folder (SHA-256).
   OK    21 other file(s) are as they were (SHA-256 before and after): HyperV-Node.answers.json, HyperV-Node.phases.json, HyperV-Node.scan.json, HyperV-Node.report.html, and 17 log and support file(s).
 ```
 
-It changes nothing on the server but that folder. It refuses, and changes nothing, when the folder holds no wizard, when it holds a newer version than the zip, and when the folder the update was started from was itself used by the wizard (it holds saved files): start it from a folder unzipped fresh from the zip. A no changes nothing (exit code 2). When a step of the update fails, its FAIL line gives the reason and the two commands that put the folder back as it was. Remove the copy next to the folder once the new version has run. Close the wizard before the update when it is open from that folder; the update from entry U ends it for you.
+It changes nothing on the server but that folder. It refuses, and changes nothing, when the folder holds no wizard, when it holds a newer version than the zip, when the folder the update was started from does not hold chapter 2 (a copy that did not finish), and when that folder was itself used by the wizard (it holds saved files): start it from a folder unzipped fresh from the zip. A no changes nothing (exit code 2). When a step of the update fails, its FAIL line gives the reason and the two commands that put the folder back as it was. Remove the copy next to the folder once the new version has run. Close the wizard before the update when it is open from that folder; the update from entry U ends it for you.
 
 **Or: start in a new folder and import.** You can also keep the old folder as it is and go on in a new one. Unzip the new version to a new folder under `C:\Program Files` (for example `C:\Program Files\HyperV-Node-Setup-2.4.3`), start the wizard there, and type I on the first page. A folder window opens (on a server without a desktop the path is typed): choose the folder of the earlier install. The wizard reads that folder first and says what it holds, then asks once: "Take what the wizard saved in <folder> into this folder?". After the yes it copies the answers, the notes of the phases, the scan, the reports, the records and the logs into the new folder, compares each by SHA-256, and ends; start it again and the first page shows the phases you have done. The folder of the earlier install is not changed.
 

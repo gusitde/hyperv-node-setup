@@ -18,6 +18,12 @@
       "description": "The first page: five phases chosen by number (set up this node, link with the cluster, scan both sides, create the report, move VMs), the two entries for the test VM and the settings. Run it on the server, in Windows PowerShell 5.1 as Administrator."
     },
     {
+      "id": "chapter-2",
+      "label": "Chapter 2 alone (dry run)",
+      "command": ".\\Setup-AzureLocalCluster.ps1",
+      "description": "The page of chapter 2, the new cluster: its entries 20 to 30, which the first page of the wizard lists as well. In this version every entry is a dry run: it shows its steps and asks its questions as the real run will, and changes nothing."
+    },
+    {
       "id": "check-ready",
       "label": "Readiness list",
       "command": ".\\Setup-HyperVNode.ps1 -CheckReady",
@@ -44,7 +50,7 @@
     {
       "id": "code-rules",
       "label": "Code rule (PowerShell)",
-      "command": "pwsh -NoProfile -File ./tools/Test-CodeRules.ps1 ./HyperVNode ./Setup-HyperVNode.ps1 ./tools ./tests",
+      "command": "pwsh -NoProfile -File ./tools/Test-CodeRules.ps1 ./HyperVNode ./AzureLocalCluster ./Setup-HyperVNode.ps1 ./Setup-AzureLocalCluster.ps1 ./Update-HyperVNode.ps1 ./tools ./tests",
       "description": "Files under 300 lines, functions under 30 lines, nesting at most 3 levels, lines at most 160 characters. Exit code 1 when there is a break."
     },
     {

@@ -202,7 +202,7 @@ cd hyperv-node-setup
 pwsh -NoProfile -Command "Invoke-Pester -Path ./tests"
 
 # 2. Check the code rule over the module, the launcher, the tools, the tests and the page sources
-pwsh -NoProfile -File ./tools/Test-CodeRules.ps1 ./HyperVNode ./Setup-HyperVNode.ps1 ./tools ./tests
+pwsh -NoProfile -File ./tools/Test-CodeRules.ps1 ./HyperVNode ./AzureLocalCluster ./Setup-HyperVNode.ps1 ./Setup-AzureLocalCluster.ps1 ./Update-HyperVNode.ps1 ./tools ./tests
 python3 tools/Test-SourceRules.py source tools
 ```
 
@@ -455,6 +455,9 @@ the server needs:
 | --- | --- |
 | `Setup-HyperVNode.ps1` | The wizard: start this one |
 | `HyperVNode/` | Its code, as a PowerShell module of small files, and `HyperVNode/Parts.psd1`, the list of those files |
+| `AzureLocalCluster/` | Chapter 2 (the new cluster): its code and the steps of its entries 20 to 30, and `AzureLocalCluster/Parts.psd1`, the list of its part files. It stays next to `HyperVNode/`: the first page starts its entries from there |
+| `Setup-AzureLocalCluster.ps1` | Chapter 2 alone, without the first page. In this version every entry of chapter 2 is a dry run: it shows its steps and asks its questions, and changes nothing |
+| `Update-HyperVNode.ps1` | Puts this version into the folder of the wizard you already use, and keeps what the wizard saved there (way 2 above) |
 | `HyperV-Node.example.json` | The settings as a file, for a run without the questions |
 | `REPORT-TEMPLATE.html` | The page of the sizing report: the wizard fills it; keep it next to the script |
 | `GUIDE.html` | The guide, step by step: open it in a browser first |
@@ -470,8 +473,9 @@ sources of the pages and this README are not in the zip.
 | In the repository | What it is |
 | --- | --- |
 | `HyperVNode/` | The module: `Start` (first page, phases), `Flow` (the step engine), `Phases`, `Setup`, `Storage`, `Network`, `HostRole`, `VM`, `Cluster`, `Move`, `Scan`, `Report`, `Readiness`, `Settings`, `Wizard`, `UI`, `Core` |
+| `AzureLocalCluster/` | The module of chapter 2: `Start` (its own page), `Flow` (how a dry step is shown and asked), `Steps` (one data file per entry, `Entry20.psd1` to `Entry30.psd1`). How a line is written, a question asked and a step logged is the code of `HyperVNode/`, loaded from there and not copied |
 | `tests/` | Pester tests by subject, with every Windows cmdlet stubbed and a stand-in server, so they run wherever PowerShell 7 runs |
-| `tools/` | `Test-CodeRules.ps1` and `Test-SourceRules.py` check the code rule; `Test-MockupRuns.py` checks that every console line of the phase 5 screens of the mock-up is a line of a stored run; `build_readme_pictures.py` builds the pictures of this page from the stored runs; `build_release.py` makes the release zip, and `build_release.py --parts` writes `HyperVNode/Parts.psd1` (run it after a part file is added or removed) |
+| `tools/` | `Test-CodeRules.ps1` and `Test-SourceRules.py` check the code rule; `Test-MockupRuns.py` checks that every console line of the phase 5 screens of the mock-up is a line of a stored run; `build_readme_pictures.py` builds the pictures of this page from the stored runs; `build_release.py` makes the release zip, and `build_release.py --parts` writes `HyperVNode/Parts.psd1` and `AzureLocalCluster/Parts.psd1` (run it after a part file is added or removed) |
 | `source/` | The sources of the four pages, `guide/`, `report/`, `mockup/` and `dryrun/` (with the stored runs in `dryrun/runs/`), and their build scripts `source/build_*.py`; `readme/pictures.json` names the lines of each picture of this page |
 | `docs/img/` | The console pictures of this page, built from the stored runs |
 | `.github/ISSUE_TEMPLATE/` | The issue forms: a lab result, a correction, a gap |
