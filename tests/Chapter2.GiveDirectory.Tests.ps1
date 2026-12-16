@@ -1,0 +1,167 @@
+# Entry 21 of chapter 2, step 21.6 for real: rights in Active Directory (S-GDIR-1 to S-GDIR-7). The step gives the
+# account of the person who does the work the rights of the work that it does not hold, each on the one object it
+# names. In this version that is one right: to make units in the place that step 20.2 named. It reads first, lists on
+# the screen what it will give, asks for the sign-in name of the account, gives with dsacls, notes it in the record,
+# and reads it back from the access list. The stand-in: Helpers/Extra.Give.ps1. Fictional names only. ASCII only.
+
+BeforeAll {
+    . (Join-Path $PSScriptRoot 'Helpers/Load.ps1')
+    $script:C2Root = Join-Path $global:HVRoot 'AzureLocalCluster'
+    foreach ($part in @((Import-PowerShellDataFile -LiteralPath (Join-Path $script:C2Root 'Parts.psd1')).Parts)) { . (Join-Path $script:C2Root $part) }
+    $script:Worker = 'CORP\helper'
+    $script:Place = 'OU=Servers,DC=corp,DC=example'
+    $script:Does = "dsacls $($script:Place) /G CORP\helper:CC;organizationalUnit"
+    function script:Get-DirText { return ($global:HVConsole -join "`n") }
+    function script:Invoke-DirRun { param([string[]]$Answers) return (Invoke-HVGrantRun -Answers $Answers -Ids '21.1', '21.6') }
+}
+AfterAll {
+    Remove-Variable -Name HVWho -Scope Global -ErrorAction SilentlyContinue
+    Restore-HVEnvironment
+}
+
+Describe 'Entry 21, step 21.6: the rights in Active Directory are given' {
+    BeforeEach {
+        Reset-HV
+        Install-HVMocks
+        Reset-HVGive
+        Install-HVWhoMocks
+        Install-HVSubscriptionMocks
+        Install-HVGiveMocks
+        Install-HVDirectoryRightsMocks
+    }
+
+    # Given an account that may not make units in the place that was named; When step 21.6 runs and the sign-in name
+    # of the account is typed; Then the right is listed on the screen with its object and what it lets the account do,
+    # the command is shown, the right is given with dsacls, noted in the record, and read back from the access list;
+    # So that the administrator sees every right before giving it, and the giving is validated; As measured by the
+    # list, the question, the typed word, the one change, the row of the record, the line and the row.
+    It 'S-GDIR-1: the right is listed on the screen; the typed sign-in name gives it with dsacls, notes it, and reads it back' {
+        Set-HVGiveFile
+        $run = Invoke-DirRun -Answers @('', $script:Worker)
+        $run.Exit | Should -Be 0
+        $run.Rows[1].Result | Should -Be 'OK'
+        $run.Rows[1].Detail | Should -Be '1 right(s) given now; the account holds every right: 1 of 1 lines are OK'
+        $text = Get-DirText
+        $flat = $text -replace '\s+', ' '
+        $text | Should -Match '(?m)^  STEP 2/2  21\.6  Rights in Active Directory  \[CHANGES ACTIVE DIRECTORY\]$'
+        $flat | Should -Match 'To give now, in Active Directory, to CORP\\helper, and nothing else:'
+        $flat | Should -Match '- Make units in the place that was named, OU=Servers,DC=corp,DC=example: make the unit of the new cluster there\.'
+        $flat | Should -Match 'Not given: a right on any unit, account or record that is there today, and no membership of a group\.'
+        $text | Should -Match 'Command: dsacls "OU=Servers,DC=corp,DC=example" /G "CORP\\helper:CC;organizationalUnit"'
+        $text | Should -Match '(?m)^  Give these 1 right\(s\) in Active Directory to CORP\\helper\?$'
+        @($global:HVPrompts | Where-Object { $_ -eq "  Type the account's sign-in name to do it (anything else: not done)" }).Count | Should -Be 1
+        @($global:HVWho.Changes) | Should -Be @($script:Does)
+        $given = @(Get-HVGiven)
+        $given.Count | Should -Be 1
+        "$($given[0].what)|$($given[0].name)|$($given[0].where)|$($given[0].to)|$($given[0].id)|$($given[0].by)" |
+            Should -Be "directory right|Make units in the place that was named|$($script:Place)|CORP\helper|CC;organizationalUnit|CORP\admin"
+        $text | Should -Match '(?m)^R-1\s+Make units in the place that was named\s+OK\s*$'
+        @($global:HVLines | Where-Object { $_ -eq "OK R-1 the access list of $($script:Place) allows it." }).Count | Should -Be 1
+        @($text -split "`r?`n" | Where-Object { $_.Length -gt 104 }) | Should -BeNullOrEmpty
+    }
+
+    # Given the same account; When another word is typed, or nothing; Then no right is given, no record is written
+    # and the entry stops; So that the wrong account cannot be meant; As measured by no change and the row STOP.
+    It 'S-GDIR-2: any other typed word gives no right and writes no record; the entry stops there' {
+        foreach ($word in @('yes', 'CORP\admin', '')) {
+            Reset-HVGive; Set-HVGiveFile
+            $run = Invoke-DirRun -Answers @('', $word)
+            $run.Exit | Should -Be 2
+            $run.Rows[1].Result | Should -Be 'STOP'
+            @($global:HVWho.Changes).Count | Should -Be 0
+            @(Get-HVGiven).Count | Should -Be 0
+        }
+    }
+
+    # Given an account whose access to the place already allows it to make units, by that right or by full control;
+    # When step 21.6 runs; Then it asks nothing, changes nothing, and its head claims no change; So that a right that
+    # is there is never given twice; As measured by the questions asked, no change, the head and the row.
+    It 'S-GDIR-3: a right that the access list already allows is not given again: nothing is asked, nothing is changed' {
+        foreach ($held in @(@{ Rights = 'CreateChild'; Class = $script:ChapterTwoUnitClass }, @{ Rights = 'CreateChild, DeleteChild'; Class = '' },
+                @{ Rights = 'GenericAll'; Class = '' })) {
+            Reset-HVGive; Set-HVGiveFile
+            Add-HVDirectoryAllow -Path $script:Place -Sid 'SID-helper' @held
+            $global:HVConsole.Clear()
+            $run = Invoke-DirRun -Answers @('')
+            $run.Rows[1].Result | Should -Be 'OK'
+            $run.Rows[1].Detail | Should -Be 'nothing to give; the account holds every right: 1 of 1 lines are OK'
+            @($global:HVCalls | Where-Object { $_ -eq 'Read-Answer' }).Count | Should -Be 1
+            @($global:HVWho.Changes).Count | Should -Be 0
+            (Get-DirText) | Should -Match '(?m)^  STEP 2/2  21\.6  Rights in Active Directory$'
+            (Get-DirText) | Should -Match 'Command: \(nothing to give\)'
+        }
+    }
+
+    # Given a right for another class of object only (computers), or a right of another account; When step 21.6 reads;
+    # Then the right to make units reads as missing; So that a right is never taken for a wider one; As measured by the
+    # question that is asked.
+    It 'S-GDIR-4: a right for another class of object, or of another account, does not count: the right is still to give' {
+        Set-HVGiveFile
+        Add-HVDirectoryAllow -Path $script:Place -Sid 'SID-helper' -Rights 'CreateChild' -Class 'bf967a86-0de6-11d0-a285-00aa003049e2'
+        Add-HVDirectoryAllow -Path $script:Place -Sid 'SID-consultant' -Rights 'GenericAll'
+        $run = Invoke-DirRun -Answers @('', $script:Worker)
+        $run.Rows[1].Detail | Should -Be '1 right(s) given now; the account holds every right: 1 of 1 lines are OK'
+        @($global:HVWho.Changes) | Should -Be @($script:Does)
+    }
+
+    # Given the directory refuses the change; When the right is given; Then the step fails with the right and the
+    # reason that dsacls gave, and nothing is noted; and Given the access list cannot be read; Then the step fails
+    # before its question; So that a refusal is said in plain words and nothing is noted that was not given; As
+    # measured by the FAIL sentences, the record and the changes.
+    It 'S-GDIR-5: a refusal of the directory fails the step with its reason and notes nothing; an unreadable access list stops it earlier' {
+        Set-HVGiveFile
+        $global:HVWho.DsaclsFails = 'Access is denied.'
+        $run = Invoke-DirRun -Answers @('', $script:Worker, '')
+        $run.Exit | Should -Be 3
+        $run.Rows[1].Result | Should -Be 'FAIL'
+        $run.Rows[1].Detail | Should -Be "the right 'Make units in the place that was named' was not given: Access is denied."
+        @(Get-HVGiven).Count | Should -Be 0
+        Reset-HVGive; Set-HVGiveFile
+        $global:HVWho.AclUnread = $true
+        $unread = Invoke-DirRun -Answers @('', $script:Worker)
+        $unread.Rows[1].Result | Should -Be 'FAIL'
+        $said = 'it could not be prepared: the rights of CORP\\helper in Active Directory could not be read ' +
+            '\(it could not be read: The server is not operational\)'
+        $unread.Rows[1].Detail | Should -Match $said
+        @($global:HVCalls | Where-Object { $_ -eq 'Read-Answer' }).Count | Should -Be 1
+        @($global:HVWho.Changes).Count | Should -Be 0
+    }
+
+    # Given the server of the directory that is asked is behind the one that took the change; When step 21.6 reads
+    # back; Then it reads again until the right shows, and only a list that stays behind fails the step, with the
+    # right in the record; So that a slow directory is no false failure; As measured by the waits and the rows.
+    It 'S-GDIR-6: a directory that is behind is read again; a list that stays behind fails the step, and the record holds the right' {
+        Set-HVGiveFile
+        $global:HVWho.AclLag = 2
+        $run = Invoke-DirRun -Answers @('', $script:Worker)
+        $run.Rows[1].Result | Should -Be 'OK'
+        @($global:HVCalls | Where-Object { $_ -eq 'Start-Sleep:5' }).Count | Should -Be 2
+        Reset-HVGive; Set-HVGiveFile
+        $global:HVWho.AclLag = 9
+        $late = Invoke-DirRun -Answers @('', $script:Worker, '')
+        $late.Rows[1].Result | Should -Be 'FAIL'
+        $late.Rows[1].Detail | Should -Match 'after the giving, not every right reads as held: 0 of 1 lines are OK; MISSING: R-1'
+        @(Get-HVGiven).Count | Should -Be 1
+    }
+
+    # Given step 21.1 did not run, or one account gives the rights and does the work; When step 21.6 comes up; Then it
+    # is left out with the reason and gives nothing; and the entry names step 21.6 among its real steps; So that
+    # nobody takes a dry step for a real one, and an administrator is given nothing they hold; As measured by the
+    # rows, the head and the list of the entry.
+    It 'S-GDIR-7: the step is left out with the reason when step 21.1 did not run, or when one account is both; the entry names it as real' {
+        Set-HVGiveFile -By 'both' -Worker 'CORP\admin' -Azure 'admin@corp.example'
+        $both = Invoke-DirRun -Answers @('')
+        $both.Rows[1].Result | Should -Be 'SKIP'
+        $both.Rows[1].Detail | Should -Be 'one account gives the rights and does the work: an administrator of the domain needs no right given here'
+        @($global:HVWho.Changes).Count | Should -Be 0
+        $global:HVConsole.Clear(); $global:HVLines.Clear()
+        Set-HVCanAsk $false
+        $null = Invoke-ChapterTwoEntry -Key 21
+        $real = '^WARN IN THIS VERSION steps 21\.1, 21\.2, 21\.4, 21\.5 and 21\.6 do their work for real, each after its own questions\.'
+        @(Get-HVLineMatch $real).Count | Should -Be 1
+        $list = 'TODO 21.6 Rights in Active Directory (real in this version): Give the rights that are missing'
+        @($global:HVLines | Where-Object { $_ -eq $list }).Count | Should -Be 1
+        @($global:HVLines | Where-Object { $_ -like 'INFO 21.6 *: not done, step 21.1 did not run this time*' }).Count | Should -Be 1
+        @($global:HVConsole | Where-Object { $_ -like '  TODO  21.6 *' -and $_.Length -gt 104 }) | Should -BeNullOrEmpty
+    }
+}
