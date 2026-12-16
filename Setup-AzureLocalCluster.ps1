@@ -4,14 +4,17 @@
 .SYNOPSIS
     Chapter 2 of the kit: free one node of the old cluster, build the new Azure Local cluster on it, and
     bring the other nodes over. In this version the entries are a DRY RUN: a step is shown and asked exactly
-    as it will be, and changes nothing. Four steps are real, the first four of entry 20: 20.1, the tools
+    as it will be, and changes nothing. Five steps are real, the first five of entry 20: 20.1, the tools
     of this server, installs the missing PowerShell modules of Microsoft and Windows features after your
     yes; 20.2, who and where, signs in to Azure for this window, lets you choose the subscription, the
     resource group and the place in Active Directory from lists, and writes the parameters file; 20.3, the
     Azure subscription, reads whether that subscription is ready for a new Azure Local system; 20.4, the
-    rights of the Azure account, reads whether the person who does the work holds the roles of a deployment.
-    Five steps of entry 21 are real too. Two only read: 21.1 reads the two accounts of the person who does
-    the work again, and 21.2 reads what the administrator at the console may give. Two change Azure, each
+    rights of the Azure account, reads whether the person who does the work holds the roles of a deployment;
+    20.5, the rights of the Active Directory account, reads whether that person may make units in the place
+    that was named.
+    Six steps of entry 21 are real too. Three only read: 21.1 reads the two accounts of the person who does
+    the work again, 21.2 reads what the administrator at the console may give, and 21.8 shows the record of
+    what was given and reads every right again. Two change Azure, each
     after its own question: 21.4 registers the resource providers that are missing and makes the resource
     group when it is not there; 21.5 gives the account of the person who does the work the roles of a
     deployment that it does not hold, on that resource group, after the sign-in name of the account was
@@ -53,15 +56,16 @@
     The run is logged next to the script, like a run of Setup-HyperVNode.ps1.
 
 .PARAMETER Entry
-    Shows one entry (20 to 30) and ends, without the page. Every step is a dry run, except five steps of
-    entry 21 (21.1 and 21.2 only read; 21.4 and 21.5 change Azure and 21.6 changes Active Directory, each
-    after its own question) and the
-    first four steps of entry 20: 20.1 installs the missing tools on this server after your yes; 20.2 signs in to
+    Shows one entry (20 to 30) and ends, without the page. Every step is a dry run, except six steps of
+    entry 21 (21.1, 21.2 and 21.8 only read; 21.4 and 21.5 change Azure and 21.6 changes Active Directory,
+    each after its own question) and the
+    first five steps of entry 20: 20.1 installs the missing tools on this server after your yes; 20.2 signs in to
     Azure, asks where the new cluster will live and who the people of the work are (the administrator who
     gives the rights and the person who does the work: as a rule two accounts, or one account for both when
     the person at the console says so), and writes the parameters
-    file; 20.3 reads the Azure subscription that 20.2 chose, and 20.4 the roles of the person who does the
-    work in it: both change nothing. In a session that cannot ask, the questions are named and not asked,
+    file; 20.3 reads the Azure subscription that 20.2 chose, 20.4 the roles of the person who does the
+    work in it, and 20.5 that person's right in Active Directory: all three change nothing. In a session that
+    cannot ask, the questions are named and not asked,
     and a step that would install, sign in or change something is left out; steps 20.3 and 20.4 are then
     left out too, because they read with the sign-in of step 20.2.
 

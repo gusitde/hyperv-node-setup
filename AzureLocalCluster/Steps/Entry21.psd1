@@ -237,20 +237,21 @@
             Marks = @()
             What = @(
                 'shows HyperV-Node.rights-given.json, the record that the steps before it wrote as they went:',
-                'every right that was given, to which account, where, when and by whom. Then it runs the',
-                'reads of entry 20 for the two accounts once more.'
+                'every thing that was made or given, where it holds, to which account it went and when. Then',
+                'it reads every right of the person who does the work again, in Azure and in Active',
+                'Directory: from the systems themselves, not from the record.'
             )
             Why = @(
                 'what was given for the work is taken back after the work: "Take the rights back" removes',
                 'exactly what this record names.'
             )
             Risk = @()
-            Command = '(reads the record; then the reads of entry 20)'
+            Command = '(reads the record, the roles in Azure and the access list of the directory)'
             Shows = @()
             Ask = ''
             Word = ''
             Hint = ''
-            Reads = '37 of 37 lines OK for the two accounts; the record names 19 rights given'
+            Reads = '9 of 9 lines are OK; the record names 10 thing(s)'
         }
     )
 }

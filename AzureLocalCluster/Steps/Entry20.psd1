@@ -134,22 +134,25 @@
             Id = '20.5'; Name = 'The rights of the Active Directory account'
             Marks = @()
             What = @(
-                'reads what the Active Directory account may do in the directory: make a unit and an account',
-                'in the place you named and set the rights on them; delete the old cluster''s own account, the',
-                'accounts of its roles and of its nodes; delete their DNS records; and what the link of',
-                'chapter 1 needs (change the delegation of computer accounts).'
+                'reads, from the access list of the place that you named in step 20.2, whether the Active',
+                'Directory account of the person who does the work may make units there: the right in the',
+                'directory that entry 21 gives in this version. A right counts when the access list gives it',
+                'to the account itself; an administrator of the domain who sits at this console holds it',
+                'through its group. The rights on the old cluster (to delete its own account, the accounts of',
+                'its roles and of its nodes, and their DNS records) and what the link of chapter 1 needs (the',
+                'delegation of computer accounts) are read once entry 22 has named the old cluster.'
             )
             Why = @(
                 'Active Directory says nothing until the step that needs the right. This was the trouble of',
                 'chapter 1: it must not come back.'
             )
             Risk = @()
-            Command = '(reads the access lists of that place, of those accounts and of the DNS zone: reads only)'
+            Command = '(reads the access list of that place: reads only)'
             Shows = @()
             Ask = ''
             Word = ''
             Hint = ''
-            Reads = '5 of 5 rights in the directory are there for consultant@corp.example'
+            Reads = '1 of 1 lines are OK'
         },
         @{
             Id = '20.6'; Name = 'Its rights on the servers'

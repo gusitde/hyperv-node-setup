@@ -37,9 +37,9 @@ function Test-GiveDirectoryAllow {
 }
 
 # One line per right: OK when the access list of its object allows it to the account itself, MISSING when not, NOT
-# CHECKED when the access list could not be read.
+# CHECKED when the access list could not be read. $Do: what gives a right that is missing.
 function Get-GiveDirectoryLines {
-    param($Give)
+    param($Give, [string]$Do = 'This step gives it.')
     $sid = "$($Give.Worker.Directory.Sid)"
     $lines = @()
     foreach ($right in @(Get-GiveDirectoryRights -Give $Give)) {
@@ -48,8 +48,7 @@ function Get-GiveDirectoryLines {
         catch { $lines += New-ChapterTwoLineUnread @line -Problem $_; continue }
         $held = @($allows | Where-Object { Test-GiveDirectoryAllow -Allow $_ -Right $right }).Count
         if ($held -gt 0) { $lines += New-ChapterTwoLine @line -Result 'OK' -Found "the access list of $($right.On) allows it"; continue }
-        $do = 'This step gives it.'
-        $lines += New-ChapterTwoLine @line -Result 'MISSING' -Found "the access list of $($right.On) does not allow it to the account" -Do $do
+        $lines += New-ChapterTwoLine @line -Result 'MISSING' -Found "the access list of $($right.On) does not allow it to the account" -Do $Do
     }
     return $lines
 }
