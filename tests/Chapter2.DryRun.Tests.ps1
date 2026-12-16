@@ -1,0 +1,123 @@
+# Chapter 2 as a dry run (S-C2DRY-1 to S-C2DRY-9): the page of Setup-AzureLocalCluster.ps1, its eleven entries (20 to 30)
+# and their steps, shown and asked as they will be, with nothing changed. The steps are data (AzureLocalCluster/Steps);
+# how a step is shown, asked and listed is the shared code of the module HyperVNode.
+
+BeforeAll {
+    . (Join-Path $PSScriptRoot 'Helpers/Load.ps1')
+    $script:C2Root = Join-Path $global:HVRoot 'AzureLocalCluster'
+    foreach ($part in @((Import-PowerShellDataFile -LiteralPath (Join-Path $script:C2Root 'Parts.psd1')).Parts)) { . (Join-Path $script:C2Root $part) }
+    function script:Get-C2Text { return ($global:HVConsole -join "`n") }
+    function script:Get-C2Rows {
+        param([int]$Key, [string[]]$Answers = @(), [bool]$CanAsk = $true)
+        Set-HVCanAsk $CanAsk
+        if ($Answers.Count -gt 0) { Set-HVAnswers $Answers }
+        $steps = @((Get-ChapterTwoEntry -Key $Key).Steps | ForEach-Object { New-ChapterTwoStep -Data $_ })
+        return (Invoke-ChapterTwoSteps -Steps $steps)
+    }
+}
+AfterAll { Restore-HVEnvironment }
+
+Describe 'Chapter 2 as a dry run' {
+    BeforeEach {
+        Reset-HV
+        Install-HVMocks
+    }
+
+    It 'S-C2DRY-1: every entry from 20 to 30 has its steps, numbered in order, each with what, why, command and read back' {
+        $entries = @(Get-ChapterTwoEntries)
+        @($entries | ForEach-Object { [int]$_.Key }) | Should -Be @(20..30)
+        foreach ($entry in $entries) {
+            $ids = @($entry.Steps | ForEach-Object { "$($_.Id)" })
+            $ids | Should -Be @(1..$ids.Count | ForEach-Object { "$($entry.Key).$_" })
+            foreach ($step in @($entry.Steps)) {
+                foreach ($field in 'Name', 'Command', 'Reads') { "$($step[$field])" | Should -Not -BeNullOrEmpty -Because "$($step.Id) $field" }
+                @($step.What).Count | Should -BeGreaterThan 0 -Because "$($step.Id) What"
+                @($step.Why).Count | Should -BeGreaterThan 0 -Because "$($step.Id) Why"
+            }
+        }
+        @($entries | ForEach-Object { @($_.Steps).Count } | Measure-Object -Sum).Sum | Should -Be 66
+    }
+
+    It 'S-C2DRY-2: a step with a typed word other than yes names what is typed, and a step without a question has no word' {
+        foreach ($step in @(Get-ChapterTwoEntries | ForEach-Object { $_.Steps })) {
+            if (-not "$($step.Ask)") { "$($step.Word)$($step.Hint)" | Should -BeNullOrEmpty -Because "$($step.Id)"; continue }
+            if ("$($step.Word)" -notin '', 'yes') { "$($step.Hint)" | Should -Match ([regex]::Escape("$($step.Word)")) -Because "$($step.Id)" }
+        }
+    }
+
+    It 'S-C2DRY-3: the page lists the eleven entries under the numbers 20 to 30 and X, and Enter starts none of them' {
+        Set-HVAnswers @('', '', '')
+        Read-ChapterTwoChoice | Should -Be 0
+        $text = Get-C2Text
+        foreach ($key in 20..30) { $text | Should -Match ("(?m)^\s+$key\) ") }
+        $text | Should -Match '(?m)^\s+X\) Exit'
+        $text | Should -Not -Match 'choice # \['
+        Set-HVAnswers @('26')
+        Read-ChapterTwoChoice | Should -Be 26
+    }
+
+    It 'S-C2DRY-4: in a session that cannot ask, an entry shows every step, names each question, and every row reads DRY' {
+        Set-HVCanAsk $false
+        Invoke-ChapterTwoEntry -Key 27 | Should -Be 0
+        $text = Get-C2Text
+        @([regex]::Matches($text, '(?m)^  STEP \d/8  27\.\d')).Count | Should -Be 8
+        @($global:HVLines | Where-Object { $_ -like 'INFO Not asked, because this session cannot ask:*' }).Count | Should -Be 5
+        @([regex]::Matches($text, '(?m)^  27\.\d\s+.+\sDRY\s')).Count | Should -Be 8
+        $text | Should -Match 'totals: 0 done, 0 failed, 0 not done; 8 shown as a dry run: nothing was changed'
+        @($global:HVCalls | Where-Object { $_ -eq 'Read-Answer' }).Count | Should -Be 0
+    }
+
+    It 'S-C2DRY-5: a question answered with no stops the entry there: the step reads STOP and the later ones LEFT' {
+        $run = Get-C2Rows -Key 25 -Answers @('n')
+        $run.Exit | Should -Be 2
+        @($run.Rows | ForEach-Object { $_.Result }) | Should -Be @('DRY', 'STOP', 'LEFT', 'LEFT', 'LEFT', 'LEFT')
+        @($global:HVLines | Where-Object { $_ -like 'INFO 25.2 *not done, by your answer. Nothing was changed by this step.' }).Count | Should -Be 1
+    }
+
+    It 'S-C2DRY-6: a step that names what it acts on goes on only for the exact word, typed' {
+        $wrong = Get-C2Rows -Key 24 -Answers @('AZL-N2')
+        @($wrong.Rows | ForEach-Object { $_.Result }) | Should -Be @('DRY', 'DRY', 'STOP', 'LEFT')
+        @($global:HVPrompts | Where-Object { $_ -like '*Type the name of the node (AZL-N1) to do it (anything else: not done)' }).Count | Should -Be 1
+        Reset-HV
+        Install-HVMocks
+        $right = Get-C2Rows -Key 24 -Answers @('azl-n1')
+        @($right.Rows | ForEach-Object { $_.Result }) | Should -Be @('DRY', 'DRY', 'DRY', 'DRY')
+        $right.Exit | Should -Be 0
+    }
+
+    It 'S-C2DRY-7: the step that erases asks for the typed word yes, and y is not enough' {
+        $short = Get-C2Rows -Key 26 -Answers @('y')
+        @($short.Rows | ForEach-Object { $_.Result }) | Should -Be @('DRY', 'DRY', 'STOP', 'LEFT', 'LEFT')
+        Reset-HV
+        Install-HVMocks
+        $full = Get-C2Rows -Key 26 -Answers @('yes')
+        @($full.Rows | ForEach-Object { $_.Result }) | Should -Be @('DRY', 'DRY', 'DRY', 'DRY', 'DRY')
+    }
+
+    It 'S-C2DRY-8: a dry step says that nothing was changed and what a real run must read, and no step carries an action' {
+        Set-HVCanAsk $false
+        $null = Invoke-ChapterTwoEntry -Key 30
+        @($global:HVLines | Where-Object { $_ -like 'INFO DRY RUN: nothing was changed.*' }).Count | Should -Be 8
+        @($global:HVLines | Where-Object { $_ -like 'INFO In a real run it is done when it reads: *' }).Count | Should -Be 8
+        foreach ($data in @(Get-ChapterTwoEntries | ForEach-Object { $_.Steps })) { (New-ChapterTwoStep -Data $data).Action | Should -BeNullOrEmpty }
+        $own = @((Import-PowerShellDataFile -LiteralPath (Join-Path $script:C2Root 'Parts.psd1')).Parts |
+            ForEach-Object { [System.IO.File]::ReadAllText((Join-Path $script:C2Root $_)) }) -join "`n"
+        $code = @($own -split "`n" | Where-Object { $_ -notmatch '^\s*#' }) -join "`n"
+        $verbs = 'Remove|Set|Add|Clear|Stop|Suspend|Resume|Register|Unregister|Disable|Enable|Grant|Rename|Install|Restart|Invoke'
+        # Clear-PendingInput is the wizard's own: it drops keys that were typed ahead of a question.
+        @([regex]::Matches($code, "\b($verbs)-[A-Z]\w+") | ForEach-Object { $_.Value } | Where-Object { $_ -notin 'Clear-PendingInput',
+                'Invoke-DryStep', 'Invoke-ChapterTwoSteps', 'Invoke-ChapterTwoEntry', 'Invoke-ChapterTwoPage', 'Invoke-AzureLocalCluster' }) |
+            Should -BeNullOrEmpty
+    }
+
+    It 'S-C2DRY-9: the shared results table counts dry rows on their own, and says nothing of them when there is none' {
+        $rows = @([pscustomobject]@{ Id = '1.1'; Name = 'Ports'; Result = 'OK'; Seconds = 3; Detail = '' })
+        Write-FlowSummary -Title 'Phase 1' -Rows $rows
+        (Get-C2Text) | Should -Match '(?m)^  totals: 1 done, 0 failed, 0 not done$'
+        Reset-HV
+        Install-HVMocks
+        $rows += [pscustomobject]@{ Id = '1.2'; Name = 'Storage'; Result = 'DRY'; Seconds = 0; Detail = '' }
+        Write-FlowSummary -Title 'Phase 1' -Rows $rows
+        (Get-C2Text) | Should -Match '(?m)^  totals: 1 done, 0 failed, 0 not done; 1 shown as a dry run: nothing was changed$'
+    }
+}

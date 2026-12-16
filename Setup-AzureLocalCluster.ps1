@@ -1,0 +1,66 @@
+#Requires -Version 5.1
+
+<#
+.SYNOPSIS
+    Chapter 2 of the kit: free one node of the old cluster, build the new Azure Local cluster on it, and
+    bring the other nodes over. In this version every entry is a DRY RUN: it shows its steps and asks its
+    questions exactly as it will, and changes nothing.
+
+.DESCRIPTION
+    Run it in Windows PowerShell 5.1 as Administrator, from the unzipped folder (the folders HyperVNode and
+    AzureLocalCluster must be next to this file):
+
+        .\Setup-AzureLocalCluster.ps1
+
+    THE PAGE lists the entries of chapter 2. You choose by number; Enter never starts an entry:
+      20  Requirements and rights: is everything there before the work starts? (it only reads)
+      21  Give the person who does the work the rights for it (for an administrator)
+      22  The parameters of the new cluster: names, addresses, the unit, where it lives in Azure
+      23  Plan and fit: do the workloads fit at every stage? (it only reads)
+      24  Pause one node of the old cluster and move its workloads to the other nodes
+      25  Take the paused node out of the old cluster
+      26  Prepare a server for the new cluster
+      27  Install a server through its iDRAC and register it with Azure Arc
+      28  Form the new cluster from one server
+      29  Add a server to the new cluster
+      30  Take down the old cluster and remove everything it left
+      X   Exit
+
+    WHAT A DRY RUN IS. An entry shows what it is for, then the list of its steps, then each step as the real
+    run will show it: what it does, why, what it can cost, and the command behind it. A step that will change
+    something asks its question, with the typed word where the real run asks for one. Then the step says that
+    nothing was changed and what it will have to read back before it may say done. Its row in the results
+    table reads DRY. No server, no directory and no cloud is touched. The names and figures in the texts are
+    examples.
+
+    The run is logged next to the script, like a run of Setup-HyperVNode.ps1.
+
+.PARAMETER Entry
+    Shows one entry (20 to 30) as a dry run and ends, without the page. In a session that cannot ask, the
+    questions are named and not asked.
+
+.EXAMPLE
+    .\Setup-AzureLocalCluster.ps1
+    The page of chapter 2.
+
+.EXAMPLE
+    .\Setup-AzureLocalCluster.ps1 -Entry 26
+    The dry run of entry 26, Prepare a server for the new cluster.
+#>
+[CmdletBinding()]
+param(
+    [ValidateRange(20, 30)]
+    [int]$Entry
+)
+
+# This file only starts the run. The work is in the module next to it, the folder AzureLocalCluster, which
+# loads the shared pieces of the kit from the folder HyperVNode.
+$modulePath = Join-Path (Join-Path $PSScriptRoot 'AzureLocalCluster') 'AzureLocalCluster.psd1'
+if (-not (Test-Path -LiteralPath $modulePath -PathType Leaf)) {
+    $said = "The folder 'AzureLocalCluster' is not next to this script. Copy the whole unzipped folder to the server, not this file alone."
+    Write-Host $said -ForegroundColor Red
+    exit 3
+}
+try { Import-Module -Name $modulePath -Force -DisableNameChecking -ErrorAction Stop }
+catch { Write-Host "FAILED: the module AzureLocalCluster could not be loaded: $($_.Exception.Message)" -ForegroundColor Red; exit 3 }
+exit (Start-AzureLocalCluster -Bound $PSBoundParameters -ScriptRoot $PSScriptRoot)

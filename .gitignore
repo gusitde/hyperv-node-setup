@@ -21,3 +21,4 @@ HyperV-Node_*.log
 HyperV-Node-Setup-*.zip
 
 .DS_Store
+HyperV-Node_*.events.csv
