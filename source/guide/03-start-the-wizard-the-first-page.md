@@ -72,7 +72,7 @@ The page has two chapters. Chapter 1 is the work on the loaner, under the number
   Status: chapter 1: 2 of 6 phases done; chapter 2: 0 of 11 entries done, 1 only shown as a dry run
 ```
 
-The marks are read from the notes of the wizard (`HyperV-Node.phases.json`, next to the script): they say how the last run of each phase and of each entry ended. They are a note for you, not a proof: a phase reads the real state of the server every time it runs. A run in a session that cannot ask leaves no note for a phase or an entry that would change something.
+The marks are read from the notes of the wizard (`HyperV-Node.phases.json`, next to the script): they say how the last run of each phase and of each entry ended. They are a note for you, not a proof: a phase reads the real state of the server every time it runs. A run in a session that cannot ask leaves no note for the phases 1, 2 and 5, and none for any entry of chapter 2, also not for an entry that only reads: its line stays as it was. The phases 3, 4 and 6 are noted in every session.
 
 Type the number, or the letter of an entry that has one, and press Enter. Enter alone takes the number in [brackets]: that is the first of the phases 1 to 4 that is not done yet. Enter never offers phase 5 (it moves VMs) or phase 6: you type their number.
 
