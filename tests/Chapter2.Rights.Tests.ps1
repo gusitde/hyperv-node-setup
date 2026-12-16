@@ -143,6 +143,12 @@ Describe 'Step 20.4: the rights of the Azure account' {
         $run.Rows[1].Detail | Should -Be '0 of 8 lines are OK; NOT CHECKED: Z-1, Z-2, Z-3, Z-4, Z-5, Z-6, Z-7, Z-8'
         (Get-RightsText) | Should -Match 'WARN Z-1 NOT CHECKED: the account consultant@partner\.example was not found in the tenant\.'
         @($global:HVWho.Asked | Where-Object { $_ -like 'read *roleAssignments*' }).Count | Should -Be 0
+        # a tenant that could not be asked says nothing about the account: the reason is the failed read, not "not found"
+        $global:HVWho.TenantUnread = $true
+        $unread = Get-RightsStepAccount -Who @{ answeredBy = 'administrator'; worker = @{ azureAccount = 'helper@partner.example'; azureObjectId = '' } }
+        $unread.Id | Should -Be ''
+        $unread.Why | Should -Be 'the tenant could not be asked for the account helper@partner.example (Insufficient privileges)'
+        $global:HVWho.TenantUnread = $false
         $file = @{ azure = @{ subscriptionId = '11111111-1111-1111-1111-111111111111'; resourceGroup = 'rg-azl-old'; region = 'eastus' } }
         Mock Get-AzResourceGroup { throw 'The token has expired' }
         $lines = @(Get-RightsStepLines -File $file -Account @{ Name = 'helper@partner.example'; Id = 'bbbbbbbb-0000-0000-0000-000000000002' })
@@ -165,5 +171,13 @@ Describe 'Step 20.4: the rights of the Azure account' {
         Test-ChapterTwoSetAllows -Set $set -Pattern 'Microsoft.Authorization/*' | Should -BeFalse
         Test-ChapterTwoSetAllows -Set $set -Pattern 'Microsoft.Storage/storageAccounts/*' | Should -BeTrue
         Test-ChapterTwoSetAllows -Set $set -Pattern 'Microsoft.KeyVault/vaults/secrets/*' -Data | Should -BeFalse
+        # two patterns that overlap without one covering the other: what is taken away cuts into the right, so it is not all there
+        $cut = @{ actions = @('*'); notActions = @('*/write') }
+        Test-ChapterTwoSetAllows -Set $cut -Pattern 'Microsoft.KeyVault/*' | Should -BeFalse
+        Test-ChapterTwoSetAllows -Set $cut -Pattern 'Microsoft.KeyVault/vaults/read' | Should -BeTrue
+        Test-ChapterTwoPatternsMeet -One '*/write' -Other 'Microsoft.KeyVault/*' | Should -BeTrue
+        Test-ChapterTwoPatternsMeet -One 'Microsoft.Authorization/*/Write' -Other '*/read' | Should -BeFalse
+        Test-ChapterTwoPatternsMeet -One 'Microsoft.Authorization/*/Delete' -Other 'Microsoft.HybridCompute/machines/*' | Should -BeFalse
+        Test-ChapterTwoPatternsMeet -One 'Microsoft.Storage/storageAccounts/read' -Other 'Microsoft.Storage/*/write' | Should -BeFalse
     }
 }

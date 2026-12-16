@@ -54,15 +54,29 @@ function Test-ChapterTwoPatternCovers {
     return [regex]::IsMatch(($Narrow -replace '\*', [string][char]1), $regex, [System.Text.RegularExpressions.RegexOptions]::IgnoreCase)
 }
 
+# True when two patterns may take one and the same name. It is cautious: when it cannot rule that out, it says yes.
+# One covers the other; or both hold * and what stands before the first * of each, and after the last * of each, fits
+# together (*/write and Microsoft.KeyVault/* both take Microsoft.KeyVault/vaults/write).
+function Test-ChapterTwoPatternsMeet {
+    param([string]$One, [string]$Other)
+    if ((Test-ChapterTwoPatternCovers -Wide $One -Narrow $Other) -or (Test-ChapterTwoPatternCovers -Wide $Other -Narrow $One)) { return $true }
+    if ($One -notmatch '\*' -or $Other -notmatch '\*') { return $false }
+    $ignore = [System.StringComparison]::OrdinalIgnoreCase
+    $a = @($One -split '\*'); $b = @($Other -split '\*')
+    $starts = $a[0].StartsWith($b[0], $ignore) -or $b[0].StartsWith($a[0], $ignore)
+    $ends = $a[-1].EndsWith($b[-1], $ignore) -or $b[-1].EndsWith($a[-1], $ignore)
+    return ($starts -and $ends)
+}
+
 # True when one set of rights allows everything that a pattern names: one of its actions covers the pattern, and none
-# of its "not" actions touches it (covers it, or is covered by it: a part taken away is not all of it).
+# of its "not" actions may take a name of it (Test-ChapterTwoPatternsMeet): a part taken away is not all of it. In
+# doubt it answers no: a role is then read as missing, never as held.
 function Test-ChapterTwoSetAllows {
     param($Set, [string]$Pattern, [switch]$Data)
     $yes = @($Set.actions); $no = @($Set.notActions)
     if ($Data) { $yes = @($Set.dataActions); $no = @($Set.notDataActions) }
     if (@($yes | Where-Object { $_ -and (Test-ChapterTwoPatternCovers -Wide "$_" -Narrow $Pattern) }).Count -eq 0) { return $false }
-    $touch = { param($n) (Test-ChapterTwoPatternCovers -Wide "$n" -Narrow $Pattern) -or (Test-ChapterTwoPatternCovers -Wide $Pattern -Narrow "$n") }
-    return (@($no | Where-Object { $_ -and (& $touch $_) }).Count -eq 0)
+    return (@($no | Where-Object { $_ -and (Test-ChapterTwoPatternsMeet -One "$_" -Other $Pattern) }).Count -eq 0)
 }
 
 # The rights of a role that the roles an account holds do not cover, as their names: empty when they cover all of it.
