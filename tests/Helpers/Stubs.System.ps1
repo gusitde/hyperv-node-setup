@@ -13,6 +13,7 @@ function global:Remove-CimSession {
     [CmdletBinding()]
     param([ValidateNotNullOrEmpty()][object[]]$CimSession, [string[]]$ComputerName, [uint32[]]$Id, [guid[]]$InstanceId, [string[]]$Name)
 }
-function global:Get-WindowsFeature { [CmdletBinding()] param([string]$Name) }
+# -Name takes several names, as the command of Windows does: step 20.1 of chapter 2 reads its features in one call.
+function global:Get-WindowsFeature { [CmdletBinding()] param([string[]]$Name) }
 function global:Install-WindowsFeature { [CmdletBinding()] param([string[]]$Name, [switch]$IncludeManagementTools) }
 function global:Restart-Computer { [CmdletBinding()] param([switch]$Force) }

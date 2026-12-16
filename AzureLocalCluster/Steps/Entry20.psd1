@@ -4,9 +4,9 @@
 @{
     Key = 20
     Title = 'Requirements and rights'
-    Page = 'Requirements and rights: is everything there before the work starts? (it only reads)'
+    Page = 'Requirements and rights: is everything there before the work starts?'
     Runs = 'the loaner'
-    Kind = 'It only reads, and writes one page.'
+    Kind = 'It reads, and writes one page. Its first step installs the tools for the reads on this server, after your yes.'
     Lead = @(
         'The first thing of chapter 2, before anything is planned or changed. Is the Azure',
         'subscription ready, and may the person who will do the work do all of it, with the account',
@@ -18,7 +18,37 @@
     )
     Steps = @(
         @{
-            Id = '20.1'; Name = 'Who and where'
+            Id = '20.1'; Name = 'The tools of this server'
+            Marks = @(
+                'CHANGES THIS SERVER'
+            )
+            What = @(
+                'reads which tools for Azure and for Active Directory are on this server: the PowerShell',
+                'modules Az.Accounts, Az.Resources, Az.KeyVault and Az.Storage, Microsoft''s own readiness',
+                'checker for Azure Local, and the Windows features with the commands for Active Directory and',
+                'DNS. When one is missing it says which, asks once, and installs the missing ones: the',
+                'modules from the PowerShell Gallery, the features from Windows itself. Then it reads that',
+                'each module carries a valid signature of Microsoft.'
+            )
+            Why = @(
+                'the reads of this entry sign in to Azure and read Active Directory. A plain Windows Server',
+                'has none of these tools: without them every later line could only say NOT CHECKED.'
+            )
+            Risk = @(
+                'it adds PowerShell modules for all users of this server, and Windows features that bring',
+                'commands only: no role, no service, no restart. To take them away again: Uninstall-Module',
+                'and Remove-WindowsFeature with the names shown.'
+            )
+            Command =
+    'Install-PackageProvider NuGet; Install-Module <each missing module> -Repository PSGallery -Scope AllUsers; Install-WindowsFeature <each missing feature>'
+            Shows = @()
+            Ask = 'Install the 8 missing tool(s) on this server?'
+            Word = ''
+            Hint = ''
+            Reads = 'the 5 modules (each signed by Microsoft) and the 3 Windows features are on this server'
+        },
+        @{
+            Id = '20.2'; Name = 'Who and where'
             Marks = @(
                 'WRITES ONE FILE'
             )
@@ -42,7 +72,7 @@
             Reads = 'Active Directory account consultant@corp.example; Azure account consultant@partner.example; subscription Production; group rg-azl-new'
         },
         @{
-            Id = '20.2'; Name = 'The Azure subscription'
+            Id = '20.3'; Name = 'The Azure subscription'
             Marks = @()
             What = @(
                 'you sign in to Azure with a code that is shown here. Then it reads the tenant and the',
@@ -64,7 +94,7 @@
             Reads = 'the subscription Production is enabled; 13 of 13 providers are registered; East US takes Azure Local; no lock and no refusing policy'
         },
         @{
-            Id = '20.3'; Name = 'The rights of the Azure account'
+            Id = '20.4'; Name = 'The rights of the Azure account'
             Marks = @()
             What = @(
                 'reads the roles of the Azure account, also those that come through groups, and holds them',
@@ -88,7 +118,7 @@
             Reads = '10 of 10 rights in Azure are there for consultant@partner.example'
         },
         @{
-            Id = '20.4'; Name = 'The rights of the Active Directory account'
+            Id = '20.5'; Name = 'The rights of the Active Directory account'
             Marks = @()
             What = @(
                 'reads what the Active Directory account may do in the directory: make a unit and an account',
@@ -109,7 +139,7 @@
             Reads = '5 of 5 rights in the directory are there for consultant@corp.example'
         },
         @{
-            Id = '20.5'; Name = 'Its rights on the servers'
+            Id = '20.6'; Name = 'Its rights on the servers'
             Marks = @()
             What = @(
                 'reads that the Active Directory account is an administrator of this server and of every node',
@@ -128,7 +158,7 @@
             Reads = 'administrator of HV-NODE-01 and of 3 of 3 nodes; full control of the cluster AZL-OLD'
         },
         @{
-            Id = '20.6'; Name = 'Other requirements'
+            Id = '20.7'; Name = 'Other requirements'
             Marks = @()
             What = @(
                 'reads what this server needs for the work: its PowerShell modules, that it reaches every',
@@ -147,7 +177,7 @@
             Reads = 'the modules are there; 3 of 3 nodes and 3 of 3 iDRACs answer; 82 of 82 addresses in Azure are reached; the image is deployment media'
         },
         @{
-            Id = '20.7'; Name = 'The result'
+            Id = '20.8'; Name = 'The result'
             Marks = @(
                 'WRITES ONE FILE'
             )

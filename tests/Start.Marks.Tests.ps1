@@ -42,7 +42,7 @@ Describe 'The marks of the first page' {
         $text = Get-MarkPage
         @([regex]::Matches($text, "(?m)^ [$($script:Check)!~] ")).Count | Should -Be 0
         foreach ($n in 1..6) { $text | Should -Match "(?m)^     $n\) Phase $n - .+ not run yet$" }
-        $text | Should -Match '(?m)^    20\) Requirements and rights: is everything there before the work starts\? \(it only reads\)$'
+        $text | Should -Match '(?m)^    20\) Requirements and rights: is everything there before the work starts\?$'
         $text | Should -Match '(?m)^  Status: chapter 1: 0 of 6 phases done; chapter 2: 0 of 11 entries done$'
     }
 

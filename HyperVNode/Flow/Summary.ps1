@@ -53,11 +53,15 @@ function Get-FlowOpenText {
 }
 
 # The steps that were shown as a dry run (DRY, chapter 2), in words, or '' when there is none: such a step was shown
-# and asked, and nothing was changed by it. It is no step done and no step open, so it has its own count.
+# and asked, and nothing was changed by it. It is no step done and no step open, so it has its own count. When a real
+# step ran in the same table (done or failed), the sentence speaks of the dry steps only: the real one may have changed
+# something.
 function Get-FlowDryText {
     param([object[]]$Rows)
     $dry = @($Rows | Where-Object { $_.Result -eq 'DRY' }).Count
     if ($dry -eq 0) { return '' }
+    $worked = @($Rows | Where-Object { @('OK', 'FAIL') -contains $_.Result }).Count
+    if ($worked -gt 0) { return "; $dry shown as a dry run: those changed nothing" }
     return "; $dry shown as a dry run: nothing was changed"
 }
 

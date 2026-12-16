@@ -23,7 +23,7 @@ Describe 'The first page in chapters' {
         foreach ($n in 0..10) { [regex]::Match($text, "(?m)^\s+$n\) ").Index | Should -BeLessThan $two -Because "entry $n is of chapter 1" }
         foreach ($n in 20..30) { [regex]::Match($text, "(?m)^\s+$n\) ").Index | Should -BeGreaterThan $two -Because "entry $n is of chapter 2" }
         foreach ($key in 'R', '12', 'L', 'U', 'I') { [regex]::Match($text, "(?m)^\s+$key\) ").Index | Should -BeGreaterThan $two }
-        $text | Should -Match '(?m)^\s+20\) Requirements and rights: is everything there before the work starts\? \(it only reads\)$'
+        $text | Should -Match '(?m)^\s+20\) Requirements and rights: is everything there before the work starts\?$'
     }
 
     It 'S-CHAP-2: every key of chapter 1 still gives the entry it gave: the numbers, and R, 12, L, U and I' {

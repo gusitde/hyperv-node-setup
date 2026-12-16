@@ -3,8 +3,9 @@
 <#
 .SYNOPSIS
     Chapter 2 of the kit: free one node of the old cluster, build the new Azure Local cluster on it, and
-    bring the other nodes over. In this version every entry is a DRY RUN: it shows its steps and asks its
-    questions exactly as it will, and changes nothing.
+    bring the other nodes over. In this version the entries are a DRY RUN: a step is shown and asked exactly
+    as it will be, and changes nothing. One step is real: 20.1, the tools of this server, installs the
+    missing PowerShell modules of Microsoft and Windows features after your yes.
 
 .DESCRIPTION
     Run it on the loaner, the server on which Setup-HyperVNode.ps1 runs, in Windows PowerShell 5.1 as
@@ -15,7 +16,7 @@
         .\Setup-AzureLocalCluster.ps1
 
     THE PAGE lists the entries of chapter 2. You choose by number; Enter never starts an entry:
-      20  Requirements and rights: is everything there before the work starts? (it only reads)
+      20  Requirements and rights: is everything there before the work starts?
       21  Give the person who does the work the rights for it (for an administrator)
       22  The parameters of the new cluster: names, addresses, the unit, where it lives in Azure
       23  Plan and fit: do the workloads fit at every stage? (it only reads)
@@ -28,18 +29,21 @@
       30  Take down the old cluster and remove everything it left
       X   Exit
 
-    WHAT A DRY RUN IS. An entry shows what it is for, then the list of its steps, then each step as the real
+    WHAT A DRY RUN IS. It is said of a step, not of an entry: an entry names in its first lines the step
+    that is real. An entry shows what it is for, then the list of its steps, then each step as the real
     run will show it: what it does, why, what it can cost, and the command behind it. A step that will change
     something asks its question, with the typed word where the real run asks for one. Then the step says that
     nothing was changed and what it will have to read back before it may say done. Its row in the results
-    table reads DRY. No server, no directory and no cloud is touched. The names and figures in the texts are
-    examples.
+    table reads DRY. A dry step touches no server, no directory and no cloud. The names and figures in its
+    texts are examples.
 
     The run is logged next to the script, like a run of Setup-HyperVNode.ps1.
 
 .PARAMETER Entry
-    Shows one entry (20 to 30) as a dry run and ends, without the page. In a session that cannot ask, the
-    questions are named and not asked.
+    Shows one entry (20 to 30) and ends, without the page. Every step is a dry run, except step 20.1 of
+    entry 20, which installs the missing tools on this server after your yes. In a session that cannot
+    ask, the questions are named and not asked, and a step that would install or change something is
+    left out.
 
 .EXAMPLE
     .\Setup-AzureLocalCluster.ps1
