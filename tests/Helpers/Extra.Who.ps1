@@ -2,8 +2,9 @@
 # account runs the wizard, and every call that was made. The tests of the step and the tests of its two people share it.
 # Fictional names only. ASCII only.
 
-# Sets the lists up afresh: three subscriptions (one disabled), two resource groups (one in another region), four
-# accounts of the directory (one disabled), three of the tenant (one disabled, one with a mail address of its own),
+# Sets the lists up afresh: three subscriptions (one disabled), two resource groups (one in another region), five
+# accounts of the directory (one disabled, one that the directory guards as an administrator), three of the tenant
+# (one disabled, one with a mail address of its own),
 # and the units of the directory. The person at the console is the person who does the work, until
 # Set-HVWhoAdministrator says otherwise.
 function global:Set-HVWho {
@@ -19,7 +20,7 @@ function global:Set-HVWho {
         'admin@corp.example' = @{ Id = 'bbbbbbbb-0000-0000-0000-000000000001'; Enabled = $true; Kind = 'Member'; Mail = 'boss@corp.example' } }
     $global:HVWho = @{ Account = ''; SignsIn = 'consultant@partner.example'; Calls = [System.Collections.Generic.List[string]]::new()
         Subscriptions = $seen; Groups = $groups; Runs = 'CORP\consultant'; Tenant = $inTenant; TenantUnread = $false
-        Users = @{ consultant = $true; helper = $true; gone = $false; admin = $true }; Chosen = ''
+        Users = @{ consultant = $true; helper = $true; gone = $false; admin = $true; guarded = $true }; Chosen = ''
         Units = @('OU=Servers,DC=corp,DC=example', 'OU=Clusters,DC=corp,DC=example'); Tools = 'there'
         Below = @{ 'OU=Clusters,DC=corp,DC=example' = @('OU=East,OU=Clusters,DC=corp,DC=example', 'OU=West,OU=Clusters,DC=corp,DC=example') } }
 }
@@ -61,7 +62,8 @@ function global:Install-HVWhoDirectoryMocks {
     Mock Get-ADUser {
         $name = [regex]::Match("$Filter", "'([^']+)'").Groups[1].Value -replace '@.*$', ''
         if (-not $global:HVWho.Users.ContainsKey($name)) { return @() }
-        return @([pscustomobject]@{ SamAccountName = $name; Enabled = $global:HVWho.Users[$name]; SID = "SID-$name" })
+        $guarded = [int]($name -eq 'guarded')
+        return @([pscustomobject]@{ SamAccountName = $name; Enabled = $global:HVWho.Users[$name]; SID = "SID-$name"; adminCount = $guarded })
     }
     Mock Get-ADDomain { [pscustomobject]@{ DistinguishedName = 'DC=corp,DC=example' } }
     Mock Get-ADComputer { [pscustomobject]@{ DistinguishedName = 'CN=HV-NODE-01,OU=Hosts,OU=Servers,DC=corp,DC=example' } }

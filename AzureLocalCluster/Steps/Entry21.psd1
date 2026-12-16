@@ -25,48 +25,48 @@
             Marks = @()
             What = @(
                 'takes the two accounts of the person who does the work from the parameters file, as you',
-                'named them in step 20.2, for example consultant@corp.example and consultant@partner.example.',
-                'It reads the first in Active Directory and the second in Entra ID again: each is there, is',
-                'enabled, and is no administrator of the directory (not a protected account). It stops when',
-                'step 20.2 was answered by the person who does the work: this entry is the administrator''s.'
+                'named them in step 20.2. It signs in to Azure for this window, or goes on with the sign-in',
+                'that is there, and reads both accounts again: each is there and enabled, neither is your',
+                'own, and the one in Active Directory is no administrator of the directory (not a protected',
+                'account). It stops when step 20.2 was answered by the person who does the work: this entry',
+                'is the administrator''s.'
             )
             Why = @(
                 'rights go to named accounts of one person, not to a group that everybody is in, and never to',
                 'the account that gives them.'
             )
             Risk = @()
-            Command = 'Get-ADUser; Get-AzADUser (reads only)'
+            Command = 'Connect-AzAccount; Set-AzContext; Get-ADUser; Get-AzADUser (reads)'
             Shows = @()
             Ask = ''
             Word = ''
             Hint = ''
-            Reads = 'consultant@corp.example is there in Active Directory; consultant@partner.example is a guest of your tenant; both are enabled'
+            Reads = 'the rights go from you to consultant@corp.example (in Azure consultant@partner.example)'
         },
         @{
             Id = '21.2'; Name = 'Your own rights'
             Marks = @()
             What = @(
-                'reads what you yourself may do, before anything is given. In Azure: register resource',
-                'providers and make a resource group on the subscription (owner or contributor), give roles',
-                'on the two resource groups (owner or user access administrator), and add an owner to the old',
-                'cluster''s two apps (their owner, or an application administrator in Entra ID). In Active',
-                'Directory: change the rights on the place and on the objects of the list. On the servers:',
-                'you are an administrator of each of the four. What you cannot give yourself is named, with',
-                'who can, and its commands are saved as a file for that person.'
+                'reads what you yourself may do, before anything is given. Five lines, each OK, MISSING or',
+                'NOT CHECKED. In Azure, asked of Azure for the account that signed in: you may give roles (on',
+                'the resource group, or on the subscription while the group is not made); you may make the',
+                'resource group, when it is not there; you may register the resource providers that are not',
+                'registered. In Active Directory: you are an administrator of the domain; for any other',
+                'account the wizard cannot read it without trying, and says so. On this server: this session',
+                'runs as an administrator. What you cannot give is named, with who can. The rights on the old',
+                'cluster and on its apps are read once entry 22 has named it.'
             )
             Why = @(
                 'an entry that gives half of the rights leaves the work stuck in the middle, and nobody knows',
                 'which half.'
             )
             Risk = @()
-            Command =
-    'Get-AzRoleAssignment (for you); Get-AzADApplication (owners); the access lists in the directory; the group Administrators (reads only)'
+            Command = 'Invoke-AzRestMethod GET: permissions; Get-AzResourceProvider (reads)'
             Shows = @()
             Ask = ''
             Word = ''
             Hint = ''
-            Reads =
-    'you may give all of it: owner of the subscription Production, application administrator, member of Domain Admins, administrator of 4 of 4 servers'
+            Reads = 'you may give all of it: 5 of 5 lines are OK'
         },
         @{
             Id = '21.3'; Name = 'What you are about to give'
