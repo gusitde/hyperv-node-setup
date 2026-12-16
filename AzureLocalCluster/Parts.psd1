@@ -3,12 +3,16 @@
 # Written by tools/build_release.py --parts; do not edit it by hand.
 @{
     Parts = @(
+        'Azure/Rest.ps1',
         'Azure/SignIn.ps1',
         'Directory/Read.ps1',
         'Flow/DryStep.ps1',
         'Flow/Entry.ps1',
         'Parameters/File.ps1',
         'Requirements/Lines.ps1',
+        'Rights/AzureLines.ps1',
+        'Rights/AzureStep.ps1',
+        'Rights/Roles.ps1',
         'Start/Page.ps1',
         'Start/Run.ps1',
         'Steps/Read.ps1',
