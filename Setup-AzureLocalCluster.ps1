@@ -54,8 +54,9 @@
     Shows one entry (20 to 30) and ends, without the page. Every step is a dry run, except four steps of
     entry 21 (21.1 and 21.2 only read; 21.4 and 21.5 change Azure, each after its own question) and the
     first four steps of entry 20: 20.1 installs the missing tools on this server after your yes; 20.2 signs in to
-    Azure, asks where the new cluster will live and who the two people of the work are (the administrator
-    who gives the rights and the person who does the work, never one account), and writes the parameters
+    Azure, asks where the new cluster will live and who the people of the work are (the administrator who
+    gives the rights and the person who does the work: as a rule two accounts, or one account for both when
+    the person at the console says so), and writes the parameters
     file; 20.3 reads the Azure subscription that 20.2 chose, and 20.4 the roles of the person who does the
     work in it: both change nothing. In a session that cannot ask, the questions are named and not asked,
     and a step that would install, sign in or change something is left out; steps 20.3 and 20.4 are then

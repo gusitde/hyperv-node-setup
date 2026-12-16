@@ -1,7 +1,7 @@
 # Step 20.2 of chapter 2 for real (S-WHO-1 to S-WHO-13, without 5): who and where. The person signs in to Azure with a code, for
 # this window only; then every answer that can be listed is chosen from a list that was read (the subscription, the resource
 # group, the place in Active Directory); this version works in one region, which is told. Two people take part: the
-# administrator who gives the rights and the person who does the work, never one account; the person at the console says
+# administrator who gives the rights and the person who does the work, as a rule two accounts; the person at the console says
 # which of the two they are, and an administrator names the accounts of the other: Chapter2.People.Tests.ps1. The answers
 # go into the parameters file. The stand-in holds Azure and the directory as lists: Helpers/Extra.Who.ps1. Here the
 # person who does the work sits at the console. Fictional names only. ASCII only.

@@ -8,12 +8,13 @@
     Runs = 'the loaner, by an administrator of the customer: a domain administrator who is owner or user access administrator of the subscription'
     Kind = 'It changes Active Directory and Azure: rights are given to two named accounts.'
     Lead = @(
-        'For the administrator who gives the rights, not for the person who does the work: they are',
-        'never one account. The entry takes the two accounts of that person from step 20.2. First it',
-        'tests that you can give every right. Before anything is given, it explains every right in',
-        'plain words: what it lets the account do, where, which part of the work needs it, and what',
-        'is not given. Then it gives exactly these rights, validates each one by reading it back, and',
-        'records them, so that they can be taken back when the work is done.'
+        'For the administrator who gives the rights. As a rule the person who does the work has',
+        'another account, which is no administrator; a person who is both said so in step 20.2, and',
+        'the entry then gives that one account what it still lacks. The entry takes the accounts from',
+        'step 20.2. First it tests that you can give every right. Before anything is given, it',
+        'explains every right in plain words: what it lets the account do, where, which part of the',
+        'work needs it, and what is not given. Then it gives exactly these rights, validates each one',
+        'by reading it back, and records them, so that they can be taken back when the work is done.'
     )
     Back = @(
         'Entry 21 again offers "Take the rights back": everything the record names is removed, and',
@@ -29,11 +30,14 @@
                 'that is there, and reads both accounts again: each is there and enabled, neither is your',
                 'own, and the one in Active Directory is no administrator of the directory (not a protected',
                 'account). It stops when step 20.2 was answered by the person who does the work: this entry',
-                'is the administrator''s.'
+                'is the administrator''s. When you said in step 20.2 that you are both, the account that gives',
+                'is the account that receives: the step reads that this window runs, and is signed in, as',
+                'that one account.'
             )
             Why = @(
-                'rights go to named accounts of one person, not to a group that everybody is in, and never to',
-                'the account that gives them.'
+                'rights go to named accounts of one person, not to a group that everybody is in. As a rule',
+                'they never go to the account that gives them: one account for both is the choice of the',
+                'person who said so in step 20.2.'
             )
             Risk = @()
             Command = 'Connect-AzAccount; Set-AzContext; Get-ADUser; Get-AzADUser (reads)'
