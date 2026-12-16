@@ -198,6 +198,7 @@ Describe 'Step 20.2: who and where' {
             'Every other step of this entry is a DRY RUN:'
         @($global:HVLines | Where-Object { $_ -like $said }).Count | Should -Be 1
         ($global:HVConsole -join "`n") | Should -Match 'Entry 20 - Requirements and rights\s+\(steps 20\.1, 20\.2.* real, the others a dry run\)'
-        @($global:HVLines | Where-Object { $_ -eq 'INFO 20.2 Who and where (real in this version): it reads' }).Count | Should -Be 1
+        $writes = 'INFO 20.2 Who and where (real in this version): it writes one file, and changes nothing else'
+        @($global:HVLines | Where-Object { $_ -eq $writes }).Count | Should -Be 1
     }
 }
