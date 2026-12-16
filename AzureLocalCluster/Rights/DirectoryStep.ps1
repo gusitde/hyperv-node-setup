@@ -39,22 +39,32 @@ function Get-RightsDirectoryLines {
     return @(Get-GiveDirectoryRights -Give $give | ForEach-Object { New-ChapterTwoLine -Id $_.Id -Text $_.Text -Result 'OK' -Found $found })
 }
 
-# The work of the step: whose rights, where, then the lines. An account that the directory does not have any more
-# makes every line NOT CHECKED: nothing can be said of its rights.
+# The lines for the account that step 20.2 wrote. An account that cannot be looked up (the directory does not answer),
+# or that the directory does not have any more, makes every line NOT CHECKED with the reason: nothing can be said of
+# its rights, and the entry reads on.
+function Get-RightsDirectoryAccountLines {
+    param($File, [string]$Name)
+    $rights = @(Get-GiveDirectoryRights -Give @{ Directory = $File.directory })
+    try { $user = Get-ChapterTwoDirectoryUser -SignIn $Name }
+    catch {
+        $problem = $_
+        return @($rights | ForEach-Object { New-ChapterTwoLineUnread -Id $_.Id -Text $_.Text -Problem $problem })
+    }
+    if (-not $user) {
+        $gone = @{ Result = 'NOT CHECKED'; Found = "Active Directory has no account $Name"; Do = 'Step 20.2 names the account again.' }
+        return @($rights | ForEach-Object { New-ChapterTwoLine -Id $_.Id -Text $_.Text @gone })
+    }
+    return @(Get-RightsDirectoryLines -Directory $File.directory -Name $Name -Sid "$($user.Sid)" -Do 'Entry 21 gives it (step 21.6).')
+}
+
+# The work of the step: whose rights, where, then the lines.
 function Invoke-RightsDirectoryStep {
     param($Step)
     $file = Read-ChapterTwoParameters
     $name = "$($file.who.worker.directoryAccount)"
     Write-Line 'INFO' "The rights of $name in Active Directory are read. Where: $($file.directory.unitPlace)."
-    $user = Get-ChapterTwoDirectoryUser -SignIn $name
-    $do = 'Entry 21 gives it (step 21.6).'
-    $lines = @(Get-RightsDirectoryLines -Directory $file.directory -Name $name -Sid "$($user.Sid)" -Do $do)
-    if (-not $user) {
-        $gone = @{ Result = 'NOT CHECKED'; Found = "Active Directory has no account $name"; Do = 'Step 20.2 names the account again.' }
-        $lines = @($lines | ForEach-Object { New-ChapterTwoLine -Id $_.Id -Text $_.Requirement @gone })
-    }
-    $Step.Data.Lines = $lines
-    Write-ChapterTwoLines -Lines $lines
+    $Step.Data.Lines = @(Get-RightsDirectoryAccountLines -File $file -Name $name)
+    Write-ChapterTwoLines -Lines $Step.Data.Lines
 }
 
 # Reads the step back: every right is held, or the step has gaps and says which lines.

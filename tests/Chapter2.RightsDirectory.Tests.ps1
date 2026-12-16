@@ -57,10 +57,11 @@ Describe 'Entry 20, step 20.5: the rights of the Active Directory account are re
         (Get-RdirText) | Should -Match $said
     }
 
-    # Given the access list cannot be read, or the directory does not have the account any more; When step 20.5 runs;
-    # Then the line is NOT CHECKED with the reason; So that a failed read is never taken for a right that is there, or
-    # for one that is missing; As measured by the lines and the rows.
-    It 'S-RDIR-3: an access list that cannot be read, or an account that is gone, reads NOT CHECKED with the reason' {
+    # Given the access list cannot be read, the directory does not have the account any more, or the directory does
+    # not answer the question about the account; When step 20.5 runs; Then the line is NOT CHECKED with the reason and
+    # the entry reads on; So that a failed read is never taken for a right that is there, or for one that is missing,
+    # and never stops the entry; As measured by the lines, the rows and the exit code.
+    It 'S-RDIR-3: an access list or an account that cannot be read, or an account that is gone, reads NOT CHECKED and the entry goes on' {
         Set-HVGiveFile
         $global:HVWho.AclUnread = $true
         $unread = Invoke-RdirRun
@@ -73,6 +74,15 @@ Describe 'Entry 20, step 20.5: the rights of the Active Directory account are re
         $gone = Invoke-RdirRun
         $gone.Rows[0].Detail | Should -Be '0 of 1 lines are OK; NOT CHECKED: R-1'
         (Get-RdirText) | Should -Match 'WARN R-1 NOT CHECKED: Active Directory has no account CORP\\nobody\. Step 20\.2 names the account again\.'
+        Reset-HVGive
+        Set-HVGiveFile
+        $global:HVLines.Clear()
+        Mock Get-ADUser { throw 'The server is not operational' }
+        $down = Invoke-RdirRun
+        $down.Exit | Should -Be 1
+        $down.Rows[0].Result | Should -Be 'GAPS'
+        $down.Rows[0].Detail | Should -Be '0 of 1 lines are OK; NOT CHECKED: R-1'
+        (Get-RdirText) | Should -Match 'WARN R-1 NOT CHECKED: it could not be read: The server is not operational\.'
     }
 
     # Given the person at the console does the work with their own account and is an administrator of the domain; When
