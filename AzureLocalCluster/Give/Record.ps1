@@ -20,7 +20,7 @@ function Assert-ChapterTwoGivenWritable {
 
 # Notes one thing that was made or given: What ('resource group', 'provider', 'role' or 'directory right'), its Name,
 # Where it holds, To which account ('' when it is given to nobody), and the Id that Azure gave it (for a right in
-# Active Directory: what dsacls was told). When, and By whom, are noted with it.
+# Active Directory: the entry of the access list, in the directory's words). When, and By whom, are noted with it.
 # A thing is in the record once: when it is noted again (a step that was tried again), the new note takes the place
 # of the old one.
 function Add-ChapterTwoGiven {

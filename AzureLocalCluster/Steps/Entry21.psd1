@@ -187,11 +187,12 @@
                 'version that is one right: to make units in the place that you named in step 20.2, so that',
                 'the account can make the unit of the new cluster there. The rights are read first. The ones',
                 'to give are listed right above the question, each with its object and what it lets the',
-                'account do, and the command is the one a domain administrator would type. Each right is',
-                'noted at once in HyperV-Node.rights-given.json. Then every right is read back from the',
-                'access list of its object. The rights on the old cluster (its accounts and its DNS records)',
-                'and the delegation of chapter 1 are not given in this version: they follow once entry 22 has',
-                'named the old cluster.'
+                'account do. Each right is one entry in the access list of that object, for that object only:',
+                'it is not handed down to the units below. It is noted at once in',
+                'HyperV-Node.rights-given.json. Then every right is read back from the access list of its',
+                'object, and the step fails when an entry reads wider than it was given. The rights on the',
+                'old cluster (its accounts and its DNS records) and the delegation of chapter 1 are not given',
+                'in this version: they follow once entry 22 has named the old cluster.'
             )
             Why = @(
                 'the directory rights of the work, on the objects of the work only. The account does not',
@@ -201,12 +202,12 @@
                 'the account can then make units in the named place. It gets no right on a unit, an account',
                 'or a record that is there today.'
             )
-            Command = 'dsacls "OU=Servers,DC=corp,DC=example" /G "CORP\consultant:CC;organizationalUnit"'
+            Command = 'access list of the place: allow CORP\consultant to create units, this object only'
             Shows = @()
             Ask = 'Give these 1 right(s) in Active Directory to consultant@corp.example?'
             Word = 'consultant@corp.example'
             Hint = 'the account''s sign-in name (consultant@corp.example)'
-            Reads = '1 right(s) given now; the account holds every right: 1 of 1 lines are OK'
+            Reads = '1 right(s) given, each for its object only; all are held: 1 of 1 lines are OK'
         },
         @{
             Id = '21.7'; Name = 'Administrator on the servers'

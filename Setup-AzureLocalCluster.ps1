@@ -16,8 +16,8 @@
     group when it is not there; 21.5 gives the account of the person who does the work the roles of a
     deployment that it does not hold, on that resource group, after the sign-in name of the account was
     typed, and reads every role back. One changes Active Directory: 21.6 gives the account of that person
-    the right to make units in the place that was named, with dsacls, after its sign-in name was typed, and
-    reads it back from the access list. What they make and give is noted at once in the file
+    the right to make units in the place that was named, as one entry for that place only, after its sign-in
+    name was typed, and reads it back from the access list. What they make and give is noted at once in the file
     HyperV-Node.rights-given.json next to the script.
 
 .DESCRIPTION
