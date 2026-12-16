@@ -53,32 +53,38 @@
                 'WRITES ONE FILE'
             )
             What = @(
-                'asks for the two accounts of the person who will do the work: the account in Active',
-                'Directory and the account in Azure (they can be the same sign-in name, or two: a consultant',
-                'often has a guest account in Azure). Enter takes the account that runs the wizard. Then the',
-                'Azure subscription, the resource group for the new cluster, and the place in Active',
-                'Directory where its unit will be made. The answers go into the parameters file, so entry 22',
+                'you sign in to Azure with a code that is shown here: you open the page it names in a browser',
+                'on any device and type the code. The sign-in is for this PowerShell window only: nothing of',
+                'it is kept on this server. Then you choose, each from a list that is read: the subscription,',
+                'the resource group in the region (or a new one, with its name), and the place in Active',
+                'Directory where the unit of the new cluster will be made. This version of the wizard works',
+                'in one region, East US: it is told, not asked. Last come the two accounts of the person who',
+                'will do the work, in Active Directory and in Azure (they can be the same sign-in name, or',
+                'two: a consultant often has a guest account in Azure). Enter takes the account that runs the',
+                'wizard and the account that signed in. The answers go into the parameters file, so entry 22',
                 'does not ask them again.'
             )
             Why = @(
-                'a right is the right of one account at one place. The check needs to know both.'
+                'a right is the right of one account at one place. The check needs to know both. A choice',
+                'from a list that was read cannot be mistyped.'
             )
             Risk = @()
-            Command = '(questions; writes HyperV-Node.newcluster.json)'
+            Command =
+    'Connect-AzAccount -UseDeviceAuthentication; Get-AzSubscription; Get-AzResourceGroup; Get-ADOrganizationalUnit; writes HyperV-Node.newcluster.json'
             Shows = @()
             Ask = ''
             Word = ''
             Hint = ''
-            Reads = 'Active Directory account consultant@corp.example; Azure account consultant@partner.example; subscription Production; group rg-azl-new'
+            Reads =
+    'the parameters file holds the two accounts, the subscription Production, the group rg-azl-new (new) in East US, and the place of the unit'
         },
         @{
             Id = '20.3'; Name = 'The Azure subscription'
             Marks = @()
             What = @(
-                'you sign in to Azure with a code that is shown here. Then it reads the tenant and the',
-                'subscription (it is there, it is enabled, it belongs to the tenant you named), the 13',
-                'resource providers the work needs (registered or not), that the region takes Azure Local,',
-                'that the resource group is there or its name is free, and the locks and the policies that',
+                'reads the subscription that step 20.2 chose, with its sign-in: it is enabled; the 13',
+                'resource providers the work needs (registered or not); that East US takes Azure Local in it;',
+                'that the resource group is there or its name is free; and the locks and the policies that',
                 'would refuse new resources in it.'
             )
             Why = @(

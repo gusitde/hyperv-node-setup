@@ -99,19 +99,20 @@ Describe 'Chapter 2 as a dry run' {
         @($full.Rows | ForEach-Object { $_.Result }) | Should -Be @('DRY', 'DRY', 'DRY', 'DRY', 'DRY', 'DRY')
     }
 
-    It 'S-C2DRY-8: a dry step says that nothing was changed and what a real run must read; only the tools step does real work' {
+    It 'S-C2DRY-8: a dry step says that nothing was changed and what a real run must read; only the named steps do real work' {
         Set-HVCanAsk $false
         $null = Invoke-ChapterTwoEntry -Key 30
         @($global:HVLines | Where-Object { $_ -like 'INFO DRY RUN: nothing was changed.*' }).Count | Should -Be 8
         @($global:HVLines | Where-Object { $_ -like 'INFO In a real run it is done when it reads: *' }).Count | Should -Be 8
         foreach ($data in @(Get-ChapterTwoEntries | ForEach-Object { $_.Steps })) { (New-ChapterTwoStep -Data $data).Action | Should -BeNullOrEmpty }
         $ids = @(Get-ChapterTwoEntries | ForEach-Object { $_.Steps } | ForEach-Object { "$($_.Id)" })
-        @($ids | Where-Object { Test-Path -LiteralPath "function:New-ChapterTwoRealStep$($_ -replace '\.', 'x')" }) | Should -Be @('20.1')
-        $verbs = 'Remove|Set|Add|Clear|Stop|Suspend|Resume|Register|Unregister|Disable|Enable|Grant|Rename|Install|Restart|Invoke'
+        @($ids | Where-Object { Test-Path -LiteralPath "function:New-ChapterTwoRealStep$($_ -replace '\.', 'x')" }) | Should -Be @('20.1', '20.2')
+        $verbs = 'Remove|Set|Add|Clear|Stop|Suspend|Resume|Register|Unregister|Disable|Enable|Grant|Rename|Install|Restart|Invoke|Move|Copy|New'
         # The wizard's own functions with such a verb: Clear-PendingInput drops keys that were typed ahead of a question.
         $ours = @('Clear-PendingInput', 'Invoke-DryStep', 'Invoke-ChapterTwoSteps', 'Invoke-ChapterTwoEntry', 'Invoke-ChapterTwoPage',
             'Invoke-ChapterTwoFromPage', 'Invoke-AzureLocalCluster', 'Invoke-FlowStep', 'Invoke-ToolsStep', 'Install-ChapterTwoNuGet',
-            'Install-ChapterTwoModules', 'Install-ChapterTwoFeatures', 'Install-ChapterTwoTools')
+            'Install-ChapterTwoModules', 'Install-ChapterTwoFeatures', 'Install-ChapterTwoTools', 'Invoke-WhoStep', 'New-ChapterTwoStep',
+            'New-ChapterTwoFlowStep', 'New-FlowStep', 'New-StepCheck', 'New-Object')
         # A command of Windows that changes something is CALLED in one part only, the install of the tools, and there are exactly
         # three. The parser of PowerShell finds the calls: a command that a text only names (the command line a step shows) is none.
         $found = @{}
@@ -122,8 +123,13 @@ Describe 'Chapter 2 as a dry run' {
             $calls = @($commands | ForEach-Object { "$($_.GetCommandName())" })
             $found[$part] = @($calls | Where-Object { $_ -match "^($verbs)-" -and $_ -notin $ours } | Sort-Object -Unique)
         }
-        @($found['Tools/Install.ps1']) | Should -Be @('Install-Module', 'Install-PackageProvider', 'Install-WindowsFeature')
-        @($found.Keys | Where-Object { $_ -ne 'Tools/Install.ps1' -and @($found[$_]).Count -gt 0 }) | Should -BeNullOrEmpty
+        # What may be called, and where: the installs of the tools (after the yes of step 20.1); the two commands that keep the
+        # sign-in to Azure in this window alone; the parameters file, put in its place when its new text is whole. No other part
+        # calls a command that changes.
+        $may = @{ 'Tools/Install.ps1' = @('Install-Module', 'Install-PackageProvider', 'Install-WindowsFeature')
+            'Azure/SignIn.ps1' = @('Disable-AzContextAutosave'); 'Who/Ask.ps1' = @('Set-AzContext'); 'Parameters/File.ps1' = @('Move-Item') }
+        foreach ($part in $may.Keys) { @($found[$part]) | Should -Be $may[$part] -Because $part }
+        @($found.Keys | Where-Object { -not $may.ContainsKey($_) -and @($found[$_]).Count -gt 0 }) | Should -BeNullOrEmpty
     }
 
     It 'S-C2DRY-9: the shared results table counts dry rows on their own, and says nothing of them when there is none' {
