@@ -71,23 +71,29 @@
             Id = '22.3'; Name = 'Check the values'
             Marks = @()
             What = @(
-                'the name of the cluster and each computer name are free in Active Directory and in DNS. The',
-                'six addresses lie in the management network, in a row, answer nobody and stand in no DNS',
-                'record. The unit''s place exists and the unit is not there yet. The names of the vault and of',
-                'the witness are free in Azure. Each service tag is the one its iDRAC reports. The image is',
-                'there.'
+                'reads every parameter against what is there today, as lines that read OK, MISSING or NOT',
+                'CHECKED. Every value goes through its rule once more: the file can be written by hand. The',
+                'name of the cluster and each computer name are free in Active Directory and in DNS. The six',
+                'addresses answer nobody (a ping, and the neighbour table of this server for a machine that',
+                'answers no ping) and stand in no DNS record. The address of a server that answers reads NOT',
+                'CHECKED: the machine there may be the server itself, before its install. The place of the',
+                'unit is there and the unit is not there yet; the name of the deployment account is free. The',
+                'names of the vault and of the witness are free in Azure, or are there already in the',
+                'resource group of the new cluster: Azure is asked with the sign-in of this window. The',
+                'install image is there. In this version the service tags are not read from the iDRACs here:',
+                'entry 26 reads them.'
             )
             Why = @(
                 'a name or an address that is taken stops Azure''s deployment after an hour. Here it costs a',
                 'minute.'
             )
             Risk = @()
-            Command = 'Resolve-DnsName; Test-Connection; Get-ADObject; Get-AzKeyVault; Get-AzStorageAccountNameAvailability (reads only)'
+            Command = 'Get-ADComputer; Get-ADObject; Resolve-DnsName; a ping; Get-NetNeighbor; a question to Azure about a name (reads only)'
             Shows = @()
             Ask = ''
             Word = ''
             Hint = ''
-            Reads = '31 of 31 values are good'
+            Reads = '10 of 10 lines are OK'
         },
         @{
             Id = '22.4'; Name = 'The parameters page'
