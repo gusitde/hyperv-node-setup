@@ -1,5 +1,5 @@
 # The two people of step 20.2 (S-PEOPLE-1 to S-PEOPLE-4): the administrator, who gives the rights, and the person who
-# does the work, on an account that is no administrator. They are never one account. Here an administrator sits at the
+# does the work, on an account that is no administrator. As a rule they are two accounts. Here an administrator sits at the
 # console: they say so, and name the two accounts of the other person, in Active Directory and in Azure. The stand-in
 # holds Azure and the directory as lists: Helpers/Extra.Who.ps1. Fictional names only. ASCII only.
 

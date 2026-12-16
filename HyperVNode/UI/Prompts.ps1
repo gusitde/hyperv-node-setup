@@ -123,7 +123,7 @@ $script:ChoiceMarks = @{ done = @{ Sign = [string][char]0x221A; Color = 'Green' 
 
 # What the marks mean, as one line under such a list.
 function Get-ChoiceMarkLegend {
-    return "Marks: $($script:ChoiceMarks.done.Sign) done   ! not complete, stopped or failed   ~ only shown as a dry run   no mark: not run yet"
+    return "Marks: $($script:ChoiceMarks.done.Sign) done   ! not complete, stopped or failed   ~ has dry-run steps   no mark: not run yet"
 }
 
 # The lines of a numbered list: its options, then the options that have a key of their own. A heading can stand

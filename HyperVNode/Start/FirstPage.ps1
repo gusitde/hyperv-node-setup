@@ -72,9 +72,10 @@ function Get-FirstPageHeadings {
     return @{ '0' = $script:ChapterOneHeading; "$($two[0].Key)" = $script:ChapterTwoHeading; 'R' = '' }
 }
 
-# The marks of the first page, and the two lines under its list. A phase and an entry of chapter 2 carry a mark
+# The marks of the first page, and the lines under its list. A phase and an entry of chapter 2 carry a mark
 # when they have run: the check mark when done, ! when it ended any other way, ~ for an entry of chapter 2 that
-# only showed its steps. The lines under the list say what the marks mean, and how far each chapter is.
+# has steps which are a dry run in this version. The lines under the list say what the marks mean, and how far each
+# chapter is: on one line, or one line per chapter when one line would break in a word.
 # Returns @{ Mark; Foot } for Read-Choice: Mark by the number that the line shows.
 function Get-FirstPageStatus {
     param([object[]]$Entries, [object[]]$Keyed)
@@ -84,8 +85,11 @@ function Get-FirstPageStatus {
     foreach ($k in $two) { if ("$($k.Entry.Mark)") { $mark["$($k.Key)"] = "$($k.Entry.Mark)" } }
     $phases = @($Entries | Where-Object { $_.Phase -gt 0 })
     $said = "$(@($phases | Where-Object { $_.Mark -eq 'done' }).Count) of $($phases.Count) phases done"
-    if ($two.Count -gt 0) { $said = "chapter 1: $said; chapter 2: $(Get-ChapterTwoStatusText -Entries @($two | ForEach-Object { $_.Entry }))" }
-    return @{ Mark = $mark; Foot = @((Get-ChoiceMarkLegend), "Status: $said") }
+    if ($two.Count -eq 0) { return @{ Mark = $mark; Foot = @((Get-ChoiceMarkLegend), "Status: $said") } }
+    $second = "chapter 2: $(Get-ChapterTwoStatusText -Entries @($two | ForEach-Object { $_.Entry }))"
+    $foot = @((Get-ChoiceMarkLegend), "Status: chapter 1: $said; $second")
+    if ($foot[1].Length -gt 98) { $foot = @((Get-ChoiceMarkLegend), "Status: chapter 1: $said", "        $second") }
+    return @{ Mark = $mark; Foot = $foot }
 }
 
 # Shows the list and takes the choice. Returns the chosen entry, or $null for Exit and for no

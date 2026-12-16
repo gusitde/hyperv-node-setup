@@ -23,14 +23,15 @@ function Get-RightsStepLeftOut {
 }
 
 # The account whose rights are read: @{ Name; Id; Why }. The person who does the work, as step 20.2 wrote it; when
-# that person sits at this console, the account that signed in. An id that step 20.2 could not read is read again
+# that person sits at this console (alone, or as the administrator too), the account that signed in. An id that step
+# 20.2 could not read is read again
 # here. Why: when there is no id, the reason: the tenant has no such account, or the tenant could not be asked (which
 # says nothing about the account).
 function Get-RightsStepAccount {
     param($Who)
     $name = "$($Who.worker.azureAccount)"
     $id = "$($Who.worker.azureObjectId)"
-    if (-not $id -and "$($Who.answeredBy)" -eq 'worker') { $id = Get-ChapterTwoAzureOwnId }
+    if (-not $id -and "$($Who.answeredBy)" -in 'worker', 'both') { $id = Get-ChapterTwoAzureOwnId }
     if ($id) { return @{ Name = $name; Id = $id; Why = '' } }
     $found = Get-ChapterTwoAzureUser -SignIn $name
     $why = "the account $name was not found in the tenant"

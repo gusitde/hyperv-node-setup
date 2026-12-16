@@ -1,7 +1,7 @@
 # Step 20.2 for real: who and where. It signs in to Azure, asks where the new cluster will live, offering a list wherever
-# one can be read, and asks for the two people of the work: the administrator who gives the rights and the person who
-# does the work, who are never one account. It writes the answers into the parameters file. It changes no server, no
-# directory and no cloud: it writes one file next to the script.
+# one can be read, and asks for the people of the work: the administrator who gives the rights and the person who does
+# the work, as a rule two accounts; a person who is both, with one account, says so. It writes the answers into the
+# parameters file. It changes no server, no directory and no cloud: it writes one file next to the script.
 
 # The step, from its texts in the data file. Its question marks are its own questions: it asks no yes before them.
 function New-ChapterTwoRealStep20x2 {

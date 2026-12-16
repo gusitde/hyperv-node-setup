@@ -1,7 +1,7 @@
-# The marks of the first page (S-MARK-1 to S-MARK-10). A phase, or an entry of chapter 2, that has run carries a sign in the left
-# margin of its line: the check mark when it is done, ! when it ended any other way, ~ for an entry of chapter 2 that only showed
-# its steps. Two lines under the list say what the signs mean and how far each chapter is. A line without a note looks as it
-# always did. Fictional names only. ASCII only: the check mark is built from its number.
+# The marks of the first page (S-MARK-1 to S-MARK-11). A phase, or an entry of chapter 2, that has run carries a sign in the left
+# margin of its line: the check mark when it is done, ! when it ended any other way, ~ for an entry of chapter 2 that has steps
+# which are a dry run in this version. The lines under the list say what the signs mean and how far each chapter is. A line
+# without a note looks as it always did. Fictional names only. ASCII only: the check mark is built from its number.
 
 BeforeAll {
     . (Join-Path $PSScriptRoot 'Helpers/Load.ps1')
@@ -34,7 +34,7 @@ Describe 'The marks of the first page' {
         $text | Should -Match '(?m)^ !   5\) Phase 5 - Move VMs\s+stopped by you \(phase ended '
         foreach ($key in @('0', '7', '8', '9', '10') + @(20..30) + @('R', '12', 'L', 'U', 'I')) { $text | Should -Match "(?m)^ {4,5}$key\) " }
         @([regex]::Matches($text, "(?m)^ [$($script:Check)!~] ")).Count | Should -Be 6
-        $text | Should -Match "(?m)^  Marks: $($script:Check) done   ! not complete, stopped or failed   ~ only shown as a dry run   no mark: not run yet$"
+        $text | Should -Match "(?m)^  Marks: $($script:Check) done   ! not complete, stopped or failed   ~ has dry-run steps   no mark: not run yet$"
         $text | Should -Match '(?m)^  Status: chapter 1: 5 of 6 phases done; chapter 2: 0 of 11 entries done$'
     }
 
@@ -54,7 +54,7 @@ Describe 'The marks of the first page' {
         $text = Get-MarkPage
         $text | Should -Match '(?m)^ ~  20\) Requirements and rights: '
         $text | Should -Not -Match "(?m)^ $($script:Check)  2\d\) "
-        $text | Should -Match '(?m)^  Status: chapter 1: 0 of 6 phases done; chapter 2: 0 of 11 entries done, 1 only shown as a dry run$'
+        $text | Should -Match '(?m)^  Status: chapter 1: 0 of 6 phases done; chapter 2: 0 of 11 entries done, 1 with dry-run steps$'
     }
 
     It 'S-MARK-10: an entry of chapter 2 that read a line as missing or not checked carries !, not ~: it is not complete' {
@@ -66,6 +66,23 @@ Describe 'The marks of the first page' {
         $text = Get-MarkPage
         $text | Should -Match '(?m)^ !  20\) Requirements and rights: '
         $text | Should -Match '(?m)^  Status: chapter 1: 0 of 6 phases done; chapter 2: 0 of 11 entries done, 1 not complete$'
+    }
+
+    # Given entries of chapter 2 that ran and have dry-run steps, one of them after its real steps changed something, and
+    # an entry that is not complete; When the first page is shown; Then ~ says "has dry-run steps" and never "only shown",
+    # and the status has one line per chapter; So that nobody takes a real change for a dry run, and no line under the
+    # list breaks in a word; As measured by the legend, the two status lines and their length.
+    It 'S-MARK-11: ~ says that an entry has dry-run steps, never that it was only shown; a long status has one line per chapter' {
+        Save-PhaseResult -Phase 20 -Code 0 -Dry
+        Save-PhaseResult -Phase 21 -Code 2 -Dry
+        Save-PhaseResult -Phase 24 -Code 3
+        $text = Get-MarkPage
+        $text | Should -Match '(?m)^ ~  21\) Give the person who does the work the rights for it '
+        $text | Should -Match '(?m)^  Marks: .+ ~ has dry-run steps   no mark: not run yet$'
+        $text | Should -Not -Match 'only shown as a dry run'
+        $text | Should -Match '(?m)^  Status: chapter 1: 0 of 6 phases done$'
+        $text | Should -Match '(?m)^          chapter 2: 0 of 11 entries done, 2 with dry-run steps, 1 not complete$'
+        @($text -split "`r?`n" | Where-Object { $_ -match '^\s+(Marks:|Status:|chapter 2:)' -and $_.Length -gt 104 }) | Should -BeNullOrEmpty
     }
 
     It 'S-MARK-4: an entry of chapter 2 that is done carries the check mark and is counted; one that ended any other way carries !' {
@@ -119,7 +136,7 @@ Describe 'The marks of the first page' {
         $text | Should -Match '(?m)^ ~  20\) Requirements and rights: '
         $text | Should -Match "(?m)^ $($script:Check)  22\) The parameters of the new cluster: "
         $text | Should -Match '(?m)^    21\) Give the person who does the work the rights for it'
-        $text | Should -Match '(?m)^  Status: 1 of 11 entries done, 1 only shown as a dry run$'
+        $text | Should -Match '(?m)^  Status: 1 of 11 entries done, 1 with dry-run steps$'
     }
 
     It 'S-MARK-9: the notes of chapter 2 and of the phases share one file: a later run of a phase keeps them, and no other number is read' {
