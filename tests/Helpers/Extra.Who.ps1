@@ -49,7 +49,7 @@ function global:Install-HVWhoMocks {
     Mock Get-AzSubscription { @($global:HVWho.Subscriptions | Where-Object { -not $SubscriptionId -or $_.Id -eq $SubscriptionId }) }
     Mock Get-AzResourceGroup {
         if ($Name) { return @($global:HVWho.Groups | Where-Object { $_.ResourceGroupName -eq $Name }) }
-        return @($global:HVWho.Groups | Where-Object { $_.Location -eq $Location })
+        return @($global:HVWho.Groups | Where-Object { -not $Location -or $_.Location -eq $Location })
     }
     Install-HVWhoDirectoryMocks
     Install-HVWhoTenantMocks

@@ -62,12 +62,13 @@ function Get-SubscriptionLineRegion {
     return (New-ChapterTwoLine -Id 'A-3' -Text $text -Result 'MISSING' -Found "Azure lists $($places.Count) places for Azure Local, and not this one" -Do $do)
 }
 
-# A-4: the resource group is there in the region, or its name is free. Returns @{ Line; There }.
+# A-4: the resource group is there in the region, or its name is free. Returns @{ Line; There }. The groups are read as
+# a list and the name is looked for in it: a read that fails is then never taken for "the name is free".
 function Get-SubscriptionLineGroup {
     param($Azure)
     $name = "$($Azure.resourceGroup)"
     $text = 'The resource group is there, or its name is free'
-    try { $group = @(Get-AzResourceGroup -Name $name -ErrorAction SilentlyContinue)[0] }
+    try { $group = @(Get-AzResourceGroup -ErrorAction Stop | Where-Object { "$($_.ResourceGroupName)" -eq $name })[0] }
     catch { return @{ Line = (New-ChapterTwoLineUnread -Id 'A-4' -Text $text -Problem $_); There = $false } }
     $again = 'Step 20.2 chooses the group again.'
     if (-not $group -and $Azure.resourceGroupIsNew) {
@@ -83,9 +84,11 @@ function Get-SubscriptionLineGroup {
     return @{ Line = (New-ChapterTwoLine -Id 'A-4' -Text $text -Result 'OK' -Found "$name is there, in $($Azure.regionText)"); There = $true }
 }
 
-# The policies of the subscription that would refuse one kind of resource in the region, as the names of their
-# assignments. Azure itself answers: the wizard judges no policy. $Group: the resource group when it is there, else ''.
-# Throws when Azure does not answer the question.
+# The policies of the subscription that would refuse one kind of resource in the region, each as the name of its
+# assignment, with the reason when Azure gives one. Azure itself answers: the wizard judges no policy. A policy that
+# refuses unless something is set (a tag that must be there) refuses too: the deployment makes resources of its own,
+# and nobody can set a tag on those. $Group: the resource group when it is there, else ''. Throws when Azure does not
+# answer the question.
 function Get-SubscriptionRefusals {
     param($Azure, $Kind, [string]$Group)
     $scope = "/subscriptions/$($Azure.subscriptionId)"
@@ -96,11 +99,12 @@ function Get-SubscriptionRefusals {
     $answer = Invoke-AzRestMethod -Method POST -Path $path -Payload ($ask | ConvertTo-Json -Depth 6 -Compress) -ErrorAction Stop
     if ([int]$answer.StatusCode -ne 200) { throw "Azure answered $($answer.StatusCode) to the question about its policies" }
     $read = "$($answer.Content)" | ConvertFrom-Json
+    $short = { param($id) ("$id" -split '/')[-1] }
     $refusing = @($read.contentEvaluationResult.policyEvaluations | Where-Object { "$($_.effectDetails.policyEffect)" -eq 'Deny' } |
-            ForEach-Object { "$($_.policyInfo.policyAssignmentId)" })
-    $refusing += @($read.fieldRestrictions | ForEach-Object { $_.restrictions } | Where-Object { "$($_.result)" -eq 'Deny' } |
-            ForEach-Object { "$($_.policy.policyAssignmentId)" })
-    return @($refusing | Where-Object { $_ } | ForEach-Object { ($_ -split '/')[-1] } | Sort-Object -Unique)
+            ForEach-Object { & $short $_.policyInfo.policyAssignmentId })
+    $refusing += @($read.fieldRestrictions | ForEach-Object { $_.restrictions } | Where-Object { "$($_.policyEffect)" -eq 'Deny' } |
+            ForEach-Object { "$(& $short $_.policy.policyAssignmentId): $($_.reason)".TrimEnd(' ', ':') })
+    return @($refusing | Where-Object { $_ } | Sort-Object -Unique)
 }
 
 # A-5: no policy refuses the kinds of resource of a deployment in the region.

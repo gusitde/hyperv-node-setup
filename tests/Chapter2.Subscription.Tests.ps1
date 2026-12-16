@@ -97,6 +97,13 @@ Describe 'Step 20.3: the Azure subscription' {
         $gone.Line.Found | Should -Be 'rg-azl-old is not there any more'
         $azure.resourceGroup = 'rg-west'
         (Get-SubscriptionLineGroup -Azure $azure).Line.Found | Should -Be 'rg-west lies in westeurope, not in East US'
+        # a read of the groups that fails is never taken for "the name is free"
+        Mock Get-AzResourceGroup { throw 'The token has expired' }
+        $azure.resourceGroup = 'rg-azl-new'
+        $azure.resourceGroupIsNew = $true
+        $unread = Get-SubscriptionLineGroup -Azure $azure
+        $unread.Line.Result | Should -Be 'NOT CHECKED'
+        $unread.Line.Found | Should -Be 'it could not be read: The token has expired'
     }
 
     # Given a policy that refuses a kind of resource of the deployment; When step 20.3 runs; Then the line is MISSING and
@@ -108,7 +115,13 @@ Describe 'Step 20.3: the Azure subscription' {
         $run.Rows[1].Result | Should -Be 'GAPS'
         $run.Rows[1].Detail | Should -Be '5 of 6 lines are OK; MISSING: A-5'
         (Get-SubText) | Should -Match 'FAIL A-5 MISSING: a policy refuses: Microsoft\.KeyVault/vaults \(by the assignment no-vaults\)\. The owner of the policy'
+        # a policy that refuses unless a tag is set refuses too: nobody can set a tag on what the deployment makes itself
         $global:HVWho.Refusals = @{}
+        $global:HVWho.Demands['Microsoft.ResourceConnector/appliances'] = '/subscriptions/1/providers/Microsoft.Authorization/policyAssignments/tag-it'
+        $global:HVWho.Account = ''
+        (Invoke-HVSubscriptionRun -Answers $script:Plain).Rows[1].Detail | Should -Be '5 of 6 lines are OK; MISSING: A-5'
+        (Get-SubText) | Should -Match 'a policy refuses: Microsoft\.ResourceConnector/appliances \(by the assignment tag-it: tags\.owner is required\)'
+        $global:HVWho.Demands = @{}
         $global:HVWho.PolicyStatus = 403
         $global:HVWho.Account = ''
         $run = Invoke-HVSubscriptionRun -Answers $script:Plain

@@ -9,12 +9,15 @@ function global:Set-HVSubscription {
     $global:HVWho.Places = @('East US', 'West Europe')
     $global:HVWho.Locks = @()
     $global:HVWho.Refusals = @{}
+    $global:HVWho.Demands = @{}
+    $global:HVWho.GroupsUnread = $false
     $global:HVWho.PolicyStatus = 200
     $global:HVWho.Asked = [System.Collections.Generic.List[string]]::new()
 }
 
 # The mocks of the step: the providers (each with the places of its kind "clusters"), the locks of the subscription or
-# of one resource group, and the question to Azure about its policies for one kind of resource.
+# of one resource group, and the question to Azure about its policies for one kind of resource: a policy that refuses
+# it (Refusals), or one that refuses it unless a tag is set (Demands).
 function global:Install-HVSubscriptionMocks {
     Mock Get-AzResourceProvider {
         $global:HVWho.Asked.Add('providers')
@@ -33,7 +36,11 @@ function global:Install-HVSubscriptionMocks {
         $found = @()
         $by = @{ policyAssignmentId = "$($global:HVWho.Refusals[$kind])" }
         if ($global:HVWho.Refusals.ContainsKey($kind)) { $found = @(@{ effectDetails = @{ policyEffect = 'Deny' }; policyInfo = $by }) }
-        $content = @{ contentEvaluationResult = @{ policyEvaluations = $found }; fieldRestrictions = @() } | ConvertTo-Json -Depth 8 -Compress
+        $fields = @()
+        $from = @{ policyAssignmentId = "$($global:HVWho.Demands[$kind])" }
+        $ask = @{ policyEffect = 'Deny'; result = 'Required'; reason = 'tags.owner is required'; policy = $from }
+        if ($global:HVWho.Demands.ContainsKey($kind)) { $fields = @(@{ field = 'tags.owner'; restrictions = @($ask) }) }
+        $content = @{ contentEvaluationResult = @{ policyEvaluations = $found }; fieldRestrictions = $fields } | ConvertTo-Json -Depth 8 -Compress
         return [pscustomobject]@{ StatusCode = $global:HVWho.PolicyStatus; Content = $content }
     }
 }
