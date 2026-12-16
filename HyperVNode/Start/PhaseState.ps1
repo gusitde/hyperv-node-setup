@@ -1,6 +1,7 @@
 # The six phases, and what the first page knows about them: the result of the last run of each,
 # kept next to the script. It is a note for the operator, not a proof: a phase reads the real
-# state of the server every time it runs.
+# state of the server every time it runs. The entries of chapter 2 (Start/ChapterTwo.ps1) are noted in
+# the same file, under their numbers: the first page marks both from it (Get-PhaseMark).
 
 $script:Phases = @(
     @{ Number = 1; Title = 'Set up this node'; Run = { param($Cfg) Invoke-PhaseSetup -Cfg $Cfg } }
@@ -36,8 +37,9 @@ function Get-PhaseStatePath {
     return (Get-OutputPath -Name 'HyperV-Node.phases.json')
 }
 
-# Reads the notes. Returns a table by phase number ('1' to '6'): empty when there is no file,
-# when it cannot be read, or when another server wrote it.
+# Reads the notes. Returns a table by number: the phases ('1' to '6') and the entries of chapter 2
+# ('20' and up, the list of Start/ChapterTwo.ps1). It is empty when there is no file, when it cannot
+# be read, or when another server wrote it.
 function Read-PhaseState {
     $state = @{}
     $path = Get-PhaseStatePath
@@ -45,20 +47,24 @@ function Read-PhaseState {
     try { $saved = Get-Content -LiteralPath $path -Raw -Encoding UTF8 -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop }
     catch { return $state }
     if ("$($saved._computer)" -ne "$env:COMPUTERNAME") { return $state }
-    foreach ($p in @($saved.PSObject.Properties | Where-Object { $_.Name -match '\A[1-6]\z' })) { $state[$p.Name] = $p.Value }
+    $known = @(@(1..6) + @($script:ChapterTwoKeys) | ForEach-Object { "$_" })
+    foreach ($p in @($saved.PSObject.Properties | Where-Object { $known -contains $_.Name })) { $state[$p.Name] = $p.Value }
     return $state
 }
 
-# Notes the result of a phase that just ran. A note that cannot be written is left out: the first
-# page then says "not run yet", and the phase itself still reads the truth.
+# Notes the result of a phase, or of an entry of chapter 2, that just ran. A note that cannot be
+# written is left out: the first page then says "not run yet", and the phase itself still reads the
+# truth. $Dry: an entry of chapter 2 only showed its steps: the first page never marks it as done.
 function Save-PhaseResult {
-    param([int]$Phase, [int]$Code, [int]$NoCare = 0, [int]$Repaired = 0)
+    param([int]$Phase, [int]$Code, [int]$NoCare = 0, [int]$Repaired = 0, [switch]$Dry)
     $state = Read-PhaseState
     $one = [ordered]@{ code = $Code; at = (Get-TimeStamp) }
     if ($NoCare -gt 0) { $one['noCare'] = $NoCare }
     if ($Repaired -gt 0) { $one['repaired'] = $Repaired }
+    if ($Dry) { $one['dry'] = $true }
     $state["$Phase"] = [pscustomobject]$one
-    $out = [ordered]@{ _note = 'The result of the last run of each phase, as the first page of Setup-HyperVNode shows it.' }
+    $said = 'The result of the last run of each phase and of each entry of chapter 2, as the first page of Setup-HyperVNode shows it.'
+    $out = [ordered]@{ _note = $said }
     $out['_computer'] = "$env:COMPUTERNAME"
     foreach ($key in @($state.Keys | Sort-Object)) { $out[$key] = $state[$key] }
     try { ConvertTo-Json -InputObject $out -Depth 3 | Set-Content -LiteralPath (Get-PhaseStatePath) -Encoding UTF8 -ErrorAction Stop }
@@ -81,6 +87,23 @@ function Get-PhaseStateText {
         $word += "; repaired: $n broken $(if ($n -ne 1) { 'copies' } else { 'copy' })"
     }
     return "$word (phase ended $($note.at))"
+}
+
+# The mark of a phase, or of an entry of chapter 2, on the first page, from its note: done (it ended
+# with nothing left to do: the page shows a check mark), dry (an entry of chapter 2 that only showed
+# its steps), stopped (it ended any other way: not complete, stopped by an answer, a step failed,
+# Windows must restart), or '' when it has not run. $Live: the line that the page shows instead of the
+# note (Get-PhaseLive). It marks the phase as stopped, unless the line only adds where the test VM went
+# ($NoWork): then the note stands.
+function Get-PhaseMark {
+    param($Note, [string]$Live = '', [bool]$NoWork = $false)
+    if ($Live -and -not $NoWork) { return 'stopped' }
+    if (-not $Note) { return '' }
+    if ($Note.dry) { return 'dry' }
+    $n = 0
+    if ([int]$Note.code -eq 0) { return 'done' }
+    if ([int]$Note.code -eq 1 -and [int]::TryParse("$($Note.noCare)", [ref]$n) -and $n -gt 0) { return 'done' }
+    return 'stopped'
 }
 
 # The phase the first page offers: the first of the phases 1 to 4 that is not done, or whose line

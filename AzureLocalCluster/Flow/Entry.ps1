@@ -1,6 +1,14 @@
 # One entry of chapter 2: what it is for, its dry run list, its steps one by one, and its results table.
 # In this build every entry is a dry run: it shows and asks, and changes nothing.
 
+# True when an entry only shows its steps and changes nothing. In this build every entry of chapter 2 does. The
+# page then marks an entry that ran as shown as a dry run, never as done (Start/ChapterTwo.ps1 of HyperVNode).
+function Test-ChapterTwoEntryDry {
+    param([int]$Key)
+    $null = $Key
+    return $true
+}
+
 # The lines that open an entry: what it is for, where it runs, what kind of entry it is, and its way back.
 function Write-ChapterTwoEntryHead {
     param($Entry)

@@ -199,7 +199,7 @@ Describe 'An open folder of the wizard: phase 5 does not start' {
         Get-HVExit (Invoke-HyperVNode -Bound @{ ClusterName = 'AZL-OLD'; SwitchName = 'ExtSwitch' }) | Should -Be 1
         (Get-HVLineMatch $script:Fail).Count | Should -Be 1
         @(Get-HVChangeCalls).Count | Should -Be 0
-        (Get-HVConsoleMatch '^     5\) Phase 5 - Move VMs +not complete \(').Count | Should -Be 1
+        (Get-HVConsoleMatch '^ !   5\) Phase 5 - Move VMs +not complete \(').Count | Should -Be 1
     }
     It 'without a finding the same run goes on: the page of the phase is shown and the first choice is asked' {
         $global:HVWorld.OpenWriters = @()
