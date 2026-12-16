@@ -5,11 +5,12 @@
 # it asks nothing and changes nothing.
 
 # The step, from its texts in the data file. Its question and its command are set when it is prepared: they name
-# what is really to do, not the examples of the data file.
+# what is really to do, not the examples of the data file. Until then the question is a short one for the list of
+# the steps, which is shown before anything is read.
 function New-ChapterTwoRealStep21x4 {
     param($Data)
     $step = @{ Id = "$($Data.Id)"; Name = "$($Data.Name)"; Marks = @($Data.Marks); What = @($Data.What); Why = @($Data.Why); Risk = @($Data.Risk)
-        Changes = 'azure'; Ask = 'Register the resource providers that are missing, and make the resource group when it is not there?'
+        Changes = 'azure'; Ask = 'Register providers and make the resource group?'
         Command = 'Register-AzResourceProvider; New-AzResourceGroup'; Data = @{ Reads = "$($Data.Reads)"; Plan = $null }; Again = $true }
     $step.Ready = { param($c, $s) Set-GiveSubscriptionPlan -Ctx $c -Step $s }
     $step.Action = { param($c, $s) Invoke-GiveSubscriptionStep -Ctx $c -Step $s }

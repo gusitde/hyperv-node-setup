@@ -186,6 +186,7 @@ Describe 'Entry 21, step 21.5: the roles are given' {
         $real = '^WARN IN THIS VERSION steps 21\.1, 21\.2, 21\.4 and 21\.5 do their work for real, each after its own questions\.'
         @(Get-HVLineMatch $real).Count | Should -Be 1
         @($global:HVLines | Where-Object { $_ -like 'TODO 21.[45] * (real in this version): [GR]* the *' }).Count | Should -Be 2
+        @($global:HVConsole | Where-Object { $_ -like '  TODO  21.[1245] *' -and $_.Length -gt 104 }) | Should -BeNullOrEmpty
         $title = '(?m)^  Entry 21 - Give the person who does the work the rights for it\r?\n' +
             '  \(steps 21\.1, 21\.2, 21\.4 and 21\.5 real, the others a dry run\)$'
         (Get-GrantText) | Should -Match $title

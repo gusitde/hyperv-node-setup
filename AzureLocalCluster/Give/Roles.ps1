@@ -9,7 +9,7 @@
 function New-ChapterTwoRealStep21x5 {
     param($Data)
     $step = @{ Id = "$($Data.Id)"; Name = "$($Data.Name)"; Marks = @($Data.Marks); What = @($Data.What); Why = @($Data.Why); Risk = @($Data.Risk)
-        Changes = 'azure'; Ask = 'Give the account of the person who does the work the roles that it does not hold?'
+        Changes = 'azure'; Ask = 'Give the account the roles that it does not hold?'
         Command = 'New-AzRoleAssignment'; Data = @{ Reads = "$($Data.Reads)"; Plan = @(); Given = @(); Lines = @() }; Again = $true }
     $step.Ready = { param($c, $s) Set-GiveRolesPlan -Ctx $c -Step $s }
     $step.Action = { param($c, $s) Invoke-GiveRolesStep -Ctx $c -Step $s }
