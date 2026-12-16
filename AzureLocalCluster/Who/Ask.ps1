@@ -3,9 +3,11 @@
 # listed: a new resource group, another account, another place. Each function returns the answer, or throws with a
 # plain sentence when no usable answer came: the step then stops, and nothing is written.
 
-# The sign-in: the account that is signed in already in this window is offered; else the tenant is asked and the
-# person signs in with a code. Returns the account.
+# The sign-in: an account that the Azure commands of this server are signed in with already is offered; else the tenant
+# is asked and the person signs in with a code. The window is set up first, before any sign-in is offered or used:
+# from then on nothing of a sign-in is written to the profile of the account on this server. Returns the account.
 function Read-WhoAzureAccount {
+    Initialize-ChapterTwoAzure
     $account = Get-ChapterTwoAzureAccount
     if ($account -and (Read-YesNo -Question "The Azure commands on this server are signed in as $account. Go on with this account?")) { return $account }
     Write-Explain @('The sign-in is for this PowerShell window only: nothing of it is kept on this server, and closing the window ends it.',

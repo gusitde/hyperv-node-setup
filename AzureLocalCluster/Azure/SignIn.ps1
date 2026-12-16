@@ -20,7 +20,9 @@ function Get-ChapterTwoAzureAccount {
 }
 
 # Signs in with a code, for this window. $Tenant: the tenant to sign in to (its domain name or its id), or '' for the
-# home tenant of the account. Returns the account that signed in; throws when nobody did.
+# home tenant of the account. Returns the account that signed in; throws when nobody did. The window is set up by
+# the caller before (Initialize-ChapterTwoAzure); it is set up here once more, so that no sign-in is ever made
+# without it.
 function Connect-ChapterTwoAzure {
     param([string]$Tenant = '')
     Initialize-ChapterTwoAzure

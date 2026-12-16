@@ -41,6 +41,7 @@ function ConvertTo-WhoSections {
 function Invoke-WhoStep {
     param($Ctx, $Step)
     $null = $Ctx
+    Assert-ChapterTwoParametersWritable
     $a = @{}
     $a.SignedIn = Read-WhoAzureAccount
     $a.Subscription = Read-WhoSubscription

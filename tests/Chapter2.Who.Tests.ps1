@@ -1,4 +1,4 @@
-# Step 20.2 of chapter 2 for real (S-WHO-1 to S-WHO-10): who and where. The person signs in to Azure with a code, for
+# Step 20.2 of chapter 2 for real (S-WHO-1 to S-WHO-12): who and where. The person signs in to Azure with a code, for
 # this window only; then every answer that can be listed is chosen from a list that was read (the subscription, the resource
 # group, the place in Active Directory); this version works in one region, which is told. The answers go into the parameters
 # file. The stand-in holds Azure and the directory as lists. Fictional names only. ASCII only.
@@ -88,9 +88,12 @@ Describe 'Step 20.2: who and where' {
         $calls = @($global:HVWho.Calls)
         $calls[0] | Should -Be 'Disable-AzContextAutosave Process'
         $calls[1] | Should -Be 'Update-AzConfig LoginExperienceV2=Off Process'
-        $calls[2] | Should -Be 'Connect-AzAccount device=True scope=Process tenant='
+        @($calls | Where-Object { $_ -eq 'Connect-AzAccount device=True scope=Process tenant=' }).Count | Should -Be 1
         # the list is in the order of the names (Lab, Production): the answer 2 is Production
-        $calls[3] | Should -Be 'Set-AzContext 11111111-1111-1111-1111-111111111111 Process'
+        $calls[-1] | Should -Be 'Set-AzContext 11111111-1111-1111-1111-111111111111 Process'
+        # nothing is saved from the first call on: no sign-in is made or used before it
+        $signIn = [array]::IndexOf($calls, 'Connect-AzAccount device=True scope=Process tenant=')
+        [array]::IndexOf($calls, 'Disable-AzContextAutosave Process') | Should -BeLessThan $signIn
         $text = $global:HVConsole -join "`n"
         $text | Should -Match '(?m)^     1\) Lab  \(33333333-3333-3333-3333-333333333333\)$'
         $text | Should -Match '(?m)^     2\) Production  \(11111111-1111-1111-1111-111111111111\)$'
@@ -135,6 +138,9 @@ Describe 'Step 20.2: who and where' {
         $global:HVWho.Account = 'consultant@partner.example'
         (Invoke-WhoOnly -Answers @('y', '2', '1', '', '', '1')).Rows[0].Result | Should -Be 'OK'
         @($global:HVWho.Calls | Where-Object { $_ -like 'Connect-AzAccount*' }).Count | Should -Be 0
+        # the window is set up before the sign-in that is there is offered or used: the first call switches the saving off
+        @($global:HVWho.Calls)[0] | Should -Be 'Disable-AzContextAutosave Process'
+        @($global:HVWho.Calls)[-1] | Should -Be 'Set-AzContext 11111111-1111-1111-1111-111111111111 Process'
         @(Get-HVConsoleMatch 'The Azure commands on this server are signed in as consultant@partner\.example\. Go on with this account\?').Count |
             Should -Be 1
         (Invoke-WhoOnly -Answers @('n', '', '2', '1', '', '', '1')).Rows[0].Result | Should -Be 'OK'
@@ -210,6 +216,36 @@ Describe 'Step 20.2: who and where' {
         $run.Rows[0].Result | Should -Be 'FAIL'
         $run.Rows[0].Detail | Should -Match 'the account sees no enabled subscription'
         [System.IO.File]::Exists((Get-ChapterTwoParametersPath)) | Should -BeFalse
+    }
+
+    It 'S-WHO-11: a parameters file that cannot be read is never written over: the step stops before its first question' {
+        $path = Get-ChapterTwoParametersPath
+        [System.IO.File]::WriteAllText($path, '{ "cluster": { "name": "AZL-NEW" }, "who": { "directoryAcc')
+        $before = [System.IO.File]::ReadAllText($path)
+        $run = Invoke-WhoOnly -Answers @('')
+        $run.Rows[0].Result | Should -Be 'FAIL'
+        $run.Rows[0].Detail | Should -Match 'the parameters file .+HyperV-Node\.newcluster\.json cannot be read \('
+        $run.Rows[0].Detail | Should -Match 'It is never written over: move it away, or put a good copy in its place, then choose the entry again\.$'
+        [System.IO.File]::ReadAllText($path) | Should -BeExactly $before
+        $global:HVWho.Calls.Count | Should -Be 0
+        { Save-ChapterTwoParameters -Sections ([ordered]@{ who = [ordered]@{ directoryAccount = 'x' } }) } | Should -Throw '*cannot be read*'
+        [System.IO.File]::ReadAllText($path) | Should -BeExactly $before
+        [System.IO.File]::Exists("$path.new") | Should -BeFalse
+    }
+
+    It 'S-WHO-12: a parameters file that another server wrote is never written over either, and its server is named' {
+        Save-ChapterTwoParameters -Sections ([ordered]@{ cluster = [ordered]@{ name = 'AZL-OTHER' } })
+        $path = Get-ChapterTwoParametersPath
+        $before = [System.IO.File]::ReadAllText($path)
+        $env:COMPUTERNAME = 'OTHER-HOST'
+        try {
+            (Get-ChapterTwoParametersState).State | Should -Be 'other'
+            $run = Invoke-WhoOnly -Answers @('')
+            $run.Rows[0].Detail | Should -Match 'was written by another server \(HV-NODE-01\)\. It is never written over'
+            [System.IO.File]::ReadAllText($path) | Should -BeExactly $before
+        }
+        finally { $env:COMPUTERNAME = 'HV-NODE-01' }
+        (Get-ChapterTwoParametersState).State | Should -Be 'ok'
     }
 
     It 'S-WHO-10: the entry names both real steps, in its head and in the title of its table' {
