@@ -52,7 +52,8 @@ function Write-ChapterTwoEntryHead {
 }
 
 # The list before the steps, as a phase of chapter 1 shows it: TODO for a step that will change something,
-# INFO for a step that only reads. A step that does real work in this build says so.
+# INFO for a step that only reads, or that writes one file of its own and changes nothing else. A step that does
+# real work in this build says so.
 function Write-ChapterTwoDryList {
     param([object[]]$Steps)
     $title = 'Dry run first: nothing is changed'
@@ -61,8 +62,10 @@ function Write-ChapterTwoDryList {
     foreach ($step in @($Steps)) {
         $kind = ''
         if ($step.Action) { $kind = ' (real in this version)' }
+        $does = 'it reads'
+        if (@($step.Marks) -contains 'WRITES ONE FILE') { $does = 'it writes one file, and changes nothing else' }
         if ($step.Changes) { Write-Line 'TODO' "$($step.Id) $($step.Name)${kind}: $("$($step.Ask)".TrimEnd('?'))" }
-        else { Write-Line 'INFO' "$($step.Id) $($step.Name)${kind}: it reads" }
+        else { Write-Line 'INFO' "$($step.Id) $($step.Name)${kind}: $does" }
     }
 }
 

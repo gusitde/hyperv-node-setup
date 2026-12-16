@@ -107,7 +107,7 @@ Describe 'Chapter 2 as a dry run' {
         foreach ($data in @(Get-ChapterTwoEntries | ForEach-Object { $_.Steps })) { (New-ChapterTwoStep -Data $data).Action | Should -BeNullOrEmpty }
         $ids = @(Get-ChapterTwoEntries | ForEach-Object { $_.Steps } | ForEach-Object { "$($_.Id)" })
         $real = @($ids | Where-Object { Test-Path -LiteralPath "function:New-ChapterTwoRealStep$($_ -replace '\.', 'x')" })
-        $real | Should -Be @('20.1', '20.2', '20.3', '20.4', '20.5', '21.1', '21.2', '21.4', '21.5', '21.6', '21.8')
+        $real | Should -Be @('20.1', '20.2', '20.3', '20.4', '20.5', '21.1', '21.2', '21.4', '21.5', '21.6', '21.8', '22.1', '22.2')
         $verbs = 'Remove|Set|Add|Clear|Stop|Suspend|Resume|Register|Unregister|Disable|Enable|Grant|Rename|Install|Restart|Invoke|Move|Copy|New'
         # The wizard's own functions with such a verb: Clear-PendingInput drops keys that were typed ahead of a question.
         $ours = @('Clear-PendingInput', 'Invoke-DryStep', 'Invoke-ChapterTwoSteps', 'Invoke-ChapterTwoEntry', 'Invoke-ChapterTwoPage',
@@ -117,7 +117,8 @@ Describe 'Chapter 2 as a dry run' {
             'New-ChapterTwoLineUnread', 'Invoke-RightsStep', 'Invoke-GiveAccountsStep', 'Invoke-GiveOwnStep', 'Add-ChapterTwoGiven',
             'Set-GiveSubscriptionPlan', 'Add-GiveProvider', 'Add-GiveGroup', 'Invoke-GiveSubscriptionStep', 'Set-GiveRolesPlan', 'Add-GiveRole',
             'Invoke-GiveRolesStep', 'Add-ChapterTwoDirectoryAllow', 'Set-GiveDirectoryPlan', 'Add-GiveDirectoryRight', 'Invoke-GiveDirectoryStep',
-            'Invoke-RightsDirectoryStep', 'Invoke-GiveVerifyStep')
+            'Invoke-RightsDirectoryStep', 'Invoke-GiveVerifyStep', 'Invoke-KnownStep', 'Invoke-ParametersStep', 'New-ParametersBag',
+            'New-ParametersCheck')
         # A command of Windows that changes something is CALLED in one part only, the install of the tools, and there are exactly
         # three. The parser of PowerShell finds the calls: a command that a text only names (the command line a step shows) is none.
         $found = @{}

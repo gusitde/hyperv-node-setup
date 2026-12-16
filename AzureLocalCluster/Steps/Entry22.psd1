@@ -21,20 +21,22 @@
             Id = '22.1'; Name = 'What is known already'
             Marks = @()
             What = @(
-                'reads from the old cluster and from this server what the new cluster keeps: the domain, the',
-                'DNS servers, the gateway and the size of the management network, the name of the switch for',
-                'the VMs with its VLANs, the time zone. They become the proposals of the questions.'
+                'reads what the new cluster keeps, so that it is not typed: from this server the domain, the',
+                'gateway and the size of its network, its DNS servers and its time zone; from the parameters',
+                'file where the cluster lives in Azure and the place of its unit (step 20.2), and the answers',
+                'of an earlier run of this entry. They become the proposals of the questions. In this version',
+                'nothing is read from the old cluster.'
             )
             Why = @(
                 'a value that is read is not typed wrong.'
             )
             Risk = @()
-            Command = 'Get-DnsClientServerAddress; Get-NetRoute; Get-VMSwitch; Get-TimeZone (reads only)'
+            Command = 'Get-NetRoute; Get-NetIPAddress; Get-DnsClientServerAddress; Get-TimeZone (reads only)'
             Shows = @()
             Ask = ''
             Word = ''
             Hint = ''
-            Reads = 'read: domain corp.example, DNS 10.10.50.2 and 10.10.50.3, gateway 10.10.50.1, the switch ConvergedSwitch(compute_management)'
+            Reads = 'known: 4 value(s) of this server, 3 of step 20.2, 0 answer(s) of an earlier run of this entry'
         },
         @{
             Id = '22.2'; Name = 'The questions'
@@ -42,13 +44,17 @@
                 'WRITES ONE FILE'
             )
             What = @(
-                'asks each value once. The cluster: its name. The servers, in the order they join: the',
-                'computer name, the service tag, the iDRAC address and the address each one gets. The',
-                'network: six free addresses in a row for the cluster''s own services, the ports for',
-                'management and VMs, the ports for storage, with or without switches. Active Directory: the',
-                'unit for the new cluster and the name of its deployment account. Azure: tenant,',
-                'subscription, resource group, region, the names of the vault and of the witness. The install',
-                'image and the time zone.'
+                'asks each value once. A question shows a value in [ ] when there is one to keep: one that',
+                'step 22.1 read, or the answer of an earlier run; Enter keeps it. A value that cannot be used',
+                'is said with the reason and asked again. The cluster: with how many servers it starts (one',
+                'or two), how many it has in the end, its name. The management network: gateway, size, DNS',
+                'servers. The servers, in the order they join: the computer name, the service tag, the iDRAC',
+                'address and the address each one gets. Six free addresses in a row for the cluster''s own',
+                'services; for two servers or more, storage with or without switches and its two VLANs.',
+                'Active Directory: the name of the unit for the new cluster and of its deployment account.',
+                'Azure: the names of the vault and of the witness; subscription, resource group and region',
+                'are the answers of step 20.2. The install image and the time zone. In this version the ports',
+                'of the servers are not asked: they are chosen from what a server shows once it is installed.'
             )
             Why = @(
                 'asked once, in one place, and never again in the middle of an install.'
@@ -59,7 +65,7 @@
             Ask = ''
             Word = ''
             Hint = ''
-            Reads = 'the parameters file holds 31 values; no password is in it'
+            Reads = 'the parameters file holds the answers; no password is in it'
         },
         @{
             Id = '22.3'; Name = 'Check the values'
