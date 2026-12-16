@@ -59,6 +59,12 @@ function Get-ChapterTwoAzureUser {
     return @{ State = 'there'; Id = "$($users[0].Id)"; Enabled = ($users[0].AccountEnabled -ne $false); Kind = "$($users[0].UserType)" }
 }
 
+# The id in the tenant of the account that signed in here, or '' when the tenant cannot be asked for it. One account has
+# one id, under whichever of its names it is found: its sign-in name, or a mail address.
+function Get-ChapterTwoAzureOwnId {
+    try { return "$(@(Get-AzADUser -SignedIn -ErrorAction Stop)[0].Id)" } catch { return '' }
+}
+
 # Why a name cannot be the name of a resource group, or '': 1 to 90 characters; letters, digits, underscore, hyphen,
 # period and parentheses; no period at the end.
 function Get-ChapterTwoGroupNameDoubt {

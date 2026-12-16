@@ -18,16 +18,20 @@ function Read-WhoWorkerDirectory {
     return $typed
 }
 
-# The account in Azure of the person who does the work, named by the administrator: a sign-in name that is not the
-# account that signed in here, and that the tenant has, enabled. A guest is found by its mail address. Returns
-# @{ Name; Id }. When the tenant cannot be asked, the name is taken as typed and that is said: the id stays empty.
+# The account in Azure of the person who does the work, named by the administrator: a sign-in name that the tenant has,
+# enabled, and that is not the account that signed in here, under whichever of its names it is typed (the id in the
+# tenant is compared: a mail address of the own account is the own account). A guest is found by its mail address.
+# Returns @{ Name; Id }. When the tenant cannot be asked, the name is taken as typed and that is said: the id stays
+# empty.
 function Read-WhoWorkerAzure {
     param([string]$SignedIn)
     $typed = "$(Read-Answer '  The account in Azure of the person who does the work (Enter cancels)')".Trim()
     if (-not $typed) { throw 'the account in Azure of the person who does the work was not named' }
     if ($typed -notmatch '\A[^@\s]+@[^@\s]+\.[^@\s]+\z') { throw "'$typed' is no sign-in name of Azure: a name like consultant@partner.example" }
-    if ($typed -eq $SignedIn) { throw "$typed is the account that signed in here, your own: the person who does the work has another account" }
+    $own = "$typed is the account that signed in here, your own: the person who does the work has another account"
+    if ($typed -eq $SignedIn) { throw $own }
     $found = Get-ChapterTwoAzureUser -SignIn $typed
+    if ($found.State -eq 'there' -and $found.Id -and $found.Id -eq (Get-ChapterTwoAzureOwnId)) { throw $own }
     if ($found.State -eq 'none') { throw "the tenant has no account $($typed): a guest is invited first, a new account is made first" }
     if ($found.State -eq 'unread') {
         Write-Line 'INFO' "The tenant could not be asked for $typed ($($found.Reason)): the name is taken as typed."

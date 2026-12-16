@@ -10,7 +10,7 @@ function global:Get-AzContext { [CmdletBinding()] param() }
 function global:Set-AzContext { [CmdletBinding()] param([string]$Subscription, [string]$Tenant, [string]$Scope) }
 function global:Get-AzSubscription { [CmdletBinding()] param() }
 function global:Get-AzResourceGroup { [CmdletBinding()] param([string]$Name, [string]$Location) }
-function global:Get-AzADUser { [CmdletBinding()] param([string]$Filter, [string[]]$Select, [switch]$AppendSelected) }
+function global:Get-AzADUser { [CmdletBinding()] param([string]$Filter, [string[]]$Select, [switch]$AppendSelected, [switch]$SignedIn) }
 function global:Get-ADUser { [CmdletBinding()] param([string]$Filter, $Identity) }
 function global:Get-ADDomain { [CmdletBinding()] param() }
 function global:Get-ADComputer { [CmdletBinding()] param($Identity) }

@@ -66,9 +66,10 @@ Describe 'Step 20.2: the two people of the work' {
         [System.IO.File]::Exists((Get-ChapterTwoParametersPath)) | Should -BeFalse
     }
 
-    # Given an administrator; When they name their own account as the person who does the work, in any way of writing it;
-    # Then the step refuses it; So that the rights are never given by and to one account; As measured by the sentence of
-    # the FAIL row, for the directory and for Azure, and the parameters file that is not there.
+    # Given an administrator; When they name their own account as the person who does the work, in any way of writing it
+    # (in Azure also by a mail address of the account); Then the step refuses it; So that the rights are never given by
+    # and to one account; As measured by the sentence of the FAIL row, for the directory and for Azure, and the
+    # parameters file that is not there.
     It 'S-PEOPLE-3: the person who does the work is never the administrator: the own account is refused, however it is typed' {
         foreach ($typed in @('CORP\admin', 'admin', 'admin@corp.example')) {
             $global:HVWho.Account = ''
@@ -79,6 +80,11 @@ Describe 'Step 20.2: the two people of the work' {
         $global:HVWho.Account = ''
         $run = Invoke-HVWhoOnly -Answers @('', '2', '1', '1', 'helper', 'ADMIN@corp.example', '')
         $run.Rows[0].Detail | Should -Match 'ADMIN@corp\.example is the account that signed in here, your own: the person who does the work has another'
+        # a mail address of the own account is the own account: the id in the tenant tells, not the name that was typed
+        $global:HVWho.Account = ''
+        $run = Invoke-HVWhoOnly -Answers @('', '2', '1', '1', 'helper', 'boss@corp.example', '')
+        $run.Rows[0].Result | Should -Be 'FAIL'
+        $run.Rows[0].Detail | Should -Match 'boss@corp\.example is the account that signed in here, your own: the person who does the work has another'
         [System.IO.File]::Exists((Get-ChapterTwoParametersPath)) | Should -BeFalse
     }
 

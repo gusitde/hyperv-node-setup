@@ -3,8 +3,9 @@
 # Fictional names only. ASCII only.
 
 # Sets the lists up afresh: three subscriptions (one disabled), two resource groups (one in another region), four
-# accounts of the directory (one disabled), two of the tenant (one disabled), and the units of the directory. The
-# person at the console is the person who does the work, until Set-HVWhoAdministrator says otherwise.
+# accounts of the directory (one disabled), three of the tenant (one disabled, one with a mail address of its own),
+# and the units of the directory. The person at the console is the person who does the work, until
+# Set-HVWhoAdministrator says otherwise.
 function global:Set-HVWho {
     $subs = @(@{ Name = 'Production'; Id = '11111111-1111-1111-1111-111111111111'; State = 'Enabled' },
         @{ Name = 'Old one'; Id = '22222222-2222-2222-2222-222222222222'; State = 'Disabled' },
@@ -14,7 +15,8 @@ function global:Set-HVWho {
     $groups = @([pscustomobject]@{ ResourceGroupName = 'rg-azl-old'; Location = 'eastus' },
         [pscustomobject]@{ ResourceGroupName = 'rg-west'; Location = 'westeurope' })
     $inTenant = @{ 'helper@partner.example' = @{ Id = 'bbbbbbbb-0000-0000-0000-000000000002'; Enabled = $true; Kind = 'Guest' }
-        'gone@corp.example' = @{ Id = 'bbbbbbbb-0000-0000-0000-000000000003'; Enabled = $false; Kind = 'Member' } }
+        'gone@corp.example' = @{ Id = 'bbbbbbbb-0000-0000-0000-000000000003'; Enabled = $false; Kind = 'Member' }
+        'admin@corp.example' = @{ Id = 'bbbbbbbb-0000-0000-0000-000000000001'; Enabled = $true; Kind = 'Member'; Mail = 'boss@corp.example' } }
     $global:HVWho = @{ Account = ''; SignsIn = 'consultant@partner.example'; Calls = [System.Collections.Generic.List[string]]::new()
         Subscriptions = $seen; Groups = $groups; Runs = 'CORP\consultant'; Tenant = $inTenant; TenantUnread = $false
         Users = @{ consultant = $true; helper = $true; gone = $false; admin = $true }; Chosen = ''
@@ -71,14 +73,17 @@ function global:Install-HVWhoDirectoryMocks {
     Mock Get-ADObject { if ("$Identity" -notlike '*DC=corp,DC=example') { throw 'no such object' }; [pscustomobject]@{ DistinguishedName = "$Identity" } }
 }
 
-# The accounts of the tenant: found by the sign-in name or the mail address that the filter names.
+# The accounts of the tenant: found by the sign-in name or the mail address that the filter names, or the account
+# that signed in when that one is asked for.
 function global:Install-HVWhoTenantMocks {
     Mock Get-AzADUser {
         if ($global:HVWho.TenantUnread) { throw 'Insufficient privileges' }
         $name = [regex]::Match("$Filter", "userPrincipalName eq '([^']+)' or mail eq '([^']+)'").Groups[2].Value
-        if (-not $global:HVWho.Tenant.ContainsKey($name)) { return @() }
-        $user = $global:HVWho.Tenant[$name]
-        return @([pscustomobject]@{ Id = $user.Id; AccountEnabled = $user.Enabled; UserType = $user.Kind })
+        if ($SignedIn) { $name = "$($global:HVWho.Account)" }
+        $all = $global:HVWho.Tenant
+        $key = @($all.Keys | Where-Object { $_ -eq $name -or "$($all[$_].Mail)" -eq $name })[0]
+        if (-not $key) { return @() }
+        return @([pscustomobject]@{ Id = $all[$key].Id; AccountEnabled = $all[$key].Enabled; UserType = $all[$key].Kind })
     }
 }
 
