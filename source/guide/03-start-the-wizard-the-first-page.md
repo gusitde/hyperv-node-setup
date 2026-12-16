@@ -34,7 +34,7 @@ There is no dry-run switch. A phase that changes something shows a dry run first
     10) Exit
 
   Chapter 2 - The new cluster: free one node, build the cluster on it, bring the others over
-    20) Requirements and rights: is everything there before the work starts? (it only reads)
+    20) Requirements and rights: is everything there before the work starts?
     21) Give the person who does the work the rights for it (for an administrator)
     22) The parameters of the new cluster: names, addresses, the unit, where it lives in Azure
     23) Plan and fit: do the workloads fit at every stage? (it only reads)
@@ -58,7 +58,7 @@ There is no dry-run switch. A phase that changes something shows a dry run first
     choice # [1]: 
 ```
 
-The page has two chapters. Chapter 1 is the work on the loaner, under the numbers it always had. Chapter 2 is the new cluster, under the numbers 20 to 30: in this version each of its entries is a dry run that shows its steps and asks its questions, and changes nothing. Enter never starts an entry of chapter 2: its number is always typed.
+The page has two chapters. Chapter 1 is the work on the loaner, under the numbers it always had. Chapter 2 is the new cluster, under the numbers 20 to 30: in this version its entries are a dry run that shows each step and asks its question, and changes nothing. One step is real already: 20.1, the tools of this server. It reads which PowerShell modules of Microsoft (Az.Accounts, Az.Resources, Az.KeyVault, Az.Storage, the readiness checker for Azure Local) and which Windows features (the commands for Active Directory and DNS) are on this server, and when one is missing it asks once and installs the missing ones, then reads that each module carries a valid signature of Microsoft. An entry says in its first lines which of its steps is real. Enter never starts an entry of chapter 2: its number is always typed.
 
 **The marks: how far the work is.** A phase, or an entry of chapter 2, that has run carries a sign in the left margin of its line, and the line has the colour of its sign. `√` (green): it is done. `!` (yellow): it ended any other way: not complete, stopped by you, a step failed, Windows must restart, or the line says that the phase has work again. `~`: an entry of chapter 2 only showed its steps as a dry run; that is never counted as done. A line without a sign has not run. The two lines under the list say what the signs mean and how far each chapter is. After some work the page reads, for example:
 
@@ -67,7 +67,7 @@ The page has two chapters. Chapter 1 is the work on the loaner, under the number
  √   2) Phase 2 - Link with the cluster    done (phase ended 2026-01-31 10:40 UTC+01:00)
      3) Phase 3 - Scan both sides          not run yet
  !   5) Phase 5 - Move VMs                 stopped by you (phase ended 2026-02-02 09:05 UTC+01:00)
- ~  20) Requirements and rights: is everything there before the work starts? (it only reads)
+ ~  20) Requirements and rights: is everything there before the work starts?
 
   Status: chapter 1: 2 of 6 phases done; chapter 2: 0 of 11 entries done, 1 only shown as a dry run
 ```
@@ -86,7 +86,7 @@ Type the number, or the letter of an entry that has one, and press Enter. Enter 
 | 8 Prepare the test VM | Takes the ISO out of the test VM and sets its boot order. See the chapter on the test VM. |
 | 9 Settings | Shows every setting, where its value comes from, and offers to have the questions asked again. A list longer than the column, such as `EventLogsSkip`, shows at most its first three names and its count, for example `Security, ... (4 in all)`; a line under the table says where the whole list is (the detail log of the run). |
 | 10 Exit | Ends the wizard. |
-| 20 Requirements and rights | Chapter 2. Is the Azure subscription ready, and may the person who does the work do all of it, in Azure and in Active Directory? It only reads. In this version: a dry run. |
+| 20 Requirements and rights | Chapter 2. Is the Azure subscription ready, and may the person who does the work do all of it, in Azure and in Active Directory? In this version: its first step (the tools of this server) is real and installs what is missing after your yes; the other steps are a dry run. |
 | 21 Give the person who does the work the rights for it | Chapter 2. For an administrator: names the two accounts of that person, explains every right, gives exactly those, and records them. In this version: a dry run. |
 | 22 The parameters of the new cluster | Chapter 2. Asks once what the new cluster is made of (names, addresses, the unit in Active Directory, where it lives in Azure) and keeps it in one file. In this version: a dry run. |
 | 23 Plan and fit | Chapter 2. Do the workloads fit at every stage, and can the first server start a cluster alone? It only reads. In this version: a dry run. |

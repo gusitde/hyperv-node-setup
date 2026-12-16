@@ -3,8 +3,9 @@
 <#
 .SYNOPSIS
     Chapter 2 of the kit: free one node of the old cluster, build the new Azure Local cluster on it, and
-    bring the other nodes over. In this version every entry is a DRY RUN: it shows its steps and asks its
-    questions exactly as it will, and changes nothing.
+    bring the other nodes over. In this version the entries are a DRY RUN: a step is shown and asked exactly
+    as it will be, and changes nothing. One step is real: 20.1, the tools of this server, installs the
+    missing PowerShell modules of Microsoft and Windows features after your yes.
 
 .DESCRIPTION
     Run it on the loaner, the server on which Setup-HyperVNode.ps1 runs, in Windows PowerShell 5.1 as
@@ -15,7 +16,7 @@
         .\Setup-AzureLocalCluster.ps1
 
     THE PAGE lists the entries of chapter 2. You choose by number; Enter never starts an entry:
-      20  Requirements and rights: is everything there before the work starts? (it only reads)
+      20  Requirements and rights: is everything there before the work starts?
       21  Give the person who does the work the rights for it (for an administrator)
       22  The parameters of the new cluster: names, addresses, the unit, where it lives in Azure
       23  Plan and fit: do the workloads fit at every stage? (it only reads)

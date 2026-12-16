@@ -24,7 +24,7 @@ function Write-ChapterTwoList {
     Write-Title 'Chapter 2 - The new cluster: free one node, build the cluster on it, bring the others over'
     foreach ($entry in @(Get-ChapterTwoPageEntries)) { Write-Host ('    {0,2}) {1}' -f $entry.Key, (ConvertTo-ShownText "$($entry.Text)")) }
     Write-Line 'INFO' 'This session cannot ask: start Setup-AzureLocalCluster.ps1 at the console of the server to choose an entry.'
-    Write-Line 'INFO' 'With -Entry 20 to 30 one entry is shown as a dry run and the script ends.'
+    Write-Line 'INFO' 'With -Entry 20 to 30 one entry is shown and the script ends. A step that would install or change something is left out here.'
 }
 
 # The page, shown again after each entry, until X is chosen or nobody answers any more. Returns the exit

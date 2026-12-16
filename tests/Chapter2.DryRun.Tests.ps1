@@ -35,7 +35,7 @@ Describe 'Chapter 2 as a dry run' {
                 @($step.Why).Count | Should -BeGreaterThan 0 -Because "$($step.Id) Why"
             }
         }
-        @($entries | ForEach-Object { @($_.Steps).Count } | Measure-Object -Sum).Sum | Should -Be 66
+        @($entries | ForEach-Object { @($_.Steps).Count } | Measure-Object -Sum).Sum | Should -Be 67
     }
 
     It 'S-C2DRY-2: a step with a typed word other than yes names what is typed, and a step without a question has no word' {
@@ -99,21 +99,31 @@ Describe 'Chapter 2 as a dry run' {
         @($full.Rows | ForEach-Object { $_.Result }) | Should -Be @('DRY', 'DRY', 'DRY', 'DRY', 'DRY', 'DRY')
     }
 
-    It 'S-C2DRY-8: a dry step says that nothing was changed and what a real run must read, and no step carries an action' {
+    It 'S-C2DRY-8: a dry step says that nothing was changed and what a real run must read; only the tools step does real work' {
         Set-HVCanAsk $false
         $null = Invoke-ChapterTwoEntry -Key 30
         @($global:HVLines | Where-Object { $_ -like 'INFO DRY RUN: nothing was changed.*' }).Count | Should -Be 8
         @($global:HVLines | Where-Object { $_ -like 'INFO In a real run it is done when it reads: *' }).Count | Should -Be 8
         foreach ($data in @(Get-ChapterTwoEntries | ForEach-Object { $_.Steps })) { (New-ChapterTwoStep -Data $data).Action | Should -BeNullOrEmpty }
-        $own = @((Import-PowerShellDataFile -LiteralPath (Join-Path $script:C2Root 'Parts.psd1')).Parts |
-            ForEach-Object { [System.IO.File]::ReadAllText((Join-Path $script:C2Root $_)) }) -join "`n"
-        $code = @($own -split "`n" | Where-Object { $_ -notmatch '^\s*#' }) -join "`n"
+        $ids = @(Get-ChapterTwoEntries | ForEach-Object { $_.Steps } | ForEach-Object { "$($_.Id)" })
+        @($ids | Where-Object { Test-Path -LiteralPath "function:New-ChapterTwoRealStep$($_ -replace '\.', 'x')" }) | Should -Be @('20.1')
         $verbs = 'Remove|Set|Add|Clear|Stop|Suspend|Resume|Register|Unregister|Disable|Enable|Grant|Rename|Install|Restart|Invoke'
-        # Clear-PendingInput is the wizard's own: it drops keys that were typed ahead of a question.
-        @([regex]::Matches($code, "\b($verbs)-[A-Z]\w+") | ForEach-Object { $_.Value } | Where-Object { $_ -notin 'Clear-PendingInput',
-                'Invoke-DryStep', 'Invoke-ChapterTwoSteps', 'Invoke-ChapterTwoEntry', 'Invoke-ChapterTwoPage', 'Invoke-ChapterTwoFromPage',
-                'Invoke-AzureLocalCluster' }) |
-            Should -BeNullOrEmpty
+        # The wizard's own functions with such a verb: Clear-PendingInput drops keys that were typed ahead of a question.
+        $ours = @('Clear-PendingInput', 'Invoke-DryStep', 'Invoke-ChapterTwoSteps', 'Invoke-ChapterTwoEntry', 'Invoke-ChapterTwoPage',
+            'Invoke-ChapterTwoFromPage', 'Invoke-AzureLocalCluster', 'Invoke-FlowStep', 'Invoke-ToolsStep', 'Install-ChapterTwoNuGet',
+            'Install-ChapterTwoModules', 'Install-ChapterTwoFeatures', 'Install-ChapterTwoTools')
+        # A command of Windows that changes something is CALLED in one part only, the install of the tools, and there are exactly
+        # three. The parser of PowerShell finds the calls: a command that a text only names (the command line a step shows) is none.
+        $found = @{}
+        foreach ($part in @((Import-PowerShellDataFile -LiteralPath (Join-Path $script:C2Root 'Parts.psd1')).Parts)) {
+            $tokens = $null; $errors = $null
+            $ast = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $script:C2Root $part), [ref]$tokens, [ref]$errors)
+            $commands = @($ast.FindAll({ param($a) $a -is [System.Management.Automation.Language.CommandAst] }, $true))
+            $calls = @($commands | ForEach-Object { "$($_.GetCommandName())" })
+            $found[$part] = @($calls | Where-Object { $_ -match "^($verbs)-" -and $_ -notin $ours } | Sort-Object -Unique)
+        }
+        @($found['Tools/Install.ps1']) | Should -Be @('Install-Module', 'Install-PackageProvider', 'Install-WindowsFeature')
+        @($found.Keys | Where-Object { $_ -ne 'Tools/Install.ps1' -and @($found[$_]).Count -gt 0 }) | Should -BeNullOrEmpty
     }
 
     It 'S-C2DRY-9: the shared results table counts dry rows on their own, and says nothing of them when there is none' {
@@ -124,6 +134,7 @@ Describe 'Chapter 2 as a dry run' {
         Install-HVMocks
         $rows += [pscustomobject]@{ Id = '1.2'; Name = 'Storage'; Result = 'DRY'; Seconds = 0; Detail = '' }
         Write-FlowSummary -Title 'Phase 1' -Rows $rows
-        (Get-C2Text) | Should -Match '(?m)^  totals: 1 done, 0 failed, 0 not done; 1 shown as a dry run: nothing was changed$'
+        # a real step ran in the same table: the sentence speaks of the dry step only
+        (Get-C2Text) | Should -Match '(?m)^  totals: 1 done, 0 failed, 0 not done; 1 shown as a dry run: those changed nothing$'
     }
 }

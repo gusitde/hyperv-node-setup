@@ -8,7 +8,7 @@ function Invoke-AzureLocalCluster {
     $ErrorActionPreference = 'Stop'
     if ($null -eq $Bound) { $Bound = @{} }
     Write-Banner
-    Write-Line 'INFO' 'Chapter 2 in this version is a dry run: every entry shows its steps and asks its questions, and changes nothing.'
+    Write-Line 'INFO' 'Chapter 2 in this version is a dry run, except the steps that an entry names as real. A dry step changes nothing.'
     if (Test-PreflightWrongEdition) { return 1 }
     if ($Bound.ContainsKey('Entry')) { return (Invoke-ChapterTwoFromPage -Key ([int]$Bound['Entry'])) }
     if (Test-CanAsk) { return (Invoke-ChapterTwoPage) }

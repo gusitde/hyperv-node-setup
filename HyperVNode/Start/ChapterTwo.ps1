@@ -95,6 +95,8 @@ function Invoke-ChapterTwoFromPage {
     catch { Write-Line 'FAIL' "Entry $Key of chapter 2 cannot start: $($_.Exception.Message)"; return 1 }
     $couldAsk = (Test-CanAsk)
     $code = [int]@(Invoke-ChapterTwoEntry -Key $Key)[-1]
-    if ($couldAsk -and (Test-CanAsk)) { Save-PhaseResult -Phase $Key -Code $code -Dry:(Test-ChapterTwoEntryDry -Key $Key) }
+    # an entry that still has dry steps is noted as shown, unless a real step of it failed: that is noted as failed
+    $dry = ((Test-ChapterTwoEntryDry -Key $Key) -and $code -ne 3)
+    if ($couldAsk -and (Test-CanAsk)) { Save-PhaseResult -Phase $Key -Code $code -Dry:$dry }
     return $code
 }
