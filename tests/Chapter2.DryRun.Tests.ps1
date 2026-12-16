@@ -111,7 +111,8 @@ Describe 'Chapter 2 as a dry run' {
         $verbs = 'Remove|Set|Add|Clear|Stop|Suspend|Resume|Register|Unregister|Disable|Enable|Grant|Rename|Install|Restart|Invoke'
         # Clear-PendingInput is the wizard's own: it drops keys that were typed ahead of a question.
         @([regex]::Matches($code, "\b($verbs)-[A-Z]\w+") | ForEach-Object { $_.Value } | Where-Object { $_ -notin 'Clear-PendingInput',
-                'Invoke-DryStep', 'Invoke-ChapterTwoSteps', 'Invoke-ChapterTwoEntry', 'Invoke-ChapterTwoPage', 'Invoke-AzureLocalCluster' }) |
+                'Invoke-DryStep', 'Invoke-ChapterTwoSteps', 'Invoke-ChapterTwoEntry', 'Invoke-ChapterTwoPage', 'Invoke-ChapterTwoFromPage',
+                'Invoke-AzureLocalCluster' }) |
             Should -BeNullOrEmpty
     }
 

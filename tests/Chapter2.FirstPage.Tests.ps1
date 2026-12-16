@@ -1,4 +1,4 @@
-# The first page in chapters (S-CHAP-1 to S-CHAP-7). Chapter 1 is every entry the page always had, under the number
+# The first page in chapters (S-CHAP-1 to S-CHAP-9). Chapter 1 is every entry the page always had, under the number
 # or the letter it always had. Chapter 2 is the folder AzureLocalCluster next to the folder HyperVNode: its entries
 # stand under the numbers 20 and up, are started by their number, and never by Enter.
 
@@ -89,5 +89,31 @@ Describe 'The first page in chapters' {
         $said.Count | Should -Be 1
         Set-HVAnswers @('9')
         (Read-FirstPageChoice -Cfg $script:Cfg).Action | Should -Be 'settings'
+    }
+
+    It 'S-CHAP-8: a data file of chapter 2 that cannot be read stops only its own entry: the page is shown and the others run' {
+        Mock Import-PowerShellDataFile { throw 'the file is cut short' } -ParameterFilter { "$LiteralPath" -like '*Entry24.psd1' }
+        Set-HVAnswers @('9')
+        (Read-FirstPageChoice -Cfg $script:Cfg).Action | Should -Be 'settings'
+        $text = $global:HVConsole -join "`n"
+        $text | Should -Match '(?m)^\s+24\) Entry 24 of chapter 2: its file cannot be read \(copy the folder AzureLocalCluster from the zip again\)$'
+        foreach ($n in 0..10) { $text | Should -Match "(?m)^\s+$n\) " }
+        $text | Should -Match '(?m)^\s+25\) Take the paused node out of the old cluster$'
+        Set-HVCanAsk $false
+        Invoke-FirstPageEntry -Entry @{ Text = 'x'; Phase = 0; Action = 'chapter2'; Key = 24 } -Cfg $script:Cfg | Should -Be 1
+        $said = @($global:HVLines | Where-Object { $_ -like 'FAIL Entry 24 of chapter 2 cannot start: its steps cannot be read*' })
+        $said.Count | Should -Be 1
+        Invoke-FirstPageEntry -Entry @{ Text = 'x'; Phase = 0; Action = 'chapter2'; Key = 25 } -Cfg $script:Cfg | Should -Be 0
+    }
+
+    It 'S-CHAP-9: a page offers the numbers that chapter 2 itself knows, and no other file of its folder' {
+        $steps = Join-Path (Join-Path $global:HVTempFolder 'kit-with-one-more') 'Steps'
+        $null = [System.IO.Directory]::CreateDirectory($steps)
+        $real = Join-Path $global:HVRoot 'AzureLocalCluster/Steps'
+        [System.IO.File]::Copy((Join-Path $real 'Entry20.psd1'), (Join-Path $steps 'Entry20.psd1'), $true)
+        [System.IO.File]::Copy((Join-Path $real 'Entry30.psd1'), (Join-Path $steps 'Entry31.psd1'), $true)
+        Mock Get-ChapterTwoFolder { Join-Path $global:HVTempFolder 'kit-with-one-more' }
+        @(Get-ChapterTwoPageEntries | ForEach-Object { $_.Key }) | Should -Be @(20)
+        @($script:ChapterTwoKeys) | Should -Be @(20..30)
     }
 }

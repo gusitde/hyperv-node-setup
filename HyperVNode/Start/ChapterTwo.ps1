@@ -11,16 +11,32 @@ function Get-ChapterTwoFolder {
     return (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'AzureLocalCluster')
 }
 
-# The entries of chapter 2 for the first page, in the order of their numbers (20 to 39): each with its line and
-# its number. None when chapter 2 is not in the kit.
+# The numbers of the entries of chapter 2. The first page and chapter 2's own page both go by this one list, so
+# they can never offer different entries.
+$script:ChapterTwoKeys = @(20..30)
+
+# The line of one entry of chapter 2, read from its data file. A file that cannot be read, or that is not the file
+# of that entry, gives a line that says so: a page is shown whatever the state of one file is, and choosing that
+# entry then ends with one sentence (Invoke-ChapterTwoFromPage).
+function Get-ChapterTwoPageLine {
+    param([string]$File, [int]$Key)
+    try {
+        $data = Import-PowerShellDataFile -LiteralPath $File
+        if ([int]$data.Key -eq $Key -and "$($data.Page)") { return "$($data.Page)" }
+    }
+    catch { $null = $_ }
+    return "Entry $Key of chapter 2: its file cannot be read (copy the folder AzureLocalCluster from the zip again)"
+}
+
+# The entries of chapter 2 for a page, in the order of their numbers: each with its line and its number. None
+# when chapter 2 is not in the kit. Only the numbers of the list above are looked for.
 function Get-ChapterTwoPageEntries {
     $steps = Join-Path (Get-ChapterTwoFolder) 'Steps'
     $out = @()
-    foreach ($key in 20..39) {
+    foreach ($key in $script:ChapterTwoKeys) {
         $file = Join-Path $steps "Entry$key.psd1"
         if (-not [System.IO.File]::Exists($file)) { continue }
-        $data = Import-PowerShellDataFile -LiteralPath $file
-        $out += @{ Text = "$($data.Page)"; Phase = 0; Action = 'chapter2'; Key = [int]$key }
+        $out += @{ Text = (Get-ChapterTwoPageLine -File $file -Key $key); Phase = 0; Action = 'chapter2'; Key = [int]$key }
     }
     return $out
 }
@@ -48,13 +64,16 @@ function Get-ChapterTwoParts {
     return @($wanted | ForEach-Object { Join-Path $folder $_ })
 }
 
-# Runs one entry of chapter 2 from the first page, in this run: the same log, the same questions. The parts of
-# chapter 2 are loaded here, when an entry of it is chosen, and not at the start of the wizard: chapter 1 starts
-# and works whatever the state of that folder is. Returns the exit code of the entry.
+# Runs one entry of chapter 2 from a page, in this run: the same log, the same questions. The parts of chapter 2
+# are loaded here, when an entry of it is chosen, and not at the start of the wizard: chapter 1 starts and works
+# whatever the state of that folder is. A folder that is not as the zip holds it, or an entry whose data file
+# cannot be read, ends here with one FAIL sentence and the exit code 1. Returns the exit code of the entry.
 function Invoke-ChapterTwoFromPage {
     param([int]$Key)
     try { $parts = @(Get-ChapterTwoParts) }
     catch { Write-Line 'FAIL' "Chapter 2 cannot start: $($_.Exception.Message)"; return 1 }
     foreach ($part in $parts) { . $part }
+    try { $null = Get-ChapterTwoEntry -Key $Key }
+    catch { Write-Line 'FAIL' "Entry $Key of chapter 2 cannot start: $($_.Exception.Message)"; return 1 }
     return (Invoke-ChapterTwoEntry -Key $Key)
 }
