@@ -107,7 +107,7 @@ Describe 'Chapter 2 as a dry run' {
         foreach ($data in @(Get-ChapterTwoEntries | ForEach-Object { $_.Steps })) { (New-ChapterTwoStep -Data $data).Action | Should -BeNullOrEmpty }
         $ids = @(Get-ChapterTwoEntries | ForEach-Object { $_.Steps } | ForEach-Object { "$($_.Id)" })
         $real = @($ids | Where-Object { Test-Path -LiteralPath "function:New-ChapterTwoRealStep$($_ -replace '\.', 'x')" })
-        $real | Should -Be @('20.1', '20.2', '20.3', '20.4', '21.1', '21.2', '21.4', '21.5')
+        $real | Should -Be @('20.1', '20.2', '20.3', '20.4', '21.1', '21.2', '21.4', '21.5', '21.6')
         $verbs = 'Remove|Set|Add|Clear|Stop|Suspend|Resume|Register|Unregister|Disable|Enable|Grant|Rename|Install|Restart|Invoke|Move|Copy|New'
         # The wizard's own functions with such a verb: Clear-PendingInput drops keys that were typed ahead of a question.
         $ours = @('Clear-PendingInput', 'Invoke-DryStep', 'Invoke-ChapterTwoSteps', 'Invoke-ChapterTwoEntry', 'Invoke-ChapterTwoPage',
@@ -116,16 +116,18 @@ Describe 'Chapter 2 as a dry run' {
             'New-ChapterTwoFlowStep', 'New-FlowStep', 'New-StepCheck', 'New-Object', 'Invoke-SubscriptionStep', 'New-ChapterTwoLine',
             'New-ChapterTwoLineUnread', 'Invoke-RightsStep', 'Invoke-GiveAccountsStep', 'Invoke-GiveOwnStep', 'Add-ChapterTwoGiven',
             'Set-GiveSubscriptionPlan', 'Add-GiveProvider', 'Add-GiveGroup', 'Invoke-GiveSubscriptionStep', 'Set-GiveRolesPlan', 'Add-GiveRole',
-            'Invoke-GiveRolesStep')
+            'Invoke-GiveRolesStep', 'Add-ChapterTwoDirectoryAllow', 'Set-GiveDirectoryPlan', 'Add-GiveDirectoryRight', 'Invoke-GiveDirectoryStep')
         # A command of Windows that changes something is CALLED in one part only, the install of the tools, and there are exactly
         # three. The parser of PowerShell finds the calls: a command that a text only names (the command line a step shows) is none.
         $found = @{}
+        $tool = @{}
         foreach ($part in @((Import-PowerShellDataFile -LiteralPath (Join-Path $script:C2Root 'Parts.psd1')).Parts)) {
             $tokens = $null; $errors = $null
             $ast = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $script:C2Root $part), [ref]$tokens, [ref]$errors)
             $commands = @($ast.FindAll({ param($a) $a -is [System.Management.Automation.Language.CommandAst] }, $true))
             $calls = @($commands | ForEach-Object { "$($_.GetCommandName())" })
             $found[$part] = @($calls | Where-Object { $_ -match "^($verbs)-" -and $_ -notin $ours } | Sort-Object -Unique)
+            if (@($calls | Where-Object { $_ -like 'dsacls*' }).Count -gt 0) { $tool[$part] = $true }
         }
         # What may be called, and where: the installs of the tools (after the yes of step 20.1); the two commands that keep the
         # sign-in to Azure in this window alone; the parameters file, put in its place when its new text is whole; the one
@@ -140,6 +142,15 @@ Describe 'Chapter 2 as a dry run' {
             'Give/Accounts.ps1' = @('Set-AzContext'); 'Give/Subscription.ps1' = @('New-AzResourceGroup', 'Register-AzResourceProvider')
             'Give/Roles.ps1' = @('New-AzRoleAssignment') }
         foreach ($part in $may.Keys) { @($found[$part]) | Should -Be $may[$part] -Because $part }
+        # An access list of the directory is written in one part only, through the directory's own interface: step 21.6
+        # adds one entry there, for its object only, after the sign-in name of the account was typed. No part calls dsacls:
+        # that tool hands a right down to the objects below unless it is told otherwise.
+        $writes = @{}
+        foreach ($part in @((Import-PowerShellDataFile -LiteralPath (Join-Path $script:C2Root 'Parts.psd1')).Parts)) {
+            if ([System.IO.File]::ReadAllText((Join-Path $script:C2Root $part)) -match '\.CommitChanges\(') { $writes[$part] = $true }
+        }
+        @($writes.Keys) | Should -Be @('Directory/Rights.ps1')
+        @($tool.Keys) | Should -BeNullOrEmpty
         @($found.Keys | Where-Object { -not $may.ContainsKey($_) -and @($found[$_]).Count -gt 0 }) | Should -BeNullOrEmpty
     }
 

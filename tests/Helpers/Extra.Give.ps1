@@ -54,6 +54,54 @@ function global:Install-HVGiveMocks {
     }
 }
 
+# The stand-in for the access lists of Active Directory (step 21.6). HVWho.Acl holds, by the path of an object, the
+# entries that allow something to an account. Sets them up afresh: no entry; the lists can be read; the directory
+# takes a new entry (AllowFails: the reason it gives when it refuses) and takes it for its object only (AllowDown:
+# the entry comes out handed down to the objects below); the directory is not behind (AclLag: how many reads a new
+# entry does not show in).
+function global:Set-HVDirectoryRights {
+    $global:HVWho.Acl = @{}
+    $global:HVWho.AclUnread = $false
+    $global:HVWho.AllowFails = ''
+    $global:HVWho.AllowDown = $false
+    $global:HVWho.AclLag = 0
+    $global:HVWho.AclLate = @()
+}
+
+# Adds an entry to the access list of an object: at once, or late when the directory is behind.
+function global:Add-HVDirectoryAllow {
+    param([string]$Path, [string]$Sid, [string]$Rights, [string]$Class = '', [bool]$Down = $false, [bool]$Inherited = $false)
+    $entry = @{ Path = $Path; Sid = $Sid; Rights = $Rights; Class = $Class; Down = $Down; Inherited = $Inherited }
+    if ([int]$global:HVWho.AclLag -gt 0) { $global:HVWho.AclLate += $entry; return }
+    $global:HVWho.Acl[$Path] = @($global:HVWho.Acl[$Path]) + @($entry)
+}
+
+# One read of an access list: while the directory is behind, the entries that were just given do not show in it.
+function global:Step-HVAclLag {
+    if (-not $global:HVWho.AclLate) { return }
+    if ([int]$global:HVWho.AclLag -gt 0) { $global:HVWho.AclLag--; return }
+    $late = @($global:HVWho.AclLate)
+    $global:HVWho.AclLate = @()
+    foreach ($entry in $late) { Add-HVDirectoryAllow @entry }
+}
+
+# The mocks of the three functions that touch the directory for step 21.6: the name of an account, the read of an
+# access list, and the one function that adds an entry to an access list: the stand-in makes that entry.
+function global:Install-HVDirectoryRightsMocks {
+    Mock Get-ChapterTwoAccountName { 'CORP\' + ("$Sid" -replace '\ASID-', '') }
+    Mock Get-ChapterTwoDirectoryAllows {
+        if ($global:HVWho.AclUnread) { throw 'The server is not operational' }
+        Step-HVAclLag
+        $mine = @(@($global:HVWho.Acl[$Path]) | Where-Object { $_ -and $_.Sid -eq $Sid })
+        return @($mine | ForEach-Object { @{ Rights = $_.Rights; Class = $_.Class; Inherited = [bool]$_.Inherited; Down = [bool]$_.Down } })
+    }
+    Mock Add-ChapterTwoDirectoryAllow {
+        if ("$($global:HVWho.AllowFails)") { throw "$($global:HVWho.AllowFails)" }
+        $global:HVWho.Changes.Add("allow $Sid $Right $Class on $Path, this object only")
+        Add-HVDirectoryAllow -Path $Path -Sid $Sid -Rights $Right -Class $Class -Down ([bool]$global:HVWho.AllowDown)
+    }
+}
+
 # Sets everything up afresh in the middle of a test, for its next case: the lists, the changes, and no file of the
 # case before (the parameters file and the record of the rights).
 function global:Reset-HVGive {
@@ -62,6 +110,7 @@ function global:Reset-HVGive {
     Set-HVSubscription
     Set-HVRights
     Set-HVGive
+    Set-HVDirectoryRights
     $global:HVCalls.Clear()
     foreach ($name in 'HyperV-Node.newcluster.json', 'HyperV-Node.rights-given.json') { [System.IO.File]::Delete((Join-Path (Get-HVFolder) $name)) }
 }

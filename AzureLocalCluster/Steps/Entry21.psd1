@@ -182,24 +182,32 @@
                 'CHANGES ACTIVE DIRECTORY'
             )
             What = @(
-                'gives consultant@corp.example the five rights of the list "IN ACTIVE DIRECTORY" above, each',
-                'on the one object it names. Each is shown as the command a domain administrator would type,',
-                'right above the question.'
+                'gives the account in Active Directory of the person who does the work the rights of the work',
+                'that it does not hold yet, each on the one object it names, and nothing else. In this',
+                'version that is one right: to make units in the place that you named in step 20.2, so that',
+                'the account can make the unit of the new cluster there. The rights are read first. The ones',
+                'to give are listed right above the question, each with its object and what it lets the',
+                'account do. Each right is one entry in the access list of that object, for that object only:',
+                'it is not handed down to the units below. It is noted at once in',
+                'HyperV-Node.rights-given.json. Then every right is read back from the access list of its',
+                'object, and the step fails when an entry reads wider than it was given. The rights on the',
+                'old cluster (its accounts and its DNS records) and the delegation of chapter 1 are not given',
+                'in this version: they follow once entry 22 has named the old cluster.'
             )
             Why = @(
                 'the directory rights of the work, on the objects of the work only. The account does not',
-                'become a domain administrator.'
+                'become a domain administrator, and joins no group.'
             )
             Risk = @(
-                'the account can then delete the five named computer accounts and the five named DNS records,',
-                'and make one unit.'
+                'the account can then make units in the named place. It gets no right on a unit, an account',
+                'or a record that is there today.'
             )
-            Command = 'dsacls "<the object>" /G "CORP\consultant:<the right>" (one line per right, each shown)'
+            Command = 'access list of the place: allow CORP\consultant to create units, this object only'
             Shows = @()
-            Ask = 'Give consultant@corp.example these 5 rights in Active Directory?'
+            Ask = 'Give these 1 right(s) in Active Directory to consultant@corp.example?'
             Word = 'consultant@corp.example'
-            Hint = 'the sign-in name of the account (consultant@corp.example)'
-            Reads = 'the access lists show the 5 rights for consultant@corp.example, and no other change'
+            Hint = 'the account''s sign-in name (consultant@corp.example)'
+            Reads = '1 right(s) given, each for its object only; all are held: 1 of 1 lines are OK'
         },
         @{
             Id = '21.7'; Name = 'Administrator on the servers'
