@@ -10,7 +10,11 @@ function Read-ChapterTwoChoice {
     Write-Title 'Chapter 2 - The new cluster: free one node, build the cluster on it, bring the others over'
     $options = @($entries | ForEach-Object { "$($_.Text)" })
     $first = [int]$script:ChapterTwoKeys[0]
-    $pick = Read-Choice -Question 'What would you like to do?' -Options $options -Default -1 -From $first -Key @('X') -KeyText @('Exit')
+    $mark = @{}
+    for ($i = 0; $i -lt $entries.Count; $i++) { if ("$($entries[$i].Mark)") { $mark["$($i + $first)"] = "$($entries[$i].Mark)" } }
+    $foot = @((Get-ChoiceMarkLegend), "Status: $(Get-ChapterTwoStatusText -Entries $entries)")
+    $state = @{ Mark = $mark; Foot = $foot }
+    $pick = Read-Choice -Question 'What would you like to do?' -Options $options -Default -1 -From $first -Key @('X') -KeyText @('Exit') @state
     if ($pick -lt 0 -or $pick -ge $entries.Count) { return 0 }
     return [int]$entries[$pick].Key
 }

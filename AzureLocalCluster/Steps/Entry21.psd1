@@ -4,7 +4,7 @@
 @{
     Key = 21
     Title = 'Give the person who does the work the rights for it'
-    Page = 'Give the person who does the work the rights for it (for an administrator of the domain and of the subscription)'
+    Page = 'Give the person who does the work the rights for it (for an administrator)'
     Runs = 'the loaner, by an administrator of the customer: a domain administrator who is owner or user access administrator of the subscription'
     Kind = 'It changes Active Directory and Azure: rights are given to two named accounts.'
     Lead = @(

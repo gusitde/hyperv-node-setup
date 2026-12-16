@@ -28,17 +28,33 @@ function Get-ChapterTwoPageLine {
     return "Entry $Key of chapter 2: its file cannot be read (copy the folder AzureLocalCluster from the zip again)"
 }
 
-# The entries of chapter 2 for a page, in the order of their numbers: each with its line and its number. None
-# when chapter 2 is not in the kit. Only the numbers of the list above are looked for.
+# The entries of chapter 2 for a page, in the order of their numbers: each with its line, its number and its
+# Mark: how its last run ended, from the notes of the first page (Get-PhaseMark). None when chapter 2 is not in
+# the kit. Only the numbers of the list above are looked for.
 function Get-ChapterTwoPageEntries {
     $steps = Join-Path (Get-ChapterTwoFolder) 'Steps'
+    $state = $null
     $out = @()
     foreach ($key in $script:ChapterTwoKeys) {
         $file = Join-Path $steps "Entry$key.psd1"
         if (-not [System.IO.File]::Exists($file)) { continue }
-        $out += @{ Text = (Get-ChapterTwoPageLine -File $file -Key $key); Phase = 0; Action = 'chapter2'; Key = [int]$key }
+        if ($null -eq $state) { $state = Read-PhaseState }
+        $out += @{ Text = (Get-ChapterTwoPageLine -File $file -Key $key); Phase = 0; Action = 'chapter2'; Key = [int]$key
+            Mark = (Get-PhaseMark -Note $state["$key"]) }
     }
     return $out
+}
+
+# How far chapter 2 is, for the line under a page: its entries that are done, and those that only showed their
+# steps or ended any other way, when there are any.
+function Get-ChapterTwoStatusText {
+    param([object[]]$Entries)
+    $count = @{ done = 0; dry = 0; stopped = 0 }
+    foreach ($e in @($Entries)) { if ($count.ContainsKey("$($e.Mark)")) { $count["$($e.Mark)"]++ } }
+    $said = "$($count.done) of $(@($Entries).Count) entries done"
+    if ($count.dry -gt 0) { $said += ", $($count.dry) only shown as a dry run" }
+    if ($count.stopped -gt 0) { $said += ", $($count.stopped) not complete" }
+    return $said
 }
 
 # The part files of chapter 2, by the list in its folder (Parts.psd1), after the same look as the wizard takes at
@@ -67,7 +83,9 @@ function Get-ChapterTwoParts {
 # Runs one entry of chapter 2 from a page, in this run: the same log, the same questions. The parts of chapter 2
 # are loaded here, when an entry of it is chosen, and not at the start of the wizard: chapter 1 starts and works
 # whatever the state of that folder is. A folder that is not as the zip holds it, or an entry whose data file
-# cannot be read, ends here with one FAIL sentence and the exit code 1. Returns the exit code of the entry.
+# cannot be read, ends here with one FAIL sentence and the exit code 1. The result of an entry that ran is noted
+# for the marks of the first page, as the result of a phase is (Save-PhaseResult), when somebody could answer its
+# questions: a run in a session that cannot ask says nothing about the entry. Returns the exit code of the entry.
 function Invoke-ChapterTwoFromPage {
     param([int]$Key)
     try { $parts = @(Get-ChapterTwoParts) }
@@ -75,5 +93,8 @@ function Invoke-ChapterTwoFromPage {
     foreach ($part in $parts) { . $part }
     try { $null = Get-ChapterTwoEntry -Key $Key }
     catch { Write-Line 'FAIL' "Entry $Key of chapter 2 cannot start: $($_.Exception.Message)"; return 1 }
-    return (Invoke-ChapterTwoEntry -Key $Key)
+    $couldAsk = (Test-CanAsk)
+    $code = [int]@(Invoke-ChapterTwoEntry -Key $Key)[-1]
+    if ($couldAsk -and (Test-CanAsk)) { Save-PhaseResult -Phase $Key -Code $code -Dry:(Test-ChapterTwoEntryDry -Key $Key) }
+    return $code
 }

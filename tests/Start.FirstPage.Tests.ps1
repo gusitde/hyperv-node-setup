@@ -143,7 +143,8 @@ Describe 'What each entry calls' {
         Set-HVFakeCode 'Invoke-PhaseSetup' 2
         Set-HVAnswers @('1', '', '10')
         $null = Invoke-FirstPage -Cfg $script:Cfg
-        (Get-HVConsoleMatch '^     1\) Phase 1 - Set up this node +stopped by you \(').Count | Should -Be 1
+        # the line of a phase that ended any other way than done carries ! in its margin (the marks of the page)
+        (Get-HVConsoleMatch '^ !   1\) Phase 1 - Set up this node +stopped by you \(').Count | Should -Be 1
         (Read-PhaseState)['1'].code | Should -Be 2
     }
     It 'phase 5 is noted after a run that could ask: the next visit shows its result on its line' -ForEach @(
@@ -152,7 +153,10 @@ Describe 'What each entry calls' {
         Set-HVFakeCode 'Invoke-PhaseMove' $Code
         Set-HVAnswers @('5', '', '10')
         $null = Invoke-FirstPage -Cfg $script:Cfg
-        (Get-HVConsoleMatch "^     5\) Phase 5 - Move VMs +$Words \(phase ended \d{4}-\d\d-\d\d \d\d:\d\d").Count | Should -Be 1 -Because 'the second visit'
+        # the second visit shows the mark of the result in the margin: the check mark for done, ! for any other end
+        $sign = '!'
+        if ($Code -eq 0) { $sign = [string][char]0x221A }
+        (Get-HVConsoleMatch "^ $sign   5\) Phase 5 - Move VMs +$Words \(phase ended \d{4}-\d\d-\d\d \d\d:\d\d").Count | Should -Be 1 -Because 'the second visit'
         (Get-HVConsoleMatch '^     5\) Phase 5 - Move VMs +not run yet$').Count | Should -Be 1 -Because 'the first visit'
         (Read-PhaseState)['5'].code | Should -Be $Code
     }

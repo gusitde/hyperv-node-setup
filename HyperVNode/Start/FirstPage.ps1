@@ -16,14 +16,17 @@ $script:ImportEntry = @{ Text = 'Import: bring what an earlier install saved int
 # The entries of the list, in the order of the work: the storage (number 0: it comes before phase 1,
 # where a server has no place for the VMs yet), the six phases (phase 1 is number 1), the two things
 # for the test VM, the settings and the way out. Each has its Text and either the Phase it runs or the Action it stands for.
+# A phase has its Mark too: how its last run ended (Get-PhaseMark), for the sign in the margin of its line.
 function Get-FirstPageEntries {
     param([hashtable]$State, [hashtable]$Live = @{})
     $entries = @(@{ Text = 'Storage - make a RAID drive for the VMs (before phase 1, only where it is needed)'; Phase = 0; Action = 'storage' })
     foreach ($p in $script:Phases) {
         $said = Get-PhaseStateText -State $State -Phase $p.Number
-        if ($Live.ContainsKey("$($p.Number)")) { $said = $Live["$($p.Number)"] }
+        $now = ''
+        if ($Live.ContainsKey("$($p.Number)")) { $now = "$($Live["$($p.Number)"])"; $said = $now }
         $text = 'Phase {0} - {1,-24} {2}' -f $p.Number, $p.Title, $said
-        $entries += @{ Text = $text; Phase = $p.Number; Action = '' }
+        $mark = Get-PhaseMark -Note $State["$($p.Number)"] -Live $now -NoWork (@($Live['NoWork']) -contains "$($p.Number)")
+        $entries += @{ Text = $text; Phase = $p.Number; Action = ''; Mark = $mark }
     }
     $entries += @{ Text = 'Check the test VM: is it ready to move?'; Phase = 0; Action = 'check' }
     $entries += @{ Text = 'Prepare the test VM for a move (the ISO leaves it)'; Phase = 0; Action = 'prepare' }
@@ -69,6 +72,22 @@ function Get-FirstPageHeadings {
     return @{ '0' = $script:ChapterOneHeading; "$($two[0].Key)" = $script:ChapterTwoHeading; 'R' = '' }
 }
 
+# The marks of the first page, and the two lines under its list. A phase and an entry of chapter 2 carry a mark
+# when they have run: the check mark when done, ! when it ended any other way, ~ for an entry of chapter 2 that
+# only showed its steps. The lines under the list say what the marks mean, and how far each chapter is.
+# Returns @{ Mark; Foot } for Read-Choice: Mark by the number that the line shows.
+function Get-FirstPageStatus {
+    param([object[]]$Entries, [object[]]$Keyed)
+    $mark = @{}
+    for ($i = 0; $i -lt $Entries.Count; $i++) { if ("$($Entries[$i].Mark)") { $mark["$i"] = "$($Entries[$i].Mark)" } }
+    $two = @($Keyed | Where-Object { $_.Entry.Action -eq 'chapter2' })
+    foreach ($k in $two) { if ("$($k.Entry.Mark)") { $mark["$($k.Key)"] = "$($k.Entry.Mark)" } }
+    $phases = @($Entries | Where-Object { $_.Phase -gt 0 })
+    $said = "$(@($phases | Where-Object { $_.Mark -eq 'done' }).Count) of $($phases.Count) phases done"
+    if ($two.Count -gt 0) { $said = "chapter 1: $said; chapter 2: $(Get-ChapterTwoStatusText -Entries @($two | ForEach-Object { $_.Entry }))" }
+    return @{ Mark = $mark; Foot = @((Get-ChoiceMarkLegend), "Status: $said") }
+}
+
 # Shows the list and takes the choice. Returns the chosen entry, or $null for Exit and for no
 # usable answer. With $OfferNext, Enter takes the next phase to do; without it a number must be typed.
 # Enter never takes an entry of chapter 2: its number is always typed.
@@ -84,8 +103,9 @@ function Read-FirstPageChoice {
     $default = -1
     if ($OfferNext) { $default = Get-NextPhase -State $state -Live $live }
     $keyed = @(Get-FirstPageKeyEntries)
+    $status = Get-FirstPageStatus -Entries $entries -Keyed $keyed
     $keys = @{ Key = @($keyed | ForEach-Object { $_.Key }); KeyText = @($keyed | ForEach-Object { "$($_.Entry.Text)" })
-        Heading = (Get-FirstPageHeadings -KeyEntries $keyed) }
+        Heading = (Get-FirstPageHeadings -KeyEntries $keyed); Mark = $status.Mark; Foot = $status.Foot }
     $pick = Read-Choice -Question 'What would you like to do?' -Options $options -Default $default -From 0 @keys
     if ($pick -ge $entries.Count) { return $keyed[$pick - $entries.Count].Entry }
     if ($pick -lt 0 -or $entries[$pick].Action -eq 'exit') { return $null }

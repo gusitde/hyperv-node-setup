@@ -105,11 +105,23 @@ function Read-TypedYes {
     return (Test-Yes (Read-Answer '  Type yes (in English; YES, Yes or yes) to do it (anything else: not done)'))
 }
 
+# The marks of a list that shows how far the work is: the sign in the left margin of a line, and the colour of
+# the line. The check mark is the root sign (U+221A): every font of a Windows console has it.
+$script:ChoiceMarks = @{ done = @{ Sign = [string][char]0x221A; Color = 'Green' }; stopped = @{ Sign = '!'; Color = 'Yellow' }
+    dry = @{ Sign = '~'; Color = 'Cyan' } }
+
+# What the marks mean, as one line under such a list.
+function Get-ChoiceMarkLegend {
+    return "Marks: $($script:ChoiceMarks.done.Sign) done   ! not complete, stopped or failed   ~ only shown as a dry run   no mark: not run yet"
+}
+
 # The lines of a numbered list: its options, then the options that have a key of their own. A heading can stand
 # before an option or a key: $Heading names it by the number or the key that the line shows, with the text of the
 # heading (an empty text gives a blank line alone). The first line of the list gets no blank line before its heading.
+# $Mark names a line the same way, with done, stopped or dry: the line then carries its sign in the left margin
+# and its colour ($script:ChoiceMarks). A line that is not named looks as it always did.
 function Write-ChoiceList {
-    param([string[]]$Options, [int]$From, [string[]]$Key, [string[]]$KeyText, [hashtable]$Heading)
+    param([string[]]$Options, [int]$From, [string[]]$Key, [string[]]$KeyText, [hashtable]$Heading, [hashtable]$Mark = @{})
     $labels = @(for ($i = 0; $i -lt $Options.Count; $i++) { "$($i + $From)" }) + @($Key)
     $texts = @($Options) + @($KeyText)
     for ($i = 0; $i -lt $labels.Count; $i++) {
@@ -117,7 +129,10 @@ function Write-ChoiceList {
             if ($i -gt 0) { Write-Host '' }
             if ("$($Heading["$($labels[$i])"])") { Write-Host ('  ' + (ConvertTo-ShownText "$($Heading["$($labels[$i])"])")) -ForegroundColor Cyan }
         }
-        Write-Host ('    {0,2}) {1}' -f $labels[$i], (ConvertTo-ShownText "$($texts[$i])"))
+        $line = '    {0,2}) {1}' -f $labels[$i], (ConvertTo-ShownText "$($texts[$i])")
+        $sign = $script:ChoiceMarks["$($Mark["$($labels[$i])"])"]
+        if ($sign) { Write-Host (" $($sign.Sign) " + $line.Substring(3)) -ForegroundColor $sign.Color }
+        else { Write-Host $line }
     }
 }
 
@@ -140,15 +155,18 @@ function Get-ChoiceKeyText {
 # 0, so that phase 1 is number 1). $Key and $KeyText add options that are chosen by their own key
 # (a letter, or a number outside the list) and are shown after the list: the first returns the
 # index after the last option, the second the one after that. $Heading puts a heading before an option
-# or a key (Write-ChoiceList): the first page uses it for its chapters.
+# or a key (Write-ChoiceList): the first page uses it for its chapters. $Mark marks lines as done, stopped
+# or dry, and $Foot is shown under the list: the first page uses them for the state of the work.
 function Read-Choice {
     param([string]$Question, [string[]]$Options, [int]$Default = -1, [int]$From = 1, [string[]]$Key = @(), [string[]]$KeyText = @(),
-        [hashtable]$Heading = @{})
+        [hashtable]$Heading = @{}, [hashtable]$Mark = @{}, [string[]]$Foot = @())
     Clear-PendingInput
     Write-Host ''
     Write-Host ('  ' + (ConvertTo-ShownText $Question)) -ForegroundColor White
     Write-Host ''
-    Write-ChoiceList -Options $Options -From $From -Key $Key -KeyText $KeyText -Heading $Heading
+    Write-ChoiceList -Options $Options -From $From -Key $Key -KeyText $KeyText -Heading $Heading -Mark $Mark
+    if (@($Foot).Count -gt 0) { Write-Host '' }
+    foreach ($line in @($Foot)) { Write-Host ('  ' + (ConvertTo-ShownText "$line")) -ForegroundColor DarkGray }
     $range = "$From to $($Options.Count - 1 + $From)"
     if (@($Key).Count -gt 0) { $range += ", or $(Get-ChoiceKeyText -Key @($Key))" }
     Write-Host ''
