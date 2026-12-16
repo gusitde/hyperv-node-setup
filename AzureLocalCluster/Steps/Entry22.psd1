@@ -8,22 +8,22 @@
     Runs = 'the loaner'
     Kind = 'It asks, checks and writes one file. No server is changed.'
     Lead = @(
-        'Everything the new cluster is made of is asked once and kept in one file next to the script: the names, the',
-        'addresses, the unit in Active Directory, where it lives in Azure. Every later entry reads this file and shows',
-        'the values it uses. No password is ever in it.'
+        'Everything the new cluster is made of is asked once and kept in one file next to the script:',
+        'the names, the addresses, the unit in Active Directory, where it lives in Azure. Every later',
+        'entry reads this file and shows the values it uses. No password is ever in it.'
     )
     Back = @(
-        'Run it again: every value can be shown and asked again, as entry 9 does for chapter 1. The file can also be',
-        'written beforehand and read in.'
+        'Run it again: every value can be shown and asked again, as entry 9 does for chapter 1. The',
+        'file can also be written beforehand and read in.'
     )
     Steps = @(
         @{
             Id = '22.1'; Name = 'What is known already'
             Marks = @()
             What = @(
-                'reads from the old cluster and from this server what the new cluster keeps: the domain, the DNS servers, the',
-                'gateway and the size of the management network, the name of the switch for the VMs with its VLANs, the time',
-                'zone. They become the proposals of the questions.'
+                'reads from the old cluster and from this server what the new cluster keeps: the domain, the',
+                'DNS servers, the gateway and the size of the management network, the name of the switch for',
+                'the VMs with its VLANs, the time zone. They become the proposals of the questions.'
             )
             Why = @(
                 'a value that is read is not typed wrong.'
@@ -42,11 +42,13 @@
                 'WRITES ONE FILE'
             )
             What = @(
-                'asks each value once. The cluster: its name. The servers, in the order they join: the computer name, the service',
-                'tag, the iDRAC address and the address each one gets. The network: six free addresses in a row for the cluster''s',
-                'own services, the ports for management and VMs, the ports for storage, with or without switches. Active',
-                'Directory: the unit for the new cluster and the name of its deployment account. Azure: tenant, subscription,',
-                'resource group, region, the names of the vault and of the witness. The install image and the time zone.'
+                'asks each value once. The cluster: its name. The servers, in the order they join: the',
+                'computer name, the service tag, the iDRAC address and the address each one gets. The',
+                'network: six free addresses in a row for the cluster''s own services, the ports for',
+                'management and VMs, the ports for storage, with or without switches. Active Directory: the',
+                'unit for the new cluster and the name of its deployment account. Azure: tenant,',
+                'subscription, resource group, region, the names of the vault and of the witness. The install',
+                'image and the time zone.'
             )
             Why = @(
                 'asked once, in one place, and never again in the middle of an install.'
@@ -63,13 +65,15 @@
             Id = '22.3'; Name = 'Check the values'
             Marks = @()
             What = @(
-                'the name of the cluster and each computer name are free in Active Directory and in DNS. The six addresses lie in',
-                'the management network, in a row, answer nobody and stand in no DNS record. The unit''s place exists and the unit',
-                'is not there yet. The names of the vault and of the witness are free in Azure. Each service tag is the one its',
-                'iDRAC reports. The image is there.'
+                'the name of the cluster and each computer name are free in Active Directory and in DNS. The',
+                'six addresses lie in the management network, in a row, answer nobody and stand in no DNS',
+                'record. The unit''s place exists and the unit is not there yet. The names of the vault and of',
+                'the witness are free in Azure. Each service tag is the one its iDRAC reports. The image is',
+                'there.'
             )
             Why = @(
-                'a name or an address that is taken stops Azure''s deployment after an hour. Here it costs a minute.'
+                'a name or an address that is taken stops Azure''s deployment after an hour. Here it costs a',
+                'minute.'
             )
             Risk = @()
             Command = 'Resolve-DnsName; Test-Connection; Get-ADObject; Get-AzKeyVault; Get-AzStorageAccountNameAvailability (reads only)'
@@ -85,8 +89,8 @@
                 'WRITES ONE FILE'
             )
             What = @(
-                'shows every value with what was checked, and writes HyperV-Node.newcluster.html for the people who must agree:',
-                'the network, the directory and Azure.'
+                'shows every value with what was checked, and writes HyperV-Node.newcluster.html for the',
+                'people who must agree: the network, the directory and Azure.'
             )
             Why = @(
                 'the people who own the addresses and the names sign one page before a server is erased.'

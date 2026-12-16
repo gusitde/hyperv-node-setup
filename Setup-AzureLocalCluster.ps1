@@ -7,8 +7,10 @@
     questions exactly as it will, and changes nothing.
 
 .DESCRIPTION
-    Run it in Windows PowerShell 5.1 as Administrator, from the unzipped folder (the folders HyperVNode and
-    AzureLocalCluster must be next to this file):
+    Run it on the loaner, the server on which Setup-HyperVNode.ps1 runs, in Windows PowerShell 5.1 as
+    Administrator, from the unzipped folder (the folders HyperVNode and AzureLocalCluster must be next to this
+    file). Every entry of chapter 2 works from the loaner: on the old cluster through its link, on a server
+    that becomes a node through a remote session or through its iDRAC:
 
         .\Setup-AzureLocalCluster.ps1
 

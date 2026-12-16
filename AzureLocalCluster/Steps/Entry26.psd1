@@ -4,12 +4,13 @@
 @{
     Key = 26
     Title = 'Prepare a server for the new cluster'
-    Page = 'Prepare a server for the new cluster (run it on that server; its data drives are cleared after the typed word)'
-    Runs = 'the server that becomes a node, at its own console'
-    Kind = 'It changes this server: what an earlier use left on the data drives is erased.'
+    Page = 'Prepare a server for the new cluster (its readiness; its data drives are cleared after the typed word)'
+    Runs = 'the loaner, through a remote session to the server that becomes a node'
+    Kind = 'It changes that server: what an earlier use left on its data drives is erased.'
     Lead = @(
-        'Is this server ready to become a node of the new cluster? It reads the server, clears its data drives after the',
-        'typed word, and then lets Microsoft''s own checker judge the hardware and the way to Azure.'
+        'Is the server ready to become a node of the new cluster? From the loaner, through a remote',
+        'session: it reads the server, clears its data drives after the typed word, and then lets',
+        'Microsoft''s own checker judge the hardware and the way to Azure.'
     )
     Back = @(
         'None for the erase. Everything else only reads.'
@@ -19,32 +20,37 @@
             Id = '26.1'; Name = 'Server'
             Marks = @()
             What = @(
-                'reads the model, the service tag, the Windows that runs, whether this server is a node of a cluster that runs,',
-                'and its VMs. The service tag must be one of the parameters file.'
+                'asks which server of the parameters file is prepared, by the name it has today (AZL-N1), and',
+                'opens a remote session to it with your account. It reads the model, the service tag, the',
+                'Windows that runs, whether the server is a node of a cluster that runs, and its VMs. The',
+                'service tag must be the one the parameters file names for this server.'
             )
             Why = @(
-                'a node of a running cluster and a server that still runs VMs are never prepared: the entry ends here for them.'
+                'a node of a running cluster and a server that still runs VMs are never prepared: the entry',
+                'ends here for them. And the service tag proves that the session reached the server that was',
+                'meant.'
             )
             Risk = @()
-            Command = 'Get-CimInstance Win32_BIOS, Win32_ComputerSystem; Get-Service ClusSvc; Get-VM (reads only)'
+            Command = 'New-PSSession AZL-N1; Get-CimInstance Win32_BIOS, Win32_ComputerSystem; Get-Service ClusSvc; Get-VM (reads only)'
             Shows = @()
             Ask = ''
             Word = ''
             Hint = ''
-            Reads = 'this server (PowerEdge R650, service tag ABC1234) is server 1 of the parameters; it is no node of a cluster and runs no VM'
+            Reads = 'AZL-N1 (PowerEdge R650, service tag ABC1234) is server 1 of the parameters; it is no node of a cluster and runs no VM'
         },
         @{
             Id = '26.2'; Name = 'Hardware'
             Marks = @()
             What = @(
-                'reads what a node needs: UEFI, Secure Boot, a TPM 2.0 that is ready, virtualization, memory, processors, and the',
-                'network ports with their speed and what they are cabled to.'
+                'reads on AZL-N1 what a node needs: UEFI, Secure Boot, a TPM 2.0 that is ready,',
+                'virtualization, memory, processors, and the network ports with their speed and what they are',
+                'cabled to.'
             )
             Why = @(
                 'what is wrong here is cheap to fix today and costs a day after the install.'
             )
             Risk = @()
-            Command = 'Confirm-SecureBootUEFI; Get-Tpm; Get-NetAdapter (reads only)'
+            Command = 'Confirm-SecureBootUEFI; Get-Tpm; Get-NetAdapter (on AZL-N1, reads only)'
             Shows = @()
             Ask = ''
             Word = ''
@@ -54,21 +60,22 @@
         @{
             Id = '26.3'; Name = 'Data drives'
             Marks = @(
-                'CHANGES THIS SERVER',
+                'CHANGES THE SERVER AZL-N1',
                 'ERASES 6 DRIVES'
             )
             What = @(
-                'what an earlier use left on the data drives is removed (a pool, its volumes, a share on them), and the 6 drives',
-                'of the list are CLEARED: every partition on them is deleted. The boot drive of Windows is not touched.'
+                'what an earlier use left on the data drives of AZL-N1 is removed (a pool, its volumes, a',
+                'share on them), and the 6 drives of the list are CLEARED: every partition on them is',
+                'deleted. The boot drive of its Windows is not touched.'
             )
             Why = @(
-                'a new Azure Local system takes only empty drives. Its own readiness check fails on a drive that is in a pool or',
-                'holds a partition, and it cannot judge the drives until they are empty.'
+                'a new Azure Local system takes only empty drives. Its own readiness check fails on a drive',
+                'that is in a pool or holds a partition, and it cannot judge the drives until they are empty.'
             )
             Risk = @(
                 'what is on these drives is gone for good. This step has no way back.'
             )
-            Command = 'Remove-SmbShare; Remove-VirtualDisk; Remove-StoragePool; Clear-Disk -RemoveData -RemoveOEM (each drive of the list, by its id)'
+            Command = 'Remove-SmbShare; Remove-VirtualDisk; Remove-StoragePool; Clear-Disk -RemoveData -RemoveOEM (on AZL-N1, each drive by its id)'
             Shows = @(
     '  Drive Size    Type Now                                       What happens',
     '  ----- ----    ---- ---                                       ------------',
@@ -76,24 +83,26 @@
     '  6     224 GB  SSD  the boot drive of Windows (DELLBOSS VD)   never touched',
     '  The wizard cannot see what is on drives 0 to 5: their pool belonged to the old cluster.'
             )
-            Ask = 'Erase the 6 data drives of this server (service tag ABC1234)?'
-            Word = 'yes'
-            Hint = ''
-            Reads = 'no pool and no volume on the data drives; 6 drives are empty and can be pooled; the boot drive is as before'
+            Ask = 'Erase the 6 data drives of AZL-N1 (service tag ABC1234)?'
+            Word = 'ABC1234'
+            Hint = 'the service tag of the server (ABC1234)'
+            Reads = 'no pool and no volume on the data drives of AZL-N1; 6 drives are empty and can be pooled; its boot drive is as before'
         },
         @{
             Id = '26.4'; Name = 'Readiness check'
             Marks = @()
             What = @(
-                'runs Microsoft''s own checker for the hardware on this server (it is installed from the PowerShell Gallery after',
-                'a yes when it is missing) and shows every line of its result. A critical line fails the step; a warning is shown',
-                'and counted.'
+                'runs Microsoft''s own checker for the hardware against AZL-N1, from this server, through the',
+                'session (the checker is installed here from the PowerShell Gallery after a yes when it is',
+                'missing) and shows every line of its result. A critical line fails the step; a warning is',
+                'shown and counted.'
             )
             Why = @(
-                'Azure runs the same checks before it forms the cluster. Here their answer comes hours earlier.'
+                'Azure runs the same checks before it forms the cluster. Here their answer comes hours',
+                'earlier.'
             )
             Risk = @()
-            Command = 'Invoke-AzStackHciHardwareValidation -PassThru (it reads)'
+            Command = 'Invoke-AzStackHciHardwareValidation -PsSession <the session to AZL-N1> -PassThru (it reads)'
             Shows = @()
             Ask = ''
             Word = ''
@@ -104,14 +113,15 @@
             Id = '26.5'; Name = 'Way to Azure'
             Marks = @()
             What = @(
-                'runs Microsoft''s own checker for the connections: every address in Azure that a node must reach, from this',
-                'server''s network.'
+                'runs Microsoft''s own checker for the connections through the session: every address in Azure',
+                'that a node must reach, from the network of AZL-N1.'
             )
             Why = @(
-                'a closed firewall port is the most common reason a deployment stops, and it is found in two minutes here.'
+                'a closed firewall port is the most common reason a deployment stops, and it is found in two',
+                'minutes here.'
             )
             Risk = @()
-            Command = 'Invoke-AzStackHciConnectivityValidation -PassThru (it reads)'
+            Command = 'Invoke-AzStackHciConnectivityValidation -PsSession <the session to AZL-N1> -PassThru (it reads)'
             Shows = @()
             Ask = ''
             Word = ''

@@ -8,8 +8,9 @@
     Runs = 'the loaner, through the link with the old cluster'
     Kind = 'It only reads, and writes one page.'
     Lead = @(
-        'Do the workloads fit at every stage of the work, and can the first server start a cluster alone? The sums are',
-        'shown with their figures, and each one blocks the entry that depends on it.'
+        'Do the workloads fit at every stage of the work, and can the first server start a cluster',
+        'alone? The sums are shown with their figures, and each one blocks the entry that depends on',
+        'it.'
     )
     Back = @(
         'Nothing was changed.'
@@ -19,8 +20,9 @@
             Id = '23.1'; Name = 'Read both sides'
             Marks = @()
             What = @(
-                'reads the old cluster (its nodes with memory and processors, every VM with its node, memory, processors and what',
-                'its disks hold) and this server (free memory, processors, free space of the data volume).'
+                'reads the old cluster (its nodes with memory and processors, every VM with its node, memory,',
+                'processors and what its disks hold) and this server (free memory, processors, free space of',
+                'the data volume).'
             )
             Why = @(
                 'every sum below is made from what is true now, not from the scan of last week.'
@@ -37,12 +39,13 @@
             Id = '23.2'; Name = 'Gate A: the node to free'
             Marks = @()
             What = @(
-                'places every running VM of the node that is freed first (AZL-N1) on one of the other nodes, the largest first,',
-                'and keeps 2 GB free on each node. A VM is placed whole: half a VM fits nowhere.'
+                'places every running VM of the node that is freed first (AZL-N1) on one of the other nodes,',
+                'the largest first, and keeps 2 GB free on each node. A VM is placed whole: half a VM fits',
+                'nowhere.'
             )
             Why = @(
-                'a drain moves each VM to one node. A sum over all nodes can say yes where no single node has room for the',
-                'largest VM.'
+                'a drain moves each VM to one node. A sum over all nodes can say yes where no single node has',
+                'room for the largest VM.'
             )
             Risk = @()
             Command = '(a calculation on what step 23.1 read)'
@@ -56,13 +59,13 @@
             Id = '23.3'; Name = 'Gate B: the loaner and one node'
             Marks = @()
             What = @(
-                'adds up everything that will still run on AZL-N2 and AZL-N3 after the drain, and holds it against this server',
-                'and one node of the new cluster together: memory, virtual processors, and disk space (what the disks hold plus 5',
-                'percent, plus 10 GB).'
+                'adds up everything that will still run on AZL-N2 and AZL-N3 after the drain, and holds it',
+                'against this server and one node of the new cluster together: memory, virtual processors,',
+                'and disk space (what the disks hold plus 5 percent, plus 10 GB).'
             )
             Why = @(
-                'the old cluster is taken down only when all of its workloads have a place: on the loaner or on the new cluster',
-                'of one node.'
+                'the old cluster is taken down only when all of its workloads have a place: on the loaner or',
+                'on the new cluster of one node.'
             )
             Risk = @()
             Command = '(a calculation on what step 23.1 read)'
@@ -76,12 +79,12 @@
             Id = '23.4'; Name = 'The first server alone'
             Marks = @()
             What = @(
-                'reads the drives of AZL-N1 and holds them against Microsoft''s rule for a system of one machine: one drive type',
-                '(NVMe or SSD), at least two drives of 500 GB or more, no hard disks.'
+                'reads the drives of AZL-N1 and holds them against Microsoft''s rule for a system of one',
+                'machine: one drive type (NVMe or SSD), at least two drives of 500 GB or more, no hard disks.'
             )
             Why = @(
-                'the new cluster starts on this server alone. A server with hard disks and SSDs mixed is refused by Microsoft''s',
-                'own check: "Expected all flash".'
+                'the new cluster starts on this server alone. A server with hard disks and SSDs mixed is',
+                'refused by Microsoft''s own check: "Expected all flash".'
             )
             Risk = @()
             Command = 'Get-PhysicalDisk (reads only)'
@@ -97,8 +100,9 @@
                 'WRITES ONE FILE'
             )
             What = @(
-                'writes HyperV-Node.plan.html next to the script: for every VM where it goes (the loaner or the new cluster), in',
-                'which wave, and in which order. Domain controllers go one at a time, and last.'
+                'writes HyperV-Node.plan.html next to the script: for every VM where it goes (the loaner or',
+                'the new cluster), in which wave, and in which order. Domain controllers go one at a time,',
+                'and last.'
             )
             Why = @(
                 'the people who own the VMs read one page and know when their VM moves.'

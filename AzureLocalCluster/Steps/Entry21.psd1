@@ -8,23 +8,25 @@
     Runs = 'the loaner, by an administrator of the customer: a domain administrator who is owner or user access administrator of the subscription'
     Kind = 'It changes Active Directory and Azure: rights are given to two named accounts.'
     Lead = @(
-        'For the administrator who grants, not for the person who does the work. The two accounts of that person are',
-        'named: the account in Active Directory and the account in Azure. Before anything is given, the entry explains',
-        'every right in plain words: what it lets the account do, where, which part of the work needs it, and what is not',
-        'given. Then it gives exactly these rights, and records them, so that they can be taken back when the work is',
-        'done.'
+        'For the administrator who grants, not for the person who does the work. The two accounts of',
+        'that person are named: the account in Active Directory and the account in Azure. Before',
+        'anything is given, the entry explains every right in plain words: what it lets the account',
+        'do, where, which part of the work needs it, and what is not given. Then it gives exactly',
+        'these rights, and records them, so that they can be taken back when the work is done.'
     )
     Back = @(
-        'Entry 21 again offers "Take the rights back": everything the record names is removed, and read back.'
+        'Entry 21 again offers "Take the rights back": everything the record names is removed, and',
+        'read back.'
     )
     Steps = @(
         @{
             Id = '21.1'; Name = 'The two accounts'
             Marks = @()
             What = @(
-                'asks: which account in Active Directory does the work, and which account in Azure? You type the two sign-in',
-                'names, for example consultant@corp.example and consultant@partner.example. It reads the first in Active',
-                'Directory and the second in Entra ID: each is there, is enabled, and is not a protected account.'
+                'asks: which account in Active Directory does the work, and which account in Azure? You type',
+                'the two sign-in names, for example consultant@corp.example and consultant@partner.example.',
+                'It reads the first in Active Directory and the second in Entra ID: each is there, is',
+                'enabled, and is not a protected account.'
             )
             Why = @(
                 'rights go to named accounts of one person, not to a group that everybody is in.'
@@ -41,15 +43,17 @@
             Id = '21.2'; Name = 'Your own rights'
             Marks = @()
             What = @(
-                'reads what you yourself may do, before anything is given. In Azure: register resource providers and make a',
-                'resource group on the subscription (owner or contributor), give roles on the two resource groups (owner or user',
-                'access administrator), and add an owner to the old cluster''s two apps (their owner, or an application',
-                'administrator in Entra ID). In Active Directory: change the rights on the place and on the objects of the list.',
-                'On the servers: you are an administrator of each of the four. What you cannot give yourself is named, with who',
-                'can, and its commands are saved as a file for that person.'
+                'reads what you yourself may do, before anything is given. In Azure: register resource',
+                'providers and make a resource group on the subscription (owner or contributor), give roles',
+                'on the two resource groups (owner or user access administrator), and add an owner to the old',
+                'cluster''s two apps (their owner, or an application administrator in Entra ID). In Active',
+                'Directory: change the rights on the place and on the objects of the list. On the servers:',
+                'you are an administrator of each of the four. What you cannot give yourself is named, with',
+                'who can, and its commands are saved as a file for that person.'
             )
             Why = @(
-                'an entry that gives half of the rights leaves the work stuck in the middle, and nobody knows which half.'
+                'an entry that gives half of the rights leaves the work stuck in the middle, and nobody knows',
+                'which half.'
             )
             Risk = @()
             Command =
@@ -67,13 +71,15 @@
                 'WRITES ONE FILE'
             )
             What = @(
-                'runs the reads of entry 20 for the two accounts. What they find missing is the list of what this entry gives: no',
-                'more than that. The list is shown in plain words and written to HyperV-Node.rights-to-give.html: every right,',
-                'where it holds, what it lets the account do, which entry of the work needs it, and what is NOT given. Read it,',
-                'or hand it to your security people, before you go on.'
+                'runs the reads of entry 20 for the two accounts. What they find missing is the list of what',
+                'this entry gives: no more than that. The list is shown in plain words and written to',
+                'HyperV-Node.rights-to-give.html: every right, where it holds, what it lets the account do,',
+                'which entry of the work needs it, and what is NOT given. Read it, or hand it to your',
+                'security people, before you go on.'
             )
             Why = @(
-                'you give rights in your own systems to an outside person. You must know each one before you say yes.'
+                'you give rights in your own systems to an outside person. You must know each one before you',
+                'say yes.'
             )
             Risk = @()
             Command = '(the reads of entry 20, for the two accounts; writes one HTML file)'
@@ -117,12 +123,13 @@
                 'CHANGES AZURE'
             )
             What = @(
-                'registers the resource providers that are not registered, and makes the resource group for the new cluster when',
-                'it is not there. You do this once yourself, so that the consultant needs no right on the whole subscription.'
+                'registers the resource providers that are not registered, and makes the resource group for',
+                'the new cluster when it is not there. You do this once yourself, so that the consultant',
+                'needs no right on the whole subscription.'
             )
             Why = @(
-                'Microsoft: "To register, you must be an owner or contributor on your subscription. You can also ask an',
-                'administrator to register."'
+                'Microsoft: "To register, you must be an owner or contributor on your subscription. You can',
+                'also ask an administrator to register."'
             )
             Risk = @()
             Command = 'Register-AzResourceProvider (each one that is missing); New-AzResourceGroup -Name rg-azl-new -Location eastus'
@@ -138,12 +145,14 @@
                 'CHANGES AZURE'
             )
             What = @(
-                'gives consultant@partner.example the ten rights of the list "IN AZURE" above: eight roles on the resource group',
-                'rg-azl-new, the role Contributor on the old cluster''s resource group rg-azl-old, and ownership of the old',
-                'cluster''s two registration apps. The list is shown again, right above the question.'
+                'gives consultant@partner.example the ten rights of the list "IN AZURE" above: eight roles on',
+                'the resource group rg-azl-new, the role Contributor on the old cluster''s resource group',
+                'rg-azl-old, and ownership of the old cluster''s two registration apps. The list is shown',
+                'again, right above the question.'
             )
             Why = @(
-                'these are the rights the deployment and the take-down need, each at the smallest place where it works.'
+                'these are the rights the deployment and the take-down need, each at the smallest place where',
+                'it works.'
             )
             Risk = @(
                 'the account can then deploy and delete in these two resource groups, and nowhere else.'
@@ -161,15 +170,17 @@
                 'CHANGES ACTIVE DIRECTORY'
             )
             What = @(
-                'gives consultant@corp.example the five rights of the list "IN ACTIVE DIRECTORY" above, each on the one object it',
-                'names. Each is shown as the command a domain administrator would type, right above the question.'
+                'gives consultant@corp.example the five rights of the list "IN ACTIVE DIRECTORY" above, each',
+                'on the one object it names. Each is shown as the command a domain administrator would type,',
+                'right above the question.'
             )
             Why = @(
-                'the directory rights of the work, on the objects of the work only. The account does not become a domain',
-                'administrator.'
+                'the directory rights of the work, on the objects of the work only. The account does not',
+                'become a domain administrator.'
             )
             Risk = @(
-                'the account can then delete the five named computer accounts and the five named DNS records, and make one unit.'
+                'the account can then delete the five named computer accounts and the five named DNS records,',
+                'and make one unit.'
             )
             Command = 'dsacls "<the object>" /G "CORP\consultant:<the right>" (one line per right, each shown)'
             Shows = @()
@@ -184,11 +195,12 @@
                 'CHANGES THE OLD CLUSTER''S NODES'
             )
             What = @(
-                'adds consultant@corp.example to the group Administrators of this server and of each node of the old cluster, and',
-                'gives the account full control of the cluster AZL-OLD.'
+                'adds consultant@corp.example to the group Administrators of this server and of each node of',
+                'the old cluster, and gives the account full control of the cluster AZL-OLD.'
             )
             Why = @(
-                'pausing a node, taking it out and destroying the cluster are the work of an administrator of the cluster.'
+                'pausing a node, taking it out and destroying the cluster are the work of an administrator of',
+                'the cluster.'
             )
             Risk = @(
                 'the account can then do anything on these four servers.'
@@ -206,12 +218,12 @@
                 'WRITES ONE FILE'
             )
             What = @(
-                'writes HyperV-Node.rights-given.json: every right that was given, to which account, where, when and by whom.',
-                'Then it runs the reads of entry 20 for the two accounts once more.'
+                'writes HyperV-Node.rights-given.json: every right that was given, to which account, where,',
+                'when and by whom. Then it runs the reads of entry 20 for the two accounts once more.'
             )
             Why = @(
-                'what was given for the work is taken back after the work: "Take the rights back" removes exactly what this',
-                'record names.'
+                'what was given for the work is taken back after the work: "Take the rights back" removes',
+                'exactly what this record names.'
             )
             Risk = @()
             Command = '(writes one file; then the reads of entry 20)'

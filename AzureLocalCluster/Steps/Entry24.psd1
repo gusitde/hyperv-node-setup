@@ -8,21 +8,21 @@
     Runs = 'the loaner, through the link with the old cluster'
     Kind = 'It changes the old cluster: one node is paused, its VMs move while they run.'
     Lead = @(
-        'The node that becomes the first server of the new cluster is emptied. Nothing is stopped: the cluster moves the',
-        'VMs while they run.'
+        'The node that becomes the first server of the new cluster is emptied. Nothing is stopped:',
+        'the cluster moves the VMs while they run.'
     )
     Back = @(
-        'Entry 24 again offers "Resume AZL-N1": the node is resumed, the VMs of the record go home, and the entry waits',
-        'until no storage job runs and every volume is healthy.'
+        'Entry 24 again offers "Resume AZL-N1": the node is resumed, the VMs of the record go home,',
+        'and the entry waits until no storage job runs and every volume is healthy.'
     )
     Steps = @(
         @{
             Id = '24.1'; Name = 'Check'
             Marks = @()
             What = @(
-                'reads the health of the cluster (every node up, every volume healthy, no storage job, the witness online, no',
-                'update running), makes gate A again with the figures of this minute, and looks for a VM that cannot move while',
-                'it runs.'
+                'reads the health of the cluster (every node up, every volume healthy, no storage job, the',
+                'witness online, no update running), makes gate A again with the figures of this minute, and',
+                'looks for a VM that cannot move while it runs.'
             )
             Why = @(
                 'everything that would stop the drain halfway is found here, before anything is changed.'
@@ -41,10 +41,12 @@
                 'WRITES ONE FILE'
             )
             What = @(
-                'writes HyperV-Node.drain.json next to the script: the node, the time, and every VM and role that is on it now.'
+                'writes HyperV-Node.drain.json next to the script: the node, the time, and every VM and role',
+                'that is on it now.'
             )
             Why = @(
-                '"Resume" brings home exactly what this record names, and nothing that somebody moved on purpose.'
+                '"Resume" brings home exactly what this record names, and nothing that somebody moved on',
+                'purpose.'
             )
             Risk = @()
             Command = '(writes one file on this server)'
@@ -60,15 +62,16 @@
                 'CHANGES THE CLUSTER'
             )
             What = @(
-                'AZL-N1 is paused with drain: the cluster moves its 6 VMs and 2 roles to AZL-N2 and AZL-N3 while they run. The',
-                'node stays a member of the cluster and takes no workload back until it is resumed.'
+                'AZL-N1 is paused with drain: the cluster moves its 6 VMs and 2 roles to AZL-N2 and AZL-N3',
+                'while they run. The node stays a member of the cluster and takes no workload back until it',
+                'is resumed.'
             )
             Why = @(
                 'the node must be empty before it can leave the cluster.'
             )
             Risk = @(
-                'until "Resume" the data on AZL-N1 is not used: every volume has one copy less. A VM can lose its network for a',
-                'second or two while it moves.'
+                'until "Resume" the data on AZL-N1 is not used: every volume has one copy less. A VM can lose',
+                'its network for a second or two while it moves.'
             )
             Command = 'Suspend-ClusterNode -Cluster AZL-OLD -Name AZL-N1 -Drain -Wait'
             Shows = @()
@@ -81,7 +84,8 @@
             Id = '24.4'; Name = 'Verify'
             Marks = @()
             What = @(
-                'reads every VM of the record: it runs, on another node, with a heartbeat. Reads the volumes: online.'
+                'reads every VM of the record: it runs, on another node, with a heartbeat. Reads the volumes:',
+                'online.'
             )
             Why = @(
                 'a drain is done when every VM is seen running, not when the command returns.'

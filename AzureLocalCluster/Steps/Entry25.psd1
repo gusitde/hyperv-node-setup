@@ -8,8 +8,8 @@
     Runs = 'the loaner, through the link with the old cluster'
     Kind = 'It changes the old cluster and has no way back.'
     Lead = @(
-        'The emptied node leaves the old cluster for good, by Microsoft''s steps for a 22H2 cluster. From here the old',
-        'cluster runs with less protection until it is empty.'
+        'The emptied node leaves the old cluster for good, by Microsoft''s steps for a 22H2 cluster.',
+        'From here the old cluster runs with less protection until it is empty.'
     )
     Back = @(
         'None by the wizard. The server comes back only by a new install and a join.'
@@ -19,8 +19,8 @@
             Id = '25.1'; Name = 'Check'
             Marks = @()
             What = @(
-                'reads that AZL-N1 is the node this wizard paused, that it owns nothing, that the other nodes hold the cluster',
-                'with the witness, that no storage job runs and every volume is healthy.'
+                'reads that AZL-N1 is the node this wizard paused, that it owns nothing, that the other nodes',
+                'hold the cluster with the witness, that no storage job runs and every volume is healthy.'
             )
             Why = @(
                 'a node is taken out only of a cluster that is healthy without it.'
@@ -39,7 +39,8 @@
                 'CHANGES THE NODE'
             )
             What = @(
-                'switches Azure Arc off on AZL-N1. It is Microsoft''s first step for taking a server out of a 22H2 cluster.'
+                'switches Azure Arc off on AZL-N1. It is Microsoft''s first step for taking a server out of a',
+                '22H2 cluster.'
             )
             Why = @(
                 'the server must stop reporting to Azure as a part of the old cluster before it leaves it.'
@@ -59,15 +60,17 @@
                 'NO WAY BACK'
             )
             What = @(
-                'AZL-N1 is removed from the cluster AZL-OLD. The cluster goes on with AZL-N2, AZL-N3 and its witness.'
+                'AZL-N1 is removed from the cluster AZL-OLD. The cluster goes on with AZL-N2, AZL-N3 and its',
+                'witness.'
             )
             Why = @(
-                'a server can be a node of one cluster only: it must leave the old one before it can start the new one.'
+                'a server can be a node of one cluster only: it must leave the old one before it can start',
+                'the new one.'
             )
             Risk = @(
-                'Microsoft: "when you remove a server, you will also remove any virtual machines (VMs), drives, and workloads',
-                'associated with the server." The node is empty, so its drives are what goes: every volume has one copy less from',
-                'here on. There is no way back.'
+                'Microsoft: "when you remove a server, you will also remove any virtual machines (VMs),',
+                'drives, and workloads associated with the server." The node is empty, so its drives are what',
+                'goes: every volume has one copy less from here on. There is no way back.'
             )
             Command = 'Remove-ClusterNode -Cluster AZL-OLD -Name AZL-N1'
             Shows = @()
@@ -82,15 +85,16 @@
                 'CHANGES THE CLUSTER'
             )
             What = @(
-                'reads the pool of the old cluster. When it still lists the drives of AZL-N1, now as missing, they are marked as',
-                'retired and taken out.'
+                'reads the pool of the old cluster. When it still lists the drives of AZL-N1, now as missing,',
+                'they are marked as retired and taken out.'
             )
             Why = @(
-                'the cluster must not wait for drives that will never come back, and its health must show what is true.'
+                'the cluster must not wait for drives that will never come back, and its health must show',
+                'what is true.'
             )
             Risk = @(
-                'every volume now has two copies where it had three. It still works when one more drive or node fails, but not',
-                'two.'
+                'every volume now has two copies where it had three. It still works when one more drive or',
+                'node fails, but not two.'
             )
             Command = 'Set-PhysicalDisk -Usage Retired; Remove-PhysicalDisk (the drives of AZL-N1 only, by their ids)'
             Shows = @()
@@ -106,8 +110,9 @@
                 'DELETES AZURE RECORDS'
             )
             What = @(
-                'deletes the computer account AZL-N1$ in Active Directory and its DNS record, and removes its machine record in',
-                'Azure Arc. Each is shown by name first. The server gets a new name with its new life (AZN-01).'
+                'deletes the computer account AZL-N1$ in Active Directory and its DNS record, and removes its',
+                'machine record in Azure Arc. Each is shown by name first. The server gets a new name with',
+                'its new life (AZN-01).'
             )
             Why = @(
                 'a record of the server''s old life would stand in the way of its new one.'
@@ -124,8 +129,8 @@
             Id = '25.6'; Name = 'Verify'
             Marks = @()
             What = @(
-                'reads the old cluster once more: two nodes up, the witness online, every volume online, every VM of the record',
-                'running.'
+                'reads the old cluster once more: two nodes up, the witness online, every volume online,',
+                'every VM of the record running.'
             )
             Why = @(
                 'the old cluster must carry its workloads for the days of the move.'

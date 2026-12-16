@@ -8,10 +8,10 @@
     Runs = 'the loaner'
     Kind = 'It only reads, and writes one page.'
     Lead = @(
-        'The first thing of chapter 2, before anything is planned or changed. Is the Azure subscription ready, and may',
-        'the person who will do the work do all of it, with the account in Azure and with the account in Active',
-        'Directory? Every right and every requirement is one line, OK or MISSING, and a missing one says what gives it',
-        'and who can give it.'
+        'The first thing of chapter 2, before anything is planned or changed. Is the Azure',
+        'subscription ready, and may the person who will do the work do all of it, with the account',
+        'in Azure and with the account in Active Directory? Every right and every requirement is one',
+        'line, OK or MISSING, and a missing one says what gives it and who can give it.'
     )
     Back = @(
         'Nothing was changed.'
@@ -23,11 +23,12 @@
                 'WRITES ONE FILE'
             )
             What = @(
-                'asks for the two accounts of the person who will do the work: the account in Active Directory and the account in',
-                'Azure (they can be the same sign-in name, or two: a consultant often has a guest account in Azure). Enter takes',
-                'the account that runs the wizard. Then the Azure subscription, the resource group for the new cluster, and the',
-                'place in Active Directory where its unit will be made. The answers go into the parameters file, so entry 22 does',
-                'not ask them again.'
+                'asks for the two accounts of the person who will do the work: the account in Active',
+                'Directory and the account in Azure (they can be the same sign-in name, or two: a consultant',
+                'often has a guest account in Azure). Enter takes the account that runs the wizard. Then the',
+                'Azure subscription, the resource group for the new cluster, and the place in Active',
+                'Directory where its unit will be made. The answers go into the parameters file, so entry 22',
+                'does not ask them again.'
             )
             Why = @(
                 'a right is the right of one account at one place. The check needs to know both.'
@@ -44,14 +45,15 @@
             Id = '20.2'; Name = 'The Azure subscription'
             Marks = @()
             What = @(
-                'you sign in to Azure with a code that is shown here. Then it reads the tenant and the subscription (it is there,',
-                'it is enabled, it belongs to the tenant you named), the 13 resource providers the work needs (registered or',
-                'not), that the region takes Azure Local, that the resource group is there or its name is free, and the locks and',
-                'the policies that would refuse new resources in it.'
+                'you sign in to Azure with a code that is shown here. Then it reads the tenant and the',
+                'subscription (it is there, it is enabled, it belongs to the tenant you named), the 13',
+                'resource providers the work needs (registered or not), that the region takes Azure Local,',
+                'that the resource group is there or its name is free, and the locks and the policies that',
+                'would refuse new resources in it.'
             )
             Why = @(
-                'a subscription that is not ready stops the work at its first step in Azure, after a server has already been',
-                'erased.'
+                'a subscription that is not ready stops the work at its first step in Azure, after a server',
+                'has already been erased.'
             )
             Risk = @()
             Command = 'Get-AzSubscription; Get-AzResourceProvider; Get-AzLocation; Get-AzResourceLock; Get-AzPolicyAssignment (reads only)'
@@ -65,15 +67,17 @@
             Id = '20.3'; Name = 'The rights of the Azure account'
             Marks = @()
             What = @(
-                'reads the roles of the Azure account, also those that come through groups, and holds them against what the work',
-                'needs. On the resource group of the new cluster, the eight roles Microsoft names: Azure Stack HCI Administrator,',
-                'Reader, Key Vault Data Access Administrator, Key Vault Secrets Officer, Key Vault Contributor, Storage Account',
-                'Contributor, Azure Connected Machine Onboarding and Azure Connected Machine Resource Administrator. For the',
-                'take-down: the right to remove the old cluster''s records and its resource group, and its two registration apps',
-                'in Entra ID.'
+                'reads the roles of the Azure account, also those that come through groups, and holds them',
+                'against what the work needs. On the resource group of the new cluster, the eight roles',
+                'Microsoft names: Azure Stack HCI Administrator, Reader, Key Vault Data Access Administrator,',
+                'Key Vault Secrets Officer, Key Vault Contributor, Storage Account Contributor, Azure',
+                'Connected Machine Onboarding and Azure Connected Machine Resource Administrator. For the',
+                'take-down: the right to remove the old cluster''s records and its resource group, and its two',
+                'registration apps in Entra ID.'
             )
             Why = @(
-                'a missing role shows itself hours into the work otherwise, as an error of Azure that names no role.'
+                'a missing role shows itself hours into the work otherwise, as an error of Azure that names',
+                'no role.'
             )
             Risk = @()
             Command = 'Get-AzRoleAssignment -SignInName consultant@partner.example -ExpandPrincipalGroups (reads only)'
@@ -87,14 +91,14 @@
             Id = '20.4'; Name = 'The rights of the Active Directory account'
             Marks = @()
             What = @(
-                'reads what the Active Directory account may do in the directory: make a unit and an account in the place you',
-                'named and set the rights on them; delete the old cluster''s own account, the accounts of its roles and of its',
-                'nodes; delete their DNS records; and what the link of chapter 1 needs (change the delegation of computer',
-                'accounts).'
+                'reads what the Active Directory account may do in the directory: make a unit and an account',
+                'in the place you named and set the rights on them; delete the old cluster''s own account, the',
+                'accounts of its roles and of its nodes; delete their DNS records; and what the link of',
+                'chapter 1 needs (change the delegation of computer accounts).'
             )
             Why = @(
-                'Active Directory says nothing until the step that needs the right. This was the trouble of chapter 1: it must',
-                'not come back.'
+                'Active Directory says nothing until the step that needs the right. This was the trouble of',
+                'chapter 1: it must not come back.'
             )
             Risk = @()
             Command = '(reads the access lists of that place, of those accounts and of the DNS zone: reads only)'
@@ -108,8 +112,9 @@
             Id = '20.5'; Name = 'Its rights on the servers'
             Marks = @()
             What = @(
-                'reads that the Active Directory account is an administrator of this server and of every node of the old cluster,',
-                'and may manage the cluster: pause a node, take it out, destroy the cluster.'
+                'reads that the Active Directory account is an administrator of this server and of every node',
+                'of the old cluster, and may manage the cluster: pause a node, take it out, destroy the',
+                'cluster.'
             )
             Why = @(
                 'the first entries that change something act on the old cluster.'
@@ -126,9 +131,9 @@
             Id = '20.6'; Name = 'Other requirements'
             Marks = @()
             What = @(
-                'reads what this server needs for the work: its PowerShell modules, that it reaches every node of the old',
-                'cluster, the iDRAC of every node and the addresses in Azure, that the clocks agree, and that the install image',
-                'is there and is deployment media of a version Azure takes.'
+                'reads what this server needs for the work: its PowerShell modules, that it reaches every',
+                'node of the old cluster, the iDRAC of every node and the addresses in Azure, that the clocks',
+                'agree, and that the install image is there and is deployment media of a version Azure takes.'
             )
             Why = @(
                 'everything that is not a right, and still stops the work.'
@@ -147,12 +152,14 @@
                 'WRITES ONE FILE'
             )
             What = @(
-                'writes HyperV-Node.rights.html next to the script: every right and requirement as one line, OK or MISSING. A',
-                'missing line names the role or the right that gives it, and who can give it. Entry 21 gives what is missing.',
-                'Every later entry of chapter 2 reads the rights it needs again before its first change.'
+                'writes HyperV-Node.rights.html next to the script: every right and requirement as one line,',
+                'OK or MISSING. A missing line names the role or the right that gives it, and who can give',
+                'it. Entry 21 gives what is missing. Every later entry of chapter 2 reads the rights it needs',
+                'again before its first change.'
             )
             Why = @(
-                'one page to hand to the people who grant rights, before the work starts and not in the middle of it.'
+                'one page to hand to the people who grant rights, before the work starts and not in the',
+                'middle of it.'
             )
             Risk = @()
             Command = '(writes one HTML file; no server is touched)'

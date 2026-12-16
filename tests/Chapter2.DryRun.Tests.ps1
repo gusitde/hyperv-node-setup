@@ -74,7 +74,7 @@ Describe 'Chapter 2 as a dry run' {
         @($global:HVLines | Where-Object { $_ -like 'INFO 25.2 *not done, by your answer. Nothing was changed by this step.' }).Count | Should -Be 1
     }
 
-    It 'S-C2DRY-6: a step that names what it acts on goes on only for the exact word, typed' {
+    It 'S-C2DRY-6: a step that names what it acts on goes on only for the exact word, typed: a node, or the service tag of a server' {
         $wrong = Get-C2Rows -Key 24 -Answers @('AZL-N2')
         @($wrong.Rows | ForEach-Object { $_.Result }) | Should -Be @('DRY', 'DRY', 'STOP', 'LEFT')
         @($global:HVPrompts | Where-Object { $_ -like '*Type the name of the node (AZL-N1) to do it (anything else: not done)' }).Count | Should -Be 1
@@ -83,15 +83,20 @@ Describe 'Chapter 2 as a dry run' {
         $right = Get-C2Rows -Key 24 -Answers @('azl-n1')
         @($right.Rows | ForEach-Object { $_.Result }) | Should -Be @('DRY', 'DRY', 'DRY', 'DRY')
         $right.Exit | Should -Be 0
-    }
-
-    It 'S-C2DRY-7: the step that erases asks for the typed word yes, and y is not enough' {
-        $short = Get-C2Rows -Key 26 -Answers @('y')
-        @($short.Rows | ForEach-Object { $_.Result }) | Should -Be @('DRY', 'DRY', 'STOP', 'LEFT', 'LEFT')
         Reset-HV
         Install-HVMocks
-        $full = Get-C2Rows -Key 26 -Answers @('yes')
-        @($full.Rows | ForEach-Object { $_.Result }) | Should -Be @('DRY', 'DRY', 'DRY', 'DRY', 'DRY')
+        $tag = Get-C2Rows -Key 26 -Answers @('yes')
+        @($tag.Rows | ForEach-Object { $_.Result }) | Should -Be @('DRY', 'DRY', 'STOP', 'LEFT', 'LEFT')
+        @($global:HVPrompts | Where-Object { $_ -like '*Type the service tag of the server (ABC1234) to do it*' }).Count | Should -Be 1
+    }
+
+    It 'S-C2DRY-7: a step that deletes records asks for the typed word yes, and y is not enough' {
+        $short = Get-C2Rows -Key 25 -Answers @('y', 'AZL-N1', 'y', 'y')
+        @($short.Rows | ForEach-Object { $_.Result }) | Should -Be @('DRY', 'DRY', 'DRY', 'DRY', 'STOP', 'LEFT')
+        Reset-HV
+        Install-HVMocks
+        $full = Get-C2Rows -Key 25 -Answers @('y', 'AZL-N1', 'y', 'yes')
+        @($full.Rows | ForEach-Object { $_.Result }) | Should -Be @('DRY', 'DRY', 'DRY', 'DRY', 'DRY', 'DRY')
     }
 
     It 'S-C2DRY-8: a dry step says that nothing was changed and what a real run must read, and no step carries an action' {

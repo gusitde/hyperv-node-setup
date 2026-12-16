@@ -8,9 +8,9 @@
     Runs = 'the loaner, through the iDRAC of the server and then the new system on it'
     Kind = 'It erases every drive of that server and installs it anew.'
     Lead = @(
-        'The server gets the Azure Local system. Nobody stands at the server: the loaner speaks to its iDRAC, offers the',
-        'install image, waits for Windows Setup without touching it, and registers the new system with Azure. Name,',
-        'address and iDRAC come from the parameters file.'
+        'The server gets the Azure Local system. Nobody stands at the server: the loaner speaks to',
+        'its iDRAC, offers the install image, waits for Windows Setup without touching it, and',
+        'registers the new system with Azure. Name, address and iDRAC come from the parameters file.'
     )
     Back = @(
         'None for the erase. A failed install is started again from step 27.4.'
@@ -20,12 +20,14 @@
             Id = '27.1'; Name = 'iDRAC'
             Marks = @()
             What = @(
-                'takes the iDRAC address of the server from the parameters file, shows the fingerprint of its certificate and',
-                'asks whether to go on with it, asks for the user name and the password (never shown, never saved), and reads',
-                'model, service tag, health and power. The service tag must be the one of the parameters file.'
+                'takes the iDRAC address of the server from the parameters file, shows the fingerprint of its',
+                'certificate and asks whether to go on with it, asks for the user name and the password',
+                '(never shown, never saved), and reads model, service tag, health and power. The service tag',
+                'must be the one of the parameters file.'
             )
             Why = @(
-                'every later step acts on this server through its iDRAC. A wrong address would erase the wrong server.'
+                'every later step acts on this server through its iDRAC. A wrong address would erase the',
+                'wrong server.'
             )
             Risk = @()
             Command = 'GET /redfish/v1/Systems/System.Embedded.1 (reads only)'
@@ -39,9 +41,9 @@
             Id = '27.2'; Name = 'Settings of the server'
             Marks = @()
             What = @(
-                'reads what the system needs in the server''s own settings: UEFI, Secure Boot, TPM 2.0 switched on,',
-                'virtualization, and the boot drive (the mirror of the boot card). What is not so is set after a yes; that takes',
-                'one restart of the server.'
+                'reads what the system needs in the server''s own settings: UEFI, Secure Boot, TPM 2.0',
+                'switched on, virtualization, and the boot drive (the mirror of the boot card). What is not',
+                'so is set after a yes; that takes one restart of the server.'
             )
             Why = @(
                 'Azure Local does not install without them, and says so only late.'
@@ -61,12 +63,14 @@
                 'NO WAY BACK'
             )
             What = @(
-                'the iDRAC overwrites every drive of the server, the boot drive too. That takes about an hour; the server',
-                'switches itself off when it is done. The old 22H2 system of the server goes with it.'
+                'the iDRAC overwrites every drive of the server, the boot drive too. That takes about an',
+                'hour; the server switches itself off when it is done. The old 22H2 system of the server goes',
+                'with it.'
             )
             Why = @(
-                'Windows Setup stops with a question that no script can answer when the install drive already holds a system. And',
-                'nothing of the old cluster stays readable on a server that starts a new one.'
+                'Windows Setup stops with a question that no script can answer when the install drive already',
+                'holds a system. And nothing of the old cluster stays readable on a server that starts a new',
+                'one.'
             )
             Risk = @(
                 'everything on this server is gone for good. It has no system until step 27.5 has run.'
@@ -85,17 +89,18 @@
                 'OPENS ONE PORT ON THIS SERVER'
             )
             What = @(
-                'the Azure Local image of the parameters file is joined with an answer file for this server (its new name AZN-01,',
-                'its address, the install drive chosen by its model, and the administrator''s password, asked twice and never',
-                'shown) and is offered to the iDRAC as a virtual drive, from this server over HTTP.'
+                'the Azure Local image of the parameters file is joined with an answer file for this server',
+                '(its new name AZN-01, its address, the install drive chosen by its model, and the',
+                'administrator''s password, asked twice and never shown) and is offered to the iDRAC as a',
+                'virtual drive, from this server over HTTP.'
             )
             Why = @(
-                'the install then needs no hand at the console. The image must be deployment media of the version the cluster',
-                'runs: Azure refuses a server that was installed from update media.'
+                'the install then needs no hand at the console. The image must be deployment media of the',
+                'version the cluster runs: Azure refuses a server that was installed from update media.'
             )
             Risk = @(
-                'the answer file holds the administrator''s password of the new server until the install has read it. It is',
-                'deleted in step 27.5.'
+                'the answer file holds the administrator''s password of the new server until the install has',
+                'read it. It is deleted in step 27.5.'
             )
             Command = '(the image and its answer file are written on this server); iDRAC: VirtualMedia.InsertMedia'
             Shows = @()
@@ -110,12 +115,13 @@
                 'INSTALLS THE SYSTEM'
             )
             What = @(
-                'the server starts once from the virtual drive and installs by itself, about 40 minutes with its own restarts.',
-                'The wizard does not touch it meanwhile: once a minute it takes a picture of the server''s screen through the',
-                'iDRAC and names the file.'
+                'the server starts once from the virtual drive and installs by itself, about 40 minutes with',
+                'its own restarts. The wizard does not touch it meanwhile: once a minute it takes a picture',
+                'of the server''s screen through the iDRAC and names the file.'
             )
             Why = @(
-                'Windows Setup must not be interrupted. A restart from outside in the middle leaves a drive that does not start.'
+                'Windows Setup must not be interrupted. A restart from outside in the middle leaves a drive',
+                'that does not start.'
             )
             Risk = @()
             Command = 'iDRAC: start once from the virtual drive; ComputerSystem.Reset'
@@ -131,8 +137,8 @@
                 'CHANGES THE NEW SERVER'
             )
             What = @(
-                'names the network ports by their slot, sets the time zone of the parameters file and the time source, and',
-                'installs the maker''s drivers.'
+                'names the network ports by their slot, sets the time zone of the parameters file and the',
+                'time source, and installs the maker''s drivers.'
             )
             Why = @(
                 'Azure''s deployment names the ports in its plan, and refuses a server whose clock is off.'
@@ -149,11 +155,13 @@
             Id = '27.7'; Name = 'Verify'
             Marks = @()
             What = @(
-                'reads the new system: its build, that it started from the boot mirror and not from a data drive, that every data',
-                'drive is empty and can be pooled, that the ports are up as the parameters say.'
+                'reads the new system: its build, that it started from the boot mirror and not from a data',
+                'drive, that every data drive is empty and can be pooled, that the ports are up as the',
+                'parameters say.'
             )
             Why = @(
-                'a server that answers is not yet a server that is right: an install on a data drive answers too.'
+                'a server that answers is not yet a server that is right: an install on a data drive answers',
+                'too.'
             )
             Risk = @()
             Command = 'Get-Disk; Get-PhysicalDisk; Get-NetAdapter (reads only)'
@@ -169,9 +177,10 @@
                 'CHANGES AZURE'
             )
             What = @(
-                'you sign in to Azure with a code that is shown here and typed at microsoft.com/devicelogin on any computer. Then',
-                'the server registers itself in the subscription, the resource group and the region of the parameters file. The',
-                'step waits until Azure has installed its extensions on the server, which can take 30 minutes.'
+                'you sign in to Azure with a code that is shown here and typed at microsoft.com/devicelogin',
+                'on any computer. Then the server registers itself in the subscription, the resource group',
+                'and the region of the parameters file. The step waits until Azure has installed its',
+                'extensions on the server, which can take 30 minutes.'
             )
             Why = @(
                 'Azure forms the cluster only from servers it knows.'
