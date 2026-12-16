@@ -20,10 +20,14 @@ function New-ChapterTwoFlowStep {
     return (New-ChapterTwoStep -Data $Data)
 }
 
-# The ids of the steps that do their work for real, in words: '20.1', or '20.1 and 20.3'.
+# The steps that do their work for real, in words: 'step 20.1', 'steps 20.1 and 20.2', 'steps 20.1, 20.2 and 20.3';
+# '' when the entry has none.
 function Get-ChapterTwoRealText {
     param([object[]]$Steps)
-    return (@($Steps | Where-Object { $_.Action } | ForEach-Object { "$($_.Id)" }) -join ' and ')
+    $ids = @($Steps | Where-Object { $_.Action } | ForEach-Object { "$($_.Id)" })
+    if ($ids.Count -eq 0) { return '' }
+    if ($ids.Count -eq 1) { return "step $($ids[0])" }
+    return "steps $(@($ids[0..($ids.Count - 2)]) -join ', ') and $($ids[-1])"
 }
 
 # The lines that open an entry: what it is for, where it runs, what kind of entry it is, its way back, and which
@@ -37,7 +41,9 @@ function Write-ChapterTwoEntryHead {
     Write-Line 'INFO' "Way back: $(@($Entry.Back) -join ' ')"
     $real = Get-ChapterTwoRealText -Steps $Steps
     if ($real) {
-        Write-Line 'WARN' "IN THIS VERSION step $real does its work for real, after its own question. Every other step of this entry is a DRY RUN:"
+        $does = 'does its work for real, after its own question'
+        if ($real -like 'steps *') { $does = 'do their work for real, each after its own questions' }
+        Write-Line 'WARN' "IN THIS VERSION $real $does. Every other step of this entry is a DRY RUN:"
         Write-Line 'WARN' 'it is shown and asked as it will be, and changes nothing. The names and figures in the texts of those steps are examples.'
         return
     }
@@ -88,7 +94,7 @@ function Invoke-ChapterTwoEntry {
     Write-DetailStepRows -Rows $run.Rows
     $kind = 'dry run'
     $real = Get-ChapterTwoRealText -Steps $steps
-    if ($real) { $kind = "step $real real, the others a dry run" }
+    if ($real) { $kind = "$real real, the others a dry run" }
     Write-FlowSummary -Title "Entry $Key - $($entry.Title) ($kind)" -Rows $run.Rows
     return [int]$run.Exit
 }
