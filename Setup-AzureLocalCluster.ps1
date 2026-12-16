@@ -10,6 +10,8 @@
     resource group and the place in Active Directory from lists, and writes the parameters file; 20.3, the
     Azure subscription, reads whether that subscription is ready for a new Azure Local system; 20.4, the
     rights of the Azure account, reads whether the person who does the work holds the roles of a deployment.
+    The first two steps of entry 21 are real too, and only read: 21.1 reads the two accounts of the person
+    who does the work again, and 21.2 reads what the administrator at the console may give.
 
 .DESCRIPTION
     Run it on the loaner, the server on which Setup-HyperVNode.ps1 runs, in Windows PowerShell 5.1 as
@@ -44,8 +46,8 @@
     The run is logged next to the script, like a run of Setup-HyperVNode.ps1.
 
 .PARAMETER Entry
-    Shows one entry (20 to 30) and ends, without the page. Every step is a dry run, except the first four
-    steps of entry 20: 20.1 installs the missing tools on this server after your yes; 20.2 signs in to
+    Shows one entry (20 to 30) and ends, without the page. Every step is a dry run, except the first two
+    steps of entry 21 (they only read) and the first four steps of entry 20: 20.1 installs the missing tools on this server after your yes; 20.2 signs in to
     Azure, asks where the new cluster will live and who the two people of the work are (the administrator
     who gives the rights and the person who does the work, never one account), and writes the parameters
     file; 20.3 reads the Azure subscription that 20.2 chose, and 20.4 the roles of the person who does the
