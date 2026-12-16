@@ -1,0 +1,115 @@
+# Step 26.1 for real: the server. It asks which server of the parameters file is prepared and under which name that
+# server is reached today, reads it through a remote session with the account that runs the wizard, and proves by
+# the service tag that the session reached the server that was meant. A node of a cluster that runs, and a server
+# that still has VMs, are never prepared: the entry ends here for them. It changes no server: it writes the name of
+# today into the parameters file, in a section of its own, so that it is asked once.
+
+# The step, from its texts in the data file. Its questions are its own: it asks no yes before them.
+function New-ChapterTwoRealStep26x1 {
+    param($Data)
+    $step = @{ Id = "$($Data.Id)"; Name = "$($Data.Name)"; Marks = @($Data.Marks); What = @($Data.What); Why = @($Data.Why)
+        Command = "$($Data.Command)"; Data = @{ Reads = "$($Data.Reads)"; Server = $null; Stop = '' }; Again = $true }
+    $step.Ready = { param($c, $s) Get-ServerStepLeftOut }
+    $step.Action = { param($c, $s) Invoke-ServerStep -Ctx $c -Step $s }
+    $step.Check = { param($c, $s) Test-ServerStep -Step $s }
+    return (New-FlowStep @step)
+}
+
+# Why the step is left out this time, or '': this session cannot ask, or step 22.2 has not named the servers yet.
+function Get-ServerStepLeftOut {
+    if (-not (Test-CanAsk)) { return 'this session cannot ask: the questions of this step are asked at the console of the server' }
+    if (@((Read-ChapterTwoParameters).servers | Where-Object { $_ }).Count -gt 0) { return '' }
+    return 'step 22.2 has not named the servers of the new cluster yet: one of them is what this entry prepares'
+}
+
+# Which server of the parameters is prepared: with one server it is told, with more it is chosen from the list.
+# Returns its place in the list, from 1.
+function Read-ServerChoice {
+    param([object[]]$Servers)
+    if ($Servers.Count -eq 1) {
+        Write-Line 'INFO' "The parameters name one server: $($Servers[0].name), service tag $($Servers[0].serviceTag)."
+        return 1
+    }
+    $options = @($Servers | ForEach-Object { "$($_.name), service tag $($_.serviceTag), iDRAC $($_.idrac)" })
+    $pick = Read-Choice -Question 'Which server of the parameters is prepared now?' -Options $options
+    if ($pick -lt 0) { throw 'no server was chosen' }
+    return ($pick + 1)
+}
+
+# The name under which the server is reached today: the name of its Windows now, which is often not the name it
+# gets in the new cluster. Enter keeps the name of an earlier run, or takes the new name.
+function Read-ServerNameToday {
+    param($Plan, [string]$Saved)
+    $proposal = "$($Plan.name)"
+    if ($Saved) { $proposal = $Saved }
+    Write-Explain @("In the new cluster this server is called $($Plan.name). Today its Windows may still have another name:",
+        'it is reached by that one.')
+    for ($try = 1; $try -le 3; $try++) {
+        $typed = "$(Read-Answer "  The name of this server today [$proposal]")".Trim()
+        if (-not $typed) { $typed = $proposal }
+        if ($typed -match '\A[A-Za-z0-9]([A-Za-z0-9-]{0,62})(\.[A-Za-z0-9-]{1,63})*\z' -and $typed -notmatch '\A[\d.]+\z') { return $typed }
+        Write-Line 'WARN' "'$typed' cannot be used: a computer name like AZL-N1 or azl-n1.corp.example, not an address."
+    }
+    throw 'the name of the server today was not named in a form that can be used'
+}
+
+# Why the server is never prepared as it is, or '': it is a node of a cluster that runs, or it still has VMs.
+function Get-ServerStop {
+    param([string]$Name, $Facts)
+    if ("$($Facts.Cluster)" -eq 'Running') { return "$Name is a node of a cluster that runs: it is never prepared. Entry 25 takes it out of its cluster first" }
+    if ([int]$Facts.VMs -gt 0) { return "$Name still has $($Facts.VMs) VM(s): a server with VMs is never prepared. They are moved or removed first" }
+    return ''
+}
+
+# The work of the step: the server of the plan, its name of today, what the session reads there, and the proof by
+# the service tag. A session that reached another server throws: nothing of this entry may go on then.
+function Invoke-ServerStep {
+    param($Ctx, $Step)
+    Assert-ChapterTwoParametersWritable
+    $file = Read-ChapterTwoParameters
+    $servers = @($file.servers | Where-Object { $_ })
+    $index = Read-ServerChoice -Servers $servers
+    $plan = $servers[$index - 1]
+    $name = Read-ServerNameToday -Plan $plan -Saved "$($file.prepare.namesToday."$index")"
+    try { $facts = Get-ChapterTwoServerFacts -Server $name }
+    catch {
+        $why = (("$($_.Exception.Message)" -split "`r?`n")[0]).Trim()
+        throw "$name could not be read through a remote session ($why). It must answer by that name, and your account must be an administrator of it"
+    }
+    $meant = "the parameters name the service tag $($plan.serviceTag) for $($plan.name)"
+    $other = "the session to $name reached a server with the service tag $($facts.Tag); $($meant): nothing is prepared"
+    if ("$($facts.Tag)" -ne "$($plan.serviceTag)") { throw $other }
+    $names = [ordered]@{}
+    foreach ($known in @($file.prepare.namesToday.PSObject.Properties | Where-Object { $_ })) { $names[$known.Name] = "$($known.Value)" }
+    $names["$index"] = $name
+    Save-ChapterTwoParameters -Sections ([ordered]@{ prepare = [ordered]@{ namesToday = $names } })
+    $Step.Data.Server = @{ Index = $index; Plan = $plan; Name = $name; Facts = $facts }
+    $Step.Data.Stop = Get-ServerStop -Name $name -Facts $facts
+    $Ctx.Server = $Step.Data.Server
+    Write-Table (Get-ServerRows -Server $Step.Data.Server)
+}
+
+# What was read, as the rows that the step shows.
+function Get-ServerRows {
+    param($Server)
+    $f = $Server.Facts
+    $cluster = @{ Running = 'the cluster service runs'; none = 'no cluster service' }["$($f.Cluster)"]
+    if (-not $cluster) { $cluster = "the cluster service is there and does not run ($($f.Cluster))" }
+    return @([pscustomobject]@{ Read = 'Server'; Value = "$($f.Name) today; $($Server.Plan.name) in the new cluster (server $($Server.Index))" },
+        [pscustomobject]@{ Read = 'Model and service tag'; Value = "$($f.Maker) $($f.Model), $($f.Tag)" },
+        [pscustomobject]@{ Read = 'Windows'; Value = "$($f.Windows) ($($f.Build)), in the domain $($f.Domain)" },
+        [pscustomobject]@{ Read = 'Cluster'; Value = $cluster },
+        [pscustomobject]@{ Read = 'VMs'; Value = "$($f.VMs)" })
+}
+
+# Reads the step back: the server that was meant was reached, and it may be prepared. A node of a running cluster
+# and a server with VMs stop the entry here.
+function Test-ServerStep {
+    param($Step)
+    $server = $Step.Data.Server
+    if (-not $server) { return (New-StepCheck -Ok $false -Bad 'no server was read') }
+    if ($Step.Data.Stop) { return (New-StepCheck -Ok $true -Good "$($Step.Data.Stop)" -Stops) }
+    $f = $server.Facts
+    $good = "$($server.Name) ($($f.Model), service tag $($f.Tag)) is server $($server.Index) of the parameters; no node of a running cluster, no VM"
+    return (New-StepCheck -Ok $true -Good $good)
+}

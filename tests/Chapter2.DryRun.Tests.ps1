@@ -107,7 +107,7 @@ Describe 'Chapter 2 as a dry run' {
         foreach ($data in @(Get-ChapterTwoEntries | ForEach-Object { $_.Steps })) { (New-ChapterTwoStep -Data $data).Action | Should -BeNullOrEmpty }
         $ids = @(Get-ChapterTwoEntries | ForEach-Object { $_.Steps } | ForEach-Object { "$($_.Id)" })
         $real = @($ids | Where-Object { Test-Path -LiteralPath "function:New-ChapterTwoRealStep$($_ -replace '\.', 'x')" })
-        $real | Should -Be @('20.1', '20.2', '20.3', '20.4', '20.5', '21.1', '21.2', '21.4', '21.5', '21.6', '21.8', '22.1', '22.2', '22.3')
+        $real | Should -Be @('20.1', '20.2', '20.3', '20.4', '20.5', '21.1', '21.2', '21.4', '21.5', '21.6', '21.8', '22.1', '22.2', '22.3', '26.1', '26.2')
         $verbs = 'Remove|Set|Add|Clear|Stop|Suspend|Resume|Register|Unregister|Disable|Enable|Grant|Rename|Install|Restart|Invoke|Move|Copy|New'
         # The wizard's own functions with such a verb: Clear-PendingInput drops keys that were typed ahead of a question.
         $ours = @('Clear-PendingInput', 'Invoke-DryStep', 'Invoke-ChapterTwoSteps', 'Invoke-ChapterTwoEntry', 'Invoke-ChapterTwoPage',
@@ -118,7 +118,7 @@ Describe 'Chapter 2 as a dry run' {
             'Set-GiveSubscriptionPlan', 'Add-GiveProvider', 'Add-GiveGroup', 'Invoke-GiveSubscriptionStep', 'Set-GiveRolesPlan', 'Add-GiveRole',
             'Invoke-GiveRolesStep', 'Add-ChapterTwoDirectoryAllow', 'Set-GiveDirectoryPlan', 'Add-GiveDirectoryRight', 'Invoke-GiveDirectoryStep',
             'Invoke-RightsDirectoryStep', 'Invoke-GiveVerifyStep', 'Invoke-KnownStep', 'Invoke-ParametersStep', 'New-ParametersBag',
-            'New-ParametersCheck', 'Invoke-CheckStep')
+            'New-ParametersCheck', 'Invoke-CheckStep', 'Invoke-ChapterTwoOnServer', 'Invoke-ServerStep', 'Invoke-HardwareStep')
         # A command of Windows that changes something is CALLED in one part only, the install of the tools, and there are exactly
         # three. The parser of PowerShell finds the calls: a command that a text only names (the command line a step shows) is none.
         $found = @{}
@@ -137,13 +137,14 @@ Describe 'Chapter 2 as a dry run' {
         # Azure through its own interface (a GET, or the question whether a name is free, which Azure only answers); the files of
         # chapter 2 (the parameters and the record of the rights), put in
         # their place when their new text is whole; and the two steps of entry 21 that give in Azure, each after its own
-        # question: the providers and the resource group (step 21.4), the roles (step 21.5). No other part calls a command
-        # that changes.
+        # question: the providers and the resource group (step 21.4), the roles (step 21.5); and the one function of entry 26
+        # that runs a script on the server that becomes a node (a script that only reads, in this version). No other part
+        # calls a command that changes.
         $may = @{ 'Tools/Install.ps1' = @('Install-Module', 'Install-PackageProvider', 'Install-WindowsFeature')
             'Azure/SignIn.ps1' = @('Disable-AzContextAutosave'); 'Who/Ask.ps1' = @('Set-AzContext'); 'Parameters/File.ps1' = @('Move-Item')
             'Subscription/Read.ps1' = @('Invoke-AzRestMethod'); 'Azure/Rest.ps1' = @('Invoke-AzRestMethod')
             'Give/Accounts.ps1' = @('Set-AzContext'); 'Give/Subscription.ps1' = @('New-AzResourceGroup', 'Register-AzResourceProvider')
-            'Give/Roles.ps1' = @('New-AzRoleAssignment') }
+            'Give/Roles.ps1' = @('New-AzRoleAssignment'); 'Server/Read.ps1' = @('Invoke-Command') }
         foreach ($part in $may.Keys) { @($found[$part]) | Should -Be $may[$part] -Because $part }
         # An access list of the directory is written in one part only, through the directory's own interface: step 21.6
         # adds one entry there, for its object only, after the sign-in name of the account was typed. No part calls dsacls:

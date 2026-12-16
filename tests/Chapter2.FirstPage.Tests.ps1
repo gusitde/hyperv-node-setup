@@ -42,14 +42,15 @@ Describe 'The first page in chapters' {
     }
 
     It 'S-CHAP-3: a number of chapter 2 gives that entry, and choosing it runs the entry in this run' {
-        Set-HVAnswers @('26')
+        # Entry 30 is the last entry that will get real steps: until then it shows what a dry run of a whole entry is.
+        Set-HVAnswers @('30')
         $entry = Read-FirstPageChoice -Cfg $script:Cfg
         $entry.Action | Should -Be 'chapter2'
-        $entry.Key | Should -Be 26
+        $entry.Key | Should -Be 30
         Set-HVCanAsk $false
         Invoke-FirstPageEntry -Entry $entry -Cfg $script:Cfg | Should -Be 0
-        ($global:HVConsole -join "`n") | Should -Match 'Entry 26 - Prepare a server for the new cluster \(dry run\)'
-        ($global:HVConsole -join "`n") | Should -Match 'totals: 0 done, 0 failed, 0 not done; 5 shown as a dry run: nothing was changed'
+        ($global:HVConsole -join "`n") | Should -Match 'Entry 30 - Take down the old cluster and remove everything it left \(dry run\)'
+        ($global:HVConsole -join "`n") | Should -Match 'totals: 0 done, 0 failed, 0 not done; 8 shown as a dry run: nothing was changed'
     }
 
     It 'S-CHAP-4: Enter takes the next phase of chapter 1 or nothing, and never an entry of chapter 2' {

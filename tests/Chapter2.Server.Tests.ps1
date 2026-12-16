@@ -1,0 +1,166 @@
+# Entry 26 of chapter 2, steps 26.1 and 26.2 for real: the server and its hardware (S-SRV-1 to S-SRV-7). Step 26.1
+# asks which server of the parameters is prepared and under which name it is reached today, reads it through a remote
+# session, and proves by the service tag that the session reached the server that was meant. Step 26.2 reads its
+# hardware and judges four lines. Both change no server. The stand-in holds the servers that a session reaches:
+# Helpers/Extra.Server.ps1. Fictional names only. ASCII only.
+
+BeforeAll {
+    . (Join-Path $PSScriptRoot 'Helpers/Load.ps1')
+    $script:C2Root = Join-Path $global:HVRoot 'AzureLocalCluster'
+    foreach ($part in @((Import-PowerShellDataFile -LiteralPath (Join-Path $script:C2Root 'Parts.psd1')).Parts)) { . (Join-Path $script:C2Root $part) }
+    function script:Invoke-SrvRun {
+        param([string[]]$Answers, [string[]]$Ids = @('26.1', '26.2'))
+        return (Invoke-HVEntryRun -Key 26 -Ids $Ids -Answers $Answers)
+    }
+    function script:Get-SrvFile { return ([System.IO.File]::ReadAllText((Join-Path (Get-HVFolder) 'HyperV-Node.newcluster.json')) | ConvertFrom-Json) }
+    function script:Get-SrvText { return (($global:HVLines -join ' ') -replace '\s+', ' ') }
+}
+AfterAll {
+    Remove-Variable -Name HVWho, HVServers, HVServerReads -Scope Global -ErrorAction SilentlyContinue
+    Restore-HVEnvironment
+}
+
+Describe 'Entry 26, steps 26.1 and 26.2: the server that becomes a node is read, and proven by its service tag' {
+    BeforeEach {
+        Reset-HV
+        Install-HVMocks
+        Reset-HVGive
+        Install-HVWhoMocks
+        Set-HVServers
+        Install-HVServerMocks
+    }
+
+    # Given the parameters name two servers, and the first is reached today under another name; When step 26.1 runs and
+    # that name is typed; Then the session reads the server, its service tag is the one of the plan, the name of today
+    # is kept in the parameters file, and step 26.2 reads its hardware as four OK lines; So that every later step of
+    # the entry acts on the server that was meant; As measured by the rows, the file, the lines and the reads.
+    It 'S-SRV-1: the server is chosen, reached under its name of today and proven by its service tag; its hardware reads OK' {
+        Set-HVPlanFile
+        $run = Invoke-SrvRun -Answers @('1', 'old-n1')
+        $run.Exit | Should -Be 0
+        $run.Rows[0].Result | Should -Be 'OK'
+        $run.Rows[0].Detail | Should -Be 'old-n1 (Server R1, service tag ABC1231) is server 1 of the parameters; no node of a running cluster, no VM'
+        $run.Rows[1].Result | Should -Be 'OK'
+        $run.Rows[1].Detail | Should -Be '4 of 4 lines are OK; 256 GB, 2 processor(s), 3 of 4 port(s) up'
+        (Get-SrvFile).prepare.namesToday.'1' | Should -Be 'old-n1'
+        (Get-SrvFile).cluster.name | Should -Be 'AZL-NEW'
+        @($global:HVServerReads) | Should -Be @('facts old-n1', 'hardware old-n1')
+        $text = ($global:HVConsole -join "`n")
+        $text | Should -Match 'Server\s+OLD-N1 today; AZN-01 in the new cluster \(server 1\)'
+        $text | Should -Match 'Port NIC1\s+Example 25Gb Adapter, Up, 25 Gbps'
+        (Get-SrvText) | Should -Match 'OK H-3 a TPM 2\.0 is there and ready\.'
+        @($global:HVWho.Changes).Count | Should -Be 0
+    }
+
+    # Given the name that was typed leads to another server than the plan names; When step 26.1 reads its service tag;
+    # Then the step fails, says both tags, and nothing of the entry goes on; So that no step ever acts on the wrong
+    # server; As measured by the row, the exit code, and the hardware read that was not made.
+    It 'S-SRV-2: a session that reaches a server with another service tag fails the step; nothing goes on' {
+        Set-HVPlanFile
+        $run = Invoke-SrvRun -Answers @('1', 'OLD-N2')
+        $run.Exit | Should -Be 3
+        $run.Rows[0].Result | Should -Be 'FAIL'
+        $said = 'the session to OLD-N2 reached a server with the service tag ABC1232; the parameters name the service tag ABC1231 ' +
+            'for AZN-01: nothing is prepared'
+        $run.Rows[0].Detail | Should -Match ([regex]::Escape($said))
+        @($global:HVServerReads | Where-Object { $_ -like 'hardware*' }).Count | Should -Be 0
+        (Get-SrvFile).PSObject.Properties.Name | Should -Not -Contain 'prepare'
+    }
+
+    # Given the server is a node of a cluster that runs, or still has VMs; When step 26.1 reads it; Then the entry ends
+    # there with the reason, and the hardware is not read; So that a server that is in use is never prepared; As
+    # measured by the row, the exit code and the reads.
+    It 'S-SRV-3: a node of a running cluster, or a server that still has VMs, ends the entry with the reason' {
+        Set-HVPlanFile
+        $global:HVServers['OLD-N1'].Facts.Cluster = 'Running'
+        $run = Invoke-SrvRun -Answers @('1', 'OLD-N1')
+        $run.Exit | Should -Be 2
+        $run.Rows[0].Result | Should -Be 'STOP'
+        $run.Rows[0].Detail | Should -Be 'OLD-N1 is a node of a cluster that runs: it is never prepared. Entry 25 takes it out of its cluster first'
+        @($global:HVServerReads | Where-Object { $_ -like 'hardware*' }).Count | Should -Be 0
+        $global:HVServers['OLD-N1'].Facts.Cluster = 'Stopped'
+        $global:HVServers['OLD-N1'].Facts.VMs = 3
+        $vms = Invoke-SrvRun -Answers @('1', '')
+        $vms.Rows[0].Result | Should -Be 'STOP'
+        $vms.Rows[0].Detail | Should -Be 'OLD-N1 still has 3 VM(s): a server with VMs is never prepared. They are moved or removed first'
+    }
+
+    # Given a server that cannot be reached, or a name that is no computer name; When step 26.1 runs; Then a name that
+    # cannot be used is said and asked again, and a server that does not answer fails the step with one plain
+    # sentence; So that the person knows what to set right; As measured by the lines and the row.
+    It 'S-SRV-4: a name that is no computer name is asked again; a server that cannot be reached fails with what to do' {
+        Set-HVPlanFile
+        $run = Invoke-SrvRun -Answers @('2', '10.10.50.12', 'OLD-N2') -Ids '26.1'
+        $run.Rows[0].Result | Should -Be 'OK'
+        @(Get-HVLineMatch "^WARN '10\.10\.50\.12' cannot be used: a computer name like AZL-N1 or azl-n1\.corp\.example, not an address\.").Count | Should -Be 1
+        $gone = Invoke-SrvRun -Answers @('2', 'OLD-N9') -Ids '26.1'
+        $gone.Rows[0].Result | Should -Be 'FAIL'
+        $gone.Rows[0].Detail | Should -Match 'OLD-N9 could not be read through a remote session \(Connecting to remote server OLD-N9 failed'
+        $gone.Rows[0].Detail | Should -Match 'It must answer by that name, and your account must be an administrator of it'
+    }
+
+    # Given a second run of the entry for the same server, and a plan with one server only; When step 26.1 asks; Then
+    # the name of the first run is shown in [ ] and Enter keeps it, and with one server none is chosen: it is told;
+    # So that nothing is asked twice; As measured by the prompts and the lines.
+    It 'S-SRV-5: the name of today is asked once: a second run shows it in [ ]; with one server in the plan none is chosen' {
+        Set-HVPlanFile
+        $null = Invoke-SrvRun -Answers @('1', 'OLD-N1') -Ids '26.1'
+        $global:HVPrompts.Clear()
+        $again = Invoke-SrvRun -Answers @('1', '') -Ids '26.1'
+        $again.Rows[0].Result | Should -Be 'OK'
+        @($global:HVPrompts | ForEach-Object { "$_".Trim() }) | Should -Contain 'The name of this server today [OLD-N1]'
+        $second = Invoke-SrvRun -Answers @('2', 'OLD-N2') -Ids '26.1'
+        $second.Rows[0].Result | Should -Be 'OK'
+        "$((Get-SrvFile).prepare.namesToday.'1')|$((Get-SrvFile).prepare.namesToday.'2')" | Should -Be 'OLD-N1|OLD-N2'
+        Reset-HVGive
+        Set-HVPlanFile -Servers 1
+        $global:HVLines.Clear()
+        $one = Invoke-SrvRun -Answers @('OLD-N1') -Ids '26.1'
+        $one.Rows[0].Result | Should -Be 'OK'
+        @($global:HVLines | Where-Object { $_ -eq 'INFO The parameters name one server: AZN-01, service tag ABC1231.' }).Count | Should -Be 1
+    }
+
+    # Given a server without UEFI, with Secure Boot off, a TPM that is not ready, or virtualization off; When step 26.2
+    # reads it; Then each such line reads MISSING with what sets it right, the row reads GAPS and the entry goes on;
+    # a server on which the hypervisor runs counts as virtualization on; So that what is cheap to fix today is found
+    # today; As measured by the lines and the row.
+    It 'S-SRV-6: no UEFI, Secure Boot off, a TPM that is not ready or virtualization off is MISSING; the row reads GAPS' {
+        Set-HVPlanFile
+        $h = $global:HVServers['OLD-N1'].Hardware
+        $h.SecureBoot = 'off'; $h.TpmReady = $false; $h.Hypervisor = $false
+        $run = Invoke-SrvRun -Answers @('1', 'OLD-N1')
+        $run.Exit | Should -Be 1
+        $run.Rows[1].Result | Should -Be 'GAPS'
+        $run.Rows[1].Detail | Should -Be '1 of 4 lines are OK; MISSING: H-2, H-3, H-4; 256 GB, 2 processor(s), 3 of 4 port(s) up'
+        $text = Get-SrvText
+        $text | Should -Match 'FAIL H-2 MISSING: Secure Boot is not on\. Turn Secure Boot on in the BIOS of the server\.'
+        $text | Should -Match 'FAIL H-3 MISSING: the TPM reads present: True, ready: False, version: 2\.0\. Turn the TPM 2\.0 on in the BIOS of the server\.'
+        $text | Should -Match 'FAIL H-4 MISSING: virtualization is off in the firmware\.'
+        $h.SecureBoot = 'no UEFI'; $h.VirtualizationInFirmware = $true
+        $global:HVLines.Clear()
+        $bios = Invoke-SrvRun -Answers @('1', '')
+        $bios.Rows[1].Detail | Should -Be '1 of 4 lines are OK; MISSING: H-1, H-2, H-3; 256 GB, 2 processor(s), 3 of 4 port(s) up'
+        (Get-SrvText) | Should -Match 'FAIL H-1 MISSING: the firmware is not UEFI\. Set the boot mode to UEFI in the BIOS of the server\.'
+    }
+
+    # Given the parameters name no server yet, a session that cannot ask, or step 26.1 that did not run; When a step of
+    # the entry comes up; Then it is left out with the reason; and the entry names both steps as real; So that nobody
+    # takes a step that did not read for one that did; As measured by the rows and the head of the entry.
+    It 'S-SRV-7: without the servers of the plan, without a person, or without step 26.1 a step is left out; the entry names both as real' {
+        Set-HVGiveFile
+        $none = Invoke-SrvRun -Answers @()
+        $none.Rows[0].Result | Should -Be 'SKIP'
+        $none.Rows[0].Detail | Should -Be 'step 22.2 has not named the servers of the new cluster yet: one of them is what this entry prepares'
+        $none.Rows[1].Detail | Should -Be 'step 26.1 has not named the server in this run: it says which server is read here'
+        Set-HVPlanFile
+        Set-HVCanAsk $false
+        $mute = Invoke-SrvRun -Answers @() -Ids '26.1'
+        $mute.Rows[0].Detail | Should -Be 'this session cannot ask: the questions of this step are asked at the console of the server'
+        $global:HVLines.Clear()
+        $null = Invoke-ChapterTwoEntry -Key 26
+        @(Get-HVLineMatch '^WARN IN THIS VERSION steps 26\.1 and 26\.2 do their work for real, each after its own questions\.').Count | Should -Be 1
+        $writes = 'INFO 26.1 Server (real in this version): it writes one file, and changes nothing else'
+        @($global:HVLines | Where-Object { $_ -eq $writes }).Count | Should -Be 1
+        @($global:HVServerReads).Count | Should -Be 0
+    }
+}
