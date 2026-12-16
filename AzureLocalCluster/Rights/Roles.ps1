@@ -1,0 +1,83 @@
+# The roles in Azure that the person who does the work needs, and how the wizard reads whether an account holds one.
+# The list is Microsoft's, from its page on the permissions of an Azure Local deployment: six roles for the deployment
+# and two to register the servers with Azure Arc, each on the resource group of the new system. It only reads.
+
+# The roles: Lets is what the role lets the account do, in plain words; Need says which entries of chapter 2 need it.
+$script:ChapterTwoRoles = @(
+    @{ Id = 'Z-1'; Name = 'Azure Stack HCI Administrator'; Lets = 'deploy and manage the Azure Local system'; Need = 'entries 28, 29' }
+    @{ Id = 'Z-2'; Name = 'Reader'; Lets = 'see what is in the resource group'; Need = 'every entry' }
+    @{ Id = 'Z-3'; Name = 'Key Vault Data Access Administrator'; Lets = 'let the system read its vault'; Need = 'entry 28' }
+    @{ Id = 'Z-4'; Name = 'Key Vault Secrets Officer'; Lets = 'write and read the secrets in the vault'; Need = 'entry 28' }
+    @{ Id = 'Z-5'; Name = 'Key Vault Contributor'; Lets = 'make the vault'; Need = 'entry 28' }
+    @{ Id = 'Z-6'; Name = 'Storage Account Contributor'; Lets = 'make the storage account of the witness'; Need = 'entries 28, 29' }
+    @{ Id = 'Z-7'; Name = 'Azure Connected Machine Onboarding'; Lets = 'register a server with Azure Arc'; Need = 'entry 27' }
+    @{ Id = 'Z-8'; Name = 'Azure Connected Machine Resource Administrator'; Lets = 'manage the registered servers'; Need = 'entries 27, 28' })
+
+# A role as Azure defines it: @{ Name; Sets }. Sets: its sets of rights, each with actions and notActions (what it may
+# do with resources) and dataActions and notDataActions (what it may do with the data in them).
+function ConvertTo-ChapterTwoRole {
+    param($Definition)
+    return @{ Name = "$($Definition.properties.roleName)"; Sets = @($Definition.properties.permissions) }
+}
+
+# A role by its name, or $null when Azure has no role of that name.
+function Get-ChapterTwoRole {
+    param([string]$Subscription, [string]$Name)
+    $filter = [uri]::EscapeDataString("roleName eq '$($Name.Replace("'", "''"))'")
+    $path = "/subscriptions/$Subscription/providers/Microsoft.Authorization/roleDefinitions?api-version=2022-04-01&`$filter=$filter"
+    $found = @((Get-ChapterTwoAzureJson -Path $path).value)[0]
+    if (-not $found) { return $null }
+    return (ConvertTo-ChapterTwoRole -Definition $found)
+}
+
+# The roles that hold for one account at a scope: its own, those of the groups it is in, and those that come down
+# from above the scope. Each: @{ Name; Sets; At (where it was given); Group (it comes through a group) }.
+function Get-ChapterTwoHeldRoles {
+    param([string]$Scope, [string]$ObjectId)
+    $filter = [uri]::EscapeDataString("atScope() and assignedTo('$ObjectId')")
+    $given = @((Get-ChapterTwoAzureJson -Path "$Scope/providers/Microsoft.Authorization/roleAssignments?api-version=2022-04-01&`$filter=$filter").value)
+    $held = @()
+    foreach ($one in $given) {
+        $role = ConvertTo-ChapterTwoRole -Definition (Get-ChapterTwoAzureJson -Path "$($one.properties.roleDefinitionId)?api-version=2022-04-01")
+        $role.At = "$($one.properties.scope)"
+        $role.Group = ("$($one.properties.principalType)" -eq 'Group')
+        $held += $role
+    }
+    return $held
+}
+
+# True when the pattern $Wide takes every name that the pattern $Narrow takes. Both may hold *, which stands for
+# anything; Azure compares the names without regard to capitals.
+function Test-ChapterTwoPatternCovers {
+    param([string]$Wide, [string]$Narrow)
+    $regex = '\A' + ([regex]::Escape($Wide) -replace '\\\*', '.*') + '\z'
+    return [regex]::IsMatch(($Narrow -replace '\*', [string][char]1), $regex, [System.Text.RegularExpressions.RegexOptions]::IgnoreCase)
+}
+
+# True when one set of rights allows everything that a pattern names: one of its actions covers the pattern, and none
+# of its "not" actions touches it (covers it, or is covered by it: a part taken away is not all of it).
+function Test-ChapterTwoSetAllows {
+    param($Set, [string]$Pattern, [switch]$Data)
+    $yes = @($Set.actions); $no = @($Set.notActions)
+    if ($Data) { $yes = @($Set.dataActions); $no = @($Set.notDataActions) }
+    if (@($yes | Where-Object { $_ -and (Test-ChapterTwoPatternCovers -Wide "$_" -Narrow $Pattern) }).Count -eq 0) { return $false }
+    $touch = { param($n) (Test-ChapterTwoPatternCovers -Wide "$n" -Narrow $Pattern) -or (Test-ChapterTwoPatternCovers -Wide $Pattern -Narrow "$n") }
+    return (@($no | Where-Object { $_ -and (& $touch $_) }).Count -eq 0)
+}
+
+# The rights of a role that the roles an account holds do not cover, as their names: empty when they cover all of it.
+# The rights on data are marked as such: a role like Owner gives none of them.
+function Get-ChapterTwoRoleGaps {
+    param($Role, [object[]]$Held)
+    $sets = @($Held | ForEach-Object { $_.Sets })
+    $gaps = @()
+    foreach ($set in @($Role.Sets)) {
+        foreach ($action in @($set.actions | Where-Object { $_ })) {
+            if (@($sets | Where-Object { Test-ChapterTwoSetAllows -Set $_ -Pattern "$action" }).Count -eq 0) { $gaps += "$action" }
+        }
+        foreach ($action in @($set.dataActions | Where-Object { $_ })) {
+            if (@($sets | Where-Object { Test-ChapterTwoSetAllows -Set $_ -Pattern "$action" -Data }).Count -eq 0) { $gaps += "$action (a right on data)" }
+        }
+    }
+    return $gaps
+}

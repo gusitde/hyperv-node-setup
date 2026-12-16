@@ -106,25 +106,29 @@
             Id = '20.4'; Name = 'The rights of the Azure account'
             Marks = @()
             What = @(
-                'reads the roles of the Azure account, also those that come through groups, and holds them',
-                'against what the work needs. On the resource group of the new cluster, the eight roles',
-                'Microsoft names: Azure Stack HCI Administrator, Reader, Key Vault Data Access Administrator,',
-                'Key Vault Secrets Officer, Key Vault Contributor, Storage Account Contributor, Azure',
-                'Connected Machine Onboarding and Azure Connected Machine Resource Administrator. For the',
-                'take-down: the right to remove the old cluster''s records and its resource group, and its two',
-                'registration apps in Entra ID.'
+                'reads the roles that hold for the account in Azure of the person who does the work: its own,',
+                'those of the groups it is in, and those that come down from the subscription. Eight lines,',
+                'one per role that Microsoft names for a deployment, on the resource group of the new',
+                'cluster: Azure Stack HCI Administrator, Reader, Key Vault Data Access Administrator, Key',
+                'Vault Secrets Officer, Key Vault Contributor, Storage Account Contributor, Azure Connected',
+                'Machine Onboarding and Azure Connected Machine Resource Administrator. A role is held when',
+                'it is given, or when the roles that are given cover every right of it: an owner holds most',
+                'of them without their names, but not the rights on the data of the vault. While the resource',
+                'group is not made yet, the roles are read at the subscription. Entry 21 gives what is',
+                'missing. The rights for the take-down of the old cluster are read once entry 22 has named',
+                'it.'
             )
             Why = @(
                 'a missing role shows itself hours into the work otherwise, as an error of Azure that names',
                 'no role.'
             )
             Risk = @()
-            Command = 'Get-AzRoleAssignment -SignInName consultant@partner.example -ExpandPrincipalGroups (reads only)'
+            Command = 'Invoke-AzRestMethod GET: roleAssignments, roleDefinitions (reads)'
             Shows = @()
             Ask = ''
             Word = ''
             Hint = ''
-            Reads = '10 of 10 rights in Azure are there for consultant@partner.example'
+            Reads = '8 of 8 lines are OK'
         },
         @{
             Id = '20.5'; Name = 'The rights of the Active Directory account'

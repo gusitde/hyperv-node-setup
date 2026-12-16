@@ -17,7 +17,8 @@ function global:Set-HVSubscription {
 
 # The mocks of the step: the providers (each with the places of its kind "clusters"), the locks of the subscription or
 # of one resource group, and the question to Azure about its policies for one kind of resource: a policy that refuses
-# it (Refusals), or one that refuses it unless a tag is set (Demands).
+# it (Refusals), or one that refuses it unless a tag is set (Demands). A read (GET) is answered by the stand-in of the
+# roles (Extra.Rights.ps1).
 function global:Install-HVSubscriptionMocks {
     Mock Get-AzResourceProvider {
         $global:HVWho.Asked.Add('providers')
@@ -31,6 +32,7 @@ function global:Install-HVSubscriptionMocks {
         return @($global:HVWho.Locks | Where-Object { "$($_.Group)" -eq "$ResourceGroupName" } | ForEach-Object { & $one $_ })
     }
     Mock Invoke-AzRestMethod {
+        if ("$Method" -eq 'GET') { return (Get-HVAzureRead -Path $Path) }
         $global:HVWho.Asked.Add("policies $Path")
         $kind = "$(("$Payload" | ConvertFrom-Json).resourceDetails.resourceContent.type)"
         $found = @()

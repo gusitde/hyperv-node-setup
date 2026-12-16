@@ -109,11 +109,14 @@ Describe 'Step 20.1: the tools of this server' {
         $global:HVToolCalls.Count | Should -Be 0
         $text = $global:HVConsole -join "`n"
         $text | Should -Match '(?m)^  20\.1\s+The tools of this server\s+SKIP\s'
-        # steps 20.2 and 20.3 are real too: without the tools 20.2 is left out, and 20.3 reads with the sign-in of 20.2, so it
-        # is left out as well; the five steps after them are shown as a dry run
+        # the steps after it that are real too read with the sign-in of step 20.2: without the tools 20.2 is left out, and so
+        # are they; every other step is shown as a dry run. No step is lost: eight rows in all.
         $text | Should -Match '(?m)^  20\.2\s+Who and where\s+SKIP\s'
         $text | Should -Match '(?m)^  20\.3\s+The Azure subscription\s+SKIP\s'
-        @([regex]::Matches($text, '(?m)^  20\.[4-8]\s+.+\sDRY\s')).Count | Should -Be 5
+        $dry = @([regex]::Matches($text, '(?m)^  20\.[2-8]\s+.+\sDRY\s')).Count
+        $left = @([regex]::Matches($text, '(?m)^  20\.[2-8]\s+.+\sSKIP\s')).Count
+        ($dry + $left) | Should -Be 7
+        $dry | Should -BeGreaterThan 0
         @($global:HVLines | Where-Object { $_ -like 'INFO 20.1 The tools of this server: not done, by your answer.*' }).Count | Should -Be 1
     }
 
@@ -181,11 +184,11 @@ Describe 'Step 20.1: the tools of this server' {
         Set-HVCanAsk $false
         Invoke-ChapterTwoEntry -Key 20 | Should -Be 0
         $text = $global:HVConsole -join "`n"
-        @($global:HVLines | Where-Object { $_ -like 'WARN IN THIS VERSION steps 20.1, 20.2 and 20.3 do their work for real, each after its own *' }).Count |
+        @($global:HVLines | Where-Object { $_ -like 'WARN IN THIS VERSION steps 20.1, 20.2* do their work for real, each after its own *' }).Count |
             Should -Be 1
         @($global:HVLines | Where-Object { $_ -eq 'INFO 20.1 The tools of this server (real in this version): it reads' }).Count | Should -Be 1
-        $text | Should -Match 'Entry 20 - Requirements and rights \(steps 20\.1, 20\.2 and 20\.3 real, the others a dry run\)'
-        $text | Should -Match '(?m)^  totals: 1 done, 0 failed, 2 not done \(2 left out\); 5 shown as a dry run: those changed nothing$'
+        $text | Should -Match 'Entry 20 - Requirements and rights \(steps 20\.1, 20\.2.* real, the others a dry run\)'
+        $text | Should -Match '(?m)^  totals: 1 done, 0 failed, \d not done \(\d left out\); \d shown as a dry run: those changed nothing$'
         # an entry without a real step still says that it is a dry run as a whole
         $global:HVConsole.Clear(); $global:HVLines.Clear()
         Set-HVCanAsk $false

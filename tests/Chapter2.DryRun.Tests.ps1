@@ -106,14 +106,15 @@ Describe 'Chapter 2 as a dry run' {
         @($global:HVLines | Where-Object { $_ -like 'INFO In a real run it is done when it reads: *' }).Count | Should -Be 8
         foreach ($data in @(Get-ChapterTwoEntries | ForEach-Object { $_.Steps })) { (New-ChapterTwoStep -Data $data).Action | Should -BeNullOrEmpty }
         $ids = @(Get-ChapterTwoEntries | ForEach-Object { $_.Steps } | ForEach-Object { "$($_.Id)" })
-        @($ids | Where-Object { Test-Path -LiteralPath "function:New-ChapterTwoRealStep$($_ -replace '\.', 'x')" }) | Should -Be @('20.1', '20.2', '20.3')
+        $real = @($ids | Where-Object { Test-Path -LiteralPath "function:New-ChapterTwoRealStep$($_ -replace '\.', 'x')" })
+        $real | Should -Be @('20.1', '20.2', '20.3', '20.4')
         $verbs = 'Remove|Set|Add|Clear|Stop|Suspend|Resume|Register|Unregister|Disable|Enable|Grant|Rename|Install|Restart|Invoke|Move|Copy|New'
         # The wizard's own functions with such a verb: Clear-PendingInput drops keys that were typed ahead of a question.
         $ours = @('Clear-PendingInput', 'Invoke-DryStep', 'Invoke-ChapterTwoSteps', 'Invoke-ChapterTwoEntry', 'Invoke-ChapterTwoPage',
             'Invoke-ChapterTwoFromPage', 'Invoke-AzureLocalCluster', 'Invoke-FlowStep', 'Invoke-ToolsStep', 'Install-ChapterTwoNuGet',
             'Install-ChapterTwoModules', 'Install-ChapterTwoFeatures', 'Install-ChapterTwoTools', 'Invoke-WhoStep', 'New-ChapterTwoStep',
             'New-ChapterTwoFlowStep', 'New-FlowStep', 'New-StepCheck', 'New-Object', 'Invoke-SubscriptionStep', 'New-ChapterTwoLine',
-            'New-ChapterTwoLineUnread')
+            'New-ChapterTwoLineUnread', 'Invoke-RightsStep')
         # A command of Windows that changes something is CALLED in one part only, the install of the tools, and there are exactly
         # three. The parser of PowerShell finds the calls: a command that a text only names (the command line a step shows) is none.
         $found = @{}
@@ -126,11 +127,11 @@ Describe 'Chapter 2 as a dry run' {
         }
         # What may be called, and where: the installs of the tools (after the yes of step 20.1); the two commands that keep the
         # sign-in to Azure in this window alone; the parameters file, put in its place when its new text is whole; the one
-        # question to Azure about its policies (it is sent as a POST, and Azure only answers: nothing is made). No other part
-        # calls a command that changes.
+        # question to Azure about its policies (it is sent as a POST, and Azure only answers: nothing is made); the reads of
+        # Azure through its own interface (a GET). No other part calls a command that changes.
         $may = @{ 'Tools/Install.ps1' = @('Install-Module', 'Install-PackageProvider', 'Install-WindowsFeature')
             'Azure/SignIn.ps1' = @('Disable-AzContextAutosave'); 'Who/Ask.ps1' = @('Set-AzContext'); 'Parameters/File.ps1' = @('Move-Item')
-            'Subscription/Read.ps1' = @('Invoke-AzRestMethod') }
+            'Subscription/Read.ps1' = @('Invoke-AzRestMethod'); 'Azure/Rest.ps1' = @('Invoke-AzRestMethod') }
         foreach ($part in $may.Keys) { @($found[$part]) | Should -Be $may[$part] -Because $part }
         @($found.Keys | Where-Object { -not $may.ContainsKey($_) -and @($found[$_]).Count -gt 0 }) | Should -BeNullOrEmpty
     }

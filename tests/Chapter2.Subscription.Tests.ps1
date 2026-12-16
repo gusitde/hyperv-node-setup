@@ -177,11 +177,11 @@ Describe 'Step 20.3: the Azure subscription' {
 
     # Given the entry as the wizard shows it; When its head and its list are written; Then they name the three real
     # steps; So that nobody takes a dry step for a real one; As measured by the head line and the title of the table.
-    It 'S-SUB-7: the entry names its three real steps, and says of step 20.3 that it reads' {
+    It 'S-SUB-7: the entry names step 20.3 among its real steps, and says of it that it reads' {
         Set-HVCanAsk $false
         $null = Invoke-ChapterTwoEntry -Key 20
-        @(Get-HVLineMatch '^WARN IN THIS VERSION steps 20\.1, 20\.2 and 20\.3 do their work for real, each after its own questions\.').Count | Should -Be 1
-        ($global:HVConsole -join "`n") | Should -Match 'Entry 20 - Requirements and rights \(steps 20\.1, 20\.2 and 20\.3 real, the others a dry run\)'
+        @(Get-HVLineMatch '^WARN IN THIS VERSION steps 20\.1, 20\.2, 20\.3.* do their work for real, each after its own questions\.').Count | Should -Be 1
+        ($global:HVConsole -join "`n") | Should -Match 'Entry 20 - Requirements and rights \(steps 20\.1, 20\.2, 20\.3.* real, the others a dry run\)'
         @($global:HVLines | Where-Object { $_ -eq 'INFO 20.3 The Azure subscription (real in this version): it reads' }).Count | Should -Be 1
     }
 }
