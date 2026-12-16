@@ -74,22 +74,43 @@ function Get-FlowGapsText {
     return "; $gaps with gaps (a line is missing or was not checked)"
 }
 
+# The title of the table, as the lines to show. $Kind says what kind of run it was ('dry run', or which steps were
+# real): it stands in brackets after the title, on the same line as long as that fits the console, else on a line of
+# its own under it. No line of the table breaks in a word.
+function Get-FlowTitleLines {
+    param([string]$Title, [string]$Kind = '')
+    if (-not $Kind) { return @($Title) }
+    if ("  $Title ($Kind)".Length -le 100) { return @("$Title ($Kind)") }
+    return @($Title, "($Kind)")
+}
+
+# The totals of the table, as the lines to show: one line as long as it fits the console. A longer one keeps its
+# counts on the first line, and what it says of the steps with gaps and of the dry steps stands under it, each on a
+# line of its own.
+function Get-FlowTotalsLines {
+    param([object[]]$Rows)
+    $count = { param($what) @($Rows | Where-Object { $_.Result -eq $what }).Count }
+    $done = (& $count 'OK') + (& $count 'DONE')
+    $open = (& $count 'SKIP') + (& $count 'STOP') + (& $count 'LEFT')
+    $first = "  totals: $done done, $(& $count 'FAIL') failed, $open not done$(Get-FlowOpenText -Rows $Rows)"
+    $more = "$(Get-FlowGapsText -Rows $Rows)$(Get-FlowDryText -Rows $Rows)"
+    if ("$first$more".Length -le 100) { return @("$first$more") }
+    return @($first) + @($more -split '; ' | Where-Object { $_ } | ForEach-Object { (' ' * 10) + $_ })
+}
+
 # The table, the totals and where the log is. DONE: the server was already so. LEFT: not reached.
 # The totals say what "not done" holds (Get-FlowOpenText): a step left out has not failed.
 # The title may hold a name from outside (a VM's name in phase 5): it is shown cleaned.
 function Write-FlowSummary {
-    param([string]$Title, [object[]]$Rows)
-    $count = { param($what) @($Rows | Where-Object { $_.Result -eq $what }).Count }
+    param([string]$Title, [object[]]$Rows, [string]$Kind = '')
+    $head = @(Get-FlowTitleLines -Title $Title -Kind $Kind)
     Write-Host ''
     Write-Host ('  ' + ('=' * 72)) -ForegroundColor DarkCyan
-    Write-Host ('  ' + (ConvertTo-ShownText $Title)) -ForegroundColor Cyan
-    Write-DetailLog -Kind 'LINE' -Text "results: $Title"
+    foreach ($line in $head) { Write-Host ('  ' + (ConvertTo-ShownText $line)) -ForegroundColor Cyan }
+    Write-DetailLog -Kind 'LINE' -Text "results: $($head -join ' ')"
     Write-Host ('  {0,-5} {1,-48} {2,-6} {3}' -f 'Step', 'Name', 'Result', 'Time') -ForegroundColor Cyan
     foreach ($row in @($Rows)) { Write-FlowSummaryRow -Row $row }
     Write-Host ('  ' + ('-' * 72)) -ForegroundColor DarkCyan
-    $done = (& $count 'OK') + (& $count 'DONE')
-    $open = (& $count 'SKIP') + (& $count 'STOP') + (& $count 'LEFT')
-    $more = "$(Get-FlowOpenText -Rows @($Rows))$(Get-FlowGapsText -Rows @($Rows))$(Get-FlowDryText -Rows @($Rows))"
-    Write-Host "  totals: $done done, $(& $count 'FAIL') failed, $open not done$more"
+    foreach ($line in @(Get-FlowTotalsLines -Rows @($Rows))) { Write-Host $line }
     if ($script:LogFile) { Write-Host "  log   : $script:LogFile" -ForegroundColor DarkGray }
 }

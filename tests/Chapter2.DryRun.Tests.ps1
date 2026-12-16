@@ -107,14 +107,16 @@ Describe 'Chapter 2 as a dry run' {
         foreach ($data in @(Get-ChapterTwoEntries | ForEach-Object { $_.Steps })) { (New-ChapterTwoStep -Data $data).Action | Should -BeNullOrEmpty }
         $ids = @(Get-ChapterTwoEntries | ForEach-Object { $_.Steps } | ForEach-Object { "$($_.Id)" })
         $real = @($ids | Where-Object { Test-Path -LiteralPath "function:New-ChapterTwoRealStep$($_ -replace '\.', 'x')" })
-        $real | Should -Be @('20.1', '20.2', '20.3', '20.4', '21.1', '21.2')
+        $real | Should -Be @('20.1', '20.2', '20.3', '20.4', '21.1', '21.2', '21.4', '21.5')
         $verbs = 'Remove|Set|Add|Clear|Stop|Suspend|Resume|Register|Unregister|Disable|Enable|Grant|Rename|Install|Restart|Invoke|Move|Copy|New'
         # The wizard's own functions with such a verb: Clear-PendingInput drops keys that were typed ahead of a question.
         $ours = @('Clear-PendingInput', 'Invoke-DryStep', 'Invoke-ChapterTwoSteps', 'Invoke-ChapterTwoEntry', 'Invoke-ChapterTwoPage',
             'Invoke-ChapterTwoFromPage', 'Invoke-AzureLocalCluster', 'Invoke-FlowStep', 'Invoke-ToolsStep', 'Install-ChapterTwoNuGet',
             'Install-ChapterTwoModules', 'Install-ChapterTwoFeatures', 'Install-ChapterTwoTools', 'Invoke-WhoStep', 'New-ChapterTwoStep',
             'New-ChapterTwoFlowStep', 'New-FlowStep', 'New-StepCheck', 'New-Object', 'Invoke-SubscriptionStep', 'New-ChapterTwoLine',
-            'New-ChapterTwoLineUnread', 'Invoke-RightsStep', 'Invoke-GiveAccountsStep', 'Invoke-GiveOwnStep')
+            'New-ChapterTwoLineUnread', 'Invoke-RightsStep', 'Invoke-GiveAccountsStep', 'Invoke-GiveOwnStep', 'Add-ChapterTwoGiven',
+            'Set-GiveSubscriptionPlan', 'Add-GiveProvider', 'Add-GiveGroup', 'Invoke-GiveSubscriptionStep', 'Set-GiveRolesPlan', 'Add-GiveRole',
+            'Invoke-GiveRolesStep')
         # A command of Windows that changes something is CALLED in one part only, the install of the tools, and there are exactly
         # three. The parser of PowerShell finds the calls: a command that a text only names (the command line a step shows) is none.
         $found = @{}
@@ -128,11 +130,15 @@ Describe 'Chapter 2 as a dry run' {
         # What may be called, and where: the installs of the tools (after the yes of step 20.1); the two commands that keep the
         # sign-in to Azure in this window alone; the parameters file, put in its place when its new text is whole; the one
         # question to Azure about its policies (it is sent as a POST, and Azure only answers: nothing is made); the reads of
-        # Azure through its own interface (a GET). No other part calls a command that changes.
+        # Azure through its own interface (a GET); the files of chapter 2 (the parameters and the record of the rights), put in
+        # their place when their new text is whole; and the two steps of entry 21 that give in Azure, each after its own
+        # question: the providers and the resource group (step 21.4), the roles (step 21.5). No other part calls a command
+        # that changes.
         $may = @{ 'Tools/Install.ps1' = @('Install-Module', 'Install-PackageProvider', 'Install-WindowsFeature')
             'Azure/SignIn.ps1' = @('Disable-AzContextAutosave'); 'Who/Ask.ps1' = @('Set-AzContext'); 'Parameters/File.ps1' = @('Move-Item')
             'Subscription/Read.ps1' = @('Invoke-AzRestMethod'); 'Azure/Rest.ps1' = @('Invoke-AzRestMethod')
-            'Give/Accounts.ps1' = @('Set-AzContext') }
+            'Give/Accounts.ps1' = @('Set-AzContext'); 'Give/Subscription.ps1' = @('New-AzResourceGroup', 'Register-AzResourceProvider')
+            'Give/Roles.ps1' = @('New-AzRoleAssignment') }
         foreach ($part in $may.Keys) { @($found[$part]) | Should -Be $may[$part] -Because $part }
         @($found.Keys | Where-Object { -not $may.ContainsKey($_) -and @($found[$_]).Count -gt 0 }) | Should -BeNullOrEmpty
     }

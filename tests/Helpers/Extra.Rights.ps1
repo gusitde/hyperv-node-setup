@@ -46,6 +46,7 @@ function global:Get-HVAzureRead {
     $byName = [regex]::Match($asked, "roleName eq '([^']+)'").Groups[1].Value
     $byId = [regex]::Match($asked, '/roleDefinitions/([^?/]+)\?').Groups[1].Value
     if ($asked -match '/roleAssignments\?') {
+        Step-HVHeldLag
         $one = { param($h) @{ properties = @{ roleDefinitionId = (Get-HVRoleAnswer -Name $h.Role).id; scope = $h.At; principalType = $h.Type } } }
         $body = @{ value = @($global:HVWho.Held | ForEach-Object { & $one $_ }) }
     }

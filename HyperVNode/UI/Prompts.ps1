@@ -105,6 +105,17 @@ function Read-TypedYes {
     return (Test-Yes (Read-Answer '  Type yes (in English; YES, Yes or yes) to do it (anything else: not done)'))
 }
 
+# The confirmation of a step that names what it acts on: the name itself is typed (a node, a cluster, a
+# service tag, a sign-in name), so that the wrong one cannot be meant. Returns $true for the exact word.
+function Read-TypedWord {
+    param([string]$Question, [string]$Hint, [string]$Word)
+    Clear-PendingInput
+    Write-Host ''
+    Write-Host ('  ' + (ConvertTo-ShownText $Question)) -ForegroundColor White
+    Write-DetailLog -Kind 'ASK' -Text $Question
+    return ("$(Read-Answer "  Type $Hint to do it (anything else: not done)")".Trim() -ieq $Word)
+}
+
 # The marks of a list that shows how far the work is: the sign in the left margin of a line, and the colour of
 # the line. The check mark is the root sign (U+221A): every font of a Windows console has it.
 $script:ChoiceMarks = @{ done = @{ Sign = [string][char]0x221A; Color = 'Green' }; stopped = @{ Sign = '!'; Color = 'Yellow' }

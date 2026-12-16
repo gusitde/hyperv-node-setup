@@ -18,10 +18,11 @@ function Confirm-PhaseSteps {
 }
 
 # Asks before a step that changes something. Returns $true to go on. A step that only reads is
-# not asked.
+# not asked. A step that names what it acts on (Word) has that name typed: the wrong one cannot be meant.
 function Confirm-FlowStep {
     param($Step)
     if (-not $Step.Changes) { return $true }
+    if ("$($Step.Word)") { return (Read-TypedWord -Question $Step.Ask -Hint "$($Step.Hint)" -Word "$($Step.Word)") }
     if ($Step.Typed) { return (Read-TypedYes -Question $Step.Ask) }
     return (Read-YesNo -Question $Step.Ask)
 }
