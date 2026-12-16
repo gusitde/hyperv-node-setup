@@ -22,11 +22,12 @@
     the right to make units in the place that was named, as one entry for that place only, after its sign-in
     name was typed, and reads it back from the access list. What they make and give is noted at once in the file
     HyperV-Node.rights-given.json next to the script.
-    Two steps of entry 22 are real: 22.1, what is known already, reads from this server and from the parameters
+    Three steps of entry 22 are real: 22.1, what is known already, reads from this server and from the parameters
     file what is not to be typed (the domain, the network, the DNS servers, the time zone, the answers of step
     20.2); 22.2, the questions, asks the parameters of the new cluster, each value once, with a value in [ ]
-    where one was read, and writes them into the parameters file. Both change no server, no directory and no
-    cloud.
+    where one was read, and writes them into the parameters file; 22.3, check the values, reads each parameter
+    against Active Directory, DNS, the network and Azure: the names and the addresses are free. All three
+    change no server, no directory and no cloud.
 
 .DESCRIPTION
     Run it on the loaner, the server on which Setup-HyperVNode.ps1 runs, in Windows PowerShell 5.1 as
@@ -63,8 +64,9 @@
 .PARAMETER Entry
     Shows one entry (20 to 30) and ends, without the page. Every step is a dry run, except six steps of
     entry 21 (21.1, 21.2 and 21.8 only read; 21.4 and 21.5 change Azure and 21.6 changes Active Directory,
-    each after its own question), the first two steps of entry 22 (22.1 reads what is known already; 22.2 asks
-    the parameters of the new cluster and writes them into the parameters file) and the
+    each after its own question), the first three steps of entry 22 (22.1 reads what is known already; 22.2 asks
+    the parameters of the new cluster and writes them into the parameters file; 22.3 reads whether the names
+    and the addresses are free) and the
     first five steps of entry 20: 20.1 installs the missing tools on this server after your yes; 20.2 signs in to
     Azure, asks where the new cluster will live and who the people of the work are (the administrator who
     gives the rights and the person who does the work: as a rule two accounts, or one account for both when

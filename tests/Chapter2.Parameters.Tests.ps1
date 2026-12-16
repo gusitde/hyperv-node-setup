@@ -232,7 +232,7 @@ Describe 'Entry 22, steps 22.1 and 22.2: the parameters of the new cluster are r
         $global:HVLines.Clear()
         Set-HVCanAsk $false
         $null = Invoke-ChapterTwoEntry -Key 22
-        @(Get-HVLineMatch '^WARN IN THIS VERSION steps 22\.1 and 22\.2 do their work for real, each after its own questions\.').Count | Should -Be 1
+        @(Get-HVLineMatch '^WARN IN THIS VERSION steps 22\.1, 22\.2 and 22\.3 do their work for real, each after its own questions\.').Count | Should -Be 1
         @($global:HVLines | Where-Object { $_ -eq 'INFO 22.1 What is known already (real in this version): it reads' }).Count | Should -Be 1
         $writes = 'INFO 22.2 The questions (real in this version): it writes one file, and changes nothing else'
         @($global:HVLines | Where-Object { $_ -eq $writes }).Count | Should -Be 1

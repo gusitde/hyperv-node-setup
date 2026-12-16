@@ -107,7 +107,7 @@ Describe 'Chapter 2 as a dry run' {
         foreach ($data in @(Get-ChapterTwoEntries | ForEach-Object { $_.Steps })) { (New-ChapterTwoStep -Data $data).Action | Should -BeNullOrEmpty }
         $ids = @(Get-ChapterTwoEntries | ForEach-Object { $_.Steps } | ForEach-Object { "$($_.Id)" })
         $real = @($ids | Where-Object { Test-Path -LiteralPath "function:New-ChapterTwoRealStep$($_ -replace '\.', 'x')" })
-        $real | Should -Be @('20.1', '20.2', '20.3', '20.4', '20.5', '21.1', '21.2', '21.4', '21.5', '21.6', '21.8', '22.1', '22.2')
+        $real | Should -Be @('20.1', '20.2', '20.3', '20.4', '20.5', '21.1', '21.2', '21.4', '21.5', '21.6', '21.8', '22.1', '22.2', '22.3')
         $verbs = 'Remove|Set|Add|Clear|Stop|Suspend|Resume|Register|Unregister|Disable|Enable|Grant|Rename|Install|Restart|Invoke|Move|Copy|New'
         # The wizard's own functions with such a verb: Clear-PendingInput drops keys that were typed ahead of a question.
         $ours = @('Clear-PendingInput', 'Invoke-DryStep', 'Invoke-ChapterTwoSteps', 'Invoke-ChapterTwoEntry', 'Invoke-ChapterTwoPage',
@@ -118,7 +118,7 @@ Describe 'Chapter 2 as a dry run' {
             'Set-GiveSubscriptionPlan', 'Add-GiveProvider', 'Add-GiveGroup', 'Invoke-GiveSubscriptionStep', 'Set-GiveRolesPlan', 'Add-GiveRole',
             'Invoke-GiveRolesStep', 'Add-ChapterTwoDirectoryAllow', 'Set-GiveDirectoryPlan', 'Add-GiveDirectoryRight', 'Invoke-GiveDirectoryStep',
             'Invoke-RightsDirectoryStep', 'Invoke-GiveVerifyStep', 'Invoke-KnownStep', 'Invoke-ParametersStep', 'New-ParametersBag',
-            'New-ParametersCheck')
+            'New-ParametersCheck', 'Invoke-CheckStep')
         # A command of Windows that changes something is CALLED in one part only, the install of the tools, and there are exactly
         # three. The parser of PowerShell finds the calls: a command that a text only names (the command line a step shows) is none.
         $found = @{}
@@ -134,7 +134,8 @@ Describe 'Chapter 2 as a dry run' {
         # What may be called, and where: the installs of the tools (after the yes of step 20.1); the two commands that keep the
         # sign-in to Azure in this window alone; the parameters file, put in its place when its new text is whole; the one
         # question to Azure about its policies (it is sent as a POST, and Azure only answers: nothing is made); the reads of
-        # Azure through its own interface (a GET); the files of chapter 2 (the parameters and the record of the rights), put in
+        # Azure through its own interface (a GET, or the question whether a name is free, which Azure only answers); the files of
+        # chapter 2 (the parameters and the record of the rights), put in
         # their place when their new text is whole; and the two steps of entry 21 that give in Azure, each after its own
         # question: the providers and the resource group (step 21.4), the roles (step 21.5). No other part calls a command
         # that changes.

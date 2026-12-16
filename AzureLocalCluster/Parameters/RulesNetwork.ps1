@@ -149,6 +149,7 @@ function Get-ParametersVlanCheck {
         return (New-ParametersCheck -Value $Value -Doubt 'a VLAN is a number from 1 to 4094')
     }
     $doubt = ''
-    if ($Index -eq 2 -and [int]$Value -eq [int]$Bag.Now['network.vlan1']) { $doubt = 'that is the VLAN of the first storage network: the second has its own' }
+    $first = "$($Bag.Now['network.vlan1'])"
+    if ($Index -eq 2 -and "$([int]$Value)" -eq $first) { $doubt = 'that is the VLAN of the first storage network: the second has its own' }
     return (New-ParametersCheck -Value "$([int]$Value)" -Doubt $doubt)
 }
