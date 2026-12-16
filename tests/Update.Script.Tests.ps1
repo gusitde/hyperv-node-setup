@@ -1,6 +1,6 @@
 # The update of a folder of the wizard from a fresh folder of a newer version (Update-HyperVNode.ps1): the scenarios S-UPDATE-1 to
-# S-UPDATE-7, S-UPDATE-13, S-UPDATE-14 and S-UPDATE-17 to S-UPDATE-19 (chapter 2 comes with the update), one case each, named
-# after its id. Given is the set-up, When the action, Then and As measured by the assertions. The
+# S-UPDATE-7, S-UPDATE-13, S-UPDATE-14 and S-UPDATE-17 to S-UPDATE-20 (chapter 2 comes with the update, and the way back after a
+# failure), one case each, named after its id. Given is the set-up, When the action, Then and As measured by the assertions. The
 # folders are real folders in the temp folder, and the script runs in a PowerShell of its own, as an operator starts it.
 # Fictional names only. ASCII only.
 
@@ -212,6 +212,28 @@ Describe 'Update-HyperVNode.ps1: a newer version into the folder in use' {
         $run.Code | Should -Be 1
         $said = 'FAIL\s+Nothing was changed: this folder holds no chapter 2 \(AzureLocalCluster\\Parts\.psd1 is missing\): start the update'
         $run.Text | Should -Match "$said from a folder unzipped fresh from the zip\."
+        @(Get-HVUpdState -Root $script:Old) | Should -Be $before
+        @(Get-HVUpdCopyAside).Count | Should -Be 0
+    }
+
+    It 'S-UPDATE-20: a failure after files were replaced names two commands, and they put the folder back as it was' {
+        # Given: the folder in use holds an older chapter 2, and another program holds one of its files open: the file can be read,
+        # so the copy aside is made, but not removed, so the update fails after the folder HyperVNode was replaced
+        Add-HVUpdChapterTwo -Root $script:Old -Mark 'the old version'
+        $before = @(Get-HVUpdState -Root $script:Old)
+        $held = [System.IO.File]::Open((Join-Path $script:Old 'AzureLocalCluster\Flow\Entry.ps1'), 'Open', 'Read', 'Read')
+        try { $run = Invoke-HVUpd -Kit $script:New -Arguments @('-Folder', $script:Old, '-Yes') } finally { $held.Dispose() }
+        $run.Code | Should -Be 1
+        $run.Text | Should -Match 'FAIL\s+The update did not end: '
+        [System.IO.File]::ReadAllText((Join-Path $script:Old 'HyperVNode\Move\Part.ps1')) | Should -Match 'a part of the new version'
+        $aside = @(Get-HVUpdCopyAside)
+        $aside.Count | Should -Be 1
+        @(Get-HVUpdState -Root $aside[0].FullName) | Should -Be $before
+        # When the two commands of the line are run, Then the folder is as it was before the update
+        $line = "To put the folder back as it was: (Remove-Item -LiteralPath '.+' -Recurse -Force; Rename-Item -LiteralPath '.+' -NewName 'in use')"
+        $back = [regex]::Match($run.Text, $line).Groups[1].Value
+        $back | Should -BeLike "Remove-Item -LiteralPath '$($script:Old)' -Recurse -Force; Rename-Item -LiteralPath '$($aside[0].FullName)' *"
+        & ([scriptblock]::Create($back))
         @(Get-HVUpdState -Root $script:Old) | Should -Be $before
         @(Get-HVUpdCopyAside).Count | Should -Be 0
     }
