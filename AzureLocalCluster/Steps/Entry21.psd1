@@ -6,7 +6,7 @@
     Title = 'Give the person who does the work the rights for it'
     Page = 'Give the person who does the work the rights for it (for an administrator)'
     Runs = 'the loaner, by an administrator of the customer: a domain administrator who is owner or user access administrator of the subscription'
-    Kind = 'It changes Active Directory and Azure: rights are given to two named accounts.'
+    Kind = 'It changes Active Directory and Azure: rights are given to named accounts, and to no group.'
     Lead = @(
         'For the administrator who gives the rights. As a rule the person who does the work has',
         'another account, which is no administrator; a person who is both said so in step 20.2, and',
@@ -27,12 +27,12 @@
             What = @(
                 'takes the two accounts of the person who does the work from the parameters file, as you',
                 'named them in step 20.2. It signs in to Azure for this window, or goes on with the sign-in',
-                'that is there, and reads both accounts again: each is there and enabled, neither is your',
-                'own, and the one in Active Directory is no administrator of the directory (not a protected',
-                'account). It stops when step 20.2 was answered by the person who does the work: this entry',
-                'is the administrator''s. When you said in step 20.2 that you are both, the account that gives',
-                'is the account that receives: the step reads that this window runs, and is signed in, as',
-                'that one account.'
+                'that is there, and reads both accounts again: each is there and enabled; as a rule neither',
+                'is your own, and the one in Active Directory is no administrator of the directory (not a',
+                'protected account). It stops when step 20.2 was answered by the person who does the work:',
+                'this entry is the administrator''s. When you said in step 20.2 that you are both, the account',
+                'that gives is the account that receives: the step reads that this window runs, and is signed',
+                'in, as that one account.'
             )
             Why = @(
                 'rights go to named accounts of one person, not to a group that everybody is in. As a rule',
