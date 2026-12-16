@@ -127,8 +127,10 @@
             )
             What = @(
                 'registers the resource providers that are not registered, and makes the resource group for',
-                'the new cluster when it is not there. You do this once yourself, so that the consultant',
-                'needs no right on the whole subscription.'
+                'the new cluster when it is not there. It reads first what is there, and its question names',
+                'exactly what it will do. With nothing to do it asks nothing and changes nothing. Each thing',
+                'it does is noted at once in HyperV-Node.rights-given.json. You do this once yourself, so',
+                'that the person who does the work needs no right on the whole subscription.'
             )
             Why = @(
                 'Microsoft: "To register, you must be an owner or contributor on your subscription. You can',
@@ -137,10 +139,10 @@
             Risk = @()
             Command = 'Register-AzResourceProvider (each one that is missing); New-AzResourceGroup -Name rg-azl-new -Location eastus'
             Shows = @()
-            Ask = 'Register 2 resource providers and make the resource group rg-azl-new?'
+            Ask = 'Register 2 resource provider(s) and make the resource group rg-azl-new?'
             Word = ''
             Hint = ''
-            Reads = '13 of 13 providers are registered; the resource group rg-azl-new is there'
+            Reads = 'rg-azl-new is there, in East US'
         },
         @{
             Id = '21.5'; Name = 'Rights in Azure'
@@ -148,24 +150,27 @@
                 'CHANGES AZURE'
             )
             What = @(
-                'gives consultant@partner.example the ten rights of the list "IN AZURE" above: eight roles on',
-                'the resource group rg-azl-new, the role Contributor on the old cluster''s resource group',
-                'rg-azl-old, and ownership of the old cluster''s two registration apps. The list is shown',
-                'again, right above the question.'
+                'gives the account in Azure of the person who does the work the roles of a deployment that it',
+                'does not hold yet: up to eight, on the resource group of the new cluster, and nowhere else.',
+                'It reads the roles first, as step 20.4 does. The roles to give are listed right above the',
+                'question, each with what it lets the account do. Each role is noted at once in',
+                'HyperV-Node.rights-given.json, so that it can be taken back. Then every role is read back:',
+                'the giving is validated by a read, not taken on trust. The rights on the old cluster (its',
+                'resource group and its two registration apps) are not given in this version: they follow',
+                'once entry 22 has named the old cluster.'
             )
             Why = @(
-                'these are the rights the deployment and the take-down need, each at the smallest place where',
-                'it works.'
+                'these are the rights the deployment needs, each at the smallest place where it works.'
             )
             Risk = @(
-                'the account can then deploy and delete in these two resource groups, and nowhere else.'
+                'the account can then deploy and delete in this one resource group, and nowhere else.'
             )
-            Command = 'New-AzRoleAssignment -SignInName consultant@partner.example -RoleDefinitionName <role> -ResourceGroupName <group>; Add-AzADAppOwner'
+            Command = 'New-AzRoleAssignment -RoleDefinitionName <each> -ResourceGroupName rg-azl-new'
             Shows = @()
-            Ask = 'Give consultant@partner.example these 10 rights in Azure?'
+            Ask = 'Give these 8 role(s) to consultant@partner.example?'
             Word = 'consultant@partner.example'
-            Hint = 'the sign-in name of the account (consultant@partner.example)'
-            Reads = 'Azure lists the 9 role assignments for consultant@partner.example, and the account as an owner of both apps'
+            Hint = 'the account''s sign-in name (consultant@partner.example)'
+            Reads = '8 role(s) given now; the account holds every role: 8 of 8 lines are OK'
         },
         @{
             Id = '21.6'; Name = 'Rights in Active Directory'
@@ -217,19 +222,18 @@
         },
         @{
             Id = '21.8'; Name = 'Record and verify'
-            Marks = @(
-                'WRITES ONE FILE'
-            )
+            Marks = @()
             What = @(
-                'writes HyperV-Node.rights-given.json: every right that was given, to which account, where,',
-                'when and by whom. Then it runs the reads of entry 20 for the two accounts once more.'
+                'shows HyperV-Node.rights-given.json, the record that the steps before it wrote as they went:',
+                'every right that was given, to which account, where, when and by whom. Then it runs the',
+                'reads of entry 20 for the two accounts once more.'
             )
             Why = @(
                 'what was given for the work is taken back after the work: "Take the rights back" removes',
                 'exactly what this record names.'
             )
             Risk = @()
-            Command = '(writes one file; then the reads of entry 20)'
+            Command = '(reads the record; then the reads of entry 20)'
             Shows = @()
             Ask = ''
             Word = ''

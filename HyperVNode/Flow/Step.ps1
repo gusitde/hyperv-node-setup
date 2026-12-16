@@ -29,10 +29,10 @@ function New-FlowStep {
     param([string]$Id, [string]$Name, [bool]$Needed = $true, [bool]$Applies = $true, [string]$Changes = '', [string[]]$Marks = @(),
         [string[]]$What = @(), [string[]]$Why = @(), [string]$Command = '', [string]$Ask = 'Run this step?',
         [switch]$Typed, [string]$OnNo = 'stop', [string]$OnFail = 'stop', $Data = $null, [scriptblock]$Ready, [scriptblock]$Action, [scriptblock]$Check,
-        [switch]$Again, [string[]]$Risk = @())
+        [switch]$Again, [string[]]$Risk = @(), [string]$Word = '', [string]$Hint = '')
     return [pscustomobject]@{
         Id = $Id; Name = $Name; Needed = $Needed; Applies = $Applies; Changes = $Changes; Marks = @($Marks); What = @($What); Why = @($Why)
-        Command = $Command; Ask = $Ask; Typed = [bool]$Typed; OnNo = $OnNo; OnFail = $OnFail; Data = $Data
+        Command = $Command; Ask = $Ask; Typed = [bool]$Typed; Word = $Word; Hint = $Hint; OnNo = $OnNo; OnFail = $OnFail; Data = $Data
         Ready = $Ready; Action = $Action; Check = $Check; Again = [bool]$Again; Risk = @($Risk)
     }
 }

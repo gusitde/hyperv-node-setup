@@ -13,6 +13,9 @@ function global:Get-AzResourceGroup { [CmdletBinding()] param([string]$Name, [st
 function global:Get-AzResourceProvider { [CmdletBinding()] param([switch]$ListAvailable, [string]$ProviderNamespace) }
 function global:Get-AzResourceLock { [CmdletBinding()] param([switch]$AtScope, [string]$ResourceGroupName) }
 function global:Invoke-AzRestMethod { [CmdletBinding()] param([string]$Method, [string]$Path, [string]$Payload) }
+function global:New-AzResourceGroup { [CmdletBinding()] param([string]$Name, [string]$Location, [switch]$Force) }
+function global:Register-AzResourceProvider { [CmdletBinding()] param([string]$ProviderNamespace) }
+function global:New-AzRoleAssignment { [CmdletBinding()] param($ObjectId, $ObjectType, $RoleDefinitionName, $ResourceGroupName) }
 function global:Get-AzADUser { [CmdletBinding()] param([string]$Filter, [string[]]$Select, [switch]$AppendSelected, [switch]$SignedIn) }
 function global:Get-ADUser { [CmdletBinding()] param([string]$Filter, $Identity, [string[]]$Properties) }
 function global:Get-ADDomain { [CmdletBinding()] param() }

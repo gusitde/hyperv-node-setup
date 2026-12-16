@@ -12,17 +12,6 @@ function New-ChapterTwoStep {
             -Risk @($Data.Risk) -Command "$($Data.Command)" -Ask "$($Data.Ask)" -Typed:("$($Data.Word)" -eq 'yes') -Data $Data)
 }
 
-# The confirmation of a step that names what it acts on: the name itself is typed (a node, a cluster, a
-# service tag, a sign-in name), so that the wrong one cannot be meant. Returns $true for the exact word.
-function Read-TypedWord {
-    param([string]$Question, [string]$Hint, [string]$Word)
-    Clear-PendingInput
-    Write-Host ''
-    Write-Host ('  ' + (ConvertTo-ShownText $Question)) -ForegroundColor White
-    Write-DetailLog -Kind 'ASK' -Text $Question
-    return ("$(Read-Answer "  Type $Hint to do it (anything else: not done)")".Trim() -ieq $Word)
-}
-
 # Asks the question of a step as the real run will ask it. Returns $true to go on. A step that only reads is
 # not asked. In a session that cannot ask, the question is named and the dry run goes on: nothing is changed
 # either way, and the whole entry is to be seen.

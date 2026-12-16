@@ -97,6 +97,6 @@ function Invoke-ChapterTwoEntry {
     $kind = 'dry run'
     $real = Get-ChapterTwoRealText -Steps $steps
     if ($real) { $kind = "$real real, the others a dry run" }
-    Write-FlowSummary -Title "Entry $Key - $($entry.Title) ($kind)" -Rows $run.Rows
+    Write-FlowSummary -Title "Entry $Key - $($entry.Title)" -Kind $kind -Rows $run.Rows
     return [int]$run.Exit
 }

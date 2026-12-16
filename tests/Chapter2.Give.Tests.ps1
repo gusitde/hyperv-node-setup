@@ -157,6 +157,6 @@ Describe 'Entry 21: the two accounts, and what the administrator may give' {
         $run.Rows[1].Result | Should -Be 'SKIP'
         $run.Rows[1].Detail | Should -Be 'step 21.1 did not run this time: it signs in to Azure and reads the two accounts'
         $null = Invoke-ChapterTwoEntry -Key 21
-        @(Get-HVLineMatch '^WARN IN THIS VERSION steps 21\.1 and 21\.2 do their work for real, each after its own questions\.').Count | Should -Be 1
+        @(Get-HVLineMatch '^WARN IN THIS VERSION steps 21\.1, 21\.2.* do their work for real, each after its own questions\.').Count | Should -Be 1
     }
 }
