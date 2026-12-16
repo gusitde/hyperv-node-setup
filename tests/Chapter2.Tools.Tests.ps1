@@ -1,4 +1,4 @@
-# Step 20.1 of chapter 2, the first step that does real work (S-TOOLS-1 to S-TOOLS-10): the tools of the server the wizard
+# Step 20.1 of chapter 2, the first step that does real work (S-TOOLS-1 to S-TOOLS-11): the tools of the server the wizard
 # runs on. It reads which PowerShell modules of Microsoft and which Windows features are there, asks once when one is
 # missing, installs the missing ones, and reads them back with the signature of each module. The stand-in server holds its
 # tools as a list of names: the reads answer from it, the installs add to it. Fictional names only. ASCII only.
@@ -74,7 +74,7 @@ Describe 'Step 20.1: the tools of this server' {
             @('Install-WindowsFeature RSAT-AD-PowerShell,RSAT-ADDS-Tools,RSAT-DNS-Server')
         @($global:HVToolCalls) | Should -Be $want
         @($global:HVLines | Where-Object { $_ -like 'OK checked: the 5 modules (each signed by Microsoft)*' }).Count | Should -Be 1
-        ($global:HVConsole -join "`n") | Should -Match 'Az\.KeyVault\s+the vault for the secrets of the cluster\s+entries 20, 22\s+there, version 1\.2\.3'
+        ($global:HVConsole -join "`n") | Should -Match 'Az\.KeyVault\s+there 1\.2\.3\s+the vault for the cluster''s secrets \(20, 22\)'
     }
 
     It 'S-TOOLS-2: with every tool there the step only reads: no question, no install, and its head names no change' {
@@ -161,6 +161,16 @@ Describe 'Step 20.1: the tools of this server' {
         $state = @(Get-ChapterTwoToolState)
         @($state | Where-Object { $_.Tool.Kind -eq 'feature' } | ForEach-Object { $_.State } | Sort-Object -Unique) | Should -Be @('unknown')
         @(Get-ToolsStepMissing -State $state).Count | Should -Be 8
+    }
+
+    It 'S-TOOLS-11: the list of the tools fits a console of 100 columns, with a version as long as 10.2605.0.2006' {
+        Set-HVTools -There $script:AllTools -NuGet $true
+        Mock Get-ChapterTwoModule { @([pscustomobject]@{ Name = $Name; Version = [version]'10.2605.0.2006'; Path = "C:\Modules\$Name\$Name.psd1" }) }
+        $rows = @(Get-ChapterTwoToolRows -State @(Get-ChapterTwoToolState))
+        $text = ($rows | Format-Table -Property * -AutoSize -Wrap | Out-String -Width 220)
+        @($text -split "`r?`n" | Where-Object { $_.TrimEnd().Length -gt 100 }) | Should -BeNullOrEmpty
+        $text | Should -Match 'AzStackHci\.EnvironmentChecker\s+there 10\.2605\.0\.2006\s+the readiness checker of Microsoft \(20, 26\)'
+        $text | Should -Match 'RSAT-AD-PowerShell\s+there\s+Active Directory commands \(20, 21, 22, 30\)'
     }
 
     It 'S-TOOLS-10: the entry says which step is real: its head, its list, and the title and the totals of its table' {

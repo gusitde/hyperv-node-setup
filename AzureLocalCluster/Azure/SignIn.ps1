@@ -28,7 +28,8 @@ function Connect-ChapterTwoAzure {
     Initialize-ChapterTwoAzure
     $with = @{ UseDeviceAuthentication = $true; SkipContextPopulation = $true; Scope = 'Process'; ErrorAction = 'Stop' }
     if ($Tenant) { $with.Tenant = $Tenant }
-    Write-Line 'INFO' 'A page and a code follow. Open the page in a browser on any device, type the code and sign in there. This window waits.'
+    Write-Line 'INFO' 'A page and a code follow: open the page on any device, type the code and sign in there.'
+    Write-Line 'INFO' 'This window waits until somebody has signed in.'
     $null = Connect-AzAccount @with
     $account = Get-ChapterTwoAzureAccount
     if (-not $account) { throw 'nobody signed in to Azure' }

@@ -47,9 +47,10 @@ function Read-WhoWorkerAzure {
 function Read-WhoPeople {
     param([string]$SignedIn)
     $own = Get-ChapterTwoRunningAccount
-    Write-Explain @('Two people take part in the work: an administrator, who gives the rights for it, and the person who does the work,',
-        'on an account of their own that is no administrator. Entry 21 is the administrator''s: it gives the rights and validates them.',
-        "This window runs as $own and is signed in to Azure as $SignedIn.")
+    Write-Explain @('Two people take part in the work: an administrator, who gives the rights for it, and the person',
+        'who does the work, on an account of their own that is no administrator. Entry 21 is the',
+        'administrator''s: it gives the rights and validates them.',
+        "This window runs as $own.", "It is signed in to Azure as $SignedIn.")
     $pick = Read-Choice -Question 'Who are you in this work?' -Options @(
         'The administrator: I give the rights, and another account does the work',
         'The person who does the work: this is my account, and an administrator gives it the rights')
@@ -64,11 +65,17 @@ function Read-WhoPeople {
         Administrator = @{ DirectoryAccount = $own; AzureAccount = $SignedIn } }
 }
 
-# The people as one part of a sentence, for the line that the step reads back.
-function Get-WhoPeopleText {
+# The people as the first rows of the list that the step shows when it has written the file: who gives the rights
+# (when an administrator answered) and who does the work.
+function Get-WhoPeopleRows {
     param($People)
-    $worker = "$($People.Worker.DirectoryAccount) (in Azure $($People.Worker.AzureAccount))"
-    if ("$($People.Role)" -ne 'administrator') { return "the work is done by this account, $worker" }
-    $own = "$($People.Administrator.DirectoryAccount); in Azure $($People.Administrator.AzureAccount)"
-    return "you ($own) give the rights; the work is done by $worker"
+    $rows = @()
+    $own = $People.Administrator
+    if ("$($People.Role)" -eq 'administrator') {
+        $rows += [pscustomobject]@{ Answer = 'Gives the rights'; Value = "$($own.DirectoryAccount); in Azure $($own.AzureAccount)" }
+    }
+    $does = 'Does the work'
+    if ("$($People.Role)" -ne 'administrator') { $does = 'Does the work (this account)' }
+    $rows += [pscustomobject]@{ Answer = $does; Value = "$($People.Worker.DirectoryAccount); in Azure $($People.Worker.AzureAccount)" }
+    return $rows
 }
