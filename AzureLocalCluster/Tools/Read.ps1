@@ -21,11 +21,11 @@ function Get-ChapterTwoOneToolState {
     param($Tool, [hashtable]$Features)
     if ($Tool.Kind -eq 'gallery') {
         $have = @(Get-ChapterTwoModule -Name $Tool.Name)
-        if ($have.Count -gt 0) { return @{ Tool = $Tool; State = 'there'; Text = "there, version $($have[0].Version)" } }
+        if ($have.Count -gt 0) { return @{ Tool = $Tool; State = 'there'; Text = "there $($have[0].Version)" } }
         return @{ Tool = $Tool; State = 'missing'; Text = 'MISSING' }
     }
     $feature = $Features[$Tool.Name]
-    if (-not $feature) { return @{ Tool = $Tool; State = 'unknown'; Text = 'NOT READ: Windows did not report this feature' } }
+    if (-not $feature) { return @{ Tool = $Tool; State = 'unknown'; Text = 'NOT READ by Windows' } }
     if ("$($feature.InstallState)" -eq 'Installed') { return @{ Tool = $Tool; State = 'there'; Text = 'there' } }
     return @{ Tool = $Tool; State = 'missing'; Text = 'MISSING' }
 }
@@ -36,11 +36,13 @@ function Get-ChapterTwoToolState {
     return @($script:ChapterTwoTools | ForEach-Object { Get-ChapterTwoOneToolState -Tool $_ -Features $features })
 }
 
-# The rows of the list that step 20.1 shows: the tool, what it brings, which entries need it, its state.
+# The rows of the list that step 20.1 shows: the tool, its state (with the version of a module), and what it brings,
+# with the numbers of the entries that need it. Three short columns: the list fits a console of 100 columns.
 function Get-ChapterTwoToolRows {
     param([object[]]$State)
     return @($State | ForEach-Object {
-            [pscustomobject]@{ Tool = $_.Tool.Name; Brings = $_.Tool.Brings; 'Needed by' = $_.Tool.Need; State = $_.Text } })
+            $entries = "$($_.Tool.Need)" -replace '^entries ', ''
+            [pscustomobject]@{ Tool = $_.Tool.Name; State = $_.Text; 'Brings (entries that need it)' = "$($_.Tool.Brings) ($entries)" } })
 }
 
 # A module that came from the gallery is Microsoft's own: the manifest of its newest version carries a valid signature

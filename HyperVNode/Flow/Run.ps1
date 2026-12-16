@@ -90,7 +90,7 @@ function Read-FlowAgain {
     param($Step)
     Clear-PendingInput
     Write-Host ''
-    Write-Host (ConvertTo-ShownText "  Step $($Step.Id) $($Step.Name) can be tried again here: the phase does not start again.") -ForegroundColor White
+    Write-Host (ConvertTo-ShownText "  Step $($Step.Id) $($Step.Name) can be tried again here: nothing before it runs again.") -ForegroundColor White
     if ("$(Read-Answer '  > r = try this step again, Enter = stop here')".Trim() -ine 'r') { return $false }
     Write-Line 'INFO' "$($Step.Id) $($Step.Name): trying again."
     return $true

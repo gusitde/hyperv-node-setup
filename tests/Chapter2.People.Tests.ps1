@@ -38,10 +38,11 @@ Describe 'Step 20.2: the two people of the work' {
         $file.who.worker.azureObjectId | Should -Be 'bbbbbbbb-0000-0000-0000-000000000002'
         $file.who.administrator.directoryAccount | Should -Be 'CORP\admin'
         $file.who.administrator.azureAccount | Should -Be 'admin@corp.example'
-        $said = '^you \(CORP\\admin; in Azure admin@corp\.example\) give the rights; the work is done by CORP\\helper \(in Azure helper@partner\.example\); '
-        $run.Rows[0].Detail | Should -Match $said
         @(Get-HVConsoleMatch 'Who are you in this work\?').Count | Should -Be 1
         $text = $global:HVConsole -join "`n"
+        $text | Should -Match '(?m)^Gives the rights\s+CORP\\admin; in Azure admin@corp\.example\s*$'
+        $text | Should -Match '(?m)^Does the work\s+CORP\\helper; in Azure helper@partner\.example\s*$'
+        @($text -split "`r?`n" | Where-Object { $_.Length -gt 104 }) | Should -BeNullOrEmpty
         $text | Should -Match '(?m)^     1\) The administrator: I give the rights, and another account does the work$'
         $text | Should -Match '(?m)^     2\) The person who does the work: this is my account, and an administrator gives it the rights$'
     }

@@ -10,8 +10,9 @@ function Read-WhoAzureAccount {
     Initialize-ChapterTwoAzure
     $account = Get-ChapterTwoAzureAccount
     if ($account -and (Read-YesNo -Question "The Azure commands on this server are signed in as $account. Go on with this account?")) { return $account }
-    Write-Explain @('The sign-in is for this PowerShell window only: nothing of it is kept on this server, and closing the window ends it.',
-        'A consultant with a guest account names the tenant of the customer here, by its domain name or its id.')
+    Write-Explain @('The sign-in is for this PowerShell window only: nothing of it is kept on this server, and',
+        'closing the window ends it. A consultant with a guest account names the tenant of the customer',
+        'here, by its domain name or its id.')
     $tenant = "$(Read-Answer '  The tenant of the subscription (Enter = the home tenant of the account that signs in)')".Trim()
     return (Connect-ChapterTwoAzure -Tenant $tenant)
 }

@@ -39,8 +39,7 @@
                 'commands only: no role, no service, no restart. To take them away again: Uninstall-Module',
                 'and Remove-WindowsFeature with the names shown.'
             )
-            Command =
-    'Install-PackageProvider NuGet; Install-Module <each missing module> -Repository PSGallery -Scope AllUsers; Install-WindowsFeature <each missing feature>'
+            Command = 'Install-PackageProvider; Install-Module <missing>; Install-WindowsFeature <missing>'
             Shows = @()
             Ask = 'Install the 8 missing tool(s) on this server?'
             Word = ''
@@ -72,8 +71,7 @@
                 'choice from a list that was read cannot be mistyped.'
             )
             Risk = @()
-            Command =
-    'Connect-AzAccount -UseDeviceAuthentication; Get-AzSubscription; Get-AzResourceGroup; Get-ADOrganizationalUnit; writes HyperV-Node.newcluster.json'
+            Command = 'Connect-AzAccount; Get-AzSubscription; Get-AzResourceGroup; Get-ADUser; Get-AzADUser'
             Shows = @()
             Ask = ''
             Word = ''

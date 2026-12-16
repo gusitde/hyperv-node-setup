@@ -1,4 +1,4 @@
-# Step 20.2 of chapter 2 for real (S-WHO-1 to S-WHO-12, without 5): who and where. The person signs in to Azure with a code, for
+# Step 20.2 of chapter 2 for real (S-WHO-1 to S-WHO-13, without 5): who and where. The person signs in to Azure with a code, for
 # this window only; then every answer that can be listed is chosen from a list that was read (the subscription, the resource
 # group, the place in Active Directory); this version works in one region, which is told. Two people take part: the
 # administrator who gives the rights and the person who does the work, never one account; the person at the console says
@@ -57,9 +57,13 @@ Describe 'Step 20.2: who and where' {
         $file.azure.resourceGroup | Should -Be 'rg-azl-old'
         $file.azure.resourceGroupIsNew | Should -BeFalse
         $file.directory.unitPlace | Should -Be 'OU=Hosts,OU=Servers,DC=corp,DC=example'
-        $said = '^the work is done by this account, CORP\\consultant \(in Azure consultant@partner\.example\); subscription Production; '
-        $run.Rows[0].Detail | Should -Match $said
-        $run.Rows[0].Detail | Should -Match 'group rg-azl-old \(there already\) in East US; the unit will be made in OU=Hosts,OU=Servers,DC=corp,DC=example$'
+        # the answers are shown as a list, and the line that reads the step back stays short
+        $run.Rows[0].Detail | Should -Be 'the file holds these answers; this window works in the subscription Production'
+        $text | Should -Match '(?m)^Does the work \(this account\)\s+CORP\\consultant; in Azure consultant@partner\.example\s*$'
+        $text | Should -Match '(?m)^Subscription\s+Production\s*$'
+        $text | Should -Match '(?m)^Resource group\s+rg-azl-old \(there already\), in East US\s*$'
+        $text | Should -Match '(?m)^The unit will be made in\s+OU=Hosts,OU=Servers,DC=corp,DC=example\s*$'
+        $text | Should -Not -Match '(?m)^Gives the rights\s'
     }
 
     It 'S-WHO-2: a new resource group is named and noted as new; a name that cannot be one, or a group in another region, writes nothing' {
@@ -113,7 +117,8 @@ Describe 'Step 20.2: who and where' {
         $file.directory.unitPlace | Should -Be 'OU=East,OU=Clusters,DC=corp,DC=example'
         @(Get-HVConsoleMatch 'In OU=Clusters,DC=corp,DC=example itself, or in a unit below it\?').Count | Should -Be 1
         $global:HVWho.Account = ''
-        (Invoke-HVWhoOnly -Answers @('', '2', '1', '2', '2', '1')).Rows[0].Detail | Should -Match 'the unit will be made in OU=Clusters,DC=corp,DC=example$'
+        (Invoke-HVWhoOnly -Answers @('', '2', '1', '2', '2', '1')).Rows[0].Result | Should -Be 'OK'
+        (Get-Content -LiteralPath (Get-ChapterTwoParametersPath) -Raw | ConvertFrom-Json).directory.unitPlace | Should -Be 'OU=Clusters,DC=corp,DC=example'
     }
 
     It 'S-WHO-7: a session that cannot ask, or a server without the tools, leaves the step out: no sign-in is started' {
@@ -179,6 +184,11 @@ Describe 'Step 20.2: who and where' {
         }
         finally { $env:COMPUTERNAME = 'HV-NODE-01' }
         (Get-ChapterTwoParametersState).State | Should -Be 'ok'
+    }
+
+    It 'S-WHO-13: no line that the step writes is longer than the head of a step, 104 characters: none breaks in a word' {
+        (Invoke-HVWhoOnly -Answers $script:Plain).Rows[0].Result | Should -Be 'OK'
+        @(($global:HVConsole -join "`n") -split "`r?`n" | Where-Object { $_.Length -gt 104 }) | Should -BeNullOrEmpty
     }
 
     It 'S-WHO-10: the entry names both real steps, in its head and in the title of its table' {

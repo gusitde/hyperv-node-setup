@@ -58,6 +58,20 @@ function Invoke-WhoStep {
     $a.UnitPlace = Read-WhoUnitPlace
     Save-ChapterTwoParameters -Sections (ConvertTo-WhoSections -Answers $a)
     $Step.Data.Answers = $a
+    Write-Table (Get-WhoAnswerRows -Answers $a)
+}
+
+# The answers as the list that the step shows when it has written the file: the people, then the place in Azure and
+# the place in Active Directory.
+function Get-WhoAnswerRows {
+    param($Answers)
+    $kind = 'there already'
+    if ($Answers.Group.IsNew) { $kind = 'new, not made yet' }
+    $rows = @(Get-WhoPeopleRows -People $Answers.People)
+    $rows += [pscustomobject]@{ Answer = 'Subscription'; Value = "$($Answers.Subscription.Name)" }
+    $rows += [pscustomobject]@{ Answer = 'Resource group'; Value = "$($Answers.Group.Name) ($kind), in $($Answers.Region.Text)" }
+    $rows += [pscustomobject]@{ Answer = 'The unit will be made in'; Value = "$($Answers.UnitPlace)" }
+    return $rows
 }
 
 # Reads the step back: the file holds the answers, and this window works in the chosen subscription.
@@ -66,10 +80,7 @@ function Test-WhoStep {
     $null = $Ctx
     $a = $Step.Data.Answers
     $saved = Read-ChapterTwoParameters
-    $kind = 'there already'
-    if ($a.Group.IsNew) { $kind = 'new, not made yet' }
-    $good = "$(Get-WhoPeopleText -People $a.People); subscription $($a.Subscription.Name); " +
-        "group $($a.Group.Name) ($kind) in $($a.Region.Text); the unit will be made in $($a.UnitPlace)"
+    $good = "the file holds these answers; this window works in the subscription $($a.Subscription.Name)"
     $held = @("$($saved.azure.subscriptionId)", "$($saved.directory.unitPlace)", "$($saved.who.worker.directoryAccount)")
     $asked = @("$($a.Subscription.Id)", "$($a.UnitPlace)", "$($a.People.Worker.DirectoryAccount)")
     if (($held -join '|') -ne ($asked -join '|')) {
