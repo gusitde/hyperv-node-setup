@@ -8,6 +8,8 @@
         'Directory/Read.ps1',
         'Flow/DryStep.ps1',
         'Flow/Entry.ps1',
+        'Give/Accounts.ps1',
+        'Give/Own.ps1',
         'Parameters/File.ps1',
         'Requirements/Lines.ps1',
         'Rights/AzureLines.ps1',

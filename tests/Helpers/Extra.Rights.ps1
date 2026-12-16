@@ -3,7 +3,7 @@
 # (Extra.Who.ps1, Extra.Subscription.ps1) and answers the reads (GET) of Azure's own interface. The rights of the roles
 # are shortened to what the tests need. Fictional names only. ASCII only.
 
-# Sets the roles as Azure defines them, and an account that holds none.
+# Sets the roles as Azure defines them, an account that holds none, and a signed-in account that may do everything.
 function global:Set-HVRights {
     $write = 'Microsoft.Authorization/roleAssignments/write'
     $global:HVWho.Roles = @{
@@ -19,6 +19,7 @@ function global:Set-HVRights {
         'Contributor' = @{ actions = @('*'); notActions = @('Microsoft.Authorization/*/Write', 'Microsoft.Authorization/*/Delete') } }
     $global:HVWho.Held = @()
     $global:HVWho.RolesUnread = $false
+    $global:HVWho.Own = @(@{ actions = @('*') })
 }
 
 # Gives the account one role: $At is where (a scope), $Type whether it is given to the account itself or to a group.
@@ -34,7 +35,8 @@ function global:Get-HVRoleAnswer {
     return @{ id = $id; properties = @{ roleName = $Name; permissions = @($global:HVWho.Roles[$Name]) } }
 }
 
-# What Azure answers to one read: the roles that hold for an account, a role by its name, or a role by its id.
+# What Azure answers to one read: the roles that hold for an account, what the account that signed in may do (Own),
+# a role by its name, or a role by its id.
 function global:Get-HVAzureRead {
     param([string]$Path)
     $global:HVWho.Asked.Add("read $([uri]::UnescapeDataString($Path))")
@@ -47,6 +49,7 @@ function global:Get-HVAzureRead {
         $one = { param($h) @{ properties = @{ roleDefinitionId = (Get-HVRoleAnswer -Name $h.Role).id; scope = $h.At; principalType = $h.Type } } }
         $body = @{ value = @($global:HVWho.Held | ForEach-Object { & $one $_ }) }
     }
+    if ($asked -match '/permissions\?') { $body = @{ value = @($global:HVWho.Own) } }
     if ($byName -and $global:HVWho.Roles.ContainsKey($byName)) { $body = @{ value = @(Get-HVRoleAnswer -Name $byName) } }
     if ($byId) { $body = Get-HVRoleAnswer -Name @($global:HVWho.Roles.Keys | Where-Object { ($_ -replace '\s', '') -eq $byId })[0] }
     return [pscustomobject]@{ StatusCode = 200; Content = ($body | ConvertTo-Json -Depth 8 -Compress) }
@@ -59,4 +62,24 @@ function global:Invoke-HVRightsRun {
     Set-HVAnswers $Answers
     $data = @((Get-ChapterTwoEntry -Key 20).Steps)
     return (Invoke-ChapterTwoSteps -Steps @((New-ChapterTwoFlowStep -Data $data[1]), (New-ChapterTwoFlowStep -Data $data[3])))
+}
+
+# The parameters file as step 20.2 leaves it, for the tests of entry 21: $By says who answered ('administrator' or
+# 'worker'), $Worker and $Azure are the two accounts of the person who does the work, $New a group that is not made.
+function global:Set-HVGiveFile {
+    param([string]$By = 'administrator', [string]$Worker = 'CORP\helper', [string]$Azure = 'helper@partner.example', [switch]$New)
+    $group = 'rg-azl-old'
+    if ($New) { $group = 'rg-azl-new' }
+    $who = [ordered]@{ answeredBy = $By; worker = [ordered]@{ directoryAccount = $Worker; azureAccount = $Azure; azureObjectId = '' } }
+    $where = [ordered]@{ tenantId = 'aaaaaaaa-0000-0000-0000-000000000001'; subscriptionId = '11111111-1111-1111-1111-111111111111'
+        subscriptionName = 'Production'; region = 'eastus'; regionText = 'East US'; resourceGroup = $group; resourceGroupIsNew = [bool]$New }
+    Save-ChapterTwoParameters -Sections ([ordered]@{ who = $who; azure = $where; directory = [ordered]@{ unitPlace = 'OU=Servers,DC=corp,DC=example' } })
+}
+
+# Steps 21.1 and 21.2 as the entry builds them, run one after the other with the typed answers: @{ Exit; Rows }.
+function global:Invoke-HVGiveRun {
+    param([string[]]$Answers)
+    Set-HVAnswers $Answers
+    $data = @((Get-ChapterTwoEntry -Key 21).Steps)
+    return (Invoke-ChapterTwoSteps -Steps @((New-ChapterTwoFlowStep -Data $data[0]), (New-ChapterTwoFlowStep -Data $data[1])))
 }

@@ -11,17 +11,25 @@ function Get-ChapterTwoRunningSid {
     return "$([System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value)"
 }
 
-# An account of Active Directory by its sign-in name (DOMAIN\name, name, or name@domain): @{ Name; Enabled; Sid }, or
-# $null when the directory has no such account. A name with a character that no sign-in name has is not looked up.
+# The security identifiers of the groups that the account running the wizard is in, as Windows holds them for this
+# session. The group of the domain's administrators ends in -512, that of the forest's in -519.
+function Get-ChapterTwoRunningGroups {
+    return @([System.Security.Principal.WindowsIdentity]::GetCurrent().Groups | ForEach-Object { "$($_.Value)" })
+}
+
+# An account of Active Directory by its sign-in name (DOMAIN\name, name, or name@domain): @{ Name; Enabled; Sid;
+# Protected }, or $null when the directory has no such account. Protected: the directory guards the account as one of
+# its administrators (it is, or was, in a group like Domain Admins). A name with a character that no sign-in name has
+# is not looked up.
 function Get-ChapterTwoDirectoryUser {
     param([string]$SignIn)
     $name = ("$SignIn".Trim() -split '\\')[-1]
     if ($name -notmatch '\A[\w.\-@$]{1,256}\z') { return $null }
     $by = 'SamAccountName'
     if ($name -like '*@*') { $by = 'UserPrincipalName' }
-    $user = @(Get-ADUser -Filter "$by -eq '$name'" -ErrorAction Stop)[0]
+    $user = @(Get-ADUser -Filter "$by -eq '$name'" -Properties adminCount -ErrorAction Stop)[0]
     if (-not $user) { return $null }
-    return @{ Name = "$($user.SamAccountName)"; Enabled = [bool]$user.Enabled; Sid = "$($user.SID)" }
+    return @{ Name = "$($user.SamAccountName)"; Enabled = [bool]$user.Enabled; Sid = "$($user.SID)"; Protected = ("$($user.adminCount)" -eq '1') }
 }
 
 # The units directly below a place of the directory, as distinguished names, by name.
