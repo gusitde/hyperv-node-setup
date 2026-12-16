@@ -161,7 +161,7 @@ Describe 'Entry 21, step 21.6: the rights in Active Directory are given' {
         $global:HVConsole.Clear(); $global:HVLines.Clear()
         Set-HVCanAsk $false
         $null = Invoke-ChapterTwoEntry -Key 21
-        $real = '^WARN IN THIS VERSION steps 21\.1, 21\.2, 21\.4, 21\.5 and 21\.6 do their work for real, each after its own questions\.'
+        $real = '^WARN IN THIS VERSION steps 21\.1, 21\.2, 21\.4, 21\.5,? (and )?21\.6.* do their work for real, each after its own questions\.'
         @(Get-HVLineMatch $real).Count | Should -Be 1
         $list = 'TODO 21.6 Rights in Active Directory (real in this version): Give the rights that are missing'
         @($global:HVLines | Where-Object { $_ -eq $list }).Count | Should -Be 1

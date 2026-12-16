@@ -124,6 +124,15 @@ function global:Invoke-HVGrantRun {
     return (Invoke-ChapterTwoSteps -Steps @($data | ForEach-Object { New-ChapterTwoFlowStep -Data $_ }))
 }
 
+# Steps of one entry of chapter 2 as the entry builds them, by their ids, run one after the other with the typed
+# answers: @{ Exit; Rows }.
+function global:Invoke-HVEntryRun {
+    param([int]$Key, [string[]]$Ids, [string[]]$Answers = @())
+    Set-HVAnswers $Answers
+    $data = @((Get-ChapterTwoEntry -Key $Key).Steps | Where-Object { $Ids -contains "$($_.Id)" })
+    return (Invoke-ChapterTwoSteps -Steps @($data | ForEach-Object { New-ChapterTwoFlowStep -Data $_ }))
+}
+
 # The record of the rights as the steps left it: its rows, or none when there is no record.
 function global:Get-HVGiven {
     $path = Join-Path (Get-HVFolder) 'HyperV-Node.rights-given.json'

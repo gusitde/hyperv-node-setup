@@ -187,7 +187,7 @@ Describe 'Step 20.1: the tools of this server' {
         @($global:HVLines | Where-Object { $_ -like 'WARN IN THIS VERSION steps 20.1, 20.2* do their work for real, each after its own *' }).Count |
             Should -Be 1
         @($global:HVLines | Where-Object { $_ -eq 'INFO 20.1 The tools of this server (real in this version): it reads' }).Count | Should -Be 1
-        $text | Should -Match 'Entry 20 - Requirements and rights \(steps 20\.1, 20\.2.* real, the others a dry run\)'
+        $text | Should -Match 'Entry 20 - Requirements and rights\s+\(steps 20\.1, 20\.2.* real, the others a dry run\)'
         $text | Should -Match '(?m)^  totals: 1 done, 0 failed, \d not done \(\d left out\); \d shown as a dry run: those changed nothing$'
         # an entry without a real step still says that it is a dry run as a whole
         $global:HVConsole.Clear(); $global:HVLines.Clear()

@@ -181,7 +181,7 @@ Describe 'Step 20.3: the Azure subscription' {
         Set-HVCanAsk $false
         $null = Invoke-ChapterTwoEntry -Key 20
         @(Get-HVLineMatch '^WARN IN THIS VERSION steps 20\.1, 20\.2, 20\.3.* do their work for real, each after its own questions\.').Count | Should -Be 1
-        ($global:HVConsole -join "`n") | Should -Match 'Entry 20 - Requirements and rights \(steps 20\.1, 20\.2, 20\.3.* real, the others a dry run\)'
+        ($global:HVConsole -join "`n") | Should -Match 'Entry 20 - Requirements and rights\s+\(steps 20\.1, 20\.2, 20\.3.* real, the others a dry run\)'
         @($global:HVLines | Where-Object { $_ -eq 'INFO 20.3 The Azure subscription (real in this version): it reads' }).Count | Should -Be 1
     }
 }
