@@ -46,6 +46,25 @@ function Get-ChapterTwoGroups {
     return @(Get-AzResourceGroup -Location $Region -ErrorAction Stop | Sort-Object ResourceGroupName)
 }
 
+# An account of the tenant by its sign-in name, or by its mail address (a guest signs in with the address of its own
+# organization): @{ State = 'there'; Id; Enabled; Kind }, @{ State = 'none' } when the tenant has no such account,
+# or @{ State = 'unread'; Reason } when the tenant could not be asked (the signed-in account may not read its users).
+function Get-ChapterTwoAzureUser {
+    param([string]$SignIn)
+    $name = "$SignIn".Replace("'", "''")
+    $with = @{ Filter = "userPrincipalName eq '$name' or mail eq '$name'"; Select = @('AccountEnabled', 'UserType'); AppendSelected = $true }
+    try { $users = @(Get-AzADUser @with -ErrorAction Stop) }
+    catch { return @{ State = 'unread'; Reason = (("$($_.Exception.Message)" -split "`r?`n")[0]).Trim() } }
+    if ($users.Count -eq 0) { return @{ State = 'none' } }
+    return @{ State = 'there'; Id = "$($users[0].Id)"; Enabled = ($users[0].AccountEnabled -ne $false); Kind = "$($users[0].UserType)" }
+}
+
+# The id in the tenant of the account that signed in here, or '' when the tenant cannot be asked for it. One account has
+# one id, under whichever of its names it is found: its sign-in name, or a mail address.
+function Get-ChapterTwoAzureOwnId {
+    try { return "$(@(Get-AzADUser -SignedIn -ErrorAction Stop)[0].Id)" } catch { return '' }
+}
+
 # Why a name cannot be the name of a resource group, or '': 1 to 90 characters; letters, digits, underscore, hyphen,
 # period and parentheses; no period at the end.
 function Get-ChapterTwoGroupNameDoubt {

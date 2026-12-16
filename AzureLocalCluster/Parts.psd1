@@ -16,6 +16,7 @@
         'Tools/Read.ps1',
         'Tools/Step.ps1',
         'Who/Ask.ps1',
+        'Who/People.ps1',
         'Who/Step.ps1'
     )
 }

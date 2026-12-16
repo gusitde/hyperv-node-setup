@@ -58,15 +58,18 @@
                 'it is kept on this server. Then you choose, each from a list that is read: the subscription,',
                 'the resource group in the region (or a new one, with its name), and the place in Active',
                 'Directory where the unit of the new cluster will be made. This version of the wizard works',
-                'in one region, East US: it is told, not asked. Last come the two accounts of the person who',
-                'will do the work, in Active Directory and in Azure (they can be the same sign-in name, or',
-                'two: a consultant often has a guest account in Azure). Enter takes the account that runs the',
-                'wizard and the account that signed in. The answers go into the parameters file, so entry 22',
-                'does not ask them again.'
+                'in one region, East US: it is told, not asked. Two people take part in the work, and they',
+                'are never one account: an administrator, who gives the rights, and the person who does the',
+                'work, on an account that is no administrator. You say which of the two you are. An',
+                'administrator names the two accounts of the other person, in Active Directory and in Azure',
+                '(one sign-in name, or two: a consultant often has a guest account in Azure), and each is',
+                'read: it is there and it is enabled. The answers go into the parameters file: later entries',
+                'do not ask them again.'
             )
             Why = @(
-                'a right is the right of one account at one place. The check needs to know both. A choice',
-                'from a list that was read cannot be mistyped.'
+                'a right is the right of one account at one place: the check needs to know both. The rights',
+                'are given by one person and used by another: the wizard must know which of them sits here. A',
+                'choice from a list that was read cannot be mistyped.'
             )
             Risk = @()
             Command =
@@ -75,8 +78,7 @@
             Ask = ''
             Word = ''
             Hint = ''
-            Reads =
-    'the parameters file holds the two accounts, the subscription Production, the group rg-azl-new (new) in East US, and the place of the unit'
+            Reads = 'the parameters file holds both people, the subscription Production, the group rg-azl-new (new) in East US, and the place of the unit'
         },
         @{
             Id = '20.3'; Name = 'The Azure subscription'

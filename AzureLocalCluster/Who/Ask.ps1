@@ -64,26 +64,6 @@ function Read-WhoGroup {
     return (Read-WhoNewGroup -Region $Region)
 }
 
-# The account in Active Directory of the person who does the work: Enter takes the account that runs the wizard.
-function Read-WhoDirectoryAccount {
-    $own = Get-ChapterTwoRunningAccount
-    $typed = "$(Read-Answer "  The account in Active Directory of the person who does the work (Enter = $own)")".Trim()
-    if (-not $typed) { $typed = $own }
-    $user = Get-ChapterTwoDirectoryUser -SignIn $typed
-    if (-not $user) { throw "Active Directory has no account $typed" }
-    if (-not $user.Enabled) { throw "the account $typed is disabled in Active Directory" }
-    return $typed
-}
-
-# The account in Azure of the person who does the work: Enter takes the account that signed in.
-function Read-WhoAzurePerson {
-    param([string]$SignedIn)
-    $typed = "$(Read-Answer "  The account in Azure of the person who does the work (Enter = $SignedIn)")".Trim()
-    if (-not $typed) { return $SignedIn }
-    if ($typed -notmatch '\A[^@\s]+@[^@\s]+\.[^@\s]+\z') { throw "'$typed' is no sign-in name of Azure: a name like consultant@partner.example" }
-    return $typed
-}
-
 # Goes down from a place of the directory for as long as a unit below it is chosen. Returns the place that was chosen:
 # no path has to be typed to reach a unit that lies deeper.
 function Read-WhoUnitBelow {

@@ -44,9 +44,10 @@
 .PARAMETER Entry
     Shows one entry (20 to 30) and ends, without the page. Every step is a dry run, except the first two
     steps of entry 20: 20.1 installs the missing tools on this server after your yes, and 20.2 signs in
-    to Azure, asks who does the work and where, and writes the parameters file. In a session that cannot
-    ask, the questions are named and not asked, and a step that would install, sign in or change
-    something is left out.
+    to Azure, asks where the new cluster will live and who the two people of the work are (the
+    administrator who gives the rights and the person who does the work, never one account), and writes
+    the parameters file. In a session that cannot ask, the questions are named and not asked, and a step
+    that would install, sign in or change something is left out.
 
 .EXAMPLE
     .\Setup-AzureLocalCluster.ps1
