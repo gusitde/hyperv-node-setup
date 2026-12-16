@@ -71,7 +71,7 @@
                 'choice from a list that was read cannot be mistyped.'
             )
             Risk = @()
-            Command = 'Connect-AzAccount; Get-AzSubscription; Get-AzResourceGroup; Get-ADUser; Get-AzADUser'
+            Command = 'Connect-AzAccount; Get-AzSubscription; Get-AzResourceGroup; Get-AzADUser; Get-AD* (reads)'
             Shows = @()
             Ask = ''
             Word = ''
