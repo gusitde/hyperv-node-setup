@@ -1,4 +1,6 @@
-# The first page: the phases with the result of their last run, and what else the wizard does.
+# The first page: the phases with the result of their last run, and what else the wizard does. With chapter 2
+# in the kit the page has two chapters: chapter 1 is this list, under the numbers it always had; chapter 2 follows
+# under the numbers 20 and up (Start/ChapterTwo.ps1).
 # The operator chooses by number. Nothing is chosen with switches. Five entries have a key of their
 # own, so that no number of the list moves: R, the validation of the first day (Rights/Check.ps1),
 # 12, the helpers for the issues of the VMs (Phases/Fix.ps1; its steps are 12.1, 12.2 ...), L,
@@ -44,12 +46,32 @@ function Invoke-FirstPageEntry {
         'logs' { return (Invoke-SupportZip -Cfg $Cfg) }
         'update' { return (Invoke-UpdateEntry -Cfg $Cfg) }
         'import' { return (Invoke-ImportEntry -Cfg $Cfg) }
+        'chapter2' { return (Invoke-ChapterTwoFromPage -Key ([int]$Entry.Key)) }
     }
     return 0
 }
 
+# The entries of the first page that have a key of their own, in the order the page shows them: the entries of
+# chapter 2 (20 and up, when chapter 2 is in the kit: Start/ChapterTwo.ps1), then R, 12, L, U and I.
+function Get-FirstPageKeyEntries {
+    $out = @(Get-ChapterTwoPageEntries | ForEach-Object { @{ Key = "$($_.Key)"; Entry = $_ } })
+    $out += @{ Key = 'R'; Entry = $script:RightsEntry }, @{ Key = '12'; Entry = $script:FixEntry }, @{ Key = 'L'; Entry = $script:LogsEntry }
+    $out += @{ Key = 'U'; Entry = $script:UpdateEntry }, @{ Key = 'I'; Entry = $script:ImportEntry }
+    return $out
+}
+
+# The headings of the first page. A kit without chapter 2 has none: its page is as it always was. Else one heading
+# stands before the first entry of each chapter, and a blank line before the entries that belong to neither.
+function Get-FirstPageHeadings {
+    param([object[]]$KeyEntries)
+    $two = @($KeyEntries | Where-Object { $_.Entry.Action -eq 'chapter2' })
+    if ($two.Count -eq 0) { return @{} }
+    return @{ '0' = $script:ChapterOneHeading; "$($two[0].Key)" = $script:ChapterTwoHeading; 'R' = '' }
+}
+
 # Shows the list and takes the choice. Returns the chosen entry, or $null for Exit and for no
 # usable answer. With $OfferNext, Enter takes the next phase to do; without it a number must be typed.
+# Enter never takes an entry of chapter 2: its number is always typed.
 function Read-FirstPageChoice {
     param($Cfg, [bool]$OfferNext = $true)
     $state = Read-PhaseState
@@ -61,14 +83,11 @@ function Read-FirstPageChoice {
     $options = @($entries | ForEach-Object { $_.Text })
     $default = -1
     if ($OfferNext) { $default = Get-NextPhase -State $state -Live $live }
-    $keys = @{ Key = @('R', '12', 'L', 'U', 'I')
-        KeyText = @($script:RightsEntry.Text, $script:FixEntry.Text, $script:LogsEntry.Text, $script:UpdateEntry.Text, $script:ImportEntry.Text) }
+    $keyed = @(Get-FirstPageKeyEntries)
+    $keys = @{ Key = @($keyed | ForEach-Object { $_.Key }); KeyText = @($keyed | ForEach-Object { "$($_.Entry.Text)" })
+        Heading = (Get-FirstPageHeadings -KeyEntries $keyed) }
     $pick = Read-Choice -Question 'What would you like to do?' -Options $options -Default $default -From 0 @keys
-    if ($pick -eq $entries.Count) { return $script:RightsEntry }
-    if ($pick -eq $entries.Count + 1) { return $script:FixEntry }
-    if ($pick -eq $entries.Count + 2) { return $script:LogsEntry }
-    if ($pick -eq $entries.Count + 3) { return $script:UpdateEntry }
-    if ($pick -eq $entries.Count + 4) { return $script:ImportEntry }
+    if ($pick -ge $entries.Count) { return $keyed[$pick - $entries.Count].Entry }
     if ($pick -lt 0 -or $entries[$pick].Action -eq 'exit') { return $null }
     return $entries[$pick]
 }

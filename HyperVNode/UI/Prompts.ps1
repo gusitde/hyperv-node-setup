@@ -105,21 +105,52 @@ function Read-TypedYes {
     return (Test-Yes (Read-Answer '  Type yes (in English; YES, Yes or yes) to do it (anything else: not done)'))
 }
 
+# The lines of a numbered list: its options, then the options that have a key of their own. A heading can stand
+# before an option or a key: $Heading names it by the number or the key that the line shows, with the text of the
+# heading (an empty text gives a blank line alone). The first line of the list gets no blank line before its heading.
+function Write-ChoiceList {
+    param([string[]]$Options, [int]$From, [string[]]$Key, [string[]]$KeyText, [hashtable]$Heading)
+    $labels = @(for ($i = 0; $i -lt $Options.Count; $i++) { "$($i + $From)" }) + @($Key)
+    $texts = @($Options) + @($KeyText)
+    for ($i = 0; $i -lt $labels.Count; $i++) {
+        if ($Heading.ContainsKey("$($labels[$i])")) {
+            if ($i -gt 0) { Write-Host '' }
+            if ("$($Heading["$($labels[$i])"])") { Write-Host ('  ' + (ConvertTo-ShownText "$($Heading["$($labels[$i])"])")) -ForegroundColor Cyan }
+        }
+        Write-Host ('    {0,2}) {1}' -f $labels[$i], (ConvertTo-ShownText "$($texts[$i])"))
+    }
+}
+
+# The keys of a list in words, for the sentence after a wrong answer: "R or 12 or L". Three or more numbers in a
+# row are said as one range: "20 to 30".
+function Get-ChoiceKeyText {
+    param([string[]]$Key)
+    $parts = @()
+    for ($i = 0; $i -lt $Key.Count; $i++) {
+        $j = $i
+        while (($j + 1) -lt $Key.Count -and "$($Key[$j])$($Key[$j + 1])" -match '^\d+$' -and [int]$Key[$j + 1] -eq [int]$Key[$j] + 1) { $j++ }
+        if ($j - $i -ge 2) { $parts += "$($Key[$i]) to $($Key[$j])"; $i = $j }
+        else { $parts += "$($Key[$i])" }
+    }
+    return ($parts -join ' or ')
+}
+
 # A numbered list. Returns the index of the chosen option (from 0), or -1 when no usable answer
 # came. Enter takes the default, shown in [ ]. The numbers start at $From (the first page starts at
 # 0, so that phase 1 is number 1). $Key and $KeyText add options that are chosen by their own key
 # (a letter, or a number outside the list) and are shown after the list: the first returns the
-# index after the last option, the second the one after that.
+# index after the last option, the second the one after that. $Heading puts a heading before an option
+# or a key (Write-ChoiceList): the first page uses it for its chapters.
 function Read-Choice {
-    param([string]$Question, [string[]]$Options, [int]$Default = -1, [int]$From = 1, [string[]]$Key = @(), [string[]]$KeyText = @())
+    param([string]$Question, [string[]]$Options, [int]$Default = -1, [int]$From = 1, [string[]]$Key = @(), [string[]]$KeyText = @(),
+        [hashtable]$Heading = @{})
     Clear-PendingInput
     Write-Host ''
     Write-Host ('  ' + (ConvertTo-ShownText $Question)) -ForegroundColor White
     Write-Host ''
-    for ($i = 0; $i -lt $Options.Count; $i++) { Write-Host ('    {0,2}) {1}' -f ($i + $From), (ConvertTo-ShownText "$($Options[$i])")) }
+    Write-ChoiceList -Options $Options -From $From -Key $Key -KeyText $KeyText -Heading $Heading
     $range = "$From to $($Options.Count - 1 + $From)"
-    for ($k = 0; $k -lt @($Key).Count; $k++) { Write-Host ('    {0,2}) {1}' -f $Key[$k], (ConvertTo-ShownText "$($KeyText[$k])")) }
-    if (@($Key).Count -gt 0) { $range += ", or $(@($Key) -join ' or ')" }
+    if (@($Key).Count -gt 0) { $range += ", or $(Get-ChoiceKeyText -Key @($Key))" }
     Write-Host ''
     Write-DetailChoice -Question $Question -Options $Options -From $From -Key $Key -KeyText $KeyText
     $hint = ''
