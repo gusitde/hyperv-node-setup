@@ -27,7 +27,7 @@ function Format-StepTime {
 # it): it is cleaned before it is cut, so no control character reaches the console.
 function Write-FlowSummaryRow {
     param($Row)
-    $colors = @{ OK = 'Green'; DONE = 'Green'; FAIL = 'Red'; SKIP = 'Yellow'; STOP = 'Yellow'; LEFT = 'DarkGray' }
+    $colors = @{ OK = 'Green'; DONE = 'Green'; FAIL = 'Red'; SKIP = 'Yellow'; STOP = 'Yellow'; LEFT = 'DarkGray'; DRY = 'Cyan' }
     $name = ConvertTo-ShownText "$($Row.Name)"
     if ($name.Length -gt 48) { $name = $name.Substring(0, 45) + '...' }
     $text = '  {0,-5} {1,-48} {2,-6} {3}' -f $Row.Id, $name, $Row.Result, (Format-StepTime $Row.Seconds)
@@ -52,6 +52,15 @@ function Get-FlowOpenText {
     return " ($($parts -join ', '))"
 }
 
+# The steps that were shown as a dry run (DRY, chapter 2), in words, or '' when there is none: such a step was shown
+# and asked, and nothing was changed by it. It is no step done and no step open, so it has its own count.
+function Get-FlowDryText {
+    param([object[]]$Rows)
+    $dry = @($Rows | Where-Object { $_.Result -eq 'DRY' }).Count
+    if ($dry -eq 0) { return '' }
+    return "; $dry shown as a dry run: nothing was changed"
+}
+
 # The table, the totals and where the log is. DONE: the server was already so. LEFT: not reached.
 # The totals say what "not done" holds (Get-FlowOpenText): a step left out has not failed.
 # The title may hold a name from outside (a VM's name in phase 5): it is shown cleaned.
@@ -67,6 +76,6 @@ function Write-FlowSummary {
     Write-Host ('  ' + ('-' * 72)) -ForegroundColor DarkCyan
     $done = (& $count 'OK') + (& $count 'DONE')
     $open = (& $count 'SKIP') + (& $count 'STOP') + (& $count 'LEFT')
-    Write-Host "  totals: $done done, $(& $count 'FAIL') failed, $open not done$(Get-FlowOpenText -Rows @($Rows))"
+    Write-Host "  totals: $done done, $(& $count 'FAIL') failed, $open not done$(Get-FlowOpenText -Rows @($Rows))$(Get-FlowDryText -Rows @($Rows))"
     if ($script:LogFile) { Write-Host "  log   : $script:LogFile" -ForegroundColor DarkGray }
 }
