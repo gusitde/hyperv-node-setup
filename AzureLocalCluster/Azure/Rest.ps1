@@ -19,3 +19,13 @@ function Get-ChapterTwoAzureAnswer {
     if ([int]$answer.StatusCode -ne 200) { throw "Azure answered $($answer.StatusCode) to a question about $((($Path -split '\?')[0] -split '/')[-1])" }
     return ("$($answer.Content)" | ConvertFrom-Json)
 }
+
+# True when Azure has the resource at that path, false when Azure answers that it is not there (404). Any other
+# answer throws: a read that failed is never taken for "not there".
+function Test-ChapterTwoAzureThere {
+    param([string]$Path)
+    $answer = Invoke-AzRestMethod -Method GET -Path $Path -ErrorAction Stop
+    if ([int]$answer.StatusCode -eq 200) { return $true }
+    if ([int]$answer.StatusCode -eq 404) { return $false }
+    throw "Azure answered $($answer.StatusCode) to a read of $((($Path -split '\?')[0] -split '/')[-1])"
+}

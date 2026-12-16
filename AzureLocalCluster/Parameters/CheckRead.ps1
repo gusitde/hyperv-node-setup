@@ -36,28 +36,39 @@ function Test-ChapterTwoPing {
     finally { $ping.Dispose() }
 }
 
+# The entries of the neighbour table of this server for an address. None when the table has no entry for it:
+# that is the usual answer for an address that nobody holds. Any other failure of the read throws.
+function Get-ChapterTwoNeighbours {
+    param([string]$Address)
+    try { return @(Get-NetNeighbor -IPAddress $Address -ErrorAction Stop) }
+    catch { if ("$($_.CategoryInfo.Category)" -ne 'ObjectNotFound') { throw } }
+    return @()
+}
+
 # How a machine answers at an address, or '' when none does: it answers a ping, or the neighbour table of this
 # server holds its hardware address after the ping. A machine of the same network that answers no ping (Windows
 # does not, as it is installed) still shows there.
 function Get-ChapterTwoAddressAnswer {
     param([string]$Address)
     if (Test-ChapterTwoPing -Address $Address) { return 'a ping' }
-    $known = @(Get-NetNeighbor -IPAddress $Address -ErrorAction SilentlyContinue | Where-Object { "$($_.State)" -in 'Reachable', 'Stale', 'Delay', 'Probe' })
+    $known = @(Get-ChapterTwoNeighbours -Address $Address | Where-Object { "$($_.State)" -in 'Reachable', 'Stale', 'Delay', 'Probe' })
     if (@($known | Where-Object { "$($_.LinkLayerAddress)" -replace '[-:0]', '' }).Count -gt 0) { return 'its hardware address in the neighbour table' }
     return ''
 }
 
 # What Azure says of a name for a vault or a storage account: 'free'; 'ours' when it is taken and the resource of
 # that name lies in the resource group of the new cluster; 'taken' when somebody else holds it (a deleted vault holds
-# its name too, until it is purged). $Kind: vault or storage. Azure is asked with the sign-in of this window.
+# its name too, until it is purged). $Kind: vault or storage. Azure is asked with the sign-in of this window. A
+# read that Azure does not answer throws, also the second one: a name is never said to be taken by somebody else
+# when the look into the own resource group failed.
 function Get-ChapterTwoAzureNameState {
     param([string]$Subscription, [string]$Group, [string]$Kind, [string]$Name)
     $api = @{ vault = @('Microsoft.KeyVault', '2023-07-01', 'vaults'); storage = @('Microsoft.Storage', '2023-05-01', 'storageAccounts') }[$Kind]
     $path = "/subscriptions/$Subscription/providers/$($api[0])/checkNameAvailability?api-version=$($api[1])"
     $said = Get-ChapterTwoAzureAnswer -Path $path -Ask @{ name = $Name; type = "$($api[0])/$($api[2])" }
     if ($said.nameAvailable) { return 'free' }
-    $ours = @(Get-AzResource -ResourceGroupName $Group -Name $Name -ResourceType "$($api[0])/$($api[2])" -ErrorAction SilentlyContinue)
-    if ($ours.Count -gt 0) { return 'ours' }
+    $own = "/subscriptions/$Subscription/resourceGroups/$Group/providers/$($api[0])/$($api[2])/$($Name)?api-version=$($api[1])"
+    if (Test-ChapterTwoAzureThere -Path $own) { return 'ours' }
     return 'taken'
 }
 

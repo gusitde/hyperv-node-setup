@@ -44,23 +44,36 @@ Describe 'Entry 22, step 22.3: what its reads take as free, as taken, and as not
         (Get-ChapterTwoAddressAnswer -Address '10.10.50.61') | Should -Be ''
         Mock Test-ChapterTwoPing { $true }
         (Get-ChapterTwoAddressAnswer -Address '10.10.50.61') | Should -Be 'a ping'
+        # The neighbour table has no entry for the address: that is the usual answer, not a failure. Any other error is one.
+        Mock Test-ChapterTwoPing { $false }
+        Mock Get-NetNeighbor { Write-Error -Message 'No matching MSFT_NetNeighbor objects found' -Category ObjectNotFound }
+        (Get-ChapterTwoAddressAnswer -Address '10.10.50.61') | Should -Be ''
+        Mock Get-NetNeighbor { Write-Error -Message 'Access denied' -Category PermissionDenied }
+        { Get-ChapterTwoAddressAnswer -Address '10.10.50.61' } | Should -Throw '*Access denied*'
+        # Azure: one question whether the name is free; when it is not, one read of the own resource group.
         $global:HVAsked = @()
+        $global:HVOwn = 404
         Mock Invoke-AzRestMethod {
             $global:HVAsked += "$Method $Path $Payload"
-            [pscustomobject]@{ StatusCode = 200; Content = '{"nameAvailable":false,"reason":"AlreadyExists"}' }
+            if ("$Method" -eq 'POST') { return [pscustomobject]@{ StatusCode = 200; Content = '{"nameAvailable":false,"reason":"AlreadyExists"}' } }
+            return [pscustomobject]@{ StatusCode = $global:HVOwn; Content = '{}' }
         }
-        Mock Get-AzResource { @() }
         $with = @{ Subscription = '11111111-1111-1111-1111-111111111111'; Group = 'rg-azl-new' }
         (Get-ChapterTwoAzureNameState @with -Kind 'vault' -Name 'azl-new-kv') | Should -Be 'taken'
         $asked = '\APOST /subscriptions/11111111-1111-1111-1111-111111111111/providers/Microsoft\.KeyVault/checkNameAvailability\?api-version='
         $global:HVAsked[0] | Should -Match $asked
         $global:HVAsked[0] | Should -Match '"type":"Microsoft\.KeyVault/vaults"'
-        Mock Get-AzResource { @([pscustomobject]@{ Name = 'azlnewwitness' }) }
+        $global:HVAsked[1] | Should -Match '\AGET /subscriptions/[-1]+/resourceGroups/rg-azl-new/providers/Microsoft\.KeyVault/vaults/azl-new-kv\?api-version='
+        $global:HVOwn = 200
         (Get-ChapterTwoAzureNameState @with -Kind 'storage' -Name 'azlnewwitness') | Should -Be 'ours'
+        # The look into the own resource group fails: the name is not said to be taken by somebody else.
+        $global:HVOwn = 403
+        { Get-ChapterTwoAzureNameState @with -Kind 'storage' -Name 'azlnewwitness' } | Should -Throw '*Azure answered 403*'
         Mock Invoke-AzRestMethod { [pscustomobject]@{ StatusCode = 200; Content = '{"nameAvailable":true}' } }
         (Get-ChapterTwoAzureNameState @with -Kind 'storage' -Name 'azlnewwitness') | Should -Be 'free'
         Mock Invoke-AzRestMethod { [pscustomobject]@{ StatusCode = 503; Content = '' } }
         { Get-ChapterTwoAzureNameState @with -Kind 'vault' -Name 'azl-new-kv' } | Should -Throw '*Azure answered 503*'
+        Remove-Variable -Name HVOwn -Scope Global -ErrorAction SilentlyContinue
         Remove-Variable -Name HVAsked -Scope Global -ErrorAction SilentlyContinue
     }
 }

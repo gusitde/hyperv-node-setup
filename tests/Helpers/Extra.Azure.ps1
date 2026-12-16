@@ -23,6 +23,5 @@ function global:Get-ADDomain { [CmdletBinding()] param() }
 function global:Get-ADComputer { [CmdletBinding()] param($Identity, [string]$Filter) }
 function global:Get-ADOrganizationalUnit { [CmdletBinding()] param([string]$Filter, [string]$SearchBase, [string]$SearchScope) }
 function global:Get-ADObject { [CmdletBinding()] param($Identity, [string]$Filter) }
-function global:Get-AzResource { [CmdletBinding()] param([string]$ResourceGroupName, [string]$Name, [string]$ResourceType) }
 function global:Resolve-DnsName { [CmdletBinding()] param([string]$Name, [string]$Type, [switch]$DnsOnly) }
 function global:Get-NetNeighbor { [CmdletBinding()] param([string]$IPAddress) }
