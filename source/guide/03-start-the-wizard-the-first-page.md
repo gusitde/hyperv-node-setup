@@ -20,6 +20,7 @@ There is no dry-run switch. A phase that changes something shows a dry run first
 
   What would you like to do?
 
+  Chapter 1 - The loaner: prepare it, scan the workloads, move the first workloads
      0) Storage - make a RAID drive for the VMs (before phase 1, only where it is needed)
      1) Phase 1 - Set up this node         not run yet
      2) Phase 2 - Link with the cluster    not run yet
@@ -31,6 +32,20 @@ There is no dry-run switch. A phase that changes something shows a dry run first
      8) Prepare the test VM for a move (the ISO leaves it)
      9) Settings: show them, or have the questions asked again
     10) Exit
+
+  Chapter 2 - The new cluster: free one node, build the cluster on it, bring the others over
+    20) Requirements and rights: is everything there before the work starts? (it only reads)
+    21) Give the person who does the work the rights for it (for an administrator of the domain and of the subscription)
+    22) The parameters of the new cluster: names, addresses, the unit, where it lives in Azure
+    23) Plan and fit: do the workloads fit at every stage? (it only reads)
+    24) Pause one node of the old cluster and move its workloads to the other nodes
+    25) Take the paused node out of the old cluster
+    26) Prepare a server for the new cluster (its readiness; its data drives are cleared after the typed word)
+    27) Install a server through its iDRAC and register it with Azure Arc
+    28) Form the new cluster from one server
+    29) Add a server to the new cluster
+    30) Take down the old cluster and remove everything it left
+
      R) Day 0: validate this server and this account before anything else (it only reads)
     12) Fix issues: helpers for what the report found on the VMs (each is explained and asked)
      L) Logs: collect them in one zip for support (it only reads, and writes one zip file)
@@ -39,6 +54,8 @@ There is no dry-run switch. A phase that changes something shows a dry run first
 
     choice # [1]: 
 ```
+
+The page has two chapters. Chapter 1 is the work on the loaner, under the numbers it always had. Chapter 2 is the new cluster, under the numbers 20 to 30: in this version each of its entries is a dry run that shows its steps and asks its questions, and changes nothing. Enter never starts an entry of chapter 2: its number is always typed.
 
 Type the number, or the letter of an entry that has one, and press Enter. Enter alone takes the number in [brackets]: that is the first of the phases 1 to 4 that is not done yet. Enter never offers phase 5 (it moves VMs) or phase 6: you type their number.
 
@@ -52,6 +69,17 @@ Type the number, or the letter of an entry that has one, and press Enter. Enter 
 | 8 Prepare the test VM | Takes the ISO out of the test VM and sets its boot order. See the chapter on the test VM. |
 | 9 Settings | Shows every setting, where its value comes from, and offers to have the questions asked again. A list longer than the column, such as `EventLogsSkip`, shows at most its first three names and its count, for example `Security, ... (4 in all)`; a line under the table says where the whole list is (the detail log of the run). |
 | 10 Exit | Ends the wizard. |
+| 20 Requirements and rights | Chapter 2. Is the Azure subscription ready, and may the person who does the work do all of it, in Azure and in Active Directory? It only reads. In this version: a dry run. |
+| 21 Give the person who does the work the rights for it | Chapter 2. For an administrator: names the two accounts of that person, explains every right, gives exactly those, and records them. In this version: a dry run. |
+| 22 The parameters of the new cluster | Chapter 2. Asks once what the new cluster is made of (names, addresses, the unit in Active Directory, where it lives in Azure) and keeps it in one file. In this version: a dry run. |
+| 23 Plan and fit | Chapter 2. Do the workloads fit at every stage, and can the first server start a cluster alone? It only reads. In this version: a dry run. |
+| 24 Pause one node of the old cluster | Chapter 2. Pauses one node and lets the cluster move its workloads to the other nodes while they run. In this version: a dry run. |
+| 25 Take the paused node out of the old cluster | Chapter 2. The emptied node leaves the old cluster for good. In this version: a dry run. |
+| 26 Prepare a server for the new cluster | Chapter 2. Reads the server from the loaner, clears its data drives after the typed word, and lets Microsoft's own checker judge it. In this version: a dry run. |
+| 27 Install a server through its iDRAC | Chapter 2. Erases the server, installs the Azure Local system through its iDRAC, and registers it with Azure Arc. In this version: a dry run. |
+| 28 Form the new cluster from one server | Chapter 2. Lets Azure validate the plan and form the cluster from the first server. In this version: a dry run. |
+| 29 Add a server to the new cluster | Chapter 2. A server that entry 27 installed joins the new cluster. In this version: a dry run. |
+| 30 Take down the old cluster | Chapter 2. Ends the old cluster when nothing runs on it any more, and removes everything it left in Active Directory and in Azure. In this version: a dry run. |
 | 12 Fix issues | Helpers for what the report found on the VMs of the cluster: processor compatibility, an attached ISO, checkpoints. Each is explained, says its risk, and is asked. It is chosen by typing 12. See the chapter on entry 12. |
 | R Day 0: validate | Validates this server and the account you are signed in with, before anything is set up. It only reads. It is chosen by its letter. |
 | L Logs | Collects the logs of the wizard and its files in one zip next to the script, for support. It only reads, and writes the zip. It is chosen by its letter. |

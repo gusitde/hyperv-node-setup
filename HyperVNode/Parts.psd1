@@ -164,6 +164,7 @@
         'Setup/PlanSwitch.ps1',
         'Setup/Read.ps1',
         'Setup/State.ps1',
+        'Start/ChapterTwo.ps1',
         'Start/Entry.ps1',
         'Start/FirstPage.ps1',
         'Start/Folder.ps1',
