@@ -1,0 +1,61 @@
+# The lines of the requirements that entry 20 reads. A requirement is one line with one of three results: OK (it was
+# read and it is there), MISSING (it was read and it is not there), NOT CHECKED (it could not be read). NOT CHECKED is
+# never taken for an OK. A line that is not OK says what gives it, and who can.
+
+# One line. $Found: what was read, in a few words. $Do: what gives it, when the result is not OK.
+function New-ChapterTwoLine {
+    param([string]$Id, [string]$Text, [string]$Result, [string]$Found, [string]$Do = '')
+    return [pscustomobject]@{ Id = $Id; Requirement = $Text; Result = $Result; Found = $Found; Do = $Do }
+}
+
+# A line that could not be read, from what stopped the read: the first line of its message.
+function New-ChapterTwoLineUnread {
+    param([string]$Id, [string]$Text, $Problem)
+    $why = (("$($Problem.Exception.Message)" -split "`r?`n")[0]).Trim()
+    return (New-ChapterTwoLine -Id $Id -Text $Text -Result 'NOT CHECKED' -Found "it could not be read: $why" -Do 'Read it again; if it stays so, send the log.')
+}
+
+# A text as lines of at most $Width characters, broken at its spaces: no line of the console breaks in a word.
+function Split-ChapterTwoText {
+    param([string]$Text, [int]$Width = 92)
+    $lines = @()
+    $line = ''
+    foreach ($word in @("$Text" -split ' ' | Where-Object { $_ -ne '' })) {
+        if ($line -and ($line.Length + 1 + $word.Length) -gt $Width) { $lines += $line; $line = '' }
+        if ($line) { $line += ' ' }
+        $line += $word
+    }
+    if ($line) { $lines += $line }
+    return $lines
+}
+
+# Shows the lines: a short table (the line, its result), then every line with what was read, and for a line that is
+# not OK what gives it. Long texts are broken at their spaces. What was read is shown as it is: a name of the
+# customer may stand at its start, so no letter of it is changed.
+function Write-ChapterTwoLines {
+    param([object[]]$Lines)
+    Write-Table @($Lines | Select-Object Id, Requirement, Result)
+    foreach ($line in @($Lines)) {
+        $level = 'OK'
+        if ($line.Result -eq 'MISSING') { $level = 'FAIL' }
+        if ($line.Result -eq 'NOT CHECKED') { $level = 'WARN' }
+        $found = "$($line.Found)".TrimEnd('.') + '.'
+        $text = "$($line.Id) $found"
+        if ($line.Result -ne 'OK') { $text = "$($line.Id) $($line.Result): $found $($line.Do)".TrimEnd() }
+        $parts = @(Split-ChapterTwoText -Text $text)
+        Write-Line $level $parts[0]
+        foreach ($more in @($parts | Select-Object -Skip 1)) { Write-Line '' $more }
+    }
+}
+
+# The count of the lines as one sentence: how many are OK, and which are not, by their ids.
+function Get-ChapterTwoLinesText {
+    param([object[]]$Lines)
+    $ok = @($Lines | Where-Object { $_.Result -eq 'OK' }).Count
+    $text = "$ok of $($Lines.Count) lines are OK"
+    foreach ($kind in 'MISSING', 'NOT CHECKED') {
+        $ids = @($Lines | Where-Object { $_.Result -eq $kind } | ForEach-Object { $_.Id })
+        if ($ids.Count -gt 0) { $text += "; ${kind}: $($ids -join ', ')" }
+    }
+    return $text
+}

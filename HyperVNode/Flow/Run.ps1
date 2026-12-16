@@ -26,17 +26,20 @@ function Confirm-FlowStep {
     return (Read-YesNo -Question $Step.Ask)
 }
 
-# Reads the result of a step back. Returns @{ Text; Stops }: Stops when the check found what stops the
-# work (a check step of phase 5: its line then reads STOP); throws when the result is not there.
+# Reads the result of a step back. Returns @{ Text; Stops; Gaps }: Stops when the check found what stops
+# the work (a check step of phase 5: its line then reads STOP); Gaps when the step read everything and a
+# line of it is missing or was not checked (its line reads WARN, never OK); throws when the result is
+# not there.
 function Get-StepCheck {
     param($Step, $Ctx)
-    if (-not $Step.Check) { return @{ Text = ''; Stops = $false } }
+    if (-not $Step.Check) { return @{ Text = ''; Stops = $false; Gaps = $false } }
     $check = & $Step.Check $Ctx $Step
     if (-not $check.Ok) { throw "the step ran, but its result is not there: $($check.Text)" }
     $word = 'OK'
+    if ($check.Gaps) { $word = 'WARN' }
     if ($check.Stops) { $word = 'STOP' }
     Write-Line $word "checked: $($check.Text)"
-    return @{ Text = "$($check.Text)"; Stops = [bool]$check.Stops }
+    return @{ Text = "$($check.Text)"; Stops = [bool]$check.Stops; Gaps = [bool]$check.Gaps }
 }
 
 # A step that is not done: left out by its own Ready (with the reason), or declined. Says so and
@@ -105,6 +108,7 @@ function Invoke-FlowStepWork {
         $checked = Get-StepCheck -Step $Step -Ctx $Ctx
         $Row.Detail = $checked.Text
         $Row.Result = 'OK'
+        if ($checked.Gaps) { $Row.Result = 'GAPS' }
         if ($checked.Stops) { $Row.Result = 'STOP'; $Row.Found = $true }
         return $true
     }

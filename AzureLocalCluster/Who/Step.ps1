@@ -47,7 +47,6 @@ function ConvertTo-WhoSections {
 # written then, and the step can be tried again in place.
 function Invoke-WhoStep {
     param($Ctx, $Step)
-    $null = $Ctx
     Assert-ChapterTwoParametersWritable
     $a = @{}
     $a.SignedIn = Read-WhoAzureAccount
@@ -58,6 +57,7 @@ function Invoke-WhoStep {
     $a.UnitPlace = Read-WhoUnitPlace
     Save-ChapterTwoParameters -Sections (ConvertTo-WhoSections -Answers $a)
     $Step.Data.Answers = $a
+    $Ctx.Who = $a
     Write-Table (Get-WhoAnswerRows -Answers $a)
 }
 

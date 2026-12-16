@@ -4,10 +4,11 @@
 .SYNOPSIS
     Chapter 2 of the kit: free one node of the old cluster, build the new Azure Local cluster on it, and
     bring the other nodes over. In this version the entries are a DRY RUN: a step is shown and asked exactly
-    as it will be, and changes nothing. Two steps are real, the first two of entry 20: 20.1, the tools of
-    this server, installs the missing PowerShell modules of Microsoft and Windows features after your yes;
-    20.2, who and where, signs in to Azure for this window, lets you choose the subscription, the resource
-    group and the place in Active Directory from lists, and writes the parameters file.
+    as it will be, and changes nothing. Three steps are real, the first three of entry 20: 20.1, the tools
+    of this server, installs the missing PowerShell modules of Microsoft and Windows features after your
+    yes; 20.2, who and where, signs in to Azure for this window, lets you choose the subscription, the
+    resource group and the place in Active Directory from lists, and writes the parameters file; 20.3, the
+    Azure subscription, reads whether that subscription is ready for a new Azure Local system.
 
 .DESCRIPTION
     Run it on the loaner, the server on which Setup-HyperVNode.ps1 runs, in Windows PowerShell 5.1 as
@@ -42,12 +43,13 @@
     The run is logged next to the script, like a run of Setup-HyperVNode.ps1.
 
 .PARAMETER Entry
-    Shows one entry (20 to 30) and ends, without the page. Every step is a dry run, except the first two
-    steps of entry 20: 20.1 installs the missing tools on this server after your yes, and 20.2 signs in
-    to Azure, asks where the new cluster will live and who the two people of the work are (the
-    administrator who gives the rights and the person who does the work, never one account), and writes
-    the parameters file. In a session that cannot ask, the questions are named and not asked, and a step
-    that would install, sign in or change something is left out.
+    Shows one entry (20 to 30) and ends, without the page. Every step is a dry run, except the first three
+    steps of entry 20: 20.1 installs the missing tools on this server after your yes; 20.2 signs in to
+    Azure, asks where the new cluster will live and who the two people of the work are (the administrator
+    who gives the rights and the person who does the work, never one account), and writes the parameters
+    file; 20.3 reads the Azure subscription that 20.2 chose, and changes nothing. In a session that cannot
+    ask, the questions are named and not asked, and a step that would install, sign in or change something
+    is left out; step 20.3 is then left out too, because it reads with the sign-in of step 20.2.
 
 .EXAMPLE
     .\Setup-AzureLocalCluster.ps1

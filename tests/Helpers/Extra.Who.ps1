@@ -46,10 +46,10 @@ function global:Install-HVWhoMocks {
         return [pscustomobject]@{ Account = [pscustomobject]@{ Id = $global:HVWho.Account }; Subscription = [pscustomobject]@{ Id = $global:HVWho.Chosen } }
     }
     Mock Set-AzContext { $global:HVWho.Calls.Add("Set-AzContext $Subscription $Scope"); $global:HVWho.Chosen = $Subscription }
-    Mock Get-AzSubscription { @($global:HVWho.Subscriptions) }
+    Mock Get-AzSubscription { @($global:HVWho.Subscriptions | Where-Object { -not $SubscriptionId -or $_.Id -eq $SubscriptionId }) }
     Mock Get-AzResourceGroup {
         if ($Name) { return @($global:HVWho.Groups | Where-Object { $_.ResourceGroupName -eq $Name }) }
-        return @($global:HVWho.Groups | Where-Object { $_.Location -eq $Location })
+        return @($global:HVWho.Groups | Where-Object { -not $Location -or $_.Location -eq $Location })
     }
     Install-HVWhoDirectoryMocks
     Install-HVWhoTenantMocks

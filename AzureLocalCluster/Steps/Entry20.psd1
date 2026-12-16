@@ -82,22 +82,25 @@
             Id = '20.3'; Name = 'The Azure subscription'
             Marks = @()
             What = @(
-                'reads the subscription that step 20.2 chose, with its sign-in: it is enabled; the 13',
-                'resource providers the work needs (registered or not); that East US takes Azure Local in it;',
-                'that the resource group is there or its name is free; and the locks and the policies that',
-                'would refuse new resources in it.'
+                'reads the subscription that step 20.2 chose, with its sign-in. Six lines, each OK, MISSING',
+                'or NOT CHECKED: the subscription is enabled; the 13 resource providers that Microsoft names',
+                'are registered; East US takes Azure Local (read from the list of Azure itself); the resource',
+                'group is there, or its name is free; no policy refuses the kinds of resource that a',
+                'deployment makes (Azure itself is asked: the wizard judges no policy); no lock refuses new',
+                'resources. A line that is not OK says what gives it, and who can. The entry reads on after',
+                'such a line: this step then reads GAPS in the table, never OK.'
             )
             Why = @(
                 'a subscription that is not ready stops the work at its first step in Azure, after a server',
                 'has already been erased.'
             )
             Risk = @()
-            Command = 'Get-AzSubscription; Get-AzResourceProvider; Get-AzLocation; Get-AzResourceLock; Get-AzPolicyAssignment (reads only)'
+            Command = 'Get-AzSubscription; Get-AzResourceProvider; Get-AzResourceGroup; Get-AzResourceLock'
             Shows = @()
             Ask = ''
             Word = ''
             Hint = ''
-            Reads = 'the subscription Production is enabled; 13 of 13 providers are registered; East US takes Azure Local; no lock and no refusing policy'
+            Reads = '6 of 6 lines are OK'
         },
         @{
             Id = '20.4'; Name = 'The rights of the Azure account'

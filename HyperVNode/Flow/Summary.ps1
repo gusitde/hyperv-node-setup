@@ -27,7 +27,7 @@ function Format-StepTime {
 # it): it is cleaned before it is cut, so no control character reaches the console.
 function Write-FlowSummaryRow {
     param($Row)
-    $colors = @{ OK = 'Green'; DONE = 'Green'; FAIL = 'Red'; SKIP = 'Yellow'; STOP = 'Yellow'; LEFT = 'DarkGray'; DRY = 'Cyan' }
+    $colors = @{ OK = 'Green'; DONE = 'Green'; FAIL = 'Red'; SKIP = 'Yellow'; STOP = 'Yellow'; LEFT = 'DarkGray'; DRY = 'Cyan'; GAPS = 'Yellow' }
     $name = ConvertTo-ShownText "$($Row.Name)"
     if ($name.Length -gt 48) { $name = $name.Substring(0, 45) + '...' }
     $text = '  {0,-5} {1,-48} {2,-6} {3}' -f $Row.Id, $name, $Row.Result, (Format-StepTime $Row.Seconds)
@@ -60,9 +60,18 @@ function Get-FlowDryText {
     param([object[]]$Rows)
     $dry = @($Rows | Where-Object { $_.Result -eq 'DRY' }).Count
     if ($dry -eq 0) { return '' }
-    $worked = @($Rows | Where-Object { @('OK', 'FAIL') -contains $_.Result }).Count
+    $worked = @($Rows | Where-Object { @('OK', 'FAIL', 'GAPS') -contains $_.Result }).Count
     if ($worked -gt 0) { return "; $dry shown as a dry run: those changed nothing" }
     return "; $dry shown as a dry run: nothing was changed"
+}
+
+# The steps that read everything and found a line missing or not checked (GAPS), in words, or '' when there is none.
+# Such a step is no step done: what it read is not all there. It has not failed either: it did its reading.
+function Get-FlowGapsText {
+    param([object[]]$Rows)
+    $gaps = @($Rows | Where-Object { $_.Result -eq 'GAPS' }).Count
+    if ($gaps -eq 0) { return '' }
+    return "; $gaps with gaps (a line is missing or was not checked)"
 }
 
 # The table, the totals and where the log is. DONE: the server was already so. LEFT: not reached.
@@ -80,6 +89,7 @@ function Write-FlowSummary {
     Write-Host ('  ' + ('-' * 72)) -ForegroundColor DarkCyan
     $done = (& $count 'OK') + (& $count 'DONE')
     $open = (& $count 'SKIP') + (& $count 'STOP') + (& $count 'LEFT')
-    Write-Host "  totals: $done done, $(& $count 'FAIL') failed, $open not done$(Get-FlowOpenText -Rows @($Rows))$(Get-FlowDryText -Rows @($Rows))"
+    $more = "$(Get-FlowOpenText -Rows @($Rows))$(Get-FlowGapsText -Rows @($Rows))$(Get-FlowDryText -Rows @($Rows))"
+    Write-Host "  totals: $done done, $(& $count 'FAIL') failed, $open not done$more"
     if ($script:LogFile) { Write-Host "  log   : $script:LogFile" -ForegroundColor DarkGray }
 }

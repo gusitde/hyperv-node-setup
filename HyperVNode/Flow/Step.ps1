@@ -38,12 +38,14 @@ function New-FlowStep {
 }
 
 # What a check answers: Ok, and one sentence about what it read ($Good when the result is there,
-# $Bad when it is not).
+# $Bad when it is not). $Gaps: the step did its reading, and a line of what it read is missing or was
+# not checked. Its row then reads GAPS, never OK, and the run goes on: a step that reads requirements
+# reads all of them.
 function New-StepCheck {
-    param([bool]$Ok, [string]$Good, [string]$Bad, [switch]$Stops)
+    param([bool]$Ok, [string]$Good, [string]$Bad, [switch]$Stops, [switch]$Gaps)
     $text = $Bad
     if ($Ok) { $text = $Good }
-    return @{ Ok = $Ok; Text = $text; Stops = [bool]$Stops }
+    return @{ Ok = $Ok; Text = $text; Stops = [bool]$Stops; Gaps = [bool]$Gaps }
 }
 
 # A bar of the steps done so far.
