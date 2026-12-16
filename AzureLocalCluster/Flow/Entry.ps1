@@ -68,7 +68,8 @@ function Write-ChapterTwoDryList {
 
 # Runs the steps of an entry in order: a real step through the step engine of the wizard, any other as a dry run.
 # It ends at the last step, at a question answered with no, or at a step that failed. Returns @{ Exit; Rows }: Exit 0
-# when every step was shown or done, 2 when an answer stopped the entry, 3 when a step failed.
+# when every step was shown or done, 1 when a step read everything and found a line missing or not checked (the
+# entry goes on after such a step), 2 when an answer stopped the entry, 3 when a step failed.
 function Invoke-ChapterTwoSteps {
     param([object[]]$Steps, $Ctx = @{ Exit = $null; Restart = $false })
     $rows = @()
@@ -77,6 +78,7 @@ function Invoke-ChapterTwoSteps {
         if ($Steps[$i].Action) { $row = Invoke-FlowStep -Step $Steps[$i] -Number ($i + 1) -Total $Steps.Count -Ctx $Ctx }
         else { $row = Invoke-DryStep -Step $Steps[$i] -Number ($i + 1) -Total $Steps.Count }
         $rows += $row
+        if ($row.Result -eq 'GAPS') { $exit = 1 }
         if ($row.Result -eq 'FAIL') { $exit = 3; break }
         if ($row.Result -eq 'STOP') { $exit = 2; break }
     }

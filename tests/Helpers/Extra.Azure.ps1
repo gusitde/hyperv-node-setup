@@ -8,8 +8,11 @@ function global:Update-AzConfig { [CmdletBinding()] param($LoginExperienceV2, $D
 function global:Connect-AzAccount { [CmdletBinding()] param([switch]$UseDeviceAuthentication, [switch]$SkipContextPopulation, [string]$Scope, [string]$Tenant) }
 function global:Get-AzContext { [CmdletBinding()] param() }
 function global:Set-AzContext { [CmdletBinding()] param([string]$Subscription, [string]$Tenant, [string]$Scope) }
-function global:Get-AzSubscription { [CmdletBinding()] param() }
+function global:Get-AzSubscription { [CmdletBinding()] param([string]$SubscriptionId, [string]$TenantId) }
 function global:Get-AzResourceGroup { [CmdletBinding()] param([string]$Name, [string]$Location) }
+function global:Get-AzResourceProvider { [CmdletBinding()] param([switch]$ListAvailable, [string]$ProviderNamespace) }
+function global:Get-AzResourceLock { [CmdletBinding()] param([switch]$AtScope, [string]$ResourceGroupName) }
+function global:Invoke-AzRestMethod { [CmdletBinding()] param([string]$Method, [string]$Path, [string]$Payload) }
 function global:Get-AzADUser { [CmdletBinding()] param([string]$Filter, [string[]]$Select, [switch]$AppendSelected, [switch]$SignedIn) }
 function global:Get-ADUser { [CmdletBinding()] param([string]$Filter, $Identity) }
 function global:Get-ADDomain { [CmdletBinding()] param() }

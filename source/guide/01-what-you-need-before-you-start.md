@@ -34,6 +34,7 @@ The results table uses these words:
 | SKIP | You answered no (or nobody could answer), or the step was left out with a reason (the line says it). The phase goes on without this step. |
 | STOP | You answered no (or nobody could answer), and the phase ends there. |
 | LEFT | The phase ended before it reached this step. |
+| GAPS | Chapter 2: the step read everything, and a line of what it read is missing or was not checked. The lines under the step say which, and what gives it. The entry goes on after such a step. |
 
 ## What you need before you start
 
