@@ -33,19 +33,27 @@ function Get-RightsStepAccount {
     return @{ Name = $name; Id = $id }
 }
 
+# The lines of the step for one account. When the account is not found in the tenant, or the resource group cannot be
+# read, nothing can be said of any role: every line is then NOT CHECKED, and the entry reads on.
+function Get-RightsStepLines {
+    param($File, $Account)
+    if (-not $Account.Id) { return (Get-RightsUnreadLines -Why "the account $($Account.Name) was not found in the tenant") }
+    $group = Get-SubscriptionLineGroup -Azure $File.azure
+    if ("$($group.Line.Result)" -eq 'NOT CHECKED') { return (Get-RightsUnreadLines -Why "the resource group could not be read ($($group.Line.Found))") }
+    $place = "the resource group $($File.azure.resourceGroup)"
+    if (-not $group.There) { $place = "the subscription $($File.azure.subscriptionName) (the resource group is not made yet)" }
+    Write-Line 'INFO' "Where: $place."
+    return (Get-RightsAzureLines -Azure $File.azure -ObjectId $Account.Id -There ([bool]$group.There))
+}
+
 # The work of the step: whose rights, where, then the lines.
 function Invoke-RightsStep {
     param($Ctx, $Step)
     $null = $Ctx
     $file = Read-ChapterTwoParameters
     $account = Get-RightsStepAccount -Who $file.who
-    if (-not $account.Id) { throw "the account $($account.Name) could not be found in the tenant: its rights cannot be read" }
-    $there = [bool](Get-SubscriptionLineGroup -Azure $file.azure).There
-    $place = "the resource group $($file.azure.resourceGroup)"
-    if (-not $there) { $place = "the subscription $($file.azure.subscriptionName) (the resource group is not made yet)" }
     Write-Line 'INFO' "The rights of $($account.Name) are read."
-    Write-Line 'INFO' "Where: $place."
-    $Step.Data.Lines = @(Get-RightsAzureLines -Azure $file.azure -ObjectId $account.Id -There $there)
+    $Step.Data.Lines = @(Get-RightsStepLines -File $file -Account $account)
     Write-ChapterTwoLines -Lines $Step.Data.Lines
 }
 

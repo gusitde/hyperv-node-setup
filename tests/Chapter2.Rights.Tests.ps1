@@ -1,4 +1,4 @@
-# Step 20.4 of chapter 2 for real (S-RIGHT-1 to S-RIGHT-8): the rights of the Azure account. With the sign-in and the
+# Step 20.4 of chapter 2 for real (S-RIGHT-1 to S-RIGHT-9): the rights of the Azure account. With the sign-in and the
 # answers of step 20.2 it reads whether the account in Azure of the person who does the work holds the eight roles that
 # Microsoft names for a deployment: one line per role, OK, MISSING or NOT CHECKED. A role is held when it is given, or
 # when the roles that are given cover every right of it. It changes nothing. The stand-in holds what Azure answers:
@@ -130,6 +130,24 @@ Describe 'Step 20.4: the rights of the Azure account' {
         $run.Rows[1].Result | Should -Be 'SKIP'
         $run.Rows[1].Detail | Should -Be 'step 20.2 did not run this time: it signs in to Azure and says whose rights are read'
         $global:HVWho.Asked.Count | Should -Be 0
+    }
+
+    # Given the account of the person who does the work is not found in the tenant, or the resource group cannot be
+    # read; When step 20.4 runs; Then every line is NOT CHECKED with that reason, and the entry is not stopped; So that
+    # "nothing could be read" is never shown as a missing role or as a failed step; As measured by the lines and the row.
+    It 'S-RIGHT-9: an account that is not found, or a group that cannot be read, gives NOT CHECKED lines and does not stop the entry' {
+        $global:HVWho.Runs = 'CORP\consultant'
+        $global:HVWho.SignsIn = 'consultant@partner.example'
+        $run = Invoke-HVRightsRun -Answers @('', '2', '1', '2', '1')
+        $run.Rows[1].Result | Should -Be 'GAPS'
+        $run.Rows[1].Detail | Should -Be '0 of 8 lines are OK; NOT CHECKED: Z-1, Z-2, Z-3, Z-4, Z-5, Z-6, Z-7, Z-8'
+        (Get-RightsText) | Should -Match 'WARN Z-1 NOT CHECKED: the account consultant@partner\.example was not found in the tenant\.'
+        @($global:HVWho.Asked | Where-Object { $_ -like 'read *roleAssignments*' }).Count | Should -Be 0
+        $file = @{ azure = @{ subscriptionId = '11111111-1111-1111-1111-111111111111'; resourceGroup = 'rg-azl-old'; region = 'eastus' } }
+        Mock Get-AzResourceGroup { throw 'The token has expired' }
+        $lines = @(Get-RightsStepLines -File $file -Account @{ Name = 'helper@partner.example'; Id = 'bbbbbbbb-0000-0000-0000-000000000002' })
+        @($lines | Where-Object { $_.Result -eq 'NOT CHECKED' }).Count | Should -Be 8
+        $lines[0].Found | Should -Be 'the resource group could not be read (it could not be read: The token has expired)'
     }
 
     # Given two patterns of rights; When one is held against the other; Then a wide one covers a narrow one and never

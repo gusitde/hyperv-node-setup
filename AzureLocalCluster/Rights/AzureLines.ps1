@@ -30,6 +30,13 @@ function Get-RightsLine {
     return (New-ChapterTwoLine @line -Result 'MISSING' -Found $found -Do $do)
 }
 
+# Every line as NOT CHECKED, for one reason: nothing could be read, so no role is called held and none missing.
+function Get-RightsUnreadLines {
+    param([string]$Why)
+    $do = 'Read it again; if it stays so, send the log.'
+    return @($script:ChapterTwoRoles | ForEach-Object { New-ChapterTwoLine -Id $_.Id -Text $_.Name -Result 'NOT CHECKED' -Found $Why -Do $do })
+}
+
 # Every line of step 20.4. $ObjectId: the id in the tenant of the account whose rights are read. $There: the resource
 # group is there. With no group yet the roles are read at the subscription: what holds there will hold for the group.
 function Get-RightsAzureLines {
