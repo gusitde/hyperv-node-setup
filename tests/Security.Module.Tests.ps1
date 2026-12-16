@@ -192,3 +192,22 @@ Describe 'Parts.psd1 of the project' {
         @($script:Listed) | Should -Be @($script:Listed | Sort-Object { $_ } -CaseSensitive)
     }
 }
+
+Describe 'Parts.psd1 of chapter 2 (the folder AzureLocalCluster) of the project' {
+    BeforeAll {
+        $script:Module = Join-Path $global:HVSecProject 'AzureLocalCluster'
+        $script:Listed = @((Import-PowerShellDataFile -LiteralPath (Join-Path $script:Module 'Parts.psd1')).Parts)
+        $found = Get-ChildItem -LiteralPath $script:Module -Recurse -File -Force | Where-Object { $_.Extension -eq '.ps1' }
+        $script:OnDisk = @($found | ForEach-Object { $_.FullName.Substring($script:Module.Length + 1).Replace('\', '/') })
+    }
+
+    It 'names exactly the part files that are on disk, each once' {
+        @($script:Listed | Sort-Object) | Should -Be @($script:OnDisk | Sort-Object)
+        @($script:Listed | Select-Object -Unique).Count | Should -Be $script:Listed.Count
+        $script:Listed.Count | Should -BeGreaterThan 4
+    }
+    It 'names only relative paths of .ps1 files inside the folder, in sorted order, as tools/build_release.py writes it' {
+        @($script:Listed | Where-Object { $_ -match '\.\.|^[/\\]|:|\\' -or $_ -notmatch '\.ps1$' }).Count | Should -Be 0
+        @($script:Listed) | Should -Be @($script:Listed | Sort-Object { $_ } -CaseSensitive)
+    }
+}

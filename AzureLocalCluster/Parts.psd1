@@ -1,5 +1,6 @@
-# The part files of the module AzureLocalCluster: AzureLocalCluster.psm1 loads these and no other.
-# The shared parts come from the module HyperVNode, by its own list.
+# The part files of the module AzureLocalCluster (chapter 2): AzureLocalCluster.psm1 and the first page
+# of the wizard load these and no other. The shared parts come from the module HyperVNode, by its own list.
+# Written by tools/build_release.py --parts; do not edit it by hand.
 @{
     Parts = @(
         'Flow/DryStep.ps1',

@@ -33,8 +33,9 @@ AfterAll {
 }
 
 Describe 'The code rule holds for the project' {
-    It 'PowerShell: the module, the launcher, the tools and the tests have no break of the rule' {
-        $run = Invoke-Checker -Kind 'ps' -Paths @('./HyperVNode', './Setup-HyperVNode.ps1', './tools', './tests')
+    It 'PowerShell: the two modules, the two launchers, the update script, the tools and the tests have no break of the rule' {
+        $paths = @('./HyperVNode', './AzureLocalCluster', './Setup-HyperVNode.ps1', './Setup-AzureLocalCluster.ps1', './Update-HyperVNode.ps1')
+        $run = Invoke-Checker -Kind 'ps' -Paths ($paths + @('./tools', './tests'))
         $last = $run.Lines[-1]
         $breaks = @($run.Lines | Where-Object { $_ -match '^(FILE|FUNCTION|DEPTH|LINE|PARSE) ' })
         $files = [regex]::Match($last, '(\d+) files').Groups[1].Value

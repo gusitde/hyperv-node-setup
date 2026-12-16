@@ -1,17 +1,27 @@
-# Security: tools/build_release.py and the list of parts. On a COPY of the project in a temp folder: --list works with a
-# current list and stops with its message when a part was added without --parts (and no zip is made); --parts repairs it. python3 -B is
-# run from the test. ASCII only.
+# Security: tools/build_release.py and the lists of parts of the two modules (HyperVNode, and AzureLocalCluster for chapter 2).
+# On a COPY of the project in a temp folder: --list works with current lists and stops with its message when a part was added
+# without --parts (and no zip is made); --parts repairs it; the zip holds chapter 2. python3 -B is run from the test. ASCII only.
 
 BeforeAll {
     . (Join-Path $PSScriptRoot 'Helpers/Extra.Security.ps1')
     $script:Python = (Get-Command -Name python3 -ErrorAction SilentlyContinue)
-    $script:Files = @('Setup-HyperVNode.ps1', 'HyperV-Node.example.json', 'REPORT-TEMPLATE.html', 'GUIDE.html', 'WIZARD-MOCKUP.html',
-        'REPORT-SAMPLE.html', 'DRY-RUN.html', 'DEPLOYMENT-GUIDE.md', 'LICENSE')
+    # The names that the build script itself holds (its FILES at the top of the zip, its MODULES): a name is in one place.
+    function script:Get-SecBuildNames {
+        param([string]$Of)
+        $code = "import sys; sys.path.insert(0, sys.argv[1]); import build_release as b; print('\n'.join(b.$Of))"
+        return @(& $script:Python.Source -B -c $code (Join-Path $global:HVSecProject 'tools') | ForEach-Object { "$_".Trim() } | Where-Object { $_ })
+    }
+    $script:Files = @()
+    $script:Modules = @()
+    if ($script:Python) {
+        $script:Files = @(Get-SecBuildNames -Of 'FILES')
+        $script:Modules = @(Get-SecBuildNames -Of 'MODULES')
+    }
     function script:New-SecProjectCopy {
         $root = Join-Path ([System.IO.Path]::GetTempPath()) ('hvrel-' + [guid]::NewGuid().ToString('N'))
         $null = [System.IO.Directory]::CreateDirectory((Join-Path $root 'tools'))
         foreach ($f in $script:Files) { Copy-Item -LiteralPath (Join-Path $global:HVSecProject $f) -Destination $root }
-        Copy-SecFolder -From (Join-Path $global:HVSecProject 'HyperVNode') -To (Join-Path $root 'HyperVNode')
+        foreach ($m in $script:Modules) { Copy-SecFolder -From (Join-Path $global:HVSecProject $m) -To (Join-Path $root $m) }
         Copy-Item -LiteralPath (Join-Path $global:HVSecProject 'tools/build_release.py') -Destination (Join-Path $root 'tools')
         return $root
     }
@@ -31,6 +41,12 @@ Describe 'tools/build_release.py on a copy of the project' {
     AfterEach { Remove-Item -LiteralPath $script:Root -Recurse -Force -ErrorAction SilentlyContinue }
 
     It 'python3 is there' { $script:Python | Should -Not -BeNullOrEmpty }
+    It 'the build script names two launchers and two modules' {
+        $script:Files | Should -Contain 'Setup-HyperVNode.ps1'
+        $script:Files | Should -Contain 'Setup-AzureLocalCluster.ps1'
+        $script:Files | Should -Contain 'Update-HyperVNode.ps1'
+        $script:Modules | Should -Be @('HyperVNode', 'AzureLocalCluster')
+    }
     It '--list works with a current list: exit 0, the list, the parts file and the dry run page in it' {
         $r = Invoke-SecBuild -Root $script:Root -Arguments @('--list')
         $r.Code | Should -Be 0 -Because $r.Text
@@ -39,6 +55,39 @@ Describe 'tools/build_release.py on a copy of the project' {
         $r.Lines | Should -Contain 'LICENSE'
         $r.Lines | Should -Contain 'HyperVNode/Core/Names.ps1'
         $r.Lines[-1] | Should -Match '^\d+ files$'
+    }
+    It '--list holds chapter 2: its launcher, its module, its list of parts, its parts and the data of its entries' {
+        $r = Invoke-SecBuild -Root $script:Root -Arguments @('--list')
+        $r.Code | Should -Be 0 -Because $r.Text
+        $need = @('Setup-AzureLocalCluster.ps1', 'Update-HyperVNode.ps1', 'HyperVNode/Start/ChapterTwo.ps1', 'AzureLocalCluster/AzureLocalCluster.psd1',
+            'AzureLocalCluster/AzureLocalCluster.psm1', 'AzureLocalCluster/Parts.psd1')
+        $parts = @((Import-PowerShellDataFile -LiteralPath (Join-Path $script:Root 'AzureLocalCluster/Parts.psd1')).Parts)
+        $need += @($parts | ForEach-Object { "AzureLocalCluster/$_" })
+        $need += @(20..30 | ForEach-Object { "AzureLocalCluster/Steps/Entry$_.psd1" })
+        foreach ($name in $need) { $r.Lines | Should -Contain $name }
+        @($r.Lines | Where-Object { $_ -like 'AzureLocalCluster/*' }).Count | Should -Be ($need.Count - 3)
+    }
+    It '--list stops with its message when a part was added to chapter 2 without --parts, and names its list' {
+        Add-SecPart -Root $script:Root -Relative 'AzureLocalCluster/Flow/Added.ps1'
+        $r = Invoke-SecBuild -Root $script:Root -Arguments @('--list')
+        $r.Code | Should -Not -Be 0
+        $r.Text | Should -Match '^AzureLocalCluster/Parts\.psd1 does not name the part files as they are: run tools/build_release\.py --parts$'
+    }
+    It 'a part added to both modules names both lists, and no zip is made' {
+        Add-SecPart -Root $script:Root
+        Add-SecPart -Root $script:Root -Relative 'AzureLocalCluster/Flow/Added.ps1'
+        $r = Invoke-SecBuild -Root $script:Root -Arguments @('--out', $script:Root)
+        $r.Code | Should -Not -Be 0
+        $r.Text | Should -Match '^HyperVNode/Parts\.psd1 and AzureLocalCluster/Parts\.psd1 do not name the part files as they are: run '
+        @(Get-ChildItem -LiteralPath $script:Root -Filter '*.zip').Count | Should -Be 0
+    }
+    It 'without the folder of a module it stops and names the folder, for --list and for --parts' {
+        [System.IO.Directory]::Delete((Join-Path $script:Root 'AzureLocalCluster'), $true)
+        foreach ($argument in @('--list', '--parts')) {
+            $r = Invoke-SecBuild -Root $script:Root -Arguments @($argument)
+            $r.Code | Should -Not -Be 0
+            $r.Text | Should -Match '^missing: the folder AzureLocalCluster$'
+        }
     }
     It '--list stops with its message when a part was added without --parts' {
         Add-SecPart -Root $script:Root
@@ -81,6 +130,16 @@ Describe 'tools/build_release.py on a copy of the project' {
         $r.Code | Should -Be 0 -Because $r.Text
         $r.Lines | Should -Contain 'HyperVNode/Core/Added.ps1'
     }
+    It '--parts repairs the list of chapter 2 too: it names the new part, and --list works' {
+        Add-SecPart -Root $script:Root -Relative 'AzureLocalCluster/Flow/Added.ps1'
+        $w = Invoke-SecBuild -Root $script:Root -Arguments @('--parts')
+        $w.Code | Should -Be 0 -Because $w.Text
+        $w.Lines[1] | Should -Match '^AzureLocalCluster/Parts\.psd1: \d+ parts$'
+        ([System.IO.File]::ReadAllText((Join-Path $script:Root 'AzureLocalCluster/Parts.psd1'))) | Should -Match "'Flow/Added\.ps1'"
+        $r = Invoke-SecBuild -Root $script:Root -Arguments @('--list')
+        $r.Code | Should -Be 0 -Because $r.Text
+        $r.Lines | Should -Contain 'AzureLocalCluster/Flow/Added.ps1'
+    }
     It '--parts writes the list that the module accepts: the copy loads' {
         Add-SecPart -Root $script:Root
         $null = Invoke-SecBuild -Root $script:Root -Arguments @('--parts')
@@ -97,6 +156,11 @@ Describe 'tools/build_release.py on a copy of the project' {
         $null = Invoke-SecBuild -Root $script:Root -Arguments @('--parts')
         [System.IO.File]::ReadAllText((Join-Path $script:Root 'HyperVNode/Parts.psd1')) | Should -BeExactly $before
     }
+    It 'the list of chapter 2 of the project itself is written by --parts exactly as it is' {
+        $before = [System.IO.File]::ReadAllText((Join-Path $script:Root 'AzureLocalCluster/Parts.psd1'))
+        $null = Invoke-SecBuild -Root $script:Root -Arguments @('--parts')
+        [System.IO.File]::ReadAllText((Join-Path $script:Root 'AzureLocalCluster/Parts.psd1')) | Should -BeExactly $before
+    }
     It 'a full build of a current copy makes a zip that holds the list and the dry run page' {
         $r = Invoke-SecBuild -Root $script:Root -Arguments @('--out', $script:Root)
         $r.Code | Should -Be 0 -Because $r.Text
@@ -107,5 +171,17 @@ Describe 'tools/build_release.py on a copy of the project' {
         try { $names = @($archive.Entries | ForEach-Object { $_.FullName }) } finally { $archive.Dispose() }
         $names | Should -Contain 'HyperV-Node-Setup/HyperVNode/Parts.psd1'
         $names | Should -Contain 'HyperV-Node-Setup/DRY-RUN.html'
+    }
+    It 'the zip holds chapter 2 and the update script, all under its one folder, and exactly the files of --list' {
+        $listed = @((Invoke-SecBuild -Root $script:Root -Arguments @('--list')).Lines | Where-Object { $_ -notmatch '^\d+ files$' })
+        $r = Invoke-SecBuild -Root $script:Root -Arguments @('--out', $script:Root)
+        $r.Code | Should -Be 0 -Because $r.Text
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        $zip = @(Get-ChildItem -LiteralPath $script:Root -Filter 'HyperV-Node-Setup-*.zip')[0]
+        $archive = [System.IO.Compression.ZipFile]::OpenRead($zip.FullName)
+        try { $names = @($archive.Entries | ForEach-Object { $_.FullName }) } finally { $archive.Dispose() }
+        foreach ($name in @('Setup-AzureLocalCluster.ps1', 'Update-HyperVNode.ps1', 'AzureLocalCluster/Parts.psd1', 'AzureLocalCluster/Steps/Entry20.psd1',
+                'AzureLocalCluster/Flow/Entry.ps1', 'AzureLocalCluster/AzureLocalCluster.psm1')) { $names | Should -Contain "HyperV-Node-Setup/$name" }
+        @($names | Sort-Object) | Should -Be @($listed | ForEach-Object { "HyperV-Node-Setup/$_" } | Sort-Object)
     }
 }

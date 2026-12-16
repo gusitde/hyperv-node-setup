@@ -2,13 +2,15 @@
 
 Use:    python3 tools/build_release.py [--out <folder>]
 Check:  python3 tools/build_release.py --list     prints the files that would go in; writes nothing.
-Parts:  python3 tools/build_release.py --parts    writes HyperVNode/Parts.psd1, the list of the part files
-                                                  that the module loads; run it after adding or removing a part.
+Parts:  python3 tools/build_release.py --parts    writes HyperVNode/Parts.psd1 and AzureLocalCluster/Parts.psd1, the lists
+                                                  of the part files that the two modules load; run it after adding or
+                                                  removing a part.
 
-In the zip, under the one folder HyperV-Node-Setup: the launcher, the update script, the module HyperVNode, the example
-settings file, the five pages, the deployment guide and the licence. Not in it: the tests, the tools, the sources of the pages,
-the README.
-No zip is made while Parts.psd1 does not name exactly the part files: the module would refuse to start.
+In the zip, under the one folder HyperV-Node-Setup: the two launchers (Setup-HyperVNode.ps1 for the wizard and its first
+page, Setup-AzureLocalCluster.ps1 for chapter 2 alone), the update script, the modules HyperVNode and AzureLocalCluster, the
+example settings file, the five pages, the deployment guide and the licence. Not in it: the tests, the tools, the sources of
+the pages, the README.
+No zip is made while a Parts.psd1 does not name exactly the part files of its module: the module would refuse to start.
 The version in the file name is read from HyperVNode/Core/Version.ps1. The same files give the same
 zip on the same Python, byte for byte (the names are sorted and every entry carries one fixed time),
 so the SHA-256 that is printed can be made again from the repository at the release tag.
@@ -23,65 +25,88 @@ import zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TOP = 'HyperV-Node-Setup'
-FILES = ('Setup-HyperVNode.ps1', 'HyperV-Node.example.json', 'REPORT-TEMPLATE.html', 'GUIDE.html',
-         'WIZARD-MOCKUP.html', 'REPORT-SAMPLE.html', 'DRY-RUN.html', 'DEPLOYMENT-GUIDE.md', 'LICENSE',
+FILES = ('Setup-HyperVNode.ps1', 'Setup-AzureLocalCluster.ps1', 'HyperV-Node.example.json', 'REPORT-TEMPLATE.html',
+         'GUIDE.html', 'WIZARD-MOCKUP.html', 'REPORT-SAMPLE.html', 'DRY-RUN.html', 'DEPLOYMENT-GUIDE.md', 'LICENSE',
          'Update-HyperVNode.ps1')
-MODULE = 'HyperVNode'
+VERSION_FILE = 'HyperVNode/Core/Version.ps1'
+# The modules of the kit, each with the first lines of its list of parts. HyperVNode is the wizard and the parts that
+# both chapters share; AzureLocalCluster is chapter 2 (the new cluster).
+MODULES = {
+    'HyperVNode': '# The part files of the module HyperVNode: HyperVNode.psm1 loads these and no other.\n',
+    'AzureLocalCluster': ('# The part files of the module AzureLocalCluster (chapter 2): AzureLocalCluster.psm1 and the first page\n'
+                          '# of the wizard load these and no other. The shared parts come from the module HyperVNode, by its own list.\n'),
+}
 MODULE_ENDINGS = ('.ps1', '.psm1', '.psd1')
-PARTS_FILE = 'HyperVNode/Parts.psd1'
-PARTS_HEAD = ('# The part files of the module HyperVNode: HyperVNode.psm1 loads these and no other.\n'
-              '# Written by tools/build_release.py --parts; do not edit it by hand.\n')
+PARTS_NOTE = '# Written by tools/build_release.py --parts; do not edit it by hand.\n'
 FIXED_TIME = (2026, 1, 1, 0, 0, 0)
 
 
 def read_version():
     """The version of the script, as the module states it."""
-    text = io.open(os.path.join(ROOT, MODULE, 'Core', 'Version.ps1'), encoding='utf-8').read()
+    text = io.open(os.path.join(ROOT, VERSION_FILE), encoding='utf-8').read()
     found = re.search(r"\$script:ScriptVersion = '([0-9.]+)'", text)
     if not found:
-        raise SystemExit('no version found in HyperVNode/Core/Version.ps1')
+        raise SystemExit(f'no version found in {VERSION_FILE}')
     return found.group(1)
 
 
+def check_modules():
+    """Stops when the folder of a module is not there: nothing can be listed or written for it."""
+    gone = [module for module in MODULES if not os.path.isdir(os.path.join(ROOT, module))]
+    if gone:
+        raise SystemExit('missing: the folder ' + ', '.join(gone))
+
+
 def module_files():
-    """The part files of the module, as paths relative to the project."""
-    for folder, _, files in os.walk(os.path.join(ROOT, MODULE)):
-        kept = [name for name in files if name.endswith(MODULE_ENDINGS)]
-        yield from (os.path.relpath(os.path.join(folder, name), ROOT) for name in kept)
+    """The files of the modules, as paths relative to the project."""
+    for module in MODULES:
+        for folder, _, files in os.walk(os.path.join(ROOT, module)):
+            kept = [name for name in files if name.endswith(MODULE_ENDINGS)]
+            yield from (os.path.relpath(os.path.join(folder, name), ROOT) for name in kept)
 
 
-def part_names():
-    """The part files (*.ps1) of the module, relative to the module folder, with forward slashes, sorted."""
-    base = os.path.join(ROOT, MODULE)
+def part_names(module):
+    """The part files (*.ps1) of a module, relative to its folder, with forward slashes, sorted."""
+    base = os.path.join(ROOT, module)
     found = []
     for folder, _, files in os.walk(base):
         found += [os.path.relpath(os.path.join(folder, n), base).replace(os.sep, '/') for n in files if n.endswith('.ps1')]
     return sorted(found)
 
 
-def parts_text():
-    """The text of Parts.psd1 for the part files that are there now."""
-    entries = ',\n'.join("        '%s'" % name for name in part_names())
-    return PARTS_HEAD + '@{\n    Parts = @(\n' + entries + '\n    )\n}\n'
+def parts_text(module):
+    """The text of a module's Parts.psd1 for the part files that are there now."""
+    entries = ',\n'.join("        '%s'" % name for name in part_names(module))
+    return MODULES[module] + PARTS_NOTE + '@{\n    Parts = @(\n' + entries + '\n    )\n}\n'
 
 
 def parts_stale():
-    """True when Parts.psd1 is missing or does not name the part files as they are."""
-    path = os.path.join(ROOT, PARTS_FILE)
-    return not os.path.isfile(path) or io.open(path, encoding='utf-8', newline='').read() != parts_text()
+    """The lists of parts that are missing or do not name the part files of their module as they are."""
+    stale = []
+    for module in MODULES:
+        path = os.path.join(ROOT, module, 'Parts.psd1')
+        if not os.path.isfile(path) or io.open(path, encoding='utf-8', newline='').read() != parts_text(module):
+            stale.append(f'{module}/Parts.psd1')
+    return stale
 
 
 def write_parts():
-    """Writes Parts.psd1 (ASCII, line feeds)."""
-    with io.open(os.path.join(ROOT, PARTS_FILE), 'w', encoding='ascii', newline='') as handle:
-        handle.write(parts_text())
-    print(f'{PARTS_FILE}: {len(part_names())} parts')
+    """Writes the list of parts of each module (ASCII, line feeds). A text is made before its file is opened."""
+    check_modules()
+    for module in MODULES:
+        text = parts_text(module)
+        with io.open(os.path.join(ROOT, module, 'Parts.psd1'), 'w', encoding='ascii', newline='') as handle:
+            handle.write(text)
+        print(f'{module}/Parts.psd1: {len(part_names(module))} parts')
 
 
 def release_files():
     """The files of a release, as paths relative to the project, sorted."""
-    if parts_stale():
-        raise SystemExit(f'{PARTS_FILE} does not name the part files as they are: run tools/build_release.py --parts')
+    check_modules()
+    stale = parts_stale()
+    if stale:
+        verb = 'does not name' if len(stale) == 1 else 'do not name'
+        raise SystemExit(f"{' and '.join(stale)} {verb} the part files as they are: run tools/build_release.py --parts")
     names = list(FILES) + list(module_files())
     missing = [n for n in names if not os.path.isfile(os.path.join(ROOT, n))]
     if missing:
@@ -112,7 +137,7 @@ def main(argv):
     parser = argparse.ArgumentParser(description='Makes the release zip of the wizard.')
     parser.add_argument('--out', default=ROOT, help='the folder for the zip (default: the project folder)')
     parser.add_argument('--list', action='store_true', help='print the files of the release; write nothing')
-    parser.add_argument('--parts', action='store_true', help='write HyperVNode/Parts.psd1 from the part files; make no zip')
+    parser.add_argument('--parts', action='store_true', help='write the Parts.psd1 of each module from its part files; make no zip')
     args = parser.parse_args(argv)
     if args.parts:
         write_parts()

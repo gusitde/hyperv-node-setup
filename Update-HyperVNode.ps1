@@ -3,8 +3,10 @@
     Puts this version of the wizard into the folder of the wizard you already use, and keeps what the wizard saved there.
 .DESCRIPTION
     Run it from a folder that was unzipped fresh from the release zip. It copies the folder you use, as it is, to a folder
-    next to it. Then it replaces the files of the wizard in the folder you use (Setup-HyperVNode.ps1, the pages, and the
-    folder HyperVNode as a whole) with the files of this folder, and compares every one of them by SHA-256.
+    next to it. Then it replaces the files of the wizard in the folder you use (Setup-HyperVNode.ps1,
+    Setup-AzureLocalCluster.ps1, the pages, and the folders HyperVNode and AzureLocalCluster, each as a whole) with the
+    files of this folder, and compares every one of them by SHA-256. A folder in use that has no chapter 2 yet (it holds
+    no folder AzureLocalCluster) gets it with this update.
     It never changes a file that the wizard saved: the answers, the notes of the phases, the scan, the reports, the
     records and the logs stay as they are, so the phases you have done stay done. It reads each of them before and
     after, and says so. It changes nothing on the server but that folder, and it asks once before it changes it.
@@ -50,12 +52,16 @@ function Get-UpdateSaved {
         })
 }
 
-# The files of the wizard in a fresh folder: every file at its top and every file of the folder HyperVNode, each
-# with its path from the top of the folder.
+# The folders of the wizard. HyperVNode is the wizard itself and the parts that both chapters share;
+# AzureLocalCluster is chapter 2 (the new cluster). The update replaces each of them as a whole.
+$script:UpdateFolders = @('HyperVNode', 'AzureLocalCluster')
+
+# The files of the wizard in a fresh folder: every file at its top and every file of its two folders, each with
+# its path from the top of the folder.
 function Get-UpdateProgram {
     param([string]$Root)
     $files = @(Get-ChildItem -LiteralPath $Root -File -Force)
-    $files += @(Get-ChildItem -LiteralPath (Join-Path $Root 'HyperVNode') -Recurse -File -Force)
+    foreach ($name in $script:UpdateFolders) { $files += @(Get-ChildItem -LiteralPath (Join-Path $Root $name) -Recurse -File -Force) }
     return @($files | ForEach-Object { @{ Path = $_.FullName; Name = $_.FullName.Substring($Root.Length).TrimStart('\') } })
 }
 
@@ -75,6 +81,9 @@ function Get-UpdateFolder {
 function Get-UpdateStop {
     param([string]$Source, [string]$Folder, [string]$New, [string]$Old)
     if (-not $New) { return 'this folder holds no wizard (HyperVNode\Core\Version.ps1 is missing): start the update from a folder unzipped from the zip' }
+    if (-not (Test-Path -LiteralPath (Join-Path $Source 'AzureLocalCluster\Parts.psd1') -PathType Leaf)) {
+        return 'this folder holds no chapter 2 (AzureLocalCluster\Parts.psd1 is missing): start the update from a folder unzipped fresh from the zip'
+    }
     if (-not $Folder) { return 'no folder was named, or it is not there' }
     if ($Folder -ieq $Source) { return 'that is the folder this update was started from: name the folder of the wizard you use' }
     if (-not (Test-Path -LiteralPath (Join-Path $Folder 'Setup-HyperVNode.ps1') -PathType Leaf)) { return "$Folder holds no Setup-HyperVNode.ps1" }
@@ -142,21 +151,24 @@ function Copy-UpdateBackup {
     return $is
 }
 
-# Replaces the files of the wizard: the folder HyperVNode as a whole (the wizard stops when a file of an older
-# version stays in it), then each file at the top. A file that came from a blocked zip is unblocked.
+# Replaces the files of the wizard: each of its two folders as a whole (the wizard, and chapter 2, stop when a
+# file of an older version stays in their folder), then each file at the top. A folder in use that has no
+# chapter 2 yet gets its folder here. A file that came from a blocked zip is unblocked.
 function Copy-UpdateProgram {
     param([string]$Source, [string]$Folder)
-    $module = Join-Path $Folder 'HyperVNode'
-    if (Test-Path -LiteralPath $module) { Remove-Item -LiteralPath $module -Recurse -Force }
-    Copy-Item -LiteralPath (Join-Path $Source 'HyperVNode') -Destination $module -Recurse -Force
+    foreach ($name in $script:UpdateFolders) {
+        $module = Join-Path $Folder $name
+        if (Test-Path -LiteralPath $module) { Remove-Item -LiteralPath $module -Recurse -Force }
+        Copy-Item -LiteralPath (Join-Path $Source $name) -Destination $module -Recurse -Force
+    }
     foreach ($f in @(Get-ChildItem -LiteralPath $Source -File -Force)) {
         Copy-Item -LiteralPath $f.FullName -Destination (Join-Path $Folder $f.Name) -Force
     }
     foreach ($f in @(Get-UpdateProgram -Root $Source)) { try { Unblock-File -LiteralPath (Join-Path $Folder $f.Name) } catch { $null = $_ } }
 }
 
-# The files of the wizard in the folder that are not the same as in this folder, and the files of its folder
-# HyperVNode that this folder does not hold. An empty list: the folder holds exactly this version.
+# The files of the wizard in the folder that are not the same as in this folder, and the files of its two
+# folders that this folder does not hold. An empty list: the folder holds exactly this version.
 function Get-UpdateDifferent {
     param([string]$Source, [string]$Folder)
     $bad = @()
@@ -168,7 +180,8 @@ function Get-UpdateDifferent {
         if ($same) { $same = ((Get-FileHash -LiteralPath $there -Algorithm SHA256).Hash -eq (Get-FileHash -LiteralPath $f.Path -Algorithm SHA256).Hash) }
         if (-not $same) { $bad += $f.Name }
     }
-    foreach ($f in @(Get-ChildItem -LiteralPath (Join-Path $Folder 'HyperVNode') -Recurse -File -Force)) {
+    $there = @($script:UpdateFolders | ForEach-Object { Get-ChildItem -LiteralPath (Join-Path $Folder $_) -Recurse -File -Force })
+    foreach ($f in $there) {
         $name = $f.FullName.Substring($Folder.Length).TrimStart('\')
         if ($names -notcontains $name) { $bad += "$name (not in this version)" }
     }
@@ -199,7 +212,8 @@ function Confirm-Update {
     param([string]$Folder, [string]$New, [string]$Old, [string]$Backup, [bool]$Yes)
     Write-UpdateLine 'INFO' "This folder holds version $New. $Folder holds version $Old."
     Write-UpdateLine 'INFO' "First the folder is copied, as it is, to $Backup."
-    Write-UpdateLine 'INFO' 'Then Setup-HyperVNode.ps1, the pages and the folder HyperVNode are replaced with the files of this folder.'
+    Write-UpdateLine 'INFO' 'Then the files of the wizard are replaced with the files of this folder: the two Setup scripts, the pages,'
+    Write-UpdateLine 'INFO' 'and the folders HyperVNode and AzureLocalCluster (chapter 2), each as a whole.'
     Write-UpdateLine 'INFO' 'What the wizard saved stays as it is: answers, notes of the phases, scan, reports, records, logs.'
     Write-UpdateLine 'INFO' 'Close the wizard first when it is open from that folder.'
     if ($Yes) { return $true }
