@@ -130,7 +130,18 @@ function Invoke-GiveDirectoryStep {
     }
 }
 
-# The rights that this run gave and that read wider than they were given: an entry of the account itself, set on the
+# The rights of the list that the record names as given to the account by this wizard, as their ids. How far such a
+# right reaches is checked in every run, not only in the run that gave it: a second run must not pass over an entry
+# that is too wide. A right that somebody else gave is not in the record, and is not this step's to judge.
+function Get-GiveDirectoryNoted {
+    param($Give)
+    try { $account = Get-ChapterTwoAccountName -Sid "$($Give.Worker.Directory.Sid)" } catch { return @() }
+    $rows = @(Read-ChapterTwoGiven | Where-Object { "$($_.what)" -eq 'directory right' -and "$($_.to)" -eq $account })
+    $noted = { param($right) @($rows | Where-Object { "$($_.name)" -eq $right.Text -and "$($_.where)" -eq $right.On }).Count -gt 0 }
+    return @(Get-GiveDirectoryRights -Give $Give | Where-Object { & $noted $_ } | ForEach-Object { "$($_.Id)" })
+}
+
+# The rights that this wizard gave and that read wider than they were given: an entry of the account itself, set on the
 # object (not come from above), that is handed down to the objects below. Each as its text and its object.
 function Get-GiveDirectoryWide {
     param($Give, [string[]]$Given)
@@ -144,8 +155,8 @@ function Get-GiveDirectoryWide {
 }
 
 # Reads the step back: every right of the list reads as held, from the access list of its object, and a right that
-# this run gave holds for its object only. The directory has more than one server, and the one that is asked can be a
-# moment behind: the read is made again, up to four times.
+# this wizard gave (in this run, or by the record in an earlier one) holds for its object only. The directory has more
+# than one server, and the one that is asked can be a moment behind: the read is made again, up to four times.
 function Test-GiveDirectoryStep {
     param($Ctx, $Step)
     $lines = @()
@@ -159,7 +170,8 @@ function Test-GiveDirectoryStep {
     $text = Get-ChapterTwoLinesText -Lines $lines
     $open = @($lines | Where-Object { $_.Result -ne 'OK' }).Count
     if ($open -gt 0) { return (New-StepCheck -Ok $false -Bad "after the giving, not every right reads as held: $text") }
-    $wide = @(Get-GiveDirectoryWide -Give $Ctx.Give -Given @($Step.Data.Given))
+    $ours = @($Step.Data.Given) + @(Get-GiveDirectoryNoted -Give $Ctx.Give)
+    $wide = @(Get-GiveDirectoryWide -Give $Ctx.Give -Given $ours)
     $bad = "a right reads as handed down to the objects below, and it was to hold for its object only: $($wide -join '; ')"
     if ($wide.Count -gt 0) { return (New-StepCheck -Ok $false -Bad "$bad. Remove that entry and send the log") }
     $did = "$(@($Step.Data.Given).Count) right(s) given, each for its object only"

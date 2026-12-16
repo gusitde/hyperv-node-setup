@@ -41,10 +41,10 @@
             )
             Command = 'Install-PackageProvider; Install-Module <missing>; Install-WindowsFeature <missing>'
             Shows = @()
-            Ask = 'Install the 8 missing tool(s) on this server?'
+            Ask = 'Install the 7 missing tool(s) on this server?'
             Word = ''
             Hint = ''
-            Reads = 'the 5 modules (each signed by Microsoft) and the 3 Windows features are on this server'
+            Reads = 'the 5 modules (each signed by Microsoft) and the 2 Windows features are on this server'
         },
         @{
             Id = '20.2'; Name = 'Who and where'

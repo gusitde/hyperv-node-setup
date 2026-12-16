@@ -170,10 +170,11 @@ Describe 'Entry 21, step 21.6: the rights in Active Directory are given' {
     }
 
     # Given an entry that this step added comes out handed down to the units below the place; When step 21.6 reads
-    # back; Then the step fails and names the right and its object, although the right reads as held; and an entry
-    # that comes from above, or that was there before, does not fail it; So that a right is never wider than the one
-    # object that was listed, without it being said; As measured by the FAIL sentence, and the OK row of the other case.
-    It 'S-GDIR-8: a right that reads as handed down to the units below fails the step: it was to hold for its object only' {
+    # back, in that run and in a later one; Then the step fails and names the right and its object, although the right
+    # reads as held; and an entry that comes from above, or that somebody else gave (the record does not name it),
+    # does not fail it; So that a right is never wider than the one object that was listed, without it being said; As
+    # measured by the FAIL sentence of both runs, the one change, and the OK rows of the other cases.
+    It 'S-GDIR-8: a right that reads as handed down to the units below fails the step, in that run and in the next one' {
         Set-HVGiveFile
         $global:HVWho.AllowDown = $true
         $run = Invoke-DirRun -Answers @('', $script:Worker, '')
@@ -183,9 +184,19 @@ Describe 'Entry 21, step 21.6: the rights in Active Directory are given' {
             "'Make units in the place that was named' on OU=Servers,DC=corp,DC=example\. Remove that entry and send the log"
         $run.Rows[1].Detail | Should -Match $said
         @(Get-HVGiven).Count | Should -Be 1
+        $global:HVWho.AllowDown = $false
+        $again = Invoke-DirRun -Answers @('y', '')
+        $again.Rows[1].Result | Should -Be 'FAIL'
+        $again.Rows[1].Detail | Should -Match $said
+        @($global:HVWho.Changes).Count | Should -Be 1
         Reset-HVGive; Set-HVGiveFile
         Add-HVDirectoryAllow -Path $script:Place -Sid 'SID-helper' -Rights 'ReadProperty' -Down $true -Inherited $true
         $fine = Invoke-DirRun -Answers @('', $script:Worker)
         $fine.Rows[1].Result | Should -Be 'OK'
+        Reset-HVGive; Set-HVGiveFile
+        Add-HVDirectoryAllow -Path $script:Place -Sid 'SID-helper' -Rights 'CreateChild' -Class $script:ChapterTwoUnitClass -Down $true
+        $theirs = Invoke-DirRun -Answers @('')
+        $theirs.Rows[1].Result | Should -Be 'OK'
+        $theirs.Rows[1].Detail | Should -Be 'nothing to give; all are held: 1 of 1 lines are OK'
     }
 }

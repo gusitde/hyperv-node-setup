@@ -12,7 +12,6 @@ $script:ChapterTwoTools = @(
     @{ Kind = 'gallery'; Name = 'Az.Storage'; Brings = 'the storage account of the witness'; Need = 'entries 20, 22' }
     @{ Kind = 'gallery'; Name = 'AzStackHci.EnvironmentChecker'; Brings = 'the readiness checker of Microsoft'; Need = 'entries 20, 26' }
     @{ Kind = 'feature'; Name = 'RSAT-AD-PowerShell'; Brings = 'Active Directory commands'; Need = 'entries 20, 21, 22, 30' }
-    @{ Kind = 'feature'; Name = 'RSAT-ADDS-Tools'; Brings = 'dsacls: rights in Active Directory'; Need = 'entries 20, 21' }
     @{ Kind = 'feature'; Name = 'RSAT-DNS-Server'; Brings = 'DNS zone and record commands'; Need = 'entries 20, 22, 30' }
 )
 
