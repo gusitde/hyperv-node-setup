@@ -95,8 +95,9 @@ function Invoke-ChapterTwoFromPage {
     catch { Write-Line 'FAIL' "Entry $Key of chapter 2 cannot start: $($_.Exception.Message)"; return 1 }
     $couldAsk = (Test-CanAsk)
     $code = [int]@(Invoke-ChapterTwoEntry -Key $Key)[-1]
-    # an entry that still has dry steps is noted as shown, unless a real step of it failed: that is noted as failed
-    $dry = ((Test-ChapterTwoEntryDry -Key $Key) -and $code -ne 3)
+    # an entry that still has dry steps is noted as shown, unless a real step of it failed (3) or read a line that is
+    # missing or was not checked (1): that is noted as it ended, so the page marks the entry as not complete
+    $dry = ((Test-ChapterTwoEntryDry -Key $Key) -and $code -notin @(1, 3))
     if ($couldAsk -and (Test-CanAsk)) { Save-PhaseResult -Phase $Key -Code $code -Dry:$dry }
     return $code
 }

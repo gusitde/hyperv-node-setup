@@ -19,11 +19,13 @@ $script:ChapterTwoResourceKinds = @(
     @{ Type = 'Microsoft.ExtendedLocation/customLocations'; Version = '2021-08-15' }
     @{ Type = 'Microsoft.ResourceConnector/appliances'; Version = '2022-10-27' })
 
-# A-1: the subscription is there, enabled, and in the tenant that was named.
+# A-1: the subscription is there, enabled, and in the tenant that was named. The subscriptions of the tenant are read
+# as a list and this one is looked for in it: one that the account does not see any more is then MISSING, and only a
+# read that fails is NOT CHECKED.
 function Get-SubscriptionLineEnabled {
     param($Azure)
     $text = 'The subscription is enabled'
-    try { $sub = @(Get-AzSubscription -SubscriptionId "$($Azure.subscriptionId)" -TenantId "$($Azure.tenantId)" -ErrorAction Stop)[0] }
+    try { $sub = @(Get-AzSubscription -TenantId "$($Azure.tenantId)" -ErrorAction Stop | Where-Object { "$($_.Id)" -eq "$($Azure.subscriptionId)" })[0] }
     catch { return (New-ChapterTwoLineUnread -Id 'A-1' -Text $text -Problem $_) }
     $do = 'The owner of the subscription enables it, or step 20.2 chooses another.'
     if (-not $sub) { return (New-ChapterTwoLine -Id 'A-1' -Text $text -Result 'MISSING' -Found 'the account does not see it any more' -Do $do) }

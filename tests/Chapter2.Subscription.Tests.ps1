@@ -1,4 +1,4 @@
-# Step 20.3 of chapter 2 for real (S-SUB-1 to S-SUB-7): the Azure subscription. With the sign-in and the choices of step
+# Step 20.3 of chapter 2 for real (S-SUB-1 to S-SUB-8): the Azure subscription. With the sign-in and the choices of step
 # 20.2 it reads whether the subscription is ready for a new Azure Local system: six lines, each OK, MISSING or NOT
 # CHECKED. It changes nothing. A line that is not OK does not stop the entry, and the row of the step then reads GAPS,
 # never OK. The stand-in holds what Azure answers: Helpers/Extra.Who.ps1 and Helpers/Extra.Subscription.ps1.
@@ -156,6 +156,23 @@ Describe 'Step 20.3: the Azure subscription' {
         $run.Rows[1].Result | Should -Be 'SKIP'
         $run.Rows[1].Detail | Should -Be 'step 20.2 did not run this time: it signs in to Azure and says which subscription is read'
         $global:HVWho.Asked.Count | Should -Be 0
+    }
+
+    # Given a subscription that the account does not see any more, or one that is disabled; When its line is read; Then
+    # it is MISSING with what to do; and Given the read fails; Then it is NOT CHECKED; So that "gone" and "not read"
+    # are never mixed up; As measured by the three lines.
+    It 'S-SUB-8: a subscription that the account does not see any more, or a disabled one, is MISSING; a read that fails is NOT CHECKED' {
+        $tenant = 'aaaaaaaa-0000-0000-0000-000000000001'
+        $gone = Get-SubscriptionLineEnabled -Azure @{ subscriptionId = '99999999-9999-9999-9999-999999999999'; tenantId = $tenant }
+        $gone.Result | Should -Be 'MISSING'
+        $gone.Found | Should -Be 'the account does not see it any more'
+        $off = Get-SubscriptionLineEnabled -Azure @{ subscriptionId = '22222222-2222-2222-2222-222222222222'; tenantId = $tenant }
+        $off.Result | Should -Be 'MISSING'
+        $off.Found | Should -Be 'Old one is Disabled'
+        Mock Get-AzSubscription { throw 'The token has expired' }
+        $unread = Get-SubscriptionLineEnabled -Azure @{ subscriptionId = '11111111-1111-1111-1111-111111111111'; tenantId = $tenant }
+        $unread.Result | Should -Be 'NOT CHECKED'
+        $unread.Found | Should -Be 'it could not be read: The token has expired'
     }
 
     # Given the entry as the wizard shows it; When its head and its list are written; Then they name the three real

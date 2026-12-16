@@ -1,4 +1,4 @@
-# The marks of the first page (S-MARK-1 to S-MARK-9). A phase, or an entry of chapter 2, that has run carries a sign in the left
+# The marks of the first page (S-MARK-1 to S-MARK-10). A phase, or an entry of chapter 2, that has run carries a sign in the left
 # margin of its line: the check mark when it is done, ! when it ended any other way, ~ for an entry of chapter 2 that only showed
 # its steps. Two lines under the list say what the signs mean and how far each chapter is. A line without a note looks as it
 # always did. Fictional names only. ASCII only: the check mark is built from its number.
@@ -55,6 +55,17 @@ Describe 'The marks of the first page' {
         $text | Should -Match '(?m)^ ~  20\) Requirements and rights: '
         $text | Should -Not -Match "(?m)^ $($script:Check)  2\d\) "
         $text | Should -Match '(?m)^  Status: chapter 1: 0 of 6 phases done; chapter 2: 0 of 11 entries done, 1 only shown as a dry run$'
+    }
+
+    It 'S-MARK-10: an entry of chapter 2 that read a line as missing or not checked carries !, not ~: it is not complete' {
+        Mock Invoke-ChapterTwoEntry { 1 }
+        Invoke-FirstPageEntry -Entry $script:EntryTwenty -Cfg $script:Cfg | Should -Be 1
+        $note = (Read-PhaseState)['20']
+        $note.code | Should -Be 1
+        [bool]$note.dry | Should -BeFalse
+        $text = Get-MarkPage
+        $text | Should -Match '(?m)^ !  20\) Requirements and rights: '
+        $text | Should -Match '(?m)^  Status: chapter 1: 0 of 6 phases done; chapter 2: 0 of 11 entries done, 1 not complete$'
     }
 
     It 'S-MARK-4: an entry of chapter 2 that is done carries the check mark and is counted; one that ended any other way carries !' {
