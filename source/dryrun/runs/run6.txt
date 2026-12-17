@@ -3,12 +3,12 @@
  HYPER-V NODE SETUP 
 ███▓▓▓▒▒▒░░░
   Dell host to Hyper-V node, linked with Azure Local  
-V 2.1.1
+V 2.4.5
   set up ─ link ─ scan ─ report ─ move
   Every run is logged next to the script  -  Ctrl+C exits at any time
   ──────────────────────────────────────────────────────────────────────
 
-  This walks you through one phase at a time. Nothing is changed without
+  This walks you through one step at a time. Nothing is changed without
   showing you first and asking.
 
 ==== SERVER ==================================================================
@@ -23,20 +23,47 @@ V 2.1.1
 
   What would you like to do?
 
-     1) Phase 1 - Set up this node         done (2026-12-08 09:00)
-     2) Phase 2 - Link with the cluster    not run yet
-     3) Phase 3 - Scan both sides          not run yet
-     4) Phase 4 - Create the report        not run yet
-     5) Phase 5 - Move VMs                 not run yet
-     6) Check the test VM: is it ready to move?
-     7) Prepare the test VM for a move (the ISO leaves it)
-     8) Settings: show them, or have the questions asked again
-     9) Exit
+  Helpers
+     R) Day 0: validate this server and this account before anything else (it only reads)
+     D) Storage: make a RAID drive for the VMs (before step 1, only where it is needed)
+     T) Check the test VM: is it ready to move?
+     P) Prepare the test VM for a move (the ISO leaves it)
+     F) Fix issues: helpers for what the report found on the VMs (each is explained and asked)
+     S) Settings: show them, or have the questions asked again
+     L) Logs: collect them in one zip for support (it only reads, and writes one zip file)
+     U) Update: put a newer version of the wizard into this folder (what you have done stays)
+     I) Import: bring what an earlier install saved into this folder (its folder is not changed)
+     X) Exit
+
+  Chapter 1 - The loaner: prepare it, scan the workloads, move the first workloads
+ √   1) Step 1 - Set up this node            done (step ended 2026-12-08 09:00)
+     2) Step 2 - Link with the cluster       not run yet
+     3) Step 3 - Scan both sides             not run yet
+     4) Step 4 - Create the report           not run yet
+     5) Step 5 - Move VMs                    not run yet
+     6) Step 6 - Migration report            not run yet
+
+  Chapter 2 - The new cluster: free one node, build the cluster on it, bring the others over
+     7) Step 7 - Check the requirements      not run yet
+     8) Step 8 - Give the rights             not run yet
+     9) Step 9 - Set the parameters          not run yet
+    10) Step 10 - Check the plan             not run yet
+    11) Step 11 - Pause one node             not run yet
+    12) Step 12 - Hand over the paused node  not run yet
+    13) Step 13 - Check a server             not run yet
+    14) Step 14 - Install a server           not run yet
+    15) Step 15 - Form the cluster           not run yet
+    16) Step 16 - Add a server               not run yet
+    17) Step 17 - Take down the old cluster  not run yet
+
+  Marks: √ done   ! not complete, stopped or failed   ~ has dry-run tasks   no mark: not run yet
+  Status: chapter 1: 1 of 6 steps done; chapter 2: 0 of 11 steps done
 
   ASK       choice # [2]
   TYPED 2
+  OK    checked for step 2: present on HV-NODE-01: 11 modules, 3 features, 3 programs (each is named in the detail log)
 
--- Phase 2 - Link with the cluster -------------------------------------------
+-- Step 2 - Link with the cluster --------------------------------------------
   Lets this host and the Azure Local cluster move VMs to each other (shared-nothing live migration).
   It changes Active Directory: the computer accounts of this host and of every node get constrained delegation.
   On this host it only refreshes the Kerberos tickets. No cluster node is changed.
@@ -68,12 +95,24 @@ AZL-N3 Up    open     open    on, Kerberos   to set            to set           
   TODO  2.5 Tickets: this host's Kerberos tickets are refreshed, so the setting in Active Directory is used at once
   INFO  2.6 Verify: every account is read back from Active Directory, and every node is checked
 
-  Go through the steps now? Each change is explained and asked on its own before it is made.
+  Go through the tasks now? Each change is explained and asked on its own before it is made.
   ASK     > [y/N]
   TYPED y
 
-  STEP 1/6  2.3  Account HV-NODE-01  [CHANGES ACTIVE DIRECTORY]
-  [░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░]  0/6 steps
+  TASK 1/7  2.2a  Validate the account
+  [░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░]  0/7 tasks
+      What: validates the account CORP\hvadmin: what it may write in Active Directory on each computer account that is to change,
+            and its rights on the nodes that the moves need. When it may write, the changes are made as this account.
+            When it may not, you choose: sign in here as another account (its password is asked, not shown and not saved),
+            or save the commands for a domain administrator, who runs them elsewhere; the wizard then reads back that they were made.
+      Why:  the changes of the next tasks need an account that may set delegation (Domain Admins may). The one who runs the wizard
+            is often not that person: this task finds that out before anything is written.
+      Command: read allowedAttributesEffective of each computer account, and tokenGroups of the account (ADSI)
+  OK    validated: the account CORP\hvadmin has the rights on the nodes that the moves need
+  OK    checked: the changes are written as CORP\hvadmin
+
+  TASK 2/7  2.3  Account HV-NODE-01  [CHANGES ACTIVE DIRECTORY]
+  [████░░░░░░░░░░░░░░░░░░░░░░░░░░]  1/7 tasks
       What: adds 12 name(s) to the list "may delegate to" of the computer account HV-NODE-01:
             the file service (cifs) and the migration service of AZL-N1, AZL-N2, AZL-N3, by short and by full name.
             Sets "use any authentication protocol" on HV-NODE-01.
@@ -96,8 +135,8 @@ AZL-N3 Up    open     open    on, Kerberos   to set            to set           
   OK    written to HV-NODE-01
   OK    checked: HV-NODE-01 read back from dc01.corp.example: 12 of 12 name(s) present, "any authentication protocol" set
 
-  STEP 2/6  2.4a  Account AZL-N1  [CHANGES ACTIVE DIRECTORY]
-  [█████░░░░░░░░░░░░░░░░░░░░░░░░░]  1/6 steps
+  TASK 3/7  2.4a  Account AZL-N1  [CHANGES ACTIVE DIRECTORY]
+  [█████████░░░░░░░░░░░░░░░░░░░░░]  2/7 tasks
       What: adds 4 name(s) to the list "may delegate to" of the computer account AZL-N1:
             the file service (cifs) and the migration service of HV-NODE-01, by short and by full name.
             Sets "use any authentication protocol" on AZL-N1.
@@ -118,8 +157,8 @@ AZL-N3 Up    open     open    on, Kerberos   to set            to set           
   OK    written to AZL-N1
   OK    checked: AZL-N1 read back from dc01.corp.example: 4 of 4 name(s) present, "any authentication protocol" set
 
-  STEP 3/6  2.4b  Account AZL-N2  [CHANGES ACTIVE DIRECTORY]
-  [██████████░░░░░░░░░░░░░░░░░░░░]  2/6 steps
+  TASK 4/7  2.4b  Account AZL-N2  [CHANGES ACTIVE DIRECTORY]
+  [█████████████░░░░░░░░░░░░░░░░░]  3/7 tasks
       What: adds 4 name(s) to the list "may delegate to" of the computer account AZL-N2:
             the file service (cifs) and the migration service of HV-NODE-01, by short and by full name.
             Sets "use any authentication protocol" on AZL-N2.
@@ -140,8 +179,8 @@ AZL-N3 Up    open     open    on, Kerberos   to set            to set           
   OK    written to AZL-N2
   OK    checked: AZL-N2 read back from dc01.corp.example: 4 of 4 name(s) present, "any authentication protocol" set
 
-  STEP 4/6  2.4c  Account AZL-N3  [CHANGES ACTIVE DIRECTORY]
-  [███████████████░░░░░░░░░░░░░░░]  3/6 steps
+  TASK 5/7  2.4c  Account AZL-N3  [CHANGES ACTIVE DIRECTORY]
+  [█████████████████░░░░░░░░░░░░░]  4/7 tasks
       What: adds 4 name(s) to the list "may delegate to" of the computer account AZL-N3:
             the file service (cifs) and the migration service of HV-NODE-01, by short and by full name.
             Sets "use any authentication protocol" on AZL-N3.
@@ -162,21 +201,21 @@ AZL-N3 Up    open     open    on, Kerberos   to set            to set           
   OK    written to AZL-N3
   OK    checked: AZL-N3 read back from dc01.corp.example: 4 of 4 name(s) present, "any authentication protocol" set
 
-  STEP 5/6  2.5  Tickets  [CHANGES THIS SERVER]
-  [████████████████████░░░░░░░░░░]  4/6 steps
+  TASK 6/7  2.5  Tickets  [CHANGES THIS SERVER]
+  [█████████████████████░░░░░░░░░]  5/7 tasks
       What: throws away the Kerberos tickets of this server's system account. They come back by themselves.
       Why:  Hyper-V on this host then asks for new tickets, so the setting in Active Directory is used at once and not hours later.
       Command: klist.exe -li 0x3e7 purge
 
-  Run this step?
+  Run this task?
   ASK     > [y/N]
   TYPED y
   OK    this host's Kerberos tickets are refreshed
 
-  STEP 6/6  2.6  Verify
-  [█████████████████████████░░░░░]  5/6 steps
+  TASK 7/7  2.6  Verify
+  [██████████████████████████░░░░]  6/7 tasks
       What: reads every account back from Active Directory and checks every node again.
-      Why:  the phase is done when the proof says so, not when the changes were sent.
+      Why:  the step is done when the proof says so, not when the changes were sent.
 
 Account    May delegate to  Any protocol
 -------    ---------------  ------------
@@ -191,10 +230,11 @@ AZL-N3     4 of 4 name(s)   yes
   OK    checked: constrained delegation is set both ways for all 3 node(s)
 
   ========================================================================
-  Phase 2 - Link with the cluster
-  Step  Name                                             Result Time
+  Step 2 - Link with the cluster
+  Task  Name                                             Result Time
   2.1   Find the cluster                                 DONE   -
   2.2   Check the nodes                                  DONE   -
+  2.2a  Validate the account                             OK     00:00
   2.3   Account HV-NODE-01                               OK     00:00
   2.4a  Account AZL-N1                                   OK     00:00
   2.4b  Account AZL-N2                                   OK     00:00
@@ -202,8 +242,8 @@ AZL-N3     4 of 4 name(s)   yes
   2.5   Tickets                                          OK     00:00
   2.6   Verify                                           OK     00:00
   ------------------------------------------------------------------------
-  totals: 8 done, 0 failed, 0 not done
-  OK    Phase 2 is complete: this host and the cluster can move VMs to each other. No cluster node was changed.
+  totals: 9 done, 0 failed, 0 not done
+  OK    Step 2 is complete: this host and the cluster can move VMs to each other. No cluster node was changed.
 
   ASK     Enter = back to the first page
   TYPED <Enter>
@@ -213,15 +253,41 @@ AZL-N3     4 of 4 name(s)   yes
 
   What would you like to do?
 
-     1) Phase 1 - Set up this node         done (2026-12-08 09:00)
-     2) Phase 2 - Link with the cluster    done (2026-12-08 09:00)
-     3) Phase 3 - Scan both sides          not run yet
-     4) Phase 4 - Create the report        not run yet
-     5) Phase 5 - Move VMs                 not run yet
-     6) Check the test VM: is it ready to move?
-     7) Prepare the test VM for a move (the ISO leaves it)
-     8) Settings: show them, or have the questions asked again
-     9) Exit
+  Helpers
+     R) Day 0: validate this server and this account before anything else (it only reads)
+     D) Storage: make a RAID drive for the VMs (before step 1, only where it is needed)
+     T) Check the test VM: is it ready to move?
+     P) Prepare the test VM for a move (the ISO leaves it)
+     F) Fix issues: helpers for what the report found on the VMs (each is explained and asked)
+     S) Settings: show them, or have the questions asked again
+     L) Logs: collect them in one zip for support (it only reads, and writes one zip file)
+     U) Update: put a newer version of the wizard into this folder (what you have done stays)
+     I) Import: bring what an earlier install saved into this folder (its folder is not changed)
+     X) Exit
+
+  Chapter 1 - The loaner: prepare it, scan the workloads, move the first workloads
+ √   1) Step 1 - Set up this node            done (step ended 2026-12-08 09:00)
+ √   2) Step 2 - Link with the cluster       done (step ended 2026-12-08 09:00)
+     3) Step 3 - Scan both sides             not run yet
+     4) Step 4 - Create the report           not run yet
+     5) Step 5 - Move VMs                    not run yet
+     6) Step 6 - Migration report            not run yet
+
+  Chapter 2 - The new cluster: free one node, build the cluster on it, bring the others over
+     7) Step 7 - Check the requirements      not run yet
+     8) Step 8 - Give the rights             not run yet
+     9) Step 9 - Set the parameters          not run yet
+    10) Step 10 - Check the plan             not run yet
+    11) Step 11 - Pause one node             not run yet
+    12) Step 12 - Hand over the paused node  not run yet
+    13) Step 13 - Check a server             not run yet
+    14) Step 14 - Install a server           not run yet
+    15) Step 15 - Form the cluster           not run yet
+    16) Step 16 - Add a server               not run yet
+    17) Step 17 - Take down the old cluster  not run yet
+
+  Marks: √ done   ! not complete, stopped or failed   ~ has dry-run tasks   no mark: not run yet
+  Status: chapter 1: 2 of 6 steps done; chapter 2: 0 of 11 steps done
 
   ASK       choice # [3]
-  TYPED 9
+  TYPED X

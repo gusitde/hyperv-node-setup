@@ -1,7 +1,8 @@
 # The end-to-end run of step 5 (Move VMs): the stand-in server of Scenario.EndToEnd.Tests.ps1 goes on with four more runs, every
 # question answered yes (the typed word yes where the wizard wants it). The server is first brought to the state after the nine
-# runs (Initialize-HVE2EEarlier: nothing is stored from that part), then the move world is put on it: the test VM runs, the cluster
-# AZL-OLD has the cloud layer of Azure Local, and the cluster commands are not on this server yet. The console text of each run is
+# runs (Initialize-HVE2EEarlier: nothing is stored from that part), then the move world is put on it: the cluster AZL-OLD has the
+# cloud layer of Azure Local, and the cluster commands are not on this server yet. The path is proven as the wizard does it today:
+# it makes a test VM in the cluster and moves it to this server. The console text of each run is
 # stored in source/dryrun/runs/ (run10.txt to run13.txt) and compared on later runs, like the nine of the other file.
 # With HV_SCENARIO_OUT set to a folder the runs are written there.
 
@@ -34,18 +35,19 @@ BeforeAll {
 AfterAll { Restore-HVEnvironment }
 
 Describe 'End to end: step 5, four more runs on the same stand-in server' {
-    BeforeEach { Install-HVMocks; Install-HVMocksMove; Install-HVE2EMocks }
+    BeforeEach { Install-HVMocks; Install-HVMocksMove; Install-HVE2EMocks; Install-HVE2EProveMocks }
 
-    It 'run 10: the cluster commands are installed, then the path is proven with the test VM' {
-        $a = @('5', 'y', '1', '1', '1', 'y', 'y', 'y', 'y', 'y', '', 'X')
+    It 'run 10: the cluster commands are installed, then the path is proven with a test VM made in the cluster' {
+        $a = @('5', 'y', '1', '1', '1', 'y', 'y', 'y', '', 'X')
         & $script:Go 'run10' $a
         $script:Code | Should -Be 0
-        $chain = 'Install-WindowsFeature,Move-VM,Add-ClusterVirtualMachineRole,Remove-ClusterGroup,Move-VM'
+        $chain = 'Install-WindowsFeature,New-VM,Add-ClusterVirtualMachineRole,Remove-ClusterGroup,Move-VM'
         @($script:Changing['run10']) -join ',' | Should -Be $chain
-        $rows = @('C.1 OK', 'T.1 OK', 'T.2 OK', 'T.3 OK', 'T.4 OK', 'T.5 OK', 'T.6 OK', 'T.7 OK')
-        Test-HVE2EMoveRows $rows @('C.1', 'T.1', 'T.2', 'T.3', 'T.4', 'T.5', 'T.6', 'T.7')
+        $rows = @('C.1 OK', 'T.1 OK', 'I.1 OK', 'I.2 OK', 'I.3 OK', 'I.4 OK', 'I.5 OK')
+        Test-HVE2EMoveRows $rows @('C.1', 'T.1', 'I.1', 'I.2', 'I.3', 'I.4', 'I.5')
         (Get-HVLineMatch '^WARN Microsoft does not support live migration').Count | Should -Be 1 -Because 'the sentence is shown at every start'
-        (Get-HVLineMatch '^OK +checked: the path is proven both ways with AZL-N1').Count | Should -Be 1
+        $proven = '^OK The path is proven for AZL-OLD: the test VM VM01-path was made on AZL-N1 and moved to this server, directly\.'
+        (Get-HVLineMatch $proven).Count | Should -Be 1
         Test-Path -LiteralPath $script:Moves | Should -BeTrue -Because 'the record of the moves is made with the first move'
         (Get-Content -LiteralPath $script:Moves -Raw) | Should -Match '"care": "proven"'
     }
@@ -55,7 +57,7 @@ Describe 'End to end: step 5, four more runs on the same stand-in server' {
         & $script:Go 'run11' $a @('2', '3', 'Enter')
         $script:Code | Should -Be 0
         @($script:Changing['run11']) -join ',' | Should -Be 'Remove-ClusterGroup,Move-VM,Move-VM'
-        $rows = @('I.1 OK', 'I.2 OK', 'I.3 OK', 'I.4 OK', 'I.5 OK', 'I.1 OK', 'I.2 DONE', 'I.3 DONE', 'I.4 OK', 'I.5 OK')
+        $rows = @('I.1 OK', 'I.2 OK', 'I.3 OK', 'I.4 OK', 'I.5 OK', 'I.1 OK', 'I.4 OK', 'I.5 OK')
         Test-HVE2EMoveRows $rows @('I.1', 'I.2', 'I.3', 'I.4', 'I.5', 'I.1', 'I.4', 'I.5')
         (Get-HVLineMatch '^WARN Azure Local''s cloud layer').Count | Should -Be 1
         (Get-HVConsoleMatch 'Type yes \(in English').Count | Should -Be 2 -Because 'each VM is confirmed on its own: not made in Azure'
@@ -83,7 +85,7 @@ Describe 'End to end: step 5, four more runs on the same stand-in server' {
         $next = $text.Substring($text.LastIndexOf('-- Step 5 - Move VMs'))
         $next | Should -Not -Match 'WITHOUT the cluster' -Because 'at the next start nothing is left half done'
         $next | Should -Not -Match 'Finish what was left' -Because 'the page offers no repair then'
-        $next | Should -Match 'Prove the path: move the test VM'
+        $next | Should -Match 'Prove the path: make a test VM in the cluster and move it to this server'
     }
 
     It 'every start of step 5 says what Microsoft supports in each direction (the WARN line of the page)' {
@@ -92,10 +94,10 @@ Describe 'End to end: step 5, four more runs on the same stand-in server' {
     }
 
     It 'all tasks of step 5 were shown, and the changing commands are those of the moves' {
-        $all = @('C.1') + @(1..7 | ForEach-Object { "T.$_" }) + @(1..5 | ForEach-Object { "I.$_" }) + @(1..4 | ForEach-Object { "O.$_" }) + @('R.1')
+        $all = @('C.1', 'T.1') + @(1..5 | ForEach-Object { "I.$_" }) + @(1..4 | ForEach-Object { "O.$_" }) + @('R.1')
         $seen = @($all | Where-Object { $script:Shown.ContainsKey($_) })
         $calls = @($script:Changing.Values | ForEach-Object { @($_).Count } | Measure-Object -Sum).Sum
-        $line = 'MEASURE end to end moves: tasks shown = {0} of {1} (C.1, T.1 to T.7, I.1 to I.5, O.1 to O.4, R.1); changing commands in the four runs = {2}'
+        $line = 'MEASURE end to end moves: tasks shown = {0} of {1} (C.1, T.1, I.1 to I.5, O.1 to O.4, R.1); changing commands in the four runs = {2}'
         [Console]::WriteLine(($line -f $seen.Count, $all.Count, $calls))
         $seen.Count | Should -Be $all.Count
     }

@@ -3,12 +3,12 @@
  HYPER-V NODE SETUP 
 ███▓▓▓▒▒▒░░░
   Dell host to Hyper-V node, linked with Azure Local  
-V 2.1.1
+V 2.4.5
   set up ─ link ─ scan ─ report ─ move
   Every run is logged next to the script  -  Ctrl+C exits at any time
   ──────────────────────────────────────────────────────────────────────
 
-  This walks you through one phase at a time. Nothing is changed without
+  This walks you through one step at a time. Nothing is changed without
   showing you first and asking.
 
 ==== SERVER ==================================================================
@@ -23,25 +23,52 @@ V 2.1.1
 
   What would you like to do?
 
-     1) Phase 1 - Set up this node         done (2026-12-08 09:00)
-     2) Phase 2 - Link with the cluster    done (2026-12-08 09:00)
-     3) Phase 3 - Scan both sides          done (2026-12-08 09:00)
-     4) Phase 4 - Create the report        not run yet
-     5) Phase 5 - Move VMs                 not run yet
-     6) Check the test VM: is it ready to move?
-     7) Prepare the test VM for a move (the ISO leaves it)
-     8) Settings: show them, or have the questions asked again
-     9) Exit
+  Helpers
+     R) Day 0: validate this server and this account before anything else (it only reads)
+     D) Storage: make a RAID drive for the VMs (before step 1, only where it is needed)
+     T) Check the test VM: is it ready to move?
+     P) Prepare the test VM for a move (the ISO leaves it)
+     F) Fix issues: helpers for what the report found on the VMs (each is explained and asked)
+     S) Settings: show them, or have the questions asked again
+     L) Logs: collect them in one zip for support (it only reads, and writes one zip file)
+     U) Update: put a newer version of the wizard into this folder (what you have done stays)
+     I) Import: bring what an earlier install saved into this folder (its folder is not changed)
+     X) Exit
+
+  Chapter 1 - The loaner: prepare it, scan the workloads, move the first workloads
+ √   1) Step 1 - Set up this node            done (step ended 2026-12-08 09:00)
+ √   2) Step 2 - Link with the cluster       done (step ended 2026-12-08 09:00)
+ √   3) Step 3 - Scan both sides             done (step ended 2026-12-08 09:00)
+     4) Step 4 - Create the report           not run yet
+     5) Step 5 - Move VMs                    not run yet
+     6) Step 6 - Migration report            not run yet
+
+  Chapter 2 - The new cluster: free one node, build the cluster on it, bring the others over
+     7) Step 7 - Check the requirements      not run yet
+     8) Step 8 - Give the rights             not run yet
+     9) Step 9 - Set the parameters          not run yet
+    10) Step 10 - Check the plan             not run yet
+    11) Step 11 - Pause one node             not run yet
+    12) Step 12 - Hand over the paused node  not run yet
+    13) Step 13 - Check a server             not run yet
+    14) Step 14 - Install a server           not run yet
+    15) Step 15 - Form the cluster           not run yet
+    16) Step 16 - Add a server               not run yet
+    17) Step 17 - Take down the old cluster  not run yet
+
+  Marks: √ done   ! not complete, stopped or failed   ~ has dry-run tasks   no mark: not run yet
+  Status: chapter 1: 3 of 6 steps done; chapter 2: 0 of 11 steps done
 
   ASK       choice # [4]
   TYPED 4
+  OK    checked for step 4: present on HV-NODE-01: 11 modules, 3 features, 3 programs (each is named in the detail log)
 
--- Phase 4 - Create the report -----------------------------------------------
+-- Step 4 - Create the report ------------------------------------------------
   Makes the sizing report from the saved scan. It reads one file and writes one page; no server is touched.
   INFO  From the scan of 2026-12-08 09:00: HV-NODE-01 and the cluster AZL-OLD (3 node(s), 4 VM(s))
 
-  STEP 1/4  4.1  Sizing
-  [░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░]  0/4 steps
+  TASK 1/4  4.1  Sizing
+  [░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░]  0/4 tasks
       What: marks every VM of the cluster against this host and adds up memory, disk and processors.
       Why:  this says how many of the VMs fit comfortably, and what runs out first.
   INFO  This host: 64 logical processors, 512 GB memory, V: 6.37 TB (6.36 TB free)
@@ -52,37 +79,37 @@ V 2.1.1
   OK    Fit: all 4 VM(s) fit comfortably on this host
   OK    checked: 4 of 4 VM(s) in the fit fit comfortably
 
-  STEP 2/4  4.2  Move time
-  [████████░░░░░░░░░░░░░░░░░░░░░░]  1/4 steps
+  TASK 2/4  4.2  Move time
+  [████████░░░░░░░░░░░░░░░░░░░░░░]  1/4 tasks
       What: adds up the data a move carries and divides it by the rate of the path.
       Why:  this says how long the move windows must be.
   INFO  Move: 2.91 TB to transfer for the VMs in the fit; about 3.4 hours of transfer (248 MB/s, measured with AZL-N1)
   OK    checked: 2.91 TB to transfer; about 3.4 hours of transfer; rate measured
 
-  STEP 3/4  4.3  Checks
-  [███████████████░░░░░░░░░░░░░░░]  2/4 steps
-      What: lists what stops a VM, what needs a step first, and what is fine.
+  TASK 3/4  4.3  Checks
+  [███████████████░░░░░░░░░░░░░░░]  2/4 tasks
+      What: lists what stops a VM, what needs a task first, and what is fine.
       Why:  each finding in the report says what to do about it.
   INFO  Findings: 0 FAIL, 3 WARN, 8 PASS, 4 INFO. The report shows each with what to do.
   OK    checked: 15 finding(s) are in the report
 
-  STEP 4/4  4.4  Report page
-  [██████████████████████░░░░░░░░]  3/4 steps
+  TASK 4/4  4.4  Report page
+  [██████████████████████░░░░░░░░]  3/4 tasks
       What: writes HyperV-Node.report.html next to the script: six tabs, no internet needed.
       Why:  the page is what you read, send and plan with; in it you can tick VMs on and off.
   OK    The sizing report is in C:\Program Files\HyperV-Node-Setup\HyperV-Node.report.html (open it in a browser; it needs no internet)
   OK    checked: the page is there: C:\Program Files\HyperV-Node-Setup\HyperV-Node.report.html
 
   ========================================================================
-  Phase 4 - Create the report
-  Step  Name                                             Result Time
+  Step 4 - Create the report
+  Task  Name                                             Result Time
   4.1   Sizing                                           OK     00:00
   4.2   Move time                                        OK     00:00
   4.3   Checks                                           OK     00:00
   4.4   Report page                                      OK     00:00
   ------------------------------------------------------------------------
   totals: 4 done, 0 failed, 0 not done
-  OK    Phase 4 is complete. Nothing was moved. Nothing on the cluster was changed.
+  OK    Step 4 is complete. Nothing was moved. Nothing on the cluster was changed.
 
   ASK     Enter = back to the first page
   TYPED <Enter>
@@ -92,15 +119,41 @@ V 2.1.1
 
   What would you like to do?
 
-     1) Phase 1 - Set up this node         done (2026-12-08 09:00)
-     2) Phase 2 - Link with the cluster    done (2026-12-08 09:00)
-     3) Phase 3 - Scan both sides          done (2026-12-08 09:00)
-     4) Phase 4 - Create the report        done (2026-12-08 09:00)
-     5) Phase 5 - Move VMs                 not run yet
-     6) Check the test VM: is it ready to move?
-     7) Prepare the test VM for a move (the ISO leaves it)
-     8) Settings: show them, or have the questions asked again
-     9) Exit
+  Helpers
+     R) Day 0: validate this server and this account before anything else (it only reads)
+     D) Storage: make a RAID drive for the VMs (before step 1, only where it is needed)
+     T) Check the test VM: is it ready to move?
+     P) Prepare the test VM for a move (the ISO leaves it)
+     F) Fix issues: helpers for what the report found on the VMs (each is explained and asked)
+     S) Settings: show them, or have the questions asked again
+     L) Logs: collect them in one zip for support (it only reads, and writes one zip file)
+     U) Update: put a newer version of the wizard into this folder (what you have done stays)
+     I) Import: bring what an earlier install saved into this folder (its folder is not changed)
+     X) Exit
+
+  Chapter 1 - The loaner: prepare it, scan the workloads, move the first workloads
+ √   1) Step 1 - Set up this node            done (step ended 2026-12-08 09:00)
+ √   2) Step 2 - Link with the cluster       done (step ended 2026-12-08 09:00)
+ √   3) Step 3 - Scan both sides             done (step ended 2026-12-08 09:00)
+ √   4) Step 4 - Create the report           done (step ended 2026-12-08 09:00)
+     5) Step 5 - Move VMs                    not run yet
+     6) Step 6 - Migration report            not run yet
+
+  Chapter 2 - The new cluster: free one node, build the cluster on it, bring the others over
+     7) Step 7 - Check the requirements      not run yet
+     8) Step 8 - Give the rights             not run yet
+     9) Step 9 - Set the parameters          not run yet
+    10) Step 10 - Check the plan             not run yet
+    11) Step 11 - Pause one node             not run yet
+    12) Step 12 - Hand over the paused node  not run yet
+    13) Step 13 - Check a server             not run yet
+    14) Step 14 - Install a server           not run yet
+    15) Step 15 - Form the cluster           not run yet
+    16) Step 16 - Add a server               not run yet
+    17) Step 17 - Take down the old cluster  not run yet
+
+  Marks: √ done   ! not complete, stopped or failed   ~ has dry-run tasks   no mark: not run yet
+  Status: chapter 1: 4 of 6 steps done; chapter 2: 0 of 11 steps done
 
   ASK       choice # [4]
-  TYPED 9
+  TYPED X

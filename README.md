@@ -13,7 +13,7 @@ read [the guide](GUIDE.html) first**: `GUIDE.html` is in the zip and in this rep
 it in a browser from the unzipped folder.
 
 <p align="center">
-  <img src="docs/img/first-page.svg" alt="The first page of the wizard in a console window, from a stored run: the banner with V 2.1.1, the SERVER lines of a Dell PowerEdge in a domain, and the numbered list with steps 1 to 4 done, step 5 not run yet, the two entries for the test VM, Settings and Exit" width="100%">
+  <img src="docs/img/first-page.svg" alt="The first page of the wizard in a console window, from a stored run: the helpers under their letters R, D, T, P, F, S, L, U, I and X, chapter 1 with steps 1 to 4 done and steps 5 and 6 not run yet, chapter 2 with steps 7 to 17 not run yet, and the line that explains the marks" width="100%">
   <br><sub>The first page, from a stored run on the stand-in server. All names are made up.</sub>
 </p>
 
@@ -181,7 +181,7 @@ browser from the unzipped folder.
 | --- | --- |
 | [GUIDE.html](GUIDE.html) | The guide, task by task: what you need, each step and its tasks, step 5 with its flows and what stops a move, runs without a person, the files, the exit codes, what to do when something goes wrong, the undo of each step, and the lab run. Open it first |
 | [DRY-RUN.html](DRY-RUN.html) | Every screen of every task, as the real code prints it on a stand-in server, built from thirteen stored runs |
-| [WIZARD-MOCKUP.html](WIZARD-MOCKUP.html) | Every screen of the wizard, to look at before the first run. The screens of step 5 are built from the stored runs; the screens of steps 1 to 4 are older hand-made screens with other example values |
+| [WIZARD-MOCKUP.html](WIZARD-MOCKUP.html) | Every screen of the wizard, to look at before the first run. The screens of step 5 are built from the stored runs of today; the first page and the screens of steps 1 to 4 are older hand-made screens: they still say phase for step, show the first page of an earlier version and use other example values |
 | [REPORT-SAMPLE.html](REPORT-SAMPLE.html) | A sample of the sizing report, made with a made-up cluster: the verdict, the two sides side by side, the workloads to tick on and off, the move time, the network path and the checks |
 
 On GitHub these links show the HTML source. To see the pages, download the zip from the
@@ -481,7 +481,7 @@ warning at the top of this page and the guide chapter on step 5 before you choos
   domain and cluster can show.
 
 <p align="center">
-  <img src="docs/img/moves.svg" alt="The end of a run of step 5 that moved two VMs from the cluster to this server, from a stored run: the Verify task of the last VM, its results table, and the table THE VMS OF THIS RUN with both VMs moved and now on this server" width="100%">
+  <img src="docs/img/moves.svg" alt="The end of a run of step 5 that moved two VMs from the cluster to this server, from a stored run: the Verify task of the last VM, its results table with three tasks, and the lines THE VMS OF THIS RUN with both VMs moved and now on this server" width="100%">
   <br><sub>The end of a run that moved two VMs, from a stored run on the stand-in server. The times are 00:00 because nothing really moves there.</sub>
 </p>
 
@@ -571,6 +571,18 @@ a server in the field, and each is a line that the wizard reads before it acts:
 
 **What changed, newest first**
 
+- **17 December 2026: the dry-run page, the pictures and the step 5 screens show the wizard of
+  today.** The thirteen stored runs are captured again from the code as it is now: the first page
+  with its helpers and two chapters, step 1 with ten tasks (1.9 is the operating system of the
+  test VM, 1.10 the verification), step 2 with the validation of the account (2.2a), and step 5
+  with the proof of the path as it is done today: a test VM is made in the cluster (T.1) and
+  moved to this server by the tasks of every move (I.1 to I.5). `DRY-RUN.html`, the three
+  pictures of this README and the step 5 screens of `WIZARD-MOCKUP.html` are built from these
+  runs, and the two end-to-end test files compare them with the code again (16 tests that had
+  gone stale since version 2.1.1 pass). In the scenario the operator installs the system of the
+  test VM himself: the stand-in ISO holds no Windows image, so the page does not show task 1.9
+  at work. The first page and the screens of steps 1 to 4 in the mock-up are still the older
+  hand-made ones.
 - **17 December 2026: the deployment guide speaks the names of today.** Its sixteen units are now
   stages, so that a step is a step of the wizard and nothing else; a task is a task; the first page
   and its keys are the ones of today (D for the storage helper, S for the settings, T and P for the
@@ -614,9 +626,9 @@ a server in the field, and each is a line that the wizard reads before it acts:
   (27.3 became 14.3). The first page shows three groups: the helpers under letters (R, D, T, P, F, S,
   L, U, I, X), then chapter 1, then chapter 2, and every step line says how its last run ended. The
   notes of an earlier version are read under the new numbers. `-Step` names a step on the command
-  line (`-Phase` still works for chapter 1, and `-Entry 20` to `30` for chapter 2). Still with the earlier names, because they are built
-  from older stored runs and are renewed next: `DRY-RUN.html`, `WIZARD-MOCKUP.html` and the three
-  pictures of this README.
+  line (`-Phase` still works for chapter 1, and `-Entry 20` to `30` for chapter 2). `DRY-RUN.html`, the three pictures of this
+  README and the step 5 screens of the mock-up followed on the same day (see above); the other
+  screens of `WIZARD-MOCKUP.html` still carry the earlier names.
 - **17 December 2026: the registration with Azure Arc (task 14.9).** Microsoft's own command runs
   on the new system with the sign-in of the wizard's window; the task waits until the server says
   that it succeeded, and reads in Azure that the machine is connected. That command does not fail

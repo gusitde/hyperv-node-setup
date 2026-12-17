@@ -9,7 +9,7 @@
     "run": "run1.txt",
     "section": "PORTS",
     "title": "The network ports",
-    "note": "In run 1 the ports still carry the names Windows gave them (the column Now). Step 1.1 gives them the short names in the column New."
+    "note": "In run 1 the ports still carry the names Windows gave them (the column Now). Task 1.1 gives them the short names in the column New."
   },
   {
     "run": "run1.txt",
@@ -28,13 +28,13 @@
     "section": "VMS ON THE CLUSTER AZL-OLD",
     "stop": "  OK ",
     "title": "The VMs on the cluster",
-    "note": "The VMs that phase 3 reads from the three nodes."
+    "note": "The VMs that step 3 reads from the three nodes."
   },
   {
     "run": "run7.txt",
     "section": "VMS ON THIS HOST (HV-NODE-01)",
     "title": "The test VM on this server",
-    "note": "The test VM that phase 1 built."
+    "note": "The test VM that step 1 built."
   },
   {
     "run": "run11.txt",
@@ -52,6 +52,6 @@
     "run": "run12.txt",
     "section": "VMS THAT CAN MOVE",
     "title": "The VMs on this server in run 12",
-    "note": "The test VM is not listed: it moves only with the proof of the path. The note says where each VM came from."
+    "note": "The note says where each VM came from. VM01-path is the test VM of the proof of the path from run 10: it is off and holds nothing."
   }
 ]

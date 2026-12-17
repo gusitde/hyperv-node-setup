@@ -5,13 +5,13 @@ import re
 
 STATUS = re.compile(r'^(  )(OK|INFO|WARN|FAIL|TODO|ASK|PASS|SKIP)( +)(.*)$')
 TYPED = re.compile(r'^  TYPED (.*)$')
-BAR = re.compile(r'^  \[[' + chr(0x2588) + chr(0x2591) + r']+\]  \d+/\d+ steps')
-ROW = re.compile(r'^(  [\dMCTIOR]\.\d[a-c]? +.+? +)(OK|DONE|FAIL|SKIP|STOP|LEFT)( +\S+)$')
+BAR = re.compile(r'^  \[[' + chr(0x2588) + chr(0x2591) + r']+\]  \d+/\d+ tasks')
+ROW = re.compile(r'^(  [\dMCTIOR]\.\d+[a-c]? +.+? +)(OK|DONE|FAIL|SKIP|STOP|LEFT)( +\S+)$')
 LABEL = re.compile(r'^(      )(What|Why|Command):(.*)$')
 CLASSES = {'OK': 'ok', 'PASS': 'ok', 'DONE': 'ok', 'INFO': 'info', 'WARN': 'warn', 'ASK': 'ask', 'FAIL': 'fail', 'TODO': 'todo',
            'SKIP': 'dim', 'STOP': 'warn', 'LEFT': 'dim'}
 MEANING = {'OK': 'done, then read back and checked', 'DONE': 'it was already so: nothing to do', 'SKIP': 'asked, and not done',
-           'STOP': 'asked, and the phase ended there', 'LEFT': 'not reached in this run', 'FAIL': 'failed'}
+           'STOP': 'asked, and the step ended there', 'LEFT': 'not reached in this run', 'FAIL': 'failed'}
 KINDS = {'question': 'Question', 'table': 'Results', 'closing': 'Closing lines', 'after': 'After the answer'}
 
 
