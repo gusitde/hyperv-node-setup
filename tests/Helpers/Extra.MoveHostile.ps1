@@ -149,7 +149,7 @@ function global:Get-HVParameterValues {
 
 # The syntax trees of the files of step 5 (the engine in Move/ and the flows in Phases/Move*.ps1); never run.
 function global:Get-HVMoveTrees {
-    $files = @(Get-HVSourceFiles | Where-Object { $_ -match '[\\/]Move[\\/]' -or $_ -match '[\\/]Steps[\\/]Move[^\\/]*\.ps1$' })
+    $files = @(Get-HVSourceFiles | Where-Object { $_ -match '[\\/]Move[\\/]' -or $_ -match '[\\/]Phases[\\/]Move[^\\/]*\.ps1$' })
     return @($files | ForEach-Object { [System.Management.Automation.Language.Parser]::ParseFile($_, [ref]$null, [ref]$null) })
 }
 

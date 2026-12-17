@@ -1,4 +1,4 @@
-# Chapter 2 as a dry run (S-C2DRY-1 to S-C2DRY-9): the page of Setup-AzureLocalCluster.ps1, its eleven steps (7 to 17)
+# Chapter 2 as a dry run (S-C2DRY-1 to S-C2DRY-10): the page of Setup-AzureLocalCluster.ps1, its eleven steps (7 to 17)
 # and their tasks, shown and asked as they will be, with nothing changed. The tasks are data (AzureLocalCluster/Steps);
 # how a task is shown, asked and listed is the shared code of the module HyperVNode.
 
@@ -239,5 +239,32 @@ Describe 'Chapter 2 as a dry run' {
         Write-FlowSummary -Title 'Step 1' -Rows $rows
         # a real task ran in the same table: the sentence speaks of the dry task only
         (Get-C2Text) | Should -Match '(?m)^  totals: 1 done, 0 failed, 0 not done; 1 shown as a dry run: those changed nothing$'
+    }
+
+    # Given a start of Setup-AzureLocalCluster.ps1 with -Entry and a number of the earlier numbering (20 to 30); When
+    # the run reads what it was started with; Then it takes the step that has that work now (27 is 14), -Step wins
+    # when both are given, and no parameter means the page; and the script takes -Step 7 to 17 and -Entry 20 to 30
+    # and nothing outside them, and its help lists the steps as the page names them; So that a call written for the
+    # earlier numbers still runs the same work; As measured by the step taken, the two ranges and the help text.
+    It 'S-C2DRY-10: -Entry with an earlier number starts the step that has that work now, and the help lists the steps as the page does' {
+        Get-ChapterTwoStartStep -Bound @{ Entry = 27 } | Should -Be 14
+        Get-ChapterTwoStartStep -Bound @{ Entry = 20 } | Should -Be 7
+        Get-ChapterTwoStartStep -Bound @{ Entry = 30 } | Should -Be 17
+        Get-ChapterTwoStartStep -Bound @{ Step = 9; Entry = 27 } | Should -Be 9
+        Get-ChapterTwoStartStep -Bound @{} | Should -Be 0
+        Get-ChapterTwoStartStep -Bound $null | Should -Be 0
+        $file = Join-Path $global:HVRoot 'Setup-AzureLocalCluster.ps1'
+        $ast = [System.Management.Automation.Language.Parser]::ParseFile($file, [ref]$null, [ref]$null)
+        $ranges = @{}
+        foreach ($p in @($ast.ParamBlock.Parameters)) {
+            $a = @($p.Attributes | Where-Object { $_.TypeName.Name -eq 'ValidateRange' })[0]
+            $ranges[$p.Name.VariablePath.UserPath] = @($a.PositionalArguments | ForEach-Object { [int]$_.Value })
+        }
+        $ranges['Step'] | Should -Be @(7, 17)
+        $ranges['Entry'] | Should -Be @(20, 30)
+        $help = [System.IO.File]::ReadAllText($file)
+        foreach ($entry in @(Get-ChapterTwoEntries)) {
+            $help | Should -Match ("(?m)^ +$($entry.Key)  " + [regex]::Escape("Step $($entry.Key) - $($entry.Title)") + '\r?$')
+        }
     }
 }

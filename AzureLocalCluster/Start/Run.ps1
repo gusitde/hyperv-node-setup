@@ -2,6 +2,17 @@
 # names it. The log, the detail log and the end of the run are those of chapter 1 (Start/Entry.ps1 of the
 # module HyperVNode): chapter 2 writes into the same folder, with the same file names.
 
+# The step that the script was started for, or 0 when none was named: -Step 7 to 17. -Entry is the name that
+# parameter had before the steps were numbered straight through, with the numbers 20 to 30: -Entry 27 is -Step 14.
+# -Step wins when both are given.
+function Get-ChapterTwoStartStep {
+    param([System.Collections.IDictionary]$Bound)
+    if ($null -eq $Bound) { return 0 }
+    if ($Bound.Contains('Step')) { return [int]$Bound['Step'] }
+    if ($Bound.Contains('Entry')) { return ([int]$Bound['Entry'] - 13) }
+    return 0
+}
+
 # One run. Returns its exit code: 0 done, 1 it cannot go on (see the FAIL line), 2 stopped by an answer.
 function Invoke-AzureLocalCluster {
     param([System.Collections.IDictionary]$Bound)
@@ -10,7 +21,8 @@ function Invoke-AzureLocalCluster {
     Write-Banner
     Write-Line 'INFO' 'Chapter 2 in this version is a dry run, except the tasks that a step names as real. A dry task changes nothing.'
     if (Test-PreflightWrongEdition) { return 1 }
-    if ($Bound.ContainsKey('Step')) { return (Invoke-ChapterTwoFromPage -Key ([int]$Bound['Step'])) }
+    $step = Get-ChapterTwoStartStep -Bound $Bound
+    if ($step -gt 0) { return (Invoke-ChapterTwoFromPage -Key $step) }
     if (Test-CanAsk) { return (Invoke-ChapterTwoPage) }
     Write-ChapterTwoList
     return 0

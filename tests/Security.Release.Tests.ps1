@@ -182,7 +182,7 @@ Describe 'tools/build_release.py on a copy of the project' {
         $zip = @(Get-ChildItem -LiteralPath $script:Root -Filter 'HyperV-Node-Setup-*.zip')[0]
         $archive = [System.IO.Compression.ZipFile]::OpenRead($zip.FullName)
         try { $names = @($archive.Entries | ForEach-Object { $_.FullName }) } finally { $archive.Dispose() }
-        foreach ($name in @('Setup-AzureLocalCluster.ps1', 'Update-HyperVNode.ps1', 'AzureLocalCluster/Parts.psd1', 'AzureLocalCluster/Steps/Entry20.psd1',
+        foreach ($name in @('Setup-AzureLocalCluster.ps1', 'Update-HyperVNode.ps1', 'AzureLocalCluster/Parts.psd1', 'AzureLocalCluster/Steps/Step7.psd1',
                 'AzureLocalCluster/Flow/Entry.ps1', 'AzureLocalCluster/AzureLocalCluster.psm1')) { $names | Should -Contain "HyperV-Node-Setup/$name" }
         @($names | Sort-Object) | Should -Be @($listed | ForEach-Object { "HyperV-Node-Setup/$_" } | Sort-Object)
     }

@@ -94,18 +94,20 @@
         .\Setup-AzureLocalCluster.ps1
 
     THE PAGE lists the steps of chapter 2. You choose by number; Enter never starts a step:
-       7  Step 7 - Check the requirements: is everything there before the work starts?
-       8  Step 8 - Give the rights: the person who does the work gets them (for an administrator)
-       9  Step 9 - Set the parameters: names, addresses, the unit, where the cluster lives in Azure
-      10  Step 10 - Check the plan: do the workloads fit at every stage? (it only reads)
-      11  Step 11 - Pause one node of the old cluster and move its workloads to the other nodes
-      12  Step 12 - Hand over the paused node to the new cluster (it stays paused in the old one)
-      13  Step 13 - Check a server for the new cluster (it only reads)
-      14  Step 14 - Install a server through its iDRAC and register it with Azure Arc
-      15  Step 15 - Form the cluster from one server
-      16  Step 16 - Add a server to a cluster that exists (it reads the cluster first)
-      17  Step 17 - Take down the old cluster and remove everything it left
-      X   Exit
+       7  Step 7 - Check the requirements
+       8  Step 8 - Give the rights
+       9  Step 9 - Set the parameters
+      10  Step 10 - Check the plan
+      11  Step 11 - Pause one node
+      12  Step 12 - Hand over the paused node
+      13  Step 13 - Check a server
+      14  Step 14 - Install a server
+      15  Step 15 - Form the cluster
+      16  Step 16 - Add a server
+      17  Step 17 - Take down the old cluster
+       X  Exit
+    Each line of the page also says how the last run of its step ended. A step that is chosen says first what it
+    is for, where it runs and what kind of change it makes.
 
     THE NAMES. A chapter has steps, and a step has tasks. The steps are numbered straight through: chapter 1
     is the steps 1 to 6, chapter 2 the steps 7 to 17. A task carries the number of its step: task 14.3 is the
@@ -147,6 +149,10 @@
     and a task that would install, sign in or change something is left out; tasks 7.3 and 7.4 are then
     left out too, because they read with the sign-in of task 7.2.
 
+.PARAMETER Entry
+    The name and the numbers that -Step had before the steps were numbered straight through: -Entry 20 to 30 is
+    -Step 7 to 17 (-Entry 27 is -Step 14). It still works. -Step wins when both are given.
+
 .EXAMPLE
     .\Setup-AzureLocalCluster.ps1
     The page of chapter 2.
@@ -158,7 +164,9 @@
 [CmdletBinding()]
 param(
     [ValidateRange(7, 17)]
-    [int]$Step
+    [int]$Step,
+    [ValidateRange(20, 30)]
+    [int]$Entry
 )
 
 # This file only starts the run. The work is in the module next to it, the folder AzureLocalCluster, which

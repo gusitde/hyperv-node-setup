@@ -560,7 +560,7 @@ a server in the field, and each is a line that the wizard reads before it acts:
   (27.3 became 14.3). The first page shows three groups: the helpers under letters (R, D, T, P, F, S,
   L, U, I, X), then chapter 1, then chapter 2, and every step line says how its last run ended. The
   notes of an earlier version are read under the new numbers. `-Step` names a step on the command
-  line (`-Phase` still works for chapter 1). Still with the earlier names, because they are built
+  line (`-Phase` still works for chapter 1, and `-Entry 20` to `30` for chapter 2). Still with the earlier names, because they are built
   from older stored runs and are renewed next: `DRY-RUN.html`, `WIZARD-MOCKUP.html`,
   `DEPLOYMENT-GUIDE.md` and the three pictures of this README.
 - **17 December 2026: the registration with Azure Arc (task 14.9).** Microsoft's own command runs
