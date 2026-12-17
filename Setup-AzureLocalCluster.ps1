@@ -28,6 +28,15 @@
     where one was read, and writes them into the parameters file; 22.3, check the values, reads each parameter
     against Active Directory, DNS, the network and Azure: the names and the addresses are free. All three
     change no server, no directory and no cloud.
+    The six steps of entry 24 are real. 24.1, the check, reads the cluster and every node and judges five
+    lines: every node is up, the storage is healthy, the other nodes hold the cluster, every running VM of
+    the node fits on another node, and every VM can move while it runs; a line that is missing ends the entry
+    there. 24.2 writes the record of what is on the node. 24.3 pauses the node with drain, after the name of
+    the node was typed: the cluster moves its VMs while they run. 24.4 takes the node out of the VM placement
+    of Azure Local. 24.5 reads every VM of the record where it runs now. 24.6 is the way back: when the entry
+    is chosen again for a node that it paused, it resumes the node after its name was typed, puts it into the
+    VM placement again, and waits for the storage. The node stays a member of its cluster, paused: Microsoft
+    takes no node out of an Azure Local system.
     Five steps of entry 26 are real. Four of them only read: 26.1, the server, reads the server that becomes a
     node through a remote session and proves by its service tag that it is the server that was meant; 26.2, the
     hardware, reads UEFI, Secure Boot, the TPM and virtualization there; 26.4, the readiness check, runs
@@ -66,7 +75,7 @@
       22  The parameters of the new cluster: names, addresses, the unit, where it lives in Azure
       23  Plan and fit: do the workloads fit at every stage? (it only reads)
       24  Pause one node of the old cluster and move its workloads to the other nodes
-      25  Take the paused node out of the old cluster
+      25  Hand the paused node to the new cluster (it stays paused in the old one)
       26  Prepare a server for the new cluster
       27  Install a server through its iDRAC and register it with Azure Arc
       28  Form the new cluster from one server
@@ -89,7 +98,9 @@
     entry 21 (21.1, 21.2 and 21.8 only read; 21.4 and 21.5 change Azure and 21.6 changes Active Directory,
     each after its own question), the first three steps of entry 22 (22.1 reads what is known already; 22.2 asks
     the parameters of the new cluster and writes them into the parameters file; 22.3 reads whether the names
-    and the addresses are free), five steps of entry 26 (26.1, 26.2, 26.4 and 26.5 read the server that becomes a
+    and the addresses are free), the six steps of entry 24 (24.1 reads the old cluster; 24.2 writes the record;
+    24.3 pauses a node with drain after its name was typed; 24.4 takes it out of the VM placement; 24.5
+    verifies; 24.6 resumes it when the entry is chosen again), five steps of entry 26 (26.1, 26.2, 26.4 and 26.5 read the server that becomes a
     node, its hardware and its way to Azure; 26.6 reads its cables after a yes, with LLDP on for a
     minute), the first two steps of entry 27 (27.1 signs in to the iDRAC of
     the server that is installed; 27.2 reads its settings and the mirror of its boot card), the first step of
