@@ -141,14 +141,17 @@ Describe 'Step 15, task 15.3: Azure validates the plan' {
         Set-HVFormRun
         $a = $global:HVForm.Azure
         $bad = @{ name = 'Check the directory'; status = 'Error'; exception = @('The unit was not found by the deployment account.') }
+        $port = @{ name = 'Check the ports'; status = 'Error'; exception = @('Port 2 has no link.') }
         $a.Script.Validate = @(@{ State = 'InProgress'; Parts = @(@{ name = 'Check the network'; status = 'Success' }) },
-            @{ State = 'Failed'; Parts = @(@{ name = 'Check the network'; status = 'Success' }, $bad) })
+            @{ State = 'Failed'; Parts = @(@{ name = 'Check the network'; status = 'Error'; steps = @($port) }, $bad) })
         $a.Why = 'The validation failed.'
         $run = Invoke-FormRun -Ids '15.3' -Answers 'y', '', '' -Typed $script:Local
         (Get-FormRow $run '15.3').Result | Should -Be 'FAIL'
-        (Get-FormRow $run '15.3').Detail | Should -Match "Azure's validation ended as Failed: 1 part\(s\) failed, Azure's own words are above"
+        (Get-FormRow $run '15.3').Detail | Should -Match "Azure's validation ended as Failed: 2 part\(s\) failed, Azure's own words are above"
         @($global:HVLines | Where-Object { $_ -eq 'WARN Azure: Check the directory: Error' }).Count | Should -Be 1
         @($global:HVLines | Where-Object { $_ -eq 'WARN Check the directory: The unit was not found by the deployment account.' }).Count | Should -Be 1
+        @($global:HVLines | Where-Object { $_ -eq 'WARN Azure: Check the ports: Error' }).Count | Should -Be 1 -Because 'a failed part of a part is shown'
+        @($global:HVLines | Where-Object { $_ -eq 'WARN Check the ports: Port 2 has no link.' }).Count | Should -Be 1
         @($global:HVLines | Where-Object { $_ -eq "WARN Azure's answer to the request: The validation failed." }).Count | Should -Be 1
         Set-HVFormRun
         $global:HVForm.Azure.Refuse = 'settings'

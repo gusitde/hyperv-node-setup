@@ -94,12 +94,29 @@ function Wait-FormRun {
     return $now
 }
 
+# How many parts failed, counted where Azure names each failure most exactly: a part that failed because one of
+# its own parts did is not counted, its failed part is. $Rows: the flat rows of Get-FormParts, a part before its
+# own parts.
+function Get-FormFailedCount {
+    param([object[]]$Rows)
+    $count = 0
+    for ($i = 0; $i -lt $Rows.Count; $i++) {
+        if (-not (Test-FormPartFailed -Status $Rows[$i].Status)) { continue }
+        $below = $false
+        for ($j = $i + 1; $j -lt $Rows.Count -and [int]$Rows[$j].Level -gt [int]$Rows[$i].Level; $j++) {
+            if (Test-FormPartFailed -Status $Rows[$j].Status) { $below = $true; break }
+        }
+        if (-not $below) { $count++ }
+    }
+    return $count
+}
+
 # Shows what failed in a run that ended badly, in Azure's own words, on lines that do not break in a word.
-# Returns how many parts failed: counted where Azure names them most exactly, so a part that failed because one of
-# its own parts did is not counted twice.
+# Returns how many parts failed (Get-FormFailedCount).
 function Write-FormFailed {
     param($Now)
-    $failed = @(Get-FormParts -Status $Now.Parts | Where-Object { Test-FormPartFailed -Status $_.Status })
+    $rows = @(Get-FormParts -Status $Now.Parts)
+    $failed = @($rows | Where-Object { Test-FormPartFailed -Status $_.Status })
     $texts = @($failed | Where-Object { $_.Said } | ForEach-Object { "$($_.Name): $($_.Said)" })
     if ($Now.Why) { $texts += "Azure's answer to the request: $($Now.Why)" }
     foreach ($text in $texts) {
@@ -107,8 +124,7 @@ function Write-FormFailed {
         Write-Line 'WARN' $parts[0]
         foreach ($more in @($parts | Select-Object -Skip 1)) { Write-Line '' $more }
     }
-    $deepest = @($failed | ForEach-Object { [int]$_.Level } | Sort-Object -Descending)[0]
-    return @($failed | Where-Object { [int]$_.Level -eq $deepest }).Count
+    return (Get-FormFailedCount -Rows $rows)
 }
 
 # The settings as Azure holds them when a run has ended: read up to four times, because the settings can show the
