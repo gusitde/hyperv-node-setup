@@ -35,6 +35,11 @@
     from that server every address of Microsoft's list for the region and of the maker's list on its port,
     runs Microsoft's checker for the connections, and reads the names of Azure Arc, the time source, the proxy
     and the ports to the other server of the start. The wizard sets no firewall: it says what is closed.
+    Two steps of entry 27 are real, and both only read: 27.1, the iDRAC, shows the certificate of the iDRAC of
+    the server that is installed, proves by the service tag that it is that server's, and signs in with the
+    account that is typed (the password is not shown, not logged and not saved; the entry signs out at its
+    end); 27.2, the settings of the server, reads UEFI, Secure Boot, the TPM and virtualization through the
+    iDRAC, and the boot card (BOSS, of any kind): its two drives must be a mirror (RAID 1) that is whole.
 
 .DESCRIPTION
     Run it on the loaner, the server on which Setup-HyperVNode.ps1 runs, in Windows PowerShell 5.1 as
@@ -74,7 +79,8 @@
     each after its own question), the first three steps of entry 22 (22.1 reads what is known already; 22.2 asks
     the parameters of the new cluster and writes them into the parameters file; 22.3 reads whether the names
     and the addresses are free), four steps of entry 26 (26.1, 26.2, 26.4 and 26.5 read the server that becomes a
-    node, its hardware and its way to Azure) and the
+    node, its hardware and its way to Azure), the first two steps of entry 27 (27.1 signs in to the iDRAC of
+    the server that is installed; 27.2 reads its settings and the mirror of its boot card) and the
     first five steps of entry 20: 20.1 installs the missing tools on this server after your yes; 20.2 signs in to
     Azure, asks where the new cluster will live and who the people of the work are (the administrator who
     gives the rights and the person who does the work: as a rule two accounts, or one account for both when

@@ -20,41 +20,49 @@
             Id = '27.1'; Name = 'iDRAC'
             Marks = @()
             What = @(
-                'takes the iDRAC address of the server from the parameters file, shows the fingerprint of its',
-                'certificate and asks whether to go on with it, asks for the user name and the password',
-                '(never shown, never saved), and reads model, service tag, health and power. The service tag',
-                'must be the one of the parameters file.'
+                'asks which server of the parameters file is installed, takes the address of its iDRAC from',
+                'that file, shows the fingerprint of the certificate that the iDRAC carries and asks whether',
+                'to go on with it. Before a password is typed, the iDRAC must name the service tag that the',
+                'parameters file names for this server. Then it asks for the user name and the password (not',
+                'shown, not logged, not saved) and reads model, service tag, health and power from the',
+                'server''s own page. The entry signs out of the iDRAC when it ends.'
             )
             Why = @(
                 'every later step acts on this server through its iDRAC. A wrong address would erase the',
                 'wrong server.'
             )
             Risk = @()
-            Command = 'GET /redfish/v1/Systems/System.Embedded.1 (reads only)'
+            Command = 'GET /redfish/v1; POST the sign-in; GET /redfish/v1/Systems/System.Embedded.1 (it changes nothing on the server)'
             Shows = @()
             Ask = ''
             Word = ''
             Hint = ''
-            Reads = 'the iDRAC at 10.10.60.11 is the one of server 1: PowerEdge R650, service tag ABC1234, health OK, power on'
+            Reads = 'the iDRAC at 10.10.60.11 is that of server 1: tag ABC1234, power On, health OK'
         },
         @{
             Id = '27.2'; Name = 'Settings of the server'
             Marks = @()
             What = @(
-                'reads what the system needs in the server''s own settings: UEFI, Secure Boot, TPM 2.0',
-                'switched on, virtualization, and the boot drive (the mirror of the boot card). What is not',
-                'so is set after a yes; that takes one restart of the server.'
+                'reads through the iDRAC what the system needs in the server''s own settings, as six lines:',
+                'UEFI, Secure Boot, a TPM 2.0 that is on, virtualization, and the drive that the system is',
+                'installed on. That drive is the virtual disk of the boot card (BOSS, of any kind): the card',
+                'must hold two healthy drives, and its virtual disk must be a mirror (RAID 1) of both, and',
+                'whole. A card with one drive alone, with no virtual disk, or with a mirror that runs on one',
+                'drive is MISSING. In this version nothing is set: a line that is not OK says where it is',
+                'set.'
             )
             Why = @(
-                'Azure Local does not install without them, and says so only late.'
+                'Azure Local does not install without these settings, and says so only late. And Windows',
+                'shows one disk for the boot card whatever is behind it: only the iDRAC tells a mirror from',
+                'one drive alone.'
             )
             Risk = @()
-            Command = 'GET .../Bios (reads); PATCH .../Bios/Settings only for a value that is not as needed'
+            Command = 'GET .../Bios; GET .../Storage, its BOSS controller, its drives and its volume (reads only)'
             Shows = @()
             Ask = ''
             Word = ''
             Hint = ''
-            Reads = 'UEFI, Secure Boot, TPM 2.0 and virtualization are on; the boot drive is the mirror DELLBOSS VD: nothing to set'
+            Reads = '6 of 6 lines are OK'
         },
         @{
             Id = '27.3'; Name = 'Erase every drive'

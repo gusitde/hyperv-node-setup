@@ -22,16 +22,16 @@ function Get-ServerStepLeftOut {
     return 'step 22.2 has not named the servers of the new cluster yet: one of them is what this entry prepares'
 }
 
-# Which server of the parameters is prepared: with one server it is told, with more it is chosen from the list.
+# Which server of the parameters is meant: with one server it is told, with more it is chosen from the list.
 # Returns its place in the list, from 1.
 function Read-ServerChoice {
-    param([object[]]$Servers)
+    param([object[]]$Servers, [string]$Question = 'Which server of the parameters is prepared now?')
     if ($Servers.Count -eq 1) {
         Write-Line 'INFO' "The parameters name one server: $($Servers[0].name), service tag $($Servers[0].serviceTag)."
         return 1
     }
     $options = @($Servers | ForEach-Object { "$($_.name), service tag $($_.serviceTag), iDRAC $($_.idrac)" })
-    $pick = Read-Choice -Question 'Which server of the parameters is prepared now?' -Options $options
+    $pick = Read-Choice -Question $Question -Options $options
     if ($pick -lt 0) { throw 'no server was chosen' }
     return ($pick + 1)
 }
