@@ -92,7 +92,7 @@ function Invoke-KnownStep {
 function Test-KnownStep {
     param($Step)
     $n = @($Step.Data.Counts)
-    $good = "known: $($n[0]) value(s) of this server, $($n[1]) of step 20.2, $($n[2]) answer(s) of an earlier run of this entry"
+    $good = "known: $($n[0]) value(s) of this server, $($n[1]) of step 20.2, $($n[2]) of an earlier run of this entry"
     $failed = @($Step.Data.Known.Unread).Count
     if ($failed -gt 0) { $good += "; $failed read(s) failed" }
     return (New-StepCheck -Ok $true -Good $good -Gaps:($failed -gt 0))

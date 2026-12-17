@@ -40,7 +40,7 @@
             Ask = ''
             Word = ''
             Hint = ''
-            Reads = 'AZL-N1 (PowerEdge R650, service tag ABC1234) is server 1 of the parameters; no node of a running cluster, no VM'
+            Reads = 'AZL-N1 (tag ABC1234) is server 1 of the parameters; in no running cluster, no VM'
         },
         @{
             Id = '26.2'; Name = 'Hardware'
@@ -97,41 +97,53 @@
             Id = '26.4'; Name = 'Readiness check'
             Marks = @()
             What = @(
-                'runs Microsoft''s own checker for the hardware against AZL-N1, from this server, through the',
-                'session (the checker is installed here from the PowerShell Gallery after a yes when it is',
-                'missing) and shows every line of its result. A critical line fails the step; a warning is',
-                'shown and counted.'
+                'runs Microsoft''s own checker for the hardware against AZL-N1, from this server, through a',
+                'remote session, and shows every check that did not pass. The servers that start the cluster',
+                'together are judged together when this entry knows their names of today: the checker is',
+                'stricter with a server alone. A critical finding makes the line MISSING and the row GAPS; a',
+                'warning is shown and counted. The checker keeps its own log and report on this server, in',
+                'the folder HyperV-Node.checker next to the script.'
             )
             Why = @(
                 'Azure runs the same checks before it forms the cluster. Here their answer comes hours',
                 'earlier.'
             )
             Risk = @()
-            Command = 'Invoke-AzStackHciHardwareValidation -PsSession <the session to AZL-N1> -PassThru (it reads)'
+            Command = 'Invoke-AzStackHciHardwareValidation -PsSession <the sessions> -PassThru -OutputPath <the folder> (it reads)'
             Shows = @()
             Ask = ''
             Word = ''
             Hint = ''
-            Reads = 'Microsoft''s checker: 27 checks, 27 passed'
+            Reads = '1 of 1 lines are OK'
         },
         @{
             Id = '26.5'; Name = 'Way to Azure'
             Marks = @()
             What = @(
-                'runs Microsoft''s own checker for the connections through the session: every address in Azure',
-                'that a node must reach, from the network of AZL-N1.'
+                'the firewall test of AZL-N1, run on that server through a remote session, by Microsoft''s',
+                'page on the firewall requirements. Seven lines: Microsoft''s own checker, asked for the',
+                'region, reaches Azure, and nothing on the way opens the encrypted traffic; every address of',
+                'Microsoft''s list for the region answers on its port (80 or 443); every address of the list',
+                'of the maker of the server does; the names of Azure Arc resolve to public addresses; the',
+                'time source answers; the proxy, when there is one, is of a kind that Azure Local takes; the',
+                'other servers of the start answer on the ports that nodes use. The two lists are in the kit',
+                'with the dates they name. A row with a star cannot be tried by name: it is counted and said.',
+                'Nothing is changed: the step only tries to connect. This version tests the direct way and a',
+                'plain proxy; a deployment through an Arc gateway needs fewer addresses and is not told',
+                'apart.'
             )
             Why = @(
                 'a closed firewall port is the most common reason a deployment stops, and it is found in two',
                 'minutes here.'
             )
             Risk = @()
-            Command = 'Invoke-AzStackHciConnectivityValidation -PsSession <the session to AZL-N1> -PassThru (it reads)'
+            Command =
+    'Invoke-AzStackHciConnectivityValidation -PsSession <the session> -RegionName EastUS -PassThru; a connect to each address of the lists (reads only)'
             Shows = @()
             Ask = ''
             Word = ''
             Hint = ''
-            Reads = 'Microsoft''s checker: 82 addresses, 82 reached'
+            Reads = '7 of 7 lines are OK'
         }
     )
 }

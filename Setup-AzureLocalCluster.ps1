@@ -28,9 +28,13 @@
     where one was read, and writes them into the parameters file; 22.3, check the values, reads each parameter
     against Active Directory, DNS, the network and Azure: the names and the addresses are free. All three
     change no server, no directory and no cloud.
-    Two steps of entry 26 are real, and both only read: 26.1, the server, reads the server that becomes a node
-    through a remote session and proves by its service tag that it is the server that was meant; 26.2, the
-    hardware, reads UEFI, Secure Boot, the TPM and virtualization there.
+    Four steps of entry 26 are real, and all four only read: 26.1, the server, reads the server that becomes a
+    node through a remote session and proves by its service tag that it is the server that was meant; 26.2, the
+    hardware, reads UEFI, Secure Boot, the TPM and virtualization there; 26.4, the readiness check, runs
+    Microsoft's own checker for the hardware against it; 26.5, the way to Azure, is the firewall test: it tries
+    from that server every address of Microsoft's list for the region and of the maker's list on its port,
+    runs Microsoft's checker for the connections, and reads the names of Azure Arc, the time source, the proxy
+    and the ports to the other server of the start. The wizard sets no firewall: it says what is closed.
 
 .DESCRIPTION
     Run it on the loaner, the server on which Setup-HyperVNode.ps1 runs, in Windows PowerShell 5.1 as
@@ -69,8 +73,8 @@
     entry 21 (21.1, 21.2 and 21.8 only read; 21.4 and 21.5 change Azure and 21.6 changes Active Directory,
     each after its own question), the first three steps of entry 22 (22.1 reads what is known already; 22.2 asks
     the parameters of the new cluster and writes them into the parameters file; 22.3 reads whether the names
-    and the addresses are free), the first two steps of entry 26 (26.1 and 26.2 read the server that becomes a
-    node) and the
+    and the addresses are free), four steps of entry 26 (26.1, 26.2, 26.4 and 26.5 read the server that becomes a
+    node, its hardware and its way to Azure) and the
     first five steps of entry 20: 20.1 installs the missing tools on this server after your yes; 20.2 signs in to
     Azure, asks where the new cluster will live and who the people of the work are (the administrator who
     gives the rights and the person who does the work: as a rule two accounts, or one account for both when

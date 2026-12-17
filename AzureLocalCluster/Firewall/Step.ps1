@@ -1,0 +1,66 @@
+# Step 26.5 for real: the way to Azure. It is the firewall test of the server that step 26.1 named, run on that
+# server through the remote session, before anything is installed: Microsoft's own checker, every address of the two
+# official lists on its port, the names of Azure Arc, the time source, the proxy, and the ports to the other
+# servers of the start. It changes nothing and asks nothing: it only tries to connect. A line that is not OK does
+# not stop the entry: the row of this step then reads GAPS. This version tests the direct way and the way through a
+# plain proxy; a deployment through an Arc gateway needs fewer addresses, and is not told apart here.
+
+# The step, from its texts in the data file.
+function New-ChapterTwoRealStep26x5 {
+    param($Data)
+    $step = @{ Id = "$($Data.Id)"; Name = "$($Data.Name)"; Marks = @($Data.Marks); What = @($Data.What); Why = @($Data.Why)
+        Command = "$($Data.Command)"; Data = @{ Reads = "$($Data.Reads)"; Lines = @() }; Again = $true }
+    $step.Ready = { param($c, $s) Get-HardwareStepLeftOut -Ctx $c }
+    $step.Action = { param($c, $s) Invoke-FirewallStep -Ctx $c -Step $s }
+    $step.Check = { param($c, $s) Test-FirewallStep -Step $s }
+    return (New-FlowStep @step)
+}
+
+# The names of today of the other servers that start the cluster with this one, as far as entry 26 knows them.
+# $Known: how many of them are known; a cluster that starts with one server has no other.
+function Get-FirewallOthers {
+    param($File, [int]$Index)
+    $start = [int]$File.cluster.serversAtStart
+    if ($Index -gt $start) { return @{ Wanted = 0; Names = @() } }
+    $names = @(1..$start | Where-Object { $_ -ne $Index } | ForEach-Object { "$($File.prepare.namesToday."$_")" } | Where-Object { $_ })
+    return @{ Wanted = ($start - 1); Names = $names }
+}
+
+# Every line of the step for one server. The proxy is read first: with a proxy the lists are not tried directly.
+function Get-FirewallLines {
+    param($File, $Server)
+    $name = "$($Server.Name)"
+    $lists = Get-ChapterTwoEndpoints
+    try { $proxy = Get-ChapterTwoProxyState -Server $name }
+    catch { $proxy = $null; $unread = New-ChapterTwoLineUnread -Id 'W-6' -Text $script:FirewallTexts['W-6'] -Problem $_ }
+    Get-FirewallCheckerLine -Server $name -Region "$($lists.Region.Checker)" -Proxy "$($proxy.Proxy)"
+    Get-FirewallListLine -Id 'W-2' -Server $name -List $lists.Region -Rows @($lists.RegionRows) -Proxy "$($proxy.Proxy)"
+    Get-FirewallListLine -Id 'W-3' -Server $name -List $lists.Maker -Rows @($lists.MakerRows) -Proxy "$($proxy.Proxy)"
+    Get-FirewallArcLine -Server $name -Rows @($lists.RegionRows)
+    Get-FirewallTimeLine -Server $name
+    if ($proxy) { Get-FirewallProxyLine -Proxy $proxy } else { $unread }
+    $others = Get-FirewallOthers -File $File -Index ([int]$Server.Index)
+    if ($others.Wanted -gt 0) { Get-FirewallNodesLine -Server $name -Others @($others.Names) }
+}
+
+# The work of the step: the lines, shown, with the lists and their dates named first.
+function Invoke-FirewallStep {
+    param($Ctx, $Step)
+    $lists = Get-ChapterTwoEndpoints
+    Write-Line 'INFO' "The way from $($Ctx.Server.Name) to Azure is tried: ports 80 and 443, the names, the time, the proxy."
+    Write-Line 'INFO' "Microsoft's list for $($lists.Region.Text): $(@($lists.RegionRows).Count) rows, updated $($lists.Region.Updated)."
+    Write-Line 'INFO' "The list of $($lists.Maker.Name): $(@($lists.MakerRows).Count) rows, updated $($lists.Maker.Updated)."
+    Write-Line 'INFO' 'Both lists are copies in this kit: compare their dates with the lists themselves.'
+    $Step.Data.Lines = @(Get-FirewallLines -File (Read-ChapterTwoParameters) -Server $Ctx.Server)
+    Write-ChapterTwoLines -Lines $Step.Data.Lines
+    Write-Line 'INFO' 'TCP 30301 between the nodes is not tried: nothing listens there before the install.'
+}
+
+# Reads the step back: every line is OK, or the step has gaps and says which lines.
+function Test-FirewallStep {
+    param($Step)
+    $lines = @($Step.Data.Lines)
+    if ($lines.Count -eq 0) { return (New-StepCheck -Ok $false -Bad 'no line was read') }
+    $open = @($lines | Where-Object { $_.Result -ne 'OK' }).Count
+    return (New-StepCheck -Ok $true -Good (Get-ChapterTwoLinesText -Lines $lines) -Gaps:($open -gt 0))
+}

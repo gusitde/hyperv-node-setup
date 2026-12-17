@@ -217,7 +217,7 @@ Describe 'Entry 22, steps 22.1 and 22.2: the parameters of the new cluster are r
         $run = Invoke-HVEntryRun -Key 22 -Ids '22.1'
         $run.Exit | Should -Be 0
         $run.Rows[0].Result | Should -Be 'OK'
-        $run.Rows[0].Detail | Should -Be 'known: 4 value(s) of this server, 3 of step 20.2, 0 answer(s) of an earlier run of this entry'
+        $run.Rows[0].Detail | Should -Be 'known: 4 value(s) of this server, 3 of step 20.2, 0 of an earlier run of this entry'
         $text = Get-ParamText
         $text | Should -Match 'Gateway and size of the network\s+10\.10\.50\.1, /24\s+this server'
         $text | Should -Match 'Resource group and region\s+rg-azl-old, East US\s+step 20\.2'
@@ -227,7 +227,7 @@ Describe 'Entry 22, steps 22.1 and 22.2: the parameters of the new cluster are r
         $gaps = Invoke-HVEntryRun -Key 22 -Ids '22.1'
         $gaps.Exit | Should -Be 1
         $gaps.Rows[0].Result | Should -Be 'GAPS'
-        $gaps.Rows[0].Detail | Should -Be 'known: 3 value(s) of this server, 3 of step 20.2, 0 answer(s) of an earlier run of this entry; 1 read(s) failed'
+        $gaps.Rows[0].Detail | Should -Be 'known: 3 value(s) of this server, 3 of step 20.2, 0 of an earlier run of this entry; 1 read(s) failed'
         @($global:HVLines | Where-Object { $_ -eq 'WARN Not read: the time zone (Access is denied). Its question has no proposal.' }).Count | Should -Be 1
         $global:HVLines.Clear()
         Set-HVCanAsk $false

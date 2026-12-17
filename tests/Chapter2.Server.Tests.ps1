@@ -39,7 +39,7 @@ Describe 'Entry 26, steps 26.1 and 26.2: the server that becomes a node is read,
         $run = Invoke-SrvRun -Answers @('1', 'old-n1')
         $run.Exit | Should -Be 0
         $run.Rows[0].Result | Should -Be 'OK'
-        $run.Rows[0].Detail | Should -Be 'old-n1 (Server R1, service tag ABC1231) is server 1 of the parameters; no node of a running cluster, no VM'
+        $run.Rows[0].Detail | Should -Be 'old-n1 (tag ABC1231) is server 1 of the parameters; in no running cluster, no VM'
         $run.Rows[1].Result | Should -Be 'OK'
         $run.Rows[1].Detail | Should -Be '4 of 4 lines are OK; 256 GB, 2 processor(s), 3 of 4 port(s) up'
         (Get-SrvFile).prepare.namesToday.'1' | Should -Be 'old-n1'
@@ -47,7 +47,7 @@ Describe 'Entry 26, steps 26.1 and 26.2: the server that becomes a node is read,
         @($global:HVServerReads) | Should -Be @('facts old-n1', 'hardware old-n1')
         $text = ($global:HVConsole -join "`n")
         $text | Should -Match 'Server\s+OLD-N1 today; AZN-01 in the new cluster \(server 1\)'
-        $text | Should -Match 'Port NIC1\s+Example 25Gb Adapter, Up, 25 Gbps'
+        $text | Should -Match 'Port NIC1\s+Up, 25 Gbps, Example 25Gb Adapter'
         (Get-SrvText) | Should -Match 'OK H-3 a TPM 2\.0 is there and ready\.'
         @($global:HVWho.Changes).Count | Should -Be 0
     }
@@ -144,9 +144,9 @@ Describe 'Entry 26, steps 26.1 and 26.2: the server that becomes a node is read,
     }
 
     # Given the parameters name no server yet, a session that cannot ask, or step 26.1 that did not run; When a step of
-    # the entry comes up; Then it is left out with the reason; and the entry names both steps as real; So that nobody
-    # takes a step that did not read for one that did; As measured by the rows and the head of the entry.
-    It 'S-SRV-7: without the servers of the plan, without a person, or without step 26.1 a step is left out; the entry names both as real' {
+    # the entry comes up; Then it is left out with the reason; and step 26.1 is said to write one file; So that nobody
+    # takes a step that did not read for one that did; As measured by the rows and the list of the steps.
+    It 'S-SRV-7: without the servers of the plan, without a person, or without step 26.1 a step is left out; step 26.1 is said to write one file' {
         Set-HVGiveFile
         $none = Invoke-SrvRun -Answers @()
         $none.Rows[0].Result | Should -Be 'SKIP'
@@ -158,7 +158,6 @@ Describe 'Entry 26, steps 26.1 and 26.2: the server that becomes a node is read,
         $mute.Rows[0].Detail | Should -Be 'this session cannot ask: the questions of this step are asked at the console of the server'
         $global:HVLines.Clear()
         $null = Invoke-ChapterTwoEntry -Key 26
-        @(Get-HVLineMatch '^WARN IN THIS VERSION steps 26\.1 and 26\.2 do their work for real, each after its own questions\.').Count | Should -Be 1
         $writes = 'INFO 26.1 Server (real in this version): it writes one file, and changes nothing else'
         @($global:HVLines | Where-Object { $_ -eq $writes }).Count | Should -Be 1
         @($global:HVServerReads).Count | Should -Be 0
