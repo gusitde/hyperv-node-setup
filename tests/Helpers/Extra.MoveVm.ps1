@@ -1,4 +1,4 @@
-# The stand-in world of phase 5, part 5: the VMs of the world, their cards and their disks. ASCII only.
+# The stand-in world of step 5, part 5: the VMs of the world, their cards and their disks. ASCII only.
 # A card is what Get-VMNetworkAdapter returns: Name, SwitchName, MacAddress, DynamicMacAddressEnabled, IPAddresses, VlanSetting,
 # IsolationSetting, ComputerName (the computer that holds the VM) and the test property TestProfile (what the network controller
 # of an SDN cluster put on it: '' none, a GUID text, or all zeros). A VM is what Get-VM returns, with Id, Path, Status,

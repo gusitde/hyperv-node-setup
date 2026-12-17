@@ -71,7 +71,7 @@ function global:Get-HVCimProcessor {
     return @($row, $row)
 }
 
-# What one node of the cluster answers when it is asked itself which cluster it is a node of (phase 2 asks every node
+# What one node of the cluster answers when it is asked itself which cluster it is a node of (step 2 asks every node
 # under its full name). World key Says of the node (Set-HVNodeSays in World.Cluster.ps1): not set, it confirms: the answer
 # is the cluster of the world, as for any other computer. A text: it names that cluster ('' = it names none). An error
 # (New-HVCimError): the question fails with it.

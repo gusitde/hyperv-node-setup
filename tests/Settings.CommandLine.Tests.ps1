@@ -18,7 +18,7 @@ Describe 'Read-CommandLine: a value is taken the way the table writes it' {
         $r.Error | Should -BeExactly ''
         $r.Values[$Key] | Should -BeExactly $Out
     }
-    It 'what is no setting of the table (Phase, ConfigFile, MinDiskTB) and what is checked later (ISO, subnet) is handed on as it is' {
+    It 'what is no setting of the table (Step, ConfigFile, MinDiskTB) and what is checked later (ISO, subnet) is handed on as it is' {
         $r = Read-CommandLine -Bound @{ Phase = 3; ConfigFile = 'x.json'; MinDiskTB = 7; IsoPath = 'D:\none.iso'; MigrationNetwork = '10.10.50.7/24' }
         $r.Error | Should -BeExactly ''
         $r.Values['Phase'] | Should -Be 3; $r.Values['MinDiskTB'] | Should -Be 7
@@ -105,7 +105,7 @@ Describe 'The parameters of the launcher' {
         $script:Checked | Should -Be @('Phase', 'MinDiskTB')
         foreach ($s in $script:Settings) { $script:Checked | Should -Not -Contain $s.Key }
     }
-    It 'Phase is limited to 1 to 5 and MinDiskTB to 1 to 1000' {
+    It 'Step is limited to 1 to 5 and MinDiskTB to 1 to 1000' {
         $ranges = @{}
         foreach ($p in $script:LauncherParams) {
             $a = @($p.Attributes | Where-Object { $_.TypeName.Name -eq 'ValidateRange' })

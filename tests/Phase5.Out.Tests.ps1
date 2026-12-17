@@ -1,5 +1,5 @@
-# Phase 5, flow O (from this server to the cluster): the proof, the list, and the happy paths. A run is driven through the first
-# choice of phase 5 ("Move VMs from this server to the cluster"). Every test says what was shown and asked, which changing commands ran
+# Step 5, flow O (from this server to the cluster): the proof, the list, and the happy paths. A run is driven through the first
+# choice of step 5 ("Move VMs from this server to the cluster"). Every test says what was shown and asked, which changing commands ran
 # and with which values, where every VM is afterwards, and what the record holds when it is read back from its file.
 
 BeforeAll { . (Join-Path $PSScriptRoot 'Helpers/Load.ps1') }
@@ -121,7 +121,7 @@ Describe 'flow O: a running VM that came from the cluster goes back under the ro
         Test-HVCallOrder @('Move-VM', 'Add-ClusterVirtualMachineRole') | Should -BeTrue
     }
     It 'shows what it does before it asks: the move, with the command, the old role name, and the marks' {
-        @(Get-HVConsoleMatch '^  STEP 2/4  O\.2  Move  \[MOVES A VM\]  \[PLACES A VM ON THE NODE AZL-N1\]$').Count | Should -Be 1
+        @(Get-HVConsoleMatch '^  TASK 2/4  O\.2  Move  \[MOVES A VM\]  \[PLACES A VM ON THE NODE AZL-N1\]$').Count | Should -Be 1
         $what = '^\s+What: moves APP-NEW01 with its disks \(20 GB\) from this server to the node AZL-N1, '
         Get-HVOutSeen ($what + 'into C:\\ClusterStorage\\Volume1\\APP-NEW01\.$') | Should -Be 1
         @(Get-HVConsoleMatch '^\s+It keeps running\.$').Count | Should -Be 1

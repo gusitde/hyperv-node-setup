@@ -1,4 +1,4 @@
-# Helpers of the tests of phase 5 that are about the page, the gates, the cluster commands (C.1), flow F and the order of the
+# Helpers of the tests of step 5 that are about the page, the gates, the cluster commands (C.1), flow F and the order of the
 # questions (Phase5.Page, Phase5.Gates, Phase5.Tools, Phase5.Finish, Phase5.Questions). Built on the stand-in world Extra.Move*.ps1.
 # Names start with HVP5 so that they do not meet the helpers of other test files. ASCII only.
 
@@ -13,7 +13,7 @@ function global:Initialize-HVP5 {
     if ($Proof) { $null = Set-HVMoveProof -Care $Proof }
 }
 
-# The settings of phase 5: the cluster is named (a setting of phase 2).
+# The settings of step 5: the cluster is named (a setting of step 2).
 function global:New-HVP5Cfg {
     param([hashtable]$Extra = @{})
     $all = @{ ClusterName = 'AZL-OLD'; MigrationNetwork = '10.10.50.0/24'; DriveLetter = 'V' }
@@ -21,7 +21,7 @@ function global:New-HVP5Cfg {
     return (New-HVCfg -Extra $all)
 }
 
-# One run of phase 5: the typed answers, the keys of the marking list, an answer for every question that is left. Returns the exit code.
+# One run of step 5: the typed answers, the keys of the marking list, an answer for every question that is left. Returns the exit code.
 function global:Invoke-HVP5 {
     param([string[]]$Answers = @(), [string[]]$Keys = @(), [string]$Default = '', [hashtable]$Extra = @{})
     if ($Keys.Count -gt 0) { $global:HVCanReadKey = $true; Set-HVKeys $Keys }
@@ -30,7 +30,7 @@ function global:Invoke-HVP5 {
     return (Get-HVExit (Invoke-PhaseMove -Cfg (New-HVP5Cfg -Extra $Extra)))
 }
 
-# The changing commands of phase 5 that ran, as one text ('' when none ran): "Move-VM=1 Remove-ClusterGroup=1".
+# The changing commands of step 5 that ran, as one text ('' when none ran): "Move-VM=1 Remove-ClusterGroup=1".
 function global:Get-HVP5Changes {
     $parts = @()
     foreach ($n in $global:HVP5Changing) {
@@ -102,19 +102,19 @@ function global:Get-HVP5Questions {
     return @($out)
 }
 
-# The FAIL line of gate N of phase 5 (1 cluster node, 2 open folder, 3 Hyper-V, 4 no cluster named, 5 link error, 6 no usable node), as a pattern.
+# The FAIL line of gate N of step 5 (1 cluster node, 2 open folder, 3 Hyper-V, 4 no cluster named, 5 link error, 6 no usable node), as a pattern.
 function global:Get-HVP5GatePattern {
     param([int]$N)
     $p = @{}
     $p[1] = '^FAIL This server is a node of the failover cluster AZL-OLD\. The wizard never changes a cluster node: start it on the server ' +
         'that becomes the Hyper-V node\.$'
-    $p[2] = '^FAIL Phase 5 is not started: accounts other than the administrators group, the system and the account that runs the wizard ' +
+    $p[2] = '^FAIL Step 5 is not started: accounts other than the administrators group, the system and the account that runs the wizard ' +
         'can change the folder of the wizard \(.+\), and what is saved there steers the next run\.'
-    $p[3] = '^FAIL Hyper-V is not running on this host: phase 1 first\.$'
-    $p[4] = '^FAIL No cluster is named: phase 5 needs the cluster that the VMs move to and from\. Give ClusterName in the settings file or ' +
+    $p[3] = '^FAIL Hyper-V is not running on this host: step 1 first\.$'
+    $p[4] = '^FAIL No cluster is named: step 5 needs the cluster that the VMs move to and from\. Give ClusterName in the settings file or ' +
         'on the command line, or answer the question at the console\.$'
     $p[5] = "^FAIL The link with AZL-OLD: 'AZL-OLD' was not found in DNS\.$"
-    $p[6] = '^FAIL No node of AZL-OLD can be used by phase 5 \(the INFO lines above say why\)\. Nothing was moved\.$'
+    $p[6] = '^FAIL No node of AZL-OLD can be used by step 5 \(the INFO lines above say why\)\. Nothing was moved\.$'
     return $p[$N]
 }
 

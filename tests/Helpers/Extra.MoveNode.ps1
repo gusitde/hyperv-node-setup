@@ -1,4 +1,4 @@
-# The stand-in world of phase 5, part 7: the state of a node, "not found" answers, a role that leaves late, a cluster that moves a
+# The stand-in world of step 5, part 7: the state of a node, "not found" answers, a role that leaves late, a cluster that moves a
 # VM by itself, the port profile of a card, the ping of a VM and the signed-in account. ASCII only.
 
 # An error of the category ObjectNotFound, as a command writes it (Write-Error: it throws under -ErrorAction Stop and is silent under
@@ -143,7 +143,7 @@ function global:Install-HVMocksMoveNode {
     Mock Get-PathLatency { Add-HVCall 'Get-PathLatency'; Get-HVMovePing -ComputerName $ComputerName }
 }
 
-# The token of the signed-in account and its flag, as phase 5 asks for them (the product functions are replaced; the world keys
+# The token of the signed-in account and its flag, as step 5 asks for them (the product functions are replaced; the world keys
 # are TokenSids, TokenSidsFail, AccountSensitive and AccountFlagFails). Default: no Protected Users, not sensitive.
 function global:Install-HVMocksMoveAccount {
     Mock Get-MoveTokenSids {

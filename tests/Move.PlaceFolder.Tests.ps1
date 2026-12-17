@@ -1,4 +1,4 @@
-# Phase 5, the folder of a VM and the switches it wants (Move/Place.ps1): Get-MoveFolder (on the cluster: the folder it came from when
+# Step 5, the folder of a VM and the switches it wants (Move/Place.ps1): Get-MoveFolder (on the cluster: the folder it came from when
 # that fits, on any workload volume the cluster lists now), Get-HostMoveFolder (on this server, under Hyper-V's folder of the settings),
 # Get-MoveWantedSwitches and Get-MoveWishes. A folder that comes from the record is used only where it may lie. Nothing here changes
 # anything. ASCII only.

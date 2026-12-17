@@ -92,7 +92,7 @@ function Get-InstallSecretProblem {
 }
 
 # The password of the local administrator of the new system: typed twice, not shown, not written to a log and not
-# saved. It is kept for this run alone: the later steps of the entry sign in to the new system with it.
+# saved. It is kept for this run alone: the later tasks of the step sign in to the new system with it.
 function Read-InstallPassword {
     param([string]$Name)
     Write-Explain @("The local administrator of $Name gets a password. It is typed twice.",
@@ -135,7 +135,7 @@ function Get-InstallKept {
     return $kept
 }
 
-# Keeps what step 27.3 read of server $Index before it shut it down: that its system answered as $Name and
+# Keeps what task 14.3 read of server $Index before it shut it down: that its system answered as $Name and
 # carried nothing, and which disk is its boot mirror. A later run, in which that system no longer answers, has it.
 function Save-InstallServerRead {
     param([string]$Index, [string]$Name, [int]$Disk)
@@ -188,7 +188,7 @@ function Save-InstallServerDone {
 }
 
 # Forgets that this wizard installed server $Index: its system did not start from the mirror of the boot card, so
-# the steps that install it are offered again the next time.
+# the tasks that install it are offered again the next time.
 function Reset-InstallServerDone {
     param([string]$Index)
     $kept = Get-InstallKept
@@ -197,8 +197,8 @@ function Reset-InstallServerDone {
     Save-ChapterTwoParameters -Sections ([ordered]@{ install = $kept })
 }
 
-# Why the steps that install the server are left out, or '': this wizard has installed it, and its new system
-# answers at its address. A system that was installed and no longer answers is installed again by these steps.
+# Why the tasks that install the server are left out, or '': this wizard has installed it, and its new system
+# answers at its address. A system that was installed and no longer answers is installed again by these tasks.
 function Get-InstallDoneReason {
     param($Ctx)
     $plan = $Ctx.Idrac.Plan
@@ -207,7 +207,7 @@ function Get-InstallDoneReason {
     return "$($plan.name) was installed by this wizard ($done), and its new system answers at $($plan.address)"
 }
 
-# The number of the boot mirror of the server that is installed. What step 27.3 read from its old system in this
+# The number of the boot mirror of the server that is installed. What task 14.3 read from its old system in this
 # run is taken as it is. Without such a read the number is asked: a number that an earlier run kept is proposed,
 # and another one can be typed, because the installer numbers the disks in its own order, and when it refused a
 # disk its screen named the disk that is the mirror. The installer checks the number by the model of the disk
@@ -228,7 +228,7 @@ function Read-InstallBootDisk {
 }
 
 # What the parameters file says of the server that is installed: @{ Name; Tag; Address; Prefix; Gateway; Dns;
-# TimeZone; Image }. Throws, with the step that asks it, when a value is not there.
+# TimeZone; Image }. Throws, with the task that asks it, when a value is not there.
 function Get-InstallPlan {
     param($Ctx)
     $file = Read-ChapterTwoParameters
@@ -239,6 +239,6 @@ function Get-InstallPlan {
     $missing = @('Name', 'Tag', 'Address', 'Gateway', 'TimeZone' | Where-Object { -not $plan[$_] })
     if ($plan.Prefix -le 0) { $missing += 'Prefix' }
     if ($plan.Dns.Count -eq 0) { $missing += 'Dns' }
-    if ($missing.Count -gt 0) { throw "the parameters file does not hold what the install needs ($($missing -join ', ')): step 22.2 asks it" }
+    if ($missing.Count -gt 0) { throw "the parameters file does not hold what the install needs ($($missing -join ', ')): task 9.2 asks it" }
     return $plan
 }

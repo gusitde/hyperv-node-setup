@@ -1,6 +1,6 @@
-# Entry 21 of chapter 2, its first two steps for real (S-GIVE-1 to S-GIVE-8). Entry 21 is the administrator's: one
-# account, an administrator's, gives the rights to another account, no administrator, which does the work. Step 21.1
-# takes the two accounts of that person from the parameters file and reads them again. Step 21.2 reads what the
+# Step 8 of chapter 2, its first two tasks for real (S-GIVE-1 to S-GIVE-8). Step 8 is the administrator's: one
+# account, an administrator's, gives the rights to another account, no administrator, which does the work. Task 8.1
+# takes the two accounts of that person from the parameters file and reads them again. Task 8.2 reads what the
 # administrator may give, before anything is given. Both change nothing. The stand-in holds what Azure and the
 # directory answer: Helpers/Extra.Who.ps1, Extra.Subscription.ps1 and Extra.Rights.ps1. Fictional names only. ASCII only.
 
@@ -15,7 +15,7 @@ AfterAll {
     Restore-HVEnvironment
 }
 
-Describe 'Entry 21: the two accounts, and what the administrator may give' {
+Describe 'Step 8: the two accounts, and what the administrator may give' {
     BeforeEach {
         Reset-HV
         Install-HVMocks
@@ -29,7 +29,7 @@ Describe 'Entry 21: the two accounts, and what the administrator may give' {
         Mock Test-IsAdmin { $true }
     }
 
-    # Given step 20.2 was answered by an administrator; When step 21.1 runs; Then it signs in, works in the subscription
+    # Given task 7.2 was answered by an administrator; When task 8.1 runs; Then it signs in, works in the subscription
     # of the file, and reads both accounts of the person who does the work again; So that rights go to accounts that
     # were just read; As measured by the row, the sign-in, the subscription that is set and the two reads.
     It 'S-GIVE-1: the administrator signs in, and the two accounts of the person who does the work are read again' {
@@ -44,21 +44,21 @@ Describe 'Entry 21: the two accounts, and what the administrator may give' {
         @($global:HVWho.Calls | Where-Object { $_ -eq 'Set-AzContext 11111111-1111-1111-1111-111111111111 Process' }).Count | Should -Be 1
     }
 
-    # Given step 20.2 was not answered, or was answered by the person who does the work; When step 21.1 runs; Then it
+    # Given task 7.2 was not answered, or was answered by the person who does the work; When task 8.1 runs; Then it
     # stops with what to do and signs in nowhere; So that nobody gives rights to their own account; As measured by the
     # FAIL sentence and no sign-in.
-    It 'S-GIVE-2: without the answers of step 20.2, or when the person who does the work gave them, the entry stops before a sign-in' {
+    It 'S-GIVE-2: without the answers of task 7.2, or when the person who does the work gave them, the step stops before a sign-in' {
         $none = Invoke-HVGiveRun -Answers @('')
         $none.Rows[0].Result | Should -Be 'FAIL'
-        $none.Rows[0].Detail | Should -Match 'step 20\.2 has not said yet who does the work and where: choose entry 20 first'
+        $none.Rows[0].Detail | Should -Match 'task 7\.2 has not said yet who does the work and where: choose step 7 first'
         Set-HVGiveFile -By 'worker'
         $self = Invoke-HVGiveRun -Answers @('')
         $self.Rows[0].Result | Should -Be 'FAIL'
-        $self.Rows[0].Detail | Should -Match "step 20\.2 was answered by the person who does the work\. This entry is the administrator's"
+        $self.Rows[0].Detail | Should -Match "task 7\.2 was answered by the person who does the work\. This step is the administrator's"
         @($global:HVWho.Calls | Where-Object { $_ -like 'Connect-AzAccount*' }).Count | Should -Be 0
     }
 
-    # Given an account of the person who does the work that cannot receive rights; When step 21.1 reads it again; Then
+    # Given an account of the person who does the work that cannot receive rights; When task 8.1 reads it again; Then
     # it stops and says why; So that no right is given to an account that is gone, disabled, the administrator's own,
     # or an administrator of the directory; As measured by the FAIL sentence of each case.
     It 'S-GIVE-3: an account that is gone, disabled, the administrator''s own or an administrator of the directory receives nothing' {
@@ -80,7 +80,7 @@ Describe 'Entry 21: the two accounts, and what the administrator may give' {
         }
     }
 
-    # Given an owner of the subscription who is an administrator of the domain and of this server; When step 21.2 runs;
+    # Given an owner of the subscription who is an administrator of the domain and of this server; When task 8.2 runs;
     # Then five lines are OK; So that the giving can start; As measured by the table, the row, and the scope that Azure
     # was asked at.
     It 'S-GIVE-4: an owner who is an administrator of the domain and of this server may give all of it' {
@@ -101,7 +101,7 @@ Describe 'Entry 21: the two accounts, and what the administrator may give' {
     }
 
     # Given an account that may only read the subscription, a group that is not made, and a provider that is not
-    # registered; When step 21.2 runs; Then the three lines about Azure are MISSING, each with who can; So that an
+    # registered; When task 8.2 runs; Then the three lines about Azure are MISSING, each with who can; So that an
     # administrator who cannot give learns it before the first change; As measured by the lines and the row GAPS.
     It 'S-GIVE-5: an account that may only read cannot give roles, make the group or register a provider: each line says who can' {
         Set-HVGiveFile -New
@@ -120,7 +120,7 @@ Describe 'Entry 21: the two accounts, and what the administrator may give' {
         @($global:HVWho.Asked | Where-Object { $_ -like $at }).Count | Should -Be 1
     }
 
-    # Given Azure does not answer; When step 21.2 runs; Then the three lines about Azure are NOT CHECKED and the lines
+    # Given Azure does not answer; When task 8.2 runs; Then the three lines about Azure are NOT CHECKED and the lines
     # about the directory and the server are still read; So that a failed read is never a yes; As measured by the row.
     It 'S-GIVE-6: when Azure does not answer, its three lines are NOT CHECKED and the other two are still read' {
         Set-HVGiveFile
@@ -131,7 +131,7 @@ Describe 'Entry 21: the two accounts, and what the administrator may give' {
         @($global:HVLines | Where-Object { $_ -like 'OK G-[123] *' }).Count | Should -Be 0
     }
 
-    # Given an account that is no administrator of the domain, in a session that is not elevated; When step 21.2 runs;
+    # Given an account that is no administrator of the domain, in a session that is not elevated; When task 8.2 runs;
     # Then the line about the directory is NOT CHECKED with what to do, and the line about the server is MISSING; So
     # that the wizard never claims a right in the directory it did not read; As measured by the two lines.
     It 'S-GIVE-7: no administrator of the domain reads NOT CHECKED for the directory; a session that is not elevated reads MISSING' {
@@ -141,22 +141,22 @@ Describe 'Entry 21: the two accounts, and what the administrator may give' {
         $run = Invoke-HVGiveRun -Answers @('')
         $run.Rows[1].Detail | Should -Be '3 of 5 lines are OK; MISSING: G-5; NOT CHECKED: G-4'
         $said = 'WARN G-4 NOT CHECKED: you are no administrator of the domain: it cannot be read without trying\. ' +
-            'A domain administrator runs this entry'
+            'A domain administrator runs this step'
         (Get-GiveText) | Should -Match $said
         (Get-GiveText) | Should -Match 'FAIL G-5 MISSING: this session does not run as an administrator\.'
     }
 
-    # Given a session that cannot ask; When entry 21 is shown; Then steps 21.1 and 21.2 are left out with their reasons,
-    # and the head of the entry names them as its real steps; So that nobody takes a dry step for a real one; As
+    # Given a session that cannot ask; When step 8 is shown; Then tasks 8.1 and 8.2 are left out with their reasons,
+    # and the head of the step names them as its real tasks; So that nobody takes a dry task for a real one; As
     # measured by the two SKIP rows and the head line.
-    It 'S-GIVE-8: in a session that cannot ask both steps are left out; the entry names them as its real steps' {
+    It 'S-GIVE-8: in a session that cannot ask both tasks are left out; the step names them as its real tasks' {
         Set-HVGiveFile
         Set-HVCanAsk $false
         $run = Invoke-HVGiveRun -Answers @()
         $run.Rows[0].Result | Should -Be 'SKIP'
         $run.Rows[1].Result | Should -Be 'SKIP'
-        $run.Rows[1].Detail | Should -Be 'step 21.1 did not run this time: it signs in to Azure and reads the two accounts'
-        $null = Invoke-ChapterTwoEntry -Key 21
-        @(Get-HVLineMatch '^WARN IN THIS VERSION steps 21\.1, 21\.2.* do their work for real, each after its own questions\.').Count | Should -Be 1
+        $run.Rows[1].Detail | Should -Be 'task 8.1 did not run this time: it signs in to Azure and reads the two accounts'
+        $null = Invoke-ChapterTwoEntry -Key 8
+        @(Get-HVLineMatch '^WARN IN THIS VERSION tasks 8\.1, 8\.2.* do their work for real, each after its own questions\.').Count | Should -Be 1
     }
 }

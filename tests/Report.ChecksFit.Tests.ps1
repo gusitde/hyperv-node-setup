@@ -1,4 +1,4 @@
-# The sizing report (phase 4), part 2: the findings of the Checks tab about how the VMs in the fit fill this host: memory, disk,
+# The sizing report (step 4), part 2: the findings of the Checks tab about how the VMs in the fit fill this host: memory, disk,
 # processors, a fit that could not be judged, VMs whose disk size is missing. The level comes from the fit record (memLevel, diskLevel,
 # cpuLevel), the title says 'the VMs in the fit' and shows the percent with one decimal ('50.0 %'); a fit that was not judged is a FAIL.
 
@@ -88,7 +88,7 @@ Describe 'Report: the findings about the fit' {
             $c = & $script:Checks (New-HVScanFit @{ judged = $false; unknown = @('memory', 'processors'); memLevel = 'UNKNOWN'; cpuLevel = 'UNKNOWN' })
             $f = (Find-HVScanCheck $c 'Fit' 'cannot be judged')[0]
             $f.level | Should -Be 'FAIL'; $f.title | Should -Be "The fit cannot be judged: this host's memory and processors could not be read"
-            $f.detail | Should -Match 'For the data volume: check its drive letter in the settings, then scan again \(phase 3\)'
+            $f.detail | Should -Match 'For the data volume: check its drive letter in the settings, then scan again \(step 3\)'
         }
         It 'a fit that was judged has no such finding' {
             (Find-HVScanCheck (& $script:Checks (New-HVScanFit)) 'Fit' 'cannot be judged').Count | Should -Be 0

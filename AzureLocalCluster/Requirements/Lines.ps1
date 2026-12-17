@@ -1,4 +1,4 @@
-# The lines of the requirements that entry 20 reads. A requirement is one line with one of three results: OK (it was
+# The lines of the requirements that step 7 reads. A requirement is one line with one of three results: OK (it was
 # read and it is there), MISSING (it was read and it is not there), NOT CHECKED (it could not be read). NOT CHECKED is
 # never taken for an OK. A line that is not OK says what gives it, and who can.
 

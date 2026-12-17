@@ -1,6 +1,6 @@
-# Phase 5, the plan and Hyper-V's own check (Move/Plan.ps1): New-MovePlan, how Compare-VM's answer is sorted (a 33012 becomes
+# Step 5, the plan and Hyper-V's own check (Move/Plan.ps1): New-MovePlan, how Compare-VM's answer is sorted (a 33012 becomes
 # a card to connect or to disconnect, anything else is refused with Hyper-V's own message, what the proof saw while a VM is under
-# the cluster's care is deferred), a Compare-VM that throws, the sign-in hints and the commands as the step shows them.
+# the cluster's care is deferred), a Compare-VM that throws, the sign-in hints and the commands as the task shows them.
 # Compare-VM changes nothing: every test of Test-MovePlan proves that no changing command ran. ASCII only.
 
 BeforeAll { . (Join-Path $PSScriptRoot 'Helpers/Load.ps1') }
@@ -98,7 +98,7 @@ Describe 'Set-MovePlanFindings: what Compare-VM found, sorted' {
         Set-MovePlanFindings -Plan $script:Plan -Found $found -Clustered $proof
         @($script:Plan.Deferred).Count | Should -Be 2
         $script:Plan.Deferred[0] | Should -Be ('Hyper-V says The processor features differ (message 24004) while the cluster cares for it, as it did for the ' +
-            'test VM: checked again at step I.3 once the role is gone')
+            'test VM: checked again at task I.3 once the role is gone')
         $script:Plan.Refused | Should -Be @('Hyper-V says: New (message 31337)')
     }
     It 'without that answer the same ids are refused: nothing is deferred' {
@@ -119,7 +119,7 @@ Describe 'Get-MoveSignInHint: what a failed sign-in between the two servers mean
     It '<Label>' -ForEach @(
         @{ Label = '0x8009030E: the node could not act for the account'; Text = 'The server rejected: 0x8009030E (SEC_E_NO_CREDENTIALS)'
             Want = '*could not act for your account*Protected Users*sensitive and cannot be delegated*some minutes*' }
-        @{ Label = 'credentials'; Text = 'The credentials supplied are not valid'; Want = '*The sign-in between the two servers failed: phase 2 sets it*' }
+        @{ Label = 'credentials'; Text = 'The credentials supplied are not valid'; Want = '*The sign-in between the two servers failed: step 2 sets it*' }
         @{ Label = 'a logon failure'; Text = 'A logon failure occurred'; Want = '*sign-in between the two servers failed*' }
         @{ Label = '0x80090322'; Text = 'Failed with 0x80090322'; Want = '*sign-in between the two servers failed*' }
     ) {

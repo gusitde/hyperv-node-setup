@@ -1,6 +1,6 @@
-# Phase 5 while this server's Windows is older than the cluster's (the build gap): the cluster's care counts as proven only by a proof
+# Step 5 while this server's Windows is older than the cluster's (the build gap): the cluster's care counts as proven only by a proof
 # made for this cluster. A proof for another cluster with its care proven does not let the page offer "Finish what was left", and
-# step R.1 leaves itself out with the sentence that names the command for the node while this server makes no cluster role, so
+# task R.1 leaves itself out with the sentence that names the command for the node while this server makes no cluster role, so
 # that no caller reaches Add-ClusterVirtualMachineRole from here then. Fictional names only. ASCII only.
 
 BeforeAll {
@@ -53,12 +53,12 @@ Describe 'Under the build gap, the care of a proof counts only when the proof be
         $want = ("vm1 is on AZL-N1 WITHOUT the cluster's care since its move of 2026-12-08 10:00 (Off): the cluster does not restart it " +
             'when its node fails. ' +
             "This server's Windows is older than AZL-N1's, and the cluster's care was not proven from here: on AZL-N1, run " +
-            "Add-ClusterVirtualMachineRole -VMId '$($global:HVFixId)', then choose phase 5 again.")
+            "Add-ClusterVirtualMachineRole -VMId '$($global:HVFixId)', then choose step 5 again.")
         $r.Why | Should -Be $want
     }
 }
 
-Describe 'Step R.1 leaves itself out while this server makes no cluster role' {
+Describe 'Task R.1 leaves itself out while this server makes no cluster role' {
     BeforeEach {
         Reset-HV
         Install-HVMocks
@@ -89,7 +89,7 @@ Describe 'Step R.1 leaves itself out while this server makes no cluster role' {
         Should -Invoke Add-ClusterVMRole -Times 0 -Exactly
         $entry.result | Should -Be 'moved'
         $entry.note | Should -Be "R.1 was not done: $($script:Why)"
-        $info = "INFO R.1 Put vm1 back under the cluster's care: not done, $($script:Why). Nothing was changed by this step."
+        $info = "INFO R.1 Put vm1 back under the cluster's care: not done, $($script:Why). Nothing was changed by this task."
         @($global:HVLines | Where-Object { $_ -eq $info }).Count | Should -Be 1
     }
 }
@@ -110,7 +110,7 @@ Describe 'The page under the build gap, with an open entry and a proof for anoth
     It 'the WARN line names the command for the node, and the path is not proven for this cluster' {
         $warn = ("^WARN APP-NEW01 is on AZL-N1 WITHOUT the cluster's care since .+ \(Off\): the cluster does not restart it when its node " +
             "fails\. This server's Windows is older than AZL-N1's, and the cluster's care was not proven from here: on AZL-N1, run " +
-            "Add-ClusterVirtualMachineRole -VMId '$($script:Id)', then choose phase 5 again\.$")
+            "Add-ClusterVirtualMachineRole -VMId '$($script:Id)', then choose step 5 again\.$")
         @(Get-HVLineMatch $warn).Count | Should -Be 1
         $info = ("^INFO The path is not proven yet for AZL-OLD \(the record proves it for AZL-OTHER, another cluster\): 'Prove the path' makes " +
             'a test VM in the cluster and moves it to this server\.$')

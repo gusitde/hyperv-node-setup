@@ -1,12 +1,12 @@
 BeforeAll { . (Join-Path $PSScriptRoot 'Helpers/Load.ps1') }
 AfterAll { Restore-HVEnvironment }
 
-# Phase 5, flow I: when a step says no or fails. A no at I.2 and at I.4, a move that fails after the role was removed (the WARN line and the
+# Step 5, flow I: when a task says no or fails. A no at I.2 and at I.4, a move that fails after the role was removed (the WARN line and the
 # offer R.1, answered yes and no), a role removal that stops the VM, a second compare that refuses, the cluster that moves the VM, a
-# record that cannot be saved, a node that is not fit in the Ready of a step, a twin, a lost MAC address or ping, a repair of the report that
+# record that cannot be saved, a node that is not fit in the Ready of a task, a twin, a lost MAC address or ping, a repair of the report that
 # changes the running VM. Questions of one VM in order: the live question, I.2, I.4, then R.1 when its role is gone and it did not move.
 
-Describe 'Phase 5 flow I: a no' {
+Describe 'Step 5 flow I: a no' {
     BeforeEach {
         $null = Initialize-HVIn
         Clear-HVInVms
@@ -39,7 +39,7 @@ Describe 'Phase 5 flow I: a no' {
     It 'R.1 says what it does, that it names what the new role does not carry over, and shows the command' {
         Invoke-HVIn -Answers @('y', 'y', 'n', 'y') | Should -Be 2
         Get-HVInAt "puts X under the care of the cluster AZL-OLD again: the cluster makes a role for it, named 'X' as before." | Should -BeGreaterThan 0
-        Get-HVInAt 'After the step, the wizard names each fact of the old role that the new role does not carry over' | Should -BeGreaterThan 0
+        Get-HVInAt 'After the task, the wizard names each fact of the old role that the new role does not carry over' | Should -BeGreaterThan 0
         Get-HVInAt 'The wizard does not set again' | Should -Be -1 -Because 'the new role, read back, has every value of the old one'
         Get-HVInAt 'its move did not happen, and a VM on a node that the cluster does not care for stops with its node.' | Should -BeGreaterThan 0
         Get-HVInAt "Command: Add-ClusterVirtualMachineRole -Cluster 'azl-old.corp.example' -VMId '$($script:X.VMId)' -Name 'X'" | Should -BeGreaterThan 0
@@ -58,7 +58,7 @@ Describe 'Phase 5 flow I: a no' {
     }
 }
 
-Describe 'Phase 5 flow I: a move that fails after the role was removed' {
+Describe 'Step 5 flow I: a move that fails after the role was removed' {
     BeforeEach {
         $null = Initialize-HVIn
         Clear-HVInVms
@@ -70,7 +70,7 @@ Describe 'Phase 5 flow I: a move that fails after the role was removed' {
     It 'R.1 yes: the role is made again by the cluster, the row says both, exit 3' {
         Invoke-HVIn -Marks @('1') -Answers @('y', 'y', 'y', 'y') | Should -Be 3
         Assert-HVInCalls @{ 'Remove-ClusterGroup' = 1; 'Move-VM' = 1; 'Add-ClusterVirtualMachineRole' = 1 }
-        (Get-HVInLines 'FAIL' 'Step I.4 Move failed: network dropped').Count | Should -Be 1
+        (Get-HVInLines 'FAIL' 'Task I.4 Move failed: network dropped').Count | Should -Be 1
         Assert-HVInStays -Name 'X' -Entries 1
         @(Get-HVInEntries 'X')[0].result | Should -Be 'role made again'
         (Get-HVInEnd 'X').Result | Should -Be 'failed at I.4: network dropped; its role was made again'
@@ -89,7 +89,7 @@ Describe 'Phase 5 flow I: a move that fails after the role was removed' {
     It 'R.1 fails: the FAIL line, the VM is left without the cluster''s care, exit 3' {
         $global:HVWorld.ClusterAddFails = 'denied'
         Invoke-HVIn -Marks @('1', '2') -Answers @('y', 'y', 'y', 'y') | Should -Be 3
-        (Get-HVInLines 'FAIL' "Step R.1 Put X back under the cluster's care failed: denied").Count | Should -Be 1
+        (Get-HVInLines 'FAIL' "Task R.1 Put X back under the cluster's care failed: denied").Count | Should -Be 1
         (Get-HVInEnd 'X').Result | Should -Be "failed at I.4: network dropped; left on AZL-N1 without the cluster's care"
         (Get-HVInEnd 'Y').Result | Should -Be 'not started: X failed first'
         @(Get-HVInEntries 'X')[0].note | Should -Be 'R.1 was not done: denied'
@@ -104,7 +104,7 @@ Describe 'Phase 5 flow I: a move that fails after the role was removed' {
     }
 }
 
-Describe 'Phase 5 flow I: what the cluster and Hyper-V do while the VM goes' {
+Describe 'Step 5 flow I: what the cluster and Hyper-V do while the VM goes' {
     BeforeEach {
         $null = Initialize-HVIn
         Clear-HVInVms
@@ -115,7 +115,7 @@ Describe 'Phase 5 flow I: what the cluster and Hyper-V do while the VM goes' {
         $global:HVWorld.RoleRemovalStops = $true
         Invoke-HVIn -Answers @('y', 'y', 'y', 'y') | Should -Be 3
         $text = 'X is Off now: the cluster stopped it when its role was removed'
-        (Get-HVInLines 'FAIL' "Step I.2 Out of the cluster's care failed: the step ran, but its result is not there: $text").Count | Should -Be 1
+        (Get-HVInLines 'FAIL' "Task I.2 Out of the cluster's care failed: the task ran, but its result is not there: $text").Count | Should -Be 1
         Assert-HVInCalls @{ 'Remove-ClusterGroup' = 1; 'Add-ClusterVirtualMachineRole' = 1 }
         Assert-HVInStays -Name 'X' -State 'Off' -Entries 1
         (Get-HVInLines 'OK' "the cluster cares for X now: its role 'X' is Offline, the VM is Off").Count | Should -Be 1
@@ -126,7 +126,7 @@ Describe 'Phase 5 flow I: what the cluster and Hyper-V do while the VM goes' {
         $null = Set-HVMoveProof -Care 'proven' -Clustered @{ ids = @(24004); error = '' }
         $global:HVWorld.MoveIncompat = @{ X = @(@{ Message = 'Cannot do it.'; MessageId = 24004 }) }
         Invoke-HVIn -Answers @('y', 'y', 'y', 'y') | Should -Be 3
-        $text = 'Step I.3 Check again failed: Hyper-V refuses the move now that the role is gone: Hyper-V says: Cannot do it (message 24004)'
+        $text = 'Task I.3 Check again failed: Hyper-V refuses the move now that the role is gone: Hyper-V says: Cannot do it (message 24004)'
         (Get-HVInLines 'FAIL' $text).Count | Should -Be 1
         Assert-HVInCalls @{ 'Remove-ClusterGroup' = 1; 'Add-ClusterVirtualMachineRole' = 1 }
         Assert-HVInStays -Name 'X' -Entries 1
@@ -144,7 +144,7 @@ Describe 'Phase 5 flow I: what the cluster and Hyper-V do while the VM goes' {
         $global:HVWorld.UnclusterPolls = 999999
         Invoke-HVIn -Answers @('y', 'y', 'y', 'y') | Should -Be 3
         @($global:HVCalls | Where-Object { $_ -eq 'Start-Sleep:5' }).Count | Should -Be 24
-        @(Get-HVLineMatch '^FAIL Step I\.3 Check again failed: Hyper-V on \S+ still shows X as clustered after 120 seconds').Count | Should -Be 1
+        @(Get-HVLineMatch '^FAIL Task I\.3 Check again failed: Hyper-V on \S+ still shows X as clustered after 120 seconds').Count | Should -Be 1
         Assert-HVInCalls @{ 'Remove-ClusterGroup' = 1; 'Add-ClusterVirtualMachineRole' = 1 }
         Assert-HVInStays -Name 'X' -Entries 1
     }
@@ -153,7 +153,7 @@ Describe 'Phase 5 flow I: what the cluster and Hyper-V do while the VM goes' {
         $global:HVWorld.ClusterMovesVm = @{ X = 'azl-n2' }
         Invoke-HVIn -Answers @('y', 'y', 'y') | Should -Be 3
         Assert-HVInNoChange
-        $text = 'Step I.2 Out of the cluster''s care failed: the cluster moved X to AZL-N2 (or is moving it): nothing was changed; choose it again'
+        $text = 'Task I.2 Out of the cluster''s care failed: the cluster moved X to AZL-N2 (or is moving it): nothing was changed; choose it again'
         (Get-HVInLines 'FAIL' $text).Count | Should -Be 1
         Assert-HVInStays -Name 'X' -On 'azl-n2' -Entries 1
         @(Get-HVInEntries 'X')[0].result | Should -Be 'not moved: the cluster moved X to AZL-N2 (or is moving it)'
@@ -170,7 +170,7 @@ Describe 'Phase 5 flow I: what the cluster and Hyper-V do while the VM goes' {
         (Get-HVInEnd 'X').'Now on' | Should -Be 'AZL-N2'
     }
 
-    It 'a record that cannot be saved before I.2: the step fails and nothing is changed' {
+    It 'a record that cannot be saved before I.2: the task fails and nothing is changed' {
         Set-HVMoveRecordBlock -Part 'write'
         Invoke-HVIn -Answers @('y', 'y', 'y') | Should -Be 3
         Assert-HVInNoChange
@@ -183,12 +183,12 @@ Describe 'Phase 5 flow I: what the cluster and Hyper-V do while the VM goes' {
         $global:HVWorld.ClusterRemoveFails = 'access denied'
         Invoke-HVIn -Answers @('y', 'y', 'y') | Should -Be 3
         Assert-HVInCalls @{ 'Remove-ClusterGroup' = 1 }
-        (Get-HVInLines 'FAIL' 'Step I.2 Out of the cluster''s care failed: access denied').Count | Should -Be 1
+        (Get-HVInLines 'FAIL' 'Task I.2 Out of the cluster''s care failed: access denied').Count | Should -Be 1
         Assert-HVInStays -Name 'X' -Entries 1
         @(Get-HVInEntries 'X')[0].result | Should -Be 'not moved: failed at I.2: access denied'
     }
 
-    It 'a node that is not fit in the Ready of I.2: the step is left out with the reason, no command, exit 1' {
+    It 'a node that is not fit in the Ready of I.2: the task is left out with the reason, no command, exit 1' {
         $global:HVInHook.NodeFlip = @{ Node = 'azl-n1'; After = 1; State = 'Paused'; Drain = 'NotInitiated' }
         Invoke-HVIn -Answers @('y', 'y', 'y') | Should -Be 1
         Assert-HVInNoChange
@@ -206,14 +206,14 @@ Describe 'Phase 5 flow I: what the cluster and Hyper-V do while the VM goes' {
     }
 }
 
-Describe 'Phase 5 flow I: what the verify step finds after the move' {
+Describe 'Step 5 flow I: what the verify task finds after the move' {
     BeforeEach {
         $null = Initialize-HVIn
         Clear-HVInVms
         $script:X = Add-HVInVm -Name 'X' -Vm @{ Ip = '10.20.30.115' }
     }
 
-    It 'a twin after the move: the step that reads the result fails and names both servers, the list ends, the entry stays open' {
+    It 'a twin after the move: the task that reads the result fails and names both servers, the list ends, the entry stays open' {
         $global:HVWorld.MoveLeavesTwin = @('X')
         Invoke-HVIn -Answers @('y', 'y', 'y') | Should -Be 3
         (Get-HVInLines 'FAIL' 'X is registered on this server and on AZL-N1: a twin. Two copies of one VM must never run').Count | Should -Be 1
@@ -223,7 +223,7 @@ Describe 'Phase 5 flow I: what the verify step finds after the move' {
         (Get-HVInEnd 'X').'Now on' | Should -Be '?'
     }
 
-    It 'a usable node that cannot be asked after the move fails the step that reads the result' {
+    It 'a usable node that cannot be asked after the move fails the task that reads the result' {
         $null = Add-HVInVm -Name 'Z' -Node 'azl-n2'
         $global:HVInHook.NodesFailAfterMove = @('azl-n2.corp.example')
         Invoke-HVIn -Answers @('y', 'y', 'y') | Should -Be 3
@@ -231,11 +231,11 @@ Describe 'Phase 5 flow I: what the verify step finds after the move' {
         (Get-HVInLines 'WARN' 'not asked: AZL-N2').Count | Should -Be 1
     }
 
-    It 'a card with another MAC address after the move fails the verify step and says both' {
+    It 'a card with another MAC address after the move fails the verify task and says both' {
         $global:HVInHook.MacAfterMove = @('X')
         $was = $script:X.TestNics[0].MacAddress
         Invoke-HVIn -Answers @('y', 'y', 'y') | Should -Be 3
-        (Get-HVInLines 'FAIL' 'Step I.5 Verify failed: the MAC addresses of X are 00155DFFFFF1 now; they were').Count | Should -Be 1
+        (Get-HVInLines 'FAIL' 'Task I.5 Verify failed: the MAC addresses of X are 00155DFFFFF1 now; they were').Count | Should -Be 1
         (Get-HVInLines 'FAIL' "they were $was before the move").Count | Should -Be 1
     }
 
@@ -243,7 +243,7 @@ Describe 'Phase 5 flow I: what the verify step finds after the move' {
         $null = Add-HVInVm -Name 'Y'
         $global:HVWorld.GuestLostAfterMove = @('X')
         Invoke-HVIn -Marks @('1', '2') -Answers @('y', 'y', 'y', 'y', 'y') | Should -Be 3
-        $text = 'Step I.5 Verify failed: X answered a ping at 10.20.30.115 before the move and does not now. Most likely the switch ports of this server '
+        $text = 'Task I.5 Verify failed: X answered a ping at 10.20.30.115 before the move and does not now. Most likely the switch ports of this server '
         $text += 'do not carry its VLAN (untagged): the physical switch must allow it tagged. '
         $text += 'To move it back: choose ''Move VMs from this server to the cluster'' and mark it.'
         (Get-HVInLines 'FAIL' $text).Count | Should -Be 1

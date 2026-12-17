@@ -1,13 +1,13 @@
-# Step 21.6 for real: rights in Active Directory. It gives the account in Active Directory of the person who does the
+# Task 8.6 for real: rights in Active Directory. It gives the account in Active Directory of the person who does the
 # work the rights of the work that it does not hold yet, each on the one object it names, and nothing else. In this
-# version that is one right: to make units in the place that step 20.2 named, so that the account can make the unit of
-# the new cluster there. The rights are read first; the ones to give are listed in the head of the step, each with its
+# version that is one right: to make units in the place that task 7.2 named, so that the account can make the unit of
+# the new cluster there. The rights are read first; the ones to give are listed in the head of the task, each with its
 # object and what it lets the account do, and what is added to the access list is shown. The sign-in name of the
 # account is typed to do it. Each right is one entry for its object only: it is not handed down to the objects below.
 # It is noted in the record at once. Then every right is read back from the access list of its object.
 
-# The step, from its texts in the data file. Its question, its word and its command are set when it is prepared.
-function New-ChapterTwoRealStep21x6 {
+# The task, from its texts in the data file. Its question, its word and its command are set when it is prepared.
+function New-ChapterTwoRealStep8x6 {
     param($Data)
     $own = @{ Reads = "$($Data.Reads)"; Plan = @(); Given = @(); Lines = @(); Account = '' }
     $step = @{ Id = "$($Data.Id)"; Name = "$($Data.Name)"; Marks = @(); What = @($Data.What); Why = @($Data.Why); Risk = @($Data.Risk)
@@ -20,12 +20,12 @@ function New-ChapterTwoRealStep21x6 {
 
 # The rights in Active Directory of the work, in this version: each @{ Id; Text; On (the object); Lets; Need; Right
 # and Class (what the access list then holds); Does (the entry in plain words, for the command line); Entry (the entry
-# as the directory names it, for the record) }. The rights on the old cluster follow once entry 22 has named it.
+# as the directory names it, for the record) }. The rights on the old cluster follow once step 9 has named it.
 function Get-GiveDirectoryRights {
     param($Give)
     $lets = 'make the unit of the new cluster there. The account owns the unit that it makes: it can make the deployment account in it'
     return @(@{ Id = 'R-1'; Text = 'Make units in the place that was named'; On = "$($Give.Directory.unitPlace)"; Lets = $lets
-            Need = 'entry 28'; Right = 'CreateChild'; Class = $script:ChapterTwoUnitClass; Does = 'to create units'
+            Need = 'step 15'; Right = 'CreateChild'; Class = $script:ChapterTwoUnitClass; Does = 'to create units'
             Entry = 'CreateChild organizationalUnit, this object only' })
 }
 
@@ -39,7 +39,7 @@ function Test-GiveDirectoryAllow {
 # One line per right: OK when the access list of its object allows it to the account itself, MISSING when not, NOT
 # CHECKED when the access list could not be read. $Do: what gives a right that is missing.
 function Get-GiveDirectoryLines {
-    param($Give, [string]$Do = 'This step gives it.')
+    param($Give, [string]$Do = 'This task gives it.')
     $sid = "$($Give.Worker.Directory.Sid)"
     $lines = @()
     foreach ($right in @(Get-GiveDirectoryRights -Give $Give)) {
@@ -53,17 +53,17 @@ function Get-GiveDirectoryLines {
     return $lines
 }
 
-# Why the step is left out this time, or '': it gives with the accounts of step 21.1 of this run, to another account
+# Why the task is left out this time, or '': it gives with the accounts of task 8.1 of this run, to another account
 # than the one that gives.
 function Get-GiveDirectoryLeftOut {
     param($Ctx)
-    if (-not $Ctx.Give) { return 'step 21.1 did not run this time: it signs in to Azure and reads the two accounts' }
+    if (-not $Ctx.Give) { return 'task 8.1 did not run this time: it signs in to Azure and reads the two accounts' }
     if ($Ctx.Give.Both) { return 'one account gives the rights and does the work: an administrator of the domain needs no right given here' }
     return ''
 }
 
-# The rights to give, for the head of the step: one entry each, with its object, what it lets the account do and which
-# entry needs it; then how far each reaches, and what is not given.
+# The rights to give, for the head of the task: one entry each, with its object, what it lets the account do and which
+# step needs it; then how far each reaches, and what is not given.
 function Get-GiveDirectoryList {
     param([object[]]$Rights, [string]$Account)
     $lines = @("To give now, in Active Directory, to $Account, and nothing else:")
@@ -75,7 +75,7 @@ function Get-GiveDirectoryList {
     return @($lines) + @(Split-ChapterTwoText -Text $not -Width 88)
 }
 
-# Prepares the step from what the account holds now, before its head is shown. With nothing to give the step changes
+# Prepares the task from what the account holds now, before its head is shown. With nothing to give the task changes
 # nothing and asks nothing. Returns why it is left out, or ''.
 function Set-GiveDirectoryPlan {
     param($Ctx, $Step)
@@ -116,7 +116,7 @@ function Add-GiveDirectoryRight {
     Write-Line 'OK' "given: $($Right.Text)"
 }
 
-# The work of the step. The rights are read once more right before the giving, so that a second try gives only what is
+# The work of the task. The rights are read once more right before the giving, so that a second try gives only what is
 # still missing, and never more than the question named.
 function Invoke-GiveDirectoryStep {
     param($Ctx, $Step)
@@ -131,7 +131,7 @@ function Invoke-GiveDirectoryStep {
 
 # The rights of the list that the record names as given to the account by this wizard, as their ids. How far such a
 # right reaches is checked in every run, not only in the run that gave it: a second run must not pass over an entry
-# that is too wide. A right that somebody else gave is not in the record, and is not this step's to judge.
+# that is too wide. A right that somebody else gave is not in the record, and is not this task's to judge.
 function Get-GiveDirectoryNoted {
     param($Give)
     try { $account = Get-ChapterTwoAccountName -Sid "$($Give.Worker.Directory.Sid)" } catch { return @() }
@@ -153,7 +153,7 @@ function Get-GiveDirectoryWide {
     return $wide
 }
 
-# Reads the step back: every right of the list reads as held, from the access list of its object, and a right that
+# Reads the task back: every right of the list reads as held, from the access list of its object, and a right that
 # this wizard gave (in this run, or by the record in an earlier one) holds for its object only. The directory has more
 # than one server, and the one that is asked can be a moment behind: the read is made again, up to four times.
 function Test-GiveDirectoryStep {

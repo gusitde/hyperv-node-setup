@@ -1,4 +1,4 @@
-# What chapter 2 reads in Active Directory for the questions of entry 20. It only reads.
+# What chapter 2 reads in Active Directory for the questions of step 7. It only reads.
 
 # The name of the account that runs the wizard, as Windows writes it: DOMAIN\name.
 function Get-ChapterTwoRunningAccount {

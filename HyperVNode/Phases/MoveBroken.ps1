@@ -1,9 +1,9 @@
 # A move by copy that was broken off: its mark in the record is still open (Move/CopyMark.ps1). The
-# first page and the page of phase 5 name each one from what the servers show now: whether the VM is
+# first page and the page of step 5 name each one from what the servers show now: whether the VM is
 # registered at its source and in what state, whether a VM of its id is at the destination (or only
 # a planned VM of its id: the copy, read by Hyper-V and never imported), and which files of the copy
 # lie in its folder there, with their size. A read that fails says so, and nothing is offered for
-# that mark. The page of phase 5 then asks, each on its own: to start the VM again at its source
+# that mark. The page of step 5 then asks, each on its own: to start the VM again at its source
 # (only when it is registered there and not at the destination, is off, and ran before the move),
 # and to remove what is left of the broken copy (the typed word yes; first the planned VM of its id
 # there, if any, then only the files that the mark names, only when no VM of the destination side
@@ -76,8 +76,8 @@ function Get-MoveBrokenRoleText {
     if (-not $r) { return '' }
     if ($r.State -eq 'role') { return ", with its cluster role '$($r.Group.Name)'" }
     if ($r.State -eq 'unknown') { return ", and its cluster role could not be read ($("$($r.Why)".TrimEnd('.')))" }
-    return (", WITHOUT its cluster role (the move took it off before the copy): 'Finish what was left' on the page of phase 5 puts the " +
-        'role back (step R.1)')
+    return (", WITHOUT its cluster role (the move took it off before the copy): 'Finish what was left' on the page of step 5 puts the " +
+        'role back (task R.1)')
 }
 
 # The line of a mark: the copy, and what the servers show now.
@@ -103,5 +103,5 @@ function Get-MoveBrokenLine {
 function Write-MoveBrokenLines {
     try { $open = @(Get-MoveCopyOpen -Record (Read-MoveRecord)) } catch { return }
     foreach ($mark in $open) { Write-Line 'WARN' (Get-MoveBrokenLine -Now (Read-MoveBrokenNow -Mark $mark)) }
-    if ($open.Count -gt 0) { Write-Line 'INFO' 'Phase 5 offers the repairs of a broken copy.' }
+    if ($open.Count -gt 0) { Write-Line 'INFO' 'Step 5 offers the repairs of a broken copy.' }
 }

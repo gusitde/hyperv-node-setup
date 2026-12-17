@@ -1,4 +1,4 @@
-# Names, ids and paths that phase 5 takes from outside: a VM says how it is called, the record of the
+# Names, ids and paths that step 5 takes from outside: a VM says how it is called, the record of the
 # moves says where a VM came from. They decide where the files of a VM go, so each is checked before
 # it is used. What does not fit is never used: the flow then works without it.
 

@@ -1,4 +1,4 @@
-# The stand-in world of phase 5, part 9: a whole run of the phase, as an operator would drive it. ASCII only.
+# The stand-in world of step 5, part 9: a whole run of the step, as an operator would drive it. ASCII only.
 #
 #   $exit = Start-HVMovePhase -Choice 2 -Mark 1 -Answers @('1')
 #
@@ -6,15 +6,15 @@
 # cluster, 4 back; while something is left half done the lines are different). Mark is the list of line numbers that the marking
 # takes (1 to 9 and then a, b, ... of the console list); Answers are the typed answers of the questions that come after the choice
 # and are numbers or words (the place: node, volume, switch); every other question is answered with Default ('yes').
-# A run starts clean: the calls, the lines, the console and the recorded commands of phase 5 are emptied first.
+# A run starts clean: the calls, the lines, the console and the recorded commands of step 5 are emptied first.
 
-# Empties what a run printed and called, and the commands of phase 5 that the world recorded.
+# Empties what a run printed and called, and the commands of step 5 that the world recorded.
 function global:Clear-HVMoveRun {
     Clear-HVRun
     $global:HVWorld.MoveCalls = New-Object System.Collections.ArrayList
 }
 
-# The settings of a run of phase 5: the cluster of the world is named.
+# The settings of a run of step 5: the cluster of the world is named.
 function global:New-HVMoveCfg {
     param([hashtable]$Extra = @{})
     $values = @{ ClusterName = "$($global:HVWorld.Cluster.Name)" }
@@ -22,7 +22,7 @@ function global:New-HVMoveCfg {
     return (New-HVCfg -Extra $values)
 }
 
-# Runs phase 5 once. -Choice 0 queues no choice (the run ends before it, or a flow is called by the test itself).
+# Runs step 5 once. -Choice 0 queues no choice (the run ends before it, or a flow is called by the test itself).
 function global:Start-HVMovePhase {
     param([int]$Choice = 0, [int[]]$Mark = @(), [string[]]$Answers = @(), [string]$Default = 'yes', [hashtable]$Cfg = @{})
     Clear-HVMoveRun

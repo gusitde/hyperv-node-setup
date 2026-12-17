@@ -1,10 +1,10 @@
-# Step 20.2 for real: who and where. It signs in to Azure, asks where the new cluster will live, offering a list wherever
+# Task 7.2 for real: who and where. It signs in to Azure, asks where the new cluster will live, offering a list wherever
 # one can be read, and asks for the people of the work: the administrator who gives the rights and the person who does
 # the work, as a rule two accounts; a person who is both, with one account, says so. It writes the answers into the
 # parameters file. It changes no server, no directory and no cloud: it writes one file next to the script.
 
-# The step, from its texts in the data file. Its question marks are its own questions: it asks no yes before them.
-function New-ChapterTwoRealStep20x2 {
+# The task, from its texts in the data file. Its question marks are its own questions: it asks no yes before them.
+function New-ChapterTwoRealStep7x2 {
     param($Data)
     $step = @{ Id = "$($Data.Id)"; Name = "$($Data.Name)"; Marks = @($Data.Marks); What = @($Data.What); Why = @($Data.Why); Risk = @($Data.Risk)
         Command = "$($Data.Command)"; Data = @{ Reads = "$($Data.Reads)"; Answers = $null }; Again = $true }
@@ -14,14 +14,14 @@ function New-ChapterTwoRealStep20x2 {
     return (New-FlowStep @step)
 }
 
-# Why the step is left out this time, or '': a tool for it is missing, or this session cannot ask.
+# Why the task is left out this time, or '': a tool for it is missing, or this session cannot ask.
 function Get-WhoStepLeftOut {
     param($Step)
     $null = $Step
     $need = @('Az.Accounts', 'Az.Resources', 'RSAT-AD-PowerShell')
     $missing = @(Get-ChapterTwoToolState | Where-Object { $need -contains $_.Tool.Name -and $_.State -ne 'there' } | ForEach-Object { $_.Tool.Name })
-    if ($missing.Count -gt 0) { return "a tool for it is not on this server ($($missing -join ', ')): step 20.1 installs it" }
-    if (-not (Test-CanAsk)) { return 'this session cannot ask: the questions of this step are asked at the console of the server' }
+    if ($missing.Count -gt 0) { return "a tool for it is not on this server ($($missing -join ', ')): task 7.1 installs it" }
+    if (-not (Test-CanAsk)) { return 'this session cannot ask: the questions of this task are asked at the console of the server' }
     return ''
 }
 
@@ -43,8 +43,8 @@ function ConvertTo-WhoSections {
     }
 }
 
-# The work of the step: the questions in their order, then the file. An answer that cannot be used throws: nothing is
-# written then, and the step can be tried again in place.
+# The work of the task: the questions in their order, then the file. An answer that cannot be used throws: nothing is
+# written then, and the task can be tried again in place.
 function Invoke-WhoStep {
     param($Ctx, $Step)
     Assert-ChapterTwoParametersWritable
@@ -61,7 +61,7 @@ function Invoke-WhoStep {
     Write-Table (Get-WhoAnswerRows -Answers $a)
 }
 
-# The answers as the list that the step shows when it has written the file: the people, then the place in Azure and
+# The answers as the list that the task shows when it has written the file: the people, then the place in Azure and
 # the place in Active Directory.
 function Get-WhoAnswerRows {
     param($Answers)
@@ -74,7 +74,7 @@ function Get-WhoAnswerRows {
     return $rows
 }
 
-# Reads the step back: the file holds the answers, and this window works in the chosen subscription.
+# Reads the task back: the file holds the answers, and this window works in the chosen subscription.
 function Test-WhoStep {
     param($Ctx, $Step)
     $null = $Ctx

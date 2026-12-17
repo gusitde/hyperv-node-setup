@@ -55,7 +55,7 @@ Describe 'Storage protection: the disks the plan may use' {
         $s = New-HVDisk -Number 4 -Size 2000000000000
         (Get-DiskRow -Disk $s -Protected @{} -MinBytes 5000000000000).Reason | Should -Match 'smaller than'
     }
-    It 'two empty disks and no DataTarget: a dry run lists the place as missing (exit 1), phase 1 with settings stops with Missing DataTarget (exit 1)' {
+    It 'two empty disks and no DataTarget: a dry run lists the place as missing (exit 1), step 1 with settings stops with Missing DataTarget (exit 1)' {
         $global:HVWorld.Disks = @($global:HVWorld.Disks) + (New-HVDisk -Number 2)
         Set-HVCanAsk $false
         @(Invoke-HyperVNode -Bound $script:Given)[0] | Should -Be 1 -Because 'the place for the VMs is missing'
@@ -99,7 +99,7 @@ Describe 'Storage protection: Assert-DiskStillSafe, the check right before an er
         { Initialize-DataDisk -Cfg $script:Cfg -Row $script:Row } | Should -Throw
         @(Get-HVChangeCalls).Count | Should -Be 0
     }
-    It 'a phase 1 that meets a swapped disk after the typed yes ends with exit 3 and erased nothing' {
+    It 'a step 1 that meets a swapped disk after the typed yes ends with exit 3 and erased nothing' {
         Set-HVDefaultAnswer 'yes'
         $script:Swap = $false
         # the disk answers with another UniqueId once the erase was confirmed (the plan read UID-DATA)
@@ -115,6 +115,6 @@ Describe 'Storage protection: Assert-DiskStillSafe, the check right before an er
         $cfg = New-HVCfg -Extra @{ IsoPath = (New-HVIso -Dir $TestDrive) }
         Get-HVExit (Invoke-PhaseSetup -Cfg $cfg) | Should -Be 3
         @(Get-HVChangeCalls).Count | Should -Be 0
-        (Get-HVLineMatch '^FAIL Step 1\.2 Storage failed: Disk 1 changed since the plan').Count | Should -Be 1
+        (Get-HVLineMatch '^FAIL Task 1\.2 Storage failed: Disk 1 changed since the plan').Count | Should -Be 1
     }
 }

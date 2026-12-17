@@ -1,14 +1,14 @@
 # What a person can do about each reason that keeps a VM from moving, for the list CANNOT MOVE AS THEY
 # ARE (Move/Pick.ps1). The reasons stay as the checks write them (Move/Blockers.ps1, Move/CopyPlan.ps1);
-# here each kind of reason is known by the start of its sentence and gets its step in plain words. A
-# step never promises what this wizard does not do. A reason that already names its step, or that
+# here each kind of reason is known by the start of its sentence and gets its task in plain words. A
+# task never promises what this wizard does not do. A reason that already names its task, or that
 # no entry knows, gets none.
 
-# The step for two disks of one file name (also said by the check of a move by copy).
+# The task for two disks of one file name (also said by the check of a move by copy).
 $script:MoveSameNameStep = ('shut the VM down, rename one of the two disk files, attach it again under its new name, then run the move ' +
     'again')
 
-# Each kind of reason, by a pattern of its sentence, and its step.
+# Each kind of reason, by a pattern of its sentence, and its task.
 $script:MoveReasonSteps = @(
     @{ Match = '^its state is '; Step = 'start it, resume it or shut it down, then run the move again' }
     @{ Match = "^Hyper-V reports '"; Step = 'wait until the backup, the merge or the move has ended (Hyper-V Manager shows it), then move it again' }
@@ -30,7 +30,7 @@ $script:MoveReasonSteps = @(
     @{ Match = '^too little free memory on '; Step = 'free memory on that node, choose another node, or shut the VM down and move it while it is off' }
 )
 
-# The steps for the reasons of one VM, each once, in the order of its reasons.
+# The tasks for the reasons of one VM, each once, in the order of its reasons.
 function Get-MoveReasonSteps {
     param([string[]]$Why)
     $steps = @()

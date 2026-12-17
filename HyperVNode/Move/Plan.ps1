@@ -2,7 +2,7 @@
 # get another switch at the destination or are disconnected there. Hyper-V itself is asked whether
 # the move can be made (Compare-VM, the dry run of a move: it changes nothing and needs the same
 # sign-in between the two servers as the move). A name or a path of the plan goes to a command only
-# as the value of a parameter; in the command line that a step shows, it stands as a quoted literal.
+# as the value of a parameter; in the command line that a task shows, it stands as a quoted literal.
 
 # A plan before Hyper-V was asked. One side is always this server: $From is '' when the VM starts
 # here, else the full name of its node; $To is the full name of the destination.
@@ -65,10 +65,10 @@ function Add-MovePlanCard {
 
 # Sorts what Compare-VM found into the plan. An entry 33012 names a card (Add-MovePlanCard). With
 # -Clustered (the answer the path proof noted for the clustered test VM: @{ ids; error }), an answer
-# whose id the proof saw goes to Deferred: it only means "clustered" and step I.3 checks it again.
+# whose id the proof saw goes to Deferred: it only means "clustered" and task I.3 checks it again.
 # Anything else stops the move: it goes to Refused with Hyper-V's own message and its id. With
 # -Unproven (a run that moves without the proof, for a VM that still has its role) it goes to
-# Deferred as well: nobody has shown which answers only mean "clustered", and step I.3 asks again.
+# Deferred as well: nobody has shown which answers only mean "clustered", and task I.3 asks again.
 function Set-MovePlanFindings {
     param($Plan, [object[]]$Found, $Clustered = $null, [bool]$Unproven = $false)
     $Plan.Connect = @(); $Plan.Disconnect = @(); $Plan.Refused = @(); $Plan.Deferred = @()
@@ -79,7 +79,7 @@ function Set-MovePlanFindings {
         if ("$($entry.MessageId)" -eq '33012') { Add-MovePlanCard -Plan $Plan -Entry $entry -Index $i; continue }
         $said = Get-MoveReportText -Entry $entry
         if ($seen -contains "$($entry.MessageId)") {
-            $later = 'checked again at step I.3 once the role is gone'
+            $later = 'checked again at task I.3 once the role is gone'
             $Plan.Deferred = @($Plan.Deferred) + "Hyper-V says $said while the cluster cares for it, as it did for the test VM: $later"
             continue
         }
@@ -96,16 +96,16 @@ function Get-MoveSignInHint {
     $all = "$($Problem.FullyQualifiedErrorId) $($Problem.Exception.Message) $Problem"
     if ($all -match '(?i)0x8009030E') {
         return (' The node could not act for your account: an account in Protected Users or marked ''sensitive and cannot be delegated'' is ' +
-            'never delegated, and the delegation of phase 2 needs some minutes to reach every domain controller.')
+            'never delegated, and the delegation of step 2 needs some minutes to reach every domain controller.')
     }
     if ($all -notmatch '(?i)credential|logon|0x80090322') { return '' }
-    return (' The sign-in between the two servers failed: phase 2 sets it, and a change in Active Directory needs some minutes to reach ' +
+    return (' The sign-in between the two servers failed: step 2 sets it, and a change in Active Directory needs some minutes to reach ' +
         'every domain controller.')
 }
 
 # The end of a plan line for an answer of Hyper-V about a VM that still has its cluster role, when no
 # answer for a clustered test VM is on record (there is no proof, or the proof holds none).
-$script:MoveUnprovenLater = "it is not known whether that only means 'clustered': checked again at step I.3 once the role is gone"
+$script:MoveUnprovenLater = "it is not known whether that only means 'clustered': checked again at task I.3 once the role is gone"
 
 # A Compare-VM that could not run, sorted into the plan: Deferred when the proof says that it threw
 # for the clustered test VM too and the error is no sign-in error, else Refused. In a run that moves
@@ -119,7 +119,7 @@ function Set-MovePlanThrow {
         return
     }
     if ($ForRole -and $Clustered -and "$($Clustered.error)" -and -not $hint) {
-        $Plan.Deferred = @(("Compare-VM could not run for it while the cluster cares for it ($why), as for the test VM: checked again at step I.3 " +
+        $Plan.Deferred = @(("Compare-VM could not run for it while the cluster cares for it ($why), as for the test VM: checked again at task I.3 " +
             'once the role is gone'))
         return
     }
@@ -134,7 +134,7 @@ function Set-MovePlanThrow {
 # copy plan although Hyper-V cannot be asked about it yet (Set-MoveCopyRolePlan). A plan between this
 # server and a node of two editions (Plan.Editions) is a copy plan without asking Hyper-V, with or
 # without a role (Set-MoveEditionsPlan). -Unproven: the operator said yes to a move without the
-# proof; what Hyper-V says about a VM that still has its role is then checked again at step I.3 and
+# proof; what Hyper-V says about a VM that still has its role is then checked again at task I.3 and
 # does not stop it here. Every call decides the way of the move anew. Never throws. Changes nothing.
 function Test-MovePlan {
     param($Plan, $Clustered = $null, [string]$Pair = '', [bool]$Unproven = $false)
@@ -156,7 +156,7 @@ function Test-MovePlan {
     }
 }
 
-# The commands of the move as they are run, in one line for the step that asks: every name, id
+# The commands of the move as they are run, in one line for the task that asks: every name, id
 # and path as a quoted literal. A card that gets another switch, or is disconnected, is named by
 # its place in Hyper-V's report.
 function Get-MoveCommandText {

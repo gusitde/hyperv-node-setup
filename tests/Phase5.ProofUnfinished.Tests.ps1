@@ -1,5 +1,5 @@
-# Phase 5, flow T (the path proof): a no at each question and what is left where, the unfinished proof (the test VM is on a node), and the
-# proof per node. The cases are a fresh and an unfinished proof, steps T.2 to T.7 with their OnNo texts, and a node
+# Step 5, flow T (the path proof): a no at each question and what is left where, the unfinished proof (the test VM is on a node), and the
+# proof per node. The cases are a fresh and an unfinished proof, tasks T.2 to T.7 with their OnNo texts, and a node
 # that never carried the test VM.
 
 BeforeAll { . (Join-Path $PSScriptRoot 'Helpers/Load.ps1') }
@@ -11,7 +11,7 @@ Describe 'a no at each question: nothing is changed by the question, and the pag
         $run = Invoke-HVProof -Answers @('1', '1', '1', 'y', 'n')
         $run.Exit | Should -Be 2
         $run.Calls.Count | Should -Be 0
-        (Get-HVLineMatch '^INFO T\.2 To the node: not done, by your answer\. Nothing was changed by this step\.').Count | Should -Be 1
+        (Get-HVLineMatch '^INFO T\.2 To the node: not done, by your answer\. Nothing was changed by this task\.').Count | Should -Be 1
         Get-HVProofRecord | Should -BeNullOrEmpty
         Get-HVProofPlaces | Should -Contain 'VM01@host=Running'
         Get-HVProofOthers | Should -Be $global:HVProofOthers0
@@ -21,7 +21,7 @@ Describe 'a no at each question: nothing is changed by the question, and the pag
         $run = Invoke-HVProof -Answers @('1', '1', '1', 'y', 'y', 'y', 'n')
         $run.Exit | Should -Be 2
         $run.Calls | Should -Be @('Move-VM', 'Add-ClusterVirtualMachineRole')
-        (Get-HVLineMatch '^WARN The test VM stays on AZL-N1 under the cluster''s care\. The next ''Prove the path'' starts at step T\.5\.').Count |
+        (Get-HVLineMatch '^WARN The test VM stays on AZL-N1 under the cluster''s care\. The next ''Prove the path'' starts at task T\.5\.').Count |
             Should -Be 1
         Get-HVProofPlaces | Should -Contain 'VM01@azl-n1=Running'
         Get-HVProofOthers | Should -Be $global:HVProofOthers0
@@ -68,7 +68,7 @@ Describe 'the unfinished proof: the test VM is on a node' {
         $run.Calls | Should -Be @('Remove-ClusterGroup', 'Move-VM')
         $global:HVPrompts.Count | Should -Be 4
         Get-HVProofText | Should -Match 'Prove the path: bring the test VM back'
-        Get-HVProofText | Should -Match 'STEP 1/3  T\.5  Out of the cluster''s care'
+        Get-HVProofText | Should -Match 'TASK 1/3  T\.5  Out of the cluster''s care'
         (Get-HVConsoleMatch '^  T\.[1-4] ').Count | Should -Be 0
         Get-HVProofText | Should -Not -Match 'READY TO MOVE\?'
         $proof = (Get-HVProofRecord).proof
@@ -85,7 +85,7 @@ Describe 'the unfinished proof: the test VM is on a node' {
         $run = Invoke-HVProof -Answers @('1', 'y', 'y', 'y')
         $run.Exit | Should -Be 0
         $run.Calls | Should -Be @('Remove-ClusterGroup', 'Move-VM')
-        Get-HVProofText | Should -Match 'STEP 1/4  T\.4  Hyper-V''s answer under the cluster''s care'
+        Get-HVProofText | Should -Match 'TASK 1/4  T\.4  Hyper-V''s answer under the cluster''s care'
         Get-HVProofText | Should -Match 'checked: Hyper-V says for a VM under the cluster''s care: 33001: Other'
         @((Get-HVProofRecord).proof.clustered.ids) | Should -Be @(33001)
     }
@@ -102,7 +102,7 @@ Describe 'the unfinished proof: the test VM is on a node' {
         @((Get-HVProofRecord).moves)[-1].way | Should -Be 'test back'
         @((Get-HVProofRecord).moves)[-1].result | Should -Be 'moved'
     }
-    It 'without a role and without the care steps: T.6 and T.7 only, the proof says the care was skipped' {
+    It 'without a role and without the care tasks: T.6 and T.7 only, the proof says the care was skipped' {
         $null = Invoke-HVProof -Answers @('1', '1', '1', 'y', 'y', 'n', 'n')
         $run = Invoke-HVProof -Answers @('1', 'y', 'y')
         $run.Exit | Should -Be 0
@@ -128,7 +128,7 @@ Describe 'the unfinished proof: the test VM is on a node' {
         $run = Invoke-HVProof -Answers @('1', 'y', 'y')
         $run.Exit | Should -Be 0
         $run.Calls | Should -Be @('Move-VM')
-        (Get-HVLineMatch '^INFO AZL-N2 is not used by phase 5: live migration is off there\.').Count | Should -Be 1
+        (Get-HVLineMatch '^INFO AZL-N2 is not used by step 5: live migration is off there\.').Count | Should -Be 1
         Get-HVProofText | Should -Not -Match 'READY TO MOVE\?'
     }
     It 'with that node not usable now: FAIL with the node and the reason, exit 1, nothing was moved, only the page choice was asked' {
@@ -137,7 +137,7 @@ Describe 'the unfinished proof: the test VM is on a node' {
         $run = Invoke-HVProof -Answers @('1', 'y', 'y')
         $run.Exit | Should -Be 1
         $run.Calls.Count | Should -Be 0
-        $said = '^FAIL The test VM went to AZL-N1 in a proof that did not end, and phase 5 cannot use that node now '
+        $said = '^FAIL The test VM went to AZL-N1 in a proof that did not end, and step 5 cannot use that node now '
         (Get-HVLineMatch ($said + '\(live migration is off there\)\. Nothing was moved\.')).Count | Should -Be 1
         $global:HVPrompts.Count | Should -Be 1
         Get-HVProofPlaces | Should -Contain 'VM01@azl-n1=Running'

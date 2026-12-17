@@ -1,4 +1,4 @@
-# The DISKS table of phase 1 belongs to the older way to name the place for the VMs (no DataTarget). A run with the questions marks the
+# The DISKS table of step 1 belongs to the older way to name the place for the VMs (no DataTarget). A run with the questions marks the
 # place in the STORAGE list and prints no DISKS table; a settings-file run without DataTarget prints it under STORAGE, with the INFO line
 # that says what USE, CHOOSE and SKIP mean; with DataTarget the table is not printed.
 
@@ -31,7 +31,7 @@ Describe 'The DISKS table' {
         (Get-HVConsoleMatch '^==== DISKS ').Count | Should -Be 0
         (Get-HVLineMatch $script:Info).Count | Should -Be 0
     }
-    It 'phase 1 starts with SERVER and PORTS, not with DISKS' {
+    It 'step 1 starts with SERVER and PORTS, not with DISKS' {
         Clear-HVRun
         Enable-HVMarking
         Set-HVAnswers @('1', '', '', '10.10.50.0/24', '', 'ExtSwitch', '', '', '', '', '', '', '', $script:Iso, 'n', 'n', 'y', 'yes', 'y', 'y')

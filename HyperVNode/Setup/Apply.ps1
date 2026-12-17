@@ -1,7 +1,7 @@
-# Phase 1, the changes: one function per step. The step itself (what, why, the question, the
+# Step 1, the changes: one function per task. The task itself (what, why, the question, the
 # check) is in Phases/SetupSteps and Phases/SetupStepsVM.
 
-# Step 1.1: renames the ports. The ports chosen for the switch are found again by their numbers, so
+# Task 1.1: renames the ports. The ports chosen for the switch are found again by their numbers, so
 # that the settings hold their new names.
 function Invoke-SetupStepPorts {
     param($Cfg, $State)
@@ -12,7 +12,7 @@ function Invoke-SetupStepPorts {
     Write-Line 'OK' '1.1 Ports done'
 }
 
-# The path of the ISO as it is after step 1.2: when the volume it is on gets the drive letter of
+# The path of the ISO as it is after task 1.2: when the volume it is on gets the drive letter of
 # the settings, the ISO is read under that letter.
 function Get-SetupIsoPath {
     param($Cfg, $Target)
@@ -21,7 +21,7 @@ function Get-SetupIsoPath {
     return "$($Cfg.IsoPath)"
 }
 
-# Step 1.2: the place of the plan becomes the data volume, or the picked disk is set up as it.
+# Task 1.2: the place of the plan becomes the data volume, or the picked disk is set up as it.
 function Invoke-SetupStepStorage {
     param($Cfg, $State)
     $target = $State.Target
@@ -43,9 +43,9 @@ function Invoke-SetupStepStorage {
     if ($State.Asked) { $Cfg.DataTarget = ''; $Cfg.DataTargetId = ''; Save-Answers $Cfg }
 }
 
-# Step 1.4: installs the Hyper-V role or its PowerShell commands. Ends the pass: with exit code 10
+# Task 1.4: installs the Hyper-V role or its PowerShell commands. Ends the pass: with exit code 10
 # when Windows must restart, or for a second pass at once when Hyper-V runs now. When the role is
-# neither installed nor running afterwards, the pass is not ended here: the check fails the step.
+# neither installed nor running afterwards, the pass is not ended here: the check fails the task.
 function Invoke-SetupStepRole {
     param($State)
     if ($State.Role -in @('Available', 'NoModule')) {
@@ -55,12 +55,12 @@ function Invoke-SetupStepRole {
         if ($restart) { $State.Role = 'RestartPending' } else { $State.Role = Get-HyperVRoleState }
     }
     if ($State.Role -eq 'RestartPending') { $State.Exit = 10; return }
-    # Only a role that runs now lets the phase go on at once. Anything else is left to the check of
-    # the step, which fails it.
+    # Only a role that runs now lets the step go on at once. Anything else is left to the check of
+    # the task, which fails it.
     if ($State.Role -eq 'Running') { $State.Again = $true; $State.Exit = 0 }
 }
 
-# Step 1.6: makes the switch, or finishes the VLAN move that an earlier run left half done.
+# Task 1.6: makes the switch, or finishes the VLAN move that an earlier run left half done.
 function Invoke-SetupStepSwitch {
     param($Cfg, $State)
     if ($State.SwitchState -eq 'absent') {
@@ -73,14 +73,14 @@ function Invoke-SetupStepSwitch {
     Write-Line 'OK' '1.6 Switch done (VLAN move finished)'
 }
 
-# Step 1.7: copies the installation ISO to the data volume.
+# Task 1.7: copies the installation ISO to the data volume.
 function Invoke-SetupStepIso {
     param($Cfg, $State)
     $State.Iso = Copy-IsoToDataVolume -Cfg $Cfg -Source $Cfg.IsoPath
     Write-Line 'OK' "1.7 ISO done: $($State.Iso)"
 }
 
-# Step 1.8: builds the VM around the copied ISO.
+# Task 1.8: builds the VM around the copied ISO.
 function Invoke-SetupStepVM {
     param($Cfg, $State)
     New-NodeVM -Cfg $Cfg -Iso $State.Iso
@@ -89,7 +89,7 @@ function Invoke-SetupStepVM {
 
 # The restart that the Hyper-V role needs, 15 seconds after it is announced.
 function Restart-ForHyperV {
-    Write-Line 'WARN' 'Windows restarts in 15 seconds for Hyper-V (Ctrl+C stops it). After the restart start the wizard and choose phase 1 again.'
+    Write-Line 'WARN' 'Windows restarts in 15 seconds for Hyper-V (Ctrl+C stops it). After the restart start the wizard and choose step 1 again.'
     Start-Sleep -Seconds 15
     Restart-Computer -Force
 }

@@ -1,4 +1,4 @@
-# Phase 2 and a node that answers and does not confirm: it names another cluster, or it has no failover cluster at all. The cluster
+# Step 2 and a node that answers and does not confirm: it names another cluster, or it has no failover cluster at all. The cluster
 # then named a computer that does not belong to it, and the whole link is refused: exit code 1 before the dry run, nothing more is
 # looked up, nothing is written for any account, no record entry, no commands file. Fictional names only. ASCII only.
 
@@ -22,7 +22,7 @@ BeforeAll {
 }
 AfterAll { Restore-HVEnvironment }
 
-Describe 'Phase 2: a node that answers and does not confirm ends the phase before its dry run' {
+Describe 'Step 2: a node that answers and does not confirm ends the step before its dry run' {
     BeforeEach {
         Reset-HV
         Install-HVMocks
@@ -76,7 +76,7 @@ Describe 'Phase 2: a node that answers and does not confirm ends the phase befor
         Invoke-HVLinkRun | Should -Be 1
         (Get-HVLineMatch "says itself that it is a node of the cluster 'OTHER-CL'\.").Count | Should -Be 1
         Get-HVCallCount 'Invoke-TicketPurge' | Should -Be 0
-        (Get-HVLineMatch 'Phase 2 is complete').Count | Should -Be 0
+        (Get-HVLineMatch 'Step 2 is complete').Count | Should -Be 0
     }
     It 'a computer that is a domain controller and has no failover cluster is refused by its own answer: nothing is written' {
         $global:HVWorld.AD['AZL-N2'].Uac = [int64]532480
@@ -86,7 +86,7 @@ Describe 'Phase 2: a node that answers and does not confirm ends the phase befor
             Should -Be 1
         Get-HVCallCount 'Add-DirectoryDelegation' | Should -Be 0
     }
-    It 'in a session that cannot ask the phase ends at once with exit 1 and shows no dry run' {
+    It 'in a session that cannot ask the step ends at once with exit 1 and shows no dry run' {
         Set-HVCanAsk $false
         Set-Denial -Kind 'Other'
         Invoke-HVLinkRun | Should -Be 1
@@ -107,7 +107,7 @@ Describe 'Phase 2: a node that answers and does not confirm ends the phase befor
     }
 }
 
-Describe 'Phase 2: the link is read again for the proof (2.6)' {
+Describe 'Step 2: the link is read again for the proof (2.6)' {
     BeforeEach {
         Reset-HV
         Install-HVMocks
@@ -116,16 +116,16 @@ Describe 'Phase 2: the link is read again for the proof (2.6)' {
         Set-HVDefaultAnswer 'yes'
     }
 
-    It 'a node that says no at the second reading fails step 2.6 (exit 3), and the accounts that this run wrote before are named' {
-        # The answer of AZL-N2 changes after the accounts were written: at the tickets step, just before the proof.
+    It 'a node that says no at the second reading fails task 2.6 (exit 3), and the accounts that this run wrote before are named' {
+        # The answer of AZL-N2 changes after the accounts were written: at the tickets task, just before the proof.
         Mock Invoke-TicketPurge { Add-HVCall 'Invoke-TicketPurge'; Set-HVNodeSays -W $global:HVWorld -Node 'AZL-N2' -NoCluster; $true }
         Invoke-HVLinkRun | Should -Be 3
         @($global:HVAdCalls).Count | Should -Be 4
-        $fail = '^FAIL Step 2\.6 Verify failed: the link could not be read again \(what this run wrote before stays written: ' +
+        $fail = '^FAIL Task 2\.6 Verify failed: the link could not be read again \(what this run wrote before stays written: ' +
             'HV-NODE-01, AZL-N1, AZL-N2, AZL-N3\): the cluster AZL-OLD names AZL-N2 as one of its nodes, but that computer ' +
             '\(azl-n2\.corp\.example\) says itself that it has no failover cluster\.'
         (Get-HVLineMatch $fail).Count | Should -Be 1
-        (Get-HVLineMatch 'Phase 2 is complete').Count | Should -Be 0
+        (Get-HVLineMatch 'Step 2 is complete').Count | Should -Be 0
         $recorded = @(Get-HVRecord | ForEach-Object account)
         $recorded | Should -Be @('HV-NODE-01', 'AZL-N1', 'AZL-N2', 'AZL-N3') -Because 'the record is what the undo of the guide reads'
     }

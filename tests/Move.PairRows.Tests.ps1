@@ -1,19 +1,19 @@
 # What the rest of the wizard says when this server and the cluster run two editions of Windows (S-COPYLINK-5 to S-COPYLINK-8): the
-# readiness rows, the cluster that phase 5 asks for itself, the rights of phase 2 in "Check the rights", and phase 2 itself. VMs move by
-# copy between such a pair, so the delegation of phase 2 is not needed for them. One case per scenario, named after its id: Given is the
+# readiness rows, the cluster that step 5 asks for itself, the rights of step 2 in "Check the rights", and step 2 itself. VMs move by
+# copy between such a pair, so the delegation of step 2 is not needed for them. One case per scenario, named after its id: Given is the
 # set-up, When the action, Then and As measured by the assertions. Fictional names only. ASCII only.
 
 BeforeAll {
     . (Join-Path $PSScriptRoot 'Helpers/Load.ps1')
     $script:NoLink = 'constrained delegation is not needed: VMs move by copy between this server and the cluster (two editions of Windows)'
     $script:LinkLine = '^INFO This server and the cluster run two editions of Windows \(Windows Server and Azure Local\): VMs move between ' +
-        'them by copy, and phase 2 is not needed for that\. Phase 2 is only needed where Hyper-V moves VMs directly; it can still be run\.$'
+        'them by copy, and step 2 is not needed for that\. Step 2 is only needed where Hyper-V moves VMs directly; it can still be run\.$'
     # The pair: no delegation in either direction, this server Windows Server (79), every node Azure Local (406).
     function script:Set-Pair {
         foreach ($account in @($global:HVWorld.AD.Values)) { $account.Targets = @(); $account.Uac = [int64]4096 }
         Set-HVTwoEditions -W $global:HVWorld
     }
-    # The world of phase 2 and of the check of rights: Hyper-V runs, the cluster is there, nothing of the link is written yet.
+    # The world of step 2 and of the check of rights: Hyper-V runs, the cluster is there, nothing of the link is written yet.
     function script:Initialize-LinkWorld {
         Reset-HV
         Install-HVMocks
@@ -36,7 +36,7 @@ BeforeAll {
 }
 AfterAll { Restore-HVEnvironment }
 
-Describe 'The wizard around phase 5 between Windows Server and Azure Local' {
+Describe 'The wizard around step 5 between Windows Server and Azure Local' {
     It 'S-COPYLINK-5: check 10 and the node rows say the delegation is not needed; what a copy needs stays a need' {
         Initialize-HVMoveTest
         Set-Pair
@@ -63,7 +63,7 @@ Describe 'The wizard around phase 5 between Windows Server and Azure Local' {
         (Get-HVLineMatch "^INFO Readiness row '(Sign-in|Node [^']+)' says FAIL").Count | Should -Be 0
     }
 
-    It 'S-COPYLINK-6: no cluster named: phase 5 asks for it and keeps it; when nobody can answer, a FAIL that does not send to phase 2' {
+    It 'S-COPYLINK-6: no cluster named: step 5 asks for it and keeps it; when nobody can answer, a FAIL that does not send to step 2' {
         Initialize-HVMoveTest
         Set-Pair
         $cfg = New-HVCfgAsked -Extra @{ MigrationNetwork = '10.10.50.0/24'; DriveLetter = 'V' }
@@ -72,7 +72,7 @@ Describe 'The wizard around phase 5 between Windows Server and Azure Local' {
         $cfg.ClusterName | Should -Be 'AZL-OLD'
         (Get-HVLineMatch '^OK Cluster AZL-OLD \(azl-old\.corp\.example\): 3 node\(s\)').Count | Should -Be 1
         (Get-HVLineMatch '^FAIL ').Count | Should -Be 0
-        (Get-HVLineMatch 'phase 2 links this server with the cluster first').Count | Should -Be 0
+        (Get-HVLineMatch 'step 2 links this server with the cluster first').Count | Should -Be 0
         $saved = Get-Content -Raw -LiteralPath (Join-Path (Get-HVFolder) 'HyperV-Node.answers.json') | ConvertFrom-Json
         $saved.ClusterName | Should -Be 'AZL-OLD'
         Clear-HVRun
@@ -80,11 +80,11 @@ Describe 'The wizard around phase 5 between Windows Server and Azure Local' {
         $quiet = New-HVCfgAsked -Extra @{ MigrationNetwork = '10.10.50.0/24'; DriveLetter = 'V' }
         Get-HVExit (Invoke-PhaseMove -Cfg $quiet) | Should -Be 1
         (Get-HVLineMatch (Get-HVP5GatePattern -N 4)).Count | Should -Be 1
-        (Get-HVLineMatch '^FAIL .*phase 2').Count | Should -Be 0
+        (Get-HVLineMatch '^FAIL .*step 2').Count | Should -Be 0
         Get-HVCallCount 'Read-Answer' | Should -Be 0
     }
 
-    It 'S-COPYLINK-7: the two rights of phase 2 are NOT NEEDED: no FAIL, no right claimed, and the count says so' {
+    It 'S-COPYLINK-7: the two rights of step 2 are NOT NEEDED: no FAIL, no right claimed, and the count says so' {
         Initialize-LinkWorld
         Install-PairRightsMocks
         Set-HVTwoEditions -W $global:HVWorld
@@ -100,13 +100,13 @@ Describe 'The wizard around phase 5 between Windows Server and Azure Local' {
         @($rows | Where-Object { $_.Result -eq 'FAIL' }).Count | Should -Be 0
         Clear-HVRun
         Invoke-CheckRights -Cfg $cfg | Should -Be 0
-        (Get-HVLineMatch '^INFO Does the signed-in account have the rights in the domain that phase 2 needs\? NOT NEEDED\.$').Count | Should -Be 1
-        (Get-HVLineMatch '^INFO .+ \(phase 2\): NOT NEEDED\. Constrained delegation is not needed: VMs move by copy').Count | Should -Be 2
+        (Get-HVLineMatch '^INFO Does the signed-in account have the rights in the domain that step 2 needs\? NOT NEEDED\.$').Count | Should -Be 1
+        (Get-HVLineMatch '^INFO .+ \(step 2\): NOT NEEDED\. Constrained delegation is not needed: VMs move by copy').Count | Should -Be 2
         (Get-HVLineMatch '^OK Every row that is needed was tested and is a PASS: 10 of 12\. Not needed: 2\.$').Count | Should -Be 1
         (Get-HVLineMatch '^(FAIL|WARN) ').Count | Should -Be 0
     }
 
-    It 'S-COPYLINK-8: phase 2 says once that it is not needed for moves between these two, and it still runs as it is' {
+    It 'S-COPYLINK-8: step 2 says once that it is not needed for moves between these two, and it still runs as it is' {
         Initialize-LinkWorld
         Set-HVTwoEditions -W $global:HVWorld
         Set-HVDefaultAnswer 'yes'

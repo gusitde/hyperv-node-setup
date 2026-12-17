@@ -1,8 +1,8 @@
 # The entry of a run: the banner, the server, the settings, then the first page. A run that names a
-# phase (or the read-only check) does that one thing and ends: that is for a scheduled run.
+# step (or the read-only check) does that one thing and ends: that is for a scheduled run.
 
 # One run. Returns its exit code: 0 done, 1 it cannot go on (see the FAIL line), 2 stopped by the
-# operator, 3 a step failed, 10 Windows must restart first.
+# operator, 3 a task failed, 10 Windows must restart first.
 function Invoke-HyperVNode {
     param([System.Collections.IDictionary]$Bound)
     $ErrorActionPreference = 'Stop'
@@ -16,7 +16,7 @@ function Invoke-HyperVNode {
     if ($cfg.CheckReady) { return (Invoke-CheckReady -Cfg $cfg) }
     if ([int]$cfg.Phase -gt 0) { return (Invoke-Phase -Number ([int]$cfg.Phase) -Cfg $cfg) }
     if (Test-CanAsk) { return (Invoke-FirstPage -Cfg $cfg) }
-    Write-Line 'INFO' 'This session cannot ask: the first page is left out, and phase 1 shows its dry run. -Phase 1 to 6 names another phase.'
+    Write-Line 'INFO' 'This session cannot ask: the first page is left out, and step 1 shows its dry run. -Phase 1 to 6 names another step.'
     return (Invoke-Phase -Number 1 -Cfg $cfg)
 }
 
@@ -47,7 +47,7 @@ function Start-RunLog {
 function Write-RunEnd {
     param([int]$ExitCode)
     $words = @{ '0' = 'done'; '1' = 'it cannot go on, or it is not complete: see the FAIL or WARN line'; '2' = 'stopped by you'
-        '3' = 'a step failed'; '10' = 'Windows must restart first'
+        '3' = 'a task failed'; '10' = 'Windows must restart first'
         '11' = 'this folder holds a new version of the wizard, or the files of an earlier install: start it again' }
     Write-Line 'INFO' "Exit code $ExitCode`: $($words["$ExitCode"])."
 }
@@ -63,7 +63,7 @@ function Write-RunFailed {
 
 # What Setup-HyperVNode.ps1 calls: one run with a log and its detail log (Log/DetailLog.ps1). $Bound
 # holds the parameters that were given, $ScriptRoot the folder of Setup-HyperVNode.ps1. A run that ends
-# with a failed step names entry L before its exit line, unless the first page did. Returns the exit
+# with a failed task names helper L before its exit line, unless the first page did. Returns the exit
 # code of the run.
 function Start-HyperVNode {
     param([System.Collections.IDictionary]$Bound, [string]$ScriptRoot)
@@ -83,7 +83,7 @@ function Start-HyperVNode {
 }
 
 # The end of a run, in the order that leaves the most behind when the window is closed on the way (that
-# ends the process where it is): the exit line (after a failed step the line that names entry L before
+# ends the process where it is): the exit line (after a failed task the line that names helper L before
 # it), the END entry of the detail log, which says that the Windows events of the run follow in their
 # file, the close of the run's log, and last the read of the Windows events (it can take a minute: an INFO
 # line says so first, so that the wait does not look like a hang), with its FACT entry after END

@@ -1,4 +1,4 @@
-# Security of phase 5: the places on the cluster. A volume of the cluster whose path is hostile is never offered and nothing is built from it; a volume whose
+# Security of step 5: the places on the cluster. A volume of the cluster whose path is hostile is never offered and nothing is built from it; a volume whose
 # name is hostile is moved to by its path, and the name is shown cleaned (also in the line that says why a volume is not offered). A quote in a path is
 # a part of the path: the folder under it reaches Move-VM as one value and the Command line holds it doubled in one quoted constant. A refusal changes
 # nothing. ASCII only: a special character is built from its number.

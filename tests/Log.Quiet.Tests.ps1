@@ -1,6 +1,6 @@
 # The look-ups where "not there" is expected are asked quietly, so that the run's log (the transcript) holds no
 # TerminatingError line for them: the VM by its id on the side where it is not (Move/Facts.ps1), the cluster under its own
-# name at the start of phase 5 (Phases/Move.ps1), the permissions of a folder that step 1.8 makes later
+# name at the start of step 5 (Phases/Move.ps1), the permissions of a folder that task 1.8 makes later
 # (Start/Folder.ps1), and a Windows event log with no event of the span (Log/Events.ps1). Fictional names only. ASCII only.
 
 BeforeAll {
@@ -19,8 +19,8 @@ Describe 'Look-ups that expect "not there"' {
 
     # S-QUIET-1 A look-up that expects "not there" writes no error into the run's log.
     #   Given   a VM that is on one side only, a cluster that does not answer under its own name, and a folder of the test
-    #           VM that step 1.8 has not made yet,
-    #   When    phase 5 looks for the VM by its id on both sides, asks the cluster under its name, and step 1.8 reads the
+    #           VM that task 1.8 has not made yet,
+    #   When    step 5 looks for the VM by its id on both sides, asks the cluster under its name, and task 1.8 reads the
     #           owner and the permissions of the folder,
     #   Then    no such look-up is made with -ErrorAction Stop (that is what writes "PS>TerminatingError" into the
     #           transcript), Get-Acl is not run on a path that is not there, and every answer stays what it was,
@@ -59,7 +59,7 @@ Describe 'Look-ups that expect "not there"' {
     # S-QUIET-2 A read of the Windows events that finds none writes nothing into the run's log; a log that cannot be read is said once.
     #   Given   three named logs: one where Windows finds no event of the span (it says so as an error, as Windows does), one that
     #           this account may not read (an error written as Windows writes it), and one whose read stops with an error,
-    #   When    a step fails, and the events of the step are read,
+    #   When    a task fails, and the events of the task are read,
     #   Then    Get-WinEvent is never asked with -ErrorAction Stop (that is what writes "PS>TerminatingError" into the transcript); the
     #           quiet log gives no record and "none in the span"; the two others give no record and "not read (<type>)"; one FACT
     #           line names the two and not the quiet one, and no line of the detail log is an ERROR,
@@ -90,9 +90,9 @@ Describe 'Look-ups that expect "not there"' {
         $step = New-FlowStep -Id '9.6' -Name 'Start the VM' -Action { throw 'the VM did not start' }
         $null = Invoke-FlowSteps -Title 'Probe' -Steps @($step) -Ctx @{ Exit = $null }
         Should -Invoke Get-WinEvent -Times 0 -Exactly -ParameterFilter { $FilterHashtable -and $PesterBoundParameters['ErrorAction'] -eq 'Stop' }
-        $gap = 'the events of the step did not all come in: Fabrikam-Closed/Admin: not read (UnauthorizedAccessException); ' +
+        $gap = 'the events of the task did not all come in: Fabrikam-Closed/Admin: not read (UnauthorizedAccessException); ' +
             'Fabrikam-Broken/Admin: not read (InvalidDataException)'
-        @(Get-HVDetailKind -Path $path -Kind 'FACT' | Where-Object { $_ -like 'the events of the step*' }) | Should -Be @($gap)
+        @(Get-HVDetailKind -Path $path -Kind 'FACT' | Where-Object { $_ -like 'the events of the task*' }) | Should -Be @($gap)
         @(Get-HVDetailKind -Path $path -Kind 'ERROR' | Where-Object { $_ -match 'Get-WinEvent|No events were found' }).Count | Should -Be 0
         Close-DetailLog
     }

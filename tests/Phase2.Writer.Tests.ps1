@@ -1,4 +1,4 @@
-# Phase 2, the account that writes to Active Directory (S-ADUSER-01 to S-ADUSER-08). Step 2.2a reads what the
+# Step 2, the account that writes to Active Directory (S-ADUSER-01 to S-ADUSER-08). Task 2.2a reads what the
 # signed-in account may write before anything is written. When it may not, another account is asked for at the
 # console: its sign-in is checked first, only the writes are made as that account, and its password is nowhere in
 # what the wizard shows or saves. Fictional names only. ASCII only.
@@ -30,7 +30,7 @@ BeforeAll {
 }
 AfterAll { $global:HVWriters = $null; $global:HVWriteAsked = $null; $global:HVSignIns = $null; $global:HVSecretText = $null; Restore-HVEnvironment }
 
-Describe 'Phase 2: the account that writes' {
+Describe 'Step 2: the account that writes' {
     BeforeEach {
         Reset-HV
         Install-HVMocks
@@ -42,7 +42,7 @@ Describe 'Phase 2: the account that writes' {
         $script:Commands = Join-Path (Get-HVFolder) 'HyperV-Node.delegation-commands.txt'
     }
 
-    It 'S-ADUSER-01: the signed-in account may write: step 2.2a asks nothing, and every change is written as that account' {
+    It 'S-ADUSER-01: the signed-in account may write: task 2.2a asks nothing, and every change is written as that account' {
         Invoke-HVLinkRun | Should -Be 0
         @($global:HVWriteAsked) | Should -Be @($script:Accounts | ForEach-Object { ">$_" })
         @($global:HVPrompts | Where-Object { $_ -ceq $script:NamePrompt }).Count | Should -Be 0
@@ -52,7 +52,7 @@ Describe 'Phase 2: the account that writes' {
         $by = @(Get-Content -LiteralPath $script:Record -Raw | ConvertFrom-Json | ForEach-Object { $_.by } | Select-Object -Unique)
         $by | Should -Be @('CORP\hvadmin')
     }
-    It 'S-ADUSER-01: step 2.2a is not needed when nothing is to be written' {
+    It 'S-ADUSER-01: task 2.2a is not needed when nothing is to be written' {
         Invoke-HVLinkRun | Should -Be 0
         $global:HVWriteAsked = @()
         Invoke-HVLinkRun | Should -Be 0
@@ -70,14 +70,14 @@ Describe 'Phase 2: the account that writes' {
         @($global:HVWriteAsked | Where-Object { $_ -like 'CORP\adm.one>*' }).Count | Should -Be 4
         (Get-HVLineMatch '^OK checked: the changes are written as CORP\\adm\.one$').Count | Should -Be 1
     }
-    It 'S-ADUSER-04: the step text and the record of the change name the other account; the read-back and the tickets are the wizard''s own' {
+    It 'S-ADUSER-04: the task text and the record of the change name the other account; the read-back and the tickets are the wizard''s own' {
         $global:HVWorld.NoWrite = @{ '' = '*' }
         Invoke-HVLinkRun -Answers 'y', '1', 'CORP\adm.one' | Should -Be 0
         $as = '*Written on the domain controller dc01.corp.example, as CORP\adm.one, through ADSI*'
         @($global:HVConsole | Where-Object { $_ -like $as }).Count | Should -Be 4
         @(Get-Content -LiteralPath $script:Record -Raw | ConvertFrom-Json | ForEach-Object { $_.by } | Select-Object -Unique) | Should -Be @('CORP\adm.one')
         Get-HVCallCount 'Invoke-TicketPurge' | Should -Be 1
-        (Get-HVLineMatch '^OK Phase 2 is complete').Count | Should -Be 1
+        (Get-HVLineMatch '^OK Step 2 is complete').Count | Should -Be 1
     }
     It 'S-ADUSER-03: the password is nowhere in what is shown, in the record or in the commands file' {
         $global:HVWorld.NoWrite = @{ '' = '*' }
@@ -99,16 +99,16 @@ Describe 'Phase 2: the account that writes' {
         @($global:HVSignIns) | Should -Be @('CORP\adm.typo', 'CORP\adm.one')
         @($global:HVWriters | Select-Object -Unique) | Should -Be @('CORP\adm.one')
     }
-    It 'S-ADUSER-05: after two failed sign-ins nothing is written, the step fails, and the commands file is saved' {
+    It 'S-ADUSER-05: after two failed sign-ins nothing is written, the task fails, and the commands file is saved' {
         $global:HVWorld.NoWrite = @{ '' = '*' }
         $global:HVWorld.SignInFault = @{ 'CORP\adm.typo' = 'the name or the password is not right' }
         Invoke-HVLinkRun -Answers 'y', '1', 'CORP\adm.typo', 'CORP\adm.typo' | Should -Be 3
         @($global:HVSignIns).Count | Should -Be 2
         @($global:HVWriters).Count | Should -Be 0
         @($global:HVPrompts | Where-Object { $_ -ceq $script:NamePrompt }).Count | Should -Be 2
-        $text = '^FAIL Step 2\.2a Validate the account failed: Active Directory does not let the account CORP\\hvadmin change the delegation ' +
+        $text = '^FAIL Task 2\.2a Validate the account failed: Active Directory does not let the account CORP\\hvadmin change the delegation ' +
             'settings of HV-NODE-01, AZL-N1, AZL-N2, AZL-N3: nothing was written\. Domain Admins may make this change\. The commands for a domain ' +
-            'administrator are saved in .*HyperV-Node\.delegation-commands\.txt; after they ran, choose phase 2 again: '
+            'administrator are saved in .*HyperV-Node\.delegation-commands\.txt; after they ran, choose step 2 again: '
         (Get-HVLineMatch $text).Count | Should -Be 1
         Test-Path -LiteralPath $script:Commands | Should -BeTrue
         Test-Path -LiteralPath $script:Record | Should -BeFalse
@@ -124,24 +124,24 @@ Describe 'Phase 2: the account that writes' {
         @($global:HVWriters).Count | Should -Be 0
         @($global:HVLines | Where-Object { $_ -like "WARN The sign-in did not work: $Said*" }).Count | Should -Be 1
     }
-    It 'S-ADUSER-06: no name is typed: the step fails, nothing is written, and the commands for a domain administrator are saved' {
+    It 'S-ADUSER-06: no name is typed: the task fails, nothing is written, and the commands for a domain administrator are saved' {
         $global:HVWorld.NoWrite = @{ '' = @('AZL-N2') }
         Invoke-HVLinkRun -Answers 'y', '1', '' | Should -Be 3
         @($global:HVWriters).Count | Should -Be 0
-        $fail = '^FAIL Step 2\.2a Validate the account failed: Active Directory does not let the account CORP\\hvadmin change ' +
+        $fail = '^FAIL Task 2\.2a Validate the account failed: Active Directory does not let the account CORP\\hvadmin change ' +
             'the delegation settings of AZL-N2: '
         (Get-HVLineMatch $fail).Count | Should -Be 1
         @(Get-Content -LiteralPath $script:Commands | Where-Object { $_ -like 'Set-ADComputer -Identity*' }).Count | Should -Be 4
     }
-    It 'S-ADUSER-06: the other account may not write either: the step fails, and it is named' {
+    It 'S-ADUSER-06: the other account may not write either: the task fails, and it is named' {
         $global:HVWorld.NoWrite = @{ '' = '*'; 'CORP\adm.one' = @('AZL-N1') }
         Invoke-HVLinkRun -Answers 'y', '1', 'CORP\adm.one' | Should -Be 3
         @($global:HVWriters).Count | Should -Be 0
-        $fail = '^FAIL Step 2\.2a Validate the account failed: Active Directory does not let the account CORP\\adm\.one change ' +
+        $fail = '^FAIL Task 2\.2a Validate the account failed: Active Directory does not let the account CORP\\adm\.one change ' +
             'the delegation settings of AZL-N1: '
         (Get-HVLineMatch $fail).Count | Should -Be 1
     }
-    It 'S-ADUSER-07: after a failed step 2.2a the answer r starts it again, and another account can be named then' {
+    It 'S-ADUSER-07: after a failed task 2.2a the answer r starts it again, and another account can be named then' {
         $global:HVWorld.NoWrite = @{ '' = '*' }
         Invoke-HVLinkRun -Answers 'y', '1', '', 'r', '1', 'CORP\adm.one' | Should -Be 0
         @($global:HVWriters | Select-Object -Unique) | Should -Be @('CORP\adm.one')
@@ -157,13 +157,13 @@ Describe 'Phase 2: the account that writes' {
         }
         Invoke-HVLinkRun -Answers 'y', 'y', 'y', 'y', 'r', 'CORP\adm.one' | Should -Be 0
         @($global:HVWriters) | Should -Be @('', '', '', 'CORP\adm.one', 'CORP\adm.one')
-        (Get-HVLineMatch '^FAIL Step 2\.4b Account AZL-N2 failed: Active Directory refused the change of the computer account AZL-N2 ').Count | Should -Be 1
+        (Get-HVLineMatch '^FAIL Task 2\.4b Account AZL-N2 failed: Active Directory refused the change of the computer account AZL-N2 ').Count | Should -Be 1
         (Get-HVConsoleMatch '^  2\.4b +Account AZL-N2 +OK ').Count | Should -Be 1
         $by = @(Get-Content -LiteralPath $script:Record -Raw | ConvertFrom-Json)
         @($by | Where-Object { $_.account -eq 'AZL-N2' })[0].by | Should -Be 'CORP\adm.one'
         @($by | Where-Object { $_.account -eq 'AZL-N1' })[0].by | Should -Be 'CORP\hvadmin'
     }
-    It 'S-ADUSER-08: an account that is not an administrator of the domain gets the warning about the right, and the phase goes on' {
+    It 'S-ADUSER-08: an account that is not an administrator of the domain gets the warning about the right, and the step goes on' {
         $global:HVWorld.WriterAdmin = 'no'
         Invoke-HVLinkRun | Should -Be 0
         $text = '^WARN CORP\\hvadmin is not a member of the domain''s Administrators, Domain Admins or Enterprise Admins\. Setting delegation also ' +
@@ -181,7 +181,7 @@ Describe 'Phase 2: the account that writes' {
     }
 }
 
-Describe 'Phase 2: the three ways to make the changes, and the rights that the moves need' {
+Describe 'Step 2: the three ways to make the changes, and the rights that the moves need' {
     BeforeEach {
         Reset-HV
         Install-HVMocks
@@ -218,7 +218,7 @@ Describe 'Phase 2: the three ways to make the changes, and the rights that the m
         @($global:HVWriters).Count | Should -Be 0
         Test-Path -LiteralPath $script:Commands | Should -BeTrue
     }
-    It 'S-ADUSER-10: the commands file: the wizard writes nothing, waits, reads back that the changes were made, and completes the phase' {
+    It 'S-ADUSER-10: the commands file: the wizard writes nothing, waits, reads back that the changes were made, and completes the step' {
         $global:HVWorld.NoWrite = @{ '' = '*' }
         $global:HVAdminRan = 1
         Invoke-HVLinkRun -Answers 'y', '2', '' | Should -Be 0
@@ -227,17 +227,17 @@ Describe 'Phase 2: the three ways to make the changes, and the rights that the m
         (Get-HVLineMatch '^OK read back from dc01\.corp\.example: every change of the commands is there$').Count | Should -Be 1
         (Get-HVConsoleMatch '^  2\.(3|4a|4b|4c) +Account .* SKIP ').Count | Should -Be 4
         Get-HVCallCount 'Invoke-TicketPurge' | Should -Be 1
-        (Get-HVLineMatch '^OK Phase 2 is complete').Count | Should -Be 1
+        (Get-HVLineMatch '^OK Step 2 is complete').Count | Should -Be 1
         @(Get-Content -LiteralPath $script:Commands | Where-Object { $_ -like 'Set-ADComputer -Identity*' }).Count | Should -Be 4
     }
-    It 'S-ADUSER-11: the commands did not run yet: it says what is not there, and s stops with the phase not complete' {
+    It 'S-ADUSER-11: the commands did not run yet: it says what is not there, and s stops with the step not complete' {
         $global:HVWorld.NoWrite = @{ '' = '*' }
         Invoke-HVLinkRun -Answers 'y', '2', '', 's' | Should -Be 1
         $warn = '^WARN Not there yet, read from dc01\.corp\.example: HV-NODE-01 \(0 of 12 name\(s\), "any authentication protocol" not set\); AZL-N1 '
         (Get-HVLineMatch $warn).Count | Should -Be 1
         @($global:HVWriters).Count | Should -Be 0
-        (Get-HVLineMatch '^OK Phase 2 is complete').Count | Should -Be 0
-        (Get-HVLineMatch '^WARN Phase 2 is not complete: some accounts are still to change\.').Count | Should -Be 1
+        (Get-HVLineMatch '^OK Step 2 is complete').Count | Should -Be 0
+        (Get-HVLineMatch '^WARN Step 2 is not complete: some accounts are still to change\.').Count | Should -Be 1
     }
     It 'S-ADUSER-12: a right that the moves need is missing on a node: it is said at the link, and the link is made all the same' {
         $global:HVWorld.ShareClosed = @('AZL-N2')
@@ -248,7 +248,7 @@ Describe 'Phase 2: the three ways to make the changes, and the rights that the m
     }
 }
 
-Describe 'The reads behind step 2.2a' {
+Describe 'The reads behind task 2.2a' {
     BeforeAll { Reset-HV }
 
     It 'a sign-in is made signed and encrypted, as the account that was typed, and never without a place to sign in to' -Skip:($env:OS -ne 'Windows_NT') {

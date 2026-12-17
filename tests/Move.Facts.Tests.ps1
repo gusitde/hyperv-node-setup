@@ -1,4 +1,4 @@
-# Phase 5, what is read about a VM (Move/Facts.ps1): the VM by its id (never by its name), the names with the fixed MAC addresses,
+# Step 5, what is read about a VM (Move/Facts.ps1): the VM by its id (never by its name), the names with the fixed MAC addresses,
 # the cards with their VLAN and the port profile of the network controller, and the disk files with the chain of their parents.
 # All reads: no changing command ever runs. ASCII only.
 

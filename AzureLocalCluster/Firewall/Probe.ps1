@@ -1,4 +1,4 @@
-# What the firewall test of step 26.4 reads on the server that becomes a node, through the remote session: which
+# What the firewall test of task 13.4 reads on the server that becomes a node, through the remote session: which
 # addresses answer on their port, to which addresses a name resolves there, whether its time source answers, and
 # the proxy it is set to use. Every script here only reads, and nothing is sent but the attempt to connect.
 

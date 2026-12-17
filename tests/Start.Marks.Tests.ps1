@@ -1,7 +1,8 @@
-# The marks of the first page (S-MARK-1 to S-MARK-11). A phase, or an entry of chapter 2, that has run carries a sign in the left
-# margin of its line: the check mark when it is done, ! when it ended any other way, ~ for an entry of chapter 2 that has steps
-# which are a dry run in this version. The lines under the list say what the signs mean and how far each chapter is. A line
-# without a note looks as it always did. Fictional names only. ASCII only: the check mark is built from its number.
+# The marks of the first page (S-MARK-1 to S-MARK-12). A step that has run carries a sign in the left margin of its line:
+# the check mark when it is done, ! when it ended any other way, ~ for a step of chapter 2 that has tasks which are a dry
+# run in this version. Its line says the same in words, and the lines under the list say what the signs mean and how far
+# each chapter is. A line without a note says "not run yet". Fictional names only. ASCII only: the check mark is built
+# from its number.
 
 BeforeAll {
     . (Join-Path $PSScriptRoot 'Helpers/Load.ps1')
@@ -12,11 +13,11 @@ BeforeAll {
     # The first page as it is shown for the notes that are there, as one text. Nothing shown before it is in the text.
     function script:Get-MarkPage {
         $global:HVConsole.Clear()
-        Set-HVAnswers @('10')
+        Set-HVAnswers @('X')
         $null = Read-FirstPageChoice -Cfg $script:Cfg
         return ($global:HVConsole -join "`n")
     }
-    $script:EntryTwenty = @{ Text = 'x'; Phase = 0; Action = 'chapter2'; Key = 20 }
+    $script:StepSeven = @{ Text = 'x'; Phase = 0; Action = 'chapter2'; Key = 7 }
 }
 AfterAll { Restore-HVEnvironment }
 
@@ -26,95 +27,96 @@ Describe 'The marks of the first page' {
         Install-HVMocks
     }
 
-    It 'S-MARK-1: a phase that is done carries the check mark, one that ended any other way carries !, and no other line has a sign' {
+    It 'S-MARK-1: a step that is done carries the check mark, one that ended any other way carries !, and no other line has a sign' {
         foreach ($n in 1, 2, 3, 4, 6) { Save-PhaseResult -Phase $n -Code 0 }
         Save-PhaseResult -Phase 5 -Code 2
         $text = Get-MarkPage
-        foreach ($n in 1, 2, 3, 4, 6) { $text | Should -Match "(?m)^ $($script:Check)   $n\) Phase $n - .+ done \(phase ended " }
-        $text | Should -Match '(?m)^ !   5\) Phase 5 - Move VMs\s+stopped by you \(phase ended '
-        foreach ($key in @('0', '7', '8', '9', '10') + @(20..30) + @('R', '12', 'L', 'U', 'I')) { $text | Should -Match "(?m)^ {4,5}$key\) " }
+        foreach ($n in 1, 2, 3, 4, 6) { $text | Should -Match "(?m)^ $($script:Check)   $n\) Step $n - .+ done \(step ended " }
+        $text | Should -Match '(?m)^ !   5\) Step 5 - Move VMs\s+stopped by you \(step ended '
+        foreach ($key in @('R', 'D', 'T', 'P', 'F', 'S', 'L', 'U', 'I', 'X') + @(7..17)) { $text | Should -Match "(?m)^ {4,5}$key\) " }
         @([regex]::Matches($text, "(?m)^ [$($script:Check)!~] ")).Count | Should -Be 6
-        $text | Should -Match "(?m)^  Marks: $($script:Check) done   ! not complete, stopped or failed   ~ has dry-run steps   no mark: not run yet$"
-        $text | Should -Match '(?m)^  Status: chapter 1: 5 of 6 phases done; chapter 2: 0 of 11 entries done$'
+        $text | Should -Match "(?m)^  Marks: $($script:Check) done   ! not complete, stopped or failed   ~ has dry-run tasks   no mark: not run yet$"
+        $text | Should -Match '(?m)^  Status: chapter 1: 5 of 6 steps done; chapter 2: 0 of 11 steps done$'
     }
 
-    It 'S-MARK-2: with no note at all no line carries a sign, every line is as it always was, and the status counts nothing as done' {
+    It 'S-MARK-2: with no note at all no line carries a sign, every step says "not run yet", and the status counts nothing as done' {
         $text = Get-MarkPage
         @([regex]::Matches($text, "(?m)^ [$($script:Check)!~] ")).Count | Should -Be 0
-        foreach ($n in 1..6) { $text | Should -Match "(?m)^     $n\) Phase $n - .+ not run yet$" }
-        $text | Should -Match '(?m)^    20\) Requirements and rights: is everything there before the work starts\?$'
-        $text | Should -Match '(?m)^  Status: chapter 1: 0 of 6 phases done; chapter 2: 0 of 11 entries done$'
+        foreach ($n in 1..6) { $text | Should -Match "(?m)^     $n\) Step $n - .+ not run yet$" }
+        $text | Should -Match '(?m)^     7\) Step 7 - Check the requirements\s+not run yet$'
+        $text | Should -Match '(?m)^    17\) Step 17 - Take down the old cluster\s+not run yet$'
+        $text | Should -Match '(?m)^  Status: chapter 1: 0 of 6 steps done; chapter 2: 0 of 11 steps done$'
     }
 
-    It 'S-MARK-3: an entry of chapter 2 that only showed its steps carries ~, never the check mark, and is counted as shown' {
-        Invoke-FirstPageEntry -Entry $script:EntryTwenty -Cfg $script:Cfg | Should -Be 0
-        $note = (Read-PhaseState)['20']
+    It 'S-MARK-3: a step of chapter 2 that has dry-run tasks carries ~, never the check mark, and its line and the status say so' {
+        Invoke-FirstPageEntry -Entry $script:StepSeven -Cfg $script:Cfg | Should -Be 0
+        $note = (Read-PhaseState)['7']
         $note.code | Should -Be 0
         $note.dry | Should -BeTrue
         $text = Get-MarkPage
-        $text | Should -Match '(?m)^ ~  20\) Requirements and rights: '
-        $text | Should -Not -Match "(?m)^ $($script:Check)  2\d\) "
-        $text | Should -Match '(?m)^  Status: chapter 1: 0 of 6 phases done; chapter 2: 0 of 11 entries done, 1 with dry-run steps$'
+        $text | Should -Match '(?m)^ ~   7\) Step 7 - Check the requirements\s+has dry-run tasks \(step ended '
+        $text | Should -Not -Match "(?m)^ $($script:Check) +([7-9]|1[0-7])\) "
+        $text | Should -Match '(?m)^  Status: chapter 1: 0 of 6 steps done; chapter 2: 0 of 11 steps done, 1 with dry-run tasks$'
     }
 
-    It 'S-MARK-10: an entry of chapter 2 that read a line as missing or not checked carries !, not ~: it is not complete' {
+    It 'S-MARK-10: a step of chapter 2 that read a line as missing or not checked carries !, not ~: it is not complete' {
         Mock Invoke-ChapterTwoEntry { 1 }
-        Invoke-FirstPageEntry -Entry $script:EntryTwenty -Cfg $script:Cfg | Should -Be 1
-        $note = (Read-PhaseState)['20']
+        Invoke-FirstPageEntry -Entry $script:StepSeven -Cfg $script:Cfg | Should -Be 1
+        $note = (Read-PhaseState)['7']
         $note.code | Should -Be 1
         [bool]$note.dry | Should -BeFalse
         $text = Get-MarkPage
-        $text | Should -Match '(?m)^ !  20\) Requirements and rights: '
-        $text | Should -Match '(?m)^  Status: chapter 1: 0 of 6 phases done; chapter 2: 0 of 11 entries done, 1 not complete$'
+        $text | Should -Match '(?m)^ !   7\) Step 7 - Check the requirements\s+not complete \(step ended '
+        $text | Should -Match '(?m)^  Status: chapter 1: 0 of 6 steps done; chapter 2: 0 of 11 steps done, 1 not complete$'
     }
 
-    # Given entries of chapter 2 that ran and have dry-run steps, one of them after its real steps changed something, and
-    # an entry that is not complete; When the first page is shown; Then ~ says "has dry-run steps" and never "only shown",
+    # Given steps of chapter 2 that ran and have dry-run tasks, one of them after its real tasks changed something, and
+    # a step that is not complete; When the first page is shown; Then ~ says "has dry-run tasks" and never "only shown",
     # and the status has one line per chapter; So that nobody takes a real change for a dry run, and no line under the
     # list breaks in a word; As measured by the legend, the two status lines and their length.
-    It 'S-MARK-11: ~ says that an entry has dry-run steps, never that it was only shown; a long status has one line per chapter' {
-        Save-PhaseResult -Phase 20 -Code 0 -Dry
-        Save-PhaseResult -Phase 21 -Code 2 -Dry
-        Save-PhaseResult -Phase 24 -Code 3
+    It 'S-MARK-11: ~ says that a step has dry-run tasks, never that it was only shown; a long status has one line per chapter' {
+        Save-PhaseResult -Phase 7 -Code 0 -Dry
+        Save-PhaseResult -Phase 8 -Code 2 -Dry
+        Save-PhaseResult -Phase 11 -Code 3
         $text = Get-MarkPage
-        $text | Should -Match '(?m)^ ~  21\) Give the person who does the work the rights for it '
-        $text | Should -Match '(?m)^  Marks: .+ ~ has dry-run steps   no mark: not run yet$'
+        $text | Should -Match '(?m)^ ~   8\) Step 8 - Give the rights\s+has dry-run tasks \(step ended '
+        $text | Should -Match '(?m)^  Marks: .+ ~ has dry-run tasks   no mark: not run yet$'
         $text | Should -Not -Match 'only shown as a dry run'
-        $text | Should -Match '(?m)^  Status: chapter 1: 0 of 6 phases done$'
-        $text | Should -Match '(?m)^          chapter 2: 0 of 11 entries done, 2 with dry-run steps, 1 not complete$'
+        $text | Should -Match '(?m)^  Status: chapter 1: 0 of 6 steps done$'
+        $text | Should -Match '(?m)^          chapter 2: 0 of 11 steps done, 2 with dry-run tasks, 1 not complete$'
         @($text -split "`r?`n" | Where-Object { $_ -match '^\s+(Marks:|Status:|chapter 2:)' -and $_.Length -gt 104 }) | Should -BeNullOrEmpty
     }
 
-    It 'S-MARK-4: an entry of chapter 2 that is done carries the check mark and is counted; one that ended any other way carries !' {
-        Save-PhaseResult -Phase 22 -Code 0
-        Save-PhaseResult -Phase 24 -Code 3
+    It 'S-MARK-4: a step of chapter 2 that is done carries the check mark and is counted; one that ended any other way carries !' {
+        Save-PhaseResult -Phase 9 -Code 0
+        Save-PhaseResult -Phase 11 -Code 3
         $text = Get-MarkPage
-        $text | Should -Match "(?m)^ $($script:Check)  22\) The parameters of the new cluster: "
-        $text | Should -Match '(?m)^ !  24\) Pause one node of the old cluster '
-        $text | Should -Match '(?m)^    23\) Plan and fit: '
-        $text | Should -Match '(?m)^  Status: chapter 1: 0 of 6 phases done; chapter 2: 1 of 11 entries done, 1 not complete$'
+        $text | Should -Match "(?m)^ $($script:Check)   9\) Step 9 - Set the parameters\s+done \(step ended "
+        $text | Should -Match '(?m)^ !  11\) Step 11 - Pause one node\s+a task failed \(step ended '
+        $text | Should -Match '(?m)^    10\) Step 10 - Check the plan\s+not run yet$'
+        $text | Should -Match '(?m)^  Status: chapter 1: 0 of 6 steps done; chapter 2: 1 of 11 steps done, 1 not complete$'
     }
 
-    It 'S-MARK-5: a phase noted done whose line says that it has work again carries !, not the check mark' {
+    It 'S-MARK-5: a step noted done whose line says that it has work again carries !, not the check mark' {
         Save-PhaseResult -Phase 1 -Code 0
         Save-PhaseResult -Phase 5 -Code 0
         $state = Read-PhaseState
         $again = @{ '1' = 'has work again: the test VM VM01 is not on this server'; '5' = 'broken off: the move by copy of VM-A did not end' }
         $entries = @(Get-FirstPageEntries -State $state -Live $again)
-        $entries[1].Mark | Should -Be 'stopped'
-        $entries[5].Mark | Should -Be 'stopped'
+        $entries[0].Mark | Should -Be 'stopped'
+        $entries[4].Mark | Should -Be 'stopped'
         # the line that only adds where the wizard's own move took the test VM leaves the note standing
-        $moved = @{ '1' = 'done (phase ended then); the test VM is on AZL-N1: phase 5 moved it'; NoWork = @('1') }
+        $moved = @{ '1' = 'done (step ended then); the test VM is on AZL-N1: step 5 moved it'; NoWork = @('1') }
         $entries = @(Get-FirstPageEntries -State $state -Live $moved)
-        $entries[1].Mark | Should -Be 'done'
-        $entries[5].Mark | Should -Be 'done'
-        $entries[2].Mark | Should -Be ''
+        $entries[0].Mark | Should -Be 'done'
+        $entries[4].Mark | Should -Be 'done'
+        $entries[1].Mark | Should -Be ''
     }
 
-    It 'S-MARK-6: an entry of chapter 2 that ran in a session that cannot ask leaves no note: its line stays without a sign' {
+    It 'S-MARK-6: a step of chapter 2 that ran in a session that cannot ask leaves no note: its line stays without a sign' {
         Set-HVCanAsk $false
-        Invoke-FirstPageEntry -Entry $script:EntryTwenty -Cfg $script:Cfg | Should -Be 0
-        (Read-PhaseState).ContainsKey('20') | Should -BeFalse
+        Invoke-FirstPageEntry -Entry $script:StepSeven -Cfg $script:Cfg | Should -Be 0
+        (Read-PhaseState).ContainsKey('7') | Should -BeFalse
         Test-Path -LiteralPath $global:HVPhaseStatePath | Should -BeFalse
     }
 
@@ -127,30 +129,56 @@ Describe 'The marks of the first page' {
         Get-PhaseMark -Note $null | Should -Be ''
     }
 
-    It 'S-MARK-8: the page of chapter 2 alone shows the same signs and its own status line' {
-        Save-PhaseResult -Phase 20 -Code 0 -Dry
-        Save-PhaseResult -Phase 22 -Code 0
+    It 'S-MARK-8: the page of chapter 2 alone shows the same signs, the same lines and its own status line' {
+        Save-PhaseResult -Phase 7 -Code 0 -Dry
+        Save-PhaseResult -Phase 9 -Code 0
         Set-HVAnswers @('X')
         Read-ChapterTwoChoice | Should -Be 0
         $text = $global:HVConsole -join "`n"
-        $text | Should -Match '(?m)^ ~  20\) Requirements and rights: '
-        $text | Should -Match "(?m)^ $($script:Check)  22\) The parameters of the new cluster: "
-        $text | Should -Match '(?m)^    21\) Give the person who does the work the rights for it'
-        $text | Should -Match '(?m)^  Status: 1 of 11 entries done, 1 with dry-run steps$'
+        $text | Should -Match '(?m)^ ~   7\) Step 7 - Check the requirements\s+has dry-run tasks \(step ended '
+        $text | Should -Match "(?m)^ $($script:Check)   9\) Step 9 - Set the parameters\s+done \(step ended "
+        $text | Should -Match '(?m)^     8\) Step 8 - Give the rights\s+not run yet$'
+        $text | Should -Match '(?m)^  Status: 1 of 11 steps done, 1 with dry-run tasks$'
     }
 
-    It 'S-MARK-9: the notes of chapter 2 and of the phases share one file: a later run of a phase keeps them, and no other number is read' {
-        Save-PhaseResult -Phase 20 -Code 0 -Dry
+    It 'S-MARK-9: the notes of both chapters share one file: a later run of a step keeps them, and no other number is read' {
+        Save-PhaseResult -Phase 7 -Code 0 -Dry
         Save-PhaseResult -Phase 3 -Code 0
-        Save-PhaseResult -Phase 30 -Code 2
+        Save-PhaseResult -Phase 17 -Code 2
         $state = Read-PhaseState
-        @($state.Keys | Sort-Object { [int]$_ }) | Should -Be @('3', '20', '30')
-        $state['20'].dry | Should -BeTrue
+        @($state.Keys | Sort-Object { [int]$_ }) | Should -Be @('3', '7', '17')
+        $state['7'].dry | Should -BeTrue
         $state['3'].PSObject.Properties['dry'] | Should -BeNullOrEmpty
         $file = Get-Content -LiteralPath $global:HVPhaseStatePath -Raw | ConvertFrom-Json
-        $file | Add-Member -NotePropertyName '7' -NotePropertyValue ([pscustomobject]@{ code = 0; at = 'then' })
-        $file | Add-Member -NotePropertyName '31' -NotePropertyValue ([pscustomobject]@{ code = 0; at = 'then' })
+        $note = [pscustomobject]@{ code = 0; at = 'then' }
+        foreach ($other in '0', '18', '19', '31') { $file | Add-Member -NotePropertyName $other -NotePropertyValue $note }
         ConvertTo-Json -InputObject $file -Depth 3 | Set-Content -LiteralPath $global:HVPhaseStatePath -Encoding UTF8
-        @((Read-PhaseState).Keys | Sort-Object { [int]$_ }) | Should -Be @('3', '20', '30')
+        @((Read-PhaseState).Keys | Sort-Object { [int]$_ }) | Should -Be @('3', '7', '17')
+    }
+
+    # Given a notes file that an earlier version wrote, with the notes of chapter 2 under the numbers 20 to 30; When
+    # the first page reads it; Then each note counts under the number its step has now (20 under 7, 27 under 14), a
+    # note under a number of today wins over an old one of the same step, and the next save writes the numbers of
+    # today alone; So that nobody loses the marks of the work that is done when the wizard is updated; As measured by
+    # the notes that are read, the lines of the page and the numbers in the file after a save.
+    It 'S-MARK-12: notes that an earlier version kept under 20 to 30 are read under 7 to 17, and saved under them' {
+        Save-PhaseResult -Phase 1 -Code 0
+        $file = Get-Content -LiteralPath $global:HVPhaseStatePath -Raw | ConvertFrom-Json
+        $file | Add-Member -NotePropertyName '20' -NotePropertyValue ([pscustomobject]@{ code = 0; at = 'then'; dry = $true })
+        $file | Add-Member -NotePropertyName '27' -NotePropertyValue ([pscustomobject]@{ code = 3; at = 'then' })
+        $file | Add-Member -NotePropertyName '30' -NotePropertyValue ([pscustomobject]@{ code = 0; at = 'then' })
+        $file | Add-Member -NotePropertyName '17' -NotePropertyValue ([pscustomobject]@{ code = 2; at = 'now' })
+        ConvertTo-Json -InputObject $file -Depth 3 | Set-Content -LiteralPath $global:HVPhaseStatePath -Encoding UTF8
+        $state = Read-PhaseState
+        @($state.Keys | Sort-Object { [int]$_ }) | Should -Be @('1', '7', '14', '17')
+        $state['7'].dry | Should -BeTrue
+        $state['14'].code | Should -Be 3
+        $state['17'].at | Should -Be 'now' -Because 'the note of today wins over the one that was kept under 30'
+        $text = Get-MarkPage
+        $text | Should -Match '(?m)^ ~   7\) Step 7 - Check the requirements\s+has dry-run tasks \(step ended then\)$'
+        $text | Should -Match '(?m)^ !  14\) Step 14 - Install a server\s+a task failed \(step ended then\)$'
+        Save-PhaseResult -Phase 2 -Code 0
+        $after = Get-Content -LiteralPath $global:HVPhaseStatePath -Raw | ConvertFrom-Json
+        @($after.PSObject.Properties.Name | Where-Object { $_ -match '^\d+$' } | Sort-Object { [int]$_ }) | Should -Be @('1', '2', '7', '14', '17')
     }
 }

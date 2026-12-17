@@ -1,7 +1,7 @@
 # Stand-ins for the commands of Azure (the Az modules) and of Active Directory that chapter 2 calls. They do nothing and
 # return nothing: a test that needs an answer mocks the command. They exist so that no test can ever run the real command
 # of a module that happens to be installed on the machine of the tests: a real Connect-AzAccount would wait for a person.
-# The same holds for the two commands of Windows with which step 22.3 asks DNS and the neighbour table of the server:
+# The same holds for the two commands of Windows with which task 9.3 asks DNS and the neighbour table of the server:
 # no test asks a real network. ASCII only.
 
 function global:Disable-AzContextAutosave { [CmdletBinding()] param([string]$Scope) }

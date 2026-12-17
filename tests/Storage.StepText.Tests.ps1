@@ -1,5 +1,5 @@
-# Step 1.2 is explained before it is asked: What (Get-SetupStorageNotes: what is erased, what gets the letter, what stays),
-# Why, Command (Get-SetupStorageCommand), and the mark ERASES A DISK with the typed yes for a step that erases.
+# Task 1.2 is explained before it is asked: What (Get-SetupStorageNotes: what is erased, what gets the letter, what stays),
+# Why, Command (Get-SetupStorageCommand), and the mark ERASES A DISK with the typed yes for a task that erases.
 # Fictional names only.
 
 BeforeAll {
@@ -19,7 +19,7 @@ BeforeAll {
 }
 AfterAll { Restore-HVEnvironment }
 
-Describe 'Step 1.2 text: what the step does, for each kind of place' {
+Describe 'Task 1.2 text: what the task does, for each kind of place' {
     BeforeEach {
         Reset-HV -Kind 'running'
         Install-HVMocks
@@ -60,7 +60,7 @@ Describe 'Step 1.2 text: what the step does, for each kind of place' {
     }
 }
 
-Describe 'Step 1.2 text: the command behind the step' {
+Describe 'Task 1.2 text: the command behind the task' {
     BeforeEach {
         Reset-HV -Kind 'running'
         Install-HVMocks
@@ -92,7 +92,7 @@ Describe 'Step 1.2 text: the command behind the step' {
     }
 }
 
-Describe 'Step 1.2 text: the step head, the mark and the typed yes' {
+Describe 'Task 1.2 text: the task head, the mark and the typed yes' {
     BeforeEach {
         Reset-HV -Kind 'running'
         Install-HVMocks
@@ -121,9 +121,9 @@ Describe 'Step 1.2 text: the step head, the mark and the typed yes' {
         $step = New-SetupStepStorage -Cfg $script:Cfg -State $script:State
         $step.Needed | Should -BeTrue; $step.Typed | Should -BeFalse
         @($step.Marks).Count | Should -Be 0
-        $step.Ask | Should -Be 'Run this step?'
+        $step.Ask | Should -Be 'Run this task?'
     }
-    It 'no place: the step is not needed' {
+    It 'no place: the task is not needed' {
         $step = New-SetupStepStorage -Cfg $script:Cfg -State $script:State
         $step.Needed | Should -BeFalse
         $step.Command | Should -BeExactly ''
@@ -132,7 +132,7 @@ Describe 'Step 1.2 text: the step head, the mark and the typed yes' {
         $script:State.Target = & $script:Place 'disk' 'Disk1'
         $step = New-SetupStepStorage -Cfg $script:Cfg -State $script:State
         Write-StepHead -Step $step -Number 2 -Total 7
-        (Get-HVConsoleMatch 'STEP 2/7  1\.2  Storage  \[CHANGES THIS SERVER\]  \[ERASES A DISK\]').Count | Should -Be 1
+        (Get-HVConsoleMatch 'TASK 2/7  1\.2  Storage  \[CHANGES THIS SERVER\]  \[ERASES A DISK\]').Count | Should -Be 1
         (Get-HVConsoleMatch 'What: the RAW disk 1 .* is ERASED').Count | Should -Be 1
         (Get-HVConsoleMatch 'Why:  the VMs get a volume of their own, never C:').Count | Should -Be 1
         (Get-HVConsoleMatch 'Command: Initialize-Disk -Number 1 -PartitionStyle GPT; New-Partition').Count | Should -Be 1

@@ -1,11 +1,11 @@
-# Step 26.3 for real: the readiness check. Microsoft's own checker judges the hardware of the server that step 26.1
+# Task 13.3 for real: the readiness check. Microsoft's own checker judges the hardware of the server that task 13.1
 # named, from this server, through a remote session. Azure runs the same checks before it forms the cluster. The
-# servers that start the cluster together are judged together when entry 26 knows their names of today: the checker
+# servers that start the cluster together are judged together when step 13 knows their names of today: the checker
 # is stricter with a server alone than with the servers of one cluster. It changes nothing and asks nothing. A
-# critical finding makes the line MISSING and the row GAPS; a warning is shown and counted; the entry goes on.
+# critical finding makes the line MISSING and the row GAPS; a warning is shown and counted; the step goes on.
 
-# The step, from its texts in the data file.
-function New-ChapterTwoRealStep26x3 {
+# The task, from its texts in the data file.
+function New-ChapterTwoRealStep13x3 {
     param($Data)
     $step = @{ Id = "$($Data.Id)"; Name = "$($Data.Name)"; Marks = @($Data.Marks); What = @($Data.What); Why = @($Data.Why)
         Command = "$($Data.Command)"; Data = @{ Reads = "$($Data.Reads)"; Lines = @() }; Again = $true }
@@ -15,12 +15,12 @@ function New-ChapterTwoRealStep26x3 {
     return (New-FlowStep @step)
 }
 
-# The one line of the step, from the rows of the checker.
+# The one line of the task, from the rows of the checker.
 function Get-ReadinessLine {
     param([string[]]$Servers)
     $text = 'Microsoft''s checker passes the hardware'
     if (-not (Get-Command -Name Invoke-AzStackHciHardwareValidation -ErrorAction SilentlyContinue)) {
-        $none = @{ Result = 'NOT CHECKED'; Found = 'Microsoft''s checker is not on this server'; Do = 'Step 20.1 installs it.' }
+        $none = @{ Result = 'NOT CHECKED'; Found = 'Microsoft''s checker is not on this server'; Do = 'Task 7.1 installs it.' }
         return (New-ChapterTwoLine -Id 'M-1' -Text $text @none)
     }
     try { $rows = @(ConvertTo-CheckerRows -Results (Invoke-ChapterTwoChecker -Servers $Servers -Kind 'hardware')) }
@@ -36,14 +36,14 @@ function Get-ReadinessLine {
     return (New-ChapterTwoLine -Id 'M-1' -Text $text -Result 'MISSING' -Found "$counts; critical: $($critical -join ', ')" -Do $do)
 }
 
-# The work of the step: which servers are judged together, then the line.
+# The work of the task: which servers are judged together, then the line.
 function Invoke-ReadinessStep {
     param($Ctx, $Step)
     $others = Get-FirewallOthers -File (Read-ChapterTwoParameters) -Index ([int]$Ctx.Server.Index)
     $servers = @("$($Ctx.Server.Name)") + @($others.Names)
     if ($others.Wanted -gt @($others.Names).Count) {
         Write-Line 'INFO' "$($Ctx.Server.Name) is judged alone: the name of today of another server of the start is not known yet."
-        Write-Line 'INFO' 'The checker is stricter with a server alone. Choose this entry for the other server too, then again for this one.'
+        Write-Line 'INFO' 'The checker is stricter with a server alone. Choose this step for the other server too, then again for this one.'
     }
     Write-Line 'INFO' "Microsoft's checker reads $($servers -join ' and '): this takes a minute or two."
     $Step.Data.Lines = @(Get-ReadinessLine -Servers $servers)

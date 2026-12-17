@@ -1,11 +1,11 @@
-# Phase 1: what the plan checks about its inputs before any step: the ports with a driver VLAN, the switch by
+# Step 1: what the plan checks about its inputs before any task: the ports with a driver VLAN, the switch by
 # its exact name, the CPU and memory of the VM against this host, and the ISO (only when the VM is to be built).
 # A session that can ask says yes to every question, a session that cannot ask shows the dry run. Fictional names only.
 
 BeforeAll { . (Join-Path $PSScriptRoot 'Helpers/Load.ps1') }
 AfterAll { Restore-HVEnvironment }
 
-Describe 'Phase 1: the ports, the switch and the size of the VM' {
+Describe 'Step 1: the ports, the switch and the size of the VM' {
     BeforeEach {
         Reset-HV -Kind 'running'
         Install-HVMocks
@@ -54,7 +54,7 @@ Describe 'Phase 1: the ports, the switch and the size of the VM' {
     }
 }
 
-Describe 'Phase 1: the ISO is checked only when the VM is to be built' {
+Describe 'Step 1: the ISO is checked only when the VM is to be built' {
     BeforeEach {
         Reset-HV -Kind 'running'
         Install-HVMocks

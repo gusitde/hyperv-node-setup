@@ -1,10 +1,10 @@
-# What phase 5 needs to know before it offers anything: which nodes it may use, which of them can
+# What step 5 needs to know before it offers anything: which nodes it may use, which of them can
 # take a VM from here, the processors on both sides, whether this server's Windows is older than the
 # cluster's, whether Azure Local's cloud layer runs on the cluster, and whether Active Directory
 # lets a server act for the signed-in account. Read only.
 
-# Why phase 5 does not use a node of the link, or '' for a usable node. Usable: the cluster shows
-# it Up, it said itself that it is a node of the cluster, the delegation is set both ways (phase
+# Why step 5 does not use a node of the link, or '' for a usable node. Usable: the cluster shows
+# it Up, it said itself that it is a node of the cluster, the delegation is set both ways (step
 # 2), its settings could be read, live migration is on there, and it signs in with Kerberos (tested
 # on its own: any other value, an empty one too, is a reason). A node that makes a pair of two
 # editions with this server (TwoEditions: its facts were read) needs neither the delegation nor
@@ -25,8 +25,8 @@ function Get-NodeUnusableWhy {
     return "it signs in to live migration with $auth, not with Kerberos: a move that is started here cannot sign in there"
 }
 
-# The nodes of a link that phase 5 may use, and the others with the reason. Returns
-# @{ Usable; Others }: Usable holds the node rows of the link, Others @{ Name; Why } each. Phase 5
+# The nodes of a link that step 5 may use, and the others with the reason. Returns
+# @{ Usable; Others }: Usable holds the node rows of the link, Others @{ Name; Why } each. Step 5
 # never talks to a node that is not usable.
 function Get-UsableNodes {
     param($Cfg, $Link)

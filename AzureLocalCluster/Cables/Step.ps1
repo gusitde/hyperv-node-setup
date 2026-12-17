@@ -1,8 +1,8 @@
-# Step 26.5 for real: cables and switch. It reads what every network port of the server that step 26.1 named hears
+# Task 13.5 for real: cables and switch. It reads what every network port of the server that task 13.1 named hears
 # by LLDP: the switch, or the server, at the other end of each cable, and what a switch says about the settings that
-# storage with RDMA needs. Windows hears nothing until its LLDP agent is on, so the step asks first: after a yes it
+# storage with RDMA needs. Windows hears nothing until its LLDP agent is on, so the task asks first: after a yes it
 # switches the agent on for the ports that are up, reads for a minute at most, and switches it off again where it
-# was off (Cables/Read.ps1). It signs in to no switch. A no leaves the step out, and the entry goes on.
+# was off (Cables/Read.ps1). It signs in to no switch. A no leaves the task out, and the step goes on.
 # What it judges: every port hears a device; the storage ports are cabled as the parameters say (to the other
 # server of the start, or to switches); the other ports hear a switch; and, for storage through switches, the
 # switch says a frame size of 9216 or more and priority flow control on priority 3. A setting that a switch does
@@ -13,9 +13,9 @@ $script:CablesTexts = [ordered]@{ 'N-1' = 'Every network port that is up hears t
     'N-3' = 'Every port that is not cabled to another server of the start hears a switch'
     'N-4' = 'The switch says the settings that storage with RDMA needs' }
 
-# The step, from its texts in the data file. Its question is asked before anything is switched on. What it changes
+# The task, from its texts in the data file. Its question is asked before anything is switched on. What it changes
 # is a server that becomes a node, not this server: its own mark says what (the mark of the data file).
-function New-ChapterTwoRealStep26x5 {
+function New-ChapterTwoRealStep13x5 {
     param($Data)
     $ask = 'Switch LLDP on for the network ports of this server for a minute, and off again after the read?'
     $step = @{ Id = "$($Data.Id)"; Name = "$($Data.Name)"; Marks = @($Data.Marks); What = @($Data.What); Why = @($Data.Why); Risk = @($Data.Risk)
@@ -38,7 +38,7 @@ function Get-CablesLine {
 function Get-CablesHeardLine {
     param([object[]]$Neighbours)
     $none = @{ Result = 'NOT CHECKED'; Found = 'no network port of the server is up' }
-    if ($Neighbours.Count -eq 0) { return (Get-CablesLine -Id 'N-1' @none -Do 'Connect its ports, then choose this entry again.') }
+    if ($Neighbours.Count -eq 0) { return (Get-CablesLine -Id 'N-1' @none -Do 'Connect its ports, then choose this step again.') }
     $silent = @($Neighbours | Where-Object { -not $_.Heard } | ForEach-Object { $_.Port })
     $all = "$($Neighbours.Count) of $($Neighbours.Count) ports heard a device"
     if ($silent.Count -eq 0) { return (Get-CablesLine -Id 'N-1' -Result 'OK' -Found $all) }
@@ -52,12 +52,12 @@ function Get-CablesHeardLine {
 function Get-CablesStorageLine {
     param([object[]]$Neighbours, [bool]$Switches, $Others)
     $later = @{ Result = 'NOT CHECKED'; Found = 'the name of today of another server of the start is not known yet' }
-    $laterDo = 'Choose this entry for that server too; then this line is read.'
+    $laterDo = 'Choose this step for that server too; then this line is read.'
     if ($Others.Wanted -gt @($Others.Names).Count) { return (Get-CablesLine -Id 'N-2' @later -Do $laterDo) }
     $whose = { param($n) Get-CablesServer -Neighbour $n -Names $Others.Names -Ports $Others.Ports }
     $direct = @($Neighbours | Where-Object { $_.Heard -and (& $whose $_) })
     $ends = @($direct | ForEach-Object { "$($_.Port) hears $(& $whose $_) (its port $($_.DevicePort))" }) -join '; '
-    $fix = 'or change the answer about the storage in step 22.2.'
+    $fix = 'or change the answer about the storage in task 9.2.'
     $none = 'no port is cabled to another server: storage runs through switches'
     if ($Switches -and $direct.Count -eq 0) { return (Get-CablesLine -Id 'N-2' -Result 'OK' -Found $none) }
     $wrong = "the parameters say storage through switches, and $ends"
@@ -80,7 +80,7 @@ function Get-CablesSwitchLine {
     $other = @($rest | Where-Object { -not $_.IsSwitch })
     $unsaid = @{ Result = 'NOT CHECKED'; Found = "$(& $ends $other), which does not say that it is a switch" }
     $do = 'Read at that device what it is: such a port belongs on a switch.'
-    if ($Others.Wanted -gt @($Others.Names).Count) { $do = 'Choose this entry for the other server of the start too: a port that hears it is then known.' }
+    if ($Others.Wanted -gt @($Others.Names).Count) { $do = 'Choose this step for the other server of the start too: a port that hears it is then known.' }
     if ($other.Count -gt 0) { return (Get-CablesLine -Id 'N-3' @unsaid -Do $do) }
     if ($rest.Count -gt 0) { return (Get-CablesLine -Id 'N-3' -Result 'OK' -Found (& $ends $rest)) }
     $silent = @($Neighbours | Where-Object { -not $_.Heard }).Count
@@ -117,7 +117,7 @@ function Get-CablesOthers {
     return $others
 }
 
-# Every line of the step for one server, from what its ports heard and what the parameters say about storage. A
+# Every line of the task for one server, from what its ports heard and what the parameters say about storage. A
 # cluster that starts with one server has no storage between servers: lines N-2 and N-4 are not there then.
 function Get-CablesLines {
     param($File, $Server, [object[]]$Neighbours)
@@ -129,7 +129,7 @@ function Get-CablesLines {
     if ($others.Wanted -gt 0 -and $switches) { Get-CablesRdmaLine -Neighbours $Neighbours }
 }
 
-# The work of the step: on, read, off again; then the table of the ports and the lines.
+# The work of the task: on, read, off again; then the table of the ports and the lines.
 function Invoke-CablesStep {
     param($Ctx, $Step)
     $name = "$($Ctx.Server.Name)"
@@ -146,7 +146,7 @@ function Invoke-CablesStep {
     }
 }
 
-# Reads the step back: LLDP is off again where it was off, and every line is OK, or the step has gaps.
+# Reads the task back: LLDP is off again where it was off, and every line is OK, or the task has gaps.
 function Test-CablesStep {
     param($Step)
     $left = @($Step.Data.LeftOn)

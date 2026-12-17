@@ -1,5 +1,5 @@
 # After "Have the questions asked again" (Settings entry, Reset-AnswersGiven) the cluster question of
-# phase 2 shows the saved name in [brackets], and Enter KEEPS it: the link is read for that cluster, and phase 3 scans it afterwards.
+# step 2 shows the saved name in [brackets], and Enter KEEPS it: the link is read for that cluster, and step 3 scans it afterwards.
 # A name that does not answer is asked again, without brackets. Fictional names only.
 
 BeforeAll { . (Join-Path $PSScriptRoot 'Helpers/Load.ps1') }
@@ -53,7 +53,7 @@ Describe 'Request-WizardCluster after the questions are asked again' {
     }
 }
 
-Describe 'Phase 2 and phase 3 after "Have the questions asked again"' {
+Describe 'Step 2 and step 3 after "Have the questions asked again"' {
     BeforeEach {
         Reset-HV -Kind 'ended'
         Install-HVMocks
@@ -64,7 +64,7 @@ Describe 'Phase 2 and phase 3 after "Have the questions asked again"' {
         $script:Keys = @('ClusterName', 'SwitchName', 'NetAdapterName', 'VMName')
     }
 
-    It 'Enter at the cluster question: phase 2 goes on to its go question (n), the cluster name stays in the settings' {
+    It 'Enter at the cluster question: step 2 goes on to its go question (n), the cluster name stays in the settings' {
         $cfg = New-HVCfgAsked -Extra @{ ClusterName = 'AZL-OLD' } -FromSaved $script:Keys
         Reset-AnswersGiven -Cfg $cfg
         Set-HVAnswers @('', 'n')
@@ -73,10 +73,10 @@ Describe 'Phase 2 and phase 3 after "Have the questions asked again"' {
         $cfg.ClusterName | Should -Be 'AZL-OLD'
         $global:HVAnswers.Count | Should -Be 0
     }
-    It 'the first page: Settings, y, then phase 2 with Enter, then phase 3: the scan reads the cluster' {
+    It 'the first page: Settings, y, then step 2 with Enter, then step 3: the scan reads the cluster' {
         $cfg = New-HVCfgAsked -Extra @{ ClusterName = 'AZL-OLD' } -FromSaved $script:Keys
         $cfg.Given = $script:Keys
-        Set-HVAnswers @('9', 'y', '', '2', '', 'n', '', '3', 'n', '', '10')
+        Set-HVAnswers @('S', 'y', '', '2', '', 'n', '', '3', 'n', '', 'X')
         Get-HVExit (Invoke-FirstPage -Cfg $cfg) | Should -Be 0
         $global:HVAnswers.Count | Should -Be 0
         $global:HVPrompts -contains '  > [AZL-OLD]' | Should -BeTrue

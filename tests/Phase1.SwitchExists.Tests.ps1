@@ -1,10 +1,10 @@
-# Phase 1, step 1.6 on a switch that exists: the VLAN move that an earlier run left half done is shown in the dry run and
-# finished by the step (the host's card gets the VLAN, the drivers lose it). The ports are not resolved again.
+# Step 1, task 1.6 on a switch that exists: the VLAN move that an earlier run left half done is shown in the dry run and
+# finished by the task (the host's card gets the VLAN, the drivers lose it). The ports are not resolved again.
 
 BeforeAll { . (Join-Path $PSScriptRoot 'Helpers/Load.ps1') }
 AfterAll { Restore-HVEnvironment }
 
-Describe 'Phase 1, step 1.6: a switch that exists, the VLAN move to finish' {
+Describe 'Step 1, task 1.6: a switch that exists, the VLAN move to finish' {
     BeforeEach {
         Reset-HV -Kind 'running'
         Install-HVMocks

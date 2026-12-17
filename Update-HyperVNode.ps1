@@ -7,8 +7,8 @@
     Setup-AzureLocalCluster.ps1, the pages, and the folders HyperVNode and AzureLocalCluster, each as a whole) with the
     files of this folder, and compares every one of them by SHA-256. A folder in use that has no chapter 2 yet (it holds
     no folder AzureLocalCluster) gets it with this update.
-    It never changes a file that the wizard saved: the answers, the notes of the phases, the scan, the reports, the
-    records and the logs stay as they are, so the phases you have done stay done. It reads each of them before and
+    It never changes a file that the wizard saved: the answers, the notes of the steps, the scan, the reports, the
+    records and the logs stay as they are, so the steps you have done stay done. It reads each of them before and
     after, and says so. It changes nothing on the server but that folder, and it asks once before it changes it.
 .PARAMETER Folder
     The folder of the wizard you use now: the one that holds your Setup-HyperVNode.ps1. It is asked when left out.
@@ -17,7 +17,7 @@
 .EXAMPLE
     .\Update-HyperVNode.ps1 -Folder 'C:\Program Files\HyperV-Node-Setup'
 .NOTES
-    Exit codes: 0 the folder holds this version now; 1 a check stopped it, or a step failed; 2 you said no.
+    Exit codes: 0 the folder holds this version now; 1 a check stopped it, or a task failed; 2 you said no.
 #>
 [CmdletBinding()]
 param([string]$Folder = '', [switch]$Yes)
@@ -105,7 +105,7 @@ function Get-UpdateOthers {
 }
 
 # The SHA-256 of one file, read while another program may have it open for writing: a wizard that is running
-# from the folder (entry U of its first page starts this update) holds its own log open. '' when the file cannot
+# from the folder (helper U of its first page starts this update) holds its own log open. '' when the file cannot
 # be read at all.
 function Get-UpdateHash {
     param([string]$Path)
@@ -191,8 +191,8 @@ function Get-UpdateDifferent {
 # True from the moment the update changes a file of the folder in use: a failure before it leaves that folder as it was.
 $script:UpdateChanged = $false
 
-# The steps of the update: the first reading of the files that are not the wizard's, the copy aside, the files of
-# the wizard, then the two readings back. Returns @{ Count; Kept; Busy }; throws with the reason when a step
+# The tasks of the update: the first reading of the files that are not the wizard's, the copy aside, the files of
+# the wizard, then the two readings back. Returns @{ Count; Kept; Busy }; throws with the reason when a task
 # fails or a reading does not fit.
 function Invoke-UpdateSteps {
     param([string]$Source, [string]$Folder, [string]$Backup)
@@ -214,7 +214,7 @@ function Confirm-Update {
     Write-UpdateLine 'INFO' "First the folder is copied, as it is, to $Backup."
     Write-UpdateLine 'INFO' 'Then the files of the wizard are replaced with the files of this folder: the two Setup scripts, the pages,'
     Write-UpdateLine 'INFO' 'and the folders HyperVNode and AzureLocalCluster (chapter 2), each as a whole.'
-    Write-UpdateLine 'INFO' 'What the wizard saved stays as it is: answers, notes of the phases, scan, reports, records, logs.'
+    Write-UpdateLine 'INFO' 'What the wizard saved stays as it is: answers, notes of the steps, scan, reports, records, logs.'
     Write-UpdateLine 'INFO' 'Close the wizard first when it is open from that folder.'
     if ($Yes) { return $true }
     Write-Host ''
@@ -226,7 +226,7 @@ function Confirm-Update {
     return $false
 }
 
-# The lines after a step that failed: the reason, and how to put the folder back when its copy was made.
+# The lines after a task that failed: the reason, and how to put the folder back when its copy was made.
 function Write-UpdateFailed {
     param($Problem, [string]$Folder, [string]$Backup)
     Write-UpdateLine 'FAIL' "The update did not end: $($Problem.Exception.Message)"
@@ -262,8 +262,8 @@ function Invoke-Update {
     if (@($done.Busy).Count -gt 0) {
         Write-UpdateLine 'INFO' "Not compared, because a wizard that is running writes to it or holds it open: $(@($done.Busy) -join ', ')"
     }
-    Write-UpdateLine 'INFO' 'Those are what the wizard saved (answers, notes of the phases, scan, reports, records, logs) and what is yours.'
-    Write-UpdateLine 'INFO' "Start the wizard in $Folder as before: the first page shows the phases you have done."
+    Write-UpdateLine 'INFO' 'Those are what the wizard saved (answers, notes of the steps, scan, reports, records, logs) and what is yours.'
+    Write-UpdateLine 'INFO' "Start the wizard in $Folder as before: the first page shows the steps you have done."
     Write-UpdateLine 'INFO' "The folder as it was (version $old) stays in ${backup}: remove it once the new version has run."
     return 0
 }

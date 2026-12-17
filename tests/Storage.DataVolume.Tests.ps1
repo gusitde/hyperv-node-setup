@@ -1,5 +1,5 @@
 # Storage: the data volume V: that already exists. A volume without a usable file system, on a boot or system
-# partition, on a drive of another kind, or too small is a conflict: the phase stops before any change and never formats it
+# partition, on a drive of another kind, or too small is a conflict: the step stops before any change and never formats it
 # by itself. The format of a new partition is tried three times. Fictional names only.
 
 BeforeAll { . (Join-Path $PSScriptRoot 'Helpers/Load.ps1') }
@@ -14,7 +14,7 @@ Describe 'Data volume: a V: without a usable file system is a conflict (no autom
         $script:Cfg = New-HVCfg -Extra @{ MigrationNetwork = '10.10.50.0/24' }
     }
 
-    It 'file system "<FS>": phase 1 ends with exit 1 before any question, zero changes, the manual Format-Volume line is shown' -ForEach @(
+    It 'file system "<FS>": step 1 ends with exit 1 before any question, zero changes, the manual Format-Volume line is shown' -ForEach @(
         @{ FS = '' }, @{ FS = 'RAW' }
     ) {
         $global:HVWorld.Volumes['V'].FileSystem = $FS
@@ -106,7 +106,7 @@ Describe 'Data volume: Format-Volume is tried three times' {
         Get-HVCallCount 'Format-Volume' | Should -Be 3
         Get-HVCallCount 'Start-Sleep:5' | Should -Be 2
     }
-    It 'three failures: the step fails with exit 3, the firewall step is not reached' {
+    It 'three failures: the task fails with exit 3, the firewall task is not reached' {
         $global:HVWorld.FormatFails = 5
         Get-HVExit (Invoke-PhaseSetup -Cfg $script:Cfg) | Should -Be 3
         Get-HVCallCount 'Format-Volume' | Should -Be 3

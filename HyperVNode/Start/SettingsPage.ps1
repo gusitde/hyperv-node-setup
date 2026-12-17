@@ -11,7 +11,7 @@ function Get-SettingOrigin {
 
 # The settings as a table. Left out: the two identities that the questions write for themselves,
 # and the two ways to name the place for the VMs while they are empty (the place is there, or it
-# is marked in phase 1).
+# is marked in step 1).
 function Get-SettingRows {
     param($Cfg)
     $hidden = @('DiskUniqueId', 'DataTargetId')
@@ -86,11 +86,11 @@ function Show-Settings {
         Write-Line 'INFO' 'These settings come from a settings file: change them there. The wizard asks none of them.'
         return 0
     }
-    $why = 'Phase 1 then asks every question again, and phase 2 the cluster, with the values above in [brackets]: Enter keeps each.',
+    $why = 'Step 1 then asks every question again, and step 2 the cluster, with the values above in [brackets]: Enter keeps each.',
     'Nothing on the server is changed by this answer.'
     if (Read-YesNo -Question 'Have the questions asked again?' -Why $why) {
         Reset-AnswersGiven -Cfg $Cfg
-        Write-Line 'OK' 'The questions are asked again the next time phase 1 or phase 2 is chosen.'
+        Write-Line 'OK' 'The questions are asked again the next time step 1 or step 2 is chosen.'
     }
     return 0
 }

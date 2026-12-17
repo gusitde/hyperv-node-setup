@@ -1,4 +1,4 @@
-# The dry run of step 1.2 warns about two things: a data volume with less room than the VM disk can grow to, and a
+# The dry run of task 1.2 warns about two things: a data volume with less room than the VM disk can grow to, and a
 # settings file that is on the volume that gets another letter. Fictional names only.
 
 BeforeAll { . (Join-Path $PSScriptRoot 'Helpers/Load.ps1') }

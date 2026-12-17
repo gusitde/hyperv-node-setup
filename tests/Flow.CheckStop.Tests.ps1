@@ -1,5 +1,5 @@
-# A check step that found what stops the work (Flow/Run.ps1, Flow/Step.ps1; the check of phase 5 in Phases/MoveCheckLines.ps1):
-# its line and its row read STOP, not OK, and the flow goes on so that every later step says why it is left out. Fictional
+# A check task that found what stops the work (Flow/Run.ps1, Flow/Step.ps1; the check of step 5 in Phases/MoveCheckLines.ps1):
+# its line and its row read STOP, not OK, and the flow goes on so that every later task says why it is left out. Fictional
 # names only. ASCII only.
 
 BeforeAll { . (Join-Path $PSScriptRoot 'Helpers/Load.ps1') }
@@ -9,10 +9,10 @@ Describe 'A check that found what stops the move' {
     BeforeEach { Reset-HV; Install-HVMocks }
 
     # S-STOP-1 A check that found a reason that stops the move reads STOP, and the run goes on as before.
-    #   Given   the check step O.1 of a flow found one reason that stops the move of a VM,
+    #   Given   the check task O.1 of a flow found one reason that stops the move of a VM,
     #   When    the flow runs,
     #   Then    the check's line reads "STOP checked: 1 reason(s) stop the move" and its row in the table reads STOP; the next
-    #           step is still reached and left out with its reason (SKIP), and the flow ends without an exit code of its own,
+    #           task is still reached and left out with its reason (SKIP), and the flow ends without an exit code of its own,
     #           so the run goes on to the next VM; a check that found nothing still reads OK,
     #   So that a check that stops a move never looks like a check that passed,
     #   As measured by the lines of the check, the rows of the table, and the exit of the flow.

@@ -1,4 +1,4 @@
-# Phase 1, the dry run of step 1.2 (Write-SetupPlanStorage): the plan line for each kind of place, the warning for too little
+# Step 1, the dry run of task 1.2 (Write-SetupPlanStorage): the plan line for each kind of place, the warning for too little
 # room, the STORAGE section, and the cases where no place is named. A session that cannot ask is the dry run: nothing is
 # changed and nothing is asked. It prints one MEASURE line with the count of changing calls. Fictional names only.
 
@@ -8,7 +8,7 @@ BeforeAll {
 }
 AfterAll { Restore-HVEnvironment }
 
-Describe 'Phase 1 dry run: the plan line of step 1.2 for each kind of place' {
+Describe 'Step 1 dry run: the plan line of task 1.2 for each kind of place' {
     BeforeEach {
         Reset-HV -Kind 'running'
         Install-HVMocks
@@ -75,7 +75,7 @@ Describe 'Phase 1 dry run: the plan line of step 1.2 for each kind of place' {
     }
 }
 
-Describe 'Phase 1 dry run: no DataTarget given' {
+Describe 'Step 1 dry run: no DataTarget given' {
     BeforeEach {
         Reset-HV -Kind 'running'
         Install-HVMocks

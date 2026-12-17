@@ -54,7 +54,7 @@ function Select-ConfigSource {
 
 # The command line, checked against the settings table: the same check as for a settings file, so
 # the two ways cannot differ in what they take. A value is handed on the way the table writes it
-# (V: becomes V, d becomes D:). What is no setting of the table (the phase, the settings file, the
+# (V: becomes V, d becomes D:). What is no setting of the table (the step, the settings file, the
 # safety limit MinDiskTB) is handed on as it is; the migration network and the ISO are checked later,
 # for every source at once. Returns @{ Error; Values }.
 function Read-CommandLine {
@@ -85,7 +85,7 @@ function Merge-CommandLine {
     elseif (@($Bound.Keys) -contains 'DiskNumber') { $Merged['DataTarget'] = ''; $Merged['DataTargetId'] = '' }
 }
 
-# The last step of the settings of a run: the migration network written as its subnet and the ISO
+# The last task of the settings of a run: the migration network written as its subnet and the ISO
 # path without quotes. Returns @{ Cfg; Code }: Code 1 when the migration network is not a subnet.
 function Complete-NodeConfig {
     param($Cfg)

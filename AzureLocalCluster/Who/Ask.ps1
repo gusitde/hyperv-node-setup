@@ -1,7 +1,7 @@
-# The questions of step 20.2, who and where. Wherever a list can be read, the answer is chosen from it by its number:
+# The questions of task 7.2, who and where. Wherever a list can be read, the answer is chosen from it by its number:
 # the subscriptions, the resource groups, the places in Active Directory. A name is typed only where nothing can be
 # listed: a new resource group, another account, another place. Each function returns the answer, or throws with a
-# plain sentence when no usable answer came: the step then stops, and nothing is written.
+# plain sentence when no usable answer came: the task then stops, and nothing is written.
 
 # The sign-in: an account that the Azure commands of this server are signed in with already is offered; else the tenant
 # is asked and the person signs in with a code. The window is set up first, before any sign-in is offered or used:
@@ -58,7 +58,7 @@ function Read-WhoNewGroup {
 function Read-WhoGroup {
     param($Region)
     $groups = @(Get-ChapterTwoGroups -Region "$($Region.Name)" | ForEach-Object { "$($_.ResourceGroupName)" })
-    $new = 'A new resource group, for this cluster alone (entry 21 makes it, after its own question)'
+    $new = 'A new resource group, for this cluster alone (step 8 makes it, after its own question)'
     $pick = Read-Choice -Question "Which resource group in $($Region.Text) holds the new cluster?" -Options (@($groups) + @($new))
     if ($pick -lt 0) { throw 'no resource group was chosen' }
     if ($pick -lt $groups.Count) { return @{ Name = $groups[$pick]; IsNew = $false } }

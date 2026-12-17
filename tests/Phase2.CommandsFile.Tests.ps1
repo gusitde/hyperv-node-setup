@@ -1,6 +1,6 @@
-# Phase 2 and the commands file for a domain administrator (Cluster/Commands.ps1, Phases/Link.ps1): it never outlives the run
+# Step 2 and the commands file for a domain administrator (Cluster/Commands.ps1, Phases/Link.ps1): it never outlives the run
 # that wrote it as if it were current. Its head names the date and time, the host, the cluster and the nodes that confirmed in
-# that run. A later run of phase 2 sets an earlier file aside (renamed with the ending .old, an older .old replaced) when it
+# that run. A later run of step 2 sets an earlier file aside (renamed with the ending .old, an older .old replaced) when it
 # passes the identity check and reaches its dry run, and when the identity check refuses the link; an INFO line says so.
 # The case that went wrong once: run 1 saves a file that names AZL-N3, AZL-N3 then leaves the cluster, and run 2 completes or is refused:
 # no current file names AZL-N3 any more. Fictional names only. ASCII only.
@@ -44,9 +44,9 @@ Describe 'The commands file names the run that wrote it' {
         $null = Invoke-RefusedRun
         $lines = @(Get-Content -LiteralPath $script:File)
         $lines[0] | Should -BeExactly '# Constrained delegation for Hyper-V live migration between HV-NODE-01 and the cluster AZL-OLD, both ways.'
-        $lines[1] | Should -BeExactly '# Saved 2026-12-08 09:41 on HV-NODE-01 by phase 2, for the cluster AZL-OLD.'
+        $lines[1] | Should -BeExactly '# Saved 2026-12-08 09:41 on HV-NODE-01 by step 2, for the cluster AZL-OLD.'
         $lines[2] | Should -BeExactly '# The nodes that confirmed themselves in that run as nodes of AZL-OLD: AZL-N1, AZL-N2, AZL-N3.'
-        $lines[3] | Should -BeExactly ('# These commands hold for that run only: a later run of phase 2 sets this file aside as a file that ends ' +
+        $lines[3] | Should -BeExactly ('# These commands hold for that run only: a later run of step 2 sets this file aside as a file that ends ' +
             'in .old. Never run that one.')
     }
     It 'a node that was left out is not among the nodes that confirmed' {
@@ -56,7 +56,7 @@ Describe 'The commands file names the run that wrote it' {
     }
 }
 
-Describe 'A later run of phase 2 sets the file of an earlier run aside' {
+Describe 'A later run of step 2 sets the file of an earlier run aside' {
     BeforeEach {
         Reset-HV
         Install-HVMocks

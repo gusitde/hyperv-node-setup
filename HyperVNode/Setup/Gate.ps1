@@ -1,6 +1,6 @@
-# Phase 1, between the dry run and the steps: what ends the phase there.
+# Step 1, between the dry run and the tasks: what ends the step there.
 
-# Prints the reasons that stop the phase. A session that cannot ask ends here, after the dry run:
+# Prints the reasons that stop the step. A session that cannot ask ends here, after the dry run:
 # exit code 0, or 1 with a reason to stop.
 function Close-SetupPlan {
     param($State)
@@ -9,12 +9,12 @@ function Close-SetupPlan {
     Write-Host ''
     $State.Exit = 0
     if ($State.Blocked.Count -gt 0 -or $State.Missing.Count -gt 0) { $State.Exit = 1 }
-    if ($State.Todo -eq 0 -and $State.Exit -eq 0) { Write-Line 'INFO' 'DRY RUN: nothing was changed, and phase 1 has nothing left to do.'; return }
+    if ($State.Todo -eq 0 -and $State.Exit -eq 0) { Write-Line 'INFO' 'DRY RUN: nothing was changed, and step 1 has nothing left to do.'; return }
     Write-Line 'INFO' ('DRY RUN: nothing was changed. This session cannot ask: to make the changes, start Setup-HyperVNode.ps1 ' +
-        'at the console of the server and choose phase 1.')
+        'at the console of the server and choose step 1.')
 }
 
-# Before any step: ends the phase on a reason to stop or a missing setting (exit code 1), when
+# Before any task: ends the step on a reason to stop or a missing setting (exit code 1), when
 # only the restart for Hyper-V is left (10), and on a port that the switch cannot use (1).
 function Test-SetupChanges {
     param($Cfg, $State)
@@ -41,7 +41,7 @@ function Test-SetupChanges {
 function Request-SetupRestart {
     param($Cfg)
     Write-Section 'RESTART'
-    Write-Line 'WARN' 'Nothing else is left to do before Windows restarts for Hyper-V. After the restart choose phase 1 again: it goes on at step 1.5.'
+    Write-Line 'WARN' 'Nothing else is left to do before Windows restarts for Hyper-V. After the restart choose step 1 again: it goes on at task 1.5.'
     if (-not $Cfg.RestartIfNeeded) { return }
     if (Read-TypedYes -Question 'Restart Windows now?' -Why 'Anything else than the typed yes: you restart it later yourself.') { Restart-ForHyperV }
 }

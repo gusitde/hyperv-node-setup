@@ -1,10 +1,10 @@
-# Phase 4 (the report), part 3: the report from the saved scan is the same every time and reads no server; the page that cannot be
-# written; the desktop; phases 3 and 4 through the launcher; zero changing calls in every run.
+# Step 4 (the report), part 3: the report from the saved scan is the same every time and reads no server; the page that cannot be
+# written; the desktop; steps 3 and 4 through the launcher; zero changing calls in every run.
 
 BeforeAll { . (Join-Path $PSScriptRoot 'Helpers/Load.ps1') }
 AfterAll { Restore-HVEnvironment }
 
-Describe 'Phase 4: the same report, no server touched' {
+Describe 'Step 4: the same report, no server touched' {
     BeforeEach {
         Reset-HV -Kind 'ended'
         Install-HVMocks
@@ -17,7 +17,7 @@ Describe 'Phase 4: the same report, no server touched' {
     }
 
     Context 'the saved scan is all it reads' {
-        It 'phase 4 in a world with nothing in it (no role, no VM): the report is made, with 0 CIM, Get-VM and Get-VMHost calls' {
+        It 'step 4 in a world with nothing in it (no role, no VM): the report is made, with 0 CIM, Get-VM and Get-VMHost calls' {
             Invoke-HVTestScan | Should -Be 0
             $copy = Join-Path ([System.IO.Path]::GetTempPath()) ('hvscan-' + [guid]::NewGuid().ToString('N') + '.json')
             Copy-Item -LiteralPath (Get-ScanFilePath) -Destination $copy
@@ -39,7 +39,7 @@ Describe 'Phase 4: the same report, no server touched' {
 
     Context 'again from the same scan' {
         BeforeEach { Invoke-HVTestScan | Should -Be 0 }
-        It 'phase 4 run twice gives the same figures, the same findings and the same page' {
+        It 'step 4 run twice gives the same figures, the same findings and the same page' {
             Invoke-HVTestReport | Should -Be 0
             $first = Get-HVSavedReport
             $hash = (Get-FileHash -LiteralPath $script:Page).Hash
@@ -52,7 +52,7 @@ Describe 'Phase 4: the same report, no server touched' {
             (Get-FileHash -LiteralPath $script:Page).Hash | Should -Be $hash
             @($global:HVLines | Where-Object { $_ -notmatch 'is in .*report\.html|checked: the page is there' }) | Should -Be $lines
         }
-        It 'the scan is not changed by the report: its bytes are the same after phase 4' {
+        It 'the scan is not changed by the report: its bytes are the same after step 4' {
             $before = (Get-FileHash -LiteralPath (Get-ScanFilePath)).Hash
             $null = Invoke-HVTestReport
             (Get-FileHash -LiteralPath (Get-ScanFilePath)).Hash | Should -Be $before
@@ -70,13 +70,13 @@ Describe 'Phase 4: the same report, no server touched' {
     Context 'the page and the desktop' {
         BeforeEach { $script:OldRoot = $env:SystemRoot; $env:SystemRoot = 'C:\Windows'; Invoke-HVTestScan | Should -Be 0 }
         AfterEach { $env:SystemRoot = $script:OldRoot }
-        It 'a template that is not there: step 4.4 fails, exit 3, a WARN says why' {
+        It 'a template that is not there: task 4.4 fails, exit 3, a WARN says why' {
             Mock Get-ReportTemplatePath { Join-Path (Get-HVFolder) 'no-template.html' }
             Invoke-HVTestReport | Should -Be 3
             (Get-HVLineMatch '^WARN REPORT-TEMPLATE\.html is not next to the script').Count | Should -Be 1
-            (Get-HVLineMatch '^FAIL Step 4\.4 Report page failed: the report page could not be written$').Count | Should -Be 1
+            (Get-HVLineMatch '^FAIL Task 4\.4 Report page failed: the report page could not be written$').Count | Should -Be 1
             (Get-HVConsoleMatch '^  4\.4 +Report page +FAIL +\d\d:\d\d').Count | Should -Be 1
-            (Get-HVLineMatch '^OK Phase 4 is complete').Count | Should -Be 0
+            (Get-HVLineMatch '^OK Step 4 is complete').Count | Should -Be 0
         }
         It 'a server with a desktop opens the page through explorer.exe with the page as a quoted argument, one without does not' {
             Mock Start-Process { Add-HVCall 'Start-Process' }
@@ -105,7 +105,7 @@ Describe 'Phase 4: the same report, no server touched' {
             Get-HVExit (Invoke-HyperVNode -Bound $bound) | Should -Be 0
             @(Get-HVChangeCalls).Count | Should -Be 0; @($global:HVAdCalls).Count | Should -Be 0
             Test-Path -LiteralPath $script:Page | Should -BeTrue
-            (Get-HVLineMatch '^OK Phase 3 is complete').Count | Should -Be 1; (Get-HVLineMatch '^OK Phase 4 is complete').Count | Should -Be 1
+            (Get-HVLineMatch '^OK Step 3 is complete').Count | Should -Be 1; (Get-HVLineMatch '^OK Step 4 is complete').Count | Should -Be 1
         }
     }
 }

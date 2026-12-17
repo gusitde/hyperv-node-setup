@@ -1,11 +1,11 @@
-# Step 20.5 for real: the rights of the Active Directory account. It reads, from the access list of the place that
-# step 20.2 named, whether the account in Active Directory of the person who does the work may make units there: the
-# right in the directory that entry 21 gives in this version (step 21.6). It changes nothing and asks nothing. A right
-# that is not held does not stop the entry: the row of this step then reads GAPS. The rights on the old cluster (to
-# delete its accounts and its DNS records) and the delegation of chapter 1 are read once entry 22 has named it.
+# Task 7.5 for real: the rights of the Active Directory account. It reads, from the access list of the place that
+# task 7.2 named, whether the account in Active Directory of the person who does the work may make units there: the
+# right in the directory that step 8 gives in this version (task 8.6). It changes nothing and asks nothing. A right
+# that is not held does not stop the step: the row of this task then reads GAPS. The rights on the old cluster (to
+# delete its accounts and its DNS records) and the delegation of chapter 1 are read once step 9 has named it.
 
-# The step, from its texts in the data file.
-function New-ChapterTwoRealStep20x5 {
+# The task, from its texts in the data file.
+function New-ChapterTwoRealStep7x5 {
     param($Data)
     $step = @{ Id = "$($Data.Id)"; Name = "$($Data.Name)"; Marks = @($Data.Marks); What = @($Data.What); Why = @($Data.Why)
         Command = "$($Data.Command)"; Data = @{ Reads = "$($Data.Reads)"; Lines = @() }; Again = $true }
@@ -15,14 +15,14 @@ function New-ChapterTwoRealStep20x5 {
     return (New-FlowStep @step)
 }
 
-# Why the step is left out this time, or '': it reads the account and the place that step 20.2 wrote, with the
+# Why the task is left out this time, or '': it reads the account and the place that task 7.2 wrote, with the
 # commands for Active Directory.
 function Get-RightsDirectoryLeftOut {
     $tool = @(Get-ChapterTwoToolState | Where-Object { $_.Tool.Name -eq 'RSAT-AD-PowerShell' -and $_.State -ne 'there' })
-    if ($tool.Count -gt 0) { return 'a tool for it is not on this server (RSAT-AD-PowerShell): step 20.1 installs it' }
+    if ($tool.Count -gt 0) { return 'a tool for it is not on this server (RSAT-AD-PowerShell): task 7.1 installs it' }
     $file = Read-ChapterTwoParameters
     if ("$($file.who.worker.directoryAccount)" -and "$($file.directory.unitPlace)") { return '' }
-    return 'step 20.2 has not said yet who does the work and where: it writes the account and the place that are read here'
+    return 'task 7.2 has not said yet who does the work and where: it writes the account and the place that are read here'
 }
 
 # The lines about the rights in Active Directory of one account, by its name and its security identifier. A right
@@ -39,9 +39,9 @@ function Get-RightsDirectoryLines {
     return @(Get-GiveDirectoryRights -Give $give | ForEach-Object { New-ChapterTwoLine -Id $_.Id -Text $_.Text -Result 'OK' -Found $found })
 }
 
-# The lines for the account that step 20.2 wrote. An account that cannot be looked up (the directory does not answer),
+# The lines for the account that task 7.2 wrote. An account that cannot be looked up (the directory does not answer),
 # or that the directory does not have any more, makes every line NOT CHECKED with the reason: nothing can be said of
-# its rights, and the entry reads on.
+# its rights, and the step reads on.
 function Get-RightsDirectoryAccountLines {
     param($File, [string]$Name)
     $rights = @(Get-GiveDirectoryRights -Give @{ Directory = $File.directory })
@@ -51,13 +51,13 @@ function Get-RightsDirectoryAccountLines {
         return @($rights | ForEach-Object { New-ChapterTwoLineUnread -Id $_.Id -Text $_.Text -Problem $problem })
     }
     if (-not $user) {
-        $gone = @{ Result = 'NOT CHECKED'; Found = "Active Directory has no account $Name"; Do = 'Step 20.2 names the account again.' }
+        $gone = @{ Result = 'NOT CHECKED'; Found = "Active Directory has no account $Name"; Do = 'Task 7.2 names the account again.' }
         return @($rights | ForEach-Object { New-ChapterTwoLine -Id $_.Id -Text $_.Text @gone })
     }
-    return @(Get-RightsDirectoryLines -Directory $File.directory -Name $Name -Sid "$($user.Sid)" -Do 'Entry 21 gives it (step 21.6).')
+    return @(Get-RightsDirectoryLines -Directory $File.directory -Name $Name -Sid "$($user.Sid)" -Do 'Step 8 gives it (task 8.6).')
 }
 
-# The work of the step: whose rights, where, then the lines.
+# The work of the task: whose rights, where, then the lines.
 function Invoke-RightsDirectoryStep {
     param($Step)
     $file = Read-ChapterTwoParameters
@@ -67,7 +67,7 @@ function Invoke-RightsDirectoryStep {
     Write-ChapterTwoLines -Lines $Step.Data.Lines
 }
 
-# Reads the step back: every right is held, or the step has gaps and says which lines.
+# Reads the task back: every right is held, or the task has gaps and says which lines.
 function Test-RightsDirectoryStep {
     param($Step)
     $lines = @($Step.Data.Lines)

@@ -2,16 +2,16 @@
 # The list is Microsoft's, from its page on the permissions of an Azure Local deployment: six roles for the deployment
 # and two to register the servers with Azure Arc, each on the resource group of the new system. It only reads.
 
-# The roles: Lets is what the role lets the account do, in plain words; Need says which entries of chapter 2 need it.
+# The roles: Lets is what the role lets the account do, in plain words; Need says which steps of chapter 2 need it.
 $script:ChapterTwoRoles = @(
-    @{ Id = 'Z-1'; Name = 'Azure Stack HCI Administrator'; Lets = 'deploy and manage the Azure Local system'; Need = 'entries 28, 29' }
-    @{ Id = 'Z-2'; Name = 'Reader'; Lets = 'see what is in the resource group'; Need = 'every entry' }
-    @{ Id = 'Z-3'; Name = 'Key Vault Data Access Administrator'; Lets = 'let the system read its vault'; Need = 'entry 28' }
-    @{ Id = 'Z-4'; Name = 'Key Vault Secrets Officer'; Lets = 'write and read the secrets in the vault'; Need = 'entry 28' }
-    @{ Id = 'Z-5'; Name = 'Key Vault Contributor'; Lets = 'make the vault'; Need = 'entry 28' }
-    @{ Id = 'Z-6'; Name = 'Storage Account Contributor'; Lets = 'make the storage account of the witness'; Need = 'entries 28, 29' }
-    @{ Id = 'Z-7'; Name = 'Azure Connected Machine Onboarding'; Lets = 'register a server with Azure Arc'; Need = 'entry 27' }
-    @{ Id = 'Z-8'; Name = 'Azure Connected Machine Resource Administrator'; Lets = 'manage the registered servers'; Need = 'entries 27, 28' })
+    @{ Id = 'Z-1'; Name = 'Azure Stack HCI Administrator'; Lets = 'deploy and manage the Azure Local system'; Need = 'steps 15, 16' }
+    @{ Id = 'Z-2'; Name = 'Reader'; Lets = 'see what is in the resource group'; Need = 'every step' }
+    @{ Id = 'Z-3'; Name = 'Key Vault Data Access Administrator'; Lets = 'let the system read its vault'; Need = 'step 15' }
+    @{ Id = 'Z-4'; Name = 'Key Vault Secrets Officer'; Lets = 'write and read the secrets in the vault'; Need = 'step 15' }
+    @{ Id = 'Z-5'; Name = 'Key Vault Contributor'; Lets = 'make the vault'; Need = 'step 15' }
+    @{ Id = 'Z-6'; Name = 'Storage Account Contributor'; Lets = 'make the storage account of the witness'; Need = 'steps 15, 16' }
+    @{ Id = 'Z-7'; Name = 'Azure Connected Machine Onboarding'; Lets = 'register a server with Azure Arc'; Need = 'step 14' }
+    @{ Id = 'Z-8'; Name = 'Azure Connected Machine Resource Administrator'; Lets = 'manage the registered servers'; Need = 'steps 14, 15' })
 
 # A role as Azure defines it: @{ Name; Sets }. Sets: its sets of rights, each with actions and notActions (what it may
 # do with resources) and dataActions and notDataActions (what it may do with the data in them).

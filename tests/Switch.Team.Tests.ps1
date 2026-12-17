@@ -1,4 +1,4 @@
-# Step 1.6, a team of two ports (SET): the host's card is tied to each port in turn and the gateway must answer
+# Task 1.6, a team of two ports (SET): the host's card is tied to each port in turn and the gateway must answer
 # through each; the tie is removed again in every case. A port whose physical switch port does not carry the
 # host's network is found now, not at the first failover. A session that can ask says yes to every question.
 
@@ -13,7 +13,7 @@ Describe 'Switch team: every port is tested by itself' {
         Set-HVTeamOneAddress
     }
 
-    It 'both ports answer: the step is OK, the card was tied once to each port and the tie removed once' {
+    It 'both ports answer: the task is OK, the card was tied once to each port and the tie removed once' {
         Invoke-HVSwitchPhase (Get-HVTeamExtra) | Should -Be 0
         Get-HVCallCount 'Set-VMNetworkAdapterTeamMapping' | Should -Be 2
         Get-HVCallCount 'Remove-VMNetworkAdapterTeamMapping' | Should -Be 1
@@ -34,11 +34,11 @@ Describe 'Switch team: every port is tested by itself' {
         [array]::IndexOf($c, 'Set-VMNetworkAdapterTeamMapping') | Should -BeGreaterThan ([array]::IndexOf($c, 'New-VMSwitch'))
         Get-HVCallCount 'Start-Sleep:5' | Should -Be 0
     }
-    It 'the gateway does not answer through the second port: the step fails with the sentence that names the port, exit 3' {
+    It 'the gateway does not answer through the second port: the task fails with the sentence that names the port, exit 3' {
         $global:HVWorld.MoveIp = $true
         $global:HVWorld.GwDownOnPort = 'Port2'
         Invoke-HVSwitchPhase (Get-HVTeamExtra) | Should -Be 3
-        $fail = '^FAIL Step 1\.6 Switch failed: the host.s network did not come back through the switch '
+        $fail = '^FAIL Task 1\.6 Switch failed: the host.s network did not come back through the switch '
         $why = '\(the gateway 10\.10\.50\.1 does not answer through Port2 alone: '
         $port = 'the physical switch port of Port2 does not carry the host.s network\)'
         (Get-HVLineMatch ($fail + $why + $port)).Count | Should -Be 1
@@ -75,7 +75,7 @@ Describe 'Switch team: every port is tested by itself' {
     }
 }
 
-Describe 'Switch team: when the ports cannot be tested one by one the step goes on with a note' {
+Describe 'Switch team: when the ports cannot be tested one by one the task goes on with a note' {
     BeforeEach {
         Reset-HV -Kind 'running'
         Install-HVMocks
@@ -84,7 +84,7 @@ Describe 'Switch team: when the ports cannot be tested one by one the step goes 
         $script:Untested = '^WARN the two ports of the team were not tested one by one \((.*)\): check that both physical switch ports carry the same VLANs$'
     }
 
-    It 'the mapping command throws: the step succeeds with the note, nothing was tied so nothing is untied, no gateway failure' {
+    It 'the mapping command throws: the task succeeds with the note, nothing was tied so nothing is untied, no gateway failure' {
         $global:HVWorld.TeamMapFails = $true
         Invoke-HVSwitchPhase (Get-HVTeamExtra) | Should -Be 0
         $w = @(Get-HVLineMatch $script:Untested)

@@ -1,11 +1,11 @@
-# Phase 3 (the scan), part 4: step 3.4 Transfer test. It writes two test files, so it is a step of its own, marked
+# Step 3 (the scan), part 4: task 3.4 Transfer test. It writes two test files, so it is a task of its own, marked
 # [WRITES TEST FILES] and asked ("Measure the transfer rate?", default no). It is left out with its reason when no scanned node
-# answers on TCP 445 or the session cannot ask. A test that does not work fails that step only: the scan is saved all the same.
+# answers on TCP 445 or the session cannot ask. A test that does not work fails that task only: the scan is saved all the same.
 
 BeforeAll { . (Join-Path $PSScriptRoot 'Helpers/Load.ps1') }
 AfterAll { Remove-Variable HVBrokenReason -Scope Global -ErrorAction SilentlyContinue; Restore-HVEnvironment }
 
-Describe 'Phase 3: the transfer test' {
+Describe 'Step 3: the transfer test' {
     BeforeEach {
         Reset-HV -Kind 'ended'
         Install-HVMocks
@@ -30,7 +30,7 @@ Describe 'Phase 3: the transfer test' {
         It 'the head says it writes test files, what is written and where, why, and the command' {
             Set-HVAnswers @('y')
             $null = & $script:Scan
-            (Get-HVConsoleMatch '^  STEP 4/5  3\.4  Transfer test  \[WRITES TEST FILES\]$').Count | Should -Be 1
+            (Get-HVConsoleMatch '^  TASK 4/5  3\.4  Transfer test  \[WRITES TEST FILES\]$').Count | Should -Be 1
             (Get-HVConsoleMatch $script:Question).Count | Should -Be 1
             (Get-HVConsoleMatch 'What: writes a 1 GB test file to V: on this host and one to the temp folder of AZL-N1 \(ADMIN\$\\Temp\),$').Count |
                 Should -Be 1
@@ -61,20 +61,20 @@ Describe 'Phase 3: the transfer test' {
     Context 'a test that does not work' {
         BeforeEach { Install-HVBrokenTransfer -Reason 'the test file could not be written'; Set-HVAnswers @('y') }
 
-        It 'row FAIL, the FAIL line says the phase goes on without it, exit 0, and 3.5 still runs' {
+        It 'row FAIL, the FAIL line says the step goes on without it, exit 0, and 3.5 still runs' {
             & $script:Scan | Should -Be 0
-            $line = '^FAIL Step 3\.4 Transfer test failed: the test file could not be written\. The phase goes on without it\.$'
+            $line = '^FAIL Task 3\.4 Transfer test failed: the test file could not be written\. The step goes on without it\.$'
             (Get-HVLineMatch $line).Count | Should -Be 1
             (Get-HVConsoleMatch '^  3\.4 +Transfer test +FAIL +\d\d:\d\d').Count | Should -Be 1
             (Get-HVConsoleMatch '^  3\.5 +Save +OK +\d\d:\d\d').Count | Should -Be 1
-            (Get-HVLineMatch '^OK Phase 3 is complete\. Nothing was changed on this host or on the cluster\.$').Count | Should -Be 1
-            (Get-HVLineMatch '^WARN Phase 3 is not complete').Count | Should -Be 0
+            (Get-HVLineMatch '^OK Step 3 is complete\. Nothing was changed on this host or on the cluster\.$').Count | Should -Be 1
+            (Get-HVLineMatch '^WARN Step 3 is not complete').Count | Should -Be 0
         }
-        It 'the reason and the sentence "The phase goes on without it." are two sentences, whatever the reason ends with' {
+        It 'the reason and the sentence "The step goes on without it." are two sentences, whatever the reason ends with' {
             # The reason of the real test (Complete-TransferResult) ends with a closing bracket and no full stop.
             Install-HVBrokenTransfer -Reason 'the test file could not be written (ADMIN$ is closed)'
             $null = & $script:Scan
-            (Get-HVLineMatch '\(ADMIN\$ is closed\)\. The phase goes on without it\.$').Count | Should -Be 1
+            (Get-HVLineMatch '\(ADMIN\$ is closed\)\. The step goes on without it\.$').Count | Should -Be 1
         }
         It 'the scan is saved with the error, not measured' {
             $null = & $script:Scan
@@ -97,10 +97,10 @@ Describe 'Phase 3: the transfer test' {
             Set-HVAnswers @('n')
             & $script:Scan | Should -Be 0
             Get-HVCallCount 'Measure-TransferPath' | Should -Be 0
-            (Get-HVLineMatch '^INFO 3\.4 Transfer test: not done, by your answer\. Nothing was changed by this step\.$').Count | Should -Be 1
+            (Get-HVLineMatch '^INFO 3\.4 Transfer test: not done, by your answer\. Nothing was changed by this task\.$').Count | Should -Be 1
             (Get-HVConsoleMatch '^  3\.4 +Transfer test +SKIP').Count | Should -Be 1
             (Get-HVConsoleMatch '^  3\.5 +Save +OK +\d\d:\d\d').Count | Should -Be 1
-            (Get-HVLineMatch '^OK Phase 3 is complete').Count | Should -Be 1
+            (Get-HVLineMatch '^OK Step 3 is complete').Count | Should -Be 1
         }
         It 'n: the saved scan says the rate was not measured' {
             Set-HVAnswers @('n')
@@ -117,18 +117,18 @@ Describe 'Phase 3: the transfer test' {
             Set-HVCanAsk $false
             & $script:Scan | Should -Be 0
             $line = '^INFO 3\.4 Transfer test: not done, this session cannot ask, and the test writes files only after a yes\. ' +
-                'Nothing was changed by this step\.$'
+                'Nothing was changed by this task\.$'
             (Get-HVLineMatch $line).Count | Should -Be 1
             Get-HVCallCount 'Read-Answer' | Should -Be 0; Get-HVCallCount 'Measure-TransferPath' | Should -Be 0
             @(Get-HVChangeCalls).Count | Should -Be 0
             (Get-HVConsoleMatch '^  3\.4 +Transfer test +SKIP').Count | Should -Be 1
             (& $script:Saved).path.measured | Should -BeFalse
         }
-        It 'no node answers on TCP 445: left out with its reason, no question, row SKIP, the next step runs' {
+        It 'no node answers on TCP 445: left out with its reason, no question, row SKIP, the next task runs' {
             foreach ($n in 'azl-n1', 'azl-n2', 'azl-n3') { $global:HVWorld.Ports["$n.corp.example:445"] = $false }
             Set-HVAnswers @('y')
             & $script:Scan | Should -Be 0
-            $line = '^INFO 3\.4 Transfer test: not done, no scanned node answers on TCP 445 from this host\. Nothing was changed by this step\.$'
+            $line = '^INFO 3\.4 Transfer test: not done, no scanned node answers on TCP 445 from this host\. Nothing was changed by this task\.$'
             (Get-HVLineMatch $line).Count | Should -Be 1
             Get-HVCallCount 'Read-Answer' | Should -Be 0; Get-HVCallCount 'Measure-TransferPath' | Should -Be 0
             $global:HVAnswers.Count | Should -Be 1 -Because 'the y was never asked for'
@@ -142,7 +142,7 @@ Describe 'Phase 3: the transfer test' {
             $global:HVWorld.Volumes['V'].SizeRemaining = [int64]1GB
             Set-HVAnswers @('y')
             & $script:Scan | Should -Be 0
-            $line = '^INFO 3\.4 Transfer test: not done, the data volume V: has less than 2048 MB free\. Nothing was changed by this step\.$'
+            $line = '^INFO 3\.4 Transfer test: not done, the data volume V: has less than 2048 MB free\. Nothing was changed by this task\.$'
             (Get-HVLineMatch $line).Count | Should -Be 1
             Get-HVCallCount 'Read-Answer' | Should -Be 0; Get-HVCallCount 'Measure-TransferPath' | Should -Be 0
             (Get-HVConsoleMatch '^  3\.4 +Transfer test +SKIP').Count | Should -Be 1
@@ -170,15 +170,15 @@ Describe 'Phase 3: the transfer test' {
             $script:Still = 'A file of the transfer test is still there: V:\\HVNode-speedtest-aaaa1111\.tmp\. Delete it by hand\. Nothing else was changed\.$'
         }
 
-        It 'a complete phase says so in the OK line, in place of "Nothing was changed", exit 0' {
+        It 'a complete step says so in the OK line, in place of "Nothing was changed", exit 0' {
             & $script:Scan | Should -Be 0
-            (Get-HVLineMatch "^OK Phase 3 is complete\. $script:Still").Count | Should -Be 1
+            (Get-HVLineMatch "^OK Step 3 is complete\. $script:Still").Count | Should -Be 1
             (Get-HVLineMatch 'Nothing was changed on this host or on the cluster').Count | Should -Be 0
         }
-        It 'a phase that is not complete says so in the WARN line, exit 1' {
+        It 'a step that is not complete says so in the WARN line, exit 1' {
             $global:HVWorld.VmRowsFail = @('azl-n2.corp.example')
             & $script:Scan | Should -Be 1
-            (Get-HVLineMatch "^WARN Phase 3 is not complete: .* What was read is saved\. $script:Still").Count | Should -Be 1
+            (Get-HVLineMatch "^WARN Step 3 is not complete: .* What was read is saved\. $script:Still").Count | Should -Be 1
             (Get-HVLineMatch 'Nothing was changed on this host or on the cluster').Count | Should -Be 0
         }
         It 'left is no part of the saved scan: the path has no key left' {
@@ -190,7 +190,7 @@ Describe 'Phase 3: the transfer test' {
             Install-HVBrokenTransfer -Reason 'the test file could not be written.'
             & $script:Scan | Should -Be 0
             (Get-HVLineMatch '^WARN The transfer rate was not measured').Count | Should -Be 1
-            (Get-HVLineMatch '^OK Phase 3 is complete\. Nothing was changed on this host or on the cluster\.$').Count | Should -Be 1
+            (Get-HVLineMatch '^OK Step 3 is complete\. Nothing was changed on this host or on the cluster\.$').Count | Should -Be 1
         }
         It 'two files are listed with a semicolon' {
             $global:HVWorld.Transfer.left = @('V:\a.tmp', '\\azl-n1.corp.example\ADMIN$\Temp\b.tmp')
@@ -203,13 +203,13 @@ Describe 'Phase 3: the transfer test' {
         It 'a cluster that is only partly read: the not-complete WARN alone, exit 1' {
             $global:HVWorld.VmRowsFail = @('azl-n2.corp.example')
             & $script:Scan | Should -Be 1
-            (Get-HVLineMatch '^WARN Phase 3 is not complete').Count | Should -Be 1
-            (Get-HVLineMatch '^OK Phase 3 is complete').Count | Should -Be 0
+            (Get-HVLineMatch '^WARN Step 3 is not complete').Count | Should -Be 1
+            (Get-HVLineMatch '^OK Step 3 is complete').Count | Should -Be 0
         }
         It 'a whole cluster: the OK line alone, exit 0' {
             & $script:Scan | Should -Be 0
-            (Get-HVLineMatch '^OK Phase 3 is complete').Count | Should -Be 1
-            (Get-HVLineMatch '^WARN Phase 3 is not complete').Count | Should -Be 0
+            (Get-HVLineMatch '^OK Step 3 is complete').Count | Should -Be 1
+            (Get-HVLineMatch '^WARN Step 3 is not complete').Count | Should -Be 0
         }
     }
 }

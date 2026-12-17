@@ -25,5 +25,5 @@ function Write-Banner {
     Write-Host '  Every run is logged next to the script  -  Ctrl+C exits at any time' -ForegroundColor DarkGray
     Write-Host ('  ' + ($line * 70)) -ForegroundColor DarkCyan
     Write-Host ''
-    Write-Explain 'This walks you through one phase at a time. Nothing is changed without', 'showing you first and asking.'
+    Write-Explain 'This walks you through one step at a time. Nothing is changed without', 'showing you first and asking.'
 }

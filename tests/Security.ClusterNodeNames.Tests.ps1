@@ -108,7 +108,7 @@ Describe 'Each node says which computer it is: a network name of a role is answe
         $why = [regex]::Escape("FS01 could not be asked whether it is a node of AZL-OLD (the cluster shows it as Down, and it answers that $script:Role)")
         (Get-HVLineMatch "^WARN 2\.4d Account FS01: $why\. Nothing is written for it until the cluster shows it as Up and it confirms").Count |
             Should -Be 1
-        (Get-HVLineMatch '^WARN Phase 2 is not complete for FS01: ').Count | Should -Be 1
+        (Get-HVLineMatch '^WARN Step 2 is not complete for FS01: ').Count | Should -Be 1
         $t = Get-HVNodeTrace -Node 'FS01'
         $t.Writes, $t.Own, $t.Names, $t.Recorded, $t.Commands | Should -Be @(0, 0, 0, 0, 0)
         $t.Flag | Should -BeFalse
@@ -144,7 +144,7 @@ Describe 'Each node says which computer it is: a network name of a role is answe
     }
 }
 
-Describe "Phase 2 stops at the cluster's own account before this host or any node is looked up or asked" {
+Describe "Step 2 stops at the cluster's own account before this host or any node is looked up or asked" {
     BeforeEach {
         Reset-HV
         Install-HVMocks
@@ -177,7 +177,7 @@ Describe "Phase 2 stops at the cluster's own account before this host or any nod
         Assert-NoNodeAsked
         @(Get-HVCimSessions 'azl-old.corp.example').Count | Should -Be 1 -Because 'the cluster itself was asked, once, before the stop'
     }
-    It 'Get-ClusterLink for phase 2 (ForWrite) stops there: Stop, no error, no host and no node; for phase 3 it reads the nodes as before' {
+    It 'Get-ClusterLink for step 2 (ForWrite) stops there: Stop, no error, no host and no node; for step 3 it reads the nodes as before' {
         $global:HVWorld.AD['AZL-OLD'].Uac = [int64]4096 -bor 0x2000
         $cfg = New-HVCfg -Extra @{ ClusterName = 'AZL-OLD' }
         $link = Get-ClusterLink -Cfg $cfg -Running $true -ForWrite $true

@@ -1,4 +1,4 @@
-# Phase 5, what is read on a node (Move/Remote.ps1): a folder through the administrative share (none, empty, files, unread), the free
+# Step 5, what is read on a node (Move/Remote.ps1): a folder through the administrative share (none, empty, files, unread), the free
 # memory, the cloud layer's service wssdagent and the state of a node now. Everything is read only; "not found" is never said when the
 # share could not be reached. ASCII only.
 

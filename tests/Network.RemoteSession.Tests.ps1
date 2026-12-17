@@ -1,4 +1,4 @@
-# Test-RemoteSession (the real function): is this a session over the network (the switch step drops the network
+# Test-RemoteSession (the real function): is this a session over the network (the switch task drops the network
 # for some seconds, so it must be run from the server's own screen)? Fictional names only.
 
 BeforeAll {

@@ -1,9 +1,9 @@
-# Phase 5, flow T: the steps of the path proof. The test VM goes to a node (T.2), is put under the
+# Step 5, flow T: the tasks of the path proof. The test VM goes to a node (T.2), is put under the
 # cluster's care for a moment (T.3), Hyper-V is asked about it while the cluster cares for it
 # (T.4), it leaves the cluster's care again (T.5), comes back (T.6), and the proof is written (T.7).
-# A proof that did not end runs only the steps still to do.
+# A proof that did not end runs only the tasks still to do.
 
-# When step T.4 comes up: the test VM must have a cluster role; the folder of the way back is named.
+# When task T.4 comes up: the test VM must have a cluster role; the folder of the way back is named.
 # It is left out for a pair of servers that moves VMs by copy: Hyper-V's check of a move cannot be
 # made between them, with or without the cluster's care.
 function Initialize-MoveTestAnswer {
@@ -37,7 +37,7 @@ function Get-MoveTestAnswer {
     }
 }
 
-# Step T.4: asks Hyper-V whether the test VM could move to this server while the cluster cares for it
+# Task T.4: asks Hyper-V whether the test VM could move to this server while the cluster cares for it
 # (Compare-VM, the dry run of a move), and notes the answer on the trip. It never throws: an answer
 # that could not be had is said, and nothing is noted.
 function Invoke-MoveTestAnswer {
@@ -52,24 +52,24 @@ function Invoke-MoveTestAnswer {
     if (-not (Save-MoveRecord -Record $Ctx.Run.Record)) { $Ctx.AnswerText += ' (the record could not be saved: see the WARN line)' }
 }
 
-# Step T.4: Hyper-V's answer under the cluster's care. It reads; it is left out when the test VM has
+# Task T.4: Hyper-V's answer under the cluster's care. It reads; it is left out when the test VM has
 # no cluster role.
 function New-MoveTestAnswerStep {
     param($Ctx)
     $step = @{ Id = 'T.4'; Name = "Hyper-V's answer under the cluster's care"
         What = @(('asks Hyper-V whether the test VM could move to this server while the cluster cares for it (Compare-VM, the dry run of a move: ' +
             'it changes nothing). The answer is noted with the proof.'))
-        Why = @(("a VM of the cluster is checked at step I.1 while it still has its role; this answer tells which of Hyper-V's objections there " +
-            "only mean 'it is clustered'. Those are checked again once the role is gone (step I.3).")) }
+        Why = @(("a VM of the cluster is checked at task I.1 while it still has its role; this answer tells which of Hyper-V's objections there " +
+            "only mean 'it is clustered'. Those are checked again once the role is gone (task I.3).")) }
     $step.Ready = { param($c, $s) Initialize-MoveTestAnswer -Ctx $c -Step $s }
     $step.Action = { param($c) Invoke-MoveTestAnswer -Ctx $c }
     $step.Check = { param($c) New-StepCheck -Ok $true -Good $c.AnswerText }
     return (New-FlowStep @step)
 }
 
-# Step T.7: the test VM is on this server once and on no usable node, in the state it had right
+# Task T.7: the test VM is on this server once and on no usable node, in the state it had right
 # before T.6, with the MAC addresses its cards had at T.2; the folder it left on the node is named;
-# its start action and start delay of step T.1 are put back (Restore-MoveTestStart); then the proof
+# its start action and start delay of task T.1 are put back (Restore-MoveTestStart); then the proof
 # is written with what the cluster's care came to and Hyper-V's answer.
 function Invoke-MoveTestVerify {
     param($Ctx)
@@ -78,11 +78,11 @@ function Invoke-MoveTestVerify {
     if (@($where.Unread).Count -gt 0) { throw "$(@($where.Unread) -join ', ') could not be asked where the test VM is now" }
     if (-not $where.Here -or @($where.Nodes).Count -gt 0) { throw "the test VM is $(Get-MoveWhereText -Where $where)" }
     $vm = Get-MoveVM -Id $Ctx.Id -Fqdn ''
-    if ("$($vm.State)" -ne $Ctx.StateBefore) { throw "the test VM is $($vm.State) now; it was $($Ctx.StateBefore) right before step T.6" }
+    if ("$($vm.State)" -ne $Ctx.StateBefore) { throw "the test VM is $($vm.State) now; it was $($Ctx.StateBefore) right before task T.6" }
     $copy = ("$($Ctx.Run.Method)" -eq 'copy' -or "$($Ctx.Plan.Method)" -eq 'copy')
     $now = Get-MoveMacText -Cards @(Get-MoveCards -Vm $vm | Where-Object { -not ($copy -and $_.DynamicMac) })
     $then = (@($Ctx.Trip.cards | Where-Object { -not ($copy -and $_.dynamic) } | ForEach-Object { "$($_.mac)" } | Sort-Object) -join ', ')
-    if ($now -ne $then) { throw "the MAC addresses of the test VM are $now now; they were $then at step T.2" }
+    if ($now -ne $then) { throw "the MAC addresses of the test VM are $now now; they were $then at task T.2" }
     Write-MoveLeftFolder -Fqdn "$($Ctx.Node.Fqdn)" -Path "$($Ctx.Trip.folder)" -Where "$($Ctx.Node.Name)" -Copy:$copy
     Restore-MoveTestStart -Ctx $Ctx -Vm $vm
     $care = "$($Ctx.Trip.care)"
@@ -93,7 +93,7 @@ function Invoke-MoveTestVerify {
     $Ctx.ProofSaved = Save-MoveRecord -Record $Ctx.Run.Record
 }
 
-# Reads step T.7 back: the proof is in the record. Its text says what the cluster's care came to.
+# Reads task T.7 back: the proof is in the record. Its text says what the cluster's care came to.
 function Test-MoveTestProof {
     param($Ctx)
     if (-not $Ctx.ProofSaved) { return (New-StepCheck -Ok $false -Bad "the proof could not be saved in $(Get-MoveRecordPath)") }
@@ -108,7 +108,7 @@ function Test-MoveTestProof {
     return (New-StepCheck -Ok $true -Good $text)
 }
 
-# Why step T.7 is left out: the test VM did not come back by step T.6 of this run (a step before was
+# Why task T.7 is left out: the test VM did not come back by task T.6 of this run (a task before was
 # left out, so it never left or is still on the node). '' when it came back: only a trip that really
 # went there and back is verified and written as the proof.
 function Get-MoveTestVerifyOut {
@@ -119,12 +119,12 @@ function Get-MoveTestVerifyOut {
     return 'the test VM did not go to the node and back in this run, and no proof is written'
 }
 
-# Step T.7: the verify of the proof, and the proof itself.
+# Task T.7: the verify of the proof, and the proof itself.
 function New-MoveTestVerifyStep {
     param($Ctx)
     $step = @{ Id = 'T.7'; Name = 'Verify'; Why = @('the path is proven when the test VM is back as it was, and the record says so.')
         What = @(('reads where the test VM is now, its state and its MAC addresses, looks at the folder it left on the node, puts back the ' +
-            'automatic start action and start delay that step T.1 read when they differ now (the cluster role of step T.3 sets the start ' +
+            'automatic start action and start delay that task T.1 read when they differ now (the cluster role of task T.3 sets the start ' +
             'action to Nothing, and the way back keeps what the VM had), and writes the proof into the record of the moves.')) }
     $step.Ready = { param($c) Get-MoveTestVerifyOut -Ctx $c }
     $step.Action = { param($c) Invoke-MoveTestVerify -Ctx $c }
@@ -132,7 +132,7 @@ function New-MoveTestVerifyStep {
     return (New-FlowStep @step)
 }
 
-# The steps of the proof: T.1 to T.7, or, for a proof that did not end ($Resume), only the steps
+# The tasks of the proof: T.1 to T.7, or, for a proof that did not end ($Resume), only the tasks
 # still to do: T.4 when the test VM has a role and the trip holds no answer of Hyper-V yet, T.5 when
 # it has a role, then T.6 and T.7.
 function Get-MoveTestSteps {

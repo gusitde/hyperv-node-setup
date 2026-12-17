@@ -1,4 +1,4 @@
-# The stand-in world of phase 5, part 4: the cluster commands (run on this server with -Cluster) and Install-HVMocksMove. ASCII only.
+# The stand-in world of step 5, part 4: the cluster commands (run on this server with -Cluster) and Install-HVMocksMove. ASCII only.
 # The commands answer for the cluster of the world when -Cluster names it (its short name or its full name, any case) and throw as the
 # real ones do for any other name. With the world key ClusterTools $false the commands do not exist (Get-Command finds nothing)
 # and a call throws that the term is not recognized. There is no stub of Invoke-Command: a product that calls it fails the test.

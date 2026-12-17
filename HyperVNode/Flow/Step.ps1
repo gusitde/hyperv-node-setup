@@ -1,33 +1,33 @@
-# One step of a phase, and how its head is shown.
+# One task of a step, and how its head is shown.
 
 $script:ChangeMarks = @{ server = 'CHANGES THIS SERVER'; directory = 'CHANGES ACTIVE DIRECTORY'; files = 'WRITES TEST FILES'
     vm = 'CHANGES THE TEST VM'; cluster = 'CHANGES THE CLUSTER'; move = 'MOVES A VM'; clustervm = 'CHANGES A VM OF THE CLUSTER' }
 
-# A step knows what it is, whether it is needed, how to do its work and how to check its result.
+# A task knows what it is, whether it is needed, how to do its work and how to check its result.
 #   Id, Name    1.6, Switch
-#   Needed      $false when the server is already as the step would leave it
+#   Needed      $false when the server is already as the task would leave it
 #   Changes     what it changes: '' (it only reads), server, directory, files, vm, cluster or move
 #   Marks       further warnings for the head line, for example WINDOWS MUST RESTART
 #   What, Why   the explanation shown before the question
-#   Risk        what the step can cost: a restart, something that cannot be taken back (shown after Why)
-#   Command     the command behind the step, shown for the record
+#   Risk        what the task can cost: a restart, something that cannot be taken back (shown after Why)
+#   Command     the command behind the task, shown for the record
 #   Ask         the question before the change; Typed: the answer must be the typed word yes
-#   OnNo        after a no: stop (the phase ends there) or skip (the next step goes on)
-#   OnFail      when it fails: stop (the phase ends there) or continue (an extra the phase can do without)
-#   Data        anything the step's own action and check need
-#   Ready       { param($Ctx, $Step) } for a step that depends on what earlier steps of the same run
-#               read: it runs when the step comes up, may complete the step's text, and returns ''
-#               or the reason why the step is left out this time (it is then not asked and not done)
+#   OnNo        after a no: stop (the step ends there) or skip (the next task goes on)
+#   OnFail      when it fails: stop (the step ends there) or continue (an extra the step can do without)
+#   Data        anything the task's own action and check need
+#   Ready       { param($Ctx, $Step) } for a task that depends on what earlier tasks of the same run
+#               read: it runs when the task comes up, may complete the task's text, and returns ''
+#               or the reason why the task is left out this time (it is then not asked and not done)
 #   Action      { param($Ctx, $Step) } does the work; it throws when it fails
 #   Check       { param($Ctx, $Step) } reads the result back; returns @{ Ok; Text } (New-StepCheck)
-#   Again       the action can be repeated as it is: after a failure the step can be tried again in place
-#               (Test-FlowStepAgain). A step that only reads always can.
-#   Applies     $false for a step that does not apply this time (step I.2 for a VM without a cluster role):
-#               it is not run, not shown in the results table and not counted. Needed $false is a step
+#   Again       the action can be repeated as it is: after a failure the task can be tried again in place
+#               (Test-FlowStepAgain). A task that only reads always can.
+#   Applies     $false for a task that does not apply this time (task I.2 for a VM without a cluster role):
+#               it is not run, not shown in the results table and not counted. Needed $false is a task
 #               whose result is there already: it is shown DONE.
 function New-FlowStep {
     param([string]$Id, [string]$Name, [bool]$Needed = $true, [bool]$Applies = $true, [string]$Changes = '', [string[]]$Marks = @(),
-        [string[]]$What = @(), [string[]]$Why = @(), [string]$Command = '', [string]$Ask = 'Run this step?',
+        [string[]]$What = @(), [string[]]$Why = @(), [string]$Command = '', [string]$Ask = 'Run this task?',
         [switch]$Typed, [string]$OnNo = 'stop', [string]$OnFail = 'stop', $Data = $null, [scriptblock]$Ready, [scriptblock]$Action, [scriptblock]$Check,
         [switch]$Again, [string[]]$Risk = @(), [string]$Word = '', [string]$Hint = '')
     return [pscustomobject]@{
@@ -38,8 +38,8 @@ function New-FlowStep {
 }
 
 # What a check answers: Ok, and one sentence about what it read ($Good when the result is there,
-# $Bad when it is not). $Gaps: the step did its reading, and a line of what it read is missing or was
-# not checked. Its row then reads GAPS, never OK, and the run goes on: a step that reads requirements
+# $Bad when it is not). $Gaps: the task did its reading, and a line of what it read is missing or was
+# not checked. Its row then reads GAPS, never OK, and the run goes on: a task that reads requirements
 # reads all of them.
 function New-StepCheck {
     param([bool]$Ok, [string]$Good, [string]$Bad, [switch]$Stops, [switch]$Gaps)
@@ -48,16 +48,16 @@ function New-StepCheck {
     return @{ Ok = $Ok; Text = $text; Stops = [bool]$Stops; Gaps = [bool]$Gaps }
 }
 
-# A bar of the steps done so far.
+# A bar of the tasks done so far.
 function Write-FlowStrip {
     param([int]$Done, [int]$Total, [int]$Width = 30)
     if ($Total -le 0) { return }
     $n = [int][math]::Round(($Done / [double]$Total) * $Width)
     $bar = ((Get-Glyph Full) * $n) + ((Get-Glyph Light) * ($Width - $n))
-    Write-Host ("  [$bar]  $Done/$Total steps") -ForegroundColor DarkCyan
+    Write-Host ("  [$bar]  $Done/$Total tasks") -ForegroundColor DarkCyan
 }
 
-# Explanation lines of a step under one label: the first line carries the label.
+# Explanation lines of a task under one label: the first line carries the label.
 function Write-StepText {
     param([string]$Label, [string[]]$Lines)
     $first = $true
@@ -70,11 +70,11 @@ function Write-StepText {
     if (@($Lines).Count -gt 0) { Write-DetailLog -Kind 'LINE' -Text ("$Label " + (@($Lines) -join "`n")) }
 }
 
-# The head of a step: its place in the run, its id and name, what it changes, the explanation. A step
+# The head of a task: its place in the run, its id and name, what it changes, the explanation. A task
 # that is left out after a check found what stops the work ($Short) shows no explanation: it does not run.
 function Write-StepHead {
     param($Step, [int]$Number, [int]$Total, [switch]$Short)
-    $text = '  STEP {0}/{1}  {2}  {3}' -f $Number, $Total, $Step.Id, $Step.Name
+    $text = '  TASK {0}/{1}  {2}  {3}' -f $Number, $Total, $Step.Id, $Step.Name
     if ($script:ChangeMarks.ContainsKey("$($Step.Changes)")) { $text += "  [$($script:ChangeMarks["$($Step.Changes)"])]" }
     foreach ($mark in @($Step.Marks)) { $text += "  [$mark]" }
     Write-Host ''

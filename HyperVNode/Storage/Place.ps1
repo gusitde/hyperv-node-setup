@@ -17,7 +17,7 @@ function Get-PlaceId {
 }
 
 # True when the row is the place of the saved identity. A RAW disk that holds only the reserved (MSR)
-# partition now (a step 1.2 that stopped after Initialize-Disk) is listed as its free space: still the
+# partition now (a task 1.2 that stopped after Initialize-Disk) is listed as its free space: still the
 # same empty disk.
 function Test-PlaceMatch {
     param($Row, [string]$Id)
@@ -33,7 +33,7 @@ function Test-PlaceMatch {
 # settings file; Note: an INFO line).
 function Resolve-DataTarget {
     param($Cfg, [object[]]$Rows)
-    $again = 'Mark it again (the questions of phase 1), or set DataTarget to a key of the STORAGE list above and DataTargetId to empty.'
+    $again = 'Mark it again (the questions of step 1), or set DataTarget to a key of the STORAGE list above and DataTargetId to empty.'
     $byKey = $null
     if ($Cfg.DataTarget) { $byKey = @($Rows | Where-Object { $_.Key -eq $Cfg.DataTarget }) | Select-Object -First 1 }
     if (-not $Cfg.DataTargetId) {

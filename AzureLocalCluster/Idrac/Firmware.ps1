@@ -1,10 +1,10 @@
 # The firmware of the parts of a server, as its iDRAC lists it: the BIOS, the iDRAC itself, the boot card, every
-# network port, the storage controller, the drives. It is read through the sign-in of step 27.1 and kept in a file
+# network port, the storage controller, the drives. It is read through the sign-in of task 14.1 and kept in a file
 # next to the script, per server, by its service tag. Two things are judged: the list could be read, and the servers
 # that start a cluster together carry the same firmware on the same parts. That second line is what finds an adapter
 # whose firmware is older than its twin's: storage on cables between two servers needs the same firmware on both
 # ends, and an adapter whose firmware does not fit the driver can leave a new node without a network port. Nothing
-# is updated here: an update changes the server and takes a restart, and gets its own step with its own question.
+# is updated here: an update changes the server and takes a restart, and gets its own task with its own question.
 
 # The file the lists are kept in.
 function Get-ChapterTwoFirmwarePath {
@@ -62,7 +62,7 @@ function Save-ChapterTwoFirmware {
         $rows = @($all[$tag].Parts | ForEach-Object { [ordered]@{ name = $_.Name; version = $_.Version; key = $_.Key } })
         $servers[$tag] = [ordered]@{ name = $all[$tag].Name; readAt = $all[$tag].ReadAt; parts = $rows }
     }
-    $note = 'The firmware of the parts of each server, by its service tag, as its iDRAC listed it. Step 27.2 writes it. No password is in it.'
+    $note = 'The firmware of the parts of each server, by its service tag, as its iDRAC listed it. Task 14.2 writes it. No password is in it.'
     $text = [ordered]@{ _note = $note; servers = $servers } | ConvertTo-Json -Depth 6
     [System.IO.File]::WriteAllText((Get-ChapterTwoFirmwarePath), $text, (New-Object System.Text.UTF8Encoding($false)))
 }
@@ -113,7 +113,7 @@ function Get-FirmwareSameLine {
     if ($Parts.Count -eq 0) { return (Get-SettingsLine -Id 'B-8' @mine -Do 'Line B-7 says why.') }
     $unread = @($Others | Where-Object { -not $Kept.ContainsKey("$($_.serviceTag)") } | ForEach-Object { "$($_.name)" })
     $later = @{ Result = 'NOT CHECKED'; Found = "the firmware of $($unread -join ', ') is not read yet" }
-    if ($unread.Count -gt 0) { return (Get-SettingsLine -Id 'B-8' @later -Do 'Choose this entry for that server too; then this line is read.') }
+    if ($unread.Count -gt 0) { return (Get-SettingsLine -Id 'B-8' @later -Do 'Choose this step for that server too; then this line is read.') }
     $differ = @($Others | ForEach-Object { Get-FirmwareDifferences -Here $Parts -There $Kept["$($_.serviceTag)"].Parts -Other "$($_.name)" })
     $names = @($Others | ForEach-Object { "$($_.name)" }) -join ', '
     $shared = @($Others | ForEach-Object { Get-FirmwareShared -Here $Parts -There $Kept["$($_.serviceTag)"].Parts } | Sort-Object)[0]

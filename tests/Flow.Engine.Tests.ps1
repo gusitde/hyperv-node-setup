@@ -1,11 +1,11 @@
-# The step engine: a step is built, asked when it changes something, done and read back; the run ends where a
-# step fails, is declined, or says Windows must restart. Steps are built in the test; they only record their calls.
+# The task engine: a task is built, asked when it changes something, done and read back; the run ends where a
+# task fails, is declined, or says Windows must restart. Tasks are built in the test; they only record their calls.
 
 BeforeAll { . (Join-Path $PSScriptRoot 'Helpers/Load.ps1') }
 AfterAll { Restore-HVEnvironment }
 
 Describe 'New-FlowStep and New-StepCheck' {
-    It 'a step has defaults: needed, only reads, asks "Run this step?", stops on a no' {
+    It 'a task has defaults: needed, only reads, asks "Run this task?", stops on a no' {
         $step = New-FlowStep -Id '1.1' -Name 'Ports'
         $step.Id | Should -Be '1.1'
         $step.Name | Should -Be 'Ports'
@@ -13,7 +13,7 @@ Describe 'New-FlowStep and New-StepCheck' {
         $step.Changes | Should -Be ''
         $step.Typed | Should -BeFalse
         $step.OnNo | Should -Be 'stop'
-        $step.Ask | Should -Be 'Run this step?'
+        $step.Ask | Should -Be 'Run this task?'
         $step.Command | Should -Be ''
         $step.Data | Should -BeNullOrEmpty
     }
@@ -53,27 +53,27 @@ Describe 'Invoke-FlowSteps: asking' {
         $script:Ctx = @{ Exit = $null }
     }
 
-    It 'a step that only reads is not asked; its action and its check run' {
+    It 'a task that only reads is not asked; its action and its check run' {
         $run = Invoke-FlowSteps -Title 'T' -Steps @(New-HVStep -Id '1.1' -Changes '') -Ctx $script:Ctx
         Get-HVCallCount 'Read-Answer' | Should -Be 0
         $run.Exit | Should -Be 0
         $run.Rows[0].Result | Should -Be 'OK'
         Get-HVStepCalls | Should -Be @('Action:1.1', 'Check:1.1')
     }
-    It 'a step that changes is asked with its own question and the plain yes' {
+    It 'a task that changes is asked with its own question and the plain yes' {
         Set-HVAnswers @('y')
         $null = Invoke-FlowSteps -Title 'T' -Steps @(New-HVStep -Id '1.2') -Ctx $script:Ctx
         (Get-HVConsoleMatch '^  Do 1\.2 now\?$').Count | Should -Be 1
         @($global:HVPrompts) | Should -Be @('  > [y/N]')
     }
-    It 'a typed step is asked with the typed yes: a plain y declines it' {
+    It 'a typed task is asked with the typed yes: a plain y declines it' {
         Set-HVAnswers @('y')
         $run = Invoke-FlowSteps -Title 'T' -Steps @(New-HVStep -Id '1.2' -Typed) -Ctx $script:Ctx
         @($global:HVPrompts)[0] | Should -Match 'Type yes'
         $run.Rows[0].Result | Should -Be 'STOP'
         Get-HVStepCalls | Should -Be @()
     }
-    It 'a typed step with the answer yes is done' {
+    It 'a typed task with the answer yes is done' {
         Set-HVAnswers @('YES')
         $run = Invoke-FlowSteps -Title 'T' -Steps @(New-HVStep -Id '1.2' -Typed) -Ctx $script:Ctx
         $run.Rows[0].Result | Should -Be 'OK'
@@ -97,17 +97,17 @@ Describe 'Invoke-FlowSteps: what ends a run' {
         $script:Ctx = @{ Exit = $null }
     }
 
-    It 'a check that is not Ok fails the step: exit 3, the action is not undone, later steps are LEFT' {
+    It 'a check that is not Ok fails the task: exit 3, the action is not undone, later tasks are LEFT' {
         $steps = @((New-HVStep -Id '1.1' -CheckOk $false), (New-HVStep -Id '1.2'))
         $run = Invoke-FlowSteps -Title 'T' -Steps $steps -Ctx $script:Ctx
         $run.Exit | Should -Be 3
         @($run.Rows | ForEach-Object { $_.Result }) | Should -Be @('FAIL', 'LEFT')
-        $run.Rows[0].Detail | Should -Be 'the step ran, but its result is not there: bad 1.1'
+        $run.Rows[0].Detail | Should -Be 'the task ran, but its result is not there: bad 1.1'
         Get-HVStepCalls | Should -Be @('Action:1.1', 'Check:1.1') -Because 'nothing runs after it, and nothing is undone'
         Get-HVCallCount 'Read-Answer' | Should -Be 1
-        (Get-HVLineMatch '^FAIL Step 1\.1 Test step failed: the step ran, but its result is not there: bad 1\.1').Count | Should -Be 1
+        (Get-HVLineMatch '^FAIL Task 1\.1 Test task failed: the task ran, but its result is not there: bad 1\.1').Count | Should -Be 1
     }
-    It 'an action that throws fails the step with the first line of the message; no check runs' {
+    It 'an action that throws fails the task with the first line of the message; no check runs' {
         $steps = @((New-HVStep -Id '1.1' -Throw "first line`nsecond line"), (New-HVStep -Id '1.2'))
         $run = Invoke-FlowSteps -Title 'T' -Steps $steps -Ctx $script:Ctx
         $run.Exit | Should -Be 3
@@ -115,18 +115,18 @@ Describe 'Invoke-FlowSteps: what ends a run' {
         $run.Rows[0].Detail | Should -Be 'first line'
         $run.Rows[1].Result | Should -Be 'LEFT'
         Get-HVStepCalls | Should -Be @('Action:1.1')
-        (Get-HVLineMatch '^FAIL Step 1\.1 Test step failed: first line$').Count | Should -Be 1
+        (Get-HVLineMatch '^FAIL Task 1\.1 Test task failed: first line$').Count | Should -Be 1
     }
-    It 'a no at a step with OnNo stop: STOP, exit 2, later steps LEFT, nothing changed by the step' {
+    It 'a no at a task with OnNo stop: STOP, exit 2, later tasks LEFT, nothing changed by the task' {
         Set-HVDefaultAnswer 'n'
         $steps = @((New-HVStep -Id '1.1' -OnNo 'stop'), (New-HVStep -Id '1.2'))
         $run = Invoke-FlowSteps -Title 'T' -Steps $steps -Ctx $script:Ctx
         $run.Exit | Should -Be 2
         @($run.Rows | ForEach-Object { $_.Result }) | Should -Be @('STOP', 'LEFT')
         Get-HVStepCalls | Should -Be @()
-        (Get-HVLineMatch '^INFO 1\.1 Test step: not done, by your answer\. Nothing was changed by this step\.').Count | Should -Be 1
+        (Get-HVLineMatch '^INFO 1\.1 Test task: not done, by your answer\. Nothing was changed by this task\.').Count | Should -Be 1
     }
-    It 'a no at a step with OnNo skip: SKIP, and the next step runs' {
+    It 'a no at a task with OnNo skip: SKIP, and the next task runs' {
         Set-HVAnswers @('n', 'y')
         $steps = @((New-HVStep -Id '1.1' -OnNo 'skip'), (New-HVStep -Id '1.2'))
         $run = Invoke-FlowSteps -Title 'T' -Steps $steps -Ctx $script:Ctx
@@ -134,23 +134,23 @@ Describe 'Invoke-FlowSteps: what ends a run' {
         @($run.Rows | ForEach-Object { $_.Result }) | Should -Be @('SKIP', 'OK')
         Get-HVStepCalls | Should -Be @('Action:1.2', 'Check:1.2')
     }
-    It 'a step that is not needed is not run, not asked, and shows as DONE; the others are numbered without it' {
+    It 'a task that is not needed is not run, not asked, and shows as DONE; the others are numbered without it' {
         $steps = @((New-HVStep -Id '1.1' -Needed $false), (New-HVStep -Id '1.2'))
         $run = Invoke-FlowSteps -Title 'T' -Steps $steps -Ctx $script:Ctx
         @($run.Rows | ForEach-Object { $_.Result }) | Should -Be @('DONE', 'OK')
         @($run.Rows | ForEach-Object { $_.Seconds }) | Should -Be @(-1, 0)
         Get-HVStepCalls | Should -Be @('Action:1.2', 'Check:1.2')
         Get-HVCallCount 'Read-Answer' | Should -Be 1
-        (Get-HVConsoleMatch '^  STEP 1/1  1\.2 ').Count | Should -Be 1
+        (Get-HVConsoleMatch '^  TASK 1/1  1\.2 ').Count | Should -Be 1
     }
-    It 'Ctx.Exit set by an action ends the run with that code (10); the rest is LEFT; the step itself is OK' {
+    It 'Ctx.Exit set by an action ends the run with that code (10); the rest is LEFT; the task itself is OK' {
         $steps = @((New-HVStep -Id '1.1' -SetExit 10), (New-HVStep -Id '1.2'))
         $run = Invoke-FlowSteps -Title 'T' -Steps $steps -Ctx $script:Ctx
         $run.Exit | Should -Be 10
         @($run.Rows | ForEach-Object { $_.Result }) | Should -Be @('OK', 'LEFT')
         Get-HVStepCalls | Should -Be @('Action:1.1', 'Check:1.1')
     }
-    It 'every step done: exit 0 and a row for each step, in the order of the steps' {
+    It 'every task done: exit 0 and a row for each task, in the order of the tasks' {
         $steps = @(1..3 | ForEach-Object { New-HVStep -Id "1.$_" -Changes '' })
         $run = Invoke-FlowSteps -Title 'T' -Steps $steps -Ctx $script:Ctx
         $run.Exit | Should -Be 0
@@ -164,10 +164,10 @@ Describe 'Confirm-PhaseSteps' {
         Install-HVMocks
     }
 
-    It 'in a session that cannot ask: 0, the DRY RUN line names the phase, nothing is asked' {
+    It 'in a session that cannot ask: 0, the DRY RUN line names the step, nothing is asked' {
         Set-HVCanAsk $false
         Confirm-PhaseSteps -Phase 2 | Should -Be 0
-        (Get-HVLineMatch '^INFO DRY RUN: nothing was changed\. .*choose phase 2\.$').Count | Should -Be 1
+        (Get-HVLineMatch '^INFO DRY RUN: nothing was changed\. .*choose step 2\.$').Count | Should -Be 1
         Get-HVCallCount 'Read-Answer' | Should -Be 0
     }
     It 'a no (or Enter): 2 and "Nothing was changed."' {
@@ -176,9 +176,9 @@ Describe 'Confirm-PhaseSteps' {
         Confirm-PhaseSteps -Phase 1 | Should -Be 2
         (Get-HVLineMatch '^INFO Nothing was changed\.$').Count | Should -Be 2
     }
-    It 'a yes: $null, the phase goes on; the question names the steps' {
+    It 'a yes: $null, the step goes on; the question names the tasks' {
         Set-HVAnswers @('y')
         Confirm-PhaseSteps -Phase 1 | Should -BeNullOrEmpty
-        (Get-HVConsoleMatch '^  Go through the steps now\?').Count | Should -Be 1
+        (Get-HVConsoleMatch '^  Go through the tasks now\?').Count | Should -Be 1
     }
 }

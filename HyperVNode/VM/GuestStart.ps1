@@ -1,4 +1,4 @@
-# Step 1.9, the first start: the VM starts from its disk, Windows finishes its own setup with the
+# Task 1.9, the first start: the VM starts from its disk, Windows finishes its own setup with the
 # answer file, and the wizard waits until Windows answers from inside the VM. It asks through the
 # host itself (PowerShell Direct: a session into a VM of this host that needs no network), so it
 # works before the VM has any address. Then the VM gets its address: the one the network gives

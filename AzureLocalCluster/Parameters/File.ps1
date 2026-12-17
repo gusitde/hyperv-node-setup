@@ -1,5 +1,5 @@
-# The parameters of the new cluster: one file next to the script, HyperV-Node.newcluster.json. Every entry of chapter 2
-# that asks something writes its answers into it, and every later entry reads them from it. No password and no token
+# The parameters of the new cluster: one file next to the script, HyperV-Node.newcluster.json. Every step of chapter 2
+# that asks something writes its answers into it, and every later step reads them from it. No password and no token
 # is ever in it. The file names the server that wrote it: a file of another server is not taken. A file that cannot be
 # read, or that another server wrote, is never taken for an empty one and never written over.
 
@@ -39,12 +39,12 @@ function Read-ChapterTwoParameters {
 function Assert-ChapterTwoFileWritable {
     param([string]$Path, [string]$What)
     $now = Get-ChapterTwoFileState -Path $Path
-    $do = "It is never written over: move it away, or put a good copy in its place, then choose the entry again."
+    $do = "It is never written over: move it away, or put a good copy in its place, then choose the step again."
     if ($now.State -eq 'broken') { throw "$What $Path cannot be read ($($now.Why)). $do" }
     if ($now.State -eq 'other') { throw "$What $Path was written by another server ($($now.Why)). $do" }
 }
 
-# The same for the parameters file. A step that will write the file asks this before its first question.
+# The same for the parameters file. A task that will write the file asks this before its first question.
 function Assert-ChapterTwoParametersWritable {
     Assert-ChapterTwoFileWritable -Path (Get-ChapterTwoParametersPath) -What 'the parameters file'
 }

@@ -24,7 +24,7 @@ Describe 'Get-ClusterLink: the errors, each with nothing else read' {
         $global:HVWorld.Account = 'HV-NODE-01\admin'
         $l = Get-ClusterLink -Cfg $script:Cfg -Running $true
         $l.Error | Should -Match '^you are signed in with the local account HV-NODE-01\\admin\. Sign in with a domain account'
-        $l.Error | Should -Match 'then choose phase 2 again$'
+        $l.Error | Should -Match 'then choose step 2 again$'
         Get-HVCallCount 'Find-Cluster' | Should -Be 0
     }
     It 'the cluster cannot be read: its error is the error' {

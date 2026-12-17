@@ -1,6 +1,6 @@
 # The RAID page: a RAID drive is made from free disks. The disks are marked one by one, the level
 # is chosen from a list that says what each level gives and what it survives (no level is taken by
-# itself), and the drive is made only after the typed word yes. It is left empty: phase 1 makes the
+# itself), and the drive is made only after the typed word yes. It is left empty: step 1 makes the
 # volume for the VMs on it.
 
 # The marked disks from an answer such as "3,4,5,6,8" (the # of the DISKS table). Returns
@@ -86,7 +86,7 @@ function Get-RaidMakeBodies {
     )
 }
 
-# Step R.1: asks the iDRAC to make the drive and waits for its job. When every form of the request
+# Task R.1: asks the iDRAC to make the drive and waits for its job. When every form of the request
 # is refused, the error holds what the iDRAC said to each.
 function New-RaidVolume {
     param($Ctx)
@@ -132,16 +132,16 @@ function Test-RaidVolumeMade {
     return (New-StepCheck -Ok $true -Good "$text is there; Windows shows it as disk $($v.Windows.Number).$doing")
 }
 
-# The step. Its text names the disks, the level, the room and what the drive survives.
+# The task. Its text names the disks, the level, the room and what the drive survives.
 function Get-RaidMakeSteps {
     param($Ctx)
     $bays = @($Ctx.Disks | Sort-Object { $_.Bay } | ForEach-Object { "bay $($_.Bay) ($(Format-Size $_.Bytes))" })
     $what = @("makes the RAID drive '$($Ctx.Name)' on the controller $($Ctx.Controller.Id): $($Ctx.Level.Level), $(Format-Size $Ctx.Level.Bytes).",
         "Its disks: $($bays -join ', '). It survives $($Ctx.Level.Survives).",
         'What these disks held before cannot be read any more afterwards. The other disks and RAID drives stay as they are.',
-        'The drive is left empty: phase 1 lists it as a place for the VMs and makes the volume on it.')
+        'The drive is left empty: step 1 lists it as a place for the VMs and makes the volume on it.')
     $one = @{ Id = 'R.1'; Name = "Make RAID drive '$($Ctx.Name)'"; Changes = 'server'; Typed = $true; What = $what
-        Why = 'the VMs need a place that survives a failed disk; phase 1 marks it.'
+        Why = 'the VMs need a place that survives a failed disk; step 1 marks it.'
         Command = "POST $($Ctx.Controller.Path)/Volumes (Redfish, through the iDRAC)"
         Ask = "Make the RAID drive '$($Ctx.Name)' ($($Ctx.Level.Level), $(Format-Size $Ctx.Level.Bytes)) from these $($Ctx.Disks.Count) disks?" }
     $ready = { param($c, $st) Get-RaidOnlineReady -Ctx $c -Step $st }
@@ -149,9 +149,9 @@ function Get-RaidMakeSteps {
     return @((New-FlowStep @one -Action { param($c) New-RaidVolume -Ctx $c } -Check { param($c) Test-RaidVolumeMade -Ctx $c }), $online)
 }
 
-# Asks for the disks, the level and the name, then runs the step. Returns the exit code: 0 made or
+# Asks for the disks, the level and the name, then runs the task. Returns the exit code: 0 made or
 # nothing to make from, 1 the record of left-out disks cannot be read, 2 an answer was not given,
-# 3 the step failed.
+# 3 the task failed.
 function Invoke-RaidMake {
     param($Cfg, $Session, $State)
     $record = Get-RaidPageRecord

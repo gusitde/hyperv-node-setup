@@ -1,4 +1,4 @@
-# Helpers of the switch tests (step 1.6, address safety, undo, team of two ports). ASCII only.
+# Helpers of the switch tests (task 1.6, address safety, undo, team of two ports). ASCII only.
 # A world flag of its own: $global:HVVlanNoBack = @('Port1') makes a driver VLAN written back on that port
 # (a value above 0) not stick, as when Windows ignores the write; writing 0 still works.
 
@@ -11,14 +11,14 @@ function global:Install-HVMocksExtraSwitch {
     }
 }
 
-# The settings of a phase 1 run that goes to the switch step: the ISO is a real file in the test folder.
+# The settings of a step 1 run that goes to the switch task: the ISO is a real file in the test folder.
 function global:Get-HVSwitchCfg {
     param([hashtable]$Extra = @{})
     $iso = New-HVIso -Dir (Get-HVFolder)
     return (New-HVCfg -Extra (@{ IsoPath = $iso } + $Extra))
 }
 
-# Phase 1 with a session that can ask and says yes to every question; returns the exit code.
+# Step 1 with a session that can ask and says yes to every question; returns the exit code.
 function global:Invoke-HVSwitchPhase {
     param([hashtable]$Extra = @{})
     Set-HVDefaultAnswer 'yes'

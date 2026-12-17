@@ -1,4 +1,4 @@
-# The stand-in for entry 24 of chapter 2: a cluster whose node is paused and resumed. It is a small world: nodes
+# The stand-in for step 11 of chapter 2: a cluster whose node is paused and resumed. It is a small world: nodes
 # with a state and memory, VMs that are on a node, roles with an owner, a witness, volumes, storage jobs, and the VM
 # placement of Azure Local. The reads answer from it, and the four changes (pause, resume, placement out and in)
 # change it and are noted in HVDrain.Calls: a test counts there what was changed. The cluster is the AZL-RUN of

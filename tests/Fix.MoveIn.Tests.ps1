@@ -1,8 +1,8 @@
-# Phase 5, flow I (from the cluster to this server), the reads after the steps of a VM are guarded
+# Step 5, flow I (from the cluster to this server), the reads after the tasks of a VM are guarded
 # (a read that fails says that the VM may be without the cluster's care and where it was last seen, and the end table still comes);
 # a VM whose role was removed and that is on one node while another node could not be asked is said to be without the cluster's care;
 # a second check (I.3) that fails before anything was changed does not end the list; I.3 names the node its command uses; the test VM
-# is told by its id; step I.2 says what is true for a VM that is off. Each test starts from a case that went wrong
+# is told by its id; task I.2 says what is true for a VM that is off. Each test starts from a case that went wrong
 # once and shows the fault gone. ASCII only.
 
 BeforeAll { . (Join-Path $PSScriptRoot 'Helpers/Load.ps1') }
@@ -27,7 +27,7 @@ Describe 'flow I: the end of one VM, with the reads mocked' {
         Mock Get-ClusterVMGroup { $null }
         Complete-MoveIn -Run $script:Run -Ctx $script:Ctx
         Should -Invoke Invoke-MoveFinish -Times 0
-        $said = "^WARN vm1 is on AZL-N1 WITHOUT the cluster's care: .*AZL-N2 could not be asked.*Start phase 5 again when AZL-N2 answers: it offers"
+        $said = "^WARN vm1 is on AZL-N1 WITHOUT the cluster's care: .*AZL-N2 could not be asked.*Start step 5 again when AZL-N2 answers: it offers"
         @($script:Lines | Where-Object { $_ -match $said }).Count | Should -Be 1
         "$($script:Run.Results[0].Result)" | Should -Match "without the cluster's care$"
         $script:Ctx.Entry.result | Should -Be 'role removed'
@@ -48,7 +48,7 @@ Describe 'flow I: the end of one VM, with the reads mocked' {
         Complete-MoveIn -Run $script:Run -Ctx $script:Ctx
         @($script:Lines | Where-Object { $_ -match "WITHOUT the cluster's care" }).Count | Should -Be 0
     }
-    It 'the VM cannot be read on its node after its steps: no error leaves, R.1 is asked, the result is noted' {
+    It 'the VM cannot be read on its node after its tasks: no error leaves, R.1 is asked, the result is noted' {
         $script:Ctx.Rows = @([pscustomobject]@{ Id = 'I.4'; Result = 'FAIL'; Detail = 'the move failed' })
         Mock Find-MoveVM { @{ Here = $false; Nodes = @('AZL-N1'); Unread = @() } }
         Mock Get-MoveVM { throw 'The RPC server is unavailable.' }
@@ -58,7 +58,7 @@ Describe 'flow I: the end of one VM, with the reads mocked' {
         @($script:Run.Results).Count | Should -Be 1
         "$($script:Run.Results[0].Result)" | Should -Be 'failed at I.4: the move failed; its role was made again'
     }
-    It 'neither the VM nor its role can be read after its steps: the line says where it was last seen, the entry stays open' {
+    It 'neither the VM nor its role can be read after its tasks: the line says where it was last seen, the entry stays open' {
         $script:Ctx.Rows = @([pscustomobject]@{ Id = 'I.4'; Result = 'FAIL'; Detail = 'the move failed' })
         Mock Find-MoveVM { @{ Here = $false; Nodes = @('AZL-N1'); Unread = @() } }
         Mock Get-MoveVM { throw 'The RPC server is unavailable.' }
@@ -91,7 +91,7 @@ Describe 'flow I: a second check that fails before anything was changed for the 
     It 'the outcome is not a failure that ends the list, and the exit is 1, not 3' {
         $out = Get-MoveFlowOutcome -Ctx @{ Rows = $script:Rows; Blocked = @() }
         $out.Kind | Should -Be 'blocked'
-        $out.Text | Should -BeLike 'not moved: step I.3 failed before anything was changed: *'
+        $out.Text | Should -BeLike 'not moved: task I.3 failed before anything was changed: *'
         $run = @{ Results = @(); Ended = '' }
         Add-MoveResult -Run $run -Name 'APP' -Result $out.Text -On 'AZL-N1' -Kind $out.Kind
         $run.Ended | Should -Be ''
@@ -148,7 +148,7 @@ Describe 'the test VM is told by its id, never by its name' {
     }
 }
 
-Describe 'flow I: step I.2 says what is true for the state of the VM' {
+Describe 'flow I: task I.2 says what is true for the state of the VM' {
     It 'a VM that is off: it stays off on its node, it does not keep running' {
         $null = Initialize-HVIn
         Clear-HVInVms

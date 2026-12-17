@@ -1,4 +1,4 @@
-# The lines of step 29.1, and what it shows: what must hold on a cluster before a new server joins it, judged from
+# The lines of task 16.1, and what it shows: what must hold on a cluster before a new server joins it, judged from
 # what one of its nodes answered (Cluster/Read.ps1). The rules are Microsoft's, from its page on adding a node to an
 # Azure Local system and its planning pages: one node at a time, 16 at most, every node up, and no node for a
 # cluster of two nodes or more whose storage is cabled server to server (switchless). A part of the cluster that
@@ -34,7 +34,7 @@ function Get-ClusterSystemLine {
     if ($Cluster.Problems.System) { return (Get-ClusterUnreadLine -Id 'C-1' -Why $Cluster.Problems.System) }
     $what = "$($Cluster.Name) in the domain $($Cluster.Base.Domain) runs $($Cluster.Base.Windows) ($($Cluster.Base.Build))"
     $other = @{ Result = 'MISSING'; Found = "${what}: it is no Azure Local system" }
-    $do = 'This entry adds a server the way of Azure Local. A cluster of Windows Server takes a node by its own means.'
+    $do = 'This step adds a server the way of Azure Local. A cluster of Windows Server takes a node by its own means.'
     if (-not $Cluster.System.Version) { return (Get-ClusterLine -Id 'C-1' @other -Do $do) }
     return (Get-ClusterLine -Id 'C-1' -Result 'OK' -Found "$what; its system is of version $($Cluster.System.Version)")
 }
@@ -132,7 +132,7 @@ function Get-ClusterStorageNetworkLine {
     return (Get-ClusterLine -Id 'C-6' -Result 'OK' -Found "$where; one node becomes two: Microsoft's page takes that with and without a switch")
 }
 
-# Every line of the step. A cluster that is no Azure Local system gets its first three lines only: the others
+# Every line of the task. A cluster that is no Azure Local system gets its first three lines only: the others
 # ask what only such a system has.
 function Get-ClusterLines {
     param($Cluster)

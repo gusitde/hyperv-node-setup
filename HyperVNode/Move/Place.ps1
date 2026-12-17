@@ -185,7 +185,7 @@ function Set-MoveFolderOwnerFacts {
 # Whether the folders of a move's destination may take the files of a VM. Each folder of the path
 # below $Root that is there already (on a node through its administrative share) must not lead
 # elsewhere (a junction or a link) and must be owned by an administrator: the owner of a folder can
-# change its permissions, and with them every file put into it. $Root is not looked at: phase 1
+# change its permissions, and with them every file put into it. $Root is not looked at: step 1
 # checked Hyper-V's folder of this server, and a shared volume of the cluster is a mount point by
 # nature. When the folder itself is there, every folder below it is looked at the same way
 # (Get-MoveFolderBelow). Returns @( @{ Path; Why; Leads; Owner; OwnerWhy; Foreign } ): each folder

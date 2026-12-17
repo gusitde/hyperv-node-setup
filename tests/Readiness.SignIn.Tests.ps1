@@ -1,5 +1,5 @@
 # The readiness list with a cluster (Readiness/SignIn.ps1, Readiness/Readiness.ps1, Cluster/Plan.ps1): check 10 "Sign-in"
-# reads the link with the cluster (PASS, WARN, FAIL; the FAIL texts name phase 2), and one row per node follows.
+# reads the link with the cluster (PASS, WARN, FAIL; the FAIL texts name step 2), and one row per node follows.
 
 BeforeAll { . (Join-Path $PSScriptRoot 'Helpers/Load.ps1') }
 AfterAll { Restore-HVEnvironment }
@@ -34,16 +34,16 @@ Describe 'Add-ReadinessClusterSignInRow' {
         $script:Got[0][2] | Should -Be ("Kerberos; constrained delegation from this host to all 3 node(s) of AZL-OLD is set, but the account CORP\hvadmin " +
             "is marked 'sensitive and cannot be delegated': a move that it starts from a third computer fails to sign in")
     }
-    It 'FAIL naming the nodes and phase 2 when the delegation from this host is missing for some nodes' {
+    It 'FAIL naming the nodes and step 2 when the delegation from this host is missing for some nodes' {
         Set-HVLinkDone -W $global:HVWorld
         $kept = @($global:HVWorld.AD['HV-NODE-01'].Targets | Where-Object { $_ -notlike '*azl-n2*' })
         $global:HVWorld.AD['HV-NODE-01'].Targets = $kept
         $link = Get-ClusterLink -Cfg $script:Cfg -Running $true
         Add-ReadinessClusterSignInRow -Cfg $script:Cfg -Link $link -Add $script:Add
         $script:Got[0][1] | Should -Be 'FAIL'
-        $script:Got[0][2] | Should -Be 'Kerberos; constrained delegation from this host is missing for AZL-N2 (phase 2 sets it)'
+        $script:Got[0][2] | Should -Be 'Kerberos; constrained delegation from this host is missing for AZL-N2 (step 2 sets it)'
     }
-    It 'FAIL naming phase 2 when only the flag of this host is missing, and a block on the account does not turn it into a WARN' {
+    It 'FAIL naming step 2 when only the flag of this host is missing, and a block on the account does not turn it into a WARN' {
         Set-HVLinkDone -W $global:HVWorld
         $global:HVWorld.AD['HV-NODE-01'].Uac = [int64]4096
         $global:HVDelegationBlock = 'is a member of the group Protected Users'
@@ -51,7 +51,7 @@ Describe 'Add-ReadinessClusterSignInRow' {
         Add-ReadinessClusterSignInRow -Cfg $script:Cfg -Link $link -Add $script:Add
         $script:Got[0][1] | Should -Be 'FAIL'
         $script:Got[0][2] | Should -Be ("Kerberos; this host is delegated with 'Kerberos only': live migration needs 'any authentication protocol' " +
-            '(phase 2 sets it)')
+            '(step 2 sets it)')
     }
     It 'WARN when the cluster could not be read: the reason is the link error' {
         $link = @{ Error = "'AZL-OLD' was not found in DNS or Active Directory." }
@@ -92,15 +92,15 @@ Describe 'Get-ReadinessReport with a cluster' {
     It 'delegation missing for some nodes: check 10 FAIL naming them; the flag missing alone: FAIL; and the node rows FAIL' {
         $rows = @(Get-ReadinessReport $script:Cfg2)
         $rows[9].Result | Should -Be 'FAIL'
-        $rows[9].Detail | Should -Match 'constrained delegation from this host is missing for AZL-N1, AZL-N2, AZL-N3 \(phase 2 sets it\)'
+        $rows[9].Detail | Should -Match 'constrained delegation from this host is missing for AZL-N1, AZL-N2, AZL-N3 \(step 2 sets it\)'
         $rows[12].Result | Should -Be 'FAIL'
-        $rows[12].Detail | Should -Match 'constrained delegation from AZL-N1 to this host is missing \(phase 2\)'
+        $rows[12].Detail | Should -Match 'constrained delegation from AZL-N1 to this host is missing \(step 2\)'
         Set-HVLinkDone -W $global:HVWorld
         $global:HVWorld.AD['HV-NODE-01'].Uac = [int64]4096
         $r2 = @(Get-ReadinessReport $script:Cfg2)
         $r2[9].Result | Should -Be 'FAIL'
         $r2[9].Detail | Should -Match "this host is delegated with 'Kerberos only'"
-        $r2[9].Detail | Should -Match '\(phase 2 sets it\)$'
+        $r2[9].Detail | Should -Match '\(step 2 sets it\)$'
     }
     It 'a cluster that cannot be checked: check 10 WARN and no node rows (12 rows)' {
         $global:HVWorld.ClusterResult = @{ Error = "'AZL-OLD' was not found in DNS or Active Directory."; Name = ''; Fqdn = ''; Domain = ''; Nodes = @() }
@@ -109,12 +109,12 @@ Describe 'Get-ReadinessReport with a cluster' {
         $rows[9].Result | Should -Be 'WARN'
         $rows[9].Detail | Should -Be "Kerberos; the cluster AZL-OLD could not be checked: 'AZL-OLD' was not found in DNS or Active Directory."
     }
-    It 'without ClusterName the 12 rows are unchanged and the WARN of check 10 says that phase 2 sets it' {
+    It 'without ClusterName the 12 rows are unchanged and the WARN of check 10 says that step 2 sets it' {
         $global:HVWorld.Delegation = @{ Known = $true; Targets = @() }
         $rows = @(Get-ReadinessReport (New-HVCfg -Extra @{ MigrationNetwork = '10.10.50.0/24' }))
         $rows.Count | Should -Be 12
         $rows[9].Result | Should -Be 'WARN'
-        $rows[9].Detail | Should -Match 'Phase 2 sets it for the cluster you name there\.$'
+        $rows[9].Detail | Should -Match 'Step 2 sets it for the cluster you name there\.$'
         Get-HVCallCount 'Find-Cluster' | Should -Be 0
     }
 }
@@ -168,7 +168,7 @@ Describe 'Get-ReadinessReport: every node of the link was asked itself' {
         $script:Cfg2 = New-HVCfg -Extra @{ ClusterName = 'AZL-OLD'; MigrationNetwork = '10.10.50.0/24' }
     }
 
-    It 'a node that could not be asked and lacks the delegation: check 10 names it, and its own row is a FAIL that names phase 2' {
+    It 'a node that could not be asked and lacks the delegation: check 10 names it, and its own row is a FAIL that names step 2' {
         $W = $global:HVWorld
         $W.AD['HV-NODE-01'].Targets = @($W.AD['HV-NODE-01'].Targets | Where-Object { $_ -notmatch '(?i)azl-n2' })
         $W.AD['AZL-N2'].Targets = @()
@@ -176,11 +176,11 @@ Describe 'Get-ReadinessReport: every node of the link was asked itself' {
         $rows = @(Get-ReadinessReport $script:Cfg2)
         $rows.Count | Should -Be 15
         $rows[9].Result | Should -Be 'FAIL'
-        $rows[9].Detail | Should -Be 'Kerberos; constrained delegation from this host is missing for AZL-N2 (phase 2 sets it)'
+        $rows[9].Detail | Should -Be 'Kerberos; constrained delegation from this host is missing for AZL-N2 (step 2 sets it)'
         $rows[13].Check | Should -Be 'Node AZL-N2'
         $rows[13].Result | Should -Be 'FAIL'
-        $rows[13].Detail | Should -Be ('constrained delegation from this host to AZL-N2 is missing (phase 2); ' +
-            'constrained delegation from AZL-N2 to this host is missing (phase 2)')
+        $rows[13].Detail | Should -Be ('constrained delegation from this host to AZL-N2 is missing (step 2); ' +
+            'constrained delegation from AZL-N2 to this host is missing (step 2)')
         @($rows[12, 14] | ForEach-Object Result) | Should -Be @('PASS', 'PASS')
     }
     It 'a node that could not be asked and has all it needs: the list is as with a node that confirmed' {

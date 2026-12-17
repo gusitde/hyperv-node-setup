@@ -110,7 +110,7 @@ Describe 'The rights of a task: the scope, then the scan of the signed-in accoun
         Get-RightsRefusal -Cfg @{ ClusterName = '' } | Should -Be ''
     }
 
-    It 'S-RIGHTS-6: phase 5 is refused by the cluster: after the FAIL line the rights it needs are said, place by place' {
+    It 'S-RIGHTS-6: step 5 is refused by the cluster: after the FAIL line the rights it needs are said, place by place' {
         Mock Test-ThisIsClusterNode { $false }
         Mock Stop-AtOpenFolder { $false }
         Mock Test-HyperVMissing { $false }
@@ -119,7 +119,7 @@ Describe 'The rights of a task: the scope, then the scan of the signed-in accoun
         Test-MovePhaseGates -Run (New-MoveRun -Cfg @{ ClusterName = 'azl-old' }) | Should -Be 1
         @(Get-HVLineMatch "^FAIL The link with azl-old: 'azl-old' refuses the account ").Count | Should -Be 1
         @(Get-HVLineMatch '^INFO (In the domain|On the cluster|On this server): ').Count | Should -Be 7
-        @(Get-HVLineMatch '^INFO The cluster refused your account .+ the rights on the cluster are missing\. Entry R of the first page ').Count | Should -Be 1
+        @(Get-HVLineMatch '^INFO The cluster refused your account .+ the rights on the cluster are missing\. Helper R of the first page ').Count | Should -Be 1
         Mock Get-ClusterLink { @{ Error = "'azl-old' was not found in DNS or Active Directory." } }
         Clear-HVRun
         Test-MovePhaseGates -Run (New-MoveRun -Cfg @{ ClusterName = 'azl-old' }) | Should -Be 1

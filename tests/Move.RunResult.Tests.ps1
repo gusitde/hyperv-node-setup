@@ -1,4 +1,4 @@
-# Phase 5, how the result of a move is read back (Move/Run.ps1: Test-VMMoved, Get-MovePlacesText, Get-MoveOthersText) and the ping of
+# Step 5, how the result of a move is read back (Move/Run.ps1: Test-VMMoved, Get-MovePlacesText, Get-MoveOthersText) and the ping of
 # the guest (Test-MoveIpv4, Test-MoveGuest, Get-MoveGuestAnswer). Move-VM can end without an error and not have moved: the result
 # is judged by where the VM is afterwards, on this server and on every usable node. ASCII only.
 

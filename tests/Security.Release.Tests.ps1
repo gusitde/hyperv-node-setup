@@ -56,14 +56,14 @@ Describe 'tools/build_release.py on a copy of the project' {
         $r.Lines | Should -Contain 'HyperVNode/Core/Names.ps1'
         $r.Lines[-1] | Should -Match '^\d+ files$'
     }
-    It '--list holds chapter 2: its launcher, its module, its list of parts, its parts, the data of its entries and the lists of addresses' {
+    It '--list holds chapter 2: its launcher, its module, its list of parts, its parts, the data of its steps and the lists of addresses' {
         $r = Invoke-SecBuild -Root $script:Root -Arguments @('--list')
         $r.Code | Should -Be 0 -Because $r.Text
         $need = @('Setup-AzureLocalCluster.ps1', 'Update-HyperVNode.ps1', 'HyperVNode/Start/ChapterTwo.ps1', 'AzureLocalCluster/AzureLocalCluster.psd1',
             'AzureLocalCluster/AzureLocalCluster.psm1', 'AzureLocalCluster/Parts.psd1')
         $parts = @((Import-PowerShellDataFile -LiteralPath (Join-Path $script:Root 'AzureLocalCluster/Parts.psd1')).Parts)
         $need += @($parts | ForEach-Object { "AzureLocalCluster/$_" })
-        $need += @(20..30 | ForEach-Object { "AzureLocalCluster/Steps/Entry$_.psd1" })
+        $need += @(7..17 | ForEach-Object { "AzureLocalCluster/Steps/Step$_.psd1" })
         # The two official lists of addresses of the firewall test: a data file that a part reads, no part itself.
         $need += 'AzureLocalCluster/Firewall/Endpoints.psd1'
         foreach ($name in $need) { $r.Lines | Should -Contain $name }
@@ -182,7 +182,7 @@ Describe 'tools/build_release.py on a copy of the project' {
         $zip = @(Get-ChildItem -LiteralPath $script:Root -Filter 'HyperV-Node-Setup-*.zip')[0]
         $archive = [System.IO.Compression.ZipFile]::OpenRead($zip.FullName)
         try { $names = @($archive.Entries | ForEach-Object { $_.FullName }) } finally { $archive.Dispose() }
-        foreach ($name in @('Setup-AzureLocalCluster.ps1', 'Update-HyperVNode.ps1', 'AzureLocalCluster/Parts.psd1', 'AzureLocalCluster/Steps/Entry20.psd1',
+        foreach ($name in @('Setup-AzureLocalCluster.ps1', 'Update-HyperVNode.ps1', 'AzureLocalCluster/Parts.psd1', 'AzureLocalCluster/Steps/Step7.psd1',
                 'AzureLocalCluster/Flow/Entry.ps1', 'AzureLocalCluster/AzureLocalCluster.psm1')) { $names | Should -Contain "HyperV-Node-Setup/$name" }
         @($names | Sort-Object) | Should -Be @($listed | ForEach-Object { "HyperV-Node-Setup/$_" } | Sort-Object)
     }

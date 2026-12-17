@@ -36,13 +36,13 @@ function Get-ChapterTwoToolState {
     return @($script:ChapterTwoTools | ForEach-Object { Get-ChapterTwoOneToolState -Tool $_ -Features $features })
 }
 
-# The rows of the list that step 20.1 shows: the tool, its state (with the version of a module), and what it brings,
-# with the numbers of the entries that need it. Three short columns: the list fits a console of 100 columns.
+# The rows of the list that task 7.1 shows: the tool, its state (with the version of a module), and what it brings,
+# with the numbers of the steps that need it. Three short columns: the list fits a console of 100 columns.
 function Get-ChapterTwoToolRows {
     param([object[]]$State)
     return @($State | ForEach-Object {
-            $entries = "$($_.Tool.Need)" -replace '^entries ', ''
-            [pscustomobject]@{ Tool = $_.Tool.Name; State = $_.Text; 'Brings (entries that need it)' = "$($_.Tool.Brings) ($entries)" } })
+            $entries = "$($_.Tool.Need)" -replace '^steps ', ''
+            [pscustomobject]@{ Tool = $_.Tool.Name; State = $_.Text; 'Brings (steps that need it)' = "$($_.Tool.Brings) ($entries)" } })
 }
 
 # A module that came from the gallery is Microsoft's own: the manifest of its newest version carries a valid signature

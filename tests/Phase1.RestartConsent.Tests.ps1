@@ -1,11 +1,11 @@
 # Windows restarts only after a yes for the restart. A role that waits for its restart (InstallPending, installed earlier) and another
-# step still to do: the typed yes is asked after the steps; y, Enter or no never restart. A pass that installed the role itself
-# restarts without a further question (the yes to step 1.4 covered it). Fictional names only.
+# task still to do: the typed yes is asked after the tasks; y, Enter or no never restart. A pass that installed the role itself
+# restarts without a further question (the yes to task 1.4 covered it). Fictional names only.
 
 BeforeAll { . (Join-Path $PSScriptRoot 'Helpers/Load.ps1') }
 AfterAll { Clear-HVExtraReview; Restore-HVEnvironment }
 
-Describe 'Phase 1: the restart for a role that was installed earlier needs the typed yes' {
+Describe 'Step 1: the restart for a role that was installed earlier needs the typed yes' {
     BeforeEach {
         Reset-HV -Kind 'blank'
         Install-HVMocks
@@ -29,7 +29,7 @@ Describe 'Phase 1: the restart for a role that was installed earlier needs the t
         Get-HVCallCount 'Restart-Computer' | Should -Be 0
         (Get-HVLineMatch 'Windows restarts in 15 seconds').Count | Should -Be 0
     }
-    It 'the question for the restart is asked after the steps, once, and the steps themselves were made' {
+    It 'the question for the restart is asked after the tasks, once, and the tasks themselves were made' {
         $global:HVTypedYesAnswer = 'y'
         & $script:Run | Should -Be 10
         @($global:HVPrompts | Where-Object { $_ -match 'Type yes' }).Count | Should -Be 1
@@ -62,7 +62,7 @@ Describe 'Phase 1: the restart for a role that was installed earlier needs the t
     }
 }
 
-Describe 'Phase 1: a pass that installed the role itself restarts without a further question' {
+Describe 'Step 1: a pass that installed the role itself restarts without a further question' {
     BeforeEach {
         Reset-HV -Kind 'blank'
         Install-HVMocks
@@ -75,7 +75,7 @@ Describe 'Phase 1: a pass that installed the role itself restarts without a furt
         $script:Iso = New-HVIso -Dir (Get-HVFolder)
     }
 
-    It 'the yes to step 1.4 covers the restart: one Restart-Computer, exit 10, no typed question' {
+    It 'the yes to task 1.4 covers the restart: one Restart-Computer, exit 10, no typed question' {
         $global:HVTypedYesAnswer = 'no'
         $cfg = New-HVCfg -Extra @{ IsoPath = $script:Iso; RestartIfNeeded = $true }
         Get-HVExit (Invoke-PhaseSetup -Cfg $cfg) | Should -Be 10

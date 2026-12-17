@@ -1,11 +1,11 @@
-# Phase 2, when Active Directory refuses a change: the sentence (the reason of Active Directory, who may make the change,
-# the file of commands with ONLY the changes still open, what phase 2 does afterwards), the exit code 3, and the accounts
+# Step 2, when Active Directory refuses a change: the sentence (the reason of Active Directory, who may make the change,
+# the file of commands with ONLY the changes still open, what step 2 does afterwards), the exit code 3, and the accounts
 # that were written before, which stay written and are in the record file.
 
 BeforeAll { . (Join-Path $PSScriptRoot 'Helpers/Load.ps1') }
 AfterAll { Restore-HVEnvironment }
 
-Describe 'Phase 2: a refused step' {
+Describe 'Step 2: a refused task' {
     BeforeEach {
         Reset-HV
         Install-HVMocks
@@ -15,7 +15,7 @@ Describe 'Phase 2: a refused step' {
         $script:Commands = Join-Path (Get-HVFolder) 'HyperV-Node.delegation-commands.txt'
     }
 
-    It 'the refused step ends the phase with exit 3; the accounts before it stay written, the ones after it are not tried' {
+    It 'the refused task ends the step with exit 3; the accounts before it stay written, the ones after it are not tried' {
         $global:HVWorld.AdFail = 'AZL-N2'
         Invoke-HVLinkRun | Should -Be 3
         @($global:HVAdCalls) | Should -Be @('HV-NODE-01 +12 flag=True', 'AZL-N1 +4 flag=True', 'AZL-N2 +4 flag=True')
@@ -24,18 +24,18 @@ Describe 'Phase 2: a refused step' {
         @($global:HVWorld.AD['AZL-N2'].Targets).Count | Should -Be 0
         @($global:HVWorld.AD['AZL-N3'].Targets).Count | Should -Be 0
         Get-HVCallCount 'Invoke-TicketPurge' | Should -Be 0
-        (Get-HVLineMatch '^OK Phase 2 is complete').Count | Should -Be 0
+        (Get-HVLineMatch '^OK Step 2 is complete').Count | Should -Be 0
         (Get-HVConsoleMatch '^  2\.4b +Account AZL-N2 +FAIL ').Count | Should -Be 1
         (Get-HVConsoleMatch '^  2\.(3|4a) +.* OK ').Count | Should -Be 2
     }
-    It 'the sentence: the reason of Active Directory, who may make the change, the file, and what phase 2 does afterwards' {
+    It 'the sentence: the reason of Active Directory, who may make the change, the file, and what step 2 does afterwards' {
         $global:HVWorld.AdFail = 'AZL-N2'
         $null = Invoke-HVLinkRun
-        $text = '^FAIL Step 2\.4b Account AZL-N2 failed: Active Directory refused the change of the computer account AZL-N2 ' +
+        $text = '^FAIL Task 2\.4b Account AZL-N2 failed: Active Directory refused the change of the computer account AZL-N2 ' +
             '\(Insufficient access rights to perform the operation\.\)\. The account CORP\\hvadmin may not set delegation: Domain Admins may\. '
         (Get-HVLineMatch $text).Count | Should -Be 1
         $file = 'The commands for a domain administrator are saved in .*HyperV-Node\.delegation-commands\.txt; after they ran, ' +
-            "choose phase 2 again: it then refreshes this host's Kerberos tickets and checks every node\.$"
+            "choose step 2 again: it then refreshes this host's Kerberos tickets and checks every node\.$"
         (Get-HVLineMatch $file).Count | Should -Be 1
         (Get-HVLineMatch 'Already changed').Count | Should -Be 0
     }
@@ -48,7 +48,7 @@ Describe 'Phase 2: a refused step' {
         @($c | Where-Object { $_ -like "Set-ADComputer -Identity 'AZL-N3`$'*" }).Count | Should -Be 1
         @($c | Where-Object { $_ -like "*'HV-NODE-01`$'*" -or $_ -like "*'AZL-N1`$'*" }).Count | Should -Be 0 -Because 'these two were written'
         @($c | Where-Object { $_ -like 'Set-ADAccountControl*' }).Count | Should -Be 2
-        $c[-2] | Should -Be '# Then, on HV-NODE-01: start Setup-HyperVNode.ps1 and choose phase 2 again.'
+        $c[-2] | Should -Be '# Then, on HV-NODE-01: start Setup-HyperVNode.ps1 and choose step 2 again.'
     }
     It 'the accounts written before the refusal are in the record file, the refused one is not' {
         $global:HVWorld.AdFail = 'AZL-N2'
@@ -65,7 +65,7 @@ Describe 'Phase 2: a refused step' {
         $global:HVAdRefusal = 'A referral was returned from the server.'
         $global:HVWorld.AdFail = 'AZL-N1'
         $null = Invoke-HVLinkRun
-        (Get-HVLineMatch '^FAIL Step 2\.4a .*\(A referral was returned from the server\.\)').Count | Should -Be 1
+        (Get-HVLineMatch '^FAIL Task 2\.4a .*\(A referral was returned from the server\.\)').Count | Should -Be 1
         (Get-HVLineMatch 'A referral means that the domain controller that answered holds no writable copy of the account\.').Count | Should -Be 1
         $global:HVAdRefusal = 'Access is denied.'
         $null = Invoke-HVLinkRun

@@ -1,4 +1,4 @@
-# Entry 22 of chapter 2, the rules of the values that step 22.2 asks (S-PRULE-1 to S-PRULE-6): what a name or an
+# Step 9 of chapter 2, the rules of the values that task 9.2 asks (S-PRULE-1 to S-PRULE-6): what a name or an
 # address of the new cluster must look like before it is written into the parameters file. A rule gets the typed
 # value and the answers so far and answers with the value as it is kept, and with why it cannot be used. No rule asks
 # a network, a directory or a cloud. Fictional names only. ASCII only.
@@ -22,7 +22,7 @@ BeforeAll {
 }
 AfterAll { Restore-HVEnvironment }
 
-Describe 'Entry 22, step 22.2: the rules of the names and the addresses' {
+Describe 'Step 9, task 9.2: the rules of the names and the addresses' {
     # Given a typed name of the cluster, of a server, or a service tag; When its rule looks at it; Then a name that
     # Windows and Azure Local take is kept in capitals, and any other is refused with the reason, as is a name or a
     # tag that the cluster or another server has; So that a name that would stop the deployment is never written;

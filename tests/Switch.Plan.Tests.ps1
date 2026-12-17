@@ -1,4 +1,4 @@
-# Step 1.6 in the dry run and in the head of the step: the notes on what happens to the chosen ports (the team, the
+# Task 1.6 in the dry run and in the head of the task: the notes on what happens to the chosen ports (the team, the
 # VLAN that leaves the drivers, a second address on its own host card), the team warning, and for two ports the
 # sentence that both physical switch ports must carry the same VLANs and that the gateway is tested through each.
 
@@ -84,14 +84,14 @@ Describe 'Switch plan: before Hyper-V runs' {
     }
 }
 
-Describe 'Switch plan: the head of the step' {
+Describe 'Switch plan: the head of the task' {
     BeforeEach {
         Reset-HV -Kind 'running'
         Install-HVMocks
         Install-HVMocksExtraSwitch
     }
 
-    It 'two ports: the What of step 1.6 says both physical switch ports must carry the same VLANs and the gateway is tested through each' {
+    It 'two ports: the What of task 1.6 says both physical switch ports must carry the same VLANs and the gateway is tested through each' {
         Set-HVTeamOneAddress
         Invoke-HVSwitchPhase (Get-HVTeamExtra) | Should -Be 0
         (Get-HVConsoleMatch 'both physical switch ports must carry the same VLANs; the gateway is tested through each port').Count |

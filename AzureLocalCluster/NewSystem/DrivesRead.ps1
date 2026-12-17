@@ -1,4 +1,4 @@
-# What step 27.7 reads in the new system before it clears a drive, and what it clears. The read tells whether the
+# What task 14.7 reads in the new system before it clears a drive, and what it clears. The read tells whether the
 # system is one that was just installed: a system that is a node of a cluster, that is a member of a domain, or
 # that carries the database of a cluster is never cleared. The drives that are cleared are the ones that are not
 # the system: never the disk the system started from, never the mirror of the boot card, never a USB drive and
@@ -60,7 +60,7 @@ function Get-NewDrivesRefusals {
     return $why
 }
 
-# The disks that step 27.7 may clear: every disk that is not the system. Never the disk that the system started
+# The disks that task 14.7 may clear: every disk that is not the system. Never the disk that the system started
 # from or that holds it, never the mirror of a boot card, never a USB drive and never a virtual drive.
 function Get-NewDrivesTargets {
     param($Read)
@@ -71,7 +71,7 @@ function Get-NewDrivesTargets {
 }
 
 # The disk that the system started from and that holds it, as one text: its number, what it is, and its partitions.
-# Step 27.7 reads it before and after the clearing: the two texts must be the same.
+# Task 14.7 reads it before and after the clearing: the two texts must be the same.
 function Get-NewDrivesSystemText {
     param($Read)
     $own = @($Read.Disks | Where-Object { $_.Boot -or $_.System } | Sort-Object { [int]$_.Number })

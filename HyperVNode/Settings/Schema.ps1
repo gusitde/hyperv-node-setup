@@ -58,7 +58,7 @@ $script:Settings = @(
         Why = 'The test VM starts from it to install its operating system.' }
     @{ Key = 'RestartIfNeeded'; Type = 'bool'; Default = $false; Required = $true
         Ask = 'Restart Windows by itself after the Hyper-V role is installed? (y/n)'
-        Why = 'The role needs one restart. With n you restart the server yourself; then phase 1 is chosen again.' }
+        Why = 'The role needs one restart. With n you restart the server yourself; then step 1 is chosen again.' }
     @{ Key = 'VMInstallOS'; FileOnly = $true; Type = 'bool'; Default = $true; Required = $true
         Ask = 'Install the operating system into the test VM by itself, from the ISO? (y/n)'
         Why = 'With y the wizard puts Windows from the ISO onto the disk of the VM, starts the VM and gives it its address: nothing is typed ' +
@@ -80,7 +80,7 @@ $script:Settings = @(
     @{ Key = 'GuestWaitMinutes'; FileOnly = $true; Type = 'int'; Min = 1; Max = 240; Default = 30; Required = $false
         Ask = 'Minutes to wait for the test VM to finish its first start, and for its address (not asked)' }
     @{ Key = 'CopyVerify'; FileOnly = $true; Type = 'choice'; Choices = @('hash', 'size'); Default = 'hash'; Required = $false
-        Ask = 'How a copied VM file is compared in phase 5: hash (the copy is read back, safe, takes the copy time once more) or size (not asked)' }
+        Ask = 'How a copied VM file is compared in step 5: hash (the copy is read back, safe, takes the copy time once more) or size (not asked)' }
     @{ Key = 'GuestStopMinutes'; FileOnly = $true; Type = 'int'; Min = 1; Max = 240; Default = 10; Required = $false
         Ask = 'Minutes a VM may take to shut down, and to answer again after its start, in a move by copy (not asked)' }
     @{ Key = 'PollSeconds'; FileOnly = $true; Type = 'int'; Min = 1; Max = 300; Default = 5; Required = $false
@@ -100,12 +100,12 @@ $script:Settings = @(
     @{ Key = 'EventMaxPerRead'; FileOnly = $true; Type = 'int'; Min = 10; Max = 100000; Default = 2000; Required = $false
         Ask = 'The most events read from one Windows event log in one read, for the detail log (not asked)' }
     @{ Key = 'EventNodeSeconds'; FileOnly = $true; Type = 'int'; Min = 5; Max = 600; Default = 30; Required = $false
-        Ask = 'Seconds that one read of the Windows events of a node may take, after a step failed on that node (not asked)' }
+        Ask = 'Seconds that one read of the Windows events of a node may take, after a task failed on that node (not asked)' }
     @{ Key = 'ClusterName'; Type = 'cluster'; Default = ''; Required = $false
         Ask = 'Azure Local cluster to link this host with: its name, or the name of one of its nodes (Enter = none)'
         Why = 'The name as Failover Cluster Manager shows it. The cluster is asked for its nodes; this answer changes nothing.' }
 )
-# What a run can be given besides the settings: a phase for a run without the first page, the
+# What a run can be given besides the settings: a step for a run without the first page, the
 # read-only checks, the settings file, the safety limit for a disk picked by itself, a node to test.
 $script:Defaults = [ordered]@{ Phase = 0; CheckReady = $false; ConfigFile = ''; MinDiskTB = 5; DestinationHost = '' }
 foreach ($s in $script:Settings) { $script:Defaults[$s.Key] = $s.Default }

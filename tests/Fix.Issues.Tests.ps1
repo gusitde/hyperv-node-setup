@@ -1,5 +1,5 @@
-# Entry 12, "Fix issues" (S-FIX-01 to S-FIX-09): helpers for what the report finds on the VMs of the cluster. The page
-# reads the VMs now and lists each helper with its count. A helper goes through one step per chosen VM: what, why, the
+# Helper F, "Fix issues" (S-FIX-01 to S-FIX-09): helpers for what the report finds on the VMs of the cluster. The page
+# reads the VMs now and lists each helper with its count. A helper goes through one task per chosen VM: what, why, the
 # risk, the command, the question (the typed word yes when a running VM restarts or something is deleted), the change on
 # the node that holds the VM, and the read-back. The node is a stand-in here. Fictional names only. ASCII only.
 
@@ -59,7 +59,7 @@ BeforeAll {
 }
 AfterAll { $global:HVFix = $null; Restore-HVEnvironment }
 
-Describe 'Entry 12: the page and the helpers' {
+Describe 'Helper F: the page and the helpers' {
     BeforeEach {
         Reset-HV
         Install-HVMocks
@@ -70,10 +70,10 @@ Describe 'Entry 12: the page and the helpers' {
 
     It 'S-FIX-01: the page reads the VMs now and lists every helper with the number of VMs that have its issue' {
         Invoke-Fix | Should -Be 0
-        (Get-HVConsoleMatch '^    12\.1  Processor compatibility is off +2 VM\(s\)$').Count | Should -Be 1
-        (Get-HVConsoleMatch "^    12\.2  Processor compatibility is in the cluster's own mode +1 VM\(s\)$").Count | Should -Be 1
-        (Get-HVConsoleMatch '^    12\.3  An ISO is attached +2 VM\(s\)$').Count | Should -Be 1
-        (Get-HVConsoleMatch '^    12\.4  Checkpoints that a person made +1 VM\(s\)$').Count | Should -Be 1
+        (Get-HVConsoleMatch '^    F\.1  Processor compatibility is off +2 VM\(s\)$').Count | Should -Be 1
+        (Get-HVConsoleMatch "^    F\.2  Processor compatibility is in the cluster's own mode +1 VM\(s\)$").Count | Should -Be 1
+        (Get-HVConsoleMatch '^    F\.3  An ISO is attached +2 VM\(s\)$').Count | Should -Be 1
+        (Get-HVConsoleMatch '^    F\.4  Checkpoints that a person made +1 VM\(s\)$').Count | Should -Be 1
         @($global:HVFix.Calls) | Should -Be @('read@azl-n1.corp.example', 'read@azl-n2.corp.example', 'read@azl-n3.corp.example')
     }
     It 'S-FIX-01: a VM of Azure Local itself is not listed, what has no helper is said, and a version this server does not run is named' {
@@ -82,9 +82,9 @@ Describe 'Entry 12: the page and the helpers' {
         (Get-HVLineMatch '^WARN 1 VM\(s\) have a configuration version this server does not run \(12\.0\)\. No helper can change that: ').Count | Should -Be 1
         (Get-HVLineMatch '^INFO No helper: a shared virtual disk \(a guest cluster\), a virtual TPM, ').Count | Should -Be 1
     }
-    It 'S-FIX-02: 12.1 on a running VM says the risk, restarts the VM only after the typed word yes, and reads the setting back' {
-        Invoke-Fix -Answers '12.1', '1', 'yes' | Should -Be 0
-        $head = '^  STEP 1/1  12\.1  Processor compatibility: APP-VM-01  \[CHANGES A VM OF THE CLUSTER\]  \[THE VM RESTARTS\]$'
+    It 'S-FIX-02: F.1 on a running VM says the risk, restarts the VM only after the typed word yes, and reads the setting back' {
+        Invoke-Fix -Answers 'F.1', '1', 'yes' | Should -Be 0
+        $head = '^  TASK 1/1  F\.1  Processor compatibility: APP-VM-01  \[CHANGES A VM OF THE CLUSTER\]  \[THE VM RESTARTS\]$'
         (Get-HVConsoleMatch $head).Count | Should -Be 1
         (Get-HVConsoleMatch '^      Risk: The setting cannot change while the VM runs\.$').Count | Should -Be 1
         (Get-HVConsoleMatch '^ +THIS VM IS RUNNING: it is shut down by its own shut-down, changed, and started again\. ').Count | Should -Be 1
@@ -92,11 +92,11 @@ Describe 'Entry 12: the page and the helpers' {
         (Get-HVLineMatch '^OK checked: APP-VM-01: processor compatibility on \(MinimumFeatureSet\), the VM is Running$').Count | Should -Be 1
     }
     It 'S-FIX-02: without the typed word yes a running VM is not touched' {
-        Invoke-Fix -Answers '12.1', '1', 'y' | Should -Be 0
+        Invoke-Fix -Answers 'F.1', '1', 'y' | Should -Be 0
         @(Get-Changes).Count | Should -Be 0
-        (Get-HVLineMatch '^INFO 12\.1 Processor compatibility: APP-VM-01: not done, by your answer\. Nothing was changed by this step\.$').Count | Should -Be 1
+        (Get-HVLineMatch '^INFO F\.1 Processor compatibility: APP-VM-01: not done, by your answer\. Nothing was changed by this task\.$').Count | Should -Be 1
     }
-    It 'S-FIX-02: a VM that is off is asked with y, is not started, and the step says so' {
+    It 'S-FIX-02: a VM that is off is asked with y, is not started, and the task says so' {
         Invoke-Fix -Answers '1', '2', 'y' | Should -Be 0
         (Get-HVConsoleMatch '^ +This VM is Off: it is not started and not stopped\.$').Count | Should -Be 1
         Get-Changes | Should -Be @('compat@azl-n1.corp.example:02')
@@ -105,31 +105,31 @@ Describe 'Entry 12: the page and the helpers' {
     It 'S-FIX-02: a VM that is saved or paused is counted apart, named, and not offered: the setting changes only on a VM that is running or off' {
         $global:HVFix.Vms['azl-n3.corp.example'] = @((New-FixVm 'APP-VM-06' '06' -State 'Saved' -Compat 'False' -Mode 'CommonClusterFeatureSet'),
             (New-FixVm 'APP-VM-07' '07' -State 'Paused' -Compat 'False' -Mode 'CommonClusterFeatureSet'))
-        Invoke-Fix -Answers '12.1', 'a', 'yes', 'y' | Should -Be 0
-        (Get-HVConsoleMatch '^    12\.1  Processor compatibility is off +2 VM\(s\), and 2 more that are saved or paused$').Count | Should -BeGreaterThan 0
+        Invoke-Fix -Answers 'F.1', 'a', 'yes', 'y' | Should -Be 0
+        (Get-HVConsoleMatch '^    F\.1  Processor compatibility is off +2 VM\(s\), and 2 more that are saved or paused$').Count | Should -BeGreaterThan 0
         $warn = '^WARN Not listed: APP-VM-06 \(Saved\), APP-VM-07 \(Paused\)\. The setting can change only on a VM that is running or off: '
         (Get-HVLineMatch $warn).Count | Should -Be 1
         Get-Changes | Should -Be @('compat@azl-n1.corp.example:01', 'compat@azl-n1.corp.example:02')
     }
-    It 'S-FIX-03: 12.2 takes a VM out of the cluster''s own mode' {
-        Invoke-Fix -Answers '12.2', 'a', 'yes' | Should -Be 0
+    It 'S-FIX-03: F.2 takes a VM out of the cluster''s own mode' {
+        Invoke-Fix -Answers 'F.2', 'a', 'yes' | Should -Be 0
         Get-Changes | Should -Be @('compat@azl-n1.corp.example:03')
         @($global:HVFix.Vms['azl-n1.corp.example'] | Where-Object { $_.Name -eq 'APP-VM-03' })[0].Mode | Should -Be 'MinimumFeatureSet'
     }
-    It 'S-FIX-04: 12.3 takes the ISO out of every chosen VM, with y, and says that no VM restarts' {
-        Invoke-Fix -Answers '12.3', 'a', 'y', 'y' | Should -Be 0
+    It 'S-FIX-04: F.3 takes the ISO out of every chosen VM, with y, and says that no VM restarts' {
+        Invoke-Fix -Answers 'F.3', 'a', 'y', 'y' | Should -Be 0
         Get-Changes | Should -Be @('iso@azl-n1.corp.example:02', 'iso@azl-n2.corp.example:04')
         (Get-HVConsoleMatch '^      Risk: No restart: the VM keeps running\.$').Count | Should -Be 2
         (Get-HVLineMatch '^OK checked: APP-VM-04: no ISO is attached$').Count | Should -Be 1
     }
     It 'S-FIX-04: Hyper-V lets go of the ISO a moment later: the read-back waits and reads again before it says that it failed' {
         $global:HVFix.Slow = 2
-        Invoke-Fix -Answers '12.3', '1', 'y' | Should -Be 0
+        Invoke-Fix -Answers 'F.3', '1', 'y' | Should -Be 0
         @($global:HVFix.Calls | Where-Object { $_ -like 'isoleft@*' }).Count | Should -Be 2
         (Get-HVLineMatch '^OK checked: APP-VM-02: no ISO is attached$').Count | Should -Be 1
     }
-    It 'S-FIX-05: 12.4 deletes only the checkpoints a person made, after the typed word yes, and says that it cannot be taken back' {
-        Invoke-Fix -Answers '12.4', '1', 'yes' | Should -Be 0
+    It 'S-FIX-05: F.4 deletes only the checkpoints a person made, after the typed word yes, and says that it cannot be taken back' {
+        Invoke-Fix -Answers 'F.4', '1', 'yes' | Should -Be 0
         (Get-HVConsoleMatch '^      Risk: IT CANNOT BE TAKEN BACK: the states that the checkpoints hold are gone\. ').Count | Should -Be 1
         (Get-HVConsoleMatch '^ +1 checkpoint\(s\) of a backup or of Hyper-V Replica are left alone: what made them removes them\.$').Count | Should -Be 1
         Get-Changes | Should -Be @('checkpoint@azl-n1.corp.example:03')
@@ -138,19 +138,19 @@ Describe 'Entry 12: the page and the helpers' {
     }
     It 'S-FIX-06: a helper that fails on one VM says so, goes on with the next VM, and ends with exit code 3' {
         $global:HVFix.Throw = @('iso')
-        Invoke-Fix -Answers '12.3', 'a', 'y', '', 'y', '' | Should -Be 3
-        $fail = '^FAIL Step 12\.3 Eject the ISO: APP-VM-02 failed: the stand-in node failed the iso\. The phase goes on without it\.$'
+        Invoke-Fix -Answers 'F.3', 'a', 'y', '', 'y', '' | Should -Be 3
+        $fail = '^FAIL Task F\.3 Eject the ISO: APP-VM-02 failed: the stand-in node failed the iso\. The step goes on without it\.$'
         (Get-HVLineMatch $fail).Count | Should -Be 1
         @(Get-Changes).Count | Should -Be 2
     }
-    It 'S-FIX-06: a failed helper step can be tried again in place with r' {
+    It 'S-FIX-06: a failed helper task can be tried again in place with r' {
         $global:HVFix.Throw = @('iso')
-        Mock Read-Answer -ParameterFilter { $Prompt -like '*r = try this step again*' } { $global:HVFix.Throw = @(); 'r' }
-        Invoke-Fix -Answers '12.3', '1', 'y' | Should -Be 0
+        Mock Read-Answer -ParameterFilter { $Prompt -like '*r = try this task again*' } { $global:HVFix.Throw = @(); 'r' }
+        Invoke-Fix -Answers 'F.3', '1', 'y' | Should -Be 0
         Get-Changes | Should -Be @('iso@azl-n1.corp.example:02', 'iso@azl-n1.corp.example:02')
     }
     It 'S-FIX-07: no VM is chosen, or the helper has no VM: nothing is changed' {
-        Invoke-Fix -Answers '12.1', '' | Should -Be 0
+        Invoke-Fix -Answers 'F.1', '' | Should -Be 0
         @(Get-Changes).Count | Should -Be 0
         (Get-HVLineMatch '^INFO No VM was chosen\. Nothing was changed\.$').Count | Should -Be 1
     }
@@ -159,23 +159,23 @@ Describe 'Entry 12: the page and the helpers' {
         Invoke-Fix | Should -Be 0
         $warn = '^WARN The VMs of this node could not be read, and none of them is listed: AZL-N1 \(the stand-in node failed the read\)\.$'
         (Get-HVLineMatch $warn).Count | Should -Be 1
-        (Get-HVConsoleMatch '^    12\.1  Processor compatibility is off +0 VM\(s\)$').Count | Should -Be 1
+        (Get-HVConsoleMatch '^    F\.1  Processor compatibility is off +0 VM\(s\)$').Count | Should -Be 1
     }
-    It 'S-FIX-08: without Hyper-V on this server the helpers do not start: phase 1 first' {
+    It 'S-FIX-08: without Hyper-V on this server the helpers do not start: step 1 first' {
         Mock Get-HyperVRoleState { 'Available' }
         Invoke-Fix | Should -Be 1
-        (Get-HVLineMatch '^FAIL Hyper-V is not running on this host: phase 1 first\.$').Count | Should -Be 1
+        (Get-HVLineMatch '^FAIL Hyper-V is not running on this host: step 1 first\.$').Count | Should -Be 1
         @($global:HVFix.Calls).Count | Should -Be 0
     }
     It 'S-FIX-08: without a cluster nothing is read and nothing is changed' {
         Clear-HVRun
         Get-HVExit (Invoke-FixIssues -Cfg (New-HVCfg)) | Should -Be 1
-        (Get-HVLineMatch '^FAIL No cluster is named yet: phase 2 names it and makes the link\. Nothing was changed\.$').Count | Should -Be 1
+        (Get-HVLineMatch '^FAIL No cluster is named yet: step 2 names it and makes the link\. Nothing was changed\.$').Count | Should -Be 1
         @($global:HVFix.Calls).Count | Should -Be 0
     }
 }
 
-Describe 'Entry 12: the parts' {
+Describe 'Helper F: the parts' {
     BeforeEach { Reset-HV; Install-HVMocks }
 
     It 'S-FIX-09: the numbers typed for a list: a is all, numbers with commas or blanks, nothing outside the list' {
@@ -193,17 +193,17 @@ Describe 'Entry 12: the parts' {
         ConvertTo-FixRow -Line ($good -replace '11111111-2222-3333-4444-000000000001', "x'; Stop-VM *; '") -Node $node | Should -BeNullOrEmpty
         ConvertTo-FixRow -Line 'APP-VM-01' -Node $node | Should -BeNullOrEmpty
     }
-    It 'the first page takes 12 for the helpers and R for the validation, and the numbers of the list stay' {
+    It 'the first page takes F for the helpers and R for the validation, and the steps keep their numbers' {
         Mock Invoke-FixIssues { Add-HVCall 'Invoke-FixIssues'; 0 }
-        Set-HVAnswers @('12')
+        Set-HVAnswers @('F')
         $entry = Read-FirstPageChoice -Cfg (New-HVCfg)
         $entry.Action | Should -Be 'fix'
         Invoke-FirstPageEntry -Entry $entry -Cfg (New-HVCfg) | Should -Be 0
         Get-HVCallCount 'Invoke-FixIssues' | Should -Be 1
-        @($global:HVConsole | Where-Object { "$_" -like '    12) Fix issues: helpers for what the report found on the VMs*' }).Count | Should -Be 1
-        @(Get-FirstPageEntries -State @{}).Count | Should -Be 11
+        @($global:HVConsole | Where-Object { "$_" -like '     F) Fix issues: helpers for what the report found on the VMs*' }).Count | Should -Be 1
+        @(Get-FirstPageEntries -State @{}).Count | Should -Be 17
     }
-    It 'a step shows its risk after the reason, and a step without a risk shows none' {
+    It 'a task shows its risk after the reason, and a task without a risk shows none' {
         $check = { New-StepCheck -Ok $true -Good 'ok' -Bad 'no' }
         $with = New-FlowStep -Id '9.1' -Name 'Probe' -Why 'because' -Risk 'the VM restarts', 'it cannot be taken back' -Action { } -Check $check
         $null = Invoke-FlowSteps -Title 'Probe' -Steps @($with, (New-FlowStep -Id '9.2' -Name 'Plain' -Action { })) -Ctx @{ Exit = $null }

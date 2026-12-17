@@ -1,10 +1,10 @@
-# The sizing report (phase 4), part 3: the findings of the Checks tab about what needs a step or a decision before a move, and the
+# The sizing report (step 4), part 3: the findings of the Checks tab about what needs a task or a decision before a move, and the
 # standing notes. A role of the cluster is a WARN; the findings for the VM flag compatmode and for an attached ISO.
 
 BeforeAll { . (Join-Path $PSScriptRoot 'Helpers/Load.ps1') }
 AfterAll { Restore-HVEnvironment }
 
-Describe 'Report: the findings about the steps before a move' {
+Describe 'Report: the findings about the tasks before a move' {
     BeforeEach {
         Reset-HV -Kind 'ended'
         $script:Checks = { param($Vms = @(), $Data = $null) if (-not $Data) { $Data = New-HVScanData -Vms $Vms }; return , @(Get-ReportChecks -Data $Data) }
@@ -73,7 +73,7 @@ Describe 'Report: the findings about the steps before a move' {
             $s = (Find-HVScanCheck (& $script:Checks @() $data) 'Platform' 'Standard')[0]
             $s.level | Should -Be 'WARN'; $s.title | Should -Be 'This host runs Windows Server Standard: its licence covers two Windows Server VMs'
         }
-        It 'the findings come in the order of the tabs: scope, storage, versions, fit, steps, path, reminders last' {
+        It 'the findings come in the order of the tabs: scope, storage, versions, fit, tasks, path, reminders last' {
             $c = & $script:Checks @(New-HVScanRow 'a' 'tpm')
             $areas = @($c | ForEach-Object { $_.area })
             [array]::IndexOf($areas, 'Source') | Should -BeLessThan ([array]::IndexOf($areas, 'Version'))

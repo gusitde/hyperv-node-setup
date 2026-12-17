@@ -1,24 +1,23 @@
-# Entry 26 of chapter 2: what the wizard shows for it and for each of its steps. The approved steps of 16 Dec 2026.
+# Step 13 of chapter 2: what the wizard shows for it and for each of its tasks.
 # The names, addresses and figures in the texts are examples: the dry run shows them as they stand here.
 # Word: how a question is answered: empty for y or n, yes for the typed word yes, or the exact word to type (Hint names it).
 @{
-    Key = 26
-    Title = 'Prepare a server for the new cluster'
-    Page = 'Prepare a server for the new cluster (it reads: hardware, readiness, the way to Azure, cables)'
+    Key = 13
+    Title = 'Check a server'
     Runs = 'the loaner, through a remote session to the server that becomes a node'
-    Kind = 'It reads that server and erases nothing. One step switches LLDP on for a minute, to read the cables.'
+    Kind = 'It reads that server and erases nothing. One task switches LLDP on for a minute, to read the cables.'
     Lead = @(
         'Is the server ready to become a node of the new cluster? From the loaner, through a remote',
         'session: it reads the server, lets Microsoft''s own checker judge the hardware, tests the way',
-        'to Azure, and reads the cables. A node that this wizard paused (entry 24) is read as it is.',
-        'The data drives of the server are cleared after its install, in its new system (step 27.7).'
+        'to Azure, and reads the cables. A node that this wizard paused (step 11) is read as it is.',
+        'The data drives of the server are cleared after its install, in its new system (task 14.7).'
     )
     Back = @(
-        'Nothing to undo: the entry reads.'
+        'Nothing to undo: the step reads.'
     )
-    Steps = @(
+    Tasks = @(
         @{
-            Id = '26.1'; Name = 'Server'
+            Id = '13.1'; Name = 'Server'
             Marks = @(
                 'WRITES ONE FILE'
             )
@@ -31,9 +30,9 @@
                 'kept in the parameters file, so that it is asked once.'
             )
             Why = @(
-                'a node of a running cluster is prepared only when this wizard paused and emptied it (entry',
-                '24), and a server that still has VMs never: the entry ends here for them. And the service',
-                'tag proves that the session reached the server that was meant.'
+                'a node of a running cluster is prepared only when this wizard paused and emptied it (step',
+                '11), and a server that still has VMs never: the step ends here for them. And the service tag',
+                'proves that the session reached the server that was meant.'
             )
             Risk = @()
             Command = 'Invoke-Command AZL-N1: Get-CimInstance Win32_BIOS, Win32_ComputerSystem, Msvm_ComputerSystem; Get-Service ClusSvc (reads only)'
@@ -44,12 +43,12 @@
             Reads = 'AZL-N1 (tag ABC1234) is server 1 of the parameters; in no running cluster, no VM'
         },
         @{
-            Id = '26.2'; Name = 'Hardware'
+            Id = '13.2'; Name = 'Hardware'
             Marks = @()
             What = @(
                 'reads on AZL-N1 what a node needs, and judges four lines: UEFI, Secure Boot on, a TPM 2.0',
                 'that is ready, virtualization on. Memory, processors and the network ports with their speed',
-                'are shown as they are read: Microsoft''s own checker judges them in step 26.3. In this',
+                'are shown as they are read: Microsoft''s own checker judges them in task 13.3. In this',
                 'version what a port is cabled to is not read.'
             )
             Why = @(
@@ -64,12 +63,12 @@
             Reads = '4 of 4 lines are OK; 256 GB, 2 processor(s), 4 of 6 port(s) up'
         },
         @{
-            Id = '26.3'; Name = 'Readiness check'
+            Id = '13.3'; Name = 'Readiness check'
             Marks = @()
             What = @(
                 'runs Microsoft''s own checker for the hardware against AZL-N1, from this server, through a',
                 'remote session, and shows every check that did not pass. The servers that start the cluster',
-                'together are judged together when this entry knows their names of today: the checker is',
+                'together are judged together when this step knows their names of today: the checker is',
                 'stricter with a server alone. A critical finding makes the line MISSING and the row GAPS; a',
                 'warning is shown and counted. The checker keeps its own log and report on this server, in',
                 'the folder HyperV-Node.checker next to the script.'
@@ -87,7 +86,7 @@
             Reads = '1 of 1 lines are OK'
         },
         @{
-            Id = '26.4'; Name = 'Way to Azure'
+            Id = '13.4'; Name = 'Way to Azure'
             Marks = @()
             What = @(
                 'the firewall test of AZL-N1, run on that server through a remote session, by Microsoft''s',
@@ -98,7 +97,7 @@
                 'time source answers; the proxy, when there is one, is of a kind that Azure Local takes; the',
                 'other servers of the start answer on the ports that nodes use. The two lists are in the kit',
                 'with the dates they name. A row with a star cannot be tried by name: it is counted and said.',
-                'Nothing is changed: the step only tries to connect. This version tests the direct way and a',
+                'Nothing is changed: the task only tries to connect. This version tests the direct way and a',
                 'plain proxy; a deployment through an Arc gateway needs fewer addresses and is not told',
                 'apart.'
             )
@@ -116,7 +115,7 @@
             Reads = '7 of 7 lines are OK'
         },
         @{
-            Id = '26.5'; Name = 'Cables and switch'
+            Id = '13.5'; Name = 'Cables and switch'
             Marks = @(
                 'SWITCHES LLDP ON, AND OFF AGAIN'
             )

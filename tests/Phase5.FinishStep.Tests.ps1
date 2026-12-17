@@ -1,6 +1,6 @@
-# Phase 5 (Move VMs), flow F "Finish what was left": step R.1 puts the VM of an open entry back under the cluster's care on the node
+# Step 5 (Move VMs), flow F "Finish what was left": task R.1 puts the VM of an open entry back under the cluster's care on the node
 # where it is found. Yes makes the role (named as before) and the entry says role made again (way to this server) or role made (way to the
-# cluster); a no, a failure, a step left out because the node is not Up, and a VM that stopped each leave the entry as it was with a note.
+# cluster); a no, a failure, a task left out because the node is not Up, and a VM that stopped each leave the entry as it was with a note.
 # Counted: Add-ClusterVirtualMachineRole and every other changing command, with the values; read back: where each VM is, its role, and the
 # record file. Fictional names only.
 
@@ -11,7 +11,7 @@ BeforeAll {
 }
 AfterAll { Restore-HVEnvironment }
 
-Describe 'Step R.1 for a VM whose role was removed' {
+Describe 'Task R.1 for a VM whose role was removed' {
     BeforeEach {
         Initialize-HVP5
         $script:Web = Open-HVP5Left
@@ -50,12 +50,12 @@ Describe 'Step R.1 for a VM whose role was removed' {
         @((Read-HVP5Record).moves).Count | Should -Be 1
         (Get-HVP5Role -Name 'APP-SQL01').State | Should -Be 'Online'
     }
-    It 'the step shows what it does, why and the exact command before it asks' {
+    It 'the task shows what it does, why and the exact command before it asks' {
         $null = Invoke-HVP5 -Answers @('1', 'n')
-        (Get-HVConsoleMatch "^\s+STEP 1/1\s+R\.1\s+Put APP-WEB01 back under the cluster's care\s+\[CHANGES THE CLUSTER\]$").Count | Should -Be 1
+        (Get-HVConsoleMatch "^\s+TASK 1/1\s+R\.1\s+Put APP-WEB01 back under the cluster's care\s+\[CHANGES THE CLUSTER\]$").Count | Should -Be 1
         (Get-HVConsoleMatch ("What: puts APP-WEB01 under the care of the cluster AZL-OLD again: the cluster makes a role for it, named " +
             "'APP-WEB01' as before\.$")).Count | Should -Be 1
-        (Get-HVConsoleMatch 'After the step, the wizard names each fact of the old role that the new role does not carry over').Count | Should -Be 1
+        (Get-HVConsoleMatch 'After the task, the wizard names each fact of the old role that the new role does not carry over').Count | Should -Be 1
         (Get-HVConsoleMatch 'The wizard does not set again').Count | Should -Be 0 -Because 'no role was made: nothing is compared (S-WORDS-4)'
         (Get-HVConsoleMatch ("Why:\s+its move did not happen, and a VM on a node that the cluster does not care for stops with its node\.$")).Count |
             Should -Be 1
@@ -78,7 +78,7 @@ Describe 'Step R.1 for a VM whose role was removed' {
     It 'the cluster refuses: the FAIL line holds the error, exit 3, no role, the entry stays open with the error as its note' {
         $global:HVWorld.ClusterAddFails = 'The cluster service is not running.'
         Invoke-HVP5 -Answers @('1', 'y') | Should -Be 3
-        $want = "^FAIL Step R\.1 Put APP-WEB01 back under the cluster's care failed: The cluster service is not running\.$"
+        $want = "^FAIL Task R\.1 Put APP-WEB01 back under the cluster's care failed: The cluster service is not running\.$"
         (Get-HVLineMatch $want).Count | Should -Be 1
         Get-HVP5Changes | Should -Be 'Add-ClusterVirtualMachineRole=1'
         Get-HVP5Role -Name 'APP-WEB01' | Should -BeNullOrEmpty
@@ -89,7 +89,7 @@ Describe 'Step R.1 for a VM whose role was removed' {
     It 'the role is made and the VM is Off afterwards: the check fails with the command that starts it, exit 3; the next run settles the entry' {
         $global:HVWorld.RoleAddStops = $true
         Invoke-HVP5 -Answers @('1', 'y') | Should -Be 3
-        $fail = "^FAIL Step R\.1 Put APP-WEB01 back under the cluster's care failed: the step ran, but its result is not there: APP-WEB01 is Off now: " +
+        $fail = "^FAIL Task R\.1 Put APP-WEB01 back under the cluster's care failed: the task ran, but its result is not there: APP-WEB01 is Off now: " +
             "Start-ClusterGroup -Cluster 'azl-old\.corp\.example' -Name 'APP-WEB01' starts it \(the wizard does not run it\)$"
         (Get-HVLineMatch $fail).Count | Should -Be 1
         Get-HVP5Changes | Should -Be 'Add-ClusterVirtualMachineRole=1'
@@ -99,13 +99,13 @@ Describe 'Step R.1 for a VM whose role was removed' {
         (Get-HVLineMatch '^INFO APP-WEB01 has its cluster role again\.$').Count | Should -Be 1
         (Get-Entry 'APP-WEB01').result | Should -Be 'role made again'
     }
-    It 'the node is <State> now: the step is left out with the reason, exit 1, nothing is counted, the entry gets a note' -ForEach @(
+    It 'the node is <State> now: the task is left out with the reason, exit 1, nothing is counted, the entry gets a note' -ForEach @(
         @{ State = 'Paused'; Node = @{ State = 'Paused' }; Said = 'AZL-N1 is Paused now' }
         @{ State = 'draining'; Node = @{ State = 'Up'; Drain = 'InProgress' }; Said = 'AZL-N1 is being drained now' }
     ) {
         $global:HVWorld.NodeNow = @{ 'AZL-N1' = $Node }
         Invoke-HVP5 -Answers @('1') | Should -Be 1
-        (Get-HVLineMatch ("^INFO R\.1 Put APP-WEB01 back under the cluster's care: not done, $Said\. Nothing was changed by this step\.$")).Count |
+        (Get-HVLineMatch ("^INFO R\.1 Put APP-WEB01 back under the cluster's care: not done, $Said\. Nothing was changed by this task\.$")).Count |
             Should -Be 1
         Get-HVP5Changes | Should -Be ''
         Get-HVP5Questions | Should -Be @('What would you like to do?')
@@ -122,10 +122,10 @@ Describe 'Step R.1 for a VM whose role was removed' {
     }
 }
 
-Describe 'Step R.1 with the role facts of the record' {
+Describe 'Task R.1 with the role facts of the record' {
     BeforeEach { Initialize-HVP5 }
 
-    It 'the facts that the wizard does not set again are named in the step, the old name goes to the command' {
+    It 'the facts that the wizard does not set again are named in the task, the old name goes to the command' {
         $group = New-HVMoveGroupEntry -Name 'WEB role' -Priority 3000 -Preferred @('AZL-N2') -AntiAffinity @('SQL') -Threshold '3' -Period '12' `
             -Failback 'Allow'
         $null = Open-HVP5Left -Group $group

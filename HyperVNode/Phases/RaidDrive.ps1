@@ -1,6 +1,6 @@
 # The RAID page, a tool of the Tools page: the RAID drives of this server's own controller, shown,
-# deleted and made through the server's iDRAC. It is for the time before phase 1: the place for the
-# VMs must be there before phase 1 can mark it. A new RAID drive is left empty: phase 1 makes the
+# deleted and made through the server's iDRAC. It is for the time before step 1: the place for the
+# VMs must be there before step 1 can mark it. A new RAID drive is left empty: step 1 makes the
 # volume on it. The state is printed before and after every change, so the log holds both.
 
 $script:RaidMenu = @('Delete a RAID drive (everything on it is erased)', 'Make a RAID drive from free disks',
@@ -60,7 +60,7 @@ function Invoke-RaidMenu {
 }
 
 # The entry of the Tools page. Returns the exit code: 0 done, 1 it cannot go on, 2 stopped by the
-# operator, 3 a step failed.
+# operator, 3 a task failed.
 function Invoke-RaidPage {
     param($Cfg)
     Write-Title 'RAID drives of this server (through its iDRAC)'

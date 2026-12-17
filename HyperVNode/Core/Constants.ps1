@@ -28,7 +28,7 @@ $script:MaxSwitchPorts = 2
 $script:MinTargetBytes = [int64]100GB
 $script:NoPlaceText = 'No place for the VMs: no NTFS or ReFS volume, free space or empty disk of 100 GB or more qualifies ' +
     '(the "Not listed" lines above say why for each big disk, and what to do). ' +
-    'Make a place (iDRAC: Storage > Virtual Disks, or Disk Management), then choose phase 1 again.'
+    'Make a place (iDRAC: Storage > Virtual Disks, or Disk Management), then choose step 1 again.'
 $script:HyperVCommands = @('Get-VMHost', 'Set-VMHost', 'Enable-VMMigration', 'Get-VMSwitch', 'New-VMSwitch', 'Remove-VMSwitch', 'Get-VMNetworkAdapter',
     'New-VM', 'Set-VMProcessor', 'Set-VMFirmware', 'Add-VMDvdDrive', 'Set-VMDvdDrive', 'Get-VMNetworkAdapterVlan', 'Set-VMNetworkAdapterVlan',
     'Get-VMHostSupportedVersion')

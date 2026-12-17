@@ -1,4 +1,4 @@
-# Helpers of the tests of the engine fixes of phase 5 (tests/Fix.Move*.Tests.ps1). They sit on top of the stand-in world of the moves
+# Helpers of the tests of the engine fixes of step 5 (tests/Fix.Move*.Tests.ps1). They sit on top of the stand-in world of the moves
 # (Extra.Move*.ps1) and add two things to it: a node whose Hyper-V cannot be reached and answers every Get-VM with an error of the
 # category ObjectNotFound (no permission, its management service stopped), and owners of folders by name. ASCII only.
 

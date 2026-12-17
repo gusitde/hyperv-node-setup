@@ -1,12 +1,12 @@
-# The questions of step 22.2, the parameters of the new cluster. Each value is asked once. A question shows a value
-# in [ ] when there is one to keep: the answer of a try that broke off, the value of an earlier run, or what step 22.1
+# The questions of task 9.2, the parameters of the new cluster. Each value is asked once. A question shows a value
+# in [ ] when there is one to keep: the answer of a try that broke off, the value of an earlier run, or what task 9.1
 # read; Enter keeps it. A value that breaks its rule (Rules.ps1, RulesNetwork.ps1) is said with the reason and asked
-# again, three times at most; then the step stops, and nothing is written. Where the answer is one of a few, it is
+# again, three times at most; then the task stops, and nothing is written. Where the answer is one of a few, it is
 # chosen from a list by its number.
 
 # The answers as they come in. Now: the answers of this try, by their key (cluster.name, servers.1.name ...); the
 # rules compare with these alone. Earlier: the answers of a try that broke off, so that nothing is typed twice.
-# Saved: what the parameters file held before. Known: what step 22.1 read. File: the sections of the file (step 20.2).
+# Saved: what the parameters file held before. Known: what task 9.1 read. File: the sections of the file (task 7.2).
 function New-ParametersBag {
     param($File, $Known, $Before)
     $earlier = @{}
@@ -34,7 +34,7 @@ function Write-ParametersDoubt {
     foreach ($more in @($parts | Select-Object -Skip 1)) { Write-Line '' $more }
 }
 
-# One typed value. Enter takes the value in [ ]. Without one, Enter gives the question up and the step stops; a
+# One typed value. Enter takes the value in [ ]. Without one, Enter gives the question up and the task stops; a
 # question that may stay open says so ($Open: what Enter then means) and takes Enter as no value: a value of an
 # earlier run that breaks the rule by now (a file that is gone) is not proposed for it. $Rule names the rule of the
 # value ($script:ParameterRules); $Index is the number of the server, for a value of a server.
@@ -79,7 +79,7 @@ function Write-ParametersGroup {
 # The cluster: with how many servers it starts, how many it has in the end, its name.
 function Read-ParametersCluster {
     param($Bag)
-    Write-ParametersGroup -Title 'The cluster' -Text @('A cluster can start on one server: the other servers join it later, one by one (entry 29).',
+    Write-ParametersGroup -Title 'The cluster' -Text @('A cluster can start on one server: the other servers join it later, one by one (step 16).',
         'Or it starts on two servers at once.')
     Read-ParametersPick -Bag $Bag -Key 'cluster.start' -Question 'With how many servers does the new cluster start?' -Values @('1', '2') -Options @(
         'One server: the cluster starts on one, and every other server joins it later', 'Two servers: the cluster starts on two')
@@ -129,18 +129,18 @@ function Read-ParametersServices {
 }
 
 # The names in Active Directory and in Azure: the unit and its deployment account, the vault and, for a cluster of
-# two servers or more, the witness. Where the cluster lives in Azure is the answer of step 20.2: it is shown.
+# two servers or more, the witness. Where the cluster lives in Azure is the answer of task 7.2: it is shown.
 function Read-ParametersNames {
     param($Bag)
     $name = "$($Bag.Now['cluster.name'])"
     $place = "$($Bag.File.directory.unitPlace)"
-    Write-ParametersGroup -Title 'Active Directory' -Text @('The unit of the new cluster is made in the place of step 20.2:', $place,
+    Write-ParametersGroup -Title 'Active Directory' -Text @('The unit of the new cluster is made in the place of task 7.2:', $place,
         'The deployment account is made in that unit: Azure deploys the cluster with it.')
     Read-ParametersOne -Bag $Bag -Key 'cluster.unit' -Text 'The name of the unit' -Rule 'unit' -Fallback $name
     $deploy = Get-ParametersNameProposal -Cluster $name -Kind 'deployAccount'
     Read-ParametersOne -Bag $Bag -Key 'cluster.deployAccount' -Text 'The name of the deployment account' -Rule 'deployAccount' -Fallback $deploy
     $azure = $Bag.File.azure
-    Write-ParametersGroup -Title 'Azure' -Text @("The cluster lives where step 20.2 said: subscription $($azure.subscriptionName),",
+    Write-ParametersGroup -Title 'Azure' -Text @("The cluster lives where task 7.2 said: subscription $($azure.subscriptionName),",
         "resource group $($azure.resourceGroup), $($azure.regionText).")
     $vault = Get-ParametersNameProposal -Cluster $name -Kind 'vault'
     Read-ParametersOne -Bag $Bag -Key 'cluster.vault' -Text 'The name of the vault for the secrets' -Rule 'vault' -Fallback $vault
@@ -152,7 +152,7 @@ function Read-ParametersNames {
 # The install: the image and the time zone. The image may stay open until it is on this server.
 function Read-ParametersInstall {
     param($Bag)
-    Write-ParametersGroup -Title 'The install' -Text @('The install image of Azure Local is an ISO file on this server: entry 27 installs the servers from it.')
+    Write-ParametersGroup -Title 'The install' -Text @('The install image of Azure Local is an ISO file on this server: step 14 installs the servers from it.')
     Read-ParametersOne -Bag $Bag -Key 'cluster.image' -Text 'The path of the install image' -Rule 'image' -Open 'it is not on this server yet'
     Read-ParametersOne -Bag $Bag -Key 'cluster.timeZone' -Text 'The time zone of the servers' -Rule 'timeZone' -Fallback "$($Bag.Known.TimeZone)"
 }

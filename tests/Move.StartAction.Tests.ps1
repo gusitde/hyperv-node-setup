@@ -1,4 +1,4 @@
-# The automatic start action after a move (Phases/MoveStart.ps1): the proof of the path puts back what step T.1 read, and
+# The automatic start action after a move (Phases/MoveStart.ps1): the proof of the path puts back what task T.1 read, and
 # says what it is now; in flow I only a VM that had a cluster role at I.1 is told that the cluster started it, and it is asked
 # whether it shall start by itself (default no); a VM without a role keeps what it has, and the line says what that is.
 # Fictional names only. ASCII only.
@@ -16,9 +16,9 @@ Describe 'The start action of a VM after a move' {
     }
 
     # S-START-1 What a move did to the start action is put back or asked, never left in silence or blamed on the cluster.
-    #   Given   the test VM back from the node with the start action Nothing and no delay, while step T.1 read StartIfRunning with
+    #   Given   the test VM back from the node with the start action Nothing and no delay, while task T.1 read StartIfRunning with
     #           30 s; a VM that came from the cluster with a role and the start action Nothing; and one that had no role,
-    #   When    step T.7 puts the start action back, and step I.5 and the end of each VM's run in flow I write their lines,
+    #   When    task T.7 puts the start action back, and task I.5 and the end of each VM's run in flow I write their lines,
     #   Then    Set-VM puts back StartIfRunning with 30 s and one line says what it is now; the VM with a role gets the WARN that
     #           the cluster started it and the question with its default no (Enter changes nothing, y sets StartIfRunning and
     #           reads it back); the VM without a role gets one INFO line with what it keeps, and no question,
@@ -29,13 +29,13 @@ Describe 'The start action of a VM after a move' {
         Mock Get-MoveVM { [pscustomobject]@{ Name = 'VM01'; AutomaticStartAction = 'StartIfRunning'; AutomaticStartDelay = 30 } }
         Restore-MoveTestStart -Ctx @{ Id = $script:Id; Trip = @{ startAction = 'StartIfRunning'; startDelay = '30' } } -Vm $vm
         Should -Invoke Set-VM -Times 1 -Exactly -ParameterFilter { "$AutomaticStartAction" -eq 'StartIfRunning' -and $AutomaticStartDelay -eq 30 }
-        $line = '^INFO The test VM has the automatic start action StartIfRunning with a start delay of 30 s again, as step T\.1 read it ' +
+        $line = '^INFO The test VM has the automatic start action StartIfRunning with a start delay of 30 s again, as task T\.1 read it ' +
             '\(after its way to the node and back it had the automatic start action Nothing with a start delay of 0 s\)\.$'
         @(Get-HVLineMatch $line).Count | Should -Be 1
 
         $role = @{ Id = $script:Id; Name = 'APP-ROLE01'; Group = @{ Name = 'APP-ROLE01' }; Row = @{ startAction = 'Nothing' }; StateBefore = 'Running' }
         Write-MoveStartLine -Ctx $role
-        $warn = '^WARN APP-ROLE01 does not start by itself when this server restarts\. The cluster started it before\. You are asked after this step\.$'
+        $warn = '^WARN APP-ROLE01 does not start by itself when this server restarts\. The cluster started it before\. You are asked after this task\.$'
         @(Get-HVLineMatch $warn).Count | Should -Be 1
         Set-HVAnswers @('')
         Request-MoveStartAction -Ctx $role

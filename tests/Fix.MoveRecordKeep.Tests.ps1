@@ -69,7 +69,7 @@ Describe "Another computer's record and the first save of this server" {
         @(Get-HVLineMatch '^WARN The record of the moves could not be saved .*the names for a copy of .* are all taken').Count | Should -Be 1
         [Convert]::ToBase64String([System.IO.File]::ReadAllBytes($script:Path)) | Should -BeExactly ([Convert]::ToBase64String($script:Bytes))
     }
-    It 'Save-MoveIntent with a copy that cannot be made: nothing is changed, the step would fail before any change' {
+    It 'Save-MoveIntent with a copy that cannot be made: nothing is changed, the task would fail before any change' {
         Set-TakenCopyNames
         $vm = Get-HVMoveVmOn -W $global:HVWorld -Where 'host' -Name 'VM01'
         $entry = ConvertTo-MoveEntry -Entry (New-HVMoveEntry -Vm $vm -Way 'to the cluster' -Result 'moving')

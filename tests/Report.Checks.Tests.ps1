@@ -1,4 +1,4 @@
-# The sizing report (phase 4), part 1: the findings of the Checks tab about the scope, the cluster's storage and what stops a VM as it is
+# The sizing report (step 4), part 1: the findings of the Checks tab about the scope, the cluster's storage and what stops a VM as it is
 # (Get-ReportChecks). A node that is not scanned or not Up is a WARN under Scope; the platform finding names the VMs of Azure Local itself
 # and says that AKS worker VMs of node pools with other names are not recognised.
 
@@ -21,7 +21,7 @@ Describe 'Report: the findings about the scope and what stops a VM' {
             $c = & $script:Checks (New-HVScanData -Cluster @{ name = ''; error = '' })
             $c.Count | Should -Be 1; $c[0].level | Should -Be 'INFO'; $c[0].area | Should -Be 'Scope'
             $c[0].title | Should -Be 'No cluster is linked: only this host was scanned'
-            $c[0].detail | Should -Match 'choose phase 2 to name the cluster, then phase 3 to scan it and phase 4 for this report'
+            $c[0].detail | Should -Match 'choose step 2 to name the cluster, then step 3 to scan it and step 4 for this report'
         }
         It 'a cluster that could not be read: FAIL Scope with the error' {
             $c = & $script:Checks (New-HVScanData -Cluster @{ name = 'AZL-OLD'; error = 'refused'; storage = @{ known = $false } })

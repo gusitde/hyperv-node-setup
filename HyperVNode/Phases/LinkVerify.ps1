@@ -1,4 +1,4 @@
-# Phase 2, the end: the Kerberos tickets, and the proof. Everything is read again from Active
+# Step 2, the end: the Kerberos tickets, and the proof. Everything is read again from Active
 # Directory and from the nodes, and shown account by account and node by node.
 
 # Throws away the Kerberos tickets of the system account of this computer, so that the Hyper-V
@@ -13,7 +13,7 @@ function Invoke-TicketPurge {
     catch { return $false }
 }
 
-# Step 2.5: this host's Kerberos tickets are thrown away, so that the new setting is used at once.
+# Task 2.5: this host's Kerberos tickets are thrown away, so that the new setting is used at once.
 function Reset-LinkTickets {
     if (-not (Invoke-TicketPurge)) { throw 'klist.exe -li 0x3e7 purge did not work: run it yourself, or restart this host, before the first move' }
     Write-Line 'OK' "this host's Kerberos tickets are refreshed"
@@ -60,7 +60,7 @@ function Write-LinkReplication {
 }
 
 # What a failed second reading says first when this run wrote before it. The error of a link can
-# say that nothing is written: at step 2.6 that holds from there on only, so the accounts that this
+# say that nothing is written: at task 2.6 that holds from there on only, so the accounts that this
 # run wrote are named before it.
 function Get-LinkWrittenNote {
     param($Ctx)
@@ -68,7 +68,7 @@ function Get-LinkWrittenNote {
     return " (what this run wrote before stays written: $(@($Ctx.Done) -join ', '))"
 }
 
-# Step 2.6: reads the link again and shows the proof.
+# Task 2.6: reads the link again and shows the proof.
 function Read-LinkProof {
     param($Ctx)
     $Ctx.After = Get-ClusterLink -Cfg $Ctx.Cfg -Running $true
@@ -81,10 +81,10 @@ function Read-LinkProof {
     if ($Ctx.Done.Count -gt 0) { Write-LinkReplication -Link $Ctx.After }
 }
 
-# The check of 2.6 says what the proof found. It cannot fail the step, on purpose: an account that
-# is still to change (a step was declined, or Active Directory refused) and a node that was left
-# out are the phase's result "not complete" (exit code 1), which Complete-PhaseLink gives; a failed
-# step would hide it. With nodes left out the sentence says for how many nodes the delegation is
+# The check of 2.6 says what the proof found. It cannot fail the task, on purpose: an account that
+# is still to change (a task was declined, or Active Directory refused) and a node that was left
+# out are the step's result "not complete" (exit code 1), which Complete-PhaseLink gives; a failed
+# task would hide it. With nodes left out the sentence says for how many nodes the delegation is
 # set, and names the others.
 function Test-LinkProof {
     param($Ctx)

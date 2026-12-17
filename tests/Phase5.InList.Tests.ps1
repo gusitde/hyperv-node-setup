@@ -1,11 +1,11 @@
 BeforeAll { . (Join-Path $PSScriptRoot 'Helpers/Load.ps1') }
 AfterAll { Restore-HVEnvironment }
 
-# Phase 5, flow I: the gates before the list, the two lists, the marking, and several VMs in one run with mixed results.
-# The end table has one row for every marked VM; the exit code of the flow is 3 when a step failed for any VM, else 1 when a VM was not moved
+# Step 5, flow I: the gates before the list, the two lists, the marking, and several VMs in one run with mixed results.
+# The end table has one row for every marked VM; the exit code of the flow is 3 when a task failed for any VM, else 1 when a VM was not moved
 # because something stopped it or is left without the cluster's care, else 2 when the operator said no, else 0.
 
-Describe 'Phase 5 flow I: no proof and no account, no list' {
+Describe 'Step 5 flow I: no proof and no account, no list' {
     BeforeEach {
         $null = Initialize-HVIn
         Clear-HVInVms
@@ -68,7 +68,7 @@ Describe 'Phase 5 flow I: no proof and no account, no list' {
     }
 }
 
-Describe 'Phase 5 flow I: the two lists' {
+Describe 'Step 5 flow I: the two lists' {
     BeforeAll {
         $null = Initialize-HVIn
         Clear-HVInVms
@@ -121,7 +121,7 @@ Describe 'Phase 5 flow I: the two lists' {
     }
 }
 
-Describe 'Phase 5 flow I: a node that is not up is not read' {
+Describe 'Step 5 flow I: a node that is not up is not read' {
     It 'a node that the cluster shows as Down is an INFO line, its VMs are not listed' {
         $null = Initialize-HVIn
         Clear-HVInVms
@@ -129,12 +129,12 @@ Describe 'Phase 5 flow I: a node that is not up is not read' {
         $null = Add-HVInVm -Name 'D' -Node 'azl-n2' -Vm @{ State = 'Off' }
         Set-HVNodeUnasked -W $global:HVWorld -Node 'AZL-N2' -Kind 'Down'
         Invoke-HVIn -Marks @('Esc') | Should -Be 2
-        (Get-HVInLines 'INFO' 'AZL-N2 is not used by phase 5: the cluster shows it as Down').Count | Should -Be 1
+        (Get-HVInLines 'INFO' 'AZL-N2 is not used by step 5: the cluster shows it as Down').Count | Should -Be 1
         @(Get-HVInTable -Column 'Cluster role' | ForEach-Object { $_.VM }) | Should -Be @('X')
     }
 }
 
-Describe 'Phase 5 flow I: the marking' {
+Describe 'Step 5 flow I: the marking' {
     BeforeEach {
         $null = Initialize-HVIn
         Clear-HVInVms
@@ -196,7 +196,7 @@ Describe 'Phase 5 flow I: the marking' {
     }
 }
 
-Describe 'Phase 5 flow I: more than 30 VMs are marked in pages, and the marks stay from page to page' {
+Describe 'Step 5 flow I: more than 30 VMs are marked in pages, and the marks stay from page to page' {
     It 'marks line 1 on page 1 and line 31 on page 2: both are taken, in the order of the list' {
         $null = Initialize-HVIn
         Clear-HVInVms
@@ -210,7 +210,7 @@ Describe 'Phase 5 flow I: more than 30 VMs are marked in pages, and the marks st
     }
 }
 
-Describe 'Phase 5 flow I: several VMs in one run, the end table and the exit code' {
+Describe 'Step 5 flow I: several VMs in one run, the end table and the exit code' {
     BeforeEach {
         $null = Initialize-HVIn
         Clear-HVInVms
@@ -265,7 +265,7 @@ Describe 'Phase 5 flow I: several VMs in one run, the end table and the exit cod
         Assert-HVInStays -Name 'C'
     }
 
-    It 'a step that failed wins over a VM that was stopped by a reason: exit 3, not 1' {
+    It 'a task that failed wins over a VM that was stopped by a reason: exit 3, not 1' {
         $null = Add-HVInVm -Name 'A' -Role @{ State = 'Offline' }
         $null = Add-HVInVm -Name 'B' -Vm @{ Ip = '10.20.30.131' }
         $global:HVWorld.MoveFails = @{ B = 'network dropped' }

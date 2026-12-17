@@ -17,8 +17,8 @@
   $('print').addEventListener('click', function () { openForPrint(); window.print(); });
   var TEMPLATE_NOTE = '<div class="card empty"><h2>This page is the template of the sizing report</h2>' +
     '<p class="sub">It holds no data. On the Hyper-V host start <code>.\\Setup-HyperVNode.ps1</code> and choose on its first page ' +
-    'phase 3 (it scans this host and the cluster), then phase 4 (it makes the report from that scan): ' +
-    'phase 4 writes <code>HyperV-Node.report.html</code> next to the script, with the data inside.</p></div>';
+    'step 3 (it scans this host and the cluster), then step 4 (it makes the report from that scan): ' +
+    'step 4 writes <code>HyperV-Node.report.html</code> next to the script, with the data inside.</p></div>';
   if (typeof D === 'string' || !D || !D.host) {
     $('panels').innerHTML = TEMPLATE_NOTE;
     return;

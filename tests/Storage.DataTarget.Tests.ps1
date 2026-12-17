@@ -1,5 +1,5 @@
 # DataTarget: the setting that names the place for the VMs. Its facts in the code, its value on the command line and in
-# a JSON file, and what phase 1 does when the key is not in the STORAGE list. Fictional names only.
+# a JSON file, and what step 1 does when the key is not in the STORAGE list. Fictional names only.
 
 BeforeAll {
     . (Join-Path $PSScriptRoot 'Helpers/Load.ps1')
@@ -71,7 +71,7 @@ Describe 'DataTarget: the setting, JSON, command line' {
     }
 }
 
-Describe 'DataTarget: a key that phase 1 cannot use' {
+Describe 'DataTarget: a key that step 1 cannot use' {
     BeforeEach {
         Reset-HV -Kind 'running'
         Install-HVMocks

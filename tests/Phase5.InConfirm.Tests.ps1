@@ -1,12 +1,12 @@
 BeforeAll { . (Join-Path $PSScriptRoot 'Helpers/Load.ps1') }
 AfterAll { Restore-HVEnvironment }
 
-# Phase 5, flow I: the two confirmations. The live question (once per run, before the first step that moves a running VM) and, on a cluster
+# Step 5, flow I: the two confirmations. The live question (once per run, before the first task that moves a running VM) and, on a cluster
 # with Azure Local's cloud layer, the typed word yes for each VM that was not made in Azure.
-# The list in these tests: 1 D (off), 2 W (running), 3 X (running), all on AZL-N1 (sorted by name). The last part reads back what the verify step
+# The list in these tests: 1 D (off), 2 W (running), 3 X (running), all on AZL-N1 (sorted by name). The last part reads back what the verify task
 # shows after a move: the WARN lines for what Hyper-V does not carry over, the folder that was left, a parent disk, a VLAN, a node of the proof.
 
-Describe 'Phase 5 flow I: the live question' {
+Describe 'Step 5 flow I: the live question' {
     BeforeEach {
         $null = Initialize-HVIn
         Clear-HVInVms
@@ -34,9 +34,9 @@ Describe 'Phase 5 flow I: the live question' {
         Assert-HVInArrived -Name 'D' -State 'Off'
     }
 
-    It 'is asked after the marking and before the first step, and it is not asked when only a VM that is off is marked' {
+    It 'is asked after the marking and before the first task, and it is not asked when only a VM that is off is marked' {
         Invoke-HVIn -Marks @('2') -Answers @('y', 'y', 'y') | Should -Be 0
-        Test-HVInOrder @('Mark the VMs to move', 'Move running VMs although Microsoft does not support it?', 'STEP 1/5  I.1  Check') | Should -BeTrue
+        Test-HVInOrder @('Mark the VMs to move', 'Move running VMs although Microsoft does not support it?', 'TASK 1/5  I.1  Check') | Should -BeTrue
         Invoke-HVIn -Marks @('1') -Answers @('y', 'y') | Should -Be 0
         Test-HVInAsked 'Move running VMs although' | Should -BeFalse
     }
@@ -53,7 +53,7 @@ Describe 'Phase 5 flow I: the live question' {
         @(Get-HVInEntries 'D')[0].live | Should -Be ''
     }
 
-    It 'a no asks nothing more for the running VMs: no step of theirs is shown' {
+    It 'a no asks nothing more for the running VMs: no task of theirs is shown' {
         Invoke-HVIn -Marks @('2', '3') -Answers @('n') | Should -Be 2
         Assert-HVInNoChange
         Get-HVInAt 'Move W to this server' | Should -Be -1
@@ -103,7 +103,7 @@ Describe 'Phase 5 flow I: the live question' {
     }
 }
 
-Describe 'Phase 5 flow I: the cloud layer, each VM is confirmed on its own' {
+Describe 'Step 5 flow I: the cloud layer, each VM is confirmed on its own' {
     BeforeEach {
         $null = Initialize-HVIn
         Clear-HVInVms
@@ -120,7 +120,7 @@ Describe 'Phase 5 flow I: the cloud layer, each VM is confirmed on its own' {
         Test-HVInOrder @('Each VM you mark is confirmed on its own', 'Mark the VMs to move') | Should -BeTrue
     }
 
-    It 'asks D (off) with the typed word, then its steps; the question names Microsoft''s words and no recovery is promised' {
+    It 'asks D (off) with the typed word, then its tasks; the question names Microsoft''s words and no recovery is promised' {
         Invoke-HVIn -Marks @('1') -Answers @('yes', 'y', 'y') | Should -Be 0
         Test-HVInOrder @('D was NOT made in Azure: move it?', "Take D out of the cluster's care?", 'Move D now?') | Should -BeTrue
         $lists = "Microsoft lists as unsupported for Azure Local VMs (VMs made in Azure): 'Live migrate a VM from one cluster to another' and "
@@ -184,7 +184,7 @@ Describe 'Phase 5 flow I: the cloud layer, each VM is confirmed on its own' {
     }
 }
 
-Describe 'Phase 5 flow I: no sign of the cloud layer, no confirmation' {
+Describe 'Step 5 flow I: no sign of the cloud layer, no confirmation' {
     It 'asks no typed question when the service is on no node and every service list was read' {
         $null = Initialize-HVIn
         Clear-HVInVms
@@ -197,7 +197,7 @@ Describe 'Phase 5 flow I: no sign of the cloud layer, no confirmation' {
     }
 }
 
-Describe 'Phase 5 flow I: what is shown and read back after the move' {
+Describe 'Step 5 flow I: what is shown and read back after the move' {
     BeforeEach {
         $null = Initialize-HVIn
         Clear-HVInVms
@@ -207,7 +207,7 @@ Describe 'Phase 5 flow I: what is shown and read back after the move' {
         $null = Add-HVInVm -Name 'X' -Vm @{ StartAction = 'Nothing'; Ip = '10.20.30.65' }
         Invoke-HVIn -Answers @('y', 'y', 'y') | Should -Be 0
         $id = (Get-HVInVm 'X').VMId
-        $warn = 'X does not start by itself when this server restarts. The cluster started it before. You are asked after this step.'
+        $warn = 'X does not start by itself when this server restarts. The cluster started it before. You are asked after this task.'
         (Get-HVInLines 'WARN' $warn).Count | Should -Be 1
         Get-HVInAt 'Shall X start by itself when this server restarts?' | Should -BeGreaterThan 0
         $keeps = "X keeps the automatic start action Nothing (it does not start by itself when this server restarts). To change it later: "

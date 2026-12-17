@@ -1,7 +1,7 @@
-# Phase 5 (Move VMs), the order of the questions of the proof of earlier versions (the trip of this server's test VM to a node and back,
+# Step 5 (Move VMs), the order of the questions of the proof of earlier versions (the trip of this server's test VM to a node and back,
 # which the wizard still runs to finish such a trip; Install-HVOldProof leads the choice of the page to it) as the design fixes it: the
 # place (the node, the volume, the switch of each card that the node lacks, each asked only when there is more than one choice), the live
-# question (when the test VM runs), then the questions of the steps T.2, T.3, T.5 and T.6; and what each no does. Every answer is
+# question (when the test VM runs), then the questions of the tasks T.2, T.3, T.5 and T.6; and what each no does. Every answer is
 # scripted, so an extra or a missing question shows at once (every scripted answer must be taken). Counted: Move-VM, Connect-
 # VMNetworkAdapter, Remove-ClusterGroup, Add-ClusterVirtualMachineRole with their values; read back: where the test VM is, its role, the
 # record. Fictional names only.
@@ -101,13 +101,13 @@ Describe 'Flow T: each no' {
         Get-HVP5Changes | Should -Be ''
         Get-HVP5Snapshot | Should -Be $script:Before
     }
-    It 'step T.2: nothing is moved, exit 2, no changing command, and no entry of the trip is written' {
+    It 'task T.2: nothing is moved, exit 2, no changing command, and no entry of the trip is written' {
         Invoke-HVP5 -Answers @('1', '1', '1', 'y', 'n') | Should -Be 2
         Get-HVP5Questions | Should -Be @($script:Page, $script:Node, $script:Volume, $script:Live, $script:T2)
         Get-HVP5Changes | Should -Be ''
         Get-HVP5Snapshot | Should -Be $script:Before
     }
-    It 'step T.3 (it only skips): the care steps are left out, the test VM goes back, the proof says the care was skipped, exit 0' {
+    It 'task T.3 (it only skips): the care tasks are left out, the test VM goes back, the proof says the care was skipped, exit 0' {
         Invoke-HVP5 -Answers @('1', '1', '1', 'y', 'y', 'n', 'y') | Should -Be 0
         Get-HVP5Questions | Should -Be @($script:Page, $script:Node, $script:Volume, $script:Live, $script:T2, $script:T3, $script:T6)
         Get-HVP5Changes | Should -Be 'Move-VM=2'
@@ -116,18 +116,18 @@ Describe 'Flow T: each no' {
         (Read-HVP5Record).proof.care | Should -Be 'skipped'
         (Get-HVConsoleMatch '^  T\.[45] +.+ +SKIP').Count | Should -Be 2
     }
-    It 'step T.5: the test VM stays on the node under the cluster care, the WARN line says where the next proof starts, no proof, exit 2' {
+    It 'task T.5: the test VM stays on the node under the cluster care, the WARN line says where the next proof starts, no proof, exit 2' {
         Invoke-HVP5 -Answers @('1', '1', '1', 'y', 'y', 'y', 'n') | Should -Be 2
         Get-HVP5Questions | Should -Be @($script:Page, $script:Node, $script:Volume, $script:Live, $script:T2, $script:T3, $script:T5)
         Get-HVP5Changes | Should -Be 'Move-VM=1 Add-ClusterVirtualMachineRole=1'
-        (Get-HVLineMatch "^WARN The test VM stays on AZL-N1 under the cluster's care\. The next 'Prove the path' starts at step T\.5\.$").Count |
+        (Get-HVLineMatch "^WARN The test VM stays on AZL-N1 under the cluster's care\. The next 'Prove the path' starts at task T\.5\.$").Count |
             Should -Be 1
         Get-HVP5Where -Name 'VM01' | Should -Be 'AZL-N1'
         (Get-HVP5Role -Name 'VM01').State | Should -Be 'Online'
         (Read-HVP5Record).proof | Should -BeNullOrEmpty
         (Get-HVP5Entry 'VM01').result | Should -Be 'moved'
     }
-    It 'step T.6: the test VM is still on the node without a role, the WARN line says so, no proof, exit 2' {
+    It 'task T.6: the test VM is still on the node without a role, the WARN line says so, no proof, exit 2' {
         Invoke-HVP5 -Answers @('1', '1', '1', 'y', 'y', 'y', 'y', 'n') | Should -Be 2
         Get-HVP5Questions | Should -Be @($script:Page, $script:Node, $script:Volume, $script:Live, $script:T2, $script:T3, $script:T5, $script:T6)
         Get-HVP5Changes | Should -Be 'Move-VM=1 Remove-ClusterGroup=1 Add-ClusterVirtualMachineRole=1'

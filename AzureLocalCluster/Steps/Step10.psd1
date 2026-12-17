@@ -1,23 +1,22 @@
-# Entry 23 of chapter 2: what the wizard shows for it and for each of its steps. The approved steps of 16 Dec 2026.
+# Step 10 of chapter 2: what the wizard shows for it and for each of its tasks.
 # The names, addresses and figures in the texts are examples: the dry run shows them as they stand here.
 # Word: how a question is answered: empty for y or n, yes for the typed word yes, or the exact word to type (Hint names it).
 @{
-    Key = 23
-    Title = 'Plan and fit'
-    Page = 'Plan and fit: do the workloads fit at every stage? (it only reads)'
+    Key = 10
+    Title = 'Check the plan'
     Runs = 'the loaner, through the link with the old cluster'
     Kind = 'It only reads, and writes one page.'
     Lead = @(
         'Do the workloads fit at every stage of the work, and can the first server start a cluster',
-        'alone? The sums are shown with their figures, and each one blocks the entry that depends on',
+        'alone? The sums are shown with their figures, and each one blocks the step that depends on',
         'it.'
     )
     Back = @(
         'Nothing was changed.'
     )
-    Steps = @(
+    Tasks = @(
         @{
-            Id = '23.1'; Name = 'Read both sides'
+            Id = '10.1'; Name = 'Read both sides'
             Marks = @()
             What = @(
                 'reads the old cluster (its nodes with memory and processors, every VM with its node, memory,',
@@ -36,7 +35,7 @@
             Reads = 'read: 3 nodes, 14 VMs (11 running), this server with 3 VMs'
         },
         @{
-            Id = '23.2'; Name = 'Gate A: the node to free'
+            Id = '10.2'; Name = 'Gate A: the node to free'
             Marks = @()
             What = @(
                 'places every running VM of the node that is freed first (AZL-N1) on one of the other nodes,',
@@ -48,7 +47,7 @@
                 'room for the largest VM.'
             )
             Risk = @()
-            Command = '(a calculation on what step 23.1 read)'
+            Command = '(a calculation on what task 10.1 read)'
             Shows = @()
             Ask = ''
             Word = ''
@@ -56,7 +55,7 @@
             Reads = 'gate A: the 6 running VMs of AZL-N1 (62 GB) fit on AZL-N2 (48 GB free) and AZL-N3 (51 GB free)'
         },
         @{
-            Id = '23.3'; Name = 'Gate B: the loaner and one node'
+            Id = '10.3'; Name = 'Gate B: the loaner and one node'
             Marks = @()
             What = @(
                 'adds up everything that will still run on AZL-N2 and AZL-N3 after the drain, and holds it',
@@ -68,7 +67,7 @@
                 'on the new cluster of one node.'
             )
             Risk = @()
-            Command = '(a calculation on what step 23.1 read)'
+            Command = '(a calculation on what task 10.1 read)'
             Shows = @()
             Ask = ''
             Word = ''
@@ -76,7 +75,7 @@
             Reads = 'gate B: 148 GB of 190 GB memory, 96 of 320 virtual processors, 2.9 TB of 4.1 TB: it fits'
         },
         @{
-            Id = '23.4'; Name = 'The first server alone'
+            Id = '10.4'; Name = 'The first server alone'
             Marks = @()
             What = @(
                 'reads the drives of AZL-N1 and holds them against Microsoft''s rule for a system of one',
@@ -95,7 +94,7 @@
             Reads = 'AZL-N1 has 6 SSD of 1.6 TB and no hard disk: it can start a cluster alone'
         },
         @{
-            Id = '23.5'; Name = 'The plan page'
+            Id = '10.5'; Name = 'The plan page'
             Marks = @(
                 'WRITES ONE FILE'
             )

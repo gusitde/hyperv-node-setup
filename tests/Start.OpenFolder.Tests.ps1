@@ -1,7 +1,7 @@
 # Who may change a file or a folder (Start/Folder.ps1). Get-ItemOwner and Get-ItemTrustFindings
 # with stand-in permission lists (Get-Acl exists only on Windows); Get-OpenFolderWriters on a real folder of the temp folder,
 # with every file, sub folder and hidden file in it, the findings of each item given by the world; Assert-FolderOwner, the
-# folder that a step does not use. ASCII only.
+# folder that a task does not use. ASCII only.
 
 BeforeAll {
     . (Join-Path $PSScriptRoot 'Helpers/Load.ps1')
@@ -183,7 +183,7 @@ Describe 'Get-OpenFolderWriters: the folder and everything in it' {
     }
 }
 
-Describe 'Assert-FolderOwner: a folder that a step does not use' {
+Describe 'Assert-FolderOwner: a folder that a task does not use' {
     BeforeEach {
         Reset-HV
         Install-HVMocks
@@ -194,7 +194,7 @@ Describe 'Assert-FolderOwner: a folder that a step does not use' {
     It 'a folder of CORP\bob: refused with the folder, its owner and what to do' {
         $global:HVWorld.Owners['V:\ISO'] = [pscustomobject]@{ Sid = $script:Bob; Name = 'CORP\bob' }
         $said = 'The folder V:\ISO is there already and its owner is CORP\bob, not the administrators group, the system or the account ' +
-            'that runs the wizard: nothing is put into it. Remove the folder, or have an administrator take it over, then choose phase 1 again.'
+            'that runs the wizard: nothing is put into it. Remove the folder, or have an administrator take it over, then choose step 1 again.'
         { Assert-FolderOwner -Path 'V:\ISO' } | Should -Throw -ExpectedMessage $said
     }
     It 'a folder owned by <Says>: used' -ForEach @(

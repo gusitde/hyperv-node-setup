@@ -1,4 +1,4 @@
-# The plan of a move in words: the INFO lines of a check step, the WARN lines that go with them, and
+# The plan of a move in words: the INFO lines of a check task, the WARN lines that go with them, and
 # the WARN lines after a move (what Hyper-V does not carry over and the wizard does not set).
 # Commands that these lines print are never run by the wizard: every name in them is a quoted literal.
 
@@ -96,9 +96,9 @@ function Get-MoveRoomLine {
     return $line
 }
 
-# The plan in lines, for the INFO lines of a check step: from where to where and into which folder,
+# The plan in lines, for the INFO lines of a check task: from where to where and into which folder,
 # the size, the state, the start action, every card, the cluster role that is given up ($Group, or
-# $null), the parent disks that stay, Hyper-V's answers that are checked again at step I.3, and for
+# $null), the parent disks that stay, Hyper-V's answers that are checked again at task I.3, and for
 # a move onto the cluster the room on the volume and in its pool.
 function Get-MovePlanLines {
     param($Plan, $Group, $Target)

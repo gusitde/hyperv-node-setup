@@ -173,7 +173,7 @@ function Assert-MoveFolderNow {
 
 # Moves the VM of a plan with its disks (Move-VM with Hyper-V's report). Before it: Hyper-V is
 # asked again (Compare-VM); anything but a card that needs another switch or is disconnected stops
-# the move, and so does an answer that differs from what the step showed; the report is repaired
+# the move, and so does an answer that differs from what the task showed; the report is repaired
 # (Repair-MoveReport); the folder at the destination is looked at again (Assert-MoveFolderNow).
 # A copy plan (Method copy) is moved by copy instead (Invoke-VMCopyMove, with the settings in $Cfg).
 # Returns the seconds the move took. Throws when it is refused or fails: up to the line that says
@@ -188,13 +188,13 @@ function Invoke-VMMove {
     Set-MovePlanFindings -Plan $Plan -Found @($report.Incompatibilities | Where-Object { $_ })
     if (@($Plan.Refused).Count -gt 0) { throw "Hyper-V refuses the move now: $($Plan.Refused -join '; '). Nothing was moved." }
     if ((Get-MoveConnectKey -Plan $Plan) -cne $shown) {
-        throw 'what Hyper-V says about the cards of the VM is not what this step showed. Nothing was moved: choose the move again.'
+        throw 'what Hyper-V says about the cards of the VM is not what this task showed. Nothing was moved: choose the move again.'
     }
     $report = Repair-MoveReport -Plan $Plan -Answer $report
     Assert-MoveFolderNow -Plan $Plan
     Write-Line 'INFO' ("The move of $($Plan.Row.name) to $(Get-MoveSideText -Plan $Plan -Side 'to') starts now ($(Format-GB $Plan.Row.usedGB) on disk). " +
         'Hyper-V shows the progress in its own bar. Leave this window open until the move has ended.')
-    Write-Line 'INFO' ('If this window closes during a move, Hyper-V may finish or stop it. The next start of phase 5 shows where the VM is and ' +
+    Write-Line 'INFO' ('If this window closes during a move, Hyper-V may finish or stop it. The next start of step 5 shows where the VM is and ' +
         'offers what is left.')
     $watch = [System.Diagnostics.Stopwatch]::StartNew()
     $null = Move-VM -CompatibilityReport $report -ErrorAction Stop

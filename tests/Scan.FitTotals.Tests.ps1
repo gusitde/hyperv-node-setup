@@ -1,4 +1,4 @@
-# The scan (phase 3), part 7: the sums under the fit: the worst case of dynamic memory, the VMs without a readable disk size, the
+# The scan (step 3), part 7: the sums under the fit: the worst case of dynamic memory, the VMs without a readable disk size, the
 # disk that can outgrow its volume, the processor ratio.
 
 BeforeAll { . (Join-Path $PSScriptRoot 'Helpers/Load.ps1') }

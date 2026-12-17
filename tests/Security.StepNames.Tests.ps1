@@ -1,4 +1,4 @@
-# Security: what a step of phase 2 shows. Every name that an account step writes is on the screen (with 3 nodes and with
+# Security: what a task of step 2 shows. Every name that an account task writes is on the screen (with 3 nodes and with
 # 16 nodes: no name only in the log, no "and n more" line), and the Why text says what the delegation allows in effect: full control. ASCII only.
 
 BeforeAll {
@@ -69,7 +69,7 @@ Describe 'Get-LinkWhy says what the delegation allows in effect' {
     }
 }
 
-Describe 'Phase 2 puts every name and the Why text on the screen' {
+Describe 'Step 2 puts every name and the Why text on the screen' {
     BeforeEach {
         Reset-HV
         Install-HVMocks
@@ -88,13 +88,13 @@ Describe 'Phase 2 puts every name and the Why text on the screen' {
         foreach ($spn in $written) { $screen | Should -Match ([regex]::Escape(($spn -split '/', 2)[1])) -Because $spn }
         $screen | Should -Not -Match 'and \d+ more'
     }
-    It 'with 16 nodes, a name of the last node is in the step of this host, in a line that holds the service' {
+    It 'with 16 nodes, a name of the last node is in the task of this host, in a line that holds the service' {
         Add-SecNodes -W $global:HVWorld -Count 16
         Invoke-HVLinkRun | Should -Be 0
         @($global:HVConsole | Where-Object { $_ -match 'azl-n16\.corp\.example' -and $_ -match '^            ' }).Count | Should -BeGreaterThan 0
         (Get-HVConsoleMatch '^      What: adds 64 name\(s\)').Count | Should -Be 1
     }
-    It 'the Why text of every account step says full control, and the introduction says that they trust each other fully' {
+    It 'the Why text of every account task says full control, and the introduction says that they trust each other fully' {
         Invoke-HVLinkRun | Should -Be 0
         (Get-HVConsoleMatch 'full control of each of those nodes').Count | Should -Be 1
         (Get-HVConsoleMatch 'full control of this host').Count | Should -Be 3

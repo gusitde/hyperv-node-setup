@@ -1,4 +1,4 @@
-# Step 1.3: the two inbound firewall rules of the script.
+# Task 1.3: the two inbound firewall rules of the script.
 
 function Get-MissingFirewallRules {
     $missing = @()

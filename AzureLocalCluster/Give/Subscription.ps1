@@ -1,13 +1,13 @@
-# Step 21.4 for real: the subscription. The administrator makes ready, once, what the person who does the work shall
+# Task 8.4 for real: the subscription. The administrator makes ready, once, what the person who does the work shall
 # need no right on the whole subscription for: the resource providers that are not registered are registered, and the
-# resource group of the new cluster is made when it is not there. The step reads first what is there, names exactly
+# resource group of the new cluster is made when it is not there. The task reads first what is there, names exactly
 # what it will do, asks once, does it, notes each thing in the record at once, and reads it back. With nothing to do
 # it asks nothing and changes nothing.
 
-# The step, from its texts in the data file. Its question and its command are set when it is prepared: they name
+# The task, from its texts in the data file. Its question and its command are set when it is prepared: they name
 # what is really to do, not the examples of the data file. Until then the question is a short one for the list of
-# the steps, which is shown before anything is read.
-function New-ChapterTwoRealStep21x4 {
+# the tasks, which is shown before anything is read.
+function New-ChapterTwoRealStep8x4 {
     param($Data)
     $step = @{ Id = "$($Data.Id)"; Name = "$($Data.Name)"; Marks = @($Data.Marks); What = @($Data.What); Why = @($Data.Why); Risk = @($Data.Risk)
         Changes = 'azure'; Ask = 'Register providers and make the resource group?'
@@ -19,19 +19,19 @@ function New-ChapterTwoRealStep21x4 {
 }
 
 # What is to do now: @{ Providers (the ones that are not registered); Group ($true when the group is to be made) }.
-# Throws when the group cannot be read, lies in another region, or was there when step 20.2 was answered and is gone:
-# then nothing is made, and step 20.2 chooses the group again.
+# Throws when the group cannot be read, lies in another region, or was there when task 7.2 was answered and is gone:
+# then nothing is made, and task 7.2 chooses the group again.
 function Get-GiveSubscriptionPlan {
     param($Azure)
     $all = @(Get-AzResourceProvider -ListAvailable -ErrorAction Stop)
     $ready = @($all | Where-Object { "$($_.RegistrationState)" -eq 'Registered' } | ForEach-Object { "$($_.ProviderNamespace)" })
     $group = Get-SubscriptionLineGroup -Azure $Azure
     if ("$($group.Line.Result)" -eq 'NOT CHECKED') { throw "the resource group could not be read ($($group.Line.Found))" }
-    if ("$($group.Line.Result)" -ne 'OK') { throw "$($group.Line.Found): step 20.2 chooses the group again" }
+    if ("$($group.Line.Result)" -ne 'OK') { throw "$($group.Line.Found): task 7.2 chooses the group again" }
     return @{ Providers = @($script:ChapterTwoProviders | Where-Object { $ready -notcontains $_ }); Group = (-not $group.There) }
 }
 
-# What is there now, as one sentence for the head of the step.
+# What is there now, as one sentence for the head of the task.
 function Get-GiveSubscriptionNow {
     param($Azure, $Plan)
     $now = 'Now: every provider is registered.'
@@ -40,11 +40,11 @@ function Get-GiveSubscriptionNow {
     return "$now The resource group $($Azure.resourceGroup) is there."
 }
 
-# Prepares the step from what is there now, before its head is shown: the question and the command name exactly what
-# will be done. With nothing to do the step changes nothing and asks nothing. Returns why it is left out, or ''.
+# Prepares the task from what is there now, before its head is shown: the question and the command name exactly what
+# will be done. With nothing to do the task changes nothing and asks nothing. Returns why it is left out, or ''.
 function Set-GiveSubscriptionPlan {
     param($Ctx, $Step)
-    if (-not $Ctx.Give) { return 'step 21.1 did not run this time: it signs in to Azure and reads the two accounts' }
+    if (-not $Ctx.Give) { return 'task 8.1 did not run this time: it signs in to Azure and reads the two accounts' }
     $azure = $Ctx.Give.Azure
     $plan = Get-GiveSubscriptionPlan -Azure $azure
     $Step.Data.Plan = $plan
@@ -82,7 +82,7 @@ function Add-GiveGroup {
     Write-Line 'OK' "made: the resource group $($azure.resourceGroup) in $($azure.regionText)"
 }
 
-# The work of the step. What is there is read once more right before the work, so that a second try does only what
+# The work of the task. What is there is read once more right before the work, so that a second try does only what
 # is still to do: a provider that is registered by now is left, and so is a group that is there by now. Never more
 # is done than the question named.
 function Invoke-GiveSubscriptionStep {
@@ -107,8 +107,8 @@ function Wait-GiveGroup {
     return $false
 }
 
-# Reads the step back: the group is there in the region. A provider that Azure is still registering is said, and the
-# row then reads GAPS: step 20.3 reads the providers again.
+# Reads the task back: the group is there in the region. A provider that Azure is still registering is said, and the
+# row then reads GAPS: task 7.3 reads the providers again.
 function Test-GiveSubscriptionStep {
     param($Ctx, $Step)
     $azure = $Ctx.Give.Azure
@@ -117,11 +117,11 @@ function Test-GiveSubscriptionStep {
         return (New-StepCheck -Ok $true -Good 'nothing to do: every provider is registered, and the resource group is there')
     }
     $name = "$($azure.resourceGroup)"
-    if (-not (Wait-GiveGroup -Azure $azure)) { return (New-StepCheck -Ok $false -Bad "the resource group $name is not there after the step") }
+    if (-not (Wait-GiveGroup -Azure $azure)) { return (New-StepCheck -Ok $false -Bad "the resource group $name is not there after the task") }
     $did = "the resource group $name is there, in $($azure.regionText)"
     $still = @()
     if ($plan.Providers.Count -gt 0) { $still = @((Get-GiveSubscriptionPlan -Azure $azure).Providers) }
     if ($still.Count -eq 0) { return (New-StepCheck -Ok $true -Good "$did; every provider is registered") }
-    $wait = "Azure is still registering $($still.Count) provider(s): $($still -join ', '). Step 20.3 reads them again"
+    $wait = "Azure is still registering $($still.Count) provider(s): $($still -join ', '). Task 7.3 reads them again"
     return (New-StepCheck -Ok $true -Good "$did; $wait" -Gaps)
 }

@@ -1,4 +1,4 @@
-# The scan (phase 3), part 9: what must hold before the transfer test writes anything (Get-TransferBlock), the free space of a node's
+# The scan (step 3), part 9: what must hold before the transfer test writes anything (Get-TransferBlock), the free space of a node's
 # system drive, and the closing of a result (Complete-TransferResult). New tests of code that no old test reached.
 
 BeforeAll {

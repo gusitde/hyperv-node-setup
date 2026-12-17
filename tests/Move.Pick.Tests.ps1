@@ -1,4 +1,4 @@
-# Phase 5, the marking of VMs (Move/Pick.ps1): VMs are marked in a list, never typed. A window with check boxes where the server has
+# Step 5, the marking of VMs (Move/Pick.ps1): VMs are marked in a list, never typed. A window with check boxes where the server has
 # a desktop, else a console list in pages of 30 with the marks kept from page to page; Esc cancels. The two lists of a flow, the live
 # question (asked once, only when a marked VM runs) and the confirmation per VM that it was not made in Azure (the typed word yes).
 # Nothing here changes anything. ASCII only.

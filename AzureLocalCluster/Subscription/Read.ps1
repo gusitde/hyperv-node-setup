@@ -1,4 +1,4 @@
-# What step 20.3 reads in the Azure subscription that step 20.2 chose: is it ready for a new Azure Local system? It only
+# What task 7.3 reads in the Azure subscription that task 7.2 chose: is it ready for a new Azure Local system? It only
 # reads: nothing is made, registered or changed. Each read gives one line of the requirements (Requirements/Lines.ps1).
 # The requirements are Microsoft's, from its deployment checklist and its page on the permissions of a deployment.
 
@@ -27,7 +27,7 @@ function Get-SubscriptionLineEnabled {
     $text = 'The subscription is enabled'
     try { $sub = @(Get-AzSubscription -TenantId "$($Azure.tenantId)" -ErrorAction Stop | Where-Object { "$($_.Id)" -eq "$($Azure.subscriptionId)" })[0] }
     catch { return (New-ChapterTwoLineUnread -Id 'A-1' -Text $text -Problem $_) }
-    $do = 'The owner of the subscription enables it, or step 20.2 chooses another.'
+    $do = 'The owner of the subscription enables it, or task 7.2 chooses another.'
     if (-not $sub) { return (New-ChapterTwoLine -Id 'A-1' -Text $text -Result 'MISSING' -Found 'the account does not see it any more' -Do $do) }
     if ("$($sub.State)" -ne 'Enabled') { return (New-ChapterTwoLine -Id 'A-1' -Text $text -Result 'MISSING' -Found "$($sub.Name) is $($sub.State)" -Do $do) }
     return (New-ChapterTwoLine -Id 'A-1' -Text $text -Result 'OK' -Found "$($sub.Name) is enabled, in the tenant that was named")
@@ -42,7 +42,7 @@ function Get-SubscriptionLineProviders {
             ForEach-Object { "$($_.ProviderNamespace)" })
     $not = @($need | Where-Object { $ready -notcontains $_ })
     if ($not.Count -eq 0) { return (New-ChapterTwoLine -Id 'A-2' -Text $text -Result 'OK' -Found "$($need.Count) of $($need.Count) are registered") }
-    $do = 'Entry 21 registers them: an owner or a contributor of the subscription does that once.'
+    $do = 'Step 8 registers them: an owner or a contributor of the subscription does that once.'
     return (New-ChapterTwoLine -Id 'A-2' -Text $text -Result 'MISSING' -Found "$($not.Count) of $($need.Count) are not registered: $($not -join ', ')" -Do $do)
 }
 
@@ -60,7 +60,7 @@ function Get-SubscriptionLineRegion {
     if (@($places | Where-Object { (& $same $_) -eq (& $same $Azure.regionText) }).Count -gt 0) {
         return (New-ChapterTwoLine -Id 'A-3' -Text $text -Result 'OK' -Found "it is one of the $($places.Count) places that Azure lists for Azure Local")
     }
-    $do = 'Step 20.2 chooses the region: this version of the wizard works in the regions it names.'
+    $do = 'Task 7.2 chooses the region: this version of the wizard works in the regions it names.'
     return (New-ChapterTwoLine -Id 'A-3' -Text $text -Result 'MISSING' -Found "Azure lists $($places.Count) places for Azure Local, and not this one" -Do $do)
 }
 
@@ -72,9 +72,9 @@ function Get-SubscriptionLineGroup {
     $text = 'The resource group is there, or its name is free'
     try { $group = @(Get-AzResourceGroup -ErrorAction Stop | Where-Object { "$($_.ResourceGroupName)" -eq $name })[0] }
     catch { return @{ Line = (New-ChapterTwoLineUnread -Id 'A-4' -Text $text -Problem $_); There = $false } }
-    $again = 'Step 20.2 chooses the group again.'
+    $again = 'Task 7.2 chooses the group again.'
     if (-not $group -and $Azure.resourceGroupIsNew) {
-        return @{ Line = (New-ChapterTwoLine -Id 'A-4' -Text $text -Result 'OK' -Found "the name $name is free: entry 21 makes the group"); There = $false }
+        return @{ Line = (New-ChapterTwoLine -Id 'A-4' -Text $text -Result 'OK' -Found "the name $name is free: step 8 makes the group"); There = $false }
     }
     if (-not $group) {
         return @{ Line = (New-ChapterTwoLine -Id 'A-4' -Text $text -Result 'MISSING' -Found "$name is not there any more" -Do $again); There = $false }
@@ -152,7 +152,7 @@ function Get-SubscriptionLineLocks {
     return (New-ChapterTwoLine -Id 'A-6' -Text $text -Result 'OK' -Found $found)
 }
 
-# Every line of step 20.3, in its order. $Azure: the section of the parameters file that step 20.2 wrote.
+# Every line of task 7.3, in its order. $Azure: the section of the parameters file that task 7.2 wrote.
 function Get-SubscriptionLines {
     param($Azure)
     $lines = @(Get-SubscriptionLineEnabled -Azure $Azure)

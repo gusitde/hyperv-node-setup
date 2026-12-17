@@ -1,4 +1,4 @@
-# Phase 3, the scan reads a node only when WinRM (TCP 5985) answers: Get-NodeFacts, the FAIL line and the exit code of Add-ReportNode, and the
+# Step 3, the scan reads a node only when WinRM (TCP 5985) answers: Get-NodeFacts, the FAIL line and the exit code of Add-ReportNode, and the
 # line every 25 VMs of Get-VMRows. A closed port is said once; none of the reads of that node is tried.
 
 BeforeAll { . (Join-Path $PSScriptRoot 'Helpers/Load.ps1') }
@@ -60,7 +60,7 @@ Describe 'Get-NodeFacts: the port of Windows Remote Management first' {
     }
 }
 
-Describe 'Phase 3: a node that is up for the cluster and closed for this host' {
+Describe 'Step 3: a node that is up for the cluster and closed for this host' {
     BeforeEach {
         Reset-HV -Kind 'ended'
         Install-HVMocks
@@ -79,7 +79,7 @@ Describe 'Phase 3: a node that is up for the cluster and closed for this host' {
         (Get-HVLineMatch $fail).Count | Should -Be 1
         (Get-HVLineMatch '^INFO AZL-N1: 3 VM\(s\)$').Count | Should -Be 1
         (Get-HVLineMatch '^INFO AZL-N3: 2 VM\(s\)$').Count | Should -Be 1
-        (Get-HVLineMatch '^OK Phase 3 is complete').Count | Should -Be 0
+        (Get-HVLineMatch '^OK Step 3 is complete').Count | Should -Be 0
     }
     It 'nothing of that node is read: no CIM, no Hyper-V host, no VM, no migration network, no VM list' {
         Should -Invoke Get-CimInstance -Times 0 -Exactly -ParameterFilter { $ComputerName -eq 'azl-n2.corp.example' }

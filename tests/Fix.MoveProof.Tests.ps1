@@ -1,5 +1,5 @@
-# Phase 5, flow T (the path proof), the way back waits until Hyper-V shows the test VM as not
-# clustered, as step I.3 does; the record says 'moved' only after a check has seen the test VM where the move was to take it; the
+# Step 5, flow T (the path proof), the way back waits until Hyper-V shows the test VM as not
+# clustered, as task I.3 does; the record says 'moved' only after a check has seen the test VM where the move was to take it; the
 # verify (T.7) runs, and writes a proof, only for a trip that really went to the node and back in this run. Each test starts from the
 # case that went wrong once and shows the fault gone. ASCII only.
 
@@ -95,7 +95,7 @@ Describe 'the verify of the proof runs only for a trip that went to the node and
         $text | Should -Match 'T\.2 To the node: not done, AZL-N1 is Paused now'
         $text | Should -Match 'T\.7 Verify: not done, AZL-N1 is Paused now; the test VM did not go to the node and back in this run, and no proof'
         $text | Should -Not -Match 'the MAC addresses of the test VM are'
-        $text | Should -Not -Match 'Step T\.7 Verify failed'
+        $text | Should -Not -Match 'Task T\.7 Verify failed'
         @(@(Get-HVProofRecord) | Where-Object { $_ -and $_.proof }).Count | Should -Be 0
         $r.Exit | Should -Be 1
     }
@@ -119,13 +119,13 @@ Describe 'the verify of a proof that did not end, when the way back is left out'
         (Get-HVLineMatch '^INFO T\.6 Back to this server: not done, AZL-N1 is being drained now\.').Count | Should -Be 1
         $r.Exit | Should -Be 1
         (Get-HVLineMatch '^INFO T\.7 Verify: not done, ').Count | Should -Be 1
-        (Get-HVLineMatch '^FAIL Step T\.7 ').Count | Should -Be 0
+        (Get-HVLineMatch '^FAIL Task T\.7 ').Count | Should -Be 0
         (Get-HVProofRecord).proof | Should -BeNullOrEmpty
         Get-HVProofPlaces | Should -Contain 'VM01@azl-n1=Running'
     }
 }
 
-Describe 'T.7 as one step, with the reads mocked' {
+Describe 'T.7 as one task, with the reads mocked' {
     BeforeEach {
         $script:Lines = New-Object System.Collections.ArrayList
         Mock Write-Line { $null = $script:Lines.Add("$Status $Text") }
@@ -138,7 +138,7 @@ Describe 'T.7 as one step, with the reads mocked' {
         Mock Find-MoveVM { @{ Here = $true; Nodes = @(); Unread = @() } }
         Mock Get-MoveVM { [pscustomobject]@{ VMId = $global:HVFixId; Name = 'VM01'; State = 'Running' } }
     }
-    It 'a test VM <Case>: T.2 and T.7 are left out, no proof, no failed step' -ForEach @(
+    It 'a test VM <Case>: T.2 and T.7 are left out, no proof, no failed task' -ForEach @(
         @{ Case = 'without a card'; Cards = @() }, @{ Case = 'with a card'; Cards = @(@{ Name = 'nic'; Mac = '00155D000001'; Switch = 'S1' }) }) {
         Mock Get-MoveCards { $Cards }
         $run = New-HVFixRun

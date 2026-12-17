@@ -1,4 +1,4 @@
-# Entry 26 of chapter 2, step 26.5 for real: cables and switch (S-CBL-1 to S-CBL-7). The step reads what every
+# Step 13 of chapter 2, task 13.5 for real: cables and switch (S-CBL-1 to S-CBL-7). The task reads what every
 # network port of a server hears by LLDP, after a yes, and switches LLDP off again where it was off. The stand-ins:
 # Helpers/Extra.Server.ps1 for the servers, Helpers/Extra.Cables.ps1 for what their ports hear. No test reaches a
 # real server. Fictional names only. ASCII only.
@@ -16,12 +16,12 @@ BeforeAll {
         if ($Switches) { $text = $text -replace '"prefixLength":\s*24', '"prefixLength": 24, "storageThroughSwitches": true' }
         [System.IO.File]::WriteAllText($path, $text)
     }
-    # Entry 26 for both servers one after the other, so that each knows the name of today of the other; the result
+    # Step 13 for both servers one after the other, so that each knows the name of today of the other; the result
     # of the second run.
     function script:Invoke-CblBoth {
-        $null = Invoke-HVEntryRun -Key 26 -Ids '26.1' -Answers @('1', 'OLD-N1')
+        $null = Invoke-HVEntryRun -Key 13 -Ids '13.1' -Answers @('1', 'OLD-N1')
         $global:HVLines.Clear()
-        return (Invoke-HVEntryRun -Key 26 -Ids '26.1', '26.5' -Answers @('2', 'OLD-N2', 'y'))
+        return (Invoke-HVEntryRun -Key 13 -Ids '13.1', '13.5' -Answers @('2', 'OLD-N2', 'y'))
     }
     function script:Get-CblText { return (($global:HVLines -join ' ') -replace '\s+', ' ') }
 }
@@ -30,7 +30,7 @@ AfterAll {
     Restore-HVEnvironment
 }
 
-Describe 'Entry 26, step 26.5: what the network ports of a server hear, and how its storage is cabled' {
+Describe 'Step 13, task 13.5: what the network ports of a server hear, and how its storage is cabled' {
     BeforeEach {
         Reset-HV
         Install-HVMocks
@@ -43,7 +43,7 @@ Describe 'Entry 26, step 26.5: what the network ports of a server hear, and how 
     }
 
     # Given two servers that start a cluster together, cabled to each other on two ports and to a switch on two more,
-    # and a plan that says storage without switches; When step 26.5 runs after a yes; Then every port is shown with
+    # and a plan that says storage without switches; When task 13.5 runs after a yes; Then every port is shown with
     # what it hears, three lines read OK, the row says that LLDP is off again, and one question was asked for it; So
     # that a cable in the wrong port is seen before the install; As measured by the table, the lines, the row and
     # the questions.
@@ -69,12 +69,12 @@ Describe 'Entry 26, step 26.5: what the network ports of a server hear, and how 
         @($global:HVLines | Where-Object { $_.Length -gt 100 }).Count | Should -Be 0
     }
 
-    # Given the same servers; When the question of step 26.5 is answered with no; Then nothing is switched on and
-    # nothing is read, the row reads SKIP, and the entry goes on; So that nobody's port is changed without a yes; As
+    # Given the same servers; When the question of task 13.5 is answered with no; Then nothing is switched on and
+    # nothing is read, the row reads SKIP, and the step goes on; So that nobody's port is changed without a yes; As
     # measured by the reads that were not made and the row.
-    It 'S-CBL-2: a no switches nothing on and reads nothing: the step is left out, and the entry goes on' {
+    It 'S-CBL-2: a no switches nothing on and reads nothing: the task is left out, and the step goes on' {
         Set-CblPlan
-        $run = Invoke-HVEntryRun -Key 26 -Ids '26.1', '26.5' -Answers @('1', 'OLD-N1', 'n')
+        $run = Invoke-HVEntryRun -Key 13 -Ids '13.1', '13.5' -Answers @('1', 'OLD-N1', 'n')
         $run.Exit | Should -Be 0
         $run.Rows[1].Result | Should -Be 'SKIP'
         @($global:HVCables.Asked).Count | Should -Be 0
@@ -116,7 +116,7 @@ Describe 'Entry 26, step 26.5: what the network ports of a server hear, and how 
         "$($row.Hears)|$($row.'It says')" | Should -Be 'SW-B, its port ethernet1/1/5|frame size 9216; VLAN 711; PFC on priority 3; ETS'
     }
 
-    # Given a plan that says storage through switches; When step 26.5 runs; Then a server whose ports all hear a
+    # Given a plan that says storage through switches; When task 13.5 runs; Then a server whose ports all hear a
     # switch that says a frame size of 9216 and PFC on priority 3 reads OK; a switch that says neither is NOT CHECKED
     # with what must hold on the switch; and a port that hears the other server directly is MISSING; So that the
     # settings for RDMA are known before the cluster forms, and a silent switch is never taken for a good one; As
@@ -135,18 +135,18 @@ Describe 'Entry 26, step 26.5: what the network ports of a server hear, and how 
         (Get-CblText) | Should -Match 'OK N-4 NIC1, NIC2: the switch says a frame size of 9216 or more and PFC on priority 3\.'
         $global:HVCables['OLD-N2'].Ports[1] = New-HVCablePort -Name 'NIC2' -Parts (New-HVHeardSwitch -Name 'SW-B' -Port 'e1' -FrameSize 1500)
         $global:HVLines.Clear()
-        $quiet = Invoke-HVEntryRun -Key 26 -Ids '26.1', '26.5' -Answers @('2', '', 'y')
+        $quiet = Invoke-HVEntryRun -Key 13 -Ids '13.1', '13.5' -Answers @('2', '', 'y')
         $quiet.Rows[1].Result | Should -Be 'GAPS'
         (Get-CblText) | Should -Match 'WARN N-4 NOT CHECKED: 1 port\(s\) hear a switch that says a frame size of 9216 or more and PFC on priority 3'
         (Get-CblText) | Should -Match 'On the switch ports of the storage network: frame size \(MTU\) 9216 or more, PFC on priority 3, ETS\.'
         $global:HVCables['OLD-N2'].Ports[0] = New-HVCablePort -Name 'NIC1' -Parts (New-HVHeardServer -Name 'OLD-N1' -Number 1 -Last 144)
         $global:HVLines.Clear()
-        $null = Invoke-HVEntryRun -Key 26 -Ids '26.1', '26.5' -Answers @('2', '', 'y')
+        $null = Invoke-HVEntryRun -Key 13 -Ids '13.1', '13.5' -Answers @('2', '', 'y')
         (Get-CblText) | Should -Match 'FAIL N-2 MISSING: the parameters say storage through switches, and NIC1 hears OLD-N1 \(its port 02-00-00-00-01-90\)\.'
     }
 
     # Given a port that hears nothing, a server with one port cabled to the other server though the plan says storage
-    # without switches, or a start whose other server has no name of today yet; When step 26.5 runs; Then the silent
+    # without switches, or a start whose other server has no name of today yet; When task 13.5 runs; Then the silent
     # port is NOT CHECKED, the missing cable is MISSING with what to do, and the unknown name is NOT CHECKED; the row
     # reads GAPS; So that a port that says nothing is never read as a good cable; As measured by the lines.
     It 'S-CBL-5: a port that hears nothing is NOT CHECKED; one cable to the other server where two are needed is MISSING' {
@@ -161,26 +161,26 @@ Describe 'Entry 26, step 26.5: what the network ports of a server hear, and how 
         Reset-HVGive
         Set-CblPlan
         $global:HVLines.Clear()
-        $first = Invoke-HVEntryRun -Key 26 -Ids '26.1', '26.5' -Answers @('1', 'OLD-N1', 'y')
+        $first = Invoke-HVEntryRun -Key 13 -Ids '13.1', '13.5' -Answers @('1', 'OLD-N1', 'y')
         $first.Rows[1].Detail | Should -Be '1 of 3 lines are OK; NOT CHECKED: N-2, N-3; LLDP is off again where it was off'
         (Get-CblText) | Should -Match 'WARN N-2 NOT CHECKED: the name of today of another server of the start is not known yet\.'
         # A port that hears the server that is not named yet is not known either: the line says how it becomes known.
-        (Get-CblText) | Should -Match 'which does not say that it is a switch\. Choose this entry for the other server of the start too'
+        (Get-CblText) | Should -Match 'which does not say that it is a switch\. Choose this step for the other server of the start too'
     }
 
-    # Given a server whose Windows has no LLDP agent, or one on which LLDP could not be switched off again; When step
-    # 26.5 runs; Then the step fails and says so in one sentence: nothing was switched on, or which ports are still
-    # on and how to switch them off; So that a setting the step changed never stays changed unseen; As measured by
+    # Given a server whose Windows has no LLDP agent, or one on which LLDP could not be switched off again; When task
+    # 13.5 runs; Then the task fails and says so in one sentence: nothing was switched on, or which ports are still
+    # on and how to switch them off; So that a setting the task changed never stays changed unseen; As measured by
     # the row.
-    It 'S-CBL-6: without an LLDP agent nothing is switched on and the step says so; LLDP that stays on fails the step with the ports named' {
+    It 'S-CBL-6: without an LLDP agent nothing is switched on and the task says so; LLDP that stays on fails the task with the ports named' {
         Set-CblPlan
         $global:HVCables['OLD-N1'].Feature = $false
-        $none = Invoke-HVEntryRun -Key 26 -Ids '26.1', '26.5' -Answers @('1', 'OLD-N1', 'y', '')
+        $none = Invoke-HVEntryRun -Key 13 -Ids '13.1', '13.5' -Answers @('1', 'OLD-N1', 'y', '')
         $none.Rows[1].Result | Should -Be 'FAIL'
         $none.Rows[1].Detail | Should -Match 'Windows on OLD-N1 has no LLDP agent \(the feature Data-Center-Bridging with its LLDP tools\): nothing was'
         Set-HVCables
         $global:HVCables['OLD-N1'].LeftOn = @('NIC1', 'NIC2')
-        $left = Invoke-HVEntryRun -Key 26 -Ids '26.1', '26.5' -Answers @('1', '', 'y', '')
+        $left = Invoke-HVEntryRun -Key 13 -Ids '13.1', '13.5' -Answers @('1', '', 'y', '')
         $left.Rows[1].Result | Should -Be 'FAIL'
         $left.Rows[1].Detail | Should -Match 'LLDP is still on for NIC1, NIC2, where it was off: switch it off \(Disable-NetLldpAgent\)'
         # A read that fails after LLDP was switched on: LLDP is switched off again first, and the failure says on which
@@ -198,25 +198,25 @@ Describe 'Entry 26, step 26.5: what the network ports of a server hear, and how 
         $read | Should -Throw '*LLDP is still on for NIC1, NIC2, where it was off*'
     }
 
-    # Given a cluster that starts with one server, a run without step 26.1, and a session that cannot ask; When step
-    # 26.5 comes up; Then a single server gets no line about storage between servers, the step is left out without
-    # step 26.1, and the entry says that every step of it is real, and what this one changes; So that the step asks only what
+    # Given a cluster that starts with one server, a run without task 13.1, and a session that cannot ask; When task
+    # 13.5 comes up; Then a single server gets no line about storage between servers, the task is left out without
+    # task 13.1, and the step says that every task of it is real, and what this one changes; So that the task asks only what
     # applies; As measured by the lines, the row and the head.
-    It 'S-CBL-7: one server alone has no storage line; without step 26.1 the step is left out; the entry says that every step is real' {
+    It 'S-CBL-7: one server alone has no storage line; without task 13.1 the task is left out; the step says that every task is real' {
         Set-HVPlanFile -Servers 1
-        $one = Invoke-HVEntryRun -Key 26 -Ids '26.1', '26.5' -Answers @('OLD-N1', 'y')
+        $one = Invoke-HVEntryRun -Key 13 -Ids '13.1', '13.5' -Answers @('OLD-N1', 'y')
         $one.Rows[1].Detail | Should -Be '1 of 2 lines are OK; NOT CHECKED: N-3; LLDP is off again where it was off'
         # A computer at the other end of a cable does not say that it is a switch: its port is named, and is not OK.
         (Get-CblText) | Should -Match 'WARN N-3 NOT CHECKED: NIC1 hears OLD-N2 \(its port 02-00-00-00-02-90\); NIC2 hears Example 25Gb Adapter'
         (Get-CblText) | Should -Match 'which does not say that it is a switch\. Read at that device what it is: such a port belongs on a switch\.'
         (Get-CblText) | Should -Not -Match 'N-2|N-4'
-        $alone = Invoke-HVEntryRun -Key 26 -Ids '26.5' -Answers @()
+        $alone = Invoke-HVEntryRun -Key 13 -Ids '13.5' -Answers @()
         $alone.Rows[0].Result | Should -Be 'SKIP'
-        $alone.Rows[0].Detail | Should -Be 'step 26.1 has not named the server in this run: it says which server is read here'
+        $alone.Rows[0].Detail | Should -Be 'task 13.1 has not named the server in this run: it says which server is read here'
         Set-HVCanAsk $false
         $global:HVLines.Clear()
-        $null = Invoke-ChapterTwoEntry -Key 26
-        @(Get-HVLineMatch '^WARN IN THIS VERSION every step of this entry does its work for real, each after its own questions\.$').Count | Should -Be 1
-        @(Get-HVLineMatch '^TODO 26\.5 Cables and switch \(real in this version\): Switch LLDP on for the network ports of this server').Count | Should -Be 1
+        $null = Invoke-ChapterTwoEntry -Key 13
+        @(Get-HVLineMatch '^WARN IN THIS VERSION every task of this step does its work for real, each after its own questions\.$').Count | Should -Be 1
+        @(Get-HVLineMatch '^TODO 13\.5 Cables and switch \(real in this version\): Switch LLDP on for the network ports of this server').Count | Should -Be 1
     }
 }

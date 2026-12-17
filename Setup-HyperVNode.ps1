@@ -4,7 +4,7 @@
 .SYNOPSIS
     A wizard that turns a Dell server into a Hyper-V node with one test VM, links it with an
     Azure Local cluster, scans both sides and writes a sizing report: do the VMs of the cluster
-    fit on this node? Phase 5 then moves the VMs, one at a time, each only after your yes.
+    fit on this node? Step 5 then moves the VMs, one at a time, each only after your yes.
 
 .DESCRIPTION
     Run it on the server itself, in Windows PowerShell 5.1 as Administrator, from the unzipped folder (the folder HyperVNode must be next to this file):
@@ -15,36 +15,38 @@
     under C:\Program Files: what the wizard saves next to itself is trusted at the next run.
     The start says so when the folder is on a file share or on a drive that is not fixed (a
     mapped drive, a USB stick), or when accounts other than the administrators group, the
-    system and the account that runs the wizard may add files to it. Phase 1, phase 2, phase 5
+    system and the account that runs the wizard may add files to it. Step 1, step 2, step 5
     and "Prepare the test VM" do not start from such a folder. The wizard does not start in
     PowerShell 7 (pwsh), and not when a file of the folder HyperVNode is missing or a script was added to it.
 
-    THE FIRST PAGE lists what the wizard does. You choose by number:
-      0  Storage - make a RAID drive for the VMs (before phase 1, only where it is needed)
-      1  Phase 1 - Set up this node
-      2  Phase 2 - Link with the cluster
-      3  Phase 3 - Scan both sides
-      4  Phase 4 - Create the report
-      5  Phase 5 - Move VMs
-      6  Phase 6 - Migration report
-      7  Check the test VM: is it ready to move?
-      8  Prepare the test VM for a move (the ISO leaves it)
-      9  Settings: show them, or have the questions asked again
-      10 Exit
+    THE FIRST PAGE lists what the wizard does, in three groups. You type a letter or a number.
+    A chapter has steps, and a step has tasks: task 1.3 is the third task of step 1. Helpers:
       R  Day 0: validate this server and this account before anything else (it only reads)
-      12 Fix issues: helpers for what the report found on the VMs (each is explained and asked)
-    The page shows how the last run of each phase ended, and offers the next phase to do (Enter
-    never offers phase 5: you type its number, and that of phase 6). A phase can be chosen again at any time:
+      D  Storage: make a RAID drive for the VMs (before step 1, only where it is needed)
+      T  Check the test VM: is it ready to move?
+      P  Prepare the test VM for a move (the ISO leaves it)
+      F  Fix issues: helpers for what the report found on the VMs (each is explained and asked)
+      S  Settings: show them, or have the questions asked again
+      L  Logs: collect them in one zip for support (it only reads, and writes one zip file)
+      U  Update: put a newer version of the wizard into this folder (what you have done stays)
+      I  Import: bring what an earlier install saved into this folder (its folder is not changed)
+      X  Exit
+    Chapter 1 - The loaner (the steps 1 to 6):
+      1  Step 1 - Set up this node      2  Step 2 - Link with the cluster   3  Step 3 - Scan both sides
+      4  Step 4 - Create the report     5  Step 5 - Move VMs                6  Step 6 - Migration report
+    Chapter 2 - The new cluster (when the folder AzureLocalCluster is in the kit): the steps 7 to 17.
+    The page shows how the last run of each step ended, and offers the next step to do (Enter
+    never offers step 5: you type its number, and that of step 6). A step can be chosen again at any time:
     it reads the server first and does only what is still to do.
 
-    NOTHING IS CHANGED WITHOUT SHOWING YOU FIRST AND ASKING. A phase that changes something
-    shows a dry run first. Then it goes through its steps one by one: each step says what it
+    NOTHING IS CHANGED WITHOUT SHOWING YOU FIRST AND ASKING. A step that changes something
+    shows a dry run first. Then it goes through its tasks one by one: each task says what it
     does, why, and the command behind it, and asks yes or no (the typed word yes before a disk
-    is erased). After the change the step reads the result back: it is done when the server
-    shows it. A results table ends the phase: OK, DONE (it was so already), FAIL, SKIP, STOP
+    is erased). After the change the task reads the result back: it is done when the server
+    shows it. A results table ends the step: OK, DONE (it was so already), FAIL, SKIP, STOP
     or LEFT (not reached).
 
-    PHASE 1 - SET UP THIS NODE (changes this server only; it does not run on a server that
+    STEP 1 - SET UP THIS NODE (changes this server only; it does not run on a server that
     is itself a node of a failover cluster)
       1.1 Ports         every physical network port is renamed Port1, Port2 ... in hardware
                         order, so the names have no spaces and the switch ports are chosen by
@@ -66,8 +68,8 @@
                         why for each big disk. Right before the change the wizard checks again
                         that the place is the one that was shown.
       1.3 Firewall      two inbound rules of its own (TCP 6600 live migration, TCP 445 SMB).
-      1.4 Hyper-V role  installs the role with its tools. Windows must restart: the phase
-                        ends with exit code 10; after the restart choose phase 1 again.
+      1.4 Hyper-V role  installs the role with its tools. Windows must restart: the step
+                        ends with exit code 10; after the restart choose step 1 again.
       1.5 Host settings Hyper-V's folders on the data volume, live migration on, Kerberos
                         sign-in, SMB transport, the migration network.
       1.6 Switch        an external virtual switch. Its name MUST be the name of the switch
@@ -86,7 +88,7 @@
       1.9 System        Windows goes from the ISO onto the VM's disk and starts; dhcp or a fixed address.
       1.10 Verify       the readiness list of the test VM and of this host.
 
-    PHASE 2 - LINK WITH THE CLUSTER (changes Active Directory and refreshes this host's
+    STEP 2 - LINK WITH THE CLUSTER (changes Active Directory and refreshes this host's
     Kerberos tickets, never a cluster node; the cluster must be in the Active Directory
     domain of this server)
     What the link means: after it, whoever controls this host can act on every node as any
@@ -94,15 +96,15 @@
     The cluster is asked itself, over a connection that demands Kerberos, and must be the
     cluster that was named; its own list of nodes is the list of the link. Each node must
     say itself that it belongs to it. A node that cannot be asked, or that the cluster does
-    not show as Up and that says no, is left out: nothing is written for it, the phase ends
+    not show as Up and that says no, is left out: nothing is written for it, the step ends
     with exit code 1, and the others are written. Read every account name before you say
     yes. A link that would reach a domain controller or a protected account is refused, and
     nothing is written.
       2.1 Find the cluster   by its name or the name of one node; the cluster names its nodes.
       2.2 Check the nodes    state, TCP 6600 and 445, live-migration settings.
-      2.3 Account of this host, 2.4 one step per node account: constrained delegation for
+      2.3 Account of this host, 2.4 one task per node account: constrained delegation for
           the file service (cifs) and the Microsoft Virtual System Migration Service, both
-          ways, with "use any authentication protocol". Each account is its own step: the
+          ways, with "use any authentication protocol". Each account is its own task: the
           names that are added are shown, the change is asked, and the account is read back
           from the domain controller it was written to. Nothing is removed from an account.
           What was written is kept in HyperV-Node.delegation-record.json, for an exact undo.
@@ -110,26 +112,26 @@
           Directory refuses, the commands for a domain administrator are saved in
           HyperV-Node.delegation-commands.txt, with only the changes that are still open.
           Its top names the time, the cluster and the nodes of that run, and it holds for
-          that run only: the next run of phase 2 that checks the cluster renames it to a
+          that run only: the next run of step 2 that checks the cluster renames it to a
           file that ends in .old. Never run that one.
       2.5 Tickets            this host's Kerberos tickets are refreshed.
       2.6 Verify             every account and every node is read again.
 
-    PHASE 3 - SCAN BOTH SIDES (reads; the one step that writes test files is asked)
+    STEP 3 - SCAN BOTH SIDES (reads; the one task that writes test files is asked)
       3.1 This host, 3.2 The cluster (every node that is up: hardware, VMs with their
       processors, memory and disks, storage health), 3.3 The path between the two sides.
       3.4 Transfer test, only if you say yes: a 1 GB test file is written to this host's
           data volume and to the temp folder of one node, read back and deleted. A test
-          that does not work fails this step only: the scan is saved all the same.
+          that does not work fails this task only: the scan is saved all the same.
       3.5 Save: HyperV-Node.scan.json and HyperV-Node.vms.csv (opens in Excel).
 
-    PHASE 4 - CREATE THE REPORT (reads the saved scan, touches no server)
+    STEP 4 - CREATE THE REPORT (reads the saved scan, touches no server)
       4.1 Sizing, 4.2 Move time, 4.3 Checks, 4.4 Report page: HyperV-Node.report.html, one
       page with tabs that needs no internet: how many VMs fit comfortably, processors,
       memory and disk, an estimate of the move time, the path, and what stops a VM or needs
-      a step first. It can be made again at any time from the saved scan.
+      a task first. It can be made again at any time from the saved scan.
 
-    PHASE 5 - MOVE VMS (moves VMs between the cluster and this server, running or shut down)
+    STEP 5 - MOVE VMS (moves VMs between the cluster and this server, running or shut down)
     Microsoft does not support live migration between Windows Server and Azure Local, in either
     direction. A running VM is moved only after your yes to that, asked once in each run. The VMs
     are marked in a list; each is checked, explained and asked on its own. A cluster role is taken
@@ -139,56 +141,56 @@
       Prove the path   the test VM goes to a cluster node and back: needed first, for each cluster.
       Move VMs         from the cluster to this server, and from this server to the cluster.
       Finish what was left   puts a VM back under the cluster's care after a run that ended early.
-    The cluster commands come with the Windows feature RSAT-Clustering-PowerShell: phase 5 offers to
+    The cluster commands come with the Windows feature RSAT-Clustering-PowerShell: step 5 offers to
     install it (no cluster service, no restart). The moves are recorded in HyperV-Node.moves.json:
     keep it, and its .bak, with the script. A record that another computer wrote is copied to
     HyperV-Node.moves.<computer>.json before this server writes its own.
 
-    STORAGE (entry 0), before phase 1 and only where it is needed. RAID drives, for a Dell server with
-    a RAID controller, before phase 1: the wizard signs in to the iDRAC of this server (the password
+    STORAGE (helper D), before step 1 and only where it is needed. RAID drives, for a Dell server with
+    a RAID controller, before step 1: the wizard signs in to the iDRAC of this server (the password
     is typed, not shown, not saved), shows its disks and RAID drives, and deletes a RAID drive or
-    makes one from free disks only after the typed word yes. A new drive is left empty for phase 1.
+    makes one from free disks only after the typed word yes. A new drive is left empty for step 1.
 
     THE SETTINGS COME FROM ONE OF TWO PLACES
-      1 Questions: phase 1 asks what it needs, with the reason under each question and the
-        default in [brackets] (Enter keeps it); phase 2 asks for the cluster. The answers are
+      1 Questions: step 1 asks what it needs, with the reason under each question and the
+        default in [brackets] (Enter keeps it); step 2 asks for the cluster. The answers are
         saved next to the script in HyperV-Node.answers.json and used again in the next run.
       2 A JSON file: -ConfigFile <file>. Start from HyperV-Node.example.json. No setting is
-        asked; every change is still asked. A required setting that is missing stops the phase.
+        asked; every change is still asked. A required setting that is missing stops the step.
       A value given on the command line wins over both.
 
-    A RUN WITHOUT THE FIRST PAGE, for a scheduled task or another script. Start PowerShell
+    A RUN WITHOUT THE FIRST PAGE, for a scheduled task or another script (-Phase is the older name of -Step). Start PowerShell
     with -NonInteractive for such a run (powershell.exe -NonInteractive -File ...): the wizard
     then never asks, also when the task runs in the session of a signed-in user.
-      -Phase 3, -Phase 4   scan, and make the report. Unattended they only read: the
+      -Step 3, -Step 4     scan, and make the report. Unattended they only read: the
                            transfer test is left out when nobody can answer.
-      -Phase 1, -Phase 2   in a session that cannot ask they show their dry run only. Changes
+      -Step 1, -Step 2     in a session that cannot ask they show their dry run only. Changes
                            are made at the console, where each one is asked.
-      -Phase 5             in a session that cannot ask it reads and reports and moves nothing:
+      -Step 5              in a session that cannot ask it reads and reports and moves nothing:
                            exit code 0, or 1 when something was left half done (1 too
                            when a gate stops it, for example an open folder).
-      -Phase 6             writes the migration report of what phase 5 moved. It only reads.
+      -Step 6              writes the migration report of what step 5 moved. It only reads.
       -CheckReady          the readiness list: exit code 0 without a FAIL, else 1.
 
-    NOT done by this wizard: joining the domain, any change on a cluster node (phase 2 changes
-    Active Directory; phase 5 moves a VM and its cluster role only after your yes for that VM),
+    NOT done by this wizard: joining the domain, any change on a cluster node (step 2 changes
+    Active Directory; step 5 moves a VM and its cluster role only after your yes for that VM),
     the operating system inside the VM.
 
     A log of every run is written next to the script, or to the TEMP folder when that is not
     writable (HyperV-Node_<time>.log). Its last line names the exit code.
     Exit codes: 0 done, 1 cannot go on, not complete, or nobody could answer a question
-    (see the FAIL or WARN line: phase 2 gives 1 also for a node that was left out), 2 stopped
-    by you, 3 a step failed, 10 Windows must restart, then choose phase 1 again. A run with
+    (see the FAIL or WARN line: step 2 gives 1 also for a node that was left out), 2 stopped
+    by you, 3 a task failed, 10 Windows must restart, then choose step 1 again. A run with
     the first page ends with the code of the last thing that was done in it.
 
 .PARAMETER Phase
-    Run one phase (1 to 6) without the first page, then end.
+    Run one step of chapter 1 (1 to 6) without the first page, then end. Its other name is -Step.
 .PARAMETER CheckReady
     Only print the readiness checks of the test VM and of this host. Changes nothing.
 .PARAMETER ConfigFile
     A JSON file with the settings (see HyperV-Node.example.json). No setting is asked.
 .PARAMETER DataTarget
-    Where the VMs go: a key of the STORAGE list that phase 1 prints. D: = the existing volume D:
+    Where the VMs go: a key of the STORAGE list that step 1 prints. D: = the existing volume D:
     (it gets the drive letter DriveLetter, nothing on it is erased), Disk0Free = the free space
     on disk 0 (a new volume there), Disk2 = the RAW disk 2 (erased), Disk1Part3 = a volume
     without a letter. For a "keep D:" line, leave DataTarget empty and set DriveLetter to D.
@@ -234,22 +236,19 @@
 .PARAMETER RestartIfNeeded
     Restart Windows by itself after the Hyper-V role is installed.
 .PARAMETER ClusterName
-    The Azure Local cluster (or other failover cluster) for the phases 2, 3 and 5: its network
+    The Azure Local cluster (or other failover cluster) for the steps 2, 3 and 5: its network
     name, as Failover Cluster Manager shows it, or the name of one of its nodes.
 .PARAMETER DestinationHost
     With the readiness checks: also test that this node answers on TCP 6600 and 445.
 .EXAMPLE
     .\Setup-HyperVNode.ps1
-    The wizard: the first page, then the phase you choose.
+    The wizard: the first page, then the step you choose.
 .EXAMPLE
     .\Setup-HyperVNode.ps1 -ConfigFile .\HyperV-Node.json
     The wizard with the settings from a JSON file: no setting is asked, every change is.
 .EXAMPLE
-    .\Setup-HyperVNode.ps1 -Phase 3
-    Scans this host and the cluster of the settings again, without the first page.
-.EXAMPLE
-    .\Setup-HyperVNode.ps1 -Phase 4
-    Makes the sizing report again from the saved scan.
+    .\Setup-HyperVNode.ps1 -Step 3
+    Scans this host and the cluster of the settings again, without the first page (-Step 4: the report).
 .EXAMPLE
     .\Setup-HyperVNode.ps1 -CheckReady
     Prints the readiness list of the test VM and of this host.
@@ -257,6 +256,7 @@
 [CmdletBinding(DefaultParameterSetName = 'Wizard')]
 param(
     [Parameter(ParameterSetName = 'Phase', Mandatory = $true)]
+    [Alias('Step')]
     [ValidateRange(1, 6)]
     [int]$Phase,
     [Parameter(ParameterSetName = 'Check', Mandatory = $true)]

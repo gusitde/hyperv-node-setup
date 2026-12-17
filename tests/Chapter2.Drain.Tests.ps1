@@ -1,4 +1,4 @@
-# Entry 24 of chapter 2 for real: one node of the old cluster is paused with drain, and resumed (S-DRN-1 to
+# Step 11 of chapter 2 for real: one node of the old cluster is paused with drain, and resumed (S-DRN-1 to
 # S-DRN-13). The stand-ins: Helpers/Extra.Drain.ps1 for the cluster, Helpers/Extra.AddNode.ps1 for the directory.
 # No test reaches a real cluster. Fictional names only. ASCII only.
 
@@ -6,10 +6,10 @@ BeforeAll {
     . (Join-Path $PSScriptRoot 'Helpers/Load.ps1')
     $script:C2Root = Join-Path $global:HVRoot 'AzureLocalCluster'
     foreach ($part in @((Import-PowerShellDataFile -LiteralPath (Join-Path $script:C2Root 'Parts.psd1')).Parts)) { . (Join-Path $script:C2Root $part) }
-    # Entry 24 with the answers of the person: the second cluster of the list, its first node, then what a test adds.
+    # Step 11 with the answers of the person: the second cluster of the list, its first node, then what a test adds.
     function script:Invoke-DrnRun {
-        param([string[]]$Answers = @('2', '1', 'RUN-N1', 'y'), [string[]]$Ids = @('24.1', '24.2', '24.3', '24.4', '24.5', '24.6'))
-        return (Invoke-HVEntryRun -Key 24 -Ids $Ids -Answers $Answers)
+        param([string[]]$Answers = @('2', '1', 'RUN-N1', 'y'), [string[]]$Ids = @('11.1', '11.2', '11.3', '11.4', '11.5', '11.6'))
+        return (Invoke-HVEntryRun -Key 11 -Ids $Ids -Answers $Answers)
     }
     function script:Get-DrnText { return (($global:HVLines -join ' ') -replace '\s+', ' ') }
     function script:Get-DrnRecord {
@@ -23,7 +23,7 @@ AfterAll {
     Restore-HVEnvironment
 }
 
-Describe 'Entry 24: one node of the old cluster is paused with drain, and resumed' {
+Describe 'Step 11: one node of the old cluster is paused with drain, and resumed' {
     BeforeEach {
         Reset-HV
         Install-HVMocks
@@ -36,7 +36,7 @@ Describe 'Entry 24: one node of the old cluster is paused with drain, and resume
         $script:DrainStorageTries = 3
     }
 
-    # Given a cluster of two nodes that is healthy, where the VMs of the first node fit on the second; When entry 24
+    # Given a cluster of two nodes that is healthy, where the VMs of the first node fit on the second; When step 11
     # runs, the node is chosen, its name is typed and the VM placement is answered with yes; Then five lines read
     # OK, the record is written before anything is changed, the node is paused from the other node, it is taken out
     # of the VM placement, every VM is seen running on the other node, and the way back is left out; So that a node
@@ -50,7 +50,7 @@ Describe 'Entry 24: one node of the old cluster is paused with drain, and resume
         $run.Rows[2].Detail | Should -Be 'RUN-N1 is paused and owns no VM and no role'
         $run.Rows[3].Detail | Should -Be 'RUN-N1 is out of the VM placement of Azure Local; it holds RUN-N2'
         $run.Rows[4].Detail | Should -Be '2 of 2 VM(s) that ran on RUN-N1 run on another node; 2 of 2 volume(s) are online'
-        $run.Rows[5].Detail | Should -Be 'this run pauses RUN-N1: to resume it, choose this entry again'
+        $run.Rows[5].Detail | Should -Be 'this run pauses RUN-N1: to resume it, choose this step again'
         @($global:HVDrain.Calls) | Should -Be @('pause RUN-N1 on RUN-N2', 'placement out RUN-N1 on RUN-N2')
         $text = Get-DrnText
         $text | Should -Match 'OK D-1 2 of 2 node\(s\) are up\.'
@@ -71,16 +71,16 @@ Describe 'Entry 24: one node of the old cluster is paused with drain, and resume
         $console | Should -Match 'Pause RUN-N1 and move its workloads to the other nodes\?'
         $console | Should -Match 'Command: Suspend-ClusterNode -Name RUN-N1 -Drain -Wait \(on RUN-N2\)'
         $console | Should -Match '(?m)^vm-a\s+on RUN-N2, running, heartbeat OkApplicationsHealthy\s*$'
-        # A step that is left out says so in one line of the step engine, which holds its name and the reason: it is not counted.
+        # A task that is left out says so in one line of the task engine, which holds its name and the reason: it is not counted.
         @($global:HVLines | Where-Object { $_.Length -gt 100 -and $_ -notlike '*: not done, *' }).Count | Should -Be 0
         @($console -split "`r?`n" | Where-Object { $_.Length -gt 104 -and $_ -notlike '*: not done, *' }) | Should -BeNullOrEmpty
     }
 
-    # Given a node whose VMs need more memory than the other node has free; When step 24.1 reads the cluster; Then
-    # line D-4 is MISSING with the figures and the VM that fits nowhere, the entry ends there, and nothing is
+    # Given a node whose VMs need more memory than the other node has free; When task 11.1 reads the cluster; Then
+    # line D-4 is MISSING with the figures and the VM that fits nowhere, the step ends there, and nothing is
     # recorded or changed; So that a drain is never started that cannot finish; As measured by the row, the exit,
     # the calls and the record.
-    It 'S-DRN-2: VMs that do not fit on another node stop the entry before anything is changed' {
+    It 'S-DRN-2: VMs that do not fit on another node stop the step before anything is changed' {
         $global:HVDrain.Nodes['RUN-N2'].FreeGB = 9.0
         $run = Invoke-DrnRun
         $run.Exit | Should -Be 2
@@ -94,10 +94,10 @@ Describe 'Entry 24: one node of the old cluster is paused with drain, and resume
         (Get-DrnRecord) | Should -BeNullOrEmpty
     }
 
-    # Given a VM that has a device of the node assigned to it, and a VM that is no role of the cluster; When step
-    # 24.1 reads the cluster; Then line D-5 is MISSING and names each with its reason, and the entry ends there; So
+    # Given a VM that has a device of the node assigned to it, and a VM that is no role of the cluster; When task
+    # 11.1 reads the cluster; Then line D-5 is MISSING and names each with its reason, and the step ends there; So
     # that no VM is stopped, or left behind, by a pause; As measured by the line and the calls.
-    It 'S-DRN-3: a VM that is tied to its node, and a VM that is no role of the cluster, stop the entry' {
+    It 'S-DRN-3: a VM that is tied to its node, and a VM that is no role of the cluster, stop the step' {
         $global:HVDrain.Vms[0].Ties = @('a device of the node is assigned to it')
         $global:HVDrain.Vms[1].Clustered = $false
         $run = Invoke-DrnRun
@@ -109,7 +109,7 @@ Describe 'Entry 24: one node of the old cluster is paused with drain, and resume
     }
 
     # Given a cluster with a node that is paused by somebody, a volume that is not healthy while a job runs, and no
-    # witness; When step 24.1 reads it; Then lines D-1, D-2 and D-3 are MISSING, each with what was found; So that a
+    # witness; When task 11.1 reads it; Then lines D-1, D-2 and D-3 are MISSING, each with what was found; So that a
     # node is paused only in a cluster that is whole and that holds without it; As measured by the lines.
     It 'S-DRN-4: a node that is not up, storage that is not at rest and a missing witness are each MISSING' {
         $global:HVDrain.Nodes['RUN-N2'].State = 'Paused'
@@ -129,7 +129,7 @@ Describe 'Entry 24: one node of the old cluster is paused with drain, and resume
         (Get-DrnText) | Should -Match 'FAIL D-3 MISSING: RUN-N2 is left alone, and the cluster has no witness that is online\. Give the cluster a witness first'
     }
 
-    # Given a node that cannot be read; When step 24.1 runs; Then the lines that need it are NOT CHECKED with the
+    # Given a node that cannot be read; When task 11.1 runs; Then the lines that need it are NOT CHECKED with the
     # reason, the row reads GAPS, and the record and the pause are left out; So that a drain is never started on a
     # guess; As measured by the rows and the calls.
     It 'S-DRN-5: a node that cannot be read is NOT CHECKED: the row reads GAPS, and the pause is left out' {
@@ -140,14 +140,14 @@ Describe 'Entry 24: one node of the old cluster is paused with drain, and resume
         (Get-DrnText) | Should -Match 'WARN D-4 NOT CHECKED: the memory of RUN-N2 could not be read\. Read it again: a drain is not started on a guess\.'
         $run.Rows[1].Result | Should -Be 'SKIP'
         $run.Rows[2].Result | Should -Be 'SKIP'
-        $run.Rows[2].Detail | Should -Be 'step 24.1 did not read everything as it must be (D-4 NOT CHECKED): a drain is not started on a guess'
-        $run.Rows[3].Detail | Should -Be 'RUN-N1 was not paused in this run: step 24.3 pauses it first'
+        $run.Rows[2].Detail | Should -Be 'task 11.1 did not read everything as it must be (D-4 NOT CHECKED): a drain is not started on a guess'
+        $run.Rows[3].Detail | Should -Be 'RUN-N1 was not paused in this run: task 11.3 pauses it first'
         @($global:HVDrain.Calls).Count | Should -Be 0
         ($global:HVConsole -join "`n") | Should -Match '(?m)^Node RUN-N2\s+up; not read: Access is denied\.\s*$'
     }
 
     # Given a healthy cluster; When the question of the pause is answered with another word than the name of the
-    # node; Then nothing is paused and the entry ends there, with the record written and no change made; So that a
+    # node; Then nothing is paused and the step ends there, with the record written and no change made; So that a
     # node is paused only by the person who names it; As measured by the row and the calls.
     It 'S-DRN-6: the pause needs the name of the node: any other word pauses nothing' {
         $run = Invoke-DrnRun -Answers @('2', '1', 'yes')
@@ -157,12 +157,12 @@ Describe 'Entry 24: one node of the old cluster is paused with drain, and resume
         "$((Get-DrnRecord).pausedAt)" | Should -BeNullOrEmpty
     }
 
-    # Given a pause that the cluster does not end as it must, because one VM does not move; When step 24.3 runs;
+    # Given a pause that the cluster does not end as it must, because one VM does not move; When task 11.3 runs;
     # Then it fails and says what the node still owns, and the record says that the node is paused; and when the
-    # entry is chosen again and "resume" is chosen, the node is resumed after its name was typed, what moved comes
+    # step is chosen again and "resume" is chosen, the node is resumed after its name was typed, what moved comes
     # home, and the record says when; So that a pause that went wrong has a sure way back; As measured by the rows,
     # the calls, the record and the world.
-    It 'S-DRN-7: a pause that fails halfway leaves a record, and the entry resumes the node when it is chosen again' {
+    It 'S-DRN-7: a pause that fails halfway leaves a record, and the step resumes the node when it is chosen again' {
         $global:HVDrain.Stuck = @('vm-a')
         $global:HVDrain.PauseFails = 'The drain could not move every role.'
         $run = Invoke-DrnRun
@@ -175,7 +175,7 @@ Describe 'Entry 24: one node of the old cluster is paused with drain, and resume
         $global:HVLines.Clear()
         $again = Invoke-DrnRun -Answers @('2', '2', 'RUN-N1')
         @($again.Rows | ForEach-Object { $_.Result }) | Should -Be @('OK', 'SKIP', 'SKIP', 'SKIP', 'SKIP', 'OK')
-        $again.Rows[0].Detail | Should -Match '\ARUN-N1 is paused by this wizard since \S+: step 24\.6 resumes it\z'
+        $again.Rows[0].Detail | Should -Match '\ARUN-N1 is paused by this wizard since \S+: task 11\.6 resumes it\z'
         $again.Rows[1].Detail | Should -Match '\ARUN-N1 is paused already, by this wizard \(the record of \S+\)\z'
         $again.Rows[5].Detail | Should -Be 'RUN-N1 is up and owns 3 role(s); the storage is healthy and at rest'
         @($global:HVDrain.Calls) | Should -Be @('pause RUN-N1 on RUN-N2', 'resume RUN-N1 on RUN-N2')
@@ -185,7 +185,7 @@ Describe 'Entry 24: one node of the old cluster is paused with drain, and resume
         ($global:HVConsole -join "`n") | Should -Match $said
     }
 
-    # Given a node that this wizard paused and took out of the VM placement; When the entry is chosen again and the
+    # Given a node that this wizard paused and took out of the VM placement; When the step is chosen again and the
     # node is resumed while the storage still catches up at the end of the wait; Then the node is resumed, it is put
     # into the VM placement again, the jobs are shown while they run, and the row reads GAPS and says that no other
     # node is paused until the storage is done; So that the way back restores what the way in changed, and says
@@ -207,7 +207,7 @@ Describe 'Entry 24: one node of the old cluster is paused with drain, and resume
         @($global:HVLines | Where-Object { $_ -eq $back }).Count | Should -Be 1
     }
 
-    # Given a node that this wizard paused; When the entry is chosen again and the node is left paused; Then nothing
+    # Given a node that this wizard paused; When the step is chosen again and the node is left paused; Then nothing
     # is paused or resumed, the VMs of the record are read where they run, and the way back is left out with the
     # reason; So that looking at a paused node changes nothing; As measured by the rows and the calls.
     It 'S-DRN-9: a paused node that is left paused is only read: its VMs are verified, and nothing is changed' {
@@ -223,10 +223,10 @@ Describe 'Entry 24: one node of the old cluster is paused with drain, and resume
     }
 
     # Given a cluster that has no VM placement of Azure Local, and a VM that the drain left without a heartbeat;
-    # When entry 24 runs; Then the step of the VM placement is left out with the reason, and the verification reads
+    # When step 11 runs; Then the task of the VM placement is left out with the reason, and the verification reads
     # GAPS and names the VM; So that a cluster of another kind is paused the same way, and a VM that does not
     # answer is seen; As measured by the rows.
-    It 'S-DRN-10: a cluster without a VM placement leaves that step out; a VM without a heartbeat makes the verification read GAPS' {
+    It 'S-DRN-10: a cluster without a VM placement leaves that task out; a VM without a heartbeat makes the verification read GAPS' {
         $global:HVDrain.Placement = @{ Known = $false; Nodes = @() }
         $global:HVDrain.Vms[1].Heartbeat = 'NoContact'
         $run = Invoke-DrnRun -Answers @('2', '1', 'RUN-N1')
@@ -239,10 +239,10 @@ Describe 'Entry 24: one node of the old cluster is paused with drain, and resume
     }
 
     # Given a record of a node that is down now, because its server serves the new cluster; and a session that
-    # cannot ask; When entry 24 is chosen; Then the first fails and says that nothing is paused or resumed there,
-    # and the second leaves the step out; So that the entry never tries to bring back a server that is gone; As
+    # cannot ask; When step 11 is chosen; Then the first fails and says that nothing is paused or resumed there,
+    # and the second leaves the task out; So that the step never tries to bring back a server that is gone; As
     # measured by the rows.
-    It 'S-DRN-11: a node of the record that is down is neither paused nor resumed; without a person the entry is left out' {
+    It 'S-DRN-11: a node of the record that is down is neither paused nor resumed; without a person the step is left out' {
         $null = Invoke-DrnRun
         $global:HVDrain.Nodes['RUN-N1'].State = 'Down'
         $gone = Invoke-DrnRun -Answers @('2')
@@ -273,8 +273,8 @@ Describe 'Entry 24: one node of the old cluster is paused with drain, and resume
         (Read-ChapterTwoDrainRecord -Cluster 'azl-old').Node | Should -Be 'OLD-N1'
     }
 
-    # Given a file of the records that cannot be read as what this wizard wrote; When entry 24 runs for a healthy
-    # cluster; Then the record step fails and says that the file is not written over, the file is as it was, and
+    # Given a file of the records that cannot be read as what this wizard wrote; When step 11 runs for a healthy
+    # cluster; Then the record task fails and says that the file is not written over, the file is as it was, and
     # nothing is paused; So that a record of another cluster that may be in it is never lost; As measured by the
     # row, the file and the calls.
     It 'S-DRN-13: a file of the records that cannot be read is never written over, and then nothing is paused' {

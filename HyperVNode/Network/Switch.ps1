@@ -1,4 +1,4 @@
-# Step 1.6: making the virtual switch (a team of two ports), and its undo. The VLAN move is in
+# Task 1.6: making the virtual switch (a team of two ports), and its undo. The VLAN move is in
 # SwitchVlan; what proves the host's network afterwards is in SwitchNetwork.
 
 # The network card that Windows shows for a host card on the switch: found by the device id of the
@@ -79,7 +79,7 @@ function Wait-LateSwitch {
     return $false
 }
 
-# The undo of a switch step that did not end well, on every way out of it: an error, or the
+# The undo of a switch task that did not end well, on every way out of it: an error, or the
 # operator's Ctrl+C. After Ctrl+C nothing can be said by an error any more, so what is undone is
 # printed here: one line before the undo (a second Ctrl+C would cut it short), one line after it.
 # A stop while the switch was being made waits for a switch that Hyper-V finishes late, and says
@@ -91,11 +91,11 @@ function Undo-NodeSwitchRun {
     $advice = " If a switch named '$($Cfg.SwitchName)' still appears later (Get-VMSwitch), remove it from the iDRAC console: " +
         "Remove-VMSwitch -Name '$($Cfg.SwitchName)' -Force."
     if ($stopped) {
-        Write-Line 'WARN' 'The switch step was stopped: it is undone now. Wait for the next line (up to a minute); do not press Ctrl+C again.'
+        Write-Line 'WARN' 'The switch task was stopped: it is undone now. Wait for the next line (up to a minute); do not press Ctrl+C again.'
         if (-not $Run.Made -and -not (Wait-LateSwitch -Cfg $Cfg)) { $late = $advice }
     }
     $Run.Undo = Undo-NodeSwitch -Cfg $Cfg -Rows $Facts.Rows -Saved $Facts.Saved
-    if ($stopped) { Write-Line 'WARN' "The switch step was stopped before the host's network was proven. $($Run.Undo)$late" }
+    if ($stopped) { Write-Line 'WARN' "The switch task was stopped before the host's network was proven. $($Run.Undo)$late" }
 }
 
 # What New-NodeSwitch reads before it changes anything: the marked ports in the order the switch
@@ -126,15 +126,15 @@ function Get-SwitchTrunkHint {
     param([object[]]$Rows)
     $hint = ''
     $vl = @($Rows | ForEach-Object { [int]$_.Vlan } | Where-Object { $_ -gt 0 } | Sort-Object -Unique)
-    if ($vl.Count -gt 0) { $hint = " Check that the physical switch ports carry VLAN $($vl -join ' and ') tagged (trunk), then choose phase 1 again." }
+    if ($vl.Count -gt 0) { $hint = " Check that the physical switch ports carry VLAN $($vl -join ' and ') tagged (trunk), then choose step 1 again." }
     return $hint
 }
 
 # Makes the switch. The host gets a card on it only when the chosen ports carry its address; then
 # its VLAN moves to that card, and the host's address and gateway must come back within 120 s,
-# through each port of a team. When any of that fails, also the making itself, or when the step is
+# through each port of a team. When any of that fails, also the making itself, or when the task is
 # stopped with Ctrl+C on the way, the switch is taken away again and the VLAN and the address are
-# put back: the undo is in the finally block, which also runs when the step is stopped.
+# put back: the undo is in the finally block, which also runs when the task is stopped.
 # Returns the notes for the operator (an empty list when there is none).
 function New-NodeSwitch {
     param($Cfg, [object[]]$Plan)

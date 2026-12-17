@@ -1,5 +1,5 @@
-# Entry 26 of chapter 2, steps 26.3 and 26.4 for real: Microsoft's checker for the hardware, and the way to Azure,
-# the firewall test (S-FW-1 to S-FW-8). Both read the server that step 26.1 named, through a remote session, and
+# Step 13 of chapter 2, tasks 13.3 and 13.4 for real: Microsoft's checker for the hardware, and the way to Azure,
+# the firewall test (S-FW-1 to S-FW-8). Both read the server that task 13.1 named, through a remote session, and
 # change nothing. The stand-in: Helpers/Extra.Server.ps1 for the servers, and the list below for what each server
 # reaches. No test reaches a real server or a real network. Fictional names only. ASCII only.
 
@@ -45,8 +45,8 @@ BeforeAll {
         Mock Get-ChapterTwoProxyState { $global:HVNet.Proxy }
     }
     function script:Invoke-FwRun {
-        param([string[]]$Answers = @('1', 'OLD-N1'), [string[]]$Ids = @('26.1', '26.4'))
-        return (Invoke-HVEntryRun -Key 26 -Ids $Ids -Answers $Answers)
+        param([string[]]$Answers = @('1', 'OLD-N1'), [string[]]$Ids = @('13.1', '13.4'))
+        return (Invoke-HVEntryRun -Key 13 -Ids $Ids -Answers $Answers)
     }
     function script:Get-FwText { return (($global:HVLines -join ' ') -replace '\s+', ' ') }
 }
@@ -55,7 +55,7 @@ AfterAll {
     Restore-HVEnvironment
 }
 
-Describe 'Entry 26, steps 26.3 and 26.4: the hardware checker and the firewall test of a server that becomes a node' {
+Describe 'Step 13, tasks 13.3 and 13.4: the hardware checker and the firewall test of a server that becomes a node' {
     BeforeEach {
         Reset-HV
         Install-HVMocks
@@ -68,7 +68,7 @@ Describe 'Entry 26, steps 26.3 and 26.4: the hardware checker and the firewall t
     }
 
     # Given a server from which every address of the two official lists answers, the Arc names resolve to public
-    # addresses, the time source answers and no proxy is set; When step 26.4 runs; Then every line reads OK, the lists
+    # addresses, the time source answers and no proxy is set; When task 13.4 runs; Then every line reads OK, the lists
     # are named with their dates, the rows with a star are counted and said, and nothing is asked or changed; So that
     # an open way to Azure is known before the install; As measured by the lines, the row and the questions.
     It 'S-FW-1: with every address reached, public Arc names, a time source and no proxy, all lines read OK; the lists are named with their dates' {
@@ -91,9 +91,9 @@ Describe 'Entry 26, steps 26.3 and 26.4: the hardware checker and the firewall t
         @($global:HVLines | Where-Object { $_.Length -gt 100 }).Count | Should -Be 0
     }
 
-    # Given the firewall closes some addresses of a list, and Microsoft's checker reports a critical finding; When step
-    # 26.4 runs; Then each line reads MISSING, names the addresses with their port and why, the row reads GAPS and the
-    # entry goes on; So that a closed port is found in minutes, not in the middle of the deployment; As measured by
+    # Given the firewall closes some addresses of a list, and Microsoft's checker reports a critical finding; When task
+    # 13.4 runs; Then each line reads MISSING, names the addresses with their port and why, the row reads GAPS and the
+    # step goes on; So that a closed port is found in minutes, not in the middle of the deployment; As measured by
     # the lines and the row.
     It 'S-FW-2: an address that does not answer, or a critical finding of the checker, is MISSING with the address named; the row reads GAPS' {
         Set-HVPlanFile -Servers 1
@@ -116,7 +116,7 @@ Describe 'Entry 26, steps 26.3 and 26.4: the hardware checker and the firewall t
     }
 
     # Given a name of Azure Arc that resolves to a private address or not at all, a time source that does not answer,
-    # or a proxy of a kind that Azure Local does not take; When step 26.4 runs; Then each line reads MISSING with what
+    # or a proxy of a kind that Azure Local does not take; When task 13.4 runs; Then each line reads MISSING with what
     # sets it right; So that what Microsoft's page rules out is found before the registration; As measured by the lines.
     It 'S-FW-3: a private or missing Arc name, a silent time source, a proxy chosen by a script or named .local is MISSING' {
         Set-HVPlanFile -Servers 1
@@ -155,7 +155,7 @@ Describe 'Entry 26, steps 26.3 and 26.4: the hardware checker and the firewall t
         (Get-FwText) | Should -Match 'FAIL W-6 MISSING: the proxy http://proxy\.corp\.example:8080 is set with a sign-in in its setting\. Azure Local takes'
     }
 
-    # Given a server that goes out through a plain proxy; When step 26.4 runs; Then the two lists are not tried on a
+    # Given a server that goes out through a plain proxy; When task 13.4 runs; Then the two lists are not tried on a
     # direct way: their lines read NOT CHECKED and point to Microsoft's checker, which goes through the proxy; the
     # proxy line is OK and says what must hold; So that a way that is closed by design is not reported as a closed
     # firewall; As measured by the lines and the attempts that were not made.
@@ -189,8 +189,8 @@ Describe 'Entry 26, steps 26.3 and 26.4: the hardware checker and the firewall t
         (Get-FwText) | Should -Match "WARN W-1 NOT CHECKED: the proxy setting socks=s\.corp\.example:1080 names no proxy that Microsoft's checker can be given"
     }
 
-    # Given a cluster that starts with two servers; When step 26.4 runs for the first before the second is known; Then
-    # the line of the other servers reads NOT CHECKED and says to choose the entry for that server; and When both
+    # Given a cluster that starts with two servers; When task 13.4 runs for the first before the second is known; Then
+    # the line of the other servers reads NOT CHECKED and says to choose the step for that server; and When both
     # names are known; Then the ports between them are tried, and a closed one is MISSING; So that the servers of one
     # cluster reach each other before the install; As measured by the lines.
     It 'S-FW-5: the ports to the other server of the start are tried once its name is known; before that the line is NOT CHECKED' {
@@ -199,7 +199,7 @@ Describe 'Entry 26, steps 26.3 and 26.4: the hardware checker and the firewall t
         [System.IO.File]::WriteAllText($path, ([System.IO.File]::ReadAllText($path) -replace '"serversAtStart":\s*1', '"serversAtStart": 2'))
         $first = Invoke-FwRun -Answers @('1', 'OLD-N1')
         $first.Rows[1].Detail | Should -Be '6 of 7 lines are OK; NOT CHECKED: W-7'
-        (Get-FwText) | Should -Match 'WARN W-7 NOT CHECKED: the name of today of another server of the start is not known yet\. Choose this entry'
+        (Get-FwText) | Should -Match 'WARN W-7 NOT CHECKED: the name of today of another server of the start is not known yet\. Choose this step'
         $global:HVLines.Clear()
         $second = Invoke-FwRun -Answers @('2', 'OLD-N2')
         $second.Rows[1].Detail | Should -Be '7 of 7 lines are OK'
@@ -210,8 +210,8 @@ Describe 'Entry 26, steps 26.3 and 26.4: the hardware checker and the firewall t
         (Get-FwText) | Should -Match 'FAIL W-7 MISSING: from OLD-N2 no answer on OLD-N1:445\. Open these ports between the servers\.'
     }
 
-    # Given Microsoft's checker is not on this server, or fails to run, or a read on the server fails; When step 26.4
-    # runs; Then that line reads NOT CHECKED with the reason, the other lines are read, and the entry goes on; So that
+    # Given Microsoft's checker is not on this server, or fails to run, or a read on the server fails; When task 13.4
+    # runs; Then that line reads NOT CHECKED with the reason, the other lines are read, and the step goes on; So that
     # a test that did not run is never taken for an open way; As measured by the lines.
     It 'S-FW-6: a checker that is not there or does not run, or a read that fails, is NOT CHECKED with the reason, never OK' {
         Set-HVPlanFile -Servers 1
@@ -225,10 +225,10 @@ Describe 'Entry 26, steps 26.3 and 26.4: the hardware checker and the firewall t
         Mock Get-Command { $null } -ParameterFilter { "$Name" -like 'Invoke-AzStackHci*Validation' }
         $global:HVLines.Clear()
         $null = Invoke-FwRun -Answers @('')
-        (Get-FwText) | Should -Match "WARN W-1 NOT CHECKED: Microsoft's checker is not on this server\. Step 20\.1 installs it\."
+        (Get-FwText) | Should -Match "WARN W-1 NOT CHECKED: Microsoft's checker is not on this server\. Task 7\.1 installs it\."
     }
 
-    # Given Microsoft's hardware checker passes with a warning, or reports a critical finding; When step 26.3 runs;
+    # Given Microsoft's hardware checker passes with a warning, or reports a critical finding; When task 13.3 runs;
     # Then a warning is shown and counted and the line is OK, a critical finding makes the line MISSING and the row
     # GAPS; and the servers of the start whose names are known are judged together; So that Azure's own verdict on
     # the hardware is known hours earlier; As measured by the line, the row and which servers the checker was given.
@@ -240,18 +240,18 @@ Describe 'Entry 26, steps 26.3 and 26.4: the hardware checker and the firewall t
         $global:HVNet.Checker[2].Severity = 'WARNING'
         $global:HVNet.Checker[2].Name = 'AzStackHci_Hardware_PhysicalDisk-InstanceCountByGroup'
         $global:HVNet.Checker[2].AdditionalData = @([pscustomobject]@{ Detail = 'three against four disks of one model' })
-        $one = Invoke-FwRun -Answers @('1', 'OLD-N1') -Ids '26.1', '26.3'
+        $one = Invoke-FwRun -Answers @('1', 'OLD-N1') -Ids '13.1', '13.3'
         $one.Rows[1].Result | Should -Be 'OK'
         (Get-FwText) | Should -Match "OK M-1 Microsoft's checker over OLD-N1: 3 checks, 2 passed, 0 critical, 1 warning\(s\)\."
         $alone = 'INFO OLD-N1 is judged alone: the name of today of another server of the start is not known yet.'
         @($global:HVLines | Where-Object { $_ -eq $alone }).Count | Should -Be 1
         $said = 'WARN PhysicalDisk-InstanceCountByGroup (warning, OLD-N1): three against four disks of one model'
         @($global:HVLines | Where-Object { $_ -eq $said }).Count | Should -Be 1
-        $null = Invoke-FwRun -Answers @('2', 'OLD-N2') -Ids '26.1', '26.3'
+        $null = Invoke-FwRun -Answers @('2', 'OLD-N2') -Ids '13.1', '13.3'
         @($global:HVNet.Asked)[-1] | Should -Be 'checker hardware OLD-N2+OLD-N1'
         $global:HVNet.Checker[2].Severity = 'CRITICAL'
         $global:HVLines.Clear()
-        $bad = Invoke-FwRun -Answers @('2', '') -Ids '26.1', '26.3'
+        $bad = Invoke-FwRun -Answers @('2', '') -Ids '13.1', '13.3'
         $bad.Rows[1].Result | Should -Be 'GAPS'
         (Get-FwText) | Should -Match 'FAIL M-1 MISSING: .* 1 critical, 0 warning\(s\); critical: PhysicalDisk-InstanceCountByGroup\. Set right what'
     }

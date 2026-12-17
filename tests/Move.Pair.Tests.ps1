@@ -1,6 +1,6 @@
-# Phase 5 between two editions of Windows (S-COPYLINK-1 to S-COPYLINK-4): this server runs Windows Server, every node runs Azure Local, and
-# the constrained delegation of phase 2 is not there in either direction. VMs then move by copy, with the rights of the signed-in
-# account on each side, so phase 5 needs no domain administrator. The edition is told by its number (OperatingSystemSKU 406 is Azure
+# Step 5 between two editions of Windows (S-COPYLINK-1 to S-COPYLINK-4): this server runs Windows Server, every node runs Azure Local, and
+# the constrained delegation of step 2 is not there in either direction. VMs then move by copy, with the rights of the signed-in
+# account on each side, so step 5 needs no domain administrator. The edition is told by its number (OperatingSystemSKU 406 is Azure
 # Local), never by its name. One case per scenario, named after its id: Given is the set-up, When the action, Then and As measured by the
 # assertions. Fictional names only. ASCII only.
 
@@ -11,10 +11,10 @@ BeforeAll {
     # What Compare-VM -DestinationHost throws without the delegation: a sign-in error, not 0x80070032.
     $script:SignIn = 'The credentials supplied to the package were not recognized (0x8009030D).'
     $script:LinkLine = '^INFO This server and the cluster run two editions of Windows \(Windows Server and Azure Local\): VMs move between ' +
-        'them by copy, with the rights of your own account on each side\. Phase 2 is not needed for that\.$'
+        'them by copy, with the rights of your own account on each side\. Step 2 is not needed for that\.$'
     $script:CopyLine = '^INFO This server and the cluster run two editions of Windows \(Windows Server and Azure Local\), and Windows does ' +
         'not move a VM directly between them\. VMs are moved by copy here: shut down, copied, registered with the same identity\.$'
-    $script:Missing = 'constrained delegation from this host to {0} is missing (phase 2)*'
+    $script:Missing = 'constrained delegation from this host to {0} is missing (step 2)*'
     # The pair: no delegation in either direction, this server Windows Server (79), every node Azure Local (406).
     function script:Set-Pair {
         param([switch]$SameEdition)
@@ -53,8 +53,8 @@ BeforeAll {
 }
 AfterAll { $global:HVPairPlans = $null; $global:HVPairRealPlan = $null; Restore-HVEnvironment }
 
-Describe 'Phase 5 between Windows Server and Azure Local without the delegation' {
-    It 'S-COPYLINK-1: every node is usable, also one with live migration off and CredSSP; one INFO line says phase 2 is not needed' {
+Describe 'Step 5 between Windows Server and Azure Local without the delegation' {
+    It 'S-COPYLINK-1: every node is usable, also one with live migration off and CredSSP; one INFO line says step 2 is not needed' {
         Initialize-HVP5
         Set-Pair
         $node = $global:HVWorld.Nodes['azl-n2.corp.example']
@@ -67,9 +67,9 @@ Describe 'Phase 5 between Windows Server and Azure Local without the delegation'
         Clear-HVRun
         Invoke-HVP5 -Answers @('4') | Should -Be 2
         (Get-HVLineMatch $script:LinkLine).Count | Should -Be 1
-        (Get-HVLineMatch 'is missing \(phase 2\)').Count | Should -Be 0
+        (Get-HVLineMatch 'is missing \(step 2\)').Count | Should -Be 0
         (Get-HVLineMatch 'signs in to live migration').Count | Should -Be 0
-        (Get-HVLineMatch '^INFO \S+ is not used by phase 5').Count | Should -Be 0
+        (Get-HVLineMatch '^INFO \S+ is not used by step 5').Count | Should -Be 0
         (Get-HVLineMatch '^FAIL ').Count | Should -Be 0
     }
 

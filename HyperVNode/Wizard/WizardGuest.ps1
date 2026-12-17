@@ -26,7 +26,7 @@ function Request-WizardAddress {
     return 0
 }
 
-# The questions of step 1.9. Returns 0, 1 or 2 like Invoke-Wizard.
+# The questions of task 1.9. Returns 0, 1 or 2 like Invoke-Wizard.
 function Request-WizardGuest {
     param($Cfg)
     if ("$($Cfg.GuestOS)" -ne 'Windows') { return 0 }

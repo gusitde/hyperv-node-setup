@@ -1,12 +1,12 @@
-# Step 22.1 for real: what is known already. It reads what the new cluster keeps, so that it is not typed: from this
+# Task 9.1 for real: what is known already. It reads what the new cluster keeps, so that it is not typed: from this
 # server the domain, the gateway and the size of its network, its DNS servers and its time zone; from the parameters
-# file where the cluster lives in Azure and the place of its unit (step 20.2), and the answers of an earlier run of
-# this entry. They become the proposals of the questions of step 22.2. It changes nothing and asks nothing. A value
+# file where the cluster lives in Azure and the place of its unit (task 7.2), and the answers of an earlier run of
+# this step. They become the proposals of the questions of task 9.2. It changes nothing and asks nothing. A value
 # that is not there, or that cannot be read, is said: its question then has no proposal. In this version nothing is
 # read from the old cluster.
 
-# The step, from its texts in the data file.
-function New-ChapterTwoRealStep22x1 {
+# The task, from its texts in the data file.
+function New-ChapterTwoRealStep9x1 {
     param($Data)
     $step = @{ Id = "$($Data.Id)"; Name = "$($Data.Name)"; Marks = @($Data.Marks); What = @($Data.What); Why = @($Data.Why)
         Command = "$($Data.Command)"; Data = @{ Reads = "$($Data.Reads)"; Known = $null; Counts = @(0, 0, 0) }; Again = $true }
@@ -46,7 +46,7 @@ function Get-ChapterTwoKnown {
     return $known
 }
 
-# What is known, as the rows that the step shows: the value, and where it was read.
+# What is known, as the rows that the task shows: the value, and where it was read.
 function Get-KnownRows {
     param($Known, $File)
     $rows = @()
@@ -59,13 +59,13 @@ function Get-KnownRows {
     }
     if ($Known.TimeZone) { $rows += [pscustomobject]@{ Known = 'Time zone'; Value = "$($Known.TimeZone)"; From = $here } }
     if (-not "$($File.azure.subscriptionName)") { return $rows }
-    $rows += [pscustomobject]@{ Known = 'Subscription'; Value = "$($File.azure.subscriptionName)"; From = 'step 20.2' }
-    $rows += [pscustomobject]@{ Known = 'Resource group and region'; Value = "$($File.azure.resourceGroup), $($File.azure.regionText)"; From = 'step 20.2' }
-    $rows += [pscustomobject]@{ Known = 'The unit will be made in'; Value = "$($File.directory.unitPlace)"; From = 'step 20.2' }
+    $rows += [pscustomobject]@{ Known = 'Subscription'; Value = "$($File.azure.subscriptionName)"; From = 'task 7.2' }
+    $rows += [pscustomobject]@{ Known = 'Resource group and region'; Value = "$($File.azure.resourceGroup), $($File.azure.regionText)"; From = 'task 7.2' }
+    $rows += [pscustomobject]@{ Known = 'The unit will be made in'; Value = "$($File.directory.unitPlace)"; From = 'task 7.2' }
     return $rows
 }
 
-# The work of the step: the reads, the list of what is known, and what the questions will have no proposal for.
+# The work of the task: the reads, the list of what is known, and what the questions will have no proposal for.
 function Invoke-KnownStep {
     param($Ctx, $Step)
     $known = Get-ChapterTwoKnown
@@ -79,20 +79,20 @@ function Invoke-KnownStep {
     $Step.Data.Counts = @($here, ($rows.Count - $here), $earlier)
     if ($state.State -in 'broken', 'other') {
         $why = "$($state.State): $($state.Why)"
-        Write-Line 'WARN' "The parameters file $(Get-ChapterTwoParametersPath) cannot be taken ($why): step 22.2 does not write over it."
+        Write-Line 'WARN' "The parameters file $(Get-ChapterTwoParametersPath) cannot be taken ($why): task 9.2 does not write over it."
     }
-    $left = "An earlier run of this entry left $earlier answers in the parameters file: step 22.2 shows each in [ ]."
+    $left = "An earlier run of this step left $earlier answers in the parameters file: task 9.2 shows each in [ ]."
     if ($earlier -gt 0) { Write-Line 'INFO' $left }
     foreach ($name in @($known.None)) { Write-Line 'INFO' "Not there: $name. Its question has no proposal." }
     foreach ($name in @($known.Unread)) { Write-Line 'WARN' "Not read: $name. Its question has no proposal." }
 }
 
-# Reads the step back: how much is known, in one line (the list above holds the values). A read that failed makes
-# the row GAPS, never OK: the questions of step 22.2 are asked all the same, without that proposal.
+# Reads the task back: how much is known, in one line (the list above holds the values). A read that failed makes
+# the row GAPS, never OK: the questions of task 9.2 are asked all the same, without that proposal.
 function Test-KnownStep {
     param($Step)
     $n = @($Step.Data.Counts)
-    $good = "known: $($n[0]) value(s) of this server, $($n[1]) of step 20.2, $($n[2]) of an earlier run of this entry"
+    $good = "known: $($n[0]) value(s) of this server, $($n[1]) of task 7.2, $($n[2]) of an earlier run of this step"
     $failed = @($Step.Data.Known.Unread).Count
     if ($failed -gt 0) { $good += "; $failed read(s) failed" }
     return (New-StepCheck -Ok $true -Good $good -Gaps:($failed -gt 0))

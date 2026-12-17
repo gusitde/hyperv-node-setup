@@ -1,12 +1,12 @@
-# Step 26.4 for real: the way to Azure. It is the firewall test of the server that step 26.1 named, run on that
+# Task 13.4 for real: the way to Azure. It is the firewall test of the server that task 13.1 named, run on that
 # server through the remote session, before anything is installed: Microsoft's own checker, every address of the two
 # official lists on its port, the names of Azure Arc, the time source, the proxy, and the ports to the other
 # servers of the start. It changes nothing and asks nothing: it only tries to connect. A line that is not OK does
-# not stop the entry: the row of this step then reads GAPS. This version tests the direct way and the way through a
+# not stop the step: the row of this task then reads GAPS. This version tests the direct way and the way through a
 # plain proxy; a deployment through an Arc gateway needs fewer addresses, and is not told apart here.
 
-# The step, from its texts in the data file.
-function New-ChapterTwoRealStep26x4 {
+# The task, from its texts in the data file.
+function New-ChapterTwoRealStep13x4 {
     param($Data)
     $step = @{ Id = "$($Data.Id)"; Name = "$($Data.Name)"; Marks = @($Data.Marks); What = @($Data.What); Why = @($Data.Why)
         Command = "$($Data.Command)"; Data = @{ Reads = "$($Data.Reads)"; Lines = @() }; Again = $true }
@@ -16,7 +16,7 @@ function New-ChapterTwoRealStep26x4 {
     return (New-FlowStep @step)
 }
 
-# The names of today of the other servers that start the cluster with this one, as far as entry 26 knows them.
+# The names of today of the other servers that start the cluster with this one, as far as step 13 knows them.
 # $Known: how many of them are known; a cluster that starts with one server has no other.
 function Get-FirewallOthers {
     param($File, [int]$Index)
@@ -26,7 +26,7 @@ function Get-FirewallOthers {
     return @{ Wanted = ($start - 1); Names = $names }
 }
 
-# Every line of the step for one server. The proxy is read first: with a proxy the lists are not tried directly.
+# Every line of the task for one server. The proxy is read first: with a proxy the lists are not tried directly.
 function Get-FirewallLines {
     param($File, $Server)
     $name = "$($Server.Name)"
@@ -43,7 +43,7 @@ function Get-FirewallLines {
     if ($others.Wanted -gt 0) { Get-FirewallNodesLine -Server $name -Others @($others.Names) }
 }
 
-# The work of the step: the lines, shown, with the lists and their dates named first.
+# The work of the task: the lines, shown, with the lists and their dates named first.
 function Invoke-FirewallStep {
     param($Ctx, $Step)
     $lists = Get-ChapterTwoEndpoints
@@ -56,7 +56,7 @@ function Invoke-FirewallStep {
     Write-Line 'INFO' 'TCP 30301 between the nodes is not tried: nothing listens there before the install.'
 }
 
-# Reads the step back: every line is OK, or the step has gaps and says which lines.
+# Reads the task back: every line is OK, or the task has gaps and says which lines.
 function Test-FirewallStep {
     param($Step)
     $lines = @($Step.Data.Lines)

@@ -1,4 +1,4 @@
-# Phase 5, the names, ids and paths that come from outside (Move/Names.ps1) beyond Move.Names.Tests.ps1: the edges of each rule (the
+# Step 5, the names, ids and paths that come from outside (Move/Names.ps1) beyond Move.Names.Tests.ps1: the edges of each rule (the
 # lengths, the first and the last character, the device names with and without an extension), a path from the record under a root,
 # and what the folder name of a VM is when its name is hostile. ASCII only: a special character is built from its number.
 

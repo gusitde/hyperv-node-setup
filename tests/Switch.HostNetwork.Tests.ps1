@@ -1,4 +1,4 @@
-# Step 1.6: the host's own network after the switch is made: its address on the card of the switch (and written
+# Task 1.6: the host's own network after the switch is made: its address on the card of the switch (and written
 # there by the wizard when Windows did not move it), the card found again after Add-VMNetworkAdapter, and the wait.
 
 BeforeAll { . (Join-Path $PSScriptRoot 'Helpers/Load.ps1') }
@@ -14,7 +14,7 @@ Describe 'Switch: the host address on its card (Restore-HostCardAddress)' {
         $global:HVWorld.MoveIp = $true
     }
 
-    It 'Windows did not move the address: the saved settings are written to the card, the step is OK with a note' {
+    It 'Windows did not move the address: the saved settings are written to the card, the task is OK with a note' {
         Invoke-HVSwitchPhase | Should -Be 0
         Should -Invoke New-NetIPAddress -Times 1 -Exactly -ParameterFilter { $IPAddress -eq '10.10.50.5' -and $InterfaceIndex -eq 99 }
         Should -Invoke New-NetRoute -Times 1 -Exactly -ParameterFilter { $NextHop -eq '10.10.50.1' -and $InterfaceIndex -eq 99 }
@@ -43,10 +43,10 @@ Describe 'Switch: the host address on its card (Restore-HostCardAddress)' {
         Get-HVCallCount 'Start-Sleep:5' | Should -Be 0
         Get-HVCallCount 'New-NetIPAddress' | Should -Be 0
     }
-    It 'Windows did not move it and the write fails too: the step fails, the switch is removed, the port has its address again' {
+    It 'Windows did not move it and the write fails too: the task fails, the switch is removed, the port has its address again' {
         $global:HVWorld.NewIpFails = 6
         Invoke-HVSwitchPhase | Should -Be 3
-        (Get-HVLineMatch '^FAIL Step 1\.6 Switch failed: the host.s network did not come back through the switch').Count | Should -Be 1
+        (Get-HVLineMatch '^FAIL Task 1\.6 Switch failed: the host.s network did not come back through the switch').Count | Should -Be 1
         Get-HVCallCount 'Start-Sleep:5' | Should -Be 34 -Because '4 waiting for Windows, 6 for the write, 24 for the network'
         Should -Invoke Remove-VMSwitch -Times 1 -Exactly -ParameterFilter { $Name -eq 'ExtSwitch' }
         Should -Invoke New-NetIPAddress -ParameterFilter { $IPAddress -eq '10.10.50.5' -and $InterfaceIndex -eq 5 }
@@ -127,7 +127,7 @@ Describe 'Switch: the second host card of a team with two addresses is found by 
         Invoke-HVSwitchPhase (Get-HVTeamExtra) | Should -Be 0
         Should -Invoke New-NetIPAddress -Times 1 -Exactly -ParameterFilter { $IPAddress -eq '192.168.1.10' -and $InterfaceIndex -ge 60 }
     }
-    It 'the card is not found at all: the step fails with the sentence about the host card, the switch is removed (exit 3)' {
+    It 'the card is not found at all: the task fails with the sentence about the host card, the switch is removed (exit 3)' {
         $global:HVWorld.NoExtraCard = $true
         Invoke-HVSwitchPhase (Get-HVTeamExtra) | Should -Be 3
         (Get-HVLineMatch "the host card 'vEthernet \(Port2\)' for the address of Port2 did not appear").Count | Should -Be 1

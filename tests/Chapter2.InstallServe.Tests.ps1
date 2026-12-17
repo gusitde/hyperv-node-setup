@@ -1,4 +1,4 @@
-# Entry 27 of chapter 2: the server that hands the install image to an iDRAC, run for real on this computer alone
+# Step 14 of chapter 2: the server that hands the install image to an iDRAC, run for real on this computer alone
 # (S-INS-12). The two pieces of C# of the install are compiled, and the server answers requests on the loopback
 # address: a whole file, a part of it, a wrong path, an address that is not allowed, a file that is not there, and
 # the sign of life. No other computer is reached and no firewall rule is made. ASCII only.
@@ -34,7 +34,7 @@ BeforeAll {
 }
 AfterAll { Restore-HVEnvironment }
 
-Describe 'Entry 27: the server for the install image, for real on the loopback address' {
+Describe 'Step 14: the server for the install image, for real on the loopback address' {
     BeforeEach {
         Reset-HV
         Install-HVMocks

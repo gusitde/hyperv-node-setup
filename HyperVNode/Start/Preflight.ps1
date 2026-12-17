@@ -31,7 +31,7 @@ function Get-LocalClusterState {
     return $out
 }
 
-# Says so and returns $true when this server is, or may be, a node of a failover cluster: phase 1
+# Says so and returns $true when this server is, or may be, a node of a failover cluster: step 1
 # and "Prepare the test VM for a move" do not run on it (they change the server; the entries that
 # only read are not stopped). The wizard never changes a cluster node, so in doubt it does nothing.
 function Test-ThisIsClusterNode {
@@ -114,7 +114,7 @@ function Get-Preflight {
     }
     elseif ("$($os.BuildNumber)" -match '\A\d+\z' -and [int]$os.BuildNumber -lt 20348) {
         Write-Line 'WARN' ("This Windows Server (build $($os.BuildNumber)) is older than Windows Server 2022. The wizard is made for " +
-            '2022 and 2025, not for an older one: read every step with care.')
+            '2022 and 2025, not for an older one: read every task with care.')
     }
     if ($cs.PartOfDomain) { Write-Line 'OK' "Member of the domain $($cs.Domain)" }
     else { Write-Line 'WARN' 'Not in a domain. Kerberos live migration needs both hosts in Active Directory: join the domain before the move.' }

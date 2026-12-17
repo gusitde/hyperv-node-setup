@@ -1,4 +1,4 @@
-# The rights on objects of Active Directory that entry 21 reads and gives. A right is one entry of the access list
+# The rights on objects of Active Directory that step 8 reads and gives. A right is one entry of the access list
 # of one object: this account may do this, on this object. Reads and the one change go through the directory's own
 # interface, and the change says in so many words that the entry holds for this object only. No command-line tool is
 # used for it: dsacls hands a right down to the objects below unless it is told otherwise.

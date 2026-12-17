@@ -1,4 +1,4 @@
-# Entry I of the first page (HyperVNode/Start/Import.ps1): what the folder of an earlier install of the wizard saved is brought into
+# Helper I of the first page (HyperVNode/Start/Import.ps1): what the folder of an earlier install of the wizard saved is brought into
 # this folder. The scenarios S-IMPORT-1 to S-IMPORT-8, one case each, named after its id. Given is the set-up, When the action, Then
 # and As measured by the assertions. The two folders are real folders in the temp folder. Fictional names only. ASCII only.
 
@@ -24,7 +24,7 @@ AfterAll {
     Restore-HVEnvironment
 }
 
-Describe 'The first page: entry I, the import of what an earlier install saved' {
+Describe 'The first page: helper I, the import of what an earlier install saved' {
     BeforeEach {
         Reset-HV
         Install-HVMocks

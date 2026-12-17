@@ -22,7 +22,7 @@ function Get-TimeStamp {
     return (Get-Date).ToString($Format, [System.Globalization.CultureInfo]::InvariantCulture)
 }
 
-# The size of a disk or a volume in the lists of phase 1, from bytes, the way the makers of disks
+# The size of a disk or a volume in the lists of step 1, from bytes, the way the makers of disks
 # count (1 TB = 10^12 bytes): a "7 TB" disk reads 7.00 TB here.
 function Format-Size {
     param([double]$Bytes)

@@ -1,9 +1,9 @@
-# The Windows events of a node, for support: read once, after a step that failed on that node (the
-# node of the step: Ctx.Node of phase 5), and only over a way that is already open: the node answered
+# The Windows events of a node, for support: read once, after a task that failed on that node (the
+# node of the task: Ctx.Node of step 5), and only over a way that is already open: the node answered
 # over WinRM in this run, with the account of the run (Add-DetailOpenWay, called where such an answer
 # comes in). No new sign-in and no question. The read runs as a job on the node (Invoke-Command
 # -AsJob) and may take at most EventNodeSeconds; it takes the Critical, Error and Warning events of the
-# logs of the run (EventLogs, EventLogsSkip, EventMaxPerRead) since the step began. What it brings is
+# logs of the run (EventLogs, EventLogsSkip, EventMaxPerRead) since the task began. What it brings is
 # written as EVENT lines with the name of the node; what it could not read is said in one FACT line.
 
 # Notes that a node answered over WinRM in this run, with the account of the run. Returns at once
@@ -64,14 +64,14 @@ function Read-DetailNodeJob {
     return $out
 }
 
-# After a step that failed on a node: the events of the node since the step began, as EVENT lines with
+# After a task that failed on a node: the events of the node since the task began, as EVENT lines with
 # its name, and one FACT line: what each log came to, or why the node was not read.
 function Write-DetailNodeEvents {
     param($Node)
     $name = "$($Node.Name)"
     $fqdn = "$($Node.Fqdn)"
     if (-not $name) { $name = $fqdn }
-    $head = "the events of $name since the step began"
+    $head = "the events of $name since the task began"
     if (-not (Test-DetailOpenWay -Fqdn $fqdn)) { Write-DetailLog -Kind 'FACT' -Text "${head}: not read: no way to $name is open here"; return }
     $since = $script:DetailLog.StepUtc
     if ($null -eq $since) { $since = [DateTime]::UtcNow.AddSeconds(-$script:DetailLog.Watch.Elapsed.TotalSeconds) }

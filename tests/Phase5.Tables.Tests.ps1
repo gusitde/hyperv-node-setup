@@ -1,5 +1,5 @@
-# Phase 5: the end table of a flow (every marked VM: result, time, where it is now) and the exit code of the flow over its VMs, for both
-# flows. The rule of the design: 3 when a step failed for any VM; else 1 when a VM was not moved because something stopped it, or is left
+# Step 5: the end table of a flow (every marked VM: result, time, where it is now) and the exit code of the flow over its VMs, for both
+# flows. The rule of the design: 3 when a task failed for any VM; else 1 when a VM was not moved because something stopped it, or is left
 # on a node without the cluster's care; else 2 when the operator said no to a VM; else 0. The list ends at a VM that failed or is left
 # without the cluster's care; a plain no and a blocker do not end it. Every test says which changing commands ran and where the VMs are.
 
@@ -60,7 +60,7 @@ Describe 'the end table of flow O' {
         Assert-HVOutWhere @{ 'APP-NEW01' = $script:N1; 'APP-OFF01' = 'host' }
         @(Get-HVOutEntries -Name 'APP-OFF01').Count | Should -Be 0
     }
-    It 'exit 3 when a step failed: the row says at which step, and the VMs after it are not started' {
+    It 'exit 3 when a task failed: the row says at which task, and the VMs after it are not started' {
         $global:HVWorld.MoveFails = @{ 'APP-NEW01' = 'refused' }
         $code = Invoke-HVOutRun -Keys @('1', '2', '3', 'Enter') -Answers @('1', '1', 'y', 'y', 'y')
         $code | Should -Be 3

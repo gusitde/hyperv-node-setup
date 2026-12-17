@@ -1,7 +1,7 @@
-# The steps of phase 5 that put a VM under the cluster's care: T.3 (the test VM, for a moment), O.3
+# The tasks of step 5 that put a VM under the cluster's care: T.3 (the test VM, for a moment), O.3
 # (a VM that arrived on the cluster) and R.1 (a VM whose role was removed and that did not move, or
 # that arrived without it). The role gets its old name where the record holds one; the rest of what
-# the role carried is not set again, and the step says so.
+# the role carried is not set again, and the task says so.
 
 # The role a VM had on the cluster before, from the record: for O.3 the entry of its way here, for
 # R.1 the entry that is finished. $null when the record holds none (and for T.3).
@@ -19,7 +19,7 @@ function Get-MoveListKey {
 }
 
 # What the wizard does not set again when a role is made anew, in one line: each fact of the old role
-# ($Old, as the record holds it) that the new role, read back after the step ($New, Get-ClusterVMGroup),
+# ($Old, as the record holds it) that the new role, read back after the task ($New, Get-ClusterVMGroup),
 # does not carry over. No value of Windows is assumed: the new role says what it has. '' when it has them all.
 function Get-MoveNotSetLine {
     param($Old, $New)
@@ -38,8 +38,8 @@ function Get-MoveNotSetLine {
     return "The wizard does not set again: $($items -join ', '). The cluster's administrator sets them in Failover Cluster Manager."
 }
 
-# Step R.1 when it comes up: the VM by its id on exactly one usable node (Ctx.Node, Ctx.Vm), without a
-# cluster role. Returns '' or the reason to leave the step out (also while this server makes no
+# Task R.1 when it comes up: the VM by its id on exactly one usable node (Ctx.Node, Ctx.Vm), without a
+# cluster role. Returns '' or the reason to leave the task out (also while this server makes no
 # cluster role: Get-MoveCareGapText); throws when the role cannot be read.
 function Find-MoveFinishVM {
     param($Ctx)
@@ -69,7 +69,7 @@ function Get-MoveCareGapText {
         "Add-ClusterVirtualMachineRole -VMId $(Get-MoveQuoted $Id)")
 }
 
-# Why step O.3 is left out: the move did not happen, or this server makes no cluster role
+# Why task O.3 is left out: the move did not happen, or this server makes no cluster role
 # (Get-MoveCareGapText; Ctx.CareGap notes it: such an entry is closed, so that the next start does not
 # make the role from here either).
 function Get-MoveCareOnOut {
@@ -80,17 +80,17 @@ function Get-MoveCareOnOut {
     return $gap
 }
 
-# The texts of step T.3.
+# The texts of task T.3.
 function Set-MoveCareOnTestText {
     param($Ctx, $Step)
-    $Step.What = @("puts the test VM under the care of the cluster $($Ctx.Run.Cluster) for a moment: the cluster makes a role for it. Step T.5 " +
+    $Step.What = @("puts the test VM under the care of the cluster $($Ctx.Run.Cluster) for a moment: the cluster makes a role for it. Task T.5 " +
         'takes the role away again.')
     $Step.Why = @(("a VM of the cluster must leave the cluster's care before it can move here, and it must keep running while it does. This tries " +
         'exactly that on the test VM, before a VM that matters is touched. It also shows that this server can give a VM its role back.'))
     $Step.Ask = "Put $($Ctx.Name) under the cluster's care for this test?"
 }
 
-# The texts and the command of step T.3, O.3 or R.1.
+# The texts and the command of task T.3, O.3 or R.1.
 function Set-MoveCareOnText {
     param($Ctx, $Step)
     $old = Get-MoveOldRole -Ctx $Ctx -Id $Step.Id
@@ -111,15 +111,15 @@ function Set-MoveCareOnText {
     }
     $Step.What = @("puts $($Ctx.Name) under the care of the cluster $cluster again: the cluster makes a role for it$named.")
     if ($old) {
-        $Step.What += ('After the step, the wizard names each fact of the old role that the new role does not carry over (priority, preferred ' +
+        $Step.What += ('After the task, the wizard names each fact of the old role that the new role does not carry over (priority, preferred ' +
             'owners, anti-affinity classes, failover threshold and period, failback).')
     }
     if ($Ctx.Way -eq 'to this server') { $Step.Why = @("its move did not happen, and $stops") }
     $Step.Ask = "Put $($Ctx.Name) back under the cluster's care?"
 }
 
-# When step T.3, O.3 or R.1 comes up: whether it can run, the node now, the state of the VM right
-# before it, and its texts. O.3 never halts the steps after it: the verify still reads the move.
+# When task T.3, O.3 or R.1 comes up: whether it can run, the node now, the state of the VM right
+# before it, and its texts. O.3 never halts the tasks after it: the verify still reads the move.
 function Initialize-MoveCareOn {
     param($Ctx, $Step)
     $why = ''
@@ -137,7 +137,7 @@ function Initialize-MoveCareOn {
     return ''
 }
 
-# Step T.3, O.3 or R.1: the cluster makes a role for the VM (named as before where the record holds
+# Task T.3, O.3 or R.1: the cluster makes a role for the VM (named as before where the record holds
 # a name). T.3 then reads the role and the VM once and notes a failure of the cluster's care on the
 # trip; an error is thrown again after that note.
 function Invoke-MoveCareOn {
@@ -179,7 +179,7 @@ function Write-MoveCareNotes {
     }
 }
 
-# The check of step T.3, O.3 or R.1 when the VM is not on its node any more: where it is now, read by
+# The check of task T.3, O.3 or R.1 when the VM is not on its node any more: where it is now, read by
 # its id on this server and on the usable nodes, and the state of its role.
 function Get-MoveCareOnGone {
     param($Ctx, $Group)
@@ -190,8 +190,8 @@ function Get-MoveCareOnGone {
     return $said
 }
 
-# Reads step T.3, O.3 or R.1 back: a cluster role for the id is there, and the VM is still on its
-# node (else the check says plainly where it is now); when the VM ran right before the step (the
+# Reads task T.3, O.3 or R.1 back: a cluster role for the id is there, and the VM is still on its
+# node (else the check says plainly where it is now); when the VM ran right before the task (the
 # test VM always), the role is Online and the VM Running.
 function Test-MoveCareOn {
     param($Ctx, [string]$Id)

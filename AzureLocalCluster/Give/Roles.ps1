@@ -1,12 +1,12 @@
-# Step 21.5 for real: rights in Azure. It gives the account in Azure of the person who does the work the roles of a
+# Task 8.5 for real: rights in Azure. It gives the account in Azure of the person who does the work the roles of a
 # deployment that it does not hold yet, on the resource group of the new cluster, and nothing else. The roles are read
-# first, as step 20.4 reads them; the ones to give are listed in the head of the step, with what each lets the account
+# first, as task 7.4 reads them; the ones to give are listed in the head of the task, with what each lets the account
 # do. The sign-in name of the account is typed to do it. Each role is noted in the record at once when it is given.
 # Then all the roles are read back: the giving is validated by a read, never taken on trust.
 
-# The step, from its texts in the data file. Its question, its word and its command are set when it is prepared: they
+# The task, from its texts in the data file. Its question, its word and its command are set when it is prepared: they
 # name the real account and the real roles, not the examples of the data file.
-function New-ChapterTwoRealStep21x5 {
+function New-ChapterTwoRealStep8x5 {
     param($Data)
     $step = @{ Id = "$($Data.Id)"; Name = "$($Data.Name)"; Marks = @($Data.Marks); What = @($Data.What); Why = @($Data.Why); Risk = @($Data.Risk)
         Changes = 'azure'; Ask = 'Give the account the roles that it does not hold?'
@@ -27,7 +27,7 @@ function Get-GiveRolesMissing {
     return @($lines | Where-Object { $_.Result -eq 'MISSING' } | ForEach-Object { "$($_.Requirement)" })
 }
 
-# The roles to give, for the head of the step: one line each, with what it lets the account do.
+# The roles to give, for the head of the task: one line each, with what it lets the account do.
 function Get-GiveRolesList {
     param([string[]]$Missing, [string]$Group)
     $lines = @("To give now, on the resource group $Group, and nowhere else:")
@@ -35,18 +35,18 @@ function Get-GiveRolesList {
     return $lines
 }
 
-# Why the step is left out this time, or '': it gives with the sign-in and the accounts of step 21.1 of this run, on a
+# Why the task is left out this time, or '': it gives with the sign-in and the accounts of task 8.1 of this run, on a
 # resource group that is there. Throws when the group could not be read: that says nothing about the group.
 function Get-GiveRolesLeftOut {
     param($Ctx)
-    if (-not $Ctx.Give) { return 'step 21.1 did not run this time: it signs in to Azure and reads the two accounts' }
+    if (-not $Ctx.Give) { return 'task 8.1 did not run this time: it signs in to Azure and reads the two accounts' }
     $group = Get-SubscriptionLineGroup -Azure $Ctx.Give.Azure
     if ("$($group.Line.Result)" -eq 'NOT CHECKED') { throw "the resource group could not be read ($($group.Line.Found))" }
-    if (-not $group.There) { return "the resource group $($Ctx.Give.Azure.resourceGroup) is not there: step 21.4 makes it" }
+    if (-not $group.There) { return "the resource group $($Ctx.Give.Azure.resourceGroup) is not there: task 8.4 makes it" }
     return ''
 }
 
-# Prepares the step from what the account holds now, before its head is shown. With nothing to give the step changes
+# Prepares the task from what the account holds now, before its head is shown. With nothing to give the task changes
 # nothing and asks nothing. Returns why it is left out, or ''.
 function Set-GiveRolesPlan {
     param($Ctx, $Step)
@@ -92,7 +92,7 @@ function Add-GiveRole {
     return $true
 }
 
-# The work of the step. The roles are read once more right before the giving, so that a second try gives only what is
+# The work of the task. The roles are read once more right before the giving, so that a second try gives only what is
 # still missing: a role that is there is never given twice, and never more is given than the question named.
 function Invoke-GiveRolesStep {
     param($Ctx, $Step)
@@ -104,7 +104,7 @@ function Invoke-GiveRolesStep {
     }
 }
 
-# Reads the step back: every role of the list reads as held. Azure can need a moment until a new role shows in its
+# Reads the task back: every role of the list reads as held. Azure can need a moment until a new role shows in its
 # answer: the read is made again, up to four times. The lines are shown: they are the validation.
 function Test-GiveRolesStep {
     param($Ctx, $Step)

@@ -1,4 +1,4 @@
-# Phase 5, twins: a TWIN (one VM found on two servers) after the flow of a VM
+# Step 5, twins: a TWIN (one VM found on two servers) after the flow of a VM
 # is always a failure of that VM's row and ends the list, whether or not this run changed anything for it. A VM that was only stopped
 # at its check and is found nowhere, or cannot be asked about, keeps its kind. Fictional names only.
 # ASCII only.

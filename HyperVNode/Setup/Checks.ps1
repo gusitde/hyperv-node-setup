@@ -1,5 +1,5 @@
-# Phase 1, the checks: after a step the server is read again, and the result must be there.
-# Each returns @{ Ok; Text } (New-StepCheck); a check that is not Ok fails its step.
+# Step 1, the checks: after a task the server is read again, and the result must be there.
+# Each returns @{ Ok; Text } (New-StepCheck); a check that is not Ok fails its task.
 
 function Test-SetupPorts {
     param($State)
@@ -22,7 +22,7 @@ function Test-SetupFirewall {
     return (New-StepCheck -Ok ($left.Count -eq 0) -Good $good -Bad "not there or off: $($left -join ', ')")
 }
 
-# Reads step 1.4 back. A role that runs is a result only when the commands of Hyper-V load in this PowerShell window
+# Reads task 1.4 back. A role that runs is a result only when the commands of Hyper-V load in this PowerShell window
 # (the module is imported and Get-VMHost is found: Prereq/Show.ps1); when they do not, the result says what is needed.
 function Test-SetupRole {
     $role = Get-HyperVRoleState
@@ -31,7 +31,7 @@ function Test-SetupRole {
     $bad = "the state of the Hyper-V role is $role"
     if ($role -notin @('Running', 'NoModule')) { return (New-StepCheck -Ok $false -Good $good -Bad $bad) }
     $load = Test-PrereqLoads -Module 'Hyper-V' -Probe 'Get-VMHost'
-    if (-not $load.Ok) { $bad = "$($load.Why), then choose phase 1 again" }
+    if (-not $load.Ok) { $bad = "$($load.Why), then choose step 1 again" }
     return (New-StepCheck -Ok ($role -eq 'Running' -and $load.Ok) -Good $good -Bad $bad)
 }
 
@@ -73,8 +73,8 @@ function Test-SetupVM {
     return (New-StepCheck -Ok $ok -Good "$($cfg.VMName) is there: $facts" -Bad "$($cfg.VMName) is there, but not as planned: $facts")
 }
 
-# Step 1.10 reads the readiness list. A FAIL in it does not fail the step: right after the setup the
-# ISO is still in the VM, and the cluster is linked in phase 2.
+# Task 1.10 reads the readiness list. A FAIL in it does not fail the task: right after the setup the
+# ISO is still in the VM, and the cluster is linked in step 2.
 function Test-SetupReady {
     param($State)
     $rows = @($State.Ready)

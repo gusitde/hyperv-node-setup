@@ -1,19 +1,19 @@
-# Phase 2 and a node that could not be asked (it does not answer on TCP 5985, the cluster shows it as Down, access is refused, the
+# Step 2 and a node that could not be asked (it does not answer on TCP 5985, the cluster shows it as Down, access is refused, the
 # question fails, its answer names nothing, its account has no full name, no session with Kerberos can be made to it, the cluster
 # shows it as Down and it answers that it has no failover cluster): nothing is written FOR that node. The other accounts are
-# written and read back, the node's step is shown and not asked, the proof and the last line name the node, and the phase ends with
+# written and read back, the node's task is shown and not asked, the proof and the last line name the node, and the step ends with
 # exit code 1. No call of Add-DirectoryDelegation for it, no record entry, no line of a commands file. Until: until when nothing is
-# written for it (the dry run); Again: what to do before phase 2 is chosen again (its step and the last line). ASCII only.
+# written for it (the dry run); Again: what to do before step 2 is chosen again (its task and the last line). ASCII only.
 
 BeforeDiscovery {
-    $wait = @{ Until = 'it answers'; Again = 'choose phase 2 again when it answers' }
+    $wait = @{ Until = 'it answers'; Again = 'choose step 2 again when it answers' }
     $checks = 'check that azl-n2.corp.example resolves to AZL-N2 itself, that the clocks of this host and AZL-N2 agree, and that no ' +
-        'account other than AZL-N2 holds the name HTTP/azl-n2.corp.example (setspn -Q HTTP/azl-n2.corp.example); then choose phase 2 again'
+        'account other than AZL-N2 holds the name HTTP/azl-n2.corp.example (setspn -Q HTTP/azl-n2.corp.example); then choose step 2 again'
     $kerberos = 'it could not be asked with Kerberos, and the wizard asks no other way: WinRM cannot process the request. ' +
         'The following error with errorcode 0x80090322 occurred while using Kerberos authentication: An unknown security error occurred.'
     $notUp = @{ Kind = 'DownNo'; Why = 'the cluster shows it as Down, and it answers that it has no failover cluster'
         Until = 'the cluster shows it as Up and it confirms'
-        Again = 'wait until the cluster shows AZL-N2 as Up, or no longer lists it; then choose phase 2 again' }
+        Again = 'wait until the cluster shows AZL-N2 as Up, or no longer lists it; then choose step 2 again' }
     $unasked = @(
         (@{ Kind = 'Port'; Why = 'it does not answer on Windows Remote Management (TCP 5985)' } + $wait)
         (@{ Kind = 'Down'; Why = 'it does not answer on Windows Remote Management (TCP 5985)' } + $wait)
@@ -29,7 +29,7 @@ BeforeDiscovery {
 BeforeAll { . (Join-Path $PSScriptRoot 'Helpers/Load.ps1') }
 AfterAll { Restore-HVEnvironment }
 
-Describe 'Phase 2: one node could not be asked, the others are written' {
+Describe 'Step 2: one node could not be asked, the others are written' {
     BeforeEach {
         Reset-HV
         Install-HVMocks
@@ -44,7 +44,7 @@ Describe 'Phase 2: one node could not be asked, the others are written' {
         @($global:HVAdCalls) | Should -Be @('HV-NODE-01 +8 flag=True', 'AZL-N1 +4 flag=True', 'AZL-N3 +4 flag=True')
         $want = @(Get-MoveSpns -Short 'AZL-N1' -Fqdn 'azl-n1.corp.example') + @(Get-MoveSpns -Short 'AZL-N3' -Fqdn 'azl-n3.corp.example')
         @($global:HVWorld.AD['HV-NODE-01'].Targets) | Should -Be $want
-        Get-HVCallCount 'Read-Answer' | Should -Be 5 -Because 'the go question, 2.3, 2.4a, 2.4c and 2.5: the step of the node is not asked'
+        Get-HVCallCount 'Read-Answer' | Should -Be 5 -Because 'the go question, 2.3, 2.4a, 2.4c and 2.5: the task of the node is not asked'
         Get-HVCallCount 'Invoke-TicketPurge' | Should -Be 1
     }
     It '<Kind>: no call of Add-DirectoryDelegation for the node, no name of it anywhere, no record entry, no commands file' -ForEach $unasked {
@@ -75,22 +75,22 @@ Describe 'Phase 2: one node could not be asked, the others are written' {
         (Get-HVLineMatch '^TODO 2\.4b').Count | Should -Be 0
         (Get-HVLineMatch '^OK 2\.3 and 2\.4 Accounts').Count | Should -Be 0
     }
-    It '<Kind>: the step of the node is shown with the reason, not asked, and it is SKIP in the results table' -ForEach $unasked {
+    It '<Kind>: the task of the node is shown with the reason, not asked, and it is SKIP in the results table' -ForEach $unasked {
         Set-HVNodeUnasked -W $global:HVWorld -Node 'AZL-N2' -Kind $Kind
         Invoke-HVLinkRun | Should -Be 1
-        (Get-HVConsoleMatch '^  STEP 4/7  2\.4b  Account AZL-N2$').Count | Should -Be 1 -Because 'the head carries no mark of a change'
+        (Get-HVConsoleMatch '^  TASK 4/7  2\.4b  Account AZL-N2$').Count | Should -Be 1 -Because 'the head carries no mark of a change'
         (Get-HVConsoleMatch '^      What: nothing in this run: AZL-N2 could not be asked whether it is a node of AZL-OLD$').Count | Should -Be 1
         @($global:HVConsole | Where-Object { $_ -ceq "            ($Why)." }).Count | Should -Be 1
         (Get-HVConsoleMatch '^      Why:  the cluster says which computers are its nodes\. Each of them must say so itself before the wizard writes').Count |
             Should -Be 1
         $info = "INFO 2.4b Account AZL-N2: not done, AZL-N2 could not be asked whether it is a node of AZL-OLD ($Why); " +
-            "$Again. Nothing was changed by this step."
+            "$Again. Nothing was changed by this task."
         @($global:HVLines | Where-Object { $_ -ceq $info }).Count | Should -Be 1
         (Get-HVConsoleMatch 'Make this change on AZL-N2 in Active Directory\?').Count | Should -Be 0
         (Get-HVConsoleMatch '^  2\.4b +Account AZL-N2 +SKIP ').Count | Should -Be 1
         (Get-HVConsoleMatch '^  2\.(3|4a|4c|5|6) +.* OK ').Count | Should -Be 5
     }
-    It '<Kind>: the proof counts the nodes that are linked and names the one left out, and the last line says to choose phase 2 again' -ForEach $unasked {
+    It '<Kind>: the proof counts the nodes that are linked and names the one left out, and the last line says to choose step 2 again' -ForEach $unasked {
         Set-HVNodeUnasked -W $global:HVWorld -Node 'AZL-N2' -Kind $Kind
         Invoke-HVLinkRun | Should -Be 1
         (Get-HVConsoleMatch '(?m)^HV-NODE-01 +8 of 12 name\(s\) +yes\s*$').Count | Should -Be 1
@@ -98,15 +98,15 @@ Describe 'Phase 2: one node could not be asked, the others are written' {
         $proof = 'OK checked: constrained delegation is set both ways for 2 of 3 node(s); left out: AZL-N2 ' +
             '(a node that could not be asked gets nothing written)'
         @($global:HVLines | Where-Object { $_ -ceq $proof }).Count | Should -Be 1
-        $last = 'WARN Phase 2 is not complete for AZL-N2: a node that could not be asked whether it belongs to AZL-OLD gets nothing written. ' +
+        $last = 'WARN Step 2 is not complete for AZL-N2: a node that could not be asked whether it belongs to AZL-OLD gets nothing written. ' +
             "$($Again.Substring(0, 1).ToUpperInvariant())$($Again.Substring(1))."
         $global:HVLines[-1] | Should -BeExactly $last
-        (Get-HVLineMatch '^OK Phase 2 is complete').Count | Should -Be 0
+        (Get-HVLineMatch '^OK Step 2 is complete').Count | Should -Be 0
         (Get-HVLineMatch 'some accounts are still to change').Count | Should -Be 0
     }
 }
 
-Describe 'Phase 2: what the lists say about a node that could not be asked' {
+Describe 'Step 2: what the lists say about a node that could not be asked' {
     BeforeEach {
         Reset-HV
         Install-HVMocks
@@ -128,12 +128,12 @@ Describe 'Phase 2: what the lists say about a node that could not be asked' {
         $read = '^WARN 2\.2 Nodes: AZL-N2 could not be read \(it does not answer on Windows Remote Management \(TCP 5985\)\): ' +
             'its live-migration settings are not checked$'
         (Get-HVLineMatch $read).Count | Should -Be 1
-        $node = '^FAIL Node AZL-N2: constrained delegation from this host to AZL-N2 is missing \(phase 2\); constrained delegation from AZL-N2 ' +
-            'to this host is missing \(phase 2\); its settings could not be read \(it does not answer on Windows Remote Management \(TCP 5985\)\)$'
+        $node = '^FAIL Node AZL-N2: constrained delegation from this host to AZL-N2 is missing \(step 2\); constrained delegation from AZL-N2 ' +
+            'to this host is missing \(step 2\); its settings could not be read \(it does not answer on Windows Remote Management \(TCP 5985\)\)$'
         (Get-HVLineMatch $node).Count | Should -Be 1
         (Get-HVConsoleMatch 'AZL-N2 +Up +open +open +not read +to set +to set').Count | Should -Be 1 -Because 'the CLUSTER table keeps its row'
     }
-    It 'the words of the step of this host name only the nodes that are written' {
+    It 'the words of the task of this host name only the nodes that are written' {
         Set-HVNodeUnasked -W $global:HVWorld -Node 'AZL-N2' -Kind 'Refused'
         Invoke-HVLinkRun | Should -Be 1
         (Get-HVConsoleMatch '^      What: adds 8 name\(s\) to the list "may delegate to" of the computer account HV-NODE-01:$').Count | Should -Be 1
@@ -142,7 +142,7 @@ Describe 'Phase 2: what the lists say about a node that could not be asked' {
         (Get-HVConsoleMatch '^              cifs: AZL-N1, azl-n1\.corp\.example, AZL-N3, azl-n3\.corp\.example$').Count | Should -Be 1
         @($global:HVConsole | Where-Object { $_ -match '^ {12,}' -and $_ -match '(?i)azl-n2\.corp\.example' }).Count | Should -Be 0
     }
-    It 'a no at another account step and a node left out: both are said, each with its own line' {
+    It 'a no at another account task and a node left out: both are said, each with its own line' {
         Set-HVNodeUnasked -W $global:HVWorld -Node 'AZL-N2' -Kind 'Port'
         Set-HVDefaultAnswer ''
         Set-HVAnswers @('y', 'y', 'n', 'y', 'y')
@@ -151,8 +151,8 @@ Describe 'Phase 2: what the lists say about a node that could not be asked' {
         $proof = 'OK checked: the link is NOT complete yet: still to change: AZL-N1; left out: AZL-N2 ' +
             '(a node that could not be asked gets nothing written)'
         @($global:HVLines | Where-Object { $_ -ceq $proof }).Count | Should -Be 1
-        (Get-HVLineMatch '^WARN Phase 2 is not complete: some accounts are still to change\. Choose phase 2 again when you are ready\.$').Count | Should -Be 1
-        (Get-HVLineMatch '^WARN Phase 2 is not complete for AZL-N2: ').Count | Should -Be 1
+        (Get-HVLineMatch '^WARN Step 2 is not complete: some accounts are still to change\. Choose step 2 again when you are ready\.$').Count | Should -Be 1
+        (Get-HVLineMatch '^WARN Step 2 is not complete for AZL-N2: ').Count | Should -Be 1
         $global:HVAnswers.Count | Should -Be 0
     }
     It 'Test-LinkProof: <Label>' -ForEach @(
@@ -166,6 +166,6 @@ Describe 'Phase 2: what the lists say about a node that could not be asked' {
         $after = @{ Changes = @($Open | ForEach-Object { [pscustomobject]@{ Account = $_ } }); Nodes = $nodes }
         $check = Test-LinkProof -Ctx @{ After = $after }
         $check.Text | Should -Be $Want
-        $check.Ok | Should -BeTrue -Because 'the check of 2.6 never fails the step: the exit code 1 of the phase says it'
+        $check.Ok | Should -BeTrue -Because 'the check of 2.6 never fails the task: the exit code 1 of the step says it'
     }
 }

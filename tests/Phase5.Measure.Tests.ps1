@@ -1,4 +1,4 @@
-# Phase 5 (Move VMs), measured: the three flows end with every VM where it should be, and no command that moves a VM or changes the
+# Step 5 (Move VMs), measured: the three flows end with every VM where it should be, and no command that moves a VM or changes the
 # cluster's care runs without a yes. Each flow runs once answered yes throughout, once for each yes or no question it asks (a no at that
 # question, yes before it), and in a session that cannot ask. Counted: New-VM, Move-VM, Remove-ClusterGroup, Add-ClusterVirtualMachineRole.
 # Where each VM is, its cluster role and the proof are read from the stand-in world. The flows: T (the wizard makes the test VM
@@ -22,7 +22,7 @@ BeforeDiscovery {
     )
     $script:NoAskCases = @()
     foreach ($flow in 'T', 'I', 'O') {
-        foreach ($way in '-Phase 5', 'the phase function', 'the flow function') { $script:NoAskCases += @{ Flow = $flow; Way = $way } }
+        foreach ($way in '-Phase 5', 'the step function', 'the flow function') { $script:NoAskCases += @{ Flow = $flow; Way = $way } }
     }
 }
 
@@ -64,7 +64,7 @@ BeforeAll {
         return $asked[-1]
     }
 
-    # The commands that a yes to this question allows: one, two for the step that makes the test VM and gives it its role, or
+    # The commands that a yes to this question allows: one, two for the task that makes the test VM and gives it its role, or
     # none (the live question allows none by itself).
     function global:Get-HVMeasureCommand {
         param([string]$Question)
@@ -107,7 +107,7 @@ BeforeAll {
         return @(Get-HVProofPlaces | Where-Object { $_ -notmatch ('^' + [regex]::Escape($Vm) + '@') })
     }
 
-    # One run of the flow through the page of phase 5, with these answers to its yes or no questions.
+    # One run of the flow through the page of step 5, with these answers to its yes or no questions.
     function global:Invoke-HVMeasure {
         param([string]$Flow, [string[]]$Answers)
         $f = $global:HVMeasureFlows[$Flow]
@@ -135,14 +135,14 @@ BeforeAll {
         $stop = Test-MovePhaseGates -Run $run
         if ($null -eq $stop) { $stop = Open-MoveRecord -Run $run }
         if ($null -eq $stop) { $stop = Invoke-ClusterToolsFlow -Run $run }
-        if ($null -ne $stop) { throw "phase 5 stopped before the flow, with $stop" }
+        if ($null -ne $stop) { throw "step 5 stopped before the flow, with $stop" }
         $null = Read-MoveRunFacts -Run $run
         $null = Write-MovePhasePage -Run $run
         return (Get-HVExit (Invoke-MovePhaseFlow -Run $run -Pick @{ Flow = $Flow; Entry = $null }))
     }
 
     # One run in a session that cannot ask, with every answer of the flow queued as yes and yes for anything left. The place is taken
-    # without a question, so that the flow reaches its steps.
+    # without a question, so that the flow reaches its tasks.
     function global:Invoke-HVMeasureNoAsk {
         param([string]$Flow, [string]$Way)
         $f = $global:HVMeasureFlows[$Flow]
@@ -153,7 +153,7 @@ BeforeAll {
         Set-HVAnswers (@($f.Pick) + (@('y') * $f.Yes))
         Set-HVDefaultAnswer 'yes'
         if ($Way -eq 'the flow function') { return (Start-HVMeasureFlow -Flow $Flow) }
-        if ($Way -eq 'the phase function') { return (Get-HVExit (Invoke-PhaseMove -Cfg (New-HVP5Cfg))) }
+        if ($Way -eq 'the step function') { return (Get-HVExit (Invoke-PhaseMove -Cfg (New-HVP5Cfg))) }
         Install-HVNoRemote
         return (Get-HVExit (Invoke-HyperVNode -Bound @{ Phase = 5; ClusterName = 'AZL-OLD'; SwitchName = 'ExtSwitch' }))
     }
@@ -166,7 +166,7 @@ AfterAll {
     Restore-HVEnvironment
 }
 
-Describe 'Phase 5 measured: each flow answered yes throughout' {
+Describe 'Step 5 measured: each flow answered yes throughout' {
     It 'flow <Flow> ends with exit 0 and every VM where it should be, read from the world' -ForEach @(
         @{ Flow = 'T' }, @{ Flow = 'I' }, @{ Flow = 'O' }
     ) {
@@ -183,7 +183,7 @@ Describe 'Phase 5 measured: each flow answered yes throughout' {
     }
 }
 
-Describe 'Phase 5 measured: a no at each question' {
+Describe 'Step 5 measured: a no at each question' {
     It 'flow <Flow>, a no to "<Question>": no changing command runs without a yes' -ForEach $script:NoCases {
         Initialize-HVMeasure -Flow $Flow
         $null = Invoke-HVMeasure -Flow $Flow -Answers $Answers
@@ -195,7 +195,7 @@ Describe 'Phase 5 measured: a no at each question' {
     }
 }
 
-Describe 'Phase 5 measured: a session that cannot ask' {
+Describe 'Step 5 measured: a session that cannot ask' {
     It 'flow <Flow> started through <Way>: none of the counted commands runs and every VM stays where it was' -ForEach $script:NoAskCases {
         Initialize-HVMeasure -Flow $Flow
         $null = Invoke-HVMeasureNoAsk -Flow $Flow -Way $Way
@@ -206,7 +206,7 @@ Describe 'Phase 5 measured: a session that cannot ask' {
         if ($Way -ne 'the flow function') { return }
         (Get-HVConsoleMatch '^-- (Prove the path: a test VM from the cluster|Move VMs from) ').Count | Should -Be 1 -Because 'the flow itself was started'
         if ($Flow -eq 'T') { return }
-        $declined = "^INFO $Flow\.2 .+: not done, nobody can answer\. Nothing was changed by this step\.$"
-        (Get-HVLineMatch $declined).Count | Should -Be 1 -Because 'the VM that is off reached the step that changes, and nobody answered it'
+        $declined = "^INFO $Flow\.2 .+: not done, nobody can answer\. Nothing was changed by this task\.$"
+        (Get-HVLineMatch $declined).Count | Should -Be 1 -Because 'the VM that is off reached the task that changes, and nobody answered it'
     }
 }

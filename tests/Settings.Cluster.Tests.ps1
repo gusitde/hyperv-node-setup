@@ -1,6 +1,6 @@
 # The setting ClusterName: its row in the manifest, the cluster type (a computer name, never an address), the
-# command line and the settings file (way 2). Phase 1 does not ask it; phase 2 does (Phase2.Cluster.Tests.ps1).
-# The mode keys are Phase, CheckReady, ConfigFile, MinDiskTB and DestinationHost (no -Report or -SpeedTest). Fictional names only.
+# command line and the settings file (way 2). Step 1 does not ask it; step 2 does (Phase2.Cluster.Tests.ps1).
+# The mode keys are Step, CheckReady, ConfigFile, MinDiskTB and DestinationHost (no -Report or -SpeedTest). Fictional names only.
 
 BeforeAll { . (Join-Path $PSScriptRoot 'Helpers/Load.ps1') }
 AfterAll { Restore-HVEnvironment }
@@ -53,7 +53,7 @@ Describe 'Settings: ClusterName' {
         (Get-HVLineMatch '^FAIL The command line: ClusterName: .*not an address.* Nothing was changed\.$').Count | Should -Be 1
         @(Get-HVChangeCalls).Count | Should -Be 0
     }
-    It 'Phase and CheckReady are mode keys, off by default; Report and SpeedTest are no keys any more' {
+    It 'Step and CheckReady are mode keys, off by default; Report and SpeedTest are no keys any more' {
         $script:ModeKeys | Should -Contain 'Phase'; $script:ModeKeys | Should -Contain 'CheckReady'
         foreach ($gone in 'Report', 'SpeedTest', 'Apply', 'PrepareMove') {
             $script:ModeKeys | Should -Not -Contain $gone

@@ -1,6 +1,6 @@
-# Way 1, the cluster: phase 1 does not ask it any more (it was question 17 of the setup). Request-WizardCluster is the
-# question of phase 2: an empty answer means no link, a name must answer and name its nodes, a name that fails is asked
-# again (three tries) unless a file or the command line fixed it. The saved name and the steps of phase 2 are tested in
+# Way 1, the cluster: step 1 does not ask it any more (it was question 17 of the setup). Request-WizardCluster is the
+# question of step 2: an empty answer means no link, a name must answer and name its nodes, a name that fails is asked
+# again (three tries) unless a file or the command line fixed it. The saved name and the tasks of step 2 are tested in
 # Phase2.Cluster.Tests.ps1. Fictional names only.
 
 BeforeAll { . (Join-Path $PSScriptRoot 'Helpers/Load.ps1') }
@@ -23,7 +23,7 @@ Describe 'Wizard: the cluster question (Request-WizardCluster)' {
         Get-HVCallCount 'Find-Cluster' | Should -Be 0
         (Get-HVConsoleMatch '^  Azure Local cluster to link this host with').Count | Should -Be 1
         (Get-HVConsoleMatch '^  The name as Failover Cluster Manager shows it\.').Count | Should -Be 1
-        Test-Path -LiteralPath $script:Saved | Should -BeFalse -Because 'the question alone saves nothing; phase 2 saves a name that worked'
+        Test-Path -LiteralPath $script:Saved | Should -BeFalse -Because 'the question alone saves nothing; step 2 saves a name that worked'
     }
     It 'a name that Find-Cluster finds: the OK line names the cluster and its nodes' {
         Set-HVAnswers @('AZL-OLD')
@@ -71,7 +71,7 @@ Describe 'Wizard: the cluster question (Request-WizardCluster)' {
     }
 }
 
-Describe 'Wizard: phase 1 on a blank host ends its questions with the restart question, never the cluster' {
+Describe 'Wizard: step 1 on a blank host ends its questions with the restart question, never the cluster' {
     BeforeEach {
         Reset-HV -Kind 'blank'
         Install-HVMocks

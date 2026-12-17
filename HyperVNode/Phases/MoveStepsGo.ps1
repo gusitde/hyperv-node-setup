@@ -1,8 +1,8 @@
-# The steps of phase 5 that move a VM (I.4, O.2, T.2, T.6) and the check again before a move from
+# The tasks of step 5 that move a VM (I.4, O.2, T.2, T.6) and the check again before a move from
 # the cluster (I.3). A move onto the cluster (O.2, T.2) writes its entry FIRST, saved and read back:
 # when that fails nothing is moved. Every move is read back by where the VM is afterwards.
 
-# What a move step says of a move by copy: from where to where, what the copy means for the VM
+# What a move task says of a move by copy: from where to where, what the copy means for the VM
 # (Get-MoveCopyWords), and what becomes of each card.
 function Get-MoveCopyGoWhat {
     param($Ctx)
@@ -12,7 +12,7 @@ function Get-MoveCopyGoWhat {
     return @($first) + @(Get-MoveCopyWords -Plan $plan) + @(Get-MoveGoCardLines -Plan $plan -There "on $to")
 }
 
-# The lines of a move step for the cards: the switch each card gets at the destination, or that it
+# The lines of a move task for the cards: the switch each card gets at the destination, or that it
 # stays unconnected.
 function Get-MoveGoCardLines {
     param($Plan, [string]$There)
@@ -27,7 +27,7 @@ function Get-MoveGoCardLines {
     return $lines
 }
 
-# What a move step says (What, Why, Ask), made from the plan as the steps before left it.
+# What a move task says (What, Why, Ask), made from the plan as the tasks before left it.
 function Get-MoveGoText {
     param($Ctx, [string]$Id)
     $plan = $Ctx.Plan
@@ -42,7 +42,7 @@ function Get-MoveGoText {
         return @{ What = @($what); Why = @($why); Ask = "Move $($Ctx.Name) to $n now?" }
     }
     if ($Id -eq 'T.6') {
-        $what = "moves $($Ctx.Name) back to this server, into $($plan.Folder) (where it was before step T.2), each card back on the switch it was on."
+        $what = "moves $($Ctx.Name) back to this server, into $($plan.Folder) (where it was before task T.2), each card back on the switch it was on."
         return @{ What = @($what); Why = @('this is the way the VMs of the cluster will come.'); Ask = "Move $($Ctx.Name) back to this server now?" }
     }
     if ($Id -eq 'O.2') {
@@ -78,10 +78,10 @@ function Get-MoveLiveNow {
     return ''
 }
 
-# The plan back of the test VM (step T.6): made and checked now, with the folder and the switches the
-# trip says it had here. Hyper-V can show the VM as clustered for some seconds after step T.5 removed
+# The plan back of the test VM (task T.6): made and checked now, with the folder and the switches the
+# trip says it had here. Hyper-V can show the VM as clustered for some seconds after task T.5 removed
 # its role, so this waits first until Hyper-V on the node shows it as not clustered (at most 120
-# seconds), as step I.3 does. A reason that stops it makes the step fail: nothing is moved.
+# seconds), as task I.3 does. A reason that stops it makes the task fail: nothing is moved.
 function Read-MoveTestBack {
     param($Ctx)
     $now = $null
@@ -97,8 +97,8 @@ function Read-MoveTestBack {
     if ($why.Count -gt 0) { throw "the way back cannot be made now: $($why -join '; ')" }
 }
 
-# When a move step comes up: what stopped the move, the plan back (T.6), the node now, the VM now,
-# and the step's texts and command from the plan. A move by copy that can only turn the VM off
+# When a move task comes up: what stopped the move, the plan back (T.6), the node now, the VM now,
+# and the task's texts and command from the plan. A move by copy that can only turn the VM off
 # asks for the typed word yes.
 function Initialize-MoveGo {
     param($Ctx, $Step)
@@ -150,7 +150,7 @@ function Close-MoveGoFault {
     $null = Save-MoveRecord -Record $record
 }
 
-# Where the VM of a move step is after a check that did not pass: 'there' (at the destination of the
+# Where the VM of a move task is after a check that did not pass: 'there' (at the destination of the
 # plan, and nowhere else), 'source' (where it was before, and nowhere else), or '' (a twin, found
 # nowhere, or a computer that could not be asked). A twin is never 'there': the way back of the test
 # VM would close its trip, and the copy on the node would be forgotten.
@@ -169,7 +169,7 @@ function Get-MoveGoArrival {
 }
 
 # Writes how a move onto the cluster (O.2), the trip of the test VM (T.2) or its way back (T.6) ended,
-# once the step's check (or Close-MoveGoFault, after a move that failed) has read where the VM is:
+# once the task's check (or Close-MoveGoFault, after a move that failed) has read where the VM is:
 # 'moved' when it is at the destination, 'not moved: <what the check read, or the first line of the
 # error>' when it is still at its source. When that cannot be told, the entry of O.2
 # and T.2 stays 'moving' and the way back gets no entry: the next start looks for the VM. -NoSave
@@ -193,7 +193,7 @@ function Write-MoveGoResult {
     if (-not $NoSave) { $null = Save-MoveRecord -Record $Ctx.Run.Record }
 }
 
-# Reads step I.4, O.2, T.2 or T.6 back by where the VM is now (Test-VMMoved): Move-VM can end without
+# Reads task I.4, O.2, T.2 or T.6 back by where the VM is now (Test-VMMoved): Move-VM can end without
 # an error and not have moved. Only then is the result written (O.2, T.2, T.6). The entry of a move
 # to this server (I.4) is left as it is: Complete-MoveIn writes it once it has read where the VM is.
 function Test-MoveGoDone {
@@ -203,9 +203,9 @@ function Test-MoveGoDone {
     return $check
 }
 
-# Step I.4, O.2, T.2 or T.6: the entry FIRST (O.2, T.2), the state of the VM right before the move,
+# Task I.4, O.2, T.2 or T.6: the entry FIRST (O.2, T.2), the state of the VM right before the move,
 # then the move (Invoke-VMMove). Ctx.Moved says that the move command ended; where the VM is, and so
-# how the move ended, is read by the step's check (Test-MoveGoDone), or by Close-MoveGoFault when the
+# how the move ended, is read by the task's check (Test-MoveGoDone), or by Close-MoveGoFault when the
 # move command failed. Old disk files that a move by copy kept go into the entry (Set-MoveEntryKept).
 function Invoke-MoveGo {
     param($Ctx, [string]$Id)
@@ -228,8 +228,8 @@ function Invoke-MoveGo {
     if ($Id -in 'I.4', 'O.2') { Write-MoveCardsNow -Plan $Ctx.Plan }
 }
 
-# When step I.3 comes up: what stopped the move; it is left out for a VM that had no cluster role at
-# step I.1 (nothing was taken from it, and I.1 asked Hyper-V without a role already); its text names
+# When task I.3 comes up: what stopped the move; it is left out for a VM that had no cluster role at
+# task I.1 (nothing was taken from it, and I.1 asked Hyper-V without a role already); its text names
 # the node the check found the VM on, and its command comes from the plan. Between two editions of
 # Windows (Plan.Editions) the move by copy is checked again without asking Hyper-V (Set-MoveRecheckCopy).
 function Initialize-MoveRecheck {
@@ -245,7 +245,7 @@ function Initialize-MoveRecheck {
     return ''
 }
 
-# The words and the command of step I.3 between two editions of Windows: the VM is read again and
+# The words and the command of task I.3 between two editions of Windows: the VM is read again and
 # its move by copy is checked again by what the wizard reads itself; Hyper-V is not asked.
 function Set-MoveRecheckCopy {
     param($Ctx, $Step)
@@ -255,7 +255,7 @@ function Set-MoveRecheckCopy {
     $Step.Command = "Get-VM -Id $(Get-MoveQuoted $Ctx.Id) -ComputerName $(Get-MoveQuoted "$($Ctx.Node.Fqdn)")"
 }
 
-# Step I.3: waits until Hyper-V shows the VM as not clustered (at most 120 seconds), reads it again,
+# Task I.3: waits until Hyper-V shows the VM as not clustered (at most 120 seconds), reads it again,
 # and asks Hyper-V again. Anything Hyper-V refuses now ends the VM's flow: nothing has moved yet.
 function Invoke-MoveRecheck {
     param($Ctx)
@@ -268,7 +268,7 @@ function Invoke-MoveRecheck {
     if (@($Ctx.Plan.Refused).Count -gt 0) { throw "Hyper-V refuses the move now that the role is gone: $(@($Ctx.Plan.Refused) -join '; ')" }
 }
 
-# The check text of step I.3: no objection, and the cards that get another switch or are disconnected.
+# The check text of task I.3: no objection, and the cards that get another switch or are disconnected.
 function Get-MoveRecheckText {
     param($Ctx)
     $copy = 'Hyper-V moves no VM directly between the two servers (it is moved by copy), and nothing stops the copy now'

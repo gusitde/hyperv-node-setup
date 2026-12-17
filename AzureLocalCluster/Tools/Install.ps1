@@ -1,5 +1,5 @@
 # Installs the tools of chapter 2 that are missing on this server: PowerShell modules of Microsoft from the PowerShell
-# Gallery, and Windows features that bring commands only. It runs as the action of step 20.1, after its yes, and nowhere else.
+# Gallery, and Windows features that bring commands only. It runs as the action of task 7.1, after its yes, and nowhere else.
 
 # The NuGet provider that Install-Module needs: installed when this server has none of the needed version.
 function Install-ChapterTwoNuGet {

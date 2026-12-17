@@ -22,7 +22,7 @@ function Get-HostBuild {
 }
 
 # The VM configuration versions this server runs. With Hyper-V on this server, Hyper-V says it; before
-# phase 1 they are taken from the build of Windows. Returns @{ Versions; How }: no versions when
+# step 1 they are taken from the build of Windows. Returns @{ Versions; How }: no versions when
 # neither is known.
 function Get-HostVMVersions {
     $out = @{ Versions = @(); How = '' }
@@ -83,7 +83,7 @@ function Get-RightsVersionsDo {
     param([string]$Needed)
     return ("A version is never lowered, so these VMs cannot come to this server as it is, not even shut down. Before anything else, " +
         "put a Windows Server on this server that runs version $Needed (Get-VMHostSupportedVersion on a server lists what it runs), " +
-        'or plan to build each of these VMs anew around copies of its disks. Phases 1 to 4 would run all the same, and phase 5 would refuse these VMs.')
+        'or plan to build each of these VMs anew around copies of its disks. Steps 1 to 4 would run all the same, and step 5 would refuse these VMs.')
 }
 
 # This server runs the configuration versions of the VMs on the cluster. FAIL when a VM has a version
@@ -94,7 +94,7 @@ function Get-RightsVersionsRow {
     $there = Read-ClusterVMVersions -Link $Link
     $top = Get-HighestVersion -Versions $here.Versions
     if ($here.Versions.Count -eq 0) {
-        $do = 'Phase 1 puts Hyper-V on this server: validate again after it. Until then compare by hand: Get-VMHostSupportedVersion.'
+        $do = 'Step 1 puts Hyper-V on this server: validate again after it. Until then compare by hand: Get-VMHostSupportedVersion.'
         return (New-RightsRow -Key 'Versions' -Result 'NOT KNOWN' -Found 'the versions this server runs are not known for its Windows' -Do $do)
     }
     $bad = @($there.Versions | Where-Object { $here.Versions -notcontains $_ })

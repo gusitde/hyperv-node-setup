@@ -1,5 +1,5 @@
 # The connection to the iDRAC of a server that becomes a node. The iDRAC is the management controller of a Dell
-# server: it answers also when the server has no system, and the install of entry 27 goes through it. The parts
+# server: it answers also when the server has no system, and the install of step 14 goes through it. The parts
 # that speak to an iDRAC are the wizard's own (HyperVNode/Idrac): the certificate that is shown and asked, the
 # sign-in that is typed at the console and never saved, the key of the session that is given back at the end.
 # What differs here: the iDRAC is another server's. It is proven by the service tag that the parameters name for
@@ -69,8 +69,8 @@ function Open-ChapterTwoIdrac {
     throw "the iDRAC at $($Place.Address) is not used: $stop. Nothing was changed"
 }
 
-# Gives the key of the session back to the iDRAC: at the end of an entry, and before a step signs in again. An
-# entry without a connection does nothing here.
+# Gives the key of the session back to the iDRAC: at the end of a step, and before a task signs in again. An
+# step without a connection does nothing here.
 function Close-ChapterTwoIdrac {
     param($Ctx)
     if (-not $Ctx -or -not $Ctx.Idrac -or -not $Ctx.Idrac.Session) { return }

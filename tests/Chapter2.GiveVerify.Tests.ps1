@@ -1,5 +1,5 @@
-# Entry 21 of chapter 2, step 21.8 for real: record and verify (S-GREC-1 to S-GREC-4). The step shows the record of
-# what entry 21 made and gave, and then reads every right of the person who does the work again, in Azure and in
+# Step 8 of chapter 2, task 8.8 for real: record and verify (S-GREC-1 to S-GREC-4). The task shows the record of
+# what step 8 made and gave, and then reads every right of the person who does the work again, in Azure and in
 # Active Directory: from the systems themselves, not from the record. It changes nothing and asks nothing. The
 # stand-in: Helpers/Extra.Give.ps1. Fictional names only. ASCII only.
 
@@ -15,7 +15,7 @@ AfterAll {
     Restore-HVEnvironment
 }
 
-Describe 'Entry 21, step 21.8: the record is shown and every right is read again' {
+Describe 'Step 8, task 8.8: the record is shown and every right is read again' {
     BeforeEach {
         Reset-HV
         Install-HVMocks
@@ -27,13 +27,13 @@ Describe 'Entry 21, step 21.8: the record is shown and every right is read again
         Mock Get-ChapterTwoRunningGroups { @('S-1-5-32-544', 'S-1-5-21-1-2-3-512') }
     }
 
-    # Given steps 21.5 and 21.6 gave the roles and the right in this run; When step 21.8 runs; Then it shows the
+    # Given tasks 8.5 and 8.6 gave the roles and the right in this run; When task 8.8 runs; Then it shows the
     # record, each thing under where it holds and to whom it went, and reads all nine rights again as held; So that
     # the giving is validated from the systems themselves, and the administrator sees what can be taken back; As
-    # measured by the lines of the record, the nine lines, the row, and no change by this step.
-    It 'S-GREC-1: after the giving, the record is shown and all nine rights read as held; the step changes nothing' {
+    # measured by the lines of the record, the nine lines, the row, and no change by this task.
+    It 'S-GREC-1: after the giving, the record is shown and all nine rights read as held; the task changes nothing' {
         Set-HVGiveFile
-        $run = Invoke-HVGrantRun -Answers @('', $script:Helper, 'CORP\helper') -Ids '21.1', '21.5', '21.6', '21.8'
+        $run = Invoke-HVGrantRun -Answers @('', $script:Helper, 'CORP\helper') -Ids '8.1', '8.5', '8.6', '8.8'
         $run.Exit | Should -Be 0
         $run.Rows[3].Result | Should -Be 'OK'
         $run.Rows[3].Detail | Should -Be '9 of 9 lines are OK; the record names 9 thing(s)'
@@ -50,45 +50,45 @@ Describe 'Entry 21, step 21.8: the record is shown and every right is read again
         @($text -split "`r?`n" | Where-Object { $_.Length -gt 104 }) | Should -BeNullOrEmpty
     }
 
-    # Given nothing was given; When step 21.8 runs; Then it says that the record names nothing, and every right reads
+    # Given nothing was given; When task 8.8 runs; Then it says that the record names nothing, and every right reads
     # as missing with what gives it; So that an empty record is never taken for rights that are there; As measured by
     # the line about the record, the row GAPS and the exit code 1.
     It 'S-GREC-2: with nothing given the record names nothing, and the nine rights read as missing: the row reads GAPS' {
         Set-HVGiveFile
-        $run = Invoke-HVGrantRun -Answers @('') -Ids '21.1', '21.8'
+        $run = Invoke-HVGrantRun -Answers @('') -Ids '8.1', '8.8'
         $run.Exit | Should -Be 1
         $run.Rows[1].Result | Should -Be 'GAPS'
         $run.Rows[1].Detail | Should -Be '0 of 9 lines are OK; MISSING: Z-1, Z-2, Z-3, Z-4, Z-5, Z-6, Z-7, Z-8, R-1; the record names 0 thing(s)'
         $empty = 'INFO The record *HyperV-Node.rights-given.json names nothing: this wizard has given nothing here.'
         @($global:HVLines | Where-Object { $_ -like $empty }).Count | Should -Be 1
-        $said = 'FAIL R-1 MISSING: the access list of OU=Servers,DC=corp,DC=example does not allow it to the account\. Step 21\.6 of this entry gives it\.'
+        $said = 'FAIL R-1 MISSING: the access list of OU=Servers,DC=corp,DC=example does not allow it to the account\. Task 8\.6 of this step gives it\.'
         (($global:HVLines -join ' ') -replace '\s+', ' ') | Should -Match $said
     }
 
-    # Given Azure does not answer; When step 21.8 reads again; Then the eight lines about Azure are NOT CHECKED and the
+    # Given Azure does not answer; When task 8.8 reads again; Then the eight lines about Azure are NOT CHECKED and the
     # line about Active Directory is still read; So that a failed read is never a yes; As measured by the row.
     It 'S-GREC-3: when Azure does not answer, its eight lines are NOT CHECKED and the line of the directory is still read' {
         Set-HVGiveFile
         Add-HVDirectoryAllow -Path 'OU=Servers,DC=corp,DC=example' -Sid 'SID-helper' -Rights 'CreateChild' -Class $script:ChapterTwoUnitClass
         $global:HVWho.RolesUnread = $true
-        $run = Invoke-HVGrantRun -Answers @('') -Ids '21.1', '21.8'
+        $run = Invoke-HVGrantRun -Answers @('') -Ids '8.1', '8.8'
         $run.Rows[1].Result | Should -Be 'GAPS'
         $run.Rows[1].Detail | Should -Be '1 of 9 lines are OK; NOT CHECKED: Z-1, Z-2, Z-3, Z-4, Z-5, Z-6, Z-7, Z-8; the record names 0 thing(s)'
     }
 
-    # Given step 21.1 did not run; When step 21.8 comes up; Then it is left out with the reason; and the entry names
-    # step 21.8 among its real steps, and says of it that it reads; So that nobody takes a dry step for a real one; As
-    # measured by the row, the head and the list of the entry.
-    It 'S-GREC-4: without step 21.1 the step is left out with the reason; the entry names it as real, and as a step that reads' {
+    # Given task 8.1 did not run; When task 8.8 comes up; Then it is left out with the reason; and the step names
+    # task 8.8 among its real tasks, and says of it that it reads; So that nobody takes a dry task for a real one; As
+    # measured by the row, the head and the list of the step.
+    It 'S-GREC-4: without task 8.1 the task is left out with the reason; the step names it as real, and as a task that reads' {
         Set-HVGiveFile
         Set-HVCanAsk $false
-        $run = Invoke-HVGrantRun -Answers @() -Ids '21.1', '21.8'
+        $run = Invoke-HVGrantRun -Answers @() -Ids '8.1', '8.8'
         $run.Rows[1].Result | Should -Be 'SKIP'
-        $run.Rows[1].Detail | Should -Be 'step 21.1 did not run this time: it signs in to Azure and reads the two accounts'
+        $run.Rows[1].Detail | Should -Be 'task 8.1 did not run this time: it signs in to Azure and reads the two accounts'
         $global:HVLines.Clear()
-        $null = Invoke-ChapterTwoEntry -Key 21
-        $real = '^WARN IN THIS VERSION steps 21\.1, 21\.2, 21\.4, 21\.5, 21\.6 and 21\.8 do their work for real, each after its own questions\.'
+        $null = Invoke-ChapterTwoEntry -Key 8
+        $real = '^WARN IN THIS VERSION tasks 8\.1, 8\.2, 8\.4, 8\.5, 8\.6 and 8\.8 do their work for real, each after its own questions\.'
         @(Get-HVLineMatch $real).Count | Should -Be 1
-        @($global:HVLines | Where-Object { $_ -eq 'INFO 21.8 Record and verify (real in this version): it reads' }).Count | Should -Be 1
+        @($global:HVLines | Where-Object { $_ -eq 'INFO 8.8 Record and verify (real in this version): it reads' }).Count | Should -Be 1
     }
 }

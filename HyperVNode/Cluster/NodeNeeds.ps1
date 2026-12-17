@@ -1,5 +1,5 @@
 # What a cluster node still needs on its own side before a move, and how ready it is. The needs of
-# a node are made in one place and used three times: the dry run of phase 2 (its sentences), step
+# a node are made in one place and used three times: the dry run of step 2 (its sentences), task
 # 2.6 and the readiness list (its short words). So the three cannot say different things.
 # The wizard never changes a cluster node: each need names who changes it.
 
@@ -10,10 +10,10 @@ function New-NodeNeed {
     return @{ Level = $Level; Short = $Short; Long = $Long }
 }
 
-# The delegation that is missing between this host and one node (phase 2 sets it).
+# The delegation that is missing between this host and one node (step 2 sets it).
 function Get-NodeLinkNeeds {
     param($Node, [bool]$HostFlag)
-    $missing = 'constrained delegation from {0} to {1} is missing (phase 2)'
+    $missing = 'constrained delegation from {0} to {1} is missing (step 2)'
     $needs = @()
     if ($Node.ToNodeMissing.Count -gt 0 -or -not $HostFlag) {
         $text = $missing -f 'this host', $Node.Name
@@ -88,8 +88,8 @@ function Get-NodeSettingNeeds {
 }
 
 # What the nodes of a link still need on their own side, node by node: the list of the dry run of
-# phase 2. On Azure Local the live-migration settings belong to the cluster (Network ATC), so each
-# sentence names who changes it. The delegation is not in this list: phase 2 itself sets it. A node
+# step 2. On Azure Local the live-migration settings belong to the cluster (Network ATC), so each
+# sentence names who changes it. The delegation is not in this list: step 2 itself sets it. A node
 # that is left out is not linked until it answers (its account line of the dry run says so), so its
 # sentence here does not say that it can be linked.
 function Get-ClusterNeeds {

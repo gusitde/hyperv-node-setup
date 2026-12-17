@@ -1,4 +1,4 @@
-# The stand-in world of phase 5, part 3: folders (through the administrative share of a node, and on this server) and the reads
+# The stand-in world of step 5, part 3: folders (through the administrative share of a node, and on this server) and the reads
 # of the system (free memory, the service wssdagent, the cluster feature). ASCII only.
 # A folder on a node is looked at as \\<node fqdn>\C$\<path>: Test-Path and Get-ChildItem answer from the folder list of the node
 # ($W.Nodes[fqdn].Folders: folder key -> file names). A folder exists when it is in the list, when a folder below it is, or when
@@ -160,7 +160,7 @@ function global:Get-HVMoveCimFault {
     return ''
 }
 
-# The reads of Get-CimInstance that phase 5 adds: the service wssdagent of a node, the free memory and the build of this server, the
+# The reads of Get-CimInstance that step 5 adds: the service wssdagent of a node, the free memory and the build of this server, the
 # storage of a node, a read that fails. $null = nothing special, the old answer of the world stands.
 function global:Get-HVMoveCim {
     param([string]$ClassName, [string]$ComputerName, [string]$Filter)

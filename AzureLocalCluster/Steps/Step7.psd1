@@ -1,12 +1,11 @@
-# Entry 20 of chapter 2: what the wizard shows for it and for each of its steps. The approved steps of 16 Dec 2026.
+# Step 7 of chapter 2: what the wizard shows for it and for each of its tasks.
 # The names, addresses and figures in the texts are examples: the dry run shows them as they stand here.
 # Word: how a question is answered: empty for y or n, yes for the typed word yes, or the exact word to type (Hint names it).
 @{
-    Key = 20
-    Title = 'Requirements and rights'
-    Page = 'Requirements and rights: is everything there before the work starts?'
+    Key = 7
+    Title = 'Check the requirements'
     Runs = 'the loaner'
-    Kind = 'It reads, and writes one page. Its first step installs the tools for the reads on this server, after your yes.'
+    Kind = 'It reads, and writes one page. Its first task installs the tools for the reads on this server, after your yes.'
     Lead = @(
         'The first thing of chapter 2, before anything is planned or changed. Is the Azure',
         'subscription ready, and may the person who will do the work do all of it, with the account',
@@ -16,9 +15,9 @@
     Back = @(
         'Nothing was changed.'
     )
-    Steps = @(
+    Tasks = @(
         @{
-            Id = '20.1'; Name = 'The tools of this server'
+            Id = '7.1'; Name = 'The tools of this server'
             Marks = @(
                 'CHANGES THIS SERVER'
             )
@@ -31,7 +30,7 @@
                 'each module carries a valid signature of Microsoft.'
             )
             Why = @(
-                'the reads of this entry sign in to Azure and read Active Directory. A plain Windows Server',
+                'the reads of this step sign in to Azure and read Active Directory. A plain Windows Server',
                 'has none of these tools: without them every later line could only say NOT CHECKED.'
             )
             Risk = @(
@@ -47,7 +46,7 @@
             Reads = 'the 5 modules (each signed by Microsoft) and the 2 Windows features are on this server'
         },
         @{
-            Id = '20.2'; Name = 'Who and where'
+            Id = '7.2'; Name = 'Who and where'
             Marks = @(
                 'WRITES ONE FILE'
             )
@@ -63,7 +62,7 @@
                 'account. An administrator names the two accounts of the other person, in Active Directory',
                 'and in Azure (one sign-in name, or two: a consultant often has a guest account in Azure),',
                 'and each is read: it is there and it is enabled. The answers go into the parameters file:',
-                'later entries do not ask them again.'
+                'later steps do not ask them again.'
             )
             Why = @(
                 'a right is the right of one account at one place: the check needs to know both. As a rule',
@@ -79,19 +78,19 @@
             Reads = 'the parameters file holds both people, the subscription Production, the group rg-azl-new (new) in East US, and the place of the unit'
         },
         @{
-            Id = '20.3'; Name = 'The Azure subscription'
+            Id = '7.3'; Name = 'The Azure subscription'
             Marks = @()
             What = @(
-                'reads the subscription that step 20.2 chose, with its sign-in. Six lines, each OK, MISSING',
-                'or NOT CHECKED: the subscription is enabled; the 13 resource providers that Microsoft names',
-                'are registered; East US takes Azure Local (read from the list of Azure itself); the resource',
+                'reads the subscription that task 7.2 chose, with its sign-in. Six lines, each OK, MISSING or',
+                'NOT CHECKED: the subscription is enabled; the 13 resource providers that Microsoft names are',
+                'registered; East US takes Azure Local (read from the list of Azure itself); the resource',
                 'group is there, or its name is free; no policy refuses the kinds of resource that a',
                 'deployment makes (Azure itself is asked: the wizard judges no policy); no lock refuses new',
-                'resources. A line that is not OK says what gives it, and who can. The entry reads on after',
-                'such a line: this step then reads GAPS in the table, never OK.'
+                'resources. A line that is not OK says what gives it, and who can. The step reads on after',
+                'such a line: this task then reads GAPS in the table, never OK.'
             )
             Why = @(
-                'a subscription that is not ready stops the work at its first step in Azure, after a server',
+                'a subscription that is not ready stops the work at its first task in Azure, after a server',
                 'has already been erased.'
             )
             Risk = @()
@@ -103,7 +102,7 @@
             Reads = '6 of 6 lines are OK'
         },
         @{
-            Id = '20.4'; Name = 'The rights of the Azure account'
+            Id = '7.4'; Name = 'The rights of the Azure account'
             Marks = @()
             What = @(
                 'reads the roles that hold for the account in Azure of the person who does the work: its own,',
@@ -114,9 +113,8 @@
                 'Machine Onboarding and Azure Connected Machine Resource Administrator. A role is held when',
                 'it is given, or when the roles that are given cover every right of it: an owner holds most',
                 'of them without their names, but not the rights on the data of the vault. While the resource',
-                'group is not made yet, the roles are read at the subscription. Entry 21 gives what is',
-                'missing. The rights for the take-down of the old cluster are read once entry 22 has named',
-                'it.'
+                'group is not made yet, the roles are read at the subscription. Step 8 gives what is missing.',
+                'The rights for the take-down of the old cluster are read once step 9 has named it.'
             )
             Why = @(
                 'a missing role shows itself hours into the work otherwise, as an error of Azure that names',
@@ -131,19 +129,19 @@
             Reads = '8 of 8 lines are OK'
         },
         @{
-            Id = '20.5'; Name = 'The rights of the Active Directory account'
+            Id = '7.5'; Name = 'The rights of the Active Directory account'
             Marks = @()
             What = @(
-                'reads, from the access list of the place that you named in step 20.2, whether the Active',
+                'reads, from the access list of the place that you named in task 7.2, whether the Active',
                 'Directory account of the person who does the work may make units there: the right in the',
-                'directory that entry 21 gives in this version. A right counts when the access list gives it',
-                'to the account itself; an administrator of the domain who sits at this console holds it',
-                'through its group. The rights on the old cluster (to delete its own account, the accounts of',
-                'its roles and of its nodes, and their DNS records) and what the link of chapter 1 needs (the',
-                'delegation of computer accounts) are read once entry 22 has named the old cluster.'
+                'directory that step 8 gives in this version. A right counts when the access list gives it to',
+                'the account itself; an administrator of the domain who sits at this console holds it through',
+                'its group. The rights on the old cluster (to delete its own account, the accounts of its',
+                'roles and of its nodes, and their DNS records) and what the link of chapter 1 needs (the',
+                'delegation of computer accounts) are read once step 9 has named the old cluster.'
             )
             Why = @(
-                'Active Directory says nothing until the step that needs the right. This was the trouble of',
+                'Active Directory says nothing until the task that needs the right. This was the trouble of',
                 'chapter 1: it must not come back.'
             )
             Risk = @()
@@ -155,7 +153,7 @@
             Reads = '1 of 1 lines are OK'
         },
         @{
-            Id = '20.6'; Name = 'Its rights on the servers'
+            Id = '7.6'; Name = 'Its rights on the servers'
             Marks = @()
             What = @(
                 'reads that the Active Directory account is an administrator of this server and of every node',
@@ -163,7 +161,7 @@
                 'cluster.'
             )
             Why = @(
-                'the first entries that change something act on the old cluster.'
+                'the first steps that change something act on the old cluster.'
             )
             Risk = @()
             Command = 'Get-ClusterAccess; the members of the group Administrators on each server (reads only)'
@@ -174,7 +172,7 @@
             Reads = 'administrator of HV-NODE-01 and of 3 of 3 nodes; full control of the cluster AZL-OLD'
         },
         @{
-            Id = '20.7'; Name = 'Other requirements'
+            Id = '7.7'; Name = 'Other requirements'
             Marks = @()
             What = @(
                 'reads what this server needs for the work: its PowerShell modules, that it reaches every',
@@ -193,14 +191,14 @@
             Reads = 'the modules are there; 3 of 3 nodes and 3 of 3 iDRACs answer; 82 of 82 addresses in Azure are reached; the image is deployment media'
         },
         @{
-            Id = '20.8'; Name = 'The result'
+            Id = '7.8'; Name = 'The result'
             Marks = @(
                 'WRITES ONE FILE'
             )
             What = @(
                 'writes HyperV-Node.rights.html next to the script: every right and requirement as one line,',
                 'OK or MISSING. A missing line names the role or the right that gives it, and who can give',
-                'it. Entry 21 gives what is missing. Every later entry of chapter 2 reads the rights it needs',
+                'it. Step 8 gives what is missing. Every later step of chapter 2 reads the rights it needs',
                 'again before its first change.'
             )
             Why = @(

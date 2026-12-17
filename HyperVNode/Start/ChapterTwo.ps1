@@ -1,7 +1,7 @@
-# Chapter 2 on the first page. The first page of the wizard has two chapters: chapter 1 is everything it always
-# showed, under the numbers and letters it always had; chapter 2 (the new cluster) is the folder AzureLocalCluster
-# next to the folder HyperVNode. Its entries have the numbers 20 and up. This file reads their lines for the page
-# and starts one of them. A kit without that folder shows the first page as it always was.
+# Chapter 2 on the first page. The steps of the wizard are numbered straight through: chapter 1 is the steps 1 to 6,
+# chapter 2 (the new cluster) the steps 7 to 17. Chapter 2 is the folder AzureLocalCluster next to the folder
+# HyperVNode. This file reads the lines of its steps for a page and starts one of them. A kit without that folder
+# shows the first page without chapter 2.
 
 $script:ChapterOneHeading = 'Chapter 1 - The loaner: prepare it, scan the workloads, move the first workloads'
 $script:ChapterTwoHeading = 'Chapter 2 - The new cluster: free one node, build the cluster on it, bring the others over'
@@ -11,49 +11,50 @@ function Get-ChapterTwoFolder {
     return (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'AzureLocalCluster')
 }
 
-# The numbers of the entries of chapter 2. The first page and chapter 2's own page both go by this one list, so
-# they can never offer different entries.
-$script:ChapterTwoKeys = @(20..30)
+# The numbers of the steps of chapter 2. The first page and chapter 2's own page both go by this one list, so
+# they can never offer different steps.
+$script:ChapterTwoKeys = @(7..17)
 
-# The line of one entry of chapter 2, read from its data file. A file that cannot be read, or that is not the file
-# of that entry, gives a line that says so: a page is shown whatever the state of one file is, and choosing that
-# entry then ends with one sentence (Invoke-ChapterTwoFromPage).
+# The line of one step of chapter 2 on a page: its number and its name, read from its data file (Step<number>.psd1),
+# and how its last run ended ($Said). A file that is missing, that cannot be read, or that is not the file of that
+# step gives a line that says so: a page is shown whatever the state of one file is, every step keeps its number,
+# and choosing that step then ends with one sentence (Invoke-ChapterTwoFromPage).
 function Get-ChapterTwoPageLine {
-    param([string]$File, [int]$Key)
+    param([string]$File, [int]$Key, [string]$Said = '')
     try {
         $data = Import-PowerShellDataFile -LiteralPath $File
-        if ([int]$data.Key -eq $Key -and "$($data.Page)") { return "$($data.Page)" }
+        if ([int]$data.Key -eq $Key -and "$($data.Title)") { return (Get-StepPageLine -Number $Key -Title "$($data.Title)" -Said $Said) }
     }
     catch { $null = $_ }
-    return "Entry $Key of chapter 2: its file cannot be read (copy the folder AzureLocalCluster from the zip again)"
+    return "Step $Key of chapter 2: its file cannot be read (copy the folder AzureLocalCluster from the zip again)"
 }
 
-# The entries of chapter 2 for a page, in the order of their numbers: each with its line, its number and its
-# Mark: how its last run ended, from the notes of the first page (Get-PhaseMark). None when chapter 2 is not in
-# the kit. Only the numbers of the list above are looked for.
+# The steps of chapter 2 for a page, in the order of their numbers: each with its line, its number and its Mark:
+# how its last run ended, from the notes of the first page (Get-PhaseMark). None when chapter 2 is not in the kit.
+# Every number of the list above has a line, also when its file is not there: no line ever changes its number.
 function Get-ChapterTwoPageEntries {
+    param([hashtable]$State = $null)
     $steps = Join-Path (Get-ChapterTwoFolder) 'Steps'
-    $state = $null
+    if (-not [System.IO.Directory]::Exists($steps)) { return @() }
+    if ($null -eq $State) { $State = Read-PhaseState }
     $out = @()
     foreach ($key in $script:ChapterTwoKeys) {
-        $file = Join-Path $steps "Entry$key.psd1"
-        if (-not [System.IO.File]::Exists($file)) { continue }
-        if ($null -eq $state) { $state = Read-PhaseState }
-        $out += @{ Text = (Get-ChapterTwoPageLine -File $file -Key $key); Phase = 0; Action = 'chapter2'; Key = [int]$key
-            Mark = (Get-PhaseMark -Note $state["$key"]) }
+        $said = Get-PhaseStateText -State $State -Phase $key
+        $text = Get-ChapterTwoPageLine -File (Join-Path $steps "Step$key.psd1") -Key $key -Said $said
+        $out += @{ Text = $text; Phase = 0; Action = 'chapter2'; Key = [int]$key; Mark = (Get-PhaseMark -Note $State["$key"]) }
     }
     return $out
 }
 
-# How far chapter 2 is, for the line under a page: its entries that are done, those that ran and have steps that are
-# a dry run in this version (some or all: such an entry is never counted as done, and its real steps did their work),
+# How far chapter 2 is, for the line under a page: its steps that are done, those that ran and have tasks that are
+# a dry run in this version (some or all: such a step is never counted as done, and its real tasks did their work),
 # and those that ended any other way, when there are any.
 function Get-ChapterTwoStatusText {
     param([object[]]$Entries)
     $count = @{ done = 0; dry = 0; stopped = 0 }
     foreach ($e in @($Entries)) { if ($count.ContainsKey("$($e.Mark)")) { $count["$($e.Mark)"]++ } }
-    $said = "$($count.done) of $(@($Entries).Count) entries done"
-    if ($count.dry -gt 0) { $said += ", $($count.dry) with dry-run steps" }
+    $said = "$($count.done) of $(@($Entries).Count) steps done"
+    if ($count.dry -gt 0) { $said += ", $($count.dry) with dry-run tasks" }
     if ($count.stopped -gt 0) { $said += ", $($count.stopped) not complete" }
     return $said
 }
@@ -81,24 +82,24 @@ function Get-ChapterTwoParts {
     return @($wanted | ForEach-Object { Join-Path $folder $_ })
 }
 
-# Runs one entry of chapter 2 from a page, in this run: the same log, the same questions. The parts of chapter 2
-# are loaded here, when an entry of it is chosen, and not at the start of the wizard: chapter 1 starts and works
-# whatever the state of that folder is. A folder that is not as the zip holds it, or an entry whose data file
-# cannot be read, ends here with one FAIL sentence and the exit code 1. The result of an entry that ran is noted
-# for the marks of the first page, as the result of a phase is (Save-PhaseResult), when somebody could answer its
-# questions: a run in a session that cannot ask says nothing about the entry. Returns the exit code of the entry.
+# Runs one step of chapter 2 from a page, in this run: the same log, the same questions. The parts of chapter 2
+# are loaded here, when a step of it is chosen, and not at the start of the wizard: chapter 1 starts and works
+# whatever the state of that folder is. A folder that is not as the zip holds it, or a step whose data file
+# cannot be read, ends here with one FAIL sentence and the exit code 1. The result of a step that ran is noted
+# for the marks of the first page, as the result of a step of chapter 1 is (Save-PhaseResult), when somebody could
+# answer its questions: a run in a session that cannot ask says nothing about the step. Returns its exit code.
 function Invoke-ChapterTwoFromPage {
     param([int]$Key)
     try { $parts = @(Get-ChapterTwoParts) }
     catch { Write-Line 'FAIL' "Chapter 2 cannot start: $($_.Exception.Message)"; return 1 }
     foreach ($part in $parts) { . $part }
     try { $null = Get-ChapterTwoEntry -Key $Key }
-    catch { Write-Line 'FAIL' "Entry $Key of chapter 2 cannot start: $($_.Exception.Message)"; return 1 }
+    catch { Write-Line 'FAIL' "Step $Key of chapter 2 cannot start: $($_.Exception.Message)"; return 1 }
     $couldAsk = (Test-CanAsk)
     $code = [int]@(Invoke-ChapterTwoEntry -Key $Key)[-1]
-    # an entry that still has dry steps is noted as such (the page marks it ~: it has dry-run steps, and is never
-    # counted as done), unless a real step of it failed (3) or read a line that is missing or was not checked (1):
-    # that is noted as it ended, so the page marks the entry as not complete
+    # a step that still has dry tasks is noted as such (the page marks it ~: it has dry-run tasks, and is never
+    # counted as done), unless a real task of it failed (3) or read a line that is missing or was not checked (1):
+    # that is noted as it ended, so the page marks the step as not complete
     $dry = ((Test-ChapterTwoEntryDry -Key $Key) -and $code -notin @(1, 3))
     if ($couldAsk -and (Test-CanAsk)) { Save-PhaseResult -Phase $Key -Code $code -Dry:$dry }
     return $code

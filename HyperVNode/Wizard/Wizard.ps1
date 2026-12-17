@@ -1,4 +1,4 @@
-# Way 1: the questions of phase 1, in the order of the settings table.
+# Way 1: the questions of step 1, in the order of the settings table.
 
 # What Request-Setting answered, as the code of the wizard: 0 (ok), 1 (invalid) or 2 (cancelled).
 function Get-WizardCode {
@@ -8,8 +8,8 @@ function Get-WizardCode {
     return 0
 }
 
-# The questions of phase 1: the data volume, live migration, the switch, the test VM, the restart.
-# What the settings hold already is not asked. The cluster is asked in phase 2.
+# The questions of step 1: the data volume, live migration, the switch, the test VM, the restart.
+# What the settings hold already is not asked. The cluster is asked in step 2.
 # Returns 0 (all answered), 1 (no valid answer) or 2 (cancelled).
 function Invoke-Wizard {
     param($Cfg, [hashtable]$Protected, [bool]$Running, [object[]]$Ports)

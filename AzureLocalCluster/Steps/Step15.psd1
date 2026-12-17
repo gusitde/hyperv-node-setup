@@ -1,24 +1,23 @@
-# Entry 28 of chapter 2: what the wizard shows for it and for each of its steps. The approved steps of 16 Dec 2026.
+# Step 15 of chapter 2: what the wizard shows for it and for each of its tasks.
 # The names, addresses and figures in the texts are examples: the dry run shows them as they stand here.
 # Word: how a question is answered: empty for y or n, yes for the typed word yes, or the exact word to type (Hint names it).
 @{
-    Key = 28
-    Title = 'Form the new cluster from one server'
-    Page = 'Form the new cluster from one server'
+    Key = 15
+    Title = 'Form the cluster'
     Runs = 'the loaner, signed in to Azure, and the new server'
     Kind = 'It changes Azure, Active Directory and the new server: the cluster is formed.'
     Lead = @(
         'The first server becomes the new Azure Local cluster. Every value comes from the parameters',
-        'file. The entry makes what is still missing in Azure and in the directory, lets Azure',
+        'file. The step makes what is still missing in Azure and in the directory, lets Azure',
         'validate the plan, and only then lets Azure form the cluster.'
     )
     Back = @(
-        'Before step 28.4: remove what was made, each object is listed. After it: install the server',
-        'again (entry 27) and form again.'
+        'Before task 15.4: remove what was made, each object is listed. After it: install the server',
+        'again (step 14) and form again.'
     )
-    Steps = @(
+    Tasks = @(
         @{
-            Id = '28.1'; Name = 'Azure'
+            Id = '15.1'; Name = 'Azure'
             Marks = @(
                 'CHANGES AZURE'
             )
@@ -40,14 +39,14 @@
             Reads = 'the vault is there; the identity of AZN-01 holds its 4 roles on rg-azl-new'
         },
         @{
-            Id = '28.2'; Name = 'Directory'
+            Id = '15.2'; Name = 'Directory'
             Marks = @(
                 'CHANGES ACTIVE DIRECTORY'
             )
             What = @(
                 'makes the unit of the parameters file in Active Directory and the deployment account in it,',
                 'with the password you type twice. When your account may not do that, the commands are saved',
-                'as a file for a domain administrator, as phase 2 does.'
+                'as a file for a domain administrator, as step 2 does.'
             )
             Why = @(
                 'Azure Local joins its servers to the domain in a unit of its own, under an account that may',
@@ -62,13 +61,13 @@
             Reads = 'the unit and the account are there; the account has its rights on the unit and no others'
         },
         @{
-            Id = '28.3'; Name = 'Validate'
+            Id = '15.3'; Name = 'Validate'
             Marks = @(
                 'ASKS AZURE'
             )
             What = @(
                 'Azure''s own validation runs on the server with the parameters, about 20 minutes. Every line',
-                'of its answer is shown. A critical line stops the entry here; a warning is shown and asked.'
+                'of its answer is shown. A critical line stops the step here; a warning is shown and asked.'
             )
             Why = @(
                 'it is the last gate. What it refuses, the deployment would refuse two hours later.'
@@ -82,13 +81,13 @@
             Reads = 'Azure''s validation: 11 groups, all passed'
         },
         @{
-            Id = '28.4'; Name = 'Deploy'
+            Id = '15.4'; Name = 'Deploy'
             Marks = @(
                 'FORMS THE CLUSTER'
             )
             What = @(
                 'Azure forms the cluster AZL-NEW from AZN-01: the pool on its drives, the system''s volumes,',
-                'the cluster, and its services in Azure. About two to three hours. The step shows the part',
+                'the cluster, and its services in Azure. About two to three hours. The task shows the part',
                 'that runs. A part that fails is shown with Azure''s own words, and the deployment goes on',
                 'from there once the cause is fixed.'
             )
@@ -97,7 +96,7 @@
             )
             Risk = @(
                 'the data drives of the server are taken into the pool. To start over, the server is',
-                'installed again (entry 27).'
+                'installed again (step 14).'
             )
             Command = 'the same deployment settings are sent to Azure in deploy mode'
             Shows = @()
@@ -107,7 +106,7 @@
             Reads = 'Azure reports the deployment as Succeeded'
         },
         @{
-            Id = '28.5'; Name = 'Verify'
+            Id = '15.5'; Name = 'Verify'
             Marks = @()
             What = @(
                 'reads the cluster (one node, up), the pool (healthy), the system''s volumes, and Azure: the',
@@ -125,7 +124,7 @@
             Reads = 'AZL-NEW: 1 node up, pool healthy, 2 volumes healthy; Azure shows it Connected'
         },
         @{
-            Id = '28.6'; Name = 'Places for the VMs'
+            Id = '15.6'; Name = 'Places for the VMs'
             Marks = @(
                 'CHANGES THE NEW CLUSTER'
             )
@@ -134,7 +133,7 @@
                 'the VMs of the old cluster use.'
             )
             Why = @(
-                'phase 5 moves a VM only to a cluster that has a volume for it and a switch of the same name.'
+                'step 5 moves a VM only to a cluster that has a volume for it and a switch of the same name.'
             )
             Risk = @()
             Command = 'New-Volume -FriendlyName UserStorage_1 -FileSystem CSVFS_ReFS'

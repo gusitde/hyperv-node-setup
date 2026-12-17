@@ -1,5 +1,5 @@
-# The parameters file as a whole, against the rules of its values. Step 22.2 checks each value when it is typed; a
-# file can also be written beforehand, or changed by hand afterwards. Step 22.3 therefore reads every value of the
+# The parameters file as a whole, against the rules of its values. Task 9.2 checks each value when it is typed; a
+# file can also be written beforehand, or changed by hand afterwards. Task 9.3 therefore reads every value of the
 # file through its rule once more before it asks a directory, a network or a cloud about any of them.
 
 # The rule of a value by its key in the file; a value of a server by the last part of its key.

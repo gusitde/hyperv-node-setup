@@ -1,4 +1,4 @@
-# The sizing report (phase 4), part 9: the report page and the VM list written next to the answers file (Write-SizingReport,
+# The sizing report (step 4), part 9: the report page and the VM list written next to the answers file (Write-SizingReport,
 # Save-VMList).
 
 BeforeAll { . (Join-Path $PSScriptRoot 'Helpers/Load.ps1') }

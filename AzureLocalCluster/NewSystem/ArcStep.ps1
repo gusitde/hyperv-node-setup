@@ -1,11 +1,11 @@
-# Step 27.9 for real: the new system registers itself with Azure Arc, in the subscription, the resource group and
+# Task 14.9 for real: the new system registers itself with Azure Arc, in the subscription, the resource group and
 # the region of the parameters file. Microsoft's own command does it, on the server, with the sign-in to Azure
 # that this window holds: no second sign-in is asked on the server. That command does not fail aloud when its own
-# checks fail, so the step never takes its end for a success: it reads what the server says of the registration,
+# checks fail, so the task never takes its end for a success: it reads what the server says of the registration,
 # and it reads in Azure that the machine is there and connected. A registration cannot be undone but by a new
-# install of the server (Microsoft), so the step asks first, and leaves a server out that is registered already.
+# install of the server (Microsoft), so the task asks first, and leaves a server out that is registered already.
 
-# How long the step waits for the registration, and how often it looks: Microsoft's command needs minutes, or
+# How long the task waits for the registration, and how often it looks: Microsoft's command needs minutes, or
 # about three quarters of an hour and a restart when it brings the system to the version of the deployment first.
 $script:NewArcWait = @{ Minutes = 90; Seconds = 30; Agent = [version]'1.63' }
 
@@ -33,8 +33,8 @@ $script:NewArcRead = {
     @{ Status = $status; Agent = [bool]$there; Connected = [bool]$connected; Version = $version }
 }
 
-# The step, from its texts in the data file.
-function New-ChapterTwoRealStep27x9 {
+# The task, from its texts in the data file.
+function New-ChapterTwoRealStep14x9 {
     param($Data)
     $step = @{ Id = "$($Data.Id)"; Name = "$($Data.Name)"; Marks = @($Data.Marks); What = @($Data.What); Why = @($Data.Why); Risk = @($Data.Risk)
         Changes = 'azure'; Ask = 'Register the server with Azure Arc?'; Command = "$($Data.Command)"
@@ -46,13 +46,13 @@ function New-ChapterTwoRealStep27x9 {
 }
 
 # Where the server is registered: @{ Tenant; Subscription; Group; Region; Machine }, from the parameters file.
-# Machine is the path of the machine in Azure. Throws, with the step that asks it, when a value is not there.
+# Machine is the path of the machine in Azure. Throws, with the task that asks it, when a value is not there.
 function Get-NewArcPlace {
     param($Ctx)
     $azure = (Read-ChapterTwoParameters).azure
     $place = @{ Tenant = "$($azure.tenantId)"; Subscription = "$($azure.subscriptionId)"; Group = "$($azure.resourceGroup)"; Region = "$($azure.region)" }
     $missing = @($place.Keys | Where-Object { -not $place[$_] } | Sort-Object)
-    if ($missing.Count -gt 0) { throw "the parameters file does not say where the cluster lives in Azure ($($missing -join ', ')): step 20.2 asks it" }
+    if ($missing.Count -gt 0) { throw "the parameters file does not say where the cluster lives in Azure ($($missing -join ', ')): task 7.2 asks it" }
     $group = "/subscriptions/$($place.Subscription)/resourceGroups/$($place.Group)"
     $place.Machine = "$group/providers/Microsoft.HybridCompute/machines/$($Ctx.Idrac.Plan.name)?api-version=2024-07-10"
     return $place
@@ -65,9 +65,9 @@ function Get-NewArcListed {
     return "$((Get-ChapterTwoAzureJson -Path $Place.Machine).properties.status)"
 }
 
-# Prepares the step before its head is shown. Returns why it is left out, or '': step 27.1 has not named the
+# Prepares the task before its head is shown. Returns why it is left out, or '': task 14.1 has not named the
 # server, or Azure lists the machine as connected already. A window that is not signed in to Azure cannot ask
-# Azure yet: the step then signs in after its question.
+# Azure yet: the task then signs in after its question.
 function Set-NewArcPlan {
     param($Ctx, $Step)
     $leftOut = Get-NewSystemLeftOut -Ctx $Ctx
@@ -99,13 +99,13 @@ function Wait-NewArcState {
         try { $state = Invoke-ChapterTwoOnNewServer -Server $Server -Script $script:NewArcRead } catch { $state.Status = 'no answer' }
         if ("$($state.Status)" -eq 'Succeeded' -and $state.Connected) { return $state }
         if ("$($state.Status)" -eq 'Failed') { throw "the registration failed on $($Server.Name): its start script says Failed" }
-        if ($look % 10 -eq 1) { Write-Line 'INFO' "The registration runs on $($Server.Name): $($state.Status). The step looks again every half minute." }
+        if ($look % 10 -eq 1) { Write-Line 'INFO' "The registration runs on $($Server.Name): $($state.Status). The task looks again every half minute." }
         Start-Sleep -Seconds ([int]$script:NewArcWait.Seconds)
     }
     return $state
 }
 
-# The work of the step: the sign-in of this window, the new system opened and proven, Microsoft's command on it,
+# The work of the task: the sign-in of this window, the new system opened and proven, Microsoft's command on it,
 # and the wait until the server says that it is registered.
 function Invoke-NewArcStep {
     param($Ctx, $Step)
@@ -116,13 +116,13 @@ function Invoke-NewArcStep {
     Write-Line 'INFO' "$($server.Name) registers itself with Azure Arc: Microsoft's own command runs on it. This takes minutes."
     $with = @($place.Tenant, $place.Subscription, $place.Group, $place.Region, $token)
     try { $Step.Data.Said = @(Invoke-ChapterTwoOnNewServer -Server $server -Script $script:NewArcRegister -Arguments $with) }
-    catch { Write-Line 'WARN' 'The session to the server ended before the command did: the server may restart for an update. The step waits.' }
+    catch { Write-Line 'WARN' 'The session to the server ended before the command did: the server may restart for an update. The task waits.' }
     finally { $token = $null; $with = $null }
     $Step.Data.State = Wait-NewArcState -Server $server
     $Step.Data.Place = $place
 }
 
-# Reads the step back, on the server and in Azure: the server says that the registration succeeded, its agent is
+# Reads the task back, on the server and in Azure: the server says that the registration succeeded, its agent is
 # connected and new enough, and Azure lists the machine as connected. What the command said last is in the reason.
 function Test-NewArcStep {
     param($Ctx, $Step)

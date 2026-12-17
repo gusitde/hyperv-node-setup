@@ -1,5 +1,5 @@
-# The stand-in world of phase 5, part 9 (key 'proof'): what a scenario of flow T needs on
-# top of the world of the other parts: a start, one call that runs the phase, and the readers of what is left where. It changes none of the
+# The stand-in world of step 5, part 9 (key 'proof'): what a scenario of flow T needs on
+# top of the world of the other parts: a start, one call that runs the step, and the readers of what is left where. It changes none of the
 # world's own files. ASCII only.
 #
 #   Install-HVOldProof       the choice 'Prove the path' leads to the proof of earlier versions (Invoke-MoveTest) in this test
@@ -14,7 +14,7 @@
 #   Remove-HVProofVm        takes a VM away from every computer of the world (the test VM found nowhere)
 #   Invoke-HVProofOutCheck  flow O with one running VM of this server (APP-NEW01) up to the check of O.1 and a no to O.2: the node by number
 
-# The answers of a whole proof: the phase's choice, the node, the volume, the live question, then T.2, T.3, T.5 and T.6.
+# The answers of a whole proof: the step's choice, the node, the volume, the live question, then T.2, T.3, T.5 and T.6.
 $global:HVProofAll = @('1', '1', '1', 'y', 'y', 'y', 'y', 'y')
 
 # For a test about the proof of earlier versions (the trip of this server's test VM to a node and back). The wizard still runs
@@ -42,7 +42,7 @@ function global:Initialize-HVProofTest {
     $global:HVProofOthers0 = @(Get-HVProofOthers)
 }
 
-# Runs phase 5 with these answers. Answers left over from an earlier run are dropped; what is not queued is answered with Enter (no).
+# Runs step 5 with these answers. Answers left over from an earlier run are dropped; what is not queued is answered with Enter (no).
 # Returns @{ Exit; Calls (the changing commands); Text }.
 function global:Invoke-HVProof {
     param([string[]]$Answers = $global:HVProofAll)
@@ -53,7 +53,7 @@ function global:Invoke-HVProof {
     return @{ Exit = (Get-HVExit $out); Calls = @(Get-HVProofCalls); Text = @($global:HVConsole) }
 }
 
-# The commands that change something and that phase 5 counts, in the order they ran.
+# The commands that change something and that step 5 counts, in the order they ran.
 function global:Get-HVProofCalls {
     $names = 'Move-VM', 'Connect-VMNetworkAdapter', 'Disconnect-VMNetworkAdapter', 'Remove-ClusterGroup', 'Add-ClusterVirtualMachineRole',
     'Install-WindowsFeature'
@@ -108,7 +108,7 @@ function global:Remove-HVProofVm {
     foreach ($fqdn in @($W.Nodes.Keys)) { $W.Nodes[$fqdn].VMs = @($W.Nodes[$fqdn].VMs | Where-Object { "$($_.Name)" -ne $Name }) }
 }
 
-# Flow O up to its first step that changes: the VM APP-NEW01 runs on this server (made once), is marked, the place is the node with this
+# Flow O up to its first task that changes: the VM APP-NEW01 runs on this server (made once), is marked, the place is the node with this
 # number in the list (the first volume, a yes to the live question), and O.2 is answered with no. Returns what Invoke-HVProof returns.
 function global:Invoke-HVProofOutCheck {
     param([string]$NodeNumber)

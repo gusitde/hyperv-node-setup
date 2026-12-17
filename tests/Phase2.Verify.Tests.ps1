@@ -1,10 +1,10 @@
-# Phase 2, the end: the tickets (2.5) and the proof (2.6): everything is read again, shown as the table of the accounts,
-# one line per node and the replication line, and the phase is done when the proof says so.
+# Step 2, the end: the tickets (2.5) and the proof (2.6): everything is read again, shown as the table of the accounts,
+# one line per node and the replication line, and the step is done when the proof says so.
 
 BeforeAll { . (Join-Path $PSScriptRoot 'Helpers/Load.ps1') }
 AfterAll { Restore-HVEnvironment }
 
-Describe 'Phase 2: the proof (2.6)' {
+Describe 'Step 2: the proof (2.6)' {
     BeforeEach {
         Reset-HV
         Install-HVMocks
@@ -41,7 +41,7 @@ Describe 'Phase 2: the proof (2.6)' {
         (Get-HVLineMatch '^PASS Node AZL-N1: ').Count | Should -Be 1
         @($global:HVAdCalls).Count | Should -Be 4 -Because 'the node confirmed that it is a node of the cluster, so its account is written too'
     }
-    It 'a node that is down and does not answer is left out: the same lines of the nodes, and the phase is not complete (exit 1)' {
+    It 'a node that is down and does not answer is left out: the same lines of the nodes, and the step is not complete (exit 1)' {
         Add-HVCluster -W $global:HVWorld -States @('0', '1', '0')
         $global:HVWorld.Ports['azl-n3.corp.example:445'] = $false
         Invoke-HVLinkRun | Should -Be 1
@@ -53,9 +53,9 @@ Describe 'Phase 2: the proof (2.6)' {
         $proof = '^OK checked: constrained delegation is set both ways for 2 of 3 node\(s\); left out: AZL-N2 ' +
             '\(a node that could not be asked gets nothing written\)$'
         (Get-HVLineMatch $proof).Count | Should -Be 1
-        (Get-HVLineMatch '^WARN Phase 2 is not complete for AZL-N2: ').Count | Should -Be 1
+        (Get-HVLineMatch '^WARN Step 2 is not complete for AZL-N2: ').Count | Should -Be 1
     }
-    It 'a node whose live migration is off is a FAIL line, and the phase still ends by the delegation: exit 0' {
+    It 'a node whose live migration is off is a FAIL line, and the step still ends by the delegation: exit 0' {
         $global:HVWorld.Nodes['azl-n1.corp.example'].Host.VirtualMachineMigrationEnabled = $false
         Invoke-HVLinkRun | Should -Be 0
         (Get-HVLineMatch '^FAIL Node AZL-N1: live migration is off there$').Count | Should -Be 1
@@ -72,7 +72,7 @@ Describe 'Phase 2: the proof (2.6)' {
     }
 }
 
-Describe 'Phase 2: the replication line' {
+Describe 'Step 2: the replication line' {
     BeforeEach {
         Reset-HV
         Install-HVMocks
@@ -106,7 +106,7 @@ Describe 'Phase 2: the replication line' {
     }
 }
 
-Describe 'Phase 2: the tickets (2.5)' {
+Describe 'Step 2: the tickets (2.5)' {
     BeforeEach {
         Reset-HV
         Install-HVMocks
@@ -115,9 +115,9 @@ Describe 'Phase 2: the tickets (2.5)' {
         Set-HVDefaultAnswer 'yes'
     }
 
-    It 'the step is explained: what, why, the klist command, and marked as a change of this server' {
+    It 'the task is explained: what, why, the klist command, and marked as a change of this server' {
         $null = Invoke-HVLinkRun
-        (Get-HVConsoleMatch '^  STEP 6/7  2\.5  Tickets  \[CHANGES THIS SERVER\]$').Count | Should -Be 1
+        (Get-HVConsoleMatch '^  TASK 6/7  2\.5  Tickets  \[CHANGES THIS SERVER\]$').Count | Should -Be 1
         (Get-HVConsoleMatch "^      What: throws away the Kerberos tickets of this server's system account\. They come back by themselves\.$").Count |
             Should -Be 1
         (Get-HVConsoleMatch '^      Command: klist\.exe -li 0x3e7 purge$').Count | Should -Be 1
@@ -128,17 +128,17 @@ Describe 'Phase 2: the tickets (2.5)' {
         Test-HVCallOrder @('Add-DirectoryDelegation', 'Invoke-TicketPurge') | Should -BeTrue
         $console = @($global:HVConsole)
         $purge = $console.IndexOf(@($console | Where-Object { $_ -match '^  OK    this host''s Kerberos tickets are refreshed$' })[0])
-        $proof = $console.IndexOf(@($console | Where-Object { $_ -match '^  STEP 7/7  2\.6  Verify' })[0])
+        $proof = $console.IndexOf(@($console | Where-Object { $_ -match '^  TASK 7/7  2\.6  Verify' })[0])
         $purge | Should -BeLessThan $proof
     }
-    It 'a purge that does not work fails the step: the step engine fails a step that throws, exit 3' {
+    It 'a purge that does not work fails the task: the task engine fails a task that throws, exit 3' {
         Mock Invoke-TicketPurge { Add-HVCall 'Invoke-TicketPurge'; $false }
         Invoke-HVLinkRun | Should -Be 3
-        $text = '^FAIL Step 2\.5 Tickets failed: klist\.exe -li 0x3e7 purge did not work: run it yourself, or restart this host, before the first move$'
+        $text = '^FAIL Task 2\.5 Tickets failed: klist\.exe -li 0x3e7 purge did not work: run it yourself, or restart this host, before the first move$'
         (Get-HVLineMatch $text).Count | Should -Be 1
         @($global:HVAdCalls).Count | Should -Be 4 -Because 'the accounts were written before'
     }
-    It 'a no to the tickets skips the step, the proof still runs, exit 0' {
+    It 'a no to the tickets skips the task, the proof still runs, exit 0' {
         Set-HVAnswers @('y', 'y', 'y', 'y', 'y', 'n')
         Invoke-HVLinkRun | Should -Be 0
         Get-HVCallCount 'Invoke-TicketPurge' | Should -Be 0

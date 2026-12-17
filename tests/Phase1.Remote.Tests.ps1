@@ -1,11 +1,11 @@
-# Phase 1 over a remote session (RDP, PowerShell remoting): a switch step that would cut the network of the session
-# stops the phase before its first step with a FAIL, in a session that can ask; in a session that cannot ask (the dry
+# Step 1 over a remote session (RDP, PowerShell remoting): a switch task that would cut the network of the session
+# stops the step before its first task with a FAIL, in a session that can ask; in a session that cannot ask (the dry
 # run) it is a WARN. Ports without the host's address are fine, and so is a finish with no host card.
 
 BeforeAll { . (Join-Path $PSScriptRoot 'Helpers/Load.ps1') }
 AfterAll { Restore-HVEnvironment }
 
-Describe 'Phase 1: the switch step in a remote session' {
+Describe 'Step 1: the switch task in a remote session' {
     BeforeEach {
         Reset-HV -Kind 'running'
         Install-HVMocks
@@ -17,7 +17,7 @@ Describe 'Phase 1: the switch step in a remote session' {
         (Get-HVLineMatch "^WARN 1\.6 Switch: this server's own network").Count | Should -Be 1
         @(Get-HVChangeCalls).Count | Should -Be 0
     }
-    It 'the same in a session that can ask: FAIL, exit 1 before the first step, no change, no question' {
+    It 'the same in a session that can ask: FAIL, exit 1 before the first task, no change, no question' {
         Invoke-HVPortsPhase | Should -Be 1
         (Get-HVLineMatch "^FAIL 1\.6 Switch: this server's own network").Count | Should -Be 1
         @(Get-HVChangeCalls).Count | Should -Be 0
@@ -30,7 +30,7 @@ Describe 'Phase 1: the switch step in a remote session' {
     }
 }
 
-Describe 'Phase 1: a VLAN move to finish in a remote session' {
+Describe 'Step 1: a VLAN move to finish in a remote session' {
     BeforeEach {
         Reset-HV -Kind 'running'
         Install-HVMocks

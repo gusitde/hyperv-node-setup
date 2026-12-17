@@ -4,10 +4,10 @@
 # The files that hold the VM list of the site go in only after a yes. The first file of the zip, CONTENTS.txt,
 # lists the others: each with its size, the time it was last written and what it is, and what a reader sees.
 
-# The wizard's files that hold no VM list, each with what it is (CONTENTS.txt says it): the notes of the phases,
+# The wizard's files that hold no VM list, each with what it is (CONTENTS.txt says it): the notes of the steps,
 # the answers, the record of the moves and its copy, the record and the commands of the delegation, the names of
 # the ports, the RAID notes.
-$script:SupportStateKinds = [ordered]@{ 'HyperV-Node.phases.json' = 'the notes of the phases'; 'HyperV-Node.answers.json' = 'the answers'
+$script:SupportStateKinds = [ordered]@{ 'HyperV-Node.phases.json' = 'the notes of the steps'; 'HyperV-Node.answers.json' = 'the answers'
     'HyperV-Node.moves.json' = 'the record of the moves'; 'HyperV-Node.moves.json.bak' = 'the copy of the record of the moves'
     'HyperV-Node.delegation-record.json' = 'the record of the delegation'; 'HyperV-Node.delegation-commands.txt' = 'the commands of the delegation'
     'HyperV-Node.port-names.json' = 'the names of the ports'; 'HyperV-Node.raid.json' = 'the RAID notes'
@@ -17,12 +17,12 @@ $script:SupportVmListKinds = [ordered]@{ 'HyperV-Node.scan.json' = 'the scan: th
     'HyperV-Node.report.html' = 'the sizing report'; 'HyperV-Node.migration.html' = 'the migration report'
 }
 # The logs, by the end of their names, each with what it is (the detail log first: its name ends in .log as well).
-$script:SupportLogKinds = [ordered]@{ '.detail.log' = 'the detail log of a run: every line, question, answer, step and error, with its time'
+$script:SupportLogKinds = [ordered]@{ '.detail.log' = 'the detail log of a run: every line, question, answer, task and error, with its time'
     '.events.csv' = 'the Windows events of a run'; '.log' = 'the log of a run: what its window showed'
 }
 # The name of the list of the zip, its first file.
 $script:SupportListName = 'CONTENTS.txt'
-# Whether the first page named entry L after a failed step in this run (Write-SupportZipHint).
+# Whether the first page named helper L after a failed task in this run (Write-SupportZipHint).
 $script:SupportHintSaid = $false
 
 # The files for the zip, as full paths: the logs of the folder, then the wizard's files that are there;
@@ -46,7 +46,7 @@ function Get-SupportZipPath {
     return $path
 }
 
-# After an entry or a run that ended with a failed step (exit code 3): one INFO line that names entry L. At the
+# After an entry or a run that ended with a failed task (exit code 3): one INFO line that names helper L. At the
 # first page it says so after each such entry. $AtEnd (the run ends): it says to start the wizard again, and only
 # when the first page did not say it in this run already.
 function Write-SupportZipHint {
@@ -54,7 +54,7 @@ function Write-SupportZipHint {
     if ($ExitCode -ne 3 -or ($AtEnd -and $script:SupportHintSaid)) { return }
     $how = 'choose L on the first page'
     if ($AtEnd) { $how = 'start the wizard again and choose L on the first page' }
-    Write-Line 'INFO' "A step failed. To send its logs to support, $how`: it collects them in one zip (it only reads, and writes one zip file)."
+    Write-Line 'INFO' "A task failed. To send its logs to support, $how`: it collects them in one zip (it only reads, and writes one zip file)."
     $script:SupportHintSaid = $true
 }
 

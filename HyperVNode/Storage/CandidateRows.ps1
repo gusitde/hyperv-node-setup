@@ -17,7 +17,7 @@ function Get-StoragePartitionRows {
     if (-not $vol -or "$($vol.FileSystem)" -notin @('NTFS', 'ReFS')) {
         $fs = 'no file system'
         if ($vol -and "$($vol.FileSystem)") { $fs = "the file system $($vol.FileSystem)" }
-        $why = "${partText}: it has $fs, not NTFS or ReFS. If it holds nothing you need, format it NTFS in Disk Management, then choose phase 1 again."
+        $why = "${partText}: it has $fs, not NTFS or ReFS. If it holds nothing you need, format it NTFS in Disk Management, then choose step 1 again."
         Add-StorageWhyNot -Text $why -OnlyWhenEmpty $false
         return @()
     }
@@ -71,7 +71,7 @@ function Get-StorageFreeRows {
     if ($DiskInfo.Style -eq 'MBR' -and $free -ge $Min) {
         $text = '{0}: its {1} of free space is not used: it is an MBR disk (a volume on it ends at 2 TB). ' +
             'If the disk holds nothing you need, convert it to GPT (Disk Management: delete its volumes, ' +
-            'then right-click the disk > Convert to GPT Disk) and choose phase 1 again.'
+            'then right-click the disk > Convert to GPT Disk) and choose step 1 again.'
         Add-StorageWhyNot -Text ($text -f $Head, (Format-Size $free)) -OnlyWhenEmpty $false
     }
     return @()

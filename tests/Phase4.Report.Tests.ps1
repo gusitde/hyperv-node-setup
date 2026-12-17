@@ -1,12 +1,12 @@
-# Phase 4 (the report): Invoke-PhaseReport makes HyperV-Node.report.html from the SAVED scan; it reads one file and writes one page,
-# and touches no server. Steps: 4.1 Sizing, 4.2 Move time, 4.3 Checks, 4.4 Report page. The figures are worked out by hand in the
+# Step 4 (the report): Invoke-PhaseReport makes HyperV-Node.report.html from the SAVED scan; it reads one file and writes one page,
+# and touches no server. Tasks: 4.1 Sizing, 4.2 Move time, 4.3 Checks, 4.4 Report page. The figures are worked out by hand in the
 # comments (world of Initialize-HVScanWorld: host 32 logical processors, 256 GB, V: 6519.3 GB with 4000 GB free; the platform VM,
 # ERP-APP01 of version 9.9 and GPU01 are not in the fit: 4 VMs are: APP-SQL01, APP-WEB01, DYN01, FS01).
 
 BeforeAll { . (Join-Path $PSScriptRoot 'Helpers/Load.ps1') }
 AfterAll { Restore-HVEnvironment }
 
-Describe 'Phase 4: the report from the saved scan' {
+Describe 'Step 4: the report from the saved scan' {
     BeforeAll {
         Reset-HV -Kind 'ended'
         Install-HVMocks
@@ -25,10 +25,10 @@ Describe 'Phase 4: the report from the saved scan' {
     }
 
     Context 'the run' {
-        It 'four steps from the saved scan, exit 0, the page is written, nothing was moved' {
+        It 'four tasks from the saved scan, exit 0, the page is written, nothing was moved' {
             Invoke-HVTestReport | Should -Be 0
-            foreach ($id in '4.1', '4.2', '4.3', '4.4') { (Get-HVConsoleMatch "STEP \d/4 +$([regex]::Escape($id)) ").Count | Should -Be 1 -Because $id }
-            (Get-HVLineMatch '^OK Phase 4 is complete\. Nothing was moved\. Nothing on the cluster was changed\.$').Count | Should -Be 1
+            foreach ($id in '4.1', '4.2', '4.3', '4.4') { (Get-HVConsoleMatch "TASK \d/4 +$([regex]::Escape($id)) ").Count | Should -Be 1 -Because $id }
+            (Get-HVLineMatch '^OK Step 4 is complete\. Nothing was moved\. Nothing on the cluster was changed\.$').Count | Should -Be 1
             (Get-HVLineMatch '^OK The sizing report is in .*HyperV-Node\.report\.html \(open it in a browser; it needs no internet\)$').Count | Should -Be 1
             Test-Path -LiteralPath (Join-Path (Get-HVFolder) 'HyperV-Node.report.html') | Should -BeTrue
             @(Get-HVChangeCalls).Count | Should -Be 0; @($global:HVAdCalls).Count | Should -Be 0
@@ -63,7 +63,7 @@ Describe 'Phase 4: the report from the saved scan' {
             (Get-HVLineMatch '^INFO Findings: 2 FAIL, 8 WARN, 4 PASS, 6 INFO\. The report shows each with what to do\.$').Count | Should -Be 1
             (Get-HVLineMatch '^OK checked: 20 finding\(s\) are in the report$').Count | Should -Be 1
         }
-        It 'the table of the results shows the four steps as OK' {
+        It 'the table of the results shows the four tasks as OK' {
             $null = Invoke-HVTestReport
             foreach ($id in '4.1', '4.2', '4.3', '4.4') {
                 (Get-HVConsoleMatch "^  $([regex]::Escape($id)) +\S.* +OK +\d\d:\d\d").Count | Should -Be 1 -Because $id
@@ -116,7 +116,7 @@ Describe 'Phase 4: the report from the saved scan' {
             @($script:J.meta.PSObject.Properties.Name) -join ',' | Should -Be 'script,scannedAt,account,accountBlock'
             $script:J.meta.accountBlock | Should -BeExactly ''
         }
-        It 'phase 4 writes the report page and no VM list (that is phase 3''s file)' {
+        It 'step 4 writes the report page and no VM list (that is step 3''s file)' {
             Test-Path -LiteralPath (Join-Path (Get-HVFolder) 'HyperV-Node.vms.csv') | Should -BeFalse -Because 'this test folder holds only the copied scan'
         }
     }

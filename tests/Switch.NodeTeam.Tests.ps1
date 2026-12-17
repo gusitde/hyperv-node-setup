@@ -1,4 +1,4 @@
-# Step 1.6, making a team of two ports: with one address (the host card of the switch carries it, both drivers lose
+# Task 1.6, making a team of two ports: with one address (the host card of the switch carries it, both drivers lose
 # their VLAN) and with two addresses (the second address gets its own host card). A session that can ask says yes.
 
 BeforeAll { . (Join-Path $PSScriptRoot 'Helpers/Load.ps1') }
@@ -89,7 +89,7 @@ Describe 'Switch: a team with two addresses (a second host card)' {
         Should -Invoke New-NetIPAddress -Times 1 -Exactly -ParameterFilter { $IPAddress -eq '10.10.50.5' -and $InterfaceIndex -eq 5 }
         Should -Invoke New-NetIPAddress -Times 1 -Exactly -ParameterFilter { $IPAddress -eq '192.168.1.10' -and $InterfaceIndex -eq 6 }
         (Get-HVLineMatch ('The ports are as they were before \(driver VLAN and address\)\. ' +
-                'Check that the physical switch ports carry VLAN 50 and 125 tagged \(trunk\), then choose phase 1 again\.')).Count | Should -Be 1
+                'Check that the physical switch ports carry VLAN 50 and 125 tagged \(trunk\), then choose step 1 again\.')).Count | Should -Be 1
     }
     It 'one VLAN only: the hint names that one' {
         $global:HVWorld.Vlan = @{ Port1 = '125' }

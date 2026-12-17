@@ -1,4 +1,4 @@
-# Step 20.2 of chapter 2 for real (S-WHO-1 to S-WHO-13, without 5): who and where. The person signs in to Azure with a code, for
+# Task 7.2 of chapter 2 for real (S-WHO-1 to S-WHO-13, without 5): who and where. The person signs in to Azure with a code, for
 # this window only; then every answer that can be listed is chosen from a list that was read (the subscription, the resource
 # group, the place in Active Directory); this version works in one region, which is told. Two people take part: the
 # administrator who gives the rights and the person who does the work, as a rule two accounts; the person at the console says
@@ -19,7 +19,7 @@ AfterAll {
     Restore-HVEnvironment
 }
 
-Describe 'Step 20.2: who and where' {
+Describe 'Task 7.2: who and where' {
     BeforeEach {
         Reset-HV
         Install-HVMocks
@@ -57,7 +57,7 @@ Describe 'Step 20.2: who and where' {
         $file.azure.resourceGroup | Should -Be 'rg-azl-old'
         $file.azure.resourceGroupIsNew | Should -BeFalse
         $file.directory.unitPlace | Should -Be 'OU=Hosts,OU=Servers,DC=corp,DC=example'
-        # the answers are shown as a list, and the line that reads the step back stays short
+        # the answers are shown as a list, and the line that reads the task back stays short
         $run.Rows[0].Detail | Should -Be 'the file holds these answers; this window works in the subscription Production'
         $text | Should -Match '(?m)^Does the work \(this account\)\s+CORP\\consultant; in Azure consultant@partner\.example\s*$'
         $text | Should -Match '(?m)^Subscription\s+Production\s*$'
@@ -121,19 +121,19 @@ Describe 'Step 20.2: who and where' {
         (Get-Content -LiteralPath (Get-ChapterTwoParametersPath) -Raw | ConvertFrom-Json).directory.unitPlace | Should -Be 'OU=Clusters,DC=corp,DC=example'
     }
 
-    It 'S-WHO-7: a session that cannot ask, or a server without the tools, leaves the step out: no sign-in is started' {
+    It 'S-WHO-7: a session that cannot ask, or a server without the tools, leaves the task out: no sign-in is started' {
         Set-HVCanAsk $false
         $run = Invoke-HVWhoOnly -Answers @()
         $run.Rows[0].Result | Should -Be 'SKIP'
-        $run.Rows[0].Detail | Should -Be 'this session cannot ask: the questions of this step are asked at the console of the server'
+        $run.Rows[0].Detail | Should -Be 'this session cannot ask: the questions of this task are asked at the console of the server'
         Set-HVCanAsk $true
         $global:HVWho.Tools = 'missing'
         $run = Invoke-HVWhoOnly -Answers $script:Plain
-        $run.Rows[0].Detail | Should -Be 'a tool for it is not on this server (Az.Accounts, Az.Resources, RSAT-AD-PowerShell): step 20.1 installs it'
+        $run.Rows[0].Detail | Should -Be 'a tool for it is not on this server (Az.Accounts, Az.Resources, RSAT-AD-PowerShell): task 7.1 installs it'
         $global:HVWho.Calls.Count | Should -Be 0
     }
 
-    It 'S-WHO-8: the parameters file names its server, keeps the sections of other entries, and holds no secret' {
+    It 'S-WHO-8: the parameters file names its server, keeps the sections of other steps, and holds no secret' {
         Save-ChapterTwoParameters -Sections ([ordered]@{ cluster = [ordered]@{ name = 'AZL-NEW' } })
         (Invoke-HVWhoOnly -Answers $script:Plain).Rows[0].Result | Should -Be 'OK'
         $raw = Get-Content -LiteralPath (Get-ChapterTwoParametersPath) -Raw
@@ -148,7 +148,7 @@ Describe 'Step 20.2: who and where' {
         $env:COMPUTERNAME = 'HV-NODE-01'
     }
 
-    It 'S-WHO-9: an account that sees no enabled subscription stops the step with the sentence, and nothing is written' {
+    It 'S-WHO-9: an account that sees no enabled subscription stops the task with the sentence, and nothing is written' {
         $global:HVWho.Subscriptions = @($global:HVWho.Subscriptions | Where-Object { $_.State -ne 'Enabled' })
         $run = Invoke-HVWhoOnly -Answers @('', '')
         $run.Rows[0].Result | Should -Be 'FAIL'
@@ -156,14 +156,14 @@ Describe 'Step 20.2: who and where' {
         [System.IO.File]::Exists((Get-ChapterTwoParametersPath)) | Should -BeFalse
     }
 
-    It 'S-WHO-11: a parameters file that cannot be read is never written over: the step stops before its first question' {
+    It 'S-WHO-11: a parameters file that cannot be read is never written over: the task stops before its first question' {
         $path = Get-ChapterTwoParametersPath
         [System.IO.File]::WriteAllText($path, '{ "cluster": { "name": "AZL-NEW" }, "who": { "directoryAcc')
         $before = [System.IO.File]::ReadAllText($path)
         $run = Invoke-HVWhoOnly -Answers @('')
         $run.Rows[0].Result | Should -Be 'FAIL'
         $run.Rows[0].Detail | Should -Match 'the parameters file .+HyperV-Node\.newcluster\.json cannot be read \('
-        $run.Rows[0].Detail | Should -Match 'It is never written over: move it away, or put a good copy in its place, then choose the entry again\.$'
+        $run.Rows[0].Detail | Should -Match 'It is never written over: move it away, or put a good copy in its place, then choose the step again\.$'
         [System.IO.File]::ReadAllText($path) | Should -BeExactly $before
         $global:HVWho.Calls.Count | Should -Be 0
         { Save-ChapterTwoParameters -Sections ([ordered]@{ who = [ordered]@{ directoryAccount = 'x' } }) } | Should -Throw '*cannot be read*'
@@ -186,19 +186,19 @@ Describe 'Step 20.2: who and where' {
         (Get-ChapterTwoParametersState).State | Should -Be 'ok'
     }
 
-    It 'S-WHO-13: no line that the step writes is longer than the head of a step, 104 characters: none breaks in a word' {
+    It 'S-WHO-13: no line that the task writes is longer than the head of a task, 104 characters: none breaks in a word' {
         (Invoke-HVWhoOnly -Answers $script:Plain).Rows[0].Result | Should -Be 'OK'
         @(($global:HVConsole -join "`n") -split "`r?`n" | Where-Object { $_.Length -gt 104 }) | Should -BeNullOrEmpty
     }
 
-    It 'S-WHO-10: the entry names both real steps, in its head and in the title of its table' {
+    It 'S-WHO-10: the step names both real tasks, in its head and in the title of its table' {
         Set-HVCanAsk $false
-        $null = Invoke-ChapterTwoEntry -Key 20
-        $said = 'WARN IN THIS VERSION steps 20.1, 20.2* do their work for real, each after its own questions. ' +
-            'Every other step of this entry is a DRY RUN:'
+        $null = Invoke-ChapterTwoEntry -Key 7
+        $said = 'WARN IN THIS VERSION tasks 7.1, 7.2* do their work for real, each after its own questions. ' +
+            'Every other task of this step is a DRY RUN:'
         @($global:HVLines | Where-Object { $_ -like $said }).Count | Should -Be 1
-        ($global:HVConsole -join "`n") | Should -Match 'Entry 20 - Requirements and rights\s+\(steps 20\.1, 20\.2.* real, the others a dry run\)'
-        $writes = 'INFO 20.2 Who and where (real in this version): it writes one file, and changes nothing else'
+        ($global:HVConsole -join "`n") | Should -Match 'Step 7 - Check the requirements\s+\(tasks 7\.1, 7\.2.* real, the others a dry run\)'
+        $writes = 'INFO 7.2 Who and where (real in this version): it writes one file, and changes nothing else'
         @($global:HVLines | Where-Object { $_ -eq $writes }).Count | Should -Be 1
     }
 }

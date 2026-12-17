@@ -1,6 +1,6 @@
-# Step 20.1 for real: the tools of this server. The first step of chapter 2 that does its work: it reads which tools for
+# Task 7.1 for real: the tools of this server. The first task of chapter 2 that does its work: it reads which tools for
 # Azure and for Active Directory are on this server and, when one is missing, asks once and installs the missing ones.
-# Its texts stand in the data file of entry 20, like those of every step; what is missing now is added to them, so
+# Its texts stand in the data file of step 7, like those of every task; what is missing now is added to them, so
 # that the question is asked about exactly what will be installed.
 
 # The missing tools of a state, as their names.
@@ -9,7 +9,7 @@ function Get-ToolsStepMissing {
     return @($State | Where-Object { $_.State -ne 'there' } | ForEach-Object { $_.Tool.Name })
 }
 
-# The command line of the step for what is missing now, as the step will run it.
+# The command line of the task for what is missing now, as the task will run it.
 function Get-ToolsStepCommand {
     param([object[]]$State)
     $missing = @($State | Where-Object { $_.State -ne 'there' })
@@ -22,8 +22,8 @@ function Get-ToolsStepCommand {
     return ($parts -join '; ')
 }
 
-# The step, from its texts in the data file and from what is on this server now. With nothing missing it only reads.
-function New-ChapterTwoRealStep20x1 {
+# The task, from its texts in the data file and from what is on this server now. With nothing missing it only reads.
+function New-ChapterTwoRealStep7x1 {
     param($Data)
     $state = @(Get-ChapterTwoToolState)
     $missing = @(Get-ToolsStepMissing -State $state)
@@ -42,7 +42,7 @@ function New-ChapterTwoRealStep20x1 {
     return (New-FlowStep @step)
 }
 
-# Why the step is left out this time, or '': tools are missing and this session cannot ask. Nothing is installed then.
+# Why the task is left out this time, or '': tools are missing and this session cannot ask. Nothing is installed then.
 function Get-ToolsStepLeftOut {
     param($Step)
     $missing = @(Get-ToolsStepMissing -State @($Step.Data.State))
@@ -50,7 +50,7 @@ function Get-ToolsStepLeftOut {
     return "this session cannot ask: $($missing.Count) tool(s) are missing ($($missing -join ', ')), and nothing was installed"
 }
 
-# The work of the step: installs what is missing, reads the tools again, and shows the list.
+# The work of the task: installs what is missing, reads the tools again, and shows the list.
 function Invoke-ToolsStep {
     param($Ctx, $Step)
     $Ctx.Restart = [bool](Install-ChapterTwoTools -State @($Step.Data.State))
@@ -58,13 +58,13 @@ function Invoke-ToolsStep {
     Write-Table (Get-ChapterTwoToolRows -State @($Step.Data.State))
 }
 
-# Reads the step back: every tool is there, Windows asks for no restart, and every module is signed by Microsoft.
+# Reads the task back: every tool is there, Windows asks for no restart, and every module is signed by Microsoft.
 function Test-ToolsStep {
     param($Ctx, $Step)
     $state = @($Step.Data.State)
     $modules = @($state | Where-Object { $_.Tool.Kind -eq 'gallery' })
     $good = "the $($modules.Count) modules (each signed by Microsoft) and the $($state.Count - $modules.Count) Windows features are on this server"
-    $restart = 'Windows asks for a restart after the features: restart this server, then choose entry 20 again'
+    $restart = 'Windows asks for a restart after the features: restart this server, then choose step 7 again'
     if ($Ctx.Restart) { return (New-StepCheck -Ok $false -Good $good -Bad $restart) }
     $missing = @(Get-ToolsStepMissing -State $state)
     if ($missing.Count -gt 0) { return (New-StepCheck -Ok $false -Good $good -Bad "still not on this server: $($missing -join ', ')") }

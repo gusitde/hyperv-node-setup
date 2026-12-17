@@ -1,12 +1,12 @@
-# Step 29.1 for real: the cluster that gets a new server. It asks which cluster is meant, from the list of the
+# Task 16.1 for real: the cluster that gets a new server. It asks which cluster is meant, from the list of the
 # clusters that Active Directory knows, finds one of its nodes, and reads the cluster through that node: its nodes,
 # the version of its system, where it lives in Azure, its networks, its storage, its witness (Cluster/Read.ps1). It
 # judges what must hold before a server joins (Cluster/Lines.ps1) and shows what a new server must match
-# (Cluster/Rows.ps1). What it read is kept for the steps after it in this run: they take the facts of the cluster
-# from the cluster, not from a text that was typed. The step changes nothing, on no server.
+# (Cluster/Rows.ps1). What it read is kept for the tasks after it in this run: they take the facts of the cluster
+# from the cluster, not from a text that was typed. The task changes nothing, on no server.
 
-# The step, from its texts in the data file. Its questions are its own: it asks no yes before them.
-function New-ChapterTwoRealStep29x1 {
+# The task, from its texts in the data file. Its questions are its own: it asks no yes before them.
+function New-ChapterTwoRealStep16x1 {
     param($Data)
     $step = @{ Id = "$($Data.Id)"; Name = "$($Data.Name)"; Marks = @($Data.Marks); What = @($Data.What); Why = @($Data.Why)
         Command = "$($Data.Command)"; Data = @{ Reads = "$($Data.Reads)"; Lines = @(); Cluster = $null }; Again = $true }
@@ -16,13 +16,13 @@ function New-ChapterTwoRealStep29x1 {
     return (New-FlowStep @step)
 }
 
-# Why the step is left out this time, or '': this session cannot ask.
+# Why the task is left out this time, or '': this session cannot ask.
 function Get-ClusterStepLeftOut {
     if (Test-CanAsk) { return '' }
     return 'this session cannot ask: the cluster is chosen at the console of the server'
 }
 
-# A name of a computer, typed: of a cluster or of one of its nodes. Three tries; then the step ends.
+# A name of a computer, typed: of a cluster or of one of its nodes. Three tries; then the task ends.
 function Read-ClusterTypedName {
     param([string]$Ask)
     for ($try = 1; $try -le 3; $try++) {
@@ -36,7 +36,7 @@ function Read-ClusterTypedName {
 # Which cluster is meant: chosen from the clusters that the directory knows. The last line of the list is for a
 # cluster that the list does not have: its name is typed. A directory that cannot be read, or knows no cluster,
 # leaves the typed name. $Question and $Ask: the question over the list, and the words before a typed name; they
-# are those of step 29.1 unless a step gives its own. Returns @{ Name; Place }; Place is '' for a typed name.
+# are those of task 16.1 unless a task gives its own. Returns @{ Name; Place }; Place is '' for a typed name.
 function Read-ClusterChoice {
     param([string]$Question = 'Which cluster gets the new server?', [string]$Ask = 'The name of the cluster that gets the new server')
     $known = @()
@@ -88,8 +88,8 @@ function Get-ChapterTwoClusterFacts {
     return $cluster
 }
 
-# The work of the step: the cluster, one of its nodes, what that node answers, the lines, and what a new server
-# must match. What was read is kept for the steps after this one.
+# The work of the task: the cluster, one of its nodes, what that node answers, the lines, and what a new server
+# must match. What was read is kept for the tasks after this one.
 function Invoke-ClusterStep {
     param($Ctx, $Step)
     $choice = Read-ClusterChoice

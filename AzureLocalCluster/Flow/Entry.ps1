@@ -1,18 +1,18 @@
-# One entry of chapter 2: what it is for, the list of its steps, its steps one by one, and its results table.
-# In this build most steps are a dry run: shown and asked as they will be, and nothing is changed. A step that this
-# build has for real does its work between them (Tools/Step.ps1 is the first): the head of the entry, the list and
+# One step of chapter 2: what it is for, the list of its tasks, its tasks one by one, and its results table.
+# In this build most tasks are a dry run: shown and asked as they will be, and nothing is changed. A task that this
+# build has for real does its work between them (Tools/Step.ps1 is the first): the head of the step, the list and
 # the results table say which is which.
 
-# True when an entry still has a step that only shows itself. The page then marks an entry that ran as shown as a
-# dry run, never as done (Start/ChapterTwo.ps1 of HyperVNode). An entry whose steps are all real is none.
+# True when a step still has a task that only shows itself. The page then marks a step that ran as shown as a
+# dry run, never as done (Start/ChapterTwo.ps1 of HyperVNode). A step whose tasks are all real is none.
 function Test-ChapterTwoEntryDry {
     param([int]$Key)
-    $steps = @((Get-ChapterTwoEntry -Key $Key).Steps | ForEach-Object { New-ChapterTwoFlowStep -Data $_ })
+    $steps = @((Get-ChapterTwoEntry -Key $Key).Tasks | ForEach-Object { New-ChapterTwoFlowStep -Data $_ })
     return (@($steps | Where-Object { -not $_.Action }).Count -gt 0)
 }
 
-# A step of the data file as a step of the flow: the real step when this build has one for it (a function named
-# New-ChapterTwoRealStep and the id with x for its dot: New-ChapterTwoRealStep20x1), else the step of the dry run.
+# A task of the data file as a task of the flow: the real task when this build has one for it (a function named
+# New-ChapterTwoRealStep and the id with x for its dot: New-ChapterTwoRealStep7x1), else the task of the dry run.
 function New-ChapterTwoFlowStep {
     param($Data)
     $maker = "New-ChapterTwoRealStep$("$($Data.Id)" -replace '\.', 'x')"
@@ -20,21 +20,21 @@ function New-ChapterTwoFlowStep {
     return (New-ChapterTwoStep -Data $Data)
 }
 
-# The steps that do their work for real, in words: 'step 20.1', 'steps 20.1 and 20.2', 'steps 20.1, 20.2 and 20.3';
-# '' when the entry has none.
+# The tasks that do their work for real, in words: 'task 7.1', 'tasks 7.1 and 7.2', 'tasks 7.1, 7.2 and 7.3';
+# '' when the step has none.
 function Get-ChapterTwoRealText {
     param([object[]]$Steps)
     $ids = @($Steps | Where-Object { $_.Action } | ForEach-Object { "$($_.Id)" })
     if ($ids.Count -eq 0) { return '' }
-    if ($ids.Count -eq 1) { return "step $($ids[0])" }
-    return "steps $(@($ids[0..($ids.Count - 2)]) -join ', ') and $($ids[-1])"
+    if ($ids.Count -eq 1) { return "task $($ids[0])" }
+    return "tasks $(@($ids[0..($ids.Count - 2)]) -join ', ') and $($ids[-1])"
 }
 
-# The lines that open an entry: what it is for, where it runs, what kind of entry it is, its way back, and which
-# of its steps do real work in this build: one, some, or all of them.
+# The lines that open a step: what it is for, where it runs, what kind of step it is, its way back, and which
+# of its tasks do real work in this build: one, some, or all of them.
 function Write-ChapterTwoEntryHead {
     param($Entry, [object[]]$Steps = @())
-    Write-Title "Entry $($Entry.Key) - $($Entry.Title)"
+    Write-Title "Step $($Entry.Key) - $($Entry.Title)"
     Write-Explain @($Entry.Lead)
     Write-Line 'INFO' "Runs on: $($Entry.Runs)."
     Write-Line 'INFO' "$($Entry.Kind)"
@@ -42,27 +42,27 @@ function Write-ChapterTwoEntryHead {
     $real = Get-ChapterTwoRealText -Steps $Steps
     $dry = @($Steps | Where-Object { -not $_.Action }).Count
     if ($real -and $dry -eq 0) {
-        Write-Line 'WARN' 'IN THIS VERSION every step of this entry does its work for real, each after its own questions.'
+        Write-Line 'WARN' 'IN THIS VERSION every task of this step does its work for real, each after its own questions.'
         return
     }
     if ($real) {
         $does = 'does its work for real, after its own question'
-        if ($real -like 'steps *') { $does = 'do their work for real, each after its own questions' }
-        Write-Line 'WARN' "IN THIS VERSION $real $does. Every other step of this entry is a DRY RUN:"
-        Write-Line 'WARN' 'it is shown and asked as it will be, and changes nothing. The names and figures in the texts of those steps are examples.'
+        if ($real -like 'tasks *') { $does = 'do their work for real, each after its own questions' }
+        Write-Line 'WARN' "IN THIS VERSION $real $does. Every other task of this step is a DRY RUN:"
+        Write-Line 'WARN' 'it is shown and asked as it will be, and changes nothing. The names and figures in the texts of those tasks are examples.'
         return
     }
-    Write-Line 'WARN' 'DRY RUN OF CHAPTER 2: every step is shown and asked as it will be, and nothing is changed.'
+    Write-Line 'WARN' 'DRY RUN OF CHAPTER 2: every task is shown and asked as it will be, and nothing is changed.'
     Write-Line 'WARN' 'No server, no directory and no cloud is touched. The names and figures in the texts are examples.'
 }
 
-# The list before the steps, as a phase of chapter 1 shows it: TODO for a step that will change something,
-# INFO for a step that only reads, or that writes one file of its own and changes nothing else. A step that does
+# The list before the tasks, as a step of chapter 1 shows it: TODO for a task that will change something,
+# INFO for a task that only reads, or that writes one file of its own and changes nothing else. A task that does
 # real work in this build says so.
 function Write-ChapterTwoDryList {
     param([object[]]$Steps)
     $title = 'Dry run first: nothing is changed'
-    if (Get-ChapterTwoRealText -Steps $Steps) { $title = 'The steps of this entry' }
+    if (Get-ChapterTwoRealText -Steps $Steps) { $title = 'The tasks of this step' }
     Write-Title $title
     foreach ($step in @($Steps)) {
         $kind = ''
@@ -74,11 +74,11 @@ function Write-ChapterTwoDryList {
     }
 }
 
-# Runs the steps of an entry in order: a real step through the step engine of the wizard, any other as a dry run.
-# It ends at the last step, at a question answered with no, or at a step that failed. Returns @{ Exit; Rows }: Exit 0
-# when every step was shown or done, 1 when a step read everything and found a line missing or not checked (the
-# entry goes on after such a step), 2 when an answer stopped the entry, 3 when a step failed. A sign-in to an iDRAC
-# that a step of the entry made is given back when the entry ends, however it ends; before that, what an install
+# Runs the tasks of a step in order: a real task through the task engine of the wizard, any other as a dry run.
+# It ends at the last task, at a question answered with no, or at a task that failed. Returns @{ Exit; Rows }: Exit 0
+# when every task was shown or done, 1 when a task read everything and found a line missing or not checked (the
+# step goes on after such a task), 2 when an answer stopped the step, 3 when a task failed. A sign-in to an iDRAC
+# that a task of the step made is given back when the step ends, however it ends; before that, what an install
 # opened on this server is closed, and its image is deleted.
 function Invoke-ChapterTwoSteps {
     param([object[]]$Steps, $Ctx = @{ Exit = $null; Restart = $false })
@@ -101,11 +101,11 @@ function Invoke-ChapterTwoSteps {
     return @{ Exit = $exit; Rows = @(Get-FlowRows -Steps $Steps -Rows $rows) }
 }
 
-# One entry of chapter 2, by its key (20 to 30). Returns its exit code.
+# One step of chapter 2, by its key (7 to 17). Returns its exit code.
 function Invoke-ChapterTwoEntry {
     param([int]$Key)
     $entry = Get-ChapterTwoEntry -Key $Key
-    $steps = @($entry.Steps | ForEach-Object { New-ChapterTwoFlowStep -Data $_ })
+    $steps = @($entry.Tasks | ForEach-Object { New-ChapterTwoFlowStep -Data $_ })
     Write-ChapterTwoEntryHead -Entry $entry -Steps $steps
     Write-ChapterTwoDryList -Steps $steps
     $run = Invoke-ChapterTwoSteps -Steps $steps
@@ -113,7 +113,7 @@ function Invoke-ChapterTwoEntry {
     $kind = 'dry run'
     $real = Get-ChapterTwoRealText -Steps $steps
     if ($real) { $kind = "$real real, the others a dry run" }
-    if ($real -and @($steps | Where-Object { -not $_.Action }).Count -eq 0) { $kind = 'every step real' }
-    Write-FlowSummary -Title "Entry $Key - $($entry.Title)" -Kind $kind -Rows $run.Rows
+    if ($real -and @($steps | Where-Object { -not $_.Action }).Count -eq 0) { $kind = 'every task real' }
+    Write-FlowSummary -Title "Step $Key - $($entry.Title)" -Kind $kind -Rows $run.Rows
     return [int]$run.Exit
 }

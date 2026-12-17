@@ -1,4 +1,4 @@
-# The sizing report (phase 4), part 5: two findings of the path. Add-ReportNetworkCheck: a WARN "No migration network in common
+# The sizing report (step 4), part 5: two findings of the path. Add-ReportNetworkCheck: a WARN "No migration network in common
 # with ..." only when this host AND the node both name their networks and share none. The account that scanned: meta.accountBlock
 # gives a WARN when the delegation is complete.
 

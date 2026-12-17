@@ -1,5 +1,5 @@
-# Yes in any case: the typed word yes (YES, Yes, yes) that the erase step and the restart question need, and the
-# y or n of the go question and the other steps. Fictional names only.
+# Yes in any case: the typed word yes (YES, Yes, yes) that the erase task and the restart question need, and the
+# y or n of the go question and the other tasks. Fictional names only.
 
 BeforeAll { . (Join-Path $PSScriptRoot 'Helpers/Load.ps1') }
 AfterAll { Restore-HVEnvironment }
@@ -15,7 +15,7 @@ Describe 'Yes in any case: the word' {
     It 'Test-Yes of nothing is false' {
         Test-Yes $null | Should -BeFalse
     }
-    It 'the help of the launcher names the typed word yes for the step that erases a disk' {
+    It 'the help of the launcher names the typed word yes for the task that erases a disk' {
         $path = Join-Path $global:HVRoot 'Setup-HyperVNode.ps1'
         $help = [System.Management.Automation.Language.Parser]::ParseFile($path, [ref]$null, [ref]$null).GetHelpContent()
         $help.Description | Should -Match 'asks yes or no \(the typed word yes before a disk\s+is erased\)'
@@ -23,7 +23,7 @@ Describe 'Yes in any case: the word' {
     }
 }
 
-Describe 'Yes in any case: the erase step of phase 1' {
+Describe 'Yes in any case: the erase task of step 1' {
     BeforeEach {
         Reset-HV -Kind 'running'
         Install-HVMocks
@@ -75,7 +75,7 @@ Describe 'Yes in any case: the restart question' {
     }
 }
 
-Describe 'Yes in any case: the steps that take y or n (Prepare the test VM for a move)' {
+Describe 'Yes in any case: the tasks that take y or n (Prepare the test VM for a move)' {
     BeforeEach {
         Reset-HV -Kind 'ended'
         Install-HVMocks

@@ -1,7 +1,7 @@
-# Phase 5, flow T, step T.5 "Out of the cluster's care" with a test VM that does not run. The step shows whether a RUNNING VM keeps
+# Step 5, flow T, task T.5 "Out of the cluster's care" with a test VM that does not run. The task shows whether a RUNNING VM keeps
 # running when its role is removed, so with a test VM that is off it changes nothing: it reads the state on the node before anything
 # is changed and fails with what to do. The role stays, the care of the trip is left as it was, the trip stays open, and the next
-# 'Prove the path' starts at step T.5 again. The end line of the proof is then that of a no at T.5. Fictional names only. ASCII only.
+# 'Prove the path' starts at task T.5 again. The end line of the proof is then that of a no at T.5. Fictional names only. ASCII only.
 
 BeforeAll {
     . (Join-Path $PSScriptRoot 'Helpers/Load.ps1')
@@ -18,7 +18,7 @@ BeforeAll {
     # What T.5 says when the test VM does not run, for a state.
     function script:Get-OffText {
         param([string]$State)
-        return ("the test VM is $State on AZL-N1: this step shows whether a running VM keeps running. Start it on AZL-N1 (Start-VM), then " +
+        return ("the test VM is $State on AZL-N1: this task shows whether a running VM keeps running. Start it on AZL-N1 (Start-VM), then " +
             "choose 'Prove the path' again; nothing was changed")
     }
 }
@@ -42,19 +42,19 @@ Describe 'A no at T.5, then the test VM is off on the node when the next proof r
         $script:Console3 = @($global:HVConsole)
         $script:Rec3 = Get-HVProofRecord
     }
-    It 'the first proof ends at the no, and its end line says that the next proof starts at step T.5 (the control)' {
+    It 'the first proof ends at the no, and its end line says that the next proof starts at task T.5 (the control)' {
         $script:One.Exit | Should -Be 2
-        $line = "WARN The test VM stays on AZL-N1 under the cluster's care. The next 'Prove the path' starts at step T.5."
+        $line = "WARN The test VM stays on AZL-N1 under the cluster's care. The next 'Prove the path' starts at task T.5."
         Get-Said -Lines $script:Lines1 -Line $line | Should -Be 1
     }
-    It 'the next proof starts at step T.5, which fails before anything is changed and says what to do; exit 3; the end line is that of a no at T.5' {
-        @($script:Console2 | Where-Object { $_ -match '^\s+STEP 1/3\s+T\.5\s+Out of the cluster''s care' }).Count | Should -Be 1
+    It 'the next proof starts at task T.5, which fails before anything is changed and says what to do; exit 3; the end line is that of a no at T.5' {
+        @($script:Console2 | Where-Object { $_ -match '^\s+TASK 1/3\s+T\.5\s+Out of the cluster''s care' }).Count | Should -Be 1
         $script:Two.Exit | Should -Be 3
         $script:Two.Calls.Count | Should -Be 0
-        $fail = "FAIL Step T.5 Out of the cluster's care failed: $(Get-OffText -State 'Off')"
+        $fail = "FAIL Task T.5 Out of the cluster's care failed: $(Get-OffText -State 'Off')"
         Get-Said -Lines $script:Lines2 -Line $fail | Should -Be 1
         @($script:Lines2 | Where-Object { $_ -match 'this cluster stops a VM that leaves its care' }).Count | Should -Be 0
-        $kept = "WARN The test VM stays on AZL-N1 under the cluster's care. The next 'Prove the path' starts at step T.5. Start it there first (Start-VM)."
+        $kept = "WARN The test VM stays on AZL-N1 under the cluster's care. The next 'Prove the path' starts at task T.5. Start it there first (Start-VM)."
         Get-Said -Lines $script:Lines2 -Line $kept | Should -Be 1
         @($script:Lines2 | Where-Object { $_ -match '^WARN .*bring it back' }).Count | Should -Be 0
         @($script:Lines2 | Where-Object { $_ -match '^WARN The test VM' }).Count | Should -Be 1
@@ -68,8 +68,8 @@ Describe 'A no at T.5, then the test VM is off on the node when the next proof r
         $script:Rec2.proof | Should -BeNullOrEmpty
         $script:Places2 | Should -Contain 'VM01@azl-n1=Off'
     }
-    It 'once the test VM runs again, the next proof starts at step T.5 again and proves the care' {
-        @($script:Console3 | Where-Object { $_ -match '^\s+STEP 1/3\s+T\.5\s+Out of the cluster''s care' }).Count | Should -Be 1
+    It 'once the test VM runs again, the next proof starts at task T.5 again and proves the care' {
+        @($script:Console3 | Where-Object { $_ -match '^\s+TASK 1/3\s+T\.5\s+Out of the cluster''s care' }).Count | Should -Be 1
         $script:Three.Exit | Should -Be 0
         $script:Three.Calls | Should -Be @('Remove-ClusterGroup', 'Move-VM')
         $script:Rec3.proof.care | Should -Be 'proven'
@@ -77,7 +77,7 @@ Describe 'A no at T.5, then the test VM is off on the node when the next proof r
     }
 }
 
-Describe 'Step T.5 reads the test VM on its node before it changes anything' {
+Describe 'Task T.5 reads the test VM on its node before it changes anything' {
     BeforeEach {
         Reset-HV
         Install-HVMocks
@@ -89,7 +89,7 @@ Describe 'Step T.5 reads the test VM on its node before it changes anything' {
         $node = @{ Name = 'AZL-N1'; Fqdn = 'azl-n1.corp.example' }
         $script:Ctx = @{ Id = $script:Id; Name = 'VM01'; Node = $node; Trip = @{ id = $script:Id }; Run = @{ ClusterAddress = 'AZL-OLD'; Record = @{} } }
     }
-    It 'a test VM that is <State> on its node: the step throws with what to do, removes no role and notes no care' -ForEach @(
+    It 'a test VM that is <State> on its node: the task throws with what to do, removes no role and notes no care' -ForEach @(
         @{ State = 'Off' }
         @{ State = 'Saved' }
     ) {
@@ -100,7 +100,7 @@ Describe 'Step T.5 reads the test VM on its node before it changes anything' {
         @($global:HVCareNoted).Count | Should -Be 0
         $script:Ctx.CareKept | Should -Be 'off'
     }
-    It 'the test VM is not on its node: the step throws, removes no role and notes no care' {
+    It 'the test VM is not on its node: the task throws, removes no role and notes no care' {
         Mock Get-MoveVM { $null }
         { Invoke-MoveCareOffTest -Ctx $script:Ctx } | Should -Throw -ExpectedMessage 'the test VM is not on AZL-N1 any more: nothing was changed'
         Should -Invoke Remove-ClusterVMGroup -Times 0 -Exactly
@@ -116,7 +116,7 @@ Describe 'Step T.5 reads the test VM on its node before it changes anything' {
     }
 }
 
-Describe 'The end line of a proof whose step T.5 failed, read by where the test VM is' {
+Describe 'The end line of a proof whose task T.5 failed, read by where the test VM is' {
     BeforeEach {
         Reset-HV
         Install-HVMocks
@@ -129,7 +129,7 @@ Describe 'The end line of a proof whose step T.5 failed, read by where the test 
         Mock Find-MoveVM { @{ Here = $false; Nodes = @('AZL-N1'); Unread = @() } }
         $script:Ctx.CareKept = 'off'
         Write-MoveTestEnd -Ctx $script:Ctx -Rows $script:Rows
-        $want = "WARN The test VM stays on AZL-N1 under the cluster's care. The next 'Prove the path' starts at step T.5. Start it there first (Start-VM)."
+        $want = "WARN The test VM stays on AZL-N1 under the cluster's care. The next 'Prove the path' starts at task T.5. Start it there first (Start-VM)."
         Get-Said -Lines $global:HVLines -Line $want | Should -Be 1
         @($global:HVLines | Where-Object { $_ -match '^WARN ' }).Count | Should -Be 1
     }
@@ -137,7 +137,7 @@ Describe 'The end line of a proof whose step T.5 failed, read by where the test 
         Mock Find-MoveVM { @{ Here = $false; Nodes = @('AZL-N2'); Unread = @() } }
         $script:Ctx.CareKept = 'gone'
         Write-MoveTestEnd -Ctx $script:Ctx -Rows $script:Rows
-        $want = "WARN The test VM is on AZL-N2 now, not on AZL-N1, under the cluster's care. The next 'Prove the path' starts at step T.5."
+        $want = "WARN The test VM is on AZL-N2 now, not on AZL-N1, under the cluster's care. The next 'Prove the path' starts at task T.5."
         Get-Said -Lines $global:HVLines -Line $want | Should -Be 1
         @($global:HVLines | Where-Object { $_ -match '^WARN ' }).Count | Should -Be 1
     }

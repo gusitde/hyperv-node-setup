@@ -1,4 +1,4 @@
-# The scan (phase 3), part 8: the transfer test against one node: Measure-TransferPath with the passes mocked (Measure-FileRate
+# The scan (step 3), part 8: the transfer test against one node: Measure-TransferPath with the passes mocked (Measure-FileRate
 # returns @{ MBps; Direct }), the checks before it writes anything (Get-TransferBlock), the cap at the link speed. There is one read
 # pass; the result keys are measured, node, sizeMB, diskWriteMBps, uploadMBps, downloadMBps, error, direct, capped; 1 Gbps = 119.209 MB/s.
 

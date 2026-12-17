@@ -1,7 +1,7 @@
-# The way to a system that entry 27 has just installed: Windows Remote Management over HTTPS (port 5986) at the
+# The way to a system that step 14 has just installed: Windows Remote Management over HTTPS (port 5986) at the
 # address of the plan, as the local administrator whose password was typed when the install image was made. The
 # new system is in no domain yet and carries a certificate that it made for itself, so that certificate cannot be
-# checked: the server is proven by its service tag instead, read through the session, before a step acts on it.
+# checked: the server is proven by its service tag instead, read through the session, before a task acts on it.
 # The password is kept for the run alone; a later run asks for it once. It is never saved and never shown.
 
 # Runs a script on the new system and gives back what it returns. It is the one place of chapter 2 that reaches a
@@ -14,14 +14,14 @@ function Invoke-ChapterTwoOnNewServer {
     return (Invoke-Command @ask)
 }
 
-# The password of the local administrator of the new system: the one of step 27.4 when this run made the image;
-# else it is asked once in this run, and kept for the steps that follow.
+# The password of the local administrator of the new system: the one of task 14.4 when this run made the image;
+# else it is asked once in this run, and kept for the tasks that follow.
 function Get-NewSystemSecret {
     param($Ctx)
     if ($Ctx.Install -and $Ctx.Install.Secret) { return $Ctx.Install.Secret }
     if ($Ctx.NewSecret) { return $Ctx.NewSecret }
     if (-not (Test-CanAsk)) { return $null }
-    Write-Explain @('The steps from here on work in the new system, as its local administrator: with the password that was',
+    Write-Explain @('The tasks from here on work in the new system, as its local administrator: with the password that was',
         'typed when its install image was made. It is not shown, not logged and not saved.')
     $Ctx.NewSecret = Read-GuestSecret -Prompt '  Password of the local administrator of the new system (it is not shown)'
     return $Ctx.NewSecret
@@ -35,14 +35,14 @@ $script:NewSystemWho = {
     @{ Name = "$env:COMPUTERNAME"; Tag = "$($bios.SerialNumber)".Trim(); Build = "$($os.Version)"; Installed = $installed }
 }
 
-# Why a step of the new system is left out, or '': step 27.1 has not named the server in this run.
+# Why a task of the new system is left out, or '': task 14.1 has not named the server in this run.
 function Get-NewSystemLeftOut {
     param($Ctx)
     if ($Ctx -and $Ctx.Idrac -and $Ctx.Idrac.Plan) { return '' }
-    return 'step 27.1 has not named the server in this run: this step works in the new system of that server'
+    return 'task 14.1 has not named the server in this run: this task works in the new system of that server'
 }
 
-# The new system of the server that step 27.1 named, proven by its service tag: @{ Address; Credential; Name; Tag;
+# The new system of the server that task 14.1 named, proven by its service tag: @{ Address; Credential; Name; Tag;
 # Build; Installed }. It is opened once in a run. Throws when the system cannot be reached, or is another server.
 function Open-ChapterTwoNewServer {
     param($Ctx)

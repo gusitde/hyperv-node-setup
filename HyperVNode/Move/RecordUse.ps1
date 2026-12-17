@@ -1,4 +1,4 @@
-# What the flows of phase 5 ask of the record of the moves, and the entries they write into it. The
+# What the flows of step 5 ask of the record of the moves, and the entries they write into it. The
 # record in memory is changed here; Save-MoveRecord or Save-MoveIntent writes it.
 
 # Adds an entry to the record in memory. The entry stays the same object: the flow fills in how the
@@ -48,7 +48,7 @@ function Get-MoveHomeEntry {
 
 # The VMs that the record shows on a node without the cluster's care, their entries closed: for each
 # id whose latest entry went to the cluster with the result "moved, without the cluster's care: <why>"
-# (a plain no at step O.3, or this server makes no role). The entries, oldest first.
+# (a plain no at task O.3, or this server makes no role). The entries, oldest first.
 function Get-MoveNoCareEntries {
     param($Record)
     $out = @()
@@ -94,7 +94,7 @@ function Test-MoveProof {
 # parameters of Test-MovePlan: the way of the pair, and Hyper-V's answer for a clustered test VM
 # when the proof is for this cluster and holds one (a proof of an earlier version can; a proof made
 # by moving a test VM from the cluster holds none). Without such an answer (Unproven) what Hyper-V
-# says under the cluster's care is checked again at step I.3. A proof made for another cluster says
+# says under the cluster's care is checked again at task I.3. A proof made for another cluster says
 # nothing here: then the way of the run, and whether the operator said yes to a move without the proof.
 function Get-MoveRoleProof {
     param($Run)
@@ -177,7 +177,7 @@ function New-MoveEntry {
 
 # The entries that a run left half done: for each id its latest entry, when it is one of way 'to
 # this server' with the result 'removing role' or 'role removed', or of way 'to the cluster' with
-# 'moving' or 'moved' (the run ended before its care step). The test VM's trip is not counted.
+# 'moving' or 'moved' (the run ended before its care task). The test VM's trip is not counted.
 function Get-MoveLeft {
     param($Record)
     $open = @()

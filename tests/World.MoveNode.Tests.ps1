@@ -1,4 +1,4 @@
-# The stand-in world of phase 5 (Move VMs), part 4: the state of a node (Get-ClusterNode), the answers for an id that is not there, a
+# The stand-in world of step 5 (Move VMs), part 4: the state of a node (Get-ClusterNode), the answers for an id that is not there, a
 # role that leaves late (UnclusterPolls), a cluster that moves a VM by itself, the settings of a role, and the port profile of a card.
 
 BeforeAll { . (Join-Path $PSScriptRoot 'Helpers/Load.ps1') }
@@ -64,9 +64,9 @@ Describe 'the ports of a move: TCP 6600 for live migration and 445 for the files
         Test-TcpPort -ComputerName 'azl-n2.corp.example' -Port 445 | Should -BeTrue
         Test-TcpPort -ComputerName 'azl-n3.corp.example' -Port 6600 | Should -BeTrue
     }
-    It 'the link of phase 2 shows the closed port on that node only' {
+    It 'the link of step 2 shows the closed port on that node only' {
         $script:W.Ports['azl-n2.corp.example:445'] = $false
-        # Since 2.0.1 the link confirms the cluster against the name that was asked: the settings name it, as phase 5's do.
+        # Since 2.0.1 the link confirms the cluster against the name that was asked: the settings name it, as step 5's do.
         $link = Get-ClusterLink -Cfg (New-HVCfg -Extra @{ ClusterName = 'AZL-OLD' }) -Running $true
         $link.Error | Should -BeNullOrEmpty
         $n2 = @($link.Nodes | Where-Object { $_.Name -eq 'AZL-N2' })[0]

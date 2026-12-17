@@ -1,7 +1,7 @@
-# The rules of the addresses that step 22.2 asks: the management network of the new cluster (its gateway, its size,
+# The rules of the addresses that task 9.2 asks: the management network of the new cluster (its gateway, its size,
 # its DNS servers), the address of each server and of its iDRAC, the six addresses in a row for the cluster's own
 # services, and the VLANs of the storage networks. Each rule answers as the rules in Rules.ps1 do: @{ Value; Doubt }.
-# A rule asks no network: whether an address is free is the work of step 22.3. The rules come from Microsoft's pages
+# A rule asks no network: whether an address is free is the work of task 9.3. The rules come from Microsoft's pages
 # for the deployment of Azure Local (prerequisites, network considerations).
 
 # The ranges that Azure Local keeps for itself: no address of the plan lies in them.

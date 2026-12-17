@@ -117,7 +117,7 @@ function Get-MoveCopyBreakSide {
 }
 
 # The line before a move by copy: what a closed window leaves, and what the next start offers, in the
-# order of the WARN lines of a break (Get-MoveCopyBrokenOffer): the cluster role first when step I.2
+# order of the WARN lines of a break (Get-MoveCopyBrokenOffer): the cluster role first when task I.2
 # removed it. Both computers are named; a VM that is off stays off, and no start is offered for it.
 function Get-MoveCopyBreakText {
     param($Plan)
@@ -150,7 +150,7 @@ function Get-MoveCopyOffText {
     return "it was $State before the copy"
 }
 
-# What the record shows of the cluster role of a VM of flow I whose copy was broken off: step I.2
+# What the record shows of the cluster role of a VM of flow I whose copy was broken off: task I.2
 # removed it (its entry says 'role removed'), as a sentence that starts with a blank, or ''. Read from
 # the record in memory only, and never throws: it is said in the finally of a copy that was broken off.
 function Get-MoveCopyBrokenRole {
@@ -161,19 +161,19 @@ function Get-MoveCopyBrokenRole {
         if (-not $entry -or "$($entry.result)" -ne 'role removed') { return '' }
         $named = ''
         if ("$($entry.group.name)") { $named = " '$($entry.group.name)'" }
-        return " Its cluster role$named was removed at step I.2 (the record says so)."
+        return " Its cluster role$named was removed at task I.2 (the record says so)."
     }
     catch { return '' }
 }
 
 # What the next start offers for a broken copy, as the end of a sentence, in the order it asks: its role
-# back first (when step I.2 removed it), the start (when it ran), the removal of the files (once the copy
-# began). When that start cannot offer step R.1 (Invoke-MoveBrokenMark), it asks the removal at once and
+# back first (when task I.2 removed it), the start (when it ran), the removal of the files (once the copy
+# began). When that start cannot offer task R.1 (Invoke-MoveBrokenMark), it asks the removal at once and
 # offers the start only once the role is back: the sentence says so.
 function Get-MoveCopyBrokenOffer {
     param([string]$Name, [string]$From, [bool]$Role, [bool]$Ran, [bool]$Files, [string]$FilesText = 'to remove these files')
     $offers = @()
-    if ($Role) { $offers += 'to put its cluster role back (step R.1)' }
+    if ($Role) { $offers += 'to put its cluster role back (task R.1)' }
     if ($Ran -and $Role) { $offers += "then to start $Name again on $From" }
     elseif ($Ran) { $offers += "to start $Name again on $From" }
     if ($Files) { $offers += $FilesText }
@@ -183,7 +183,7 @@ function Get-MoveCopyBrokenOffer {
     $otherwise = @()
     if ($Role -and $Files) { $otherwise += 'asks the removal of the files at once' }
     if ($Role -and $Ran) { $otherwise += 'offers the start only once the role is back' }
-    if ($otherwise.Count -gt 0) { $said += "; when it cannot offer step R.1, it $($otherwise -join ' and ')" }
+    if ($otherwise.Count -gt 0) { $said += "; when it cannot offer task R.1, it $($otherwise -join ' and ')" }
     return "$said."
 }
 

@@ -1,4 +1,4 @@
-# Step 1.1: every physical port is renamed Port1 ... PortN.
+# Task 1.1: every physical port is renamed Port1 ... PortN.
 
 # A port name held by an adapter that is not a port (a virtual card, a USB card, or a card that is
 # no longer present): that port keeps its present name. Returns the warnings.

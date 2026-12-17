@@ -1,11 +1,11 @@
-# Phase 1, step 1.6: what the switch does with the VLAN that the ports carry in their drivers. The host's card on the
+# Step 1, task 1.6: what the switch does with the VLAN that the ports carry in their drivers. The host's card on the
 # switch takes the VLAN, then every port gets driver VLAN 0; when the host's network does not come back the VLAN is put
 # back. A session that can ask says yes to every question.
 
 BeforeAll { . (Join-Path $PSScriptRoot 'Helpers/Load.ps1') }
 AfterAll { Restore-HVEnvironment }
 
-Describe 'Phase 1, step 1.6: the driver VLAN of the ports' {
+Describe 'Step 1, task 1.6: the driver VLAN of the ports' {
     BeforeEach {
         Reset-HV -Kind 'running'
         Install-HVMocks
@@ -54,7 +54,7 @@ Describe 'Phase 1, step 1.6: the driver VLAN of the ports' {
         Should -Invoke Set-NetAdapterAdvancedProperty -Times 1 -ParameterFilter { $Name -eq 'Port1' -and $RegistryValue -eq 20 }
         $global:HVWorld.Vlan['Port1'] | Should -Be '20'
         @($global:HVWorld.Switches).Count | Should -Be 0
-        (Get-HVLineMatch "^FAIL Step 1\.6 Switch failed: .*The switch was removed again\. The ports are as they were before").Count | Should -Be 1
+        (Get-HVLineMatch "^FAIL Task 1\.6 Switch failed: .*The switch was removed again\. The ports are as they were before").Count | Should -Be 1
         Get-HVCallCount 'New-VM' | Should -Be 0
     }
 }

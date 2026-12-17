@@ -1,11 +1,11 @@
-# Phase 2 asks for the cluster (Read-PhaseLink, Request-WizardCluster, Close-LinkWithoutCluster): the question left empty,
+# Step 2 asks for the cluster (Read-PhaseLink, Request-WizardCluster, Close-LinkWithoutCluster): the question left empty,
 # a settings file without a cluster, a name that does not answer (asked again, three tries, unless a file or the command
 # line fixed it), and the name that worked, saved once with Save-Answer.
 
 BeforeAll { . (Join-Path $PSScriptRoot 'Helpers/Load.ps1') }
 AfterAll { Restore-HVEnvironment }
 
-Describe 'Phase 2 asks for the cluster' {
+Describe 'Step 2 asks for the cluster' {
     BeforeEach {
         Reset-HV
         Install-HVMocks
@@ -29,7 +29,7 @@ Describe 'Phase 2 asks for the cluster' {
         $read = Read-PhaseLink -Cfg $script:Cfg
         $read.Code | Should -Be 2
         $read.Link | Should -BeNullOrEmpty
-        (Get-HVLineMatch '^INFO No cluster is named: there is nothing to link\. Phase 2 is not done\.$').Count | Should -Be 1
+        (Get-HVLineMatch '^INFO No cluster is named: there is nothing to link\. Step 2 is not done\.$').Count | Should -Be 1
         Get-HVCallCount 'Find-Cluster' | Should -Be 0
     }
     It 'Invoke-PhaseLink with the question left empty ends with exit 2 and changes nothing' {
@@ -54,7 +54,7 @@ Describe 'Phase 2 asks for the cluster' {
         (Get-HVLineMatch "^WARN 'TYPO' was not found in DNS or Active Directory\.").Count | Should -Be 1
         $script:Cfg.ClusterName | Should -Be 'AZL-OLD'
     }
-    It 'three names that do not answer end the phase with exit 1' {
+    It 'three names that do not answer end the step with exit 1' {
         Set-HVAnswers @('TYPO1', 'TYPO2', 'TYPO3', 'AZL-OLD')
         $read = Read-PhaseLink -Cfg $script:Cfg
         $read.Code | Should -Be 1
@@ -121,7 +121,7 @@ Describe 'The name that worked is saved once' {
         (Get-HVLineMatch '^FAIL The link with AZL-OLD: this host is not in a domain').Count | Should -Be 3
         Test-Path -LiteralPath $script:Saved | Should -BeFalse
     }
-    It 'in a session that cannot ask a link error ends the phase at once' {
+    It 'in a session that cannot ask a link error ends the step at once' {
         $global:HVWorld.PartOfDomain = $false
         Set-HVCanAsk $false
         $cfg = New-HVCfg -Extra @{ ClusterName = 'AZL-OLD' }

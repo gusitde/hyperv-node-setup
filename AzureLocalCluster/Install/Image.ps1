@@ -75,7 +75,7 @@ function Get-ChapterTwoInstallFolder {
     return $folder
 }
 
-# Takes the folder of one server for this window of the wizard: a file in it is held open until the entry ends.
+# Takes the folder of one server for this window of the wizard: a file in it is held open until the step ends.
 # Returns what holds it, or $null when another window holds it: two windows never work on one server, and a
 # window never deletes what another one uses.
 function Lock-ChapterTwoInstallFolder {

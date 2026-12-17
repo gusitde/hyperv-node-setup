@@ -1,12 +1,12 @@
-# Phase 3 (the scan), part 2: what a side that cannot be read does to the phase, and what the scan file records of the scan.
-# A node whose VMs cannot be read is a FAIL line ("could not be scanned ... its VMs are missing from the scan") and ends the phase with
-# exit 1 after the scan is saved; a cluster that cannot be read fails step 3.2 (exit 3), so nothing is saved. The scan file keeps
+# Step 3 (the scan), part 2: what a side that cannot be read does to the step, and what the scan file records of the scan.
+# A node whose VMs cannot be read is a FAIL line ("could not be scanned ... its VMs are missing from the scan") and ends the step with
+# exit 1 after the scan is saved; a cluster that cannot be read fails task 3.2 (exit 3), so nothing is saved. The scan file keeps
 # meta.accountBlock.
 
 BeforeAll { . (Join-Path $PSScriptRoot 'Helpers/Load.ps1') }
 AfterAll { Restore-HVEnvironment }
 
-Describe 'Phase 3: a side that cannot be read' {
+Describe 'Step 3: a side that cannot be read' {
     BeforeEach {
         Reset-HV -Kind 'ended'
         Install-HVMocks
@@ -27,12 +27,12 @@ Describe 'Phase 3: a side that cannot be read' {
             (Get-HVLineMatch '^INFO AZL-N1: 3 VM\(s\)$').Count | Should -Be 1; (Get-HVLineMatch '^INFO AZL-N3: 2 VM\(s\)$').Count | Should -Be 1
             (Get-HVLineMatch '^OK checked: AZL-OLD: 2 of 3 node\(s\) scanned, 5 VM\(s\); the VMs of the other node\(s\) are missing$').Count | Should -Be 1
         }
-        It 'the phase ends with the one WARN that the scan is not complete, not with the OK line, and exit 1' {
+        It 'the step ends with the one WARN that the scan is not complete, not with the OK line, and exit 1' {
             & $script:Scan | Should -Be 1
-            $warn = '^WARN Phase 3 is not complete: a part of the cluster could not be read \(see the FAIL lines above\)\. What was read is saved\. ' +
+            $warn = '^WARN Step 3 is not complete: a part of the cluster could not be read \(see the FAIL lines above\)\. What was read is saved\. ' +
                 'Nothing was changed on this host or on the cluster\.$'
             (Get-HVLineMatch $warn).Count | Should -Be 1
-            (Get-HVLineMatch '^OK Phase 3 is complete').Count | Should -Be 0
+            (Get-HVLineMatch '^OK Step 3 is complete').Count | Should -Be 0
         }
         It 'the scan is saved with the node marked as not scanned and its error; the VM list has the VMs of the others' {
             $null = & $script:Scan
@@ -57,12 +57,12 @@ Describe 'Phase 3: a side that cannot be read' {
         }
     }
 
-    Context 'a cluster or a host that cannot be read ends the phase at its step' {
-        It 'a cluster that cannot be read: FAIL, step 3.2 fails, exit 3, the later steps are left, nothing is saved' {
+    Context 'a cluster or a host that cannot be read ends the step at its task' {
+        It 'a cluster that cannot be read: FAIL, task 3.2 fails, exit 3, the later tasks are left, nothing is saved' {
             $global:HVWorld.ClusterResult = @{ Error = "'AZL-OLD' was not found in DNS."; Name = ''; Fqdn = ''; Domain = ''; Nodes = @() }
             & $script:Scan | Should -Be 3
             (Get-HVLineMatch "^FAIL The cluster: 'AZL-OLD' was not found in DNS\.$").Count | Should -Be 1
-            $step = "^FAIL Step 3\.2 The cluster failed: the step ran, but its result is not there: the cluster could not be read: 'AZL-OLD' was not found"
+            $step = "^FAIL Task 3\.2 The cluster failed: the task ran, but its result is not there: the cluster could not be read: 'AZL-OLD' was not found"
             (Get-HVLineMatch $step).Count | Should -Be 1
             (Get-HVConsoleMatch '^  3\.2 +The cluster +FAIL +\d\d:\d\d').Count | Should -Be 1
             (Get-HVConsoleMatch '^  3\.3 +The path +LEFT').Count | Should -Be 1
@@ -70,17 +70,17 @@ Describe 'Phase 3: a side that cannot be read' {
             (Get-HVConsoleMatch '^  3\.5 +Save +LEFT').Count | Should -Be 1
             & $script:Has 'HyperV-Node.scan.json' | Should -BeFalse; & $script:Has 'HyperV-Node.vms.csv' | Should -BeFalse
         }
-        It 'no node could be scanned: step 3.2 fails, exit 3' {
+        It 'no node could be scanned: task 3.2 fails, exit 3' {
             $global:HVWorld.VmRowsFail = @('azl-n1.corp.example', 'azl-n2.corp.example', 'azl-n3.corp.example')
             & $script:Scan | Should -Be 3
             (Get-HVLineMatch '^FAIL AZL-N\d could not be scanned').Count | Should -Be 3
             (Get-HVLineMatch 'AZL-OLD: 0 of 3 node\(s\) scanned, 0 VM\(s\)').Count | Should -Be 1
             & $script:Has 'HyperV-Node.scan.json' | Should -BeFalse
         }
-        It 'the hardware of this host cannot be read: step 3.1 fails, exit 3, the cluster is not read' {
+        It 'the hardware of this host cannot be read: task 3.1 fails, exit 3, the cluster is not read' {
             Mock Get-CimInstance { throw 'WMI is broken' } -ParameterFilter { $ClassName -eq 'Win32_Processor' -and -not $ComputerName }
             & $script:Scan | Should -Be 3
-            (Get-HVLineMatch "^FAIL Step 3\.1 This host failed: .*this host's hardware could not be read \(WMI is broken\)").Count | Should -Be 1
+            (Get-HVLineMatch "^FAIL Task 3\.1 This host failed: .*this host's hardware could not be read \(WMI is broken\)").Count | Should -Be 1
             Get-HVCallCount 'Find-Cluster' | Should -Be 0
             & $script:Has 'HyperV-Node.scan.json' | Should -BeFalse
         }

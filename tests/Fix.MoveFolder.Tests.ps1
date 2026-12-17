@@ -1,4 +1,4 @@
-# The folder that takes the files of a moved VM (phase 5): a folder of its path that is there already must be owned by an
+# The folder that takes the files of a moved VM (step 5): a folder of its path that is there already must be owned by an
 # administrator and must not lead elsewhere (a junction or a link), on this server and on a node through its administrative share.
 # A user who may make folders on a data volume could otherwise make the folder of a VM first and own it, or make it a junction.
 # The owner that cannot be read stops the move too. ASCII only.

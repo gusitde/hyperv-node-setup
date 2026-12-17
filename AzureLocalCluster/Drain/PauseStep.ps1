@@ -1,12 +1,12 @@
-# Steps 24.3, 24.4 and 24.5 for real: the pause with drain, the VM placement, and the verification. Step 24.3
-# pauses the node that step 24.1 checked, after the name of the node was typed: the cluster moves its VMs to the
-# other nodes while they run. Step 24.4 takes the node out of the VM placement of Azure Local, as Microsoft's page
-# on suspending a machine says, so that no new VM is placed on it. Step 24.5 reads every VM of the record where it
+# Tasks 11.3, 11.4 and 11.5 for real: the pause with drain, the VM placement, and the verification. Task 11.3
+# pauses the node that task 11.1 checked, after the name of the node was typed: the cluster moves its VMs to the
+# other nodes while they run. Task 11.4 takes the node out of the VM placement of Azure Local, as Microsoft's page
+# on suspending a machine says, so that no new VM is placed on it. Task 11.5 reads every VM of the record where it
 # runs now. The node stays a member of its cluster: it is paused, not removed. Microsoft takes no node out of an
 # Azure Local system.
 
-# Step 24.3, from its texts in the data file. Its question names the node, and is answered with the node's name.
-function New-ChapterTwoRealStep24x3 {
+# Task 11.3, from its texts in the data file. Its question names the node, and is answered with the node's name.
+function New-ChapterTwoRealStep11x3 {
     param($Data)
     $step = @{ Id = "$($Data.Id)"; Name = "$($Data.Name)"; Marks = @($Data.Marks); What = @($Data.What); Why = @($Data.Why); Risk = @($Data.Risk)
         Changes = 'old cluster'; Ask = 'Pause the node and move its workloads to the other nodes?'; Command = "$($Data.Command)"
@@ -17,8 +17,8 @@ function New-ChapterTwoRealStep24x3 {
     return (New-FlowStep @step)
 }
 
-# Prepares step 24.3 before its head is shown: the question, the word to type and the command name the node.
-# Returns why the step is left out, or ''.
+# Prepares task 11.3 before its head is shown: the question, the word to type and the command name the node.
+# Returns why the task is left out, or ''.
 function Set-DrainPausePlan {
     param($Ctx, $Step)
     $leftOut = Get-DrainStepLeftOut -Ctx $Ctx
@@ -47,8 +47,8 @@ function Set-DrainRecordPaused {
     $Drain.Record = $record
 }
 
-# The work of step 24.3: the pause with drain, then what the cluster says of the node. A pause that did not end as
-# it must still leaves the node paused: the record says so, so that the entry can resume it.
+# The work of task 11.3: the pause with drain, then what the cluster says of the node. A pause that did not end as
+# it must still leaves the node paused: the record says so, so that the step can resume it.
 function Invoke-DrainPauseStep {
     param($Ctx, $Step)
     $drain = $Ctx.Drain
@@ -62,22 +62,22 @@ function Invoke-DrainPauseStep {
     $Step.Data.State = $state
     if ("$($state.State)" -eq 'Paused') { $drain.Paused = $true; Set-DrainRecordPaused -Drain $drain }
     $after = "$node is $("$($state.State)".ToLower()) now and owns $(@($state.Owns).Count) role(s)"
-    if ($failed) { throw "the pause did not end as it must ($failed). ${after}: choose this entry again to resume it" }
+    if ($failed) { throw "the pause did not end as it must ($failed). ${after}: choose this step again to resume it" }
 }
 
-# Reads step 24.3 back from the cluster: the node is paused, and owns no VM and no role.
+# Reads task 11.3 back from the cluster: the node is paused, and owns no VM and no role.
 function Test-DrainPauseStep {
     param($Ctx, $Step)
     $node = "$($Ctx.Drain.Node)"
     $state = Get-ChapterTwoDrainState -Via "$($Ctx.Drain.Via)" -Node $node
     if ("$($state.State)" -ne 'Paused') { return (New-StepCheck -Ok $false -Bad "$node is $("$($state.State)".ToLower()), not paused") }
     $still = "$node is paused, and still owns $(Get-FirewallFew -Items @($state.Owns) -Show 6): the drain did not move them"
-    if (@($state.Owns).Count -gt 0) { return (New-StepCheck -Ok $false -Bad "$still. Choose this entry again to resume the node") }
+    if (@($state.Owns).Count -gt 0) { return (New-StepCheck -Ok $false -Bad "$still. Choose this step again to resume the node") }
     return (New-StepCheck -Ok $true -Good "$node is paused and owns no VM and no role")
 }
 
-# Step 24.4, from its texts in the data file. A no leaves it out, and the entry goes on.
-function New-ChapterTwoRealStep24x4 {
+# Task 11.4, from its texts in the data file. A no leaves it out, and the step goes on.
+function New-ChapterTwoRealStep11x4 {
     param($Data)
     $step = @{ Id = "$($Data.Id)"; Name = "$($Data.Name)"; Marks = @($Data.Marks); What = @($Data.What); Why = @($Data.Why); Risk = @($Data.Risk)
         Changes = 'old cluster'; Ask = 'Take the node out of the VM placement of Azure Local?'; OnNo = 'skip'; Command = "$($Data.Command)"
@@ -88,15 +88,15 @@ function New-ChapterTwoRealStep24x4 {
     return (New-FlowStep @step)
 }
 
-# Prepares step 24.4. Returns why it is left out, or '': the node is not paused, the cluster has no VM placement
+# Prepares task 11.4. Returns why it is left out, or '': the node is not paused, the cluster has no VM placement
 # of Azure Local, or the node is not in it.
 function Set-DrainPlacementPlan {
     param($Ctx, $Step)
-    if (-not $Ctx -or -not $Ctx.Drain) { return 'step 24.1 has not read the cluster in this run' }
+    if (-not $Ctx -or -not $Ctx.Drain) { return 'task 11.1 has not read the cluster in this run' }
     $drain = $Ctx.Drain
     $node = "$($drain.Node)"
-    if ($drain.Mode -eq 'resume') { return "$node is resumed in this run (step 24.6)" }
-    if (-not $drain.Paused -and $drain.Mode -ne 'keep') { return "$node was not paused in this run: step 24.3 pauses it first" }
+    if ($drain.Mode -eq 'resume') { return "$node is resumed in this run (task 11.6)" }
+    if (-not $drain.Paused -and $drain.Mode -ne 'keep') { return "$node was not paused in this run: task 11.3 pauses it first" }
     if ($drain.Problems['placement']) { return "the VM placement of Azure Local could not be read ($($drain.Problems['placement']))" }
     if (-not $drain.Placement.Known) { return 'this cluster has no VM placement of Azure Local: there is nothing to take the node out of' }
     if (@($drain.Placement.Nodes) -notcontains $node) { return "$node is not in the VM placement of Azure Local: nothing to do" }
@@ -105,7 +105,7 @@ function Set-DrainPlacementPlan {
     return ''
 }
 
-# Reads step 24.4 back: the VM placement no longer holds the node.
+# Reads task 11.4 back: the VM placement no longer holds the node.
 function Test-DrainPlacementStep {
     param($Ctx, $Step)
     $node = "$($Ctx.Drain.Node)"
@@ -115,8 +115,8 @@ function Test-DrainPlacementStep {
     return (New-StepCheck -Ok $true -Good "$node is out of the VM placement of Azure Local; it holds $($after -join ', ')")
 }
 
-# Step 24.5, from its texts in the data file.
-function New-ChapterTwoRealStep24x5 {
+# Task 11.5, from its texts in the data file.
+function New-ChapterTwoRealStep11x5 {
     param($Data)
     $step = @{ Id = "$($Data.Id)"; Name = "$($Data.Name)"; Marks = @($Data.Marks); What = @($Data.What); Why = @($Data.Why)
         Command = "$($Data.Command)"; Data = @{ Reads = "$($Data.Reads)"; Found = $null }; Again = $true }
@@ -126,13 +126,13 @@ function New-ChapterTwoRealStep24x5 {
     return (New-FlowStep @step)
 }
 
-# Why step 24.5 is left out, or '': it reads the VMs of a node that is paused.
+# Why task 11.5 is left out, or '': it reads the VMs of a node that is paused.
 function Get-DrainVerifyLeftOut {
     param($Ctx)
-    if (-not $Ctx -or -not $Ctx.Drain) { return 'step 24.1 has not read the cluster in this run' }
+    if (-not $Ctx -or -not $Ctx.Drain) { return 'task 11.1 has not read the cluster in this run' }
     $drain = $Ctx.Drain
-    if ($drain.Mode -eq 'resume') { return "$($drain.Node) is resumed in this run (step 24.6)" }
-    if (-not $drain.Paused -and $drain.Mode -ne 'keep') { return "$($drain.Node) was not paused in this run: step 24.3 pauses it first" }
+    if ($drain.Mode -eq 'resume') { return "$($drain.Node) is resumed in this run (task 11.6)" }
+    if (-not $drain.Paused -and $drain.Mode -ne 'keep') { return "$($drain.Node) was not paused in this run: task 11.3 pauses it first" }
     if (-not $drain.Record) { return 'there is no record of what was on the node' }
     return ''
 }
@@ -151,7 +151,7 @@ function Get-DrainVmPlaces {
         })
 }
 
-# The work of step 24.5: every VM of the record, where it is now, and the volumes.
+# The work of task 11.5: every VM of the record, where it is now, and the volumes.
 function Invoke-DrainVerifyStep {
     param($Ctx, $Step)
     $drain = $Ctx.Drain
@@ -166,8 +166,8 @@ function Invoke-DrainVerifyStep {
     Write-Table $rows
 }
 
-# Reads step 24.5 back: every VM of the record that ran runs on another node; the volumes are online. A VM that
-# does not run fails the step. A VM that runs without a heartbeat that says OK makes the row read GAPS.
+# Reads task 11.5 back: every VM of the record that ran runs on another node; the volumes are online. A VM that
+# does not run fails the task. A VM that runs without a heartbeat that says OK makes the row read GAPS.
 function Test-DrainVerifyStep {
     param($Ctx, $Step)
     $node = "$($Ctx.Drain.Node)"

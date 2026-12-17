@@ -54,14 +54,14 @@ function Get-DiskRow {
     param($Disk, [hashtable]$Protected, [int64]$MinBytes)
     $n = [int]$Disk.Number
     $readOnly = 'read-only: it may belong to another host or be a snapshot. ' +
-        'If it is yours, clear read-only in Disk Management (diskpart), then choose phase 1 again'
+        'If it is yours, clear read-only in Disk Management (diskpart), then choose step 1 again'
     $reason = ''
     if ($Protected.ContainsKey($n)) { $reason = $Protected[$n] }
     elseif ($Disk.IsBoot -or $Disk.IsSystem) { $reason = 'boot or system disk' }
     elseif ("$($Disk.BusType)" -in $script:SkipBusTypes) { $reason = "bus type $($Disk.BusType) is never used" }
     elseif ($Disk.IsClustered) { $reason = 'belongs to a cluster' }
     elseif ($Disk.IsOffline) {
-        $reason = 'offline: it may belong to another host. If it is yours, bring it online in Disk Management, then choose phase 1 again'
+        $reason = 'offline: it may belong to another host. If it is yours, bring it online in Disk Management, then choose step 1 again'
     }
     elseif ($Disk.IsReadOnly) { $reason = $readOnly }
     elseif ([int64]$Disk.Size -lt $MinBytes) { $reason = 'smaller than ' + (Format-Size $MinBytes) }

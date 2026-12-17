@@ -1,4 +1,4 @@
-# The questions of phase 1 where the ports for the switch are marked, never typed: in a window (a desktop) or in the
+# The questions of step 1 where the ports for the switch are marked, never typed: in a window (a desktop) or in the
 # console check list. Nothing to mark with, or Esc/Cancel, ends the run before any change.
 
 BeforeAll { . (Join-Path $PSScriptRoot 'Helpers/Load.ps1') }

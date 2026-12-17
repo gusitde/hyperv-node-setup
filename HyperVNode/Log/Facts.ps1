@@ -114,7 +114,7 @@ function Get-DetailGroupName {
     try { return "$($Sid.Translate([System.Security.Principal.NTAccount]).Value)" } catch { return "$($Sid.Value)" }
 }
 
-# The groups of the signed-in account as this session holds them: when a step fails for a missing
+# The groups of the signed-in account as this session holds them: when a task fails for a missing
 # right, the log says what the account was a member of. Without -Names they are written as their
 # SIDs, which are in the token of this session: nothing is looked up, so the head of the log stays
 # local. -Names writes each group by its name; that asks the domain, and is used only where the
@@ -133,7 +133,7 @@ function Get-DetailDomain {
 }
 
 # The console of the server (also the iDRAC virtual console), or a remote session: the test the wizard
-# uses before the switch step.
+# uses before the switch task.
 function Get-DetailSession {
     if (Test-RemoteSession) { return 'remote (remote desktop or PowerShell remoting)' }
     return "console (the server's own screen or the iDRAC virtual console)"

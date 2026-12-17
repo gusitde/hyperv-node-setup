@@ -56,7 +56,7 @@ function global:New-HVAdAccount {
     return @{ Found = $true; Error = ''; Name = $Name; Dns = $Dns; Dn = "CN=$Name,OU=Servers,DC=corp,DC=example"; Uac = [int64]4096; Targets = @() }
 }
 
-# What one node answers when it is asked itself which cluster it is a node of (phase 2 asks every node; the answer is
+# What one node answers when it is asked itself which cluster it is a node of (step 2 asks every node; the answer is
 # given by Get-HVNodeOwnCluster in Mocks.System.ps1). Without this every node confirms: it names the cluster of the world.
 #   -Cluster 'X'   it names the cluster X ('' = its answer names no cluster)
 #   -NoCluster     it has no failover cluster: the question fails with the error number of a namespace that is not there
@@ -75,7 +75,7 @@ function global:Set-HVNodeSays {
 }
 
 # The error of a session that demands Kerberos and cannot be made, as WinRM words it, with the number 0x80090322 (the computer
-# that answers does not own the name). $First is its first line, the part that phase 2 shows.
+# that answers does not own the name). $First is its first line, the part that step 2 shows.
 function global:New-HVKerberosError {
     param([string]$First = '', [string]$ErrorId = 'HRESULT 0x8033809d,Microsoft.Management.Infrastructure.CimCmdlets.NewCimSessionCommand')
     if (-not $First) {
@@ -87,7 +87,7 @@ function global:New-HVKerberosError {
     return (New-HVCimError -Message ((@($First) + $more) -join "`r`n") -ErrorId $ErrorId)
 }
 
-# Makes one node a node that phase 2 cannot ask, in one of the ways that happens: Port (it does not answer on TCP 5985),
+# Makes one node a node that step 2 cannot ask, in one of the ways that happens: Port (it does not answer on TCP 5985),
 # Down (the cluster shows it as Down, and it does not answer), Refused (access is refused), TimeOut (the question fails for
 # another reason), Empty (its answer names no cluster), NoName (its account carries no full name in Active Directory),
 # Kerberos (no session that demands Kerberos can be made to it: world key NoKerberos of the node holds the error that
@@ -114,7 +114,7 @@ function global:Set-HVNodeUnasked {
     }
 }
 
-# What a cluster answers itself when it is asked over a session to the full name of its own computer account (phase 2 asks
+# What a cluster answers itself when it is asked over a session to the full name of its own computer account (step 2 asks
 # it there before any node; Get-HVClusterSelf in Mocks.System.ps1 gives the answer). Without this, the computer of that name
 # answers as any computer that is no node: with the world's cluster ($W.Cluster), as under the name that was given.
 #   -Fqdn        the full name of the cluster's account (azl-old.corp.example when not given)
@@ -132,7 +132,7 @@ function global:Set-HVClusterSelf {
 # The cluster AZL-OLD with three nodes in the domain corp.example, their computer accounts, the cluster's own account (its
 # full name azl-old.corp.example), and this host HV-NODE-01.
 # States: the state of each node, 0 = Up, 1 = Down, 2 = Paused, 3 = Joining. A node that the cluster shows as Down does not
-# answer on Windows Remote Management (TCP 5985 is closed for it), as a server that is switched off: phase 2 cannot ask it.
+# answer on Windows Remote Management (TCP 5985 is closed for it), as a server that is switched off: step 2 cannot ask it.
 # Every other node answers and confirms that it is a node of AZL-OLD. The cluster asked itself answers as under its name.
 function global:Add-HVCluster {
     param($W, [string[]]$States = @('0', '0', '0'))
@@ -181,7 +181,7 @@ function global:Set-HVLinkDone {
     $W.AD['HV-NODE-01'].Uac = [int64]$W.AD['HV-NODE-01'].Uac -bor $flag
 }
 
-# The facts that the scan (phase 3) reads from the test VM and the data volume of a finished host.
+# The facts that the scan (step 3) reads from the test VM and the data volume of a finished host.
 function global:Set-HVScanFacts {
     param($W)
     $extra = @{ ProcessorCount = 2; MemoryStartup = [int64]8GB; MemoryAssigned = [int64]0; MemoryDemand = [int64]0; DynamicMemoryEnabled = $false

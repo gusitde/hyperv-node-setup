@@ -1,23 +1,23 @@
 BeforeAll { . (Join-Path $PSScriptRoot 'Helpers/Load.ps1') }
 AfterAll { Restore-HVEnvironment }
 
-# Phase 5, flow I: the single steps. How the steps are marked and worded, what I.3 says, what the record does when it cannot be written after the
+# Step 5, flow I: the single tasks. How the tasks are marked and worded, what I.3 says, what the record does when it cannot be written after the
 # role was removed, a move that ends in another state or does not move at all, a role that changes state while the wizard looks at it, a node that is
-# not fit in the Ready of R.1, and that phase 5 opens no remote session. Each test is one VM X with a cluster role, running, on AZL-N1.
+# not fit in the Ready of R.1, and that step 5 opens no remote session. Each test is one VM X with a cluster role, running, on AZL-N1.
 
-Describe 'Phase 5 flow I: the steps and their words' {
+Describe 'Step 5 flow I: the tasks and their words' {
     BeforeEach {
         $null = Initialize-HVIn
         Clear-HVInVms
     }
 
-    It 'marks the step that changes the cluster and the step that moves, and counts five steps' {
+    It 'marks the task that changes the cluster and the task that moves, and counts five tasks' {
         $null = Add-HVInVm -Name 'X' -Vm @{ Ip = '10.20.30.141' }
         Invoke-HVIn -Answers @('y', 'y', 'y') | Should -Be 0
-        Get-HVInAt "STEP 2/5  I.2  Out of the cluster's care  [CHANGES THE CLUSTER]" | Should -BeGreaterThan 0
-        Get-HVInAt 'STEP 3/5  I.3  Check again' | Should -BeGreaterThan 0
-        Get-HVInAt 'STEP 4/5  I.4  Move  [MOVES A VM]' | Should -BeGreaterThan 0
-        Get-HVInAt 'STEP 5/5  I.5  Verify' | Should -BeGreaterThan 0
+        Get-HVInAt "TASK 2/5  I.2  Out of the cluster's care  [CHANGES THE CLUSTER]" | Should -BeGreaterThan 0
+        Get-HVInAt 'TASK 3/5  I.3  Check again' | Should -BeGreaterThan 0
+        Get-HVInAt 'TASK 4/5  I.4  Move  [MOVES A VM]' | Should -BeGreaterThan 0
+        Get-HVInAt 'TASK 5/5  I.5  Verify' | Should -BeGreaterThan 0
     }
 
     It 'says at I.3 that it waits and asks Hyper-V again, with the command, and that Hyper-V has no objection now' {
@@ -57,7 +57,7 @@ Describe 'Phase 5 flow I: the steps and their words' {
     It 'opens no remote session at all: the cluster commands run on this server' {
         $null = Add-HVInVm -Name 'X' -Vm @{ Ip = '10.20.30.147' }
         foreach ($cmd in 'Invoke-Command', 'New-PSSession', 'Enter-PSSession') {
-            Mock -CommandName $cmd -MockWith { Add-HVCall 'remote session'; throw 'phase 5 opens no remote session' }
+            Mock -CommandName $cmd -MockWith { Add-HVCall 'remote session'; throw 'step 5 opens no remote session' }
         }
         Invoke-HVIn -Answers @('y', 'y', 'y') | Should -Be 0
         Get-HVCallCount 'remote session' | Should -Be 0
@@ -66,7 +66,7 @@ Describe 'Phase 5 flow I: the steps and their words' {
     }
 }
 
-Describe 'Phase 5 flow I: what changes while the wizard looks' {
+Describe 'Step 5 flow I: what changes while the wizard looks' {
     BeforeEach {
         $null = Initialize-HVIn
         Clear-HVInVms
@@ -78,7 +78,7 @@ Describe 'Phase 5 flow I: what changes while the wizard looks' {
         Invoke-HVIn -Answers @('y', 'y', 'y') | Should -Be 3
         Assert-HVInNoChange
         $why = 'its cluster role is Pending now, not Online as at the check (the cluster may be moving or starting it)'
-        (Get-HVInLines 'FAIL' "Step I.2 Out of the cluster's care failed: $why`: nothing was changed; choose it again").Count | Should -Be 1
+        (Get-HVInLines 'FAIL' "Task I.2 Out of the cluster's care failed: $why`: nothing was changed; choose it again").Count | Should -Be 1
         @(Get-HVInEntries 'X')[0].result | Should -Be "not moved: $why"
         (Get-HVInWhere 'X') | Should -Be 'azl-n1'
     }
@@ -92,7 +92,7 @@ Describe 'Phase 5 flow I: what changes while the wizard looks' {
         @(Get-HVInEntries 'X')[0].result | Should -BeLike 'not moved: *'
     }
 
-    It 'a record that cannot be written once the role is removed is a WARN line: the step does not fail, the VM moves' {
+    It 'a record that cannot be written once the role is removed is a WARN line: the task does not fail, the VM moves' {
         $global:HVInHook.BlockRecordAfterRemoval = $true
         Invoke-HVIn -Answers @('y', 'y', 'y') | Should -Be 0
         @(Get-HVInLines 'WARN' 'The record of the moves could not be saved in').Count | Should -BeGreaterThan 0
@@ -101,7 +101,7 @@ Describe 'Phase 5 flow I: what changes while the wizard looks' {
         (Get-HVInEnd 'X').Result | Should -Be 'moved'
     }
 
-    It 'a VM that is in another state after the move: the move step fails and says both states, the list ends' {
+    It 'a VM that is in another state after the move: the move task fails and says both states, the list ends' {
         $null = Add-HVInVm -Name 'Y' -Vm @{ Ip = '10.20.30.149' }
         $global:HVInHook.StateAfterMove = @{ X = 'Off' }
         Invoke-HVIn -Marks @('1', '2') -Answers @('y', 'y', 'y', 'y', 'y') | Should -Be 3
@@ -119,7 +119,7 @@ Describe 'Phase 5 flow I: what changes while the wizard looks' {
         @(Get-HVInEntries 'X')[0].result | Should -Be 'role made again'
     }
 
-    It 'a node that is not fit in the Ready of R.1: the step is left out, the VM is left without the cluster''s care, exit 1' {
+    It 'a node that is not fit in the Ready of R.1: the task is left out, the VM is left without the cluster''s care, exit 1' {
         $global:HVInHook.NodeFlip = @{ Node = 'azl-n1'; After = 4; State = 'Paused'; Drain = 'NotInitiated' }
         Invoke-HVIn -Answers @('y', 'y', 'n') | Should -Be 1
         Assert-HVInCalls @{ 'Remove-ClusterGroup' = 1 }
@@ -129,7 +129,7 @@ Describe 'Phase 5 flow I: what changes while the wizard looks' {
     }
 }
 
-Describe 'Phase 5 flow I: what the record and the VM can be' {
+Describe 'Step 5 flow I: what the record and the VM can be' {
     BeforeEach {
         $null = Initialize-HVIn
         Clear-HVInVms
@@ -179,7 +179,7 @@ Describe 'Phase 5 flow I: what the record and the VM can be' {
         Assert-HVInCalls @{ 'Remove-ClusterGroup' = 1; 'Move-VM' = 1 }
     }
 
-    It 'a step that fails before anything is changed still ends the list: the next VM is not started' {
+    It 'a task that fails before anything is changed still ends the list: the next VM is not started' {
         $null = Add-HVInVm -Name 'X' -Vm @{ Ip = '10.20.30.154' }
         $null = Add-HVInVm -Name 'Y' -Vm @{ Ip = '10.20.30.155' }
         $global:HVWorld.ClusterMovesVm = @{ X = 'azl-n2' }

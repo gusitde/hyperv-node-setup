@@ -248,7 +248,7 @@ function Get-MoveRoleBlockers {
 # What the path proof and the Windows builds say against removing a VM's cluster role here: the
 # cluster's care failed in the proof, or this server's Windows is older than the cluster's ($Gap)
 # and the care was not proven from here. Nothing for a VM without a role, and nothing in a run whose
-# operator said yes to moving although the path is not proven ($Accepted): the step that removes
+# operator said yes to moving although the path is not proven ($Accepted): the task that removes
 # the role then says what was not shown, and asks.
 function Get-MoveCareBlockers {
     param($Group, $Proof, $Gap, [string]$Id, [bool]$Accepted = $false)

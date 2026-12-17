@@ -26,7 +26,7 @@ Describe 'Switch ports: Get-AdapterProblem, the order of the rows and the host V
         $global:HVWorld.Team = @([pscustomobject]@{ InterfaceDescription = 'Intel X710 #2'; Team = 'Team1' })
         $t = Get-AdapterProblem -Names @('Port1', 'Port2') -Plan @(Get-PortPlan) -SwitchName 'S'
         $t | Should -Be ("Port2 is in the Windows NIC team 'Team1' (LBFO), which a Hyper-V switch cannot use on Windows Server 2022: from the iDRAC console " +
-            "remove the team (Remove-NetLbfoTeam -Name 'Team1'), give its address back to one of its ports, then choose phase 1 again; " +
+            "remove the team (Remove-NetLbfoTeam -Name 'Team1'), give its address back to one of its ports, then choose step 1 again; " +
             'the switch makes its own team (SET) of the two ports')
     }
     It 'Get-SwitchRows: the address port first, whatever the order chosen' {
