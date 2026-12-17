@@ -249,7 +249,8 @@ Describe 'Entry 27, steps 27.1 and 27.2: the iDRAC of the server that is install
         $global:HVLines.Clear()
         $same = Invoke-IdrRun -Answers @('2', 'y', 'root')
         $same.Rows[1].Detail | Should -Be '8 of 8 lines are OK'
-        (Get-IdrText) | Should -Match 'OK B-8 the 5 kind\(s\) of part that this server shares with AZN-01 carry the same firmware\.'
+        $read = 'the list of AZN-01 was read \d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ'
+        (Get-IdrText) | Should -Match "OK B-8 the 5 kind\(s\) of part that this server shares with AZN-01 carry the same firmware \($read\)\."
         $kept = [System.IO.File]::ReadAllText((Join-Path (Get-HVFolder) 'HyperV-Node.firmware.json')) | ConvertFrom-Json
         @($kept.servers.PSObject.Properties.Name) | Should -Be @('ABC1231', 'ABC1232')
         @($kept.servers.ABC1232.parts | ForEach-Object { $_.name } | Select-Object -Unique) -join '|' |
@@ -261,7 +262,7 @@ Describe 'Entry 27, steps 27.1 and 27.2: the iDRAC of the server that is install
         $old = Invoke-IdrRun -Answers @('2', 'y', 'root')
         $old.Rows[1].Result | Should -Be 'GAPS'
         $old.Rows[1].Detail | Should -Be '7 of 8 lines are OK; MISSING: B-8'
-        (Get-IdrText) | Should -Match 'FAIL B-8 MISSING: 1 part\(s\) differ: Example 25Gb Adapter: 20\.08\.04 and 22\.5\.7 here, 22\.5\.7 on AZN-01\.'
+        (Get-IdrText) | Should -Match "FAIL B-8 MISSING: 1 part\(s\) differ: Example 25Gb Adapter: 20\.08\.04 and 22\.5\.7 here, 22\.5\.7 on AZN-01 \($read\)\."
         (Get-IdrText) | Should -Match 'Bring both servers to the same firmware before the install'
         Set-HVIdrac -Number 2
         $global:HVIdrac.FirmwareFails = $true

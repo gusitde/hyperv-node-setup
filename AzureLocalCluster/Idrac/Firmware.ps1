@@ -36,7 +36,8 @@ function Get-ChapterTwoFirmware {
 }
 
 # What the file holds: the list of each server by its service tag, as @{ Name; ReadAt; Parts }. Empty when the
-# file is not there or cannot be read as what this function wrote.
+# file is not there or cannot be read as what this function wrote. A newer PowerShell hands the time of the read
+# on as a date and not as the text that was written: it is turned back, so that it reads the same everywhere.
 function Read-ChapterTwoFirmwareFile {
     $all = @{}
     $path = Get-ChapterTwoFirmwarePath
@@ -44,7 +45,9 @@ function Read-ChapterTwoFirmwareFile {
     try { $file = [System.IO.File]::ReadAllText($path) | ConvertFrom-Json -ErrorAction Stop } catch { return $all }
     foreach ($p in @($file.servers.PSObject.Properties)) {
         $parts = @($p.Value.parts | ForEach-Object { @{ Name = "$($_.name)"; Version = "$($_.version)"; Key = "$($_.key)" } })
-        $all["$($p.Name)"] = @{ Name = "$($p.Value.name)"; ReadAt = "$($p.Value.readAt)"; Parts = $parts }
+        $at = $p.Value.readAt
+        if ($at -is [DateTime]) { $at = $at.ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ') }
+        $all["$($p.Name)"] = @{ Name = "$($p.Value.name)"; ReadAt = "$at"; Parts = $parts }
     }
     return $all
 }
@@ -102,7 +105,8 @@ function Get-FirmwareShared {
 
 # B-8: the servers that start the cluster together carry the same firmware on the same parts. $Others: the other
 # servers of the start as their rows of the parameters. One whose list is not in the file yet is NOT CHECKED, and
-# so is a comparison that had nothing to compare: the list of this server is empty, or the two share no part.
+# so is a comparison that had nothing to compare: the list of this server is empty, or the two share no part. The
+# line says when the list of the other server was read: a list that is kept is as old as its read.
 function Get-FirmwareSameLine {
     param([object[]]$Parts, [object[]]$Others, [hashtable]$Kept)
     $mine = @{ Result = 'NOT CHECKED'; Found = 'the firmware of this server is not read, so nothing was compared' }
@@ -115,10 +119,12 @@ function Get-FirmwareSameLine {
     $shared = @($Others | ForEach-Object { Get-FirmwareShared -Here $Parts -There $Kept["$($_.serviceTag)"].Parts } | Sort-Object)[0]
     $apart = @{ Result = 'NOT CHECKED'; Found = "this server shares no kind of part with $names by which their firmware can be compared" }
     if ($shared -eq 0) { return (Get-SettingsLine -Id 'B-8' @apart -Do 'Compare the two lists in the file HyperV-Node.firmware.json by hand.') }
-    $same = "the $shared kind(s) of part that this server shares with $names carry the same firmware"
+    $when = @($Others | ForEach-Object { "the list of $($_.name) was read $($Kept["$($_.serviceTag)"].ReadAt)" }) -join '; '
+    $same = "the $shared kind(s) of part that this server shares with $names carry the same firmware ($when)"
     if ($differ.Count -eq 0) { return (Get-SettingsLine -Id 'B-8' -Result 'OK' -Found $same) }
     $do = 'Bring both servers to the same firmware before the install: an adapter whose firmware does not fit its driver can leave a node without a port.'
-    return (Get-SettingsLine -Id 'B-8' -Result 'MISSING' -Found "$($differ.Count) part(s) differ: $(Get-FirewallFew -Items $differ -Show 5)" -Do $do)
+    $found = "$($differ.Count) part(s) differ: $(Get-FirewallFew -Items $differ -Show 5) ($when)"
+    return (Get-SettingsLine -Id 'B-8' -Result 'MISSING' -Found $found -Do $do)
 }
 
 # The lines of the firmware for the server of a sign-in: the read, the table of the parts, the file, and, for a
