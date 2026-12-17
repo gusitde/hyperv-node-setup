@@ -50,13 +50,23 @@
     that server for a minute, reads what each port hears (the switch, or the server, at the other end of the
     cable, and what a switch says of frame size and priority flow control), and switches it off again where it
     was off. It signs in to no switch.
-    Two steps of entry 27 are real, and both only read: 27.1, the iDRAC, shows the certificate of the iDRAC of
+    Five steps of entry 27 are real. The first two only read: 27.1, the iDRAC, shows the certificate of the iDRAC of
     the server that is installed, proves by the service tag that it is that server's, and signs in with the
     account that is typed (the password is not shown, not logged and not saved; the entry signs out at its
     end); 27.2, the settings of the server, reads UEFI, Secure Boot, the TPM and virtualization through the
     iDRAC, and the boot card (BOSS, of any kind): its two drives must be a mirror (RAID 1) that is whole. It
     also reads the firmware of every part, keeps the list in the file HyperV-Node.firmware.json, and compares
     the servers that start the cluster together: a part with another firmware on each is said with both.
+    The next three change the server that is installed, each after its own question: 27.3 asks its old system
+    to shut down, through the iDRAC, after the service tag of the server was typed (a server that still has
+    VMs, or a node that this wizard has not paused, is never shut down, and nothing is forced); 27.4 builds
+    the install image of the server (Microsoft's image with an answer file and two scripts: the install can
+    land only on the boot mirror), asks the password of the local administrator of the new system twice, and
+    offers the image to the iDRAC as its virtual drive, over one port of this server that is opened for the
+    iDRAC and the new address alone; 27.5 starts the server once from that drive after its service tag was
+    typed, watches the install from outside with a picture of the server's screen every minute, and ends
+    when the new system calls under its planned name. When the entry ends, however it ends, the image is
+    deleted, the port is closed, and the virtual drive is empty again.
     One step of entry 29 is real, and it only reads: 29.1, the cluster, asks which cluster gets a new server,
     finds one of its nodes, and reads the cluster through a remote session to that node: its nodes, the
     version of its system, where it lives in Azure, its networks, its storage and its witness. It judges six
@@ -104,8 +114,10 @@
     24.3 pauses a node with drain after its name was typed; 24.4 takes it out of the VM placement; 24.5
     verifies; 24.6 resumes it when the entry is chosen again), five steps of entry 26 (26.1, 26.2, 26.3 and 26.4 read the server that becomes a
     node, its hardware and its way to Azure; 26.5 reads its cables after a yes, with LLDP on for a
-    minute), the first two steps of entry 27 (27.1 signs in to the iDRAC of
-    the server that is installed; 27.2 reads its settings and the mirror of its boot card), the first step of
+    minute), the first five steps of entry 27 (27.1 signs in to the iDRAC of
+    the server that is installed; 27.2 reads its settings and the mirror of its boot card; 27.3 shuts its old
+    system down, 27.4 builds and offers its install image and 27.5 installs it, each after its own question,
+    the first and the last after the service tag of the server was typed), the first step of
     entry 29 (29.1 reads the cluster that gets a new server, through one of its nodes) and the
     first five steps of entry 20: 20.1 installs the missing tools on this server after your yes; 20.2 signs in to
     Azure, asks where the new cluster will live and who the people of the work are (the administrator who

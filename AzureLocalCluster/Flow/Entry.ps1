@@ -78,7 +78,8 @@ function Write-ChapterTwoDryList {
 # It ends at the last step, at a question answered with no, or at a step that failed. Returns @{ Exit; Rows }: Exit 0
 # when every step was shown or done, 1 when a step read everything and found a line missing or not checked (the
 # entry goes on after such a step), 2 when an answer stopped the entry, 3 when a step failed. A sign-in to an iDRAC
-# that a step of the entry made is given back when the entry ends, however it ends.
+# that a step of the entry made is given back when the entry ends, however it ends; before that, what an install
+# opened on this server is closed, and its image is deleted.
 function Invoke-ChapterTwoSteps {
     param([object[]]$Steps, $Ctx = @{ Exit = $null; Restart = $false })
     $rows = @()
@@ -93,7 +94,10 @@ function Invoke-ChapterTwoSteps {
             if ($row.Result -eq 'STOP') { $exit = 2; break }
         }
     }
-    finally { Close-ChapterTwoIdrac -Ctx $Ctx }
+    finally {
+        Close-ChapterTwoInstall -Ctx $Ctx
+        Close-ChapterTwoIdrac -Ctx $Ctx
+    }
     return @{ Exit = $exit; Rows = @(Get-FlowRows -Steps $Steps -Rows $rows) }
 }
 
