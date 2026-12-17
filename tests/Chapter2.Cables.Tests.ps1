@@ -59,6 +59,8 @@ Describe 'Entry 26, step 26.6: what the network ports of a server hear, and how 
         $text | Should -Match 'OK N-2 NIC1 hears OLD-N1 \(its port 02-00-00-00-01-90\); NIC2 hears OLD-N1 \(its port 02-00-00-00-01-91\): storage'
         $text | Should -Match 'OK N-3 SLOT 1 Port 1 hears SW-A \(its port port8\); SLOT 1 Port 2 hears SW-A \(its port port10\)\.'
         ($global:HVConsole -join "`n") | Should -Match 'NIC1\s+25 Gbps\s+OLD-N1, its port 02-00-00-00-01-90'
+        ($global:HVConsole -join "`n") | Should -Not -Match 'PFC on'
+        ($global:HVConsole -join "`n") | Should -Match '(?m)^SLOT 1 Port 1\s+1 Gbps\s+SW-A, its port port8\s*$'
         ($global:HVConsole -join "`n") | Should -Match 'NIC2\s+25 Gbps\s+Example 25Gb Adapter fw_version:1\.\.\., its port 02-00-00-00-01-91'
         $quiet = 'INFO Storage on cables between the servers needs no setting of a switch. No switch was signed in to.'
         @($global:HVLines | Where-Object { $_ -eq $quiet }).Count | Should -Be 1
@@ -89,6 +91,8 @@ Describe 'Entry 26, step 26.6: what the network ports of a server hear, and how 
             Should -Be 'SW-B|ethernet1/1/5|02-00-00-00-09-01|9216|711|3|True'
         $plain = ConvertTo-CablesNeighbour -Port (New-HVCablePort -Name 'NIC2' -Parts (New-HVHeardSwitch))
         "$($plain.FrameSize)|$($plain.Vlan)|$($null -eq $plain.Pfc)|$($plain.Ets)" | Should -Be '0|0|True|False'
+        # A device that says nothing of frame size, VLAN or PFC gets no word of them in the table.
+        @(Get-CablesRows -Neighbours @($plain))[0].'It says' | Should -Be ''
         (ConvertTo-CablesNeighbour -Port (New-HVCablePort -Name 'NIC3')).Heard | Should -Be $false
         "$($n.IsSwitch)|$($n.System)" | Should -Be 'True|SW-B'
         # A switch that sends the PFC part with no priority set says something: it is not the same as no part.
