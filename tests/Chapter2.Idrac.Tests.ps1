@@ -1,5 +1,5 @@
 # Entry 27 of chapter 2, steps 27.1 and 27.2 for real: the sign-in to the iDRAC of the server that is installed, and
-# the settings of that server with the mirror of its boot card (S-IDR-1 to S-IDR-8). Both only read the server. The
+# the settings of that server with the mirror of its boot card (S-IDR-1 to S-IDR-9). Both only read the server. The
 # stand-in is Helpers/Extra.Idrac.ps1: no test reaches a real iDRAC. Fictional names only. ASCII only.
 
 BeforeAll {
@@ -96,10 +96,10 @@ Describe 'Entry 27, steps 27.1 and 27.2: the iDRAC of the server that is install
     # step 27.2 runs after the sign-in; Then six lines read OK, the card is named with its kind and firmware, the
     # mirror with its level, its drives and its size, and only pages are read; So that the drive of the system is
     # known to be a whole mirror before anything is installed; As measured by the lines, the row and the requests.
-    It 'S-IDR-4: UEFI, Secure Boot, TPM 2.0, virtualization, a boot card with two healthy drives and a whole mirror: six lines OK' {
+    It 'S-IDR-4: UEFI, Secure Boot, TPM 2.0, virtualization, a boot card with two healthy drives and a whole mirror: every line OK' {
         $run = Invoke-IdrRun
         $run.Exit | Should -Be 0
-        $run.Rows[1].Detail | Should -Be '6 of 6 lines are OK'
+        $run.Rows[1].Detail | Should -Be '7 of 7 lines are OK'
         $text = Get-IdrText
         $text | Should -Match 'OK B-1 the boot mode is Uefi\.'
         $text | Should -Match 'OK B-2 Secure Boot is Enabled\.'
@@ -122,7 +122,7 @@ Describe 'Entry 27, steps 27.1 and 27.2: the iDRAC of the server that is install
             $global:HVIdrac.CardId = 'BOSS.SL.12-1'
             $global:HVLines.Clear()
             $run = Invoke-IdrRun
-            $run.Rows[1].Detail | Should -Be '6 of 6 lines are OK' -Because $kind
+            $run.Rows[1].Detail | Should -Be '7 of 7 lines are OK' -Because $kind
             (Get-IdrText) | Should -Match ([regex]::Escape("OK B-5 $kind, firmware 2.5.13.3024, with 2 healthy drives")) -Because $kind
         }
         Set-HVIdrac
@@ -130,7 +130,7 @@ Describe 'Entry 27, steps 27.1 and 27.2: the iDRAC of the server that is install
         $global:HVLines.Clear()
         $none = Invoke-IdrRun
         $none.Rows[1].Result | Should -Be 'GAPS'
-        $none.Rows[1].Detail | Should -Be '4 of 6 lines are OK; MISSING: B-5; NOT CHECKED: B-6'
+        $none.Rows[1].Detail | Should -Be '5 of 7 lines are OK; MISSING: B-5; NOT CHECKED: B-6'
         (Get-IdrText) | Should -Match 'FAIL B-5 MISSING: the iDRAC shows no boot card: no storage controller of the server calls itself BOSS\.'
     }
 
@@ -154,7 +154,7 @@ Describe 'Entry 27, steps 27.1 and 27.2: the iDRAC of the server that is install
         $global:HVIdrac.Drives[1].Health = 'Critical'
         $global:HVLines.Clear()
         $bad = Invoke-IdrRun
-        $bad.Rows[1].Detail | Should -Be '4 of 6 lines are OK; MISSING: B-5, B-6'
+        $bad.Rows[1].Detail | Should -Be '5 of 7 lines are OK; MISSING: B-5, B-6'
         (Get-IdrText) | Should -Match 'FAIL B-5 MISSING: BOSS-S1, firmware 2\.5\.13\.3024: drive Disk\.Direct\.1-1 \(EXAMPLE M2 240\): health Critical\.'
         (Get-IdrText) | Should -Match 'FAIL B-6 MISSING: VD_R1_1: RAID 1 of 2 drive\(s\), 240 GB; it is Degraded, not whole\. Replace the drive that failed'
         Set-HVIdrac
@@ -173,7 +173,7 @@ Describe 'Entry 27, steps 27.1 and 27.2: the iDRAC of the server that is install
     It 'S-IDR-7: a wrong setting is MISSING with where it is set; a setting that is not named or not read is NOT CHECKED, never OK' {
         $global:HVIdrac.Bios = [ordered]@{ BootMode = 'Bios'; SecureBoot = 'Disabled'; TpmSecurity = 'Off'; TpmInfo = 'Type: 2.0-NTC' }
         $run = Invoke-IdrRun
-        $run.Rows[1].Detail | Should -Be '2 of 6 lines are OK; MISSING: B-1, B-2, B-3; NOT CHECKED: B-4'
+        $run.Rows[1].Detail | Should -Be '3 of 7 lines are OK; MISSING: B-1, B-2, B-3; NOT CHECKED: B-4'
         $text = Get-IdrText
         $text | Should -Match 'FAIL B-1 MISSING: the boot mode is Bios\. Set it to Uefi in System Setup \(System BIOS, Boot Settings\)\.'
         $text | Should -Match 'FAIL B-2 MISSING: Secure Boot is Disabled\. Set it to Enabled in System Setup \(System BIOS, System Security\)\.'
@@ -190,14 +190,14 @@ Describe 'Entry 27, steps 27.1 and 27.2: the iDRAC of the server that is install
             $global:HVIdrac.Bios.TpmInfo = $blank
             $global:HVLines.Clear()
             $kind = Invoke-IdrRun
-            $kind.Rows[1].Detail | Should -Be '5 of 6 lines are OK; NOT CHECKED: B-3'
+            $kind.Rows[1].Detail | Should -Be '6 of 7 lines are OK; NOT CHECKED: B-3'
             (Get-IdrText) | Should -Match 'WARN B-3 NOT CHECKED: the TPM is on, and the iDRAC does not name its version \(TpmInfo is empty\)\.'
         }
         Set-HVIdrac
         $global:HVIdrac.BiosFails = $true
         $global:HVLines.Clear()
         $unread = Invoke-IdrRun
-        $unread.Rows[1].Detail | Should -Be '2 of 6 lines are OK; NOT CHECKED: B-1, B-2, B-3, B-4'
+        $unread.Rows[1].Detail | Should -Be '3 of 7 lines are OK; NOT CHECKED: B-1, B-2, B-3, B-4'
         (Get-IdrText) | Should -Match 'WARN B-1 NOT CHECKED: it could not be read: the iDRAC did not give /redfish/v1/Systems/System\.Embedded\.1/Bios'
         (Get-IdrText) | Should -Match 'OK B-6 VD_R1_1: RAID 1 of 2 drive\(s\), 240 GB, online\.'
     }
@@ -227,5 +227,47 @@ Describe 'Entry 27, steps 27.1 and 27.2: the iDRAC of the server that is install
         $null = Invoke-ChapterTwoEntry -Key 27
         @(Get-HVLineMatch '^WARN IN THIS VERSION steps 27\.1 and 27\.2 do their work for real, each after its own questions\.').Count | Should -Be 1
         @($global:HVIdrac.Asked).Count | Should -Be 0
+    }
+
+    # Given two servers that start a cluster together; When step 27.2 reads the firmware of the first, then of the
+    # second; Then every installed part is listed and kept per server in one file, the line of the comparison is NOT
+    # CHECKED until both are read, reads OK when the shared parts carry the same firmware, and MISSING with the part
+    # and both versions when an adapter of one server is older; and a list that cannot be read is NOT CHECKED; So
+    # that an adapter whose firmware does not fit its twin is found before the install; As measured by the lines,
+    # the rows and the file.
+    It 'S-IDR-9: the firmware of every part is kept per server; a part with another firmware on the two servers of one start is MISSING' {
+        Set-HVPlanFile
+        $plan = Join-Path (Get-HVFolder) 'HyperV-Node.newcluster.json'
+        [System.IO.File]::WriteAllText($plan, ([System.IO.File]::ReadAllText($plan) -replace '"serversAtStart":\s*1', '"serversAtStart": 2'))
+        $first = Invoke-IdrRun -Answers @('1', 'y', 'root')
+        $first.Rows[1].Detail | Should -Be '7 of 8 lines are OK; NOT CHECKED: B-8'
+        (Get-IdrText) | Should -Match 'OK B-7 7 parts, kept in the file HyperV-Node\.firmware\.json\.'
+        (Get-IdrText) | Should -Match 'WARN B-8 NOT CHECKED: the firmware of AZN-02 is not read yet\. Choose this entry for that server too'
+        ($global:HVConsole -join "`n") | Should -Match '(?m)^BIOS\s+2\.24\.0\s*$'
+        ($global:HVConsole -join "`n") | Should -Not -Match '2\.25\.0'
+        Set-HVIdrac -Number 2
+        $global:HVLines.Clear()
+        $same = Invoke-IdrRun -Answers @('2', 'y', 'root')
+        $same.Rows[1].Detail | Should -Be '8 of 8 lines are OK'
+        (Get-IdrText) | Should -Match 'OK B-8 every part that this server shares with AZN-01 carries the same firmware\.'
+        $kept = [System.IO.File]::ReadAllText((Join-Path (Get-HVFolder) 'HyperV-Node.firmware.json')) | ConvertFrom-Json
+        @($kept.servers.PSObject.Properties.Name) | Should -Be @('ABC1231', 'ABC1232')
+        @($kept.servers.ABC1232.parts | ForEach-Object { $_.name } | Select-Object -Unique) -join '|' |
+            Should -Be 'BIOS|BOSS-S1|Disk on AHCI Controller in slot 2|Example 25Gb Adapter|Integrated Remote Access Controller'
+        # One port of the adapter of the second server carries an older firmware than its twin and than the first server.
+        Set-HVIdrac -Number 2
+        $global:HVIdrac.Parts[3].Version = '20.08.04'
+        $global:HVLines.Clear()
+        $old = Invoke-IdrRun -Answers @('2', 'y', 'root')
+        $old.Rows[1].Result | Should -Be 'GAPS'
+        $old.Rows[1].Detail | Should -Be '7 of 8 lines are OK; MISSING: B-8'
+        (Get-IdrText) | Should -Match 'FAIL B-8 MISSING: 1 part\(s\) differ: Example 25Gb Adapter: 20\.08\.04 and 22\.5\.7 here, 22\.5\.7 on AZN-01\.'
+        (Get-IdrText) | Should -Match 'Bring both servers to the same firmware before the install'
+        Set-HVIdrac -Number 2
+        $global:HVIdrac.FirmwareFails = $true
+        $global:HVLines.Clear()
+        $unread = Invoke-IdrRun -Answers @('2', 'y', 'root')
+        $unread.Rows[1].Detail | Should -Be '6 of 7 lines are OK; NOT CHECKED: B-7'
+        (Get-IdrText) | Should -Match 'WARN B-7 NOT CHECKED: it could not be read: the iDRAC did not give /redfish/v1/UpdateService/FirmwareInventory'
     }
 }

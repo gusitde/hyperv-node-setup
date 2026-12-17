@@ -1,15 +1,18 @@
 # Step 27.2 for real: the settings of the server, read through its iDRAC. What a node needs in the server's own
 # settings (UEFI, Secure Boot, a TPM 2.0 that is on, virtualization), and the drive that the system is installed on:
 # the mirror of the boot card (Idrac/Boot.ps1). The iDRAC answers also when the server has no system, so this is
-# the read that holds for a server that was erased. In this version the step reads and judges, and sets nothing:
-# a line that is not OK says where it is set. A read that fails is NOT CHECKED with the reason, never OK.
+# the read that holds for a server that was erased. It also reads the firmware of every part and keeps it in a
+# file next to the script (Idrac/Firmware.ps1). In this version the step reads and judges, and sets nothing on the
+# server: a line that is not OK says where it is set. A read that fails is NOT CHECKED with the reason, never OK.
 
 $script:SettingsTexts = [ordered]@{ 'B-1' = 'The server starts in UEFI mode'
     'B-2' = 'Secure Boot is on'
     'B-3' = 'The TPM is of version 2.0, and on'
     'B-4' = 'Virtualization is on'
     'B-5' = 'The server has one boot card (BOSS), with two healthy drives'
-    'B-6' = 'The system drive is a mirror (RAID 1) of both drives of the card, and whole' }
+    'B-6' = 'The system drive is a mirror (RAID 1) of both drives of the card, and whole'
+    'B-7' = 'The firmware of every part of the server is read, and kept'
+    'B-8' = 'The servers that start the cluster together carry the same firmware on the same parts' }
 
 # The step, from its texts in the data file.
 function New-ChapterTwoRealStep27x2 {
@@ -91,6 +94,7 @@ function Get-SettingsLines {
 function Invoke-SettingsStep {
     param($Ctx, $Step)
     Write-Line 'INFO' "The settings of $($Ctx.Idrac.Plan.name) are read through its iDRAC. In this version nothing is set."
-    $Step.Data.Lines = @(Get-SettingsLines -Session $Ctx.Idrac.Session)
+    $lines = @(Get-SettingsLines -Session $Ctx.Idrac.Session)
+    $Step.Data.Lines = $lines + @(Get-FirmwareLines -Idrac $Ctx.Idrac -File (Read-ChapterTwoParameters))
     Write-ChapterTwoLines -Lines $Step.Data.Lines
 }

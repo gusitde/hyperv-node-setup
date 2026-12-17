@@ -20,7 +20,21 @@ function global:Set-HVIdrac {
         Refuse = $false; Cert = @{ Seen = ('AB' * 32); Errors = 'RemoteCertificateChainErrors' }; Pinned = ''; Bios = $bios; BiosFails = $false
         Card = 'BOSS-S1'; CardId = 'AHCI.Slot.2-1'; CardFirmware = '2.5.13.3024'; Drives = @((New-HVIdracDrive -Slot 0), (New-HVIdracDrive -Slot 1))
         Volume = $volume; Asked = [System.Collections.Generic.List[string]]::new(); Users = [System.Collections.Generic.List[string]]::new()
-        SignedOut = 0; PasswordsAsked = 0 }
+        SignedOut = 0; PasswordsAsked = 0; FirmwareFails = $false; Parts = @(New-HVIdracFirmware) }
+}
+
+# The installed firmware of the server as the iDRAC lists it: the BIOS, the iDRAC, the boot card (Dell gives it no
+# number), two ports of one network adapter (their names carry the hardware address of the port) and two drives.
+# One entry is not installed but only on offer: it is not a part of the server.
+function global:New-HVIdracFirmware {
+    return @(@{ Id = 'Installed-159-2.24.0__BIOS.Setup.1-1'; Name = 'BIOS'; Version = '2.24.0'; SoftwareId = '159' },
+        @{ Id = 'Installed-25227-7.00__iDRAC.Embedded.1-1'; Name = 'Integrated Remote Access Controller'; Version = '7.00.00.181'; SoftwareId = '25227' },
+        @{ Id = 'Installed-0-2.5.13__AHCI.Slot.2-1'; Name = 'BOSS-S1'; Version = '2.5.13.3024'; SoftwareId = '0' },
+        @{ Id = 'Installed-100-22.5.7__NIC.1-1-1'; Name = 'Example 25Gb Adapter - 02:00:00:00:01:90'; Version = '22.5.7'; SoftwareId = '100' },
+        @{ Id = 'Installed-100-22.5.7__NIC.1-2-1'; Name = 'Example 25Gb Adapter - 02:00:00:00:01:91'; Version = '22.5.7'; SoftwareId = '100' },
+        @{ Id = 'Installed-109-J004__Disk.Direct.0-0'; Name = 'Disk 0 on AHCI Controller in slot 2'; Version = 'J004'; SoftwareId = '109' },
+        @{ Id = 'Installed-109-J004__Disk.Direct.1-1'; Name = 'Disk 1 on AHCI Controller in slot 2'; Version = 'J004'; SoftwareId = '109' },
+        @{ Id = 'Available-159-2.25.0__BIOS.Setup.1-1'; Name = 'BIOS'; Version = '2.25.0'; SoftwareId = '159' })
 }
 
 # The pages of the boot card: the card, its drives, its list of volumes and its volume. Returns the link to the card.
@@ -68,6 +82,7 @@ function global:Get-HVIdracPages {
     $pages["$sys/Storage/HBA.Slot.1-1"] = @{ Id = 'HBA.Slot.1-1'; Name = 'Example HBA'; StorageControllers = @(@{ Model = 'Example HBA' }); Drives = @() }
     if ($w.Card) { $members += (Add-HVIdracCard -Pages $pages) }
     $pages["$sys/Storage"] = @{ Members = $members }
+    if (-not $w.FirmwareFails) { $pages['/redfish/v1/UpdateService/FirmwareInventory?$expand=*($levels=1)'] = @{ Members = @($w.Parts) } }
     return $pages
 }
 

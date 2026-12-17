@@ -23,6 +23,7 @@
         'Give/Subscription.ps1',
         'Give/Verify.ps1',
         'Idrac/Boot.ps1',
+        'Idrac/Firmware.ps1',
         'Idrac/Open.ps1',
         'Idrac/Settings.ps1',
         'Idrac/Step.ps1',
