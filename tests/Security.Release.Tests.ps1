@@ -56,7 +56,7 @@ Describe 'tools/build_release.py on a copy of the project' {
         $r.Lines | Should -Contain 'HyperVNode/Core/Names.ps1'
         $r.Lines[-1] | Should -Match '^\d+ files$'
     }
-    It '--list holds chapter 2: its launcher, its module, its list of parts, its parts and the data of its entries' {
+    It '--list holds chapter 2: its launcher, its module, its list of parts, its parts, the data of its entries and the lists of addresses' {
         $r = Invoke-SecBuild -Root $script:Root -Arguments @('--list')
         $r.Code | Should -Be 0 -Because $r.Text
         $need = @('Setup-AzureLocalCluster.ps1', 'Update-HyperVNode.ps1', 'HyperVNode/Start/ChapterTwo.ps1', 'AzureLocalCluster/AzureLocalCluster.psd1',
@@ -64,6 +64,8 @@ Describe 'tools/build_release.py on a copy of the project' {
         $parts = @((Import-PowerShellDataFile -LiteralPath (Join-Path $script:Root 'AzureLocalCluster/Parts.psd1')).Parts)
         $need += @($parts | ForEach-Object { "AzureLocalCluster/$_" })
         $need += @(20..30 | ForEach-Object { "AzureLocalCluster/Steps/Entry$_.psd1" })
+        # The two official lists of addresses of the firewall test: a data file that a part reads, no part itself.
+        $need += 'AzureLocalCluster/Firewall/Endpoints.psd1'
         foreach ($name in $need) { $r.Lines | Should -Contain $name }
         @($r.Lines | Where-Object { $_ -like 'AzureLocalCluster/*' }).Count | Should -Be ($need.Count - 3)
     }
