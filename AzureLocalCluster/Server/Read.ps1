@@ -10,7 +10,8 @@ function Invoke-ChapterTwoOnServer {
 }
 
 # Who the server is: its name, its domain, its maker and model, its service tag (the serial number its BIOS names),
-# the Windows that runs, whether the cluster service runs, and how many VMs it has.
+# the Windows that runs, whether the cluster service runs, what state the server has as a node of its cluster (Up,
+# Paused; '' when it is no node of a running cluster), and how many VMs it has.
 function Get-ChapterTwoServerFacts {
     param([string]$Server)
     $read = {
@@ -25,8 +26,10 @@ function Get-ChapterTwoServerFacts {
         $tag = "$((Get-CimInstance -ClassName Win32_BIOS -ErrorAction Stop).SerialNumber)".Trim()
         $state = 'none'
         if ($cluster) { $state = "$($cluster.Status)" }
+        $node = ''
+        if ($state -eq 'Running') { try { $node = "$((Get-ClusterNode -Name $env:COMPUTERNAME -ErrorAction Stop).State)" } catch { $node = '' } }
         @{ Name = "$($cs.Name)"; Domain = "$($cs.Domain)"; Maker = "$($cs.Manufacturer)"; Model = "$($cs.Model)"; Tag = $tag
-            Windows = "$($os.Caption)"; Build = "$($os.Version)"; Cluster = $state; VMs = $vms }
+            Windows = "$($os.Caption)"; Build = "$($os.Version)"; Cluster = $state; Node = $node; VMs = $vms }
     }
     return (Invoke-ChapterTwoOnServer -Server $Server -Script $read)
 }

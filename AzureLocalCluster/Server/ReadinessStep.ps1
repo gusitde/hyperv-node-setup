@@ -1,11 +1,11 @@
-# Step 26.4 for real: the readiness check. Microsoft's own checker judges the hardware of the server that step 26.1
+# Step 26.3 for real: the readiness check. Microsoft's own checker judges the hardware of the server that step 26.1
 # named, from this server, through a remote session. Azure runs the same checks before it forms the cluster. The
 # servers that start the cluster together are judged together when entry 26 knows their names of today: the checker
 # is stricter with a server alone than with the servers of one cluster. It changes nothing and asks nothing. A
 # critical finding makes the line MISSING and the row GAPS; a warning is shown and counted; the entry goes on.
 
 # The step, from its texts in the data file.
-function New-ChapterTwoRealStep26x4 {
+function New-ChapterTwoRealStep26x3 {
     param($Data)
     $step = @{ Id = "$($Data.Id)"; Name = "$($Data.Name)"; Marks = @($Data.Marks); What = @($Data.What); Why = @($Data.Why)
         Command = "$($Data.Command)"; Data = @{ Reads = "$($Data.Reads)"; Lines = @() }; Again = $true }

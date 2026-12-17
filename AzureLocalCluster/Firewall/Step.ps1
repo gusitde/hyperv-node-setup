@@ -1,4 +1,4 @@
-# Step 26.5 for real: the way to Azure. It is the firewall test of the server that step 26.1 named, run on that
+# Step 26.4 for real: the way to Azure. It is the firewall test of the server that step 26.1 named, run on that
 # server through the remote session, before anything is installed: Microsoft's own checker, every address of the two
 # official lists on its port, the names of Azure Arc, the time source, the proxy, and the ports to the other
 # servers of the start. It changes nothing and asks nothing: it only tries to connect. A line that is not OK does
@@ -6,7 +6,7 @@
 # plain proxy; a deployment through an Arc gateway needs fewer addresses, and is not told apart here.
 
 # The step, from its texts in the data file.
-function New-ChapterTwoRealStep26x5 {
+function New-ChapterTwoRealStep26x4 {
     param($Data)
     $step = @{ Id = "$($Data.Id)"; Name = "$($Data.Name)"; Marks = @($Data.Marks); What = @($Data.What); Why = @($Data.Why)
         Command = "$($Data.Command)"; Data = @{ Reads = "$($Data.Reads)"; Lines = @() }; Again = $true }

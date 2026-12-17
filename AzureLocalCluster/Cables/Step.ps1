@@ -1,4 +1,4 @@
-# Step 26.6 for real: cables and switch. It reads what every network port of the server that step 26.1 named hears
+# Step 26.5 for real: cables and switch. It reads what every network port of the server that step 26.1 named hears
 # by LLDP: the switch, or the server, at the other end of each cable, and what a switch says about the settings that
 # storage with RDMA needs. Windows hears nothing until its LLDP agent is on, so the step asks first: after a yes it
 # switches the agent on for the ports that are up, reads for a minute at most, and switches it off again where it
@@ -15,7 +15,7 @@ $script:CablesTexts = [ordered]@{ 'N-1' = 'Every network port that is up hears t
 
 # The step, from its texts in the data file. Its question is asked before anything is switched on. What it changes
 # is a server that becomes a node, not this server: its own mark says what (the mark of the data file).
-function New-ChapterTwoRealStep26x6 {
+function New-ChapterTwoRealStep26x5 {
     param($Data)
     $ask = 'Switch LLDP on for the network ports of this server for a minute, and off again after the read?'
     $step = @{ Id = "$($Data.Id)"; Name = "$($Data.Name)"; Marks = @($Data.Marks); What = @($Data.What); Why = @($Data.Why); Risk = @($Data.Risk)

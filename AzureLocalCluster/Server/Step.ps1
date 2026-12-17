@@ -1,8 +1,9 @@
 # Step 26.1 for real: the server. It asks which server of the parameters file is prepared and under which name that
 # server is reached today, reads it through a remote session with the account that runs the wizard, and proves by
-# the service tag that the session reached the server that was meant. A node of a cluster that runs, and a server
-# that still has VMs, are never prepared: the entry ends here for them. It changes no server: it writes the name of
-# today into the parameters file, in a section of its own, so that it is asked once.
+# the service tag that the session reached the server that was meant. A server that still has VMs is never
+# prepared, and a node of a cluster that runs only when this wizard paused and emptied it (entry 24: the record of
+# the pause names it, and the cluster says that it is paused): the entry ends here for any other. It changes no
+# server: it writes the name of today into the parameters file, in a section of its own, so that it is asked once.
 
 # The step, from its texts in the data file. Its questions are its own: it asks no yes before them.
 function New-ChapterTwoRealStep26x1 {
@@ -53,11 +54,26 @@ function Read-ServerNameToday {
     throw 'the name of the server today was not named in a form that can be used'
 }
 
-# Why the server is never prepared as it is, or '': it is a node of a cluster that runs, or it still has VMs.
+# The record of a pause that names this server: the wizard paused it as a node of a cluster, and has not resumed
+# it. $null when there is none.
+function Get-ServerPauseRecord {
+    param($Facts)
+    $open = @((Read-ChapterTwoDrainRecords).Values | Where-Object { "$($_.PausedAt)" -and -not "$($_.ResumedAt)" })
+    return @($open | Where-Object { "$($_.Node)" -eq "$($Facts.Name)" })[0]
+}
+
+# Why the server is never prepared as it is, or '': it still has VMs, or it is a node of a cluster that runs and
+# is not the node that this wizard paused and emptied. Microsoft takes no node out of an Azure Local system, so
+# the paused node stays a member of its cluster, and is prepared as it is.
 function Get-ServerStop {
     param([string]$Name, $Facts)
-    if ("$($Facts.Cluster)" -eq 'Running') { return "$Name is a node of a cluster that runs: it is never prepared. Entry 25 takes it out of its cluster first" }
+    $first = 'Entry 24 pauses and empties it first'
     if ([int]$Facts.VMs -gt 0) { return "$Name still has $($Facts.VMs) VM(s): a server with VMs is never prepared. They are moved or removed first" }
+    if ("$($Facts.Cluster)" -ne 'Running') { return '' }
+    $record = Get-ServerPauseRecord -Facts $Facts
+    if (-not $record) { return "$Name is a node of a cluster that runs, and this wizard has not paused it: it is never prepared. $first" }
+    $state = "$("$($Facts.Node)".ToLower())"
+    if ("$($Facts.Node)" -ne 'Paused') { return "$Name is a node of $($record.Cluster) and is $state there, not paused: it is never prepared. $first" }
     return ''
 }
 
@@ -95,6 +111,9 @@ function Get-ServerRows {
     $f = $Server.Facts
     $cluster = @{ Running = 'the cluster service runs'; none = 'no cluster service' }["$($f.Cluster)"]
     if (-not $cluster) { $cluster = "the cluster service is there and does not run ($($f.Cluster))" }
+    $record = Get-ServerPauseRecord -Facts $f
+    $paused = "a node of $($record.Cluster), $("$($f.Node)".ToLower()); this wizard paused it on $($record.PausedAt)"
+    if ("$($f.Cluster)" -eq 'Running' -and $record) { $cluster = $paused }
     return @([pscustomobject]@{ Read = 'Server'; Value = "$($f.Name) today; $($Server.Plan.name) in the new cluster (server $($Server.Index))" },
         [pscustomobject]@{ Read = 'Model and service tag'; Value = "$($f.Maker) $($f.Model), $($f.Tag)" },
         [pscustomobject]@{ Read = 'Windows'; Value = "$($f.Windows) ($($f.Build)), in the domain $($f.Domain)" },
@@ -102,14 +121,16 @@ function Get-ServerRows {
         [pscustomobject]@{ Read = 'VMs'; Value = "$($f.VMs)" })
 }
 
-# Reads the step back: the server that was meant was reached, and it may be prepared. A node of a running cluster
-# and a server with VMs stop the entry here.
+# Reads the step back: the server that was meant was reached, and it may be prepared. A server with VMs, and a node
+# of a running cluster that this wizard has not paused, stop the entry here.
 function Test-ServerStep {
     param($Step)
     $server = $Step.Data.Server
     if (-not $server) { return (New-StepCheck -Ok $false -Bad 'no server was read') }
     if ($Step.Data.Stop) { return (New-StepCheck -Ok $true -Good "$($Step.Data.Stop)" -Stops) }
     $f = $server.Facts
-    $good = "$($server.Name) (tag $($f.Tag)) is server $($server.Index) of the parameters; in no running cluster, no VM"
+    $where = 'in no running cluster'
+    if ("$($f.Cluster)" -eq 'Running') { $where = "the node that this wizard paused in $((Get-ServerPauseRecord -Facts $f).Cluster)" }
+    $good = "$($server.Name) (tag $($f.Tag)) is server $($server.Index) of the parameters; $where, no VM"
     return (New-StepCheck -Ok $true -Good $good)
 }

@@ -86,8 +86,9 @@ Describe 'Chapter 2 as a dry run' {
         $right.Exit | Should -Be 0
         Reset-HV
         Install-HVMocks
-        $tag = Get-C2Rows -Key 26 -Answers @('yes')
-        @($tag.Rows | ForEach-Object { $_.Result }) | Should -Be @('DRY', 'DRY', 'STOP', 'LEFT', 'LEFT', 'LEFT')
+        # In entry 26 the checks come first and the erase last: its question is the last of the entry.
+        $tag = Get-C2Rows -Key 26 -Answers @('y', 'yes')
+        @($tag.Rows | ForEach-Object { $_.Result }) | Should -Be @('DRY', 'DRY', 'DRY', 'DRY', 'DRY', 'STOP')
         @($global:HVPrompts | Where-Object { $_ -like '*Type the service tag of the server (ABC1234) to do it*' }).Count | Should -Be 1
     }
 
@@ -110,7 +111,7 @@ Describe 'Chapter 2 as a dry run' {
         $real = @($ids | Where-Object { Test-Path -LiteralPath "function:New-ChapterTwoRealStep$($_ -replace '\.', 'x')" })
         $want = @('20.1', '20.2', '20.3', '20.4', '20.5', '21.1', '21.2', '21.4', '21.5', '21.6', '21.8', '22.1', '22.2', '22.3')
         $want += @('24.1', '24.2', '24.3', '24.4', '24.5', '24.6')
-        $real | Should -Be ($want + @('26.1', '26.2', '26.4', '26.5', '26.6', '27.1', '27.2', '29.1'))
+        $real | Should -Be ($want + @('26.1', '26.2', '26.3', '26.4', '26.5', '27.1', '27.2', '29.1'))
         $verbs = 'Remove|Set|Add|Clear|Stop|Suspend|Resume|Register|Unregister|Disable|Enable|Grant|Rename|Install|Restart|Invoke|Move|Copy|New'
         # The wizard's own functions with such a verb: Clear-PendingInput drops keys that were typed ahead of a question.
         $ours = @('Clear-PendingInput', 'Invoke-DryStep', 'Invoke-ChapterTwoSteps', 'Invoke-ChapterTwoEntry', 'Invoke-ChapterTwoPage',
@@ -149,7 +150,7 @@ Describe 'Chapter 2 as a dry run' {
         # that runs a script on the server that becomes a node (a script that only reads, in this version), with the part
         # that runs Microsoft's own checker against such a server: it opens a session for the checker and closes it again,
         # and the checker only reads; and the one part of entry 27 that connects to the iDRAC of such a server, through
-        # the wizard's own functions for an iDRAC; and the one part of step 26.6 that switches the LLDP agent of such a
+        # the wizard's own functions for an iDRAC; and the one part of step 26.5 that switches the LLDP agent of such a
         # server on for its ports, after the yes of that step, and off again where it was off; and the one part of entry
         # 24 that pauses a node of the old cluster with drain and resumes it, and takes it out of the VM placement of
         # Azure Local and puts it in again: Microsoft's own four commands for suspending and resuming a machine, each

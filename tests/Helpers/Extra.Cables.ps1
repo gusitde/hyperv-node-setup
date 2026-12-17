@@ -1,4 +1,4 @@
-# The stand-in for step 26.6 of chapter 2: what the network ports of a server hear by LLDP, in the shape in which
+# The stand-in for step 26.5 of chapter 2: what the network ports of a server hear by LLDP, in the shape in which
 # Windows holds it (read on real servers: a server at the other end of a cable names itself by its computer name
 # and its port by a MAC address; a switch names itself, and its port by a name). No test reaches a real server: the
 # function that switches LLDP on, reads and switches it off again is replaced. Fictional names only. ASCII only.

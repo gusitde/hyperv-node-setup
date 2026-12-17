@@ -1,7 +1,7 @@
 # Step 26.2 for real: the hardware. It reads, on the server that step 26.1 named, what a node of an Azure Local
 # system must have before anything is installed: UEFI, Secure Boot on, a TPM 2.0 that is ready, and virtualization.
 # Memory, processors and the network ports are shown as they are read: they are not judged here, Microsoft's own
-# checker judges them in step 26.4. It changes nothing and asks nothing. A line that is not OK does not stop the
+# checker judges them in step 26.3. It changes nothing and asks nothing. A line that is not OK does not stop the
 # entry: the row of this step then reads GAPS. In this version what a port is cabled to is not read.
 
 # The step, from its texts in the data file.
@@ -69,7 +69,7 @@ function Invoke-HardwareStep {
     $Step.Data.Lines = @(Get-HardwareLines -Facts $Step.Data.Facts)
     Write-ChapterTwoLines -Lines $Step.Data.Lines
     Write-Table (Get-HardwareRows -Facts $Step.Data.Facts)
-    Write-Line 'INFO' 'Memory, processors and ports are shown as read: Microsoft''s checker judges them in step 26.4.'
+    Write-Line 'INFO' 'Memory, processors and ports are shown as read: Microsoft''s checker judges them in step 26.3.'
 }
 
 # Reads the step back: every judged line is OK, or the step has gaps and says which lines.
