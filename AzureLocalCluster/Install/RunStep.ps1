@@ -5,8 +5,13 @@
 # of its screen every minute. It ends at the sign of life of the new system, or at its time limit. It never forces
 # anything: a server that is not switched off is not touched.
 
-# How long the step watches, in minutes: in all, and without one read of the image by the iDRAC.
-$script:InstallWatch = @{ Minutes = 150; NoRead = 15; Seconds = 60 }
+# How long the step watches, in minutes: in all, and without one read of the image by the iDRAC. Begun: how many
+# bytes of the image the server must have read since its start before the install counts as begun. The installer
+# itself is about 0.6 GB, and a server that started it twice has read 1.2 GB. Windows Setup reads the system image
+# (more than 6 GB) only after the script has cleaned the boot mirror. So 2 GB read says: the old system of this
+# server is gone. It is counted in bytes that were read, not in how far into the image the reads reached: where a
+# file lies in the image is not this wizard's choice.
+$script:InstallWatch = @{ Minutes = 150; NoRead = 15; Seconds = 60; Begun = 2GB }
 
 # The step, from its texts in the data file. Its question names the server, and is answered with its service tag.
 function New-ChapterTwoRealStep27x5 {
@@ -81,6 +86,18 @@ function Get-InstallWatchStop {
     return "the new system gave no sign of life in $Minute minutes ($(Get-InstallReadText -Install $Install))"
 }
 
+# Keeps a note, once, when the install has begun: the server has read so much of the image that Windows Setup is
+# at the system image, so the script has cleaned the boot mirror and the old system is gone. Step 27.3 switches a
+# server off hard on this note alone. An install that never got that far leaves no note: the old system of the
+# server may start again, and is never forced.
+function Save-InstallBegun {
+    param($Ctx)
+    $install = $Ctx.Install
+    if ($install.Begun -or (Get-InstallReadBytes -Install $install) -lt [long]$script:InstallWatch.Begun) { return }
+    $install.Begun = $true
+    try { Save-InstallServerStarted -Index "$($Ctx.Idrac.Index)" } catch { $null = $_ }
+}
+
 # Watches the install, minute by minute. Returns the sign of life. Throws with what was seen when it gives up.
 function Wait-InstallSign {
     param($Ctx, $Step)
@@ -92,6 +109,7 @@ function Wait-InstallSign {
         $sign = Get-InstallSign -Install $install
         if ($sign) { return $sign }
         try { if (Save-ChapterTwoScreen -Session $Ctx.Idrac.Session -Path $screen) { $Step.Data.Screen = $screen } } catch { $null = $_ }
+        Save-InstallBegun -Ctx $Ctx
         $text = Get-InstallReadText -Install $install
         if ($text -ne $said -or $minute % 10 -eq 0) { Write-Line 'INFO' "Minute ${minute}: $text." }
         $said = $text
@@ -107,7 +125,7 @@ function Invoke-InstallRunStep {
     $session = $Ctx.Idrac.Session
     $name = "$($Ctx.Install.Plan.Name)"
     $Ctx.Install.ReadBefore = [long]$Ctx.Install.Media.Server.Served
-    try { Save-InstallServerStarted -Index "$($Ctx.Idrac.Index)" } catch { $null = $_ }
+    $Ctx.Install.Begun = $false
     try {
         Set-ChapterTwoBootOnce -Session $session -From 'VCD-DVD'
         Set-ChapterTwoServerPower -Session $session -Kind 'On'

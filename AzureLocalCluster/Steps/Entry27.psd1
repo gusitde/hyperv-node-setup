@@ -87,9 +87,10 @@
                 'that disk. A system that does not answer cannot be read: the step shows a picture of its',
                 'screen, says that nobody read it, and asks it to shut down all the same; it is not forced',
                 'either, because it may still carry VMs. One case alone ends in a hard switch-off, two',
-                'minutes after the server was asked: this wizard itself started an install on the server that',
-                'has not ended, so what runs there is its installer. A server that is off already is left as',
-                'it is.'
+                'minutes after the server was asked: within the last day an install of this wizard began on',
+                'the server and has not ended. It began when Windows Setup read the system image, which it',
+                'does only after the old system was cleaned from the boot mirror: what runs there is the',
+                'installer. A server that is off is left as it is.'
             )
             Why = @(
                 'the install starts the server from the install image, and that is done from a server that is',

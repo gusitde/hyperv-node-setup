@@ -4,9 +4,10 @@
 # it. A server that still has VMs, and a node of a running cluster that this wizard has not paused, are never
 # switched off from here; a name that reaches another server fails the step. A system is asked to shut down, and
 # is never forced: not when it was read, and not when it does not answer, because a server that cannot be read
-# may still carry VMs that need their time. One case alone ends in a hard switch-off: this wizard itself started
-# an install on the server that has not ended. What runs there then is the installer or a system that is half
-# installed, and neither can be asked. A system that does not answer is shown by a picture of its screen.
+# may still carry VMs that need their time. One case alone ends in a hard switch-off: within the last day an
+# install of this wizard began on the server, got as far as Windows Setup reading the system image (so its old
+# system was cleaned from the boot mirror), and has not ended. What runs there then is the installer or a system
+# that is half installed, and neither can be asked. A system that does not answer is shown by a picture of its screen.
 
 # The step, from its texts in the data file. Its question names the server, and is answered with its service tag.
 function New-ChapterTwoRealStep27x3 {
@@ -48,6 +49,7 @@ function Get-InstallServerNow {
 function Set-InstallShutRead {
     param($Ctx, $Step, $Now)
     $plan = $Ctx.Idrac.Plan
+    try { Reset-InstallServerStarted -Index "$($Ctx.Idrac.Index)" } catch { $null = $_ }
     $Ctx.BootDisk = [int]$Now.Disk
     $Step.Ask = "Shut down the system that runs on $($plan.name) (service tag $($plan.serviceTag)) now?"
     $read = "Now: its system answers as $($Now.Name), has no VM, and is no node that carries workloads."
@@ -56,14 +58,17 @@ function Set-InstallShutRead {
 }
 
 # The head of the step for a system that does not answer: a picture of the screen is taken and named, and the
-# question says what the typed service tag stands for. The server is switched off hard only when this wizard
-# started an install on it that has not ended: the note of that start is the proof that it carries no workload.
+# question says what the typed service tag stands for. The server is switched off hard only when an install of
+# this wizard began on it within the last day and has not ended: the note of that is written when Windows Setup
+# reads the system image, which is the proof that the old system is gone and that nothing there carries a workload.
 function Set-InstallShutBlind {
     param($Ctx, $Step)
     $plan = $Ctx.Idrac.Plan
-    $started = "$((Get-InstallKept).started."$($Ctx.Idrac.Index)")"
+    $began = Get-InstallServerStarted -Index "$($Ctx.Idrac.Index)"
+    $started = ''
+    if ($began) { $started = "$($began.ToString('yyyy-MM-dd HH:mm')) UTC" }
     $Step.Data.Blind = $true
-    $Step.Data.Force = [bool]$started
+    $Step.Data.Force = [bool]$began
     $file = Join-Path (Get-ChapterTwoInstallFolder -Tag "$($plan.serviceTag)") 'screen.png'
     $seen = 'No picture of its screen could be taken.'
     try { if (Save-ChapterTwoScreen -Session $Ctx.Idrac.Session -Path $file) { $seen = "A picture of its screen, taken now: $file" } } catch { $null = $_ }
@@ -72,9 +77,10 @@ function Set-InstallShutBlind {
     $read = "$read nothing is forced. The service tag that you type is your word that it carries nothing."
     if ($started) {
         $Step.Ask = "Switch off $($plan.name) (service tag $($plan.serviceTag)) now? An install of this wizard has not ended there."
-        $read = "Now: its system does not answer. This wizard started an install on this server ($started) that has not ended: what"
-        $read = "$read runs there is the installer, or a system that is half installed. It is asked to shut down; when it has not"
-        $read = "$read done so after two minutes, it is switched off hard."
+        $read = "Now: its system does not answer. An install of this wizard began on this server ($started) and has not ended:"
+        $read = "$read Windows Setup had read the system image, so its old system was cleaned from the boot mirror. What runs there"
+        $read = "$read is the installer, or a system that is half installed. It is asked to shut down; when it has not done so"
+        $read = "$read after two minutes, it is switched off hard."
     }
     $Step.What = @($Step.What) + @(Split-ChapterTwoText -Text $read -Width 88) + @($seen)
 }

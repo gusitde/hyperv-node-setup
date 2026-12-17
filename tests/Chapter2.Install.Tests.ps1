@@ -62,6 +62,7 @@ Describe 'Entry 27, steps 27.3 to 27.5: the server is shut down, offered its ins
     # on the word that names the server; As measured by the changes that the iDRAC got and the rows.
     It 'S-INS-1: step 27.3 shuts the old system down after the typed service tag, and sends nothing on another word' {
         Set-InsNameToday
+        Save-InstallServerStarted -Index '1'
         $run = Invoke-InsRun -Ids '27.1', '27.3' -Answers 'y', 'root', 'ABC1231'
         $run.Exit | Should -Be 0
         (Get-InsRow $run '27.3').Result | Should -Be 'OK'
@@ -72,6 +73,8 @@ Describe 'Entry 27, steps 27.3 to 27.5: the server is shut down, offered its ins
         ((Get-InsAll) -replace '\s+', ' ') | Should -Match 'Its boot mirror is disk 5 there: the install goes to that disk\.'
         (Read-ChapterTwoParameters).install.bootDisks.'1' | Should -Be 5
         (Read-ChapterTwoParameters).install.readBefore.'1' | Should -Match '\AOLD-N1, \d{4}-\d\d-\d\d \d\d:\d\d UTC\z'
+        # the system answered: a note of an install that began there is stale, and is gone
+        (Read-ChapterTwoParameters).install.started.'1' | Should -BeNullOrEmpty
         Reset-InsWorld
         $no = Invoke-InsRun -Ids '27.1', '27.3' -Answers 'y', 'root', 'ABC1232'
         $no.Exit | Should -Be 2
@@ -155,12 +158,21 @@ Describe 'Entry 27, steps 27.3 to 27.5: the server is shut down, offered its ins
         $ours = Invoke-InsRun -Ids '27.1', '27.3' -Answers 'y', 'root', 'ABC1231'
         (Get-InsRow $ours '27.3').Result | Should -Be 'OK'
         @($global:HVInstall.Sent) | Should -Be @('POST ComputerSystem.Reset GracefulShutdown', 'POST ComputerSystem.Reset ForceOff')
-        ((Get-InsAll) -replace '\s+', ' ') | Should -Match 'Switch off AZN-01 \(service tag ABC1231\) now\? An install of this wizard has not ended there\.'
+        $all = (Get-InsAll) -replace '\s+', ' '
+        $all | Should -Match 'Switch off AZN-01 \(service tag ABC1231\) now\? An install of this wizard has not ended there\.'
+        $all | Should -Match 'Windows Setup had read the system image, so its old system was cleaned from the boot mirror'
         @($global:HVLines | Where-Object { $_ -eq 'WARN AZN-01 has not shut down in two minutes. It is switched off hard now.' }).Count | Should -Be 1
         Reset-InsWorld
         $no = Invoke-InsRun -Ids '27.1', '27.3' -Answers 'y', 'root', 'something else'
         (Get-InsRow $no '27.3').Result | Should -Be 'STOP'
         @($global:HVInstall.Sent).Count | Should -Be 0
+        # a note that is older than a day proves nothing any more: the server is asked, and not forced
+        Reset-InsWorld
+        $global:HVInstall.ShutsDown = $false
+        Save-ChapterTwoParameters -Sections ([ordered]@{ install = [ordered]@{ started = [ordered]@{ '1' = '2020-01-01 10:00 UTC' } } })
+        $stale = Invoke-InsRun -Ids '27.1', '27.3' -Answers 'y', 'root', 'ABC1231'
+        (Get-InsRow $stale '27.3').Result | Should -Be 'FAIL'
+        @($global:HVInstall.Sent) | Should -Be @('POST ComputerSystem.Reset GracefulShutdown')
     }
 
     # Given a server that is off and its iDRAC signed in to; When step 27.4 runs and its questions are answered;

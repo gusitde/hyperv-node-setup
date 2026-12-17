@@ -73,7 +73,8 @@ Describe 'Entry 27, step 27.5: an install that does not come through' {
         (Get-InsRow $run '27.5').Detail | Should -Match 'a call from 10\.10\.60\.99 was refused'
         (Get-InsRow $run '27.5').Detail | Should -Match 'The last picture of its screen: .*screen\.png'
         $global:HVInstall.Minute | Should -Be 15
-        (Read-ChapterTwoParameters).install.started.'1' | Should -Match '\A\d{4}-\d\d-\d\d \d\d:\d\d UTC\z'
+        # nothing was read, so the old system may start again: no note says that an install began
+        (Read-ChapterTwoParameters).install.started.'1' | Should -BeNullOrEmpty
         @($global:HVInstall.Sent)[-2] | Should -Be 'PATCH iDRAC.Embedded.1 Normal'
         @($global:HVInstall.Sent)[-1] | Should -Be 'POST VirtualMedia.EjectMedia'
         $global:HVInstall.Closed | Should -Be 1
@@ -92,6 +93,8 @@ Describe 'Entry 27, step 27.5: an install that does not come through' {
         $said = 'the new system gave no sign of life in 150 minutes \(read so far: .* GB, up to 100 percent into the image\)'
         (Get-InsRow $run '27.5').Detail | Should -Match $said
         $global:HVInstall.Minute | Should -Be 150
+        # Windows Setup read the system image: the old system is gone, and the note says that the install began
+        (Read-ChapterTwoParameters).install.started.'1' | Should -Match '\A\d{4}-\d\d-\d\d \d\d:\d\d UTC\z'
         @($global:HVInstall.Sent)[-1] | Should -Be 'POST VirtualMedia.EjectMedia'
     }
 

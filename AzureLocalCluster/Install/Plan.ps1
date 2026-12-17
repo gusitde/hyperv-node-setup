@@ -144,8 +144,30 @@ function Save-InstallServerRead {
     Save-ChapterTwoParameters -Sections ([ordered]@{ install = $kept })
 }
 
-# Notes that this wizard has started an install on server $Index. Until that install ends, what runs on the
-# server is the installer, or a system that is half installed: nothing that carries workloads.
+# When this wizard's install on server $Index began, as a time, when that is less than a day ago; else $null. An
+# older note proves nothing any more: somebody may have installed the server by hand since.
+function Get-InstallServerStarted {
+    param([string]$Index)
+    $note = "$((Get-InstallKept).started."$Index")" -replace ' UTC\z', ''
+    $when = [DateTime]::MinValue
+    $style = [System.Globalization.DateTimeStyles]'AssumeUniversal, AdjustToUniversal'
+    $read = [DateTime]::TryParseExact($note, 'yyyy-MM-dd HH:mm', [System.Globalization.CultureInfo]::InvariantCulture, $style, [ref]$when)
+    if (-not $read -or ([DateTime]::UtcNow - $when).TotalHours -ge 24 -or $when -gt [DateTime]::UtcNow.AddMinutes(5)) { return $null }
+    return $when
+}
+
+# Forgets the note of a begun install on server $Index: its system answers, so a system runs there.
+function Reset-InstallServerStarted {
+    param([string]$Index)
+    $kept = Get-InstallKept
+    if (-not $kept.started.Contains("$Index")) { return }
+    $kept.started.Remove("$Index")
+    Save-ChapterTwoParameters -Sections ([ordered]@{ install = $kept })
+}
+
+# Notes that this wizard's install on server $Index has begun: Windows Setup reads the system image, so the old
+# system is gone from the boot mirror. Until that install ends, what runs on the server is the installer, or a
+# system that is half installed: nothing that carries workloads.
 function Save-InstallServerStarted {
     param([string]$Index)
     $kept = Get-InstallKept

@@ -515,8 +515,8 @@ a server in the field, and each is a line that the wizard reads before it acts:
 - **A server that carries workloads is never prepared and never shut down**: a server with VMs, and
   a node of a running cluster that this wizard has not paused, fail the step. A system is asked to
   shut down and is never forced, whether it could be read or not. One case alone ends in a hard
-  switch-off: the wizard's own install on that server has not ended, so what runs there is its
-  installer.
+  switch-off: within the last day the wizard's own install on that server got as far as Windows
+  Setup reading the system image, so its old system is gone and what runs there is the installer.
 - **A word that names the target.** A step that pauses a node, shuts a server down or installs it is
   answered with the name of the node or the service tag of the server, typed.
 
