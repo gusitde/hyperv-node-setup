@@ -35,7 +35,7 @@ Describe 'Chapter 2 as a dry run' {
                 @($step.Why).Count | Should -BeGreaterThan 0 -Because "$($step.Id) Why"
             }
         }
-        @($entries | ForEach-Object { @($_.Steps).Count } | Measure-Object -Sum).Sum | Should -Be 68
+        @($entries | ForEach-Object { @($_.Steps).Count } | Measure-Object -Sum).Sum | Should -Be 69
     }
 
     It 'S-C2DRY-2: a step with a typed word other than yes names what is typed, and a step without a question has no word' {
@@ -109,7 +109,7 @@ Describe 'Chapter 2 as a dry run' {
         $ids = @(Get-ChapterTwoEntries | ForEach-Object { $_.Steps } | ForEach-Object { "$($_.Id)" })
         $real = @($ids | Where-Object { Test-Path -LiteralPath "function:New-ChapterTwoRealStep$($_ -replace '\.', 'x')" })
         $want = @('20.1', '20.2', '20.3', '20.4', '20.5', '21.1', '21.2', '21.4', '21.5', '21.6', '21.8', '22.1', '22.2', '22.3')
-        $real | Should -Be ($want + @('26.1', '26.2', '26.4', '26.5', '26.6', '27.1', '27.2'))
+        $real | Should -Be ($want + @('26.1', '26.2', '26.4', '26.5', '26.6', '27.1', '27.2', '29.1'))
         $verbs = 'Remove|Set|Add|Clear|Stop|Suspend|Resume|Register|Unregister|Disable|Enable|Grant|Rename|Install|Restart|Invoke|Move|Copy|New'
         # The wizard's own functions with such a verb: Clear-PendingInput drops keys that were typed ahead of a question.
         $ours = @('Clear-PendingInput', 'Invoke-DryStep', 'Invoke-ChapterTwoSteps', 'Invoke-ChapterTwoEntry', 'Invoke-ChapterTwoPage',
@@ -122,7 +122,7 @@ Describe 'Chapter 2 as a dry run' {
             'Invoke-RightsDirectoryStep', 'Invoke-GiveVerifyStep', 'Invoke-KnownStep', 'Invoke-ParametersStep', 'New-ParametersBag',
             'New-ParametersCheck', 'Invoke-CheckStep', 'Invoke-ChapterTwoOnServer', 'Invoke-ServerStep', 'Invoke-HardwareStep',
             'Invoke-ChapterTwoChecker', 'Invoke-FirewallStep', 'Invoke-ReadinessStep', 'Invoke-IdracStep', 'Invoke-SettingsStep',
-            'Set-ChapterTwoIdracSystem', 'Invoke-CablesStep', 'Enable-ChapterTwoPortAgents', 'Disable-ChapterTwoPortAgents')
+            'Set-ChapterTwoIdracSystem', 'Invoke-CablesStep', 'Enable-ChapterTwoPortAgents', 'Disable-ChapterTwoPortAgents', 'Invoke-ClusterStep')
         # A command of Windows that changes something is CALLED in one part only, the install of the tools, and there are exactly
         # three. The parser of PowerShell finds the calls: a command that a text only names (the command line a step shows) is none.
         $found = @{}

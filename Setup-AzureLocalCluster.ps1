@@ -46,6 +46,11 @@
     iDRAC, and the boot card (BOSS, of any kind): its two drives must be a mirror (RAID 1) that is whole. It
     also reads the firmware of every part, keeps the list in the file HyperV-Node.firmware.json, and compares
     the servers that start the cluster together: a part with another firmware on each is said with both.
+    One step of entry 29 is real, and it only reads: 29.1, the cluster, asks which cluster gets a new server,
+    finds one of its nodes, and reads the cluster through a remote session to that node: its nodes, the
+    version of its system, where it lives in Azure, its networks, its storage and its witness. It judges six
+    lines, one of them Microsoft's rule that a cluster of two nodes or more whose storage is cabled server to
+    server takes no node, and shows what a new server must match.
 
 .DESCRIPTION
     Run it on the loaner, the server on which Setup-HyperVNode.ps1 runs, in Windows PowerShell 5.1 as
@@ -65,7 +70,7 @@
       26  Prepare a server for the new cluster
       27  Install a server through its iDRAC and register it with Azure Arc
       28  Form the new cluster from one server
-      29  Add a server to the new cluster
+      29  Add a new server to an existing cluster (it reads the cluster first)
       30  Take down the old cluster and remove everything it left
       X   Exit
 
@@ -87,7 +92,8 @@
     and the addresses are free), five steps of entry 26 (26.1, 26.2, 26.4 and 26.5 read the server that becomes a
     node, its hardware and its way to Azure; 26.6 reads its cables after a yes, with LLDP on for a
     minute), the first two steps of entry 27 (27.1 signs in to the iDRAC of
-    the server that is installed; 27.2 reads its settings and the mirror of its boot card) and the
+    the server that is installed; 27.2 reads its settings and the mirror of its boot card), the first step of
+    entry 29 (29.1 reads the cluster that gets a new server, through one of its nodes) and the
     first five steps of entry 20: 20.1 installs the missing tools on this server after your yes; 20.2 signs in to
     Azure, asks where the new cluster will live and who the people of the work are (the administrator who
     gives the rights and the person who does the work: as a rule two accounts, or one account for both when
