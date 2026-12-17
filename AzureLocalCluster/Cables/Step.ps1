@@ -10,7 +10,7 @@
 
 $script:CablesTexts = [ordered]@{ 'N-1' = 'Every network port that is up hears the device at the other end of its cable'
     'N-2' = 'The storage ports are cabled as the parameters say'
-    'N-3' = 'The ports that are not cabled to another server hear a switch'
+    'N-3' = 'Every port that is not cabled to another server of the start hears a switch'
     'N-4' = 'The switch says the settings that storage with RDMA needs' }
 
 # The step, from its texts in the data file. Its question is asked before anything is switched on. What it changes
@@ -69,17 +69,24 @@ function Get-CablesStorageLine {
     return (Get-CablesLine -Id 'N-2' -Result 'MISSING' -Found $few -Do "Cable two ports of this server to two ports of the other server, $fix")
 }
 
-# N-3: a port that is not cabled to another server hears a switch: the management network needs one. A switch is
-# a device that says of itself that it is a bridge or a router; a computer at the end of a cable is none.
+# N-3: every port that is not cabled to another server of the start hears a switch: the management network needs
+# one, and nothing else belongs on such a port. A switch is a device that says of itself that it is a bridge or a
+# router. A device that does not say what it is (a computer, a server outside the plan, a switch that leaves that
+# part out) is NOT CHECKED with its name, never OK: what it is must be read at that device.
 function Get-CablesSwitchLine {
-    param([object[]]$Neighbours)
-    $rest = @($Neighbours | Where-Object { $_.Heard -and $_.IsSwitch })
+    param([object[]]$Neighbours, $Others)
+    $rest = @($Neighbours | Where-Object { $_.Heard -and -not (Get-CablesServer -Neighbour $_ -Names $Others.Names -Ports $Others.Ports) })
+    $ends = { param($list) @($list | ForEach-Object { "$($_.Port) hears $(Get-CablesShort -Text $_.Device) (its port $($_.DevicePort))" }) -join '; ' }
+    $other = @($rest | Where-Object { -not $_.IsSwitch })
+    $unsaid = @{ Result = 'NOT CHECKED'; Found = "$(& $ends $other), which does not say that it is a switch" }
+    $do = 'Read at that device what it is: such a port belongs on a switch.'
+    if ($Others.Wanted -gt @($Others.Names).Count) { $do = 'Choose this entry for the other server of the start too: a port that hears it is then known.' }
+    if ($other.Count -gt 0) { return (Get-CablesLine -Id 'N-3' @unsaid -Do $do) }
+    if ($rest.Count -gt 0) { return (Get-CablesLine -Id 'N-3' -Result 'OK' -Found (& $ends $rest)) }
     $silent = @($Neighbours | Where-Object { -not $_.Heard }).Count
-    $ends = @($rest | ForEach-Object { "$($_.Port) hears $(Get-CablesShort -Text $_.Device) (its port $($_.DevicePort))" }) -join '; '
-    if ($rest.Count -gt 0) { return (Get-CablesLine -Id 'N-3' -Result 'OK' -Found $ends) }
     $unknown = @{ Result = 'NOT CHECKED'; Found = "$silent port(s) heard nothing: whether a switch is at their other end is not known" }
     if ($silent -gt 0) { return (Get-CablesLine -Id 'N-3' @unknown -Do 'Line N-1 says what to do.') }
-    $none = @{ Result = 'MISSING'; Found = 'no port of the server hears a device that says it is a switch' }
+    $none = @{ Result = 'MISSING'; Found = 'no port of the server hears a switch: every port that is up ends at another server of the start' }
     return (Get-CablesLine -Id 'N-3' @none -Do 'Cable the ports of the management network to a switch.')
 }
 
@@ -118,7 +125,7 @@ function Get-CablesLines {
     Get-CablesHeardLine -Neighbours $Neighbours
     $switches = [bool]$File.network.storageThroughSwitches
     if ($others.Wanted -gt 0) { Get-CablesStorageLine -Neighbours $Neighbours -Switches $switches -Others $others }
-    Get-CablesSwitchLine -Neighbours $Neighbours
+    Get-CablesSwitchLine -Neighbours $Neighbours -Others $others
     if ($others.Wanted -gt 0 -and $switches) { Get-CablesRdmaLine -Neighbours $Neighbours }
 }
 

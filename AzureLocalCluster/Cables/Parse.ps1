@@ -14,10 +14,15 @@ function ConvertTo-CablesText {
 }
 
 # An id of LLDP (the chassis id, the port id) as text: its first byte says of which kind it is, the rest is the id.
+# $MacKind: the kind that is a hardware address (4 for a chassis id, 3 for a port id). Such an id is always shown
+# as pairs of hex digits, also when its bytes happen to be printable signs: it is compared with the addresses of
+# a server's ports.
 function ConvertTo-CablesId {
-    param([int[]]$Data)
+    param([int[]]$Data, [int]$MacKind)
     if ($Data.Count -lt 2) { return '' }
-    return (ConvertTo-CablesText -Bytes @($Data | Select-Object -Skip 1))
+    $rest = @($Data | Select-Object -Skip 1)
+    if ($Data[0] -eq $MacKind) { return (@($rest | ForEach-Object { '{0:X2}' -f $_ }) -join '-') }
+    return (ConvertTo-CablesText -Bytes $rest)
 }
 
 # The first part of a kind, or $null: by its type, and for type 127 by its Oui and number.
@@ -52,11 +57,12 @@ function Get-CablesNumber {
 }
 
 # The priorities for which a switch says priority flow control is on: the second byte of that part holds one bit
-# per priority. $null when the switch sent no such part.
+# per priority. $null when the switch sent no such part; an empty list when it sent the part and names no priority
+# (the comma keeps an empty list a list: PowerShell would hand it on as nothing).
 function Get-CablesPfc {
     param($Part)
     if (-not $Part -or @($Part.Data).Count -lt 2) { return $null }
-    return @(0..7 | Where-Object { ([int]$Part.Data[1] -band (1 -shl $_)) -ne 0 })
+    return , @(0..7 | Where-Object { ([int]$Part.Data[1] -band (1 -shl $_)) -ne 0 })
 }
 
 # What one port heard: @{ Port; Speed; Heard; Device; DevicePort; Chassis; System; About; IsSwitch; FrameSize; Vlan;
@@ -65,12 +71,12 @@ function Get-CablesPfc {
 function ConvertTo-CablesNeighbour {
     param($Port)
     $parts = @($Port.Parts | Where-Object { $_ })
-    $chassis = ConvertTo-CablesId -Data (Get-CablesBytes -Part (Get-CablesPart -Parts $parts -Type 1))
+    $chassis = ConvertTo-CablesId -Data (Get-CablesBytes -Part (Get-CablesPart -Parts $parts -Type 1)) -MacKind 4
     $system = ConvertTo-CablesText -Bytes (Get-CablesBytes -Part (Get-CablesPart -Parts $parts -Type 5))
     $device = $system
     if (-not $device) { $device = $chassis }
     return @{ Port = "$($Port.Name)"; Speed = "$($Port.Speed)"; Heard = ($parts.Count -gt 0); Device = $device; Chassis = $chassis; System = $system
-        DevicePort = (ConvertTo-CablesId -Data (Get-CablesBytes -Part (Get-CablesPart -Parts $parts -Type 2)))
+        DevicePort = (ConvertTo-CablesId -Data (Get-CablesBytes -Part (Get-CablesPart -Parts $parts -Type 2)) -MacKind 3)
         About = (ConvertTo-CablesText -Bytes (Get-CablesBytes -Part (Get-CablesPart -Parts $parts -Type 6)))
         IsSwitch = (Test-CablesIsSwitch -Part (Get-CablesPart -Parts $parts -Type 7))
         FrameSize = (Get-CablesNumber -Part (Get-CablesPart -Parts $parts -Type 127 -Oui '00-12-0F' -Sub 4))
@@ -107,7 +113,8 @@ function Get-CablesRows {
             $says = @()
             if ($_.FrameSize -gt 0) { $says += "frame size $($_.FrameSize)" }
             if ($_.Vlan -gt 0) { $says += "VLAN $($_.Vlan)" }
-            if ($null -ne $_.Pfc) { $says += "PFC on priority $(@($_.Pfc) -join ', ')" -replace 'priority \z', 'no priority' }
+            if ($null -ne $_.Pfc -and @($_.Pfc).Count -eq 0) { $says += 'PFC on no priority' }
+            if (@($_.Pfc).Count -gt 0) { $says += "PFC on priority $(@($_.Pfc) -join ', ')" }
             if ($_.Ets) { $says += 'ETS' }
             $hears = 'nothing'
             if ($_.Heard) { $hears = "$(Get-CablesShort -Text $_.Device), its port $($_.DevicePort)" }

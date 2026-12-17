@@ -71,13 +71,21 @@ function Get-ChapterTwoPortAddresses {
 }
 
 # The whole read for one server: on, read, off again. Returns @{ Feature; Ports; LeftOn }. The agent is switched
-# off again in every case; LeftOn names the ports on which that did not work.
+# off again in every case; LeftOn names the ports on which that did not work. A read that fails is thrown on only
+# after the agent was switched off again, and its sentence then says whether LLDP is off again or on which ports it
+# is still on: a failure never hides a setting that stayed changed. When the switching off fails itself, every
+# port that was switched on counts as still on.
 function Get-ChapterTwoPortNeighbours {
     param([string]$Server, [int]$Seconds = 60)
     $state = Enable-ChapterTwoPortAgents -Server $Server
     if (-not $state.Feature) { return @{ Feature = $false; Ports = @(); LeftOn = @() } }
     $ports = @()
+    $problem = ''
     try { $ports = @(Get-ChapterTwoPortMessages -Server $Server -Seconds $Seconds) }
-    finally { $left = @(Disable-ChapterTwoPortAgents -Server $Server -Was $state.Was) }
-    return @{ Feature = $true; Ports = $ports; LeftOn = $left }
+    catch { $problem = "the read of what the ports hear failed ($(("$($_.Exception.Message)" -split "`r?`n")[0]))" }
+    try { $left = @(Disable-ChapterTwoPortAgents -Server $Server -Was $state.Was) }
+    catch { $left = @($state.Was.Keys | Where-Object { "$($state.Was[$_])" -ne 'Enabled' } | Sort-Object) }
+    if (-not $problem) { return @{ Feature = $true; Ports = $ports; LeftOn = $left } }
+    if ($left.Count -eq 0) { throw "$problem. LLDP is off again where it was off" }
+    throw "$problem. LLDP is still on for $($left -join ', '), where it was off: switch it off (Disable-NetLldpAgent)"
 }

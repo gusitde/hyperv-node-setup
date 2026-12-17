@@ -91,7 +91,12 @@ Describe 'Entry 26, step 26.6: what the network ports of a server hear, and how 
         "$($plain.FrameSize)|$($plain.Vlan)|$($null -eq $plain.Pfc)|$($plain.Ets)" | Should -Be '0|0|True|False'
         (ConvertTo-CablesNeighbour -Port (New-HVCablePort -Name 'NIC3')).Heard | Should -Be $false
         "$($n.IsSwitch)|$($n.System)" | Should -Be 'True|SW-B'
-        @(Get-CablesPfc -Part (New-HVLldpPart -Type 127 -Oui '00-80-C2' -Sub 11 -Data @(8, 0))).Count | Should -Be 0
+        # A switch that sends the PFC part with no priority set says something: it is not the same as no part.
+        $off = ConvertTo-CablesNeighbour -Port (New-HVCablePort -Name 'NIC4' -Parts (New-HVHeardSwitch -PfcBits 0))
+        "$($null -eq $off.Pfc)|$(@($off.Pfc).Count)|$(@(Get-CablesRows -Neighbours @($off))[0].'It says')" | Should -Be 'False|0|PFC on no priority'
+        # A hardware address whose bytes happen to be printable signs stays an address, in hex.
+        $printable = New-HVLldpPart -Type 2 -Data @(3, 76, 111, 99, 97, 108, 49)
+        (ConvertTo-CablesNeighbour -Port (New-HVCablePort -Name 'NIC5' -Parts @($printable))).DevicePort | Should -Be '4C-6F-63-61-6C-31'
         $server = ConvertTo-CablesNeighbour -Port (New-HVCablePort -Name 'NIC1' -Parts (New-HVHeardServer -Name 'old-n2.corp.example' -Last 16))
         (Get-CablesServer -Neighbour $server -Names @('OLD-N2')) | Should -Be 'OLD-N2'
         (Get-CablesServer -Neighbour $server -Names @('OLD-N3')) | Should -Be ''
@@ -153,8 +158,10 @@ Describe 'Entry 26, step 26.6: what the network ports of a server hear, and how 
         Set-CblPlan
         $global:HVLines.Clear()
         $first = Invoke-HVEntryRun -Key 26 -Ids '26.1', '26.6' -Answers @('1', 'OLD-N1', 'y')
-        $first.Rows[1].Detail | Should -Be '2 of 3 lines are OK; NOT CHECKED: N-2; LLDP is off again where it was off'
+        $first.Rows[1].Detail | Should -Be '1 of 3 lines are OK; NOT CHECKED: N-2, N-3; LLDP is off again where it was off'
         (Get-CblText) | Should -Match 'WARN N-2 NOT CHECKED: the name of today of another server of the start is not known yet\.'
+        # A port that hears the server that is not named yet is not known either: the line says how it becomes known.
+        (Get-CblText) | Should -Match 'which does not say that it is a switch\. Choose this entry for the other server of the start too'
     }
 
     # Given a server whose Windows has no LLDP agent, or one on which LLDP could not be switched off again; When step
@@ -172,6 +179,19 @@ Describe 'Entry 26, step 26.6: what the network ports of a server hear, and how 
         $left = Invoke-HVEntryRun -Key 26 -Ids '26.1', '26.6' -Answers @('1', '', 'y', '')
         $left.Rows[1].Result | Should -Be 'FAIL'
         $left.Rows[1].Detail | Should -Match 'LLDP is still on for NIC1, NIC2, where it was off: switch it off \(Disable-NetLldpAgent\)'
+        # A read that fails after LLDP was switched on: LLDP is switched off again first, and the failure says on which
+        # ports it is still on, or that it is off again. Here the real function runs, with its three reads replaced.
+        $real = Get-Command -Name Get-ChapterTwoPortNeighbours -CommandType Function
+        Mock Enable-ChapterTwoPortAgents { @{ Feature = $true; Was = @{ NIC1 = 'Disabled'; NIC2 = 'Disabled'; NIC3 = 'Enabled' } } }
+        Mock Get-ChapterTwoPortMessages { throw 'The WinRM client cannot process the request' }
+        Mock Disable-ChapterTwoPortAgents { @('NIC2') }
+        Mock Get-ChapterTwoPortNeighbours { & $real -Server $Server }
+        $read = { Get-ChapterTwoPortNeighbours -Server 'OLD-N1' }
+        $read | Should -Throw '*the read of what the ports hear failed (The WinRM client*LLDP is still on for NIC2, where it was off*'
+        Mock Disable-ChapterTwoPortAgents { @() }
+        $read | Should -Throw '*failed (The WinRM client cannot process the request). LLDP is off again where it was off'
+        Mock Disable-ChapterTwoPortAgents { throw 'the session is gone' }
+        $read | Should -Throw '*LLDP is still on for NIC1, NIC2, where it was off*'
     }
 
     # Given a cluster that starts with one server, a run without step 26.1, and a session that cannot ask; When step
@@ -181,9 +201,10 @@ Describe 'Entry 26, step 26.6: what the network ports of a server hear, and how 
     It 'S-CBL-7: one server alone has no storage line; without step 26.1 the step is left out; the entry names its five real steps' {
         Set-HVPlanFile -Servers 1
         $one = Invoke-HVEntryRun -Key 26 -Ids '26.1', '26.6' -Answers @('OLD-N1', 'y')
-        $one.Rows[1].Detail | Should -Be '2 of 2 lines are OK; LLDP is off again where it was off'
-        # A computer at the other end of a cable is no switch: only the two ports that hear a switch are named.
-        (Get-CblText) | Should -Match 'OK N-3 SLOT 1 Port 1 hears SW-A \(its port port7\); SLOT 1 Port 2 hears SW-A \(its port port9\)\.'
+        $one.Rows[1].Detail | Should -Be '1 of 2 lines are OK; NOT CHECKED: N-3; LLDP is off again where it was off'
+        # A computer at the other end of a cable does not say that it is a switch: its port is named, and is not OK.
+        (Get-CblText) | Should -Match 'WARN N-3 NOT CHECKED: NIC1 hears OLD-N2 \(its port 02-00-00-00-02-90\); NIC2 hears Example 25Gb Adapter'
+        (Get-CblText) | Should -Match 'which does not say that it is a switch\. Read at that device what it is: such a port belongs on a switch\.'
         (Get-CblText) | Should -Not -Match 'N-2|N-4'
         $alone = Invoke-HVEntryRun -Key 26 -Ids '26.6' -Answers @()
         $alone.Rows[0].Result | Should -Be 'SKIP'
