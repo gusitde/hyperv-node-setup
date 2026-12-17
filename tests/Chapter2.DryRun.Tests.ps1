@@ -58,11 +58,12 @@ Describe 'Chapter 2 as a dry run' {
 
     It 'S-C2DRY-4: in a session that cannot ask, an entry shows every step, names each question, and every row reads DRY' {
         Set-HVCanAsk $false
-        Invoke-ChapterTwoEntry -Key 27 | Should -Be 0
+        # Entry 30 is the entry in which every step is still a dry run.
+        Invoke-ChapterTwoEntry -Key 30 | Should -Be 0
         $text = Get-C2Text
-        @([regex]::Matches($text, '(?m)^  STEP \d/8  27\.\d')).Count | Should -Be 8
-        @($global:HVLines | Where-Object { $_ -like 'INFO Not asked, because this session cannot ask:*' }).Count | Should -Be 5
-        @([regex]::Matches($text, '(?m)^  27\.\d\s+.+\sDRY\s')).Count | Should -Be 8
+        @([regex]::Matches($text, '(?m)^  STEP \d/8  30\.\d')).Count | Should -Be 8
+        @($global:HVLines | Where-Object { $_ -like 'INFO Not asked, because this session cannot ask:*' }).Count | Should -Be 4
+        @([regex]::Matches($text, '(?m)^  30\.\d\s+.+\sDRY\s')).Count | Should -Be 8
         $text | Should -Match 'totals: 0 done, 0 failed, 0 not done; 8 shown as a dry run: nothing was changed'
         @($global:HVCalls | Where-Object { $_ -eq 'Read-Answer' }).Count | Should -Be 0
     }
@@ -108,7 +109,7 @@ Describe 'Chapter 2 as a dry run' {
         $ids = @(Get-ChapterTwoEntries | ForEach-Object { $_.Steps } | ForEach-Object { "$($_.Id)" })
         $real = @($ids | Where-Object { Test-Path -LiteralPath "function:New-ChapterTwoRealStep$($_ -replace '\.', 'x')" })
         $want = @('20.1', '20.2', '20.3', '20.4', '20.5', '21.1', '21.2', '21.4', '21.5', '21.6', '21.8', '22.1', '22.2', '22.3')
-        $real | Should -Be ($want + @('26.1', '26.2', '26.4', '26.5'))
+        $real | Should -Be ($want + @('26.1', '26.2', '26.4', '26.5', '27.1', '27.2'))
         $verbs = 'Remove|Set|Add|Clear|Stop|Suspend|Resume|Register|Unregister|Disable|Enable|Grant|Rename|Install|Restart|Invoke|Move|Copy|New'
         # The wizard's own functions with such a verb: Clear-PendingInput drops keys that were typed ahead of a question.
         $ours = @('Clear-PendingInput', 'Invoke-DryStep', 'Invoke-ChapterTwoSteps', 'Invoke-ChapterTwoEntry', 'Invoke-ChapterTwoPage',
@@ -120,7 +121,8 @@ Describe 'Chapter 2 as a dry run' {
             'Invoke-GiveRolesStep', 'Add-ChapterTwoDirectoryAllow', 'Set-GiveDirectoryPlan', 'Add-GiveDirectoryRight', 'Invoke-GiveDirectoryStep',
             'Invoke-RightsDirectoryStep', 'Invoke-GiveVerifyStep', 'Invoke-KnownStep', 'Invoke-ParametersStep', 'New-ParametersBag',
             'New-ParametersCheck', 'Invoke-CheckStep', 'Invoke-ChapterTwoOnServer', 'Invoke-ServerStep', 'Invoke-HardwareStep',
-            'Invoke-ChapterTwoChecker', 'Invoke-FirewallStep', 'Invoke-ReadinessStep')
+            'Invoke-ChapterTwoChecker', 'Invoke-FirewallStep', 'Invoke-ReadinessStep', 'Invoke-IdracStep', 'Invoke-SettingsStep',
+            'Set-ChapterTwoIdracSystem')
         # A command of Windows that changes something is CALLED in one part only, the install of the tools, and there are exactly
         # three. The parser of PowerShell finds the calls: a command that a text only names (the command line a step shows) is none.
         $found = @{}
@@ -142,14 +144,21 @@ Describe 'Chapter 2 as a dry run' {
         # question: the providers and the resource group (step 21.4), the roles (step 21.5); and the one function of entry 26
         # that runs a script on the server that becomes a node (a script that only reads, in this version), with the part
         # that runs Microsoft's own checker against such a server: it opens a session for the checker and closes it again,
-        # and the checker only reads. No other part calls a command that changes.
+        # and the checker only reads; and the one part of entry 27 that connects to the iDRAC of such a server, through
+        # the wizard's own functions for an iDRAC. No other part calls a command that changes.
         $may = @{ 'Tools/Install.ps1' = @('Install-Module', 'Install-PackageProvider', 'Install-WindowsFeature')
             'Azure/SignIn.ps1' = @('Disable-AzContextAutosave'); 'Who/Ask.ps1' = @('Set-AzContext'); 'Parameters/File.ps1' = @('Move-Item')
             'Subscription/Read.ps1' = @('Invoke-AzRestMethod'); 'Azure/Rest.ps1' = @('Invoke-AzRestMethod')
             'Give/Accounts.ps1' = @('Set-AzContext'); 'Give/Subscription.ps1' = @('New-AzResourceGroup', 'Register-AzResourceProvider')
             'Give/Roles.ps1' = @('New-AzRoleAssignment'); 'Server/Read.ps1' = @('Invoke-Command')
-            'Server/Checker.ps1' = @('Invoke-AzStackHciConnectivityValidation', 'Invoke-AzStackHciHardwareValidation', 'New-PSSession', 'Remove-PSSession') }
+            'Server/Checker.ps1' = @('Invoke-AzStackHciConnectivityValidation', 'Invoke-AzStackHciHardwareValidation', 'New-PSSession', 'Remove-PSSession')
+            'Idrac/Open.ps1' = @('Enable-IdracTls', 'Invoke-IdracRequest', 'New-IdracSession') }
         foreach ($part in $may.Keys) { @($found[$part]) | Should -Be $may[$part] -Because $part }
+        # Chapter 2 sends an iDRAC nothing but reads: where a part of it sends a request itself, the request names no
+        # method, and a request without one is a GET. The sign-in and the sign-out are the wizard's own functions.
+        foreach ($part in @((Import-PowerShellDataFile -LiteralPath (Join-Path $script:C2Root 'Parts.psd1')).Parts)) {
+            [System.IO.File]::ReadAllText((Join-Path $script:C2Root $part)) | Should -Not -Match 'Invoke-IdracRequest[^\r\n]*-Method' -Because $part
+        }
         # An access list of the directory is written in one part only, through the directory's own interface: step 21.6
         # adds one entry there, for its object only, after the sign-in name of the account was typed. No part calls dsacls:
         # that tool hands a right down to the objects below unless it is told otherwise.
