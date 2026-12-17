@@ -39,7 +39,7 @@ function Set-DrainPausePlan {
 # Notes in the record that the node is paused now.
 function Set-DrainRecordPaused {
     param($Drain)
-    $record = Read-ChapterTwoDrainRecord
+    $record = Read-ChapterTwoDrainRecord -Cluster "$($Drain.Cluster.Name)"
     if (-not $record -or "$($record.Node)" -ne "$($Drain.Node)") { return }
     if (-not "$($record.PausedAt)") { $record.PausedAt = Get-ChapterTwoDrainNow }
     $record.ResumedAt = ''

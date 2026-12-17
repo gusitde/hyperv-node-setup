@@ -1,41 +1,76 @@
 # The record of a pause, and what step 24.1 shows. The record is the file HyperV-Node.drain.json next to the script:
-# which node of which cluster this wizard paused, when, and every VM and role that was on it. "Resume" brings home
-# what the record names; a node that somebody else paused has no record, and the wizard does not resume it. The
-# file holds no password.
+# for each cluster, which of its nodes this wizard paused, when, and every VM and role that was on it. "Resume"
+# brings home what the record names; a node that somebody else paused has no record, and the wizard does not resume
+# it. Each cluster has a record of its own: the pause of a node in one cluster never writes over the record of a
+# node in another. The file holds no password.
 
-# The file of the record.
+# The file of the records.
 function Get-ChapterTwoDrainRecordPath {
     return (Get-OutputPath 'HyperV-Node.drain.json')
 }
 
-# The record as it stands: @{ Cluster; Node; RecordedAt; PausedAt; ResumedAt; InPlacement; Vms; Roles }, or $null
-# when there is none or it cannot be read as what this wizard wrote. A newer PowerShell hands a time on as a date:
-# it is turned back into the text that was written.
-function Read-ChapterTwoDrainRecord {
-    $path = Get-ChapterTwoDrainRecordPath
-    if (-not [System.IO.File]::Exists($path)) { return $null }
-    try { $file = [System.IO.File]::ReadAllText($path) | ConvertFrom-Json -ErrorAction Stop } catch { return $null }
-    if (-not "$($file.node)" -or -not "$($file.cluster)") { return $null }
-    $time = { param($value) if ($value -is [DateTime]) { return $value.ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ') }; return "$value" }
-    $vms = @()
-    foreach ($vm in @($file.vms | Where-Object { $_ })) {
-        $vms += @{ Name = "$($vm.name)"; Id = "$($vm.id)"; State = "$($vm.state)"; MemoryGB = [double]$vm.memoryGB }
-    }
-    $roles = @($file.roles | Where-Object { $_ } | ForEach-Object { @{ Name = "$($_.name)"; Kind = "$($_.kind)" } })
-    return @{ Cluster = "$($file.cluster)"; Node = "$($file.node)"; RecordedAt = (& $time $file.recordedAt); PausedAt = (& $time $file.pausedAt)
-        ResumedAt = (& $time $file.resumedAt); InPlacement = [bool]$file.inPlacement; Vms = $vms; Roles = $roles }
+# A time of the file as the text that was written: a newer PowerShell hands it on as a date.
+function ConvertTo-DrainTime {
+    param($Value)
+    if ($Value -is [DateTime]) { return $Value.ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ') }
+    return "$Value"
 }
 
-# Writes the record. The new text is whole before the file is put in its place.
-function Save-ChapterTwoDrainRecord {
+# One record of the file as the wizard uses it: @{ Cluster; Node; RecordedAt; PausedAt; ResumedAt; InPlacement;
+# Vms; Roles }.
+function ConvertTo-DrainRecord {
+    param([string]$Cluster, $Entry)
+    $vms = @()
+    foreach ($vm in @($Entry.vms | Where-Object { $_ })) {
+        $vms += @{ Name = "$($vm.name)"; Id = "$($vm.id)"; State = "$($vm.state)"; MemoryGB = [double]$vm.memoryGB }
+    }
+    $roles = @($Entry.roles | Where-Object { $_ } | ForEach-Object { @{ Name = "$($_.name)"; Kind = "$($_.kind)" } })
+    return @{ Cluster = $Cluster; Node = "$($Entry.node)"; RecordedAt = (ConvertTo-DrainTime $Entry.recordedAt)
+        PausedAt = (ConvertTo-DrainTime $Entry.pausedAt); ResumedAt = (ConvertTo-DrainTime $Entry.resumedAt)
+        InPlacement = [bool]$Entry.inPlacement; Vms = $vms; Roles = $roles }
+}
+
+# Every record of the file, by the name of its cluster in upper case; empty when there is no file, or it cannot be
+# read as what this wizard wrote.
+function Read-ChapterTwoDrainRecords {
+    $all = @{}
+    $path = Get-ChapterTwoDrainRecordPath
+    if (-not [System.IO.File]::Exists($path)) { return $all }
+    try { $file = [System.IO.File]::ReadAllText($path) | ConvertFrom-Json -ErrorAction Stop } catch { return $all }
+    if (-not $file.records) { return $all }
+    foreach ($entry in @($file.records.PSObject.Properties)) {
+        if ("$($entry.Value.node)") { $all["$($entry.Name)".ToUpperInvariant()] = ConvertTo-DrainRecord -Cluster "$($entry.Name)" -Entry $entry.Value }
+    }
+    return $all
+}
+
+# The record of one cluster, or $null when the wizard paused no node of it.
+function Read-ChapterTwoDrainRecord {
+    param([string]$Cluster)
+    return (Read-ChapterTwoDrainRecords)["$Cluster".ToUpperInvariant()]
+}
+
+# One record as the file holds it.
+function ConvertTo-DrainEntry {
     param($Record)
     $vms = @($Record.Vms | ForEach-Object { [ordered]@{ name = "$($_.Name)"; id = "$($_.Id)"; state = "$($_.State)"; memoryGB = [double]$_.MemoryGB } })
     $roles = @($Record.Roles | ForEach-Object { [ordered]@{ name = "$($_.Name)"; kind = "$($_.Kind)" } })
-    $note = 'The node of a cluster that this wizard paused, with every VM and role that was on it. Entry 24 writes it. No password is in it.'
-    $text = [ordered]@{ _note = $note; cluster = "$($Record.Cluster)"; node = "$($Record.Node)"; recordedAt = "$($Record.RecordedAt)"
-        pausedAt = "$($Record.PausedAt)"; resumedAt = "$($Record.ResumedAt)"; inPlacement = [bool]$Record.InPlacement; vms = $vms; roles = $roles }
+    return [ordered]@{ node = "$($Record.Node)"; recordedAt = "$($Record.RecordedAt)"; pausedAt = "$($Record.PausedAt)"
+        resumedAt = "$($Record.ResumedAt)"; inPlacement = [bool]$Record.InPlacement; vms = $vms; roles = $roles }
+}
+
+# Writes the record of one cluster next to the records of the others. The new text is whole before the file is
+# put in its place.
+function Save-ChapterTwoDrainRecord {
+    param($Record)
+    $all = Read-ChapterTwoDrainRecords
+    $all["$($Record.Cluster)".ToUpperInvariant()] = $Record
+    $records = [ordered]@{}
+    foreach ($key in @($all.Keys | Sort-Object)) { $records["$($all[$key].Cluster)"] = ConvertTo-DrainEntry -Record $all[$key] }
+    $note = 'For each cluster, the node that this wizard paused, with every VM and role that was on it. Entry 24 writes it. No password is in it.'
+    $text = [ordered]@{ _note = $note; records = $records } | ConvertTo-Json -Depth 6
     $path = Get-ChapterTwoDrainRecordPath
-    [System.IO.File]::WriteAllText("$path.new", ($text | ConvertTo-Json -Depth 5), (New-Object System.Text.UTF8Encoding($false)))
+    [System.IO.File]::WriteAllText("$path.new", $text, (New-Object System.Text.UTF8Encoding($false)))
     [System.IO.File]::Copy("$path.new", $path, $true)
     [System.IO.File]::Delete("$path.new")
 }

@@ -74,7 +74,7 @@ function Invoke-DrainResumeStep {
         $drain.Placement.Nodes = @(Invoke-ChapterTwoPlacementIn -Via $via -Node $node)
     }
     $Step.Data.Cluster = Wait-DrainStorage -Via $via
-    $record = Read-ChapterTwoDrainRecord
+    $record = Read-ChapterTwoDrainRecord -Cluster "$($drain.Cluster.Name)"
     $record.ResumedAt = Get-ChapterTwoDrainNow
     Save-ChapterTwoDrainRecord -Record $record
     $drain.Record = $record

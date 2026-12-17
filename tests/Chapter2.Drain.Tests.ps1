@@ -1,5 +1,5 @@
 # Entry 24 of chapter 2 for real: one node of the old cluster is paused with drain, and resumed (S-DRN-1 to
-# S-DRN-11). The stand-ins: Helpers/Extra.Drain.ps1 for the cluster, Helpers/Extra.AddNode.ps1 for the directory.
+# S-DRN-12). The stand-ins: Helpers/Extra.Drain.ps1 for the cluster, Helpers/Extra.AddNode.ps1 for the directory.
 # No test reaches a real cluster. Fictional names only. ASCII only.
 
 BeforeAll {
@@ -15,7 +15,7 @@ BeforeAll {
     function script:Get-DrnRecord {
         $path = Join-Path (Get-HVFolder) 'HyperV-Node.drain.json'
         if (-not [System.IO.File]::Exists($path)) { return $null }
-        return ([System.IO.File]::ReadAllText($path) | ConvertFrom-Json)
+        return ([System.IO.File]::ReadAllText($path) | ConvertFrom-Json).records.'AZL-RUN'
     }
 }
 AfterAll {
@@ -60,7 +60,6 @@ Describe 'Entry 24: one node of the old cluster is paused with drain, and resume
         $text | Should -Match 'OK D-5 the 2 VM\(s\) of RUN-N1 are roles of the cluster, and none is tied to the node\.'
         $record = Get-DrnRecord
         $record.node | Should -Be 'RUN-N1'
-        $record.cluster | Should -Be 'AZL-RUN'
         "$($record.pausedAt)" | Should -Not -BeNullOrEmpty
         "$($record.resumedAt)" | Should -BeNullOrEmpty
         $record.inPlacement | Should -BeTrue
@@ -253,5 +252,24 @@ Describe 'Entry 24: one node of the old cluster is paused with drain, and resume
         $mute = Invoke-DrnRun -Answers @()
         $mute.Rows[0].Result | Should -Be 'SKIP'
         $mute.Rows[0].Detail | Should -Be 'this session cannot ask: the cluster is chosen at the console of the server'
+    }
+
+    # Given a record of a node that this wizard paused in another cluster, and that is still paused there; When a
+    # node of this cluster is paused; Then the record of this cluster is written next to the other, which stands as
+    # it was; So that the pause of one cluster never takes the way back of another; As measured by the file.
+    It 'S-DRN-12: each cluster has a record of its own: a pause here never writes over the record of a node paused elsewhere' {
+        $other = @{ Cluster = 'AZL-OLD'; Node = 'OLD-N1'; RecordedAt = '2026-01-10T08:00:00Z'; PausedAt = '2026-01-10T08:05:00Z'; ResumedAt = ''
+            InPlacement = $true; Vms = @(@{ Name = 'vm-x'; Id = 'id-vm-x'; State = 'Running'; MemoryGB = 4 }); Roles = @() }
+        Save-ChapterTwoDrainRecord -Record $other
+        $run = Invoke-DrnRun
+        $run.Rows[2].Result | Should -Be 'OK'
+        $path = Join-Path (Get-HVFolder) 'HyperV-Node.drain.json'
+        $file = [System.IO.File]::ReadAllText($path) | ConvertFrom-Json
+        @($file.records.PSObject.Properties.Name) | Should -Be @('AZL-OLD', 'AZL-RUN')
+        $file.records.'AZL-OLD'.node | Should -Be 'OLD-N1'
+        "$($file.records.'AZL-OLD'.resumedAt)" | Should -BeNullOrEmpty
+        @($file.records.'AZL-OLD'.vms | ForEach-Object { $_.name }) | Should -Be @('vm-x')
+        $file.records.'AZL-RUN'.node | Should -Be 'RUN-N1'
+        (Read-ChapterTwoDrainRecord -Cluster 'azl-old').Node | Should -Be 'OLD-N1'
     }
 }

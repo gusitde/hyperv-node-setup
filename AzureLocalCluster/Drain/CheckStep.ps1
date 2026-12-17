@@ -2,7 +2,7 @@
 # asks which cluster is meant and which of its nodes is paused, reads the cluster and every node, and judges five
 # lines (Drain/Lines.ps1): a line that is MISSING stops the entry, and nothing is changed. A node that this wizard
 # paused before, and that is still paused, is found by the record: the step then asks whether it stays paused or
-# is resumed. Step 24.2 writes the record (Drain/Record.ps1). Both change no server.
+# is resumed. Step 24.2 writes the record of this cluster (Drain/Record.ps1). Both change no server.
 
 # Step 24.1, from its texts in the data file. Its questions are its own: it asks no yes before them.
 function New-ChapterTwoRealStep24x1 {
@@ -15,7 +15,8 @@ function New-ChapterTwoRealStep24x1 {
     return (New-FlowStep @step)
 }
 
-# The node that this wizard paused and that is still paused in this cluster, by the record; '' when there is none.
+# The node that this wizard paused and that is still paused in this cluster, by the record of this cluster; '' when
+# there is none.
 # A node of the record that is down now serves the new cluster: nothing is paused or resumed for it any more.
 function Get-DrainStanding {
     param($Cluster, $Record)
@@ -80,7 +81,7 @@ function Complete-DrainFacts {
 function Invoke-DrainCheckStep {
     param($Ctx, $Step)
     $found = Get-DrainClusterOfChoice
-    $record = Read-ChapterTwoDrainRecord
+    $record = Read-ChapterTwoDrainRecord -Cluster "$($found.Cluster.Name)"
     $drain = @{ Cluster = $found.Cluster; Via = $found.Via; Node = ''; Mode = 'pause'; Record = $record; Nodes = @{}; Problems = @{}
         Placement = @{ Known = $false; Nodes = @() }; Paused = $false }
     $standing = Get-DrainStanding -Cluster $found.Cluster -Record $record
@@ -148,14 +149,14 @@ function Invoke-DrainRecordStep {
         InPlacement = (@($drain.Placement.Nodes) -contains "$($drain.Node)"); Vms = @($mine.Vms)
         Roles = @(Get-DrainServicesOf -Cluster $drain.Cluster -Node "$($drain.Node)") }
     Save-ChapterTwoDrainRecord -Record $record
-    $drain.Record = Read-ChapterTwoDrainRecord
+    $drain.Record = Read-ChapterTwoDrainRecord -Cluster "$($drain.Cluster.Name)"
 }
 
 # Reads step 24.2 back: the file is there and names the node of this run.
 function Test-DrainRecordStep {
     param($Ctx)
-    $record = Read-ChapterTwoDrainRecord
     $drain = $Ctx.Drain
+    $record = Read-ChapterTwoDrainRecord -Cluster "$($drain.Cluster.Name)"
     if (-not $record -or "$($record.Node)" -ne "$($drain.Node)") { return (New-StepCheck -Ok $false -Bad 'the record is not there, or names another node') }
     $good = "the record is there: $($record.Node) of $($record.Cluster), $(@($record.Vms).Count) VM(s), $(@($record.Roles).Count) role(s)"
     return (New-StepCheck -Ok $true -Good $good)
