@@ -399,6 +399,14 @@ server first and does only what is still to do. The settings come from the quest
 from a file named with `-ConfigFile` (start from `HyperV-Node.example.json`); all settings, with
 their limits, are in the guide chapter on the settings file.
 
+**To start over** (on the `chapter-2` branch), choose `S` and answer y to "Start over: show every
+step as not run yet?". Every file that the wizard wrote next to the script is copied into a folder of
+its own first (`HyperV-Node.before-start-over-<date>-<time>`), each copy is proven, and only then the
+notes on how the steps ended are taken away: every step of both chapters shows as not run yet, and
+step 1 asks its questions again with the values of today in [brackets]. Nothing else is deleted and
+nothing on any server is changed. The records of what the wizard changed stay where they are: the
+VMs that were moved, the rights that were given.
+
 Run step 1 from the iDRAC virtual console or at the server: making the virtual switch moves the
 server's own network for some seconds, and that task is refused over RDP or PowerShell remoting.
 
@@ -561,6 +569,12 @@ a server in the field, and each is a line that the wizard reads before it acts:
 
 **What changed, newest first**
 
+- **17 December 2026: start over, in the settings helper.** `S` on the first page now also asks
+  "Start over: show every step as not run yet?". After a yes every file of the wizard is copied
+  into a dated folder next to the script, each copy is proven by its SHA-256, and the notes on the
+  steps are taken away; the questions are asked again with the values of today as proposals. It is
+  for a run that is done once more from step 1. No record of a change is lost, and no server is
+  touched.
 - **17 December 2026: step 15 is whole: the formed cluster is verified (tasks 15.5 and 15.6).** Task
   15.5 reads seven lines, each OK, MISSING or NOT CHECKED: in Azure, the deployment says Succeeded,
   the cluster is connected, its place for VMs and its bridge to Azure are there; on the server, every
