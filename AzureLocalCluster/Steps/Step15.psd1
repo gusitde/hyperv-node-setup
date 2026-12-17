@@ -67,22 +67,27 @@
         @{
             Id = '15.3'; Name = 'Validate'
             Marks = @(
-                'ASKS AZURE'
+                'CHANGES AZURE'
             )
             What = @(
-                'Azure''s own validation runs on the server with the parameters, about 20 minutes. Every line',
-                'of its answer is shown. A critical line stops the step here; a warning is shown and asked.'
+                'reads the ports of the server and asks which of them the cluster uses, and reads that all a',
+                'deployment needs is there: the roles, the two secrets, Azure''s extensions on the server, six',
+                'free addresses. Azure then checks the server, the empty record of the cluster is made, and',
+                'the plan is sent in validate mode: Azure runs its own validation on the server, about 20',
+                'minutes. Each part is shown as Azure reports it, and what Azure refuses in Azure''s own',
+                'words.'
             )
             Why = @(
-                'it is the last gate. What it refuses, the deployment would refuse two hours later.'
+                'it is the last gate. What it refuses, the deployment would refuse two hours later. A',
+                'validation changes nothing on the server.'
             )
             Risk = @()
-            Command = 'the deployment settings are sent to Azure in validate mode'
+            Command = 'the deployment settings of AZL-NEW are sent to Azure in validate mode'
             Shows = @()
             Ask = 'Let Azure validate the plan for AZL-NEW?'
             Word = ''
             Hint = ''
-            Reads = 'Azure''s validation: 11 groups, all passed'
+            Reads = 'Azure reports the validation of the plan as Succeeded'
         },
         @{
             Id = '15.4'; Name = 'Deploy'
@@ -90,10 +95,12 @@
                 'FORMS THE CLUSTER'
             )
             What = @(
-                'Azure forms the cluster AZL-NEW from AZN-01: the pool on its drives, the system''s volumes,',
-                'the cluster, and its services in Azure. About two to three hours. The task shows the part',
-                'that runs. A part that fails is shown with Azure''s own words, and the deployment goes on',
-                'from there once the cause is fixed.'
+                'Azure forms the cluster AZL-NEW from AZN-01: it joins the server to the domain, makes the',
+                'pool on its data drives and the volumes of the system, forms the cluster and brings up its',
+                'services in Azure. About two to three hours. The settings that Azure validated are sent',
+                'unchanged. The task shows each part as Azure reports it. This window may be closed: Azure',
+                'goes on, and the task finds the deployment again. A part that fails is shown in Azure''s own',
+                'words, and the deployment goes on from there when the cause is mended.'
             )
             Why = @(
                 'this is the new cluster.'
@@ -102,9 +109,9 @@
                 'the data drives of the server are taken into the pool. To start over, the server is',
                 'installed again (step 14).'
             )
-            Command = 'the same deployment settings are sent to Azure in deploy mode'
+            Command = 'the settings that Azure validated are sent again, in deploy mode'
             Shows = @()
-            Ask = 'Form the cluster AZL-NEW now?'
+            Ask = 'Form the cluster AZL-NEW now? Its server and its data drives then belong to it.'
             Word = 'AZL-NEW'
             Hint = 'the name of the cluster (AZL-NEW)'
             Reads = 'Azure reports the deployment as Succeeded'

@@ -505,7 +505,7 @@ session, and through that server's iDRAC. Nothing is typed by hand beside it.
 
 A task is **real** (it does its work) or a **dry run** (it shows what it will do and asks its
 question, and changes nothing). The first page marks a step that still has dry tasks with `~`. In
-this build 37 of the 68 tasks are real:
+this build 39 of the 68 tasks are real:
 
 | Step | What it does | In this build |
 | --- | --- | --- |
@@ -517,7 +517,7 @@ this build 37 of the 68 tasks are real:
 | 12 Hand over the paused node | Names the paused node as a server of the plan. The node stays a paused member of the old cluster | dry run |
 | 13 Check a server | Reads the server, lets Microsoft's own checker judge its hardware and its way to Azure, and reads its cables by LLDP | all 5 real; it erases nothing |
 | 14 Install a server | Signs in to the iDRAC of the server, reads its settings and its boot mirror, shuts its old system down, builds its install image, installs it on the boot mirror and watches the install; then, in the new system, sets the first settings, clears the data drives, verifies, and registers the server with Azure Arc | all 9 real |
-| 15 Form the cluster | Makes the unit and the deployment account in Active Directory with Microsoft's own tool; makes the vault, writes its two secrets and gives the four roles of a deployment in Azure; then lets Azure validate the plan and form the cluster from one server | 2 of 6 real: the directory and Azure |
+| 15 Form the cluster | Makes the unit and the deployment account in Active Directory with Microsoft's own tool; makes the vault, writes its two secrets and gives the four roles of a deployment in Azure; reads the ports of the server and asks which of them the cluster uses; lets Azure validate the plan; and, on the typed name of the cluster, lets Azure form the cluster from one server, showing each part as Azure reports it | 4 of 6 real: the directory, Azure, the validation, the deployment |
 | 16 Add a server | Reads the cluster that gets the server (its nodes, its version, where it lives in Azure, its networks, its storage, its witness) and judges whether it can take one more | 1 of 6 real |
 | 17 Take down the old cluster | Removes the old cluster as a whole, and everything it left, when it carries nothing any more | dry run |
 
@@ -549,11 +549,30 @@ a server in the field, and each is a line that the wizard reads before it acts:
   shut down and is never forced, whether it could be read or not. One case alone ends in a hard
   switch-off: within the last day the wizard's own install on that server got as far as Windows
   Setup reading the system image, so its old system is gone and what runs there is the installer.
+- **What Azure validated is what Azure deploys.** Task 15.4 sends the settings back as Azure holds
+  them after the validation, with the mode changed and nothing else: no value is typed or built again
+  between the two. What Azure added to the settings on its own (what it found of the hardware, its
+  own packages) is Azure's and is not sent back. Without a validation that succeeded nothing is sent.
+- **A deployment is watched, never repeated blindly.** Azure works alone for hours. The task reads
+  where the deployment stands before it sends anything: a deployment that runs is watched, a formed
+  cluster is left alone, and one that stopped at a part goes on from that part.
 - **A word that names the target.** A task that pauses a node, shuts a server down or installs it is
   answered with the name of the node or the service tag of the server, typed.
 
 **What changed, newest first**
 
+- **17 December 2026: step 15 validates and deploys (tasks 15.3 and 15.4).** Task 15.3 reads the
+  ports of the new system and asks which of them carry management and the VMs, and whether two
+  carry storage through switches. It reads that all a deployment needs is there (the roles, the two
+  secrets, Azure's extensions on the server, six free addresses), lets Azure check the server as its
+  portal does, makes the empty record of the cluster, and sends the deployment settings in validate
+  mode, in the shape of Microsoft's own template. Each part of Azure's validation is shown as Azure
+  reports it, and what Azure refuses in Azure's own words. Task 15.4 sends the settings that Azure
+  validated, unchanged, in deploy mode, on the typed name of the cluster, and watches the
+  deployment: Azure reports it as one part with about fifty parts of its own, and each is shown when
+  it starts and when it ends. A window that is closed does not stop Azure: the task finds the
+  deployment again, and a yes to watching never sends one. In this version a cluster is formed from
+  one server, without a witness; more servers join in step 16.
 - **17 December 2026: step 15 begins: the directory and Azure (tasks 15.1 and 15.2).** Task 15.1
   lets Microsoft's own tool make the unit of the new cluster and its deployment account, and reads
   them back. Task 15.2 makes in Azure what Microsoft's template for a deployment makes: the vault,

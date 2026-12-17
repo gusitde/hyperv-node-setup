@@ -256,9 +256,9 @@ Describe 'Step 15, tasks 15.1 and 15.2: the directory and Azure before the clust
 
     # Given a window that is not signed in to Azure; When task 15.2 is reached; Then its head says so and reads
     # nothing of Azure before the question, and after the yes the task signs in once and goes on; and in step 15
-    # the two tasks are named as real while the others are a dry run; So that nobody is asked to sign in for a task
+    # the real tasks are named while the others are a dry run; So that nobody is asked to sign in for a task
     # that was not chosen; As measured by the sign-ins, the head and the list of the step.
-    It 'S-FORM-9: a window that is not signed in signs in after the yes of task 15.2; step 15 names its two real tasks' {
+    It 'S-FORM-9: a window that is not signed in signs in after the yes of task 15.2; step 15 names its real tasks' {
         $global:HVForm.Azure.SignedIn = ''
         Mock Open-FormAzure { $global:HVForm.Azure.SignIns++; $global:HVForm.Azure.SignedIn = 'helper@partner.example'; 'helper@partner.example' }
         $run = Invoke-FormRun -Ids '15.1', '15.2' -Answers 'y', 'y' -Typed $script:Deploy, $script:Deploy, $script:Local
@@ -268,7 +268,8 @@ Describe 'Step 15, tasks 15.1 and 15.2: the directory and Azure before the clust
         Set-HVCanAsk $false
         $global:HVLines.Clear()
         $null = Invoke-ChapterTwoEntry -Key 15
-        @(Get-HVLineMatch '^WARN IN THIS VERSION tasks 15\.1 and 15\.2 do their work for real, each after its own questions\.').Count | Should -Be 1
+        $real = '^WARN IN THIS VERSION tasks 15\.1, 15\.2, 15\.3 and 15\.4 do their work for real, each after its own questions\.'
+        @(Get-HVLineMatch $real).Count | Should -Be 1
         @(Get-ChapterTwoEntry -Key 15).Tasks[0].Name | Should -Be 'Directory'
         @(Get-ChapterTwoEntry -Key 15).Tasks[1].Name | Should -Be 'Azure'
     }

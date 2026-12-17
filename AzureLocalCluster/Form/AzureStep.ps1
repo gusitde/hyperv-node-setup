@@ -20,14 +20,8 @@ function New-ChapterTwoRealStep15x2 {
 # Why the task is left out this time, or ''.
 function Get-FormAzureLeftOut {
     param($Ctx, $Place)
-    $need = 'Az.Accounts', 'Az.Resources', 'Az.KeyVault'
-    $gone = @(Get-ChapterTwoToolState | Where-Object { $need -contains $_.Tool.Name -and $_.State -ne 'there' } | ForEach-Object { "$($_.Tool.Name)" })
-    if ($gone.Count -gt 0) { return "a tool for it is not on this server ($($gone -join ', ')): task 7.1 installs it" }
-    if (@('Tenant', 'Subscription', 'Group', 'Region' | Where-Object { -not $Place[$_] }).Count -gt 0) {
-        return 'task 7.2 has not said yet where the new cluster lives in Azure'
-    }
-    $named = ($Place.Cluster -and $Place.Vault -and @($Place.Servers).Count -gt 0)
-    if (-not $named) { return 'task 9.2 has not named the cluster, its vault and its servers yet' }
+    $leftOut = Get-FormBasicsLeftOut -Place $Place -Need 'Az.Accounts', 'Az.Resources', 'Az.KeyVault'
+    if ($leftOut) { return $leftOut }
     $asked = ($Ctx.Form -and $Ctx.Form.Deploy)
     if (-not $asked) { return 'task 15.1 did not run this time: it asks the password of the deployment account, which is written into the vault here' }
     return ''
