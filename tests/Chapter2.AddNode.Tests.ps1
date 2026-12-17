@@ -207,6 +207,10 @@ Describe 'Entry 29, step 29.1: the cluster that gets a new server is read from t
         $typed = Invoke-AddRun -Answers @('2', 'RUN-N1')
         $typed.Rows[0].Detail | Should -Be '6 of 6 lines are OK'
         (Get-AddConsole) | Should -Match 'No node of AZL-RUN was found by itself: name one\.'
+        # A cluster that is typed with its full name is the same cluster: the node names it by its first part alone.
+        $full = Invoke-AddRun -Answers @('3', 'azl-run.corp.example', 'RUN-N1')
+        $full.Rows[0].Result | Should -Be 'OK'
+        $full.Rows[0].Detail | Should -Be '6 of 6 lines are OK'
     }
 
     # Given a cluster of Windows Server, which has no system of Azure Local, and then a session that cannot ask;

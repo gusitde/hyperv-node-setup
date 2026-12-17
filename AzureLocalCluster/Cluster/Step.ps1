@@ -74,7 +74,8 @@ function Get-ChapterTwoClusterFacts {
         $why = (("$($_.Exception.Message)" -split "`r?`n")[0]).Trim()
         throw "$Node could not be read as a node of a cluster ($why). It must answer by that name, and your account must be an administrator of it"
     }
-    if ("$($base.Name)" -ne $Name) { throw "$Node is a node of the cluster $($base.Name), not of ${Name}: nothing more was read" }
+    # A name that was typed may be the full name of the cluster: the cluster names itself by its first part alone.
+    if ("$($base.Name)" -ne ("$Name" -split '\.')[0]) { throw "$Node is a node of the cluster $($base.Name), not of ${Name}: nothing more was read" }
     $cluster = @{ Name = "$($base.Name)"; Node = $Node; Base = $base; Problems = @{} }
     $parts = [ordered]@{ System = 'Get-ChapterTwoClusterSystem'; Azure = 'Get-ChapterTwoClusterAzure'
         Network = 'Get-ChapterTwoClusterNetwork'; Storage = 'Get-ChapterTwoClusterStorage' }
