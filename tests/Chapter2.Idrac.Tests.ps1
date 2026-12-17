@@ -206,7 +206,7 @@ Describe 'Entry 27, steps 27.1 and 27.2: the iDRAC of the server that is install
     # whose health the iDRAC does not read as OK; When the steps come up; Then a step is left out with its reason, a
     # health that is not OK makes the row of step 27.1 read GAPS and the entry goes on; and the entry names its five
     # real steps; So that nobody takes a step that did not read for one that did; As measured by the rows and the head.
-    It 'S-IDR-8: without the sign-in of step 27.1 a step is left out; a health that is not OK reads GAPS; the entry names its real steps' {
+    It 'S-IDR-8: without the sign-in of step 27.1 a step is left out; a health that is not OK reads GAPS; the entry says that every step is real' {
         $alone = Invoke-IdrRun -Ids '27.2' -Answers @()
         $alone.Rows[0].Result | Should -Be 'SKIP'
         $alone.Rows[0].Detail | Should -Be 'step 27.1 has not signed in to the iDRAC in this run: this step reads through that sign-in'
@@ -225,7 +225,7 @@ Describe 'Entry 27, steps 27.1 and 27.2: the iDRAC of the server that is install
         $global:HVLines.Clear()
         $global:HVIdrac.Asked.Clear()
         $null = Invoke-ChapterTwoEntry -Key 27
-        $head = '^WARN IN THIS VERSION steps 27\.1, 27\.2, 27\.3, 27\.4 and 27\.5 do their work for real, each after its own questions\.'
+        $head = '^WARN IN THIS VERSION every step of this entry does its work for real, each after its own questions\.$'
         @(Get-HVLineMatch $head).Count | Should -Be 1
         @($global:HVIdrac.Asked).Count | Should -Be 0
     }
