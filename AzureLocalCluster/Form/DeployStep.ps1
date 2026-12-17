@@ -12,7 +12,7 @@ function New-ChapterTwoRealStep15x4 {
     param($Data)
     $step = @{ Id = "$($Data.Id)"; Name = "$($Data.Name)"; Marks = @($Data.Marks); What = @($Data.What); Why = @($Data.Why); Risk = @($Data.Risk)
         Changes = 'azure'; Ask = 'Form the cluster now?'; Command = "$($Data.Command)"
-        Data = @{ Reads = "$($Data.Reads)"; Place = $null; End = $null; Kind = ''; Failed = 0 } }
+        Data = @{ Reads = "$($Data.Reads)"; Place = $null; End = $null; Kind = ''; Asked = ''; Failed = 0 } }
     $step.Ready = { param($c, $s) Set-FormDeployPlan -Ctx $c -Step $s }
     $step.Action = { param($c, $s) Invoke-FormDeployStep -Ctx $c -Step $s }
     $step.Check = { param($c, $s) Test-FormDeployStep -Ctx $c -Step $s }
@@ -64,7 +64,7 @@ function Set-FormDeployAsk {
 
 # Prepares the task before its head is shown. Returns why it is left out, or ''. A window that is signed in to
 # Azure reads where the deployment stands; one that is not asks with the name of the cluster, and the task reads
-# after the sign-in.
+# after the sign-in. Which question was asked is kept: a yes to watching is never taken for the typed name.
 function Set-FormDeployPlan {
     param($Ctx, $Step)
     $place = Get-FormPlace
@@ -80,6 +80,7 @@ function Set-FormDeployPlan {
     if ($kind -eq 'none') { return "Azure has not validated a plan for $($place.Cluster) ($said): task 15.3 does" }
     if ($kind -eq 'formed') { return "Azure reports the deployment of $($place.Cluster) as Succeeded already: the cluster is formed" }
     Set-FormDeployAsk -Step $Step -Place $place -Kind $kind -Now $now
+    $Step.Data.Asked = $kind
     $Step.What = @($Step.What) + @(Get-FormHeldLines -Place $place -Now $now)
     return ''
 }
@@ -98,7 +99,9 @@ function Send-FormDeployment {
 }
 
 # The work of the task: the sign-in, where the deployment stands, then the plan is sent or a deployment that runs
-# is watched. Without a plan that passed the validation nothing is sent. What failed is shown in Azure's words.
+# is watched. Without a plan that passed the validation nothing is sent. A deployment that stopped while the
+# question to watch it was open is not sent again: that question was a plain yes, and a deployment is sent on
+# the typed name of the cluster alone. What failed is shown in Azure's words.
 function Invoke-FormDeployStep {
     param($Ctx, $Step)
     $place = $Step.Data.Place
@@ -108,6 +111,8 @@ function Invoke-FormDeployStep {
     $Step.Data.Kind = $kind
     if ($kind -eq 'none') { throw "Azure has not validated a plan for $($place.Cluster): task 15.3 does. Nothing was sent" }
     if ($kind -eq 'formed') { return }
+    $stopped = "the deployment of $($place.Cluster) stopped while the question was open (Azure says $($now.State))"
+    if ($kind -ne 'running' -and $Step.Data.Asked -eq 'running') { throw "$($stopped): choose step 15 again and answer with its name. Nothing was sent" }
     $operation = ''
     $runs = "The deployment of $($place.Cluster) runs in Azure already (it says $($now.State)): nothing is sent, the task watches it."
     if ($kind -eq 'running') { Write-Line 'INFO' $runs }

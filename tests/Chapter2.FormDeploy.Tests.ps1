@@ -1,4 +1,4 @@
-# Step 15 of chapter 2, task 15.4 for real: Azure forms the cluster (S-FORM-15 to S-FORM-17). The stand-ins are
+# Step 15 of chapter 2, task 15.4 for real: Azure forms the cluster (S-FORM-15 to S-FORM-17, S-FORM-22). The stand-ins are
 # Helpers/Extra.Form.ps1 and Helpers/Extra.FormRun.ps1: no test reaches a real cloud or a real server. Task 15.3
 # is in Chapter2.FormRun.Tests.ps1. Fictional names only. ASCII only.
 
@@ -136,5 +136,22 @@ Describe 'Step 15, task 15.4: Azure forms the cluster' {
         (Get-FormRow $out '15.4').Detail | Should -Match 'Azure has not validated a plan for AZL-NEW: task 15\.3 does\. Nothing was sent'
         $global:HVForm.Azure.SignIns | Should -Be 1
         @($global:HVForm.Azure.Requests).Count | Should -Be 0
+    }
+
+    # Given a deployment that runs when the question of task 15.4 is shown, so that the question is a plain yes to
+    # watching it, and that has stopped when the answer comes; When the answer is y; Then nothing is sent to Azure,
+    # the row fails and says that the step is chosen again and answered with the name of the cluster; So that a
+    # deployment is never sent on a plain yes; As measured by the requests and the row.
+    It 'S-FORM-22: a yes to watching a deployment never sends one: a deployment that stopped meanwhile is asked again' {
+        Set-HVFormSettings -Mode 'Deploy' -State 'InProgress'
+        $global:HVForm.Azure.Settings.Left = @(@{ State = 'InProgress'; Parts = @() }, @{ State = 'Failed'; Parts = @() })
+        $run = Invoke-FormRun -Ids '15.4' -Answers 'y'
+        (Get-FormAll) | Should -Match 'A deployment of AZL-NEW runs in Azure \(it says InProgress\)\. Watch it here\?'
+        (Get-FormRow $run '15.4').Result | Should -Be 'FAIL'
+        $want = 'the deployment of AZL-NEW stopped while the question was open \(Azure says Failed\): ' +
+            'choose step 15 again and answer with its name\. Nothing was sent'
+        (Get-FormRow $run '15.4').Detail | Should -Match $want
+        @($global:HVForm.Azure.Requests).Count | Should -Be 0
+        (Get-FormSent).deploymentMode | Should -Be 'Deploy'
     }
 }
