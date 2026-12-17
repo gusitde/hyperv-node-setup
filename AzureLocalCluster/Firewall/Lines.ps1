@@ -1,4 +1,4 @@
-# The lines of step 26.5, the way to Azure: the firewall test of a server that becomes a node. A line reads OK,
+# The lines of step 26.4, the way to Azure: the firewall test of a server that becomes a node. A line reads OK,
 # MISSING or NOT CHECKED (Requirements/Lines.ps1); a read that fails is NOT CHECKED with the reason, never OK. The
 # test follows Microsoft's page on the firewall requirements of Azure Local: ports 80 and 443 to the addresses of
 # the list for the region and of the maker's list, no inspection of the encrypted traffic, public addresses for the

@@ -67,22 +67,46 @@ Describe 'Entry 26, steps 26.1 and 26.2: the server that becomes a node is read,
         (Get-SrvFile).PSObject.Properties.Name | Should -Not -Contain 'prepare'
     }
 
-    # Given the server is a node of a cluster that runs, or still has VMs; When step 26.1 reads it; Then the entry ends
-    # there with the reason, and the hardware is not read; So that a server that is in use is never prepared; As
-    # measured by the row, the exit code and the reads.
-    It 'S-SRV-3: a node of a running cluster, or a server that still has VMs, ends the entry with the reason' {
+    # Given the server is a node of a cluster that runs and that this wizard has not paused, or still has VMs; When
+    # step 26.1 reads it; Then the entry ends there with the reason, and the hardware is not read; So that a server
+    # that is in use is never prepared; As measured by the row, the exit code and the reads.
+    It 'S-SRV-3: a node of a running cluster that the wizard has not paused, or a server that still has VMs, ends the entry' {
         Set-HVPlanFile
         $global:HVServers['OLD-N1'].Facts.Cluster = 'Running'
+        $global:HVServers['OLD-N1'].Facts.Node = 'Up'
         $run = Invoke-SrvRun -Answers @('1', 'OLD-N1')
         $run.Exit | Should -Be 2
         $run.Rows[0].Result | Should -Be 'STOP'
-        $run.Rows[0].Detail | Should -Be 'OLD-N1 is a node of a cluster that runs: it is never prepared. Entry 25 takes it out of its cluster first'
+        $run.Rows[0].Detail | Should -Be ('OLD-N1 is a node of a cluster that runs, and this wizard has not paused it: it is never prepared. ' +
+            'Entry 24 pauses and empties it first')
         @($global:HVServerReads | Where-Object { $_ -like 'hardware*' }).Count | Should -Be 0
         $global:HVServers['OLD-N1'].Facts.Cluster = 'Stopped'
         $global:HVServers['OLD-N1'].Facts.VMs = 3
         $vms = Invoke-SrvRun -Answers @('1', '')
         $vms.Rows[0].Result | Should -Be 'STOP'
         $vms.Rows[0].Detail | Should -Be 'OLD-N1 still has 3 VM(s): a server with VMs is never prepared. They are moved or removed first'
+    }
+
+    # Given a server that is a node of a running cluster, with a record that says that this wizard paused it there;
+    # When step 26.1 reads it while the cluster says that it is paused, and then while the cluster says that it is
+    # up again; Then the paused node is read as it is and the entry goes on, and the node that is up ends the entry;
+    # So that the node that entry 24 emptied can be prepared without leaving its cluster, which Microsoft does not
+    # allow, and no node that carries workloads ever is; As measured by the rows and the table.
+    It 'S-SRV-8: the node that this wizard paused is prepared as it is; the same node, up again, is not' {
+        Set-HVPlanFile
+        $record = @{ Cluster = 'AZL-OLD'; Node = 'OLD-N1'; RecordedAt = '2026-01-10T08:00:00Z'; PausedAt = '2026-01-10T08:05:00Z'; ResumedAt = ''
+            InPlacement = $true; Vms = @(); Roles = @() }
+        Save-ChapterTwoDrainRecord -Record $record
+        $global:HVServers['OLD-N1'].Facts.Cluster = 'Running'
+        $global:HVServers['OLD-N1'].Facts.Node = 'Paused'
+        $run = Invoke-SrvRun -Answers @('1', 'OLD-N1')
+        $run.Rows[0].Result | Should -Be 'OK'
+        $run.Rows[0].Detail | Should -Be 'OLD-N1 (tag ABC1231) is server 1 of the parameters; the node that this wizard paused in AZL-OLD, no VM'
+        ($global:HVConsole -join "`n") | Should -Match '(?m)^Cluster\s+a node of AZL-OLD, paused; this wizard paused it on 2026-01-10T08:05:00Z\s*$'
+        $global:HVServers['OLD-N1'].Facts.Node = 'Up'
+        $up = Invoke-SrvRun -Answers @('1', '')
+        $up.Rows[0].Result | Should -Be 'STOP'
+        $up.Rows[0].Detail | Should -Be 'OLD-N1 is a node of AZL-OLD and is up there, not paused: it is never prepared. Entry 24 pauses and empties it first'
     }
 
     # Given a server that cannot be reached, or a name that is no computer name; When step 26.1 runs; Then a name that

@@ -37,14 +37,16 @@
     is chosen again for a node that it paused, it resumes the node after its name was typed, puts it into the
     VM placement again, and waits for the storage. The node stays a member of its cluster, paused: Microsoft
     takes no node out of an Azure Local system.
-    Five steps of entry 26 are real. Four of them only read: 26.1, the server, reads the server that becomes a
-    node through a remote session and proves by its service tag that it is the server that was meant; 26.2, the
-    hardware, reads UEFI, Secure Boot, the TPM and virtualization there; 26.4, the readiness check, runs
-    Microsoft's own checker for the hardware against it; 26.5, the way to Azure, is the firewall test: it tries
+    Five steps of entry 26 are real: its checks come first, and the erase of the data drives, still a dry run,
+    last. A node of a running cluster is prepared only when this wizard paused it (entry 24). Four only read:
+    26.1, the server, reads the server that becomes a node through a remote session and proves by its service
+    tag that it is the server that was meant; 26.2, the
+    hardware, reads UEFI, Secure Boot, the TPM and virtualization there; 26.3, the readiness check, runs
+    Microsoft's own checker for the hardware against it; 26.4, the way to Azure, is the firewall test: it tries
     from that server every address of Microsoft's list for the region and of the maker's list on its port,
     runs Microsoft's checker for the connections, and reads the names of Azure Arc, the time source, the proxy
     and the ports to the other server of the start. The wizard sets no firewall: it says what is closed.
-    The fifth, 26.6, cables and switch, asks first: after a yes it switches LLDP on for the network ports of
+    The fifth, 26.5, cables and switch, asks first: after a yes it switches LLDP on for the network ports of
     that server for a minute, reads what each port hears (the switch, or the server, at the other end of the
     cable, and what a switch says of frame size and priority flow control), and switches it off again where it
     was off. It signs in to no switch.
@@ -100,8 +102,8 @@
     the parameters of the new cluster and writes them into the parameters file; 22.3 reads whether the names
     and the addresses are free), the six steps of entry 24 (24.1 reads the old cluster; 24.2 writes the record;
     24.3 pauses a node with drain after its name was typed; 24.4 takes it out of the VM placement; 24.5
-    verifies; 24.6 resumes it when the entry is chosen again), five steps of entry 26 (26.1, 26.2, 26.4 and 26.5 read the server that becomes a
-    node, its hardware and its way to Azure; 26.6 reads its cables after a yes, with LLDP on for a
+    verifies; 24.6 resumes it when the entry is chosen again), five steps of entry 26 (26.1, 26.2, 26.3 and 26.4 read the server that becomes a
+    node, its hardware and its way to Azure; 26.5 reads its cables after a yes, with LLDP on for a
     minute), the first two steps of entry 27 (27.1 signs in to the iDRAC of
     the server that is installed; 27.2 reads its settings and the mirror of its boot card), the first step of
     entry 29 (29.1 reads the cluster that gets a new server, through one of its nodes) and the

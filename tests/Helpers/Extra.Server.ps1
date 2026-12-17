@@ -35,7 +35,7 @@ function global:New-HVServer {
         @{ Name = 'SLOT 1 Port 1'; Description = 'Example Gigabit Adapter'; Status = 'Up'; Speed = '1 Gbps' },
         @{ Name = 'SLOT 1 Port 2'; Description = 'Example Gigabit Adapter #2'; Status = 'Disconnected'; Speed = '0 bps' })
     $facts = @{ Name = "OLD-N$Number"; Domain = 'corp.example'; Maker = 'Example Inc.'; Model = 'Server R1'; Tag = "ABC123$Number"
-        Windows = 'Windows Server 2025 Datacenter'; Build = '10.0.26100'; Cluster = 'Stopped'; VMs = 0 }
+        Windows = 'Windows Server 2025 Datacenter'; Build = '10.0.26100'; Cluster = 'Stopped'; Node = ''; VMs = 0 }
     $hardware = @{ SecureBoot = 'on'; TpmPresent = $true; TpmReady = $true; TpmSpec = '2.0'; Hypervisor = $true; VirtualizationInFirmware = $false
         MemoryGB = 256; Processors = 2; Processor = 'Example CPU 2.30GHz'; Ports = $ports }
     return @{ Facts = $facts; Hardware = $hardware }

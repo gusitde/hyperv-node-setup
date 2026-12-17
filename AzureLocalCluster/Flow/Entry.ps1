@@ -3,12 +3,12 @@
 # build has for real does its work between them (Tools/Step.ps1 is the first): the head of the entry, the list and
 # the results table say which is which.
 
-# True when an entry still has a step that only shows itself. In this build every entry of chapter 2 has. The page
-# then marks an entry that ran as shown as a dry run, never as done (Start/ChapterTwo.ps1 of HyperVNode).
+# True when an entry still has a step that only shows itself. The page then marks an entry that ran as shown as a
+# dry run, never as done (Start/ChapterTwo.ps1 of HyperVNode). An entry whose steps are all real is none.
 function Test-ChapterTwoEntryDry {
     param([int]$Key)
-    $null = $Key
-    return $true
+    $steps = @((Get-ChapterTwoEntry -Key $Key).Steps | ForEach-Object { New-ChapterTwoFlowStep -Data $_ })
+    return (@($steps | Where-Object { -not $_.Action }).Count -gt 0)
 }
 
 # A step of the data file as a step of the flow: the real step when this build has one for it (a function named
@@ -31,7 +31,7 @@ function Get-ChapterTwoRealText {
 }
 
 # The lines that open an entry: what it is for, where it runs, what kind of entry it is, its way back, and which
-# of its steps do real work in this build.
+# of its steps do real work in this build: one, some, or all of them.
 function Write-ChapterTwoEntryHead {
     param($Entry, [object[]]$Steps = @())
     Write-Title "Entry $($Entry.Key) - $($Entry.Title)"
@@ -40,6 +40,11 @@ function Write-ChapterTwoEntryHead {
     Write-Line 'INFO' "$($Entry.Kind)"
     Write-Line 'INFO' "Way back: $(@($Entry.Back) -join ' ')"
     $real = Get-ChapterTwoRealText -Steps $Steps
+    $dry = @($Steps | Where-Object { -not $_.Action }).Count
+    if ($real -and $dry -eq 0) {
+        Write-Line 'WARN' 'IN THIS VERSION every step of this entry does its work for real, each after its own questions.'
+        return
+    }
     if ($real) {
         $does = 'does its work for real, after its own question'
         if ($real -like 'steps *') { $does = 'do their work for real, each after its own questions' }
@@ -104,6 +109,7 @@ function Invoke-ChapterTwoEntry {
     $kind = 'dry run'
     $real = Get-ChapterTwoRealText -Steps $steps
     if ($real) { $kind = "$real real, the others a dry run" }
+    if ($real -and @($steps | Where-Object { -not $_.Action }).Count -eq 0) { $kind = 'every step real' }
     Write-FlowSummary -Title "Entry $Key - $($entry.Title)" -Kind $kind -Rows $run.Rows
     return [int]$run.Exit
 }
