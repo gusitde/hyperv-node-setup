@@ -120,39 +120,40 @@
             Id = '15.5'; Name = 'Verify'
             Marks = @()
             What = @(
-                'reads the cluster (one node, up), the pool (healthy), the system''s volumes, and Azure: the',
-                'system is connected, its custom location and its resource bridge are there.'
+                'reads what the formed cluster shows, in seven lines. In Azure: the deployment says',
+                'Succeeded, the cluster is connected, its place for VMs and its bridge to Azure are there. On',
+                'the server: every node is up, the pool and every volume are healthy. A line that cannot be',
+                'read says so, and is never taken for a good one.'
             )
             Why = @(
                 'a deployment that says Succeeded is proven by what the cluster and Azure show.'
             )
             Risk = @()
-            Command = 'Get-ClusterNode; Get-StoragePool; Get-VirtualDisk; the system''s record in Azure (reads only)'
+            Command = 'Get-ClusterNode; Get-StoragePool; Get-VirtualDisk; the cluster in Azure (reads only)'
             Shows = @()
             Ask = ''
             Word = ''
             Hint = ''
-            Reads = 'AZL-NEW: 1 node up, pool healthy, 2 volumes healthy; Azure shows it Connected'
+            Reads = '7 of 7 lines are OK'
         },
         @{
             Id = '15.6'; Name = 'Places for the VMs'
-            Marks = @(
-                'CHANGES THE NEW CLUSTER'
-            )
+            Marks = @()
             What = @(
-                'makes one volume for the workloads, and records the switch for the VMs and the VLANs that',
-                'the VMs of the old cluster use.'
+                'reads the volume for the workloads that Azure made at the deployment, and the virtual switch',
+                'for the VMs, and keeps both in the parameters file. It makes nothing on the cluster.'
             )
             Why = @(
-                'step 5 moves a VM only to a cluster that has a volume for it and a switch of the same name.'
+                'a VM is moved only to a cluster that has a volume for it and a switch for its network: the',
+                'move reads them here.'
             )
             Risk = @()
-            Command = 'New-Volume -FriendlyName UserStorage_1 -FileSystem CSVFS_ReFS'
+            Command = 'Get-ClusterSharedVolume; Get-VMSwitch (reads only); the parameters file'
             Shows = @()
-            Ask = 'Make the volume UserStorage_1 (2.9 TB) on AZL-NEW?'
+            Ask = ''
             Word = ''
             Hint = ''
-            Reads = 'the volume UserStorage_1 is there and healthy; the switch for the VMs has the name the old cluster uses'
+            Reads = '2 of 2 lines are OK'
         }
     )
 }

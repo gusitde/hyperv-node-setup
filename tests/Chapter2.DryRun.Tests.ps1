@@ -112,7 +112,7 @@ Describe 'Chapter 2 as a dry run' {
         $want = @('7.1', '7.2', '7.3', '7.4', '7.5', '8.1', '8.2', '8.4', '8.5', '8.6', '8.8', '9.1', '9.2', '9.3')
         $want += @('11.1', '11.2', '11.3', '11.4', '11.5', '11.6')
         $want += @('13.1', '13.2', '13.3', '13.4', '13.5', '14.1', '14.2', '14.3', '14.4', '14.5', '14.6', '14.7', '14.8', '14.9')
-        $real | Should -Be ($want + @('15.1', '15.2', '15.3', '15.4', '16.1'))
+        $real | Should -Be ($want + @('15.1', '15.2', '15.3', '15.4', '15.5', '15.6', '16.1'))
         $verbs = 'Remove|Set|Add|Clear|Stop|Suspend|Resume|Register|Unregister|Disable|Enable|Grant|Rename|Install|Restart|Invoke|Move|Copy|New'
         $verbs += '|Mount|Dismount|Reset|Update'
         # The wizard's own functions with such a verb: Clear-PendingInput drops keys that were typed ahead of a question.
@@ -137,7 +137,8 @@ Describe 'Chapter 2 as a dry run' {
             'Reset-InstallServerDone', 'Set-FormDirectoryPlan', 'Invoke-FormDirectoryStep', 'New-FormDirectoryObjects', 'Set-FormAzurePlan',
             'Invoke-FormAzureStep', 'New-FormVault', 'Add-FormRole', 'Add-FormRoles', 'Set-FormSecret', 'New-FormIntent',
             'New-FormHostNetwork', 'New-FormDeploymentData', 'New-FormSettingsBody', 'Set-FormValidatePlan', 'Invoke-FormValidateStep',
-            'Set-FormDeployAsk', 'Set-FormDeployPlan', 'Invoke-FormDeployStep', 'New-FormDeployBody')
+            'Set-FormDeployAsk', 'Set-FormDeployPlan', 'Invoke-FormDeployStep', 'New-FormDeployBody', 'Set-FormFormedPlan',
+            'Invoke-FormVerifyStep', 'Invoke-FormPlacesStep')
         # A command of Windows that changes something is CALLED in one part only, the install of the tools, and there are exactly
         # three. The parser of PowerShell finds the calls: a command that a text only names (the command line a task shows) is none.
         $found = @{}
