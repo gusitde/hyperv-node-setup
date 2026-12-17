@@ -90,5 +90,7 @@ function Invoke-FormPlacesStep {
     Write-ChapterTwoLines -Lines $lines
     $places = [ordered]@{ cluster = "$($seen.Cluster)"; volume = "$($volume.Path)"; switch = "$($switch.Name)" }
     Save-ChapterTwoParameters -Sections ([ordered]@{ places = $places })
-    Write-Line 'INFO' "Kept in the parameters file: the volume for the workloads and the switch for the VMs of $($seen.Cluster)."
+    $both = "Kept in the parameters file: the volume for the workloads and the switch for the VMs of $($seen.Cluster)."
+    if ($volume.Ok -and $switch.Ok) { Write-Line 'INFO' $both; return }
+    Write-Line 'INFO' "Kept in the parameters file for $($seen.Cluster): what was found. A place that is missing is kept as empty, never as an older value."
 }

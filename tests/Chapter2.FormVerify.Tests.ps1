@@ -129,10 +129,13 @@ Describe 'Step 15, tasks 15.5 and 15.6: the formed cluster is verified and its p
         Set-HVFormRun
         Set-HVFormSettings -Mode 'Deploy' -State 'Succeeded'
         $global:HVForm.Cluster.Volumes = @($global:HVForm.Cluster.Volumes | Where-Object { $_.Path -match 'Infrastructure' })
+        $global:HVLines.Clear()
         $none = Invoke-FormRun -Ids '15.6' -Typed $script:Local
         (Get-FormRow $none '15.6').Result | Should -Be 'GAPS'
         (Get-FormRow $none '15.6').Detail | Should -Be '1 of 2 lines are OK; MISSING: P-1'
         "$((Read-ChapterTwoParameters).places.volume)" | Should -Be ''
+        (Get-FormAll) | Should -Match 'A place that is missing is kept as empty, never as an older value\.'
+        @(Get-HVLineMatch 'Kept in the parameters file: the volume for the workloads and the switch').Count | Should -Be 0
         (Get-FormAll) | Should -Match 'Make a volume for workloads in the Azure portal, at the cluster, then choose this step again\.'
         Set-HVCanAsk $false
         $global:HVLines.Clear()
