@@ -187,6 +187,16 @@ function Save-InstallServerDone {
     Save-ChapterTwoParameters -Sections ([ordered]@{ install = $kept })
 }
 
+# Forgets that this wizard installed server $Index: its system did not start from the mirror of the boot card, so
+# the steps that install it are offered again the next time.
+function Reset-InstallServerDone {
+    param([string]$Index)
+    $kept = Get-InstallKept
+    if (-not $kept.done.Contains("$Index")) { return }
+    $kept.done.Remove("$Index")
+    Save-ChapterTwoParameters -Sections ([ordered]@{ install = $kept })
+}
+
 # Why the steps that install the server are left out, or '': this wizard has installed it, and its new system
 # answers at its address. A system that was installed and no longer answers is installed again by these steps.
 function Get-InstallDoneReason {

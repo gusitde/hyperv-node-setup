@@ -114,7 +114,7 @@ Describe 'Chapter 2 as a dry run' {
         $want += @('26.1', '26.2', '26.3', '26.4', '26.5', '27.1', '27.2', '27.3', '27.4', '27.5', '27.6', '27.7', '27.8', '27.9')
         $real | Should -Be ($want + @('29.1'))
         $verbs = 'Remove|Set|Add|Clear|Stop|Suspend|Resume|Register|Unregister|Disable|Enable|Grant|Rename|Install|Restart|Invoke|Move|Copy|New'
-        $verbs += '|Mount|Dismount'
+        $verbs += '|Mount|Dismount|Reset|Update'
         # The wizard's own functions with such a verb: Clear-PendingInput drops keys that were typed ahead of a question.
         $ours = @('Clear-PendingInput', 'Invoke-DryStep', 'Invoke-ChapterTwoSteps', 'Invoke-ChapterTwoEntry', 'Invoke-ChapterTwoPage',
             'Invoke-ChapterTwoFromPage', 'Invoke-AzureLocalCluster', 'Invoke-FlowStep', 'Invoke-ToolsStep', 'Install-ChapterTwoNuGet',
@@ -132,7 +132,9 @@ Describe 'Chapter 2 as a dry run' {
             'Invoke-ChapterTwoDrainResume', 'Invoke-ChapterTwoPlacementOut', 'Invoke-ChapterTwoPlacementIn', 'Invoke-InstallShutStep',
             'Set-InstallShutPlan', 'Invoke-InstallMediaStep', 'Set-InstallMediaPlan', 'Invoke-InstallRunStep', 'Set-InstallRunPlan',
             'Set-InstallShutRead', 'Set-InstallShutBlind', 'Invoke-ChapterTwoOnNewServer', 'Set-NewSettingsPlan', 'Invoke-NewSettingsStep',
-            'Set-NewDrivesPlan', 'Invoke-NewDrivesStep', 'Invoke-NewVerifyStep', 'Set-NewArcPlan', 'Invoke-NewArcStep')
+            'Set-NewDrivesPlan', 'Invoke-NewDrivesStep', 'Invoke-NewVerifyStep', 'Set-NewArcPlan', 'Invoke-NewArcStep',
+            'Reset-WindowContext', 'Reset-ChapterTwoInstallFiles', 'Reset-ChapterTwoInstallLeft', 'Reset-InstallServerStarted',
+            'Reset-InstallServerDone')
         # A command of Windows that changes something is CALLED in one part only, the install of the tools, and there are exactly
         # three. The parser of PowerShell finds the calls: a command that a text only names (the command line a step shows) is none.
         $found = @{}
@@ -146,7 +148,8 @@ Describe 'Chapter 2 as a dry run' {
             if (@($calls | Where-Object { $_ -like 'dsacls*' }).Count -gt 0) { $tool[$part] = $true }
         }
         # What may be called, and where: the installs of the tools (after the yes of step 20.1); the two commands that keep the
-        # sign-in to Azure in this window alone; the parameters file, put in its place when its new text is whole; the one
+        # sign-in to Azure in this window alone, and the one that sets how Azure's commands behave in this window alone;
+        # the parameters file, put in its place when its new text is whole; the one
         # question to Azure about its policies (it is sent as a POST, and Azure only answers: nothing is made); the reads of
         # Azure through its own interface (a GET, or the question whether a name is free, which Azure only answers); the files of
         # chapter 2 (the parameters and the record of the rights), put in
@@ -173,7 +176,7 @@ Describe 'Chapter 2 as a dry run' {
         # for the registration with Azure Arc on the new system, after the question of that step. No other part calls a
         # command that changes.
         $may = @{ 'Tools/Install.ps1' = @('Install-Module', 'Install-PackageProvider', 'Install-WindowsFeature')
-            'Azure/SignIn.ps1' = @('Disable-AzContextAutosave'); 'Who/Ask.ps1' = @('Set-AzContext'); 'Parameters/File.ps1' = @('Move-Item')
+            'Azure/SignIn.ps1' = @('Disable-AzContextAutosave', 'Update-AzConfig'); 'Who/Ask.ps1' = @('Set-AzContext'); 'Parameters/File.ps1' = @('Move-Item')
             'Subscription/Read.ps1' = @('Invoke-AzRestMethod'); 'Azure/Rest.ps1' = @('Invoke-AzRestMethod')
             'Give/Accounts.ps1' = @('Set-AzContext'); 'Give/Subscription.ps1' = @('New-AzResourceGroup', 'Register-AzResourceProvider')
             'Give/Roles.ps1' = @('New-AzRoleAssignment'); 'Server/Read.ps1' = @('Invoke-Command')
@@ -187,7 +190,8 @@ Describe 'Chapter 2 as a dry run' {
             'Install/Serve.ps1' = @('Add-Type', 'New-NetFirewallRule', 'Remove-NetFirewallRule')
             'Install/Image.ps1' = @('Add-Type', 'Dismount-DiskImage', 'Dismount-WindowsImage', 'Mount-DiskImage', 'Mount-WindowsImage')
             'NewSystem/Remote.ps1' = @('Invoke-Command', 'New-PSSessionOption'); 'NewSystem/SettingsStep.ps1' = @('New-Item', 'Set-Item', 'Set-ItemProperty')
-            'NewSystem/DrivesRead.ps1' = @('Clear-Disk', 'Remove-StoragePool', 'Remove-VirtualDisk', 'Set-Disk', 'Set-StoragePool')
+            'NewSystem/DrivesRead.ps1' = @('Clear-Disk', 'Remove-StoragePool', 'Remove-VirtualDisk', 'Reset-PhysicalDisk', 'Set-Disk',
+                'Set-StoragePool', 'Update-StorageProviderCache')
             'NewSystem/ArcStep.ps1' = @('Invoke-AzStackHciArcInitialization') }
         foreach ($part in $may.Keys) { @($found[$part]) | Should -Be $may[$part] -Because $part }
         # Chapter 2 sends an iDRAC a change from one part only, the one of the install (Idrac/Change.ps1). Every other part

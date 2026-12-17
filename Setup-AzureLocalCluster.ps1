@@ -70,7 +70,7 @@
     typed, watches the install from outside with a picture of the server's screen every minute, and ends
     when the new system calls under its planned name. When the entry ends, however it ends, the image is
     deleted, the port is closed, and the virtual drive is empty again.
-    The last three work in the new system, over its remote management, as its local administrator, and each
+    The last four work in the new system, over its remote management, as its local administrator, and each
     proves the server first by its service tag: 27.6 sets the first settings (Windows Update locked, remote
     management encrypted only, the time sources that you name); 27.7 clears the data drives of the server
     after its service tag was typed (never the disk of the system, and nothing unless the system was just

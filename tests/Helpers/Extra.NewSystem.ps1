@@ -25,7 +25,7 @@ function global:Set-HVNewSystem {
         Verify = $verify; Old = $null; Cleared = @(); Calls = [System.Collections.Generic.List[string]]::new(); Users = @(); Asked = 0
         Arc = @{ Status = ''; Agent = $false; Connected = $false; Version = '' }; ArcEnds = @{ Status = 'Succeeded'; Connected = $true; Version = '1.64' }
         ArcLooks = 0; ArcAfter = 2; ArcSent = @(); ArcDrops = $false; Listed = ''; ListedAfter = 'Connected'; SignedIn = 'helper@partner.example'
-        SignIns = 0 }
+        SignIns = 0; ClearHitsSystem = $false }
 }
 
 # What the new system does with the script of one step, and what it answers.
@@ -48,6 +48,7 @@ function global:Get-HVNewAnswer {
     $w.Calls.Add('clear')
     $w.Cleared = @($Arguments[0])
     foreach ($disk in @($w.Drives.Disks | Where-Object { $w.Cleared -contains $_.Number })) { $disk.Style = 'RAW'; $disk.Parts = 0 }
+    if ($w.ClearHitsSystem) { foreach ($disk in @($w.Drives.Disks | Where-Object { $_.System })) { $disk.Parts = 0 } }
     $w.Drives.Pools = @()
     $w.Drives.Spaces = @()
     $w.Drives.CanPool = @($w.Cleared).Count

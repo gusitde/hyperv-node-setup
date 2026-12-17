@@ -48,7 +48,7 @@ function Get-NewVerifyLine {
 function Get-NewVerifyDiskLines {
     param($Read)
     $clear = 'Step 27.7 clears the data drives.'
-    $again = 'The system is on another disk: entry 27 installs the server again, and its script proves the disk first.'
+    $again = 'The install is no longer noted as done: choose this entry again, and it installs the server again.'
     $one = @{ Id = 'V-1'; Text = 'The system started from the mirror of the boot card'; Found = "disk $($Read.StartNumber), $($Read.StartModel)"; Do = $again }
     $one.Ok = "$($Read.StartModel)" -match '\A(NVMe )?DELL ?BOSS'
     $two = @{ Id = 'V-2'; Text = 'Every data drive is empty and can be pooled'; Found = "$($Read.CanPool) of $($Read.Data) drive(s) can be pooled" }
@@ -79,5 +79,9 @@ function Invoke-NewVerifyStep {
     Write-Line 'INFO' "The new system of $($server.Name) is read (service tag $($server.Tag), installed $($server.Installed) UTC)."
     $read = Invoke-ChapterTwoOnNewServer -Server $server -Script $script:NewVerifyRead
     $Step.Data.Lines = @(Get-NewVerifyDiskLines -Read $read) + @(Get-NewVerifySystemLines -Read $read -Address "$($server.Address)")
+    # a system that started from another disk than the mirror is installed again: the steps that install the server
+    # are left out while the wizard notes it as installed and it answers, so that note is dropped here
+    $wrong = @($Step.Data.Lines | Where-Object { "$($_.Id)" -eq 'V-1' -and "$($_.Result)" -ne 'OK' })
+    if ($wrong.Count -gt 0) { Reset-InstallServerDone -Index "$($Ctx.Idrac.Index)" }
     Write-ChapterTwoLines -Lines $Step.Data.Lines
 }

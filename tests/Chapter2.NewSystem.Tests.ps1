@@ -1,5 +1,5 @@
 # Entry 27 of chapter 2, steps 27.6 to 27.8 for real: the first settings of a system that was just installed, the
-# clearing of its data drives, and its verification (S-NEW-1 to S-NEW-7). The stand-ins are Helpers/Extra.NewSystem.ps1
+# clearing of its data drives, and its verification (S-NEW-1 to S-NEW-7, S-NEW-11, S-NEW-12). The stand-ins are Helpers/Extra.NewSystem.ps1
 # for the new system, Extra.Idrac.ps1 and Extra.Install.ps1 for the steps before: no test reaches a real server.
 # Fictional names only. ASCII only.
 
@@ -209,5 +209,52 @@ Describe 'Entry 27, steps 27.6 to 27.8: the first settings, the data drives and 
         $global:HVNew.Reaches = $false
         $gone = Invoke-NewRun -Ids '27.3' -Answers 'something else'
         (Get-NewRow $gone '27.3').Result | Should -Be 'STOP'
+    }
+
+    # Given a new system whose data drives are cleared; When the disk that the system started from is not as it was
+    # read before the clearing; Then step 27.7 fails and names what that disk was and what it is now, although every
+    # data drive is empty; So that "the disk of its system is as before" is read and never assumed; As measured by
+    # the row of the step and its sentence, and by the same sentence staying away when the disk is as it was.
+    It 'S-NEW-11: step 27.7 reads the disk of the system before and after the clearing, and fails when it is not the same' {
+        $global:HVNew.ClearHitsSystem = $true
+        $run = Invoke-NewRun -Ids '27.7' -Answers 'ABC1231'
+        $run.Exit | Should -Be 3
+        (Get-NewRow $run '27.7').Result | Should -Be 'FAIL'
+        $said = 'the disk of the system of AZN-01 is not as it was before the clearing '
+        $said += '\(before: disk 4, DELLBOSS VD, GPT, 3 partition\(s\); now: disk 4, DELLBOSS VD, GPT, 0 partition\(s\)\)'
+        (Get-NewAll) | Should -Match $said
+        @($global:HVNew.Cleared) | Should -Be @(0, 1, 2, 3)
+        Set-HVIdrac
+        Set-HVNewSystem
+        $good = Invoke-NewRun -Ids '27.7' -Answers 'ABC1231'
+        (Get-NewRow $good '27.7').Result | Should -Be 'OK'
+        (Get-NewRow $good '27.7').Detail | Should -Match 'the disk of its system is as before$'
+    }
+
+    # Given a server that this wizard installed and notes as installed, whose new system answers but started from a
+    # data drive; When step 27.8 reads line V-1 as missing; Then the note that the server is installed is dropped,
+    # the line says that choosing the entry again installs the server again, and the next run offers the install
+    # steps instead of leaving them out; and a system on the mirror keeps its note; So that the advice of line V-1
+    # can be followed; As measured by the kept note, the sentence of the line and the row of step 27.3.
+    It 'S-NEW-12: a system that started from another disk than the mirror loses its installed note, so the entry installs it again' {
+        Save-InstallServerDone -Index '1'
+        $fine = Invoke-NewRun -Ids '27.8'
+        (Get-NewRow $fine '27.8').Result | Should -Be 'OK'
+        (Get-InstallKept).done.Contains('1') | Should -BeTrue
+        Set-HVIdrac
+        Set-HVNewSystem
+        $global:HVNew.Verify.StartModel = 'EXAMPLE SSD 1600'
+        $global:HVNew.Verify.StartNumber = '0'
+        $wrong = Invoke-NewRun -Ids '27.8'
+        (Get-NewRow $wrong '27.8').Result | Should -Be 'GAPS'
+        $all = Get-NewAll
+        $all | Should -Match 'V-1 MISSING: disk 0, EXAMPLE SSD 1600\. The install is no longer noted as done: choose this entry again, and it'
+        $all | Should -Match 'installs the server again\.'
+        (Get-InstallKept).done.Contains('1') | Should -BeFalse
+        Set-HVIdrac
+        Set-HVNewSystem
+        $next = Invoke-NewRun -Ids '27.3' -Answers 'something else'
+        (Get-NewRow $next '27.3').Result | Should -Not -Be 'SKIP'
+        "$((Get-NewRow $next '27.3').Detail)" | Should -Not -Match 'was installed by this wizard'
     }
 }

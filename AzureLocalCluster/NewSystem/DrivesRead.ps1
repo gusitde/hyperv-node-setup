@@ -70,6 +70,14 @@ function Get-NewDrivesTargets {
         })
 }
 
+# The disk that the system started from and that holds it, as one text: its number, what it is, and its partitions.
+# Step 27.7 reads it before and after the clearing: the two texts must be the same.
+function Get-NewDrivesSystemText {
+    param($Read)
+    $own = @($Read.Disks | Where-Object { $_.Boot -or $_.System } | Sort-Object { [int]$_.Number })
+    return (@($own | ForEach-Object { "disk $($_.Number), $($_.Model), $($_.Style), $($_.Parts) partition(s)" }) -join '; ')
+}
+
 # The targets as rows of a table: what each disk is, and what is on it now.
 function Get-NewDrivesRows {
     param([object[]]$Targets)

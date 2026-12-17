@@ -535,7 +535,9 @@ a server in the field, and each is a line that the wizard reads before it acts:
   lines. The clearing moved here from entry 26: Microsoft clears the drives after the install and
   before the registration. For a paused node the old cluster is read first, and nothing is cleared
   unless its volumes are online on its other nodes. Chosen again after an install, the entry leaves
-  the install steps out and goes on in the new system.
+  the install steps out and goes on in the new system. After the clearing the disk of the system is
+  read again and must be as it was before. A system that started from another disk than the boot
+  mirror loses its note "installed", so choosing the entry again installs the server again.
 - **17 December 2026: the install through the iDRAC (steps 27.3, 27.4, 27.5).** The old system is
   asked to shut down. The install image of the server is built on the loaner: Microsoft's image, an
   answer file that names the boot mirror, a script in its installer that proves and cleans that disk
