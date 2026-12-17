@@ -18,44 +18,49 @@
     Steps = @(
         @{
             Id = '26.1'; Name = 'Server'
-            Marks = @()
+            Marks = @(
+                'WRITES ONE FILE'
+            )
             What = @(
-                'asks which server of the parameters file is prepared, by the name it has today (AZL-N1), and',
-                'opens a remote session to it with your account. It reads the model, the service tag, the',
-                'Windows that runs, whether the server is a node of a cluster that runs, and its VMs. The',
-                'service tag must be the one the parameters file names for this server.'
+                'asks which server of the parameters file is prepared, and under which name that server is',
+                'reached today (AZL-N1): the name of its Windows now, which is often not the name it gets in',
+                'the new cluster. It reads the server through a remote session with your account: the model,',
+                'the service tag, the Windows that runs, whether its cluster service runs, and its VMs. The',
+                'service tag must be the one the parameters file names for this server. The name of today is',
+                'kept in the parameters file, so that it is asked once.'
             )
             Why = @(
-                'a node of a running cluster and a server that still runs VMs are never prepared: the entry',
+                'a node of a running cluster and a server that still has VMs are never prepared: the entry',
                 'ends here for them. And the service tag proves that the session reached the server that was',
                 'meant.'
             )
             Risk = @()
-            Command = 'New-PSSession AZL-N1; Get-CimInstance Win32_BIOS, Win32_ComputerSystem; Get-Service ClusSvc; Get-VM (reads only)'
+            Command = 'Invoke-Command AZL-N1: Get-CimInstance Win32_BIOS, Win32_ComputerSystem, Msvm_ComputerSystem; Get-Service ClusSvc (reads only)'
             Shows = @()
             Ask = ''
             Word = ''
             Hint = ''
-            Reads = 'AZL-N1 (PowerEdge R650, service tag ABC1234) is server 1 of the parameters; it is no node of a cluster and runs no VM'
+            Reads = 'AZL-N1 (PowerEdge R650, service tag ABC1234) is server 1 of the parameters; no node of a running cluster, no VM'
         },
         @{
             Id = '26.2'; Name = 'Hardware'
             Marks = @()
             What = @(
-                'reads on AZL-N1 what a node needs: UEFI, Secure Boot, a TPM 2.0 that is ready,',
-                'virtualization, memory, processors, and the network ports with their speed and what they are',
-                'cabled to.'
+                'reads on AZL-N1 what a node needs, and judges four lines: UEFI, Secure Boot on, a TPM 2.0',
+                'that is ready, virtualization on. Memory, processors and the network ports with their speed',
+                'are shown as they are read: Microsoft''s own checker judges them in step 26.4. In this',
+                'version what a port is cabled to is not read.'
             )
             Why = @(
                 'what is wrong here is cheap to fix today and costs a day after the install.'
             )
             Risk = @()
-            Command = 'Confirm-SecureBootUEFI; Get-Tpm; Get-NetAdapter (on AZL-N1, reads only)'
+            Command = 'Invoke-Command AZL-N1: Confirm-SecureBootUEFI; Get-Tpm; Get-NetAdapter -Physical (reads only)'
             Shows = @()
             Ask = ''
             Word = ''
             Hint = ''
-            Reads = 'UEFI, Secure Boot on, TPM 2.0 ready, 256 GB, 2 processors, 2 ports of 25 Gb and 2 of 1 Gb up'
+            Reads = '4 of 4 lines are OK; 256 GB, 2 processor(s), 4 of 6 port(s) up'
         },
         @{
             Id = '26.3'; Name = 'Data drives'

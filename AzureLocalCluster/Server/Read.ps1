@@ -1,0 +1,54 @@
+# What entry 26 reads on a server that becomes a node of the new cluster, from the loaner, through a remote session
+# with the account that runs the wizard. The session is made with Kerberos: the server is reached by its name, and
+# no password is asked or sent. Every script here only reads. A read that fails throws: nothing is taken as read.
+
+# Runs a script on a server and gives back what it returns. It is the one place of chapter 2 that runs something on
+# another server.
+function Invoke-ChapterTwoOnServer {
+    param([string]$Server, [scriptblock]$Script, [object[]]$Arguments = @())
+    return (Invoke-Command -ComputerName $Server -Authentication Kerberos -ScriptBlock $Script -ArgumentList $Arguments -ErrorAction Stop)
+}
+
+# Who the server is: its name, its domain, its maker and model, its service tag (the serial number its BIOS names),
+# the Windows that runs, whether the cluster service runs, and how many VMs it has.
+function Get-ChapterTwoServerFacts {
+    param([string]$Server)
+    $read = {
+        $cs = Get-CimInstance -ClassName Win32_ComputerSystem -ErrorAction Stop
+        $os = Get-CimInstance -ClassName Win32_OperatingSystem -ErrorAction Stop
+        $cluster = Get-Service -Name ClusSvc -ErrorAction SilentlyContinue
+        # A server without Hyper-V has no such list: that is no VM. Any other failure of the read is one.
+        $vms = 0
+        $list = @{ Namespace = 'root\virtualization\v2'; ClassName = 'Msvm_ComputerSystem'; Filter = "Caption = 'Virtual Machine'" }
+        try { $vms = @(Get-CimInstance @list -ErrorAction Stop).Count }
+        catch { if ("$($_.Exception.NativeErrorCode)" -ne 'InvalidNamespace') { throw } }
+        $tag = "$((Get-CimInstance -ClassName Win32_BIOS -ErrorAction Stop).SerialNumber)".Trim()
+        $state = 'none'
+        if ($cluster) { $state = "$($cluster.Status)" }
+        @{ Name = "$($cs.Name)"; Domain = "$($cs.Domain)"; Maker = "$($cs.Manufacturer)"; Model = "$($cs.Model)"; Tag = $tag
+            Windows = "$($os.Caption)"; Build = "$($os.Version)"; Cluster = $state; VMs = $vms }
+    }
+    return (Invoke-ChapterTwoOnServer -Server $Server -Script $read)
+}
+
+# What a node needs of its hardware, as the server itself reports it: the firmware (UEFI with Secure Boot on or
+# off, or no UEFI), the TPM, virtualization, memory, processors, and the physical network ports.
+function Get-ChapterTwoServerHardware {
+    param([string]$Server)
+    $read = {
+        $secure = 'no UEFI'
+        try { $secure = @('off', 'on')[[int][bool](Confirm-SecureBootUEFI -ErrorAction Stop)] } catch { $secure = 'no UEFI' }
+        $tpm = Get-Tpm -ErrorAction SilentlyContinue
+        $spec = "$((Get-CimInstance -Namespace 'root\cimv2\Security\MicrosoftTpm' -ClassName Win32_Tpm -ErrorAction SilentlyContinue).SpecVersion)"
+        $cs = Get-CimInstance -ClassName Win32_ComputerSystem -ErrorAction Stop
+        $cpu = @(Get-CimInstance -ClassName Win32_Processor -ErrorAction Stop)
+        $ports = @()
+        foreach ($port in @(Get-NetAdapter -Physical -ErrorAction Stop | Sort-Object Name)) {
+            $ports += @{ Name = "$($port.Name)"; Description = "$($port.InterfaceDescription)"; Status = "$($port.Status)"; Speed = "$($port.LinkSpeed)" }
+        }
+        @{ SecureBoot = $secure; TpmPresent = [bool]$tpm.TpmPresent; TpmReady = [bool]$tpm.TpmReady; TpmSpec = (($spec -split ',')[0]).Trim()
+            Hypervisor = [bool]$cs.HypervisorPresent; VirtualizationInFirmware = [bool]$cpu[0].VirtualizationFirmwareEnabled
+            MemoryGB = [int][math]::Round($cs.TotalPhysicalMemory / 1GB); Processors = $cpu.Count; Processor = "$($cpu[0].Name)".Trim(); Ports = $ports }
+    }
+    return (Invoke-ChapterTwoOnServer -Server $Server -Script $read)
+}
