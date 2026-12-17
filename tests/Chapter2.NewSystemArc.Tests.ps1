@@ -1,0 +1,104 @@
+# Entry 27 of chapter 2, step 27.9 for real: the new system registers itself with Azure Arc (S-NEW-8 to S-NEW-10).
+# The stand-ins are Helpers/Extra.NewSystem.ps1 for the new system and for Azure, Extra.Idrac.ps1 for step 27.1:
+# no test reaches a real server or Azure. Fictional names only. ASCII only.
+
+BeforeAll {
+    . (Join-Path $PSScriptRoot 'Helpers/Load.ps1')
+    $script:C2Root = Join-Path $global:HVRoot 'AzureLocalCluster'
+    foreach ($part in @((Import-PowerShellDataFile -LiteralPath (Join-Path $script:C2Root 'Parts.psd1')).Parts)) { . (Join-Path $script:C2Root $part) }
+    function script:Invoke-ArcRun {
+        param([string[]]$Answers = @('y'))
+        $global:HVAnswers.Clear()
+        return (Invoke-HVEntryRun -Key 27 -Ids '27.1', '27.9' -Answers (@('y', 'root') + $Answers))
+    }
+    function script:Get-ArcRow { param($Run) return @($Run.Rows | Where-Object { $_.Id -eq '27.9' })[0] }
+    function script:Get-ArcAll { return (((@($global:HVLines) + @($global:HVConsole) + @($global:HVPrompts)) -join "`n") -replace '\s+', ' ') }
+}
+AfterAll {
+    Remove-Variable -Name HVWho, HVIdrac, HVInstall, HVNew, HVServers, HVServerReads -Scope Global -ErrorAction SilentlyContinue
+    Restore-HVEnvironment
+}
+
+Describe 'Entry 27, step 27.9: the new system registers itself with Azure Arc' {
+    BeforeEach {
+        Reset-HV
+        Install-HVMocks
+        Reset-HVGive
+        Install-HVWhoMocks
+        Set-HVPlanFile -Servers 1
+        Set-HVIdrac
+        Install-HVIdracMocks
+        Set-HVNewSystem
+        Install-HVNewSystemMocks
+    }
+
+    # Given a new system that is not registered, and a window that is signed in to Azure; When step 27.9 runs and its
+    # question is answered with yes; Then Microsoft's command runs on the server with the tenant, the subscription,
+    # the resource group and the region of the parameters and with the sign-in of this window, the step waits until
+    # the server says that it succeeded, reads in Azure that the machine is connected, and the sign-in stands in no
+    # line; So that the server is known to Azure before the cluster is formed; As measured by what was sent to the
+    # server, the row and the lines.
+    It 'S-NEW-8: step 27.9 registers the new system with the values of the parameters, waits for the server, and reads Azure back' {
+        $run = Invoke-ArcRun
+        $run.Exit | Should -Be 0
+        (Get-ArcRow $run).Result | Should -Be 'OK'
+        (Get-ArcRow $run).Detail | Should -Be 'Azure lists the machine AZN-01 in rg-azl-old as Connected; its Arc agent is 1.64'
+        @($global:HVNew.ArcSent) | Should -Be @('aaaaaaaa-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111', 'rg-azl-old', 'eastus')
+        $global:HVNew.ArcToken | Should -Be 'sign-in-of-the-test'
+        @($global:HVNew.Calls) | Should -Be @('who', 'register')
+        $global:HVNew.SignIns | Should -Be 0
+        $all = Get-ArcAll
+        $all | Should -Not -Match 'sign-in-of-the-test|Pass-word-of-the-test-1'
+        $all | Should -Match 'Register AZN-01 with Azure Arc in the resource group rg-azl-old\? Only a new install undoes it\.'
+        @($global:HVLines + $global:HVPrompts | Where-Object { "$_".Length -gt 104 -and "$_" -notmatch ' iDRAC | certificate ' }) | Should -BeNullOrEmpty
+    }
+
+    # Given a registration that the server says has failed; one whose agent is older than Azure needs; and one that
+    # the server calls done while Azure does not list the machine; When step 27.9 has run; Then each fails with its
+    # own reason, although Microsoft's command ended without an error; So that a registration that did not come
+    # through is never taken for one that did; As measured by the rows.
+    It 'S-NEW-9: a registration that failed, an agent that is too old, or a machine that Azure does not list fails the step' {
+        $global:HVNew.ArcEnds = @{ Status = 'Failed'; Connected = $false; Version = '' }
+        $failed = Invoke-ArcRun
+        (Get-ArcRow $failed).Result | Should -Be 'FAIL'
+        (Get-ArcRow $failed).Detail | Should -Match 'the registration failed on AZN-01: its start script says Failed'
+        Set-HVIdrac
+        Set-HVNewSystem
+        $global:HVNew.ArcEnds = @{ Status = 'Succeeded'; Connected = $true; Version = '1.46' }
+        $old = Invoke-ArcRun
+        (Get-ArcRow $old).Result | Should -Be 'FAIL'
+        (Get-ArcRow $old).Detail | Should -Match 'the Arc agent of AZN-01 is 1\.46, older than 1\.63: Azure then does not see the version of its system'
+        Set-HVIdrac
+        Set-HVNewSystem
+        $global:HVNew.ListedAfter = 'Disconnected'
+        $unlisted = Invoke-ArcRun
+        (Get-ArcRow $unlisted).Result | Should -Be 'FAIL'
+        (Get-ArcRow $unlisted).Detail | Should -Match "the server says that it is registered, and Azure lists AZN-01 as 'Disconnected'"
+    }
+
+    # Given a machine that Azure lists as connected already; a window that is not signed in to Azure; and a session
+    # that ends while the command runs, because the server restarts; When step 27.9 is reached; Then the first is
+    # left out and nothing is sent; the second signs in after the question and registers; the third waits for the
+    # server and ends well; So that a registered server is never registered twice, and a restart of the server is
+    # no failure; As measured by the rows, the sign-ins and what was sent.
+    It 'S-NEW-10: a registered server is left out; a window without a sign-in signs in; a session that ends is waited out' {
+        $global:HVNew.Listed = 'Connected'
+        $there = Invoke-ArcRun -Answers @()
+        (Get-ArcRow $there).Result | Should -Be 'SKIP'
+        (Get-ArcRow $there).Detail | Should -Be 'Azure lists the machine AZN-01 in rg-azl-old as Connected already'
+        @($global:HVNew.Calls) | Should -Not -Contain 'register'
+        Set-HVIdrac
+        Set-HVNewSystem
+        $global:HVNew.SignedIn = ''
+        $fresh = Invoke-ArcRun
+        (Get-ArcRow $fresh).Result | Should -Be 'OK'
+        $global:HVNew.SignIns | Should -Be 1
+        Set-HVIdrac
+        Set-HVNewSystem
+        $global:HVNew.ArcDrops = $true
+        $dropped = Invoke-ArcRun
+        (Get-ArcRow $dropped).Result | Should -Be 'OK'
+        $text = 'WARN The session to the server ended before the command did: the server may restart for an update. The step waits.'
+        @($global:HVLines | Where-Object { $_ -eq $text }).Count | Should -Be 1
+    }
+}

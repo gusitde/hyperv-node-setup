@@ -200,9 +200,9 @@ Describe 'Entry 26, step 26.5: what the network ports of a server hear, and how 
 
     # Given a cluster that starts with one server, a run without step 26.1, and a session that cannot ask; When step
     # 26.5 comes up; Then a single server gets no line about storage between servers, the step is left out without
-    # step 26.1, and the entry names its five real steps and what this one changes; So that the step asks only what
+    # step 26.1, and the entry says that every step of it is real, and what this one changes; So that the step asks only what
     # applies; As measured by the lines, the row and the head.
-    It 'S-CBL-7: one server alone has no storage line; without step 26.1 the step is left out; the entry names its five real steps' {
+    It 'S-CBL-7: one server alone has no storage line; without step 26.1 the step is left out; the entry says that every step is real' {
         Set-HVPlanFile -Servers 1
         $one = Invoke-HVEntryRun -Key 26 -Ids '26.1', '26.5' -Answers @('OLD-N1', 'y')
         $one.Rows[1].Detail | Should -Be '1 of 2 lines are OK; NOT CHECKED: N-3; LLDP is off again where it was off'
@@ -216,7 +216,7 @@ Describe 'Entry 26, step 26.5: what the network ports of a server hear, and how 
         Set-HVCanAsk $false
         $global:HVLines.Clear()
         $null = Invoke-ChapterTwoEntry -Key 26
-        @(Get-HVLineMatch '^WARN IN THIS VERSION steps 26\.1, 26\.2, 26\.3, 26\.4 and 26\.5 do their work for real, each after its own').Count | Should -Be 1
+        @(Get-HVLineMatch '^WARN IN THIS VERSION every step of this entry does its work for real, each after its own questions\.$').Count | Should -Be 1
         @(Get-HVLineMatch '^TODO 26\.5 Cables and switch \(real in this version\): Switch LLDP on for the network ports of this server').Count | Should -Be 1
     }
 }

@@ -22,6 +22,7 @@ function New-ChapterTwoRealStep27x4 {
 function Set-InstallMediaPlan {
     param($Ctx, $Step)
     $leftOut = Get-InstallStepLeftOut -Ctx $Ctx
+    if (-not $leftOut) { $leftOut = Get-InstallDoneReason -Ctx $Ctx }
     if ($leftOut) { return $leftOut }
     if (-not (Test-CanAsk)) { return 'this session cannot ask: the questions of this step are asked at the console of the server' }
     $Step.Ask = "Make the install media for $($Ctx.Idrac.Plan.name) and offer it to its iDRAC?"

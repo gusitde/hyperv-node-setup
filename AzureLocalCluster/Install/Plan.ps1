@@ -122,13 +122,14 @@ function Get-ChapterTwoServerBootDisk {
     return [int]$mirrors[0].Number
 }
 
-# What the parameters file keeps of the install, as three lists by the number of the server in the plan: bootDisks
+# What the parameters file keeps of the install, as four lists by the number of the server in the plan: bootDisks
 # (the number of its boot mirror), readBefore (under which name its system was read before it was switched off,
-# and when) and started (when this wizard started an install on it that has not ended).
+# and when), started (when an install of this wizard began on it that has not ended) and done (when this wizard
+# installed it).
 function Get-InstallKept {
     $file = Read-ChapterTwoParameters
-    $kept = [ordered]@{ bootDisks = [ordered]@{}; readBefore = [ordered]@{}; started = [ordered]@{} }
-    foreach ($list in 'bootDisks', 'readBefore', 'started') {
+    $kept = [ordered]@{ bootDisks = [ordered]@{}; readBefore = [ordered]@{}; started = [ordered]@{}; done = [ordered]@{} }
+    foreach ($list in 'bootDisks', 'readBefore', 'started', 'done') {
         foreach ($known in @($file.install.$list.PSObject.Properties | Where-Object { $_ })) { $kept[$list][$known.Name] = $known.Value }
     }
     return $kept
@@ -175,15 +176,35 @@ function Save-InstallServerStarted {
     Save-ChapterTwoParameters -Sections ([ordered]@{ install = $kept })
 }
 
-# Forgets what was kept of the old system of server $Index and of its install: it is installed now, and the next
-# time its system is read again.
-function Reset-InstallServerRead {
+# Notes that server $Index is installed now, and forgets what was read of its old system and that an install
+# began: the next time that system is read again.
+function Save-InstallServerDone {
     param([string]$Index)
     $kept = Get-InstallKept
-    if (-not $kept.readBefore.Contains("$Index") -and -not $kept.started.Contains("$Index")) { return }
     $kept.readBefore.Remove("$Index")
     $kept.started.Remove("$Index")
+    $kept.done["$Index"] = "$([DateTime]::UtcNow.ToString('yyyy-MM-dd HH:mm')) UTC"
     Save-ChapterTwoParameters -Sections ([ordered]@{ install = $kept })
+}
+
+# Forgets that this wizard installed server $Index: its system did not start from the mirror of the boot card, so
+# the steps that install it are offered again the next time.
+function Reset-InstallServerDone {
+    param([string]$Index)
+    $kept = Get-InstallKept
+    if (-not $kept.done.Contains("$Index")) { return }
+    $kept.done.Remove("$Index")
+    Save-ChapterTwoParameters -Sections ([ordered]@{ install = $kept })
+}
+
+# Why the steps that install the server are left out, or '': this wizard has installed it, and its new system
+# answers at its address. A system that was installed and no longer answers is installed again by these steps.
+function Get-InstallDoneReason {
+    param($Ctx)
+    $plan = $Ctx.Idrac.Plan
+    $done = "$((Get-InstallKept).done."$($Ctx.Idrac.Index)")"
+    if (-not $done -or -not (Test-InstallAnswers -Address "$($plan.address)")) { return '' }
+    return "$($plan.name) was installed by this wizard ($done), and its new system answers at $($plan.address)"
 }
 
 # The number of the boot mirror of the server that is installed. What step 27.3 read from its old system in this

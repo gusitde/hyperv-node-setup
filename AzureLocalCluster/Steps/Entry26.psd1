@@ -4,18 +4,17 @@
 @{
     Key = 26
     Title = 'Prepare a server for the new cluster'
-    Page = 'Prepare a server for the new cluster (its readiness; its data drives are cleared after the typed word)'
+    Page = 'Prepare a server for the new cluster (it reads: hardware, readiness, the way to Azure, cables)'
     Runs = 'the loaner, through a remote session to the server that becomes a node'
-    Kind = 'It changes that server: what an earlier use left on its data drives is erased.'
+    Kind = 'It reads that server and erases nothing. One step switches LLDP on for a minute, to read the cables.'
     Lead = @(
         'Is the server ready to become a node of the new cluster? From the loaner, through a remote',
         'session: it reads the server, lets Microsoft''s own checker judge the hardware, tests the way',
-        'to Azure, reads the cables, and at the end, after the typed word, clears the data drives of',
-        'a server that is in no cluster. A node that this wizard paused (entry 24) is read as it is,',
-        'and its data drives are not cleared here.'
+        'to Azure, and reads the cables. A node that this wizard paused (entry 24) is read as it is.',
+        'The data drives of the server are cleared after its install, in its new system (step 27.7).'
     )
     Back = @(
-        'None for the erase. Everything else only reads.'
+        'Nothing to undo: the entry reads.'
     )
     Steps = @(
         @{
@@ -146,40 +145,6 @@
             Word = ''
             Hint = ''
             Reads = '3 of 3 lines are OK; LLDP is off again where it was off'
-        },
-        @{
-            Id = '26.6'; Name = 'Data drives'
-            Marks = @(
-                'CHANGES THE SERVER AZL-N1',
-                'ERASES 6 DRIVES'
-            )
-            What = @(
-                'the last step of the entry, after every check. What an earlier use left on the data drives',
-                'of AZL-N1 is removed (a pool, its volumes, a share on them), and the 6 drives of the list',
-                'are CLEARED: every partition on them is deleted. The boot drive of its Windows is not',
-                'touched. It is for a server that is in no cluster. The data drives of a node that this',
-                'wizard paused are NOT cleared here: while its old system runs they belong to the pool of its',
-                'old cluster. They are cleared after the install.'
-            )
-            Why = @(
-                'a new Azure Local system takes only empty drives. Its own readiness check fails on a drive',
-                'that is in a pool or holds a partition, and it cannot judge the drives until they are empty.'
-            )
-            Risk = @(
-                'what is on these drives is gone for good. This step has no way back.'
-            )
-            Command = 'Remove-SmbShare; Remove-VirtualDisk; Remove-StoragePool; Clear-Disk -RemoveData -RemoveOEM (on AZL-N1, each drive by its id)'
-            Shows = @(
-    '  Drive Size    Type Now                                       What happens',
-    '  ----- ----    ---- ---                                       ------------',
-    '  0-5   1.46 TB SSD  were in the pool of the old cluster       CLEARED: each becomes an empty drive',
-    '  6     224 GB  SSD  the boot drive of Windows (DELLBOSS VD)   never touched',
-    '  The wizard cannot see what is on drives 0 to 5: their pool belonged to the old cluster.'
-            )
-            Ask = 'Erase the 6 data drives of AZL-N1 (service tag ABC1234)?'
-            Word = 'ABC1234'
-            Hint = 'the service tag of the server (ABC1234)'
-            Reads = 'no pool and no volume on the data drives of AZL-N1; 6 drives are empty and can be pooled; its boot drive is as before'
         }
     )
 }
