@@ -46,7 +46,7 @@ Number Do   Size    Bus  Style Name     Reason
      1 USE  7.00 TB RAID RAW   DELL VD1
 
 -- Dry run first: nothing is changed -----------------------------------------
-  INFO  Settings from: defaults and command line (this session cannot ask)
+  INFO  Settings from: file C:\Program Files\HyperV-Node-Setup\settings.json
   TODO  1.1 Ports: rename 'Ethernet 1' -> Port1, 'Ethernet 2' -> Port2
   TODO  1.2 Storage: ERASE disk 1 (DELL VD1, 7.00 TB) -> GPT, NTFS 64 KB, V: 'HyperV-Data'
   TODO  1.3 Firewall: add HVNode-LiveMigration-TCP-6600, HVNode-SMB-TCP-445

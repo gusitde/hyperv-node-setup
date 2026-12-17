@@ -1,6 +1,9 @@
 # The end-to-end run: ONE stand-in server (a blank Dell host whose two ports still carry their Windows names) is carried
-# through nine runs of the wizard, every question answered yes, so that every task of every step is shown, asked, done and
-# checked. The console text of each run (and what was typed at each question) is the product's own output; it is stored in
+# through nine runs of the wizard, every question of a task answered yes, so that every task of every step is shown, asked,
+# done and checked. One task is the exception: 1.9, the operating system of the test VM. The scenario says that the operator
+# installs it himself (VMInstallOS is n: the stand-in ISO holds no Windows image), so task 1.9 has nothing to do: it is never
+# announced or asked, and the results table shows it as DONE. The last test counts a task as shown when a results table
+# names it OK or DONE. The console text of each run (and what was typed at each question) is the product's own output; it is stored in
 # source/dryrun/runs/ and DRY-RUN.html is built from it. With HV_SCENARIO_OUT set to a folder the runs are written there;
 # without it the test compares what the code prints now with the stored runs. Fictional names only.
 
@@ -38,7 +41,12 @@ Describe 'End to end: one stand-in server, nine runs' {
 
     It 'run 1: the dry run of step 1 on the blank host: what is to do, nothing changed' {
         Set-HVCanAsk $false
-        & $script:Run 'run1' @() @{ SwitchName = 'ExtSwitch'; NetAdapterName = @('1'); IsoPath = $script:Iso; VMInstallOS = $false }
+        # The settings come from a settings file: who installs the system of the test VM can be said only there.
+        $values = [ordered]@{ SwitchName = 'ExtSwitch'; NetAdapterName = @('1'); IsoPath = $script:Iso; VMInstallOS = $false }
+        $json = [System.IO.Path]::Combine((Get-HVFolder), 'settings.json')
+        [System.IO.File]::WriteAllText($json, (ConvertTo-Json -InputObject $values))
+        & $script:Run 'run1' @() @{ ConfigFile = $json }
+        [System.IO.File]::Delete($json)
         $script:Code | Should -Be 0
         $script:Changing['run1'] | Should -Be 0
         @(Get-HVE2ETableRows).Count | Should -Be 0 -Because 'a dry run has no tasks and no results table'

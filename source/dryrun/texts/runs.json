@@ -8,8 +8,8 @@
         "It reads the server, lists what it would do, and stops."
       ],
       [
-        "The switch name, the port and the ISO file are given as settings.",
-        "So is the answer that the operator installs the system of the test VM himself.",
+        "The switch name, the port and the ISO file are given in a settings file.",
+        "So is the answer that the operator installs the system of the test VM himself: it can be given only there.",
         "Nothing is changed.",
         "The list says what is to do, one line for each task."
       ]
