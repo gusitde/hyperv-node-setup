@@ -30,6 +30,7 @@ Describe 'Settings page: start over' {
         Set-OverFile -Name 'HyperV-Node.rights-given.json' -Text '{"given":[{"what":"role","name":"Reader"}]}'
         Set-OverFile -Name 'HyperV-Node.newcluster.json' -Text '{"cluster":{"name":"AZL-NEW"}}'
         Set-OverFile -Name 'notes-of-somebody.txt' -Text 'not a file of the wizard'
+        Set-OverFile -Name 'HyperV-Node_20261217-101010.log' -Text 'the log of an earlier run'
         $script:NotesBefore = [System.IO.File]::ReadAllText($global:HVPhaseStatePath)
         Clear-HVRun
     }
@@ -38,7 +39,8 @@ Describe 'Settings page: start over' {
     # the wizard changed, next to the script; When the settings helper is answered n to the first question and y to
     # "Start over"; Then a new folder holds a copy of every file of the wizard with the same content, the notes on the
     # steps are no longer next to the script and every step reads as not run yet, the records and the parameters are
-    # still where they were and unchanged, a file that is not the wizard's is neither copied nor touched, and the
+    # still where they were and unchanged, a file that is not the wizard's and the log of a run are neither copied nor
+    # touched, and the
     # saved answers are asked again with their values kept; So that a run can be done once more from step 1 without
     # one record being lost; As measured by the files, their content, the notes, the settings and the lines.
     It 'S-SET-2: start over keeps a copy of every file of the wizard, takes the notes on the steps away and asks the questions again' {
@@ -58,11 +60,13 @@ Describe 'Settings page: start over' {
         (Get-OverFile (Get-HVFolder) 'HyperV-Node.rights-given.json') | Should -Be '{"given":[{"what":"role","name":"Reader"}]}'
         (Get-OverFile (Get-HVFolder) 'HyperV-Node.newcluster.json') | Should -Be '{"cluster":{"name":"AZL-NEW"}}'
         (Get-OverFile (Get-HVFolder) 'notes-of-somebody.txt') | Should -Be 'not a file of the wizard'
+        (Get-OverFile (Get-HVFolder) 'HyperV-Node_20261217-101010.log') | Should -Be 'the log of an earlier run' -Because 'the logs stay'
         [System.IO.File]::Exists($global:HVAnswersPath) | Should -Be $true
         $script:Cfg.FromSaved.Count | Should -Be 0
         $script:Cfg.SwitchName | Should -Be 'Saved' -Because 'the values stay, as the proposals'
         $script:Cfg.Given | Should -Contain 'CpuCount' -Because 'the command line stays fixed'
-        (Get-HVLineMatch '^OK Started over: every step shows as not run yet\. 5 file\(s\) of the wizard are kept, as they were, in:$').Count | Should -Be 1
+        $said = '^OK Started over: every step shows as not run yet\. 5 file\(s\) that the wizard kept are copied, as they were, to:$'
+        (Get-HVLineMatch $said).Count | Should -Be 1
         (Get-HVLineMatch '^INFO   .+HyperV-Node\.before-start-over-\d{8}-\d{6}$').Count | Should -Be 1
         (Get-HVLineMatch '^INFO Step 1 asks its questions again, and step 2 the cluster, with the values of today in \[brackets\]').Count | Should -Be 1
         @(Get-HVChangeCalls).Count | Should -Be 0

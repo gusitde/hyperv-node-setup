@@ -1,18 +1,22 @@
 # Start over, in the settings helper of the first page: the wizard forgets how every step ended, and asks its
 # questions again. It is for a run that is done once more from step 1: every step then shows as not run yet. The
 # values of today stay, as the proposals in [brackets]: a server that is in use is not set up differently by a
-# typing mistake. Every file that the wizard wrote next to the script is copied into a folder of its own first,
-# each copy is proven, and only then the notes on the steps are taken away from next to the script. Nothing else
-# is deleted, and nothing on any server is changed. What the wizard changed on real systems stays in its records
-# (the VMs that were moved, the rights that were given): they are copied, and stay where they are.
+# typing mistake. Every file of what the wizard keeps next to the script (the notes, the answers, the parameters,
+# the records, the reports: the files named HyperV-Node.<something>) is copied into a folder of its own first,
+# each copy is proven, and only then the notes on the steps are taken away from next to the script. The logs of
+# the runs (HyperV-Node_<stamp>...) and the folder of the environment checker are not copied: start over does not
+# touch them, and nothing deletes them. Nothing else is deleted, and nothing on any server is changed. What the
+# wizard changed on real systems stays in its records (the VMs that were moved, the rights that were given): they
+# are copied, and stay where they are.
 
 # The folder next to the script in which the wizard keeps its files.
 function Get-StartOverFolder {
     return [System.IO.Path]::GetDirectoryName((Get-PhaseStatePath))
 }
 
-# The files that the wizard wrote next to the script: every file whose name begins with HyperV-Node. A folder of
-# that name (the copies of an earlier start over) is none of them.
+# What the wizard keeps next to the script: every file whose name begins with HyperV-Node and a dot. The logs of
+# the runs begin with HyperV-Node and an underscore and are none of them; a folder of that name (the copies of an
+# earlier start over, the folder of the environment checker) is none of them either.
 function Get-StartOverFiles {
     $paths = @([System.IO.Directory]::GetFiles((Get-StartOverFolder), 'HyperV-Node.*') | Sort-Object)
     return @($paths | ForEach-Object { New-Object System.IO.FileInfo -ArgumentList $_ })
@@ -47,7 +51,7 @@ function Invoke-StartOver {
     $files = @(Get-StartOverFiles)
     $to = Copy-StartOverFiles -Files $files
     [System.IO.File]::Delete((Get-PhaseStatePath))
-    Write-Line 'OK' "Started over: every step shows as not run yet. $($files.Count) file(s) of the wizard are kept, as they were, in:"
+    Write-Line 'OK' "Started over: every step shows as not run yet. $($files.Count) file(s) that the wizard kept are copied, as they were, to:"
     Write-Line 'INFO' "  $to"
     if (-not (Test-AnswersRun $Cfg)) { return }
     Reset-AnswersGiven -Cfg $Cfg
@@ -61,9 +65,10 @@ function Read-StartOver {
     param($Cfg)
     if (-not [System.IO.File]::Exists((Get-PhaseStatePath))) { return $false }
     $why = 'Every step of chapter 1 and of chapter 2 then shows as not run yet, and step 1 asks its questions again, with the',
-    'values of today in [brackets]. Every file that the wizard wrote next to the script is copied into a folder of',
-    'its own first; then the notes on how the steps ended are taken away. Nothing else is deleted, and nothing on any',
-    'server is changed. The records of what the wizard changed stay: the VMs that were moved, the rights that were given.'
+    'values of today in [brackets]. What the wizard keeps next to the script (notes, answers, parameters, records,',
+    'reports) is copied into a folder of its own first; then the notes on how the steps ended are taken away. The logs',
+    'of the runs stay where they are. Nothing else is deleted, and nothing on any server is changed. The records of',
+    'what the wizard changed stay: the VMs that were moved, the rights that were given.'
     if (-not (Read-YesNo -Question 'Start over: show every step as not run yet?' -Why $why)) { return $false }
     try { Invoke-StartOver -Cfg $Cfg }
     catch {

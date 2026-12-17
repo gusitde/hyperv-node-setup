@@ -400,12 +400,14 @@ from a file named with `-ConfigFile` (start from `HyperV-Node.example.json`); al
 their limits, are in the guide chapter on the settings file.
 
 **To start over** (on the `chapter-2` branch), choose `S` and answer y to "Start over: show every
-step as not run yet?". Every file that the wizard wrote next to the script is copied into a folder of
-its own first (`HyperV-Node.before-start-over-<date>-<time>`), each copy is proven, and only then the
-notes on how the steps ended are taken away: every step of both chapters shows as not run yet, and
+step as not run yet?". What the wizard keeps next to the script (its notes, answers, parameters,
+records and reports: the files named `HyperV-Node.<something>`) is copied into a folder of its own
+first (`HyperV-Node.before-start-over-<date>-<time>`), each copy is proven, and only then the notes
+on how the steps ended are taken away: every step of both chapters shows as not run yet, and
 step 1 asks its questions again with the values of today in [brackets]. Nothing else is deleted and
 nothing on any server is changed. The records of what the wizard changed stay where they are: the
-VMs that were moved, the rights that were given.
+VMs that were moved, the rights that were given. The logs of the runs are not copied: they stay
+where they are, and nothing deletes them.
 
 Run step 1 from the iDRAC virtual console or at the server: making the virtual switch moves the
 server's own network for some seconds, and that task is refused over RDP or PowerShell remoting.
@@ -574,7 +576,8 @@ a server in the field, and each is a line that the wizard reads before it acts:
   and its keys are the ones of today (D for the storage helper, S for the settings, T and P for the
   test VM, F for the fixes); and its part on chapter 2 lists the steps 7 to 17 as they are built.
 - **17 December 2026: start over, in the settings helper.** `S` on the first page now also asks
-  "Start over: show every step as not run yet?". After a yes every file of the wizard is copied
+  "Start over: show every step as not run yet?". After a yes what the wizard keeps next to the
+  script (notes, answers, parameters, records, reports; not the logs, which stay) is copied
   into a dated folder next to the script, each copy is proven by its SHA-256, and the notes on the
   steps are taken away; the questions are asked again with the values of today as proposals. It is
   for a run that is done once more from step 1. No record of a change is lost, and no server is
