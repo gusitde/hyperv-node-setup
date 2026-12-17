@@ -1,0 +1,82 @@
+# Step 27.7 for real: the data drives of the server are cleared, in its new system. A new Azure Local system takes
+# only empty drives, and Microsoft's own page clears them after the install and before the registration. For a
+# server that was a node of an old cluster, the drives hold its share of that cluster's storage: the step reads
+# that cluster first, through another of its nodes, and clears nothing unless every volume of it is online there.
+# The question names the server and is answered with its service tag. What is on the drives is gone for good.
+
+# The step, from its texts in the data file.
+function New-ChapterTwoRealStep27x7 {
+    param($Data)
+    $step = @{ Id = "$($Data.Id)"; Name = "$($Data.Name)"; Marks = @($Data.Marks); What = @($Data.What); Why = @($Data.Why); Risk = @($Data.Risk)
+        Changes = 'new server'; Ask = 'Clear the data drives of the server?'; Command = "$($Data.Command)"
+        Data = @{ Reads = "$($Data.Reads)"; Targets = @(); Before = 0 }; Again = $true }
+    $step.Ready = { param($c, $s) Set-NewDrivesPlan -Ctx $c -Step $s }
+    $step.Action = { param($c, $s) Invoke-NewDrivesStep -Ctx $c -Step $s }
+    $step.Check = { param($c, $s) Test-NewDrivesStep -Ctx $c -Step $s }
+    return (New-FlowStep @step)
+}
+
+# What the head says of the cluster that the server was a node of, as lines; none when it was a node of none.
+# A cluster whose volumes are not safe on its other nodes throws: nothing is cleared.
+function Get-NewDrivesOldLines {
+    param($Ctx)
+    $before = "$((Read-ChapterTwoParameters).prepare.namesToday."$($Ctx.Idrac.Index)")"
+    $old = Get-NewDrivesOldCluster -NameBefore $before
+    if (-not $old) { return @() }
+    $stop = "this server was the node $before of the cluster $($old.Name), which this wizard paused, and $($old.Bad)"
+    if ($old.Bad) { throw "$($stop): its drives hold what may be the last good copy. Nothing is cleared" }
+    $said = "These drives were the share of $before in the storage of the cluster $($old.Name). Read now, through another of its"
+    $said = "$said nodes: its $($old.Volumes) volume(s) are online there. From here on that cluster has no copy on this server."
+    return @(Split-ChapterTwoText -Text $said -Width 88)
+}
+
+# Prepares the step before its head is shown: the new system is read, and the question names what is cleared.
+# Returns why the step is left out, or ''. A system that is no fresh install throws: its drives are never cleared.
+function Set-NewDrivesPlan {
+    param($Ctx, $Step)
+    $leftOut = Get-NewSystemLeftOut -Ctx $Ctx
+    if ($leftOut) { return $leftOut }
+    $server = Open-ChapterTwoNewServer -Ctx $Ctx
+    $read = Invoke-ChapterTwoOnNewServer -Server $server -Script $script:NewDrivesRead
+    $refusals = @(Get-NewDrivesRefusals -Read $read)
+    if ($refusals.Count -gt 0) { throw "$($server.Name) is no system that was just installed: $($refusals -join '; '). Its drives are not cleared" }
+    $targets = @(Get-NewDrivesTargets -Read $read)
+    $dirty = @($targets | Where-Object { "$($_.Style)" -ne 'RAW' })
+    if ($dirty.Count -eq 0 -and @($read.Pools).Count -eq 0) { return "the $($targets.Count) data drive(s) of $($server.Name) are empty already" }
+    $Step.Data.Targets = $targets
+    $Step.Data.Before = [int]$read.CanPool
+    $Step.Ask = "Clear the $($targets.Count) data drive(s) of $($server.Name) (service tag $($server.Tag))? What is on them is gone for good."
+    $Step.Word = "$($server.Tag)"
+    $Step.Hint = "the service tag of the server ($($server.Tag))"
+    $left = 'They carry nothing of a storage pool.'
+    $spaces = @($read.Spaces).Count
+    if (@($read.Pools).Count -gt 0) { $left = "They carry what a cluster left: the pool $($read.Pools -join ', ') with $spaces virtual disk(s)." }
+    $Step.What = @($Step.What) + @($left) + @(Get-NewDrivesOldLines -Ctx $Ctx)
+    $Step.Data.Rows = @(Get-NewDrivesRows -Targets $targets)
+    return ''
+}
+
+# The work of the step: the drives are shown once more, and cleared by their numbers.
+function Invoke-NewDrivesStep {
+    param($Ctx, $Step)
+    $server = $Ctx.NewServer
+    Write-Table $Step.Data.Rows
+    Write-Line 'INFO' "The $(@($Step.Data.Targets).Count) data drive(s) of $($server.Name) are cleared. The disk of its system is not touched."
+    $numbers = [int[]]@($Step.Data.Targets | ForEach-Object { [int]$_.Number })
+    $null = Invoke-ChapterTwoOnNewServer -Server $server -Script $script:NewDrivesClear -Arguments @(, $numbers)
+}
+
+# Reads the step back: no drive of the targets holds a partition, no pool is left, and the system still starts
+# from the disk it started from.
+function Test-NewDrivesStep {
+    param($Ctx, $Step)
+    $server = $Ctx.NewServer
+    $read = Invoke-ChapterTwoOnNewServer -Server $server -Script $script:NewDrivesRead
+    $numbers = @($Step.Data.Targets | ForEach-Object { [int]$_.Number })
+    $dirty = @($read.Disks | Where-Object { $numbers -contains [int]$_.Number -and "$($_.Style)" -ne 'RAW' })
+    $which = @($dirty | ForEach-Object { $_.Number }) -join ', '
+    if ($dirty.Count -gt 0) { return (New-StepCheck -Ok $false -Bad "$($dirty.Count) data drive(s) of $($server.Name) still hold a partition: disk $which") }
+    if (@($read.Pools).Count -gt 0) { return (New-StepCheck -Ok $false -Bad "the pool $($read.Pools -join ', ') is still on the drives of $($server.Name)") }
+    $good = "$($numbers.Count) data drive(s) of $($server.Name) are empty; $($read.CanPool) drive(s) can be pooled; the disk of its system is as before"
+    return (New-StepCheck -Ok $true -Good $good)
+}

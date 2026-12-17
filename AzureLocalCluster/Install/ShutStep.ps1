@@ -90,6 +90,7 @@ function Set-InstallShutBlind {
 function Set-InstallShutPlan {
     param($Ctx, $Step)
     $leftOut = Get-InstallStepLeftOut -Ctx $Ctx
+    if (-not $leftOut) { $leftOut = Get-InstallDoneReason -Ctx $Ctx }
     if ($leftOut) { return $leftOut }
     $plan = $Ctx.Idrac.Plan
     if ((Get-ChapterTwoServerPower -Session $Ctx.Idrac.Session) -eq 'Off') { return "$($plan.name) is switched off already" }

@@ -6,7 +6,7 @@
     Title = 'Install a server through its iDRAC and register it with Azure Arc'
     Page = 'Install a server through its iDRAC and register it with Azure Arc'
     Runs = 'the loaner, through the iDRAC of the server and then the new system on it'
-    Kind = 'It shuts that server down and installs it anew: the system on its boot mirror is replaced.'
+    Kind = 'It installs that server anew: the system on its boot mirror is replaced, and its data drives are cleared.'
     Lead = @(
         'The server gets the Azure Local system. Nobody stands at the server: the loaner speaks to',
         'its iDRAC, offers the install image, waits for Windows Setup without touching it, and',
@@ -193,62 +193,115 @@
                 'CHANGES THE NEW SERVER'
             )
             What = @(
-                'names the network ports by their slot, sets the time zone of the parameters file and the',
-                'time source, and installs the maker''s drivers. The data drives of the server are cleared',
-                'here, in the new system, when they still hold the pool of its old cluster.'
+                'works in the new system, over its remote management, as its local administrator (the',
+                'password of step 27.4; a later run asks for it once). The system is proven first by its',
+                'service tag. Then three things are set, in the order of Microsoft''s page for the install:',
+                'Windows Update is locked; remote management refuses a sign-in with a plain password and a',
+                'message that is not encrypted; and the system gets its time sources, which you name (the DNS',
+                'servers of the parameters are proposed). The step reads back what it set, and compares the',
+                'clock of the new system with the clock of this server.'
             )
             Why = @(
-                'Azure''s deployment names the ports in its plan, and refuses a server whose clock is off.'
+                'the deployment of Azure Local installs the updates itself: an update that Windows installs',
+                'before it makes the deployment fail. And Azure and Active Directory refuse a server whose',
+                'clock is off.'
             )
             Risk = @()
-            Command = 'Rename-NetAdapter; Set-TimeZone; w32tm /config; the maker''s driver package'
+            Command = 'Set-ItemProperty (the update lock); Set-Item WSMan:\localhost\Service\...; w32tm /config /update'
             Shows = @()
-            Ask = 'Apply the first settings on AZN-01?'
+            Ask = 'Apply the first settings on the new system of AZN-01?'
             Word = ''
             Hint = ''
-            Reads = 'the ports are named NIC1, NIC2, SLOT 1 Port 1, SLOT 1 Port 2; the clock is right to the second'
+            Reads = 'AZN-01: updates locked; remote management encrypted only; time from 2 source(s)'
         },
         @{
-            Id = '27.7'; Name = 'Verify'
+            Id = '27.7'; Name = 'Data drives'
+            Marks = @(
+                'ERASES THE DATA DRIVES OF THE SERVER',
+                'NO WAY BACK'
+            )
+            What = @(
+                'clears every drive of the server that is not its system, in the new system: Microsoft''s page',
+                'clears the drives after the install and before the registration. Never the disk that the',
+                'system started from, never the mirror of the boot card, never a USB drive and never a',
+                'virtual drive of the iDRAC. What a cluster left on the drives (its pool, its virtual disks)',
+                'is removed first. A system that is more than a fresh install is refused: a node of a',
+                'cluster, a member of a domain, a system that carries the database of a cluster. For a server',
+                'that was the paused node of an old cluster, the drives hold its share of that cluster''s',
+                'storage: the step reads that cluster now, through another of its nodes, and clears nothing',
+                'unless every volume of it is online there. Drives that are empty already leave the step out.'
+            )
+            Why = @(
+                'a new Azure Local system takes only empty drives. Its own readiness check fails on a drive',
+                'that is in a pool or holds a partition.'
+            )
+            Risk = @(
+                'what is on these drives is gone for good. For a paused node it was the copy that its old',
+                'cluster held on this server: from here on that cluster has its data on its other nodes',
+                'alone.'
+            )
+            Command = 'Remove-VirtualDisk; Remove-StoragePool; Clear-Disk -RemoveData -RemoveOEM (on AZN-01, each disk by its number)'
+            Shows = @(
+    '  Disk Size    Model               Bus Now',
+    '  ---- ----    -----               --- ---',
+    '  0    1490 GB EXAMPLE SSD 1600    SAS GPT, 2 partition(s)',
+    '  1    1490 GB EXAMPLE SSD 1600    SAS GPT, 2 partition(s)'
+            )
+            Ask = 'Clear the 6 data drive(s) of AZN-01 (service tag ABC1234)? What is on them is gone for good.'
+            Word = 'ABC1234'
+            Hint = 'the service tag of the server (ABC1234)'
+            Reads = '6 data drive(s) of AZN-01 are empty; 6 drive(s) can be pooled; the disk of its system is as before'
+        },
+        @{
+            Id = '27.8'; Name = 'Verify'
             Marks = @()
             What = @(
-                'reads the new system: its build, that it started from the boot mirror and not from a data',
-                'drive, that every data drive is empty and can be pooled, that the ports are up as the',
-                'parameters say.'
+                'reads the new system and judges it in six lines that are OK, MISSING or NOT CHECKED: the',
+                'system started from the mirror of the boot card, and not from a data drive; every data drive',
+                'is empty and can be pooled; no other disk holds a volume; the start script of Microsoft''s',
+                'image has run, so the server can be registered; every device of the server has its driver;',
+                'the management port carries the address of the parameters. A line that is not OK says what',
+                'sets it right.'
             )
             Why = @(
                 'a server that answers is not yet a server that is right: an install on a data drive answers',
-                'too.'
+                'too, and so does a server whose network adapter has no driver.'
             )
             Risk = @()
-            Command = 'Get-Disk; Get-PhysicalDisk; Get-NetAdapter (reads only)'
+            Command = 'Get-Disk; Get-PhysicalDisk; Get-PnpDevice; Get-NetIPAddress (on AZN-01; reads only)'
             Shows = @()
             Ask = ''
             Word = ''
             Hint = ''
-            Reads = 'the build of the image; boot drive DELLBOSS VD; 6 data drives empty; 4 ports up'
+            Reads = '6 of 6 lines are OK'
         },
         @{
-            Id = '27.8'; Name = 'Register with Azure Arc'
+            Id = '27.9'; Name = 'Register with Azure Arc'
             Marks = @(
-                'CHANGES AZURE'
+                'CHANGES AZURE',
+                'NO WAY BACK BUT A NEW INSTALL'
             )
             What = @(
-                'you sign in to Azure with a code that is shown here and typed at microsoft.com/devicelogin',
-                'on any computer. Then the server registers itself in the subscription, the resource group',
-                'and the region of the parameters file. The step waits until Azure has installed its',
-                'extensions on the server, which can take 30 minutes.'
+                'the new system registers itself with Azure Arc: in the subscription, the resource group and',
+                'the region of the parameters file, with the sign-in to Azure that this window holds (no',
+                'second sign-in is asked on the server). Microsoft''s own command does it, on the server; the',
+                'step waits until that command says that it succeeded, which takes minutes, or 40 to 45',
+                'minutes and a restart when it brings the system to the version of the deployment first. Then',
+                'it reads in Azure that the machine is there and connected.'
             )
             Why = @(
                 'Azure forms the cluster only from servers it knows.'
             )
-            Risk = @()
-            Command = 'Invoke-AzStackHciArcInitialization (on the new server)'
+            Risk = @(
+                'Microsoft: "the only way to undo the registration is to install the operating system again',
+                'on the machine."'
+            )
+            Command = 'Invoke-AzStackHciArcInitialization (on AZN-01); Get-ArcBootstrapStatus; then a read in Azure'
             Shows = @()
             Ask = 'Register AZN-01 with Azure Arc in the resource group rg-azl-new?'
             Word = ''
             Hint = ''
-            Reads = 'Azure lists the machine AZN-01 as Connected, with its 4 extensions installed'
+            Reads = 'Azure lists the machine AZN-01 in rg-azl-new as Connected'
         }
     )
 }

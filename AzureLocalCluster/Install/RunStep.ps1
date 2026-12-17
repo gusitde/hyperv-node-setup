@@ -30,6 +30,7 @@ function New-ChapterTwoRealStep27x5 {
 function Set-InstallRunPlan {
     param($Ctx, $Step)
     $leftOut = Get-InstallStepLeftOut -Ctx $Ctx
+    if (-not $leftOut) { $leftOut = Get-InstallDoneReason -Ctx $Ctx }
     if ($leftOut) { return $leftOut }
     if (-not $Ctx.Install -or -not $Ctx.Install.Media) { return 'step 27.4 has not offered an install image in this run' }
     $plan = $Ctx.Install.Plan
@@ -166,6 +167,6 @@ function Test-InstallRunStep {
     $bad = "the new system of $($plan.Name) called, and does not answer at $($plan.Address) on port 5986: its remote management is not up"
     if (-not (Test-InstallAnswers -Address "$($plan.Address)")) { return (New-StepCheck -Ok $false -Bad $bad) }
     $Ctx.Install.Done = $true
-    try { Reset-InstallServerRead -Index "$($Ctx.Idrac.Index)" } catch { $null = $_ }
+    try { Save-InstallServerDone -Index "$($Ctx.Idrac.Index)" } catch { $null = $_ }
     return (New-StepCheck -Ok $true -Good "$($plan.Name) runs its new system and answers at $($plan.Address); the virtual drive is empty again")
 }

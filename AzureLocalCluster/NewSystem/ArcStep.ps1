@@ -1,0 +1,140 @@
+# Step 27.9 for real: the new system registers itself with Azure Arc, in the subscription, the resource group and
+# the region of the parameters file. Microsoft's own command does it, on the server, with the sign-in to Azure
+# that this window holds: no second sign-in is asked on the server. That command does not fail aloud when its own
+# checks fail, so the step never takes its end for a success: it reads what the server says of the registration,
+# and it reads in Azure that the machine is there and connected. A registration cannot be undone but by a new
+# install of the server (Microsoft), so the step asks first, and leaves a server out that is registered already.
+
+# How long the step waits for the registration, and how often it looks: Microsoft's command needs minutes, or
+# about three quarters of an hour and a restart when it brings the system to the version of the deployment first.
+$script:NewArcWait = @{ Minutes = 90; Seconds = 30; Agent = [version]'1.63' }
+
+# The registration, on the new system. The token is the sign-in of this window; it stands in no line that comes back.
+$script:NewArcRegister = {
+    param([string]$Tenant, [string]$Subscription, [string]$Group, [string]$Region, [string]$Token)
+    $ask = @{ TenantId = $Tenant; SubscriptionID = $Subscription; ResourceGroup = $Group; Region = $Region; Cloud = 'AzureCloud'; ArmAccessToken = $Token }
+    $said = @(Invoke-AzStackHciArcInitialization @ask *>&1 | ForEach-Object { "$_".Replace($Token, '(the sign-in)') })
+    @($said | Where-Object { "$_".Trim() } | Select-Object -Last 8)
+}
+
+# The state of the registration, on the new system: what the start script of the image says of it, and what the
+# agent of Azure Arc says. Status is '' while nothing was started; a read that fails says nothing either.
+$script:NewArcRead = {
+    $status = ''
+    try { $status = "$((Get-ArcBootstrapStatus -ErrorAction Stop).Response.Status)" } catch { $status = '' }
+    $agent = Join-Path $env:ProgramFiles 'AzureConnectedMachineAgent\azcmagent.exe'
+    $there = Test-Path -LiteralPath $agent
+    $connected = $false
+    $version = ''
+    if ($there) {
+        $connected = ((& $agent show 2>&1 | Out-String) -match 'Agent Status\s*:\s*Connected')
+        $version = "$((((& $agent version 2>&1 | Out-String) -replace '[^0-9\.]', ' ').Trim() -split '\s+')[0])"
+    }
+    @{ Status = $status; Agent = [bool]$there; Connected = [bool]$connected; Version = $version }
+}
+
+# The step, from its texts in the data file.
+function New-ChapterTwoRealStep27x9 {
+    param($Data)
+    $step = @{ Id = "$($Data.Id)"; Name = "$($Data.Name)"; Marks = @($Data.Marks); What = @($Data.What); Why = @($Data.Why); Risk = @($Data.Risk)
+        Changes = 'azure'; Ask = 'Register the server with Azure Arc?'; Command = "$($Data.Command)"
+        Data = @{ Reads = "$($Data.Reads)"; Said = @() }; Again = $true }
+    $step.Ready = { param($c, $s) Set-NewArcPlan -Ctx $c -Step $s }
+    $step.Action = { param($c, $s) Invoke-NewArcStep -Ctx $c -Step $s }
+    $step.Check = { param($c, $s) Test-NewArcStep -Ctx $c -Step $s }
+    return (New-FlowStep @step)
+}
+
+# Where the server is registered: @{ Tenant; Subscription; Group; Region; Machine }, from the parameters file.
+# Machine is the path of the machine in Azure. Throws, with the step that asks it, when a value is not there.
+function Get-NewArcPlace {
+    param($Ctx)
+    $azure = (Read-ChapterTwoParameters).azure
+    $place = @{ Tenant = "$($azure.tenantId)"; Subscription = "$($azure.subscriptionId)"; Group = "$($azure.resourceGroup)"; Region = "$($azure.region)" }
+    $missing = @($place.Keys | Where-Object { -not $place[$_] } | Sort-Object)
+    if ($missing.Count -gt 0) { throw "the parameters file does not say where the cluster lives in Azure ($($missing -join ', ')): step 20.2 asks it" }
+    $group = "/subscriptions/$($place.Subscription)/resourceGroups/$($place.Group)"
+    $place.Machine = "$group/providers/Microsoft.HybridCompute/machines/$($Ctx.Idrac.Plan.name)?api-version=2024-07-10"
+    return $place
+}
+
+# What Azure says of the machine: its status (Connected), or '' when Azure does not list it.
+function Get-NewArcListed {
+    param($Place)
+    if (-not (Test-ChapterTwoAzureThere -Path $Place.Machine)) { return '' }
+    return "$((Get-ChapterTwoAzureJson -Path $Place.Machine).properties.status)"
+}
+
+# Prepares the step before its head is shown. Returns why it is left out, or '': step 27.1 has not named the
+# server, or Azure lists the machine as connected already. A window that is not signed in to Azure cannot ask
+# Azure yet: the step then signs in after its question.
+function Set-NewArcPlan {
+    param($Ctx, $Step)
+    $leftOut = Get-NewSystemLeftOut -Ctx $Ctx
+    if ($leftOut) { return $leftOut }
+    $place = Get-NewArcPlace -Ctx $Ctx
+    $name = "$($Ctx.Idrac.Plan.name)"
+    $listed = ''
+    if (Get-ChapterTwoAzureAccount) { $listed = Get-NewArcListed -Place $place }
+    if ($listed -eq 'Connected') { return "Azure lists the machine $name in $($place.Group) as Connected already" }
+    $Step.Ask = "Register $name with Azure Arc in the resource group $($place.Group)? Only a new install undoes it."
+    return ''
+}
+
+# The sign-in of this window as a text that Microsoft's command takes. Newer commands of Azure give it protected.
+function Get-NewArcToken {
+    param([string]$Tenant)
+    $token = (Get-AzAccessToken -TenantId $Tenant -ErrorAction Stop).Token
+    if ($token -is [System.Security.SecureString]) { return (New-Object System.Net.NetworkCredential -ArgumentList '', $token).Password }
+    return "$token"
+}
+
+# Waits until the server says that the registration succeeded and its agent is connected. Returns the last state.
+# Throws when the server says that it failed. A read that fails is not the end: the server may restart for an update.
+function Wait-NewArcState {
+    param($Server)
+    $state = @{ Status = ''; Agent = $false; Connected = $false; Version = '' }
+    $looks = [int]([int]$script:NewArcWait.Minutes * 60 / [int]$script:NewArcWait.Seconds)
+    for ($look = 1; $look -le $looks; $look++) {
+        try { $state = Invoke-ChapterTwoOnNewServer -Server $Server -Script $script:NewArcRead } catch { $state.Status = 'no answer' }
+        if ("$($state.Status)" -eq 'Succeeded' -and $state.Connected) { return $state }
+        if ("$($state.Status)" -eq 'Failed') { throw "the registration failed on $($Server.Name): its start script says Failed" }
+        if ($look % 10 -eq 1) { Write-Line 'INFO' "The registration runs on $($Server.Name): $($state.Status). The step looks again every half minute." }
+        Start-Sleep -Seconds ([int]$script:NewArcWait.Seconds)
+    }
+    return $state
+}
+
+# The work of the step: the sign-in of this window, the new system opened and proven, Microsoft's command on it,
+# and the wait until the server says that it is registered.
+function Invoke-NewArcStep {
+    param($Ctx, $Step)
+    $place = Get-NewArcPlace -Ctx $Ctx
+    if (-not (Get-ChapterTwoAzureAccount)) { $null = Connect-ChapterTwoAzure -Tenant $place.Tenant }
+    $server = Open-ChapterTwoNewServer -Ctx $Ctx
+    $token = Get-NewArcToken -Tenant $place.Tenant
+    Write-Line 'INFO' "$($server.Name) registers itself with Azure Arc: Microsoft's own command runs on it. This takes minutes."
+    $with = @($place.Tenant, $place.Subscription, $place.Group, $place.Region, $token)
+    try { $Step.Data.Said = @(Invoke-ChapterTwoOnNewServer -Server $server -Script $script:NewArcRegister -Arguments $with) }
+    catch { Write-Line 'WARN' 'The session to the server ended before the command did: the server may restart for an update. The step waits.' }
+    finally { $token = $null; $with = $null }
+    $Step.Data.State = Wait-NewArcState -Server $server
+    $Step.Data.Place = $place
+}
+
+# Reads the step back, on the server and in Azure: the server says that the registration succeeded, its agent is
+# connected and new enough, and Azure lists the machine as connected. What the command said last is in the reason.
+function Test-NewArcStep {
+    param($Ctx, $Step)
+    $name = "$($Ctx.Idrac.Plan.name)"
+    $state = $Step.Data.State
+    $last = "$(@($Step.Data.Said) | Select-Object -Last 1)"
+    $bad = "$name is not registered: its start script says '$($state.Status)', its agent is connected: $([bool]$state.Connected). The command said last: $last"
+    if ("$($state.Status)" -ne 'Succeeded' -or -not $state.Connected) { return (New-StepCheck -Ok $false -Bad $bad) }
+    $old = "the Arc agent of $name is $($state.Version), older than $($script:NewArcWait.Agent): Azure then does not see the version of its system"
+    $version = [version]'0.0'
+    if (-not [version]::TryParse("$($state.Version)", [ref]$version) -or $version -lt $script:NewArcWait.Agent) { return (New-StepCheck -Ok $false -Bad $old) }
+    $listed = Get-NewArcListed -Place $Step.Data.Place
+    if ($listed -ne 'Connected') { return (New-StepCheck -Ok $false -Bad "the server says that it is registered, and Azure lists $name as '$listed'") }
+    return (New-StepCheck -Ok $true -Good "Azure lists the machine $name in $($Step.Data.Place.Group) as Connected; its Arc agent is $($state.Version)")
+}

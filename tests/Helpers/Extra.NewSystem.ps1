@@ -1,0 +1,95 @@
+# The stand-in for a system that entry 27 has just installed (steps 27.6 to 27.8 of chapter 2): what it answers
+# over its remote management, and what the scripts of the steps change in it. No test reaches a real server: the
+# one function that runs something on a new system is replaced, and answers from the world below. Fictional names
+# only. ASCII only.
+
+# One disk of the new system.
+function global:New-HVNewDisk {
+    param([int]$Number, [string]$Model = 'EXAMPLE SSD 1600', [string]$Bus = 'SAS', [string]$Style = 'GPT', [int]$Parts = 2, [switch]$System)
+    return @{ Number = $Number; Model = $Model; Bus = $Bus; GB = 1490; Style = $Style; Boot = [bool]$System; System = [bool]$System; Parts = $Parts }
+}
+
+# The world: the new system of server 1 of the plan (AZN-01, service tag ABC1231), installed on the mirror of its
+# boot card, with four data drives that still carry the pool of an old cluster, a USB drive and a virtual drive.
+function global:Set-HVNewSystem {
+    $disks = @(0..3 | ForEach-Object { New-HVNewDisk -Number $_ })
+    $disks += (New-HVNewDisk -Number 4 -Model 'DELLBOSS VD' -Bus 'SATA' -Parts 3 -System)
+    $disks += (New-HVNewDisk -Number 5 -Model 'Example Flash' -Bus 'USB' -Style 'MBR' -Parts 1)
+    $disks += (New-HVNewDisk -Number 6 -Model 'Virtual CD' -Bus 'Virtual' -Style 'MBR' -Parts 1)
+    $verify = @{ StartModel = 'DELLBOSS VD'; StartNumber = '4'; Others = @(); Data = 4; CanPool = 4; Ready = $true; Command = 'AzureEdgeBootstrap'
+        Broken = @(); Addresses = @('10.10.50.11'); Build = '26100.32230'; Edition = 'Azure Stack HCI' }
+    $global:HVNew = @{ Who = @{ Name = 'AZN-01'; Tag = 'ABC1231'; Build = '10.0.26100'; Installed = '2026-12-17 12:00' }; Reaches = $true
+        Settings = @{ Locked = $false; Basic = 'true'; Plain = 'true'; Peers = ''; Kind = 'NT5DS' }; ClockOff = 0
+        Drives = @{ Disks = $disks; Pools = @('SU1_Pool'); Spaces = @('Infrastructure_1', 'UserStorage_1'); Cluster = ''; Service = 'Stopped'
+            Start = 'Manual'; Database = $false; Domain = $false; CanPool = 0 }
+        Verify = $verify; Old = $null; Cleared = @(); Calls = [System.Collections.Generic.List[string]]::new(); Users = @(); Asked = 0
+        Arc = @{ Status = ''; Agent = $false; Connected = $false; Version = '' }; ArcEnds = @{ Status = 'Succeeded'; Connected = $true; Version = '1.64' }
+        ArcLooks = 0; ArcAfter = 2; ArcSent = @(); ArcDrops = $false; Listed = ''; ListedAfter = 'Connected'; SignedIn = 'helper@partner.example'
+        SignIns = 0 }
+}
+
+# What the new system does with the script of one step, and what it answers.
+function global:Get-HVNewAnswer {
+    param($Server, [string]$Text, [object[]]$Arguments)
+    $w = $global:HVNew
+    $w.Users += "$($Server.Credential.UserName)@$($Server.Address)"
+    if (-not $w.Reaches) { throw 'Connecting to remote server failed: WinRM cannot complete the operation.' }
+    if ($Text -eq "$script:NewSystemWho") { $w.Calls.Add('who'); return $w.Who }
+    if ($Text -eq "$script:NewSettingsRead") { return ($w.Settings + @{ Clock = [DateTime]::UtcNow.AddSeconds($w.ClockOff).ToString('o') }) }
+    if ($Text -eq "$script:NewDrivesRead") { $w.Calls.Add('drives'); return $w.Drives }
+    if ($Text -eq "$script:NewVerifyRead") { $w.Calls.Add('verify'); return $w.Verify }
+    if ($Text -eq "$script:NewSettingsApply") {
+        $w.Calls.Add('settings')
+        $w.Settings = @{ Locked = $true; Basic = 'false'; Plain = 'false'; Kind = 'NTP'; Peers = (@($Arguments[0] | ForEach-Object { "$_,0x8" }) -join ' ') }
+        return
+    }
+    if ($Text -eq "$script:NewArcRead" -or $Text -eq "$script:NewArcRegister") { return (Get-HVNewArcAnswer -Text $Text -Arguments $Arguments) }
+    if ($Text -ne "$script:NewDrivesClear") { throw 'test guard: a script that the stand-in does not know was sent to the new system' }
+    $w.Calls.Add('clear')
+    $w.Cleared = @($Arguments[0])
+    foreach ($disk in @($w.Drives.Disks | Where-Object { $w.Cleared -contains $_.Number })) { $disk.Style = 'RAW'; $disk.Parts = 0 }
+    $w.Drives.Pools = @()
+    $w.Drives.Spaces = @()
+    $w.Drives.CanPool = @($w.Cleared).Count
+}
+
+# What the new system answers of its registration with Azure Arc. The command is kept without the sign-in that
+# it carries; the registration ends, as the test says it ends, at the look that the test names.
+function global:Get-HVNewArcAnswer {
+    param([string]$Text, [object[]]$Arguments)
+    $w = $global:HVNew
+    if ($Text -eq "$script:NewArcRegister") {
+        $w.Calls.Add('register')
+        $w.ArcSent = @($Arguments[0..3])
+        $w.ArcToken = "$($Arguments[4])"
+        $w.Arc.Status = 'InProgress'
+        if ($w.ArcDrops) { throw 'The I/O operation has been aborted because of either a thread exit or an application request.' }
+        return @('Waiting for bootstrap to complete... Current Status: InProgress', 'the last line of the command')
+    }
+    $w.ArcLooks++
+    if ($w.Calls -contains 'register' -and $w.ArcLooks -ge $w.ArcAfter) {
+        $w.Arc = @{ Status = $w.ArcEnds.Status; Agent = $true; Connected = [bool]$w.ArcEnds.Connected; Version = "$($w.ArcEnds.Version)" }
+        if ($w.Arc.Connected) { $w.Listed = $w.ListedAfter }
+    }
+    return $w.Arc
+}
+
+# The mocks: the new system answers from the world, its password is typed by the test, and the old cluster of a
+# paused node is what the test says it is.
+function global:Install-HVNewSystemMocks {
+    Mock Invoke-ChapterTwoOnNewServer { Get-HVNewAnswer -Server $Server -Text "$Script" -Arguments $Arguments }
+    Mock Read-GuestSecret { $global:HVNew.Asked++; ConvertTo-SecureString -String 'Pass-word-of-the-test-1' -AsPlainText -Force }
+    Mock Get-NewDrivesOldCluster { $global:HVNew.Old }
+    Mock Test-InstallAnswers { [bool]$global:HVNew.Reaches }
+    Install-HVNewArcMocks
+}
+
+# The mocks of Azure for the registration: the account of this window, its sign-in, its token, and what Azure
+# lists of the machine.
+function global:Install-HVNewArcMocks {
+    Mock Get-ChapterTwoAzureAccount { "$($global:HVNew.SignedIn)" }
+    Mock Connect-ChapterTwoAzure { $global:HVNew.SignIns++; $global:HVNew.SignedIn = 'helper@partner.example'; $global:HVNew.SignedIn }
+    Mock Get-AzAccessToken { @{ Token = (ConvertTo-SecureString -String 'sign-in-of-the-test' -AsPlainText -Force) } }
+    Mock Test-ChapterTwoAzureThere { [bool]"$($global:HVNew.Listed)" }
+    Mock Get-ChapterTwoAzureJson { [pscustomobject]@{ properties = [pscustomobject]@{ status = "$($global:HVNew.Listed)" } } }
+}

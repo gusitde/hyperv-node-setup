@@ -467,7 +467,7 @@ session, and through that server's iDRAC. Nothing is typed by hand beside it.
     23) Plan and fit: do the workloads fit at every stage? (it only reads)
     24) Pause one node of the old cluster and move its workloads to the other nodes
     25) Hand the paused node to the new cluster (it stays paused in the old one)
-    26) Prepare a server for the new cluster (its readiness; its data drives are cleared after the typed word)
+    26) Prepare a server for the new cluster (it reads: hardware, readiness, the way to Azure, cables)
     27) Install a server through its iDRAC and register it with Azure Arc
     28) Form the new cluster from one server
     29) Add a new server to an existing cluster (it reads the cluster first)
@@ -476,7 +476,7 @@ session, and through that server's iDRAC. Nothing is typed by hand beside it.
 
 A step is **real** (it does its work) or a **dry run** (it shows what it will do and asks its
 question, and changes nothing). The first page marks an entry that still has dry steps with `~`. In
-this build 31 of the 68 steps are real:
+this build 35 of the 68 steps are real:
 
 | Entry | What it does | In this build |
 | --- | --- | --- |
@@ -486,8 +486,8 @@ this build 31 of the 68 steps are real:
 | 23 Plan and fit | Reads whether the workloads fit at every stage of the move | dry run |
 | 24 Pause one node | Reads the old cluster, records what is on the node, pauses the node with drain after its name was typed, takes it out of the VM placement of Azure Local, verifies, and resumes it when the entry is chosen again | all 6 real |
 | 25 Hand the paused node over | Names the paused node as a server of the plan. The node stays a paused member of the old cluster | dry run |
-| 26 Prepare a server | Reads the server, lets Microsoft's own checker judge its hardware and its way to Azure, and reads its cables by LLDP | 5 of 6 real; the clearing of the data drives is a dry run |
-| 27 Install a server | Signs in to the iDRAC of the server, reads its settings and its boot mirror, shuts its old system down, builds its install image, installs it on the boot mirror and watches the install | 5 of 8 real; the first settings, the verification and the registration with Azure Arc are a dry run |
+| 26 Prepare a server | Reads the server, lets Microsoft's own checker judge its hardware and its way to Azure, and reads its cables by LLDP | all 5 real; it erases nothing |
+| 27 Install a server | Signs in to the iDRAC of the server, reads its settings and its boot mirror, shuts its old system down, builds its install image, installs it on the boot mirror and watches the install; then, in the new system, sets the first settings, clears the data drives, verifies, and registers the server with Azure Arc | all 9 real |
 | 28 Form the new cluster | Forms the new Azure Local system from one server | dry run |
 | 29 Add a new server to an existing cluster | Reads the cluster that gets the server (its nodes, its version, where it lives in Azure, its networks, its storage, its witness) and judges whether it can take one more | 1 of 6 real |
 | 30 Take down the old cluster | Removes the old cluster as a whole, and everything it left, when it carries nothing any more | dry run |
@@ -512,6 +512,9 @@ a server in the field, and each is a line that the wizard reads before it acts:
   touched by the install.
 - **The boot mirror is cleaned before Windows Setup starts.** Windows Setup asks a question that no
   script can answer when its disk still holds a system, and no answer file takes it away.
+- **The data drives are cleared after the install, in the new system**, as Microsoft's page orders
+  it, and only in a system that was just installed. For a server that was the paused node of an old
+  cluster, that cluster is read first: nothing is cleared unless its volumes are online elsewhere.
 - **A server that carries workloads is never prepared and never shut down**: a server with VMs, and
   a node of a running cluster that this wizard has not paused, fail the step. A system is asked to
   shut down and is never forced, whether it could be read or not. One case alone ends in a hard
@@ -522,6 +525,17 @@ a server in the field, and each is a line that the wizard reads before it acts:
 
 **What changed, newest first**
 
+- **17 December 2026: the registration with Azure Arc (step 27.9).** Microsoft's own command runs
+  on the new system with the sign-in of the wizard's window; the step waits until the server says
+  that it succeeded, and reads in Azure that the machine is connected. That command does not fail
+  aloud, so its end is never taken for a success.
+- **17 December 2026: the steps in the new system (27.6, 27.7, 27.8).** The first settings as
+  Microsoft's page orders them (Windows Update locked, remote management encrypted only, the time
+  sources), the clearing of the data drives after the typed service tag, and a verification in six
+  lines. The clearing moved here from entry 26: Microsoft clears the drives after the install and
+  before the registration. For a paused node the old cluster is read first, and nothing is cleared
+  unless its volumes are online on its other nodes. Chosen again after an install, the entry leaves
+  the install steps out and goes on in the new system.
 - **17 December 2026: the install through the iDRAC (steps 27.3, 27.4, 27.5).** The old system is
   asked to shut down. The install image of the server is built on the loaner: Microsoft's image, an
   answer file that names the boot mirror, a script in its installer that proves and cleans that disk

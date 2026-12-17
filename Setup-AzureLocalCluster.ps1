@@ -50,7 +50,7 @@
     that server for a minute, reads what each port hears (the switch, or the server, at the other end of the
     cable, and what a switch says of frame size and priority flow control), and switches it off again where it
     was off. It signs in to no switch.
-    Five steps of entry 27 are real. The first two only read: 27.1, the iDRAC, shows the certificate of the iDRAC of
+    All nine steps of entry 27 are real. The first two only read: 27.1, the iDRAC, shows the certificate of the iDRAC of
     the server that is installed, proves by the service tag that it is that server's, and signs in with the
     account that is typed (the password is not shown, not logged and not saved; the entry signs out at its
     end); 27.2, the settings of the server, reads UEFI, Secure Boot, the TPM and virtualization through the
@@ -70,6 +70,15 @@
     typed, watches the install from outside with a picture of the server's screen every minute, and ends
     when the new system calls under its planned name. When the entry ends, however it ends, the image is
     deleted, the port is closed, and the virtual drive is empty again.
+    The last three work in the new system, over its remote management, as its local administrator, and each
+    proves the server first by its service tag: 27.6 sets the first settings (Windows Update locked, remote
+    management encrypted only, the time sources that you name); 27.7 clears the data drives of the server
+    after its service tag was typed (never the disk of the system, and nothing unless the system was just
+    installed; for a node that this wizard paused, only while every volume of its old cluster is online on
+    the other nodes); 27.8 reads the new system and judges it in six lines; 27.9 lets it register itself
+    with Azure Arc by Microsoft's own command, with the sign-in of this window, waits until the server says
+    that it succeeded, and reads in Azure that the machine is connected. Chosen again after an install,
+    the entry leaves the steps that install the server out while its new system answers.
     One step of entry 29 is real, and it only reads: 29.1, the cluster, asks which cluster gets a new server,
     finds one of its nodes, and reads the cluster through a remote session to that node: its nodes, the
     version of its system, where it lives in Azure, its networks, its storage and its witness. It judges six
@@ -115,12 +124,14 @@
     the parameters of the new cluster and writes them into the parameters file; 22.3 reads whether the names
     and the addresses are free), the six steps of entry 24 (24.1 reads the old cluster; 24.2 writes the record;
     24.3 pauses a node with drain after its name was typed; 24.4 takes it out of the VM placement; 24.5
-    verifies; 24.6 resumes it when the entry is chosen again), five steps of entry 26 (26.1, 26.2, 26.3 and 26.4 read the server that becomes a
-    node, its hardware and its way to Azure; 26.5 reads its cables after a yes, with LLDP on for a
-    minute), the first five steps of entry 27 (27.1 signs in to the iDRAC of
+    verifies; 24.6 resumes it when the entry is chosen again), the five steps of entry 26 (26.1, 26.2, 26.3
+    and 26.4 read the server that becomes a node, its hardware and its way to Azure; 26.5 reads its cables
+    after a yes, with LLDP on for a minute), the nine steps of entry 27 (27.1 signs in to the iDRAC of
     the server that is installed; 27.2 reads its settings and the mirror of its boot card; 27.3 shuts its old
     system down, 27.4 builds and offers its install image and 27.5 installs it, each after its own question,
-    the first and the last after the service tag of the server was typed), the first step of
+    the first and the last after the service tag of the server was typed; 27.6 sets the first settings of
+    the new system, 27.7 clears its data drives after the service tag was typed, 27.8 verifies it, 27.9
+    registers it with Azure Arc), the first step of
     entry 29 (29.1 reads the cluster that gets a new server, through one of its nodes) and the
     first five steps of entry 20: 20.1 installs the missing tools on this server after your yes; 20.2 signs in to
     Azure, asks where the new cluster will live and who the people of the work are (the administrator who

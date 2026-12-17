@@ -86,10 +86,10 @@ Describe 'Chapter 2 as a dry run' {
         $right.Exit | Should -Be 0
         Reset-HV
         Install-HVMocks
-        # In entry 26 the checks come first and the erase last: its question is the last of the entry.
-        $tag = Get-C2Rows -Key 26 -Answers @('y', 'yes')
-        @($tag.Rows | ForEach-Object { $_.Result }) | Should -Be @('DRY', 'DRY', 'DRY', 'DRY', 'DRY', 'STOP')
-        @($global:HVPrompts | Where-Object { $_ -like '*Type the service tag of the server (ABC1234) to do it*' }).Count | Should -Be 1
+        # In entry 27 three steps act on a server by its service tag: the third is answered with another word.
+        $tag = Get-C2Rows -Key 27 -Answers @('ABC1234', 'y', 'ABC1234', 'y', 'yes')
+        @($tag.Rows | ForEach-Object { $_.Result }) | Should -Be @('DRY', 'DRY', 'DRY', 'DRY', 'DRY', 'DRY', 'STOP', 'LEFT', 'LEFT')
+        @($global:HVPrompts | Where-Object { $_ -like '*Type the service tag of the server (ABC1234) to do it*' }).Count | Should -Be 3
     }
 
     It 'S-C2DRY-7: a step that deletes records asks for the typed word yes, and y is not enough' {
@@ -111,7 +111,8 @@ Describe 'Chapter 2 as a dry run' {
         $real = @($ids | Where-Object { Test-Path -LiteralPath "function:New-ChapterTwoRealStep$($_ -replace '\.', 'x')" })
         $want = @('20.1', '20.2', '20.3', '20.4', '20.5', '21.1', '21.2', '21.4', '21.5', '21.6', '21.8', '22.1', '22.2', '22.3')
         $want += @('24.1', '24.2', '24.3', '24.4', '24.5', '24.6')
-        $real | Should -Be ($want + @('26.1', '26.2', '26.3', '26.4', '26.5', '27.1', '27.2', '27.3', '27.4', '27.5', '29.1'))
+        $want += @('26.1', '26.2', '26.3', '26.4', '26.5', '27.1', '27.2', '27.3', '27.4', '27.5', '27.6', '27.7', '27.8', '27.9')
+        $real | Should -Be ($want + @('29.1'))
         $verbs = 'Remove|Set|Add|Clear|Stop|Suspend|Resume|Register|Unregister|Disable|Enable|Grant|Rename|Install|Restart|Invoke|Move|Copy|New'
         $verbs += '|Mount|Dismount'
         # The wizard's own functions with such a verb: Clear-PendingInput drops keys that were typed ahead of a question.
@@ -130,7 +131,8 @@ Describe 'Chapter 2 as a dry run' {
             'Set-DrainPausePlan', 'Set-DrainRecordPaused', 'Set-DrainPlacementPlan', 'Set-DrainResumePlan', 'Invoke-ChapterTwoDrainPause',
             'Invoke-ChapterTwoDrainResume', 'Invoke-ChapterTwoPlacementOut', 'Invoke-ChapterTwoPlacementIn', 'Invoke-InstallShutStep',
             'Set-InstallShutPlan', 'Invoke-InstallMediaStep', 'Set-InstallMediaPlan', 'Invoke-InstallRunStep', 'Set-InstallRunPlan',
-            'Set-InstallShutRead', 'Set-InstallShutBlind')
+            'Set-InstallShutRead', 'Set-InstallShutBlind', 'Invoke-ChapterTwoOnNewServer', 'Set-NewSettingsPlan', 'Invoke-NewSettingsStep',
+            'Set-NewDrivesPlan', 'Invoke-NewDrivesStep', 'Invoke-NewVerifyStep', 'Set-NewArcPlan', 'Invoke-NewArcStep')
         # A command of Windows that changes something is CALLED in one part only, the install of the tools, and there are exactly
         # three. The parser of PowerShell finds the calls: a command that a text only names (the command line a step shows) is none.
         $found = @{}
@@ -163,7 +165,13 @@ Describe 'Chapter 2 as a dry run' {
         # switched off without its system being asked in one case alone: nobody can reach that system), the part that
         # opens one port of this server for the install image and closes it again, and the part that builds the image:
         # it opens Microsoft's image and a copy of its installer on this server, and closes both again. The two parts
-        # compile the small pieces of C# which hand the image out and write it. No other part calls a command that changes.
+        # compile the small pieces of C# which hand the image out and write it; and the parts of the steps that work in
+        # the system which was just installed: the one part that reaches it (a remote session over HTTPS, as its local
+        # administrator), the part whose script sets its first settings, and the part whose script clears its data
+        # drives. Those two scripts run on the new system alone, after the question of their step, and the second after
+        # the service tag of the server was typed; and the part of step 27.9, whose script runs Microsoft's own command
+        # for the registration with Azure Arc on the new system, after the question of that step. No other part calls a
+        # command that changes.
         $may = @{ 'Tools/Install.ps1' = @('Install-Module', 'Install-PackageProvider', 'Install-WindowsFeature')
             'Azure/SignIn.ps1' = @('Disable-AzContextAutosave'); 'Who/Ask.ps1' = @('Set-AzContext'); 'Parameters/File.ps1' = @('Move-Item')
             'Subscription/Read.ps1' = @('Invoke-AzRestMethod'); 'Azure/Rest.ps1' = @('Invoke-AzRestMethod')
@@ -177,7 +185,10 @@ Describe 'Chapter 2 as a dry run' {
             'Install/MediaStep.ps1' = @('Dismount-ChapterTwoMedia', 'Mount-ChapterTwoMedia')
             'Install/RunStep.ps1' = @('Dismount-ChapterTwoMedia', 'Set-ChapterTwoBootOnce', 'Set-ChapterTwoServerPower')
             'Install/Serve.ps1' = @('Add-Type', 'New-NetFirewallRule', 'Remove-NetFirewallRule')
-            'Install/Image.ps1' = @('Add-Type', 'Dismount-DiskImage', 'Dismount-WindowsImage', 'Mount-DiskImage', 'Mount-WindowsImage') }
+            'Install/Image.ps1' = @('Add-Type', 'Dismount-DiskImage', 'Dismount-WindowsImage', 'Mount-DiskImage', 'Mount-WindowsImage')
+            'NewSystem/Remote.ps1' = @('Invoke-Command', 'New-PSSessionOption'); 'NewSystem/SettingsStep.ps1' = @('New-Item', 'Set-Item', 'Set-ItemProperty')
+            'NewSystem/DrivesRead.ps1' = @('Clear-Disk', 'Remove-StoragePool', 'Remove-VirtualDisk', 'Set-Disk', 'Set-StoragePool')
+            'NewSystem/ArcStep.ps1' = @('Invoke-AzStackHciArcInitialization') }
         foreach ($part in $may.Keys) { @($found[$part]) | Should -Be $may[$part] -Because $part }
         # Chapter 2 sends an iDRAC a change from one part only, the one of the install (Idrac/Change.ps1). Every other part
         # sends nothing but reads: where it sends a request itself, the request names no method, and a request without one
