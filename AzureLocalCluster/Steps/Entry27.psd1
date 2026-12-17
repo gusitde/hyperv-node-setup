@@ -41,28 +41,34 @@
         },
         @{
             Id = '27.2'; Name = 'Settings of the server'
-            Marks = @()
+            Marks = @(
+                'WRITES ONE FILE'
+            )
             What = @(
-                'reads through the iDRAC what the system needs in the server''s own settings, as six lines:',
-                'UEFI, Secure Boot, a TPM 2.0 that is on, virtualization, and the drive that the system is',
-                'installed on. That drive is the virtual disk of the boot card (BOSS, of any kind): the card',
-                'must hold two healthy drives, and its virtual disk must be a mirror (RAID 1) of both, and',
-                'whole. A card with one drive alone, with no virtual disk, or with a mirror that runs on one',
-                'drive is MISSING. In this version nothing is set: a line that is not OK says where it is',
-                'set.'
+                'reads through the iDRAC what the system needs in the server''s own settings: UEFI, Secure',
+                'Boot, a TPM 2.0 that is on, virtualization, and the drive that the system is installed on.',
+                'That drive is the virtual disk of the boot card (BOSS, of any kind): the card must hold two',
+                'healthy drives, and its virtual disk must be a mirror (RAID 1) of both, and whole. A card',
+                'with one drive alone, with no virtual disk, or with a mirror that runs on one drive is',
+                'MISSING. It also reads the firmware of every part of the server (BIOS, iDRAC, boot card,',
+                'network ports, storage controller, drives) and keeps the list in a file next to the script;',
+                'for a cluster that starts with two servers, a part that carries another firmware on the two',
+                'servers is MISSING, with both versions. In this version nothing is set or updated on the',
+                'server: a line that is not OK says where it is set.'
             )
             Why = @(
-                'Azure Local does not install without these settings, and says so only late. And Windows',
-                'shows one disk for the boot card whatever is behind it: only the iDRAC tells a mirror from',
-                'one drive alone.'
+                'Azure Local does not install without these settings, and says so only late. Windows shows',
+                'one disk for the boot card whatever is behind it: only the iDRAC tells a mirror from one',
+                'drive alone. And a network adapter whose firmware is older than its twin''s, or does not fit',
+                'the driver, can leave a new node without a network port.'
             )
             Risk = @()
-            Command = 'GET .../Bios; GET .../Storage, its BOSS controller, its drives and its volume (reads only)'
+            Command = 'GET .../Bios; GET .../Storage (the BOSS controller, its drives, its volume); GET /redfish/v1/UpdateService/FirmwareInventory'
             Shows = @()
             Ask = ''
             Word = ''
             Hint = ''
-            Reads = '6 of 6 lines are OK'
+            Reads = '8 of 8 lines are OK'
         },
         @{
             Id = '27.3'; Name = 'Erase every drive'

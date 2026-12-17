@@ -43,7 +43,9 @@
     the server that is installed, proves by the service tag that it is that server's, and signs in with the
     account that is typed (the password is not shown, not logged and not saved; the entry signs out at its
     end); 27.2, the settings of the server, reads UEFI, Secure Boot, the TPM and virtualization through the
-    iDRAC, and the boot card (BOSS, of any kind): its two drives must be a mirror (RAID 1) that is whole.
+    iDRAC, and the boot card (BOSS, of any kind): its two drives must be a mirror (RAID 1) that is whole. It
+    also reads the firmware of every part, keeps the list in the file HyperV-Node.firmware.json, and compares
+    the servers that start the cluster together: a part with another firmware on each is said with both.
 
 .DESCRIPTION
     Run it on the loaner, the server on which Setup-HyperVNode.ps1 runs, in Windows PowerShell 5.1 as
