@@ -106,15 +106,18 @@ function Get-CablesShort {
     return ($Text.Substring(0, $Max - 3) + '...')
 }
 
-# The rows that the step shows: one per port, with what it hears and what the device says.
+# The rows that the step shows: one per port, with what it hears and what the device says. A device that said
+# nothing of a setting gets no word of it: "nothing said" is asked of the value itself, because a list made of
+# nothing counts as one thing.
 function Get-CablesRows {
     param([object[]]$Neighbours)
     return @($Neighbours | ForEach-Object {
             $says = @()
             if ($_.FrameSize -gt 0) { $says += "frame size $($_.FrameSize)" }
             if ($_.Vlan -gt 0) { $says += "VLAN $($_.Vlan)" }
-            if ($null -ne $_.Pfc -and @($_.Pfc).Count -eq 0) { $says += 'PFC on no priority' }
-            if (@($_.Pfc).Count -gt 0) { $says += "PFC on priority $(@($_.Pfc) -join ', ')" }
+            $pfc = $null -ne $_.Pfc
+            if ($pfc -and @($_.Pfc).Count -eq 0) { $says += 'PFC on no priority' }
+            if ($pfc -and @($_.Pfc).Count -gt 0) { $says += "PFC on priority $(@($_.Pfc) -join ', ')" }
             if ($_.Ets) { $says += 'ETS' }
             $hears = 'nothing'
             if ($_.Heard) { $hears = "$(Get-CablesShort -Text $_.Device), its port $($_.DevicePort)" }
