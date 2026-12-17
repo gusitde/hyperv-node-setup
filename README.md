@@ -446,6 +446,106 @@ warning at the top of this page and the guide chapter on phase 5 before you choo
   <br><sub>The end of a run that moved two VMs, from a stored run on the stand-in server. The times are 00:00 because nothing really moves there.</sub>
 </p>
 
+## Chapter 2: build the new Azure Local cluster
+
+> **Where it is.** Chapter 2 is on the `chapter-2` branch and is in no release yet: the newest
+> release, 2.4.5, holds chapter 1 alone. This section is brought up to date with every change to that
+> branch. Last change: 17 December 2026.
+
+Chapter 1 gets a loaner server ready and moves the first VMs to it. Chapter 2 does the rest of a move
+from an old cluster to a new Azure Local system: it frees one node of the old cluster, builds the new
+cluster on that server, and brings the other servers over, one in one run. It is on the same first
+page, under the numbers 20 to 30, and a step is shown, explained and asked first, as in chapter 1.
+The wizard does the work itself, from the loaner: on a server that becomes a node through a remote
+session, and through that server's iDRAC. Nothing is typed by hand beside it.
+
+```
+  Chapter 2 - The new cluster: free one node, build the cluster on it, bring the others over
+    20) Requirements and rights: is everything there before the work starts?
+    21) Give the person who does the work the rights for it (for an administrator)
+    22) The parameters of the new cluster: names, addresses, the unit, where it lives in Azure
+    23) Plan and fit: do the workloads fit at every stage? (it only reads)
+    24) Pause one node of the old cluster and move its workloads to the other nodes
+    25) Hand the paused node to the new cluster (it stays paused in the old one)
+    26) Prepare a server for the new cluster (its readiness; its data drives are cleared after the typed word)
+    27) Install a server through its iDRAC and register it with Azure Arc
+    28) Form the new cluster from one server
+    29) Add a new server to an existing cluster (it reads the cluster first)
+    30) Take down the old cluster and remove everything it left
+```
+
+A step is **real** (it does its work) or a **dry run** (it shows what it will do and asks its
+question, and changes nothing). The first page marks an entry that still has dry steps with `~`. In
+this build 31 of the 68 steps are real:
+
+| Entry | What it does | In this build |
+| --- | --- | --- |
+| 20 Requirements and rights | Installs the PowerShell tools of Microsoft on the loaner after a yes, signs in to Azure for this window, lets you choose the subscription, the resource group and the place in Active Directory from lists, and reads whether the subscription and the person who does the work are ready | 5 of 8 steps real |
+| 21 Give the rights | For the administrator: gives the person who does the work exactly the rights of a deployment, in Azure and in Active Directory, each explained, asked, read back and recorded | 6 of 8 real |
+| 22 The parameters | Asks the names and addresses of the new cluster, writes them into one parameters file, and reads whether the names and addresses are free | 3 of 4 real |
+| 23 Plan and fit | Reads whether the workloads fit at every stage of the move | dry run |
+| 24 Pause one node | Reads the old cluster, records what is on the node, pauses the node with drain after its name was typed, takes it out of the VM placement of Azure Local, verifies, and resumes it when the entry is chosen again | all 6 real |
+| 25 Hand the paused node over | Names the paused node as a server of the plan. The node stays a paused member of the old cluster | dry run |
+| 26 Prepare a server | Reads the server, lets Microsoft's own checker judge its hardware and its way to Azure, and reads its cables by LLDP | 5 of 6 real; the clearing of the data drives is a dry run |
+| 27 Install a server | Signs in to the iDRAC of the server, reads its settings and its boot mirror, shuts its old system down, builds its install image, installs it on the boot mirror and watches the install | 5 of 8 real; the first settings, the verification and the registration with Azure Arc are a dry run |
+| 28 Form the new cluster | Forms the new Azure Local system from one server | dry run |
+| 29 Add a new server to an existing cluster | Reads the cluster that gets the server (its nodes, its version, where it lives in Azure, its networks, its storage, its witness) and judges whether it can take one more | 1 of 6 real |
+| 30 Take down the old cluster | Removes the old cluster as a whole, and everything it left, when it carries nothing any more | dry run |
+
+**The rules that chapter 2 keeps.** Each comes from Microsoft's documentation of Azure Local or from
+a server in the field, and each is a line that the wizard reads before it acts:
+
+- **No node is taken out of an Azure Local system.** Microsoft removes no node for good. The node
+  that entry 24 pauses stays a member of the old cluster, paused, for the rest of the project; its
+  server is what the new cluster is built on. The old cluster goes as a whole, in entry 30.
+- **A cluster whose storage is cabled server to server takes no further node.** A switchless system
+  of two or more nodes is deployed again to grow, so entry 29 reads such a cluster as MISSING and
+  adds nothing. One node becomes two with or without a switch; from two on, only through switches.
+- **One server in one run**, from the install image of the version that the cluster runs.
+- **A node is paused only when the others can carry everything.** Every running VM must fit whole on
+  another node with memory to spare, every VM must be a role of the cluster, and the others must hold
+  the cluster alone. One line that is MISSING stops the entry before its question.
+- **The system goes on the boot mirror and nowhere else.** The boot card (BOSS, of any kind) must
+  hold two healthy drives in a mirror (RAID 1) that is whole: only the iDRAC tells that from one
+  drive alone. The answer file names that one disk, and a script in the installer proves it by its
+  model before anything is written: another disk is refused, and nothing is changed. No data drive is
+  touched by the install.
+- **The boot mirror is cleaned before Windows Setup starts.** Windows Setup asks a question that no
+  script can answer when its disk still holds a system, and no answer file takes it away.
+- **A server that carries workloads is never prepared and never shut down**: a server with VMs, and
+  a node of a running cluster that this wizard has not paused, fail the step. A system is asked to
+  shut down and is never forced, whether it could be read or not. One case alone ends in a hard
+  switch-off: within the last day the wizard's own install on that server got as far as Windows
+  Setup reading the system image, so its old system is gone and what runs there is the installer.
+- **A word that names the target.** A step that pauses a node, shuts a server down or installs it is
+  answered with the name of the node or the service tag of the server, typed.
+
+**What changed, newest first**
+
+- **17 December 2026: the install through the iDRAC (steps 27.3, 27.4, 27.5).** The old system is
+  asked to shut down. The install image of the server is built on the loaner: Microsoft's image, an
+  answer file that names the boot mirror, a script in its installer that proves and cleans that disk
+  before Windows Setup, and a first-start script. It is offered to the iDRAC as a virtual drive, over
+  one port that is opened for the iDRAC and the new address alone. The server starts once from it
+  and is watched from outside, with a picture of its screen every minute, until the new system calls
+  under its planned name. When the entry ends, the image, which holds a password, is deleted and the
+  port is closed. The password of the local administrator must be as Azure Local wants it: 14
+  characters or more.
+- **17 December 2026: entry 26 in the order of the work**, with the readiness check before the way
+  to Azure and the data drives last. A node of a running cluster is prepared only when this wizard
+  paused it and its cluster says so.
+- **17 December 2026: entry 24 is real, and entry 25 says what Azure Local allows.** The pause with
+  drain, the VM placement, the verification and the resume are done by the wizard. Entry 25 no longer
+  takes the node out of its cluster: it stays paused there.
+- **17 December 2026: entry 29 adds a new server to an existing cluster**, its second, its third and
+  so on, and reads that cluster first.
+- **16 December 2026: the server before the install.** The way to Azure through the firewall
+  (Microsoft's checker and the addresses of the region), the cables read by LLDP, the mirror of the
+  boot card and the firmware of every part read through the iDRAC.
+- **16 December 2026: the start of chapter 2.** The first page in two chapters with marks, the kit
+  that carries chapter 2, and entries 20 to 22: the tools, who and where, the Azure subscription, the
+  rights in Azure and in Active Directory, and the parameters file.
+
 ## What is in the box
 
 The zip `HyperV-Node-Setup-<version>.zip` holds one folder, `HyperV-Node-Setup`, with exactly what
@@ -456,7 +556,7 @@ the server needs:
 | `Setup-HyperVNode.ps1` | The wizard: start this one |
 | `HyperVNode/` | Its code, as a PowerShell module of small files, and `HyperVNode/Parts.psd1`, the list of those files |
 | `AzureLocalCluster/` | Chapter 2 (the new cluster): its code and the steps of its entries 20 to 30, and `AzureLocalCluster/Parts.psd1`, the list of its part files. It stays next to `HyperVNode/`: the first page starts its entries from there |
-| `Setup-AzureLocalCluster.ps1` | Chapter 2 alone, without the first page. In this version every entry of chapter 2 is a dry run: it shows its steps and asks its questions, and changes nothing |
+| `Setup-AzureLocalCluster.ps1` | Chapter 2 alone, without the first page. A step of chapter 2 is real or a dry run: a dry step shows what it will do and asks its question, and changes nothing. Which steps are real is in "Chapter 2" above |
 | `Update-HyperVNode.ps1` | Puts this version into the folder of the wizard you already use, and keeps what the wizard saved there (way 2 above) |
 | `HyperV-Node.example.json` | The settings as a file, for a run without the questions |
 | `REPORT-TEMPLATE.html` | The page of the sizing report: the wizard fills it; keep it next to the script |
@@ -473,7 +573,7 @@ sources of the pages and this README are not in the zip.
 | In the repository | What it is |
 | --- | --- |
 | `HyperVNode/` | The module: `Start` (first page, phases), `Flow` (the step engine), `Phases`, `Setup`, `Storage`, `Network`, `HostRole`, `VM`, `Cluster`, `Move`, `Scan`, `Report`, `Readiness`, `Settings`, `Wizard`, `UI`, `Core` |
-| `AzureLocalCluster/` | The module of chapter 2: `Start` (its own page), `Flow` (how a dry step is shown and asked), `Steps` (one data file per entry, `Entry20.psd1` to `Entry30.psd1`). How a line is written, a question asked and a step logged is the code of `HyperVNode/`, loaded from there and not copied |
+| `AzureLocalCluster/` | The module of chapter 2: `Start` (its own page), `Flow` (how a step is shown and asked), `Steps` (one data file per entry, `Entry20.psd1` to `Entry30.psd1`), and one folder for each subject of the real steps (`Tools`, `Who`, `Subscription`, `Give`, `Parameters`, `Server`, `Firewall`, `Cables`, `Idrac`, `Install`, `Drain`, `Cluster` and others). How a line is written, a question asked and a step logged is the code of `HyperVNode/`, loaded from there and not copied |
 | `tests/` | Pester tests by subject, with every Windows cmdlet stubbed and a stand-in server, so they run wherever PowerShell 7 runs |
 | `tools/` | `Test-CodeRules.ps1` and `Test-SourceRules.py` check the code rule; `Test-MockupRuns.py` checks that every console line of the phase 5 screens of the mock-up is a line of a stored run; `build_readme_pictures.py` builds the pictures of this page from the stored runs; `build_release.py` makes the release zip, and `build_release.py --parts` writes `HyperVNode/Parts.psd1` and `AzureLocalCluster/Parts.psd1` (run it after a part file is added or removed) |
 | `source/` | The sources of the four pages, `guide/`, `report/`, `mockup/` and `dryrun/` (with the stored runs in `dryrun/runs/`), and their build scripts `source/build_*.py`; `readme/pictures.json` names the lines of each picture of this page |

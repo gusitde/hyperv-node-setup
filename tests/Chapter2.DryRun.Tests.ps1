@@ -111,8 +111,9 @@ Describe 'Chapter 2 as a dry run' {
         $real = @($ids | Where-Object { Test-Path -LiteralPath "function:New-ChapterTwoRealStep$($_ -replace '\.', 'x')" })
         $want = @('20.1', '20.2', '20.3', '20.4', '20.5', '21.1', '21.2', '21.4', '21.5', '21.6', '21.8', '22.1', '22.2', '22.3')
         $want += @('24.1', '24.2', '24.3', '24.4', '24.5', '24.6')
-        $real | Should -Be ($want + @('26.1', '26.2', '26.3', '26.4', '26.5', '27.1', '27.2', '29.1'))
+        $real | Should -Be ($want + @('26.1', '26.2', '26.3', '26.4', '26.5', '27.1', '27.2', '27.3', '27.4', '27.5', '29.1'))
         $verbs = 'Remove|Set|Add|Clear|Stop|Suspend|Resume|Register|Unregister|Disable|Enable|Grant|Rename|Install|Restart|Invoke|Move|Copy|New'
+        $verbs += '|Mount|Dismount'
         # The wizard's own functions with such a verb: Clear-PendingInput drops keys that were typed ahead of a question.
         $ours = @('Clear-PendingInput', 'Invoke-DryStep', 'Invoke-ChapterTwoSteps', 'Invoke-ChapterTwoEntry', 'Invoke-ChapterTwoPage',
             'Invoke-ChapterTwoFromPage', 'Invoke-AzureLocalCluster', 'Invoke-FlowStep', 'Invoke-ToolsStep', 'Install-ChapterTwoNuGet',
@@ -127,7 +128,9 @@ Describe 'Chapter 2 as a dry run' {
             'Set-ChapterTwoIdracSystem', 'Invoke-CablesStep', 'Enable-ChapterTwoPortAgents', 'Disable-ChapterTwoPortAgents', 'Invoke-ClusterStep',
             'Invoke-DrainCheckStep', 'Invoke-DrainRecordStep', 'Invoke-DrainPauseStep', 'Invoke-DrainVerifyStep', 'Invoke-DrainResumeStep',
             'Set-DrainPausePlan', 'Set-DrainRecordPaused', 'Set-DrainPlacementPlan', 'Set-DrainResumePlan', 'Invoke-ChapterTwoDrainPause',
-            'Invoke-ChapterTwoDrainResume', 'Invoke-ChapterTwoPlacementOut', 'Invoke-ChapterTwoPlacementIn')
+            'Invoke-ChapterTwoDrainResume', 'Invoke-ChapterTwoPlacementOut', 'Invoke-ChapterTwoPlacementIn', 'Invoke-InstallShutStep',
+            'Set-InstallShutPlan', 'Invoke-InstallMediaStep', 'Set-InstallMediaPlan', 'Invoke-InstallRunStep', 'Set-InstallRunPlan',
+            'Set-InstallShutRead', 'Set-InstallShutBlind')
         # A command of Windows that changes something is CALLED in one part only, the install of the tools, and there are exactly
         # three. The parser of PowerShell finds the calls: a command that a text only names (the command line a step shows) is none.
         $found = @{}
@@ -154,7 +157,13 @@ Describe 'Chapter 2 as a dry run' {
         # server on for its ports, after the yes of that step, and off again where it was off; and the one part of entry
         # 24 that pauses a node of the old cluster with drain and resumes it, and takes it out of the VM placement of
         # Azure Local and puts it in again: Microsoft's own four commands for suspending and resuming a machine, each
-        # after the question of its step. No other part calls a command that changes.
+        # after the question of its step; and the parts of the install of entry 27: the one part that sends an iDRAC a
+        # change (the power of the server, its virtual drive, its one start from that drive, a picture of its screen), the
+        # steps that call it for the power, the start and the virtual drive, each after its own question (a server is
+        # switched off without its system being asked in one case alone: nobody can reach that system), the part that
+        # opens one port of this server for the install image and closes it again, and the part that builds the image:
+        # it opens Microsoft's image and a copy of its installer on this server, and closes both again. The two parts
+        # compile the small pieces of C# which hand the image out and write it. No other part calls a command that changes.
         $may = @{ 'Tools/Install.ps1' = @('Install-Module', 'Install-PackageProvider', 'Install-WindowsFeature')
             'Azure/SignIn.ps1' = @('Disable-AzContextAutosave'); 'Who/Ask.ps1' = @('Set-AzContext'); 'Parameters/File.ps1' = @('Move-Item')
             'Subscription/Read.ps1' = @('Invoke-AzRestMethod'); 'Azure/Rest.ps1' = @('Invoke-AzRestMethod')
@@ -163,13 +172,36 @@ Describe 'Chapter 2 as a dry run' {
             'Server/Checker.ps1' = @('Invoke-AzStackHciConnectivityValidation', 'Invoke-AzStackHciHardwareValidation', 'New-PSSession', 'Remove-PSSession')
             'Idrac/Open.ps1' = @('Enable-IdracTls', 'Invoke-IdracRequest', 'New-IdracSession')
             'Cables/Read.ps1' = @('Disable-NetLldpAgent', 'Enable-NetLldpAgent')
-            'Drain/Change.ps1' = @('New-MocPhysicalNode', 'Remove-MocPhysicalNode', 'Resume-ClusterNode', 'Suspend-ClusterNode') }
+            'Drain/Change.ps1' = @('New-MocPhysicalNode', 'Remove-MocPhysicalNode', 'Resume-ClusterNode', 'Suspend-ClusterNode')
+            'Idrac/Change.ps1' = @('Invoke-IdracRequest'); 'Install/ShutStep.ps1' = @('Set-ChapterTwoServerPower')
+            'Install/MediaStep.ps1' = @('Dismount-ChapterTwoMedia', 'Mount-ChapterTwoMedia')
+            'Install/RunStep.ps1' = @('Dismount-ChapterTwoMedia', 'Set-ChapterTwoBootOnce', 'Set-ChapterTwoServerPower')
+            'Install/Serve.ps1' = @('Add-Type', 'New-NetFirewallRule', 'Remove-NetFirewallRule')
+            'Install/Image.ps1' = @('Add-Type', 'Dismount-DiskImage', 'Dismount-WindowsImage', 'Mount-DiskImage', 'Mount-WindowsImage') }
         foreach ($part in $may.Keys) { @($found[$part]) | Should -Be $may[$part] -Because $part }
-        # Chapter 2 sends an iDRAC nothing but reads: where a part of it sends a request itself, the request names no
-        # method, and a request without one is a GET. The sign-in and the sign-out are the wizard's own functions.
+        # Chapter 2 sends an iDRAC a change from one part only, the one of the install (Idrac/Change.ps1). Every other part
+        # sends nothing but reads: where it sends a request itself, the request names no method, and a request without one
+        # is a GET. The sign-in and the sign-out are the wizard's own functions.
+        $sends = @{}
         foreach ($part in @((Import-PowerShellDataFile -LiteralPath (Join-Path $script:C2Root 'Parts.psd1')).Parts)) {
-            [System.IO.File]::ReadAllText((Join-Path $script:C2Root $part)) | Should -Not -Match 'Invoke-IdracRequest[^\r\n]*-Method' -Because $part
+            if ([System.IO.File]::ReadAllText((Join-Path $script:C2Root $part)) -match 'Invoke-IdracRequest[^\r\n]*-Method') { $sends[$part] = $true }
         }
+        @($sends.Keys) | Should -Be @('Idrac/Change.ps1')
+        # The picture of the screen is a request that an iDRAC takes as a change too: two steps alone ask for it, the
+        # one that watches the install and the one that shows a server which nobody can read before it is switched off.
+        $screens = @{}
+        foreach ($part in @($found.Keys)) {
+            if ([System.IO.File]::ReadAllText((Join-Path $script:C2Root $part)) -match '(?m)^[^#\r\n]*Save-ChapterTwoScreen -') { $screens[$part] = $true }
+        }
+        @($screens.Keys | Sort-Object) | Should -Be @('Install/RunStep.ps1', 'Install/ShutStep.ps1')
+        # A change is sent to an iDRAC through one function, and that function is called in its own part alone: every
+        # other part asks for a change by one of the named functions of that part (the power, the virtual drive, the
+        # one start from it), which the list above ties to the steps that may call them.
+        $senders = @{}
+        foreach ($part in @($found.Keys)) {
+            if ([System.IO.File]::ReadAllText((Join-Path $script:C2Root $part)) -match '(?m)^[^#\r\n]*Send-ChapterTwoIdracChange -') { $senders[$part] = $true }
+        }
+        @($senders.Keys) | Should -Be @('Idrac/Change.ps1')
         # An access list of the directory is written in one part only, through the directory's own interface: step 21.6
         # adds one entry there, for its object only, after the sign-in name of the account was typed. No part calls dsacls:
         # that tool hands a right down to the objects below unless it is told otherwise.

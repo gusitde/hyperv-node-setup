@@ -6,14 +6,15 @@
     Title = 'Install a server through its iDRAC and register it with Azure Arc'
     Page = 'Install a server through its iDRAC and register it with Azure Arc'
     Runs = 'the loaner, through the iDRAC of the server and then the new system on it'
-    Kind = 'It erases every drive of that server and installs it anew.'
+    Kind = 'It shuts that server down and installs it anew: the system on its boot mirror is replaced.'
     Lead = @(
         'The server gets the Azure Local system. Nobody stands at the server: the loaner speaks to',
         'its iDRAC, offers the install image, waits for Windows Setup without touching it, and',
         'registers the new system with Azure. Name, address and iDRAC come from the parameters file.'
     )
     Back = @(
-        'None for the erase. A failed install is started again from step 27.4.'
+        'None once Windows Setup has begun: the old system of the server is gone then. A failed',
+        'install is started again by choosing this entry again.'
     )
     Steps = @(
         @{
@@ -28,7 +29,7 @@
                 'server''s own page. The entry signs out of the iDRAC when it ends.'
             )
             Why = @(
-                'every later step acts on this server through its iDRAC. A wrong address would erase the',
+                'every later step acts on this server through its iDRAC. A wrong address would install the',
                 'wrong server.'
             )
             Risk = @()
@@ -71,30 +72,43 @@
             Reads = '8 of 8 lines are OK'
         },
         @{
-            Id = '27.3'; Name = 'Erase every drive'
+            Id = '27.3'; Name = 'Shut down the old system'
             Marks = @(
-                'ERASES EVERY DRIVE OF THE SERVER',
-                'NO WAY BACK'
+                'SWITCHES THE SERVER OFF'
             )
             What = @(
-                'the iDRAC overwrites every drive of the server, the boot drive too. That takes about an',
-                'hour; the server switches itself off when it is done. The old 22H2 system of the server goes',
-                'with it.'
+                'the server is switched off through its iDRAC, after its service tag was typed. Before the',
+                'question the server is read once more, under the name it had when entry 26 read it. A server',
+                'that still has VMs, and a node of a running cluster that this wizard has not paused, are',
+                'never switched off from here; a name that now reaches another server fails the step. A',
+                'system that answers is asked to shut down, and the step waits, ten minutes at most: nothing',
+                'is forced, and a system that does not shut down is left running. The same read tells which',
+                'of the disks of the server is the boot mirror, and the number is kept: the install goes to',
+                'that disk. A system that does not answer cannot be read: the step shows a picture of its',
+                'screen, says that nobody read it, and asks it to shut down all the same; it is not forced',
+                'either, because it may still carry VMs. One case alone ends in a hard switch-off, two',
+                'minutes after the server was asked: within the last day an install of this wizard began on',
+                'the server and has not ended. It began when Windows Setup read the system image, which it',
+                'does only after the old system was cleaned from the boot mirror: what runs there is the',
+                'installer. A server that is off is left as it is.'
             )
             Why = @(
-                'Windows Setup stops with a question that no script can answer when the install drive already',
-                'holds a system. And nothing of the old cluster stays readable on a server that starts a new',
-                'one.'
+                'the install starts the server from the install image, and that is done from a server that is',
+                'off. From here on a node that entry 24 paused is down in its old cluster. It stays a member',
+                'of it: Azure Local takes no node out of a system.'
             )
             Risk = @(
-                'everything on this server is gone for good. It has no system until step 27.5 has run.'
+                'the server is off until step 27.5 has installed it. Until then its old system is still on',
+                'its boot mirror, and starts again when the server is switched on. For a system that does not',
+                'answer, look at the picture of its screen before you type its service tag: nobody read what',
+                'it carries.'
             )
-            Command = 'iDRAC: SystemErase with OverwritePD (by Redfish), then one start into the Lifecycle Controller'
+            Command = 'iDRAC: ComputerSystem.Reset (GracefulShutdown); GET the power state until it is Off'
             Shows = @()
-            Ask = 'Erase every drive of the server with the service tag ABC1234?'
+            Ask = 'Shut down the system that runs on AZN-01 (service tag ABC1234) now?'
             Word = 'ABC1234'
             Hint = 'the service tag of the server (ABC1234)'
-            Reads = 'the iDRAC reports the erase as completed; the server is off'
+            Reads = 'AZN-01 is switched off'
         },
         @{
             Id = '27.4'; Name = 'Install media'
@@ -103,47 +117,75 @@
                 'OPENS ONE PORT ON THIS SERVER'
             )
             What = @(
-                'the Azure Local image of the parameters file is joined with an answer file for this server',
-                '(its new name AZN-01, its address, the install drive chosen by its model, and the',
-                'administrator''s password, asked twice and never shown) and is offered to the iDRAC as a',
-                'virtual drive, from this server over HTTP.'
+                'asks which port of the server is cabled to the management network (from the list of the',
+                'iDRAC; the one port with a link is proposed), which address of this server the iDRAC',
+                'reaches, the Azure Local image when the parameters do not name it, and the password of the',
+                'local administrator of the new system, twice, never shown. The disk that the system goes on',
+                'is the boot mirror, by the number that the old system of the server gave it (step 27.3 read',
+                'it; it is asked when nobody could read it). Then it builds the install image of this server:',
+                'the Azure Local image, with an answer file (the new name AZN-01, the time zone, the password',
+                'in the form that Setup reads, and that one disk) and two scripts. One is put into the',
+                'installer and runs before Windows Setup: it proves by the model of the disk (DELLBOSS) that',
+                'the number is the boot mirror, cleans that disk and no other, and starts Windows Setup. A',
+                'disk that is not the mirror is refused: nothing is changed, and the screen names the disk',
+                'that is. The other runs at the first start of the new system: it sets the address of the',
+                'parameters file on the chosen port, opens remote management, and calls this server. The',
+                'image is offered to the iDRAC as its virtual drive, from this server over HTTP, on a port',
+                'opened for the iDRAC and the new address alone, under a path made for this run. An image',
+                'that is in the virtual drive already is taken out first. The server is not started here.'
             )
             Why = @(
-                'the install then needs no hand at the console. The image must be deployment media of the',
-                'version the cluster runs: Azure refuses a server that was installed from update media.'
+                'the install then needs no hand at the console. Windows Setup asks a question that no script',
+                'can answer when its disk still holds a system, so the disk is cleaned before Setup starts.',
+                'And on a server with an HBA the first disk that the installer sees is a data drive: the disk',
+                'is named and proven, never guessed. The image must be of the version the cluster runs.'
             )
             Risk = @(
-                'the answer file holds the administrator''s password of the new server until the install has',
-                'read it. It is deleted in step 27.5.'
+                'the install image holds the password of the local administrator in the form that Setup reads',
+                '(not encrypted). It lies in a folder that only administrators of this server can read, and',
+                'is deleted when this entry ends, however it ends. It travels to the iDRAC over HTTP: who can',
+                'listen on the management network between this server and the iDRAC could read it. When the',
+                'window is closed while the entry runs, the image stays until this step runs again, which',
+                'deletes it first.'
             )
-            Command = '(the image and its answer file are written on this server); iDRAC: VirtualMedia.InsertMedia'
+            Command = 'Mount-WindowsImage; New-NetFirewallRule; (the image is built); VirtualMedia.InsertMedia'
             Shows = @()
             Ask = 'Make the install media for AZN-01 and offer it to its iDRAC?'
             Word = ''
             Hint = ''
-            Reads = 'the iDRAC holds the image as a virtual drive and has read its first bytes from this server'
+            Reads = 'the iDRAC holds the install image of AZN-01 (7 GB); port 47311 is open for it'
         },
         @{
             Id = '27.5'; Name = 'Install'
             Marks = @(
-                'INSTALLS THE SYSTEM'
+                'INSTALLS THE SYSTEM',
+                'NO WAY BACK'
             )
             What = @(
-                'the server starts once from the virtual drive and installs by itself, about 40 minutes with',
-                'its own restarts. The wizard does not touch it meanwhile: once a minute it takes a picture',
-                'of the server''s screen through the iDRAC and names the file.'
+                'the server is told to start once from the virtual drive, and is switched on. Windows Setup',
+                'then runs alone, about 40 minutes with its own restarts: it replaces what is on the boot',
+                'mirror and touches no other drive. The wizard does not touch the server meanwhile. Once a',
+                'minute it says how much of the image the server has read, and takes a picture of its screen',
+                'through the iDRAC (the file is named). The step ends when the new system calls this server',
+                'under its planned name, or after 150 minutes without that call; it gives up after 15 minutes',
+                'when the iDRAC never read the image. However it ends, the server is told to start from its',
+                'own disk again, and the image is taken out of the virtual drive.'
             )
             Why = @(
-                'Windows Setup must not be interrupted. A restart from outside in the middle leaves a drive',
-                'that does not start.'
+                'Windows Setup must not be interrupted: a restart from outside in the middle leaves a drive',
+                'that does not start. And nobody can sign in to Windows Setup, so the picture of the screen',
+                'is the one way to see what it shows.'
             )
-            Risk = @()
-            Command = 'iDRAC: start once from the virtual drive; ComputerSystem.Reset'
+            Risk = @(
+                'the old system of the server is gone when Windows Setup has begun. There is no way back to',
+                'it.'
+            )
+            Command = 'iDRAC: start once from the virtual drive; ComputerSystem.Reset (On); then it watches'
             Shows = @()
-            Ask = 'Start the install of AZN-01?'
-            Word = ''
-            Hint = ''
-            Reads = 'the server answers as AZN-01 with the build of the image, from the boot mirror; the virtual drive is removed, the answer file deleted'
+            Ask = 'Install the new system on AZN-01 (service tag ABC1234) now? What is on its boot mirror is replaced.'
+            Word = 'ABC1234'
+            Hint = 'the service tag of the server (ABC1234)'
+            Reads = 'AZN-01 runs its new system and answers at 10.10.50.21; the virtual drive is empty again'
         },
         @{
             Id = '27.6'; Name = 'First settings'
@@ -152,7 +194,8 @@
             )
             What = @(
                 'names the network ports by their slot, sets the time zone of the parameters file and the',
-                'time source, and installs the maker''s drivers.'
+                'time source, and installs the maker''s drivers. The data drives of the server are cleared',
+                'here, in the new system, when they still hold the pool of its old cluster.'
             )
             Why = @(
                 'Azure''s deployment names the ports in its plan, and refuses a server whose clock is off.'
