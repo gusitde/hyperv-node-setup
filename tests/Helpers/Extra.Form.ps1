@@ -1,0 +1,154 @@
+# The stand-in for what step 15 of chapter 2 reads and makes before the cluster is formed (tasks 15.1 and 15.2):
+# Active Directory with the unit and the deployment account, Azure with the registered server, the vault, its
+# secrets and the roles, and the new system that takes the password of its local administrator. No test reaches a
+# real directory, a real cloud or a real server: the commands of Microsoft are replaced, and answer from the world
+# below. Fictional names only. ASCII only.
+
+# The world: nothing of the plan is in the directory yet and the person at the console may make units; the server
+# AZN-01 is registered and connected in Azure, the vault is not there, no role is given; the window is signed in.
+function global:Set-HVForm {
+    $directory = @{ Unit = $false; Blocks = $false; Account = $null; Rights = 0; MayMake = $true; Password = ''; ToolFails = ''; Asked = 0; Behind = 0
+        Calls = [System.Collections.Generic.List[string]]::new() }
+    $azure = @{ SignedIn = 'helper@partner.example'; SignIns = 0; Service = '99999999-0000-0000-0000-000000000009'
+        Machines = @{ 'AZN-01' = @{ Status = 'Connected'; Identity = 'aaaaaaaa-0000-0000-0000-000000000001' } }
+        Vault = @{ State = 'free'; Rbac = $true; Body = '' }; Roles = @{}; Secrets = @{}; Kinds = @{}; RoleLag = 0; Refuses = 0
+        Calls = [System.Collections.Generic.List[string]]::new() }
+    $global:HVForm = @{ Directory = $directory; Azure = $azure; Local = 'Local-Admin-Pass-1!'; Users = @()
+        Typed = [System.Collections.Generic.Queue[string]]::new(); Prompts = [System.Collections.Generic.List[string]]::new() }
+}
+
+# What the test types at the password questions, in order. An empty text is Enter alone.
+function global:Set-HVFormTyped {
+    param([string[]]$Texts)
+    $global:HVForm.Typed.Clear()
+    foreach ($text in @($Texts)) { $global:HVForm.Typed.Enqueue("$text") }
+}
+
+# The directory with the unit and the account in it, as Microsoft's tool leaves them.
+function global:Set-HVFormDirectoryThere {
+    param([string]$Password = 'Deploy-Account-Pw-9$', [string]$Place = 'CN=azl-new-deploy,OU=AZL-NEW,OU=Servers,DC=corp,DC=example')
+    $d = $global:HVForm.Directory
+    $d.Unit = $true; $d.Blocks = $true; $d.Rights = 4; $d.Password = $Password
+    $d.Account = @{ Place = $Place; Enabled = $true; Sid = 'S-1-5-21-1-2-3-4444' }
+}
+
+# The mocks of the directory: the reads answer from the world, and Microsoft's tool makes the unit and the account.
+function global:Install-HVFormDirectoryMocks {
+    Mock Get-ChapterTwoToolState { @($script:ChapterTwoTools | ForEach-Object { @{ Tool = $_; State = 'there'; Text = 'there' } }) }
+    Mock Test-ChapterTwoDirectoryPath { [bool]$global:HVForm.Directory.Unit }
+    Mock Test-FormUnitBlocks { [bool]$global:HVForm.Directory.Blocks }
+    Mock Get-FormDirectoryAccount { $global:HVForm.Directory.Account }
+    Mock Get-FormUnitRights { [int]$global:HVForm.Directory.Rights }
+    Mock Test-FormDirectoryMayMake { [bool]$global:HVForm.Directory.MayMake }
+    Mock Test-FormAccountSecret {
+        $global:HVForm.Directory.Asked++
+        if ($global:HVForm.Directory.Behind -gt 0) { $global:HVForm.Directory.Behind--; return $false }
+        (ConvertFrom-GuestSecret -Secret $Secret) -ceq "$($global:HVForm.Directory.Password)"
+    }
+    Mock Start-Sleep { }
+    Mock New-HciAdObjectsPreCreation {
+        $d = $global:HVForm.Directory
+        $d.Calls.Add("make $AsHciOUName for $($AzureStackLCMUserCredential.UserName)")
+        if ($d.ToolFails) { throw $d.ToolFails }
+        $d.Unit = $true; $d.Blocks = $true; $d.Rights = 4
+        $d.Password = $AzureStackLCMUserCredential.GetNetworkCredential().Password
+        $d.Account = @{ Place = "CN=$($AzureStackLCMUserCredential.UserName),$AsHciOUName"; Enabled = $true; Sid = 'S-1-5-21-1-2-3-4444' }
+        'The unit was made.'; 'The account was made and has its rights on the unit.'
+    }
+    Install-HVFormTypedMock
+}
+
+# The password questions: each is noted, and answered with what the test typed, in order.
+function global:Install-HVFormTypedMock {
+    Mock Read-GuestSecret {
+        $global:HVForm.Prompts.Add("$Prompt")
+        if ($global:HVForm.Typed.Count -eq 0) { return $null }
+        $text = $global:HVForm.Typed.Dequeue()
+        if (-not $text) { return (New-Object System.Security.SecureString) }
+        return (ConvertTo-SecureString -String $text -AsPlainText -Force)
+    }
+}
+
+# What Azure answers to a read through its interface: the machine of a server, or the vault.
+function global:Get-HVFormAzureJson {
+    param([string]$Path)
+    $a = $global:HVForm.Azure
+    if ($Path -match '/machines/([^?/]+)\?') {
+        $one = $a.Machines[$Matches[1]]
+        $id = ($Path -split '\?')[0]
+        return [pscustomobject]@{ id = $id; identity = [pscustomobject]@{ principalId = "$($one.Identity)" }
+            properties = [pscustomobject]@{ status = "$($one.Status)" } }
+    }
+    if ($Path -match '/vaults/') {
+        $properties = [pscustomobject]@{ enableRbacAuthorization = [bool]$a.Vault.Rbac; vaultUri = 'https://azl-new-kv.vault.azure.net/' }
+        return [pscustomobject]@{ properties = $properties }
+    }
+    throw "test guard: a read that the stand-in does not know: $Path"
+}
+
+# The roles that hold for a principal, as Azure answers: the ones given, without the newest while Azure is behind.
+function global:Get-HVFormHeld {
+    param([string]$ObjectId)
+    $a = $global:HVForm.Azure
+    if ($a.RoleLag -gt 0) { $a.RoleLag--; return @() }
+    return @(@($a.Roles[$ObjectId]) | Where-Object { $_ } | ForEach-Object { @{ Name = "$_" } })
+}
+
+# The mocks of Azure: the sign-in of the window, the reads, the new server, and the calls that change (below).
+function global:Install-HVFormAzureMocks {
+    Mock Test-ChapterTwoAzureWindow { [bool]"$($global:HVForm.Azure.SignedIn)" }
+    Mock Get-ChapterTwoAzureAccount { "$($global:HVForm.Azure.SignedIn)" }
+    Mock Connect-ChapterTwoAzure { $global:HVForm.Azure.SignIns++; $global:HVForm.Azure.SignedIn = 'helper@partner.example'; 'helper@partner.example' }
+    Mock Test-ChapterTwoAzureThere { $Path -match '/machines/([^?/]+)\?' -and $global:HVForm.Azure.Machines.ContainsKey($Matches[1]) }
+    Mock Get-ChapterTwoAzureJson { Get-HVFormAzureJson -Path $Path }
+    Mock Get-ChapterTwoAzureNameState { "$($global:HVForm.Azure.Vault.State)" }
+    Mock Get-ChapterTwoHeldRoles { Get-HVFormHeld -ObjectId $ObjectId }
+    Mock Get-AzADServicePrincipal { [pscustomobject]@{ Id = "$($global:HVForm.Azure.Service)" } }
+    Mock Start-Sleep { }
+    Mock Invoke-ChapterTwoOnNewServer {
+        $global:HVForm.Users += "$($Server.Credential.UserName)@$($Server.Address)"
+        if ($Server.Credential.GetNetworkCredential().Password -cne "$($global:HVForm.Local)") { throw 'Access is denied.' }
+        @{ Name = 'AZN-01'; Tag = 'ABC1231'; Build = '10.0.26100'; Installed = '2026-12-17 12:00' }
+    }
+    Install-HVFormAzureChanges
+}
+
+# The calls that change Azure: the vault is made, a role is given, a secret is written. A secret is kept as the
+# name and the password that it holds, for the tests to read.
+function global:Install-HVFormAzureChanges {
+    Mock Invoke-AzRestMethod {
+        $a = $global:HVForm.Azure
+        $a.Calls.Add("$Method vault")
+        $a.Vault.Body = "$Payload"
+        $no = '{"error":{"message":"The client has no permission to make a vault here."}}'
+        if ($a.Vault.Refused) { return [pscustomobject]@{ StatusCode = 403; Content = $no } }
+        $a.Vault.State = 'ours'
+        [pscustomobject]@{ StatusCode = 201; Content = '{}' }
+    } -ParameterFilter { $Method -eq 'PUT' }
+    Mock New-AzRoleAssignment {
+        $a = $global:HVForm.Azure
+        if (@($a.Roles["$ObjectId"]) -contains "$RoleDefinitionName") { throw 'The role assignment already exists.' }
+        $a.Calls.Add("role $RoleDefinitionName -> $ObjectId ($ObjectType) on $ResourceGroupName")
+        $a.Roles["$ObjectId"] = @(@($a.Roles["$ObjectId"]) | Where-Object { $_ }) + @("$RoleDefinitionName")
+        [pscustomobject]@{ RoleAssignmentId = "/assignments/$RoleDefinitionName" }
+    }
+    Install-HVFormSecretMocks
+}
+
+# The vault's secrets: a write keeps the name and the password that the secret holds, and a read gives them back.
+function global:Install-HVFormSecretMocks {
+    Mock Set-AzKeyVaultSecret {
+        $a = $global:HVForm.Azure
+        if ($a.Refuses -gt 0) { $a.Refuses--; throw 'Operation returned an invalid status code Forbidden: ForbiddenByRbac' }
+        $coded = ConvertFrom-GuestSecret -Secret $SecretValue
+        $a.Calls.Add("secret $Name in $VaultName")
+        $a.Secrets[$Name] = [System.Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($coded))
+        $a.Kinds[$Name] = "$ContentType"
+    }
+    Mock Get-AzKeyVaultSecret {
+        $kept = "$($global:HVForm.Azure.Secrets[$Name])"
+        if (-not $kept) { return $null }
+        $coded = [Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes($kept))
+        [pscustomobject]@{ SecretValue = (ConvertTo-SecureString -String $coded -AsPlainText -Force) }
+    }
+}

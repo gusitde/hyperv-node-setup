@@ -17,36 +17,16 @@
     )
     Tasks = @(
         @{
-            Id = '15.1'; Name = 'Azure'
-            Marks = @(
-                'CHANGES AZURE'
-            )
-            What = @(
-                'makes what the deployment needs and is not there yet: the vault for the secrets, and the',
-                'rights of the server''s own identity on the resource group. Each is shown by name before the',
-                'question.'
-            )
-            Why = @(
-                'the identity of the server exists only since its registration, so its rights cannot be given',
-                'earlier. A missing one makes Azure''s validation fail late.'
-            )
-            Risk = @()
-            Command = 'New-AzKeyVault -Name azl-new-kv; New-AzRoleAssignment (the identity of AZN-01, 4 roles on rg-azl-new)'
-            Shows = @()
-            Ask = 'Make the vault azl-new-kv and give the identity of AZN-01 its 4 roles?'
-            Word = ''
-            Hint = ''
-            Reads = 'the vault is there; the identity of AZN-01 holds its 4 roles on rg-azl-new'
-        },
-        @{
-            Id = '15.2'; Name = 'Directory'
+            Id = '15.1'; Name = 'Directory'
             Marks = @(
                 'CHANGES ACTIVE DIRECTORY'
             )
             What = @(
                 'makes the unit of the parameters file in Active Directory and the deployment account in it,',
-                'with the password you type twice. When your account may not do that, the commands are saved',
-                'as a file for a domain administrator, as step 2 does.'
+                'with the password you type twice. Microsoft''s own tool does it: the unit blocks the policies',
+                'from above, and the account gets its rights on the unit. The password is kept for this run',
+                'alone: the next task puts it into the vault. When your account may not make the unit, the',
+                'commands are saved as a file for a domain administrator, as step 2 does.'
             )
             Why = @(
                 'Azure Local joins its servers to the domain in a unit of its own, under an account that may',
@@ -58,7 +38,31 @@
             Ask = 'Make the unit OU=AZL-NEW and its deployment account azl-new-deploy?'
             Word = ''
             Hint = ''
-            Reads = 'the unit and the account are there; the account has its rights on the unit and no others'
+            Reads = 'the unit and the account are there; the account holds its rights on the unit; the directory takes its password'
+        },
+        @{
+            Id = '15.2'; Name = 'Azure'
+            Marks = @(
+                'CHANGES AZURE'
+            )
+            What = @(
+                'makes what the deployment needs in Azure and is not there yet, as Microsoft''s own template',
+                'does: the vault for the secrets, its two secrets (the local administrator of the server and',
+                'the deployment account, each with the password that was typed and proven in this run), and',
+                'four roles on the resource group: three for the server''s own identity, one for Azure Local''s',
+                'own service. Each is shown by name before the question, and all of it is read back.'
+            )
+            Why = @(
+                'the identity of the server exists only since its registration, so its rights cannot be given',
+                'earlier. A missing one makes Azure''s validation fail late.'
+            )
+            Risk = @()
+            Command = 'the vault azl-new-kv and its 2 secrets; New-AzRoleAssignment (4 roles on rg-azl-new)'
+            Shows = @()
+            Ask = 'Make the vault azl-new-kv, write its two secrets and give the 4 roles on rg-azl-new?'
+            Word = ''
+            Hint = ''
+            Reads = 'the vault is there with its 2 secrets; the identity of AZN-01 holds its 3 roles and the service its role'
         },
         @{
             Id = '15.3'; Name = 'Validate'

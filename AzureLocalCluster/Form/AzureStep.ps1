@@ -1,0 +1,188 @@
+# Task 15.2 for real: what the deployment needs in Azure and is not there yet. The servers that form the cluster
+# are registered with Azure Arc since step 14: each has an identity of its own in Azure. That identity gets three
+# roles on the resource group of the new cluster, and Azure Local's own service gets one. The vault for the
+# secrets is made, and the two secrets of the deployment are written into it: the local administrator of the
+# servers and the deployment account, each with the password that was typed in this run and proven first (the
+# server takes the one, Active Directory took the other in task 15.1). Everything is read back from Azure.
+
+# The task, from its texts in the data file.
+function New-ChapterTwoRealStep15x2 {
+    param($Data)
+    $step = @{ Id = "$($Data.Id)"; Name = "$($Data.Name)"; Marks = @($Data.Marks); What = @($Data.What); Why = @($Data.Why); Risk = @($Data.Risk)
+        Changes = 'azure'; Ask = 'Make what the deployment needs in Azure?'; Command = "$($Data.Command)"
+        Data = @{ Reads = "$($Data.Reads)"; Place = $null; Made = @() }; Again = $true }
+    $step.Ready = { param($c, $s) Set-FormAzurePlan -Ctx $c -Step $s }
+    $step.Action = { param($c, $s) Invoke-FormAzureStep -Ctx $c -Step $s }
+    $step.Check = { param($c, $s) Test-FormAzureStep -Ctx $c -Step $s }
+    return (New-FlowStep @step)
+}
+
+# Why the task is left out this time, or ''.
+function Get-FormAzureLeftOut {
+    param($Ctx, $Place)
+    $need = 'Az.Accounts', 'Az.Resources', 'Az.KeyVault'
+    $gone = @(Get-ChapterTwoToolState | Where-Object { $need -contains $_.Tool.Name -and $_.State -ne 'there' } | ForEach-Object { "$($_.Tool.Name)" })
+    if ($gone.Count -gt 0) { return "a tool for it is not on this server ($($gone -join ', ')): task 7.1 installs it" }
+    if (@('Tenant', 'Subscription', 'Group', 'Region' | Where-Object { -not $Place[$_] }).Count -gt 0) {
+        return 'task 7.2 has not said yet where the new cluster lives in Azure'
+    }
+    $named = ($Place.Cluster -and $Place.Vault -and @($Place.Servers).Count -gt 0)
+    if (-not $named) { return 'task 9.2 has not named the cluster, its vault and its servers yet' }
+    $asked = ($Ctx.Form -and $Ctx.Form.Deploy)
+    if (-not $asked) { return 'task 15.1 did not run this time: it asks the password of the deployment account, which is written into the vault here' }
+    return ''
+}
+
+# The names of the two secrets, as Microsoft's template names them: the name of the cluster in front.
+function Get-FormSecretNames {
+    param($Place)
+    return @{ Local = "$($Place.Cluster)-LocalAdminCredential"; Deploy = "$($Place.Cluster)-AzureStackLCMUserCredential" }
+}
+
+# What Azure holds now: @{ Machines; Service; Vault }. Machines: one per server that forms the cluster, with the
+# roles its identity lacks. Service: Azure Local's own service, with the role it lacks. Throws when a server is not
+# registered and connected: nothing can be given to an identity that is not there.
+function Get-FormAzureNow {
+    param($Place)
+    $machines = @()
+    foreach ($server in @($Place.Servers)) {
+        $machine = Get-FormMachine -Place $Place -Name "$($server.name)"
+        $said = 'Azure does not list it'
+        if ($machine) { $said = "Azure lists it as $($machine.Status)" }
+        if (-not $machine -or $machine.Status -ne 'Connected' -or -not $machine.Identity) {
+            throw "$($server.name) is not registered with Azure Arc in $($Place.Group) ($said): task 14.9 registers it"
+        }
+        $machine.Missing = @(Get-FormRolesMissing -Place $Place -Principal $machine.Identity -For 'server')
+        $machines += $machine
+    }
+    $service = @{ Id = (Get-FormServiceId) }
+    $service.Missing = @(Get-FormRolesMissing -Place $Place -Principal $service.Id -For 'service')
+    return @{ Machines = $machines; Service = $service; Vault = (Get-FormVault -Place $Place) }
+}
+
+# What the head says: the vault, the secrets and the roles, each with what is there now when Azure could be read.
+function Get-FormAzureLines {
+    param($Place, $Now)
+    $names = Get-FormSecretNames -Place $Place
+    $lines = @("In the resource group $($Place.Group), and nowhere else:")
+    $vault = 'made, or left as it is when it is there'
+    if ($Now) { $vault = $(if ($Now.Vault.There) { 'it is there' } else { 'it is made now' }) }
+    $lines += "- the vault $($Place.Vault): $vault"
+    $lines += "- its two secrets, written from what was typed: $($names.Local),"
+    $lines += "  $($names.Deploy)"
+    foreach ($role in $script:FormRoles) {
+        $who = "the identity of $(@($Place.Servers | ForEach-Object { "$($_.name)" }) -join ', ')"
+        if ($role.For -eq 'service') { $who = "Azure Local's own service" }
+        $lines += "- the role $($role.Name), for $who"
+    }
+    if (-not $Now) { return ($lines + 'This window is not signed in to Azure yet: after your yes the task signs in and reads what is there.') }
+    $open = @($Now.Machines | ForEach-Object { @($_.Missing).Count } | Measure-Object -Sum).Sum + @($Now.Service.Missing).Count
+    return ($lines + "Now: $open of these roles are still to give.")
+}
+
+# Prepares the task before its head is shown. Returns why it is left out, or ''. A window that is signed in to
+# Azure reads what is there; one that is not says so, and the task signs in after its question.
+function Set-FormAzurePlan {
+    param($Ctx, $Step)
+    $place = Get-FormPlace
+    $leftOut = Get-FormAzureLeftOut -Ctx $Ctx -Place $place
+    if ($leftOut) { return $leftOut }
+    $now = $null
+    if (Test-ChapterTwoAzureWindow -Subscription "$($place.Subscription)") { $now = Get-FormAzureNow -Place $place }
+    $taken = "the name $($place.Vault) is taken in Azure: by another vault, or by a deleted vault that Azure still keeps"
+    if ($now -and $now.Vault.State -eq 'taken') { throw "$($taken). Task 9.2 names another vault. Nothing is made" }
+    $Step.Data.Place = $place
+    $Step.Ask = "Make the vault $($place.Vault), write its two secrets and give the 4 roles on $($place.Group)?"
+    if ($Step.Ask.Length -gt 96) { $Step.Ask = "Make the vault of $($place.Cluster), write its two secrets and give the 4 roles in Azure?" }
+    $Step.Command = 'the vault and its secrets; New-AzRoleAssignment -RoleDefinitionName <each> (4 roles)'
+    $Step.What = @($Step.What) + @(Get-FormAzureLines -Place $place -Now $now)
+    return ''
+}
+
+# Proves the password of the local administrator on every server that forms the cluster: the server is opened
+# with it and proven by its service tag. Returns the password. Every server of one cluster has the same.
+function Get-FormLocalSecret {
+    param($Ctx, $Place)
+    foreach ($server in @($Place.Servers)) {
+        $Ctx.NewServer = $null
+        $Ctx.Idrac = @{ Plan = $server; Index = "$($server.order)"; Session = $null }
+        $opened = Open-ChapterTwoNewServer -Ctx $Ctx
+        Write-Line 'OK' "$($opened.Name) takes the password of its local administrator (service tag $($opened.Tag))."
+    }
+    return (Get-NewSystemSecret -Ctx $Ctx)
+}
+
+# Makes the vault when it is not there, and waits until Azure shows it.
+function Initialize-FormVault {
+    param($Place, $Step, [string]$By)
+    $vault = Get-FormVault -Place $Place
+    $taken = "the name $($Place.Vault) is taken in Azure by another vault, or by a deleted one that Azure still keeps"
+    if ($vault.State -eq 'taken') { throw "$($taken). Task 9.2 names another" }
+    if ($vault.There) { Write-Line 'INFO' "is there already: the vault $($Place.Vault)"; return }
+    New-FormVault -Place $Place
+    Add-ChapterTwoGiven -What 'vault' -Name "$($Place.Vault)" -Where "resource group $($Place.Group)" -By $By
+    foreach ($try in 1..12) {
+        if ((Get-FormVault -Place $Place).There) { break }
+        Start-Sleep -Seconds 5
+    }
+    $Step.Data.Made = @($Step.Data.Made) + @("the vault $($Place.Vault)")
+    Write-Line 'OK' "made: the vault $($Place.Vault)"
+}
+
+# Gives the roles that are missing, and notes each in the record at once.
+function Add-FormRoles {
+    param($Place, $Now, $Step, [string]$By)
+    $todo = @($Now.Machines | ForEach-Object { @{ Id = "$($_.Identity)"; To = "the identity of $($_.Name)"; Roles = @($_.Missing) } })
+    $todo += @{ Id = "$($Now.Service.Id)"; To = "Azure Local's own service"; Roles = @($Now.Service.Missing) }
+    foreach ($one in $todo) {
+        foreach ($role in @($one.Roles)) {
+            if (-not (Add-FormRole -Place $Place -Principal $one.Id -Role "$role")) { Write-Line 'INFO' "is there already: $role, for $($one.To)"; continue }
+            Add-ChapterTwoGiven -What 'role' -Name "$role" -Where "resource group $($Place.Group)" -To $one.To -Id $one.Id -By $By
+            $Step.Data.Made = @($Step.Data.Made) + @("$role")
+            Write-Line 'OK' "given: $role, to $($one.To)"
+        }
+    }
+}
+
+# The work of the task: the sign-in, the password of the local administrator proven on the servers, then the
+# vault, the roles and the secrets. What is there already is left as it is; the secrets are written anew.
+function Invoke-FormAzureStep {
+    param($Ctx, $Step)
+    $place = $Step.Data.Place
+    $by = Open-FormAzure -Place $place
+    Assert-ChapterTwoGivenWritable
+    $local = Get-FormLocalSecret -Ctx $Ctx -Place $place
+    $now = Get-FormAzureNow -Place $place
+    Initialize-FormVault -Place $place -Step $Step -By $by
+    Add-FormRoles -Place $place -Now $now -Step $Step -By $by
+    $names = Get-FormSecretNames -Place $place
+    $Ctx.Form.Secrets = @{ $names.Local = (ConvertTo-FormSecretValue -Name 'Administrator' -Secret $local)
+        $names.Deploy = (ConvertTo-FormSecretValue -Name "$((Get-FormDirectoryPlan).Account)" -Secret $Ctx.Form.Deploy) }
+    foreach ($name in @($names.Local, $names.Deploy)) {
+        Set-FormSecret -Place $place -Name $name -Value $Ctx.Form.Secrets[$name]
+        Write-Line 'OK' "written: the secret $name"
+    }
+}
+
+# Reads the task back from Azure: the vault is there and gives its rights by roles, both secrets hold what was
+# typed, and every role is held. Azure can need a moment until a new role shows: the roles are read up to four times.
+function Test-FormAzureStep {
+    param($Ctx, $Step)
+    $place = $Step.Data.Place
+    $vault = Get-FormVault -Place $place
+    if (-not $vault.There) { return (New-StepCheck -Ok $false -Bad "the vault $($place.Vault) is not there") }
+    $policies = "the vault $($place.Vault) does not give its rights by roles: the servers could not read the secrets"
+    if (-not $vault.Rbac) { return (New-StepCheck -Ok $false -Bad $policies) }
+    $wrong = @($Ctx.Form.Secrets.Keys | Sort-Object | Where-Object { -not (Test-FormSecret -Place $place -Name $_ -Value $Ctx.Form.Secrets[$_]) })
+    if ($wrong.Count -gt 0) { return (New-StepCheck -Ok $false -Bad "the vault does not hold what was typed: $($wrong -join ', ')") }
+    $open = 1
+    foreach ($try in 1..4) {
+        $now = Get-FormAzureNow -Place $place
+        $open = @($now.Machines | ForEach-Object { @($_.Missing).Count } | Measure-Object -Sum).Sum + @($now.Service.Missing).Count
+        if ($open -eq 0) { break }
+        if ($try -lt 4) { Start-Sleep -Seconds 5 }
+    }
+    if ($open -gt 0) { return (New-StepCheck -Ok $false -Bad "after the giving, $open role(s) do not read as held on $($place.Group)") }
+    Write-Line 'INFO' "Read back: the vault $($place.Vault) and the roles on $($place.Group), for $(@($place.Servers).Count) server(s) and the service."
+    return (New-StepCheck -Ok $true -Good 'the vault and 2 secrets are read back; every role is held (3 per server, 1 for the service)')
+}
