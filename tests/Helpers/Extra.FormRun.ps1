@@ -29,6 +29,7 @@ function global:Set-HVFormRun {
     $a.Why = ''
     $a.Refuse = ''
     $a.Requests = [System.Collections.Generic.List[string]]::new()
+    Set-HVFormFormed
     $global:HVForm.Used = @()
     $global:HVForm.Ports = @(@{ Name = 'NIC1'; Kind = 'Example 25Gb Adapter'; Up = $true; Speed = 25000000000; Addresses = @('10.10.50.11') },
         @{ Name = 'NIC2'; Kind = 'Example 25Gb Adapter #2'; Up = $true; Speed = 25000000000; Addresses = @() },
@@ -47,6 +48,21 @@ function global:Get-HVFormDeployScript {
         $looks += @{ State = $says; Parts = @(@{ name = 'Deploy the system'; status = $state; steps = $inner }) }
     }
     return $looks
+}
+
+# What a formed cluster shows: Azure's record of it as connected, its place for VMs and its bridge, and on the
+# server one node that is up, a healthy pool, the volume of the system and one for the workloads, and one switch.
+function global:Set-HVFormFormed {
+    $a = $global:HVForm.Azure
+    $a.Record = @{ status = 'ConnectedRecently'; connectivityStatus = 'Connected' }
+    $a.Location = 'Succeeded'
+    $a.Bridges = @(@{ name = 'azl-new-arcbridge'; status = 'Running' })
+    $shared = { param($name, $free) @{ Name = "Cluster Virtual Disk ($name)"; State = 'Online'; Path = "C:\ClusterStorage\$name"
+            Size = 2000000000000; Free = $free } }
+    $global:HVForm.Cluster = @{ Cluster = 'AZL-NEW'; Nodes = @(@{ Name = 'AZN-01'; State = 'Up' }); Pools = @(@{ Name = 'Pool 1'; Health = 'Healthy' })
+        Disks = @(@{ Name = 'Infrastructure_1'; Health = 'Healthy' }, @{ Name = 'UserStorage_1'; Health = 'Healthy' })
+        Volumes = @((& $shared 'Infrastructure_1' 150000000000), (& $shared 'UserStorage_1' 1900000000000))
+        Switches = @(@{ Name = 'ConvergedSwitch(compute_management)'; Kind = 'External' }) }
 }
 
 # Azure holds settings already: in that mode and state, with the plan that the wizard would send.
@@ -106,6 +122,10 @@ function global:Get-HVFormRunJson {
     $a = $global:HVForm.Azure
     if ($Path -match '/operationStatuses/') { return (Get-HVFormOperationJson -Path $Path) }
     if ($Path -match '/deploymentSettings/default\?') { return (Get-HVFormSettingsJson) }
+    if ($Path -match '/clusters/[^/?]+\?') { return [pscustomobject]@{ properties = [pscustomobject]$a.Record } }
+    if ($Path -match '/customLocations/') { return [pscustomobject]@{ properties = [pscustomobject]@{ provisioningState = "$($a.Location)" } } }
+    $bridge = { param($b) [pscustomobject]@{ name = "$($b.name)"; properties = [pscustomobject]@{ status = "$($b.status)" } } }
+    if ($Path -match '/appliances\?') { return [pscustomobject]@{ value = @($a.Bridges | ForEach-Object { & $bridge $_ }) } }
     if ($Path -notmatch '/machines/[^/?]+/extensions\?') { return (Get-HVFormAzureJson -Path $Path) }
     $state = { param($name) if ($a.ExtensionLag -gt 0 -and $name -eq 'AzureEdgeLifecycleManager') { 'Creating' } else { "$($a.Extensions[$name])" } }
     $list = @($a.Extensions.Keys | ForEach-Object {
@@ -123,6 +143,7 @@ function global:Test-HVFormRunThere {
     if ($Path -match '/vaults/[^/]+/secrets/([^/?]+)\?') { return (@($a.Named) -contains $Matches[1]) }
     if ($Path -match '/clusters/[^/?]+/deploymentSettings/default\?') { return [bool]$a.Settings.There }
     if ($Path -match '/clusters/[^/?]+\?') { return [bool]$a.Cluster }
+    if ($Path -match '/customLocations/([^/?]+)\?') { return ([bool]"$($a.Location)" -and $Matches[1] -eq 'azl-new-cl') }
     return ($Path -match '/machines/([^?/]+)\?' -and $a.Machines.ContainsKey($Matches[1]))
 }
 
@@ -161,6 +182,7 @@ function global:Install-HVFormRunMocks {
         $global:HVForm.Users += "$($Server.Credential.UserName)@$($Server.Address)"
         if ($Server.Credential.GetNetworkCredential().Password -cne "$($global:HVForm.Local)") { throw 'Access is denied.' }
         if ("$Script" -match 'Get-NetAdapter') { return @($global:HVForm.Ports) }
+        if ("$Script" -match 'Get-ClusterNode') { return $global:HVForm.Cluster }
         @{ Name = 'AZN-01'; Tag = 'ABC1231'; Build = '10.0.26100'; Installed = '2026-12-17 12:00' }
     }
 }

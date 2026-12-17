@@ -220,9 +220,9 @@ before you start". On a server of another maker the wizard warns and works the s
 tasks of the guide then mean that maker's remote console. The cluster can also be another Windows
 failover cluster, but everything here is described and tested for Azure Local.
 
-For the work in its order, one task at a time, as it was run on real servers, read the
-[deployment guide](DEPLOYMENT-GUIDE.md): what you do at each task, what the wizard does, and how you
-know the task is done. Its chapter 1 (prepare the loaner, scan the workloads, move the first
+For the work in its order, one stage at a time, as it was run on real servers, read the
+[deployment guide](DEPLOYMENT-GUIDE.md): what you do at each stage, what the wizard does, and how you
+know the stage is done. Its chapter 1 (prepare the loaner, scan the workloads, move the first
 workloads) is what the wizard does today; chapters 2 and 3 (the new cluster, more nodes, the
 clean-up) are coming.
 
@@ -399,6 +399,16 @@ server first and does only what is still to do. The settings come from the quest
 from a file named with `-ConfigFile` (start from `HyperV-Node.example.json`); all settings, with
 their limits, are in the guide chapter on the settings file.
 
+**To start over** (on the `chapter-2` branch), choose `S` and answer y to "Start over: show every
+step as not run yet?". What the wizard keeps next to the script (its notes, answers, parameters,
+records and reports: the files named `HyperV-Node.<something>`) is copied into a folder of its own
+first (`HyperV-Node.before-start-over-<date>-<time>`), each copy is proven, and only then the notes
+on how the steps ended are taken away: every step of both chapters shows as not run yet, and
+step 1 asks its questions again with the values of today in [brackets]. Nothing else is deleted and
+nothing on any server is changed. The records of what the wizard changed stay where they are: the
+VMs that were moved, the rights that were given. The logs of the runs are not copied: they stay
+where they are, and nothing deletes them.
+
 Run step 1 from the iDRAC virtual console or at the server: making the virtual switch moves the
 server's own network for some seconds, and that task is refused over RDP or PowerShell remoting.
 
@@ -505,7 +515,7 @@ session, and through that server's iDRAC. Nothing is typed by hand beside it.
 
 A task is **real** (it does its work) or a **dry run** (it shows what it will do and asks its
 question, and changes nothing). The first page marks a step that still has dry tasks with `~`. In
-this build 39 of the 68 tasks are real:
+this build 41 of the 68 tasks are real:
 
 | Step | What it does | In this build |
 | --- | --- | --- |
@@ -517,7 +527,7 @@ this build 39 of the 68 tasks are real:
 | 12 Hand over the paused node | Names the paused node as a server of the plan. The node stays a paused member of the old cluster | dry run |
 | 13 Check a server | Reads the server, lets Microsoft's own checker judge its hardware and its way to Azure, and reads its cables by LLDP | all 5 real; it erases nothing |
 | 14 Install a server | Signs in to the iDRAC of the server, reads its settings and its boot mirror, shuts its old system down, builds its install image, installs it on the boot mirror and watches the install; then, in the new system, sets the first settings, clears the data drives, verifies, and registers the server with Azure Arc | all 9 real |
-| 15 Form the cluster | Makes the unit and the deployment account in Active Directory with Microsoft's own tool; makes the vault, writes its two secrets and gives the four roles of a deployment in Azure; reads the ports of the server and asks which of them the cluster uses; lets Azure validate the plan; and, on the typed name of the cluster, lets Azure form the cluster from one server, showing each part as Azure reports it | 4 of 6 real: the directory, Azure, the validation, the deployment |
+| 15 Form the cluster | Makes the unit and the deployment account in Active Directory with Microsoft's own tool; makes the vault, writes its two secrets and gives the four roles of a deployment in Azure; reads the ports of the server and asks which of them the cluster uses; lets Azure validate the plan; and, on the typed name of the cluster, lets Azure form the cluster from one server, showing each part as Azure reports it; then reads the formed cluster in Azure and on the server, line by line, and keeps its volume for the workloads and its switch for the VMs in the parameters file | all 6 real |
 | 16 Add a server | Reads the cluster that gets the server (its nodes, its version, where it lives in Azure, its networks, its storage, its witness) and judges whether it can take one more | 1 of 6 real |
 | 17 Take down the old cluster | Removes the old cluster as a whole, and everything it left, when it carries nothing any more | dry run |
 
@@ -561,6 +571,24 @@ a server in the field, and each is a line that the wizard reads before it acts:
 
 **What changed, newest first**
 
+- **17 December 2026: the deployment guide speaks the names of today.** Its sixteen units are now
+  stages, so that a step is a step of the wizard and nothing else; a task is a task; the first page
+  and its keys are the ones of today (D for the storage helper, S for the settings, T and P for the
+  test VM, F for the fixes); and its part on chapter 2 lists the steps 7 to 17 as they are built.
+- **17 December 2026: start over, in the settings helper.** `S` on the first page now also asks
+  "Start over: show every step as not run yet?". After a yes what the wizard keeps next to the
+  script (notes, answers, parameters, records, reports; not the logs, which stay) is copied
+  into a dated folder next to the script, each copy is proven by its SHA-256, and the notes on the
+  steps are taken away; the questions are asked again with the values of today as proposals. It is
+  for a run that is done once more from step 1. No record of a change is lost, and no server is
+  touched.
+- **17 December 2026: step 15 is whole: the formed cluster is verified (tasks 15.5 and 15.6).** Task
+  15.5 reads seven lines, each OK, MISSING or NOT CHECKED: in Azure, the deployment says Succeeded,
+  the cluster is connected, its place for VMs and its bridge to Azure are there; on the server, every
+  node is up, the pool and every volume are healthy. A line that could not be read is never taken
+  for a good one. Task 15.6 reads the volume for the workloads that Azure made at the deployment and
+  the virtual switch for the VMs, and keeps both in the parameters file for the move of the VMs. It
+  makes nothing on the cluster. Every task of step 15 now does its work for real.
 - **17 December 2026: step 15 validates and deploys (tasks 15.3 and 15.4).** Task 15.3 reads the
   ports of the new system and asks which of them carry management and the VMs, and whether two
   carry storage through switches. It reads that all a deployment needs is there (the roles, the two
@@ -587,8 +615,8 @@ a server in the field, and each is a line that the wizard reads before it acts:
   L, U, I, X), then chapter 1, then chapter 2, and every step line says how its last run ended. The
   notes of an earlier version are read under the new numbers. `-Step` names a step on the command
   line (`-Phase` still works for chapter 1, and `-Entry 20` to `30` for chapter 2). Still with the earlier names, because they are built
-  from older stored runs and are renewed next: `DRY-RUN.html`, `WIZARD-MOCKUP.html`,
-  `DEPLOYMENT-GUIDE.md` and the three pictures of this README.
+  from older stored runs and are renewed next: `DRY-RUN.html`, `WIZARD-MOCKUP.html` and the three
+  pictures of this README.
 - **17 December 2026: the registration with Azure Arc (task 14.9).** Microsoft's own command runs
   on the new system with the sign-in of the wizard's window; the task waits until the server says
   that it succeeded, and reads in Azure that the machine is connected. That command does not fail
@@ -643,7 +671,7 @@ the server needs:
 | `GUIDE.html` | The guide, task by task: open it in a browser first |
 | `WIZARD-MOCKUP.html` | Every screen of the wizard, to look at before the first run |
 | `DRY-RUN.html` | Every screen of every task, as the real code prints it on a stand-in server |
-| `DEPLOYMENT-GUIDE.md` | Chapter 1 one task at a time, as the wizard works in this version: read it where it differs from the pages above |
+| `DEPLOYMENT-GUIDE.md` | Chapter 1 one stage at a time, as the wizard works in this version: read it where it differs from the pages above |
 | `REPORT-SAMPLE.html` | A sample of the sizing report, made with a made-up cluster |
 | `LICENSE` | The licence (MIT) |
 
@@ -908,7 +936,7 @@ where a line says otherwise.
   task 1.4 above; what a move by copy says to a VM that it must refuse (a checkpoint, a virtual
   TPM, two disks of one name), and a copy that is cut while it runs. The automated tests cover
   them.
-- **Not in task yet:** `DEPLOYMENT-GUIDE.md` and the guide still say in places that step 5 needs
+- **Not in step yet:** `DEPLOYMENT-GUIDE.md` and the guide still say in places that step 5 needs
   the link of step 2 (between Windows Server and Azure Local it does not), and the guide's
   chapter on the test VM still says that you install its operating system yourself (task 1.9
   does it after your yes). As in 2.3.0, `GUIDE.html`, `DRY-RUN.html`, the mock-up and the
@@ -955,7 +983,7 @@ two-node cluster and one server) before this release, except where a line says o
 
 Chapter 1 of the work (prepare the loaner, scan the workloads, move the first workloads, write the
 migration report) as it was run on real servers. [DEPLOYMENT-GUIDE.md](DEPLOYMENT-GUIDE.md) takes
-you through it one task at a time.
+you through it one stage at a time.
 
 - **Storage (number 0 on the first page).** A RAID drive for the VMs, made through the server's own
   iDRAC, where the server has no place for them yet.
