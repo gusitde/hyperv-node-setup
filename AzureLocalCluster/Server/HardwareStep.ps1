@@ -53,7 +53,9 @@ function Get-HardwareRows {
     $rows = @([pscustomobject]@{ Read = 'Memory'; Value = "$($Facts.MemoryGB) GB" },
         [pscustomobject]@{ Read = 'Processors'; Value = "$($Facts.Processors) x $($Facts.Processor)" })
     foreach ($port in @($Facts.Ports)) {
-        $rows += [pscustomobject]@{ Read = "Port $($port.Name)"; Value = "$($port.Description), $($port.Status), $($port.Speed)" }
+        $what = "$($port.Description)"
+        if ($what.Length -gt 56) { $what = $what.Substring(0, 53) + '...' }
+        $rows += [pscustomobject]@{ Read = "Port $($port.Name)"; Value = "$($port.Status), $($port.Speed), $what" }
     }
     return $rows
 }

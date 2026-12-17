@@ -36,7 +36,7 @@
             Ask = ''
             Word = ''
             Hint = ''
-            Reads = 'known: 4 value(s) of this server, 3 of step 20.2, 0 answer(s) of an earlier run of this entry'
+            Reads = 'known: 4 value(s) of this server, 3 of step 20.2, 0 of an earlier run of this entry'
         },
         @{
             Id = '22.2'; Name = 'The questions'

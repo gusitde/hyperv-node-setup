@@ -110,6 +110,6 @@ function Test-ServerStep {
     if (-not $server) { return (New-StepCheck -Ok $false -Bad 'no server was read') }
     if ($Step.Data.Stop) { return (New-StepCheck -Ok $true -Good "$($Step.Data.Stop)" -Stops) }
     $f = $server.Facts
-    $good = "$($server.Name) ($($f.Model), service tag $($f.Tag)) is server $($server.Index) of the parameters; no node of a running cluster, no VM"
+    $good = "$($server.Name) (tag $($f.Tag)) is server $($server.Index) of the parameters; in no running cluster, no VM"
     return (New-StepCheck -Ok $true -Good $good)
 }
