@@ -19,10 +19,16 @@ function global:New-AzResourceGroup { [CmdletBinding()] param([string]$Name, [st
 function global:Register-AzResourceProvider { [CmdletBinding()] param([string]$ProviderNamespace) }
 function global:New-AzRoleAssignment { [CmdletBinding()] param($ObjectId, $ObjectType, $RoleDefinitionName, $ResourceGroupName) }
 function global:Get-AzADUser { [CmdletBinding()] param([string]$Filter, [string[]]$Select, [switch]$AppendSelected, [switch]$SignedIn) }
-function global:Get-ADUser { [CmdletBinding()] param([string]$Filter, $Identity, [string[]]$Properties) }
+function global:Get-ADUser { [CmdletBinding()] param([string]$Filter, $Identity, [string[]]$Properties, [string]$Server, $Credential) }
 function global:Get-ADDomain { [CmdletBinding()] param() }
 function global:Get-ADComputer { [CmdletBinding()] param($Identity, [string]$Filter) }
-function global:Get-ADOrganizationalUnit { [CmdletBinding()] param([string]$Filter, [string]$SearchBase, [string]$SearchScope) }
+function global:Get-ADOrganizationalUnit {
+    [CmdletBinding()] param([string]$Filter, [string]$SearchBase, [string]$SearchScope, $Identity, [string[]]$Properties)
+}
+function global:New-HciAdObjectsPreCreation { [CmdletBinding()] param($AzureStackLCMUserCredential, [string]$AsHciOUName) }
+function global:Get-AzADServicePrincipal { [CmdletBinding()] param([string]$ApplicationId) }
+function global:Set-AzKeyVaultSecret { [CmdletBinding()] param([string]$VaultName, [string]$Name, $SecretValue, [string]$ContentType) }
+function global:Get-AzKeyVaultSecret { [CmdletBinding()] param([string]$VaultName, [string]$Name) }
 function global:Get-ADObject { [CmdletBinding()] param($Identity, [string]$Filter) }
 function global:Resolve-DnsName { [CmdletBinding()] param([string]$Name, [string]$Type, [switch]$DnsOnly) }
 function global:Get-NetNeighbor { [CmdletBinding()] param([string]$IPAddress) }

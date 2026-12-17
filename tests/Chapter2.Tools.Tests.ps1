@@ -62,19 +62,19 @@ Describe 'Task 7.1: the tools of this server' {
         Set-HVTools
     }
 
-    It 'S-TOOLS-1: with no tool on the server, one yes installs the provider, the five modules and the three features, and reads them back' {
+    It 'S-TOOLS-1: with no tool on the server, one yes installs the provider, the six modules and the two features, and reads them back' {
         Set-HVAnswers @('y')
         $run = Invoke-ToolsOnly
         $run.Exit | Should -Be 0
         $run.Rows[0].Result | Should -Be 'OK'
-        $run.Rows[0].Detail | Should -Be 'the 5 modules (each signed by Microsoft) and the 2 Windows features are on this server'
-        @(Get-HVConsoleMatch '^  Install the 7 missing tool\(s\) on this server\?$').Count | Should -Be 1
+        $run.Rows[0].Detail | Should -Be 'the 6 modules (each signed by Microsoft) and the 2 Windows features are on this server'
+        @(Get-HVConsoleMatch '^  Install the 8 missing tool\(s\) on this server\?$').Count | Should -Be 1
         $want = @('Install-PackageProvider NuGet AllUsers') + @('Az.Accounts', 'Az.Resources', 'Az.KeyVault', 'Az.Storage',
-            'AzStackHci.EnvironmentChecker' | ForEach-Object { "Install-Module $_ PSGallery AllUsers" }) +
+            'AzStackHci.EnvironmentChecker', 'AsHciADArtifactsPreCreationTool' | ForEach-Object { "Install-Module $_ PSGallery AllUsers" }) +
             @('Install-WindowsFeature RSAT-AD-PowerShell,RSAT-DNS-Server')
         @($global:HVToolCalls) | Should -Be $want
-        @($global:HVLines | Where-Object { $_ -like 'OK checked: the 5 modules (each signed by Microsoft)*' }).Count | Should -Be 1
-        ($global:HVConsole -join "`n") | Should -Match 'Az\.KeyVault\s+there 1\.2\.3\s+the vault for the cluster''s secrets \(7, 9\)'
+        @($global:HVLines | Where-Object { $_ -like 'OK checked: the 6 modules (each signed by Microsoft)*' }).Count | Should -Be 1
+        ($global:HVConsole -join "`n") | Should -Match 'Az\.KeyVault\s+there 1\.2\.3\s+the vault for the cluster''s secrets \(7, 9, 15\)'
     }
 
     It 'S-TOOLS-2: with every tool there the task only reads: no question, no install, and its head names no change' {
@@ -87,7 +87,7 @@ Describe 'Task 7.1: the tools of this server' {
         $global:HVToolCalls.Count | Should -Be 0
         @($global:HVCalls | Where-Object { $_ -eq 'Read-Answer' }).Count | Should -Be 0
         ($global:HVConsole -join "`n") | Should -Not -Match 'CHANGES THIS SERVER'
-        ($global:HVConsole -join "`n") | Should -Match 'On this server now: 7 of 7 are there\.'
+        ($global:HVConsole -join "`n") | Should -Match 'On this server now: 8 of 8 are there\.'
     }
 
     It 'S-TOOLS-3: the question, the command and the install name exactly what is missing, and nothing that is there' {
@@ -96,7 +96,7 @@ Describe 'Task 7.1: the tools of this server' {
         $step.Ask | Should -Be 'Install the 2 missing tool(s) on this server?'
         $modules = 'Install-PackageProvider NuGet; Install-Module Az.Storage -Repository PSGallery -Scope AllUsers'
         $step.Command | Should -Be "$modules; Install-WindowsFeature RSAT-DNS-Server"
-        @($step.What)[-1] | Should -Be 'On this server now: 5 of 7 are there. Missing: Az.Storage, RSAT-DNS-Server.'
+        @($step.What)[-1] | Should -Be 'On this server now: 6 of 8 are there. Missing: Az.Storage, RSAT-DNS-Server.'
         Set-HVAnswers @('y')
         (Invoke-ChapterTwoSteps -Steps @($step)).Rows[0].Result | Should -Be 'OK'
         # the provider is there already: it is not installed again
@@ -124,7 +124,7 @@ Describe 'Task 7.1: the tools of this server' {
         Set-HVCanAsk $false
         $run = Invoke-ToolsOnly
         $run.Rows[0].Result | Should -Be 'SKIP'
-        $run.Rows[0].Detail | Should -Match '^this session cannot ask: 7 tool\(s\) are missing \(Az\.Accounts, .+RSAT-DNS-Server\), and nothing was installed$'
+        $run.Rows[0].Detail | Should -Match '^this session cannot ask: 8 tool\(s\) are missing \(Az\.Accounts, .+RSAT-DNS-Server\), and nothing was installed$'
         $global:HVToolCalls.Count | Should -Be 0
     }
 
@@ -165,7 +165,7 @@ Describe 'Task 7.1: the tools of this server' {
         Mock Get-WindowsFeature { throw 'the server manager is not here' }
         $state = @(Get-ChapterTwoToolState)
         @($state | Where-Object { $_.Tool.Kind -eq 'feature' } | ForEach-Object { $_.State } | Sort-Object -Unique) | Should -Be @('unknown')
-        @(Get-ToolsStepMissing -State $state).Count | Should -Be 7
+        @(Get-ToolsStepMissing -State $state).Count | Should -Be 8
     }
 
     It 'S-TOOLS-11: the list of the tools fits a console of 100 columns, with a version as long as 10.2605.0.2006' {
@@ -176,6 +176,7 @@ Describe 'Task 7.1: the tools of this server' {
         @($text -split "`r?`n" | Where-Object { $_.TrimEnd().Length -gt 100 }) | Should -BeNullOrEmpty
         $text | Should -Match 'AzStackHci\.EnvironmentChecker\s+there 10\.2605\.0\.2006\s+the readiness checker of Microsoft \(7, 13\)'
         $text | Should -Match 'RSAT-AD-PowerShell\s+there\s+Active Directory commands \(7, 8, 9, 17\)'
+        $text | Should -Match 'AsHciADArtifactsPreCreationTool\s+there 10\.2605\.0\.2006\s+the unit and account in AD \(15\)'
     }
 
     It 'S-TOOLS-10: the step says which task is real: its head, its list, and the title and the totals of its table' {

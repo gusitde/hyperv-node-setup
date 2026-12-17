@@ -505,7 +505,7 @@ session, and through that server's iDRAC. Nothing is typed by hand beside it.
 
 A task is **real** (it does its work) or a **dry run** (it shows what it will do and asks its
 question, and changes nothing). The first page marks a step that still has dry tasks with `~`. In
-this build 35 of the 68 tasks are real:
+this build 37 of the 68 tasks are real:
 
 | Step | What it does | In this build |
 | --- | --- | --- |
@@ -517,7 +517,7 @@ this build 35 of the 68 tasks are real:
 | 12 Hand over the paused node | Names the paused node as a server of the plan. The node stays a paused member of the old cluster | dry run |
 | 13 Check a server | Reads the server, lets Microsoft's own checker judge its hardware and its way to Azure, and reads its cables by LLDP | all 5 real; it erases nothing |
 | 14 Install a server | Signs in to the iDRAC of the server, reads its settings and its boot mirror, shuts its old system down, builds its install image, installs it on the boot mirror and watches the install; then, in the new system, sets the first settings, clears the data drives, verifies, and registers the server with Azure Arc | all 9 real |
-| 15 Form the cluster | Forms the new Azure Local system from one server | dry run |
+| 15 Form the cluster | Makes the unit and the deployment account in Active Directory with Microsoft's own tool; makes the vault, writes its two secrets and gives the four roles of a deployment in Azure; then lets Azure validate the plan and form the cluster from one server | 2 of 6 real: the directory and Azure |
 | 16 Add a server | Reads the cluster that gets the server (its nodes, its version, where it lives in Azure, its networks, its storage, its witness) and judges whether it can take one more | 1 of 6 real |
 | 17 Take down the old cluster | Removes the old cluster as a whole, and everything it left, when it carries nothing any more | dry run |
 
@@ -554,6 +554,13 @@ a server in the field, and each is a line that the wizard reads before it acts:
 
 **What changed, newest first**
 
+- **17 December 2026: step 15 begins: the directory and Azure (tasks 15.1 and 15.2).** Task 15.1
+  lets Microsoft's own tool make the unit of the new cluster and its deployment account, and reads
+  them back. Task 15.2 makes in Azure what Microsoft's template for a deployment makes: the vault,
+  its two secrets, three roles for the identity of each server and one for Azure Local's own
+  service. Each password is proven before it is stored: Active Directory takes the one, the
+  server takes the other. The directory now comes before Azure, because the account must exist
+  before its password is kept. Task 7.1 installs one more tool of Microsoft for it.
 - **17 December 2026: one naming for the whole wizard.** A chapter has steps and a step has tasks:
   no screen says "phase" or "entry" any more. The steps are numbered straight through, chapter 1 as
   1 to 6 and chapter 2 as 7 to 17 (they were 20 to 30), and a task carries the number of its step

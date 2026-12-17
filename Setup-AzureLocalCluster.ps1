@@ -79,6 +79,10 @@
     with Azure Arc by Microsoft's own command, with the sign-in of this window, waits until the server says
     that it succeeded, and reads in Azure that the machine is connected. Chosen again after an install,
     the step leaves the tasks that install the server out while its new system answers.
+    Two tasks of step 15 are real: 15.1 lets Microsoft's own tool make the unit of the new cluster and its
+    deployment account in Active Directory, with the password you type twice, and reads them back; 15.2 makes
+    the vault, writes its two secrets and gives the four roles of a deployment in Azure, after it proved the
+    password of the local administrator on the server, and reads all of it back.
     One task of step 16 is real, and it only reads: 16.1, the cluster, asks which cluster gets a new server,
     finds one of its nodes, and reads the cluster through a remote session to that node: its nodes, the
     version of its system, where it lives in Azure, its networks, its storage and its witness. It judges six
@@ -137,7 +141,8 @@
     system down, 14.4 builds and offers its install image and 14.5 installs it, each after its own question,
     the first and the last after the service tag of the server was typed; 14.6 sets the first settings of
     the new system, 14.7 clears its data drives after the service tag was typed, 14.8 verifies it, 14.9
-    registers it with Azure Arc), the first task of
+    registers it with Azure Arc), the first two tasks of step 15 (15.1 makes the unit and the deployment
+    account in Active Directory; 15.2 makes the vault, its secrets and the roles in Azure), the first task of
     step 16 (16.1 reads the cluster that gets a new server, through one of its nodes) and the
     first five tasks of step 7: 7.1 installs the missing tools on this server after your yes; 7.2 signs in to
     Azure, asks where the new cluster will live and who the people of the work are (the administrator who

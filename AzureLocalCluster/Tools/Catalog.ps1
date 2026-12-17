@@ -7,10 +7,11 @@
 #   Need     the steps of chapter 2 that read or work with it
 $script:ChapterTwoTools = @(
     @{ Kind = 'gallery'; Name = 'Az.Accounts'; Brings = 'the sign-in to Azure'; Need = 'steps 7, 8, 9, 15, 17' }
-    @{ Kind = 'gallery'; Name = 'Az.Resources'; Brings = 'subscriptions, roles, policies'; Need = 'steps 7, 8, 17' }
-    @{ Kind = 'gallery'; Name = 'Az.KeyVault'; Brings = 'the vault for the cluster''s secrets'; Need = 'steps 7, 9' }
+    @{ Kind = 'gallery'; Name = 'Az.Resources'; Brings = 'subscriptions, roles, policies'; Need = 'steps 7, 8, 15, 17' }
+    @{ Kind = 'gallery'; Name = 'Az.KeyVault'; Brings = 'the vault for the cluster''s secrets'; Need = 'steps 7, 9, 15' }
     @{ Kind = 'gallery'; Name = 'Az.Storage'; Brings = 'the storage account of the witness'; Need = 'steps 7, 9' }
     @{ Kind = 'gallery'; Name = 'AzStackHci.EnvironmentChecker'; Brings = 'the readiness checker of Microsoft'; Need = 'steps 7, 13' }
+    @{ Kind = 'gallery'; Name = 'AsHciADArtifactsPreCreationTool'; Brings = 'the unit and account in AD'; Need = 'steps 15' }
     @{ Kind = 'feature'; Name = 'RSAT-AD-PowerShell'; Brings = 'Active Directory commands'; Need = 'steps 7, 8, 9, 17' }
     @{ Kind = 'feature'; Name = 'RSAT-DNS-Server'; Brings = 'DNS zone and record commands'; Need = 'steps 7, 9, 17' }
 )

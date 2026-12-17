@@ -24,10 +24,11 @@
             What = @(
                 'reads which tools for Azure and for Active Directory are on this server: the PowerShell',
                 'modules Az.Accounts, Az.Resources, Az.KeyVault and Az.Storage, Microsoft''s own readiness',
-                'checker for Azure Local, and the Windows features with the commands for Active Directory and',
-                'DNS. When one is missing it says which, asks once, and installs the missing ones: the',
-                'modules from the PowerShell Gallery, the features from Windows itself. Then it reads that',
-                'each module carries a valid signature of Microsoft.'
+                'checker for Azure Local and its tool that prepares Active Directory for a deployment, and',
+                'the Windows features with the commands for Active Directory and DNS. When one is missing it',
+                'says which, asks once, and installs the missing ones: the modules from the PowerShell',
+                'Gallery, the features from Windows itself. Then it reads that each module carries a valid',
+                'signature of Microsoft.'
             )
             Why = @(
                 'the reads of this step sign in to Azure and read Active Directory. A plain Windows Server',
@@ -40,10 +41,10 @@
             )
             Command = 'Install-PackageProvider; Install-Module <missing>; Install-WindowsFeature <missing>'
             Shows = @()
-            Ask = 'Install the 7 missing tool(s) on this server?'
+            Ask = 'Install the 8 missing tool(s) on this server?'
             Word = ''
             Hint = ''
-            Reads = 'the 5 modules (each signed by Microsoft) and the 2 Windows features are on this server'
+            Reads = 'the 6 modules (each signed by Microsoft) and the 2 Windows features are on this server'
         },
         @{
             Id = '7.2'; Name = 'Who and where'

@@ -112,7 +112,7 @@ Describe 'Chapter 2 as a dry run' {
         $want = @('7.1', '7.2', '7.3', '7.4', '7.5', '8.1', '8.2', '8.4', '8.5', '8.6', '8.8', '9.1', '9.2', '9.3')
         $want += @('11.1', '11.2', '11.3', '11.4', '11.5', '11.6')
         $want += @('13.1', '13.2', '13.3', '13.4', '13.5', '14.1', '14.2', '14.3', '14.4', '14.5', '14.6', '14.7', '14.8', '14.9')
-        $real | Should -Be ($want + @('16.1'))
+        $real | Should -Be ($want + @('15.1', '15.2', '16.1'))
         $verbs = 'Remove|Set|Add|Clear|Stop|Suspend|Resume|Register|Unregister|Disable|Enable|Grant|Rename|Install|Restart|Invoke|Move|Copy|New'
         $verbs += '|Mount|Dismount|Reset|Update'
         # The wizard's own functions with such a verb: Clear-PendingInput drops keys that were typed ahead of a question.
@@ -134,7 +134,8 @@ Describe 'Chapter 2 as a dry run' {
             'Set-InstallShutRead', 'Set-InstallShutBlind', 'Invoke-ChapterTwoOnNewServer', 'Set-NewSettingsPlan', 'Invoke-NewSettingsStep',
             'Set-NewDrivesPlan', 'Invoke-NewDrivesStep', 'Invoke-NewVerifyStep', 'Set-NewArcPlan', 'Invoke-NewArcStep',
             'Reset-WindowContext', 'Reset-ChapterTwoInstallFiles', 'Reset-ChapterTwoInstallLeft', 'Reset-InstallServerStarted',
-            'Reset-InstallServerDone')
+            'Reset-InstallServerDone', 'Set-FormDirectoryPlan', 'Invoke-FormDirectoryStep', 'New-FormDirectoryObjects', 'Set-FormAzurePlan',
+            'Invoke-FormAzureStep', 'New-FormVault', 'Add-FormRole', 'Add-FormRoles', 'Set-FormSecret')
         # A command of Windows that changes something is CALLED in one part only, the install of the tools, and there are exactly
         # three. The parser of PowerShell finds the calls: a command that a text only names (the command line a task shows) is none.
         $found = @{}
@@ -173,8 +174,11 @@ Describe 'Chapter 2 as a dry run' {
         # administrator), the part whose script sets its first settings, and the part whose script clears its data
         # drives. Those two scripts run on the new system alone, after the question of their task, and the second after
         # the service tag of the server was typed; and the part of task 14.9, whose script runs Microsoft's own command
-        # for the registration with Azure Arc on the new system, after the question of that task. No other part calls a
-        # command that changes.
+        # for the registration with Azure Arc on the new system, after the question of that task; and the two parts of
+        # step 15 that make what a deployment needs: the one that lets Microsoft's own tool make the unit and the
+        # deployment account in Active Directory, after the question of task 15.1, and the one that makes the vault,
+        # gives the roles of a deployment and writes its two secrets in Azure, after the question of task 15.2 (it
+        # also sets the subscription that this window works in). No other part calls a command that changes.
         $may = @{ 'Tools/Install.ps1' = @('Install-Module', 'Install-PackageProvider', 'Install-WindowsFeature')
             'Azure/SignIn.ps1' = @('Disable-AzContextAutosave', 'Update-AzConfig'); 'Who/Ask.ps1' = @('Set-AzContext'); 'Parameters/File.ps1' = @('Move-Item')
             'Subscription/Read.ps1' = @('Invoke-AzRestMethod'); 'Azure/Rest.ps1' = @('Invoke-AzRestMethod')
@@ -192,7 +196,9 @@ Describe 'Chapter 2 as a dry run' {
             'NewSystem/Remote.ps1' = @('Invoke-Command', 'New-PSSessionOption'); 'NewSystem/SettingsStep.ps1' = @('New-Item', 'Set-Item', 'Set-ItemProperty')
             'NewSystem/DrivesRead.ps1' = @('Clear-Disk', 'Remove-StoragePool', 'Remove-VirtualDisk', 'Reset-PhysicalDisk', 'Set-Disk',
                 'Set-StoragePool', 'Update-StorageProviderCache')
-            'NewSystem/ArcStep.ps1' = @('Invoke-AzStackHciArcInitialization') }
+            'NewSystem/ArcStep.ps1' = @('Invoke-AzStackHciArcInitialization')
+            'Form/Directory.ps1' = @('New-HciAdObjectsPreCreation')
+            'Form/Azure.ps1' = @('Invoke-AzRestMethod', 'New-AzRoleAssignment', 'Set-AzContext', 'Set-AzKeyVaultSecret') }
         foreach ($part in $may.Keys) { @($found[$part]) | Should -Be $may[$part] -Because $part }
         # Chapter 2 sends an iDRAC a change from one part only, the one of the install (Idrac/Change.ps1). Every other part
         # sends nothing but reads: where it sends a request itself, the request names no method, and a request without one
