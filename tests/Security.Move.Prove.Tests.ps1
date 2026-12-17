@@ -1,9 +1,9 @@
-# Security of phase 5, the proof of the path (HyperVNode/Phases/MoveProve.ps1). The wizard makes the test VM of the proof itself, and
+# Security of step 5, the proof of the path (HyperVNode/Phases/MoveProve.ps1). The wizard makes the test VM of the proof itself, and
 # its name starts from the name of the test VM of the settings, which is data from outside.
 #
 # S-PROVE-14 A name from outside never becomes a folder, a cluster role or a part of a command.
 #   Given   the setting VMName is a name that an attacker chose (a quote and a command, a control character, a parent path, 200
-#           characters, ...), a name that phase 5 would take for a VM of Azure Local itself and never move, or a plain name,
+#           characters, ...), a name that step 5 would take for a VM of Azure Local itself and never move, or a plain name,
 #   When    "Prove the path" runs with every question answered yes,
 #   Then    the test VM is made under a plain name (the name of the settings with "-path" when that is plain, else
 #           HVNode-test-path), in its own folder under HVNode-PathTest on the chosen volume, and it is moved to this server,
@@ -21,7 +21,7 @@ BeforeDiscovery {
     $kinds += @{ Label = 'a dot first'; Name = '.vm'; Plain = $false }
     $kinds += @{ Label = '71 characters'; Name = ('z' * 71); Plain = $true }
     $kinds += @{ Label = '72 characters'; Name = ('z' * 72); Plain = $false }
-    $kinds += @{ Label = 'a name that phase 5 takes for a VM of Azure Local'; Name = ('a' * 24); Plain = $false }
+    $kinds += @{ Label = 'a name that step 5 takes for a VM of Azure Local'; Name = ('a' * 24); Plain = $false }
     $kinds += @{ Label = 'a name that is one with a number after it'; Name = 'x-md'; Plain = $false }
 }
 

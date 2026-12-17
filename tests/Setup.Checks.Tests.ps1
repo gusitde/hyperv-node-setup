@@ -1,10 +1,10 @@
-# Phase 1, the checks (Setup/Checks.ps1): after a step the server is read again, and each check answers Ok or not Ok with one
-# sentence. The switch check is tested with the switch step (Switch.Check). Fictional names only.
+# Step 1, the checks (Setup/Checks.ps1): after a task the server is read again, and each check answers Ok or not Ok with one
+# sentence. The switch check is tested with the switch task (Switch.Check). Fictional names only.
 
 BeforeAll { . (Join-Path $PSScriptRoot 'Helpers/Load.ps1') }
 AfterAll { Restore-HVEnvironment }
 
-Describe 'Phase 1 checks on the server as it is' {
+Describe 'Step 1 checks on the server as it is' {
     BeforeEach {
         Reset-HV -Kind 'ended'
         Install-HVMocks
@@ -68,7 +68,7 @@ Describe 'Phase 1 checks on the server as it is' {
     }
 }
 
-Describe 'Phase 1 checks on the role, the ISO, the VM and the list' {
+Describe 'Step 1 checks on the role, the ISO, the VM and the list' {
     BeforeEach {
         Reset-HV -Kind 'ended'
         Install-HVMocks
@@ -130,7 +130,7 @@ Describe 'Phase 1 checks on the role, the ISO, the VM and the list' {
         $r.Ok | Should -BeFalse
         $r.Text | Should -Be 'VM01 is there, but not as planned: Generation 2, configuration version 12.0, state Off'
     }
-    It 'Test-SetupReady is Ok with the list read, and counts PASS, WARN and FAIL (a FAIL does not fail the step)' {
+    It 'Test-SetupReady is Ok with the list read, and counts PASS, WARN and FAIL (a FAIL does not fail the task)' {
         $rows = @('PASS', 'PASS', 'PASS', 'WARN', 'FAIL', 'FAIL') | ForEach-Object { [pscustomobject]@{ Result = $_ } }
         $script:State.Ready = $rows
         $r = Test-SetupReady -State $script:State
@@ -145,17 +145,17 @@ Describe 'Phase 1 checks on the role, the ISO, the VM and the list' {
     }
 }
 
-Describe 'Phase 1: a step whose change did not happen fails its step' {
+Describe 'Step 1: a task whose change did not happen fails its task' {
     BeforeEach {
         Reset-HV -Kind 'running'
         Install-HVMocks
         Install-HVMocksExtraDisks
         Set-HVDefaultAnswer 'yes'
         $script:Cfg = New-HVCfg -Extra @{ IsoPath = (New-HVIso -Dir $TestDrive) }
-        $script:Fail = '^FAIL Step {0} failed: the step ran, but its result is not there: {1}'
+        $script:Fail = '^FAIL Task {0} failed: the task ran, but its result is not there: {1}'
     }
 
-    It 'the firewall: a rule command that does nothing fails step 1.3, names the rules, and 1.5 is not run' {
+    It 'the firewall: a rule command that does nothing fails task 1.3, names the rules, and 1.5 is not run' {
         Mock New-NetFirewallRule { Add-HVCall 'New-NetFirewallRule' }
         Get-HVExit (Invoke-PhaseSetup -Cfg $script:Cfg) | Should -Be 3
         $text = $script:Fail -f '1\.3 Firewall', 'not there or off: HVNode-LiveMigration-TCP-6600, HVNode-SMB-TCP-445'
@@ -163,7 +163,7 @@ Describe 'Phase 1: a step whose change did not happen fails its step' {
         (Get-HVConsoleMatch '^  1\.3 +Firewall +FAIL +\d\d:\d\d').Count | Should -Be 1
         Get-HVCallCount 'Set-VMHost' | Should -Be 0
     }
-    It 'the role: an install that changes nothing fails step 1.4 with the state of the role, and Windows does not restart' {
+    It 'the role: an install that changes nothing fails task 1.4 with the state of the role, and Windows does not restart' {
         Reset-HV -Kind 'blank'
         Set-HVDefaultAnswer 'yes'
         Mock Install-WindowsFeature { Add-HVCall 'Install-WindowsFeature'; [pscustomobject]@{ Success = $true; RestartNeeded = 'No' } }
@@ -174,8 +174,8 @@ Describe 'Phase 1: a step whose change did not happen fails its step' {
         Get-HVCallCount 'Restart-Computer' | Should -Be 0
         Get-HVCallCount 'Set-VMHost' | Should -Be 0
     }
-    # A step 1.4 whose check fails ends the phase with exit 3 after the one install: no second pass starts that asks and installs again.
-    It 'the role: a failed step 1.4 ends the phase with exit 3 after one install, with no second pass' {
+    # A task 1.4 whose check fails ends the step with exit 3 after the one install: no second pass starts that asks and installs again.
+    It 'the role: a failed task 1.4 ends the step with exit 3 after one install, with no second pass' {
         Reset-HV -Kind 'blank'
         Set-HVDefaultAnswer 'yes'
         Mock Install-WindowsFeature { Add-HVCall 'Install-WindowsFeature'; [pscustomobject]@{ Success = $true; RestartNeeded = 'No' } }
@@ -184,7 +184,7 @@ Describe 'Phase 1: a step whose change did not happen fails its step' {
         Get-HVCallCount 'Install-WindowsFeature' | Should -Be 1
         (Get-HVLineMatch '^INFO Hyper-V runs now, without a restart').Count | Should -Be 0
     }
-    It 'the VM: a New-VM that makes no VM fails step 1.8 and says there is none' {
+    It 'the VM: a New-VM that makes no VM fails task 1.8 and says there is none' {
         Mock New-VM { Add-HVCall 'New-VM' }
         Get-HVExit (Invoke-PhaseSetup -Cfg $script:Cfg) | Should -Be 3
         (Get-HVLineMatch ($script:Fail -f '1\.8 Test VM', 'there is no VM named VM01')).Count | Should -Be 1

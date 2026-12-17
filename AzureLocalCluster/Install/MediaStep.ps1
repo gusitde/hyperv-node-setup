@@ -1,12 +1,12 @@
-# Step 27.4 for real: the install media. It asks what only the person at the console knows (which port of the
+# Task 14.4 for real: the install media. It asks what only the person at the console knows (which port of the
 # server is cabled to the management network, the password of the local administrator of the new system, the
 # image when the parameters do not name it), builds the install image of this server (Install/Image.ps1), opens
 # the server that hands it out (Install/Serve.ps1), and gives the iDRAC its address as a virtual drive. The server
-# itself is not started here. What the step opens on this server is closed when the entry ends, however it ends:
+# itself is not started here. What the task opens on this server is closed when the step ends, however it ends:
 # the port, the server for the image, and the image, which holds a password.
 
-# The step, from its texts in the data file. Its questions are its own.
-function New-ChapterTwoRealStep27x4 {
+# The task, from its texts in the data file. Its questions are its own.
+function New-ChapterTwoRealStep14x4 {
     param($Data)
     $step = @{ Id = "$($Data.Id)"; Name = "$($Data.Name)"; Marks = @($Data.Marks); What = @($Data.What); Why = @($Data.Why); Risk = @($Data.Risk)
         Changes = 'install media'; Ask = 'Make the install media of the server and offer it to its iDRAC?'; Command = "$($Data.Command)"
@@ -17,14 +17,14 @@ function New-ChapterTwoRealStep27x4 {
     return (New-FlowStep @step)
 }
 
-# Prepares the step before its head is shown: its question names the server. Returns why it is left out, or '': no
+# Prepares the task before its head is shown: its question names the server. Returns why it is left out, or '': no
 # sign-in to the iDRAC, or a session that cannot ask.
 function Set-InstallMediaPlan {
     param($Ctx, $Step)
     $leftOut = Get-InstallStepLeftOut -Ctx $Ctx
     if (-not $leftOut) { $leftOut = Get-InstallDoneReason -Ctx $Ctx }
     if ($leftOut) { return $leftOut }
-    if (-not (Test-CanAsk)) { return 'this session cannot ask: the questions of this step are asked at the console of the server' }
+    if (-not (Test-CanAsk)) { return 'this session cannot ask: the questions of this task are asked at the console of the server' }
     $Step.Ask = "Make the install media for $($Ctx.Idrac.Plan.name) and offer it to its iDRAC?"
     return ''
 }
@@ -58,7 +58,7 @@ function Write-InstallMedia {
 }
 
 # Takes the folder of this server for this window, after what an earlier run left was deleted: its own leftovers
-# when the step is tried again, and those of a run that was closed with its window. Returns @{ Folder; Lock }.
+# when the task is tried again, and those of a run that was closed with its window. Returns @{ Folder; Lock }.
 function Open-InstallFolder {
     param($Ctx)
     Close-ChapterTwoInstall -Ctx $Ctx
@@ -70,7 +70,7 @@ function Open-InstallFolder {
     return @{ Folder = $folder; Lock = $lock }
 }
 
-# The work of the step: the answers, the server for the image, the image, and the virtual drive of the iDRAC. When
+# The work of the task: the answers, the server for the image, the image, and the virtual drive of the iDRAC. When
 # anything fails, what was opened is closed again and what was built is deleted.
 function Invoke-InstallMediaStep {
     param($Ctx)
@@ -92,7 +92,7 @@ function Invoke-InstallMediaStep {
     Mount-ChapterTwoMedia -Session $session -Url "$($install.Media.Url)"
 }
 
-# Reads the step back: the virtual drive of the iDRAC holds the image of this run.
+# Reads the task back: the virtual drive of the iDRAC holds the image of this run.
 function Test-InstallMediaStep {
     param($Ctx)
     $install = $Ctx.Install
@@ -119,9 +119,9 @@ function Write-InstallLeft {
     Write-Line 'WARN' "  $Folder"
 }
 
-# Closes what the install opened on this server, at the end of the entry, however it ended: the image is taken out
+# Closes what the install opened on this server, at the end of the step, however it ended: the image is taken out
 # of the virtual drive, the server for the image and its port are closed, the image is deleted, and the folder is
-# given back. An entry that opened nothing does nothing here.
+# given back. A step that opened nothing does nothing here.
 function Close-ChapterTwoInstall {
     param($Ctx)
     if (-not $Ctx -or -not $Ctx.Install -or -not $Ctx.Install.Folder) { return }

@@ -23,10 +23,10 @@ function Get-StorageSkipReason {
     if ($Disk.IsClustered) { return 'a disk of a failover cluster is not used' }
     if ($Disk.IsOffline) {
         return ('it is offline. If it belongs to this server only, bring it online (Disk Management: right-click the disk > Online, ' +
-            "or Set-Disk -Number $Number -IsOffline `$false), then choose phase 1 again")
+            "or Set-Disk -Number $Number -IsOffline `$false), then choose step 1 again")
     }
     if ($Disk.IsReadOnly) {
-        return "it is read-only. If it belongs to this server only: Set-Disk -Number $Number -IsReadOnly `$false, then choose phase 1 again"
+        return "it is read-only. If it belongs to this server only: Set-Disk -Number $Number -IsReadOnly `$false, then choose step 1 again"
     }
     return ''
 }
@@ -37,7 +37,7 @@ function Get-StorageHoldsCText {
     param([string]$Head, [string]$Style)
     if ($Style -ne 'GPT') {
         return ("${Head}: it holds C:, and C: itself is never used for the VMs; it is an MBR disk, whose free space is not used. " +
-            'Make a second virtual disk in the PERC (iDRAC: Storage > Virtual Disks), then choose phase 1 again.')
+            'Make a second virtual disk in the PERC (iDRAC: Storage > Virtual Disks), then choose step 1 again.')
     }
     return ("${Head}: it holds C: and has no free space of 100 GB or more, and C: itself is never used for the VMs. " +
         'Shrink C: to make room (Disk Management: right-click C: > Shrink Volume): the freed space is then listed.')

@@ -1,4 +1,4 @@
-# The fit of the stand-in world of phase 5 and the product code of phase 5: one plain run per flow, every question answered yes, and
+# The fit of the stand-in world of step 5 and the product code of step 5: one plain run per flow, every question answered yes, and
 # the audit of the commands and parameters that the code calls. These are not the scenario tests: they prove that the code runs on
 # the world and the world answers what the code asks. A fault of the product is a test tagged Defect.
 
@@ -8,7 +8,7 @@ BeforeAll {
 }
 AfterAll { Restore-HVEnvironment }
 
-Describe 'the code of phase 5 and the commands of the world' {
+Describe 'the code of step 5 and the commands of the world' {
     BeforeAll { $script:Audit = Get-HVMoveAudit }
     It 'the audit reads the code: the cluster, move and storage commands are among the calls' {
         $called = @($script:Audit.Called.Keys)
@@ -22,7 +22,7 @@ Describe 'the code of phase 5 and the commands of the world' {
     It 'every command that the code calls is a command of the module, a stub of the world or a real command' {
         $script:Audit.Missing | Should -BeNullOrEmpty
     }
-    It 'phase 5 opens no remote session: no Invoke-Command and no PSSession in its code' {
+    It 'step 5 opens no remote session: no Invoke-Command and no PSSession in its code' {
         @($script:Audit.Remote | Where-Object { $_ -ne 'Invoke-CimMethod' }) | Should -BeNullOrEmpty
         @(Get-HVMoveCimMethods) | Should -Be @('Invoke-MovePlannedDestroy:DestroySystem') -Because 'one method of the WMI service of Hyper-V, in one place'
         (Get-Command -Name Invoke-Command -CommandType Function -ErrorAction SilentlyContinue) | Should -BeNullOrEmpty
@@ -43,7 +43,7 @@ Describe 'the helpers of a run' {
         Get-HVMoveCalls | Should -BeNullOrEmpty
         Get-HVChangeCalls | Should -BeNullOrEmpty
     }
-    It 'Start-HVMovePhase names the cluster of the world in the settings and returns the exit code of the phase' {
+    It 'Start-HVMovePhase names the cluster of the world in the settings and returns the exit code of the step' {
         (New-HVMoveCfg).ClusterName | Should -Be 'AZL-OLD'
         Start-HVMovePhase -Choice 4 | Should -Be 2
         $global:HVAnswers.Count | Should -Be 0
@@ -88,7 +88,7 @@ Describe 'flow T: prove the path, every question answered yes' {
         $script:Exit = Start-HVMovePhase -Choice 1 -Answers @('1', '1')
         $script:Record = Read-HVMoveRecord
     }
-    It 'ends with exit code 0 and a table of seven steps that are all OK' {
+    It 'ends with exit code 0 and a table of seven tasks that are all OK' {
         $script:Exit | Should -Be 0
         foreach ($id in 'T.1', 'T.2', 'T.3', 'T.4', 'T.5', 'T.6', 'T.7') {
             Get-HVConsoleMatch "(?m)^  $([regex]::Escape($id)) +.+ OK +\d\d:\d\d" | Should -HaveCount 1
@@ -109,10 +109,10 @@ Describe 'flow T: prove the path, every question answered yes' {
         $script:W.ClusterRoles.ContainsKey("$($script:Test.VMId)".ToLower()) | Should -BeFalse
         @(Get-HVMoveList -Where $script:N1 | Where-Object { $_.Name -eq 'VM01' }) | Should -BeNullOrEmpty
     }
-    It 'four changing commands, in the order of the steps: move, role made, role removed, move back' {
+    It 'four changing commands, in the order of the tasks: move, role made, role removed, move back' {
         Get-HVMoveChanges | Should -Be @('Move-VM', 'Add-ClusterVirtualMachineRole', 'Remove-ClusterGroup', 'Move-VM')
     }
-    It 'each changing command carries the arguments that the step shows' {
+    It 'each changing command carries the arguments that the task shows' {
         $moves = @(Get-HVMoveCalls 'Move-VM')
         $moves.Count | Should -Be 2
         $moves[0].Args.DestinationHost | Should -Be $script:N1

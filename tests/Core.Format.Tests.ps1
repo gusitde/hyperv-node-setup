@@ -1,5 +1,5 @@
 # How the wizard writes sizes and numbers (Core/Format.ps1), and where it keeps its files (Core/Paths.ps1). The sizes of the tables of
-# phase 1 (Format-Size) and of the scan (Format-GB) are written with a point and thousands separators in every language of Windows;
+# step 1 (Format-Size) and of the scan (Format-GB) are written with a point and thousands separators in every language of Windows;
 # a file lands next to the script, or in the TEMP folder when the folder of the script is not known.
 
 BeforeAll { . (Join-Path $PSScriptRoot 'Helpers/Load.ps1') }
@@ -9,7 +9,7 @@ Describe 'Format-Size, Format-GB and Format-Number give the same text in every l
     BeforeAll { $script:Culture = [System.Threading.Thread]::CurrentThread.CurrentCulture }
     AfterEach { [System.Threading.Thread]::CurrentThread.CurrentCulture = $script:Culture }
 
-    It 'in <Culture>: the figures of the phase 1 tables and of the scan read as they do in English' -ForEach @(
+    It 'in <Culture>: the figures of the step 1 tables and of the scan read as they do in English' -ForEach @(
         @{ Culture = 'de-DE' }, @{ Culture = 'fr-FR' }, @{ Culture = 'en-US' }
     ) {
         [System.Threading.Thread]::CurrentThread.CurrentCulture = [System.Globalization.CultureInfo]::GetCultureInfo($Culture)

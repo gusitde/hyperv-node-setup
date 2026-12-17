@@ -1,4 +1,4 @@
-# The stand-in for the iDRAC of a server that becomes a node (entry 27 of chapter 2): what its Redfish service
+# The stand-in for the iDRAC of a server that becomes a node (step 14 of chapter 2): what its Redfish service
 # answers, in the shape in which a real iDRAC 9 with a BOSS-S1 card answers. No test reaches a real iDRAC: the one
 # function that sends a request is replaced, and so are the read of the certificate and the typing of the
 # password. Fictional names only. ASCII only.
@@ -25,7 +25,7 @@ function global:Set-HVIdrac {
 
 # The installed firmware of the server as the iDRAC lists it: the BIOS, the iDRAC, the boot card (Dell gives it no
 # number), two ports of one network adapter (their names carry the hardware address of the port) and two drives.
-# One entry is not installed but only on offer: it is not a part of the server.
+# One step is not installed but only on offer: it is not a part of the server.
 function global:New-HVIdracFirmware {
     return @(@{ Id = 'Installed-159-2.24.0__BIOS.Setup.1-1'; Name = 'BIOS'; Version = '2.24.0'; SoftwareId = '159' },
         @{ Id = 'Installed-25227-7.00__iDRAC.Embedded.1-1'; Name = 'Integrated Remote Access Controller'; Version = '7.00.00.181'; SoftwareId = '25227' },

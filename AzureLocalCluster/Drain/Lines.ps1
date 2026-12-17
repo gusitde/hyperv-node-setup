@@ -1,5 +1,5 @@
-# The lines of step 24.1: what must hold before a node of the old cluster is paused and emptied, judged from what
-# the cluster and its nodes answered (Drain/Read.ps1). A line that is MISSING stops the entry there: everything
+# The lines of task 11.1: what must hold before a node of the old cluster is paused and emptied, judged from what
+# the cluster and its nodes answered (Drain/Read.ps1). A line that is MISSING stops the step there: everything
 # that would stop a drain halfway is found before anything is changed. A part that could not be read is NOT
 # CHECKED with the reason, never OK. $Drain is @{ Cluster; Node; Via; Nodes; Problems; Placement }: Node is the
 # node that is paused, Via the node the cluster is read through, Nodes the facts of each node by its name, and
@@ -141,7 +141,7 @@ function Get-DrainTiesLine {
     return (Get-DrainLine -Id 'D-5' -Result 'MISSING' -Found (Get-FirewallFew -Items $held -Show 5) -Do $do)
 }
 
-# Every line of the step.
+# Every line of the task.
 function Get-DrainLines {
     param($Drain)
     Get-DrainNodesLine -Drain $Drain

@@ -1,6 +1,6 @@
 # Readiness: the firewall as the live migration meets it. Test-InboundPortOpen is the product's own function
 # (the cluster mocks replace it, so the tests load it again as Test-InboundPortOpenReal) and reads the rules in effect for the
-# profiles that are live on the migration card; check 12 of the readiness list and the dry run of step 1.3 use it.
+# profiles that are live on the migration card; check 12 of the readiness list and the dry run of task 1.3 use it.
 # Fictional names only.
 
 BeforeAll {
@@ -80,7 +80,7 @@ Describe 'Firewall: Test-InboundPortOpen and the live profiles' {
     }
 }
 
-Describe 'Firewall: the dry run of step 1.3 and check 12 of the readiness list' {
+Describe 'Firewall: the dry run of task 1.3 and check 12 of the readiness list' {
     BeforeEach {
         Reset-HV -Kind 'ended'
         Install-HVMocks

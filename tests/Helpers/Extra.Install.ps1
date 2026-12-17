@@ -1,4 +1,4 @@
-# The stand-in for the install of a server through its iDRAC (steps 27.3 to 27.5 of chapter 2): the pages of the
+# The stand-in for the install of a server through its iDRAC (tasks 14.3 to 14.5 of chapter 2): the pages of the
 # iDRAC that the install reads, what the iDRAC does when a change is sent to it, the server that hands out the
 # image, the builder of the image, and the clock. No test reaches a real iDRAC, opens a port, builds an image or
 # waits: each of these is replaced. Fictional names only. ASCII only.
@@ -47,7 +47,7 @@ function global:Set-HVInstallChange {
 }
 
 # What the iDRAC answers to one request of the install: the virtual drive and the ports are its own pages, a
-# change goes to the function above, and everything else is answered by the stand-in of steps 27.1 and 27.2.
+# change goes to the function above, and everything else is answered by the stand-in of tasks 14.1 and 14.2.
 function global:Get-HVInstallAnswer {
     param($Session, [string]$Method, [string]$Path, $Body)
     $w = $global:HVInstall

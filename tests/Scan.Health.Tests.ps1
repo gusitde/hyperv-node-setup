@@ -1,4 +1,4 @@
-# The scan (phase 3), part 11: what one node says about the cluster's storage, and how far away a computer is: Get-ClusterStorageHealth
+# The scan (step 3), part 11: what one node says about the cluster's storage, and how far away a computer is: Get-ClusterStorageHealth
 # and Get-PathLatency.
 
 BeforeAll {

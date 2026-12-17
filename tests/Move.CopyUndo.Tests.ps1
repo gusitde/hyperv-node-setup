@@ -94,7 +94,7 @@ Describe 'A planned VM that a move by copy leaves at the destination' {
     # S-COPYUNDO-2 A planned VM is never taken for a VM, and it is named where the wizard says where a VM is.
     #   Given   Get-VM -Id on AZL-N2 finds a VM of the id that the list of all VMs of AZL-N2 does not hold (a planned VM), and no
     #           VM of the id is anywhere else; then a real VM of the id on AZL-N1 as well,
-    #   When    phase 5 reads the VM on AZL-N2 and where the id is registered,
+    #   When    step 5 reads the VM on AZL-N2 and where the id is registered,
     #   Then    the VM on AZL-N2 is $null and marked planned; the id is on no node, with AZL-N2 named as the place of a planned VM;
     #           the sentence says "found neither on this server nor on a usable node; a planned VM of its id ... is on AZL-N2"; with
     #           the real VM, AZL-N1 holds it and AZL-N2 is still named only as a planned VM,
@@ -127,7 +127,7 @@ Describe 'A planned VM that a move by copy leaves at the destination' {
     #   Given   an open mark of a copy of APP-COPY03 to AZL-N1 that ran, the VM off on this server, no VM of its id on AZL-N1 but a
     #           planned VM of its id there; then a planned VM that Hyper-V refuses to discard; then a VM of AZL-N1 whose
     #           configuration is in the folder of the copy,
-    #   When    the page of phase 5 reads the mark and the person types yes to the removal,
+    #   When    the page of step 5 reads the mark and the person types yes to the removal,
     #   Then    the line names the planned VM; the question asks to discard it and remove the files, with the command; it is discarded
     #           by DestroySystem, read back gone and said in an OK line, and only then are the files removed; a refused discard
     #           leaves the files and says how to discard it by hand; the folder in use is still not offered, and nothing is asked,
@@ -204,7 +204,7 @@ Describe 'A planned VM that a move by copy leaves at the destination' {
         $global:HVPrompts.Count | Should -Be 0 -Because 'no planned VM is left, so nothing is asked'
     }
 
-    # S-COPYSTALE-1 A discard keeps Hyper-V's module of this window in step, and a register that names a delete says to start again.
+    # S-COPYSTALE-1 A discard keeps Hyper-V's module of this window in task, and a register that names a delete says to start again.
     #   Given   a planned VM of the id of APP-COPY03 on AZL-N1 that Get-VM -Id finds there and the list of VMs does not hold; then one
     #           that Remove-VM refuses, found before the shut-down and discarded after a yes; then one with a VM of its id registered
     #           there as well; then a copy whose Compare-VM -Register fails with "Deleting 'APP-COPY03' failed.",
@@ -215,7 +215,7 @@ Describe 'A planned VM that a move by copy leaves at the destination' {
     #           the wizard again."; with a registered VM of the id Remove-VM is not called at all, each said in the detail log; the
     #           error of the failed register says "start the wizard again (a new PowerShell window) and run the move once more",
     #   So that the next Compare-VM -Register of the id in this window does not try to delete a planned VM that is gone, and when it
-    #           still does, the person reads the one step that clears it,
+    #           still does, the person reads the one task that clears it,
     #   As measured by the calls of Remove-VM and DestroySystem in their order, the FACT entries, the OK line, and the error.
     It 'S-COPYSTALE-1: a planned VM is discarded through the Hyper-V module, a WMI discard says start again on a delete, and so does the register' {
         $global:HVHeld = [pscustomobject]@{ VMId = [guid]$script:Id; Name = 'APP-COPY03'; State = 'Off' }

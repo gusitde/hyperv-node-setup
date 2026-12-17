@@ -1,4 +1,4 @@
-# Step 1.5: before it changes the host settings it writes the values that stand there now, in one INFO line
+# Task 1.5: before it changes the host settings it writes the values that stand there now, in one INFO line
 # (Get-HostSettingsLine), so that the log holds what was replaced.
 
 BeforeAll { . (Join-Path $PSScriptRoot 'Helpers/Load.ps1') }
@@ -51,11 +51,11 @@ Describe 'Set-HostMigration: the line comes before the change' {
 
     It 'the INFO line holds the old values, once, and the host then holds the new ones' {
         Set-HostMigration -Cfg $script:Cfg
-        $says = '^INFO Before this step: default VM folder C:\\ProgramData\\Microsoft\\Windows\\Hyper-V; default disk folder ' +
+        $says = '^INFO Before this task: default VM folder C:\\ProgramData\\Microsoft\\Windows\\Hyper-V; default disk folder ' +
             'C:\\Users\\Public\\Documents\\Hyper-V\\Virtual Hard Disks; live migration off; sign-in CredSSP; transport TCPIP; ' +
             'at most 2 at the same time; on any network; migration networks: none$'
         (Get-HVLineMatch $says).Count | Should -Be 1
-        (Get-HVLineMatch 'Before this step').Count | Should -Be 1
+        (Get-HVLineMatch 'Before this task').Count | Should -Be 1
         $now = $global:HVWorld.VMHost
         $now.VirtualMachinePath | Should -Be 'V:\Hyper-V'
         $now.VirtualMachineMigrationAuthenticationType | Should -Be 'Kerberos'
@@ -65,7 +65,7 @@ Describe 'Set-HostMigration: the line comes before the change' {
         $script:Before = -1
         Mock Set-VMHost {
             Add-HVCall 'Set-VMHost'
-            if ($script:Before -lt 0) { $script:Before = @($global:HVLines | Where-Object { $_ -match 'Before this step' }).Count }
+            if ($script:Before -lt 0) { $script:Before = @($global:HVLines | Where-Object { $_ -match 'Before this task' }).Count }
         }
         Set-HostMigration -Cfg $script:Cfg
         $script:Before | Should -Be 1 -Because 'the line was there when the first Set-VMHost came'
@@ -74,10 +74,10 @@ Describe 'Set-HostMigration: the line comes before the change' {
     It 'a migration network that is there is named in the line, and a second run writes the new values as the old ones' {
         $global:HVWorld.MigNets = @([pscustomobject]@{ Subnet = '10.10.50.0/24' })
         Set-HostMigration -Cfg $script:Cfg
-        (Get-HVLineMatch 'Before this step: .*migration networks: 10\.10\.50\.0/24$').Count | Should -Be 1
+        (Get-HVLineMatch 'Before this task: .*migration networks: 10\.10\.50\.0/24$').Count | Should -Be 1
         Clear-HVRun
         Set-HostMigration -Cfg $script:Cfg
-        $again = 'Before this step: default VM folder V:\\Hyper-V; default disk folder V:\\Hyper-V\\Virtual Hard Disks; ' +
+        $again = 'Before this task: default VM folder V:\\Hyper-V; default disk folder V:\\Hyper-V\\Virtual Hard Disks; ' +
             'live migration on; sign-in Kerberos; transport SMB; at most 6 '
         (Get-HVLineMatch $again).Count | Should -Be 1
     }

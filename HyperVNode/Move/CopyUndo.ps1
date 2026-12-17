@@ -8,7 +8,7 @@
 # that class is ever given to DestroySystem, never a VM (Msvm_ComputerSystem). The undo of a failed
 # copy, the check before the shut-down and the repair of a broken copy (Phases/MoveBrokenFix.ps1)
 # use it. The discard goes through Hyper-V's module first, so that the module of this window stays in
-# step with what Hyper-V holds (Remove-MovePlannedHeld).
+# task with what Hyper-V holds (Remove-MovePlannedHeld).
 
 $script:MoveHyperVSpace = 'root\virtualization\v2'
 $script:MovePlannedClass = 'Msvm_PlannedComputerSystem'
@@ -169,7 +169,7 @@ function Confirm-MoveCopyPlanned {
     $hand = "$(Get-MovePlannedHandText -Id "$($Plan.Row.id)" -Fqdn $fqdn). $script:MovePlannedHandAfter"
     $why = @(("What:    Hyper-V on $to holds a planned VM of the id of $name ($($Plan.Row.id)): a copy read there before and never imported. " +
         'Get-VM -Id finds it, the list of VMs does not. It is not a VM and never ran.'),
-        ("Why:     a move by copy reads its copy there as a planned VM of the same id: phase 5 moves $name only once this one is gone. " +
+        ("Why:     a move by copy reads its copy there as a planned VM of the same id: step 5 moves $name only once this one is gone. " +
         "Discarding it touches no VM: $name stays on $(Get-MoveSideText -Plan $Plan -Side 'from')."),
         "Command: $(Get-MovePlannedRunText -Id "$($Plan.Row.id)" -Fqdn $fqdn)")
     if (-not (Read-YesNo -Question "Discard the planned VM of $name on ${to}?" -Why $why)) {

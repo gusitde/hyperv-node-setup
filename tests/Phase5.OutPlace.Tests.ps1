@@ -1,4 +1,4 @@
-# Phase 5, flow O: the place of the VMs on the cluster. The node (only one that can take a VM from here), the volume (Azure Local's own
+# Step 5, flow O: the place of the VMs on the cluster. The node (only one that can take a VM from here), the volume (Azure Local's own
 # volume is listed and never offered; one that is not online is not offered), a switch for each card whose switch the node lacks, and the
 # folder: the one the VM came from when it can be used, else a folder under the chosen volume, with every check made against the volume
 # of the folder that is really used. Every test says what was asked, which changing commands ran, where the VMs are, and the record.

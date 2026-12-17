@@ -1,5 +1,5 @@
 # The PowerShell modules the run needs: a missing command ends the run before anything else (the SERVER check), and a
-# missing Hyper-V command on a host with the role installed becomes step 1.4 (add the Hyper-V PowerShell module).
+# missing Hyper-V command on a host with the role installed becomes task 1.4 (add the Hyper-V PowerShell module).
 
 BeforeAll { . (Join-Path $PSScriptRoot 'Helpers/Load.ps1') }
 AfterAll { Restore-HVEnvironment }
@@ -26,7 +26,7 @@ Describe 'Preflight: the PowerShell modules' {
     }
 }
 
-Describe 'Phase 1, step 1.4: a Hyper-V command is missing on a host with the role' {
+Describe 'Step 1, task 1.4: a Hyper-V command is missing on a host with the role' {
     BeforeEach {
         Reset-HV -Kind 'ended'
         Install-HVMocks
@@ -34,7 +34,7 @@ Describe 'Phase 1, step 1.4: a Hyper-V command is missing on a host with the rol
         Install-HVMocksExtraPorts -ModuleBack
     }
 
-    It 'the role is NoModule and the plan step 1.4 adds the module, a dry run changes nothing' {
+    It 'the role is NoModule and the plan task 1.4 adds the module, a dry run changes nothing' {
         Get-HyperVRoleState | Should -Be 'NoModule'
         Invoke-HVPortsDry @{ MigrationNetwork = '10.10.50.0/24' } | Should -Be 0
         (Get-HVLineMatch '^TODO 1\.4 Hyper-V: add the Hyper-V PowerShell module').Count | Should -Be 1

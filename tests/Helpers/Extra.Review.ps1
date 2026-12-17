@@ -1,4 +1,4 @@
-# Extra helpers of the tests of the typed yes, the link with the cluster and the stopped step.
+# Extra helpers of the tests of the typed yes, the link with the cluster and the stopped task.
 # Install-HVMocksExtraReview is called in BeforeEach after Install-HVMocks (and after Install-HVMocksExtraCluster, when that is used).
 #   - Read-Answer: the answer to the typed-yes question "Type yes ..." can be set apart: $global:HVTypedYesAnswer ($null = the queue).
 #   - Add-DirectoryDelegation with the world additions of the link tests ($global:HVAdIgnore, $global:HVAdRefusal).

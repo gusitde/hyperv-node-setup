@@ -1,5 +1,5 @@
-# Step 20.4 of chapter 2 for real (S-RIGHT-1 to S-RIGHT-9): the rights of the Azure account. With the sign-in and the
-# answers of step 20.2 it reads whether the account in Azure of the person who does the work holds the eight roles that
+# Task 7.4 of chapter 2 for real (S-RIGHT-1 to S-RIGHT-9): the rights of the Azure account. With the sign-in and the
+# answers of task 7.2 it reads whether the account in Azure of the person who does the work holds the eight roles that
 # Microsoft names for a deployment: one line per role, OK, MISSING or NOT CHECKED. A role is held when it is given, or
 # when the roles that are given cover every right of it. It changes nothing. The stand-in holds what Azure answers:
 # Helpers/Extra.Who.ps1, Extra.Subscription.ps1 and Extra.Rights.ps1. Fictional names only. ASCII only.
@@ -8,7 +8,7 @@ BeforeAll {
     . (Join-Path $PSScriptRoot 'Helpers/Load.ps1')
     $script:C2Root = Join-Path $global:HVRoot 'AzureLocalCluster'
     foreach ($part in @((Import-PowerShellDataFile -LiteralPath (Join-Path $script:C2Root 'Parts.psd1')).Parts)) { . (Join-Path $script:C2Root $part) }
-    # The answers of step 20.2 by an administrator: the subscription Production, the group that is there, "the
+    # The answers of task 7.2 by an administrator: the subscription Production, the group that is there, "the
     # administrator", the two accounts of the person who does the work, the first place. And with a new group.
     $script:Admin = @('', '2', '1', '1', 'CORP\helper', 'helper@partner.example', '1')
     $script:AdminNew = @('', '2', '2', 'rg-azl-new', '1', 'CORP\helper', 'helper@partner.example', '1')
@@ -22,7 +22,7 @@ AfterAll {
     Restore-HVEnvironment
 }
 
-Describe 'Step 20.4: the rights of the Azure account' {
+Describe 'Task 7.4: the rights of the Azure account' {
     BeforeEach {
         Reset-HV
         Install-HVMocks
@@ -34,7 +34,7 @@ Describe 'Step 20.4: the rights of the Azure account' {
         Install-HVSubscriptionMocks
     }
 
-    # Given the person who does the work holds the eight roles on the resource group; When step 20.4 runs; Then it reads
+    # Given the person who does the work holds the eight roles on the resource group; When task 7.4 runs; Then it reads
     # eight lines OK for that person's account, at the resource group; So that the work can start in Azure; As measured
     # by the table, the row OK, and the account and the scope that Azure was asked for.
     It 'S-RIGHT-1: an account that holds the eight roles on the resource group reads eight lines OK' {
@@ -55,22 +55,22 @@ Describe 'Step 20.4: the rights of the Azure account' {
         @($text -split "`r?`n" | Where-Object { $_.Length -gt 104 }) | Should -BeNullOrEmpty
     }
 
-    # Given the account holds nothing and the resource group is not made yet; When step 20.4 runs; Then every role is
-    # MISSING and says that entry 21 gives it, the roles are read at the subscription, the row reads GAPS and the entry
+    # Given the account holds nothing and the resource group is not made yet; When task 7.4 runs; Then every role is
+    # MISSING and says that step 8 gives it, the roles are read at the subscription, the row reads GAPS and the step
     # goes on; So that the administrator sees what to give; As measured by the lines, the scope, the row and exit code 1.
     It 'S-RIGHT-2: an account that holds nothing reads eight lines MISSING, each with what gives it; the row reads GAPS' {
         $run = Invoke-HVRightsRun -Answers $script:AdminNew
         $run.Exit | Should -Be 1
         $run.Rows[1].Result | Should -Be 'GAPS'
         $run.Rows[1].Detail | Should -Be '0 of 8 lines are OK; MISSING: Z-1, Z-2, Z-3, Z-4, Z-5, Z-6, Z-7, Z-8'
-        $said = 'FAIL Z-7 MISSING: not given\. Entry 21 gives it on the resource group\. It lets the account register a server ' +
-            'with Azure Arc: needed by entry 27\.'
+        $said = 'FAIL Z-7 MISSING: not given\. Step 8 gives it on the resource group\. It lets the account register a server ' +
+            'with Azure Arc: needed by step 14\.'
         (Get-RightsText) | Should -Match $said
         @($global:HVLines | Where-Object { $_ -eq 'INFO Where: the subscription Production (the resource group is not made yet).' }).Count | Should -Be 1
         @($global:HVWho.Asked | Where-Object { $_ -like "read $($script:Sub)/providers/Microsoft.Authorization/roleAssignments?*" }).Count | Should -Be 1
     }
 
-    # Given an owner of the subscription, through a group; When step 20.4 runs; Then seven roles are OK as covered by
+    # Given an owner of the subscription, through a group; When task 7.4 runs; Then seven roles are OK as covered by
     # Owner, and the role for the secrets of the vault is MISSING, because it is a right on data that an owner does not
     # carry; So that the one role an owner lacks is found before the deployment; As measured by the lines.
     It 'S-RIGHT-3: an owner holds seven of the roles without their names; the role on the data of the vault is MISSING' {
@@ -85,7 +85,7 @@ Describe 'Step 20.4: the rights of the Azure account' {
         (Get-RightsText) | Should -Match $said
     }
 
-    # Given a contributor of the subscription; When step 20.4 runs; Then the two roles that let the account give roles
+    # Given a contributor of the subscription; When task 7.4 runs; Then the two roles that let the account give roles
     # are MISSING, because a contributor may not write role assignments; So that "contributor" is never taken for
     # enough; As measured by the lines.
     It 'S-RIGHT-4: a contributor does not hold the roles that give roles: what is taken away from a role counts' {
@@ -98,7 +98,7 @@ Describe 'Step 20.4: the rights of the Azure account' {
         @($global:HVLines | Where-Object { $_ -eq 'OK Z-5 not given by name; its rights are covered by: Contributor.' }).Count | Should -Be 1
     }
 
-    # Given Azure does not answer the reads; When step 20.4 runs; Then every line is NOT CHECKED and none is OK; So that
+    # Given Azure does not answer the reads; When task 7.4 runs; Then every line is NOT CHECKED and none is OK; So that
     # a failed read is never a yes; As measured by the lines and the row GAPS.
     It 'S-RIGHT-5: when Azure does not answer, every line is NOT CHECKED and none is OK' {
         $global:HVWho.RolesUnread = $true
@@ -109,7 +109,7 @@ Describe 'Step 20.4: the rights of the Azure account' {
         @($global:HVLines | Where-Object { $_ -like 'OK Z-*' }).Count | Should -Be 0
     }
 
-    # Given the person who does the work sits at the console; When step 20.4 runs; Then the rights of the account that
+    # Given the person who does the work sits at the console; When task 7.4 runs; Then the rights of the account that
     # signed in are read; So that a person can check their own rights; As measured by the account that Azure was asked for.
     It 'S-RIGHT-6: when the person who does the work sits at the console, the rights of the account that signed in are read' {
         $global:HVWho.Runs = 'CORP\consultant'
@@ -121,21 +121,21 @@ Describe 'Step 20.4: the rights of the Azure account' {
         @($global:HVWho.Asked | Where-Object { $_ -like "read *assignedTo('bbbbbbbb-0000-0000-0000-000000000007')" }).Count | Should -Be 1
     }
 
-    # Given step 20.2 was left out; When the entry reaches step 20.4; Then it is left out with its reason and Azure is
-    # not asked; So that no sign-in is used without step 20.2; As measured by the SKIP row and no read.
-    It 'S-RIGHT-7: when step 20.2 did not run, step 20.4 is left out with its reason and asks Azure nothing' {
+    # Given task 7.2 was left out; When the step reaches task 7.4; Then it is left out with its reason and Azure is
+    # not asked; So that no sign-in is used without task 7.2; As measured by the SKIP row and no read.
+    It 'S-RIGHT-7: when task 7.2 did not run, task 7.4 is left out with its reason and asks Azure nothing' {
         Set-HVCanAsk $false
         $global:HVWho.Account = 'admin@corp.example'
         $run = Invoke-HVRightsRun -Answers @()
         $run.Rows[1].Result | Should -Be 'SKIP'
-        $run.Rows[1].Detail | Should -Be 'step 20.2 did not run this time: it signs in to Azure and says whose rights are read'
+        $run.Rows[1].Detail | Should -Be 'task 7.2 did not run this time: it signs in to Azure and says whose rights are read'
         $global:HVWho.Asked.Count | Should -Be 0
     }
 
     # Given the account of the person who does the work is not found in the tenant, or the resource group cannot be
-    # read; When step 20.4 runs; Then every line is NOT CHECKED with that reason, and the entry is not stopped; So that
-    # "nothing could be read" is never shown as a missing role or as a failed step; As measured by the lines and the row.
-    It 'S-RIGHT-9: an account that is not found, or a group that cannot be read, gives NOT CHECKED lines and does not stop the entry' {
+    # read; When task 7.4 runs; Then every line is NOT CHECKED with that reason, and the step is not stopped; So that
+    # "nothing could be read" is never shown as a missing role or as a failed task; As measured by the lines and the row.
+    It 'S-RIGHT-9: an account that is not found, or a group that cannot be read, gives NOT CHECKED lines and does not stop the step' {
         $global:HVWho.Runs = 'CORP\consultant'
         $global:HVWho.SignsIn = 'consultant@partner.example'
         $run = Invoke-HVRightsRun -Answers @('', '2', '1', '2', '1')

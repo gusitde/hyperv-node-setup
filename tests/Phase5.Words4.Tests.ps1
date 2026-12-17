@@ -1,5 +1,5 @@
-# The words of phase 5 after stage J of kit 12 (S-WORDS-4): the command the wizard runs to discard a planned VM and the start
-# again after a discard by hand, the start of a VM that was off, a planned VM named at the check, the time of a step without the
+# The words of step 5 after stage J of kit 12 (S-WORDS-4): the command the wizard runs to discard a planned VM and the start
+# again after a discard by hand, the start of a VM that was off, a planned VM named at the check, the time of a task without the
 # waits for an answer, the VMs of a run as lines, the time of a VM without the cluster's care, the line before the events are
 # read, and the role facts the new role does not carry over, read back. Fictional names only. ASCII only.
 
@@ -21,26 +21,26 @@ BeforeAll {
 }
 AfterAll { Restore-HVEnvironment }
 
-Describe 'The words of phase 5 after stage J' {
+Describe 'The words of step 5 after stage J' {
     BeforeEach { Initialize-HVMoveTest }
 
-    # S-WORDS-4 Every line of phase 5 says what the wizard does and what was read, in the form the person can use.
+    # S-WORDS-4 Every line of step 5 says what the wizard does and what was read, in the form the person can use.
     #   Given   a move by copy of APP-OUT06 to AZL-N1 with a planned VM of its id there, one whose planned VM cannot be read, and one
-    #           by Hyper-V's live move; a VM of flow I that is off and one that runs; a step whose action waits for an answer; the
+    #           by Hyper-V's live move; a VM of flow I that is off and one that runs; a task whose action waits for an answer; the
     #           results of a run with short texts; a VM left without the cluster's care; an open detail log at the end of a run;
     #           and an old role whose priority the new role, read back after R.1, does not carry,
-    #   When    the check writes its lines, the move asks to discard the planned VM and the person answers n, the step runs, the
+    #   When    the check writes its lines, the move asks to discard the planned VM and the person answers n, the task runs, the
     #           end of the run is written, the page says where the VM is, the run closes, and R.1 has made the new role,
     #   Then    the question shows Remove-VM on the object of Get-VM -Id, with DestroySystem only as the fallback, and the hand
     #           text says to start the wizard again after a discard by hand; the VM that was off is "started on this server";
     #           the check names the planned VM and the question to come, or that it could not be read now, and nothing for a
-    #           live move; the step time leaves out the wait for the answer, and Read-Answer adds its wait; the VMs of the run
+    #           live move; the task time leaves out the wait for the answer, and Read-Answer adds its wait; the VMs of the run
     #           are INFO lines and no table; the time of the VM is "since its move of"; an INFO line comes before the events
     #           are read, and none without a log; R.1 names the priority the new role does not carry, and no start action,
     #   So that the person reads what the wizard runs, when it waits, and what the cluster holds, and never a fact of Windows
     #           written into the code,
-    #   As measured by the question, the error, the lines, the console, the row of the step and the calls.
-    It 'S-WORDS-4: the lines of phase 5 say what the wizard runs and reads' {
+    #   As measured by the question, the error, the lines, the console, the row of the task and the calls.
+    It 'S-WORDS-4: the lines of step 5 say what the wizard runs and reads' {
         # (m) the command that the wizard runs, and the start again after a discard by hand
         $plan = New-Words4Plan
         $run = ("Remove-VM -VM (Get-VM -ComputerName 'azl-n1.corp.example' -Id '$($script:Id)') -Force (when Hyper-V's module cannot " +
@@ -63,7 +63,7 @@ Describe 'The words of phase 5 after stage J' {
         Clear-HVRun
         Write-MovePlannedNote -Ctx @{ Name = 'APP-OUT06'; Id = $script:Id; Plan = $plan }
         @($global:HVLines) | Should -Be @(('INFO A planned VM of APP-OUT06 is on AZL-N1 (a copy read there before and never imported): the move ' +
-                'step asks to discard it before the shut-down.'))
+                'task asks to discard it before the shut-down.'))
         Should -Invoke Get-MovePlannedVM -Times 2 -Exactly -ParameterFilter { $Id -eq $script:Id -and $Fqdn -eq 'azl-n1.corp.example' } `
             -Because 'the question read it there, and the check reads it there'
         $live = New-Words4Plan
@@ -74,7 +74,7 @@ Describe 'The words of phase 5 after stage J' {
         Mock Get-MovePlannedVM { throw 'The RPC server is unavailable.' }
         Write-MovePlannedNote -Ctx @{ Name = 'APP-OUT06'; Id = $script:Id; Plan = $plan }
         @($global:HVLines) | Should -Be @(('INFO Whether Hyper-V holds a planned VM of APP-OUT06 on AZL-N1 could not be read now (The RPC server is ' +
-                'unavailable): the move step reads it again before the shut-down.'))
+                'unavailable): the move task reads it again before the shut-down.'))
 
         # (n) a VM of flow I that is off is started here; one that runs is shut down and started again
         Mock Get-MoveCarriedVlans { @() }
@@ -87,7 +87,7 @@ Describe 'The words of phase 5 after stage J' {
         Write-MoveInNotes -Ctx @{ Name = 'APP-IN06'; Run = @{ Record = @{} }; Row = @{ state = 'Running'; cards = @(); compat = $false } }
         @($global:HVLines) | Should -Be @("INFO Once APP-IN06 is shut down and started again on this server, $tail")
 
-        # (p) the time of a step leaves out the wait for an answer; Read-Answer adds its wait
+        # (p) the time of a task leaves out the wait for an answer; Read-Answer adds its wait
         Mock Read-Host { [System.Threading.Thread]::Sleep(300); 'y' }
         $before = Get-AnswerSeconds
         (& $script:RealReadAnswer '  > [y/N]') | Should -BeExactly 'y'

@@ -1,17 +1,17 @@
-# The stand-in world of phase 5, part 10: the audit of the product against the world. ASCII only.
+# The stand-in world of step 5, part 10: the audit of the product against the world. ASCII only.
 #
-# Get-HVMoveAudit reads the code of phase 5 (HyperVNode/Move and HyperVNode/Phases/Move*.ps1) without running it and lists:
+# Get-HVMoveAudit reads the code of step 5 (HyperVNode/Move and HyperVNode/Phases/Move*.ps1) without running it and lists:
 #   - every command it calls that the module does not define itself (a stub of the world or a real command), with the parameters
 #     that are written out in the call (a splatted call is not seen here: the runs of World.MoveFit prove those);
 #   - the parameters that the stub or the real command does not have (a call with such a parameter would fail on a server);
 #   - the commands that no stub and no real command stands for;
-#   - the commands that open a remote session (phase 5 opens none).
+#   - the commands that open a remote session (step 5 opens none).
 
 $global:HVMoveCommon = @('Verbose', 'Debug', 'ErrorAction', 'WarningAction', 'InformationAction', 'ErrorVariable', 'WarningVariable',
     'InformationVariable', 'OutVariable', 'OutBuffer', 'PipelineVariable', 'WhatIf', 'Confirm')
 $global:HVMoveRemote = @('Invoke-Command', 'New-PSSession', 'Enter-PSSession', 'Import-PSSession', 'Invoke-CimMethod', 'New-CimSession')
 
-# The files of phase 5 in the module.
+# The files of step 5 in the module.
 function global:Get-HVMoveCodeFiles {
     $module = Join-Path $global:HVRoot 'HyperVNode'
     $all = @(& $global:RealGetChildItem -LiteralPath $module -Recurse -Filter '*.ps1')
@@ -36,7 +36,7 @@ function global:Get-HVMoveWrittenParams {
     return @($Call.CommandElements | Where-Object { $_ -is $kind } | ForEach-Object { $_.ParameterName })
 }
 
-# Command name -> the parameter names written out in its calls (every call of every file of phase 5).
+# Command name -> the parameter names written out in its calls (every call of every file of step 5).
 function global:Get-HVMoveCalledCommands {
     param($Own)
     $called = @{}
@@ -65,8 +65,8 @@ function global:Get-HVMoveUnknownParams {
     return $bad
 }
 
-# Every call of Invoke-CimMethod in the code of phase 5 as "<function>:<method>", the method as written ('?' when it is not a plain
-# word). Phase 5 calls one method of Hyper-V's WMI service: DestroySystem, in Invoke-MovePlannedDestroy (Move/CopyUndo.ps1).
+# Every call of Invoke-CimMethod in the code of step 5 as "<function>:<method>", the method as written ('?' when it is not a plain
+# word). Step 5 calls one method of Hyper-V's WMI service: DestroySystem, in Invoke-MovePlannedDestroy (Move/CopyUndo.ps1).
 function global:Get-HVMoveCimMethods {
     $out = @()
     foreach ($f in (Get-HVMoveCodeFiles)) {

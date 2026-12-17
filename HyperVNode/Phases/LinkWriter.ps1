@@ -1,9 +1,9 @@
-# Phase 2: the account that writes to Active Directory. Step 2.2a validates the signed-in account
+# Step 2: the account that writes to Active Directory. Task 2.2a validates the signed-in account
 # before anything is written: what it may write on each computer account that is to change, and the
 # rights on the nodes that the moves need. There are three ways to make the changes:
 #   1. the signed-in account, only when it was validated: then nothing is asked;
 #   2. another account, named at the console: its password is asked without being shown, held in
-#      memory for this run of the phase only, and used for the writes only;
+#      memory for this run of the step only, and used for the writes only;
 #   3. the commands file: the changes are saved as commands, a domain administrator runs them
 #      elsewhere, and the wizard then reads back from Active Directory that they were made.
 # Every read, the tickets and the proof stay with the signed-in account.
@@ -41,7 +41,7 @@ function Read-LinkWriter {
     if (-not (Test-CanAsk)) { return $null }
     Write-Host ''
     Write-Explain 'Another account can make these changes: a domain administrator types its name and its password here.',
-        'The password is not shown and not saved. It is used for the changes of this phase only: the wizard stays signed in as it is.',
+        'The password is not shown and not saved. It is used for the changes of this step only: the wizard stays signed in as it is.',
         'A wrong password counts towards the lockout of that account, so the wizard asks twice at most.'
     $root = "$($Link.Domain)"
     if ($Link.Server) { $root = "$($Link.Server)" }
@@ -92,7 +92,7 @@ function Write-LinkWriterNotes {
         'default to those groups only. The wizard cannot read that policy: the write itself will show it.')
 }
 
-# The sentence of step 2.2a when no account is there that may write: who may not, what was saved,
+# The sentence of task 2.2a when no account is there that may write: who may not, what was saved,
 # and how to go on. The open changes are saved as commands for a domain administrator, as after a
 # refusal of Active Directory.
 function Get-LinkNoWriterText {
@@ -101,15 +101,15 @@ function Get-LinkNoWriterText {
     $text = "Active Directory does not let the account $Who change the delegation settings of $($Refused -join ', '): nothing was written. " +
         'Domain Admins may make this change.'
     if ($file) {
-        $text += " The commands for a domain administrator are saved in $file; after they ran, choose phase 2 again: " +
+        $text += " The commands for a domain administrator are saved in $file; after they ran, choose step 2 again: " +
             "it then refreshes this host's Kerberos tickets and checks every node."
     }
     return $text
 }
 
-# The rights of the signed-in account on the nodes that the moves of phase 5 need, validated at the
+# The rights of the signed-in account on the nodes that the moves of step 5 need, validated at the
 # link: the link is made for those moves. A right that is not there does not stop the link: it is said.
-# (Whether a server may act for the account is said by the phase's own warning, Write-LinkAccountWarning.)
+# (Whether a server may act for the account is said by the step's own warning, Write-LinkAccountWarning.)
 function Write-LinkMoveRights {
     param($Ctx)
     $link = $Ctx.Link
@@ -173,10 +173,10 @@ function Read-LinkWriterWay {
     return @('other', 'file', 'stop', 'stop')[[math]::Min(3, [math]::Max(0, $(if ($pick -lt 0) { 3 } else { $pick })))]
 }
 
-# Step 2.2a. Validates the signed-in account: what it may write, and the rights the moves need. When
+# Task 2.2a. Validates the signed-in account: what it may write, and the rights the moves need. When
 # it may write, the changes are made as that account and nothing is asked. When it may not, the
 # operator chooses: another account (signed in and validated the same way), the commands file (then
-# Ctx.ByFile says 'done' or 'waiting' and the account steps write nothing), or stop. Without a way it
+# Ctx.ByFile says 'done' or 'waiting' and the account tasks write nothing), or stop. Without a way it
 # throws with the reason; the commands for a domain administrator are saved then. A try that starts
 # again starts with the signed-in account again.
 function Confirm-LinkWriter {
@@ -205,7 +205,7 @@ function Confirm-LinkWriter {
     Write-LinkWriterNotes -Ctx $Ctx -Gaps $gaps
 }
 
-# What step 2.2a left, as the sentence of its check.
+# What task 2.2a left, as the sentence of its check.
 function Get-LinkWriterCheckText {
     param($Ctx)
     if ($Ctx.ByFile -eq 'done') { return 'a domain administrator made the changes with the saved commands: read back from Active Directory' }
@@ -213,24 +213,24 @@ function Get-LinkWriterCheckText {
     return "the changes are written as $(Get-LinkWriterName -Ctx $Ctx)"
 }
 
-# Before an account step comes up: its text names the account that writes. Returns why the step
-# writes nothing on the way of the commands file ('' on the other ways: the step is then asked).
+# Before an account task comes up: its text names the account that writes. Returns why the task
+# writes nothing on the way of the commands file ('' on the other ways: the task is then asked).
 function Set-LinkStepWriter {
     param($Ctx, $Step)
     $Step.What = @(Get-LinkWhat -Link $Ctx.Link -Change $Step.Data -Writer (Get-LinkWriterName -Ctx $Ctx))
     return (Get-LinkByFileReason -Ctx $Ctx)
 }
 
-# Why an account step writes nothing on the way of the commands file ('' on the other ways).
+# Why an account task writes nothing on the way of the commands file ('' on the other ways).
 function Get-LinkByFileReason {
     param($Ctx)
     if ($Ctx.ByFile -eq 'done') { return 'a domain administrator made this change with the saved commands, and it was read back' }
-    if ($Ctx.ByFile -eq 'waiting') { return 'it waits for the saved commands of a domain administrator: choose phase 2 again when they ran' }
+    if ($Ctx.ByFile -eq 'waiting') { return 'it waits for the saved commands of a domain administrator: choose step 2 again when they ran' }
     return ''
 }
 
-# Before an account step is tried again after a refusal of Active Directory: another account can be
-# named. Without a name the step is tried again as before.
+# Before an account task is tried again after a refusal of Active Directory: another account can be
+# named. Without a name the task is tried again as before.
 function Request-LinkWriterAgain {
     param($Ctx)
     $Ctx.Refused = $false
@@ -238,7 +238,7 @@ function Request-LinkWriterAgain {
     if ($other) { $Ctx.Writer = $other }
 }
 
-# The step that validates the account that writes. Needed when something is to be written.
+# The task that validates the account that writes. Needed when something is to be written.
 function New-LinkWriterStep {
     param($Link)
     $step = @{ Id = '2.2a'; Name = 'Validate the account'; Needed = (@($Link.Changes).Count -gt 0)
@@ -247,8 +247,8 @@ function New-LinkWriterStep {
             'and its rights on the nodes that the moves need. When it may write, the changes are made as this account.',
             'When it may not, you choose: sign in here as another account (its password is asked, not shown and not saved),',
             'or save the commands for a domain administrator, who runs them elsewhere; the wizard then reads back that they were made.')
-        Why = @('the changes of the next steps need an account that may set delegation (Domain Admins may). The one who runs the wizard',
-            'is often not that person: this step finds that out before anything is written.') }
+        Why = @('the changes of the next tasks need an account that may set delegation (Domain Admins may). The one who runs the wizard',
+            'is often not that person: this task finds that out before anything is written.') }
     $step.Action = { param($c) Confirm-LinkWriter -Ctx $c }
     $step.Check = { param($c) New-StepCheck -Ok $true -Good (Get-LinkWriterCheckText -Ctx $c) -Bad '' }
     return (New-FlowStep @step)

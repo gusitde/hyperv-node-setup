@@ -81,7 +81,7 @@ Describe 'ConvertTo-ListRow' {
     }
 }
 
-Describe 'Phase 3 writes the VM list with the names made safe' {
+Describe 'Step 3 writes the VM list with the names made safe' {
     BeforeEach {
         Reset-HV -Kind 'ended'
         Install-HVMocks

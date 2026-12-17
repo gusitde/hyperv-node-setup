@@ -1,5 +1,5 @@
-# The stand-in for step 20.3 of chapter 2 (the Azure subscription): what Azure answers about the subscription that step
-# 20.2 chose. It adds to the stand-in of step 20.2 (Extra.Who.ps1): the resource providers and their state, the places
+# The stand-in for task 7.3 of chapter 2 (the Azure subscription): what Azure answers about the subscription that task
+# 7.2 chose. It adds to the stand-in of task 7.2 (Extra.Who.ps1): the resource providers and their state, the places
 # that take Azure Local, the locks, and the policies that refuse a kind of resource. Fictional names only. ASCII only.
 
 # Sets a subscription that is ready: every provider registered, East US among the places, no lock, no refusing policy.
@@ -15,7 +15,7 @@ function global:Set-HVSubscription {
     $global:HVWho.Asked = [System.Collections.Generic.List[string]]::new()
 }
 
-# The mocks of the step: the providers (each with the places of its kind "clusters"), the locks of the subscription or
+# The mocks of the task: the providers (each with the places of its kind "clusters"), the locks of the subscription or
 # of one resource group, and the question to Azure about its policies for one kind of resource: a policy that refuses
 # it (Refusals), or one that refuses it unless a tag is set (Demands). A read (GET) is answered by the stand-in of the
 # roles (Extra.Rights.ps1).
@@ -47,11 +47,11 @@ function global:Install-HVSubscriptionMocks {
     }
 }
 
-# Steps 20.2 and 20.3 as the entry builds them, run one after the other with the typed answers: @{ Exit; Rows }.
-# The row of step 20.3 is the second one.
+# Tasks 7.2 and 7.3 as the step builds them, run one after the other with the typed answers: @{ Exit; Rows }.
+# The row of task 7.3 is the second one.
 function global:Invoke-HVSubscriptionRun {
     param([string[]]$Answers)
     Set-HVAnswers $Answers
-    $data = @((Get-ChapterTwoEntry -Key 20).Steps)
+    $data = @((Get-ChapterTwoEntry -Key 7).Tasks)
     return (Invoke-ChapterTwoSteps -Steps @((New-ChapterTwoFlowStep -Data $data[1]), (New-ChapterTwoFlowStep -Data $data[2])))
 }

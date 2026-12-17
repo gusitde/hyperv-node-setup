@@ -1,4 +1,4 @@
-# The lines of step 26.4, the way to Azure: the firewall test of a server that becomes a node. A line reads OK,
+# The lines of task 13.4, the way to Azure: the firewall test of a server that becomes a node. A line reads OK,
 # MISSING or NOT CHECKED (Requirements/Lines.ps1); a read that fails is NOT CHECKED with the reason, never OK. The
 # test follows Microsoft's page on the firewall requirements of Azure Local: ports 80 and 443 to the addresses of
 # the list for the region and of the maker's list, no inspection of the encrypted traffic, public addresses for the
@@ -46,7 +46,7 @@ function ConvertTo-FirewallProxyAddress {
 # when the server has one. Every check that did not pass is shown; a critical finding is MISSING.
 function Get-FirewallCheckerLine {
     param([string]$Server, [string]$Region, [string]$Proxy = '')
-    $none = @{ Result = 'NOT CHECKED'; Found = 'Microsoft''s checker is not on this server'; Do = 'Step 20.1 installs it.' }
+    $none = @{ Result = 'NOT CHECKED'; Found = 'Microsoft''s checker is not on this server'; Do = 'Task 7.1 installs it.' }
     if (-not (Get-Command -Name Invoke-AzStackHciConnectivityValidation -ErrorAction SilentlyContinue)) { return (Get-FirewallLine -Id 'W-1' @none) }
     $ask = @{ Servers = @($Server); Kind = 'connectivity'; Region = $Region; Proxy = (ConvertTo-FirewallProxyAddress -Proxy $Proxy) }
     $noWay = @{ Result = 'NOT CHECKED'; Found = "the proxy setting $Proxy names no proxy that Microsoft's checker can be given" }
@@ -138,7 +138,7 @@ function Get-FirewallProxyLine {
 function Get-FirewallNodesLine {
     param([string]$Server, [string[]]$Others)
     $later = @{ Result = 'NOT CHECKED'; Found = 'the name of today of another server of the start is not known yet' }
-    if ($Others.Count -eq 0) { return (Get-FirewallLine -Id 'W-7' @later -Do 'Choose this entry for that server too; then this line is read.') }
+    if ($Others.Count -eq 0) { return (Get-FirewallLine -Id 'W-7' @later -Do 'Choose this step for that server too; then this line is read.') }
     $targets = @($Others | ForEach-Object { @{ Name = $_; Port = 445 }; @{ Name = $_; Port = 5985 } })
     try { $said = Get-ChapterTwoReachable -Server $Server -Targets $targets }
     catch { return (New-ChapterTwoLineUnread -Id 'W-7' -Text $script:FirewallTexts['W-7'] -Problem $_) }

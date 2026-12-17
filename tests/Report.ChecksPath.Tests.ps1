@@ -1,4 +1,4 @@
-# The sizing report (phase 4), part 4: the findings of the Checks tab about the path between the cluster and this host: this
+# The sizing report (step 4), part 4: the findings of the Checks tab about the path between the cluster and this host: this
 # host's readiness, the nodes, the delegation, the migration network in common, the account that scanned, the measured transfer.
 # Ports that do not answer on a node are a WARN.
 
@@ -37,14 +37,14 @@ Describe 'Report: the findings about the path' {
         It 'live migration off: FAIL, and no PASS' {
             $c = & $script:Checks (New-HVScanData -Inbound (& $script:Inbound @{ migrationOn = $false }))
             $f = (Find-HVScanCheck $c 'Path' 'Live migration is off on this host')[0]
-            $f.level | Should -Be 'FAIL'; $f.detail | Should -Match 'step 1\.5'
+            $f.level | Should -Be 'FAIL'; $f.detail | Should -Match 'task 1\.5'
             (Find-HVScanCheck $c 'Path' 'accepts a move').Count | Should -Be 0
         }
         It 'a port that is closed or blocked: FAIL naming the port and what was found' {
             $in = & $script:Inbound @{ port6600 = 'closed'; port445 = 'blocked' }
             $f = (Find-HVScanCheck (& $script:Checks (New-HVScanData -Inbound $in)) 'Path' 'firewall')[0]
             $f.level | Should -Be 'FAIL'; $f.title | Should -Be "This host's firewall does not let in TCP 6600 (closed) and TCP 445 (blocked)"
-            $f.detail | Should -Match 'step 1\.3'
+            $f.detail | Should -Match 'task 1\.3'
         }
         It 'one port closed: only that port is named' {
             $f = (Find-HVScanCheck (& $script:Checks (New-HVScanData -Inbound (& $script:Inbound @{ port445 = 'closed' }))) 'Path' 'firewall')[0]

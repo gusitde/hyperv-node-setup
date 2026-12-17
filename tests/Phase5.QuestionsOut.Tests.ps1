@@ -1,4 +1,4 @@
-# Phase 5 (Move VMs), the order of the questions of flow O "from this server to the cluster" as the design fixes it: the marking, the place
+# Step 5 (Move VMs), the order of the questions of flow O "from this server to the cluster" as the design fixes it: the marking, the place
 # once for all marked VMs (the node, the volume, the switch for each switch name that the node lacks), the live question (once, when a
 # marked VM runs), then for each VM in the order of the list the questions of O.2 and O.3; and what each no does. Every answer is scripted.
 # Counted: Move-VM, Connect-VMNetworkAdapter, Add-ClusterVirtualMachineRole with their values; read back: where each VM is on both sides,
@@ -109,7 +109,7 @@ Describe 'Flow O: each no' {
         (Get-HVConsoleMatch '^  INFO  APP-NEW01 \(now on [^)]*\): not moved: live moves declined').Count | Should -Be 1
         @((Read-HVP5Record).moves | ForEach-Object { $_.vm }) | Should -Be @('APP-OFF01')
     }
-    It 'step O.2 for the first VM: it stays on this server, the list goes on with the second, exit 2' {
+    It 'task O.2 for the first VM: it stays on this server, the list goes on with the second, exit 2' {
         Invoke-HVP5 -Answers @('3', '1', '1', 'y', 'n', 'y', 'y') -Keys $script:Both | Should -Be 2
         Get-HVP5Questions | Should -Be @($script:Page, 'MARK', $script:Node, $script:Volume, $script:Live, $script:MoveNew, $script:MoveOff, $script:CareOff)
         Get-HVP5Changes | Should -Be 'Move-VM=1 Add-ClusterVirtualMachineRole=1'
@@ -118,22 +118,22 @@ Describe 'Flow O: each no' {
         (Get-HVP5Entry 'APP-NEW01') | Should -BeNullOrEmpty
         (Get-HVConsoleMatch '^  INFO  APP-NEW01 \(now on [^)]*\): stopped by you').Count | Should -Be 1
     }
-    It 'step O.2 for every VM: nothing is moved, exit 2, nothing is written' {
+    It 'task O.2 for every VM: nothing is moved, exit 2, nothing is written' {
         Invoke-HVP5 -Answers @('3', '1', '1', 'y', 'n', 'n') -Keys $script:Both | Should -Be 2
         Get-HVP5Changes | Should -Be ''
         Get-HVP5Snapshot | Should -Be $script:Before
     }
-    It 'step O.3 for the first VM: it is on the node without the cluster care and said so, the list ends, exit 1' {
+    It 'task O.3 for the first VM: it is on the node without the cluster care and said so, the list ends, exit 1' {
         Invoke-HVP5 -Answers @('3', '1', '1', 'y', 'y', 'n') -Keys $script:Both | Should -Be 1
         Get-HVP5Questions | Should -Be @($script:Page, 'MARK', $script:Node, $script:Volume, $script:Live, $script:MoveNew, $script:CareNew)
         Get-HVP5Changes | Should -Be 'Move-VM=1'
-        $warn = "^WARN APP-NEW01 is on AZL-N1 WITHOUT the cluster's care \(step O\.3 was declined\): the cluster does not restart it when its node " +
+        $warn = "^WARN APP-NEW01 is on AZL-N1 WITHOUT the cluster's care \(task O\.3 was declined\): the cluster does not restart it when its node " +
             'fails, and an update run does not take it along$'
         (Get-HVLineMatch $warn).Count | Should -Be 1
         Get-HVP5Where -Name 'APP-NEW01' | Should -Be 'AZL-N1'
         Get-HVP5Role -Name 'APP-NEW01' | Should -BeNullOrEmpty
         Get-HVP5Where -Name 'APP-OFF01' | Should -Be 'host'
-        (Get-HVP5Entry 'APP-NEW01').result | Should -Be "moved, without the cluster's care: step O.3 was declined"
+        (Get-HVP5Entry 'APP-NEW01').result | Should -Be "moved, without the cluster's care: task O.3 was declined"
         (Get-HVConsoleMatch "^  INFO  APP-NEW01 \(now on [^)]*\): .*left on AZL-N1 without the cluster's care").Count | Should -Be 1
         (Get-HVConsoleMatch "^  INFO  APP-OFF01 \(now on [^)]*\): not started: APP-NEW01 was left without the cluster's care").Count | Should -Be 1
         (Get-HVP5Entry 'APP-OFF01') | Should -BeNullOrEmpty

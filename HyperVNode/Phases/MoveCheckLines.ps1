@@ -1,4 +1,4 @@
-# The check steps of phase 5 (I.1, O.1, T.1): they run the check (MoveCheck.ps1) and say what it
+# The check tasks of step 5 (I.1, O.1, T.1): they run the check (MoveCheck.ps1) and say what it
 # found: the plan in INFO lines, what to look at in WARN lines, each reason that stops the move in a
 # FAIL line. They change nothing.
 
@@ -39,7 +39,7 @@ function Write-MoveInNotes {
 }
 
 # A move by copy: a planned VM of its id at the destination (a copy read there before and never imported)
-# is named at the check, with the question that the move step then asks (Confirm-MoveCopyPlanned): before
+# is named at the check, with the question that the move task then asks (Confirm-MoveCopyPlanned): before
 # the shut-down of a VM that runs, before the copy of a VM that is off.
 function Write-MovePlannedNote {
     param($Ctx)
@@ -50,11 +50,11 @@ function Write-MovePlannedNote {
     try { $planned = Get-MovePlannedVM -Id "$($Ctx.Id)" -Fqdn (Get-MoveCopyFqdn -Plan $Ctx.Plan -Side 'to') }
     catch {
         Write-Line 'INFO' ("Whether Hyper-V holds a planned VM of $($Ctx.Name) on $to could not be read now ($((Get-MoveErrorLine $_).TrimEnd('.'))): " +
-            "the move step reads it again $before.")
+            "the move task reads it again $before.")
         return
     }
     if (-not $planned) { return }
-    Write-Line 'INFO' ("A planned VM of $($Ctx.Name) is on $to (a copy read there before and never imported): the move step asks to discard it " +
+    Write-Line 'INFO' ("A planned VM of $($Ctx.Name) is on $to (a copy read there before and never imported): the move task asks to discard it " +
         "$before.")
 }
 
@@ -69,7 +69,7 @@ function Write-MovePathNotes {
         Write-Line 'WARN' "No test VM was moved between $($Ctx.Node.Name) and this server yet: the path with it is not proven"
     }
     $Ctx.Answer = Get-MoveGuestAnswer -Row $Ctx.Row
-    if ($Ctx.Answer) { Write-Line 'INFO' "$($Ctx.Name) answers a ping at $($Ctx.Answer) now: step Verify asks it again after the move." }
+    if ($Ctx.Answer) { Write-Line 'INFO' "$($Ctx.Name) answers a ping at $($Ctx.Answer) now: task Verify asks it again after the move." }
     else { Write-Line 'INFO' "$($Ctx.Name) does not answer a ping now, or reports no address: its network is not checked after the move." }
 }
 
@@ -95,7 +95,7 @@ function Add-MoveTestRunning {
             "$(Get-MoveQuoted $Ctx.Name); it needs no operating system for this) and choose 'Prove the path' again."))
 }
 
-# Runs the check of a step (I.1, O.1, T.1) and writes what it found. An error of a read stops the
+# Runs the check of a task (I.1, O.1, T.1) and writes what it found. An error of a read stops the
 # move as a reason of its own: the check never passes on what it could not read. T.1 throws when
 # something stops the proof.
 function Invoke-MoveCheck {
@@ -111,7 +111,7 @@ function Invoke-MoveCheck {
     if ($Id -eq 'T.1' -and @($Ctx.Blocked).Count -gt 0) { throw "$(@($Ctx.Blocked).Count) reason(s) stop the proof (the FAIL lines above). Nothing was moved." }
 }
 
-# What a check step answers: it is done when it ran; its text says whether something stops the move.
+# What a check task answers: it is done when it ran; its text says whether something stops the move.
 function Get-MoveCheckResult {
     param($Ctx)
     $n = @($Ctx.Blocked).Count

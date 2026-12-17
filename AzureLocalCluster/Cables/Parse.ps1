@@ -106,7 +106,7 @@ function Get-CablesShort {
     return ($Text.Substring(0, $Max - 3) + '...')
 }
 
-# The rows that the step shows: one per port, with what it hears and what the device says. A device that said
+# The rows that the task shows: one per port, with what it hears and what the device says. A device that said
 # nothing of a setting gets no word of it: "nothing said" is asked of the value itself, because a list made of
 # nothing counts as one thing.
 function Get-CablesRows {

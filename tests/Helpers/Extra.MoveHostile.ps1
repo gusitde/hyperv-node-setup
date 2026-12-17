@@ -1,17 +1,17 @@
-# The stand-in world of phase 5, the part of the tests with hostile and old things (key: hostile-and-old). ASCII only: a special character
+# The stand-in world of step 5, the part of the tests with hostile and old things (key: hostile-and-old). ASCII only: a special character
 # is built from its number. Nothing here runs a hostile text; the product gets it as the name of a VM, a switch, a role, a volume or a node.
-#   Install-HVMocksExtraFlowMove   the faked phases of the first page (Install-HVMocksExtraFlow) and a fake of phase 5
+#   Install-HVMocksExtraFlowMove   the faked steps of the first page (Install-HVMocksExtraFlow) and a fake of step 5
 #   Get-HVHostileNames             label -> a name of a hostile kind (the table of the tests)
-#   Get-HVCommandLines             the Command lines that the steps printed (the text after "Command: ")
+#   Get-HVCommandLines             the Command lines that the tasks printed (the text after "Command: ")
 #   Install-HVNoRemote             mocks that fail when the product opens a remote session (call count REMOTE)
 #   Initialize-HVHostile           a move world with the real printing, the remote guard, a proof for the cluster and yes to every question
 #   Add-HVHostileVm                the one VM of a test: a name that the test chooses, on this server or on azl-n1, with a role named by the test
-#   Invoke-HVHostileRun            one run of phase 5 with the typed choices and the keys of the marking; returns its snapshot
+#   Invoke-HVHostileRun            one run of step 5 with the typed choices and the keys of the marking; returns its snapshot
 #   Get-HVUnsafeLines              the console lines that hold a control character or a character that reorders or hides text
 #   Get-HVCleanName                a name as the console shows it: each such character is a question mark
 #   Get-HVCommandTree              the syntax tree of a Command line (never run): commands, variables, strings
 
-# The phases of the first page are faked (Install-HVMocksExtraFlow), and so are phase 5, phase 6 and the storage page: each records
+# The steps of the first page are faked (Install-HVMocksExtraFlow), and so are step 5, step 6 and the storage page: each records
 # its call and gives the code set with Set-HVFakeCode '<its function>' n. Call it after Install-HVMocks.
 function global:Install-HVMocksExtraFlowMove {
     Install-HVMocksExtraFlow
@@ -35,7 +35,7 @@ function global:Get-HVHostileNames {
     return $names
 }
 
-# The Command lines of the steps in the console text: what stands after "Command: " (a step prints one line each).
+# The Command lines of the tasks in the console text: what stands after "Command: " (a task prints one line each).
 function global:Get-HVCommandLines {
     $lines = @()
     foreach ($entry in @($global:HVConsole)) {
@@ -44,11 +44,11 @@ function global:Get-HVCommandLines {
     return @($lines)
 }
 
-# Mocks that fail when the product opens a remote session: phase 5 uses none. Each call is counted as REMOTE, so a test reads
+# Mocks that fail when the product opens a remote session: step 5 uses none. Each call is counted as REMOTE, so a test reads
 # Get-HVCallCount 'REMOTE' and does not depend on how the product handles the error. (Invoke-Expression is searched for in the code text.)
 function global:Install-HVNoRemote {
     foreach ($name in 'Invoke-Command', 'New-PSSession', 'Enter-PSSession') {
-        Mock $name { Add-HVCall 'REMOTE'; throw 'phase 5 opens no remote session and runs no text' }
+        Mock $name { Add-HVCall 'REMOTE'; throw 'step 5 opens no remote session and runs no text' }
     }
 }
 
@@ -79,9 +79,9 @@ function global:Add-HVHostileVm {
     return $vm
 }
 
-# One run of phase 5: the typed choices (the phase page, then the questions) and the keys of the marking. Returns @{ Code; Console; Calls;
+# One run of step 5: the typed choices (the step page, then the questions) and the keys of the marking. Returns @{ Code; Console; Calls;
 # Commands; Changes; Remote }: the exit code, the console text, the changing and cluster commands with their arguments, the Command
-# lines of the steps, the changing commands in the call log, and how often a remote session was tried. The run starts with an empty log.
+# lines of the tasks, the changing commands in the call log, and how often a remote session was tried. The run starts with an empty log.
 function global:Invoke-HVHostileRun {
     param($Cfg, [string[]]$Answers, [string[]]$Keys = @('1', 'Enter'))
     Clear-HVRun
@@ -147,9 +147,9 @@ function global:Get-HVParameterValues {
     return @($found)
 }
 
-# The syntax trees of the files of phase 5 (the engine in Move/ and the flows in Phases/Move*.ps1); never run.
+# The syntax trees of the files of step 5 (the engine in Move/ and the flows in Phases/Move*.ps1); never run.
 function global:Get-HVMoveTrees {
-    $files = @(Get-HVSourceFiles | Where-Object { $_ -match '[\\/]Move[\\/]' -or $_ -match '[\\/]Phases[\\/]Move[^\\/]*\.ps1$' })
+    $files = @(Get-HVSourceFiles | Where-Object { $_ -match '[\\/]Move[\\/]' -or $_ -match '[\\/]Steps[\\/]Move[^\\/]*\.ps1$' })
     return @($files | ForEach-Object { [System.Management.Automation.Language.Parser]::ParseFile($_, [ref]$null, [ref]$null) })
 }
 

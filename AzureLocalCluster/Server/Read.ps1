@@ -1,4 +1,4 @@
-# What entry 26 reads on a server that becomes a node of the new cluster, from the loaner, through a remote session
+# What step 13 reads on a server that becomes a node of the new cluster, from the loaner, through a remote session
 # with the account that runs the wizard. The session is made with Kerberos: the server is reached by its name, and
 # no password is asked or sent. Every script here only reads. A read that fails throws: nothing is taken as read.
 

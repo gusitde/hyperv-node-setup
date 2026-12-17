@@ -1,6 +1,6 @@
-# Entry 12 of the first page, "Fix issues": helpers for what the report finds on the VMs of the
+# Helper F of the first page, "Fix issues": helpers for what the report finds on the VMs of the
 # cluster before a move. The page reads the VMs now, lists each kind of issue that has a helper with
-# the number of VMs, lets the operator choose a helper and the VMs, and then goes through one step
+# the number of VMs, lets the operator choose a helper and the VMs, and then goes through one task
 # per VM: explained, with its risk, asked, done on the node that holds the VM, and read back.
 
 # The lines of the page: one per helper with the number of VMs that have its issue.
@@ -26,21 +26,22 @@ function Write-FixNoHelper {
     if ($bad.Count -gt 0) {
         $which = @($bad | ForEach-Object { "$($_.Version)" } | Sort-Object -Unique) -join ', '
         Write-Line 'WARN' ("$($bad.Count) VM(s) have a configuration version this server does not run ($which). No helper can change that: a version " +
-            'is never lowered. The validation of the first day (entry R) says what to do.')
+            'is never lowered. The validation of the first day (helper R) says what to do.')
     }
     Write-Line 'INFO' ('No helper: a shared virtual disk (a guest cluster), a virtual TPM, a pass-through disk, an assigned device, Hyper-V Replica. ' +
-        'Each needs a decision of yours: the report of phase 4 names the VMs and says what to plan.')
+        'Each needs a decision of yours: the report of step 4 names the VMs and says what to plan.')
 }
 
-# Asks which helper. Returns its number ('12.1' ...), or '' for back. The number can be typed in
-# full or by its last digit.
+# Asks which helper. Returns its number ('F.1' ...), or '' for back. The number can be typed in
+# full (in capitals or not) or by its last digit.
 function Read-FixKind {
     for ($try = 1; $try -le 3; $try++) {
-        $answer = "$(Read-Answer '  > the number of a helper (12.1 to 12.4, or 1 to 4); Enter = back')".Trim()
+        $answer = "$(Read-Answer '  > the number of a helper (F.1 to F.4, or 1 to 4); Enter = back')".Trim()
         if (-not $answer) { return '' }
-        if ($answer -match '\A[1-4]\z') { $answer = "12.$answer" }
-        if ($script:FixKinds.Contains($answer)) { return $answer }
-        Write-Line 'WARN' 'Type 12.1, 12.2, 12.3 or 12.4, or press Enter to go back.'
+        if ($answer -match '\A[1-4]\z') { $answer = "F.$answer" }
+        $known = @($script:FixKinds.Keys | Where-Object { "$_" -ieq $answer })
+        if ($known.Count -eq 1) { return "$($known[0])" }
+        Write-Line 'WARN' 'Type F.1, F.2, F.3 or F.4, or press Enter to go back.'
     }
     return ''
 }
@@ -58,8 +59,8 @@ function Read-FixVMs {
     return @(ConvertTo-FixPicks -Answer $answer -Count $Rows.Count | ForEach-Object { $Rows[$_] })
 }
 
-# One helper: the VMs that have its issue, the choice, and one step per chosen VM. Returns the exit
-# code of the steps (0 when every chosen VM is done, or none was chosen).
+# One helper: the VMs that have its issue, the choice, and one task per chosen VM. Returns the exit
+# code of the tasks (0 when every chosen VM is done, or none was chosen).
 function Invoke-FixKind {
     param([string]$Id, [object[]]$Rows, $Cfg)
     $mine = @(Get-FixRowsOf -Rows $Rows -Id $Id)
@@ -85,7 +86,7 @@ function Invoke-FixKind {
 function Read-FixPage {
     param($Cfg)
     if (-not $Cfg.ClusterName) {
-        Write-Line 'FAIL' 'No cluster is named yet: phase 2 names it and makes the link. Nothing was changed.'
+        Write-Line 'FAIL' 'No cluster is named yet: step 2 names it and makes the link. Nothing was changed.'
         return @{ Rows = @(); Code = 1 }
     }
     $link = Get-ClusterLink -Cfg $Cfg -Running ((Get-HyperVRoleState) -eq 'Running')
@@ -99,7 +100,7 @@ function Read-FixPage {
     return @{ Rows = @($read.Rows); Code = $null }
 }
 
-# Entry 12. Returns the exit code of the last helper that ran (0 when none ran).
+# Helper F. Returns the exit code of the last helper that ran (0 when none ran).
 function Invoke-FixIssues {
     param($Cfg)
     Write-Title 'Fix issues - helpers for what the report found on the VMs'

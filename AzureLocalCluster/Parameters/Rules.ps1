@@ -1,8 +1,8 @@
-# The rules of the values that step 22.2 asks: what a name of the new cluster must look like before it is written
+# The rules of the values that task 9.2 asks: what a name of the new cluster must look like before it is written
 # into the parameters file (the rules of the addresses are in RulesNetwork.ps1). Each rule gets the typed value, the
 # answers of this run so far and, for a value of a server, the number of that server; it returns @{ Value; Doubt }:
 # the value as it is kept, and '' or why it cannot be used. A rule asks no network, no directory and no cloud:
-# whether a name is free is the work of step 22.3. The rules come from Microsoft's pages for the deployment of Azure
+# whether a name is free is the work of task 9.3. The rules come from Microsoft's pages for the deployment of Azure
 # Local (prerequisites, Active Directory) and from Azure's rules for the names of a vault and of a storage account.
 
 # The rule of each kind of value, by the name that a question gives it.

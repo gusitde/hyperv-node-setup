@@ -1,6 +1,6 @@
-# Phase 1: the restart that the Hyper-V role needs. Step 1.4 on a blank host ends the pass with exit code 10; with
+# Step 1: the restart that the Hyper-V role needs. Task 1.4 on a blank host ends the pass with exit code 10; with
 # RestartIfNeeded Windows is restarted AFTER the results table; when only the restart is left, a typed yes restarts; when only the
-# PowerShell commands are missing, no restart is needed and the phase goes on at once. A session that can ask says yes to all.
+# PowerShell commands are missing, no restart is needed and the step goes on at once. A session that can ask says yes to all.
 # Restart-Computer leaves the marker "<<Restart-Computer>>" in the console text (Extra.Disks.ps1). Fictional names only.
 
 BeforeAll {
@@ -9,7 +9,7 @@ BeforeAll {
 }
 AfterAll { Restore-HVEnvironment }
 
-Describe 'Phase 1: step 1.4 on a blank host ends the pass for the restart' {
+Describe 'Step 1: task 1.4 on a blank host ends the pass for the restart' {
     BeforeEach {
         Reset-HV -Kind 'blank'
         Install-HVMocks
@@ -19,16 +19,16 @@ Describe 'Phase 1: step 1.4 on a blank host ends the pass for the restart' {
         $script:Run = { param([hashtable]$Extra = @{}) Get-HVExit (Invoke-PhaseSetup -Cfg (New-HVCfg -Extra (@{ IsoPath = $script:Iso } + $Extra))) }
     }
 
-    It 'exit 10, the RESTART section is printed, the steps 1.5 to 1.8 and 1.10 are LEFT, and nothing restarts without RestartIfNeeded' {
+    It 'exit 10, the RESTART section is printed, the tasks 1.5 to 1.8 and 1.10 are LEFT, and nothing restarts without RestartIfNeeded' {
         & $script:Run | Should -Be 10
         (Get-HVConsoleMatch '^==== RESTART ').Count | Should -Be 1
-        (Get-HVLineMatch '^WARN Windows must restart for Hyper-V\. After the restart start the wizard and choose phase 1 again').Count | Should -Be 1
+        (Get-HVLineMatch '^WARN Windows must restart for Hyper-V\. After the restart start the wizard and choose step 1 again').Count | Should -Be 1
         (Get-HVConsoleMatch '^  1\.([5-8]|10) .* LEFT ').Count | Should -Be 5
         (Get-HVConsoleMatch '^  1\.4 +Hyper-V role +OK +\d\d:\d\d').Count | Should -Be 1
         Get-HVCallCount 'Restart-Computer' | Should -Be 0
         (Get-HVLineMatch 'Windows restarts in 15 seconds').Count | Should -Be 0
     }
-    It 'the step head says that Windows restarts by itself only when RestartIfNeeded is set' {
+    It 'the task head says that Windows restarts by itself only when RestartIfNeeded is set' {
         $null = & $script:Run
         (Get-HVConsoleMatch 'RESTARTS by itself 15 seconds after the results table').Count | Should -Be 0
         Reset-HV -Kind 'blank'
@@ -49,7 +49,7 @@ Describe 'Phase 1: step 1.4 on a blank host ends the pass for the restart' {
         $says | Should -BeGreaterThan $totals
         $restart | Should -BeGreaterThan $says
     }
-    It 'after the restart the phase goes on at 1.5: the role is not installed again and the VM is built' {
+    It 'after the restart the step goes on at 1.5: the role is not installed again and the VM is built' {
         $null = & $script:Run
         Complete-HVRestart
         $global:HVCalls.Clear()
@@ -59,7 +59,7 @@ Describe 'Phase 1: step 1.4 on a blank host ends the pass for the restart' {
     }
 }
 
-Describe 'Phase 1: Windows runs a hypervisor before the role does (as Windows Server 2025 with its own protection on)' {
+Describe 'Step 1: Windows runs a hypervisor before the role does (as Windows Server 2025 with its own protection on)' {
     BeforeEach {
         Reset-HV -Kind 'blank'
         $global:HVWorld.Hypervisor = $true
@@ -74,7 +74,7 @@ Describe 'Phase 1: Windows runs a hypervisor before the role does (as Windows Se
         $script:Run = { param([hashtable]$Extra = @{}) Get-HVExit (Invoke-PhaseSetup -Cfg (New-HVCfg -Extra (@{ IsoPath = $script:Iso } + $Extra))) }
     }
 
-    It 'after the install the feature shows Installed at once: step 1.4 is OK, not failed, and the pass ends for the restart (exit 10)' {
+    It 'after the install the feature shows Installed at once: task 1.4 is OK, not failed, and the pass ends for the restart (exit 10)' {
         & $script:Run | Should -Be 10
         $global:HVWorld.FeatureState | Should -Be 'Installed'
         Get-HyperVRoleState | Should -Be 'RestartPending'
@@ -99,7 +99,7 @@ Describe 'Phase 1: Windows runs a hypervisor before the role does (as Windows Se
         (Get-HVConsoleMatch '^  Restart Windows now\?').Count | Should -Be 1
         Get-HVCallCount 'Restart-Computer' | Should -Be 1
     }
-    It 'after the restart the phase goes on at 1.5: the role is not installed again and the VM is built' {
+    It 'after the restart the step goes on at 1.5: the role is not installed again and the VM is built' {
         $null = & $script:Run
         Complete-HVRestart
         $global:HVCalls.Clear()
@@ -109,7 +109,7 @@ Describe 'Phase 1: Windows runs a hypervisor before the role does (as Windows Se
     }
 }
 
-Describe 'Phase 1: only the restart is left (Request-SetupRestart)' {
+Describe 'Step 1: only the restart is left (Request-SetupRestart)' {
     BeforeEach {
         Reset-HV -Kind 'ended'
         $global:HVWorld.Hypervisor = $false
@@ -141,12 +141,12 @@ Describe 'Phase 1: only the restart is left (Request-SetupRestart)' {
         Get-HVCallCount 'Read-Answer' | Should -Be 0
         Get-HVCallCount 'Restart-Computer' | Should -Be 0
         (Get-HVConsoleMatch '^==== RESTART ').Count | Should -Be 1
-        (Get-HVLineMatch '^WARN Nothing else is left to do before Windows restarts for Hyper-V\. After the restart choose phase 1 again').Count | Should -Be 1
+        (Get-HVLineMatch '^WARN Nothing else is left to do before Windows restarts for Hyper-V\. After the restart choose step 1 again').Count | Should -Be 1
         @(Get-HVChangeCalls).Count | Should -Be 0
     }
 }
 
-Describe 'Phase 1: only the PowerShell commands of Hyper-V are missing (role state NoModule)' {
+Describe 'Step 1: only the PowerShell commands of Hyper-V are missing (role state NoModule)' {
     BeforeEach {
         Reset-HV -Kind 'running'
         Install-HVMocks
@@ -157,19 +157,19 @@ Describe 'Phase 1: only the PowerShell commands of Hyper-V are missing (role sta
         $script:Run = { param([hashtable]$Extra = @{}) Get-HVExit (Invoke-PhaseSetup -Cfg (New-HVCfg -Extra (@{ IsoPath = $script:Iso } + $Extra))) }
     }
 
-    It 'the state is NoModule, the step adds the commands without a restart and the phase goes on at once with a second pass' {
+    It 'the state is NoModule, the task adds the commands without a restart and the step goes on at once with a second pass' {
         Get-HyperVRoleState | Should -Be 'NoModule'
         & $script:Run | Should -Be 0
         Get-HVCallCount 'Install-WindowsFeature:Hyper-V-PowerShell' | Should -Be 1
         Get-HVCallCount 'Install-WindowsFeature' | Should -Be 1
         Get-HVCallCount 'Restart-Computer' | Should -Be 0
-        (Get-HVLineMatch '^INFO Hyper-V runs now, without a restart: the phase goes on with the steps 1\.5 to 1\.10').Count | Should -Be 1
+        (Get-HVLineMatch '^INFO Hyper-V runs now, without a restart: the step goes on with the tasks 1\.5 to 1\.10').Count | Should -Be 1
         (Get-HVConsoleMatch '^  1\.([5-8]|10) .* LEFT ').Count | Should -Be 5 -Because 'the first pass shows them as LEFT'
         (Get-HVConsoleMatch '^  1\.([5-8]|10) .* OK +\d\d:\d\d').Count | Should -Be 5 -Because 'the second pass does them'
-        (Get-HVConsoleMatch 'STEP \d/5 +1\.5 +Host settings').Count | Should -Be 1
+        (Get-HVConsoleMatch 'TASK \d/5 +1\.5 +Host settings').Count | Should -Be 1
         Get-HVCallCount 'New-VM' | Should -Be 1
     }
-    It 'the head of the step says that no restart is needed, also with RestartIfNeeded, and Windows is not restarted' {
+    It 'the head of the task says that no restart is needed, also with RestartIfNeeded, and Windows is not restarted' {
         & $script:Run @{ RestartIfNeeded = $true } | Should -Be 0
         (Get-HVConsoleMatch 'No restart is needed for them').Count | Should -BeGreaterThan 0
         (Get-HVConsoleMatch 'RESTARTS by itself').Count | Should -Be 0
@@ -178,7 +178,7 @@ Describe 'Phase 1: only the PowerShell commands of Hyper-V are missing (role sta
     }
 }
 
-Describe 'Phase 1: nobody can answer the go question' {
+Describe 'Step 1: nobody can answer the go question' {
     BeforeEach {
         Reset-HV -Kind 'running'
         Install-HVMocks
@@ -187,7 +187,7 @@ Describe 'Phase 1: nobody can answer the go question' {
         Mock Read-Answer { Add-HVCall 'Read-Answer'; & $script:RealReadAnswer -Prompt $Prompt }
     }
 
-    It 'a question that cannot be shown is no answer: the phase ends with exit 2, nothing changed' {
+    It 'a question that cannot be shown is no answer: the step ends with exit 2, nothing changed' {
         $cfg = New-HVCfg -Extra @{ IsoPath = (New-HVIso -Dir $TestDrive) }
         Get-HVExit (Invoke-PhaseSetup -Cfg $cfg) | Should -Be 2
         @(Get-HVChangeCalls).Count | Should -Be 0

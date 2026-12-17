@@ -1,5 +1,5 @@
-# The stand-in for step 20.2 of chapter 2 (who and where): Azure and the directory as lists, who is signed in, which
-# account runs the wizard, and every call that was made. The tests of the step and the tests of its two people share it.
+# The stand-in for task 7.2 of chapter 2 (who and where): Azure and the directory as lists, who is signed in, which
+# account runs the wizard, and every call that was made. The tests of the task and the tests of its two people share it.
 # Fictional names only. ASCII only.
 
 # Sets the lists up afresh: three subscriptions (one disabled), two resource groups (one in another region), five
@@ -31,7 +31,7 @@ function global:Set-HVWhoAdministrator {
     $global:HVWho.SignsIn = 'admin@corp.example'
 }
 
-# The mocks of the step: the tools, the account that runs the wizard, the sign-in, the subscriptions and the groups.
+# The mocks of the task: the tools, the account that runs the wizard, the sign-in, the subscriptions and the groups.
 function global:Install-HVWhoMocks {
     Mock Get-ChapterTwoToolState { @($script:ChapterTwoTools | ForEach-Object { @{ Tool = $_; State = $global:HVWho.Tools; Text = $global:HVWho.Tools } }) }
     Mock Get-ChapterTwoRunningAccount { "$($global:HVWho.Runs)" }
@@ -89,9 +89,9 @@ function global:Install-HVWhoTenantMocks {
     }
 }
 
-# Step 20.2 as the entry builds it, and its run alone with the typed answers: @{ Exit; Rows }.
+# Task 7.2 as the step builds it, and its run alone with the typed answers: @{ Exit; Rows }.
 function global:Invoke-HVWhoOnly {
     param([string[]]$Answers)
     Set-HVAnswers $Answers
-    return (Invoke-ChapterTwoSteps -Steps @(New-ChapterTwoFlowStep -Data @((Get-ChapterTwoEntry -Key 20).Steps)[1]))
+    return (Invoke-ChapterTwoSteps -Steps @(New-ChapterTwoFlowStep -Data @((Get-ChapterTwoEntry -Key 7).Tasks)[1]))
 }

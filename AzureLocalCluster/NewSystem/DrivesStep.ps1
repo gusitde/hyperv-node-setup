@@ -1,11 +1,11 @@
-# Step 27.7 for real: the data drives of the server are cleared, in its new system. A new Azure Local system takes
+# Task 14.7 for real: the data drives of the server are cleared, in its new system. A new Azure Local system takes
 # only empty drives, and Microsoft's own page clears them after the install and before the registration. For a
-# server that was a node of an old cluster, the drives hold its share of that cluster's storage: the step reads
+# server that was a node of an old cluster, the drives hold its share of that cluster's storage: the task reads
 # that cluster first, through another of its nodes, and clears nothing unless every volume of it is online there.
 # The question names the server and is answered with its service tag. What is on the drives is gone for good.
 
-# The step, from its texts in the data file.
-function New-ChapterTwoRealStep27x7 {
+# The task, from its texts in the data file.
+function New-ChapterTwoRealStep14x7 {
     param($Data)
     $step = @{ Id = "$($Data.Id)"; Name = "$($Data.Name)"; Marks = @($Data.Marks); What = @($Data.What); Why = @($Data.Why); Risk = @($Data.Risk)
         Changes = 'new server'; Ask = 'Clear the data drives of the server?'; Command = "$($Data.Command)"
@@ -30,8 +30,8 @@ function Get-NewDrivesOldLines {
     return @(Split-ChapterTwoText -Text $said -Width 88)
 }
 
-# Prepares the step before its head is shown: the new system is read, and the question names what is cleared.
-# Returns why the step is left out, or ''. A system that is no fresh install throws: its drives are never cleared.
+# Prepares the task before its head is shown: the new system is read, and the question names what is cleared.
+# Returns why the task is left out, or ''. A system that is no fresh install throws: its drives are never cleared.
 function Set-NewDrivesPlan {
     param($Ctx, $Step)
     $leftOut = Get-NewSystemLeftOut -Ctx $Ctx
@@ -56,7 +56,7 @@ function Set-NewDrivesPlan {
     return ''
 }
 
-# The work of the step: the drives are shown once more, and cleared by their numbers.
+# The work of the task: the drives are shown once more, and cleared by their numbers.
 function Invoke-NewDrivesStep {
     param($Ctx, $Step)
     $server = $Ctx.NewServer
@@ -66,7 +66,7 @@ function Invoke-NewDrivesStep {
     $null = Invoke-ChapterTwoOnNewServer -Server $server -Script $script:NewDrivesClear -Arguments @(, $numbers)
 }
 
-# Reads the step back: no drive of the targets holds a partition, no pool is left, and the disk that the system
+# Reads the task back: no drive of the targets holds a partition, no pool is left, and the disk that the system
 # started from is as it was read before the clearing (its number, what it is, its partitions).
 function Test-NewDrivesStep {
     param($Ctx, $Step)

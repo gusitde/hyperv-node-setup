@@ -1,4 +1,4 @@
-# Steps 1.4 and 1.5: the Hyper-V role and the host settings for live migration.
+# Tasks 1.4 and 1.5: the Hyper-V role and the host settings for live migration.
 
 # Running | RestartPending | Available | NoModule | NoServerManager
 function Get-HyperVRoleState {
@@ -60,7 +60,7 @@ function Get-HostChanges {
     return $changes
 }
 
-# The host's settings for live migration as they stand, in one line. Step 1.5 writes it before it
+# The host's settings for live migration as they stand, in one line. Task 1.5 writes it before it
 # changes anything: the log then holds the values that were replaced, for an exact undo by hand.
 function Get-HostSettingsLine {
     param($VMHost, [object[]]$Networks)
@@ -76,13 +76,13 @@ function Get-HostSettingsLine {
         "at most $($VMHost.MaximumVirtualMachineMigrations) at the same time; $where; migration networks: $named"
 }
 
-# Step 1.5. Hyper-V's folders on the data volume are not used when they are there already with an
-# owner that is not an administrator: the step fails before anything is changed.
+# Task 1.5. Hyper-V's folders on the data volume are not used when they are there already with an
+# owner that is not an administrator: the task fails before anything is changed.
 function Set-HostMigration {
     param($Cfg)
     $vhdPath = "$($Cfg.Root)\Virtual Hard Disks"
     foreach ($dir in @($Cfg.Root, $vhdPath)) { Assert-FolderOwner -Path $dir }
-    Write-Line 'INFO' ('Before this step: ' + (Get-HostSettingsLine -VMHost (Get-VMHost) -Networks @(Get-VMMigrationNetwork)))
+    Write-Line 'INFO' ('Before this task: ' + (Get-HostSettingsLine -VMHost (Get-VMHost) -Networks @(Get-VMMigrationNetwork)))
     foreach ($dir in @($Cfg.Root, $vhdPath)) {
         if (-not (Test-Path -LiteralPath $dir)) { $null = New-Item -ItemType Directory -Path $dir }
     }
@@ -100,10 +100,10 @@ function Set-HostMigration {
     }
 }
 
-# Says so and returns $true when Hyper-V does not run on this host yet: the phases 2 and 3 and the
-# entries for the test VM need phase 1 first.
+# Says so and returns $true when Hyper-V does not run on this host yet: the steps 2 and 3 and the
+# entries for the test VM need step 1 first.
 function Test-HyperVMissing {
     if ((Get-HyperVRoleState) -eq 'Running') { return $false }
-    Write-Line 'FAIL' 'Hyper-V is not running on this host: phase 1 first.'
+    Write-Line 'FAIL' 'Hyper-V is not running on this host: step 1 first.'
     return $true
 }

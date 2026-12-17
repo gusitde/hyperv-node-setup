@@ -1,7 +1,7 @@
-# Security of phase 5: the commands. The code of phase 5 opens no remote session and runs no text (proved over the syntax trees of its
+# Security of step 5: the commands. The code of step 5 opens no remote session and runs no text (proved over the syntax trees of its
 # files); the only commands that change something are the six of the design. A switch and a cluster role named by an attacker reach a
-# command only as the value of one parameter, and the Command line of the step shows them as a quoted constant that the parser reads
-# back (never run). An open folder of the wizard stops phase 5. The places (volumes) are in Security.Move.Places.Tests.ps1. ASCII only.
+# command only as the value of one parameter, and the Command line of the task shows them as a quoted constant that the parser reads
+# back (never run). An open folder of the wizard stops step 5. The places (volumes) are in Security.Move.Places.Tests.ps1. ASCII only.
 
 BeforeDiscovery {
     . (Join-Path $PSScriptRoot 'Helpers/Extra.MoveHostile.ps1')
@@ -16,12 +16,12 @@ BeforeAll {
         'Install-WindowsFeature', 'Invoke-CimMethod')
     $script:Own = @('GET-VM', 'COMPARE-VM', 'MOVE-VM', 'REMOVE-CLUSTERGROUP', 'ADD-CLUSTERVIRTUALMACHINEROLE', 'CONNECT-VMNETWORKADAPTER',
         'DISCONNECT-VMNETWORKADAPTER')
-    # Every command of Windows or of PowerShell that the files of phase 5 call and that changes something. A new one is added here on
+    # Every command of Windows or of PowerShell that the files of step 5 call and that changes something. A new one is added here on
     # purpose, never by the way: the seven above (a move that Hyper-V does itself); those of a move by copy, of its repairs and of the
     # files it leaves; New-VM, which makes the test VM of the proof of the path; and Write-Progress, which shows the copy.
     $script:Changing = $script:Six + @('New-Item', 'Remove-Item', 'Stop-VM', 'Start-VM', 'Remove-VM', 'Set-VM', 'Set-VMHardDiskDrive',
         'Start-ClusterGroup', 'New-VM', 'Write-Progress')
-    # The files of phase 5 as syntax trees, the functions of the wizard, and the commands and parameters that the files use.
+    # The files of step 5 as syntax trees, the functions of the wizard, and the commands and parameters that the files use.
     $script:Trees = Get-HVMoveTrees
     $script:Known = Get-HVDefinedFunctions
     $found = Get-HVCommandNodes -Trees $script:Trees
@@ -32,7 +32,7 @@ BeforeAll {
 }
 AfterAll { Restore-HVEnvironment }
 
-Describe 'The code of phase 5 opens no remote session and runs no text' {
+Describe 'The code of step 5 opens no remote session and runs no text' {
     It 'there are files to read: the engine and the flows' {
         $script:Trees.Count | Should -BeGreaterThan 25
         $script:Used | Should -Contain 'Move-VM'
@@ -157,18 +157,18 @@ Describe 'A cluster role named <Label>: it goes back to the cluster as one value
     }
 }
 
-Describe 'An open folder of the wizard: phase 5 does not start' {
+Describe 'An open folder of the wizard: step 5 does not start' {
     BeforeEach {
         $script:Cfg = Initialize-HVHostile
         $null = Add-HVHostileVm -W $global:HVWorld -Name 'APP-NEW01' -Where 'host'
         $global:HVWorld.OpenWriters = @('BUILTIN\Users may write to the folder itself')
-        $script:Fail = ('^FAIL Phase 5 is not started: accounts other than the administrators group, the system and the account that runs ' +
+        $script:Fail = ('^FAIL Step 5 is not started: accounts other than the administrators group, the system and the account that runs ' +
             'the wizard can change the folder of the wizard \(' + [regex]::Escape((Get-ScriptFolder)) + '\), and what is saved there steers ' +
             'the next run\. Copy the folder from the zip again to C:\\Program Files\\HyperV-Node-Setup and start the wizard there; take a ' +
             'saved file along only after you have read it\. Nothing was changed\.$')
     }
 
-    It 'called directly, with every question answered yes: exit 1, the FAIL line, no change, no question, no page of the phase' {
+    It 'called directly, with every question answered yes: exit 1, the FAIL line, no change, no question, no page of the step' {
         Clear-HVRun
         $before = Get-Content -LiteralPath (Get-HVMoveRecordPath) -Raw
         Get-HVExit (Invoke-PhaseMove -Cfg $script:Cfg) | Should -Be 1
@@ -195,13 +195,13 @@ Describe 'An open folder of the wizard: phase 5 does not start' {
     }
     It 'through the first page (choice 5): the FAIL line, no change, exit 1 at Exit' {
         Clear-HVRun
-        Set-HVAnswers @('5', '', '10')
+        Set-HVAnswers @('5', '', 'X')
         Get-HVExit (Invoke-HyperVNode -Bound @{ ClusterName = 'AZL-OLD'; SwitchName = 'ExtSwitch' }) | Should -Be 1
         (Get-HVLineMatch $script:Fail).Count | Should -Be 1
         @(Get-HVChangeCalls).Count | Should -Be 0
-        (Get-HVConsoleMatch '^ !   5\) Phase 5 - Move VMs +not complete \(').Count | Should -Be 1
+        (Get-HVConsoleMatch '^ !   5\) Step 5 - Move VMs +not complete \(').Count | Should -Be 1
     }
-    It 'without a finding the same run goes on: the page of the phase is shown and the first choice is asked' {
+    It 'without a finding the same run goes on: the page of the step is shown and the first choice is asked' {
         $global:HVWorld.OpenWriters = @()
         Clear-HVRun
         Set-HVAnswers @('4')

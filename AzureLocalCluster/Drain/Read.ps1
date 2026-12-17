@@ -1,4 +1,4 @@
-# What entry 24 reads on the old cluster before one of its nodes is paused, and after it: the cluster as one of
+# What step 11 reads on the old cluster before one of its nodes is paused, and after it: the cluster as one of
 # its nodes sees it, and every node with its memory and its VMs. Each node is read through a remote session of its
 # own, from this server: a session to one node cannot ask another node. Every script here only reads. A read that
 # fails throws: nothing is taken as read.

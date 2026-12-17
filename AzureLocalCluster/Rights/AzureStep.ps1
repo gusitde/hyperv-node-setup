@@ -1,10 +1,10 @@
-# Step 20.4 for real: the rights of the Azure account. It reads, with the sign-in of step 20.2, whether the account in
+# Task 7.4 for real: the rights of the Azure account. It reads, with the sign-in of task 7.2, whether the account in
 # Azure of the person who does the work holds the eight roles that Microsoft names for a deployment, on the resource
-# group of the new system. It changes nothing and asks nothing: entry 21 gives what is missing. A role that is not
-# held does not stop the entry, and the row of this step then reads GAPS.
+# group of the new system. It changes nothing and asks nothing: step 8 gives what is missing. A role that is not
+# held does not stop the step, and the row of this task then reads GAPS.
 
-# The step, from its texts in the data file.
-function New-ChapterTwoRealStep20x4 {
+# The task, from its texts in the data file.
+function New-ChapterTwoRealStep7x4 {
     param($Data)
     $step = @{ Id = "$($Data.Id)"; Name = "$($Data.Name)"; Marks = @($Data.Marks); What = @($Data.What); Why = @($Data.Why)
         Command = "$($Data.Command)"; Data = @{ Reads = "$($Data.Reads)"; Lines = @() }; Again = $true }
@@ -14,17 +14,17 @@ function New-ChapterTwoRealStep20x4 {
     return (New-FlowStep @step)
 }
 
-# Why the step is left out this time, or '': it reads with the sign-in and the answers of step 20.2 of this run.
+# Why the task is left out this time, or '': it reads with the sign-in and the answers of task 7.2 of this run.
 function Get-RightsStepLeftOut {
     param($Ctx, $Step)
     $null = $Step
     if ($Ctx.Who) { return '' }
-    return 'step 20.2 did not run this time: it signs in to Azure and says whose rights are read'
+    return 'task 7.2 did not run this time: it signs in to Azure and says whose rights are read'
 }
 
-# The account whose rights are read: @{ Name; Id; Why }. The person who does the work, as step 20.2 wrote it; when
-# that person sits at this console (alone, or as the administrator too), the account that signed in. An id that step
-# 20.2 could not read is read again
+# The account whose rights are read: @{ Name; Id; Why }. The person who does the work, as task 7.2 wrote it; when
+# that person sits at this console (alone, or as the administrator too), the account that signed in. An id that task
+# 7.2 could not read is read again
 # here. Why: when there is no id, the reason: the tenant has no such account, or the tenant could not be asked (which
 # says nothing about the account).
 function Get-RightsStepAccount {
@@ -39,8 +39,8 @@ function Get-RightsStepAccount {
     return @{ Name = $name; Id = "$($found.Id)"; Why = $why }
 }
 
-# The lines of the step for one account. When the account is not found in the tenant, or the resource group cannot be
-# read, nothing can be said of any role: every line is then NOT CHECKED, and the entry reads on.
+# The lines of the task for one account. When the account is not found in the tenant, or the resource group cannot be
+# read, nothing can be said of any role: every line is then NOT CHECKED, and the step reads on.
 function Get-RightsStepLines {
     param($File, $Account)
     if (-not $Account.Id) { return (Get-RightsUnreadLines -Why "$($Account.Why)") }
@@ -52,7 +52,7 @@ function Get-RightsStepLines {
     return (Get-RightsAzureLines -Azure $File.azure -ObjectId $Account.Id -There ([bool]$group.There))
 }
 
-# The work of the step: whose rights, where, then the lines.
+# The work of the task: whose rights, where, then the lines.
 function Invoke-RightsStep {
     param($Ctx, $Step)
     $null = $Ctx
@@ -63,7 +63,7 @@ function Invoke-RightsStep {
     Write-ChapterTwoLines -Lines $Step.Data.Lines
 }
 
-# Reads the step back: every role is held, or the step has gaps and says which lines.
+# Reads the task back: every role is held, or the task has gaps and says which lines.
 function Test-RightsStep {
     param($Ctx, $Step)
     $null = $Ctx

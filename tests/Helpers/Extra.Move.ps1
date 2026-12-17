@@ -1,4 +1,4 @@
-# The stand-in world of phase 5 (Move VMs), part 1: the stubs with the real parameter names, the call record and the world builder.
+# The stand-in world of step 5 (Move VMs), part 1: the stubs with the real parameter names, the call record and the world builder.
 # Part 2 (Extra.MoveEngine.ps1) is Compare-VM and Move-VM, part 3 (Extra.MoveFiles.ps1) the folders on a node and the system reads,
 # part 4 (Extra.MoveMocks.ps1) the cluster commands and Install-HVMocksMove, part 5 (Extra.MoveVm.ps1) the VMs, cards and disks,
 # part 6 (Extra.MoveStorage.ps1) roles, volumes and the storage pool, part 7 (Extra.MoveNode.ps1) the node state, not found, polls,
@@ -8,7 +8,7 @@
 #                            Install-HVMocksMove   (last: a mock made later elsewhere can hide one of these)
 #                            or just Initialize-HVMoveTest
 #
-# World keys of phase 5 (all set by Add-HVMoveWorld; change them in the test):
+# World keys of step 5 (all set by Add-HVMoveWorld; change them in the test):
 #   ClusterTools       $true: the cluster commands exist here; $false: Get-Command finds none (a fresh server)
 #   ClusterToolsRestart  'No' (default) or 'Yes': what Install-WindowsFeature RSAT-Clustering-PowerShell reports
 #   ClusterToolsFail   text: that Install-WindowsFeature throws it
@@ -44,7 +44,7 @@
 #   key -> file names), Links (folder keys that are links), ShareFails (text: its administrative share cannot be read), CimThrow (text:
 #   Win32_OperatingSystem and Win32_Service throw it), CimFails (class -> text: that class throws it), VDisks, Pools (Extra.MoveStorage).
 
-# Stubs: the existing Get-VM and Get-VMDvdDrive get the parameters that phase 5 needs, the rest is new. Get-VMSwitchExtensionPortFeature
+# Stubs: the existing Get-VM and Get-VMDvdDrive get the parameters that step 5 needs, the rest is new. Get-VMSwitchExtensionPortFeature
 # has no -ComputerName in the parameter set of -VMNetworkAdapter: the card object read from a node carries its host.
 function global:Get-VM { [CmdletBinding()] param($Name, $ComputerName, [guid]$Id) }
 function global:Get-VMDvdDrive { [CmdletBinding()] param([string]$VMName, $VM) }
@@ -83,7 +83,7 @@ foreach ($cmd in 'Move-VM', 'Connect-VMNetworkAdapter', 'Disconnect-VMNetworkAda
     if ($global:HVChangingCmdlets -notcontains $cmd) { $global:HVChangingCmdlets = @($global:HVChangingCmdlets) + $cmd }
 }
 
-# The calls of phase 5 with their arguments: every changing or cluster command is counted with Add-HVCall and kept here.
+# The calls of step 5 with their arguments: every changing or cluster command is counted with Add-HVCall and kept here.
 function global:Add-HVMoveCall {
     param([string]$Name, [hashtable]$Values = @{})
     Add-HVCall $Name
@@ -109,7 +109,7 @@ function global:Resolve-HVMoveWhere {
     return "$n.corp.example"
 }
 
-# The usual start of a test of phase 5, for BeforeEach: a finished host, the cluster with the link done, the move world, the mocks.
+# The usual start of a test of step 5, for BeforeEach: a finished host, the cluster with the link done, the move world, the mocks.
 function global:Initialize-HVMoveTest {
     Reset-HV -Kind 'ended'
     Install-HVMocks

@@ -18,7 +18,7 @@ Describe 'Write-RunEnd: how the run ended, in numbers and in words' {
         @{ Code = 0; Words = 'done' }
         @{ Code = 1; Words = 'it cannot go on, or it is not complete: see the FAIL or WARN line' }
         @{ Code = 2; Words = 'stopped by you' }
-        @{ Code = 3; Words = 'a step failed' }
+        @{ Code = 3; Words = 'a task failed' }
         @{ Code = 10; Words = 'Windows must restart first' }
     ) {
         Write-RunEnd -ExitCode $Code
@@ -51,11 +51,11 @@ Describe 'Start-HyperVNode: the exit line is the last line before the log is clo
             Should -BeGreaterThan ([array]::FindIndex($all, [Predicate[string]] { param($l) $l -match '^Log: ' }))
         Get-HVCallCount 'Stop-Transcript' | Should -Be 1
     }
-    It 'a run that throws prints FAILED and then "Exit code 3: a step failed."' {
+    It 'a run that throws prints FAILED and then "Exit code 3: a task failed."' {
         Mock Invoke-HyperVNode { throw 'boom' }
         Start-HyperVNode -Bound @{} -ScriptRoot $script:Folder | Should -Be 3
         (Get-HVConsoleMatch '^FAILED: boom$').Count | Should -Be 1
-        (Get-HVLineMatch '^INFO Exit code 3: a step failed\.$').Count | Should -Be 1
+        (Get-HVLineMatch '^INFO Exit code 3: a task failed\.$').Count | Should -Be 1
         $all = @($global:HVConsole)
         [array]::FindIndex($all, [Predicate[string]] { param($l) $l -match 'Exit code 3' }) |
             Should -BeGreaterThan ([array]::FindIndex($all, [Predicate[string]] { param($l) $l -match '^FAILED: boom$' }))
@@ -69,7 +69,7 @@ Describe 'Start-HyperVNode: the exit line is the last line before the log is clo
     }
 
     # S-LOG-15 The end of a run writes its last lines before the slow read of the Windows events, and END says what follows.
-    #   Given   a run that ends with a failed step (exit code 3), whose detail log is open next to its log; then the same run
+    #   Given   a run that ends with a failed task (exit code 3), whose detail log is open next to its log; then the same run
     #           where the window is closed while the Windows events are read (the read is cut off there),
     #   When    the run ends,
     #   Then    the exit line, then the END entry "exit code 3 (0x00000003), total time <t>; the Windows events of the run follow
@@ -81,7 +81,7 @@ Describe 'Start-HyperVNode: the exit line is the last line before the log is clo
     #   As measured by the order of the calls (the close of the log, the read of the events), the entries of the detail log and
     #           their order, and the events file.
     It 'S-LOG-15: the exit line and END are written and the log is closed before the Windows events are read; a cut there loses only them' {
-        Mock Invoke-HyperVNode { Write-Line 'FAIL' 'Step 1.4 Probe failed: boom'; 3 }
+        Mock Invoke-HyperVNode { Write-Line 'FAIL' 'Task 1.4 Probe failed: boom'; 3 }
         $global:HVRealLine = (Get-Command -Name Write-Line -CommandType Function).ScriptBlock
         Mock Write-Line { [void]$global:HVLines.Add("$Status $Text"); & $global:HVRealLine $Status $Text }
         Mock Get-DetailEventRead {
@@ -102,7 +102,7 @@ Describe 'Start-HyperVNode: the exit line is the last line before the log is clo
             $end = [array]::FindIndex($all, [Predicate[string]] { param($l) $l -like 'END *' })
             $all[$end] | Should -Match ('^END exit code 3 \(0x00000003\), total time \d\d:\d\d:\d\d\.\d; the Windows events of the run follow in ' +
                 [regex]::Escape($events) + '$')
-            [array]::FindIndex($all, [Predicate[string]] { param($l) $l -like 'LINE INFO *Exit code 3: a step failed.' }) |
+            [array]::FindIndex($all, [Predicate[string]] { param($l) $l -like 'LINE INFO *Exit code 3: a task failed.' }) |
                 Should -BeIn @(0..($end - 1))
             if ($cut) {
                 $end | Should -Be ($all.Count - 2)
@@ -171,7 +171,7 @@ Describe 'Get-TimeStamp: the same text on a server of any language' {
         $thai = Invoke-HVInCulture -Culture 'th-TH' -Script { (Get-Date).ToString('yyyy') }
         $thai | Should -Not -Be (Get-HVThisYear)
     }
-    It 'the date and time that the files carry are written the same way on a Thai server: phase notes, answers, scan, record' {
+    It 'the date and time that the files carry are written the same way on a Thai server: step notes, answers, scan, record' {
         Reset-HV
         Install-HVMocks
         Invoke-HVInCulture -Culture 'th-TH' -Script { Save-PhaseResult -Phase 3 -Code 0 }

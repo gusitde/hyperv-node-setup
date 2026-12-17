@@ -1,4 +1,4 @@
-# Phase 5, the record file (Move/Record.ps1) beyond Move.Record.Tests.ps1: how it looks on disk (the lists are lists, with one entry too),
+# Step 5, the record file (Move/Record.ps1) beyond Move.Record.Tests.ps1: how it looks on disk (the lists are lists, with one entry too),
 # everything a save keeps (the role with its facts, the cards, the answer of Hyper-V), the .bak, a save that cannot be made (the
 # record on disk is not touched), and Save-MoveIntent before a change. The file is the real one in the temp folder of the test. ASCII only.
 
@@ -30,7 +30,7 @@ Describe 'What a saved record looks like on disk' {
         $text | Should -Match '"moves":\s*\[\s*\]'
         $j = Get-Json
         $j._computer | Should -Be 'HV-NODE-01'
-        $j._note | Should -BeLike 'The moves that phase 5 of Setup-HyperVNode made*'
+        $j._note | Should -BeLike 'The moves that step 5 of Setup-HyperVNode made*'
         $j.proof | Should -BeNullOrEmpty
         $j.repairUnsafe | Should -BeNullOrEmpty
     }
@@ -189,7 +189,7 @@ Describe 'Save-MoveIntent: the entry is saved and read back before anything is c
         @($r.Moves).Count | Should -Be 1
         @((Read-MoveRecord).Moves).Count | Should -Be 1
     }
-    It 'the temp file cannot be written: it throws the sentence of the step, the entry leaves the record in memory again, the file is as it was' {
+    It 'the temp file cannot be written: it throws the sentence of the task, the entry leaves the record in memory again, the file is as it was' {
         $r = Read-MoveRecord
         Set-HVMoveRecordBlock -Part 'write'
         { Save-MoveIntent -Record $r -Entry (New-Entry) } | Should -Throw "the record could not be saved in $($script:Path): nothing is changed*"

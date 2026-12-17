@@ -108,21 +108,21 @@ function Set-MoveCopyPlan {
 # showed to move VMs by copy. Hyper-V answers no question about a move of a VM while the cluster
 # cares for it (its check of the move ends with an error that names the cluster: seen on a real
 # cluster), so the refusal of the pair cannot be read yet. The plan is checked by what the wizard
-# reads itself, and it says that Hyper-V is asked again at step I.3, once the role is gone: what
+# reads itself, and it says that Hyper-V is asked again at task I.3, once the role is gone: what
 # Hyper-V refuses then ends the VM's flow before anything is moved.
 function Set-MoveCopyRolePlan {
     param($Plan, $Problem)
     Set-MoveCopyPlan -Plan $Plan
     $Plan.Compared = $false
     $why = (Get-MoveErrorLine $Problem).TrimEnd('.')
-    $Plan.Deferred = @("Hyper-V cannot be asked about it while the cluster cares for it ($why): it is asked again at step I.3, once the role is gone")
+    $Plan.Deferred = @("Hyper-V cannot be asked about it while the cluster cares for it ($why): it is asked again at task I.3, once the role is gone")
 }
 
 # The words for a VM that a move by copy can only turn off.
 $script:MoveCopyHardWords = ('it runs now and takes no shut-down from outside (no operating system that answers, or its shut-down service is ' +
     'off): it is TURNED OFF for the move, which is like pulling its plug. A VM without an operating system loses nothing by it.')
 
-# What a move by copy means for the VM, as the lines a check and a move step show.
+# What a move by copy means for the VM, as the lines a check and a move task show.
 function Get-MoveCopyWords {
     param($Plan)
     $from = Get-MoveSideText -Plan $Plan -Side 'from'
@@ -149,7 +149,7 @@ function Get-MoveDoneWord {
     return 'moved by copy (it was off)'
 }
 
-# The commands of a move by copy, in one line for the step that asks. A VM that is off is neither
+# The commands of a move by copy, in one line for the task that asks. A VM that is off is neither
 # stopped nor started.
 function Get-MoveCopyCommandText {
     param($Plan)

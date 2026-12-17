@@ -1,5 +1,5 @@
-# Entry 27 of chapter 2, step 27.9 for real: the new system registers itself with Azure Arc (S-NEW-8 to S-NEW-10).
-# The stand-ins are Helpers/Extra.NewSystem.ps1 for the new system and for Azure, Extra.Idrac.ps1 for step 27.1:
+# Step 14 of chapter 2, task 14.9 for real: the new system registers itself with Azure Arc (S-NEW-8 to S-NEW-10).
+# The stand-ins are Helpers/Extra.NewSystem.ps1 for the new system and for Azure, Extra.Idrac.ps1 for task 14.1:
 # no test reaches a real server or Azure. Fictional names only. ASCII only.
 
 BeforeAll {
@@ -9,9 +9,9 @@ BeforeAll {
     function script:Invoke-ArcRun {
         param([string[]]$Answers = @('y'))
         $global:HVAnswers.Clear()
-        return (Invoke-HVEntryRun -Key 27 -Ids '27.1', '27.9' -Answers (@('y', 'root') + $Answers))
+        return (Invoke-HVEntryRun -Key 14 -Ids '14.1', '14.9' -Answers (@('y', 'root') + $Answers))
     }
-    function script:Get-ArcRow { param($Run) return @($Run.Rows | Where-Object { $_.Id -eq '27.9' })[0] }
+    function script:Get-ArcRow { param($Run) return @($Run.Rows | Where-Object { $_.Id -eq '14.9' })[0] }
     function script:Get-ArcAll { return (((@($global:HVLines) + @($global:HVConsole) + @($global:HVPrompts)) -join "`n") -replace '\s+', ' ') }
 }
 AfterAll {
@@ -19,7 +19,7 @@ AfterAll {
     Restore-HVEnvironment
 }
 
-Describe 'Entry 27, step 27.9: the new system registers itself with Azure Arc' {
+Describe 'Step 14, task 14.9: the new system registers itself with Azure Arc' {
     BeforeEach {
         Reset-HV
         Install-HVMocks
@@ -32,13 +32,13 @@ Describe 'Entry 27, step 27.9: the new system registers itself with Azure Arc' {
         Install-HVNewSystemMocks
     }
 
-    # Given a new system that is not registered, and a window that is signed in to Azure; When step 27.9 runs and its
+    # Given a new system that is not registered, and a window that is signed in to Azure; When task 14.9 runs and its
     # question is answered with yes; Then Microsoft's command runs on the server with the tenant, the subscription,
-    # the resource group and the region of the parameters and with the sign-in of this window, the step waits until
+    # the resource group and the region of the parameters and with the sign-in of this window, the task waits until
     # the server says that it succeeded, reads in Azure that the machine is connected, and the sign-in stands in no
     # line; So that the server is known to Azure before the cluster is formed; As measured by what was sent to the
     # server, the row and the lines.
-    It 'S-NEW-8: step 27.9 registers the new system with the values of the parameters, waits for the server, and reads Azure back' {
+    It 'S-NEW-8: task 14.9 registers the new system with the values of the parameters, waits for the server, and reads Azure back' {
         $run = Invoke-ArcRun
         $run.Exit | Should -Be 0
         (Get-ArcRow $run).Result | Should -Be 'OK'
@@ -54,10 +54,10 @@ Describe 'Entry 27, step 27.9: the new system registers itself with Azure Arc' {
     }
 
     # Given a registration that the server says has failed; one whose agent is older than Azure needs; and one that
-    # the server calls done while Azure does not list the machine; When step 27.9 has run; Then each fails with its
+    # the server calls done while Azure does not list the machine; When task 14.9 has run; Then each fails with its
     # own reason, although Microsoft's command ended without an error; So that a registration that did not come
     # through is never taken for one that did; As measured by the rows.
-    It 'S-NEW-9: a registration that failed, an agent that is too old, or a machine that Azure does not list fails the step' {
+    It 'S-NEW-9: a registration that failed, an agent that is too old, or a machine that Azure does not list fails the task' {
         $global:HVNew.ArcEnds = @{ Status = 'Failed'; Connected = $false; Version = '' }
         $failed = Invoke-ArcRun
         (Get-ArcRow $failed).Result | Should -Be 'FAIL'
@@ -77,7 +77,7 @@ Describe 'Entry 27, step 27.9: the new system registers itself with Azure Arc' {
     }
 
     # Given a machine that Azure lists as connected already; a window that is not signed in to Azure; and a session
-    # that ends while the command runs, because the server restarts; When step 27.9 is reached; Then the first is
+    # that ends while the command runs, because the server restarts; When task 14.9 is reached; Then the first is
     # left out and nothing is sent; the second signs in after the question and registers; the third waits for the
     # server and ends well; So that a registered server is never registered twice, and a restart of the server is
     # no failure; As measured by the rows, the sign-ins and what was sent.
@@ -98,7 +98,7 @@ Describe 'Entry 27, step 27.9: the new system registers itself with Azure Arc' {
         $global:HVNew.ArcDrops = $true
         $dropped = Invoke-ArcRun
         (Get-ArcRow $dropped).Result | Should -Be 'OK'
-        $text = 'WARN The session to the server ended before the command did: the server may restart for an update. The step waits.'
+        $text = 'WARN The session to the server ended before the command did: the server may restart for an update. The task waits.'
         @($global:HVLines | Where-Object { $_ -eq $text }).Count | Should -Be 1
     }
 }

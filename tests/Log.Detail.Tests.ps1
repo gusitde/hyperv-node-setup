@@ -75,7 +75,7 @@ Describe 'The detail log: its start, its lines, a write that fails, and no detai
         $null = Open-HVDetailLog
         Mock Add-DetailLogText { throw (New-Object System.IO.IOException('there is not enough space on the disk')) }
         # When: the wizard writes lines and entries
-        { foreach ($i in 1..5) { Write-DetailLog -Kind 'LINE' -Text "line $i" }; Write-DetailFailure -What 'a step failed' -Message 'x' } | Should -Not -Throw
+        { foreach ($i in 1..5) { Write-DetailLog -Kind 'LINE' -Text "line $i" }; Write-DetailFailure -What 'a task failed' -Message 'x' } | Should -Not -Throw
         # Then: one WARN, the write was tried once, and the detail log counts as closed
         $warn = @(Get-HVLineMatch '^WARN The detail log ')
         $warn.Count | Should -Be 1
@@ -102,8 +102,8 @@ Describe 'The detail log: its start, its lines, a write that fails, and no detai
         # Given: no detail log is open
         Mock Add-DetailLogText { }
         Mock Get-WinEvent { }
-        $step = New-FlowStep -Id '9.1' -Name 'A step'
-        $row = [pscustomobject]@{ Id = '9.1'; Name = 'A step'; Result = 'FAIL'; Seconds = 1; Detail = 'x' }
+        $step = New-FlowStep -Id '9.1' -Name 'A task'
+        $row = [pscustomobject]@{ Id = '9.1'; Name = 'A task'; Result = 'FAIL'; Seconds = 1; Detail = 'x' }
         $answer = @{ Indexes = @(0); Cancelled = $false; Shown = $true }
         # When: each of them is called
         {

@@ -1,4 +1,4 @@
-# Step 1.6, after the switch is made: the proof that the host's own network is back through it,
+# Task 1.6, after the switch is made: the proof that the host's own network is back through it,
 # and through each port of a team.
 
 # Windows moves the address of the first port to the host's card when the switch is made. Waits

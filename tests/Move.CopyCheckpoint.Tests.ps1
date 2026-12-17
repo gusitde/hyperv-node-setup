@@ -24,13 +24,13 @@ Describe 'A VM with a checkpoint, moved by copy' {
     #   Given   a VM of this server with one checkpoint (its disk stands on another disk), and every node of the cluster runs the
     #           other edition, so every move to the cluster is by copy,
     #   When    the list of flow O and the reasons of flow I are made, and the plan lines of a copy plan and of a live plan are written,
-    #   Then    the VM is listed with a warning that names the reason and the step (delete its checkpoints in Hyper-V Manager and
+    #   Then    the VM is listed with a warning that names the reason and the task (delete its checkpoints in Hyper-V Manager and
     #           wait for the merge, or merge a differencing disk; then run the move again): a warning keeps no VM out of the list,
     #           and the check of the VM stops the copy; the copy plan has no line that says the checkpoints travel with it, the
     #           live plan still has it; with a node of one edition the VM has no warning,
     #   So that the person reads one consistent answer and what to do about it, before anything is picked,
     #   As measured by the Warn list of Get-MoveOutList and Get-MoveInReasons for both pairs and the plan lines of both ways.
-    It 'S-COPY-1: a checkpoint is named with its step before the pick, and the copy plan does not say it travels' {
+    It 'S-COPY-1: a checkpoint is named with its task before the pick, and the copy plan does not say it travels' {
         $run = @{ Cfg = @{ VMName = 'VM01' }; HostLabel = 'HV-NODE-01'; Record = @{}; Link = @{ Nodes = @(@{ Name = 'node1'; TwoEditions = $true }) } }
         $list = Get-MoveOutList -Run $run
         @($list.Cannot).Count | Should -Be 0 -Because 'a checkpoint is a warning, and a warning keeps no VM out of the list'
@@ -39,7 +39,7 @@ Describe 'A VM with a checkpoint, moved by copy' {
         $why | Should -Match '^its disk D:\\VMs\\APP-CKPT01\\disk_5D4C\.avhdx stands on another disk \(a checkpoint or a differencing disk\): a move by copy '
         $why | Should -Match 'To move it: delete its checkpoints in Hyper-V Manager \(that merges them into its disk\) and wait until the merge has ended, '
         $why | Should -Match 'or merge a differencing disk into a disk that stands alone \(Edit Disk, Merge\); then run the move again$'
-        @(Get-MoveReasonSteps -Why @($list.Warn[0].Why)).Count | Should -Be 0 -Because 'the reason names its step already'
+        @(Get-MoveReasonSteps -Why @($list.Warn[0].Why)).Count | Should -Be 0 -Because 'the reason names its task already'
 
         $run.Link.Nodes[0].TwoEditions = $false
         @((Get-MoveOutList -Run $run).Warn).Count | Should -Be 0 -Because 'between servers of one edition the checkpoint travels'

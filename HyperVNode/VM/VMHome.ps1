@@ -1,6 +1,6 @@
 # The files of the test VM and the data volume. A VM that was built before the place for the VMs
 # changed has its files on the old place: a move needs them on the data volume (check 3 of the
-# readiness list). Step 1.8 of phase 1 moves them there, and the VM keeps running meanwhile.
+# readiness list). Task 1.8 of step 1 moves them there, and the VM keeps running meanwhile.
 
 # The paths of the VM's files: its configuration, its checkpoints, its paging file and its disks.
 function Get-NodeVMPaths {
@@ -17,15 +17,15 @@ function Get-NodeVMOutside {
     return @(Get-NodeVMPaths -Cfg $Cfg -VM $VM | Where-Object { -not $_.StartsWith($letter, [System.StringComparison]::OrdinalIgnoreCase) })
 }
 
-# The folder of the test VM on the data volume: <Root>\<VM>, where step 1.8 builds a new VM too.
+# The folder of the test VM on the data volume: <Root>\<VM>, where task 1.8 builds a new VM too.
 function Get-NodeVMHome {
     param($Cfg)
     return (Join-Path $Cfg.Root $Cfg.VMName)
 }
 
-# Step 1.8 for a VM that is there with its files elsewhere: all its files move to its folder on the
+# Task 1.8 for a VM that is there with its files elsewhere: all its files move to its folder on the
 # data volume. A folder that is there already with an owner that is not a trusted account is not
-# used: the step fails before anything is put there.
+# used: the task fails before anything is put there.
 function Move-NodeVMHome {
     param($Cfg)
     $target = Get-NodeVMHome -Cfg $Cfg
@@ -46,7 +46,7 @@ function Test-SetupVMHome {
     return (New-StepCheck -Ok ($outside.Count -eq 0) -Good $good -Bad "still outside the data volume: $($outside -join '; ')")
 }
 
-# Step 1.8 for a VM that is there with its files elsewhere.
+# Task 1.8 for a VM that is there with its files elsewhere.
 function New-SetupStepVMHome {
     param($Cfg, $State)
     $step = @{ Id = '1.8'; Name = 'Test VM'; Needed = $true; Changes = 'vm'; Command = 'Move-VMStorage -DestinationStoragePath'

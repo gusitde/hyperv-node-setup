@@ -1,5 +1,5 @@
 # The entry of a run: Invoke-HyperVNode (banner, server, settings, then what the run asks for) and Start-HyperVNode (the log
-# and the exit code). The phases, the readiness list and the first page's other parts are faked (Install-HVMocksExtraFlow).
+# and the exit code). The steps, the readiness list and the first page's other parts are faked (Install-HVMocksExtraFlow).
 
 BeforeAll { . (Join-Path $PSScriptRoot 'Helpers/Load.ps1') }
 AfterAll {
@@ -16,7 +16,7 @@ Describe 'Invoke-HyperVNode' {
     }
 
     It 'it starts with the banner and the SERVER section' {
-        Set-HVAnswers @('10')
+        Set-HVAnswers @('X')
         $null = Invoke-HyperVNode -Bound @{}
         (Get-HVConsoleMatch 'HYPER-V NODE SETUP').Count | Should -Be 1
         (Get-HVConsoleMatch '^==== SERVER ').Count | Should -Be 1
@@ -27,7 +27,7 @@ Describe 'Invoke-HyperVNode' {
         @(Get-HVNonServerCalls) | Should -Be @('Invoke-CheckReady')
         (Get-HVConsoleMatch '^-- First page').Count | Should -Be 0
     }
-    It 'with Phase <Number>: only that phase, with its code, and no first page, no question' -ForEach @(
+    It 'with -Phase <Number>: only that step, with its code, and no first page, no question' -ForEach @(
         @{ Number = 1; Name = 'Invoke-PhaseSetup' }, @{ Number = 2; Name = 'Invoke-PhaseLink' }
         @{ Number = 3; Name = 'Invoke-PhaseScan' }, @{ Number = 4; Name = 'Invoke-PhaseReport' }, @{ Number = 5; Name = 'Invoke-PhaseMove' }
     ) {
@@ -36,35 +36,35 @@ Describe 'Invoke-HyperVNode' {
         @(Get-HVNonServerCalls) | Should -Be @($Name)
         (Get-HVConsoleMatch '^-- First page').Count | Should -Be 0
     }
-    It 'a session that can ask and names no phase shows the first page' {
-        Set-HVAnswers @('10')
+    It 'a session that can ask and names no step shows the first page' {
+        Set-HVAnswers @('X')
         Invoke-HyperVNode -Bound @{} | Select-Object -Last 1 | Should -Be 0
         (Get-HVConsoleMatch '^-- First page').Count | Should -Be 1
         @($global:HVPrompts).Count | Should -Be 1
     }
-    It 'a session that cannot ask and names no phase runs phase 1 as a dry run, and says so' {
+    It 'a session that cannot ask and names no step runs step 1 as a dry run, and says so' {
         Set-HVCanAsk $false
         Set-HVFakeCode 'Invoke-PhaseSetup' 1
         Invoke-HyperVNode -Bound @{} | Select-Object -Last 1 | Should -Be 1
         @(Get-HVNonServerCalls) | Should -Be @('Invoke-PhaseSetup')
-        (Get-HVLineMatch '^INFO This session cannot ask: the first page is left out, and phase 1 shows its dry run').Count | Should -Be 1
+        (Get-HVLineMatch '^INFO This session cannot ask: the first page is left out, and step 1 shows its dry run').Count | Should -Be 1
         (Get-HVConsoleMatch '^-- First page').Count | Should -Be 0
     }
-    It 'the line of a session that cannot ask names the phases that -Phase takes: 1 to 6' {
+    It 'the line of a session that cannot ask names the steps that -Phase takes: 1 to 6' {
         Set-HVCanAsk $false
         Set-HVFakeCode 'Invoke-PhaseSetup' 1
         $null = Invoke-HyperVNode -Bound @{}
-        (Get-HVLineMatch '-Phase 1 to 6 names another phase\.$').Count | Should -Be 1
+        (Get-HVLineMatch '-Phase 1 to 6 names another step\.$').Count | Should -Be 1
         (Get-HVLineMatch '-Phase 1 to 4').Count | Should -Be 0
     }
-    It 'a failed preflight ends with 1 before anything else: no settings, no phase, no first page' {
+    It 'a failed preflight ends with 1 before anything else: no settings, no step, no first page' {
         Mock Test-IsAdmin { $false }
         Invoke-HyperVNode -Bound @{ Phase = 3 } | Select-Object -Last 1 | Should -Be 1
         (Get-HVLineMatch '^FAIL Run PowerShell as Administrator\.').Count | Should -Be 1
         @(Get-HVNonServerCalls).Count | Should -Be 0
         (Get-HVLineMatch '^INFO Settings from').Count | Should -Be 0
     }
-    It 'settings that cannot be resolved end the run with their code, before any phase' {
+    It 'settings that cannot be resolved end the run with their code, before any step' {
         $missing = Join-Path (Get-HVFolder) 'no-such-file.json'
         $code = Invoke-HyperVNode -Bound @{ Phase = 3; ConfigFile = $missing } | Select-Object -Last 1
         $code | Should -Be 1

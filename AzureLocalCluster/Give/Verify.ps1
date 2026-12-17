@@ -1,10 +1,10 @@
-# Step 21.8 for real: record and verify. It shows the record of what this entry made and gave, as the steps before it
+# Task 8.8 for real: record and verify. It shows the record of what this step made and gave, as the tasks before it
 # wrote it at once, and then reads every right of the person who does the work again, in Azure and in Active
 # Directory: the giving is validated once more, from the systems themselves and not from the record. It changes
-# nothing and asks nothing. A right that does not read as held makes the row of the step read GAPS.
+# nothing and asks nothing. A right that does not read as held makes the row of the task read GAPS.
 
-# The step, from its texts in the data file.
-function New-ChapterTwoRealStep21x8 {
+# The task, from its texts in the data file.
+function New-ChapterTwoRealStep8x8 {
     param($Data)
     $step = @{ Id = "$($Data.Id)"; Name = "$($Data.Name)"; Marks = @($Data.Marks); What = @($Data.What); Why = @($Data.Why)
         Command = "$($Data.Command)"; Data = @{ Reads = "$($Data.Reads)"; Lines = @(); Noted = 0 }; Again = $true }
@@ -14,11 +14,11 @@ function New-ChapterTwoRealStep21x8 {
     return (New-FlowStep @step)
 }
 
-# Why the step is left out this time, or '': it reads with the sign-in and the accounts of step 21.1 of this run.
+# Why the task is left out this time, or '': it reads with the sign-in and the accounts of task 8.1 of this run.
 function Get-GiveVerifyLeftOut {
     param($Ctx)
     if ($Ctx.Give) { return '' }
-    return 'step 21.1 did not run this time: it signs in to Azure and reads the two accounts'
+    return 'task 8.1 did not run this time: it signs in to Azure and reads the two accounts'
 }
 
 # Shows the record: the things that were made or given, in the order they were noted, under where each holds and to
@@ -47,21 +47,21 @@ function Get-GiveVerifyAzureLines {
     return (Get-RightsAzureLines -Azure $Give.Azure -ObjectId "$($Give.Worker.Azure.Id)" -There ([bool]$group.There))
 }
 
-# The work of the step: the record, then every right read again. The lines about Active Directory say that entry 21
-# gives what is missing, at its step 21.6.
+# The work of the task: the record, then every right read again. The lines about Active Directory say that step 8
+# gives what is missing, at its task 8.6.
 function Invoke-GiveVerifyStep {
     param($Ctx, $Step)
     $give = $Ctx.Give
     $Step.Data.Noted = Write-GiveRecord
     Write-Line 'INFO' "Every right of $($give.Worker.Azure.Name) and of $($give.Worker.Directory.Name) is read again."
     $lines = @(Get-GiveVerifyAzureLines -Give $give)
-    $do = 'Step 21.6 of this entry gives it.'
+    $do = 'Task 8.6 of this step gives it.'
     $lines += @(Get-RightsDirectoryLines -Directory $give.Directory -Name "$($give.Worker.Directory.Name)" -Sid "$($give.Worker.Directory.Sid)" -Do $do)
     $Step.Data.Lines = $lines
     Write-ChapterTwoLines -Lines $lines
 }
 
-# Reads the step back: every right reads as held, or the step has gaps and says which lines.
+# Reads the task back: every right reads as held, or the task has gaps and says which lines.
 function Test-GiveVerifyStep {
     param($Step)
     $lines = @($Step.Data.Lines)

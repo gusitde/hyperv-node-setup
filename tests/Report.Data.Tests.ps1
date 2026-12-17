@@ -1,4 +1,4 @@
-# The sizing report (phase 4), part 10: the data object of the page (New-ReportData), the path (New-ReportPath), the marks of the VMs
+# The sizing report (step 4), part 10: the data object of the page (New-ReportData), the path (New-ReportPath), the marks of the VMs
 # against this host and the notes on this host's own VMs. meta.accountBlock is carried into the report data; the node count
 # missingNodes is in the cluster part; estimate.rateExactMBps is next to rateMBps.
 

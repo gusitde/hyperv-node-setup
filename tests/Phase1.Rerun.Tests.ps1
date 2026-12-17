@@ -1,4 +1,4 @@
-# Phase 1: safe to run again. On a host in the end state phase 1 reads the server, changes nothing and asks nothing.
+# Step 1: safe to run again. On a host in the end state step 1 reads the server, changes nothing and asks nothing.
 # It prints the line "MEASURE rerun" with the count of changing calls.
 
 BeforeAll {
@@ -7,7 +7,7 @@ BeforeAll {
 }
 AfterAll { Restore-HVEnvironment }
 
-Describe 'Phase 1: safe to run again' {
+Describe 'Step 1: safe to run again' {
     BeforeEach {
         Reset-HV -Kind 'ended'
         Install-HVMocks
@@ -16,7 +16,7 @@ Describe 'Phase 1: safe to run again' {
     }
     AfterAll { [Console]::WriteLine("MEASURE rerun: changing calls on rerun = $($global:HVMeasure['S4changes']) (target 0)") }
 
-    It 'phase 1 on a host in the end state: zero changing calls, no question, exit 0' {
+    It 'step 1 on a host in the end state: zero changing calls, no question, exit 0' {
         $out = @(Invoke-PhaseSetup -Cfg $script:Cfg)
         $out.Count | Should -Be 1
         $changes = @(Get-HVChangeCalls)
@@ -24,13 +24,13 @@ Describe 'Phase 1: safe to run again' {
         $changes.Count | Should -Be 0 -Because ($changes -join ', ')
         Get-HVCallCount 'Read-Answer' | Should -Be 0
         $out[0] | Should -Be 0
-        (Get-HVConsoleMatch '^  1\.[1-8] .* DONE ').Count | Should -Be 8 -Because 'every step but the verify was done already'
+        (Get-HVConsoleMatch '^  1\.[1-8] .* DONE ').Count | Should -Be 8 -Because 'every task but the verify was done already'
     }
-    It 'a broken VM still ends phase 1 with exit 0 (the list is informational), no change, no question' {
+    It 'a broken VM still ends step 1 with exit 0 (the list is informational), no change, no question' {
         $global:HVWorld.VM.Version = '12.0'
         $out = @(Invoke-PhaseSetup -Cfg $script:Cfg)
         $global:HVMeasure['S4changes'] += @(Get-HVChangeCalls).Count
-        $out[0] | Should -Be 0 -Because 'the readiness list is informational in phase 1'
+        $out[0] | Should -Be 0 -Because 'the readiness list is informational in step 1'
         @(Get-HVChangeCalls).Count | Should -Be 0
         Get-HVCallCount 'Read-Answer' | Should -Be 0
     }
@@ -61,7 +61,7 @@ Describe 'Phase 1: safe to run again' {
         $global:HVCalls.Clear()
         $null = Invoke-PhaseSetup -Cfg $cfg
         $global:HVMeasure['S4changes'] += @(Get-HVChangeCalls).Count
-        @(Get-HVChangeCalls).Count | Should -Be 0 -Because 'the server shows every step done, as the first run left it'
+        @(Get-HVChangeCalls).Count | Should -Be 0 -Because 'the server shows every task done, as the first run left it'
     }
     It 'an existing VM is kept as it is even when the ISO file is gone' {
         # was a defect (the ISO was checked although the VM exists); the script now checks it only when the VM is built

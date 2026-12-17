@@ -1,9 +1,9 @@
-# The people of the work, asked in step 20.2: an administrator, who gives the rights for it, and the person who does
+# The people of the work, asked in task 7.2: an administrator, who gives the rights for it, and the person who does
 # the work. The rule is two accounts, and the one that does the work is no administrator. The person at this console
 # says who they are: an administrator names the two accounts of the other person, and each is read where it lives; the
 # person who does the work is taken from this window; and a person who is both, with this one account, says so: the
 # account that gives is then the account that receives. Each function returns the answer, or throws with a plain
-# sentence when no usable answer came: the step then stops, and nothing is written.
+# sentence when no usable answer came: the task then stops, and nothing is written.
 
 # The account in Active Directory of the person who does the work, named by the administrator: the directory has it, it
 # is enabled, and it is not the account that runs the wizard, however its name is typed.
@@ -50,7 +50,7 @@ function Read-WhoPeople {
     param([string]$SignedIn)
     $own = Get-ChapterTwoRunningAccount
     Write-Explain @('Two people take part in the work: an administrator, who gives the rights for it, and the person',
-        'who does the work, on an account of their own that is no administrator. Entry 21 is the',
+        'who does the work, on an account of their own that is no administrator. Step 8 is the',
         'administrator''s: it gives the rights and validates them. One person can be both: with two',
         'accounts, the safer way (answer 1 at the administrator''s account), or with this one account',
         '(answer 3).', "This window runs as $own.", "It is signed in to Azure as $SignedIn.")
@@ -68,7 +68,7 @@ function Read-WhoPeople {
         Administrator = @{ DirectoryAccount = $own; AzureAccount = $SignedIn } }
 }
 
-# The people as the first rows of the list that the step shows when it has written the file: who gives the rights
+# The people as the first rows of the list that the task shows when it has written the file: who gives the rights
 # (when an administrator answered, or a person who is both) and who does the work.
 function Get-WhoPeopleRows {
     param($People)

@@ -1,12 +1,12 @@
-# Step 26.1 for real: the server. It asks which server of the parameters file is prepared and under which name that
+# Task 13.1 for real: the server. It asks which server of the parameters file is prepared and under which name that
 # server is reached today, reads it through a remote session with the account that runs the wizard, and proves by
 # the service tag that the session reached the server that was meant. A server that still has VMs is never
-# prepared, and a node of a cluster that runs only when this wizard paused and emptied it (entry 24: the record of
-# the pause names it, and the cluster says that it is paused): the entry ends here for any other. It changes no
+# prepared, and a node of a cluster that runs only when this wizard paused and emptied it (step 11: the record of
+# the pause names it, and the cluster says that it is paused): the step ends here for any other. It changes no
 # server: it writes the name of today into the parameters file, in a section of its own, so that it is asked once.
 
-# The step, from its texts in the data file. Its questions are its own: it asks no yes before them.
-function New-ChapterTwoRealStep26x1 {
+# The task, from its texts in the data file. Its questions are its own: it asks no yes before them.
+function New-ChapterTwoRealStep13x1 {
     param($Data)
     $step = @{ Id = "$($Data.Id)"; Name = "$($Data.Name)"; Marks = @($Data.Marks); What = @($Data.What); Why = @($Data.Why)
         Command = "$($Data.Command)"; Data = @{ Reads = "$($Data.Reads)"; Server = $null; Stop = '' }; Again = $true }
@@ -16,11 +16,11 @@ function New-ChapterTwoRealStep26x1 {
     return (New-FlowStep @step)
 }
 
-# Why the step is left out this time, or '': this session cannot ask, or step 22.2 has not named the servers yet.
+# Why the task is left out this time, or '': this session cannot ask, or task 9.2 has not named the servers yet.
 function Get-ServerStepLeftOut {
-    if (-not (Test-CanAsk)) { return 'this session cannot ask: the questions of this step are asked at the console of the server' }
+    if (-not (Test-CanAsk)) { return 'this session cannot ask: the questions of this task are asked at the console of the server' }
     if (@((Read-ChapterTwoParameters).servers | Where-Object { $_ }).Count -gt 0) { return '' }
-    return 'step 22.2 has not named the servers of the new cluster yet: one of them is what this entry prepares'
+    return 'task 9.2 has not named the servers of the new cluster yet: one of them is what this step prepares'
 }
 
 # Which server of the parameters is meant: with one server it is told, with more it is chosen from the list.
@@ -67,7 +67,7 @@ function Get-ServerPauseRecord {
 # the paused node stays a member of its cluster, and is prepared as it is.
 function Get-ServerStop {
     param([string]$Name, $Facts)
-    $first = 'Entry 24 pauses and empties it first'
+    $first = 'Step 11 pauses and empties it first'
     if ([int]$Facts.VMs -gt 0) { return "$Name still has $($Facts.VMs) VM(s): a server with VMs is never prepared. They are moved or removed first" }
     if ("$($Facts.Cluster)" -ne 'Running') { return '' }
     $record = Get-ServerPauseRecord -Facts $Facts
@@ -77,8 +77,8 @@ function Get-ServerStop {
     return ''
 }
 
-# The work of the step: the server of the plan, its name of today, what the session reads there, and the proof by
-# the service tag. A session that reached another server throws: nothing of this entry may go on then.
+# The work of the task: the server of the plan, its name of today, what the session reads there, and the proof by
+# the service tag. A session that reached another server throws: nothing of this step may go on then.
 function Invoke-ServerStep {
     param($Ctx, $Step)
     Assert-ChapterTwoParametersWritable
@@ -105,7 +105,7 @@ function Invoke-ServerStep {
     Write-Table (Get-ServerRows -Server $Step.Data.Server)
 }
 
-# What was read, as the rows that the step shows.
+# What was read, as the rows that the task shows.
 function Get-ServerRows {
     param($Server)
     $f = $Server.Facts
@@ -121,8 +121,8 @@ function Get-ServerRows {
         [pscustomobject]@{ Read = 'VMs'; Value = "$($f.VMs)" })
 }
 
-# Reads the step back: the server that was meant was reached, and it may be prepared. A server with VMs, and a node
-# of a running cluster that this wizard has not paused, stop the entry here.
+# Reads the task back: the server that was meant was reached, and it may be prepared. A server with VMs, and a node
+# of a running cluster that this wizard has not paused, stop the step here.
 function Test-ServerStep {
     param($Step)
     $server = $Step.Data.Server

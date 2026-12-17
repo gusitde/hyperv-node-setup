@@ -1,5 +1,5 @@
-# Step 1.6: the undo of a switch whose network did not come back, and of a switch that could not be made.
-# The sentence of the step says what the undo really did, each part read back from the server.
+# Task 1.6: the undo of a switch whose network did not come back, and of a switch that could not be made.
+# The sentence of the task says what the undo really did, each part read back from the server.
 
 BeforeAll { . (Join-Path $PSScriptRoot 'Helpers/Load.ps1') }
 AfterAll { Restore-HVEnvironment }
@@ -23,13 +23,13 @@ Describe 'Switch: undoing a switch whose network did not come back' {
         Should -Invoke Set-DnsClientServerAddress -Times 1 -Exactly
         Should -Invoke Set-NetAdapterAdvancedProperty -ParameterFilter { $Name -eq 'Port1' -and $RegistryValue -eq 20 }
         $global:HVWorld.Vlan['Port1'] | Should -Be '20'
-        (Get-HVLineMatch '^FAIL Step 1\.6 Switch failed: the host.s network did not come back through the switch').Count | Should -Be 1
+        (Get-HVLineMatch '^FAIL Task 1\.6 Switch failed: the host.s network did not come back through the switch').Count | Should -Be 1
         (Get-HVLineMatch 'The switch was removed again\. The ports are as they were before \(driver VLAN and address\)\.').Count | Should -Be 1
         (Get-HVLineMatch 'NOT back').Count | Should -Be 0
     }
     It 'the sentence ends with the advice to check that the physical switch ports carry the VLAN' {
         Invoke-HVSwitchPhase | Should -Be 3
-        (Get-HVLineMatch 'carry VLAN 20 tagged \(trunk\), then choose phase 1 again\.').Count | Should -Be 1
+        (Get-HVLineMatch 'carry VLAN 20 tagged \(trunk\), then choose step 1 again\.').Count | Should -Be 1
     }
     It 'an address that appears on the 2nd try: one more sleep, no NOT back' {
         $global:HVWorld.NewIpFails = 1
@@ -103,9 +103,9 @@ Describe 'Switch: New-VMSwitch itself fails' {
         Mock New-VMSwitch { Add-HVCall 'New-VMSwitch'; throw 'switch refused' }
     }
 
-    It 'the step fails with "the switch could not be made", the undo says no switch was left, exit 3' {
+    It 'the task fails with "the switch could not be made", the undo says no switch was left, exit 3' {
         Invoke-HVSwitchPhase | Should -Be 3
-        (Get-HVLineMatch '^FAIL Step 1\.6 Switch failed: the switch could not be made \(switch refused\)\. No switch was left behind\.').Count |
+        (Get-HVLineMatch '^FAIL Task 1\.6 Switch failed: the switch could not be made \(switch refused\)\. No switch was left behind\.').Count |
             Should -Be 1
         (Get-HVLineMatch 'The ports are as they were before \(driver VLAN and address\)\.').Count | Should -Be 1
         (Get-HVConsoleMatch '^  1\.6 +Switch +FAIL +\d\d:\d\d').Count | Should -Be 1
@@ -124,7 +124,7 @@ Describe 'Switch: New-VMSwitch itself fails' {
     }
     It 'the advice names the VLAN of the port' {
         Invoke-HVSwitchPhase | Should -Be 3
-        (Get-HVLineMatch 'carry VLAN 20 tagged \(trunk\), then choose phase 1 again\.').Count | Should -Be 1
+        (Get-HVLineMatch 'carry VLAN 20 tagged \(trunk\), then choose step 1 again\.').Count | Should -Be 1
     }
     It 'a switch that was made by New-VMSwitch before it threw is removed again' {
         Mock New-VMSwitch {

@@ -48,7 +48,7 @@ function Get-ClusterLinkHostDomain {
     $account = Get-CurrentAccount
     if ($account -and $account -like "$env:COMPUTERNAME\*") {
         $out.Error = "you are signed in with the local account $account. Sign in with a domain account that is an administrator " +
-            'of this server and of the cluster nodes, then choose phase 2 again'
+            'of this server and of the cluster nodes, then choose step 2 again'
     }
     return $out
 }
@@ -68,7 +68,7 @@ function Get-ClusterLinkObstacle {
     if (-not $cluster.AdDomain) {
         return "the Active Directory domain of the cluster $($cluster.Name) could not be read (its computers did not say which domain " +
             "they are in). The link is made only when it is the domain of this host ($($Link.Domain)): nothing was looked up or written. " +
-            'Choose phase 2 again; when it stays so, check that your account may read WMI on the cluster nodes'
+            'Choose step 2 again; when it stays so, check that your account may read WMI on the cluster nodes'
     }
     if ("$($cluster.AdDomain)" -ine "$($Link.Domain)") {
         return "the cluster $($cluster.Name) is in the domain $($cluster.AdDomain), this host in $($Link.Domain): " +
@@ -203,9 +203,9 @@ function Add-ClusterLinkHost {
 # ports, and each node's live-migration settings. The cluster that answered is confirmed before any
 # node is looked up (Confirm-ClusterAnswer): from there on the cluster and its nodes are what the
 # cluster said itself, and this host must not be one of those nodes either. $ForWrite: the reading
-# of phase 2 before its steps. A cluster whose own account is a domain controller or protected then
+# of step 2 before its tasks. A cluster whose own account is a domain controller or protected then
 # ends the reading right there (Stop, see Get-ClusterLinkStop), before this host or any node is
-# looked up or asked; the stops of phase 2 say so.
+# looked up or asked; the stops of step 2 say so.
 # Returns @{ Error; Refused; Stop; Cluster; HostName; HostFqdn; HostFlag; HostUac; HostAdminCount; ClusterUac; ClusterAdminCount;
 # Domain; Server; Nodes; Changes; HostSku }. Refused: the error is a refusal of the identity check (the cluster
 # did not confirm itself, or a node that is Up refused it). HostSku: the edition number of this

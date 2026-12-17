@@ -25,8 +25,8 @@ BeforeAll {
     function script:Get-Row { param([object[]]$Rows, [string]$Key) return @($Rows | Where-Object { $_.Key -eq $Key })[0] }
     function script:Get-Cfg { return (New-HVCfg -Extra @{ ClusterName = 'AZL-OLD' }) }
     $script:Keys = @('Write', 'Grant', 'Versions', 'Os', 'Admin', 'Domain', 'Acted', 'Session', 'NodeAdmin', 'HyperV', 'Cluster', 'Path')
-    $script:Other = 'Have a domain administrator at the console for phase 2: step 2.2a asks for the account there. ' +
-        'Or let a domain administrator run the commands that phase 2 saves.'
+    $script:Other = 'Have a domain administrator at the console for step 2: task 2.2a asks for the account there. ' +
+        'Or let a domain administrator run the commands that step 2 saves.'
 }
 AfterAll { $global:HVRights = $null; Restore-HVEnvironment }
 
@@ -38,7 +38,7 @@ Describe 'Day 0: do this server and the cluster fit together, and does the accou
         Install-RightsMocks
         Add-HVCluster -W $global:HVWorld
         $script:Fit = '^{0} Do this server and the cluster fit together \(Windows and the versions of the VMs\)\? {1}\.$'
-        $script:Domain = '^{0} Does the signed-in account have the rights in the domain that phase 2 needs\? {1}\.$'
+        $script:Domain = '^{0} Does the signed-in account have the rights in the domain that step 2 needs\? {1}\.$'
     }
 
     It 'S-DAY0-01: every VM has a version this server runs: PASS, and both questions are answered YES before the table' {
@@ -100,7 +100,7 @@ Describe 'Day 0: do this server and the cluster fit together, and does the accou
         $null = Invoke-CheckRights -Cfg (Get-Cfg)
         (Get-HVLineMatch ($script:Domain -f 'WARN', 'NOT KNOWN')).Count | Should -Be 1
     }
-    It 'S-DAY0-07: only an account that phase 2 still changes is tested: one that is done and cannot be written is no FAIL' {
+    It 'S-DAY0-07: only an account that step 2 still changes is tested: one that is done and cannot be written is no FAIL' {
         Set-HVDefaultAnswer 'yes'
         $global:HVWorld.AdFail = 'AZL-N2'
         Invoke-HVLinkRun | Should -Be 3
@@ -108,11 +108,11 @@ Describe 'Day 0: do this server and the cluster fit together, and does the accou
         $global:HVWorld.NoWrite = @{ '' = @('HV-NODE-01', 'AZL-N1') }
         $row = Get-Row @(Get-RightsRows -Cfg (Get-Cfg)) 'Write'
         $row.Result | Should -Be 'PASS'
-        $row.Found | Should -Be 'on every account that phase 2 still changes: AZL-N2, AZL-N3'
+        $row.Found | Should -Be 'on every account that step 2 still changes: AZL-N2, AZL-N3'
         $global:HVWorld.NoWrite = @{ '' = @('AZL-N3') }
         (Get-Row @(Get-RightsRows -Cfg (Get-Cfg)) 'Write').Found | Should -Be 'Active Directory does not let it change: AZL-N3'
     }
-    It 'S-DAY0-07: the day-0 row and step 2.2a use one test: they name the same accounts' {
+    It 'S-DAY0-07: the day-0 row and task 2.2a use one test: they name the same accounts' {
         $global:HVWorld.NoWrite = @{ '' = @('AZL-N1', 'AZL-N3') }
         $link = Get-ClusterLink -Cfg (Get-Cfg) -Running $true
         $gaps = Get-LinkWriteGaps -Ctx @{ Link = $link; Writer = $null }
@@ -128,7 +128,7 @@ Describe 'Day 0: do this server and the cluster fit together, and does the accou
         $null = Invoke-CheckRights -Cfg (Get-Cfg)
         $text = @($global:HVConsole | ForEach-Object { "$_" })
         $answer = [array]::FindIndex([string[]]$text, [Predicate[string]] { param($l) $l -like '*Do this server and the cluster fit together*' })
-        $table = [array]::FindIndex([string[]]$text, [Predicate[string]] { param($l) $l -like '==== EVERY ROW, FOR EVERY PHASE*' })
+        $table = [array]::FindIndex([string[]]$text, [Predicate[string]] { param($l) $l -like '==== EVERY ROW, FOR EVERY STEP*' })
         $answer | Should -BeGreaterThan -1
         $table | Should -BeGreaterThan $answer
     }

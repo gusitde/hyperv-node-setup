@@ -1,4 +1,4 @@
-# The rights are read for the account that moves (HyperVNode/Rights, the start of flows I and O of phase 5, the record of the moves):
+# The rights are read for the account that moves (HyperVNode/Rights, the start of flows I and O of step 5, the record of the moves):
 # the proof of the path names the account that made it, the row of the path is a PASS only for that account, and a move starts with
 # the rights of the signed-in account, before anything else is asked; a right that the scan did not find warns and asks once. The
 # scenarios S-RIGHTS-7 to S-RIGHTS-13, one case each, named after its id. Given is the set-up, When the action, Then and As measured
@@ -22,7 +22,7 @@ BeforeAll {
         Mock Write-DetailLog { [void]$global:HVRightsLog.Add("$Kind $Text") }
         Mock Get-DetailAccountGroups { 'CORP\Domain Users; BUILTIN\Administrators' }
     }
-    # How often the changing commands of phase 5 ran in the last run.
+    # How often the changing commands of step 5 ran in the last run.
     function global:Get-HVRightsChanges {
         return (@($global:HVInChanging | ForEach-Object { @(Get-HVMoveCalls -Name $_).Count }) | Measure-Object -Sum).Sum
     }
@@ -75,7 +75,7 @@ Describe 'The proof of the path and the account that made it' {
         $row = Get-RightsPathRow
         $row.Result | Should -Be 'NOT KNOWN'
         $row.Found | Should -Be "proved by the move of a test VM on $at, by CORP\hvadmin, not by this account"
-        $row.Do | Should -Match 'choose phase 5 and "Prove the path"'
+        $row.Do | Should -Match 'choose step 5 and "Prove the path"'
         $global:HVPathProof.by = ''
         $row = Get-RightsPathRow
         $row.Result | Should -Be 'NOT KNOWN'
@@ -154,7 +154,7 @@ Describe 'A move starts with the rights of the signed-in account' {
         (Test-HVInOrder @('The scan did not find 1 of the 7 rights', 'You said yes', 'The list is read now from the cluster')) | Should -BeTrue
     }
 
-    It 'S-RIGHTS-12: the cluster refuses the account at phase 5: the log of the run names the groups of the account' {
+    It 'S-RIGHTS-12: the cluster refuses the account at step 5: the log of the run names the groups of the account' {
         Reset-HV
         Install-HVMocks
         Install-HVRightsLog

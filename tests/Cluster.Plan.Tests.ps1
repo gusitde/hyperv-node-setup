@@ -79,7 +79,7 @@ Describe 'The commands for a domain administrator' {
         $n1 = "Set-ADComputer -Identity 'AZL-N1`$' -Add @{ 'msDS-AllowedToDelegateTo' = 'Microsoft Virtual System Migration Service/HV-NODE-01', *"
         @($c | Where-Object { $_ -like $n1 }).Count | Should -Be 1
         @($c | Where-Object { $_ -like "Set-ADAccountControl -Identity '*`$' -TrustedToAuthForDelegation `$true" }).Count | Should -Be 4
-        $c[-2] | Should -Be '# Then, on HV-NODE-01: start Setup-HyperVNode.ps1 and choose phase 2 again.'
+        $c[-2] | Should -Be '# Then, on HV-NODE-01: start Setup-HyperVNode.ps1 and choose step 2 again.'
         $c[-1] | Should -Match '^# It reads every account back, refreshes the Kerberos tickets of that host and checks each node\.$'
     }
     It 'only the changes that are given are in the file' {
@@ -97,6 +97,6 @@ Describe 'The commands for a domain administrator' {
     It 'Save-DelegationCommands writes HyperV-Node.delegation-commands.txt next to the answers file' {
         $f = Save-DelegationCommands -Link $script:Link -Changes $script:Link.Changes
         $f | Should -Be (Join-Path (Get-HVFolder) 'HyperV-Node.delegation-commands.txt')
-        (Get-Content -LiteralPath $f -Raw) | Should -Match 'choose phase 2 again'
+        (Get-Content -LiteralPath $f -Raw) | Should -Match 'choose step 2 again'
     }
 }

@@ -70,7 +70,7 @@ function Get-VMCmdletSet {
 # True when the name looks like a VM of Azure Local itself: the Arc resource bridge, a control plane,
 # node pool or load balancer VM of AKS, a name that starts with 20 or more hex digits and a hyphen
 # (the names AKS gives), or a machine deployment name (-md- followed by two more parts). Only a
-# guess from the name: the report lets its reader decide, and phase 5 errs on the safe side (a
+# guess from the name: the report lets its reader decide, and step 5 errs on the safe side (a
 # customer VM named like srv-md-01-x is treated as such a VM too).
 function Test-PlatformVMName {
     param([string]$Name)

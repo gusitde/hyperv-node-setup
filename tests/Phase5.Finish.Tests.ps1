@@ -1,8 +1,8 @@
-# Phase 5 (Move VMs), what an earlier run left half done, as the page shows it: each open state of the record (role being removed, role
+# Step 5 (Move VMs), what an earlier run left half done, as the page shows it: each open state of the record (role being removed, role
 # removed and the VM still on a node, moving, moved without a care result) leads to a WARN line and to a page that offers only "Finish
 # what was left" and the way back; what is settled by itself gets an INFO line and its result in the record (in a session that can ask);
 # a VM that Hyper-V is busy with, or that cannot be found, is said and never offered; a session that cannot ask writes nothing and
-# ends with 1 when a WARN line was written. Step R.1 itself is in Phase5.FinishStep.Tests.ps1. Fictional names only.
+# ends with 1 when a WARN line was written. Task R.1 itself is in Phase5.FinishStep.Tests.ps1. Fictional names only.
 
 BeforeAll {
     . (Join-Path $PSScriptRoot 'Helpers/Load.ps1')
@@ -139,7 +139,7 @@ Describe 'A move left half done that cannot be finished: said, never offered' {
         $web = Open-HVP5Left
         $web.Status = 'Migrating'; $web.OperationalStatus = @('MigratingVirtualMachine')
         Invoke-HVP5 -Answers @('1') | Should -Be 2
-        (Get-HVLineMatch "^WARN APP-WEB01 is on AZL-N1, and Hyper-V reports 'Migrating' for it: wait, then start phase 5 again\.$").Count | Should -Be 1
+        (Get-HVLineMatch "^WARN APP-WEB01 is on AZL-N1, and Hyper-V reports 'Migrating' for it: wait, then start step 5 again\.$").Count | Should -Be 1
         Get-Choices | Should -Be @($script:Back)
         Get-HVP5Changes | Should -Be ''
     }
@@ -148,16 +148,16 @@ Describe 'A move left half done that cannot be finished: said, never offered' {
         $null = Set-HVMoveLeft -Vm $vm -Result 'role removed' -Node 'azl-n1.corp.example'
         $null = Invoke-HVP5 -Answers @('4')
         $want = '^WARN APP-GONE01 was found neither here nor on a usable node; not asked: none\. ' +
-            'Find APP-GONE01; when it is on a node of AZL-OLD, choose phase 5 again\.$'
+            'Find APP-GONE01; when it is on a node of AZL-OLD, choose step 5 again\.$'
         (Get-HVLineMatch $want).Count | Should -Be 1
         (Get-Choices | Where-Object { $_ -like 'Finish*' }).Count | Should -Be 0
     }
-    It 'the VM was on a node that phase 5 cannot use now: the WARN line names the node that was not asked and why' {
+    It 'the VM was on a node that step 5 cannot use now: the WARN line names the node that was not asked and why' {
         $null = Open-HVP5Left
         Set-HVNodeUnasked -W $global:HVWorld -Node 'AZL-N1' -Kind 'Down'
         $null = Invoke-HVP5 -Answers @('4')
         $want = '^WARN APP-WEB01 was found neither here nor on a usable node; not asked: AZL-N1 \(the cluster shows it as Down\)\. ' +
-            'Find APP-WEB01; when it is on a node of AZL-OLD, choose phase 5 again\.$'
+            'Find APP-WEB01; when it is on a node of AZL-OLD, choose step 5 again\.$'
         (Get-HVLineMatch $want).Count | Should -Be 1
         (Get-Choices | Where-Object { $_ -like 'Finish*' }).Count | Should -Be 0
     }
@@ -166,13 +166,13 @@ Describe 'A move left half done that cannot be finished: said, never offered' {
         $global:HVWorld.VmRowsFail = @('azl-n1.corp.example')
         $null = Invoke-HVP5 -Answers @('4')
         $want = '^WARN APP-WEB01 was left half done, and AZL-N1 could not be asked where it is now\. ' +
-            'Choose phase 5 again once AZL-N1 can be asked\.$'
+            'Choose step 5 again once AZL-N1 can be asked\.$'
         (Get-HVLineMatch $want).Count | Should -Be 1
         (Get-Choices | Where-Object { $_ -like 'Finish*' }).Count | Should -Be 0
     }
     # Only a VM that is found on a node without the cluster's care locks the page to "Finish what was left"
     # and the way back. An open entry whose VM is found nowhere, or cannot be read, gets its WARN line at every start and does not lock
-    # the page: a lock that nothing can lift would close phase 5 for good.
+    # the page: a lock that nothing can lift would close step 5 for good.
     It 'a VM that is left half done and cannot be found: its WARN line is said at every start, the page is not locked' {
         $vm = New-HVMoveVm -Name 'APP-GONE01' -Dir 'V:\Hyper-V' -Extra @{ MemGB = 8; DiskGB = 100; UsedGB = 20; Clustered = $false }
         $null = Set-HVMoveLeft -Vm $vm -Result 'role removed' -Node 'azl-n1.corp.example'
@@ -190,11 +190,11 @@ Describe 'A move left half done that cannot be finished: said, never offered' {
         $null = Invoke-HVP5 -Answers @('4')
         Get-Choices | Should -Be $script:Four
     }
-    It 'the WARN line of a VM that is found nowhere says what to do: find it, and choose phase 5 again' {
+    It 'the WARN line of a VM that is found nowhere says what to do: find it, and choose step 5 again' {
         $vm = New-HVMoveVm -Name 'APP-GONE01' -Dir 'V:\Hyper-V' -Extra @{ MemGB = 8; DiskGB = 100; UsedGB = 20; Clustered = $false }
         $null = Set-HVMoveLeft -Vm $vm -Result 'role removed' -Node 'azl-n1.corp.example'
         $null = Invoke-HVP5 -Answers @('4')
-        (Get-HVLineMatch '^WARN APP-GONE01 .* Find APP-GONE01; when it is on a node of AZL-OLD, choose phase 5 again\.$').Count | Should -Be 1
+        (Get-HVLineMatch '^WARN APP-GONE01 .* Find APP-GONE01; when it is on a node of AZL-OLD, choose step 5 again\.$').Count | Should -Be 1
     }
 }
 

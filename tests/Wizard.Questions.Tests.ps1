@@ -1,11 +1,11 @@
-# Way 1, the questions of phase 1 (Invoke-Wizard): the answers fill the settings, are saved, and the steps follow:
-# after the questions come the go question and one question for each step.
+# Way 1, the questions of step 1 (Invoke-Wizard): the answers fill the settings, are saved, and the tasks follow:
+# after the questions come the go question and one question for each task.
 # Fictional names only.
 
 BeforeAll { . (Join-Path $PSScriptRoot 'Helpers/Load.ps1') }
 AfterAll { Restore-HVEnvironment }
 
-Describe 'Wizard: the questions of phase 1' {
+Describe 'Wizard: the questions of step 1' {
     BeforeEach {
         Reset-HV -Kind 'running'
         Install-HVMocks

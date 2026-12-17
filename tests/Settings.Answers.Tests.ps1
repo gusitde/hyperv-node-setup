@@ -28,7 +28,7 @@ Describe 'Settings: what counts as answered and as given' {
         $keys | Should -Contain 'RestartIfNeeded' -Because 'false is an answer'
         $keys | Should -Not -Contain 'SwitchName'
         $keys | Should -Not -Contain 'NetAdapterName'
-        $keys | Should -Not -Contain 'ClusterName' -Because 'the cluster counts once phase 2 has found it'
+        $keys | Should -Not -Contain 'ClusterName' -Because 'the cluster counts once step 2 has found it'
         $keys | Should -Not -Contain 'IsoPath'
     }
     It 'Get-AnswerKeys counts the switch, the ports and the cluster once they hold a value' {

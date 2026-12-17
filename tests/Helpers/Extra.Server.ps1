@@ -1,8 +1,8 @@
-# The stand-in for entry 26 of chapter 2: the parameters file with the servers of the plan, and the servers that a
+# The stand-in for step 13 of chapter 2: the parameters file with the servers of the plan, and the servers that a
 # remote session reaches. No test reaches a real server: the one function that runs something on another server is
 # replaced, and the two reads answer from the list below. Fictional names only. ASCII only.
 
-# The parameters file as steps 20.2 and 22.2 leave it, with $Servers servers: AZN-01, AZN-02 ... with the service
+# The parameters file as tasks 7.2 and 9.2 leave it, with $Servers servers: AZN-01, AZN-02 ... with the service
 # tags ABC1231, ABC1232 ...
 function global:Set-HVPlanFile {
     param([int]$Servers = 2)

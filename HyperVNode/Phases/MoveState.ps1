@@ -1,7 +1,7 @@
-# Phase 5: the run and what its page says before anything can be chosen: the warnings of this run,
+# Step 5: the run and what its page says before anything can be chosen: the warnings of this run,
 # whether the path is proven, where the test VM is, and what an earlier run left half done.
 
-# The run of phase 5: what every flow of it shares.
+# The run of step 5: what every flow of it shares.
 #   Cfg, Link              the settings and the link with the cluster (read at the start)
 #   Cluster, ClusterAddress  the cluster's name, and the name its commands are sent to (-Cluster)
 #   Nodes, Others          the usable nodes, and the others with the reason (@{ Name; Why })
@@ -17,7 +17,7 @@
 #   InSwitches             flow I: '<node>|<switch name>' -> the switch of this server for such cards, '' = not connected
 #   InBack                 flow I: '<id>|<card key>' -> the switch here that a card left not connected goes back on (Move/CardBack.ps1)
 #   Left                   what an earlier run left half done (Get-MoveLeftRows)
-#   Repaired               the broken copies repaired in this run (Close-MoveBrokenRepaired), for the note of the phase
+#   Repaired               the broken copies repaired in this run (Close-MoveBrokenRepaired), for the note of the step
 #   Unproven               flows I and O: the time of the yes to moving although the path is not proven (Get-MoveFlowGate), else ''
 #   Proving, LastCtx       flow T: this run is the proof (its test VM is being moved); the context of the VM that flow I moved last
 function New-MoveRun {
@@ -149,7 +149,7 @@ function Write-MoveVMsState {
     if ($bare.Count -gt 0) { Write-Line 'INFO' "On a node WITHOUT the cluster's care (the record says so): $($bare -join '; ')" }
 }
 
-# The state of phase 5, read now: the proof, the test VM, the VMs from the cluster, and what was
+# The state of step 5, read now: the proof, the test VM, the VMs from the cluster, and what was
 # left half done (Run.Left; in a session that can ask, the entries that are settled are written), and
 # every move by copy that was broken off, with its repairs (Invoke-MoveBroken).
 function Read-MoveState {
@@ -163,10 +163,10 @@ function Read-MoveState {
 }
 
 # The WARN line of an open entry whose VM, or whose role, cannot be read on its node: what could not
-# be read, the first line of the error, and when to choose phase 5 again.
+# be read, the first line of the error, and when to choose step 5 again.
 function Get-MoveLeftUnreadText {
     param([string]$Said, [string]$Why, [string]$Again)
-    return "${Said}: $("$Why".TrimEnd('.')). Choose phase 5 again once $Again."
+    return "${Said}: $("$Why".TrimEnd('.')). Choose step 5 again once $Again."
 }
 
 # An open entry whose VM is on a node without a cluster role: offered as "Finish what was left", and
@@ -180,7 +180,7 @@ function Set-MoveLeftNoCare {
         'when its node fails.')
     $gap = Get-MoveCareGapText -Run $Run -Id "$($e.id)" -Node $Node
     if ($gap) {
-        $Row.Why += " $($gap.Substring(0, 1).ToUpperInvariant())$($gap.Substring(1)), then choose phase 5 again."
+        $Row.Why += " $($gap.Substring(0, 1).ToUpperInvariant())$($gap.Substring(1)), then choose step 5 again."
         return $Row
     }
     $Row.Offer = $true; $Row.Lock = $true
@@ -197,7 +197,7 @@ function Get-MoveLeftOnNode {
     catch { $Row.Why = Get-MoveLeftUnreadText -Said "$($e.vm) could not be read on $Node" -Why (Get-MoveErrorLine $_) -Again 'it can be read'; return $Row }
     $Row.Where = $Node
     if ("$(@($vm.OperationalStatus)[0])" -ne 'Ok') {
-        $Row.Why = "$($e.vm) is on $Node, and Hyper-V reports '$($vm.Status)' for it: wait, then start phase 5 again."; $Row.Lock = $true; return $Row
+        $Row.Why = "$($e.vm) is on $Node, and Hyper-V reports '$($vm.Status)' for it: wait, then start step 5 again."; $Row.Lock = $true; return $Row
     }
     $role = Get-MoveRoleState -Cluster $Run.ClusterAddress -Id "$($e.id)" -Vm $vm
     if ($role.State -eq 'unknown') {
@@ -228,7 +228,7 @@ function Get-MoveLeftRow {
     $places = @(Get-MovePlaces -Where $where)
     $name = "$($Entry.vm)"
     $unread = @($where.Unread) -join ', '
-    $row.Why = "$name was left half done, and $unread could not be asked where it is now. Choose phase 5 again once $unread can be asked."
+    $row.Why = "$name was left half done, and $unread could not be asked where it is now. Choose step 5 again once $unread can be asked."
     if (@($where.Unread).Count -gt 0) { return $row }
     $row.Why = "$name is registered $(Get-MovePlacesText -Places $places): a twin. Two copies of one VM must never run."
     if ($places.Count -gt 1) { return $row }
@@ -236,7 +236,7 @@ function Get-MoveLeftRow {
         $others = (@($Run.Others | ForEach-Object { "$($_.Name) ($($_.Why))" }) -join ', ')
         if (-not $others) { $others = 'none' }
         $row.Why = ("$name was found neither here nor on a usable node; not asked: $others. Find $name; when it is on a node of $($Run.Cluster), " +
-            'choose phase 5 again.')
+            'choose step 5 again.')
         return $row
     }
     if (-not $where.Here) { return (Get-MoveLeftOnNode -Run $Run -Row $row -Node $places[0]) }

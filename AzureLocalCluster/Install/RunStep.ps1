@@ -1,11 +1,11 @@
-# Step 27.5 for real: the install. The server is told to start once from the virtual drive of its iDRAC, and is
+# Task 14.5 for real: the install. The server is told to start once from the virtual drive of its iDRAC, and is
 # switched on. Windows Setup then runs alone: it takes the boot mirror and no other disk (Install/Answer.ps1), and
 # the new system calls this server when it runs under its planned name and address (Install/First.ps1). Nobody can
-# sign in to Windows Setup, so the step watches from outside: what the server has read of the image, and a picture
+# sign in to Windows Setup, so the task watches from outside: what the server has read of the image, and a picture
 # of its screen every minute. It ends at the sign of life of the new system, or at its time limit. It never forces
 # anything: a server that is not switched off is not touched.
 
-# How long the step watches, in minutes: in all, and without one read of the image by the iDRAC. Begun: how many
+# How long the task watches, in minutes: in all, and without one read of the image by the iDRAC. Begun: how many
 # bytes of the image the server must have read since its start before the install counts as begun. The installer
 # itself is about 0.6 GB, and a server that started it twice has read 1.2 GB. Windows Setup reads the system image
 # (more than 6 GB) only after the script has cleaned the boot mirror. So 2 GB read says: the old system of this
@@ -13,8 +13,8 @@
 # file lies in the image is not this wizard's choice.
 $script:InstallWatch = @{ Minutes = 150; NoRead = 15; Seconds = 60; Begun = 2GB }
 
-# The step, from its texts in the data file. Its question names the server, and is answered with its service tag.
-function New-ChapterTwoRealStep27x5 {
+# The task, from its texts in the data file. Its question names the server, and is answered with its service tag.
+function New-ChapterTwoRealStep14x5 {
     param($Data)
     $step = @{ Id = "$($Data.Id)"; Name = "$($Data.Name)"; Marks = @($Data.Marks); What = @($Data.What); Why = @($Data.Why); Risk = @($Data.Risk)
         Changes = 'new server'; Ask = 'Install the new system on the server?'; Command = "$($Data.Command)"
@@ -25,17 +25,17 @@ function New-ChapterTwoRealStep27x5 {
     return (New-FlowStep @step)
 }
 
-# Prepares the step before its head is shown. Returns why it is left out, or ''. A server that is switched on
-# throws: its system is shut down by step 27.3 first, never by this step.
+# Prepares the task before its head is shown. Returns why it is left out, or ''. A server that is switched on
+# throws: its system is shut down by task 14.3 first, never by this task.
 function Set-InstallRunPlan {
     param($Ctx, $Step)
     $leftOut = Get-InstallStepLeftOut -Ctx $Ctx
     if (-not $leftOut) { $leftOut = Get-InstallDoneReason -Ctx $Ctx }
     if ($leftOut) { return $leftOut }
-    if (-not $Ctx.Install -or -not $Ctx.Install.Media) { return 'step 27.4 has not offered an install image in this run' }
+    if (-not $Ctx.Install -or -not $Ctx.Install.Media) { return 'task 14.4 has not offered an install image in this run' }
     $plan = $Ctx.Install.Plan
     $power = Get-ChapterTwoServerPower -Session $Ctx.Idrac.Session
-    if ($power -ne 'Off') { throw "$($plan.Name) is not switched off (it is $power): step 27.3 shuts its system down first. Nothing was started" }
+    if ($power -ne 'Off') { throw "$($plan.Name) is not switched off (it is $power): task 14.3 shuts its system down first. Nothing was started" }
     $Step.Ask = "Install the new system on $($plan.Name) (service tag $($plan.Tag)) now? What is on its boot mirror is replaced."
     $Step.Word = "$($plan.Tag)"
     $Step.Hint = "the service tag of the server ($($plan.Tag))"
@@ -88,7 +88,7 @@ function Get-InstallWatchStop {
 }
 
 # Keeps a note, once, when the install has begun: the server has read so much of the image that Windows Setup is
-# at the system image, so the script has cleaned the boot mirror and the old system is gone. Step 27.3 switches a
+# at the system image, so the script has cleaned the boot mirror and the old system is gone. Task 14.3 switches a
 # server off hard on this note alone. An install that never got that far leaves no note: the old system of the
 # server may start again, and is never forced.
 function Save-InstallBegun {
@@ -119,7 +119,7 @@ function Wait-InstallSign {
     }
 }
 
-# The work of the step: one start from the virtual drive, the watch, and the virtual drive given back. However the
+# The work of the task: one start from the virtual drive, the watch, and the virtual drive given back. However the
 # watch ends, the server is told to start from its own disk again, and the image is taken out of the drive.
 function Invoke-InstallRunStep {
     param($Ctx, $Step)
@@ -156,7 +156,7 @@ function Test-InstallAnswers {
     finally { $client.Close() }
 }
 
-# Reads the step back: the sign of life came, the virtual drive is empty again, and the new system answers at its
+# Reads the task back: the sign of life came, the virtual drive is empty again, and the new system answers at its
 # planned address.
 function Test-InstallRunStep {
     param($Ctx, $Step)

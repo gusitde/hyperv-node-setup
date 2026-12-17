@@ -1,8 +1,8 @@
-# Phase 3: scan both sides. It reads. The one step that writes is the transfer test (two test
-# files, deleted again), and that step is asked. What is found is saved next to the script, and
-# phase 4 makes the report from that file.
+# Step 3: scan both sides. It reads. The one task that writes is the transfer test (two test
+# files, deleted again), and that task is asked. What is found is saved next to the script, and
+# step 4 makes the report from that file.
 
-# Step 3.1: this host.
+# Task 3.1: this host.
 function Read-ScanHost {
     param($Ctx)
     $Ctx.HostSide = Read-ReportHost -Cfg $Ctx.Cfg
@@ -17,7 +17,7 @@ function Test-ScanHost {
     return (New-StepCheck -Ok $true -Good ('{0}: {1} logical processors, {2} GB memory, {3}: {4} ({5} free), {6} VM(s)' -f $facts))
 }
 
-# Step 3.2: the cluster, every node that is up, and how this host's own VMs look from there.
+# Task 3.2: the cluster, every node that is up, and how this host's own VMs look from there.
 function Read-ScanCluster {
     param($Ctx)
     Read-ReportCluster -Scan $Ctx.Scan -Cfg $Ctx.Cfg -HostSide $Ctx.HostSide
@@ -35,13 +35,13 @@ function Test-ScanCluster {
     return (New-StepCheck -Ok ($scanned -gt 0) -Good $text -Bad $text)
 }
 
-# Step 3.3: the path between the two sides: the slowest link, and this host's live-migration settings.
+# Task 3.3: the path between the two sides: the slowest link, and this host's live-migration settings.
 function Read-ScanPath {
     param($Ctx)
     $Ctx.Path = New-ReportPath -HostSide $Ctx.HostSide -Nodes $Ctx.Scan.Nodes
 }
 
-# The check of 3.3 says what was read. It cannot fail the step: an unknown link speed is a fact
+# The check of 3.3 says what was read. It cannot fail the task: an unknown link speed is a fact
 # for the report (it then gives no estimate), not a failed reading.
 function Test-ScanPath {
     param($Ctx)
@@ -56,7 +56,7 @@ function Get-ScanTransferTarget {
     return (@($Ctx.Scan.Nodes | Where-Object { $_.scanned -and $_.port445 }) | Select-Object -First 1)
 }
 
-# When step 3.4 comes up: names the node in the step's text, or returns why there is no test this
+# When task 3.4 comes up: names the node in the task's text, or returns why there is no test this
 # time: no node to test against, nobody to ask, or a place the test does not write to (too little
 # free space, the Windows drive). The question is asked only for a test that can run.
 function Initialize-ScanTransfer {
@@ -72,8 +72,8 @@ function Initialize-ScanTransfer {
     return ''
 }
 
-# Step 3.4: the transfer test. It writes test files, so it is a step of its own and is asked. A
-# test that does not work fails this step only: the scan is saved all the same.
+# Task 3.4: the transfer test. It writes test files, so it is a task of its own and is asked. A
+# test that does not work fails this task only: the scan is saved all the same.
 function Invoke-ScanTransfer {
     param($Ctx)
     $target = Get-ScanTransferTarget -Ctx $Ctx
@@ -92,7 +92,7 @@ function Test-ScanTransfer {
     return (New-StepCheck -Ok ([bool]$p.measured) -Good $good -Bad 'no transfer rate was measured')
 }
 
-# Step 3.5: the two VM lists on the console, the saved scan and the VM list for Excel.
+# Task 3.5: the two VM lists on the console, the saved scan and the VM list for Excel.
 function Save-Scan {
     param($Ctx)
     Write-ReportVMTables -HostSide $Ctx.HostSide -Scan $Ctx.Scan
@@ -108,7 +108,7 @@ function Test-ScanSaved {
     return (New-StepCheck -Ok $true -Good $text)
 }
 
-# The transfer test as a step. Its text names the node when the step comes up (Initialize-ScanTransfer).
+# The transfer test as a task. Its text names the node when the task comes up (Initialize-ScanTransfer).
 function New-ScanTransferStep {
     $step = @{ Id = '3.4'; Name = 'Transfer test'; Changes = 'files'; OnNo = 'skip'; OnFail = 'continue'; Ask = 'Measure the transfer rate?'
         What = 'writes a 1 GB test file to the data volume of this host and one to the temp folder of a cluster node,',
@@ -121,7 +121,7 @@ function New-ScanTransferStep {
     return (New-FlowStep @step)
 }
 
-# The steps of phase 3. Without a cluster name the cluster step and the transfer test are left out.
+# The tasks of step 3. Without a cluster name the cluster task and the transfer test are left out.
 function Get-ScanSteps {
     param($Cfg)
     $steps = @()
@@ -136,12 +136,12 @@ function Get-ScanSteps {
     $steps += New-FlowStep @three -Action { param($c) Read-ScanPath -Ctx $c } -Check { param($c) Test-ScanPath -Ctx $c }
     if ($Cfg.ClusterName) { $steps += New-ScanTransferStep }
     $five = @{ Id = '3.5'; Name = 'Save'; What = 'shows the VMs of both sides and saves the scan and the VM list next to the script.'
-        Why = 'phase 4 makes the report from the saved scan, as often as you like.' }
+        Why = 'step 4 makes the report from the saved scan, as often as you like.' }
     $steps += New-FlowStep @five -Action { param($c) Save-Scan -Ctx $c } -Check { param($c) Test-ScanSaved -Ctx $c }
     return $steps
 }
 
-# The closing lines of phase 3, after its steps ran to the end. Returns the exit code: 0, or 1 when
+# The closing lines of step 3, after its tasks ran to the end. Returns the exit code: 0, or 1 when
 # a part of the cluster could not be read (the scan is saved, but it is not the whole picture).
 function Complete-PhaseScan {
     param($Ctx, [object[]]$Rows)
@@ -153,25 +153,25 @@ function Complete-PhaseScan {
     $left = @($Ctx.TestFilesLeft | Where-Object { $_ })
     if ($left.Count -gt 0) { $changed = "A file of the transfer test is still there: $($left -join '; '). Delete it by hand. Nothing else was changed." }
     if ($Ctx.Scan.Code -ne 0) {
-        Write-Line 'WARN' "Phase 3 is not complete: a part of the cluster could not be read (see the FAIL lines above). What was read is saved. $changed"
+        Write-Line 'WARN' "Step 3 is not complete: a part of the cluster could not be read (see the FAIL lines above). What was read is saved. $changed"
         return $Ctx.Scan.Code
     }
-    Write-Line 'OK' "Phase 3 is complete. $changed"
+    Write-Line 'OK' "Step 3 is complete. $changed"
     return 0
 }
 
-# Phase 3. Returns the exit code: 0 done, 1 Hyper-V is not running or a side could not be read in
-# full, 3 a step failed.
+# Step 3. Returns the exit code: 0 done, 1 Hyper-V is not running or a side could not be read in
+# full, 3 a task failed.
 function Invoke-PhaseScan {
     param($Cfg)
-    Write-Title 'Phase 3 - Scan both sides'
-    $who = 'this host only: no cluster is named yet (phase 2 names it)'
+    Write-Title 'Step 3 - Scan both sides'
+    $who = 'this host only: no cluster is named yet (step 2 names it)'
     if ($Cfg.ClusterName) { $who = "this host and every node of the cluster $($Cfg.ClusterName)" }
-    Write-Explain "Reads $who.", 'It changes nothing on either side: the one step that writes, the transfer test, is asked on its own.',
+    Write-Explain "Reads $who.", 'It changes nothing on either side: the one task that writes, the transfer test, is asked on its own.',
         'What it finds is saved next to the script.'
     if (Test-HyperVMissing) { return 1 }
     $ctx = @{ Exit = $null; Cfg = $Cfg; HostSide = $null; Scan = (New-ReportScan); Path = $null; ScanFile = ''; ListFile = ''; TestFilesLeft = @() }
-    $run = Invoke-FlowSteps -Title 'Phase 3 - Scan both sides' -Steps (Get-ScanSteps -Cfg $Cfg) -Ctx $ctx
+    $run = Invoke-FlowSteps -Title 'Step 3 - Scan both sides' -Steps (Get-ScanSteps -Cfg $Cfg) -Ctx $ctx
     if ($run.Exit -ne 0) { return $run.Exit }
     return (Complete-PhaseScan -Ctx $ctx -Rows $run.Rows)
 }

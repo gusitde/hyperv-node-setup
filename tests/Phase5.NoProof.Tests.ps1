@@ -5,7 +5,7 @@ AfterAll { Restore-HVEnvironment }
 # after a proof that found the cluster's care failing, say what was not shown and ask once; after a yes the VMs are listed, checked,
 # asked and moved as in any run, and a run between two editions of Windows takes its way (by copy) from the editions.
 
-Describe 'Phase 5: a move without the proof of the path' {
+Describe 'Step 5: a move without the proof of the path' {
     It 'S-NOPROOF-1: flow I without a proof, a yes: the WARN line, one question, the VM is listed, asked and arrives; exit 0' {
         $null = Initialize-HVIn -NoProof
         Clear-HVInVms
@@ -19,7 +19,7 @@ Describe 'Phase 5: a move without the proof of the path' {
         Assert-HVInArrived -Name 'X'
     }
 
-    It 'S-NOPROOF-2: the step that removes the role says that the path was not proven with the test VM' {
+    It 'S-NOPROOF-2: the task that removes the role says that the path was not proven with the test VM' {
         $null = Initialize-HVIn -NoProof
         Clear-HVInVms
         $null = Add-HVInVm -Name 'X' -Vm @{ Ip = '10.20.30.152' }
@@ -34,7 +34,7 @@ Describe 'Phase 5: a move without the proof of the path' {
         Invoke-HVIn -Answers @('y', 'y', 'y', 'y') | Should -Be 0
         $warn = "The proof of the path found the cluster's care failing (it stopped). The move of a test VM is a rehearsal"
         (Get-HVInLines 'WARN' $warn).Count | Should -Be 1
-        (Test-HVInAsked "The proof of the path found the cluster's care failing (it stopped): this step may fail") | Should -BeTrue
+        (Test-HVInAsked "The proof of the path found the cluster's care failing (it stopped): this task may fail") | Should -BeTrue
         Assert-HVInArrived -Name 'X'
     }
 
@@ -107,7 +107,7 @@ Describe 'Phase 5: a move without the proof of the path' {
         $global:HVWorld.MoveClusteredRefusal = @(@{ Message = 'The VM is clustered.'; MessageId = 21026 })
         Invoke-HVIn -Answers @('y', 'y', 'y', 'y') | Should -Be 0
         $line = "Hyper-V says The VM is clustered (message 21026) while the cluster cares for it; it is not known whether that " +
-            "only means 'clustered': checked again at step I.3 once the role is gone"
+            "only means 'clustered': checked again at task I.3 once the role is gone"
         (Get-HVInLines 'INFO' $line).Count | Should -Be 1
         (Get-HVInLines 'FAIL' 'Prove the path').Count | Should -Be 0
         Assert-HVInCalls @{ 'Remove-ClusterGroup' = 1; 'Move-VM' = 1 }

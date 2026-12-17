@@ -18,7 +18,7 @@
   function unjudgedVerdict(f) {
     var vol = f.unknown.indexOf('data volume') >= 0 ? 'For the data volume: check its drive letter (' + VOL.letter + ':) in the settings. ' : '';
     return { kind: 'FAIL', big: 'The fit cannot be judged: this host\'s ' + f.unknown.join(' and ') + ' could not be read.',
-      more: ['Nothing is said to fit until it is read. ' + vol + 'Then choose phase 3 on the wizard\'s first page to scan again, and phase 4 ' +
+      more: ['Nothing is said to fit until it is read. ' + vol + 'Then choose step 3 on the wizard\'s first page to scan again, and step 4 ' +
         'for the report.'] };
   }
   function noClusterVerdict() {
@@ -27,7 +27,7 @@
         more: [sentence(CL.error) + ' See the Checks tab.'] };
     }
     return { kind: 'INFO', big: 'No cluster is linked: only this host was scanned, so no VM of a cluster is in the fit.',
-      more: ['On the wizard\'s first page choose phase 2 to link the cluster, then phase 3 to scan both sides and phase 4 for the report.'] };
+      more: ['On the wizard\'s first page choose step 2 to link the cluster, then step 3 to scan both sides and step 4 for the report.'] };
   }
   function noneVerdict() {
     if (!hasCluster) return noClusterVerdict();

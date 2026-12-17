@@ -1,5 +1,5 @@
-# The stand-in for a system that entry 27 has just installed (steps 27.6 to 27.8 of chapter 2): what it answers
-# over its remote management, and what the scripts of the steps change in it. No test reaches a real server: the
+# The stand-in for a system that step 14 has just installed (tasks 14.6 to 14.8 of chapter 2): what it answers
+# over its remote management, and what the scripts of the tasks change in it. No test reaches a real server: the
 # one function that runs something on a new system is replaced, and answers from the world below. Fictional names
 # only. ASCII only.
 
@@ -28,7 +28,7 @@ function global:Set-HVNewSystem {
         SignIns = 0; ClearHitsSystem = $false }
 }
 
-# What the new system does with the script of one step, and what it answers.
+# What the new system does with the script of one task, and what it answers.
 function global:Get-HVNewAnswer {
     param($Server, [string]$Text, [object[]]$Arguments)
     $w = $global:HVNew

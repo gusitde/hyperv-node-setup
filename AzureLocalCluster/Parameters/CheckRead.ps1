@@ -1,4 +1,4 @@
-# What step 22.3 reads to judge the parameters of the new cluster: Active Directory, DNS, the network of this
+# What task 9.3 reads to judge the parameters of the new cluster: Active Directory, DNS, the network of this
 # server, Azure. Each function reads one thing and changes nothing. A read that fails throws: the line that asked for
 # it then reads NOT CHECKED, never free.
 
@@ -73,7 +73,7 @@ function Get-ChapterTwoAzureNameState {
 }
 
 # True when this window is signed in to Azure and works in the subscription that the parameters file names: the
-# sign-in that step 20.2 or step 21.1 made in this window. Azure is asked about a name only then.
+# sign-in that task 7.2 or task 8.1 made in this window. Azure is asked about a name only then.
 function Test-ChapterTwoAzureWindow {
     param([string]$Subscription)
     $context = Get-AzContext -ErrorAction SilentlyContinue

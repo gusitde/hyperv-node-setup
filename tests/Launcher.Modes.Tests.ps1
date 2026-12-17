@@ -1,5 +1,5 @@
 # The modes of the launcher: -Phase and -CheckReady are in two parameter sets that cannot be mixed; without either the first page comes.
-# The phases themselves are tested in Phases.Alone.Tests.ps1. Fictional names only.
+# The steps themselves are tested in Steps.Alone.Tests.ps1. Fictional names only.
 
 BeforeAll { . (Join-Path $PSScriptRoot 'Helpers/Load.ps1') }
 AfterAll { Restore-HVEnvironment }
@@ -30,11 +30,11 @@ Describe 'The launcher: one mode at a time' {
     }
     It 'no -Phase: the first page comes (a numbered list), and Exit ends the run with exit 0' {
         Set-HVCanAsk $true
-        Set-HVAnswers @('10')
+        Set-HVAnswers @('X')
         @(Invoke-HyperVNode -Bound @{})[-1] | Should -Be 0
         (Get-HVConsoleMatch 'Exit').Count | Should -BeGreaterThan 0
-        (Get-HVConsoleMatch '^     5\) Phase 5 - Move VMs +not run yet$').Count | Should -Be 1
-        (Get-HVConsoleMatch '^    10\) Exit$').Count | Should -Be 1
+        (Get-HVConsoleMatch '^     5\) Step 5 - Move VMs +not run yet$').Count | Should -Be 1
+        (Get-HVConsoleMatch '^     X\) Exit$').Count | Should -Be 1
         @(Get-HVChangeCalls).Count | Should -Be 0
     }
 }

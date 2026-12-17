@@ -1,5 +1,5 @@
-# The firewall (step 1.3): the two inbound rules of the wizard, which are missing, how they are made or turned on, and what
-# the step does with them. Fictional names only.
+# The firewall (task 1.3): the two inbound rules of the wizard, which are missing, how they are made or turned on, and what
+# the task does with them. Fictional names only.
 # Covered elsewhere: the rules in effect for the readiness list (Readiness.Firewall), the two rules in order (Phase1.Steps).
 
 BeforeAll { . (Join-Path $PSScriptRoot 'Helpers/Load.ps1') }
@@ -43,7 +43,7 @@ Describe 'Firewall: the rules of the wizard' {
     }
 }
 
-Describe 'Firewall: step 1.3' {
+Describe 'Firewall: task 1.3' {
     BeforeEach {
         Reset-HV -Kind 'running'
         Install-HVMocks
@@ -52,7 +52,7 @@ Describe 'Firewall: step 1.3' {
         $script:Cfg = New-HVCfg -Extra @{ IsoPath = (New-HVIso -Dir $TestDrive) }
     }
 
-    It 'the step lists the missing rules and is needed; with no rule missing it is not needed' {
+    It 'the task lists the missing rules and is needed; with no rule missing it is not needed' {
         $state = New-SetupState
         $state.FwMissing = @(Get-MissingFirewallRules)
         $step = New-SetupStepFirewall -State $state
@@ -61,7 +61,7 @@ Describe 'Firewall: step 1.3' {
         $state.FwMissing = @()
         (New-SetupStepFirewall -State $state).Needed | Should -BeFalse
     }
-    It 'with one rule off the phase turns that one on, makes none, and the check passes' {
+    It 'with one rule off the step turns that one on, makes none, and the check passes' {
         Add-HVEndHost -W $global:HVWorld
         $global:HVWorld.FwRules['HVNode-SMB-TCP-445'] = [pscustomobject]@{ Enabled = 'False' }
         $cfg = New-HVCfg -Extra @{ IsoPath = $script:Cfg.IsoPath; MigrationNetwork = '10.10.50.0/24' }
@@ -70,7 +70,7 @@ Describe 'Firewall: step 1.3' {
         Get-HVCallCount 'New-NetFirewallRule' | Should -Be 0
         (Get-HVLineMatch '^OK checked: both inbound rules are there and on').Count | Should -Be 1
     }
-    It 'the step is asked, and a no to it ends the phase at 1.3 without a rule made' {
+    It 'the task is asked, and a no to it ends the step at 1.3 without a rule made' {
         Set-HVAnswers @('y', 'yes', 'n')
         Get-HVExit (Invoke-PhaseSetup -Cfg $script:Cfg) | Should -Be 2
         Get-HVCallCount 'New-NetFirewallRule' | Should -Be 0

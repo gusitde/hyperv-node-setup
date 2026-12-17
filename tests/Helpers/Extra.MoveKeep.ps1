@@ -97,7 +97,7 @@ function global:New-HVKeepEntry {
     return $e
 }
 
-# The run of phase 5 for a test: the two nodes, the record with the entries given, where the VM is now (what Find-MoveVM answers), and
+# The run of step 5 for a test: the two nodes, the record with the entries given, where the VM is now (what Find-MoveVM answers), and
 # the disks that the VMs of the source side use now.
 function global:New-HVKeepRun {
     param([object[]]$Entries = @(), [hashtable]$Where = @{ Here = $true; Nodes = @(); Unread = @() }, [string[]]$Used = @())

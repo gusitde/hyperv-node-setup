@@ -1,10 +1,10 @@
-# Extra helpers of the cluster link tests (phase 2): a run of the phase, the real functions that the common
+# Extra helpers of the cluster link tests (step 2): a run of the step, the real functions that the common
 # mocks replace, and the extra mocks (Install-HVMocksExtraCluster, called in BeforeEach after Install-HVMocks).
 # World additions: $global:HVAdIgnore (a write that Active Directory accepts but does not keep), $global:HVStaleDc
 # (the second domain controller has no targets yet), $global:HVAdRefusal (the text Active Directory refuses with),
 # $global:HVDelegationBlock (why the signed-in account can never be delegated). Fictional names only. ASCII only.
 
-# One phase 2 run on the stand-in server: the cluster AZL-OLD is given (fixed), the answers are queued.
+# One step 2 run on the stand-in server: the cluster AZL-OLD is given (fixed), the answers are queued.
 function global:Invoke-HVLinkRun {
     param([string[]]$Answers = @(), [hashtable]$Extra = @{})
     Clear-HVRun
@@ -51,7 +51,7 @@ function global:Get-HVRecord {
     return @(Get-Content -LiteralPath $path -Raw | ConvertFrom-Json)
 }
 
-# What phase 2 left behind for one node, for the tests of a node that must get nothing: Writes (the writes to its own
+# What step 2 left behind for one node, for the tests of a node that must get nothing: Writes (the writes to its own
 # account), Own (the names on its own account), Flag (its setting "any authentication protocol"), Names (its names on any
 # account of the world), Recorded (its entries in the record file, and its names in any entry), Commands (the lines of the
 # commands file that name it; 0 without a file).

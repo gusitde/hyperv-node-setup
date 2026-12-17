@@ -1,8 +1,8 @@
-# What entry 24 changes on the old cluster, and nothing else in chapter 2 does: a node is paused with drain, taken
+# What step 11 changes on the old cluster, and nothing else in chapter 2 does: a node is paused with drain, taken
 # out of the VM placement of Azure Local, and, on the way back, resumed and put into the VM placement again. These
-# are Microsoft's own steps for suspending and resuming a machine of an Azure Local system, in its order. Each runs
+# are Microsoft's own tasks for suspending and resuming a machine of an Azure Local system, in its order. Each runs
 # on a node of the cluster that is not the node itself, through a remote session, and only after the question of
-# its step was answered. Each returns what the cluster says after it.
+# its task was answered. Each returns what the cluster says after it.
 
 # What the cluster says of a node after a change: its state, how far its drain is, and the roles it still owns
 # (the place where the cluster keeps unused storage always has an owner, and is no role that moves).

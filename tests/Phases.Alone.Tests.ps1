@@ -1,11 +1,11 @@
-# Each of the five phases starts alone and does only its own work: started with -Phase N, and chosen on the first page.
-# A host is made for the phase (blank for phase 1, a finished host with a cluster for 2 to 4); the run is read afterwards.
+# Each of the five steps starts alone and does only its own work: started with -Phase N, and chosen on the first page.
+# A host is made for the step (blank for step 1, a finished host with a cluster for 2 to 4); the run is read afterwards.
 
 BeforeAll {
     . (Join-Path $PSScriptRoot 'Helpers/Load.ps1')
     $script:Alone = @{ Flag = 0; Page = 0; Foreign = 0 }
     $script:Scripted = @{ 1 = @('1'); 2 = @('2', 'y', 'y', 'y', 'y', 'y', 'y', '', '8'); 3 = @('3', 'n', '', '8'); 4 = @('4', '', '8') }
-    # The host and the settings of a phase, then the run: through -Phase N, or through the first page. Returns the exit code.
+    # The host and the settings of a step, then the run: through -Phase N, or through the first page. Returns the exit code.
     function Start-AloneRun {
         param([int]$Phase, [bool]$FromPage, [string[]]$Answers = @())
         $kind = 'ended'
@@ -40,14 +40,14 @@ BeforeAll {
 }
 AfterAll {
     $a = $script:Alone
-    [Console]::WriteLine("MEASURE phases alone: phases that start alone = $($a.Flag) of 4 with -Phase and $($a.Page) of 4 from the first page; " +
-        "changes outside the phase's own tasks = $($a.Foreign) (target 0)")
+    [Console]::WriteLine("MEASURE steps alone: steps that start alone = $($a.Flag) of 4 with -Phase and $($a.Page) of 4 from the first page; " +
+        "changes outside the step's own tasks = $($a.Foreign) (target 0)")
     Remove-HVExtraFlow
     Restore-HVEnvironment
 }
 
-Describe 'Phase 1 alone, on a blank host' -ForEach @(@{ Page = $false; Via = '-Phase 1' }, @{ Page = $true; Via = 'the first page' }) {
-    It 'through <Via>: only the server changes of phase 1; no Active Directory call, no scan file; Windows must restart (10)' {
+Describe 'Step 1 alone, on a blank host' -ForEach @(@{ Page = $false; Via = '-Phase 1' }, @{ Page = $true; Via = 'the first page' }) {
+    It 'through <Via>: only the server changes of step 1; no Active Directory call, no scan file; Windows must restart (10)' {
         $code = Start-AloneRun -Phase 1 -FromPage $Page
         $chain = 'Initialize-Disk,New-Partition,Format-Volume,New-NetFirewallRule,New-NetFirewallRule,Install-WindowsFeature'
         $ok = ($code -eq 10) -and ((@(Get-HVChangeCalls) -join ',') -eq $chain) -and (@($global:HVAdCalls).Count -eq 0)
@@ -62,8 +62,8 @@ Describe 'Phase 1 alone, on a blank host' -ForEach @(@{ Page = $false; Via = '-P
     }
 }
 
-Describe 'Phase 2 alone, on a finished host with a cluster' -ForEach @(@{ Page = $false; Via = '-Phase 2' }, @{ Page = $true; Via = 'the first page' }) {
-    It 'through <Via>: only the delegation of four accounts and the ticket refresh; no server change of phase 1; no scan' {
+Describe 'Step 2 alone, on a finished host with a cluster' -ForEach @(@{ Page = $false; Via = '-Phase 2' }, @{ Page = $true; Via = 'the first page' }) {
+    It 'through <Via>: only the delegation of four accounts and the ticket refresh; no server change of step 1; no scan' {
         $code = Start-AloneRun -Phase 2 -FromPage $Page
         $own = @(Get-HVChangeCalls)
         $purged = (Get-HVCallCount 'Invoke-TicketPurge') -eq 1
@@ -80,7 +80,7 @@ Describe 'Phase 2 alone, on a finished host with a cluster' -ForEach @(@{ Page =
     }
 }
 
-Describe 'Phase 3 alone, on a finished host with a cluster' -ForEach @(@{ Page = $false; Via = '-Phase 3' }, @{ Page = $true; Via = 'the first page' }) {
+Describe 'Step 3 alone, on a finished host with a cluster' -ForEach @(@{ Page = $false; Via = '-Phase 3' }, @{ Page = $true; Via = 'the first page' }) {
     It 'through <Via>, answer n to the transfer test: no changing call at all; the scan file and the VM list are written' {
         $code = Start-AloneRun -Phase 3 -FromPage $Page -Answers @('n')
         $ok = ($code -eq 0) -and (@(Get-HVChangeCalls).Count -eq 0) -and (Test-FileThere 'HyperV-Node.scan.json') -and (Test-FileThere 'HyperV-Node.vms.csv')
@@ -95,7 +95,7 @@ Describe 'Phase 3 alone, on a finished host with a cluster' -ForEach @(@{ Page =
     }
 }
 
-Describe 'Phase 3, the transfer test' {
+Describe 'Step 3, the transfer test' {
     It 'with the answer y the only changing call is Measure-TransferPath, once' {
         $code = Start-AloneRun -Phase 3 -FromPage $false -Answers @('y')
         $code | Should -Be 0
@@ -105,7 +105,7 @@ Describe 'Phase 3, the transfer test' {
     }
 }
 
-Describe 'Phase 4 alone, from a saved scan' -ForEach @(@{ Page = $false; Via = '-Phase 4' }, @{ Page = $true; Via = 'the first page' }) {
+Describe 'Step 4 alone, from a saved scan' -ForEach @(@{ Page = $false; Via = '-Phase 4' }, @{ Page = $true; Via = 'the first page' }) {
     It 'through <Via>: no changing call, no read of the server or the cluster, the report page is written from the saved scan' {
         $code = Start-AloneRun -Phase 4 -FromPage $Page
         $reads = @($global:HVCalls | Where-Object { $_ -ne 'Get-CimInstance' -and $_ -ne 'Read-Answer' })
@@ -116,7 +116,7 @@ Describe 'Phase 4 alone, from a saved scan' -ForEach @(@{ Page = $false; Via = '
         if ($Page) { $global:HVAnswers.Count | Should -Be 0 -Because 'every scripted answer was taken' }
         @(Get-HVChangeCalls).Count | Should -Be 0
         $reads | Should -Be @() -Because 'every command that reads the server or the cluster is mocked and logged'
-        $preflight | Should -Be 4 -Because 'only the preflight of the run reads the server, before the phase starts'
+        $preflight | Should -Be 4 -Because 'only the preflight of the run reads the server, before the step starts'
         Test-FileThere 'HyperV-Node.report.html' | Should -BeTrue
     }
     It 'called directly (without the preflight of a run) it makes no call to the server at all' {
@@ -129,7 +129,7 @@ Describe 'Phase 4 alone, from a saved scan' -ForEach @(@{ Page = $false; Via = '
     }
 }
 
-Describe 'Phase 5 alone, on a finished host with a cluster (the stand-in world of the moves)' {
+Describe 'Step 5 alone, on a finished host with a cluster (the stand-in world of the moves)' {
     BeforeEach {
         Initialize-HVMoveTest
         Install-HVNoRemote
@@ -140,8 +140,8 @@ Describe 'Phase 5 alone, on a finished host with a cluster (the stand-in world o
         Set-HVCanAsk $false
         $code = Get-HVExit (Invoke-HyperVNode -Bound (@{ Phase = 5 } + $script:Bound))
         $code | Should -Be 0
-        (Get-HVConsoleMatch '^-- Phase 5 - Move VMs ').Count | Should -Be 1
-        $say = '^INFO This session cannot ask: nothing is moved\. Start Setup-HyperVNode\.ps1 at the console of the server and choose phase 5\.$'
+        (Get-HVConsoleMatch '^-- Step 5 - Move VMs ').Count | Should -Be 1
+        $say = '^INFO This session cannot ask: nothing is moved\. Start Setup-HyperVNode\.ps1 at the console of the server and choose step 5\.$'
         (Get-HVLineMatch $say).Count | Should -Be 1
         @(Get-HVChangeCalls).Count | Should -Be 0
         Get-HVCallCount 'REMOTE' | Should -Be 0
@@ -156,23 +156,23 @@ Describe 'Phase 5 alone, on a finished host with a cluster (the stand-in world o
         (Read-PhaseState)['5'].code | Should -Be 2
         $global:HVAnswers.Count | Should -Be 0
     }
-    It 'through the first page: choice 5 shows the page of phase 5, "Back" returns to the first page, which shows the result; Exit ends with 2' {
-        Set-HVAnswers @('5', '4', '', '10')
+    It 'through the first page: choice 5 shows the page of step 5, "Back" returns to the first page, which shows the result; Exit ends with 2' {
+        Set-HVAnswers @('5', '4', '', 'X')
         $code = Get-HVExit (Invoke-HyperVNode -Bound $script:Bound)
         $code | Should -Be 2
         $global:HVAnswers.Count | Should -Be 0
-        (Get-HVConsoleMatch '^-- Phase 5 - Move VMs ').Count | Should -Be 1
-        (Get-HVConsoleMatch '^     5\) Phase 5 - Move VMs +not run yet$').Count | Should -Be 1
-        # the second visit: the line of a phase that was stopped carries ! in its margin (the marks of the first page)
-        (Get-HVConsoleMatch '^ !   5\) Phase 5 - Move VMs +stopped by you \(phase ended \d{4}-\d\d-\d\d \d\d:\d\d UTC[+-]\d\d:\d\d\)$').Count | Should -Be 1
+        (Get-HVConsoleMatch '^-- Step 5 - Move VMs ').Count | Should -Be 1
+        (Get-HVConsoleMatch '^     5\) Step 5 - Move VMs +not run yet$').Count | Should -Be 1
+        # the second visit: the line of a step that was stopped carries ! in its margin (the marks of the first page)
+        (Get-HVConsoleMatch '^ !   5\) Step 5 - Move VMs +stopped by you \(step ended \d{4}-\d\d-\d\d \d\d:\d\d UTC[+-]\d\d:\d\d\)$').Count | Should -Be 1
         @(Get-HVChangeCalls).Count | Should -Be 0
         Get-HVCallCount 'REMOTE' | Should -Be 0
     }
-    It 'Enter on the first page never starts phase 5: with the phases 1 to 4 noted as done, Enter offers 4' {
+    It 'Enter on the first page never starts step 5: with the steps 1 to 4 noted as done, Enter offers 4' {
         foreach ($n in 1, 2, 3, 4) { Save-PhaseResult -Phase $n -Code 0 }
-        Set-HVAnswers @('10')
+        Set-HVAnswers @('X')
         $null = Invoke-HyperVNode -Bound $script:Bound
         @($global:HVPrompts)[0] | Should -Be '    choice # [4]'
-        (Get-HVConsoleMatch '^-- Phase 5 - Move VMs ').Count | Should -Be 0
+        (Get-HVConsoleMatch '^-- Step 5 - Move VMs ').Count | Should -Be 0
     }
 }

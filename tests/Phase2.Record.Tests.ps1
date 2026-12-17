@@ -76,7 +76,7 @@ Describe 'Set-LinkAccount: the record holds what the write changed' {
     }
 }
 
-Describe 'Phase 2: the record of a whole run' {
+Describe 'Step 2: the record of a whole run' {
     BeforeEach {
         Reset-HV
         Install-HVMocks

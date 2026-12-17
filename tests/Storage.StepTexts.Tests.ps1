@@ -1,11 +1,11 @@
-# What step 1.2 says about the place for the VMs before it asks: what is erased, what gets the drive letter, what was
-# looked for on a volume that changes its letter. These sentences are the What of the step (Get-SetupStorageNotes).
+# What task 1.2 says about the place for the VMs before it asks: what is erased, what gets the drive letter, what was
+# looked for on a volume that changes its letter. These sentences are the What of the task (Get-SetupStorageNotes).
 # Fictional names only.
 
 BeforeAll { . (Join-Path $PSScriptRoot 'Helpers/Load.ps1') }
 AfterAll { Restore-HVEnvironment }
 
-Describe 'Step 1.2: what it says about the place' {
+Describe 'Task 1.2: what it says about the place' {
     BeforeEach {
         Reset-HV -Kind 'running'
         Install-HVMocks
@@ -52,7 +52,7 @@ Describe 'Step 1.2: what it says about the place' {
     }
 }
 
-Describe 'Step 1.2: the head the operator reads before the question' {
+Describe 'Task 1.2: the head the operator reads before the question' {
     BeforeEach {
         Reset-HV -Kind 'running'
         Install-HVMocks
@@ -82,7 +82,7 @@ Describe 'Step 1.2: the head the operator reads before the question' {
         $global:HVWorld.Disks[1].SerialNumber = 'SN9'
         & $script:Run @{ DataTarget = 'Disk1' } | Should -Be 0
         (Get-HVConsoleMatch '^      What: the RAW disk 1 .*, serial SN9\) is ERASED and set up as one NTFS volume V:').Count | Should -Be 1
-        (Get-HVConsoleMatch '^  STEP \d/\d  1\.2  Storage .*\[ERASES A DISK\]').Count | Should -Be 1
+        (Get-HVConsoleMatch '^  TASK \d/\d  1\.2  Storage .*\[ERASES A DISK\]').Count | Should -Be 1
         (Get-HVConsoleMatch '^      Command: Initialize-Disk -Number 1 -PartitionStyle GPT; New-Partition').Count | Should -Be 1
     }
     It 'RAW disk without a serial: the sentence has no serial' {

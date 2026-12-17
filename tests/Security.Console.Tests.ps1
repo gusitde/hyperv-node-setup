@@ -1,6 +1,6 @@
 # Security: what reaches the console. ConvertTo-ShownText with a table, and the printing functions of the product (the
 # real ones, not the mocks that only record text) with names that carry an escape character (0x1B), a bell (0x07) or a C1 control
-# (0x9B): a VM, a switch, a node, a question, a step text. No console line holds such a character as it came. The same holds for
+# (0x9B): a VM, a switch, a node, a question, a task text. No console line holds such a character as it came. The same holds for
 # the characters that reorder or hide text, every cell of a table, the FAILED line, the prompt and the marked lists.
 # ASCII only.
 
@@ -151,7 +151,7 @@ Describe 'The printing functions show no control character' {
         Get-SecControlLines | Should -Be @()
         (Get-HVConsoleMatch 'AZ\?\[2J\?L').Count | Should -Be 6
     }
-    It 'the head and the texts of a step with <Label> in its name, marks, what, why and command' -ForEach $chars {
+    It 'the head and the texts of a task with <Label> in its name, marks, what, why and command' -ForEach $chars {
         $text = Get-SecHostile $Code
         $step = New-FlowStep -Id '9.9' -Name $text -Changes 'server' -Marks @($text) -What @($text, $text) -Why @($text) -Command $text
         Write-StepHead -Step $step -Number 1 -Total 2
@@ -175,7 +175,7 @@ Describe 'The printing functions show no control character' {
     }
 }
 
-Describe 'Phase 3 with names that carry a control character' {
+Describe 'Step 3 with names that carry a control character' {
     BeforeEach {
         Reset-HV -Kind 'ended'
         Install-HVMocks

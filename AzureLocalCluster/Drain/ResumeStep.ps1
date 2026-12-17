@@ -1,16 +1,16 @@
-# Step 24.6 for real: the way back. It runs only when entry 24 is chosen again for a node that this wizard paused
-# and that is still paused, and the person chose to resume it in step 24.1. After the name of the node was typed,
+# Task 11.6 for real: the way back. It runs only when step 11 is chosen again for a node that this wizard paused
+# and that is still paused, and the person chose to resume it in task 11.1. After the name of the node was typed,
 # the node is resumed and the workloads that the drain moved come home; the node goes back into the VM placement
-# of Azure Local when it was in it; and the step waits until the storage has caught up: while the node was paused,
+# of Azure Local when it was in it; and the task waits until the storage has caught up: while the node was paused,
 # every volume had one copy less, and what was written meanwhile is copied to it now. These are Microsoft's own
-# steps for resuming a machine of an Azure Local system.
+# tasks for resuming a machine of an Azure Local system.
 
 # How often, and every how many seconds, the storage is read while it catches up: half an hour at most.
 $script:DrainStorageTries = 120
 $script:DrainStorageSeconds = 15
 
-# Step 24.6, from its texts in the data file.
-function New-ChapterTwoRealStep24x6 {
+# Task 11.6, from its texts in the data file.
+function New-ChapterTwoRealStep11x6 {
     param($Data)
     $step = @{ Id = "$($Data.Id)"; Name = "$($Data.Name)"; Marks = @($Data.Marks); What = @($Data.What); Why = @($Data.Why); Risk = @($Data.Risk)
         Changes = 'old cluster'; Ask = 'Resume the node and bring its workloads home?'; Command = "$($Data.Command)"
@@ -21,13 +21,13 @@ function New-ChapterTwoRealStep24x6 {
     return (New-FlowStep @step)
 }
 
-# Prepares step 24.6. Returns why it is left out, or '': it is the way back, and runs only when it was chosen.
+# Prepares task 11.6. Returns why it is left out, or '': it is the way back, and runs only when it was chosen.
 function Set-DrainResumePlan {
     param($Ctx, $Step)
-    if (-not $Ctx -or -not $Ctx.Drain) { return 'step 24.1 has not read the cluster in this run' }
+    if (-not $Ctx -or -not $Ctx.Drain) { return 'task 11.1 has not read the cluster in this run' }
     $drain = $Ctx.Drain
     $node = "$($drain.Node)"
-    if ($drain.Mode -eq 'pause') { return "this run pauses ${node}: to resume it, choose this entry again" }
+    if ($drain.Mode -eq 'pause') { return "this run pauses ${node}: to resume it, choose this step again" }
     if ($drain.Mode -eq 'keep') { return "you chose to leave $node paused" }
     $Step.Ask = "Resume $node and bring the workloads of the record home?"
     $Step.Word = $node
@@ -59,7 +59,7 @@ function Wait-DrainStorage {
     return $cluster
 }
 
-# The work of step 24.6: resume, the VM placement, the wait for the storage, and the record.
+# The work of task 11.6: resume, the VM placement, the wait for the storage, and the record.
 function Invoke-DrainResumeStep {
     param($Ctx, $Step)
     $drain = $Ctx.Drain
@@ -80,7 +80,7 @@ function Invoke-DrainResumeStep {
     $drain.Record = $record
 }
 
-# Reads step 24.6 back: the node is up; it is in the VM placement again when it was in it; and the storage is at
+# Reads task 11.6 back: the node is up; it is in the VM placement again when it was in it; and the storage is at
 # rest. Storage that still catches up makes the row read GAPS: no other node is paused until it is done.
 function Test-DrainResumeStep {
     param($Ctx, $Step)

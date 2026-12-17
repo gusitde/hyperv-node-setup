@@ -1,5 +1,5 @@
-# The Windows events in the detail log (HyperVNode/Log/Events.ps1): when a step fails, the Warning-and-worse events of the
-# named logs since the step began are EVENT lines; at the end every event of the run is in HyperV-Node_<stamp>.events.csv; a
+# The Windows events in the detail log (HyperVNode/Log/Events.ps1): when a task fails, the Warning-and-worse events of the
+# named logs since the task began are EVENT lines; at the end every event of the run is in HyperV-Node_<stamp>.events.csv; a
 # log that is not on the server is named once and is no error. Get-WinEvent is a stand-in here. Fictional names only. ASCII only.
 
 BeforeAll {
@@ -21,7 +21,7 @@ AfterAll {
     Restore-HVEnvironment
 }
 
-Describe 'The detail log: the Windows events of a failed step and of the run' {
+Describe 'The detail log: the Windows events of a failed task and of the run' {
     BeforeEach {
         Reset-HV
         Install-HVMocks
@@ -29,7 +29,7 @@ Describe 'The detail log: the Windows events of a failed step and of the run' {
     }
     AfterEach { Close-DetailLog }
 
-    It 'S-LOG-9: a failed step: its Warning-and-worse events are EVENT lines; at the end all events are in the file; a missing log is one FACT' {
+    It 'S-LOG-9: a failed task: its Warning-and-worse events are EVENT lines; at the end all events are in the file; a missing log is one FACT' {
         # Given: two of the three named logs are on the server; each holds one Error or Warning event and one Information event
         $path = Open-HVDetailLog
         $global:HVEventsFrom = [DateTime]::Now
@@ -50,7 +50,7 @@ Describe 'The detail log: the Windows events of a failed step and of the run' {
         } -ParameterFilter { $FilterHashtable }
         Initialize-DetailEvents -Names @('System', "$vmms-Admin", 'Fabrikam-Not-There/Operational') -Max 50
         $step = New-FlowStep -Id '9.5' -Name 'Start the VM' -Action { throw 'the VM did not start' }
-        # When: the step fails (its FAIL line is written), and later the run ends
+        # When: the task fails (its FAIL line is written), and later the run ends
         { $null = Invoke-FlowSteps -Title 'Probe' -Steps @($step) -Ctx @{ Exit = $null } } | Should -Not -Throw
         $events = @(Get-HVDetailKind -Path $path -Kind 'EVENT')
         Close-DetailLog -ExitCode 3 -Ended $true
@@ -76,7 +76,7 @@ Describe 'The detail log: the Windows events of a failed step and of the run' {
         $facts = @(Get-HVDetailKind -Path $path -Kind 'FACT')
         @($facts | Where-Object { $_ -match 'Fabrikam-Not-There/Operational' }).Count | Should -Be 1
         $facts | Should -Contain ('Windows event logs read: 2 of 3, at most 50 events of a log in one read; left out (not on this server, or switched off): ' +
-            'Fabrikam-Not-There/Operational. Only the events of this server are read: those of a node only after a step that failed on it.')
+            'Fabrikam-Not-There/Operational. Only the events of this server are read: those of a node only after a task that failed on it.')
         @($facts | Where-Object { $_ -match '^the Windows events of the run: 4 written to ' }).Count | Should -Be 1
         @(Get-HVDetailKind -Path $path -Kind 'END') | Should -Match '^exit code 3 \(0x00000003\), total time '
     }
@@ -109,7 +109,7 @@ Describe 'The detail log: the Windows events of a failed step and of the run' {
         Save-DetailEvents
         $said = 'Windows event logs read: every enabled log that holds events of the run (EventLogs *), at most 2000 events of a log in one read; ' +
             'never read unless named (EventLogsSkip): Security, Microsoft-Windows-PowerShell/Operational, Windows PowerShell, ' +
-            'PowerShellCore/Operational. Only the events of this server are read: those of a node only after a step that failed on it.'
+            'PowerShellCore/Operational. Only the events of this server are read: those of a node only after a task that failed on it.'
         @(Get-HVDetailKind -Path $path -Kind 'FACT') | Should -Contain $said
         Should -Invoke Get-WinEvent -Times 1 -Exactly -ParameterFilter { $FilterHashtable }
         Should -Invoke Get-WinEvent -Times 1 -Exactly -ParameterFilter { $FilterHashtable -and $FilterHashtable[0].LogName -eq 'System' }
@@ -123,16 +123,16 @@ Describe 'The detail log: the Windows events of a failed step and of the run' {
         @(Get-HVDetailKind -Path $path -Kind 'FACT') | Should -Contain ('Windows event logs read: every enabled log that holds events of the run ' +
             '(EventLogs *), and Security, at most 2000 events of a log in one read; never read unless named (EventLogsSkip): ' +
             'Microsoft-Windows-PowerShell/Operational, Windows PowerShell, PowerShellCore/Operational. Only the events of this server are read: ' +
-            'those of a node only after a step that failed on it.')
+            'those of a node only after a task that failed on it.')
     }
 
     # S-LOG-11 Each log says what its read came to: a log with no events is told from a read that failed, and a cut one says so.
     #   Given   four named logs: one with three events and a most of two per read, one where Windows finds no event of the span,
     #           one that this account may not read, and one with one event,
-    #   When    a step fails, and later the events of the run are written,
+    #   When    a task fails, and later the events of the run are written,
     #   Then    one more event than the most is asked for; the cut log keeps its newest two and says "the newest 2: more were
     #           logged"; the empty one "none in the span"; the refused one "not read (UnauthorizedAccessException)"; the last
-    #           "1 event"; after the failed step one FACT line names only the cut and the refused log,
+    #           "1 event"; after the failed task one FACT line names only the cut and the refused log,
     #   So that a reader never takes a read that failed, or a cut one, for a quiet log,
     #   As measured by the FACT lines, the rows of the events file and the MaxEvents asked for.
     It 'S-LOG-11: each log says what its read came to: its events, none in the span, the newest only, or not read' {
@@ -148,7 +148,7 @@ Describe 'The detail log: the Windows events of a failed step and of the run' {
         $null = Invoke-FlowSteps -Title 'Probe' -Steps @($step) -Ctx @{ Exit = $null }
         Save-DetailEvents
         Should -Invoke Get-WinEvent -Times 8 -Exactly -ParameterFilter { $FilterHashtable -and $MaxEvents -eq 3 }
-        $gap = 'the events of the step did not all come in: Fabrikam-Busy/Admin: the newest 2: more were logged; ' +
+        $gap = 'the events of the task did not all come in: Fabrikam-Busy/Admin: the newest 2: more were logged; ' +
             'Fabrikam-Closed/Admin: not read (UnauthorizedAccessException)'
         @(Get-HVDetailKind -Path $path -Kind 'FACT') | Should -Contain $gap
         $text = [System.IO.File]::ReadAllText($path)
@@ -161,20 +161,20 @@ Describe 'The detail log: the Windows events of a failed step and of the run' {
         @($rows | Where-Object { $_.Log -eq 'Fabrikam-One/Admin' }).Count | Should -Be 1
     }
 
-    # S-LOG-12 Only this server's events are read; after a step that failed on a node, the node's events are read once, over a way that
+    # S-LOG-12 Only this server's events are read; after a task that failed on a node, the node's events are read once, over a way that
     #           is open already, in a time limit.
-    #   Given   a step on the node AZL-N1 that fails three times: before the node answered over WinRM in this run; after it answered (the
+    #   Given   a task on the node AZL-N1 that fails three times: before the node answered over WinRM in this run; after it answered (the
     #           Kerberos session of the link read), with the job on the node ending in time; and with a job that does not end within
     #           EventNodeSeconds (30),
-    #   When    the step fails each time,
+    #   When    the task fails each time,
     #   Then    first one FACT line "not read: no way to AZL-N1 is open here" and no remote command; then one job on the node
     #           (Invoke-Command -AsJob with Kerberos, the function Read-DetailNodeLogs as it is, the logs of the run), its events as EVENT
     #           lines with the node's name and one FACT line with what each log came to, and the job removed; then "not read: AZL-N1
     #           did not answer within 30 s", the late job left to end on its own; the function that runs on the node keeps the newest
     #           events of a log and says that more were logged,
-    #   So that what a node logged when a step failed on it is in the log, and the log opens no new way and never waits without end,
+    #   So that what a node logged when a task failed on it is in the log, and the log opens no new way and never waits without end,
     #   As measured by the FACT and EVENT lines, the remote commands and their parameters, and the objects of Read-DetailNodeLogs.
-    It 'S-LOG-12: after a step that failed on a node, its events are read once over a way already open, in a time limit, or it says why not' {
+    It 'S-LOG-12: after a task that failed on a node, its events are read once over a way already open, in a time limit, or it says why not' {
         $path = Open-HVDetailLog
         Mock Get-WinEvent { @() } -ParameterFilter { $ListLog }
         Mock Get-WinEvent { @() } -ParameterFilter { $FilterHashtable }
@@ -189,7 +189,7 @@ Describe 'The detail log: the Windows events of a failed step and of the run' {
         Mock Remove-Job { } -RemoveParameterType 'Job'
         $ctx = @{ Exit = $null; Node = @{ Name = 'AZL-N1'; Fqdn = 'azl-n1.corp.example' } }
         $step = New-FlowStep -Id '5.4' -Name 'Move the VM' -Action { throw 'the move failed' }
-        $head = 'the events of AZL-N1 since the step began'
+        $head = 'the events of AZL-N1 since the task began'
         $null = Invoke-FlowSteps -Title 'Probe' -Steps @($step) -Ctx $ctx
         @(Get-HVDetailKind -Path $path -Kind 'FACT') | Should -Contain "${head}: not read: no way to AZL-N1 is open here"
         Should -Invoke Invoke-Command -Times 0 -Exactly

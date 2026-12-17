@@ -1,4 +1,4 @@
-# The parameters of Setup-HyperVNode.ps1: a phase is named with -Phase; there is no -Apply, -Report, -SpeedTest or -PrepareMove,
+# The parameters of Setup-HyperVNode.ps1: a step is named with -Phase; there is no -Apply, -Report, -SpeedTest or -PrepareMove,
 # alone or in any combination.
 
 BeforeAll {
@@ -13,7 +13,7 @@ Describe 'The launcher parameters' {
     ) {
         $script:Launcher.Parameters.ContainsKey($Name) | Should -BeFalse
     }
-    It 'a phase is named with -Phase 1 to 6 and the readiness list with -CheckReady' {
+    It 'a step is named with -Phase 1 to 6 and the readiness list with -CheckReady' {
         $script:Launcher.Parameters.ContainsKey('Phase') | Should -BeTrue
         $script:Launcher.Parameters.ContainsKey('CheckReady') | Should -BeTrue
         $range = $script:Launcher.Parameters['Phase'].Attributes | Where-Object { $_ -is [System.Management.Automation.ValidateRangeAttribute] }
@@ -38,7 +38,7 @@ Describe 'The launcher parameters' {
             @($script:Launcher.Parameters[$n].ParameterSets.Keys) | Should -Contain '__AllParameterSets' -Because "$n is a parameter of every set"
         }
     }
-    It 'a Phase value outside 1 to 6 is refused: <Value>' -ForEach @(@{ Value = 0 }, @{ Value = 7 }, @{ Value = -1 }) {
+    It 'a -Phase value outside 1 to 6 is refused: <Value>' -ForEach @(@{ Value = 0 }, @{ Value = 7 }, @{ Value = -1 }) {
         { & $script:Launcher.Path -Phase $Value } | Should -Throw
     }
 }

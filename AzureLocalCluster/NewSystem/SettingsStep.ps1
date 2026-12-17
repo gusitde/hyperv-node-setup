@@ -1,8 +1,8 @@
-# Step 27.6 for real: the first settings of the new system, in the order of Microsoft's own page for the install
+# Task 14.6 for real: the first settings of the new system, in the order of Microsoft's own page for the install
 # of Azure Local. Windows Update is locked (the deployment of Azure Local installs the updates itself, and an
 # update that Windows installs before it makes the deployment fail); remote management refuses a sign-in with a
 # plain password and a message that is not encrypted; and the system gets its time source, because Azure and
-# Active Directory refuse a server whose clock is off. The step works in the new system, over its remote
+# Active Directory refuse a server whose clock is off. The task works in the new system, over its remote
 # management, and reads back what it set.
 
 # What is set, on the new system. $Time: the time sources.
@@ -27,8 +27,8 @@ $script:NewSettingsRead = {
         Clock = [DateTime]::UtcNow.ToString('o') }
 }
 
-# The step, from its texts in the data file.
-function New-ChapterTwoRealStep27x6 {
+# The task, from its texts in the data file.
+function New-ChapterTwoRealStep14x6 {
     param($Data)
     $step = @{ Id = "$($Data.Id)"; Name = "$($Data.Name)"; Marks = @($Data.Marks); What = @($Data.What); Why = @($Data.Why); Risk = @($Data.Risk)
         Changes = 'new server'; Ask = 'Apply the first settings on the new system?'; Command = "$($Data.Command)"
@@ -39,7 +39,7 @@ function New-ChapterTwoRealStep27x6 {
     return (New-FlowStep @step)
 }
 
-# Prepares the step before its head is shown: its question names the server. Returns why it is left out, or ''.
+# Prepares the task before its head is shown: its question names the server. Returns why it is left out, or ''.
 function Set-NewSettingsPlan {
     param($Ctx, $Step)
     $leftOut = Get-NewSystemLeftOut -Ctx $Ctx
@@ -62,7 +62,7 @@ function Read-NewTimeSources {
     return $list
 }
 
-# The work of the step: the new system is opened and proven, the time sources are asked, and the settings are set.
+# The work of the task: the new system is opened and proven, the time sources are asked, and the settings are set.
 function Invoke-NewSettingsStep {
     param($Ctx, $Step)
     $server = Open-ChapterTwoNewServer -Ctx $Ctx
@@ -73,7 +73,7 @@ function Invoke-NewSettingsStep {
     $null = Invoke-ChapterTwoOnNewServer -Server $server -Script $script:NewSettingsApply -Arguments @(, [string[]]$Step.Data.Time)
 }
 
-# Reads the step back: the three settings are as they must be, the time sources are the ones that were named, and
+# Reads the task back: the three settings are as they must be, the time sources are the ones that were named, and
 # the clock of the new system is within two minutes of the clock of this server.
 function Test-NewSettingsStep {
     param($Ctx, $Step)

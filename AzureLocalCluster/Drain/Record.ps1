@@ -1,4 +1,4 @@
-# The record of a pause, and what step 24.1 shows. The record is the file HyperV-Node.drain.json next to the script:
+# The record of a pause, and what task 11.1 shows. The record is the file HyperV-Node.drain.json next to the script:
 # for each cluster, which of its nodes this wizard paused, when, and every VM and role that was on it. "Resume"
 # brings home what the record names; a node that somebody else paused has no record, and the wizard does not resume
 # it. Each cluster has a record of its own: the pause of a node in one cluster never writes over the record of a
@@ -81,7 +81,7 @@ function Save-ChapterTwoDrainRecord {
     $all["$($Record.Cluster)".ToUpperInvariant()] = $Record
     $records = [ordered]@{}
     foreach ($key in @($all.Keys | Sort-Object)) { $records["$($all[$key].Cluster)"] = ConvertTo-DrainEntry -Record $all[$key] }
-    $note = 'For each cluster, the node that this wizard paused, with every VM and role that was on it. Entry 24 writes it. No password is in it.'
+    $note = 'For each cluster, the node that this wizard paused, with every VM and role that was on it. Step 11 writes it. No password is in it.'
     $text = [ordered]@{ _note = $note; records = $records } | ConvertTo-Json -Depth 6
     $path = Get-ChapterTwoDrainRecordPath
     [System.IO.File]::WriteAllText("$path.new", $text, (New-Object System.Text.UTF8Encoding($false)))
@@ -128,7 +128,7 @@ function Get-DrainNodeRows {
     }
 }
 
-# The table of step 24.1: the cluster, its nodes, its witness, and what is on the node that is paused.
+# The table of task 11.1: the cluster, its nodes, its witness, and what is on the node that is paused.
 function Get-DrainRows {
     param($Drain)
     Get-DrainRow -Read 'Cluster' -Value "$($Drain.Cluster.Name), read through its node $($Drain.Via)"

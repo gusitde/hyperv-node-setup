@@ -1,4 +1,4 @@
-# The sizing report (phase 4), part 7: what the sizing writes on the console (the sizing lines, the fit verdict, the move line, the
+# The sizing report (step 4), part 7: what the sizing writes on the console (the sizing lines, the fit verdict, the move line, the
 # findings, the VM tables): the functions of Report/Sections.ps1. "processors run out first" but "memory runs out first"; a node
 # missing from the scan: the verdict is never a plain yes.
 

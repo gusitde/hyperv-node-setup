@@ -1,11 +1,11 @@
-# Phase 5, the gates (Move/Gates.ps1): which nodes may be used, which of them can take a VM from here, the processors and the Windows
+# Step 5, the gates (Move/Gates.ps1): which nodes may be used, which of them can take a VM from here, the processors and the Windows
 # builds of both sides, whether Azure Local's cloud layer runs on the cluster, and whether Active Directory lets a server act for the
 # signed-in account. All reads: no changing command ever runs. ASCII only.
 
 BeforeAll { . (Join-Path $PSScriptRoot 'Helpers/Load.ps1') }
 AfterAll { Restore-HVEnvironment }
 
-Describe 'Get-UsableNodes and Get-NodeUnusableWhy: the nodes phase 5 may use' {
+Describe 'Get-UsableNodes and Get-NodeUnusableWhy: the nodes step 5 may use' {
     BeforeEach {
         Initialize-HVMoveTest
         $script:W = $global:HVWorld
@@ -38,14 +38,14 @@ Describe 'Get-UsableNodes and Get-NodeUnusableWhy: the nodes phase 5 may use' {
         $u.Others[0].Name | Should -Be 'AZL-N2'
         $u.Others[0].Why | Should -BeLike 'it did not confirm that it is a node of the cluster (*'
     }
-    It 'the delegation that phase 2 sets is missing for a node: not usable, with the sentence of the missing delegation' {
+    It 'the delegation that step 2 sets is missing for a node: not usable, with the sentence of the missing delegation' {
         $script:W.AD['HV-NODE-01'].Targets = @($script:W.AD['HV-NODE-01'].Targets | Where-Object { "$_" -notmatch 'azl-n3' })
         $u = Get-HVEngNodes
         @($u.Usable).Name | Should -Be @('AZL-N1', 'AZL-N2')
         $u.Others[0].Name | Should -Be 'AZL-N3'
-        $u.Others[0].Why | Should -BeLike 'constrained delegation from this host to AZL-N3 is missing (phase 2)*'
+        $u.Others[0].Why | Should -BeLike 'constrained delegation from this host to AZL-N3 is missing (step 2)*'
     }
-    It 'a node whose settings cannot be read is not usable, and phase 5 never asks it again' {
+    It 'a node whose settings cannot be read is not usable, and step 5 never asks it again' {
         Mock Get-VMHost -ParameterFilter { "$ComputerName" -eq 'azl-n2.corp.example' } { throw "The WS-Management service cannot process the request.`nmore" }
         $u = Get-HVEngNodes
         $u.Others[0].Name | Should -Be 'AZL-N2'

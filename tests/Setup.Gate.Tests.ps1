@@ -1,6 +1,6 @@
-# Phase 1, between the dry run and the steps (Setup/Gate.ps1): Close-SetupPlan ends a session that cannot ask after the dry run
-# (exit 0, or 1 when something is missing or blocked) and prints the reasons that stop the phase; Test-SetupChanges ends the
-# phase before any step on a missing setting, a blocked reason or a port the switch cannot use, and when only the restart is left.
+# Step 1, between the dry run and the tasks (Setup/Gate.ps1): Close-SetupPlan ends a session that cannot ask after the dry run
+# (exit 0, or 1 when something is missing or blocked) and prints the reasons that stop the step; Test-SetupChanges ends the
+# step before any task on a missing setting, a blocked reason or a port the switch cannot use, and when only the restart is left.
 # Fictional names only.
 
 BeforeAll { . (Join-Path $PSScriptRoot 'Helpers/Load.ps1') }
@@ -20,13 +20,13 @@ Describe 'Close-SetupPlan: a session that cannot ask ends after the dry run' {
         $script:State.Todo = 3
         Close-SetupPlan -State $script:State
         $script:State.Exit | Should -Be 0
-        (Get-HVLineMatch ('^' + $script:Dry + ' of the server and choose phase 1\.$')).Count | Should -Be 1
+        (Get-HVLineMatch ('^' + $script:Dry + ' of the server and choose step 1\.$')).Count | Should -Be 1
     }
-    It 'with nothing left to do: exit 0 and the sentence that phase 1 has nothing left' {
+    It 'with nothing left to do: exit 0 and the sentence that step 1 has nothing left' {
         Set-HVCanAsk $false
         Close-SetupPlan -State $script:State
         $script:State.Exit | Should -Be 0
-        (Get-HVLineMatch '^INFO DRY RUN: nothing was changed, and phase 1 has nothing left to do\.$').Count | Should -Be 1
+        (Get-HVLineMatch '^INFO DRY RUN: nothing was changed, and step 1 has nothing left to do\.$').Count | Should -Be 1
         (Get-HVLineMatch 'This session cannot ask').Count | Should -Be 0
     }
     It 'with a setting missing: exit 1 and the ordinary DRY RUN sentence, also when nothing else is to do' {
@@ -46,7 +46,7 @@ Describe 'Close-SetupPlan: a session that cannot ask ends after the dry run' {
         (Get-HVLineMatch '^FAIL CpuCount 16 is more than the 8 logical processors of this host$').Count | Should -Be 1
         (Get-HVLineMatch $script:Dry).Count | Should -Be 1
     }
-    It 'a session that can ask prints the reasons but does not end the phase here' {
+    It 'a session that can ask prints the reasons but does not end the step here' {
         $script:State.Blocked = @('MemoryGB 100 is not less than the 64 GB of this host')
         Close-SetupPlan -State $script:State
         $script:State.Exit | Should -BeNullOrEmpty
@@ -65,11 +65,11 @@ Describe 'Close-SetupPlan: a session that cannot ask ends after the dry run' {
         Set-HVCanAsk $false
         $given = @{ SwitchName = 'ExtSwitch'; NetAdapterName = @('Port1'); MigrationNetwork = '10.10.50.0/24' }
         @(Invoke-HyperVNode -Bound $given)[0] | Should -Be 0
-        (Get-HVLineMatch '^INFO DRY RUN: nothing was changed, and phase 1 has nothing left to do\.$').Count | Should -Be 1
+        (Get-HVLineMatch '^INFO DRY RUN: nothing was changed, and step 1 has nothing left to do\.$').Count | Should -Be 1
     }
 }
 
-Describe 'Test-SetupChanges: what ends the phase before any step' {
+Describe 'Test-SetupChanges: what ends the step before any task' {
     BeforeEach {
         Reset-HV -Kind 'running'
         Install-HVMocks
@@ -99,20 +99,20 @@ Describe 'Test-SetupChanges: what ends the phase before any step' {
         (Get-HVConsoleMatch '^==== RESTART ').Count | Should -Be 1
         Get-HVCallCount 'Read-Answer' | Should -Be 0
     }
-    It 'a restart that is pending with work left is not the end: the phase goes on' {
+    It 'a restart that is pending with work left is not the end: the step goes on' {
         $script:State.Role = 'RestartPending'
         $script:State.Todo = 2
         Test-SetupChanges -Cfg $script:Cfg -State $script:State
         $script:State.Exit | Should -BeNullOrEmpty
     }
-    It 'a missing setting in a phase on a real host: exit 1 before the go question and before any step' {
+    It 'a missing setting in a step on a real host: exit 1 before the go question and before any task' {
         $cfg = New-HVCfg
         Get-HVExit (Invoke-PhaseSetup -Cfg $cfg) | Should -Be 1
         (Get-HVLineMatch '^FAIL Missing setting\(s\): IsoPath\.').Count | Should -Be 1
         Get-HVCallCount 'Read-Answer' | Should -Be 0
         @(Get-HVChangeCalls).Count | Should -Be 0
     }
-    It 'a port that another switch already uses: the FAIL line of step 1.6, exit 1, before the go question' {
+    It 'a port that another switch already uses: the FAIL line of task 1.6, exit 1, before the go question' {
         $other = [pscustomobject]@{ Name = 'Other'; SwitchType = 'External'; NetAdapterInterfaceDescriptions = @('Intel X710 #1') }
         $global:HVWorld.Switches = @($other)
         Get-HVExit (Invoke-PhaseSetup -Cfg $script:Cfg) | Should -Be 1

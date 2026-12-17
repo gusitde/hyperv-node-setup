@@ -1,10 +1,10 @@
-# Phase 1, step 1.6, making the switch on the ports as the settings give them: the host's card on it, the gateway tested
+# Step 1, task 1.6, making the switch on the ports as the settings give them: the host's card on it, the gateway tested
 # before and after, and the ports under the names they have at that moment. A session that can ask says yes to every question.
 
 BeforeAll { . (Join-Path $PSScriptRoot 'Helpers/Load.ps1') }
 AfterAll { Restore-HVEnvironment }
 
-Describe 'Phase 1, step 1.6: the switch on the chosen ports' {
+Describe 'Step 1, task 1.6: the switch on the chosen ports' {
     BeforeEach {
         Reset-HV -Kind 'running'
         Install-HVMocks
@@ -35,7 +35,7 @@ Describe 'Phase 1, step 1.6: the switch on the chosen ports' {
         (Get-HVLineMatch $info).Count | Should -Be 1
         Get-HVCallCount 'Start-Sleep:5' | Should -Be 0
     }
-    It 'no gateway answered before the switch: it is not waited for, a note says so, the step ends OK' {
+    It 'no gateway answered before the switch: it is not waited for, a note says so, the task ends OK' {
         $global:HVWorld.GwUp = $false
         Invoke-HVPortsPhase | Should -Be 0
         (Get-HVLineMatch 'checked by its address only').Count | Should -Be 1

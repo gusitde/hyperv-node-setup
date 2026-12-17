@@ -1,11 +1,11 @@
 # The Windows events of a run, for support. Only the logs of this server are read; the logs of a node
-# only once, after a step that failed on it (Log/EventsNode.ps1). The logs come from the setting
+# only once, after a task that failed on it (Log/EventsNode.ps1). The logs come from the setting
 # EventLogs: names, and * for every enabled log that holds events of the run, less the logs of the
 # setting EventLogsSkip (they are read only when EventLogs names them). A read takes at most
 # EventMaxPerRead events of one log (Settings/Schema.ps1). A named log that is not on this server, or
 # that is switched off, is left out and named once (FACT). Each read is in its own try/catch, and each
 # log says what its read came to: its events, none in the span, the newest of them only, or not read.
-#   When a step fails: its Critical, Error and Warning events since the step began, as EVENT lines.
+#   When a task fails: its Critical, Error and Warning events since the task began, as EVENT lines.
 #   At the end of the run (and for the support zip): every event since the start of the run, in
 #   HyperV-Node_<stamp>.events.csv next to the detail log.
 
@@ -39,7 +39,7 @@ function Get-DetailEventsSaid {
     $text += ", at most $($Set.Max) events of a log in one read"
     if (@($Set.Left).Count -gt 0) { $text += "; left out (not on this server, or switched off): $(@($Set.Left) -join ', ')" }
     if ($Set.All -and @($Set.Skip).Count -gt 0) { $text += "; never read unless named (EventLogsSkip): $(@($Set.Skip) -join ', ')" }
-    return ($text + '. Only the events of this server are read: those of a node only after a step that failed on it.')
+    return ($text + '. Only the events of this server are read: those of a node only after a task that failed on it.')
 }
 
 # The logs of the run: as the settings named them, or, before the settings were read, as their default.
@@ -133,7 +133,7 @@ function Get-DetailEventGaps {
     return ($gaps -join '; ')
 }
 
-# After a failed step: its Critical, Error and Warning events since it began, one EVENT line each; then
+# After a failed task: its Critical, Error and Warning events since it began, one EVENT line each; then
 # one FACT line for the logs that were cut or not read.
 function Write-DetailStepEvents {
     if (-not (Test-DetailLogOpen)) { return }
@@ -142,7 +142,7 @@ function Write-DetailStepEvents {
     $read = Get-DetailEventRead -Since $since -Level 1, 2, 3
     foreach ($row in @($read.Rows)) { Write-DetailEventLine -Row $row }
     $gaps = Get-DetailEventGaps -Read $read
-    if ($gaps) { Write-DetailLog -Kind 'FACT' -Text "the events of the step did not all come in: $gaps" }
+    if ($gaps) { Write-DetailLog -Kind 'FACT' -Text "the events of the task did not all come in: $gaps" }
 }
 
 # One EVENT line: the time, the log, the provider, the id, the level, the first 400 characters of the

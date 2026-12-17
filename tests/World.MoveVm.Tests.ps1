@@ -1,4 +1,4 @@
-# The stand-in world of phase 5 (Move VMs), part 3: what the world knows about a VM: its cards (VLAN, isolation, port profile), its
+# The stand-in world of step 5 (Move VMs), part 3: what the world knows about a VM: its cards (VLAN, isolation, port profile), its
 # disks and their parents, what Hyper-V reports for it (status, start action), and where its files lie. The product is not called.
 
 BeforeAll { . (Join-Path $PSScriptRoot 'Helpers/Load.ps1') }

@@ -1,43 +1,42 @@
-# Entry 21 of chapter 2: what the wizard shows for it and for each of its steps. The approved steps of 16 Dec 2026.
+# Step 8 of chapter 2: what the wizard shows for it and for each of its tasks.
 # The names, addresses and figures in the texts are examples: the dry run shows them as they stand here.
 # Word: how a question is answered: empty for y or n, yes for the typed word yes, or the exact word to type (Hint names it).
 @{
-    Key = 21
-    Title = 'Give the person who does the work the rights for it'
-    Page = 'Give the person who does the work the rights for it (for an administrator)'
+    Key = 8
+    Title = 'Give the rights'
     Runs = 'the loaner, by an administrator of the customer: a domain administrator who is owner or user access administrator of the subscription'
     Kind = 'It changes Active Directory and Azure: rights are given to named accounts, and to no group.'
     Lead = @(
         'For the administrator who gives the rights. As a rule the person who does the work has',
-        'another account, which is no administrator; a person who is both said so in step 20.2, and',
-        'the entry then gives that one account what it still lacks. The entry takes the accounts from',
-        'step 20.2. First it tests that you can give every right. Before anything is given, it',
+        'another account, which is no administrator; a person who is both said so in task 7.2, and',
+        'the step then gives that one account what it still lacks. The step takes the accounts from',
+        'task 7.2. First it tests that you can give every right. Before anything is given, it',
         'explains every right in plain words: what it lets the account do, where, which part of the',
         'work needs it, and what is not given. Then it gives exactly these rights, validates each one',
         'by reading it back, and records them, so that they can be taken back when the work is done.'
     )
     Back = @(
-        'Entry 21 again offers "Take the rights back": everything the record names is removed, and',
-        'read back.'
+        'Step 8 again offers "Take the rights back": everything the record names is removed, and read',
+        'back.'
     )
-    Steps = @(
+    Tasks = @(
         @{
-            Id = '21.1'; Name = 'The two accounts'
+            Id = '8.1'; Name = 'The two accounts'
             Marks = @()
             What = @(
                 'takes the two accounts of the person who does the work from the parameters file, as you',
-                'named them in step 20.2. It signs in to Azure for this window, or goes on with the sign-in',
+                'named them in task 7.2. It signs in to Azure for this window, or goes on with the sign-in',
                 'that is there, and reads both accounts again: each is there and enabled; as a rule neither',
                 'is your own, and the one in Active Directory is no administrator of the directory (not a',
-                'protected account). It stops when step 20.2 was answered by the person who does the work:',
-                'this entry is the administrator''s. When you said in step 20.2 that you are both, the account',
-                'that gives is the account that receives: the step reads that this window runs, and is signed',
+                'protected account). It stops when task 7.2 was answered by the person who does the work:',
+                'this step is the administrator''s. When you said in task 7.2 that you are both, the account',
+                'that gives is the account that receives: the task reads that this window runs, and is signed',
                 'in, as that one account.'
             )
             Why = @(
                 'rights go to named accounts of one person, not to a group that everybody is in. As a rule',
                 'they never go to the account that gives them: one account for both is the choice of the',
-                'person who said so in step 20.2.'
+                'person who said so in task 7.2.'
             )
             Risk = @()
             Command = 'Connect-AzAccount; Set-AzContext; Get-ADUser; Get-AzADUser (reads)'
@@ -48,7 +47,7 @@
             Reads = 'the rights go from you to consultant@corp.example (in Azure consultant@partner.example)'
         },
         @{
-            Id = '21.2'; Name = 'Your own rights'
+            Id = '8.2'; Name = 'Your own rights'
             Marks = @()
             What = @(
                 'reads what you yourself may do, before anything is given. Five lines, each OK, MISSING or',
@@ -58,10 +57,10 @@
                 'registered. In Active Directory: you are an administrator of the domain; for any other',
                 'account the wizard cannot read it without trying, and says so. On this server: this session',
                 'runs as an administrator. What you cannot give is named, with who can. The rights on the old',
-                'cluster and on its apps are read once entry 22 has named it.'
+                'cluster and on its apps are read once step 9 has named it.'
             )
             Why = @(
-                'an entry that gives half of the rights leaves the work stuck in the middle, and nobody knows',
+                'a step that gives half of the rights leaves the work stuck in the middle, and nobody knows',
                 'which half.'
             )
             Risk = @()
@@ -73,51 +72,51 @@
             Reads = 'you may give all of it: 5 of 5 lines are OK'
         },
         @{
-            Id = '21.3'; Name = 'What you are about to give'
+            Id = '8.3'; Name = 'What you are about to give'
             Marks = @(
                 'WRITES ONE FILE'
             )
             What = @(
-                'runs the reads of entry 20 for the two accounts. What they find missing is the list of what',
-                'this entry gives: no more than that. The list is shown in plain words and written to',
+                'runs the reads of step 7 for the two accounts. What they find missing is the list of what',
+                'this step gives: no more than that. The list is shown in plain words and written to',
                 'HyperV-Node.rights-to-give.html: every right, where it holds, what it lets the account do,',
-                'which entry of the work needs it, and what is NOT given. Read it, or hand it to your',
-                'security people, before you go on.'
+                'which step of the work needs it, and what is NOT given. Read it, or hand it to your security',
+                'people, before you go on.'
             )
             Why = @(
                 'you give rights in your own systems to an outside person. You must know each one before you',
                 'say yes.'
             )
             Risk = @()
-            Command = '(the reads of entry 20, for the two accounts; writes one HTML file)'
+            Command = '(the reads of step 7, for the two accounts; writes one HTML file)'
             Shows = @(
     '  IN AZURE, to consultant@partner.example',
     '  Right                                            Where        What it lets the account do                             Needed for',
     '  -----                                            -----        ---------------------------                             ----------',
-    '  Azure Stack HCI Administrator                    rg-azl-new   deploy and manage the Azure Local system of this group  entries 28, 29',
-    '  Reader                                           rg-azl-new   see what is in this group, change nothing               every entry',
-    '  Key Vault Contributor                            rg-azl-new   make the vault for the secrets of the deployment        entry 28',
-    '  Key Vault Secrets Officer                        rg-azl-new   write and read the secrets in that vault                entry 28',
-    '  Key Vault Data Access Administrator              rg-azl-new   let the cluster''s own identity read that vault          entry 28',
-    '  Storage Account Contributor                      rg-azl-new   make the storage account of the witness                 entries 28, 29',
-    '  Azure Connected Machine Onboarding               rg-azl-new   register a server with Azure Arc                        entry 27',
-    '  Azure Connected Machine Resource Administrator   rg-azl-new   manage the registered servers and their extensions      entries 27, 28',
-    '  Contributor                                      rg-azl-old   remove the old cluster''s records, and this group        entries 25, 30',
-    '  Owner of the apps AZL-OLD and AZL-OLD.arc        Entra ID     remove the old cluster''s two registration apps          entry 30',
+    '  Azure Stack HCI Administrator                    rg-azl-new   deploy and manage the Azure Local system of this group  steps 15, 16',
+    '  Reader                                           rg-azl-new   see what is in this group, change nothing               every step',
+    '  Key Vault Contributor                            rg-azl-new   make the vault for the secrets of the deployment        step 15',
+    '  Key Vault Secrets Officer                        rg-azl-new   write and read the secrets in that vault                step 15',
+    '  Key Vault Data Access Administrator              rg-azl-new   let the cluster''s own identity read that vault          step 15',
+    '  Storage Account Contributor                      rg-azl-new   make the storage account of the witness                 steps 15, 16',
+    '  Azure Connected Machine Onboarding               rg-azl-new   register a server with Azure Arc                        step 14',
+    '  Azure Connected Machine Resource Administrator   rg-azl-new   manage the registered servers and their extensions      steps 14, 15',
+    '  Contributor                                      rg-azl-old   remove the old cluster''s records, and this group        steps 12, 17',
+    '  Owner of the apps AZL-OLD and AZL-OLD.arc        Entra ID     remove the old cluster''s two registration apps          step 17',
     '  NOT given in Azure: any right on the subscription, on any other resource group, or in Entra ID beyond these two apps.',
     '',
     '  IN ACTIVE DIRECTORY, to consultant@corp.example',
     '  Right                                            On                              What it lets the account do                  Needed for',
     '  -----                                            --                              ---------------------------                  ----------',
-    '  Create a unit, and full control of that unit     OU=Servers,DC=corp,DC=example   make OU=AZL-NEW and the account in it        entry 28',
-    '  Delete this computer account                     AZL-OLD$, CAU-AZL-OLD$          delete the old cluster''s own two accounts    entry 30',
-    '  Delete this computer account                     AZL-N1$, AZL-N2$, AZL-N3$       delete the accounts of its three servers     entries 25, 30',
-    '  Delete this DNS record                           5 records, zone corp.example    delete the records of those five names       entries 25, 30',
-    '  Write the delegation of this computer account    HV-NODE-01$ and the 3 nodes     the link of chapter 1 (phase 2)              chapter 1',
+    '  Create a unit, and full control of that unit     OU=Servers,DC=corp,DC=example   make OU=AZL-NEW and the account in it        step 15',
+    '  Delete this computer account                     AZL-OLD$, CAU-AZL-OLD$          delete the old cluster''s own two accounts    step 17',
+    '  Delete this computer account                     AZL-N1$, AZL-N2$, AZL-N3$       delete the accounts of its three servers     steps 12, 17',
+    '  Delete this DNS record                           5 records, zone corp.example    delete the records of those five names       steps 12, 17',
+    '  Write the delegation of this computer account    HV-NODE-01$ and the 3 nodes     the link of chapter 1 (step 2)              chapter 1',
     '  NOT given in Active Directory: membership of Domain Admins or of any other group; no right on any other account, unit or record.',
     '',
     '  ON THE SERVERS, to consultant@corp.example',
-    '  Administrator, and full control of the cluster   HV-NODE-01, AZL-N1 to AZL-N3    manage these four servers and the cluster    entries 24, 25, 30'
+    '  Administrator, and full control of the cluster   HV-NODE-01, AZL-N1 to AZL-N3    manage these four servers and the cluster    steps 11, 12, 17'
             )
             Ask = ''
             Word = ''
@@ -125,7 +124,7 @@
             Reads = 'to give: 10 rights in Azure, 5 in the directory, administrator on 4 servers; the page HyperV-Node.rights-to-give.html is there'
         },
         @{
-            Id = '21.4'; Name = 'The subscription'
+            Id = '8.4'; Name = 'The subscription'
             Marks = @(
                 'CHANGES AZURE'
             )
@@ -149,19 +148,19 @@
             Reads = 'rg-azl-new is there, in East US'
         },
         @{
-            Id = '21.5'; Name = 'Rights in Azure'
+            Id = '8.5'; Name = 'Rights in Azure'
             Marks = @(
                 'CHANGES AZURE'
             )
             What = @(
                 'gives the account in Azure of the person who does the work the roles of a deployment that it',
                 'does not hold yet: up to eight, on the resource group of the new cluster, and nowhere else.',
-                'It reads the roles first, as step 20.4 does. The roles to give are listed right above the',
+                'It reads the roles first, as task 7.4 does. The roles to give are listed right above the',
                 'question, each with what it lets the account do. Each role is noted at once in',
                 'HyperV-Node.rights-given.json, so that it can be taken back. Then every role is read back:',
                 'the giving is validated by a read, not taken on trust. The rights on the old cluster (its',
                 'resource group and its two registration apps) are not given in this version: they follow',
-                'once entry 22 has named the old cluster.'
+                'once step 9 has named the old cluster.'
             )
             Why = @(
                 'these are the rights the deployment needs, each at the smallest place where it works.'
@@ -177,22 +176,22 @@
             Reads = '8 role(s) given now; the account holds every role: 8 of 8 lines are OK'
         },
         @{
-            Id = '21.6'; Name = 'Rights in Active Directory'
+            Id = '8.6'; Name = 'Rights in Active Directory'
             Marks = @(
                 'CHANGES ACTIVE DIRECTORY'
             )
             What = @(
                 'gives the account in Active Directory of the person who does the work the rights of the work',
                 'that it does not hold yet, each on the one object it names, and nothing else. In this',
-                'version that is one right: to make units in the place that you named in step 20.2, so that',
+                'version that is one right: to make units in the place that you named in task 7.2, so that',
                 'the account can make the unit of the new cluster there. The rights are read first. The ones',
                 'to give are listed right above the question, each with its object and what it lets the',
                 'account do. Each right is one entry in the access list of that object, for that object only:',
                 'it is not handed down to the units below. It is noted at once in',
                 'HyperV-Node.rights-given.json. Then every right is read back from the access list of its',
-                'object, and the step fails when an entry reads wider than it was given. The rights on the',
+                'object, and the task fails when an entry reads wider than it was given. The rights on the',
                 'old cluster (its accounts and its DNS records) and the delegation of chapter 1 are not given',
-                'in this version: they follow once entry 22 has named the old cluster.'
+                'in this version: they follow once step 9 has named the old cluster.'
             )
             Why = @(
                 'the directory rights of the work, on the objects of the work only. The account does not',
@@ -210,7 +209,7 @@
             Reads = '1 right(s) given, each for its object only; all are held: 1 of 1 lines are OK'
         },
         @{
-            Id = '21.7'; Name = 'Administrator on the servers'
+            Id = '8.7'; Name = 'Administrator on the servers'
             Marks = @(
                 'CHANGES THE OLD CLUSTER''S NODES'
             )
@@ -233,10 +232,10 @@
             Reads = 'the account is in the group Administrators on 4 of 4 servers, and has full control of the cluster'
         },
         @{
-            Id = '21.8'; Name = 'Record and verify'
+            Id = '8.8'; Name = 'Record and verify'
             Marks = @()
             What = @(
-                'shows HyperV-Node.rights-given.json, the record that the steps before it wrote as they went:',
+                'shows HyperV-Node.rights-given.json, the record that the tasks before it wrote as they went:',
                 'every thing that was made or given, where it holds, to which account it went and when. Then',
                 'it reads every right of the person who does the work again, in Azure and in Active',
                 'Directory: from the systems themselves, not from the record.'

@@ -1,11 +1,11 @@
-# Phase 1, step 1.2 done (Invoke-SetupStepStorage): a volume gets its letter, free space gets a new volume, a RAW disk is
-# erased. The erase needs the typed yes; y is not enough. A place that changed after the dry run stops the step.
+# Step 1, task 1.2 done (Invoke-SetupStepStorage): a volume gets its letter, free space gets a new volume, a RAW disk is
+# erased. The erase needs the typed yes; y is not enough. A place that changed after the dry run stops the task.
 # A session that can ask answers the questions. Fictional names only.
 
 BeforeAll { . (Join-Path $PSScriptRoot 'Helpers/Load.ps1') }
 AfterAll { Restore-HVEnvironment }
 
-Describe 'Phase 1 step 1.2: done by kind of place' {
+Describe 'Step 1 task 1.2: done by kind of place' {
     BeforeEach {
         Reset-HV -Kind 'running'
         Install-HVMocks
@@ -20,7 +20,7 @@ Describe 'Phase 1 step 1.2: done by kind of place' {
         }
     }
 
-    It 'volume: Set-Partition once, exit 0, the step is asked with y/N, no typed yes, the world has V:' {
+    It 'volume: Set-Partition once, exit 0, the task is asked with y/N, no typed yes, the world has V:' {
         Set-HVStorage 'volume'
         & $script:Run 'D:' | Should -Be 0
         Get-HVCallCount 'Set-Partition' | Should -Be 1
@@ -35,7 +35,7 @@ Describe 'Phase 1 step 1.2: done by kind of place' {
         $null = & $script:Run 'D:'
         (Get-HVConsoleMatch 'What: the volume D: on disk 1 .* gets the drive letter V:\. Nothing on it is erased\.').Count | Should -Be 1
         (Get-HVConsoleMatch 'Command: Set-Partition -DiskNumber 1 -PartitionNumber 2 -NewDriveLetter V').Count | Should -Be 1
-        (Get-HVConsoleMatch 'STEP \d/\d +1\.2 +Storage +\[CHANGES THIS SERVER\]$').Count | Should -Be 1
+        (Get-HVConsoleMatch 'TASK \d/\d +1\.2 +Storage +\[CHANGES THIS SERVER\]$').Count | Should -Be 1
     }
     It 'free: New-Partition and Format-Volume, exit 0, the other partitions are not touched, no typed yes' {
         Set-HVStorage 'free'
@@ -51,19 +51,19 @@ Describe 'Phase 1 step 1.2: done by kind of place' {
         & $script:Run 'Disk1' | Should -Be 0
         Get-HVCallCount 'Initialize-Disk' | Should -Be 1
         @($global:HVPrompts | Where-Object { $_ -match 'Type yes' }).Count | Should -Be 1
-        (Get-HVConsoleMatch 'STEP \d/\d +1\.2 +Storage +\[CHANGES THIS SERVER\] +\[ERASES A DISK\]').Count | Should -Be 1
+        (Get-HVConsoleMatch 'TASK \d/\d +1\.2 +Storage +\[CHANGES THIS SERVER\] +\[ERASES A DISK\]').Count | Should -Be 1
         (Get-HVConsoleMatch 'Erase that disk and make it the data volume\?').Count | Should -Be 1
         (Get-HVLineMatch '^OK checked: the data volume is there: V: HyperV-Data, 7\.00 TB, NTFS').Count | Should -Be 1
     }
     It 'the disk picked by itself: erased after the typed yes, with the same mark' {
         & $script:Run '' | Should -Be 0
         Get-HVCallCount 'Initialize-Disk' | Should -Be 1
-        (Get-HVConsoleMatch 'STEP \d/\d +1\.2 +Storage +\[CHANGES THIS SERVER\] +\[ERASES A DISK\]').Count | Should -Be 1
+        (Get-HVConsoleMatch 'TASK \d/\d +1\.2 +Storage +\[CHANGES THIS SERVER\] +\[ERASES A DISK\]').Count | Should -Be 1
         @($global:HVPrompts | Where-Object { $_ -match 'Type yes' }).Count | Should -Be 1
     }
 }
 
-Describe 'Phase 1 step 1.2: the typed yes' {
+Describe 'Step 1 task 1.2: the typed yes' {
     BeforeEach {
         Reset-HV -Kind 'running'
         Install-HVMocks
@@ -89,7 +89,7 @@ Describe 'Phase 1 step 1.2: the typed yes' {
         @(Get-HVChangeCalls).Count | Should -Be 0
         Get-HVCallCount 'Initialize-Disk' | Should -Be 0
         $global:HVWorld.Disks[1].PartitionStyle | Should -Be 'RAW'
-        (Get-HVLineMatch '^INFO 1\.2 Storage: not done, by your answer\. Nothing was changed by this step\.').Count | Should -Be 1
+        (Get-HVLineMatch '^INFO 1\.2 Storage: not done, by your answer\. Nothing was changed by this task\.').Count | Should -Be 1
         (Get-HVConsoleMatch '^  1\.2 +Storage +STOP +\d\d:\d\d').Count | Should -Be 1
         @($global:HVPrompts | Where-Object { $_ -match 'Type yes' }).Count | Should -Be 1
     }
@@ -127,7 +127,7 @@ Describe 'Phase 1 step 1.2: the typed yes' {
     }
 }
 
-Describe 'Phase 1 step 1.2: a step whose result is not there fails' {
+Describe 'Step 1 task 1.2: a task whose result is not there fails' {
     BeforeEach {
         Reset-HV -Kind 'running'
         Install-HVMocks
@@ -135,19 +135,19 @@ Describe 'Phase 1 step 1.2: a step whose result is not there fails' {
         $script:Iso = New-HVIso -Dir $TestDrive
     }
 
-    It 'a letter move that does not happen: the check reads the data volume again, FAIL, exit 3, later steps are LEFT' {
+    It 'a letter move that does not happen: the check reads the data volume again, FAIL, exit 3, later tasks are LEFT' {
         Set-HVStorage 'volume'
         Mock Set-Partition { Add-HVCall 'Set-Partition' }
         $cfg = New-HVCfg -Extra @{ IsoPath = $script:Iso; DataTarget = 'D:' }
         Get-HVExit (Invoke-PhaseSetup -Cfg $cfg) | Should -Be 3
-        (Get-HVLineMatch '^FAIL Step 1\.2 Storage failed: the step ran, but its result is not there: no usable volume has the letter V:').Count |
+        (Get-HVLineMatch '^FAIL Task 1\.2 Storage failed: the task ran, but its result is not there: no usable volume has the letter V:').Count |
             Should -Be 1
         Get-HVCallCount 'Set-VMHost' | Should -Be 0
         (Get-HVConsoleMatch '1\.8 +Test VM +LEFT').Count | Should -Be 1
     }
 }
 
-Describe 'Phase 1 step 1.2: the place changed between the dry run and the step' {
+Describe 'Step 1 task 1.2: the place changed between the dry run and the task' {
     BeforeEach {
         Reset-HV -Kind 'running'
         Install-HVMocks
@@ -156,7 +156,7 @@ Describe 'Phase 1 step 1.2: the place changed between the dry run and the step' 
         $script:Iso = New-HVIso -Dir $TestDrive
     }
 
-    It 'the <Kind> place, <Case>: the step fails with the sentence, exit 3, nothing is changed' -ForEach @(
+    It 'the <Kind> place, <Case>: the task fails with the sentence, exit 3, nothing is changed' -ForEach @(
         @{ Kind = 'volume'; Key = 'D:'; Case = 'other disk'
             Said = 'disk 1 is no longer the disk of the plan \(the disk numbers changed\)\. Nothing was changed\.' }
         @{ Kind = 'volume'; Key = 'D:'; Case = 'partition moved'
@@ -175,14 +175,14 @@ Describe 'Phase 1 step 1.2: the place changed between the dry run and the step' 
         Set-HVAfterPlan $Case
         $cfg = New-HVCfg -Extra @{ IsoPath = $script:Iso; DataTarget = $Key }
         Get-HVExit (Invoke-PhaseSetup -Cfg $cfg) | Should -Be 3
-        (Get-HVLineMatch ('^FAIL Step 1\.2 Storage failed: ' + $Said)).Count | Should -Be 1
+        (Get-HVLineMatch ('^FAIL Task 1\.2 Storage failed: ' + $Said)).Count | Should -Be 1
         @(Get-HVChangeCalls).Count | Should -Be 0
         (Get-HVConsoleMatch '^  1\.2 +Storage +FAIL +\d\d:\d\d').Count | Should -Be 1
     }
     It 'the disk picked by itself, another disk under its number: FAIL Disk 1 changed since the plan, exit 3, nothing erased' {
         Set-HVAfterPlan 'other disk'
         Get-HVExit (Invoke-PhaseSetup -Cfg (New-HVCfg -Extra @{ IsoPath = $script:Iso })) | Should -Be 3
-        (Get-HVLineMatch '^FAIL Step 1\.2 Storage failed: Disk 1 changed since the plan \(.*\)\. Nothing was erased\.').Count | Should -Be 1
+        (Get-HVLineMatch '^FAIL Task 1\.2 Storage failed: Disk 1 changed since the plan \(.*\)\. Nothing was erased\.').Count | Should -Be 1
         @(Get-HVChangeCalls).Count | Should -Be 0
     }
     It 'the typed yes is asked before the check: an erase of a changed place is asked, then refused' {

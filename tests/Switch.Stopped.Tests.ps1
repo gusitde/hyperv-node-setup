@@ -1,7 +1,7 @@
-# The undo of the switch step runs on every way out of it, the operator's Ctrl+C included, and the waits say that they wait. A stopped
+# The undo of the switch task runs on every way out of it, the operator's Ctrl+C included, and the waits say that they wait. A stopped
 # pipeline runs no catch block, only finally: the real functions of Network/Switch.ps1 and Network/SwitchVlan.ps1 run in a second PowerShell
-# instance (small stand-ins for what they call), the pipeline is stopped while the step waits, and the marks are read. An ordinary error:
-# the message carries the undo text once. After a stop while the switch was being made, the step looks for a switch that appears late and
+# instance (small stand-ins for what they call), the pipeline is stopped while the task waits, and the marks are read. An ordinary error:
+# the message carries the undo text once. After a stop while the switch was being made, the task looks for a switch that appears late and
 # gives advice if none is found. Fictional names only.
 
 BeforeAll {
@@ -46,7 +46,7 @@ Describe 'Ctrl+C while New-NodeSwitch waits for the network' {
             -Call "New-NodeSwitch -Cfg @{ SwitchName = 'ExtSwitch' } -Plan @()"
     }
 
-    It 'the switch was made and the step was waiting when it was stopped, and the network never came back' {
+    It 'the switch was made and the task was waiting when it was stopped, and the network never came back' {
         $script:Marked | Should -Contain 'switch made'
         $script:Marked | Should -Contain 'waiting'
         $script:Marked | Should -Not -Contain 'network back'
@@ -54,11 +54,11 @@ Describe 'Ctrl+C while New-NodeSwitch waits for the network' {
     It 'the undo still runs' {
         $script:Marked | Should -Contain 'undo ran'
     }
-    It 'a WARN says that the step was stopped and what was undone' {
-        $script:Marked | Should -Contain "WARN The switch step was stopped before the host's network was proven. UNDO-TEXT."
+    It 'a WARN says that the task was stopped and what was undone' {
+        $script:Marked | Should -Contain "WARN The switch task was stopped before the host's network was proven. UNDO-TEXT."
     }
     It 'the line before the undo comes first, and no advice about a late switch is given after a stop in the proof stage' {
-        $before = 'WARN The switch step was stopped: it is undone now. Wait for the next line (up to a minute); do not press Ctrl+C again.'
+        $before = 'WARN The switch task was stopped: it is undone now. Wait for the next line (up to a minute); do not press Ctrl+C again.'
         [array]::IndexOf($script:Marked, $before) | Should -BeGreaterThan -1
         [array]::IndexOf($script:Marked, $before) | Should -BeLessThan ([array]::IndexOf($script:Marked, 'undo ran'))
         @($script:Marked | Where-Object { $_ -match 'still appears later' }).Count | Should -Be 0
@@ -75,7 +75,7 @@ Describe 'Ctrl+C while the switch itself is being made' {
         @($marked | Where-Object { $_ -eq 'slept 5' }).Count | Should -Be 6
         $advice = " If a switch named 'ExtSwitch' still appears later (Get-VMSwitch), remove it from the iDRAC console: " +
             "Remove-VMSwitch -Name 'ExtSwitch' -Force."
-        $marked | Should -Contain "WARN The switch step was stopped before the host's network was proven. UNDO-TEXT.$advice"
+        $marked | Should -Contain "WARN The switch task was stopped before the host's network was proven. UNDO-TEXT.$advice"
         [array]::IndexOf($marked, 'undo ran') | Should -BeGreaterThan ([array]::IndexOf($marked, 'waiting'))
     }
     It 'a switch that is there at the first look: no more looks, no sleep, and no advice' {
@@ -84,7 +84,7 @@ Describe 'Ctrl+C while the switch itself is being made' {
             -Call "New-NodeSwitch -Cfg @{ SwitchName = 'ExtSwitch' } -Plan @()"
         @($marked | Where-Object { $_ -eq 'looked' }).Count | Should -Be 1
         @($marked | Where-Object { $_ -match '^slept' }).Count | Should -Be 0
-        $marked | Should -Contain "WARN The switch step was stopped before the host's network was proven. UNDO-TEXT."
+        $marked | Should -Contain "WARN The switch task was stopped before the host's network was proven. UNDO-TEXT."
     }
 }
 
@@ -94,14 +94,14 @@ Describe 'Ctrl+C while Complete-SetupVlanMove waits' {
             -Call "Complete-SetupVlanMove -Cfg @{ SwitchName = 'ExtSwitch' } -FinishRows @(@{ Vlan = 50; Current = 'Port1' }) -FinishCard `$true"
     }
 
-    It 'the VLAN was being moved and the step was waiting for the network' {
+    It 'the VLAN was being moved and the task was waiting for the network' {
         $script:Marked | Should -Contain 'vlan moved'
         $script:Marked | Should -Contain 'waiting'
     }
     It 'the undo still runs: the card is untagged and the ports get their VLAN back' {
         $script:Marked | Should -Contain 'card untagged'
     }
-    It 'a WARN says that the step was stopped and that the VLAN is back' {
+    It 'a WARN says that the task was stopped and that the VLAN is back' {
         $script:Marked | Should -Contain 'WARN Finishing the VLAN move was stopped on the way. The VLAN is back in the drivers of the ports.'
     }
 }
@@ -132,7 +132,7 @@ Describe 'An ordinary error carries the undo text once' {
         ([regex]::Matches($message, 'UNDO-TEXT')).Count | Should -Be 1
         Get-HVCallCount 'Undo-NodeSwitch' | Should -Be 1
     }
-    It 'a step that goes well runs no undo' {
+    It 'a task that goes well runs no undo' {
         Mock Complete-NodeSwitch { @('a note') }
         New-NodeSwitch -Cfg (New-HVCfg) -Plan @() | Should -Be @('a note')
         Get-HVCallCount 'Undo-NodeSwitch' | Should -Be 0
@@ -194,7 +194,7 @@ Describe 'Undo-NodeSwitchRun and Wait-LateSwitch, in this session' {
         $script:Facts = @{ Rows = @(@{ Current = 'Port1'; Vlan = 0 }); Saved = @() }
         $script:Cfg = New-HVCfg
         Mock Undo-NodeSwitch { [void]$global:HVLines.Add('MARK undo'); 'UNDO-TEXT.' }
-        $script:Before = 'WARN The switch step was stopped: it is undone now. Wait for the next line (up to a minute); do not press Ctrl+C again.'
+        $script:Before = 'WARN The switch task was stopped: it is undone now. Wait for the next line (up to a minute); do not press Ctrl+C again.'
     }
 
     It 'a stop while the switch was made: the line before the undo, the undo, the result line, in that order' {
@@ -203,7 +203,7 @@ Describe 'Undo-NodeSwitchRun and Wait-LateSwitch, in this session' {
         $lines = @($global:HVLines)
         $lines[0] | Should -Be $script:Before
         $lines[1] | Should -Be 'MARK undo'
-        $lines[2] | Should -Match "^WARN The switch step was stopped before the host's network was proven\. UNDO-TEXT\. If a switch named 'ExtSwitch' still"
+        $lines[2] | Should -Match "^WARN The switch task was stopped before the host's network was proven\. UNDO-TEXT\. If a switch named 'ExtSwitch' still"
         $lines.Count | Should -Be 3
     }
     It 'Wait-LateSwitch looks six times, five seconds apart, and gives up' {
@@ -223,13 +223,13 @@ Describe 'Undo-NodeSwitchRun and Wait-LateSwitch, in this session' {
     It 'a late switch is found: the result line has no advice' {
         Mock Get-SwitchState { 'ready' }
         Undo-NodeSwitchRun -Cfg $script:Cfg -Facts $script:Facts -Run @{ Why = ''; Made = $false; Undo = '' }
-        @($global:HVLines)[2] | Should -Be "WARN The switch step was stopped before the host's network was proven. UNDO-TEXT."
+        @($global:HVLines)[2] | Should -Be "WARN The switch task was stopped before the host's network was proven. UNDO-TEXT."
     }
     It 'a stop after the switch was made (the proof stage): the same two lines, no look for a switch, no advice' {
         Mock Get-SwitchState { Add-HVCall 'Get-SwitchState'; 'absent' }
         Undo-NodeSwitchRun -Cfg $script:Cfg -Facts $script:Facts -Run @{ Why = ''; Made = $true; Undo = '' }
         Get-HVCallCount 'Get-SwitchState' | Should -Be 0
-        @($global:HVLines) | Should -Be @($script:Before, 'MARK undo', "WARN The switch step was stopped before the host's network was proven. UNDO-TEXT.")
+        @($global:HVLines) | Should -Be @($script:Before, 'MARK undo', "WARN The switch task was stopped before the host's network was proven. UNDO-TEXT.")
     }
     It 'an ordinary error prints nothing of this: the undo runs and the error carries the text' {
         Mock Get-SwitchState { Add-HVCall 'Get-SwitchState'; 'absent' }

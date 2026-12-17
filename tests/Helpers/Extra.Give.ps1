@@ -1,4 +1,4 @@
-# The stand-in for what entry 21 of chapter 2 changes in Azure (steps 21.4 and 21.5): a resource provider that is
+# The stand-in for what step 8 of chapter 2 changes in Azure (tasks 8.4 and 8.5): a resource provider that is
 # registered, a resource group that is made, a role that is given. Each change is made in the lists of the stand-in
 # (Extra.Who.ps1, Extra.Subscription.ps1, Extra.Rights.ps1), so that the reads after it see it, and is noted in
 # HVWho.Changes: a test counts there what was changed. Fictional names only. ASCII only.
@@ -54,7 +54,7 @@ function global:Install-HVGiveMocks {
     }
 }
 
-# The stand-in for the access lists of Active Directory (step 21.6). HVWho.Acl holds, by the path of an object, the
+# The stand-in for the access lists of Active Directory (task 8.6). HVWho.Acl holds, by the path of an object, the
 # entries that allow something to an account. Sets them up afresh: no entry; the lists can be read; the directory
 # takes a new entry (AllowFails: the reason it gives when it refuses) and takes it for its object only (AllowDown:
 # the entry comes out handed down to the objects below); the directory is not behind (AclLag: how many reads a new
@@ -85,7 +85,7 @@ function global:Step-HVAclLag {
     foreach ($entry in $late) { Add-HVDirectoryAllow @entry }
 }
 
-# The mocks of the three functions that touch the directory for step 21.6: the name of an account, the read of an
+# The mocks of the three functions that touch the directory for task 8.6: the name of an account, the read of an
 # access list, and the one function that adds an entry to an access list: the stand-in makes that entry.
 function global:Install-HVDirectoryRightsMocks {
     Mock Get-ChapterTwoAccountName { 'CORP\' + ("$Sid" -replace '\ASID-', '') }
@@ -115,25 +115,25 @@ function global:Reset-HVGive {
     foreach ($name in 'HyperV-Node.newcluster.json', 'HyperV-Node.rights-given.json') { [System.IO.File]::Delete((Join-Path (Get-HVFolder) $name)) }
 }
 
-# Steps of entry 21 as the entry builds them, by their ids, run one after the other with the typed answers:
-# @{ Exit; Rows }. Step 21.1 is the first: the steps that give work with what it read.
+# Tasks of step 8 as the step builds them, by their ids, run one after the other with the typed answers:
+# @{ Exit; Rows }. Task 8.1 is the first: the tasks that give work with what it read.
 function global:Invoke-HVGrantRun {
-    param([string[]]$Answers, [string[]]$Ids = @('21.1', '21.4', '21.5'))
+    param([string[]]$Answers, [string[]]$Ids = @('8.1', '8.4', '8.5'))
     Set-HVAnswers $Answers
-    $data = @((Get-ChapterTwoEntry -Key 21).Steps | Where-Object { $Ids -contains "$($_.Id)" })
+    $data = @((Get-ChapterTwoEntry -Key 8).Tasks | Where-Object { $Ids -contains "$($_.Id)" })
     return (Invoke-ChapterTwoSteps -Steps @($data | ForEach-Object { New-ChapterTwoFlowStep -Data $_ }))
 }
 
-# Steps of one entry of chapter 2 as the entry builds them, by their ids, run one after the other with the typed
+# Tasks of one step of chapter 2 as the step builds them, by their ids, run one after the other with the typed
 # answers: @{ Exit; Rows }.
 function global:Invoke-HVEntryRun {
     param([int]$Key, [string[]]$Ids, [string[]]$Answers = @())
     Set-HVAnswers $Answers
-    $data = @((Get-ChapterTwoEntry -Key $Key).Steps | Where-Object { $Ids -contains "$($_.Id)" })
+    $data = @((Get-ChapterTwoEntry -Key $Key).Tasks | Where-Object { $Ids -contains "$($_.Id)" })
     return (Invoke-ChapterTwoSteps -Steps @($data | ForEach-Object { New-ChapterTwoFlowStep -Data $_ }))
 }
 
-# The record of the rights as the steps left it: its rows, or none when there is no record.
+# The record of the rights as the tasks left it: its rows, or none when there is no record.
 function global:Get-HVGiven {
     $path = Join-Path (Get-HVFolder) 'HyperV-Node.rights-given.json'
     if (-not [System.IO.File]::Exists($path)) { return @() }

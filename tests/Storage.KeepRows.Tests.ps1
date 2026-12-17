@@ -44,7 +44,7 @@ Describe 'Keep rows: what the STORAGE list offers' {
         $rows[0].Kind | Should -Be 'asis'
         $rows[0].Users | Should -Be 'Windows, the page file, this script, its log or TEMP'
     }
-    It 'the step explains the place (Get-SetupStorageNotes); there is no separate list of notes (Write-StorageNotes)' {
+    It 'the task explains the place (Get-SetupStorageNotes); there is no separate list of notes (Write-StorageNotes)' {
         Get-Command -Name Write-StorageNotes -ErrorAction SilentlyContinue | Should -BeNullOrEmpty
         Get-Command -Name Get-SetupStorageNotes -ErrorAction SilentlyContinue | Should -Not -BeNullOrEmpty
         (Get-HVSourceText) | Should -Not -Match 'Write-StorageNotes'
@@ -81,7 +81,7 @@ Describe 'Keep rows: how they are shown and resolved' {
         $r.Why | Should -Be 'E: is in use (share Data) and keeps its letter'
         $r.Fix | Should -Be 'To put the VMs on it as it is, set DriveLetter to E and DataTarget to empty.'
     }
-    It 'a settings file with DataTarget E: ends phase 1 with that FAIL line, exit 1, no change' {
+    It 'a settings file with DataTarget E: ends step 1 with that FAIL line, exit 1, no change' {
         Set-HVCanAsk $false
         Get-HVExit (Invoke-PhaseSetup -Cfg (New-HVCfg -Extra @{ DataTarget = 'E:' })) | Should -Be 1
         $text = '^FAIL E: is in use \(share Data\) and keeps its letter\. To put the VMs on it as it is, ' +

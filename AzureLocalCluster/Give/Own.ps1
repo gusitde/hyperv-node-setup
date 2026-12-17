@@ -1,10 +1,10 @@
-# Step 21.2 for real: your own rights. Before anything is given, it reads what the administrator at this console may
+# Task 8.2 for real: your own rights. Before anything is given, it reads what the administrator at this console may
 # do: give roles in Azure, make the resource group, register resource providers, give rights in Active Directory, and
 # act as an administrator of this server. One line each, OK, MISSING or NOT CHECKED. What cannot be given is named,
 # with who can. It changes nothing.
 
-# The step, from its texts in the data file.
-function New-ChapterTwoRealStep21x2 {
+# The task, from its texts in the data file.
+function New-ChapterTwoRealStep8x2 {
     param($Data)
     $step = @{ Id = "$($Data.Id)"; Name = "$($Data.Name)"; Marks = @($Data.Marks); What = @($Data.What); Why = @($Data.Why)
         Command = "$($Data.Command)"; Data = @{ Reads = "$($Data.Reads)"; Lines = @() }; Again = $true }
@@ -14,12 +14,12 @@ function New-ChapterTwoRealStep21x2 {
     return (New-FlowStep @step)
 }
 
-# Why the step is left out this time, or '': it reads with the sign-in and the accounts of step 21.1 of this run.
+# Why the task is left out this time, or '': it reads with the sign-in and the accounts of task 8.1 of this run.
 function Get-GiveOwnLeftOut {
     param($Ctx, $Step)
     $null = $Step
     if ($Ctx.Give) { return '' }
-    return 'step 21.1 did not run this time: it signs in to Azure and reads the two accounts'
+    return 'task 8.1 did not run this time: it signs in to Azure and reads the two accounts'
 }
 
 # What the account that signed in may do at a scope of Azure, as its sets of rights. Azure answers for the caller,
@@ -37,7 +37,7 @@ function Get-GiveAzureLine {
     return (New-ChapterTwoLine -Id $Id -Text $Text -Result 'MISSING' -Found "you may not, $Where (the right $($not[0]) is not yours)" -Do $Do)
 }
 
-# The three lines about Azure. $Give: what step 21.1 handed on. With no resource group yet, the rights are read at
+# The three lines about Azure. $Give: what task 8.1 handed on. With no resource group yet, the rights are read at
 # the subscription. A line about something that needs no doing (the group is there, every provider is registered)
 # is OK and says so.
 function Get-GiveAzureLines {
@@ -80,7 +80,7 @@ function Get-GiveDirectoryLine {
     if (@($groups | Where-Object { $_ -match '-(512|519)\z' }).Count -gt 0) {
         return (New-ChapterTwoLine -Id 'G-4' -Text $text -Result 'OK' -Found 'you are an administrator of the domain')
     }
-    $do = 'A domain administrator runs this entry, or gives you the right to make a unit in the place that was named.'
+    $do = 'A domain administrator runs this step, or gives you the right to make a unit in the place that was named.'
     $found = 'you are no administrator of the domain: it cannot be read without trying'
     return (New-ChapterTwoLine -Id 'G-4' -Text $text -Result 'NOT CHECKED' -Found $found -Do $do)
 }
@@ -93,7 +93,7 @@ function Get-GiveServerLine {
     return (New-ChapterTwoLine -Id 'G-5' -Text $text -Result 'MISSING' -Found 'this session does not run as an administrator' -Do $do)
 }
 
-# The work of the step: the lines about Azure (NOT CHECKED when Azure does not answer), Active Directory, this server.
+# The work of the task: the lines about Azure (NOT CHECKED when Azure does not answer), Active Directory, this server.
 function Invoke-GiveOwnStep {
     param($Ctx, $Step)
     try { $lines = @(Get-GiveAzureLines -Give $Ctx.Give) }
@@ -108,7 +108,7 @@ function Invoke-GiveOwnStep {
     Write-ChapterTwoLines -Lines $lines
 }
 
-# Reads the step back: you may give all of it, or the step has gaps and says which lines.
+# Reads the task back: you may give all of it, or the task has gaps and says which lines.
 function Test-GiveOwnStep {
     param($Ctx, $Step)
     $null = $Ctx

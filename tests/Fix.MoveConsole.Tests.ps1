@@ -1,4 +1,4 @@
-# The results table of a flow (Flow/Summary.ps1) prints its title and the name of each step cleaned: phase 5 puts a VM's name into
+# The results table of a flow (Flow/Summary.ps1) prints its title and the name of each task cleaned: step 5 puts a VM's name into
 # both, and a VM's name is set by others than the operator. A control character (ESC, a carriage return) or a character that
 # reorders text becomes a question mark there, as everywhere else on the console. ASCII only: the characters are built from numbers.
 
@@ -27,7 +27,7 @@ Describe 'The results table of a flow shows names from outside cleaned' {
         @($global:HVConsole | Where-Object { "$_".Contains($script:Esc) -or "$_".Contains($script:Cr) }).Count | Should -Be 0
         @($global:HVConsole | Where-Object { "$_" -eq '  Move A0?[2A?[2K?OK to this server' }).Count | Should -Be 1
     }
-    It 'the name of step R.1 in its results row' {
+    It 'the name of task R.1 in its results row' {
         $ctx = @{ Name = ('VM' + $script:Esc + '[8m'); Run = @{}; Way = 'to this server' }
         $step = New-MoveCareOnStep -Id 'R.1' -Ctx $ctx
         $rows = @(Get-FlowRows -Steps @($step) -Rows @())
@@ -35,7 +35,7 @@ Describe 'The results table of a flow shows names from outside cleaned' {
         @($global:HVConsole | Where-Object { "$_".Contains($script:Esc) }).Count | Should -Be 0
         @($global:HVConsole | Where-Object { "$_" -like '*VM?`[8m*' }).Count | Should -Be 1
     }
-    It 'a title and a step name with a character that reorders text and a line break: shown as question marks, cut after cleaning' {
+    It 'a title and a task name with a character that reorders text and a line break: shown as question marks, cut after cleaning' {
         $rlo = [string][char]0x202E
         $name = 'Put ' + $rlo + 'X' + "`n" + ('y' * 60)
         $rows = @([pscustomobject]@{ Id = 'R.1'; Name = $name; Result = 'FAIL'; Seconds = 3; Detail = '' })

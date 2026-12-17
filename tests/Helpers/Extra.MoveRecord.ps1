@@ -1,4 +1,4 @@
-# The stand-in world of phase 5, part 8: the record of the moves (HyperV-Node.moves.json) as a file in the temp folder of the test.
+# The stand-in world of step 5, part 8: the record of the moves (HyperV-Node.moves.json) as a file in the temp folder of the test.
 # The product reads and writes a real file there. A test writes a record (a proof, entries, any text, a broken file) and blocks a
 # part of the file work (Set-HVMoveRecordBlock). ASCII only.
 
@@ -36,7 +36,7 @@ function global:Set-HVMoveRecord {
     return $path
 }
 
-# The record of phase 5 with a proof, as the product would have written it. -Care: 'proven', 'skipped' or 'failed' (-CareWhy says why);
+# The record of step 5 with a proof, as the product would have written it. -Care: 'proven', 'skipped' or 'failed' (-CareWhy says why);
 # -Clustered: @{ ids = @(...); error = '' } (Hyper-V's answer for the clustered test VM) or $null; -NoProof: a record without a proof;
 # -Repair: @{ cluster; node; at } (repairUnsafe); -Moves: entries (New-HVMoveEntry); -Computer: the computer that wrote it.
 function global:Set-HVMoveProof {

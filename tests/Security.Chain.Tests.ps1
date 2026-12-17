@@ -1,6 +1,6 @@
-# Security: the whole chain of phase 2 with hostile names. With the real Find-Cluster and the real
-# Get-DirectoryComputer a hostile answer ends the phase before anything is written and no commands file is made. With only the
-# first answer taken as given, the cluster asked itself does not list the hostile name, and the phase ends the same way. With the
+# Security: the whole chain of step 2 with hostile names. With the real Find-Cluster and the real
+# Get-DirectoryComputer a hostile answer ends the step before anything is written and no commands file is made. With only the
+# first answer taken as given, the cluster asked itself does not list the hostile name, and the step ends the same way. With the
 # cluster's answer taken as given (both first gates removed), the commands file that Active Directory's refusal saves still parses
 # and holds only the two AD commands (the last gate). ASCII only.
 
@@ -18,7 +18,7 @@ AfterAll {
     Restore-HVEnvironment
 }
 
-Describe 'Phase 2 with the real Find-Cluster: a hostile cluster answer ends it before any write' {
+Describe 'Step 2 with the real Find-Cluster: a hostile cluster answer ends it before any write' {
     BeforeEach {
         Reset-HV
         Install-HVMocks
@@ -30,7 +30,7 @@ Describe 'Phase 2 with the real Find-Cluster: a hostile cluster answer ends it b
         $global:HVWorld.AdFail = '*'
     }
 
-    It 'a cluster name with a line break and a command: exit 1, no file, no write, no question about steps' {
+    It 'a cluster name with a line break and a command: exit 1, no file, no write, no question about tasks' {
         $global:HVWorld.Cluster.Name = "AZL-OLD`nStart-Process calc #"
         Invoke-HVLinkRun | Should -Be 1
         (Get-HVLineMatch "^(WARN|FAIL) .*'AZL-OLD' answers with a name that is not a computer name").Count | Should -Be 1
@@ -67,7 +67,7 @@ Describe 'Phase 2 with the real Find-Cluster: a hostile cluster answer ends it b
     }
 }
 
-Describe 'Phase 2 with the real Find-Cluster: the cluster names a computer that is not one of its nodes' {
+Describe 'Step 2 with the real Find-Cluster: the cluster names a computer that is not one of its nodes' {
     BeforeEach {
         Reset-HV
         Install-HVMocks
@@ -101,7 +101,7 @@ Describe 'Phase 2 with the real Find-Cluster: the cluster names a computer that 
         (Get-HVLineMatch "says itself that it is a node of the cluster 'SQL-CLUSTER'\.").Count | Should -Be 1
         Get-HVCallCount 'Add-DirectoryDelegation' | Should -Be 0
     }
-    It 'the server does not answer at all: it gets nothing, the real nodes are written, and the phase is not complete (exit 1)' {
+    It 'the server does not answer at all: it gets nothing, the real nodes are written, and the step is not complete (exit 1)' {
         Set-HVNodeSays -W $global:HVWorld -Node 'PKI-CA01' -Confirms
         $global:HVWorld.Ports['pki-ca01.corp.example:5985'] = $false
         Invoke-HVLinkRun | Should -Be 1
@@ -113,7 +113,7 @@ Describe 'Phase 2 with the real Find-Cluster: the cluster names a computer that 
         $trace.Flag | Should -BeFalse
         $trace.Recorded | Should -Be 0
         Get-SecFile | Should -BeNullOrEmpty
-        (Get-HVLineMatch '^WARN Phase 2 is not complete for PKI-CA01: ').Count | Should -Be 1
+        (Get-HVLineMatch '^WARN Step 2 is not complete for PKI-CA01: ').Count | Should -Be 1
     }
     It 'the server does not answer and Active Directory refuses the writer: the commands for a domain administrator do not name it' {
         Set-HVNodeSays -W $global:HVWorld -Node 'PKI-CA01' -Confirms
@@ -128,7 +128,7 @@ Describe 'Phase 2 with the real Find-Cluster: the cluster names a computer that 
     }
 }
 
-Describe 'Phase 2 with only the first answer taken as given: the cluster asked itself does not list the hostile name' {
+Describe 'Step 2 with only the first answer taken as given: the cluster asked itself does not list the hostile name' {
     BeforeEach {
         Reset-HV
         Install-HVMocks
@@ -149,7 +149,7 @@ Describe 'Phase 2 with only the first answer taken as given: the cluster asked i
     }
 }
 
-Describe 'Phase 2 with the cluster answer taken as given: the commands file still holds only the AD commands' {
+Describe 'Step 2 with the cluster answer taken as given: the commands file still holds only the AD commands' {
     BeforeEach {
         Reset-HV
         Install-HVMocks
@@ -186,7 +186,7 @@ Describe 'Phase 2 with the cluster answer taken as given: the commands file stil
     }
 }
 
-Describe 'Phase 2 with the real Get-DirectoryComputer: a full name that does not fit its account is not taken' {
+Describe 'Step 2 with the real Get-DirectoryComputer: a full name that does not fit its account is not taken' {
     BeforeEach {
         Reset-HV
         Install-HVMocks

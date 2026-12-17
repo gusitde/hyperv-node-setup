@@ -1,4 +1,4 @@
-# The run of Setup-AzureLocalCluster.ps1: the banner, then the page of chapter 2, or one entry when -Entry
+# The run of Setup-AzureLocalCluster.ps1: the banner, then the page of chapter 2, or one step when -Step
 # names it. The log, the detail log and the end of the run are those of chapter 1 (Start/Entry.ps1 of the
 # module HyperVNode): chapter 2 writes into the same folder, with the same file names.
 
@@ -8,9 +8,9 @@ function Invoke-AzureLocalCluster {
     $ErrorActionPreference = 'Stop'
     if ($null -eq $Bound) { $Bound = @{} }
     Write-Banner
-    Write-Line 'INFO' 'Chapter 2 in this version is a dry run, except the steps that an entry names as real. A dry step changes nothing.'
+    Write-Line 'INFO' 'Chapter 2 in this version is a dry run, except the tasks that a step names as real. A dry task changes nothing.'
     if (Test-PreflightWrongEdition) { return 1 }
-    if ($Bound.ContainsKey('Entry')) { return (Invoke-ChapterTwoFromPage -Key ([int]$Bound['Entry'])) }
+    if ($Bound.ContainsKey('Step')) { return (Invoke-ChapterTwoFromPage -Key ([int]$Bound['Step'])) }
     if (Test-CanAsk) { return (Invoke-ChapterTwoPage) }
     Write-ChapterTwoList
     return 0

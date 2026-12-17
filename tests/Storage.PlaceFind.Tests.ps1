@@ -1,4 +1,4 @@
-# Phase 1 finds the saved place for the VMs again (DataTarget with its DataTargetId): after a renumbering, when it is
+# Step 1 finds the saved place for the VMs again (DataTarget with its DataTargetId): after a renumbering, when it is
 # gone, when key and identity name different places; in a settings file and in the questions. Fictional names only.
 
 BeforeAll { . (Join-Path $PSScriptRoot 'Helpers/Load.ps1') }
@@ -40,7 +40,7 @@ Describe 'Storage place: a settings file names the place' {
         Set-HVCanAsk $true
         Set-HVDefaultAnswer 'yes'
         Get-HVExit (Invoke-PhaseSetup -Cfg (& $script:Cfg @{ DataTarget = 'Disk1'; DataTargetId = 'raw:SOMEONE-ELSE' })) | Should -Be 1
-        $text = '^FAIL ' + [regex]::Escape($script:Gone) + '\. Mark it again \(the questions of phase 1\), or set DataTarget to a key of ' +
+        $text = '^FAIL ' + [regex]::Escape($script:Gone) + '\. Mark it again \(the questions of step 1\), or set DataTarget to a key of ' +
         'the STORAGE list above and DataTargetId to empty\.'
         (Get-HVLineMatch $text).Count | Should -Be 2
         @(Get-HVChangeCalls).Count | Should -Be 0
@@ -52,7 +52,7 @@ Describe 'Storage place: a settings file names the place' {
         $cfg = & $script:Cfg @{ DataTarget = 'E:'; DataTargetId = 'raw:UID-DATA' }
         Get-HVExit (Invoke-PhaseSetup -Cfg $cfg) | Should -Be 1
         $text = "^FAIL DataTarget 'E:' and the saved identity of the place \(DataTargetId\) name different places: E: and Disk1\. " +
-        'Mark it again \(the questions of phase 1\)'
+        'Mark it again \(the questions of step 1\)'
         (Get-HVLineMatch $text).Count | Should -Be 1
         @(Get-HVChangeCalls).Count | Should -Be 0
     }
@@ -68,7 +68,7 @@ Describe 'Storage place: a settings file names the place' {
         (Get-HVLineMatch "^INFO DataTarget 'Disk1' is not used: V: exists").Count | Should -Be 1
         @(Get-HVChangeCalls).Count | Should -Be 0
     }
-    It 'a free place whose size changed between the plan and the step: exit 3, nothing changed' {
+    It 'a free place whose size changed between the plan and the task: exit 3, nothing changed' {
         Set-HVStorage 'free'
         $script:Swap = $false
         Mock Read-Answer { Add-HVCall 'Read-Answer'; $script:Swap = $true; Get-HVNextAnswer -Prompt $Prompt }
@@ -83,7 +83,7 @@ Describe 'Storage place: a settings file names the place' {
         Set-HVDefaultAnswer 'yes'
         Get-HVExit (Invoke-PhaseSetup -Cfg (& $script:Cfg @{ DataTarget = 'Disk1Free' })) | Should -Be 3
         @(Get-HVChangeCalls).Count | Should -Be 0
-        (Get-HVLineMatch '^FAIL Step 1\.2 Storage failed: the free space on disk 1 changed since the plan').Count | Should -Be 1
+        (Get-HVLineMatch '^FAIL Task 1\.2 Storage failed: the free space on disk 1 changed since the plan').Count | Should -Be 1
     }
 }
 
@@ -138,7 +138,7 @@ Describe 'Storage place: the wizard finds the saved place again' {
         $c.DataTarget | Should -Be 'Disk1'
         $c.DataTargetId | Should -Be 'raw:UID-DATA'
     }
-    It 'no candidate at all: the notes, then the text of no place, and phase 1 ends with exit 1' {
+    It 'no candidate at all: the notes, then the text of no place, and step 1 ends with exit 1' {
         $global:HVWorld.Disks = @($global:HVWorld.Disks[0])
         $c = New-HVQuestionsCfg
         Get-HVExit (Invoke-PhaseSetup -Cfg $c) | Should -Be 1

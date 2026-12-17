@@ -1,4 +1,4 @@
-# Step 1.9, the answers: what Windows would ask at its first start is written into an answer file
+# Task 1.9, the answers: what Windows would ask at its first start is written into an answer file
 # on the disk of the VM (the computer name, the time zone, the language, the password of its
 # administrator), so that nothing is typed inside the VM. The password is typed at the console of
 # this server, twice, and not shown. It is not saved and not logged; on the disk of the VM it stands

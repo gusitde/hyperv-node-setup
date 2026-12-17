@@ -1,120 +1,152 @@
-# The first page in chapters (S-CHAP-1 to S-CHAP-9). Chapter 1 is every entry the page always had, under the number
-# or the letter it always had. Chapter 2 is the folder AzureLocalCluster next to the folder HyperVNode: its entries
-# stand under the numbers 20 and up, are started by their number, and never by Enter.
+# The first page in three groups (S-CHAP-1 to S-CHAP-9). The helpers stand first, under their letters. The steps are
+# numbered straight through: chapter 1 is the steps 1 to 6, chapter 2 the steps 7 to 17. Chapter 2 is the folder
+# AzureLocalCluster next to the folder HyperVNode: its steps are started by their number, and never by Enter.
 
 BeforeAll { . (Join-Path $PSScriptRoot 'Helpers/Load.ps1') }
 AfterAll { Restore-HVEnvironment }
 
-Describe 'The first page in chapters' {
+Describe 'The first page in three groups' {
     BeforeEach {
         Reset-HV
         Install-HVMocks
         $script:Cfg = @{ Source = 'a test source' }
     }
 
-    It 'S-CHAP-1: the page has two headings, chapter 1 over the entries 0 to 10 and chapter 2 over the entries 20 to 30' {
-        Set-HVAnswers @('10')
+    It 'S-CHAP-1: the page has three headings: Helpers over the letters, chapter 1 over the steps 1 to 6, chapter 2 over 7 to 17' {
+        Set-HVAnswers @('X')
         $null = Read-FirstPageChoice -Cfg $script:Cfg
         $text = $global:HVConsole -join "`n"
+        $help = $text.IndexOf("`n  Helpers`n")
         $one = $text.IndexOf('  Chapter 1 - The loaner: prepare it, scan the workloads, move the first workloads')
         $two = $text.IndexOf('  Chapter 2 - The new cluster: free one node, build the cluster on it, bring the others over')
-        $one | Should -BeGreaterThan 0
+        $help | Should -BeGreaterThan 0
+        $one | Should -BeGreaterThan $help
         $two | Should -BeGreaterThan $one
-        foreach ($n in 0..10) { [regex]::Match($text, "(?m)^\s+$n\) ").Index | Should -BeLessThan $two -Because "entry $n is of chapter 1" }
-        foreach ($n in 20..30) { [regex]::Match($text, "(?m)^\s+$n\) ").Index | Should -BeGreaterThan $two -Because "entry $n is of chapter 2" }
-        foreach ($key in 'R', '12', 'L', 'U', 'I') { [regex]::Match($text, "(?m)^\s+$key\) ").Index | Should -BeGreaterThan $two }
-        $text | Should -Match '(?m)^\s+20\) Requirements and rights: is everything there before the work starts\?$'
+        foreach ($key in 'R', 'D', 'T', 'P', 'F', 'S', 'L', 'U', 'I', 'X') {
+            $at = [regex]::Match($text, "(?m)^\s+$key\) ").Index
+            $at | Should -BeGreaterThan $help -Because "helper $key stands under Helpers"
+            $at | Should -BeLessThan $one -Because "helper $key stands before chapter 1"
+        }
+        foreach ($n in 1..6) {
+            $at = [regex]::Match($text, "(?m)^\s+$n\) Step $n - ").Index
+            $at | Should -BeGreaterThan $one -Because "step $n is of chapter 1"
+            $at | Should -BeLessThan $two -Because "step $n is of chapter 1"
+        }
+        foreach ($n in 7..17) { [regex]::Match($text, "(?m)^\s+$n\) Step $n - ").Index | Should -BeGreaterThan $two -Because "step $n is of chapter 2" }
+        $text | Should -Match '(?m)^\s+7\) Step 7 - Check the requirements\s+not run yet$'
+        $text | Should -Not -Match '(?i)\bphase\b|\bentry\b|\bentries\b'
     }
 
-    It 'S-CHAP-2: every key of chapter 1 still gives the entry it gave: the numbers, and R, 12, L, U and I' {
-        $want = [ordered]@{ '0' = 'storage'; '7' = 'check'; '8' = 'prepare'; '9' = 'settings'; 'R' = 'rights'; '12' = 'fix'; 'L' = 'logs'
+    It 'S-CHAP-2: every letter gives its helper, in capitals or not; the numbers 1 to 6 give the steps of chapter 1; X gives nothing' {
+        $want = [ordered]@{ 'R' = 'rights'; 'D' = 'storage'; 'T' = 'check'; 'P' = 'prepare'; 'F' = 'fix'; 'S' = 'settings'; 'L' = 'logs'
             'U' = 'update'; 'I' = 'import' }
         foreach ($key in $want.Keys) {
-            Set-HVAnswers @($key)
-            (Read-FirstPageChoice -Cfg $script:Cfg).Action | Should -Be $want[$key] -Because "key $key"
+            foreach ($typed in "$key", "$key".ToLower()) {
+                Set-HVAnswers @($typed)
+                (Read-FirstPageChoice -Cfg $script:Cfg).Action | Should -Be $want[$key] -Because "key $typed"
+            }
         }
-        foreach ($phase in 1..6) {
-            Set-HVAnswers @("$phase")
-            (Read-FirstPageChoice -Cfg $script:Cfg).Phase | Should -Be $phase
+        foreach ($step in 1..6) {
+            Set-HVAnswers @("$step")
+            (Read-FirstPageChoice -Cfg $script:Cfg).Phase | Should -Be $step
         }
-        Set-HVAnswers @('10')
-        Read-FirstPageChoice -Cfg $script:Cfg | Should -BeNullOrEmpty
+        foreach ($out in 'X', 'x') {
+            Set-HVAnswers @($out)
+            Read-FirstPageChoice -Cfg $script:Cfg | Should -BeNullOrEmpty
+        }
     }
 
-    It 'S-CHAP-3: a number of chapter 2 gives that entry, and choosing it runs the entry in this run' {
-        # Entry 30 is the last entry that will get real steps: until then it shows what a dry run of a whole entry is.
-        Set-HVAnswers @('30')
+    It 'S-CHAP-3: a number of chapter 2 gives that step, and choosing it runs the step in this run' {
+        # Step 17 is the last step that will get real tasks: until then it shows what a dry run of a whole step is.
+        Set-HVAnswers @('17')
         $entry = Read-FirstPageChoice -Cfg $script:Cfg
         $entry.Action | Should -Be 'chapter2'
-        $entry.Key | Should -Be 30
+        $entry.Key | Should -Be 17
         Set-HVCanAsk $false
         Invoke-FirstPageEntry -Entry $entry -Cfg $script:Cfg | Should -Be 0
-        ($global:HVConsole -join "`n") | Should -Match 'Entry 30 - Take down the old cluster and remove everything it left \(dry run\)'
+        ($global:HVConsole -join "`n") | Should -Match 'Step 17 - Take down the old cluster \(dry run\)'
         ($global:HVConsole -join "`n") | Should -Match 'totals: 0 done, 0 failed, 0 not done; 8 shown as a dry run: nothing was changed'
     }
 
-    It 'S-CHAP-4: Enter takes the next phase of chapter 1 or nothing, and never an entry of chapter 2' {
+    It 'S-CHAP-4: Enter takes the next step of chapter 1 or nothing, and never a step of chapter 2' {
         Set-HVAnswers @('')
         $picked = Read-FirstPageChoice -Cfg $script:Cfg -OfferNext $true
         "$($picked.Action)" | Should -Not -Be 'chapter2'
         $picked.Phase | Should -BeIn 1, 2, 3, 4
+        foreach ($n in 1..6) { Save-PhaseResult -Phase $n -Code 0 }
+        Set-HVAnswers @('')
+        (Read-FirstPageChoice -Cfg $script:Cfg -OfferNext $true).Phase | Should -Be 4 -Because 'with chapter 1 done, Enter still offers step 4, never step 7'
         Set-HVAnswers @('', '', '')
         Read-FirstPageChoice -Cfg $script:Cfg -OfferNext $false | Should -BeNullOrEmpty
     }
 
-    It 'S-CHAP-5: the first page and the page of chapter 2 show the same lines for the entries of chapter 2' {
+    It 'S-CHAP-5: the first page and the page of chapter 2 show the same lines for the steps of chapter 2' {
         $onFirst = @(Get-ChapterTwoPageEntries | ForEach-Object { "$($_.Key)) $($_.Text)" })
         foreach ($part in @(Get-ChapterTwoParts)) { . $part }
-        $onOwn = @(Get-ChapterTwoEntries | ForEach-Object { "$($_.Key)) $($_.Page)" })
-        $onFirst | Should -Be $onOwn
+        $fromData = @(Get-ChapterTwoEntries | ForEach-Object { "$($_.Key)) " + (Get-StepPageLine -Number $_.Key -Title $_.Title -Said 'not run yet') })
+        $onFirst | Should -Be $fromData
         $onFirst.Count | Should -Be 11
+        Set-HVAnswers @('X')
+        Read-ChapterTwoChoice | Should -Be 0
+        $own = $global:HVConsole -join "`n"
+        foreach ($line in $onFirst) { $own | Should -Match ('(?m)^\s+' + [regex]::Escape($line) + '$') }
     }
 
-    It 'S-CHAP-6: a kit without chapter 2 shows the first page as it always was: no heading, no entry from 20 on' {
+    It 'S-CHAP-6: a kit without chapter 2 shows the first page without it: the helpers and chapter 1, no step from 7 on' {
         Mock Get-ChapterTwoFolder { Join-Path $global:HVTempFolder 'no-such-folder' }
-        Set-HVAnswers @('10')
+        Set-HVAnswers @('X')
         $null = Read-FirstPageChoice -Cfg $script:Cfg
         $text = $global:HVConsole -join "`n"
-        $text | Should -Not -Match 'Chapter [12] - '
-        $text | Should -Not -Match '(?m)^\s+2\d\) '
-        @([regex]::Matches($text, '(?m)^\s+(R|12|L|U|I)\) ')).Count | Should -Be 5
-        Set-HVAnswers @('R')
+        $text | Should -Match '(?m)^  Helpers$'
+        $text | Should -Match '(?m)^  Chapter 1 - '
+        $text | Should -Not -Match 'Chapter 2 - '
+        $text | Should -Not -Match '(?m)^\s+([7-9]|1\d)\) '
+        @([regex]::Matches($text, '(?m)^\s+(R|D|T|P|F|S|L|U|I|X)\) ')).Count | Should -Be 10
+        $text | Should -Match '(?m)^  Status: chapter 1: 0 of 6 steps done$'
+        Set-HVAnswers @('7', 'R')
         (Read-FirstPageChoice -Cfg $script:Cfg).Action | Should -Be 'rights'
+        (Get-HVLineMatch '^WARN Choose 1 to 6, or R, D, T, P, F, S, L, U, I or X\.$').Count | Should -Be 1
     }
 
-    It 'S-CHAP-7: a folder of chapter 2 that is not as the zip holds it stops that entry with a sentence, and chapter 1 goes on' {
+    It 'S-CHAP-7: a folder of chapter 2 that is not as the zip holds it stops that step with a sentence, and the rest goes on' {
         Mock Get-ChapterTwoParts { throw 'the folder AzureLocalCluster is not as the zip holds it (missing: Flow/Entry.ps1).' }
-        $entry = @{ Text = 'x'; Phase = 0; Action = 'chapter2'; Key = 24 }
+        $entry = @{ Text = 'x'; Phase = 0; Action = 'chapter2'; Key = 11 }
         Invoke-FirstPageEntry -Entry $entry -Cfg $script:Cfg | Should -Be 1
         $said = @($global:HVLines | Where-Object { $_ -like 'FAIL Chapter 2 cannot start: the folder AzureLocalCluster is not as the zip holds it*' })
         $said.Count | Should -Be 1
-        Set-HVAnswers @('9')
+        Set-HVAnswers @('S')
         (Read-FirstPageChoice -Cfg $script:Cfg).Action | Should -Be 'settings'
     }
 
-    It 'S-CHAP-8: a data file of chapter 2 that cannot be read stops only its own entry: the page is shown and the others run' {
-        Mock Import-PowerShellDataFile { throw 'the file is cut short' } -ParameterFilter { "$LiteralPath" -like '*Entry24.psd1' }
-        Set-HVAnswers @('9')
+    It 'S-CHAP-8: a data file of chapter 2 that cannot be read stops only its own step: the page is shown and the others run' {
+        Mock Import-PowerShellDataFile { throw 'the file is cut short' } -ParameterFilter { "$LiteralPath" -like '*Step11.psd1' }
+        Set-HVAnswers @('S')
         (Read-FirstPageChoice -Cfg $script:Cfg).Action | Should -Be 'settings'
         $text = $global:HVConsole -join "`n"
-        $text | Should -Match '(?m)^\s+24\) Entry 24 of chapter 2: its file cannot be read \(copy the folder AzureLocalCluster from the zip again\)$'
-        foreach ($n in 0..10) { $text | Should -Match "(?m)^\s+$n\) " }
-        $text | Should -Match '(?m)^\s+25\) Hand the paused node to the new cluster \(it stays paused in the old one\)$'
+        $text | Should -Match '(?m)^\s+11\) Step 11 of chapter 2: its file cannot be read \(copy the folder AzureLocalCluster from the zip again\)$'
+        foreach ($n in @(1..10) + @(12..17)) { $text | Should -Match "(?m)^\s+$n\) Step $n - " }
+        $text | Should -Match '(?m)^\s+12\) Step 12 - Hand over the paused node\s+not run yet$'
         Set-HVCanAsk $false
-        Invoke-FirstPageEntry -Entry @{ Text = 'x'; Phase = 0; Action = 'chapter2'; Key = 24 } -Cfg $script:Cfg | Should -Be 1
-        $said = @($global:HVLines | Where-Object { $_ -like 'FAIL Entry 24 of chapter 2 cannot start: its steps cannot be read*' })
+        Invoke-FirstPageEntry -Entry @{ Text = 'x'; Phase = 0; Action = 'chapter2'; Key = 11 } -Cfg $script:Cfg | Should -Be 1
+        $said = @($global:HVLines | Where-Object { $_ -like 'FAIL Step 11 of chapter 2 cannot start: its tasks cannot be read*' })
         $said.Count | Should -Be 1
-        Invoke-FirstPageEntry -Entry @{ Text = 'x'; Phase = 0; Action = 'chapter2'; Key = 25 } -Cfg $script:Cfg | Should -Be 0
+        Invoke-FirstPageEntry -Entry @{ Text = 'x'; Phase = 0; Action = 'chapter2'; Key = 12 } -Cfg $script:Cfg | Should -Be 0
     }
 
-    It 'S-CHAP-9: a page offers the numbers that chapter 2 itself knows, and no other file of its folder' {
+    It 'S-CHAP-9: a page offers the numbers 7 to 17 and no other file of the folder; a step whose file is gone keeps its number' {
         $steps = Join-Path (Join-Path $global:HVTempFolder 'kit-with-one-more') 'Steps'
         $null = [System.IO.Directory]::CreateDirectory($steps)
         $real = Join-Path $global:HVRoot 'AzureLocalCluster/Steps'
-        [System.IO.File]::Copy((Join-Path $real 'Entry20.psd1'), (Join-Path $steps 'Entry20.psd1'), $true)
-        [System.IO.File]::Copy((Join-Path $real 'Entry30.psd1'), (Join-Path $steps 'Entry31.psd1'), $true)
+        [System.IO.File]::Copy((Join-Path $real 'Step7.psd1'), (Join-Path $steps 'Step7.psd1'), $true)
+        [System.IO.File]::Copy((Join-Path $real 'Step17.psd1'), (Join-Path $steps 'Step18.psd1'), $true)
         Mock Get-ChapterTwoFolder { Join-Path $global:HVTempFolder 'kit-with-one-more' }
-        @(Get-ChapterTwoPageEntries | ForEach-Object { $_.Key }) | Should -Be @(20)
-        @($script:ChapterTwoKeys) | Should -Be @(20..30)
+        $entries = @(Get-ChapterTwoPageEntries)
+        @($entries | ForEach-Object { $_.Key }) | Should -Be @(7..17)
+        $entries[0].Text | Should -Match '^Step 7 - Check the requirements +not run yet$'
+        foreach ($entry in @($entries | Select-Object -Skip 1)) {
+            $entry.Text | Should -Be "Step $($entry.Key) of chapter 2: its file cannot be read (copy the folder AzureLocalCluster from the zip again)"
+        }
+        @($entries | Where-Object { $_.Text -match '18' }).Count | Should -Be 0
+        @($script:ChapterTwoKeys) | Should -Be @(7..17)
     }
 }

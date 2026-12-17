@@ -1,10 +1,9 @@
-# Entry 27 of chapter 2: what the wizard shows for it and for each of its steps. The approved steps of 16 Dec 2026.
+# Step 14 of chapter 2: what the wizard shows for it and for each of its tasks.
 # The names, addresses and figures in the texts are examples: the dry run shows them as they stand here.
 # Word: how a question is answered: empty for y or n, yes for the typed word yes, or the exact word to type (Hint names it).
 @{
-    Key = 27
-    Title = 'Install a server through its iDRAC and register it with Azure Arc'
-    Page = 'Install a server through its iDRAC and register it with Azure Arc'
+    Key = 14
+    Title = 'Install a server'
     Runs = 'the loaner, through the iDRAC of the server and then the new system on it'
     Kind = 'It installs that server anew: the system on its boot mirror is replaced, and its data drives are cleared.'
     Lead = @(
@@ -14,11 +13,11 @@
     )
     Back = @(
         'None once Windows Setup has begun: the old system of the server is gone then. A failed',
-        'install is started again by choosing this entry again.'
+        'install is started again by choosing this step again.'
     )
-    Steps = @(
+    Tasks = @(
         @{
-            Id = '27.1'; Name = 'iDRAC'
+            Id = '14.1'; Name = 'iDRAC'
             Marks = @()
             What = @(
                 'asks which server of the parameters file is installed, takes the address of its iDRAC from',
@@ -26,10 +25,10 @@
                 'to go on with it. Before a password is typed, the iDRAC must name the service tag that the',
                 'parameters file names for this server. Then it asks for the user name and the password (not',
                 'shown, not logged, not saved) and reads model, service tag, health and power from the',
-                'server''s own page. The entry signs out of the iDRAC when it ends.'
+                'server''s own page. The step signs out of the iDRAC when it ends.'
             )
             Why = @(
-                'every later step acts on this server through its iDRAC. A wrong address would install the',
+                'every later task acts on this server through its iDRAC. A wrong address would install the',
                 'wrong server.'
             )
             Risk = @()
@@ -41,7 +40,7 @@
             Reads = 'the iDRAC at 10.10.60.11 is that of server 1: tag ABC1234, power On, health OK'
         },
         @{
-            Id = '27.2'; Name = 'Settings of the server'
+            Id = '14.2'; Name = 'Settings of the server'
             Marks = @(
                 'WRITES ONE FILE'
             )
@@ -72,19 +71,19 @@
             Reads = '8 of 8 lines are OK'
         },
         @{
-            Id = '27.3'; Name = 'Shut down the old system'
+            Id = '14.3'; Name = 'Shut down the old system'
             Marks = @(
                 'SWITCHES THE SERVER OFF'
             )
             What = @(
                 'the server is switched off through its iDRAC, after its service tag was typed. Before the',
-                'question the server is read once more, under the name it had when entry 26 read it. A server',
+                'question the server is read once more, under the name it had when step 13 read it. A server',
                 'that still has VMs, and a node of a running cluster that this wizard has not paused, are',
-                'never switched off from here; a name that now reaches another server fails the step. A',
-                'system that answers is asked to shut down, and the step waits, ten minutes at most: nothing',
+                'never switched off from here; a name that now reaches another server fails the task. A',
+                'system that answers is asked to shut down, and the task waits, ten minutes at most: nothing',
                 'is forced, and a system that does not shut down is left running. The same read tells which',
                 'of the disks of the server is the boot mirror, and the number is kept: the install goes to',
-                'that disk. A system that does not answer cannot be read: the step shows a picture of its',
+                'that disk. A system that does not answer cannot be read: the task shows a picture of its',
                 'screen, says that nobody read it, and asks it to shut down all the same; it is not forced',
                 'either, because it may still carry VMs. One case alone ends in a hard switch-off, two',
                 'minutes after the server was asked: within the last day an install of this wizard began on',
@@ -94,11 +93,11 @@
             )
             Why = @(
                 'the install starts the server from the install image, and that is done from a server that is',
-                'off. From here on a node that entry 24 paused is down in its old cluster. It stays a member',
+                'off. From here on a node that step 11 paused is down in its old cluster. It stays a member',
                 'of it: Azure Local takes no node out of a system.'
             )
             Risk = @(
-                'the server is off until step 27.5 has installed it. Until then its old system is still on',
+                'the server is off until task 14.5 has installed it. Until then its old system is still on',
                 'its boot mirror, and starts again when the server is switched on. For a system that does not',
                 'answer, look at the picture of its screen before you type its service tag: nobody read what',
                 'it carries.'
@@ -111,7 +110,7 @@
             Reads = 'AZN-01 is switched off'
         },
         @{
-            Id = '27.4'; Name = 'Install media'
+            Id = '14.4'; Name = 'Install media'
             Marks = @(
                 'WRITES FILES ON THIS SERVER',
                 'OPENS ONE PORT ON THIS SERVER'
@@ -121,7 +120,7 @@
                 'iDRAC; the one port with a link is proposed), which address of this server the iDRAC',
                 'reaches, the Azure Local image when the parameters do not name it, and the password of the',
                 'local administrator of the new system, twice, never shown. The disk that the system goes on',
-                'is the boot mirror, by the number that the old system of the server gave it (step 27.3 read',
+                'is the boot mirror, by the number that the old system of the server gave it (task 14.3 read',
                 'it; it is asked when nobody could read it). Then it builds the install image of this server:',
                 'the Azure Local image, with an answer file (the new name AZN-01, the time zone, the password',
                 'in the form that Setup reads, and that one disk) and two scripts. One is put into the',
@@ -143,9 +142,9 @@
             Risk = @(
                 'the install image holds the password of the local administrator in the form that Setup reads',
                 '(not encrypted). It lies in a folder that only administrators of this server can read, and',
-                'is deleted when this entry ends, however it ends. It travels to the iDRAC over HTTP: who can',
+                'is deleted when this step ends, however it ends. It travels to the iDRAC over HTTP: who can',
                 'listen on the management network between this server and the iDRAC could read it. When the',
-                'window is closed while the entry runs, the image stays until this step runs again, which',
+                'window is closed while the step runs, the image stays until this task runs again, which',
                 'deletes it first.'
             )
             Command = 'Mount-WindowsImage; New-NetFirewallRule; (the image is built); VirtualMedia.InsertMedia'
@@ -156,7 +155,7 @@
             Reads = 'the iDRAC holds the install image of AZN-01 (7 GB); port 47311 is open for it'
         },
         @{
-            Id = '27.5'; Name = 'Install'
+            Id = '14.5'; Name = 'Install'
             Marks = @(
                 'INSTALLS THE SYSTEM',
                 'NO WAY BACK'
@@ -166,7 +165,7 @@
                 'then runs alone, about 40 minutes with its own restarts: it replaces what is on the boot',
                 'mirror and touches no other drive. The wizard does not touch the server meanwhile. Once a',
                 'minute it says how much of the image the server has read, and takes a picture of its screen',
-                'through the iDRAC (the file is named). The step ends when the new system calls this server',
+                'through the iDRAC (the file is named). The task ends when the new system calls this server',
                 'under its planned name, or after 150 minutes without that call; it gives up after 15 minutes',
                 'when the iDRAC never read the image. However it ends, the server is told to start from its',
                 'own disk again, and the image is taken out of the virtual drive.'
@@ -188,17 +187,17 @@
             Reads = 'AZN-01 runs its new system and answers at 10.10.50.21; the virtual drive is empty again'
         },
         @{
-            Id = '27.6'; Name = 'First settings'
+            Id = '14.6'; Name = 'First settings'
             Marks = @(
                 'CHANGES THE NEW SERVER'
             )
             What = @(
                 'works in the new system, over its remote management, as its local administrator (the',
-                'password of step 27.4; a later run asks for it once). The system is proven first by its',
+                'password of task 14.4; a later run asks for it once). The system is proven first by its',
                 'service tag. Then three things are set, in the order of Microsoft''s page for the install:',
                 'Windows Update is locked; remote management refuses a sign-in with a plain password and a',
                 'message that is not encrypted; and the system gets its time sources, which you name (the DNS',
-                'servers of the parameters are proposed). The step reads back what it set, and compares the',
+                'servers of the parameters are proposed). The task reads back what it set, and compares the',
                 'clock of the new system with the clock of this server.'
             )
             Why = @(
@@ -215,7 +214,7 @@
             Reads = 'AZN-01: updates locked; remote management encrypted only; time from 2 source(s)'
         },
         @{
-            Id = '27.7'; Name = 'Data drives'
+            Id = '14.7'; Name = 'Data drives'
             Marks = @(
                 'ERASES THE DATA DRIVES OF THE SERVER',
                 'NO WAY BACK'
@@ -228,8 +227,8 @@
                 'is removed first. A system that is more than a fresh install is refused: a node of a',
                 'cluster, a member of a domain, a system that carries the database of a cluster. For a server',
                 'that was the paused node of an old cluster, the drives hold its share of that cluster''s',
-                'storage: the step reads that cluster now, through another of its nodes, and clears nothing',
-                'unless every volume of it is online there. Drives that are empty already leave the step out.'
+                'storage: the task reads that cluster now, through another of its nodes, and clears nothing',
+                'unless every volume of it is online there. Drives that are empty already leave the task out.'
             )
             Why = @(
                 'a new Azure Local system takes only empty drives. Its own readiness check fails on a drive',
@@ -253,7 +252,7 @@
             Reads = '6 data drive(s) of AZN-01 are empty; 6 drive(s) can be pooled; the disk of its system is as before'
         },
         @{
-            Id = '27.8'; Name = 'Verify'
+            Id = '14.8'; Name = 'Verify'
             Marks = @()
             What = @(
                 'reads the new system and judges it in six lines that are OK, MISSING or NOT CHECKED: the',
@@ -276,7 +275,7 @@
             Reads = '6 of 6 lines are OK'
         },
         @{
-            Id = '27.9'; Name = 'Register with Azure Arc'
+            Id = '14.9'; Name = 'Register with Azure Arc'
             Marks = @(
                 'CHANGES AZURE',
                 'NO WAY BACK BUT A NEW INSTALL'
@@ -285,7 +284,7 @@
                 'the new system registers itself with Azure Arc: in the subscription, the resource group and',
                 'the region of the parameters file, with the sign-in to Azure that this window holds (no',
                 'second sign-in is asked on the server). Microsoft''s own command does it, on the server; the',
-                'step waits until that command says that it succeeded, which takes minutes, or 40 to 45',
+                'task waits until that command says that it succeeded, which takes minutes, or 40 to 45',
                 'minutes and a restart when it brings the system to the version of the deployment first. Then',
                 'it reads in Azure that the machine is there and connected.'
             )

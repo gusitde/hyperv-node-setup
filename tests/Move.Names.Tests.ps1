@@ -1,4 +1,4 @@
-# Phase 5, the names, ids and paths that come from outside (Move/Names.ps1), and the names of the VMs of Azure Local itself
+# Step 5, the names, ids and paths that come from outside (Move/Names.ps1), and the names of the VMs of Azure Local itself
 # (Test-PlatformVMName, Scan/VMFacts.ps1). They decide where the files of a VM go, so a name that does not fit is never
 # used: the folder is then the VM's id. ASCII only: a special character is built from its number.
 

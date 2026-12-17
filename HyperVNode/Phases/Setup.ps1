@@ -1,8 +1,8 @@
-# Phase 1: set up this node. The server is read, the settings that are still missing are asked,
-# the dry run shows what would change, and then every change is a step of its own: explained,
+# Step 1: set up this node. The server is read, the settings that are still missing are asked,
+# the dry run shows what would change, and then every change is a task of its own: explained,
 # asked, made, and checked by reading the server again.
 
-# The ten steps of phase 1, each with what it has to do on this server.
+# The ten tasks of step 1, each with what it has to do on this server.
 function Get-SetupSteps {
     param($Cfg, $State)
     return @(
@@ -18,7 +18,7 @@ function Get-SetupSteps {
         (New-SetupStepVerify))
 }
 
-# Reads the server, asks what is missing and shows the dry run. Each part can end the phase: it
+# Reads the server, asks what is missing and shows the dry run. Each part can end the step: it
 # then leaves the exit code in State.Exit, and the parts after it are not run.
 function Read-PhaseSetup {
     param($Cfg, $State)
@@ -32,27 +32,27 @@ function Read-PhaseSetup {
     if ($null -eq $State.Exit) { Test-SetupChanges -Cfg $Cfg -State $State }
 }
 
-# Closes a pass: the restart that Hyper-V needs, a pass that goes on at once, or the end of the phase.
+# Closes a pass: the restart that Hyper-V needs, a pass that goes on at once, or the end of the step.
 # Windows restarts by itself (RestartIfNeeded) only when this very pass installed the role: the yes
-# to step 1.4 covered that restart, and its text said so. A role that was installed earlier and
+# to task 1.4 covered that restart, and its text said so. A role that was installed earlier and
 # still waits for its restart is restarted only after the typed yes of Request-SetupRestart.
 function Complete-PhaseSetup {
     param($Cfg, $State, [int]$Code)
     if ($Code -eq 10 -and -not $State.Installed) { Request-SetupRestart -Cfg $Cfg; return 10 }
     if ($Code -eq 10) {
         Write-Section 'RESTART'
-        Write-Line 'WARN' 'Windows must restart for Hyper-V. After the restart start the wizard and choose phase 1 again: it goes on at step 1.5.'
+        Write-Line 'WARN' 'Windows must restart for Hyper-V. After the restart start the wizard and choose step 1 again: it goes on at task 1.5.'
         if ($Cfg.RestartIfNeeded) { Restart-ForHyperV }
         return 10
     }
     if ($Code -ne 0 -or $State.Again) { return $Code }
-    Write-Line 'OK' "Phase 1 is complete: this server is a Hyper-V node, and the test VM $($Cfg.VMName) is built."
+    Write-Line 'OK' "Step 1 is complete: this server is a Hyper-V node, and the test VM $($Cfg.VMName) is built."
     Write-NextSteps -Cfg $Cfg -State $State
     return 0
 }
 
-# One pass of phase 1. Returns the exit code: 0 complete, 1 it cannot go on, 2 stopped by the
-# operator, 3 a step failed, 10 Windows must restart first.
+# One pass of step 1. Returns the exit code: 0 complete, 1 it cannot go on, 2 stopped by the
+# operator, 3 a task failed, 10 Windows must restart first.
 function Invoke-SetupPass {
     param($Cfg, $State)
     $State.Cfg = $Cfg
@@ -62,26 +62,26 @@ function Invoke-SetupPass {
         $stop = Confirm-PhaseSteps -Phase 1
         if ($null -ne $stop) { return $stop }
     }
-    $run = Invoke-FlowSteps -Title 'Phase 1 - Set up this node' -Steps (Get-SetupSteps -Cfg $Cfg -State $State) -Ctx $State
+    $run = Invoke-FlowSteps -Title 'Step 1 - Set up this node' -Steps (Get-SetupSteps -Cfg $Cfg -State $State) -Ctx $State
     return (Complete-PhaseSetup -Cfg $Cfg -State $State -Code $run.Exit)
 }
 
-# Phase 1. Returns the exit code of its last pass. A second pass follows at once when Hyper-V
+# Step 1. Returns the exit code of its last pass. A second pass follows at once when Hyper-V
 # started to run without a restart (only its PowerShell commands were missing).
 function Invoke-PhaseSetup {
     param($Cfg)
-    Write-Title 'Phase 1 - Set up this node'
+    Write-Title 'Step 1 - Set up this node'
     Write-Explain 'Turns this server into a Hyper-V node with one test VM: the ports, the place for the VMs, the firewall,',
         'the Hyper-V role, the host settings, the virtual switch, the ISO and the VM. It changes this server only.'
     if (Test-ThisIsClusterNode) { return 1 }
-    if (Stop-AtOpenFolder -What 'Phase 1') { return 1 }
+    if (Stop-AtOpenFolder -What 'Step 1') { return 1 }
     $state = New-SetupState
     $code = Invoke-SetupPass -Cfg $Cfg -State $state
     if (-not $state.Again -or $code -ne 0) { return $code }
-    Write-Line 'INFO' 'Hyper-V runs now, without a restart: the phase goes on with the steps 1.5 to 1.10.'
+    Write-Line 'INFO' 'Hyper-V runs now, without a restart: the step goes on with the tasks 1.5 to 1.10.'
     $state = New-SetupState
     $code = Invoke-SetupPass -Cfg $Cfg -State $state
-    if ($state.Again) { Write-Line 'WARN' 'Phase 1 is not complete: choose it again.'; return 1 }
+    if ($state.Again) { Write-Line 'WARN' 'Step 1 is not complete: choose it again.'; return 1 }
     return $code
 }
 

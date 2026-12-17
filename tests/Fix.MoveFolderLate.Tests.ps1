@@ -1,4 +1,4 @@
-# The destination folder of a move (phase 5): a folder or a junction that is made after the check of the move,
+# The destination folder of a move (step 5): a folder or a junction that is made after the check of the move,
 # and a folder INSIDE the destination folder. Hyper-V puts the configuration of the VM into <folder>\Virtual Machines, so a folder
 # there that a user owns, or a junction there, takes the files of the VM as the destination folder itself would. The folder is
 # therefore looked at again right before Move-VM, with every folder below it. ASCII only.
@@ -20,14 +20,14 @@ Describe 'Flow I: a folder made by a user after the check of I.1, while the role
             Set-HVFixOwner -Path 'V:\Hyper-V\X' -Owner (Get-HVFixBob)
         }
     }
-    It 'Move-VM never runs into the folder of bob; step I.4 fails with the owner named, and R.1 puts the role back' {
+    It 'Move-VM never runs into the folder of bob; task I.4 fails with the owner named, and R.1 puts the role back' {
         $code = Invoke-HVIn -Answers @('y', 'y', 'y', 'y')
         $global:HVFixSeenFolder | Should -Be 'V:\Hyper-V\X'
         Get-HVInCount 'Move-VM' | Should -Be 0
-        $text = ('^FAIL Step I\.4 Move failed: the folder at the destination was looked at again right before the move: the folder ' +
+        $text = ('^FAIL Task I\.4 Move failed: the folder at the destination was looked at again right before the move: the folder ' +
             'V:\\Hyper-V\\X on this server is there already and its owner is CORP\\bob, not an administrator: ')
         @(Get-HVLineMatch $text).Count | Should -Be 1
-        @(Get-HVLineMatch 'Nothing was moved\.$' | Where-Object { $_ -match 'Step I\.4' }).Count | Should -Be 1
+        @(Get-HVLineMatch 'Nothing was moved\.$' | Where-Object { $_ -match 'Task I\.4' }).Count | Should -Be 1
         Get-HVInCount 'Add-ClusterVirtualMachineRole' | Should -Be 1
         (Get-HVInWhere 'X') | Should -Be 'azl-n1'
         $code | Should -Be 3

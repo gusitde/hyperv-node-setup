@@ -1,4 +1,4 @@
-# Phase 5, what stops a move (Move/Blockers.ps1): one sentence each, all of them collected. The rows and the destinations are
+# Step 5, what stops a move (Move/Blockers.ps1): one sentence each, all of them collected. The rows and the destinations are
 # built by hand here (no stand-in cluster): a fact that a blocker needs and that could not be read stops the move as the
 # blocker would. ASCII only.
 

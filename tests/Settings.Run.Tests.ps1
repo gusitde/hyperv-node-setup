@@ -37,7 +37,7 @@ Describe 'Settings: a run with -ConfigFile' {
         $out[0] | Should -Be 1
         (Get-HVLineMatch '^FAIL Missing setting\(s\): NetAdapterName, IsoPath\.').Count | Should -Be 1
     }
-    It 'a complete file: no setting is asked, only the go question and the steps, and the VM is built' {
+    It 'a complete file: no setting is asked, only the go question and the tasks, and the VM is built' {
         Set-HVDefaultAnswer 'yes'
         $iso = New-HVIso -Dir $TestDrive
         $values = @{ SwitchName = 'ExtSwitch'; NetAdapterName = @('Port1'); IsoPath = $iso; VMName = 'FileVM' }

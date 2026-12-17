@@ -1,6 +1,6 @@
-# Step 20.3 of chapter 2 for real (S-SUB-1 to S-SUB-8): the Azure subscription. With the sign-in and the choices of step
-# 20.2 it reads whether the subscription is ready for a new Azure Local system: six lines, each OK, MISSING or NOT
-# CHECKED. It changes nothing. A line that is not OK does not stop the entry, and the row of the step then reads GAPS,
+# Task 7.3 of chapter 2 for real (S-SUB-1 to S-SUB-8): the Azure subscription. With the sign-in and the choices of task
+# 7.2 it reads whether the subscription is ready for a new Azure Local system: six lines, each OK, MISSING or NOT
+# CHECKED. It changes nothing. A line that is not OK does not stop the step, and the row of the task then reads GAPS,
 # never OK. The stand-in holds what Azure answers: Helpers/Extra.Who.ps1 and Helpers/Extra.Subscription.ps1.
 # Fictional names only. ASCII only.
 
@@ -8,7 +8,7 @@ BeforeAll {
     . (Join-Path $PSScriptRoot 'Helpers/Load.ps1')
     $script:C2Root = Join-Path $global:HVRoot 'AzureLocalCluster'
     foreach ($part in @((Import-PowerShellDataFile -LiteralPath (Join-Path $script:C2Root 'Parts.psd1')).Parts)) { . (Join-Path $script:C2Root $part) }
-    # The answers of step 20.2: the home tenant, the subscription Production, the group that is there, "the person who
+    # The answers of task 7.2: the home tenant, the subscription Production, the group that is there, "the person who
     # does the work", the first place. And the same with a new resource group, named rg-azl-new.
     $script:Plain = @('', '2', '1', '2', '1')
     $script:NewGroup = @('', '2', '2', 'rg-azl-new', '2', '1')
@@ -20,7 +20,7 @@ AfterAll {
     Restore-HVEnvironment
 }
 
-Describe 'Step 20.3: the Azure subscription' {
+Describe 'Task 7.3: the Azure subscription' {
     BeforeEach {
         Reset-HV
         Install-HVMocks
@@ -30,7 +30,7 @@ Describe 'Step 20.3: the Azure subscription' {
         Install-HVSubscriptionMocks
     }
 
-    # Given a subscription that is ready, and step 20.2 answered; When step 20.3 runs; Then it reads six lines, all OK,
+    # Given a subscription that is ready, and task 7.2 answered; When task 7.3 runs; Then it reads six lines, all OK,
     # and asks nothing; So that the work can start in Azure; As measured by the table, the six OK lines and the row OK.
     It 'S-SUB-1: a subscription that is ready reads six lines OK, asks nothing, and its row is OK' {
         $run = Invoke-HVSubscriptionRun -Answers $script:Plain
@@ -53,27 +53,27 @@ Describe 'Step 20.3: the Azure subscription' {
         @($text -split "`r?`n" | Where-Object { $_.Length -gt 104 }) | Should -BeNullOrEmpty
     }
 
-    # Given a provider that is not registered; When step 20.3 runs; Then its line is MISSING, names the provider and says
-    # that entry 21 registers it, the row reads GAPS, and the entry is not stopped; So that the scan reads everything
+    # Given a provider that is not registered; When task 7.3 runs; Then its line is MISSING, names the provider and says
+    # that step 8 registers it, the row reads GAPS, and the step is not stopped; So that the scan reads everything
     # and a gap never shows as OK; As measured by the line, the row, the exit code 1 and the totals of the table.
-    It 'S-SUB-2: a provider that is not registered is MISSING with what gives it; the row reads GAPS and the entry goes on' {
+    It 'S-SUB-2: a provider that is not registered is MISSING with what gives it; the row reads GAPS and the step goes on' {
         $global:HVWho.Providers['Microsoft.Insights'] = 'NotRegistered'
         $global:HVWho.Providers.Remove('Microsoft.Attestation')
         $run = Invoke-HVSubscriptionRun -Answers $script:Plain
         $run.Exit | Should -Be 1
         $run.Rows[1].Result | Should -Be 'GAPS'
         $run.Rows[1].Detail | Should -Be '5 of 6 lines are OK; MISSING: A-2'
-        $said = @(Get-HVLineMatch '^FAIL A-2 MISSING: 2 of 13 are not registered: Microsoft\.Attestation, Microsoft\.Insights\. Entry 21$')
+        $said = @(Get-HVLineMatch '^FAIL A-2 MISSING: 2 of 13 are not registered: Microsoft\.Attestation, Microsoft\.Insights\. Step 8$')
         $said.Count | Should -Be 1
         @(Get-HVLineMatch '^ registers them: an owner or a contributor of the subscription does that once\.$').Count | Should -Be 1
         @($global:HVLines | Where-Object { $_ -eq 'WARN checked: 5 of 6 lines are OK; MISSING: A-2' }).Count | Should -Be 1
         @($global:HVLines | Where-Object { $_ -like 'OK checked: 5 of 6*' }).Count | Should -Be 0
-        Write-FlowSummary -Title 'Entry 20' -Rows $run.Rows
+        Write-FlowSummary -Title 'Step 7' -Rows $run.Rows
         ($global:HVConsole -join "`n") | Should -Match 'totals: 1 done, 0 failed, 0 not done; 1 with gaps \(a line is missing or was not checked\)'
     }
 
-    # Given a region that Azure does not list for Azure Local, and a group that step 20.2 took from the list and that
-    # is gone; When step 20.3 runs; Then both lines are MISSING; and Given a new group whose name is free; Then its line
+    # Given a region that Azure does not list for Azure Local, and a group that task 7.2 took from the list and that
+    # is gone; When task 7.3 runs; Then both lines are MISSING; and Given a new group whose name is free; Then its line
     # is OK and the policies and locks are asked at the subscription; So that a wrong place is found before any work;
     # As measured by the lines and the scopes that were asked.
     It 'S-SUB-3: a region that Azure does not list, or a group that is gone, is MISSING; a new group with a free name is OK' {
@@ -85,7 +85,7 @@ Describe 'Step 20.3: the Azure subscription' {
         $global:HVWho.Account = ''
         $global:HVWho.Asked.Clear()
         (Invoke-HVSubscriptionRun -Answers $script:NewGroup).Rows[1].Result | Should -Be 'OK'
-        @($global:HVLines | Where-Object { $_ -eq 'OK A-4 the name rg-azl-new is free: entry 21 makes the group.' }).Count | Should -Be 1
+        @($global:HVLines | Where-Object { $_ -eq 'OK A-4 the name rg-azl-new is free: step 8 makes the group.' }).Count | Should -Be 1
         @($global:HVWho.Asked | Where-Object { $_ -like 'policies /subscriptions/11111111-1111-1111-1111-111111111111/providers/*' }).Count | Should -Be 7
         @($global:HVWho.Asked | Where-Object { $_ -like 'locks ?*' }).Count | Should -Be 0
         $global:HVWho.Account = ''
@@ -106,7 +106,7 @@ Describe 'Step 20.3: the Azure subscription' {
         $unread.Line.Found | Should -Be 'it could not be read: The token has expired'
     }
 
-    # Given a policy that refuses a kind of resource of the deployment; When step 20.3 runs; Then the line is MISSING and
+    # Given a policy that refuses a kind of resource of the deployment; When task 7.3 runs; Then the line is MISSING and
     # names the kind and the assignment; and Given Azure does not answer the question; Then the line is NOT CHECKED and
     # never OK; So that a refusal is known before a server is erased; As measured by the lines and the row GAPS.
     It 'S-SUB-4: a policy that refuses a resource of the deployment is MISSING and named; a question that Azure does not answer is NOT CHECKED' {
@@ -132,7 +132,7 @@ Describe 'Step 20.3: the Azure subscription' {
         ($global:HVConsole -join "`n") | Should -Match '(?m)^A-5\s+No policy refuses the resources of a deployment\s+NOT CHECKED\s*$'
     }
 
-    # Given a read-only lock on the resource group; When step 20.3 runs; Then the line is MISSING and names the lock; and
+    # Given a read-only lock on the resource group; When task 7.3 runs; Then the line is MISSING and names the lock; and
     # Given a lock that refuses deletes only; Then the line is OK and names it; So that a lock stops no deployment
     # half way; As measured by the lines.
     It 'S-SUB-5: a read-only lock is MISSING and named; a lock that refuses deletes only is named and OK' {
@@ -146,15 +146,15 @@ Describe 'Step 20.3: the Azure subscription' {
         @(Get-HVLineMatch '^OK A-6 1 lock\(s\) that refuse deletes only \(keep\): new resources are taken\.$').Count | Should -Be 1
     }
 
-    # Given a session that cannot ask, so that step 20.2 is left out; When the entry reaches step 20.3; Then it is left
+    # Given a session that cannot ask, so that task 7.2 is left out; When the step reaches task 7.3; Then it is left
     # out with its reason and Azure is not asked; So that a sign-in that happens to be on the server is never used
-    # without step 20.2; As measured by the SKIP row, its sentence and no call to Azure.
-    It 'S-SUB-6: when step 20.2 did not run, step 20.3 is left out with its reason and asks Azure nothing' {
+    # without task 7.2; As measured by the SKIP row, its sentence and no call to Azure.
+    It 'S-SUB-6: when task 7.2 did not run, task 7.3 is left out with its reason and asks Azure nothing' {
         Set-HVCanAsk $false
         $global:HVWho.Account = 'consultant@partner.example'
         $run = Invoke-HVSubscriptionRun -Answers @()
         $run.Rows[1].Result | Should -Be 'SKIP'
-        $run.Rows[1].Detail | Should -Be 'step 20.2 did not run this time: it signs in to Azure and says which subscription is read'
+        $run.Rows[1].Detail | Should -Be 'task 7.2 did not run this time: it signs in to Azure and says which subscription is read'
         $global:HVWho.Asked.Count | Should -Be 0
     }
 
@@ -175,13 +175,13 @@ Describe 'Step 20.3: the Azure subscription' {
         $unread.Found | Should -Be 'it could not be read: The token has expired'
     }
 
-    # Given the entry as the wizard shows it; When its head and its list are written; Then they name the three real
-    # steps; So that nobody takes a dry step for a real one; As measured by the head line and the title of the table.
-    It 'S-SUB-7: the entry names step 20.3 among its real steps, and says of it that it reads' {
+    # Given the step as the wizard shows it; When its head and its list are written; Then they name the three real
+    # tasks; So that nobody takes a dry task for a real one; As measured by the head line and the title of the table.
+    It 'S-SUB-7: the step names task 7.3 among its real tasks, and says of it that it reads' {
         Set-HVCanAsk $false
-        $null = Invoke-ChapterTwoEntry -Key 20
-        @(Get-HVLineMatch '^WARN IN THIS VERSION steps 20\.1, 20\.2, 20\.3.* do their work for real, each after its own questions\.').Count | Should -Be 1
-        ($global:HVConsole -join "`n") | Should -Match 'Entry 20 - Requirements and rights\s+\(steps 20\.1, 20\.2, 20\.3.* real, the others a dry run\)'
-        @($global:HVLines | Where-Object { $_ -eq 'INFO 20.3 The Azure subscription (real in this version): it reads' }).Count | Should -Be 1
+        $null = Invoke-ChapterTwoEntry -Key 7
+        @(Get-HVLineMatch '^WARN IN THIS VERSION tasks 7\.1, 7\.2, 7\.3.* do their work for real, each after its own questions\.').Count | Should -Be 1
+        ($global:HVConsole -join "`n") | Should -Match 'Step 7 - Check the requirements\s+\(tasks 7\.1, 7\.2, 7\.3.* real, the others a dry run\)'
+        @($global:HVLines | Where-Object { $_ -eq 'INFO 7.3 The Azure subscription (real in this version): it reads' }).Count | Should -Be 1
     }
 }

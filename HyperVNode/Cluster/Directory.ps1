@@ -72,7 +72,7 @@ function Get-DirectoryComputer {
 }
 
 # The wizard's own refusal to write (the last gate of Add-DirectoryDelegation), as an error that
-# carries a mark. By the mark the step that asked for the write tells it from a refusal of Active
+# carries a mark. By the mark the task that asked for the write tells it from a refusal of Active
 # Directory (Test-WriteGateRefusal), and says so.
 function New-WriteGateRefusal {
     $text = 'what was to be written is not the file service or the migration service of a computer: nothing was written'
@@ -146,7 +146,7 @@ function Get-MissingSpns {
 }
 
 # One change to a computer account, with the sentence the plan shows for it. To names the computers
-# whose names it adds (joined by commas); the step of the change names the same (Get-LinkWhat).
+# whose names it adds (joined by commas); the task of the change names the same (Get-LinkWhat).
 function New-DelegationChange {
     param($Ad, [string[]]$Add, [bool]$HasFlag, [string]$To)
     $what = @()

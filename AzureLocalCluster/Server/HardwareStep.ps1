@@ -1,11 +1,11 @@
-# Step 26.2 for real: the hardware. It reads, on the server that step 26.1 named, what a node of an Azure Local
+# Task 13.2 for real: the hardware. It reads, on the server that task 13.1 named, what a node of an Azure Local
 # system must have before anything is installed: UEFI, Secure Boot on, a TPM 2.0 that is ready, and virtualization.
 # Memory, processors and the network ports are shown as they are read: they are not judged here, Microsoft's own
-# checker judges them in step 26.3. It changes nothing and asks nothing. A line that is not OK does not stop the
-# entry: the row of this step then reads GAPS. In this version what a port is cabled to is not read.
+# checker judges them in task 13.3. It changes nothing and asks nothing. A line that is not OK does not stop the
+# step: the row of this task then reads GAPS. In this version what a port is cabled to is not read.
 
-# The step, from its texts in the data file.
-function New-ChapterTwoRealStep26x2 {
+# The task, from its texts in the data file.
+function New-ChapterTwoRealStep13x2 {
     param($Data)
     $step = @{ Id = "$($Data.Id)"; Name = "$($Data.Name)"; Marks = @($Data.Marks); What = @($Data.What); Why = @($Data.Why)
         Command = "$($Data.Command)"; Data = @{ Reads = "$($Data.Reads)"; Lines = @(); Facts = $null }; Again = $true }
@@ -15,11 +15,11 @@ function New-ChapterTwoRealStep26x2 {
     return (New-FlowStep @step)
 }
 
-# Why the step is left out this time, or '': step 26.1 of this run has not named the server.
+# Why the task is left out this time, or '': task 13.1 of this run has not named the server.
 function Get-HardwareStepLeftOut {
     param($Ctx)
     if ($Ctx.Server -and "$($Ctx.Server.Name)") { return '' }
-    return 'step 26.1 has not named the server in this run: it says which server is read here'
+    return 'task 13.1 has not named the server in this run: it says which server is read here'
 }
 
 # One judged line: OK with what was read, or MISSING with what was read and what sets it right.
@@ -60,7 +60,7 @@ function Get-HardwareRows {
     return $rows
 }
 
-# The work of the step: the read, the lines that are judged, and the facts that are only shown.
+# The work of the task: the read, the lines that are judged, and the facts that are only shown.
 function Invoke-HardwareStep {
     param($Ctx, $Step)
     $name = "$($Ctx.Server.Name)"
@@ -69,10 +69,10 @@ function Invoke-HardwareStep {
     $Step.Data.Lines = @(Get-HardwareLines -Facts $Step.Data.Facts)
     Write-ChapterTwoLines -Lines $Step.Data.Lines
     Write-Table (Get-HardwareRows -Facts $Step.Data.Facts)
-    Write-Line 'INFO' 'Memory, processors and ports are shown as read: Microsoft''s checker judges them in step 26.3.'
+    Write-Line 'INFO' 'Memory, processors and ports are shown as read: Microsoft''s checker judges them in task 13.3.'
 }
 
-# Reads the step back: every judged line is OK, or the step has gaps and says which lines.
+# Reads the task back: every judged line is OK, or the task has gaps and says which lines.
 function Test-HardwareStep {
     param($Step)
     $lines = @($Step.Data.Lines)

@@ -1,5 +1,5 @@
 # Storage Spaces virtual disks are places for the VMs, and a server from the field (a BOSS boot disk and a
-# Storage Spaces disk with E:) shows what the list and phase 1 do with them. Fictional names only.
+# Storage Spaces disk with E:) shows what the list and step 1 do with them. Fictional names only.
 
 BeforeAll { . (Join-Path $PSScriptRoot 'Helpers/Load.ps1') }
 AfterAll { Restore-HVEnvironment }

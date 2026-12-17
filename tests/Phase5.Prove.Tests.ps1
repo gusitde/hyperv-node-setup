@@ -1,5 +1,5 @@
-# Phase 5, flow T (HyperVNode/Phases/MoveProve.ps1): the proof of the path. It proves one thing: that a VM can be moved from the
-# cluster to this server. The wizard makes a test VM in the cluster and moves it to this server with the steps of flow I. The
+# Step 5, flow T (HyperVNode/Phases/MoveProve.ps1): the proof of the path. It proves one thing: that a VM can be moved from the
+# cluster to this server. The wizard makes a test VM in the cluster and moves it to this server with the tasks of flow I. The
 # scenarios S-PROVE-1 to S-PROVE-13, one case each, named after its id. Given is the set-up, When the action, Then and As measured
 # by the assertions. The world is the stand-in world of the moves; New-VM adds its VM to the node it names. Fictional names only.
 # ASCII only.
@@ -11,7 +11,7 @@ BeforeAll {
         $null = Initialize-HVIn -NoProof
         Install-HVProveWorld
     }
-    # Runs phase 5 and chooses "Prove the path" (1 on the page); -Answers follow in their order. Returns the exit code.
+    # Runs step 5 and chooses "Prove the path" (1 on the page); -Answers follow in their order. Returns the exit code.
     function global:Invoke-HVProve {
         param([string[]]$Answers = @('1', '1', 'y', 'y', 'y'))
         Clear-HVRun
@@ -31,10 +31,10 @@ AfterAll {
     Restore-HVEnvironment
 }
 
-Describe 'Phase 5: the proof of the path, from the cluster to this server' {
+Describe 'Step 5: the proof of the path, from the cluster to this server' {
     BeforeEach { Initialize-HVProve }
 
-    It 'S-PROVE-1: the wizard makes the test VM on the chosen node and volume, moves it here by the steps of flow I, and writes the proof' {
+    It 'S-PROVE-1: the wizard makes the test VM on the chosen node and volume, moves it here by the tasks of flow I, and writes the proof' {
         Invoke-HVProve | Should -Be 0
         $made = @(Get-HVInCalls 'New-VM')
         $made.Count | Should -Be 1
@@ -60,12 +60,12 @@ Describe 'Phase 5: the proof of the path, from the cluster to this server' {
         @($global:HVLines | Where-Object { $_ -like '*VM01-path*' }).Count | Should -Be 0 -Because 'the test VM of the proof is no VM from the cluster'
     }
 
-    It 'S-PROVE-2: the proof asks nothing about a missing proof and nothing about Azure, and its role step says that it is the test VM' {
+    It 'S-PROVE-2: the proof asks nothing about a missing proof and nothing about Azure, and its role task says that it is the test VM' {
         Invoke-HVProve | Should -Be 0
         @(Get-HVConsoleMatch 'Move VMs although the path is not proven\?').Count | Should -Be 0
         @(Get-HVConsoleMatch 'was NOT made in Azure').Count | Should -Be 0
         @(Get-HVConsoleMatch 'start by itself when this server restarts\?').Count | Should -Be 0
-        @(Get-HVConsoleMatch 'This is the test VM of the proof: whether this cluster lets a VM go is what this step shows\.').Count | Should -Be 1
+        @(Get-HVConsoleMatch 'This is the test VM of the proof: whether this cluster lets a VM go is what this task shows\.').Count | Should -Be 1
         @(Get-HVLineMatch '^WARN .*the path with it is not proven').Count | Should -Be 0
         @(Get-HVConsoleMatch 'Prove the path: make a test VM in the cluster and move it to this server').Count | Should -Be 1
         $state = "^INFO The path is not proven yet for AZL-OLD: 'Prove the path' makes a test VM in the cluster and moves it to this server\.$"
@@ -80,12 +80,12 @@ Describe 'Phase 5: the proof of the path, from the cluster to this server' {
         Get-HVProveProof | Should -BeNullOrEmpty
     }
 
-    It 'S-PROVE-4: the cluster role cannot be made: the step fails, the line says where the test VM is, no proof' {
+    It 'S-PROVE-4: the cluster role cannot be made: the task fails, the line says where the test VM is, no proof' {
         Mock Add-ClusterVirtualMachineRole { Add-HVMoveCall 'Add-ClusterVirtualMachineRole' @{ VMId = "$VMId" }; throw 'The cluster refused the role.' }
         Invoke-HVProve | Should -Be 3
         @(Get-HVInCalls 'New-VM').Count | Should -Be 1
         @(Get-HVInCalls 'Move-VM').Count | Should -Be 0
-        $failed = '^FAIL Step T\.1 Make the test VM in the cluster failed: the VM was made, but its cluster role was not: The cluster refused the role\.'
+        $failed = '^FAIL Task T\.1 Make the test VM in the cluster failed: the VM was made, but its cluster role was not: The cluster refused the role\.'
         @(Get-HVLineMatch $failed).Count | Should -Be 1
         $left = "^WARN The path is not proven\. The test VM VM01-path is on AZL-N1\. It holds nothing: move it with 'Move VMs from the cluster to this server'"
         @(Get-HVLineMatch $left).Count | Should -Be 1
@@ -137,10 +137,10 @@ Describe 'Phase 5: the proof of the path, from the cluster to this server' {
         (Test-HVInOrder @('THE RIGHTS THIS NEEDS', 'WHAT YOUR ACCOUNT HAS')) | Should -BeTrue
     }
 
-    It 'S-PROVE-10: the node refuses the account when the VM is made: the step says that the rights are not enough, and what is needed' {
+    It 'S-PROVE-10: the node refuses the account when the VM is made: the task says that the rights are not enough, and what is needed' {
         Mock New-VM { throw 'Access is denied. (0x80070005)' }
         Invoke-HVProve | Should -Be 3
-        $said = '^FAIL Step T\.1 Make the test VM in the cluster failed: Access is denied\. \(0x80070005\)\. The rights of your account .+ are not ' +
+        $said = '^FAIL Task T\.1 Make the test VM in the cluster failed: Access is denied\. \(0x80070005\)\. The rights of your account .+ are not ' +
             'enough for this: to make a VM on AZL-N1 the account must be an administrator of AZL-N1'
         @(Get-HVLineMatch $said).Count | Should -Be 1
         @(Get-HVLineMatch '^INFO No test VM was made\. The path is not proven\.$').Count | Should -Be 1
@@ -165,11 +165,11 @@ Describe 'Phase 5: the proof of the path, from the cluster to this server' {
     #   Given   the path is proven for this cluster by the move of a test VM (such a proof holds no answer of Hyper-V for a VM
     #           under the cluster's care), and Hyper-V objects to a VM that still has its cluster role,
     #   When    that VM is moved from the cluster to this server,
-    #   Then    nothing is asked about a missing proof, the plan shows the objection as a line, step I.3 asks Hyper-V again
+    #   Then    nothing is asked about a missing proof, the plan shows the objection as a line, task I.3 asks Hyper-V again
     #           once the role is gone, and the VM arrives,
     #   So that a proof made by this version does not stop the VMs of the cluster,
     #   As measured by the plan line, no question about the proof, one Remove-ClusterGroup, one Move-VM, and the VM here.
-    It 'S-PROVE-12: after this proof, what Hyper-V says about a VM under the care of the cluster is asked again at step I.3' {
+    It 'S-PROVE-12: after this proof, what Hyper-V says about a VM under the care of the cluster is asked again at task I.3' {
         $null = Initialize-HVIn
         $null = Set-HVMoveProof -Care 'proven'
         Clear-HVInVms
@@ -177,7 +177,7 @@ Describe 'Phase 5: the proof of the path, from the cluster to this server' {
         $global:HVWorld.MoveClusteredRefusal = @(@{ Message = 'The VM is clustered.'; MessageId = 21026 })
         Invoke-HVIn -Answers @('y', 'y', 'y') | Should -Be 0
         $line = "Hyper-V says The VM is clustered (message 21026) while the cluster cares for it; it is not known whether that " +
-            "only means 'clustered': checked again at step I.3 once the role is gone"
+            "only means 'clustered': checked again at task I.3 once the role is gone"
         (Get-HVInLines 'INFO' $line).Count | Should -Be 1
         (Test-HVInAsked 'Move VMs although the path is not proven?') | Should -BeFalse
         Assert-HVInCalls @{ 'Remove-ClusterGroup' = 1; 'Move-VM' = 1 }

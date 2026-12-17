@@ -72,7 +72,7 @@ function Get-BootMirrorProblem {
     if (-not $state -or $state -eq 'Online') { return $null }
     $found = "it is $state, not whole"
     if (@($Volume.Running).Count -gt 0) { $found += " ($(@($Volume.Running) -join ', '))" }
-    return @{ Found = $found; Do = 'Replace the drive that failed, or wait for the rebuild to end: then choose this entry again.' }
+    return @{ Found = $found; Do = 'Replace the drive that failed, or wait for the rebuild to end: then choose this step again.' }
 }
 
 # B-6: the virtual disk of the card is a mirror (RAID 1) of both drives, and online.

@@ -1,6 +1,6 @@
-# Phase 2 writes delegation only to the accounts of the nodes themselves, and only when the cluster's computers are in the
+# Step 2 writes delegation only to the accounts of the nodes themselves, and only when the cluster's computers are in the
 # Active Directory domain of this host. In another domain, or when the domain of the cluster cannot be read (Find-Cluster gives
-# AdDomain), the phase stops before any account is looked up or written. Equal domain and another DNS suffix: linked normally.
+# AdDomain), the step stops before any account is looked up or written. Equal domain and another DNS suffix: linked normally.
 # Get-ComputerAdDomain reads the domain of a computer. Fictional names only.
 
 BeforeAll {
@@ -18,7 +18,7 @@ BeforeAll {
 }
 AfterAll { Clear-HVExtraReview; Restore-HVEnvironment }
 
-Describe 'Phase 2: the cluster is in another Active Directory domain' {
+Describe 'Step 2: the cluster is in another Active Directory domain' {
     BeforeEach {
         Reset-HV
         Install-HVMocks
@@ -35,7 +35,7 @@ Describe 'Phase 2: the cluster is in another Active Directory domain' {
         Get-HVCallCount 'Add-DirectoryDelegation' | Should -Be 0
         @($global:HVAdCalls).Count | Should -Be 0
         @(Get-HVChangeCalls).Count | Should -Be 0
-        (Get-HVLineMatch '^OK Phase 2 is complete').Count | Should -Be 0
+        (Get-HVLineMatch '^OK Step 2 is complete').Count | Should -Be 0
     }
     It 'no account of a node is looked up before the stop: the accounts of corp.example under the same short names are not read' {
         Invoke-HVLinkRun | Should -Be 1
@@ -62,7 +62,7 @@ Describe 'Phase 2: the cluster is in another Active Directory domain' {
     }
 }
 
-Describe 'Phase 2: the Active Directory domain of the cluster cannot be read' {
+Describe 'Step 2: the Active Directory domain of the cluster cannot be read' {
     BeforeEach {
         Reset-HV
         Install-HVMocks
@@ -72,11 +72,11 @@ Describe 'Phase 2: the Active Directory domain of the cluster cannot be read' {
         Set-HVDefaultAnswer 'yes'
         $script:Unread = '^FAIL The link with AZL-OLD: the Active Directory domain of the cluster AZL-OLD could not be read ' +
             '\(its computers did not say which domain they are in\)\. The link is made only when it is the domain of this host ' +
-            '\(corp\.example\): nothing was looked up or written\. Choose phase 2 again; when it stays so, check that your account ' +
+            '\(corp\.example\): nothing was looked up or written\. Choose step 2 again; when it stays so, check that your account ' +
             'may read WMI on the cluster nodes$'
     }
 
-    It 'whatever the names say, the phase stops: other suffix on the cluster side, exit 1, nothing looked up, nothing written' {
+    It 'whatever the names say, the step stops: other suffix on the cluster side, exit 1, nothing looked up, nothing written' {
         & $script:SetCluster '' 'hci.example'
         Invoke-HVLinkRun | Should -Be 1
         (Get-HVLineMatch $script:Unread).Count | Should -Be 1
@@ -90,7 +90,7 @@ Describe 'Phase 2: the Active Directory domain of the cluster cannot be read' {
         Invoke-HVLinkRun | Should -Be 1
         (Get-HVLineMatch $script:Unread).Count | Should -Be 1
         @($global:HVAdCalls).Count | Should -Be 0
-        (Get-HVLineMatch '^OK Phase 2 is complete').Count | Should -Be 0
+        (Get-HVLineMatch '^OK Step 2 is complete').Count | Should -Be 0
     }
     It 'no question is asked and the accounts keep their delegation and their flags' {
         & $script:SetCluster '' 'corp.example'
@@ -102,7 +102,7 @@ Describe 'Phase 2: the Active Directory domain of the cluster cannot be read' {
     }
 }
 
-Describe 'Phase 2: the same domain and another DNS suffix is linked normally' {
+Describe 'Step 2: the same domain and another DNS suffix is linked normally' {
     BeforeEach {
         Reset-HV
         Install-HVMocks
@@ -117,7 +117,7 @@ Describe 'Phase 2: the same domain and another DNS suffix is linked normally' {
         Invoke-HVLinkRun | Should -Be 0
         @($global:HVAdCalls).Count | Should -Be 4
         (Get-HVLineMatch 'may belong to another computer').Count | Should -Be 0
-        (Get-HVLineMatch '^OK Phase 2 is complete').Count | Should -Be 1
+        (Get-HVLineMatch '^OK Step 2 is complete').Count | Should -Be 1
     }
     It 'the node is reached under the name its account gives (the checks go to the dNSHostName)' {
         $link = Get-ClusterLink -Cfg (New-HVCfg -Extra @{ ClusterName = 'AZL-OLD' }) -Running $true

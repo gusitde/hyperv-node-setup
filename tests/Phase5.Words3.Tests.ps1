@@ -1,6 +1,6 @@
-# The words of phase 5 after the console report of stage I2 (S-WORDS-3): the lines of a move by copy that may be broken off, what
+# The words of step 5 after the console report of stage I2 (S-WORDS-3): the lines of a move by copy that may be broken off, what
 # the record shows of a VM still at its source, the start action of a VM that was off, the role facts not set again, the totals
-# and the head of a step left out, the zone of a time, the discard through WMI in a repair, and the END entry of a run stopped
+# and the head of a task left out, the zone of a time, the discard through WMI in a repair, and the END entry of a run stopped
 # from outside. Fictional names only. ASCII only.
 
 BeforeAll {
@@ -17,26 +17,26 @@ BeforeAll {
 }
 AfterAll { Restore-HVEnvironment }
 
-Describe 'The words of phase 5 after stage I2' {
+Describe 'The words of step 5 after stage I2' {
     BeforeEach { Initialize-HVMoveTest }
 
-    # S-WORDS-3 Every line of phase 5 says what was read, in words that hold for the case at hand.
+    # S-WORDS-3 Every line of step 5 says what was read, in words that hold for the case at hand.
     #   Given   a move by copy of APP-OUT05 from this server to AZL-N1, off and running; a copy of it from AZL-N1 broken off while it
-    #           was turned off, after step I.2 removed its role 'APP-OUT05' (the record says so); open entries whose copy mark is
+    #           was turned off, after task I.2 removed its role 'APP-OUT05' (the record says so); open entries whose copy mark is
     #           open, or repaired; a VM of flow I with a role that was off before its move; an old role whose facts are those of a
-    #           new role but for its priority; a flow whose check found what stops the work, with a step left out after it; the
+    #           new role but for its priority; a flow whose check found what stops the work, with a task left out after it; the
     #           time now; a planned VM that only WMI discarded in a repair; and a run stopped from outside,
-    #   When    phase 5 writes its lines, its texts and its results table, the record takes a time, and the detail log ends,
+    #   When    step 5 writes its lines, its texts and its results table, the record takes a time, and the detail log ends,
     #   Then    the break line names the computer and offers no start for a VM that is off; the broken copy says "turned off",
     #           that nothing was copied, that the role was removed at I.2, and offers R.1 before the start; a VM still here is
     #           said with its copy broken off, or repaired; the VM that was off gets an INFO line and is asked; only the priority
-    #           is named as not set again; the totals say what "not done" holds, and the step left out shows no What after
+    #           is named as not set again; the totals say what "not done" holds, and the task left out shows no What after
     #           the check (it does, on its own); a time carries its zone and is taken by the record and the age of a scan; the
     #           repair's OK line says to start the wizard again on a delete; the END entry says that the "pipeline has been
     #           stopped" lines belong to the stop,
     #   So that the person is never told more, or other, than the wizard read,
     #   As measured by the texts, the lines, the console and the detail log.
-    It 'S-WORDS-3: the lines of phase 5 hold for the case at hand' {
+    It 'S-WORDS-3: the lines of step 5 hold for the case at hand' {
         # (a) the line before a move by copy (since S-WORDS-5 (y): this server is named)
         $server = "$env:COMPUTERNAME".ToUpperInvariant()
         Get-MoveCopyBreakText -Plan (New-Words3Plan -State 'Off') | Should -BeExactly ("If this window closes during the copy, APP-OUT05 stays on " +
@@ -52,9 +52,9 @@ Describe 'The words of phase 5 after stage I2' {
         @($global:HVLines) | Should -Be @(
             ('WARN The copy was broken off. APP-OUT05 is on AZL-N1, whole: it was being turned off for its copy (it was Running before), and ' +
                 'nothing was copied yet.'),
-            ("WARN Nothing was copied to this server yet. Its cluster role 'APP-OUT05' was removed at step I.2 (the record says so). The next " +
-                'start of the wizard names this copy and offers to put its cluster role back (step R.1), and then to start APP-OUT05 again on ' +
-                'AZL-N1; when it cannot offer step R.1, it offers the start only once the role is back.'),
+            ("WARN Nothing was copied to this server yet. Its cluster role 'APP-OUT05' was removed at task I.2 (the record says so). The next " +
+                'start of the wizard names this copy and offers to put its cluster role back (task R.1), and then to start APP-OUT05 again on ' +
+                'AZL-N1; when it cannot offer task R.1, it offers the start only once the role is back.'),
             ("INFO The lines 'TerminatingError(): `"The pipeline has been stopped.`"' in the log of the console belong to this stop and are not " +
                 'errors: PowerShell writes one for each command the stop runs through.'))
 
@@ -78,7 +78,7 @@ Describe 'The words of phase 5 after stage I2' {
         Clear-HVRun
         Write-MoveStartLine -Ctx $off
         @($global:HVLines) | Should -Be @(('INFO APP-OFF05 is off, and has the start action Nothing: once you start it, it does not start by itself ' +
-                'when this server restarts. You are asked after this step.'))
+                'when this server restarts. You are asked after this task.'))
         $off.StartAsk | Should -BeTrue
 
         # (g) the facts of an old role that the new role does not carry over (since S-WORDS-4 (u): compared with the new role read back)
@@ -90,9 +90,9 @@ Describe 'The words of phase 5 after stage I2' {
             Should -BeExactly "The wizard does not set again: priority High (3000). The cluster's administrator sets them in Failover Cluster Manager."
 
         # (h) the What of T.7 tells the same story as its line
-        (New-MoveTestVerifyStep -Ctx @{}).What[0] | Should -Match 'when they differ now \(the cluster role of step T\.3 sets the start action to Nothing'
+        (New-MoveTestVerifyStep -Ctx @{}).What[0] | Should -Match 'when they differ now \(the cluster role of task T\.3 sets the start action to Nothing'
 
-        # (i) the totals, and the head of a step that is left out
+        # (i) the totals, and the head of a task that is left out
         $rows = @([pscustomobject]@{ Id = 'O.1'; Name = 'Check'; Result = 'STOP'; Seconds = 3; Detail = ''; Found = $true },
             [pscustomobject]@{ Id = 'O.2'; Name = 'Move'; Result = 'SKIP'; Seconds = 0; Detail = 'the check found what stops the move' })
         Write-FlowSummary -Title 'T' -Rows $rows
@@ -101,7 +101,7 @@ Describe 'The words of phase 5 after stage I2' {
         $check = New-FlowStep -Id 'O.1' -Name 'Check' -What @('reads the VM') -Action { } -Check { New-StepCheck -Ok $true -Good 'it stops' -Stops }
         Clear-HVRun
         $null = Invoke-FlowSteps -Title 'T' -Steps @($out) -Ctx @{ Exit = $null }
-        @(Get-HVConsoleMatch 'What: reads where the VM is').Count | Should -Be 1 -Because 'a step left out on its own says what it would do'
+        @(Get-HVConsoleMatch 'What: reads where the VM is').Count | Should -Be 1 -Because 'a task left out on its own says what it would do'
         Clear-HVRun
         $null = Invoke-FlowSteps -Title 'T' -Steps @($check, $out) -Ctx @{ Exit = $null }
         @(Get-HVConsoleMatch 'What: reads where the VM is').Count | Should -Be 0 -Because 'after a check that found what stops the work it does not run'

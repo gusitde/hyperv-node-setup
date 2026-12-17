@@ -1,4 +1,4 @@
-# Step 1.6 on a switch that exists: the VLAN move that an earlier run left half done is finished (the host card
+# Task 1.6 on a switch that exists: the VLAN move that an earlier run left half done is finished (the host card
 # gets the VLAN, the drivers lose it), and the host card rules around it. A session that can ask says yes.
 
 BeforeAll { . (Join-Path $PSScriptRoot 'Helpers/Load.ps1') }

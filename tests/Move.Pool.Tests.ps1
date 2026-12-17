@@ -1,4 +1,4 @@
-# Phase 5, the storage pool under a shared volume (Move/Pool.ps1): a thin volume can show more free space than its pool has, and every
+# Step 5, the storage pool under a shared volume (Move/Pool.ps1): a thin volume can show more free space than its pool has, and every
 # volume of the cluster takes its room from one pool. Read over CIM on a node, read only, never throws. ASCII only.
 
 BeforeAll {

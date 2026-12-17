@@ -1,6 +1,6 @@
 # A folder of the wizard that is not on the server's own disk. On a file share (\\server\share,
 # or a drive that leads to one) the permissions are those of the file server, whose administrators and system count as this
-# server's by their numbers. Such a folder counts as open for phase 1, phase 2, phase 5 and "Prepare the test VM for a move": exit code 1,
+# server's by their numbers. Such a folder counts as open for step 1, step 2, step 5 and "Prepare the test VM for a move": exit code 1,
 # a FAIL line that says why, no change. A drive whose type cannot be read counts as not fixed. The entries that only read go
 # on with a WARN. The type of the drive comes from the world (key DriveType); a share whose permissions look trusted comes from stand-in lists. ASCII only.
 
@@ -19,7 +19,7 @@ BeforeAll {
     function script:Get-PlaceWarn {
         param([string]$Folder, [string]$Place)
         return ("WARN The folder of the wizard ($Folder) $Place. The wizard changes a server only when it is started from a folder on " +
-            "the server's own disk, so phase 1, phase 2, phase 5 and `"Prepare the test VM for a move`" do not start from it. $script:Copy. " +
+            "the server's own disk, so step 1, step 2, step 5 and `"Prepare the test VM for a move`" do not start from it. $script:Copy. " +
             'Take a saved file along only after you have read it.')
     }
     function script:Get-ExactLines { param([string]$Line) return @($global:HVLines | Where-Object { $_ -ceq $Line }) }
@@ -108,37 +108,37 @@ Describe 'Stop-AtOpenFolder: the folder of the wizard on a file share whose perm
         }
     }
 
-    It 'the permissions find nothing, and still phase 2 is not started: the FAIL line says the folder is on a file share' {
+    It 'the permissions find nothing, and still step 2 is not started: the FAIL line says the folder is on a file share' {
         @(Get-OpenFolderWritersReal -Path $script:Share).Count | Should -Be 0 -Because 'the numbers of the file server look trusted'
-        Stop-AtOpenFolder -What 'Phase 2' | Should -BeTrue
-        @(Get-ExactLines (Get-PlaceFail -What 'Phase 2' -Folder $script:Share -Place 'is on a file share')).Count | Should -Be 1
+        Stop-AtOpenFolder -What 'Step 2' | Should -BeTrue
+        @(Get-ExactLines (Get-PlaceFail -What 'Step 2' -Folder $script:Share -Place 'is on a file share')).Count | Should -Be 1
         (Get-HVLineMatch '^FAIL ').Count | Should -Be 1
     }
-    It 'the same permissions in a folder on a fixed drive of this server: phase 2 starts' {
+    It 'the same permissions in a folder on a fixed drive of this server: step 2 starts' {
         Mock Get-ScriptFolder { 'C:\Program Files\HyperV-Node-Setup' }
-        Stop-AtOpenFolder -What 'Phase 2' | Should -BeFalse
+        Stop-AtOpenFolder -What 'Step 2' | Should -BeFalse
         (Get-HVLineMatch '^FAIL ').Count | Should -Be 0
     }
     It 'a drive letter that leads to the share (type Network): not started, the FAIL line names the type' {
         Mock Get-ScriptFolder { 'Z:\HyperV-Node-Setup' }
         $global:HVWorld.DriveType = 'Network'
-        Stop-AtOpenFolder -What 'Phase 2' | Should -BeTrue
+        Stop-AtOpenFolder -What 'Step 2' | Should -BeTrue
         $place = 'is on a drive of the type Network, not on a fixed drive of this server'
-        @(Get-ExactLines (Get-PlaceFail -What 'Phase 2' -Folder 'Z:\HyperV-Node-Setup' -Place $place)).Count | Should -Be 1
+        @(Get-ExactLines (Get-PlaceFail -What 'Step 2' -Folder 'Z:\HyperV-Node-Setup' -Place $place)).Count | Should -Be 1
     }
     It 'a drive whose type cannot be read: not started, the FAIL line says that it could not be read' {
         Mock Get-ScriptFolder { 'C:\HyperV-Node-Setup' }
         $global:HVWorld.DriveType = ''
-        Stop-AtOpenFolder -What 'Phase 1' | Should -BeTrue
+        Stop-AtOpenFolder -What 'Step 1' | Should -BeTrue
         $place = 'is on a drive whose type could not be read'
-        @(Get-ExactLines (Get-PlaceFail -What 'Phase 1' -Folder 'C:\HyperV-Node-Setup' -Place $place)).Count | Should -Be 1
+        @(Get-ExactLines (Get-PlaceFail -What 'Step 1' -Folder 'C:\HyperV-Node-Setup' -Place $place)).Count | Should -Be 1
     }
 }
 
 Describe 'A folder that is not on the server''s own disk: what changes something does not start' {
     It '<What>, drive type "<Type>": exit code 1, the FAIL line, no change, no question' -ForEach @(
-        @{ What = 'Phase 1'; Run = 'setup'; Type = 'Network'; Place = 'is on a drive of the type Network, not on a fixed drive of this server' }
-        @{ What = 'Phase 2'; Run = 'link'; Type = 'Removable'; Place = 'is on a drive of the type Removable, not on a fixed drive of this server' }
+        @{ What = 'Step 1'; Run = 'setup'; Type = 'Network'; Place = 'is on a drive of the type Network, not on a fixed drive of this server' }
+        @{ What = 'Step 2'; Run = 'link'; Type = 'Removable'; Place = 'is on a drive of the type Removable, not on a fixed drive of this server' }
         @{ What = 'The preparation of the test VM'; Run = 'prepare'; Type = ''; Place = 'is on a drive whose type could not be read' }
     ) {
         $cfg = Initialize-PlaceRun -Run $Run
@@ -150,11 +150,11 @@ Describe 'A folder that is not on the server''s own disk: what changes something
         @($global:HVAdCalls).Count | Should -Be 0
         Get-HVCallCount 'Read-Answer' | Should -Be 0
     }
-    It 'phase 2 started from \\fs01\tools\HyperV-Node-Setup: exit code 1, nothing written to Active Directory, no commands file' {
+    It 'step 2 started from \\fs01\tools\HyperV-Node-Setup: exit code 1, nothing written to Active Directory, no commands file' {
         $cfg = Initialize-PlaceRun -Run 'link'
         Mock Get-ScriptFolder { $script:Share }
         Invoke-PlaceRun -Run 'link' -Cfg $cfg | Should -Be 1
-        @(Get-ExactLines (Get-PlaceFail -What 'Phase 2' -Folder $script:Share -Place 'is on a file share')).Count | Should -Be 1
+        @(Get-ExactLines (Get-PlaceFail -What 'Step 2' -Folder $script:Share -Place 'is on a file share')).Count | Should -Be 1
         @($global:HVAdCalls).Count | Should -Be 0
         Get-HVCallCount 'Find-Cluster' | Should -Be 0 -Because 'the cluster is not even looked up'
         Test-Path -LiteralPath (Join-Path (Get-HVFolder) 'HyperV-Node.delegation-commands.txt') | Should -BeFalse
@@ -180,9 +180,9 @@ Describe 'A folder that is not on the server''s own disk: what only reads goes o
             NetAdapterName = @('Port1') }
     }
 
-    It 'phase 3: complete, with the WARN once and without a refusal' {
+    It 'step 3: complete, with the WARN once and without a refusal' {
         Get-HVExit (Invoke-HyperVNode -Bound (@{ Phase = 3 } + $script:Bound)) | Should -Be 0
-        (Get-HVLineMatch '^OK Phase 3 is complete').Count | Should -Be 1
+        (Get-HVLineMatch '^OK Step 3 is complete').Count | Should -Be 1
         @(Get-ExactLines (Get-PlaceWarn -Folder (Get-ScriptFolder) -Place $script:Place)).Count | Should -Be 1
         (Get-HVLineMatch 'is not started').Count | Should -Be 0
     }

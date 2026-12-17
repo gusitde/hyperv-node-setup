@@ -1,13 +1,13 @@
-# Entry U of the first page: a newer version of the wizard is put into this folder from its release
+# Helper U of the first page: a newer version of the wizard is put into this folder from its release
 # zip. The operator chooses the zip (a file window where the server has a desktop, else a typed
 # path). The zip is read first: the version it holds and its SHA-256 are shown. After one yes the
 # zip is unpacked to a temporary folder and its own Update-HyperVNode.ps1 does the work: it copies
 # this folder aside, replaces the files of the wizard and never changes a file that the wizard
-# saved, so the phases that were done stay done. Then the wizard ends: its window still runs the
+# saved, so the steps that were done stay done. Then the wizard ends: its window still runs the
 # version it was started with.
 
-# The exit code of a run that put a new version into the folder (entry U), or the saved files of an
-# earlier install (entry I): the wizard ends at once, and is started again.
+# The exit code of a run that put a new version into the folder (helper U), or the saved files of an
+# earlier install (helper I): the wizard ends at once, and is started again.
 $script:UpdatedCode = 11
 
 # How the version file of the wizard (HyperVNode\Core\Version.ps1) names its version.
@@ -76,7 +76,7 @@ function Confirm-UpdateEntry {
     if ([version]$Zip.Version -eq [version]$script:ScriptVersion) { Write-Line 'INFO' 'It is the version this folder has: its files are put again.' }
     $why = @('Compare the SHA-256 above with the one on the release page first: from the yes on, this server runs the files of that zip.',
         'This folder is copied, as it is, to a folder next to it. Then the files of the wizard are replaced, each compared by SHA-256.',
-        'What the wizard saved is not changed: answers, notes of the phases, scan, reports, records and logs. The phases you have done stay done.',
+        'What the wizard saved is not changed: answers, notes of the steps, scan, reports, records and logs. The steps you have done stay done.',
         'The wizard ends after the update: start it again and it runs the new version. A no changes nothing.')
     return (Read-YesNo -Question "Put version $($Zip.Version) into this folder?" -Why $why)
 }
@@ -129,7 +129,7 @@ function Invoke-UpdateFromZip {
     }
 }
 
-# Entry U. Returns 11 when this folder holds the new version (the wizard ends), 1 after a FAIL (nothing
+# Helper U. Returns 11 when this folder holds the new version (the wizard ends), 1 after a FAIL (nothing
 # was changed, or the update script says how to put the folder back), 2 after a no or when no zip was named.
 # The exit code of the update script is not taken on trust: the version of the folder is read after it.
 function Invoke-UpdateEntry {
@@ -156,6 +156,6 @@ function Invoke-UpdateEntry {
         return 1
     }
     Write-Line 'OK' "This folder holds version $($zip.Version) now. This window still runs version $($script:ScriptVersion)."
-    Write-Line 'INFO' 'The wizard ends now. Start it again: it runs the new version, and the first page shows the phases you have done.'
+    Write-Line 'INFO' 'The wizard ends now. Start it again: it runs the new version, and the first page shows the steps you have done.'
     return $script:UpdatedCode
 }

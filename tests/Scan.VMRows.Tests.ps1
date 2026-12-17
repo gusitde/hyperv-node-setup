@@ -1,4 +1,4 @@
-# The scan (phase 3), part 2: the rows of the VMs of one computer: Get-VMRows, the disks with their parents, the facts of one VM:
+# The scan (step 3), part 2: the rows of the VMs of one computer: Get-VMRows, the disks with their parents, the facts of one VM:
 # a checkpoint's parents count (Get-VhdChainSize), the compatibility mode of a VM (compatMode), a platform name found by one word
 # of it (Test-PlatformVMName).
 
@@ -65,7 +65,7 @@ Describe 'Scan: the rows of the VMs of one computer' {
         }
     }
 
-    Context 'the platform names that phase 5 knows (2.1.0): the names AKS and the Arc resource bridge give their VMs' {
+    Context 'the platform names that step 5 knows (2.1.0): the names AKS and the Arc resource bridge give their VMs' {
         It 'the name <Name> is a VM of Azure Local itself, in the function and in its row' -ForEach @(
             @{ Name = 'b67d7e3c201037ef0b2112df0457905679bd893c97e6e-control-plancmxhm-66d496b5' }
             @{ Name = 'c8bf39ad-67bd-4a7d-ac77-638be6eecf46-control-plane-0-d38498de' }

@@ -1,10 +1,10 @@
-# Phase 1, the dry run of the steps 1.5 to 1.8: the host settings, the switch, the ISO and the VM.
+# Step 1, the dry run of the tasks 1.5 to 1.8: the host settings, the switch, the ISO and the VM.
 
-# The steps 1.5 to 1.8 of the dry run while Hyper-V does not run yet: they come after the restart;
+# The tasks 1.5 to 1.8 of the dry run while Hyper-V does not run yet: they come after the restart;
 # their settings are checked now. A switch or a VM made earlier is kept.
 function Write-SetupPlanBeforeRole {
     param($Cfg, $State)
-    Write-Line 'INFO' '1.5 to 1.8 Host settings, switch, ISO and VM: after Hyper-V runs (phase 1 is chosen again then). Their settings are checked now:'
+    Write-Line 'INFO' '1.5 to 1.8 Host settings, switch, ISO and VM: after Hyper-V runs (step 1 is chosen again then). Their settings are checked now:'
     # A switch or VM made before (Hyper-V installed earlier, hypervisor not started now) is kept.
     $swNow = 'unknown'
     if ($Cfg.SwitchName -and (Get-Command -Name Get-VMSwitch -ErrorAction SilentlyContinue)) { $swNow = Get-SwitchState $Cfg }
@@ -21,7 +21,7 @@ function Write-SetupPlanBeforeRole {
     }
 }
 
-# Step 1.6 of the dry run before Hyper-V runs: the switch that will be made on the chosen ports.
+# Task 1.6 of the dry run before Hyper-V runs: the switch that will be made on the chosen ports.
 function Write-SetupPlanSwitchLater {
     param($Cfg, $State)
     # Only a WARN before Hyper-V runs: the switch is made after the restart, where the
@@ -35,8 +35,8 @@ function Write-SetupPlanSwitchLater {
     if ($State.HostOnPorts -and (Test-RemoteSession)) { Write-Line 'WARN' "1.6 Switch (after the restart): $($State.RemoteWhy)" }
 }
 
-# The steps 1.5 to 1.8 of the dry run when Hyper-V runs: the host settings, the switch, the ISO and
-# the VM. Ends the phase on a switch that exists but is not External.
+# The tasks 1.5 to 1.8 of the dry run when Hyper-V runs: the host settings, the switch, the ISO and
+# the VM. Ends the step on a switch that exists but is not External.
 function Write-SetupPlanAfterRole {
     param($Cfg, $State)
     $hostChanges = $State.HostChanges
@@ -77,7 +77,7 @@ function Read-SetupVlanFinish {
     }
 }
 
-# Step 1.6 of the dry run for a switch that exists: nothing to do, or the VLAN move to finish.
+# Task 1.6 of the dry run for a switch that exists: nothing to do, or the VLAN move to finish.
 function Write-SetupPlanSwitchReady {
     param($Cfg, $State)
     $finishRows = $State.FinishRows
@@ -90,7 +90,7 @@ function Write-SetupPlanSwitchReady {
     else { Write-Line 'OK' "1.6 Switch: '$($Cfg.SwitchName)' (External)" }
 }
 
-# Step 1.6 of the dry run for a switch that this phase makes.
+# Task 1.6 of the dry run for a switch that this step makes.
 function Write-SetupPlanSwitchNew {
     param($Cfg, $State)
     $State.Todo += 1
@@ -105,8 +105,8 @@ function Write-SetupPlanSwitchNew {
     }
 }
 
-# The switch step would cut the remote session this run is in: that stops the phase before its
-# first step (the reason is printed with the FAIL lines after the dry run). A session that cannot
+# The switch task would cut the remote session this run is in: that stops the step before its
+# first task (the reason is printed with the FAIL lines after the dry run). A session that cannot
 # ask only shows the dry run: there it is a warning.
 function Add-SetupRemoteNote {
     param($State)

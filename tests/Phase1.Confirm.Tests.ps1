@@ -1,10 +1,10 @@
-# Phase 1: the questions before a change: the go question ("Go through the steps now?"), one question for each step, and the typed
-# yes for the step that erases a disk.
+# Step 1: the questions before a change: the go question ("Go through the tasks now?"), one question for each task, and the typed
+# yes for the task that erases a disk.
 
 BeforeAll { . (Join-Path $PSScriptRoot 'Helpers/Load.ps1') }
 AfterAll { Restore-HVEnvironment }
 
-Describe 'Phase 1: cancel at a question' {
+Describe 'Step 1: cancel at a question' {
     BeforeEach {
         Reset-HV -Kind 'running'
         Install-HVMocks
@@ -27,7 +27,7 @@ Describe 'Phase 1: cancel at a question' {
         Get-HVCallCount 'Read-Answer' | Should -Be 3
         (Get-HVLineMatch '^WARN Answer y or n\.').Count | Should -Be 3
     }
-    It 'the typed yes of the erase: "<Answer>" is not accepted: the step stops with exit 2 and the disk is not touched' -ForEach @(
+    It 'the typed yes of the erase: "<Answer>" is not accepted: the task stops with exit 2 and the disk is not touched' -ForEach @(
         @{ Answer = 'NO' }, @{ Answer = '' }, @{ Answer = 'y' }, @{ Answer = ' ' }, @{ Answer = 'yess' }
     ) {
         Set-HVAnswers @('y', $Answer)

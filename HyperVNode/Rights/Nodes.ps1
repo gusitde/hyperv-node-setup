@@ -1,5 +1,5 @@
 # The check of rights, the cluster's side: what the signed-in account may do on the nodes and on the
-# cluster. Read only. The link is what phase 2 reads (Get-ClusterLink): a node that is not up, or
+# cluster. Read only. The link is what step 2 reads (Get-ClusterLink): a node that is not up, or
 # that could not be asked, gives NOT KNOWN for what depends on it, never a PASS.
 
 # How the rights on the nodes are given, and what the row of the cluster says when the cluster's
@@ -24,13 +24,13 @@ function Get-RightsNodeRow {
     return (New-RightsRow -Key $Key -Result 'PASS' -Found $Good)
 }
 
-# Every node answered the signed-in account over a session that demands Kerberos (phase 2 asks each
+# Every node answered the signed-in account over a session that demands Kerberos (step 2 asks each
 # node that way). A node that is up and did not answer is a FAIL; one that is not up is NOT KNOWN.
 function Get-RightsSessionRow {
     param($Link)
     $no = @($Link.Nodes | Where-Object { $_.Unasked -and $_.State -eq 'Up' } | ForEach-Object { "$($_.Name): $($_.Unasked)" })
     $unread = @($Link.Nodes | Where-Object { $_.Unasked -and $_.State -ne 'Up' } | ForEach-Object { "$($_.Name) is $($_.State)" })
-    $do = 'The account must be an administrator of the node, and the node must answer under its full name with Kerberos: phase 2 says what to check.'
+    $do = 'The account must be an administrator of the node, and the node must answer under its full name with Kerberos: step 2 says what to check.'
     $good = "every node answered: $(@($Link.Nodes | ForEach-Object { $_.Name }) -join ', ')"
     return (Get-RightsNodeRow -Key 'Session' -No $no -Unread $unread -Good $good -Do $do)
 }
@@ -54,7 +54,7 @@ function Get-RightsNodeAdminRow {
 function Get-RightsHyperVRow {
     param($Link, [bool]$Running)
     if (-not $Running) {
-        $later = 'Phase 1 brings them: check the rights again after it.'
+        $later = 'Step 1 brings them: check the rights again after it.'
         return (New-RightsRow -Key 'HyperV' -Result 'NOT KNOWN' -Found "Hyper-V's commands are not on this server yet" -Do $later)
     }
     $up = @($Link.Nodes | Where-Object { $_.State -eq 'Up' })
@@ -102,8 +102,8 @@ function Get-RightsClusterLevel {
     return 'none'
 }
 
-# Full control of the cluster: phase 5 takes a VM out of its cluster role and puts it back. Read from
-# the cluster's own access list, which needs the cluster commands on this server (phase 5 installs them).
+# Full control of the cluster: step 5 takes a VM out of its cluster role and puts it back. Read from
+# the cluster's own access list, which needs the cluster commands on this server (step 5 installs them).
 # $NodeAdmin is the result of the row of the nodes' administrators. A list that gives full control to
 # the Administrators group of the nodes gives it to the account on each node where it is in that
 # group: when that row is not a PASS, this row follows it and says how the group is joined, not how
@@ -113,7 +113,7 @@ function Get-RightsClusterRow {
     $do = "Have the cluster's administrator give the account full control of the cluster (Grant-ClusterAccess -Full)."
     if (-not (Test-ClusterTools)) {
         $later = 'the cluster commands are not on this server yet'
-        return (New-RightsRow -Key 'Cluster' -Result 'NOT KNOWN' -Found $later -Do 'Phase 5 installs them (step C.1): check the rights again after it.')
+        return (New-RightsRow -Key 'Cluster' -Result 'NOT KNOWN' -Found $later -Do 'Step 5 installs them (task C.1): check the rights again after it.')
     }
     $node = @($Link.Nodes | Where-Object { $_.State -eq 'Up' -and -not $_.Unasked }) | Select-Object -First 1
     if (-not $node) { return (New-RightsRow -Key 'Cluster' -Result 'NOT KNOWN' -Found 'no node could be asked' -Do $do) }
@@ -130,11 +130,11 @@ function Get-RightsClusterRow {
 }
 
 # The file path between the two sides, in the operator's name: only a real move proves it ("Prove
-# the path" of phase 5, after phase 2). PASS when this server's record of the moves holds that proof
+# the path" of step 5, after step 2). PASS when this server's record of the moves holds that proof
 # and the signed-in account made it. A proof that another account made, or one of an earlier version
 # that names no account, proves nothing for this account: NOT KNOWN, with who made it.
 function Get-RightsPathRow {
-    $do = 'After phase 2, choose phase 5 and "Prove the path": the wizard makes a test VM in the cluster and moves it to this server.'
+    $do = 'After step 2, choose step 5 and "Prove the path": the wizard makes a test VM in the cluster and moves it to this server.'
     $record = $null
     try { $record = Read-MoveRecord } catch { $record = $null }
     if (-not ($record -and $record.State -eq 'ok' -and $record.Proof)) {

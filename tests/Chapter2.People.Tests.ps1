@@ -1,4 +1,4 @@
-# The two people of step 20.2 (S-PEOPLE-1 to S-PEOPLE-4): the administrator, who gives the rights, and the person who
+# The two people of task 7.2 (S-PEOPLE-1 to S-PEOPLE-4): the administrator, who gives the rights, and the person who
 # does the work, on an account that is no administrator. As a rule they are two accounts. Here an administrator sits at the
 # console: they say so, and name the two accounts of the other person, in Active Directory and in Azure. The stand-in
 # holds Azure and the directory as lists: Helpers/Extra.Who.ps1. Fictional names only. ASCII only.
@@ -16,7 +16,7 @@ AfterAll {
     Restore-HVEnvironment
 }
 
-Describe 'Step 20.2: the two people of the work' {
+Describe 'Task 7.2: the two people of the work' {
     BeforeEach {
         Reset-HV
         Install-HVMocks
@@ -26,7 +26,7 @@ Describe 'Step 20.2: the two people of the work' {
     }
 
     # Given an administrator at the console, signed in to Azure; When they say so and name the two accounts of the person
-    # who does the work; Then each is read where it lives and both people are written; So that entry 21 knows who gives
+    # who does the work; Then each is read where it lives and both people are written; So that step 8 knows who gives
     # and who receives; As measured by the sections who.worker and who.administrator of the parameters file.
     It 'S-PEOPLE-1: an administrator names the two accounts of the person who does the work: each is read, and both people are written' {
         $run = Invoke-HVWhoOnly -Answers $script:Admin
@@ -48,7 +48,7 @@ Describe 'Step 20.2: the two people of the work' {
     }
 
     # Given an administrator; When the account they name is not there, is disabled or is not named, in the directory or in
-    # the tenant; Then the step stops with the sentence; So that no right is ever planned for an account that cannot use
+    # the tenant; Then the task stops with the sentence; So that no right is ever planned for an account that cannot use
     # it; As measured by the FAIL row and the parameters file that is not there.
     It 'S-PEOPLE-2: an account that is not there or is disabled, in Active Directory or in the tenant, cannot do the work: nothing is written' {
         $cases = @(
@@ -68,7 +68,7 @@ Describe 'Step 20.2: the two people of the work' {
     }
 
     # Given an administrator; When they name their own account as the person who does the work, in any way of writing it
-    # (in Azure also by a mail address of the account); Then the step refuses it; So that the rights are never given by
+    # (in Azure also by a mail address of the account); Then the task refuses it; So that the rights are never given by
     # and to one account; As measured by the sentence of the FAIL row, for the directory and for Azure, and the
     # parameters file that is not there.
     It 'S-PEOPLE-3: the person who does the work is never the administrator: the own account is refused, however it is typed' {
@@ -90,7 +90,7 @@ Describe 'Step 20.2: the two people of the work' {
     }
 
     # Given an administrator who may not read the users of the tenant; When they name the account in Azure; Then it is
-    # taken as typed and that is said; and Given nobody says who they are; Then nothing is written; So that the step
+    # taken as typed and that is said; and Given nobody says who they are; Then nothing is written; So that the task
     # never guesses a role; As measured by the INFO line, the empty id, and the FAIL row.
     It 'S-PEOPLE-4: a tenant that cannot be asked takes the name as typed and says so; when nobody says who they are, nothing is written' {
         $global:HVWho.TenantUnread = $true

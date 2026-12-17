@@ -1,5 +1,5 @@
-# Phase 5, the page: the WARN line about a record of the moves that another computer wrote says what
-# really happens to that file: before the first move or change of a cluster role, phase 5 copies it to
+# Step 5, the page: the WARN line about a record of the moves that another computer wrote says what
+# really happens to that file: before the first move or change of a cluster role, step 5 copies it to
 # HyperV-Node.moves.<computer>.json and then writes this server's own record in its place. The second test holds the sentence to what
 # the record code does (Write-MoveRecordFile). ASCII only.
 
@@ -13,7 +13,7 @@ Describe 'the record of another computer on the page' {
         $copy = $path -replace '\.json$', '.OTHER-PC.json'
         $null = Invoke-HVP5 -Answers @('4')
         $said = ('^WARN ' + [regex]::Escape($path) + ' was written on OTHER-PC: it is not used\. Before the first move or change of a cluster ' +
-            'role, phase 5 copies it to ' + [regex]::Escape($copy) + ' and then writes this server''s own record in its place; when that copy ' +
+            'role, step 5 copies it to ' + [regex]::Escape($copy) + ' and then writes this server''s own record in its place; when that copy ' +
             'cannot be made, nothing is changed\.$')
         (Get-HVLineMatch $said).Count | Should -Be 1
         [System.IO.File]::Exists($copy) | Should -BeFalse

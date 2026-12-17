@@ -1,7 +1,7 @@
-# On the first run of phase 5 the cluster commands are not on the server yet. The gates pick the name that the cluster commands are
+# On the first run of step 5 the cluster commands are not on the server yet. The gates pick the name that the cluster commands are
 # sent to while none of them is here: nothing can answer, so the cluster's own name is kept. Seen on a real Azure Local cluster:
-# after step C.1 had installed the commands, every command of that run failed with "the name used to access the cluster is not
-# currently available", until phase 5 was chosen again. After the install the name is picked again. ASCII only.
+# after task C.1 had installed the commands, every command of that run failed with "the name used to access the cluster is not
+# currently available", until step 5 was chosen again. After the install the name is picked again. ASCII only.
 
 BeforeAll {
     . (Join-Path $PSScriptRoot 'Helpers/Load.ps1')
@@ -16,7 +16,7 @@ AfterAll {
     $global:HVRefusal = $null
 }
 
-Describe 'The name for the cluster commands after step C.1 installed them' {
+Describe 'The name for the cluster commands after task C.1 installed them' {
     BeforeEach {
         Initialize-HVP5 -Proof 'proven'
         $global:HVWorld.ClusterTools = $false

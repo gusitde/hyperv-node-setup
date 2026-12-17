@@ -1,28 +1,28 @@
-## Phase 4: the report
+## Step 4: the report
 
-Choose **4) Phase 4 - Create the report**. Phase 4 makes the sizing report from the scan that phase 3 saved. It reads one file (`HyperV-Node.scan.json`) and writes one page (`HyperV-Node.report.html`). It touches no server, so it can be chosen again at any time, for example after you change what you want to tick in the report. If there is no saved scan, it stops with "there is no saved scan yet: choose phase 3 first" (exit code 1).
+Choose **4) Step 4 - Create the report**. Step 4 makes the sizing report from the scan that step 3 saved. It reads one file (`HyperV-Node.scan.json`) and writes one page (`HyperV-Node.report.html`). It touches no server, so it can be chosen again at any time, for example after you change what you want to tick in the report. If there is no saved scan, it stops with "there is no saved scan yet: choose step 3 first" (exit code 1).
 
 It needs `REPORT-TEMPLATE.html` next to the script. On a server with a desktop, the wizard hands the page to the desktop (explorer.exe), which opens it in the browser: the browser then runs with the rights of the desktop user, not with those of the administrator window. The page needs no internet. A sample of a report, made with a made-up cluster, is in the folder: [REPORT-SAMPLE.html](REPORT-SAMPLE.html).
 
-When the scan is a day old or more, the wizard says so, because a phase 3 that failed leaves the scan of an earlier day in place:
+When the scan is a day old or more, the wizard says so, because a step 3 that failed leaves the scan of an earlier day in place:
 
 ```
-WARN  This scan is 2 day(s) old: the report shows both sides as they were then. Choose phase 3 first for the figures of today.
+WARN  This scan is 2 day(s) old: the report shows both sides as they were then. Choose step 3 first for the figures of today.
 ```
 
 The top of the page says "Scanned <time> by Setup-HyperVNode <version>". That is the version that made the scan, which can be an older one than the version that made the page.
 
 **Look before you send it on.** The page and the VM list (`HyperV-Node.vms.csv`) hold the names of VMs, nodes and switches, and the account that scanned. Read them before you send them to anybody. In the VM list, a text that starts like a formula (with `=`, `+`, `-` or `@`) has an apostrophe in front, so that Excel shows it as text and does not run it.
 
-### The steps
+### The tasks
 
-The steps only read, so they are not asked one by one.
+The tasks only read, so they are not asked one by one.
 
-| Step | What it does |
+| Task | What it does |
 |------|--------------|
 | 4.1 Sizing | Marks every VM of the cluster against this node and adds up memory, disk and processors. It says how many VMs fit comfortably and what runs out first. |
 | 4.2 Move time | Adds up the data a move carries and divides it by the rate of the path. |
-| 4.3 Checks | Lists what stops a VM, what needs a step first, and what is fine. |
+| 4.3 Checks | Lists what stops a VM, what needs a task first, and what is fine. |
 | 4.4 Report page | Writes `HyperV-Node.report.html`. |
 
 The console shows the result of 4.1 and 4.2 in a few lines. For example:
@@ -53,7 +53,7 @@ How a VM is counted:
 - **How many fit:** the wizard orders the VMs, smallest first (each is sized by the largest share it takes of the comfortable memory, processors or disk). It adds them one by one while all three limits hold. A VM that does not fit is left out and the next one is tried. The console says which resource runs out first.
 - **Left out of the fit:** VMs that cannot move as they are, that is a configuration version this host cannot run, a pass-through disk, an assigned device or GPU partition, a shared virtual disk (guest cluster), and a VM larger than this host. Also the platform VMs of Azure Local (the Arc resource bridge, AKS nodes), which are found by their names. If one of them is a workload of yours, tick it in the Workloads tab.
 - **If this node could not be read** (memory, processors or data volume), the fit is not judged, and the report says so. An unread node never reads as "everything fits".
-- **Sizes** are in GB as Windows and Hyper-V show them (1 GB = 1,024 MB). The STORAGE list of phase 1 shows disk sizes in decimal units, as the disk makers do, so its figures are a little higher.
+- **Sizes** are in GB as Windows and Hyper-V show them (1 GB = 1,024 MB). The STORAGE list of step 1 shows disk sizes in decimal units, as the disk makers do, so its figures are a little higher.
 
 ### How the move time is worked out
 
@@ -74,6 +74,6 @@ The page has six tabs:
 | Workloads | Every VM of the cluster. Tick VMs on and off: every figure of the report follows. The buttons "All that can move", "The most that fit" and "None" tick many at once. The boxes "Memory and disk up to", "Virtual per logical processor" and "Memory kept for the host" change the three limits. |
 | Move time | The data to transfer, the rate (measured or assumed; you can type another one), the time, and how many move windows that is. |
 | Network path | The path of a move, with the measured rates, and node by node: ports, delegation, sign-in, link speed. |
-| Checks | The findings. FAIL stops something, for example a configuration version this host cannot run. WARN needs a step or a decision first, for example a virtual TPM, checkpoints, an ISO attached, or a switch name this host lacks. INFO is worth knowing. PASS was checked and is fine. |
+| Checks | The findings. FAIL stops something, for example a configuration version this host cannot run. WARN needs a task or a decision first, for example a virtual TPM, checkpoints, an ISO attached, or a switch name this host lacks. INFO is worth knowing. PASS was checked and is fine. |
 
 Read the Checks tab before you plan a move. Each finding says what to do. The page also prints. Nothing in the page moves a VM.

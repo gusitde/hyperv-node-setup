@@ -1,4 +1,4 @@
-# Phase 5, what stops a move (Move/Blockers.ps1) beyond Move.Blockers.Tests.ps1: the sentences of the design one by one, the edges of
+# Step 5, what stops a move (Move/Blockers.ps1) beyond Move.Blockers.Tests.ps1: the sentences of the design one by one, the edges of
 # the space and the memory, every unread fact in its own words, twins by MAC address, the card rules after an unsafe repair, the
 # role and care rules, and the processors. Rows and destinations are built by hand; nothing is read, nothing changed. ASCII only.
 

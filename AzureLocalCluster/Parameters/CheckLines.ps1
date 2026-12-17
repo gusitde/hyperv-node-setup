@@ -1,8 +1,8 @@
-# The lines of step 22.3: each parameter of the new cluster against what is there today. A line reads OK, MISSING
+# The lines of task 9.3: each parameter of the new cluster against what is there today. A line reads OK, MISSING
 # or NOT CHECKED (Requirements/Lines.ps1). A read that fails is NOT CHECKED with the reason, never OK. Nothing is
 # changed: the reads are in CheckRead.ps1.
 
-# The lines of the step, by their id.
+# The lines of the task, by their id.
 $script:CheckTexts = [ordered]@{ 'P-1' = 'Every value of the file keeps its rule'
     'P-2' = 'The name of the cluster is free in Active Directory and in DNS'
     'P-3' = 'The names of the servers are free in Active Directory and in DNS'
@@ -45,7 +45,7 @@ function Get-CheckNameLines {
     $domain = "$($File.cluster.domain)"
     $cluster = "$($File.cluster.name)"
     $servers = @($File.servers | ForEach-Object { "$($_.name)" })
-    $do = 'Choose another name in step 22.2, or remove what holds the name.'
+    $do = 'Choose another name in task 9.2, or remove what holds the name.'
     $free = 'no computer account and no DNS record has it'
     Get-CheckLineRead -Id 'P-2' -Read { Get-CheckNameTaken -Name $cluster -Domain $domain } -Good $free -Do $do
     $each = { $servers | ForEach-Object { Get-CheckNameTaken -Name $_ -Domain $domain } }
@@ -74,10 +74,10 @@ function Get-CheckServerAddressLine {
         }
     }
     catch { return (New-ChapterTwoLineUnread -Id 'P-4' -Text $script:CheckTexts['P-4'] -Problem $_) }
-    $doRecord = 'Remove the record, or choose another address in step 22.2.'
+    $doRecord = 'Remove the record, or choose another address in task 9.2.'
     if ($records.Count -gt 0) { return (Get-CheckLine -Id 'P-4' -Result 'MISSING' -Found ($records -join '; ') -Do $doRecord) }
     $which = 'it cannot be told from here whether that is the server itself, before its install, or another machine'
-    $unknown = @{ Result = 'NOT CHECKED'; Found = "$($answers -join '; '): $which"; Do = 'Entry 26 reads the address on the server itself.' }
+    $unknown = @{ Result = 'NOT CHECKED'; Found = "$($answers -join '; '): $which"; Do = 'Step 13 reads the address on the server itself.' }
     if ($answers.Count -gt 0) { return (Get-CheckLine -Id 'P-4' @unknown) }
     return (Get-CheckLine -Id 'P-4' -Result 'OK' -Found 'no machine answers at them, and no DNS record names them')
 }
@@ -96,7 +96,7 @@ function Get-CheckPoolLine {
         }
     }
     $good = "no machine answers at $($six[0]) to $($six[5]), and no DNS record names one of them"
-    return (Get-CheckLineRead -Id 'P-5' -Read $read -Good $good -Do 'Choose six other addresses in step 22.2, or free these.')
+    return (Get-CheckLineRead -Id 'P-5' -Read $read -Good $good -Do 'Choose six other addresses in task 9.2, or free these.')
 }
 
 # P-6 and P-7: the unit of the new cluster and its deployment account.
@@ -109,17 +109,17 @@ function Get-CheckDirectoryLines {
         if (-not (Test-ChapterTwoDirectoryPath -Path $place)) { "the place $place is not there" }
         if (Test-ChapterTwoDirectoryPath -Path $unit) { "the unit $unit is there already" }
     }
-    $doUnit = 'Step 20.2 names the place and step 22.2 the unit. A unit that an earlier try left is removed first.'
+    $doUnit = 'Task 7.2 names the place and task 9.2 the unit. A unit that an earlier try left is removed first.'
     Get-CheckLineRead -Id 'P-6' -Read $unitRead -Good "the place is there, and it holds no unit $($File.cluster.unit)" -Do $doUnit
     $accountRead = { if (Get-ChapterTwoDirectoryUser -SignIn $account) { "Active Directory has an account $account already" } }
-    $doAccount = 'Choose another name in step 22.2, or remove the account that an earlier try left.'
+    $doAccount = 'Choose another name in task 9.2, or remove the account that an earlier try left.'
     Get-CheckLineRead -Id 'P-7' -Read $accountRead -Good "Active Directory has no account $account" -Do $doAccount
 }
 
 # One line about a name in Azure, from what Azure says of it (free, ours, taken). $What: 'vault' or 'storage account'.
 function Get-CheckAzureLine {
     param([string]$Id, $File, [string]$Kind, [string]$What, [string]$Name)
-    $signIn = 'Choose entry 20 (step 20.2 signs in), then this entry again.'
+    $signIn = 'Choose step 7 (task 7.2 signs in), then this step again.'
     $azure = $File.azure
     $noWindow = 'this window is not signed in to the subscription of the new cluster'
     $signedIn = Test-ChapterTwoAzureWindow -Subscription "$($azure.subscriptionId)"
@@ -130,21 +130,21 @@ function Get-CheckAzureLine {
     $ours = "the $What $Name is there already, in the resource group of the new cluster"
     if ($state -eq 'ours') { return (Get-CheckLine -Id $Id -Result 'OK' -Found $ours) }
     $taken = "Azure has the name $Name taken: by another $What, or by a deleted one that still holds its name"
-    return (Get-CheckLine -Id $Id -Result 'MISSING' -Found $taken -Do 'Choose another name in step 22.2.')
+    return (Get-CheckLine -Id $Id -Result 'MISSING' -Found $taken -Do 'Choose another name in task 9.2.')
 }
 
 # P-10: the install image. No image named yet is NOT CHECKED: the image may come later, and is never taken as there.
 function Get-CheckImageLine {
     param($File)
     $path = "$($File.cluster.installImage)"
-    $later = @{ Result = 'NOT CHECKED'; Found = 'no install image is named yet'; Do = 'Step 22.2 asks for it once it is on this server.' }
+    $later = @{ Result = 'NOT CHECKED'; Found = 'no install image is named yet'; Do = 'Task 9.2 asks for it once it is on this server.' }
     if (-not $path) { return (Get-CheckLine -Id 'P-10' @later) }
     $why = Test-IsoFile $path
-    if ($why) { return (Get-CheckLine -Id 'P-10' -Result 'MISSING' -Found "$($path): $why" -Do 'Step 22.2 asks for its path again.') }
+    if ($why) { return (Get-CheckLine -Id 'P-10' -Result 'MISSING' -Found "$($path): $why" -Do 'Task 9.2 asks for its path again.') }
     return (Get-CheckLine -Id 'P-10' -Result 'OK' -Found "$path is there")
 }
 
-# Every line of the step. With a value of the file that breaks its rule, nothing is asked about any value: the
+# Every line of the task. With a value of the file that breaks its rule, nothing is asked about any value: the
 # other lines read NOT CHECKED until the file is right.
 function Get-CheckLines {
     param($File)
@@ -152,8 +152,8 @@ function Get-CheckLines {
     $doubts = @(Get-ParametersDoubts -Flat $flat)
     $ids = @($script:CheckTexts.Keys | Where-Object { $_ -ne 'P-1' -and ($_ -ne 'P-9' -or "$($File.cluster.witness)") })
     if ($doubts.Count -gt 0) {
-        $held = @{ Result = 'NOT CHECKED'; Found = 'a value of the file cannot be used (P-1)'; Do = 'Set it right in step 22.2 first.' }
-        Get-CheckLine -Id 'P-1' -Result 'MISSING' -Found ($doubts -join '; ') -Do 'Step 22.2 asks each value again.'
+        $held = @{ Result = 'NOT CHECKED'; Found = 'a value of the file cannot be used (P-1)'; Do = 'Set it right in task 9.2 first.' }
+        Get-CheckLine -Id 'P-1' -Result 'MISSING' -Found ($doubts -join '; ') -Do 'Task 9.2 asks each value again.'
         return ($ids | ForEach-Object { Get-CheckLine -Id $_ @held })
     }
     Get-CheckLine -Id 'P-1' -Result 'OK' -Found "$($flat.Count) values were read through their rules"

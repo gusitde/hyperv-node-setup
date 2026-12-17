@@ -1,8 +1,8 @@
-# Step 27.2 for real: the settings of the server, read through its iDRAC. What a node needs in the server's own
+# Task 14.2 for real: the settings of the server, read through its iDRAC. What a node needs in the server's own
 # settings (UEFI, Secure Boot, a TPM 2.0 that is on, virtualization), and the drive that the system is installed on:
 # the mirror of the boot card (Idrac/Boot.ps1). The iDRAC answers also when the server has no system, so this is
 # the read that holds for a server that was erased. It also reads the firmware of every part and keeps it in a
-# file next to the script (Idrac/Firmware.ps1). In this version the step reads and judges, and sets nothing on the
+# file next to the script (Idrac/Firmware.ps1). In this version the task reads and judges, and sets nothing on the
 # server: a line that is not OK says where it is set. A read that fails is NOT CHECKED with the reason, never OK.
 
 $script:SettingsTexts = [ordered]@{ 'B-1' = 'The server starts in UEFI mode'
@@ -14,8 +14,8 @@ $script:SettingsTexts = [ordered]@{ 'B-1' = 'The server starts in UEFI mode'
     'B-7' = 'The firmware of every part of the server is read, and kept'
     'B-8' = 'The servers that start the cluster together carry the same firmware on the same parts' }
 
-# The step, from its texts in the data file.
-function New-ChapterTwoRealStep27x2 {
+# The task, from its texts in the data file.
+function New-ChapterTwoRealStep14x2 {
     param($Data)
     $step = @{ Id = "$($Data.Id)"; Name = "$($Data.Name)"; Marks = @($Data.Marks); What = @($Data.What); Why = @($Data.Why)
         Command = "$($Data.Command)"; Data = @{ Reads = "$($Data.Reads)"; Lines = @() }; Again = $true }
@@ -25,11 +25,11 @@ function New-ChapterTwoRealStep27x2 {
     return (New-FlowStep @step)
 }
 
-# Why the step is left out, or '': it reads through the sign-in of step 27.1 of this run.
+# Why the task is left out, or '': it reads through the sign-in of task 14.1 of this run.
 function Get-SettingsStepLeftOut {
     param($Ctx)
     if ($Ctx -and $Ctx.Idrac -and $Ctx.Idrac.Session) { return '' }
-    return 'step 27.1 has not signed in to the iDRAC in this run: this step reads through that sign-in'
+    return 'task 14.1 has not signed in to the iDRAC in this run: this task reads through that sign-in'
 }
 
 # One line with its result.
@@ -77,7 +77,7 @@ function Get-SettingsBiosLines {
     Get-SettingsBiosLine -Id 'B-4' -Bios $Bios @virtual
 }
 
-# Every line of the step. The BIOS and the boot card are two reads: one that fails leaves the other standing.
+# Every line of the task. The BIOS and the boot card are two reads: one that fails leaves the other standing.
 function Get-SettingsLines {
     param($Session)
     try { $lines = @(Get-SettingsBiosLines -Bios (Get-IdracJson -Session $Session -Path "$($Session.SystemPath)/Bios").Attributes) }
@@ -90,7 +90,7 @@ function Get-SettingsLines {
     return $lines
 }
 
-# The work of the step: the lines, shown.
+# The work of the task: the lines, shown.
 function Invoke-SettingsStep {
     param($Ctx, $Step)
     Write-Line 'INFO' "The settings of $($Ctx.Idrac.Plan.name) are read through its iDRAC. In this version nothing is set."

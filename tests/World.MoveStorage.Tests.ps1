@@ -1,4 +1,4 @@
-# The stand-in world of phase 5 (Move VMs), part 6: the storage of the cluster over CIM (virtual disks, the pool, its disks), the shared
+# The stand-in world of step 5 (Move VMs), part 6: the storage of the cluster over CIM (virtual disks, the pool, its disks), the shared
 # volumes (also the one of Azure Local itself and one that is offline), and the reads of this server and of the nodes (processor,
 # build, services, links in a folder). Three tests read the world with the product's own readers (Get-NodePoolRoom, Get-ClusterVolumes,
 # Get-ClusterStorageHealth) to show that the shapes fit.
@@ -87,7 +87,7 @@ Describe 'the health of a virtual disk' {
         $script:W = $global:HVWorld
         $script:N1 = 'azl-n1.corp.example'
     }
-    It 'the health read of phase 3 sees a healthy storage by default' {
+    It 'the health read of step 3 sees a healthy storage by default' {
         $h = Get-ClusterStorageHealth -Fqdn $script:N1
         $h.known | Should -BeTrue
         $h.virtualDisks | Should -Be 2

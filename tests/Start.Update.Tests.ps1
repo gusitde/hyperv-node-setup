@@ -1,4 +1,4 @@
-# Entry U of the first page (HyperVNode/Start/Update.ps1): a newer version of the wizard is put into this folder from its release
+# Helper U of the first page (HyperVNode/Start/Update.ps1): a newer version of the wizard is put into this folder from its release
 # zip. The scenarios S-UPDATE-8 to S-UPDATE-12, S-UPDATE-15 and S-UPDATE-16, one case each, named after its id. The folder and the zip are real files in the
 # temp folder; the zip holds the update script of the repository, which runs in a PowerShell of its own. Fictional names only.
 # ASCII only.
@@ -36,7 +36,7 @@ AfterAll {
     Restore-HVEnvironment
 }
 
-Describe 'The first page: entry U, the update of the wizard from a zip' {
+Describe 'The first page: helper U, the update of the wizard from a zip' {
     BeforeEach {
         Reset-HV
         Install-HVMocks

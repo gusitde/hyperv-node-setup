@@ -8,9 +8,9 @@ BeforeAll {
     $script:Exe = (Get-Process -Id $PID).Path
     $script:Script = Join-Path (Split-Path -Parent $PSScriptRoot) 'Update-HyperVNode.ps1'
     # The files of chapter 2 in a folder of the wizard: its launcher, and its folder with the list of parts, one part and the data
-    # file of one entry.
+    # file of one step.
     $script:ChapterTwo = @('Setup-AzureLocalCluster.ps1', 'AzureLocalCluster\Parts.psd1', 'AzureLocalCluster\Flow\Entry.ps1',
-        'AzureLocalCluster\Steps\Entry20.psd1')
+        'AzureLocalCluster\Steps\Step7.psd1')
     function Add-HVUpdChapterTwo {
         param([string]$Root, [string]$Mark)
         foreach ($name in $script:ChapterTwo) {
@@ -41,7 +41,7 @@ BeforeAll {
         param([string]$Root)
         $saved = @('HyperV-Node.answers.json', 'HyperV-Node.phases.json', 'HyperV-Node.moves.json', 'HyperV-Node.scan.json',
             'HyperV-Node.report.html', 'HyperV-Node_20260131-101500.log', 'site-settings.json')
-        foreach ($name in $saved) { [System.IO.File]::WriteAllText((Join-Path $Root $name), "saved: $name, phases 1 to 4 done") }
+        foreach ($name in $saved) { [System.IO.File]::WriteAllText((Join-Path $Root $name), "saved: $name, steps 1 to 4 done") }
         $null = [System.IO.Directory]::CreateDirectory((Join-Path $Root 'HyperVNode\Gone'))
         [System.IO.File]::WriteAllText((Join-Path $Root 'HyperVNode\Gone\Old.ps1'), '# a part of an older version')
         return $saved
@@ -79,7 +79,7 @@ Describe 'Update-HyperVNode.ps1: a newer version into the folder in use' {
             (Get-FileHash -LiteralPath (Join-Path $script:Old $name)).Hash | Should -Be (Get-FileHash -LiteralPath (Join-Path $script:New $name)).Hash
         }
         Test-Path -LiteralPath (Join-Path $script:Old 'HyperVNode\Gone') | Should -BeFalse
-        foreach ($name in $script:Saved) { [System.IO.File]::ReadAllText((Join-Path $script:Old $name)) | Should -Be "saved: $name, phases 1 to 4 done" }
+        foreach ($name in $script:Saved) { [System.IO.File]::ReadAllText((Join-Path $script:Old $name)) | Should -Be "saved: $name, steps 1 to 4 done" }
         $kept = @(Get-ChildItem -LiteralPath $script:Top -Directory | Where-Object { $_.Name -match '\Ain use\.before-2\.4\.3-\d{8}-\d{6}\z' })
         $kept.Count | Should -Be 1
         @(Get-HVUpdState -Root $kept[0].FullName) | Should -Be $before
@@ -133,7 +133,7 @@ Describe 'Update-HyperVNode.ps1: a newer version into the folder in use' {
         $run = Invoke-HVUpd -Kit $script:New -Typed @($script:Old, 'y')
         $run.Code | Should -Be 0
         [System.IO.File]::ReadAllText((Join-Path $script:Old 'Setup-HyperVNode.ps1')) | Should -Match 'the launcher of the new version'
-        [System.IO.File]::ReadAllText((Join-Path $script:Old 'HyperV-Node.phases.json')) | Should -Be 'saved: HyperV-Node.phases.json, phases 1 to 4 done'
+        [System.IO.File]::ReadAllText((Join-Path $script:Old 'HyperV-Node.phases.json')) | Should -Be 'saved: HyperV-Node.phases.json, steps 1 to 4 done'
     }
 
     It 'S-UPDATE-13: a log that a running wizard holds open for writing does not stop the update, and it is named' {
@@ -150,7 +150,7 @@ Describe 'Update-HyperVNode.ps1: a newer version into the folder in use' {
         $run.Text | Should -Match 'holds version 2\.4\.3 now: 10 file\(s\) of the wizard'
         $run.Text | Should -Match '8 other file\(s\) are as they were \(SHA-256 before and after\)'
         [System.IO.File]::ReadAllText($log) | Should -Be 'the log of the wizard that is running and one more line'
-        [System.IO.File]::ReadAllText((Join-Path $script:Old 'HyperV-Node.phases.json')) | Should -Be 'saved: HyperV-Node.phases.json, phases 1 to 4 done'
+        [System.IO.File]::ReadAllText((Join-Path $script:Old 'HyperV-Node.phases.json')) | Should -Be 'saved: HyperV-Node.phases.json, steps 1 to 4 done'
     }
 
     It 'S-UPDATE-14: a failure before anything is changed says that the folder was not changed, and names its copy' {
@@ -169,7 +169,7 @@ Describe 'Update-HyperVNode.ps1: a newer version into the folder in use' {
         $run = Invoke-HVUpd -Kit $script:New -Arguments @('-Folder', $script:Old, '-Yes')
         $run.Code | Should -Be 0
         [System.IO.File]::ReadAllText((Join-Path $script:Old 'HyperVNode\Move\Part.ps1')) | Should -Match 'a part of the new version'
-        [System.IO.File]::ReadAllText((Join-Path $script:Old 'HyperV-Node.answers.json')) | Should -Be 'saved: HyperV-Node.answers.json, phases 1 to 4 done'
+        [System.IO.File]::ReadAllText((Join-Path $script:Old 'HyperV-Node.answers.json')) | Should -Be 'saved: HyperV-Node.answers.json, steps 1 to 4 done'
     }
 
     It 'S-UPDATE-17: a folder in use that has no chapter 2 gets it: its launcher and its folder, each file as in the new version' {
@@ -191,9 +191,9 @@ Describe 'Update-HyperVNode.ps1: a newer version into the folder in use' {
     }
 
     It 'S-UPDATE-18: a file of an older chapter 2 does not stay: its folder is replaced as a whole, and the copy aside keeps it' {
-        # Given: the folder in use holds chapter 2 of an older version, with a part and the data of an entry that the new one has not
+        # Given: the folder in use holds chapter 2 of an older version, with a part and the data of a step that the new one has not
         Add-HVUpdChapterTwo -Root $script:Old -Mark 'the old version'
-        $gone = @('AzureLocalCluster\Flow\Gone.ps1', 'AzureLocalCluster\Steps\Entry31.psd1')
+        $gone = @('AzureLocalCluster\Flow\Gone.ps1', 'AzureLocalCluster\Steps\Step18.psd1')
         foreach ($name in $gone) { [System.IO.File]::WriteAllText((Join-Path $script:Old $name), '# of the old version') }
         $run = Invoke-HVUpd -Kit $script:New -Arguments @('-Folder', $script:Old, '-Yes')
         $run.Code | Should -Be 0

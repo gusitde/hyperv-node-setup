@@ -9,7 +9,7 @@
 BeforeAll {
     . (Join-Path $PSScriptRoot 'Helpers/Load.ps1')
     $script:Nodes3 = @(@{ Name = 'AZL-N1'; State = 0 }, @{ Name = 'AZL-N2'; State = 0 }, @{ Name = 'AZL-N3'; State = 0 })
-    # One phase 2 run under the name $Name (Invoke-HVLinkRun gives AZL-OLD only).
+    # One step 2 run under the name $Name (Invoke-HVLinkRun gives AZL-OLD only).
     function script:Invoke-SwapRun {
         param([string]$Name = 'AZL-OLD')
         Clear-HVRun
@@ -268,7 +268,7 @@ Describe 'The cluster asked itself: every refusal ends the link before any node'
             'looked at before anything else.'
         Assert-SwapRefused -Code $code -Fail $fail -ClusterFqdn 'azl-old.corp.example'
     }
-    It 'phase 3 and the readiness list read the same refusal: no node is asked there either' {
+    It 'step 3 and the readiness list read the same refusal: no node is asked there either' {
         $global:HVWorld.AD.Remove('AZL-OLD')
         $link = Get-ClusterLink -Cfg (New-HVCfg -Extra @{ ClusterName = 'AZL-OLD' }) -Running $true
         $link.Error | Should -Match '^the cluster AZL-OLD: no computer account named AZL-OLD'

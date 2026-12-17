@@ -1,4 +1,4 @@
-# Phase 4, the source of the report: the page names the version that scanned (meta.script), and a scan that is a day old or more is
+# Step 4, the source of the report: the page names the version that scanned (meta.script), and a scan that is a day old or more is
 # said to be old. Get-ScanAgeDays is tried with a table; the report is opened through the desktop in Phase4.ReportRuns.Tests.ps1.
 
 BeforeAll { . (Join-Path $PSScriptRoot 'Helpers/Load.ps1') }
@@ -52,7 +52,7 @@ Describe 'Write-ReportSource: the line and the WARN of an old scan' {
     It 'a scan of three days ago: the INFO line, then a WARN that says 3 days and what to do' {
         Write-ReportSource -Saved (& $script:Saved $script:Old)
         (Get-HVLineMatch "^INFO From the scan of ${script:Old}: HV-NODE-01").Count | Should -Be 1
-        $warn = '^WARN This scan is 3 day\(s\) old: the report shows both sides as they were then\. Choose phase 3 first for the figures of today\.$'
+        $warn = '^WARN This scan is 3 day\(s\) old: the report shows both sides as they were then\. Choose step 3 first for the figures of today\.$'
         (Get-HVLineMatch $warn).Count | Should -Be 1
         @($global:HVLines).Count | Should -Be 2
         $global:HVLines[0] | Should -Match '^INFO '
@@ -63,7 +63,7 @@ Describe 'Write-ReportSource: the line and the WARN of an old scan' {
     }
 }
 
-Describe 'Phase 4: the page is made from the scan, and the scan says which version made it' {
+Describe 'Step 4: the page is made from the scan, and the scan says which version made it' {
     BeforeEach {
         Reset-HV -Kind 'ended'
         Install-HVMocks
@@ -92,13 +92,13 @@ Describe 'Phase 4: the page is made from the scan, and the scan says which versi
         Invoke-HVTestReport | Should -Be 0
         (Get-HVLineMatch '^WARN This scan is ').Count | Should -Be 0
     }
-    It 'a scan of three days ago: the report is made all the same, with the WARN before the steps, exit 0' {
+    It 'a scan of three days ago: the report is made all the same, with the WARN before the tasks, exit 0' {
         $json = Read-HVScanJson
         $json.meta.scannedAt = ((Get-Date).AddDays(-3).AddMinutes(-5)).ToString('yyyy-MM-dd HH:mm', [System.Globalization.CultureInfo]::InvariantCulture)
         Write-HVScanJson $json
         Invoke-HVTestReport | Should -Be 0
         (Get-HVLineMatch '^WARN This scan is 3 day\(s\) old: the report shows both sides as they were then\.').Count | Should -Be 1
-        (Get-HVLineMatch '^OK Phase 4 is complete').Count | Should -Be 1
+        (Get-HVLineMatch '^OK Step 4 is complete').Count | Should -Be 1
         Test-Path -LiteralPath (Join-Path (Get-HVFolder) 'HyperV-Node.report.html') | Should -BeTrue
     }
 }

@@ -27,11 +27,11 @@ function Add-ReadinessClusterSignInRow {
     if (Test-ClusterLinkTwoEditions -Link $Link) { & $Add 'Sign-in' 'PASS' "Kerberos; $($script:MoveEditionsNoLink)"; return }
     $lacking = @($Link.Nodes | Where-Object { $_.ToNodeMissing.Count -gt 0 } | ForEach-Object { $_.Name })
     if ($lacking.Count -gt 0) {
-        & $Add 'Sign-in' 'FAIL' "Kerberos; constrained delegation from this host is missing for $($lacking -join ', ') (phase 2 sets it)"
+        & $Add 'Sign-in' 'FAIL' "Kerberos; constrained delegation from this host is missing for $($lacking -join ', ') (step 2 sets it)"
         return
     }
     if (-not $Link.HostFlag) {
-        $only = "Kerberos; this host is delegated with 'Kerberos only': live migration needs 'any authentication protocol' (phase 2 sets it)"
+        $only = "Kerberos; this host is delegated with 'Kerberos only': live migration needs 'any authentication protocol' (step 2 sets it)"
         & $Add 'Sign-in' 'FAIL' $only
         return
     }
@@ -60,6 +60,6 @@ function Add-ReadinessDelegationRow {
     }
     else {
         & $Add 'Sign-in' 'WARN' ('Kerberos; constrained delegation is not set yet: until it is set on both sides, ' +
-            'the move stops with a sign-in error. Phase 2 sets it for the cluster you name there.')
+            'the move stops with a sign-in error. Step 2 sets it for the cluster you name there.')
     }
 }

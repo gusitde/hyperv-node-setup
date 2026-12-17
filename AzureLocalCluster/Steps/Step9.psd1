@@ -1,30 +1,29 @@
-# Entry 22 of chapter 2: what the wizard shows for it and for each of its steps. The approved steps of 16 Dec 2026.
+# Step 9 of chapter 2: what the wizard shows for it and for each of its tasks.
 # The names, addresses and figures in the texts are examples: the dry run shows them as they stand here.
 # Word: how a question is answered: empty for y or n, yes for the typed word yes, or the exact word to type (Hint names it).
 @{
-    Key = 22
-    Title = 'The parameters of the new cluster'
-    Page = 'The parameters of the new cluster: names, addresses, the unit, where it lives in Azure'
+    Key = 9
+    Title = 'Set the parameters'
     Runs = 'the loaner'
     Kind = 'It asks, checks and writes one file. No server is changed.'
     Lead = @(
         'Everything the new cluster is made of is asked once and kept in one file next to the script:',
         'the names, the addresses, the unit in Active Directory, where it lives in Azure. Every later',
-        'entry reads this file and shows the values it uses. No password is ever in it.'
+        'step reads this file and shows the values it uses. No password is ever in it.'
     )
     Back = @(
-        'Run it again: every value can be shown and asked again, as entry 9 does for chapter 1. The',
+        'Run it again: every value can be shown and asked again, as step 9 does for chapter 1. The',
         'file can also be written beforehand and read in.'
     )
-    Steps = @(
+    Tasks = @(
         @{
-            Id = '22.1'; Name = 'What is known already'
+            Id = '9.1'; Name = 'What is known already'
             Marks = @()
             What = @(
                 'reads what the new cluster keeps, so that it is not typed: from this server the domain, the',
                 'gateway and the size of its network, its DNS servers and its time zone; from the parameters',
-                'file where the cluster lives in Azure and the place of its unit (step 20.2), and the answers',
-                'of an earlier run of this entry. They become the proposals of the questions. In this version',
+                'file where the cluster lives in Azure and the place of its unit (task 7.2), and the answers',
+                'of an earlier run of this step. They become the proposals of the questions. In this version',
                 'nothing is read from the old cluster.'
             )
             Why = @(
@@ -36,16 +35,16 @@
             Ask = ''
             Word = ''
             Hint = ''
-            Reads = 'known: 4 value(s) of this server, 3 of step 20.2, 0 of an earlier run of this entry'
+            Reads = 'known: 4 value(s) of this server, 3 of task 7.2, 0 of an earlier run of this step'
         },
         @{
-            Id = '22.2'; Name = 'The questions'
+            Id = '9.2'; Name = 'The questions'
             Marks = @(
                 'WRITES ONE FILE'
             )
             What = @(
                 'asks each value once. A question shows a value in [ ] when there is one to keep: one that',
-                'step 22.1 read, or the answer of an earlier run; Enter keeps it. A value that cannot be used',
+                'task 9.1 read, or the answer of an earlier run; Enter keeps it. A value that cannot be used',
                 'is said with the reason and asked again. The cluster: with how many servers it starts (one',
                 'or two), how many it has in the end, its name. The management network: gateway, size, DNS',
                 'servers. The servers, in the order they join: the computer name, the service tag, the iDRAC',
@@ -53,7 +52,7 @@
                 'services; for two servers or more, storage with or without switches and its two VLANs.',
                 'Active Directory: the name of the unit for the new cluster and of its deployment account.',
                 'Azure: the names of the vault and of the witness; subscription, resource group and region',
-                'are the answers of step 20.2. The install image and the time zone. In this version the ports',
+                'are the answers of task 7.2. The install image and the time zone. In this version the ports',
                 'of the servers are not asked: they are chosen from what a server shows once it is installed.'
             )
             Why = @(
@@ -68,7 +67,7 @@
             Reads = 'the parameters file holds the answers; no password is in it'
         },
         @{
-            Id = '22.3'; Name = 'Check the values'
+            Id = '9.3'; Name = 'Check the values'
             Marks = @()
             What = @(
                 'reads every parameter against what is there today, as lines that read OK, MISSING or NOT',
@@ -80,7 +79,7 @@
                 'unit is there and the unit is not there yet; the name of the deployment account is free. The',
                 'names of the vault and of the witness are free in Azure, or are there already in the',
                 'resource group of the new cluster: Azure is asked with the sign-in of this window. The',
-                'install image is there. The service tags are not read here: step 26.1 reads the tag of a',
+                'install image is there. The service tags are not read here: task 13.1 reads the tag of a',
                 'server from its BIOS, through a remote session to its Windows.'
             )
             Why = @(
@@ -96,7 +95,7 @@
             Reads = '10 of 10 lines are OK'
         },
         @{
-            Id = '22.4'; Name = 'The parameters page'
+            Id = '9.4'; Name = 'The parameters page'
             Marks = @(
                 'WRITES ONE FILE'
             )

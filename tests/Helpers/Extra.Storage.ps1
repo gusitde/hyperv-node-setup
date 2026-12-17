@@ -1,6 +1,6 @@
 # Helpers of the storage tests (Storage.*, Phase1.Storage*, Wizard.Storage). ASCII only.
 
-# The place of the plan as the stand-in server can change it between the dry run and the step.
+# The place of the plan as the stand-in server can change it between the dry run and the task.
 # Case: other disk (the same number, another UniqueId), partition moved, free space shrank, free space grew,
 # disk got a partition (a RAW disk that is not RAW any more).
 function global:Set-HVPlaceChange {
@@ -33,8 +33,8 @@ function global:Install-HVMocksExtraStorage {
     }
 }
 
-# Runs the change after the dry run and before the first step (the go question is taken as answered), so that a test
-# can change the world between the plan and the step. Call it in the test, before the phase runs.
+# Runs the change after the dry run and before the first task (the go question is taken as answered), so that a test
+# can change the world between the plan and the task. Call it in the test, before the step runs.
 function global:Set-HVAfterPlan {
     param([string]$Case)
     $global:HVAfterCase = $Case

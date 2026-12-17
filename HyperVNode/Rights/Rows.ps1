@@ -1,11 +1,11 @@
-# The check of rights: what the signed-in account may do, for every phase. It only reads: nothing is
+# The check of rights: what the signed-in account may do, for every step. It only reads: nothing is
 # changed on this server, in Active Directory or on the cluster. Each right is one row with one of
 # four results: PASS (it was tested and is there), FAIL (it was tested and is not there), NOT KNOWN
 # (it could not be tested, or cannot be tested without a change), NOT NEEDED (nothing here needs it:
-# the rights of phase 2 when this server and the cluster run two editions of Windows). NOT KNOWN and
+# the rights of step 2 when this server and the cluster run two editions of Windows). NOT KNOWN and
 # NOT NEEDED are never read as a yes.
 
-# The rows, in the order of the table: the phases that need each one, and its name. The two
+# The rows, in the order of the table: the steps that need each one, and its name. The two
 # questions of the first day come first: does the account have the rights in the domain (Write,
 # Grant), and do this server and the cluster fit together (Versions, Os)?
 $script:RightsNames = [ordered]@{
@@ -23,9 +23,9 @@ $script:RightsNames = [ordered]@{
     Path      = @('5', 'The file path between the two sides')
 }
 
-# What to do about the two rights of phase 2: the wizard asks for another account there.
-$script:RightsOtherAccount = 'Have a domain administrator at the console for phase 2: step 2.2a asks for the account there. ' +
-    'Or let a domain administrator run the commands that phase 2 saves.'
+# What to do about the two rights of step 2: the wizard asks for another account there.
+$script:RightsOtherAccount = 'Have a domain administrator at the console for step 2: task 2.2a asks for the account there. ' +
+    'Or let a domain administrator run the commands that step 2 saves.'
 
 # One row of the table. $Do: what to do when the result is not PASS.
 function New-RightsRow {
@@ -56,7 +56,7 @@ function Get-RightsDomainRow {
 }
 
 # Active Directory lets a server act for the account (it is not marked sensitive, and not in
-# Protected Users). Read as phase 5 reads it (Get-MoveAccountBlock).
+# Protected Users). Read as step 5 reads it (Get-MoveAccountBlock).
 function Get-RightsActedRow {
     $block = Get-MoveAccountBlock
     if ($block.Why) {
@@ -64,13 +64,13 @@ function Get-RightsActedRow {
         return (New-RightsRow -Key 'Acted' -Result 'FAIL' -Found "the account $($block.Why)" -Do $do)
     }
     if ($block.Unread) {
-        return (New-RightsRow -Key 'Acted' -Result 'NOT KNOWN' -Found "it could not be read ($($block.Unread))" -Do 'Phase 5 reads it again.')
+        return (New-RightsRow -Key 'Acted' -Result 'NOT KNOWN' -Found "it could not be read ($($block.Unread))" -Do 'Step 5 reads it again.')
     }
     return (New-RightsRow -Key 'Acted' -Result 'PASS' -Found 'not marked sensitive, not in Protected Users')
 }
 
-# What Active Directory lets the signed-in account write, for the changes that phase 2 still makes.
-# It is the test of step 2.2a itself (Get-LinkWriteGaps), so the two never disagree: only an account
+# What Active Directory lets the signed-in account write, for the changes that step 2 still makes.
+# It is the test of task 2.2a itself (Get-LinkWriteGaps), so the two never disagree: only an account
 # that still gets a change is tested, and only for what that change writes (the list, the flag). A
 # node that could not be asked gets nothing written until it answers: what it will need is NOT KNOWN.
 function Get-RightsWriteRow {
@@ -86,7 +86,7 @@ function Get-RightsWriteRow {
     if ($left.Count -gt 0) { $open += "what is written for $($left -join ', ') is not known until it answers" }
     if ($open.Count -gt 0) { return (New-RightsRow -Key 'Write' -Result 'NOT KNOWN' -Found ($open -join '; ') -Do $script:RightsOtherAccount) }
     $names = @($Link.Changes | ForEach-Object { "$($_.Account)" }) -join ', '
-    return (New-RightsRow -Key 'Write' -Result 'PASS' -Found "on every account that phase 2 still changes: $names")
+    return (New-RightsRow -Key 'Write' -Result 'PASS' -Found "on every account that step 2 still changes: $names")
 }
 
 # The right "Enable computer and user accounts to be trusted for delegation". A policy on the domain
@@ -104,8 +104,8 @@ function Get-RightsGrantRow {
     return (New-RightsRow -Key 'Grant' -Result 'NOT KNOWN' -Found $found -Do $script:RightsOtherAccount)
 }
 
-# The two rows of phase 2. When nothing is left to write, no right is needed for it. When this server
-# and every node run two editions of Windows, VMs move by copy and phase 2 is not needed at all: both
+# The two rows of step 2. When nothing is left to write, no right is needed for it. When this server
+# and every node run two editions of Windows, VMs move by copy and step 2 is not needed at all: both
 # rows are NOT NEEDED, which claims no right that the account may lack (Move/Pair.ps1). When that
 # holds for every node that was read and a node was not read, it is not known for that node: both
 # rows are NOT KNOWN, and no right is called missing that the nodes that answered do not need.

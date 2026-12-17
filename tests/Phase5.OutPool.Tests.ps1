@@ -1,4 +1,4 @@
-# Phase 5, flow O: a move past the alert line of the storage pool. The pool is counted at the check (O.1): a move that takes the
+# Step 5, flow O: a move past the alert line of the storage pool. The pool is counted at the check (O.1): a move that takes the
 # pool past its alert line, or one into a pool past it already, is one WARN in plain words and not a refusal; the move is made. The
 # facts (the size of the pool, what is used, the volume) are set in the stand-in world. Fictional names only. ASCII only.
 

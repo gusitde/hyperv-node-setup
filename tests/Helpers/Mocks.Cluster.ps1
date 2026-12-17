@@ -70,7 +70,7 @@ function global:Install-HVMocksDayZero {
         if ($global:HVWorld.HostVMVersions) { return $global:HVWorld.HostVMVersions }
         return @{ Versions = @('8.0', '8.1', '8.2', '8.3', '9.0', '9.1', '9.2', '9.3', '10.0'); How = 'Hyper-V on this server says so' }
     }
-    # The rights on the nodes that step 2.2a and the day-0 validation read: the administrators' share of a node opens unless the
+    # The rights on the nodes that task 2.2a and the day-0 validation read: the administrators' share of a node opens unless the
     # world key ShareClosed names the node.
     Mock Test-NodeAdminShare { -not (@($global:HVWorld.ShareClosed) -contains (Get-HVShortName -Name $Fqdn)) }
     Mock Get-HostBuild { if ($global:HVWorld.HostBuild) { [int]$global:HVWorld.HostBuild } else { 20348 } }
@@ -111,7 +111,7 @@ function global:Install-HVMocksReach {
     Mock Get-PathLatency { Add-HVCall 'Get-PathLatency'; 0.8 }
 }
 
-# The transfer test (phase 3, only after a yes): the world key Transfer when set, else a measured result.
+# The transfer test (step 3, only after a yes): the world key Transfer when set, else a measured result.
 # Nothing is written to a disk.
 function global:Get-HVTransferResult {
     param([string]$NodeName)

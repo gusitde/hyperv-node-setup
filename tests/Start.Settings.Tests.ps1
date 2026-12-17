@@ -83,7 +83,7 @@ Describe 'Settings page: Show-Settings' {
         $script:Cfg.Given | Should -Not -Contain 'SwitchName'
         $script:Cfg.Given | Should -Contain 'CpuCount' -Because 'the command line stays fixed'
         $script:Cfg.SwitchName | Should -Be 'Saved' -Because 'the values stay'
-        (Get-HVLineMatch '^OK The questions are asked again the next time phase 1 or phase 2 is chosen\.').Count | Should -Be 1
+        (Get-HVLineMatch '^OK The questions are asked again the next time step 1 or step 2 is chosen\.').Count | Should -Be 1
         @(Get-HVChangeCalls).Count | Should -Be 0
     }
     It 'the answer <Answer> leaves everything as it is' -ForEach @(@{ Answer = 'n' }, @{ Answer = '' }, @{ Answer = 'no' }) {

@@ -1,4 +1,4 @@
-# Phase 5 (Move VMs), the gates of Invoke-PhaseMove, one by one in the order of the design: this server is a cluster node, the folder of
+# Step 5 (Move VMs), the gates of Invoke-PhaseMove, one by one in the order of the design: this server is a cluster node, the folder of
 # the wizard is open to others, Hyper-V does not run, no cluster is named, the link has an error, no node is usable; then the record
 # that cannot be read. Each is a FAIL line, exit 1, no changing command, no question, and the record file stays as it was. The rules of a
 # usable node (the INFO line of each node that is not) and a session that cannot ask are here too. Fictional names only.
@@ -22,7 +22,7 @@ BeforeAll {
 }
 AfterAll { Restore-HVEnvironment }
 
-Describe 'The gates of phase 5, in the order of the design' {
+Describe 'The gates of step 5, in the order of the design' {
     BeforeEach { Initialize-HVP5; $script:Before = Get-HVP5Snapshot }
 
     It 'gate <N>: one FAIL line, exit 1, no changing command, no question, nothing written' -ForEach $script:GateCases {
@@ -52,7 +52,7 @@ Describe 'The gates of phase 5, in the order of the design' {
         $null = Invoke-HVP5 -Extra (Break-Gates -From 3)
         Get-HVCallCount 'Find-Cluster' | Should -Be 0
     }
-    It 'with every gate passed the phase goes on: no FAIL line, the page is shown' {
+    It 'with every gate passed the step goes on: no FAIL line, the page is shown' {
         Invoke-HVP5 -Answers @('4') | Should -Be 2
         (Get-HVLineMatch '^FAIL ').Count | Should -Be 0
         (Get-HVConsoleMatch '^==== STATE ').Count | Should -Be 1
@@ -74,7 +74,7 @@ Describe 'The record that cannot be read' {
         $fail.Count | Should -Be 1
         $fail[0] | Should -Match ('^FAIL The record of the moves ' + [regex]::Escape($path) + ' cannot be read \(')
         $fail[0] | Should -Match 'It is never taken for an empty record and never written over: put .+\.bak in its place, or move the broken file away'
-        $fail[0] | Should -Match 'then start phase 5 again\.$'
+        $fail[0] | Should -Match 'then start step 5 again\.$'
         [System.IO.File]::ReadAllBytes($path) | Should -Be $bytes
         Test-Path -LiteralPath "$path.tmp" | Should -BeFalse
         Test-Path -LiteralPath "$path.bak" | Should -BeFalse
@@ -90,7 +90,7 @@ Describe 'The record that cannot be read' {
         Set-HVMoveRecordBlock -Part 'none'
         Get-HVP5Changes | Should -Be ''
     }
-    It 'a broken record stops the phase before the cluster commands are offered (C.1 is not asked, nothing is installed)' {
+    It 'a broken record stops the step before the cluster commands are offered (C.1 is not asked, nothing is installed)' {
         $global:HVWorld.ClusterTools = $false
         $null = Set-HVMoveRecord -Text '{ cut'
         Invoke-HVP5 | Should -Be 1
@@ -105,19 +105,19 @@ Describe 'The record that cannot be read' {
     }
 }
 
-Describe 'The nodes that phase 5 uses' {
+Describe 'The nodes that step 5 uses' {
     # The list of the nodes is shown here by the proof of earlier versions, which chooses a destination among them: every flow takes
     # its nodes from the same list. (The proof of this version reads the rights of the account on every node first: Rights.Scope.)
     BeforeEach { Initialize-HVP5 -Proof 'proven'; Install-HVOldProof }
 
-    It 'a node that <Name> is not used: an INFO line with the reason, never asked, never a destination, the phase goes on' -ForEach @(
+    It 'a node that <Name> is not used: an INFO line with the reason, never asked, never a destination, the step goes on' -ForEach @(
         @{ Name = 'the cluster shows as Down'; Why = 'the cluster shows it as Down'
             Break = { param($W) Set-HVNodeUnasked -W $W -Node 'AZL-N2' -Kind 'Down' } }
         @{ Name = 'does not confirm it is a node'; Why = 'it did not confirm that it is a node of the cluster \('
             Break = { param($W) Set-HVNodeSays -W $W -Node 'AZL-N2' -Refuses } }
-        @{ Name = 'lacks the delegation to this host'; Why = 'constrained delegation from AZL-N2 to this host is missing \(phase 2\)\.'
+        @{ Name = 'lacks the delegation to this host'; Why = 'constrained delegation from AZL-N2 to this host is missing \(step 2\)\.'
             Break = { param($W) $W.AD['AZL-N2'].Targets = @() } }
-        @{ Name = 'lacks the delegation from this host'; Why = 'constrained delegation from this host to AZL-N2 is missing \(phase 2\)\.'
+        @{ Name = 'lacks the delegation from this host'; Why = 'constrained delegation from this host to AZL-N2 is missing \(step 2\)\.'
             Break = { param($W) $W.AD['HV-NODE-01'].Targets = @($W.AD['HV-NODE-01'].Targets | Where-Object { "$_" -notmatch 'azl-n2' }) } }
         @{ Name = 'has live migration off'; Why = 'live migration is off there\.'
             Break = { param($W) $W.Nodes['azl-n2.corp.example'].Host.VirtualMachineMigrationEnabled = $false } }
@@ -132,7 +132,7 @@ Describe 'The nodes that phase 5 uses' {
     ) {
         & $Break $global:HVWorld
         Invoke-HVP5 -Answers @('1', '1', '1', 'n') | Should -Be 2
-        (Get-HVLineMatch ('^INFO AZL-N2 is not used by phase 5: ' + $Why)).Count | Should -Be 1
+        (Get-HVLineMatch ('^INFO AZL-N2 is not used by step 5: ' + $Why)).Count | Should -Be 1
         (Get-HVLineMatch '^FAIL ').Count | Should -Be 0
         (Get-HVConsoleMatch '^\s+1\) AZL-N1 \(azl-n1\.corp\.example\)$').Count | Should -Be 1
         (Get-HVConsoleMatch '^\s+2\) AZL-N3 \(azl-n3\.corp\.example\)$').Count | Should -Be 1
@@ -168,7 +168,7 @@ Describe 'A session that cannot ask' {
 
     It 'shows the page, says that nothing is moved, ends with 0: no question, no changing command, nothing written' {
         Invoke-HVP5 | Should -Be 0
-        $said = '^INFO This session cannot ask: nothing is moved\. Start Setup-HyperVNode\.ps1 at the console of the server and choose phase 5\.$'
+        $said = '^INFO This session cannot ask: nothing is moved\. Start Setup-HyperVNode\.ps1 at the console of the server and choose step 5\.$'
         (Get-HVLineMatch $said).Count | Should -Be 1
         (Get-HVConsoleMatch '^==== STATE ').Count | Should -Be 1
         $global:HVLines[-1] | Should -Match $said

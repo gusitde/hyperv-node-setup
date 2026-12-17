@@ -1,4 +1,4 @@
-# The stand-in world of phase 5 (Move VMs), part 8: the product's own readers on the node state, the missing ids and the late role
+# The stand-in world of step 5 (Move VMs), part 8: the product's own readers on the node state, the missing ids and the late role
 # (Get-ClusterNodeNow, Get-MoveVM, Get-ClusterVMGroup, Get-MoveRoleState, Wait-MoveUnclustered) read what the world gives.
 
 BeforeAll { . (Join-Path $PSScriptRoot 'Helpers/Load.ps1') }

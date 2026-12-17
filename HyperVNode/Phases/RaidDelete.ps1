@@ -24,7 +24,7 @@ function Get-RaidRowText {
     return "RAID drive $($Row.No) '$($Row.Name)': $($Row.Level), $($Row.Size), $($Row.State), bays $($Row.Bays), Windows: $($Row.Windows)"
 }
 
-# Step R.1: sends the delete (Send-RaidChange) and waits for the iDRAC's job. After the delete the
+# Task R.1: sends the delete (Send-RaidChange) and waits for the iDRAC's job. After the delete the
 # record is written: what the drive was, and its disks that were not in good health are left out
 # from now on.
 function Remove-RaidVolume {
@@ -51,7 +51,7 @@ function Test-RaidVolumeGone {
     return (New-StepCheck -Ok ($status -eq 404) -Good "the iDRAC shows no RAID drive $($Ctx.Volume.Number) any more" -Bad $bad)
 }
 
-# The step. Its text names the drive, its disks and the disk of Windows it is, so that the typed
+# The task. Its text names the drive, its disks and the disk of Windows it is, so that the typed
 # yes is given to exactly what is erased.
 function Get-RaidDeleteSteps {
     param($Ctx)
@@ -69,8 +69,8 @@ function Get-RaidDeleteSteps {
     return @(New-FlowStep @one -Action { param($c) Remove-RaidVolume -Ctx $c } -Check { param($c) Test-RaidVolumeGone -Ctx $c })
 }
 
-# Has the drive chosen and runs the step. Returns the exit code: 0 deleted or nothing to delete,
-# 2 nothing was chosen or the typed yes was not given, 3 the step failed.
+# Has the drive chosen and runs the task. Returns the exit code: 0 deleted or nothing to delete,
+# 2 nothing was chosen or the typed yes was not given, 3 the task failed.
 function Invoke-RaidDelete {
     param($Cfg, $Session, $State)
     $can = @(Get-RaidDeleteRows -State $State)

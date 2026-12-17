@@ -1,5 +1,5 @@
-# Phase 5, the plan for a VM that still has its cluster role (Test-MovePlan -Clustered: what the path proof saw while the test VM was
-# under the cluster's care is deferred) and the commands of the move as the step shows them (Get-MoveCommandText). ASCII only.
+# Step 5, the plan for a VM that still has its cluster role (Test-MovePlan -Clustered: what the path proof saw while the test VM was
+# under the cluster's care is deferred) and the commands of the move as the task shows them (Get-MoveCommandText). ASCII only.
 
 BeforeAll { . (Join-Path $PSScriptRoot 'Helpers/Load.ps1') }
 AfterAll { Restore-HVEnvironment }
@@ -10,12 +10,12 @@ Describe 'Test-MovePlan for a VM that still has its cluster role (-Clustered: th
         $script:W = $global:HVWorld
         $script:W.MoveClusteredRefusal = @(@{ Message = 'The VM is clustered and cannot be moved.'; MessageId = 24777 })
     }
-    It 'an id the proof saw is deferred: no refusal, checked again at step I.3, Compare-VM did run' {
+    It 'an id the proof saw is deferred: no refusal, checked again at task I.3, Compare-VM did run' {
         $p = New-HVEngPlan -Name 'APP-WEB01'
         Test-MovePlan -Plan $p -Clustered @{ ids = @(24777); error = '' }
         @($p.Refused).Count | Should -Be 0
         $p.Deferred | Should -Be @('Hyper-V says The VM is clustered and cannot be moved (message 24777) while the cluster cares for it, as it did ' +
-            'for the test VM: checked again at step I.3 once the role is gone')
+            'for the test VM: checked again at task I.3 once the role is gone')
         $p.Compared | Should -BeTrue
         Get-HVChangeCalls | Should -HaveCount 0
     }
@@ -41,7 +41,7 @@ Describe 'Test-MovePlan for a VM that still has its cluster role (-Clustered: th
         Test-MovePlan -Plan $p -Clustered @{ ids = @(); error = 'The VM is a cluster role' }
         @($p.Refused).Count | Should -Be 0
         $p.Deferred | Should -Be @('Compare-VM could not run for it while the cluster cares for it (The VM is a cluster role), as for the test VM: ' +
-            'checked again at step I.3 once the role is gone')
+            'checked again at task I.3 once the role is gone')
         $p.Compared | Should -BeFalse
     }
     It 'a sign-in error is never deferred, even when the proof says Compare-VM threw for the test VM' {
@@ -71,7 +71,7 @@ Describe 'Test-MovePlan for a VM that still has its cluster role (-Clustered: th
     }
 }
 
-Describe 'Get-MoveCommandText: the commands as the step shows them, every name a quoted literal' {
+Describe 'Get-MoveCommandText: the commands as the task shows them, every name a quoted literal' {
     BeforeEach {
         Initialize-HVMoveTest
         $script:Lost = New-HVMoveCard -Switch 'ClusterOnly' -Mac '00155D112233'

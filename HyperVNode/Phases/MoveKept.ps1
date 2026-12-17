@@ -1,4 +1,4 @@
-# Phase 5, flow K: remove the old disk files that earlier moves by copy kept at their source. Every
+# Step 5, flow K: remove the old disk files that earlier moves by copy kept at their source. Every
 # entry of the record that names kept files is listed with its files and their size. The files of a
 # VM are offered only when the wizard can vouch for their removal: they can be looked at, the VM is
 # at the other side now and nowhere else, and no VM of the source side uses one of them (for files
@@ -25,7 +25,7 @@ function Get-MoveKeptUsed {
 
 # Why the wizard cannot vouch for the removal of the kept files of a row, or '': where the VM is
 # cannot be read, it is not at the other side alone (it was moved again, it is found nowhere, or it
-# is on both sides), the files are on the cluster and phase 5 does not use every node now (it never
+# is on both sides), the files are on the cluster and step 5 does not use every node now (it never
 # talks to such a node, so the VMs there cannot be asked), the disks of the VMs of the source side
 # cannot be read, or one of those VMs uses a kept file now.
 function Get-MoveKeptWhy {
@@ -41,7 +41,7 @@ function Get-MoveKeptWhy {
     }
     $unasked = @($Run.Others | Where-Object { $_ } | ForEach-Object { "$($_.Name)" })
     if ($toHere -and $unasked.Count -gt 0) {
-        return "the VMs on $($unasked -join ', ') could not be asked whether one of them uses these files (phase 5 does not use every node of the cluster now)"
+        return "the VMs on $($unasked -join ', ') could not be asked whether one of them uses these files (step 5 does not use every node of the cluster now)"
     }
     try { $used = @(Get-MoveKeptUsed -Run $Run -OnCluster $toHere) }
     catch { return "the disks of the VMs on the side of $($Row.Side) could not be read ($((Get-MoveErrorLine $_).TrimEnd('.')))" }
@@ -62,7 +62,7 @@ function Get-MoveKeptRow {
     if ("$($Entry.way)" -eq 'to this server') {
         $row.Side = "$($Entry.from)"; $row.Other = 'this server'
         $node = @($Run.Nodes | Where-Object { $_ -and "$($_.Name)" -eq "$($Entry.from)" }) | Select-Object -First 1
-        if (-not $node) { $row.Why = "its old files are on $($Entry.from), and phase 5 cannot use that node now"; return $row }
+        if (-not $node) { $row.Why = "its old files are on $($Entry.from), and step 5 cannot use that node now"; return $row }
         $row.Fqdn = "$($node.Fqdn)"
     }
     $row.Files = @($Entry.kept | Where-Object { $_ } | ForEach-Object { Get-MoveKeptFile -Fqdn $row.Fqdn -Path "$_" })
@@ -99,9 +99,9 @@ function Close-MoveKept {
     $null = Save-MoveRecord -Record $Run.Record
 }
 
-# The work of a step K.n: looked at again right before the removal (the VM is still at the other side
+# The work of a task K.n: looked at again right before the removal (the VM is still at the other side
 # alone, and no VM uses a kept file), then each kept file that is there now is removed. Every file
-# is looked at again here, not taken from the list of the page: when the step is tried again, a
+# is looked at again here, not taken from the list of the page: when the task is tried again, a
 # file that an earlier try removed is passed over. Only a path that the record names and
 # Test-MoveKeptPath takes is removed. Throws, with nothing removed in this try, when the wizard
 # cannot vouch for the removal now, or when a file cannot be looked at.
@@ -116,8 +116,8 @@ function Remove-MoveKeptFiles {
     foreach ($file in @($now | Where-Object { $_.State -eq 'there' })) { Remove-Item -LiteralPath $file.Open -Force -ErrorAction Stop }
 }
 
-# Reads a step K.n back: every kept file of the entry is gone now. Then the entry says so with the
-# time (Close-MoveKept). A file that is still there, or cannot be looked at, fails the step: the
+# Reads a task K.n back: every kept file of the entry is gone now. Then the entry says so with the
+# time (Close-MoveKept). A file that is still there, or cannot be looked at, fails the task: the
 # entry stays as it was, and the files are offered again.
 function Test-MoveKeptGone {
     param($Run, $Row)
@@ -128,8 +128,8 @@ function Test-MoveKeptGone {
     return (New-StepCheck -Ok ($left.Count -eq 0) -Good $good -Bad "still there, or not to be looked at: $($left -join '; ')")
 }
 
-# Step K.n for one VM: its kept files are deleted after the typed word yes. A no leaves them. $Number
-# counts the VMs that are offered (K.1, K.2, ...): the results table finds the row of a step by its
+# Task K.n for one VM: its kept files are deleted after the typed word yes. A no leaves them. $Number
+# counts the VMs that are offered (K.1, K.2, ...): the results table finds the row of a task by its
 # id, so two VMs must never share one.
 function New-MoveKeptStep {
     param($Row, [int]$Number = 1)

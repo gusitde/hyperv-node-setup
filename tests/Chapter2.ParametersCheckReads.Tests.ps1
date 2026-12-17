@@ -1,4 +1,4 @@
-# Entry 22 of chapter 2, step 22.3: the reads themselves (S-PCHK-9). What a read of the step takes as free, as taken,
+# Step 9 of chapter 2, task 9.3: the reads themselves (S-PCHK-9). What a read of the task takes as free, as taken,
 # and as not read: DNS that says a name does not exist, holds a record, or does not answer; an address that answers a
 # ping or shows in the neighbour table; Azure that is asked whether a name is free. No real network and no real cloud
 # is asked: the commands are stand-ins (Helpers/Extra.Azure.ps1). Fictional names only. ASCII only.
@@ -13,7 +13,7 @@ AfterAll {
     Restore-HVEnvironment
 }
 
-Describe 'Entry 22, step 22.3: what its reads take as free, as taken, and as not read' {
+Describe 'Step 9, task 9.3: what its reads take as free, as taken, and as not read' {
     BeforeEach {
         Reset-HV
         Install-HVMocks
@@ -21,7 +21,7 @@ Describe 'Entry 22, step 22.3: what its reads take as free, as taken, and as not
 
     # Given DNS answers that a name does not exist, holds a record, or does not answer; an address that answers a ping,
     # shows in the neighbour table with a hardware address, or shows there without one; and Azure that says a name is
-    # free, is taken by a resource of our own group, or by somebody else; When a read of step 22.3 looks; Then "does
+    # free, is taken by a resource of our own group, or by somebody else; When a read of task 9.3 looks; Then "does
     # not exist" is free, a record is returned, no answer throws; a hardware address counts and an empty entry does
     # not; and Azure is asked with one question that only answers; So that nothing that failed is read as free; As
     # measured by what each read returns, and by the question that was sent.

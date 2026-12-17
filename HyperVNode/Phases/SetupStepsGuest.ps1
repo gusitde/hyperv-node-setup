@@ -1,10 +1,10 @@
-# Phase 1, step 1.9: the operating system of the test VM. The VM is built all the way: Windows is
+# Step 1, task 1.9: the operating system of the test VM. The VM is built all the way: Windows is
 # put on its disk from the ISO, it starts, and it gets its address, so that it shows after a move
-# that it really works. The step is left out for a guest that is not Windows, or when the settings
+# that it really works. The task is left out for a guest that is not Windows, or when the settings
 # say that the system is installed by hand (VMInstallOS n): the VM then keeps the ISO in its DVD
 # drive, as before.
 
-# Step 1.9 of the dry run: what is installed and which address the VM gets, or why nothing is.
+# Task 1.9 of the dry run: what is installed and which address the VM gets, or why nothing is.
 function Write-SetupPlanGuest {
     param($Cfg, $State)
     if ("$($Cfg.GuestOS)" -ne 'Windows') { Write-Line 'INFO' '1.9 Operating system: installed by you (the wizard installs Windows only)'; return }
@@ -26,7 +26,7 @@ function Write-SetupPlanGuest {
     }
 }
 
-# The ISO the image is read from: the copy that step 1.7 made in this run, or the copy on the data
+# The ISO the image is read from: the copy that task 1.7 made in this run, or the copy on the data
 # volume, or the ISO of the settings.
 function Get-GuestIsoPath {
     param($Cfg, $State)
@@ -55,7 +55,7 @@ function Stop-GuestForInstall {
     Stop-VM -Name $Cfg.VMName -TurnOff -Force -ErrorAction Stop
 }
 
-# Step 1.9: the password is asked, the image goes onto the disk, the VM starts, Windows finishes,
+# Task 1.9: the password is asked, the image goes onto the disk, the VM starts, Windows finishes,
 # and the VM gets its address. What the VM says of itself is kept for the check.
 function Invoke-SetupStepGuest {
     param($Cfg, $State)
@@ -91,7 +91,7 @@ function Test-SetupGuest {
     return (New-StepCheck -Ok ([bool]($alive -and $addressOk)) -Good "$($cfg.VMName) runs $($State.Guest.System): $facts" -Bad "$($cfg.VMName): $facts")
 }
 
-# Step 1.9: the operating system of the test VM.
+# Task 1.9: the operating system of the test VM.
 function New-SetupStepGuest {
     param($Cfg, $State)
     $step = @{ Id = '1.9'; Name = 'Operating system'; Needed = [bool]$State.GuestDue; Changes = 'vm'; OnNo = 'skip'

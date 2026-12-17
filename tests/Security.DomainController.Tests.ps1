@@ -1,8 +1,8 @@
 # Security: a domain controller in the link. When the account of a node, of this host or of the cluster itself
-# carries the flag 0x2000 (a server trust account) or the flag 0x4000000 (a read-only domain controller), phase 2 prints the FAIL
-# line and ends with exit code 1: no dry run, no question about the steps, no write. The INFO line after it names the cluster's
+# carries the flag 0x2000 (a server trust account) or the flag 0x4000000 (a read-only domain controller), step 2 prints the FAIL
+# line and ends with exit code 1: no dry run, no question about the tasks, no write. The INFO line after it names the cluster's
 # node list only when a node is among them; otherwise it is about the account of this host or of the cluster.
-# Phase 3 with the same cluster still scans. An account with 0x80000 only still gets its WARN and the link goes on. ASCII only.
+# Step 3 with the same cluster still scans. An account with 0x80000 only still gets its WARN and the link goes on. ASCII only.
 
 BeforeAll {
     . (Join-Path $PSScriptRoot 'Helpers/Load.ps1')
@@ -11,7 +11,7 @@ BeforeAll {
 }
 AfterAll { Restore-HVEnvironment }
 
-Describe 'Phase 2 refuses a link with a domain controller' {
+Describe 'Step 2 refuses a link with a domain controller' {
     BeforeEach {
         Reset-HV
         Install-HVMocks
@@ -21,7 +21,7 @@ Describe 'Phase 2 refuses a link with a domain controller' {
         Set-HVDefaultAnswer 'yes'
     }
 
-    It 'a node whose account carries <Flags> ends the phase: exit 1, the FAIL line names it, nothing is written' -ForEach @(
+    It 'a node whose account carries <Flags> ends the step: exit 1, the FAIL line names it, nothing is written' -ForEach @(
         @{ Flags = '0x2000'; Uac = (4096 -bor 0x2000) }, @{ Flags = '0x2000 and 0x80000'; Uac = (0x2000 -bor 0x80000) }
         @{ Flags = 'the flags of a real domain controller (532480)'; Uac = 532480 }
         @{ Flags = '0x2000 and the any-protocol flag (0x1000000)'; Uac = (0x2000 -bor 0x1000000) }
@@ -40,7 +40,7 @@ Describe 'Phase 2 refuses a link with a domain controller' {
         Test-Path -LiteralPath (Join-Path (Get-HVFolder) 'HyperV-Node.delegation-record.json') | Should -BeFalse
         Test-Path -LiteralPath (Join-Path (Get-HVFolder) 'HyperV-Node.delegation-commands.txt') | Should -BeFalse
     }
-    It 'the dry run is not shown and no question about the steps is asked' {
+    It 'the dry run is not shown and no question about the tasks is asked' {
         $global:HVWorld.AD['AZL-N2'].Uac = [int64]532480
         Invoke-HVLinkRun | Should -Be 1
         (Get-HVConsoleMatch 'Dry run first').Count | Should -Be 0
@@ -59,7 +59,7 @@ Describe 'Phase 2 refuses a link with a domain controller' {
         $fail | Should -BeLessThan $info
         $info | Should -Be ($all.Count - 1)
     }
-    It 'this host alone as <Label> ends the phase too: the FAIL line names the host, and the advice is about its own account, not the cluster' -ForEach @(
+    It 'this host alone as <Label> ends the step too: the FAIL line names the host, and the advice is about its own account, not the cluster' -ForEach @(
         @{ Label = 'a domain controller (532480)'; Uac = 532480 }, @{ Label = 'a read-only domain controller (0x5001000)'; Uac = 0x5001000 }) {
         $global:HVWorld.AD['HV-NODE-01'].Uac = [int64]$Uac
         Invoke-HVLinkRun | Should -Be 1
@@ -155,7 +155,7 @@ Describe 'Phase 2 refuses a link with a domain controller' {
     }
 }
 
-Describe 'Phase 3 with the same cluster still scans' {
+Describe 'Step 3 with the same cluster still scans' {
     BeforeEach {
         Reset-HV -Kind 'ended'
         Install-HVMocks

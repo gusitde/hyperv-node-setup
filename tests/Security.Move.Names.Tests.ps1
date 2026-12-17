@@ -1,4 +1,4 @@
-# Security of phase 5: a VM named by an attacker (the name is data from the cluster or from this server: a quote and a command, a control
+# Security of step 5: a VM named by an attacker (the name is data from the cluster or from this server: a quote and a command, a control
 # character, a character that reorders text, a parent path, a device name, 200 characters, a curved quote). For each name one VM goes from
 # a node to this server (flow I) and then back (flow O, with the record), and a fresh VM goes from this server to the cluster. Each run proves
 # three things: what was shown (the console shows no control or reordering character and names the VM cleaned), which changing commands ran
@@ -228,7 +228,7 @@ Describe 'A node or a cluster named <Label>: the link is refused, nothing is cha
         @($global:HVPrompts).Count | Should -Be 0
         $script:Run.Remote | Should -Be 0
     }
-    It 'the line says why (no computer name, or no account of that name), shows it clean and cut short, and no page of the phase follows' {
+    It 'the line says why (no computer name, or no account of that name), shows it clean and cut short, and no page of the step follows' {
         $why = $(if ($Refused) { 'is not a computer name' } else { 'no computer account named CON was found' })
         @($script:Run.Console | Where-Object { $_ -match $why }).Count | Should -Be 1
         Get-HVUnsafeLines -Console $script:Run.Console | Should -Be @()

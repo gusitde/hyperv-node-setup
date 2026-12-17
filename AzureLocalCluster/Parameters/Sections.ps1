@@ -1,6 +1,6 @@
-# The answers of step 22.2 and the parameters file. The step keeps its answers by their key (cluster.name,
+# The answers of task 9.2 and the parameters file. The task keeps its answers by their key (cluster.name,
 # servers.1.name, network.gateway ...); the file holds them in three sections of its own: cluster, servers and
-# network. The sections of step 20.2 (who, azure, directory) are never written here, and step 20.2 never writes
+# network. The sections of task 7.2 (who, azure, directory) are never written here, and task 7.2 never writes
 # these. No password and no token is in any of them.
 
 # The management network as its section of the file. The last of the six addresses is the first plus five. The
@@ -18,7 +18,7 @@ function ConvertTo-ParametersNetwork {
 }
 
 # The answers as the sections of the parameters file. The domain is the one of this server; the path of the unit is
-# its name in the place that step 20.2 named.
+# its name in the place that task 7.2 named.
 function ConvertTo-ParametersSections {
     param($Bag)
     $n = $Bag.Now
@@ -37,9 +37,9 @@ function ConvertTo-ParametersSections {
     return [ordered]@{ cluster = $cluster; servers = $servers; network = (ConvertTo-ParametersNetwork -Now $n) }
 }
 
-# The sections of the file as answers by their key: what a later run proposes, and what the step reads back. A
+# The sections of the file as answers by their key: what a later run proposes, and what the task reads back. A
 # value that the file does not hold has no key. The servers are taken in the order of their list: the number that
-# the file gives each one is not trusted, so a file that was written by hand cannot stop the entry with it.
+# the file gives each one is not trusted, so a file that was written by hand cannot stop the step with it.
 function ConvertTo-ParametersFlat {
     param($Sections)
     $c = $Sections.cluster
@@ -61,7 +61,7 @@ function ConvertTo-ParametersFlat {
     return $flat
 }
 
-# The cluster, its servers and its network as rows of the list that the step shows when it has written the file.
+# The cluster, its servers and its network as rows of the list that the task shows when it has written the file.
 function Get-ParametersClusterRows {
     param($Sections)
     $c = $Sections.cluster
@@ -97,7 +97,7 @@ function Get-ParametersNameRows {
     $rows += [pscustomobject]@{ Parameter = 'Vault for the secrets'; Value = "$($c.vault)" }
     if ("$($c.witness)") { $rows += [pscustomobject]@{ Parameter = 'Witness (from two servers on)'; Value = "a storage account, $($c.witness)" } }
     $image = "$($c.installImage)"
-    if (-not $image) { $image = 'not on this server yet: asked again when this entry runs again' }
+    if (-not $image) { $image = 'not on this server yet: asked again when this step runs again' }
     $rows += [pscustomobject]@{ Parameter = 'Install image'; Value = $image }
     $rows += [pscustomobject]@{ Parameter = 'Time zone'; Value = "$($c.timeZone)" }
     return @($rows | Where-Object { $_.Value })

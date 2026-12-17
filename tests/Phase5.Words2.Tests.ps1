@@ -1,6 +1,6 @@
-# The words of phase 5 after kit 11 (S-WORDS-2): what the verify step says of MAC addresses, the cards read back after a move,
+# The words of step 5 after kit 11 (S-WORDS-2): what the verify task says of MAC addresses, the cards read back after a move,
 # what the time of the end table measures, the labelled question about a planned VM, what STATE says of a failed copy and of a VM without the cluster's care,
-# which steps a results table counts, and the first page after a plain no at O.3. Fictional names only. ASCII only.
+# which tasks a results table counts, and the first page after a plain no at O.3. Fictional names only. ASCII only.
 
 BeforeAll {
     . (Join-Path $PSScriptRoot 'Helpers/Load.ps1')
@@ -12,24 +12,24 @@ BeforeAll {
 }
 AfterAll { Restore-HVEnvironment }
 
-Describe 'The words of phase 5 after kit 11' {
+Describe 'The words of step 5 after kit 11' {
     BeforeEach { Initialize-HVMoveTest }
 
-    # S-WORDS-2 Every line of phase 5 says what it measured, in the words of a step.
+    # S-WORDS-2 Every line of step 5 says what it measured, in the words of a task.
     #   Given   cards with a fixed MAC address, with none yet (000000000000) and with a dynamic one, after a live move and a move by
     #           copy; APP-OUT02 on AZL-N1 after its move, one card on a switch there and one not connected; a run by copy whose VM
     #           has a time; a planned VM of APP-OUT02 on AZL-N1; an open entry of a copy to AZL-N1 whose mark ended with an error
     #           while Hyper-V took in the copy; a record whose last entry of APP-OUT03 says it is on AZL-N1 without the cluster's
-    #           care (O.3 declined); a flow whose step I.2 does not apply; a flow O whose only VM not done was
-    #           left without the cluster's care by a plain no; and the note of phase 5 that says so,
-    #   When    phase 5 writes its verify text, its end table, its question, its STATE and its results table, and the first page reads
+    #           care (O.3 declined); a flow whose task I.2 does not apply; a flow O whose only VM not done was
+    #           left without the cluster's care by a plain no; and the note of step 5 that says so,
+    #   When    step 5 writes its verify text, its end table, its question, its STATE and its results table, and the first page reads
     #           the note,
     #   Then    "with its MAC addresses" stands only for a card that had one, the others are named; one INFO line per card read
     #           back on AZL-N1 says its switch there or that it is not connected; a line under the end table says
     #           that the time "off for" is how long the VM was off for its copy (since S-WORDS-5 (bb)); the question has the
     #           lines What:, Why: and Command:; STATE says the copy ended with an error while Hyper-V took in the copy, what was
     #           put back and the error; STATE names APP-OUT03 on AZL-N1 without the cluster's care; I.2 is not in the table and
-    #           the totals count 1 step; the first page reads "done; 1 VM left without the cluster's care",
+    #           the totals count 1 task; the first page reads "done; 1 VM left without the cluster's care",
     #   So that a person reading the console or the first page is never told more than the wizard read,
     #   As measured by the texts, the lines, the console and the note.
     It 'S-WORDS-2: the verify text, the end table, the question, STATE, the results table and the first page say what was measured' {
@@ -72,12 +72,12 @@ Describe 'The words of phase 5 after kit 11' {
         $row.Update | Should -Be 'not moved: its copy ended with an error'
 
         $bare = [ordered]@{ at = '2026-12-10 12:00'; vm = 'APP-OUT03'; id = 'c3d4e5f6-a7b8-4c9d-8e0f-2a3b4c5d6e7f'; way = 'to the cluster'; to = 'AZL-N1'
-            result = "moved, without the cluster's care: step O.3 was declined" }
+            result = "moved, without the cluster's care: task O.3 was declined" }
         Mock Get-MoveNames { @() }
         Clear-HVRun
         Write-MoveVMsState -Run @{ Cfg = @{ VMName = 'HV-TEST' }; Record = @{ Moves = @($bare); Copies = @() }; Nodes = @(); Cluster = 'CL1' }
         @(Get-HVLineMatch ("^INFO On a node WITHOUT the cluster's care \(the record says so\): APP-OUT03 on AZL-N1 since its move of " +
-            '2026-12-10 12:00 \(step O\.3 was declined\)$')).Count | Should -Be 1
+            '2026-12-10 12:00 \(task O\.3 was declined\)$')).Count | Should -Be 1
 
         $skip = New-HVStep -Id 'I.2' -Changes 'cluster'
         $skip.Needed = $false; $skip.Applies = $false
@@ -91,6 +91,6 @@ Describe 'The words of phase 5 after kit 11' {
                 [pscustomobject]@{ VM = 'APP-OUT03'; Kind = 'left' }) }
         $global:HVNoCare | Should -Be 1
         Get-PhaseStateText -State @{ '5' = [pscustomobject]@{ code = 1; at = '2026-12-10 12:05'; noCare = 1 } } -Phase 5 |
-            Should -BeExactly "done; 1 VM left without the cluster's care (phase ended 2026-12-10 12:05)"
+            Should -BeExactly "done; 1 VM left without the cluster's care (step ended 2026-12-10 12:05)"
     }
 }

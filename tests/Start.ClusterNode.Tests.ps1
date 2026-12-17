@@ -1,7 +1,7 @@
 # The wizard never changes a cluster node. A node is a server whose cluster service (ClusSvc) is there and not disabled, also when
 # the service is stopped. Get-LocalClusterState gives State none | node | silent | unread (with Name and Why); Test-ThisIsClusterNode
-# says so with one of three FAIL lines. Phase 1 and "Prepare the test VM" stop on it with exit code 1, before anything is read
-# further; phases 3 and 4 only read and are not stopped.
+# says so with one of three FAIL lines. Step 1 and "Prepare the test VM" stop on it with exit code 1, before anything is read
+# further; steps 3 and 4 only read and are not stopped.
 # The cluster service is the world key ClusterService ('' | Running | Stopped | StoppedManual | Disabled); ServicesThrow makes the
 # service list unreadable. Fictional names only.
 
@@ -81,7 +81,7 @@ Describe 'Get-LocalClusterState and Test-ThisIsClusterNode' {
     }
 }
 
-Describe 'Phase 1 and "Prepare the test VM" on a cluster node' {
+Describe 'Step 1 and "Prepare the test VM" on a cluster node' {
     BeforeEach {
         Reset-HV -Kind 'blank'
         Install-HVMocks
@@ -92,7 +92,7 @@ Describe 'Phase 1 and "Prepare the test VM" on a cluster node' {
         $script:Iso = New-HVIso -Dir (Get-HVFolder)
     }
 
-    It 'phase 1: the FAIL line, exit 1, nothing read further, no question, no change' {
+    It 'step 1: the FAIL line, exit 1, nothing read further, no question, no change' {
         Get-HVExit (Invoke-PhaseSetup -Cfg (New-HVCfg -Extra @{ IsoPath = $script:Iso })) | Should -Be 1
         (Get-HVLineMatch '^FAIL This server is a node of the failover cluster AZL-OLD\.').Count | Should -Be 1
         Get-HVCallCount 'Get-Disk' | Should -Be 0
@@ -100,13 +100,13 @@ Describe 'Phase 1 and "Prepare the test VM" on a cluster node' {
         (Get-HVConsoleMatch '^==== DISKS').Count | Should -Be 0
         @(Get-HVChangeCalls).Count | Should -Be 0
     }
-    It 'phase 1 through the launcher: exit 1, the first page notes it as not complete' {
+    It 'step 1 through the launcher: exit 1, the first page notes it as not complete' {
         $bound = @{ Phase = 1; SwitchName = 'ExtSwitch'; NetAdapterName = @('1'); IsoPath = $script:Iso }
         Get-HVExit (Invoke-HyperVNode -Bound $bound) | Should -Be 1
         @(Get-HVChangeCalls).Count | Should -Be 0
         (Read-PhaseState)['1'].code | Should -Be 1
     }
-    It 'phase 1 on a node whose cluster service is stopped: the FAIL line, exit 1, no change' {
+    It 'step 1 on a node whose cluster service is stopped: the FAIL line, exit 1, no change' {
         $global:HVWorld.ClusterService = 'Stopped'
         $global:HVWorld.ClusterCimThrow = 'Invalid namespace'
         Get-HVExit (Invoke-PhaseSetup -Cfg (New-HVCfg -Extra @{ IsoPath = $script:Iso })) | Should -Be 1
@@ -114,7 +114,7 @@ Describe 'Phase 1 and "Prepare the test VM" on a cluster node' {
         Get-HVCallCount 'Get-Disk' | Should -Be 0
         @(Get-HVChangeCalls).Count | Should -Be 0
     }
-    It 'phase 1 where the services cannot be read: the third FAIL line, exit 1, no change' {
+    It 'step 1 where the services cannot be read: the third FAIL line, exit 1, no change' {
         $global:HVWorld.ClusterService = ''
         $global:HVWorld.ServicesThrow = 'Access is denied.'
         Get-HVExit (Invoke-PhaseSetup -Cfg (New-HVCfg -Extra @{ IsoPath = $script:Iso })) | Should -Be 1
@@ -130,7 +130,7 @@ Describe 'Phase 1 and "Prepare the test VM" on a cluster node' {
     }
 }
 
-Describe 'Prepare the test VM and the phases 3 and 4 on a cluster node' {
+Describe 'Prepare the test VM and the steps 3 and 4 on a cluster node' {
     BeforeEach {
         Reset-HV -Kind 'ended'
         Install-HVMocks
@@ -155,12 +155,12 @@ Describe 'Prepare the test VM and the phases 3 and 4 on a cluster node' {
         Get-HVCallCount 'Get-VM' | Should -Be 0
         @(Get-HVChangeCalls).Count | Should -Be 0
     }
-    It 'phase 3 is not stopped by it: the scan is made and saved' {
+    It 'step 3 is not stopped by it: the scan is made and saved' {
         Invoke-HVTestScan | Should -Be 0
         (Get-HVLineMatch 'node of the failover cluster').Count | Should -Be 0
         Test-Path -LiteralPath (Join-Path (Get-HVFolder) 'HyperV-Node.scan.json') | Should -BeTrue
     }
-    It 'phase 4 is not stopped by it: the report is made' {
+    It 'step 4 is not stopped by it: the report is made' {
         Invoke-HVTestScan | Should -Be 0
         Invoke-HVTestReport | Should -Be 0
         (Get-HVLineMatch 'node of the failover cluster').Count | Should -Be 0

@@ -1,9 +1,9 @@
 # Prepare the test VM for a move, an entry of the first page for the time after the operating system
 # is installed in the VM: the ISO leaves the VM (an attached ISO stops a move with error
 # 0xC03A0014) and, when the VM is off, its disk becomes the first boot device. Each change is a
-# step: explained, asked, made, and checked by reading the VM again.
+# task: explained, asked, made, and checked by reading the VM again.
 
-# Step M.1: takes the ISO out of every DVD drive that holds one.
+# Task M.1: takes the ISO out of every DVD drive that holds one.
 function Remove-PrepareMoveIso {
     param($Ctx)
     foreach ($d in @($Ctx.Dvds)) {
@@ -30,7 +30,7 @@ function Test-PrepareMoveIso {
     return (New-StepCheck -Ok ($left.Count -eq 0) -Good "the DVD drive of $($cfg.VMName) is empty" -Bad "still attached: $($left -join '; ')")
 }
 
-# Step M.2: the disk of the VM becomes its first boot device.
+# Task M.2: the disk of the VM becomes its first boot device.
 function Set-PrepareMoveBoot {
     param($Ctx)
     $disk = Get-VMHardDiskDrive -VMName $Ctx.Cfg.VMName | Select-Object -First 1
@@ -60,7 +60,7 @@ function Get-PrepareMoveBoot {
 }
 
 # The first boot device is read back; where it cannot be read, the check says so and does not
-# fail the step.
+# fail the task.
 function Test-PrepareMoveBoot {
     param($Ctx)
     $boot = Get-PrepareMoveBoot -Cfg $Ctx.Cfg
@@ -68,8 +68,8 @@ function Test-PrepareMoveBoot {
     return (New-StepCheck -Ok ($boot.State -eq 'disk') -Good "the first boot device is the disk $($boot.Path)" -Bad "the first boot device is $($boot.Path)")
 }
 
-# The steps: the ISO, the boot order (made for a VM that is off and does not start from its disk
-# already; for a running VM the step is left out with $BootKept as its reason, so that its row says
+# The tasks: the ISO, the boot order (made for a VM that is off and does not start from its disk
+# already; for a running VM the task is left out with $BootKept as its reason, so that its row says
 # SKIP, not DONE), and the readiness list. Each change is asked on its own; there is no dry run before.
 function Get-PrepareMoveSteps {
     param($Cfg, [object[]]$Dvds, [bool]$BootDue, [string]$BootKept = '')
@@ -91,7 +91,7 @@ function Get-PrepareMoveSteps {
 }
 
 # The entry. Returns the exit code: 0 no FAIL is left in the readiness list, 1 it cannot go on or a
-# FAIL is left, 2 stopped by the operator, 3 a step failed.
+# FAIL is left, 2 stopped by the operator, 3 a task failed.
 function Invoke-PrepareMove {
     param($Cfg)
     Write-Title 'Prepare the test VM for a move'
@@ -100,7 +100,7 @@ function Invoke-PrepareMove {
     if (Stop-AtOpenFolder -What 'The preparation of the test VM') { return 1 }
     if (Test-HyperVMissing) { return 1 }
     $vm = Get-VM -Name $Cfg.VMName -ErrorAction SilentlyContinue | Select-Object -First 1
-    if (-not $vm) { Write-Line 'FAIL' "There is no VM named $($Cfg.VMName): phase 1 builds it."; return 1 }
+    if (-not $vm) { Write-Line 'FAIL' "There is no VM named $($Cfg.VMName): step 1 builds it."; return 1 }
     $dvds = @(Get-VMDvdDrive -VMName $Cfg.VMName | Where-Object { $_.Path })
     $isOff = ("$($vm.State)" -eq 'Off')
     $kept = ''

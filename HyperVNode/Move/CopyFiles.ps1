@@ -1,7 +1,7 @@
 # The move by copy: the files. The VM's own files are listed from the VM itself (its configuration
 # and every disk), copied one by one through a stream that also takes their SHA-256, and the copy
 # is compared with what was read. A file on a node is reached through the node's administrative
-# share, as everywhere in phase 5: no remote session is opened. A file that is there already at
+# share, as everywhere in step 5: no remote session is opened. A file that is there already at
 # the destination is never written over.
 
 # The configuration files of a VM: every file named after its id in the folder "Virtual Machines"

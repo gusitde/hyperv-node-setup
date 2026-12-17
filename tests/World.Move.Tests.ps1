@@ -1,4 +1,4 @@
-# The stand-in world of phase 5 (Move VMs): every world key and every mock does what the helper notes say. The product is not
+# The stand-in world of step 5 (Move VMs): every world key and every mock does what the helper notes say. The product is not
 # called here: Compare-VM, Move-VM, the cluster commands with -Cluster, Get-VM -Id and the builders are driven directly.
 
 BeforeAll { . (Join-Path $PSScriptRoot 'Helpers/Load.ps1') }

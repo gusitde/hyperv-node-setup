@@ -6,7 +6,7 @@ runs for about one minute.
 
 **What the update does.** It puts the files of the new version into the folder that you already use.
 **What stays.** Everything that the wizard saved in that folder: your answers, the notes of the
-phases, the scan, the reports, the record of the moves and the logs. The phases that you have done
+steps, the scan, the reports, the record of the moves and the logs. The steps of the wizard that you have done
 stay done. Nothing on the server is changed but that one folder: no VM, no switch, no setting of
 Windows, nothing on the cluster.
 
@@ -74,7 +74,7 @@ lose what the wizard saved.
      OK    C:\Program Files\HyperV-Node-Setup holds version 2.4.5 now: 207 file(s) of the wizard, each the same as in this folder (SHA-256).
      OK    <n> other file(s) are as they were (SHA-256 before and after): HyperV-Node.answers.json, HyperV-Node.phases.json, ...
      OK    This folder holds version 2.4.5 now. This window still runs version 2.4.4.
-     INFO  The wizard ends now. Start it again: it runs the new version, and the first page shows the phases you have done.
+     INFO  The wizard ends now. Start it again: it runs the new version, and the first page shows the steps you have done.
      INFO  Exit code 11: this folder holds a new version of the wizard, or the files of an earlier install: start it again.
    ```
 
@@ -85,7 +85,7 @@ lose what the wizard saved.
 - The three OK lines of step 7 are there: the copy, "holds version 2.4.5 now: 207 file(s)", and
   "other file(s) are as they were".
 - The first lines of the wizard now show `V 2.4.5`.
-- The first page shows the same phases as done as before the update, with the same times.
+- The first page shows the same steps as done as before the update, with the same times.
 
 When the new version has run and you are content, remove the copy
 `C:\Program Files\HyperV-Node-Setup.before-2.4.5-<date>-<time>`. Until then it is your folder exactly
@@ -95,7 +95,7 @@ as it was before the update.
 
 | What you see | What it means | What to do |
 |---|---|---|
-| The first page has no entry U | The folder holds a version older than 2.4.3 | Use "If your version is older than 2.4.3" below |
+| The first page has no helper U | The folder holds a version older than 2.4.3 | Use "If your version is older than 2.4.3" below |
 | The SHA-256 is not the one of step 2 | The file is not the release zip | Do not use it. Download it again from the release page |
 | The wizard refuses the zip and says why | It is not a zip of the wizard, or it is older than the folder | Choose `HyperV-Node-Setup-2.4.5.zip`. Nothing was changed |
 | "FAIL  The update did not end: ..." and "The folder was not changed." | A step failed before any file was replaced | Read the reason, put it right, type U again |
@@ -118,7 +118,7 @@ you went back to. Remove that folder only when you are sure that you need nothin
 
 ## If your version is older than 2.4.3
 
-Its first page has no entry U. The new zip brings its own update script, which does the same:
+Its first page has no helper U. The new zip brings its own update script, which does the same:
 
 1. Close the wizard.
 2. Unzip `HyperV-Node-Setup-2.4.5.zip` to a new, empty folder. Not into the folder you use.
@@ -131,7 +131,7 @@ Its first page has no entry U. The new zip brings its own update script, which d
 
 4. Answer **y** to its one question. Its last lines are the first three OK lines of step 7 (the
    copy, "holds version 2.4.5 now: 207 file(s)", "other file(s) are as they were"), and it ends with
-   exit code 0. The lines about the window and about exit code 11 come only from entry U. A no ends
+   exit code 0. The lines about the window and about exit code 11 come only from helper U. A no ends
    the script with exit code 2 and changes nothing.
 5. Start the wizard from the folder you use, as before.
 
@@ -141,13 +141,13 @@ If you would rather keep the old folder untouched: unzip the new version to a ne
 `C:\Program Files` (for example `C:\Program Files\HyperV-Node-Setup-2.4.5`), start the wizard there,
 type **I** on the first page, and choose the folder of the earlier install in the folder window.
 After your yes the wizard copies what was saved there into the new folder, compares each file by
-SHA-256, and ends with exit code 11. Start it again: the first page shows the phases you have done.
+SHA-256, and ends with exit code 11. Start it again: the first page shows the steps you have done.
 The old folder is not changed. From then on, start the wizard from the new folder.
 
 ## What is different for you in 2.4.5
 
 Only the marking of the VMs for a move changes ("Move VMs from the cluster to this server" and "Move
-VMs from this server to the cluster" on the page of phase 5).
+VMs from this server to the cluster" on the page of step 5).
 
 - **The list holds every VM.** The window, and the console list where the server has no desktop,
   shows every VM that was read. In 2.4.4 a VM with any finding was left out of it.

@@ -77,7 +77,7 @@ Describe 'A move by copy that is broken off' {
     # S-BROKEN-2 The next start names the broken copy from what the servers show now and offers the two repairs, each on its own.
     #   Given   an open mark of a copy of a VM that ran, the VM off on this server and not on the node, and the two files of the copy
     #           in its folder on the node,
-    #   When    the page of phase 5 reads it and the person says y to the start and types yes to the removal; then the same with a VM
+    #   When    the page of step 5 reads it and the person says y to the start and types yes to the removal; then the same with a VM
     #           of the node that has a disk in that folder; then with no node to ask; then with a node whose VMs cannot be read,
     #   Then    one WARN line says what is where, with the size of each file; an INFO line says before the read of the VMs of every
     #           node what is read and why; the VM is started and read back; only the two files
@@ -135,9 +135,9 @@ Describe 'A move by copy that is broken off' {
     # S-BROKEN-3 A broken copy of flow I: the VM is on its node without its cluster role, and the role comes back before the start.
     #   Given   an open mark of a copy from the node AZL-N1 to this server of a VM that ran, the VM off on AZL-N1 and not on this
     #           server, and the cluster showing no role for it (flow I took it off at I.2, before the copy),
-    #   When    the first page and the page of phase 5 read it; then once its role is back and y is answered; then with a role
+    #   When    the first page and the page of step 5 read it; then once its role is back and y is answered; then with a role
     #           that cannot be read,
-    #   Then    the line says that it is WITHOUT its cluster role and that 'Finish what was left' (step R.1) puts it back, and no
+    #   Then    the line says that it is WITHOUT its cluster role and that 'Finish what was left' (task R.1) puts it back, and no
     #           start is asked, an INFO line names that repair (offered on the same page) first; with the role back the line names it, the start is asked,
     #           the cluster starts the VM (Start-ClusterGroup) and it is read back, and the mark is closed; a role that cannot be
     #           read is said so ("its cluster role could not be read"), and no start is asked,
@@ -160,10 +160,10 @@ Describe 'A move by copy that is broken off' {
         Invoke-MoveBroken -Run ($run + @{ Record = Read-MoveRecord })
         $line = "^WARN The move by copy of APP-IN01 to this server, begun 2026-12-10 12:00, was broken off\. Read now: it is registered on AZL-N1, " +
             "Off \(it was Running before the move\), WITHOUT its cluster role \(the move took it off before the copy\): 'Finish what was left' on the " +
-            'page of phase 5 puts the role back \(step R\.1\); no VM of its id is on this server; no file of the copy is left in D:\\Hyper-V\\APP-IN01\.$'
+            'page of step 5 puts the role back \(task R\.1\); no VM of its id is on this server; no file of the copy is left in D:\\Hyper-V\\APP-IN01\.$'
         @(Get-HVLineMatch $line).Count | Should -Be 1
         $first = "^INFO The cluster role of APP-IN01 comes back first: choose 'Finish what was left: put APP-IN01 back under the cluster's " +
-            "care' \(step R\.1\)\. Right after it, the same pass asks to start APP-IN01 again on AZL-N1\.$"
+            "care' \(task R\.1\)\. Right after it, the same pass asks to start APP-IN01 again on AZL-N1\.$"
         @(Get-HVLineMatch $first).Count | Should -Be 1
         $global:HVPrompts.Count | Should -Be 0
         @(Get-MoveCopyOpen -Record (Read-MoveRecord)).Count | Should -Be 1
@@ -219,15 +219,15 @@ Describe 'A move by copy that is broken off' {
         @(Get-MoveCopyOpen -Record (Read-MoveRecord) | ForEach-Object { "$($_.vm)" }) | Should -Be @('APP-K1', 'APP-K200', 'APP-NEW')
     }
 
-    # S-BROKEN-5 Once step R.1 gave the role back, the start of a broken copy's VM is offered in the same pass, and a page that only
+    # S-BROKEN-5 Once task R.1 gave the role back, the start of a broken copy's VM is offered in the same pass, and a page that only
     #           repaired says so on the first page.
     #   Given   an open mark of a copy from AZL-N1 to this server of a VM that ran, now off on AZL-N1 with its cluster role back, no
-    #           file of the copy left; a step R.1 that ends OK for its entry; a page of phase 5 that repaired one broken copy and
+    #           file of the copy left; a task R.1 that ends OK for its entry; a page of step 5 that repaired one broken copy and
     #           then "Back to the first page",
-    #   When    the start after the role is offered and y is answered; step R.1 runs as "Finish what was left"; phase 5 ends; the
+    #   When    the start after the role is offered and y is answered; task R.1 runs as "Finish what was left"; step 5 ends; the
     #           first page reads the note,
     #   Then    the cluster starts the VM, it is read back, the mark is closed and counted as repaired; R.1 offers that start for
-    #           the id of its entry; the note of the phase holds 1 repaired copy, and the first page reads "stopped by you;
+    #           the id of its entry; the note of the step holds 1 repaired copy, and the first page reads "stopped by you;
     #           repaired: 1 broken copy" for exit code 2: the repair is never dropped,
     #   So that a VM of flow I is running again after one pass of the page, and the first page says what was done,
     #   As measured by the cluster command, the OK line, the record file, the call of the start, the note and the text.
@@ -265,6 +265,6 @@ Describe 'A move by copy that is broken off' {
         Invoke-PhaseMove -Cfg (New-HVCfg) | Should -Be 2
         $global:HVRepaired | Should -Be 1
         Get-PhaseStateText -State @{ '5' = [pscustomobject]@{ code = 2; at = '2026-12-10 12:40 UTC+01:00'; repaired = 1 } } -Phase 5 |
-            Should -BeExactly 'stopped by you; repaired: 1 broken copy (phase ended 2026-12-10 12:40 UTC+01:00)'
+            Should -BeExactly 'stopped by you; repaired: 1 broken copy (step ended 2026-12-10 12:40 UTC+01:00)'
     }
 }

@@ -1,5 +1,5 @@
-# The stand-in for the roles of Azure that step 20.4 of chapter 2 reads: the definitions of the roles (each with its
-# rights), and the roles that hold for an account at a scope. It adds to the stand-ins of steps 20.2 and 20.3
+# The stand-in for the roles of Azure that task 7.4 of chapter 2 reads: the definitions of the roles (each with its
+# rights), and the roles that hold for an account at a scope. It adds to the stand-ins of tasks 7.2 and 7.3
 # (Extra.Who.ps1, Extra.Subscription.ps1) and answers the reads (GET) of Azure's own interface. The rights of the roles
 # are shortened to what the tests need. Fictional names only. ASCII only.
 
@@ -56,16 +56,16 @@ function global:Get-HVAzureRead {
     return [pscustomobject]@{ StatusCode = 200; Content = ($body | ConvertTo-Json -Depth 8 -Compress) }
 }
 
-# Steps 20.2 and 20.4 as the entry builds them, run one after the other with the typed answers: @{ Exit; Rows }.
-# The row of step 20.4 is the second one.
+# Tasks 7.2 and 7.4 as the step builds them, run one after the other with the typed answers: @{ Exit; Rows }.
+# The row of task 7.4 is the second one.
 function global:Invoke-HVRightsRun {
     param([string[]]$Answers)
     Set-HVAnswers $Answers
-    $data = @((Get-ChapterTwoEntry -Key 20).Steps)
+    $data = @((Get-ChapterTwoEntry -Key 7).Tasks)
     return (Invoke-ChapterTwoSteps -Steps @((New-ChapterTwoFlowStep -Data $data[1]), (New-ChapterTwoFlowStep -Data $data[3])))
 }
 
-# The parameters file as step 20.2 leaves it, for the tests of entry 21: $By says who answered ('administrator' or
+# The parameters file as task 7.2 leaves it, for the tests of step 8: $By says who answered ('administrator' or
 # 'worker'), $Worker and $Azure are the two accounts of the person who does the work, $New a group that is not made.
 function global:Set-HVGiveFile {
     param([string]$By = 'administrator', [string]$Worker = 'CORP\helper', [string]$Azure = 'helper@partner.example', [switch]$New)
@@ -77,10 +77,10 @@ function global:Set-HVGiveFile {
     Save-ChapterTwoParameters -Sections ([ordered]@{ who = $who; azure = $where; directory = [ordered]@{ unitPlace = 'OU=Servers,DC=corp,DC=example' } })
 }
 
-# Steps 21.1 and 21.2 as the entry builds them, run one after the other with the typed answers: @{ Exit; Rows }.
+# Tasks 8.1 and 8.2 as the step builds them, run one after the other with the typed answers: @{ Exit; Rows }.
 function global:Invoke-HVGiveRun {
     param([string[]]$Answers)
     Set-HVAnswers $Answers
-    $data = @((Get-ChapterTwoEntry -Key 21).Steps)
+    $data = @((Get-ChapterTwoEntry -Key 8).Tasks)
     return (Invoke-ChapterTwoSteps -Steps @((New-ChapterTwoFlowStep -Data $data[0]), (New-ChapterTwoFlowStep -Data $data[1])))
 }

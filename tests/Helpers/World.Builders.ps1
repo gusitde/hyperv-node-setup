@@ -1,11 +1,11 @@
 # Small builders for the world of a test. ASCII only.
 
-# A config for a direct call of a phase or of Get-ReadinessReport. Source stays 'command line and defaults'
+# A config for a direct call of a step or of Get-ReadinessReport. Source stays 'command line and defaults'
 # (anything but 'questions', so the wizard does not run).
 function global:New-HVCfg {
     param([hashtable]$Extra = @{})
-    # VMInstallOS is n here: step 1.9 (Windows onto the disk of the test VM) is left out, as for a system that is installed by hand.
-    # A test of step 1.9 itself passes VMInstallOS and VMImageName in -Extra.
+    # VMInstallOS is n here: task 1.9 (Windows onto the disk of the test VM) is left out, as for a system that is installed by hand.
+    # A test of task 1.9 itself passes VMInstallOS and VMImageName in -Extra.
     $v = [ordered]@{ SwitchName = 'ExtSwitch'; NetAdapterName = @('Port1'); VMName = 'VM01'; VMInstallOS = $false }
     foreach ($k in $Extra.Keys) { $v[$k] = $Extra[$k] }
     return (New-NodeConfig -Values $v)

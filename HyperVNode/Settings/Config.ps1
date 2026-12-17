@@ -102,7 +102,7 @@ function Write-AnswersFile {
 }
 
 # The settings that count as answered: every one that holds a value, and the migration network
-# also when it is empty (any network). The cluster counts once phase 2 has found it.
+# also when it is empty (any network). The cluster counts once step 2 has found it.
 function Get-AnswerKeys {
     param($Cfg)
     $answered = { $_.Key -eq 'MigrationNetwork' -or "$(@($Cfg.($_.Key)) -join ',')".Trim() }
@@ -127,7 +127,7 @@ function Reset-AnswersGiven {
     $Cfg.FromSaved = @()
 }
 
-# Saves the answers of phase 1: every setting. The cluster is saved once phase 2 has found it.
+# Saves the answers of step 1: every setting. The cluster is saved once step 2 has found it.
 function Save-Answers {
     param($Cfg)
     $o = New-AnswersHead
@@ -136,8 +136,8 @@ function Save-Answers {
     Set-AnswersGiven -Cfg $Cfg
 }
 
-# Saves one answer and leaves the others in the file as they are: phase 2 saves the cluster so,
-# also when the questions of phase 1 were never asked.
+# Saves one answer and leaves the others in the file as they are: step 2 saves the cluster so,
+# also when the questions of step 1 were never asked.
 function Save-Answer {
     param($Cfg, [string]$Key)
     $o = New-AnswersHead

@@ -1,4 +1,4 @@
-# Entry 27 of chapter 2: the texts that the wizard writes into the install image of a server (S-INS-10, S-INS-11):
+# Step 14 of chapter 2: the texts that the wizard writes into the install image of a server (S-INS-10, S-INS-11):
 # the answer file of Windows Setup, the script that runs before Windows Setup and proves the boot mirror, the start
 # file of the installer that names it, the script of the first start, and the script that runs after Setup.
 # S-INS-11 runs the script before Setup under the real cmd.exe, with every command of the installer replaced by a
@@ -11,7 +11,7 @@ BeforeAll {
 }
 AfterAll { Restore-HVEnvironment }
 
-Describe 'Entry 27: the texts of the install image' {
+Describe 'Step 14: the texts of the install image' {
     BeforeEach {
         Reset-HV
         Install-HVMocks

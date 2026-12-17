@@ -1,10 +1,10 @@
-# Phase 1: the ports for the switch as the settings give them (numbers or names). A number that is no port stops the
-# phase before the go question; numbers 1 and 2 make a teamed switch. A session that can ask says yes to every question.
+# Step 1: the ports for the switch as the settings give them (numbers or names). A number that is no port stops the
+# step before the go question; numbers 1 and 2 make a teamed switch. A session that can ask says yes to every question.
 
 BeforeAll { . (Join-Path $PSScriptRoot 'Helpers/Load.ps1') }
 AfterAll { Restore-HVEnvironment }
 
-Describe 'Phase 1: the ports named in the settings' {
+Describe 'Step 1: the ports named in the settings' {
     BeforeEach {
         Reset-HV -Kind 'running'
         Install-HVMocks

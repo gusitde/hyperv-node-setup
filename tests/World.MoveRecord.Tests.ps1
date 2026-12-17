@@ -1,4 +1,4 @@
-# The stand-in world of phase 5 (Move VMs), part 7: the record file (a proof, entries, any text, a file that cannot be written, replaced
+# The stand-in world of step 5 (Move VMs), part 7: the record file (a proof, entries, any text, a file that cannot be written, replaced
 # or read) and the signed-in account (the token groups and the flag). The product's own readers (Read-MoveRecord, Save-MoveRecord,
 # Save-MoveIntent, Get-MoveLeft, Get-MoveAccountBlock) read what the world wrote, to show that the shapes fit.
 

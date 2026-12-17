@@ -1,4 +1,4 @@
-# The page of the migration report (phase 6): HyperV-Node.migration.html next to the script. It is
+# The page of the migration report (step 6): HyperV-Node.migration.html next to the script. It is
 # one file with no script in it and needs no internet. Every text that comes from the record or from
 # a server (a VM is named by whoever manages it) is written as text, never as a part of the page.
 
@@ -142,9 +142,9 @@ taken off the source. The setting CopyVerify says how copies are compared; now i
 files at the source are removed then, or kept when the run was asked to keep them: the column TO LOOK AT names kept files.</li>
 <li><b>live</b>: the VM moved while it ran, with its disks, by Hyper-V's own move.</li></ol>
 <h2>What this page is</h2>
-<p>It is made from the record of the moves that phase 5 keeps next to the script, and from a read of this server at the time above.
+<p>It is made from the record of the moves that step 5 keeps next to the script, and from a read of this server at the time above.
 No other server was asked, and nothing was changed. A VM that was chosen and then not confirmed is not in the record, so it is not
-on this page. Times are the time of this server. Keep this page with the records of the migration; phase 6 writes it again at any time.</p>
+on this page. Times are the time of this server. Keep this page with the records of the migration; step 6 writes it again at any time.</p>
 "@
 }
 

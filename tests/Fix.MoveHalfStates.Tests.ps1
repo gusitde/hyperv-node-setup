@@ -1,4 +1,4 @@
-# Half states of phase 5 as the operator sees them: a VM left without the cluster's care
+# Half states of step 5 as the operator sees them: a VM left without the cluster's care
 # while this server's Windows is older than the cluster's, a plain no at O.3 when another node could not be asked at the end, the
 # test VM left on a node by a T.2 whose check failed, the test VM of a proof that did not end on a node that cannot be asked, and a
 # way back (T.6) that leaves a twin. ASCII only.
@@ -27,7 +27,7 @@ Describe 'Under the build gap, a VM that flow O left on a node without the care 
         Invoke-GapRun | Should -Be 3
         $id = "$((Get-HVOutEntries -Name 'APP-NEW01')[-1].id)"
         $entry = @(Get-HVOutEntries -Name 'APP-NEW01')[-1]
-        $why = ("step O.3 did not run; this server's Windows is older than AZL-N1's, and the cluster's care was not proven from here: on " +
+        $why = ("task O.3 did not run; this server's Windows is older than AZL-N1's, and the cluster's care was not proven from here: on " +
             "AZL-N1, run Add-ClusterVirtualMachineRole -VMId '$id'")
         $entry.result | Should -Be "moved, without the cluster's care: $why"
         $warn = "WARN APP-NEW01 is on AZL-N1 WITHOUT the cluster's care ($why): the cluster does not restart it when its node fails, and an " +
@@ -47,7 +47,7 @@ Describe 'Under the build gap, a VM that flow O left on a node without the care 
         Invoke-HVOutRun -Pick '4' | Should -Be 2
         $warn = ("^WARN APP-NEW01 is on AZL-N1 WITHOUT the cluster's care since .+ \(Off\): the cluster does not restart it when its node " +
             "fails\. This server's Windows is older than AZL-N1's, and the cluster's care was not proven from here: on AZL-N1, run " +
-            "Add-ClusterVirtualMachineRole -VMId '$id', then choose phase 5 again\.$")
+            "Add-ClusterVirtualMachineRole -VMId '$id', then choose step 5 again\.$")
         @(Get-HVLineMatch $warn).Count | Should -Be 1
         Get-Choices | Should -Be $script:Four
         @(Get-HVMoveCalls -Name 'Add-ClusterVirtualMachineRole').Count | Should -Be 0
@@ -74,9 +74,9 @@ Describe 'Flow O: a plain no at O.3, then another node cannot be asked at the en
     It 'the WARN gives the no as the reason and promises nothing; the entry is closed as after any plain no' {
         Complete-MoveOut -Run $script:Run -Ctx $script:Ctx
         @(Get-MoveLeft -Record $script:Run.Record).Count | Should -Be 0
-        $script:Entry.result | Should -Be "moved, without the cluster's care: step O.3 was declined"
+        $script:Entry.result | Should -Be "moved, without the cluster's care: task O.3 was declined"
         $script:Entry.note | Should -Be 'vm1 is on AZL-N1; not asked: AZL-N2'
-        $warn = ("WARN vm1 is on AZL-N1 WITHOUT the cluster's care (step O.3 was declined): the cluster does not restart it when its node fails, " +
+        $warn = ("WARN vm1 is on AZL-N1 WITHOUT the cluster's care (task O.3 was declined): the cluster does not restart it when its node fails, " +
             'and an update run does not take it along')
         @($script:Lines | Where-Object { $_ -eq $warn }).Count | Should -Be 1
         @($script:Lines | Where-Object { $_ -match 'could not be asked, and a second copy|Finish what was left' }).Count | Should -Be 0

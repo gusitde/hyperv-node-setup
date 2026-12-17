@@ -49,7 +49,7 @@ function Add-ReadinessFilesRow {
         $paths = @(Get-NodeVMPaths -Cfg $Cfg -VM $VM)
         $outside = @(Get-NodeVMOutside -Cfg $Cfg -VM $VM)
         if ($outside.Count -eq 0) { & $Add $check 'PASS' "$($paths.Count) paths checked" }
-        else { & $Add $check 'FAIL' ('outside: ' + (@($outside | Select-Object -Unique) -join '; ') + ': phase 1 moves them (step 1.8)') }
+        else { & $Add $check 'FAIL' ('outside: ' + (@($outside | Select-Object -Unique) -join '; ') + ': step 1 moves them (task 1.8)') }
     }
 }
 

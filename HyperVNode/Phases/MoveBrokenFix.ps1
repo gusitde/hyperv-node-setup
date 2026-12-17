@@ -1,8 +1,8 @@
-# The two repairs of a broken copy on the page of phase 5 (Phases/MoveBroken.ps1), each asked on its
+# The two repairs of a broken copy on the page of step 5 (Phases/MoveBroken.ps1), each asked on its
 # own: the start of the VM at its source, and the removal of the files of the copy. Nothing else is
 # changed, and a session that cannot ask only reads. A VM of flow I is on its node without its
 # cluster role (I.2 took it off before the copy): when the page offers its role back ('Finish what was
-# left', step R.1), the role comes first, and its start and then the removal are asked right after it,
+# left', task R.1), the role comes first, and its start and then the removal are asked right after it,
 # in the same pass (Request-MoveBrokenStartAfterRole), in the order of the WARN lines of the break.
 
 # True when the VM of a mark is to be started again at its source: it is registered there and not at
@@ -13,7 +13,7 @@ function Test-MoveBrokenStartDue {
 }
 
 # True when the VM of a mark is on its node without its cluster role (flow I took it off at I.2, before
-# the copy) and this page offers step R.1 for it ('Finish what was left', $Left: Get-MoveLeftRows).
+# the copy) and this page offers task R.1 for it ('Finish what was left', $Left: Get-MoveLeftRows).
 function Test-MoveBrokenRoleOffered {
     param($Now, [object[]]$Left = @())
     if (-not $Now.Role -or @('role', 'unknown') -contains "$($Now.Role.State)") { return $false }
@@ -27,22 +27,22 @@ function Test-MoveBrokenFilesLeft {
 }
 
 # What comes first for a VM on a node without its cluster role, in the order it will be asked: its role
-# by step R.1 when this page offers it (then its start, then the removal, in the same pass); else why its
+# by task R.1 when this page offers it (then its start, then the removal, in the same pass); else why its
 # start is not offered now (a role that cannot be read, or no R.1 on this page: the removal is asked now).
 function Get-MoveBrokenRoleFirst {
     param($Now, [object[]]$Left = @())
     $m = $Now.Mark; $s = $Now.Sides
     if ($Now.Role.State -eq 'unknown') {
-        return "$($m.vm) is not offered a start on $($s.FromText) while its cluster role cannot be read: choose phase 5 again once it can be read."
+        return "$($m.vm) is not offered a start on $($s.FromText) while its cluster role cannot be read: choose step 5 again once it can be read."
     }
     if (-not (Test-MoveBrokenRoleOffered -Now $Now -Left $Left)) {
-        return ("$($m.vm) is started again on $($s.FromText) only once its cluster role is back: this page does not offer step R.1 for it now; " +
+        return ("$($m.vm) is started again on $($s.FromText) only once its cluster role is back: this page does not offer task R.1 for it now; " +
             'the lines above say what stands in the way.')
     }
     $after = @()
     if (Test-MoveBrokenStartDue -Now $Now) { $after += "to start $($m.vm) again on $($s.FromText)" }
     if (Test-MoveBrokenFilesLeft -Now $Now) { $after += "to remove what is left of its broken copy on $($s.ToText)" }
-    return ("The cluster role of $($m.vm) comes back first: choose 'Finish what was left: put $($m.vm) back under the cluster's care' (step " +
+    return ("The cluster role of $($m.vm) comes back first: choose 'Finish what was left: put $($m.vm) back under the cluster's care' (task " +
         "R.1). Right after it, the same pass asks $($after -join ', then ').")
 }
 
@@ -86,7 +86,7 @@ function Request-MoveBrokenStart {
 
 # Why the files of a mark are not offered for removal, or '': a VM of the destination side has its
 # configuration or a disk in the folder (the VMs of this server, or of every node of the cluster: a
-# shared volume is reached from each, so a node that phase 5 does not use stops the offer), or
+# shared volume is reached from each, so a node that step 5 does not use stops the offer), or
 # those VMs cannot be read. An INFO line says before the read what is read and why: on a cluster
 # with many VMs the read takes a while.
 function Get-MoveBrokenUseWhy {
@@ -209,7 +209,7 @@ function Request-MoveBrokenRemove {
     return $false
 }
 
-# One open mark on the page of phase 5: its line, then the two repairs. A VM at the destination alone
+# One open mark on the page of step 5: its line, then the two repairs. A VM at the destination alone
 # closes the mark (the move ended after all: the files are its own). A VM on both sides, or on
 # neither, gets nothing offered: its files may be its only other copy. A VM whose cluster role comes
 # back first (Test-MoveBrokenRoleOffered) is asked nothing here: one line says what comes after R.1.
@@ -236,14 +236,14 @@ function Invoke-MoveBrokenMark {
     if ($started -and $removed) { Close-MoveBrokenRepaired -Run $Run -Mark $Mark }
 }
 
-# Closes the mark of a broken copy that is repaired, and counts it for the note of the phase (Run.Repaired).
+# Closes the mark of a broken copy that is repaired, and counts it for the note of the step (Run.Repaired).
 function Close-MoveBrokenRepaired {
     param($Run, $Mark)
     Close-MoveCopyMark -Record $Run.Record -Mark $Mark -Result 'repaired after it was broken off'
     $Run.Repaired = [int]$Run.Repaired + 1
 }
 
-# After step R.1 gave a VM its cluster role back: for each open mark of its id, read again now, the
+# After task R.1 gave a VM its cluster role back: for each open mark of its id, read again now, the
 # start of its VM (Request-MoveBrokenStart) and then the removal of what is left of the copy
 # (Request-MoveBrokenRemove), in the same pass and in the order of the WARN lines of the break. The mark
 # is closed when the VM runs (or was not due) and nothing of the copy is left at the destination.
@@ -258,7 +258,7 @@ function Request-MoveBrokenStartAfterRole {
     }
 }
 
-# Every copy that began and did not end, on the page of phase 5 (Read-MoveState).
+# Every copy that began and did not end, on the page of step 5 (Read-MoveState).
 function Invoke-MoveBroken {
     param($Run)
     foreach ($mark in @(Get-MoveCopyOpen -Record $Run.Record)) { Invoke-MoveBrokenMark -Run $Run -Mark $mark }

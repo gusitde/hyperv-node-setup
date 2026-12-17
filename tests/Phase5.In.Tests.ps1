@@ -1,10 +1,10 @@
 BeforeAll { . (Join-Path $PSScriptRoot 'Helpers/Load.ps1') }
 AfterAll { Restore-HVEnvironment }
 
-# Phase 5, flow I (from the cluster to this server): the plain runs. A clustered VM that runs, a VM that is off, a VM without a role.
+# Step 5, flow I (from the cluster to this server): the plain runs. A clustered VM that runs, a VM that is off, a VM without a role.
 # What each run shows and asks, which changing commands ran with which values, where the VM is afterwards, and the record read back.
 
-Describe 'Phase 5 flow I: a running VM with a cluster role' {
+Describe 'Step 5 flow I: a running VM with a cluster role' {
     BeforeAll {
         $null = Initialize-HVIn
         Clear-HVInVms
@@ -25,7 +25,7 @@ Describe 'Phase 5 flow I: a running VM with a cluster role' {
         @($global:HVPrompts | Where-Object { $_ -like '*[y/N]*' }).Count | Should -Be 3
     }
 
-    It 'runs the five steps, each as a step of its own with its own title' {
+    It 'runs the five tasks, each as a task of its own with its own title' {
         Get-HVInAt 'Move X to this server' | Should -BeGreaterThan 0
         foreach ($id in 'I.1', 'I.2', 'I.3', 'I.4', 'I.5') { @(Get-HVConsoleMatch "^  $([regex]::Escape($id)) ").Count | Should -Be 1 }
         Get-HVInAt 'totals: 5 done, 0 failed, 0 not done' | Should -BeGreaterThan 0
@@ -155,7 +155,7 @@ Describe 'Phase 5 flow I: a running VM with a cluster role' {
     }
 }
 
-Describe 'Phase 5 flow I: a VM that is off' {
+Describe 'Step 5 flow I: a VM that is off' {
     BeforeAll {
         $null = Initialize-HVIn
         Clear-HVInVms
@@ -189,7 +189,7 @@ Describe 'Phase 5 flow I: a VM that is off' {
     }
 }
 
-Describe 'Phase 5 flow I: a VM without a cluster role' {
+Describe 'Step 5 flow I: a VM without a cluster role' {
     BeforeAll {
         $null = Initialize-HVIn
         Clear-HVInVms
@@ -202,9 +202,9 @@ Describe 'Phase 5 flow I: a VM without a cluster role' {
         $global:HVAnswers.Count | Should -Be 0
         Get-HVInAt "Take X out of the cluster's care?" | Should -Be -1
         Get-HVInAt 'Move X now?' | Should -BeGreaterThan 0
-        @(Get-HVConsoleMatch '^  I\.[23] +').Count | Should -Be 0 -Because 'a step that does not apply is not in the results table (S-WORDS-2)'
+        @(Get-HVConsoleMatch '^  I\.[23] +').Count | Should -Be 0 -Because 'a task that does not apply is not in the results table (S-WORDS-2)'
         @(Get-HVConsoleMatch 'totals: 3 done, 0 failed, 0 not done').Count | Should -Be 1
-        Get-HVInAt 'STEP 1/3  I.1  Check' | Should -BeGreaterThan 0
+        Get-HVInAt 'TASK 1/3  I.1  Check' | Should -BeGreaterThan 0
     }
 
     It 'changes only by the move: no role is removed or made' {
@@ -224,7 +224,7 @@ Describe 'Phase 5 flow I: a VM without a cluster role' {
     }
 }
 
-Describe 'Phase 5 flow I: each card on its switch here' {
+Describe 'Step 5 flow I: each card on its switch here' {
     BeforeEach {
         $null = Initialize-HVIn
         Clear-HVInVms

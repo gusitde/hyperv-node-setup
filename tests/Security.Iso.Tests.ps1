@@ -1,4 +1,4 @@
-# Security: the ISO of step 1.7. The real Copy-IsoToDataVolume on real files in a temp folder: a file of the same name and
+# Security: the ISO of task 1.7. The real Copy-IsoToDataVolume on real files in a temp folder: a file of the same name and
 # the same size but other content (one byte changed at the start, in the middle, at the end) is refused with the old error text; the
 # same content is kept and says that it compared; no file is copied. The same content is kept only when
 # nobody but the administrators can change it, an ISO folder of another owner is not used, the copy goes to a name nobody can
@@ -19,7 +19,7 @@ BeforeAll {
     function script:Get-SecFolderFail {
         return ("The folder $script:Dst is there already and its owner is CORP\bob, not the administrators group, the system or the " +
             'account that runs the wizard: nothing is put into it. Remove the folder, or have an administrator take it over, then ' +
-            'choose phase 1 again.')
+            'choose step 1 again.')
     }
     function script:Write-SecIso {
         param([string]$Path, [byte[]]$Bytes, [int]$Flip = -1)
@@ -44,7 +44,7 @@ Describe 'Copy-IsoToDataVolume against a file that was put there first' {
         $script:Target = Join-Path $script:Dst 'WS2022.iso'
         Write-SecIso -Path $script:Source -Bytes $script:Bytes
         $script:Cfg = [pscustomobject]@{ IsoDir = $script:Dst }
-        $script:Err = "A different file named $script:Target already exists. Rename or remove it, then choose phase 1 again."
+        $script:Err = "A different file named $script:Target already exists. Rename or remove it, then choose step 1 again."
         Clear-HVRun
     }
     AfterEach { if ([System.IO.Directory]::Exists($script:Root)) { [System.IO.Directory]::Delete($script:Root, $true) } }
@@ -122,7 +122,7 @@ Describe 'Copy-IsoToDataVolume against a file that was put there first' {
         Write-SecIso -Path $script:Target -Bytes $script:Bytes
         $global:HVWorld.Untrusted = @{ $script:Target = $Found }
         $said = "The file $script:Target is the same ISO, but accounts other than the administrators group, the system and the account " +
-            "that runs the wizard can change it ($Shown). Remove it, then choose phase 1 again: the ISO is copied again."
+            "that runs the wizard can change it ($Shown). Remove it, then choose step 1 again: the ISO is copied again."
         (Invoke-SecCopy).Error | Should -BeExactly $said
         Test-Path -LiteralPath $script:Target | Should -BeTrue
         @(Get-ChildItem -LiteralPath $script:Dst).Count | Should -Be 1 -Because 'nothing was copied'
@@ -170,7 +170,7 @@ Describe 'Copy-IsoToDataVolume against a file that was put there first' {
         if ($Upper) { $script:Source = Join-Path $script:Dst.ToUpperInvariant() 'WS2022.iso' }
         $said = "The ISO $script:Target was given at its place on the data volume, but accounts other than the administrators group, " +
             "the system and the account that runs the wizard can change it ($Shown). Remove it, give the ISO from a folder that only " +
-            'administrators can change, then choose phase 1 again: the ISO is copied again.'
+            'administrators can change, then choose step 1 again: the ISO is copied again.'
         (Invoke-SecCopy).Error | Should -BeExactly $said
         Test-Path -LiteralPath $script:Target | Should -BeTrue
         @(Get-ChildItem -LiteralPath $script:Dst).Count | Should -Be 1 -Because 'nothing was copied'
@@ -189,7 +189,7 @@ Describe 'Copy-IsoToDataVolume against a file that was put there first' {
     }
 }
 
-Describe 'The text of step 1.7' {
+Describe 'The text of task 1.7' {
     It 'says that a copy that is there already is kept when it is the same file' {
         $text = [System.IO.File]::ReadAllText((Join-Path $global:HVRoot 'HyperVNode/Phases/SetupStepsVM.ps1'))
         $text | Should -Match ([regex]::Escape('A copy that is there already is kept when it is the same file.'))

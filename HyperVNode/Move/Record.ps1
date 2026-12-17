@@ -87,7 +87,7 @@ function ConvertTo-MoveGroup {
         autoFailback = (Get-RecordText $Group.autoFailback 20) }
 }
 
-# Hyper-V's answer for the clustered test VM (step T.4): @{ ids; error } with the message ids as
+# Hyper-V's answer for the clustered test VM (task T.4): @{ ids; error } with the message ids as
 # numbers and the first line of an error, or $null when the value holds none.
 function ConvertTo-MoveClustered {
     param($Value)
@@ -146,9 +146,9 @@ function ConvertTo-MoveEntry {
 
 # The proof of the record as it is kept, or $null: the cluster and the node must be computer names.
 #   care      proven (the cluster let the running test VM go and this server gave it its role back),
-#             skipped (the care steps were not done; also for a care that the record does not name),
+#             skipped (the care tasks were not done; also for a care that the record does not name),
 #             failed (careWhy says why)
-#   clustered what Hyper-V answered for the test VM while the cluster cared for it (step T.4)
+#   clustered what Hyper-V answered for the test VM while the cluster cared for it (task T.4)
 #   method    how this pair of servers moves VMs, as the proof found it: live or copy
 #   vmId      the id of the test VM that made the trip ('' in a record written before it was kept)
 #   by        the account that made the proof ('' in a record written before it was kept)
@@ -172,7 +172,7 @@ function ConvertTo-MoveProof {
 #           were written, Repair the note of a repair that changed a running VM, Copies the marks of
 #           the moves by copy (Move/CopyMark.ps1)
 #   broken  it cannot be read (Why: the first line): never taken for an empty record
-# It writes no line: the phase does.
+# It writes no line: the step does.
 function Read-MoveRecord {
     $path = Get-MoveRecordPath
     $record = @{ Proof = $null; Moves = @(); Repair = $null; Copies = @(); State = 'none'; Path = $path; Why = ''; Computer = '' }
@@ -250,7 +250,7 @@ function Write-MoveRecordFile {
     foreach ($entry in @($Record.Moves | Where-Object { $_ })) { Limit-MoveEntryTexts -Entry $entry; $null = $moves.Add($entry) }
     $copies = New-Object System.Collections.ArrayList
     foreach ($mark in @($Record.Copies | Where-Object { $_ })) { $null = $copies.Add($mark) }
-    $note = 'The moves that phase 5 of Setup-HyperVNode made, and the proof of the path. A note: the servers are read again at every run.'
+    $note = 'The moves that step 5 of Setup-HyperVNode made, and the proof of the path. A note: the servers are read again at every run.'
     $out = [ordered]@{ _note = $note; _computer = "$env:COMPUTERNAME"; proof = $Record.Proof; repairUnsafe = $Record.Repair; moves = $moves.ToArray()
         copies = $copies.ToArray() }
     $temp = "$path.tmp"
@@ -261,7 +261,7 @@ function Write-MoveRecordFile {
 }
 
 # Writes the record. Returns $true when it is written. A record that cannot be written is a WARN
-# line and never a failed step: the servers are what counts, and every run reads them again.
+# line and never a failed task: the servers are what counts, and every run reads them again.
 function Save-MoveRecord {
     param($Record)
     try {
@@ -278,7 +278,7 @@ function Save-MoveRecord {
 # Saves an entry before the change it is about, and reads it back: the entry is added (or kept when
 # the record holds it already), the record is written, read from the file again, and the entry is
 # looked for there (same id, way, result and time). Throws "the record could not be saved in
-# <file>: nothing is changed" otherwise: the step then fails before anything is changed, and an
+# <file>: nothing is changed" otherwise: the task then fails before anything is changed, and an
 # entry that this call added is taken out of the record in memory again (a later save must not
 # write an entry for a change that was never made).
 function Save-MoveIntent {

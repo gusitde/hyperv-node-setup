@@ -1,4 +1,4 @@
-# The verify steps of phase 5 (I.5, O.4; the test VM has its own, T.7): where the VM is now, its MAC
+# The verify tasks of step 5 (I.5, O.4; the test VM has its own, T.7): where the VM is now, its MAC
 # addresses, the ping where it answered before, what Hyper-V does not carry over, and the folder it
 # left. They read only; the wizard deletes nothing.
 
@@ -36,7 +36,7 @@ function Assert-MoveMacs {
     if ($now -ne $then) { throw "the MAC addresses of $($Ctx.Name) are $now now; they were $then before the move" }
 }
 
-# What the verify step says of the MAC addresses ($Cards: the cards at the check): that the cards
+# What the verify task says of the MAC addresses ($Cards: the cards at the check): that the cards
 # kept them, where a card had one to compare; and each card that had none to compare, by name: no
 # MAC address yet (a VM never turned on), or a dynamic one that a move by copy does not compare.
 function Get-MoveMacSaid {
@@ -52,9 +52,9 @@ function Get-MoveMacSaid {
     return $said
 }
 
-# After the move of step I.4 or O.2 (the import, for a move by copy): one INFO line for each card of the
+# After the move of task I.4 or O.2 (the import, for a move by copy): one INFO line for each card of the
 # VM, read back at the destination: the switch it is on there, or that it is not connected. A read that
-# fails is one INFO line, and nothing is said when the VM is not there: the step's check says where it is.
+# fails is one INFO line, and nothing is said when the VM is not there: the task's check says where it is.
 function Write-MoveCardsNow {
     param($Plan)
     $there = Get-MoveSideText -Plan $Plan -Side 'to'
@@ -147,7 +147,7 @@ function Write-MoveLeftFolder {
     Write-Line 'INFO' $text
 }
 
-# Step I.5 or O.4: where the VM is, its MAC addresses, the ping, the WARN lines of what it does not
+# Task I.5 or O.4: where the VM is, its MAC addresses, the ping, the WARN lines of what it does not
 # keep by itself, and the folder it left. Throws when the VM is not where it should be, is a twin,
 # changed its MAC addresses or lost its network.
 function Invoke-MoveVerify {
@@ -158,7 +158,7 @@ function Invoke-MoveVerify {
     $fromText = "$($Ctx.Node.Name)"
     if ($Id -eq 'O.4') { $there = "$($Ctx.Node.Fqdn)"; $from = ''; $fromText = 'this server' }
     Assert-MoveMacs -Ctx $Ctx -Fqdn $there -Before @($Ctx.Row.cards)
-    # The WARN lines and the folder come before the ping: a lost network fails the step, and they still matter then.
+    # The WARN lines and the folder come before the ping: a lost network fails the task, and they still matter then.
     foreach ($line in @(Get-MoveVerifyWarnings -Row $Ctx.Row -Plan $Ctx.Plan -Way $Ctx.Way)) { Write-Line 'WARN' $line }
     if ($Ctx.Way -eq 'to this server') { Write-MoveStartLine -Ctx $Ctx }
     Write-MoveLeftFolder -Fqdn $from -Path "$($Ctx.Row.path)" -Where $fromText -Copy:("$($Ctx.Plan.Method)" -eq 'copy') -Kept:([bool]$Ctx.Plan.Keep)

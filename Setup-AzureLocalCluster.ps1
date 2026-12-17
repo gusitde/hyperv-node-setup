@@ -3,83 +3,83 @@
 <#
 .SYNOPSIS
     Chapter 2 of the kit: free one node of the old cluster, build the new Azure Local cluster on it, and
-    bring the other nodes over. In this version the entries are a DRY RUN: a step is shown and asked exactly
-    as it will be, and changes nothing. Five steps are real, the first five of entry 20: 20.1, the tools
+    bring the other nodes over. In this version the steps are a DRY RUN: a task is shown and asked exactly
+    as it will be, and changes nothing. Five tasks are real, the first five of step 7: 7.1, the tools
     of this server, installs the missing PowerShell modules of Microsoft and Windows features after your
-    yes; 20.2, who and where, signs in to Azure for this window, lets you choose the subscription, the
-    resource group and the place in Active Directory from lists, and writes the parameters file; 20.3, the
-    Azure subscription, reads whether that subscription is ready for a new Azure Local system; 20.4, the
+    yes; 7.2, who and where, signs in to Azure for this window, lets you choose the subscription, the
+    resource group and the place in Active Directory from lists, and writes the parameters file; 7.3, the
+    Azure subscription, reads whether that subscription is ready for a new Azure Local system; 7.4, the
     rights of the Azure account, reads whether the person who does the work holds the roles of a deployment;
-    20.5, the rights of the Active Directory account, reads whether that person may make units in the place
+    7.5, the rights of the Active Directory account, reads whether that person may make units in the place
     that was named.
-    Six steps of entry 21 are real too. Three only read: 21.1 reads the two accounts of the person who does
-    the work again, 21.2 reads what the administrator at the console may give, and 21.8 shows the record of
+    Six tasks of step 8 are real too. Three only read: 8.1 reads the two accounts of the person who does
+    the work again, 8.2 reads what the administrator at the console may give, and 8.8 shows the record of
     what was given and reads every right again. Two change Azure, each
-    after its own question: 21.4 registers the resource providers that are missing and makes the resource
-    group when it is not there; 21.5 gives the account of the person who does the work the roles of a
+    after its own question: 8.4 registers the resource providers that are missing and makes the resource
+    group when it is not there; 8.5 gives the account of the person who does the work the roles of a
     deployment that it does not hold, on that resource group, after the sign-in name of the account was
-    typed, and reads every role back. One changes Active Directory: 21.6 gives the account of that person
+    typed, and reads every role back. One changes Active Directory: 8.6 gives the account of that person
     the right to make units in the place that was named, as one entry for that place only, after its sign-in
     name was typed, and reads it back from the access list. What they make and give is noted at once in the file
     HyperV-Node.rights-given.json next to the script.
-    Three steps of entry 22 are real: 22.1, what is known already, reads from this server and from the parameters
-    file what is not to be typed (the domain, the network, the DNS servers, the time zone, the answers of step
-    20.2); 22.2, the questions, asks the parameters of the new cluster, each value once, with a value in [ ]
-    where one was read, and writes them into the parameters file; 22.3, check the values, reads each parameter
+    Three tasks of step 9 are real: 9.1, what is known already, reads from this server and from the parameters
+    file what is not to be typed (the domain, the network, the DNS servers, the time zone, the answers of task
+    7.2); 9.2, the questions, asks the parameters of the new cluster, each value once, with a value in [ ]
+    where one was read, and writes them into the parameters file; 9.3, check the values, reads each parameter
     against Active Directory, DNS, the network and Azure: the names and the addresses are free. All three
     change no server, no directory and no cloud.
-    The six steps of entry 24 are real. 24.1, the check, reads the cluster and every node and judges five
+    The six tasks of step 11 are real. 11.1, the check, reads the cluster and every node and judges five
     lines: every node is up, the storage is healthy, the other nodes hold the cluster, every running VM of
-    the node fits on another node, and every VM can move while it runs; a line that is missing ends the entry
-    there. 24.2 writes the record of what is on the node. 24.3 pauses the node with drain, after the name of
-    the node was typed: the cluster moves its VMs while they run. 24.4 takes the node out of the VM placement
-    of Azure Local. 24.5 reads every VM of the record where it runs now. 24.6 is the way back: when the entry
+    the node fits on another node, and every VM can move while it runs; a line that is missing ends the step
+    there. 11.2 writes the record of what is on the node. 11.3 pauses the node with drain, after the name of
+    the node was typed: the cluster moves its VMs while they run. 11.4 takes the node out of the VM placement
+    of Azure Local. 11.5 reads every VM of the record where it runs now. 11.6 is the way back: when the step
     is chosen again for a node that it paused, it resumes the node after its name was typed, puts it into the
     VM placement again, and waits for the storage. The node stays a member of its cluster, paused: Microsoft
     takes no node out of an Azure Local system.
-    Five steps of entry 26 are real: its checks come first, and the erase of the data drives, still a dry run,
-    last. A node of a running cluster is prepared only when this wizard paused it (entry 24). Four only read:
-    26.1, the server, reads the server that becomes a node through a remote session and proves by its service
-    tag that it is the server that was meant; 26.2, the
-    hardware, reads UEFI, Secure Boot, the TPM and virtualization there; 26.3, the readiness check, runs
-    Microsoft's own checker for the hardware against it; 26.4, the way to Azure, is the firewall test: it tries
+    Five tasks of step 13 are real: its checks come first, and the erase of the data drives, still a dry run,
+    last. A node of a running cluster is prepared only when this wizard paused it (step 11). Four only read:
+    13.1, the server, reads the server that becomes a node through a remote session and proves by its service
+    tag that it is the server that was meant; 13.2, the
+    hardware, reads UEFI, Secure Boot, the TPM and virtualization there; 13.3, the readiness check, runs
+    Microsoft's own checker for the hardware against it; 13.4, the way to Azure, is the firewall test: it tries
     from that server every address of Microsoft's list for the region and of the maker's list on its port,
     runs Microsoft's checker for the connections, and reads the names of Azure Arc, the time source, the proxy
     and the ports to the other server of the start. The wizard sets no firewall: it says what is closed.
-    The fifth, 26.5, cables and switch, asks first: after a yes it switches LLDP on for the network ports of
+    The fifth, 13.5, cables and switch, asks first: after a yes it switches LLDP on for the network ports of
     that server for a minute, reads what each port hears (the switch, or the server, at the other end of the
     cable, and what a switch says of frame size and priority flow control), and switches it off again where it
     was off. It signs in to no switch.
-    All nine steps of entry 27 are real. The first two only read: 27.1, the iDRAC, shows the certificate of the iDRAC of
+    All nine tasks of step 14 are real. The first two only read: 14.1, the iDRAC, shows the certificate of the iDRAC of
     the server that is installed, proves by the service tag that it is that server's, and signs in with the
-    account that is typed (the password is not shown, not logged and not saved; the entry signs out at its
-    end); 27.2, the settings of the server, reads UEFI, Secure Boot, the TPM and virtualization through the
+    account that is typed (the password is not shown, not logged and not saved; the step signs out at its
+    end); 14.2, the settings of the server, reads UEFI, Secure Boot, the TPM and virtualization through the
     iDRAC, and the boot card (BOSS, of any kind): its two drives must be a mirror (RAID 1) that is whole. It
     also reads the firmware of every part, keeps the list in the file HyperV-Node.firmware.json, and compares
     the servers that start the cluster together: a part with another firmware on each is said with both.
-    The next three change the server that is installed, each after its own question: 27.3 asks its old system
+    The next three change the server that is installed, each after its own question: 14.3 asks its old system
     to shut down, through the iDRAC, after the service tag of the server was typed (a server that still has
     VMs, or a node that this wizard has not paused, is never shut down, and a system is never forced; a
     server is switched off hard only when this wizard's own install on it began within the last day, had
-    cleaned its old system, and has not ended); 27.4
+    cleaned its old system, and has not ended); 14.4
     builds the install image of the server (Microsoft's image with an answer file that names the boot mirror
     and a script in its installer that proves and cleans that disk before Windows Setup: the install can
     land only on the boot mirror), asks the password of the local administrator of the new system twice, and
     offers the image to the iDRAC as its virtual drive, over one port of this server that is opened for the
-    iDRAC and the new address alone; 27.5 starts the server once from that drive after its service tag was
+    iDRAC and the new address alone; 14.5 starts the server once from that drive after its service tag was
     typed, watches the install from outside with a picture of the server's screen every minute, and ends
-    when the new system calls under its planned name. When the entry ends, however it ends, the image is
+    when the new system calls under its planned name. When the step ends, however it ends, the image is
     deleted, the port is closed, and the virtual drive is empty again.
     The last four work in the new system, over its remote management, as its local administrator, and each
-    proves the server first by its service tag: 27.6 sets the first settings (Windows Update locked, remote
-    management encrypted only, the time sources that you name); 27.7 clears the data drives of the server
+    proves the server first by its service tag: 14.6 sets the first settings (Windows Update locked, remote
+    management encrypted only, the time sources that you name); 14.7 clears the data drives of the server
     after its service tag was typed (never the disk of the system, and nothing unless the system was just
     installed; for a node that this wizard paused, only while every volume of its old cluster is online on
-    the other nodes); 27.8 reads the new system and judges it in six lines; 27.9 lets it register itself
+    the other nodes); 14.8 reads the new system and judges it in six lines; 14.9 lets it register itself
     with Azure Arc by Microsoft's own command, with the sign-in of this window, waits until the server says
     that it succeeded, and reads in Azure that the machine is connected. Chosen again after an install,
-    the entry leaves the steps that install the server out while its new system answers.
-    One step of entry 29 is real, and it only reads: 29.1, the cluster, asks which cluster gets a new server,
+    the step leaves the tasks that install the server out while its new system answers.
+    One task of step 16 is real, and it only reads: 16.1, the cluster, asks which cluster gets a new server,
     finds one of its nodes, and reads the cluster through a remote session to that node: its nodes, the
     version of its system, where it lives in Azure, its networks, its storage and its witness. It judges six
     lines, one of them Microsoft's rule that a cluster of two nodes or more whose storage is cabled server to
@@ -88,73 +88,77 @@
 .DESCRIPTION
     Run it on the loaner, the server on which Setup-HyperVNode.ps1 runs, in Windows PowerShell 5.1 as
     Administrator, from the unzipped folder (the folders HyperVNode and AzureLocalCluster must be next to this
-    file). Every entry of chapter 2 works from the loaner: on the old cluster through its link, on a server
+    file). Every step of chapter 2 works from the loaner: on the old cluster through its link, on a server
     that becomes a node through a remote session or through its iDRAC:
 
         .\Setup-AzureLocalCluster.ps1
 
-    THE PAGE lists the entries of chapter 2. You choose by number; Enter never starts an entry:
-      20  Requirements and rights: is everything there before the work starts?
-      21  Give the person who does the work the rights for it (for an administrator)
-      22  The parameters of the new cluster: names, addresses, the unit, where it lives in Azure
-      23  Plan and fit: do the workloads fit at every stage? (it only reads)
-      24  Pause one node of the old cluster and move its workloads to the other nodes
-      25  Hand the paused node to the new cluster (it stays paused in the old one)
-      26  Prepare a server for the new cluster
-      27  Install a server through its iDRAC and register it with Azure Arc
-      28  Form the new cluster from one server
-      29  Add a new server to an existing cluster (it reads the cluster first)
-      30  Take down the old cluster and remove everything it left
+    THE PAGE lists the steps of chapter 2. You choose by number; Enter never starts a step:
+       7  Step 7 - Check the requirements: is everything there before the work starts?
+       8  Step 8 - Give the rights: the person who does the work gets them (for an administrator)
+       9  Step 9 - Set the parameters: names, addresses, the unit, where the cluster lives in Azure
+      10  Step 10 - Check the plan: do the workloads fit at every stage? (it only reads)
+      11  Step 11 - Pause one node of the old cluster and move its workloads to the other nodes
+      12  Step 12 - Hand over the paused node to the new cluster (it stays paused in the old one)
+      13  Step 13 - Check a server for the new cluster (it only reads)
+      14  Step 14 - Install a server through its iDRAC and register it with Azure Arc
+      15  Step 15 - Form the cluster from one server
+      16  Step 16 - Add a server to a cluster that exists (it reads the cluster first)
+      17  Step 17 - Take down the old cluster and remove everything it left
       X   Exit
 
-    WHAT A DRY RUN IS. It is said of a step, not of an entry: an entry names in its first lines the step
-    that is real. An entry shows what it is for, then the list of its steps, then each step as the real
-    run will show it: what it does, why, what it can cost, and the command behind it. A step that will change
-    something asks its question, with the typed word where the real run asks for one. Then the step says that
+    THE NAMES. A chapter has steps, and a step has tasks. The steps are numbered straight through: chapter 1
+    is the steps 1 to 6, chapter 2 the steps 7 to 17. A task carries the number of its step: task 14.3 is the
+    third task of step 14.
+
+    WHAT A DRY RUN IS. It is said of a task, not of a step: a step names in its first lines the task
+    that is real. A step shows what it is for, then the list of its tasks, then each task as the real
+    run will show it: what it does, why, what it can cost, and the command behind it. A task that will change
+    something asks its question, with the typed word where the real run asks for one. Then the task says that
     nothing was changed and what it will have to read back before it may say done. Its row in the results
-    table reads DRY. A dry step touches no server, no directory and no cloud. The names and figures in its
+    table reads DRY. A dry task touches no server, no directory and no cloud. The names and figures in its
     texts are examples.
 
     The run is logged next to the script, like a run of Setup-HyperVNode.ps1.
 
-.PARAMETER Entry
-    Shows one entry (20 to 30) and ends, without the page. Every step is a dry run, except six steps of
-    entry 21 (21.1, 21.2 and 21.8 only read; 21.4 and 21.5 change Azure and 21.6 changes Active Directory,
-    each after its own question), the first three steps of entry 22 (22.1 reads what is known already; 22.2 asks
-    the parameters of the new cluster and writes them into the parameters file; 22.3 reads whether the names
-    and the addresses are free), the six steps of entry 24 (24.1 reads the old cluster; 24.2 writes the record;
-    24.3 pauses a node with drain after its name was typed; 24.4 takes it out of the VM placement; 24.5
-    verifies; 24.6 resumes it when the entry is chosen again), the five steps of entry 26 (26.1, 26.2, 26.3
-    and 26.4 read the server that becomes a node, its hardware and its way to Azure; 26.5 reads its cables
-    after a yes, with LLDP on for a minute), the nine steps of entry 27 (27.1 signs in to the iDRAC of
-    the server that is installed; 27.2 reads its settings and the mirror of its boot card; 27.3 shuts its old
-    system down, 27.4 builds and offers its install image and 27.5 installs it, each after its own question,
-    the first and the last after the service tag of the server was typed; 27.6 sets the first settings of
-    the new system, 27.7 clears its data drives after the service tag was typed, 27.8 verifies it, 27.9
-    registers it with Azure Arc), the first step of
-    entry 29 (29.1 reads the cluster that gets a new server, through one of its nodes) and the
-    first five steps of entry 20: 20.1 installs the missing tools on this server after your yes; 20.2 signs in to
+.PARAMETER Step
+    Shows one step (7 to 17) and ends, without the page. Every task is a dry run, except six tasks of
+    step 8 (8.1, 8.2 and 8.8 only read; 8.4 and 8.5 change Azure and 8.6 changes Active Directory,
+    each after its own question), the first three tasks of step 9 (9.1 reads what is known already; 9.2 asks
+    the parameters of the new cluster and writes them into the parameters file; 9.3 reads whether the names
+    and the addresses are free), the six tasks of step 11 (11.1 reads the old cluster; 11.2 writes the record;
+    11.3 pauses a node with drain after its name was typed; 11.4 takes it out of the VM placement; 11.5
+    verifies; 11.6 resumes it when the step is chosen again), the five tasks of step 13 (13.1, 13.2, 13.3
+    and 13.4 read the server that becomes a node, its hardware and its way to Azure; 13.5 reads its cables
+    after a yes, with LLDP on for a minute), the nine tasks of step 14 (14.1 signs in to the iDRAC of
+    the server that is installed; 14.2 reads its settings and the mirror of its boot card; 14.3 shuts its old
+    system down, 14.4 builds and offers its install image and 14.5 installs it, each after its own question,
+    the first and the last after the service tag of the server was typed; 14.6 sets the first settings of
+    the new system, 14.7 clears its data drives after the service tag was typed, 14.8 verifies it, 14.9
+    registers it with Azure Arc), the first task of
+    step 16 (16.1 reads the cluster that gets a new server, through one of its nodes) and the
+    first five tasks of step 7: 7.1 installs the missing tools on this server after your yes; 7.2 signs in to
     Azure, asks where the new cluster will live and who the people of the work are (the administrator who
     gives the rights and the person who does the work: as a rule two accounts, or one account for both when
     the person at the console says so), and writes the parameters
-    file; 20.3 reads the Azure subscription that 20.2 chose, 20.4 the roles of the person who does the
-    work in it, and 20.5 that person's right in Active Directory: all three change nothing. In a session that
+    file; 7.3 reads the Azure subscription that 7.2 chose, 7.4 the roles of the person who does the
+    work in it, and 7.5 that person's right in Active Directory: all three change nothing. In a session that
     cannot ask, the questions are named and not asked,
-    and a step that would install, sign in or change something is left out; steps 20.3 and 20.4 are then
-    left out too, because they read with the sign-in of step 20.2.
+    and a task that would install, sign in or change something is left out; tasks 7.3 and 7.4 are then
+    left out too, because they read with the sign-in of task 7.2.
 
 .EXAMPLE
     .\Setup-AzureLocalCluster.ps1
     The page of chapter 2.
 
 .EXAMPLE
-    .\Setup-AzureLocalCluster.ps1 -Entry 26
-    The dry run of entry 26, Prepare a server for the new cluster.
+    .\Setup-AzureLocalCluster.ps1 -Step 13
+    Step 13 alone, Check a server, without the page.
 #>
 [CmdletBinding()]
 param(
-    [ValidateRange(20, 30)]
-    [int]$Entry
+    [ValidateRange(7, 17)]
+    [int]$Step
 )
 
 # This file only starts the run. The work is in the module next to it, the folder AzureLocalCluster, which

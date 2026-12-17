@@ -1,10 +1,9 @@
-# Entry 30 of chapter 2: what the wizard shows for it and for each of its steps. The approved steps of 16 Dec 2026.
+# Step 17 of chapter 2: what the wizard shows for it and for each of its tasks.
 # The names, addresses and figures in the texts are examples: the dry run shows them as they stand here.
 # Word: how a question is answered: empty for y or n, yes for the typed word yes, or the exact word to type (Hint names it).
 @{
-    Key = 30
-    Title = 'Take down the old cluster and remove everything it left'
-    Page = 'Take down the old cluster and remove everything it left'
+    Key = 17
+    Title = 'Take down the old cluster'
     Runs = 'the loaner, through the link with the old cluster'
     Kind = 'It ends the old cluster and has no way back.'
     Lead = @(
@@ -15,16 +14,16 @@
         'cluster is found any more.'
     )
     Back = @(
-        'Until step 30.4 nothing was changed. After it: none.'
+        'Until task 17.4 nothing was changed. After it: none.'
     )
-    Steps = @(
+    Tasks = @(
         @{
-            Id = '30.1'; Name = 'Check'
+            Id = '17.1'; Name = 'Check'
             Marks = @()
             What = @(
                 'reads that no VM is registered on the old cluster and that it holds no VM role, and that the',
                 'record of the moves names for every VM of the first scan where it is now. A VM that is still',
-                'there is named, and the entry ends.'
+                'there is named, and the step ends.'
             )
             Why = @(
                 'a cluster is taken down only when it is empty. Gate B was the promise; this is the proof.'
@@ -38,7 +37,7 @@
             Reads = 'AZL-OLD runs no VM and holds no VM role; 14 of 14 VMs of the scan are on this server or on AZL-NEW'
         },
         @{
-            Id = '30.2'; Name = 'What is still stored there'
+            Id = '17.2'; Name = 'What is still stored there'
             Marks = @()
             What = @(
                 'lists what still lies on the volumes of the old cluster: the old files that moves kept, with',
@@ -57,14 +56,14 @@
             Reads = '3 folders of kept old files, 212 GB: they are erased with the nodes'
         },
         @{
-            Id = '30.3'; Name = 'The list of what it left'
+            Id = '17.3'; Name = 'The list of what it left'
             Marks = @(
                 'WRITES ONE FILE'
             )
             What = @(
                 'reads Active Directory, DNS, Azure and Entra ID for everything that belongs to the old',
                 'cluster, and writes the list to HyperV-Node.takedown.json: each thing with its kind, its',
-                'place and the step that removes it. What the wizard must not judge is listed as LEFT TO YOU,',
+                'place and the task that removes it. What the wizard must not judge is listed as LEFT TO YOU,',
                 'with the reason.'
             )
             Why = @(
@@ -76,17 +75,17 @@
             Shows = @(
     '  What the old cluster left                              Where                            What happens',
     '  -------------------------                              -----                            ------------',
-    '  The cluster''s record AZL-OLD (Azure Stack HCI)         resource group rg-azl-old        removed by step 30.4',
-    '  Registration apps AZL-OLD and AZL-OLD.arc              Entra ID                         removed by step 30.4',
-    '  The cluster''s own account AZL-OLD$                     OU=Clusters,DC=corp,DC=example   removed by step 30.5',
-    '  The account of its updating role CAU-AZL-OLD$          OU=Clusters,DC=corp,DC=example   removed by step 30.5',
-    '  Machine records AZL-N2 and AZL-N3, 4 extensions each   resource group rg-azl-old        removed by step 30.6',
-    '  Witness storage account azloldwitness                  resource group rg-azl-old        removed by step 30.6',
-    '  2 monitoring rules with their links                    resource group rg-azl-old        removed by step 30.6',
-    '  3 role assignments that name them                      subscription, rg-azl-old         removed by step 30.6',
-    '  Resource group rg-azl-old                              subscription Production          removed by step 30.6, when it is empty',
-    '  Computer accounts AZL-N2$ and AZL-N3$                  OU=Clusters,DC=corp,DC=example   removed by step 30.7',
-    '  4 DNS records (the cluster, its role, 2 servers)       zone corp.example                removed by step 30.7',
+    '  The cluster''s record AZL-OLD (Azure Stack HCI)         resource group rg-azl-old        removed by task 17.4',
+    '  Registration apps AZL-OLD and AZL-OLD.arc              Entra ID                         removed by task 17.4',
+    '  The cluster''s own account AZL-OLD$                     OU=Clusters,DC=corp,DC=example   removed by task 17.5',
+    '  The account of its updating role CAU-AZL-OLD$          OU=Clusters,DC=corp,DC=example   removed by task 17.5',
+    '  Machine records AZL-N2 and AZL-N3, 4 extensions each   resource group rg-azl-old        removed by task 17.6',
+    '  Witness storage account azloldwitness                  resource group rg-azl-old        removed by task 17.6',
+    '  2 monitoring rules with their links                    resource group rg-azl-old        removed by task 17.6',
+    '  3 role assignments that name them                      subscription, rg-azl-old         removed by task 17.6',
+    '  Resource group rg-azl-old                              subscription Production          removed by task 17.6, when it is empty',
+    '  Computer accounts AZL-N2$ and AZL-N3$                  OU=Clusters,DC=corp,DC=example   removed by task 17.7',
+    '  4 DNS records (the cluster, its role, 2 servers)       zone corp.example                removed by task 17.7',
     '  Vault rsv-backup, with backups of 9 of its VMs         resource group rg-backup         LEFT TO YOU: the wizard removes no backup',
     '  Workspace law-shared                                   resource group rg-monitor        LEFT TO YOU: other systems report to it'
             )
@@ -96,7 +95,7 @@
             Reads = 'the list is there: 20 things to remove, 2 left to you'
         },
         @{
-            Id = '30.4'; Name = 'Unregister from Azure'
+            Id = '17.4'; Name = 'Unregister from Azure'
             Marks = @(
                 'CHANGES AZURE',
                 'NO WAY BACK'
@@ -123,7 +122,7 @@
             Reads = 'Azure lists no Azure Stack HCI record AZL-OLD; Entra ID lists no app AZL-OLD and no app AZL-OLD.arc'
         },
         @{
-            Id = '30.5'; Name = 'Destroy the cluster'
+            Id = '17.5'; Name = 'Destroy the cluster'
             Marks = @(
                 'DESTROYS THE OLD CLUSTER',
                 'DELETES DIRECTORY OBJECTS'
@@ -137,7 +136,7 @@
                 'Directory that are associated with the cluster are removed."'
             )
             Risk = @(
-                'the old cluster is over. Its two servers are erased by entry 27 next, and with them the kept',
+                'the old cluster is over. Its two servers are erased by step 14 next, and with them the kept',
                 'old files.'
             )
             Command = 'Remove-Cluster -Cluster AZL-OLD -CleanupAD -Force'
@@ -148,7 +147,7 @@
             Reads = 'no cluster answers under the name AZL-OLD; the accounts AZL-OLD$ and CAU-AZL-OLD$ are gone from the directory'
         },
         @{
-            Id = '30.6'; Name = 'What is left in Azure'
+            Id = '17.6'; Name = 'What is left in Azure'
             Marks = @(
                 'DELETES AZURE RECORDS'
             )
@@ -171,7 +170,7 @@
             Reads = 'Azure lists nothing of the list any more; the resource group rg-azl-old is gone'
         },
         @{
-            Id = '30.7'; Name = 'What is left in the directory'
+            Id = '17.7'; Name = 'What is left in the directory'
             Marks = @(
                 'DELETES DIRECTORY OBJECTS'
             )
@@ -193,20 +192,20 @@
             Reads = 'the directory holds no account of the list; no DNS record names AZL-OLD, its role or its servers'
         },
         @{
-            Id = '30.8'; Name = 'Verify and report'
+            Id = '17.8'; Name = 'Verify and report'
             Marks = @(
                 'WRITES ONE FILE'
             )
             What = @(
-                'reads Active Directory, DNS, Azure and Entra ID once more, against the list of step 30.3,',
+                'reads Active Directory, DNS, Azure and Entra ID once more, against the list of task 17.3,',
                 'and writes HyperV-Node.takedown.html: what was removed, when and by whom, and what is left',
-                'to you. The 22H2 system on AZL-N2 and AZL-N3 goes when entry 27 erases them.'
+                'to you. The 22H2 system on AZL-N2 and AZL-N3 goes when step 14 erases them.'
             )
             Why = @(
                 '"removed" is a claim until a second read shows that nothing of the list can be found.'
             )
             Risk = @()
-            Command = '(the reads of step 30.3 again; writes one HTML file)'
+            Command = '(the reads of task 17.3 again; writes one HTML file)'
             Shows = @()
             Ask = ''
             Word = ''

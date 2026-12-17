@@ -1,11 +1,11 @@
-# Phase 5: move VMs between the old cluster and this server, in both directions, while they run
+# Step 5: move VMs between the old cluster and this server, in both directions, while they run
 # (shared-nothing live migration with their disks) where Hyper-V moves them directly, and shut down
 # and by copy where it does not (Move/CopyPlan.ps1); a VM that is off is moved as it is. The page
 # reads first and warns; then the operator chooses one flow: prove the path with the test VM, move
 # VMs from the cluster to this server, move VMs from this server to the cluster, or finish what an
 # earlier run left half done; and, while the record names old disk files that a move by copy kept
 # at its source, remove those files. Each VM is checked, explained and asked on its own. The cluster
-# commands run on this server; phase 5 opens no remote session.
+# commands run on this server; step 5 opens no remote session.
 
 # The WARN line "Microsoft and live moves": always on the page.
 function Write-MoveLiveWarning {
@@ -23,7 +23,7 @@ function Set-MoveRunLink {
     $nodes = Get-UsableNodes -Cfg $Run.Cfg -Link $Link
     $Run.Nodes = @($nodes.Usable)
     $Run.Others = @($nodes.Others)
-    foreach ($other in $Run.Others) { Write-Line 'INFO' "$($other.Name) is not used by phase 5: $($other.Why)." }
+    foreach ($other in $Run.Others) { Write-Line 'INFO' "$($other.Name) is not used by step 5: $($other.Why)." }
     if (@($Run.Nodes | Where-Object { $_.TwoEditions }).Count -gt 0) { Write-Line 'INFO' $script:MoveEditionsLinkLine }
     $Run.ClusterAddress = Get-MoveClusterAddress -Link $Link -Nodes $Run.Nodes
 }
@@ -36,7 +36,7 @@ function Test-MoveClusterAnswers {
     try { return [bool](Get-Cluster -Name $Address -ErrorAction SilentlyContinue) } catch { return $false }
 }
 
-# The name the cluster commands of phase 5 are sent to: the cluster's full name when its management
+# The name the cluster commands of step 5 are sent to: the cluster's full name when its management
 # answers there, else the full name of the first usable node that answers (the cluster commands take
 # a node's name as well). Seen on a real Azure Local cluster: under its own network name the cluster
 # answered "the name used to access the cluster is not currently available; try a cluster node name".
@@ -55,7 +55,7 @@ function Get-MoveClusterAddress {
     return $name
 }
 
-# Gate 4: a cluster is named. When none is, it is asked for as phase 2 and the validation of the
+# Gate 4: a cluster is named. When none is, it is asked for as step 2 and the validation of the
 # first day ask (Request-WizardCluster: only when somebody can answer). Returns $null to go on, else
 # the exit code: that of the question, or 1 with the FAIL line when still no cluster is named.
 function Request-MoveCluster {
@@ -64,19 +64,19 @@ function Request-MoveCluster {
     $code = Request-WizardCluster -Cfg $Cfg
     if ($code -ne 0) { return $code }
     if ("$($Cfg.ClusterName)") { return $null }
-    Write-Line 'FAIL' ('No cluster is named: phase 5 needs the cluster that the VMs move to and from. Give ClusterName in the settings file or ' +
+    Write-Line 'FAIL' ('No cluster is named: step 5 needs the cluster that the VMs move to and from. Give ClusterName in the settings file or ' +
         'on the command line, or answer the question at the console.')
     return 1
 }
 
-# The gates of phase 5, each a FAIL line: this server is a cluster node, the folder of the wizard is
+# The gates of step 5, each a FAIL line: this server is a cluster node, the folder of the wizard is
 # open to others, Hyper-V does not run, no cluster is named (it is asked for first when somebody can
-# answer, and kept as phase 2 keeps it), the link cannot be read, no node is usable. Returns $null to
+# answer, and kept as step 2 keeps it), the link cannot be read, no node is usable. Returns $null to
 # go on, else the exit code (1, or that of the cluster question).
 function Test-MovePhaseGates {
     param($Run)
     if (Test-ThisIsClusterNode) { return 1 }
-    if (Stop-AtOpenFolder -What 'Phase 5') { return 1 }
+    if (Stop-AtOpenFolder -What 'Step 5') { return 1 }
     if (Test-HyperVMissing) { return 1 }
     $asked = (-not "$($Run.Cfg.ClusterName)")
     $stop = Request-MoveCluster -Cfg $Run.Cfg
@@ -90,14 +90,14 @@ function Test-MovePhaseGates {
     if ($asked -and (Test-AnswersRun $Run.Cfg) -and $Run.Cfg.Given -notcontains 'ClusterName') { Save-Answer -Cfg $Run.Cfg -Key 'ClusterName' }
     Set-MoveRunLink -Run $Run -Link $link
     if (@($Run.Nodes).Count -gt 0) { return $null }
-    Write-Line 'FAIL' "No node of $($Run.Cluster) can be used by phase 5 (the INFO lines above say why). Nothing was moved."
+    Write-Line 'FAIL' "No node of $($Run.Cluster) can be used by step 5 (the INFO lines above say why). Nothing was moved."
     return 1
 }
 
 # The WARN line about a record that another computer wrote: it is not used, and what happens to it.
 # The first save of this server's record copies it first (Write-MoveRecordFile, Save-MoveOtherRecord:
 # the copy is named by Get-MoveKeepPath) and then writes over it; when the copy cannot be made, the
-# step that saves fails before it changes anything.
+# task that saves fails before it changes anything.
 function Get-MoveOtherRecordText {
     param($Record, [string]$Path)
     $who = $Record.Computer
@@ -108,7 +108,7 @@ function Get-MoveOtherRecordText {
         return ("$said No copy of it can be made ($(Get-MoveErrorLine $_)), so no move and no change of a cluster role can start while it is " +
             'there: move it away first.')
     }
-    return ("$said Before the first move or change of a cluster role, phase 5 copies it to $copy and then writes this server's own record in " +
+    return ("$said Before the first move or change of a cluster role, step 5 copies it to $copy and then writes this server's own record in " +
         'its place; when that copy cannot be made, nothing is changed.')
 }
 
@@ -124,16 +124,16 @@ function Open-MoveRecord {
     if ($record.State -eq 'other') { Write-Line 'WARN' (Get-MoveOtherRecordText -Record $record -Path $path) }
     if ($record.State -ne 'broken') { return $null }
     Write-Line 'FAIL' ("The record of the moves $path cannot be read ($($record.Why)). It is never taken for an empty record and never written over: " +
-        "put $path.bak in its place, or move the broken file away, then start phase 5 again.")
+        "put $path.bak in its place, or move the broken file away, then start step 5 again.")
     return 1
 }
 
-# Step C.1: the cluster commands on this server.
+# Task C.1: the cluster commands on this server.
 function New-ClusterToolsStep {
     $step = @{ Id = 'C.1'; Name = 'Cluster commands'; Changes = 'server'; Command = 'Install-WindowsFeature -Name RSAT-Clustering-PowerShell'
         What = @(('installs the Windows feature RSAT-Clustering-PowerShell on this server: the PowerShell commands for a failover cluster. ' +
             'Nothing else comes with it: no cluster service, no restart, and this server does not become a node.'))
-        Why = @(("phase 5 reads the cluster role of a VM with these commands and, after your yes, takes a VM out of the cluster's care or puts it " +
+        Why = @(("step 5 reads the cluster role of a VM with these commands and, after your yes, takes a VM out of the cluster's care or puts it " +
             'back. They must run here: inside a remote session on a node they are refused.'))
         Ask = 'Install the cluster commands on this server?'; Again = $true }
     $step.Action = { param($c) $c.Restart = Install-ClusterTools }
@@ -141,29 +141,29 @@ function New-ClusterToolsStep {
     return (New-FlowStep @step)
 }
 
-# Reads step C.1 back: Windows did not ask for a restart, Get-ClusterGroup is found, and the commands load in this
+# Reads task C.1 back: Windows did not ask for a restart, Get-ClusterGroup is found, and the commands load in this
 # PowerShell window (the module is imported and Get-ClusterGroup is found: Prereq/Show.ps1).
 function Test-ClusterToolsStep {
     param($Ctx)
     $good = 'the cluster commands are on this server, and they load in this PowerShell window'
-    $restart = 'Windows asks for a restart after the feature: restart this server, then choose phase 5 again'
+    $restart = 'Windows asks for a restart after the feature: restart this server, then choose step 5 again'
     if ($Ctx.Restart) { return (New-StepCheck -Ok $false -Good $good -Bad $restart) }
     if (-not (Test-ClusterTools)) { return (New-StepCheck -Ok $false -Good $good -Bad 'Get-ClusterGroup is still not found on this server') }
     $load = Test-PrereqLoads -Module 'FailoverClusters' -Probe 'Get-ClusterGroup'
-    return (New-StepCheck -Ok $load.Ok -Good $good -Bad "$($load.Why), then choose phase 5 again")
+    return (New-StepCheck -Ok $load.Ok -Good $good -Bad "$($load.Why), then choose step 5 again")
 }
 
 # The INFO line of a session that cannot ask.
 function Write-MoveCannotAsk {
-    Write-Line 'INFO' 'This session cannot ask: nothing is moved. Start Setup-HyperVNode.ps1 at the console of the server and choose phase 5.'
+    Write-Line 'INFO' 'This session cannot ask: nothing is moved. Start Setup-HyperVNode.ps1 at the console of the server and choose step 5.'
 }
 
-# Flow C: installs the cluster commands when this server lacks them (one asked step). Returns $null to
-# go on, or the exit code: 2 after a no, 3 when the step failed, 0 in a session that cannot ask.
+# Flow C: installs the cluster commands when this server lacks them (one asked task). Returns $null to
+# go on, or the exit code: 2 after a no, 3 when the task failed, 0 in a session that cannot ask.
 # After the install the name for the cluster commands is picked again: the gates picked it while no
 # cluster command was here, so no name could answer and the cluster's own name was kept. Seen on the
-# first run of phase 5 against a real Azure Local cluster: every command of that run then failed with
-# "the name used to access the cluster is not currently available", until phase 5 was chosen again.
+# first run of step 5 against a real Azure Local cluster: every command of that run then failed with
+# "the name used to access the cluster is not currently available", until step 5 was chosen again.
 function Invoke-ClusterToolsFlow {
     param($Run)
     if (Test-ClusterTools) { return $null }
@@ -176,7 +176,7 @@ function Invoke-ClusterToolsFlow {
     return $null
 }
 
-# The page of phase 5 after the gates: the warnings of this run and the state, read now.
+# The page of step 5 after the gates: the warnings of this run and the state, read now.
 function Write-MovePhasePage {
     param($Run)
     Write-MoveWarnings -Run $Run
@@ -220,11 +220,11 @@ function Invoke-MovePhaseFlow {
     return 2
 }
 
-# Phase 5. Returns the exit code: 0 done, 1 cannot go on or not complete, 2 stopped by the operator,
-# 3 a step failed.
+# Step 5. Returns the exit code: 0 done, 1 cannot go on or not complete, 2 stopped by the operator,
+# 3 a task failed.
 function Invoke-PhaseMove {
     param($Cfg)
-    Write-Title 'Phase 5 - Move VMs'
+    Write-Title 'Step 5 - Move VMs'
     Write-Explain 'Moves VMs between the cluster and this server, with their disks: while they run where Windows moves them directly,',
         'shut down and by copy where it does not. Between two editions (Windows Server and Azure Local) every move is by copy,',
         'told by the editions, and Hyper-V is not asked; between servers of one edition Hyper-V itself is asked which.',
