@@ -99,7 +99,7 @@ Describe 'The first page in chapters' {
         $text = $global:HVConsole -join "`n"
         $text | Should -Match '(?m)^\s+24\) Entry 24 of chapter 2: its file cannot be read \(copy the folder AzureLocalCluster from the zip again\)$'
         foreach ($n in 0..10) { $text | Should -Match "(?m)^\s+$n\) " }
-        $text | Should -Match '(?m)^\s+25\) Take the paused node out of the old cluster$'
+        $text | Should -Match '(?m)^\s+25\) Hand the paused node to the new cluster \(it stays paused in the old one\)$'
         Set-HVCanAsk $false
         Invoke-FirstPageEntry -Entry @{ Text = 'x'; Phase = 0; Action = 'chapter2'; Key = 24 } -Cfg $script:Cfg | Should -Be 1
         $said = @($global:HVLines | Where-Object { $_ -like 'FAIL Entry 24 of chapter 2 cannot start: its steps cannot be read*' })

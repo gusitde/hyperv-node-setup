@@ -35,7 +35,7 @@ Describe 'Chapter 2 as a dry run' {
                 @($step.Why).Count | Should -BeGreaterThan 0 -Because "$($step.Id) Why"
             }
         }
-        @($entries | ForEach-Object { @($_.Steps).Count } | Measure-Object -Sum).Sum | Should -Be 69
+        @($entries | ForEach-Object { @($_.Steps).Count } | Measure-Object -Sum).Sum | Should -Be 68
     }
 
     It 'S-C2DRY-2: a step with a typed word other than yes names what is typed, and a step without a question has no word' {
@@ -69,20 +69,20 @@ Describe 'Chapter 2 as a dry run' {
     }
 
     It 'S-C2DRY-5: a question answered with no stops the entry there: the step reads STOP and the later ones LEFT' {
-        $run = Get-C2Rows -Key 25 -Answers @('n')
+        $run = Get-C2Rows -Key 29 -Answers @('n')
         $run.Exit | Should -Be 2
-        @($run.Rows | ForEach-Object { $_.Result }) | Should -Be @('DRY', 'STOP', 'LEFT', 'LEFT', 'LEFT', 'LEFT')
-        @($global:HVLines | Where-Object { $_ -like 'INFO 25.2 *not done, by your answer. Nothing was changed by this step.' }).Count | Should -Be 1
+        @($run.Rows | ForEach-Object { $_.Result }) | Should -Be @('DRY', 'DRY', 'STOP', 'LEFT', 'LEFT', 'LEFT')
+        @($global:HVLines | Where-Object { $_ -like 'INFO 29.3 *not done, by your answer. Nothing was changed by this step.' }).Count | Should -Be 1
     }
 
     It 'S-C2DRY-6: a step that names what it acts on goes on only for the exact word, typed: a node, or the service tag of a server' {
         $wrong = Get-C2Rows -Key 24 -Answers @('AZL-N2')
-        @($wrong.Rows | ForEach-Object { $_.Result }) | Should -Be @('DRY', 'DRY', 'STOP', 'LEFT')
+        @($wrong.Rows | ForEach-Object { $_.Result }) | Should -Be @('DRY', 'DRY', 'STOP', 'LEFT', 'LEFT', 'LEFT')
         @($global:HVPrompts | Where-Object { $_ -like '*Type the name of the node (AZL-N1) to do it (anything else: not done)' }).Count | Should -Be 1
         Reset-HV
         Install-HVMocks
-        $right = Get-C2Rows -Key 24 -Answers @('azl-n1')
-        @($right.Rows | ForEach-Object { $_.Result }) | Should -Be @('DRY', 'DRY', 'DRY', 'DRY')
+        $right = Get-C2Rows -Key 24 -Answers @('azl-n1', 'y', 'AZL-N1')
+        @($right.Rows | ForEach-Object { $_.Result }) | Should -Be @('DRY', 'DRY', 'DRY', 'DRY', 'DRY', 'DRY')
         $right.Exit | Should -Be 0
         Reset-HV
         Install-HVMocks
@@ -92,12 +92,12 @@ Describe 'Chapter 2 as a dry run' {
     }
 
     It 'S-C2DRY-7: a step that deletes records asks for the typed word yes, and y is not enough' {
-        $short = Get-C2Rows -Key 25 -Answers @('y', 'AZL-N1', 'y', 'y')
-        @($short.Rows | ForEach-Object { $_.Result }) | Should -Be @('DRY', 'DRY', 'DRY', 'DRY', 'STOP', 'LEFT')
+        $short = Get-C2Rows -Key 30 -Answers @('AZL-OLD', 'AZL-OLD', 'y')
+        @($short.Rows | ForEach-Object { $_.Result }) | Should -Be @('DRY', 'DRY', 'DRY', 'DRY', 'DRY', 'STOP', 'LEFT', 'LEFT')
         Reset-HV
         Install-HVMocks
-        $full = Get-C2Rows -Key 25 -Answers @('y', 'AZL-N1', 'y', 'yes')
-        @($full.Rows | ForEach-Object { $_.Result }) | Should -Be @('DRY', 'DRY', 'DRY', 'DRY', 'DRY', 'DRY')
+        $full = Get-C2Rows -Key 30 -Answers @('AZL-OLD', 'AZL-OLD', 'yes', 'yes')
+        @($full.Rows | ForEach-Object { $_.Result }) | Should -Be @('DRY', 'DRY', 'DRY', 'DRY', 'DRY', 'DRY', 'DRY', 'DRY')
     }
 
     It 'S-C2DRY-8: a dry step says that nothing was changed and what a real run must read; only the named steps do real work' {
@@ -109,6 +109,7 @@ Describe 'Chapter 2 as a dry run' {
         $ids = @(Get-ChapterTwoEntries | ForEach-Object { $_.Steps } | ForEach-Object { "$($_.Id)" })
         $real = @($ids | Where-Object { Test-Path -LiteralPath "function:New-ChapterTwoRealStep$($_ -replace '\.', 'x')" })
         $want = @('20.1', '20.2', '20.3', '20.4', '20.5', '21.1', '21.2', '21.4', '21.5', '21.6', '21.8', '22.1', '22.2', '22.3')
+        $want += @('24.1', '24.2', '24.3', '24.4', '24.5', '24.6')
         $real | Should -Be ($want + @('26.1', '26.2', '26.4', '26.5', '26.6', '27.1', '27.2', '29.1'))
         $verbs = 'Remove|Set|Add|Clear|Stop|Suspend|Resume|Register|Unregister|Disable|Enable|Grant|Rename|Install|Restart|Invoke|Move|Copy|New'
         # The wizard's own functions with such a verb: Clear-PendingInput drops keys that were typed ahead of a question.
@@ -122,7 +123,10 @@ Describe 'Chapter 2 as a dry run' {
             'Invoke-RightsDirectoryStep', 'Invoke-GiveVerifyStep', 'Invoke-KnownStep', 'Invoke-ParametersStep', 'New-ParametersBag',
             'New-ParametersCheck', 'Invoke-CheckStep', 'Invoke-ChapterTwoOnServer', 'Invoke-ServerStep', 'Invoke-HardwareStep',
             'Invoke-ChapterTwoChecker', 'Invoke-FirewallStep', 'Invoke-ReadinessStep', 'Invoke-IdracStep', 'Invoke-SettingsStep',
-            'Set-ChapterTwoIdracSystem', 'Invoke-CablesStep', 'Enable-ChapterTwoPortAgents', 'Disable-ChapterTwoPortAgents', 'Invoke-ClusterStep')
+            'Set-ChapterTwoIdracSystem', 'Invoke-CablesStep', 'Enable-ChapterTwoPortAgents', 'Disable-ChapterTwoPortAgents', 'Invoke-ClusterStep',
+            'Invoke-DrainCheckStep', 'Invoke-DrainRecordStep', 'Invoke-DrainPauseStep', 'Invoke-DrainVerifyStep', 'Invoke-DrainResumeStep',
+            'Set-DrainPausePlan', 'Set-DrainRecordPaused', 'Set-DrainPlacementPlan', 'Set-DrainResumePlan', 'Invoke-ChapterTwoDrainPause',
+            'Invoke-ChapterTwoDrainResume', 'Invoke-ChapterTwoPlacementOut', 'Invoke-ChapterTwoPlacementIn')
         # A command of Windows that changes something is CALLED in one part only, the install of the tools, and there are exactly
         # three. The parser of PowerShell finds the calls: a command that a text only names (the command line a step shows) is none.
         $found = @{}
@@ -146,8 +150,10 @@ Describe 'Chapter 2 as a dry run' {
         # that runs Microsoft's own checker against such a server: it opens a session for the checker and closes it again,
         # and the checker only reads; and the one part of entry 27 that connects to the iDRAC of such a server, through
         # the wizard's own functions for an iDRAC; and the one part of step 26.6 that switches the LLDP agent of such a
-        # server on for its ports, after the yes of that step, and off again where it was off. No other part calls a
-        # command that changes.
+        # server on for its ports, after the yes of that step, and off again where it was off; and the one part of entry
+        # 24 that pauses a node of the old cluster with drain and resumes it, and takes it out of the VM placement of
+        # Azure Local and puts it in again: Microsoft's own four commands for suspending and resuming a machine, each
+        # after the question of its step. No other part calls a command that changes.
         $may = @{ 'Tools/Install.ps1' = @('Install-Module', 'Install-PackageProvider', 'Install-WindowsFeature')
             'Azure/SignIn.ps1' = @('Disable-AzContextAutosave'); 'Who/Ask.ps1' = @('Set-AzContext'); 'Parameters/File.ps1' = @('Move-Item')
             'Subscription/Read.ps1' = @('Invoke-AzRestMethod'); 'Azure/Rest.ps1' = @('Invoke-AzRestMethod')
@@ -155,7 +161,8 @@ Describe 'Chapter 2 as a dry run' {
             'Give/Roles.ps1' = @('New-AzRoleAssignment'); 'Server/Read.ps1' = @('Invoke-Command')
             'Server/Checker.ps1' = @('Invoke-AzStackHciConnectivityValidation', 'Invoke-AzStackHciHardwareValidation', 'New-PSSession', 'Remove-PSSession')
             'Idrac/Open.ps1' = @('Enable-IdracTls', 'Invoke-IdracRequest', 'New-IdracSession')
-            'Cables/Read.ps1' = @('Disable-NetLldpAgent', 'Enable-NetLldpAgent') }
+            'Cables/Read.ps1' = @('Disable-NetLldpAgent', 'Enable-NetLldpAgent')
+            'Drain/Change.ps1' = @('New-MocPhysicalNode', 'Remove-MocPhysicalNode', 'Resume-ClusterNode', 'Suspend-ClusterNode') }
         foreach ($part in $may.Keys) { @($found[$part]) | Should -Be $may[$part] -Because $part }
         # Chapter 2 sends an iDRAC nothing but reads: where a part of it sends a request itself, the request names no
         # method, and a request without one is a GET. The sign-in and the sign-out are the wizard's own functions.

@@ -33,19 +33,21 @@ function Read-ClusterTypedName {
     throw 'no name was typed in a form that can be used'
 }
 
-# Which cluster gets the new server: chosen from the clusters that the directory knows. The last line of the list
-# is for a cluster that the list does not have: its name is typed. A directory that cannot be read, or knows no
-# cluster, leaves the typed name. Returns @{ Name; Place }; Place is '' for a typed name.
+# Which cluster is meant: chosen from the clusters that the directory knows. The last line of the list is for a
+# cluster that the list does not have: its name is typed. A directory that cannot be read, or knows no cluster,
+# leaves the typed name. $Question and $Ask: the question over the list, and the words before a typed name; they
+# are those of step 29.1 unless a step gives its own. Returns @{ Name; Place }; Place is '' for a typed name.
 function Read-ClusterChoice {
+    param([string]$Question = 'Which cluster gets the new server?', [string]$Ask = 'The name of the cluster that gets the new server')
     $known = @()
     try { $known = @(Get-ChapterTwoClusterNames) }
     catch { Write-Line 'WARN' "The clusters of Active Directory could not be read ($((("$($_.Exception.Message)" -split "`r?`n")[0]).Trim()))." }
-    if ($known.Count -eq 0) { return @{ Name = (Read-ClusterTypedName -Ask 'The name of the cluster that gets the new server'); Place = '' } }
+    if ($known.Count -eq 0) { return @{ Name = (Read-ClusterTypedName -Ask $Ask); Place = '' } }
     $options = @($known | ForEach-Object { "$($_.Name)" }) + @('another cluster: its name is typed')
-    $pick = Read-Choice -Question 'Which cluster gets the new server?' -Options $options
+    $pick = Read-Choice -Question $Question -Options $options
     if ($pick -lt 0) { throw 'no cluster was chosen' }
     if ($pick -lt $known.Count) { return $known[$pick] }
-    return @{ Name = (Read-ClusterTypedName -Ask 'The name of the cluster that gets the new server'); Place = '' }
+    return @{ Name = (Read-ClusterTypedName -Ask $Ask); Place = '' }
 }
 
 # The node through which the cluster is read: found among the computers that lie where the name of the cluster
