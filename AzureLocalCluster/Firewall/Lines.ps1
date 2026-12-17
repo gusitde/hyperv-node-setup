@@ -27,13 +27,18 @@ function Get-FirewallFew {
     return $text
 }
 
-# The proxy of a server as Microsoft's checker takes it: one address with http:// in front. A setting that names
-# more than one proxy (one per protocol) is not passed on: ''.
+# The proxy of a server as Microsoft's checker takes it: one address with http:// in front. From a setting with one
+# proxy per protocol (http=a:80;https=b:443) the proxy for https is taken, as the way to Azure is https; without
+# one, the proxy for http. '' when the setting names no proxy that the checker can be given.
 function ConvertTo-FirewallProxyAddress {
     param([string]$Proxy)
-    if ("$Proxy" -notmatch '\A[^=;\s]+\z') { return '' }
-    if ("$Proxy" -match '\Ahttps?://') { return "$Proxy" }
-    return "http://$Proxy"
+    $parts = @("$Proxy" -split ';' | ForEach-Object { "$_".Trim() } | Where-Object { $_ })
+    $one = @($parts | Where-Object { $_ -match '\Ahttps=' }) + @($parts | Where-Object { $_ -match '\Ahttp=' })
+    $one += @($parts | Where-Object { $_ -notmatch '=' })
+    $address = "$(@($one)[0])" -replace '\Ahttps?=', ''
+    if (-not $address) { return '' }
+    if ($address -match '\Ahttps?://') { return $address }
+    return "http://$address"
 }
 
 # W-1: Microsoft's own checker for the connections, run against the server and asked for the region. It looks for
@@ -44,6 +49,8 @@ function Get-FirewallCheckerLine {
     $none = @{ Result = 'NOT CHECKED'; Found = 'Microsoft''s checker is not on this server'; Do = 'Step 20.1 installs it.' }
     if (-not (Get-Command -Name Invoke-AzStackHciConnectivityValidation -ErrorAction SilentlyContinue)) { return (Get-FirewallLine -Id 'W-1' @none) }
     $ask = @{ Servers = @($Server); Kind = 'connectivity'; Region = $Region; Proxy = (ConvertTo-FirewallProxyAddress -Proxy $Proxy) }
+    $noWay = @{ Result = 'NOT CHECKED'; Found = "the proxy setting $Proxy names no proxy that Microsoft's checker can be given" }
+    if ($Proxy -and -not $ask.Proxy) { return (Get-FirewallLine -Id 'W-1' @noWay -Do 'Run the checker by hand with its parameter -Proxy.') }
     try { $rows = @(ConvertTo-CheckerRows -Results (Invoke-ChapterTwoChecker @ask)) }
     catch { return (New-ChapterTwoLineUnread -Id 'W-1' -Text $script:FirewallTexts['W-1'] -Problem $_) }
     if ($rows.Count -eq 0) { return (Get-FirewallLine -Id 'W-1' -Result 'NOT CHECKED' -Found 'Microsoft''s checker gave no result' -Do 'Run it again.') }
@@ -111,16 +118,16 @@ function Get-FirewallTimeLine {
 }
 
 # W-6: the proxy. None is good. Azure Local takes a proxy only when it asks no sign-in, is not chosen by a script,
-# and does not have a name that ends in .local. A sign-in that stood in the address is never shown (Probe.ps1).
+# and does not have a name that ends in .local. A sign-in that stood in the setting is never shown (Probe.ps1).
 function Get-FirewallProxyLine {
     param($Proxy)
     $script = @{ Result = 'MISSING'; Found = "a script chooses the proxy ($($Proxy.Script))"; Do = 'Azure Local takes no such script: name the proxy itself.' }
     if ($Proxy.Script) { return (Get-FirewallLine -Id 'W-6' @script) }
     if (-not $Proxy.Proxy) { return (Get-FirewallLine -Id 'W-6' -Result 'OK' -Found 'no proxy is set: the server goes to Azure directly') }
-    $signIn = @{ Result = 'MISSING'; Found = "the proxy $($Proxy.Proxy) is set with a sign-in in its address" }
+    $signIn = @{ Result = 'MISSING'; Found = "the proxy $($Proxy.Proxy) is set with a sign-in in its setting" }
     if ($Proxy.SignIn) { return (Get-FirewallLine -Id 'W-6' @signIn -Do 'Azure Local takes no proxy that asks a sign-in.') }
     $local = "the proxy $($Proxy.Proxy) has a name that ends in .local"
-    $isLocal = ("$($Proxy.Proxy)" -match '\.local(:\d+)?\z')
+    $isLocal = ("$($Proxy.Proxy)" -match '\.local(:\d+)?(;|\z)')
     if ($isLocal) { return (Get-FirewallLine -Id 'W-6' -Result 'MISSING' -Found $local -Do 'Azure Local takes no proxy of that name.') }
     $told = "the proxy $($Proxy.Proxy) is set. It must ask no sign-in, and its bypass list must hold the servers, the cluster and the six addresses"
     return (Get-FirewallLine -Id 'W-6' -Result 'OK' -Found $told)

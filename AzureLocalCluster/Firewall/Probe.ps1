@@ -72,25 +72,36 @@ function Get-ChapterTwoTimeState {
     return (Invoke-ChapterTwoOnServer -Server $Server -Script $probe)
 }
 
-# A sign-in that stands in the address of a proxy (a name and a password before an @). It is cut out on the server
-# itself, before the address comes back: it is never shown and never written into a log.
-$script:FirewallSignInPattern = '//[^/@\s]*@'
+# A proxy setting as it may be shown: @{ Text; SignIn }. A sign-in in such a setting (a name and a password) stands
+# before an @, with or without http:// in front, in a setting for one proxy or for one per protocol. When the
+# setting holds an @, only what stands after its last @ is kept: nothing that can be a password is shown or logged,
+# whatever signs the password holds. This function runs on the server itself (Get-ChapterTwoProxyState sends it
+# there), so that a sign-in never leaves that server.
+function ConvertTo-FirewallProxyShown {
+    param([string]$Text)
+    $clean = "$Text".Trim()
+    if ($clean -notmatch '@') { return @{ Text = $clean; SignIn = $false } }
+    return @{ Text = ($clean -replace '(?s)\A.*@', ''); SignIn = $true }
+}
 
-# On the server: the proxy it is set to use for the whole machine. @{ Proxy; SignIn; Script }: the proxy server (''
-# when the server goes out directly), whether its address carried a sign-in, and the address of a script that would
-# choose the proxy ('' when none is set).
+# On the server: the proxy it is set to use for the whole machine. @{ Proxy; SignIn; Script }: the whole proxy
+# setting as Windows holds it ('' when the server goes out directly; one proxy, or one per protocol as in
+# http=a:80;https=b:443), whether it carried a sign-in, and the address of a script that would choose the proxy
+# ('' when none is set). The setting is read as the first value that netsh names, in whatever language it answers.
 function Get-ChapterTwoProxyState {
     param([string]$Server)
     $probe = {
-        param($signIn)
+        param($shownBody)
+        $shown = [scriptblock]::Create($shownBody)
         $winHttp = "$(& netsh.exe winhttp show proxy 2>&1 | Out-String)"
-        $proxy = [regex]::Match($winHttp, '(?:https?=)?[A-Za-z0-9][A-Za-z0-9.-]*:\d{2,5}').Value
-        if (-not $proxy) { $proxy = "$([Environment]::GetEnvironmentVariable('HTTPS_PROXY', 'Machine'))" }
+        $raw = [regex]::Match($winHttp, '(?m)^[^:\r\n]+:[ \t]+(\S+)[ \t]*\r?$').Groups[1].Value
+        if (-not $raw) { $raw = "$([Environment]::GetEnvironmentVariable('HTTPS_PROXY', 'Machine'))" }
         $key = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Internet Settings'
-        $script = "$((Get-ItemProperty -LiteralPath $key -Name AutoConfigURL -ErrorAction SilentlyContinue).AutoConfigURL)"
-        @{ Proxy = ($proxy -replace $signIn, '//'); SignIn = ($proxy -match $signIn); Script = ($script -replace $signIn, '//') }
+        $proxy = & $shown -Text $raw
+        $script = & $shown -Text "$((Get-ItemProperty -LiteralPath $key -Name AutoConfigURL -ErrorAction SilentlyContinue).AutoConfigURL)"
+        @{ Proxy = $proxy.Text; SignIn = $proxy.SignIn; Script = $script.Text }
     }
-    return (Invoke-ChapterTwoOnServer -Server $Server -Script $probe -Arguments @($script:FirewallSignInPattern))
+    return (Invoke-ChapterTwoOnServer -Server $Server -Script $probe -Arguments @("${function:ConvertTo-FirewallProxyShown}"))
 }
 
 # True for an address of the public internet: not one of the ranges that are kept for private networks, for a

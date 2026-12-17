@@ -134,12 +134,25 @@ Describe 'Entry 26, steps 26.4 and 26.5: the hardware checker and the firewall t
         $global:HVNet.Proxy = @{ Proxy = 'proxy.corp.local:8080'; Script = '' }
         $null = Invoke-FwRun -Answers @('')
         (Get-FwText) | Should -Match 'FAIL W-6 MISSING: the proxy proxy\.corp\.local:8080 has a name that ends in \.local\.'
-        # A sign-in in the address of a proxy is cut out where it is read, and the line says only that there was one.
-        ('http://name:word@proxy.corp.example:8080' -replace $script:FirewallSignInPattern, '//') | Should -Be 'http://proxy.corp.example:8080'
+        # A sign-in in a proxy setting is cut out where it is read, with or without http:// in front, in a setting for one
+        # proxy or for one per protocol, whatever signs the password holds; the line says only that there was one.
+        $cases = [ordered]@{ 'http://name:word@proxy.corp.example:8080' = 'proxy.corp.example:8080'
+            'name:word@proxy.corp.example:8080' = 'proxy.corp.example:8080'; 'name:1234@proxy.corp.example:8080' = 'proxy.corp.example:8080'
+            'http://name:w@rd;=x@proxy.corp.example:8080' = 'proxy.corp.example:8080'
+            'http=name:word@a.corp.example:80;https=b.corp.example:443' = 'a.corp.example:80;https=b.corp.example:443' }
+        foreach ($case in $cases.GetEnumerator()) {
+            $shown = ConvertTo-FirewallProxyShown -Text $case.Key
+            "$($shown.Text)|$($shown.SignIn)" | Should -Be "$($case.Value)|True"
+            $shown.Text | Should -Not -Match 'word|1234|w@rd|name'
+        }
+        (ConvertTo-FirewallProxyShown -Text ' http=a.corp.example:80;https=b.corp.example:443 ').SignIn | Should -Be $false
+        # The function that cuts it out is sent to the server as its own text, and runs there as it runs here.
+        $there = [scriptblock]::Create("${function:ConvertTo-FirewallProxyShown}")
+        (& $there -Text 'name:word@proxy.corp.example:8080').Text | Should -Be 'proxy.corp.example:8080'
         $global:HVLines.Clear()
         $global:HVNet.Proxy = @{ Proxy = 'http://proxy.corp.example:8080'; SignIn = $true; Script = '' }
         $null = Invoke-FwRun -Answers @('')
-        (Get-FwText) | Should -Match 'FAIL W-6 MISSING: the proxy http://proxy\.corp\.example:8080 is set with a sign-in in its address\. Azure Local takes'
+        (Get-FwText) | Should -Match 'FAIL W-6 MISSING: the proxy http://proxy\.corp\.example:8080 is set with a sign-in in its setting\. Azure Local takes'
     }
 
     # Given a server that goes out through a plain proxy; When step 26.5 runs; Then the two lists are not tried on a
@@ -157,8 +170,23 @@ Describe 'Entry 26, steps 26.4 and 26.5: the hardware checker and the firewall t
         @($global:HVNet.Asked | Where-Object { $_ -like 'reach*' }).Count | Should -Be 0
         @($global:HVNet.Asked)[0] | Should -Be 'checker connectivity OLD-N1 EastUS http://proxy.corp.example:8080'
         $text | Should -Match "OK W-1 Microsoft's checker for EastUS, through the proxy http://proxy\.corp\.example:8080: 3 checks, 3 passed"
-        (ConvertTo-FirewallProxyAddress -Proxy 'http=a.corp.example:80;https=b.corp.example:443') | Should -Be ''
+        # One proxy per protocol: the lists are not tried directly, and the checker is given the proxy for https.
+        (ConvertTo-FirewallProxyAddress -Proxy 'http=a.corp.example:80;https=b.corp.example:443') | Should -Be 'http://b.corp.example:443'
+        (ConvertTo-FirewallProxyAddress -Proxy 'http=a.corp.example:80') | Should -Be 'http://a.corp.example:80'
         (ConvertTo-FirewallProxyAddress -Proxy 'https://p.corp.example:8443') | Should -Be 'https://p.corp.example:8443'
+        $global:HVNet.Asked.Clear()
+        $global:HVLines.Clear()
+        $global:HVNet.Proxy = @{ Proxy = 'http=a.corp.example:80;https=b.corp.example:443'; Script = '' }
+        $both = Invoke-FwRun -Answers @('')
+        $both.Rows[1].Detail | Should -Be '4 of 6 lines are OK; NOT CHECKED: W-2, W-3'
+        @($global:HVNet.Asked)[0] | Should -Be 'checker connectivity OLD-N1 EastUS http://b.corp.example:443'
+        # A setting that names no proxy for the way to Azure: the checker is not run on a direct way, the line says so.
+        $global:HVNet.Asked.Clear()
+        $global:HVLines.Clear()
+        $global:HVNet.Proxy = @{ Proxy = 'socks=s.corp.example:1080'; Script = '' }
+        $null = Invoke-FwRun -Answers @('')
+        @($global:HVNet.Asked | Where-Object { $_ -like 'checker*' }).Count | Should -Be 0
+        (Get-FwText) | Should -Match "WARN W-1 NOT CHECKED: the proxy setting socks=s\.corp\.example:1080 names no proxy that Microsoft's checker can be given"
     }
 
     # Given a cluster that starts with two servers; When step 26.5 runs for the first before the second is known; Then
