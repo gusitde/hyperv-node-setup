@@ -20,8 +20,9 @@ function Get-ChapterTwoServerPower {
 }
 
 # Changes the power of the server: GracefulShutdown asks its system to shut down, On starts it, ForceOff switches
-# it off without asking its system. ForceOff is for a server whose system nobody can reach (an installer that
-# refused and waits, a server without a system): step 27.3 uses it there alone, after its own question.
+# it off without asking its system. ForceOff is for one case alone: this wizard started an install on the server
+# that has not ended, so what runs there is the installer or a system that is half installed. Step 27.3 uses it
+# there, after its own question, and nowhere else.
 function Set-ChapterTwoServerPower {
     param($Session, [ValidateSet('On', 'GracefulShutdown', 'ForceOff')][string]$Kind)
     $path = "$($Session.SystemPath)/Actions/ComputerSystem.Reset"

@@ -122,33 +122,42 @@ Describe 'Entry 27, steps 27.3 to 27.5: the server is shut down, offered its ins
         @($global:HVInstall.Sent).Count | Should -Be 0
     }
 
-    # Given a system that was read and does not shut down when it is asked; and a server whose system does not
-    # answer at all; When step 27.3 runs; Then the first is never forced and the step fails after ten minutes; the
-    # second is shown by a picture of its screen, is switched off only after the typed service tag, is asked first
-    # and switched off hard after two minutes; So that a running system is never switched off under its workloads,
-    # and a server that nobody can reach can still be installed; As measured by the rows, the lines and the changes.
-    It 'S-INS-3: a system that was read is never forced; a server that nobody can read is switched off hard only after its picture and its tag' {
+    # Given a system that was read and does not shut down; a system that does not answer and does not shut down;
+    # and a server on which an install of this wizard has not ended; When step 27.3 runs; Then the first two are
+    # asked and never forced, and the step fails after ten minutes; the second is shown by a picture of its screen;
+    # the third alone is switched off hard, two minutes after it was asked, after the typed service tag; So that a
+    # server which may carry workloads is never switched off under them, and the wizard can still take back a
+    # server that runs its own installer; As measured by the rows, the lines and the changes that the iDRAC got.
+    It 'S-INS-3: a system is asked and never forced, read or not; only the unfinished install of this wizard is switched off hard' {
         Set-InsNameToday
         $global:HVInstall.ShutsDown = $false
         $run = Invoke-InsRun -Ids '27.1', '27.3', '27.4' -Answers 'y', 'root', 'ABC1231', 'n'
         $run.Exit | Should -Be 3
-        (Get-InsRow $run '27.3').Result | Should -Be 'FAIL'
-        (Get-InsRow $run '27.3').Detail | Should -Match 'AZN-01 did not switch off within ten minutes \(it is On\).*Nothing was forced'
+        (Get-InsRow $run '27.3').Detail | Should -Match 'AZN-01 did not switch off within ten minutes \(it is On\).*Nothing was forced\z'
         @($global:HVInstall.Sent) | Should -Be @('POST ComputerSystem.Reset GracefulShutdown')
         Reset-InsWorld
         $global:HVServers.Remove('OLD-N1')
         $global:HVInstall.ShutsDown = $false
         $blind = Invoke-InsRun -Ids '27.1', '27.3' -Answers 'y', 'root', 'ABC1231'
-        (Get-InsRow $blind '27.3').Result | Should -Be 'OK'
-        @($global:HVInstall.Sent) | Should -Be @('POST ComputerSystem.Reset GracefulShutdown', 'POST ComputerSystem.Reset ForceOff')
+        (Get-InsRow $blind '27.3').Result | Should -Be 'FAIL'
+        $said = 'Nothing was forced\. Nobody could read it: switch it off at its iDRAC once you know that it carries'
+        $said += ' nothing'
+        (Get-InsRow $blind '27.3').Detail | Should -Match $said
+        @($global:HVInstall.Sent) | Should -Be @('POST ComputerSystem.Reset GracefulShutdown')
         $global:HVInstall.Screens | Should -Be 1
         $all = (Get-InsAll) -replace '\s+', ' '
-        $all | Should -Match 'its system does not answer, so nobody read whether it still carries workloads'
+        $all | Should -Match 'its system does not answer, so nobody read whether it still carries workloads\. It is asked to shut down, and nothing is forced'
         $all | Should -Match 'A picture of its screen, taken now: .*screen\.png'
-        $all | Should -Match 'Switch off AZN-01 \(service tag ABC1231\) now\? Nobody could read what runs on it\.'
+        $all | Should -Match 'Shut down AZN-01 \(service tag ABC1231\) now\? Nobody could read what runs on it\.'
+        Reset-InsWorld
+        $global:HVInstall.ShutsDown = $false
+        Save-InstallServerStarted -Index '1'
+        $ours = Invoke-InsRun -Ids '27.1', '27.3' -Answers 'y', 'root', 'ABC1231'
+        (Get-InsRow $ours '27.3').Result | Should -Be 'OK'
+        @($global:HVInstall.Sent) | Should -Be @('POST ComputerSystem.Reset GracefulShutdown', 'POST ComputerSystem.Reset ForceOff')
+        ((Get-InsAll) -replace '\s+', ' ') | Should -Match 'Switch off AZN-01 \(service tag ABC1231\) now\? An install of this wizard has not ended there\.'
         @($global:HVLines | Where-Object { $_ -eq 'WARN AZN-01 has not shut down in two minutes. It is switched off hard now.' }).Count | Should -Be 1
         Reset-InsWorld
-        $global:HVServers.Remove('OLD-N1')
         $no = Invoke-InsRun -Ids '27.1', '27.3' -Answers 'y', 'root', 'something else'
         (Get-InsRow $no '27.3').Result | Should -Be 'STOP'
         @($global:HVInstall.Sent).Count | Should -Be 0
@@ -241,6 +250,7 @@ Describe 'Entry 27, steps 27.3 to 27.5: the server is shut down, offered its ins
         $global:HVInstall.Stage['azl-pick.cmd'] | Should -Match 'select disk 5'
         ((Get-InsAll) -replace '\s+', ' ') | Should -Match 'Before it was switched off, its system was read as OLD-N1, \d{4}-'
         (Read-ChapterTwoParameters).install.readBefore.'1' | Should -BeNullOrEmpty
+        (Read-ChapterTwoParameters).install.started.'1' | Should -BeNullOrEmpty
         @($global:HVPrompts | Where-Object { $_ -match 'The number of the boot mirror disk' }).Count | Should -Be 0
         $run.Exit | Should -Be 0
         @($run.Rows | ForEach-Object { $_.Result }) | Should -Be @('OK', 'OK', 'OK', 'OK')

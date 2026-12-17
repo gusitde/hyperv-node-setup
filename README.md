@@ -513,10 +513,10 @@ a server in the field, and each is a line that the wizard reads before it acts:
 - **The boot mirror is cleaned before Windows Setup starts.** Windows Setup asks a question that no
   script can answer when its disk still holds a system, and no answer file takes it away.
 - **A server that carries workloads is never prepared and never shut down**: a server with VMs, and
-  a node of a running cluster that this wizard has not paused, fail the step. A system that answers
-  is asked to shut down and is never forced. A server whose system nobody can reach (no system, or an
-  installer that refused a disk) is switched off hard only after a picture of its screen was shown
-  and its service tag typed.
+  a node of a running cluster that this wizard has not paused, fail the step. A system is asked to
+  shut down and is never forced, whether it could be read or not. One case alone ends in a hard
+  switch-off: the wizard's own install on that server has not ended, so what runs there is its
+  installer.
 - **A word that names the target.** A step that pauses a node, shuts a server down or installs it is
   answered with the name of the node or the service tag of the server, typed.
 

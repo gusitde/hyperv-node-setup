@@ -209,8 +209,8 @@ function Write-ChapterTwoInstallImage {
 }
 
 # Reads the image back that was built: it opens as a drive, holds the answer file, and its installer is the
-# changed one, to the byte. Throws when it is not so: an image with Microsoft's own installer would start
-# Windows Setup without the proof of the disk.
+# changed one: the two files have the same SHA-256. Throws when it is not so: an image with Microsoft's own
+# installer would start Windows Setup without the proof of the disk.
 function Test-ChapterTwoInstallImage {
     param([string]$Out, [string]$Installer)
     $opened = Mount-DiskImage -ImagePath $Out -PassThru -ErrorAction Stop
@@ -218,8 +218,10 @@ function Test-ChapterTwoInstallImage {
         $top = "$(($opened | Get-Volume -ErrorAction Stop).DriveLetter):\"
         $inside = Join-Path $top 'sources\boot.wim'
         if (-not [System.IO.File]::Exists((Join-Path $top 'autounattend.xml'))) { throw 'the image that was built holds no answer file' }
-        $same = [System.IO.File]::Exists($inside) -and (New-Object System.IO.FileInfo($inside)).Length -eq (New-Object System.IO.FileInfo($Installer)).Length
-        if (-not $same) { throw 'the image that was built does not hold the changed installer' }
+        if (-not [System.IO.File]::Exists($inside)) { throw 'the image that was built holds no installer' }
+        $built = "$((Get-FileHash -LiteralPath $inside -Algorithm SHA256 -ErrorAction Stop).Hash)"
+        $changed = "$((Get-FileHash -LiteralPath $Installer -Algorithm SHA256 -ErrorAction Stop).Hash)"
+        if (-not $built -or $built -ne $changed) { throw 'the image that was built does not hold the changed installer' }
     }
     finally { $null = Dismount-DiskImage -ImagePath $Out -ErrorAction SilentlyContinue }
 }

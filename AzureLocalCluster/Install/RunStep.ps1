@@ -107,6 +107,7 @@ function Invoke-InstallRunStep {
     $session = $Ctx.Idrac.Session
     $name = "$($Ctx.Install.Plan.Name)"
     $Ctx.Install.ReadBefore = [long]$Ctx.Install.Media.Server.Served
+    try { Save-InstallServerStarted -Index "$($Ctx.Idrac.Index)" } catch { $null = $_ }
     try {
         Set-ChapterTwoBootOnce -Session $session -From 'VCD-DVD'
         Set-ChapterTwoServerPower -Session $session -Kind 'On'

@@ -2,17 +2,18 @@
 # the server's old life: a node that entry 24 paused reads as down in its old cluster from here on, and stays a
 # member of it. Before the question the step reads the server once more, under the name it had when entry 26 read
 # it. A server that still has VMs, and a node of a running cluster that this wizard has not paused, are never
-# switched off from here; a name that reaches another server fails the step. A system that answers is asked to
-# shut down, and nothing is forced. A system that does not answer (a server without a system, an installer that
-# refused and waits) cannot be read and cannot be asked: the step shows a picture of its screen, says that nobody
-# read it, asks it to shut down all the same, and switches it off hard after two minutes.
+# switched off from here; a name that reaches another server fails the step. A system is asked to shut down, and
+# is never forced: not when it was read, and not when it does not answer, because a server that cannot be read
+# may still carry VMs that need their time. One case alone ends in a hard switch-off: this wizard itself started
+# an install on the server that has not ended. What runs there then is the installer or a system that is half
+# installed, and neither can be asked. A system that does not answer is shown by a picture of its screen.
 
 # The step, from its texts in the data file. Its question names the server, and is answered with its service tag.
 function New-ChapterTwoRealStep27x3 {
     param($Data)
     $step = @{ Id = "$($Data.Id)"; Name = "$($Data.Name)"; Marks = @($Data.Marks); What = @($Data.What); Why = @($Data.Why); Risk = @($Data.Risk)
         Changes = 'new server'; Ask = 'Switch the server off?'; Command = "$($Data.Command)"
-        Data = @{ Reads = "$($Data.Reads)"; Blind = $false }; Again = $true }
+        Data = @{ Reads = "$($Data.Reads)"; Blind = $false; Force = $false }; Again = $true }
     $step.Ready = { param($c, $s) Set-InstallShutPlan -Ctx $c -Step $s }
     $step.Action = { param($c, $s) Invoke-InstallShutStep -Ctx $c -Step $s }
     $step.Check = { param($c, $s) Test-InstallShutStep -Ctx $c -Step $s }
@@ -55,18 +56,27 @@ function Set-InstallShutRead {
 }
 
 # The head of the step for a system that does not answer: a picture of the screen is taken and named, and the
-# question says what the typed service tag stands for.
+# question says what the typed service tag stands for. The server is switched off hard only when this wizard
+# started an install on it that has not ended: the note of that start is the proof that it carries no workload.
 function Set-InstallShutBlind {
     param($Ctx, $Step)
     $plan = $Ctx.Idrac.Plan
+    $started = "$((Get-InstallKept).started."$($Ctx.Idrac.Index)")"
     $Step.Data.Blind = $true
-    $Step.Ask = "Switch off $($plan.name) (service tag $($plan.serviceTag)) now? Nobody could read what runs on it."
+    $Step.Data.Force = [bool]$started
     $file = Join-Path (Get-ChapterTwoInstallFolder -Tag "$($plan.serviceTag)") 'screen.png'
     $seen = 'No picture of its screen could be taken.'
     try { if (Save-ChapterTwoScreen -Session $Ctx.Idrac.Session -Path $file) { $seen = "A picture of its screen, taken now: $file" } } catch { $null = $_ }
-    $read = 'Now: its system does not answer, so nobody read whether it still carries workloads. It is asked to shut down;'
-    $read = "$read when it has not done so after two minutes, it is switched off hard. The service tag that you type is your"
-    $Step.What = @($Step.What) + @(Split-ChapterTwoText -Text "$read word that it carries nothing." -Width 88) + @($seen)
+    $Step.Ask = "Shut down $($plan.name) (service tag $($plan.serviceTag)) now? Nobody could read what runs on it."
+    $read = 'Now: its system does not answer, so nobody read whether it still carries workloads. It is asked to shut down, and'
+    $read = "$read nothing is forced. The service tag that you type is your word that it carries nothing."
+    if ($started) {
+        $Step.Ask = "Switch off $($plan.name) (service tag $($plan.serviceTag)) now? An install of this wizard has not ended there."
+        $read = "Now: its system does not answer. This wizard started an install on this server ($started) that has not ended: what"
+        $read = "$read runs there is the installer, or a system that is half installed. It is asked to shut down; when it has not"
+        $read = "$read done so after two minutes, it is switched off hard."
+    }
+    $Step.What = @($Step.What) + @(Split-ChapterTwoText -Text $read -Width 88) + @($seen)
 }
 
 # Prepares the step before its head is shown. Returns why it is left out, or ''. A server that still carries
@@ -86,8 +96,8 @@ function Set-InstallShutPlan {
     return ''
 }
 
-# The work of the step. A system that was read is asked to shut down, and the step waits, ten minutes at most.
-# A system that nobody could read is asked too, and is switched off hard when it is still on after two minutes.
+# The work of the step. The system is asked to shut down, and the step waits, ten minutes at most. Only a server
+# on which this wizard's own install has not ended is switched off hard, when it is still on after two minutes.
 function Invoke-InstallShutStep {
     param($Ctx, $Step)
     $session = $Ctx.Idrac.Session
@@ -96,19 +106,22 @@ function Invoke-InstallShutStep {
     if ($read) { try { Save-InstallServerRead -Index "$($Ctx.Idrac.Index)" -Name "$($read.Name)" -Disk ([int]$read.Disk) } catch { $null = $_ } }
     Write-Line 'INFO' "The system of $name is asked to shut down. The step waits until the server is off."
     Set-ChapterTwoServerPower -Session $session -Kind 'GracefulShutdown'
-    if (-not $Step.Data.Blind) { $null = Wait-ChapterTwoServerPower -Session $session -Want 'Off'; return }
+    if (-not $Step.Data.Force) { $null = Wait-ChapterTwoServerPower -Session $session -Want 'Off'; return }
     if ((Wait-ChapterTwoServerPower -Session $session -Want 'Off' -Tries 12) -eq 'Off') { return }
     Write-Line 'WARN' "$name has not shut down in two minutes. It is switched off hard now."
     Set-ChapterTwoServerPower -Session $session -Kind 'ForceOff'
     $null = Wait-ChapterTwoServerPower -Session $session -Want 'Off' -Tries 12
 }
 
-# Reads the step back: the server is off. A system that was read and did not shut down is not forced.
+# Reads the step back: the server is off. A system that did not shut down is not forced, and the row says what
+# is left to do when nobody could read it.
 function Test-InstallShutStep {
     param($Ctx, $Step)
     $name = "$($Ctx.Idrac.Plan.name)"
     $power = Get-ChapterTwoServerPower -Session $Ctx.Idrac.Session
     if ($power -eq 'Off') { return (New-StepCheck -Ok $true -Good "$name is switched off") }
-    if ($Step.Data.Blind) { return (New-StepCheck -Ok $false -Bad "$name is still $power, although its iDRAC was told to switch it off: look at its iDRAC") }
-    return (New-StepCheck -Ok $false -Bad "$name did not switch off within ten minutes (it is $power): look at its screen. Nothing was forced")
+    if ($Step.Data.Force) { return (New-StepCheck -Ok $false -Bad "$name is still $power, although its iDRAC was told to switch it off: look at its iDRAC") }
+    $bad = "$name did not switch off within ten minutes (it is $power): look at its screen. Nothing was forced"
+    if ($Step.Data.Blind) { $bad = "$bad. Nobody could read it: switch it off at its iDRAC once you know that it carries nothing" }
+    return (New-StepCheck -Ok $false -Bad $bad)
 }

@@ -84,10 +84,12 @@
                 'system that answers is asked to shut down, and the step waits, ten minutes at most: nothing',
                 'is forced, and a system that does not shut down is left running. The same read tells which',
                 'of the disks of the server is the boot mirror, and the number is kept: the install goes to',
-                'that disk. A system that does not answer (a server without a system, an installer that',
-                'refused and waits) can be neither read nor asked: the step shows a picture of its screen,',
-                'says that nobody read it, asks it to shut down all the same, and switches it off hard after',
-                'two minutes. A server that is off already is left as it is.'
+                'that disk. A system that does not answer cannot be read: the step shows a picture of its',
+                'screen, says that nobody read it, and asks it to shut down all the same; it is not forced',
+                'either, because it may still carry VMs. One case alone ends in a hard switch-off, two',
+                'minutes after the server was asked: this wizard itself started an install on the server that',
+                'has not ended, so what runs there is its installer. A server that is off already is left as',
+                'it is.'
             )
             Why = @(
                 'the install starts the server from the install image, and that is done from a server that is',
@@ -96,9 +98,9 @@
             )
             Risk = @(
                 'the server is off until step 27.5 has installed it. Until then its old system is still on',
-                'its boot mirror, and starts again when the server is switched on. A server whose system does',
-                'not answer is switched off without that system being asked: look at the picture of its',
-                'screen before you type its service tag.'
+                'its boot mirror, and starts again when the server is switched on. For a system that does not',
+                'answer, look at the picture of its screen before you type its service tag: nobody read what',
+                'it carries.'
             )
             Command = 'iDRAC: ComputerSystem.Reset (GracefulShutdown); GET the power state until it is Off'
             Shows = @()

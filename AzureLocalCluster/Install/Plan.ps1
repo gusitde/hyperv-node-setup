@@ -122,13 +122,13 @@ function Get-ChapterTwoServerBootDisk {
     return [int]$mirrors[0].Number
 }
 
-# What the parameters file keeps of the reads of step 27.3, as two lists by the number of the server in the plan:
-# bootDisks (the number of its boot mirror) and readBefore (under which name its system was read before it was
-# switched off, and when).
+# What the parameters file keeps of the install, as three lists by the number of the server in the plan: bootDisks
+# (the number of its boot mirror), readBefore (under which name its system was read before it was switched off,
+# and when) and started (when this wizard started an install on it that has not ended).
 function Get-InstallKept {
     $file = Read-ChapterTwoParameters
-    $kept = [ordered]@{ bootDisks = [ordered]@{}; readBefore = [ordered]@{} }
-    foreach ($list in 'bootDisks', 'readBefore') {
+    $kept = [ordered]@{ bootDisks = [ordered]@{}; readBefore = [ordered]@{}; started = [ordered]@{} }
+    foreach ($list in 'bootDisks', 'readBefore', 'started') {
         foreach ($known in @($file.install.$list.PSObject.Properties | Where-Object { $_ })) { $kept[$list][$known.Name] = $known.Value }
     }
     return $kept
@@ -144,27 +144,42 @@ function Save-InstallServerRead {
     Save-ChapterTwoParameters -Sections ([ordered]@{ install = $kept })
 }
 
-# Forgets that the system of server $Index was read: it is installed anew now, and the next time is read again.
-function Reset-InstallServerRead {
+# Notes that this wizard has started an install on server $Index. Until that install ends, what runs on the
+# server is the installer, or a system that is half installed: nothing that carries workloads.
+function Save-InstallServerStarted {
     param([string]$Index)
     $kept = Get-InstallKept
-    if (-not $kept.readBefore.Contains("$Index")) { return }
-    $kept.readBefore.Remove("$Index")
+    $kept.started["$Index"] = "$([DateTime]::UtcNow.ToString('yyyy-MM-dd HH:mm')) UTC"
     Save-ChapterTwoParameters -Sections ([ordered]@{ install = $kept })
 }
 
-# The number of the boot mirror of the server that is installed: what step 27.3 read from its old system in this
-# run; else what an earlier run read and kept; else what the person at the console types. The installer checks
-# the number by the model of the disk before it writes anything, so a wrong number changes nothing.
+# Forgets what was kept of the old system of server $Index and of its install: it is installed now, and the next
+# time its system is read again.
+function Reset-InstallServerRead {
+    param([string]$Index)
+    $kept = Get-InstallKept
+    if (-not $kept.readBefore.Contains("$Index") -and -not $kept.started.Contains("$Index")) { return }
+    $kept.readBefore.Remove("$Index")
+    $kept.started.Remove("$Index")
+    Save-ChapterTwoParameters -Sections ([ordered]@{ install = $kept })
+}
+
+# The number of the boot mirror of the server that is installed. What step 27.3 read from its old system in this
+# run is taken as it is. Without such a read the number is asked: a number that an earlier run kept is proposed,
+# and another one can be typed, because the installer numbers the disks in its own order, and when it refused a
+# disk its screen named the disk that is the mirror. The installer checks the number by the model of the disk
+# before it writes anything, so a wrong number changes nothing.
 function Read-InstallBootDisk {
     param($Ctx)
     if ($null -ne $Ctx.BootDisk -and [int]$Ctx.BootDisk -ge 0) { return [int]$Ctx.BootDisk }
     $kept = "$((Read-ChapterTwoParameters).install.bootDisks."$($Ctx.Idrac.Index)")"
-    if ($kept -match '\A\d+\z') { return [int]$kept }
-    Write-Explain @('The old system of the server was not asked which of its disks is the boot mirror: it did not answer, or',
-        'the server was off. Windows shows it with Get-Disk: the disk whose name starts with DELLBOSS. The installer',
+    $known = 'Windows shows it with Get-Disk: the disk whose name starts with DELLBOSS.'
+    if ($kept -match '\A\d+\z') { $known = "An earlier run read it as disk ${kept}: Enter takes that number." }
+    Write-Explain @('The old system of the server was not asked in this run which of its disks is the boot mirror.', $known,
+        'When the installer refused a disk, its screen named the disk that is the mirror: type that number. The installer',
         'checks the number before it writes anything: a disk that is not the boot mirror is refused, and nothing changes.')
-    $typed = "$(Read-Answer '  The number of the boot mirror disk (Enter cancels)')".Trim()
+    $typed = "$(Read-Answer '  The number of the boot mirror disk')".Trim()
+    if (-not $typed) { $typed = $kept }
     if ($typed -notmatch '\A\d{1,2}\z') { throw 'the number of the boot mirror disk is not known: nothing was built' }
     return [int]$typed
 }

@@ -1,7 +1,8 @@
 # Entry 27 of chapter 2, step 27.5 for real, when the install does not come through: an iDRAC that never reads
 # the image, a new system that calls under another name, and a step that is reached without its image or on a
-# server that is switched on (S-INS-7 to S-INS-9). The stand-in is Helpers/Extra.Install.ps1: no test reaches a
-# real iDRAC, opens a port, builds an image or waits. Fictional names only. ASCII only.
+# server that is switched on (S-INS-7 to S-INS-9); and the number of the boot mirror that an earlier run kept
+# (S-INS-13). The stand-in is Helpers/Extra.Install.ps1: no test reaches a real iDRAC, opens a port, builds an
+# image or waits. Fictional names only. ASCII only.
 
 BeforeAll {
     . (Join-Path $PSScriptRoot 'Helpers/Load.ps1')
@@ -72,6 +73,7 @@ Describe 'Entry 27, step 27.5: an install that does not come through' {
         (Get-InsRow $run '27.5').Detail | Should -Match 'a call from 10\.10\.60\.99 was refused'
         (Get-InsRow $run '27.5').Detail | Should -Match 'The last picture of its screen: .*screen\.png'
         $global:HVInstall.Minute | Should -Be 15
+        (Read-ChapterTwoParameters).install.started.'1' | Should -Match '\A\d{4}-\d\d-\d\d \d\d:\d\d UTC\z'
         @($global:HVInstall.Sent)[-2] | Should -Be 'PATCH iDRAC.Embedded.1 Normal'
         @($global:HVInstall.Sent)[-1] | Should -Be 'POST VirtualMedia.EjectMedia'
         $global:HVInstall.Closed | Should -Be 1
@@ -109,5 +111,22 @@ Describe 'Entry 27, step 27.5: an install that does not come through' {
         (Get-InsRow $on '27.5').Detail | Should -Match 'AZN-01 is not switched off \(it is On\): step 27\.3 shuts its system down first\. Nothing was started'
         @($global:HVInstall.Sent | Where-Object { $_ -match 'Reset|PATCH' }).Count | Should -Be 0
         $global:HVInstall.Closed | Should -Be 1
+    }
+
+    # Given a number of the boot mirror that an earlier run kept, and no read of the old system in this run; When
+    # step 27.4 runs; Then the kept number is proposed and Enter takes it, and a number that is typed is taken in
+    # its place; So that the person can give the disk that the installer named when it refused the kept one; As
+    # measured by the question, and by the disk that the script and the answer file of the image name.
+    It 'S-INS-13: a kept number of the boot mirror is proposed, and the number that the installer named can be typed in its place' {
+        Save-InstallServerRead -Index '1' -Name 'OLD-N1' -Disk 5
+        $global:HVIdrac.Power = 'Off'
+        $null = Invoke-InsRun -Ids '27.1', '27.4' -Answers 'y', 'root', 'y', '', '1', ''
+        $global:HVInstall.Stage['azl-pick.cmd'] | Should -Match 'select disk 5'
+        (Get-InsAll) | Should -Match 'An earlier run read it as disk 5: Enter takes that number\.'
+        Reset-InsWorld
+        $global:HVIdrac.Power = 'Off'
+        $null = Invoke-InsRun -Ids '27.1', '27.4' -Answers 'y', 'root', 'y', '8', '1', ''
+        $global:HVInstall.Stage['azl-pick.cmd'] | Should -Match 'select disk 8'
+        ([regex]::Matches($global:HVInstall.Stage['autounattend.xml'], '<DiskID>8</DiskID>')).Count | Should -Be 2
     }
 }

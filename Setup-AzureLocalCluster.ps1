@@ -59,8 +59,8 @@
     the servers that start the cluster together: a part with another firmware on each is said with both.
     The next three change the server that is installed, each after its own question: 27.3 asks its old system
     to shut down, through the iDRAC, after the service tag of the server was typed (a server that still has
-    VMs, or a node that this wizard has not paused, is never shut down, and a system that answers is never
-    forced; a server whose system nobody can reach is switched off hard, after a picture of its screen); 27.4
+    VMs, or a node that this wizard has not paused, is never shut down, and a system is never forced; a
+    server is switched off hard only when this wizard's own install on it has not ended); 27.4
     builds the install image of the server (Microsoft's image with an answer file that names the boot mirror
     and a script in its installer that proves and cleans that disk before Windows Setup: the install can
     land only on the boot mirror), asks the password of the local administrator of the new system twice, and
