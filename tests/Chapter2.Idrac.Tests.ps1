@@ -249,7 +249,7 @@ Describe 'Entry 27, steps 27.1 and 27.2: the iDRAC of the server that is install
         $global:HVLines.Clear()
         $same = Invoke-IdrRun -Answers @('2', 'y', 'root')
         $same.Rows[1].Detail | Should -Be '8 of 8 lines are OK'
-        (Get-IdrText) | Should -Match 'OK B-8 every part that this server shares with AZN-01 carries the same firmware\.'
+        (Get-IdrText) | Should -Match 'OK B-8 the 5 kind\(s\) of part that this server shares with AZN-01 carry the same firmware\.'
         $kept = [System.IO.File]::ReadAllText((Join-Path (Get-HVFolder) 'HyperV-Node.firmware.json')) | ConvertFrom-Json
         @($kept.servers.PSObject.Properties.Name) | Should -Be @('ABC1231', 'ABC1232')
         @($kept.servers.ABC1232.parts | ForEach-Object { $_.name } | Select-Object -Unique) -join '|' |
@@ -269,5 +269,18 @@ Describe 'Entry 27, steps 27.1 and 27.2: the iDRAC of the server that is install
         $unread = Invoke-IdrRun -Answers @('2', 'y', 'root')
         $unread.Rows[1].Detail | Should -Be '6 of 7 lines are OK; NOT CHECKED: B-7'
         (Get-IdrText) | Should -Match 'WARN B-7 NOT CHECKED: it could not be read: the iDRAC did not give /redfish/v1/UpdateService/FirmwareInventory'
+        # A comparison that had nothing to compare is never OK: an empty list, or two lists that share no kind of part.
+        Set-HVIdrac -Number 2
+        $global:HVIdrac.Parts = @()
+        $global:HVLines.Clear()
+        $empty = Invoke-IdrRun -Answers @('2', 'y', 'root')
+        $empty.Rows[1].Detail | Should -Be '6 of 8 lines are OK; NOT CHECKED: B-7, B-8'
+        (Get-IdrText) | Should -Match 'WARN B-8 NOT CHECKED: the firmware of this server is not read, so nothing was compared\.'
+        Set-HVIdrac -Number 2
+        $global:HVIdrac.Parts = @(@{ Id = 'Installed-7-1.0__X.1'; Name = 'Another part'; Version = '1.0'; SoftwareId = '7' })
+        $global:HVLines.Clear()
+        $apart = Invoke-IdrRun -Answers @('2', 'y', 'root')
+        $apart.Rows[1].Detail | Should -Be '7 of 8 lines are OK; NOT CHECKED: B-8'
+        (Get-IdrText) | Should -Match 'WARN B-8 NOT CHECKED: this server shares no kind of part with AZN-01 by which their firmware can be compared\.'
     }
 }

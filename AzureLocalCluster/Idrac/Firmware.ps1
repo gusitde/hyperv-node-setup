@@ -93,16 +93,29 @@ function Get-FirmwareReadLine {
     return (Get-SettingsLine -Id 'B-7' -Result 'OK' -Found "$($Parts.Count) parts, kept in the file HyperV-Node.firmware.json")
 }
 
+# How many kinds of part two lists share: the comparison is only worth its name when there is one at least.
+function Get-FirmwareShared {
+    param([object[]]$Here, [object[]]$There)
+    $b = Get-FirmwareByKey -Parts $There
+    return @((Get-FirmwareByKey -Parts $Here).Keys | Where-Object { $b.ContainsKey($_) }).Count
+}
+
 # B-8: the servers that start the cluster together carry the same firmware on the same parts. $Others: the other
-# servers of the start as their rows of the parameters. One whose list is not in the file yet is NOT CHECKED.
+# servers of the start as their rows of the parameters. One whose list is not in the file yet is NOT CHECKED, and
+# so is a comparison that had nothing to compare: the list of this server is empty, or the two share no part.
 function Get-FirmwareSameLine {
     param([object[]]$Parts, [object[]]$Others, [hashtable]$Kept)
+    $mine = @{ Result = 'NOT CHECKED'; Found = 'the firmware of this server is not read, so nothing was compared' }
+    if ($Parts.Count -eq 0) { return (Get-SettingsLine -Id 'B-8' @mine -Do 'Line B-7 says why.') }
     $unread = @($Others | Where-Object { -not $Kept.ContainsKey("$($_.serviceTag)") } | ForEach-Object { "$($_.name)" })
     $later = @{ Result = 'NOT CHECKED'; Found = "the firmware of $($unread -join ', ') is not read yet" }
     if ($unread.Count -gt 0) { return (Get-SettingsLine -Id 'B-8' @later -Do 'Choose this entry for that server too; then this line is read.') }
     $differ = @($Others | ForEach-Object { Get-FirmwareDifferences -Here $Parts -There $Kept["$($_.serviceTag)"].Parts -Other "$($_.name)" })
     $names = @($Others | ForEach-Object { "$($_.name)" }) -join ', '
-    $same = "every part that this server shares with $names carries the same firmware"
+    $shared = @($Others | ForEach-Object { Get-FirmwareShared -Here $Parts -There $Kept["$($_.serviceTag)"].Parts } | Sort-Object)[0]
+    $apart = @{ Result = 'NOT CHECKED'; Found = "this server shares no kind of part with $names by which their firmware can be compared" }
+    if ($shared -eq 0) { return (Get-SettingsLine -Id 'B-8' @apart -Do 'Compare the two lists in the file HyperV-Node.firmware.json by hand.') }
+    $same = "the $shared kind(s) of part that this server shares with $names carry the same firmware"
     if ($differ.Count -eq 0) { return (Get-SettingsLine -Id 'B-8' -Result 'OK' -Found $same) }
     $do = 'Bring both servers to the same firmware before the install: an adapter whose firmware does not fit its driver can leave a node without a port.'
     return (Get-SettingsLine -Id 'B-8' -Result 'MISSING' -Found "$($differ.Count) part(s) differ: $(Get-FirewallFew -Items $differ -Show 5)" -Do $do)
