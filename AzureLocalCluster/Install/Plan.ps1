@@ -111,6 +111,64 @@ function Read-InstallPassword {
     return $null
 }
 
+# The number that the system of a server gives its boot mirror: the one disk whose model says that it is the
+# mirror of a boot card (DELLBOSS, DELL BOSS, NVMe Dell BOSS). -1 when the system shows no such disk, or more than one.
+function Get-ChapterTwoServerBootDisk {
+    param([string]$Server)
+    $read = { @(Get-Disk -ErrorAction Stop | ForEach-Object { @{ Number = [int]$_.Number; Model = "$($_.FriendlyName)" } }) }
+    $disks = @(Invoke-ChapterTwoOnServer -Server $Server -Script $read)
+    $mirrors = @($disks | Where-Object { "$($_.Model)" -match '\A(NVMe )?DELL ?BOSS' })
+    if ($mirrors.Count -ne 1) { return -1 }
+    return [int]$mirrors[0].Number
+}
+
+# What the parameters file keeps of the reads of step 27.3, as two lists by the number of the server in the plan:
+# bootDisks (the number of its boot mirror) and readBefore (under which name its system was read before it was
+# switched off, and when).
+function Get-InstallKept {
+    $file = Read-ChapterTwoParameters
+    $kept = [ordered]@{ bootDisks = [ordered]@{}; readBefore = [ordered]@{} }
+    foreach ($list in 'bootDisks', 'readBefore') {
+        foreach ($known in @($file.install.$list.PSObject.Properties | Where-Object { $_ })) { $kept[$list][$known.Name] = $known.Value }
+    }
+    return $kept
+}
+
+# Keeps what step 27.3 read of server $Index before it shut it down: that its system answered as $Name and
+# carried nothing, and which disk is its boot mirror. A later run, in which that system no longer answers, has it.
+function Save-InstallServerRead {
+    param([string]$Index, [string]$Name, [int]$Disk)
+    $kept = Get-InstallKept
+    if ($Disk -ge 0) { $kept.bootDisks["$Index"] = $Disk }
+    $kept.readBefore["$Index"] = "$Name, $([DateTime]::UtcNow.ToString('yyyy-MM-dd HH:mm')) UTC"
+    Save-ChapterTwoParameters -Sections ([ordered]@{ install = $kept })
+}
+
+# Forgets that the system of server $Index was read: it is installed anew now, and the next time is read again.
+function Reset-InstallServerRead {
+    param([string]$Index)
+    $kept = Get-InstallKept
+    if (-not $kept.readBefore.Contains("$Index")) { return }
+    $kept.readBefore.Remove("$Index")
+    Save-ChapterTwoParameters -Sections ([ordered]@{ install = $kept })
+}
+
+# The number of the boot mirror of the server that is installed: what step 27.3 read from its old system in this
+# run; else what an earlier run read and kept; else what the person at the console types. The installer checks
+# the number by the model of the disk before it writes anything, so a wrong number changes nothing.
+function Read-InstallBootDisk {
+    param($Ctx)
+    if ($null -ne $Ctx.BootDisk -and [int]$Ctx.BootDisk -ge 0) { return [int]$Ctx.BootDisk }
+    $kept = "$((Read-ChapterTwoParameters).install.bootDisks."$($Ctx.Idrac.Index)")"
+    if ($kept -match '\A\d+\z') { return [int]$kept }
+    Write-Explain @('The old system of the server was not asked which of its disks is the boot mirror: it did not answer, or',
+        'the server was off. Windows shows it with Get-Disk: the disk whose name starts with DELLBOSS. The installer',
+        'checks the number before it writes anything: a disk that is not the boot mirror is refused, and nothing changes.')
+    $typed = "$(Read-Answer '  The number of the boot mirror disk (Enter cancels)')".Trim()
+    if ($typed -notmatch '\A\d{1,2}\z') { throw 'the number of the boot mirror disk is not known: nothing was built' }
+    return [int]$typed
+}
+
 # What the parameters file says of the server that is installed: @{ Name; Tag; Address; Prefix; Gateway; Dns;
 # TimeZone; Image }. Throws, with the step that asks it, when a value is not there.
 function Get-InstallPlan {

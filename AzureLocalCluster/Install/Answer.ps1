@@ -1,11 +1,13 @@
 # The texts that are added to the install image of one server: the answer file of Windows Setup, the script that
-# finds the boot mirror in the installer, and the two scripts of the first start. Nobody stands at the server
-# during the install, so every answer is in these texts.
-# The system drive is found BY ITS MODEL, in the installer itself: on a Dell server the system belongs on the
-# mirror of the boot card (BOSS), and the installer numbers the disks in its own order, in which the first disk
-# is often a data drive. The script looks at every disk, takes the one disk whose model says that it is the
-# mirror of a boot card, prepares that disk and no other, and Windows Setup installs to the place that was
-# prepared. With no such disk, or with more than one, it refuses: the install stops, and nothing is written.
+# runs before Windows Setup, and the two scripts of the first start. Nobody stands at the server during the
+# install, so every answer is in these texts.
+# The system belongs on the mirror of the boot card (BOSS), and the installer numbers the disks in its own order:
+# on a Dell server with an HBA its first disk is a data drive. So the answer file names the disk by the number
+# that the old system of the server gave its boot mirror, and a script checks that number in the installer BY
+# THE MODEL of the disk before anything is written: the wrong disk is refused, and nothing is changed.
+# Windows Setup asks a question that no script can answer when the disk it installs to still holds a system, and
+# no answer file takes that question away. So the script runs BEFORE Windows Setup (the installer's own start
+# file names it), cleans the one disk that it has proven, and then starts Windows Setup itself.
 
 # A text as it stands inside an XML file.
 function ConvertTo-InstallXmlText {
@@ -13,27 +15,41 @@ function ConvertTo-InstallXmlText {
     return [System.Security.SecurityElement]::Escape("$Text")
 }
 
-# The answer file. The disk is not named in it: the script of the boot mirror prepares the disk first, and Windows
-# Setup then installs to the one place that is ready. $Plan: @{ Name; TimeZone }. The password stands in it in the
-# form that an answer file takes (a form, not a protection: the wizard's own function for it is used): the image
-# that holds it is kept where only administrators read it, and is deleted after the install.
+# The lines of the answer file that name the disk: Windows Setup makes the three partitions of a system on disk
+# $Disk and on no other, and installs to the third.
+function Get-InstallAnswerDiskLines {
+    param([int]$Disk)
+    $add = '<CreatePartition wcm:action="add">'
+    $change = '<ModifyPartition wcm:action="add">'
+    return @('      <DiskConfiguration>', '        <Disk wcm:action="add">', "          <DiskID>$Disk</DiskID><WillWipeDisk>true</WillWipeDisk>",
+        '          <CreatePartitions>', "            $add<Order>1</Order><Type>EFI</Type><Size>500</Size></CreatePartition>",
+        "            $add<Order>2</Order><Type>MSR</Type><Size>128</Size></CreatePartition>",
+        "            $add<Order>3</Order><Type>Primary</Type><Extend>true</Extend></CreatePartition>", '          </CreatePartitions>',
+        '          <ModifyPartitions>',
+        "            $change<Order>1</Order><PartitionID>1</PartitionID><Format>FAT32</Format><Label>System</Label></ModifyPartition>",
+        "            $change<Order>2</Order><PartitionID>2</PartitionID></ModifyPartition>",
+        "            $change<Order>3</Order><PartitionID>3</PartitionID><Format>NTFS</Format><Label>OS</Label><Letter>C</Letter></ModifyPartition>",
+        '          </ModifyPartitions>', '        </Disk>', '      </DiskConfiguration>',
+        "      <ImageInstall><OSImage><InstallTo><DiskID>$Disk</DiskID><PartitionID>3</PartitionID></InstallTo></OSImage></ImageInstall>")
+}
+
+# The answer file. $Plan: @{ Name; TimeZone; Disk }: Disk is the number of the boot mirror. The password stands in
+# it in the form that an answer file takes (a form, not a protection: the wizard's own function for it is used):
+# the image that holds it is kept where only administrators read it, and is deleted after the install.
 function Get-InstallAnswerText {
     param($Plan, [System.Security.SecureString]$Password)
     $name = ConvertTo-InstallXmlText -Text "$($Plan.Name)"
     $zone = ConvertTo-InstallXmlText -Text "$($Plan.TimeZone)"
     $secret = Get-GuestSecretValue -Secret $Password
     $part = 'processorArchitecture="amd64" publicKeyToken="31bf3856ad364e35" language="neutral" versionScope="nonSxS"'
-    $pick = 'cmd /c for %i in (C D E F G H I J K L M N O P Q R S T U V W Y Z) do if exist %i:\azl\pick.cmd call %i:\azl\pick.cmd'
     $root = '<unattend xmlns="urn:schemas-microsoft-com:unattend" xmlns:wcm="http://schemas.microsoft.com/WMIConfig/2002/State">'
     $lines = @('<?xml version="1.0" encoding="utf-8"?>', $root,
         '  <settings pass="windowsPE">', "    <component name=`"Microsoft-Windows-International-Core-WinPE`" $part>",
         '      <SetupUILanguage><UILanguage>en-US</UILanguage></SetupUILanguage>',
         '      <InputLocale>en-US</InputLocale><SystemLocale>en-US</SystemLocale><UILanguage>en-US</UILanguage><UserLocale>en-US</UserLocale>',
-        '    </component>', "    <component name=`"Microsoft-Windows-Setup`" $part>",
-        '      <RunSynchronous><RunSynchronousCommand wcm:action="add"><Order>1</Order>', "        <Path>$pick</Path>",
-        '        <Description>find and prepare the boot mirror</Description></RunSynchronousCommand></RunSynchronous>',
-        '      <ImageInstall><OSImage><InstallToAvailablePartition>true</InstallToAvailablePartition></OSImage></ImageInstall>',
-        '      <UserData><AcceptEula>true</AcceptEula><FullName>Administrator</FullName><Organization>Azure Local</Organization></UserData>',
+        '    </component>', "    <component name=`"Microsoft-Windows-Setup`" $part>")
+    $lines += @(Get-InstallAnswerDiskLines -Disk ([int]$Plan.Disk))
+    $lines += @('      <UserData><AcceptEula>true</AcceptEula><FullName>Administrator</FullName><Organization>Azure Local</Organization></UserData>',
         '    </component>', '  </settings>', '  <settings pass="specialize">', "    <component name=`"Microsoft-Windows-Shell-Setup`" $part>",
         "      <ComputerName>$name</ComputerName><TimeZone>$zone</TimeZone>", '    </component>', '  </settings>',
         '  <settings pass="oobeSystem">', "    <component name=`"Microsoft-Windows-Shell-Setup`" $part>",
@@ -45,30 +61,47 @@ function Get-InstallAnswerText {
     return ($lines -join "`r`n")
 }
 
-# The script that finds and prepares the boot mirror, for the installer: it has no PowerShell, so the script is of
-# the plainest kind. A disk counts when the first words of its model are DELLBOSS or DELL BOSS: that is how the
-# mirror of every kind of boot card names itself. A script that refuses never ends: the install waits there, and
-# the picture of the screen shows why.
+# The lines of the script that read one disk and say whether it is the mirror of a boot card: HIT is 1 then. A
+# disk counts when its model line STARTS with DELLBOSS, DELL BOSS or NVMe Dell BOSS: that is how the mirror of
+# every kind of boot card names itself (the cards with SATA drives, and the one with NVMe drives). The installer
+# has no PowerShell and no findstr, so the test is of the plainest kind. Every line that writes a file starts
+# with its target: a number that stands before a > would be taken for a handle.
+function Get-InstallPickReadLines {
+    param([string]$Disk, [string]$In = '')
+    return @("$In>%TEMP%\azl-d.txt echo select disk $Disk", "$In>>%TEMP%\azl-d.txt echo detail disk",
+        "$In>%TEMP%\azl-o.txt 2>&1 diskpart /s %TEMP%\azl-d.txt", "${In}set HIT=0",
+        "${In}for /f `"usebackq delims=`" %%L in (`"%TEMP%\azl-o.txt`") do (", "$In  set `"LN=%%L`"",
+        "$In  if /i `"!LN:~0,8!`"==`"DELLBOSS`" set HIT=1", "$In  if /i `"!LN:~0,9!`"==`"DELL BOSS`" set HIT=1",
+        "$In  if /i `"!LN:~0,14!`"==`"NVMe Dell BOSS`" set HIT=1", "$In)")
+}
+
+# The script that runs before Windows Setup, in the installer. It proves that disk $Disk is the mirror of a boot
+# card, cleans that disk and no other, and starts Windows Setup. A disk that is not one is refused: nothing is
+# changed, the script names the disks that are one, and the install waits there, where the picture of the screen
+# shows it. The script never ends: Windows Setup restarts the server itself, and an installer whose start
+# script ends restarts in the middle of the install.
 function Get-InstallPickText {
-    $lines = @('@echo off', 'setlocal enabledelayedexpansion', 'echo.',
-        'echo === Looking for the boot mirror: the one disk whose model starts with DELLBOSS or DELL BOSS ===',
-        'set FOUND=', 'set MANY=0', 'for /l %%d in (0,1,39) do (', '  echo select disk %%d> %TEMP%\azl-d.txt', '  echo detail disk>> %TEMP%\azl-d.txt',
-        '  diskpart /s %TEMP%\azl-d.txt > %TEMP%\azl-o.txt 2>&1', '  set HIT=0', '  for /f "usebackq delims=" %%L in ("%TEMP%\azl-o.txt") do (',
-        '    set "LN=%%L"', '    if /i "!LN:~0,8!"=="DELLBOSS" set HIT=1', '    if /i "!LN:~0,9!"=="DELL BOSS" set HIT=1', '  )',
-        '  if "!HIT!"=="1" (', '    echo   disk %%d is a boot mirror', '    if defined FOUND (set MANY=1) else (set FOUND=%%d)', '  )', ')',
-        'if not defined FOUND goto none', 'if "%MANY%"=="1" goto many',
-        'echo === The boot mirror is disk %FOUND%. It is cleaned and prepared. No other disk is touched. ===',
-        'echo select disk %FOUND%> %TEMP%\azl-p.txt', 'echo clean>> %TEMP%\azl-p.txt', 'echo convert gpt>> %TEMP%\azl-p.txt',
-        'echo create partition efi size=500>> %TEMP%\azl-p.txt', 'echo format quick fs=fat32 label=System>> %TEMP%\azl-p.txt',
-        'echo create partition msr size=128>> %TEMP%\azl-p.txt', 'echo create partition primary>> %TEMP%\azl-p.txt',
-        'echo format quick fs=ntfs label=AZLOS>> %TEMP%\azl-p.txt', 'diskpart /s %TEMP%\azl-p.txt', 'if errorlevel 1 goto failed',
-        'echo === The boot mirror is ready. Windows Setup installs to it. ===', 'exit /b 0',
-        ':none', 'echo REFUSING: no disk of this server is the mirror of a boot card. Nothing was changed.', 'goto park',
-        ':many', 'echo REFUSING: more than one disk says that it is the mirror of a boot card. Nothing was changed.', 'goto park',
-        ':failed', 'echo REFUSING: the boot mirror could not be prepared. Windows is not installed.',
-        ':park', 'echo The install does not go on. The wizard shows this screen. Switch the server off from the wizard.',
-        ':wait', 'ping -n 30 127.0.0.1 > nul', 'goto wait', '')
+    param([int]$Disk)
+    $lines = @('@echo off', 'setlocal enabledelayedexpansion', 'wpeinit', 'echo.',
+        "echo === Azure Local install: disk $Disk must be the boot mirror, a disk whose model starts with DELLBOSS ===")
+    $lines += @(Get-InstallPickReadLines -Disk "$Disk")
+    $lines += @('if not "%HIT%"=="1" goto wrong', "echo === Disk $Disk is the boot mirror. It is cleaned. No other disk is touched. ===",
+        "> %TEMP%\azl-p.txt echo select disk $Disk", '>> %TEMP%\azl-p.txt echo clean', 'diskpart /s %TEMP%\azl-p.txt', 'if errorlevel 1 goto failed',
+        'echo === Windows Setup starts. ===', '%SYSTEMDRIVE%\setup.exe', 'goto wait',
+        ':wrong', "echo REFUSING: disk $Disk is not the mirror of a boot card. Nothing was changed. Windows is not installed.",
+        'echo The disks of this server that are the mirror of a boot card:', 'for /l %%d in (0,1,39) do (')
+    $lines += @(Get-InstallPickReadLines -Disk '%%d' -In '  ')
+    $lines += @('  if "!HIT!"=="1" echo   disk %%d', ')', 'goto park',
+        ':failed', "echo REFUSING: disk $Disk could not be cleaned. Windows is not installed.",
+        ':park', 'echo The install does not go on. Switch the server off from the wizard, or from its iDRAC.',
+        ':wait', '> nul ping -n 30 127.0.0.1', 'goto wait', '')
     return ($lines -join "`r`n")
+}
+
+# The start file of the installer: it names the script above as what the installer runs, in the place of Windows
+# Setup. The script starts Windows Setup when the disk is proven.
+function Get-InstallShellText {
+    return ("[LaunchApps]`r`n%SYSTEMDRIVE%\Windows\System32\azl-pick.cmd`r`n")
 }
 
 # The script that Windows Setup runs at the end of the install: it runs the script of the first start now and at
@@ -82,6 +115,8 @@ function Get-InstallCompleteText {
     $lines = @('@echo off',
         "schtasks /create /tn AzlFirstStart /tr `"powershell -NoProfile -ExecutionPolicy Bypass -File $first`" /sc onstart /ru SYSTEM /rl HIGHEST /f",
         "powershell -NoProfile -ExecutionPolicy Bypass -File $first",
-        "if exist C:\startupScriptsWrapper.ps1 powershell.exe -ExecutionPolicy Unrestricted -Command `"$own`"", 'exit /b 0', '')
+        "if exist C:\startupScriptsWrapper.ps1 powershell.exe -ExecutionPolicy Unrestricted -Command `"$own`"",
+        'if not exist C:\startupScriptsWrapper.ps1 >>C:\Windows\Temp\azl-first.log echo the start script of the image was not found',
+        'exit /b 0', '')
     return ($lines -join "`r`n")
 }

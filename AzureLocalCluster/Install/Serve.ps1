@@ -77,7 +77,7 @@ public class HvnMediaServer
             if (!string.Equals(path, "/" + token + "/media.iso", StringComparison.Ordinal)) { context.Response.StatusCode = 404; return; }
             Send(context);
         }
-        catch (Exception) { }
+        catch (Exception) { try { context.Response.StatusCode = 503; } catch (Exception) { } }
         finally { try { context.Response.Close(); } catch (Exception) { } }
     }
     private void Note(HttpListenerContext context)
@@ -165,14 +165,18 @@ function Open-ChapterTwoMediaServer {
     $word = [guid]::NewGuid().ToString('N')
     $server = New-Object HvnMediaServer("http://+:$port/", $File, $word, [string[]]@($Allowed))
     $server.Start()
-    # A rule that a run left which was closed with its window is removed first: nothing listens on its port.
-    Remove-NetFirewallRule -DisplayName 'HyperV-Node-Setup install image (port *' -ErrorAction SilentlyContinue
     $rule = "HyperV-Node-Setup install image (port $port)"
     $open = @{ DisplayName = $rule; Direction = 'Inbound'; Action = 'Allow'; Protocol = 'TCP'; LocalPort = $port; RemoteAddress = @($Allowed) }
     try { $null = New-NetFirewallRule @open -ErrorAction Stop }
     catch { $server.Stop(); throw "the port $port could not be opened in the firewall of this server ($(("$($_.Exception.Message)" -split "`r?`n")[0]))" }
     $base = "http://${Address}:$port/$word"
     return @{ Server = $server; Port = $port; Rule = $rule; Url = "$base/media.iso"; Alive = "$base/alive" }
+}
+
+# Removes the firewall rule of one port: the rule of a run that was closed with its window, and left it.
+function Close-ChapterTwoMediaRule {
+    param([int]$Port)
+    Remove-NetFirewallRule -DisplayName "HyperV-Node-Setup install image (port $Port)" -ErrorAction SilentlyContinue
 }
 
 # Closes the server and the port of the firewall again.

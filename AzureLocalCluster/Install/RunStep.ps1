@@ -33,18 +33,30 @@ function Set-InstallRunPlan {
     $Step.Ask = "Install the new system on $($plan.Name) (service tag $($plan.Tag)) now? What is on its boot mirror is replaced."
     $Step.Word = "$($plan.Tag)"
     $Step.Hint = "the service tag of the server ($($plan.Tag))"
+    $read = "$((Get-InstallKept).readBefore."$($Ctx.Idrac.Index)")"
+    $said = 'Nobody read what ran on this server before it was switched off. The service tag that you type is your word'
+    $said = "$said that it carried nothing that is still needed."
+    if ($read) { $said = "Before it was switched off, its system was read as $($read): it had no VM, and was no node that carried workloads." }
+    $Step.What = @($Step.What) + @(Split-ChapterTwoText -Text $said -Width 88)
     return ''
 }
 
-# One line on what the server has read of the image, for the console.
+# The bytes of the image that were read since the server was started: what the iDRAC read when it was given the
+# image, before the start, does not count.
+function Get-InstallReadBytes {
+    param($Install)
+    return [math]::Max([long]0, [long]$Install.Media.Server.Served - [long]$Install.ReadBefore)
+}
+
+# One line on what the server has read of the image since its start, for the console.
 function Get-InstallReadText {
     param($Install)
     $server = $Install.Media.Server
     $size = [math]::Max([double]$Install.Bytes, 1)
     $far = [math]::Min(100, [math]::Round(100 * [double]$server.Reached / $size))
-    $read = [math]::Round([double]$server.Served / 1GB, 1)
-    if ([long]$server.Requests -eq 0) { return 'the iDRAC has not read the image yet' }
-    return "read so far: $read GB, up to $far percent into the image"
+    $bytes = Get-InstallReadBytes -Install $Install
+    if ($bytes -lt 1MB) { return 'the server has not read from the image yet' }
+    return "read so far: $([math]::Round([double]$bytes / 1GB, 1)) GB, up to $far percent into the image"
 }
 
 # The sign of life of the new system that names the planned server, or ''. A call under another name is no sign.
@@ -61,9 +73,10 @@ function Get-InstallSign {
 function Get-InstallWatchStop {
     param($Install, [int]$Minute)
     $media = $Install.Media
-    $never = "the iDRAC never read the image in $($script:InstallWatch.NoRead) minutes: its way to this server (port $($media.Port)) is closed"
+    $never = "the server read nothing of the image in $($script:InstallWatch.NoRead) minutes"
+    $never = "$($never): the way of its iDRAC to this server (port $($media.Port)) is closed"
     if ([long]$media.Server.Refused -gt 0) { $never = "$never; a call from $($media.Server.LastRefused) was refused, which is not the address of the iDRAC" }
-    if ([long]$media.Server.Requests -eq 0 -and $Minute -ge [int]$script:InstallWatch.NoRead) { return $never }
+    if ((Get-InstallReadBytes -Install $Install) -lt 1MB -and $Minute -ge [int]$script:InstallWatch.NoRead) { return $never }
     if ($Minute -lt [int]$script:InstallWatch.Minutes) { return '' }
     return "the new system gave no sign of life in $Minute minutes ($(Get-InstallReadText -Install $Install))"
 }
@@ -93,8 +106,9 @@ function Invoke-InstallRunStep {
     param($Ctx, $Step)
     $session = $Ctx.Idrac.Session
     $name = "$($Ctx.Install.Plan.Name)"
-    Set-ChapterTwoBootOnce -Session $session -From 'VCD-DVD'
+    $Ctx.Install.ReadBefore = [long]$Ctx.Install.Media.Server.Served
     try {
+        Set-ChapterTwoBootOnce -Session $session -From 'VCD-DVD'
         Set-ChapterTwoServerPower -Session $session -Kind 'On'
         Write-Line 'INFO' "$name is switched on and starts from the install image. Windows Setup runs alone from here."
         Write-Line 'INFO' 'A picture of its screen is kept, and renewed every minute:'
@@ -133,5 +147,6 @@ function Test-InstallRunStep {
     $bad = "the new system of $($plan.Name) called, and does not answer at $($plan.Address) on port 5986: its remote management is not up"
     if (-not (Test-InstallAnswers -Address "$($plan.Address)")) { return (New-StepCheck -Ok $false -Bad $bad) }
     $Ctx.Install.Done = $true
+    try { Reset-InstallServerRead -Index "$($Ctx.Idrac.Index)" } catch { $null = $_ }
     return (New-StepCheck -Ok $true -Good "$($plan.Name) runs its new system and answers at $($plan.Address); the virtual drive is empty again")
 }

@@ -19,9 +19,11 @@ function Get-ChapterTwoServerPower {
     return "$((Get-IdracJson -Session $Session -Path $Session.SystemPath).PowerState)"
 }
 
-# Changes the power of the server: GracefulShutdown asks its system to shut down, On starts it.
+# Changes the power of the server: GracefulShutdown asks its system to shut down, On starts it, ForceOff switches
+# it off without asking its system. ForceOff is for a server whose system nobody can reach (an installer that
+# refused and waits, a server without a system): step 27.3 uses it there alone, after its own question.
 function Set-ChapterTwoServerPower {
-    param($Session, [ValidateSet('On', 'GracefulShutdown')][string]$Kind)
+    param($Session, [ValidateSet('On', 'GracefulShutdown', 'ForceOff')][string]$Kind)
     $path = "$($Session.SystemPath)/Actions/ComputerSystem.Reset"
     $null = Send-ChapterTwoIdracChange -Session $Session -Method 'POST' -Path $path -Body @{ ResetType = $Kind } -What "change the power of the server ($Kind)"
 }

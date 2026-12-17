@@ -507,22 +507,30 @@ a server in the field, and each is a line that the wizard reads before it acts:
   the cluster alone. One line that is MISSING stops the entry before its question.
 - **The system goes on the boot mirror and nowhere else.** The boot card (BOSS, of any kind) must
   hold two healthy drives in a mirror (RAID 1) that is whole: only the iDRAC tells that from one
-  drive alone. The install takes the one disk of that card; with none, or with two, it stops and
-  installs nothing. No data drive is touched by the install.
+  drive alone. The answer file names that one disk, and a script in the installer proves it by its
+  model before anything is written: another disk is refused, and nothing is changed. No data drive is
+  touched by the install.
+- **The boot mirror is cleaned before Windows Setup starts.** Windows Setup asks a question that no
+  script can answer when its disk still holds a system, and no answer file takes it away.
 - **A server that carries workloads is never prepared and never shut down**: a server with VMs, and
-  a node of a running cluster that this wizard has not paused, fail the step. Nothing is forced.
+  a node of a running cluster that this wizard has not paused, fail the step. A system that answers
+  is asked to shut down and is never forced. A server whose system nobody can reach (no system, or an
+  installer that refused a disk) is switched off hard only after a picture of its screen was shown
+  and its service tag typed.
 - **A word that names the target.** A step that pauses a node, shuts a server down or installs it is
   answered with the name of the node or the service tag of the server, typed.
 
 **What changed, newest first**
 
 - **17 December 2026: the install through the iDRAC (steps 27.3, 27.4, 27.5).** The old system is
-  asked to shut down; the install image of the server is built on the loaner (Microsoft's image with
-  an answer file and two scripts) and offered to the iDRAC as a virtual drive, over one port that is
-  opened for the iDRAC and the new address alone; the server starts once from it and is watched from
-  outside, with a picture of its screen every minute, until the new system calls under its planned
-  name. When the entry ends, the image, which holds a password, is deleted and the port is closed.
-  The password of the local administrator must be as Azure Local wants it: 14 characters or more.
+  asked to shut down. The install image of the server is built on the loaner: Microsoft's image, an
+  answer file that names the boot mirror, a script in its installer that proves and cleans that disk
+  before Windows Setup, and a first-start script. It is offered to the iDRAC as a virtual drive, over
+  one port that is opened for the iDRAC and the new address alone. The server starts once from it
+  and is watched from outside, with a picture of its screen every minute, until the new system calls
+  under its planned name. When the entry ends, the image, which holds a password, is deleted and the
+  port is closed. The password of the local administrator must be as Azure Local wants it: 14
+  characters or more.
 - **17 December 2026: entry 26 in the order of the work**, with the readiness check before the way
   to Azure and the data drives last. A node of a running cluster is prepared only when this wizard
   paused it and its cluster says so.

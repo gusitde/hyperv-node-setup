@@ -1,7 +1,8 @@
 # Entry 27 of chapter 2, steps 27.3 to 27.5 for real: the old system of the server is shut down through its iDRAC,
 # the install image of the server is built and offered to the iDRAC, and the server is installed from it and
-# watched (S-INS-1 to S-INS-9; S-INS-10, the texts of the image, is in Chapter2.InstallTexts.Tests.ps1). The
-# stand-in is Helpers/Extra.Install.ps1: no test reaches a real iDRAC, opens a port, builds an image or waits.
+# watched (S-INS-1 to S-INS-6 here; S-INS-7 to S-INS-9, the install that does not come through, are in
+# Chapter2.InstallWatch.Tests.ps1; S-INS-10 and S-INS-11, the texts of the image, in Chapter2.InstallTexts.Tests.ps1).
+# The stand-in is Helpers/Extra.Install.ps1: no test reaches a real iDRAC, opens a port, builds an image or waits.
 # Fictional names only. ASCII only.
 
 BeforeAll {
@@ -9,7 +10,8 @@ BeforeAll {
     $script:C2Root = Join-Path $global:HVRoot 'AzureLocalCluster'
     foreach ($part in @((Import-PowerShellDataFile -LiteralPath (Join-Path $script:C2Root 'Parts.psd1')).Parts)) { . (Join-Path $script:C2Root $part) }
     # The answers of a whole run: the certificate, the user of the iDRAC, the service tag (27.3), the yes of 27.4,
-    # the image, the port (the proposed one), and the service tag again (27.5).
+    # the image, the port (the proposed one), and the service tag again (27.5). A run that has not read the number
+    # of the boot mirror from the old system is asked it after the yes of 27.4.
     function script:Invoke-InsRun {
         param([string[]]$Answers = @('y', 'root', 'ABC1231', 'y', '1', '', 'ABC1231'), [string[]]$Ids = @('27.1', '27.3', '27.4', '27.5'))
         return (Invoke-HVEntryRun -Key 27 -Ids $Ids -Answers $Answers)
@@ -67,6 +69,9 @@ Describe 'Entry 27, steps 27.3 to 27.5: the server is shut down, offered its ins
         @($global:HVInstall.Sent) | Should -Be @('POST ComputerSystem.Reset GracefulShutdown')
         @($global:HVServerReads) | Should -Contain 'facts OLD-N1'
         (Get-InsAll) | Should -Match 'its system answers as OLD-N1, has no VM'
+        ((Get-InsAll) -replace '\s+', ' ') | Should -Match 'Its boot mirror is disk 5 there: the install goes to that disk\.'
+        (Read-ChapterTwoParameters).install.bootDisks.'1' | Should -Be 5
+        (Read-ChapterTwoParameters).install.readBefore.'1' | Should -Match '\AOLD-N1, \d{4}-\d\d-\d\d \d\d:\d\d UTC\z'
         Reset-InsWorld
         $no = Invoke-InsRun -Ids '27.1', '27.3' -Answers 'y', 'root', 'ABC1232'
         $no.Exit | Should -Be 2
@@ -99,6 +104,15 @@ Describe 'Entry 27, steps 27.3 to 27.5: the server is shut down, offered its ins
         (Get-InsRow $node '27.3').Result | Should -Be 'FAIL'
         (Get-InsRow $node '27.3').Detail | Should -Match 'this wizard has not paused it'
         @($global:HVInstall.Sent).Count | Should -Be 0
+        # the name of today now reaches another server: the read worked, and proved the wrong server
+        Reset-InsWorld
+        $global:HVServers['OLD-N1'].Facts.Cluster = 'Stopped'
+        $global:HVServers['OLD-N1'].Facts.Tag = 'XYZ9999'
+        $other = Invoke-InsRun -Ids '27.1', '27.3' -Answers 'y', 'root'
+        (Get-InsRow $other '27.3').Result | Should -Be 'FAIL'
+        (Get-InsRow $other '27.3').Detail | Should -Match 'now reaches a server with the service tag XYZ9999, not ABC1231\. Nothing is switched off'
+        @($global:HVInstall.Sent).Count | Should -Be 0
+        $global:HVServers['OLD-N1'].Facts.Tag = 'ABC1231'
         Reset-InsWorld
         $global:HVIdrac.Power = 'Off'
         $off = Invoke-InsRun -Ids '27.1', '27.3' -Answers 'y', 'root'
@@ -108,17 +122,36 @@ Describe 'Entry 27, steps 27.3 to 27.5: the server is shut down, offered its ins
         @($global:HVInstall.Sent).Count | Should -Be 0
     }
 
-    # Given a system that does not shut down when it is asked; When step 27.3 has waited its ten minutes; Then the
-    # step fails and says that nothing was forced, the one request was the request to shut down, and the entry
-    # ends; So that a server is never switched off under a running system; As measured by the row and the changes.
-    It 'S-INS-3: a system that does not shut down is not forced: the step fails and says so' {
+    # Given a system that was read and does not shut down when it is asked; and a server whose system does not
+    # answer at all; When step 27.3 runs; Then the first is never forced and the step fails after ten minutes; the
+    # second is shown by a picture of its screen, is switched off only after the typed service tag, is asked first
+    # and switched off hard after two minutes; So that a running system is never switched off under its workloads,
+    # and a server that nobody can reach can still be installed; As measured by the rows, the lines and the changes.
+    It 'S-INS-3: a system that was read is never forced; a server that nobody can read is switched off hard only after its picture and its tag' {
+        Set-InsNameToday
         $global:HVInstall.ShutsDown = $false
         $run = Invoke-InsRun -Ids '27.1', '27.3', '27.4' -Answers 'y', 'root', 'ABC1231', 'n'
         $run.Exit | Should -Be 3
         (Get-InsRow $run '27.3').Result | Should -Be 'FAIL'
         (Get-InsRow $run '27.3').Detail | Should -Match 'AZN-01 did not switch off within ten minutes \(it is On\).*Nothing was forced'
         @($global:HVInstall.Sent) | Should -Be @('POST ComputerSystem.Reset GracefulShutdown')
-        (Get-InsAll) | Should -Match 'nobody read whether it still carries workloads'
+        Reset-InsWorld
+        $global:HVServers.Remove('OLD-N1')
+        $global:HVInstall.ShutsDown = $false
+        $blind = Invoke-InsRun -Ids '27.1', '27.3' -Answers 'y', 'root', 'ABC1231'
+        (Get-InsRow $blind '27.3').Result | Should -Be 'OK'
+        @($global:HVInstall.Sent) | Should -Be @('POST ComputerSystem.Reset GracefulShutdown', 'POST ComputerSystem.Reset ForceOff')
+        $global:HVInstall.Screens | Should -Be 1
+        $all = (Get-InsAll) -replace '\s+', ' '
+        $all | Should -Match 'its system does not answer, so nobody read whether it still carries workloads'
+        $all | Should -Match 'A picture of its screen, taken now: .*screen\.png'
+        $all | Should -Match 'Switch off AZN-01 \(service tag ABC1231\) now\? Nobody could read what runs on it\.'
+        @($global:HVLines | Where-Object { $_ -eq 'WARN AZN-01 has not shut down in two minutes. It is switched off hard now.' }).Count | Should -Be 1
+        Reset-InsWorld
+        $global:HVServers.Remove('OLD-N1')
+        $no = Invoke-InsRun -Ids '27.1', '27.3' -Answers 'y', 'root', 'something else'
+        (Get-InsRow $no '27.3').Result | Should -Be 'STOP'
+        @($global:HVInstall.Sent).Count | Should -Be 0
     }
 
     # Given a server that is off and its iDRAC signed in to; When step 27.4 runs and its questions are answered;
@@ -133,9 +166,10 @@ Describe 'Entry 27, steps 27.3 to 27.5: the server is shut down, offered its ins
         $left = Join-Path (Get-InsFolder -Tag 'XYZ0001') 'media.iso'
         $null = [System.IO.Directory]::CreateDirectory((Get-InsFolder -Tag 'XYZ0001'))
         [System.IO.File]::WriteAllText($left, 'left by a run that was closed')
-        $run = Invoke-InsRun -Ids '27.1', '27.4' -Answers 'y', 'root', 'y', '1', ''
+        $run = Invoke-InsRun -Ids '27.1', '27.4' -Answers 'y', 'root', 'y', '5', '1', ''
         $run.Exit | Should -Be 0
         [System.IO.File]::Exists($left) | Should -BeFalse
+        @($global:HVPrompts | Where-Object { $_ -match 'The number of the boot mirror disk' }).Count | Should -Be 1
         (Get-InsRow $run '27.4').Result | Should -Be 'OK'
         (Get-InsRow $run '27.4').Detail | Should -Be 'the iDRAC holds the install image of AZN-01 (7 GB); port 47311 is open for it'
         $w = $global:HVInstall
@@ -144,11 +178,14 @@ Describe 'Entry 27, steps 27.3 to 27.5: the server is shut down, offered its ins
         $w.Source | Should -Be 'C:\Images\azl-example.iso'
         @($w.Sent) | Should -Be @('POST VirtualMedia.InsertMedia http://10.10.50.5:47311/word-of-the-run/media.iso', 'POST VirtualMedia.EjectMedia')
         $w.Stage['autounattend.xml'] | Should -Match '<ComputerName>AZN-01</ComputerName>'
-        $w.Stage['autounattend.xml'] | Should -Not -Match 'DiskConfiguration|Pass-word-of-the-test-1'
+        $w.Stage['autounattend.xml'] | Should -Not -Match 'Pass-word-of-the-test-1'
+        ([regex]::Matches($w.Stage['autounattend.xml'], '<DiskID>5</DiskID>')).Count | Should -Be 2
+        $w.Stage['azl-pick.cmd'] | Should -Match '(?m)^> %TEMP%\\azl-p\.txt echo select disk 5\r?$'
+        $w.Stage['winpeshl.ini'] | Should -Match 'azl-pick\.cmd'
         $w.Stage['azl-first.ps1'] | Should -Match '020000000 ?1A3|02-00-00-00-01-A3|02:00:00:00:01:A3|0200000001A3'
         $w.Stage['azl-first.ps1'] | Should -Match "10\.10\.50\.11"
         $w.Stage['azl-first.ps1'] | Should -Match 'http://10\.10\.50\.5:47311/word-of-the-run/alive'
-        $w.Stage['pick.cmd'] | Should -Match 'DELLBOSS'
+        $w.Stage['azl-pick.cmd'] | Should -Match 'DELLBOSS'
         @($global:HVPrompts | Where-Object { $_ -match 'choice # \[3\]' }).Count | Should -Be 1
         $folder = Get-InsFolder
         [System.IO.Directory]::Exists((Join-Path $folder 'stage')) | Should -BeFalse
@@ -168,7 +205,7 @@ Describe 'Entry 27, steps 27.3 to 27.5: the server is shut down, offered its ins
     It 'S-INS-5: a build that fails, or no password, fails step 27.4 and leaves nothing open and nothing written' {
         $global:HVIdrac.Power = 'Off'
         $global:HVInstall.BuildFails = $true
-        $run = Invoke-InsRun -Ids '27.1', '27.4', '27.5' -Answers 'y', 'root', 'y', '1', '', 'n'
+        $run = Invoke-InsRun -Ids '27.1', '27.4', '27.5' -Answers 'y', 'root', 'y', '5', '1', '', 'n'
         $run.Exit | Should -Be 3
         (Get-InsRow $run '27.4').Result | Should -Be 'FAIL'
         (Get-InsRow $run '27.4').Detail | Should -Match 'no start file for an unattended install'
@@ -181,7 +218,7 @@ Describe 'Entry 27, steps 27.3 to 27.5: the server is shut down, offered its ins
         Reset-InsWorld
         $global:HVIdrac.Power = 'Off'
         $global:HVInstall.Typed = @('Pass-word-of-the-test-1', 'another-Word-2', 'Pass-word-of-the-test-1', 'another-Word-2', 'Too-short-13', '')
-        $none = Invoke-InsRun -Ids '27.1', '27.4' -Answers 'y', 'root', 'y', '1', ''
+        $none = Invoke-InsRun -Ids '27.1', '27.4' -Answers 'y', 'root', 'y', '5', '1', ''
         @($global:HVLines | Where-Object { $_ -eq 'WARN Azure Local would refuse this password: it is shorter than 14 characters.' }).Count | Should -Be 1
         @($global:HVLines | Where-Object { $_ -eq 'WARN The two passwords are not the same.' }).Count | Should -Be 2
         (Get-InsRow $none '27.4').Result | Should -Be 'FAIL'
@@ -199,7 +236,12 @@ Describe 'Entry 27, steps 27.3 to 27.5: the server is shut down, offered its ins
     # and the row says that the new system answers; So that the whole install is done by the wizard alone; As
     # measured by the order of the changes that the iDRAC got, the pictures, the row and the lines.
     It 'S-INS-6: steps 27.3 to 27.5 install the server: one start from the image, the watch, and the drive given back' {
+        Set-InsNameToday
         $run = Invoke-InsRun
+        $global:HVInstall.Stage['azl-pick.cmd'] | Should -Match 'select disk 5'
+        ((Get-InsAll) -replace '\s+', ' ') | Should -Match 'Before it was switched off, its system was read as OLD-N1, \d{4}-'
+        (Read-ChapterTwoParameters).install.readBefore.'1' | Should -BeNullOrEmpty
+        @($global:HVPrompts | Where-Object { $_ -match 'The number of the boot mirror disk' }).Count | Should -Be 0
         $run.Exit | Should -Be 0
         @($run.Rows | ForEach-Object { $_.Result }) | Should -Be @('OK', 'OK', 'OK', 'OK')
         (Get-InsRow $run '27.5').Detail | Should -Be 'AZN-01 runs its new system and answers at 10.10.50.11; the virtual drive is empty again'
@@ -217,59 +259,5 @@ Describe 'Entry 27, steps 27.3 to 27.5: the server is shut down, offered its ins
         # The one line that is a path is as long as the folder of the test is deep: it is not counted.
         @($global:HVLines | Where-Object { "$_".Length -gt 100 -and "$_" -notmatch ' iDRAC | certificate |screen\.png' }) | Should -BeNullOrEmpty
         @(Get-InsOwnLines | Where-Object { "$_".Length -gt 104 -and "$_" -notmatch 'screen\.png' }) | Should -BeNullOrEmpty
-    }
-
-    # Given an iDRAC that never reads the image from this server; When step 27.5 has watched for fifteen minutes;
-    # Then the step fails and names the closed way and the picture of the screen, the server is told to start
-    # from its own disk again, the image is taken out, and the entry closes what it opened; So that a blocked port
-    # is found in minutes and not after hours; As measured by the row, the minutes and the changes.
-    It 'S-INS-7: an iDRAC that never reads the image fails step 27.5 after fifteen minutes, and everything is given back' {
-        $global:HVInstall.ReadsFrom = 0
-        $global:HVInstall.SignAt = 0
-        $global:HVInstall.Server.Refused = [long]4
-        $global:HVInstall.Server.LastRefused = '10.10.60.99'
-        $run = Invoke-InsRun
-        $run.Exit | Should -Be 3
-        (Get-InsRow $run '27.5').Result | Should -Be 'FAIL'
-        (Get-InsRow $run '27.5').Detail | Should -Match 'the iDRAC never read the image in 15 minutes: its way to this server \(port 47311\) is closed'
-        (Get-InsRow $run '27.5').Detail | Should -Match 'a call from 10\.10\.60\.99 was refused'
-        (Get-InsRow $run '27.5').Detail | Should -Match 'The last picture of its screen: .*screen\.png'
-        $global:HVInstall.Minute | Should -Be 15
-        @($global:HVInstall.Sent)[-2] | Should -Be 'PATCH iDRAC.Embedded.1 Normal'
-        @($global:HVInstall.Sent)[-1] | Should -Be 'POST VirtualMedia.EjectMedia'
-        $global:HVInstall.Closed | Should -Be 1
-        $global:HVInstall.Media.Inserted | Should -BeFalse
-    }
-
-    # Given a new system that calls under another name than the planned one, and no other call; When step 27.5
-    # watches to its time limit; Then the call is no sign of life, and the step fails at the limit with what the
-    # server had read; So that a server that came up as something else is never taken as installed; As measured by
-    # the row and the minutes.
-    It 'S-INS-8: a call under another name is no sign of life: the step fails at its time limit' {
-        $global:HVInstall.SignHost = 'WIN-A1B2C3'
-        $run = Invoke-InsRun
-        (Get-InsRow $run '27.5').Result | Should -Be 'FAIL'
-        $said = 'the new system gave no sign of life in 150 minutes \(read so far: .* GB, up to 100 percent into the image\)'
-        (Get-InsRow $run '27.5').Detail | Should -Match $said
-        $global:HVInstall.Minute | Should -Be 150
-        @($global:HVInstall.Sent)[-1] | Should -Be 'POST VirtualMedia.EjectMedia'
-    }
-
-    # Given a run in which step 27.4 offered no image, or a server that is switched on; When step 27.5 is reached;
-    # Then it is left out in the first case and fails in the second, and in both the server is neither started nor
-    # told where to start from; So that the install never starts without its image and never under a running
-    # system; As measured by the rows and the changes that were not sent.
-    It 'S-INS-9: step 27.5 is left out without the image of this run, and fails on a server that is switched on' {
-        $global:HVIdrac.Power = 'Off'
-        $run = Invoke-InsRun -Ids '27.1', '27.5' -Answers 'y', 'root'
-        (Get-InsRow $run '27.5').Result | Should -Be 'SKIP'
-        (Get-InsRow $run '27.5').Detail | Should -Be 'step 27.4 has not offered an install image in this run'
-        @($global:HVInstall.Sent).Count | Should -Be 0
-        Reset-InsWorld
-        $on = Invoke-InsRun -Ids '27.1', '27.4', '27.5' -Answers 'y', 'root', 'y', '1', ''
-        (Get-InsRow $on '27.5').Result | Should -Be 'FAIL'
-        (Get-InsRow $on '27.5').Detail | Should -Match 'AZN-01 is not switched off \(it is On\): step 27\.3 shuts its system down first\. Nothing was started'
-        @($global:HVInstall.Sent | Where-Object { $_ -match 'Reset|PATCH' }).Count | Should -Be 0
-        $global:HVInstall.Closed | Should -Be 1
     }
 }

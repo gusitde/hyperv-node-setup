@@ -33,6 +33,7 @@ function Set-InstallMediaPlan {
 function Read-InstallAnswers {
     param($Ctx)
     $plan = Get-InstallPlan -Ctx $Ctx
+    $plan.Disk = Read-InstallBootDisk -Ctx $Ctx
     $plan.Image = Read-InstallImage -Saved "$($plan.Image)"
     $port = Read-InstallPort -Ports @(Get-InstallPorts -Session $Ctx.Idrac.Session)
     $own = Read-InstallOwnAddress -Addresses @(Get-InstallOwnAddresses)
@@ -47,26 +48,43 @@ function Write-InstallMedia {
     param($Install)
     $plan = $Install.Plan
     $first = @{ Address = $plan.Address; Prefix = $plan.Prefix; Gateway = $plan.Gateway; Dns = $plan.Dns
-        Mac = $Install.Port.Mac; Alive = $Install.Media.Alive }
-    $texts = @{ Answer = (Get-InstallAnswerText -Plan $plan -Password $Install.Secret); Pick = (Get-InstallPickText)
-        Complete = (Get-InstallCompleteText); First = (Get-InstallFirstText -Plan $first) }
+        Mac = $Install.Port.Mac; Alive = $Install.Media.Alive; Wizard = $Install.Own }
+    $texts = @{ Answer = (Get-InstallAnswerText -Plan $plan -Password $Install.Secret); Pick = (Get-InstallPickText -Disk ([int]$plan.Disk))
+        Shell = (Get-InstallShellText); Complete = (Get-InstallCompleteText); First = (Get-InstallFirstText -Plan $first) }
     $stage = Write-ChapterTwoInstallStage -Folder $Install.Folder -Texts $texts
     try { return (Build-ChapterTwoInstallImage -Iso "$($plan.Image)" -Stage $stage -Out $Install.Image -Label "AZL_$($plan.Tag)") }
     finally { if ([System.IO.Directory]::Exists($stage)) { [System.IO.Directory]::Delete($stage, $true) } }
+}
+
+# Takes the folder of this server for this window, after what an earlier run left was deleted: its own leftovers
+# when the step is tried again, and those of a run that was closed with its window. Returns @{ Folder; Lock }.
+function Open-InstallFolder {
+    param($Ctx)
+    Close-ChapterTwoInstall -Ctx $Ctx
+    Reset-ChapterTwoInstallLeft
+    $folder = Get-ChapterTwoInstallFolder -Tag "$($Ctx.Idrac.Plan.serviceTag)"
+    $lock = Lock-ChapterTwoInstallFolder -Folder $folder
+    if (-not $lock) { throw "another window of the wizard works on $($Ctx.Idrac.Plan.name): its install files are in use. Nothing was changed" }
+    Reset-ChapterTwoInstallFiles -Folder $folder
+    return @{ Folder = $folder; Lock = $lock }
 }
 
 # The work of the step: the answers, the server for the image, the image, and the virtual drive of the iDRAC. When
 # anything fails, what was opened is closed again and what was built is deleted.
 function Invoke-InstallMediaStep {
     param($Ctx)
+    $held = Open-InstallFolder -Ctx $Ctx
+    $Ctx.Install = $held
     $install = Read-InstallAnswers -Ctx $Ctx
     $session = $Ctx.Idrac.Session
-    Reset-ChapterTwoInstallLeft
-    $install.Folder = Get-ChapterTwoInstallFolder -Tag "$($install.Plan.Tag)"
+    $install.Folder = $held.Folder
+    $install.Lock = $held.Lock
+    $Ctx.Install = $install
     $install.Image = Join-Path $install.Folder 'media.iso'
     $install.Media = Open-ChapterTwoMediaServer -File $install.Image -Address $install.Own -Allowed @("$($session.Address)", "$($install.Plan.Address)")
-    $Ctx.Install = $install
-    Write-Line 'INFO' "The install image of $($install.Plan.Name) is built from $(Split-Path -Leaf $install.Plan.Image): about three minutes."
+    [System.IO.File]::WriteAllText((Join-Path $install.Folder 'port'), "$($install.Media.Port)")
+    Write-Line 'INFO' "The install goes to disk $($install.Plan.Disk), the boot mirror: the installer proves it by its model first."
+    Write-Line 'INFO' "The install image of $($install.Plan.Name) is built from $(Split-Path -Leaf $install.Plan.Image): about five minutes."
     $install.Bytes = Write-InstallMedia -Install $install
     Write-Line 'INFO' "The iDRAC is given the image as its virtual drive: it reads it from $($install.Own), port $($install.Media.Port)."
     Dismount-ChapterTwoMedia -Session $session
@@ -86,17 +104,37 @@ function Test-InstallMediaStep {
     return (New-StepCheck -Ok $true -Good $good)
 }
 
+# Says what is left of the install files of one server after they were deleted: nothing, or the image, which holds
+# a password, with its place.
+function Write-InstallLeft {
+    param([string]$Folder)
+    $image = Join-Path $Folder 'media.iso'
+    $stage = Join-Path $Folder 'stage'
+    if (-not [System.IO.File]::Exists($image) -and -not [System.IO.Directory]::Exists($stage)) {
+        Write-Line 'INFO' 'The install image is deleted, and the port for it is closed again.'
+        return
+    }
+    Write-Line 'WARN' 'The install image could NOT be deleted. It holds a password: delete this folder by hand.'
+    Write-Line 'WARN' "  $Folder"
+}
+
 # Closes what the install opened on this server, at the end of the entry, however it ended: the image is taken out
-# of the virtual drive, the server for the image and its port are closed, and the image is deleted. An entry that
-# opened nothing does nothing here.
+# of the virtual drive, the server for the image and its port are closed, the image is deleted, and the folder is
+# given back. An entry that opened nothing does nothing here.
 function Close-ChapterTwoInstall {
     param($Ctx)
-    if (-not $Ctx -or -not $Ctx.Install -or -not $Ctx.Install.Media) { return }
+    if (-not $Ctx -or -not $Ctx.Install -or -not $Ctx.Install.Folder) { return }
     $install = $Ctx.Install
-    try { if ($Ctx.Idrac -and $Ctx.Idrac.Session) { Dismount-ChapterTwoMedia -Session $Ctx.Idrac.Session } } catch { $null = $_ }
-    Close-ChapterTwoMediaServer -Media $install.Media
-    try { Reset-ChapterTwoInstallFiles -Folder "$($install.Folder)" } catch { $null = $_ }
-    $install.Media = $null
-    $install.Secret = $null
-    Write-Line 'INFO' 'The install image is deleted, and the port for it is closed again.'
+    $folder = "$($install.Folder)"
+    if ($install.Media) {
+        try { if ($Ctx.Idrac -and $Ctx.Idrac.Session) { Dismount-ChapterTwoMedia -Session $Ctx.Idrac.Session } } catch { $null = $_ }
+        Close-ChapterTwoMediaServer -Media $install.Media
+    }
+    try { Reset-ChapterTwoInstallFiles -Folder $folder } catch { $null = $_ }
+    foreach ($name in 'port', 'in-use') {
+        if ($name -eq 'in-use' -and $install.Lock) { $install.Lock.Dispose() }
+        try { [System.IO.File]::Delete((Join-Path $folder $name)) } catch { $null = $_ }
+    }
+    if ($install.Media) { Write-InstallLeft -Folder $folder }
+    $Ctx.Install = $null
 }
