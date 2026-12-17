@@ -28,13 +28,17 @@
     where one was read, and writes them into the parameters file; 22.3, check the values, reads each parameter
     against Active Directory, DNS, the network and Azure: the names and the addresses are free. All three
     change no server, no directory and no cloud.
-    Four steps of entry 26 are real, and all four only read: 26.1, the server, reads the server that becomes a
+    Five steps of entry 26 are real. Four of them only read: 26.1, the server, reads the server that becomes a
     node through a remote session and proves by its service tag that it is the server that was meant; 26.2, the
     hardware, reads UEFI, Secure Boot, the TPM and virtualization there; 26.4, the readiness check, runs
     Microsoft's own checker for the hardware against it; 26.5, the way to Azure, is the firewall test: it tries
     from that server every address of Microsoft's list for the region and of the maker's list on its port,
     runs Microsoft's checker for the connections, and reads the names of Azure Arc, the time source, the proxy
     and the ports to the other server of the start. The wizard sets no firewall: it says what is closed.
+    The fifth, 26.6, cables and switch, asks first: after a yes it switches LLDP on for the network ports of
+    that server for a minute, reads what each port hears (the switch, or the server, at the other end of the
+    cable, and what a switch says of frame size and priority flow control), and switches it off again where it
+    was off. It signs in to no switch.
     Two steps of entry 27 are real, and both only read: 27.1, the iDRAC, shows the certificate of the iDRAC of
     the server that is installed, proves by the service tag that it is that server's, and signs in with the
     account that is typed (the password is not shown, not logged and not saved; the entry signs out at its
@@ -78,8 +82,9 @@
     entry 21 (21.1, 21.2 and 21.8 only read; 21.4 and 21.5 change Azure and 21.6 changes Active Directory,
     each after its own question), the first three steps of entry 22 (22.1 reads what is known already; 22.2 asks
     the parameters of the new cluster and writes them into the parameters file; 22.3 reads whether the names
-    and the addresses are free), four steps of entry 26 (26.1, 26.2, 26.4 and 26.5 read the server that becomes a
-    node, its hardware and its way to Azure), the first two steps of entry 27 (27.1 signs in to the iDRAC of
+    and the addresses are free), five steps of entry 26 (26.1, 26.2, 26.4 and 26.5 read the server that becomes a
+    node, its hardware and its way to Azure; 26.6 reads its cables after a yes, with LLDP on for a
+    minute), the first two steps of entry 27 (27.1 signs in to the iDRAC of
     the server that is installed; 27.2 reads its settings and the mirror of its boot card) and the
     first five steps of entry 20: 20.1 installs the missing tools on this server after your yes; 20.2 signs in to
     Azure, asks where the new cluster will live and who the people of the work are (the administrator who
