@@ -258,9 +258,10 @@ Describe 'Entry 26, steps 26.4 and 26.5: the hardware checker and the firewall t
 
     # Given the rows of the two official lists; When they are turned into what can be tried; Then a row with a path
     # or a scheme is tried by its name and port, a row with a star or a placeholder is not tried by name, the time
-    # service is not a TCP attempt, and an address is public or private by its range; and the entry names its real
-    # steps; So that every row of the lists is either tried or said; As measured by the targets and the head.
-    It 'S-FW-8: every row of the lists is tried by name and port, or said as not triable; the entry names its four real steps' {
+    # service is not a TCP attempt, and an address is public or private by its range; and Microsoft's checker is
+    # never run for a repair; So that every row of the lists is either tried or said; As measured by the targets and
+    # the text of the part.
+    It 'S-FW-8: every row of the lists is tried by name and port, or said as not triable; the checker is never run for a repair' {
         $lists = Get-ChapterTwoEndpoints
         @($lists.RegionRows).Count | Should -Be 85
         $targets = @($lists.RegionRows | ForEach-Object { ConvertTo-FirewallTarget -Row $_ })
@@ -280,8 +281,5 @@ Describe 'Entry 26, steps 26.4 and 26.5: the hardware checker and the firewall t
         $part = [System.IO.File]::ReadAllText((Join-Path $script:C2Root 'Server/Checker.ps1'))
         $part | Should -Not -Match '-Repair'
         $part | Should -Match "OutputPath = \(Get-OutputPath 'HyperV-Node\.checker'\)"
-        Set-HVCanAsk $false
-        $null = Invoke-ChapterTwoEntry -Key 26
-        @(Get-HVLineMatch '^WARN IN THIS VERSION steps 26\.1, 26\.2, 26\.4 and 26\.5 do their work for real, each after its own').Count | Should -Be 1
     }
 }

@@ -35,7 +35,7 @@ Describe 'Chapter 2 as a dry run' {
                 @($step.Why).Count | Should -BeGreaterThan 0 -Because "$($step.Id) Why"
             }
         }
-        @($entries | ForEach-Object { @($_.Steps).Count } | Measure-Object -Sum).Sum | Should -Be 67
+        @($entries | ForEach-Object { @($_.Steps).Count } | Measure-Object -Sum).Sum | Should -Be 68
     }
 
     It 'S-C2DRY-2: a step with a typed word other than yes names what is typed, and a step without a question has no word' {
@@ -87,7 +87,7 @@ Describe 'Chapter 2 as a dry run' {
         Reset-HV
         Install-HVMocks
         $tag = Get-C2Rows -Key 26 -Answers @('yes')
-        @($tag.Rows | ForEach-Object { $_.Result }) | Should -Be @('DRY', 'DRY', 'STOP', 'LEFT', 'LEFT')
+        @($tag.Rows | ForEach-Object { $_.Result }) | Should -Be @('DRY', 'DRY', 'STOP', 'LEFT', 'LEFT', 'LEFT')
         @($global:HVPrompts | Where-Object { $_ -like '*Type the service tag of the server (ABC1234) to do it*' }).Count | Should -Be 1
     }
 
@@ -109,7 +109,7 @@ Describe 'Chapter 2 as a dry run' {
         $ids = @(Get-ChapterTwoEntries | ForEach-Object { $_.Steps } | ForEach-Object { "$($_.Id)" })
         $real = @($ids | Where-Object { Test-Path -LiteralPath "function:New-ChapterTwoRealStep$($_ -replace '\.', 'x')" })
         $want = @('20.1', '20.2', '20.3', '20.4', '20.5', '21.1', '21.2', '21.4', '21.5', '21.6', '21.8', '22.1', '22.2', '22.3')
-        $real | Should -Be ($want + @('26.1', '26.2', '26.4', '26.5', '27.1', '27.2'))
+        $real | Should -Be ($want + @('26.1', '26.2', '26.4', '26.5', '26.6', '27.1', '27.2'))
         $verbs = 'Remove|Set|Add|Clear|Stop|Suspend|Resume|Register|Unregister|Disable|Enable|Grant|Rename|Install|Restart|Invoke|Move|Copy|New'
         # The wizard's own functions with such a verb: Clear-PendingInput drops keys that were typed ahead of a question.
         $ours = @('Clear-PendingInput', 'Invoke-DryStep', 'Invoke-ChapterTwoSteps', 'Invoke-ChapterTwoEntry', 'Invoke-ChapterTwoPage',
@@ -122,7 +122,7 @@ Describe 'Chapter 2 as a dry run' {
             'Invoke-RightsDirectoryStep', 'Invoke-GiveVerifyStep', 'Invoke-KnownStep', 'Invoke-ParametersStep', 'New-ParametersBag',
             'New-ParametersCheck', 'Invoke-CheckStep', 'Invoke-ChapterTwoOnServer', 'Invoke-ServerStep', 'Invoke-HardwareStep',
             'Invoke-ChapterTwoChecker', 'Invoke-FirewallStep', 'Invoke-ReadinessStep', 'Invoke-IdracStep', 'Invoke-SettingsStep',
-            'Set-ChapterTwoIdracSystem')
+            'Set-ChapterTwoIdracSystem', 'Invoke-CablesStep', 'Enable-ChapterTwoPortAgents', 'Disable-ChapterTwoPortAgents')
         # A command of Windows that changes something is CALLED in one part only, the install of the tools, and there are exactly
         # three. The parser of PowerShell finds the calls: a command that a text only names (the command line a step shows) is none.
         $found = @{}
@@ -145,14 +145,17 @@ Describe 'Chapter 2 as a dry run' {
         # that runs a script on the server that becomes a node (a script that only reads, in this version), with the part
         # that runs Microsoft's own checker against such a server: it opens a session for the checker and closes it again,
         # and the checker only reads; and the one part of entry 27 that connects to the iDRAC of such a server, through
-        # the wizard's own functions for an iDRAC. No other part calls a command that changes.
+        # the wizard's own functions for an iDRAC; and the one part of step 26.6 that switches the LLDP agent of such a
+        # server on for its ports, after the yes of that step, and off again where it was off. No other part calls a
+        # command that changes.
         $may = @{ 'Tools/Install.ps1' = @('Install-Module', 'Install-PackageProvider', 'Install-WindowsFeature')
             'Azure/SignIn.ps1' = @('Disable-AzContextAutosave'); 'Who/Ask.ps1' = @('Set-AzContext'); 'Parameters/File.ps1' = @('Move-Item')
             'Subscription/Read.ps1' = @('Invoke-AzRestMethod'); 'Azure/Rest.ps1' = @('Invoke-AzRestMethod')
             'Give/Accounts.ps1' = @('Set-AzContext'); 'Give/Subscription.ps1' = @('New-AzResourceGroup', 'Register-AzResourceProvider')
             'Give/Roles.ps1' = @('New-AzRoleAssignment'); 'Server/Read.ps1' = @('Invoke-Command')
             'Server/Checker.ps1' = @('Invoke-AzStackHciConnectivityValidation', 'Invoke-AzStackHciHardwareValidation', 'New-PSSession', 'Remove-PSSession')
-            'Idrac/Open.ps1' = @('Enable-IdracTls', 'Invoke-IdracRequest', 'New-IdracSession') }
+            'Idrac/Open.ps1' = @('Enable-IdracTls', 'Invoke-IdracRequest', 'New-IdracSession')
+            'Cables/Read.ps1' = @('Disable-NetLldpAgent', 'Enable-NetLldpAgent') }
         foreach ($part in $may.Keys) { @($found[$part]) | Should -Be $may[$part] -Because $part }
         # Chapter 2 sends an iDRAC nothing but reads: where a part of it sends a request itself, the request names no
         # method, and a request without one is a GET. The sign-in and the sign-out are the wizard's own functions.

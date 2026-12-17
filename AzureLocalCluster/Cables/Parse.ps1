@@ -1,0 +1,116 @@
+# What a port heard by LLDP, turned into what can be read and judged. An LLDP message is a list of parts; each
+# part has a type, and the parts of type 127 carry the mark of who defined them (Oui) with a number (Sub).
+# Read here: who the device is (its chassis id and its name), on which of its ports the cable ends (its port id),
+# and what a switch says about the settings that RDMA needs: the frame size (IEEE 802.3, Oui 00-12-0F, number 4),
+# the VLAN of the port (IEEE 802.1, Oui 00-80-C2, number 1), priority flow control (number 11) and the sharing of
+# bandwidth (number 9). A part that the device did not send is not there: nothing is guessed in its place.
+
+# Bytes as text when every byte is a printable sign, else as pairs of hex digits with a dash between them.
+function ConvertTo-CablesText {
+    param([int[]]$Bytes)
+    if ($Bytes.Count -eq 0) { return '' }
+    if (@($Bytes | Where-Object { $_ -lt 32 -or $_ -gt 126 }).Count -eq 0) { return (-join @($Bytes | ForEach-Object { [char]$_ })) }
+    return (@($Bytes | ForEach-Object { '{0:X2}' -f $_ }) -join '-')
+}
+
+# An id of LLDP (the chassis id, the port id) as text: its first byte says of which kind it is, the rest is the id.
+function ConvertTo-CablesId {
+    param([int[]]$Data)
+    if ($Data.Count -lt 2) { return '' }
+    return (ConvertTo-CablesText -Bytes @($Data | Select-Object -Skip 1))
+}
+
+# The first part of a kind, or $null: by its type, and for type 127 by its Oui and number.
+function Get-CablesPart {
+    param([object[]]$Parts, [int]$Type, [string]$Oui = '', [int]$Sub = 0)
+    $fit = @($Parts | Where-Object { [int]$_.Type -eq $Type -and ($Type -ne 127 -or ("$($_.Oui)" -eq $Oui -and [int]$_.Sub -eq $Sub)) })
+    if ($fit.Count -eq 0) { return $null }
+    return $fit[0]
+}
+
+# The bytes of a part, or none when the part is not there: a part that was not sent must not read as a zero.
+function Get-CablesBytes {
+    param($Part)
+    if (-not $Part) { return , [int[]]@() }
+    return , [int[]]@($Part.Data)
+}
+
+# True when the device says of itself that it is a bridge (a switch) or a router: the part of type 7 holds one bit
+# per kind of device (4 a bridge, 16 a router), for what it can be and for what it is. A computer says neither.
+function Test-CablesIsSwitch {
+    param($Part)
+    $data = Get-CablesBytes -Part $Part
+    if ($data.Count -lt 4) { return $false }
+    return ((($data[1] -bor $data[3]) -band 20) -ne 0)
+}
+
+# A number that a part holds in its first two bytes, or 0 when the part is not there or too short.
+function Get-CablesNumber {
+    param($Part)
+    if (-not $Part -or @($Part.Data).Count -lt 2) { return 0 }
+    return (256 * [int]$Part.Data[0] + [int]$Part.Data[1])
+}
+
+# The priorities for which a switch says priority flow control is on: the second byte of that part holds one bit
+# per priority. $null when the switch sent no such part.
+function Get-CablesPfc {
+    param($Part)
+    if (-not $Part -or @($Part.Data).Count -lt 2) { return $null }
+    return @(0..7 | Where-Object { ([int]$Part.Data[1] -band (1 -shl $_)) -ne 0 })
+}
+
+# What one port heard: @{ Port; Speed; Heard; Device; DevicePort; Chassis; System; About; IsSwitch; FrameSize; Vlan;
+# Pfc; Ets }. Device is the name the device gives itself, or its chassis id when it gives no name (a server names
+# itself in its chassis id only). FrameSize and Vlan are 0, and Pfc is $null, when the device did not say them.
+function ConvertTo-CablesNeighbour {
+    param($Port)
+    $parts = @($Port.Parts | Where-Object { $_ })
+    $chassis = ConvertTo-CablesId -Data (Get-CablesBytes -Part (Get-CablesPart -Parts $parts -Type 1))
+    $system = ConvertTo-CablesText -Bytes (Get-CablesBytes -Part (Get-CablesPart -Parts $parts -Type 5))
+    $device = $system
+    if (-not $device) { $device = $chassis }
+    return @{ Port = "$($Port.Name)"; Speed = "$($Port.Speed)"; Heard = ($parts.Count -gt 0); Device = $device; Chassis = $chassis; System = $system
+        DevicePort = (ConvertTo-CablesId -Data (Get-CablesBytes -Part (Get-CablesPart -Parts $parts -Type 2)))
+        About = (ConvertTo-CablesText -Bytes (Get-CablesBytes -Part (Get-CablesPart -Parts $parts -Type 6)))
+        IsSwitch = (Test-CablesIsSwitch -Part (Get-CablesPart -Parts $parts -Type 7))
+        FrameSize = (Get-CablesNumber -Part (Get-CablesPart -Parts $parts -Type 127 -Oui '00-12-0F' -Sub 4))
+        Vlan = (Get-CablesNumber -Part (Get-CablesPart -Parts $parts -Type 127 -Oui '00-80-C2' -Sub 1))
+        Pfc = (Get-CablesPfc -Part (Get-CablesPart -Parts $parts -Type 127 -Oui '00-80-C2' -Sub 11))
+        Ets = [bool](Get-CablesPart -Parts $parts -Type 127 -Oui '00-80-C2' -Sub 9) }
+}
+
+# The server of a list that a port hears, by its name of today, or '' when it hears none of them. A server is known
+# by the hardware address of the port at the other end ($Ports: address to name of the server), or by its name in
+# what the device says of itself. The address comes first: a network adapter may speak LLDP by itself, with a name
+# of its own and no word of the computer it sits in, and then only the address of the port tells whose it is.
+function Get-CablesServer {
+    param($Neighbour, [string[]]$Names = @(), [hashtable]$Ports = @{})
+    $byPort = @($Neighbour.DevicePort, $Neighbour.Chassis | Where-Object { $_ -and $Ports.ContainsKey("$_") })
+    if ($byPort.Count -gt 0) { return "$($Ports["$($byPort[0])"])" }
+    $said = @($Neighbour.Chassis, $Neighbour.System | Where-Object { $_ } | ForEach-Object { ("$_" -split '\.')[0] })
+    $byName = @($Names | Where-Object { $_ -and $said -contains ("$_" -split '\.')[0] })
+    if ($byName.Count -gt 0) { return "$($byName[0])" }
+    return ''
+}
+
+# A text cut to a length that fits a line of the console, with three dots where it was cut.
+function Get-CablesShort {
+    param([string]$Text, [int]$Max = 36)
+    if ($Text.Length -le $Max) { return $Text }
+    return ($Text.Substring(0, $Max - 3) + '...')
+}
+
+# The rows that the step shows: one per port, with what it hears and what the device says.
+function Get-CablesRows {
+    param([object[]]$Neighbours)
+    return @($Neighbours | ForEach-Object {
+            $says = @()
+            if ($_.FrameSize -gt 0) { $says += "frame size $($_.FrameSize)" }
+            if ($_.Vlan -gt 0) { $says += "VLAN $($_.Vlan)" }
+            if ($null -ne $_.Pfc) { $says += "PFC on priority $(@($_.Pfc) -join ', ')" -replace 'priority \z', 'no priority' }
+            if ($_.Ets) { $says += 'ETS' }
+            $hears = 'nothing'
+            if ($_.Heard) { $hears = "$(Get-CablesShort -Text $_.Device), its port $($_.DevicePort)" }
+            [pscustomobject]@{ Port = $_.Port; Speed = $_.Speed; Hears = $hears; 'It says' = ($says -join '; ') }
+        })
+}

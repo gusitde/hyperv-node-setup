@@ -144,6 +144,37 @@
             Word = ''
             Hint = ''
             Reads = '7 of 7 lines are OK'
+        },
+        @{
+            Id = '26.6'; Name = 'Cables and switch'
+            Marks = @(
+                'SWITCHES LLDP ON, AND OFF AGAIN'
+            )
+            What = @(
+                'reads what every network port of AZL-N1 hears by LLDP: the switch, or the server, at the',
+                'other end of each cable, and on which of its ports the cable ends. Windows hears nothing',
+                'until its LLDP agent is on, so after your yes the agent is switched on for the ports that',
+                'are up, for a minute at most, and switched off again where it was off. It judges: every port',
+                'hears a device; the storage ports are cabled as the parameters say (to the other server of',
+                'the start, or to switches); the other ports hear a switch; and, for storage through',
+                'switches, the switch says a frame size of 9216 or more and priority flow control on priority',
+                '3. A setting that a switch does not say by LLDP is NOT CHECKED, with what must hold on the',
+                'switch. No switch is signed in to.'
+            )
+            Why = @(
+                'a cable in the wrong port, and a switch port without the settings for RDMA, show themselves',
+                'only when the cluster forms, or as slow storage weeks later.'
+            )
+            Risk = @(
+                'while LLDP is on, the server sends its own LLDP messages on these ports. A switch only',
+                'receives them.'
+            )
+            Command = 'Enable-NetLldpAgent; Get-NetLldpAgent; Disable-NetLldpAgent (on AZL-N1, each port that is up)'
+            Shows = @()
+            Ask = 'Switch LLDP on for the network ports of this server for a minute, and off again after the read?'
+            Word = ''
+            Hint = ''
+            Reads = '3 of 3 lines are OK; LLDP is off again where it was off'
         }
     )
 }

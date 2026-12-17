@@ -5,6 +5,9 @@
     Parts = @(
         'Azure/Rest.ps1',
         'Azure/SignIn.ps1',
+        'Cables/Parse.ps1',
+        'Cables/Read.ps1',
+        'Cables/Step.ps1',
         'Directory/Read.ps1',
         'Directory/Rights.ps1',
         'Firewall/Lines.ps1',
