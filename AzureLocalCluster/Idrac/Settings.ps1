@@ -46,7 +46,9 @@ function Get-SettingsBiosLine {
     return (Get-SettingsLine -Id $Id -Result 'MISSING' -Found "$Label is $now" -Do "Set it to $Want in System Setup ($Where).")
 }
 
-# B-3: the TPM. The BIOS names its kind (TpmInfo, as in "Type: 2.0-NTC") and whether it is on (TpmSecurity).
+# B-3: the TPM. The BIOS names its kind (TpmInfo, as in "Type: 2.0-NTC") and whether it is on (TpmSecurity). A TPM
+# that is on, of a kind that the iDRAC does not name, is NOT CHECKED: the line asks for version 2.0, and that was
+# not read.
 function Get-SettingsTpmLine {
     param($Bios)
     $unnamed = @{ Result = 'NOT CHECKED'; Found = 'the iDRAC names no TPM setting for this server' }
@@ -57,6 +59,8 @@ function Get-SettingsTpmLine {
     $off = @{ Result = 'MISSING'; Found = "the TPM is switched off (TpmSecurity is $($Bios.TpmSecurity))" }
     $where = 'Switch it on in System Setup (System BIOS, System Security, TPM Security).'
     if ("$($Bios.TpmSecurity)" -notmatch '\AOn') { return (Get-SettingsLine -Id 'B-3' @off -Do $where) }
+    $unknown = @{ Result = 'NOT CHECKED'; Found = 'the TPM is on, and the iDRAC does not name its version (TpmInfo is empty)' }
+    if (-not $kind) { return (Get-SettingsLine -Id 'B-3' @unknown -Do 'Read it in System Setup (System BIOS, System Security): it must be a TPM 2.0.') }
     return (Get-SettingsLine -Id 'B-3' -Result 'OK' -Found "the TPM is on ($kind)")
 }
 

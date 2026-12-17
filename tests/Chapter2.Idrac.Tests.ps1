@@ -184,6 +184,15 @@ Describe 'Entry 27, steps 27.1 and 27.2: the iDRAC of the server that is install
         $global:HVLines.Clear()
         $null = Invoke-IdrRun
         (Get-IdrText) | Should -Match 'FAIL B-3 MISSING: the TPM is not of version 2\.0 \(Type: 1\.2-NTC\)\. Azure Local needs a TPM 2\.0 module'
+        # A TPM that is on, of a version that the iDRAC does not name: the line asks for 2.0, so it is not OK.
+        foreach ($blank in '', $null) {
+            Set-HVIdrac
+            $global:HVIdrac.Bios.TpmInfo = $blank
+            $global:HVLines.Clear()
+            $kind = Invoke-IdrRun
+            $kind.Rows[1].Detail | Should -Be '5 of 6 lines are OK; NOT CHECKED: B-3'
+            (Get-IdrText) | Should -Match 'WARN B-3 NOT CHECKED: the TPM is on, and the iDRAC does not name its version \(TpmInfo is empty\)\.'
+        }
         Set-HVIdrac
         $global:HVIdrac.BiosFails = $true
         $global:HVLines.Clear()
