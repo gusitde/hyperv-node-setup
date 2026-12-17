@@ -80,8 +80,8 @@
                 'unit is there and the unit is not there yet; the name of the deployment account is free. The',
                 'names of the vault and of the witness are free in Azure, or are there already in the',
                 'resource group of the new cluster: Azure is asked with the sign-in of this window. The',
-                'install image is there. In this version the service tags are not read from the iDRACs here:',
-                'entry 26 reads them.'
+                'install image is there. The service tags are not read here: step 26.1 reads the tag of a',
+                'server from its BIOS, through a remote session to its Windows.'
             )
             Why = @(
                 'a name or an address that is taken stops Azure''s deployment after an hour. Here it costs a',

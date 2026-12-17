@@ -2,8 +2,8 @@
 # each value through its rule once more; the names in Active Directory and in DNS; the addresses on the network and
 # in DNS; the unit and the deployment account in Active Directory; the names of the vault and of the witness in
 # Azure; the install image on this server. It changes nothing and asks nothing. A line that is not OK does not stop
-# the entry: the row of this step then reads GAPS. In this version the service tags are not read from the iDRACs
-# here: entry 26 reads the tag of a server when it signs in to its iDRAC.
+# the entry: the row of this step then reads GAPS. The service tags are not read here: step 26.1 reads the tag of a
+# server from its BIOS, through a remote session to its Windows.
 
 # The step, from its texts in the data file.
 function New-ChapterTwoRealStep22x3 {
