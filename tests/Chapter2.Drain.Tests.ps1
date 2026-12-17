@@ -1,5 +1,5 @@
 # Entry 24 of chapter 2 for real: one node of the old cluster is paused with drain, and resumed (S-DRN-1 to
-# S-DRN-12). The stand-ins: Helpers/Extra.Drain.ps1 for the cluster, Helpers/Extra.AddNode.ps1 for the directory.
+# S-DRN-13). The stand-ins: Helpers/Extra.Drain.ps1 for the cluster, Helpers/Extra.AddNode.ps1 for the directory.
 # No test reaches a real cluster. Fictional names only. ASCII only.
 
 BeforeAll {
@@ -271,5 +271,21 @@ Describe 'Entry 24: one node of the old cluster is paused with drain, and resume
         @($file.records.'AZL-OLD'.vms | ForEach-Object { $_.name }) | Should -Be @('vm-x')
         $file.records.'AZL-RUN'.node | Should -Be 'RUN-N1'
         (Read-ChapterTwoDrainRecord -Cluster 'azl-old').Node | Should -Be 'OLD-N1'
+    }
+
+    # Given a file of the records that cannot be read as what this wizard wrote; When entry 24 runs for a healthy
+    # cluster; Then the record step fails and says that the file is not written over, the file is as it was, and
+    # nothing is paused; So that a record of another cluster that may be in it is never lost; As measured by the
+    # row, the file and the calls.
+    It 'S-DRN-13: a file of the records that cannot be read is never written over, and then nothing is paused' {
+        $path = Join-Path (Get-HVFolder) 'HyperV-Node.drain.json'
+        [System.IO.File]::WriteAllText($path, '{ "node": "OLD-N1", "cluster": "AZL-OLD" ')
+        $run = Invoke-DrnRun
+        $run.Exit | Should -Be 3
+        $run.Rows[1].Result | Should -Be 'FAIL'
+        $run.Rows[1].Detail | Should -Match 'HyperV-Node\.drain\.json cannot be read as the records of this wizard, and is not written over'
+        [System.IO.File]::ReadAllText($path) | Should -Be '{ "node": "OLD-N1", "cluster": "AZL-OLD" '
+        @($global:HVDrain.Calls).Count | Should -Be 0
+        $global:HVDrain.Nodes['RUN-N1'].State | Should -Be 'Up'
     }
 }

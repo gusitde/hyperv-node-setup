@@ -59,10 +59,24 @@ function ConvertTo-DrainEntry {
         resumedAt = "$($Record.ResumedAt)"; inPlacement = [bool]$Record.InPlacement; vms = $vms; roles = $roles }
 }
 
+# Why the file of the records cannot be written, or '': a file that is there and cannot be read as what this wizard
+# wrote is never written over. It may hold the record of a node that is paused in another cluster, and that record
+# is the only way back for that node.
+function Get-ChapterTwoDrainFileDoubt {
+    $path = Get-ChapterTwoDrainRecordPath
+    if (-not [System.IO.File]::Exists($path)) { return '' }
+    try { $file = [System.IO.File]::ReadAllText($path) | ConvertFrom-Json -ErrorAction Stop } catch { $file = $null }
+    if ($file -and $file.PSObject.Properties['records']) { return '' }
+    $said = "$path cannot be read as the records of this wizard, and is not written over."
+    return "$said Look at it, and move it aside when it holds no record that is still needed"
+}
+
 # Writes the record of one cluster next to the records of the others. The new text is whole before the file is
-# put in its place.
+# put in its place. A file that cannot be read is not written over: the write throws.
 function Save-ChapterTwoDrainRecord {
     param($Record)
+    $doubt = Get-ChapterTwoDrainFileDoubt
+    if ($doubt) { throw $doubt }
     $all = Read-ChapterTwoDrainRecords
     $all["$($Record.Cluster)".ToUpperInvariant()] = $Record
     $records = [ordered]@{}
