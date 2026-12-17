@@ -44,12 +44,13 @@ Describe 'Step 15, task 15.4: Azure forms the cluster' {
 
     # Given a plan that Azure has validated; When task 15.4 runs and its question is answered with the name of the
     # cluster; Then the head shows what Azure holds, the settings that Azure holds are sent unchanged in deploy mode,
-    # each part that Azure reports is shown, and the row says that Azure reports the deployment as Succeeded; and
-    # another word than the name sends nothing; So that exactly the validated plan is deployed, and only on the
+    # the parts of the one part that Azure reports for a deployment are shown as they change, what Azure added to
+    # the settings on its own is not sent back, and the row says that Azure reports the deployment as Succeeded;
+    # and another word than the name sends nothing; So that exactly the validated plan is deployed, and only on the
     # name of the cluster; As measured by the request, the settings before and after, the lines and the rows.
     It 'S-FORM-15: task 15.4 sends the validated settings unchanged in deploy mode, on the name of the cluster' {
         Set-HVFormSettings -Mode 'Validate' -State 'Succeeded'
-        $before = (Get-FormSent).deploymentConfiguration | ConvertTo-Json -Depth 20 -Compress
+        $before = "$($global:HVForm.Azure.Settings.Body)"
         $no = Invoke-FormRun -Ids '15.4' -Answers 'yes'
         (Get-FormRow $no '15.4').Result | Should -Be 'STOP'
         @($global:HVForm.Azure.Requests).Count | Should -Be 0
@@ -58,7 +59,9 @@ Describe 'Step 15, task 15.4: Azure forms the cluster' {
         (Get-FormRow $run '15.4').Detail | Should -Be 'Azure reports the deployment of AZL-NEW as Succeeded, after 2 minutes in this window'
         @($global:HVForm.Azure.Requests) | Should -Be @('PUT settings')
         (Get-FormSent).deploymentMode | Should -Be 'Deploy'
-        ((Get-FormSent).deploymentConfiguration | ConvertTo-Json -Depth 20 -Compress) | Should -Be $before
+        $after = "$($global:HVForm.Azure.Settings.Body)"
+        $after | Should -Be ($before -replace '"deploymentMode":"Validate"', '"deploymentMode":"Deploy"') -Because 'every value is the validated one'
+        $after | Should -Not -Match 'assemblyInfo|sbePartnerInfo|hardwareClass' -Because 'what Azure added on its own is not sent back'
         "$($global:HVForm.Azure.Settings.Body)" | Should -Match '"storageNetworks":\[\]'
         "$($global:HVForm.Azure.Settings.Body)" | Should -Match '"scaleUnits":\[\{'
         $all = Get-FormAll
@@ -68,7 +71,11 @@ Describe 'Step 15, task 15.4: Azure forms the cluster' {
         $all | Should -Match 'its services on 10\.10\.50\.60 to 10\.10\.50\.65; Management and Compute on NIC1, NIC2'
         $line = 'INFO This window may stay open or be closed: Azure goes on, and this task finds the deployment again.'
         @($global:HVLines | Where-Object { $_ -eq $line }).Count | Should -Be 1
-        @($global:HVLines | Where-Object { $_ -eq 'INFO Azure: Check the directory: Success' }).Count | Should -Be 1
+        @($global:HVLines | Where-Object { $_ -eq 'INFO Azure: Deploy the system: InProgress' }).Count | Should -Be 1
+        @($global:HVLines | Where-Object { $_ -eq 'INFO Azure: Create the cluster: InProgress' }).Count | Should -Be 1
+        @($global:HVLines | Where-Object { $_ -eq 'INFO Azure: Create the cluster: Success' }).Count | Should -Be 1
+        @($global:HVLines | Where-Object { $_ -like 'INFO Azure: Check the requirements: Success' }).Count | Should -Be 1 -Because 'a part is shown once'
+        @($global:HVLines | Where-Object { $_ -like '*Azure: Finalize*' }).Count | Should -Be 0 -Because 'a part that has not started is not shown'
     }
 
     # Given where a deployment can stand: no plan has passed, the cluster is formed, a deployment runs, or one
@@ -114,7 +121,7 @@ Describe 'Step 15, task 15.4: Azure forms the cluster' {
         Set-HVFormSettings -Mode 'Validate' -State 'Succeeded'
         $a = $global:HVForm.Azure
         $bad = @{ name = 'Join the domain'; status = 'Error'; exception = @('The server could not join the domain corp.example.') }
-        $a.Script.Deploy = @(@{ State = 'Failed'; Parts = @($bad) })
+        $a.Script.Deploy = @(@{ State = 'Failed'; Parts = @(@{ name = 'Deploy the system'; status = 'Error'; steps = @($bad) }) })
         $a.Why = 'The deployment failed.'
         $run = Invoke-FormRun -Ids '15.4' -Answers 'AZL-NEW'
         (Get-FormRow $run '15.4').Result | Should -Be 'FAIL'

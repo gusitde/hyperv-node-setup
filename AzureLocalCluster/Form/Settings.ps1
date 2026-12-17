@@ -125,6 +125,33 @@ function New-FormSettingsBody {
     return ([ordered]@{ properties = $properties } | ConvertTo-Json -Depth 14 -Compress)
 }
 
+# The keys of the settings that a deployment is asked with: the ones of Microsoft's template, which the function
+# above writes. Azure adds keys of its own to the settings that it holds (what it found of the hardware, its own
+# packages, the partner's extension): those are Azure's, and they are not sent back.
+$script:FormDataKeys = @('securitySettings', 'observability', 'cluster', 'storage', 'namingPrefix', 'domainFqdn', 'infrastructureNetwork',
+    'physicalNodes', 'hostNetwork', 'adouPath', 'secrets', 'optionalServices')
+$script:FormClusterKeys = @('name', 'witnessType', 'witnessPath', 'cloudAccountName', 'azureServiceEndpoint')
+
+# The values of the named keys of an object, in their order.
+function Select-FormKeys {
+    param($From, [string[]]$Keys)
+    $out = [ordered]@{}
+    foreach ($key in $Keys) { $out[$key] = $From.$key }
+    return $out
+}
+
+# The settings that Azure holds after the validation, as the text that is sent in deploy mode: every value of the
+# template's keys as Azure holds it, the mode changed, and nothing else. $Held: the properties that Azure answers.
+function New-FormDeployBody {
+    param($Held)
+    $data = Select-FormKeys -From @($Held.deploymentConfiguration.scaleUnits)[0].deploymentData -Keys $script:FormDataKeys
+    $data.cluster = Select-FormKeys -From $data.cluster -Keys $script:FormClusterKeys
+    $unit = [ordered]@{ deploymentData = $data }
+    $properties = [ordered]@{ arcNodeResourceIds = @($Held.arcNodeResourceIds); deploymentMode = 'Deploy'
+        deploymentConfiguration = [ordered]@{ version = "$($Held.deploymentConfiguration.version)"; scaleUnits = @($unit) } }
+    return ([ordered]@{ properties = $properties } | ConvertTo-Json -Depth 20 -Compress)
+}
+
 # The plan in words, for the head of task 15.3: what Azure is asked to validate. No line breaks in a word.
 function Get-FormPlanLines {
     param($Place, $Plan)

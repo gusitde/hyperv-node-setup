@@ -23,7 +23,7 @@ function global:Set-HVFormRun {
     $net = @{ name = 'Check the network'; status = 'Success' }
     $pass = @(@{ State = 'InProgress'; Parts = @($net, @{ name = 'Check the directory'; status = 'InProgress' }) },
         @{ State = 'Succeeded'; Parts = @($net, @{ name = 'Check the directory'; status = 'Success' }) })
-    $a.Script = @{ Validate = $pass; Deploy = $pass }
+    $a.Script = @{ Validate = $pass; Deploy = @(Get-HVFormDeployScript) }
     $a.Check = @('InProgress', 'Succeeded')
     $a.CheckLeft = @()
     $a.Why = ''
@@ -34,6 +34,19 @@ function global:Set-HVFormRun {
         @{ Name = 'NIC2'; Kind = 'Example 25Gb Adapter #2'; Up = $true; Speed = 25000000000; Addresses = @() },
         @{ Name = 'SLOT 1 Port 1'; Kind = 'Example Gigabit Adapter'; Up = $true; Speed = 1000000000; Addresses = @('169.254.10.20') },
         @{ Name = 'SLOT 1 Port 2'; Kind = 'Example Gigabit Adapter #2'; Up = $false; Speed = 0; Addresses = @() })
+}
+
+# What Azure reports of a deployment that passes, look by look: one part, with parts of its own. One of those is
+# done, one runs and then succeeds, one has not started.
+function global:Get-HVFormDeployScript {
+    $looks = @()
+    foreach ($state in 'InProgress', 'Success') {
+        $inner = @(@{ name = 'Check the requirements'; status = 'Success' }, @{ name = 'Create the cluster'; status = $state })
+        $inner += @{ name = 'Finalize'; status = 'NotStarted' }
+        $says = @{ InProgress = 'InProgress'; Success = 'Succeeded' }[$state]
+        $looks += @{ State = $says; Parts = @(@{ name = 'Deploy the system'; status = $state; steps = $inner }) }
+    }
+    return $looks
 }
 
 # Azure holds settings already: in that mode and state, with the plan that the wizard would send.
@@ -59,6 +72,11 @@ function global:Get-HVFormSettingsJson {
         $s.Parts = @($look.Parts)
     }
     $sent = ("$($s.Body)" | ConvertFrom-Json).properties
+    # what Azure adds on its own to the settings that it holds
+    $unit = @($sent.deploymentConfiguration.scaleUnits)[0]
+    $unit | Add-Member -NotePropertyName sbePartnerInfo -NotePropertyValue ([pscustomobject]@{ credentialList = @() }) -Force
+    $unit.deploymentData | Add-Member -NotePropertyName assemblyInfo -NotePropertyValue ([pscustomobject]@{ packageVersion = '12.0.0.0' }) -Force
+    $unit.deploymentData.cluster | Add-Member -NotePropertyName hardwareClass -NotePropertyValue 'Medium' -Force
     $status = [pscustomobject]@{ status = "$($s.State)"; steps = @($s.Parts | ForEach-Object { [pscustomobject]$_ }) }
     $reported = [pscustomobject]@{ validationStatus = $null; deploymentStatus = $null }
     if ($s.Mode -eq 'Deploy') { $reported.deploymentStatus = $status } else { $reported.validationStatus = $status }

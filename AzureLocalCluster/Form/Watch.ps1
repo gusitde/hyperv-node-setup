@@ -3,16 +3,21 @@
 # when Azure names an end state. The watch never sends anything. A window that is closed does not stop Azure: a
 # later run of the task finds the run and goes on watching.
 
-# The parts of a run as Azure reports them, as flat rows: @{ Name; Status; Said; Inner }. A part is followed by
-# its own parts (Inner). Said: Azure's own words for a part that failed.
+# The parts of a run as Azure reports them, as flat rows: @{ Name; Status; Said; Level }. A part (level 1) is
+# followed by its own parts (level 2), and each of those by its own (level 3). Azure reports a validation as about
+# twenty parts, and a deployment as one part with about fifty parts of its own. Said: Azure's own words for a part
+# that failed.
 function Get-FormParts {
     param($Status)
-    $row = { param($part, $inner) @{ Name = "$($part.name)"; Status = "$($part.status)"; Inner = $inner
+    $row = { param($part, $level) @{ Name = "$($part.name)"; Status = "$($part.status)"; Level = $level
             Said = ((@($part.exception | Where-Object { "$_".Trim() }) -join ' ') -replace '\s+', ' ').Trim() } }
     $rows = @()
     foreach ($part in @($Status.steps | Where-Object { $_ })) {
-        $rows += & $row $part $false
-        $rows += @($part.steps | Where-Object { $_ } | ForEach-Object { & $row $_ $true })
+        $rows += & $row $part 1
+        foreach ($inner in @($part.steps | Where-Object { $_ })) {
+            $rows += & $row $inner 2
+            $rows += @($inner.steps | Where-Object { $_ } | ForEach-Object { & $row $_ 3 })
+        }
     }
     return $rows
 }
@@ -23,14 +28,18 @@ function Test-FormPartFailed {
     return ($Status -match 'Error|Fail')
 }
 
-# Shows each part whose state changed since the last look: a part of its own line; a part of a part only when it
-# failed. $Seen keeps what was shown.
+# Shows each part whose state changed since the last look. A part has a line of its own. A part of a part has
+# one when it failed, or when the run is one part alone (a deployment): its parts are then what the run does. A
+# part that has not started, or that Azure left out, is not shown. $Seen keeps what was shown.
 function Write-FormPartsNew {
     param($Status, [hashtable]$Seen)
-    foreach ($row in @(Get-FormParts -Status $Status)) {
-        $key = "$($row.Inner)|$($row.Name)"
+    $rows = @(Get-FormParts -Status $Status)
+    $alone = (@($rows | Where-Object { $_.Level -eq 1 }).Count -eq 1)
+    foreach ($row in $rows) {
+        $key = "$($row.Level)|$($row.Name)"
         $failed = Test-FormPartFailed -Status $row.Status
-        $quiet = (-not $row.Status -or $row.Status -eq 'NotStarted' -or "$($Seen[$key])" -eq $row.Status -or ($row.Inner -and -not $failed))
+        $shown = ($row.Level -eq 1 -or $failed -or ($alone -and $row.Level -eq 2))
+        $quiet = (-not $shown -or $row.Status -in '', 'NotStarted', 'Skipped' -or "$($Seen[$key])" -eq $row.Status)
         if ($quiet) { continue }
         $Seen[$key] = $row.Status
         $kind = @('INFO', 'WARN')[[int]$failed]
@@ -86,7 +95,8 @@ function Wait-FormRun {
 }
 
 # Shows what failed in a run that ended badly, in Azure's own words, on lines that do not break in a word.
-# Returns how many parts failed.
+# Returns how many parts failed: counted where Azure names them most exactly, so a part that failed because one of
+# its own parts did is not counted twice.
 function Write-FormFailed {
     param($Now)
     $failed = @(Get-FormParts -Status $Now.Parts | Where-Object { Test-FormPartFailed -Status $_.Status })
@@ -97,7 +107,8 @@ function Write-FormFailed {
         Write-Line 'WARN' $parts[0]
         foreach ($more in @($parts | Select-Object -Skip 1)) { Write-Line '' $more }
     }
-    return $failed.Count
+    $deepest = @($failed | ForEach-Object { [int]$_.Level } | Sort-Object -Descending)[0]
+    return @($failed | Where-Object { [int]$_.Level -eq $deepest }).Count
 }
 
 # The settings as Azure holds them when a run has ended: read up to four times, because the settings can show the

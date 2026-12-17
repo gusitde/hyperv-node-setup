@@ -551,7 +551,8 @@ a server in the field, and each is a line that the wizard reads before it acts:
   Setup reading the system image, so its old system is gone and what runs there is the installer.
 - **What Azure validated is what Azure deploys.** Task 15.4 sends the settings back as Azure holds
   them after the validation, with the mode changed and nothing else: no value is typed or built again
-  between the two. Without a validation that succeeded nothing is sent.
+  between the two. What Azure added to the settings on its own (what it found of the hardware, its
+  own packages) is Azure's and is not sent back. Without a validation that succeeded nothing is sent.
 - **A deployment is watched, never repeated blindly.** Azure works alone for hours. The task reads
   where the deployment stands before it sends anything: a deployment that runs is watched, a formed
   cluster is left alone, and one that stopped at a part goes on from that part.
@@ -568,8 +569,10 @@ a server in the field, and each is a line that the wizard reads before it acts:
   mode, in the shape of Microsoft's own template. Each part of Azure's validation is shown as Azure
   reports it, and what Azure refuses in Azure's own words. Task 15.4 sends the settings that Azure
   validated, unchanged, in deploy mode, on the typed name of the cluster, and watches the
-  deployment. A window that is closed does not stop Azure: the task finds the deployment again. In
-  this version a cluster is formed from one server, without a witness; more servers join in step 16.
+  deployment: Azure reports it as one part with about fifty parts of its own, and each is shown when
+  it starts and when it ends. A window that is closed does not stop Azure: the task finds the
+  deployment again, and a yes to watching never sends one. In this version a cluster is formed from
+  one server, without a witness; more servers join in step 16.
 - **17 December 2026: step 15 begins: the directory and Azure (tasks 15.1 and 15.2).** Task 15.1
   lets Microsoft's own tool make the unit of the new cluster and its deployment account, and reads
   them back. Task 15.2 makes in Azure what Microsoft's template for a deployment makes: the vault,

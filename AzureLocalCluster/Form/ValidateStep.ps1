@@ -98,6 +98,6 @@ function Test-FormValidateStep {
     if ($end.State -ne 'Succeeded') { $state = "$($end.State)" }
     $bad = "Azure's validation ended as $($state): $($Step.Data.Failed) part(s) failed, Azure's own words are above. Mend the cause and choose this step again"
     if ($state -ne 'Succeeded' -or $now.Mode -ne 'Validate') { return (New-StepCheck -Ok $false -Bad $bad) }
-    $parts = @(Get-FormParts -Status $now.Validation | Where-Object { -not $_.Inner }).Count
+    $parts = @(Get-FormParts -Status $now.Validation | Where-Object { $_.Level -eq 1 }).Count
     return (New-StepCheck -Ok $true -Good "Azure's validation of $($place.Cluster): Succeeded, $parts part(s) reported")
 }

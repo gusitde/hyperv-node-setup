@@ -1,5 +1,6 @@
 # Task 15.4 for real: Azure forms the cluster. The task sends the settings that Azure validated, as Azure holds
-# them, in deploy mode: not one value is typed or built again between the validation and the deployment. Azure
+# them, in deploy mode: not one value is typed or built again between the validation and the deployment. What
+# Azure added to the settings on its own is left out: it is not part of what a deployment is asked with. Azure
 # then works alone for two to three hours: it joins the server to the domain, makes the pool on its data drives
 # and the volumes of the system, forms the cluster and brings up its services in Azure. The task shows each part
 # as Azure reports it. A window that is closed does not stop Azure: the task finds the deployment again and goes
@@ -85,13 +86,11 @@ function Set-FormDeployPlan {
     return ''
 }
 
-# Sends the settings that Azure holds, unchanged, in deploy mode. Returns the operation that Azure names.
+# Sends the settings that Azure holds, with their values unchanged, in deploy mode (Form/Settings.ps1). Returns
+# the operation that Azure names.
 function Send-FormDeployment {
     param($Place, $Now)
-    $held = $Now.Properties
-    $properties = [ordered]@{ arcNodeResourceIds = @($held.arcNodeResourceIds); deploymentMode = 'Deploy' }
-    $properties.deploymentConfiguration = $held.deploymentConfiguration
-    $body = [ordered]@{ properties = $properties } | ConvertTo-Json -Depth 20 -Compress
+    $body = New-FormDeployBody -Held $Now.Properties
     $operation = Send-FormSettings -Place $Place -Body $body -Mode 'Deploy'
     Write-Line 'OK' "Azure took the plan of $($Place.Cluster) for the deployment. It works alone from here, two to three hours."
     Write-Line 'INFO' 'This window may stay open or be closed: Azure goes on, and this task finds the deployment again.'

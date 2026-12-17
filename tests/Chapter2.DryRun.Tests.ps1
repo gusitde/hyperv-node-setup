@@ -137,7 +137,7 @@ Describe 'Chapter 2 as a dry run' {
             'Reset-InstallServerDone', 'Set-FormDirectoryPlan', 'Invoke-FormDirectoryStep', 'New-FormDirectoryObjects', 'Set-FormAzurePlan',
             'Invoke-FormAzureStep', 'New-FormVault', 'Add-FormRole', 'Add-FormRoles', 'Set-FormSecret', 'New-FormIntent',
             'New-FormHostNetwork', 'New-FormDeploymentData', 'New-FormSettingsBody', 'Set-FormValidatePlan', 'Invoke-FormValidateStep',
-            'Set-FormDeployAsk', 'Set-FormDeployPlan', 'Invoke-FormDeployStep')
+            'Set-FormDeployAsk', 'Set-FormDeployPlan', 'Invoke-FormDeployStep', 'New-FormDeployBody')
         # A command of Windows that changes something is CALLED in one part only, the install of the tools, and there are exactly
         # three. The parser of PowerShell finds the calls: a command that a text only names (the command line a task shows) is none.
         $found = @{}
