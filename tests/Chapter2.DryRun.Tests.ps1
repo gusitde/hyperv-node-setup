@@ -204,7 +204,7 @@ Describe 'Chapter 2 as a dry run' {
             'NewSystem/ArcStep.ps1' = @('Invoke-AzStackHciArcInitialization')
             'Form/Directory.ps1' = @('New-HciAdObjectsPreCreation')
             'Form/Azure.ps1' = @('Invoke-AzRestMethod', 'New-AzRoleAssignment', 'Set-AzContext', 'Set-AzKeyVaultSecret')
-            'Form/Deployment.ps1' = @('Invoke-AzRestMethod') }
+            'Form/Requests.ps1' = @('Invoke-AzRestMethod') }
         foreach ($part in $may.Keys) { @($found[$part]) | Should -Be $may[$part] -Because $part }
         # Chapter 2 sends an iDRAC a change from one part only, the one of the install (Idrac/Change.ps1). Every other part
         # sends nothing but reads: where it sends a request itself, the request names no method, and a request without one
