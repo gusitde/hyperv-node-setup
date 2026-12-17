@@ -1,0 +1,137 @@
+# Task 15.4 for real: Azure forms the cluster. The task sends the settings that Azure validated, as Azure holds
+# them, in deploy mode: not one value is typed or built again between the validation and the deployment. Azure
+# then works alone for two to three hours: it joins the server to the domain, makes the pool on its data drives
+# and the volumes of the system, forms the cluster and brings up its services in Azure. The task shows each part
+# as Azure reports it. A window that is closed does not stop Azure: the task finds the deployment again and goes
+# on watching. A deployment that stopped at a part goes on from that part when the same settings are sent again.
+# From the first part on the data drives of the server belong to the new cluster: the question is answered with
+# the name of the cluster.
+
+# The task, from its texts in the data file.
+function New-ChapterTwoRealStep15x4 {
+    param($Data)
+    $step = @{ Id = "$($Data.Id)"; Name = "$($Data.Name)"; Marks = @($Data.Marks); What = @($Data.What); Why = @($Data.Why); Risk = @($Data.Risk)
+        Changes = 'azure'; Ask = 'Form the cluster now?'; Command = "$($Data.Command)"
+        Data = @{ Reads = "$($Data.Reads)"; Place = $null; End = $null; Kind = ''; Failed = 0 } }
+    $step.Ready = { param($c, $s) Set-FormDeployPlan -Ctx $c -Step $s }
+    $step.Action = { param($c, $s) Invoke-FormDeployStep -Ctx $c -Step $s }
+    $step.Check = { param($c, $s) Test-FormDeployStep -Ctx $c -Step $s }
+    return (New-FlowStep @step)
+}
+
+# Where the deployment stands, from what Azure holds: none (no plan has passed the validation), start (a plan has
+# passed and waits), running (Azure deploys), again (a deployment stopped before its end), formed (it succeeded).
+function Get-FormDeployKind {
+    param($Now)
+    if ($Now.Mode -eq 'Deploy' -and $Now.State -eq 'Succeeded') { return 'formed' }
+    if ($Now.Mode -eq 'Deploy' -and (Test-FormEndState -State $Now.State)) { return 'again' }
+    if ($Now.Mode -eq 'Deploy') { return 'running' }
+    if ($Now.Mode -eq 'Validate' -and $Now.State -eq 'Succeeded') { return 'start' }
+    return 'none'
+}
+
+# What Azure holds as the validated plan, in words: the cluster, its servers, its addresses and its ports.
+function Get-FormHeldLines {
+    param($Place, $Now)
+    $data = @($Now.Properties.deploymentConfiguration.scaleUnits)[0].deploymentData
+    $servers = @($data.physicalNodes | ForEach-Object { "$($_.name) ($($_.ipv4Address))" }) -join ', '
+    $pool = @(@($data.infrastructureNetwork)[0].ipPools)[0]
+    $ports = @($data.hostNetwork.intents | ForEach-Object { "$(@($_.trafficType) -join ' and ') on $(@($_.adapter) -join ', ')" }) -join '; '
+    $texts = @("the cluster $($data.cluster.name) from $servers, in the domain $($data.domainFqdn)")
+    $texts += "its services on $($pool.startingAddress) to $($pool.endingAddress); $ports"
+    $lines = @("What Azure holds and has validated for $($Place.Cluster), and deploys:")
+    foreach ($text in $texts) {
+        $parts = @(Split-ChapterTwoText -Text $text -Width 88)
+        $lines += "- $($parts[0])"
+        $lines += @($parts | Select-Object -Skip 1 | ForEach-Object { "  $_" })
+    }
+    return $lines
+}
+
+# The question of the task for where the deployment stands. A deployment that only is watched changes nothing
+# more: its question is a plain yes. Every other one is answered with the name of the cluster.
+function Set-FormDeployAsk {
+    param($Step, $Place, [string]$Kind, $Now)
+    $Step.Word = "$($Place.Cluster)"
+    $Step.Hint = "the name of the cluster ($($Place.Cluster))"
+    $Step.Ask = "Form the cluster $($Place.Cluster) now? Its server and its data drives then belong to it."
+    if ($Kind -eq 'again') { $Step.Ask = "The deployment of $($Place.Cluster) stopped (Azure says $($Now.State)). Let Azure go on from there?" }
+    if ($Kind -ne 'running') { return }
+    $Step.Word = ''
+    $Step.Hint = ''
+    $Step.Ask = "A deployment of $($Place.Cluster) runs in Azure (it says $($Now.State)). Watch it here?"
+}
+
+# Prepares the task before its head is shown. Returns why it is left out, or ''. A window that is signed in to
+# Azure reads where the deployment stands; one that is not asks with the name of the cluster, and the task reads
+# after the sign-in.
+function Set-FormDeployPlan {
+    param($Ctx, $Step)
+    $place = Get-FormPlace
+    $leftOut = Get-FormBasicsLeftOut -Place $place -Need 'Az.Accounts', 'Az.Resources'
+    if ($leftOut) { return $leftOut }
+    $Step.Data.Place = $place
+    Set-FormDeployAsk -Step $Step -Place $place -Kind 'start' -Now $null
+    if (-not (Test-ChapterTwoAzureWindow -Subscription "$($place.Subscription)")) { return '' }
+    $now = Get-FormSettings -Place $place
+    $kind = Get-FormDeployKind -Now $now
+    $said = 'it holds no plan'
+    if ($now.There) { $said = "it says $($now.State) in $($now.Mode) mode" }
+    if ($kind -eq 'none') { return "Azure has not validated a plan for $($place.Cluster) ($said): task 15.3 does" }
+    if ($kind -eq 'formed') { return "Azure reports the deployment of $($place.Cluster) as Succeeded already: the cluster is formed" }
+    Set-FormDeployAsk -Step $Step -Place $place -Kind $kind -Now $now
+    $Step.What = @($Step.What) + @(Get-FormHeldLines -Place $place -Now $now)
+    return ''
+}
+
+# Sends the settings that Azure holds, unchanged, in deploy mode. Returns the operation that Azure names.
+function Send-FormDeployment {
+    param($Place, $Now)
+    $held = $Now.Properties
+    $properties = [ordered]@{ arcNodeResourceIds = @($held.arcNodeResourceIds); deploymentMode = 'Deploy' }
+    $properties.deploymentConfiguration = $held.deploymentConfiguration
+    $body = [ordered]@{ properties = $properties } | ConvertTo-Json -Depth 20 -Compress
+    $operation = Send-FormSettings -Place $Place -Body $body -Mode 'Deploy'
+    Write-Line 'OK' "Azure took the plan of $($Place.Cluster) for the deployment. It works alone from here, two to three hours."
+    Write-Line 'INFO' 'This window may stay open or be closed: Azure goes on, and this task finds the deployment again.'
+    return $operation
+}
+
+# The work of the task: the sign-in, where the deployment stands, then the plan is sent or a deployment that runs
+# is watched. Without a plan that passed the validation nothing is sent. What failed is shown in Azure's words.
+function Invoke-FormDeployStep {
+    param($Ctx, $Step)
+    $place = $Step.Data.Place
+    $null = Open-FormAzure -Place $place
+    $now = Get-FormSettings -Place $place
+    $kind = Get-FormDeployKind -Now $now
+    $Step.Data.Kind = $kind
+    if ($kind -eq 'none') { throw "Azure has not validated a plan for $($place.Cluster): task 15.3 does. Nothing was sent" }
+    if ($kind -eq 'formed') { return }
+    $operation = ''
+    $runs = "The deployment of $($place.Cluster) runs in Azure already (it says $($now.State)): nothing is sent, the task watches it."
+    if ($kind -eq 'running') { Write-Line 'INFO' $runs }
+    else { $operation = Send-FormDeployment -Place $place -Now $now }
+    $Step.Data.End = Wait-FormRun -Place $place -Mode 'Deploy' -Operation $operation -Minutes ([int]$script:FormWatch.Deploy)
+    if ($Step.Data.End.Ended -and $Step.Data.End.State -ne 'Succeeded') { $Step.Data.Failed = Write-FormFailed -Now $Step.Data.End }
+}
+
+# Reads the task back from Azure: the settings stand in deploy mode and Azure reports the deployment as
+# Succeeded. A deployment that still runs is not taken for one that ended.
+function Test-FormDeployStep {
+    param($Ctx, $Step)
+    $place = $Step.Data.Place
+    $formed = "Azure reports the deployment of $($place.Cluster) as Succeeded"
+    if ($Step.Data.Kind -eq 'formed') { return (New-StepCheck -Ok $true -Good "$formed (it was formed before this run)") }
+    $end = $Step.Data.End
+    $late = "the deployment of $($place.Cluster) still runs in Azure after $($end.Minutes) minutes here (it says $($end.State))"
+    $late = "$($late): choose step 15 again, this task goes on watching"
+    if (-not $end.Ended) { return (New-StepCheck -Ok $false -Bad $late) }
+    $now = Get-FormSettingsEnded -Place $place -Mode 'Deploy'
+    $state = "$($now.State)"
+    if ($end.State -ne 'Succeeded') { $state = "$($end.State)" }
+    $bad = "Azure's deployment ended as $($state): $($Step.Data.Failed) part(s) failed, Azure's own words are above. Mend the cause and choose this step"
+    $bad = "$bad again: Azure goes on from the part that failed"
+    if ($state -ne 'Succeeded' -or $now.Mode -ne 'Deploy') { return (New-StepCheck -Ok $false -Bad $bad) }
+    return (New-StepCheck -Ok $true -Good "$formed, after $($end.Minutes) minutes in this window")
+}

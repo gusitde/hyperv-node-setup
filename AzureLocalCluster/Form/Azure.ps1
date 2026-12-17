@@ -29,6 +29,20 @@ function Get-FormPlace {
     return $place
 }
 
+# Why a task of step 15 that works in Azure is left out, or '': a tool for it is not on this server ($Need names
+# the modules), or the parameters file does not say yet where the cluster lives in Azure and how it is named.
+function Get-FormBasicsLeftOut {
+    param($Place, [string[]]$Need)
+    $gone = @(Get-ChapterTwoToolState | Where-Object { $Need -contains $_.Tool.Name -and $_.State -ne 'there' } | ForEach-Object { "$($_.Tool.Name)" })
+    if ($gone.Count -gt 0) { return "a tool for it is not on this server ($($gone -join ', ')): task 7.1 installs it" }
+    if (@('Tenant', 'Subscription', 'Group', 'Region' | Where-Object { -not $Place[$_] }).Count -gt 0) {
+        return 'task 7.2 has not said yet where the new cluster lives in Azure'
+    }
+    $named = ($Place.Cluster -and $Place.Vault -and @($Place.Servers).Count -gt 0)
+    if (-not $named) { return 'task 9.2 has not named the cluster, its vault and its servers yet' }
+    return ''
+}
+
 # This window signed in to Azure and working in the subscription of the new cluster: the sign-in that an earlier
 # task made in this window, or a sign-in with a code now. Returns the account that is signed in.
 function Open-FormAzure {
