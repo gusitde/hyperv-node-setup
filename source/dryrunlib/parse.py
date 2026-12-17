@@ -1,13 +1,14 @@
-"""Cuts the stored console text of one run into cards: one card per step, and cards for what is not a step
+"""Cuts the stored console text of one run into cards: one card per task of the wizard (the console says TASK n/m; this
+code still calls it a step), and cards for what is not a task
 (the start, the first page, the questions, the dry run, the results table, the closing lines).
 
 A card is a dict: kind (start, block, section, question, after, step, table, closing), title, lines, and for a
 step also id, name, flags and result. Every line of a card comes from the stored run; nothing is added to it."""
 import re
 
-STEP_HEAD = re.compile(r'^  STEP (\d+)/(\d+)  (\S+)  (.+?)((?:  \[[^\]]+\])*)$')
+STEP_HEAD = re.compile(r'^  TASK (\d+)/(\d+)  (\S+)  (.+?)((?:  \[[^\]]+\])*)$')
 TABLE_MARK = re.compile(r'^  ={72}$')
-TABLE_ROW = re.compile(r'^  ([\dMCTIOR]\.\d[a-c]?) +(.+?) +(OK|DONE|FAIL|SKIP|STOP|LEFT) +(\S+)$')
+TABLE_ROW = re.compile(r'^  ([\dMCTIOR]\.\d+[a-c]?) +(.+?) +(OK|DONE|FAIL|SKIP|STOP|LEFT) +(\S+)$')
 SECTION = re.compile(r'^==== (.+?) =+$')
 BLOCK = re.compile(r'^-- ([^\s-].*?) -{6,}$')
 ASK = re.compile(r'^  ASK ')

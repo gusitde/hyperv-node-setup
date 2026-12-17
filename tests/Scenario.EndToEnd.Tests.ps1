@@ -6,8 +6,8 @@
 
 BeforeAll {
     . (Join-Path $PSScriptRoot 'Helpers/Load.ps1')
-    $script:P1 = @('1.1', '1.2', '1.3', '1.4', '1.5', '1.6', '1.7', '1.8', '1.9')
-    $script:P2 = @('2.1', '2.2', '2.3', '2.4a', '2.4b', '2.4c', '2.5', '2.6')
+    $script:P1 = @('1.1', '1.2', '1.3', '1.4', '1.5', '1.6', '1.7', '1.8', '1.9', '1.10')
+    $script:P2 = @('2.1', '2.2', '2.2a', '2.3', '2.4a', '2.4b', '2.4c', '2.5', '2.6')
     $script:P3 = @('3.1', '3.2', '3.3', '3.4', '3.5')
     $script:P4 = @('4.1', '4.2', '4.3', '4.4')
     $script:Shown = @{}
@@ -38,7 +38,7 @@ Describe 'End to end: one stand-in server, nine runs' {
 
     It 'run 1: the dry run of step 1 on the blank host: what is to do, nothing changed' {
         Set-HVCanAsk $false
-        & $script:Run 'run1' @() @{ SwitchName = 'ExtSwitch'; NetAdapterName = @('1'); IsoPath = $script:Iso }
+        & $script:Run 'run1' @() @{ SwitchName = 'ExtSwitch'; NetAdapterName = @('1'); IsoPath = $script:Iso; VMInstallOS = $false }
         $script:Code | Should -Be 0
         $script:Changing['run1'] | Should -Be 0
         @(Get-HVE2ETableRows).Count | Should -Be 0 -Because 'a dry run has no tasks and no results table'
@@ -49,12 +49,12 @@ Describe 'End to end: one stand-in server, nine runs' {
     It 'run 2: step 1 from the first page: the questions, then the tasks up to the restart' {
         Set-HVCanAsk $true
         Enable-HVMarking
-        $a = @('1', '', '', '10.10.50.0/24', '', 'ExtSwitch', '', '', '', '', '', '', '', $script:Iso, 'n', 'y', 'y', 'yes', 'y', 'y')
+        $a = @('1', '', '', '10.10.50.0/24', '', 'ExtSwitch', '', '', '', '', '', '', '', $script:Iso, 'n', 'n', 'y', 'y', 'yes', 'y', 'y')
         & $script:Run 'run2' $a
         $script:Code | Should -Be 10
         $chain = 'Rename-NetAdapter,Rename-NetAdapter,Rename-NetAdapter,Rename-NetAdapter,Initialize-Disk,New-Partition,Format-Volume'
         @(Get-HVChangeCalls) -join ',' | Should -Be ($chain + ',New-NetFirewallRule,New-NetFirewallRule,Install-WindowsFeature')
-        $rows = New-HVE2EExpected $script:P1 'LEFT' @{ '1.1' = 'OK'; '1.2' = 'OK'; '1.3' = 'OK'; '1.4' = 'OK' }
+        $rows = New-HVE2EExpected $script:P1 'LEFT' @{ '1.1' = 'OK'; '1.2' = 'OK'; '1.3' = 'OK'; '1.4' = 'OK'; '1.9' = 'DONE' }
         Test-HVE2ERows $rows @('1.1', '1.2', '1.3', '1.4')
         (Get-HVConsoleMatch 'Type yes').Count | Should -Be 1 -Because 'only the erase of the disk is asked with the typed yes'
         (Get-HVLineMatch '^WARN Windows must restart for Hyper-V').Count | Should -Be 1
@@ -65,8 +65,8 @@ Describe 'End to end: one stand-in server, nine runs' {
         Set-HVOneIp
         & $script:Run 'run3' @('1', 'y', 'y', 'y', 'y', 'y', '', 'X')
         $script:Code | Should -Be 0
-        $rows = New-HVE2EExpected $script:P1 'OK' @{ '1.1' = 'DONE'; '1.2' = 'DONE'; '1.3' = 'DONE'; '1.4' = 'DONE' }
-        Test-HVE2ERows $rows @('1.5', '1.6', '1.7', '1.8', '1.9')
+        $rows = New-HVE2EExpected $script:P1 'OK' @{ '1.1' = 'DONE'; '1.2' = 'DONE'; '1.3' = 'DONE'; '1.4' = 'DONE'; '1.9' = 'DONE' }
+        Test-HVE2ERows $rows @('1.5', '1.6', '1.7', '1.8', '1.10')
         (Get-HVLineMatch '^OK Step 1 is complete').Count | Should -Be 1
         (Get-HVLineMatch '^OK checked: 12 checks read: 11 PASS, 0 WARN, 1 FAIL').Count | Should -Be 1 -Because 'the ISO is still in the DVD drive'
     }
@@ -97,7 +97,7 @@ Describe 'End to end: one stand-in server, nine runs' {
         $script:Code | Should -Be 0
         @($global:HVAdCalls) | Should -Be @('HV-NODE-01 +12 flag=True', 'AZL-N1 +4 flag=True', 'AZL-N2 +4 flag=True', 'AZL-N3 +4 flag=True')
         $rows = New-HVE2EExpected $script:P2 'OK' @{ '2.1' = 'DONE'; '2.2' = 'DONE' }
-        Test-HVE2ERows $rows @('2.3', '2.4a', '2.4b', '2.4c', '2.5', '2.6')
+        Test-HVE2ERows $rows @('2.2a', '2.3', '2.4a', '2.4b', '2.4c', '2.5', '2.6')
         (Get-HVLineMatch '^OK Step 2 is complete').Count | Should -Be 1
     }
 
@@ -126,9 +126,9 @@ Describe 'End to end: one stand-in server, nine runs' {
         $script:Changing['run9'] | Should -Be 0
         @($global:HVAdCalls).Count | Should -Be 0
         $done = @{ '3.4' = 'SKIP' }
-        $rows = (New-HVE2EExpected $script:P1 'DONE' @{ '1.9' = 'OK' }) + (New-HVE2EExpected $script:P2 'DONE' @{ '2.6' = 'OK' })
+        $rows = (New-HVE2EExpected $script:P1 'DONE' @{ '1.10' = 'OK' }) + (New-HVE2EExpected $script:P2 'DONE' @{ '2.6' = 'OK' })
         $rows += (New-HVE2EExpected ($script:P3 + $script:P4) 'OK' $done)
-        Test-HVE2ERows $rows @('1.9', '2.6', '3.1', '3.2', '3.3', '3.4', '3.5', '4.1', '4.2', '4.3', '4.4')
+        Test-HVE2ERows $rows @('1.10', '2.6', '3.1', '3.2', '3.3', '3.4', '3.5', '4.1', '4.2', '4.3', '4.4')
     }
 
     It 'all tasks were shown, and the dry runs and the second pass changed nothing' {

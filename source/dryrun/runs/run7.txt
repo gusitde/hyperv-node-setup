@@ -3,12 +3,12 @@
  HYPER-V NODE SETUP 
 ███▓▓▓▒▒▒░░░
   Dell host to Hyper-V node, linked with Azure Local  
-V 2.1.1
+V 2.4.5
   set up ─ link ─ scan ─ report ─ move
   Every run is logged next to the script  -  Ctrl+C exits at any time
   ──────────────────────────────────────────────────────────────────────
 
-  This walks you through one phase at a time. Nothing is changed without
+  This walks you through one step at a time. Nothing is changed without
   showing you first and asking.
 
 ==== SERVER ==================================================================
@@ -23,33 +23,60 @@ V 2.1.1
 
   What would you like to do?
 
-     1) Phase 1 - Set up this node         done (2026-12-08 09:00)
-     2) Phase 2 - Link with the cluster    done (2026-12-08 09:00)
-     3) Phase 3 - Scan both sides          not run yet
-     4) Phase 4 - Create the report        not run yet
-     5) Phase 5 - Move VMs                 not run yet
-     6) Check the test VM: is it ready to move?
-     7) Prepare the test VM for a move (the ISO leaves it)
-     8) Settings: show them, or have the questions asked again
-     9) Exit
+  Helpers
+     R) Day 0: validate this server and this account before anything else (it only reads)
+     D) Storage: make a RAID drive for the VMs (before step 1, only where it is needed)
+     T) Check the test VM: is it ready to move?
+     P) Prepare the test VM for a move (the ISO leaves it)
+     F) Fix issues: helpers for what the report found on the VMs (each is explained and asked)
+     S) Settings: show them, or have the questions asked again
+     L) Logs: collect them in one zip for support (it only reads, and writes one zip file)
+     U) Update: put a newer version of the wizard into this folder (what you have done stays)
+     I) Import: bring what an earlier install saved into this folder (its folder is not changed)
+     X) Exit
+
+  Chapter 1 - The loaner: prepare it, scan the workloads, move the first workloads
+ √   1) Step 1 - Set up this node            done (step ended 2026-12-08 09:00)
+ √   2) Step 2 - Link with the cluster       done (step ended 2026-12-08 09:00)
+     3) Step 3 - Scan both sides             not run yet
+     4) Step 4 - Create the report           not run yet
+     5) Step 5 - Move VMs                    not run yet
+     6) Step 6 - Migration report            not run yet
+
+  Chapter 2 - The new cluster: free one node, build the cluster on it, bring the others over
+     7) Step 7 - Check the requirements      not run yet
+     8) Step 8 - Give the rights             not run yet
+     9) Step 9 - Set the parameters          not run yet
+    10) Step 10 - Check the plan             not run yet
+    11) Step 11 - Pause one node             not run yet
+    12) Step 12 - Hand over the paused node  not run yet
+    13) Step 13 - Check a server             not run yet
+    14) Step 14 - Install a server           not run yet
+    15) Step 15 - Form the cluster           not run yet
+    16) Step 16 - Add a server               not run yet
+    17) Step 17 - Take down the old cluster  not run yet
+
+  Marks: √ done   ! not complete, stopped or failed   ~ has dry-run tasks   no mark: not run yet
+  Status: chapter 1: 2 of 6 steps done; chapter 2: 0 of 11 steps done
 
   ASK       choice # [3]
   TYPED 3
+  OK    checked for step 3: present on HV-NODE-01: 11 modules, 3 features, 3 programs (each is named in the detail log)
 
--- Phase 3 - Scan both sides -------------------------------------------------
+-- Step 3 - Scan both sides --------------------------------------------------
   Reads this host and every node of the cluster AZL-OLD.
-  It changes nothing on either side: the one step that writes, the transfer test, is asked on its own.
+  It changes nothing on either side: the one task that writes, the transfer test, is asked on its own.
   What it finds is saved next to the script.
 
-  STEP 1/5  3.1  This host
-  [░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░]  0/5 steps
+  TASK 1/5  3.1  This host
+  [░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░]  0/5 tasks
       What: reads the processors, the memory, the data volume and the VMs of this host.
       Why:  the cluster's VMs are sized against what this host can give.
   INFO  Reading this host (HV-NODE-01) ...
   OK    checked: HV-NODE-01: 64 logical processors, 512 GB memory, V: 6.37 TB (6.36 TB free), 1 VM(s)
 
-  STEP 2/5  3.2  The cluster
-  [██████░░░░░░░░░░░░░░░░░░░░░░░░]  1/5 steps
+  TASK 2/5  3.2  The cluster
+  [██████░░░░░░░░░░░░░░░░░░░░░░░░]  1/5 tasks
       What: reads every node that is up: its hardware, its VMs with their sizes, the health of the storage.
       Why:  these are the VMs that would move; what stops one of them is found here.
   INFO  Reading the cluster AZL-OLD ...
@@ -58,14 +85,14 @@ V 2.1.1
   INFO  AZL-N3: 1 VM(s)
   OK    checked: AZL-OLD: 3 of 3 node(s) scanned, 4 VM(s)
 
-  STEP 3/5  3.3  The path
-  [████████████░░░░░░░░░░░░░░░░░░]  2/5 steps
+  TASK 3/5  3.3  The path
+  [████████████░░░░░░░░░░░░░░░░░░]  2/5 tasks
       What: reads the link speed of both sides and this host's live-migration settings.
       Why:  the time a move takes depends on the slowest part of this path.
   OK    checked: the slowest link between the two sides: 25.0 Gbps
 
-  STEP 4/5  3.4  Transfer test  [WRITES TEST FILES]
-  [██████████████████░░░░░░░░░░░░]  3/5 steps
+  TASK 4/5  3.4  Transfer test  [WRITES TEST FILES]
+  [██████████████████░░░░░░░░░░░░]  3/5 tasks
       What: writes a 1 GB test file to V: on this host and one to the temp folder of AZL-N1 (ADMIN$\Temp),
             reads it back from the node and deletes both. Nothing else on the node is touched.
       Why:  the move time in the report then rests on a measured rate, not on an assumption.
@@ -76,10 +103,10 @@ V 2.1.1
   TYPED y
   OK    checked: measured with AZL-N1: 880 MB/s from the node, 905 MB/s to it; this host's data volume takes 311 MB/s
 
-  STEP 5/5  3.5  Save
-  [████████████████████████░░░░░░]  4/5 steps
+  TASK 5/5  3.5  Save
+  [████████████████████████░░░░░░]  4/5 tasks
       What: shows the VMs of both sides and saves the scan and the VM list next to the script.
-      Why:  phase 4 makes the report from the saved scan, as often as you like.
+      Why:  step 4 makes the report from the saved scan, as often as you like.
 
 ==== VMS ON THIS HOST (HV-NODE-01) ===========================================
 
@@ -98,8 +125,8 @@ AZL-N3 FS01      Running 10.0       4 16     1,730      2,400       2 checkpoint
   OK    checked: the scan is saved in C:\Program Files\HyperV-Node-Setup\HyperV-Node.scan.json; the VM list is in C:\Program Files\HyperV-Node-Setup\HyperV-Node.vms.csv (opens in Excel)
 
   ========================================================================
-  Phase 3 - Scan both sides
-  Step  Name                                             Result Time
+  Step 3 - Scan both sides
+  Task  Name                                             Result Time
   3.1   This host                                        OK     00:00
   3.2   The cluster                                      OK     00:00
   3.3   The path                                         OK     00:00
@@ -107,7 +134,7 @@ AZL-N3 FS01      Running 10.0       4 16     1,730      2,400       2 checkpoint
   3.5   Save                                             OK     00:00
   ------------------------------------------------------------------------
   totals: 5 done, 0 failed, 0 not done
-  OK    Phase 3 is complete. Nothing was changed on this host or on the cluster.
+  OK    Step 3 is complete. Nothing was changed on this host or on the cluster.
 
   ASK     Enter = back to the first page
   TYPED <Enter>
@@ -117,15 +144,41 @@ AZL-N3 FS01      Running 10.0       4 16     1,730      2,400       2 checkpoint
 
   What would you like to do?
 
-     1) Phase 1 - Set up this node         done (2026-12-08 09:00)
-     2) Phase 2 - Link with the cluster    done (2026-12-08 09:00)
-     3) Phase 3 - Scan both sides          done (2026-12-08 09:00)
-     4) Phase 4 - Create the report        not run yet
-     5) Phase 5 - Move VMs                 not run yet
-     6) Check the test VM: is it ready to move?
-     7) Prepare the test VM for a move (the ISO leaves it)
-     8) Settings: show them, or have the questions asked again
-     9) Exit
+  Helpers
+     R) Day 0: validate this server and this account before anything else (it only reads)
+     D) Storage: make a RAID drive for the VMs (before step 1, only where it is needed)
+     T) Check the test VM: is it ready to move?
+     P) Prepare the test VM for a move (the ISO leaves it)
+     F) Fix issues: helpers for what the report found on the VMs (each is explained and asked)
+     S) Settings: show them, or have the questions asked again
+     L) Logs: collect them in one zip for support (it only reads, and writes one zip file)
+     U) Update: put a newer version of the wizard into this folder (what you have done stays)
+     I) Import: bring what an earlier install saved into this folder (its folder is not changed)
+     X) Exit
+
+  Chapter 1 - The loaner: prepare it, scan the workloads, move the first workloads
+ √   1) Step 1 - Set up this node            done (step ended 2026-12-08 09:00)
+ √   2) Step 2 - Link with the cluster       done (step ended 2026-12-08 09:00)
+ √   3) Step 3 - Scan both sides             done (step ended 2026-12-08 09:00)
+     4) Step 4 - Create the report           not run yet
+     5) Step 5 - Move VMs                    not run yet
+     6) Step 6 - Migration report            not run yet
+
+  Chapter 2 - The new cluster: free one node, build the cluster on it, bring the others over
+     7) Step 7 - Check the requirements      not run yet
+     8) Step 8 - Give the rights             not run yet
+     9) Step 9 - Set the parameters          not run yet
+    10) Step 10 - Check the plan             not run yet
+    11) Step 11 - Pause one node             not run yet
+    12) Step 12 - Hand over the paused node  not run yet
+    13) Step 13 - Check a server             not run yet
+    14) Step 14 - Install a server           not run yet
+    15) Step 15 - Form the cluster           not run yet
+    16) Step 16 - Add a server               not run yet
+    17) Step 17 - Take down the old cluster  not run yet
+
+  Marks: √ done   ! not complete, stopped or failed   ~ has dry-run tasks   no mark: not run yet
+  Status: chapter 1: 3 of 6 steps done; chapter 2: 0 of 11 steps done
 
   ASK       choice # [4]
-  TYPED 9
+  TYPED X

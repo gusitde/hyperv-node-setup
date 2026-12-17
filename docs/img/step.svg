@@ -1,11 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="890" height="402" viewBox="0 0 890 402" role="img" aria-label="Setup-HyperVNode.ps1: phase 5, one step of a move">
-<title>Setup-HyperVNode.ps1: phase 5, one step of a move</title>
+<svg xmlns="http://www.w3.org/2000/svg" width="890" height="402" viewBox="0 0 890 402" role="img" aria-label="Setup-HyperVNode.ps1: step 5, one task of a move">
+<title>Setup-HyperVNode.ps1: step 5, one task of a move</title>
 <rect width="890" height="402" rx="10" ry="10" fill="#11161b"/>
 <path d="M0 10 a10 10 0 0 1 10 -10 h870 a10 10 0 0 1 10 10 v20 h-890 z" fill="#232b33"/>
-<text x="445" y="19" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" fill="#9aa6b1">Setup-HyperVNode.ps1: phase 5, one step of a move</text>
+<text x="445" y="19" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" fill="#9aa6b1">Setup-HyperVNode.ps1: step 5, one task of a move</text>
 <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" fill="#d5dce2">
-<text x="16" y="57" xml:space="preserve">  <tspan fill="#6cc4e0" font-weight="700">STEP</tspan> 2/5  I.2  Out of the cluster's care  [CHANGES THE CLUSTER]</text>
-<text x="16" y="75" xml:space="preserve"><tspan fill="#7b8792">  [&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;]  1/5 steps</tspan></text>
+<text x="16" y="57" xml:space="preserve">  TASK 2/5  I.2  Out of the cluster's care  [CHANGES THE CLUSTER]</text>
+<text x="16" y="75" xml:space="preserve">  [&#9608;&#9608;&#9608;&#9608;&#9608;&#9608;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;&#9617;]  1/5 tasks</text>
 <text x="16" y="93" xml:space="preserve">      <tspan fill="#ffffff" font-weight="700">What:</tspan> takes APP-WEB01 out of the care of the cluster AZL-OLD: its cluster role 'APP-WEB01' is removed,</text>
 <text x="16" y="111" xml:space="preserve">            and with it what the role carries: its priority (Medium (2000)), its preferred owners (none), its</text>
 <text x="16" y="129" xml:space="preserve">            anti-affinity classes (none), its failover threshold and period (1 in 6 hours) and its failback</text>

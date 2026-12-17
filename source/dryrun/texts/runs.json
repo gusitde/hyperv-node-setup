@@ -1,7 +1,7 @@
 [
   {
     "file": "run1.txt",
-    "title": "Dry run of phase 1 on a blank server",
+    "title": "Dry run of step 1 on a blank server",
     "text": [
       [
         "The wizard is started in a window that cannot ask questions, so it does not ask.",
@@ -9,39 +9,44 @@
       ],
       [
         "The switch name, the port and the ISO file are given as settings.",
+        "So is the answer that the operator installs the system of the test VM himself.",
         "Nothing is changed.",
-        "The list says what is to do, one line for each step."
+        "The list says what is to do, one line for each task."
       ]
     ]
   },
   {
     "file": "run2.txt",
-    "title": "Phase 1, first run: the questions and the first four steps",
+    "title": "Step 1, first run: the questions and the first four tasks",
     "text": [
       [
-        "The wizard is started from its first page and phase 1 is chosen.",
-        "It asks what it still needs to know: the drive letter, the place for the VMs, the switch, the test VM and the ISO.",
+        "The wizard is started from its first page and step 1 is chosen.",
+        "It asks what it still needs to know: the drive letter and the place for the VMs, the network for the moves,",
+        "the switch and its port, the test VM and the ISO.",
+        "Two questions are answered no here: the wizard does not install the system of the test VM by itself,",
+        "and Windows is not restarted by the wizard.",
         "Under each question you see what was typed."
       ],
       [
-        "Then the wizard shows its dry run and goes through the steps one by one.",
-        "It stops after step 1.4, because Windows must restart for Hyper-V."
+        "Then the wizard shows its dry run and goes through the tasks one by one.",
+        "It stops after task 1.4, because Windows must restart for Hyper-V."
       ]
     ]
   },
   {
     "file": "run3.txt",
-    "title": "Phase 1 again, after the restart",
+    "title": "Step 1 again, after the restart",
     "text": [
       [
         "Windows has restarted.",
-        "The first page now says that phase 1 waited for the restart.",
-        "Phase 1 is chosen again and goes on at step 1.5.",
-        "The steps 1.1 to 1.4 are found done."
+        "The first page now says that step 1 waits for the restart of Windows.",
+        "Step 1 is chosen again and goes on at task 1.5.",
+        "The tasks 1.1 to 1.4 are found done."
       ],
       [
-        "The steps 1.5 to 1.9 are explained, asked, done and checked.",
-        "The last step reads the whole server again.",
+        "The tasks 1.5 to 1.8 are explained, asked, done and checked.",
+        "Task 1.9, the operating system of the test VM, has nothing to do: the answer in run 2 was that the operator installs it himself.",
+        "The last task, 1.10, reads the whole server again.",
         "One check shows FAIL, because the ISO is still in the test VM.",
         "That is expected until Windows is installed in it."
       ]
@@ -53,18 +58,19 @@
     "text": [
       [
         "Imagine that Windows is now installed in the test VM.",
-        "First the check is run on its own from the first page.",
+        "First the check is run on its own from the first page, with the letter T.",
         "It still finds the ISO in the DVD drive."
       ],
       [
-        "Then the VM is prepared in three steps: the ISO leaves the VM, the disk becomes the first boot device, and the check is read again.",
+        "Then the VM is prepared, with the letter P, in three tasks:",
+        "the ISO leaves the VM, the disk becomes the first boot device, and the check is read again.",
         "This time every check passes."
       ]
     ]
   },
   {
     "file": "run5.txt",
-    "title": "Dry run of phase 2 on the cluster",
+    "title": "Dry run of step 2 on the cluster",
     "text": [
       [
         "The cluster AZL-OLD, with three nodes, can now be reached.",
@@ -78,38 +84,39 @@
   },
   {
     "file": "run6.txt",
-    "title": "Phase 2: link this server with the cluster",
+    "title": "Step 2: link this server with the cluster",
     "text": [
       [
-        "Phase 2 asks for the name of the cluster.",
-        "The wizard shows its dry run and goes through the steps."
+        "Step 2 asks for the name of the cluster.",
+        "The wizard shows its dry run and goes through the tasks.",
+        "The first of them, 2.2a, only reads: it validates the account that runs the wizard."
       ],
       [
-        "Every computer account has a step of its own: first this server, then each of the three nodes.",
+        "Every computer account has a task of its own: first this server, then each of the three nodes.",
         "Each one is explained, asked, written, and read back from Active Directory."
       ]
     ]
   },
   {
     "file": "run7.txt",
-    "title": "Phase 3: scan both sides",
+    "title": "Step 3: scan both sides",
     "text": [
       [
-        "Phase 3 reads this server and every node of the cluster.",
-        "The steps that only read are not asked."
+        "Step 3 reads this server and every node of the cluster.",
+        "The tasks that only read are not asked."
       ],
       [
-        "One step writes two test files to measure how fast data moves between the two sides.",
-        "That step is asked on its own, and the answer is yes."
+        "One task writes two test files to measure how fast data moves between the two sides.",
+        "That task is asked on its own, and the answer is yes."
       ]
     ]
   },
   {
     "file": "run8.txt",
-    "title": "Phase 4: create the report",
+    "title": "Step 4: create the report",
     "text": [
       [
-        "Phase 4 reads the saved scan.",
+        "Step 4 reads the saved scan.",
         "It writes the report page and the list of VMs next to the script.",
         "No server is touched, so no question is asked."
       ]
@@ -120,12 +127,12 @@
     "title": "Everything once more: nothing is left to change",
     "text": [
       [
-        "Every phase is chosen once more on the same server.",
+        "The steps 1 to 4 are chosen once more on the same server.",
         "Each one finds its work already done.",
-        "The steps that change something are not needed, and the results table says DONE."
+        "The tasks that change something are not needed, and the results table says DONE."
       ],
       [
-        "Only the steps that read are run again.",
+        "Only the tasks that read are run again.",
         "The transfer test is asked again, and this time the answer is no, so that nothing is written.",
         "Nothing is changed in this run."
       ]
@@ -133,28 +140,30 @@
   },
   {
     "file": "run10.txt",
-    "title": "Phase 5: the cluster commands, then the path is proven with the test VM",
+    "title": "Step 5: the cluster commands, then the path is proven with a test VM made in the cluster",
     "text": [
       [
-        "Phase 5 moves VMs between the cluster and this server while they run.",
-        "Its number is typed on the first page: Enter never offers it.",
-        "Before the run, the operator started the test VM with Start-VM. It needs no operating system for this."
+        "Step 5 moves VMs between the cluster and this server.",
+        "Its number is typed on the first page: Enter never offers it."
       ],
       [
         "The page starts with a warning about what Microsoft supports.",
-        "This server does not have the PowerShell commands for a failover cluster yet. Step C.1 installs them, after a yes.",
+        "This server does not have the PowerShell commands for a failover cluster yet. Task C.1 installs them, after a yes.",
         "The cluster has the cloud layer of Azure Local, so the page warns about that too."
       ],
       [
         "Then the path is proven before any VM that matters travels it.",
-        "The test VM goes to a node and back. In between it is put under the cluster's care and taken out again.",
-        "Each step is explained, asked, done and read back. Every question is answered yes."
+        "The node and the volume for a test VM are chosen. Task T.1 makes a small, empty test VM there and gives it its cluster role.",
+        "The test VM then moves to this server by the same tasks as any VM of the cluster, I.1 to I.5.",
+        "It is checked, it leaves the cluster's care, it is checked again, it moves, and the result is read back.",
+        "Each task is explained, asked, done and read back. Every question is answered yes.",
+        "The test VM stays on this server, off. It holds nothing."
       ]
     ]
   },
   {
     "file": "run11.txt",
-    "title": "Phase 5: two VMs of the cluster move to this server",
+    "title": "Step 5: two VMs of the cluster move to this server",
     "text": [
       [
         "The path is proven now, so the VMs of the cluster can be moved here.",
@@ -164,15 +173,15 @@
       [
         "The wizard asks once whether running VMs may move although Microsoft does not support it.",
         "Because the cluster has the cloud layer, each VM is confirmed on its own with the typed word yes: it was not made in Azure.",
-        "APP-WEB01 leaves the cluster's care first, then it moves. APP-DB02 has no role, so those steps are not needed and the table says DONE.",
-        "Its node AZL-N2 has not carried the test VM, so a WARN line says that the path through it is not proven.",
+        "APP-WEB01 leaves the cluster's care first, then it moves. APP-DB02 has no role, so it has three tasks only: the check, the move and the reading back.",
+        "Its node AZL-N2 has not carried a test VM, so a WARN line says that the path with it is not proven.",
         "A VM that is off does not answer a ping, so its network is not checked after the move."
       ]
     ]
   },
   {
     "file": "run12.txt",
-    "title": "Phase 5: one VM goes back to the cluster and is put under its care",
+    "title": "Step 5: one VM goes back to the cluster and is put under its care",
     "text": [
       [
         "APP-WEB01 moves back to the cluster. The list says where each VM came from.",
@@ -180,23 +189,23 @@
         "Moving a VM to the cluster needs no word about Azure: only a move to this server does."
       ],
       [
-        "After the move, step O.3 puts the VM under the care of the cluster again, after a yes.",
-        "The wizard says which settings of the old role it does not set again."
+        "After the move, task O.3 puts the VM under the care of the cluster again, after a yes.",
+        "The cluster makes a role for it under its name as before, and the task reads back that the role is online and the VM runs."
       ]
     ]
   },
   {
     "file": "run13.txt",
-    "title": "Phase 5: a move fails after the VM left the cluster's care",
+    "title": "Step 5: a move fails after the VM left the cluster's care",
     "text": [
       [
-        "APP-SQL01 is moved to this server. In this run the stand-in server makes the move fail at step I.4: the network between the two sides drops.",
+        "APP-SQL01 is moved to this server. In this run the stand-in server makes the move fail at task I.4: the network between the two sides drops.",
         "By then the VM has already left the cluster's care. The VM stays on its node and keeps running there."
       ],
       [
-        "The wizard says so in a warning and offers one more step: put the VM back under the cluster's care. It is answered yes.",
-        "Then the first page comes back and phase 5 is started again. This time nothing is left half done, and the page offers the usual choices.",
-        "Back to the first page is chosen without a move, and the first page then says \"stopped by you\" for phase 5."
+        "The wizard says so in a warning and offers one more task: put the VM back under the cluster's care. It is answered yes.",
+        "Then the first page comes back and step 5 is started again. This time nothing is left half done, and the page offers the usual choices.",
+        "Back to the first page is chosen without a move, and the first page then says \"stopped by you\" for step 5."
       ]
     ]
   }

@@ -2,7 +2,7 @@
 # what was typed at each question, and the stored runs that the page DRY-RUN.html is built from. ASCII only.
 
 # The folder of the stored runs (source/dryrun/runs) and the name that the temp folder gets in the text.
-function global:Get-HVE2ERunsFolder { return (Join-Path $global:HVRoot 'source/dryrun/runs') }
+function global:Get-HVE2ERunsFolder { return [System.IO.Path]::Combine("$global:HVRoot", 'source', 'dryrun', 'runs') }
 function global:Get-HVE2EShownFolder { return 'C:\Program Files\HyperV-Node-Setup' }
 
 # A session that remembers what was typed: after Install-HVMocks the answers are put on the console, one line
@@ -48,7 +48,7 @@ function global:Convert-HVE2EFixed {
 
 # The console text of the run as it is stored: one text, lines ended by LF, the same on every run.
 function global:Get-HVE2EText {
-    $text = (($global:HVConsole -join "`n") + "`n")
+    $text = (($global:HVConsole -join "`n") + "`n").Replace("`r`n", "`n")
     return (Convert-HVE2EFixed (Convert-HVE2ETimes (Convert-HVE2EPaths $text)))
 }
 
@@ -62,8 +62,8 @@ function global:Save-HVE2ERun {
         [System.IO.File]::WriteAllText((Join-Path $env:HV_SCENARIO_OUT $Name), $text, (New-Object System.Text.UTF8Encoding($false)))
         return ''
     }
-    $stored = Join-Path (Get-HVE2ERunsFolder) $Name
-    if (-not (Test-Path -LiteralPath $stored)) { return "The stored run $Name is missing. $(Get-HVE2EHowTo)" }
+    $stored = [System.IO.Path]::Combine((Get-HVE2ERunsFolder), $Name)
+    if (-not [System.IO.File]::Exists($stored)) { return "The stored run $Name is missing. $(Get-HVE2EHowTo)" }
     $old = [System.IO.File]::ReadAllText($stored, [System.Text.Encoding]::UTF8).Replace("`r`n", "`n")
     if ($old -ceq $text) { return '' }
     return "The code prints something else than the stored run $Name. $(Get-HVE2EHowTo)"
@@ -81,7 +81,7 @@ function global:Get-HVE2EShownSteps {
 
 # The results table of the run: Id, Name, Result of each row ("  1.2   Storage   OK     00:00").
 function global:Get-HVE2ETableRows {
-    $rows = @($global:HVConsole | Where-Object { $_ -match '^  (\d|[MCTIOR])\.\d[a-c]? +.{1,48} +(OK|DONE|FAIL|SKIP|STOP|LEFT) +(\d\d:\d\d|-)$' })
+    $rows = @($global:HVConsole | Where-Object { $_ -match '^  (\d|[MCTIOR])\.\d+[a-c]? +.{1,48} +(OK|DONE|FAIL|SKIP|STOP|LEFT) +(\d\d:\d\d|-)$' })
     return @($rows | ForEach-Object { $_ -replace '^  (\S+) +.{1,48} +(\S+) +(\S+)$', '$1 $2' })
 }
 

@@ -17,7 +17,7 @@ function global:Initialize-HVE2EEarlier {
     Install-HVMocks; Install-HVE2EMocks
     Set-HVCanAsk $true
     Enable-HVMarking
-    $a = @('1', '', '', '10.10.50.0/24', '', 'ExtSwitch', '', '', '', '', '', '', '', $Iso, 'n', 'y', 'y', 'yes', 'y', 'y')
+    $a = @('1', '', '', '10.10.50.0/24', '', 'ExtSwitch', '', '', '', '', '', '', '', $Iso, 'n', 'n', 'y', 'y', 'yes', 'y', 'y')
     Invoke-HVE2EEarlierRun $a
     Complete-HVRestart
     Set-HVOneIp
@@ -61,6 +61,17 @@ function global:Set-HVE2EVmId {
     if ($roles -and $roles.ContainsKey($old)) {
         $role = $roles[$old]; $roles.Remove($old)
         $role.VMId = $id; $roles["$id".ToLower()] = $role
+    }
+}
+
+# The New-VM of the proof of the path (task T.1): it makes its VM on the node it names, with a fixed id.
+function global:Install-HVE2EProveMocks {
+    Mock New-VM {
+        Add-HVMoveCall 'New-VM' @{ ComputerName = "$ComputerName"; Name = "$Name"; Path = "$Path"; NewVHDPath = "$NewVHDPath"; Version = "$Version" }
+        $made = New-HVMoveVm -Name $Name -State 'Off' -Dir $Path -StartAction 'Nothing'
+        $null = Add-HVMoveVm -W $global:HVWorld -Where "$ComputerName" -Vm $made -NoRole
+        Set-HVE2EVmId -Vm $made
+        $made
     }
 }
 
