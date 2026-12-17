@@ -220,9 +220,9 @@ before you start". On a server of another maker the wizard warns and works the s
 tasks of the guide then mean that maker's remote console. The cluster can also be another Windows
 failover cluster, but everything here is described and tested for Azure Local.
 
-For the work in its order, one task at a time, as it was run on real servers, read the
-[deployment guide](DEPLOYMENT-GUIDE.md): what you do at each task, what the wizard does, and how you
-know the task is done. Its chapter 1 (prepare the loaner, scan the workloads, move the first
+For the work in its order, one stage at a time, as it was run on real servers, read the
+[deployment guide](DEPLOYMENT-GUIDE.md): what you do at each stage, what the wizard does, and how you
+know the stage is done. Its chapter 1 (prepare the loaner, scan the workloads, move the first
 workloads) is what the wizard does today; chapters 2 and 3 (the new cluster, more nodes, the
 clean-up) are coming.
 
@@ -569,6 +569,10 @@ a server in the field, and each is a line that the wizard reads before it acts:
 
 **What changed, newest first**
 
+- **17 December 2026: the deployment guide speaks the names of today.** Its sixteen units are now
+  stages, so that a step is a step of the wizard and nothing else; a task is a task; the first page
+  and its keys are the ones of today (D for the storage helper, S for the settings, T and P for the
+  test VM, F for the fixes); and its part on chapter 2 lists the steps 7 to 17 as they are built.
 - **17 December 2026: start over, in the settings helper.** `S` on the first page now also asks
   "Start over: show every step as not run yet?". After a yes every file of the wizard is copied
   into a dated folder next to the script, each copy is proven by its SHA-256, and the notes on the
@@ -608,8 +612,8 @@ a server in the field, and each is a line that the wizard reads before it acts:
   L, U, I, X), then chapter 1, then chapter 2, and every step line says how its last run ended. The
   notes of an earlier version are read under the new numbers. `-Step` names a step on the command
   line (`-Phase` still works for chapter 1, and `-Entry 20` to `30` for chapter 2). Still with the earlier names, because they are built
-  from older stored runs and are renewed next: `DRY-RUN.html`, `WIZARD-MOCKUP.html`,
-  `DEPLOYMENT-GUIDE.md` and the three pictures of this README.
+  from older stored runs and are renewed next: `DRY-RUN.html`, `WIZARD-MOCKUP.html` and the three
+  pictures of this README.
 - **17 December 2026: the registration with Azure Arc (task 14.9).** Microsoft's own command runs
   on the new system with the sign-in of the wizard's window; the task waits until the server says
   that it succeeded, and reads in Azure that the machine is connected. That command does not fail
@@ -664,7 +668,7 @@ the server needs:
 | `GUIDE.html` | The guide, task by task: open it in a browser first |
 | `WIZARD-MOCKUP.html` | Every screen of the wizard, to look at before the first run |
 | `DRY-RUN.html` | Every screen of every task, as the real code prints it on a stand-in server |
-| `DEPLOYMENT-GUIDE.md` | Chapter 1 one task at a time, as the wizard works in this version: read it where it differs from the pages above |
+| `DEPLOYMENT-GUIDE.md` | Chapter 1 one stage at a time, as the wizard works in this version: read it where it differs from the pages above |
 | `REPORT-SAMPLE.html` | A sample of the sizing report, made with a made-up cluster |
 | `LICENSE` | The licence (MIT) |
 
@@ -929,7 +933,7 @@ where a line says otherwise.
   task 1.4 above; what a move by copy says to a VM that it must refuse (a checkpoint, a virtual
   TPM, two disks of one name), and a copy that is cut while it runs. The automated tests cover
   them.
-- **Not in task yet:** `DEPLOYMENT-GUIDE.md` and the guide still say in places that step 5 needs
+- **Not in step yet:** `DEPLOYMENT-GUIDE.md` and the guide still say in places that step 5 needs
   the link of step 2 (between Windows Server and Azure Local it does not), and the guide's
   chapter on the test VM still says that you install its operating system yourself (task 1.9
   does it after your yes). As in 2.3.0, `GUIDE.html`, `DRY-RUN.html`, the mock-up and the
@@ -976,7 +980,7 @@ two-node cluster and one server) before this release, except where a line says o
 
 Chapter 1 of the work (prepare the loaner, scan the workloads, move the first workloads, write the
 migration report) as it was run on real servers. [DEPLOYMENT-GUIDE.md](DEPLOYMENT-GUIDE.md) takes
-you through it one task at a time.
+you through it one stage at a time.
 
 - **Storage (number 0 on the first page).** A RAID drive for the VMs, made through the server's own
   iDRAC, where the server has no place for them yet.
