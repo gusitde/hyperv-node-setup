@@ -36,6 +36,14 @@ function Test-ChapterTwoPing {
     finally { $ping.Dispose() }
 }
 
+# True when a server answers a time query now (UDP 123), asked from this server with the time tool of Windows: the
+# tool prints the offset of the two clocks for an answer, and an error line for none.
+function Test-ChapterTwoTimeAnswer {
+    param([string]$Server)
+    $chart = "$(& w32tm.exe /stripchart "/computer:$Server" /samples:1 /dataonly 2>&1 | Out-String)"
+    return ($chart -match '[+-]\d+\.\d+s')
+}
+
 # The entries of the neighbour table of this server for an address. None when the table has no entry for it:
 # that is the usual answer for an address that nobody holds. Any other failure of the read throws.
 function Get-ChapterTwoNeighbours {

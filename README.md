@@ -521,7 +521,7 @@ this build 41 of the 68 tasks are real:
 | --- | --- | --- |
 | 7 Check the requirements | Installs the PowerShell tools of Microsoft on the loaner after a yes, signs in to Azure for this window, lets you choose the subscription, the resource group and the place in Active Directory from lists, and reads whether the subscription and the person who does the work are ready | 5 of 8 tasks real |
 | 8 Give the rights | For the administrator: gives the person who does the work exactly the rights of a deployment, in Azure and in Active Directory, each explained, asked, read back and recorded | 6 of 8 real |
-| 9 Set the parameters | Asks the names and addresses of the new cluster, writes them into one parameters file, and reads whether the names and addresses are free | 3 of 4 real |
+| 9 Set the parameters | Asks the names, the addresses and the time servers of the new cluster, writes them into one parameters file, and reads whether the names and addresses are free and the time servers answer | 3 of 4 real |
 | 10 Check the plan | Reads whether the workloads fit at every stage of the move | dry run |
 | 11 Pause one node | Reads the old cluster, records what is on the node, pauses the node with drain after its name was typed, takes it out of the VM placement of Azure Local, verifies, and resumes it when the step is chosen again | all 6 real |
 | 12 Hand over the paused node | Names the paused node as a server of the plan. The node stays a paused member of the old cluster | dry run |
@@ -571,6 +571,15 @@ a server in the field, and each is a line that the wizard reads before it acts:
 
 **What changed, newest first**
 
+- **18 December 2026: the time servers are asked once, in step 9.** A new server needs a time
+  source before anything else: Azure and Active Directory refuse a server whose clock is off.
+  Until now the wizard asked for it in the middle of step 14 and proposed the DNS servers. Now
+  task 9.1 reads the clocks of the domain from its directory (the domain controller with the PDC
+  emulator role first), task 9.2 asks "The time servers" with them in [brackets] (other names or
+  addresses can be typed), the parameters file keeps them (`network.timeServers`), task 9.3 asks
+  each one for the time and says which does not answer (line P-11, eleven lines now), and task
+  14.6 gives them to the new system without asking again. A parameters file of an earlier
+  version names none: task 9.3 then says so, and task 14.6 still asks as before.
 - **17 December 2026: the dry-run page, the pictures and the step 5 screens show the wizard of
   today.** The thirteen stored runs are captured again from the code as it is now: the first page
   with its helpers and two chapters, step 1 with ten tasks (1.9 is the operating system of the

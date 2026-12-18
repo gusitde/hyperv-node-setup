@@ -88,7 +88,9 @@ function Read-ParametersCluster {
     Read-ParametersOne -Bag $Bag -Key 'cluster.name' -Text 'The name of the new cluster' -Rule 'clusterName'
 }
 
-# The management network: gateway, size, DNS servers. The network that this server stands in is proposed.
+# The management network: gateway, size, DNS servers, and the time servers. The network that this server stands in
+# is proposed, and for the time servers the clocks of the domain as its directory names them (task 9.1), else the
+# DNS servers: in a domain those are its domain controllers. Other names or addresses can be typed.
 function Read-ParametersNetwork {
     param($Bag)
     $net = $Bag.Known.Network
@@ -99,6 +101,10 @@ function Read-ParametersNetwork {
     $size = 'The size of the network, as its prefix length (24 for 255.255.255.0)'
     Read-ParametersOne -Bag $Bag -Key 'network.prefix' -Text $size -Rule 'prefix' -Fallback "$($net.Prefix)"
     Read-ParametersOne -Bag $Bag -Key 'network.dns' -Text 'The DNS servers, with commas between them' -Rule 'dns' -Fallback (@($net.Dns) -join ',')
+    $clocks = @($Bag.Known.TimeServers | Where-Object { $_ }) -join ','
+    if (-not $clocks) { $clocks = "$($Bag.Now['network.dns'])" }
+    Write-Explain @('The servers take their time from the time servers: Azure and Active Directory refuse a server whose clock is off.')
+    Read-ParametersOne -Bag $Bag -Key 'network.time' -Text 'The time servers, with commas between them' -Rule 'time' -Fallback $clocks
 }
 
 # One server, in the order the servers join: its computer name, its service tag, its iDRAC, its address.

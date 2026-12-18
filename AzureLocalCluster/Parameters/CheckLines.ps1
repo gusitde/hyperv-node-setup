@@ -12,7 +12,8 @@ $script:CheckTexts = [ordered]@{ 'P-1' = 'Every value of the file keeps its rule
     'P-7' = 'The name of the deployment account is free in Active Directory'
     'P-8' = 'The name of the vault is free in Azure'
     'P-9' = 'The name of the storage account for the witness is free in Azure'
-    'P-10' = 'The install image is there' }
+    'P-10' = 'The install image is there'
+    'P-11' = 'Every time server answers a time query' }
 
 # One line with its result. A line that is not OK says what sets it right.
 function Get-CheckLine {
@@ -144,6 +145,17 @@ function Get-CheckImageLine {
     return (Get-CheckLine -Id 'P-10' -Result 'OK' -Found "$path is there")
 }
 
+# P-11: the time servers, each asked for the time from this server. None named is MISSING: Azure and Active
+# Directory refuse a server whose clock is off, so a new server needs a time source before anything else.
+function Get-CheckTimeLine {
+    param($File)
+    $named = @($File.network.timeServers | Where-Object { $_ } | ForEach-Object { "$_" })
+    if ($named.Count -eq 0) { return (Get-CheckLine -Id 'P-11' -Result 'MISSING' -Found 'the parameters name no time server' -Do 'Task 9.2 asks them.') }
+    $read = { @($named | Where-Object { -not (Test-ChapterTwoTimeAnswer -Server $_) } | ForEach-Object { "$_ does not answer a time query" }) }
+    $do = 'Name time servers that answer in task 9.2, or open UDP 123 on the way to them.'
+    return (Get-CheckLineRead -Id 'P-11' -Read $read -Good "$($named.Count) time server(s) answer: $($named -join ', ')" -Do $do)
+}
+
 # Every line of the task. With a value of the file that breaks its rule, nothing is asked about any value: the
 # other lines read NOT CHECKED until the file is right.
 function Get-CheckLines {
@@ -165,4 +177,5 @@ function Get-CheckLines {
     $witness = @{ Id = 'P-9'; File = $File; Kind = 'storage'; What = 'storage account'; Name = "$($File.cluster.witness)" }
     if ($ids -contains 'P-9') { Get-CheckAzureLine @witness }
     Get-CheckImageLine -File $File
+    Get-CheckTimeLine -File $File
 }

@@ -48,10 +48,15 @@ function Set-NewSettingsPlan {
     return ''
 }
 
-# The time sources of the new system: the DNS servers of the plan are proposed, because in a domain they are its
-# domain controllers, and those are its clocks. Names or addresses, with a space between.
+# The time sources of the new system. Step 9 asks them once, with the other parameters: when the parameters name
+# them, they are taken and nothing is asked here. A parameters file of an earlier version names none: then they
+# are asked here, and the DNS servers of the plan are proposed, because in a domain they are its domain
+# controllers, and those are its clocks. Names or addresses, with a space between.
 function Read-NewTimeSources {
-    $proposed = @((Read-ChapterTwoParameters).network.dnsServers | ForEach-Object { "$_" } | Where-Object { $_ }) -join ' '
+    $network = (Read-ChapterTwoParameters).network
+    $named = @($network.timeServers | ForEach-Object { "$_" } | Where-Object { $_ })
+    if ($named.Count -gt 0) { Write-Line 'INFO' 'The time sources are the time servers of the parameters (step 9): nothing is asked here.'; return $named }
+    $proposed = @($network.dnsServers | ForEach-Object { "$_" } | Where-Object { $_ }) -join ' '
     Write-Explain @('The new system takes its time from the servers that you name: as a rule the domain controllers.',
         "Proposed: the DNS servers of the parameters ($proposed). Enter takes them.")
     $typed = "$(Read-Answer '  The time sources (names or addresses, with a space between)')".Trim()

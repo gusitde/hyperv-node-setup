@@ -1,5 +1,5 @@
 # Step 9 of chapter 2, tasks 9.1 and 9.2 for real: what is known already, and the questions (S-PARAM-1 to
-# S-PARAM-8). Task 9.1 reads this server and the parameters file, and changes nothing. Task 9.2 asks the parameters
+# S-PARAM-9). Task 9.1 reads this server and the parameters file, and changes nothing. Task 9.2 asks the parameters
 # of the new cluster, each value once, and writes them into the parameters file, in sections of its own: it changes no
 # server, no directory and no cloud. The stand-in for the file of task 7.2 and for the console: Helpers/Extra.Who.ps1,
 # Extra.Rights.ps1 and Extra.Give.ps1. Fictional names only. ASCII only.
@@ -11,11 +11,12 @@ BeforeAll {
     # What task 9.1 read from this server, until a test says otherwise.
     function script:Set-ParamKnown {
         $net = @{ Address = '10.10.50.20'; Prefix = 24; Gateway = '10.10.50.1'; Dns = @('10.10.50.2', '10.10.50.3') }
-        $global:HVKnown = @{ Domain = 'corp.example'; Network = $net; TimeZone = 'W. Europe Standard Time'; None = @(); Unread = @() }
+        $clocks = @('dc01.corp.example', 'dc02.corp.example')
+        $global:HVKnown = @{ Domain = 'corp.example'; Network = $net; TimeZone = 'W. Europe Standard Time'; TimeServers = $clocks; None = @(); Unread = @() }
     }
     # The answers of a whole run: one server at the start, two in the end. Enter keeps what is proposed.
     function script:Get-ParamAnswers {
-        return @('1', '2', 'azl-new', '', '', '', 'azn-01', 'abc1234', '10.10.60.11', '10.10.50.11', 'azn-02', 'abc1235', '10.10.60.12',
+        return @('1', '2', 'azl-new', '', '', '', '', 'azn-01', 'abc1234', '10.10.60.11', '10.10.50.11', 'azn-02', 'abc1235', '10.10.60.12',
             '10.10.50.12', '10.10.50.60', '1', '', '', '', '', '', '', '', '')
     }
     function script:Invoke-ParamRun { param([string[]]$Answers = (Get-ParamAnswers)) return (Invoke-HVEntryRun -Key 9 -Ids '9.2' -Answers $Answers) }
@@ -46,7 +47,7 @@ Describe 'Step 9, tasks 9.1 and 9.2: the parameters of the new cluster are read,
         $run = Invoke-ParamRun
         $run.Exit | Should -Be 0
         $run.Rows[0].Result | Should -Be 'OK'
-        $run.Rows[0].Detail | Should -Be 'the parameters file holds the 24 answers; no password is in it'
+        $run.Rows[0].Detail | Should -Be 'the parameters file holds the 25 answers; no password is in it'
         $file = Get-ParamFile
         $c = $file.cluster
         "$($c.name)|$($c.serversAtStart)|$($c.serversInTheEnd)|$($c.domain)|$($c.unit)" | Should -Be 'AZL-NEW|1|2|corp.example|AZL-NEW'
@@ -60,6 +61,7 @@ Describe 'Step 9, tasks 9.1 and 9.2: the parameters of the new cluster are read,
         "$($w.gateway)|$($w.prefixLength)|$($w.dnsServers -join '+')|$($w.servicesFirst)|$($w.servicesLast)" |
             Should -Be '10.10.50.1|24|10.10.50.2+10.10.50.3|10.10.50.60|10.10.50.65'
         "$($w.storageThroughSwitches)|$($w.storageVlans -join '+')" | Should -Be 'True|711+712'
+        ($w.timeServers -join '+') | Should -Be 'dc01.corp.example+dc02.corp.example'
         "$($file.who.worker.directoryAccount)|$($file.azure.subscriptionName)|$($file.directory.unitPlace)" |
             Should -Be 'CORP\helper|Production|OU=Servers,DC=corp,DC=example'
         $text = Get-ParamText
@@ -67,6 +69,7 @@ Describe 'Step 9, tasks 9.1 and 9.2: the parameters of the new cluster are read,
         $text | Should -Match 'Server 2 \(joins later\)\s+AZN-02, tag ABC1235, iDRAC 10\.10\.60\.12, 10\.10\.50\.12'
         $text | Should -Match "Addresses for the cluster's services\s+10\.10\.50\.60 to 10\.10\.50\.65 \(six, in a row\)"
         $text | Should -Match 'Install image\s+not on this server yet'
+        $text | Should -Match 'Time servers\s+dc01\.corp\.example and dc02\.corp\.example'
         @($global:HVWho.Changes).Count | Should -Be 0
     }
 
@@ -80,6 +83,7 @@ Describe 'Step 9, tasks 9.1 and 9.2: the parameters of the new cluster are read,
         $asked = @($global:HVPrompts | ForEach-Object { "$_".Trim() })
         foreach ($with in 'The gateway [10.10.50.1]', 'The size of the network, as its prefix length (24 for 255.255.255.0) [24]',
             'The DNS servers, with commas between them [10.10.50.2,10.10.50.3]', 'How many servers the cluster has in the end [1]',
+            'The time servers, with commas between them [dc01.corp.example,dc02.corp.example]',
             'The VLAN of the first storage network [711]', 'The VLAN of the second storage network [712]', 'The name of the unit [AZL-NEW]',
             'The name of the deployment account [azl-new-deploy]', 'The name of the vault for the secrets [azl-new-kv]',
             'The name of the storage account for the witness [azlnewwitness]', 'The time zone of the servers [W. Europe Standard Time]') {
@@ -99,7 +103,7 @@ Describe 'Step 9, tasks 9.1 and 9.2: the parameters of the new cluster are read,
     It 'S-PARAM-3: a value that cannot be used is said with the reason and asked again; after three, the task fails and writes nothing' {
         Set-HVGiveFile
         $answers = @(Get-ParamAnswers)
-        $again = @($answers[0..1]) + @('AB') + @($answers[2..23])
+        $again = @($answers[0..1]) + @('AB') + @($answers[2..24])
         $run = Invoke-ParamRun -Answers $again
         $run.Rows[0].Result | Should -Be 'OK'
         @(Get-HVLineMatch "^WARN 'AB' cannot be used: a name has 3 to 15 letters, digits or hyphens, not only digits, and no").Count | Should -Be 1
@@ -119,8 +123,8 @@ Describe 'Step 9, tasks 9.1 and 9.2: the parameters of the new cluster are read,
     # typed twice; As measured by the prompts of the second try and the file.
     It 'S-PARAM-4: a task that is tried again shows the answers of the try that broke off, and Enter keeps each' {
         Set-HVGiveFile
-        $first = @('1', '2', 'azl-new', '', '', '', 'azn-01', 'x', 'y', 'z')
-        $second = @('r', '', '', '', '', '', '', '', 'abc1234', '10.10.60.11', '10.10.50.11', 'azn-02', 'abc1235', '10.10.60.12', '10.10.50.12',
+        $first = @('1', '2', 'azl-new', '', '', '', '', 'azn-01', 'x', 'y', 'z')
+        $second = @('r', '', '', '', '', '', '', '', '', 'abc1234', '10.10.60.11', '10.10.50.11', 'azn-02', 'abc1235', '10.10.60.12', '10.10.50.12',
             '10.10.50.60', '1', '', '', '', '', '', '', '', '')
         $run = Invoke-ParamRun -Answers ($first + $second)
         $run.Exit | Should -Be 0
@@ -165,9 +169,9 @@ Describe 'Step 9, tasks 9.1 and 9.2: the parameters of the new cluster are read,
     # start the cluster; So that only what the cluster needs is asked; As measured by the prompts, the file and the list.
     It 'S-PARAM-6: one server needs no witness and no storage networks; two servers at the start both start the cluster' {
         Set-HVGiveFile
-        $one = @('1', '', 'azl-one', '', '', '', 'azn-01', 'abc1234', '10.10.60.11', '10.10.50.11', '10.10.50.60', '', '', '', '', '')
+        $one = @('1', '', 'azl-one', '', '', '', '', 'azn-01', 'abc1234', '10.10.60.11', '10.10.50.11', '10.10.50.60', '', '', '', '', '')
         $run = Invoke-ParamRun -Answers $one
-        $run.Rows[0].Detail | Should -Be 'the parameters file holds the 16 answers; no password is in it'
+        $run.Rows[0].Detail | Should -Be 'the parameters file holds the 17 answers; no password is in it'
         $asked = ($global:HVPrompts -join '|')
         $asked | Should -Not -Match 'witness|storage'
         $file = Get-ParamFile
@@ -217,17 +221,18 @@ Describe 'Step 9, tasks 9.1 and 9.2: the parameters of the new cluster are read,
         $run = Invoke-HVEntryRun -Key 9 -Ids '9.1'
         $run.Exit | Should -Be 0
         $run.Rows[0].Result | Should -Be 'OK'
-        $run.Rows[0].Detail | Should -Be 'known: 4 value(s) of this server, 3 of task 7.2, 0 of an earlier run of this step'
+        $run.Rows[0].Detail | Should -Be 'known: 5 value(s) of this server, 3 of task 7.2, 0 of an earlier run of this step'
         $text = Get-ParamText
         $text | Should -Match 'Gateway and size of the network\s+10\.10\.50\.1, /24\s+this server'
         $text | Should -Match 'Resource group and region\s+rg-azl-old, East US\s+task 7\.2'
+        $text | Should -Match 'Time servers \(the clocks of the domain\)\s+dc01\.corp\.example, dc02\.corp\.example\s+this server'
         @($global:HVCalls | Where-Object { $_ -eq 'Read-Answer' }).Count | Should -Be 0
         $global:HVKnown.TimeZone = ''
         $global:HVKnown.Unread = @('the time zone (Access is denied)')
         $gaps = Invoke-HVEntryRun -Key 9 -Ids '9.1'
         $gaps.Exit | Should -Be 1
         $gaps.Rows[0].Result | Should -Be 'GAPS'
-        $gaps.Rows[0].Detail | Should -Be 'known: 3 value(s) of this server, 3 of task 7.2, 0 of an earlier run of this step; 1 read(s) failed'
+        $gaps.Rows[0].Detail | Should -Be 'known: 4 value(s) of this server, 3 of task 7.2, 0 of an earlier run of this step; 1 read(s) failed'
         @($global:HVLines | Where-Object { $_ -eq 'WARN Not read: the time zone (Access is denied). Its question has no proposal.' }).Count | Should -Be 1
         $global:HVLines.Clear()
         Set-HVCanAsk $false
@@ -237,5 +242,27 @@ Describe 'Step 9, tasks 9.1 and 9.2: the parameters of the new cluster are read,
         $writes = 'INFO 9.2 The questions (real in this version): it writes one file, and changes nothing else'
         @($global:HVLines | Where-Object { $_ -eq $writes }).Count | Should -Be 1
         @($global:HVLines | Where-Object { $_ -eq 'INFO 9.4 The parameters page: it writes one file, and changes nothing else' }).Count | Should -Be 1
+    }
+
+    # Given the clocks of the domain as its directory names them (task 9.1); When task 9.2 asks the time servers; Then
+    # they are proposed in [ ] and Enter keeps them; Given a directory that names none; Then the DNS servers of the
+    # answer before are proposed; Given names typed by the person; Then those are kept, and a value that is no name of
+    # a server is said and asked again; So that every server of the new cluster gets a time source that was asked
+    # once; As measured by the prompts, the file and the lines.
+    It 'S-PARAM-9: the time servers are asked once: the clocks of the domain are proposed, else the DNS servers; typed names are kept' {
+        Set-HVGiveFile
+        $global:HVKnown.TimeServers = @()
+        $null = Invoke-ParamRun
+        @($global:HVPrompts | ForEach-Object { "$_".Trim() }) | Should -Contain 'The time servers, with commas between them [10.10.50.2,10.10.50.3]'
+        ((Get-ParamFile).network.timeServers -join '+') | Should -Be '10.10.50.2+10.10.50.3'
+        Reset-HVGive
+        Set-HVGiveFile
+        Set-ParamKnown
+        $typed = @(Get-ParamAnswers)
+        $run = Invoke-ParamRun -Answers (@($typed[0..5]) + @('time_a!', 'time-a.corp.example 10.10.50.9') + @($typed[7..24]))
+        $run.Rows[0].Result | Should -Be 'OK'
+        ((Get-ParamFile).network.timeServers -join '+') | Should -Be 'time-a.corp.example+10.10.50.9'
+        @(Get-HVLineMatch "^WARN 'time_a!' cannot be used: time_a! is no name and no address of a server").Count | Should -Be 1
+        (Get-ParamText) | Should -Match 'The servers take their time from the time servers'
     }
 }

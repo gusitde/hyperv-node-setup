@@ -257,4 +257,23 @@ Describe 'Step 14, tasks 14.6 to 14.8: the first settings, the data drives and t
         (Get-NewRow $next '14.3').Result | Should -Not -Be 'SKIP'
         "$((Get-NewRow $next '14.3').Detail)" | Should -Not -Match 'was installed by this wizard'
     }
+
+    # Given a parameters file in which step 9 named the time servers; When task 14.6 runs; Then nothing is asked about
+    # the time, the line says where the time sources come from, and the new system gets exactly those; So that the
+    # time servers are asked once, with the other parameters, and never in the middle of an install; As measured by
+    # the questions, the line, what the new system holds after and the row.
+    It 'S-NEW-13: task 14.6 takes the time servers that step 9 asked, and asks nothing about the time' {
+        $file = Read-ChapterTwoParameters
+        $network = [ordered]@{}
+        foreach ($p in $file.network.PSObject.Properties) { $network[$p.Name] = $p.Value }
+        $network.timeServers = @('dc01.corp.example', 'dc02.corp.example')
+        Save-ChapterTwoParameters -Sections ([ordered]@{ network = $network })
+        $run = Invoke-NewRun -Ids '14.6' -Answers 'y'
+        (Get-NewRow $run '14.6').Result | Should -Be 'OK'
+        (Get-NewRow $run '14.6').Detail | Should -Be 'AZN-01: updates locked; remote management encrypted only; time from 2 source(s)'
+        $global:HVNew.Settings.Peers | Should -Be 'dc01.corp.example,0x8 dc02.corp.example,0x8'
+        @($global:HVPrompts | Where-Object { "$_" -match 'time sources' }).Count | Should -Be 0
+        $from = 'INFO The time sources are the time servers of the parameters (step 9): nothing is asked here.'
+        @($global:HVLines | Where-Object { $_ -eq $from }).Count | Should -Be 1
+    }
 }

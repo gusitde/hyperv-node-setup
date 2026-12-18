@@ -21,21 +21,22 @@
             Marks = @()
             What = @(
                 'reads what the new cluster keeps, so that it is not typed: from this server the domain, the',
-                'gateway and the size of its network, its DNS servers and its time zone; from the parameters',
-                'file where the cluster lives in Azure and the place of its unit (task 7.2), and the answers',
-                'of an earlier run of this step. They become the proposals of the questions. In this version',
-                'nothing is read from the old cluster.'
+                'gateway and the size of its network, its DNS servers and its time zone; from the directory',
+                'of the domain its clocks (the domain controllers, the one with the PDC emulator role first);',
+                'from the parameters file where the cluster lives in Azure and the place of its unit (task',
+                '7.2), and the answers of an earlier run of this step. They become the proposals of the',
+                'questions. In this version nothing is read from the old cluster.'
             )
             Why = @(
                 'a value that is read is not typed wrong.'
             )
             Risk = @()
-            Command = 'Get-NetRoute; Get-NetIPAddress; Get-DnsClientServerAddress; Get-TimeZone (reads only)'
+            Command = 'Get-NetRoute; Get-NetIPAddress; Get-DnsClientServerAddress; Get-TimeZone; the directory of the domain (reads only)'
             Shows = @()
             Ask = ''
             Word = ''
             Hint = ''
-            Reads = 'known: 4 value(s) of this server, 3 of task 7.2, 0 of an earlier run of this step'
+            Reads = 'known: 5 value(s) of this server, 3 of task 7.2, 0 of an earlier run of this step'
         },
         @{
             Id = '9.2'; Name = 'The questions'
@@ -47,13 +48,14 @@
                 'task 9.1 read, or the answer of an earlier run; Enter keeps it. A value that cannot be used',
                 'is said with the reason and asked again. The cluster: with how many servers it starts (one',
                 'or two), how many it has in the end, its name. The management network: gateway, size, DNS',
-                'servers. The servers, in the order they join: the computer name, the service tag, the iDRAC',
-                'address and the address each one gets. Six free addresses in a row for the cluster''s own',
-                'services; for two servers or more, storage with or without switches and its two VLANs.',
-                'Active Directory: the name of the unit for the new cluster and of its deployment account.',
-                'Azure: the names of the vault and of the witness; subscription, resource group and region',
-                'are the answers of task 7.2. The install image and the time zone. In this version the ports',
-                'of the servers are not asked: they are chosen from what a server shows once it is installed.'
+                'servers, and the time servers (the clocks of the domain are proposed; others can be typed).',
+                'The servers, in the order they join: the computer name, the service tag, the iDRAC address',
+                'and the address each one gets. Six free addresses in a row for the cluster''s own services;',
+                'for two servers or more, storage with or without switches and its two VLANs. Active',
+                'Directory: the name of the unit for the new cluster and of its deployment account. Azure:',
+                'the names of the vault and of the witness; subscription, resource group and region are the',
+                'answers of task 7.2. The install image and the time zone. In this version the ports of the',
+                'servers are not asked: they are chosen from what a server shows once it is installed.'
             )
             Why = @(
                 'asked once, in one place, and never again in the middle of an install.'
@@ -79,20 +81,22 @@
                 'unit is there and the unit is not there yet; the name of the deployment account is free. The',
                 'names of the vault and of the witness are free in Azure, or are there already in the',
                 'resource group of the new cluster: Azure is asked with the sign-in of this window. The',
-                'install image is there. The service tags are not read here: task 13.1 reads the tag of a',
-                'server from its BIOS, through a remote session to its Windows.'
+                'install image is there. Every time server answers a time query from this server. The service',
+                'tags are not read here: task 13.1 reads the tag of a server from its BIOS, through a remote',
+                'session to its Windows.'
             )
             Why = @(
                 'a name or an address that is taken stops Azure''s deployment after an hour. Here it costs a',
                 'minute.'
             )
             Risk = @()
-            Command = 'Get-ADComputer; Get-ADObject; Resolve-DnsName; a ping; Get-NetNeighbor; a question to Azure about a name (reads only)'
+            Command =
+    'Get-ADComputer; Get-ADObject; Resolve-DnsName; a ping; Get-NetNeighbor; w32tm /stripchart; a question to Azure about a name (reads only)'
             Shows = @()
             Ask = ''
             Word = ''
             Hint = ''
-            Reads = '10 of 10 lines are OK'
+            Reads = '11 of 11 lines are OK'
         },
         @{
             Id = '9.4'; Name = 'The parameters page'

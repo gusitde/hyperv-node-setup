@@ -1,5 +1,6 @@
 # Task 9.1 for real: what is known already. It reads what the new cluster keeps, so that it is not typed: from this
-# server the domain, the gateway and the size of its network, its DNS servers and its time zone; from the parameters
+# server the domain, the gateway and the size of its network, its DNS servers and its time zone; from the directory
+# of the domain its clocks (the domain controllers, the one that holds the PDC emulator role first); from the parameters
 # file where the cluster lives in Azure and the place of its unit (task 7.2), and the answers of an earlier run of
 # this step. They become the proposals of the questions of task 9.2. It changes nothing and asks nothing. A value
 # that is not there, or that cannot be read, is said: its question then has no proposal. In this version nothing is
@@ -27,10 +28,20 @@ function Get-ChapterTwoOwnNetwork {
     return @{ Address = "$($ip.IPAddress)"; Prefix = [int]$ip.PrefixLength; Gateway = "$($route.NextHop)"; Dns = @($dns | ForEach-Object { "$_" }) }
 }
 
-# Everything that is read from this server: @{ Domain; Network; TimeZone; None; Unread }. None names what this server
+# The clocks of the domain, as its directory names them: the domain controller that holds the PDC emulator role
+# first (the others take their time from it), then up to two others, by name. A server in a domain takes its time
+# from them, and so must a server that is going to join it.
+function Get-ChapterTwoDomainClocks {
+    $domain = [System.DirectoryServices.ActiveDirectory.Domain]::GetComputerDomain()
+    $first = "$($domain.PdcRoleOwner.Name)"
+    $others = @($domain.DomainControllers | ForEach-Object { "$($_.Name)" } | Where-Object { $_ -and $_ -ne $first } | Sort-Object)
+    return @(@($first) + $others | Where-Object { $_ } | Select-Object -First 3)
+}
+
+# Everything that is read from this server: @{ Domain; Network; TimeZone; TimeServers; None; Unread }. None names what this server
 # does not have (it is in no domain, it has no default route); Unread names what could not be read, with the reason.
 function Get-ChapterTwoKnown {
-    $known = @{ Domain = ''; Network = $null; TimeZone = ''; None = @(); Unread = @() }
+    $known = @{ Domain = ''; Network = $null; TimeZone = ''; TimeServers = @(); None = @(); Unread = @() }
     try {
         $cs = Get-CimInstance -ClassName Win32_ComputerSystem -ErrorAction Stop
         if ($cs.PartOfDomain) { $known.Domain = "$($cs.Domain)" } else { $known.None += 'the domain: this server is in none' }
@@ -43,6 +54,9 @@ function Get-ChapterTwoKnown {
     catch { $known.Unread += "the network of this server ($("$($_.Exception.Message)".Trim()))" }
     try { $known.TimeZone = "$((Get-TimeZone -ErrorAction Stop).Id)" }
     catch { $known.Unread += "the time zone ($("$($_.Exception.Message)".Trim()))" }
+    if (-not $known.Domain) { return $known }
+    try { $known.TimeServers = @(Get-ChapterTwoDomainClocks) }
+    catch { $known.Unread += "the time servers of the domain ($("$($_.Exception.Message)".Trim()))" }
     return $known
 }
 
@@ -58,6 +72,8 @@ function Get-KnownRows {
         $rows += [pscustomobject]@{ Known = 'DNS servers'; Value = (@($net.Dns) -join ' and '); From = $here }
     }
     if ($Known.TimeZone) { $rows += [pscustomobject]@{ Known = 'Time zone'; Value = "$($Known.TimeZone)"; From = $here } }
+    $clocks = @($Known.TimeServers | Where-Object { $_ })
+    if ($clocks.Count -gt 0) { $rows += [pscustomobject]@{ Known = 'Time servers (the clocks of the domain)'; Value = ($clocks -join ', '); From = $here } }
     if (-not "$($File.azure.subscriptionName)") { return $rows }
     $rows += [pscustomobject]@{ Known = 'Subscription'; Value = "$($File.azure.subscriptionName)"; From = 'task 7.2' }
     $rows += [pscustomobject]@{ Known = 'Resource group and region'; Value = "$($File.azure.resourceGroup), $($File.azure.regionText)"; From = 'task 7.2' }

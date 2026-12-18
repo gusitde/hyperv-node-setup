@@ -1,5 +1,5 @@
-# Step 9 of chapter 2, task 9.3 for real: check the values (S-PCHK-1 to S-PCHK-8; S-PCHK-9, the reads themselves, is in
-# Chapter2.ParametersCheckReads.Tests.ps1). The task reads every parameter of
+# Step 9 of chapter 2, task 9.3 for real: check the values (S-PCHK-1 to S-PCHK-8 and S-PCHK-10; S-PCHK-9, the reads
+# themselves, is in Chapter2.ParametersCheckReads.Tests.ps1). The task reads every parameter of
 # the new cluster against what is there today: its rule, Active Directory, DNS, the network, Azure, the install image.
 # It changes nothing and asks nothing. A line reads OK, MISSING or NOT CHECKED; a read that fails is NOT CHECKED, never
 # OK. The stand-in below holds what is there: computer accounts, DNS records, addresses that answer, the paths of the
@@ -12,7 +12,7 @@ BeforeAll {
     $script:Place = 'OU=Servers,DC=corp,DC=example'
     # The parameters file as tasks 7.2 and 9.2 leave it: a cluster of two servers (or one), with or without an image.
     function script:Set-ChkFile {
-        param([int]$Servers = 2, [string]$Image = '', [string]$Deploy = 'azl-new-deploy')
+        param([int]$Servers = 2, [string]$Image = '', [string]$Deploy = 'azl-new-deploy', [string[]]$Time = @('dc01.corp.example', 'dc02.corp.example'))
         Set-HVGiveFile
         $cluster = [ordered]@{ name = 'AZL-NEW'; serversAtStart = 1; serversInTheEnd = $Servers; domain = 'corp.example'; unit = 'AZL-NEW'
             unitPath = "OU=AZL-NEW,$($script:Place)"; deploymentAccount = $Deploy; vault = 'azl-new-kv'; witness = 'azlnewwitness'
@@ -24,11 +24,12 @@ BeforeAll {
         $network = [ordered]@{ gateway = '10.10.50.1'; prefixLength = 24; dnsServers = @('10.10.50.2', '10.10.50.3'); servicesFirst = '10.10.50.60'
             servicesLast = '10.10.50.65' }
         if ($Servers -ge 2) { $network.storageThroughSwitches = $true; $network.storageVlans = @(711, 712) }
+        if ($Time.Count -gt 0) { $network.timeServers = @($Time) }
         Save-ChapterTwoParameters -Sections ([ordered]@{ cluster = $cluster; servers = $list; network = $network })
     }
     # What is there today: nothing is taken, nothing answers, the place of the unit is there, the window is signed in.
     function script:Set-ChkWorld {
-        $global:HVPlan = @{ Computers = @(); Dns = @{}; Answers = @{}; Paths = @($script:Place); Azure = @{}; Window = $true; Down = '' }
+        $global:HVPlan = @{ Computers = @(); Dns = @{}; Answers = @{}; Paths = @($script:Place); Azure = @{}; Window = $true; Down = ''; Silent = @() }
     }
     function script:Install-ChkMocks {
         Mock Get-ChapterTwoToolState { @($script:ChapterTwoTools | ForEach-Object { @{ Tool = $_; State = 'there'; Text = 'there' } }) }
@@ -45,6 +46,7 @@ BeforeAll {
             @($global:HVPlan.Dns[$Name] | Where-Object { $_ })
         }
         Mock Get-ChapterTwoAddressAnswer { "$($global:HVPlan.Answers[$Address])" }
+        Mock Test-ChapterTwoTimeAnswer { $global:HVPlan.Silent -notcontains $Server }
         Mock Test-ChapterTwoAzureWindow { [bool]$global:HVPlan.Window }
         Mock Get-ChapterTwoAzureNameState {
             if ($global:HVPlan.Down -eq 'azure') { throw 'Azure answered 503 to a question about checkNameAvailability' }
@@ -73,16 +75,16 @@ Describe 'Step 9, task 9.3: the parameters are read against what is there today'
     # Given parameters whose names and addresses nobody holds, and an install image that is there; When task 9.3 runs;
     # Then every line reads OK, nothing is asked and nothing is changed; So that the people who must agree know that
     # the plan can be deployed as it stands; As measured by the ten lines, the row and the questions.
-    It 'S-PCHK-1: with every name and address free and the image there, all ten lines read OK; nothing is asked or changed' {
+    It 'S-PCHK-1: with every name and address free and the image there, all eleven lines read OK; nothing is asked or changed' {
         $iso = New-HVIso -Dir (Get-HVFolder) -Name 'AzureLocal.iso'
         Set-ChkFile -Image $iso
         $before = [System.IO.File]::ReadAllText((Join-Path (Get-HVFolder) 'HyperV-Node.newcluster.json'))
         $run = Invoke-ChkRun
         $run.Exit | Should -Be 0
         $run.Rows[0].Result | Should -Be 'OK'
-        $run.Rows[0].Detail | Should -Be '10 of 10 lines are OK'
+        $run.Rows[0].Detail | Should -Be '11 of 11 lines are OK'
         $text = Get-ChkText
-        $text | Should -Match 'OK P-1 24 values were read through their rules\.'
+        $text | Should -Match 'OK P-1 25 values were read through their rules\.'
         $text | Should -Match 'OK P-3 no computer account and no DNS record has it \(AZN-01, AZN-02\)\.'
         $text | Should -Match 'OK P-5 no machine answers at 10\.10\.50\.60 to 10\.10\.50\.65, and no DNS record names one of them\.'
         $text | Should -Match 'OK P-8 Azure has the name azl-new-kv free\.'
@@ -105,7 +107,7 @@ Describe 'Step 9, task 9.3: the parameters are read against what is there today'
         $run = Invoke-ChkRun
         $run.Exit | Should -Be 1
         $run.Rows[0].Result | Should -Be 'GAPS'
-        $run.Rows[0].Detail | Should -Be '7 of 10 lines are OK; MISSING: P-2, P-3; NOT CHECKED: P-10'
+        $run.Rows[0].Detail | Should -Be '8 of 11 lines are OK; MISSING: P-2, P-3; NOT CHECKED: P-10'
         $text = Get-ChkText
         $do = 'Choose another name in task 9\.2, or remove what holds the name\.'
         $text | Should -Match "FAIL P-2 MISSING: AZL-NEW has a computer account in Active Directory\. $do"
@@ -123,7 +125,7 @@ Describe 'Step 9, task 9.3: the parameters are read against what is there today'
         $global:HVPlan.Dns['10.10.50.64'] = @('printer.corp.example')
         $global:HVPlan.Answers['10.10.50.11'] = 'a ping'
         $run = Invoke-ChkRun
-        $run.Rows[0].Detail | Should -Be '7 of 10 lines are OK; MISSING: P-5; NOT CHECKED: P-4, P-10'
+        $run.Rows[0].Detail | Should -Be '8 of 11 lines are OK; MISSING: P-5; NOT CHECKED: P-4, P-10'
         $text = Get-ChkText
         $six = '10\.10\.50\.61 answers \(a ping\); 10\.10\.50\.63 answers \(its hardware address in the neighbour table\); 10\.10\.50\.64 stands in DNS'
         $text | Should -Match "FAIL P-5 MISSING: $six \(printer\.corp\.example\)\. Choose six other addresses in task 9\.2, or free these\."
@@ -170,14 +172,14 @@ Describe 'Step 9, task 9.3: the parameters are read against what is there today'
         $global:HVLines.Clear()
         $global:HVPlan.Window = $false
         $out = Invoke-ChkRun
-        $out.Rows[0].Detail | Should -Be '7 of 10 lines are OK; NOT CHECKED: P-8, P-9, P-10'
+        $out.Rows[0].Detail | Should -Be '8 of 11 lines are OK; NOT CHECKED: P-8, P-9, P-10'
         $said = 'this window is not signed in to the subscription of the new cluster\. Choose step 7 \(task 7\.2 signs in\), then this step again\.'
         (Get-ChkText) | Should -Match "WARN P-8 NOT CHECKED: $said"
         Should -Invoke Get-ChapterTwoAzureNameState -Times 2 -Exactly
         $global:HVPlan.Window = $true
         Set-ChkFile -Servers 1
         $one = Invoke-ChkRun
-        $one.Rows[0].Detail | Should -Be '7 of 9 lines are OK; MISSING: P-8; NOT CHECKED: P-10'
+        $one.Rows[0].Detail | Should -Be '8 of 10 lines are OK; MISSING: P-8; NOT CHECKED: P-10'
     }
 
     # Given the directory, DNS or Azure does not answer; When task 9.3 runs; Then every line that needed that read is
@@ -188,15 +190,15 @@ Describe 'Step 9, task 9.3: the parameters are read against what is there today'
         $global:HVPlan.Down = 'directory'
         $ad = Invoke-ChkRun
         $ad.Exit | Should -Be 1
-        $ad.Rows[0].Detail | Should -Be '6 of 10 lines are OK; NOT CHECKED: P-2, P-3, P-6, P-10'
+        $ad.Rows[0].Detail | Should -Be '7 of 11 lines are OK; NOT CHECKED: P-2, P-3, P-6, P-10'
         (Get-ChkText) | Should -Match 'WARN P-2 NOT CHECKED: it could not be read: The server is not operational\.'
         $global:HVPlan.Down = 'dns'
         $dns = Invoke-ChkRun
-        $dns.Rows[0].Detail | Should -Be '5 of 10 lines are OK; NOT CHECKED: P-2, P-3, P-4, P-5, P-10'
+        $dns.Rows[0].Detail | Should -Be '6 of 11 lines are OK; NOT CHECKED: P-2, P-3, P-4, P-5, P-10'
         $global:HVPlan.Down = 'azure'
         $global:HVLines.Clear()
         $azure = Invoke-ChkRun
-        $azure.Rows[0].Detail | Should -Be '7 of 10 lines are OK; NOT CHECKED: P-8, P-9, P-10'
+        $azure.Rows[0].Detail | Should -Be '8 of 11 lines are OK; NOT CHECKED: P-8, P-9, P-10'
         (Get-ChkText) | Should -Match 'WARN P-9 NOT CHECKED: it could not be read: Azure answered 503 to a question about checkNameAvailability\.'
     }
 
@@ -212,7 +214,7 @@ Describe 'Step 9, task 9.3: the parameters are read against what is there today'
         [System.IO.File]::WriteAllText($path, $changed)
         $run = Invoke-ChkRun
         $run.Rows[0].Result | Should -Be 'GAPS'
-        $run.Rows[0].Detail | Should -Be '0 of 10 lines are OK; MISSING: P-1; NOT CHECKED: P-2, P-3, P-4, P-5, P-6, P-7, P-8, P-9, P-10'
+        $run.Rows[0].Detail | Should -Be '0 of 11 lines are OK; MISSING: P-1; NOT CHECKED: P-2, P-3, P-4, P-5, P-6, P-7, P-8, P-9, P-10, P-11'
         $said = Get-ChkText
         $said | Should -Match 'FAIL P-1 MISSING: the name of the vault \(kv\): the name of a vault has 3 to 24 letters'
         $said | Should -Match 'the address of server 2 \(10\.10\.51\.12\): it is no address of a machine in the management network 10\.10\.50\.0/24'
@@ -247,5 +249,26 @@ Describe 'Step 9, task 9.3: the parameters are read against what is there today'
         $null = Invoke-ChapterTwoEntry -Key 9
         @(Get-HVLineMatch '^WARN IN THIS VERSION tasks 9\.1, 9\.2 and 9\.3 do their work for real, each after its own questions\.').Count | Should -Be 1
         @($global:HVLines | Where-Object { $_ -eq 'INFO 9.3 Check the values (real in this version): it reads' }).Count | Should -Be 1
+    }
+
+    # Given time servers in the parameters that all answer a time query from this server; When task 9.3 runs; Then the
+    # line reads OK and names them; Given one that does not answer; Then it is MISSING and says which, and what sets it
+    # right; Given a parameters file that names none (written by an earlier version); Then it is MISSING and task 9.2
+    # is named; So that a new server never comes up without a clock that Azure and the directory accept; As measured by
+    # the lines and the rows.
+    It 'S-PCHK-10: every time server answers, or the line names the silent one; a file that names none is MISSING' {
+        Set-ChkFile
+        $null = Invoke-ChkRun
+        (Get-ChkText) | Should -Match 'OK P-11 2 time server\(s\) answer: dc01\.corp\.example, dc02\.corp\.example'
+        $global:HVPlan.Silent = @('dc02.corp.example')
+        $global:HVLines.Clear()
+        $one = Invoke-ChkRun
+        $one.Rows[0].Result | Should -Be 'GAPS'
+        (Get-ChkText) | Should -Match 'FAIL P-11 MISSING: dc02\.corp\.example does not answer a time query\. Name time servers that answer in task 9\.2'
+        Set-ChkWorld
+        Set-ChkFile -Time @()
+        $global:HVLines.Clear()
+        $null = Invoke-ChkRun
+        (Get-ChkText) | Should -Match 'FAIL P-11 MISSING: the parameters name no time server\. Task 9\.2 asks them\.'
     }
 }
