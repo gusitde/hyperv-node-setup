@@ -56,10 +56,16 @@ function Get-ChapterTwoDirectoryGroups {
     return @($user.tokenGroups | ForEach-Object { "$($_.Value)" } | Where-Object { $_ })
 }
 
-# The identifiers under which an account is known on a server: its own, and those of its groups. For the account
-# that runs the wizard they come from this session; for another account from the directory.
+# The identifiers under which every server of the domain knows an account: its own, those of its groups of the
+# directory, and the two that every account of a domain has (Everyone and Authenticated Users). For the account that
+# runs the wizard the groups come from this session; for another account from the directory. A group that belongs
+# to one computer is left out: the built-in groups (S-1-5-32-...) have the same identifier on every computer and
+# other members on each, so the group Administrators of this server, or of the domain controllers, says nothing
+# about another server. Whether the account is in that group of a server is read on the server itself.
 function Get-ChapterTwoAccountSids {
     param([string]$Sid)
-    if ($Sid -and $Sid -eq (Get-ChapterTwoRunningSid)) { return @($Sid) + @(Get-ChapterTwoRunningGroups) }
-    return @($Sid) + @(Get-ChapterTwoDirectoryGroups -Sid $Sid)
+    $groups = @()
+    if ($Sid -and $Sid -eq (Get-ChapterTwoRunningSid)) { $groups = @(Get-ChapterTwoRunningGroups) }
+    else { $groups = @(Get-ChapterTwoDirectoryGroups -Sid $Sid) }
+    return @($Sid) + @($groups | Where-Object { "$_" -like 'S-1-5-21-*' }) + @('S-1-1-0', 'S-1-5-11')
 }

@@ -596,9 +596,17 @@ a server in the field, and each is a line that the wizard reads before it acts:
   things for the account of the person who does the work: that it is an administrator of this
   server, that it is an administrator of every node of the old cluster, and that it may manage
   that cluster. An account counts when it is in the group Administrators of a server itself or
-  through one of its groups. A node that is down, or that cannot be read, leaves its line NOT
-  CHECKED, never OK. The task changes nothing, on no server; its three lines stand in the page
-  of step 7. In a run on real servers it read this server and both nodes in under a minute.
+  through one of its groups of the directory. The group Administrators of one computer is never
+  taken for that of another: the entry by which a cluster lets the administrators of its nodes
+  manage it counts only for an account that was read as an administrator of one of its nodes.
+  What cannot be read is NOT CHECKED, never OK and never MISSING, and the step reads on: a node
+  that is down or does not answer, an old cluster that was not chosen or that refuses the
+  account at the console, and an account that Active Directory does not have (nothing is asked,
+  read or written for it). A right that is missing names who gives it. Task 8.7, which will
+  give these rights, is still a dry run: the line then names an administrator of the servers,
+  and promises nothing of step 8. The task changes nothing, on no server; its three lines stand
+  in the page of step 7. In a run on real servers it read this server and both nodes in under
+  a minute.
 - **18 December 2026: steps 7 and 8 write their pages.** Two tasks that were a dry run do their
   work now, and both only write a page next to the script. Task 7.8, the result, writes what
   step 7 read in the run to `HyperV-Node.rights.html`: who does the work and where, and every
