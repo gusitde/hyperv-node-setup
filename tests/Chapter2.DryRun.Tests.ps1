@@ -109,7 +109,7 @@ Describe 'Chapter 2 as a dry run' {
         foreach ($data in @(Get-ChapterTwoEntries | ForEach-Object { $_.Tasks })) { (New-ChapterTwoStep -Data $data).Action | Should -BeNullOrEmpty }
         $ids = @(Get-ChapterTwoEntries | ForEach-Object { $_.Tasks } | ForEach-Object { "$($_.Id)" })
         $real = @($ids | Where-Object { Test-Path -LiteralPath "function:New-ChapterTwoRealStep$($_ -replace '\.', 'x')" })
-        $want = @('7.1', '7.2', '7.3', '7.4', '7.5', '8.1', '8.2', '8.4', '8.5', '8.6', '8.8', '9.1', '9.2', '9.3')
+        $want = @('7.1', '7.2', '7.3', '7.4', '7.5', '7.8', '8.1', '8.2', '8.3', '8.4', '8.5', '8.6', '8.8', '9.1', '9.2', '9.3')
         $want += @('11.1', '11.2', '11.3', '11.4', '11.5', '11.6')
         $want += @('13.1', '13.2', '13.3', '13.4', '13.5', '13.6', '14.1', '14.2', '14.3', '14.4', '14.5', '14.6', '14.7', '14.8', '14.9')
         $real | Should -Be ($want + @('15.1', '15.2', '15.3', '15.4', '15.5', '15.6', '16.1'))
@@ -117,7 +117,7 @@ Describe 'Chapter 2 as a dry run' {
         $verbs += '|Mount|Dismount|Reset|Update'
         # The wizard's own functions with such a verb: Clear-PendingInput drops keys that were typed ahead of a question.
         $ours = @('Clear-PendingInput', 'Add-ServerReportPart', 'Invoke-ServerReportStep', 'Add-FirewallListRows', 'Add-SwitchReportParts',
-            'New-SwitchSettingRow', 'New-SwitchCheckRow',
+            'New-SwitchSettingRow', 'New-SwitchCheckRow', 'Add-ResultPart', 'Invoke-ResultStep', 'Invoke-GiveAboutStep',
             'Invoke-DryStep', 'Invoke-ChapterTwoSteps', 'Invoke-ChapterTwoEntry', 'Invoke-ChapterTwoPage',
             'Invoke-ChapterTwoFromPage', 'Invoke-AzureLocalCluster', 'Invoke-FlowStep', 'Invoke-ToolsStep', 'Install-ChapterTwoNuGet',
             'Install-ChapterTwoModules', 'Install-ChapterTwoFeatures', 'Install-ChapterTwoTools', 'Invoke-WhoStep', 'New-ChapterTwoStep',

@@ -48,7 +48,8 @@ function Get-GiveVerifyAzureLines {
 }
 
 # The work of the task: the record, then every right read again. The lines about Active Directory say that step 8
-# gives what is missing, at its task 8.6.
+# gives what is missing, at its task 8.6; for one account that gives the rights and does the work, that task is
+# left out, and the line says who gives it.
 function Invoke-GiveVerifyStep {
     param($Ctx, $Step)
     $give = $Ctx.Give
@@ -56,6 +57,7 @@ function Invoke-GiveVerifyStep {
     Write-Line 'INFO' "Every right of $($give.Worker.Azure.Name) and of $($give.Worker.Directory.Name) is read again."
     $lines = @(Get-GiveVerifyAzureLines -Give $give)
     $do = 'Task 8.6 of this step gives it.'
+    if ($give.Both) { $do = 'This step gives no right to the account that gives them: an administrator of the domain gives it.' }
     $lines += @(Get-RightsDirectoryLines -Directory $give.Directory -Name "$($give.Worker.Directory.Name)" -Sid "$($give.Worker.Directory.Sid)" -Do $do)
     $Step.Data.Lines = $lines
     Write-ChapterTwoLines -Lines $lines

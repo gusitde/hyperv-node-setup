@@ -91,7 +91,8 @@ function Get-DrainTargets {
     foreach ($node in @($Drain.Cluster.Nodes | Where-Object { "$($_.Name)" -ne "$($Drain.Node)" -and "$($_.State)" -eq 'Up' })) {
         $facts = Get-DrainNodeFacts -Drain $Drain -Name "$($node.Name)"
         if (-not $facts) { $unread += "$($node.Name)"; continue }
-        $room["$($node.Name)"] = [math]::Max(0, [double]$facts.FreeGB - $script:DrainKeepFreeGB)
+        # the zero is a double: with a whole number Windows PowerShell rounds the free memory to whole GB first
+        $room["$($node.Name)"] = [math]::Max([double]0, [double]$facts.FreeGB - [double]$script:DrainKeepFreeGB)
         $texts += "$($node.Name) has $($facts.FreeGB) GB free"
     }
     return @{ Room = $room; Text = ($texts -join ', '); Unread = $unread }

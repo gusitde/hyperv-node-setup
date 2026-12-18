@@ -59,6 +59,7 @@ function Invoke-WhoStep {
     $Step.Data.Answers = $a
     $Ctx.Who = $a
     Write-Table (Get-WhoAnswerRows -Answers $a)
+    Add-ServerReportPart -Ctx $Ctx -Key 'who' -Title 'Who does the work, and where' -Rows (Get-WhoAnswerRows -Answers $a)
 }
 
 # The answers as the list that the task shows when it has written the file: the people, then the place in Azure and

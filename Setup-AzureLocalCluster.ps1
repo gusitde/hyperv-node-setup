@@ -4,16 +4,17 @@
 .SYNOPSIS
     Chapter 2 of the kit: free one node of the old cluster, build the new Azure Local cluster on it, and
     bring the other nodes over. In this version the steps are a DRY RUN: a task is shown and asked exactly
-    as it will be, and changes nothing. Five tasks are real, the first five of step 7: 7.1, the tools
+    as it will be, and changes nothing. Six tasks of step 7 are real: 7.1, the tools
     of this server, installs the missing PowerShell modules of Microsoft and Windows features after your
     yes; 7.2, who and where, signs in to Azure for this window, lets you choose the subscription, the
     resource group and the place in Active Directory from lists, and writes the parameters file; 7.3, the
     Azure subscription, reads whether that subscription is ready for a new Azure Local system; 7.4, the
     rights of the Azure account, reads whether the person who does the work holds the roles of a deployment;
     7.5, the rights of the Active Directory account, reads whether that person may make units in the place
-    that was named.
-    Six tasks of step 8 are real too. Three only read: 8.1 reads the two accounts of the person who does
-    the work again, 8.2 reads what the administrator at the console may give, and 8.8 shows the record of
+    that was named; 7.8, the result, writes what the step read as the page HyperV-Node.rights.html.
+    Seven tasks of step 8 are real too. Four only read: 8.1 reads the two accounts of the person who does
+    the work again, 8.2 reads what the administrator at the console may give, 8.3 lists what the step is
+    about to give and writes it as the page HyperV-Node.rights-to-give.html, and 8.8 shows the record of
     what was given and reads every right again. Two change Azure, each
     after its own question: 8.4 registers the resource providers that are missing and makes the resource
     group when it is not there; 8.5 gives the account of the person who does the work the roles of a
@@ -37,8 +38,8 @@
     is chosen again for a node that it paused, it resumes the node after its name was typed, puts it into the
     VM placement again, and waits for the storage. The node stays a member of its cluster, paused: Microsoft
     takes no node out of an Azure Local system.
-    Six tasks of step 13 are real: its checks come first, and the erase of the data drives, still a dry run,
-    last. A node of a running cluster is prepared only when this wizard paused it (step 11). Four only read:
+    The six tasks of step 13 are real, and none of them erases anything: the data drives are cleared after
+    the install (task 14.7). A node of a running cluster is prepared only when this wizard paused it (step 11). Four only read:
     13.1, the server, reads the server that becomes a node through a remote session and proves by its service
     tag that it is the server that was meant; 13.2, the
     hardware, reads UEFI, Secure Boot, the TPM and virtualization there; 13.3, the readiness check, runs
@@ -139,32 +140,12 @@
     The run is logged next to the script, like a run of Setup-HyperVNode.ps1.
 
 .PARAMETER Step
-    Shows one step (7 to 17) and ends, without the page. Every task is a dry run, except six tasks of
-    step 8 (8.1, 8.2 and 8.8 only read; 8.4 and 8.5 change Azure and 8.6 changes Active Directory,
-    each after its own question), the first three tasks of step 9 (9.1 reads what is known already; 9.2 asks
-    the parameters of the new cluster and writes them into the parameters file; 9.3 reads whether the names
-    and the addresses are free), the six tasks of step 11 (11.1 reads the old cluster; 11.2 writes the record;
-    11.3 pauses a node with drain after its name was typed; 11.4 takes it out of the VM placement; 11.5
-    verifies; 11.6 resumes it when the step is chosen again), the six tasks of step 13 (13.1, 13.2, 13.3
-    and 13.4 read the server that becomes a node, its hardware and its way to Azure; 13.5 reads its cables
-    after a yes, with LLDP on for a minute; 13.6 writes what was read as report pages: readiness, firewall,
-    and the switch and cables), the nine tasks of step 14 (14.1 signs in to the iDRAC of
-    the server that is installed; 14.2 reads its settings and the mirror of its boot card; 14.3 shuts its old
-    system down, 14.4 builds and offers its install image and 14.5 installs it, each after its own question,
-    the first and the last after the service tag of the server was typed; 14.6 sets the first settings of
-    the new system, 14.7 clears its data drives after the service tag was typed, 14.8 verifies it, 14.9
-    registers it with Azure Arc), the first two tasks of step 15 (15.1 makes the unit and the deployment
-    account in Active Directory; 15.2 makes the vault, its secrets and the roles in Azure), the first task of
-    step 16 (16.1 reads the cluster that gets a new server, through one of its nodes) and the
-    first five tasks of step 7: 7.1 installs the missing tools on this server after your yes; 7.2 signs in to
-    Azure, asks where the new cluster will live and who the people of the work are (the administrator who
-    gives the rights and the person who does the work: as a rule two accounts, or one account for both when
-    the person at the console says so), and writes the parameters
-    file; 7.3 reads the Azure subscription that 7.2 chose, 7.4 the roles of the person who does the
-    work in it, and 7.5 that person's right in Active Directory: all three change nothing. In a session that
-    cannot ask, the questions are named and not asked,
-    and a task that would install, sign in or change something is left out; tasks 7.3 and 7.4 are then
-    left out too, because they read with the sign-in of task 7.2.
+    Shows one step (7 to 17) and ends, without the page. A task of a step is real (it does its work, after
+    its own question where it changes something) or a dry run (it is shown and asked as it will be, and
+    changes nothing). The head of every step says which of its tasks are real, and the synopsis above
+    names them. In a session that cannot ask, the questions are named and not asked, and a task that would
+    install, sign in or change something is left out; so is a task that reads with the sign-in of such a
+    task (7.3, 7.4, and the tasks of step 8).
 
 .PARAMETER Entry
     The name and the numbers that -Step had before the steps were numbered straight through: -Entry 20 to 30 is

@@ -197,10 +197,12 @@
                 'WRITES ONE FILE'
             )
             What = @(
-                'writes HyperV-Node.rights.html next to the script: every right and requirement as one line,',
-                'OK or MISSING. A missing line names the role or the right that gives it, and who can give',
-                'it. Step 8 gives what is missing. Every later step of chapter 2 reads the rights it needs',
-                'again before its first change.'
+                'writes HyperV-Node.rights.html next to the script: what the tasks of this step read in this',
+                'run, every right and requirement as one line, OK, MISSING or NOT CHECKED. A line that is not',
+                'OK says what sets it right. A task of this step that did not read in this run, or that is',
+                'still a dry run in this version, stands in the page as NOT CHECKED: the page never reads as',
+                'ready on less than the step. Step 8 gives what is missing. Every later step of chapter 2',
+                'reads the rights it needs again before its first change.'
             )
             Why = @(
                 'one page to hand to the people who grant rights, before the work starts and not in the',
