@@ -37,7 +37,7 @@ Describe 'Step 10: the first server, a node that is down, every VM whole, and wh
     It 'S-PLN-10: the first server is server 1 of the parameters, and a start with two servers is not summed' {
         $global:HVPlan.Tags['RUN-N1'] = 'ABC1232'
         $run = Invoke-HVPlanRun
-        @($run.Rows | ForEach-Object { $_.Result }) | Should -Be @('OK', 'OK', 'GAPS', 'GAPS')
+        @($run.Rows | ForEach-Object { $_.Result }) | Should -Be @('GAPS', 'OK', 'GAPS', 'GAPS')
         $found = 'which server starts the new cluster is not known: RUN-N1 does not carry the service tag of server 1 of the parameters, '
         (Get-HVPlanLines)['GB-1'].Found | Should -Be ($found + 'and task 13.1 has not asked under which name AZN-01 is reached today')
         @($global:HVPlan.Reads) | Should -Be @('node RUN-N1', 'node RUN-N2')
@@ -62,13 +62,13 @@ Describe 'Step 10: the first server, a node that is down, every VM whole, and wh
         $run = Invoke-HVPlanRun
         @($run.Rows | ForEach-Object { $_.Result }) | Should -Be @('OK', 'OK', 'GAPS', 'OK')
         $run.Rows[2].Detail | Should -Be '3 of 4 lines are OK; MISSING: GB-4'
-        $found = '2 of 3 VM(s) fit whole, the largest first; no server has room for vm-c (161.27 GB of memory, 210 GB of disk space, '
-        $found += '8 virtual processors); 2 GB of memory and 10 GB of disk space stay free on each'
+        $found = 'no server has room for vm-c (161.27 GB of memory, 210 GB of disk space, 8 virtual processors) alone: '
+        $found += 'LOANER (32 logical processors) and RUN-N1 (64); 2 GB of memory and 10 GB of disk space stay free on each'
         (Get-HVPlanLines)['GB-4'].Found | Should -Be $found
         (Get-HVPlanLines)['GB-4'].Do | Should -Match '^A move carries a VM whole to one server: free room on this server, '
         $global:HVPlan.Here.FreeMemoryGB = 170.0
         $null = Invoke-HVPlanRun
-        $place = 'each of the 3 VM(s) fits whole, the largest first: 1 on LOANER, 2 on RUN-N1; 2 GB of memory and 10 GB of disk space stay free on each'
+        $place = 'each of the 3 VM(s) fits whole: 1 on LOANER, 2 on RUN-N1; 2 GB of memory and 10 GB of disk space stay free on each'
         (Get-HVPlanLines)['GB-4'].Found | Should -Be $place
     }
 
@@ -107,7 +107,8 @@ Describe 'Step 10: the first server, a node that is down, every VM whole, and wh
         Set-HVPlan
         $why = 'no data volume of chapter 1 is known on this server, and Hyper-V keeps its virtual disks on the Windows drive'
         $global:HVPlan.Here.Volume = @{ Letter = ''; FreeGB = $null; Why = $why }
-        $null = Invoke-HVPlanRun
+        $run = Invoke-HVPlanRun
+        $run.Rows[0].Detail | Should -Match '; not read: the data volume of this server$'
         $lines = Get-HVPlanLines
         foreach ($id in 'GB-3', 'GB-4') { $lines[$id].Found | Should -Be "the data volume of LOANER is not known: $why" }
         $lines['GB-3'].Do | Should -Match '^Let step 1 of chapter 1 name and prepare the data volume of this server, which takes the VMs'
@@ -148,17 +149,24 @@ Describe 'Step 10: the first server, a node that is down, every VM whole, and wh
         }
         function Get-PhysicalDisk {
             param([Parameter(ValueFromPipeline = $true)]$StorageNode, [switch]$PhysicallyConnected)
-            process { @($global:HVPlnDisks["$($StorageNode.Name)".Split('.')[0]]) }
+            process {
+                if ("$($StorageNode.Name)" -eq 'RUN-N1') { return $global:HVPlnDisks['RUN-N1-second'] }
+                @($global:HVPlnDisks["$($StorageNode.Name)".Split('.')[0]])
+            }
         }
         $global:HVPlnDisks = @{ 'RUN-N10' = @(New-HVPlanPhysical '9' 'N10' 'U-N10' 'SAS' 'SSD' 1) }
+        # the second view of the same node would name a drive without marks again, under another number: it is not read
+        $global:HVPlnDisks['RUN-N1-second'] = @(New-HVPlanPhysical '1004' '' '' 'SATA' 'HDD' 2400)
         $global:HVPlnDisks['RUN-N1'] = @((New-HVPlanPhysical '1001' 'BOOT-SN' 'X1' 'RAID' 'Unspecified' 240),
             (New-HVPlanPhysical '1' 'S1' 'U-S1' 'SAS' 'SSD' 1600), (New-HVPlanPhysical '2' 'K1' 'U-K1' 'USB' 'SSD' 64),
-            (New-HVPlanPhysical '3' 'R1' 'U-R1' 'RAID' 'SSD' 3200), (New-HVPlanPhysical '4' '' '' 'SATA' 'HDD' 2400))
+            (New-HVPlanPhysical '3' 'R1' 'U-R1' 'RAID' 'SSD' 3200), (New-HVPlanPhysical '4' '' '' 'SATA' 'HDD' 2400),
+            (New-HVPlanPhysical '5' 'U5' 'U-U5' 'Unknown' 'SSD' 960), (New-HVPlanPhysical '6' 'V6' 'U-V6' 'File Backed Virtual' 'SSD' 50))
         $made = $env:COMPUTERNAME
         $env:COMPUTERNAME = 'RUN-N1'
         try {
             $read = @(& $script:PlanDrivesScript | ForEach-Object { "$($_.Name)|$($_.Kind)|$($_.Bus)|$($_.Bytes)" })
-            $read | Should -Be @('Drive 1|SSD|SAS|1600000000000', 'Drive 3|SSD|RAID|3200000000000', 'Drive 4|HDD|SATA|2400000000000')
+            $want = @('Drive 1|SSD|SAS|1600000000000', 'Drive 3|SSD|RAID|3200000000000', 'Drive 4|HDD|SATA|2400000000000', 'Drive 5|SSD|Unknown|960000000000')
+            $read | Should -Be $want
             $env:COMPUTERNAME = 'RUN-N2'
             { & $script:PlanDrivesScript } | Should -Throw '*names no node called RUN-N2: its own drives cannot be told apart*'
             $env:COMPUTERNAME = 'RUN-N1'

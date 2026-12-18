@@ -82,11 +82,14 @@ function Get-PlanRows {
     $rows = @($Plan.Cluster.Nodes | ForEach-Object { Get-PlanNodeRows -Plan $Plan -Node $_ })
     $rows += @(Get-PlanHereRows -Here $Plan.Here)
     $first = $Plan.First
-    if (-not "$($first.Name)") { return ($rows + @(Get-PlanRow -Read 'First server' -Value 'not known')) }
-    if (-not $first.Facts) { return ($rows + @(Get-PlanRow -Read 'First server' -Value "$($first.Name): not read")) }
-    $rows += Get-PlanRow -Read 'First server' -Value "$($first.Name): $($first.Facts.TotalGB) GB of memory; $($first.Facts.Logical) logical processors"
+    if (-not "$($first.Name)") { return ($rows + @(Get-PlanRow -Read 'First server' -Value "not known: $($first.Why)")) }
+    if (-not $first.Facts) { return ($rows + @(Get-PlanRow -Read 'First server' -Value "$($first.Name): not read: $($first.Why)")) }
+    $value = "$($first.Name): $($first.Facts.TotalGB) GB of memory; $($first.Facts.Logical) logical processors"
+    $own = @(Get-PlanNodeVmRows -Node "$($first.Name)" -Vms @($first.Facts.Vms)).Count
+    if ($own -gt 0 -and -not (Test-PlanFirstIsNode -Plan $Plan)) { $value += "; $own VM(s) of its own, in the sums" }
+    $rows += Get-PlanRow -Read 'First server' -Value $value
     $drives = Get-PlanDrivesText -Drives @($first.Drives)
-    if (-not $drives) { $drives = 'not read' }
+    if ("$($first.DrivesWhy)") { $drives = "not read: $($first.DrivesWhy)" } elseif (-not $drives) { $drives = 'none' }
     $rows += Get-PlanRow -Read 'Its data drives' -Value $drives
     return $rows
 }

@@ -85,6 +85,7 @@
         'Plan/Drives.ps1',
         'Plan/GateStep.ps1',
         'Plan/Lines.ps1',
+        'Plan/Place.ps1',
         'Plan/Read.ps1',
         'Plan/Step.ps1',
         'Report/Pages.ps1',

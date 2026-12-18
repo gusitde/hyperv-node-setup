@@ -49,7 +49,7 @@ Describe 'Step 10: both sides are read, and the sums say whether the plan fits' 
         $disk = 'the disks of the VMs need 377.5 GB (what they hold plus 5 percent, plus 10 GB); LOANER has 900 GB free on D: and RUN-N1 gives '
         $disk += '2730.2 GB (its flash drives as a two-way mirror, less 250 GB for the infrastructure volume): 3630.2 GB'
         $lines['GB-3'].Found | Should -Be $disk
-        $place = 'each of the 3 VM(s) fits whole, the largest first: 0 on LOANER, 3 on RUN-N1; 2 GB of memory and 10 GB of disk space stay free on each'
+        $place = 'each of the 3 VM(s) fits whole: 0 on LOANER, 3 on RUN-N1; 2 GB of memory and 10 GB of disk space stay free on each'
         $lines['GB-4'].Found | Should -Be $place
         $lines['FS-1'].Found | Should -Be 'RUN-N1 has 4 SSD of 1.6 TB, and no hard disk'
         $lines['FS-2'].Found | Should -Be '4 of the 4 flash drive(s) of RUN-N1 have 500 GB or more'
@@ -121,7 +121,8 @@ Describe 'Step 10: both sides are read, and the sums say whether the plan fits' 
         $run.Rows[0].Detail | Should -Be 'read: 2 node(s), 2 VM(s) (2 running), this server with 2 VM(s); not read: RUN-N2'
         $lines = Get-HVPlanLines
         $lines['GA-1'].Result | Should -Be 'NOT CHECKED'
-        $lines['GA-1'].Found | Should -Be 'the memory of RUN-N2 could not be read'
+        $lines['GA-1'].Found | Should -Be 'the memory of RUN-N2 could not be read (RUN-N2: Access is denied.)'
+        $lines['GA-1'].Do | Should -Match '^Run task 10\.1 again when every node of the old cluster answers'
         foreach ($id in 'GB-1', 'GB-2', 'GB-3', 'GB-4') {
             $lines[$id].Result | Should -Be 'NOT CHECKED'
             $lines[$id].Found | Should -Be 'the VMs of RUN-N2 (Access is denied.) could not be read: the sums would not be whole'
@@ -139,7 +140,9 @@ Describe 'Step 10: both sides are read, and the sums say whether the plan fits' 
     It 'S-PLN-5: a first server that is not known, or not the one that was meant, is never judged' {
         $global:HVPlan.Tags['RUN-N1'] = 'ABC1238'
         $run = Invoke-HVPlanRun
-        @($run.Rows | ForEach-Object { $_.Result }) | Should -Be @('OK', 'OK', 'GAPS', 'GAPS')
+        @($run.Rows | ForEach-Object { $_.Result }) | Should -Be @('GAPS', 'OK', 'GAPS', 'GAPS')
+        $run.Rows[0].Detail | Should -Match '; not read: the first server$'
+        ($global:HVConsole -join "`n") | Should -Match '(?m)^First server\s+not known: RUN-N1 does not carry the service tag of server 1'
         $unknown = 'which server starts the new cluster is not known: RUN-N1 does not carry the service tag of server 1 of the parameters, '
         $unknown += 'and task 13.1 has not asked under which name AZN-01 is reached today'
         $lines = Get-HVPlanLines
@@ -178,8 +181,8 @@ Describe 'Step 10: both sides are read, and the sums say whether the plan fits' 
         $lines['GB-2'].Found | Should -Match '^506 virtual processors of the VMs that run and 6 that run on LOANER now, of at most 384 '
         $lines['GB-3'].Found | Should -Match '^the disks of the VMs need 5417\.5 GB .*: 3630\.2 GB$'
         $lines['GB-1'].Do | Should -Match 'add a server to the new cluster first \(step 16\)'
-        $place = '^2 of 3 VM\(s\) fit whole, the largest first; no server has room for vm-c \(201\.59 GB of memory, 5250 GB of disk space, '
-        $lines['GB-4'].Found | Should -Match ($place + '500 virtual processors\); ')
+        $place = 'no server has room for vm-c (201.59 GB of memory, 5250 GB of disk space, 500 virtual processors) alone: '
+        $lines['GB-4'].Found | Should -Be ($place + 'LOANER (32 logical processors) and RUN-N1 (64); 2 GB of memory and 10 GB of disk space stay free on each')
     }
 
     # Given drives that do not say what they are, two drive types, drives under 500 GB, a VM whose disks cannot be
@@ -226,7 +229,7 @@ Describe 'Step 10: both sides are read, and the sums say whether the plan fits' 
         $null = Invoke-HVPlanRun
         $disk = (Get-HVPlanLines)['GB-3']
         $disk.Result | Should -Be 'NOT CHECKED'
-        $disk.Found | Should -Match '; 1 VM\(s\) have disks whose size could not be read and are not in the sum$'
+        $disk.Found | Should -Match '; 1 VM\(s\) have disks whose size could not be read: vm-b, and are not in the sum$'
         $uneven = 'RUN-N1 gives 122\.5 GB \(its flash drives as a two-way mirror, as far as the other drives can mirror the largest, '
         $disk.Found | Should -Match ($uneven + 'less 250 GB')
     }

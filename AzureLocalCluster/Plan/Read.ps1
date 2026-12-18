@@ -5,11 +5,15 @@
 # is taken as read.
 
 # What the disks of a VM hold, in GB: every virtual disk file with every parent it stands on, as a move carries
-# them. A disk of the node itself (pass-through) is no file and is not counted. Run on the node itself.
+# them. A disk of the node itself (pass-through) is no file and is not counted. A disk that a guest cluster shares
+# (a VHD Set, or one that takes persistent reservations, as chapter 1 tells it, Scan/VMDisks.ps1) throws: it is no
+# part of one VM alone, and a move does not carry it so. Run on the node itself.
 $script:PlanDisksScript = {
     param($Vm)
     $sum = [int64]0
     foreach ($drive in @(Get-VMHardDiskDrive -VM $Vm -ErrorAction Stop | Where-Object { $_.Path -and $null -eq $_.DiskNumber })) {
+        $shared = "a disk that a guest cluster shares ($($drive.Path)): it moves with its cluster, not with this VM alone"
+        if ("$($drive.Path)" -like '*.vhds' -or $drive.SupportPersistentReservations) { throw $shared }
         $vhd = Get-VHD -Path "$($drive.Path)" -ErrorAction Stop
         $sum += [int64]$vhd.FileSize
         for ($level = 0; $level -lt 64 -and "$($vhd.ParentPath)"; $level++) {
@@ -21,21 +25,27 @@ $script:PlanDisksScript = {
 }
 
 # One node, read on the node itself: its service tag, its memory (all of it, and what is free now), its logical
-# processors, and its VMs. UsedGB is $null for a VM whose disks could not be read: it is then in no disk sum.
-# $Bare: the server may be a Windows without Hyper-V (a server that is no node yet): it then has no VM. A node of
-# the old cluster is never read so: there a list of VMs that cannot be read is a failure, never "no VM".
+# processors, and its VMs. UsedGB is $null for a VM whose disks could not be read, with the reason in DiskWhy: it
+# is then in no disk sum. $Bare: the server may be a Windows without the role Hyper-V (a server that is no node
+# yet): it then has no VM, told as step 13 tells it (Server/Read.ps1), by the namespace of Hyper-V. A node of the
+# old cluster is never read so: there a list of VMs that cannot be read is a failure, never "no VM".
 $script:PlanNodeScript = {
     param([string]$DisksText, [bool]$Bare)
     $disks = [scriptblock]::Create($DisksText)
     $os = Get-CimInstance -ClassName Win32_OperatingSystem -ErrorAction Stop
+    $hyper = $true
+    if ($Bare) {
+        try { $null = Get-CimInstance -Namespace 'root\virtualization\v2' -ClassName Msvm_VirtualSystemManagementService -ErrorAction Stop }
+        catch { if ("$($_.Exception.NativeErrorCode)" -ne 'InvalidNamespace') { throw }; $hyper = $false }
+    }
     $list = @()
-    if (-not $Bare -or (Get-Command -Name Get-VM -ErrorAction SilentlyContinue)) { $list = @(Get-VM -ErrorAction Stop | Sort-Object Name) }
+    if ($hyper) { $list = @(Get-VM -ErrorAction Stop | Sort-Object Name) }
     $vms = @()
     foreach ($vm in $list) {
-        $one = @{ Name = "$($vm.Name)"; Id = "$($vm.VMId)"; State = "$($vm.State)"; Clustered = [bool]$vm.IsClustered; UsedGB = $null }
+        $one = @{ Name = "$($vm.Name)"; Id = "$($vm.VMId)"; State = "$($vm.State)"; Clustered = [bool]$vm.IsClustered; UsedGB = $null; DiskWhy = '' }
         $one += @{ MemoryGB = [math]::Round($vm.MemoryAssigned / 1GB, 1); StartupGB = [math]::Round($vm.MemoryStartup / 1GB, 1) }
         $one += @{ Dynamic = [bool]$vm.DynamicMemoryEnabled; Processors = [int]$vm.ProcessorCount }
-        try { $one.UsedGB = & $disks $vm } catch { $one.UsedGB = $null }
+        try { $one.UsedGB = & $disks $vm } catch { $one.DiskWhy = (("$($_.Exception.Message)" -split "`r?`n")[0]).Trim() }
         $vms += $one
     }
     @{ Name = "$env:COMPUTERNAME"; Tag = "$((Get-CimInstance -ClassName Win32_BIOS -ErrorAction Stop).SerialNumber)".Trim()
@@ -89,10 +99,12 @@ function Get-ChapterTwoPlanHere {
 
 # The drives of a server that can carry data, read on the server itself: never the disk that the system started
 # from (told by its serial number or its unique id, which both lists name alike), never a USB drive and never a
-# virtual drive. A node of a cluster names the drives of every node: only those of its own storage node, found by
-# its exact name, are taken, each once (by its unique id, else its serial number, else its number). Nothing is
-# guessed: no storage node of that name, or a system disk that names neither mark, throws. Each drive: its name,
-# its kind (SSD, HDD, SCM or Unspecified), its bus (RAID behind a RAID controller) and its size in bytes.
+# virtual drive, and no disk of a SAN. A node of a cluster names the drives of every node: only those of its own
+# storage node, found by its exact name, are taken, from the first view of it that names drives (a node may show
+# in two views), each once (by its unique id, else its serial number, else its number). Nothing is guessed: no
+# storage node of that name, or a system disk that names neither mark, throws. A drive on any other bus is kept,
+# so that what it is can be judged. Each drive: its name, its kind (SSD, HDD, SCM or Unspecified), its bus (RAID
+# behind a RAID controller) and its size in bytes.
 $script:PlanDrivesScript = {
     $me = "$env:COMPUTERNAME"
     $boot = @(Get-Disk -ErrorAction Stop | Where-Object { $_.IsBoot -or $_.IsSystem })
@@ -100,12 +112,14 @@ $script:PlanDrivesScript = {
     if ($boot.Count -gt 0 -and $marks.Count -eq 0) { throw 'the disk that the system started from names no serial number and no unique id' }
     $own = @(Get-StorageNode -ErrorAction Stop | Where-Object { "$($_.Name)" -eq $me -or "$($_.Name)" -like "$me.*" })
     if ($own.Count -eq 0) { throw "the storage of this server names no node called ${me}: its own drives cannot be told apart" }
+    $all = @()
+    foreach ($node in $own) { if ($all.Count -eq 0) { $all = @($node | Get-PhysicalDisk -PhysicallyConnected -ErrorAction Stop) } }
     $drives = @(); $seen = @{}
-    foreach ($disk in @($own | Get-PhysicalDisk -PhysicallyConnected -ErrorAction Stop | Sort-Object { "$($_.DeviceId)".PadLeft(6, '0') })) {
+    foreach ($disk in @($all | Sort-Object { "$($_.DeviceId)".PadLeft(6, '0') })) {
         $ids = @("$($disk.SerialNumber)".Trim(), "$($disk.UniqueId)".Trim() | Where-Object { $_ })
         $key = @(@("device $($disk.DeviceId)") + $ids)[-1]
         if ($seen.ContainsKey($key) -or @($ids | Where-Object { $marks -contains $_ }).Count -gt 0) { continue }
-        if ("$($disk.BusType)" -notin 'NVMe', 'SAS', 'SATA', 'RAID', 'SCM') { continue }
+        if ("$($disk.BusType)" -in 'USB', 'SD', 'MMC', 'Virtual', 'File Backed Virtual', 'iSCSI', 'Fibre Channel') { continue }
         $seen[$key] = $true
         $drives += @{ Name = "$($disk.FriendlyName)"; Kind = "$($disk.MediaType)"; Bus = "$($disk.BusType)"; Bytes = [int64]$disk.Size }
     }

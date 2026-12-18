@@ -30,32 +30,66 @@ function Get-PlanLine {
 }
 
 # Gate A: the line of step 11 that places the VMs of the node (D-4), under the name it has in this step. A node
-# that this wizard paused and that is down now serves the new cluster: nothing of the old cluster runs on it.
+# that this wizard paused and that is down now serves the new cluster: nothing of the old cluster runs on it. A
+# line that is NOT CHECKED names why each node was not read, and says what to do in this step.
 function Get-PlanGateALine {
     param($Plan)
     if ("$($Plan.Gone)") { return (Get-PlanLine -Id 'GA-1' -Result 'OK' -Found "$($Plan.Gone)") }
     $line = Get-DrainFitLine -Drain $Plan
-    return (Get-PlanLine -Id 'GA-1' -Result "$($line.Result)" -Found "$($line.Found)" -Do "$($line.Do)")
+    if ("$($line.Result)" -ne 'NOT CHECKED') { return (Get-PlanLine -Id 'GA-1' -Result "$($line.Result)" -Found "$($line.Found)" -Do "$($line.Do)") }
+    $why = @($Plan.Problems.Keys | Where-Object { "$_" -ne "$($Plan.Node)" } | Sort-Object | ForEach-Object { "${_}: $($Plan.Problems[$_])" })
+    $found = "$($line.Found)"
+    if ($why.Count -gt 0) { $found += " ($($why -join '; '))" }
+    return (Get-PlanLine -Id 'GA-1' -Result 'NOT CHECKED' -Found $found -Do (Get-PlanNodesDo))
+}
+
+# What to do when a node of the old cluster was not read.
+function Get-PlanNodesDo {
+    return 'Run task 10.1 again when every node of the old cluster answers: a sum that misses VMs is never taken for a yes.'
 }
 
 # One VM as a row for the sums of chapter 1: whether it runs, its virtual processors, the memory it needs on a
-# host, and what its disks hold ($null when that could not be read).
+# host, and what its disks hold ($null when that could not be read, with the reason in why).
 function Get-PlanVmRow {
     param([string]$Node, $Vm)
     $need = Get-VMMemoryNeedGB @{ memoryGB = [double]$Vm.StartupGB; dynamic = [bool]$Vm.Dynamic; memAssignedGB = [double]$Vm.MemoryGB }
     $row = [ordered]@{ node = $Node; name = "$($Vm.Name)"; running = ("$($Vm.State)" -eq 'Running'); cpu = [int]$Vm.Processors }
-    $row += [ordered]@{ memNeedGB = $need; usedGB = $Vm.UsedGB }
+    $row += [ordered]@{ memNeedGB = $need; usedGB = $Vm.UsedGB; why = "$($Vm.DiskWhy)" }
     return [pscustomobject]$row
 }
 
-# Every VM of the old cluster, of every node that was read, as such rows.
+# The VMs of one server as such rows. A VM of Azure Local itself (the Arc resource bridge or AKS, told by its name
+# as chapter 1 tells it, Scan/VMFacts.ps1) is left out: it goes with its cluster and no move carries it.
+function Get-PlanNodeVmRows {
+    param([string]$Node, [object[]]$Vms)
+    return @($Vms | Where-Object { $_ -and -not (Test-PlatformVMName -Name "$($_.Name)") } | ForEach-Object { Get-PlanVmRow -Node $Node -Vm $_ })
+}
+
+# True when the first server is one of the nodes of the old cluster that were read: its VMs are counted there.
+function Test-PlanFirstIsNode {
+    param($Plan)
+    $tag = "$($Plan.First.Facts.Tag)"
+    foreach ($key in @($Plan.Nodes.Keys)) { if ($tag -and "$($Plan.Nodes[$key].Tag)" -eq $tag) { return $true } }
+    return $false
+}
+
+# Every VM that needs a place, as such rows: those of every node of the old cluster that was read, and those of the
+# first server when it is no such node (they leave it before it is installed, or they run on the new cluster already).
 function Get-PlanVmRows {
     param($Plan)
     $rows = @()
-    foreach ($name in @($Plan.Nodes.Keys | Sort-Object)) {
-        $rows += @($Plan.Nodes[$name].Vms | Where-Object { $_ } | ForEach-Object { Get-PlanVmRow -Node "$name" -Vm $_ })
-    }
-    return $rows
+    foreach ($name in @($Plan.Nodes.Keys | Sort-Object)) { $rows += @(Get-PlanNodeVmRows -Node "$name" -Vms @($Plan.Nodes[$name].Vms)) }
+    $first = $Plan.First
+    if (-not $first -or -not $first.Facts -or (Test-PlanFirstIsNode -Plan $Plan)) { return $rows }
+    return ($rows + @(Get-PlanNodeVmRows -Node "$($first.Name)" -Vms @($first.Facts.Vms)))
+}
+
+# The names of the VMs of Azure Local itself among those that were read: they are left out of every sum.
+function Get-PlanPlatformNames {
+    param($Plan)
+    $vms = @($Plan.Nodes.Values | ForEach-Object { @($_.Vms) })
+    if ($Plan.First -and $Plan.First.Facts -and -not (Test-PlanFirstIsNode -Plan $Plan)) { $vms += @($Plan.First.Facts.Vms) }
+    return @($vms | Where-Object { $_ -and (Test-PlatformVMName -Name "$($_.Name)") } | ForEach-Object { "$($_.Name)" })
 }
 
 # What this server and the first server of the new cluster give together: memory, virtual processors and disk
@@ -92,8 +126,7 @@ function Get-PlanGateBOpen {
     if ($open) { return $open }
     $unread = @($Plan.Problems.Keys | Sort-Object | ForEach-Object { "$_ ($($Plan.Problems[$_]))" })
     if ($unread.Count -eq 0) { return $null }
-    $do = 'Run task 10.1 again when every node of the old cluster answers: a sum that misses VMs is never taken for a yes.'
-    return @{ Found = "the VMs of $($unread -join '; ') could not be read: the sums would not be whole"; Do = $do }
+    return @{ Found = "the VMs of $($unread -join '; ') could not be read: the sums would not be whole"; Do = (Get-PlanNodesDo) }
 }
 
 # GB-1: the memory of every VM that runs, against what is free on this server and what the first server has.
@@ -108,9 +141,10 @@ function Get-PlanMemoryLine {
 }
 
 # GB-2: the virtual processors of every VM that runs, and of the VMs that run on this server now, against what
-# both servers take.
+# both servers take. As in chapter 1 (Move/Budget.ps1), they are judged only when VMs that run add some.
 function Get-PlanCpuLine {
     param($Plan, $Sum, $Room)
+    if ([int]$Sum.Cpu -eq 0) { return (Get-PlanLine -Id 'GB-2' -Result 'OK' -Found 'no VM that runs adds virtual processors') }
     $need = [int]$Sum.Cpu + [int]$Plan.Here.CpuNow
     $found = "$($Sum.Cpu) virtual processors of the VMs that run and $($Plan.Here.CpuNow) that run on $($Plan.Here.Name) now, of at most "
     $found += "$($Room.Cpu) ($($Room.Ratio) for each of the $($Room.Logical) logical processors of $($Plan.Here.Name) and $($Plan.First.Name))"
@@ -154,85 +188,21 @@ function Get-PlanDiskLine {
     $do = 'Free space on this server, add a server to the new cluster first (step 16), or decide which VMs are not moved.'
     if ([double]$Sum.DiskGB -gt $have) { return (Get-PlanDiskShort -Plan $Plan -Id 'GB-3' -Found $found -Do $do) }
     if ([int]$Sum.NoSize -eq 0) { return (Get-PlanLine -Id 'GB-3' -Result 'OK' -Found $found) }
-    $found += "; $($Sum.NoSize) VM(s) have disks whose size could not be read and are not in the sum"
+    $found += "; $(Get-PlanNoSizeText -Rows @(Get-PlanVmRows -Plan $Plan | Where-Object { $null -eq $_.usedGB })), and are not in the sum"
     return (Get-PlanLine -Id 'GB-3' -Result 'NOT CHECKED' -Found $found -Do (Get-PlanNoSizeDo))
+}
+
+# VMs whose disks could not be read, in words: how many, and the first of them with the reason.
+function Get-PlanNoSizeText {
+    param([object[]]$Rows)
+    $names = @($Rows | ForEach-Object { if ("$($_.why)") { "$($_.name) ($($_.why))" } else { "$($_.name)" } })
+    return "$($Rows.Count) VM(s) have disks whose size could not be read: $(Get-FirewallFew -Items $names -Show 3)"
 }
 
 # What to do about VMs whose disks could not be read.
 function Get-PlanNoSizeDo {
-    return 'Run task 10.1 again: the disks of each VM are read on its node, and a sum that is not whole is never taken for a yes.'
-}
-
-# The two servers of gate B as places for the VMs, each with what it can still take: memory, disk space and
-# virtual processors, with the margins of chapter 1 kept free on each.
-function Get-PlanPlaces {
-    param($Plan, $Room)
-    $memory = [double]$script:PlanKeep.MemoryGB
-    $disk = [double]$script:PlanKeep.DiskGB
-    $hereCpu = [math]::Floor([double]$Plan.Here.Logical * $Room.Ratio) - [int]$Plan.Here.CpuNow
-    $firstCpu = [math]::Floor([double]$Plan.First.Facts.Logical * $Room.Ratio)
-    $here = @{ Name = "$($Plan.Here.Name)"; Memory = $Room.HereMemory - $memory; Disk = [double]$Room.HereDisk - $disk; Cpu = $hereCpu; Vms = 0 }
-    $first = @{ Name = "$($Plan.First.Name)"; Memory = $Room.FirstMemory - $memory; Disk = [double]$Room.FirstDisk - $disk; Cpu = $firstCpu; Vms = 0 }
-    return @($here, $first)
-}
-
-# What one VM takes of the place it goes to: what its disks hold plus 5 percent, and, when it runs, its memory
-# and its virtual processors. A disk whose size is not known counts nothing here: the line says so.
-function Get-PlanNeed {
-    param($Row)
-    $need = @{ Memory = [double]0; Disk = [double]0; Cpu = 0 }
-    if ($null -ne $Row.usedGB) { $need.Disk = [math]::Round([double]$Row.usedGB * 1.05, 1) }
-    if ($Row.running) { $need.Memory = [double]$Row.memNeedGB; $need.Cpu = [int]$Row.cpu }
-    return $need
-}
-
-# One VM that has no place, in words: what it needs.
-function Get-PlanNeedText {
-    param($Row)
-    $need = Get-PlanNeed -Row $Row
-    if (-not $Row.running) { return "$($Row.name) (off; $($need.Disk) GB of disk space)" }
-    return "$($Row.name) ($($need.Memory) GB of memory, $($need.Disk) GB of disk space, $($need.Cpu) virtual processors)"
-}
-
-# Places every VM whole on one of the places, the largest first, each on the place that has the most room for it:
-# memory for a VM that runs, disk space for one that is off. Returns the VMs that fit nowhere.
-function Get-PlanPlacement {
-    param([object[]]$Rows, [object[]]$Places)
-    $left = @()
-    $order = @($Rows | Where-Object { $_ } | Sort-Object { (Get-PlanNeed -Row $_).Memory }, { (Get-PlanNeed -Row $_).Disk } -Descending)
-    foreach ($row in $order) {
-        $need = Get-PlanNeed -Row $row
-        $by = @('Disk', 'Memory')[[int]($need.Memory -gt 0)]
-        $fit = @($Places | Where-Object { $_.Memory -ge $need.Memory -and $_.Disk -ge $need.Disk -and $_.Cpu -ge $need.Cpu })
-        $fit = @($fit | Sort-Object { $_[$by] } -Descending)
-        if ($fit.Count -eq 0) { $left += $row; continue }
-        $fit[0].Memory -= $need.Memory; $fit[0].Disk -= $need.Disk; $fit[0].Cpu -= $need.Cpu; $fit[0].Vms += 1
-    }
-    return $left
-}
-
-# GB-4: every VM fits whole on this server or on the first server. A sum over the two can say yes where neither
-# has room for the largest VM: a move carries a VM whole to one server. A VM whose disks could not be read is
-# placed with its memory only, and the line is then NOT CHECKED when everything else has a place.
-function Get-PlanPlaceLine {
-    param($Plan, [object[]]$Rows, $Room)
-    $open = Get-PlanDiskOpen -Plan $Plan -Room $Room
-    if ($open) { return (Get-PlanLine -Id 'GB-4' -Result 'NOT CHECKED' -Found $open.Found -Do $open.Do) }
-    $places = @(Get-PlanPlaces -Plan $Plan -Room $Room)
-    $left = @(Get-PlanPlacement -Rows $Rows -Places $places)
-    $all = @($Rows | Where-Object { $_ }).Count
-    $kept = "$($script:PlanKeep.MemoryGB) GB of memory and $($script:PlanKeep.DiskGB) GB of disk space stay free on each"
-    if ($left.Count -gt 0) {
-        $names = @($left | ForEach-Object { Get-PlanNeedText -Row $_ })
-        $found = "$($all - $left.Count) of $all VM(s) fit whole, the largest first; no server has room for $(Get-FirewallFew -Items $names -Show 3); $kept"
-        $do = 'A move carries a VM whole to one server: free room on this server, add a server to the new cluster first (step 16), or decide which VMs stay.'
-        return (Get-PlanDiskShort -Plan $Plan -Id 'GB-4' -Found $found -Do $do)
-    }
-    $found = "each of the $all VM(s) fits whole, the largest first: $($places[0].Vms) on $($places[0].Name), $($places[1].Vms) on $($places[1].Name); $kept"
-    $noSize = @($Rows | Where-Object { $_ -and $null -eq $_.usedGB }).Count
-    if ($noSize -eq 0) { return (Get-PlanLine -Id 'GB-4' -Result 'OK' -Found $found) }
-    $found += "; $noSize VM(s) have disks whose size could not be read and are placed without them"
-    return (Get-PlanLine -Id 'GB-4' -Result 'NOT CHECKED' -Found $found -Do (Get-PlanNoSizeDo))
+    $why = 'a file or a parent that is gone, a disk that a guest cluster shares'
+    return "Read on its node why the disks of each such VM cannot be read ($why); then run task 10.1 again."
 }
 
 # The four lines of gate B.

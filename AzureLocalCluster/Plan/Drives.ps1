@@ -2,25 +2,27 @@
 # Microsoft's rule for a system of one machine (the figures and their source: Plan/Lines.ps1): one drive type, NVMe
 # or SSD, and two or more drives of 500 GB or more. A hard disk among them is what Microsoft's own checker refuses
 # ("Expected all flash", task 13.3): this task says it before a server is paused or installed. A drive that does
-# not say what it is, or that sits behind a RAID controller, is not known: NOT CHECKED, never OK. What the drives
-# give the VMs as a two-way mirror, for gate B, is made here too.
+# not say what it is, that sits behind a RAID controller or on another bus, is not known: NOT CHECKED, never OK. What
+# the drives give the VMs as a two-way mirror, for gate B, is made here too.
 
-# What a drive is, for the rule: RAID behind a RAID controller (Azure Local takes a data drive only as it is,
-# passed through), NVMe by its bus, else what it says itself (SSD, HDD, SCM or Unspecified).
+# What a drive is, for the rule: HDD when it says so, on any bus; RAID behind a RAID controller (Azure Local takes a
+# data drive only as it is, passed through); NVMe or SCM by its bus; on SAS or SATA what it says itself (SSD or
+# Unspecified); on any other bus the name of that bus, which is not known.
 function Get-PlanDriveType {
     param($Drive)
-    if ("$($Drive.Bus)" -in 'RAID', 'NVMe') { return "$($Drive.Bus)" }
-    return "$($Drive.Kind)"
+    if ("$($Drive.Kind)" -eq 'HDD') { return 'HDD' }
+    if ("$($Drive.Bus)" -in 'RAID', 'NVMe', 'SCM') { return "$($Drive.Bus)" }
+    if ("$($Drive.Bus)" -in 'SAS', 'SATA') { return "$($Drive.Kind)" }
+    return "$($Drive.Bus)"
 }
 
-# The flash drives among the data drives of a server: an NVMe drive, an SSD, or storage-class memory, never one
-# behind a RAID controller.
+# The flash drives among the data drives of a server that the rule takes: NVMe drives and SSDs.
 function Get-PlanFlashDrives {
     param([object[]]$Drives)
-    return @($Drives | Where-Object { $_ -and (Get-PlanDriveType -Drive $_) -in 'NVMe', 'SSD', 'SCM' })
+    return @($Drives | Where-Object { $_ -and (Get-PlanDriveType -Drive $_) -in 'NVMe', 'SSD' })
 }
 
-# The drives that are not known for the rule: behind a RAID controller, or not saying what they are.
+# The drives that are not known for the rule: behind a RAID controller, not saying what they are, or on another bus.
 function Get-PlanUnknownDrives {
     param([object[]]$Drives)
     return @($Drives | Where-Object { $_ -and (Get-PlanDriveType -Drive $_) -notin 'NVMe', 'SSD', 'SCM', 'HDD' })
@@ -97,15 +99,17 @@ function Get-PlanDrivesOpen {
     return $null
 }
 
-# The drives that are not known, in words, or '': how many sit behind a RAID controller, and how many do not say
-# what they are.
+# The drives that are not known, in words, or '': how many sit behind a RAID controller, how many do not say what
+# they are, and how many sit on another bus (named).
 function Get-PlanUnknownText {
     param([string[]]$Types)
     $raid = @($Types | Where-Object { $_ -eq 'RAID' }).Count
-    $mute = @($Types | Where-Object { $_ -notin 'NVMe', 'SSD', 'SCM', 'HDD', 'RAID' }).Count
+    $mute = @($Types | Where-Object { $_ -eq 'Unspecified' }).Count
+    $buses = @($Types | Where-Object { $_ -notin 'NVMe', 'SSD', 'SCM', 'HDD', 'RAID', 'Unspecified' })
     $parts = @()
     if ($raid -gt 0) { $parts += "$raid drive(s) sit behind a RAID controller" }
     if ($mute -gt 0) { $parts += "$mute drive(s) do not say what they are" }
+    if ($buses.Count -gt 0) { $parts += "$($buses.Count) drive(s) sit on another bus ($(@($buses | Sort-Object -Unique) -join ', '))" }
     return ($parts -join '; ')
 }
 
@@ -119,11 +123,13 @@ function Get-PlanDriveTypeLine {
     $out = 'Take the hard disks out of the server, or start the new cluster on a server with flash drives only: Microsoft''s own checker '
     $out += 'refuses the mix in task 13.3 ("Expected all flash").'
     if ($hard -gt 0) { return (Get-PlanLine -Id 'FS-1' -Result 'MISSING' -Found "${text}: a system of one machine takes no hard disk" -Do $out) }
+    $kinds = @($types | Where-Object { $_ -in 'NVMe', 'SSD', 'SCM' } | Sort-Object -Unique)
+    $one = 'A system of one machine has one drive type, NVMe or SSD: take the drives of the other types out, or start on another server.'
+    if ($kinds.Count -gt 1) { return (Get-PlanLine -Id 'FS-1' -Result 'MISSING' -Found "${text}: $($kinds.Count) drive types ($($kinds -join ', '))" -Do $one) }
+    $scm = "${text}: storage-class memory is neither NVMe nor SSD"
+    if ($kinds -contains 'SCM') { return (Get-PlanLine -Id 'FS-1' -Result 'MISSING' -Found $scm -Do $one) }
     $unknown = Get-PlanUnknownText -Types $types
     if ($unknown) { return (Get-PlanLine -Id 'FS-1' -Result 'NOT CHECKED' -Found "${text}: $unknown" -Do (Get-PlanHbaDo -Name "$($Plan.First.Name)")) }
-    $kinds = @($types | Sort-Object -Unique)
-    $one = 'A system of one machine has one drive type: take the drives of one type out, or start on a server with one type.'
-    if ($kinds.Count -gt 1) { return (Get-PlanLine -Id 'FS-1' -Result 'MISSING' -Found "${text}: $($kinds.Count) drive types ($($kinds -join ', '))" -Do $one) }
     return (Get-PlanLine -Id 'FS-1' -Result 'OK' -Found "${text}, and no hard disk")
 }
 

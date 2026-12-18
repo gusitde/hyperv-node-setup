@@ -25,7 +25,9 @@
                 'the free space of its data volume, where chapter 1 keeps the VMs that it moves), and the',
                 'server that starts the new cluster, with its drives: server 1 of the parameters, which is',
                 'the node that is freed first when that node carries its service tag, else server 1 under the',
-                'name that task 13.1 keeps for it. A node that is down, or that cannot be read, is named.'
+                'name that task 13.1 keeps for it. A node that is down, or that cannot be read, is named. The',
+                'VMs of Azure Local itself (Arc resource bridge, AKS) are left out, as in chapter 1; the VMs',
+                'of the first server itself count when it is no node of the old cluster.'
             )
             Why = @(
                 'every sum below is made from what is true now, not from the scan of last week.'
@@ -67,9 +69,12 @@
                 'virtual processors (4 for each logical processor), and the disk space (what the disks hold',
                 'plus 5 percent, plus 10 GB). The first server gives its memory less 8 GB for its own system,',
                 'and its flash drives as a two-way mirror less 250 GB for the infrastructure volume. Then it',
-                'places every VM whole on one of the two, the largest first, with 2 GB of memory and 10 GB of',
-                'disk space kept free on each. The sums are made for a new cluster that starts with one',
-                'server.'
+                'places every VM whole on one of the two, the largest first by memory and then by disk space,',
+                'with 2 GB of memory and 10 GB of disk space kept free on each; a VM with more virtual',
+                'processors than a server has logical processors does not go there. It says MISSING only',
+                'where no placement can exist. The sums are made for a new cluster that starts with one',
+                'server, and hold nothing back for its own Arc resource bridge or for the repair reserve of',
+                'its storage.'
             )
             Why = @(
                 'the old cluster is taken down only when all of its workloads have a place: on the loaner or',

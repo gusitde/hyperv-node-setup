@@ -119,7 +119,8 @@ function Invoke-PlanReadStep {
     Write-Table @(Get-PlanRows -Plan $plan)
 }
 
-# Reads task 10.1 back: what was read, in figures. A node that could not be read makes the row read GAPS.
+# Reads task 10.1 back: what was read, in figures, and how many VMs of Azure Local itself are left out of the sums.
+# A node, the first server, its drives or the data volume that could not be read makes the row read GAPS.
 function Test-PlanReadStep {
     param($Step)
     $plan = $Step.Data.Plan
@@ -127,9 +128,22 @@ function Test-PlanReadStep {
     $vms = @(Get-PlanVmRows -Plan $plan)
     $running = @($vms | Where-Object { $_.running }).Count
     $text = "read: $(@($plan.Cluster.Nodes).Count) node(s), $($vms.Count) VM(s) ($running running), this server with $($plan.Here.Vms) VM(s)"
-    $unread = @($plan.Problems.Keys | Sort-Object)
+    $platform = @(Get-PlanPlatformNames -Plan $plan).Count
+    if ($platform -gt 0) { $text += "; $platform VM(s) of Azure Local itself left out" }
+    $unread = @($plan.Problems.Keys | Sort-Object) + @(Get-PlanUnreadParts -Plan $plan)
     if ($unread.Count -gt 0) { $text += "; not read: $($unread -join ', ')" }
     return (New-StepCheck -Ok $true -Good $text -Gaps:($unread.Count -gt 0))
+}
+
+# What task 10.1 could not read besides the nodes: the server that starts the new cluster, its drives, and the
+# data volume of this server.
+function Get-PlanUnreadParts {
+    param($Plan)
+    $parts = @()
+    if (-not $Plan.First -or -not $Plan.First.Facts) { $parts += 'the first server' }
+    elseif ("$($Plan.First.DrivesWhy)") { $parts += "the drives of $($Plan.First.Name)" }
+    if ($null -eq $Plan.Here.Volume.FreeGB) { $parts += 'the data volume of this server' }
+    return $parts
 }
 
 # Why a task of the step that makes a sum is left out, or '': task 10.1 has not read both sides in this run.
