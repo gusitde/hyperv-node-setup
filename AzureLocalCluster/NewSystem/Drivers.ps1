@@ -53,7 +53,9 @@ function Get-NewDeviceRow {
     param($Device)
     $name = "$($Device.Name)"
     if (-not $name) { $name = 'a device without a name' }
-    $says = "$($script:NewDriverProblems[[int]$Device.Code])"
+    $code = 0
+    $null = [int]::TryParse("$($Device.Code)", [ref]$code)
+    $says = "$($script:NewDriverProblems[$code])"
     if (-not $says) { $says = 'Windows cannot run it' }
     $note = ''
     if ("$($Device.Id)" -match 'VEN_([0-9A-Fa-f]{4})&DEV_([0-9A-Fa-f]{4})') {
@@ -61,7 +63,7 @@ function Get-NewDeviceRow {
         $note = "VEN_$($Matches[1].ToUpperInvariant()) DEV_$($Matches[2].ToUpperInvariant())"
         if ($maker) { $note = "$maker, $note" }
     }
-    return [pscustomobject]@{ Device = $name; Kind = 'DEVICE IN ERROR'; Driver = "$says (code $([int]$Device.Code))"; Note = $note }
+    return [pscustomobject]@{ Device = $name; Kind = 'DEVICE IN ERROR'; Driver = "$says (code $code)"; Note = $note }
 }
 
 # The rows that the task shows: every device in error, every network adapter, and the Intel chipset by driver.
@@ -85,7 +87,8 @@ function Get-NewDriverRows {
 
 # V-7: no network adapter runs on the driver that came with Windows. With no adapter found the line is NOT CHECKED:
 # an adapter without any driver is a device in error, and line V-5 names it. An adapter that does not say who gave
-# its driver is NOT CHECKED too: a driver of its maker was not seen, so the line must not read OK.
+# its driver is NOT CHECKED too: a driver of its maker was not seen, so the line must not read OK. With both kinds,
+# the line reads MISSING and names both: no adapter is left out of it.
 function Get-NewDriverLine {
     param($Read)
     $text = $script:NewDriverText
@@ -93,24 +96,34 @@ function Get-NewDriverLine {
     $none = @{ Result = 'NOT CHECKED'; Found = 'no network adapter with a driver was found in a PCI slot' }
     if ($all.Count -eq 0) { return (New-ChapterTwoLine -Id 'V-7' -Text $text @none -Do 'Read line V-5: an adapter without a driver is named there.') }
     $old = @($all | Where-Object { Test-NewDriverOfWindows -Provider "$($_.Provider)" } | ForEach-Object { "$($_.Name)" })
-    $inbox = @{ Result = 'MISSING'; Found = "$($old.Count) of $($all.Count) on the driver of Windows itself: $(Get-FirewallFew -Items $old -Show 3)" }
-    if ($old.Count -gt 0) { return (New-ChapterTwoLine -Id 'V-7' -Text $text @inbox -Do "Azure Local takes no such driver. $(Get-NewDriversDo)") }
     $mute = @($all | Where-Object { -not "$($_.Provider)".Trim() } | ForEach-Object { "$($_.Name)" })
-    $unsaid = @{ Result = 'NOT CHECKED'; Found = "$($mute.Count) of $($all.Count) do not say who gave their driver: $(Get-FirewallFew -Items $mute -Show 3)" }
-    if ($mute.Count -gt 0) { return (New-ChapterTwoLine -Id 'V-7' -Text $text @unsaid -Do 'Read the driver of each on the server itself (Device Manager).') }
+    $unsaid = "$($mute.Count) of $($all.Count) do not say who gave their driver: $(Get-FirewallFew -Items $mute -Show 3)"
+    $inbox = "$($old.Count) of $($all.Count) on the driver of Windows itself: $(Get-FirewallFew -Items $old -Show 3)"
+    if ($mute.Count -gt 0) { $inbox += "; $unsaid" }
+    $fetch = "Azure Local takes no such driver. $(Get-NewDriversDo)"
+    if ($old.Count -gt 0) { return (New-ChapterTwoLine -Id 'V-7' -Text $text -Result 'MISSING' -Found $inbox -Do $fetch) }
+    $look = 'Read the driver of each on the server itself (Device Manager).'
+    if ($mute.Count -gt 0) { return (New-ChapterTwoLine -Id 'V-7' -Text $text -Result 'NOT CHECKED' -Found $unsaid -Do $look) }
     return (New-ChapterTwoLine -Id 'V-7' -Text $text -Result 'OK' -Found "$($all.Count) adapter(s), each on the driver of its maker")
 }
 
 # The drivers of the new system, read and shown: the line V-7 is handed back, and the rows are shown as a table. A
-# read that fails, or that gives what cannot be turned into the line and the rows, gives a line that is NOT CHECKED
-# with the reason, never OK: the other lines of the task stand, and the task goes on.
+# read that fails, or that cannot be turned into the line, gives a line that is NOT CHECKED with the reason, never
+# OK: the other lines of the task stand, and the task goes on. When only the table cannot be made, a finding of the
+# line stands as it is (a MISSING is never lost), and a line that read OK is not kept on half of what was read.
 function Get-NewDriversLine {
     param($Server)
+    $unread = { param($why) @{ Line = (New-ChapterTwoLineUnread -Id 'V-7' -Text $script:NewDriverText -Problem $why); Rows = @() } }
     try {
         $read = Invoke-ChapterTwoOnNewServer -Server $Server -Script $script:NewDriversRead
-        return @{ Line = (Get-NewDriverLine -Read $read); Rows = @(Get-NewDriverRows -Read $read) }
+        $line = Get-NewDriverLine -Read $read
     }
-    catch { return @{ Line = (New-ChapterTwoLineUnread -Id 'V-7' -Text $script:NewDriverText -Problem $_); Rows = @() } }
+    catch { return (& $unread $_) }
+    try { return @{ Line = $line; Rows = @(Get-NewDriverRows -Read $read) } }
+    catch {
+        if ("$($line.Result)" -eq 'OK') { return (& $unread $_) }
+        return @{ Line = $line; Rows = @() }
+    }
 }
 
 # The drivers report as a page: the lines about drivers (V-5 and V-7), every row of the table, the maker's page.
