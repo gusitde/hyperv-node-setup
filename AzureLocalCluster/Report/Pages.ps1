@@ -4,6 +4,13 @@
 # never as a part of the page (ConvertTo-PageText). The look is the one of the migration report
 # (HyperVNode/Report/MigrationPage.ps1).
 
+# The look of these pages on top of the look of the migration report: that one gives its first two columns a
+# width of their own, which its table needs and these tables do not. Here every column is as wide as what it
+# holds, and a long address may break, so that a table with many columns fits a small screen.
+function Get-ReportCss {
+    return 'td:first-child,td:nth-child(2),td:nth-child(8){min-width:0} td{overflow-wrap:anywhere}'
+}
+
 # The mark of a result: green for OK, red for MISSING, blue for a line that was not checked.
 function Get-ReportPill {
     param([string]$Result)
@@ -76,7 +83,7 @@ function Get-ReportPageHtml {
     param($Page, $Parts)
     $lines = @($Parts | ForEach-Object { @($_.Lines) } | Where-Object { $_ })
     $html = @('<!DOCTYPE html>', '<html lang="en"><head><meta charset="utf-8">', "<title>$(ConvertTo-PageText "$($Page.Title)")</title>")
-    $html += "<style>$(Get-MigrationCss)</style></head><body><div class=`"wrap`">"
+    $html += "<style>$(Get-MigrationCss)$(Get-ReportCss)</style></head><body><div class=`"wrap`">"
     $html += "<div class=`"kicker`">HYPER-V NODE SETUP &middot; $(ConvertTo-PageText "$($Page.Kind)")</div>"
     $html += "<h1>$(ConvertTo-PageText "$($Page.Title)")</h1><div class=`"meta`">$(ConvertTo-PageText "$($Page.Meta)")</div>"
     $html += Get-ReportTiles -Lines $lines

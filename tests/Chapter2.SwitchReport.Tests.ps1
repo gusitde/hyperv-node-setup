@@ -75,6 +75,8 @@ Describe 'Step 13: the switch report holds the settings for Azure Local and each
         $two = '<td>NIC2</td><td>SW-B, its port ethernet1/1/2</td><td>Storage VLAN</td><td>[^<]*</td>'
         $page | Should -Match ($two + '<td>it names 2 VLAN\(s\): 7; 712</td><td>OK</td>')
         @([regex]::Matches($page, '<td>OK</td></tr>')).Count | Should -Be 12
+        # The page gives no column a width of its own: a table with many columns fits a small screen.
+        $page | Should -Match 'td:first-child,td:nth-child\(2\),td:nth-child\(8\)\{min-width:0\} td\{overflow-wrap:anywhere\}</style>'
     }
 
     # Given ports whose switch says something else than the policy asks; When the rows are made; Then a frame that
