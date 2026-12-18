@@ -584,7 +584,11 @@ a server in the field, and each is a line that the wizard reads before it acts:
   writes `HyperV-Node.rights-to-give.html`: every right with where it holds, what it lets the
   account do and which step needs it, what is there already, and what the step does not give.
   It is the page for the people who must agree. A right that could not be read is NOT CHECKED:
-  the task then never says that there is nothing to give. Each right is still given by its own
+  the task then never says that there is nothing to give, and the step ends there, because no
+  right is given on a list that is not whole. For one account that gives the rights and does
+  the work, a right in Active Directory that is missing is named and not given: step 8 gives
+  that account no right there, and the page of step 7, the list of step 8 and its last task
+  all say that an administrator of the domain gives it. Each right is still given by its own
   task, after its own question, and is read back. Still a dry run in these two steps: the
   rights on the servers (7.6), the other requirements (7.7), and administrator on the servers
   (8.7). The texts of step 8 no longer promise a way back that this version does not have: the

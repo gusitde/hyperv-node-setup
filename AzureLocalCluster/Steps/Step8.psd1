@@ -83,7 +83,10 @@
                 'this step gives: no more than that. The list is shown in plain words and written to',
                 'HyperV-Node.rights-to-give.html: every right, where it holds, what it lets the account do,',
                 'which step of the work needs it, and what is NOT given. Read it, or hand it to your security',
-                'people, before you go on.'
+                'people, before you go on. When one account gives the rights and does the work, a right in',
+                'Active Directory that is missing is named and not given: an administrator of the domain',
+                'gives it. When a right cannot be read, the step ends here: no right is given on a list that',
+                'is not whole.'
             )
             Why = @(
                 'you give rights in your own systems to an outside person. You must know each one before you',

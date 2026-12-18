@@ -5,17 +5,24 @@
 # do and which step needs it, and what is NOT given is said; all of it is written to HyperV-Node.rights-to-give.html
 # next to the script, for the people who must agree before a right is given. The task changes nothing: each right
 # is given by its own task (8.4, 8.5, 8.6), after its own question. A right that could not be read is NOT CHECKED:
-# the task then never says that there is nothing to give.
+# the task then never says that there is nothing to give, and the step ends there, because no right is given on a
+# list that is not whole. For one account that gives the rights and does the work, a right in Active Directory
+# that is missing is named, and counted as what this step does not give.
 
 # The name of the page.
 $script:GiveAboutPageName = 'HyperV-Node.rights-to-give.html'
 
-# What this step never gives, in plain words.
-$script:GiveAboutNot = @('A role on the subscription, or on any other resource group',
-    'The roles Owner and User Access Administrator',
-    'A right to change or delete a unit, an account or a record that is in Active Directory today',
-    'Membership of a group, in Azure or in Active Directory',
-    'Administrator of a server: task 8.7 asks for that on its own')
+# What this step never gives, in plain words. Administrator of a server is the work of task 8.7: while that task
+# is a dry run in this version, the line says that this version does not give it.
+function Get-GiveAboutNot {
+    $server = 'Administrator of a server: task 8.7 asks for that on its own'
+    if (-not (Test-Path -LiteralPath 'function:New-ChapterTwoRealStep8x7')) {
+        $server = 'Administrator of a server: not given in this version (task 8.7 is a dry run)'
+    }
+    return @('A role on the subscription, or on any other resource group', 'The roles Owner and User Access Administrator',
+        'A right to change or delete a unit, an account or a record that is in Active Directory today',
+        'Membership of a group, in Azure or in Active Directory', $server)
+}
 
 # The task, from its texts in the data file. It asks nothing.
 function New-ChapterTwoRealStep8x3 {
@@ -86,6 +93,9 @@ function Get-GiveAboutDirectoryLines {
     param($Give)
     $task = 'Task 8.6 gives it, after the sign-in name of the account was typed.'
     if ($Give.Both) { $task = 'This step gives no right to the account that gives them: an administrator of the domain gives it.' }
+    $none = @{ Result = 'NOT CHECKED'; Found = 'the parameters name no place in Active Directory'; Do = 'Task 7.2 names the place.' }
+    $rights = @(Get-GiveDirectoryRights -Give $Give)
+    if (-not "$($Give.Directory.unitPlace)") { return @($rights | ForEach-Object { New-ChapterTwoLine -Id $_.Id -Text $_.Text @none }) }
     $worker = $Give.Worker.Directory
     return @(Get-RightsDirectoryLines -Directory $Give.Directory -Name "$($worker.Name)" -Sid "$($worker.Sid)" -Do $task)
 }
@@ -104,7 +114,7 @@ function Get-GiveAboutParts {
             Lines = @(Get-GiveAboutRoleLines -Give $Give -Subscription $subscription) },
         @{ Title = 'In Active Directory'; Note = $one; Lines = @(Get-GiveAboutDirectoryLines -Give $Give); Rows = @($rows | Select-Object -Skip $count) },
         @{ Title = 'What this step does not give'; Note = ''; Lines = @()
-            Rows = @($script:GiveAboutNot | ForEach-Object { [pscustomobject]@{ 'Not given' = "$_" } }) })
+            Rows = @(Get-GiveAboutNot | ForEach-Object { [pscustomobject]@{ 'Not given' = "$_" } }) })
 }
 
 # The line under the title of the page: when, who gives, who receives.
@@ -122,10 +132,11 @@ function Invoke-GiveAboutStep {
     $who = $Ctx.Give
     Write-Line 'INFO' "The rights of $($who.Worker.Directory.Name) (in Azure $($who.Worker.Azure.Name)) are read again. Nothing is changed."
     $parts = @(Get-GiveAboutParts -Give $who)
+    $Step.Data.Both = [bool]$who.Both
     $Step.Data.Lines = @($parts | ForEach-Object { @($_.Lines) } | Where-Object { $_ })
     Write-ChapterTwoLines -Lines $Step.Data.Lines
     Write-Line 'INFO' 'Not given by this step:'
-    foreach ($not in $script:GiveAboutNot) { Write-Line '' "- $not" }
+    foreach ($not in @(Get-GiveAboutNot)) { Write-Line '' "- $not" }
     $head = @{ Kind = 'RIGHTS TO GIVE'; Title = 'What step 8 gives, and what it does not'; Meta = (Get-GiveAboutMeta -Give $who) }
     $Step.Data.Page = Write-ReportPage -Name $script:GiveAboutPageName -Html (Get-ReportPageHtml -Page $head -Parts $parts)
     Write-Line 'OK' "The list is in $($Step.Data.Page)"
@@ -134,17 +145,24 @@ function Invoke-GiveAboutStep {
 }
 
 # Reads the task back: the page is there, and how much there is to give. "Nothing to give" is said only when every
-# line was read and none is missing. A right that could not be read makes the row read GAPS: nothing is given, or
-# called not needed, on a guess.
+# line was read and none is missing. A right that could not be read ends the step here: the tasks after this one
+# would read again and could give what the list does not name, and no right is given on a list that is not whole.
+# What this step gives is counted apart from what is missing and not given by it: for one account that gives the
+# rights and does the work, that is a right in Active Directory, and the row then reads GAPS.
 function Test-GiveAboutStep {
     param($Step)
     if (-not "$($Step.Data.Page)" -or -not [System.IO.File]::Exists("$($Step.Data.Page)")) { return (New-StepCheck -Ok $false -Bad 'the page is not there') }
     $lines = @($Step.Data.Lines)
     $held = @($lines | Where-Object { $_.Result -eq 'OK' }).Count
-    $missing = @($lines | Where-Object { $_.Result -eq 'MISSING' }).Count
-    $unread = $lines.Count - $held - $missing
-    $text = "$missing to give, $held of $($lines.Count) there already"
-    if ($missing -eq 0 -and $unread -eq 0) { $text = "nothing to give: all $held of $($lines.Count) are there already" }
-    if ($unread -gt 0) { $text += "; $unread could not be read: what is to give is not known for those" }
-    return (New-StepCheck -Ok $true -Good "$text; the list is in $script:GiveAboutPageName" -Gaps:($unread -gt 0))
+    $missing = @($lines | Where-Object { $_.Result -eq 'MISSING' })
+    $outside = @($missing | Where-Object { $Step.Data.Both -and "$($_.Id)" -like 'R-*' }).Count
+    $unread = $lines.Count - $held - $missing.Count
+    $list = "the list is in $script:GiveAboutPageName"
+    $whole = 'the list is not whole, and no right is given on a list that is not whole. Choose the step again'
+    if ($unread -gt 0) { return (New-StepCheck -Ok $true -Good "$unread of $($lines.Count) could not be read: $whole; $list" -Stops) }
+    $text = "$($missing.Count - $outside) to give, $held of $($lines.Count) there already"
+    if ($missing.Count -eq 0) { $text = "nothing to give: all $held of $($lines.Count) are there already" }
+    $both = 'missing in Active Directory that this step does not give (one account gives the rights and does the work)'
+    if ($outside -gt 0) { $text += "; $outside $both" }
+    return (New-StepCheck -Ok $true -Good "$text; $list" -Gaps:($outside -gt 0))
 }
