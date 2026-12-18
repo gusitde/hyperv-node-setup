@@ -8,7 +8,7 @@
 # The rule of each kind of value, by the name that a question gives it.
 $script:ParameterRules = @{ count = 'Get-ParametersCountCheck'; clusterName = 'Get-ParametersClusterNameCheck'
     serverName = 'Get-ParametersServerNameCheck'; serviceTag = 'Get-ParametersTagCheck'; idrac = 'Get-ParametersIdracCheck'
-    gateway = 'Get-ParametersGatewayCheck'; prefix = 'Get-ParametersPrefixCheck'; dns = 'Get-ParametersDnsCheck'
+    gateway = 'Get-ParametersGatewayCheck'; prefix = 'Get-ParametersPrefixCheck'; dns = 'Get-ParametersDnsCheck'; time = 'Get-ParametersTimeCheck'
     serverAddress = 'Get-ParametersServerAddressCheck'; poolFirst = 'Get-ParametersPoolCheck'; vlan = 'Get-ParametersVlanCheck'
     unit = 'Get-ParametersUnitCheck'; deployAccount = 'Get-ParametersDeployCheck'; vault = 'Get-ParametersVaultCheck'
     witness = 'Get-ParametersWitnessCheck'; image = 'Get-ParametersImageCheck'; timeZone = 'Get-ParametersTimeZoneCheck' }

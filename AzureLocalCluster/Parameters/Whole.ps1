@@ -4,14 +4,16 @@
 
 # The rule of a value by its key in the file; a value of a server by the last part of its key.
 $script:ParameterKeyRules = @{ 'cluster.servers' = 'count'; 'cluster.name' = 'clusterName'; 'network.gateway' = 'gateway'
-    'network.prefix' = 'prefix'; 'network.dns' = 'dns'; 'network.first' = 'poolFirst'; 'network.vlan1' = 'vlan'; 'network.vlan2' = 'vlan'
+    'network.prefix' = 'prefix'; 'network.dns' = 'dns'; 'network.time' = 'time'; 'network.first' = 'poolFirst'
+    'network.vlan1' = 'vlan'; 'network.vlan2' = 'vlan'
     'cluster.unit' = 'unit'; 'cluster.deployAccount' = 'deployAccount'; 'cluster.vault' = 'vault'; 'cluster.witness' = 'witness'
     'cluster.timeZone' = 'timeZone'; name = 'serverName'; tag = 'serviceTag'; idrac = 'idrac'; address = 'serverAddress' }
 
 # What a key of the file is called in a sentence: 'the name of the cluster', 'the address of server 2'.
 $script:ParameterKeyTexts = @{ 'cluster.start' = 'the count of servers at the start'; 'cluster.servers' = 'the count of servers in the end'
     'cluster.name' = 'the name of the cluster'; 'network.gateway' = 'the gateway'; 'network.prefix' = 'the size of the network'
-    'network.dns' = 'the DNS servers'; 'network.first' = 'the first of the six addresses'; 'network.vlan1' = 'the VLAN of the first storage network'
+    'network.dns' = 'the DNS servers'; 'network.time' = 'the time servers'; 'network.first' = 'the first of the six addresses'
+    'network.vlan1' = 'the VLAN of the first storage network'
     'network.vlan2' = 'the VLAN of the second storage network'; 'cluster.unit' = 'the name of the unit'
     'cluster.deployAccount' = 'the name of the deployment account'; 'cluster.vault' = 'the name of the vault'
     'cluster.witness' = 'the name of the storage account for the witness'; 'cluster.timeZone' = 'the time zone'
@@ -23,7 +25,8 @@ function Get-ParametersKeyText {
     return "$($script:ParameterKeyTexts[$Key])"
 }
 
-# The values that every cluster needs, by their key: those of the cluster, and four for each server.
+# The values that every cluster needs, by their key: those of the cluster, and four for each server. The time
+# servers are not among them: a file of an earlier version names none, and line P-11 of task 9.3 says so.
 function Get-ParametersNeeded {
     param([int]$Servers)
     $need = @('cluster.name', 'network.gateway', 'network.prefix', 'network.dns', 'network.first', 'cluster.unit', 'cluster.deployAccount',

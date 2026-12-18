@@ -10,6 +10,7 @@ function ConvertTo-ParametersNetwork {
     $last = ConvertTo-ParametersAddress ((ConvertTo-ParametersNumber "$($Now['network.first'])") + 5)
     $network = [ordered]@{ gateway = "$($Now['network.gateway'])"; prefixLength = [int]$Now['network.prefix']
         dnsServers = @("$($Now['network.dns'])" -split ','); servicesFirst = "$($Now['network.first'])"; servicesLast = $last }
+    if ("$($Now['network.time'])") { $network.timeServers = @("$($Now['network.time'])" -split ',') }
     if ("$($Now['network.switches'])") {
         $network.storageThroughSwitches = ("$($Now['network.switches'])" -eq 'yes')
         $network.storageVlans = @([int]$Now['network.vlan1'], [int]$Now['network.vlan2'])
@@ -48,7 +49,7 @@ function ConvertTo-ParametersFlat {
         'cluster.deployAccount' = $c.deploymentAccount; 'cluster.vault' = $c.vault; 'cluster.witness' = $c.witness
         'cluster.image' = $c.installImage; 'cluster.timeZone' = $c.timeZone; 'network.gateway' = $w.gateway
         'network.prefix' = $w.prefixLength; 'network.dns' = (@($w.dnsServers) -join ','); 'network.first' = $w.servicesFirst
-        'network.vlan1' = @($w.storageVlans)[0]; 'network.vlan2' = @($w.storageVlans)[1] }
+        'network.vlan1' = @($w.storageVlans)[0]; 'network.vlan2' = @($w.storageVlans)[1]; 'network.time' = (@($w.timeServers) -join ',') }
     if ($null -ne $w.storageThroughSwitches) { $map['network.switches'] = @('no', 'yes')[[int][bool]$w.storageThroughSwitches] }
     $order = 0
     foreach ($s in @($Sections.servers | Where-Object { $_ })) {
@@ -76,6 +77,8 @@ function Get-ParametersClusterRows {
         $rows += [pscustomobject]@{ Parameter = "Server $order ($role)"; Value = "$($s.name), tag $($s.serviceTag), iDRAC $($s.idrac), $($s.address)" }
     }
     $rows += [pscustomobject]@{ Parameter = 'Gateway, network size, DNS'; Value = "$($w.gateway), /$($w.prefixLength), $(@($w.dnsServers) -join ' and ')" }
+    $clocks = @($w.timeServers | Where-Object { $_ })
+    if ($clocks.Count -gt 0) { $rows += [pscustomobject]@{ Parameter = 'Time servers'; Value = ($clocks -join ' and ') } }
     $rows += [pscustomobject]@{ Parameter = 'Addresses for the cluster''s services'; Value = "$($w.servicesFirst) to $($w.servicesLast) (six, in a row)" }
     if ($null -eq $w.storageThroughSwitches) { return $rows }
     $how = 'without switches'

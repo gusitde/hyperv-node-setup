@@ -196,9 +196,10 @@
                 'password of task 14.4; a later run asks for it once). The system is proven first by its',
                 'service tag. Then three things are set, in the order of Microsoft''s page for the install:',
                 'Windows Update is locked; remote management refuses a sign-in with a plain password and a',
-                'message that is not encrypted; and the system gets its time sources, which you name (the DNS',
-                'servers of the parameters are proposed). The task reads back what it set, and compares the',
-                'clock of the new system with the clock of this server.'
+                'message that is not encrypted; and the system gets its time sources: the time servers that',
+                'step 9 asked. Nothing is asked here then; only a parameters file of an earlier version,',
+                'which names none, makes the task ask (the DNS servers are proposed). The task reads back',
+                'what it set, and compares the clock of the new system with the clock of this server.'
             )
             Why = @(
                 'the deployment of Azure Local installs the updates itself: an update that Windows installs',

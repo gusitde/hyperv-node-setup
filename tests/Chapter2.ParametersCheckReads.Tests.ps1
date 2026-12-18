@@ -1,4 +1,4 @@
-# Step 9 of chapter 2, task 9.3: the reads themselves (S-PCHK-9). What a read of the task takes as free, as taken,
+# Step 9 of chapter 2, task 9.3: the reads themselves (S-PCHK-9 and S-PCHK-11). What a read of the task takes as free, as taken,
 # and as not read: DNS that says a name does not exist, holds a record, or does not answer; an address that answers a
 # ping or shows in the neighbour table; Azure that is asked whether a name is free. No real network and no real cloud
 # is asked: the commands are stand-ins (Helpers/Extra.Azure.ps1). Fictional names only. ASCII only.
@@ -75,5 +75,18 @@ Describe 'Step 9, task 9.3: what its reads take as free, as taken, and as not re
         { Get-ChapterTwoAzureNameState @with -Kind 'vault' -Name 'azl-new-kv' } | Should -Throw '*Azure answered 503*'
         Remove-Variable -Name HVOwn -Scope Global -ErrorAction SilentlyContinue
         Remove-Variable -Name HVAsked -Scope Global -ErrorAction SilentlyContinue
+    }
+
+    # Given the time tool of Windows, which prints the offset of the two clocks for a server that answers (with a
+    # point or, in some languages of Windows, with a comma) and an error line for one that does not; When the read
+    # asks a server for the time; Then an offset in either writing is an answer and an error line is none; So that a
+    # time server that answers is never called silent; As measured by what the read returns.
+    It 'S-PCHK-11: a time server answers when the tool prints an offset, with a point or with a comma; an error line is no answer' {
+        Mock w32tm.exe { @('Tracking dc01.corp.example [10.10.50.2:123].', '00:00:00, +00.0123456s') }
+        Test-ChapterTwoTimeAnswer -Server 'dc01.corp.example' | Should -BeTrue
+        Mock w32tm.exe { @('Tracking dc01.corp.example [10.10.50.2:123].', '00:00:00, -00,0123456s') }
+        Test-ChapterTwoTimeAnswer -Server 'dc01.corp.example' | Should -BeTrue
+        Mock w32tm.exe { @('Tracking dc09.corp.example [10.10.50.9:123].', '00:00:00, error: 0x800705B4') }
+        Test-ChapterTwoTimeAnswer -Server 'dc09.corp.example' | Should -BeFalse
     }
 }

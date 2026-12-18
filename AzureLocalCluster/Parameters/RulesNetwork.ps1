@@ -89,6 +89,18 @@ function Get-ParametersDnsCheck {
     return (New-ParametersCheck -Value $kept)
 }
 
+# The time servers: one to five names or addresses, with commas or spaces, each one once. They are kept with commas.
+function Get-ParametersTimeCheck {
+    param([string]$Value, $Bag, [int]$Index)
+    $list = @($Value -split '[\s,;]+' | Where-Object { $_ })
+    $kept = ($list -join ',')
+    if ($list.Count -lt 1 -or $list.Count -gt 5) { return (New-ParametersCheck -Value $kept -Doubt 'one to five time servers, with commas between them') }
+    $bad = @($list | Where-Object { $_ -notmatch '\A[A-Za-z0-9][A-Za-z0-9.\-]*\z' })
+    if ($bad.Count -gt 0) { return (New-ParametersCheck -Value $kept -Doubt "$($bad[0]) is no name and no address of a server") }
+    if (@($list | Sort-Object -Unique).Count -ne $list.Count) { return (New-ParametersCheck -Value $kept -Doubt 'a time server is named twice') }
+    return (New-ParametersCheck -Value $kept)
+}
+
 # The address that a server gets in the management network: an address of a machine there, of this server alone.
 function Get-ParametersServerAddressCheck {
     param([string]$Value, $Bag, [int]$Index)

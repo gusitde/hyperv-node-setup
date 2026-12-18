@@ -67,7 +67,7 @@ function Get-ChapterTwoTimeState {
         $source = ("$(& w32tm.exe /query /source 2>&1 | Out-String)".Trim() -split ',')[0].Trim()
         $chart = ''
         if ($source -match '\A[A-Za-z0-9][A-Za-z0-9.-]*\z') { $chart = "$(& w32tm.exe /stripchart /computer:$source /samples:1 /dataonly 2>&1 | Out-String)" }
-        @{ Source = $source; Answers = ($chart -match '[+-]\d+\.\d+s') }
+        @{ Source = $source; Answers = ($chart -match '[+-]\d+[.,]\d+s') }
     }
     return (Invoke-ChapterTwoOnServer -Server $Server -Script $probe)
 }
