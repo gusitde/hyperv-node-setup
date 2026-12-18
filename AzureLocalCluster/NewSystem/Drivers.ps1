@@ -48,22 +48,25 @@ function Get-NewDriversDo {
     return "This version installs no driver. $($page.Text) names them: $($page.Address) Download and install them on the server, then choose this step again."
 }
 
-# A device in error as a row: its name, what Windows says of it, and whose it is by the id in the device.
+# A device in error as a row: its name, what Windows says of it, and whose it is by the id in the device. A code
+# that is not a number is said as not read: no code is made up for it.
 function Get-NewDeviceRow {
     param($Device)
     $name = "$($Device.Name)"
     if (-not $name) { $name = 'a device without a name' }
     $code = 0
-    $null = [int]::TryParse("$($Device.Code)", [ref]$code)
+    $known = [int]::TryParse("$($Device.Code)", [ref]$code)
     $says = "$($script:NewDriverProblems[$code])"
-    if (-not $says) { $says = 'Windows cannot run it' }
+    if (-not $known -or -not $says) { $says = 'Windows cannot run it' }
+    $shown = "code $code"
+    if (-not $known) { $shown = 'its code was not read' }
     $note = ''
     if ("$($Device.Id)" -match 'VEN_([0-9A-Fa-f]{4})&DEV_([0-9A-Fa-f]{4})') {
         $maker = "$($script:NewDriverMakers[$Matches[1].ToUpperInvariant()])"
         $note = "VEN_$($Matches[1].ToUpperInvariant()) DEV_$($Matches[2].ToUpperInvariant())"
         if ($maker) { $note = "$maker, $note" }
     }
-    return [pscustomobject]@{ Device = $name; Kind = 'DEVICE IN ERROR'; Driver = "$says (code $code)"; Note = $note }
+    return [pscustomobject]@{ Device = $name; Kind = 'DEVICE IN ERROR'; Driver = "$says ($shown)"; Note = $note }
 }
 
 # The rows that the task shows: every device in error, every network adapter, and the Intel chipset by driver.
@@ -110,7 +113,8 @@ function Get-NewDriverLine {
 # The drivers of the new system, read and shown: the line V-7 is handed back, and the rows are shown as a table. A
 # read that fails, or that cannot be turned into the line, gives a line that is NOT CHECKED with the reason, never
 # OK: the other lines of the task stand, and the task goes on. When only the table cannot be made, a finding of the
-# line stands as it is (a MISSING is never lost), and a line that read OK is not kept on half of what was read.
+# line stands as it is (a MISSING is never lost) and the reason is said; a line that read OK is not kept on half of
+# what was read.
 function Get-NewDriversLine {
     param($Server)
     $unread = { param($why) @{ Line = (New-ChapterTwoLineUnread -Id 'V-7' -Text $script:NewDriverText -Problem $why); Rows = @() } }
@@ -122,6 +126,8 @@ function Get-NewDriversLine {
     try { return @{ Line = $line; Rows = @(Get-NewDriverRows -Read $read) } }
     catch {
         if ("$($line.Result)" -eq 'OK') { return (& $unread $_) }
+        $why = (("$($_.Exception.Message)" -split "`r?`n")[0]).Trim()
+        Write-Line 'WARN' "The table of the drivers could not be made ($why): line V-7 stands as it was read."
         return @{ Line = $line; Rows = @() }
     }
 }

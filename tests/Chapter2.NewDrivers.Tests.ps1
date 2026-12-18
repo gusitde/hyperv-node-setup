@@ -101,12 +101,13 @@ Describe 'Step 14, task 14.8: the drivers of the new system are named, and none 
         $none = Invoke-DrvRun
         (Get-DrvRow $none).Detail | Should -Be '6 of 7 lines are OK; NOT CHECKED: V-7'
         (Get-DrvAll) | Should -Match 'V-7 NOT CHECKED: no network adapter with a driver was found in a PCI slot'
-        # A code that is not a number does not stop the table: the device is shown, with the code as 0.
+        # A code that is not a number does not stop the table: the device is shown, and its code is said as not read.
         Set-HVIdrac
         Set-HVNewSystem
         $global:HVNew.Drivers.Devices = @(@{ Name = 'Example Device'; Class = ''; Id = 'PCI\VEN_8086&DEV_0001'; Code = 'not a number' })
         $null = Invoke-DrvRun
-        (Get-DrvAll) | Should -Match 'Example Device\s+DEVICE IN ERROR\s+Windows cannot run it \(code 0\)\s+Intel, VEN_8086 DEV_0001'
+        (Get-DrvAll) | Should -Match 'Example Device\s+DEVICE IN ERROR\s+Windows cannot run it \(its code was not read\)\s+Intel, VEN_8086 DEV_0001'
+        (Get-DrvAll) | Should -Not -Match 'code 0'
         # A table that cannot be made does not stop the task: the six other lines stand, and a line that read OK is
         # not kept on half of what was read.
         Set-HVIdrac
@@ -126,6 +127,8 @@ Describe 'Step 14, task 14.8: the drivers of the new system are named, and none 
         (Get-DrvRow $kept).Detail | Should -Be '6 of 7 lines are OK; MISSING: V-7'
         $both = 'V-7 MISSING: 1 of 2 on the driver of Windows itself: Example 25G Adapter; 1 of 2 do not say who gave their driver: Example 25G Adapter #2'
         (Get-DrvAll) | Should -Match ([regex]::Escape($both))
+        $why = 'WARN The table of the drivers could not be made (the rows could not be made): line V-7 stands as it was read.'
+        @($global:HVLines | Where-Object { $_ -eq $why }).Count | Should -Be 1
         # An adapter that does not say who gave its driver was not seen on its maker's driver.
         Set-HVIdrac
         Set-HVNewSystem
