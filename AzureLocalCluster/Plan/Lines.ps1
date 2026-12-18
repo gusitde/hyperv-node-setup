@@ -188,8 +188,9 @@ function Get-PlanDiskLine {
     $do = 'Free space on this server, add a server to the new cluster first (step 16), or decide which VMs are not moved.'
     if ([double]$Sum.DiskGB -gt $have) { return (Get-PlanDiskShort -Plan $Plan -Id 'GB-3' -Found $found -Do $do) }
     if ([int]$Sum.NoSize -eq 0) { return (Get-PlanLine -Id 'GB-3' -Result 'OK' -Found $found) }
-    $found += "; $(Get-PlanNoSizeText -Rows @(Get-PlanVmRows -Plan $Plan | Where-Object { $null -eq $_.usedGB })), and are not in the sum"
-    return (Get-PlanLine -Id 'GB-3' -Result 'NOT CHECKED' -Found $found -Do (Get-PlanNoSizeDo))
+    $noSize = @(Get-PlanVmRows -Plan $Plan | Where-Object { $null -eq $_.usedGB })
+    $found += "; $(Get-PlanNoSizeText -Rows $noSize), and are not in the sum"
+    return (Get-PlanLine -Id 'GB-3' -Result 'NOT CHECKED' -Found $found -Do (Get-PlanNoSizeDo -Rows $noSize))
 }
 
 # VMs whose disks could not be read, in words: how many, and the first of them with the reason.
@@ -199,10 +200,13 @@ function Get-PlanNoSizeText {
     return "$($Rows.Count) VM(s) have disks whose size could not be read: $(Get-FirewallFew -Items $names -Show 3)"
 }
 
-# What to do about VMs whose disks could not be read.
+# What to do about VMs whose disks could not be read: for a disk that a guest cluster shares, a decision by hand
+# (no move carries such a VM alone); else a read on its node, and task 10.1 again.
 function Get-PlanNoSizeDo {
-    $why = 'a file or a parent that is gone, a disk that a guest cluster shares'
-    return "Read on its node why the disks of each such VM cannot be read ($why); then run task 10.1 again."
+    param([object[]]$Rows = @())
+    $guest = 'A guest cluster moves as a whole, not as one VM: decide by hand where it goes and with what room; the wizard places no VM whose disk it shares.'
+    if (@($Rows | Where-Object { "$($_.why)" -like 'a disk that a guest cluster shares*' }).Count -gt 0) { return $guest }
+    return 'Read on its node why the disks of each such VM cannot be read (a file or a parent that is gone); then run task 10.1 again.'
 }
 
 # The four lines of gate B.

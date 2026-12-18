@@ -102,9 +102,13 @@ function Get-PlanPlaceShort {
     param($Plan, [object[]]$Rows, [object[]]$Places)
     $do = 'A move carries a VM whole to one server: free room on this server, add a server to the new cluster first (step 16), or decide which VMs stay.'
     $names = "$($Places[0].Name) ($($Places[0].Logical) logical processors) and $($Places[1].Name) ($($Places[1].Logical))"
-    $large = @($Rows | Where-Object { -not (Test-PlanFitsAlone -Places $Places -Row $_ -Doubt) } | ForEach-Object { Get-PlanNeedText -Row $_ })
-    $found = "no server has room for $(Get-FirewallFew -Items $large -Show 3) alone: $names; $(Get-PlanKeptText)"
-    if ($large.Count -gt 0) { return (Get-PlanLine -Id 'GB-4' -Result 'MISSING' -Found $found -Do $do) }
+    $big = @($Rows | Where-Object { -not (Test-PlanFitsAlone -Places $Places -Row $_ -Doubt) })
+    $texts = @($big | ForEach-Object { Get-PlanNeedText -Row $_ })
+    $found = "no server has room for $(Get-FirewallFew -Items $texts -Show 3) alone: $names; $(Get-PlanKeptText)"
+    $most = [int](@($Places | ForEach-Object { [int]$_.Logical } | Sort-Object)[-1])
+    $size = 'A VM with more virtual processors than a server has logical processors does not start there: give it fewer, or start on a larger server.'
+    if (@($big | Where-Object { [int]$_.cpu -gt $most }).Count -gt 0) { $do = $size }
+    if ($big.Count -gt 0) { return (Get-PlanLine -Id 'GB-4' -Result 'MISSING' -Found $found -Do $do) }
     $over = @(Get-PlanOverSums -Rows $Rows -Places $Places)
     $sums = @{ Memory = 'memory'; Disk = 'disk space'; Cpu = 'virtual processors' }
     $more = @($over | ForEach-Object { $sums[$_] }) -join ' and '
@@ -126,25 +130,39 @@ function Get-PlanPlacedLine {
     $noSize = @($Rows | Where-Object { $null -eq $_.usedGB })
     if ($noSize.Count -eq 0) { return (Get-PlanLine -Id 'GB-4' -Result 'OK' -Found $found) }
     $found += "; $(Get-PlanNoSizeText -Rows $noSize), and are placed without them"
-    return (Get-PlanLine -Id 'GB-4' -Result 'NOT CHECKED' -Found $found -Do (Get-PlanNoSizeDo))
+    return (Get-PlanLine -Id 'GB-4' -Result 'NOT CHECKED' -Found $found -Do (Get-PlanNoSizeDo -Rows $noSize))
 }
 
 # GB-4: every VM whole on one of the two servers. A sum over the two can say yes where neither has room for the
 # largest VM: a move carries a VM whole to one server.
 function Get-PlanPlaceLine {
     param($Plan, [object[]]$Rows, $Room)
+    $vms = @($Rows | Where-Object { $_ })
     $open = Get-PlanDiskOpen -Plan $Plan -Room $Room
-    if ($open) { return (Get-PlanLine -Id 'GB-4' -Result 'NOT CHECKED' -Found $open.Found -Do $open.Do) }
-    $rows = @($Rows | Where-Object { $_ })
+    if ($open) { return (Get-PlanPlaceOpen -Plan $Plan -Rows $vms -Room $Room -Open $open) }
     $places = @(Get-PlanPlaces -Plan $Plan -Room $Room)
-    $short = Get-PlanPlaceShort -Plan $Plan -Rows $rows -Places $places
+    $short = Get-PlanPlaceShort -Plan $Plan -Rows $vms -Places $places
     if ($short) { return $short }
     foreach ($by in 'Memory', 'Disk') {
         $try = @($places | ForEach-Object { $_.Clone() })
-        if (@(Get-PlanPlacement -Rows $rows -Places $try -By $by).Count -eq 0) { return (Get-PlanPlacedLine -Rows $rows -Places $try) }
+        if (@(Get-PlanPlacement -Rows $vms -Places $try -By $by).Count -eq 0) { return (Get-PlanPlacedLine -Rows $vms -Places $try) }
     }
-    $found = "no way to place each of the $($rows.Count) VM(s) whole was found, the largest first by memory and by disk space; one may "
+    $found = "no way to place each of the $($vms.Count) VM(s) whole was found, the largest first by memory and by disk space; one may "
     $found += "still exist: each fits alone, and the sums fit; $(Get-PlanKeptText)"
     $do = 'Decide by hand which server takes which VM, or free room on this server; then run task 10.1 again.'
+    $drives = "Decide by hand which server takes which VM, or read the drives of $($places[1].Name) at its controller (some are not known); "
+    $drives += 'then run task 10.1 again.'
+    if ("$($places[1].Open)") { $do = $drives }
     return (Get-PlanLine -Id 'GB-4' -Result 'NOT CHECKED' -Found $found -Do $do)
+}
+
+# GB-4 when the disk space of a server is not known: MISSING when no placement can exist whatever the disk space
+# (a VM too large in memory or processors for either server, or sums of memory or processors that the two cannot
+# hold); else NOT CHECKED with the reason that the disk space is not known.
+function Get-PlanPlaceOpen {
+    param($Plan, [object[]]$Rows, $Room, $Open)
+    $places = @(Get-PlanPlaces -Plan $Plan -Room $Room | ForEach-Object { $_.Disk = [double]::MaxValue; $_ })
+    $short = Get-PlanPlaceShort -Plan $Plan -Rows $Rows -Places $places
+    if ($short -and "$($short.Result)" -eq 'MISSING') { return $short }
+    return (Get-PlanLine -Id 'GB-4' -Result 'NOT CHECKED' -Found $Open.Found -Do $Open.Do)
 }

@@ -34,7 +34,7 @@ function global:Get-HVPlanVm {
     $held = [double]$Vm.MemoryGB
     if ("$($Vm.State)" -ne 'Running') { $held = 0.0 }
     return @{ Name = "$($Vm.Name)"; Id = "$($Vm.Id)"; State = "$($Vm.State)"; Clustered = [bool]$Vm.Clustered; MemoryGB = $held
-        StartupGB = [double]$Vm.MemoryGB; Dynamic = $false; Processors = [int]$more.Processors; UsedGB = $more.UsedGB }
+        StartupGB = [double]$Vm.MemoryGB; Dynamic = $false; Processors = [int]$more.Processors; UsedGB = $more.UsedGB; DiskWhy = "$($more.DiskWhy)" }
 }
 
 # A node of the cluster, or another server of the world, as the read of step 10 names it.

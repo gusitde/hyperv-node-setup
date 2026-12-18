@@ -61,7 +61,10 @@ function Get-PlanNodeRows {
     $held = [double]0
     foreach ($vm in @($facts.Vms | Where-Object { $null -ne $_.UsedGB })) { $held += [double]$vm.UsedGB }
     Get-PlanRow -Read "Node $($Node.Name)" -Value "$state; $($facts.FreeGB) of $($facts.TotalGB) GB of memory free; $($facts.Logical) logical processors"
-    Get-PlanRow -Read "VMs of $($Node.Name)" -Value "$(@($facts.Vms).Count), $running of them run; their disks hold $([math]::Round($held, 1)) GB"
+    $value = "$(@($facts.Vms).Count), $running of them run; their disks hold $([math]::Round($held, 1)) GB"
+    $own = @($facts.Vms | Where-Object { $_ -and (Test-PlatformVMName -Name "$($_.Name)") }).Count
+    if ($own -gt 0) { $value += "; $own of Azure Local itself, left out" }
+    Get-PlanRow -Read "VMs of $($Node.Name)" -Value $value
 }
 
 # This server as two rows: its memory, its processors and its VMs, and its data volume (the one that chapter 1

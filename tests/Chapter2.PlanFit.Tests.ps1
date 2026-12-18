@@ -1,4 +1,4 @@
-# Step 10 of chapter 2 for real, third part (S-PLN-18 to S-PLN-24): gate B places every VM whole. The VMs of the
+# Step 10 of chapter 2 for real, third part (S-PLN-18 to S-PLN-25): gate B places every VM whole. The VMs of the
 # first server itself, the VMs of Azure Local itself, a VM larger than a server, the two orders of the placement and
 # what nothing proves, drives that are not known, and two readers as they run on a server (a server without
 # Hyper-V, a disk that a guest cluster shares, this server itself). The first parts are Chapter2.Plan.Tests.ps1 and
@@ -58,7 +58,9 @@ Describe 'Step 10: gate B places every VM whole, and says MISSING only where no 
         $global:HVDrain.Vms += New-HVDrainVm -Name 'azl-arcbridge-01' -On 'RUN-N2' -MemoryGB 64
         $global:HVPlan.Vms['azl-arcbridge-01'] = @{ Processors = 8; UsedGB = 500.0 }
         $run = Invoke-HVPlanRun
-        $run.Rows[0].Detail | Should -Be 'read: 2 node(s), 3 VM(s) (3 running), this server with 2 VM(s); 1 VM(s) of Azure Local itself left out'
+        $left = 'left out as VMs of Azure Local itself: azl-arcbridge-01'
+        $run.Rows[0].Detail | Should -Be "read: 2 node(s), 3 VM(s) (3 running), this server with 2 VM(s); $left"
+        ($global:HVConsole -join "`n") | Should -Match '(?m)^VMs of RUN-N2\s+2, 2 of them run; their disks hold 700 GB; 1 of Azure Local itself, left out\s*$'
         $lines = Get-HVPlanLines
         $lines['GB-1'].Found | Should -Match '^the VMs that run need 30\.3 GB; '
         $lines['GB-4'].Found | Should -Be "each of the 3 VM(s) fits whole: 0 on LOANER, 3 on RUN-N1; $script:Kept"
@@ -74,6 +76,7 @@ Describe 'Step 10: gate B places every VM whole, and says MISSING only where no 
         $null = Invoke-HVPlanRun
         $large = 'no server has room for vm-c (16.15 GB of memory, 210 GB of disk space, 96 virtual processors) alone: '
         (Get-HVPlanLines)['GB-4'].Found | Should -Be ($large + "LOANER (32 logical processors) and RUN-N1 (64); $script:Kept")
+        (Get-HVPlanLines)['GB-4'].Do | Should -Match '^A VM with more virtual processors than a server has logical processors does not start there'
         $global:HVDrain.Vms[2].State = 'Off'
         $null = Invoke-HVPlanRun
         (Get-HVPlanLines)['GB-4'].Found | Should -Match '^no server has room for vm-c \(off; 210 GB of disk space; 96 virtual processors\) alone: '
@@ -110,6 +113,9 @@ Describe 'Step 10: gate B places every VM whole, and says MISSING only where no 
         $line.Result | Should -Be 'NOT CHECKED'
         $line.Found | Should -Match '^no way to place each of the 3 VM\(s\) whole was found, .* one may still exist: each fits alone, and the sums fit; '
         $line.Do | Should -Be 'Decide by hand which server takes which VM, or free room on this server; then run task 10.1 again.'
+        $global:HVPlan.Drives['RUN-N1'] = @(@(1..4 | ForEach-Object { New-HVPlanDrive }) + @(New-HVPlanDrive -Bus 'RAID'))
+        $null = Invoke-HVPlanRun
+        (Get-HVPlanLines)['GB-4'].Do | Should -Match 'read the drives of RUN-N1 at its controller \(some are not known\)'
         Set-HVDrain; Set-HVPlan
         $global:HVDrain.Vms[1].State = 'Off'
         $global:HVPlan.Vms['vm-b'].UsedGB = 3000.0
@@ -128,6 +134,9 @@ Describe 'Step 10: gate B places every VM whole, and says MISSING only where no 
         $global:HVPlan.Drives['RUN-N1'] = @(@(1..4 | ForEach-Object { New-HVPlanDrive }) + @(New-HVPlanDrive -Bus 'RAID'))
         $null = Invoke-HVPlanRun
         (Get-HVPlanLines)['GB-4'].Result | Should -Be 'MISSING'
+        $global:HVPlan.DrivesFail['RUN-N1'] = 'Access is denied.'
+        $null = Invoke-HVPlanRun
+        "$((Get-HVPlanLines)['GB-3'].Result)|$((Get-HVPlanLines)['GB-4'].Result)" | Should -Be 'NOT CHECKED|MISSING'
         $first = @{ Name = 'AZN-X'; Facts = @{ TotalGB = 64; Logical = 16 }; DrivesWhy = '' }
         $first.Drives = @((New-HVPlanDrive -Bus 'NVMe'), (New-HVPlanDrive -Bus 'NVMe'), (New-HVPlanDrive), (New-HVPlanDrive), (New-HVPlanDrive -Bus 'RAID'))
         (Get-PlanDriveLines -Plan @{ First = $first })[0].Found | Should -Match ': 2 drive types \(NVMe, SSD\)$'
@@ -164,6 +173,19 @@ Describe 'Step 10: gate B places every VM whole, and says MISSING only where no 
         $read = & $script:PlanNodeScript "$script:PlanDisksScript" $false
         $null -eq $read.Vms[0].UsedGB | Should -BeTrue
         $read.Vms[0].DiskWhy | Should -Be 'a disk that a guest cluster shares (X:\gc\shared.vhdx): it moves with its cluster, not with this VM alone'
+    }
+
+    # Given a VM whose disk a guest cluster shares; When the tasks run; Then the disk lines are NOT CHECKED, name the
+    # VM with the reason, and say that a guest cluster moves as a whole and is decided by hand; So that the person is
+    # not sent to read again what no read can change; As measured by the lines.
+    It 'S-PLN-25: a VM whose disk a guest cluster shares is named, and the lines say that a guest cluster is decided by hand' {
+        $shared = 'a disk that a guest cluster shares (X:\gc\s.vhdx): it moves with its cluster, not with this VM alone'
+        $global:HVPlan.Vms['vm-b'] = @{ Processors = 2; UsedGB = $null; DiskWhy = $shared }
+        $null = Invoke-HVPlanRun
+        $lines = Get-HVPlanLines
+        "$($lines['GB-3'].Result)|$($lines['GB-4'].Result)" | Should -Be 'NOT CHECKED|NOT CHECKED'
+        $lines['GB-3'].Found | Should -Match ([regex]::Escape("1 VM(s) have disks whose size could not be read: vm-b ($shared), and are not in the sum"))
+        foreach ($id in 'GB-3', 'GB-4') { $lines[$id].Do | Should -Match '^A guest cluster moves as a whole, not as one VM: decide by hand where it goes' }
     }
 }
 

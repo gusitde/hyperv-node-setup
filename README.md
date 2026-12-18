@@ -586,7 +586,8 @@ a server in the field, and each is a line that the wizard reads before it acts:
   with more than one server are not summed in this version: those lines read NOT CHECKED. A node
   that is down, and that this wizard did not pause, is named, and no sum that would miss its VMs
   reads OK. The VMs of Azure Local itself (the Arc resource bridge, AKS) are left out of every
-  sum, as in chapter 1; the VMs of a first server that is no node of the old cluster are counted.
+  sum, as in chapter 1, and named, so that the guess by their name can be checked; the VMs of a
+  first server that is no node of the old cluster are counted.
   Gate A places the VMs of the node as step 11 does. Gate B holds every VM of the old cluster
   against this server and the first server together, with the sums of the moves of chapter 1:
   the memory of the VMs that run plus 2 GB, 4 virtual processors for each logical one (judged
@@ -597,15 +598,15 @@ a server in the field, and each is a line that the wizard reads before it acts:
   MISSING only where no placement can exist (a VM that fits on neither server alone, or sums that
   the two cannot hold), and NOT CHECKED when no placement was found but one may exist. A VM whose
   disks could not be read, or that has a disk that a guest cluster shares, is named with the
-  reason. The first server gives its memory less 8 GB for its own system, and its flash drives as
+  reason (a guest cluster moves as a whole and is decided by hand). The first server gives its memory less 8 GB for its own system, and its flash drives as
   a two-way mirror less 250 GB for the infrastructure volume. The sums are a best case: they hold
   nothing back for the Arc resource bridge of the new cluster or for the repair reserve of its
   storage. Task 10.4 holds its data drives against Microsoft's rule for a system of one machine
   (one drive type, NVMe or SSD; two or more drives of 500 GB or more; no hard disk), so that a
   server that Microsoft's checker will refuse ("Expected all flash") is known before it is
   installed. The drives are those of the server's own storage node, found by its exact name and
-  read in one view, each once, without the disk that the system started from and without USB,
-  virtual or SAN disks. A drive that says it is a hard disk is one on any bus; a drive behind a
+  read in the view of it that names the most drives, each once, without the disk that the system
+  started from, without USB or virtual disks, and without disks reached over iSCSI or Fibre Channel. A drive that says it is a hard disk is one on any bus; a drive behind a
   RAID controller, on another bus, or one that does not say what it is, is not known, and never
   makes a line OK or MISSING. A sum that does not fit, or that could not be made whole, stops
   nothing in this step: the row reads GAPS, and the step that depends on it judges it again

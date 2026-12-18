@@ -150,13 +150,13 @@ Describe 'Step 10: the first server, a node that is down, every VM whole, and wh
         function Get-PhysicalDisk {
             param([Parameter(ValueFromPipeline = $true)]$StorageNode, [switch]$PhysicallyConnected)
             process {
-                if ("$($StorageNode.Name)" -eq 'RUN-N1') { return $global:HVPlnDisks['RUN-N1-second'] }
+                if ("$($StorageNode.Name)" -eq 'RUN-N1.corp.example') { return $global:HVPlnDisks['RUN-N1-cluster'] }
                 @($global:HVPlnDisks["$($StorageNode.Name)".Split('.')[0]])
             }
         }
         $global:HVPlnDisks = @{ 'RUN-N10' = @(New-HVPlanPhysical '9' 'N10' 'U-N10' 'SAS' 'SSD' 1) }
-        # the second view of the same node would name a drive without marks again, under another number: it is not read
-        $global:HVPlnDisks['RUN-N1-second'] = @(New-HVPlanPhysical '1004' '' '' 'SATA' 'HDD' 2400)
+        # the view of the cluster names only the drive it claims: the other view of the same node, which names more, is read
+        $global:HVPlnDisks['RUN-N1-cluster'] = @(New-HVPlanPhysical '1001' 'S1' 'U-S1' 'SAS' 'SSD' 1600)
         $global:HVPlnDisks['RUN-N1'] = @((New-HVPlanPhysical '1001' 'BOOT-SN' 'X1' 'RAID' 'Unspecified' 240),
             (New-HVPlanPhysical '1' 'S1' 'U-S1' 'SAS' 'SSD' 1600), (New-HVPlanPhysical '2' 'K1' 'U-K1' 'USB' 'SSD' 64),
             (New-HVPlanPhysical '3' 'R1' 'U-R1' 'RAID' 'SSD' 3200), (New-HVPlanPhysical '4' '' '' 'SATA' 'HDD' 2400),

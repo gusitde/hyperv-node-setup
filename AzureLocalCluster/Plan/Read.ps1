@@ -98,13 +98,14 @@ function Get-ChapterTwoPlanHere {
 }
 
 # The drives of a server that can carry data, read on the server itself: never the disk that the system started
-# from (told by its serial number or its unique id, which both lists name alike), never a USB drive and never a
-# virtual drive, and no disk of a SAN. A node of a cluster names the drives of every node: only those of its own
-# storage node, found by its exact name, are taken, from the first view of it that names drives (a node may show
-# in two views), each once (by its unique id, else its serial number, else its number). Nothing is guessed: no
-# storage node of that name, or a system disk that names neither mark, throws. A drive on any other bus is kept,
-# so that what it is can be judged. Each drive: its name, its kind (SSD, HDD, SCM or Unspecified), its bus (RAID
-# behind a RAID controller) and its size in bytes.
+# from (told by its serial number or its unique id, which both lists name alike), never a USB drive or a virtual
+# drive, and no disk reached over iSCSI or Fibre Channel. A node of a cluster names the drives of every node: only
+# those of its own storage node, found by its exact name, are taken, from the view of it that names the most drives
+# (a node may show in two views, and the view of its cluster leaves out drives that the cluster does not claim),
+# each once (by its unique id, else its serial number, else its number). Nothing is guessed: no storage node of
+# that name, or a system disk that names neither mark, throws. A drive on any other bus is kept, so that what it is
+# can be judged. Each drive: its name, its kind (SSD, HDD, SCM or Unspecified), its bus (RAID behind a RAID
+# controller) and its size in bytes.
 $script:PlanDrivesScript = {
     $me = "$env:COMPUTERNAME"
     $boot = @(Get-Disk -ErrorAction Stop | Where-Object { $_.IsBoot -or $_.IsSystem })
@@ -113,7 +114,10 @@ $script:PlanDrivesScript = {
     $own = @(Get-StorageNode -ErrorAction Stop | Where-Object { "$($_.Name)" -eq $me -or "$($_.Name)" -like "$me.*" })
     if ($own.Count -eq 0) { throw "the storage of this server names no node called ${me}: its own drives cannot be told apart" }
     $all = @()
-    foreach ($node in $own) { if ($all.Count -eq 0) { $all = @($node | Get-PhysicalDisk -PhysicallyConnected -ErrorAction Stop) } }
+    foreach ($node in $own) {
+        $view = @($node | Get-PhysicalDisk -PhysicallyConnected -ErrorAction Stop)
+        if ($view.Count -gt $all.Count) { $all = $view }
+    }
     $drives = @(); $seen = @{}
     foreach ($disk in @($all | Sort-Object { "$($_.DeviceId)".PadLeft(6, '0') })) {
         $ids = @("$($disk.SerialNumber)".Trim(), "$($disk.UniqueId)".Trim() | Where-Object { $_ })

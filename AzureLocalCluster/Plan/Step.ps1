@@ -119,7 +119,8 @@ function Invoke-PlanReadStep {
     Write-Table @(Get-PlanRows -Plan $plan)
 }
 
-# Reads task 10.1 back: what was read, in figures, and how many VMs of Azure Local itself are left out of the sums.
+# Reads task 10.1 back: what was read, in figures, and which VMs of Azure Local itself are left out of the sums
+# (told by their name only: the person reads them, as in the report of chapter 1).
 # A node, the first server, its drives or the data volume that could not be read makes the row read GAPS.
 function Test-PlanReadStep {
     param($Step)
@@ -128,8 +129,8 @@ function Test-PlanReadStep {
     $vms = @(Get-PlanVmRows -Plan $plan)
     $running = @($vms | Where-Object { $_.running }).Count
     $text = "read: $(@($plan.Cluster.Nodes).Count) node(s), $($vms.Count) VM(s) ($running running), this server with $($plan.Here.Vms) VM(s)"
-    $platform = @(Get-PlanPlatformNames -Plan $plan).Count
-    if ($platform -gt 0) { $text += "; $platform VM(s) of Azure Local itself left out" }
+    $platform = @(Get-PlanPlatformNames -Plan $plan)
+    if ($platform.Count -gt 0) { $text += "; left out as VMs of Azure Local itself: $(Get-FirewallFew -Items $platform -Show 3)" }
     $unread = @($plan.Problems.Keys | Sort-Object) + @(Get-PlanUnreadParts -Plan $plan)
     if ($unread.Count -gt 0) { $text += "; not read: $($unread -join ', ')" }
     return (New-StepCheck -Ok $true -Good $text -Gaps:($unread.Count -gt 0))
