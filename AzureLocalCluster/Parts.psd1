@@ -62,6 +62,7 @@
         'Install/Serve.ps1',
         'Install/ShutStep.ps1',
         'NewSystem/ArcStep.ps1',
+        'NewSystem/Drivers.ps1',
         'NewSystem/DrivesRead.ps1',
         'NewSystem/DrivesStep.ps1',
         'NewSystem/Remote.ps1',

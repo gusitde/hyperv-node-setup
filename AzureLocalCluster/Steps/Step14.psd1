@@ -254,26 +254,35 @@
         },
         @{
             Id = '14.8'; Name = 'Verify'
-            Marks = @()
+            Marks = @(
+                'WRITES ONE FILE'
+            )
             What = @(
-                'reads the new system and judges it in six lines that are OK, MISSING or NOT CHECKED: the',
+                'reads the new system and judges it in seven lines that are OK, MISSING or NOT CHECKED: the',
                 'system started from the mirror of the boot card, and not from a data drive; every data drive',
                 'is empty and can be pooled; no other disk holds a volume; the start script of Microsoft''s',
                 'image has run, so the server can be registered; every device of the server has its driver;',
-                'the management port carries the address of the parameters. A line that is not OK says what',
-                'sets it right.'
+                'the management port carries the address of the parameters; no network adapter runs on the',
+                'driver that came with Windows. It then shows every device in error by name, and the driver',
+                'of every network adapter and of the Intel chipset, and writes them as the drivers report',
+                'next to the script (HyperV-Node.drivers-<server>.html). A line that is not OK says what sets',
+                'it right. This version installs no driver: it names what is missing and points to the',
+                'maker''s page for Azure Local; the download and the install are done by hand, and the step is',
+                'chosen again.'
             )
             Why = @(
                 'a server that answers is not yet a server that is right: an install on a data drive answers',
-                'too, and so does a server whose network adapter has no driver.'
+                'too, and so does a server whose network adapter has no driver. And Azure Local takes no',
+                'network adapter on the driver that came with Windows: its validation stops on one, hours',
+                'later.'
             )
             Risk = @()
-            Command = 'Get-Disk; Get-PhysicalDisk; Get-PnpDevice; Get-NetIPAddress (on AZN-01; reads only)'
+            Command = 'Get-Disk; Get-PhysicalDisk; Get-PnpDevice; Get-NetIPAddress; Get-CimInstance Win32_PnPSignedDriver (on AZN-01; reads only)'
             Shows = @()
             Ask = ''
             Word = ''
             Hint = ''
-            Reads = '6 of 6 lines are OK'
+            Reads = '7 of 7 lines are OK'
         },
         @{
             Id = '14.9'; Name = 'Register with Azure Arc'

@@ -92,10 +92,7 @@ function Invoke-ServerReportStep {
         Write-Line 'OK' "The $("$($page.Kind)".ToLower()) is in $path"
     }
     $Step.Data.Pages = $written
-    if (-not ((Test-CanAsk) -and (Test-DesktopDialog))) { return }
-    foreach ($path in $written) {
-        try { Start-Process -FilePath (Join-Path "$env:SystemRoot" 'explorer.exe') -ArgumentList "`"$path`"" } catch { $null = $_ }
-    }
+    Show-ReportPages -Paths $written
 }
 
 # Reads the task back: every page that was written is there.
