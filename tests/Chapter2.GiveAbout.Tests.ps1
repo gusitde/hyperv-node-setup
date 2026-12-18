@@ -86,7 +86,8 @@ Describe 'Step 8, task 8.3: what is given is listed before it is given' {
         $run = Invoke-AbtRun -Ids @('8.1', '8.3', '8.5')
         $run.Exit | Should -Be 1
         (Get-AbtRow $run).Result | Should -Be 'STOP'
-        $said = '8 of 11 could not be read: the list is not whole, and no right is given on a list that is not whole. Choose the step again; '
+        $said = '8 of 11 could not be read: the list is not whole, and no right is given on a list that is not whole. '
+        $said += 'The lines above say what sets each right; '
         (Get-AbtRow $run).Detail | Should -Be ($said + 'the list is in HyperV-Node.rights-to-give.html')
         @($run.Rows | Where-Object { $_.Id -eq '8.5' })[0].Result | Should -Be 'LEFT'
         (Get-AbtPage) | Should -Not -Match '<span class="pill ok">ready</span>'
@@ -124,6 +125,17 @@ Describe 'Step 8, task 8.3: what is given is listed before it is given' {
         $said = '8 to give, 2 of 11 there already; 1 missing in Active Directory that this step does not give '
         $said += '(one account gives the rights and does the work); the list is in HyperV-Node.rights-to-give.html'
         (Get-AbtRow $run).Detail | Should -Be $said
+        # the page of step 7 and the last task of step 8 say the same: no task of this step is promised to that account
+        (Get-RightsDirectoryGiver -File (Read-ChapterTwoParameters)) | Should -Match '^An administrator of the domain gives it: '
+        $null = Invoke-AbtRun -Ids @('8.1', '8.8')
+        $last = (($global:HVLines -join ' ') -replace '\s+', ' ')
+        $last | Should -Not -Match 'Task 8\.6 of this step gives it'
+        @([regex]::Matches($last, 'This step gives no right to the account that gives them')).Count | Should -BeGreaterThan 1
+        # the same account as an administrator of the domain holds the right: nothing is counted apart
+        Mock Get-ChapterTwoRunningGroups { @('S-1-5-32-545', 'S-1-5-21-1-2-3-512') }
+        $run = Invoke-AbtRun
+        (Get-AbtRow $run).Result | Should -Be 'OK'
+        (Get-AbtRow $run).Detail | Should -Match '^8 to give, 3 of 11 there already; the list is in '
         $text = (($global:HVLines -join ' ') -replace '\s+', ' ')
         $text | Should -Match 'FAIL R-1 MISSING: .* This step gives no right to the account that gives them: an administrator of the domain gives it\.'
         $text | Should -Not -Match 'Task 8\.6 gives it'
@@ -141,6 +153,11 @@ Describe 'Step 8, task 8.3: what is given is listed before it is given' {
         $run = Invoke-AbtRun
         (Get-AbtRow $run).Result | Should -Be 'OK'
         (Get-AbtRow $run).Detail | Should -Match '^11 to give, 0 of 11 there already; the list is in '
+        # while the group is not made, the roles are read at the subscription, where task 8.5 will find them: never
+        # on a group that Azure does not have yet
+        $asked = @($global:HVWho.Asked | Where-Object { $_ -like '*Microsoft.Authorization/roleAssignments*' })
+        @($asked | Where-Object { $_ -like 'read /subscriptions/11111111-1111-1111-1111-111111111111/providers/*' }).Count | Should -BeGreaterThan 0
+        @($asked | Where-Object { $_ -like '*/resourceGroups/*' }).Count | Should -Be 0
         $text = (($global:HVLines -join ' ') -replace '\s+', ' ')
         $text | Should -Match "FAIL Y-1 MISSING: not registered: $([regex]::Escape($name))\. Task 8\.4 does it, after its question\."
         $text | Should -Match 'FAIL Y-2 MISSING: \S+ is not there yet\. Task 8\.4 does it, after its question\.'

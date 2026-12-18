@@ -58,7 +58,7 @@ function Get-GiveDirectoryLines {
 function Get-GiveDirectoryLeftOut {
     param($Ctx)
     if (-not $Ctx.Give) { return 'task 8.1 did not run this time: it signs in to Azure and reads the two accounts' }
-    if ($Ctx.Give.Both) { return 'one account gives the rights and does the work: an administrator of the domain needs no right given here' }
+    if ($Ctx.Give.Both) { return 'one account gives the rights and does the work: this step gives that account no right in Active Directory' }
     return ''
 }
 

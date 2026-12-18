@@ -9,11 +9,12 @@
     Lead = @(
         'For the administrator who gives the rights. As a rule the person who does the work has',
         'another account, which is no administrator; a person who is both said so in task 7.2, and',
-        'the step then gives that one account what it still lacks. The step takes the accounts from',
-        'task 7.2. First it tests that you can give every right. Before anything is given, it',
-        'explains every right in plain words: what it lets the account do, where, which part of the',
-        'work needs it, and what is not given. Then it gives exactly these rights, validates each one',
-        'by reading it back, and records them, so that they can be taken back when the work is done.'
+        'the step then gives that one account what it still lacks in Azure, and no right in Active',
+        'Directory: an administrator of the domain gives that. The step takes the accounts from task',
+        '7.2. First it tests that you can give every right. Before anything is given, it explains',
+        'every right in plain words: what it lets the account do, where, which part of the work needs',
+        'it, and what is not given. Then it gives exactly these rights, validates each one by reading',
+        'it back, and records them, so that they can be taken back when the work is done.'
     )
     Back = @(
         'In this version the wizard does not take a right back itself. Everything it made or gave is',

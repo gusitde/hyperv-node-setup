@@ -156,7 +156,7 @@ Describe 'Step 8, task 8.6: the rights in Active Directory are given' {
         Set-HVGiveFile -By 'both' -Worker 'CORP\admin' -Azure 'admin@corp.example'
         $both = Invoke-DirRun -Answers @('')
         $both.Rows[1].Result | Should -Be 'SKIP'
-        $both.Rows[1].Detail | Should -Be 'one account gives the rights and does the work: an administrator of the domain needs no right given here'
+        $both.Rows[1].Detail | Should -Be 'one account gives the rights and does the work: this step gives that account no right in Active Directory'
         @($global:HVWho.Changes).Count | Should -Be 0
         $global:HVConsole.Clear(); $global:HVLines.Clear()
         Set-HVCanAsk $false
