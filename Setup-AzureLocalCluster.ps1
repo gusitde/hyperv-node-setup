@@ -28,6 +28,13 @@
     where one was read, and writes them into the parameters file; 9.3, check the values, reads each parameter
     against Active Directory, DNS, the network and Azure: the names and the addresses are free. All three
     change no server, no directory and no cloud.
+    Four tasks of step 10 are real, and they only read: 10.1, read both sides, asks which cluster is the old
+    one and which of its nodes is freed first, and reads every node with its VMs, this server, and the server
+    that starts the new cluster with its data drives; 10.2, gate A, places every running VM of that node on
+    another node, as step 11 does; 10.3, gate B, holds every VM of the old cluster against this server and the
+    first server of the new cluster together: memory, virtual processors and disk space; 10.4 holds the data
+    drives of the first server against Microsoft's rule for a system of one machine. A sum that does not fit
+    stops nothing in this step: the step that depends on it judges it again before it changes anything.
     The six tasks of step 11 are real. 11.1, the check, reads the cluster and every node and judges five
     lines: every node is up, the storage is healthy, the other nodes hold the cluster, every running VM of
     the node fits on another node, and every VM can move while it runs; a line that is missing ends the step
