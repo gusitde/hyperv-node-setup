@@ -7,11 +7,12 @@
 
 # The pages, and the parts of the run that each one holds. {0} is the name of the server in the new cluster. Keys:
 # the parts with lines that are judged, each from a task of its own. More: further parts of the same tasks, which
-# are shown when they are there (the rules for the firewall, and its table of every address).
+# are shown when they are there (the rules for the firewall and its table of every address; the settings of the
+# switch for Azure Local and what each port heard against them).
 $script:ServerReportPages = @(
     @{ File = 'readiness'; Kind = 'READINESS REPORT'; Title = 'Is {0} ready for Azure Local?'; Keys = @('hardware', 'checker') }
     @{ File = 'firewall'; Kind = 'FIREWALL REPORT'; Title = 'The way from {0} to Azure'; Keys = @('firewall'); More = @('rules', 'addresses') }
-    @{ File = 'switch'; Kind = 'SWITCH AND CABLES REPORT'; Title = 'What the network ports of {0} hear'; Keys = @('cables') })
+    @{ File = 'switch'; Kind = 'SWITCH AND CABLES REPORT'; Title = 'What the network ports of {0} hear'; Keys = @('cables'); More = @('optimum', 'ports') })
 
 # The task of this step behind each part, and the name of the part: a page says which of its parts no task read.
 $script:ServerReportTasks = @{ hardware = @('13.2', 'Hardware'); checker = @('13.3', "Microsoft's readiness checker")

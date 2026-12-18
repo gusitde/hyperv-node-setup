@@ -153,8 +153,11 @@
             What = @(
                 'writes what the tasks of this step read in this run as pages next to the script, for the',
                 'people who must act on it: the readiness report (the hardware and Microsoft''s own checker,',
-                'every check with its result), the firewall report (the way to Azure, line by line), and the',
-                'report on the cables and the switch (what every port hears). Each line reads OK, MISSING or',
+                'every check with its result); the firewall report (the way to Azure, line by line, the rules',
+                'that the firewall must allow for this cluster, and every address with its port and its',
+                'answer); and the report on the cables and the switch (what every port hears, the settings',
+                'that a top-of-rack switch must have for Azure Local with the VLANs of the plan, and each',
+                'port held against them; it prints no command of a switch). Each line reads OK, MISSING or',
                 'NOT CHECKED, with what was found and what sets it right. A page is written for what was',
                 'read: the part about the switch is not mandatory, and a run that left it out gets no page',
                 'about it. One page per server of the plan. It reads no server and changes none; where this',

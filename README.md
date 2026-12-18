@@ -571,6 +571,28 @@ a server in the field, and each is a line that the wizard reads before it acts:
 
 **What changed, newest first**
 
+- **18 December 2026: the switch report is written for Azure Local.** The page
+  `HyperV-Node.switch-<server>.html` now has three parts. What every port hears, as before.
+  Then "What the switch must be set to for Azure Local": every setting of a top-of-rack switch,
+  with the values of this plan: the storage VLANs (one on each switch, tagged, with no address
+  on the switch), the ports to the storage adapters, the largest frame (9216), priority flow
+  control for the storage priority only, the shares of a port (storage at least 50 percent, the
+  heartbeat of the cluster 1 percent at 25 Gbps or more and 2 percent below), congestion
+  notification, what LLDP must say, and the Dell switches of Microsoft's list with their first
+  version. The settings are Microsoft's, copied into the kit with the day they were read. Then
+  "What each port heard from its switch, against these settings": one row for each setting of
+  each port: OK, NOT AS STORAGE NEEDS, LOOK, OLDER THAN THE LIST or NOT SAID. For this the
+  wizard now also reads the VLANs that a switch names and the share it gives each priority. A
+  setting that a switch does not say is NOT SAID, never OK. A share counts only when the storage
+  has a class of its own: a switch on which nothing is set gives all traffic one class, and
+  that is not a share of the storage. The switch itself reads OK only when it names a model of
+  Microsoft's list and a version that is not older than the list's. The same storage VLAN on
+  two switches is for a person to weigh. The rows have a line of their own, so the page reads
+  ready only when every row reads OK. Where the plan names no switch for the storage (it goes
+  over cables between the servers, or the cluster has one server), nothing is asked of the
+  switch for it. What a switch sends never stops the task. **The
+  page prints no command of a switch**, and the wizard signs in to none: the commands are the
+  maker's, and the page names Dell's guide. The part about the switch stays optional.
 - **18 December 2026: after the install the wizard names the drivers that are missing.** A
   system from Microsoft's image answers without the maker's drivers. Task 14.8 now shows, after
   its lines, every device that Windows cannot run, by name, with what Windows says of it (no

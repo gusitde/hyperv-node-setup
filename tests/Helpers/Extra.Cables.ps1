@@ -34,16 +34,25 @@ function global:New-HVHeardAdapter {
 
 # What a port hears from a switch: a MAC address as the chassis id (kind 4), the name of its port (kind 5), its
 # name, what it is, and that it is a bridge and a router (the part of type 7, which a computer does not send); and,
-# when the switch says them, its frame size, the VLAN of the port and its PFC priorities.
+# when the switch says them, its frame size, the VLAN of the port and its PFC priorities. $Vlans: the VLANs it names,
+# one part each. $Shares: the share of each priority, 0 to 7, in percent: the part then gives each priority a class
+# of its own. $About: what the switch says it is, in place of the made-up text.
 function global:New-HVHeardSwitch {
-    param([string]$Name = 'SW-A', [string]$Port = 'port7', [int]$FrameSize = 0, [int]$Vlan = 0, [int]$PfcBits = -1, [switch]$Ets)
+    param([string]$Name = 'SW-A', [string]$Port = 'port7', [int]$FrameSize = 0, [int]$Vlan = 0, [int]$PfcBits = -1, [switch]$Ets,
+        [int[]]$Vlans = @(), [int[]]$Shares = @(), [string]$About = '')
+    if (-not $About) { $About = "$Name example switch" }
     $parts = @((New-HVLldpPart -Type 1 -Data @(4, 2, 0, 0, 0, 9, 1)), (New-HVLldpPart -Type 2 -Data (@(5) + (Get-HVBytes $Port))),
-        (New-HVLldpPart -Type 5 -Data (Get-HVBytes $Name)), (New-HVLldpPart -Type 6 -Data (Get-HVBytes "$Name example switch")),
+        (New-HVLldpPart -Type 5 -Data (Get-HVBytes $Name)), (New-HVLldpPart -Type 6 -Data (Get-HVBytes $About)),
         (New-HVLldpPart -Type 7 -Data @(0, 20, 0, 16)))
     if ($FrameSize -gt 0) { $parts += (New-HVLldpPart -Type 127 -Oui '00-12-0F' -Sub 4 -Data @([int][math]::Floor($FrameSize / 256), ($FrameSize % 256))) }
     if ($Vlan -gt 0) { $parts += (New-HVLldpPart -Type 127 -Oui '00-80-C2' -Sub 1 -Data @([int][math]::Floor($Vlan / 256), ($Vlan % 256))) }
     if ($PfcBits -ge 0) { $parts += (New-HVLldpPart -Type 127 -Oui '00-80-C2' -Sub 11 -Data @(8, $PfcBits)) }
-    if ($Ets) { $parts += (New-HVLldpPart -Type 127 -Oui '00-80-C2' -Sub 9 -Data @(0, 0, 0, 0)) }
+    if ($Ets -and $Shares.Count -ne 8) { $parts += (New-HVLldpPart -Type 127 -Oui '00-80-C2' -Sub 9 -Data @(0, 0, 0, 0)) }
+    if ($Shares.Count -eq 8) { $parts += (New-HVLldpPart -Type 127 -Oui '00-80-C2' -Sub 9 -Data (@(0, 1, 35, 69, 103) + $Shares + @(2, 2, 2, 2, 2, 2, 2, 2))) }
+    foreach ($v in $Vlans) {
+        $named = @([int][math]::Floor($v / 256), ($v % 256), 4) + (Get-HVBytes ('V{0:d3}' -f ($v % 1000)))
+        $parts += (New-HVLldpPart -Type 127 -Oui '00-80-C2' -Sub 3 -Data $named)
+    }
     return $parts
 }
 
