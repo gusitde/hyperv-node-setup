@@ -126,6 +126,14 @@ Describe 'Step 13: the switch report holds the settings for Azure Local and each
         $port.Shares = Get-CablesShares -Part $mixed
         $shares = (Get-SwrChecks -File $script:Through -Port $port)['Shares of the port (ETS)']
         $shares | Should -Match '^LOOK\|.*priority 7 shares its class with priority 0, 1, 2, 4, 5, 6'
+        # Other traffic that is served strictly first comes before every share, also the share of the storage.
+        $ahead = New-HVLldpPart -Type 127 -Oui '00-80-C2' -Sub 9 -Data (@(0, 1, 35, 69, 103) + @(49, 0, 0, 50, 0, 0, 0, 1) + @(2, 2, 2, 2, 2, 2, 0, 2))
+        $port.Shares = Get-CablesShares -Part $ahead
+        $shares = (Get-SwrChecks -File $script:Through -Port $port)['Shares of the port (ETS)']
+        $shares | Should -Be 'LOOK|priority 3: 50 percent; priority 7: 1 percent; served before every share: priority 6'
+        # A part that does not hold all three tables was not read whole: its shares are not taken as said.
+        $short = New-HVLldpPart -Type 127 -Oui '00-80-C2' -Sub 9 -Data (@(0, 1, 35, 69, 103) + @(49, 0, 0, 50, 0, 0, 0, 1))
+        (Get-CablesShares -Part $short) | Should -BeNullOrEmpty
         # Each storage VLAN belongs on one switch: the same one named by two switches is for a person to weigh.
         $a = New-SwrPort -Name 'NIC1' -Says $script:Good
         $b = New-SwrPort -Name 'NIC2' -Says ($good + @{ Name = 'SW-B'; About = $script:Os10 })

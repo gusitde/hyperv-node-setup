@@ -45,8 +45,9 @@ function Get-SwitchClassMates {
 }
 
 # What a person must weigh in the shares of a port, in words, or '': the heartbeat of the cluster in a class with
-# other traffic, and a class that is not served by its share (strictly first, or in a way of the maker's own): such
-# a class has no share of its own to hold against the policy.
+# other traffic; a class of the storage or of the heartbeat that is not served by its share (strictly first, or in
+# a way of the maker's own): such a class has no share of its own to hold against the policy; and other traffic
+# that is served strictly first, before every share, also the share of the storage.
 function Get-SwitchSharesDoubt {
     param($Shares, [int]$Storage, [int]$Beat)
     $doubt = @()
@@ -56,6 +57,8 @@ function Get-SwitchSharesDoubt {
     if ($first.Count -gt 0) { $doubt += "served strictly first: priority $($first -join ', ')" }
     $own = @($Storage, $Beat | Where-Object { @($Shares.Other) -contains $_ })
     if ($own.Count -gt 0) { $doubt += "not served by its share: priority $($own -join ', ')" }
+    $ahead = @(@($Shares.Strict) | Where-Object { $_ -ne $Storage -and $_ -ne $Beat } | Sort-Object)
+    if ($ahead.Count -gt 0) { $doubt += "served before every share: priority $($ahead -join ', ')" }
     return ($doubt -join '; ')
 }
 
@@ -140,7 +143,7 @@ function Get-SwitchSystemRow {
     $says = Get-CablesShort -Text ($about -replace '\s+', ' ') -Max 70
     $version = $null
     $isOs10 = ($about -match 'OS10' -and $about -match 'Version:?\s*(10\.\d+\.\d+)' -and [version]::TryParse($Matches[1], [ref]$version))
-    $model = @($listed | Where-Object { $about -match "(?<![A-Za-z0-9])$($_.Pattern)" }).Count -gt 0
+    $model = @($listed | Where-Object { $about -match "(?<![A-Za-z0-9])(?:$($_.Pattern))" }).Count -gt 0
     if (-not ($isOs10 -and $model)) { return (New-SwitchCheckRow @row -Says $says -Check 'LOOK') }
     $check = 'OK'
     if ($version -lt [version]$first) { $check = 'OLDER THAN THE LIST' }

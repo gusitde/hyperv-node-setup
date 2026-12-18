@@ -80,11 +80,12 @@ function Get-CablesVlans {
 # no share of its own; 2: by its share; anything else: in another way). Returns the share by priority (0 to 7), and
 # with it: under 'Classes' the class of each priority (priorities of one class have one share between them), under
 # 'Strict' the priorities that are served strictly first, under 'Other' those served in another way. $null when
-# the switch sent no such part or one that is too short to read: shares that were not read are never taken as said.
+# the switch sent no such part or one that is too short to hold all three tables (21 bytes): shares that were not
+# read whole, with how each class is served, are never taken as said.
 function Get-CablesShares {
     param($Part)
     $data = Get-CablesBytes -Part $Part
-    if ($data.Count -lt 13) { return $null }
+    if ($data.Count -lt 21) { return $null }
     $shares = @{ Strict = @(); Other = @(); Classes = @{} }
     foreach ($priority in 0..7) {
         $byte = [int]$data[1 + [int][math]::Floor($priority / 2)]
@@ -94,7 +95,6 @@ function Get-CablesShares {
         $shares.Classes[$priority] = $class
         if ($class -gt 7) { continue }
         $shares[$priority] = [int]$data[5 + $class]
-        if ($data.Count -lt 21) { continue }
         $how = [int]$data[13 + $class]
         if ($how -eq 0) { $shares.Strict += $priority }
         if ($how -ne 0 -and $how -ne 2) { $shares.Other += $priority }
