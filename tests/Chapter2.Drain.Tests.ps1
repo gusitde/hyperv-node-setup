@@ -83,7 +83,8 @@ Describe 'Step 11: one node of the old cluster is paused with drain, and resumed
     It 'S-DRN-2: VMs that do not fit on another node stop the step before anything is changed' {
         $global:HVDrain.Nodes['RUN-N2'].FreeGB = 9.0
         $run = Invoke-DrnRun
-        $run.Exit | Should -Be 2
+        # The check of the task stopped the step, nobody did: it is "not complete" (1), not "stopped by you" (2).
+        $run.Exit | Should -Be 1
         $run.Rows[0].Result | Should -Be 'STOP'
         $run.Rows[0].Detail | Should -Be 'RUN-N1 is not paused: 4 of 5 lines are OK; MISSING: D-4'
         $text = Get-DrnText
@@ -151,6 +152,7 @@ Describe 'Step 11: one node of the old cluster is paused with drain, and resumed
     # node is paused only by the person who names it; As measured by the row and the calls.
     It 'S-DRN-6: the pause needs the name of the node: any other word pauses nothing' {
         $run = Invoke-DrnRun -Answers @('2', '1', 'yes')
+        $run.Exit | Should -Be 2
         $run.Rows[2].Result | Should -Be 'STOP'
         @($global:HVDrain.Calls).Count | Should -Be 0
         $global:HVDrain.Nodes['RUN-N1'].State | Should -Be 'Up'

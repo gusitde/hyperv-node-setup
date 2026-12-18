@@ -1,8 +1,8 @@
 # The entry of a run: the banner, the server, the settings, then the first page. A run that names a
 # step (or the read-only check) does that one thing and ends: that is for a scheduled run.
 
-# One run. Returns its exit code: 0 done, 1 it cannot go on (see the FAIL line), 2 stopped by the
-# operator, 3 a task failed, 10 Windows must restart first.
+# One run. Returns its exit code: 0 done, 1 it cannot go on or is not complete (see the FAIL, WARN
+# or STOP line), 2 stopped by the operator, 3 a task failed, 10 Windows must restart first.
 function Invoke-HyperVNode {
     param([System.Collections.IDictionary]$Bound)
     $ErrorActionPreference = 'Stop'
@@ -46,7 +46,7 @@ function Start-RunLog {
 # stopped from outside (Ctrl+C, a closed window) gets no such line: a log without it was cut short.
 function Write-RunEnd {
     param([int]$ExitCode)
-    $words = @{ '0' = 'done'; '1' = 'it cannot go on, or it is not complete: see the FAIL or WARN line'; '2' = 'stopped by you'
+    $words = @{ '0' = 'done'; '1' = 'it cannot go on, or it is not complete: see the FAIL, WARN or STOP line'; '2' = 'stopped by you'
         '3' = 'a task failed'; '10' = 'Windows must restart first'
         '11' = 'this folder holds a new version of the wizard, or the files of an earlier install: start it again' }
     Write-Line 'INFO' "Exit code $ExitCode`: $($words["$ExitCode"])."

@@ -179,7 +179,7 @@
     A log of every run is written next to the script, or to the TEMP folder when that is not
     writable (HyperV-Node_<time>.log). Its last line names the exit code.
     Exit codes: 0 done, 1 cannot go on, not complete, or nobody could answer a question
-    (see the FAIL or WARN line: step 2 gives 1 also for a node that was left out), 2 stopped
+    (see the FAIL, WARN or STOP line: step 2 gives 1 also for a node that was left out), 2 stopped
     by you, 3 a task failed, 10 Windows must restart, then choose step 1 again. A run with
     the first page ends with the code of the last thing that was done in it.
 

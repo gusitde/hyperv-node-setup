@@ -16,7 +16,7 @@ Describe 'Write-RunEnd: how the run ended, in numbers and in words' {
 
     It 'exit code <Code> is written as: <Words>' -ForEach @(
         @{ Code = 0; Words = 'done' }
-        @{ Code = 1; Words = 'it cannot go on, or it is not complete: see the FAIL or WARN line' }
+        @{ Code = 1; Words = 'it cannot go on, or it is not complete: see the FAIL, WARN or STOP line' }
         @{ Code = 2; Words = 'stopped by you' }
         @{ Code = 3; Words = 'a task failed' }
         @{ Code = 10; Words = 'Windows must restart first' }

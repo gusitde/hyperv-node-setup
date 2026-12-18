@@ -75,7 +75,8 @@ Describe 'Step 13, tasks 13.1 and 13.2: the server that becomes a node is read, 
         $global:HVServers['OLD-N1'].Facts.Cluster = 'Running'
         $global:HVServers['OLD-N1'].Facts.Node = 'Up'
         $run = Invoke-SrvRun -Answers @('1', 'OLD-N1')
-        $run.Exit | Should -Be 2
+        # The check of the task stopped the step, nobody did: it is "not complete" (1), not "stopped by you" (2).
+        $run.Exit | Should -Be 1
         $run.Rows[0].Result | Should -Be 'STOP'
         $run.Rows[0].Detail | Should -Be ('OLD-N1 is a node of a cluster that runs, and this wizard has not paused it: it is never prepared. ' +
             'Step 11 pauses and empties it first')
