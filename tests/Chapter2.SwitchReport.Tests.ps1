@@ -128,11 +128,23 @@ Describe 'Step 13: the switch report holds the settings for Azure Local and each
         $none = @(Get-SwitchPortRows -File $script:Through -Neighbours @($server))
         $none.Count | Should -Be 1
         "$($none[0].Switch)|$($none[0].Check)" | Should -Be 'no port heard a switch in this run|NOT SAID'
+        (@($none[0].PSObject.Properties.Name) -join '|') | Should -Be 'Port|Switch|Setting|Wanted|The switch says|Check'
         # The shares follow the class that each priority is given; a part that is too short gives no shares.
         $part = New-HVLldpPart -Type 127 -Oui '00-80-C2' -Sub 9 -Data (@(0, 0, 1, 0, 15) + @(40, 60, 0, 0, 0, 0, 0, 0) + @(2, 2, 2, 2, 2, 2, 2, 2))
         $shares = Get-CablesShares -Part $part
         "$($shares[0])|$($shares[3])|$($shares[7])" | Should -Be '40|60|0'
         (Get-CablesShares -Part (New-HVLldpPart -Type 127 -Oui '00-80-C2' -Sub 9 -Data @(0, 0, 0, 0))) | Should -BeNullOrEmpty
+        # A class that is served strictly first has no share to judge: the row is for a person to weigh.
+        $strict = New-HVLldpPart -Type 127 -Oui '00-80-C2' -Sub 9 -Data (@(0, 1, 35, 69, 103) + @(50, 0, 0, 50, 0, 0, 0, 0) + @(2, 2, 2, 2, 2, 2, 2, 0))
+        @((Get-CablesShares -Part $strict).Strict) | Should -Be @(7)
+        $port = New-SwrPort -Says $script:Good
+        $port.Shares = Get-CablesShares -Part $strict
+        $weigh = Get-SwrChecks -File $script:Through -Port $port
+        $weigh['Shares of the port (ETS)'] | Should -Be 'LOOK|priority 3: 50 percent; priority 7: 0 percent; served strictly first: priority 7'
+        # A switch that names ten VLANs or more may have cut its list short: no storage VLAN among them is for a person.
+        $many = $script:Good + @{}
+        $many.Vlans = @(1..10)
+        (Get-SwrChecks -File $script:Through -Port (New-SwrPort -Says $many))['Storage VLAN'] | Should -Match '^LOOK\|it names 10 VLAN\(s\)'
     }
 
     # Given a plan that says the storage goes over cables between the servers, and one that does not say yet; When

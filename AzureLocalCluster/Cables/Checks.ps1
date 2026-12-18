@@ -37,7 +37,8 @@ function Get-SwitchPfcRow {
     return (New-SwitchCheckRow @row -Says "on for priority $($on -join ', ')" -Check $check)
 }
 
-# The shares of the port: the storage and the heartbeat of the cluster each get what Microsoft's policy asks.
+# The shares of the port: the storage and the heartbeat of the cluster each get what Microsoft's policy asks. A class
+# that the switch serves strictly first has no share of its own to hold against the policy: a person weighs it.
 function Get-SwitchSharesRow {
     param($Neighbour, $Plan)
     $storage = [int]$Plan.Storage.Priority
@@ -49,12 +50,17 @@ function Get-SwitchSharesRow {
     if ($Neighbour.Ets) { $unsaid = 'that it shares the port, but not how' }
     if ($null -eq $Neighbour.Shares) { return (New-SwitchCheckRow @row -Says $unsaid -Check 'NOT SAID') }
     $has = @([int]$Neighbour.Shares[$storage], [int]$Neighbour.Shares[$beat])
+    $first = @($storage, $beat | Where-Object { @($Neighbour.Shares.Strict) -contains $_ })
+    $says = "priority $($storage): $($has[0]) percent; priority $($beat): $($has[1]) percent"
+    if ($first.Count -gt 0) { return (New-SwitchCheckRow @row -Says "$says; served strictly first: priority $($first -join ', ')" -Check 'LOOK') }
     $check = 'NOT AS STORAGE NEEDS'
     if ($has[0] -ge [int]$Plan.Storage.Share -and $has[1] -ge $need) { $check = 'OK' }
-    return (New-SwitchCheckRow @row -Says "priority $($storage): $($has[0]) percent; priority $($beat): $($has[1]) percent" -Check $check)
+    return (New-SwitchCheckRow @row -Says $says -Check $check)
 }
 
-# The storage VLAN: the switch names one of the two on the port, and not both.
+# The storage VLAN: the switch names one of the two on the port, and not both. A switch must name 10 VLANs at
+# least, and may stop there: with 10 or more named and none of them a storage VLAN, the list may be cut short, and
+# the row is for a person to weigh.
 function Get-SwitchVlanRow {
     param($Neighbour, [int[]]$Vlans)
     $row = @{ Neighbour = $Neighbour; Setting = 'Storage VLAN'; Wanted = "VLAN $($Vlans[0]) or VLAN $($Vlans[1]): one of them, tagged" }
@@ -65,6 +71,7 @@ function Get-SwitchVlanRow {
     $check = 'OK'
     if ($here.Count -gt 1) { $check = 'LOOK' }
     if ($here.Count -eq 0) { $check = 'NOT AS STORAGE NEEDS' }
+    if ($here.Count -eq 0 -and $named.Count -ge 10) { $check = 'LOOK' }
     return (New-SwitchCheckRow @row -Says $says -Check $check)
 }
 
@@ -100,7 +107,7 @@ function Get-SwitchPortRows {
     param($File, [object[]]$Neighbours)
     $plan = Get-ChapterTwoSwitchPlan
     $heard = @($Neighbours | Where-Object { $_ -and $_.Heard -and $_.IsSwitch })
-    $none = @{ Port = '-'; Switch = 'no port heard a switch in this run'; Setting = '-'; Wanted = '-'; 'The switch says' = '-'; Check = 'NOT SAID' }
+    $none = [ordered]@{ Port = '-'; Switch = 'no port heard a switch in this run'; Setting = '-'; Wanted = '-'; 'The switch says' = '-'; Check = 'NOT SAID' }
     if ($heard.Count -eq 0) { return @([pscustomobject]$none) }
     $vlans = Get-SwitchVlans -File $File -Plan $plan
     $storage = Test-SwitchCarriesStorage -File $File
