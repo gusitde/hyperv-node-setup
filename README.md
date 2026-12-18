@@ -571,6 +571,22 @@ a server in the field, and each is a line that the wizard reads before it acts:
 
 **What changed, newest first**
 
+- **18 December 2026: after the install the wizard names the drivers that are missing.** A
+  system from Microsoft's image answers without the maker's drivers. Task 14.8 now shows, after
+  its lines, every device that Windows cannot run, by name, with what Windows says of it (no
+  driver is installed, and so on) and whose device it is; and the driver of every network
+  adapter and of the Intel chipset: who gave it, its version, its date. A new line, V-7, reads
+  MISSING when a network adapter runs on the driver that came with Windows: Azure Local takes no
+  such driver, and its validation stops on one hours later. **This version installs no
+  driver.** Lines V-5 and V-7 point to the maker's page, Dell's support matrix for Azure Local
+  (one page for the 14G, 15G, 16G and 17G servers and their drivers,
+  `https://dell.github.io/azurestack-docs/docs/hci/supportmatrix/`): download the drivers
+  there, install them on the server by hand, and choose the step again. Drivers that cannot be
+  read are NOT CHECKED, never OK. The task writes all of it as **the drivers report**,
+  `HyperV-Node.drivers-<server>.html` next to the script, for the person who fetches the
+  drivers: lines V-5 and V-7, every device in error, every network adapter and the chipset with
+  their driver, and the address of the maker's page. The page reads ready only when the drivers
+  were read and are right.
 - **18 December 2026: the firewall report is written for the people of the firewall.** The
   page `HyperV-Node.firewall-<server>.html` now has three parts. The lines of the way to Azure,
   as before. Then "What the firewall must allow": the rules for this cluster, with the

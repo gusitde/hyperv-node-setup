@@ -18,7 +18,11 @@ function global:Set-HVNewSystem {
     $disks += (New-HVNewDisk -Number 6 -Model 'Virtual CD' -Bus 'Virtual' -Style 'MBR' -Parts 1)
     $verify = @{ StartModel = 'DELLBOSS VD'; StartNumber = '4'; Others = @(); Data = 4; CanPool = 4; Ready = $true; Command = 'AzureEdgeBootstrap'
         Broken = @(); Addresses = @('10.10.50.11'); Build = '26100.32230'; Edition = 'Azure Stack HCI' }
+    $maker = @{ Provider = 'Example Maker'; Version = '23.0.1.5'; Date = '2026-05-01' }
+    $drivers = @{ Devices = @(); Adapters = @(($maker + @{ Name = 'Example 25G Adapter' }), ($maker + @{ Name = 'Example 25G Adapter #2' }))
+        Chipset = @(@{ Provider = 'INTEL'; Version = '10.1.19.4'; Date = '2025-08-01'; Count = 31 }) }
     $global:HVNew = @{ Who = @{ Name = 'AZN-01'; Tag = 'ABC1231'; Build = '10.0.26100'; Installed = '2026-12-17 12:00' }; Reaches = $true
+        Drivers = $drivers; DriversFail = ''
         Settings = @{ Locked = $false; Basic = 'true'; Plain = 'true'; Peers = ''; Kind = 'NT5DS' }; ClockOff = 0
         Drives = @{ Disks = $disks; Pools = @('SU1_Pool'); Spaces = @('Infrastructure_1', 'UserStorage_1'); Cluster = ''; Service = 'Stopped'
             Start = 'Manual'; Database = $false; Domain = $false; CanPool = 0 }
@@ -38,6 +42,11 @@ function global:Get-HVNewAnswer {
     if ($Text -eq "$script:NewSettingsRead") { return ($w.Settings + @{ Clock = [DateTime]::UtcNow.AddSeconds($w.ClockOff).ToString('o') }) }
     if ($Text -eq "$script:NewDrivesRead") { $w.Calls.Add('drives'); return $w.Drives }
     if ($Text -eq "$script:NewVerifyRead") { $w.Calls.Add('verify'); return $w.Verify }
+    if ($Text -eq "$script:NewDriversRead") {
+        $w.Calls.Add('drivers')
+        if ($w.DriversFail) { throw "$($w.DriversFail)" }
+        return $w.Drivers
+    }
     if ($Text -eq "$script:NewSettingsApply") {
         $w.Calls.Add('settings')
         $w.Settings = @{ Locked = $true; Basic = 'false'; Plain = 'false'; Kind = 'NTP'; Peers = (@($Arguments[0] | ForEach-Object { "$_,0x8" }) -join ' ') }

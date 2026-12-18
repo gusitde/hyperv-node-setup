@@ -186,7 +186,7 @@ Describe 'Step 14, tasks 14.6 to 14.8: the first settings, the data drives and t
         $all | Should -Match 'V-2 MISSING: 3 of 4 drive\(s\) can be pooled'
         $all | Should -Match 'V-5 MISSING: 1 in error: Example Ethernet Controller'
         $all | Should -Match 'V-6 MISSING: its addresses: 169\.254\.10\.20'
-        @($global:HVNew.Calls) | Should -Be @('who', 'verify')
+        @($global:HVNew.Calls) | Should -Be @('who', 'verify', 'drivers')
     }
 
     # Given a server that this wizard installed, whose new system answers; When step 14 is chosen again; Then the

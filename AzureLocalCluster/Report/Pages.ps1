@@ -87,6 +87,16 @@ function Get-ReportPageHtml {
     return ($html -join "`n")
 }
 
+# Opens pages in the browser where this server has a desktop and the session can ask; elsewhere they are only
+# named. The page is handed to the desktop (explorer.exe), as the pages of chapter 1 are.
+function Show-ReportPages {
+    param([string[]]$Paths)
+    if (-not ((Test-CanAsk) -and (Test-DesktopDialog))) { return }
+    foreach ($path in @($Paths | Where-Object { $_ })) {
+        try { Start-Process -FilePath (Join-Path "$env:SystemRoot" 'explorer.exe') -ArgumentList "`"$path`"" } catch { $null = $_ }
+    }
+}
+
 # Writes a page next to the script. Returns its path. Throws when it cannot be written.
 function Write-ReportPage {
     param([string]$Name, [string]$Html)

@@ -4,7 +4,9 @@
 # started from the mirror of the boot card; it is the system of the image, installed now; every data drive is
 # empty and can be pooled, and no other disk holds a volume; the start script of Microsoft's image has run, so
 # the server can be registered; no device of the server is without its driver; the management port carries the
-# address of the plan. The task only reads.
+# address of the plan; no network adapter runs on the driver that came with Windows (NewSystem/Drivers.ps1, which
+# also shows every device in error and the drivers of the network adapters and of the Intel chipset, and writes
+# them as the drivers report next to the script). The task reads the server and changes nothing on it.
 
 # The read, on the new system.
 $script:NewVerifyRead = {
@@ -66,7 +68,7 @@ function Get-NewVerifySystemLines {
     $four.Do = 'Restart the server once and choose this step again; C:\Windows\Temp\azl-first.log on it says more.'
     $five = @{ Id = 'V-5'; Text = 'Every device of the server has its driver'; Found = 'none is in error'; Ok = (@($Read.Broken).Count -eq 0) }
     $five += @{ Bad = "$(@($Read.Broken).Count) in error: $(Get-FirewallFew -Items @($Read.Broken) -Show 3)" }
-    $five.Do = 'The maker gives the drivers: install them before the deployment.'
+    $five.Do = Get-NewDriversDo
     $six = @{ Id = 'V-6'; Text = 'The management port carries the address of the plan'; Found = $Address; Ok = (@($Read.Addresses) -contains $Address) }
     $six += @{ Bad = "its addresses: $(@($Read.Addresses) -join ', ')"; Do = 'Task 9.2 names the address; step 14 sets it at the install.' }
     return @($four, $five, $six | ForEach-Object { Get-NewVerifyLine @_ })
@@ -78,10 +80,16 @@ function Invoke-NewVerifyStep {
     $server = Open-ChapterTwoNewServer -Ctx $Ctx
     Write-Line 'INFO' "The new system of $($server.Name) is read (service tag $($server.Tag), installed $($server.Installed) UTC)."
     $read = Invoke-ChapterTwoOnNewServer -Server $server -Script $script:NewVerifyRead
-    $Step.Data.Lines = @(Get-NewVerifyDiskLines -Read $read) + @(Get-NewVerifySystemLines -Read $read -Address "$($server.Address)")
+    $drivers = Get-NewDriversLine -Server $server
+    $Step.Data.Lines = @(Get-NewVerifyDiskLines -Read $read) + @(Get-NewVerifySystemLines -Read $read -Address "$($server.Address)") + @($drivers.Line)
     # a system that started from another disk than the mirror is installed again: the tasks that install the server
     # are left out while the wizard notes it as installed and it answers, so that note is dropped here
     $wrong = @($Step.Data.Lines | Where-Object { "$($_.Id)" -eq 'V-1' -and "$($_.Result)" -ne 'OK' })
     if ($wrong.Count -gt 0) { Reset-InstallServerDone -Index "$($Ctx.Idrac.Index)" }
     Write-ChapterTwoLines -Lines $Step.Data.Lines
+    if (@($drivers.Rows).Count -gt 0) { Write-Table @($drivers.Rows) }
+    $missing = @($Step.Data.Lines | Where-Object { "$($_.Id)" -in 'V-5', 'V-7' -and "$($_.Result)" -eq 'MISSING' })
+    if ($missing.Count -gt 0) { Write-Line 'INFO' "The drivers for this server: $($script:NewDriversPage.Text), $($script:NewDriversPage.Address)" }
+    $about = @($Step.Data.Lines | Where-Object { "$($_.Id)" -in 'V-5', 'V-7' })
+    Show-ReportPages -Paths @(Write-NewDriversPage -Server $server -Lines $about -Rows @($drivers.Rows))
 }

@@ -77,7 +77,10 @@
     management encrypted only, the time sources that you name); 14.7 clears the data drives of the server
     after its service tag was typed (never the disk of the system, and nothing unless the system was just
     installed; for a node that this wizard paused, only while every volume of its old cluster is online on
-    the other nodes); 14.8 reads the new system and judges it in six lines; 14.9 lets it register itself
+    the other nodes); 14.8 reads the new system and judges it in seven lines, names every device that has
+    no driver and shows the driver of every network adapter and of the Intel chipset, writes them as the
+    drivers report next to the script (it installs no driver: it points to the maker's page for Azure
+    Local); 14.9 lets it register itself
     with Azure Arc by Microsoft's own command, with the sign-in of this window, waits until the server says
     that it succeeded, and reads in Azure that the machine is connected. Chosen again after an install,
     the step leaves the tasks that install the server out while its new system answers.
