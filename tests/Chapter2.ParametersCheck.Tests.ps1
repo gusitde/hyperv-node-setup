@@ -270,5 +270,10 @@ Describe 'Step 9, task 9.3: the parameters are read against what is there today'
         $global:HVLines.Clear()
         $null = Invoke-ChkRun
         (Get-ChkText) | Should -Match 'FAIL P-11 MISSING: the parameters name no time server\. Task 9\.2 asks them\.'
+        (Get-ChkText) | Should -Match 'OK P-1 23 values were read through their rules\.' -Because 'a file of an earlier version keeps its rules'
+        Set-ChkFile -Time @('time_a!')
+        $global:HVLines.Clear()
+        $null = Invoke-ChkRun
+        (Get-ChkText) | Should -Match 'FAIL P-1 MISSING: the time servers \(time_a!\): time_a! is no name and no address of a server'
     }
 }
