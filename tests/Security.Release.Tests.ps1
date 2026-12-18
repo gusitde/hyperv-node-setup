@@ -66,6 +66,8 @@ Describe 'tools/build_release.py on a copy of the project' {
         $need += @(7..17 | ForEach-Object { "AzureLocalCluster/Steps/Step$_.psd1" })
         # The two official lists of addresses of the firewall test: a data file that a part reads, no part itself.
         $need += 'AzureLocalCluster/Firewall/Endpoints.psd1'
+        # The values of the switch report (Microsoft's figures and its list of switches): a data file too.
+        $need += 'AzureLocalCluster/Cables/Switches.psd1'
         foreach ($name in $need) { $r.Lines | Should -Contain $name }
         @($r.Lines | Where-Object { $_ -like 'AzureLocalCluster/*' }).Count | Should -Be ($need.Count - 3)
     }
