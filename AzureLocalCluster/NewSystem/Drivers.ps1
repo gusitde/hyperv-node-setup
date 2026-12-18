@@ -84,7 +84,8 @@ function Get-NewDriverRows {
 }
 
 # V-7: no network adapter runs on the driver that came with Windows. With no adapter found the line is NOT CHECKED:
-# an adapter without any driver is a device in error, and line V-5 names it.
+# an adapter without any driver is a device in error, and line V-5 names it. An adapter that does not say who gave
+# its driver is NOT CHECKED too: a driver of its maker was not seen, so the line must not read OK.
 function Get-NewDriverLine {
     param($Read)
     $text = $script:NewDriverText
@@ -92,33 +93,46 @@ function Get-NewDriverLine {
     $none = @{ Result = 'NOT CHECKED'; Found = 'no network adapter with a driver was found in a PCI slot' }
     if ($all.Count -eq 0) { return (New-ChapterTwoLine -Id 'V-7' -Text $text @none -Do 'Read line V-5: an adapter without a driver is named there.') }
     $old = @($all | Where-Object { Test-NewDriverOfWindows -Provider "$($_.Provider)" } | ForEach-Object { "$($_.Name)" })
-    if ($old.Count -eq 0) { return (New-ChapterTwoLine -Id 'V-7' -Text $text -Result 'OK' -Found "$($all.Count) adapter(s), each on the driver of its maker") }
-    $found = "$($old.Count) of $($all.Count) on the driver of Windows itself: $(Get-FirewallFew -Items $old -Show 3)"
-    return (New-ChapterTwoLine -Id 'V-7' -Text $text -Result 'MISSING' -Found $found -Do "Azure Local takes no such driver. $(Get-NewDriversDo)")
+    $inbox = @{ Result = 'MISSING'; Found = "$($old.Count) of $($all.Count) on the driver of Windows itself: $(Get-FirewallFew -Items $old -Show 3)" }
+    if ($old.Count -gt 0) { return (New-ChapterTwoLine -Id 'V-7' -Text $text @inbox -Do "Azure Local takes no such driver. $(Get-NewDriversDo)") }
+    $mute = @($all | Where-Object { -not "$($_.Provider)".Trim() } | ForEach-Object { "$($_.Name)" })
+    $unsaid = @{ Result = 'NOT CHECKED'; Found = "$($mute.Count) of $($all.Count) do not say who gave their driver: $(Get-FirewallFew -Items $mute -Show 3)" }
+    if ($mute.Count -gt 0) { return (New-ChapterTwoLine -Id 'V-7' -Text $text @unsaid -Do 'Read the driver of each on the server itself (Device Manager).') }
+    return (New-ChapterTwoLine -Id 'V-7' -Text $text -Result 'OK' -Found "$($all.Count) adapter(s), each on the driver of its maker")
 }
 
 # The drivers of the new system, read and shown: the line V-7 is handed back, and the rows are shown as a table. A
-# read that fails gives a line that is NOT CHECKED with the reason, never OK.
+# read that fails, or that gives what cannot be turned into the line and the rows, gives a line that is NOT CHECKED
+# with the reason, never OK: the other lines of the task stand, and the task goes on.
 function Get-NewDriversLine {
     param($Server)
-    try { $read = Invoke-ChapterTwoOnNewServer -Server $Server -Script $script:NewDriversRead }
+    try {
+        $read = Invoke-ChapterTwoOnNewServer -Server $Server -Script $script:NewDriversRead
+        return @{ Line = (Get-NewDriverLine -Read $read); Rows = @(Get-NewDriverRows -Read $read) }
+    }
     catch { return @{ Line = (New-ChapterTwoLineUnread -Id 'V-7' -Text $script:NewDriverText -Problem $_); Rows = @() } }
-    return @{ Line = (Get-NewDriverLine -Read $read); Rows = @(Get-NewDriverRows -Read $read) }
 }
 
-# The drivers report: the page HyperV-Node.drivers-<server>.html next to the script, for the person who fetches the
-# drivers. It holds the lines about drivers (V-5 and V-7), every row of the table, and the maker's page. A page
-# that cannot be written is said, and the lines of the task stand as they are. Returns its path, or ''.
-function Write-NewDriversPage {
+# The drivers report as a page: the lines about drivers (V-5 and V-7), every row of the table, the maker's page.
+function Get-NewDriversPageHtml {
     param($Server, $Lines, $Rows)
     $note = "Where the drivers are: $($script:NewDriversPage.Text), $($script:NewDriversPage.Address) This version of the wizard installs no "
     $note += 'driver: download them there, install them on the server by hand, and choose step 14 again. The page is then written anew.'
     $part = @{ Title = 'The drivers of the new system'; Note = $note; Lines = @($Lines); Rows = @($Rows) }
     $meta = "Read on $((Get-Date).ToString('yyyy-MM-dd HH:mm')) by Setup-HyperVNode $script:ScriptVersion, as $(Get-CurrentAccount). The server: "
     $meta += "$($Server.Name), service tag $($Server.Tag), installed $($Server.Installed) UTC. Nothing was changed."
-    $head = @{ Kind = 'DRIVERS REPORT'; Title = "The drivers of $($Server.Name)"; Meta = $meta }
-    $name = Get-ServerReportName -File 'drivers' -Names @("$($Server.Name)", "$($Server.Tag)")
-    try { $path = Write-ReportPage -Name $name -Html (Get-ReportPageHtml -Page $head -Parts @($part)) }
+    return (Get-ReportPageHtml -Page @{ Kind = 'DRIVERS REPORT'; Title = "The drivers of $($Server.Name)"; Meta = $meta } -Parts @($part))
+}
+
+# Writes the drivers report, HyperV-Node.drivers-<server>.html next to the script, for the person who fetches the
+# drivers. A page that cannot be named, built or written is said as a warning, and the lines of the task stand as
+# they are. Returns its path, or ''.
+function Write-NewDriversPage {
+    param($Server, $Lines, $Rows)
+    try {
+        $name = Get-ServerReportName -File 'drivers' -Names @("$($Server.Name)", "$($Server.Tag)")
+        $path = Write-ReportPage -Name $name -Html (Get-NewDriversPageHtml -Server $Server -Lines $Lines -Rows $Rows)
+    }
     catch { Write-Line 'WARN' "The drivers report could not be written: $((("$($_.Exception.Message)" -split "`r?`n")[0]).Trim())"; return '' }
     Write-Line 'OK' "The drivers report is in $path"
     return $path

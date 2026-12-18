@@ -84,10 +84,11 @@ Describe 'Step 14, task 14.8: the drivers of the new system are named, and none 
         @($global:HVNew.Calls) | Should -Be @('who', 'verify', 'drivers')
     }
 
-    # Given a new system whose drivers cannot be read, or one with no network adapter that has a driver; When task
-    # 14.8 runs; Then line V-7 reads NOT CHECKED with the reason, never OK, the other lines are judged as before and
-    # the step goes on; So that an unread server is never taken as one with good drivers; As measured by the lines
-    # and the row.
+    # Given a new system whose drivers cannot be read, or whose answer cannot be turned into lines, or one with no
+    # network adapter that has a driver, or with an adapter that does not say who gave its driver; When task 14.8
+    # runs; Then line V-7 reads NOT CHECKED with the reason, never OK, the other lines are judged as before and the
+    # step goes on; So that an unread server is never taken as one with good drivers; As measured by the lines and
+    # the row.
     It 'S-DRV-3: drivers that cannot be read, or no adapter with a driver, are NOT CHECKED with the reason, never OK' {
         $global:HVNew.DriversFail = 'Access denied'
         $run = Invoke-DrvRun
@@ -100,6 +101,21 @@ Describe 'Step 14, task 14.8: the drivers of the new system are named, and none 
         $none = Invoke-DrvRun
         (Get-DrvRow $none).Detail | Should -Be '6 of 7 lines are OK; NOT CHECKED: V-7'
         (Get-DrvAll) | Should -Match 'V-7 NOT CHECKED: no network adapter with a driver was found in a PCI slot'
+        # An answer that cannot be turned into rows does not stop the task: the six other lines stand.
+        Set-HVIdrac
+        Set-HVNewSystem
+        $global:HVNew.Drivers.Devices = @(@{ Name = 'Example Device'; Class = ''; Id = 'PCI\VEN_8086&DEV_0001'; Code = 'not a number' })
+        $odd = Invoke-DrvRun
+        (Get-DrvRow $odd).Result | Should -Be 'GAPS'
+        (Get-DrvRow $odd).Detail | Should -Be '6 of 7 lines are OK; NOT CHECKED: V-7'
+        @($global:HVLines | Where-Object { $_ -match '^OK V-[1-6] ' }).Count | Should -BeGreaterOrEqual 6
+        # An adapter that does not say who gave its driver was not seen on its maker's driver.
+        Set-HVIdrac
+        Set-HVNewSystem
+        $global:HVNew.Drivers.Adapters[0].Provider = ' '
+        $mute = Invoke-DrvRun
+        (Get-DrvRow $mute).Detail | Should -Be '6 of 7 lines are OK; NOT CHECKED: V-7'
+        (Get-DrvAll) | Should -Match 'V-7 NOT CHECKED: 1 of 2 do not say who gave their driver: Example 25G Adapter'
     }
 
     # Given a new system with a device that has no driver, whose name looks like a part of a page, and an adapter on
@@ -143,5 +159,13 @@ Describe 'Step 14, task 14.8: the drivers of the new system are named, and none 
         $unread = [System.IO.File]::ReadAllText($path)
         $unread | Should -Match '<span class="pill info">open</span>'
         $unread | Should -Not -Match '<span class="pill ok">ready</span>'
+        # A page that cannot be written is a warning: the lines of the task stand.
+        Set-HVIdrac
+        Set-HVNewSystem
+        Mock Write-ReportPage { throw 'There is not enough space on the disk.' }
+        $full = Invoke-DrvRun
+        (Get-DrvRow $full).Result | Should -Be 'OK'
+        (Get-DrvRow $full).Detail | Should -Be '7 of 7 lines are OK'
+        @($global:HVLines | Where-Object { $_ -eq 'WARN The drivers report could not be written: There is not enough space on the disk.' }).Count | Should -Be 1
     }
 }
