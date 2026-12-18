@@ -144,6 +144,33 @@
             Word = ''
             Hint = ''
             Reads = '3 of 3 lines are OK; LLDP is off again where it was off'
+        },
+        @{
+            Id = '13.6'; Name = 'The reports'
+            Marks = @(
+                'WRITES FILES'
+            )
+            What = @(
+                'writes what the tasks of this step read in this run as pages next to the script, for the',
+                'people who must act on it: the readiness report (the hardware and Microsoft''s own checker,',
+                'every check with its result), the firewall report (the way to Azure, line by line), and the',
+                'report on the cables and the switch (what every port hears). Each line reads OK, MISSING or',
+                'NOT CHECKED, with what was found and what sets it right. A page is written for what was',
+                'read: the part about the switch is not mandatory, and a run that left it out gets no page',
+                'about it. One page per server of the plan. It reads no server and changes none; where this',
+                'server has a desktop, the pages open in the browser.'
+            )
+            Why = @(
+                'the people of the firewall, of the network and of the hardware do not sit at this console:',
+                'each gets a page.'
+            )
+            Risk = @()
+            Command = '(writes HyperV-Node.readiness-, .firewall- and .switch-<server>.html; no server is touched)'
+            Shows = @()
+            Ask = ''
+            Word = ''
+            Hint = ''
+            Reads = '3 report page(s) written: HyperV-Node.readiness-AZN-01.html, HyperV-Node.firewall-AZN-01.html, HyperV-Node.switch-AZN-01.html'
         }
     )
 }

@@ -37,7 +37,7 @@
     is chosen again for a node that it paused, it resumes the node after its name was typed, puts it into the
     VM placement again, and waits for the storage. The node stays a member of its cluster, paused: Microsoft
     takes no node out of an Azure Local system.
-    Five tasks of step 13 are real: its checks come first, and the erase of the data drives, still a dry run,
+    Six tasks of step 13 are real: its checks come first, and the erase of the data drives, still a dry run,
     last. A node of a running cluster is prepared only when this wizard paused it (step 11). Four only read:
     13.1, the server, reads the server that becomes a node through a remote session and proves by its service
     tag that it is the server that was meant; 13.2, the
@@ -49,7 +49,9 @@
     The fifth, 13.5, cables and switch, asks first: after a yes it switches LLDP on for the network ports of
     that server for a minute, reads what each port hears (the switch, or the server, at the other end of the
     cable, and what a switch says of frame size and priority flow control), and switches it off again where it
-    was off. It signs in to no switch.
+    was off. It signs in to no switch. The sixth, 13.6, the reports, writes what the tasks of the run read as
+    pages next to the script: the readiness report, the firewall report, and the report on the switch and
+    cables when that part was read. It reads no server and changes none.
     All nine tasks of step 14 are real. The first two only read: 14.1, the iDRAC, shows the certificate of the iDRAC of
     the server that is installed, proves by the service tag that it is that server's, and signs in with the
     account that is typed (the password is not shown, not logged and not saved; the step signs out at its
@@ -140,9 +142,10 @@
     the parameters of the new cluster and writes them into the parameters file; 9.3 reads whether the names
     and the addresses are free), the six tasks of step 11 (11.1 reads the old cluster; 11.2 writes the record;
     11.3 pauses a node with drain after its name was typed; 11.4 takes it out of the VM placement; 11.5
-    verifies; 11.6 resumes it when the step is chosen again), the five tasks of step 13 (13.1, 13.2, 13.3
+    verifies; 11.6 resumes it when the step is chosen again), the six tasks of step 13 (13.1, 13.2, 13.3
     and 13.4 read the server that becomes a node, its hardware and its way to Azure; 13.5 reads its cables
-    after a yes, with LLDP on for a minute), the nine tasks of step 14 (14.1 signs in to the iDRAC of
+    after a yes, with LLDP on for a minute; 13.6 writes what was read as report pages: readiness, firewall,
+    and the switch and cables), the nine tasks of step 14 (14.1 signs in to the iDRAC of
     the server that is installed; 14.2 reads its settings and the mirror of its boot card; 14.3 shuts its old
     system down, 14.4 builds and offers its install image and 14.5 installs it, each after its own question,
     the first and the last after the service tag of the server was typed; 14.6 sets the first settings of
