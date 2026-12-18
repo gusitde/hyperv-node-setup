@@ -583,8 +583,14 @@ a server in the field, and each is a line that the wizard reads before it acts:
   "What each port heard from its switch, against these settings": one row for each setting of
   each port: OK, NOT AS STORAGE NEEDS, LOOK, OLDER THAN THE LIST or NOT SAID. For this the
   wizard now also reads the VLANs that a switch names and the share it gives each priority. A
-  setting that a switch does not say is NOT SAID, never OK. Where the plan says that the
-  storage goes over cables between the servers, nothing is asked of the switch for it. **The
+  setting that a switch does not say is NOT SAID, never OK. A share counts only when the storage
+  has a class of its own: a switch on which nothing is set gives all traffic one class, and
+  that is not a share of the storage. The switch itself reads OK only when it names a model of
+  Microsoft's list and a version that is not older than the list's. The same storage VLAN on
+  two switches is for a person to weigh. The rows have a line of their own, so the page reads
+  ready only when every row reads OK. Where the plan names no switch for the storage (it goes
+  over cables between the servers, or the cluster has one server), nothing is asked of the
+  switch for it. What a switch sends never stops the task. **The
   page prints no command of a switch**, and the wizard signs in to none: the commands are the
   maker's, and the page names Dell's guide. The part about the switch stays optional.
 - **18 December 2026: after the install the wizard names the drivers that are missing.** A

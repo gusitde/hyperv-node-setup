@@ -8,7 +8,7 @@ BeforeAll {
     . (Join-Path $PSScriptRoot 'Helpers/Load.ps1')
     $script:C2Root = Join-Path $global:HVRoot 'AzureLocalCluster'
     foreach ($part in @((Import-PowerShellDataFile -LiteralPath (Join-Path $script:C2Root 'Parts.psd1')).Parts)) { . (Join-Path $script:C2Root $part) }
-    $script:Os10 = 'Example Networking OS10 Enterprise. OS Version: 10.5.6.1. System Type: EX5248F-ON'
+    $script:Os10 = 'Example Networking OS10 Enterprise. OS Version: 10.5.6.1. System Type: S5248F-ON'
     # A port as task 13.5 holds it, from what a switch says.
     function script:New-SwrPort {
         param([string]$Name = 'NIC1', [string]$Speed = '25 Gbps', [hashtable]$Says = @{})
@@ -75,6 +75,10 @@ Describe 'Step 13: the switch report holds the settings for Azure Local and each
         $two = '<td>NIC2</td><td>SW-B, its port ethernet1/1/2</td><td>Storage VLAN</td><td>[^<]*</td>'
         $page | Should -Match ($two + '<td>it names 2 VLAN\(s\): 7; 712</td><td>OK</td>')
         @([regex]::Matches($page, '<td>OK</td></tr>')).Count | Should -Be 12
+        # The rows have a line of their own, so that the page is judged by them too: here every row reads OK.
+        $page | Should -Match '<td class="num">N-5</td><td>Every setting of every port that heard a switch is as Azure Local needs</td>'
+        $page | Should -Match '12 of 12 row\(s\) read OK'
+        $page | Should -Match '<span class="pill ok">ready</span>'
         # The page gives no column a width of its own: a table with many columns fits a small screen.
         $page | Should -Match 'td:first-child,td:nth-child\(2\),td:nth-child\(8\)\{min-width:0\} td\{overflow-wrap:anywhere\}</style>'
     }
@@ -87,7 +91,7 @@ Describe 'Step 13: the switch report holds the settings for Azure Local and each
     # the storage is slow; As measured by the rows.
     It 'S-SWR-2: a switch that says something else reads NOT AS STORAGE NEEDS or LOOK, by setting; a system older than the list is said' {
         $bad = @{ FrameSize = 1500; Vlan = 711; PfcBits = 16; Shares = @(69, 0, 0, 30, 0, 0, 0, 1); Vlans = @(7, 8) }
-        $bad.About = 'Example OS10 Enterprise. OS Version: 10.5.2.0.'
+        $bad.About = 'Example OS10 Enterprise. OS Version: 10.5.2.0. System Type: S5232F-ON'
         $rows = Get-SwrChecks -File $script:Through -Port (New-SwrPort -Says $bad)
         $rows['Largest frame'] | Should -Be 'NOT AS STORAGE NEEDS|1500'
         $rows['Priority flow control'] | Should -Be 'NOT AS STORAGE NEEDS|on for priority 4'
@@ -102,6 +106,35 @@ Describe 'Step 13: the switch report holds the settings for Azure Local and each
         $look['The switch'] | Should -Be 'LOOK|Example SONiC 4.5.0'
         $off = Get-SwrChecks -File $script:Through -Port (New-SwrPort -Says @{ PfcBits = 0 })
         $off['Priority flow control'] | Should -Be 'NOT AS STORAGE NEEDS|on for no priority'
+        # The switch reads OK only with a model of the list and a version after the word "version": a model that is
+        # not listed, an address that looks like a version, and a version that cannot be read are for a person.
+        $good = $script:Good.Clone()
+        $good.Remove('About')
+        $kind = { param($about) (Get-SwrChecks -File $script:Through -Port (New-SwrPort -Says ($good + @{ About = $about })))['The switch'] }
+        (& $kind 'Example OS10 Enterprise. OS Version: 10.5.6.0. System Type: N3248TE-ON') | Should -Match '^LOOK\|'
+        (& $kind 'Example OS10 at 10.20.30.40. OS Version: 10.5.6.1. System Type: S5248F-ON') | Should -Match '^OK\|'
+        (& $kind 'Example OS10 at 10.20.30.40. System Type: S5248F-ON') | Should -Match '^LOOK\|'
+        (& $kind 'Example OS10 Enterprise. OS Version: 10.5.99999999999. System Type: S5248F-ON') | Should -Match '^LOOK\|'
+        # A switch on which nothing is set gives all traffic one class with all of the port: that is not a share of
+        # the storage. The heartbeat in a class with other traffic is for a person to weigh.
+        $flat = New-HVLldpPart -Type 127 -Oui '00-80-C2' -Sub 9 -Data (@(0, 0, 0, 0, 0) + @(100, 0, 0, 0, 0, 0, 0, 0) + @(2, 2, 2, 2, 2, 2, 2, 2))
+        $port = New-SwrPort -Says $script:Good
+        $port.Shares = Get-CablesShares -Part $flat
+        $shares = (Get-SwrChecks -File $script:Through -Port $port)['Shares of the port (ETS)']
+        $shares | Should -Match '^NOT AS STORAGE NEEDS\|.*priority 3 shares its class with priority 0, 1, 2, 4, 5, 6, 7'
+        $mixed = New-HVLldpPart -Type 127 -Oui '00-80-C2' -Sub 9 -Data (@(0, 0, 1, 0, 0) + @(50, 50, 0, 0, 0, 0, 0, 0) + @(2, 2, 2, 2, 2, 2, 2, 2))
+        $port.Shares = Get-CablesShares -Part $mixed
+        $shares = (Get-SwrChecks -File $script:Through -Port $port)['Shares of the port (ETS)']
+        $shares | Should -Match '^LOOK\|.*priority 7 shares its class with priority 0, 1, 2, 4, 5, 6'
+        # Each storage VLAN belongs on one switch: the same one named by two switches is for a person to weigh.
+        $a = New-SwrPort -Name 'NIC1' -Says $script:Good
+        $b = New-SwrPort -Name 'NIC2' -Says ($good + @{ Name = 'SW-B'; About = $script:Os10 })
+        $same = @(Get-SwitchPortRows -File $script:Through -Neighbours @($a, $b) | Where-Object { $_.Setting -eq 'Storage VLAN' })
+        @($same | ForEach-Object { $_.Check }) | Should -Be @('LOOK', 'LOOK')
+        $same[0].'The switch says' | Should -Match 'another switch names VLAN 711 too'
+        # The line of the page for the rows: one row that does not read OK, and the page is not ready.
+        $line = Get-SwitchPortsLine -Rows @(Get-SwitchPortRows -File $script:Through -Neighbours @($a, $b))
+        "$($line.Id)|$($line.Result)|$($line.Found)" | Should -Be 'N-5|NOT CHECKED|2 of 12 row(s) do not read OK'
         # The heartbeat needs 2 percent on a port of 10 Gbps: 1 percent is too little there, and enough at 25 Gbps.
         $slow = Get-SwrChecks -File $script:Through -Port (New-SwrPort -Speed '10 Gbps' -Says $script:Good)
         $slow['Shares of the port (ETS)'] | Should -Be 'NOT AS STORAGE NEEDS|priority 3: 50 percent; priority 7: 1 percent'
@@ -149,23 +182,30 @@ Describe 'Step 13: the switch report holds the settings for Azure Local and each
         (Get-SwrChecks -File $script:Through -Port (New-SwrPort -Says $many))['Storage VLAN'] | Should -Match '^LOOK\|it names 10 VLAN\(s\)'
     }
 
-    # Given a plan that says the storage goes over cables between the servers, and one that does not say yet; When
-    # the settings and the rows are made; Then without storage on the switch the page says that the switch needs no
-    # setting for it and holds only the switch itself and its untagged VLAN for each port; and a plan that does not
-    # say gets the settings for storage through switches, and says why; So that nobody sets up a switch for storage
-    # it does not carry, and nothing is left out while the plan is open; As measured by the rows and the note.
-    It 'S-SWR-4: without storage on the switch nothing is asked for it; a plan that does not say yet gets the full settings' {
+    # Given a plan that says the storage goes over cables between the servers, and a plan of one server, which says
+    # nothing about it; When the settings and the rows are made; Then the page says that the switch needs no setting
+    # for the storage and holds only the switch itself and its untagged VLAN for each port, as task 13.5 reads the
+    # same plans; and what a switch sends never stops the task: parts that cannot be made are said, and the parts of
+    # an earlier read are gone; So that nobody sets up a switch for storage it does not carry, the page never
+    # contradicts the task, and the task never fails on the report; As measured by the rows, the note and the parts.
+    It 'S-SWR-4: without storage on the switch nothing is asked for it, also for one server; the report never stops the task' {
         $cables = @{ network = @{ storageThroughSwitches = $false } }
         $settings = @(Get-SwitchOptimumRows -File $cables)
         @($settings | ForEach-Object { $_.Setting }) | Should -Be @('The switch', 'The rack', 'LLDP (802.1AB)', 'VLANs (802.1Q)', 'Storage', 'The commands')
         $storage = @($settings | Where-Object { $_.Setting -eq 'Storage' })[0]
-        $storage.'For this cluster' | Should -Match 'the switch carries none of it, and needs no setting for it'
-        (Get-SwitchOptimumNote -File $cables) | Should -Match 'The plan says: the storage goes over cables between the servers\.'
+        $storage.'For this cluster' | Should -Match 'No storage of this cluster goes through the switch: it carries none of it, and needs no setting for it'
+        $none = 'The plan names no switch for the storage: it goes over cables between the servers, or the cluster has one server\.'
+        (Get-SwitchOptimumNote -File $cables) | Should -Match $none
         @((Get-SwrChecks -File $cables -Port (New-SwrPort -Says $script:Good)).Keys | Sort-Object) | Should -Be @('The switch', 'VLAN of untagged frames')
-        $open = @{ network = @{ } }
-        @(Get-SwitchOptimumRows -File $open).Count | Should -Be 11
-        $note = 'The plan does not say yet how the storage is cabled: the settings for storage through switches are shown\.'
-        (Get-SwitchOptimumNote -File $open) | Should -Match $note
-        @((Get-SwrChecks -File $open -Port (New-SwrPort -Says $script:Good)).Keys).Count | Should -Be 6
+        $one = @{ cluster = @{ serversInTheEnd = 1 }; network = @{ } }
+        @(Get-SwitchOptimumRows -File $one).Count | Should -Be 6
+        @((Get-SwrChecks -File $one -Port (New-SwrPort -Says $script:Good)).Keys).Count | Should -Be 2
+        # What a switch sent never stops the task: the parts are left out with a warning, and none of an earlier read stays.
+        $ctx = @{ Report = @{ optimum = @{ Title = 'old' }; ports = @{ Title = 'old' }; cables = @{ Title = 'kept' } } }
+        Mock Get-SwitchPortRows { throw 'the rows could not be made' }
+        Add-SwitchReportParts -Ctx $ctx -File $script:Through -Neighbours @(New-SwrPort -Says $script:Good)
+        @($ctx.Report.Keys) | Should -Be @('cables')
+        $warn = 'WARN The settings and rows of the switch report could not be made (the rows could not be made): the page holds what the ports heard.'
+        @($global:HVLines | Where-Object { $_ -eq $warn }).Count | Should -Be 1
     }
 }

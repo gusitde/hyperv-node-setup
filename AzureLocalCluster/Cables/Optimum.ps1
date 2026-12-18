@@ -18,11 +18,12 @@ function Get-SwitchVlans {
     return @([int]$Plan.Storage.Vlans[0], [int]$Plan.Storage.Vlans[1])
 }
 
-# True unless the parameters say that the storage goes over cables between the servers: a plan that does not say
-# yet gets the settings for storage through switches, so that nothing is left out.
+# True when a switch carries the storage of the cluster: only when the parameters say so. They say nothing about it
+# for a cluster of one server, which has no storage between servers, and task 13.5 reads a plan that says nothing as
+# storage on cables between the servers: the page reads it the same way, so that it never contradicts the task.
 function Test-SwitchCarriesStorage {
     param($File)
-    return (($null -eq $File.network.storageThroughSwitches) -or [bool]$File.network.storageThroughSwitches)
+    return [bool]$File.network.storageThroughSwitches
 }
 
 # The share of a port that the heartbeat of the cluster gets, by the speed of the port ("25 Gbps").
@@ -83,7 +84,7 @@ function Get-SwitchOptimumRows {
     param($File)
     $plan = Get-ChapterTwoSwitchPlan
     $rows = @(Get-SwitchGeneralRows -Plan $plan)
-    $none = 'The storage of this cluster goes over cables between the servers: the switch carries none of it, and needs no setting for it.'
+    $none = 'No storage of this cluster goes through the switch: it carries none of it, and needs no setting for it.'
     if (Test-SwitchCarriesStorage -File $File) { $rows += @(Get-SwitchStorageRows -Plan $plan -Vlans (Get-SwitchVlans -File $File -Plan $plan)) }
     else { $rows += New-SwitchSettingRow -Setting 'Storage' -Value $none -From 'Microsoft: reference for the QoS policy of the switch' }
     $commands = 'This page names the settings, not the commands of a switch. For SmartFabric OS10 they are in Dell''s reference guide of switch '
@@ -96,8 +97,7 @@ function Get-SwitchOptimumRows {
 function Get-SwitchOptimumNote {
     param($File)
     $plan = Get-ChapterTwoSwitchPlan
-    $says = 'does not say yet how the storage is cabled: the settings for storage through switches are shown'
-    if ($null -ne $File.network.storageThroughSwitches) { $says = 'says: the storage goes over cables between the servers' }
-    if ($File.network.storageThroughSwitches) { $says = 'says: the storage goes through switches' }
+    $says = 'names no switch for the storage: it goes over cables between the servers, or the cluster has one server'
+    if (Test-SwitchCarriesStorage -File $File) { $says = 'says: the storage goes through switches' }
     return "For the people of the network. The plan $says. Microsoft's pages were read on $($plan.Read): compare with the pages themselves before a deployment."
 }
