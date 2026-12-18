@@ -515,7 +515,7 @@ session, and through that server's iDRAC. Nothing is typed by hand beside it.
 
 A task is **real** (it does its work) or a **dry run** (it shows what it will do and asks its
 question, and changes nothing). The first page marks a step that still has dry tasks with `~`. In
-this build 41 of the 68 tasks are real:
+this build 42 of the 69 tasks are real:
 
 | Step | What it does | In this build |
 | --- | --- | --- |
@@ -525,7 +525,7 @@ this build 41 of the 68 tasks are real:
 | 10 Check the plan | Reads whether the workloads fit at every stage of the move | dry run |
 | 11 Pause one node | Reads the old cluster, records what is on the node, pauses the node with drain after its name was typed, takes it out of the VM placement of Azure Local, verifies, and resumes it when the step is chosen again | all 6 real |
 | 12 Hand over the paused node | Names the paused node as a server of the plan. The node stays a paused member of the old cluster | dry run |
-| 13 Check a server | Reads the server, lets Microsoft's own checker judge its hardware and its way to Azure, and reads its cables by LLDP | all 5 real; it erases nothing |
+| 13 Check a server | Reads the server, lets Microsoft's own checker judge its hardware and its way to Azure, reads its cables by LLDP, and writes what it read as report pages: readiness, firewall, and the switch and cables | all 6 real; it erases nothing |
 | 14 Install a server | Signs in to the iDRAC of the server, reads its settings and its boot mirror, shuts its old system down, builds its install image, installs it on the boot mirror and watches the install; then, in the new system, sets the first settings, clears the data drives, verifies, and registers the server with Azure Arc | all 9 real |
 | 15 Form the cluster | Makes the unit and the deployment account in Active Directory with Microsoft's own tool; makes the vault, writes its two secrets and gives the four roles of a deployment in Azure; reads the ports of the server and asks which of them the cluster uses; lets Azure validate the plan; and, on the typed name of the cluster, lets Azure form the cluster from one server, showing each part as Azure reports it; then reads the formed cluster in Azure and on the server, line by line, and keeps its volume for the workloads and its switch for the VMs in the parameters file | all 6 real |
 | 16 Add a server | Reads the cluster that gets the server (its nodes, its version, where it lives in Azure, its networks, its storage, its witness) and judges whether it can take one more | 1 of 6 real |
@@ -571,6 +571,18 @@ a server in the field, and each is a line that the wizard reads before it acts:
 
 **What changed, newest first**
 
+- **18 December 2026: the assessment ends with reports.** Step 13 has a sixth task, "The
+  reports". It writes what the tasks of the step read in that run as pages next to the script,
+  one set per server of the plan: `HyperV-Node.readiness-<server>.html` (the hardware and
+  Microsoft's own checker, every check with its result and what the checker says),
+  `HyperV-Node.firewall-<server>.html` (the way to Azure, line by line, with the two lists and
+  their dates) and `HyperV-Node.switch-<server>.html` (what every network port hears, and what
+  the switch says). Each line reads OK, MISSING or NOT CHECKED, with what was found and what
+  sets it right; the page opens with the verdict. A page is written for what was read: the part
+  about the switch is not mandatory, and a run that leaves it out gets no page about it. The
+  readiness page has two parts: when only one was read, the other stands in it as a line that
+  reads NOT CHECKED and the page reads open, never ready. The task reads no server and changes
+  none.
 - **18 December 2026: the time servers are asked once, in step 9.** A new server needs a time
   source before anything else: Azure and Active Directory refuse a server whose clock is off.
   Until now the wizard asked for it in the middle of step 14 and proposed the DNS servers. Now

@@ -70,6 +70,8 @@ function Invoke-HardwareStep {
     Write-ChapterTwoLines -Lines $Step.Data.Lines
     Write-Table (Get-HardwareRows -Facts $Step.Data.Facts)
     Write-Line 'INFO' 'Memory, processors and ports are shown as read: Microsoft''s checker judges them in task 13.3.'
+    $note = 'What the server is: how it starts, Secure Boot, its TPM and virtualization are judged; memory, processors and ports are shown as read.'
+    Add-ServerReportPart -Ctx $Ctx -Key 'hardware' -Title 'Hardware' -Lines $Step.Data.Lines -Rows (Get-HardwareRows -Facts $Step.Data.Facts) -Note $note
 }
 
 # Reads the task back: every judged line is OK, or the task has gaps and says which lines.

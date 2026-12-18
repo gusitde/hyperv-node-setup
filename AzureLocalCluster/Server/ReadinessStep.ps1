@@ -28,12 +28,27 @@ function Get-ReadinessLine {
     $empty = @{ Result = 'NOT CHECKED'; Found = 'Microsoft''s checker gave no result'; Do = 'Run it again.' }
     if ($rows.Count -eq 0) { return (New-ChapterTwoLine -Id 'M-1' -Text $text @empty) }
     $open = @($rows | Where-Object { -not $_.Ok })
+    $script:ReadinessLast = @($rows)
     Write-CheckerOpen -Rows $rows
     $counts = "Microsoft's checker over $($Servers -join ' and '): $(Get-CheckerCountsText -Rows $rows)"
     $critical = @($open | Where-Object { $_.Severity -eq 'critical' } | ForEach-Object { $_.Name })
     if ($critical.Count -eq 0) { return (New-ChapterTwoLine -Id 'M-1' -Text $text -Result 'OK' -Found $counts) }
     $do = 'Set right what the checker names; Azure refuses the deployment on the same finding.'
     return (New-ChapterTwoLine -Id 'M-1' -Text $text -Result 'MISSING' -Found "$counts; critical: $($critical -join ', ')" -Do $do)
+}
+
+# Every check of the checker's last run as a row of the report: its name, whether it passed, how severe it is, the
+# server, and what the checker says of a check that did not pass.
+function Get-ReadinessRows {
+    $rows = @()
+    foreach ($check in @($script:ReadinessLast | Where-Object { $_ })) {
+        $result = 'FAILED'
+        if ($check.Ok) { $result = 'passed' }
+        $row = [ordered]@{ Check = "$($check.Name)"; Result = $result; Severity = "$($check.Severity)"; Server = "$($check.Server)" }
+        $row['What the checker says'] = "$($check.Detail)"
+        $rows += [pscustomobject]$row
+    }
+    return $rows
 }
 
 # The work of the task: which servers are judged together, then the line.
@@ -46,6 +61,9 @@ function Invoke-ReadinessStep {
         Write-Line 'INFO' 'The checker is stricter with a server alone. Choose this step for the other server too, then again for this one.'
     }
     Write-Line 'INFO' "Microsoft's checker reads $($servers -join ' and '): this takes a minute or two."
+    $script:ReadinessLast = @()
     $Step.Data.Lines = @(Get-ReadinessLine -Servers $servers)
     Write-ChapterTwoLines -Lines $Step.Data.Lines
+    $note = "Microsoft's own checker for Azure Local, run over $($servers -join ' and '). Azure refuses a deployment on the same findings."
+    Add-ServerReportPart -Ctx $Ctx -Key 'checker' -Title "Microsoft's readiness checker" -Lines $Step.Data.Lines -Rows (Get-ReadinessRows) -Note $note
 }
