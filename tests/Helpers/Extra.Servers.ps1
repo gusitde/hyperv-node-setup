@@ -1,0 +1,38 @@
+# The stand-in for tasks 7.6 and 8.7 of chapter 2: who is in the group Administrators of this server and of each
+# node of the old cluster, who may manage that cluster, and the groups of an account in the directory. The reads
+# answer from it; the changes of task 8.7 change it and are noted in HVAdmins.Changes: a test counts there what was
+# changed. The cluster is the AZL-RUN of Helpers/Extra.Drain.ps1. No test reaches a server. Fictional names only.
+# ASCII only.
+
+# Sets the world up afresh: the group Administrators of this server and of both nodes holds the administrators of
+# the domain only; the cluster gives full control to the administrators of its nodes; the account of the helper
+# (SID-helper) is in the group of the domain's users only.
+function global:Set-HVAdmins {
+    $global:HVAdmins = @{
+        Here = @('SID-domain-admins')
+        Nodes = @{ 'RUN-N1' = @('SID-domain-admins'); 'RUN-N2' = @('SID-domain-admins') }
+        Access = @(@{ Name = 'BUILTIN\Administrators'; Sid = 'S-1-5-32-544'; Rights = 'Full'; Type = 'Allow' })
+        Groups = @{ 'SID-helper' = @('SID-domain-users') }
+        Fails = @{}
+        Reads = [System.Collections.Generic.List[string]]::new()
+        Changes = [System.Collections.Generic.List[string]]::new()
+    }
+}
+
+# The mocks of the three reads.
+function global:Install-HVAdminsMocks {
+    Mock Get-ChapterTwoServerAdmins {
+        $w = $global:HVAdmins
+        $key = "$Server"
+        $w.Reads.Add("admins $key".Trim())
+        if ($w.Fails[$key]) { throw "$($w.Fails[$key])" }
+        if (-not $key) { return @{ Name = 'LOANER'; Group = 'Administrators'; Sids = @($w.Here) } }
+        return @{ Name = $key; Group = 'Administrators'; Sids = @($w.Nodes[$key]) }
+    }
+    Mock Get-ChapterTwoClusterAccess {
+        $global:HVAdmins.Reads.Add("access $Node")
+        if ($global:HVAdmins.Fails['access']) { throw "$($global:HVAdmins.Fails['access'])" }
+        return @($global:HVAdmins.Access)
+    }
+    Mock Get-ChapterTwoDirectoryGroups { return @($global:HVAdmins.Groups[$Sid]) }
+}
