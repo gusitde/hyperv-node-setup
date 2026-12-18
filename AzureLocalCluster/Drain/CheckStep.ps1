@@ -38,21 +38,24 @@ function Read-DrainStandingChoice {
     return @('keep', 'resume')[$pick]
 }
 
-# Which node is paused: chosen from the nodes of the cluster, each with its state.
+# Which node is paused: chosen from the nodes of the cluster, each with its state. $Question: the question over the
+# list; it is that of task 11.1 unless a task gives its own.
 function Read-DrainNodeChoice {
-    param($Cluster)
+    param($Cluster, [string]$Question = '')
     $nodes = @($Cluster.Nodes)
     $options = @($nodes | ForEach-Object { "$($_.Name): $("$($_.State)".ToLower())" })
-    $pick = Read-Choice -Question "Which node of $($Cluster.Name) is paused, and its workloads moved to the other nodes?" -Options $options
+    if (-not $Question) { $Question = "Which node of $($Cluster.Name) is paused, and its workloads moved to the other nodes?" }
+    $pick = Read-Choice -Question $Question -Options $options
     if ($pick -lt 0) { throw 'no node was chosen' }
     return "$($nodes[$pick].Name)"
 }
 
 # The cluster of the step: chosen, one of its nodes found, and read through it. The node must name the cluster
-# that was meant.
+# that was meant. $Question and $Ask: the question over the list, and the words before a typed name; they are those
+# of task 11.1 unless a task gives its own.
 function Get-DrainClusterOfChoice {
-    $ask = @{ Question = 'Which cluster has the node that is paused?'; Ask = 'The name of the cluster that has the node' }
-    $choice = Read-ClusterChoice @ask
+    param([string]$Question = 'Which cluster has the node that is paused?', [string]$Ask = 'The name of the cluster that has the node')
+    $choice = Read-ClusterChoice -Question $Question -Ask $Ask
     $via = Read-ClusterNode -Choice $choice
     try { $cluster = Get-ChapterTwoDrainCluster -Node $via }
     catch {
