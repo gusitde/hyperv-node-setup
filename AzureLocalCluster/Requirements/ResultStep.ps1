@@ -99,8 +99,10 @@ function Invoke-ResultStep {
     Show-ReportPages -Paths @($Step.Data.Page)
 }
 
-# Reads the task back: the page is there, with its lines counted. A task that does its work in this version and
-# did not read in this run makes the row read GAPS. A task that is a dry run in this version is named: the page
+# Reads the task back: the page is there, with its lines counted. The row of this task says whether the page was
+# written: a line that is MISSING or NOT CHECKED is judged in the row of the task that read it, which reads GAPS,
+# and is not judged a second time here. A task that does its work in this version and did not read in this run
+# has no row that says so: that makes the row of this task read GAPS. A task that is a dry run in this version is named: the page
 # holds it as NOT CHECKED, and the row of that task itself says that it is a dry run.
 function Test-ResultStep {
     param($Step)

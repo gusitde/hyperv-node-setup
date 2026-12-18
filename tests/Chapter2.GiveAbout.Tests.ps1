@@ -1,4 +1,4 @@
-# Step 8 of chapter 2, task 8.3 for real: what you are about to give (S-GABT-1 to S-GABT-3). Before a right is
+# Step 8 of chapter 2, task 8.3 for real: what you are about to give (S-GABT-1 to S-GABT-7). Before a right is
 # given the reads of step 7 are made again for the two accounts, and what is missing is listed and written to
 # HyperV-Node.rights-to-give.html, with what is NOT given. The task changes nothing. The stand-ins:
 # Helpers/Extra.Who.ps1, Extra.Subscription.ps1, Extra.Rights.ps1 and Extra.Give.ps1. Fictional names only. ASCII only.
@@ -76,17 +76,21 @@ Describe 'Step 8, task 8.3: what is given is listed before it is given' {
     }
 
     # Given roles that cannot be read while the right in the directory is held, and a run without task 8.1; When
-    # task 8.3 runs; Then the roles are NOT CHECKED, the row reads GAPS and says that what is to give is not known
-    # for them: it never says "nothing to give"; and without the accounts of task 8.1 the task is left out; So that
-    # nothing is called given, or not needed, on a guess; As measured by the rows.
-    It 'S-GABT-3: a right that cannot be read is never "nothing to give", and without task 8.1 nothing is listed' {
+    # task 8.3 runs; Then the roles are NOT CHECKED, the task never says "nothing to give", and the step ends
+    # there: the task that gives roles is not reached, because it would read again and could give what the list
+    # does not name; and without the accounts of task 8.1 the task is left out; So that no right is given on a
+    # list that is not whole; As measured by the rows, the exit and the record.
+    It 'S-GABT-3: a right that cannot be read ends the step: nothing is given on a list that is not whole' {
         Add-HVDirectoryAllow -Path $script:Place -Sid 'SID-helper' -Rights 'CreateChild' -Class $script:ChapterTwoUnitClass
         $global:HVWho.RolesUnread = $true
-        $run = Invoke-AbtRun
-        (Get-AbtRow $run).Result | Should -Be 'GAPS'
-        $said = '0 to give, 3 of 11 there already; 8 could not be read: what is to give is not known for those; '
+        $run = Invoke-AbtRun -Ids @('8.1', '8.3', '8.5')
+        $run.Exit | Should -Be 1
+        (Get-AbtRow $run).Result | Should -Be 'STOP'
+        $said = '8 of 11 could not be read: the list is not whole, and no right is given on a list that is not whole. Choose the step again; '
         (Get-AbtRow $run).Detail | Should -Be ($said + 'the list is in HyperV-Node.rights-to-give.html')
+        @($run.Rows | Where-Object { $_.Id -eq '8.5' })[0].Result | Should -Be 'LEFT'
         (Get-AbtPage) | Should -Not -Match '<span class="pill ok">ready</span>'
+        (Get-HVGiven).Count | Should -Be 0
         $run = Invoke-AbtRun -Ids @('8.3')
         (Get-AbtRow $run).Result | Should -Be 'SKIP'
         (Get-AbtRow $run).Detail | Should -Be 'task 8.1 did not run this time: it signs in to Azure and reads the two accounts'
@@ -100,8 +104,8 @@ Describe 'Step 8, task 8.3: what is given is listed before it is given' {
         foreach ($role in @($script:ChapterTwoRoles | ForEach-Object { $_.Name })) { Add-HVHeldRole -Role $role -At $script:Rg }
         Mock Get-GiveSubscriptionPlan { throw 'the resource group could not be read (The token has expired)' }
         $run = Invoke-AbtRun
-        (Get-AbtRow $run).Result | Should -Be 'GAPS'
-        (Get-AbtRow $run).Detail | Should -Match '^1 to give, 0 of 11 there already; 10 could not be read: '
+        (Get-AbtRow $run).Result | Should -Be 'STOP'
+        (Get-AbtRow $run).Detail | Should -Match '^10 of 11 could not be read: the list is not whole'
         $page = Get-AbtPage
         @([regex]::Matches($page, '<span class="pill warn">MISSING</span>')).Count | Should -Be 1
         $page | Should -Match 'the subscription could not be read \(the resource group could not be read \(The token has expired\)\)'
@@ -111,14 +115,51 @@ Describe 'Step 8, task 8.3: what is given is listed before it is given' {
     # Given one account that gives the rights and does the work, that is no administrator of the domain and may
     # not make units in the place; When task 8.3 runs; Then the right reads MISSING and says that this step does
     # not give it to the account that gives, and who does: it does not name task 8.6, which is left out for one
-    # account; So that the page promises nothing that the step does not do; As measured by the line.
+    # account, and the row counts it apart from what the step gives; So that neither the page nor the row promises
+    # what the step does not do; As measured by the line and the row.
     It 'S-GABT-5: for one account that gives and does the work, a missing right is not promised by this step' {
         Set-HVGiveFile -By 'both' -Worker 'CORP\admin' -Azure 'admin@corp.example'
         $run = Invoke-AbtRun
-        (Get-AbtRow $run).Result | Should -Be 'OK'
+        (Get-AbtRow $run).Result | Should -Be 'GAPS'
+        $said = '8 to give, 2 of 11 there already; 1 missing in Active Directory that this step does not give '
+        $said += '(one account gives the rights and does the work); the list is in HyperV-Node.rights-to-give.html'
+        (Get-AbtRow $run).Detail | Should -Be $said
         $text = (($global:HVLines -join ' ') -replace '\s+', ' ')
         $text | Should -Match 'FAIL R-1 MISSING: .* This step gives no right to the account that gives them: an administrator of the domain gives it\.'
         $text | Should -Not -Match 'Task 8\.6 gives it'
         (Get-AbtPage) | Should -Match 'The roles Owner and User Access Administrator'
+        (Get-AbtPage) | Should -Match 'Administrator of a server: not given in this version \(task 8\.7 is a dry run\)'
+    }
+
+    # Given a subscription where one provider is not registered and the resource group is not made yet; When task
+    # 8.3 runs; Then both read MISSING with the task that does it, and the row counts them as to give; So that the
+    # list holds what task 8.4 will do, too; As measured by the lines and the row.
+    It 'S-GABT-6: a provider that is not registered and a group that is not made are listed as what task 8.4 does' {
+        Set-HVGiveFile -New
+        $name = @($script:ChapterTwoProviders)[0]
+        $global:HVWho.Providers[$name] = 'NotRegistered'
+        $run = Invoke-AbtRun
+        (Get-AbtRow $run).Result | Should -Be 'OK'
+        (Get-AbtRow $run).Detail | Should -Match '^11 to give, 0 of 11 there already; the list is in '
+        $text = (($global:HVLines -join ' ') -replace '\s+', ' ')
+        $text | Should -Match "FAIL Y-1 MISSING: not registered: $([regex]::Escape($name))\. Task 8\.4 does it, after its question\."
+        $text | Should -Match 'FAIL Y-2 MISSING: \S+ is not there yet\. Task 8\.4 does it, after its question\.'
+    }
+
+    # Given a directory that does not answer, or parameters that name no place in it; When task 8.3 runs; Then the
+    # right reads NOT CHECKED, the step ends there and the task that gives it is not reached; So that a right in
+    # the directory is never given, or called held, on a guess; As measured by the rows, the line and the changes.
+    It 'S-GABT-7: a directory that does not answer, or no place in the parameters, is NOT CHECKED and ends the step' {
+        foreach ($role in @($script:ChapterTwoRoles | ForEach-Object { $_.Name })) { Add-HVHeldRole -Role $role -At $script:Rg }
+        $global:HVWho.AclUnread = $true
+        $run = Invoke-AbtRun -Ids @('8.1', '8.3', '8.6')
+        (Get-AbtRow $run).Result | Should -Be 'STOP'
+        (Get-AbtRow $run).Detail | Should -Match '^1 of 11 could not be read: the list is not whole'
+        @($run.Rows | Where-Object { $_.Id -eq '8.6' })[0].Result | Should -Be 'LEFT'
+        @($global:HVWho.Changes).Count | Should -Be 0
+        $give = @{ Directory = @{ unitPlace = '' }; Both = $false; Worker = @{ Directory = @{ Name = 'CORP\helper'; Sid = 'SID-helper' } } }
+        $line = @(Get-GiveAboutDirectoryLines -Give $give)[0]
+        $line.Result | Should -Be 'NOT CHECKED'
+        $line.Found | Should -Be 'the parameters name no place in Active Directory'
     }
 }

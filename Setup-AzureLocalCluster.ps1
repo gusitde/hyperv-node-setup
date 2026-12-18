@@ -38,8 +38,8 @@
     is chosen again for a node that it paused, it resumes the node after its name was typed, puts it into the
     VM placement again, and waits for the storage. The node stays a member of its cluster, paused: Microsoft
     takes no node out of an Azure Local system.
-    Six tasks of step 13 are real: its checks come first, and the erase of the data drives, still a dry run,
-    last. A node of a running cluster is prepared only when this wizard paused it (step 11). Four only read:
+    The six tasks of step 13 are real, and none of them erases anything: the data drives are cleared after
+    the install (task 14.7). A node of a running cluster is prepared only when this wizard paused it (step 11). Four only read:
     13.1, the server, reads the server that becomes a node through a remote session and proves by its service
     tag that it is the server that was meant; 13.2, the
     hardware, reads UEFI, Secure Boot, the TPM and virtualization there; 13.3, the readiness check, runs
@@ -144,8 +144,8 @@
     its own question where it changes something) or a dry run (it is shown and asked as it will be, and
     changes nothing). The head of every step says which of its tasks are real, and the synopsis above
     names them. In a session that cannot ask, the questions are named and not asked, and a task that would
-    install, sign in or change something is left out; a task that reads with the sign-in or the answers
-    of such a task is then left out too.
+    install, sign in or change something is left out; so is a task that reads with the sign-in of such a
+    task (7.3, 7.4, and the tasks of step 8).
 
 .PARAMETER Entry
     The name and the numbers that -Step had before the steps were numbered straight through: -Entry 20 to 30 is

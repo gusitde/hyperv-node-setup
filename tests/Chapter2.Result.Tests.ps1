@@ -14,17 +14,15 @@ BeforeAll {
     $script:Rg = '/subscriptions/11111111-1111-1111-1111-111111111111/resourceGroups/rg-azl-old'
     # The first place of the list of task 7.2: where the unit of the new cluster will be made.
     $script:Place = 'OU=Hosts,OU=Servers,DC=corp,DC=example'
-    # Tasks of step 7 by their ids, in a run of their own. -Tools: task 7.1 has read in this run that every tool
-    # is on this server, and kept its part for the page, as it does.
+    # Tasks of step 7 by their ids, in a run of their own. -Tools: task 7.1 runs first, as in a run of the whole
+    # step: it reads that every tool is on this server, and keeps its part for the page itself.
     function script:Invoke-ResRun {
         param([string[]]$Ids = @('7.2', '7.3', '7.4', '7.5', '7.6', '7.8'), [switch]$Tools)
+        if ($Tools) { $Ids = @('7.1') + @($Ids) }
         # the last answer is for task 7.6: the second cluster of the list is the old one
         Set-HVAnswers (@($script:Admin) + @('2'))
         $data = @((Get-ChapterTwoEntry -Key 7).Tasks | Where-Object { $Ids -contains "$($_.Id)" })
-        $ctx = @{ Exit = $null; Restart = $false }
-        $state = @($script:ChapterTwoTools | ForEach-Object { @{ Tool = $_; State = 'there'; Text = 'there' } })
-        if ($Tools) { Add-ResultPart -Ctx $ctx -Key 'tools' -Lines @(Get-ToolsResultLine -State $state) }
-        return (Invoke-ChapterTwoSteps -Steps @($data | ForEach-Object { New-ChapterTwoFlowStep -Data $_ }) -Ctx $ctx)
+        return (Invoke-ChapterTwoSteps -Steps @($data | ForEach-Object { New-ChapterTwoFlowStep -Data $_ }))
     }
     function script:Get-ResRow { param($Run) return @($Run.Rows | Where-Object { $_.Id -eq '7.8' })[0] }
     function script:Get-ResPath { return [System.IO.Path]::Combine((Get-HVFolder), 'HyperV-Node.rights.html') }
@@ -50,6 +48,8 @@ Describe 'Step 7, task 7.8: what the step read is written as one page' {
         Set-HVAdmins
         Install-HVAdminsMocks
         Mock Get-ChapterTwoToolState { @($script:ChapterTwoTools | ForEach-Object { @{ Tool = $_; State = 'there'; Text = 'there' } }) }
+        Mock Install-ChapterTwoTools { $false }
+        Mock Get-ChapterTwoModuleDoubt { '' }
         Mock Get-ChapterTwoRunningGroups { @('S-1-5-32-545', 'S-1-5-21-1-2-3-513') }
     }
 
@@ -66,7 +66,7 @@ Describe 'Step 7, task 7.8: what the step read is written as one page' {
         foreach ($node in 'RUN-N1', 'RUN-N2') { $global:HVAdmins.Nodes[$node] += 'SID-helper' }
         $run = Invoke-ResRun -Tools
         $run.Exit | Should -Be 0
-        @($run.Rows | ForEach-Object { $_.Result }) | Should -Be @('OK', 'OK', 'OK', 'OK', 'OK', 'OK')
+        @($run.Rows | ForEach-Object { $_.Result }) | Should -Be @('OK', 'OK', 'OK', 'OK', 'OK', 'OK', 'OK')
         $said = '^the page is there: \d+ lines, \d+ OK, 0 MISSING, 1 NOT CHECKED; not read by this version: task 7\.7$'
         (Get-ResRow $run).Detail | Should -Match $said
         $page = Get-ResPage

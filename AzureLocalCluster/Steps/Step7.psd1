@@ -155,15 +155,11 @@
         },
         @{
             Id = '7.6'; Name = 'Its rights on the servers'
-            Marks = @(
-                'WRITES ONE FILE'
-            )
+            Marks = @()
             What = @(
-                'asks which cluster is the old one, and keeps that answer in the parameters file. Then it',
                 'reads that the Active Directory account is an administrator of this server and of every node',
-                'of the old cluster, and may manage the cluster: pause a node, take the cluster down. An',
-                'account counts when it is in the group Administrators of a server itself, or through one of',
-                'its groups. A server that cannot be read is NOT CHECKED, never OK.'
+                'of the old cluster, and may manage the cluster: pause a node, take it out, destroy the',
+                'cluster.'
             )
             Why = @(
                 'the first steps that change something act on the old cluster.'

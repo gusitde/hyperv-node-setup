@@ -54,7 +54,15 @@ function Get-RightsDirectoryAccountLines {
         $gone = @{ Result = 'NOT CHECKED'; Found = "Active Directory has no account $Name"; Do = 'Task 7.2 names the account again.' }
         return @($rights | ForEach-Object { New-ChapterTwoLine -Id $_.Id -Text $_.Text @gone })
     }
-    return @(Get-RightsDirectoryLines -Directory $File.directory -Name $Name -Sid "$($user.Sid)" -Do 'Step 8 gives it (task 8.6).')
+    return @(Get-RightsDirectoryLines -Directory $File.directory -Name $Name -Sid "$($user.Sid)" -Do (Get-RightsDirectoryGiver -File $File))
+}
+
+# What gives a right in Active Directory that is missing: task 8.6 of step 8, for the account of another person.
+# When one account gives the rights and does the work, step 8 gives it no right there: task 8.6 is then left out.
+function Get-RightsDirectoryGiver {
+    param($File)
+    if ("$($File.who.answeredBy)" -ne 'both') { return 'Step 8 gives it (task 8.6).' }
+    return 'An administrator of the domain gives it: for one account that gives the rights and does the work, step 8 gives none here.'
 }
 
 # The work of the task: whose rights, where, then the lines.
@@ -65,7 +73,7 @@ function Invoke-RightsDirectoryStep {
     Write-Line 'INFO' "The rights of $name in Active Directory are read. Where: $($file.directory.unitPlace)."
     $Step.Data.Lines = @(Get-RightsDirectoryAccountLines -File $file -Name $name)
     Write-ChapterTwoLines -Lines $Step.Data.Lines
-    $note = "The rights of $name in $($file.directory.unitPlace). Step 8 gives what is missing (task 8.6)."
+    $note = "The rights of $name in $($file.directory.unitPlace). $(Get-RightsDirectoryGiver -File $file)"
     Add-ResultPart -Ctx $Ctx -Key 'directory' -Lines $Step.Data.Lines -Note $note
 }
 
