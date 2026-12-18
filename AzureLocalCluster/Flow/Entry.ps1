@@ -77,7 +77,10 @@ function Write-ChapterTwoDryList {
 
 # The exit of a step that a task stopped: 2 when an answer stopped it; 1 when a check of the task found what stops
 # the step, or when nobody could answer its question. Nobody stopped it then: the step is not complete, and the
-# first page must not say "stopped by you". The steps of chapter 1 tell the two apart in the same way.
+# first page must not say "stopped by you". The task engine marks a row that its check stopped with Found, and
+# the steps of chapter 1 read the same mark (Get-FlowEnd); what they return for it is their own. After a question
+# that nobody could answer no note is written (Start/ChapterTwo.ps1 of HyperVNode): the first page keeps what it
+# showed, and the run ends with exit code 1.
 function Get-ChapterTwoStopExit {
     param($Row)
     if ($Row.PSObject.Properties['Found'] -and $Row.Found) { return 1 }
@@ -86,12 +89,12 @@ function Get-ChapterTwoStopExit {
 }
 
 # Runs the tasks of a step in order: a real task through the task engine of the wizard, any other as a dry run.
-# It ends at the last task, at a question answered with no, at a task whose check stops the step, or at a task
-# that failed. Returns @{ Exit; Rows }: Exit 0 when every task was shown or done, 1 when a task read everything and
-# found a line missing or not checked (the step goes on after such a task) or when a check of a task stopped the
-# step, 2 when an answer stopped the step, 3 when a task failed. A sign-in to an iDRAC that a task of the step made
-# is given back when the step ends, however it ends; before that, what an install opened on this server is closed,
-# and its image is deleted.
+# It ends at the last task, at a question answered with no or that nobody could answer, at a task whose check
+# stops the step, or at a task that failed. Returns @{ Exit; Rows }: Exit 0 when every task was shown or done, 1
+# when a task read everything and found a line missing or not checked (the step goes on after such a task), when
+# a check of a task stopped the step, or when nobody could answer a question; 2 when an answer stopped the step;
+# 3 when a task failed. A sign-in to an iDRAC that a task of the step made is given back when the step ends,
+# however it ends; before that, what an install opened on this server is closed, and its image is deleted.
 function Invoke-ChapterTwoSteps {
     param([object[]]$Steps, $Ctx = @{ Exit = $null; Restart = $false })
     $rows = @()

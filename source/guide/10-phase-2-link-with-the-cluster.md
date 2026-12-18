@@ -213,4 +213,4 @@ It then prints a PASS, WARN or FAIL line for each node. When all is set, it says
 - An account is still to change (a task was declined): "WARN  Step 2 is not complete: some accounts are still to change. Choose step 2 again when you are ready." A node was left out: the WARN line "Step 2 is not complete for ..." (see above). Neither prints a "Step 2 is complete" line, and the exit code is 1.
 - A node has a WARN or a FAIL in 2.6: "OK  Step 2 is complete: constrained delegation is set both ways. No cluster node was changed." and "WARN  Not every node is ready on its own side: AZL-N2 (the lines of task 2.6 say what). The cluster's administrator changes that; this wizard never changes a cluster node." The exit code is 0 in these two cases.
 
-The exit codes are 0 (complete), 1 (not complete, for example an account was skipped or a node was left out: see the FAIL or WARN line), 2 (stopped by you) and 3 (a task failed).
+The exit codes are 0 (complete), 1 (not complete, for example an account was skipped or a node was left out: see the FAIL, WARN or STOP line), 2 (stopped by you) and 3 (a task failed).

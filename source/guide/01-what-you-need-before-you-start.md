@@ -32,7 +32,7 @@ The results table uses these words:
 | DONE | The server was already as the task would leave it. The task did nothing. |
 | FAIL | The task failed, or its result was not there afterwards. The step ends, except after an extra task (the transfer test of step 3): the step goes on without it. |
 | SKIP | You answered no (or nobody could answer), or the task was left out with a reason (the line says it). The step goes on without this task. |
-| STOP | You answered no (or nobody could answer), and the step ends there. |
+| STOP | The step ends at this task: you answered no (or nobody could answer), or the check of the task found what stops the step. The line of the task says which: "not done, by your answer", "not done, nobody can answer", or "STOP checked: ..." with what the check found. |
 | LEFT | The step ended before it reached this task. |
 | GAPS | Chapter 2: the task read everything, and a line of what it read is missing or was not checked. The lines under the task say which, and what gives it. The step goes on after such a task. |
 
