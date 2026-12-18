@@ -101,14 +101,31 @@ Describe 'Step 14, task 14.8: the drivers of the new system are named, and none 
         $none = Invoke-DrvRun
         (Get-DrvRow $none).Detail | Should -Be '6 of 7 lines are OK; NOT CHECKED: V-7'
         (Get-DrvAll) | Should -Match 'V-7 NOT CHECKED: no network adapter with a driver was found in a PCI slot'
-        # An answer that cannot be turned into rows does not stop the task: the six other lines stand.
+        # A code that is not a number does not stop the table: the device is shown, with the code as 0.
         Set-HVIdrac
         Set-HVNewSystem
         $global:HVNew.Drivers.Devices = @(@{ Name = 'Example Device'; Class = ''; Id = 'PCI\VEN_8086&DEV_0001'; Code = 'not a number' })
+        $null = Invoke-DrvRun
+        (Get-DrvAll) | Should -Match 'Example Device\s+DEVICE IN ERROR\s+Windows cannot run it \(code 0\)\s+Intel, VEN_8086 DEV_0001'
+        # A table that cannot be made does not stop the task: the six other lines stand, and a line that read OK is
+        # not kept on half of what was read.
+        Set-HVIdrac
+        Set-HVNewSystem
+        Mock Get-NewDriverRows { throw 'the rows could not be made' }
         $odd = Invoke-DrvRun
         (Get-DrvRow $odd).Result | Should -Be 'GAPS'
         (Get-DrvRow $odd).Detail | Should -Be '6 of 7 lines are OK; NOT CHECKED: V-7'
         @($global:HVLines | Where-Object { $_ -match '^OK V-[1-6] ' }).Count | Should -BeGreaterOrEqual 6
+        # ... but a finding of the line is never lost with the table: MISSING stays MISSING, with the names of both
+        # kinds of adapter, the one on the driver of Windows and the one that does not say.
+        Set-HVIdrac
+        Set-HVNewSystem
+        $global:HVNew.Drivers.Adapters[0].Provider = 'Microsoft'
+        $global:HVNew.Drivers.Adapters[1].Provider = ''
+        $kept = Invoke-DrvRun
+        (Get-DrvRow $kept).Detail | Should -Be '6 of 7 lines are OK; MISSING: V-7'
+        $both = 'V-7 MISSING: 1 of 2 on the driver of Windows itself: Example 25G Adapter; 1 of 2 do not say who gave their driver: Example 25G Adapter #2'
+        (Get-DrvAll) | Should -Match ([regex]::Escape($both))
         # An adapter that does not say who gave its driver was not seen on its maker's driver.
         Set-HVIdrac
         Set-HVNewSystem
