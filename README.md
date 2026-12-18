@@ -571,6 +571,12 @@ a server in the field, and each is a line that the wizard reads before it acts:
 
 **What changed, newest first**
 
+- **18 December 2026: a step that its own check stopped is not "stopped by you".** In a run on
+  real servers the first page said "stopped by you" for step 11, though nobody had stopped it:
+  its first task had read that the VMs of the node do not fit on the other node, and ended the
+  step there. The steps of chapter 2 now tell the two apart, as the steps of chapter 1 do: a
+  step that an answer stopped reads "stopped by you"; a step that a check of one of its tasks
+  stopped, or whose question nobody could answer, reads "not complete", and its row says why.
 - **18 December 2026: the switch report is written for Azure Local.** The page
   `HyperV-Node.switch-<server>.html` now has three parts. What every port hears, as before.
   Then "What the switch must be set to for Azure Local": every setting of a top-of-rack switch,

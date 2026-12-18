@@ -304,9 +304,9 @@ h2{break-after:avoid}tr{break-inside:avoid}}
 <tbody>
 <tr><td>not run yet</td><td>There is no note for this step on this server.</td></tr>
 <tr><td>done (step ended date time)</td><td>The step ended with exit code 0. Every note ends so: "(step ended &lt;time&gt;)" is when the last run of the step ended.</td></tr>
-<tr><td>not complete</td><td>Exit code 1: the step could not go on, or is not complete.</td></tr>
+<tr><td>not complete</td><td>Exit code 1: the step could not go on, or is not complete. A step that a check of one of its own tasks stopped reads so too (for example step 11, when the VMs of the node do not fit on another node): nobody stopped it, and the row of that task says why.</td></tr>
 <tr><td>done; &lt;n&gt; VM(s) left without the cluster's care</td><td>Step 5 ended with exit code 1 only because it left VMs on a node without the cluster's care by your plain no at task O.3 (or because this server makes no cluster role): every other marked VM was moved. Step 5 names them under STATE at its next start.</td></tr>
-<tr><td>stopped by you</td><td>Exit code 2.</td></tr>
+<tr><td>stopped by you</td><td>Exit code 2: an answer of yours stopped the step (a no, or another word than the one that was asked).</td></tr>
 <tr><td>&lt;result&gt;; repaired: &lt;n&gt; broken copy (or copies)</td><td>The page of step 5 repaired &lt;n&gt; moves by copy that were broken off (see "A copy that was broken off" in the chapter on step 5), and the step then ended as the words before the semicolon say: "done; repaired: 1 broken copy" after a flow that ended well (task R.1, for example), "stopped by you; repaired: 1 broken copy" after "Back to the first page".</td></tr>
 <tr><td>a task failed</td><td>Exit code 3.</td></tr>
 <tr><td>waits for the restart of Windows</td><td>Exit code 10.</td></tr>
