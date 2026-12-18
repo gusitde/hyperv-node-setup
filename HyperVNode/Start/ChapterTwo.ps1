@@ -98,8 +98,9 @@ function Invoke-ChapterTwoFromPage {
     $couldAsk = (Test-CanAsk)
     $code = [int]@(Invoke-ChapterTwoEntry -Key $Key)[-1]
     # a step that still has dry tasks is noted as such (the page marks it ~: it has dry-run tasks, and is never
-    # counted as done), unless a real task of it failed (3) or read a line that is missing or was not checked (1):
-    # that is noted as it ended, so the page marks the step as not complete
+    # counted as done), unless a real task of it failed (3), read a line that is missing or was not checked, or
+    # was stopped by its own check (1): that is noted as it ended, so the page marks the step as not complete. A
+    # run in which nobody could answer writes no note: the page keeps what it showed
     $dry = ((Test-ChapterTwoEntryDry -Key $Key) -and $code -notin @(1, 3))
     if ($couldAsk -and (Test-CanAsk)) { Save-PhaseResult -Phase $Key -Code $code -Dry:$dry }
     return $code

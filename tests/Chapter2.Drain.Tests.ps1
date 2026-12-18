@@ -152,6 +152,7 @@ Describe 'Step 11: one node of the old cluster is paused with drain, and resumed
     # node is paused only by the person who names it; As measured by the row and the calls.
     It 'S-DRN-6: the pause needs the name of the node: any other word pauses nothing' {
         $run = Invoke-DrnRun -Answers @('2', '1', 'yes')
+        $run.Exit | Should -Be 2
         $run.Rows[2].Result | Should -Be 'STOP'
         @($global:HVDrain.Calls).Count | Should -Be 0
         $global:HVDrain.Nodes['RUN-N1'].State | Should -Be 'Up'

@@ -13,7 +13,8 @@ function Get-ChapterTwoStartStep {
     return 0
 }
 
-# One run. Returns its exit code: 0 done, 1 it cannot go on (see the FAIL line), 2 stopped by an answer.
+# One run. Returns its exit code: 0 done, 1 it cannot go on or is not complete (see the FAIL, WARN or STOP line),
+# 2 stopped by an answer, 3 a task failed.
 function Invoke-AzureLocalCluster {
     param([System.Collections.IDictionary]$Bound)
     $ErrorActionPreference = 'Stop'

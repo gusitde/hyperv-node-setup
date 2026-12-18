@@ -122,9 +122,9 @@ The first page shows how the last run of each step ended:
 |------|---------|
 | not run yet | There is no note for this step on this server. |
 | done (step ended date time) | The step ended with exit code 0. Every note ends so: "(step ended <time>)" is when the last run of the step ended. |
-| not complete | Exit code 1: the step could not go on, or is not complete. A step that a check of one of its own tasks stopped reads so too (for example step 11, when the VMs of the node do not fit on another node): nobody stopped it, and the row of that task says why. |
+| not complete | Exit code 1: the step could not go on, or is not complete. A step of chapter 2 that a check of one of its own tasks stopped reads so too (for example step 11, when the VMs of the node do not fit on another node): nobody stopped it. The line of that task that starts with STOP says what the check found ("STOP checked: ..."), and the totals under the table count it as "stopped by its check". |
 | done; <n> VM(s) left without the cluster's care | Step 5 ended with exit code 1 only because it left VMs on a node without the cluster's care by your plain no at task O.3 (or because this server makes no cluster role): every other marked VM was moved. Step 5 names them under STATE at its next start. |
-| stopped by you | Exit code 2: an answer of yours stopped the step (a no, or another word than the one that was asked). |
+| stopped by you | Exit code 2: you stopped the step, by an answer or by leaving a question. The chapter "Exit codes" names the ways: a no, another word than the one that was asked, Esc in a list, a required question left empty, "Back to the first page" in step 5. |
 | <result>; repaired: <n> broken copy (or copies) | The page of step 5 repaired <n> moves by copy that were broken off (see "A copy that was broken off" in the chapter on step 5), and the step then ended as the words before the semicolon say: "done; repaired: 1 broken copy" after a flow that ended well (task R.1, for example), "stopped by you; repaired: 1 broken copy" after "Back to the first page". |
 | a task failed | Exit code 3. |
 | waits for the restart of Windows | Exit code 10. |
