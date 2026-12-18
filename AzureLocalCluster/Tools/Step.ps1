@@ -56,6 +56,7 @@ function Invoke-ToolsStep {
     $Ctx.Restart = [bool](Install-ChapterTwoTools -State @($Step.Data.State))
     $Step.Data.State = @(Get-ChapterTwoToolState)
     Write-Table (Get-ChapterTwoToolRows -State @($Step.Data.State))
+    Add-ServerReportPart -Ctx $Ctx -Key 'tools' -Title 'The tools of this server' -Rows (Get-ChapterTwoToolRows -State @($Step.Data.State))
 }
 
 # Reads the task back: every tool is there, Windows asks for no restart, and every module is signed by Microsoft.

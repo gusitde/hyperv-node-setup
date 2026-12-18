@@ -55,12 +55,13 @@ function Get-RightsStepLines {
 # The work of the task: whose rights, where, then the lines.
 function Invoke-RightsStep {
     param($Ctx, $Step)
-    $null = $Ctx
     $file = Read-ChapterTwoParameters
     $account = Get-RightsStepAccount -Who $file.who
     Write-Line 'INFO' "The rights of $($account.Name) are read."
     $Step.Data.Lines = @(Get-RightsStepLines -File $file -Account $account)
     Write-ChapterTwoLines -Lines $Step.Data.Lines
+    $note = "The roles of $($account.Name) for a deployment, on the resource group $($file.azure.resourceGroup). Step 8 gives what is missing (task 8.5)."
+    Add-ResultPart -Ctx $Ctx -Key 'azure' -Lines $Step.Data.Lines -Note $note
 }
 
 # Reads the task back: every role is held, or the task has gaps and says which lines.

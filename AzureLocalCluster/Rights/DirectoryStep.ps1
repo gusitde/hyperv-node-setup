@@ -10,7 +10,7 @@ function New-ChapterTwoRealStep7x5 {
     $step = @{ Id = "$($Data.Id)"; Name = "$($Data.Name)"; Marks = @($Data.Marks); What = @($Data.What); Why = @($Data.Why)
         Command = "$($Data.Command)"; Data = @{ Reads = "$($Data.Reads)"; Lines = @() }; Again = $true }
     $step.Ready = { param($c, $s) Get-RightsDirectoryLeftOut }
-    $step.Action = { param($c, $s) Invoke-RightsDirectoryStep -Step $s }
+    $step.Action = { param($c, $s) Invoke-RightsDirectoryStep -Ctx $c -Step $s }
     $step.Check = { param($c, $s) Test-RightsDirectoryStep -Step $s }
     return (New-FlowStep @step)
 }
@@ -59,12 +59,14 @@ function Get-RightsDirectoryAccountLines {
 
 # The work of the task: whose rights, where, then the lines.
 function Invoke-RightsDirectoryStep {
-    param($Step)
+    param($Ctx, $Step)
     $file = Read-ChapterTwoParameters
     $name = "$($file.who.worker.directoryAccount)"
     Write-Line 'INFO' "The rights of $name in Active Directory are read. Where: $($file.directory.unitPlace)."
     $Step.Data.Lines = @(Get-RightsDirectoryAccountLines -File $file -Name $name)
     Write-ChapterTwoLines -Lines $Step.Data.Lines
+    $note = "The rights of $name in $($file.directory.unitPlace). Step 8 gives what is missing (task 8.6)."
+    Add-ResultPart -Ctx $Ctx -Key 'directory' -Lines $Step.Data.Lines -Note $note
 }
 
 # Reads the task back: every right is held, or the task has gaps and says which lines.

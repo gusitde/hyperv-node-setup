@@ -161,7 +161,7 @@ Describe 'Step 8, task 8.6: the rights in Active Directory are given' {
         $global:HVConsole.Clear(); $global:HVLines.Clear()
         Set-HVCanAsk $false
         $null = Invoke-ChapterTwoEntry -Key 8
-        $real = '^WARN IN THIS VERSION tasks 8\.1, 8\.2, 8\.4, 8\.5,? (and )?8\.6.* do their work for real, each after its own questions\.'
+        $real = '^WARN IN THIS VERSION tasks 8\.1, 8\.2, 8\.3, 8\.4, 8\.5,? (and )?8\.6.* do their work for real, each after its own questions\.'
         @(Get-HVLineMatch $real).Count | Should -Be 1
         $list = 'TODO 8.6 Rights in Active Directory (real in this version): Give the rights that are missing'
         @($global:HVLines | Where-Object { $_ -eq $list }).Count | Should -Be 1

@@ -26,11 +26,11 @@ function Get-SubscriptionStepLeftOut {
 # The work of the task: the reads, then the lines. What it could not read here yet is said.
 function Invoke-SubscriptionStep {
     param($Ctx, $Step)
-    $null = $Ctx
     $azure = (Read-ChapterTwoParameters).azure
     if (-not $azure -or -not "$($azure.subscriptionId)") { throw 'the parameters file names no subscription: task 7.2 writes it' }
     $Step.Data.Lines = @(Get-SubscriptionLines -Azure $azure)
     Write-ChapterTwoLines -Lines $Step.Data.Lines
+    Add-ResultPart -Ctx $Ctx -Key 'subscription' -Lines $Step.Data.Lines -Note "The subscription $($azure.subscriptionName), read with the sign-in of task 7.2."
     Write-Line 'INFO' 'Not read here yet: the name of the vault and the account of the witness. Step 9 asks them.'
     Write-Line 'INFO' 'To know: the subscription cannot be changed later. Another one means a new deployment.'
 }
