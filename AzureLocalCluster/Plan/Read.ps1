@@ -21,12 +21,16 @@ $script:PlanDisksScript = {
 
 # One node, read on the node itself: its service tag, its memory (all of it, and what is free now), its logical
 # processors, and its VMs. UsedGB is $null for a VM whose disks could not be read: it is then in no disk sum.
+# $Bare: the server may be a Windows without Hyper-V (a server that is no node yet): it then has no VM. A node of
+# the old cluster is never read so: there a list of VMs that cannot be read is a failure, never "no VM".
 $script:PlanNodeScript = {
-    param([string]$DisksText)
+    param([string]$DisksText, [bool]$Bare)
     $disks = [scriptblock]::Create($DisksText)
     $os = Get-CimInstance -ClassName Win32_OperatingSystem -ErrorAction Stop
+    $list = @()
+    if (-not $Bare -or (Get-Command -Name Get-VM -ErrorAction SilentlyContinue)) { $list = @(Get-VM -ErrorAction Stop | Sort-Object Name) }
     $vms = @()
-    foreach ($vm in @(Get-VM -ErrorAction Stop | Sort-Object Name)) {
+    foreach ($vm in $list) {
         $one = @{ Name = "$($vm.Name)"; Id = "$($vm.VMId)"; State = "$($vm.State)"; Clustered = [bool]$vm.IsClustered; UsedGB = $null }
         $one += @{ MemoryGB = [math]::Round($vm.MemoryAssigned / 1GB, 1); StartupGB = [math]::Round($vm.MemoryStartup / 1GB, 1) }
         $one += @{ Dynamic = [bool]$vm.DynamicMemoryEnabled; Processors = [int]$vm.ProcessorCount }
@@ -38,10 +42,12 @@ $script:PlanNodeScript = {
         Logical = [int](Get-CimInstance -ClassName Win32_ComputerSystem -ErrorAction Stop).NumberOfLogicalProcessors; Vms = $vms }
 }
 
-# One node of the old cluster, or the server that starts the new cluster, through a remote session.
+# One node of the old cluster, or (with -Bare) a server that is no node of it and starts the new cluster, through
+# a remote session.
 function Get-ChapterTwoPlanNode {
-    param([string]$Node)
-    return (Invoke-ChapterTwoOnServer -Server $Node -Script $script:PlanNodeScript -Arguments @("$script:PlanDisksScript") 3>$null 4>$null)
+    param([string]$Node, [switch]$Bare)
+    $arguments = @("$script:PlanDisksScript", [bool]$Bare)
+    return (Invoke-ChapterTwoOnServer -Server $Node -Script $script:PlanNodeScript -Arguments $arguments 3>$null 4>$null)
 }
 
 # The volume of this server where Hyper-V keeps its virtual disks, as @{ Letter; FreeGB }. FreeGB is $null when

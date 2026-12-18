@@ -64,7 +64,7 @@ function Complete-PlanFirst {
     if (-not "$($first.Name)") { return }
     try {
         $facts = Get-DrainNodeFacts -Drain $Plan -Name "$($first.Name)"
-        if ($first.Via -ne 'node') { $facts = Get-ChapterTwoPlanNode -Node "$($first.Name)" }
+        if ($first.Via -ne 'node') { $facts = Get-ChapterTwoPlanNode -Node "$($first.Name)" -Bare }
         $other = "the session reached a server with the service tag $($facts.Tag); the parameters name $($first.Plan.serviceTag) for $($first.Plan.name)"
         if ("$($facts.Tag)" -ne "$($first.Plan.serviceTag)") { throw $other }
         $first.Facts = $facts

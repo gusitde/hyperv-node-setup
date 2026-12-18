@@ -38,10 +38,10 @@ function global:Get-HVPlanVm {
 
 # A node of the cluster, or another server of the world, as the read of step 10 names it.
 function global:Get-HVPlanNode {
-    param([string]$Node)
+    param([string]$Node, [bool]$Bare = $false)
     $p = $global:HVPlan
     $w = $global:HVDrain
-    $p.Reads.Add("node $Node")
+    $p.Reads.Add(("node $Node" + @('', ' bare')[[int]$Bare]))
     if ($p.Unread[$Node]) { throw "$($p.Unread[$Node])" }
     if ($p.Servers.ContainsKey($Node)) { return $p.Servers[$Node] }
     if (-not $w.Nodes.Contains($Node)) { throw "Connecting to remote server $Node failed: WinRM cannot complete the operation." }
@@ -52,7 +52,7 @@ function global:Get-HVPlanNode {
 
 # The mocks: the three reads of step 10 answer from the world.
 function global:Install-HVPlanMocks {
-    Mock Get-ChapterTwoPlanNode { return (Get-HVPlanNode -Node $Node) }
+    Mock Get-ChapterTwoPlanNode { return (Get-HVPlanNode -Node $Node -Bare ([bool]$Bare)) }
     Mock Get-ChapterTwoPlanHere { return $global:HVPlan.Here }
     Mock Get-ChapterTwoPlanDrives {
         $global:HVPlan.Reads.Add("drives $Server")

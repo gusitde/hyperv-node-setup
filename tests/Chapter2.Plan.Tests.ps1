@@ -116,7 +116,8 @@ Describe 'Step 10: both sides are read, and the sums say whether the plan fits' 
         $run = Invoke-PlnRun
         @($run.Rows | ForEach-Object { $_.Result }) | Should -Be @('OK', 'OK', 'OK', 'GAPS')
         $run.Rows[3].Detail | Should -Be '1 of 2 lines are OK; MISSING: FS-1'
-        @($global:HVPlan.Reads) | Should -Be @('node RUN-N1', 'node RUN-N2', 'node OLD-N1', 'drives OLD-N1')
+        # the server that is no node is read as one that may have no Hyper-V yet; a node of the old cluster never is
+        @($global:HVPlan.Reads) | Should -Be @('node RUN-N1', 'node RUN-N2', 'node OLD-N1 bare', 'drives OLD-N1')
         $lines = Get-PlnLines
         $lines['FS-1'].Found | Should -Be 'OLD-N1 has 4 SSD of 1.6 TB, 3 HDD of 2.4 TB: a system of one machine takes no hard disk'
         $lines['FS-1'].Do | Should -Match 'Take the hard disks out of the server, .* task 13\.3 \("Expected all flash"\)\.'
