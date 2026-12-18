@@ -595,11 +595,12 @@ a server in the field, and each is a line that the wizard reads before it acts:
   real servers the first page said "stopped by you" for step 11, though nobody had stopped it:
   its first task had read that the VMs of the node do not fit on the other node, and ended the
   step there. The steps of chapter 2 now tell the two apart, as the steps of chapter 1 do: a
-  step that an answer stopped reads "stopped by you"; a step that a check of one of its tasks
-  stopped reads "not complete", and the line of that task says what the check found ("STOP
-  checked: ..."). A step whose question nobody could answer ends with exit code 1, not 2; the
-  first page keeps what it showed before, because such a run writes no note. The last line of
-  a run with exit code 1 now names the STOP line too: "see the FAIL, WARN or STOP line".
+  step that an answer stopped reads "stopped by you" (or, as before, "has dry-run tasks" while
+  the step still has tasks that are a dry run); a step that a check of one of its tasks stopped
+  reads "not complete", and the line of that task says what the check found ("STOP checked:
+  ..."). A step whose question nobody could answer ends with exit code 1, not 2; the first page
+  keeps what it showed before, because such a run writes no note. The last line of a run with
+  exit code 1 now names the STOP line too: "see the FAIL, WARN or STOP line".
 - **18 December 2026: the switch report is written for Azure Local.** The page
   `HyperV-Node.switch-<server>.html` now has three parts. What every port hears, as before.
   Then "What the switch must be set to for Azure Local": every setting of a top-of-rack switch,
