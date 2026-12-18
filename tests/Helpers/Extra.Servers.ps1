@@ -6,13 +6,13 @@
 
 # Sets the world up afresh: the group Administrators of this server and of both nodes holds the administrators of
 # the domain only; the cluster gives full control to the administrators of its nodes; the account of the helper
-# (SID-helper) is in the group of the domain's users only.
+# (SID-helper) is in the group of the domain's users only (S-1-5-21-1-2-3-513).
 function global:Set-HVAdmins {
     $global:HVAdmins = @{
         Here = @('SID-domain-admins')
         Nodes = @{ 'RUN-N1' = @('SID-domain-admins'); 'RUN-N2' = @('SID-domain-admins') }
         Access = @(@{ Name = 'BUILTIN\Administrators'; Sid = 'S-1-5-32-544'; Rights = 'Full'; Type = 'Allow' })
-        Groups = @{ 'SID-helper' = @('SID-domain-users') }
+        Groups = @{ 'SID-helper' = @('S-1-5-21-1-2-3-513') }
         Fails = @{}
         Reads = [System.Collections.Generic.List[string]]::new()
         Changes = [System.Collections.Generic.List[string]]::new()
@@ -35,4 +35,18 @@ function global:Install-HVAdminsMocks {
         return @($global:HVAdmins.Access)
     }
     Mock Get-ChapterTwoDirectoryGroups { return @($global:HVAdmins.Groups[$Sid]) }
+}
+
+# Task 7.6 with the answer of the person: the second cluster of the list.
+function global:Invoke-HVServersRun { param([string[]]$Answers = @('2')) return (Invoke-HVEntryRun -Key 7 -Ids '7.6' -Answers $Answers) }
+function global:Get-HVServersLines {
+    $lines = @{}
+    foreach ($line in @($global:HVLines)) { if ("$line" -match '^(OK|FAIL|WARN) (SV-\d) ') { $lines[$Matches[2]] = "$line" } }
+    return $lines
+}
+# The helper is put into the group Administrators of this server and of both nodes: itself, or as a group.
+function global:Add-HVServersMember {
+    param([string]$Sid = 'SID-helper')
+    $global:HVAdmins.Here += $Sid
+    foreach ($node in 'RUN-N1', 'RUN-N2') { $global:HVAdmins.Nodes[$node] += $Sid }
 }

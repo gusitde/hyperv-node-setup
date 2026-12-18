@@ -60,7 +60,7 @@
                 'registered. In Active Directory: you are an administrator of the domain; for any other',
                 'account the wizard cannot read it without trying, and says so. On this server: this session',
                 'runs as an administrator. What you cannot give is named, with who can. The rights on the old',
-                'cluster and on its apps are read once step 9 has named it.'
+                'cluster and on its apps are not read in this version.'
             )
             Why = @(
                 'a step that gives half of the rights leaves the work stuck in the middle, and nobody knows',
@@ -165,8 +165,7 @@
                 'question, each with what it lets the account do. Each role is noted at once in',
                 'HyperV-Node.rights-given.json, so that it can be taken back. Then every role is read back:',
                 'the giving is validated by a read, not taken on trust. The rights on the old cluster (its',
-                'resource group and its two registration apps) are not given in this version: they follow',
-                'once step 9 has named the old cluster.'
+                'resource group and its two registration apps) are not given in this version.'
             )
             Why = @(
                 'these are the rights the deployment needs, each at the smallest place where it works.'
@@ -197,7 +196,7 @@
                 'HyperV-Node.rights-given.json. Then every right is read back from the access list of its',
                 'object, and the task fails when an entry reads wider than it was given. The rights on the',
                 'old cluster (its accounts and its DNS records) and the delegation of chapter 1 are not given',
-                'in this version: they follow once step 9 has named the old cluster.'
+                'in this version.'
             )
             Why = @(
                 'the directory rights of the work, on the objects of the work only. The account does not',
