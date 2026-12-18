@@ -16,7 +16,7 @@ $script:PlanTexts = [ordered]@{ 'GA-1' = 'Gate A: every running VM of the node f
 # Local" (updated 15 October 2026: one drive type, NVMe or SSD; at least two data drives of 500 GB or more; 250 GB
 # for the infrastructure services) and "Deploy Azure Local using the Azure portal" (updated 23 October 2026: a
 # single machine gets a two-way mirror, and one infrastructure volume).
-$script:PlanRules = @{ Copies = 2; InfrastructureGB = 250; DriveBytes = [int64]500000000000; DriveCount = 2 }
+$script:PlanRules = @{ InfrastructureGB = 250; DriveBytes = [int64]500000000000; DriveCount = 2 }
 
 # One line with its result.
 function Get-PlanLine {
@@ -59,15 +59,36 @@ function Get-PlanFlashDrives {
     return @($Drives | Where-Object { $_ -and ("$($_.Bus)" -eq 'NVMe' -or "$($_.Kind)" -in 'SSD', 'SCM') })
 }
 
+# What a two-way mirror holds on drives of these sizes, in bytes. Each of its two copies lies on another drive: so
+# half of all of them, and never more than the drives besides the largest hold. What the largest drive has beyond
+# the others has no second drive to mirror to: two drives of 800 GB and 400 GB mirror 400 GB, not 600 GB.
+function Get-PlanMirrorBytes {
+    param([object[]]$Drives)
+    $total = [double]0
+    $largest = [double]0
+    foreach ($drive in @($Drives | Where-Object { $_ })) {
+        $total += [double]$drive.Bytes
+        if ([double]$drive.Bytes -gt $largest) { $largest = [double]$drive.Bytes }
+    }
+    return [math]::Min($total / 2, $total - $largest)
+}
+
+# True when the largest flash drive holds more than the other flash drives can mirror.
+function Test-PlanDrivesUneven {
+    param([object[]]$Drives)
+    $flash = @(Get-PlanFlashDrives -Drives $Drives)
+    $total = [double]0
+    foreach ($drive in $flash) { $total += [double]$drive.Bytes }
+    return ((Get-PlanMirrorBytes -Drives $flash) -lt ($total / 2))
+}
+
 # What the first server gives the VMs as disk space once it is a system of one machine, in GB: its flash drives as
 # a two-way mirror, less the infrastructure volume. $null when no drive was read.
 function Get-PlanDrivesRoom {
     param([object[]]$Drives)
-    $flash = @(Get-PlanFlashDrives -Drives $Drives)
     if (@($Drives | Where-Object { $_ }).Count -eq 0) { return $null }
-    $bytes = [double]0
-    foreach ($drive in $flash) { $bytes += [double]$drive.Bytes }
-    $room = [math]::Round($bytes / [double]$script:PlanRules.Copies / 1GB - [double]$script:PlanRules.InfrastructureGB, 1)
+    $mirror = Get-PlanMirrorBytes -Drives @(Get-PlanFlashDrives -Drives $Drives)
+    $room = [math]::Round($mirror / 1GB - [double]$script:PlanRules.InfrastructureGB, 1)
     return [math]::Max([double]0, [double]$room)
 }
 
@@ -133,7 +154,9 @@ function Get-PlanDiskLine {
     if ($null -eq $Room.FirstDisk) { return (Get-PlanLine @open -Found $unread) }
     $have = [math]::Round([double]$Room.HereDisk + [double]$Room.FirstDisk, 1)
     $found = "the disks of the VMs need $($Sum.DiskGB) GB (what they hold plus 5 percent, plus 10 GB); $($Plan.Here.Name) has $($Room.HereDisk) GB free on "
-    $found += "$($Plan.Here.Volume.Letter): and $($Plan.First.Name) gives $($Room.FirstDisk) GB (its flash drives as a two-way mirror, less "
+    $mirror = 'its flash drives as a two-way mirror'
+    if (Test-PlanDrivesUneven -Drives @($Plan.First.Drives)) { $mirror += ', as far as the other drives can mirror the largest' }
+    $found += "$($Plan.Here.Volume.Letter): and $($Plan.First.Name) gives $($Room.FirstDisk) GB ($mirror, less "
     $found += "$($script:PlanRules.InfrastructureGB) GB for the infrastructure volume): $have GB"
     $do = 'Free space on this server, add a server to the new cluster first (step 16), or decide which VMs are not moved.'
     if ([double]$Sum.DiskGB -gt $have) { return (Get-PlanLine -Id 'GB-3' -Result 'MISSING' -Found $found -Do $do) }

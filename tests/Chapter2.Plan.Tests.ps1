@@ -215,11 +215,18 @@ Describe 'Step 10: both sides are read, and the sums say whether the plan fits' 
         $first.Drives = @(); $first.DrivesWhy = 'Access is denied.'
         @(Get-PlanDriveLines -Plan @{ First = $first } | ForEach-Object { $_.Result }) | Should -Be @('NOT CHECKED', 'NOT CHECKED')
         (Get-PlanDrivesRoom -Drives @()) | Should -BeNullOrEmpty
+        # a two-way mirror needs a second drive for every byte: 800 GB and 400 GB mirror 400 GB, and one drive alone mirrors nothing
+        (Get-PlanDrivesRoom -Drives @((New-HVPlanDrive -GB 800), (New-HVPlanDrive -GB 400))) | Should -Be 122.5
+        (Get-PlanDrivesRoom -Drives @((New-HVPlanDrive -GB 800))) | Should -Be 0
+        (Get-PlanDrivesRoom -Drives @(1..4 | ForEach-Object { New-HVPlanDrive })) | Should -Be 2730.2
+        $global:HVPlan.Drives['RUN-N1'] = @((New-HVPlanDrive -GB 800), (New-HVPlanDrive -GB 400))
         $global:HVPlan.Vms['vm-b'].UsedGB = $null
         $null = Invoke-PlnRun
         $disk = (Get-PlnLines)['GB-3']
         $disk.Result | Should -Be 'NOT CHECKED'
         $disk.Found | Should -Match '; 1 VM\(s\) have disks whose size could not be read and are not in the sum$'
+        $uneven = 'RUN-N1 gives 122\.5 GB \(its flash drives as a two-way mirror, as far as the other drives can mirror the largest, '
+        $disk.Found | Should -Match ($uneven + 'less 250 GB')
     }
 
     # Given a node that this wizard paused in step 11; When step 10 runs afterwards; Then that node is the node that
