@@ -26,7 +26,9 @@ function New-ChapterTwoRealStep13x6 {
     return (New-FlowStep @step)
 }
 
-# What a task of this step read, kept for the reports of the same run. $Rows: what the task showed as a table.
+# What a task of this step read, kept for the reports of the same run. $Rows: what the task showed as a table. The
+# parts live as long as one run of the step, and task 13.1 empties them when it names the server (Server/Step.ps1):
+# a page never holds what was read in another run, or on another server.
 function Add-ServerReportPart {
     param($Ctx, [string]$Key, [string]$Title, $Lines, $Rows = @(), [string]$Note = '')
     if (-not $Ctx.Report) { $Ctx.Report = @{} }
@@ -41,10 +43,13 @@ function Get-ServerReportLeftOut {
 }
 
 # The name of a page: one per server of the plan, so that the report of one server never replaces another's.
+# $Names: the name in the new cluster, then the service tag, then the name of today; the first that gives a file
+# name is taken, so that a name with no usable character never makes two servers share a page.
 function Get-ServerReportName {
-    param([string]$File, [string]$Server)
-    $safe = ("$Server" -replace '[^A-Za-z0-9\-]', '').ToUpperInvariant()
-    return "HyperV-Node.$File-$safe.html"
+    param([string]$File, [string[]]$Names)
+    $safe = @($Names | ForEach-Object { ("$_" -replace '[^A-Za-z0-9\-]', '').ToUpperInvariant() } | Where-Object { $_ })
+    if ($safe.Count -eq 0) { $safe = @('SERVER') }
+    return "HyperV-Node.$File-$($safe[0]).html"
 }
 
 # A part of a page that no task read in this run, as one line that reads NOT CHECKED: a page never reads as ready
@@ -69,7 +74,8 @@ function Write-ServerReportPage {
     $meta = "Read on $((Get-Date).ToString('yyyy-MM-dd HH:mm')) by Setup-HyperVNode $script:ScriptVersion, as $(Get-CurrentAccount). "
     $meta += "The server: $plan in the new cluster, reached today as $today, service tag $($Ctx.Server.Plan.serviceTag). Nothing was changed."
     $head = @{ Kind = "$($Page.Kind)"; Title = ("$($Page.Title)" -f $plan); Meta = $meta }
-    return (Write-ReportPage -Name (Get-ServerReportName -File "$($Page.File)" -Server $plan) -Html (Get-ReportPageHtml -Page $head -Parts $parts))
+    $name = Get-ServerReportName -File "$($Page.File)" -Names @($plan, "$($Ctx.Server.Plan.serviceTag)", $today)
+    return (Write-ReportPage -Name $name -Html (Get-ReportPageHtml -Page $head -Parts $parts))
 }
 
 # The work of the task: each page that has something to say is written, named, and opened on a desktop.

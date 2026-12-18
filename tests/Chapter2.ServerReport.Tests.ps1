@@ -1,4 +1,4 @@
-# Step 13 of chapter 2, task 13.6 for real: the reports of the assessment (S-SRPT-1 to S-SRPT-5). What the tasks of
+# Step 13 of chapter 2, task 13.6 for real: the reports of the assessment (S-SRPT-1 to S-SRPT-7). What the tasks of
 # the step read in a run is written as pages next to the script: the readiness report, the firewall report, and the
 # report on the cables and the switch. A page is written for what was read; the part about the switch is not
 # mandatory. The task reads no server and changes none. The stand-in for the servers: Helpers/Extra.Server.ps1.
@@ -112,6 +112,44 @@ Describe 'Step 13, task 13.6: what the step read is written as report pages' {
         $whole = Get-RptPage 'HyperV-Node.readiness-AZN-01.html'
         $whole | Should -Match '<span class="pill ok">ready</span>'
         $whole | Should -Not -Match 'T-13\.3'
+    }
+
+    # Given a run of step 13 that read the hardware and wrote the readiness page, and then a context that still
+    # holds a part which another server's cables task read; When the step is chosen again with tasks 13.1 and 13.6
+    # only, and when task 13.1 names the server in that context; Then task 13.6 is left out both times and no switch
+    # page is written: nothing of another run or another server is carried over; So that a page never holds what
+    # this run did not read on this server; As measured by the rows and the files.
+    It 'S-SRPT-6: nothing read in another run, or on another server, reaches a page' {
+        Set-HVPlanFile
+        $first = Invoke-HVEntryRun -Key 13 -Ids '13.1', '13.2', '13.6' -Answers @('1', 'old-n1')
+        (Get-RptRow $first).Result | Should -Be 'OK'
+        $again = Invoke-HVEntryRun -Key 13 -Ids '13.1', '13.6' -Answers @('1', 'old-n1')
+        (Get-RptRow $again).Result | Should -Be 'SKIP'
+        $ctx = @{ Exit = $null; Restart = $false; Report = @{} }
+        Add-ServerReportPart -Ctx $ctx -Key 'cables' -Title 'Cables' -Lines @((New-RptLine 'N-1' 'OK' 'read on another server'))
+        Set-HVAnswers @('1', 'old-n1')
+        $data = @((Get-ChapterTwoEntry -Key 13).Tasks | Where-Object { "$($_.Id)" -in '13.1', '13.6' })
+        $run = Invoke-ChapterTwoSteps -Steps @($data | ForEach-Object { New-ChapterTwoFlowStep -Data $_ }) -Ctx $ctx
+        (Get-RptRow $run).Result | Should -Be 'SKIP'
+        @($ctx.Report.Keys).Count | Should -Be 0
+        [System.IO.File]::Exists((Get-RptPath 'HyperV-Node.switch-AZN-01.html')) | Should -BeFalse
+    }
+
+    # Given a server whose name in the plan gives no file name (it is empty, or holds no letter, digit or hyphen);
+    # When its pages are named and written; Then the page takes the service tag, then the name of today, and only
+    # with none of them the word SERVER; So that the pages of two servers never replace each other; As measured by
+    # the names and the file.
+    It 'S-SRPT-7: a name that gives no file name falls back to the service tag, so two servers never share a page' {
+        Get-ServerReportName -File 'readiness' -Names @('azn-01', 'ABC1231', 'old-n1') | Should -Be 'HyperV-Node.readiness-AZN-01.html'
+        Get-ServerReportName -File 'readiness' -Names @('', 'ABC1231', 'old-n1') | Should -Be 'HyperV-Node.readiness-ABC1231.html'
+        Get-ServerReportName -File 'switch' -Names @('***', ' ', 'old-n1') | Should -Be 'HyperV-Node.switch-OLD-N1.html'
+        Get-ServerReportName -File 'firewall' -Names @('..', '', '') | Should -Be 'HyperV-Node.firewall-SERVER.html'
+        $ctx = @{ Server = @{ Name = 'old-n1'; Plan = @{ name = '..'; serviceTag = 'ABC1231' } } }
+        Add-ServerReportPart -Ctx $ctx -Key 'firewall' -Title 'The way to Azure' -Lines @((New-RptLine 'W-1' 'OK' 'answers'))
+        $step = @{ Data = @{ Pages = @() } }
+        Invoke-ServerReportStep -Ctx $ctx -Step $step
+        @($step.Data.Pages | ForEach-Object { [System.IO.Path]::GetFileName("$_") }) | Should -Be @('HyperV-Node.firewall-ABC1231.html')
+        (Get-RptPage 'HyperV-Node.firewall-ABC1231.html') | Should -Match '<span class="pill ok">ready</span>'
     }
 
     # Given the step in a session that cannot ask; When its page is shown; Then task 13.6 is named as a real task

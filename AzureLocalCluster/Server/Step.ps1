@@ -102,6 +102,7 @@ function Invoke-ServerStep {
     $Step.Data.Server = @{ Index = $index; Plan = $plan; Name = $name; Facts = $facts }
     $Step.Data.Stop = Get-ServerStop -Name $name -Facts $facts
     $Ctx.Server = $Step.Data.Server
+    $Ctx.Report = @{}
     Write-Table (Get-ServerRows -Server $Step.Data.Server)
 }
 
