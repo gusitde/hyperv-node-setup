@@ -4,15 +4,16 @@
 # what this step gives, and no more than that. Every right is shown with where it holds, what it lets the account
 # do and which step needs it, and what is NOT given is said; all of it is written to HyperV-Node.rights-to-give.html
 # next to the script, for the people who must agree before a right is given. The task changes nothing: each right
-# is given by its own task (8.4, 8.5, 8.6), after its own question.
+# is given by its own task (8.4, 8.5, 8.6), after its own question. A right that could not be read is NOT CHECKED:
+# the task then never says that there is nothing to give.
 
 # The name of the page.
 $script:GiveAboutPageName = 'HyperV-Node.rights-to-give.html'
 
 # What this step never gives, in plain words.
 $script:GiveAboutNot = @('A role on the subscription, or on any other resource group',
-    'Owner or User Access Administrator: the account cannot hand rights on to others',
-    'A right on a unit, an account or a record that is in Active Directory today',
+    'The roles Owner and User Access Administrator',
+    'A right to change or delete a unit, an account or a record that is in Active Directory today',
     'Membership of a group, in Azure or in Active Directory',
     'Administrator of a server: task 8.7 asks for that on its own')
 
@@ -34,16 +35,18 @@ function Get-GiveAboutLeftOut {
     return 'task 8.1 did not run this time: it signs in to Azure and reads the two accounts'
 }
 
-# The two lines about the subscription, and whether the resource group is there: the providers that Azure Local
-# needs, and the group. A read that fails leaves both NOT CHECKED. Returns @{ Lines; There }.
+# The two lines about the subscription: the providers that Azure Local needs, and the resource group. Returns
+# @{ Known; There; Why; Lines }. Known is $false when the subscription could not be read: both lines are then NOT
+# CHECKED with the reason, and nothing is said about the roles of the group either. There: the group is there.
 function Get-GiveAboutSubscription {
     param($Azure)
     $texts = @{ 'Y-1' = "The $($script:ChapterTwoProviders.Count) resource providers of Azure Local are registered"
         'Y-2' = 'The resource group of the new cluster is there' }
     try { $plan = Get-GiveSubscriptionPlan -Azure $Azure }
     catch {
-        $problem = $_
-        return @{ There = $false; Lines = @('Y-1', 'Y-2' | ForEach-Object { New-ChapterTwoLineUnread -Id $_ -Text $texts[$_] -Problem $problem }) }
+        $why = (("$($_.Exception.Message)" -split "`r?`n")[0]).Trim()
+        $open = @{ Result = 'NOT CHECKED'; Found = $why; Do = 'Read it again; task 7.2 chooses the subscription and the group when they are not right.' }
+        return @{ Known = $false; There = $false; Why = $why; Lines = @('Y-1', 'Y-2' | ForEach-Object { New-ChapterTwoLine -Id $_ -Text $texts[$_] @open }) }
     }
     $all = "all $($script:ChapterTwoProviders.Count) are registered in $($Azure.subscriptionName)"
     $first = @{ Id = 'Y-1'; Text = $texts['Y-1']; Result = 'OK'; Found = $all }
@@ -51,7 +54,7 @@ function Get-GiveAboutSubscription {
     $task = 'Task 8.4 does it, after its question.'
     if (@($plan.Providers).Count -gt 0) { $first += @{ Do = $task }; $first.Result = 'MISSING'; $first.Found = "not registered: $($plan.Providers -join ', ')" }
     if ($plan.Group) { $second += @{ Do = $task }; $second.Result = 'MISSING'; $second.Found = "$($Azure.resourceGroup) is not there yet" }
-    return @{ There = (-not $plan.Group); Lines = @((New-ChapterTwoLine @first), (New-ChapterTwoLine @second)) }
+    return @{ Known = $true; There = (-not $plan.Group); Why = ''; Lines = @((New-ChapterTwoLine @first), (New-ChapterTwoLine @second)) }
 }
 
 # The roles and the right in Active Directory as rows: where each holds, what it lets the account do, and which
@@ -68,22 +71,38 @@ function Get-GiveAboutRows {
     return $rows
 }
 
+# The lines of the eight roles. They are read where task 8.5 gives them: on the resource group, or at the
+# subscription while the group is not made yet. When the subscription could not be read, no role is judged: a role
+# that is given on the group would read as missing from anywhere else.
+function Get-GiveAboutRoleLines {
+    param($Give, $Subscription)
+    if (-not $Subscription.Known) { return @(Get-RightsUnreadLines -Why "the subscription could not be read ($($Subscription.Why))") }
+    return @(Get-RightsAzureLines -Azure $Give.Azure -ObjectId "$($Give.Worker.Azure.Id)" -There ([bool]$Subscription.There))
+}
+
+# The lines of the right in Active Directory. Task 8.6 gives it to another account only: when one account gives
+# the rights and does the work, a right that is missing is not given by this step, and the line says who gives it.
+function Get-GiveAboutDirectoryLines {
+    param($Give)
+    $task = 'Task 8.6 gives it, after the sign-in name of the account was typed.'
+    if ($Give.Both) { $task = 'This step gives no right to the account that gives them: an administrator of the domain gives it.' }
+    $worker = $Give.Worker.Directory
+    return @(Get-RightsDirectoryLines -Directory $Give.Directory -Name "$($worker.Name)" -Sid "$($worker.Sid)" -Do $task)
+}
+
 # The parts of the page: the subscription, the roles, the right in Active Directory, and what is not given.
 function Get-GiveAboutParts {
     param($Give)
     $azure = $Give.Azure
     $subscription = Get-GiveAboutSubscription -Azure $azure
-    $roles = @(Get-RightsAzureLines -Azure $azure -ObjectId "$($Give.Worker.Azure.Id)" -There ([bool]$subscription.There))
-    $worker = $Give.Worker.Directory
-    $task = 'Task 8.6 gives it, after the sign-in name of the account was typed.'
-    $directory = @(Get-RightsDirectoryLines -Directory $Give.Directory -Name "$($worker.Name)" -Sid "$($worker.Sid)" -Do $task)
     $rows = @(Get-GiveAboutRows -Give $Give)
     $count = @($script:ChapterTwoRoles).Count
     $to = "For $($Give.Worker.Azure.Name), on the resource group $($azure.resourceGroup) and nowhere else. Task 8.5 gives a role that is missing."
+    $one = "For $($Give.Worker.Directory.Name). One entry for one place, not handed down to the units below it."
     return @(@{ Title = 'In Azure: the subscription'; Note = "The subscription $($azure.subscriptionName)."; Lines = $subscription.Lines; Rows = @() },
-        @{ Title = 'In Azure: the roles of a deployment'; Note = $to; Lines = $roles; Rows = @($rows | Select-Object -First $count) },
-        @{ Title = 'In Active Directory'; Note = "For $($worker.Name). One entry for one place, not handed down to the units below it.";
-            Lines = $directory; Rows = @($rows | Select-Object -Skip $count) },
+        @{ Title = 'In Azure: the roles of a deployment'; Note = $to; Rows = @($rows | Select-Object -First $count)
+            Lines = @(Get-GiveAboutRoleLines -Give $Give -Subscription $subscription) },
+        @{ Title = 'In Active Directory'; Note = $one; Lines = @(Get-GiveAboutDirectoryLines -Give $Give); Rows = @($rows | Select-Object -Skip $count) },
         @{ Title = 'What this step does not give'; Note = ''; Lines = @()
             Rows = @($script:GiveAboutNot | ForEach-Object { [pscustomobject]@{ 'Not given' = "$_" } }) })
 }
@@ -114,17 +133,18 @@ function Invoke-GiveAboutStep {
     Show-ReportPages -Paths @($Step.Data.Page)
 }
 
-# Reads the task back: the page is there, and how much there is to give. A right that could not be read makes the
-# row read GAPS: nothing is given on a guess, and the task of that right says so again.
+# Reads the task back: the page is there, and how much there is to give. "Nothing to give" is said only when every
+# line was read and none is missing. A right that could not be read makes the row read GAPS: nothing is given, or
+# called not needed, on a guess.
 function Test-GiveAboutStep {
     param($Step)
     if (-not "$($Step.Data.Page)" -or -not [System.IO.File]::Exists("$($Step.Data.Page)")) { return (New-StepCheck -Ok $false -Bad 'the page is not there') }
     $lines = @($Step.Data.Lines)
     $held = @($lines | Where-Object { $_.Result -eq 'OK' }).Count
-    $give = @($lines | Where-Object { $_.Result -eq 'MISSING' }).Count
-    $unread = $lines.Count - $held - $give
-    $text = "$give to give, $held of $($lines.Count) there already"
-    if ($give -eq 0) { $text = "nothing to give: all $held of $($lines.Count) are there already" }
-    if ($unread -gt 0) { $text += "; $unread could not be read" }
+    $missing = @($lines | Where-Object { $_.Result -eq 'MISSING' }).Count
+    $unread = $lines.Count - $held - $missing
+    $text = "$missing to give, $held of $($lines.Count) there already"
+    if ($missing -eq 0 -and $unread -eq 0) { $text = "nothing to give: all $held of $($lines.Count) are there already" }
+    if ($unread -gt 0) { $text += "; $unread could not be read: what is to give is not known for those" }
     return (New-StepCheck -Ok $true -Good "$text; the list is in $script:GiveAboutPageName" -Gaps:($unread -gt 0))
 }

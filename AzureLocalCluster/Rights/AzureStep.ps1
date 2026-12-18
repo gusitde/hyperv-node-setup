@@ -60,7 +60,7 @@ function Invoke-RightsStep {
     Write-Line 'INFO' "The rights of $($account.Name) are read."
     $Step.Data.Lines = @(Get-RightsStepLines -File $file -Account $account)
     Write-ChapterTwoLines -Lines $Step.Data.Lines
-    $note = "The roles of $($account.Name) for a deployment, on the resource group $($file.azure.resourceGroup). Step 8 gives what is missing (task 8.5)."
+    $note = "The roles of $($account.Name) for a deployment of Azure Local. Step 8 gives what is missing (task 8.5)."
     Add-ResultPart -Ctx $Ctx -Key 'azure' -Lines $Step.Data.Lines -Note $note
 }
 

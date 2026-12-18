@@ -16,8 +16,10 @@
         'by reading it back, and records them, so that they can be taken back when the work is done.'
     )
     Back = @(
-        'Step 8 again offers "Take the rights back": everything the record names is removed, and read',
-        'back.'
+        'In this version the wizard does not take a right back itself. Everything it made or gave is',
+        'noted at once in HyperV-Node.rights-given.json, each with the id that Azure gave it or its',
+        'entry in the access list: an administrator removes it by that record. Task 8.8 shows the',
+        'record and reads every right again.'
     )
     Tasks = @(
         @{
@@ -241,8 +243,8 @@
                 'Directory: from the systems themselves, not from the record.'
             )
             Why = @(
-                'what was given for the work is taken back after the work: "Take the rights back" removes',
-                'exactly what this record names.'
+                'what was given for the work is taken back after the work, and the record names exactly that.',
+                'In this version an administrator removes it by the record: the wizard does not do it yet.'
             )
             Risk = @()
             Command = '(reads the record, the roles in Azure and the access list of the directory)'

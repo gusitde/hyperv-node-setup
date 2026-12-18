@@ -515,12 +515,12 @@ session, and through that server's iDRAC. Nothing is typed by hand beside it.
 
 A task is **real** (it does its work) or a **dry run** (it shows what it will do and asks its
 question, and changes nothing). The first page marks a step that still has dry tasks with `~`. In
-this build 42 of the 69 tasks are real:
+this build 44 of the 69 tasks are real:
 
 | Step | What it does | In this build |
 | --- | --- | --- |
-| 7 Check the requirements | Installs the PowerShell tools of Microsoft on the loaner after a yes, signs in to Azure for this window, lets you choose the subscription, the resource group and the place in Active Directory from lists, and reads whether the subscription and the person who does the work are ready | 5 of 8 tasks real |
-| 8 Give the rights | For the administrator: gives the person who does the work exactly the rights of a deployment, in Azure and in Active Directory, each explained, asked, read back and recorded | 6 of 8 real |
+| 7 Check the requirements | Installs the PowerShell tools of Microsoft on the loaner after a yes, signs in to Azure for this window, lets you choose the subscription, the resource group and the place in Active Directory from lists, and reads whether the subscription and the person who does the work are ready | 6 of 8 real: the last one writes what the step read as the page `HyperV-Node.rights.html` |
+| 8 Give the rights | For the administrator: gives the person who does the work exactly the rights of a deployment, in Azure and in Active Directory, each explained, asked, read back and recorded | 7 of 8 real: the list of what will be given is a page, written before anything is given |
 | 9 Set the parameters | Asks the names, the addresses and the time servers of the new cluster, writes them into one parameters file, and reads whether the names and addresses are free and the time servers answer | 3 of 4 real |
 | 10 Check the plan | Reads whether the workloads fit at every stage of the move | dry run |
 | 11 Pause one node | Reads the old cluster, records what is on the node, pauses the node with drain after its name was typed, takes it out of the VM placement of Azure Local, verifies, and resumes it when the step is chosen again | all 6 real |
@@ -571,6 +571,28 @@ a server in the field, and each is a line that the wizard reads before it acts:
 
 **What changed, newest first**
 
+- **18 December 2026: steps 7 and 8 write their pages.** Two tasks that were a dry run do their
+  work now, and both only write a page next to the script. Task 7.8, the result, writes what
+  step 7 read in the run to `HyperV-Node.rights.html`: who does the work and where, and every
+  line of the tools, of the subscription, of the roles in Azure and of the right in Active
+  Directory, each OK, MISSING or NOT CHECKED with what sets it right. Every task of the step
+  that judges something has its part in the page: a part that no task read in the run, and a
+  part whose task is still a dry run in this version (the rights on the servers, the other
+  requirements), stands in it as NOT CHECKED. So the page reads as ready only when all of
+  step 7 was read and is OK, and in this version it does not. Task 8.3, what you are about to
+  give, makes the reads of step 7 again for the two accounts before a right is given, and
+  writes `HyperV-Node.rights-to-give.html`: every right with where it holds, what it lets the
+  account do and which step needs it, what is there already, and what the step does not give.
+  It is the page for the people who must agree. A right that could not be read is NOT CHECKED:
+  the task then never says that there is nothing to give. Each right is still given by its own
+  task, after its own question, and is read back. Still a dry run in these two steps: the
+  rights on the servers (7.6), the other requirements (7.7), and administrator on the servers
+  (8.7). The texts of step 8 no longer promise a way back that this version does not have: the
+  wizard does not take a right back itself yet. Everything it made or gave is in
+  `HyperV-Node.rights-given.json`, each with the id that Azure gave it or its entry in the
+  access list, and an administrator removes it by that record. Also set right: the sum of step
+  11 that places the VMs of a node rounded the free memory of the other nodes to whole GB in
+  Windows PowerShell, so a VM could read as fitting by half a GB that was not there.
 - **18 December 2026: a step that its own check stopped is not "stopped by you".** In a run on
   real servers the first page said "stopped by you" for step 11, though nobody had stopped it:
   its first task had read that the VMs of the node do not fit on the other node, and ended the

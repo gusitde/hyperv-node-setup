@@ -56,7 +56,18 @@ function Invoke-ToolsStep {
     $Ctx.Restart = [bool](Install-ChapterTwoTools -State @($Step.Data.State))
     $Step.Data.State = @(Get-ChapterTwoToolState)
     Write-Table (Get-ChapterTwoToolRows -State @($Step.Data.State))
-    Add-ServerReportPart -Ctx $Ctx -Key 'tools' -Title 'The tools of this server' -Rows (Get-ChapterTwoToolRows -State @($Step.Data.State))
+    $line = Get-ToolsResultLine -State @($Step.Data.State)
+    Add-ResultPart -Ctx $Ctx -Key 'tools' -Lines @($line) -Rows (Get-ChapterTwoToolRows -State @($Step.Data.State))
+}
+
+# The line of the result page of step 7 about the tools: every tool is on this server, or which are not.
+function Get-ToolsResultLine {
+    param([object[]]$State)
+    $text = 'The tools of Microsoft that the work needs are on this server'
+    $missing = @(Get-ToolsStepMissing -State $State)
+    if ($missing.Count -eq 0) { return (New-ChapterTwoLine -Id 'TL-1' -Text $text -Result 'OK' -Found "$($State.Count) of $($State.Count) are there") }
+    $do = 'Task 7.1 installs them, after your yes.'
+    return (New-ChapterTwoLine -Id 'TL-1' -Text $text -Result 'MISSING' -Found "not on this server: $($missing -join ', ')" -Do $do)
 }
 
 # Reads the task back: every tool is there, Windows asks for no restart, and every module is signed by Microsoft.

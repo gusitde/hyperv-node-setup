@@ -75,17 +75,50 @@ Describe 'Step 8, task 8.3: what is given is listed before it is given' {
         (Get-AbtPage) | Should -Match '<span class="pill ok">ready</span>'
     }
 
-    # Given roles that cannot be read, and a run without task 8.1; When task 8.3 runs; Then a right that could not
-    # be read is NOT CHECKED and the row reads GAPS, never "nothing to give"; and without the accounts of task 8.1
-    # the task is left out; So that nothing is called given, or not needed, on a guess; As measured by the rows.
+    # Given roles that cannot be read while the right in the directory is held, and a run without task 8.1; When
+    # task 8.3 runs; Then the roles are NOT CHECKED, the row reads GAPS and says that what is to give is not known
+    # for them: it never says "nothing to give"; and without the accounts of task 8.1 the task is left out; So that
+    # nothing is called given, or not needed, on a guess; As measured by the rows.
     It 'S-GABT-3: a right that cannot be read is never "nothing to give", and without task 8.1 nothing is listed' {
+        Add-HVDirectoryAllow -Path $script:Place -Sid 'SID-helper' -Rights 'CreateChild' -Class $script:ChapterTwoUnitClass
         $global:HVWho.RolesUnread = $true
         $run = Invoke-AbtRun
         (Get-AbtRow $run).Result | Should -Be 'GAPS'
-        (Get-AbtRow $run).Detail | Should -Match '; 8 could not be read; the list is in HyperV-Node\.rights-to-give\.html$'
-        (Get-AbtRow $run).Detail | Should -Not -Match '^nothing to give'
+        $said = '0 to give, 3 of 11 there already; 8 could not be read: what is to give is not known for those; '
+        (Get-AbtRow $run).Detail | Should -Be ($said + 'the list is in HyperV-Node.rights-to-give.html')
+        (Get-AbtPage) | Should -Not -Match '<span class="pill ok">ready</span>'
         $run = Invoke-AbtRun -Ids @('8.3')
         (Get-AbtRow $run).Result | Should -Be 'SKIP'
         (Get-AbtRow $run).Detail | Should -Be 'task 8.1 did not run this time: it signs in to Azure and reads the two accounts'
+    }
+
+    # Given a resource group that cannot be read, while the account holds every role on that group; When task 8.3
+    # runs; Then the subscription and the eight roles are NOT CHECKED with the reason, and no role is listed as to
+    # give: a role that is given on the group would read as missing from anywhere else; So that the page for the
+    # people who must agree never lists a right that is there; As measured by the lines and the row.
+    It 'S-GABT-4: when the subscription cannot be read, no role is listed as to give' {
+        foreach ($role in @($script:ChapterTwoRoles | ForEach-Object { $_.Name })) { Add-HVHeldRole -Role $role -At $script:Rg }
+        Mock Get-GiveSubscriptionPlan { throw 'the resource group could not be read (The token has expired)' }
+        $run = Invoke-AbtRun
+        (Get-AbtRow $run).Result | Should -Be 'GAPS'
+        (Get-AbtRow $run).Detail | Should -Match '^1 to give, 0 of 11 there already; 10 could not be read: '
+        $page = Get-AbtPage
+        @([regex]::Matches($page, '<span class="pill warn">MISSING</span>')).Count | Should -Be 1
+        $page | Should -Match 'the subscription could not be read \(the resource group could not be read \(The token has expired\)\)'
+        $page | Should -Match 'Read it again; task 7\.2 chooses the subscription and the group when they are not right\.'
+    }
+
+    # Given one account that gives the rights and does the work, that is no administrator of the domain and may
+    # not make units in the place; When task 8.3 runs; Then the right reads MISSING and says that this step does
+    # not give it to the account that gives, and who does: it does not name task 8.6, which is left out for one
+    # account; So that the page promises nothing that the step does not do; As measured by the line.
+    It 'S-GABT-5: for one account that gives and does the work, a missing right is not promised by this step' {
+        Set-HVGiveFile -By 'both' -Worker 'CORP\admin' -Azure 'admin@corp.example'
+        $run = Invoke-AbtRun
+        (Get-AbtRow $run).Result | Should -Be 'OK'
+        $text = (($global:HVLines -join ' ') -replace '\s+', ' ')
+        $text | Should -Match 'FAIL R-1 MISSING: .* This step gives no right to the account that gives them: an administrator of the domain gives it\.'
+        $text | Should -Not -Match 'Task 8\.6 gives it'
+        (Get-AbtPage) | Should -Match 'The roles Owner and User Access Administrator'
     }
 }
