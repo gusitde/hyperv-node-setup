@@ -20,7 +20,7 @@ function New-ChapterTwoRealStep8x6 {
 
 # The rights in Active Directory of the work, in this version: each @{ Id; Text; On (the object); Lets; Need; Right
 # and Class (what the access list then holds); Does (the entry in plain words, for the command line); Entry (the entry
-# as the directory names it, for the record) }. The rights on the old cluster follow once step 9 has named it.
+# as the directory names it, for the record) }. The rights on the old cluster are not given in this version.
 function Get-GiveDirectoryRights {
     param($Give)
     $lets = 'make the unit of the new cluster there. The account owns the unit that it makes: it can make the deployment account in it'
@@ -58,7 +58,7 @@ function Get-GiveDirectoryLines {
 function Get-GiveDirectoryLeftOut {
     param($Ctx)
     if (-not $Ctx.Give) { return 'task 8.1 did not run this time: it signs in to Azure and reads the two accounts' }
-    if ($Ctx.Give.Both) { return 'one account gives the rights and does the work: an administrator of the domain needs no right given here' }
+    if ($Ctx.Give.Both) { return 'one account gives the rights and does the work: this step gives that account no right in Active Directory' }
     return ''
 }
 

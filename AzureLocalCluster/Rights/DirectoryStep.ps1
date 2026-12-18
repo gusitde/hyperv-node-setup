@@ -2,7 +2,7 @@
 # task 7.2 named, whether the account in Active Directory of the person who does the work may make units there: the
 # right in the directory that step 8 gives in this version (task 8.6). It changes nothing and asks nothing. A right
 # that is not held does not stop the step: the row of this task then reads GAPS. The rights on the old cluster (to
-# delete its accounts and its DNS records) and the delegation of chapter 1 are read once step 9 has named it.
+# delete its accounts and its DNS records) and the delegation of chapter 1 are not read in this version.
 
 # The task, from its texts in the data file.
 function New-ChapterTwoRealStep7x5 {

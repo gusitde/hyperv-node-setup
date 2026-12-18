@@ -81,7 +81,8 @@ function Get-ResultMeta {
     $meta = "Read on $((Get-Date).ToString('yyyy-MM-dd HH:mm')) by Setup-HyperVNode $script:ScriptVersion, as $(Get-CurrentAccount). "
     $meta += "Who does the work: $($file.who.worker.directoryAccount); in Azure $($file.who.worker.azureAccount). "
     $meta += "Where: the subscription $($file.azure.subscriptionName), the resource group $($file.azure.resourceGroup); in Active "
-    return $meta + "Directory $($file.directory.unitPlace). Nothing was changed: step 8 gives what is missing, each right after its own question."
+    $meta += "Directory $($file.directory.unitPlace). Nothing was changed. A line that is missing says who gives it; "
+    return $meta + 'step 8 gives a right only after its own question.'
 }
 
 # The work of the task: the page is written, named, and opened on a desktop. Open: the tasks that do their work

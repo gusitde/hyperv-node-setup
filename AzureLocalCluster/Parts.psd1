@@ -89,6 +89,8 @@
         'Rights/AzureStep.ps1',
         'Rights/DirectoryStep.ps1',
         'Rights/Roles.ps1',
+        'Rights/ServersRead.ps1',
+        'Rights/ServersStep.ps1',
         'Server/Checker.ps1',
         'Server/HardwareStep.ps1',
         'Server/Read.ps1',

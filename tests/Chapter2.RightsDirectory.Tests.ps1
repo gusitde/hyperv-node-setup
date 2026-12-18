@@ -116,7 +116,7 @@ Describe 'Step 7, task 7.5: the rights of the Active Directory account are read'
         $global:HVLines.Clear()
         Set-HVCanAsk $false
         $null = Invoke-ChapterTwoEntry -Key 7
-        $real = '^WARN IN THIS VERSION tasks 7\.1, 7\.2, 7\.3, 7\.4, 7\.5 and 7\.8 do their work for real, each after its own questions\.'
+        $real = '^WARN IN THIS VERSION tasks 7\.1, 7\.2, 7\.3, 7\.4, 7\.5, 7\.6 and 7\.8 do their work for real, each after its own questions\.'
         @(Get-HVLineMatch $real).Count | Should -Be 1
         $list = 'INFO 7.5 The rights of the Active Directory account (real in this version): it reads'
         @($global:HVLines | Where-Object { $_ -eq $list }).Count | Should -Be 1

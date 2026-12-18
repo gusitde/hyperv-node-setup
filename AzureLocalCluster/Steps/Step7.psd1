@@ -115,7 +115,7 @@
                 'it is given, or when the roles that are given cover every right of it: an owner holds most',
                 'of them without their names, but not the rights on the data of the vault. While the resource',
                 'group is not made yet, the roles are read at the subscription. Step 8 gives what is missing.',
-                'The rights for the take-down of the old cluster are read once step 9 has named it.'
+                'The rights in Azure for the take-down of the old cluster are not read in this version.'
             )
             Why = @(
                 'a missing role shows itself hours into the work otherwise, as an error of Azure that names',
@@ -139,7 +139,7 @@
                 'the account itself; an administrator of the domain who sits at this console holds it through',
                 'its group. The rights on the old cluster (to delete its own account, the accounts of its',
                 'roles and of its nodes, and their DNS records) and what the link of chapter 1 needs (the',
-                'delegation of computer accounts) are read once step 9 has named the old cluster.'
+                'delegation of computer accounts) are not read in this version.'
             )
             Why = @(
                 'Active Directory says nothing until the task that needs the right. This was the trouble of',
@@ -155,11 +155,16 @@
         },
         @{
             Id = '7.6'; Name = 'Its rights on the servers'
-            Marks = @()
+            Marks = @(
+                'WRITES ONE FILE'
+            )
             What = @(
+                'asks which cluster is the old one, and keeps that answer in the parameters file. Then it',
                 'reads that the Active Directory account is an administrator of this server and of every node',
-                'of the old cluster, and may manage the cluster: pause a node, take it out, destroy the',
-                'cluster.'
+                'of the old cluster, and may manage the cluster: pause a node, take the cluster down. An',
+                'account counts when it is in the group Administrators of a server itself, or through one of',
+                'its groups of the directory. A server or a cluster that cannot be read is NOT CHECKED, never',
+                'OK, and the step reads on. A right that is missing is named with who gives it.'
             )
             Why = @(
                 'the first steps that change something act on the old cluster.'
@@ -201,8 +206,8 @@
                 'run, every right and requirement as one line, OK, MISSING or NOT CHECKED. A line that is not',
                 'OK says what sets it right. A task of this step that did not read in this run, or that is',
                 'still a dry run in this version, stands in the page as NOT CHECKED: the page never reads as',
-                'ready on less than the step. Step 8 gives what is missing. Every later step of chapter 2',
-                'reads the rights it needs again before its first change.'
+                'ready on less than the step. Every later step of chapter 2 reads the rights it needs again',
+                'before its first change.'
             )
             Why = @(
                 'one page to hand to the people who grant rights, before the work starts and not in the',

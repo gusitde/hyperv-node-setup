@@ -158,7 +158,7 @@ function Test-GiveAboutStep {
     $outside = @($missing | Where-Object { $Step.Data.Both -and "$($_.Id)" -like 'R-*' }).Count
     $unread = $lines.Count - $held - $missing.Count
     $list = "the list is in $script:GiveAboutPageName"
-    $whole = 'the list is not whole, and no right is given on a list that is not whole. Choose the step again'
+    $whole = 'the list is not whole, and no right is given on a list that is not whole. The lines above say what sets each right'
     if ($unread -gt 0) { return (New-StepCheck -Ok $true -Good "$unread of $($lines.Count) could not be read: $whole; $list" -Stops) }
     $text = "$($missing.Count - $outside) to give, $held of $($lines.Count) there already"
     if ($missing.Count -eq 0) { $text = "nothing to give: all $held of $($lines.Count) are there already" }

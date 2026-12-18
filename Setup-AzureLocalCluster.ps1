@@ -4,14 +4,16 @@
 .SYNOPSIS
     Chapter 2 of the kit: free one node of the old cluster, build the new Azure Local cluster on it, and
     bring the other nodes over. In this version the steps are a DRY RUN: a task is shown and asked exactly
-    as it will be, and changes nothing. Six tasks of step 7 are real: 7.1, the tools
+    as it will be, and changes nothing. Seven tasks of step 7 are real: 7.1, the tools
     of this server, installs the missing PowerShell modules of Microsoft and Windows features after your
     yes; 7.2, who and where, signs in to Azure for this window, lets you choose the subscription, the
     resource group and the place in Active Directory from lists, and writes the parameters file; 7.3, the
     Azure subscription, reads whether that subscription is ready for a new Azure Local system; 7.4, the
     rights of the Azure account, reads whether the person who does the work holds the roles of a deployment;
     7.5, the rights of the Active Directory account, reads whether that person may make units in the place
-    that was named; 7.8, the result, writes what the step read as the page HyperV-Node.rights.html.
+    that was named; 7.6, its rights on the servers, asks which cluster is the old one and reads that the
+    account is an administrator of this server and of every node of it, and may manage the cluster; 7.8,
+    the result, writes what the step read as the page HyperV-Node.rights.html.
     Seven tasks of step 8 are real too. Four only read: 8.1 reads the two accounts of the person who does
     the work again, 8.2 reads what the administrator at the console may give, 8.3 lists what the step is
     about to give and writes it as the page HyperV-Node.rights-to-give.html, and 8.8 shows the record of
