@@ -1,8 +1,9 @@
 # Task 10.1 for real: read both sides. It asks which cluster is the old one and which of its nodes is freed first,
 # and reads, as things are now: the cluster, every node that is up (memory, processors, every VM with its memory,
-# its processors and what its disks hold), this server, and the server that starts the new cluster with its
-# drives (Plan/Read.ps1). What it read is kept for the tasks after it in this run: every sum is made from it. It
-# changes nothing, on no server. A node that could not be read is said, and the row of the task then reads GAPS.
+# its processors and what its disks hold), this server with its data volume, and the server that starts the new
+# cluster with its drives (Plan/Read.ps1). What it read is kept for the tasks after it in this run: every sum is
+# made from it. It changes nothing, on no server. A node that could not be read, or that is down, is said, and
+# the row of the task then reads GAPS.
 
 # The task, from its texts in the data file. Its questions are its own: it asks no yes before them.
 function New-ChapterTwoRealStep10x1 {
@@ -37,25 +38,34 @@ function Set-PlanNode {
     $Plan.Node = Read-DrainNodeChoice -Cluster $Plan.Cluster -Question "Which node of $($Plan.Cluster.Name) is freed first, for the new cluster?"
 }
 
-# The server that starts the new cluster, for the sums: the node that is freed first when a server of the
-# parameters carries its service tag; else server 1 of the parameters under the name that task 13.1 keeps for it.
-# Returns @{ Name; Index; Plan; Via }, or @{ Name = ''; Why } when neither is known.
+# The server that starts the new cluster, for the sums: server 1 of the parameters, which starts it alone. It is
+# the node that is freed first when that node carries the service tag of server 1; else server 1 under the name
+# that task 13.1 keeps for it. Returns @{ Name; Index; Plan; Via }, or @{ Name = ''; Why; Do } when it is not known,
+# or when the parameters start the new cluster with more than one server (the sums of this version are made for
+# a start with one).
 function Get-PlanFirstChoice {
     param($Plan, $File)
+    $again = 'then run task 10.1 again.'
     $servers = @($File.servers | Where-Object { $_ })
-    if ($servers.Count -eq 0) { return @{ Name = ''; Why = 'the parameters name no server yet (task 9.2)' } }
-    $tag = "$((Get-DrainNodeFacts -Drain $Plan -Name "$($Plan.Node)").Tag)"
-    for ($i = 0; $i -lt $servers.Count; $i++) {
-        if ($tag -and "$($servers[$i].serviceTag)" -eq $tag) { return @{ Name = "$($Plan.Node)"; Index = $i + 1; Plan = $servers[$i]; Via = 'node' } }
-    }
+    if ($servers.Count -eq 0) { return @{ Name = ''; Why = 'the parameters name no server yet'; Do = "Name the servers in the parameters (task 9.2); $again" } }
+    $start = [int]$File.cluster.serversAtStart
+    $many = "the parameters start the new cluster with $start servers, and the sums of this version are made for a start with one"
+    if ($start -gt 1) { return @{ Name = ''; Why = $many; Do = "Make these sums by hand, or let the new cluster start with one server (task 9.2); $again" } }
+    $facts = Get-DrainNodeFacts -Drain $Plan -Name "$($Plan.Node)"
+    $node = @{ Name = "$($Plan.Node)"; Index = 1; Plan = $servers[0]; Via = 'node' }
+    if ("$($facts.Tag)" -and "$($servers[0].serviceTag)" -eq "$($facts.Tag)") { return $node }
     $today = "$($File.prepare.namesToday.'1')"
     if ($today) { return @{ Name = $today; Index = 1; Plan = $servers[0]; Via = 'today' } }
-    $why = "no server of the parameters carries the service tag of $($Plan.Node), and task 13.1 has not asked under which name "
-    return @{ Name = ''; Why = "$why$($servers[0].name) is reached today" }
+    $who = "$($Plan.Node) does not carry the service tag of server 1 of the parameters"
+    if (-not $facts) { $who = "$($Plan.Node) was not read" }
+    $why = "$who, and task 13.1 has not asked under which name "
+    $do = "Let task 13.1 ask under which name $($servers[0].name) is reached today, or name the server in the parameters (task 9.2); $again"
+    return @{ Name = ''; Why = "$why$($servers[0].name) is reached today"; Do = $do }
 }
 
 # Reads the server that starts the new cluster into the plan: the server itself, proven by its service tag (the
-# node that is freed first is read already), and its data drives. What fails is kept with its reason.
+# node that is freed first is read already), and its data drives. What fails is kept with its reason and with
+# what to do.
 function Complete-PlanFirst {
     param($Plan, $File)
     $first = Get-PlanFirstChoice -Plan $Plan -File $File
@@ -69,9 +79,28 @@ function Complete-PlanFirst {
         if ("$($facts.Tag)" -ne "$($first.Plan.serviceTag)") { throw $other }
         $first.Facts = $facts
     }
-    catch { $first.Why = Get-PlanWhy -Problem $_; return }
+    catch {
+        $first.Why = Get-PlanWhy -Problem $_
+        $first.Do = "Check that $($first.Name) is $($first.Plan.name) of the parameters and answers an administrator by that name; then run task 10.1 again."
+        return
+    }
     try { $first.Drives = @(Get-ChapterTwoPlanDrives -Server "$($first.Name)") }
     catch { $first.DrivesWhy = Get-PlanWhy -Problem $_ }
+}
+
+# Reads every node of the old cluster into the plan. A node that is down is not read: the node that this wizard
+# paused serves the new cluster then and has no VM of the old cluster; any other node that is down is kept as a
+# problem, so that no sum that would miss its VMs reads OK.
+function Read-PlanNodes {
+    param($Plan)
+    foreach ($node in @($Plan.Cluster.Nodes)) {
+        $name = "$($node.Name)"
+        $down = ("$($node.State)" -eq 'Down')
+        if ($down -and "$($Plan.Gone)" -and $name -eq "$($Plan.Node)") { continue }
+        if ($down) { $Plan.Problems[$name] = 'it is down'; continue }
+        try { $Plan.Nodes[$name] = Get-ChapterTwoPlanNode -Node $name }
+        catch { $Plan.Problems[$name] = Get-PlanWhy -Problem $_ }
+    }
 }
 
 # The work of task 10.1: the cluster, the node that is freed first, every node, this server and the first server.
@@ -82,10 +111,7 @@ function Invoke-PlanReadStep {
     $plan = @{ Cluster = $found.Cluster; Via = $found.Via; Node = ''; Gone = ''; Nodes = @{}; Problems = @{}; Here = $null; First = $null; Lines = @() }
     Set-PlanNode -Plan $plan
     Write-Line 'INFO' "$($found.Cluster.Name), its nodes and this server are read. Nothing is changed."
-    foreach ($node in @($found.Cluster.Nodes | Where-Object { "$($_.State)" -ne 'Down' })) {
-        try { $plan.Nodes["$($node.Name)"] = Get-ChapterTwoPlanNode -Node "$($node.Name)" }
-        catch { $plan.Problems["$($node.Name)"] = Get-PlanWhy -Problem $_ }
-    }
+    Read-PlanNodes -Plan $plan
     $plan.Here = Get-ChapterTwoPlanHere
     Complete-PlanFirst -Plan $plan -File (Read-ChapterTwoParameters)
     $Step.Data.Plan = $plan

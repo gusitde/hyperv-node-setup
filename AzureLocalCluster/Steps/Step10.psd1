@@ -21,10 +21,11 @@
             What = @(
                 'asks which cluster is the old one and which of its nodes is freed first, and reads, as',
                 'things are now: the old cluster (its nodes with memory and processors, every VM with its',
-                'node, memory, processors and what its disks hold), this server (free memory, processors,',
-                'free space of the volume for the virtual disks), and the server that starts the new cluster,',
-                'with its drives: the node that is freed first when the parameters name its service tag, else',
-                'server 1 of the parameters under the name that task 13.1 keeps for it.'
+                'node, memory, processors and what its disks hold), this server (free memory, processors, and',
+                'the free space of its data volume, where chapter 1 keeps the VMs that it moves), and the',
+                'server that starts the new cluster, with its drives: server 1 of the parameters, which is',
+                'the node that is freed first when that node carries its service tag, else server 1 under the',
+                'name that task 13.1 keeps for it. A node that is down, or that cannot be read, is named.'
             )
             Why = @(
                 'every sum below is made from what is true now, not from the scan of last week.'
@@ -65,11 +66,15 @@
                 'server of the new cluster together: the memory of the VMs that run (plus 2 GB), their',
                 'virtual processors (4 for each logical processor), and the disk space (what the disks hold',
                 'plus 5 percent, plus 10 GB). The first server gives its memory less 8 GB for its own system,',
-                'and its flash drives as a two-way mirror less 250 GB for the infrastructure volume.'
+                'and its flash drives as a two-way mirror less 250 GB for the infrastructure volume. Then it',
+                'places every VM whole on one of the two, the largest first, with 2 GB of memory and 10 GB of',
+                'disk space kept free on each. The sums are made for a new cluster that starts with one',
+                'server.'
             )
             Why = @(
                 'the old cluster is taken down only when all of its workloads have a place: on the loaner or',
-                'on the new cluster of one node.'
+                'on the new cluster of one node. A move carries a VM whole: a sum over the two servers can',
+                'say yes where neither has room for the largest VM.'
             )
             Risk = @()
             Command = '(a calculation on what task 10.1 read)'
@@ -77,7 +82,7 @@
             Ask = ''
             Word = ''
             Hint = ''
-            Reads = 'gate B: 148 GB of 190 GB memory, 96 of 320 virtual processors, 2.9 TB of 4.1 TB: it fits'
+            Reads = 'gate B: 148 of 190 GB memory, 96 of 320 virtual processors, 2.9 of 4.1 TB, each VM placed whole'
         },
         @{
             Id = '10.4'; Name = 'The first server alone'
@@ -85,7 +90,9 @@
             What = @(
                 'holds the data drives of the server that starts the new cluster (AZL-N1) against Microsoft''s',
                 'rule for a system of one machine: one drive type (NVMe or SSD), at least two drives of 500',
-                'GB or more, no hard disks. Microsoft''s own checker reads them again in task 13.3.'
+                'GB or more, no hard disks. A drive behind a RAID controller, or one that does not say what',
+                'it is, is not known: NOT CHECKED. Microsoft''s own checker reads the drives again in task',
+                '13.3.'
             )
             Why = @(
                 'the new cluster starts on this server alone. A server with hard disks and SSDs mixed is',

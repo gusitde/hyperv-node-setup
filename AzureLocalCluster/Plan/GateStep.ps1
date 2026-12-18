@@ -1,7 +1,7 @@
 # Tasks 10.2, 10.3 and 10.4 for real: the sums. Each is made from what task 10.1 read in this run and reads no
-# server itself, except that nothing else is known. Gate A places the VMs of the node that is freed first on the
-# other nodes; gate B holds every VM of the old cluster against this server and the first server of the new
-# cluster; task 10.4 holds the drives of that server against Microsoft's rule for a system of one machine
+# server itself. Gate A places the VMs of the node that is freed first on the other nodes; gate B holds every VM
+# of the old cluster against this server and the first server of the new cluster, and places each VM whole on one
+# of the two; task 10.4 holds the drives of that server against Microsoft's rule for a system of one machine
 # (Plan/Lines.ps1, Plan/Drives.ps1). A line that is MISSING or NOT CHECKED does not stop the step: the row of its
 # task reads GAPS, and the step that depends on it judges it again before it changes anything (step 11 places
 # the VMs again before it pauses; Microsoft's own checker reads the drives again in task 13.3).
@@ -64,14 +64,15 @@ function Get-PlanNodeRows {
     Get-PlanRow -Read "VMs of $($Node.Name)" -Value "$(@($facts.Vms).Count), $running of them run; their disks hold $([math]::Round($held, 1)) GB"
 }
 
-# This server as two rows: its memory, its processors and its VMs, and the volume for the virtual disks.
+# This server as two rows: its memory, its processors and its VMs, and its data volume (the one that chapter 1
+# moves VMs to).
 function Get-PlanHereRows {
     param($Here)
     $value = "$($Here.Name): $($Here.FreeMemoryGB) GB of memory free; $($Here.Logical) logical processors, $($Here.CpuNow) virtual run; $($Here.Vms) VM(s)"
     Get-PlanRow -Read 'This server' -Value $value
-    $disk = 'the volume of the virtual disks was not read'
+    $disk = "not known: $($Here.Volume.Why)"
     if ($null -ne $Here.Volume.FreeGB) { $disk = "$($Here.Volume.Letter): with $($Here.Volume.FreeGB) GB free" }
-    Get-PlanRow -Read 'Its volume' -Value $disk
+    Get-PlanRow -Read 'Its data volume' -Value $disk
 }
 
 # What task 10.1 read, as the rows that it shows: every node, this server, and the server that starts the new

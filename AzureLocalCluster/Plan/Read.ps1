@@ -1,7 +1,8 @@
 # What step 10 reads for its sums, as things are now: every node of the old cluster with its memory, its
-# processors and its VMs (each with its memory, its processors and what its disks hold), this server (the loaner),
-# and the server that starts the new cluster with its drives. Each node is read through a remote session of its
-# own, from this server. Every script here only reads. A read that fails throws: nothing is taken as read.
+# processors and its VMs (each with its memory, its processors and what its disks hold), this server (the loaner)
+# with its data volume, and the server that starts the new cluster with its drives. Each node is read through a
+# remote session of its own, from this server. Every script here only reads. A read that fails throws: nothing
+# is taken as read.
 
 # What the disks of a VM hold, in GB: every virtual disk file with every parent it stands on, as a move carries
 # them. A disk of the node itself (pass-through) is no file and is not counted. Run on the node itself.
@@ -50,19 +51,32 @@ function Get-ChapterTwoPlanNode {
     return (Invoke-ChapterTwoOnServer -Server $Node -Script $script:PlanNodeScript -Arguments $arguments 3>$null 4>$null)
 }
 
-# The volume of this server where Hyper-V keeps its virtual disks, as @{ Letter; FreeGB }. FreeGB is $null when
-# that place is on no volume with a letter: the disk sum of this server is then not made.
-function Get-ChapterTwoPlanVolume {
+# The letter of the data volume of this server, where chapter 1 keeps the VMs that it moves: the letter of its
+# saved answers when a volume has it; else the drive where Hyper-V keeps its virtual disks, unless that is the
+# Windows drive (the rule of the report of chapter 1, Report/HostSide.ps1). '' when neither is known.
+function Get-ChapterTwoPlanLetter {
+    $saved = Find-SavedAnswersFile
+    $letter = ''
+    if ($saved) { $letter = "$((Read-ConfigFile -Path $saved -Saved).Values.DriveLetter)".ToUpperInvariant() }
+    if ($letter -and (Get-Volume -DriveLetter $letter -ErrorAction SilentlyContinue)) { return $letter }
     $path = "$((Get-VMHost -ErrorAction Stop).VirtualHardDiskPath)"
-    if ($path -notmatch '^([A-Za-z]):') { return @{ Letter = ''; FreeGB = $null } }
-    $letter = $Matches[1].ToUpperInvariant()
+    if ($path -notmatch '^([A-Za-z]):' -or "$($Matches[1]):" -ieq "$env:SystemDrive") { return '' }
+    return $Matches[1].ToUpperInvariant()
+}
+
+# The data volume of this server as @{ Letter; FreeGB; Why }. FreeGB is $null, with the reason, when no data
+# volume is known or the volume is not there: the disk sum of this server is then not made.
+function Get-ChapterTwoPlanVolume {
+    $letter = Get-ChapterTwoPlanLetter
+    $why = 'no data volume of chapter 1 is known on this server, and Hyper-V keeps its virtual disks on the Windows drive'
+    if (-not $letter) { return @{ Letter = ''; FreeGB = $null; Why = $why } }
     $volume = Get-Volume -DriveLetter $letter -ErrorAction SilentlyContinue
-    if (-not $volume) { return @{ Letter = $letter; FreeGB = $null } }
-    return @{ Letter = $letter; FreeGB = [math]::Round([double]$volume.SizeRemaining / 1GB, 1) }
+    if (-not $volume) { return @{ Letter = $letter; FreeGB = $null; Why = "no volume has the letter ${letter}:" } }
+    return @{ Letter = $letter; FreeGB = [math]::Round([double]$volume.SizeRemaining / 1GB, 1); Why = '' }
 }
 
 # This server: its free memory, its logical processors, the virtual processors of the VMs that run on it now, how
-# many VMs it has, and the volume for the virtual disks.
+# many VMs it has, and its data volume.
 function Get-ChapterTwoPlanHere {
     $os = Get-CimInstance -ClassName Win32_OperatingSystem -ErrorAction Stop
     $vms = @(Get-VM -ErrorAction Stop)
@@ -73,21 +87,26 @@ function Get-ChapterTwoPlanHere {
         Volume = (Get-ChapterTwoPlanVolume) }
 }
 
-# The drives of a server that can carry data, read on the server itself: never the disk the system started from,
-# never a USB drive and never a virtual drive. A node of a cluster names the drives of every node: only its own
-# are taken. Each drive: its name, its kind (SSD, HDD, SCM or Unspecified), its bus and its size in bytes.
+# The drives of a server that can carry data, read on the server itself: never the disk that the system started
+# from (told by its serial number or its unique id, which both lists name alike), never a USB drive and never a
+# virtual drive. A node of a cluster names the drives of every node: only those of its own storage node, found by
+# its exact name, are taken, each once (by its unique id, else its serial number, else its number). Nothing is
+# guessed: no storage node of that name, or a system disk that names neither mark, throws. Each drive: its name,
+# its kind (SSD, HDD, SCM or Unspecified), its bus (RAID behind a RAID controller) and its size in bytes.
 $script:PlanDrivesScript = {
-    $system = @(Get-Disk -ErrorAction Stop | Where-Object { $_.IsBoot -or $_.IsSystem } | ForEach-Object { "$($_.Number)" })
-    $all = @()
-    try {
-        $own = @(Get-StorageNode -ErrorAction Stop | Where-Object { "$($_.Name)" -like "$env:COMPUTERNAME*" })
-        $all = @($own | Get-PhysicalDisk -PhysicallyConnected -ErrorAction Stop)
-    }
-    catch { $all = @() }
-    if ($all.Count -eq 0) { $all = @(Get-PhysicalDisk -ErrorAction Stop) }
-    $drives = @()
-    foreach ($disk in @($all | Sort-Object { "$($_.DeviceId)".PadLeft(6, '0') })) {
-        if ($system -contains "$($disk.DeviceId)" -or "$($disk.BusType)" -notin 'NVMe', 'SAS', 'SATA', 'RAID', 'SCM') { continue }
+    $me = "$env:COMPUTERNAME"
+    $boot = @(Get-Disk -ErrorAction Stop | Where-Object { $_.IsBoot -or $_.IsSystem })
+    $marks = @($boot | ForEach-Object { "$($_.SerialNumber)".Trim(); "$($_.UniqueId)".Trim() } | Where-Object { $_ })
+    if ($boot.Count -gt 0 -and $marks.Count -eq 0) { throw 'the disk that the system started from names no serial number and no unique id' }
+    $own = @(Get-StorageNode -ErrorAction Stop | Where-Object { "$($_.Name)" -eq $me -or "$($_.Name)" -like "$me.*" })
+    if ($own.Count -eq 0) { throw "the storage of this server names no node called ${me}: its own drives cannot be told apart" }
+    $drives = @(); $seen = @{}
+    foreach ($disk in @($own | Get-PhysicalDisk -PhysicallyConnected -ErrorAction Stop | Sort-Object { "$($_.DeviceId)".PadLeft(6, '0') })) {
+        $ids = @("$($disk.SerialNumber)".Trim(), "$($disk.UniqueId)".Trim() | Where-Object { $_ })
+        $key = @(@("device $($disk.DeviceId)") + $ids)[-1]
+        if ($seen.ContainsKey($key) -or @($ids | Where-Object { $marks -contains $_ }).Count -gt 0) { continue }
+        if ("$($disk.BusType)" -notin 'NVMe', 'SAS', 'SATA', 'RAID', 'SCM') { continue }
+        $seen[$key] = $true
         $drives += @{ Name = "$($disk.FriendlyName)"; Kind = "$($disk.MediaType)"; Bus = "$($disk.BusType)"; Bytes = [int64]$disk.Size }
     }
     return $drives

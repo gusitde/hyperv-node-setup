@@ -1,7 +1,8 @@
 # The stand-in for step 10 of chapter 2: what the sums need on top of the cluster of step 11 (Helpers/Extra.Drain.ps1):
 # the service tag and the logical processors of each node, the processors of each VM and what its disks hold, this
 # server, other servers that a session reaches, and the data drives of a server. The three reads of step 10 answer
-# from it. No test reaches a real cluster. Fictional names only. ASCII only.
+# from it. The runs of the tasks and their lines are here too, for both files of tests of step 10. No test reaches a
+# real cluster. Fictional names only. ASCII only.
 
 # One data drive of the world: its size as its maker writes it, in GB (1000 bytes for a kilobyte).
 function global:New-HVPlanDrive {
@@ -59,4 +60,46 @@ function global:Install-HVPlanMocks {
         if ($global:HVPlan.DrivesFail[$Server]) { throw "$($global:HVPlan.DrivesFail[$Server])" }
         return @($global:HVPlan.Drives[$Server])
     }
+}
+
+# Tasks 10.1 to 10.4 (or the tasks $Ids) with the answers of the person: by default the second cluster of the list,
+# and its first node. The context of the run is kept in $global:HVPlanCtx.
+function global:Invoke-HVPlanRun {
+    param([string[]]$Answers = @('2', '1'), [string[]]$Ids = @('10.1', '10.2', '10.3', '10.4'))
+    Set-HVAnswers $Answers
+    $data = @((Get-ChapterTwoEntry -Key 10).Tasks | Where-Object { $Ids -contains "$($_.Id)" })
+    $global:HVPlanCtx = @{ Exit = $null; Restart = $false }
+    return (Invoke-ChapterTwoSteps -Steps @($data | ForEach-Object { New-ChapterTwoFlowStep -Data $_ }) -Ctx $global:HVPlanCtx)
+}
+
+# The lines of the last run, by their id.
+function global:Get-HVPlanLines {
+    $lines = @{}
+    foreach ($line in @($global:HVPlanCtx.Plan.Lines)) { $lines["$($line.Id)"] = $line }
+    return $lines
+}
+
+# One disk as the storage of a server names it, for the reader of the drives: its number, its serial number, its
+# unique id, its bus, what it says it is, and its size in GB as its maker writes it.
+function global:New-HVPlanPhysical {
+    param([string]$Id, [string]$Serial, [string]$Unique, [string]$Bus, [string]$Media, [double]$GB)
+    return [pscustomobject]@{ DeviceId = $Id; SerialNumber = $Serial; UniqueId = $Unique; BusType = $Bus; MediaType = $Media
+        Size = [int64]($GB * 1e9); FriendlyName = "Drive $Id" }
+}
+
+# One VM as Hyper-V names it, for the reader of a node: its state, its memory in GB (assigned now and at its
+# start), whether that memory is dynamic, and its virtual processors.
+function global:New-HVPlanHyperVm {
+    param([string]$Name, [string]$State, [double]$NowGB, [double]$StartGB, [bool]$Dynamic, [int]$Cpu)
+    return [pscustomobject]@{ Name = $Name; VMId = "id-$Name"; State = $State; IsClustered = $true; MemoryAssigned = $NowGB * 1GB
+        MemoryStartup = $StartGB * 1GB; DynamicMemoryEnabled = $Dynamic; ProcessorCount = $Cpu }
+}
+
+# A server that is no node of the old cluster, reached under the name OLD-N1, as server 1 of the parameters.
+function global:Set-HVPlanOtherServer {
+    param([string]$Tag = 'ABC1231', [object[]]$Drives = @(1..4 | ForEach-Object { New-HVPlanDrive }))
+    $global:HVPlan.Tags['RUN-N1'] = 'ABC1238'
+    $global:HVPlan.Servers['OLD-N1'] = @{ Name = 'OLD-N1'; Tag = $Tag; TotalGB = 256; FreeGB = 250.0; Logical = 72; Vms = @() }
+    $global:HVPlan.Drives['OLD-N1'] = @($Drives)
+    Save-ChapterTwoParameters -Sections ([ordered]@{ prepare = [ordered]@{ namesToday = [ordered]@{ '1' = 'OLD-N1' } } })
 }
