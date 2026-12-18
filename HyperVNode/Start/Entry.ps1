@@ -1,8 +1,8 @@
 # The entry of a run: the banner, the server, the settings, then the first page. A run that names a
 # step (or the read-only check) does that one thing and ends: that is for a scheduled run.
 
-# One run. Returns its exit code: 0 done, 1 it cannot go on (see the FAIL line), 2 stopped by the
-# operator, 3 a task failed, 10 Windows must restart first.
+# One run. Returns its exit code: 0 done, 1 it cannot go on or is not complete (see the FAIL, WARN
+# or STOP line), 2 stopped by the operator, 3 a task failed, 10 Windows must restart first.
 function Invoke-HyperVNode {
     param([System.Collections.IDictionary]$Bound)
     $ErrorActionPreference = 'Stop'
