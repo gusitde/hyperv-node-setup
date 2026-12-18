@@ -23,6 +23,7 @@
         'Drain/ResumeStep.ps1',
         'Firewall/Lines.ps1',
         'Firewall/Probe.ps1',
+        'Firewall/Rules.ps1',
         'Firewall/Step.ps1',
         'Flow/DryStep.ps1',
         'Flow/Entry.ps1',

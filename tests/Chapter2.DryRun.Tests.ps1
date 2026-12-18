@@ -116,7 +116,7 @@ Describe 'Chapter 2 as a dry run' {
         $verbs = 'Remove|Set|Add|Clear|Stop|Suspend|Resume|Register|Unregister|Disable|Enable|Grant|Rename|Install|Restart|Invoke|Move|Copy|New'
         $verbs += '|Mount|Dismount|Reset|Update'
         # The wizard's own functions with such a verb: Clear-PendingInput drops keys that were typed ahead of a question.
-        $ours = @('Clear-PendingInput', 'Add-ServerReportPart', 'Invoke-ServerReportStep',
+        $ours = @('Clear-PendingInput', 'Add-ServerReportPart', 'Invoke-ServerReportStep', 'Add-FirewallListRows',
             'Invoke-DryStep', 'Invoke-ChapterTwoSteps', 'Invoke-ChapterTwoEntry', 'Invoke-ChapterTwoPage',
             'Invoke-ChapterTwoFromPage', 'Invoke-AzureLocalCluster', 'Invoke-FlowStep', 'Invoke-ToolsStep', 'Install-ChapterTwoNuGet',
             'Install-ChapterTwoModules', 'Install-ChapterTwoFeatures', 'Install-ChapterTwoTools', 'Invoke-WhoStep', 'New-ChapterTwoStep',

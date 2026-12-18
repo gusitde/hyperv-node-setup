@@ -161,6 +161,7 @@ Describe 'Step 13, task 13.6: what the step read is written as report pages' {
         $global:HVLines.Clear()
         $null = Invoke-ChapterTwoEntry -Key 13
         @(Get-HVLineMatch '^WARN IN THIS VERSION every task of this step does its work for real').Count | Should -Be 1
-        @($global:HVLines | Where-Object { $_ -like 'INFO 13.6 The reports (real in this version)*' }).Count | Should -Be 1
+        $said = 'INFO 13.6 The reports (real in this version): it writes files of its own, and changes nothing else'
+        @($global:HVLines | Where-Object { $_ -eq $said }).Count | Should -Be 1
     }
 }

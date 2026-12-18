@@ -69,6 +69,7 @@ function Write-ChapterTwoDryList {
         if ($step.Action) { $kind = ' (real in this version)' }
         $does = 'it reads'
         if (@($step.Marks) -contains 'WRITES ONE FILE') { $does = 'it writes one file, and changes nothing else' }
+        if (@($step.Marks) -contains 'WRITES FILES') { $does = 'it writes files of its own, and changes nothing else' }
         if ($step.Changes) { Write-Line 'TODO' "$($step.Id) $($step.Name)${kind}: $("$($step.Ask)".TrimEnd('?'))" }
         else { Write-Line 'INFO' "$($step.Id) $($step.Name)${kind}: $does" }
     }

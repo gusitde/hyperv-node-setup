@@ -31,6 +31,7 @@ function Get-FirewallLines {
     param($File, $Server)
     $name = "$($Server.Name)"
     $lists = Get-ChapterTwoEndpoints
+    $script:FirewallLast = @()
     try { $proxy = Get-ChapterTwoProxyState -Server $name }
     catch { $proxy = $null; $unread = New-ChapterTwoLineUnread -Id 'W-6' -Text $script:FirewallTexts['W-6'] -Problem $_ }
     Get-FirewallCheckerLine -Server $name -Region "$($lists.Region.Checker)" -Proxy "$($proxy.Proxy)"
@@ -51,13 +52,17 @@ function Invoke-FirewallStep {
     Write-Line 'INFO' "Microsoft's list for $($lists.Region.Text): $(@($lists.RegionRows).Count) rows, updated $($lists.Region.Updated)."
     Write-Line 'INFO' "The list of $($lists.Maker.Name): $(@($lists.MakerRows).Count) rows, updated $($lists.Maker.Updated)."
     Write-Line 'INFO' 'Both lists are copies in this kit: compare their dates with the lists themselves.'
-    $Step.Data.Lines = @(Get-FirewallLines -File (Read-ChapterTwoParameters) -Server $Ctx.Server)
+    $file = Read-ChapterTwoParameters
+    $Step.Data.Lines = @(Get-FirewallLines -File $file -Server $Ctx.Server)
     Write-ChapterTwoLines -Lines $Step.Data.Lines
     Write-Line 'INFO' 'TCP 30301 between the nodes is not tried: nothing listens there before the install.'
     $note = "Tried from $($Ctx.Server.Name) itself. Microsoft's list for $($lists.Region.Text): $(@($lists.RegionRows).Count) rows, updated "
     $note += "$($lists.Region.Updated). The list of $($lists.Maker.Name): $(@($lists.MakerRows).Count) rows, updated $($lists.Maker.Updated). Both are copies "
-    $note += 'in the kit of the wizard: compare their dates with the lists themselves. TCP 30301 between the nodes is not tried before the install.'
+    $note += 'in the kit of the wizard: compare their dates with the lists themselves. TCP 30301 between the nodes is not tried before the install. '
     Add-ServerReportPart -Ctx $Ctx -Key 'firewall' -Title 'The way to Azure' -Lines $Step.Data.Lines -Note $note
+    $rules = 'For the people of the firewall: what it must let through for this cluster, with the addresses of the plan as the source.'
+    Add-ServerReportPart -Ctx $Ctx -Key 'rules' -Title 'What the firewall must allow' -Rows (Get-FirewallRuleRows -File $file -Lists $lists) -Note $rules
+    Add-ServerReportPart -Ctx $Ctx -Key 'addresses' -Title 'Every address, with its port and its answer' -Rows (Get-FirewallRows) -Note (Get-FirewallRowsText)
 }
 
 # Reads the task back: every line is OK, or the task has gaps and says which lines.

@@ -1,49 +1,13 @@
 # Step 13 of chapter 2, tasks 13.3 and 13.4 for real: Microsoft's checker for the hardware, and the way to Azure,
-# the firewall test (S-FW-1 to S-FW-8). Both read the server that task 13.1 named, through a remote session, and
-# change nothing. The stand-in: Helpers/Extra.Server.ps1 for the servers, and the list below for what each server
+# the firewall test (S-FW-1 to S-FW-9). Both read the server that task 13.1 named, through a remote session, and
+# change nothing. The stand-in: Helpers/Extra.Server.ps1 for the servers, and Helpers/Extra.Firewall.ps1 for what each server
 # reaches. No test reaches a real server or a real network. Fictional names only. ASCII only.
 
 BeforeAll {
     . (Join-Path $PSScriptRoot 'Helpers/Load.ps1')
     $script:C2Root = Join-Path $global:HVRoot 'AzureLocalCluster'
     foreach ($part in @((Import-PowerShellDataFile -LiteralPath (Join-Path $script:C2Root 'Parts.psd1')).Parts)) { . (Join-Path $script:C2Root $part) }
-    # What a server reaches: every address answers, the Arc names are public, the time source answers, no proxy; the
-    # checker gives 3 passes. A test changes what it needs.
-    function script:Set-FwWorld {
-        $global:HVNet = @{ Closed = @{}; Private = @{}; Unresolved = @(); Time = @{ Source = 'dc01.corp.example'; Answers = $true }
-            Proxy = @{ Proxy = ''; Script = '' }; Checker = @(); CheckerFails = ''; Asked = [System.Collections.Generic.List[string]]::new() }
-        foreach ($n in 1..3) { $global:HVNet.Checker += [pscustomobject]@{ Name = "AzStackHci_Connectivity_Test$n"; Title = "Endpoint $n"; Status = 'SUCCESS'
-                Severity = 'CRITICAL'; TargetResourceName = 'OLD-N1'; AdditionalData = @() } }
-    }
-    function script:Install-FwMocks {
-        Mock Get-Command { [pscustomobject]@{ Name = "$Name" } } -ParameterFilter { "$Name" -like 'Invoke-AzStackHci*Validation' }
-        Mock Invoke-ChapterTwoChecker {
-            $global:HVNet.Asked.Add("checker $Kind $($Servers -join '+') $Region $Proxy".Trim())
-            if ($global:HVNet.CheckerFails) { throw "$($global:HVNet.CheckerFails)" }
-            return @($global:HVNet.Checker)
-        }
-        Mock Get-ChapterTwoReachable {
-            $global:HVNet.Asked.Add("reach $Server $(@($Targets).Count)")
-            $said = @{}
-            foreach ($t in @($Targets)) {
-                $key = "$($t.Name):$($t.Port)"
-                $said[$key] = 'ok'
-                if ($global:HVNet.Closed[$key]) { $said[$key] = "$($global:HVNet.Closed[$key])" }
-            }
-            return $said
-        }
-        Mock Get-ChapterTwoResolved {
-            $said = @{}
-            foreach ($name in @($Names)) {
-                $said[$name] = @('20.50.1.1')
-                if ($global:HVNet.Private[$name]) { $said[$name] = @("$($global:HVNet.Private[$name])") }
-            }
-            foreach ($name in @($global:HVNet.Unresolved)) { $said[$name] = @() }
-            return $said
-        }
-        Mock Get-ChapterTwoTimeState { $global:HVNet.Time }
-        Mock Get-ChapterTwoProxyState { $global:HVNet.Proxy }
-    }
+    # What a server reaches, and the stand-ins for its reads: Helpers/Extra.Firewall.ps1 (Set-FwWorld, Install-FwMocks).
     function script:Invoke-FwRun {
         param([string[]]$Answers = @('1', 'OLD-N1'), [string[]]$Ids = @('13.1', '13.4'))
         return (Invoke-HVEntryRun -Key 13 -Ids $Ids -Answers $Answers)
@@ -281,5 +245,49 @@ Describe 'Step 13, tasks 13.3 and 13.4: the hardware checker and the firewall te
         $part = [System.IO.File]::ReadAllText((Join-Path $script:C2Root 'Server/Checker.ps1'))
         $part | Should -Not -Match '-Repair'
         $part | Should -Match "OutputPath = \(Get-OutputPath 'HyperV-Node\.checker'\)"
+    }
+
+    # Given a firewall that closes two addresses, then a server that goes out through a proxy; When tasks 13.4 and
+    # 13.6 run; Then the firewall report holds one row for every row of the two lists, with its line, its port and
+    # its answer: a closed address reads DOES NOT ANSWER with the reason, a row with a star reads as not tried and
+    # to be allowed, no row that was not tried reads as one that answers, the note counts them, and a second run
+    # does not keep the rows of the first; So that the people of the firewall get every address with its port, not a
+    # count; As measured by the rows and the text of the page.
+    It 'S-FW-9: the firewall report holds every row of both lists with its port and its answer, and never an untried row as answering' {
+        Set-HVPlanFile -Servers 1
+        $lists = Get-ChapterTwoEndpoints
+        $all = @($lists.RegionRows).Count + @($lists.MakerRows).Count
+        $global:HVNet.Closed = @{ 'management.azure.com:443' = 'no answer in 6 seconds'; 'crl3.digicert.com:80' = 'failed ConnectionRefused' }
+        $null = Invoke-FwRun -Answers @('OLD-N1') -Ids '13.1', '13.4', '13.6'
+        $rows = @(Get-FirewallRows)
+        $rows.Count | Should -Be $all
+        @($rows | Where-Object { $_.Answer -like 'DOES NOT ANSWER*' }).Count | Should -Be 3
+        @($rows | Where-Object { $_.Answer -like 'not tried: a star or a placeholder*' }).Count | Should -Be 11
+        @($rows | Where-Object { $_.Answer -eq 'answers' }).Count | Should -Be ($all - 3 - 11 - 1)
+        @($rows | Where-Object { $_.Line -eq 'W-3' }).Count | Should -Be 4
+        $page = [System.IO.File]::ReadAllText([System.IO.Path]::Combine((Get-HVFolder), 'HyperV-Node.firewall-AZN-01.html'))
+        $page | Should -Match '<th>LINE</th><th>ROW</th><th>PART</th><th>NEEDED</th><th>ADDRESS</th><th>PORT</th><th>ANSWER</th>'
+        $one = '<td>W-2</td><td>\d+</td><td>[^<]*</td><td>[^<]*</td><td>[^<]*management\.azure\.com[^<]*</td><td>443</td>'
+        $page | Should -Match ($one + '<td>DOES NOT ANSWER \(no answer in 6 seconds\)</td>')
+        $two = '<td>W-3</td><td>3</td><td>certificate revocation</td><td>deployment and after</td><td>http://crl3\.digicert\.com/\*</td>'
+        $page | Should -Match ($two + '<td>80</td><td>DOES NOT ANSWER \(failed ConnectionRefused\)</td>')
+        $page | Should -Match "The table below holds every row of both lists: $($all - 15) answer, 3 do not answer, 12 could not be tried\."
+        $page | Should -Match '<span class="pill warn">not ready</span>'
+        # The rules for the people of the firewall: the addresses of the plan are the source.
+        $from = 'the servers AZN-01 \(10\.10\.50\.11\); the cluster&#39;s services 10\.10\.50\.60 to 10\.10\.50\.65'
+        $page | Should -Match "<h2>What the firewall must allow</h2>"
+        $page | Should -Match "<td>To Azure</td><td>$from</td><td>the 85 row\(s\) of Microsoft&#39;s list for East US</td><td>TCP [\d, ]+</td>"
+        $page | Should -Match '11 row\(s\) hold a star or a placeholder: allow them by their name pattern\.'
+        $page | Should -Match '<td>Encrypted traffic</td>.*Azure Local takes no inspection of HTTPS'
+        $page | Should -Match "<td>Time</td><td>$from</td><td>the time source of each server</td><td>UDP 123</td>"
+        $page | Should -Match '<td>Between the servers</td><td>every server of the plan</td><td>every other server of the plan</td><td>TCP 445, 5985</td>'
+        # Through a proxy no row is tried, and none reads as answering; the rows of the first run are gone.
+        $global:HVNet.Closed = @{}
+        $global:HVNet.Proxy = @{ Proxy = 'proxy.corp.example:8080'; Script = '' }
+        $null = Invoke-FwRun -Answers @('OLD-N1') -Ids '13.1', '13.4'
+        $rows = @(Get-FirewallRows)
+        $rows.Count | Should -Be $all
+        @($rows | Where-Object { $_.Answer -eq 'answers' -or $_.Answer -like 'DOES NOT ANSWER*' }).Count | Should -Be 0
+        @($rows | Where-Object { $_.Answer -eq 'not tried: the server goes out through a proxy; read line W-1' }).Count | Should -Be ($all - 12)
     }
 }
