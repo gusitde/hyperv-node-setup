@@ -515,14 +515,14 @@ session, and through that server's iDRAC. Nothing is typed by hand beside it.
 
 A task is **real** (it does its work) or a **dry run** (it shows what it will do and asks its
 question, and changes nothing). The first page marks a step that still has dry tasks with `~`. In
-this build 45 of the 69 tasks are real:
+this build 49 of the 69 tasks are real:
 
 | Step | What it does | In this build |
 | --- | --- | --- |
 | 7 Check the requirements | Installs the PowerShell tools of Microsoft on the loaner after a yes, signs in to Azure for this window, lets you choose the subscription, the resource group and the place in Active Directory from lists, and reads whether the subscription and the person who does the work are ready | 7 of 8 real: among them the rights of the account on this server and on the nodes of the old cluster, and the last one, which writes what the step read as the page `HyperV-Node.rights.html` |
 | 8 Give the rights | For the administrator: gives the person who does the work exactly the rights of a deployment, in Azure and in Active Directory, each explained, asked, read back and recorded | 7 of 8 real: the list of what will be given is a page, written before anything is given |
 | 9 Set the parameters | Asks the names, the addresses and the time servers of the new cluster, writes them into one parameters file, and reads whether the names and addresses are free and the time servers answer | 3 of 4 real |
-| 10 Check the plan | Reads whether the workloads fit at every stage of the move | dry run |
+| 10 Check the plan | Reads both sides as they are now (every node of the old cluster with its VMs, this server, and the server that starts the new cluster with its data drives) and makes three sums: can the first node be freed, do this server and the first server hold every VM, and can the first server start a cluster alone | 4 of 5 real; it changes nothing, and a sum that does not fit stops nothing here |
 | 11 Pause one node | Reads the old cluster, records what is on the node, pauses the node with drain after its name was typed, takes it out of the VM placement of Azure Local, verifies, and resumes it when the step is chosen again | all 6 real |
 | 12 Hand over the paused node | Names the paused node as a server of the plan. The node stays a paused member of the old cluster | dry run |
 | 13 Check a server | Reads the server, lets Microsoft's own checker judge its hardware and its way to Azure, reads its cables by LLDP, and writes what it read as report pages: readiness, firewall, and the switch and cables | all 6 real; it erases nothing |
@@ -541,6 +541,9 @@ a server in the field, and each is a line that the wizard reads before it acts:
   of two or more nodes is deployed again to grow, so step 16 reads such a cluster as MISSING and
   adds nothing. One node becomes two with or without a switch; from two on, only through switches.
 - **One server in one run**, from the install image of the version that the cluster runs.
+- **The plan is checked from what is true now.** Step 10 reads both sides again before every sum:
+  no figure comes from an earlier scan. Its sums use the same rules as the steps that act on them
+  (the placement of step 11, the sums of the moves of chapter 1), and it stops nothing itself.
 - **A node is paused only when the others can carry everything.** Every running VM must fit whole on
   another node with memory to spare, every VM must be a role of the cluster, and the others must hold
   the cluster alone. One line that is MISSING stops the step before its question.
@@ -571,6 +574,23 @@ a server in the field, and each is a line that the wizard reads before it acts:
 
 **What changed, newest first**
 
+- **18 December 2026: step 10 makes its sums for real.** Tasks 10.1 to 10.4 were a dry run.
+  Task 10.1 now asks which cluster is the old one and which node is freed first (a node that
+  this wizard paused is taken without a question), and reads every node, this server, and the
+  server that starts the new cluster with its data drives. That server is the freed node when
+  the parameters name its service tag; else it is server 1 of the parameters under the name that
+  task 13.1 keeps for it, and it is proven by its service tag before a figure of it is used.
+  Gate A places the VMs of the node as step 11 does. Gate B holds every VM of the old cluster
+  against this server and the first server together, with the sums of the moves of chapter 1:
+  the memory of the VMs that run plus 2 GB, 4 virtual processors for each logical one, what the
+  disks hold plus 5 percent plus 10 GB. The first server gives its memory less 8 GB for its own
+  system, and its flash drives as a two-way mirror less 250 GB for the infrastructure volume.
+  Task 10.4 holds its data drives against Microsoft's rule for a system of one machine (one
+  drive type, NVMe or SSD; two or more drives of 500 GB or more; no hard disk), so that a server
+  that Microsoft's checker will refuse ("Expected all flash") is known before it is installed.
+  A sum that does not fit, or that could not be made whole, stops nothing in this step: the row
+  reads GAPS, and the step that depends on it judges it again before it changes anything. What
+  could not be read is NOT CHECKED, never OK. Task 10.5, the plan page, is still a dry run.
 - **18 December 2026: step 7 reads the rights on the servers.** Task 7.6 was a dry run. It now
   asks which cluster is the old one, keeps that answer in the parameters file, and reads three
   things for the account of the person who does the work: that it is an administrator of this

@@ -193,7 +193,7 @@ Describe 'Task 7.1: the tools of this server' {
         # a step without a real task still says that it is a dry run as a whole
         $global:HVConsole.Clear(); $global:HVLines.Clear()
         Set-HVCanAsk $false
-        $null = Invoke-ChapterTwoEntry -Key 10
+        $null = Invoke-ChapterTwoEntry -Key 17
         $said = 'WARN DRY RUN OF CHAPTER 2: every task is shown and asked as it will be, and nothing is changed.'
         @($global:HVLines | Where-Object { $_ -eq $said }).Count | Should -Be 1
     }

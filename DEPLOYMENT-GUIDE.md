@@ -672,7 +672,7 @@ steps stand on the first page there, after the steps of chapter 1:
 | 7 Check the requirements | reads whether this server, the subscription and the person who does the work are ready |
 | 8 Give the rights | for the administrator: gives exactly the rights of a deployment, in Azure and in Active Directory |
 | 9 Set the parameters | asks the names and addresses of the new cluster and keeps them in one file |
-| 10 Check the plan | reads whether the workloads fit at every stage of the move |
+| 10 Check the plan | reads both sides as they are now, and says with figures whether the workloads fit at every stage of the move |
 | 11 Pause one node | pauses one node of the old cluster with drain, and resumes it |
 | 12 Hand over the paused node | names the paused node as a server of the plan |
 | 13 Check a server | reads the server, its hardware, its way to Azure and its cables |

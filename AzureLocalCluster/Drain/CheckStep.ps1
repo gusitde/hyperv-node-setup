@@ -38,12 +38,14 @@ function Read-DrainStandingChoice {
     return @('keep', 'resume')[$pick]
 }
 
-# Which node is paused: chosen from the nodes of the cluster, each with its state.
+# Which node is paused: chosen from the nodes of the cluster, each with its state. $Question: the question over the
+# list; it is that of task 11.1 unless a task gives its own.
 function Read-DrainNodeChoice {
-    param($Cluster)
+    param($Cluster, [string]$Question = '')
     $nodes = @($Cluster.Nodes)
     $options = @($nodes | ForEach-Object { "$($_.Name): $("$($_.State)".ToLower())" })
-    $pick = Read-Choice -Question "Which node of $($Cluster.Name) is paused, and its workloads moved to the other nodes?" -Options $options
+    if (-not $Question) { $Question = "Which node of $($Cluster.Name) is paused, and its workloads moved to the other nodes?" }
+    $pick = Read-Choice -Question $Question -Options $options
     if ($pick -lt 0) { throw 'no node was chosen' }
     return "$($nodes[$pick].Name)"
 }
