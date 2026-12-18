@@ -2,8 +2,9 @@
 # part has a type, and the parts of type 127 carry the mark of who defined them (Oui) with a number (Sub).
 # Read here: who the device is (its chassis id and its name), on which of its ports the cable ends (its port id),
 # and what a switch says about the settings that RDMA needs: the frame size (IEEE 802.3, Oui 00-12-0F, number 4),
-# the VLAN of the port (IEEE 802.1, Oui 00-80-C2, number 1), priority flow control (number 11) and the sharing of
-# bandwidth (number 9). A part that the device did not send is not there: nothing is guessed in its place.
+# the VLAN of the port (IEEE 802.1, Oui 00-80-C2, number 1), the VLANs it names (number 3, one part each), priority
+# flow control (number 11) and the sharing of bandwidth (number 9). A part that the device did not send is not
+# there: nothing is guessed in its place.
 
 # Bytes as text when every byte is a printable sign, else as pairs of hex digits with a dash between them.
 function ConvertTo-CablesText {
@@ -65,9 +66,37 @@ function Get-CablesPfc {
     return , @(0..7 | Where-Object { ([int]$Part.Data[1] -band (1 -shl $_)) -ne 0 })
 }
 
+# The VLANs that a switch names on a port: one part of IEEE 802.1, number 3, for each, with the VLAN in its first
+# two bytes. None when the switch names none.
+function Get-CablesVlans {
+    param([object[]]$Parts)
+    $named = @($Parts | Where-Object { [int]$_.Type -eq 127 -and "$($_.Oui)" -eq '00-80-C2' -and [int]$_.Sub -eq 3 })
+    return @($named | ForEach-Object { Get-CablesNumber -Part $_ } | Where-Object { $_ -gt 0 } | Sort-Object -Unique)
+}
+
+# The share of a port, in percent, that a switch says each priority gets (IEEE 802.1Qaz, the part with number 9):
+# after one byte of marks come four bytes that give each priority its class, two priorities to a byte, and eight
+# bytes with the share of each class. Returns the share by priority (0 to 7), or $null when the switch sent no such
+# part or one that is too short to read: shares that were not read are never taken as said.
+function Get-CablesShares {
+    param($Part)
+    $data = Get-CablesBytes -Part $Part
+    if ($data.Count -lt 13) { return $null }
+    $shares = @{}
+    foreach ($priority in 0..7) {
+        $byte = [int]$data[1 + [int][math]::Floor($priority / 2)]
+        $class = ($byte -band 15)
+        if ($priority % 2 -eq 0) { $class = (($byte -shr 4) -band 15) }
+        $shares[$priority] = 0
+        if ($class -le 7) { $shares[$priority] = [int]$data[5 + $class] }
+    }
+    return $shares
+}
+
 # What one port heard: @{ Port; Speed; Heard; Device; DevicePort; Chassis; System; About; IsSwitch; FrameSize; Vlan;
-# Pfc; Ets }. Device is the name the device gives itself, or its chassis id when it gives no name (a server names
-# itself in its chassis id only). FrameSize and Vlan are 0, and Pfc is $null, when the device did not say them.
+# Vlans; Pfc; Ets; Shares }. Device is the name the device gives itself, or its chassis id when it gives no name (a
+# server names itself in its chassis id only). FrameSize and Vlan are 0, Vlans is empty, and Pfc and Shares are
+# $null, when the device did not say them.
 function ConvertTo-CablesNeighbour {
     param($Port)
     $parts = @($Port.Parts | Where-Object { $_ })
@@ -81,8 +110,9 @@ function ConvertTo-CablesNeighbour {
         IsSwitch = (Test-CablesIsSwitch -Part (Get-CablesPart -Parts $parts -Type 7))
         FrameSize = (Get-CablesNumber -Part (Get-CablesPart -Parts $parts -Type 127 -Oui '00-12-0F' -Sub 4))
         Vlan = (Get-CablesNumber -Part (Get-CablesPart -Parts $parts -Type 127 -Oui '00-80-C2' -Sub 1))
-        Pfc = (Get-CablesPfc -Part (Get-CablesPart -Parts $parts -Type 127 -Oui '00-80-C2' -Sub 11))
-        Ets = [bool](Get-CablesPart -Parts $parts -Type 127 -Oui '00-80-C2' -Sub 9) }
+        Pfc = (Get-CablesPfc -Part (Get-CablesPart -Parts $parts -Type 127 -Oui '00-80-C2' -Sub 11)); Vlans = @(Get-CablesVlans -Parts $parts)
+        Ets = [bool](Get-CablesPart -Parts $parts -Type 127 -Oui '00-80-C2' -Sub 9)
+        Shares = (Get-CablesShares -Part (Get-CablesPart -Parts $parts -Type 127 -Oui '00-80-C2' -Sub 9)) }
 }
 
 # The server of a list that a port hears, by its name of today, or '' when it hears none of them. A server is known

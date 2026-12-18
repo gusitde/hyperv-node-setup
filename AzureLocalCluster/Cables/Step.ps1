@@ -143,6 +143,7 @@ function Invoke-CablesStep {
     Write-ChapterTwoLines -Lines $Step.Data.Lines
     $note = 'What each network port that is up hears by LLDP: the device at the other end of its cable, and what that device says. No switch was signed in to.'
     Add-ServerReportPart -Ctx $Ctx -Key 'cables' -Title 'Cables and switch' -Lines $Step.Data.Lines -Rows (Get-CablesRows -Neighbours $neighbours) -Note $note
+    Add-SwitchReportParts -Ctx $Ctx -File (Read-ChapterTwoParameters) -Neighbours $neighbours
     if (-not [bool](Read-ChapterTwoParameters).network.storageThroughSwitches) {
         Write-Line 'INFO' 'Storage on cables between the servers needs no setting of a switch. No switch was signed in to.'
     }
