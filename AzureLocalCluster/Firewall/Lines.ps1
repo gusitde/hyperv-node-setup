@@ -13,6 +13,50 @@ $script:FirewallTexts = [ordered]@{ 'W-1' = 'Microsoft''s checker reaches Azure,
     'W-6' = 'The proxy of the server is of a kind that Azure Local takes'
     'W-7' = 'The other servers of the start answer on the ports that nodes use' }
 
+# What every row of the two lists answered in the last run of the task, one row each, for the firewall report: the
+# people of the firewall need each address with its port, not the count. Emptied when the task reads again.
+$script:FirewallLast = @()
+$script:FirewallNeeded = @{ both = 'deployment and after'; deployment = 'deployment only'; after = 'after only' }
+
+# The answer of one row, in words. $Why: why its list was not tried ('' when it was). $Said: by "name:port", what
+# the server said. A row that cannot be tried is never written as one that answers.
+function Get-FirewallRowAnswer {
+    param($Target, $Said, [string]$Why)
+    if ($Target.Kind -eq 'name') { return 'not tried: a star or a placeholder stands in it; the firewall must allow it' }
+    if ($Target.Kind -eq 'time') { return 'not tried here: the time service (UDP); read line W-5' }
+    if ($Why) { return "not tried: $Why" }
+    $state = "$($Said["$($Target.Name):$($Target.Port)"])"
+    if ($state -eq 'ok') { return 'answers' }
+    if (-not $state) { $state = 'no answer was read' }
+    return "DOES NOT ANSWER ($state)"
+}
+
+# Keeps the rows of one list for the report: the line they belong to, the row of the list, what it is for, when it
+# is needed, the address as the list writes it, the port, and the answer.
+function Add-FirewallListRows {
+    param([string]$Id, [object[]]$Rows, $Said = @{}, [string]$Why = '')
+    foreach ($row in @($Rows | Where-Object { $_ })) {
+        $answer = Get-FirewallRowAnswer -Target (ConvertTo-FirewallTarget -Row $row) -Said $Said -Why $Why
+        $needed = "$($script:FirewallNeeded["$($row.For)"])"
+        $script:FirewallLast += [pscustomobject]@{ Line = $Id; Row = [int]$row.Id; Part = "$($row.Part)"; Needed = $needed
+            Address = "$($row.Address)"; Port = [int]$row.Port; Answer = $answer }
+    }
+}
+
+# The rows that the last run of the task kept, for the report.
+function Get-FirewallRows {
+    return @($script:FirewallLast)
+}
+
+# What the kept rows add up to, as a sentence of the report. '' when no row was kept.
+function Get-FirewallRowsText {
+    $rows = @($script:FirewallLast)
+    if ($rows.Count -eq 0) { return '' }
+    $closed = @($rows | Where-Object { "$($_.Answer)" -like 'DOES NOT ANSWER*' }).Count
+    $open = @($rows | Where-Object { "$($_.Answer)" -eq 'answers' }).Count
+    return "The table below holds every row of both lists: $open answer, $closed do not answer, $($rows.Count - $open - $closed) could not be tried."
+}
+
 # One line with its result.
 function Get-FirewallLine {
     param([string]$Id, [string]$Result, [string]$Found, [string]$Do = '')
@@ -70,11 +114,18 @@ function Get-FirewallCheckerLine {
 function Get-FirewallListLine {
     param([string]$Id, [string]$Server, $List, [object[]]$Rows, [string]$Proxy)
     $viaProxy = "the server goes out through the proxy $($Proxy): the list is tried on a direct way only; Microsoft's checker (W-1) goes through the proxy"
-    if ($Proxy) { return (Get-FirewallLine -Id $Id -Result 'NOT CHECKED' -Found $viaProxy -Do 'Read line W-1 for the way through the proxy.') }
+    if ($Proxy) {
+        Add-FirewallListRows -Id $Id -Rows $Rows -Why 'the server goes out through a proxy; read line W-1'
+        return (Get-FirewallLine -Id $Id -Result 'NOT CHECKED' -Found $viaProxy -Do 'Read line W-1 for the way through the proxy.')
+    }
     $targets = @($Rows | ForEach-Object { ConvertTo-FirewallTarget -Row $_ })
     $tcp = @($targets | Where-Object { $_.Kind -eq 'tcp' })
     try { $said = Get-ChapterTwoReachable -Server $Server -Targets $tcp }
-    catch { return (New-ChapterTwoLineUnread -Id $Id -Text $script:FirewallTexts[$Id] -Problem $_) }
+    catch {
+        Add-FirewallListRows -Id $Id -Rows $Rows -Why 'the server could not be read'
+        return (New-ChapterTwoLineUnread -Id $Id -Text $script:FirewallTexts[$Id] -Problem $_)
+    }
+    Add-FirewallListRows -Id $Id -Rows $Rows -Said $said
     $closed = @()
     foreach ($one in $tcp) {
         $state = "$($said["$($one.Name):$($one.Port)"])"

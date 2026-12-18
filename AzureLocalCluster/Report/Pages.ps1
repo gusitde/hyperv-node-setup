@@ -67,7 +67,8 @@ function Get-ReportPartHtml {
     param($Part)
     $html = "<h2>$(ConvertTo-PageText "$($Part.Title)")</h2>"
     if ("$($Part.Note)") { $html += "<div class=`"meta`">$(ConvertTo-PageText "$($Part.Note)")</div>" }
-    return $html + (Get-ReportLinesTable -Lines $Part.Lines) + (Get-ReportFactsTable -Rows $Part.Rows)
+    if (@($Part.Lines | Where-Object { $_ }).Count -gt 0) { $html += Get-ReportLinesTable -Lines $Part.Lines }
+    return $html + (Get-ReportFactsTable -Rows $Part.Rows)
 }
 
 # The whole page as text. $Page: @{ Kind; Title; Meta }. $Parts: @{ Title; Note; Lines; Rows } each.

@@ -571,6 +571,19 @@ a server in the field, and each is a line that the wizard reads before it acts:
 
 **What changed, newest first**
 
+- **18 December 2026: the firewall report is written for the people of the firewall.** The
+  page `HyperV-Node.firewall-<server>.html` now has three parts. The lines of the way to Azure,
+  as before. Then "What the firewall must allow": the rules for this cluster, with the
+  addresses of the plan as the source (every server and the six addresses of the cluster's
+  services), the two lists as the destination with the ports their rows name, no inspection of
+  HTTPS on the way, the time service, the ports between the servers, and what holds for a
+  proxy. Then "Every address, with its port and its answer": one row for every row of
+  Microsoft's list for the region and of the maker's list, with the line it belongs to, what it
+  is for, when it is needed, the address, the port, and what the server got when it tried:
+  answers, DOES NOT ANSWER with the reason, or not tried and why (a star or a placeholder
+  stands in it and the firewall must allow it; the server goes out through a proxy). A row that
+  was not tried is never written as one that answers. The list of tasks of step 13 now says of
+  task 13.6 that it writes files of its own, not that it reads.
 - **18 December 2026: the assessment ends with reports.** Step 13 has a sixth task, "The
   reports". It writes what the tasks of the step read in that run as pages next to the script,
   one set per server of the plan: `HyperV-Node.readiness-<server>.html` (the hardware and

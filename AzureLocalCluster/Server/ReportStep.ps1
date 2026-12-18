@@ -5,10 +5,12 @@
 # a run that left it out gets no page about it. The task reads nothing from any server and changes none: it writes
 # the pages, and opens them where this server has a desktop. The pages are built in Report/Pages.ps1.
 
-# The pages, and the parts of the run that each one holds. {0} is the name of the server in the new cluster.
+# The pages, and the parts of the run that each one holds. {0} is the name of the server in the new cluster. Keys:
+# the parts with lines that are judged, each from a task of its own. More: further parts of the same tasks, which
+# are shown when they are there (the rules for the firewall, and its table of every address).
 $script:ServerReportPages = @(
     @{ File = 'readiness'; Kind = 'READINESS REPORT'; Title = 'Is {0} ready for Azure Local?'; Keys = @('hardware', 'checker') }
-    @{ File = 'firewall'; Kind = 'FIREWALL REPORT'; Title = 'The way from {0} to Azure'; Keys = @('firewall') }
+    @{ File = 'firewall'; Kind = 'FIREWALL REPORT'; Title = 'The way from {0} to Azure'; Keys = @('firewall'); More = @('rules', 'addresses') }
     @{ File = 'switch'; Kind = 'SWITCH AND CABLES REPORT'; Title = 'What the network ports of {0} hear'; Keys = @('cables') })
 
 # The task of this step behind each part, and the name of the part: a page says which of its parts no task read.
@@ -69,6 +71,7 @@ function Write-ServerReportPage {
     param($Ctx, $Page)
     if (@($Page.Keys | Where-Object { $Ctx.Report.ContainsKey($_) }).Count -eq 0) { return '' }
     $parts = @($Page.Keys | ForEach-Object { if ($Ctx.Report.ContainsKey($_)) { $Ctx.Report[$_] } else { Get-ServerReportOpenPart -Key $_ } })
+    $parts += @($Page.More | Where-Object { $_ -and $Ctx.Report.ContainsKey($_) } | ForEach-Object { $Ctx.Report[$_] })
     $plan = "$($Ctx.Server.Plan.name)"
     $today = "$($Ctx.Server.Name)"
     $meta = "Read on $((Get-Date).ToString('yyyy-MM-dd HH:mm')) by Setup-HyperVNode $script:ScriptVersion, as $(Get-CurrentAccount). "
