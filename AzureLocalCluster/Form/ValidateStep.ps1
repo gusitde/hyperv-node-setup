@@ -1,9 +1,11 @@
 # Task 15.3 for real: Azure validates the plan. The task shows the plan in words, and after its question it reads
 # the ports of the new system and asks which of them the cluster uses, reads that everything a deployment needs
-# is there (Form/Ready.ps1), lets Azure check the server as its portal does, makes the empty record of the
-# cluster, and sends the deployment settings in validate mode. Azure then runs its own validation on the server,
-# about 20 minutes: the task shows each part as Azure reports it, and what Azure refuses in Azure's own words.
-# A validation changes nothing on the server. What it refuses, the deployment would refuse hours later.
+# is there (Form/Ready.ps1): the server registered in the resource group, its roles, the two secrets, six free
+# addresses. It waits for nothing else: in the order of Microsoft's create-cluster template it adds the server (its
+# device record), makes the empty record of the cluster, and sends the deployment settings in validate mode. Azure
+# then installs its extensions on the server and runs its own validation there: the task writes a line at every
+# look, shows each part as Azure reports it, and what Azure refuses in Azure's own words. A validation changes
+# nothing on the server's system. What it refuses, the deployment would refuse hours later.
 
 # The task, from its texts in the data file.
 function New-ChapterTwoRealStep15x3 {
@@ -40,6 +42,8 @@ function Set-FormValidatePlan {
     if ($leftOut) { return $leftOut }
     $Step.Data.Place = $place
     $Step.Ask = "Let Azure validate the plan for $($place.Cluster)?"
+    $servers = @($place.Servers | ForEach-Object { "$($_.name)" }) -join ', '
+    $Step.Command = "the device record of $servers, the record of $($place.Cluster), its settings in validate mode"
     $Step.What = @($Step.What) + @(Get-FormPlanLines -Place $place -Plan $plan)
     if (-not (Test-ChapterTwoAzureWindow -Subscription "$($place.Subscription)")) { return '' }
     $now = Get-FormSettings -Place $place
@@ -50,15 +54,16 @@ function Set-FormValidatePlan {
     return ''
 }
 
-# Everything before the wait, in its order: the ports, what must be there, Azure's check of the server, the record
-# of the cluster, and the settings sent in validate mode. Returns the operation that Azure names for the request.
+# Everything before the wait, in its order: the ports, what must be there, the device record of the server, the
+# record of the cluster, and the settings sent in validate mode. Returns the operation that Azure names for the
+# request.
 function Send-FormValidation {
     param($Ctx, $Place, [string]$By)
     $plan = Get-FormDeployPlan
     $plan.Ports = Read-FormPortsPlan -Ctx $Ctx -Place $Place -Plan $plan
     $ready = Assert-FormReady -Place $Place -Plan $plan
     $plan.VaultUri = "$($ready.VaultUri)"
-    Wait-FormMachineCheck -Place $Place
+    Initialize-FormDevices -Place $Place -By $By
     Initialize-FormCluster -Place $Place -By $By
     $body = New-FormSettingsBody -Place $Place -Plan $plan -Machines @($ready.Machines) -Mode 'Validate'
     $operation = Send-FormSettings -Place $Place -Body $body -Mode 'Validate'

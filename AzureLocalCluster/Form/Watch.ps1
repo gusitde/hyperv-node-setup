@@ -1,7 +1,8 @@
 # The watch of a run of Azure: its validation of the plan, or its deployment. Azure works alone and reports its
-# parts in the deployment settings; the task looks every minute, shows each part when its state changes, and ends
-# when Azure names an end state. The watch never sends anything. A window that is closed does not stop Azure: a
-# later run of the task finds the run and goes on watching.
+# parts in the deployment settings; the task looks every minute, writes one line at every look (the time, what Azure
+# says, how far the parts are), shows each part when its state changes, and ends when Azure names an end state. The
+# watch never sends anything. A window that is closed does not stop Azure: a later run of the task finds the run
+# and goes on watching.
 
 # The parts of a run as Azure reports them, as flat rows: @{ Name; Status; Said; Level }. A part (level 1) is
 # followed by its own parts (level 2), and each of those by its own (level 3). Azure reports a validation as about
@@ -48,6 +49,22 @@ function Write-FormPartsNew {
     }
 }
 
+# How far the parts of a run are, in words: how many of them are done, and which run now. The parts are the ones of
+# the first level, or of the second when the run is one part alone (a deployment).
+function Get-FormProgressText {
+    param($Status)
+    $rows = @(Get-FormParts -Status $Status)
+    $level = 1
+    if (@($rows | Where-Object { $_.Level -eq 1 }).Count -eq 1) { $level = 2 }
+    $parts = @($rows | Where-Object { $_.Level -eq $level })
+    if ($parts.Count -eq 0) { return 'no parts reported yet' }
+    $done = @($parts | Where-Object { $_.Status -in 'Success', 'Succeeded', 'Skipped' }).Count
+    $running = @($parts | Where-Object { $_.Status -eq 'InProgress' } | ForEach-Object { $_.Name })
+    $text = "$done of $($parts.Count) parts done"
+    if ($running.Count -gt 0) { $text += "; now: $($running -join ', ')" }
+    return $text
+}
+
 # What Azure says now of a run: @{ Settings; State; Parts; Ended; Why }. With an operation of this window, the
 # operation says whether the run has ended (the settings can show the end of an earlier run for a moment);
 # without one, the settings say it. Why: Azure's words when the operation failed.
@@ -88,8 +105,9 @@ function Wait-FormRun {
         }
         $now.Minutes = [int]($look * [int]$script:FormWatch.Seconds / 60)
         Write-FormPartsNew -Status $now.Parts -Seen $seen
+        $said = "$(Get-ChapterTwoClock) minute $($now.Minutes): Azure says $($now.State); $(Get-FormProgressText -Status $now.Parts)"
+        Write-ChapterTwoWrapped -Status 'INFO' -Text $said
         if ($now.Ended) { return $now }
-        if ($look % 10 -eq 0) { Write-Line 'INFO' "Minute $($now.Minutes): Azure says $($now.State). The task looks again every minute." }
     }
     return $now
 }

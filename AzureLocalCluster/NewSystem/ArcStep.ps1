@@ -4,24 +4,34 @@
 # checks fail, so the task never takes its end for a success: it reads what the server says of the registration,
 # and it reads in Azure that the machine is there and connected. A registration cannot be undone but by a new
 # install of the server (Microsoft), so the task asks first, and leaves a server out that is registered already.
+# Every line that Microsoft's command writes is shown as it comes (a question it asks is never hidden), and every
+# look at the registration writes one line: the time, the state and its parts, and the agent of Azure Arc.
 
 # How long the task waits for the registration, and how often it looks: Microsoft's command needs minutes, or
 # about three quarters of an hour and a restart when it brings the system to the version of the deployment first.
 $script:NewArcWait = @{ Minutes = 90; Seconds = 30; Agent = [version]'1.63' }
 
-# The registration, on the new system. The token is the sign-in of this window; it stands in no line that comes back.
+# The registration, on the new system. Each line of the command comes back as it is written, not at the end. The
+# token is the sign-in of this window; it stands in no line that comes back.
 $script:NewArcRegister = {
     param([string]$Tenant, [string]$Subscription, [string]$Group, [string]$Region, [string]$Token)
     $ask = @{ TenantId = $Tenant; SubscriptionID = $Subscription; ResourceGroup = $Group; Region = $Region; Cloud = 'AzureCloud'; ArmAccessToken = $Token }
-    $said = @(Invoke-AzStackHciArcInitialization @ask *>&1 | ForEach-Object { "$_".Replace($Token, '(the sign-in)') })
-    @($said | Where-Object { "$_".Trim() } | Select-Object -Last 8)
+    Invoke-AzStackHciArcInitialization @ask *>&1 | ForEach-Object { "$_".Replace($Token, '(the sign-in)') } | Where-Object { "$_".Trim() }
 }
 
-# The state of the registration, on the new system: what the start script of the image says of it, and what the
-# agent of Azure Arc says. Status is '' while nothing was started; a read that fails says nothing either.
+# The state of the registration, on the new system: what the start script of the image says of it, with its parts
+# that apply (the update of the system first, when one runs), and what the agent of Azure Arc says. Status is ''
+# while nothing was started; a read that fails says nothing either.
 $script:NewArcRead = {
+    $flat = { param($r) @(@($r.DetailedResponse) + @($r.DetailedResponse | ForEach-Object { @($_.DetailedResponse) }) |
+            Where-Object { $_ -and "$($_.Status)" -notin '', 'NotApplicable' } | ForEach-Object { "$($_.Name) $($_.Status)" }) }
     $status = ''
-    try { $status = "$((Get-ArcBootstrapStatus -ErrorAction Stop).Response.Status)" } catch { $status = '' }
+    $parts = @()
+    try { $r = (Get-ArcBootstrapStatus -ErrorAction Stop).Response; $status = "$($r.Status)"; $parts = @(& $flat $r) } catch { $status = '' }
+    try {
+        $u = (Get-ArcZeroDaySolutionUpdateStatus -ErrorAction Stop).Response
+        if ("$($u.Status)" -notin '', 'NotApplicable') { $parts = @("update $($u.Status)") + @(& $flat $u | ForEach-Object { "update $_" }) + $parts }
+    } catch { $u = $null }
     $agent = Join-Path $env:ProgramFiles 'AzureConnectedMachineAgent\azcmagent.exe'
     $there = Test-Path -LiteralPath $agent
     $connected = $false
@@ -30,7 +40,7 @@ $script:NewArcRead = {
         $connected = ((& $agent show 2>&1 | Out-String) -match 'Agent Status\s*:\s*Connected')
         $version = "$((((& $agent version 2>&1 | Out-String) -replace '[^0-9\.]', ' ').Trim() -split '\s+')[0])"
     }
-    @{ Status = $status; Agent = [bool]$there; Connected = [bool]$connected; Version = $version }
+    @{ Status = $status; Parts = $parts; Agent = [bool]$there; Connected = [bool]$connected; Version = $version }
 }
 
 # The task, from its texts in the data file.
@@ -89,17 +99,32 @@ function Get-NewArcToken {
     return "$token"
 }
 
+# What one look at the registration found, in words: the state that the start script says, with its parts, and
+# the agent of Azure Arc.
+function Get-NewArcLookText {
+    param($State)
+    $status = "$($State.Status)"
+    if (-not $status) { $status = 'not reported yet' }
+    $text = "registration $status"
+    $parts = @($State.Parts | Where-Object { $_ })
+    if ($parts.Count -gt 0) { $text += " ($($parts -join ', '))" }
+    $agent = 'not there'
+    if ($State.Agent) { $agent = @('there, not connected', 'connected')[[int][bool]$State.Connected] }
+    return "$text; Arc agent: $agent"
+}
+
 # Waits until the server says that the registration succeeded and its agent is connected. Returns the last state.
 # Throws when the server says that it failed. A read that fails is not the end: the server may restart for an update.
+# Every look writes one line, with its time.
 function Wait-NewArcState {
     param($Server)
-    $state = @{ Status = ''; Agent = $false; Connected = $false; Version = '' }
+    $state = @{ Status = ''; Parts = @(); Agent = $false; Connected = $false; Version = '' }
     $looks = [int]([int]$script:NewArcWait.Minutes * 60 / [int]$script:NewArcWait.Seconds)
     for ($look = 1; $look -le $looks; $look++) {
-        try { $state = Invoke-ChapterTwoOnNewServer -Server $Server -Script $script:NewArcRead } catch { $state.Status = 'no answer' }
+        try { $state = Invoke-ChapterTwoOnNewServer -Server $Server -Script $script:NewArcRead } catch { $state.Status = 'no answer'; $state.Parts = @() }
+        Write-ChapterTwoWrapped -Status 'INFO' -Text "$(Get-ChapterTwoClock) $($Server.Name): $(Get-NewArcLookText -State $state)"
         if ("$($state.Status)" -eq 'Succeeded' -and $state.Connected) { return $state }
         if ("$($state.Status)" -eq 'Failed') { throw "the registration failed on $($Server.Name): its start script says Failed" }
-        if ($look % 10 -eq 1) { Write-Line 'INFO' "The registration runs on $($Server.Name): $($state.Status). The task looks again every half minute." }
         Start-Sleep -Seconds ([int]$script:NewArcWait.Seconds)
     }
     return $state
@@ -113,9 +138,10 @@ function Invoke-NewArcStep {
     if (-not (Get-ChapterTwoAzureAccount)) { $null = Connect-ChapterTwoAzure -Tenant $place.Tenant }
     $server = Open-ChapterTwoNewServer -Ctx $Ctx
     $token = Get-NewArcToken -Tenant $place.Tenant
-    Write-Line 'INFO' "$($server.Name) registers itself with Azure Arc: Microsoft's own command runs on it. This takes minutes."
+    Write-Line 'INFO' "$($server.Name) registers itself with Azure Arc by Microsoft's own command; its lines follow."
     $with = @($place.Tenant, $place.Subscription, $place.Group, $place.Region, $token)
-    try { $Step.Data.Said = @(Invoke-ChapterTwoOnNewServer -Server $server -Script $script:NewArcRegister -Arguments $with) }
+    $show = { param($line) Write-ChapterTwoWrapped -Status 'INFO' -Text "Microsoft: $line"; "$line" }
+    try { $Step.Data.Said = @(Invoke-ChapterTwoOnNewServer -Server $server -Script $script:NewArcRegister -Arguments $with | ForEach-Object { & $show $_ }) }
     catch { Write-Line 'WARN' 'The session to the server ended before the command did: the server may restart for an update. The task waits.' }
     finally { $token = $null; $with = $null }
     $Step.Data.State = Wait-NewArcState -Server $server

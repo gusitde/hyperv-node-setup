@@ -56,7 +56,7 @@ Describe 'Step 15, tasks 15.1 and 15.2: the directory and Azure before the clust
         # the question with the whole path of the unit would be longer than a line of the console: it names the cluster
         $all | Should -Match 'Make the unit of AZL-NEW and its deployment account azl-new-deploy\?'
         $all | Should -Match 'Now: the unit OU=AZL-NEW,OU=Servers,DC=corp,DC=example is not there yet; the account azl-new-deploy is not there yet\.'
-        $all | Should -Match 'INFO the tool: The unit was made\.'
+        $all | Should -Match 'INFO Microsoft: The unit was made\. INFO Microsoft: The account was made and has its rights on the unit\.'
         $all | Should -Not -Match ([regex]::Escape($script:Deploy))
         @($global:HVForm.Prompts) | Should -Be @('  Password of azl-new-deploy (it is not shown)', '  The same password again')
         @($global:HVLines + $global:HVPrompts | Where-Object { "$_".Length -gt 104 }) | Should -BeNullOrEmpty

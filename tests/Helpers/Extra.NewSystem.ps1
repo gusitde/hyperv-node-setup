@@ -27,8 +27,10 @@ function global:Set-HVNewSystem {
         Drives = @{ Disks = $disks; Pools = @('SU1_Pool'); Spaces = @('Infrastructure_1', 'UserStorage_1'); Cluster = ''; Service = 'Stopped'
             Start = 'Manual'; Database = $false; Domain = $false; CanPool = 0 }
         Verify = $verify; Old = $null; Cleared = @(); Calls = [System.Collections.Generic.List[string]]::new(); Users = @(); Asked = 0
-        Arc = @{ Status = ''; Agent = $false; Connected = $false; Version = '' }; ArcEnds = @{ Status = 'Succeeded'; Connected = $true; Version = '1.64' }
+        Arc = @{ Status = ''; Parts = @(); Agent = $false; Connected = $false; Version = '' }
+        ArcEnds = @{ Status = 'Succeeded'; Connected = $true; Version = '1.64' }
         ArcLooks = 0; ArcAfter = 2; ArcSent = @(); ArcDrops = $false; Listed = ''; ListedAfter = 'Connected'; SignedIn = 'helper@partner.example'
+        ArcSays = @('Waiting for bootstrap to complete... Current Status: InProgress', 'the last line of the command'); ArcParts = @()
         SignIns = 0; ClearHitsSystem = $false }
 }
 
@@ -64,7 +66,8 @@ function global:Get-HVNewAnswer {
 }
 
 # What the new system answers of its registration with Azure Arc. The command is kept without the sign-in that
-# it carries; the registration ends, as the test says it ends, at the look that the test names.
+# it carries, and writes the lines of the world (ArcSays) one after another; the registration reports the parts of
+# the world (ArcParts) while it runs, and ends, as the test says it ends, at the look that the test names.
 function global:Get-HVNewArcAnswer {
     param([string]$Text, [object[]]$Arguments)
     $w = $global:HVNew
@@ -73,12 +76,13 @@ function global:Get-HVNewArcAnswer {
         $w.ArcSent = @($Arguments[0..3])
         $w.ArcToken = "$($Arguments[4])"
         $w.Arc.Status = 'InProgress'
+        $w.Arc.Parts = @($w.ArcParts)
         if ($w.ArcDrops) { throw 'The I/O operation has been aborted because of either a thread exit or an application request.' }
-        return @('Waiting for bootstrap to complete... Current Status: InProgress', 'the last line of the command')
+        return @($w.ArcSays)
     }
     $w.ArcLooks++
     if ($w.Calls -contains 'register' -and $w.ArcLooks -ge $w.ArcAfter) {
-        $w.Arc = @{ Status = $w.ArcEnds.Status; Agent = $true; Connected = [bool]$w.ArcEnds.Connected; Version = "$($w.ArcEnds.Version)" }
+        $w.Arc = @{ Status = $w.ArcEnds.Status; Parts = @(); Agent = $true; Connected = [bool]$w.ArcEnds.Connected; Version = "$($w.ArcEnds.Version)" }
         if ($w.Arc.Connected) { $w.Listed = $w.ListedAfter }
     }
     return $w.Arc

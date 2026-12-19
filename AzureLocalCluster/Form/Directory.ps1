@@ -86,12 +86,12 @@ function Test-FormAccountSecret {
 }
 
 # The one place of chapter 2 that makes objects in Active Directory. Microsoft's own command makes the unit, the
-# deployment account in it, and the rights of the account on the unit. What the command says is given back as
-# lines. Throws when it fails.
+# deployment account in it, and the rights of the account on the unit. Each line that the command writes is shown
+# as it comes, and given back. Throws when it fails.
 function New-FormDirectoryObjects {
     param([string]$Unit, [System.Management.Automation.PSCredential]$Credential)
-    $said = @(New-HciAdObjectsPreCreation -AzureStackLCMUserCredential $Credential -AsHciOUName $Unit -ErrorAction Stop *>&1)
-    return @($said | ForEach-Object { "$_".Trim() } | Where-Object { $_ })
+    New-HciAdObjectsPreCreation -AzureStackLCMUserCredential $Credential -AsHciOUName $Unit -ErrorAction Stop *>&1 |
+        ForEach-Object { "$_".Trim() } | Where-Object { $_ } | ForEach-Object { Write-ChapterTwoWrapped -Status 'INFO' -Text "Microsoft: $_"; $_ }
 }
 
 # The commands for a domain administrator, written next to the script when the account that runs the wizard may

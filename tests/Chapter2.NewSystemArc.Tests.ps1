@@ -1,4 +1,4 @@
-# Step 14 of chapter 2, task 14.9 for real: the new system registers itself with Azure Arc (S-NEW-8 to S-NEW-10).
+# Step 14 of chapter 2, task 14.9 for real: the new system registers itself with Azure Arc (S-NEW-8 to S-NEW-11).
 # The stand-ins are Helpers/Extra.NewSystem.ps1 for the new system and for Azure, Extra.Idrac.ps1 for task 14.1:
 # no test reaches a real server or Azure. Fictional names only. ASCII only.
 
@@ -100,5 +100,24 @@ Describe 'Step 14, task 14.9: the new system registers itself with Azure Arc' {
         (Get-ArcRow $dropped).Result | Should -Be 'OK'
         $text = 'WARN The session to the server ended before the command did: the server may restart for an update. The task waits.'
         @($global:HVLines | Where-Object { $_ -eq $text }).Count | Should -Be 1
+    }
+
+    # Given Microsoft's command that writes its lines one after another, a menu of updates and its question among
+    # them, and a registration that the server reports with a part at its first look and as done at its second; When
+    # task 14.9 runs; Then each line of the command is shown as it comes, as "Microsoft: " and the line, in its order,
+    # and every look writes one line with its time in UTC, the state of the registration with its parts, and the
+    # agent of Azure Arc; So that the person sees what Microsoft's command does and asks, and no look of the wait is
+    # silent; As measured by the lines, in their order, and the length of every line.
+    It 'S-NEW-11: Microsoft''s lines are shown as they come, and every look at the registration writes a line' {
+        $menu = @('Available solution updates:', '1. 12.2611.1004.13', 'Please select an update option (1-1)')
+        $global:HVNew.ArcSays = @($menu)
+        $global:HVNew.ArcParts = @('ArcConfiguration InProgress')
+        $run = Invoke-ArcRun
+        (Get-ArcRow $run).Result | Should -Be 'OK'
+        @($global:HVLines | Where-Object { $_ -like 'INFO Microsoft: *' }) | Should -Be @($menu | ForEach-Object { "INFO Microsoft: $_" })
+        $looks = @($global:HVLines | Where-Object { $_ -match '^INFO \d\d:\d\dZ AZN-01: ' } | ForEach-Object { $_ -replace '^INFO \d\d:\d\dZ ', '' })
+        $looks | Should -Be @('AZN-01: registration InProgress (ArcConfiguration InProgress); Arc agent: not there',
+            'AZN-01: registration Succeeded; Arc agent: connected')
+        @($global:HVLines + $global:HVPrompts | Where-Object { "$_".Length -gt 104 -and "$_" -notmatch ' iDRAC | certificate ' }) | Should -BeNullOrEmpty
     }
 }
