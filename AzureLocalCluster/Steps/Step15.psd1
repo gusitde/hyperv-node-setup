@@ -72,11 +72,12 @@
             What = @(
                 'reads the ports of the server and asks which of them the cluster uses, and reads that what a',
                 'deployment needs is there: the server registered in the resource group and connected, its',
-                'roles, the two secrets, six free addresses. It waits for nothing else: as Microsoft''s',
-                'create-cluster template does, it adds the server (its device record), makes the empty record',
-                'of the cluster and sends the plan in validate mode. Azure then installs its extensions on',
-                'the server and runs its own validation there. Every look is shown with its time, each part',
-                'as Azure reports it, and what Azure refuses in Azure''s own words.'
+                'roles, the two secrets, six free addresses. Then, as Microsoft''s create-cluster template',
+                'does, it adds the server (its device record), waits until Azure has installed its four',
+                'extensions there (minutes; Azure refuses a plan before), makes the empty record of the',
+                'cluster and sends the plan in validate mode: Azure runs its own validation on the server.',
+                'Every look is shown with its time, each part as Azure reports it, and what Azure refuses in',
+                'Azure''s own words.'
             )
             Why = @(
                 'it is the last gate. What it refuses, the deployment would refuse two hours later. A',

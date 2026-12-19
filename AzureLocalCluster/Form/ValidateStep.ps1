@@ -1,11 +1,12 @@
 # Task 15.3 for real: Azure validates the plan. The task shows the plan in words, and after its question it reads
 # the ports of the new system and asks which of them the cluster uses, reads that everything a deployment needs
 # is there (Form/Ready.ps1): the server registered in the resource group, its roles, the two secrets, six free
-# addresses. It waits for nothing else: in the order of Microsoft's create-cluster template it adds the server (its
-# device record), makes the empty record of the cluster, and sends the deployment settings in validate mode. Azure
-# then installs its extensions on the server and runs its own validation there: the task writes a line at every
-# look, shows each part as Azure reports it, and what Azure refuses in Azure's own words. A validation changes
-# nothing on the server's system. What it refuses, the deployment would refuse hours later.
+# addresses. Then, in the order of Microsoft's create-cluster template, it adds the server (its device record),
+# waits until Azure has installed its four extensions there (minutes: Azure refuses a plan before), makes the empty
+# record of the cluster, and sends the deployment settings in validate mode. Azure then runs its own validation on
+# the server: the task writes a line at every look, shows each part as Azure reports it, and what Azure refuses in
+# Azure's own words. A validation changes nothing of the server's system. What it refuses, the deployment would
+# refuse hours later.
 
 # The task, from its texts in the data file.
 function New-ChapterTwoRealStep15x3 {
@@ -55,9 +56,9 @@ function Set-FormValidatePlan {
     return ''
 }
 
-# Everything before the wait, in its order: the ports, what must be there, the device record of the server, the
-# record of the cluster, and the settings sent in validate mode. Returns the operation that Azure names for the
-# request.
+# Everything before the watch, in its order: the ports, what must be there, the device record of the server, the
+# wait for its four extensions, the record of the cluster, and the settings sent in validate mode. Returns the
+# operation that Azure names for the request.
 function Send-FormValidation {
     param($Ctx, $Place, [string]$By)
     $plan = Get-FormDeployPlan
@@ -65,6 +66,7 @@ function Send-FormValidation {
     $ready = Assert-FormReady -Place $Place -Plan $plan
     $plan.VaultUri = "$($ready.VaultUri)"
     Initialize-FormDevices -Place $Place -By $By
+    Wait-FormExtensions -Place $Place
     Initialize-FormCluster -Place $Place -By $By
     $body = New-FormSettingsBody -Place $Place -Plan $plan -Machines @($ready.Machines) -Mode 'Validate'
     $operation = Send-FormSettings -Place $Place -Body $body -Mode 'Validate'

@@ -111,8 +111,8 @@ Describe 'Step 14, task 14.9: the new system registers itself with Azure Arc' {
     # writes one line with its time in UTC and what it read at that look: no answer,
     # or the state of the registration with its parts and the agent of Azure Arc; So that the person sees what
     # Microsoft's command does and asks, and no look of the wait is silent or repeats an older look; As measured by
-    # the lines in their order, the count of the lines shown when the runner gets each next line, and the length of
-    # every line.
+    # the lines in their order, the count of the lines shown when each next line is written (in the task, in the
+    # script on the new system and in the runner), the masked sign-in line, and the length of every line.
     It 'S-NEW-14: Microsoft''s lines are shown as they come, and every look at the registration writes what it read' {
         $menu = @('Available solution updates:', '1. 12.2611.1004.13', 'Please select an update option (1-1)')
         $global:HVNew.ArcSays = @($menu)

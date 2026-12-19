@@ -213,25 +213,34 @@ Describe 'Step 15, task 15.3: Azure validates the plan' {
 
     # Given a server that Azure lists as registered and connected in the resource group, with its roles, the two
     # secrets and six free addresses, but with no device record and no extension of Azure Local (the registration
-    # installs none); When task 15.3 runs; Then it waits for no extension and asks Azure for no check of the server:
-    # in the order of Microsoft's create-cluster template it adds the server (its device record, of the kind HCI with
-    # nothing set), notes it, reads it back, makes the empty record of the cluster and sends the settings in validate
-    # mode; a device record that is there already is left as it is; and a device record that Azure took but that is
-    # not there a minute later fails the task before the cluster is made; and the Command line of its head names the
-    # server and the cluster, or says it in short words when names of 15 characters would run past the console; So
-    # that Azure's validation begins as soon as the server is registered, and Azure installs its extensions once the
-    # server is added; As measured by the requests in their order, the body of the device record, the record of what
-    # was made, the rows, the lines and the length of the Command line.
-    It 'S-FORM-23: task 15.3 adds the registered server as Microsoft''s template does and begins the validation at once' {
+    # installs none); When task 15.3 runs; Then it asks Azure for no check of the server: in the order of Microsoft's
+    # create-cluster template it adds the server (its device record, of the kind HCI with nothing set), notes it and
+    # reads it back, waits until Azure lists its four extensions as Succeeded, writing one line with its time at
+    # every look, and only then makes the empty record of the cluster and sends the settings in validate mode; a
+    # device record that is there already is left as it is; a device record that Azure took but that is not there a
+    # minute later, or an extension that failed, fails the task before the cluster is made; and the Command line of
+    # its head names the server and the cluster, or says it in short words when names of 15 characters would run past
+    # the console; So that Azure's validation gets a plan that it takes, as soon as the server is ready for it; As
+    # measured by the requests in their order, the body of the device record, the record of what was made, the rows,
+    # the lines of the wait and their place before the record of the cluster, and the Command line (both forms).
+    It 'S-FORM-23: task 15.3 adds the server, waits for its four extensions, then begins the validation' {
         $run = Invoke-FormRun -Ids '15.3' -Answers 'y', '', '' -Typed $script:Local
         (Get-FormRow $run '15.3').Result | Should -Be 'OK'
         @($global:HVForm.Azure.Requests) | Should -Be @('PUT device', 'PUT cluster', 'PUT settings')
         "$($global:HVForm.Azure.DeviceBody)" | Should -Be '{"kind":"HCI","properties":{}}'
         @(Get-HVGiven | Where-Object { $_.what -eq 'device' -and $_.where -eq 'machine AZN-01' }).Count | Should -Be 1
-        $made = 'OK made: the device record of AZN-01: the server is added; Azure installs its extensions now'
-        @($global:HVLines | Where-Object { $_ -eq $made }).Count | Should -Be 1
+        $lines = @($global:HVLines)
+        $made = [array]::IndexOf($lines, 'OK made: the device record of AZN-01: the server is added; Azure installs its extensions now')
+        $looks = @(0..($lines.Count - 1) | Where-Object { $lines[$_] -match '^INFO \d\d:\d\dZ extensions on AZN-01: ' })
+        $in = [array]::IndexOf($lines, "OK Azure's four extensions are installed on the server.")
+        $cluster = [array]::IndexOf($lines, 'OK made: the record of the cluster AZL-NEW in Azure (empty until the deployment)')
+        $looks.Count | Should -Be 2
+        ($made -lt $looks[0] -and $looks[-1] -lt $in -and $in -lt $cluster) | Should -BeTrue -Because 'device, wait, then the cluster'
+        $lines[$looks[0]] | Should -Match 'extensions on AZN-01: LcmController Creating, DeviceManagementExtension not there'
         Set-HVFormRun
         $global:HVForm.Azure.Devices = @('AZN-01')
+        $global:HVForm.Azure.Installing = $true
+        $global:HVForm.Azure.ExtensionLag = 0
         $there = Invoke-FormRun -Ids '15.3' -Answers 'y', '', '' -Typed $script:Local
         (Get-FormRow $there '15.3').Result | Should -Be 'OK'
         @($global:HVForm.Azure.Requests) | Should -Be @('PUT cluster', 'PUT settings')
@@ -242,11 +251,20 @@ Describe 'Step 15, task 15.3: Azure validates the plan' {
         (Get-FormRow $gone '15.3').Result | Should -Be 'FAIL'
         (Get-FormRow $gone '15.3').Detail | Should -Match 'Azure took the device record of AZN-01, but it is not there a minute later'
         @($global:HVForm.Azure.Requests) | Should -Be @('PUT device')
+        Set-HVFormRun
+        $global:HVForm.Azure.ExtensionFails = 'EdgeRemoteSupport'
+        $failed = Invoke-FormRun -Ids '15.3' -Answers 'y', '', '' -Typed $script:Local
+        (Get-FormRow $failed '15.3').Result | Should -Be 'FAIL'
+        (Get-FormRow $failed '15.3').Detail | Should -Match 'an extension of Azure Local did not install \(AZN-01 EdgeRemoteSupport Failed\)'
+        @($global:HVForm.Azure.Requests) | Should -Be @('PUT device')
         # the Command line of the head names the server and the cluster, and never runs past the console with long names
-        Mock Get-FormPlace { @{ Servers = @(@{ name = 'AZN-01-ABCDEFGH' }); Cluster = 'AZL-NEW-ABCDEFG'; Subscription = '' } }
         Mock Get-FormValidateLeftOut { '' }
         Mock Get-FormPlanLines { @() }
         Mock Test-ChapterTwoAzureWindow { $false }
+        $named = @{ Data = @{ Place = $null }; What = @(); Ask = ''; Command = '' }
+        $null = Set-FormValidatePlan -Ctx @{} -Step $named
+        $named.Command | Should -Be 'the device record of AZN-01, the record of AZL-NEW, its settings in validate mode'
+        Mock Get-FormPlace { @{ Servers = @(@{ name = 'AZN-01-ABCDEFGH' }); Cluster = 'AZL-NEW-ABCDEFG'; Subscription = '' } }
         $head = @{ Data = @{ Place = $null }; What = @(); Ask = ''; Command = '' }
         $null = Set-FormValidatePlan -Ctx @{} -Step $head
         ('      Command: ' + $head.Command).Length | Should -BeLessOrEqual 104
