@@ -164,6 +164,18 @@ function global:Install-HVInstallFileMocks {
     Mock Build-ChapterTwoInstallImage { New-HVInstallImage -Iso $Iso -Stage $Stage -Out $Out -Label $Label }
 }
 
+# The script of task 14.3 that shuts Windows down from inside, as a copy whose call of shutdown.exe is replaced by a
+# stand-in: it counts the call in HVShutCalled and ends with the exit code in HVShutExit. A copy in which a call of
+# shutdown is left throws: nothing is run. The real script would shut down the computer of the test.
+function global:ConvertTo-HVShutStub {
+    param([string]$Text)
+    $call = "& shutdown.exe /s /f /t 10 /d p:4:1 /c 'HyperV-Node-Setup, task 14.3: the server is installed anew' 2>&1"
+    if (-not $Text.Contains($call)) { throw 'test guard: the call of shutdown.exe was not found: nothing is run' }
+    $copy = $Text.Replace($call, '$global:HVShutCalled++; $global:LASTEXITCODE = $global:HVShutExit; ''the stand-in''')
+    if ($copy -match '(?i)(&\s*shutdown|shutdown(\.exe)?\s+/)') { throw 'test guard: a call of shutdown is left: nothing is run' }
+    return [scriptblock]::Create($copy)
+}
+
 # The read of one disk, for a test that runs the script of the boot mirror: it answers from the sample file of the
 # disk that the script selected, as the tool of the installer would, and says that there is no such disk otherwise.
 $global:HVPickDetail = @('@echo off', 'setlocal', 'set N=',
