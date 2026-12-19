@@ -586,8 +586,11 @@ a server in the field, and each is a line that the wizard reads before it acts:
   installed". Task 15.3 now waits after the device record until Azure lists all four as Succeeded,
   writing one line with its time and their states at every look, and only then makes the record of
   the cluster and sends the plan, as the order of Microsoft's template waits for the device record.
-  An extension that failed, or four that are not in after 30 minutes, fail the task before the
-  record of the cluster is made (S-FORM-23).
+  A read of the extensions that fails is said with its time and looked at again, up to the limit
+  of reads that may fail in a row. An extension that failed (said with its server on a line of its
+  own), reads that keep failing, or four that are not in after 30 minutes, fail the task before
+  the record of the cluster is made, each with a short reason that fits one line of the console
+  (S-FORM-23, now in its own test file).
 - **19 December 2026: task 15.3 adds the registered server and begins Azure's validation at once.**
   The registration of task 14.9 installs no extension of Azure Local on the server: Azure installs
   them once the server is added to a cluster. Task 15.3 waited for those extensions first, and so

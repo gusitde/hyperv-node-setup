@@ -71,28 +71,31 @@ function Read-FormExtensionLook {
 }
 
 # Waits until Azure has installed the four extensions on every server of the plan, after the servers were added. It
-# looks every FormWatch.Seconds, never after the last look; a read that fails is said and the task looks again, up
-# to FormWatch.Misses in a row. Throws, in words short enough for one line of the console, when one failed (Azure
-# shows why at the machine, under Extensions), or when they are not in after FormWatch.Extensions minutes: Azure's
-# validation refuses a plan until they are.
+# looks at once and then every FormWatch.Seconds, for FormWatch.Extensions minutes in all; a read that fails is
+# said with its time and the task looks again, up to FormWatch.Misses in a row. An extension that failed is said
+# with its server on a line of its own. Throws with a fixed short reason, which fits one line of the console: an
+# extension did not install, Azure could not be read, or the extensions are not in after the minutes of the wait.
+# Azure's validation refuses a plan until they are.
 function Wait-FormExtensions {
     param($Place)
-    $looks = [math]::Max(1, [int]([int]$script:FormWatch.Extensions * 60 / [int]$script:FormWatch.Seconds))
+    $looks = 1 + [math]::Max(1, [int]([int]$script:FormWatch.Extensions * 60 / [int]$script:FormWatch.Seconds))
     $misses = 0
     for ($look = 1; $look -le $looks; $look++) {
         if ($look -gt 1) { Start-Sleep -Seconds ([int]$script:FormWatch.Seconds) }
         try { $open = @(Read-FormExtensionLook -Place $Place); $misses = 0 }
         catch {
             $misses++
-            if ($misses -ge [int]$script:FormWatch.Misses) { throw "Azure could not be read $misses times in a row: try this step again" }
-            Write-ChapterTwoWrapped -Status 'WARN' -Text "$(Get-ChapterTwoClock) Azure could not be read ($($_.Exception.Message)). The task looks again."
+            if ($misses -ge [int]$script:FormWatch.Misses) { throw "Azure could not be read $misses times in a row: choose this step again" }
+            $why = (("$($_.Exception.Message)" -split "`r?`n")[0]).Trim()
+            Write-ChapterTwoWrapped -Status 'WARN' -Text "$(Get-ChapterTwoClock) Azure could not be read ($why). The task looks again."
             continue
         }
         if ($open.Count -eq 0) { Write-Line 'OK' "Azure's four extensions are installed on the server."; return }
         $failed = @($open | Where-Object { $_ -match ' (Failed|Canceled) on ' })
-        if ($failed.Count -gt 0) { throw "$(($failed[0] -split ' ')[0]) failed on $(($failed[0] -split ' on ')[-1]): see its Extensions in Azure" }
+        foreach ($one in $failed) { Write-ChapterTwoWrapped -Status 'WARN' -Text "$($one): Azure shows why at the machine, under Extensions" }
+        if ($failed.Count -gt 0) { throw 'an extension did not install (see above): choose this step again' }
     }
-    throw "the four extensions are not in after $($script:FormWatch.Extensions) minutes: try this step again"
+    throw "the extensions are not in after $($script:FormWatch.Extensions) minutes: choose this step again"
 }
 
 # Reads everything that must be there, in the order in which it is made. Returns @{ Machines; VaultUri }: the ids

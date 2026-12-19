@@ -15,12 +15,8 @@ function global:Set-HVFormRun {
     $a.Roles['aaaaaaaa-0000-0000-0000-000000000001'] = $server
     $a.Roles["$($a.Service)"] = @('Azure Connected Machine Resource Manager')
     $a.Named = @('AZL-NEW-LocalAdminCredential', 'AZL-NEW-AzureStackLCMUserCredential')
-    $a.Devices = @()
-    $a.DeviceBody = ''
-    $a.DeviceTakes = $true
-    $a.Installing = $false
-    $a.ExtensionLag = 1
-    $a.ExtensionFails = ''
+    $a.Devices = @(); $a.DeviceBody = ''; $a.DeviceTakes = $true
+    $a.Installing = $false; $a.ExtensionLag = 1; $a.ExtensionFails = ''; $a.ExtensionReadFails = 0
     $a.Cluster = $false
     $a.Settings = @{ There = $false; Mode = ''; State = ''; Body = $null; Parts = @(); Left = @() }
     $net = @{ name = 'Check the network'; status = 'Success' }
@@ -129,9 +125,10 @@ function global:Get-HVFormRunJson {
 
 # What Azure lists of the extensions of the server: none until its device record is made; then, for as many reads as
 # ExtensionLag says, only the first one while it is made; then all four, installed (ExtensionFails names one that
-# failed).
+# failed). The first ExtensionReadFails reads fail, as a read of Azure that is not answered.
 function global:Get-HVFormExtensionsJson {
     $a = $global:HVForm.Azure
+    if ($a.ExtensionReadFails -gt 0) { $a.ExtensionReadFails--; throw 'Azure answered 503 to a read of extensions' }
     $one = { param($type, $state) [pscustomobject]@{ name = "AzureEdge$type"; properties = [pscustomobject]@{ type = $type; provisioningState = $state } } }
     if (-not $a.Installing) { return [pscustomobject]@{ value = @() } }
     if ($a.ExtensionLag -gt 0) { $a.ExtensionLag--; return [pscustomobject]@{ value = @(& $one 'LcmController' 'Creating') } }

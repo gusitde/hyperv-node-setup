@@ -100,7 +100,8 @@ function Initialize-FormDevices {
             if (Test-ChapterTwoAzureThere -Path $path) { $there = $true; break }
             Start-Sleep -Seconds 5
         }
-        if (-not $there) { throw "no device record of $name a minute later: try this step again" }
+        if (-not $there) { Write-ChapterTwoWrapped -Status 'WARN' -Text "no device record of $name a minute after Azure took it" }
+        if (-not $there) { throw 'no device record a minute later: choose this step again' }
         Write-ChapterTwoWrapped -Status 'OK' -Text "made: the device record of $($name): the server is added; Azure installs its extensions now"
     }
 }
