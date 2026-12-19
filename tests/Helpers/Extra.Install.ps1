@@ -170,14 +170,20 @@ function global:Install-HVInstallFileMocks {
 }
 
 # The script of task 14.3 that shuts Windows down from inside, as a copy whose call of shutdown.exe is replaced by a
-# stand-in: it counts the call in HVShutCalled and ends with the exit code in HVShutExit. A copy in which a call of
-# shutdown is left throws: nothing is run. The real script would shut down the computer of the test.
+# stand-in: it counts the call in HVShutCalled and ends with the exit code in HVShutExit. The real script would shut
+# down the computer of the test, so the copy is run only when it calls nothing but its two reads (Get-CimInstance,
+# Where-Object) and the one method it uses (Trim); a copy that calls anything else throws: nothing is run.
 function global:ConvertTo-HVShutStub {
     param([string]$Text)
     $call = "& shutdown.exe /s /f /t 10 /d p:4:1 /c 'HyperV-Node-Setup, task 14.3: the server is installed anew' 2>&1"
     if (-not $Text.Contains($call)) { throw 'test guard: the call of shutdown.exe was not found: nothing is run' }
     $copy = $Text.Replace($call, '$global:HVShutCalled++; $global:LASTEXITCODE = $global:HVShutExit; ''the stand-in''')
-    if ($copy -match '(?i)(&\s*shutdown|shutdown(\.exe)?\s+/)') { throw 'test guard: a call of shutdown is left: nothing is run' }
+    $ast = [System.Management.Automation.Language.Parser]::ParseInput($copy, [ref]$null, [ref]$null)
+    $commands = @($ast.FindAll({ param($a) $a.GetType().Name -eq 'CommandAst' }, $true) | ForEach-Object { "command $($_.GetCommandName())" })
+    $member = { param($a) $a.GetType().Name -like '*InvokeMemberExpressionAst' }
+    $methods = @($ast.FindAll($member, $true) | ForEach-Object { "method $($_.Static) $($_.Member)" })
+    $odd = @(($commands + $methods) | Where-Object { $_ -notin 'command Get-CimInstance', 'command Where-Object', 'method False Trim' })
+    if ($odd.Count -gt 0) { throw "test guard: the copy calls more than its reads ($($odd -join '; ')): nothing is run" }
     return [scriptblock]::Create($copy)
 }
 

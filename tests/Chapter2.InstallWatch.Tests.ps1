@@ -171,7 +171,8 @@ Describe 'Step 14, task 14.5: an install that does not come through' {
     # of task 14.3; When the server refuses (it has a VM now), or the remote session breaks as Windows goes down, or
     # the task is tried again after it failed, or the server went off before the second try; Then a refusal fails the
     # task, a broken session is said and the power of the server decides, a second try does not carry the first try's
-    # shutdown into its row, and a server that is off gets no request; So that a server is never shut down under a VM
+    # shutdown into its row, and a server that is off gets no request while what was read of it is still kept for
+    # task 14.5; So that a server is never shut down under a VM
     # that came after it was read, and a session that breaks as Windows goes down is no false failure; As measured by
     # the rows, the lines and the calls.
     It 'S-INS-15: a server that has a VM now refuses the shutdown from inside, and a broken session is judged by power' {
@@ -202,12 +203,14 @@ Describe 'Step 14, task 14.5: an install that does not come through' {
         Mock Get-ChapterTwoServerPower { 'Off' }
         Mock Set-ChapterTwoServerPower { throw 'a server that is off gets no request' }
         $data = @{ Force = $false; Inside = $true; Lost = 'left by a first try' }
-        Invoke-InstallShutStep -Ctx @{ Idrac = @{ Session = @{}; Plan = @{ name = 'AZN-01' }; Index = '1' } } -Step @{ Data = $data }
+        $ctx = @{ Idrac = @{ Session = @{}; Plan = @{ name = 'AZN-01' }; Index = '1' }; ServerRead = @{ Name = 'OLD-N1'; Disk = 5 } }
+        Invoke-InstallShutStep -Ctx $ctx -Step @{ Data = $data }
         "$($data.Inside)|$($data.Lost)" | Should -Be 'False|'
+        "$((Read-ChapterTwoParameters).install.readBefore.'1')" | Should -Match '\AOLD-N1, \d{4}-'
     }
 
     # Given the script that task 14.3 sends to a server, run here as a copy whose call of shutdown.exe is a stand-in
-    # (the real call would shut down the computer of the test; a copy that still holds a call is never run); When it
+    # (the real call would shut down the computer of the test; a copy that calls more than its reads is never run); When it
     # runs for a server with another service tag, with a VM, with its own entry alone, without Hyper-V, with a list
     # of VMs that cannot be read, and for each exit code of shutdown.exe; Then it refuses before the stand-in for
     # another tag and a VM, goes on for the server alone and without Hyper-V, throws when the VMs cannot be read,
@@ -238,6 +241,9 @@ Describe 'Step 14, task 14.5: an install that does not come through' {
         { & $copy 'ABC1231' } | Should -Throw '*Access denied*'
         $global:HVShutCalled | Should -Be 5
         { ConvertTo-HVShutStub -Text 'shutdown /s /t 0' } | Should -Throw '*nothing is run*'
+        foreach ($more in 'Stop-Computer -Force', '[System.Diagnostics.Process]::Start(''x'')', '$x.Kill()', '& "shutdown.exe" /s') {
+            { ConvertTo-HVShutStub -Text ("$script:InstallShutInsideScript" + "`n$more") } | Should -Throw '*calls more than its reads*'
+        }
     }
 
     # Given an iDRAC that does not reach this server, one that refuses the offer at once without asking this server

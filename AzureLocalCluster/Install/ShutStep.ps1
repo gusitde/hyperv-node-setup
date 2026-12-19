@@ -167,8 +167,9 @@ function Invoke-InstallShutInside {
 
 # The work of the task. The system is asked to shut down, and the task waits, ten minutes at most; a system that
 # was read is then shut down from inside after the typed service tag. Only a server on which this wizard's own
-# install has not ended is switched off hard, when it is still on after two minutes. A server that went off before
-# a second try of the task gets no request: its iDRAC would refuse it.
+# install has not ended is switched off hard, when it is still on after two minutes. What was read of the system is
+# kept first, for task 14.5. A server that went off meanwhile (during the question, or before a second try of the
+# task) gets no request: its iDRAC would refuse it.
 function Invoke-InstallShutStep {
     param($Ctx, $Step)
     $session = $Ctx.Idrac.Session
@@ -176,8 +177,8 @@ function Invoke-InstallShutStep {
     $read = $Ctx.ServerRead
     $Step.Data.Inside = $false
     $Step.Data.Lost = ''
-    if ((Get-ChapterTwoServerPower -Session $session) -eq 'Off') { return }
     if ($read) { try { Save-InstallServerRead -Index "$($Ctx.Idrac.Index)" -Name "$($read.Name)" -Disk ([int]$read.Disk) } catch { $null = $_ } }
+    if ((Get-ChapterTwoServerPower -Session $session) -eq 'Off') { return }
     Write-Line 'INFO' "The system of $name is asked to shut down. The task waits until the server is off."
     Set-ChapterTwoServerPower -Session $session -Kind 'GracefulShutdown'
     if (-not $Step.Data.Force) {
