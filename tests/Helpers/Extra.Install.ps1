@@ -16,7 +16,8 @@ function global:Set-HVInstall {
     $ports[2].SpeedMbps = 1000
     $global:HVInstall = @{ Sent = [System.Collections.Generic.List[string]]::new(); Media = @{ Inserted = $false; Image = '' }; Ports = $ports
         ShutsDown = $true; Refuses = ''; Own = @('10.10.50.5'); Typed = @('Pass-word-of-the-test-1', 'Pass-word-of-the-test-1'); TypedAt = 0
-        Server = @{ Served = [long]65536; Reached = [long]65535; Requests = [long]2; Refused = [long]0; LastRefused = ''; Signs = @() }
+        Server = @{ Served = [long]65536; Reached = [long]65535; Requests = [long]2; Refused = [long]0; LastRefused = ''; Signs = @(); Probed = [long]0 }
+        Reaches = $true; ProbeRefusal = ''
         Opened = 0; Closed = 0; Allowed = @(); Built = 0; BuildFails = $false; Stage = @{}; Label = ''; Source = ''; File = ''
         Minute = 0; ReadsFrom = 1; SignAt = 3; SignHost = 'AZN-01'; Answers = $true; Screens = 0; BootDisk = 5; RulesClosed = @()
         ForcedOff = $true; Inside = [System.Collections.Generic.List[string]]::new(); InsideShutsDown = $true; InsideSays = ''; InsideBreaks = $false }
@@ -38,11 +39,29 @@ function global:Set-HVInstallChange {
     $said = "$($Body.ResetType)$($Body.Image)$($Body.Attributes.'ServerBoot.1.FirstBootDevice')"
     $w.Sent.Add(("$Method $what $said").Trim())
     if ($w.Refuses -and $what -like "*$($w.Refuses)*") { $answer.Status = 400; $answer.Text = 'the iDRAC of the test refuses this'; return $answer }
+    if ($what -eq 'VirtualMedia.InsertMedia' -and "$($Body.Image)" -like '*/probe.iso') { return (Get-HVInstallProbe) }
     if ($what -eq 'ComputerSystem.Reset' -and "$($Body.ResetType)" -eq 'On') { $global:HVIdrac.Power = 'On' }
     if ($what -eq 'ComputerSystem.Reset' -and "$($Body.ResetType)" -eq 'GracefulShutdown' -and $w.ShutsDown) { $global:HVIdrac.Power = 'Off' }
     if ($what -eq 'ComputerSystem.Reset' -and "$($Body.ResetType)" -eq 'ForceOff' -and $w.ForcedOff) { $global:HVIdrac.Power = 'Off' }
     if ($what -eq 'VirtualMedia.InsertMedia') { $w.Media = @{ Inserted = $true; Image = "$($Body.Image)" } }
     if ($what -eq 'VirtualMedia.EjectMedia') { $w.Media = @{ Inserted = $false; Image = '' } }
+    return $answer
+}
+
+# The iDRAC is offered the probe of the run (a file that is not there): it reaches the server of the image (Probed)
+# and refuses the file as a real iDRAC does (RAC0720); it refuses the offer at once without asking the server
+# (ProbeRefusal, as for virtual media without its licence); or it does not reach the server and gives no answer in
+# time.
+function global:Get-HVInstallProbe {
+    $w = $global:HVInstall
+    if ($w.Reaches -and -not $w.ProbeRefusal) { $w.Server.Probed++ }
+    $answer = @{ Status = 0; Json = $null; Location = ''; Token = ''; Text = 'Time out: The operation has timed out' }
+    if (-not $w.Reaches -and -not $w.ProbeRefusal) { return $answer }
+    $info = [pscustomobject]@{ MessageId = 'IDRAC.2.9.RAC0720'; Message = 'Unable to locate the ISO or IMG image file in the network share.' }
+    if ($w.ProbeRefusal) { $info = [pscustomobject]@{ MessageId = 'IDRAC.2.9.LIC501'; Message = "$($w.ProbeRefusal)" } }
+    $answer.Status = 400
+    $answer.Text = ''
+    $answer.Json = [pscustomobject]@{ error = [pscustomobject]@{ '@Message.ExtendedInfo' = @($info) } }
     return $answer
 }
 
@@ -138,7 +157,7 @@ function global:Install-HVInstallFileMocks {
         $w.Allowed = @($Allowed)
         $w.File = $File
         $base = "http://${Address}:47311/word-of-the-run"
-        @{ Server = $w.Server; Port = 47311; Rule = 'rule of the test'; Url = "$base/media.iso"; Alive = "$base/alive" }
+        @{ Server = $w.Server; Port = 47311; Rule = 'rule of the test'; Url = "$base/media.iso"; Alive = "$base/alive"; Probe = "$base/probe.iso" }
     }
     Mock Close-ChapterTwoMediaServer { $global:HVInstall.Closed++ }
     Mock Close-ChapterTwoMediaRule { $global:HVInstall.RulesClosed += [int]$Port }

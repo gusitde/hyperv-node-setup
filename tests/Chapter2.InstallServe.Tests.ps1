@@ -69,6 +69,8 @@ Describe 'Step 14: the server for the install image, for real on the loopback ad
             $part.Bytes[99] | Should -Be 199
             (Get-ServeAnswer -Url "http://localhost:$port/another-word/media.iso").Status | Should -Be 404
             (Get-ServeAnswer -Url "$base/media.iso" -From 5000 -To 6000).Status | Should -Be 416
+            (Get-ServeAnswer -Url "$base/probe.iso").Status | Should -Be 404
+            $server.Probed | Should -Be 1
             (Get-ServeAnswer -Url "$base/alive?host=AZN-01&ip=10.10.50.11").Status | Should -Be 200
             @($server.Signs).Count | Should -Be 1
             $server.Signs[0] | Should -Match '\?host=AZN-01&ip=10\.10\.50\.11\z'
@@ -83,7 +85,9 @@ Describe 'Step 14: the server for the install image, for real on the loopback ad
         $closed.Start()
         try {
             (Get-ServeAnswer -Url "http://localhost:$other/w/media.iso").Status | Should -Be 403
-            $closed.Refused | Should -Be 1
+            (Get-ServeAnswer -Url "http://localhost:$other/w/probe.iso").Status | Should -Be 403
+            $closed.Probed | Should -Be 0
+            $closed.Refused | Should -Be 2
             $closed.LastRefused | Should -BeIn '127.0.0.1', '::1'
             $closed.Served | Should -Be 0
         }

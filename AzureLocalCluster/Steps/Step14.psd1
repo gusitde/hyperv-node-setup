@@ -127,7 +127,12 @@
                 'reaches, the Azure Local image when the parameters do not name it, and the password of the',
                 'local administrator of the new system, twice, never shown. The disk that the system goes on',
                 'is the boot mirror, by the number that the old system of the server gave it (task 14.3 read',
-                'it; it is asked when nobody could read it). Then it builds the install image of this server:',
+                'it; it is asked when nobody could read it). Before anything is built, the iDRAC is offered a',
+                'file of this run that is not there: this server sees the request, which proves in seconds',
+                'that the network lets the iDRAC reach it on the port. Without that request the task fails',
+                'and builds nothing: it says which address and port the iDRAC must reach when the iDRAC gave',
+                'no answer in time, and shows the iDRAC''s own words when it refused the offer itself (virtual',
+                'media without its licence, a drive in use). Then it builds the install image of this server:',
                 'the Azure Local image, with an answer file (the new name AZN-01, the time zone, the password',
                 'in the form that Setup reads, and that one disk) and two scripts. One is put into the',
                 'installer and runs before Windows Setup: it proves by the model of the disk (DELLBOSS) that',
@@ -143,7 +148,9 @@
                 'the install then needs no hand at the console. Windows Setup asks a question that no script',
                 'can answer when its disk still holds a system, so the disk is cleaned before Setup starts.',
                 'And on a server with an HBA the first disk that the installer sees is a data drive: the disk',
-                'is named and proven, never guessed. The image must be of the version the cluster runs.'
+                'is named and proven, never guessed. The image must be of the version the cluster runs. A',
+                'network that keeps the iDRAC from this server is found before the five minutes of the build,',
+                'not after them.'
             )
             Risk = @(
                 'the install image holds the password of the local administrator in the form that Setup reads',
@@ -153,7 +160,7 @@
                 'window is closed while the step runs, the image stays until this task runs again, which',
                 'deletes it first.'
             )
-            Command = 'Mount-WindowsImage; New-NetFirewallRule; (the image is built); VirtualMedia.InsertMedia'
+            Command = 'New-NetFirewallRule; InsertMedia (probe); Mount-WindowsImage (the image); InsertMedia'
             Shows = @()
             Ask = 'Make the install media for AZN-01 and offer it to its iDRAC?'
             Word = ''

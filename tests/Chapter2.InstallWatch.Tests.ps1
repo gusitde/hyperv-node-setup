@@ -1,8 +1,9 @@
 # Step 14 of chapter 2, task 14.5 for real, when the install does not come through: an iDRAC that never reads
 # the image, a new system that calls under another name, and a task that is reached without its image or on a
-# server that is switched on (S-INS-7 to S-INS-9); and the number of the boot mirror that an earlier run kept
-# (S-INS-13). The stand-in is Helpers/Extra.Install.ps1: no test reaches a real iDRAC, opens a port, builds an
-# image or waits. Fictional names only. ASCII only.
+# server that is switched on (S-INS-7 to S-INS-9); the number of the boot mirror that an earlier run kept
+# (S-INS-13); the shutdown from inside of task 14.3 (S-INS-14 to S-INS-16); and the proof of task 14.4 that the
+# iDRAC reaches this server before the image is built (S-INS-17). The stand-in is Helpers/Extra.Install.ps1: no
+# test reaches a real iDRAC, opens a port, builds an image or waits. Fictional names only. ASCII only.
 
 BeforeAll {
     . (Join-Path $PSScriptRoot 'Helpers/Load.ps1')
@@ -209,5 +210,31 @@ Describe 'Step 14, task 14.5: an install that does not come through' {
         @((& $at 'Win32_BIOS'), $tag, (& $at 'Msvm_ComputerSystem'), $vms, $down) | Should -Be @(0, 1, 3, 5, 6)
         $texts[$down + 1] | Should -Match '\Aif \(\$LASTEXITCODE -in 0, 1115, 1190\) \{ return '''' \}\z'
         "$($script:InstallShutInsideScript.Ast.ParamBlock.Parameters[0].Name)" | Should -Be '$Tag'
+    }
+
+    # Given an iDRAC that does not reach this server, and one that refuses the offer at once without asking this server
+    # (virtual media without its licence); When task 14.4 runs; Then it fails before the image is built: for the
+    # first it says which iDRAC cannot reach which address and port of this server, for the second it shows the
+    # iDRAC's own words and does not blame the network; nothing is built, and the step closes what it opened as
+    # always; So that the true cause costs well under a minute instead of a five-minute build and a time-out; As
+    # measured by the rows, the builder, the line and what the step closed.
+    It 'S-INS-17: task 14.4 proves that the iDRAC reaches this server before it builds the image' {
+        $global:HVIdrac.Power = 'Off'
+        $global:HVInstall.Reaches = $false
+        $run = Invoke-InsRun -Ids '14.1', '14.4' -Answers 'y', 'root', 'y', '5', '1', '', ''
+        $want = 'the iDRAC \(10\.10\.60\.11\) cannot reach this server at 10\.10\.50\.5, port 47311: the network between them'
+        "$((Get-InsRow $run '14.4').Result)|$((Get-InsRow $run '14.4').Detail)" | Should -Match "\AFAIL\|.*$want must let it\. Nothing was built\z"
+        $global:HVInstall.Built | Should -Be 0
+        $global:HVInstall.Closed | Should -Be 1
+        $asked = 'INFO The iDRAC is asked to reach this server at 10.10.50.5, port 47311, before the image is built.'
+        @($global:HVLines | Where-Object { $_ -eq $asked }).Count | Should -Be 1
+        Reset-InsWorld
+        $global:HVIdrac.Power = 'Off'
+        $global:HVInstall.ProbeRefusal = 'A required license is missing or expired.'
+        $lic = Invoke-InsRun -Ids '14.1', '14.4' -Answers 'y', 'root', 'y', '5', '1', '', ''
+        $want = 'did not ask this server at 10\.10\.50\.5, port 47311 for the file it was offered \(.*HTTP 400: A required license'
+        (Get-InsRow $lic '14.4').Detail | Should -Match "$want is missing or expired\.\)\)\. Nothing was built\z"
+        (Get-InsRow $lic '14.4').Detail | Should -Not -Match 'network'
+        $global:HVInstall.Built | Should -Be 0
     }
 }

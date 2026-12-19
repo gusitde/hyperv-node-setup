@@ -84,12 +84,34 @@ function Invoke-InstallMediaStep {
     $install.Image = Join-Path $install.Folder 'media.iso'
     $install.Media = Open-ChapterTwoMediaServer -File $install.Image -Address $install.Own -Allowed @("$($session.Address)", "$($install.Plan.Address)")
     [System.IO.File]::WriteAllText((Join-Path $install.Folder 'port'), "$($install.Media.Port)")
+    Test-InstallMediaPath -Ctx $Ctx -Install $install
     Write-Line 'INFO' "The install goes to disk $($install.Plan.Disk), the boot mirror: the installer proves it by its model first."
     Write-Line 'INFO' "The install image of $($install.Plan.Name) is built from $(Split-Path -Leaf $install.Plan.Image): about five minutes."
     $install.Bytes = Write-InstallMedia -Install $install
     Write-Line 'INFO' "The iDRAC is given the image as its virtual drive: it reads it from $($install.Own), port $($install.Media.Port)."
     Dismount-ChapterTwoMedia -Session $session
-    Mount-ChapterTwoMedia -Session $session -Url "$($install.Media.Url)"
+    Mount-ChapterTwoMedia -Session $session -Url "$($install.Media.Url)" -Seconds 180
+}
+
+# Proves in seconds, before the image is built, that the iDRAC reaches this server: it is offered a file of this run
+# that is not there (probe.iso). It asks this server for it, is refused, and says so; the server counts the request.
+# Without a request the task fails, and nothing is built. When the iDRAC gave no answer in time, the network does
+# not let it reach this server on the port. When it answered, its own words say why: virtual media without its
+# licence or detached, a drive in use, an earlier offer that still runs.
+function Test-InstallMediaPath {
+    param($Ctx, $Install)
+    $session = $Ctx.Idrac.Session
+    $media = $Install.Media
+    $where = "$($Install.Own), port $($media.Port)"
+    Write-Line 'INFO' "The iDRAC is asked to reach this server at $where, before the image is built."
+    Dismount-ChapterTwoMedia -Session $session
+    $said = 'it took the offer without asking this server for the file'
+    try { Mount-ChapterTwoMedia -Session $session -Url "$($media.Probe)" } catch { $said = (("$($_.Exception.Message)" -split "`r?`n")[0]).Trim() }
+    for ($try = 0; $try -lt 5 -and [long]$media.Server.Probed -eq 0; $try++) { Start-Sleep -Seconds 2 }
+    if ([long]$media.Server.Probed -gt 0) { return }
+    $idrac = "the iDRAC ($($session.Address))"
+    if ($said -match '\(no answer: ') { throw "$idrac cannot reach this server at ${where}: the network between them must let it. Nothing was built" }
+    throw "$idrac did not ask this server at $where for the file it was offered ($said). Nothing was built"
 }
 
 # Reads the task back: the virtual drive of the iDRAC holds the image of this run.
