@@ -26,11 +26,12 @@
                 'modules Az.Accounts, Az.Resources, Az.KeyVault and Az.Storage, Microsoft''s own readiness',
                 'checker for Azure Local and its tool that prepares Active Directory for a deployment, and',
                 'the Windows features with the commands for Active Directory, DNS and Group Policy (that tool',
-                'needs the last one to make the unit block the policies from above). These are all the tools',
-                'that a later step needs on this server: what a later step runs on a node or on the new',
-                'server comes with the system there. When one is missing it says which, asks once, and',
-                'installs the missing ones: the modules from the PowerShell Gallery, the features from',
-                'Windows itself. Then it reads that each module carries a valid signature of Microsoft.'
+                'needs the last one to make the unit block the policies from above). With Hyper-V, which',
+                'chapter 1 sets up, these are all the tools that a later step needs on this server: what a',
+                'later step runs on a node or on the new server comes with the system there. When one is',
+                'missing it says which, asks once, and installs the missing ones: the modules from the',
+                'PowerShell Gallery, the features from Windows itself. Then it reads that each module carries',
+                'a valid signature of Microsoft.'
             )
             Why = @(
                 'the reads of this step sign in to Azure and read Active Directory. A plain Windows Server',

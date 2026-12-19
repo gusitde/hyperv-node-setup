@@ -1,7 +1,8 @@
 # The tools that chapter 2 needs on the server the wizard runs on, one row each: every module and feature whose
 # commands a step runs on this server, and the features that those modules need in turn (Microsoft's tool for
-# Active Directory makes its unit block the policies from above with the commands of GPMC). What a step runs on a
-# node of the old cluster or on the new server comes with the system there, and is not in this list. A plain
+# Active Directory makes its unit block the policies from above with the commands of GPMC). Hyper-V, whose
+# commands step 10 runs here, is not in it: chapter 1 sets it up (step 1). What a step runs on a node of the old
+# cluster or on the new server comes with the system there, and is not in this list. A plain
 # Windows Server has none of them. Task 7.1 reads them and, after one yes, installs the ones that are missing
 # (Tools/Step.ps1).
 #   Kind     gallery: a PowerShell module of Microsoft from the PowerShell Gallery; feature: a Windows feature that

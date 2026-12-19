@@ -581,9 +581,9 @@ a server in the field, and each is a line that the wizard reads before it acts:
   and nothing was made. Task 7.1, the first task of chapter 2, now reads and installs GPMC with
   the other tools after its one yes, and task 15.1 is left out with that reason, before any
   password is asked, while GPMC is missing. Every command that chapter 2 runs on this server was
-  counted again: these nine tools (six modules, three Windows features) are all that a later step
-  needs here. What a step runs on a node of the old cluster or on the new server comes with the
-  system there.
+  counted again: with Hyper-V, which chapter 1 sets up, these nine tools (six modules, three
+  Windows features) are all that a later step needs here. What a step runs on a node of the old
+  cluster or on the new server comes with the system there.
 - **18 December 2026: step 10 makes its sums for real.** Tasks 10.1 to 10.4 were a dry run.
   Task 10.1 now asks which cluster is the old one and which node is freed first (a node that
   this wizard paused is taken without a question), and reads every node, this server with its
