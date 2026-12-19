@@ -1,7 +1,8 @@
 # Step 14 of chapter 2: the server that hands the install image to an iDRAC, run for real on this computer alone
 # (S-INS-12). The two pieces of C# of the install are compiled, each under the name of its version, also in a window
 # that holds the server of an older version already, and the server answers requests on the loopback address: a whole
-# file, a part of it, a wrong path, an address that is not allowed, a file that is not there, and the sign of life. No
+# file, a part of it, a wrong path, an address that is not allowed, a file that is not there, and the sign of life. The
+# lines of the first start that call the wizard are run for real too (S-INS-18), from a second loopback address. No
 # other computer is reached and no firewall rule is made. ASCII only.
 
 BeforeAll {
@@ -109,5 +110,39 @@ Describe 'Step 14: the server for the install image, for real on the loopback ad
         $missing.Start()
         try { (Get-ServeAnswer -Url "http://localhost:$empty/w/media.iso").Status | Should -Be 503 }
         finally { $missing.Stop() }
+    }
+
+    # Given a new system that has two addresses on one network (here 127.0.0.2, the planned one, and the address
+    # that Windows sends from by itself), and the server of the wizard, which takes calls from the planned address
+    # alone; When the lines of the first start that call the wizard are run, for real; Then the call leaves from
+    # the planned address and is kept as the sign of life under the name of this computer, while a call that
+    # Windows sends from its own choice of address is refused; So that a server with a second port on the
+    # management network still reports in; As measured by the address that the server kept with the sign, and by
+    # its count of refusals.
+    It 'S-INS-18: the first start calls the wizard from the planned address, also when the server has another address there' {
+        $type = Initialize-MediaServer
+        $port = Get-ServePort
+        $none = Join-Path (Get-HVFolder) 'not-there.bin'
+        $server = New-Object -TypeName $type -ArgumentList "http://localhost:$port/", $none, 'word', ([string[]]@('127.0.0.2'))
+        $server.Start()
+        try {
+            (Get-ServeAnswer -Url "http://localhost:$port/word/alive?host=AZN-01&ip=127.0.0.2").Status | Should -Be 403
+            $server.Refused | Should -Be 1
+            @($server.Signs).Count | Should -Be 0
+            $lines = @(Get-InstallFirstCallLines -Plan @{ Alive = "http://localhost:$port/word/alive" } -Tries 2 -Seconds 1)
+            $text = (@('$ip = ''127.0.0.2''') + $lines + '$called') -join "`r`n"
+            $said = @(& ([scriptblock]::Create($text)))
+            $said[-1] | Should -Be $true -Because ($said -join ' | ')
+            @($server.Signs).Count | Should -Be 1
+            $server.Signs[0] | Should -Be "127.0.0.2 ?host=$($env:COMPUTERNAME)&ip=127.0.0.2"
+            $server.Refused | Should -Be 1
+        }
+        finally { $server.Stop() }
+        $plan = @{ Address = '10.10.50.11'; Prefix = 24; Gateway = '10.10.50.1'; Dns = @('10.10.50.2'); Mac = '02:00:00:00:01:A3' }
+        $plan.Alive = 'http://10.10.50.5:47311/w/alive'
+        $plan.Wizard = '10.10.50.5'
+        $whole = Get-InstallFirstText -Plan $plan
+        $whole | Should -Not -Match 'WebClient|DownloadString'
+        $whole | Should -Match "Connect\('10\.10\.50\.5', 47311\)"
     }
 }
