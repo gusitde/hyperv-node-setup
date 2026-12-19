@@ -18,10 +18,13 @@ function Get-ChapterTwoServerFacts {
         $cs = Get-CimInstance -ClassName Win32_ComputerSystem -ErrorAction Stop
         $os = Get-CimInstance -ClassName Win32_OperatingSystem -ErrorAction Stop
         $cluster = Get-Service -Name ClusSvc -ErrorAction SilentlyContinue
-        # A server without Hyper-V has no such list: that is no VM. Any other failure of the read is one.
+        # A server without Hyper-V has no such list: that is no VM. Any other failure of the read is one. A VM is an
+        # entry whose name is a GUID: the entry of the server itself has its computer name, and a caption is in the
+        # language of Windows.
         $vms = 0
-        $list = @{ Namespace = 'root\virtualization\v2'; ClassName = 'Msvm_ComputerSystem'; Filter = "Caption = 'Virtual Machine'" }
-        try { $vms = @(Get-CimInstance @list -ErrorAction Stop).Count }
+        $guid = '\A[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}\z'
+        $list = @{ Namespace = 'root\virtualization\v2'; ClassName = 'Msvm_ComputerSystem' }
+        try { $vms = @(Get-CimInstance @list -ErrorAction Stop | Where-Object { "$($_.Name)" -match $guid }).Count }
         catch { if ("$($_.Exception.NativeErrorCode)" -ne 'InvalidNamespace') { throw } }
         $tag = "$((Get-CimInstance -ClassName Win32_BIOS -ErrorAction Stop).SerialNumber)".Trim()
         $state = 'none'

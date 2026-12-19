@@ -95,7 +95,7 @@ function Invoke-InstallMediaStep {
 
 # Proves in seconds, before the image is built, that the iDRAC reaches this server: it is offered a file of this run
 # that is not there (probe.iso). It asks this server for it, is refused, and says so; the server counts the request.
-# Without a request the task fails, and nothing is built. When the iDRAC gave no answer in time, the network does
+# Without a request the task fails, and nothing is built. When the iDRAC's answer timed out, the network does
 # not let it reach this server on the port. When it answered, its own words say why: virtual media without its
 # licence or detached, a drive in use, an earlier offer that still runs.
 function Test-InstallMediaPath {
@@ -110,7 +110,7 @@ function Test-InstallMediaPath {
     for ($try = 0; $try -lt 5 -and [long]$media.Server.Probed -eq 0; $try++) { Start-Sleep -Seconds 2 }
     if ([long]$media.Server.Probed -gt 0) { return }
     $idrac = "the iDRAC ($($session.Address))"
-    if ($said -match '\(no answer: ') { throw "$idrac cannot reach this server at ${where}: the network between them must let it. Nothing was built" }
+    if ($said -match '\(no answer: Timeout: ') { throw "$idrac cannot reach this server at ${where}: the network between them must let it. Nothing was built" }
     throw "$idrac did not ask this server at $where for the file it was offered ($said). Nothing was built"
 }
 

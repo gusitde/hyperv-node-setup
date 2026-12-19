@@ -1,4 +1,4 @@
-# Step 13 of chapter 2, tasks 13.1 and 13.2 for real: the server and its hardware (S-SRV-1 to S-SRV-7). Task 13.1
+# Step 13 of chapter 2, tasks 13.1 and 13.2 for real: the server and its hardware (S-SRV-1 to S-SRV-9). Task 13.1
 # asks which server of the parameters is prepared and under which name it is reached today, reads it through a remote
 # session, and proves by the service tag that the session reached the server that was meant. Task 13.2 reads its
 # hardware and judges four lines. Both change no server. The stand-in holds the servers that a session reaches:
@@ -186,5 +186,29 @@ Describe 'Step 13, tasks 13.1 and 13.2: the server that becomes a node is read, 
         $writes = 'INFO 13.1 Server (real in this version): it writes one file, and changes nothing else'
         @($global:HVLines | Where-Object { $_ -eq $writes }).Count | Should -Be 1
         @($global:HVServerReads).Count | Should -Be 0
+    }
+}
+
+Describe 'Step 13: the read of a server counts its VMs in any language of Windows' {
+    BeforeEach {
+        Reset-HV
+        Install-HVMocks
+    }
+
+    # Given a server whose Hyper-V lists its own entry and one VM, with captions in another language; When the read of
+    # task 13.1 runs (here on this computer, with stand-ins for what it reads; it only reads); Then it counts one VM, by
+    # the name of the entry that is a GUID; So that a Windows in another language does not hide its VMs; As measured
+    # by what the read returns.
+    It 'S-SRV-9: the read counts the VMs of a server by the GUID in their names, not by a caption' {
+        Mock Invoke-ChapterTwoOnServer { & $Script @Arguments }
+        Mock Get-Service { $null }
+        $one = @{ Name = 'OLD-N1'; Domain = 'example.test'; Manufacturer = 'Dell Inc.'; Model = 'PowerEdge'; Caption = 'Windows Server' }
+        Mock Get-CimInstance { [pscustomobject]($one + @{ Version = '10.0.17763'; SerialNumber = 'ABC1231' }) }
+        Mock Get-CimInstance -ParameterFilter { "$ClassName" -eq 'Msvm_ComputerSystem' } {
+            [pscustomobject]@{ Name = 'OLD-N1'; Caption = 'Hostcomputersystem' }
+            [pscustomobject]@{ Name = '1B4E28BA-2FA1-11D2-883F-0016D3CCA427'; Caption = 'Virtueller Computer' }
+        }
+        $facts = Get-ChapterTwoServerFacts -Server 'OLD-N1'
+        "$($facts.Name)|$($facts.Tag)|$($facts.VMs)|$($facts.Cluster)" | Should -Be 'OLD-N1|ABC1231|1|none'
     }
 }
