@@ -579,6 +579,12 @@ a server in the field, and each is a line that the wizard reads before it acts:
 
 **What changed, newest first**
 
+- **19 December 2026: tasks 14.6 to 14.9 sign in to the new system under a name of that system.**
+  They reach the new system as its local administrator. The wizard gave the bare name
+  "Administrator". A server that runs the wizard and is a member of a domain sends a bare name
+  with its own domain, and the new system, which is in no domain yet, refused it: "Access is
+  denied", with the right password. The name is now said with the planned address of the new
+  system before it, and is taken as an account of that system.
 - **19 December 2026: a new system calls the wizard from its planned address.** At the end of the
   install the new system calls the wizard (the sign of life that ends task 14.5), and the wizard
   takes that call from the planned address of the server alone. A server often has a second port

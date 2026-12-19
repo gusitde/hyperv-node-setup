@@ -121,7 +121,7 @@ Describe 'Step 15, tasks 15.5 and 15.6: the formed cluster is verified and its p
         $run = Invoke-FormRun -Ids '15.5', '15.6' -Typed $script:Local
         (Get-FormRow $run '15.6').Result | Should -Be 'OK'
         (Get-FormRow $run '15.6').Detail | Should -Be '2 of 2 lines are OK'
-        @($global:HVForm.Users | Where-Object { $_ -eq 'Administrator@10.10.50.11' }).Count | Should -Be 2
+        @($global:HVForm.Users | Where-Object { $_ -eq '10.10.50.11\Administrator@10.10.50.11' }).Count | Should -Be 2
         $kept = (Read-ChapterTwoParameters).places
         "$($kept.cluster)|$($kept.volume)|$($kept.switch)" | Should -Be 'AZL-NEW|C:\ClusterStorage\UserStorage_1|ConvergedSwitch(compute_management)'
         (Get-FormAll) | Should -Match 'C:\\ClusterStorage\\UserStorage_1, 2[.,]00 TB, 1[.,]90 TB free'

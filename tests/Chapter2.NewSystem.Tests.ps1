@@ -39,7 +39,9 @@ Describe 'Step 14, tasks 14.6 to 14.8: the first settings, the data drives and t
     }
 
     # Given a system that step 14 installed, in a later run; When task 14.6 runs and its question is answered with
-    # yes; Then the password of its local administrator is asked once, the system is proven by its service tag
+    # yes; Then the password of its local administrator is asked once, the wizard signs in under a name of that
+    # system (its address before the name: a bare name is refused when the wizard's server is in a domain), the
+    # system is proven by its service tag
     # before anything is set, Windows Update is locked, remote management is encrypted only, the time sources are the
     # DNS servers of the plan, and the row says so; So that the deployment finds the system as Microsoft's page asks
     # it; As measured by the order of the calls to the new system, what it holds after, the row and the lines.
@@ -53,7 +55,7 @@ Describe 'Step 14, tasks 14.6 to 14.8: the first settings, the data drives and t
         @($global:HVNew.Calls) | Should -Be @('who', 'settings')
         $global:HVNew.Settings.Peers | Should -Be '10.10.50.2,0x8 10.10.50.3,0x8'
         $global:HVNew.Asked | Should -Be 1
-        @($global:HVNew.Users | Select-Object -Unique) | Should -Be @('Administrator@10.10.50.11')
+        @($global:HVNew.Users | Select-Object -Unique) | Should -Be @('10.10.50.11\Administrator@10.10.50.11')
         (Get-NewAll) | Should -Match 'OK The new system answers as AZN-01, service tag ABC1231, installed 2026-12-17 12:00 UTC\.'
         (Get-NewAll) | Should -Not -Match 'Pass-word-of-the-test-1'
         @($global:HVLines + $global:HVPrompts | Where-Object { "$_".Length -gt 104 -and "$_" -notmatch ' iDRAC | certificate ' }) | Should -BeNullOrEmpty
