@@ -19,7 +19,7 @@ function global:Set-HVInstall {
         Server = @{ Served = [long]65536; Reached = [long]65535; Requests = [long]2; Refused = [long]0; LastRefused = ''; Signs = @() }
         Opened = 0; Closed = 0; Allowed = @(); Built = 0; BuildFails = $false; Stage = @{}; Label = ''; Source = ''; File = ''
         Minute = 0; ReadsFrom = 1; SignAt = 3; SignHost = 'AZN-01'; Answers = $true; Screens = 0; BootDisk = 5; RulesClosed = @()
-        ForcedOff = $true }
+        ForcedOff = $true; Inside = [System.Collections.Generic.List[string]]::new(); InsideShutsDown = $true; InsideSays = ''; InsideBreaks = $false }
 }
 
 # What the iDRAC does with one change, and what it answers. The power, the virtual drive and the next start are
@@ -104,6 +104,15 @@ function global:Install-HVInstallMocks {
     Mock Get-InstallOwnAddresses { @($global:HVInstall.Own) }
     Mock Get-ChapterTwoServerBootDisk { [int]$global:HVInstall.BootDisk }
     Mock Test-InstallAnswers { [bool]$global:HVInstall.Answers }
+    # The server refuses with InsideSays (it is not shut down then), and a session that breaks (InsideBreaks) breaks
+    # after Windows was told: the power decides.
+    Mock Stop-ChapterTwoServerInside {
+        $w = $global:HVInstall
+        $w.Inside.Add("$Server|$Tag")
+        if ($w.InsideShutsDown -and -not $w.InsideSays) { $global:HVIdrac.Power = 'Off' }
+        if ($w.InsideBreaks) { throw 'The WinRM client cannot complete the operation within the time specified.' }
+        return "$($w.InsideSays)"
+    }
     Mock Start-Sleep { if ([int]$Seconds -eq 60) { Step-HVInstallMinute } }
     Mock Read-GuestSecret {
         $w = $global:HVInstall

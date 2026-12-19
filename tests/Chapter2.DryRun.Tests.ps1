@@ -133,6 +133,7 @@ Describe 'Chapter 2 as a dry run' {
             'Invoke-DrainCheckStep', 'Invoke-DrainRecordStep', 'Invoke-DrainPauseStep', 'Invoke-DrainVerifyStep', 'Invoke-DrainResumeStep',
             'Set-DrainPausePlan', 'Set-DrainRecordPaused', 'Set-DrainPlacementPlan', 'Set-DrainResumePlan', 'Invoke-ChapterTwoDrainPause',
             'Invoke-ChapterTwoDrainResume', 'Invoke-ChapterTwoPlacementOut', 'Invoke-ChapterTwoPlacementIn', 'Invoke-InstallShutStep',
+            'Invoke-InstallShutInside',
             'Set-InstallShutPlan', 'Invoke-InstallMediaStep', 'Set-InstallMediaPlan', 'Invoke-InstallRunStep', 'Set-InstallRunPlan',
             'Set-InstallShutRead', 'Set-InstallShutBlind', 'Invoke-ChapterTwoOnNewServer', 'Set-NewSettingsPlan', 'Invoke-NewSettingsStep',
             'Set-NewDrivesPlan', 'Invoke-NewDrivesStep', 'Invoke-NewVerifyStep', 'Set-NewArcPlan', 'Invoke-NewArcStep',
@@ -172,7 +173,9 @@ Describe 'Chapter 2 as a dry run' {
         # after the question of its task; and the parts of the install of step 14: the one part that sends an iDRAC a
         # change (the power of the server, its virtual drive, its one start from that drive, a picture of its screen), the
         # tasks that call it for the power, the start and the virtual drive, each after its own question (a server is
-        # switched off without its system being asked in one case alone: nobody can reach that system), the part that
+        # switched off without its system being asked in one case alone: nobody can reach that system; a system that was
+        # read, carries nothing and did not shut down on the request of its iDRAC is told from inside to shut down, after
+        # its service tag was typed a second time), the part that
         # opens one port of this server for the install image and closes it again, and the part that builds the image:
         # it opens Microsoft's image and a copy of its installer on this server, and closes both again. The two parts
         # compile the small pieces of C# which hand the image out and write it; and the parts of the tasks that work in
@@ -197,7 +200,7 @@ Describe 'Chapter 2 as a dry run' {
             'Idrac/Open.ps1' = @('Enable-IdracTls', 'Invoke-IdracRequest', 'New-IdracSession')
             'Cables/Read.ps1' = @('Disable-NetLldpAgent', 'Enable-NetLldpAgent')
             'Drain/Change.ps1' = @('New-MocPhysicalNode', 'Remove-MocPhysicalNode', 'Resume-ClusterNode', 'Suspend-ClusterNode')
-            'Idrac/Change.ps1' = @('Invoke-IdracRequest'); 'Install/ShutStep.ps1' = @('Set-ChapterTwoServerPower')
+            'Idrac/Change.ps1' = @('Invoke-IdracRequest'); 'Install/ShutStep.ps1' = @('Set-ChapterTwoServerPower', 'Stop-ChapterTwoServerInside')
             'Install/MediaStep.ps1' = @('Dismount-ChapterTwoMedia', 'Mount-ChapterTwoMedia')
             'Install/RunStep.ps1' = @('Dismount-ChapterTwoMedia', 'Set-ChapterTwoBootOnce', 'Set-ChapterTwoServerPower')
             'Install/Serve.ps1' = @('Add-Type', 'New-NetFirewallRule', 'Remove-NetFirewallRule')
