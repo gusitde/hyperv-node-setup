@@ -1,5 +1,5 @@
-# Step 15 of chapter 2, task 15.3 for real: Azure validates the plan (S-FORM-10 to S-FORM-14, S-FORM-23 and
-# S-FORM-24). The stand-ins are
+# Step 15 of chapter 2, task 15.3 for real: Azure validates the plan (S-FORM-10 to S-FORM-14 and S-FORM-24; the
+# device record and the wait for its extensions, S-FORM-23, are in Chapter2.FormDevice.Tests.ps1). The stand-ins are
 # Helpers/Extra.Form.ps1 and Helpers/Extra.FormRun.ps1: no test reaches a real cloud or a real server. Task 15.4
 # is in Chapter2.FormDeploy.Tests.ps1. Fictional names only. ASCII only.
 
@@ -209,48 +209,6 @@ Describe 'Step 15, task 15.3: Azure validates the plan' {
         $two = Invoke-FormRun -Ids '15.3'
         (Get-FormRow $two '15.3').Result | Should -Be 'SKIP'
         (Get-FormRow $two '15.3').Detail | Should -Match 'this version forms a cluster from one server, and the parameters start it with 2'
-    }
-
-    # Given a server that Azure lists as registered and connected in the resource group, with its roles, the two
-    # secrets and six free addresses, but with no device record and no extension of Azure Local (the registration
-    # installs none); When task 15.3 runs; Then it waits for no extension and asks Azure for no check of the server:
-    # in the order of Microsoft's create-cluster template it adds the server (its device record, of the kind HCI with
-    # nothing set), notes it, reads it back, makes the empty record of the cluster and sends the settings in validate
-    # mode; a device record that is there already is left as it is; and a device record that Azure took but that is
-    # not there a minute later fails the task before the cluster is made; and the Command line of its head names the
-    # server and the cluster, or says it in short words when names of 15 characters would run past the console; So
-    # that Azure's validation begins as soon as the server is registered, and Azure installs its extensions once the
-    # server is added; As measured by the requests in their order, the body of the device record, the record of what
-    # was made, the rows, the lines and the length of the Command line.
-    It 'S-FORM-23: task 15.3 adds the registered server as Microsoft''s template does and begins the validation at once' {
-        $run = Invoke-FormRun -Ids '15.3' -Answers 'y', '', '' -Typed $script:Local
-        (Get-FormRow $run '15.3').Result | Should -Be 'OK'
-        @($global:HVForm.Azure.Requests) | Should -Be @('PUT device', 'PUT cluster', 'PUT settings')
-        "$($global:HVForm.Azure.DeviceBody)" | Should -Be '{"kind":"HCI","properties":{}}'
-        @(Get-HVGiven | Where-Object { $_.what -eq 'device' -and $_.where -eq 'machine AZN-01' }).Count | Should -Be 1
-        $made = 'OK made: the device record of AZN-01: the server is added; Azure installs its extensions now'
-        @($global:HVLines | Where-Object { $_ -eq $made }).Count | Should -Be 1
-        Set-HVFormRun
-        $global:HVForm.Azure.Devices = @('AZN-01')
-        $there = Invoke-FormRun -Ids '15.3' -Answers 'y', '', '' -Typed $script:Local
-        (Get-FormRow $there '15.3').Result | Should -Be 'OK'
-        @($global:HVForm.Azure.Requests) | Should -Be @('PUT cluster', 'PUT settings')
-        @($global:HVLines | Where-Object { $_ -eq 'INFO is there already: the device record of AZN-01 in Azure' }).Count | Should -Be 1
-        Set-HVFormRun
-        $global:HVForm.Azure.DeviceTakes = $false
-        $gone = Invoke-FormRun -Ids '15.3' -Answers 'y', '', '' -Typed $script:Local
-        (Get-FormRow $gone '15.3').Result | Should -Be 'FAIL'
-        (Get-FormRow $gone '15.3').Detail | Should -Match 'Azure took the device record of AZN-01, but it is not there a minute later'
-        @($global:HVForm.Azure.Requests) | Should -Be @('PUT device')
-        # the Command line of the head names the server and the cluster, and never runs past the console with long names
-        Mock Get-FormPlace { @{ Servers = @(@{ name = 'AZN-01-ABCDEFGH' }); Cluster = 'AZL-NEW-ABCDEFG'; Subscription = '' } }
-        Mock Get-FormValidateLeftOut { '' }
-        Mock Get-FormPlanLines { @() }
-        Mock Test-ChapterTwoAzureWindow { $false }
-        $head = @{ Data = @{ Place = $null }; What = @(); Ask = ''; Command = '' }
-        $null = Set-FormValidatePlan -Ctx @{} -Step $head
-        ('      Command: ' + $head.Command).Length | Should -BeLessOrEqual 104
-        $head.Command | Should -Be 'the device record of each server, the cluster record, its settings in validate mode'
     }
 
     # Given a validation that Azure reports over three looks, the second of which changes nothing; When task 15.3

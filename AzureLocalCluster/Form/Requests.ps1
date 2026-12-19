@@ -1,8 +1,9 @@
 # The cluster in Azure: the device records of its servers, its record and its deployment settings. This part holds
 # the reads of them and the three requests of step 15 that change Azure after the question of a task, in the order
 # of Microsoft's create-cluster template: the device record of each registered server is made (the server is added:
-# Azure then installs its extensions on it), the empty record of the cluster is made, and the deployment settings
-# are sent (to validate, or to deploy). Azure answers such a request at once and works on; it names an operation
+# Azure then installs its four extensions on it, and the task waits for them, as the template's order waits for the
+# device record), the empty record of the cluster is made, and the deployment settings are sent (to validate, or to
+# deploy). Azure answers such a request at once and works on; it names an operation
 # that says how the work ends. The tasks are Form/ValidateStep.ps1 and Form/DeployStep.ps1.
 
 # The version of Azure's interface for Azure Local that the requests are written for.
@@ -10,7 +11,7 @@ $script:FormApi = '2026-04-30'
 
 # How long the tasks wait, in minutes, and how often they look (Seconds). Misses: how many reads in a row may fail
 # before a wait gives up.
-$script:FormWatch = @{ Seconds = 60; Validate = 90; Deploy = 300; Misses = 5 }
+$script:FormWatch = @{ Seconds = 60; Extensions = 30; Validate = 90; Deploy = 300; Misses = 5 }
 
 # The path of the cluster in Azure, or of something below it ($More), with the version of the interface.
 function Get-FormClusterPath {
@@ -99,7 +100,8 @@ function Initialize-FormDevices {
             if (Test-ChapterTwoAzureThere -Path $path) { $there = $true; break }
             Start-Sleep -Seconds 5
         }
-        if (-not $there) { throw "Azure took the device record of $name, but it is not there a minute later: choose this step again" }
+        if (-not $there) { Write-ChapterTwoWrapped -Status 'WARN' -Text "no device record of $name a minute after Azure took it" }
+        if (-not $there) { throw 'no device record a minute later: choose this step again' }
         Write-ChapterTwoWrapped -Status 'OK' -Text "made: the device record of $($name): the server is added; Azure installs its extensions now"
     }
 }
