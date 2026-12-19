@@ -203,7 +203,8 @@ function Test-InstallShutStep {
     if ($lost) { $how = "; $lost" }
     if ($power -eq 'Off') { return (New-StepCheck -Ok $true -Good "$name is switched off$how") }
     if ($lost) { return (New-StepCheck -Ok $false -Bad "$name is still ${power}: $lost. Look at its screen") }
-    if ($Step.Data.Inside) { return (New-StepCheck -Ok $false -Bad "$name is still $power after Windows was told to shut down from inside: look at its screen") }
+    $told = "$name is still $power after Windows was told to shut down from inside: look at its screen"
+    if ($Step.Data.Inside) { return (New-StepCheck -Ok $false -Bad $told) }
     if ($Step.Data.Force) { return (New-StepCheck -Ok $false -Bad "$name is still $power, although its iDRAC was told to switch it off: look at its iDRAC") }
     $bad = "$name did not switch off within ten minutes (it is $power): look at its screen. Nothing was forced"
     if ($Step.Data.Blind) { $bad = "$bad. Nobody could read it: switch it off at its iDRAC once you know that it carries nothing" }

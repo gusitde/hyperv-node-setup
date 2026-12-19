@@ -190,7 +190,8 @@ Describe 'Step 14, task 14.5: an install that does not come through' {
         $broke = 'The WinRM client cannot complete the operation within the time specified.'
         $said = "OK|AZN-01 is switched off; the remote call to shut its Windows down from inside ended with an error ($broke)"
         "$((Get-InsRow $gone '14.3').Result)|$((Get-InsRow $gone '14.3').Detail)" | Should -Be $said
-        @($global:HVLines | Where-Object { $_ -eq "WARN The remote session ended with an error ($broke). The power of the server decides." }).Count | Should -Be 1
+        $warn = "WARN The remote session ended with an error ($broke). The power of the server decides."
+        @($global:HVLines | Where-Object { $_ -eq $warn }).Count | Should -Be 1
         Reset-InsWorld
         Set-InsNameToday
         $global:HVInstall.ShutsDown = $false
@@ -239,12 +240,13 @@ Describe 'Step 14, task 14.5: an install that does not come through' {
         { ConvertTo-HVShutStub -Text 'shutdown /s /t 0' } | Should -Throw '*nothing is run*'
     }
 
-    # Given an iDRAC that does not reach this server, and one that refuses the offer at once without asking this server
-    # (virtual media without its licence); When task 14.4 runs; Then it fails before the image is built: for the
-    # first it says which iDRAC cannot reach which address and port of this server, for the second it shows the
-    # iDRAC's own words and does not blame the network; nothing is built, and the step closes what it opened as
-    # always; So that the true cause costs well under a minute instead of a five-minute build and a time-out; As
-    # measured by the rows, the builder, the line and what the step closed.
+    # Given an iDRAC that does not reach this server, one that refuses the offer at once without asking this server
+    # (virtual media without its licence), and one that takes the offer without asking; When task 14.4 runs; Then it
+    # fails before the image is built: for the first it says which iDRAC cannot reach which address and port of this
+    # server, for the second it shows the iDRAC's own words and does not blame the network, for the third it says
+    # that the iDRAC took the offer without asking, and the step's close takes the probe out of the drive; nothing is
+    # built; So that the true cause costs well under a minute instead of a five-minute build and a time-out; As
+    # measured by the rows, the builder, the line, the drive and what the step closed.
     It 'S-INS-17: task 14.4 proves that the iDRAC reaches this server before it builds the image' {
         $global:HVIdrac.Power = 'Off'
         $global:HVInstall.Reaches = $false
@@ -263,5 +265,11 @@ Describe 'Step 14, task 14.5: an install that does not come through' {
         (Get-InsRow $lic '14.4').Detail | Should -Match "$want is missing or expired\.\)\)\. Nothing was built\z"
         (Get-InsRow $lic '14.4').Detail | Should -Not -Match 'network'
         $global:HVInstall.Built | Should -Be 0
+        Reset-InsWorld
+        $global:HVIdrac.Power = 'Off'
+        $global:HVInstall.ProbeTaken = $true
+        $took = Invoke-InsRun -Ids '14.1', '14.4' -Answers 'y', 'root', 'y', '5', '1', '', ''
+        (Get-InsRow $took '14.4').Detail | Should -Match '\(it took the offer without asking this server for the file\)\. Nothing was built\z'
+        "$($global:HVInstall.Built)|$($global:HVInstall.Media.Inserted)|$(@($global:HVInstall.Sent)[-1])" | Should -Be '0|False|POST VirtualMedia.EjectMedia'
     }
 }

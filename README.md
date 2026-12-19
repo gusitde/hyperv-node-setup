@@ -579,6 +579,16 @@ a server in the field, and each is a line that the wizard reads before it acts:
 
 **What changed, newest first**
 
+- **19 December 2026: tasks 13.1 and 14.3 count VMs in any language of Windows.** Both read the
+  VMs of a server from Hyper-V. They counted the entries whose caption is "Virtual Machine", and
+  that caption is in the language of Windows: a server in another language would have shown no VM
+  while it had some. A VM is now an entry whose name is a GUID; the entry of the server itself has
+  its computer name. Task 14.3 also tells a broken remote call from a shutdown that Windows was
+  told to do: its row no longer says "after Windows was told to shut down from inside" when the
+  call broke before it got there. A second try of task 14.3 on a server that went off meanwhile
+  sends its iDRAC nothing (the iDRAC would refuse a shutdown of a server that is off). The script
+  that shuts Windows down from inside is now run by the tests, as a copy whose call of shutdown is
+  replaced; a copy that still holds that call is never run.
 - **19 December 2026: task 14.4 proves that the iDRAC reaches this server before it builds the
   image.** On the lab the iDRAC of the server could not reach the server the wizard runs on: the
   network between them let nothing through, although the port was open on this server. The task

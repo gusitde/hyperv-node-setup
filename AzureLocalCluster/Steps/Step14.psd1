@@ -108,7 +108,7 @@
                 'it carries. The shutdown from inside closes the programs of the server without saving what',
                 'is open in them (shutdown /f), and signs out who is signed in.'
             )
-            Command = 'iDRAC: ComputerSystem.Reset (GracefulShutdown); GET power until Off; then shutdown /s /f'
+            Command = 'iDRAC: ComputerSystem.Reset (GracefulShutdown); GET power until Off; else shutdown /s /f'
             Shows = @()
             Ask = 'Shut down the system that runs on AZN-01 (service tag ABC1234) now?'
             Word = 'ABC1234'
