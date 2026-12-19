@@ -212,11 +212,12 @@ Describe 'Step 14, task 14.5: an install that does not come through' {
         "$($script:InstallShutInsideScript.Ast.ParamBlock.Parameters[0].Name)" | Should -Be '$Tag'
     }
 
-    # Given an iDRAC that does not reach this server, and one whose request comes from another address; When task
-    # 14.4 runs; Then it fails in seconds, before the image is built, and says which iDRAC cannot reach which address
-    # and port of this server, or from which address its request came; nothing is built, and the step closes what it
-    # opened as always; So that a closed way through the network costs seconds and says what to open, instead of a
-    # five-minute build and a time-out; As measured by the row, the builder, the line and what the step closed.
+    # Given an iDRAC that does not reach this server, and one that refuses the offer at once without asking this server
+    # (virtual media without its licence); When task 14.4 runs; Then it fails before the image is built: for the
+    # first it says which iDRAC cannot reach which address and port of this server, for the second it shows the
+    # iDRAC's own words and does not blame the network; nothing is built, and the step closes what it opened as
+    # always; So that the true cause costs well under a minute instead of a five-minute build and a time-out; As
+    # measured by the rows, the builder, the line and what the step closed.
     It 'S-INS-17: task 14.4 proves that the iDRAC reaches this server before it builds the image' {
         $global:HVIdrac.Power = 'Off'
         $global:HVInstall.Reaches = $false
@@ -229,10 +230,11 @@ Describe 'Step 14, task 14.5: an install that does not come through' {
         @($global:HVLines | Where-Object { $_ -eq $asked }).Count | Should -Be 1
         Reset-InsWorld
         $global:HVIdrac.Power = 'Off'
-        $global:HVInstall.ReachesFrom = '10.10.50.1'
-        $nat = Invoke-InsRun -Ids '14.1', '14.4' -Answers 'y', 'root', 'y', '5', '1', '', ''
-        $want = 'reached this server at 10\.10\.50\.5, port 47311 from the address 10\.10\.50\.1: a device between them changes its address'
-        (Get-InsRow $nat '14.4').Detail | Should -Match "$want\. Nothing was built\z"
+        $global:HVInstall.ProbeRefusal = 'A required license is missing or expired.'
+        $lic = Invoke-InsRun -Ids '14.1', '14.4' -Answers 'y', 'root', 'y', '5', '1', '', ''
+        $want = 'did not ask this server at 10\.10\.50\.5, port 47311 for the file it was offered \(.*HTTP 400: A required license'
+        (Get-InsRow $lic '14.4').Detail | Should -Match "$want is missing or expired\.\)\)\. Nothing was built\z"
+        (Get-InsRow $lic '14.4').Detail | Should -Not -Match 'network'
         $global:HVInstall.Built | Should -Be 0
     }
 }

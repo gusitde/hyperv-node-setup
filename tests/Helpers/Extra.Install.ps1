@@ -17,7 +17,7 @@ function global:Set-HVInstall {
     $global:HVInstall = @{ Sent = [System.Collections.Generic.List[string]]::new(); Media = @{ Inserted = $false; Image = '' }; Ports = $ports
         ShutsDown = $true; Refuses = ''; Own = @('10.10.50.5'); Typed = @('Pass-word-of-the-test-1', 'Pass-word-of-the-test-1'); TypedAt = 0
         Server = @{ Served = [long]65536; Reached = [long]65535; Requests = [long]2; Refused = [long]0; LastRefused = ''; Signs = @(); Probed = [long]0 }
-        Reaches = $true; ReachesFrom = ''
+        Reaches = $true; ProbeRefusal = ''
         Opened = 0; Closed = 0; Allowed = @(); Built = 0; BuildFails = $false; Stage = @{}; Label = ''; Source = ''; File = ''
         Minute = 0; ReadsFrom = 1; SignAt = 3; SignHost = 'AZN-01'; Answers = $true; Screens = 0; BootDisk = 5; RulesClosed = @()
         ForcedOff = $true; Inside = [System.Collections.Generic.List[string]]::new(); InsideShutsDown = $true; InsideSays = ''; InsideBreaks = $false }
@@ -49,15 +49,16 @@ function global:Set-HVInstallChange {
 }
 
 # The iDRAC is offered the probe of the run (a file that is not there): it reaches the server of the image (Probed)
-# and refuses the file as a real iDRAC does (RAC0720), reaches it from another address (Refused), or does not reach
-# it at all and gives no answer in time.
+# and refuses the file as a real iDRAC does (RAC0720); it refuses the offer at once without asking the server
+# (ProbeRefusal, as for virtual media without its licence); or it does not reach the server and gives no answer in
+# time.
 function global:Get-HVInstallProbe {
     $w = $global:HVInstall
-    if ($w.ReachesFrom) { $w.Server.Refused++; $w.Server.LastRefused = "$($w.ReachesFrom)" }
-    elseif ($w.Reaches) { $w.Server.Probed++ }
+    if ($w.Reaches -and -not $w.ProbeRefusal) { $w.Server.Probed++ }
     $answer = @{ Status = 0; Json = $null; Location = ''; Token = ''; Text = 'Time out: The operation has timed out' }
-    if (-not $w.Reaches -and -not $w.ReachesFrom) { return $answer }
+    if (-not $w.Reaches -and -not $w.ProbeRefusal) { return $answer }
     $info = [pscustomobject]@{ MessageId = 'IDRAC.2.9.RAC0720'; Message = 'Unable to locate the ISO or IMG image file in the network share.' }
+    if ($w.ProbeRefusal) { $info = [pscustomobject]@{ MessageId = 'IDRAC.2.9.LIC501'; Message = "$($w.ProbeRefusal)" } }
     $answer.Status = 400
     $answer.Text = ''
     $answer.Json = [pscustomobject]@{ error = [pscustomobject]@{ '@Message.ExtendedInfo' = @($info) } }
