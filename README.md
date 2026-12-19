@@ -583,8 +583,10 @@ a server in the field, and each is a line that the wizard reads before it acts:
   They reach the new system as its local administrator. The wizard gave the bare name
   "Administrator". A server that runs the wizard and is a member of a domain sends a bare name
   with its own domain, and the new system, which is in no domain yet, refused it: "Access is
-  denied", with the right password. The name is now said with the planned address of the new
-  system before it, and is taken as an account of that system.
+  denied", with the right password. The name is now said with the planned name of the new
+  system before it, and is taken as an account of that system, before and after the system
+  joins a domain. Task 14.7 also no longer shows the warning that Windows prints about cluster
+  commands in a remote session, when it reads whether the system is a node of a cluster.
 - **19 December 2026: a new system calls the wizard from its planned address.** At the end of the
   install the new system calls the wizard (the sign of life that ends task 14.5), and the wizard
   takes that call from the planned address of the server alone. A server often has a second port

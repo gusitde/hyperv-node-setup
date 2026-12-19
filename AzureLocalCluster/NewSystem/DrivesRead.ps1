@@ -18,7 +18,7 @@ $script:NewDrivesRead = {
     $pools = @(Get-StoragePool -ErrorAction Stop | Where-Object { -not $_.IsPrimordial } | ForEach-Object { "$($_.FriendlyName)" })
     $spaces = @(Get-VirtualDisk -ErrorAction SilentlyContinue | ForEach-Object { "$($_.FriendlyName)" })
     $cluster = ''
-    try { $cluster = "$((Get-Cluster -ErrorAction Stop).Name)" } catch { $cluster = '' }
+    try { $cluster = "$((Get-Cluster -ErrorAction Stop -WarningAction SilentlyContinue).Name)" } catch { $cluster = '' }
     $service = Get-CimInstance -ClassName Win32_Service -Filter "Name='ClusSvc'" -ErrorAction SilentlyContinue
     $computer = Get-CimInstance -ClassName Win32_ComputerSystem -ErrorAction Stop
     $free = @(Get-PhysicalDisk -ErrorAction Stop | Where-Object { $_.CanPool }).Count

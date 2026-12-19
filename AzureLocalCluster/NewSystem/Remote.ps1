@@ -1,6 +1,6 @@
 # The way to a system that step 14 has just installed: Windows Remote Management over HTTPS (port 5986) at the
 # address of the plan, as the local administrator whose password was typed when the install image was made (its
-# name is said with that address before it, so that it is taken as an account of the new system itself). The
+# name is said with the name of the new system before it, so that it is taken as an account of that system). The
 # new system is in no domain yet and carries a certificate that it made for itself, so that certificate cannot be
 # checked: the server is proven by its service tag instead, read through the session, before a task acts on it.
 # The password is kept for the run alone; a later run asks for it once. It is never saved and never shown.
@@ -51,9 +51,10 @@ function Open-ChapterTwoNewServer {
     $plan = $Ctx.Idrac.Plan
     $secret = Get-NewSystemSecret -Ctx $Ctx
     if (-not $secret -or $secret.Length -eq 0) { throw 'no password was given for the local administrator of the new system' }
-    # The name is said with the address of the new system before it. A wizard server that is a member of a domain
-    # sends a bare name with its own domain, and the new system, which is in no domain, refuses that: "Access is denied".
-    $name = "$($plan.address)\Administrator"
+    # The name is said with the name of the new system before it: so it is an account of that system, before and
+    # after the system joins a domain. A wizard server that is a member of a domain sends a bare name with its own
+    # domain, and the new system, which is in no domain, refuses that: "Access is denied".
+    $name = "$($plan.name)\Administrator"
     $server = @{ Address = "$($plan.address)"; Credential = (New-Object System.Management.Automation.PSCredential -ArgumentList $name, $secret) }
     try { $who = Invoke-ChapterTwoOnNewServer -Server $server -Script $script:NewSystemWho }
     catch {
