@@ -318,7 +318,7 @@
                 'Microsoft: "the only way to undo the registration is to install the operating system again',
                 'on the machine."'
             )
-            Command = 'Invoke-AzStackHciArcInitialization (on AZN-01); Get-ArcBootstrapStatus; then a read in Azure'
+            Command = 'Invoke-AzStackHciArcInitialization on the server; its two status reads; a read in Azure'
             Shows = @()
             Ask = 'Register AZN-01 with Azure Arc in the resource group rg-azl-new?'
             Word = ''

@@ -27,12 +27,15 @@ function global:Set-HVNewSystem {
         Drives = @{ Disks = $disks; Pools = @('SU1_Pool'); Spaces = @('Infrastructure_1', 'UserStorage_1'); Cluster = ''; Service = 'Stopped'
             Start = 'Manual'; Database = $false; Domain = $false; CanPool = 0 }
         Verify = $verify; Old = $null; Cleared = @(); Calls = [System.Collections.Generic.List[string]]::new(); Users = @(); Asked = 0
-        Arc = @{ Status = ''; Agent = $false; Connected = $false; Version = '' }; ArcEnds = @{ Status = 'Succeeded'; Connected = $true; Version = '1.64' }
+        Arc = @{ Status = ''; Parts = @(); Agent = $false; Connected = $false; Version = '' }
+        ArcEnds = @{ Status = 'Succeeded'; Connected = $true; Version = '1.64' }
         ArcLooks = 0; ArcAfter = 2; ArcSent = @(); ArcDrops = $false; Listed = ''; ListedAfter = 'Connected'; SignedIn = 'helper@partner.example'
-        SignIns = 0; ClearHitsSystem = $false }
+        ArcSays = @('Waiting for bootstrap to complete... Current Status: InProgress', 'the last line of the command'); ArcParts = @(); ArcReadFails = 0
+        SignIns = 0; ClearHitsSystem = $false; ShownAt = @() }
 }
 
-# What the new system does with the script of one task, and what it answers.
+# What the new system does with the script of one task, and what it answers. The answer of the registration is not
+# held in parentheses: its lines go out one by one, as a command writes them.
 function global:Get-HVNewAnswer {
     param($Server, [string]$Text, [object[]]$Arguments)
     $w = $global:HVNew
@@ -52,7 +55,7 @@ function global:Get-HVNewAnswer {
         $w.Settings = @{ Locked = $true; Basic = 'false'; Plain = 'false'; Kind = 'NTP'; Peers = (@($Arguments[0] | ForEach-Object { "$_,0x8" }) -join ' ') }
         return
     }
-    if ($Text -eq "$script:NewArcRead" -or $Text -eq "$script:NewArcRegister") { return (Get-HVNewArcAnswer -Text $Text -Arguments $Arguments) }
+    if ($Text -eq "$script:NewArcRead" -or $Text -eq "$script:NewArcRegister") { Get-HVNewArcAnswer -Text $Text -Arguments $Arguments; return }
     if ($Text -ne "$script:NewDrivesClear") { throw 'test guard: a script that the stand-in does not know was sent to the new system' }
     $w.Calls.Add('clear')
     $w.Cleared = @($Arguments[0])
@@ -64,7 +67,8 @@ function global:Get-HVNewAnswer {
 }
 
 # What the new system answers of its registration with Azure Arc. The command is kept without the sign-in that
-# it carries; the registration ends, as the test says it ends, at the look that the test names.
+# it carries, and writes the lines of the world (ArcSays) one after another; the registration reports the parts of
+# the world (ArcParts) while it runs, and ends, as the test says it ends, at the look that the test names.
 function global:Get-HVNewArcAnswer {
     param([string]$Text, [object[]]$Arguments)
     $w = $global:HVNew
@@ -73,15 +77,24 @@ function global:Get-HVNewArcAnswer {
         $w.ArcSent = @($Arguments[0..3])
         $w.ArcToken = "$($Arguments[4])"
         $w.Arc.Status = 'InProgress'
+        $w.Arc.Parts = @($w.ArcParts)
         if ($w.ArcDrops) { throw 'The I/O operation has been aborted because of either a thread exit or an application request.' }
-        return @('Waiting for bootstrap to complete... Current Status: InProgress', 'the last line of the command')
+        # one line after the other, as a command writes them: the count of the console lines at each says what was shown before it
+        foreach ($line in @($w.ArcSays)) { $w.ShownAt += $global:HVLines.Count; $line }
+        return
     }
+    if ($w.ArcReadFails -gt 0) { $w.ArcReadFails--; throw 'The WinRM client cannot complete the operation within the time specified.' }
     $w.ArcLooks++
     if ($w.Calls -contains 'register' -and $w.ArcLooks -ge $w.ArcAfter) {
-        $w.Arc = @{ Status = $w.ArcEnds.Status; Agent = $true; Connected = [bool]$w.ArcEnds.Connected; Version = "$($w.ArcEnds.Version)" }
+        $w.Arc = @{ Status = $w.ArcEnds.Status; Parts = @(); Agent = $true; Connected = [bool]$w.ArcEnds.Connected; Version = "$($w.ArcEnds.Version)" }
         if ($w.Arc.Connected) { $w.Listed = $w.ListedAfter }
     }
     return $w.Arc
+}
+
+# Microsoft's command of the registration, as it stands on a new system: here only to be replaced by a test.
+function global:Invoke-AzStackHciArcInitialization {
+    [CmdletBinding()] param($TenantId, $SubscriptionID, $ResourceGroup, $Region, $Cloud, $ArmAccessToken)
 }
 
 # The mocks: the new system answers from the world, its password is typed by the test, and the old cluster of a

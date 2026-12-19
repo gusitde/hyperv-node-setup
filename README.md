@@ -579,6 +579,29 @@ a server in the field, and each is a line that the wizard reads before it acts:
 
 **What changed, newest first**
 
+- **19 December 2026: task 15.3 adds the registered server and begins Azure's validation at once.**
+  The registration of task 14.9 installs no extension of Azure Local on the server: Azure installs
+  them once the server is added to a cluster. Task 15.3 waited for those extensions first, and so
+  waited for something that never came. It now reads that the server is registered in the resource
+  group and connected, that it holds its roles, that the vault holds the two secrets and that six
+  addresses are free, and waits for nothing else. In the order of Microsoft's create-cluster
+  template it adds the server (its device record, edgeDevices/default of the kind HCI, made when it
+  is not there and noted in the record of what was made), makes the empty record of the cluster,
+  and sends the plan in validate mode. Azure then installs its extensions and runs its own
+  validation. The separate check of the server that the portal asks for is no longer sent: the
+  template sends none, and Azure's validation reports what it finds (S-FORM-11, S-FORM-12 and
+  S-FORM-23).
+- **19 December 2026: every wait on Azure and every command of Microsoft show what happens, live.**
+  The watch of a validation or a deployment writes one line at every look: the time in UTC, the
+  minute of the watch, what Azure says, how many parts are done and which run now (S-FORM-24). The
+  watch of the registration of task 14.9 writes one line at every look as well: the state that
+  Microsoft's start script reports with its parts, the update of the system while it runs, and the
+  agent of Azure Arc. The lines that Microsoft's own commands write (the registration of task 14.9,
+  the tool of task 15.1) are shown as they come, each after "Microsoft:": a menu or a question of
+  such a command is never hidden again (S-NEW-14, S-FORM-1). A look that gets no answer says so,
+  never the state of an earlier look. No line is longer than the console allows: a Command line
+  that would be falls back to a shorter text, and the Command of task 14.9 no longer names the
+  example server.
 - **19 December 2026: tasks 14.6 to 14.9 sign in to the new system under a name of that system.**
   They reach the new system as its local administrator. The wizard gave the bare name
   "Administrator". A server that runs the wizard and is a member of a domain sends a bare name

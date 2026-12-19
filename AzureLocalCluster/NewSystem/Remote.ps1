@@ -5,14 +5,15 @@
 # checked: the server is proven by its service tag instead, read through the session, before a task acts on it.
 # The password is kept for the run alone; a later run asks for it once. It is never saved and never shown.
 
-# Runs a script on the new system and gives back what it returns. It is the one place of chapter 2 that reaches a
-# system which was just installed. $Server: @{ Address; Credential }.
+# Runs a script on the new system and gives back what it returns, each thing as it comes: a caller that takes the
+# answer in a pipeline shows the lines of a long command while it runs. It is the one place of chapter 2 that
+# reaches a system which was just installed. $Server: @{ Address; Credential }.
 function Invoke-ChapterTwoOnNewServer {
     param($Server, [scriptblock]$Script, [object[]]$Arguments = @())
     $way = New-PSSessionOption -SkipCACheck -SkipCNCheck -SkipRevocationCheck
     $ask = @{ ComputerName = "$($Server.Address)"; UseSSL = $true; Port = 5986; Credential = $Server.Credential; Authentication = 'Negotiate'
         SessionOption = $way; ScriptBlock = $Script; ArgumentList = $Arguments; ErrorAction = 'Stop' }
-    return (Invoke-Command @ask)
+    Invoke-Command @ask
 }
 
 # The password of the local administrator of the new system: the one of task 14.4 when this run made the image;

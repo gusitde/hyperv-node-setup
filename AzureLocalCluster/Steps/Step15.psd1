@@ -70,19 +70,21 @@
                 'CHANGES AZURE'
             )
             What = @(
-                'reads the ports of the server and asks which of them the cluster uses, and reads that all a',
-                'deployment needs is there: the roles, the two secrets, Azure''s extensions on the server, six',
-                'free addresses. Azure then checks the server, the empty record of the cluster is made, and',
-                'the plan is sent in validate mode: Azure runs its own validation on the server, about 20',
-                'minutes. Each part is shown as Azure reports it, and what Azure refuses in Azure''s own',
-                'words.'
+                'reads the ports of the server and asks which of them the cluster uses, and reads that what a',
+                'deployment needs is there: the server registered in the resource group and connected, its',
+                'roles, the two secrets, six free addresses. It waits for nothing else: as Microsoft''s',
+                'create-cluster template does, it adds the server (its device record), makes the empty record',
+                'of the cluster and sends the plan in validate mode. Azure then installs its extensions on',
+                'the server and runs its own validation there. Every look is shown with its time, each part',
+                'as Azure reports it, and what Azure refuses in Azure''s own words.'
             )
             Why = @(
                 'it is the last gate. What it refuses, the deployment would refuse two hours later. A',
-                'validation changes nothing on the server.'
+                'validation changes nothing of the system of the server: Azure only installs its extensions',
+                'on it.'
             )
             Risk = @()
-            Command = 'the deployment settings of AZL-NEW are sent to Azure in validate mode'
+            Command = 'the device record of AZN-01, the record of AZL-NEW, its settings in validate mode'
             Shows = @()
             Ask = 'Let Azure validate the plan for AZL-NEW?'
             Word = ''

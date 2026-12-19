@@ -1,12 +1,13 @@
-# The stand-in for tasks 15.3 and 15.4 of chapter 2, on top of Extra.Form.ps1: Azure with the record of the
-# cluster, its deployment settings and the runs of a validation and a deployment, the extensions and the device
-# record of the registered server, and the new system with its ports. No test reaches a real cloud or a real
-# server. Fictional names only. ASCII only.
+# The stand-in for tasks 15.3 and 15.4 of chapter 2, on top of Extra.Form.ps1: Azure with the device record of the
+# registered server, the record of the cluster, its deployment settings and the runs of a validation and a
+# deployment, and the new system with its ports. No test reaches a real cloud or a real server. Fictional names
+# only. ASCII only.
 
-# The world after tasks 15.1 and 15.2: the vault, its two secrets and the roles are there, Azure has installed
-# its extensions on AZN-01 and keeps its device record; no record of the cluster and no settings yet. Azure passes
-# a validation and a deployment at the second look. The server has two equal ports with a link, one of which
-# holds its address, a third port with a link and one without.
+# The world after tasks 15.1 and 15.2: the vault, its two secrets and the roles are there, AZN-01 is registered and
+# connected; Azure keeps no device record of it yet and has installed no extension on it (the registration installs
+# none); no record of the cluster and no settings yet. Azure passes a validation and a deployment at the second look.
+# The server has two equal ports with a link, one of which holds its address, a third port with a link and one
+# without.
 function global:Set-HVFormRun {
     $a = $global:HVForm.Azure
     $a.Vault.State = 'ours'
@@ -14,18 +15,15 @@ function global:Set-HVFormRun {
     $a.Roles['aaaaaaaa-0000-0000-0000-000000000001'] = $server
     $a.Roles["$($a.Service)"] = @('Azure Connected Machine Resource Manager')
     $a.Named = @('AZL-NEW-LocalAdminCredential', 'AZL-NEW-AzureStackLCMUserCredential')
-    $a.Extensions = [ordered]@{}
-    foreach ($name in 'AzureEdgeDeviceManagement', 'AzureEdgeLifecycleManager', 'AzureEdgeTelemetryAndDiagnostics') { $a.Extensions[$name] = 'Succeeded' }
-    $a.ExtensionLag = 0
-    $a.Devices = @('AZN-01')
+    $a.Devices = @()
+    $a.DeviceBody = ''
+    $a.DeviceTakes = $true
     $a.Cluster = $false
     $a.Settings = @{ There = $false; Mode = ''; State = ''; Body = $null; Parts = @(); Left = @() }
     $net = @{ name = 'Check the network'; status = 'Success' }
     $pass = @(@{ State = 'InProgress'; Parts = @($net, @{ name = 'Check the directory'; status = 'InProgress' }) },
         @{ State = 'Succeeded'; Parts = @($net, @{ name = 'Check the directory'; status = 'Success' }) })
     $a.Script = @{ Validate = $pass; Deploy = @(Get-HVFormDeployScript) }
-    $a.Check = @('InProgress', 'Succeeded')
-    $a.CheckLeft = @()
     $a.Why = ''
     $a.Refuse = ''
     $a.Requests = [System.Collections.Generic.List[string]]::new()
@@ -101,16 +99,12 @@ function global:Get-HVFormSettingsJson {
     return [pscustomobject]@{ properties = $properties }
 }
 
-# What Azure answers to a read of an operation: the check of the server moves through its states; the operation
-# of a request for the settings says what the settings say.
+# What Azure answers to a read of an operation: the operation of a request for the settings says what the settings
+# say.
 function global:Get-HVFormOperationJson {
     param([string]$Path)
     $a = $global:HVForm.Azure
     $state = "$($a.Settings.State)"
-    if ($Path -match 'check-1') {
-        $state = "$(@($a.CheckLeft)[0])"
-        if (@($a.CheckLeft).Count -gt 1) { $a.CheckLeft = @(@($a.CheckLeft) | Select-Object -Skip 1) }
-    }
     $answer = [pscustomobject]@{ status = $state; error = $null }
     if ($state -in 'Failed', 'Canceled') { $answer.error = [pscustomobject]@{ message = "$($a.Why)"; details = @() } }
     return $answer
@@ -126,12 +120,8 @@ function global:Get-HVFormRunJson {
     if ($Path -match '/customLocations/') { return [pscustomobject]@{ properties = [pscustomobject]@{ provisioningState = "$($a.Location)" } } }
     $bridge = { param($b) [pscustomobject]@{ name = "$($b.name)"; properties = [pscustomobject]@{ status = "$($b.status)" } } }
     if ($Path -match '/appliances\?') { return [pscustomobject]@{ value = @($a.Bridges | ForEach-Object { & $bridge $_ }) } }
-    if ($Path -notmatch '/machines/[^/?]+/extensions\?') { return (Get-HVFormAzureJson -Path $Path) }
-    $state = { param($name) if ($a.ExtensionLag -gt 0 -and $name -eq 'AzureEdgeLifecycleManager') { 'Creating' } else { "$($a.Extensions[$name])" } }
-    $list = @($a.Extensions.Keys | ForEach-Object {
-            [pscustomobject]@{ name = "$_"; properties = [pscustomobject]@{ provisioningState = (& $state $_); instanceView = $null } } })
-    if ($a.ExtensionLag -gt 0) { $a.ExtensionLag-- }
-    return [pscustomobject]@{ value = $list }
+    if ($Path -match '/machines/[^/?]+/extensions\?') { throw 'test guard: step 15 reads no extension of the server' }
+    return (Get-HVFormAzureJson -Path $Path)
 }
 
 # Whether Azure has something at a path: the device record, a secret by its name, the settings, the record of
@@ -147,28 +137,27 @@ function global:Test-HVFormRunThere {
     return ($Path -match '/machines/([^?/]+)\?' -and $a.Machines.ContainsKey($Matches[1]))
 }
 
-# What Azure answers to a request that changes: each is noted; the record of the cluster is made, the check of
-# the server starts, the settings are taken in their mode and the run starts. $a.Refuse names a request that
-# Azure refuses (cluster, check, settings).
+# What Azure answers to a request that changes: each is noted; the device record of a server is made, the record
+# of the cluster is made, the settings are taken in their mode and the run starts. $a.Refuse names a request that
+# Azure refuses (device, cluster, settings). Step 15 asks Azure for no check of the server.
 function global:Get-HVFormRunAnswer {
     param([string]$Method, [string]$Path, [string]$Payload)
     $a = $global:HVForm.Azure
+    if ($Path -match '/validate\?') { throw 'test guard: step 15 asks Azure for no check of the server' }
     $kind = 'cluster'
-    if ($Path -match '/validate\?') { $kind = 'check' }
+    if ($Path -match '/machines/([^/?]+)/providers/Microsoft\.AzureStackHCI/edgeDevices/default\?') { $kind = 'device'; $machine = $Matches[1] }
     if ($Path -match '/deploymentSettings/default\?') { $kind = 'settings' }
     $a.Requests.Add("$Method $kind")
     $no = '{"error":{"message":"The request was refused: the resource is in a state that takes no change."}}'
     if ($a.Refuse -eq $kind) { return [pscustomobject]@{ StatusCode = 409; Content = $no; Headers = @() } }
-    $watch = 'check-1'
+    $made = [pscustomobject]@{ StatusCode = 200; Content = '{}'; Headers = @() }
+    if ($kind -eq 'device' -and $a.DeviceTakes) { $a.Devices = @($a.Devices) + @($machine) }
+    if ($kind -eq 'device') { $a.DeviceBody = $Payload; return $made }
     if ($kind -eq 'cluster') { $a.Cluster = $true; $a.ClusterBody = $Payload; return [pscustomobject]@{ StatusCode = 201; Content = '{}'; Headers = @() } }
-    if ($kind -eq 'check') { $a.CheckBody = $Payload; $a.CheckLeft = @($a.Check) }
-    if ($kind -eq 'settings') {
-        $mode = "$(($Payload | ConvertFrom-Json).properties.deploymentMode)"
-        $s = $a.Settings
-        $s.There = $true; $s.Mode = $mode; $s.State = 'Accepted'; $s.Body = $Payload; $s.Parts = @(); $s.Left = @($a.Script[$mode])
-        $watch = 'run-1'
-    }
-    $url = "https://management.azure.com/providers/Microsoft.AzureStackHCI/locations/westeurope/operationStatuses/$($watch)?api-version=2026-04-30"
+    $mode = "$(($Payload | ConvertFrom-Json).properties.deploymentMode)"
+    $s = $a.Settings
+    $s.There = $true; $s.Mode = $mode; $s.State = 'Accepted'; $s.Body = $Payload; $s.Parts = @(); $s.Left = @($a.Script[$mode])
+    $url = 'https://management.azure.com/providers/Microsoft.AzureStackHCI/locations/westeurope/operationStatuses/run-1?api-version=2026-04-30'
     return [pscustomobject]@{ StatusCode = 202; Content = '{}'; Headers = @([pscustomobject]@{ Key = 'Azure-AsyncOperation'; Value = @($url) }) }
 }
 

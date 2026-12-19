@@ -189,9 +189,9 @@ Describe 'Chapter 2 as a dry run' {
         # deployment account in Active Directory, after the question of task 15.1, and the one that makes the vault,
         # gives the roles of a deployment and writes its two secrets in Azure, after the question of task 15.2 (it
         # also sets the subscription that this window works in); and the one part of tasks 15.3 and 15.4 that sends
-        # Azure a request: the check of the registered server, the empty record of the cluster, and the deployment
-        # settings, to validate after the question of task 15.3, and to deploy after the name of the cluster was
-        # typed in task 15.4. No other part calls a command that changes.
+        # Azure a request: the device record of the registered server, the empty record of the cluster, and the
+        # deployment settings, to validate after the question of task 15.3, and to deploy after the name of the
+        # cluster was typed in task 15.4. No other part calls a command that changes.
         $may = @{ 'Tools/Install.ps1' = @('Install-Module', 'Install-PackageProvider', 'Install-WindowsFeature')
             'Azure/SignIn.ps1' = @('Disable-AzContextAutosave', 'Update-AzConfig'); 'Who/Ask.ps1' = @('Set-AzContext'); 'Parameters/File.ps1' = @('Move-Item')
             'Subscription/Read.ps1' = @('Invoke-AzRestMethod'); 'Azure/Rest.ps1' = @('Invoke-AzRestMethod')

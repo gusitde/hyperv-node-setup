@@ -42,9 +42,11 @@ Describe 'Step 15, tasks 15.1 and 15.2: the directory and Azure before the clust
 
     # Given a plan whose unit and deployment account are not in the directory, and a person who may make units;
     # When task 15.1 runs, its question is answered with yes and the password is typed twice; Then Microsoft's tool
-    # is called once with the unit and the account of the plan, the row says that both were made and that the
-    # directory takes the password, and the password is nowhere on the screen or in a log; So that the unit and the
-    # account are made by Microsoft's own tool and proven by a read; As measured by the call, the row and the text.
+    # is called once with the unit and the account of the plan, each line it writes is shown as it comes, after
+    # "Microsoft:" and before its next line, the row says that both were made and that the directory takes the
+    # password, and the password is nowhere on the screen or in a log; So that the unit and the account are made by
+    # Microsoft's own tool and proven by a read, and what the tool says is seen while it runs; As measured by the
+    # call, the row, the text, and the count of the lines shown when the tool writes its second line.
     It 'S-FORM-1: task 15.1 makes the unit and the deployment account with Microsoft''s tool, and reads them back' {
         $run = Invoke-FormRun -Ids '15.1' -Answers 'y' -Typed $script:Deploy, $script:Deploy
         $run.Exit | Should -Be 0
@@ -56,7 +58,9 @@ Describe 'Step 15, tasks 15.1 and 15.2: the directory and Azure before the clust
         # the question with the whole path of the unit would be longer than a line of the console: it names the cluster
         $all | Should -Match 'Make the unit of AZL-NEW and its deployment account azl-new-deploy\?'
         $all | Should -Match 'Now: the unit OU=AZL-NEW,OU=Servers,DC=corp,DC=example is not there yet; the account azl-new-deploy is not there yet\.'
-        $all | Should -Match 'INFO the tool: The unit was made\.'
+        $all | Should -Match 'INFO Microsoft: The unit was made\. INFO Microsoft: The account was made and has its rights on the unit\.'
+        $shown = @($global:HVForm.Directory.ShownAt)
+        ($shown[1] - $shown[0]) | Should -Be 1 -Because 'the first line of the tool is on the console before it writes its second'
         $all | Should -Not -Match ([regex]::Escape($script:Deploy))
         @($global:HVForm.Prompts) | Should -Be @('  Password of azl-new-deploy (it is not shown)', '  The same password again')
         @($global:HVLines + $global:HVPrompts | Where-Object { "$_".Length -gt 104 }) | Should -BeNullOrEmpty

@@ -1,4 +1,5 @@
-# Step 15 of chapter 2, task 15.3 for real: Azure validates the plan (S-FORM-10 to S-FORM-14). The stand-ins are
+# Step 15 of chapter 2, task 15.3 for real: Azure validates the plan (S-FORM-10 to S-FORM-14, S-FORM-23 and
+# S-FORM-24). The stand-ins are
 # Helpers/Extra.Form.ps1 and Helpers/Extra.FormRun.ps1: no test reaches a real cloud or a real server. Task 15.4
 # is in Chapter2.FormDeploy.Tests.ps1. Fictional names only. ASCII only.
 
@@ -44,8 +45,8 @@ Describe 'Step 15, task 15.3: Azure validates the plan' {
 
     # Given a server that is registered and holds its roles, a vault with the two secrets, and six free addresses;
     # When task 15.3 runs, its question is answered with yes and both questions about the ports with Enter; Then
-    # the ports are read on the server and the two equal ones are kept in the parameters file, Azure is asked to
-    # check the server, the record of the cluster is made and noted, the settings are sent in validate mode in the
+    # the ports are read on the server and the two equal ones are kept in the parameters file, the server is added
+    # (its device record), the record of the cluster is made and noted, the settings are sent in validate mode in the
     # shape of Microsoft's template (one server, no witness, no storage ports, the two secrets by name), each part
     # that Azure reports is shown, and the row says that Azure's validation succeeded; So that the plan is proven by
     # Azure before anything is formed; As measured by the requests, the settings that were sent, the file and the row.
@@ -53,7 +54,7 @@ Describe 'Step 15, task 15.3: Azure validates the plan' {
         $run = Invoke-FormRun -Ids '15.3' -Answers 'y', '', '' -Typed $script:Local
         (Get-FormRow $run '15.3').Result | Should -Be 'OK'
         (Get-FormRow $run '15.3').Detail | Should -Be "Azure's validation of AZL-NEW: Succeeded, 2 part(s) reported"
-        @($global:HVForm.Azure.Requests) | Should -Be @('POST check', 'PUT cluster', 'PUT settings')
+        @($global:HVForm.Azure.Requests) | Should -Be @('PUT device', 'PUT cluster', 'PUT settings')
         $sent = Get-FormSent
         $sent.deploymentMode | Should -Be 'Validate'
         @($sent.arcNodeResourceIds).Count | Should -Be 1
@@ -74,8 +75,6 @@ Describe 'Step 15, task 15.3: Azure validates the plan' {
             'LocalAdminCredential=https://azl-new-kv.vault.azure.net/secrets/AZL-NEW-LocalAdminCredential',
             'AzureStackLCMUserCredential=https://azl-new-kv.vault.azure.net/secrets/AZL-NEW-AzureStackLCMUserCredential')
         "$($data.optionalServices.customLocation)|$($data.securitySettings.bitlockerBootVolume)" | Should -Be 'azl-new-cl|True'
-        $want = '"edgeDeviceIds":\["/subscriptions/[^"]+/machines/AZN-01/providers/Microsoft\.AzureStackHCI/edgeDevices/default"\]'
-        "$($global:HVForm.Azure.CheckBody)" | Should -Match $want
         "$($global:HVForm.Azure.ClusterBody)" | Should -Match '"type":"SystemAssigned"'
         @((Read-ChapterTwoParameters).deployment.managementPorts) | Should -Be @('NIC1', 'NIC2')
         @(Get-HVGiven | Where-Object { $_.what -eq 'cluster' -and $_.name -eq 'AZL-NEW' }).Count | Should -Be 1
@@ -89,56 +88,35 @@ Describe 'Step 15, task 15.3: Azure validates the plan' {
         "$($global:HVForm.Azure.Settings.Body)" | Should -Not -Match ([regex]::Escape($script:Local))
     }
 
-    # Given one thing that a deployment needs and that is missing: a free address, a role, a secret, an extension
-    # that failed, or the device record; When task 15.3 runs; Then it fails with the thing and the task that mends
-    # it, and no request reaches Azure; and an extension that Azure still installs is waited for; So that Azure's
-    # validation is not started on a plan that it would refuse late; As measured by the rows and the requests.
-    It 'S-FORM-11: an address in use, a missing role or secret, a failed extension or no device record stops task 15.3 before Azure is asked' {
+    # Given one thing that a deployment needs and that is missing: a free address, a role or a secret; When task
+    # 15.3 runs; Then it fails with the thing and the task that mends it, and no request reaches Azure; So that
+    # Azure's validation is not started on a plan that it would refuse late; As measured by the rows and the
+    # requests.
+    It 'S-FORM-11: an address in use, a missing role or a missing secret stops task 15.3 before Azure is asked' {
         $global:HVForm.Used = @('10.10.50.62')
         $used = Invoke-FormRun -Ids '15.3' -Answers 'y', '', '' -Typed $script:Local
         (Get-FormRow $used '15.3').Result | Should -Be 'FAIL'
         $want = 'in use: 10\.10\.50\.62\. The addresses for the cluster''s services \(10\.10\.50\.60 to 10\.10\.50\.65\) must be free: task 9\.2 names others'
         (Get-FormRow $used '15.3').Detail | Should -Match $want
+        @($global:HVForm.Azure.Requests).Count | Should -Be 0
         $global:HVForm.Used = @()
         $global:HVForm.Azure.Roles["$($global:HVForm.Azure.Service)"] = @()
         $role = Invoke-FormRun -Ids '15.3' -Answers 'y', '', '' -Typed $script:Local
         (Get-FormRow $role '15.3').Detail | Should -Match '1 role\(s\) of the deployment are not held on \S+ yet: task 15\.2 gives them'
+        @($global:HVForm.Azure.Requests).Count | Should -Be 0
         Set-HVFormRun
         $global:HVForm.Azure.Named = @('AZL-NEW-LocalAdminCredential')
         $secret = Invoke-FormRun -Ids '15.3' -Answers 'y', '', '' -Typed $script:Local
         $want = 'the vault azl-new-kv does not hold the secret AZL-NEW-AzureStackLCMUserCredential: task 15\.2 writes it'
         (Get-FormRow $secret '15.3').Detail | Should -Match $want
-        Set-HVFormRun
-        $global:HVForm.Azure.Extensions['AzureEdgeLifecycleManager'] = 'Failed'
-        $failed = Invoke-FormRun -Ids '15.3' -Answers 'y', '', '' -Typed $script:Local
-        (Get-FormRow $failed '15.3').Detail | Should -Match 'an extension of Azure Local did not install on the server \(AzureEdgeLifecycleManager: Failed\)'
-        Set-HVFormRun
-        $global:HVForm.Azure.Devices = @()
-        $device = Invoke-FormRun -Ids '15.3' -Answers 'y', '', '' -Typed $script:Local
-        (Get-FormRow $device '15.3').Detail | Should -Match 'Azure Local keeps no device record of AZN-01 yet'
         @($global:HVForm.Azure.Requests).Count | Should -Be 0
-        Set-HVFormRun
-        $global:HVForm.Azure.ExtensionLag = 2
-        $late = Invoke-FormRun -Ids '15.3' -Answers 'y', '', '' -Typed $script:Local
-        (Get-FormRow $late '15.3').Result | Should -Be 'OK'
-        $line = 'INFO Azure still installs its extensions on the server (AzureEdgeLifecycleManager: Creating)*'
-        @($global:HVLines | Where-Object { $_ -like $line }).Count | Should -Be 1
     }
 
-    # Given a plan that Azure refuses: at its check of the server, or in a part of its validation; When task 15.3
-    # runs; Then a refused server stops the task before the settings are sent, with Azure's words; and a part that
-    # failed is shown with Azure's own words and the row fails with the number of failed parts; So that the person
-    # reads Azure's reason at the console and nothing is formed; As measured by the rows, the lines and the requests.
-    It 'S-FORM-12: what Azure refuses is shown in its own words: the server at its check, or a part of the validation' {
-        $a = $global:HVForm.Azure
-        $a.Check = @('InProgress', 'Failed')
-        $a.Why = 'Unsupported Azure Stack HCI OS Version on the device.'
-        $os = Invoke-FormRun -Ids '15.3' -Answers 'y', '', '' -Typed $script:Local
-        (Get-FormRow $os '15.3').Result | Should -Be 'FAIL'
-        $want = "Azure's check of the server ended as Failed\. Azure says: Unsupported Azure Stack HCI OS Version on the device\."
-        (Get-FormRow $os '15.3').Detail | Should -Match $want
-        @($a.Requests) | Should -Be @('POST check')
-        Set-HVFormRun
+    # Given a plan that Azure refuses in a part of its validation, or a request for the settings that Azure does not
+    # take; When task 15.3 runs; Then a part that failed is shown with Azure's own words and the row fails with the
+    # number of failed parts, and a refused request fails the task with Azure's words; So that the person reads
+    # Azure's reason at the console and nothing is formed; As measured by the rows and the lines.
+    It 'S-FORM-12: what Azure refuses is shown in its own words: a part of the validation, or the request' {
         $a = $global:HVForm.Azure
         $bad = @{ name = 'Check the directory'; status = 'Error'; exception = @('The unit was not found by the deployment account.') }
         $port = @{ name = 'Check the ports'; status = 'Error'; exception = @('Port 2 has no link.') }
@@ -231,5 +209,66 @@ Describe 'Step 15, task 15.3: Azure validates the plan' {
         $two = Invoke-FormRun -Ids '15.3'
         (Get-FormRow $two '15.3').Result | Should -Be 'SKIP'
         (Get-FormRow $two '15.3').Detail | Should -Match 'this version forms a cluster from one server, and the parameters start it with 2'
+    }
+
+    # Given a server that Azure lists as registered and connected in the resource group, with its roles, the two
+    # secrets and six free addresses, but with no device record and no extension of Azure Local (the registration
+    # installs none); When task 15.3 runs; Then it waits for no extension and asks Azure for no check of the server:
+    # in the order of Microsoft's create-cluster template it adds the server (its device record, of the kind HCI with
+    # nothing set), notes it, reads it back, makes the empty record of the cluster and sends the settings in validate
+    # mode; a device record that is there already is left as it is; and a device record that Azure took but that is
+    # not there a minute later fails the task before the cluster is made; and the Command line of its head names the
+    # server and the cluster, or says it in short words when names of 15 characters would run past the console; So
+    # that Azure's validation begins as soon as the server is registered, and Azure installs its extensions once the
+    # server is added; As measured by the requests in their order, the body of the device record, the record of what
+    # was made, the rows, the lines and the length of the Command line.
+    It 'S-FORM-23: task 15.3 adds the registered server as Microsoft''s template does and begins the validation at once' {
+        $run = Invoke-FormRun -Ids '15.3' -Answers 'y', '', '' -Typed $script:Local
+        (Get-FormRow $run '15.3').Result | Should -Be 'OK'
+        @($global:HVForm.Azure.Requests) | Should -Be @('PUT device', 'PUT cluster', 'PUT settings')
+        "$($global:HVForm.Azure.DeviceBody)" | Should -Be '{"kind":"HCI","properties":{}}'
+        @(Get-HVGiven | Where-Object { $_.what -eq 'device' -and $_.where -eq 'machine AZN-01' }).Count | Should -Be 1
+        $made = 'OK made: the device record of AZN-01: the server is added; Azure installs its extensions now'
+        @($global:HVLines | Where-Object { $_ -eq $made }).Count | Should -Be 1
+        Set-HVFormRun
+        $global:HVForm.Azure.Devices = @('AZN-01')
+        $there = Invoke-FormRun -Ids '15.3' -Answers 'y', '', '' -Typed $script:Local
+        (Get-FormRow $there '15.3').Result | Should -Be 'OK'
+        @($global:HVForm.Azure.Requests) | Should -Be @('PUT cluster', 'PUT settings')
+        @($global:HVLines | Where-Object { $_ -eq 'INFO is there already: the device record of AZN-01 in Azure' }).Count | Should -Be 1
+        Set-HVFormRun
+        $global:HVForm.Azure.DeviceTakes = $false
+        $gone = Invoke-FormRun -Ids '15.3' -Answers 'y', '', '' -Typed $script:Local
+        (Get-FormRow $gone '15.3').Result | Should -Be 'FAIL'
+        (Get-FormRow $gone '15.3').Detail | Should -Match 'Azure took the device record of AZN-01, but it is not there a minute later'
+        @($global:HVForm.Azure.Requests) | Should -Be @('PUT device')
+        # the Command line of the head names the server and the cluster, and never runs past the console with long names
+        Mock Get-FormPlace { @{ Servers = @(@{ name = 'AZN-01-ABCDEFGH' }); Cluster = 'AZL-NEW-ABCDEFG'; Subscription = '' } }
+        Mock Get-FormValidateLeftOut { '' }
+        Mock Get-FormPlanLines { @() }
+        Mock Test-ChapterTwoAzureWindow { $false }
+        $head = @{ Data = @{ Place = $null }; What = @(); Ask = ''; Command = '' }
+        $null = Set-FormValidatePlan -Ctx @{} -Step $head
+        ('      Command: ' + $head.Command).Length | Should -BeLessOrEqual 104
+        $head.Command | Should -Be 'the device record of each server, the cluster record, its settings in validate mode'
+    }
+
+    # Given a validation that Azure reports over three looks, the second of which changes nothing; When task 15.3
+    # watches it; Then every look writes one line with its time in UTC, the minute of the watch, what Azure says of
+    # the run, how many of its parts are done and which run now, besides the line of each part whose state changed;
+    # So that the person sees at every minute what Azure does, and no minute of the watch passes without a line; As
+    # measured by the lines of the looks, in their order, and the length of every line.
+    It 'S-FORM-24: every look of the watch writes a line with its time, what Azure says and how far its parts are' {
+        $net = @{ name = 'Check the network'; status = 'Success' }
+        $dir = @{ name = 'Check the directory'; status = 'InProgress' }
+        $end = @{ State = 'Succeeded'; Parts = @($net, @{ name = 'Check the directory'; status = 'Success' }) }
+        $global:HVForm.Azure.Script.Validate = @(@{ State = 'InProgress'; Parts = @($net, $dir) }, @{ State = 'InProgress'; Parts = @($net, $dir) }, $end)
+        $run = Invoke-FormRun -Ids '15.3' -Answers 'y', '', '' -Typed $script:Local
+        (Get-FormRow $run '15.3').Result | Should -Be 'OK'
+        $looks = @($global:HVLines | Where-Object { $_ -match '^INFO \d\d:\d\dZ minute \d+: ' } | ForEach-Object { $_ -replace '^INFO \d\d:\d\dZ ', '' })
+        $looks | Should -Be @('minute 1: Azure says InProgress; 1 of 2 parts done; now: Check the directory',
+            'minute 2: Azure says InProgress; 1 of 2 parts done; now: Check the directory', 'minute 3: Azure says Succeeded; 2 of 2 parts done')
+        @($global:HVLines | Where-Object { $_ -eq 'INFO Azure: Check the directory: InProgress' }).Count | Should -Be 1
+        @($global:HVLines + $global:HVPrompts | Where-Object { "$_".Length -gt 104 }) | Should -BeNullOrEmpty
     }
 }

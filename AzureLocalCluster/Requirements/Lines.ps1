@@ -29,6 +29,23 @@ function Split-ChapterTwoText {
     return $lines
 }
 
+# The time now in UTC, as the lines of a watch show it: 20:31Z.
+function Get-ChapterTwoClock {
+    return ([DateTime]::UtcNow.ToString('HH:mm') + 'Z')
+}
+
+# One text on the console as lines of at most 92 characters, broken at its spaces: the first with its status word,
+# the others below it. A word longer than a line is cut into pieces of a line: no line of the console is longer than
+# 104 characters, whatever another program wrote.
+function Write-ChapterTwoWrapped {
+    param([string]$Status, [string]$Text)
+    $cut = { param($p) for ($i = 0; $i -lt $p.Length; $i += 92) { $p.Substring($i, [math]::Min(92, $p.Length - $i)) } }
+    $parts = @(Split-ChapterTwoText -Text $Text -Width 92 | ForEach-Object { & $cut "$_" })
+    if ($parts.Count -eq 0) { return }
+    Write-Line $Status $parts[0]
+    foreach ($more in @($parts | Select-Object -Skip 1)) { Write-Line '' $more }
+}
+
 # Shows the lines: a short table (the line, its result), then every line with what was read, and for a line that is
 # not OK what gives it. Long texts are broken at their spaces. What was read is shown as it is: a name of the
 # customer may stand at its start, so no letter of it is changed.

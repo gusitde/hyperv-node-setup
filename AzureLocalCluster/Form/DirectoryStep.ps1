@@ -120,9 +120,8 @@ function Invoke-FormDirectoryStep {
     $Ctx.Form.Deploy = $secret
     if (-not $Step.Data.Make) { return }
     $who = New-Object System.Management.Automation.PSCredential -ArgumentList "$($plan.Account)", $secret
-    Write-Line 'INFO' "Microsoft's tool makes the unit and the account. This takes a moment."
-    $said = @(New-FormDirectoryObjects -Unit "$($plan.Unit)" -Credential $who)
-    foreach ($line in @($said | Select-Object -First 8)) { Write-Line 'INFO' ('the tool: ' + "$line".Substring(0, [math]::Min(88, "$line".Length))) }
+    Write-Line 'INFO' "Microsoft's tool makes the unit and the account. Its lines follow as it writes them."
+    $null = @(New-FormDirectoryObjects -Unit "$($plan.Unit)" -Credential $who)
 }
 
 # What the directory holds after the task. What was made a moment ago may not show on every domain controller at

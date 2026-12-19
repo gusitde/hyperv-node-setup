@@ -1,15 +1,16 @@
-# The cluster in Azure: its record, its deployment settings, and Azure's own check of the registered servers. This
-# part holds the reads of them and the three requests of step 15 that change Azure after the question of a task:
-# the check of the servers is asked, the empty record of the cluster is made, and the deployment settings are sent
-# (to validate, or to deploy). Azure answers such a request at once and works on; it names an operation that says
-# how the work ends. The tasks are Form/ValidateStep.ps1 and Form/DeployStep.ps1.
+# The cluster in Azure: the device records of its servers, its record and its deployment settings. This part holds
+# the reads of them and the three requests of step 15 that change Azure after the question of a task, in the order
+# of Microsoft's create-cluster template: the device record of each registered server is made (the server is added:
+# Azure then installs its extensions on it), the empty record of the cluster is made, and the deployment settings
+# are sent (to validate, or to deploy). Azure answers such a request at once and works on; it names an operation
+# that says how the work ends. The tasks are Form/ValidateStep.ps1 and Form/DeployStep.ps1.
 
 # The version of Azure's interface for Azure Local that the requests are written for.
 $script:FormApi = '2026-04-30'
 
 # How long the tasks wait, in minutes, and how often they look (Seconds). Misses: how many reads in a row may fail
 # before a wait gives up.
-$script:FormWatch = @{ Seconds = 60; Machines = 45; Extensions = 40; Validate = 90; Deploy = 300; Misses = 5 }
+$script:FormWatch = @{ Seconds = 60; Validate = 90; Deploy = 300; Misses = 5 }
 
 # The path of the cluster in Azure, or of something below it ($More), with the version of the interface.
 function Get-FormClusterPath {
@@ -70,22 +71,6 @@ function Send-FormRequest {
     try { return "$(([uri]$watch).PathAndQuery)" } catch { return '' }
 }
 
-# Waits until an operation of Azure ends. Throws, with Azure's own words, when it ends in another way than
-# Succeeded, or does not end in time. A read that fails is not the end: the task looks again (Azure answers a
-# read of some operations with "not yet" until they end, and then with a result that names no state).
-function Wait-FormOperation {
-    param([string]$Operation, [int]$Minutes, [string]$What)
-    $looks = [math]::Max(1, [int]($Minutes * 60 / [int]$script:FormWatch.Seconds))
-    for ($look = 1; $look -le $looks; $look++) {
-        Start-Sleep -Seconds ([int]$script:FormWatch.Seconds)
-        try { $now = Get-ChapterTwoAzureJson -Path $Operation } catch { continue }
-        if ("$($now.status)" -in 'Succeeded', '') { return }
-        if (Test-FormEndState -State "$($now.status)") { throw "$What ended as $($now.status). Azure says: $(Get-FormOperationWhy -Operation $now)" }
-        if ($look % 5 -eq 0) { Write-Line 'INFO' "$What still runs (Azure says $($now.status)). The task looks again every minute." }
-    }
-    throw "$What did not end in $Minutes minutes"
-}
-
 # What Azure says of an operation that failed: its message and the messages below it, as one text.
 function Get-FormOperationWhy {
     param($Operation)
@@ -96,19 +81,27 @@ function Get-FormOperationWhy {
     return $text.Substring(0, [math]::Min(900, $text.Length))
 }
 
-# Asks Azure to check the registered servers, as the portal does before a deployment, and waits for the answer:
-# whether their system is one that Azure deploys now, and what Azure Local needs of them. Throws when Azure
-# refuses a server. It is one of the requests of step 15 that are sent to Azure; nothing is made by it.
-function Wait-FormMachineCheck {
-    param($Place)
-    $ids = @($Place.Servers | ForEach-Object { Get-FormDeviceId -Place $Place -Name "$($_.name)" })
-    $body = [ordered]@{ edgeDeviceIds = @($ids) } | ConvertTo-Json -Compress
-    $what = "Azure's check of the server"
-    $operation = Send-FormRequest -Method 'POST' -Path "$($ids[0])/validate?api-version=$script:FormApi" -Body $body -What $what
-    if (-not $operation) { Write-Line 'INFO' "Azure took the check of the server and named no operation to watch: the validation of the plan follows."; return }
-    Write-Line 'INFO' "Azure checks the server first, as its portal does. This takes some minutes."
-    Wait-FormOperation -Operation $operation -Minutes ([int]$script:FormWatch.Machines) -What $what
-    Write-Line 'OK' "Azure's check of the server passed."
+# Adds each server of the plan to Azure Local, as Microsoft's template does before the record of the cluster: its
+# device record (edgeDevices/default, of the kind HCI, with nothing set) is made when it is not there. The
+# registration alone installs no extension of Azure Local; Azure installs them once a server is added so. Each
+# record is noted in the record of what was made, and read back.
+function Initialize-FormDevices {
+    param($Place, [string]$By)
+    foreach ($server in @($Place.Servers)) {
+        $name = "$($server.name)"
+        $path = "$(Get-FormDeviceId -Place $Place -Name $name)?api-version=$script:FormApi"
+        if (Test-ChapterTwoAzureThere -Path $path) { Write-Line 'INFO' "is there already: the device record of $name in Azure"; continue }
+        $body = [ordered]@{ kind = 'HCI'; properties = @{} } | ConvertTo-Json -Compress
+        $null = Send-FormRequest -Method 'PUT' -Path $path -Body $body -What "the device record of $name"
+        Add-ChapterTwoGiven -What 'device' -Name 'default' -Where "machine $name" -By $By
+        $there = $false
+        foreach ($try in 1..12) {
+            if (Test-ChapterTwoAzureThere -Path $path) { $there = $true; break }
+            Start-Sleep -Seconds 5
+        }
+        if (-not $there) { throw "Azure took the device record of $name, but it is not there a minute later: choose this step again" }
+        Write-ChapterTwoWrapped -Status 'OK' -Text "made: the device record of $($name): the server is added; Azure installs its extensions now"
+    }
 }
 
 # Makes the record of the cluster in Azure when it is not there: empty, with an identity of its own. The
