@@ -217,8 +217,10 @@ Describe 'Step 15, task 15.3: Azure validates the plan' {
     # create-cluster template it adds the server (its device record, of the kind HCI with nothing set), notes it and
     # reads it back, waits until Azure lists its four extensions as Succeeded, writing one line with its time at
     # every look, and only then makes the empty record of the cluster and sends the settings in validate mode; a
-    # device record that is there already is left as it is; a device record that Azure took but that is not there a
-    # minute later, or an extension that failed, fails the task before the cluster is made; and the Command line of
+    # device record that is there already is left as it is, and a second run whose extensions are in looks once; a
+    # device record that Azure took but that is not there a minute later, an extension that failed, or four that are
+    # not in after the minutes of the wait, fail the task before the cluster is made, with a reason that fits one
+    # line of the console; and the Command line of
     # its head names the server and the cluster, or says it in short words when names of 15 characters would run past
     # the console; So that Azure's validation gets a plan that it takes, as soon as the server is ready for it; As
     # measured by the requests in their order, the body of the device record, the record of what was made, the rows,
@@ -235,38 +237,37 @@ Describe 'Step 15, task 15.3: Azure validates the plan' {
         $in = [array]::IndexOf($lines, "OK Azure's four extensions are installed on the server.")
         $cluster = [array]::IndexOf($lines, 'OK made: the record of the cluster AZL-NEW in Azure (empty until the deployment)')
         $looks.Count | Should -Be 2
+        @($made, $in, $cluster | Where-Object { $_ -lt 0 }) | Should -BeNullOrEmpty -Because 'each of the three lines is there'
         ($made -lt $looks[0] -and $looks[-1] -lt $in -and $in -lt $cluster) | Should -BeTrue -Because 'device, wait, then the cluster'
         $lines[$looks[0]] | Should -Match 'extensions on AZN-01: LcmController Creating, DeviceManagementExtension not there'
         Set-HVFormRun
-        $global:HVForm.Azure.Devices = @('AZN-01')
-        $global:HVForm.Azure.Installing = $true
-        $global:HVForm.Azure.ExtensionLag = 0
+        $a = $global:HVForm.Azure; $a.Devices = @('AZN-01'); $a.Installing = $true; $a.ExtensionLag = 0; $before = $global:HVLines.Count
         $there = Invoke-FormRun -Ids '15.3' -Answers 'y', '', '' -Typed $script:Local
         (Get-FormRow $there '15.3').Result | Should -Be 'OK'
         @($global:HVForm.Azure.Requests) | Should -Be @('PUT cluster', 'PUT settings')
         @($global:HVLines | Where-Object { $_ -eq 'INFO is there already: the device record of AZN-01 in Azure' }).Count | Should -Be 1
-        Set-HVFormRun
-        $global:HVForm.Azure.DeviceTakes = $false
+        @($global:HVLines | Select-Object -Skip $before | Where-Object { $_ -match '^INFO \d\d:\d\dZ extensions on AZN-01: ' }).Count | Should -Be 1
+        Set-HVFormRun; $global:HVForm.Azure.DeviceTakes = $false
         $gone = Invoke-FormRun -Ids '15.3' -Answers 'y', '', '' -Typed $script:Local
         (Get-FormRow $gone '15.3').Result | Should -Be 'FAIL'
-        (Get-FormRow $gone '15.3').Detail | Should -Match 'Azure took the device record of AZN-01, but it is not there a minute later'
+        (Get-FormRow $gone '15.3').Detail | Should -Match 'no device record of AZN-01 a minute later: try this step again'
         @($global:HVForm.Azure.Requests) | Should -Be @('PUT device')
-        Set-HVFormRun
-        $global:HVForm.Azure.ExtensionFails = 'EdgeRemoteSupport'
+        Set-HVFormRun; $global:HVForm.Azure.ExtensionFails = 'EdgeRemoteSupport'
         $failed = Invoke-FormRun -Ids '15.3' -Answers 'y', '', '' -Typed $script:Local
         (Get-FormRow $failed '15.3').Result | Should -Be 'FAIL'
-        (Get-FormRow $failed '15.3').Detail | Should -Match 'an extension of Azure Local did not install \(AZN-01 EdgeRemoteSupport Failed\)'
+        (Get-FormRow $failed '15.3').Detail | Should -Be 'EdgeRemoteSupport failed on AZN-01: see its Extensions in Azure'
         @($global:HVForm.Azure.Requests) | Should -Be @('PUT device')
+        Set-HVFormRun; $script:FormWatch.Extensions = 2; $global:HVForm.Azure.ExtensionLag = 99
+        $late = Invoke-FormRun -Ids '15.3' -Answers 'y', '', '' -Typed $script:Local
+        (Get-FormRow $late '15.3').Detail | Should -Be 'the four extensions are not in after 2 minutes: try this step again'
+        @($global:HVForm.Azure.Requests) | Should -Be @('PUT device')
+        @($global:HVConsole | Where-Object { $_ -like '  FAIL*' -and $_.Length -gt 104 }) | Should -BeNullOrEmpty
         # the Command line of the head names the server and the cluster, and never runs past the console with long names
-        Mock Get-FormValidateLeftOut { '' }
-        Mock Get-FormPlanLines { @() }
-        Mock Test-ChapterTwoAzureWindow { $false }
-        $named = @{ Data = @{ Place = $null }; What = @(); Ask = ''; Command = '' }
-        $null = Set-FormValidatePlan -Ctx @{} -Step $named
+        Mock Get-FormValidateLeftOut { '' }; Mock Get-FormPlanLines { @() }; Mock Test-ChapterTwoAzureWindow { $false }
+        $named = @{ Data = @{ Place = $null }; What = @(); Ask = ''; Command = '' }; $null = Set-FormValidatePlan -Ctx @{} -Step $named
         $named.Command | Should -Be 'the device record of AZN-01, the record of AZL-NEW, its settings in validate mode'
         Mock Get-FormPlace { @{ Servers = @(@{ name = 'AZN-01-ABCDEFGH' }); Cluster = 'AZL-NEW-ABCDEFG'; Subscription = '' } }
-        $head = @{ Data = @{ Place = $null }; What = @(); Ask = ''; Command = '' }
-        $null = Set-FormValidatePlan -Ctx @{} -Step $head
+        $head = @{ Data = @{ Place = $null }; What = @(); Ask = ''; Command = '' }; $null = Set-FormValidatePlan -Ctx @{} -Step $head
         ('      Command: ' + $head.Command).Length | Should -BeLessOrEqual 104
         $head.Command | Should -Be 'the device record of each server, the cluster record, its settings in validate mode'
     }

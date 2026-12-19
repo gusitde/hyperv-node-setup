@@ -81,8 +81,7 @@
             )
             Why = @(
                 'it is the last gate. What it refuses, the deployment would refuse two hours later. A',
-                'validation changes nothing of the system of the server: Azure only installs its extensions',
-                'on it.'
+                'validation changes nothing of the system of the server.'
             )
             Risk = @()
             Command = 'the device record of AZN-01, the record of AZL-NEW, its settings in validate mode'

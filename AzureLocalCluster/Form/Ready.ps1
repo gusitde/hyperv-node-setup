@@ -56,27 +56,43 @@ function Get-FormExtensionStates {
     return $states
 }
 
-# Waits until Azure has installed the four extensions on every server of the plan, after the servers were added.
-# Every look writes one line per server, with its time and the state of each. Throws when one failed, or when they
-# are not in after FormWatch.Extensions minutes: Azure's validation refuses a plan until they are.
+# One look at the four extensions of every server of the plan: writes one line per server with its time and their
+# states, and returns what is still open, as texts of the form "<type> <state> on <server>".
+function Read-FormExtensionLook {
+    param($Place)
+    $open = @()
+    foreach ($server in @($Place.Servers)) {
+        $states = Get-FormExtensionStates -Place $Place -Name "$($server.name)"
+        $said = @($states.Keys | ForEach-Object { "$_ $($states[$_])" }) -join ', '
+        Write-ChapterTwoWrapped -Status 'INFO' -Text "$(Get-ChapterTwoClock) extensions on $($server.name): $said"
+        $open += @($states.Keys | Where-Object { $states[$_] -ne 'Succeeded' } | ForEach-Object { "$_ $($states[$_]) on $($server.name)" })
+    }
+    return $open
+}
+
+# Waits until Azure has installed the four extensions on every server of the plan, after the servers were added. It
+# looks every FormWatch.Seconds, never after the last look; a read that fails is said and the task looks again, up
+# to FormWatch.Misses in a row. Throws, in words short enough for one line of the console, when one failed (Azure
+# shows why at the machine, under Extensions), or when they are not in after FormWatch.Extensions minutes: Azure's
+# validation refuses a plan until they are.
 function Wait-FormExtensions {
     param($Place)
     $looks = [math]::Max(1, [int]([int]$script:FormWatch.Extensions * 60 / [int]$script:FormWatch.Seconds))
+    $misses = 0
     for ($look = 1; $look -le $looks; $look++) {
-        $open = @()
-        foreach ($server in @($Place.Servers)) {
-            $states = Get-FormExtensionStates -Place $Place -Name "$($server.name)"
-            $said = @($states.Keys | ForEach-Object { "$_ $($states[$_])" }) -join ', '
-            Write-ChapterTwoWrapped -Status 'INFO' -Text "$(Get-ChapterTwoClock) extensions on $($server.name): $said"
-            $open += @($states.Keys | Where-Object { $states[$_] -ne 'Succeeded' } | ForEach-Object { "$($server.name) $_ $($states[$_])" })
+        if ($look -gt 1) { Start-Sleep -Seconds ([int]$script:FormWatch.Seconds) }
+        try { $open = @(Read-FormExtensionLook -Place $Place); $misses = 0 }
+        catch {
+            $misses++
+            if ($misses -ge [int]$script:FormWatch.Misses) { throw "Azure could not be read $misses times in a row: try this step again" }
+            Write-ChapterTwoWrapped -Status 'WARN' -Text "$(Get-ChapterTwoClock) Azure could not be read ($($_.Exception.Message)). The task looks again."
+            continue
         }
         if ($open.Count -eq 0) { Write-Line 'OK' "Azure's four extensions are installed on the server."; return }
-        $failed = @($open | Where-Object { $_ -match ' (Failed|Canceled)$' })
-        $mend = 'Azure shows the reason at the machine, under Extensions; when it is mended, choose this step again'
-        if ($failed.Count -gt 0) { throw "an extension of Azure Local did not install ($($failed -join '; ')). $mend" }
-        Start-Sleep -Seconds ([int]$script:FormWatch.Seconds)
+        $failed = @($open | Where-Object { $_ -match ' (Failed|Canceled) on ' })
+        if ($failed.Count -gt 0) { throw "$(($failed[0] -split ' ')[0]) failed on $(($failed[0] -split ' on ')[-1]): see its Extensions in Azure" }
     }
-    throw "Azure's four extensions are not installed after $($script:FormWatch.Extensions) minutes: choose this step again"
+    throw "the four extensions are not in after $($script:FormWatch.Extensions) minutes: try this step again"
 }
 
 # Reads everything that must be there, in the order in which it is made. Returns @{ Machines; VaultUri }: the ids
