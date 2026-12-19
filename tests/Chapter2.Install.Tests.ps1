@@ -209,7 +209,9 @@ Describe 'Step 14, tasks 14.3 to 14.5: the server is shut down, offered its inst
         $w.Stage['winpeshl.ini'] | Should -Match 'azl-pick\.cmd'
         $w.Stage['azl-first.ps1'] | Should -Match '020000000 ?1A3|02-00-00-00-01-A3|02:00:00:00:01:A3|0200000001A3'
         $w.Stage['azl-first.ps1'] | Should -Match "10\.10\.50\.11"
-        $w.Stage['azl-first.ps1'] | Should -Match 'http://10\.10\.50\.5:47311/word-of-the-run/alive'
+        $w.Stage['azl-first.ps1'] | Should -Match "Connect\('10\.10\.50\.5', 47311\)"
+        $w.Stage['azl-first.ps1'] | Should -Match "'GET /word-of-the-run/alive\?host='"
+        $w.Stage['azl-first.ps1'] | Should -Match "'Host: 10\.10\.50\.5:47311'"
         $w.Stage['azl-pick.cmd'] | Should -Match 'DELLBOSS'
         @($global:HVPrompts | Where-Object { $_ -match 'choice # \[3\]' }).Count | Should -Be 1
         $folder = Get-InsFolder

@@ -1,7 +1,7 @@
 # The script of the first start of a new system, as a text that goes into the install image. It runs on the new
 # server as the system, at the end of the install and again at every start until it says that it is done. It gives
-# the management port its address, opens remote management for the wizard, and calls the wizard: the sign of
-# life. It is done when the address is in use and the call got through; after five starts it gives up. Either
+# the management port its address, opens remote management for the wizard, and calls the wizard from that address:
+# the sign of life. It is done when the address is in use and the call got through; after five starts it gives up. Either
 # way it removes its own task. Its log is on the new server (C:\Windows\Temp\azl-first.log).
 
 # The lines that give the management port its address. The port is found by its hardware address, not by its
@@ -49,14 +49,30 @@ function Get-InstallFirstRemoteLines {
         "if (-not (Get-NetFirewallRule -Name AzlFirst-WinRM-HTTPS -ErrorAction SilentlyContinue)) { $rule }")
 }
 
-# The lines that call the wizard: the sign of life. The call is tried for five minutes: the network of a server
-# that has just started needs its time.
+# The lines that call the wizard: the sign of life. The call leaves from the planned address, and from no other: a
+# server often has a second port on the management network, with an address of its own (by DHCP), and Windows may
+# send from that one. The wizard takes a call from the planned address alone, so a call from the other address is
+# dropped without an answer (seen on 19 December 2026: thirty calls, none got through). So the call is made on a
+# connection that is bound to the planned address, and asks with a few lines of HTTP of its own. It is tried
+# $Tries times, $Seconds apart (five minutes and more): the network of a server that has just started needs its time.
 function Get-InstallFirstCallLines {
-    param($Plan)
-    return @('$called = $false', 'for ($try = 1; $try -le 30 -and -not $called; $try++) {', '    try {',
-        "        `$null = (New-Object System.Net.WebClient).DownloadString('$($Plan.Alive)?host=' + `$env:COMPUTERNAME + '&ip=' + `$ip)",
+    param($Plan, [int]$Tries = 30, [int]$Seconds = 10)
+    $alive = [System.Uri]"$($Plan.Alive)"
+    $failed = "'sign of life, try ' + `$try + ', from ' + `$ip + ': it did not get through: ' + `$_.Exception.Message"
+    return @('$called = $false', "for (`$try = 1; `$try -le $Tries -and -not `$called; `$try++) {", '    $client = $null', '    try {',
+        '        $from = New-Object System.Net.IPEndPoint([System.Net.IPAddress]::Parse($ip), 0)',
+        '        $client = New-Object System.Net.Sockets.TcpClient($from)',
+        '        $client.SendTimeout = 20000', '        $client.ReceiveTimeout = 20000',
+        "        `$client.Connect('$($alive.Host)', $($alive.Port))",
+        "        `$get = 'GET $($alive.AbsolutePath)?host=' + `$env:COMPUTERNAME + '&ip=' + `$ip + ' HTTP/1.1'",
+        "        `$ask = @(`$get, 'Host: $($alive.Authority)', 'Connection: close', '', '') -join ""``r``n""",
+        '        $bytes = [System.Text.Encoding]::ASCII.GetBytes($ask)',
+        '        $client.GetStream().Write($bytes, 0, $bytes.Length)',
+        '        $answer = (New-Object System.IO.StreamReader($client.GetStream())).ReadLine()',
+        "        if (""`$answer"" -notmatch '\AHTTP/1\.[01] 200\b') { throw ""the wizard answered: `$answer"" }",
         '        $called = $true', '    }',
-        "    catch { 'sign of life, try ' + `$try + ': it did not get through: ' + `$_.Exception.Message; Start-Sleep -Seconds 10 }", '}')
+        "    catch { $failed; Start-Sleep -Seconds $Seconds }",
+        '    finally { if ($client) { $client.Close() } }', '}')
 }
 
 # The whole script. $Plan: @{ Address; Prefix; Gateway; Dns; Mac; Alive; Wizard }: the address that the server

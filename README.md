@@ -579,6 +579,23 @@ a server in the field, and each is a line that the wizard reads before it acts:
 
 **What changed, newest first**
 
+- **19 December 2026: tasks 14.6 to 14.9 sign in to the new system under a name of that system.**
+  They reach the new system as its local administrator. The wizard gave the bare name
+  "Administrator". A server that runs the wizard and is a member of a domain sends a bare name
+  with its own domain, and the new system, which is in no domain yet, refused it: "Access is
+  denied", with the right password. The name is now said with the planned name of the new
+  system before it, and is taken as an account of that system, before and after the system
+  joins a domain. Task 14.7 also no longer shows the warning that Windows prints about cluster
+  commands in a remote session, when it reads whether the system is a node of a cluster.
+- **19 December 2026: a new system calls the wizard from its planned address.** At the end of the
+  install the new system calls the wizard (the sign of life that ends task 14.5), and the wizard
+  takes that call from the planned address of the server alone. A server often has a second port
+  on the management network, and that port gets an address of its own by DHCP. Windows then chose
+  that address for the call: on the lab thirty calls were dropped without an answer, and task 14.5
+  waited although the new system was up, under its name and at its address. The call is now made
+  on a connection that is bound to the planned address, so it leaves from that address whatever
+  other addresses the server has. The log of the first start (C:\Windows\Temp\azl-first.log on the
+  new system) names the address a failed call was sent from.
 - **19 December 2026: task 14.4 uses the server of the image of its own version after an update.**
   The two small pieces of C# of the install (the server that hands the image to the iDRAC, and the
   writer of the image) are compiled by PowerShell, and a compiled class stays in its window until

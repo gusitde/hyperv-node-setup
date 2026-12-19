@@ -39,7 +39,9 @@ Describe 'Step 14, tasks 14.6 to 14.8: the first settings, the data drives and t
     }
 
     # Given a system that step 14 installed, in a later run; When task 14.6 runs and its question is answered with
-    # yes; Then the password of its local administrator is asked once, the system is proven by its service tag
+    # yes; Then the password of its local administrator is asked once, the wizard signs in as the administrator of
+    # that system (the name of the system before the name: a bare name is refused when the wizard's server is in a
+    # domain), the system is proven by its service tag
     # before anything is set, Windows Update is locked, remote management is encrypted only, the time sources are the
     # DNS servers of the plan, and the row says so; So that the deployment finds the system as Microsoft's page asks
     # it; As measured by the order of the calls to the new system, what it holds after, the row and the lines.
@@ -53,7 +55,7 @@ Describe 'Step 14, tasks 14.6 to 14.8: the first settings, the data drives and t
         @($global:HVNew.Calls) | Should -Be @('who', 'settings')
         $global:HVNew.Settings.Peers | Should -Be '10.10.50.2,0x8 10.10.50.3,0x8'
         $global:HVNew.Asked | Should -Be 1
-        @($global:HVNew.Users | Select-Object -Unique) | Should -Be @('Administrator@10.10.50.11')
+        @($global:HVNew.Users | Select-Object -Unique) | Should -Be @('AZN-01\Administrator@10.10.50.11')
         (Get-NewAll) | Should -Match 'OK The new system answers as AZN-01, service tag ABC1231, installed 2026-12-17 12:00 UTC\.'
         (Get-NewAll) | Should -Not -Match 'Pass-word-of-the-test-1'
         @($global:HVLines + $global:HVPrompts | Where-Object { "$_".Length -gt 104 -and "$_" -notmatch ' iDRAC | certificate ' }) | Should -BeNullOrEmpty
@@ -112,8 +114,10 @@ Describe 'Step 14, tasks 14.6 to 14.8: the first settings, the data drives and t
 
     # Given a system that is a node of a cluster, a member of a domain, or carries the database of a cluster; and a
     # system whose data drives are empty already; When task 14.7 is reached; Then the first three fail before their
-    # question with the reason, and the last is left out; So that the drives of a system that is in use are never
-    # cleared, and nothing is asked where nothing is to do; As measured by the rows and the questions not asked.
+    # question with the reason, and the last is left out; and the read asks for the cluster without the warning
+    # that Windows prints about cluster commands in a remote session; So that the drives of a system that is in
+    # use are never cleared, nothing is asked where nothing is to do, and the console shows the wizard's own lines
+    # alone; As measured by the rows, the questions not asked, and the text of the read.
     It 'S-NEW-4: a system that is no fresh install is never cleared; drives that are empty leave the task out' {
         $global:HVNew.Drives.Cluster = 'AZL-OLD'
         $global:HVNew.Drives.Service = 'Running'
@@ -136,6 +140,7 @@ Describe 'Step 14, tasks 14.6 to 14.8: the first settings, the data drives and t
         $empty = Invoke-NewRun -Ids '14.7'
         (Get-NewRow $empty '14.7').Result | Should -Be 'SKIP'
         (Get-NewRow $empty '14.7').Detail | Should -Be 'the 4 data drive(s) of AZN-01 are empty already'
+        "$script:NewDrivesRead" | Should -Match 'Get-Cluster -ErrorAction Stop -WarningAction SilentlyContinue'
     }
 
     # Given a server that was the paused node of an old cluster; When task 14.7 is reached; Then, with every volume

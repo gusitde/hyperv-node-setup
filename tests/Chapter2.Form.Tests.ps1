@@ -191,7 +191,7 @@ Describe 'Step 15, tasks 15.1 and 15.2: the directory and Azure before the clust
         $body.properties.enableRbacAuthorization | Should -BeTrue
         $body.properties.softDeleteRetentionInDays | Should -Be 30
         $body.location | Should -Be 'eastus'
-        @($global:HVForm.Users | Select-Object -Unique) | Should -Be @('Administrator@10.10.50.11')
+        @($global:HVForm.Users | Select-Object -Unique) | Should -Be @('AZN-01\Administrator@10.10.50.11')
         $given = @(Get-HVGiven | Where-Object { $_.what -in 'vault', 'role' })
         @($given | Where-Object { $_.what -eq 'vault' } | ForEach-Object { $_.name }) | Should -Be @('azl-new-kv')
         @($given | Where-Object { $_.what -eq 'role' }).Count | Should -Be 4
