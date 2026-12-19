@@ -17,11 +17,12 @@ function New-ChapterTwoRealStep15x1 {
     return (New-FlowStep @step)
 }
 
-# Why the task is left out this time, or '': a tool for it is not on this server, or the parameters do not name
-# the unit and the account yet.
+# Why the task is left out this time, or '': a tool for it is not on this server (Microsoft's tool, and the
+# commands for Active Directory and for Group Policy that it needs), or the parameters do not name the unit and
+# the account yet.
 function Get-FormDirectoryLeftOut {
     param($Plan)
-    $need = 'RSAT-AD-PowerShell', 'AsHciADArtifactsPreCreationTool'
+    $need = 'RSAT-AD-PowerShell', 'GPMC', 'AsHciADArtifactsPreCreationTool'
     $gone = @(Get-ChapterTwoToolState | Where-Object { $need -contains $_.Tool.Name -and $_.State -ne 'there' } | ForEach-Object { "$($_.Tool.Name)" })
     if ($gone.Count -gt 0) { return "a tool for it is not on this server ($($gone -join ', ')): task 7.1 installs it" }
     if (@('Unit', 'Account', 'Place', 'Domain' | Where-Object { -not $Plan[$_] }).Count -gt 0) {

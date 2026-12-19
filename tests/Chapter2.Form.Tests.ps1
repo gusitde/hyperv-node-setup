@@ -134,18 +134,26 @@ Describe 'Step 15, tasks 15.1 and 15.2: the directory and Azure before the clust
         @($global:HVPrompts | Where-Object { $_ -like '*y/N*' }).Count | Should -Be 0
     }
 
-    # Given a server without the tools, and a plan that does not name the unit yet; When step 15 is reached; Then
+    # Given a server without the tools, or without only the Group Policy commands that Microsoft's tool for Active
+    # Directory needs, and a plan that does not name the unit yet; When step 15 is reached; Then
     # task 15.1 is left out with the reason, and task 15.2 is left out because task 15.1 did not run; So that
     # nothing is asked where nothing can be done; As measured by the rows.
     It 'S-FORM-5: without the tools, or without the answers of task 9.2, both tasks are left out with the reason' {
         Mock Get-ChapterTwoToolState { @($script:ChapterTwoTools | ForEach-Object { @{ Tool = $_; State = 'missing'; Text = 'MISSING' } }) }
         $run = Invoke-FormRun -Ids '15.1', '15.2'
         (Get-FormRow $run '15.1').Result | Should -Be 'SKIP'
-        $tools = 'a tool for it is not on this server (AsHciADArtifactsPreCreationTool, RSAT-AD-PowerShell): task 7.1 installs it'
+        $tools = 'a tool for it is not on this server (AsHciADArtifactsPreCreationTool, RSAT-AD-PowerShell, GPMC): task 7.1 installs it'
         (Get-FormRow $run '15.1').Detail | Should -Be $tools
         (Get-FormRow $run '15.2').Result | Should -Be 'SKIP'
         $azure = 'a tool for it is not on this server \(Az\.Accounts, Az\.Resources, Az\.KeyVault\): task 7\.1 installs it'
         (Get-FormRow $run '15.2').Detail | Should -Match $azure
+        # only the Group Policy commands that Microsoft's tool needs are missing: left out before any password is asked
+        Mock Get-ChapterTwoToolState {
+            @($script:ChapterTwoTools | ForEach-Object { @{ Tool = $_; State = @('there', 'missing')[[int]($_.Name -eq 'GPMC')] } })
+        }
+        $gpmc = Invoke-FormRun -Ids '15.1'
+        $row = Get-FormRow $gpmc '15.1'
+        "$($row.Result)|$($row.Detail)" | Should -Be 'SKIP|a tool for it is not on this server (GPMC): task 7.1 installs it'
         Install-HVFormDirectoryMocks
         $alone = Invoke-FormRun -Ids '15.2'
         (Get-FormRow $alone '15.2').Result | Should -Be 'SKIP'
