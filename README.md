@@ -589,7 +589,8 @@ a server in the field, and each is a line that the wizard reads before it acts:
   before a second try) gets no request from task 14.3 (its iDRAC would refuse a shutdown of a
   server that is off), and what was read of its system is still kept for task 14.5. The script
   that shuts Windows down from inside is now run by the tests, as a copy whose call of shutdown is
-  replaced; a copy that calls anything but its two reads and the one method it uses is never run.
+  replaced; a copy that uses any command, method, type or variable beyond the few it needs is never
+  run.
 - **19 December 2026: task 14.4 proves that the iDRAC reaches this server before it builds the
   image.** On the lab the iDRAC of the server could not reach the server the wizard runs on: the
   network between them let nothing through, although the port was open on this server. The task
