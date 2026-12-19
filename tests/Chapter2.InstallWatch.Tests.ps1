@@ -144,7 +144,7 @@ Describe 'Step 14, task 14.5: an install that does not come through' {
         $global:HVInstall.ShutsDown = $false
         $run = Invoke-InsRun -Ids '14.1', '14.3' -Answers 'y', 'root', 'ABC1231', 'ABC1231'
         "$((Get-InsRow $run '14.3').Result)|$((Get-InsRow $run '14.3').Detail)" | Should -Be 'OK|AZN-01 is switched off (Windows was shut down from inside)'
-        @($global:HVInstall.Inside) | Should -Be @('OLD-N1')
+        @($global:HVInstall.Inside) | Should -Be @('OLD-N1|ABC1231')
         @($global:HVInstall.Sent) | Should -Be @('POST ComputerSystem.Reset GracefulShutdown')
         $warn = 'WARN AZN-01 has not shut down in ten minutes. A person signed in to it can hold the request.'
         @($global:HVLines | Where-Object { $_ -eq $warn }).Count | Should -Be 1
@@ -162,5 +162,52 @@ Describe 'Step 14, task 14.5: an install that does not come through' {
         $no = Invoke-InsRun -Ids '14.1', '14.3' -Answers 'y', 'root', 'ABC1231', 'n'
         (Get-InsRow $no '14.3').Detail | Should -Match 'did not switch off within ten minutes \(it is On\).*Nothing was forced\z'
         $global:HVInstall.Inside.Count | Should -Be 0
+    }
+
+    # Given a system that was read and does not shut down, whose service tag was typed again at the second question
+    # of task 14.3; When the server refuses (it has a VM now), or the remote session breaks as Windows goes down, or
+    # the task is tried again after it failed; Then a refusal fails the task, a broken session is said and the power
+    # of the server decides, and a second try does not carry the first try's shutdown into its row; So that a server
+    # is never shut down under a VM that came after it was read, and a session that breaks as Windows goes down is
+    # no false failure; As measured by the rows, the lines and the calls.
+    It 'S-INS-15: a server that has a VM now refuses the shutdown from inside, and a broken session is judged by power' {
+        Set-InsNameToday
+        $global:HVInstall.ShutsDown = $false
+        $global:HVInstall.InsideSays = 'it has 1 VM(s) now'
+        $vm = Invoke-InsRun -Ids '14.1', '14.3' -Answers 'y', 'root', 'ABC1231', 'ABC1231', ''
+        "$((Get-InsRow $vm '14.3').Result)|$((Get-InsRow $vm '14.3').Detail)" | Should -Match '\AFAIL\|.*was not told to shut down: it has 1 VM\(s\) now\z'
+        @($global:HVInstall.Inside) | Should -Be @('OLD-N1|ABC1231')
+        $global:HVIdrac.Power | Should -Be 'On'
+        Reset-InsWorld
+        Set-InsNameToday
+        $global:HVInstall.ShutsDown = $false
+        $global:HVInstall.InsideBreaks = $true
+        $gone = Invoke-InsRun -Ids '14.1', '14.3' -Answers 'y', 'root', 'ABC1231', 'ABC1231'
+        "$((Get-InsRow $gone '14.3').Result)|$((Get-InsRow $gone '14.3').Detail)" | Should -Be 'OK|AZN-01 is switched off (Windows was shut down from inside)'
+        $warn = 'WARN The remote session ended with an error (The WinRM client cannot complete the operation within the time specified.).'
+        @($global:HVLines | Where-Object { $_ -eq "$warn The power of the server decides." }).Count | Should -Be 1
+        Reset-InsWorld
+        Set-InsNameToday
+        $global:HVInstall.ShutsDown = $false
+        $global:HVInstall.InsideShutsDown = $false
+        $again = Invoke-InsRun -Ids '14.1', '14.3' -Answers 'y', 'root', 'ABC1231', 'ABC1231', 'r', 'n', ''
+        (Get-InsRow $again '14.3').Detail | Should -Match 'did not switch off within ten minutes \(it is On\).*Nothing was forced\z'
+        $global:HVInstall.Inside.Count | Should -Be 1
+    }
+
+    # Given the script that task 14.3 sends to a server to shut Windows down from inside; When it is read (never run:
+    # it would shut down the computer of the test); Then it reads the service tag and the VMs of the server, and
+    # returns before shutdown.exe when the tag is another or a VM is there, and it takes 1115 and 1190 (a shutdown is
+    # under way already) as done; So that a server that changed in the ten minutes since it was read is not shut
+    # down; As measured by the order of its statements.
+    It 'S-INS-16: the script that shuts Windows down from inside proves the service tag and that no VM is there first' {
+        $texts = @($script:InstallShutInsideScript.Ast.EndBlock.Statements | ForEach-Object { "$($_.Extent.Text)" })
+        $at = { param([string]$Like) @(0..($texts.Count - 1) | Where-Object { $texts[$_] -match $Like })[0] }
+        $tag = & $at '\Aif \(\$seen -ne \$Tag\) \{ return '
+        $vms = & $at '\Aif \(\$vms -gt 0\) \{ return '
+        $down = & $at 'shutdown\.exe /s /f'
+        @((& $at 'Win32_BIOS'), $tag, (& $at 'Msvm_ComputerSystem'), $vms, $down) | Should -Be @(0, 1, 3, 5, 6)
+        $texts[$down + 1] | Should -Match '\Aif \(\$LASTEXITCODE -in 0, 1115, 1190\) \{ return '''' \}\z'
+        "$($script:InstallShutInsideScript.Ast.ParamBlock.Parameters[0].Name)" | Should -Be '$Tag'
     }
 }

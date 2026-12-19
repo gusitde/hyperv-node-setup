@@ -83,15 +83,18 @@
                 'system that answers is asked to shut down, and the task waits, ten minutes at most. When it',
                 'is still on then (a person signed in to it can hold the request), its service tag is asked',
                 'again, and Windows is told from inside to close its programs, sign out who is signed in and',
-                'shut down, as from its own menu: no power cut; without that tag it is left running. The same',
-                'read tells which of the disks of the server is the boot mirror, and the number is kept: the',
-                'install goes to that disk. A system that does not answer cannot be read: the task shows a',
-                'picture of its screen, says that nobody read it, and asks it to shut down all the same; it',
-                'is not forced either, because it may still carry VMs. One case alone ends in a hard',
-                'switch-off, two minutes after the server was asked: within the last day an install of this',
-                'wizard began on the server and has not ended. It began when Windows Setup read the system',
-                'image, which it does only after the old system was cleaned from the boot mirror: what runs',
-                'there is the installer. A server that is off is left as it is.'
+                'shut down, as from its own menu: no power cut; without that tag it is left running. Just',
+                'before, the server proves once more that it has that service tag and no VM; one that does',
+                'not is not shut down, and the task fails. A remote session that breaks as Windows goes down',
+                'is no failure: the power of the server decides. The same read tells which of the disks of',
+                'the server is the boot mirror, and the number is kept: the install goes to that disk. A',
+                'system that does not answer cannot be read: the task shows a picture of its screen, says',
+                'that nobody read it, and asks it to shut down all the same; it is not forced either, because',
+                'it may still carry VMs. One case alone ends in a hard switch-off, two minutes after the',
+                'server was asked: within the last day an install of this wizard began on the server and has',
+                'not ended. It began when Windows Setup read the system image, which it does only after the',
+                'old system was cleaned from the boot mirror: what runs there is the installer. A server that',
+                'is off is left as it is.'
             )
             Why = @(
                 'the install starts the server from the install image, and that is done from a server that is',
@@ -102,9 +105,10 @@
                 'the server is off until task 14.5 has installed it. Until then its old system is still on',
                 'its boot mirror, and starts again when the server is switched on. For a system that does not',
                 'answer, look at the picture of its screen before you type its service tag: nobody read what',
-                'it carries.'
+                'it carries. The shutdown from inside closes the programs of the server without saving what',
+                'is open in them (shutdown /f), and signs out who is signed in.'
             )
-            Command = 'iDRAC: ComputerSystem.Reset (GracefulShutdown); GET the power state until it is Off'
+            Command = 'iDRAC: ComputerSystem.Reset (GracefulShutdown); GET power until Off; then shutdown /s /f'
             Shows = @()
             Ask = 'Shut down the system that runs on AZN-01 (service tag ABC1234) now?'
             Word = 'ABC1234'

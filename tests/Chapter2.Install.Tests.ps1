@@ -147,6 +147,7 @@ Describe 'Step 14, tasks 14.3 to 14.5: the server is shut down, offered its inst
         $said += ' nothing'
         (Get-InsRow $blind '14.3').Detail | Should -Match $said
         @($global:HVInstall.Sent) | Should -Be @('POST ComputerSystem.Reset GracefulShutdown')
+        $global:HVInstall.Inside.Count | Should -Be 0
         $global:HVInstall.Screens | Should -Be 1
         $all = (Get-InsAll) -replace '\s+', ' '
         $all | Should -Match 'its system does not answer, so nobody read whether it still carries workloads\. It is asked to shut down, and nothing is forced'
@@ -158,6 +159,7 @@ Describe 'Step 14, tasks 14.3 to 14.5: the server is shut down, offered its inst
         $ours = Invoke-InsRun -Ids '14.1', '14.3' -Answers 'y', 'root', 'ABC1231'
         (Get-InsRow $ours '14.3').Result | Should -Be 'OK'
         @($global:HVInstall.Sent) | Should -Be @('POST ComputerSystem.Reset GracefulShutdown', 'POST ComputerSystem.Reset ForceOff')
+        $global:HVInstall.Inside.Count | Should -Be 0
         $all = (Get-InsAll) -replace '\s+', ' '
         $all | Should -Match 'Switch off AZN-01 \(service tag ABC1231\) now\? An install of this wizard has not ended there\.'
         $all | Should -Match 'Windows Setup had read the system image, so its old system was cleaned from the boot mirror'

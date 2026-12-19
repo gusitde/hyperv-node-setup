@@ -562,10 +562,11 @@ a server in the field, and each is a line that the wizard reads before it acts:
   a node of a running cluster that this wizard has not paused, fail the task. A system is asked to
   shut down and is never cut off, whether it could be read or not. A system that was read, carries
   nothing and is still on after ten minutes (a person signed in to it can hold the request) is shut
-  down from inside after its service tag is typed again: Windows closes its programs, signs out who
-  is signed in and shuts down, as from its own menu. One case alone ends in a hard switch-off:
-  within the last day the wizard's own install on that server got as far as Windows Setup reading
-  the system image, so its old system is gone and what runs there is the installer.
+  down from inside after its service tag is typed again: Windows closes its programs without saving
+  what is open in them, signs out who is signed in and shuts down, as from its own menu. Just before,
+  the server proves once more that it has that service tag and no VM. One case alone ends in a
+  hard switch-off: within the last day the wizard's own install on that server got as far as Windows
+  Setup reading the system image, so its old system is gone and what runs there is the installer.
 - **What Azure validated is what Azure deploys.** Task 15.4 sends the settings back as Azure holds
   them after the validation, with the mode changed and nothing else: no value is typed or built again
   between the two. What Azure added to the settings on its own (what it found of the hardware, its
@@ -584,6 +585,12 @@ a server in the field, and each is a line that the wizard reads before it acts:
   now asks for the service tag once more, and then tells Windows through the same remote session to
   close its programs, sign out who is signed in and shut down (shutdown /s /f): a shutdown as from
   Windows' own menu, never a power cut. Without that second tag nothing more is done, as before.
+  Ten minutes go by between the read and that shutdown, so the server first proves again, inside
+  the same remote call, that it has the typed service tag and no VM: a server that does not is not
+  shut down, and the task fails with the reason. A remote session that breaks as Windows goes down
+  is said and is no failure: the power of the server decides. A second try of the task starts
+  clean. On the lab the server did act on its iDRAC the second time, so this way was not needed
+  there: it is proven by the tests, not yet on a real server.
 - **19 December 2026: task 7.1 also installs the Group Policy commands.** Microsoft's tool that
   prepares Active Directory (task 15.1) makes its unit block the policies from above with the
   commands of the Windows feature GPMC. On a server without them it stopped halfway on the lab,

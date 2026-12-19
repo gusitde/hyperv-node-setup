@@ -17,7 +17,7 @@ function New-ChapterTwoRealStep14x3 {
     param($Data)
     $step = @{ Id = "$($Data.Id)"; Name = "$($Data.Name)"; Marks = @($Data.Marks); What = @($Data.What); Why = @($Data.Why); Risk = @($Data.Risk)
         Changes = 'new server'; Ask = 'Switch the server off?'; Command = "$($Data.Command)"
-        Data = @{ Reads = "$($Data.Reads)"; Blind = $false; Force = $false; Inside = $false }; Again = $true }
+        Data = @{ Reads = "$($Data.Reads)"; Blind = $false; Force = $false; Inside = $false; Lost = '' }; Again = $true }
     $step.Ready = { param($c, $s) Set-InstallShutPlan -Ctx $c -Step $s }
     $step.Action = { param($c, $s) Invoke-InstallShutStep -Ctx $c -Step $s }
     $step.Check = { param($c, $s) Test-InstallShutStep -Ctx $c -Step $s }
@@ -106,18 +106,45 @@ function Set-InstallShutPlan {
     return ''
 }
 
-# Windows on a server, told from inside through a remote session to close its programs, sign out who is signed in
-# and shut down in ten seconds (shutdown /s /f): the system shuts down as from its own menu, and its disks are
-# written as it does so. The command returns before the system goes down.
+# Windows on a server, told from inside through a remote session to close its programs without saving what is open
+# in them, sign out who is signed in and shut down in ten seconds (shutdown /s /f): the system shuts down as from
+# its own menu, and its disks are written as it does so. Ten minutes went by since the server was read, so it first
+# proves once more that it has the service tag that was typed and no VM. Returns why nothing was done, or '' when
+# Windows was told to shut down or was going down already (1115, 1190). It returns before the system goes down.
 $script:InstallShutInsideScript = {
+    param([string]$Tag)
+    $seen = "$((Get-CimInstance -ClassName Win32_BIOS -ErrorAction Stop).SerialNumber)".Trim()
+    if ($seen -ne $Tag) { return "the server that answers has the service tag $seen, not $Tag" }
+    $vms = 0
+    $list = @{ Namespace = 'root\virtualization\v2'; ClassName = 'Msvm_ComputerSystem'; Filter = "Caption = 'Virtual Machine'" }
+    try { $vms = @(Get-CimInstance @list -ErrorAction Stop).Count }
+    catch { if ("$($_.Exception.NativeErrorCode)" -ne 'InvalidNamespace') { throw } }
+    if ($vms -gt 0) { return "it has $vms VM(s) now" }
     $said = @(& shutdown.exe /s /f /t 10 /d p:4:1 /c 'HyperV-Node-Setup, task 14.3: the server is installed anew' 2>&1)
-    if ($LASTEXITCODE -ne 0) { throw "shutdown.exe ended with $LASTEXITCODE ($($said -join ' '))" }
+    if ($LASTEXITCODE -in 0, 1115, 1190) { return '' }
+    return "shutdown.exe ended with $LASTEXITCODE ($($said -join ' '))"
 }
 
-# Tells Windows on the server to shut down from inside. An error goes to the caller.
+# Tells Windows on the server to shut down from inside. Returns why the server did not do it, or ''. An error of
+# the remote session goes to the caller.
 function Stop-ChapterTwoServerInside {
-    param([string]$Server)
-    $null = Invoke-ChapterTwoOnServer -Server $Server -Script $script:InstallShutInsideScript
+    param([string]$Server, [string]$Tag)
+    return "$(Invoke-ChapterTwoOnServer -Server $Server -Script $script:InstallShutInsideScript -Arguments @($Tag))"
+}
+
+# Sends the shutdown from inside. A server that refuses (another service tag, a VM) fails the task: nothing was shut
+# down. An error of the remote session is said and kept, and the power of the server decides: a session can break
+# as Windows goes down.
+function Send-InstallShutInside {
+    param($Ctx, $Step)
+    $plan = $Ctx.Idrac.Plan
+    try { $refused = Stop-ChapterTwoServerInside -Server "$($Ctx.ServerRead.Name)" -Tag "$($plan.serviceTag)" }
+    catch {
+        $Step.Data.Lost = (("$($_.Exception.Message)" -split "`r?`n")[0]).Trim()
+        Write-Line 'WARN' "The remote session ended with an error ($($Step.Data.Lost)). The power of the server decides."
+        return
+    }
+    if ($refused) { throw "Windows on $($plan.name) was not told to shut down: $refused" }
 }
 
 # A system that was read, carries nothing and has not shut down in ten minutes: after its service tag is typed
@@ -129,9 +156,9 @@ function Invoke-InstallShutInside {
     Write-Line 'WARN' "$($plan.name) has not shut down in ten minutes. A person signed in to it can hold the request."
     $question = "Shut Windows down on $($plan.name) from inside, closing its programs and signing out who is signed in?"
     if (-not (Read-TypedWord -Question $question -Hint "the service tag of the server ($($plan.serviceTag))" -Word "$($plan.serviceTag)")) { return }
+    Write-Line 'INFO' "Windows on $($plan.name) proves its service tag and that it has no VM, and is told to shut down from inside."
+    Send-InstallShutInside -Ctx $Ctx -Step $Step
     $Step.Data.Inside = $true
-    Write-Line 'INFO' "Windows on $($plan.name) is told to shut down from inside. The task waits until the server is off."
-    Stop-ChapterTwoServerInside -Server "$($Ctx.ServerRead.Name)"
     $null = Wait-ChapterTwoServerPower -Session $Ctx.Idrac.Session -Want 'Off'
 }
 
@@ -143,6 +170,8 @@ function Invoke-InstallShutStep {
     $session = $Ctx.Idrac.Session
     $name = "$($Ctx.Idrac.Plan.name)"
     $read = $Ctx.ServerRead
+    $Step.Data.Inside = $false
+    $Step.Data.Lost = ''
     if ($read) { try { Save-InstallServerRead -Index "$($Ctx.Idrac.Index)" -Name "$($read.Name)" -Disk ([int]$read.Disk) } catch { $null = $_ } }
     Write-Line 'INFO' "The system of $name is asked to shut down. The task waits until the server is off."
     Set-ChapterTwoServerPower -Session $session -Kind 'GracefulShutdown'
@@ -166,6 +195,7 @@ function Test-InstallShutStep {
     if ($Step.Data.Inside) { $inside = ' (Windows was shut down from inside)' }
     if ($power -eq 'Off') { return (New-StepCheck -Ok $true -Good "$name is switched off$inside") }
     $still = "$name is still $power after Windows was told to shut down from inside: look at its screen"
+    if ($Step.Data.Lost) { $still = "$still. The remote session ended with an error: $($Step.Data.Lost)" }
     if ($Step.Data.Inside) { return (New-StepCheck -Ok $false -Bad $still) }
     if ($Step.Data.Force) { return (New-StepCheck -Ok $false -Bad "$name is still $power, although its iDRAC was told to switch it off: look at its iDRAC") }
     $bad = "$name did not switch off within ten minutes (it is $power): look at its screen. Nothing was forced"
