@@ -53,7 +53,11 @@ function global:Install-HVFormDirectoryMocks {
         $d.Unit = $true; $d.Blocks = $true; $d.Rights = 4
         $d.Password = $AzureStackLCMUserCredential.GetNetworkCredential().Password
         $d.Account = @{ Place = "CN=$($AzureStackLCMUserCredential.UserName),$AsHciOUName"; Enabled = $true; Sid = 'S-1-5-21-1-2-3-4444' }
-        'The unit was made.'; 'The account was made and has its rights on the unit.'
+        # each line is written one after the other; the count of the console lines at each says what was shown before it
+        $d.ShownAt = @($global:HVLines.Count)
+        'The unit was made.'
+        $d.ShownAt += $global:HVLines.Count
+        'The account was made and has its rights on the unit.'
     }
     Install-HVFormTypedMock
 }

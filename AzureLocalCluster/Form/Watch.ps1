@@ -100,7 +100,7 @@ function Wait-FormRun {
             $why = (("$($_.Exception.Message)" -split "`r?`n")[0]).Trim()
             $gone = "Azure could not be read $misses times in a row ($why). What Azure does goes on: choose this step again"
             if ($misses -ge [int]$script:FormWatch.Misses) { throw $gone }
-            Write-Line 'WARN' "Azure could not be read this time ($why). The task looks again."
+            Write-ChapterTwoWrapped -Status 'WARN' -Text "$(Get-ChapterTwoClock) Azure could not be read this time ($why). The task looks again."
             continue
         }
         $now.Minutes = [int]($look * [int]$script:FormWatch.Seconds / 60)

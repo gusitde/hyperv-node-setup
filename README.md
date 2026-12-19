@@ -598,8 +598,10 @@ a server in the field, and each is a line that the wizard reads before it acts:
   Microsoft's start script reports with its parts, the update of the system while it runs, and the
   agent of Azure Arc. The lines that Microsoft's own commands write (the registration of task 14.9,
   the tool of task 15.1) are shown as they come, each after "Microsoft:": a menu or a question of
-  such a command is never hidden again (S-NEW-11, S-FORM-1). No line is longer than the console
-  allows.
+  such a command is never hidden again (S-NEW-14, S-FORM-1). A look that gets no answer says so,
+  never the state of an earlier look. No line is longer than the console allows: a Command line
+  that would be falls back to a shorter text, and the Command of task 14.9 no longer names the
+  example server.
 - **19 December 2026: tasks 14.6 to 14.9 sign in to the new system under a name of that system.**
   They reach the new system as its local administrator. The wizard gave the bare name
   "Administrator". A server that runs the wizard and is a member of a domain sends a bare name

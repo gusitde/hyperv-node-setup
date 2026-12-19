@@ -1,4 +1,5 @@
-# Step 14 of chapter 2, task 14.9 for real: the new system registers itself with Azure Arc (S-NEW-8 to S-NEW-11).
+# Step 14 of chapter 2, task 14.9 for real: the new system registers itself with Azure Arc (S-NEW-8 to S-NEW-10,
+# S-NEW-14).
 # The stand-ins are Helpers/Extra.NewSystem.ps1 for the new system and for Azure, Extra.Idrac.ps1 for task 14.1:
 # no test reaches a real server or Azure. Fictional names only. ASCII only.
 
@@ -15,7 +16,7 @@ BeforeAll {
     function script:Get-ArcAll { return (((@($global:HVLines) + @($global:HVConsole) + @($global:HVPrompts)) -join "`n") -replace '\s+', ' ') }
 }
 AfterAll {
-    Remove-Variable -Name HVWho, HVIdrac, HVInstall, HVNew, HVServers, HVServerReads -Scope Global -ErrorAction SilentlyContinue
+    Remove-Variable -Name HVWho, HVIdrac, HVInstall, HVNew, HVServers, HVServerReads, HVShownAt -Scope Global -ErrorAction SilentlyContinue
     Restore-HVEnvironment
 }
 
@@ -103,21 +104,32 @@ Describe 'Step 14, task 14.9: the new system registers itself with Azure Arc' {
     }
 
     # Given Microsoft's command that writes its lines one after another, a menu of updates and its question among
-    # them, and a registration that the server reports with a part at its first look and as done at its second; When
-    # task 14.9 runs; Then each line of the command is shown as it comes, as "Microsoft: " and the line, in its order,
-    # and every look writes one line with its time in UTC, the state of the registration with its parts, and the
-    # agent of Azure Arc; So that the person sees what Microsoft's command does and asks, and no look of the wait is
-    # silent; As measured by the lines, in their order, and the length of every line.
-    It 'S-NEW-11: Microsoft''s lines are shown as they come, and every look at the registration writes a line' {
+    # them, and a registration that the server does not answer at the first look, reports with a part at the second
+    # and as done at the third; When task 14.9 runs; Then each line of the command is shown as it comes, as
+    # "Microsoft: " and the line, in its order, and the runner of the new system gives each line back before the
+    # next is written; and every look writes one line with its time in UTC and what it read at that look: no answer,
+    # or the state of the registration with its parts and the agent of Azure Arc; So that the person sees what
+    # Microsoft's command does and asks, and no look of the wait is silent or repeats an older look; As measured by
+    # the lines in their order, the count of the lines shown when the runner gets each next line, and the length of
+    # every line.
+    It 'S-NEW-14: Microsoft''s lines are shown as they come, and every look at the registration writes what it read' {
         $menu = @('Available solution updates:', '1. 12.2611.1004.13', 'Please select an update option (1-1)')
         $global:HVNew.ArcSays = @($menu)
         $global:HVNew.ArcParts = @('ArcConfiguration InProgress')
+        $global:HVNew.ArcReadFails = 1
         $run = Invoke-ArcRun
         (Get-ArcRow $run).Result | Should -Be 'OK'
         @($global:HVLines | Where-Object { $_ -like 'INFO Microsoft: *' }) | Should -Be @($menu | ForEach-Object { "INFO Microsoft: $_" })
         $looks = @($global:HVLines | Where-Object { $_ -match '^INFO \d\d:\d\dZ AZN-01: ' } | ForEach-Object { $_ -replace '^INFO \d\d:\d\dZ ', '' })
-        $looks | Should -Be @('AZN-01: registration InProgress (ArcConfiguration InProgress); Arc agent: not there',
-            'AZN-01: registration Succeeded; Arc agent: connected')
+        $looks | Should -Be @('AZN-01: no answer from the server: it may restart for an update',
+            'AZN-01: registration InProgress (ArcConfiguration InProgress); Arc agent: not there', 'AZN-01: registration Succeeded; Arc agent: connected')
         @($global:HVLines + $global:HVPrompts | Where-Object { "$_".Length -gt 104 -and "$_" -notmatch ' iDRAC | certificate ' }) | Should -BeNullOrEmpty
+        # the runner itself: what the remote command writes reaches the caller line by line, not at the end
+        $runner = (Get-Command -Name Invoke-ChapterTwoOnNewServer -CommandType Function).ScriptBlock
+        $global:HVShownAt = [System.Collections.Generic.List[int]]::new()
+        Mock Invoke-Command { foreach ($line in 'one', 'two', 'three') { $global:HVShownAt.Add($global:HVLines.Count); $line } }
+        $who = New-Object System.Management.Automation.PSCredential -ArgumentList 'AZN-01\Administrator', (New-Object System.Security.SecureString)
+        $null = @(& $runner -Server @{ Address = '10.10.50.11'; Credential = $who } -Script { 'x' } | ForEach-Object { Write-Line 'INFO' "Microsoft: $_" })
+        @(1, 2 | ForEach-Object { $global:HVShownAt[$_] - $global:HVShownAt[$_ - 1] }) | Should -Be @(1, 1) -Because 'each line is shown before the next comes'
     }
 }

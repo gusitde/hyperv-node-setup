@@ -103,6 +103,7 @@ function Get-NewArcToken {
 # the agent of Azure Arc.
 function Get-NewArcLookText {
     param($State)
+    if ("$($State.Status)" -eq 'no answer') { return 'no answer from the server: it may restart for an update' }
     $status = "$($State.Status)"
     if (-not $status) { $status = 'not reported yet' }
     $text = "registration $status"
@@ -121,7 +122,8 @@ function Wait-NewArcState {
     $state = @{ Status = ''; Parts = @(); Agent = $false; Connected = $false; Version = '' }
     $looks = [int]([int]$script:NewArcWait.Minutes * 60 / [int]$script:NewArcWait.Seconds)
     for ($look = 1; $look -le $looks; $look++) {
-        try { $state = Invoke-ChapterTwoOnNewServer -Server $Server -Script $script:NewArcRead } catch { $state.Status = 'no answer'; $state.Parts = @() }
+        try { $state = Invoke-ChapterTwoOnNewServer -Server $Server -Script $script:NewArcRead }
+        catch { $state = @{ Status = 'no answer'; Parts = @(); Agent = $null; Connected = $false; Version = '' } }
         Write-ChapterTwoWrapped -Status 'INFO' -Text "$(Get-ChapterTwoClock) $($Server.Name): $(Get-NewArcLookText -State $state)"
         if ("$($state.Status)" -eq 'Succeeded' -and $state.Connected) { return $state }
         if ("$($state.Status)" -eq 'Failed') { throw "the registration failed on $($Server.Name): its start script says Failed" }

@@ -30,7 +30,7 @@ function global:Set-HVNewSystem {
         Arc = @{ Status = ''; Parts = @(); Agent = $false; Connected = $false; Version = '' }
         ArcEnds = @{ Status = 'Succeeded'; Connected = $true; Version = '1.64' }
         ArcLooks = 0; ArcAfter = 2; ArcSent = @(); ArcDrops = $false; Listed = ''; ListedAfter = 'Connected'; SignedIn = 'helper@partner.example'
-        ArcSays = @('Waiting for bootstrap to complete... Current Status: InProgress', 'the last line of the command'); ArcParts = @()
+        ArcSays = @('Waiting for bootstrap to complete... Current Status: InProgress', 'the last line of the command'); ArcParts = @(); ArcReadFails = 0
         SignIns = 0; ClearHitsSystem = $false }
 }
 
@@ -80,6 +80,7 @@ function global:Get-HVNewArcAnswer {
         if ($w.ArcDrops) { throw 'The I/O operation has been aborted because of either a thread exit or an application request.' }
         return @($w.ArcSays)
     }
+    if ($w.ArcReadFails -gt 0) { $w.ArcReadFails--; throw 'The WinRM client cannot complete the operation within the time specified.' }
     $w.ArcLooks++
     if ($w.Calls -contains 'register' -and $w.ArcLooks -ge $w.ArcAfter) {
         $w.Arc = @{ Status = $w.ArcEnds.Status; Parts = @(); Agent = $true; Connected = [bool]$w.ArcEnds.Connected; Version = "$($w.ArcEnds.Version)" }

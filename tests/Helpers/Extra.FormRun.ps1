@@ -17,6 +17,7 @@ function global:Set-HVFormRun {
     $a.Named = @('AZL-NEW-LocalAdminCredential', 'AZL-NEW-AzureStackLCMUserCredential')
     $a.Devices = @()
     $a.DeviceBody = ''
+    $a.DeviceTakes = $true
     $a.Cluster = $false
     $a.Settings = @{ There = $false; Mode = ''; State = ''; Body = $null; Parts = @(); Left = @() }
     $net = @{ name = 'Check the network'; status = 'Success' }
@@ -150,7 +151,8 @@ function global:Get-HVFormRunAnswer {
     $no = '{"error":{"message":"The request was refused: the resource is in a state that takes no change."}}'
     if ($a.Refuse -eq $kind) { return [pscustomobject]@{ StatusCode = 409; Content = $no; Headers = @() } }
     $made = [pscustomobject]@{ StatusCode = 200; Content = '{}'; Headers = @() }
-    if ($kind -eq 'device') { $a.Devices = @($a.Devices) + @($machine); $a.DeviceBody = $Payload; return $made }
+    if ($kind -eq 'device' -and $a.DeviceTakes) { $a.Devices = @($a.Devices) + @($machine) }
+    if ($kind -eq 'device') { $a.DeviceBody = $Payload; return $made }
     if ($kind -eq 'cluster') { $a.Cluster = $true; $a.ClusterBody = $Payload; return [pscustomobject]@{ StatusCode = 201; Content = '{}'; Headers = @() } }
     $mode = "$(($Payload | ConvertFrom-Json).properties.deploymentMode)"
     $s = $a.Settings

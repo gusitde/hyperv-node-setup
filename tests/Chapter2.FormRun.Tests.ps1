@@ -215,10 +215,11 @@ Describe 'Step 15, task 15.3: Azure validates the plan' {
     # secrets and six free addresses, but with no device record and no extension of Azure Local (the registration
     # installs none); When task 15.3 runs; Then it waits for no extension and asks Azure for no check of the server:
     # in the order of Microsoft's create-cluster template it adds the server (its device record, of the kind HCI with
-    # nothing set), notes it, makes the empty record of the cluster and sends the settings in validate mode; and a
-    # device record that is there already is left as it is; So that Azure's validation begins as soon as the server
-    # is registered, and Azure installs its extensions once the server is added; As measured by the requests in their
-    # order, the body of the device record, the record of what was made and the lines.
+    # nothing set), notes it, reads it back, makes the empty record of the cluster and sends the settings in validate
+    # mode; a device record that is there already is left as it is; and a device record that Azure took but that is
+    # not there a minute later fails the task before the cluster is made; So that Azure's validation begins as soon
+    # as the server is registered, and Azure installs its extensions once the server is added; As measured by the
+    # requests in their order, the body of the device record, the record of what was made, the rows and the lines.
     It 'S-FORM-23: task 15.3 adds the registered server as Microsoft''s template does and begins the validation at once' {
         $run = Invoke-FormRun -Ids '15.3' -Answers 'y', '', '' -Typed $script:Local
         (Get-FormRow $run '15.3').Result | Should -Be 'OK'
@@ -233,6 +234,12 @@ Describe 'Step 15, task 15.3: Azure validates the plan' {
         (Get-FormRow $there '15.3').Result | Should -Be 'OK'
         @($global:HVForm.Azure.Requests) | Should -Be @('PUT cluster', 'PUT settings')
         @($global:HVLines | Where-Object { $_ -eq 'INFO is there already: the device record of AZN-01 in Azure' }).Count | Should -Be 1
+        Set-HVFormRun
+        $global:HVForm.Azure.DeviceTakes = $false
+        $gone = Invoke-FormRun -Ids '15.3' -Answers 'y', '', '' -Typed $script:Local
+        (Get-FormRow $gone '15.3').Result | Should -Be 'FAIL'
+        (Get-FormRow $gone '15.3').Detail | Should -Match 'Azure took the device record of AZN-01, but it is not there a minute later'
+        @($global:HVForm.Azure.Requests) | Should -Be @('PUT device')
     }
 
     # Given a validation that Azure reports over three looks, the second of which changes nothing; When task 15.3

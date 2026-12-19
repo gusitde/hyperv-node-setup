@@ -94,10 +94,12 @@ function Initialize-FormDevices {
         $body = [ordered]@{ kind = 'HCI'; properties = @{} } | ConvertTo-Json -Compress
         $null = Send-FormRequest -Method 'PUT' -Path $path -Body $body -What "the device record of $name"
         Add-ChapterTwoGiven -What 'device' -Name 'default' -Where "machine $name" -By $By
+        $there = $false
         foreach ($try in 1..12) {
-            if (Test-ChapterTwoAzureThere -Path $path) { break }
+            if (Test-ChapterTwoAzureThere -Path $path) { $there = $true; break }
             Start-Sleep -Seconds 5
         }
+        if (-not $there) { throw "Azure took the device record of $name, but it is not there a minute later: choose this step again" }
         Write-ChapterTwoWrapped -Status 'OK' -Text "made: the device record of $($name): the server is added; Azure installs its extensions now"
     }
 }
