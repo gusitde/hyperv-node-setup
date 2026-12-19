@@ -19,7 +19,7 @@ function global:Set-HVInstall {
         Server = @{ Served = [long]65536; Reached = [long]65535; Requests = [long]2; Refused = [long]0; LastRefused = ''; Signs = @() }
         Opened = 0; Closed = 0; Allowed = @(); Built = 0; BuildFails = $false; Stage = @{}; Label = ''; Source = ''; File = ''
         Minute = 0; ReadsFrom = 1; SignAt = 3; SignHost = 'AZN-01'; Answers = $true; Screens = 0; BootDisk = 5; RulesClosed = @()
-        ForcedOff = $true }
+        ForcedOff = $true; Inside = [System.Collections.Generic.List[string]]::new(); InsideShutsDown = $true }
 }
 
 # What the iDRAC does with one change, and what it answers. The power, the virtual drive and the next start are
@@ -104,6 +104,10 @@ function global:Install-HVInstallMocks {
     Mock Get-InstallOwnAddresses { @($global:HVInstall.Own) }
     Mock Get-ChapterTwoServerBootDisk { [int]$global:HVInstall.BootDisk }
     Mock Test-InstallAnswers { [bool]$global:HVInstall.Answers }
+    Mock Stop-ChapterTwoServerInside {
+        $global:HVInstall.Inside.Add("$Server")
+        if ($global:HVInstall.InsideShutsDown) { $global:HVIdrac.Power = 'Off' }
+    }
     Mock Start-Sleep { if ([int]$Seconds -eq 60) { Step-HVInstallMinute } }
     Mock Read-GuestSecret {
         $w = $global:HVInstall

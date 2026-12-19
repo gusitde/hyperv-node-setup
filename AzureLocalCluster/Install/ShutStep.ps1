@@ -3,8 +3,11 @@
 # member of it. Before the question the task reads the server once more, under the name it had when step 13 read
 # it. A server that still has VMs, and a node of a running cluster that this wizard has not paused, are never
 # switched off from here; a name that reaches another server fails the task. A system is asked to shut down, and
-# is never forced: not when it was read, and not when it does not answer, because a server that cannot be read
-# may still carry VMs that need their time. One case alone ends in a hard switch-off: within the last day an
+# is never cut off: not when it was read, and not when it does not answer, because a server that cannot be read
+# may still carry VMs that need their time. A system that was read and carries nothing, and that has not shut
+# down in ten minutes (a person signed in to it can hold the request), is shut down from inside after its service
+# tag is typed again: Windows closes its programs, signs out who is signed in and shuts down, as from its own
+# menu; that is no power cut. One case alone ends in a hard switch-off: within the last day an
 # install of this wizard began on the server, got as far as Windows Setup reading the system image (so its old
 # system was cleaned from the boot mirror), and has not ended. What runs there then is the installer or a system
 # that is half installed, and neither can be asked. A system that does not answer is shown by a picture of its screen.
@@ -14,7 +17,7 @@ function New-ChapterTwoRealStep14x3 {
     param($Data)
     $step = @{ Id = "$($Data.Id)"; Name = "$($Data.Name)"; Marks = @($Data.Marks); What = @($Data.What); Why = @($Data.Why); Risk = @($Data.Risk)
         Changes = 'new server'; Ask = 'Switch the server off?'; Command = "$($Data.Command)"
-        Data = @{ Reads = "$($Data.Reads)"; Blind = $false; Force = $false }; Again = $true }
+        Data = @{ Reads = "$($Data.Reads)"; Blind = $false; Force = $false; Inside = $false }; Again = $true }
     $step.Ready = { param($c, $s) Set-InstallShutPlan -Ctx $c -Step $s }
     $step.Action = { param($c, $s) Invoke-InstallShutStep -Ctx $c -Step $s }
     $step.Check = { param($c, $s) Test-InstallShutStep -Ctx $c -Step $s }
@@ -103,8 +106,38 @@ function Set-InstallShutPlan {
     return ''
 }
 
-# The work of the task. The system is asked to shut down, and the task waits, ten minutes at most. Only a server
-# on which this wizard's own install has not ended is switched off hard, when it is still on after two minutes.
+# Windows on a server, told from inside through a remote session to close its programs, sign out who is signed in
+# and shut down in ten seconds (shutdown /s /f): the system shuts down as from its own menu, and its disks are
+# written as it does so. The command returns before the system goes down.
+$script:InstallShutInsideScript = {
+    $said = @(& shutdown.exe /s /f /t 10 /d p:4:1 /c 'HyperV-Node-Setup, task 14.3: the server is installed anew' 2>&1)
+    if ($LASTEXITCODE -ne 0) { throw "shutdown.exe ended with $LASTEXITCODE ($($said -join ' '))" }
+}
+
+# Tells Windows on the server to shut down from inside. An error goes to the caller.
+function Stop-ChapterTwoServerInside {
+    param([string]$Server)
+    $null = Invoke-ChapterTwoOnServer -Server $Server -Script $script:InstallShutInsideScript
+}
+
+# A system that was read, carries nothing and has not shut down in ten minutes: after its service tag is typed
+# again, Windows is told from inside to shut down, and the task waits once more. Without the tag nothing more is
+# done, and the row says so.
+function Invoke-InstallShutInside {
+    param($Ctx, $Step)
+    $plan = $Ctx.Idrac.Plan
+    Write-Line 'WARN' "$($plan.name) has not shut down in ten minutes. A person signed in to it can hold the request."
+    $question = "Shut Windows down on $($plan.name) from inside, closing its programs and signing out who is signed in?"
+    if (-not (Read-TypedWord -Question $question -Hint "the service tag of the server ($($plan.serviceTag))" -Word "$($plan.serviceTag)")) { return }
+    $Step.Data.Inside = $true
+    Write-Line 'INFO' "Windows on $($plan.name) is told to shut down from inside. The task waits until the server is off."
+    Stop-ChapterTwoServerInside -Server "$($Ctx.ServerRead.Name)"
+    $null = Wait-ChapterTwoServerPower -Session $Ctx.Idrac.Session -Want 'Off'
+}
+
+# The work of the task. The system is asked to shut down, and the task waits, ten minutes at most; a system that
+# was read is then shut down from inside after the typed service tag. Only a server on which this wizard's own
+# install has not ended is switched off hard, when it is still on after two minutes.
 function Invoke-InstallShutStep {
     param($Ctx, $Step)
     $session = $Ctx.Idrac.Session
@@ -113,20 +146,27 @@ function Invoke-InstallShutStep {
     if ($read) { try { Save-InstallServerRead -Index "$($Ctx.Idrac.Index)" -Name "$($read.Name)" -Disk ([int]$read.Disk) } catch { $null = $_ } }
     Write-Line 'INFO' "The system of $name is asked to shut down. The task waits until the server is off."
     Set-ChapterTwoServerPower -Session $session -Kind 'GracefulShutdown'
-    if (-not $Step.Data.Force) { $null = Wait-ChapterTwoServerPower -Session $session -Want 'Off'; return }
+    if (-not $Step.Data.Force) {
+        if ((Wait-ChapterTwoServerPower -Session $session -Want 'Off') -ne 'Off' -and $read) { Invoke-InstallShutInside -Ctx $Ctx -Step $Step }
+        return
+    }
     if ((Wait-ChapterTwoServerPower -Session $session -Want 'Off' -Tries 12) -eq 'Off') { return }
     Write-Line 'WARN' "$name has not shut down in two minutes. It is switched off hard now."
     Set-ChapterTwoServerPower -Session $session -Kind 'ForceOff'
     $null = Wait-ChapterTwoServerPower -Session $session -Want 'Off' -Tries 12
 }
 
-# Reads the task back: the server is off. A system that did not shut down is not forced, and the row says what
-# is left to do when nobody could read it.
+# Reads the task back: the server is off. A system that did not shut down is not cut off, and the row says what
+# is left to do: look at its screen, or switch it off at its iDRAC when nobody could read it.
 function Test-InstallShutStep {
     param($Ctx, $Step)
     $name = "$($Ctx.Idrac.Plan.name)"
     $power = Get-ChapterTwoServerPower -Session $Ctx.Idrac.Session
-    if ($power -eq 'Off') { return (New-StepCheck -Ok $true -Good "$name is switched off") }
+    $inside = ''
+    if ($Step.Data.Inside) { $inside = ' (Windows was shut down from inside)' }
+    if ($power -eq 'Off') { return (New-StepCheck -Ok $true -Good "$name is switched off$inside") }
+    $still = "$name is still $power after Windows was told to shut down from inside: look at its screen"
+    if ($Step.Data.Inside) { return (New-StepCheck -Ok $false -Bad $still) }
     if ($Step.Data.Force) { return (New-StepCheck -Ok $false -Bad "$name is still $power, although its iDRAC was told to switch it off: look at its iDRAC") }
     $bad = "$name did not switch off within ten minutes (it is $power): look at its screen. Nothing was forced"
     if ($Step.Data.Blind) { $bad = "$bad. Nobody could read it: switch it off at its iDRAC once you know that it carries nothing" }

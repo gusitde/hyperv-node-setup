@@ -132,4 +132,35 @@ Describe 'Step 14, task 14.5: an install that does not come through' {
         $global:HVInstall.Stage['azl-pick.cmd'] | Should -Match 'select disk 8'
         ([regex]::Matches($global:HVInstall.Stage['autounattend.xml'], '<DiskID>8</DiskID>')).Count | Should -Be 2
     }
+
+    # Given a system that was read, carries nothing and does not act on the request of its iDRAC; When task 14.3
+    # runs and the service tag is typed again at its second question; Then Windows is told from inside, under the
+    # name that step 13 read, to shut down, the server is off and the row says how; when Windows does not shut down
+    # either, the row says so and nothing is cut off; and without the second tag nothing more is done; So that a
+    # person who stayed signed in does not stop the install of a server that carries nothing; As measured by the
+    # rows, the lines and the calls.
+    It 'S-INS-14: a system that was read and does not shut down is shut down from inside after its service tag is typed again' {
+        Set-InsNameToday
+        $global:HVInstall.ShutsDown = $false
+        $run = Invoke-InsRun -Ids '14.1', '14.3' -Answers 'y', 'root', 'ABC1231', 'ABC1231'
+        "$((Get-InsRow $run '14.3').Result)|$((Get-InsRow $run '14.3').Detail)" | Should -Be 'OK|AZN-01 is switched off (Windows was shut down from inside)'
+        @($global:HVInstall.Inside) | Should -Be @('OLD-N1')
+        @($global:HVInstall.Sent) | Should -Be @('POST ComputerSystem.Reset GracefulShutdown')
+        $warn = 'WARN AZN-01 has not shut down in ten minutes. A person signed in to it can hold the request.'
+        @($global:HVLines | Where-Object { $_ -eq $warn }).Count | Should -Be 1
+        Reset-InsWorld
+        Set-InsNameToday
+        $global:HVInstall.ShutsDown = $false
+        $global:HVInstall.InsideShutsDown = $false
+        $still = Invoke-InsRun -Ids '14.1', '14.3' -Answers 'y', 'root', 'ABC1231', 'ABC1231'
+        $said = 'AZN-01 is still On after Windows was told to shut down from inside: look at its screen'
+        (Get-InsRow $still '14.3').Result | Should -Be 'FAIL'
+        (Get-InsRow $still '14.3').Detail | Should -Match ([regex]::Escape($said) + '\z')
+        Reset-InsWorld
+        Set-InsNameToday
+        $global:HVInstall.ShutsDown = $false
+        $no = Invoke-InsRun -Ids '14.1', '14.3' -Answers 'y', 'root', 'ABC1231', 'n'
+        (Get-InsRow $no '14.3').Detail | Should -Match 'did not switch off within ten minutes \(it is On\).*Nothing was forced\z'
+        $global:HVInstall.Inside.Count | Should -Be 0
+    }
 }

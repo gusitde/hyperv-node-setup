@@ -560,9 +560,12 @@ a server in the field, and each is a line that the wizard reads before it acts:
   cluster, that cluster is read first: nothing is cleared unless its volumes are online elsewhere.
 - **A server that carries workloads is never prepared and never shut down**: a server with VMs, and
   a node of a running cluster that this wizard has not paused, fail the task. A system is asked to
-  shut down and is never forced, whether it could be read or not. One case alone ends in a hard
-  switch-off: within the last day the wizard's own install on that server got as far as Windows
-  Setup reading the system image, so its old system is gone and what runs there is the installer.
+  shut down and is never cut off, whether it could be read or not. A system that was read, carries
+  nothing and is still on after ten minutes (a person signed in to it can hold the request) is shut
+  down from inside after its service tag is typed again: Windows closes its programs, signs out who
+  is signed in and shuts down, as from its own menu. One case alone ends in a hard switch-off:
+  within the last day the wizard's own install on that server got as far as Windows Setup reading
+  the system image, so its old system is gone and what runs there is the installer.
 - **What Azure validated is what Azure deploys.** Task 15.4 sends the settings back as Azure holds
   them after the validation, with the mode changed and nothing else: no value is typed or built again
   between the two. What Azure added to the settings on its own (what it found of the hardware, its
@@ -575,6 +578,12 @@ a server in the field, and each is a line that the wizard reads before it acts:
 
 **What changed, newest first**
 
+- **19 December 2026: task 14.3 shuts a server down from inside when its iDRAC cannot.** On the
+  lab, a server that was read with no VM and no role of a cluster did not act on the request of its
+  iDRAC for ten minutes: a person was still signed in to it, and its screen was locked. The task
+  now asks for the service tag once more, and then tells Windows through the same remote session to
+  close its programs, sign out who is signed in and shut down (shutdown /s /f): a shutdown as from
+  Windows' own menu, never a power cut. Without that second tag nothing more is done, as before.
 - **19 December 2026: task 7.1 also installs the Group Policy commands.** Microsoft's tool that
   prepares Active Directory (task 15.1) makes its unit block the policies from above with the
   commands of the Windows feature GPMC. On a server without them it stopped halfway on the lab,

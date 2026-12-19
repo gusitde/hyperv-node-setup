@@ -80,16 +80,18 @@
                 'question the server is read once more, under the name it had when step 13 read it. A server',
                 'that still has VMs, and a node of a running cluster that this wizard has not paused, are',
                 'never switched off from here; a name that now reaches another server fails the task. A',
-                'system that answers is asked to shut down, and the task waits, ten minutes at most: nothing',
-                'is forced, and a system that does not shut down is left running. The same read tells which',
-                'of the disks of the server is the boot mirror, and the number is kept: the install goes to',
-                'that disk. A system that does not answer cannot be read: the task shows a picture of its',
-                'screen, says that nobody read it, and asks it to shut down all the same; it is not forced',
-                'either, because it may still carry VMs. One case alone ends in a hard switch-off, two',
-                'minutes after the server was asked: within the last day an install of this wizard began on',
-                'the server and has not ended. It began when Windows Setup read the system image, which it',
-                'does only after the old system was cleaned from the boot mirror: what runs there is the',
-                'installer. A server that is off is left as it is.'
+                'system that answers is asked to shut down, and the task waits, ten minutes at most. When it',
+                'is still on then (a person signed in to it can hold the request), its service tag is asked',
+                'again, and Windows is told from inside to close its programs, sign out who is signed in and',
+                'shut down, as from its own menu: no power cut; without that tag it is left running. The same',
+                'read tells which of the disks of the server is the boot mirror, and the number is kept: the',
+                'install goes to that disk. A system that does not answer cannot be read: the task shows a',
+                'picture of its screen, says that nobody read it, and asks it to shut down all the same; it',
+                'is not forced either, because it may still carry VMs. One case alone ends in a hard',
+                'switch-off, two minutes after the server was asked: within the last day an install of this',
+                'wizard began on the server and has not ended. It began when Windows Setup read the system',
+                'image, which it does only after the old system was cleaned from the boot mirror: what runs',
+                'there is the installer. A server that is off is left as it is.'
             )
             Why = @(
                 'the install starts the server from the install image, and that is done from a server that is',
