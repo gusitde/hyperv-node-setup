@@ -31,10 +31,11 @@ function global:Set-HVNewSystem {
         ArcEnds = @{ Status = 'Succeeded'; Connected = $true; Version = '1.64' }
         ArcLooks = 0; ArcAfter = 2; ArcSent = @(); ArcDrops = $false; Listed = ''; ListedAfter = 'Connected'; SignedIn = 'helper@partner.example'
         ArcSays = @('Waiting for bootstrap to complete... Current Status: InProgress', 'the last line of the command'); ArcParts = @(); ArcReadFails = 0
-        SignIns = 0; ClearHitsSystem = $false }
+        SignIns = 0; ClearHitsSystem = $false; ShownAt = @() }
 }
 
-# What the new system does with the script of one task, and what it answers.
+# What the new system does with the script of one task, and what it answers. The answer of the registration is not
+# held in parentheses: its lines go out one by one, as a command writes them.
 function global:Get-HVNewAnswer {
     param($Server, [string]$Text, [object[]]$Arguments)
     $w = $global:HVNew
@@ -54,7 +55,7 @@ function global:Get-HVNewAnswer {
         $w.Settings = @{ Locked = $true; Basic = 'false'; Plain = 'false'; Kind = 'NTP'; Peers = (@($Arguments[0] | ForEach-Object { "$_,0x8" }) -join ' ') }
         return
     }
-    if ($Text -eq "$script:NewArcRead" -or $Text -eq "$script:NewArcRegister") { return (Get-HVNewArcAnswer -Text $Text -Arguments $Arguments) }
+    if ($Text -eq "$script:NewArcRead" -or $Text -eq "$script:NewArcRegister") { Get-HVNewArcAnswer -Text $Text -Arguments $Arguments; return }
     if ($Text -ne "$script:NewDrivesClear") { throw 'test guard: a script that the stand-in does not know was sent to the new system' }
     $w.Calls.Add('clear')
     $w.Cleared = @($Arguments[0])
@@ -78,7 +79,9 @@ function global:Get-HVNewArcAnswer {
         $w.Arc.Status = 'InProgress'
         $w.Arc.Parts = @($w.ArcParts)
         if ($w.ArcDrops) { throw 'The I/O operation has been aborted because of either a thread exit or an application request.' }
-        return @($w.ArcSays)
+        # one line after the other, as a command writes them: the count of the console lines at each says what was shown before it
+        foreach ($line in @($w.ArcSays)) { $w.ShownAt += $global:HVLines.Count; $line }
+        return
     }
     if ($w.ArcReadFails -gt 0) { $w.ArcReadFails--; throw 'The WinRM client cannot complete the operation within the time specified.' }
     $w.ArcLooks++
@@ -87,6 +90,11 @@ function global:Get-HVNewArcAnswer {
         if ($w.Arc.Connected) { $w.Listed = $w.ListedAfter }
     }
     return $w.Arc
+}
+
+# Microsoft's command of the registration, as it stands on a new system: here only to be replaced by a test.
+function global:Invoke-AzStackHciArcInitialization {
+    [CmdletBinding()] param($TenantId, $SubscriptionID, $ResourceGroup, $Region, $Cloud, $ArmAccessToken)
 }
 
 # The mocks: the new system answers from the world, its password is typed by the test, and the old cluster of a
