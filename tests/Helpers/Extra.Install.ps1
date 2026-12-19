@@ -172,8 +172,9 @@ function global:Install-HVInstallFileMocks {
 # The script of task 14.3 that shuts Windows down from inside, as a copy whose call of shutdown.exe is replaced by a
 # stand-in: it counts the call in HVShutCalled and ends with the exit code in HVShutExit. The real script would shut
 # down the computer of the test, so the copy is run only when it calls nothing but its two reads (Get-CimInstance,
-# Where-Object) and the one method it uses (Trim), and names no type but [string] (a type can turn text into a
-# script block that runs); a copy that uses anything else throws: nothing is run.
+# Where-Object) and the one method it uses (Trim), names no type but [string] (a type can turn text into a script
+# block that runs), and uses no variable but its own (a path such as function: or alias: can put a command in the
+# place of a read); a copy that uses anything else throws: nothing is run.
 function global:ConvertTo-HVShutStub {
     param([string]$Text)
     $call = "& shutdown.exe /s /f /t 10 /d p:4:1 /c 'HyperV-Node-Setup, task 14.3: the server is installed anew' 2>&1"
@@ -185,7 +186,11 @@ function global:ConvertTo-HVShutStub {
     $methods = @($ast.FindAll($member, $true) | ForEach-Object { "method $($_.Static) $($_.Member)" })
     $typed = { param($a) $a.GetType().Name -in 'TypeConstraintAst', 'AttributeAst', 'TypeExpressionAst' }
     $types = @($ast.FindAll($typed, $true) | ForEach-Object { "type $($_.TypeName.FullName)" })
-    $odd = @(($commands + $methods + $types) | Where-Object { $_ -notin 'command Get-CimInstance', 'command Where-Object', 'method False Trim', 'type string' })
+    $vars = @($ast.FindAll({ param($a) $a.GetType().Name -eq 'VariableExpressionAst' }, $true) | ForEach-Object { "variable $($_.VariablePath.UserPath)" })
+    $allowed = @('command Get-CimInstance', 'command Where-Object', 'method False Trim', 'type string')
+    $own = '_', 'Tag', 'seen', 'vms', 'guid', 'list', 'said', 'LASTEXITCODE', 'global:LASTEXITCODE', 'global:HVShutCalled', 'global:HVShutExit'
+    $allowed += @($own | ForEach-Object { "variable $_" })
+    $odd = @(($commands + $methods + $types + $vars) | Where-Object { $_ -notin $allowed })
     if ($odd.Count -gt 0) { throw "test guard: the copy calls more than its reads ($($odd -join '; ')): nothing is run" }
     return [scriptblock]::Create($copy)
 }

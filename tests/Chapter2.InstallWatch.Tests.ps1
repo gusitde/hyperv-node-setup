@@ -243,6 +243,7 @@ Describe 'Step 14, task 14.5: an install that does not come through' {
         { ConvertTo-HVShutStub -Text 'shutdown /s /t 0' } | Should -Throw '*nothing is run*'
         $forms = 'Stop-Computer -Force', '[System.Diagnostics.Process]::Start(''x'')', '$x.Kill()', '& "shutdown.exe" /s'
         $forms += '1 | Where-Object ([scriptblock]''Stop-Computer'')', '''x'' -replace ''x'', [scriptblock]''y''', '''x'' -as [scriptblock]'
+        $forms += '${function:Where-Object} = ''Stop-Computer''', '${alias:Where-Object} = ''Stop-Computer'''
         foreach ($more in $forms) {
             { ConvertTo-HVShutStub -Text ("$script:InstallShutInsideScript" + "`n$more") } | Should -Throw '*calls more than its reads*'
         }
