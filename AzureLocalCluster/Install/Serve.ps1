@@ -142,11 +142,10 @@ public class HvnMediaServer
 }
 '@
 
-# Loads the server, once in a session of PowerShell.
+# Loads the server, once for each version of its source in a window of PowerShell (Install/Types.ps1). Returns the
+# name of its class.
 function Initialize-MediaServer {
-    if ('HvnMediaServer' -as [type]) { return }
-    try { Add-Type -TypeDefinition $script:MediaServerSource -Language CSharp -ErrorAction Stop }
-    catch { throw "the server for the install image could not be loaded on this server ($(("$($_.Exception.Message)" -split "`r?`n")[0]))" }
+    return Initialize-ChapterTwoType -Name 'HvnMediaServer' -Source $script:MediaServerSource -What 'the server for the install image'
 }
 
 # A port of this server that nothing listens on, between 47000 and 47999.
@@ -166,10 +165,10 @@ function Get-ChapterTwoFreePort {
 # Probe what the iDRAC is offered first to prove that it reaches this server.
 function Open-ChapterTwoMediaServer {
     param([string]$File, [string]$Address, [string[]]$Allowed)
-    Initialize-MediaServer
+    $type = Initialize-MediaServer
     $port = Get-ChapterTwoFreePort
     $word = [guid]::NewGuid().ToString('N')
-    $server = New-Object HvnMediaServer("http://+:$port/", $File, $word, [string[]]@($Allowed))
+    $server = New-Object -TypeName $type -ArgumentList "http://+:$port/", $File, $word, ([string[]]@($Allowed))
     $server.Start()
     $rule = "HyperV-Node-Setup install image (port $port)"
     $open = @{ DisplayName = $rule; Direction = 'Inbound'; Action = 'Allow'; Protocol = 'TCP'; LocalPort = $port; RemoteAddress = @($Allowed) }

@@ -579,6 +579,15 @@ a server in the field, and each is a line that the wizard reads before it acts:
 
 **What changed, newest first**
 
+- **19 December 2026: task 14.4 uses the server of the image of its own version after an update.**
+  The two small pieces of C# of the install (the server that hands the image to the iDRAC, and the
+  writer of the image) are compiled by PowerShell, and a compiled class stays in its window until
+  the window is closed. After U (Update) the wizard is started again in the same window, and it used
+  the class of the older version by its name: on the lab the probe of task 14.4 reached this server
+  and was answered by the server of the version before, which knew no probe, so the task said that
+  the iDRAC did not ask for the file. Each piece is now compiled under a name that carries the start
+  of the SHA-256 of its source: a newer version gets a class of its own, in the same window. A
+  window that holds the older class needs no closing.
 - **19 December 2026: tasks 13.1 and 14.3 count VMs in any language of Windows.** Both read the
   VMs of a server from Hyper-V. They counted the entries whose caption is "Virtual Machine", and
   that caption is in the language of Windows: a server in another language would have shown no VM

@@ -64,6 +64,7 @@
         'Install/RunStep.ps1',
         'Install/Serve.ps1',
         'Install/ShutStep.ps1',
+        'Install/Types.ps1',
         'NewSystem/ArcStep.ps1',
         'NewSystem/Drivers.ps1',
         'NewSystem/DrivesRead.ps1',

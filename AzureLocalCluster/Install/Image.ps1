@@ -51,11 +51,10 @@ public static class HvnIsoWriter
 }
 '@
 
-# Loads the writer, once in a session of PowerShell.
+# Loads the writer, once for each version of its source in a window of PowerShell (Install/Types.ps1). Returns its
+# class.
 function Initialize-IsoWriter {
-    if ('HvnIsoWriter' -as [type]) { return }
-    try { Add-Type -TypeDefinition $script:IsoWriterSource -Language CSharp -ErrorAction Stop }
-    catch { throw "the writer of the install image could not be loaded on this server ($(("$($_.Exception.Message)" -split "`r?`n")[0]))" }
+    return (Initialize-ChapterTwoType -Name 'HvnIsoWriter' -Source $script:IsoWriterSource -What 'the writer of the install image') -as [type]
 }
 
 # The folder of the install files of one server, next to the script, by its service tag. Only administrators and
@@ -168,11 +167,11 @@ function Write-ChapterTwoInstallBoot {
 
 # How the image starts on a server with UEFI: from the start file of Microsoft's image that asks for no key.
 function Get-InstallImageStart {
-    param([string]$Source)
+    param([string]$Source, [type]$Writer)
     $start = Join-Path $Source 'efi\microsoft\boot\efisys_noprompt.bin'
     if (-not [System.IO.File]::Exists($start)) { throw "the image has no start file for an unattended install ($start)" }
     $boot = New-Object -ComObject IMAPI2FS.BootOptions
-    $boot.AssignBootImage([HvnIsoWriter]::Open($start))
+    $boot.AssignBootImage($Writer::Open($start))
     $boot.Emulation = 0
     $boot.PlatformId = 0xEF
     return $boot
@@ -183,8 +182,8 @@ function Get-InstallImageStart {
 # without asking for a key. Returns the bytes that were written.
 function Write-ChapterTwoInstallImage {
     param([string]$Source, [string]$Stage, [string]$Out, [string]$Label, [string]$Installer)
-    Initialize-IsoWriter
-    $boot = Get-InstallImageStart -Source $Source
+    $writer = Initialize-IsoWriter
+    $boot = Get-InstallImageStart -Source $Source -Writer $writer
     $image = New-Object -ComObject IMAPI2FS.MsftFileSystemImage
     $image.FileSystemsToCreate = 4
     $image.UDFRevision = 0x102
@@ -196,10 +195,10 @@ function Write-ChapterTwoInstallImage {
     $sources = $image.Root.Item('sources')
     $sources.AddTree((Join-Path $Stage 'oem\$OEM$'), $true)
     $sources.Remove('boot.wim')
-    $sources.AddFile('boot.wim', [HvnIsoWriter]::Open($Installer))
+    $sources.AddFile('boot.wim', $writer::Open($Installer))
     $result = $image.CreateResultImage()
     $want = [long]$result.BlockSize * [long]$result.TotalBlocks
-    $written = [HvnIsoWriter]::Write($Out, $result.ImageStream, [int]$result.BlockSize, [int]$result.TotalBlocks)
+    $written = $writer::Write($Out, $result.ImageStream, [int]$result.BlockSize, [int]$result.TotalBlocks)
     # Windows lets go of the files that it read only when its objects are given back: the staged files are deleted next.
     foreach ($used in $result, $sources, $image, $boot) { $null = [System.Runtime.InteropServices.Marshal]::ReleaseComObject($used) }
     [System.GC]::Collect()
