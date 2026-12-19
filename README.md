@@ -585,9 +585,11 @@ a server in the field, and each is a line that the wizard reads before it acts:
   learned it only after the five-minute build, from a request that got no answer in 30 seconds,
   and the iDRAC's own reason never showed. Now, before anything is built, the iDRAC is offered a
   file of this run that is not there; this server sees the request, which proves the way in
-  seconds. Without it the task fails at once and names the iDRAC, the address and the port that
-  the network must let through, or the other address that the request came from; nothing is built.
-  The iDRAC's answer to the real image is waited for three minutes, so that its own reason shows.
+  seconds. Without it the task fails within about forty seconds and builds nothing: when the iDRAC
+  gave no answer in time it names the iDRAC, the address and the port that the network must let
+  through; when the iDRAC refused the offer itself (virtual media without its licence or detached, a
+  drive in use) it shows the iDRAC's own words instead of blaming the network. The iDRAC's answer
+  to the real image is waited for three minutes, so that its own reason shows.
 - **19 December 2026: task 14.3 shuts a server down from inside when its iDRAC cannot.** On the
   lab, a server that was read with no VM and no role of a cluster did not act on the request of its
   iDRAC for ten minutes: a person was still signed in to it, and its screen was locked. The task

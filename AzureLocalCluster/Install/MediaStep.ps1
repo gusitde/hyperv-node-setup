@@ -95,9 +95,9 @@ function Invoke-InstallMediaStep {
 
 # Proves in seconds, before the image is built, that the iDRAC reaches this server: it is offered a file of this run
 # that is not there (probe.iso). It asks this server for it, is refused, and says so; the server counts the request.
-# No request means that the network does not let the iDRAC reach this server on the port: the task fails, and
-# nothing is built. A request that came from another address than the iDRAC's is named: a device between them
-# changes the address, and the port is open for the iDRAC's own address alone.
+# Without a request the task fails, and nothing is built. When the iDRAC gave no answer in time, the network does
+# not let it reach this server on the port. When it answered, its own words say why: virtual media without its
+# licence or detached, a drive in use, an earlier offer that still runs.
 function Test-InstallMediaPath {
     param($Ctx, $Install)
     $session = $Ctx.Idrac.Session
@@ -105,14 +105,13 @@ function Test-InstallMediaPath {
     $where = "$($Install.Own), port $($media.Port)"
     Write-Line 'INFO' "The iDRAC is asked to reach this server at $where, before the image is built."
     Dismount-ChapterTwoMedia -Session $session
-    try { Mount-ChapterTwoMedia -Session $session -Url "$($media.Probe)" } catch { $null = $_ }
+    $said = 'it took the offer without asking this server for the file'
+    try { Mount-ChapterTwoMedia -Session $session -Url "$($media.Probe)" } catch { $said = (("$($_.Exception.Message)" -split "`r?`n")[0]).Trim() }
     for ($try = 0; $try -lt 5 -and [long]$media.Server.Probed -eq 0; $try++) { Start-Sleep -Seconds 2 }
     if ([long]$media.Server.Probed -gt 0) { return }
     $idrac = "the iDRAC ($($session.Address))"
-    if ([long]$media.Server.Refused -gt 0) {
-        throw "$idrac reached this server at $where from the address $($media.Server.LastRefused): a device between them changes its address. Nothing was built"
-    }
-    throw "$idrac cannot reach this server at ${where}: the network between them must let it. Nothing was built"
+    if ($said -match '\(no answer: ') { throw "$idrac cannot reach this server at ${where}: the network between them must let it. Nothing was built" }
+    throw "$idrac did not ask this server at $where for the file it was offered ($said). Nothing was built"
 }
 
 # Reads the task back: the virtual drive of the iDRAC holds the image of this run.
