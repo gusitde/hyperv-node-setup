@@ -1,7 +1,8 @@
 # Step 14 of chapter 2: the server that hands the install image to an iDRAC, run for real on this computer alone
-# (S-INS-12). The two pieces of C# of the install are compiled, and the server answers requests on the loopback
-# address: a whole file, a part of it, a wrong path, an address that is not allowed, a file that is not there, and
-# the sign of life. No other computer is reached and no firewall rule is made. ASCII only.
+# (S-INS-12). The two pieces of C# of the install are compiled, each under the name of its version, also in a window
+# that holds the server of an older version already, and the server answers requests on the loopback address: a whole
+# file, a part of it, a wrong path, an address that is not allowed, a file that is not there, and the sign of life. No
+# other computer is reached and no firewall rule is made. ASCII only.
 
 BeforeAll {
     . (Join-Path $PSScriptRoot 'Helpers/Load.ps1')
@@ -40,22 +41,33 @@ Describe 'Step 14: the server for the install image, for real on the loopback ad
         Install-HVMocks
     }
 
-    # Given the two pieces of C# of the install and a file of 4096 bytes; When they are compiled and the server is
+    # Given the two pieces of C# of the install, a window in which the server of an older version (without the probe)
+    # was compiled under the plain name already, and a file of 4096 bytes; When they are compiled and the server is
     # asked on the loopback address for the whole file, for bytes 100 to 199, for a path without the word of the
     # run, by an address that is not allowed, for a file that is not there, and is called as a new system calls;
-    # Then the file and the part come back to the byte with the right answer codes, every other request is refused
+    # Then each piece is compiled under the name of its version, once, and a changed source gets a name of its own;
+    # the file and the part come back to the byte with the right answer codes, every other request is refused
     # with its own code, the counts are right, and the call is kept with its name; So that an iDRAC can read the
-    # image and nobody else can; As measured by the answers and the counts of the server.
+    # image and nobody else can, also after U put a newer wizard into a window that ran an older one; As measured by
+    # the names of the classes, the answers and the counts of the server.
     It 'S-INS-12: the server hands out the file and a part of it to an allowed address alone, and keeps the sign of life' {
-        Initialize-MediaServer
-        Initialize-IsoWriter
-        ('HvnMediaServer' -as [type]) | Should -Not -BeNullOrEmpty
-        ('HvnIsoWriter' -as [type]) | Should -Not -BeNullOrEmpty
+        $older = 'public class HvnMediaServer { public HvnMediaServer(string p, string f, string t, string[] a) { } }'
+        if (-not ('HvnMediaServer' -as [type])) { Add-Type -TypeDefinition $older -Language CSharp }
+        $type = Initialize-MediaServer
+        $type | Should -Match '\AHvnMediaServer_[0-9a-f]{12}\z'
+        ($type -as [type]).GetProperty('Probed') | Should -Not -BeNullOrEmpty
+        Initialize-MediaServer | Should -Be $type
+        (Initialize-IsoWriter).Name | Should -Match '\AHvnIsoWriter_[0-9a-f]{12}\z'
+        $one = Initialize-ChapterTwoType -Name 'HvnTypeCheck' -Source 'public class HvnTypeCheck { public int A { get { return 1; } } }' -What 'a check'
+        $two = Initialize-ChapterTwoType -Name 'HvnTypeCheck' -Source 'public class HvnTypeCheck { public int A { get { return 2; } } }' -What 'a check'
+        $two | Should -Not -Be $one
+        (New-Object -TypeName $one).A | Should -Be 1
+        (New-Object -TypeName $two).A | Should -Be 2
         $file = Join-Path (Get-HVFolder) 'image.bin'
         [System.IO.File]::WriteAllBytes($file, [byte[]](0..4095 | ForEach-Object { $_ % 251 }))
         $port = Get-ServePort
         $base = "http://localhost:$port/word-of-the-run"
-        $server = New-Object -TypeName HvnMediaServer -ArgumentList "http://localhost:$port/", $file, 'word-of-the-run', ([string[]]@('127.0.0.1', '::1'))
+        $server = New-Object -TypeName $type -ArgumentList "http://localhost:$port/", $file, 'word-of-the-run', ([string[]]@('127.0.0.1', '::1'))
         $server.Start()
         try {
             $whole = Get-ServeAnswer -Url "$base/media.iso"
@@ -81,7 +93,7 @@ Describe 'Step 14: the server for the install image, for real on the loopback ad
         finally { $server.Stop() }
         $other = Get-ServePort
         $gone = Join-Path (Get-HVFolder) 'not-there.bin'
-        $closed = New-Object -TypeName HvnMediaServer -ArgumentList "http://localhost:$other/", $gone, 'w', ([string[]]@('10.10.60.11'))
+        $closed = New-Object -TypeName $type -ArgumentList "http://localhost:$other/", $gone, 'w', ([string[]]@('10.10.60.11'))
         $closed.Start()
         try {
             (Get-ServeAnswer -Url "http://localhost:$other/w/media.iso").Status | Should -Be 403
@@ -93,7 +105,7 @@ Describe 'Step 14: the server for the install image, for real on the loopback ad
         }
         finally { $closed.Stop() }
         $empty = Get-ServePort
-        $missing = New-Object -TypeName HvnMediaServer -ArgumentList "http://localhost:$empty/", $gone, 'w', ([string[]]@('127.0.0.1', '::1'))
+        $missing = New-Object -TypeName $type -ArgumentList "http://localhost:$empty/", $gone, 'w', ([string[]]@('127.0.0.1', '::1'))
         $missing.Start()
         try { (Get-ServeAnswer -Url "http://localhost:$empty/w/media.iso").Status | Should -Be 503 }
         finally { $missing.Stop() }

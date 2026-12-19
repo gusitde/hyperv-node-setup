@@ -177,8 +177,9 @@ Describe 'Chapter 2 as a dry run' {
         # read, carries nothing and did not shut down on the request of its iDRAC is told from inside to shut down, after
         # its service tag was typed a second time), the part that
         # opens one port of this server for the install image and closes it again, and the part that builds the image:
-        # it opens Microsoft's image and a copy of its installer on this server, and closes both again. The two parts
-        # compile the small pieces of C# which hand the image out and write it; and the parts of the tasks that work in
+        # it opens Microsoft's image and a copy of its installer on this server, and closes both again; and the one part
+        # that compiles the small pieces of C# which hand the image out and write it, each under the name of its version
+        # (a window that ran an older version keeps that version's classes); and the parts of the tasks that work in
         # the system which was just installed: the one part that reaches it (a remote session over HTTPS, as its local
         # administrator), the part whose script sets its first settings, and the part whose script clears its data
         # drives. Those two scripts run on the new system alone, after the question of their task, and the second after
@@ -203,8 +204,8 @@ Describe 'Chapter 2 as a dry run' {
             'Idrac/Change.ps1' = @('Invoke-IdracRequest'); 'Install/ShutStep.ps1' = @('Set-ChapterTwoServerPower', 'Stop-ChapterTwoServerInside')
             'Install/MediaStep.ps1' = @('Dismount-ChapterTwoMedia', 'Mount-ChapterTwoMedia')
             'Install/RunStep.ps1' = @('Dismount-ChapterTwoMedia', 'Set-ChapterTwoBootOnce', 'Set-ChapterTwoServerPower')
-            'Install/Serve.ps1' = @('Add-Type', 'New-NetFirewallRule', 'Remove-NetFirewallRule')
-            'Install/Image.ps1' = @('Add-Type', 'Dismount-DiskImage', 'Dismount-WindowsImage', 'Mount-DiskImage', 'Mount-WindowsImage')
+            'Install/Serve.ps1' = @('New-NetFirewallRule', 'Remove-NetFirewallRule'); 'Install/Types.ps1' = @('Add-Type')
+            'Install/Image.ps1' = @('Dismount-DiskImage', 'Dismount-WindowsImage', 'Mount-DiskImage', 'Mount-WindowsImage')
             'NewSystem/Remote.ps1' = @('Invoke-Command', 'New-PSSessionOption'); 'NewSystem/SettingsStep.ps1' = @('New-Item', 'Set-Item', 'Set-ItemProperty')
             'NewSystem/DrivesRead.ps1' = @('Clear-Disk', 'Remove-StoragePool', 'Remove-VirtualDisk', 'Reset-PhysicalDisk', 'Set-Disk',
                 'Set-StoragePool', 'Update-StorageProviderCache')
