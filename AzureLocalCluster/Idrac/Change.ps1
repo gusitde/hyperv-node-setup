@@ -48,12 +48,16 @@ function Get-ChapterTwoMedia {
     return @{ Inserted = [bool]$drive.Inserted; Image = "$($drive.Image)" }
 }
 
-# Offers an image to the server as a virtual drive: the iDRAC reads it from the address that is given.
+# Offers an image to the server as a virtual drive: the iDRAC reads it from the address that is given. $Seconds:
+# how long its answer is waited for, when that is longer than for other requests. An iDRAC that cannot reach the
+# address answers only after about two minutes.
 function Mount-ChapterTwoMedia {
-    param($Session, [string]$Url)
+    param($Session, [string]$Url, [int]$Seconds = 0)
     $path = "$($Session.ManagerPath)/VirtualMedia/CD/Actions/VirtualMedia.InsertMedia"
     $body = @{ Image = $Url; Inserted = $true; WriteProtected = $true }
-    $null = Send-ChapterTwoIdracChange -Session $Session -Method 'POST' -Path $path -Body $body -What 'take the image as its virtual drive'
+    $use = $Session
+    if ($Seconds -gt 0) { $use = $Session.Clone(); $use.TimeoutMs = 1000 * $Seconds }
+    $null = Send-ChapterTwoIdracChange -Session $use -Method 'POST' -Path $path -Body $body -What 'take the image as its virtual drive'
 }
 
 # Takes the image out of the virtual drive. An empty drive is left as it is.

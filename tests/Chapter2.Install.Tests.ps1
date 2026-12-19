@@ -199,7 +199,9 @@ Describe 'Step 14, tasks 14.3 to 14.5: the server is shut down, offered its inst
         @($w.Allowed) | Should -Be @('10.10.60.11', '10.10.50.11')
         $w.Label | Should -Be 'AZL_ABC1231'
         $w.Source | Should -Be 'C:\Images\azl-example.iso'
-        @($w.Sent) | Should -Be @('POST VirtualMedia.InsertMedia http://10.10.50.5:47311/word-of-the-run/media.iso', 'POST VirtualMedia.EjectMedia')
+        $insert = 'POST VirtualMedia.InsertMedia http://10.10.50.5:47311/word-of-the-run'
+        @($w.Sent) | Should -Be @("$insert/probe.iso", "$insert/media.iso", 'POST VirtualMedia.EjectMedia')
+        $w.Server.Probed | Should -Be 1
         $w.Stage['autounattend.xml'] | Should -Match '<ComputerName>AZN-01</ComputerName>'
         $w.Stage['autounattend.xml'] | Should -Not -Match 'Pass-word-of-the-test-1'
         ([regex]::Matches($w.Stage['autounattend.xml'], '<DiskID>5</DiskID>')).Count | Should -Be 2
@@ -222,9 +224,9 @@ Describe 'Step 14, tasks 14.3 to 14.5: the server is shut down, offered its inst
     }
 
     # Given an image that cannot be built, or two passwords that are not the same three times; When task 14.4 runs;
-    # Then the task fails, the iDRAC is given nothing, and what was opened on this server is closed again and
-    # nothing with a password is left; So that a failed build leaves this server as it was; As measured by the
-    # row, the changes that were not sent, the port and the files.
+    # Then the task fails, the iDRAC holds nothing (it was only offered the probe of the way, which it refuses), and
+    # what was opened on this server is closed again and nothing with a password is left; So that a failed build
+    # leaves this server as it was; As measured by the row, the changes that were sent, the port and the files.
     It 'S-INS-5: a build that fails, or no password, fails task 14.4 and leaves nothing open and nothing written' {
         $global:HVIdrac.Power = 'Off'
         $global:HVInstall.BuildFails = $true
@@ -232,7 +234,8 @@ Describe 'Step 14, tasks 14.3 to 14.5: the server is shut down, offered its inst
         $run.Exit | Should -Be 3
         (Get-InsRow $run '14.4').Result | Should -Be 'FAIL'
         (Get-InsRow $run '14.4').Detail | Should -Match 'no start file for an unattended install'
-        @($global:HVInstall.Sent).Count | Should -Be 0
+        @($global:HVInstall.Sent) | Should -Be @('POST VirtualMedia.InsertMedia http://10.10.50.5:47311/word-of-the-run/probe.iso')
+        $global:HVInstall.Media.Inserted | Should -BeFalse
         $global:HVInstall.Opened | Should -Be 1
         $global:HVInstall.Closed | Should -Be 1
         $folder = Get-InsFolder
@@ -270,6 +273,7 @@ Describe 'Step 14, tasks 14.3 to 14.5: the server is shut down, offered its inst
         @($run.Rows | ForEach-Object { $_.Result }) | Should -Be @('OK', 'OK', 'OK', 'OK')
         (Get-InsRow $run '14.5').Detail | Should -Be 'AZN-01 runs its new system and answers at 10.10.50.11; the virtual drive is empty again'
         @($global:HVInstall.Sent) | Should -Be @('POST ComputerSystem.Reset GracefulShutdown',
+            'POST VirtualMedia.InsertMedia http://10.10.50.5:47311/word-of-the-run/probe.iso',
             'POST VirtualMedia.InsertMedia http://10.10.50.5:47311/word-of-the-run/media.iso', 'PATCH iDRAC.Embedded.1 VCD-DVD',
             'POST ComputerSystem.Reset On', 'PATCH iDRAC.Embedded.1 Normal', 'POST VirtualMedia.EjectMedia')
         $global:HVInstall.Minute | Should -Be 3

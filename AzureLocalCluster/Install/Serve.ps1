@@ -1,8 +1,9 @@
 # The server that hands the install image to the iDRAC, on this server, for the time of one install. An iDRAC
 # reads a virtual drive piece by piece, so the server answers requests for a part of the file. It serves one file,
 # under a path that holds a word made for this run, to the addresses that are named and to no other, and it takes
-# the sign of life of the new system on the same path. It is written in C#, because Windows calls it on threads
-# that run no PowerShell. Nothing is kept after the run.
+# the sign of life of the new system on the same path. A request for probe.iso on that path is counted and refused
+# (404): it proves that the iDRAC reaches this server, before the image is built. It is written in C#, because
+# Windows calls it on threads that run no PowerShell. Nothing is kept after the run.
 
 $script:MediaServerSource = @'
 using System;
@@ -21,6 +22,7 @@ public class HvnMediaServer
     private long reached;
     private long requests;
     private long refused;
+    private long probed;
     private DateTime last = DateTime.MinValue;
     private string turned = "";
     private readonly List<string> signs = new List<string>();
@@ -36,6 +38,7 @@ public class HvnMediaServer
     public long Reached { get { return Interlocked.Read(ref reached); } }
     public long Requests { get { return Interlocked.Read(ref requests); } }
     public long Refused { get { return Interlocked.Read(ref refused); } }
+    public long Probed { get { return Interlocked.Read(ref probed); } }
     public DateTime LastUtc { get { lock (gate) { return last; } } }
     public string[] Signs { get { lock (gate) { return signs.ToArray(); } } }
     public string LastRefused { get { lock (gate) { return turned; } } }
@@ -73,6 +76,8 @@ public class HvnMediaServer
                 return;
             }
             string path = context.Request.Url.AbsolutePath;
+            bool probe = string.Equals(path, "/" + token + "/probe.iso", StringComparison.Ordinal);
+            if (probe) { Interlocked.Increment(ref probed); context.Response.StatusCode = 404; return; }
             if (string.Equals(path, "/" + token + "/alive", StringComparison.Ordinal)) { Note(context); return; }
             if (!string.Equals(path, "/" + token + "/media.iso", StringComparison.Ordinal)) { context.Response.StatusCode = 404; return; }
             Send(context);
@@ -157,7 +162,8 @@ function Get-ChapterTwoFreePort {
 # Opens the server for one image, and one port of the firewall of this server for the addresses that are named
 # and no other. $Address: the address of this server that the iDRAC reads from. $Allowed: the iDRAC, and the
 # address that the new system gets. The file need not be there yet: it is read when it is asked for. Returns
-# @{ Server; Port; Rule; Url; Alive }: Url is what the iDRAC is given, Alive what the new system calls.
+# @{ Server; Port; Rule; Url; Alive; Probe }: Url is what the iDRAC is given, Alive what the new system calls,
+# Probe what the iDRAC is offered first to prove that it reaches this server.
 function Open-ChapterTwoMediaServer {
     param([string]$File, [string]$Address, [string[]]$Allowed)
     Initialize-MediaServer
@@ -170,7 +176,7 @@ function Open-ChapterTwoMediaServer {
     try { $null = New-NetFirewallRule @open -ErrorAction Stop }
     catch { $server.Stop(); throw "the port $port could not be opened in the firewall of this server ($(("$($_.Exception.Message)" -split "`r?`n")[0]))" }
     $base = "http://${Address}:$port/$word"
-    return @{ Server = $server; Port = $port; Rule = $rule; Url = "$base/media.iso"; Alive = "$base/alive" }
+    return @{ Server = $server; Port = $port; Rule = $rule; Url = "$base/media.iso"; Alive = "$base/alive"; Probe = "$base/probe.iso" }
 }
 
 # Removes the firewall rule of one port: the rule of a run that was closed with its window, and left it.

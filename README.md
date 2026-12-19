@@ -579,6 +579,15 @@ a server in the field, and each is a line that the wizard reads before it acts:
 
 **What changed, newest first**
 
+- **19 December 2026: task 14.4 proves that the iDRAC reaches this server before it builds the
+  image.** On the lab the iDRAC of the server could not reach the server the wizard runs on: the
+  network between them let nothing through, although the port was open on this server. The task
+  learned it only after the five-minute build, from a request that got no answer in 30 seconds,
+  and the iDRAC's own reason never showed. Now, before anything is built, the iDRAC is offered a
+  file of this run that is not there; this server sees the request, which proves the way in
+  seconds. Without it the task fails at once and names the iDRAC, the address and the port that
+  the network must let through, or the other address that the request came from; nothing is built.
+  The iDRAC's answer to the real image is waited for three minutes, so that its own reason shows.
 - **19 December 2026: task 14.3 shuts a server down from inside when its iDRAC cannot.** On the
   lab, a server that was read with no VM and no role of a cluster did not act on the request of its
   iDRAC for ten minutes: a person was still signed in to it, and its screen was locked. The task
