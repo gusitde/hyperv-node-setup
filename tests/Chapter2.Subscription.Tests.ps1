@@ -180,8 +180,8 @@ Describe 'Task 7.3: the Azure subscription' {
     It 'S-SUB-7: the step names task 7.3 among its real tasks, and says of it that it reads' {
         Set-HVCanAsk $false
         $null = Invoke-ChapterTwoEntry -Key 7
-        @(Get-HVLineMatch '^WARN IN THIS VERSION tasks 7\.1, 7\.2, 7\.3.* do their work for real, each after its own questions\.').Count | Should -Be 1
-        ($global:HVConsole -join "`n") | Should -Match 'Step 7 - Check the requirements\s+\(tasks 7\.1, 7\.2, 7\.3.* real, the others a dry run\)'
+        @(Get-HVLineMatch '^WARN IN THIS VERSION every task of this step does its work for real, each after its own questions\.').Count | Should -Be 1
+        ($global:HVConsole -join "`n") | Should -Match 'Step 7 - Check the requirements\s+\(every task real\)'
         @($global:HVLines | Where-Object { $_ -eq 'INFO 7.3 The Azure subscription (real in this version): it reads' }).Count | Should -Be 1
     }
 }

@@ -45,12 +45,12 @@ function Get-ServersWhy {
     return (("$($Problem.Exception.Message)" -split "`r?`n")[0]).Trim()
 }
 
-# What gives a right on the servers that is missing: task 8.7 of step 8, once that task does its work. While it is
-# a dry run in this version of the wizard, no line promises it: an administrator of the servers gives the right.
+# What gives a right on the servers that is missing: task 8.7 of step 8, for the account of another person. When one
+# account gives the rights and does the work, step 8 makes it an administrator nowhere: task 8.7 is then left out.
 function Get-ServersGiver {
     param([string]$What = 'it')
-    if (Test-Path -LiteralPath 'function:New-ChapterTwoRealStep8x7') { return "Step 8 gives $What (task 8.7)." }
-    return "An administrator of the servers gives $($What): step 8 does not give it in this version (task 8.7 is a dry run)."
+    if ("$((Read-ChapterTwoParameters).who.answeredBy)" -ne 'both') { return "Step 8 gives $What (task 8.7)." }
+    return "An administrator of the servers gives $($What): for one account that gives the rights and does the work, step 8 gives none here."
 }
 
 # The account whose rights are read: @{ Name; Sids; Problem; Do }. Sids: the identifiers under which every server
