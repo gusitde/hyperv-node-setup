@@ -1,0 +1,178 @@
+# Step 8 of chapter 2, task 8.7 for real: administrator on the servers (S-GSRV-1 to S-GSRV-6). The task makes the
+# account of the person who does the work a member of the group Administrators of this server and of each node of the
+# old cluster that task 7.6 named, where it is not one yet, and gives it full control of that cluster when no entry of
+# the cluster gives it that. It reads first, lists on the screen what it will give, asks for the sign-in name of the
+# account, makes each change, notes it in the record, and reads every right back. The stand-ins: Helpers/Extra.Servers.ps1
+# for the servers, Extra.Drain.ps1 for the cluster, Extra.Give.ps1 for the record. Fictional names only. ASCII only.
+
+BeforeAll {
+    . (Join-Path $PSScriptRoot 'Helpers/Load.ps1')
+    $script:C2Root = Join-Path $global:HVRoot 'AzureLocalCluster'
+    foreach ($part in @((Import-PowerShellDataFile -LiteralPath (Join-Path $script:C2Root 'Parts.psd1')).Parts)) { . (Join-Path $script:C2Root $part) }
+    $script:Worker = 'CORP\helper'
+    $script:Members = @("admin SID-helper on LOANER", 'admin SID-helper on RUN-N1', 'admin SID-helper on RUN-N2')
+    function script:Get-SrvText { return ($global:HVConsole -join "`n") }
+    function script:Set-SrvFile {
+        Set-HVGiveFile
+        Save-ChapterTwoParameters -Sections ([ordered]@{ oldCluster = [ordered]@{ name = 'AZL-RUN'; node = 'RUN-N1' } })
+    }
+    function script:Invoke-SrvRun { param([string[]]$Answers) return (Invoke-HVGrantRun -Answers $Answers -Ids '8.1', '8.7') }
+}
+AfterAll {
+    Remove-Variable -Name HVWho, HVDrain, HVAdmins -Scope Global -ErrorAction SilentlyContinue
+    Restore-HVEnvironment
+}
+
+Describe 'Step 8, task 8.7: the account is made an administrator of the servers' {
+    BeforeEach {
+        Reset-HV
+        Install-HVMocks
+        Reset-HVGive
+        Install-HVWhoMocks
+        Install-HVSubscriptionMocks
+        Install-HVGiveMocks
+        Install-HVDirectoryRightsMocks
+        Set-HVDrain
+        Install-HVDrainMocks
+        Set-HVAdmins
+        Install-HVAdminsMocks
+        Install-HVAdminsChangeMocks
+    }
+
+    # Given an account that is in the group Administrators of none of this server and the two nodes of the old cluster,
+    # a cluster that gives the administrators of its nodes full control; When task 8.7 runs and the sign-in name of the
+    # account is typed; Then the three memberships are listed on the screen and nothing else, each is made, noted in
+    # the record and read back, and the cluster gets no entry of its own; So that the account can pause a node and
+    # take the old cluster down, with no more than that needs; As measured by the list, the question, the typed word,
+    # the three changes, the record, the lines and the row.
+    It 'S-GSRV-1: the three memberships are listed; the typed sign-in name makes them, notes them and reads them back' {
+        Set-SrvFile
+        $run = Invoke-SrvRun -Answers @('', $script:Worker)
+        $run.Exit | Should -Be 0
+        $run.Rows[1].Result | Should -Be 'OK'
+        $run.Rows[1].Detail | Should -Be '3 right(s) given; all are held: 3 of 3 lines are OK'
+        $text = Get-SrvText
+        $flat = $text -replace '\s+', ' '
+        $text | Should -Match "(?m)^  TASK 2/2  8\.7  Administrator on the servers  \[CHANGES THIS SERVER\]  \[CHANGES THE OLD CLUSTER'S NODES\]$"
+        $flat | Should -Match 'To give now, to CORP\\helper, and nothing else:'
+        $flat | Should -Match "- member of the group Administrators of $([regex]::Escape($env:COMPUTERNAME)), this server\."
+        $flat | Should -Match '- member of the group Administrators of RUN-N1, a node of the old cluster\.'
+        $flat | Should -Match '- member of the group Administrators of RUN-N2, a node of the old cluster\.'
+        $flat | Should -Not -Match 'full control of the cluster'
+        $flat | Should -Match 'Not given: a membership of any other group, and a right on any other server or cluster\.'
+        $text | Should -Match 'Command: Add-LocalGroupMember -SID S-1-5-32-544 -Member CORP\\helper'
+        $text | Should -Match '(?m)^  Give these 3 right\(s\) on the servers to CORP\\helper\?$'
+        @($global:HVPrompts | Where-Object { $_ -eq "  Type the account's sign-in name to do it (anything else: not done)" }).Count | Should -Be 1
+        @($global:HVAdmins.Changes) | Should -Be $script:Members
+        $given = @(Get-HVGiven | ForEach-Object { "$($_.what)|$($_.name)|$($_.where)|$($_.to)|$($_.id)|$($_.by)" })
+        $given | Should -Be @(@($env:COMPUTERNAME, 'RUN-N1', 'RUN-N2') | ForEach-Object {
+                "server right|member of the group Administrators|$_|CORP\helper|S-1-5-32-544|CORP\admin" })
+        foreach ($id in 'SV-1', 'SV-2', 'SV-3') { $text | Should -Match "(?m)^$id\s+.+\s+OK\s*$" }
+        @($global:HVDrain.Calls).Count | Should -Be 0
+        @($text -split "`r?`n" | Where-Object { $_.Length -gt 104 }) | Should -BeNullOrEmpty
+    }
+
+    # Given a cluster whose access list gives no entry full control, not even to the administrators of its nodes; When
+    # task 8.7 runs; Then it also gives the account full control of the cluster, by one entry made on the node that the
+    # cluster was read through, notes it and reads it back; So that the account can work on the cluster whatever its
+    # access list held; As measured by the fourth change, the record and the row.
+    It 'S-GSRV-2: a cluster that gives the administrators of its nodes no full control gets one entry for the account' {
+        Set-SrvFile
+        $global:HVAdmins.Access = @(@{ Name = 'BUILTIN\Administrators'; Sid = 'S-1-5-32-544'; Rights = 'Read'; Type = 'Allow' })
+        $run = Invoke-SrvRun -Answers @('', $script:Worker)
+        $run.Rows[1].Result | Should -Be 'OK'
+        $run.Rows[1].Detail | Should -Be '4 right(s) given; all are held: 3 of 3 lines are OK'
+        (Get-SrvText) -replace '\s+', ' ' | Should -Match '- full control of the cluster AZL-RUN, by an entry of its own\.'
+        (Get-SrvText) | Should -Match 'Command: Add-LocalGroupMember and Grant-ClusterAccess'
+        @($global:HVAdmins.Changes) | Should -Be ($script:Members + @('full CORP\helper via RUN-N1'))
+        $last = @(Get-HVGiven)[-1]
+        "$($last.what)|$($last.name)|$($last.where)|$($last.id)" | Should -Be 'server right|full control of the cluster|AZL-RUN|Grant-ClusterAccess -Full'
+    }
+
+    # Given the same account; When another word is typed, or nothing; Then nothing is changed, no record is written and
+    # the step stops; So that the wrong account cannot be meant; As measured by no change and the row STOP.
+    It 'S-GSRV-3: any other typed word changes nothing and writes no record; the step stops there' {
+        foreach ($word in @('yes', 'CORP\admin', '')) {
+            Reset-HVGive; Set-HVAdmins; Set-SrvFile
+            $run = Invoke-SrvRun -Answers @('', $word)
+            $run.Exit | Should -Be 2
+            $run.Rows[1].Result | Should -Be 'STOP'
+            @($global:HVAdmins.Changes).Count | Should -Be 0
+            @(Get-HVGiven).Count | Should -Be 0
+        }
+    }
+
+    # Given an account that is an administrator of the three servers already, itself or by a group of the directory,
+    # in a cluster that gives the administrators of its nodes full control; When task 8.7 runs; Then it asks nothing,
+    # changes nothing, and its head claims no change; So that a right that is there is never given twice; As measured
+    # by the questions asked, no change, the head and the row.
+    It 'S-GSRV-4: an account that holds every right already is asked nothing, and nothing is changed' {
+        foreach ($sid in @('SID-helper', 'S-1-5-21-1-2-3-513')) {
+            Reset-HVGive; Set-HVAdmins; Set-SrvFile
+            Add-HVServersMember -Sid $sid
+            $global:HVConsole.Clear()
+            $run = Invoke-SrvRun -Answers @('')
+            $run.Rows[1].Result | Should -Be 'OK'
+            $run.Rows[1].Detail | Should -Be 'nothing to give; all are held: 3 of 3 lines are OK'
+            @($global:HVCalls | Where-Object { $_ -eq 'Read-Answer' }).Count | Should -Be 1
+            @($global:HVAdmins.Changes).Count | Should -Be 0
+            (Get-SrvText) | Should -Match '(?m)^  TASK 2/2  8\.7  Administrator on the servers$'
+            (Get-SrvText) | Should -Match 'Command: \(nothing to give\)'
+        }
+    }
+
+    # Given a node that refuses the change; When the rights are given; Then the task fails with the change and the
+    # reason that the node gave, the record holds what was made before it, and a second try makes only what is still
+    # missing; and Given a node that does not answer, or a cluster that refuses the account by an entry; Then the task
+    # stops before its question with the reason; So that a refusal is said in plain words and nothing is given twice;
+    # As measured by the FAIL sentences, the record and the changes.
+    It 'S-GSRV-5: a refusal fails the task with its reason; the next try gives only the rest; what cannot be read stops it first' {
+        Set-SrvFile
+        $global:HVAdmins.Fails['add RUN-N2'] = 'Access is denied.'
+        $run = Invoke-SrvRun -Answers @('', $script:Worker, '')
+        $run.Exit | Should -Be 3
+        $run.Rows[1].Result | Should -Be 'FAIL'
+        $run.Rows[1].Detail | Should -Be "'member of the group Administrators of RUN-N2, a node of the old cluster' was not given: Access is denied."
+        @(Get-HVGiven).Count | Should -Be 2
+        $global:HVAdmins.Fails.Clear()
+        # the stand-in of Azure is signed in by now: task 8.1 asks first whether to go on with that account
+        $again = Invoke-SrvRun -Answers @('y', $script:Worker)
+        $again.Rows[1].Result | Should -Be 'OK'
+        @($global:HVAdmins.Changes) | Should -Be $script:Members
+        Reset-HVGive; Set-HVAdmins; Set-SrvFile
+        $global:HVAdmins.Fails['RUN-N2'] = 'WinRM cannot complete the operation.'
+        $unread = Invoke-SrvRun -Answers @('', $script:Worker)
+        $unread.Rows[1].Result | Should -Be 'FAIL'
+        $said = 'the rights of CORP\\helper on the servers could not be read \(not read: RUN-N2 \(WinRM cannot complete the operation\.\)\)'
+        $unread.Rows[1].Detail | Should -Match $said
+        Reset-HVGive; Set-HVAdmins; Set-SrvFile
+        $global:HVAdmins.Access += @{ Name = 'CORP\helper'; Sid = 'SID-helper'; Rights = 'Full'; Type = 'Deny' }
+        $deny = Invoke-SrvRun -Answers @('', $script:Worker)
+        $deny.Rows[1].Detail | Should -Match 'AZL-RUN refuses the account by an entry for CORP\\helper: an administrator of AZL-RUN takes it away first'
+        @($global:HVCalls | Where-Object { $_ -eq 'Read-Answer' }).Count | Should -Be 1
+        @($global:HVAdmins.Changes).Count | Should -Be 0
+    }
+
+    # Given task 8.1 did not run, one account gives the rights and does the work, or task 7.6 has not named the old
+    # cluster; When task 8.7 comes up; Then it is left out with the reason and changes nothing; and the step names
+    # task 8.7 among its real tasks; So that nobody takes a dry task for a real one, and an administrator is given
+    # nothing they hold; As measured by the rows, the changes and the list of the step.
+    It 'S-GSRV-6: the task is left out with the reason when 8.1 did not run, one account is both, or no old cluster is named' {
+        Set-HVGiveFile -By 'both' -Worker 'CORP\admin' -Azure 'admin@corp.example'
+        Save-ChapterTwoParameters -Sections ([ordered]@{ oldCluster = [ordered]@{ name = 'AZL-RUN'; node = 'RUN-N1' } })
+        $both = Invoke-SrvRun -Answers @('')
+        $both.Rows[1].Result | Should -Be 'SKIP'
+        $both.Rows[1].Detail | Should -Be 'one account gives the rights and does the work: this step makes that account an administrator nowhere'
+        Reset-HVGive; Set-HVGiveFile
+        $none = Invoke-SrvRun -Answers @('')
+        $none.Rows[1].Result | Should -Be 'SKIP'
+        $none.Rows[1].Detail | Should -Be 'task 7.6 has not named the old cluster yet: it asks which cluster is the old one'
+        @($global:HVAdmins.Changes).Count | Should -Be 0
+        $global:HVConsole.Clear(); $global:HVLines.Clear()
+        Set-HVCanAsk $false
+        $null = Invoke-ChapterTwoEntry -Key 8
+        $list = 'TODO 8.7 Administrator on the servers (real in this version): Give the rights that are missing'
+        @($global:HVLines | Where-Object { $_ -eq $list }).Count | Should -Be 1
+        @($global:HVLines | Where-Object { $_ -like 'INFO 8.7 *: not done, task 8.1 did not run this time*' }).Count | Should -Be 1
+    }
+}

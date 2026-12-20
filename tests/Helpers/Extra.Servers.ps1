@@ -37,6 +37,26 @@ function global:Install-HVAdminsMocks {
     Mock Get-ChapterTwoDirectoryGroups { return @($global:HVAdmins.Groups[$Sid]) }
 }
 
+# The mocks of the two changes of task 8.7: the stand-in makes each in its lists, so that the reads after it see it,
+# and notes it in HVAdmins.Changes. A change that is refused (Fails['add <server>'], 'add' for this server, or
+# Fails['grant']) throws the reason and changes nothing.
+function global:Install-HVAdminsChangeMocks {
+    Mock Add-ChapterTwoServerAdmin {
+        $w = $global:HVAdmins
+        $key = "add $Server".Trim()
+        if ($w.Fails[$key]) { throw "$($w.Fails[$key])" }
+        if (-not $Server) { $w.Changes.Add("admin $Sid on LOANER"); $w.Here += $Sid; return }
+        $w.Changes.Add("admin $Sid on $Server")
+        $w.Nodes[$Server] += $Sid
+    }
+    Mock Grant-ChapterTwoClusterFull {
+        $w = $global:HVAdmins
+        if ($w.Fails['grant']) { throw "$($w.Fails['grant'])" }
+        $w.Changes.Add("full $Account via $Node")
+        $w.Access += @{ Name = $Account; Sid = 'SID-' + ($Account -replace '\A.*\\', ''); Rights = 'Full'; Type = 'Allow' }
+    }
+}
+
 # Task 7.6 with the answer of the person: the second cluster of the list.
 function global:Invoke-HVServersRun { param([string[]]$Answers = @('2')) return (Invoke-HVEntryRun -Key 7 -Ids '7.6' -Answers $Answers) }
 function global:Get-HVServersLines {

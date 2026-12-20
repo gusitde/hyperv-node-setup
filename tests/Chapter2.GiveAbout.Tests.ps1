@@ -140,7 +140,7 @@ Describe 'Step 8, task 8.3: what is given is listed before it is given' {
         $text | Should -Match 'FAIL R-1 MISSING: .* This step gives no right to the account that gives them: an administrator of the domain gives it\.'
         $text | Should -Not -Match 'Task 8\.6 gives it'
         (Get-AbtPage) | Should -Match 'The roles Owner and User Access Administrator'
-        (Get-AbtPage) | Should -Match 'Administrator of a server: not given in this version \(task 8\.7 is a dry run\)'
+        (Get-AbtPage) | Should -Match 'Administrator of a server: task 8\.7 asks for that on its own, for another account than yours'
     }
 
     # Given a subscription where one provider is not registered and the resource group is not made yet; When task

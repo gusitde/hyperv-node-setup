@@ -87,7 +87,7 @@ Describe 'Step 8, task 8.8: the record is shown and every right is read again' {
         $run.Rows[1].Detail | Should -Be 'task 8.1 did not run this time: it signs in to Azure and reads the two accounts'
         $global:HVLines.Clear()
         $null = Invoke-ChapterTwoEntry -Key 8
-        $real = '^WARN IN THIS VERSION tasks 8\.1, 8\.2, 8\.3, 8\.4, 8\.5, 8\.6 and 8\.8 do their work for real, each after its own questions\.'
+        $real = '^WARN IN THIS VERSION every task of this step does its work for real, each after its own questions\.'
         @(Get-HVLineMatch $real).Count | Should -Be 1
         @($global:HVLines | Where-Object { $_ -eq 'INFO 8.8 Record and verify (real in this version): it reads' }).Count | Should -Be 1
     }

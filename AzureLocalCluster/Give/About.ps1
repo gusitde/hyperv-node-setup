@@ -12,13 +12,10 @@
 # The name of the page.
 $script:GiveAboutPageName = 'HyperV-Node.rights-to-give.html'
 
-# What this step never gives, in plain words. Administrator of a server is the work of task 8.7: while that task
-# is a dry run in this version, the line says that this version does not give it.
+# What this step never gives, in plain words. Administrator of a server is the work of task 8.7, which asks for it on
+# its own, and gives it to another account than the one that gives the rights only.
 function Get-GiveAboutNot {
-    $server = 'Administrator of a server: task 8.7 asks for that on its own'
-    if (-not (Test-Path -LiteralPath 'function:New-ChapterTwoRealStep8x7')) {
-        $server = 'Administrator of a server: not given in this version (task 8.7 is a dry run)'
-    }
+    $server = 'Administrator of a server: task 8.7 asks for that on its own, for another account than yours'
     return @('A role on the subscription, or on any other resource group', 'The roles Owner and User Access Administrator',
         'A right to change or delete a unit, an account or a record that is in Active Directory today',
         'Membership of a group, in Azure or in Active Directory', $server)

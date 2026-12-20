@@ -219,22 +219,28 @@
                 'CHANGES THE OLD CLUSTER''S NODES'
             )
             What = @(
-                'adds consultant@corp.example to the group Administrators of this server and of each node of',
-                'the old cluster, and gives the account full control of the cluster AZL-OLD.'
+                'makes the account in Active Directory of the person who does the work a member of the group',
+                'Administrators of this server and of each node of the old cluster that task 7.6 named, where',
+                'it is not one yet, and gives it full control of that cluster when no entry of the cluster',
+                'gives it that. A cluster gives the administrators of its nodes full control unless that',
+                'entry was taken away: then the account gets no entry of its own. The rights are read first,',
+                'as task 7.6 reads them, and only what is missing is given; it is listed right above the',
+                'question, server by server. Each change is noted at once in HyperV-Node.rights-given.json.',
+                'Then every right is read back from the servers and the cluster themselves.'
             )
             Why = @(
                 'pausing a node, taking it out and destroying the cluster are the work of an administrator of',
-                'the cluster.'
+                'the cluster and of its nodes.'
             )
             Risk = @(
-                'the account can then do anything on these four servers.'
+                'the account can then do anything on these servers and on the old cluster.'
             )
-            Command = 'Add-LocalGroupMember -Group Administrators -Member CORP\consultant; Grant-ClusterAccess -User CORP\consultant -Full'
+            Command = 'Add-LocalGroupMember -SID S-1-5-32-544 -Member CORP\helper'
             Shows = @()
-            Ask = 'Make consultant@corp.example an administrator of HV-NODE-01, AZL-N1, AZL-N2 and AZL-N3?'
-            Word = ''
-            Hint = ''
-            Reads = 'the account is in the group Administrators on 4 of 4 servers, and has full control of the cluster'
+            Ask = 'Give these 4 right(s) on the servers to helper@corp.example?'
+            Word = 'helper@corp.example'
+            Hint = 'the account''s sign-in name (helper@corp.example)'
+            Reads = '4 right(s) given; all are held: 3 of 3 lines are OK'
         },
         @{
             Id = '8.8'; Name = 'Record and verify'

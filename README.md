@@ -489,7 +489,7 @@ warning at the top of this page and the guide chapter on step 5 before you choos
 
 ## Chapter 2: build the new Azure Local cluster
 
-> **Where it is.** Chapter 2 came in release 2.5.0, the first release that holds it. In this build 50
+> **Where it is.** Chapter 2 came in release 2.5.0, the first release that holds it. In this build 51
 > of its 69 tasks do their work; the table below names the ones that are still a dry run. This section is brought up
 > to date with every change to chapter 2. Last change: 20 December 2026.
 
@@ -517,12 +517,12 @@ session, and through that server's iDRAC. Nothing is typed by hand beside it.
 
 A task is **real** (it does its work) or a **dry run** (it shows what it will do and asks its
 question, and changes nothing). The first page marks a step that still has dry tasks with `~`. In
-this build 50 of the 69 tasks are real:
+this build 51 of the 69 tasks are real:
 
 | Step | What it does | In this build |
 | --- | --- | --- |
 | 7 Check the requirements | Installs the PowerShell tools of Microsoft on the loaner after a yes, signs in to Azure for this window, lets you choose the subscription, the resource group and the place in Active Directory from lists, and reads whether the subscription and the person who does the work are ready | every task real: among them the rights of the account on this server and on the nodes of the old cluster, what else this server needs (its tools, the way to every node, iDRAC and address of Azure, its clock, the install image), and the last one, which writes what the step read as the page `HyperV-Node.rights.html` |
-| 8 Give the rights | For the administrator: gives the person who does the work exactly the rights of a deployment, in Azure and in Active Directory, each explained, asked, read back and recorded | 7 of 8 real: the list of what will be given is a page, written before anything is given |
+| 8 Give the rights | For the administrator: gives the person who does the work exactly the rights of a deployment, in Azure and in Active Directory, each explained, asked, read back and recorded | every task real: the list of what will be given is a page, written before anything is given; the account of the work is made an administrator of this server and of the nodes of the old cluster where it is not one yet |
 | 9 Set the parameters | Asks the names, the addresses and the time servers of the new cluster, writes them into one parameters file, and reads whether the names and addresses are free and the time servers answer | 3 of 4 real |
 | 10 Check the plan | Reads both sides as they are now (every node of the old cluster with its VMs, this server, and the server that starts the new cluster with its data drives) and makes three sums: can the first node be freed, do this server and the first server hold every VM, each whole on one of them, and can the first server start a cluster alone | 4 of 5 real; it changes nothing, and a sum that does not fit stops nothing here |
 | 11 Pause one node | Reads the old cluster, records what is on the node, pauses the node with drain after its name was typed, takes it out of the VM placement of Azure Local, verifies, and resumes it when the step is chosen again | all 6 real |
@@ -581,6 +581,18 @@ a server in the field, and each is a line that the wizard reads before it acts:
 
 **What changed, newest first**
 
+- **20 December 2026: task 8.7 makes the account of the work an administrator of the servers.** Task
+  8.7 was a dry run. It now reads, as task 7.6 does, whether the account of the person who does the
+  work is an administrator of this server and of each node of the old cluster that task 7.6 named,
+  and may manage that cluster. What is missing is listed above its question, server by server, and
+  given after the sign-in name of the account is typed: the account goes into the group
+  Administrators of each server where it is not one yet, and gets full control of the cluster by an
+  entry of its own only when no entry of the cluster gives the administrators of its nodes full
+  control. Each change is noted at once in `HyperV-Node.rights-given.json`, and every right is read
+  back from the servers and the cluster themselves. A server that does not answer, or a cluster that
+  refuses the account by an entry, stops the task before its question. For one account that gives
+  the rights and does the work the task is left out, and the lines of task 7.6 then name an
+  administrator of the servers instead of step 8.
 - **20 December 2026: task 7.7 reads the other requirements of the work.** Task 7.7 was a dry run.
   It now reads, and changes nothing: that the tools of the work are on this server, that this
   server reaches each node of the old cluster (port 5985), each iDRAC of the plan (443) and every
