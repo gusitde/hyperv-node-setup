@@ -31,6 +31,7 @@ function global:Set-HVNewSystem {
         ArcEnds = @{ Status = 'Succeeded'; Connected = $true; Version = '1.64' }
         ArcLooks = 0; ArcAfter = 2; ArcSent = @(); ArcDrops = $false; Listed = ''; ListedAfter = 'Connected'; SignedIn = 'helper@partner.example'
         ArcSays = @('Waiting for bootstrap to complete... Current Status: InProgress', 'the last line of the command'); ArcParts = @(); ArcReadFails = 0
+        ArcUpdate = ''; ArcRuns = 0; ArcBuild = '26100.32230'; ArcNewBuild = '26100.34034'
         SignIns = 0; ClearHitsSystem = $false; ShownAt = @() }
 }
 
@@ -55,7 +56,7 @@ function global:Get-HVNewAnswer {
         $w.Settings = @{ Locked = $true; Basic = 'false'; Plain = 'false'; Kind = 'NTP'; Peers = (@($Arguments[0] | ForEach-Object { "$_,0x8" }) -join ' ') }
         return
     }
-    if ($Text -eq "$script:NewArcRead" -or $Text -eq "$script:NewArcRegister") { Get-HVNewArcAnswer -Text $Text -Arguments $Arguments; return }
+    if ($Text -in "$script:NewArcRead", "$script:NewArcRegister", "$script:NewArcBuildRead") { Get-HVNewArcAnswer -Text $Text -Arguments $Arguments; return }
     if ($Text -ne "$script:NewDrivesClear") { throw 'test guard: a script that the stand-in does not know was sent to the new system' }
     $w.Calls.Add('clear')
     $w.Cleared = @($Arguments[0])
@@ -66,6 +67,36 @@ function global:Get-HVNewAnswer {
     $w.Drives.CanPool = @($w.Cleared).Count
 }
 
+# How the registration ends, at the look that the test names: as the test says it ends (ArcEnds). With ArcUpdate the
+# first run of the command installs Microsoft's update of the system first: 'stops' ends that run there, with the
+# registration not begun and no agent of Azure Arc (only a second run registers); 'goes-on' registers in that same
+# run; 'no-build' stops there too, but no restart brought the update up (the build stays).
+function global:Get-HVNewArcEnd {
+    $w = $global:HVNew
+    if ($w.ArcUpdate -in 'stops', 'no-build' -and $w.ArcRuns -eq 1) {
+        $done = @('update Succeeded', 'update Install Succeeded', 'ArcConfiguration NotStarted', 'ArcRegistration NotStarted')
+        return @{ Status = 'Succeeded'; Parts = $done; Agent = $false; Connected = $false; Version = '' }
+    }
+    $parts = @()
+    if ($w.ArcUpdate) { $parts = @('update Succeeded', 'ArcRegistration Succeeded') }
+    return @{ Status = $w.ArcEnds.Status; Parts = $parts; Agent = $true; Connected = [bool]$w.ArcEnds.Connected; Version = "$($w.ArcEnds.Version)" }
+}
+
+# A run of the command in a world with Microsoft's update (ArcUpdate). The first run installs the update, and the
+# restart for it brings a new build up, except in 'no-build'. A later run is the run after r: one look on the server
+# times out, the next still reads the state that the first run left (Microsoft says Succeeded of its update, the
+# registration not begun, no agent), and the registration then ends.
+function global:Set-HVNewArcRun {
+    $w = $global:HVNew
+    if (-not $w.ArcUpdate) { return }
+    if ($w.ArcRuns -eq 1 -and $w.ArcUpdate -ne 'no-build') { $w.ArcBuild = $w.ArcNewBuild }
+    if ($w.ArcRuns -lt 2) { return }
+    $w.ArcLooks = 0
+    $w.ArcAfter = 2
+    $w.ArcReadFails = 1
+    $w.Arc = @{ Status = 'Succeeded'; Parts = @('update Succeeded', 'ArcRegistration NotStarted'); Agent = $false; Connected = $false; Version = '' }
+}
+
 # What the new system answers of its registration with Azure Arc. The command is kept without the sign-in that
 # it carries, and writes the lines of the world (ArcSays) one after another; the registration reports the parts of
 # the world (ArcParts) while it runs, and ends, as the test says it ends, at the look that the test names.
@@ -74,21 +105,25 @@ function global:Get-HVNewArcAnswer {
     $w = $global:HVNew
     if ($Text -eq "$script:NewArcRegister") {
         $w.Calls.Add('register')
+        $w.ArcRuns++
         $w.ArcSent = @($Arguments[0..3])
         $w.ArcToken = "$($Arguments[4])"
         $w.Arc.Status = 'InProgress'
         $w.Arc.Parts = @($w.ArcParts)
+        Set-HVNewArcRun
         if ($w.ArcDrops) { throw 'The I/O operation has been aborted because of either a thread exit or an application request.' }
         # one line after the other, as a command writes them: the count of the console lines at each says what was shown before it
         foreach ($line in @($w.ArcSays)) { $w.ShownAt += $global:HVLines.Count; $line }
         return
     }
+    if ($Text -eq "$script:NewArcBuildRead") { return "$($w.ArcBuild)" }
     if ($w.ArcReadFails -gt 0) { $w.ArcReadFails--; throw 'The WinRM client cannot complete the operation within the time specified.' }
     $w.ArcLooks++
     if ($w.Calls -contains 'register' -and $w.ArcLooks -ge $w.ArcAfter) {
-        $w.Arc = @{ Status = $w.ArcEnds.Status; Parts = @(); Agent = $true; Connected = [bool]$w.ArcEnds.Connected; Version = "$($w.ArcEnds.Version)" }
+        $w.Arc = Get-HVNewArcEnd
         if ($w.Arc.Connected) { $w.Listed = $w.ListedAfter }
     }
+    $w.Arc.Build = "$($w.ArcBuild)"
     return $w.Arc
 }
 

@@ -593,6 +593,17 @@ a server in the field, and each is a line that the wizard reads before it acts:
   iDRACs, the time servers, the image), reads NOT CHECKED, never MISSING, and the line says why or
   which task. With it every task of step 7 is real, so task 7.8 writes its page in every run of the
   step, also when the tools were declined; the page reads not ready until steps 7.6 and 9 have run.
+- **20 December 2026: task 14.9 does not wait for a registration that does not come by itself.** When
+  Microsoft's command first brings the system to the version of the deployment, the server restarts
+  for that update, and afterwards the registration does not go on by itself: Microsoft says to run
+  the command again after the restart. The task waited up to 90 minutes for it all the same. It now
+  reads the build of the system before the command, and ends its wait at the first look that reads
+  that one state: the update installed and its new build up, the start script done with its
+  registration not begun, and no agent of Azure Arc. It then fails with both builds and the way on:
+  answer r, and Microsoft's command runs again; choose the version that is installed, and the
+  registration runs. Every other state is waited for as before, a registration that goes on by
+  itself after the update included. When the build cannot be read before the command, the task says
+  so and waits as before. On a lab server the task had waited out its 90 minutes in that state.
 - **19 December 2026: task 15.3 waits for Azure's four extensions after it adds the server.** On the
   lab, Azure installed the four extensions that Azure Local needs (LcmController,
   DeviceManagementExtension, TelemetryAndDiagnostics, EdgeRemoteSupport) within six minutes of the
@@ -1043,11 +1054,19 @@ into the folder you use, see "Update from an earlier release" above, or [UPDATE.
   certificate of remote management valid from two days before its own clock. A server whose
   hardware clock holds UTC while Windows reads it as local time starts hours off, and its
   certificate was refused by task 14.6 until then.
+- **Task 14.9 does not wait for a registration that does not come by itself.** After Microsoft's
+  update of the system and the restart for it, the registration does not go on by itself. The task
+  now ends its wait in that one state, names the build before and after, and r runs Microsoft's
+  command again. Every other state is waited for as before.
 - **Run on real machines before this release:** steps 7 to 15, in a lab with one two-node cluster
   and two Dell PowerEdge servers. Step 14 installed Azure Local on both servers through their
-  iDRACs and registered the first with Azure Arc; on the second it met the clock above. Step 15
-  ran on the first server up to Azure's validation, which refused its drives: SSDs and hard disks
-  in one server, where Microsoft takes SSD or NVMe alone for a cluster of one server.
+  iDRACs and registered both with Azure Arc. On the second it first met the clock above; with the
+  fix it ran again from the install, and task 14.9 brought the system to 12.2611.1004.13 with
+  Microsoft's update and its restart. The wizard there, from before the change of task 14.9 above,
+  waited out its 90 minutes after it; r then ran the command again, and Azure listed the machine as
+  Connected in its resource group four minutes later. Step 15 ran on the first server up to
+  Azure's validation, which refused its drives: SSDs and hard disks in one server, where Microsoft
+  takes SSD or NVMe alone for a cluster of one server.
 
 **2.4.5: the window to mark VMs shows every VM, only a critical finding blocks one, and the marked VMs are added up against the server**
 
