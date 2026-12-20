@@ -190,8 +190,8 @@
                 'and the addresses of Microsoft''s list for the region that can be tried by address and port',
                 '(behind a proxy none: task 13.4 reads the way through it); that its clock agrees with the',
                 'first time server of the plan that answers; and that the install image of the plan is there,',
-                'named as Microsoft''s deployment media and big enough for one. What a later task names (the',
-                'old cluster in task 7.6, the plan in step 9) reads NOT CHECKED until then.'
+                'named as Microsoft''s deployment media and big enough for one. What is not named yet (the old',
+                'cluster before task 7.6, the plan before step 9) reads NOT CHECKED until it is.'
             )
             Why = @(
                 'everything that is not a right, and still stops the work.'
