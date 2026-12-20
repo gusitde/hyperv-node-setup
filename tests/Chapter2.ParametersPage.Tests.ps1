@@ -1,8 +1,8 @@
 # Step 9 of chapter 2, task 9.4 for real: the parameters page (S-PPAGE-1 to S-PPAGE-3). The task writes
 # HyperV-Node.newcluster.html: every value of the new cluster that the parameters file holds, as task 9.2 shows them,
 # and the lines that task 9.3 read in the same run, each OK, MISSING or NOT CHECKED with what sets it right. Task 9.3
-# runs for real here with its reads stood in (Get-CheckLines): what it hands to task 9.4 is its own. No server, no
-# directory and no cloud is asked. Fictional names only. ASCII only.
+# runs for real here with its reads stood in (Get-CheckLines, and Get-ChapterTwoToolState for its tools): what it hands
+# to task 9.4 is its own. No server, no directory and no cloud is asked. Fictional names only. ASCII only.
 
 BeforeAll {
     . (Join-Path $PSScriptRoot 'Helpers/Load.ps1')
@@ -30,6 +30,23 @@ BeforeAll {
         param([string]$Id, [string]$Result = 'OK', [string]$Do = '')
         New-ChapterTwoLine -Id $Id -Text "value $Id" -Result $Result -Found "read $Id" -Do $Do
     }
+    # The rows of the values that task 9.2 shows for that file, written out here: the test does not make them with the
+    # code of the wizard.
+    $script:PageRows = @('Cluster name|AZL-NEW', 'Servers|1 at the start, 2 in the end',
+        'Server 1 (starts the cluster)|AZN-01, tag ABC1231, iDRAC 10.10.60.11, 10.10.50.11',
+        'Server 2 (joins later)|AZN-02, tag ABC1232, iDRAC 10.10.60.12, 10.10.50.12',
+        'Gateway, network size, DNS|10.10.50.1, /24, 10.10.50.2 and 10.10.50.3', 'Time servers|dc01.corp.example',
+        "Addresses for the cluster's services|10.10.50.60 to 10.10.50.65 (six, in a row)", 'Storage|through switches, VLANs 711 and 712',
+        'Domain|corp.example', 'Unit in Active Directory|OU=AZL-NEW,OU=Servers,DC=corp,DC=example', 'Deployment account|azl-new-deploy',
+        'Azure subscription|Production', 'Resource group and region|rg-azl-old, East US', 'Vault for the secrets|azl-new-kv',
+        'Witness (from two servers on)|a storage account, azlnewwitness',
+        'Install image|D:\Images\AzureLocal24H2.26100.32230.LCM.12.2610.0.3098.x64.en-us.iso', 'Time zone|W. Europe Standard Time')
+    # The rows of the page with two cells, as "parameter|value": the values (a line of task 9.3 has five cells).
+    function script:Get-PageValueRows {
+        param([string]$Html)
+        return @([regex]::Matches($Html, '<tr><td>([^<]*)</td><td>([^<]*)</td></tr>') | ForEach-Object {
+                [System.Net.WebUtility]::HtmlDecode("$($_.Groups[1].Value)|$($_.Groups[2].Value)") })
+    }
     function script:Get-PageHtml { return [System.IO.File]::ReadAllText((Join-Path (Get-HVFolder) 'HyperV-Node.newcluster.html')) }
     function script:Get-PageRow { param($Run) return @($Run.Rows | Where-Object { $_.Id -eq '9.4' })[0] }
 }
@@ -49,38 +66,41 @@ Describe 'Step 9, task 9.4: the parameters page' {
     }
 
     # Given the parameters that task 9.2 wrote, and task 9.3 reading every line OK in the same run; When task 9.4
-    # runs; Then it writes HyperV-Node.newcluster.html with every value as task 9.2 shows it and every line of task 9.3,
-    # the page reads ready, nothing is asked, and the row is OK with the count of values and lines; So that the people
-    # who own the addresses and the names have one page to agree on; As measured by the page, the row and the questions.
+    # runs; Then it writes HyperV-Node.newcluster.html with the 17 rows of values as task 9.2 shows them, in their
+    # order, and every line of task 9.3; the page reads ready, nothing is asked, and the row is OK with the rows and
+    # lines counted; So that the people who own the addresses and the names have one page to agree on; As measured
+    # by the rows and lines of the page, the row and the questions.
     It 'S-PPAGE-1: every value and every line of task 9.3 stand in the page; with all lines OK it reads ready' {
         Set-PageFile
         $run = Invoke-HVEntryRun -Key 9 -Ids '9.3', '9.4'
         $row = Get-PageRow $run
         $row.Result | Should -Be 'OK'
-        $values = @(Get-ParametersRows -Sections (Read-ChapterTwoParameters)).Count
-        $row.Detail | Should -Be "the page is there: $values values; 3 of 3 lines are OK"
+        $row.Detail | Should -Be 'the page is there: 17 rows of values; 3 lines, 3 OK, 0 MISSING, 0 NOT CHECKED'
         $html = Get-PageHtml
         $html | Should -Match '<h1>The new cluster AZL-NEW: every value, and what was checked</h1>'
         $html | Should -Match '<span class="pill ok">ready</span>'
-        $shown = 'AZN-01', 'AZN-02', '10\.10\.50\.60', 'azl-new-kv', 'W\. Europe Standard Time', 'read P-1', 'read P-3'
-        foreach ($text in $shown) { $html | Should -Match $text }
+        Get-PageValueRows -Html $html | Should -Be $script:PageRows
+        foreach ($id in 'P-1', 'P-2', 'P-3') { $html | Should -Match "<td class=`"num`">$id</td><td>value $id</td>.*<td>read $id</td>" }
         @($global:HVCalls | Where-Object { $_ -eq 'Read-Answer' }).Count | Should -Be 0
     }
 
     # Given task 9.3 reading one value as MISSING and one as NOT CHECKED; When task 9.4 runs; Then both lines stand in
-    # the page with what sets them right, the page reads not ready, and the row reads GAPS with the lines that are not
-    # OK; So that nobody agrees to a page with a value that is not right; As measured by the page and the row.
-    It 'S-PPAGE-2: a line that is MISSING or NOT CHECKED makes the page not ready and the row GAPS' {
+    # the page with what sets them right, and the page reads not ready; the row of task 9.3 reads GAPS, and the row of
+    # task 9.4 reads OK with the lines counted, as task 7.8 does: a line is judged once, by the task that read it; So
+    # that nobody agrees to a page with a value that is not right; As measured by the page and the two rows.
+    It 'S-PPAGE-2: a line that is MISSING or NOT CHECKED makes the page not ready; the row of task 9.3 judges it' {
         Set-PageFile
         $global:HVPageLines = @((New-PageLine -Id 'P-1'), (New-PageLine -Id 'P-2' -Result 'MISSING' -Do 'Choose another name.'),
             (New-PageLine -Id 'P-3' -Result 'NOT CHECKED' -Do 'Read it again.'))
         $run = Invoke-HVEntryRun -Key 9 -Ids '9.3', '9.4'
+        @($run.Rows | Where-Object { $_.Id -eq '9.3' })[0].Result | Should -Be 'GAPS'
         $row = Get-PageRow $run
-        $row.Result | Should -Be 'GAPS'
-        $row.Detail | Should -Match '1 of 3 lines are OK; MISSING: P-2; NOT CHECKED: P-3$'
+        $row.Result | Should -Be 'OK'
+        $row.Detail | Should -Be 'the page is there: 17 rows of values; 3 lines, 1 OK, 1 MISSING, 1 NOT CHECKED'
         $html = Get-PageHtml
         $html | Should -Match '<span class="pill warn">not ready</span>'
         $html | Should -Match 'Choose another name\.'
+        $html | Should -Match 'Read it again\.'
     }
 
     # Given task 9.4 alone, without task 9.3 in the run; and then no parameters at all; When task 9.4 comes up; Then
@@ -91,7 +111,7 @@ Describe 'Step 9, task 9.4: the parameters page' {
         Set-PageFile
         $run = Invoke-HVEntryRun -Key 9 -Ids '9.4'
         (Get-PageRow $run).Result | Should -Be 'GAPS'
-        (Get-PageRow $run).Detail | Should -Match '0 of 1 lines are OK; NOT CHECKED: P-0$'
+        (Get-PageRow $run).Detail | Should -Be 'the page is there: 17 rows of values; 1 lines, 0 OK, 0 MISSING, 1 NOT CHECKED; not read in this run: task 9.3'
         (Get-PageHtml) | Should -Match 'task 9\.3 did not check the values in this run'
         (Get-PageHtml) | Should -Match '<span class="pill info">open</span>'
         Reset-HV

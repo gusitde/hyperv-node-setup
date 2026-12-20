@@ -3,7 +3,8 @@
 # people who own the addresses and the names, to agree on before a server is erased. The values are the rows that task
 # 9.2 shows; the checks are the lines of task 9.3, each OK, MISSING or NOT CHECKED with what sets it right. When task
 # 9.3 did not check in this run, the page says so in a line that reads NOT CHECKED: it never reads as ready on values
-# that were not checked. The task reads no server and changes none.
+# that were not checked. A line is judged in the row of task 9.3 alone, as task 7.8 leaves the lines of step 7 to the
+# tasks that read them. The task reads no server and changes none.
 
 # The name of the page.
 $script:NewClusterPageName = 'HyperV-Node.newcluster.html'
@@ -58,13 +59,19 @@ function Invoke-NewClusterPageStep {
     Show-ReportPages -Paths @($Step.Data.Page)
 }
 
-# Reads the task back: the page is there. A line that is not OK makes the row read GAPS: the page then does not read
-# as ready, and the row says which lines.
+# Reads the task back: the page is there, with its rows and lines counted. As task 7.8 does, the row says whether the
+# page was written: a line that is MISSING or NOT CHECKED is judged in the row of task 9.3, which read it, and is not
+# judged a second time here. When task 9.3 did not check in this run, no row says so: the line P-0 then makes the row
+# of this task read GAPS.
 function Test-NewClusterPageStep {
     param($Step)
     if (-not "$($Step.Data.Page)" -or -not (Test-Path -LiteralPath "$($Step.Data.Page)")) { return (New-StepCheck -Ok $false -Bad 'the page was not written') }
     $lines = @($Step.Data.Lines)
-    $open = @($lines | Where-Object { $_.Result -ne 'OK' }).Count
-    $text = "the page is there: $($Step.Data.Values) values; $(Get-ChapterTwoLinesText -Lines $lines)"
-    return (New-StepCheck -Ok $true -Good $text -Gaps:($open -gt 0))
+    $ok = @($lines | Where-Object { $_.Result -eq 'OK' }).Count
+    $missing = @($lines | Where-Object { $_.Result -eq 'MISSING' }).Count
+    $text = "the page is there: $($Step.Data.Values) rows of values; $($lines.Count) lines, $ok OK, $missing MISSING, " +
+        "$($lines.Count - $ok - $missing) NOT CHECKED"
+    $unread = (@($lines | Where-Object { "$($_.Id)" -eq 'P-0' }).Count -gt 0)
+    if ($unread) { $text += '; not read in this run: task 9.3' }
+    return (New-StepCheck -Ok $true -Good $text -Gaps:$unread)
 }

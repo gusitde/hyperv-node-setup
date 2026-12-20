@@ -5,7 +5,7 @@
     Key = 9
     Title = 'Set the parameters'
     Runs = 'the loaner'
-    Kind = 'It asks, checks and writes one file. No server is changed.'
+    Kind = 'It asks and checks, and writes one file and one page. No server is changed.'
     Lead = @(
         'Everything the new cluster is made of is asked once and kept in one file next to the script:',
         'the names, the addresses, the unit in Active Directory, where it lives in Azure. Every later',
@@ -120,7 +120,7 @@
             Ask = ''
             Word = ''
             Hint = ''
-            Reads = 'the page is there: 31 values; 22 of 22 lines are OK'
+            Reads = 'the page is there: 17 rows of values; 11 lines, 11 OK, 0 MISSING, 0 NOT CHECKED'
         }
     )
 }
