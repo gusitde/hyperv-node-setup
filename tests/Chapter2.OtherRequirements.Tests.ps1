@@ -160,8 +160,9 @@ Describe 'Step 7, task 7.7: the other requirements of the work are read from thi
         (Get-OthText) | Should -Match $odd
     }
 
-    # Given this server going out through a proxy; and then a direct way, on which some rows of Microsoft's list name
-    # no address and port that can be tried; and then a test that gives no answers of its own; When task 7.7 runs;
+    # Given this server going out through a proxy; then a direct way, on which some rows of Microsoft's list name no
+    # address and port that can be tried; then a proxy that a script chooses; and then a test that gives no answers of
+    # its own; When task 7.7 runs;
     # Then the list reads NOT CHECKED behind the proxy and none of its addresses is tried, the rows that cannot be
     # tried are counted in the line, and a test without answers reaches no network; So that a proxy never reads as a
     # closed firewall, and no row is skipped without a word; As measured by the lines and the tries.
@@ -177,15 +178,20 @@ Describe 'Step 7, task 7.7: the other requirements of the work are read from thi
         $null = Invoke-OthRun
         $counted = 'OK OR-4 \d+ of \d+ addresses of Microsoft''s list .+; \d+ row\(s\) of it are not tried by address and port: '
         (Get-OthText) | Should -Match ($counted + 'task 13\.4 names them\.')
+        $global:HVOther.Script = 'http://wpad.corp.example/proxy.pac'
+        $global:HVLines.Clear()
+        $null = Invoke-OthRun
+        (Get-OthText) | Should -Match 'WARN OR-4 NOT CHECKED: this server goes out through a proxy that a script chooses \(http://wpad\.corp'
         Install-HVMocksNoReach
         $global:HVLines.Clear()
         $null = Invoke-OthRun
         (Get-OthText) | Should -Match 'WARN OR-4 NOT CHECKED: it could not be read: test guard: no test reaches the network\.'
     }
 
-    # Given a tool whose state Windows did not report, and an image that cannot be read (its share refuses the
-    # account); When task 7.7 runs; Then both lines read NOT CHECKED with the reason, never MISSING; So that only what
-    # was read as wrong reads MISSING; As measured by the lines.
+    # Given a tool whose state Windows did not report, an image that cannot be read, and an image that is not found in
+    # a folder that this account cannot read (Windows says "not found" for both); When task 7.7 runs; Then those lines
+    # read NOT CHECKED with the reason, never MISSING; So that only what was read as wrong reads MISSING; As measured
+    # by the lines.
     It 'S-OREQ-8: a tool that Windows did not report and an image that cannot be read are NOT CHECKED, not MISSING' {
         Set-OthFile
         $global:HVOther.Unknown = @('GPMC')
@@ -194,6 +200,13 @@ Describe 'Step 7, task 7.7: the other requirements of the work are read from thi
         $text = Get-OthText
         $text | Should -Match 'WARN OR-1 NOT CHECKED: Windows did not say: GPMC\.'
         $text | Should -Match 'WARN OR-6 NOT CHECKED: it could not be read: Access to the path is denied\.'
+        $global:HVOther.ImageFails = ''
+        $global:HVOther.Image = $null
+        $global:HVOther.FolderFails = 'Access to the path is denied.'
+        $global:HVLines.Clear()
+        $null = Invoke-OthRun
+        $gone = 'WARN OR-6 NOT CHECKED: D:\\Images\\AzureLocal24H2\S+ was not found, and its folder cannot be read by this account: '
+        (Get-OthText) | Should -Match ($gone + 'Access to the path is denied\.')
     }
 }
 

@@ -96,8 +96,11 @@ function Get-OtherIdracLine {
 function Get-OtherAzureLine {
     try { $proxy = Get-ChapterTwoProxyState -Server '' }
     catch { return (New-ChapterTwoLineUnread -Id 'OR-4' -Text $script:OtherTexts['OR-4'] -Problem $_) }
-    $through = "this server goes out through the proxy $($proxy.Proxy): the list is tried on a direct way only"
-    if ("$($proxy.Proxy)") { return (Get-OtherLine -Id 'OR-4' -Result 'NOT CHECKED' -Found $through -Do 'Task 13.4 reads the way through the proxy.') }
+    $how = "the proxy $($proxy.Proxy)"
+    if ("$($proxy.Script)") { $how = "a proxy that a script chooses ($($proxy.Script))" }
+    $through = "this server goes out through $($how): the list is tried on a direct way only"
+    $viaProxy = [bool]("$($proxy.Proxy)" -or "$($proxy.Script)")
+    if ($viaProxy) { return (Get-OtherLine -Id 'OR-4' -Result 'NOT CHECKED' -Found $through -Do 'Task 13.4 reads the way through the proxy.') }
     $lists = Get-ChapterTwoEndpoints
     $all = @($lists.RegionRows | ForEach-Object { ConvertTo-FirewallTarget -Row $_ })
     $targets = @($all | Where-Object { $_.Kind -eq 'tcp' } | ForEach-Object { @{ Name = $_.Name; Port = $_.Port; Label = "$($_.Name):$($_.Port)" } })
@@ -105,6 +108,19 @@ function Get-OtherAzureLine {
     $tail = ''
     if ($all.Count -gt $targets.Count) { $tail = "; $($all.Count - $targets.Count) row(s) of it are not tried by address and port: task 13.4 names them" }
     return (Get-OtherReachLine -Id 'OR-4' -Targets $targets -Counted $counted -Do 'Allow them in the firewall for this server.' -Tail $tail)
+}
+
+# OR-6 when Windows does not find the image: it says so also for a folder that this account cannot read and for a
+# share that is not there. MISSING only when the folder of the image is read and does not hold it; else NOT CHECKED.
+function Get-OtherImageGone {
+    param([string]$Path)
+    try { $null = Get-ChildItem -LiteralPath (Split-Path -Parent $Path) -ErrorAction Stop }
+    catch {
+        $why = (("$($_.Exception.Message)" -split "`r?`n")[0]).Trim()
+        $found = "$Path was not found, and its folder cannot be read by this account: $why"
+        return (Get-OtherLine -Id 'OR-6' -Result 'NOT CHECKED' -Found $found -Do 'Name a place in step 9 that this account can read.')
+    }
+    return (Get-OtherLine -Id 'OR-6' -Result 'MISSING' -Found "$Path is not there" -Do 'Put the image there, or name another in step 9.')
 }
 
 # OR-5: the clock of this server against the first time server of the plan that answers.
@@ -131,9 +147,7 @@ function Get-OtherImageLine {
     $path = "$($File.cluster.installImage)"
     if (-not $path) { return (Get-OtherNotYetLine -Id 'OR-6' -Found 'the plan names no install image yet' -Do 'Step 9 names the install image.') }
     try { $item = Get-Item -LiteralPath $path -ErrorAction Stop }
-    catch [System.Management.Automation.ItemNotFoundException] {
-        return (Get-OtherLine -Id 'OR-6' -Result 'MISSING' -Found "$path is not there" -Do 'Put the image there, or name another in step 9.')
-    }
+    catch [System.Management.Automation.ItemNotFoundException] { return (Get-OtherImageGone -Path $path) }
     catch { return (New-ChapterTwoLineUnread -Id 'OR-6' -Text $script:OtherTexts['OR-6'] -Problem $_) }
     $size = "$([math]::Round([double]$item.Length / 1GB, 1)) GB"
     $small = "$path holds $($size): too little for a system image"
