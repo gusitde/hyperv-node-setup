@@ -17,7 +17,7 @@ BeforeAll {
     # Tasks of step 7 by their ids, in a run of their own. -Tools: task 7.1 runs first, as in a run of the whole
     # step: it reads that every tool is on this server, and keeps its part for the page itself.
     function script:Invoke-ResRun {
-        param([string[]]$Ids = @('7.2', '7.3', '7.4', '7.5', '7.6', '7.8'), [switch]$Tools)
+        param([string[]]$Ids = @('7.2', '7.3', '7.4', '7.5', '7.6', '7.7', '7.8'), [switch]$Tools)
         if ($Tools) { $Ids = @('7.1') + @($Ids) }
         # the last answer is for task 7.6: the second cluster of the list is the old one
         Set-HVAnswers (@($script:Admin) + @('2'))
@@ -51,23 +51,25 @@ Describe 'Step 7, task 7.8: what the step read is written as one page' {
         Mock Install-ChapterTwoTools { $false }
         Mock Get-ChapterTwoModuleDoubt { '' }
         Mock Get-ChapterTwoRunningGroups { @('S-1-5-32-545', 'S-1-5-21-1-2-3-513') }
+        Set-HVOtherWorld
+        Install-HVOtherMocks
     }
 
     # Given an account that holds the eight roles, may make units in the place and is an administrator of the
-    # servers, and every real task of step 7 has read; When task 7.8 runs; Then the page holds the answers of task
-    # 7.2 and every line that was read, all OK, and the task that is a dry run in this version stands in it as NOT
-    # CHECKED: the page reads "open",
-    # never "ready", and nothing is changed; So that the page never says more than the step read; As measured by
-    # the rows, the file, its titles, its lines, its verdict and the changes.
-    It 'S-RES-1: everything that this version reads is OK: the page holds it, and names what it does not read' {
+    # servers, a plan that step 9 wrote, and every task of step 7 has read; When task 7.8 runs; Then the page holds
+    # the answers of task 7.2 and every line that was read, all OK, the page reads "ready", and nothing is changed;
+    # So that the page says what the whole step read; As measured by the rows, the file, its titles, its lines, its
+    # verdict and the changes.
+    It 'S-RES-1: everything that the step reads is OK: the page holds it all and reads ready' {
+        Set-HVOtherPlan
         foreach ($role in @($script:ChapterTwoRoles | ForEach-Object { $_.Name })) { Add-HVHeldRole -Role $role -At $script:Rg }
         Add-HVDirectoryAllow -Path $script:Place -Sid 'SID-helper' -Rights 'CreateChild' -Class $script:ChapterTwoUnitClass
         $global:HVAdmins.Here += 'SID-helper'
         foreach ($node in 'RUN-N1', 'RUN-N2') { $global:HVAdmins.Nodes[$node] += 'SID-helper' }
         $run = Invoke-ResRun -Tools
         $run.Exit | Should -Be 0
-        @($run.Rows | ForEach-Object { $_.Result }) | Should -Be @('OK', 'OK', 'OK', 'OK', 'OK', 'OK', 'OK')
-        $said = '^the page is there: \d+ lines, \d+ OK, 0 MISSING, 1 NOT CHECKED; not read by this version: task 7\.7$'
+        @($run.Rows | ForEach-Object { $_.Result }) | Should -Be @('OK', 'OK', 'OK', 'OK', 'OK', 'OK', 'OK', 'OK')
+        $said = '^the page is there: \d+ lines, \d+ OK, 0 MISSING, 0 NOT CHECKED$'
         (Get-ResRow $run).Detail | Should -Match $said
         $page = Get-ResPage
         $page | Should -Match 'HYPER-V NODE SETUP &middot; RIGHTS AND REQUIREMENTS'
@@ -77,22 +79,23 @@ Describe 'Step 7, task 7.8: what the step read is written as one page' {
         foreach ($title in 'Who does the work, and where', 'The tools of this server', 'The Azure subscription',
             'The rights of the Azure account', 'The rights of the Active Directory account',
             'The rights of the account on the servers', 'Other requirements') { $page | Should -Match "<h2>$([regex]::Escape($title))</h2>" }
-        foreach ($id in 'TL-1', 'Z-1', 'Z-8', 'R-1', 'SV-1', 'SV-3', 'T-7\.7') { $page | Should -Match "<td class=`"num`">$id</td>" }
-        $page | Should -Match 'this version of the wizard does not read it yet: task 7\.7 is a dry run'
-        $page | Should -Match '<span class="pill info">open</span>'
-        $page | Should -Not -Match '<span class="pill ok">ready</span>'
+        foreach ($id in 'TL-1', 'Z-1', 'Z-8', 'R-1', 'SV-1', 'SV-3', 'OR-1', 'OR-6') { $page | Should -Match "<td class=`"num`">$id</td>" }
+        $page | Should -Not -Match 'task 7\.7 is a dry run'
+        $page | Should -Match '<span class="pill ok">ready</span>'
         @($global:HVLines | Where-Object { $_ -like 'OK The page is in *HyperV-Node.rights.html' }).Count | Should -Be 1
         @($global:HVWho.Changes).Count | Should -Be 0
     }
 
-    # Given an account that holds no role and has no right in the directory; When the tasks run; Then the page
+    # Given an account that holds no role and has no right in the directory, and a plan that step 9 wrote; When the
+    # tasks run; Then the page
     # reads as not ready, each missing line says what gives it, and the row of the page counts them; So that the
     # page is the list of what step 8 must give; As measured by the page and the row.
     It 'S-RES-2: what is missing stands in the page as MISSING, with what gives it' {
+        Set-HVOtherPlan
         $run = Invoke-ResRun -Tools
         $run.Exit | Should -Be 1
         (Get-ResRow $run).Result | Should -Be 'OK'
-        (Get-ResRow $run).Detail | Should -Match '^the page is there: \d+ lines, \d+ OK, 12 MISSING, 1 NOT CHECKED; not read by this version'
+        (Get-ResRow $run).Detail | Should -Match '^the page is there: \d+ lines, \d+ OK, 12 MISSING, 0 NOT CHECKED$'
         $page = Get-ResPage
         $page | Should -Match '<span class="pill warn">not ready</span>'
         @([regex]::Matches($page, '<span class="pill warn">MISSING</span>')).Count | Should -Be 12
@@ -111,7 +114,7 @@ Describe 'Step 7, task 7.8: what the step read is written as one page' {
         foreach ($role in @($script:ChapterTwoRoles | ForEach-Object { $_.Name })) { Add-HVHeldRole -Role $role -At $script:Rg }
         $run = Invoke-ResRun -Ids @('7.2', '7.4', '7.8')
         (Get-ResRow $run).Result | Should -Be 'GAPS'
-        (Get-ResRow $run).Detail | Should -Match '; not read in this run: task 7\.1, 7\.3, 7\.5, 7\.6; not read by this version: task 7\.7$'
+        (Get-ResRow $run).Detail | Should -Match '; not read in this run: task 7\.1, 7\.3, 7\.5, 7\.6, 7\.7$'
         $page = Get-ResPage
         foreach ($task in '7\.1', '7\.3', '7\.5', '7\.6') { $page | Should -Match "Choose step 7 again, with task $task\." }
         $page | Should -Match 'no task read this part in this run'
