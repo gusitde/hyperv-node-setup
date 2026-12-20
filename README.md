@@ -1042,11 +1042,19 @@ into the folder you use, see "Update from an earlier release" above, or [UPDATE.
   certificate of remote management valid from two days before its own clock. A server whose
   hardware clock holds UTC while Windows reads it as local time starts hours off, and its
   certificate was refused by task 14.6 until then.
+- **Task 14.9 does not wait for a registration that does not come by itself.** After Microsoft's
+  update of the system and the restart for it, the registration does not go on by itself. The task
+  now ends its wait in that one state, names the build before and after, and r runs Microsoft's
+  command again. Every other state is waited for as before.
 - **Run on real machines before this release:** steps 7 to 15, in a lab with one two-node cluster
   and two Dell PowerEdge servers. Step 14 installed Azure Local on both servers through their
-  iDRACs and registered the first with Azure Arc; on the second it met the clock above. Step 15
-  ran on the first server up to Azure's validation, which refused its drives: SSDs and hard disks
-  in one server, where Microsoft takes SSD or NVMe alone for a cluster of one server.
+  iDRACs and registered both with Azure Arc. On the second it first met the clock above; with the
+  fix it ran again from the install, and task 14.9 brought the system to 12.2611.1004.13 with
+  Microsoft's update and its restart. The wizard there, from before the change of task 14.9 above,
+  waited out its 90 minutes after it; r then ran the command again, and Azure listed the machine as
+  Connected in its resource group four minutes later. Step 15 ran on the first server up to
+  Azure's validation, which refused its drives: SSDs and hard disks in one server, where Microsoft
+  takes SSD or NVMe alone for a cluster of one server.
 
 **2.4.5: the window to mark VMs shows every VM, only a critical finding blocks one, and the marked VMs are added up against the server**
 

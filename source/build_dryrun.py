@@ -26,7 +26,7 @@ PROJECT = os.path.dirname(HERE)
 PARTS = os.path.join(HERE, 'dryrun')
 PAGE = os.path.join(PROJECT, 'DRY-RUN.html')
 VERSION_FILE = os.path.join(PROJECT, 'HyperVNode', 'Core', 'Version.ps1')
-CAPTURED = '17 December 2026'
+CAPTURED = '20 December 2026'
 INCLUDE = {'<!-- include css -->': ('css', '.css'), '<!-- include js -->': ('js', '.js')}
 
 
