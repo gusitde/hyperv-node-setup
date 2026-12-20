@@ -44,7 +44,8 @@ Describe 'Step 8, task 8.8: the record is shown and every right is read again' {
         $text | Should -Match '(?m)^\s+\d{4}-\d\d-\d\d \d\d:\d\d  role: Key Vault Secrets Officer$'
         ($text -replace '\s+', ' ') | Should -Match 'OU=Servers,DC=corp,DC=example, to CORP\\helper:'
         $text | Should -Match '(?m)^\s+\d{4}-\d\d-\d\d \d\d:\d\d  directory right: Make units in the place that was named$'
-        @($global:HVLines | Where-Object { $_ -eq 'INFO Every right of helper@partner.example and of CORP\helper is read again.' }).Count | Should -Be 1
+        $again = 'INFO Every right of helper@partner\.example in Azure and of CORP\\helper in Active Directory is read again\.'
+        (($global:HVLines -join ' ') -replace '\s+', ' ') | Should -Match $again
         $text | Should -Match '(?m)^R-1\s+Make units in the place that was named\s+OK\s*$'
         @($global:HVWho.Changes).Count | Should -Be 9
         @($text -split "`r?`n" | Where-Object { $_.Length -gt 104 }) | Should -BeNullOrEmpty
@@ -87,7 +88,7 @@ Describe 'Step 8, task 8.8: the record is shown and every right is read again' {
         $run.Rows[1].Detail | Should -Be 'task 8.1 did not run this time: it signs in to Azure and reads the two accounts'
         $global:HVLines.Clear()
         $null = Invoke-ChapterTwoEntry -Key 8
-        $real = '^WARN IN THIS VERSION tasks 8\.1, 8\.2, 8\.3, 8\.4, 8\.5, 8\.6 and 8\.8 do their work for real, each after its own questions\.'
+        $real = '^WARN IN THIS VERSION every task of this step does its work for real, each after its own questions\.'
         @(Get-HVLineMatch $real).Count | Should -Be 1
         @($global:HVLines | Where-Object { $_ -eq 'INFO 8.8 Record and verify (real in this version): it reads' }).Count | Should -Be 1
     }

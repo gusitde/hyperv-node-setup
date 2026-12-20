@@ -5,7 +5,7 @@
     Key = 9
     Title = 'Set the parameters'
     Runs = 'the loaner'
-    Kind = 'It asks, checks and writes one file. No server is changed.'
+    Kind = 'It asks and checks, and writes one file and one page. No server is changed.'
     Lead = @(
         'Everything the new cluster is made of is asked once and kept in one file next to the script:',
         'the names, the addresses, the unit in Active Directory, where it lives in Azure. Every later',
@@ -104,38 +104,23 @@
                 'WRITES ONE FILE'
             )
             What = @(
-                'shows every value with what was checked, and writes HyperV-Node.newcluster.html for the',
-                'people who must agree: the network, the directory and Azure.'
+                'writes HyperV-Node.newcluster.html next to the script, for the people who own the addresses',
+                'and the names: every value of the new cluster that the parameters file holds, as task 9.2',
+                'shows them, and what task 9.3 checked of them in this run, each line OK, MISSING or NOT',
+                'CHECKED with what sets it right. When task 9.3 did not check in this run, the page says so',
+                'in a line that reads NOT CHECKED: it never reads as ready on values that were not checked.',
+                'It reads no server and changes none.'
             )
             Why = @(
-                'the people who own the addresses and the names sign one page before a server is erased.'
+                'the people who own the addresses and the names agree on one page before a server is erased.'
             )
             Risk = @()
             Command = '(writes one HTML file; no server is touched)'
-            Shows = @(
-    '  Parameter                               Value                                                   Checked',
-    '  ---------                               -----                                                   -------',
-    '  Cluster name                            AZL-NEW                                                 free in the directory and in DNS',
-    '  Server 1 (starts the cluster)           AZN-01, tag ABC1234, iDRAC 10.10.60.11, 10.10.50.11     the name and the address are free',
-    '  Server 2                                AZN-02, tag ABC1235, iDRAC 10.10.60.12, 10.10.50.12     the name and the address are free',
-    '  Server 3                                AZN-03, tag ABC1236, iDRAC 10.10.60.13, 10.10.50.13     the name and the address are free',
-    '  Addresses for the cluster''s services    10.10.50.60 to 10.10.50.65 (six, in a row)              answer nobody; in no DNS record',
-    '  Gateway, network size, DNS              10.10.50.1, /24, 10.10.50.2 and 10.10.50.3              read from the old cluster',
-    '  Ports for management and VMs            SLOT 1 Port 1, SLOT 1 Port 2 (compute_management)       the name the old cluster uses',
-    '  Ports for storage                       NIC1, NIC2, through switches, VLANs 711 and 712         -',
-    '  Unit in Active Directory                OU=AZL-NEW,OU=Servers,DC=corp,DC=example                its place exists; not there yet',
-    '  Deployment account                      azl-new-deploy                                          the name is free',
-    '  Azure tenant and subscription           corp.example, Production                                enabled',
-    '  Resource group and region               rg-azl-new, East US                                     there; the region takes Azure Local',
-    '  Vault for the secrets                   azl-new-kv                                              the name is free',
-    '  Witness (from two servers on)           a storage account, azlnewwitness                        the name is free',
-    '  Install image                           D:\Images\AzureLocal-2609.iso                           there; deployment media',
-    '  Time zone                               W. Europe Standard Time                                 read from the old cluster'
-            )
+            Shows = @()
             Ask = ''
             Word = ''
             Hint = ''
-            Reads = 'the page is there: 31 values, all checked'
+            Reads = 'the page is there: 17 rows of values; 11 lines, 11 OK, 0 MISSING, 0 NOT CHECKED'
         }
     )
 }

@@ -489,7 +489,7 @@ warning at the top of this page and the guide chapter on step 5 before you choos
 
 ## Chapter 2: build the new Azure Local cluster
 
-> **Where it is.** Chapter 2 came in release 2.5.0, the first release that holds it. In this build 50
+> **Where it is.** Chapter 2 came in release 2.5.0, the first release that holds it. In this build 55
 > of its 69 tasks do their work; the table below names the ones that are still a dry run. This section is brought up
 > to date with every change to chapter 2. Last change: 20 December 2026.
 
@@ -517,19 +517,19 @@ session, and through that server's iDRAC. Nothing is typed by hand beside it.
 
 A task is **real** (it does its work) or a **dry run** (it shows what it will do and asks its
 question, and changes nothing). The first page marks a step that still has dry tasks with `~`. In
-this build 50 of the 69 tasks are real:
+this build 55 of the 69 tasks are real:
 
 | Step | What it does | In this build |
 | --- | --- | --- |
 | 7 Check the requirements | Installs the PowerShell tools of Microsoft on the loaner after a yes, signs in to Azure for this window, lets you choose the subscription, the resource group and the place in Active Directory from lists, and reads whether the subscription and the person who does the work are ready | every task real: among them the rights of the account on this server and on the nodes of the old cluster, what else this server needs (its tools, the way to every node, iDRAC and address of Azure, its clock, the install image), and the last one, which writes what the step read as the page `HyperV-Node.rights.html` |
-| 8 Give the rights | For the administrator: gives the person who does the work exactly the rights of a deployment, in Azure and in Active Directory, each explained, asked, read back and recorded | 7 of 8 real: the list of what will be given is a page, written before anything is given |
-| 9 Set the parameters | Asks the names, the addresses and the time servers of the new cluster, writes them into one parameters file, and reads whether the names and addresses are free and the time servers answer | 3 of 4 real |
+| 8 Give the rights | For the administrator: gives the person who does the work exactly the rights of a deployment, in Azure, in Active Directory and on the servers, each explained, asked, read back and recorded | every task real: the list of what will be given is a page, written before anything is given; the account of the work is made an administrator of this server and of the nodes of the old cluster where it is not one yet |
+| 9 Set the parameters | Asks the names, the addresses and the time servers of the new cluster, writes them into one parameters file, and reads whether the names and addresses are free and the time servers answer | every task real: the last one writes every value and what was checked as the page `HyperV-Node.newcluster.html` |
 | 10 Check the plan | Reads both sides as they are now (every node of the old cluster with its VMs, this server, and the server that starts the new cluster with its data drives) and makes three sums: can the first node be freed, do this server and the first server hold every VM, each whole on one of them, and can the first server start a cluster alone | 4 of 5 real; it changes nothing, and a sum that does not fit stops nothing here |
-| 11 Pause one node | Reads the old cluster, records what is on the node, pauses the node with drain after its name was typed, takes it out of the VM placement of Azure Local, verifies, and resumes it when the step is chosen again | all 6 real |
-| 12 Hand over the paused node | Names the paused node as a server of the plan. The node stays a paused member of the old cluster | dry run |
-| 13 Check a server | Reads the server, lets Microsoft's own checker judge its hardware and its way to Azure, reads its cables by LLDP, and writes what it read as report pages: readiness, firewall, and the switch and cables | all 6 real; it erases nothing |
-| 14 Install a server | Signs in to the iDRAC of the server, reads its settings and its boot mirror, shuts its old system down, builds its install image, installs it on the boot mirror and watches the install; then, in the new system, sets the first settings, clears the data drives, verifies, and registers the server with Azure Arc | all 9 real |
-| 15 Form the cluster | Makes the unit and the deployment account in Active Directory with Microsoft's own tool; makes the vault, writes its two secrets and gives the four roles of a deployment in Azure; reads the ports of the server and asks which of them the cluster uses; lets Azure validate the plan; and, on the typed name of the cluster, lets Azure form the cluster from one server, showing each part as Azure reports it; then reads the formed cluster in Azure and on the server, line by line, and keeps its volume for the workloads and its switch for the VMs in the parameters file | all 6 real |
+| 11 Pause one node | Reads the old cluster, records what is on the node, pauses the node with drain after its name was typed, takes it out of the VM placement of Azure Local, verifies, and resumes it when the step is chosen again | every task real |
+| 12 Hand over the paused node | Names the paused node as a server of the plan. The node stays a paused member of the old cluster | every task real: it reads that the old cluster holds without the node, finds its server by the service tag, and writes the name it is reached by today |
+| 13 Check a server | Reads the server, lets Microsoft's own checker judge its hardware and its way to Azure, reads its cables by LLDP, and writes what it read as report pages: readiness, firewall, and the switch and cables | every task real; it erases nothing |
+| 14 Install a server | Signs in to the iDRAC of the server, reads its settings and its boot mirror, shuts its old system down, builds its install image, installs it on the boot mirror and watches the install; then, in the new system, sets the first settings, clears the data drives, verifies, and registers the server with Azure Arc | every task real |
+| 15 Form the cluster | Makes the unit and the deployment account in Active Directory with Microsoft's own tool; makes the vault, writes its two secrets and gives the four roles of a deployment in Azure; reads the ports of the server and asks which of them the cluster uses; lets Azure validate the plan; and, on the typed name of the cluster, lets Azure form the cluster from one server, showing each part as Azure reports it; then reads the formed cluster in Azure and on the server, line by line, and keeps its volume for the workloads and its switch for the VMs in the parameters file | every task real |
 | 16 Add a server | Reads the cluster that gets the server (its nodes, its version, where it lives in Azure, its networks, its storage, its witness) and judges whether it can take one more | 1 of 6 real |
 | 17 Take down the old cluster | Removes the old cluster as a whole, and everything it left, when it carries nothing any more | dry run |
 
@@ -581,18 +581,52 @@ a server in the field, and each is a line that the wizard reads before it acts:
 
 **What changed, newest first**
 
+- **20 December 2026: step 12 hands over the paused node.** Step 12 was a dry run. Task 12.1 now
+  reads, without a change, that the node that step 11 paused (its record) is still paused, owns no
+  VM and no role that a drain moves, is out of the VM placement, that the other nodes hold the cluster (as task 11.1
+  judges it), and that every volume is online; a volume that reads degraded is no gap, because with
+  the node paused every volume has one copy less. A line that is MISSING stops the step there. Task
+  12.2 reads the service tag of the node, finds the server of the parameters file that carries it,
+  and writes under which name that server is reached today; steps 13 and 14 then know it as the
+  paused node. Task 12.3 says what stays in the old cluster until step 17. Without a node that this
+  wizard paused and that is still paused, every task is left out with that reason. A node of task
+  7.6 that answers as another cluster than the one named fails task 12.1, and a service tag on no
+  server of the plan, or on two, fails task 12.2.
+- **20 December 2026: task 9.4 writes the parameters page.** Task 9.4 was a dry run. It now writes
+  `HyperV-Node.newcluster.html` next to the script, for the people who own the addresses and the
+  names: every value of the new cluster that the parameters file holds, as task 9.2 shows them, and
+  the lines that task 9.3 read in the same run, each OK, MISSING or NOT CHECKED with what sets it
+  right. When task 9.3 did not check in this run, the page says so in a line that reads NOT
+  CHECKED, and it does not read as ready. The task reads no server and changes none. With it every
+  task of step 9 is real.
+- **20 December 2026: task 8.7 makes the account of the work an administrator of the servers.** Task
+  8.7 was a dry run. It now reads, as task 7.6 does, whether the account of the person who does the
+  work is an administrator of this server and of each node of the old cluster that task 7.6 named,
+  and may manage that cluster. What is missing is listed above its question, one line per right
+  (this server, each node with the name of its old cluster, and the cluster itself), and given after
+  the sign-in name of the account is typed: the account goes into the group Administrators of each
+  server where it is not one yet, and gets full control of the cluster by an entry of its own only
+  when no entry of the cluster gives full control already (to the account, to one of its groups, or
+  to the administrators of its nodes). Each change is noted at once in
+  `HyperV-Node.rights-given.json`, and every right is read back from the servers and the cluster
+  themselves. A server that does not answer or is down, a node that now answers as another cluster
+  than the one task 7.6 named, and a cluster that refuses the account by an entry each stop the task
+  before its question. For one account that gives the rights and does the work the task is left out,
+  and the lines of task 7.6 then name an administrator of the servers instead of step 8. The page of
+  task 8.3 says what this task gives, under "On the servers".
 - **20 December 2026: task 7.7 reads the other requirements of the work.** Task 7.7 was a dry run.
   It now reads, and changes nothing: that the tools of the work are on this server; that this server
   reaches each node of the old cluster (port 5985), each iDRAC of the plan (on its port: 443 unless
   the plan names another) and the addresses of Microsoft's list for the region that can be tried by
-  address and port (behind a proxy none: task 13.4 reads the way through it; the rows that cannot
-  be tried are counted in the line); that its clock is at most 60 seconds off the first time server
-  of the parameters that answers; and that the install image the parameters name is there, named as
+  address and port (behind a proxy none: task 13.4 reads the way through it; the rows that cannot be
+  tried are counted in the line); that its clock is at most 60 seconds off the first time server of
+  the parameters that answers; and that the install image the parameters name is there, named as
   Microsoft's deployment media, and 4 GB or more. Its six lines stand in the page of step 7 under
-  "Other requirements". What cannot be read, and what a later task names (the old cluster, the
-  iDRACs, the time servers, the image), reads NOT CHECKED, never MISSING, and the line says why or
-  which task. With it every task of step 7 is real, so task 7.8 writes its page in every run of the
-  step, also when the tools were declined; the page does not read as ready until steps 7.6 and 9 have run.
+  "Other requirements". What cannot be read, and what is not named yet (the old cluster before task
+  7.6, the iDRACs, the time servers and the image before step 9), reads NOT CHECKED, never MISSING,
+  and the line says why, or which task or step names it. With it every task of step 7 is real, so
+  task 7.8 writes its page in every run of the step, also when the tools were declined; the page
+  does not read as ready until steps 7.6 and 9 have run.
 - **20 December 2026: task 14.9 does not wait for a registration that does not come by itself.** When
   Microsoft's command first brings the system to the version of the deployment, the server restarts
   for that update, and afterwards the registration does not go on by itself: Microsoft says to run
