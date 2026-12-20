@@ -44,7 +44,8 @@ Describe 'Step 8, task 8.8: the record is shown and every right is read again' {
         $text | Should -Match '(?m)^\s+\d{4}-\d\d-\d\d \d\d:\d\d  role: Key Vault Secrets Officer$'
         ($text -replace '\s+', ' ') | Should -Match 'OU=Servers,DC=corp,DC=example, to CORP\\helper:'
         $text | Should -Match '(?m)^\s+\d{4}-\d\d-\d\d \d\d:\d\d  directory right: Make units in the place that was named$'
-        @($global:HVLines | Where-Object { $_ -eq 'INFO Every right of helper@partner.example and of CORP\helper is read again.' }).Count | Should -Be 1
+        $again = 'INFO Every right of helper@partner\.example in Azure and of CORP\\helper in Active Directory is read again\.'
+        (($global:HVLines -join ' ') -replace '\s+', ' ') | Should -Match $again
         $text | Should -Match '(?m)^R-1\s+Make units in the place that was named\s+OK\s*$'
         @($global:HVWho.Changes).Count | Should -Be 9
         @($text -split "`r?`n" | Where-Object { $_.Length -gt 104 }) | Should -BeNullOrEmpty

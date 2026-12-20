@@ -584,8 +584,9 @@ a server in the field, and each is a line that the wizard reads before it acts:
 - **20 December 2026: task 8.7 makes the account of the work an administrator of the servers.** Task
   8.7 was a dry run. It now reads, as task 7.6 does, whether the account of the person who does the
   work is an administrator of this server and of each node of the old cluster that task 7.6 named,
-  and may manage that cluster. What is missing is listed above its question, server by server, each
-  line naming the old cluster, and given after the sign-in name of the account is typed: the account
+  and may manage that cluster. What is missing is listed above its question, one line per right (this
+  server, each node with the name of its old cluster, and the cluster itself), and given after the
+  sign-in name of the account is typed: the account
   goes into the group Administrators of each server where it is not one yet, and gets full control
   of the cluster by an entry of its own only when no entry of the cluster gives full control already
   (to the account, to one of its groups, or to the administrators of its nodes). Each change is
@@ -603,9 +604,9 @@ a server in the field, and each is a line that the wizard reads before it acts:
   be tried are counted in the line); that its clock is at most 60 seconds off the first time server
   of the parameters that answers; and that the install image the parameters name is there, named as
   Microsoft's deployment media, and 4 GB or more. Its six lines stand in the page of step 7 under
-  "Other requirements". What cannot be read, and what a later task names (the old cluster, the
-  iDRACs, the time servers, the image), reads NOT CHECKED, never MISSING, and the line says why or
-  which task. With it every task of step 7 is real, so task 7.8 writes its page in every run of the
+  "Other requirements". What cannot be read, and what is not named yet (the old cluster before task
+  7.6, the iDRACs, the time servers and the image before step 9), reads NOT CHECKED, never MISSING,
+  and the line says why, or which task names it. With it every task of step 7 is real, so task 7.8 writes its page in every run of the
   step, also when the tools were declined; the page does not read as ready until steps 7.6 and 9 have run.
 - **20 December 2026: task 14.9 does not wait for a registration that does not come by itself.** When
   Microsoft's command first brings the system to the version of the deployment, the server restarts

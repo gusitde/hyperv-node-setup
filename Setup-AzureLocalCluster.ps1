@@ -19,7 +19,7 @@
     The eight tasks of step 8 are real too. Four only read: 8.1 reads the two accounts of the person who does
     the work again, 8.2 reads what the administrator at the console may give, 8.3 lists what the step is
     about to give and writes it as the page HyperV-Node.rights-to-give.html, and 8.8 shows the record of
-    what was given and reads every right again. Two change Azure, each
+    what was given and reads every right in Azure and in Active Directory again. Two change Azure, each
     after its own question: 8.4 registers the resource providers that are missing and makes the resource
     group when it is not there; 8.5 gives the account of the person who does the work the roles of a
     deployment that it does not hold, on that resource group, after the sign-in name of the account was
