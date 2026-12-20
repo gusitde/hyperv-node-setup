@@ -10,22 +10,21 @@
     {
       "name": "first-page",
       "run": "run10.txt",
-      "first": "^  \\u2591",
-      "last": "^     9\\) Exit$",
-      "one_line": [[0, 2], [3, 4]],
+      "first": "^-- First page -",
+      "last": "^  Marks: ",
       "title": "Setup-HyperVNode.ps1: the first page"
     },
     {
       "name": "step",
       "run": "run11.txt",
-      "first": "^  STEP \\d+/\\d+  I\\.2  Out of the cluster's care",
+      "first": "^  TASK \\d+/\\d+  I\\.2  Out of the cluster's care",
       "last": "^  OK    checked: ",
-      "title": "Setup-HyperVNode.ps1: phase 5, one step of a move"
+      "title": "Setup-HyperVNode.ps1: step 5, one task of a move"
     },
     {
       "name": "moves",
       "run": "run11.txt",
-      "first": "^  STEP 3/3  I\\.5  Verify",
+      "first": "^  TASK 3/3  I\\.5  Verify",
       "last": "^  TYPED <Enter>$",
       "title": "Setup-HyperVNode.ps1: the end of a run that moved VMs"
     }

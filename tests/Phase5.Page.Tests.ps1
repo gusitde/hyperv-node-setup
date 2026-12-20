@@ -1,4 +1,4 @@
-# Phase 5 (Move VMs), the page: the title, the WARN line about Microsoft and live moves (always), the WARN lines of the run in the order of
+# Step 5 (Move VMs), the page: the title, the WARN line about Microsoft and live moves (always), the WARN lines of the run in the order of
 # the design (older than the cluster, Azure Local's cloud layer, the account, a repair that was not safe), the record lines (missing,
 # another computer's, readable), the state lines (the proof, the test VM, the VMs that came from the cluster) and the choice. The page
 # changes nothing: no changing command, no record written. Fictional names only.
@@ -16,10 +16,10 @@ AfterAll { Restore-HVEnvironment }
 Describe 'The top of the page' {
     BeforeEach { Initialize-HVP5 -Proof 'proven'; $script:Before = Get-HVP5Snapshot }
 
-    It 'the title, the four lines that say what the phase does, then the WARN line, then the record line' {
+    It 'the title, the four lines that say what the step does, then the WARN line, then the record line' {
         Invoke-HVP5 -Answers @('4') | Should -Be 2
         $text = @($global:HVConsole | ForEach-Object { "$_" })
-        $text[1] | Should -Match '^-- Phase 5 - Move VMs -+$'
+        $text[1] | Should -Match '^-- Step 5 - Move VMs -+$'
         $text[2] | Should -Be '  Moves VMs between the cluster and this server, with their disks: while they run where Windows moves them directly,'
         $text[3] | Should -Be '  shut down and by copy where it does not. Between two editions (Windows Server and Azure Local) every move is by copy,'
         $text[4] | Should -Be '  told by the editions, and Hyper-V is not asked; between servers of one edition Hyper-V itself is asked which.'
@@ -54,7 +54,7 @@ Describe 'The top of the page' {
         (Get-HVLineMatch '^WARN Choose 1 to 4\.$').Count | Should -Be 3
         Get-HVP5Changes | Should -Be ''
     }
-    It 'the chosen flow (<Flow>) runs once: without the proof it asks once, a no is the phase code 2, the page is not asked again' -ForEach @(
+    It 'the chosen flow (<Flow>) runs once: without the proof it asks once, a no is the step code 2, the page is not asked again' -ForEach @(
         @{ Flow = 'from the cluster'; Pick = '2' }, @{ Flow = 'to the cluster'; Pick = '3' }
     ) {
         $null = Set-HVMoveProof -NoProof
@@ -186,7 +186,7 @@ Describe 'The record on the page' {
         $null = Invoke-HVP5 -Answers @('4')
         $copy = [regex]::Escape(($path -replace '\.json\z', '') + '.OTHER-PC.json')
         $warn = '^WARN ' + [regex]::Escape($path) + ' was written on OTHER-PC: it is not used\. Before the first move or change of a cluster role, ' +
-            "phase 5 copies it to $copy and then writes this server's own record in its place; when that copy cannot be made, nothing is changed\.$"
+            "step 5 copies it to $copy and then writes this server's own record in its place; when that copy cannot be made, nothing is changed\.$"
         (Get-HVLineMatch $warn).Count | Should -Be 1
         $unproven = "^INFO The path is not proven yet for AZL-OLD: 'Prove the path' makes a test VM in the cluster and moves it to this server\.$"
         (Get-HVLineMatch $unproven).Count | Should -Be 1

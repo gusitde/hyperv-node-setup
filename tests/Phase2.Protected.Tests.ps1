@@ -1,4 +1,4 @@
-# Phase 2 and a protected account: a computer account that Active Directory marks with adminCount 1 (it is, or was, in a group like
+# Step 2 and a protected account: a computer account that Active Directory marks with adminCount 1 (it is, or was, in a group like
 # Domain Admins) is refused the same way as a domain controller, with a sentence of its own: exit code 1 before the dry run, nothing
 # is written, no record entry, no commands file. With the real Get-DirectoryComputer the value comes from the directory. ASCII only.
 
@@ -14,7 +14,7 @@ AfterAll {
     Restore-HVEnvironment
 }
 
-Describe 'Phase 2 refuses a link with a protected account' {
+Describe 'Step 2 refuses a link with a protected account' {
     BeforeEach {
         Reset-HV
         Install-HVMocks
@@ -136,7 +136,7 @@ Describe 'Phase 2 refuses a link with a protected account' {
     }
 }
 
-Describe 'Phase 2 with the real Get-DirectoryComputer: adminCount is read from the directory' {
+Describe 'Step 2 with the real Get-DirectoryComputer: adminCount is read from the directory' {
     BeforeEach {
         Reset-HV
         Install-HVMocks

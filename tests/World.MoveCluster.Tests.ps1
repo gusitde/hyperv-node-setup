@@ -1,4 +1,4 @@
-# The stand-in world of phase 5 (Move VMs), part 2: the cluster commands with -Cluster, the cluster tools, the folders on a node and
+# The stand-in world of step 5 (Move VMs), part 2: the cluster commands with -Cluster, the cluster tools, the folders on a node and
 # the reads of the system. The product is not called here.
 
 BeforeAll { . (Join-Path $PSScriptRoot 'Helpers/Load.ps1') }

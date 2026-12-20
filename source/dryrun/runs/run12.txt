@@ -3,12 +3,12 @@
  HYPER-V NODE SETUP 
 ███▓▓▓▒▒▒░░░
   Dell host to Hyper-V node, linked with Azure Local  
-V 2.1.1
+V 2.5.0
   set up ─ link ─ scan ─ report ─ move
   Every run is logged next to the script  -  Ctrl+C exits at any time
   ──────────────────────────────────────────────────────────────────────
 
-  This walks you through one phase at a time. Nothing is changed without
+  This walks you through one step at a time. Nothing is changed without
   showing you first and asking.
 
 ==== SERVER ==================================================================
@@ -23,34 +23,62 @@ V 2.1.1
 
   What would you like to do?
 
-     1) Phase 1 - Set up this node         done (2026-12-08 09:00)
-     2) Phase 2 - Link with the cluster    done (2026-12-08 09:00)
-     3) Phase 3 - Scan both sides          done (2026-12-08 09:00)
-     4) Phase 4 - Create the report        done (2026-12-08 09:00)
-     5) Phase 5 - Move VMs                 done (2026-12-08 09:00)
-     6) Check the test VM: is it ready to move?
-     7) Prepare the test VM for a move (the ISO leaves it)
-     8) Settings: show them, or have the questions asked again
-     9) Exit
+  Helpers
+     R) Day 0: validate this server and this account before anything else (it only reads)
+     D) Storage: make a RAID drive for the VMs (before step 1, only where it is needed)
+     T) Check the test VM: is it ready to move?
+     P) Prepare the test VM for a move (the ISO leaves it)
+     F) Fix issues: helpers for what the report found on the VMs (each is explained and asked)
+     S) Settings: show them, or have the questions asked again
+     L) Logs: collect them in one zip for support (it only reads, and writes one zip file)
+     U) Update: put a newer version of the wizard into this folder (what you have done stays)
+     I) Import: bring what an earlier install saved into this folder (its folder is not changed)
+     X) Exit
+
+  Chapter 1 - The loaner: prepare it, scan the workloads, move the first workloads
+ √   1) Step 1 - Set up this node            done (step ended 2026-12-08 09:00)
+ √   2) Step 2 - Link with the cluster       done (step ended 2026-12-08 09:00)
+ √   3) Step 3 - Scan both sides             done (step ended 2026-12-08 09:00)
+ √   4) Step 4 - Create the report           done (step ended 2026-12-08 09:00)
+ √   5) Step 5 - Move VMs                    done (step ended 2026-12-08 09:00)
+     6) Step 6 - Migration report            not run yet
+
+  Chapter 2 - The new cluster: free one node, build the cluster on it, bring the others over
+     7) Step 7 - Check the requirements      not run yet
+     8) Step 8 - Give the rights             not run yet
+     9) Step 9 - Set the parameters          not run yet
+    10) Step 10 - Check the plan             not run yet
+    11) Step 11 - Pause one node             not run yet
+    12) Step 12 - Hand over the paused node  not run yet
+    13) Step 13 - Check a server             not run yet
+    14) Step 14 - Install a server           not run yet
+    15) Step 15 - Form the cluster           not run yet
+    16) Step 16 - Add a server               not run yet
+    17) Step 17 - Take down the old cluster  not run yet
+
+  Marks: √ done   ! not complete, stopped or failed   ~ has dry-run tasks   no mark: not run yet
+  Status: chapter 1: 5 of 6 steps done; chapter 2: 0 of 11 steps done
 
   ASK       choice # [4]
   TYPED 5
+  OK    checked for step 5: present on HV-NODE-01: 11 modules, 3 features, 3 programs (each is named in the detail log)
 
--- Phase 5 - Move VMs --------------------------------------------------------
-  Moves VMs between the cluster and this server while they run, with their disks.
+-- Step 5 - Move VMs ---------------------------------------------------------
+  Moves VMs between the cluster and this server, with their disks: while they run where Windows moves them directly,
+  shut down and by copy where it does not. Between two editions (Windows Server and Azure Local) every move is by copy,
+  told by the editions, and Hyper-V is not asked; between servers of one edition Hyper-V itself is asked which.
   Each VM is checked, explained and asked on its own.
   WARN  Microsoft does not support live migration between Windows Server and Azure Local, in either direction. Onto Azure Local it supports the move of a VM that is shut down; away from Azure Local it names no supported way at all. This wizard moves a running VM with Hyper-V's own commands only after your yes.
   INFO  The record of the moves: C:\Program Files\HyperV-Node-Setup\HyperV-Node.moves.json
   WARN  Azure Local's cloud layer (MOC) runs on this cluster (the service wssdagent is on AZL-N1, AZL-N2, AZL-N3). Microsoft does not support moving an Azure Local VM (one made in Azure) out of its cluster or moving its storage: such a VM can become unmanageable from Azure, and there is no supported way to turn a moved VM back into an Azure Local VM. This server cannot see which VMs were made in Azure. VMs of AKS on this cluster may not be known by their name: check each VM before you mark it.
 
 ==== STATE ===================================================================
-  INFO  The path is proven with AZL-N1 (AZL-OLD) on 2026-12-08 09:00; the cluster let the test VM go without stopping it, and this server gave it its role back.
-  INFO  The test VM VM01 is on this server.
+  INFO  The path is proven with AZL-N1 (AZL-OLD) on 2026-12-08 09:00; the cluster let the test VM go.
   INFO  On this server from the cluster (the record says so): APP-WEB01, APP-DB02
 
   What would you like to do?
 
-     1) Prove the path: move the test VM to a cluster node and back
+     1) Prove the path: make a test VM in the cluster and move it to this server
      2) Move VMs from the cluster to this server
      3) Move VMs from this server to the cluster
      4) Back to the first page
@@ -59,7 +87,8 @@ V 2.1.1
   TYPED 3
 
 -- Move VMs from this server to the cluster ----------------------------------
-  INFO  The test VM VM01 is not listed: it moves with 'Prove the path'.
+  OK    Your account CORP\hvadmin has every right that a move of VMs needs and that could be tested (1 of 1).
+  INFO  The test VM VM01 of this server is not listed: it is no VM of the cluster.
 
 ==== VMS THAT CAN MOVE =======================================================
 
@@ -67,15 +96,20 @@ VM        On         State   Disks Memory GB Switch    Cluster role Note
 --        --         -----   ----- --------- ------    ------------ ----
 APP-DB02  HV-NODE-01 Off     30 GB 8.1       ExtSwitch no           came from AZL-N2, C:\ClusterStorage\Volume1\APP-DB02
 APP-WEB01 HV-NODE-01 Running 96 GB 16.1      ExtSwitch no           came from AZL-N1, C:\ClusterStorage\Volume1\APP-WEB01
+VM01-path HV-NODE-01 Off     40 GB 8.1       ExtSwitch no           came from AZL-N1, C:\ClusterStorage\Volume1\HVNode-PathTest\VM01-path
   INFO  A VM that arrives on this cluster is a plain Hyper-V VM for Azure: Azure does not show it.
 
   Move VMs from this server to the cluster. Mark the VMs to move. They move one at a time, in the order of the list; each is checked and asked again on its own.
   [ ] 1  APP-DB02                     HV-NODE-01   Off          30 GB   ExtSwitch
   [ ] 2  APP-WEB01                    HV-NODE-01   Running      96 GB   ExtSwitch
-  Press a line's key to mark or unmark it (at most 2), Enter to take the marked lines, Esc to cancel.
+  [ ] 3  VM01-path                    HV-NODE-01   Off          40 GB   ExtSwitch
+  Press a line's key to mark or unmark it (at most 3), Enter to take the marked lines, Esc to cancel.
+  Marked: 0 of 3 that can be marked.
   [ ] 1  APP-DB02                     HV-NODE-01   Off          30 GB   ExtSwitch
   [x] 2  APP-WEB01                    HV-NODE-01   Running      96 GB   ExtSwitch
-  Press a line's key to mark or unmark it (at most 2), Enter to take the marked lines, Esc to cancel.
+  [ ] 3  VM01-path                    HV-NODE-01   Off          40 GB   ExtSwitch
+  Press a line's key to mark or unmark it (at most 3), Enter to take the marked lines, Esc to cancel.
+  Marked: 1 of 3 that can be marked.
 
   Which node of the cluster?
 
@@ -101,8 +135,8 @@ APP-WEB01 HV-NODE-01 Running 96 GB 16.1      ExtSwitch no           came from AZ
   ASK     > [y/N]
   TYPED y
 
-  STEP 1/4  O.1  Check
-  [░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░]  0/4 steps
+  TASK 1/4  O.1  Check
+  [░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░]  0/4 tasks
       What: reads APP-WEB01 again by its id, the destination as it is now, the processors of both sides and the folder there, and asks Hyper-V whether the move can be made (Compare-VM, the dry run of a move). It changes nothing.
       Why:  everything that stops the move is found here, before anything is changed.
   INFO  APP-WEB01 moves from this server to AZL-N1, into the folder C:\ClusterStorage\Volume1\APP-WEB01
@@ -111,11 +145,11 @@ APP-WEB01 HV-NODE-01 Running 96 GB 16.1      ExtSwitch no           came from AZ
   INFO  its automatic start action when its server starts: StartIfRunning
   INFO  card 'Network Adapter' (00155D100002): on the switch 'ExtSwitch' now; it goes on the switch of that name on AZL-N1; untagged
   INFO  room on C:\ClusterStorage\Volume1: 2.54 TB free on the volume
-  INFO  APP-WEB01 answers a ping at 10.20.30.12 now: step Verify asks it again after the move.
+  INFO  APP-WEB01 answers a ping at 10.20.30.12 now: task Verify asks it again after the move.
   OK    checked: nothing stops the move
 
-  STEP 2/4  O.2  Move  [MOVES A VM]  [PLACES A VM ON THE NODE AZL-N1]
-  [████████░░░░░░░░░░░░░░░░░░░░░░]  1/4 steps
+  TASK 2/4  O.2  Move  [MOVES A VM]  [PLACES A VM ON THE NODE AZL-N1]
+  [████████░░░░░░░░░░░░░░░░░░░░░░]  1/4 tasks
       What: moves APP-WEB01 with its disks (96 GB) from this server to the node AZL-N1, into C:\ClusterStorage\Volume1\APP-WEB01.
             It keeps running.
             card 'Network Adapter': on the switch 'ExtSwitch' on AZL-N1
@@ -127,11 +161,12 @@ APP-WEB01 HV-NODE-01 Running 96 GB 16.1      ExtSwitch no           came from AZ
   ASK     > [y/N]
   TYPED y
   INFO  The move of APP-WEB01 to AZL-N1 starts now (96 GB on disk). Hyper-V shows the progress in its own bar. Leave this window open until the move has ended.
-  INFO  If this window closes during a move, Hyper-V may finish or stop it. The next start of phase 5 shows where the VM is and offers what is left.
+  INFO  If this window closes during a move, Hyper-V may finish or stop it. The next start of step 5 shows where the VM is and offers what is left.
+  INFO  card 'Network Adapter': on 'ExtSwitch' on AZL-N1
   OK    checked: APP-WEB01 is on AZL-N1, running as before, and on no other server that was asked
 
-  STEP 3/4  O.3  Under the cluster's care  [CHANGES THE CLUSTER]
-  [███████████████░░░░░░░░░░░░░░░]  2/4 steps
+  TASK 3/4  O.3  Under the cluster's care  [CHANGES THE CLUSTER]
+  [███████████████░░░░░░░░░░░░░░░]  2/4 tasks
       What: puts APP-WEB01 under the care of the cluster AZL-OLD: the cluster makes a role for it, named 'APP-WEB01' as before, restarts it when a node fails and may move it between its nodes.
       Why:  a VM on a node that the cluster does not care for stops with its node.
       Command: Add-ClusterVirtualMachineRole -Cluster 'azl-old.corp.example' -VMId '9b45fb77-3ce8-3401-0c66-c152979951db' -Name 'APP-WEB01'
@@ -139,11 +174,10 @@ APP-WEB01 HV-NODE-01 Running 96 GB 16.1      ExtSwitch no           came from AZ
   Put APP-WEB01 under the cluster's care?
   ASK     > [y/N]
   TYPED y
-  INFO  The wizard does not set again: priority Medium (2000), preferred owners none, anti-affinity classes none, failover threshold and period 1 in 6 hours, failback Prevent. The cluster's administrator sets them in Failover Cluster Manager.
   OK    checked: the cluster cares for APP-WEB01 now: its role 'APP-WEB01' is Online, the VM is Running
 
-  STEP 4/4  O.4  Verify
-  [██████████████████████░░░░░░░░]  3/4 steps
+  TASK 4/4  O.4  Verify
+  [██████████████████████░░░░░░░░]  3/4 tasks
       What: reads where APP-WEB01 is now (this server and every usable node), its MAC addresses, whether it answers a ping where it did before the move, and the folder it left. It changes nothing.
       Why:  a move is done when its result is read back, not when the command ended.
   INFO  the folder V:\Hyper-V\APP-WEB01 on this server is gone
@@ -151,7 +185,7 @@ APP-WEB01 HV-NODE-01 Running 96 GB 16.1      ExtSwitch no           came from AZ
 
   ========================================================================
   Move APP-WEB01 to the cluster
-  Step  Name                                             Result Time
+  Task  Name                                             Result Time
   O.1   Check                                            OK     00:00
   O.2   Move                                             OK     00:00
   O.3   Under the cluster's care                         OK     00:00
@@ -160,10 +194,8 @@ APP-WEB01 HV-NODE-01 Running 96 GB 16.1      ExtSwitch no           came from AZ
   totals: 4 done, 0 failed, 0 not done
 
 ==== THE VMS OF THIS RUN =====================================================
-
-VM        Result Time  Now on
---        ------ ----  ------
-APP-WEB01 moved  00:00 AZL-N1
+  INFO  APP-WEB01 (now on AZL-N1, moved in 00:00): moved
+  INFO  Time: "moved in" is how long Hyper-V's move of the VM (Move-VM) took. The time of a task in the results table of each VM is the time the task worked: it holds the reads and checks of the task, and leaves out the time that its questions waited for your answer.
 
   ASK     Enter = back to the first page
   TYPED <Enter>
@@ -173,15 +205,41 @@ APP-WEB01 moved  00:00 AZL-N1
 
   What would you like to do?
 
-     1) Phase 1 - Set up this node         done (2026-12-08 09:00)
-     2) Phase 2 - Link with the cluster    done (2026-12-08 09:00)
-     3) Phase 3 - Scan both sides          done (2026-12-08 09:00)
-     4) Phase 4 - Create the report        done (2026-12-08 09:00)
-     5) Phase 5 - Move VMs                 done (2026-12-08 09:00)
-     6) Check the test VM: is it ready to move?
-     7) Prepare the test VM for a move (the ISO leaves it)
-     8) Settings: show them, or have the questions asked again
-     9) Exit
+  Helpers
+     R) Day 0: validate this server and this account before anything else (it only reads)
+     D) Storage: make a RAID drive for the VMs (before step 1, only where it is needed)
+     T) Check the test VM: is it ready to move?
+     P) Prepare the test VM for a move (the ISO leaves it)
+     F) Fix issues: helpers for what the report found on the VMs (each is explained and asked)
+     S) Settings: show them, or have the questions asked again
+     L) Logs: collect them in one zip for support (it only reads, and writes one zip file)
+     U) Update: put a newer version of the wizard into this folder (what you have done stays)
+     I) Import: bring what an earlier install saved into this folder (its folder is not changed)
+     X) Exit
+
+  Chapter 1 - The loaner: prepare it, scan the workloads, move the first workloads
+ √   1) Step 1 - Set up this node            done (step ended 2026-12-08 09:00)
+ √   2) Step 2 - Link with the cluster       done (step ended 2026-12-08 09:00)
+ √   3) Step 3 - Scan both sides             done (step ended 2026-12-08 09:00)
+ √   4) Step 4 - Create the report           done (step ended 2026-12-08 09:00)
+ √   5) Step 5 - Move VMs                    done (step ended 2026-12-08 09:00)
+     6) Step 6 - Migration report            not run yet
+
+  Chapter 2 - The new cluster: free one node, build the cluster on it, bring the others over
+     7) Step 7 - Check the requirements      not run yet
+     8) Step 8 - Give the rights             not run yet
+     9) Step 9 - Set the parameters          not run yet
+    10) Step 10 - Check the plan             not run yet
+    11) Step 11 - Pause one node             not run yet
+    12) Step 12 - Hand over the paused node  not run yet
+    13) Step 13 - Check a server             not run yet
+    14) Step 14 - Install a server           not run yet
+    15) Step 15 - Form the cluster           not run yet
+    16) Step 16 - Add a server               not run yet
+    17) Step 17 - Take down the old cluster  not run yet
+
+  Marks: √ done   ! not complete, stopped or failed   ~ has dry-run tasks   no mark: not run yet
+  Status: chapter 1: 5 of 6 steps done; chapter 2: 0 of 11 steps done
 
   ASK       choice # [4]
-  TYPED 9
+  TYPED X

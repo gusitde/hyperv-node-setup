@@ -1,4 +1,4 @@
-# Steps 1.7 and 1.8: the installation ISO and the VM.
+# Tasks 1.7 and 1.8: the installation ISO and the VM.
 
 # True when two files hold the same content (the SHA-256 of both is compared).
 function Test-SameFileContent {
@@ -17,10 +17,10 @@ function Assert-KeptIso {
         Write-Line 'INFO' "A file named $Target is there already: its content is compared with the ISO (this can take a minute) ..."
         $same = Test-SameFileContent -One $Source -Other $Target
     }
-    if (-not $same) { throw "A different file named $Target already exists. Rename or remove it, then choose phase 1 again." }
+    if (-not $same) { throw "A different file named $Target already exists. Rename or remove it, then choose step 1 again." }
     $open = Get-IsoOpenText -Path $Target
     if (-not $open) { return }
-    throw ("The file $Target is the same ISO, but $open. Remove it, then choose phase 1 again: the ISO is copied again.")
+    throw ("The file $Target is the same ISO, but $open. Remove it, then choose step 1 again: the ISO is copied again.")
 }
 
 # Who besides the trusted accounts can change an ISO file, as the end of a sentence; '' when nobody.
@@ -39,7 +39,7 @@ function Assert-IsoInPlace {
     $open = Get-IsoOpenText -Path $Target
     if (-not $open) { return }
     throw ("The ISO $Target was given at its place on the data volume, but $open. Remove it, give the ISO from a folder that " +
-        'only administrators can change, then choose phase 1 again: the ISO is copied again.')
+        'only administrators can change, then choose step 1 again: the ISO is copied again.')
 }
 
 # Removes the file of a copy that was not finished; says what is left, as a sentence for the error.
@@ -113,14 +113,14 @@ function Get-VhdPath {
 
 # Builds the test VM. Its folder, the folder of its disk and the folder of its configuration (New-VM
 # -Path puts it into <Root>\<VM>\Virtual Machines) are not used when they are there already with an
-# owner that is not a trusted account: the step fails before anything is put there.
+# owner that is not a trusted account: the task fails before anything is put there.
 function New-NodeVM {
     param($Cfg, [string]$Iso)
     $vhd = Get-VhdPath $Cfg
     $vmDir = Join-Path $Cfg.Root $Cfg.VMName
     $dirs = @($vmDir, (Join-Path $vmDir 'Virtual Hard Disks'), (Join-Path $vmDir 'Virtual Machines'))
     foreach ($dir in $dirs) { Assert-FolderOwner -Path $dir }
-    if (Test-Path -LiteralPath $vhd) { throw "$vhd already exists but no VM named $($Cfg.VMName) does. Move or delete the file, then choose phase 1 again." }
+    if (Test-Path -LiteralPath $vhd) { throw "$vhd already exists but no VM named $($Cfg.VMName) does. Move or delete the file, then choose step 1 again." }
     try {
         $vhdDir = $vhd -replace '[\\/][^\\/]+$', ''
         if ($vhdDir -and -not (Test-Path -LiteralPath $vhdDir)) { $null = New-Item -ItemType Directory -Path $vhdDir -Force }
@@ -145,8 +145,8 @@ function Undo-NodeVM {
     $left = @()
     if (Get-VM -Name $Cfg.VMName -ErrorAction SilentlyContinue) { $left += "the VM $($Cfg.VMName)" }
     if (Test-Path -LiteralPath $Vhd) { $left += $Vhd }
-    if ($left.Count -eq 0) { return 'The half-made VM and its disk were removed; choose phase 1 again.' }
-    return ('Still there, remove by hand before phase 1 is chosen again: ' + ($left -join ' and '))
+    if ($left.Count -eq 0) { return 'The half-made VM and its disk were removed; choose step 1 again.' }
+    return ('Still there, remove by hand before step 1 is chosen again: ' + ($left -join ' and '))
 }
 
 function Set-NodeVMSettings {
@@ -165,9 +165,9 @@ function Set-NodeVMSettings {
     if ([int]$Cfg.VMVlanId -gt 0) { $null = Set-VMNetworkAdapterVlan -VMName $Cfg.VMName -Access -VlanId ([int]$Cfg.VMVlanId) }
 }
 
-# The dry-run line of step 1.7. DONE when the ISO is in its place already: given there (it is used as
+# The dry-run line of task 1.7. DONE when the ISO is in its place already: given there (it is used as
 # it is), or a file of its name is there with the same size as the ISO (only the sizes are compared
-# here, which is quick; the step compares the content before it keeps the file). Else TODO.
+# here, which is quick; the task compares the content before it keeps the file). Else TODO.
 function Write-IsoPlanLine {
     param($Cfg)
     $source = "$($Cfg.IsoPath)"
@@ -181,10 +181,10 @@ function Write-IsoPlanLine {
     catch { $size = $null }
     if ($null -eq $size) { Write-Line 'TODO' "1.7 ISO: copy $source to $($Cfg.IsoDir)"; return }
     Write-Line 'DONE' ("1.7 ISO: $target is there already, with the same size as $source ($(Format-Size $size); only the sizes are compared " +
-        'here, the step compares the content before it keeps the file)')
+        'here, the task compares the content before it keeps the file)')
 }
 
-# Steps 1.7 and 1.8 in the dry run: the ISO and the VM's size, checked before anything is built.
+# Tasks 1.7 and 1.8 in the dry run: the ISO and the VM's size, checked before anything is built.
 # Returns @{ Missing; Blocked }.
 function Test-VMInputs {
     param($Cfg)

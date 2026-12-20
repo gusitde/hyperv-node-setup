@@ -7,7 +7,7 @@ BeforeAll {
     . (Join-Path $PSScriptRoot 'Helpers/Load.ps1')
     $script:Gate = 'The wizard did not write to the computer account {0}: what it was to write there is not the file service or the ' +
         "migration service of a computer. That is the wizard's own check, not a refusal of Active Directory. Nothing was written to this " +
-        'account, and no commands were saved for it: do not make this change by hand. Choose phase 2 again; when it stays so, keep the log ' +
+        'account, and no commands were saved for it: do not make this change by hand. Choose step 2 again; when it stays so, keep the log ' +
         'and have the cluster looked at.'
     # The mock of the write hands over to the real function: its gate decides, and its searcher is the counting stand-in.
     function script:Install-RealGate {
@@ -94,7 +94,7 @@ Describe 'Set-LinkAccount: a write that the gate refuses' {
     }
 }
 
-Describe 'Phase 2: the gate refuses a write in a whole run' {
+Describe 'Step 2: the gate refuses a write in a whole run' {
     BeforeEach {
         Reset-HV
         Install-HVMocks
@@ -108,9 +108,9 @@ Describe 'Phase 2: the gate refuses a write in a whole run' {
         $global:HVWorld.ClusterResult.Nodes[2].Name = "AZL-N3.x'+(Start-Process calc)+'"
     }
 
-    It 'the step of this host fails with the sentence of the gate: exit 3, nothing written, no commands file, no record' {
+    It 'the task of this host fails with the sentence of the gate: exit 3, nothing written, no commands file, no record' {
         Invoke-HVLinkRun | Should -Be 3
-        $fail = 'FAIL Step 2.3 Account HV-NODE-01 failed: ' + ($script:Gate -f 'HV-NODE-01')
+        $fail = 'FAIL Task 2.3 Account HV-NODE-01 failed: ' + ($script:Gate -f 'HV-NODE-01')
         @($global:HVLines | Where-Object { $_ -ceq $fail }).Count | Should -Be 1
         (Get-HVLineMatch 'Active Directory refused|Domain Admins may').Count | Should -Be 0
         $global:SecSearched | Should -Be 0
@@ -118,7 +118,7 @@ Describe 'Phase 2: the gate refuses a write in a whole run' {
         @(Get-HVRecord).Count | Should -Be 0
         Get-HVCallCount 'Invoke-TicketPurge' | Should -Be 0
         (Get-HVConsoleMatch '^  2\.3 +Account HV-NODE-01 +FAIL ').Count | Should -Be 1
-        (Get-HVConsoleMatch '^  2\.4[ab] +Account AZL-N[12] +LEFT').Count | Should -Be 2 -Because 'the steps after the failed one are not reached'
+        (Get-HVConsoleMatch '^  2\.4[ab] +Account AZL-N[12] +LEFT').Count | Should -Be 2 -Because 'the tasks after the failed one are not reached'
         (Get-HVConsoleMatch '^  2\.(5|6) +\S+ +LEFT').Count | Should -Be 2
     }
 }

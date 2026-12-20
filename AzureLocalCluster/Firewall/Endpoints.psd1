@@ -1,0 +1,107 @@
+# The addresses that a deployment of Azure Local must reach, as Microsoft and Dell publish them. They are copied here
+# with the date that each list names, so that the wizard can test them on a server that reaches no list. The lists
+# change: before a deployment compare the dates with the lists themselves.
+#   East US: github.com/Azure/AzureStack-Tools, HCI/EastUSendpoints/eastus-hci-endpoints.md
+#   Dell:    github.com/Azure/AzureStack-Tools, HCI/OEMEndpoints/Dell/DellAzureLocalEndpoints.md
+# For: both = for the deployment and after it; deployment = for the deployment only; after = after it only.
+# Checker: the name of the region as Microsoft's own checker takes it (its help writes it so).
+# Written by a tool from the lists as they were read on 16 December 2026; do not edit it by hand.
+@{
+    Region = @{ Name = 'eastus'; Text = 'East US'; Checker = 'EastUS'; Updated = 'November 27th, 2025'
+        Source = 'github.com/Azure/AzureStack-Tools: HCI/EastUSendpoints/eastus-hci-endpoints.md' }
+    Maker = @{ Name = 'Dell'; Updated = 'March 19, 2025'
+        Source = 'github.com/Azure/AzureStack-Tools: HCI/OEMEndpoints/Dell/DellAzureLocalEndpoints.md' }
+    RegionRows = @(
+      @{ Id = 1; Part = 'AKS infra'; Address = 'mcr.microsoft.com'; Port = 443; For = 'both' },
+      @{ Id = 2; Part = 'AKS infra'; Address = 'westus.data.mcr.microsoft.com'; Port = 443; For = 'both' },
+      @{ Id = 3; Part = 'AKS infra'; Address = 'northeurope.data.mcr.microsoft.com'; Port = 443; For = 'both' },
+      @{ Id = 4; Part = 'AKS infra'; Address = 'westeurope.data.mcr.microsoft.com'; Port = 443; For = 'both' },
+      @{ Id = 5; Part = 'AKS infra'; Address = 'azurearcfork8s.azurecr.io'; Port = 443; For = 'both' },
+      @{ Id = 6; Part = 'AKS infra'; Address = 'linuxgeneva-microsoft.azurecr.io'; Port = 443; For = 'both' },
+      @{ Id = 7; Part = 'AKS infra'; Address = 'azurearcfork8sdev.azurecr.io'; Port = 443; For = 'both' },
+      @{ Id = 8; Part = 'AKS infra'; Address = 'hybridaks.azurecr.io'; Port = 443; For = 'both' },
+      @{ Id = 9; Part = 'AKS infra'; Address = 'aszk8snetworking.azurecr.io'; Port = 443; For = 'both' },
+      @{ Id = 10; Part = 'AKS infra'; Address = '*.do.dsp.mp.microsoft.com'; Port = 443; For = 'both' },
+      @{ Id = 11; Part = 'AKS infra'; Address = '*.prod.do.dsp.mp.microsoft.com'; Port = 443; For = 'both' },
+      @{ Id = 12; Part = 'AKS infra'; Address = 'eastus.dp.kubernetesconfiguration.azure.com'; Port = 443; For = 'deployment' },
+      @{ Id = 13; Part = 'AKS infra'; Address = 'sts.windows.net'; Port = 443; For = 'both' },
+      @{ Id = 14; Part = 'AKS infra'; Address = 'ecpacr.azurecr.io'; Port = 443; For = 'both' },
+      @{ Id = 15; Part = 'AKS infra'; Address = 'raw.githubusercontent.com'; Port = 443; For = 'both' },
+      @{ Id = 16; Part = 'ARB infra'; Address = 'msk8s.api.cdp.microsoft.com'; Port = 443; For = 'both' },
+      @{ Id = 17; Part = 'ARB infra'; Address = 'msk8s.sb.tlu.dl.delivery.mp.microsoft.com'; Port = 443; For = 'both' },
+      @{ Id = 18; Part = 'ARB infra'; Address = 'time.windows.com'; Port = 123; For = 'both' },
+      @{ Id = 19; Part = 'ARB infra'; Address = 'k8connecthelm.azureedge.net'; Port = 443; For = 'both' },
+      @{ Id = 20; Part = 'ARB infra'; Address = 'kvamanagementoperator.azurecr.io'; Port = 443; For = 'both' },
+      @{ Id = 21; Part = 'ARB infra'; Address = 'packages.microsoft.com'; Port = 443; For = 'both' },
+      @{ Id = 22; Part = 'ARB infra'; Address = 'k8sconnectcsp.azureedge.net'; Port = 443; For = 'both' },
+      @{ Id = 23; Part = 'ARB infra'; Address = '*.prod.hot.ingest.monitor.core.windows.net'; Port = 443; For = 'both' },
+      @{ Id = 24; Part = 'ARB infra'; Address = 'prod5.prod.hot.ingestion.msftcloudes.com'; Port = 443; For = 'both' },
+      @{ Id = 25; Part = 'ARB infra'; Address = 'eastus.dp.prod.appliances.azure.com'; Port = 443; For = 'deployment' },
+      @{ Id = 26; Part = 'Arc agent'; Address = 'download.microsoft.com'; Port = 443; For = 'both' },
+      @{ Id = 27; Part = 'Arc agent'; Address = 'pas.windows.net'; Port = 443; For = 'both' },
+      @{ Id = 28; Part = 'Arc agent'; Address = 'guestnotificationservice.azure.com'; Port = 443; For = 'both' },
+      @{ Id = 29; Part = 'Arc agent'; Address = 'gbl.his.arc.azure.com'; Port = 443; For = 'both' },
+      @{ Id = 30; Part = 'Arc agent'; Address = 'eus.his.arc.azure.com'; Port = 443; For = 'both' },
+      @{ Id = 31; Part = 'Arc agent'; Address = 'eastus-gas.guestconfiguration.azure.com'; Port = 443; For = 'both' },
+      @{ Id = 32; Part = 'Arc agent'; Address = 'agentserviceapi.guestconfiguration.azure.com'; Port = 443; For = 'both' },
+      @{ Id = 33; Part = 'Arc agent'; Address = 'azgn*.servicebus.windows.net'; Port = 443; For = 'both' },
+      @{ Id = 34; Part = 'Arc agent'; Address = '*.servicebus.windows.net'; Port = 443; For = 'both' },
+      @{ Id = 35; Part = 'WAC'; Address = '*.waconazure.com'; Port = 443; For = 'after' },
+      @{ Id = 36; Part = 'Arc gateway'; Address = 'yourarcgatewayendpointid.gw.arc.azure.com'; Port = 443; For = 'both' },
+      @{ Id = 37; Part = 'authentication'; Address = 'login.microsoftonline.com'; Port = 443; For = 'both' },
+      @{ Id = 38; Part = 'authentication'; Address = 'graph.windows.net'; Port = 443; For = 'both' },
+      @{ Id = 39; Part = 'authentication'; Address = 'graph.microsoft.com'; Port = 443; For = 'both' },
+      @{ Id = 40; Part = 'authentication'; Address = 'login.windows.net'; Port = 443; For = 'both' },
+      @{ Id = 41; Part = 'authentication'; Address = 'eastus.login.microsoft.com'; Port = 443; For = 'deployment' },
+      @{ Id = 42; Part = 'benefits'; Address = 'crl3.digicert.com'; Port = 80; For = 'both' },
+      @{ Id = 43; Part = 'benefits'; Address = 'crl4.digicert.com'; Port = 80; For = 'both' },
+      @{ Id = 44; Part = 'deployment'; Address = 'www.powershellgallery.com'; Port = 443; For = 'both' },
+      @{ Id = 45; Part = 'deployment'; Address = 'portal.azure.com'; Port = 443; For = 'both' },
+      @{ Id = 46; Part = 'deployment'; Address = '*.blob.core.windows.net'; Port = 443; For = 'both' },
+      @{ Id = 47; Part = 'deployment'; Address = 'hciarcvmscontainerregistry.azurecr.io'; Port = 443; For = 'both' },
+      @{ Id = 48; Part = 'deployment'; Address = 'azurestackreleases.download.prss.microsoft.com'; Port = 443; For = 'both' },
+      @{ Id = 49; Part = 'authentication'; Address = 'yourhcikeyvaultname.vault.azure.net'; Port = 443; For = 'both' },
+      @{ Id = 50; Part = 'deployment'; Address = 'settings-win.data.microsoft.com'; Port = 443; For = 'both' },
+      @{ Id = 51; Part = 'diag & billing'; Address = 'dp.stackhci.azure.com'; Port = 443; For = 'both' },
+      @{ Id = 52; Part = 'diag & billing'; Address = 'licensing.platform.edge.azure.com'; Port = 443; For = 'both' },
+      @{ Id = 53; Part = 'diag & billing'; Address = 'billing.platform.edge.azure.com'; Port = 443; For = 'both' },
+      @{ Id = 54; Part = 'diag & billing'; Address = 'azurestackhci.azurefd.net'; Port = 443; For = 'both' },
+      @{ Id = 55; Part = 'management'; Address = 'management.azure.com'; Port = 443; For = 'both' },
+      @{ Id = 56; Part = 'monitoring'; Address = 'global.prod.microsoftmetrics.com'; Port = 443; For = 'both' },
+      @{ Id = 57; Part = 'monitoring'; Address = 'prod5.prod.microsoftmetrics.com'; Port = 443; For = 'both' },
+      @{ Id = 58; Part = 'monitoring'; Address = 'dc.services.visualstudio.com'; Port = 443; For = 'both' },
+      @{ Id = 59; Part = 'monitoring'; Address = 'qos.prod.warm.ingest.monitor.core.windows.net'; Port = 443; For = 'both' },
+      @{ Id = 60; Part = 'monitoring'; Address = 'eastus-shared.prod.warm.ingest.monitor.core.windows.net'; Port = 443; For = 'deployment' },
+      @{ Id = 61; Part = 'monitoring'; Address = 'westus-shared.prod.warm.ingest.monitor.core.windows.net'; Port = 443; For = 'deployment' },
+      @{ Id = 62; Part = 'monitoring'; Address = 'gcs.prod.monitoring.core.windows.net'; Port = 443; For = 'both' },
+      @{ Id = 63; Part = 'monitoring'; Address = 'adhs.events.data.microsoft.com'; Port = 443; For = 'both' },
+      @{ Id = 64; Part = 'monitoring'; Address = 'v20.events.data.microsoft.com'; Port = 443; For = 'both' },
+      @{ Id = 65; Part = 'deployment'; Address = 'aka.ms'; Port = 443; For = 'both' },
+      @{ Id = 66; Part = 'CRLs'; Address = 'crl.microsoft.com/pkiinfra'; Port = 80; For = 'both' },
+      @{ Id = 67; Part = 'CRLs'; Address = 'http://www.microsoft.com/pkiops'; Port = 80; For = 'both' },
+      @{ Id = 68; Part = 'CRLs'; Address = 'ctldl.windowsupdate.com'; Port = 80; For = 'both' },
+      @{ Id = 69; Part = 'Microsoft Update'; Address = 'go.microsoft.com'; Port = 443; For = 'both' },
+      @{ Id = 70; Part = 'Microsoft Defender'; Address = '*.endpoint.security.microsoft.com'; Port = 443; For = 'both' },
+      @{ Id = 71; Part = 'authentication'; Address = 'login.microsoft.com'; Port = 443; For = 'both' },
+      @{ Id = 72; Part = 'AKS infra'; Address = '*.blob.storage.azure.net'; Port = 443; For = 'both' },
+      @{ Id = 73; Part = 'AKS infra'; Address = 'https://eastus.obo.arc.azure.com'; Port = 8084; For = 'after' },
+      @{ Id = 74; Part = 'CRLs'; Address = 'oneocsp.microsoft.com'; Port = 80; For = 'both' },
+      @{ Id = 75; Part = 'CRLs'; Address = 'ts-crl.ws.symantec.com'; Port = 80; For = 'both' },
+      @{ Id = 76; Part = 'CRLs'; Address = 'ts-ocsp.ws.symantec.com'; Port = 80; For = 'both' },
+      @{ Id = 77; Part = 'CRLs'; Address = 's.symcd.com'; Port = 80; For = 'both' },
+      @{ Id = 78; Part = 'CRLs'; Address = 'ocsp.digicert.com'; Port = 80; For = 'both' },
+      @{ Id = 79; Part = 'CRLs'; Address = 'ocsp.globalsign.com'; Port = 80; For = 'both' },
+      @{ Id = 80; Part = 'CRLs'; Address = 'ocsp2.globalsign.com'; Port = 80; For = 'both' },
+      @{ Id = 81; Part = 'AKS infra'; Address = 'hciarcvmsstorage.z13.web.core.windows.net'; Port = 443; For = 'both' },
+      @{ Id = 82; Part = 'AKS infra'; Address = 'www.msftconnecttest.com/connecttest.txt'; Port = 80; For = 'deployment' },
+      @{ Id = 83; Part = 'AKS infra'; Address = 'edgesupprd.trafficmanager.net'; Port = 443; For = 'both' },
+      @{ Id = 84; Part = 'AKS infra'; Address = 'azurewatsonanalysis-prod.core.windows.net'; Port = 443; For = 'both' },
+      @{ Id = 85; Part = 'ARB infra'; Address = 'arcplatformcliextprod.z13.web.core.windows.net'; Port = 443; For = 'both' }
+    )
+    MakerRows = @(
+      @{ Id = 1; Part = 'SBE manifest'; Address = 'downloads.dell.com/folderdatastore/apex-cp-azure/prod01/SBE_Discovery_Dell.xml'; Port = 443; For = 'both' },
+      @{ Id = 2; Part = 'SBE manifest redirection'; Address = 'aka.ms/AzureStackSBEUpdate/DellEmc'; Port = 443; For = 'both' },
+      @{ Id = 3; Part = 'certificate revocation'; Address = 'http://crl3.digicert.com/*'; Port = 80; For = 'both' },
+      @{ Id = 4; Part = 'certificate revocation'; Address = 'http://crl4.digicert.com/*'; Port = 80; For = 'both' }
+    )
+}

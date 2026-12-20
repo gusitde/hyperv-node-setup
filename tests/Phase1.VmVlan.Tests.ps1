@@ -1,10 +1,10 @@
-# The VLAN of the test VM's network card (VMVlanId): its limits, the VM step, the plan line, the question of the wizard,
+# The VLAN of the test VM's network card (VMVlanId): its limits, the VM task, the plan line, the question of the wizard,
 # the readiness check that reads it, and its default: the driver VLAN of the ports.
 
 BeforeAll { . (Join-Path $PSScriptRoot 'Helpers/Load.ps1') }
 AfterAll { Restore-HVEnvironment }
 
-Describe 'VMVlanId: limits, the VM step and the plan' {
+Describe 'VMVlanId: limits, the VM task and the plan' {
     BeforeEach {
         Reset-HV -Kind 'running'
         Install-HVMocks
@@ -15,7 +15,7 @@ Describe 'VMVlanId: limits, the VM step and the plan' {
     ) {
         (Test-SettingValue -Spec (Get-SettingSpec 'VMVlanId') -Value $V).Ok | Should -Be $Ok
     }
-    It 'a VM VLAN of 30 is set on the VM adapter in the VM step' {
+    It 'a VM VLAN of 30 is set on the VM adapter in the VM task' {
         Invoke-HVPortsPhase @{ VMVlanId = 30 } | Should -Be 0
         Should -Invoke Set-VMNetworkAdapterVlan -Times 1 -Exactly -ParameterFilter { $VMName -eq 'VM01' -and $Access -and $VlanId -eq 30 }
     }

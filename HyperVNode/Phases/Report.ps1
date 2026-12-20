@@ -1,7 +1,7 @@
-# Phase 4: create the report. It is made from the saved scan of phase 3: it reads one file and
+# Step 4: create the report. It is made from the saved scan of step 3: it reads one file and
 # writes one page; no server is touched.
 
-# Step 4.1: every VM of the cluster is marked against this host, and the fit is worked out.
+# Task 4.1: every VM of the cluster is marked against this host, and the fit is worked out.
 function Set-ReportSizing {
     param($Ctx)
     $saved = $Ctx.Saved
@@ -14,9 +14,9 @@ function Set-ReportSizing {
     Write-ReportFitVerdict -Data $Ctx.Data
 }
 
-# The check of 4.1 says what the sizing found. It cannot fail the step, on purpose: a fit that
+# The check of 4.1 says what the sizing found. It cannot fail the task, on purpose: a fit that
 # cannot be judged (this host's memory or volume could not be read) is a result the report states,
-# not a failed step. A sizing that cannot be made at all throws in the action.
+# not a failed task. A sizing that cannot be made at all throws in the action.
 function Test-ReportSizing {
     param($Ctx)
     $fit = $Ctx.Data.fit
@@ -25,22 +25,22 @@ function Test-ReportSizing {
     return (New-StepCheck -Ok $true -Good $text)
 }
 
-# Step 4.2: the data a move carries and the time it takes. The check says the figures. It cannot
-# fail the step, on purpose: an estimate without a rate is a result the report states.
+# Task 4.2: the data a move carries and the time it takes. The check says the figures. It cannot
+# fail the task, on purpose: an estimate without a rate is a result the report states.
 function Test-ReportMove {
     param($Ctx)
     $e = $Ctx.Data.estimate
     return (New-StepCheck -Ok $true -Good "$(Format-GB $e.dataGB) to transfer; $(Get-ReportTimeText $e); rate $($e.basis)")
 }
 
-# Step 4.3: the findings.
+# Task 4.3: the findings.
 function Test-ReportFindings {
     param($Ctx)
     $count = @($Ctx.Data.checks).Count
     return (New-StepCheck -Ok ($count -gt 0) -Good "$count finding(s) are in the report" -Bad 'the report has no findings: its checks were not made')
 }
 
-# Step 4.4: the report page is written and, on a server with a desktop, opened.
+# Task 4.4: the report page is written and, on a server with a desktop, opened.
 function Write-ReportPage {
     param($Ctx)
     $Ctx.Page = Write-SizingReport -Data $Ctx.Data
@@ -60,7 +60,7 @@ function Test-ReportPage {
     return (New-StepCheck -Ok $there -Good "the page is there: $($Ctx.Page)" -Bad "the page is not there: $($Ctx.Page)")
 }
 
-# The steps of phase 4.
+# The tasks of step 4.
 function Get-ReportSteps {
     $steps = @()
     $one = @{ Id = '4.1'; Name = 'Sizing'; What = "marks every VM of the cluster against this host and adds up memory, disk and processors."
@@ -69,7 +69,7 @@ function Get-ReportSteps {
     $two = @{ Id = '4.2'; Name = 'Move time'; What = 'adds up the data a move carries and divides it by the rate of the path.'
         Why = 'this says how long the move windows must be.' }
     $steps += New-FlowStep @two -Action { param($c) Write-ReportMoveLine -Data $c.Data } -Check { param($c) Test-ReportMove -Ctx $c }
-    $three = @{ Id = '4.3'; Name = 'Checks'; What = 'lists what stops a VM, what needs a step first, and what is fine.'
+    $three = @{ Id = '4.3'; Name = 'Checks'; What = 'lists what stops a VM, what needs a task first, and what is fine.'
         Why = 'each finding in the report says what to do about it.' }
     $steps += New-FlowStep @three -Action { param($c) Write-ReportFindings -Checks $c.Data.checks } -Check { param($c) Test-ReportFindings -Ctx $c }
     $four = @{ Id = '4.4'; Name = 'Report page'; What = 'writes HyperV-Node.report.html next to the script: six tabs, no internet needed.'
@@ -91,7 +91,7 @@ function Get-ScanAgeDays {
 }
 
 # Which scan the report is made from, in one line; and a warning when that scan is a day old or
-# more (a phase 3 that failed leaves the scan of an earlier day in place).
+# more (a step 3 that failed leaves the scan of an earlier day in place).
 function Write-ReportSource {
     param($Saved)
     $text = "From the scan of $($Saved.Meta.scannedAt): $($Saved.HostSide.Name)"
@@ -100,20 +100,20 @@ function Write-ReportSource {
     Write-Line 'INFO' $text
     $age = Get-ScanAgeDays -ScannedAt "$($Saved.Meta.scannedAt)"
     if ($age -lt 1) { return }
-    Write-Line 'WARN' "This scan is $age day(s) old: the report shows both sides as they were then. Choose phase 3 first for the figures of today."
+    Write-Line 'WARN' "This scan is $age day(s) old: the report shows both sides as they were then. Choose step 3 first for the figures of today."
 }
 
-# Phase 4. Returns the exit code: 0 done, 1 there is no usable scan, 3 a step failed.
+# Step 4. Returns the exit code: 0 done, 1 there is no usable scan, 3 a task failed.
 function Invoke-PhaseReport {
     param($Cfg)
-    Write-Title 'Phase 4 - Create the report'
+    Write-Title 'Step 4 - Create the report'
     Write-Explain 'Makes the sizing report from the saved scan. It reads one file and writes one page; no server is touched.'
     $saved = Read-ScanFile
-    if ($saved.Error) { Write-Line 'FAIL' "Phase 4: $($saved.Error)."; return 1 }
+    if ($saved.Error) { Write-Line 'FAIL' "Step 4: $($saved.Error)."; return 1 }
     Write-ReportSource -Saved $saved
     $ctx = @{ Exit = $null; Cfg = $Cfg; Saved = $saved; Data = $null; Page = '' }
-    $run = Invoke-FlowSteps -Title 'Phase 4 - Create the report' -Steps (Get-ReportSteps) -Ctx $ctx
+    $run = Invoke-FlowSteps -Title 'Step 4 - Create the report' -Steps (Get-ReportSteps) -Ctx $ctx
     if ($run.Exit -ne 0) { return $run.Exit }
-    Write-Line 'OK' 'Phase 4 is complete. Nothing was moved. Nothing on the cluster was changed.'
+    Write-Line 'OK' 'Step 4 is complete. Nothing was moved. Nothing on the cluster was changed.'
     return 0
 }

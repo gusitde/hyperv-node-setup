@@ -1,8 +1,8 @@
-# Phase 1, the steps 1.1 to 1.4: what is done before Hyper-V runs. Each step says what it does and
+# Step 1, the tasks 1.1 to 1.4: what is done before Hyper-V runs. Each task says what it does and
 # why, is asked, done by its function in Setup/Apply, and checked by reading the server again
-# (Setup/Checks). $c is the state of the phase (New-SetupState); $c.Cfg holds the settings.
+# (Setup/Checks). $c is the state of the step (New-SetupState); $c.Cfg holds the settings.
 
-# Step 1.1: the ports get their short names.
+# Task 1.1: the ports get their short names.
 function New-SetupStepPorts {
     param($State)
     $renames = @($State.Renames | ForEach-Object { "  '$($_.Current)' -> $($_.Target)" })
@@ -15,7 +15,7 @@ function New-SetupStepPorts {
     return (New-FlowStep @step)
 }
 
-# What step 1.2 does to the place for the VMs, in words: what is erased, what gets the drive letter.
+# What task 1.2 does to the place for the VMs, in words: what is erased, what gets the drive letter.
 function Get-SetupStorageNotes {
     param($Cfg, $Pick, $Target)
     $made = "as one NTFS volume $($Cfg.DriveLetter): '$($Cfg.VolumeLabel)' (GPT, 64 KB clusters)"
@@ -35,7 +35,7 @@ function Get-SetupStorageNotes {
         "setting was found on $($Target.Key). What other programs keep there is not checked: change their paths to $($Cfg.DriveLetter):.")
 }
 
-# The commands behind step 1.2, for the place it works on.
+# The commands behind task 1.2, for the place it works on.
 function Get-SetupStorageCommand {
     param($Cfg, $Pick, $Target)
     $new = "New-Partition -UseMaximumSize -DriveLetter $($Cfg.DriveLetter); Format-Volume -FileSystem NTFS -AllocationUnitSize 65536"
@@ -48,7 +48,7 @@ function Get-SetupStorageCommand {
     return "Set-Partition -DiskNumber $($Target.DiskNumber) -PartitionNumber $($Target.PartitionNumber) -NewDriveLetter $($Cfg.DriveLetter)"
 }
 
-# Step 1.2: the place for the VMs becomes the data volume. Erasing a disk needs the typed yes.
+# Task 1.2: the place for the VMs becomes the data volume. Erasing a disk needs the typed yes.
 function New-SetupStepStorage {
     param($Cfg, $State)
     $erases = [bool]($State.Pick -or ($State.Target -and $State.Target.Kind -eq 'disk'))
@@ -62,7 +62,7 @@ function New-SetupStepStorage {
     return (New-FlowStep @step)
 }
 
-# Step 1.3: the two inbound firewall rules.
+# Task 1.3: the two inbound firewall rules.
 function New-SetupStepFirewall {
     param($State)
     $rules = @($State.FwMissing | ForEach-Object { "  $($_.Name)  (TCP $($_.Port))" })
@@ -76,26 +76,26 @@ function New-SetupStepFirewall {
     return (New-FlowStep @step)
 }
 
-# What step 1.4 says, by the state of the role: to install, only its commands missing, or
-# installed and waiting for the restart (then the step changes nothing and ends the phase there).
+# What task 1.4 says, by the state of the role: to install, only its commands missing, or
+# installed and waiting for the restart (then the task changes nothing and ends the step there).
 function Get-SetupRoleText {
     param([string]$Role)
     if ($Role -eq 'NoModule') {
         return @{ Changes = 'server'; Command = 'Install-WindowsFeature Hyper-V-PowerShell'
             What = 'adds the PowerShell commands of Hyper-V (the role itself is installed and running).'
-            Why = 'the steps 1.5 to 1.8 are made with these commands. No restart is needed for them.' }
+            Why = 'the tasks 1.5 to 1.8 are made with these commands. No restart is needed for them.' }
     }
     if ($Role -eq 'RestartPending') {
         return @{ Changes = ''; Command = ''
-            What = 'the Hyper-V role is installed, but Windows has not restarted since: the phase ends here until it has.'
-            Why = 'the hypervisor starts with Windows. The steps 1.5 to 1.10 need it running.' }
+            What = 'the Hyper-V role is installed, but Windows has not restarted since: the step ends here until it has.'
+            Why = 'the hypervisor starts with Windows. The tasks 1.5 to 1.10 need it running.' }
     }
     return @{ Changes = 'server'; Command = 'Install-WindowsFeature Hyper-V -IncludeManagementTools'; Marks = @('WINDOWS MUST RESTART')
-        What = 'installs the Hyper-V role with its management tools. The phase ends after this step: Windows must restart.'
+        What = 'installs the Hyper-V role with its management tools. The step ends after this task: Windows must restart.'
         Why = 'without the role this server can neither run nor receive VMs.' }
 }
 
-# Step 1.4: the Hyper-V role. It ends the phase when Windows must restart (exit code 10). With the
+# Task 1.4: the Hyper-V role. It ends the step when Windows must restart (exit code 10). With the
 # setting RestartIfNeeded, Windows restarts by itself only after the pass that installed the role;
 # when the role was installed earlier, the restart is asked with the typed yes.
 function New-SetupStepRole {

@@ -1,4 +1,4 @@
-# Phase 5, the row of a VM and where an id is (Move/Facts.ps1): Add-MoveRowFacts, Get-MoveRow, Get-MoveRows, Find-MoveVM,
+# Step 5, the row of a VM and where an id is (Move/Facts.ps1): Add-MoveRowFacts, Get-MoveRow, Get-MoveRows, Find-MoveVM,
 # Get-MovePlaces, Get-MoveRoleState and Wait-MoveUnclustered. What cannot be read goes into factsWhy and is never taken as fine.
 # All reads: no changing command ever runs. ASCII only.
 

@@ -1,4 +1,4 @@
-# Phase 5, flow O: a step of the way onto the cluster that is declined or fails: a no at O.2 or O.3, a move that fails, an older server whose
+# Step 5, flow O: a task of the way onto the cluster that is declined or fails: a no at O.2 or O.3, a move that fails, an older server whose
 # care was not proven, a repair that changes the running VM, and what the verify (O.4) finds. A role that cannot be made is in
 # Phase5.OutFailuresCare.Tests.ps1. A VM that arrives on a node without the cluster's care is said so in a WARN line and in the table, and it
 # ends the list. Every test says what was shown, which changing commands ran, where each VM is afterwards, and what the record file holds.
@@ -12,7 +12,7 @@ Describe 'flow O: a no of the operator' {
         $before = Get-HVOutRecordText
         $code = Invoke-HVOutRun -Answers @('1', '1', 'y', 'n')
         $code | Should -Be 2
-        Get-HVOutSaid '^INFO O\.2 Move: not done, by your answer\. Nothing was changed by this step\.$' | Should -Be 1
+        Get-HVOutSaid '^INFO O\.2 Move: not done, by your answer\. Nothing was changed by this task\.$' | Should -Be 1
         Get-HVOutSeen "Put APP-NEW01 under the cluster's care\?" | Should -Be 0
         Assert-HVOutChanges @{}
         Assert-HVOutWhere @{ 'APP-NEW01' = 'host' }
@@ -24,14 +24,14 @@ Describe 'flow O: a no of the operator' {
     It 'a no at the care (O.3): the VM is on the node without the cluster''s care, said in a WARN line and in the table; exit 1' {
         $code = Invoke-HVOutRun -Answers @('1', '1', 'y', 'y', 'n')
         $code | Should -Be 1
-        $warn = "^WARN APP-NEW01 is on AZL-N1 WITHOUT the cluster's care \(step O\.3 was declined\): the cluster does not restart it when its node fails, "
+        $warn = "^WARN APP-NEW01 is on AZL-N1 WITHOUT the cluster's care \(task O\.3 was declined\): the cluster does not restart it when its node fails, "
         Get-HVOutSaid ($warn + 'and an update run does not take it along$') | Should -Be 1
-        Get-HVOutSaid '^INFO O\.3 Under the cluster''s care: not done, by your answer\. Nothing was changed by this step\.$' | Should -Be 1
+        Get-HVOutSaid '^INFO O\.3 Under the cluster''s care: not done, by your answer\. Nothing was changed by this task\.$' | Should -Be 1
         Get-HVOutSaid '^OK +checked: APP-NEW01 is on AZL-N1 and on no other server that was asked, with its MAC addresses' | Should -Be 1
         Assert-HVOutChanges @{ 'Move-VM' = 1 }
         Assert-HVOutWhere @{ 'APP-NEW01' = 'azl-n1.corp.example'; 'APP-OFF01' = 'host' }
         $global:HVWorld.ClusterRoles.ContainsKey("$((Get-HVOutVm -Name 'APP-NEW01').VMId)".ToLower()) | Should -BeFalse
-        @(Get-HVOutEntries -Name 'APP-NEW01')[-1].result | Should -Be "moved, without the cluster's care: step O.3 was declined"
+        @(Get-HVOutEntries -Name 'APP-NEW01')[-1].result | Should -Be "moved, without the cluster's care: task O.3 was declined"
         $row = @(Get-HVOutEndRows)[0]
         $row.Result | Should -Be "moved; left on AZL-N1 without the cluster's care"
         $row.'Now on' | Should -Be 'AZL-N1'
@@ -53,11 +53,11 @@ Describe 'flow O: a no of the operator' {
 
 Describe 'flow O: a move that fails' {
     BeforeEach { Initialize-HVOut }
-    It 'Move-VM refuses: the step fails with its error, exit 3, the VM stays here, no role is made, the entry says not moved' {
+    It 'Move-VM refuses: the task fails with its error, exit 3, the VM stays here, no role is made, the entry says not moved' {
         $global:HVWorld.MoveFails = 'the move was refused by the node'
         $code = Invoke-HVOutRun -Answers @('1', '1', 'y', 'y', 'y')
         $code | Should -Be 3
-        Get-HVOutSaid '^FAIL Step O\.2 Move failed: the move was refused by the node$' | Should -Be 1
+        Get-HVOutSaid '^FAIL Task O\.2 Move failed: the move was refused by the node$' | Should -Be 1
         Get-HVOutSeen "Put APP-NEW01 under the cluster's care\?" | Should -Be 0
         Assert-HVOutChanges @{ 'Move-VM' = 1 }
         Assert-HVOutWhere @{ 'APP-NEW01' = 'host' }
@@ -90,12 +90,12 @@ Describe 'flow O: a move that fails' {
         Get-HVOutSeen 'Move APP-OFF01 to AZL-N1 now\?' | Should -Be 0
         @(Get-HVOutEntries -Name 'APP-OFF01').Count | Should -Be 0
     }
-    It 'the record is written before the move and read back: when it cannot be saved, the step fails and nothing is moved' {
+    It 'the record is written before the move and read back: when it cannot be saved, the task fails and nothing is moved' {
         $null = Set-HVMoveRecordBlock -Part 'write'
         $before = Get-HVOutRecordText
         $code = Invoke-HVOutRun -Answers @('1', '1', 'y', 'y', 'y')
         $code | Should -Be 3
-        Get-HVOutSaid '^FAIL Step O\.2 Move failed: the record could not be saved in .*HyperV-Node\.moves\.json: nothing is changed' | Should -Be 1
+        Get-HVOutSaid '^FAIL Task O\.2 Move failed: the record could not be saved in .*HyperV-Node\.moves\.json: nothing is changed' | Should -Be 1
         Assert-HVOutChanges @{}
         Assert-HVOutWhere @{ 'APP-NEW01' = 'host' }
         Get-HVOutRecordText | Should -Be $before
@@ -103,21 +103,21 @@ Describe 'flow O: a move that fails' {
 }
 
 Describe 'flow O: an older server whose care was not proven from here' {
-    It 'step O.3 is not offered: a WARN before the marking, the command shown, the first VM moves, the list ends after it; exit 1' {
+    It 'task O.3 is not offered: a WARN before the marking, the command shown, the first VM moves, the list ends after it; exit 1' {
         Initialize-HVOut -Care 'skipped'
         $global:HVWorld.HostBuild = '20348'
         $id = "$((Get-HVOutVm -Name 'APP-NEW01').VMId)"
         $code = Invoke-HVOutRun -Keys @('1', '2', 'Enter') -Answers @('1', '1', 'y', 'y')
         $code | Should -Be 1
         Get-HVOutSaid '^WARN This server runs Windows build 20348, older than AZL-N1 \(build 25398\)\. ' | Should -Be 1
-        Get-HVOutSaid '^WARN Step O\.3 is not offered: each VM arrives without the cluster''s care, and the list ends after the first one\. ' | Should -Be 1
-        Test-HVOutOrder @('Step O\.3 is not offered', 'Mark the VMs to move') | Should -BeTrue
+        Get-HVOutSaid '^WARN Task O\.3 is not offered: each VM arrives without the cluster''s care, and the list ends after the first one\. ' | Should -Be 1
+        Test-HVOutOrder @('Task O\.3 is not offered', 'Mark the VMs to move') | Should -BeTrue
         $how = "this server's Windows is older than AZL-N1's, and the cluster's care was not proven from here: on AZL-N1, run "
         Get-HVOutSaid ('^INFO O\.3 Under the cluster''s care: not done, ' + $how + "Add-ClusterVirtualMachineRole -VMId '$id'\. ") | Should -Be 1
         Get-HVOutSeen "Put APP-NEW01 under the cluster's care\?" | Should -Be 0
         Assert-HVOutChanges @{ 'Move-VM' = 1 }
         Assert-HVOutWhere @{ 'APP-NEW01' = 'azl-n1.corp.example'; 'APP-OFF01' = 'host' }
-        $result = "^moved, without the cluster's care: step O\.3 was not offered: this server's Windows is older"
+        $result = "^moved, without the cluster's care: task O\.3 was not offered: this server's Windows is older"
         @(Get-HVOutEntries -Name 'APP-NEW01')[-1].result | Should -Match $result
         $rows = Get-HVOutEndRows
         ($rows | Where-Object { $_.VM -eq 'APP-NEW01' }).Result | Should -Be "moved; left on AZL-N1 without the cluster's care"
@@ -128,7 +128,7 @@ Describe 'flow O: an older server whose care was not proven from here' {
         $global:HVWorld.HostBuild = '20348'
         $code = Invoke-HVOutRun -Keys @('1', '2', 'Enter') -Answers @('1', '1', 'y', 'y', 'y', 'y', 'y')
         $code | Should -Be 0
-        Get-HVOutSaid 'Step O\.3 is not offered' | Should -Be 0
+        Get-HVOutSaid 'Task O\.3 is not offered' | Should -Be 0
         Assert-HVOutChanges @{ 'Move-VM' = 2; 'Add-ClusterVirtualMachineRole' = 2 }
         Assert-HVOutWhere @{ 'APP-NEW01' = 'azl-n1.corp.example'; 'APP-OFF01' = 'azl-n1.corp.example' }
     }
@@ -143,7 +143,7 @@ Describe 'flow O: the care of the proof matters only on an older server' {
         $null = Set-HVMoveProof -Care $Care -CareWhy 'the cluster stopped it'
         $code = Invoke-HVOutRun -Keys @('1', '2', 'Enter') -Answers @('1', '1', 'y', 'y', 'y', 'y', 'y')
         $code | Should -Be 0
-        Get-HVOutSaid 'Step O\.3 is not offered' | Should -Be 0
+        Get-HVOutSaid 'Task O\.3 is not offered' | Should -Be 0
         Assert-HVOutChanges @{ 'Move-VM' = 2; 'Add-ClusterVirtualMachineRole' = 2 }
         Assert-HVOutWhere @{ 'APP-NEW01' = 'azl-n1.corp.example'; 'APP-OFF01' = 'azl-n1.corp.example' }
     }
@@ -158,7 +158,7 @@ Describe 'flow O: a repair of Hyper-V''s report that changes the running VM' {
         $code = Invoke-HVOutRun -Answers @('1', '1', '1', 'y', 'y', 'y')
         $code | Should -Be 3
         $changed = 'repairing Hyper-V''s report changed the running VM \(card NicA\); it was put back at once\. Nothing was moved\.$'
-        Get-HVOutSaid ('^FAIL Step O\.2 Move failed: ' + $changed) | Should -Be 1
+        Get-HVOutSaid ('^FAIL Task O\.2 Move failed: ' + $changed) | Should -Be 1
         Assert-HVOutChanges @{ 'Connect-VMNetworkAdapter' = 2 }
         $switches = @(Get-HVMoveCalls -Name 'Connect-VMNetworkAdapter' | ForEach-Object { $_.Args.SwitchName })
         $switches | Should -Be @('S1', 'SwA') -Because 'the repair, then the card put back on its own switch'
@@ -184,7 +184,7 @@ Describe 'flow O: what the verify finds after the move' {
         $code = Invoke-HVOutRun -Answers @('1', '1', 'y', 'y', 'y')
         $code | Should -Be 3
         $twin = 'APP-NEW01 is registered on this server and on AZL-N1: a twin\. Two copies of one VM must never run'
-        Get-HVOutSaid ('^FAIL Step O\.2 Move failed: .*' + $twin) | Should -Be 1
+        Get-HVOutSaid ('^FAIL Task O\.2 Move failed: .*' + $twin) | Should -Be 1
         Get-HVOutSaid '^WARN APP-NEW01 is on this server and on AZL-N1\. Look for it before anything else is done with it\.$' | Should -Be 1
         Assert-HVOutChanges @{ 'Move-VM' = 1 }
         Assert-HVOutWhere @{ 'APP-NEW01' = 'host+azl-n1.corp.example' }
@@ -195,7 +195,7 @@ Describe 'flow O: what the verify finds after the move' {
         Set-HVOutAfterMove { $global:HVWorld.VmRowsFail = @('azl-n3.corp.example') }
         $code = Invoke-HVOutRun -Answers @('1', '1', 'y', 'y', 'y')
         $code | Should -Be 3
-        Get-HVOutSaid '^FAIL Step O\.2 Move failed: .*AZL-N3 could not be asked where APP-NEW01 is now$' | Should -Be 1
+        Get-HVOutSaid '^FAIL Task O\.2 Move failed: .*AZL-N3 could not be asked where APP-NEW01 is now$' | Should -Be 1
         Get-HVOutSaid '^WARN APP-NEW01 is on AZL-N1; not asked: AZL-N3\. Look for it before anything else is done with it\.$' | Should -Be 1
         Assert-HVOutChanges @{ 'Move-VM' = 1 }
         Assert-HVOutWhere @{ 'APP-NEW01' = 'azl-n1.corp.example' }
@@ -207,7 +207,7 @@ Describe 'flow O: what the verify finds after the move' {
         $global:HVWorld.GuestLostAfterMove = @('APP-NEW01')
         $code = Invoke-HVOutRun -Keys @('1', '2', 'Enter') -Answers @('1', '1', 'y', 'y', 'y')
         $code | Should -Be 3
-        $lost = '^FAIL Step O\.4 Verify failed: APP-NEW01 answered a ping at 10\.20\.30\.\d+ before the move and does not now\. '
+        $lost = '^FAIL Task O\.4 Verify failed: APP-NEW01 answered a ping at 10\.20\.30\.\d+ before the move and does not now\. '
         $port = 'Most likely the switch ports of AZL-N1 do not carry its VLAN \(untagged\): the physical switch must allow it tagged\. '
         Get-HVOutSaid ($lost + $port + 'To move it back: choose ''Move VMs from the cluster to this server'' and mark it\.$') | Should -Be 1
         Assert-HVOutChanges @{ 'Move-VM' = 1; 'Add-ClusterVirtualMachineRole' = 1 }

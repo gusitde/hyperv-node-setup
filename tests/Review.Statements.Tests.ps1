@@ -1,5 +1,5 @@
 # Statements that must not say more than was checked: the sentence of the undo for a port with DHCP, the team mapping that cannot be
-# removed (a note with the command, the step still succeeds), the VLAN that is not back after the undo of the VLAN move, the report page
+# removed (a note with the command, the task still succeeds), the VLAN that is not back after the undo of the VLAN move, the report page
 # that is opened only for a person at a desktop, and the reason named by Assert-DiskStillSafe. Fictional names only.
 
 BeforeAll { . (Join-Path $PSScriptRoot 'Helpers/Load.ps1') }
@@ -84,7 +84,7 @@ Describe 'Remove-TeamMapping and Test-TeamMembers: a tie that cannot be taken aw
         $note | Should -Match "Remove-VMNetworkAdapterTeamMapping -ManagementOS -VMNetworkAdapterName 'ExtSwitch', or the team does not fail over"
         $note | Should -Not -Match 'second line'
     }
-    It 'the step still succeeds when the tie cannot be removed: no throw, the note is returned' {
+    It 'the task still succeeds when the tie cannot be removed: no throw, the note is returned' {
         Mock Test-TeamMember { '' }
         Mock Remove-VMNetworkAdapterTeamMapping { throw 'The adapter is busy.' }
         $notes = @(Test-TeamMembers -Cfg (New-HVCfg) -Facts $script:Facts)

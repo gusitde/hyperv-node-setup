@@ -1,10 +1,10 @@
-# Helpers of the tests of the fixes of the flows of phase 5 (tests/Fix.Move*.Tests.ps1, key 'flows'). They sit on top of the stand-in
+# Helpers of the tests of the fixes of the flows of step 5 (tests/Fix.Move*.Tests.ps1, key 'flows'). They sit on top of the stand-in
 # world of the moves (Extra.Move*.ps1) and add nothing to it. ASCII only.
 #
 #   Install-HVFixCompareSeen   a Compare-VM that notes, for every dry run towards a computer, whether Hyper-V still showed the VM as
 #                              clustered and how many 5-second waits came before it; with $global:HVFixRefuseClustered it throws for a
 #                              VM that Hyper-V shows as clustered while it has no role any more (what a real host may answer then)
-#   New-HVFixRun               a run of phase 5 for a test of one function: the record in memory, one node AZL-N1, cluster AZL-OLD
+#   New-HVFixRun               a run of step 5 for a test of one function: the record in memory, one node AZL-N1, cluster AZL-OLD
 #   New-HVFixRow               a row of a list for New-MoveCtx: id, name, node, clustered
 #   New-HVFixEntry             an entry of the record as a flow writes it
 

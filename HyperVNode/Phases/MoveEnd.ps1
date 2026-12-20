@@ -1,4 +1,4 @@
-# Phase 5: what the flows share at their start and at their end: the gates of a flow, the live
+# Step 5: what the flows share at their start and at their end: the gates of a flow, the live
 # question, the result of each VM, when the list ends, the end table, the exit code, and the small
 # flow that puts a VM back under the cluster's care (flow F, and R.1 after a move that did not
 # happen).
@@ -13,7 +13,7 @@ $script:MoveUnprovenWords = @('Without the proof, the first VM you move is the t
 # What the proof of the path does not show for this run, or '': no test VM was moved from this
 # cluster to this server (a proof for another cluster does not count), or, with -Care (flow I, which takes
 # cluster roles away), its trip found the cluster's care failing. Flow O takes no role away: a failed
-# care asks nothing there, and only leaves out step O.3 on a server older than the cluster.
+# care asks nothing there, and only leaves out task O.3 on a server older than the cluster.
 function Get-MoveUnprovenWhy {
     param($Run, [bool]$Care = $false)
     if (-not (Test-MoveProof -Record $Run.Record -Cluster $Run.Cluster)) {
@@ -101,7 +101,7 @@ function Set-MoveRunLive {
     $Run.Keep = Confirm-KeepOldFiles -Run $Run -Rows $Rows
 }
 
-# True when a result of this kind ends the list: the VMs after it are not started. A step failed
+# True when a result of this kind ends the list: the VMs after it are not started. A task failed
 # for the VM, or it is left on a node without the cluster's care.
 function Test-MoveListEnds {
     param([string]$Kind)
@@ -109,7 +109,7 @@ function Test-MoveListEnds {
 }
 
 # Notes the result of one VM in the end table of the run. Kind: moved, no (the operator said no),
-# blocked (something stopped it), failed (a step failed), left (it is on a node without the cluster's
+# blocked (something stopped it), failed (a task failed), left (it is on a node without the cluster's
 # care), notstarted. $Took: the words of its time (Get-MoveTookWords). A result that ends the list says
 # so in Run.Ended.
 function Add-MoveResult {
@@ -139,14 +139,14 @@ $script:MoveTookMeans = [ordered]@{
     'time'                     = '"time" is how long the move of the VM itself took' }
 
 # The Time line under the end lines, in plain words: what the time of each VM of this run means (only the
-# words its lines use), and that the time of a step in the results table of a VM leaves out the waits for
+# words its lines use), and that the time of a task in the results table of a VM leaves out the waits for
 # an answer (Invoke-FlowStepRun).
 function Get-MoveEndTimeText {
     param($Run)
     $used = @($Run.Results | Where-Object { $_ -and "$($_.Time)" -ne '-' } | ForEach-Object { "$($_.Took)" })
     $means = @($script:MoveTookMeans.Keys | Where-Object { $used -contains $_ } | ForEach-Object { $script:MoveTookMeans[$_] })
-    return ("Time: $($means -join '; '). The time of a step in the results table of each VM is the time the step worked: it holds the reads " +
-        'and checks of the step, and leaves out the time that its questions waited for your answer.')
+    return ("Time: $($means -join '; '). The time of a task in the results table of each VM is the time the task worked: it holds the reads " +
+        'and checks of the task, and leaves out the time that its questions waited for your answer.')
 }
 
 # The end of a run: every marked VM with its result, its time and where it is now, one line for each
@@ -167,7 +167,7 @@ function Write-MoveEndTable {
 }
 
 # After flow O: when every VM of the run is moved, and the ones on a node without the cluster's care
-# are there by a plain no at step O.3 or because this server makes no role (Run.NoCare: their entries
+# are there by a plain no at task O.3 or because this server makes no role (Run.NoCare: their entries
 # are closed), the first page says "done" with their number (Set-PhaseNoCare). The exit code stays 1.
 function Set-MoveRunNote {
     param($Run)
@@ -177,7 +177,7 @@ function Set-MoveRunNote {
     Set-PhaseNoCare -Count $left.Count
 }
 
-# The exit code of a flow over its VMs: 3 when a step failed for any VM; else 1 when a VM was not
+# The exit code of a flow over its VMs: 3 when a task failed for any VM; else 1 when a VM was not
 # moved because something stopped it, or is left on a node without the cluster's care; else 2 when
 # the operator said no to a VM; else 0.
 function Get-MoveRunExit {
@@ -189,18 +189,18 @@ function Get-MoveRunExit {
     return 0
 }
 
-# The steps of phase 5 that change something. A step that only reads and fails before anything was
+# The tasks of step 5 that change something. A task that only reads and fails before anything was
 # changed for its VM does not end the list: the VM was stopped, nothing was harmed.
 $script:MoveChangeSteps = @('I.2', 'I.4', 'O.2', 'O.3', 'R.1')
 
-# What the steps of one VM came to, from the rows of its flow: @{ Kind; Text }. A failed step, the
-# reasons of the check, a no, a step left out, or all done (Kind moved).
+# What the tasks of one VM came to, from the rows of its flow: @{ Kind; Text }. A failed task, the
+# reasons of the check, a no, a task left out, or all done (Kind moved).
 function Get-MoveFlowOutcome {
     param($Ctx)
     $rows = @($Ctx.Rows | Where-Object { $_ })
     $fail = @($rows | Where-Object { $_.Result -eq 'FAIL' }) | Select-Object -First 1
     $changed = ($Ctx.Touched -or $Ctx.Started -or $script:MoveChangeSteps -contains "$($fail.Id)")
-    if ($fail -and -not $changed) { return @{ Kind = 'blocked'; Text = "not moved: step $($fail.Id) failed before anything was changed: $($fail.Detail)" } }
+    if ($fail -and -not $changed) { return @{ Kind = 'blocked'; Text = "not moved: task $($fail.Id) failed before anything was changed: $($fail.Detail)" } }
     if ($fail) { return @{ Kind = 'failed'; Text = "failed at $($fail.Id): $($fail.Detail)" } }
     $why = @($Ctx.Blocked | Where-Object { $_ })
     if ($why.Count -gt 0) {
@@ -214,17 +214,17 @@ function Get-MoveFlowOutcome {
     return @{ Kind = 'moved'; Text = 'moved' }
 }
 
-# The context of step R.1 for an entry of the record: the VM, its role facts, the way it went.
+# The context of task R.1 for an entry of the record: the VM, its role facts, the way it went.
 function New-MoveFinishCtx {
     param($Run, $Entry)
     return @{ Exit = $null; Run = $Run; Entry = $Entry; Id = "$($Entry.id)"; Name = "$($Entry.vm)"; Way = "$($Entry.way)"; Node = $null; Vm = $null
         StateBefore = ''; Halt = ''; Blocked = @(); Group = $Entry.group }
 }
 
-# Step R.1 as a flow of its own: puts the VM of an entry back under the cluster's care, on the node
+# Task R.1 as a flow of its own: puts the VM of an entry back under the cluster's care, on the node
 # where it is found now (flow F, and after a move from the cluster that did not happen). The entry
 # gets 'role made again' (way 'to this server') or 'role made' (way 'to the cluster'); after a no, a
-# failure or a step left out it keeps its result with a note. Once the role is back, the start of a VM
+# failure or a task left out it keeps its result with a note. Once the role is back, the start of a VM
 # whose copy was broken off, and then the removal of what is left of the copy, are offered in the same
 # pass (Request-MoveBrokenStartAfterRole). Returns the exit code: 0 done, 1 left out (the VM or its
 # node cannot be used now), 2 no, 3 failed.

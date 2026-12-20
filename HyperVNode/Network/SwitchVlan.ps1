@@ -1,4 +1,4 @@
-# Step 1.6, the VLAN move: the host's VLAN goes from the drivers of the ports to the host's card on
+# Task 1.6, the VLAN move: the host's VLAN goes from the drivers of the ports to the host's card on
 # the switch, for a new switch and for a move that an earlier run left half done, and back again
 # when it does not end well.
 
@@ -59,7 +59,7 @@ function Undo-SetupVlanMove {
 
 # Finishes the VLAN move on a switch that exists: the host's card gets the VLAN, the drivers of the
 # ports lose it. When the gateway answered before and does not answer after, when a change fails, or
-# when the step is stopped with Ctrl+C, the VLAN is put back on the ports (in the finally block).
+# when the task is stopped with Ctrl+C, the VLAN is put back on the ports (in the finally block).
 function Complete-SetupVlanMove {
     param($Cfg, $FinishRows, $FinishCard)
     $fv = [int]$FinishRows[0].Vlan

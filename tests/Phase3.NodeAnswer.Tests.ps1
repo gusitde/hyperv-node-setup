@@ -1,12 +1,12 @@
-# Phase 3 reads the link too, so every node is asked itself there as well. A node that the cluster shows as Up and that answers and
-# does not confirm is the error of the link: phase 3 does not read that cluster (step 3.2 fails, nothing of a node is scanned, nothing
-# is saved). A node in another state that does so is left out of the link, and phase 3 scans the others. A node that could not be
-# asked changes nothing in the scan: phase 3 writes nothing to Active Directory, and it scans the node as before. ASCII only.
+# Step 3 reads the link too, so every node is asked itself there as well. A node that the cluster shows as Up and that answers and
+# does not confirm is the error of the link: step 3 does not read that cluster (task 3.2 fails, nothing of a node is scanned, nothing
+# is saved). A node in another state that does so is left out of the link, and step 3 scans the others. A node that could not be
+# asked changes nothing in the scan: step 3 writes nothing to Active Directory, and it scans the node as before. ASCII only.
 
 BeforeAll { . (Join-Path $PSScriptRoot 'Helpers/Load.ps1') }
 AfterAll { Restore-HVEnvironment }
 
-Describe 'Phase 3: a node that answers and does not confirm' {
+Describe 'Step 3: a node that answers and does not confirm' {
     BeforeEach {
         Reset-HV -Kind 'ended'
         Install-HVMocks
@@ -15,7 +15,7 @@ Describe 'Phase 3: a node that answers and does not confirm' {
         Set-HVAnswers @('n')
     }
 
-    It '<Label>: the cluster is not read, step 3.2 fails with the reason, exit 3, and nothing is saved' -ForEach @(
+    It '<Label>: the cluster is not read, task 3.2 fails with the reason, exit 3, and nothing is saved' -ForEach @(
         @{ Label = 'it names another cluster'; Says = "it is a node of the cluster 'OTHER-CL'" }
         @{ Label = 'it has no failover cluster'; Says = 'it has no failover cluster' }) {
         if ($Label -like '*another*') { Set-HVNodeSays -W $global:HVWorld -Node 'AZL-N2' -Cluster 'OTHER-CL' }
@@ -23,7 +23,7 @@ Describe 'Phase 3: a node that answers and does not confirm' {
         Invoke-HVTestScan | Should -Be 3
         $reason = Get-NodeDenialError -Node 'AZL-N2' -Fqdn 'azl-n2.corp.example' -Cluster 'AZL-OLD' -Why $Says
         @($global:HVLines | Where-Object { $_ -ceq "FAIL The cluster: $reason" }).Count | Should -Be 1
-        $step = "FAIL Step 3.2 The cluster failed: the step ran, but its result is not there: the cluster could not be read: $reason"
+        $step = "FAIL Task 3.2 The cluster failed: the task ran, but its result is not there: the cluster could not be read: $reason"
         @($global:HVLines | Where-Object { $_ -ceq $step }).Count | Should -Be 1
         (Get-HVConsoleMatch '^  3\.2 +The cluster +FAIL +\d\d:\d\d').Count | Should -Be 1
         (Get-HVConsoleMatch '^  3\.(3|4|5) +.* LEFT').Count | Should -Be 3
@@ -51,7 +51,7 @@ Describe 'Phase 3: a node that answers and does not confirm' {
     }
 }
 
-Describe 'Phase 3: a node that could not be asked' {
+Describe 'Step 3: a node that could not be asked' {
     BeforeEach {
         Reset-HV -Kind 'ended'
         Install-HVMocks

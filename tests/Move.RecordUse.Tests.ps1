@@ -1,4 +1,4 @@
-# Phase 5, what the flows ask of the record (Move/RecordUse.ps1): the proof, the repair note, the entries, what a run left half done,
+# Step 5, what the flows ask of the record (Move/RecordUse.ps1): the proof, the repair note, the entries, what a run left half done,
 # the trip of the test VM, the nodes and the VLANs that carried a VM. Pure functions over the record in memory, except the entry
 # of a plan, which is built from a VM of the stand-in world. ASCII only.
 
@@ -84,7 +84,7 @@ Describe 'Get-MoveLeft: what a run left half done' {
         @{ Label = 'a role being removed is open'; Way = 'to this server'; Result = 'removing role'; Open = $true }
         @{ Label = 'a move to this server that ended is not open'; Way = 'to this server'; Result = 'moved'; Open = $false }
         @{ Label = 'a role made again is not open'; Way = 'to this server'; Result = 'role made again'; Open = $false }
-        @{ Label = 'a move to the cluster that ran up to its care step is open'; Way = 'to the cluster'; Result = 'moved'; Open = $true }
+        @{ Label = 'a move to the cluster that ran up to its care task is open'; Way = 'to the cluster'; Result = 'moved'; Open = $true }
         @{ Label = 'a move to the cluster that started is open'; Way = 'to the cluster'; Result = 'moving'; Open = $true }
         @{ Label = 'a role made on the cluster is not open'; Way = 'to the cluster'; Result = 'role made'; Open = $false }
         @{ Label = 'a move to the cluster without its care, said so, is not open'; Way = 'to the cluster'; Open = $false

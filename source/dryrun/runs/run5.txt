@@ -3,12 +3,12 @@
  HYPER-V NODE SETUP 
 ███▓▓▓▒▒▒░░░
   Dell host to Hyper-V node, linked with Azure Local  
-V 2.1.1
+V 2.5.0
   set up ─ link ─ scan ─ report ─ move
   Every run is logged next to the script  -  Ctrl+C exits at any time
   ──────────────────────────────────────────────────────────────────────
 
-  This walks you through one phase at a time. Nothing is changed without
+  This walks you through one step at a time. Nothing is changed without
   showing you first and asking.
 
 ==== SERVER ==================================================================
@@ -17,8 +17,9 @@ V 2.1.1
   INFO  Windows Server 2022 Datacenter (build 20348)
   INFO  Storage controller: PERC H740P
   OK    Member of the domain corp.example
+  OK    checked for step 2: present on HV-NODE-01: 11 modules, 3 features, 3 programs (each is named in the detail log)
 
--- Phase 2 - Link with the cluster -------------------------------------------
+-- Step 2 - Link with the cluster --------------------------------------------
   Lets this host and the Azure Local cluster move VMs to each other (shared-nothing live migration).
   It changes Active Directory: the computer accounts of this host and of every node get constrained delegation.
   On this host it only refreshes the Kerberos tickets. No cluster node is changed.
@@ -43,4 +44,4 @@ AZL-N3 Up    open     open    on, Kerberos   to set            to set           
   TODO  2.4c Account AZL-N3: gets constrained delegation to HV-NODE-01 (cifs and Microsoft Virtual System Migration Service), with 'any authentication protocol'
   TODO  2.5 Tickets: this host's Kerberos tickets are refreshed, so the setting in Active Directory is used at once
   INFO  2.6 Verify: every account is read back from Active Directory, and every node is checked
-  INFO  DRY RUN: nothing was changed. This session cannot ask: to make the changes, start Setup-HyperVNode.ps1 at the console of the server and choose phase 2.
+  INFO  DRY RUN: nothing was changed. This session cannot ask: to make the changes, start Setup-HyperVNode.ps1 at the console of the server and choose step 2.

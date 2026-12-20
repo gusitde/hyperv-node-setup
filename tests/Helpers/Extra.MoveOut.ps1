@@ -1,5 +1,5 @@
-# Helpers of the scenario tests of phase 5, flow O (from this server to the cluster) and the end tables of both flows: the start of a
-# test, VMs on this server, one run of the phase with its answers, readers of what the run did, and assertions on the changing commands.
+# Helpers of the scenario tests of step 5, flow O (from this server to the cluster) and the end tables of both flows: the start of a
+# test, VMs on this server, one run of the step with its answers, readers of what the run did, and assertions on the changing commands.
 # Works on top of Extra.Move*.ps1 (the stand-in world). ASCII only.
 
 # The VMs that a test moves live on this server under Hyper-V's folder of the settings (V:\Hyper-V), as the test VM does.
@@ -45,7 +45,7 @@ function global:Get-HVOutVm {
     return (Get-HVMoveVmOn -W $global:HVWorld -Where 'host' -Name $Name)
 }
 
-# The entry of the record that says a VM of this server came from the cluster (way 'to this server', moved), as phase 5 wrote it then.
+# The entry of the record that says a VM of this server came from the cluster (way 'to this server', moved), as step 5 wrote it then.
 # -Group: the cluster role it had (New-HVMoveGroupEntry); -WasSwitch: the switch of its first card on the cluster; -StartAction: what it
 # was there. Returns the entry; Set-HVOutOrigins puts entries into the record.
 function global:New-HVOutOrigin {
@@ -65,8 +65,8 @@ function global:Set-HVOutOrigins {
     return (Set-HVMoveProof -Care $Care -Moves @($Entries))
 }
 
-# One run of phase 5 up to its end. -Pick is the first answer (3 = flow O, 2 = flow I); -Keys the keys of the marking list; -Answers the
-# typed answers after the pick (place, live question, steps). Returns the exit code. The console and the calls stay in the world.
+# One run of step 5 up to its end. -Pick is the first answer (3 = flow O, 2 = flow I); -Keys the keys of the marking list; -Answers the
+# typed answers after the pick (place, live question, tasks). Returns the exit code. The console and the calls stay in the world.
 function global:Invoke-HVOutRun {
     param([string[]]$Answers = @(), [string[]]$Keys = @('1', 'Enter'), [string]$Pick = '3')
     $global:HVCanReadKey = $true
@@ -76,7 +76,7 @@ function global:Invoke-HVOutRun {
     return (Get-HVExit (Invoke-PhaseMove -Cfg $cfg))
 }
 
-# The number of calls of each changing command of phase 5 (Move-VM, Connect and Disconnect-VMNetworkAdapter, Remove-ClusterGroup,
+# The number of calls of each changing command of step 5 (Move-VM, Connect and Disconnect-VMNetworkAdapter, Remove-ClusterGroup,
 # Add-ClusterVirtualMachineRole, Install-WindowsFeature), by name.
 function global:Get-HVOutCounts {
     $counts = [ordered]@{}
@@ -168,7 +168,7 @@ function global:Test-HVOutOrder {
     return $true
 }
 
-# A node that stops being usable between two steps: Get-ClusterNode shows the node as it is until it was read -After times, and as -State
+# A node that stops being usable between two tasks: Get-ClusterNode shows the node as it is until it was read -After times, and as -State
 # and -Drain say from then on. Call it inside the test (it makes a mock); the world's own reads do the rest.
 function global:Set-HVOutNodeFlip {
     param([int]$After, [string]$Node = 'AZL-N1', [string]$State = 'Down', [string]$Drain = '')
@@ -211,13 +211,13 @@ function global:Set-HVOutVolumeUse {
     }
 }
 
-# A refusal of flow O for one VM: exit 1, one FAIL line that says why, the steps after the check left out, no changing command at all, the
+# A refusal of flow O for one VM: exit 1, one FAIL line that says why, the tasks after the check left out, no changing command at all, the
 # VM still on this server, the record file as it was (-Before: its text before the run), and the end table row "not moved: <why>".
 function global:Assert-HVOutRefusal {
     param([int]$Code, [string]$Reason, [string]$Name = 'APP-NEW01', [string]$Before = '')
     $Code | Should -Be 1
     Get-HVOutSaid ('^FAIL ' + [regex]::Escape($Reason) + '$') | Should -Be 1
-    Get-HVOutSaid '^INFO O\.2 Move: not done, the check found what stops the move\. Nothing was changed by this step\.$' | Should -Be 1
+    Get-HVOutSaid '^INFO O\.2 Move: not done, the check found what stops the move\. Nothing was changed by this task\.$' | Should -Be 1
     Assert-HVOutChanges @{}
     Assert-HVOutWhere @{ $Name = 'host' }
     if ($Before) { Get-HVOutRecordText | Should -Be $Before }
@@ -226,7 +226,7 @@ function global:Assert-HVOutRefusal {
     $row.'Now on' | Should -Be 'this server'
 }
 
-# Empties what a run printed and called, the commands of phase 5 that the world recorded and the tables of the run, so that a second run in
+# Empties what a run printed and called, the commands of step 5 that the world recorded and the tables of the run, so that a second run in
 # the same test starts clean. The world, the record file and the answer queues stay as they are.
 function global:Clear-HVOutRun {
     Clear-HVRun

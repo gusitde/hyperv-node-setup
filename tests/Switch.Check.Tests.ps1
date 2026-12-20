@@ -1,10 +1,10 @@
-# Step 1.6: the check after the step (Test-SetupSwitch) reads the server again: the switch is there as External,
+# Task 1.6: the check after the task (Test-SetupSwitch) reads the server again: the switch is there as External,
 # a port of this server is bound to it, and no driver of those ports still tags a VLAN.
 
 BeforeAll { . (Join-Path $PSScriptRoot 'Helpers/Load.ps1') }
 AfterAll { Restore-HVEnvironment }
 
-Describe 'Switch: the check after the step' {
+Describe 'Switch: the check after the task' {
     BeforeEach {
         Reset-HV -Kind 'ended'
         Install-HVMocks
@@ -50,7 +50,7 @@ Describe 'Switch: the check after the step' {
     }
 }
 
-Describe 'Switch: a driver VLAN that cannot be cleared fails the step by its check' {
+Describe 'Switch: a driver VLAN that cannot be cleared fails the task by its check' {
     BeforeEach {
         Reset-HV -Kind 'running'
         Install-HVMocks
@@ -58,9 +58,9 @@ Describe 'Switch: a driver VLAN that cannot be cleared fails the step by its che
         Mock Set-NetAdapterAdvancedProperty { Add-HVCall 'Set-NetAdapterAdvancedProperty' }
     }
 
-    It 'the write of 0 does nothing: the step ran, the check says the VLAN is still set, exit 3' {
+    It 'the write of 0 does nothing: the task ran, the check says the VLAN is still set, exit 3' {
         Invoke-HVSwitchPhase | Should -Be 3
-        (Get-HVLineMatch '^FAIL Step 1\.6 Switch failed: .*a VLAN is still set in the driver of Port1').Count | Should -Be 1
+        (Get-HVLineMatch '^FAIL Task 1\.6 Switch failed: .*a VLAN is still set in the driver of Port1').Count | Should -Be 1
         Get-HVCallCount 'New-VM' | Should -Be 0
     }
 }

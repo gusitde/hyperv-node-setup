@@ -1,5 +1,5 @@
-# The sizing report (phase 4), part 6: the findings of the Checks tab about the transfer rate: measured, tried without success,
-# not measured. The INFO for 'not measured' says "choose phase 3 again and say yes to the transfer test"; figures are written by
+# The sizing report (step 4), part 6: the findings of the Checks tab about the transfer rate: measured, tried without success,
+# not measured. The INFO for 'not measured' says "choose step 3 again and say yes to the transfer test"; figures are written by
 # Format-Number in invariant culture. A measured transfer whose write rate is 0 says "could not be measured", is a WARN and adds that
 # the move time rests on the network rate alone (Add-ReportMeasuredCheck).
 
@@ -69,11 +69,11 @@ Describe 'Report: the findings about the transfer rate' {
     }
 
     Context 'not measured' {
-        It 'not measured gives INFO naming phase 3 and the assumption: 30 % of the link speed' {
+        It 'not measured gives INFO naming step 3 and the assumption: 30 % of the link speed' {
             $f = (Find-HVScanCheck (& $script:Transfer @{ measured = $false }) 'Path' 'was not measured')[0]
             $f.level | Should -Be 'INFO'; $f.title | Should -Be 'The transfer rate was not measured'
             $f.detail | Should -Be ('The move time rests on an assumption: 30 % of the link speed (25.0 Gbps, the fastest connected card of the slower side,' +
-                ' which need not be the card a move uses). For a measured rate choose phase 3 again and say yes to the transfer test.')
+                ' which need not be the card a move uses). For a measured rate choose step 3 again and say yes to the transfer test.')
         }
         It 'a transfer test that did not work: WARN with the reason and the assumption' {
             $f = (Find-HVScanCheck (& $script:Transfer @{ measured = $false; error = 'the test file could not be written' }) 'Path' 'did not work')[0]

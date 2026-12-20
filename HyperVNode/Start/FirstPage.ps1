@@ -1,33 +1,38 @@
-# The first page: the phases with the result of their last run, and what else the wizard does.
-# The operator chooses by number. Nothing is chosen with switches. Five entries have a key of their
-# own, so that no number of the list moves: R, the validation of the first day (Rights/Check.ps1),
-# 12, the helpers for the issues of the VMs (Phases/Fix.ps1; its steps are 12.1, 12.2 ...), L,
-# the zip of the logs for support (Log/SupportZip.ps1), U, the update of the wizard in this
-# folder from the zip of a newer version (Start/Update.ps1), and I, the import of what an earlier
-# install saved in its folder (Start/Import.ps1).
-$script:FixEntry = @{ Text = 'Fix issues: helpers for what the report found on the VMs (each is explained and asked)'; Phase = 0; Action = 'fix' }
-$script:RightsEntry = @{ Text = 'Day 0: validate this server and this account before anything else (it only reads)'; Phase = 0; Action = 'rights' }
-$script:LogsEntry = @{ Text = 'Logs: collect them in one zip for support (it only reads, and writes one zip file)'; Phase = 0; Action = 'logs' }
-$script:UpdateEntry = @{ Text = 'Update: put a newer version of the wizard into this folder (what you have done stays)'; Phase = 0; Action = 'update' }
-$script:ImportEntry = @{ Text = 'Import: bring what an earlier install saved into this folder (its folder is not changed)'; Phase = 0; Action = 'import' }
+# The first page: three groups. The helpers come first, each under a letter of its own: what stands around the work
+# (the validation of the first day, the storage, the test VM, the fixes for the VMs, the settings, the logs, the
+# update, the import, the way out). Then the steps of the work, numbered straight through: chapter 1 is the steps 1
+# to 6; chapter 2 (when its folder is in the kit: Start/ChapterTwo.ps1) is the steps 7 to 17. A step has tasks, and a
+# task carries the number of its step: task 1.3 is the third task of step 1. The operator types a letter or a
+# number. Nothing is chosen with switches.
+$script:HelpersHeading = 'Helpers'
+$script:FirstPageHelpers = @(
+    @{ Key = 'R'; Phase = 0; Action = 'rights'; Text = 'Day 0: validate this server and this account before anything else (it only reads)' }
+    @{ Key = 'D'; Phase = 0; Action = 'storage'; Text = 'Storage: make a RAID drive for the VMs (before step 1, only where it is needed)' }
+    @{ Key = 'T'; Phase = 0; Action = 'check'; Text = 'Check the test VM: is it ready to move?' }
+    @{ Key = 'P'; Phase = 0; Action = 'prepare'; Text = 'Prepare the test VM for a move (the ISO leaves it)' }
+    @{ Key = 'F'; Phase = 0; Action = 'fix'; Text = 'Fix issues: helpers for what the report found on the VMs (each is explained and asked)' }
+    @{ Key = 'S'; Phase = 0; Action = 'settings'; Text = 'Settings: show them, or have the questions asked again' }
+    @{ Key = 'L'; Phase = 0; Action = 'logs'; Text = 'Logs: collect them in one zip for support (it only reads, and writes one zip file)' }
+    @{ Key = 'U'; Phase = 0; Action = 'update'; Text = 'Update: put a newer version of the wizard into this folder (what you have done stays)' }
+    @{ Key = 'I'; Phase = 0; Action = 'import'; Text = 'Import: bring what an earlier install saved into this folder (its folder is not changed)' }
+    @{ Key = 'X'; Phase = 0; Action = 'exit'; Text = 'Exit' }
+)
 
-# The entries of the list, in the order of the work: the storage (number 0: it comes before phase 1,
-# where a server has no place for the VMs yet), the six phases (phase 1 is number 1), the two things
-# for the test VM, the settings and the way out. Each has its Text and either the Phase it runs or the Action it stands for.
+# The steps of the first page, in the order of the work: the six steps of chapter 1, then the steps of chapter 2
+# when chapter 2 is in the kit. The number of a line is its place in this list, from 1: step 1 is number 1. Each has
+# its Text (number, name, and how its last run ended), its Mark for the sign in the margin (Get-PhaseMark), and
+# either the Phase it runs (chapter 1) or the Action chapter2 with its Key.
 function Get-FirstPageEntries {
     param([hashtable]$State, [hashtable]$Live = @{})
-    $entries = @(@{ Text = 'Storage - make a RAID drive for the VMs (before phase 1, only where it is needed)'; Phase = 0; Action = 'storage' })
+    $entries = @()
     foreach ($p in $script:Phases) {
         $said = Get-PhaseStateText -State $State -Phase $p.Number
-        if ($Live.ContainsKey("$($p.Number)")) { $said = $Live["$($p.Number)"] }
-        $text = 'Phase {0} - {1,-24} {2}' -f $p.Number, $p.Title, $said
-        $entries += @{ Text = $text; Phase = $p.Number; Action = '' }
+        $now = ''
+        if ($Live.ContainsKey("$($p.Number)")) { $now = "$($Live["$($p.Number)"])"; $said = $now }
+        $mark = Get-PhaseMark -Note $State["$($p.Number)"] -Live $now -NoWork (@($Live['NoWork']) -contains "$($p.Number)")
+        $entries += @{ Text = (Get-StepPageLine -Number $p.Number -Title $p.Title -Said $said); Phase = $p.Number; Action = ''; Mark = $mark }
     }
-    $entries += @{ Text = 'Check the test VM: is it ready to move?'; Phase = 0; Action = 'check' }
-    $entries += @{ Text = 'Prepare the test VM for a move (the ISO leaves it)'; Phase = 0; Action = 'prepare' }
-    $entries += @{ Text = 'Settings: show them, or have the questions asked again'; Phase = 0; Action = 'settings' }
-    $entries += @{ Text = 'Exit'; Phase = 0; Action = 'exit' }
-    return $entries
+    return @($entries) + @(Get-ChapterTwoPageEntries -State $State)
 }
 
 # Does what was chosen. Returns its exit code.
@@ -44,12 +49,43 @@ function Invoke-FirstPageEntry {
         'logs' { return (Invoke-SupportZip -Cfg $Cfg) }
         'update' { return (Invoke-UpdateEntry -Cfg $Cfg) }
         'import' { return (Invoke-ImportEntry -Cfg $Cfg) }
+        'chapter2' { return (Invoke-ChapterTwoFromPage -Key ([int]$Entry.Key)) }
     }
     return 0
 }
 
-# Shows the list and takes the choice. Returns the chosen entry, or $null for Exit and for no
-# usable answer. With $OfferNext, Enter takes the next phase to do; without it a number must be typed.
+# The headings of the first page: one before the first helper, and one before the first step of each chapter. They
+# are named by the letter or the number that the line shows (Write-ChoiceList).
+function Get-FirstPageHeadings {
+    param([object[]]$Entries)
+    $heading = @{ "$($script:FirstPageHelpers[0].Key)" = $script:HelpersHeading; '1' = $script:ChapterOneHeading }
+    $two = @($Entries | Where-Object { $_.Action -eq 'chapter2' })
+    if ($two.Count -gt 0) { $heading["$($two[0].Key)"] = $script:ChapterTwoHeading }
+    return $heading
+}
+
+# The marks of the first page, and the lines under its list. A step carries a mark when it has run: the check mark
+# when done, ! when it ended any other way, ~ for a step of chapter 2 that has tasks which are a dry run in this
+# version. The lines under the list say what the marks mean, and how far each chapter is: on one line, or one line
+# per chapter when one line would break in a word.
+# Returns @{ Mark; Foot } for Read-Choice: Mark by the number that the line shows.
+function Get-FirstPageStatus {
+    param([object[]]$Entries)
+    $mark = @{}
+    for ($i = 0; $i -lt $Entries.Count; $i++) { if ("$($Entries[$i].Mark)") { $mark["$($i + 1)"] = "$($Entries[$i].Mark)" } }
+    $one = @($Entries | Where-Object { $_.Phase -gt 0 })
+    $two = @($Entries | Where-Object { $_.Action -eq 'chapter2' })
+    $said = "chapter 1: $(@($one | Where-Object { $_.Mark -eq 'done' }).Count) of $($one.Count) steps done"
+    if ($two.Count -eq 0) { return @{ Mark = $mark; Foot = @((Get-ChoiceMarkLegend), "Status: $said") } }
+    $second = "chapter 2: $(Get-ChapterTwoStatusText -Entries $two)"
+    $foot = @((Get-ChoiceMarkLegend), "Status: $said; $second")
+    if ($foot[1].Length -gt 98) { $foot = @((Get-ChoiceMarkLegend), "Status: $said", "        $second") }
+    return @{ Mark = $mark; Foot = $foot }
+}
+
+# Shows the list and takes the choice. Returns what was chosen (a step or a helper), or $null for X (Exit) and for
+# no usable answer. With $OfferNext, Enter takes the next step of chapter 1 to do; without it a letter or a number
+# must be typed. Enter never takes a step of chapter 2, and never step 5 or 6: their number is always typed.
 function Read-FirstPageChoice {
     param($Cfg, [bool]$OfferNext = $true)
     $state = Read-PhaseState
@@ -58,26 +94,26 @@ function Read-FirstPageChoice {
     Write-Title 'First page'
     Write-Line 'INFO' "Settings from: $($Cfg.Source)"
     if ($live.ContainsKey('5')) { Write-MoveBrokenLines }
-    $options = @($entries | ForEach-Object { $_.Text })
     $default = -1
-    if ($OfferNext) { $default = Get-NextPhase -State $state -Live $live }
-    $keys = @{ Key = @('R', '12', 'L', 'U', 'I')
-        KeyText = @($script:RightsEntry.Text, $script:FixEntry.Text, $script:LogsEntry.Text, $script:UpdateEntry.Text, $script:ImportEntry.Text) }
-    $pick = Read-Choice -Question 'What would you like to do?' -Options $options -Default $default -From 0 @keys
-    if ($pick -eq $entries.Count) { return $script:RightsEntry }
-    if ($pick -eq $entries.Count + 1) { return $script:FixEntry }
-    if ($pick -eq $entries.Count + 2) { return $script:LogsEntry }
-    if ($pick -eq $entries.Count + 3) { return $script:UpdateEntry }
-    if ($pick -eq $entries.Count + 4) { return $script:ImportEntry }
-    if ($pick -lt 0 -or $entries[$pick].Action -eq 'exit') { return $null }
-    return $entries[$pick]
+    if ($OfferNext) { $default = (Get-NextPhase -State $state -Live $live) - 1 }
+    $status = Get-FirstPageStatus -Entries $entries
+    $helpers = @($script:FirstPageHelpers)
+    $list = @{ Options = @($entries | ForEach-Object { $_.Text }); Default = $default; From = 1; KeysFirst = $true
+        Key = @($helpers | ForEach-Object { $_.Key }); KeyText = @($helpers | ForEach-Object { $_.Text })
+        Heading = (Get-FirstPageHeadings -Entries $entries); Mark = $status.Mark; Foot = $status.Foot }
+    $pick = Read-Choice -Question 'What would you like to do?' @list
+    if ($pick -lt 0) { return $null }
+    if ($pick -lt $entries.Count) { return $entries[$pick] }
+    $helper = $helpers[$pick - $entries.Count]
+    if ($helper.Action -eq 'exit') { return $null }
+    return $helper
 }
 
-# The first page, shown again after each thing done, until Exit is chosen, Windows must restart, the
-# folder holds a new version of the wizard (entry U) or the files of an earlier install (entry I), or
-# nobody answers any more. After a round in which nothing was typed (Enter alone took the next phase
-# and answered everything in it), Enter no longer takes a phase: a number must be typed. So a session
-# without a person shows one dry run at most and ends. After a failed step one line names entry L
+# The first page, shown again after each thing done, until X (Exit) is chosen, Windows must restart, the
+# folder holds a new version of the wizard (helper U) or the files of an earlier install (helper I), or
+# nobody answers any more. After a round in which nothing was typed (Enter alone took the next step
+# and answered everything in it), Enter no longer takes a step: a letter or a number must be typed. So a
+# session without a person shows one dry run at most and ends. After a failed task one line names helper L
 # (Write-SupportZipHint). Returns the exit code of the last thing that ran.
 function Invoke-FirstPage {
     param($Cfg)

@@ -47,7 +47,7 @@ function Test-MoveCopyShutdown {
 }
 
 # True when the VM of a plan runs and takes no shut-down from outside: a move by copy can then only
-# turn it off. When that cannot be read, $false: the move step reads it again and says so.
+# turn it off. When that cannot be read, $false: the move task reads it again and says so.
 function Test-MoveCopyHard {
     param($Plan)
     if ("$($Plan.Vm.State)" -ne 'Running') { return $false }
@@ -68,7 +68,7 @@ function Send-MoveCopyStop {
 
 # Shuts the VM down at its source and waits until it is off. A VM that is off stays so. A VM that
 # takes a shut-down from outside is shut down that way; one that does not is turned off, and only
-# when the move step said so and got the typed word yes (Plan.Hard; $Run.Off then says 'turned off',
+# when the move task said so and got the typed word yes (Plan.Hard; $Run.Off then says 'turned off',
 # for the lines of a copy that is broken off). Returns @{ Vm; Ran; Beat }: the VM as it is now,
 # whether it ran, and the heartbeat it gave while it ran. Throws, with nothing moved, when it is in
 # another state or does not go off.
@@ -82,7 +82,7 @@ function Stop-MoveCopyVM {
     $beat = "$($vm.Heartbeat)"
     $soft = Test-MoveCopyShutdown -Vm $vm
     if (-not $soft -and -not $Plan.Hard) {
-        throw "$name takes no shut-down from outside now, and this step did not ask to turn it off. Nothing was moved: choose the move again."
+        throw "$name takes no shut-down from outside now, and this task did not ask to turn it off. Nothing was moved: choose the move again."
     }
     if (-not $soft) { $Run.Off = 'turned off' }
     $said = Send-MoveCopyStop -Vm $vm -Name $name -Soft $soft
@@ -203,7 +203,7 @@ function Get-MoveCopyReady {
     return $list
 }
 
-# The steps of a move by copy once its mark is written: the shut-down, the copy, the registration at
+# The tasks of a move by copy once its mark is written: the shut-down, the copy, the registration at
 # the destination, and the end at the source. $Run.Stage says how far it got (for the lines of a copy
 # that is broken off). Returns the seconds from its shut-down until it was started again (or
 # registered, for a VM that was off). Throws when it fails; up to the registration nothing was

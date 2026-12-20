@@ -1,12 +1,12 @@
-# Entry 12, "Fix issues": the VMs of the cluster as the helpers see them, and the kinds of issue
-# that have a helper. The VMs are read now, on the nodes: the report of phase 4 may be days old.
+# Helper F, "Fix issues": the VMs of the cluster as the helpers see them, and the kinds of issue
+# that have a helper. The VMs are read now, on the nodes: the report of step 4 may be days old.
 
 # The helpers, by their number. Key: what a VM row is tested for (Test-FixRow).
 $script:FixKinds = [ordered]@{
-    '12.1' = @{ Key = 'compat'; Name = 'Processor compatibility is off' }
-    '12.2' = @{ Key = 'mode'; Name = "Processor compatibility is in the cluster's own mode" }
-    '12.3' = @{ Key = 'iso'; Name = 'An ISO is attached' }
-    '12.4' = @{ Key = 'checkpoint'; Name = 'Checkpoints that a person made' }
+    'F.1' = @{ Key = 'compat'; Name = 'Processor compatibility is off' }
+    'F.2' = @{ Key = 'mode'; Name = "Processor compatibility is in the cluster's own mode" }
+    'F.3' = @{ Key = 'iso'; Name = 'An ISO is attached' }
+    'F.4' = @{ Key = 'checkpoint'; Name = 'Checkpoints that a person made' }
 }
 
 # True when a VM row has the issue of one helper.
@@ -19,7 +19,7 @@ function Test-FixRow {
     return $false
 }
 
-# True when a helper can change the VM as it is now. Processor compatibility (12.1, 12.2) changes only
+# True when a helper can change the VM as it is now. Processor compatibility (F.1, F.2) changes only
 # on a VM that is running or off: a VM that is saved or paused must be started or turned off first.
 function Test-FixRowReady {
     param($Row, [string]$Key)

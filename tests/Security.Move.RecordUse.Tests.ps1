@@ -1,4 +1,4 @@
-# Security of phase 5: what a forged record may steer. A folder that the record names for a VM is used only where it may lie (a workload volume that
+# Security of step 5: what a forged record may steer. A folder that the record names for a VM is used only where it may lie (a workload volume that
 # the cluster lists now, or under Hyper-V's folder of the settings here); a role name goes to the cluster only as the value of -Name and only
 # when it is a text of at most 200 characters; a note that a repair was not safe holds only for this cluster. The fields of an entry are read
 # one by one: an id that is no GUID, a way of none of the four, a node name with a space, a care that is not the exact word. Each run proves
@@ -119,7 +119,7 @@ Describe 'A role named <Label> in the record: the VM goes back to the cluster' -
         "$($call[0].Args.Name)" | Should -BeExactly $Want
         "$($call[0].Args.VMId)" | Should -BeExactly $script:Id
     }
-    It 'the Command line of the step holds it as one quoted constant, or has no -Name' {
+    It 'the Command line of the task holds it as one quoted constant, or has no -Name' {
         $line = @($script:Run.Commands | Where-Object { $_ -match '^Add-ClusterVirtualMachineRole ' })
         $line.Count | Should -Be 1
         $values = @(Get-HVParameterValues -Text $line[0] -Command 'Add-ClusterVirtualMachineRole' -Parameter 'Name')

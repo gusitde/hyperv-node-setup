@@ -23,8 +23,8 @@ BeforeAll {
         return $bound
     }
 
-    # One boot-disk case: builds the world, runs phase 1, returns @{ Exit; Changes; Asked; Failed }.
-    # A case with "can ask" runs phase 1 itself with settings that are all given (no question), the others a dry run.
+    # One boot-disk case: builds the world, runs step 1, returns @{ Exit; Changes; Asked; Failed }.
+    # A case with "can ask" runs step 1 itself with settings that are all given (no question), the others a dry run.
     function global:Invoke-HVBootCase {
         param([string]$Case, [string]$IsoPath)
         Reset-HV -Kind 'running'
@@ -113,14 +113,14 @@ Describe 'Safety: the dry run and the disks that are never chosen' {
             @(Get-HVChangeCalls).Count | Should -Be 0
             Get-HVCallCount 'Read-Answer' | Should -Be 0
         }
-        It 'Prepare the test VM in a session that cannot ask: the first step is not confirmed, exit 1, nothing changed' {
+        It 'Prepare the test VM in a session that cannot ask: the first task is not confirmed, exit 1, nothing changed' {
             Reset-HV -Kind 'ended'
             Set-HVCanAsk $false
             $global:HVWorld.Dvds = @([pscustomobject]@{ Path = 'V:\ISO\x.iso'; ControllerNumber = 0; ControllerLocation = 1 })
             $code = Get-HVExit (Invoke-PrepareMove -Cfg (New-HVCfg))
             $code | Should -Be 1
             @(Get-HVChangeCalls).Count | Should -Be 0
-            (Get-HVLineMatch '^INFO M\.1 ISO out of the VM: not done, nobody can answer\. Nothing was changed by this step\.$').Count | Should -Be 1
+            (Get-HVLineMatch '^INFO M\.1 ISO out of the VM: not done, nobody can answer\. Nothing was changed by this task\.$').Count | Should -Be 1
             (Get-HVConsoleMatch '^  M\.1 +ISO out of the VM +STOP').Count | Should -Be 1
             (Get-HVLineMatch 'by your answer').Count | Should -Be 0
         }
@@ -128,8 +128,8 @@ Describe 'Safety: the dry run and the disks that are never chosen' {
 
     Context 'with a cluster name a dry run changes nothing in Active Directory, on the cluster, or on disk' {
         It 'dry run of <Name> with ClusterName: exit 0, zero changing calls, no question, no scan, no report file' -ForEach @(
-            @{ Name = 'phase 1'; Extra = @{} }
-            @{ Name = 'phase 2'; Extra = @{ Phase = 2 } }
+            @{ Name = 'step 1'; Extra = @{} }
+            @{ Name = 'step 2'; Extra = @{ Phase = 2 } }
         ) {
             Reset-HV -Kind 'ended'
             Set-HVCanAsk $false

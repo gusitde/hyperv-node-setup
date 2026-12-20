@@ -1,6 +1,6 @@
-# The changes of phase 2 as commands for a domain administrator: shown with each account step, and
+# The changes of step 2 as commands for a domain administrator: shown with each account task, and
 # saved as a file when Active Directory refuses the account that runs the wizard. The file names the
-# run that wrote it, and a later run of phase 2 sets it aside.
+# run that wrote it, and a later run of step 2 sets it aside.
 
 # One change as the commands a domain administrator would type (ActiveDirectory module). The
 # wizard does the same through ADSI and needs no module. Every name is written as a quoted literal:
@@ -19,16 +19,16 @@ function Get-DelegationCommandLines {
 
 # The run that wrote the file, as its comment lines: when, on which host, for which cluster, and
 # the nodes that confirmed themselves in that run. The file holds for that run only: a later run of
-# phase 2 sets it aside (Move-DelegationCommandsAside).
+# step 2 sets it aside (Move-DelegationCommandsAside).
 function Get-DelegationCommandsRun {
     param($Link, [string]$HostName)
     $cluster = ConvertTo-ShownText "$($Link.Cluster.Name)"
     $nodes = @(@($Link.Nodes) | Where-Object { $_ -and -not $_.Unasked } | ForEach-Object { ConvertTo-ShownText "$($_.Name)" })
     $confirmed = 'none'
     if ($nodes.Count -gt 0) { $confirmed = $nodes -join ', ' }
-    return @("# Saved $(Get-TimeStamp) on $HostName by phase 2, for the cluster $cluster.",
+    return @("# Saved $(Get-TimeStamp) on $HostName by step 2, for the cluster $cluster.",
         "# The nodes that confirmed themselves in that run as nodes of $cluster`: $confirmed.",
-        '# These commands hold for that run only: a later run of phase 2 sets this file aside as a file that ends in .old. Never run that one.')
+        '# These commands hold for that run only: a later run of step 2 sets this file aside as a file that ends in .old. Never run that one.')
 }
 
 # The changes that are still open, as a file of commands for a domain administrator.
@@ -44,7 +44,7 @@ function Get-DelegationCommands {
         '')
     foreach ($change in @($Changes)) { $lines += @(Get-DelegationCommandLines -Change $change) }
     $lines += ''
-    $lines += "# Then, on $hostName`: start Setup-HyperVNode.ps1 and choose phase 2 again."
+    $lines += "# Then, on $hostName`: start Setup-HyperVNode.ps1 and choose step 2 again."
     $lines += '# It reads every account back, refreshes the Kerberos tickets of that host and checks each node.'
     return $lines
 }
@@ -58,7 +58,7 @@ function Save-DelegationCommands {
 }
 
 # Sets aside the commands file of an earlier run, so that it never looks current: it is renamed with
-# the ending .old (an older .old is replaced). Phase 2 calls it when its run passed the identity
+# the ending .old (an older .old is replaced). Step 2 calls it when its run passed the identity
 # check and reaches the dry run, and when the identity check refused the link. An INFO line says so;
 # a file that cannot be set aside is a WARN line. Without such a file nothing happens.
 function Move-DelegationCommandsAside {

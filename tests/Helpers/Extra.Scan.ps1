@@ -1,4 +1,4 @@
-# Helpers of the tests of the scan (phase 3) and the sizing report (phase 4). ASCII only. Fictional names only.
+# Helpers of the tests of the scan (step 3) and the sizing report (step 4). ASCII only. Fictional names only.
 # Install-HVMocksExtraScan comes after Install-HVMocks in BeforeEach; Initialize-HVScanWorld after Reset-HV.
 
 # A VM row as the checks read it: side, name, flags, vlans, counted.
@@ -88,8 +88,8 @@ function global:Get-HVReadCalls {
     return @($global:HVCalls | Where-Object { $_ -in @('Get-CimInstance', 'Get-VM', 'Get-VMHost') })
 }
 
-# Phase 3 on the world of the scan, with the answer n to the transfer test (or the answers queued before): returns its exit code.
-# -HostOnly: no cluster name, so the cluster step is left out.
+# Step 3 on the world of the scan, with the answer n to the transfer test (or the answers queued before): returns its exit code.
+# -HostOnly: no cluster name, so the cluster task is left out.
 function global:Invoke-HVTestScan {
     param([switch]$HostOnly)
     $extra = @{ MigrationNetwork = '10.10.50.0/24'; DriveLetter = 'V' }
@@ -98,7 +98,7 @@ function global:Invoke-HVTestScan {
     return (Get-HVExit (Invoke-PhaseScan -Cfg (New-HVCfg -Extra $extra)))
 }
 
-# Phase 4 on the saved scan: returns its exit code.
+# Step 4 on the saved scan: returns its exit code.
 function global:Invoke-HVTestReport {
     Clear-HVRun
     return (Get-HVExit (Invoke-PhaseReport -Cfg (New-HVCfg -Extra @{ ClusterName = 'AZL-OLD'; DriveLetter = 'V' })))

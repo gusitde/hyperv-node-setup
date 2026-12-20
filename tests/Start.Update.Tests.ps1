@@ -1,4 +1,4 @@
-# Entry U of the first page (HyperVNode/Start/Update.ps1): a newer version of the wizard is put into this folder from its release
+# Helper U of the first page (HyperVNode/Start/Update.ps1): a newer version of the wizard is put into this folder from its release
 # zip. The scenarios S-UPDATE-8 to S-UPDATE-12, S-UPDATE-15 and S-UPDATE-16, one case each, named after its id. The folder and the zip are real files in the
 # temp folder; the zip holds the update script of the repository, which runs in a PowerShell of its own. Fictional names only.
 # ASCII only.
@@ -7,13 +7,17 @@ BeforeAll {
     . (Join-Path $PSScriptRoot 'Helpers/Load.ps1')
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     $global:HVUpdScript = Join-Path $global:HVRoot 'Update-HyperVNode.ps1'
-    # A folder of the wizard of one version, marked with $Mark; with -Script it holds the update script as a release zip does.
+    # A folder of the wizard of one version, marked with $Mark; with -Script it holds what a release zip holds besides: the update
+    # script and chapter 2 (the list of parts of its folder AzureLocalCluster), without which the update script does not start.
     function global:New-HVUpdFolder {
         param([string]$Root, [string]$Version, [string]$Mark, [switch]$Script)
         $null = [System.IO.Directory]::CreateDirectory((Join-Path $Root 'HyperVNode\Core'))
         if ($Version) { [System.IO.File]::WriteAllText((Join-Path $Root 'HyperVNode\Core\Version.ps1'), "`$script:ScriptVersion = '$Version'`r`n") }
         [System.IO.File]::WriteAllText((Join-Path $Root 'Setup-HyperVNode.ps1'), "# the launcher of $Mark`r`n")
-        if ($Script) { [System.IO.File]::Copy($global:HVUpdScript, (Join-Path $Root 'Update-HyperVNode.ps1')) }
+        if (-not $Script) { return }
+        [System.IO.File]::Copy($global:HVUpdScript, (Join-Path $Root 'Update-HyperVNode.ps1'))
+        $null = [System.IO.Directory]::CreateDirectory((Join-Path $Root 'AzureLocalCluster'))
+        [System.IO.File]::WriteAllText((Join-Path $Root 'AzureLocalCluster\Parts.psd1'), "@{ Parts = @() } # chapter 2 of $Mark`r`n")
     }
     # A release zip of one version in the temp folder of the test: the one folder HyperV-Node-Setup with its files. Returns its path.
     function global:New-HVUpdZip {
@@ -32,7 +36,7 @@ AfterAll {
     Restore-HVEnvironment
 }
 
-Describe 'The first page: entry U, the update of the wizard from a zip' {
+Describe 'The first page: helper U, the update of the wizard from a zip' {
     BeforeEach {
         Reset-HV
         Install-HVMocks
@@ -62,7 +66,8 @@ Describe 'The first page: entry U, the update of the wizard from a zip' {
         foreach ($name in @('HyperV-Node.answers.json', 'HyperV-Node.phases.json')) {
             [System.IO.File]::ReadAllText((Join-Path $global:HVUpdRoot $name)) | Should -Be "saved: $name"
         }
-        @(Get-HVLineMatch '^OK .+ holds version 99\.1\.0 now: 3 file\(s\) of the wizard, each the same as in this folder').Count | Should -Be 1
+        @(Get-HVLineMatch '^OK .+ holds version 99\.1\.0 now: 4 file\(s\) of the wizard, each the same as in this folder').Count | Should -Be 1
+        [System.IO.File]::ReadAllText((Join-Path $global:HVUpdRoot 'AzureLocalCluster\Parts.psd1')) | Should -Match 'chapter 2 of the zip'
         @(Get-HVLineMatch '^OK This folder holds version 99\.1\.0 now\. This window still runs version ').Count | Should -Be 1
         @(Get-HVLineMatch '^INFO The wizard ends now\. Start it again').Count | Should -Be 1
         @(Get-ChildItem -LiteralPath $global:HVUpdTop -Directory | Where-Object { $_.Name -like 'in use.before-99.1.0-*' }).Count | Should -Be 1

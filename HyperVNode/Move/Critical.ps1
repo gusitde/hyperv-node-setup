@@ -1,7 +1,7 @@
 # What keeps a VM from being marked for a move, and what only warns. A critical finding keeps it
 # out: the VM stays in the list, faded, with its reason, and it cannot be marked. Everything else
 # that the list already sees against the move is a warning: the VM can be marked, and its own check
-# before the move (the first step of its flow) judges it again and stops it with nothing changed.
+# before the move (the first task of its flow) judges it again and stops it with nothing changed.
 # It only reads.
 
 # A configuration version that the destination does not run, as a sentence. Nothing when it runs

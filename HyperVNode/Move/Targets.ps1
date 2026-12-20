@@ -114,13 +114,13 @@ function Set-NodeTargetVolume {
 
 # A node with a volume as the destination of a move, read now: the volume and its pool, the node's
 # free memory, the VMs it holds, and the health of the cluster's storage. The versions and the
-# switches of the node are those that the link read at the start of phase 5. $Nodes: the number of
+# switches of the node are those that the link read at the start of step 5. $Nodes: the number of
 # servers in the cluster (for the room the pool keeps for a repair).
 function Get-NodeMoveTarget {
     param($Node, $Volume, [int]$Nodes)
     $fqdn = "$($Node.Fqdn)"
     $t = New-MoveTarget -Side 'cluster' -Label "$($Node.Name)" -Fqdn $fqdn -Versions @($Node.Facts.Versions) -FreeGB $null -FreeMemoryGB $null -Rows @()
-    if ($t.Versions.Count -eq 0) { Add-MoveUnread -Target $t -What 'the configuration versions it runs' -Why 'it named none when phase 5 started' }
+    if ($t.Versions.Count -eq 0) { Add-MoveUnread -Target $t -What 'the configuration versions it runs' -Why 'it named none when step 5 started' }
     $t.Switches = @($Node.Facts.Switches | Where-Object { $_ } | ForEach-Object { "$_" })
     Set-NodeTargetVolume -Target $t -Volume $Volume -Nodes $Nodes
     $memory = Get-NodeFreeMemoryGB -Fqdn $fqdn

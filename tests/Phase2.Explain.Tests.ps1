@@ -1,10 +1,10 @@
-# Phase 2, the words of an account step: what the change does (Get-LinkWhat), why it is needed and what it allows
+# Step 2, the words of an account task: what the change does (Get-LinkWhat), why it is needed and what it allows
 # (Get-LinkWhy), and the list of the names (Get-LinkNameLines).
 
 BeforeAll { . (Join-Path $PSScriptRoot 'Helpers/Load.ps1') }
 AfterAll { Restore-HVEnvironment }
 
-Describe 'The words of an account step' {
+Describe 'The words of an account task' {
     BeforeEach {
         Reset-HV
         Install-HVMocks

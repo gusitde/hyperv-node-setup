@@ -148,9 +148,9 @@ Describe 'Write-Title, Write-Explain and Clear-PendingInput' {
     }
 
     It 'Write-Title prints a blank line, then the title with a rule that fills to column 78' {
-        Write-Title 'Phase 1'
+        Write-Title 'Step 1'
         $global:HVConsole[0] | Should -Be ''
-        $global:HVConsole[1] | Should -Be ('-- Phase 1 ' + ('-' * 67))
+        $global:HVConsole[1] | Should -Be ('-- Step 1 ' + ('-' * 68))
         $global:HVConsole[1].Length | Should -Be 78
     }
     It 'Write-Title of a long text keeps a rule of at least two characters' {

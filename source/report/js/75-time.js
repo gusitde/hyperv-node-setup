@@ -1,5 +1,5 @@
   // ---------------------------------------------------------------- move time
-  var AGAIN = 'For a measured rate choose phase 3 again on the wizard\'s first page and say yes to the transfer test, then phase 4 for the report.';
+  var AGAIN = 'For a measured rate choose step 3 again on the wizard\'s first page and say yes to the transfer test, then step 4 for the report.';
   function assumedWords(p) {
     return 'not measured: ' + plainNumber(S.pol.assumedLinkPercent) + ' % of the ' + fmt(p.linkGbps, 1) + ' Gbps link ' +
       '(the fastest connected card of the slower side; 1 Gbps = 119.209 MB/s).';

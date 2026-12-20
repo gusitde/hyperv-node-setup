@@ -205,10 +205,10 @@ function Confirm-ClusterAnswer {
     return ''
 }
 
-# The stop of phase 2 at the cluster's own account, right after the cluster confirmed itself: an
+# The stop of step 2 at the cluster's own account, right after the cluster confirmed itself: an
 # account that is a domain controller (0x2000, or 0x4000000 for a read-only one) or protected
 # (adminCount 1) ends the link before this host or any node is looked up or asked. Returns
-# 'DomainController', 'Protected' or ''. Phase 2 then says so with the lines of its stops
+# 'DomainController', 'Protected' or ''. Step 2 then says so with the lines of its stops
 # (Stop-LinkAtDomainController, Stop-LinkAtProtectedAccount), which read the same flags.
 function Get-ClusterLinkStop {
     param($Link)

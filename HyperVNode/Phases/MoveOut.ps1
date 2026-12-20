@@ -1,6 +1,6 @@
-# Phase 5, flow O: VMs from this server to the cluster. The VMs are marked, never typed; the place
+# Step 5, flow O: VMs from this server to the cluster. The VMs are marked, never typed; the place
 # (node, volume, switches) is chosen once for all of them; each marked VM is checked, explained and
-# asked on its own, one at a time (steps O.1 to O.4). A VM that arrives on a node without the
+# asked on its own, one at a time (tasks O.1 to O.4). A VM that arrives on a node without the
 # cluster's care is said so, in the run and in the end table.
 
 # The cluster side as one destination for the list: the VMs of every usable node (twins and names),
@@ -60,7 +60,7 @@ function Select-MoveOutPlace {
     return @{ Code = 0; Node = $node.Value; Volume = $volume.Value; Switches = $switches.Value; All = @($volume.All) }
 }
 
-# The steps of one VM from this server to the cluster.
+# The tasks of one VM from this server to the cluster.
 function Get-MoveOutSteps {
     param($Ctx)
     return @((New-MoveCheckStep -Id 'O.1' -Ctx $Ctx), (New-MoveGoStep -Id 'O.2' -Ctx $Ctx), (New-MoveCareOnStep -Id 'O.3' -Ctx $Ctx),
@@ -68,7 +68,7 @@ function Get-MoveOutSteps {
 }
 
 # One marked VM: not started when the list has ended, not moved when it ran at the marking and the
-# live question was answered no; else its steps, then Complete-MoveOut.
+# live question was answered no; else its tasks, then Complete-MoveOut.
 function Invoke-MoveOutVM {
     param($Run, $Row, $Place)
     $name = "$($Row.name)"
@@ -85,8 +85,8 @@ function Invoke-MoveOutVM {
 }
 
 # Why a VM that arrived on the cluster ($Node: the node it is on) has no role, and whether its entry
-# stays open for the next start of phase 5 ('Finish what was left'). @{ Why; Open }. Closed only
-# after a plain no to step O.3, and when this server makes no role because its Windows is older than
+# stays open for the next start of step 5 ('Finish what was left'). @{ Why; Open }. Closed only
+# after a plain no to task O.3, and when this server makes no role because its Windows is older than
 # the cluster's (O.3 not offered, or not reached: the role is then not made from here at all, and
 # the reason names the command for the node); open when O.3 failed, did not run, or the role cannot
 # be read.
@@ -97,23 +97,23 @@ function Get-MoveOutNoCare {
     $result = "$($row.Result)"
     if (-not $row -or $result -eq 'LEFT') {
         $gap = Get-MoveCareGapText -Run $Ctx.Run -Id $Ctx.Id -Node $Node
-        if ($gap) { return @{ Why = "step O.3 did not run; $gap"; Open = $false } }
-        return @{ Why = 'step O.3 did not run'; Open = $true }
+        if ($gap) { return @{ Why = "task O.3 did not run; $gap"; Open = $false } }
+        return @{ Why = 'task O.3 did not run'; Open = $true }
     }
-    if ($result -eq 'FAIL') { return @{ Why = "step O.3 failed: $($row.Detail)"; Open = $true } }
-    if ($result -eq 'OK') { return @{ Why = 'step O.3 made its role, but the cluster has no role for it now'; Open = $true } }
-    if (-not $row.Detail) { return @{ Why = 'step O.3 was declined'; Open = $false } }
-    return @{ Why = "step O.3 was not offered: $($row.Detail)"; Open = (-not $Ctx.CareGap) }
+    if ($result -eq 'FAIL') { return @{ Why = "task O.3 failed: $($row.Detail)"; Open = $true } }
+    if ($result -eq 'OK') { return @{ Why = 'task O.3 made its role, but the cluster has no role for it now'; Open = $true } }
+    if (-not $row.Detail) { return @{ Why = 'task O.3 was declined'; Open = $false } }
+    return @{ Why = "task O.3 was not offered: $($row.Detail)"; Open = (-not $Ctx.CareGap) }
 }
 
 # The WARN line for a VM that arrived on a node without the cluster's care, and, when its entry stays
-# open, what the next start of phase 5 does about it.
+# open, what the next start of step 5 does about it.
 function Write-MoveOutNoCare {
     param($Ctx, [string]$Node, $Care, $Role)
     if ($Role.State -eq 'unknown') { Write-MoveCareUnread -Name $Ctx.Name -Node $Node -Why $Role.Why; return }
     $said = ("$($Ctx.Name) is on $Node WITHOUT the cluster's care ($($Care.Why)): the cluster does not restart it when its node fails, and an " +
         'update run does not take it along')
-    if ($Care.Open) { $said += ". Start phase 5 again: it offers 'Finish what was left' for it." }
+    if ($Care.Open) { $said += ". Start step 5 again: it offers 'Finish what was left' for it." }
     Write-Line 'WARN' $said
 }
 
@@ -160,7 +160,7 @@ function Close-MoveOutOnNode {
     $Run.CardNotes = @($Run.CardNotes) + @(Get-MoveCardFates -Plan $Ctx.Plan)
 }
 
-# After the steps of one VM: where it is now, by its id here and on every usable node, and the final
+# After the tasks of one VM: where it is now, by its id here and on every usable node, and the final
 # result of its entry and of its row in the end table.
 function Complete-MoveOut {
     param($Run, $Ctx)
@@ -175,7 +175,7 @@ function Complete-MoveOut {
     Add-MoveResult -Run $Run -Name $Ctx.Name -Result $text -On 'this server' -Kind $kind
 }
 
-# The lines before the marking of flow O: the account, the cloud layer, and step O.3 when it will not
+# The lines before the marking of flow O: the account, the cloud layer, and task O.3 when it will not
 # be offered.
 function Write-MoveOutNotes {
     param($Run)
@@ -185,8 +185,8 @@ function Write-MoveOutNotes {
     }
     if ($Run.Cloud.State -ne 'no') { Write-Line 'INFO' 'A VM that arrives on this cluster is a plain Hyper-V VM for Azure: Azure does not show it.' }
     if ($Run.Gap -and -not ((Test-MoveProof -Record $Run.Record -Cluster $Run.Cluster) -and "$($Run.Record.Proof.care)" -eq 'proven')) {
-        Write-Line 'WARN' ("Step O.3 is not offered: each VM arrives without the cluster's care, and the list ends after the first one. Prove the path " +
-            'with its care steps first, or run the command that the step shows on a node.')
+        Write-Line 'WARN' ("Task O.3 is not offered: each VM arrives without the cluster's care, and the list ends after the first one. Prove the path " +
+            'with its care tasks first, or run the command that the task shows on a node.')
     }
 }
 

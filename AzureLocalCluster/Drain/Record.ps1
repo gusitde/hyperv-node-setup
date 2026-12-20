@@ -1,0 +1,147 @@
+# The record of a pause, and what task 11.1 shows. The record is the file HyperV-Node.drain.json next to the script:
+# for each cluster, which of its nodes this wizard paused, when, and every VM and role that was on it. "Resume"
+# brings home what the record names; a node that somebody else paused has no record, and the wizard does not resume
+# it. Each cluster has a record of its own: the pause of a node in one cluster never writes over the record of a
+# node in another. The file holds no password.
+
+# The file of the records.
+function Get-ChapterTwoDrainRecordPath {
+    return (Get-OutputPath 'HyperV-Node.drain.json')
+}
+
+# A time of the file as the text that was written: a newer PowerShell hands it on as a date.
+function ConvertTo-DrainTime {
+    param($Value)
+    if ($Value -is [DateTime]) { return $Value.ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ') }
+    return "$Value"
+}
+
+# One record of the file as the wizard uses it: @{ Cluster; Node; RecordedAt; PausedAt; ResumedAt; InPlacement;
+# Vms; Roles }.
+function ConvertTo-DrainRecord {
+    param([string]$Cluster, $Entry)
+    $vms = @()
+    foreach ($vm in @($Entry.vms | Where-Object { $_ })) {
+        $vms += @{ Name = "$($vm.name)"; Id = "$($vm.id)"; State = "$($vm.state)"; MemoryGB = [double]$vm.memoryGB }
+    }
+    $roles = @($Entry.roles | Where-Object { $_ } | ForEach-Object { @{ Name = "$($_.name)"; Kind = "$($_.kind)" } })
+    return @{ Cluster = $Cluster; Node = "$($Entry.node)"; RecordedAt = (ConvertTo-DrainTime $Entry.recordedAt)
+        PausedAt = (ConvertTo-DrainTime $Entry.pausedAt); ResumedAt = (ConvertTo-DrainTime $Entry.resumedAt)
+        InPlacement = [bool]$Entry.inPlacement; Vms = $vms; Roles = $roles }
+}
+
+# Every record of the file, by the name of its cluster in upper case; empty when there is no file, or it cannot be
+# read as what this wizard wrote.
+function Read-ChapterTwoDrainRecords {
+    $all = @{}
+    $path = Get-ChapterTwoDrainRecordPath
+    if (-not [System.IO.File]::Exists($path)) { return $all }
+    try { $file = [System.IO.File]::ReadAllText($path) | ConvertFrom-Json -ErrorAction Stop } catch { return $all }
+    if (-not $file.records) { return $all }
+    foreach ($entry in @($file.records.PSObject.Properties)) {
+        if ("$($entry.Value.node)") { $all["$($entry.Name)".ToUpperInvariant()] = ConvertTo-DrainRecord -Cluster "$($entry.Name)" -Entry $entry.Value }
+    }
+    return $all
+}
+
+# The record of one cluster, or $null when the wizard paused no node of it.
+function Read-ChapterTwoDrainRecord {
+    param([string]$Cluster)
+    return (Read-ChapterTwoDrainRecords)["$Cluster".ToUpperInvariant()]
+}
+
+# One record as the file holds it.
+function ConvertTo-DrainEntry {
+    param($Record)
+    $vms = @($Record.Vms | ForEach-Object { [ordered]@{ name = "$($_.Name)"; id = "$($_.Id)"; state = "$($_.State)"; memoryGB = [double]$_.MemoryGB } })
+    $roles = @($Record.Roles | ForEach-Object { [ordered]@{ name = "$($_.Name)"; kind = "$($_.Kind)" } })
+    return [ordered]@{ node = "$($Record.Node)"; recordedAt = "$($Record.RecordedAt)"; pausedAt = "$($Record.PausedAt)"
+        resumedAt = "$($Record.ResumedAt)"; inPlacement = [bool]$Record.InPlacement; vms = $vms; roles = $roles }
+}
+
+# Why the file of the records cannot be written, or '': a file that is there and cannot be read as what this wizard
+# wrote is never written over. It may hold the record of a node that is paused in another cluster, and that record
+# is the only way back for that node.
+function Get-ChapterTwoDrainFileDoubt {
+    $path = Get-ChapterTwoDrainRecordPath
+    if (-not [System.IO.File]::Exists($path)) { return '' }
+    try { $file = [System.IO.File]::ReadAllText($path) | ConvertFrom-Json -ErrorAction Stop } catch { $file = $null }
+    if ($file -and $file.PSObject.Properties['records']) { return '' }
+    $said = "$path cannot be read as the records of this wizard, and is not written over."
+    return "$said Look at it, and move it aside when it holds no record that is still needed"
+}
+
+# Writes the record of one cluster next to the records of the others. The new text is whole before the file is
+# put in its place. A file that cannot be read is not written over: the write throws.
+function Save-ChapterTwoDrainRecord {
+    param($Record)
+    $doubt = Get-ChapterTwoDrainFileDoubt
+    if ($doubt) { throw $doubt }
+    $all = Read-ChapterTwoDrainRecords
+    $all["$($Record.Cluster)".ToUpperInvariant()] = $Record
+    $records = [ordered]@{}
+    foreach ($key in @($all.Keys | Sort-Object)) { $records["$($all[$key].Cluster)"] = ConvertTo-DrainEntry -Record $all[$key] }
+    $note = 'For each cluster, the node that this wizard paused, with every VM and role that was on it. Step 11 writes it. No password is in it.'
+    $text = [ordered]@{ _note = $note; records = $records } | ConvertTo-Json -Depth 6
+    $path = Get-ChapterTwoDrainRecordPath
+    [System.IO.File]::WriteAllText("$path.new", $text, (New-Object System.Text.UTF8Encoding($false)))
+    [System.IO.File]::Copy("$path.new", $path, $true)
+    [System.IO.File]::Delete("$path.new")
+}
+
+# The time of now, as the record keeps it.
+function Get-ChapterTwoDrainNow {
+    return [DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ')
+}
+
+# The roles that a node owns and that a drain moves, from what the cluster says: every role but the place where
+# the cluster keeps storage that nobody uses, which always has an owner.
+function Get-DrainRolesOf {
+    param($Cluster, [string]$Node)
+    return @($Cluster.Roles | Where-Object { "$($_.Owner)" -eq $Node -and "$($_.Kind)" -ne 'AvailableStorage' })
+}
+
+# The roles of a node that are no VM: the services of the cluster and of the system.
+function Get-DrainServicesOf {
+    param($Cluster, [string]$Node)
+    return @(Get-DrainRolesOf -Cluster $Cluster -Node $Node | Where-Object { "$($_.Kind)" -ne 'VirtualMachine' })
+}
+
+# One row of a table: what was read, and its value.
+function Get-DrainRow {
+    param([string]$Read, [string]$Value)
+    return [pscustomobject]@{ Read = $Read; Value = $Value }
+}
+
+# The rows of the nodes: each with its state, its memory and its VMs, or why it could not be read.
+function Get-DrainNodeRows {
+    param($Drain)
+    foreach ($node in @($Drain.Cluster.Nodes)) {
+        $facts = Get-DrainNodeFacts -Drain $Drain -Name "$($node.Name)"
+        $text = "$("$($node.State)".ToLower())"
+        if ($facts) {
+            $sum = [math]::Round((@($facts.Vms | ForEach-Object { [double]$_.MemoryGB }) | Measure-Object -Sum).Sum, 1)
+            $text += "; $($facts.TotalGB) GB of memory, $($facts.FreeGB) GB free; $(@($facts.Vms).Count) VM(s) with $sum GB"
+        }
+        if ($Drain.Problems["$($node.Name)"]) { $text += "; not read: $($Drain.Problems["$($node.Name)"])" }
+        Get-DrainRow -Read "Node $($node.Name)" -Value $text
+    }
+}
+
+# The table of task 11.1: the cluster, its nodes, its witness, and what is on the node that is paused.
+function Get-DrainRows {
+    param($Drain)
+    Get-DrainRow -Read 'Cluster' -Value "$($Drain.Cluster.Name), read through its node $($Drain.Via)"
+    Get-DrainNodeRows -Drain $Drain
+    $witness = 'none'
+    if ("$($Drain.Cluster.Witness.Kind)") { $witness = "$($Drain.Cluster.Witness.Kind), $("$($Drain.Cluster.Witness.State)".ToLower())" }
+    Get-DrainRow -Read 'Witness' -Value $witness
+    Get-DrainRow -Read 'To pause' -Value "$($Drain.Node)"
+    $mine = Get-DrainNodeFacts -Drain $Drain -Name "$($Drain.Node)"
+    foreach ($vm in @($mine.Vms)) { Get-DrainRow -Read 'VM on it' -Value "$($vm.Name): $("$($vm.State)".ToLower()), $($vm.MemoryGB) GB" }
+    foreach ($role in @(Get-DrainServicesOf -Cluster $Drain.Cluster -Node "$($Drain.Node)")) { Get-DrainRow -Read 'Role on it' -Value "$($role.Name)" }
+    $placement = 'this cluster has no VM placement of Azure Local'
+    if ($Drain.Placement.Known) { $placement = "the VM placement of Azure Local holds $(@($Drain.Placement.Nodes) -join ', ')" }
+    if ($Drain.Problems['placement']) { $placement = "the VM placement was not read: $($Drain.Problems['placement'])" }
+    Get-DrainRow -Read 'VM placement' -Value $placement
+}

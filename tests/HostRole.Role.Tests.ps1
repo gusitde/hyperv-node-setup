@@ -1,4 +1,4 @@
-# The Hyper-V role (step 1.4): the state of the role, what the step says in each state (Get-SetupRoleText), and the install
+# The Hyper-V role (task 1.4): the state of the role, what the task says in each state (Get-SetupRoleText), and the install
 # (Install-HyperVRole). Fictional names only.
 
 BeforeAll { . (Join-Path $PSScriptRoot 'Helpers/Load.ps1') }
@@ -50,7 +50,7 @@ Describe 'Role: Get-HyperVRoleState' {
     }
 }
 
-Describe 'Role: what step 1.4 says in each state' {
+Describe 'Role: what task 1.4 says in each state' {
     It 'Get-SetupRoleText "<Role>": changes "<Changes>", command "<Command>", the sentence starts "<What>"' -ForEach @(
         @{ Role = 'Available'; Changes = 'server'; Command = 'Install-WindowsFeature Hyper-V -IncludeManagementTools'
             What = 'installs the Hyper-V role' }
@@ -64,14 +64,14 @@ Describe 'Role: what step 1.4 says in each state' {
         $t.What | Should -BeLike "$What*"
         $t.Why | Should -Not -BeNullOrEmpty
     }
-    It 'only a role to install carries the mark WINDOWS MUST RESTART, and says that the phase ends after the step' {
+    It 'only a role to install carries the mark WINDOWS MUST RESTART, and says that the step ends after the task' {
         (Get-SetupRoleText -Role 'Available').Marks | Should -Be @('WINDOWS MUST RESTART')
-        (Get-SetupRoleText -Role 'Available').What | Should -Match 'The phase ends after this step: Windows must restart\.$'
+        (Get-SetupRoleText -Role 'Available').What | Should -Match 'The step ends after this task: Windows must restart\.$'
         (Get-SetupRoleText -Role 'NoModule').Marks | Should -BeNullOrEmpty
         (Get-SetupRoleText -Role 'NoModule').Why | Should -Match 'No restart is needed for them\.$'
         (Get-SetupRoleText -Role 'RestartPending').Marks | Should -BeNullOrEmpty
     }
-    It 'the step for a role that waits for the restart changes nothing and is not asked: the phase ends there with exit 10' {
+    It 'the task for a role that waits for the restart changes nothing and is not asked: the step ends there with exit 10' {
         Reset-HV -Kind 'ended'
         $global:HVWorld.Hypervisor = $false
         Install-HVMocks

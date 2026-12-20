@@ -1,6 +1,6 @@
-# Phase 5, the cluster as this server sees it (Move/Remote.ps1, the cluster commands): the tools, the role of a VM with its further
+# Step 5, the cluster as this server sees it (Move/Remote.ps1, the cluster commands): the tools, the role of a VM with its further
 # settings, taking a role away, making one, the shared volumes with the one of Azure Local itself. The commands run ON THIS SERVER with
-# -Cluster; phase 5 opens no remote session: every test proves that Invoke-Command was never called. ASCII only.
+# -Cluster; step 5 opens no remote session: every test proves that Invoke-Command was never called. ASCII only.
 
 BeforeAll { . (Join-Path $PSScriptRoot 'Helpers/Load.ps1') }
 AfterAll { Restore-HVEnvironment }

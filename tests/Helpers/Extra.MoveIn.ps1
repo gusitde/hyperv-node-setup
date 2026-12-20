@@ -1,5 +1,5 @@
-# Helpers for the tests of flow I of phase 5 (Phase5.In*.Tests.ps1): the move from the cluster to this server. They sit on top of the
-# stand-in world of the moves (Extra.Move*.ps1) and add nothing to it: a start for every test, a run of the phase with marks and
+# Helpers for the tests of flow I of step 5 (Phase5.In*.Tests.ps1): the move from the cluster to this server. They sit on top of the
+# stand-in world of the moves (Extra.Move*.ps1) and add nothing to it: a start for every test, a run of the step with marks and
 # answers, and readers for what a test proves (the calls of the changing commands, where a VM is, the record, the end table). ASCII only.
 #
 # The list of flow I in the world as it is made: 1 APP-SQL01 (AZL-N1, running), 2 APP-WEB01 (AZL-N1, running), 3 APP-DB02 (AZL-N2, off).
@@ -30,9 +30,9 @@ function global:Initialize-HVIn {
     return $global:HVInCfg
 }
 
-# Runs phase 5, chooses flow I (the choice is 2 on the page), marks the lines with the keys in -Marks and takes them with Enter, and
+# Runs step 5, chooses flow I (the choice is 2 on the page), marks the lines with the keys in -Marks and takes them with Enter, and
 # answers the questions that follow with -Answers in their order (y, n, yes for a typed question). The log of the run starts empty.
-# Returns the exit code of the phase.
+# Returns the exit code of the step.
 function global:Invoke-HVIn {
     param([string[]]$Marks = @('1'), [string[]]$Answers = @(), [string]$Choice = '2')
     Clear-HVRun

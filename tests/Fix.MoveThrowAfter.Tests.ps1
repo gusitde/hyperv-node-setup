@@ -1,4 +1,4 @@
-# Phase 5: a move step whose Move-VM fails is judged by where the VM is afterwards, never by the error alone. The trip of the test VM
+# Step 5: a move task whose Move-VM fails is judged by where the VM is afterwards, never by the error alone. The trip of the test VM
 # (T.2) and its way back (T.6) say 'moved' when the VM stands at its destination alone, 'not moved: <first line of the error>' when it
 # stands at its source alone, and stay open otherwise. After a T.2 that failed, the end of the proof says where the test VM is now,
 # and names a node that could not be asked.
@@ -14,7 +14,7 @@ BeforeAll {
     function script:Get-Trip { return @((Get-HVProofRecord).moves | Where-Object { $_.way -eq 'test to the cluster' })[-1] }
     function script:Get-Backs { return @((Get-HVProofRecord).moves | Where-Object { $_.way -eq 'test back' }) }
     function script:Get-Said { param([string]$Line) return @($global:HVLines | Where-Object { $_ -eq $Line }).Count }
-    # A context of flow T after its steps, for the end line alone: the proof went to AZL-N1.
+    # A context of flow T after its tasks, for the end line alone: the proof went to AZL-N1.
     function script:New-EndCtx {
         $nodes = @(@{ Name = 'AZL-N1'; Fqdn = 'azl-n1.corp.example' }, @{ Name = 'AZL-N2'; Fqdn = 'azl-n2.corp.example' })
         $run = @{ Nodes = $nodes; Others = @(); Record = @{ Proof = $null } }
@@ -35,9 +35,9 @@ Describe 'T.2: Move-VM moves the test VM to the node, then fails' {
         $script:EndSaid = Get-Said $script:OnN1
         $script:Two = Invoke-HVProof -Answers @('4')
     }
-    It 'the step fails with the error, exit 3, only Move-VM ran, the VM runs on AZL-N1, and the trip says moved with no time and no way back' {
+    It 'the task fails with the error, exit 3, only Move-VM ran, the VM runs on AZL-N1, and the trip says moved with no time and no way back' {
         $script:One.Exit | Should -Be 3
-        @($script:One.Text | Where-Object { $_ -match '^\s+FAIL\s+Step T\.2 To the node failed: The remote procedure call failed\.$' }).Count | Should -Be 1
+        @($script:One.Text | Where-Object { $_ -match '^\s+FAIL\s+Task T\.2 To the node failed: The remote procedure call failed\.$' }).Count | Should -Be 1
         $script:One.Calls | Should -Be @('Move-VM')
         $script:Places | Should -Contain 'VM01@azl-n1=Running'
         @($script:Places | Where-Object { $_ -like 'VM01@host*' }).Count | Should -Be 0
@@ -69,7 +69,7 @@ Describe 'T.2 failed and the test VM never left this server' {
         Mock Move-VM { Add-HVMoveCall 'Move-VM' @{} }
         $run = Invoke-HVProof
         $run.Exit | Should -Be 3
-        $fail = 'FAIL Step T.2 To the node failed: the step ran, but its result is not there: VM01 is not on AZL-N1: it is on this server'
+        $fail = 'FAIL Task T.2 To the node failed: the task ran, but its result is not there: VM01 is not on AZL-N1: it is on this server'
         Get-Said $fail | Should -Be 1
         (Get-Trip).result | Should -Be 'not moved: VM01 is not on AZL-N1: it is on this server'
         Get-Said $script:Stayed | Should -Be 1
@@ -107,9 +107,9 @@ Describe 'T.6: Move-VM moves the test VM back to this server, then fails' {
         $script:Open = Get-MoveTestTrip -Record (Read-MoveRecord)
         $script:Two = Invoke-HVProof -Answers @('4')
     }
-    It 'the step fails with the error, exit 3, no proof is written, and the way back says moved with no time: the trip is closed' {
+    It 'the task fails with the error, exit 3, no proof is written, and the way back says moved with no time: the trip is closed' {
         $script:One.Exit | Should -Be 3
-        @($script:Lines1 | Where-Object { $_ -eq 'FAIL Step T.6 Back to this server failed: The remote procedure call failed.' }).Count | Should -Be 1
+        @($script:Lines1 | Where-Object { $_ -eq 'FAIL Task T.6 Back to this server failed: The remote procedure call failed.' }).Count | Should -Be 1
         $script:One.Calls | Should -Be @('Move-VM', 'Add-ClusterVirtualMachineRole', 'Remove-ClusterGroup', 'Move-VM')
         $script:Places | Should -Contain 'VM01@host=Running'
         @($script:Places | Where-Object { $_ -like 'VM01@azl-n*' }).Count | Should -Be 0
@@ -173,14 +173,14 @@ Describe 'O.2 and I.4: Move-VM moves the VM, then fails; the entry is written by
         Initialize-HVOut
         Set-HVOutAfterMove { throw 'The remote procedure call failed.' }
         Invoke-HVOutRun -Answers @('1', '1', 'y', 'y') | Should -Be 3
-        Get-HVOutSaid '^FAIL Step O\.2 Move failed: The remote procedure call failed\.$' | Should -Be 1
+        Get-HVOutSaid '^FAIL Task O\.2 Move failed: The remote procedure call failed\.$' | Should -Be 1
         Assert-HVOutChanges @{ 'Move-VM' = 1 }
         Assert-HVOutWhere @{ 'APP-NEW01' = 'azl-n1.corp.example' }
         $entry = @(Get-HVOutEntries -Name 'APP-NEW01')[-1]
         $entry.result | Should -Be 'moved'
-        $entry.note | Should -Be "without the cluster's care: step O.3 did not run"
-        $warn = ("WARN APP-NEW01 is on AZL-N1 WITHOUT the cluster's care (step O.3 did not run): the cluster does not restart it when its node fails, " +
-            "and an update run does not take it along. Start phase 5 again: it offers 'Finish what was left' for it.")
+        $entry.note | Should -Be "without the cluster's care: task O.3 did not run"
+        $warn = ("WARN APP-NEW01 is on AZL-N1 WITHOUT the cluster's care (task O.3 did not run): the cluster does not restart it when its node fails, " +
+            "and an update run does not take it along. Start step 5 again: it offers 'Finish what was left' for it.")
         Get-Said $warn | Should -Be 1
         $row = @(Get-HVOutEndRows)[0]
         $row.Result | Should -Be "failed at O.2: The remote procedure call failed.; left on AZL-N1 without the cluster's care"

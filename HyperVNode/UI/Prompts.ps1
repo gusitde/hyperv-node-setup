@@ -20,7 +20,7 @@ function Test-Yes {
     return ("$Answer".Trim() -ieq 'yes')
 }
 
-# The seconds that the questions of this run waited for an answer (Read-Answer): the time of a step in
+# The seconds that the questions of this run waited for an answer (Read-Answer): the time of a task in
 # the results table leaves them out (Invoke-FlowStepRun).
 $script:AnswerSeconds = 0.0
 function Get-AnswerSeconds { return [double]$script:AnswerSeconds }
@@ -48,7 +48,7 @@ function Read-Answer {
     return $answer
 }
 
-# Typed-ahead keys must not answer the next question: a step can run for minutes, and what was
+# Typed-ahead keys must not answer the next question: a task can run for minutes, and what was
 # typed meanwhile would be taken by the next prompt at once.
 function Clear-PendingInput {
     try {
@@ -63,7 +63,7 @@ function Write-Explain {
     foreach ($line in @($Text)) { Write-Host ('  ' + (ConvertTo-ShownText "$line")) -ForegroundColor DarkGray }
 }
 
-# The title of a stage of the run (a phase, its dry run, an entry of the first page), with a rule
+# The title of a stage of the run (a step, its dry run, an entry of the first page), with a rule
 # after it. The head of a list of facts inside a stage is Write-Section (Core/Console.ps1).
 function Write-Title {
     param([string]$Text)
@@ -94,7 +94,7 @@ function Read-YesNo {
     return $false
 }
 
-# The confirmation of a step that erases: the word yes, typed in full. Returns $true for yes.
+# The confirmation of a task that erases: the word yes, typed in full. Returns $true for yes.
 function Read-TypedYes {
     param([string]$Question, [string[]]$Why = @())
     Clear-PendingInput
@@ -105,23 +105,88 @@ function Read-TypedYes {
     return (Test-Yes (Read-Answer '  Type yes (in English; YES, Yes or yes) to do it (anything else: not done)'))
 }
 
+# The confirmation of a task that names what it acts on: the name itself is typed (a node, a cluster, a
+# service tag, a sign-in name), so that the wrong one cannot be meant. Returns $true for the exact word.
+function Read-TypedWord {
+    param([string]$Question, [string]$Hint, [string]$Word)
+    Clear-PendingInput
+    Write-Host ''
+    Write-Host ('  ' + (ConvertTo-ShownText $Question)) -ForegroundColor White
+    Write-DetailLog -Kind 'ASK' -Text $Question
+    return ("$(Read-Answer "  Type $Hint to do it (anything else: not done)")".Trim() -ieq $Word)
+}
+
+# The marks of a list that shows how far the work is: the sign in the left margin of a line, and the colour of
+# the line. The check mark is the root sign (U+221A): every font of a Windows console has it.
+$script:ChoiceMarks = @{ done = @{ Sign = [string][char]0x221A; Color = 'Green' }; stopped = @{ Sign = '!'; Color = 'Yellow' }
+    dry = @{ Sign = '~'; Color = 'Cyan' } }
+
+# What the marks mean, as one line under such a list.
+function Get-ChoiceMarkLegend {
+    return "Marks: $($script:ChoiceMarks.done.Sign) done   ! not complete, stopped or failed   ~ has dry-run tasks   no mark: not run yet"
+}
+
+# The lines of a numbered list: its options, and the options that have a key of their own: after the numbered
+# ones, or before them with $KeysFirst (the first page shows its helpers first). A heading can stand before an
+# option or a key: $Heading names it by the number or the key that the line shows, with the text of the heading
+# (an empty text gives a blank line alone). The first line of the list gets no blank line before its heading.
+# $Mark names a line the same way, with done, stopped or dry: the line then carries its sign in the left margin
+# and its colour ($script:ChoiceMarks). A line that is not named looks as it always did.
+function Write-ChoiceList {
+    param([string[]]$Options, [int]$From, [string[]]$Key, [string[]]$KeyText, [hashtable]$Heading, [hashtable]$Mark = @{}, [switch]$KeysFirst)
+    $numbers = @(for ($i = 0; $i -lt $Options.Count; $i++) { "$($i + $From)" })
+    $labels = $numbers + @($Key)
+    $texts = @($Options) + @($KeyText)
+    if ($KeysFirst) { $labels = @($Key) + $numbers; $texts = @($KeyText) + @($Options) }
+    for ($i = 0; $i -lt $labels.Count; $i++) {
+        if ($Heading.ContainsKey("$($labels[$i])")) {
+            if ($i -gt 0) { Write-Host '' }
+            if ("$($Heading["$($labels[$i])"])") { Write-Host ('  ' + (ConvertTo-ShownText "$($Heading["$($labels[$i])"])")) -ForegroundColor Cyan }
+        }
+        $line = '    {0,2}) {1}' -f $labels[$i], (ConvertTo-ShownText "$($texts[$i])")
+        $sign = $script:ChoiceMarks["$($Mark["$($labels[$i])"])"]
+        if ($sign) { Write-Host (" $($sign.Sign) " + $line.Substring(3)) -ForegroundColor $sign.Color }
+        else { Write-Host $line }
+    }
+}
+
+# The keys of a list in words, for the sentence after a wrong answer: "R or X", "R, L or X". Three or more
+# numbers in a row are said as one range: "7 to 17".
+function Get-ChoiceKeyText {
+    param([string[]]$Key)
+    $parts = @()
+    for ($i = 0; $i -lt $Key.Count; $i++) {
+        $j = $i
+        while (($j + 1) -lt $Key.Count -and "$($Key[$j])$($Key[$j + 1])" -match '^\d+$' -and [int]$Key[$j + 1] -eq [int]$Key[$j] + 1) { $j++ }
+        if ($j - $i -ge 2) { $parts += "$($Key[$i]) to $($Key[$j])"; $i = $j }
+        else { $parts += "$($Key[$i])" }
+    }
+    if ($parts.Count -le 2) { return ($parts -join ' or ') }
+    return ((@($parts[0..($parts.Count - 2)]) -join ', ') + ' or ' + $parts[-1])
+}
+
 # A numbered list. Returns the index of the chosen option (from 0), or -1 when no usable answer
-# came. Enter takes the default, shown in [ ]. The numbers start at $From (the first page starts at
-# 0, so that phase 1 is number 1). $Key and $KeyText add options that are chosen by their own key
-# (a letter, or a number outside the list) and are shown after the list: the first returns the
-# index after the last option, the second the one after that.
+# came. Enter takes the default, shown in [ ]. The numbers start at $From. $Key and $KeyText add
+# options that are chosen by their own key (a letter, or a number outside the list): the first returns
+# the index after the last option, the second the one after that. They are shown after the numbered
+# options, or before them with $KeysFirst (the first page: its helpers, then its steps). $Heading puts a
+# heading before an option or a key (Write-ChoiceList): the first page uses it for its groups. $Mark marks
+# lines as done, stopped or dry, and $Foot is shown under the list: the first page uses them for the state
+# of the work.
 function Read-Choice {
-    param([string]$Question, [string[]]$Options, [int]$Default = -1, [int]$From = 1, [string[]]$Key = @(), [string[]]$KeyText = @())
+    param([string]$Question, [string[]]$Options, [int]$Default = -1, [int]$From = 1, [string[]]$Key = @(), [string[]]$KeyText = @(),
+        [hashtable]$Heading = @{}, [hashtable]$Mark = @{}, [string[]]$Foot = @(), [switch]$KeysFirst)
     Clear-PendingInput
     Write-Host ''
     Write-Host ('  ' + (ConvertTo-ShownText $Question)) -ForegroundColor White
     Write-Host ''
-    for ($i = 0; $i -lt $Options.Count; $i++) { Write-Host ('    {0,2}) {1}' -f ($i + $From), (ConvertTo-ShownText "$($Options[$i])")) }
+    Write-ChoiceList -Options $Options -From $From -Key $Key -KeyText $KeyText -Heading $Heading -Mark $Mark -KeysFirst:$KeysFirst
+    if (@($Foot).Count -gt 0) { Write-Host '' }
+    foreach ($line in @($Foot)) { Write-Host ('  ' + (ConvertTo-ShownText "$line")) -ForegroundColor DarkGray }
     $range = "$From to $($Options.Count - 1 + $From)"
-    for ($k = 0; $k -lt @($Key).Count; $k++) { Write-Host ('    {0,2}) {1}' -f $Key[$k], (ConvertTo-ShownText "$($KeyText[$k])")) }
-    if (@($Key).Count -gt 0) { $range += ", or $(@($Key) -join ' or ')" }
+    if (@($Key).Count -gt 0) { $range += ", or $(Get-ChoiceKeyText -Key @($Key))" }
     Write-Host ''
-    Write-DetailChoice -Question $Question -Options $Options -From $From -Key $Key -KeyText $KeyText
+    Write-DetailChoice -Question $Question -Options $Options -From $From -Key $Key -KeyText $KeyText -KeysFirst:$KeysFirst
     $hint = ''
     $last = $Options.Count - 1 + $From
     if ($Default -ge 0) { $hint = " [$($Default + $From)]" }

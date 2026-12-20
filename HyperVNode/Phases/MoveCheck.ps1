@@ -1,4 +1,4 @@
-# The check of one move in phase 5 (steps I.1, O.1, T.1, and the plan back of T.6): the VM read
+# The check of one move in step 5 (tasks I.1, O.1, T.1, and the plan back of T.6): the VM read
 # again by its id, the destination read now, the plan, every blocker and Hyper-V's own check (not
 # asked when the node and this server run two editions of Windows: Plan.Editions, Move/Pair.ps1). It
 # only reads. What it finds is kept in the context of the VM's flow ($Ctx): Vm, Row, Target, Plan,
@@ -135,7 +135,7 @@ function Get-MoveInRoleReasons {
 
 # The check of a move from a node to this server. $Before is the entry that says where the VM was on
 # this server before (its folder and switches), or $null. -WithRole reads the cluster role and its
-# blockers (step I.1); without it the VM is taken as having no role (the way back of the test VM).
+# blockers (task I.1); without it the VM is taken as having no role (the way back of the test VM).
 function Read-MoveInCheck {
     param($Ctx, $Before, [switch]$WithRole)
     $run = $Ctx.Run

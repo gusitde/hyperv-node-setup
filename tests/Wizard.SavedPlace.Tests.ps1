@@ -37,7 +37,7 @@ Describe 'Wizard: saved answers and the place for the VMs' {
         $r.Cfg.DriveLetter | Should -Be 'V'
         (Get-HVLineMatch '^INFO Saved answers in .* belong to another server \(OTHER-NODE ZZZ9999\): not used\.').Count | Should -Be 1
     }
-    It 'saved answers without a place (an older file): the STORAGE list is marked, nothing else is asked, then the steps' {
+    It 'saved answers without a place (an older file): the STORAGE list is marked, nothing else is asked, then the tasks' {
         Enable-HVMarking @() -NoStorage
         $global:HVKeys.Clear(); Set-HVKeys @('1', 'Enter')
         Set-HVDefaultAnswer 'yes'
@@ -48,7 +48,7 @@ Describe 'Wizard: saved answers and the place for the VMs' {
         @($global:HVPrompts | Where-Object { $_ -match 'Type yes' }).Count | Should -Be 1
         Get-HVCallCount 'Initialize-Disk' | Should -Be 1
     }
-    It 'after step 1.2 the saved answers hold no place any more: the volume is found by its letter' {
+    It 'after task 1.2 the saved answers hold no place any more: the volume is found by its letter' {
         Enable-HVMarking @() -NoStorage
         $global:HVKeys.Clear(); Set-HVKeys @('1', 'Enter')
         Set-HVDefaultAnswer 'yes'

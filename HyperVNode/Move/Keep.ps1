@@ -1,11 +1,11 @@
 # A move by copy can leave the old disk files of the VM at its source: a second copy, until the
 # operator removes it on purpose. This part holds the question of a run, the lines and the list of
 # the files that were kept, what an entry of the record says about them, and what stops a move into
-# a folder that still holds them. The removal is a choice of its own on the page of phase 5
+# a folder that still holds them. The removal is a choice of its own on the page of step 5
 # (Phases/MoveKept.ps1). The answer changes nothing about the compare of the copies: the setting
 # CopyVerify alone says how copies are compared.
 
-# The choice on the page of phase 5 that removes kept files. The sentences that name it use this text.
+# The choice on the page of step 5 that removes kept files. The sentences that name it use this text.
 $script:MoveKeepChoice = 'Remove the old files that earlier moves kept'
 
 # What is said under the question of a run.
@@ -13,7 +13,7 @@ $script:MoveKeepWords = @(
     'A move by copy removes the old disk files at the source once the copy is compared, registered at the other side and started.',
     'A no (Enter) does that: the copy at the other side is then the only copy of the VM, apart from your backups.',
     'A yes leaves the old disk files of every VM of this run where they are: a second copy, which takes its room there.',
-    "The record of the moves names them, and '$script:MoveKeepChoice' on the page of phase 5 removes them later.")
+    "The record of the moves names them, and '$script:MoveKeepChoice' on the page of step 5 removes them later.")
 
 # The question of a run that moves by copy, asked once, after the question about running VMs: keep
 # the old disk files at the source? Enter means no, which removes them as before. Not asked, and
@@ -62,10 +62,10 @@ function Write-MoveKept {
         if (@($Plan.Kept) -notcontains "$($file.Source)") { $said += ' The record of the moves cannot name this path: remove the file by hand later.' }
         Write-Line 'WARN' $said
     }
-    Write-Line 'INFO' "The record of the moves names them: '$script:MoveKeepChoice' on the page of phase 5 removes them once the VM is seen working."
+    Write-Line 'INFO' "The record of the moves names them: '$script:MoveKeepChoice' on the page of step 5 removes them once the VM is seen working."
 }
 
-# After the move command of a step: the files that the plan kept go into the entry of the move when
+# After the move command of a task: the files that the plan kept go into the entry of the move when
 # there is one already (a move onto the cluster writes its entry first; a VM whose cluster role was
 # removed has one too). An entry that is made later takes them from the plan (New-MoveEntry).
 function Set-MoveEntryKept {
@@ -116,7 +116,7 @@ function Get-MoveKeptBlocker {
         if ($inside.Count -eq 0) { continue }
         $names = @($inside | ForEach-Object { [System.IO.Path]::GetFileName("$_") }) -join ', '
         return ("the folder $Folder holds the old disk files that the move of $($entry.vm) on $($entry.at) kept there ($names): they are its " +
-            "second copy, and a move never writes into them. Remove them first with '$script:MoveKeepChoice' on the page of phase 5, then choose " +
+            "second copy, and a move never writes into them. Remove them first with '$script:MoveKeepChoice' on the page of step 5, then choose " +
             'the move again')
     }
     return ''

@@ -42,7 +42,7 @@ function ConvertTo-ShownRow {
 }
 
 # The head of a list of facts: SERVER, PORTS, STORAGE, CLUSTER <name>, QUESTIONS, RESTART, NEXT.
-# The other heading, Write-Title (UI/Prompts.ps1), opens a stage of the run: a phase, its dry run.
+# The other heading, Write-Title (UI/Prompts.ps1), opens a stage of the run: a step, its dry run.
 function Write-Section {
     param([string]$Title)
     Write-Host ''

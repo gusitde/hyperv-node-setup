@@ -1,5 +1,5 @@
 # Way 1: what is given is not asked, what is answered is saved for the next run, the restart question of a blank
-# host, a cancel at the go question, and the cluster, which phase 1 does not ask. Fictional names only.
+# host, a cancel at the go question, and the cluster, which step 1 does not ask. Fictional names only.
 
 BeforeAll { . (Join-Path $PSScriptRoot 'Helpers/Load.ps1') }
 AfterAll { Restore-HVEnvironment }
@@ -59,7 +59,7 @@ Describe 'Wizard: given settings, saved answers and the end of the questions' {
         (Get-HVLineMatch '^INFO Nothing was changed\.').Count | Should -Be 1
         (Read-HVAnswersFile).SwitchName | Should -Be 'ExtSw'
     }
-    It 'phase 1 does not ask the cluster: no question, no call of the cluster question, no ClusterName saved' {
+    It 'step 1 does not ask the cluster: no question, no call of the cluster question, no ClusterName saved' {
         $null = Invoke-HVQuestionsRun -Cfg (New-HVQuestionsCfg) -Answers (New-HVAnswerList @{ SwitchName = 'ExtSw'; IsoPath = $script:Iso })
         (Get-HVConsoleMatch 'Azure Local cluster to link').Count | Should -Be 0
         Get-HVCallCount 'Request-WizardCluster' | Should -Be 0

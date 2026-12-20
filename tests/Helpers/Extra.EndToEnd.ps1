@@ -2,7 +2,7 @@
 # what was typed at each question, and the stored runs that the page DRY-RUN.html is built from. ASCII only.
 
 # The folder of the stored runs (source/dryrun/runs) and the name that the temp folder gets in the text.
-function global:Get-HVE2ERunsFolder { return (Join-Path $global:HVRoot 'source/dryrun/runs') }
+function global:Get-HVE2ERunsFolder { return [System.IO.Path]::Combine("$global:HVRoot", 'source', 'dryrun', 'runs') }
 function global:Get-HVE2EShownFolder { return 'C:\Program Files\HyperV-Node-Setup' }
 
 # A session that remembers what was typed: after Install-HVMocks the answers are put on the console, one line
@@ -28,7 +28,7 @@ function global:Convert-HVE2EPaths {
     return $Text
 }
 
-# The time column of a results table: every step took no time (a stand-in value), a step not run keeps its "-".
+# The time column of a results table: every task took no time (a stand-in value), a task not run keeps its "-".
 function global:Convert-HVE2ETimes {
     param([string]$Text)
     $row = '(?m)^(  \S+ +.{1,48} +(?:OK|FAIL|SKIP|STOP) +)\d\d:\d\d$'
@@ -37,7 +37,7 @@ function global:Convert-HVE2ETimes {
 
 # What differs from machine to machine or from minute to minute is a stand-in value: the version of PowerShell that runs
 # the stand-in server (Windows PowerShell 5.1, whose third number is the build of its Windows, as the run shows it) and the
-# time of the notes of the phases (with its zone, when it has one).
+# time of the notes of the steps (with its zone, when it has one).
 function global:Convert-HVE2EFixed {
     param([string]$Text)
     $build = '20348'
@@ -48,7 +48,7 @@ function global:Convert-HVE2EFixed {
 
 # The console text of the run as it is stored: one text, lines ended by LF, the same on every run.
 function global:Get-HVE2EText {
-    $text = (($global:HVConsole -join "`n") + "`n")
+    $text = (($global:HVConsole -join "`n") + "`n").Replace("`r`n", "`n")
     return (Convert-HVE2EFixed (Convert-HVE2ETimes (Convert-HVE2EPaths $text)))
 }
 
@@ -62,8 +62,8 @@ function global:Save-HVE2ERun {
         [System.IO.File]::WriteAllText((Join-Path $env:HV_SCENARIO_OUT $Name), $text, (New-Object System.Text.UTF8Encoding($false)))
         return ''
     }
-    $stored = Join-Path (Get-HVE2ERunsFolder) $Name
-    if (-not (Test-Path -LiteralPath $stored)) { return "The stored run $Name is missing. $(Get-HVE2EHowTo)" }
+    $stored = [System.IO.Path]::Combine((Get-HVE2ERunsFolder), $Name)
+    if (-not [System.IO.File]::Exists($stored)) { return "The stored run $Name is missing. $(Get-HVE2EHowTo)" }
     $old = [System.IO.File]::ReadAllText($stored, [System.Text.Encoding]::UTF8).Replace("`r`n", "`n")
     if ($old -ceq $text) { return '' }
     return "The code prints something else than the stored run $Name. $(Get-HVE2EHowTo)"
@@ -73,20 +73,20 @@ function global:Get-HVE2EHowTo {
     return 'To capture the runs again set HV_SCENARIO_OUT to the folder source/dryrun/runs and run this file, then build DRY-RUN.html again.'
 }
 
-# The step ids (1.1 ... 4.4, M.1 ... M.3, C.1, T.1 ... R.1) that a run showed with a step head ("STEP n/m  1.2  Storage").
+# The task ids (1.1 ... 4.4, M.1 ... M.3, C.1, T.1 ... R.1) that a run showed with a task head ("TASK n/m  1.2  Storage").
 function global:Get-HVE2EShownSteps {
-    $heads = @($global:HVConsole | Where-Object { $_ -match '^  STEP \d+/\d+ +\S+ ' })
+    $heads = @($global:HVConsole | Where-Object { $_ -match '^  TASK \d+/\d+ +\S+ ' })
     return @($heads | ForEach-Object { ($_ -split '\s+')[3] })
 }
 
 # The results table of the run: Id, Name, Result of each row ("  1.2   Storage   OK     00:00").
 function global:Get-HVE2ETableRows {
-    $rows = @($global:HVConsole | Where-Object { $_ -match '^  (\d|[MCTIOR])\.\d[a-c]? +.{1,48} +(OK|DONE|FAIL|SKIP|STOP|LEFT) +(\d\d:\d\d|-)$' })
+    $rows = @($global:HVConsole | Where-Object { $_ -match '^  (\d|[MCTIOR])\.\d+[a-c]? +.{1,48} +(OK|DONE|FAIL|SKIP|STOP|LEFT) +(\d\d:\d\d|-)$' })
     return @($rows | ForEach-Object { $_ -replace '^  (\S+) +.{1,48} +(\S+) +(\S+)$', '$1 $2' })
 }
 
 # The two ports of the stand-in server of the page: 25 Gbps cards, still under their Windows names (Ethernet 1 and 2),
-# so that step 1.1 renames them. The world's own default shows 10 Gbps in the port list and 25 Gbps to the scan;
+# so that task 1.1 renames them. The world's own default shows 10 Gbps in the port list and 25 Gbps to the scan;
 # on the page a reader sees both, so here they agree.
 function global:Set-HVE2EPorts {
     $W = $global:HVWorld
@@ -96,7 +96,7 @@ function global:Set-HVE2EPorts {
     foreach ($row in $W.HwInfo) { $row.InterfaceDescription = "$($row.InterfaceDescription)" -replace 'X710', 'E810-XXV' }
 }
 
-# The cluster AZL-OLD with its three nodes and four VMs, as the scenario of the phases builds it.
+# The cluster AZL-OLD with its three nodes and four VMs, as the scenario of the steps builds it.
 function global:Add-HVE2ECluster {
     param($W)
     Add-HVCluster -W $W
@@ -107,19 +107,19 @@ function global:Add-HVE2ECluster {
     $W.Nodes['azl-n3.corp.example'].VMs = @((New-HVClusterVm -Name 'FS01' -Cpu 4 -MemGB 16 -DiskGB 2400 -UsedGB 1730 -Snaps 2))
 }
 
-# The rows of the results table against what is expected: Expected is a hashtable of step id to result. Every id is
-# in the table once with that result, and nothing else is in it; the step heads of the run are those steps that ran.
+# The rows of the results table against what is expected: Expected is a hashtable of task id to result. Every id is
+# in the table once with that result, and nothing else is in it; the task heads of the run are those tasks that ran.
 function global:Test-HVE2ERows {
     param([hashtable]$Expected, [string[]]$Heads)
     $rows = @(Get-HVE2ETableRows)
-    $rows.Count | Should -Be $Expected.Count -Because 'each step of the phase is in the results table once'
+    $rows.Count | Should -Be $Expected.Count -Because 'each task of the step is in the results table once'
     foreach ($id in $Expected.Keys) {
-        @($rows | Where-Object { $_ -ceq "$id $($Expected[$id])" }).Count | Should -Be 1 -Because "step $id is $($Expected[$id])"
+        @($rows | Where-Object { $_ -ceq "$id $($Expected[$id])" }).Count | Should -Be 1 -Because "task $id is $($Expected[$id])"
     }
-    @(Get-HVE2EShownSteps) -join ',' | Should -Be ($Heads -join ',') -Because 'the steps that were announced, asked and done'
+    @(Get-HVE2EShownSteps) -join ',' | Should -Be ($Heads -join ',') -Because 'the tasks that were announced, asked and done'
 }
 
-# The expected rows of a phase: the step ids, all with one result (a later id may be given another result).
+# The expected rows of a step: the task ids, all with one result (a later id may be given another result).
 function global:New-HVE2EExpected {
     param([string[]]$Ids, [string]$Result, [hashtable]$Other = @{})
     $map = @{}

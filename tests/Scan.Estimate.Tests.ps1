@@ -1,4 +1,4 @@
-# The scan (phase 3), part 6: the data a move carries and the time it takes: Get-VMMoveGB, Get-MoveRate, Get-MoveEstimate.
+# The scan (step 3), part 6: the data a move carries and the time it takes: Get-VMMoveGB, Get-MoveRate, Get-MoveEstimate.
 # 1 Gbps = 119.209 MB/s; the saved state of a saved VM is move data; a measured transfer whose write rate is 0 counts on the network
 # rate alone; estimate.rateExactMBps is the unrounded rate and estimate.rateMBps is rounded to one decimal.
 

@@ -139,19 +139,19 @@ Describe 'How a failure of the question is told' {
         Test-NodeKerberosFault -Problem (New-HVCimError -Message 'Fehlercode 0x80090302.' -ErrorId 'x') | Should -BeFalse
     }
     It 'Get-LinkAgainText: <Label>' -ForEach @(
-        @{ Label = 'one node that does not answer'; Rows = @(@{ Name = 'A'; Retry = '' }); Want = 'choose phase 2 again when it answers' }
-        @{ Label = 'two such nodes'; Rows = @(@{ Name = 'A'; Retry = '' }, @{ Name = 'B' }); Want = 'choose phase 2 again when they answer' }
+        @{ Label = 'one node that does not answer'; Rows = @(@{ Name = 'A'; Retry = '' }); Want = 'choose step 2 again when it answers' }
+        @{ Label = 'two such nodes'; Rows = @(@{ Name = 'A'; Retry = '' }, @{ Name = 'B' }); Want = 'choose step 2 again when they answer' }
         @{ Label = 'one Kerberos node'; Rows = @(@{ Name = 'K'; Fqdn = 'k.corp.example'; Retry = 'Kerberos' })
             Want = 'check that k.corp.example resolves to K itself, that the clocks of this host and K agree, and that no account other than K ' +
-                'holds the name HTTP/k.corp.example (setspn -Q HTTP/k.corp.example); then choose phase 2 again' }
+                'holds the name HTTP/k.corp.example (setspn -Q HTTP/k.corp.example); then choose step 2 again' }
         @{ Label = 'one node not Up that did not confirm'; Rows = @(@{ Name = 'D'; Retry = 'Up' })
-            Want = 'wait until the cluster shows D as Up, or no longer lists it; then choose phase 2 again' }
+            Want = 'wait until the cluster shows D as Up, or no longer lists it; then choose step 2 again' }
         @{ Label = 'all three kinds'
             Rows = @(@{ Name = 'A'; Retry = '' }, @{ Name = 'K'; Fqdn = 'k.x'; Retry = 'Kerberos' }, @{ Name = 'D'; Retry = 'Up' },
                 @{ Name = 'E'; Retry = 'Up' })
             Want = 'check that k.x resolves to K itself, that the clocks of this host and K agree, and that no account other than K holds the name ' +
                 'HTTP/k.x (setspn -Q HTTP/k.x); wait until the cluster shows D, E as Up, or no longer lists them; wait until A answers; ' +
-                'then choose phase 2 again' }) {
+                'then choose step 2 again' }) {
         Get-LinkAgainText -Nodes @($Rows | ForEach-Object { [pscustomobject]$_ }) | Should -BeExactly $Want
     }
     It 'Get-LinkUntilText: <Retry>: until <Want>' -ForEach @(
@@ -180,7 +180,7 @@ Describe 'How a failure of the question is told' {
     }
 }
 
-Describe 'Phase 2 with a node to which no session with Kerberos can be made' {
+Describe 'Step 2 with a node to which no session with Kerberos can be made' {
     BeforeEach {
         Reset-HV
         Install-HVMocks
@@ -201,16 +201,16 @@ Describe 'Phase 2 with a node to which no session with Kerberos can be made' {
         $warn = "WARN 2.4b Account AZL-N2: AZL-N2 could not be asked whether it is a node of AZL-OLD ($script:KerberosWhy). " +
             'Nothing is written for it until it can be asked with Kerberos: no change of its account, and none of its names on HV-NODE-01.'
         @($global:HVLines | Where-Object { $_ -ceq $warn }).Count | Should -Be 1
-        (Get-HVLineMatch '^WARN Phase 2 is not complete for AZL-N2: ').Count | Should -Be 1
+        (Get-HVLineMatch '^WARN Step 2 is not complete for AZL-N2: ').Count | Should -Be 1
     }
-    It 'what to check comes before "choose phase 2 again": in the step of the node and in the last line, and "when it answers" nowhere' {
+    It 'what to check comes before "choose step 2 again": in the task of the node and in the last line, and "when it answers" nowhere' {
         Set-HVNodeUnasked -W $global:HVWorld -Node 'AZL-N2' -Kind 'Kerberos'
         Invoke-HVLinkRun | Should -Be 1
         $info = "INFO 2.4b Account AZL-N2: not done, AZL-N2 could not be asked whether it is a node of AZL-OLD ($script:KerberosWhy); " +
-            "$script:Checks; then choose phase 2 again. Nothing was changed by this step."
+            "$script:Checks; then choose step 2 again. Nothing was changed by this task."
         @($global:HVLines | Where-Object { $_ -ceq $info }).Count | Should -Be 1
-        $last = 'WARN Phase 2 is not complete for AZL-N2: a node that could not be asked whether it belongs to AZL-OLD gets nothing written. ' +
-            "C$($script:Checks.Substring(1)); then choose phase 2 again."
+        $last = 'WARN Step 2 is not complete for AZL-N2: a node that could not be asked whether it belongs to AZL-OLD gets nothing written. ' +
+            "C$($script:Checks.Substring(1)); then choose step 2 again."
         @($global:HVLines | Where-Object { $_ -ceq $last }).Count | Should -Be 1
         (Get-HVLineMatch 'when it answers|until it answers').Count | Should -Be 0
     }
@@ -232,7 +232,7 @@ Describe 'Phase 2 with a node to which no session with Kerberos can be made' {
         $hostInfo.Count | Should -Be 1
         $hostInfo[0] | Should -BeLike '*(AZL-N1, AZL-N2, AZL-N3); check that azl-n1.corp.example resolves to AZL-N1 itself, *'
         ([regex]::Matches($hostInfo[0], '; check that azl-n[123]\.corp\.example resolves to AZL-N[123] itself')).Count | Should -Be 3
-        $hostInfo[0] | Should -BeLike '*(setspn -Q HTTP/azl-n3.corp.example); then choose phase 2 again. Nothing was changed by this step.'
+        $hostInfo[0] | Should -BeLike '*(setspn -Q HTTP/azl-n3.corp.example); then choose step 2 again. Nothing was changed by this task.'
         $facts = { $ClassName -eq 'Win32_OperatingSystem' -and $ComputerName -eq 'azl-n2.corp.example' }
         Should -Invoke Get-CimInstance -ParameterFilter $facts -Because 'the facts of a node are still read by name, as before'
         Should -Invoke Get-CimInstance -Times 0 -Exactly -ParameterFilter { $Namespace -eq 'root\MSCluster' -and -not $CimSession }

@@ -1,10 +1,10 @@
-# The step engine: a failed step can be tried again in place (S-RETRY-01 to S-RETRY-04). Only the letter r does it;
-# a step that changes something is offered it only when its action can be repeated as it is (Again); a session
-# that cannot ask is never offered it. Steps are built in the test; they only record their calls. ASCII only.
+# The task engine: a failed task can be tried again in place (S-RETRY-01 to S-RETRY-04). Only the letter r does it;
+# a task that changes something is offered it only when its action can be repeated as it is (Again); a session
+# that cannot ask is never offered it. Tasks are built in the test; they only record their calls. ASCII only.
 
 BeforeAll {
     . (Join-Path $PSScriptRoot 'Helpers/Load.ps1')
-    # A step whose action fails the first $Fails times it runs, and counts its runs in HVTries.
+    # A task whose action fails the first $Fails times it runs, and counts its runs in HVTries.
     function script:New-FailingStep {
         param([int]$Fails, [string]$Changes = '', [switch]$Again, [string]$Id = '9.1')
         $step = @{ Id = $Id; Name = 'Probe'; Changes = $Changes; Again = [bool]$Again; Data = $Fails }
@@ -17,24 +17,24 @@ BeforeAll {
         if ($Answers.Count -gt 0) { Set-HVAnswers $Answers }
         return (Invoke-FlowSteps -Title 'Probe' -Steps @($Step) -Ctx @{ Exit = $null })
     }
-    $script:AgainPrompt = '  > r = try this step again, Enter = stop here'
+    $script:AgainPrompt = '  > r = try this task again, Enter = stop here'
 }
 AfterAll { $global:HVTries = $null; Restore-HVEnvironment }
 
-Describe 'A failed step can be tried again in place' {
+Describe 'A failed task can be tried again in place' {
     BeforeEach {
         Reset-HV
         Install-HVMocks
         $global:HVTries = 0
     }
 
-    It 'S-RETRY-01: a step that only reads fails once, the answer r runs it again, and the run ends as done' {
+    It 'S-RETRY-01: a task that only reads fails once, the answer r runs it again, and the run ends as done' {
         $run = Invoke-Probe -Step (New-FailingStep -Fails 1) -Answers 'r'
         $run.Exit | Should -Be 0
         $global:HVTries | Should -Be 2
         $run.Rows[0].Result | Should -Be 'OK'
         $run.Rows[0].Detail | Should -Be 'the probe is there'
-        (Get-HVLineMatch '^FAIL Step 9\.1 Probe failed: try 1 failed$').Count | Should -Be 1
+        (Get-HVLineMatch '^FAIL Task 9\.1 Probe failed: try 1 failed$').Count | Should -Be 1
         (Get-HVLineMatch '^INFO 9\.1 Probe: trying again\.$').Count | Should -Be 1
         @($global:HVPrompts | Where-Object { $_ -ceq $script:AgainPrompt }).Count | Should -Be 1
     }
@@ -44,7 +44,7 @@ Describe 'A failed step can be tried again in place' {
         $global:HVTries | Should -Be 3
         @($global:HVPrompts | Where-Object { $_ -ceq $script:AgainPrompt }).Count | Should -Be 2
     }
-    It 'S-RETRY-02: <Label> leaves the step failed: exit 3, one run, the row says FAIL' -ForEach @(
+    It 'S-RETRY-02: <Label> leaves the task failed: exit 3, one run, the row says FAIL' -ForEach @(
         @{ Label = 'Enter'; Answer = '' }
         @{ Label = 'the answer y'; Answer = 'y' }
         @{ Label = 'the answer yes'; Answer = 'yes' }
@@ -56,13 +56,13 @@ Describe 'A failed step can be tried again in place' {
         $run.Rows[0].Result | Should -Be 'FAIL'
         $run.Rows[0].Detail | Should -Be 'try 1 failed'
     }
-    It 'S-RETRY-03: a step that changes something and is not marked Again is not offered it' {
+    It 'S-RETRY-03: a task that changes something and is not marked Again is not offered it' {
         $run = Invoke-Probe -Step (New-FailingStep -Fails 1 -Changes 'server') -Answers 'y', 'r'
         $run.Exit | Should -Be 3
         $global:HVTries | Should -Be 1
         @($global:HVPrompts | Where-Object { $_ -ceq $script:AgainPrompt }).Count | Should -Be 0
     }
-    It 'S-RETRY-03: a step that changes something and is marked Again is offered it, and is not asked its question a second time' {
+    It 'S-RETRY-03: a task that changes something and is marked Again is offered it, and is not asked its question a second time' {
         $run = Invoke-Probe -Step (New-FailingStep -Fails 1 -Changes 'server' -Again) -Answers 'y', 'r'
         $run.Exit | Should -Be 0
         $global:HVTries | Should -Be 2
@@ -76,11 +76,11 @@ Describe 'A failed step can be tried again in place' {
         $global:HVTries | Should -Be 1
         @($global:HVPrompts).Count | Should -Be 0
     }
-    It 'a new step is not marked Again unless it says so' {
+    It 'a new task is not marked Again unless it says so' {
         (New-FlowStep -Id '1.1' -Name 'Ports').Again | Should -BeFalse
         (New-FlowStep -Id '1.1' -Name 'Ports' -Again).Again | Should -BeTrue
     }
-    It 'the steps that can be repeated as they are say so: the account steps and the tickets of phase 2, the cluster commands' {
+    It 'the tasks that can be repeated as they are say so: the account tasks and the tickets of step 2, the cluster commands' {
         Add-HVCluster -W $global:HVWorld
         $link = Get-ClusterLink -Cfg (New-HVCfg -Extra @{ ClusterName = 'AZL-OLD' }) -Running $true -ForWrite $true
         $steps = @(Get-LinkSteps -Link $link)

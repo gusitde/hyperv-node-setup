@@ -1,4 +1,4 @@
-# Phase 5, flow T: prove the path with the test VM before a VM that matters travels it. A fresh proof
+# Step 5, flow T: prove the path with the test VM before a VM that matters travels it. A fresh proof
 # needs the test VM on this server and the readiness rows that matter here without a FAIL; a proof
 # that did not end (the test VM is on a node) needs only that node.
 
@@ -14,7 +14,7 @@ function Test-MoveTestReady {
     $rows = @(Get-ReadinessReport $Cfg)
     $judged = { param($r) $script:MoveTestChecks -contains "$($r.Check)" -or "$($r.Check)" -like 'All files on *' }
     foreach ($r in @($rows | Where-Object { $_.Result -eq 'FAIL' -and -not (& $judged $_) })) {
-        Write-Line 'INFO' "Readiness row '$($r.Check)' says FAIL ($($r.Detail)); phase 5 judges the nodes by its own rule."
+        Write-Line 'INFO' "Readiness row '$($r.Check)' says FAIL ($($r.Detail)); step 5 judges the nodes by its own rule."
     }
     if (@($rows | Where-Object { $_.Result -eq 'FAIL' -and (& $judged $_) }).Count -eq 0) { return $null }
     $null = Write-Readiness $rows
@@ -71,7 +71,7 @@ function Get-MoveTestFresh {
     try { $vms = @(Get-VM -ErrorAction Stop | Where-Object { "$($_.Name)" -eq $name }) }
     catch { Write-Line 'FAIL' "The VMs of this server could not be read ($(Get-MoveErrorLine $_)). Nothing was moved."; return @{ Code = 1 } }
     if ($vms.Count -ne 1) {
-        $said = "There is no VM named $name on this server: phase 1 builds it."
+        $said = "There is no VM named $name on this server: step 1 builds it."
         if ($vms.Count -gt 1) { $said = "There are $($vms.Count) VMs named $name on this server: the proof needs exactly one." }
         Write-Line 'FAIL' "$said Nothing was moved."
         return @{ Code = 1 }
@@ -99,7 +99,7 @@ function Get-MoveTestResume {
         Write-Line 'FAIL' "Whether the cluster cares for the test VM could not be read: $($role.Why). Nothing was moved."
         return @{ Code = 1 }
     }
-    Write-Line 'INFO' "The test VM is on $NodeName since $($Trip.at), from a proof that did not end: the steps still to do run now."
+    Write-Line 'INFO' "The test VM is on $NodeName since $($Trip.at), from a proof that did not end: the tasks still to do run now."
     $back = Get-HostMoveFolder -Cfg $Run.Cfg -Row @{ name = "$($vm.Name)"; id = "$($Trip.id)" } -Wish "$($Trip.fromFolder)"
     $stop = Confirm-MoveTestLive -Run $Run -Vm $vm -To $Run.HostFqdn -Folder $back -Node $node
     if ($null -ne $stop) { return @{ Code = $stop } }
@@ -141,7 +141,7 @@ function Write-MoveTripLost {
     param($Run, $Trip, $Where)
     $gone = @($Run.Others | Where-Object { "$($_.Name)" -ieq "$($Trip.to)" }) | Select-Object -First 1
     if ($gone -and -not $Where.Here -and @($Where.Nodes).Count -eq 0) {
-        Write-Line 'FAIL' ("The test VM went to $($gone.Name) in a proof that did not end, and phase 5 cannot use that node now ($($gone.Why)). " +
+        Write-Line 'FAIL' ("The test VM went to $($gone.Name) in a proof that did not end, and step 5 cannot use that node now ($($gone.Why)). " +
             'Nothing was moved.')
         return
     }
@@ -152,7 +152,7 @@ function Write-MoveTripLost {
 }
 
 # The start of the proof: the account, then a proof that did not end, else a fresh one. Returns
-# @{ Code; Resume; Trip; Vm; Node; Ctx }: Code 0 to run the steps, else the exit code.
+# @{ Code; Resume; Trip; Vm; Node; Ctx }: Code 0 to run the tasks, else the exit code.
 function Get-MoveTestStart {
     param($Run)
     if ($Run.Account.Why) { Write-MoveAccountFail -Run $Run; return @{ Code = 1 } }
@@ -170,9 +170,9 @@ function Get-MoveTestStart {
 
 # Where the test VM of a proof that did not end is, read now by its id (the cluster may have moved it
 # to another node), as the WARN line of the end: the node that alone holds it, this server, a twin,
-# or that it was not found on one node alone. $Stop: step T.5 was answered no (or refused a test VM
+# or that it was not found on one node alone. $Stop: task T.5 was answered no (or refused a test VM
 # that does not run or is not on its node), so it keeps its cluster role; $Also ends the line on one
-# node then. $Stayed: step T.2 failed, so a test VM on this server never left it.
+# node then. $Stayed: task T.2 failed, so a test VM on this server never left it.
 function Get-MoveTestLeftText {
     param($Ctx, [bool]$Stop, [bool]$Stayed, [string]$Also = '')
     $where = Find-MoveVM -Id $Ctx.Id -Nodes $Ctx.Run.Nodes
@@ -196,14 +196,14 @@ function Get-MoveTestLeftText {
             "$others. 'Prove the path' brings it back once it is on one usable node.")
     }
     $moved = ($on[0] -ne $node)
-    $next = "The next 'Prove the path' starts at step T.5.$Also"
+    $next = "The next 'Prove the path' starts at task T.5.$Also"
     if ($Stop -and $moved) { return "The test VM is on $($on[0]) now, not on $node, under the cluster's care. $next" }
     if ($Stop) { return "The test VM stays on $node under the cluster's care. $next" }
     if ($moved) { return "The test VM is on $($on[0]) now, not on ${node}: choose 'Prove the path' again to bring it back." }
     return "The test VM is still on ${node}: choose 'Prove the path' again to bring it back."
 }
 
-# The lines after the steps of the proof: where the test VM is left when the proof did not end (read
+# The lines after the tasks of the proof: where the test VM is left when the proof did not end (read
 # now, never taken from the node the proof started on; also after a T.2 that failed, whether or not
 # Move-VM moved the VM before it failed), and what a failed care means for flow I. A T.5 that refused
 # the test VM with nothing changed (Ctx.CareKept) counts as a no at T.5 here.
@@ -226,8 +226,8 @@ function Write-MoveTestEnd {
     }
 }
 
-# Flow T. Returns the exit code of its steps (or of its start): 1 when no step failed or was declined
-# but the proof was not written (the steps that move were left out).
+# Flow T. Returns the exit code of its tasks (or of its start): 1 when no task failed or was declined
+# but the proof was not written (the tasks that move were left out).
 function Invoke-MoveTest {
     param($Run)
     Write-Title 'Prove the path with the test VM'

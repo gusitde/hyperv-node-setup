@@ -1,7 +1,7 @@
 BeforeAll { . (Join-Path $PSScriptRoot 'Helpers/Load.ps1') }
 AfterAll { Restore-HVEnvironment }
 
-# Phase 5, flow I: what stops a move on the side of the destination (this server) and of the nodes: room, unread facts, twins, names, MAC
+# Step 5, flow I: what stops a move on the side of the destination (this server) and of the nodes: room, unread facts, twins, names, MAC
 # addresses, the folder, the switches for the cards, and the nodes themselves. Every test is one blocker with its sentence and no change:
 # none of the six changing commands ran, the VM is where it was with its role, and the record holds no entry for it.
 
@@ -23,7 +23,7 @@ BeforeDiscovery {
     )
 }
 
-Describe 'Phase 5 flow I: the room and the facts of this server' {
+Describe 'Step 5 flow I: the room and the facts of this server' {
     BeforeEach {
         $null = Initialize-HVIn
         Clear-HVInVms
@@ -63,7 +63,7 @@ Describe 'Phase 5 flow I: the room and the facts of this server' {
     }
 }
 
-Describe 'Phase 5 flow I: twins, names and MAC addresses' {
+Describe 'Step 5 flow I: twins, names and MAC addresses' {
     BeforeEach {
         $null = Initialize-HVIn
         Clear-HVInVms
@@ -133,7 +133,7 @@ Describe 'Phase 5 flow I: twins, names and MAC addresses' {
     }
 }
 
-Describe 'Phase 5 flow I: the folder here and the switches' {
+Describe 'Step 5 flow I: the folder here and the switches' {
     BeforeEach {
         $null = Initialize-HVIn
         Clear-HVInVms
@@ -189,7 +189,7 @@ Describe 'Phase 5 flow I: the folder here and the switches' {
     }
 }
 
-Describe 'Phase 5 flow I: the nodes' {
+Describe 'Step 5 flow I: the nodes' {
     BeforeEach {
         $null = Initialize-HVIn
         Clear-HVInVms
@@ -200,7 +200,7 @@ Describe 'Phase 5 flow I: the nodes' {
         $null = Add-HVInVm -Name 'Z' -Node 'azl-n2'
         $global:HVWorld.Nodes['azl-n2.corp.example'].Host.VirtualMachineMigrationAuthenticationType = 'CredSSP'
         Invoke-HVIn -Answers @('y', 'y', 'y') | Should -Be 0
-        (Get-HVInLines 'INFO' 'AZL-N2 is not used by phase 5: it signs in to live migration with CredSSP, not with Kerberos').Count | Should -Be 1
+        (Get-HVInLines 'INFO' 'AZL-N2 is not used by step 5: it signs in to live migration with CredSSP, not with Kerberos').Count | Should -Be 1
         @(Get-HVInTable -Column 'Cluster role' | Where-Object { $_.VM -eq 'Z' }).Count | Should -Be 0
         Assert-HVInStays -Name 'Z' -On 'azl-n2'
         Assert-HVInArrived -Name 'X'
@@ -211,7 +211,7 @@ Describe 'Phase 5 flow I: the nodes' {
         $null = Add-HVInVm -Name 'Z' -Node 'azl-n2'
         $global:HVWorld.Nodes['azl-n2.corp.example'].Host.VirtualMachineMigrationAuthenticationType = ''
         Invoke-HVIn -Answers @('y', 'y', 'y') | Should -Be 0
-        $text = 'AZL-N2 is not used by phase 5: it signs in to live migration with no method that it names, not with Kerberos'
+        $text = 'AZL-N2 is not used by step 5: it signs in to live migration with no method that it names, not with Kerberos'
         (Get-HVInLines 'INFO' $text).Count | Should -Be 1
         Assert-HVInStays -Name 'Z' -On 'azl-n2'
     }

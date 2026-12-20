@@ -1,4 +1,4 @@
-# Three small cases of phase 5 (the engine): the cards of the running VM that cannot be read after the repair
+# Three small cases of step 5 (the engine): the cards of the running VM that cannot be read after the repair
 # of Hyper-V's report, an address in digits of another script that a guest reports, and the name of the copy of another computer's
 # record for a long computer name. ASCII only.
 
@@ -79,7 +79,7 @@ Describe 'The copy of the record of another computer with a long name' {
         $r = Read-MoveRecord
         $copy = Join-Path (Split-Path -Parent $script:Path) 'HyperV-Node.moves.another-computer.json'
         Get-MoveKeepPath -Path $script:Path -Computer $script:Long | Should -Be $copy
-        Get-MoveOtherRecordText -Record $r -Path $script:Path | Should -BeLike "*phase 5 copies it to $copy and then writes*"
+        Get-MoveOtherRecordText -Record $r -Path $script:Path | Should -BeLike "*step 5 copies it to $copy and then writes*"
         Save-MoveRecord -Record $r | Should -BeTrue
         [Convert]::ToBase64String([System.IO.File]::ReadAllBytes($copy)) | Should -BeExactly ([Convert]::ToBase64String($script:Bytes))
     }

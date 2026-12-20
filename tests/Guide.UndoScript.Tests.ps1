@@ -1,4 +1,4 @@
-# The undo script of the guide (chapter 17, undo of phase 2, step 1), taken out of the guide's own text and proven against the
+# The undo script of the guide (chapter 17, undo of step 2, task 1), taken out of the guide's own text and proven against the
 # names that the wizard writes. The record that the wizard keeps (HyperV-Node.delegation-record.json) holds account names and
 # service names; the script skips an entry that does not fit its patterns, and a skipped entry is not undone. So the patterns
 # must pass every name that Get-MoveSpns makes (an underscore, a short name of 15 characters) and refuse what the wizard never
@@ -56,7 +56,7 @@ BeforeAll {
         [ordered]@{ account = $Account; added = @($Names); flagSet = $Flag; at = '2026-12-08 10:00:00'; by = 'CORP\hvadmin'
             server = 'dc01.corp.example' }
     }
-    # Runs the script block of the guide in a folder that holds the record. $Real: the guide's step 3 (the first line becomes $w = @{}).
+    # Runs the script block of the guide in a folder that holds the record. $Real: the guide's task 3 (the first line becomes $w = @{}).
     $script:Undo = {
         param($Entries, [bool]$Real = $false)
         $folder = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
@@ -130,7 +130,7 @@ Describe 'The undo script of the guide, run on a record of the wizard' {
         Should -Invoke Set-ADComputer -Times 1 -Exactly -ParameterFilter { @($Remove['msDS-AllowedToDelegateTo']).Count -eq 16 }
         Should -Invoke Set-ADAccountControl -Times 1 -Exactly -ParameterFilter { $TrustedToAuthForDelegation -eq $false }
     }
-    It 'for real (the first line changed as step 3 says): the calls come without -WhatIf' {
+    It 'for real (the first line changed as task 3 says): the calls come without -WhatIf' {
         $entry = & $script:Entry 'AZL_N4' (Get-MoveSpns -Short 'HV-NODE-01' -Fqdn 'hv-node-01.corp.example')
         $null = & $script:Undo @($entry) $true
         Should -Invoke Set-ADComputer -Times 1 -Exactly -ParameterFilter { $Identity -ceq 'AZL_N4$' -and -not $WhatIf }

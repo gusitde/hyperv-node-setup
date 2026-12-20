@@ -1,4 +1,4 @@
-# Step 1.2: makes the chosen place the data volume.
+# Task 1.2: makes the chosen place the data volume.
 
 # The chosen place, checked again right before the change: the same partition (offset) or the same disk.
 function Assert-TargetStillSafe {
@@ -66,7 +66,7 @@ function Set-DataTarget {
 function Get-RawVolumeText {
     param([string]$Letter, $DiskNumber, [string]$Label)
     $text = '{0}: has no file system the script can use (disk {1}). If it is the partition this script made and its format ' +
-        'failed, format it yourself, then choose phase 1 again:  Format-Volume -DriveLetter {0} -FileSystem NTFS -AllocationUnitSize 65536 ' +
+        'failed, format it yourself, then choose step 1 again:  Format-Volume -DriveLetter {0} -FileSystem NTFS -AllocationUnitSize 65536 ' +
         "-NewFileSystemLabel '{2}'. If you do not know what it is, do not format it."
     return ($text -f $Letter, $DiskNumber, $Label)
 }

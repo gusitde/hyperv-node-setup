@@ -1,5 +1,5 @@
-# The words of phase 5 after stage K of kit 12 (S-WORDS-5): which time the first page shows, the planned VM before the copy of a
-# VM that is off, the server named before a copy, a declined step counted as stopped by an answer, the waits for an answer named,
+# The words of step 5 after stage K of kit 12 (S-WORDS-5): which time the first page shows, the planned VM before the copy of a
+# VM that is off, the server named before a copy, a declined task counted as stopped by an answer, the waits for an answer named,
 # the time of a VM in plain words, the card that went back on its switch, R.1 named first, what a break had copied, the role that
 # carries over every fact, a repair kept on the first page, the lines of a stop, and the empty folders left at the source.
 # Fictional names only. ASCII only.
@@ -30,34 +30,34 @@ BeforeAll {
 }
 AfterAll { Restore-HVEnvironment }
 
-Describe 'The words of phase 5 after stage K' {
+Describe 'The words of step 5 after stage K' {
     BeforeEach {
         Initialize-HVMoveTest
         $script:Server = "$env:COMPUTERNAME".ToUpperInvariant()
     }
 
-    # S-WORDS-5 Every line of phase 5 says which time, which server and which order it means, and what the person can do.
-    #   Given   notes of phases with their end, a repaired copy and an open mark; a move by copy of a VM that is off, of one that
-    #           runs from this server, and of one of flow I whose role I.2 removed; a declined step and a step left out; a step
+    # S-WORDS-5 Every line of step 5 says which time, which server and which order it means, and what the person can do.
+    #   Given   notes of steps with their end, a repaired copy and an open mark; a move by copy of a VM that is off, of one that
+    #           runs from this server, and of one of flow I whose role I.2 removed; a declined task and a task left out; a task
     #           whose question waited; VMs moved by copy and not moved; a card that goes back on its switch; a copy broken off
     #           while it copied its files; an old role that the new one fully carries; and a folder at the source left empty,
-    #   When    the first page reads the notes, the check and the line before the copy are written, the steps end, the end of the
+    #   When    the first page reads the notes, the check and the line before the copy are written, the tasks end, the end of the
     #           run is written, the copy breaks, R.1 has made the role, and the verify looks at the folder,
-    #   Then    every phase line says "phase ended" and a broken copy "began"; a repair stays next to "done" or "stopped by you";
+    #   Then    every step line says "step ended" and a broken copy "began"; a repair stays next to "done" or "stopped by you";
     #           the planned VM is read again "before the copy" of a VM that is off; the line before the copy names this server
-    #           and, for flow I, R.1 first; a declined step counts as stopped by an answer; the detail log names the wait of a step
+    #           and, for flow I, R.1 first; a declined task counts as stopped by an answer; the detail log names the wait of a task
     #           and the Time line says the table leaves it out; each time has its words; the card's way back is a line; the break
     #           names what was copied whole and what was being copied, then one INFO line on the TerminatingError lines; R.1 says
     #           the new role carries every fact; the empty folders get the command that removes them one by one, run there,
     #   So that the person never has to guess which time, which server or which order a line means,
     #   As measured by the texts, the lines, the detail log, the files in the test drive and the calls.
-    It 'S-WORDS-5: the lines of phase 5 name the time, the server and the order they mean' {
-        # (w) and (hh) the first page: when the phase ended, when a copy began, and a repair next to the result
-        Get-PhaseStateText -State @{ '1' = [pscustomobject]@{ code = 0; at = $script:At } } -Phase 1 | Should -BeExactly "done (phase ended $($script:At))"
+    It 'S-WORDS-5: the lines of step 5 name the time, the server and the order they mean' {
+        # (w) and (hh) the first page: when the step ended, when a copy began, and a repair next to the result
+        Get-PhaseStateText -State @{ '1' = [pscustomobject]@{ code = 0; at = $script:At } } -Phase 1 | Should -BeExactly "done (step ended $($script:At))"
         Get-PhaseStateText -State @{ '5' = [pscustomobject]@{ code = 0; at = $script:At; repaired = 1 } } -Phase 5 |
-            Should -BeExactly "done; repaired: 1 broken copy (phase ended $($script:At))"
+            Should -BeExactly "done; repaired: 1 broken copy (step ended $($script:At))"
         Get-PhaseStateText -State @{ '5' = [pscustomobject]@{ code = 2; at = $script:At; repaired = 2 } } -Phase 5 |
-            Should -BeExactly "stopped by you; repaired: 2 broken copies (phase ended $($script:At))"
+            Should -BeExactly "stopped by you; repaired: 2 broken copies (step ended $($script:At))"
         Mock Get-MoveCopyOpen { @(@{ vm = 'APP-IN09'; at = $script:At }) }
         Get-PhaseLiveMoves | Should -BeExactly "broken off: the move by copy of APP-IN09 (began $($script:At)) did not end"
         foreach ($name in 'Test-MovePhaseGates', 'Open-MoveRecord', 'Invoke-ClusterToolsFlow') { Mock $name { $null } }
@@ -75,7 +75,7 @@ Describe 'The words of phase 5 after stage K' {
         Clear-HVRun
         Write-MovePlannedNote -Ctx @{ Name = 'APP-OUT10'; Id = $script:Id; Plan = (New-Words5Plan -State 'Off') }
         @($global:HVLines) | Should -Be @(('INFO A planned VM of APP-OUT10 is on AZL-N1 (a copy read there before and never imported): the move ' +
-                'step asks to discard it before the copy.'))
+                'task asks to discard it before the copy.'))
 
         # (y) and (dd) the line before the copy names this server, and R.1 first for a VM of flow I whose role I.2 removed
         Get-MoveCopyBreakText -Plan (New-Words5Plan) | Should -BeExactly ("If this window closes during the copy, APP-OUT10 stays on this server " +
@@ -84,18 +84,18 @@ Describe 'The words of phase 5 after stage K' {
         $in = New-Words5Plan -From 'azl-n1.corp.example' -To '' -Name 'APP-IN10'
         $in.Record = @{ Moves = @([ordered]@{ id = $script:Id; way = 'to this server'; result = 'role removed'; group = @{ name = 'APP-IN10' } }) }
         Get-MoveCopyBreakText -Plan $in | Should -BeExactly ("If this window closes during the copy, APP-IN10 stays on AZL-N1, whole and off. " +
-            'The next start of the wizard names the broken copy and offers to put its cluster role back (step R.1), then to start APP-IN10 again ' +
+            'The next start of the wizard names the broken copy and offers to put its cluster role back (task R.1), then to start APP-IN10 again ' +
             "on AZL-N1, and to remove the files copied until then, which lie in D:\Hyper-V\APP-IN10 on this server ($($script:Server)); when it " +
-            'cannot offer step R.1, it asks the removal of the files at once and offers the start only once the role is back.')
+            'cannot offer task R.1, it asks the removal of the files at once and offers the start only once the role is back.')
 
-        # (z) a declined step counts as stopped by an answer, a step left out by its reason as left out
+        # (z) a declined task counts as stopped by an answer, a task left out by its reason as left out
         $care = @{ Id = 'O.3'; Name = 'Care'; OnNo = 'skip' }
         $declined = Close-FlowStepUndone -Step $care -Row ([pscustomobject]@{ Result = 'OK'; Detail = ''; Answered = $false })
         $left = Close-FlowStepUndone -Step $care -Row ([pscustomobject]@{ Result = 'OK'; Detail = ''; Answered = $false }) -LeftOut 'the node is not Up'
         $stopped = [pscustomobject]@{ Result = 'STOP'; Detail = ''; Found = $false; Answered = $true }
         Get-FlowOpenText -Rows @($declined, $left, $stopped) | Should -BeExactly ' (2 stopped by an answer, 1 left out)'
 
-        # (aa) the detail log names the wait of a step for its answers; none when it did not wait
+        # (aa) the detail log names the wait of a task for its answers; none when it did not wait
         $global:HVAsked = 0.0
         Mock Get-AnswerSeconds { $global:HVAsked }
         $path = Open-HVDetailLog
@@ -103,7 +103,7 @@ Describe 'The words of phase 5 after stage K' {
         $row = [pscustomobject]@{ Result = 'OK'; Detail = '' }
         Write-DetailStepBegin -Step $step; $global:HVAsked = 2.5; Write-DetailStepEnd -Step $step -Row $row
         Write-DetailStepBegin -Step $step; Write-DetailStepEnd -Step $step -Row $row
-        $ends = @(Get-HVDetailKind -Path $path -Kind 'STEP' | Where-Object { $_ -like 'end *' })
+        $ends = @(Get-HVDetailKind -Path $path -Kind 'TASK' | Where-Object { $_ -like 'end *' })
         $ends[0] | Should -Match '^end   O\.2 Move: OK in \d+\.\d s \(of it 2\.5 s waiting for answers\)$'
         $ends[1] | Should -Match '^end   O\.2 Move: OK in \d+\.\d s$'
         Close-DetailLog
@@ -120,7 +120,7 @@ Describe 'The words of phase 5 after stage K' {
         @($global:HVLines) | Should -Be @('INFO APP-IN11 (now on this server, copied and registered in 00:06): moved',
             'INFO APP-IN12 (now on AZL-N1): not moved: live moves declined',
             ('INFO Time: "copied and registered in" is how long the copy of a VM that was off took, until Hyper-V had registered it. The time of ' +
-                'a step in the results table of each VM is the time the step worked: it holds the reads and checks of the step, and leaves out ' +
+                'a task in the results table of each VM is the time the task worked: it holds the reads and checks of the task, and leaves out ' +
                 'the time that its questions waited for your answer.'))
         @(Get-HVEndRows | ForEach-Object { "$($_.VM)|$($_.Took)|$($_.Time)" }) | Should -Be @('APP-IN11|copied and registered in|00:06', 'APP-IN12||-')
 

@@ -1,6 +1,6 @@
-# Phase 1, the dry run of step 1.2: the place for the VMs.
+# Step 1, the dry run of task 1.2: the place for the VMs.
 
-# Step 1.2 of the dry run: the data volume that exists, the place of the STORAGE list, the disk picked by
+# Task 1.2 of the dry run: the data volume that exists, the place of the STORAGE list, the disk picked by
 # itself, or the place that is still to be marked.
 function Write-SetupPlanStorage {
     param($Cfg, $State)
@@ -23,7 +23,7 @@ function Write-SetupPlanStorage {
     }
 }
 
-# Step 1.2 of the dry run when the data volume exists: its line, and a warning when the room left on it
+# Task 1.2 of the dry run when the data volume exists: its line, and a warning when the room left on it
 # is less than the VM's disk can grow to.
 function Write-SetupPlanDataVolume {
     param($Cfg, $Volume)
@@ -35,7 +35,7 @@ function Write-SetupPlanDataVolume {
     }
 }
 
-# Step 1.2 of the dry run for a place of the STORAGE list: what happens to it, and a warning when it has
+# Task 1.2 of the dry run for a place of the STORAGE list: what happens to it, and a warning when it has
 # less room than the VM's disk can grow to.
 function Write-SetupPlanTarget {
     param($Cfg, $Target, $Asked)
@@ -53,7 +53,7 @@ function Write-SetupPlanTarget {
     }
 }
 
-# Step 1.2 of the dry run for an existing volume that gets the drive letter: its line, and what the new
+# Task 1.2 of the dry run for an existing volume that gets the drive letter: its line, and what the new
 # letter means for an ISO or a settings file that is on that volume.
 function Write-SetupPlanLetter {
     param($Cfg, $Target, $Asked)

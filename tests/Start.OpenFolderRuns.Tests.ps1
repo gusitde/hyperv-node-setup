@@ -1,13 +1,13 @@
-# A folder of the wizard that others than administrators can change. Phase 1, phase 2 and
+# A folder of the wizard that others than administrators can change. Step 1, step 2 and
 # "Prepare the test VM for a move" do not start from it: exit code 1, the FAIL line, no change, no question. The same runs
-# without a finding go on and change the server, so the refusal is the folder's. Phase 3, phase 4 and -CheckReady go on with
+# without a finding go on and change the server, so the refusal is the folder's. Step 3, step 4 and -CheckReady go on with
 # the WARN only. The findings come from the world (key OpenWriters). ASCII only.
 
 BeforeAll {
     . (Join-Path $PSScriptRoot 'Helpers/Load.ps1')
     $script:Finding = 'BUILTIN\Users may write to the folder itself'
     $script:OpenWarn = '^WARN Accounts other than the administrators group, the system and the account that runs the wizard can change '
-    # The host for one run: a host where Hyper-V runs (phase 1), a finished host with a cluster (phase 2), a finished host whose
+    # The host for one run: a host where Hyper-V runs (step 1), a finished host with a cluster (step 2), a finished host whose
     # test VM still has its ISO (the preparation). Every question is answered yes. Returns the settings of the run.
     function script:Initialize-OpenRun {
         param([string]$Run)
@@ -40,7 +40,7 @@ AfterAll { Restore-HVEnvironment }
 
 Describe 'An open folder: what changes the server or Active Directory does not start' {
     It '<What>: exit code 1, the FAIL line, no change, no question' -ForEach @(
-        @{ What = 'Phase 1'; Run = 'setup' }, @{ What = 'Phase 2'; Run = 'link' }, @{ What = 'The preparation of the test VM'; Run = 'prepare' }
+        @{ What = 'Step 1'; Run = 'setup' }, @{ What = 'Step 2'; Run = 'link' }, @{ What = 'The preparation of the test VM'; Run = 'prepare' }
     ) {
         $cfg = Initialize-OpenRun -Run $Run
         $global:HVWorld.OpenWriters = @($script:Finding)
@@ -52,7 +52,7 @@ Describe 'An open folder: what changes the server or Active Directory does not s
         Get-HVCallCount 'Read-Answer' | Should -Be 0
     }
     It '<What> without a finding: the same run goes on and changes something (exit code <Code>)' -ForEach @(
-        @{ What = 'Phase 1'; Run = 'setup'; Code = 0 }, @{ What = 'Phase 2'; Run = 'link'; Code = 0 }
+        @{ What = 'Step 1'; Run = 'setup'; Code = 0 }, @{ What = 'Step 2'; Run = 'link'; Code = 0 }
         @{ What = 'The preparation of the test VM'; Run = 'prepare'; Code = 0 }
     ) {
         $cfg = Initialize-OpenRun -Run $Run
@@ -66,7 +66,7 @@ Describe 'An open folder: what changes the server or Active Directory does not s
         Get-HVExit (Invoke-HyperVNode -Bound @{ Phase = 1; SwitchName = 'ExtSwitch'; NetAdapterName = @('Port1') }) | Should -Be 1
         $text = @($global:HVLines)
         $warn = [array]::FindIndex($text, [Predicate[string]] { param($l) $l -match $script:OpenWarn })
-        $fail = [array]::FindIndex($text, [Predicate[string]] { param($l) $l -match '^FAIL Phase 1 is not started' })
+        $fail = [array]::FindIndex($text, [Predicate[string]] { param($l) $l -match '^FAIL Step 1 is not started' })
         $warn | Should -BeGreaterOrEqual 0
         $fail | Should -BeGreaterThan $warn
         @(Get-HVChangeCalls).Count | Should -Be 0
@@ -84,13 +84,13 @@ Describe 'An open folder: what only reads goes on with the WARN' {
             NetAdapterName = @('Port1') }
     }
 
-    It 'phase 3 and then phase 4: both complete, each run with the WARN and without a refusal' {
+    It 'step 3 and then step 4: both complete, each run with the WARN and without a refusal' {
         Get-HVExit (Invoke-HyperVNode -Bound (@{ Phase = 3 } + $script:Bound)) | Should -Be 0
-        (Get-HVLineMatch '^OK Phase 3 is complete').Count | Should -Be 1
+        (Get-HVLineMatch '^OK Step 3 is complete').Count | Should -Be 1
         (Get-HVLineMatch $script:OpenWarn).Count | Should -Be 1
         Clear-HVRun
         Get-HVExit (Invoke-HyperVNode -Bound (@{ Phase = 4 } + $script:Bound)) | Should -Be 0
-        (Get-HVLineMatch '^OK Phase 4 is complete').Count | Should -Be 1
+        (Get-HVLineMatch '^OK Step 4 is complete').Count | Should -Be 1
         (Get-HVLineMatch $script:OpenWarn).Count | Should -Be 1
         (Get-HVLineMatch 'is not started').Count | Should -Be 0
         Test-Path -LiteralPath (Join-Path (Get-HVFolder) 'HyperV-Node.report.html') | Should -BeTrue

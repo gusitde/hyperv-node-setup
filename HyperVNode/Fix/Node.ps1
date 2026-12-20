@@ -1,8 +1,8 @@
-# Entry 12, "Fix issues": what is done to a VM on a cluster node. Each helper changes one VM with the
+# Helper F, "Fix issues": what is done to a VM on a cluster node. Each helper changes one VM with the
 # Hyper-V commands of this server, pointed at the node that holds the VM (-ComputerName): the way
-# phase 5 works. A remote session on the node is not used: there the cluster refuses the update of a
+# step 5 works. A remote session on the node is not used: there the cluster refuses the update of a
 # VM that is a cluster role (seen on real machines on 9 Dec 2026: "Update-ClusterVirtualMachine-
-# Configuration could not be completed"). Nothing here runs without a step that explained it, named
+# Configuration could not be completed"). Nothing here runs without a task that explained it, named
 # its risk and was answered with yes. The wizard still changes no cluster node: only the VM chosen.
 
 # Runs one of the blocks below for one node and returns what it returns. A function of its own so

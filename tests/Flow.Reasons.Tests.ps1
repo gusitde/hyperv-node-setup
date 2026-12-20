@@ -1,11 +1,11 @@
-# The step engine, part 2: a step that is left out by itself with a reason (Ready), a step whose text is completed when it comes up,
-# an extra step that may fail (OnFail continue), and a declined step when nobody can answer or when somebody can. Steps are built in the
+# The task engine, part 2: a task that is left out by itself with a reason (Ready), a task whose text is completed when it comes up,
+# an extra task that may fail (OnFail continue), and a declined task when nobody can answer or when somebody can. Tasks are built in the
 # test with New-HVStep; they only record their calls.
 
 BeforeAll { . (Join-Path $PSScriptRoot 'Helpers/Load.ps1') }
 AfterAll { Restore-HVEnvironment }
 
-Describe 'A step that is left out by itself with a reason' {
+Describe 'A task that is left out by itself with a reason' {
     BeforeEach {
         Reset-HV
         Install-HVMocks
@@ -20,12 +20,12 @@ Describe 'A step that is left out by itself with a reason' {
         $run = Invoke-FlowSteps -Title 'T' -Steps @($script:Left, $script:Next) -Ctx $script:Ctx
         $run.Rows[0].Result | Should -Be 'SKIP'
         $run.Rows[0].Detail | Should -Be 'there is nothing to measure against'
-        (Get-HVLineMatch '^INFO 3\.4 Transfer test: not done, there is nothing to measure against\. Nothing was changed by this step\.$').Count |
+        (Get-HVLineMatch '^INFO 3\.4 Transfer test: not done, there is nothing to measure against\. Nothing was changed by this task\.$').Count |
             Should -Be 1
         Get-HVCallCount 'Read-Answer' | Should -Be 0
         Get-HVStepCalls | Should -Not -Contain 'Action:3.4'
     }
-    It 'the next step runs and the run ends with exit 0' {
+    It 'the next task runs and the run ends with exit 0' {
         $run = Invoke-FlowSteps -Title 'T' -Steps @($script:Left, $script:Next) -Ctx $script:Ctx
         $run.Exit | Should -Be 0
         Get-HVStepCalls | Should -Be @('Action:3.5', 'Check:3.5')
@@ -41,7 +41,7 @@ Describe 'A step that is left out by itself with a reason' {
     }
 }
 
-Describe 'A step that completes its own text when it comes up' {
+Describe 'A task that completes its own text when it comes up' {
     BeforeEach {
         Reset-HV
         Install-HVMocks
@@ -49,7 +49,7 @@ Describe 'A step that completes its own text when it comes up' {
         $script:Ctx = @{ Exit = $null }
     }
 
-    It 'Ready returns an empty text and sets What: the head shows the new text, the step is asked and done' {
+    It 'Ready returns an empty text and sets What: the head shows the new text, the task is asked and done' {
         $step = New-HVStep -Id '3.4' -Name 'Transfer test'
         $step.What = @('the old text')
         $step.Ready = { param($c, $s) $s.What = @('the text with the node name AZL-N1'); '' }
@@ -59,7 +59,7 @@ Describe 'A step that completes its own text when it comes up' {
         Get-HVCallCount 'Read-Answer' | Should -Be 1
         $run.Rows[0].Result | Should -Be 'OK'
     }
-    It 'Ready runs before the head is written, on every run of the step' {
+    It 'Ready runs before the head is written, on every run of the task' {
         $step = New-HVStep -Id '3.4' -Name 'Transfer test'
         $step.Ready = { param($c, $s) Add-HVCall 'Ready'; '' }
         $null = Invoke-FlowSteps -Title 'T' -Steps @($step) -Ctx $script:Ctx
@@ -69,7 +69,7 @@ Describe 'A step that completes its own text when it comes up' {
     }
 }
 
-Describe 'An extra step (OnFail continue)' {
+Describe 'An extra task (OnFail continue)' {
     BeforeEach {
         Reset-HV
         Install-HVMocks
@@ -80,10 +80,10 @@ Describe 'An extra step (OnFail continue)' {
         $script:Next = New-HVStep -Id '3.5' -Name 'Save' -Changes ''
     }
 
-    It 'a failing extra: row FAIL, the line ends "The phase goes on without it.", the next step runs, exit 0' {
+    It 'a failing extra: row FAIL, the line ends "The step goes on without it.", the next task runs, exit 0' {
         $run = Invoke-FlowSteps -Title 'T' -Steps @($script:Extra, $script:Next) -Ctx $script:Ctx
         @($run.Rows | ForEach-Object { $_.Result }) | Should -Be @('FAIL', 'OK')
-        $line = '^FAIL Step 3\.4 Transfer test failed: the test file could not be written\. The phase goes on without it\.$'
+        $line = '^FAIL Task 3\.4 Transfer test failed: the test file could not be written\. The step goes on without it\.$'
         (Get-HVLineMatch $line).Count | Should -Be 1
         Get-HVStepCalls | Should -Be @('Action:3.4', 'Action:3.5', 'Check:3.5')
         $run.Exit | Should -Be 0
@@ -94,18 +94,18 @@ Describe 'An extra step (OnFail continue)' {
         $run = Invoke-FlowSteps -Title 'T' -Steps @($step, $script:Next) -Ctx $script:Ctx
         $run.Exit | Should -Be 0
         $run.Rows[0].Result | Should -Be 'FAIL'
-        (Get-HVLineMatch 'The phase goes on without it\.$').Count | Should -Be 1
+        (Get-HVLineMatch 'The step goes on without it\.$').Count | Should -Be 1
     }
-    It 'a step that is not an extra ends the run with 3 at the same failure, and the line has no such sentence' {
+    It 'a task that is not an extra ends the run with 3 at the same failure, and the line has no such sentence' {
         $plain = New-HVStep -Id '3.4' -Name 'Transfer test' -Throw 'the test file could not be written.'
         $run = Invoke-FlowSteps -Title 'T' -Steps @($plain, $script:Next) -Ctx $script:Ctx
         $run.Exit | Should -Be 3
-        (Get-HVLineMatch 'The phase goes on without it').Count | Should -Be 0
+        (Get-HVLineMatch 'The step goes on without it').Count | Should -Be 0
         $run.Rows[1].Result | Should -Be 'LEFT'
     }
 }
 
-Describe 'A declined step: nobody can answer, or somebody does' {
+Describe 'A declined task: nobody can answer, or somebody does' {
     BeforeEach {
         Reset-HV
         Install-HVMocks
@@ -117,7 +117,7 @@ Describe 'A declined step: nobody can answer, or somebody does' {
         Set-HVCanAsk $false
         $run = Invoke-FlowSteps -Title 'T' -Steps $script:Steps -Ctx $script:Ctx
         $run.Exit | Should -Be 1
-        (Get-HVLineMatch '^INFO 1\.1 Firewall: not done, nobody can answer\. Nothing was changed by this step\.$').Count | Should -Be 1
+        (Get-HVLineMatch '^INFO 1\.1 Firewall: not done, nobody can answer\. Nothing was changed by this task\.$').Count | Should -Be 1
         (Get-HVLineMatch 'by your answer').Count | Should -Be 0
         @($run.Rows | ForEach-Object { $_.Result }) | Should -Be @('STOP', 'LEFT')
         Get-HVStepCalls | Should -Be @()
@@ -126,10 +126,10 @@ Describe 'A declined step: nobody can answer, or somebody does' {
         Set-HVDefaultAnswer 'n'
         $run = Invoke-FlowSteps -Title 'T' -Steps $script:Steps -Ctx $script:Ctx
         $run.Exit | Should -Be 2
-        (Get-HVLineMatch '^INFO 1\.1 Firewall: not done, by your answer\. Nothing was changed by this step\.$').Count | Should -Be 1
+        (Get-HVLineMatch '^INFO 1\.1 Firewall: not done, by your answer\. Nothing was changed by this task\.$').Count | Should -Be 1
         (Get-HVLineMatch 'nobody can answer').Count | Should -Be 0
     }
-    It 'a declined step that the phase can do without (skip) goes on in both cases: SKIP, exit 0' -ForEach @(
+    It 'a declined task that the step can do without (skip) goes on in both cases: SKIP, exit 0' -ForEach @(
         @{ Can = $true }, @{ Can = $false }
     ) {
         Set-HVCanAsk $Can
@@ -152,26 +152,26 @@ Describe 'A Ready block that throws' {
         $script:Next = New-HVStep -Id '3.5' -Name 'Save' -Changes ''
     }
 
-    It 'the step fails: row FAIL, the line says it could not be prepared, no question, the action does not run, exit 3' {
+    It 'the task fails: row FAIL, the line says it could not be prepared, no question, the action does not run, exit 3' {
         $run = Invoke-FlowSteps -Title 'T' -Steps @($script:Broken, $script:Next) -Ctx $script:Ctx
         $run.Exit | Should -Be 3
         @($run.Rows | ForEach-Object { $_.Result }) | Should -Be @('FAIL', 'LEFT')
-        $line = '^FAIL Step 3\.4 Transfer test failed: it could not be prepared: the volume could not be read$'
+        $line = '^FAIL Task 3\.4 Transfer test failed: it could not be prepared: the volume could not be read$'
         (Get-HVLineMatch $line).Count | Should -Be 1
         Get-HVCallCount 'Read-Answer' | Should -Be 0
         Get-HVStepCalls | Should -Be @()
     }
-    It 'an extra step (OnFail continue): the line ends "The phase goes on without it.", the next step runs, exit 0' {
+    It 'an extra task (OnFail continue): the line ends "The step goes on without it.", the next task runs, exit 0' {
         $script:Broken.OnFail = 'continue'
         $run = Invoke-FlowSteps -Title 'T' -Steps @($script:Broken, $script:Next) -Ctx $script:Ctx
         $run.Exit | Should -Be 0
         @($run.Rows | ForEach-Object { $_.Result }) | Should -Be @('FAIL', 'OK')
-        $line = '^FAIL Step 3\.4 Transfer test failed: it could not be prepared: the volume could not be read\. The phase goes on without it\.$'
+        $line = '^FAIL Task 3\.4 Transfer test failed: it could not be prepared: the volume could not be read\. The step goes on without it\.$'
         (Get-HVLineMatch $line).Count | Should -Be 1
         Get-HVStepCalls | Should -Be @('Action:3.5', 'Check:3.5')
     }
-    It 'the head of the step is still shown before the line' {
+    It 'the head of the task is still shown before the line' {
         $null = Invoke-FlowSteps -Title 'T' -Steps @($script:Broken) -Ctx $script:Ctx
-        (Get-HVConsoleMatch '^  STEP 1/1  3\.4  Transfer test').Count | Should -Be 1
+        (Get-HVConsoleMatch '^  TASK 1/1  3\.4  Transfer test').Count | Should -Be 1
     }
 }

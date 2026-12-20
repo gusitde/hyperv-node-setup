@@ -1,4 +1,4 @@
-# Phase 2, the steps that change Active Directory: one per computer account. Each is explained
+# Step 2, the tasks that change Active Directory: one per computer account. Each is explained
 # (what is written, why, the command behind it), asked on its own, written, and read back.
 
 # Names joined by commas into lines of about 110 characters at most: the first line starts with
@@ -21,7 +21,7 @@ function Join-NameLines {
 }
 
 # The names a change adds, as lines for the explanation: every one of them, by service. The yes of
-# the step covers each name, so none is left out of what the step shows.
+# the task covers each name, so none is left out of what the task shows.
 function Get-LinkNameLines {
     param($Change)
     $names = @($Change.Add | ForEach-Object { "$_" })
@@ -58,7 +58,7 @@ function Get-LinkWhat {
 
 # Why one change is needed, in words, and what it allows in effect. The list names two services, but
 # the file service of a computer is its administration: acting on it as an administrator is full
-# control of that computer. The text says so, because the yes of the step rests on it.
+# control of that computer. The text says so, because the yes of the task rests on it.
 function Get-LinkWhy {
     param($Link, $Change)
     if ($Change.Account -ieq $Link.HostName) {
@@ -113,13 +113,13 @@ function Get-LinkGateText {
     return "The wizard did not write to the computer account $(Get-RefusedNameText "$($Change.Account)"): what it was to write there is not " +
         "the file service or the migration service of a computer. That is the wizard's own check, not a refusal of Active Directory. " +
         'Nothing was written to this account, and no commands were saved for it: do not make this change by hand. ' +
-        'Choose phase 2 again; when it stays so, keep the log and have the cluster looked at.'
+        'Choose step 2 again; when it stays so, keep the log and have the cluster looked at.'
 }
 
-# Writes one change, as the account that step 2.2a left (Ctx.Writer; none = the signed-in account).
+# Writes one change, as the account that task 2.2a left (Ctx.Writer; none = the signed-in account).
 # A refusal by Active Directory saves the open changes as commands for a domain administrator and
-# ends the step with the reason; when the step is then tried again, another account can be named
-# first. A refusal by the wizard's own last gate ends the step with a sentence of its own, and saves
+# ends the task with the reason; when the task is then tried again, another account can be named
+# first. A refusal by the wizard's own last gate ends the task with a sentence of its own, and saves
 # no commands.
 function Set-LinkAccount {
     param($Ctx, $Change)
@@ -170,7 +170,7 @@ function Get-LinkRefusalText {
         "The account $(Get-LinkWriterName -Ctx $Ctx) may not set delegation: Domain Admins may."
     if ($why -match 'referral') { $text += ' A referral means that the domain controller that answered holds no writable copy of the account.' }
     if ($file) {
-        $text += " The commands for a domain administrator are saved in $file; after they ran, choose phase 2 again: " +
+        $text += " The commands for a domain administrator are saved in $file; after they ran, choose step 2 again: " +
             "it then refreshes this host's Kerberos tickets and checks every node."
     }
     return $text
@@ -193,7 +193,7 @@ function Add-LinkRecord {
     catch { Write-Line 'WARN' "The record of this change could not be saved in $path." }
 }
 
-# The step of an account that gets nothing written in this run although it still lacks something:
+# The task of an account that gets nothing written in this run although it still lacks something:
 # it is shown with the reason, it is not asked and not done, and the results table shows it as not
 # done. Its Ready gives the reason (Data), so the action is never reached; should it be reached all
 # the same, it fails and writes nothing.
@@ -207,8 +207,8 @@ function New-LinkWaitStep {
     return (New-FlowStep @step)
 }
 
-# The step of a node that is left out: it could not be asked, so nothing is written for it. Its
-# reason ends with what to do before phase 2 is chosen again (Get-LinkAgainText).
+# The task of a node that is left out: it could not be asked, so nothing is written for it. Its
+# reason ends with what to do before step 2 is chosen again (Get-LinkAgainText).
 function New-LinkLeftOutStep {
     param($Link, [string]$Id, $Node)
     $why = Get-LinkLeftOutText -Link $Link -Node $Node
@@ -216,9 +216,9 @@ function New-LinkLeftOutStep {
     return (New-LinkWaitStep -Id $Id -Account $Node.Name -What $what -Reason "$why; $(Get-LinkAgainText -Nodes @($Node))")
 }
 
-# The step of this host's own account when nothing is written to it in this run although it still
+# The task of this host's own account when nothing is written to it in this run although it still
 # lacks the names of nodes that are left out, or its setting ($Nodes: see Get-LinkHostWaits). The
-# account is then not as the link needs it, so its step does not show as DONE.
+# account is then not as the link needs it, so its task does not show as DONE.
 function New-LinkHostWaitsStep {
     param($Link, [string]$Id, [string[]]$Nodes)
     $names = $Nodes -join ', '
@@ -229,8 +229,8 @@ function New-LinkHostWaitsStep {
     return (New-LinkWaitStep -Id $Id -Account $Link.HostName -What $what -Reason $reason)
 }
 
-# The step for one account. Without a change for it the step is not needed (it shows as DONE). A
-# node that is left out gets the step that says so in its place, and so does this host's account
+# The task for one account. Without a change for it the task is not needed (it shows as DONE). A
+# node that is left out gets the task that says so in its place, and so does this host's account
 # while it waits for such a node.
 function New-LinkAccountStep {
     param($Link, [string]$Id, [string]$Account)

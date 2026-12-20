@@ -1,11 +1,11 @@
-# Phase 4 (the report), part 2: no usable scan, a scan that is not complete, a node missing from the scan, a host that was not read, the
-# page that cannot be written; the report from the same scan twice; phase 4 reads no server. A node whose VMs cannot be read
+# Step 4 (the report), part 2: no usable scan, a scan that is not complete, a node missing from the scan, a host that was not read, the
+# page that cannot be written; the report from the same scan twice; step 4 reads no server. A node whose VMs cannot be read
 # (missingNodes): the report never gives a plain yes; meta.accountBlock gives a WARN about the account.
 
 BeforeAll { . (Join-Path $PSScriptRoot 'Helpers/Load.ps1') }
 AfterAll { Restore-HVEnvironment }
 
-Describe 'Phase 4: a report that cannot be made, or not in full' {
+Describe 'Step 4: a report that cannot be made, or not in full' {
     BeforeEach {
         Reset-HV -Kind 'ended'
         Install-HVMocks
@@ -25,20 +25,20 @@ Describe 'Phase 4: a report that cannot be made, or not in full' {
     Context 'no usable scan' {
         It 'no saved scan: FAIL, exit 1, no page' {
             Invoke-HVTestReport | Should -Be 1
-            (Get-HVLineMatch '^FAIL Phase 4: there is no saved scan yet: choose phase 3 first\.$').Count | Should -Be 1
-            (Get-HVConsoleMatch 'STEP \d/4').Count | Should -Be 0
+            (Get-HVLineMatch '^FAIL Step 4: there is no saved scan yet: choose step 3 first\.$').Count | Should -Be 1
+            (Get-HVConsoleMatch 'TASK \d/4').Count | Should -Be 0
             Test-Path -LiteralPath $script:Page | Should -BeFalse
         }
         It 'a scan file that is broken: FAIL with the path, exit 1' {
             [System.IO.File]::WriteAllText((Get-ScanFilePath), 'not { json')
             Invoke-HVTestReport | Should -Be 1
-            (Get-HVLineMatch '^FAIL Phase 4: the saved scan .*HyperV-Node\.scan\.json cannot be read: choose phase 3 again\.$').Count | Should -Be 1
+            (Get-HVLineMatch '^FAIL Step 4: the saved scan .*HyperV-Node\.scan\.json cannot be read: choose step 3 again\.$').Count | Should -Be 1
             Test-Path -LiteralPath $script:Page | Should -BeFalse
         }
         It 'a scan file that is not complete: its own sentence, exit 1' {
             [System.IO.File]::WriteAllText((Get-ScanFilePath), '{ "meta": { "script": "1" } }')
             Invoke-HVTestReport | Should -Be 1
-            (Get-HVLineMatch '^FAIL Phase 4: the saved scan .*HyperV-Node\.scan\.json is not complete: choose phase 3 again\.$').Count | Should -Be 1
+            (Get-HVLineMatch '^FAIL Step 4: the saved scan .*HyperV-Node\.scan\.json is not complete: choose step 3 again\.$').Count | Should -Be 1
         }
         It 'a cluster that was not read in the saved scan: the page holds this host only, with the error as a FAIL finding' {
             Invoke-HVTestScan | Should -Be 0
@@ -62,8 +62,8 @@ Describe 'Phase 4: a report that cannot be made, or not in full' {
             Test-Path -LiteralPath $script:Page | Should -BeTrue
             @((Get-HVSavedReport).checks)[0].title | Should -Be 'No cluster is linked: only this host was scanned'
         }
-        # With no VM in the fit nothing is counted (see Scan.FitTotals.Tests.ps1): step 4.1 says "0 of 0" and the page holds fitCount 0.
-        It 'no VM in the fit: the step check says 0 of 0, and the page holds fitCount 0 with fitsAll true' {
+        # With no VM in the fit nothing is counted (see Scan.FitTotals.Tests.ps1): task 4.1 says "0 of 0" and the page holds fitCount 0.
+        It 'no VM in the fit: the task check says 0 of 0, and the page holds fitCount 0 with fitsAll true' {
             $null = Invoke-HVTestReport
             (Get-HVLineMatch '^OK checked: 0 of 0 VM\(s\) in the fit fit comfortably$').Count | Should -Be 1
             $f = (Get-HVSavedReport).fit
@@ -72,7 +72,7 @@ Describe 'Phase 4: a report that cannot be made, or not in full' {
     }
 
     Context 'a node that is missing from the scan: never a plain yes' {
-        It 'the VMs of a node could not be read: phase 3 ends with 1; the report says the fit counts the scanned VMs only' {
+        It 'the VMs of a node could not be read: step 3 ends with 1; the report says the fit counts the scanned VMs only' {
             & $script:Small
             $global:HVWorld.VmRowsFail = @('azl-n2.corp.example')
             Invoke-HVTestScan | Should -Be 1

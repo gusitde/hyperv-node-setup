@@ -1,13 +1,13 @@
-# Phase 2: link this host with the Azure Local cluster. It changes Active Directory: the computer
+# Step 2: link this host with the Azure Local cluster. It changes Active Directory: the computer
 # accounts of this host and of every node get constrained delegation, both ways. On this host it
-# only refreshes the Kerberos tickets (step 2.5). No cluster node is changed.
+# only refreshes the Kerberos tickets (task 2.5). No cluster node is changed.
 
-# No cluster is named: the phase has nothing to link. Returns its exit code: 2 when the question was
+# No cluster is named: the step has nothing to link. Returns its exit code: 2 when the question was
 # asked and left empty, 1 when nobody was asked (a settings file names none, or the session cannot ask).
 function Close-LinkWithoutCluster {
     param($Cfg)
     if ((Test-AnswersRun $Cfg) -and (Test-CanAsk) -and -not (Test-GivenFixed $Cfg 'ClusterName')) {
-        Write-Line 'INFO' 'No cluster is named: there is nothing to link. Phase 2 is not done.'
+        Write-Line 'INFO' 'No cluster is named: there is nothing to link. Step 2 is not done.'
         return 2
     }
     Write-Line 'FAIL' ('No cluster is named: there is nothing to link. Give ClusterName in the settings file or on the command line, ' +
@@ -17,11 +17,11 @@ function Close-LinkWithoutCluster {
 
 # Asks for the cluster where none is named, and reads the link. A name that does not work is asked
 # again (three tries), unless it came from the command line or a settings file. The name that
-# worked is kept in the saved answers: phase 3 scans that cluster. A link that stops at the
+# worked is kept in the saved answers: step 3 scans that cluster. A link that stops at the
 # cluster's own account (its Stop: no host or node was read) is handed on: the stops of
 # Invoke-PhaseLink say so. A link that the identity check refused sets aside the commands file of
 # an earlier run.
-# Returns @{ Code; Link }: Link is $null when the phase ends here, with Code as its exit code.
+# Returns @{ Code; Link }: Link is $null when the step ends here, with Code as its exit code.
 function Read-PhaseLink {
     param($Cfg)
     for ($try = 1; $try -le 3; $try++) {
@@ -41,7 +41,7 @@ function Read-PhaseLink {
     return @{ Code = 1; Link = $null }
 }
 
-# The account lines of the dry run, in the order of the steps: a change is a TODO line, and a node
+# The account lines of the dry run, in the order of the tasks: a change is a TODO line, and a node
 # that is left out is a WARN line that says why it could not be asked and until when nothing is
 # written for it (Get-LinkUntilText). Every change is shown, also one whose account is neither this
 # host nor a node (there is none; it would come last), and each account once.
@@ -65,12 +65,12 @@ function Write-LinkPlanAccounts {
     }
 }
 
-# The dry run of phase 2: what was found, what the nodes still need, and what would be written.
+# The dry run of step 2: what was found, what the nodes still need, and what would be written.
 function Write-LinkPlan {
     param($Cfg, $Link)
     $names = (@($Link.Nodes | ForEach-Object { $_.Name }) -join ', ')
     Write-Line 'OK' "2.1 Find: $($Link.Cluster.Name) ($($Link.Cluster.Fqdn)) answers; $(@($Link.Nodes).Count) node(s) mapped: $names"
-    # A need of level FAIL stops a move with that node, not this phase: the link can be made all the same.
+    # A need of level FAIL stops a move with that node, not this step: the link can be made all the same.
     $needs = @(Get-ClusterNeeds -Cfg $Cfg -Link $Link)
     foreach ($need in $needs) { Write-Line $need.Level "2.2 Nodes: $($need.Long)" }
     if ($needs.Count -eq 0) { Write-Line 'OK' '2.2 Nodes: every node is up and ready on its side' }
@@ -83,7 +83,7 @@ function Write-LinkPlan {
 
 # True when this host's Kerberos tickets are to be refreshed: after a change of this run, and once
 # when the link was completed outside this wizard (a domain administrator ran the saved commands):
-# phase 2 has then never ended as done on this server. Not while a node is left out and nothing is
+# step 2 has then never ended as done on this server. Not while a node is left out and nothing is
 # changed: the link is then not complete, and the run that writes the rest refreshes the tickets.
 function Test-LinkTicketsDue {
     param($Link)
@@ -166,7 +166,7 @@ function Write-LinkTrustNotes {
     }
 }
 
-# The step that changes one account: 2.3 for this host, 2.4 for the node (2.4a, 2.4b ... when the
+# The task that changes one account: 2.3 for this host, 2.4 for the node (2.4a, 2.4b ... when the
 # cluster has several nodes, in the order of its node list).
 function Get-LinkStepId {
     param($Link, [string]$Account)
@@ -177,7 +177,7 @@ function Get-LinkStepId {
     return ('2.4' + [string][char]([int][char]'a' + [math]::Max(0, $at)))
 }
 
-# The steps of phase 2: the two readings (done by now), one step per account, the tickets, the proof.
+# The tasks of step 2: the two readings (done by now), one task per account, the tickets, the proof.
 function Get-LinkSteps {
     param($Link)
     $steps = @(
@@ -193,59 +193,59 @@ function Get-LinkSteps {
         Command = 'klist.exe -li 0x3e7 purge' }
     $steps += New-FlowStep @tickets -Action { Reset-LinkTickets }
     $proof = @{ Id = '2.6'; Name = 'Verify'; What = 'reads every account back from Active Directory and checks every node again.'
-        Why = 'the phase is done when the proof says so, not when the changes were sent.' }
+        Why = 'the step is done when the proof says so, not when the changes were sent.' }
     $steps += New-FlowStep @proof -Action { param($c) Read-LinkProof -Ctx $c } -Check { param($c) Test-LinkProof -Ctx $c }
     return $steps
 }
 
-# Says what the link still lacks after the steps, and returns $true when there is such a thing:
-# accounts that are still to change (a step was declined), and nodes that are left out because they
-# could not be asked, with what to do before phase 2 is chosen again (Get-LinkAgainText). $Link is
-# the link as step 2.6 read it again.
+# Says what the link still lacks after the tasks, and returns $true when there is such a thing:
+# accounts that are still to change (a task was declined), and nodes that are left out because they
+# could not be asked, with what to do before step 2 is chosen again (Get-LinkAgainText). $Link is
+# the link as task 2.6 read it again.
 function Write-LinkNotComplete {
     param($Link)
     $open = (@($Link.Changes).Count -gt 0)
-    if ($open) { Write-Line 'WARN' 'Phase 2 is not complete: some accounts are still to change. Choose phase 2 again when you are ready.' }
+    if ($open) { Write-Line 'WARN' 'Step 2 is not complete: some accounts are still to change. Choose step 2 again when you are ready.' }
     $left = @(Get-LinkLeftOut -Link $Link)
     if ($left.Count -eq 0) { return $open }
-    Write-Line 'WARN' ("Phase 2 is not complete for $(@($left | ForEach-Object { $_.Name }) -join ', '): a node that could not be asked whether " +
+    Write-Line 'WARN' ("Step 2 is not complete for $(@($left | ForEach-Object { $_.Name }) -join ', '): a node that could not be asked whether " +
         "it belongs to $($Link.Cluster.Name) gets nothing written. $(ConvertTo-SentenceText (Get-LinkAgainText -Nodes $left))")
     return $true
 }
 
-# Runs the steps and closes the phase. Returns the exit code: 0 the link is complete, 1 it is not
+# Runs the tasks and closes the step. Returns the exit code: 0 the link is complete, 1 it is not
 # complete yet (an account is still to change, or a node was left out), 2 stopped by the operator,
-# 3 a step failed.
+# 3 a task failed.
 function Complete-PhaseLink {
     param($Cfg, $Link)
     $ctx = @{ Exit = $null; Cfg = $Cfg; Link = $Link; Done = @(); After = $null; Writer = $null; Refused = $false; ByFile = '' }
-    $run = Invoke-FlowSteps -Title 'Phase 2 - Link with the cluster' -Steps (Get-LinkSteps -Link $Link) -Ctx $ctx
+    $run = Invoke-FlowSteps -Title 'Step 2 - Link with the cluster' -Steps (Get-LinkSteps -Link $Link) -Ctx $ctx
     if ($run.Exit -ne 0) { return $run.Exit }
     if (Write-LinkNotComplete -Link $ctx.After) { return 1 }
     $after = $ctx.After
     $open = @($after.Nodes | Where-Object { (Get-ClusterNodeReadiness -Cfg $Cfg -Node $_ -HostFlag ([bool]$after.HostFlag)).Result -ne 'PASS' })
     if ($open.Count -eq 0) {
-        Write-Line 'OK' 'Phase 2 is complete: this host and the cluster can move VMs to each other. No cluster node was changed.'
+        Write-Line 'OK' 'Step 2 is complete: this host and the cluster can move VMs to each other. No cluster node was changed.'
         return 0
     }
-    Write-Line 'OK' 'Phase 2 is complete: constrained delegation is set both ways. No cluster node was changed.'
-    Write-Line 'WARN' ("Not every node is ready on its own side: $(@($open | ForEach-Object { $_.Name }) -join ', ') (the lines of step 2.6 say what). " +
+    Write-Line 'OK' 'Step 2 is complete: constrained delegation is set both ways. No cluster node was changed.'
+    Write-Line 'WARN' ("Not every node is ready on its own side: $(@($open | ForEach-Object { $_.Name }) -join ', ') (the lines of task 2.6 say what). " +
         "The cluster's administrator changes that; this wizard never changes a cluster node.")
     return 0
 }
 
-# Phase 2. Returns the exit code. When this server and every node run two editions of Windows, an
-# INFO line says that VMs move between them by copy and that phase 2 is not needed for that; the
-# phase stays as it is and can still be run (Move/Pair.ps1).
+# Step 2. Returns the exit code. When this server and every node run two editions of Windows, an
+# INFO line says that VMs move between them by copy and that step 2 is not needed for that; the
+# step stays as it is and can still be run (Move/Pair.ps1).
 function Invoke-PhaseLink {
     param($Cfg)
-    Write-Title 'Phase 2 - Link with the cluster'
+    Write-Title 'Step 2 - Link with the cluster'
     Write-Explain 'Lets this host and the Azure Local cluster move VMs to each other (shared-nothing live migration).',
         'It changes Active Directory: the computer accounts of this host and of every node get constrained delegation.',
         "On this host it only refreshes the Kerberos tickets. No cluster node is changed.",
         'After it, this host and the nodes trust each other fully: whoever controls one of them can act on the others as any user.',
         'It needs a domain account that may set delegation (Domain Admins may).'
-    if (Stop-AtOpenFolder -What 'Phase 2') { return 1 }
+    if (Stop-AtOpenFolder -What 'Step 2') { return 1 }
     if (Test-HyperVMissing) { return 1 }
     $read = Read-PhaseLink -Cfg $Cfg
     if (-not $read.Link) { return $read.Code }

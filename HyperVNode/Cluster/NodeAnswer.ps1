@@ -139,7 +139,7 @@ function Set-NodeOwnVerdict {
 #         question failed, or it named nothing).
 #   Why   what it answered ('no'), or why it could not be asked ('')
 #   Retry 'Kerberos' when it could not be asked because Kerberos failed: then what to check comes
-#         before phase 2 is chosen again (Get-LinkAgainText); '' otherwise
+#         before step 2 is chosen again (Get-LinkAgainText); '' otherwise
 function Get-NodeClusterAnswer {
     param([string]$Fqdn, [string]$Cluster, [string]$Node)
     $out = @{ Open = $null; Said = ''; Why = ''; Retry = '' }
@@ -170,7 +170,7 @@ function ConvertTo-NodeNotUpAnswer {
 
 # The error of a link whose cluster named a computer that says itself that it does not belong to
 # it. $Why is what the computer answered. With this error the link is read no further: no account
-# is changed, and phase 3 does not read the cluster either.
+# is changed, and step 3 does not read the cluster either.
 function Get-NodeDenialError {
     param([string]$Node, [string]$Fqdn, [string]$Cluster, [string]$Why)
     return "the cluster $Cluster names $Node as one of its nodes, but that computer ($Fqdn) says itself that $Why. " +
@@ -217,7 +217,7 @@ function Get-LinkUntilText {
     return 'it answers'
 }
 
-# What to do before phase 2 is chosen again for nodes that are left out ($Nodes: their rows), as a
+# What to do before step 2 is chosen again for nodes that are left out ($Nodes: their rows), as a
 # clause: for a node that could not be asked with Kerberos, what to check (waiting does not help it);
 # for a node that the cluster does not show as Up and that did not confirm, to wait until the
 # cluster shows it as Up or no longer lists it; for the others, to wait until they answer.
@@ -229,10 +229,10 @@ function Get-LinkAgainText {
     $they = 'it'; $verb = 'answers'; $them = 'it'
     if ($wait.Count -gt 1) { $they = 'they'; $verb = 'answer' }
     if ($up.Count -gt 1) { $them = 'them' }
-    if ($parts.Count -eq 0 -and $up.Count -eq 0) { return "choose phase 2 again when $they $verb" }
+    if ($parts.Count -eq 0 -and $up.Count -eq 0) { return "choose step 2 again when $they $verb" }
     if ($up.Count -gt 0) { $parts += "wait until the cluster shows $($up -join ', ') as Up, or no longer lists $them" }
     if ($wait.Count -gt 0) { $parts += "wait until $($wait -join ', ') $verb" }
-    return "$($parts -join '; '); then choose phase 2 again"
+    return "$($parts -join '; '); then choose step 2 again"
 }
 
 # The nodes that this host's own account waits for: nodes that are left out while this host's

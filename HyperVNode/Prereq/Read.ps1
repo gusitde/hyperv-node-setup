@@ -8,7 +8,7 @@
 # A row: Name, Kind (PowerShell, module, feature, program), Need, State, Version, Do, Phases, When, By.
 
 # The install states of the features (Catalog), read with one Get-WindowsFeature in a run: @{ <name> = <state> },
-# or @{ Why = <why> } when they could not be read. A step that installs a feature forgets them (Reset-PrereqFeatures).
+# or @{ Why = <why> } when they could not be read. A task that installs a feature forgets them (Reset-PrereqFeatures).
 $script:PrereqFeatureStates = $null
 function Read-PrereqFeatures {
     if ($null -ne $script:PrereqFeatureStates) { return $script:PrereqFeatureStates }
@@ -69,7 +69,7 @@ function Get-PrereqModuleRow {
 }
 
 # One feature, from the states read once in the run. Whether the role Hyper-V runs already is the business of
-# step 1.4 (HostRole/Role.ps1): here a feature is what Windows says of it.
+# task 1.4 (HostRole/Role.ps1): here a feature is what Windows says of it.
 function Get-PrereqFeatureRow {
     param($Spec, [hashtable]$Features)
     $row = New-PrereqRow -Spec $Spec -Kind 'feature'
@@ -106,7 +106,7 @@ function Get-PrereqProgramRow {
 }
 
 # PowerShell itself: Windows PowerShell 5.1 (the edition Desktop). Without it the wizard does not start at all
-# (Start/Preflight.ps1), so no phase has to stop for it.
+# (Start/Preflight.ps1), so no step has to stop for it.
 function Get-PrereqShellRow {
     $spec = @{ Name = 'Windows PowerShell 5.1'; Need = 'the whole wizard (its start stops without it)'; Phases = @() }
     $row = New-PrereqRow -Spec $spec -Kind 'PowerShell'

@@ -15,7 +15,13 @@
       "id": "wizard",
       "label": "Wizard",
       "command": ".\\Setup-HyperVNode.ps1",
-      "description": "The first page: five phases chosen by number (set up this node, link with the cluster, scan both sides, create the report, move VMs), the two entries for the test VM and the settings. Run it on the server, in Windows PowerShell 5.1 as Administrator."
+      "description": "The first page: the helpers under their letters (the check of the first day, the storage, the test VM, the settings, the logs and more) and the steps under their numbers: chapter 1 is the steps 1 to 6 (set up this node, link with the cluster, scan both sides, create the report, move VMs, the migration report). Run it on the server, in Windows PowerShell 5.1 as Administrator."
+    },
+    {
+      "id": "chapter-2",
+      "label": "Chapter 2 alone",
+      "command": ".\\Setup-AzureLocalCluster.ps1",
+      "description": "The page of chapter 2, the new cluster: its steps 7 to 17, which the first page of the wizard lists as well. In this version a step can have tasks that are a dry run: such a task is shown and asks its question as the real run will, and changes nothing."
     },
     {
       "id": "check-ready",
@@ -25,14 +31,14 @@
     },
     {
       "id": "scan",
-      "label": "Phase 3 alone",
-      "command": ".\\Setup-HyperVNode.ps1 -Phase 3",
+      "label": "Step 3 alone",
+      "command": ".\\Setup-HyperVNode.ps1 -Step 3",
       "description": "Scans this server and the cluster and ends, without the first page. At a console it still asks before the transfer test; started with powershell.exe -NonInteractive it only reads, and the transfer test is left out."
     },
     {
       "id": "report",
-      "label": "Phase 4 alone",
-      "command": ".\\Setup-HyperVNode.ps1 -Phase 4",
+      "label": "Step 4 alone",
+      "command": ".\\Setup-HyperVNode.ps1 -Step 4",
       "description": "Makes the sizing report from the saved scan and ends, without the first page. It touches no server."
     },
     {
@@ -44,7 +50,7 @@
     {
       "id": "code-rules",
       "label": "Code rule (PowerShell)",
-      "command": "pwsh -NoProfile -File ./tools/Test-CodeRules.ps1 ./HyperVNode ./Setup-HyperVNode.ps1 ./tools ./tests",
+      "command": "pwsh -NoProfile -File ./tools/Test-CodeRules.ps1 ./HyperVNode ./AzureLocalCluster ./Setup-HyperVNode.ps1 ./Setup-AzureLocalCluster.ps1 ./Update-HyperVNode.ps1 ./tools ./tests",
       "description": "Files under 300 lines, functions under 30 lines, nesting at most 3 levels, lines at most 160 characters. Exit code 1 when there is a break."
     },
     {
@@ -55,13 +61,13 @@
     }
   ],
   "prerequisites": [
-    "A Dell server with Windows Server 2022 or 2025, and access to its iDRAC virtual console or to the server itself: the switch step is refused over RDP or PowerShell remoting",
+    "A Dell server with Windows Server 2022 or 2025, and access to its iDRAC virtual console or to the server itself: the task that makes the switch is refused over RDP or PowerShell remoting",
     "Windows PowerShell 5.1 (powershell.exe) started as Administrator; PowerShell 7 (pwsh) is refused",
     "Virtualization switched on in the BIOS",
     "A place for the VMs of at least 100 GB, and the installation ISO for the operating system of the test VM",
     "The exact name of the virtual switch on the cluster nodes, and the network port or ports that carry the switch",
-    "For phase 2: this server in the Active Directory domain of the cluster, and a domain account that is an administrator of this server and of the cluster nodes and may change computer accounts (members of Domain Admins may); Windows Remote Management (TCP 5985) from this server to the cluster",
-    "For phase 5: phase 2 done for the cluster, a usable cluster node, a workload volume on the cluster, an account that Active Directory can delegate, and the Windows feature RSAT-Clustering-PowerShell on this server (phase 5 offers to install it)",
+    "For step 2: this server in the Active Directory domain of the cluster, and a domain account that is an administrator of this server and of the cluster nodes and may change computer accounts (members of Domain Admins may); Windows Remote Management (TCP 5985) from this server to the cluster",
+    "For step 5: step 2 done for the cluster, a usable cluster node, a workload volume on the cluster, an account that Active Directory can delegate, and the Windows feature RSAT-Clustering-PowerShell on this server (step 5 offers to install it)",
     "For the tests only: PowerShell 7, Pester 5 or later and Python 3 as the command python3, on any computer"
   ],
   "docs": [
@@ -74,7 +80,7 @@
       "path": "GUIDE.html"
     },
     {
-      "label": "Dry run: every screen of every step",
+      "label": "Dry run: every screen of every task",
       "path": "DRY-RUN.html"
     },
     {
@@ -90,7 +96,7 @@
       "path": "CONTRIBUTING.md"
     }
   ],
-  "claudePrompt": "Read README.md and GUIDE.html first. Help me read DRY-RUN.html and run the tests, then go through the wizard with me one phase at a time: explain the dry run of a phase and each step (what it does, why, the command) before I answer it. Stop and ask before anything that changes a server, Active Directory or a cluster. Never answer a question of the wizard for me: I type every answer myself.",
+  "claudePrompt": "Read README.md and GUIDE.html first. Help me read DRY-RUN.html and run the tests, then go through the wizard with me one step at a time: explain the dry run of a step and each task (what it does, why, the command) before I answer it. Stop and ask before anything that changes a server, Active Directory or a cluster. Never answer a question of the wizard for me: I type every answer myself.",
   "documents": [],
   "brands": {}
 }

@@ -1,4 +1,4 @@
-# Phase 5, a move by copy that keeps the old disk files at the source: what stands around the six scenarios of Move.Keep.Tests.ps1.
+# Step 5, a move by copy that keeps the old disk files at the source: what stands around the six scenarios of Move.Keep.Tests.ps1.
 # A no works as before, the files are noted before the VM starts, what the record takes as a kept file, when the stop on a move back
 # applies, what the clean-up will not offer, the other direction, a removal that fails, and when the page shows the choice.
 # The files are real files in the temp folder of the test (Helpers/Extra.MoveKeep.ps1). Fictional names only. ASCII only.
@@ -42,7 +42,7 @@ Describe 'The move by copy and the old disk files' {
         @($plan.Kept) | Should -Be $global:HVKeepDisks
         @(Get-HVLineMatch '^WARN Kept on AZL-N1: ').Count | Should -Be 2
     }
-    It 'the words of the move step say what becomes of the old disk files: removed, or kept as the run asked' {
+    It 'the words of the move task say what becomes of the old disk files: removed, or kept as the run asked' {
         $plan = New-HVKeepPlan -Keep $false
         (Get-MoveCopyWords -Plan $plan)[-1] | Should -Match 'only then is it taken off AZL-N1 and its old disk files removed\.\z'
         $plan.Keep = $true
@@ -119,11 +119,11 @@ Describe 'The clean-up of kept files' {
         $global:HVPrompts.Count | Should -Be 0
         @(Get-HVKeepState) | Should -Be $before
     }
-    It 'does not offer files on a node that phase 5 cannot use, or files that cannot be looked at' {
+    It 'does not offer files on a node that step 5 cannot use, or files that cannot be looked at' {
         $before = @(Add-HVKeepDisks)
         $run = New-HVKeepRun -Entries @((New-HVKeepEntry -More @{ from = 'AZL-N9' }))
         Invoke-MoveKept -Run $run | Should -Be 1
-        @(Get-HVLineMatch '^WARN The old files of APP-VM-01 are not offered: its old files are on AZL-N9, and phase 5 cannot use that node now').Count |
+        @(Get-HVLineMatch '^WARN The old files of APP-VM-01 are not offered: its old files are on AZL-N9, and step 5 cannot use that node now').Count |
             Should -Be 1
         $run = New-HVKeepRun -Entries @(New-HVKeepEntry)
         $global:HVKeepDown = @($global:HVKeepNode)
@@ -150,11 +150,11 @@ Describe 'The clean-up of kept files' {
         Set-HVAnswers @('yes', '')
         Invoke-MoveKept -Run $run | Should -Be 3
         @(Get-HVLineMatch '^FAIL .*the file is in use').Count | Should -Be 1
-        @($global:HVPrompts | Where-Object { $_ -match 'r = try this step again' }).Count | Should -Be 1
+        @($global:HVPrompts | Where-Object { $_ -match 'r = try this task again' }).Count | Should -Be 1
         $entry.keptGone | Should -Be ''
         @(Get-HVKeepState | Where-Object { $_ -eq 'gone' }).Count | Should -Be 0
     }
-    It 'a removal that stopped half way is finished when the step is tried again: a file that is gone already is passed over' {
+    It 'a removal that stopped half way is finished when the task is tried again: a file that is gone already is passed over' {
         $null = Add-HVKeepDisks
         $entry = New-HVKeepEntry
         $run = New-HVKeepRun -Entries @($entry)
@@ -172,7 +172,7 @@ Describe 'The clean-up of kept files' {
         @(Get-HVKeepState) | Should -Be @('gone', 'gone')
         $entry.keptGone | Should -Not -Be ''
     }
-    It 'does not offer files on the cluster while phase 5 does not use every node: the VMs there cannot be asked' {
+    It 'does not offer files on the cluster while step 5 does not use every node: the VMs there cannot be asked' {
         $before = @(Add-HVKeepDisks)
         $run = New-HVKeepRun -Entries @(New-HVKeepEntry)
         $run.Others = @(@{ Name = 'AZL-N3'; Why = 'live migration is off there' })
@@ -229,7 +229,7 @@ Describe 'The clean-up of kept files' {
     }
 }
 
-Describe 'The choice on the page of phase 5' {
+Describe 'The choice on the page of step 5' {
     BeforeEach {
         Initialize-HVKeep
         Mock Read-Choice { $global:HVKeepOptions = @($Options); return ($global:HVKeepOptions.Count - 2) }

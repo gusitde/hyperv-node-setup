@@ -1,4 +1,4 @@
-# Step 1.9 after a failure (VM/GuestImage.ps1). S-GUESTBOOT-1 and -2: a disk file that is large but holds no partition is an
+# Task 1.9 after a failure (VM/GuestImage.ps1). S-GUESTBOOT-1 and -2: a disk file that is large but holds no partition is an
 # empty disk again, so that an installation that did not end is never shown as "the disk holds a system"; a VM that runs, a
 # disk with partitions and a disk that cannot be opened are left as they were. S-GUESTBOOT-3 to -6: the boot files are written
 # as for the disk of another computer (/offline) where the bcdboot of this server knows that, then with the bcdboot of this
@@ -22,7 +22,7 @@ AfterAll {
     Restore-HVEnvironment
 }
 
-Describe 'Step 1.9: is the disk of the test VM empty?' {
+Describe 'Task 1.9: is the disk of the test VM empty?' {
     BeforeEach {
         $script:State = 'Off'; $script:Bytes = [int64]9GB; $script:Style = 'RAW'; $script:MountFails = $false
         Mock Get-VMHardDiskDrive { [pscustomobject]@{ Path = $script:Vhd } }
@@ -33,7 +33,7 @@ Describe 'Step 1.9: is the disk of the test VM empty?' {
         Mock Dismount-VHD { }
     }
 
-    It 'S-GUESTBOOT-1: a large disk file without a partition, on a VM that is off, is empty: step 1.9 is due again' {
+    It 'S-GUESTBOOT-1: a large disk file without a partition, on a VM that is off, is empty: task 1.9 is due again' {
         Test-GuestInstallDue -Cfg $script:Cfg -VmExists $true | Should -BeTrue
         Should -Invoke Mount-VHD -Times 1 -Exactly -ParameterFilter { $ReadOnly -and $NoDriveLetter -and "$Path" -eq $script:Vhd }
         Should -Invoke Dismount-VHD -Times 1 -Exactly -ParameterFilter { "$Path" -eq $script:Vhd }
@@ -55,7 +55,7 @@ Describe 'Step 1.9: is the disk of the test VM empty?' {
     }
 }
 
-Describe 'Step 1.9: the boot files' {
+Describe 'Task 1.9: the boot files' {
     BeforeEach {
         $script:Ran = @(); $script:Lines = @(); $script:InImage = $true; $script:Removed = @()
         $script:Help = @('Bcdboot - Bcd boot file creation and repair tool.', '/v         Enables verbose mode.',
@@ -102,7 +102,7 @@ Describe 'Step 1.9: the boot files' {
         @($script:Lines | Where-Object { $_ -match '^OK ' }).Count | Should -Be 0
     }
 
-    It 'S-GUESTBOOT-5: both ways of this server fail and a copy of the bcdboot of the image works: the step goes on and says what failed' {
+    It 'S-GUESTBOOT-5: both ways of this server fail and a copy of the bcdboot of the image works: the task goes on and says what failed' {
         $script:Offline = $script:Bad; $script:Plain = $script:Bad
         { Copy-GuestImage -ImageFile 'X:\sources\install.wim' -Index 1 -Letters $script:Letters } | Should -Not -Throw
         $script:Ran.Count | Should -Be 3

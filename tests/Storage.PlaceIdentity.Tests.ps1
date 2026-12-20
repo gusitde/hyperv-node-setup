@@ -94,14 +94,14 @@ Describe 'Storage place: Resolve-DataTarget, every outcome' {
         $r.Row | Should -BeNullOrEmpty
         $r.Why | Should -Be ("the place marked before (DataTarget 'Disk1') is not in the STORAGE list any more: " +
             'it changed since it was marked')
-        $r.Fix | Should -Be ('Mark it again (the questions of phase 1), or set DataTarget to a key of the STORAGE list above ' +
+        $r.Fix | Should -Be ('Mark it again (the questions of step 1), or set DataTarget to a key of the STORAGE list above ' +
             'and DataTargetId to empty.')
     }
     It 'a key that names another place than the identity: no row, both places named' {
         $r = & $script:Resolve 'E:' 'raw:UID-DATA'
         $r.Row | Should -BeNullOrEmpty
         $r.Why | Should -Be "DataTarget 'E:' and the saved identity of the place (DataTargetId) name different places: E: and Disk1"
-        $r.Fix | Should -Match '^Mark it again \(the questions of phase 1\)'
+        $r.Fix | Should -Match '^Mark it again \(the questions of step 1\)'
     }
 }
 

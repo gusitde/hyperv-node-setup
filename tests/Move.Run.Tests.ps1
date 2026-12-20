@@ -1,4 +1,4 @@
-# Phase 5, the move itself (Move/Run.ps1, Invoke-VMMove): Hyper-V is asked again, the report is repaired and asked again, then
+# Step 5, the move itself (Move/Run.ps1, Invoke-VMMove): Hyper-V is asked again, the report is repaired and asked again, then
 # Move-VM -CompatibilityReport. A new objection between the check and the move stops it; the running VM's own cards are read
 # before and after the repair, put back, and the move is stopped when the repair changed them. Every test counts the changing
 # commands and reads where the VM is on both sides afterwards. ASCII only.
@@ -39,7 +39,7 @@ Describe 'Invoke-VMMove: a plain move' {
         Test-MovePlan -Plan $p
         $null = Invoke-VMMove -Plan $p
         @(Get-HVLineMatch '^INFO The move of PLAIN to this server starts now \(.+ on disk\)\. Hyper-V shows the progress').Count | Should -Be 1
-        @(Get-HVLineMatch 'If this window closes during a move, Hyper-V may finish or stop it\. The next start of phase 5 shows where the VM is').Count |
+        @(Get-HVLineMatch 'If this window closes during a move, Hyper-V may finish or stop it\. The next start of step 5 shows where the VM is').Count |
             Should -Be 1
         Test-Path -LiteralPath (Get-MoveRecordPath) | Should -BeFalse
     }
@@ -142,25 +142,25 @@ Describe 'Invoke-VMMove: the report is repaired, read again, and only then moved
         Get-HVChangeCalls | Should -HaveCount 0
         @(Get-HVMoveWhere -Id "$($script:Vm.VMId)")[0].Where | Should -Be 'azl-n1.corp.example'
     }
-    It 'a card that got its switch since the check (nothing to repair now, but the step showed a repair) stops it before any change' {
+    It 'a card that got its switch since the check (nothing to repair now, but the task showed a repair) stops it before any change' {
         $p = New-HVEngPlan -Name 'MULTI' -Switches @{ ClusterOnly = 'ExtSwitch' }
         Test-MovePlan -Plan $p
         @($p.Connect).Count | Should -Be 1
         $script:Lost.SwitchName = 'ExtSwitch'
         Clear-HVEngCalls
-        $want = 'what Hyper-V says about the cards of the VM is not what this step showed. Nothing was moved: choose the move again.'
+        $want = 'what Hyper-V says about the cards of the VM is not what this task showed. Nothing was moved: choose the move again.'
         { Invoke-VMMove -Plan $p } | Should -Throw $want
         Get-HVChangeCalls | Should -HaveCount 0
         @(Get-HVMoveWhere -Id "$($script:Vm.VMId)")[0].Where | Should -Be 'azl-n1.corp.example'
     }
-    It 'a card that lost its switch since the check (the step showed none to repair) stops it before any change' {
+    It 'a card that lost its switch since the check (the task showed none to repair) stops it before any change' {
         $script:Lost.SwitchName = 'ExtSwitch'
         $p = New-HVEngPlan -Name 'MULTI' -Switches @{ ClusterOnly = 'ExtSwitch' }
         Test-MovePlan -Plan $p
         @($p.Connect).Count | Should -Be 0
         $script:Lost.SwitchName = 'ClusterOnly'
         Clear-HVEngCalls
-        $want = 'what Hyper-V says about the cards of the VM is not what this step showed. Nothing was moved: choose the move again.'
+        $want = 'what Hyper-V says about the cards of the VM is not what this task showed. Nothing was moved: choose the move again.'
         { Invoke-VMMove -Plan $p } | Should -Throw $want
         Get-HVChangeCalls | Should -HaveCount 0
     }

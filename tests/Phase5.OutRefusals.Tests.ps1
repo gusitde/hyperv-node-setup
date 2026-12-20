@@ -1,4 +1,4 @@
-# Phase 5, flow O: what stops a VM on its way onto the cluster. Every reason is one FAIL line at the check (O.1); the move, the care and
+# Step 5, flow O: what stops a VM on its way onto the cluster. Every reason is one FAIL line at the check (O.1); the move, the care and
 # the verify are then left out, no changing command runs at all, the VM stays on this server and the record file is not touched. The
 # sentences are the wizard's own; the facts (what is free, what is healthy, which files lie in the folder) are set in the stand-in world.
 
@@ -180,7 +180,7 @@ Describe 'flow O: the processors of a running VM' {
     }
 }
 
-Describe 'flow O: the node is read again before each step that changes something' {
+Describe 'flow O: the node is read again before each task that changes something' {
     BeforeEach { Initialize-HVOut; $script:Before = Get-HVOutRecordText }
     It 'a node that is <State> at the check stops the move there: its state is the reason' -ForEach @(
         @{ State = 'Down'; Drain = ''; Reason = 'AZL-N1 is Down now' }
@@ -200,8 +200,8 @@ Describe 'flow O: the node is read again before each step that changes something
         $code = Invoke-HVOutRun -Answers @('1', '1', 'y', 'y', 'y')
         $code | Should -Be 1
         Get-HVOutSaid '^OK +checked: nothing stops the move$' | Should -Be 1
-        Get-HVOutSaid ('^INFO O\.2 Move: not done, ' + $Reason + '\. Nothing was changed by this step\.$') | Should -Be 1
-        Get-HVOutSeen 'Move APP-NEW01 to AZL-N1 now\?' | Should -Be 0 -Because 'a step that is left out is not asked'
+        Get-HVOutSaid ('^INFO O\.2 Move: not done, ' + $Reason + '\. Nothing was changed by this task\.$') | Should -Be 1
+        Get-HVOutSeen 'Move APP-NEW01 to AZL-N1 now\?' | Should -Be 0 -Because 'a task that is left out is not asked'
         Assert-HVOutChanges @{}
         Assert-HVOutWhere @{ 'APP-NEW01' = 'host' }
         Get-HVOutRecordText | Should -Be $script:Before

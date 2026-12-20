@@ -1,7 +1,7 @@
-# Phase 5, flow T: prove the path. The proof shows one thing: that a VM can be moved from the
+# Step 5, flow T: prove the path. The proof shows one thing: that a VM can be moved from the
 # cluster to this server. The wizard makes a small test VM in the cluster for it (on a node and a
 # volume that the operator chooses; off, without an operating system, with a cluster role as the VMs
-# of the cluster have one), and moves it to this server with the steps of flow I (I.1 to I.5), as it
+# of the cluster have one), and moves it to this server with the tasks of flow I (I.1 to I.5), as it
 # moves any VM of the cluster. Nothing goes back to the cluster. When the test VM is on this server,
 # the proof is written into the record of the moves. Before anything is made, the rights that this
 # needs are said and the signed-in account is read against them (Rights/Scope.ps1). A proof of an
@@ -10,7 +10,7 @@
 
 # True when a name can be the name of the test VM of the proof: a plain name (the rule of
 # Get-MoveFolderName: it becomes a folder on the cluster's volume, the name of a disk file and the
-# name of a cluster role), and no name that phase 5 takes for a VM of Azure Local itself, which it
+# name of a cluster role), and no name that step 5 takes for a VM of Azure Local itself, which it
 # never moves (Test-PlatformVMName).
 function Test-MoveProveName {
     param([string]$Name)
@@ -56,7 +56,7 @@ function Select-MoveProvePlace {
 }
 
 # The sentence to add to an error that says a right is missing, or '': access was denied, or the
-# caller is not authorized. $Needs says what the step needs.
+# caller is not authorized. $Needs says what the task needs.
 function Get-MoveProveRightsHint {
     param($Problem, [string]$Needs)
     $all = "$($Problem.FullyQualifiedErrorId) $($Problem.Exception.Message) $($Problem.CategoryInfo.Category)"
@@ -100,7 +100,7 @@ function Get-MoveProveVmParams {
     return $made
 }
 
-# Step T.1: makes the test VM on its node and gives it its cluster role. The id of the new VM is
+# Task T.1: makes the test VM on its node and gives it its cluster role. The id of the new VM is
 # kept in the context.
 function Invoke-MoveProveMake {
     param($Ctx)
@@ -120,7 +120,7 @@ function Invoke-MoveProveMake {
     }
 }
 
-# Reads step T.1 back: the test VM is on its node, off, with its cluster role.
+# Reads task T.1 back: the test VM is on its node, off, with its cluster role.
 function Test-MoveProveMade {
     param($Ctx)
     if (-not $Ctx.Id) { return (New-StepCheck -Ok $false -Bad 'the test VM was not made') }
@@ -136,7 +136,7 @@ function Test-MoveProveMade {
             -Bad "$($Ctx.Name) is $($vm.State) on $($Ctx.Node.Name), and the read of its cluster role says '$($role.State)' $($role.Why)".TrimEnd())
 }
 
-# The commands of step T.1 as one line that PowerShell can read: New-VM with the parameters it is
+# The commands of task T.1 as one line that PowerShell can read: New-VM with the parameters it is
 # given (each text as one quoted constant, each number as it is), then the cluster role for the VM
 # that New-VM returned.
 function Get-MoveProveCommand {
@@ -146,7 +146,7 @@ function Get-MoveProveCommand {
         "-Name $(Get-MoveQuoted $Made.Name)")
 }
 
-# What step T.1 says it does, and the commands it runs, for the test VM of a context.
+# What task T.1 says it does, and the commands it runs, for the test VM of a context.
 function Get-MoveProveMakeText {
     param($Ctx)
     $made = Get-MoveProveVmParams -Ctx $Ctx
@@ -160,12 +160,12 @@ function Get-MoveProveMakeText {
     return @{ What = @($what, $more); Command = (Get-MoveProveCommand -Made $made -Cluster "$($Ctx.Run.ClusterAddress)") }
 }
 
-# Step T.1 of the proof: the test VM is made in the cluster.
+# Task T.1 of the proof: the test VM is made in the cluster.
 function New-MoveProveMakeStep {
     param($Ctx)
     $text = Get-MoveProveMakeText -Ctx $Ctx
     $why = 'the path is proven with a VM that is made for it, never with a VM that matters. It is moved to this server next, with the '
-    $why += 'same steps as any VM of the cluster.'
+    $why += 'same tasks as any VM of the cluster.'
     $step = @{ Id = 'T.1'; Name = 'Make the test VM in the cluster'; Changes = 'cluster'; Marks = @("PLACES A VM ON THE NODE $($Ctx.Node.Name)")
         Ask = "Make the test VM $($Ctx.Name) on $($Ctx.Node.Name)?"; What = $text.What; Why = @($why); Command = $text.Command }
     $step.Action = { param($c) Invoke-MoveProveMake -Ctx $c }
@@ -186,7 +186,7 @@ function Get-MoveProveRow {
     return @{ Row = $row; Why = @(Get-MoveInReasons -Run $Run -Row $row -Target $target | Where-Object { $_ }) }
 }
 
-# Moves the test VM to this server with the steps of flow I. The run counts as one whose operator
+# Moves the test VM to this server with the tasks of flow I. The run counts as one whose operator
 # said yes to a move without the proof (this run is the proof), and the test VM is not asked about
 # Azure: the wizard made it itself. Returns 0 when the test VM is on this server, else the exit code.
 function Invoke-MoveProveMove {
@@ -260,7 +260,7 @@ function Get-MoveProveOldTrip {
 }
 
 # Flow T. Returns 0 when the path is proven; else the exit code of what stopped it (2 after a no, 3
-# after a step that failed, 1 when a check stopped it or the test VM did not arrive).
+# after a task that failed, 1 when a check stopped it or the test VM did not arrive).
 function Invoke-MoveProve {
     param($Run)
     $old = Get-MoveProveOldTrip -Run $Run

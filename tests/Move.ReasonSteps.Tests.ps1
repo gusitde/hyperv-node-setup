@@ -7,18 +7,18 @@ AfterAll { Restore-HVEnvironment }
 Describe 'What a person can do about a VM that cannot move' {
     BeforeEach { Reset-HV; Install-HVMocks }
 
-    # S-STEPS-1 Every reason of the list "cannot move as they are" that the wizard knows comes with a step in plain words.
+    # S-STEPS-1 Every reason of the list "cannot move as they are" that the wizard knows comes with a task in plain words.
     #   Given   three VMs that cannot move: one with a virtual TPM, one with two disks of one file name and an ISO attached, one
     #           whose reason no entry knows,
     #   When    the lists of a flow are written,
-    #   Then    under each VM's reasons one INFO line "what you can do:" gives the step of each known reason: for the TPM that
+    #   Then    under each VM's reasons one INFO line "what you can do:" gives the task of each known reason: for the TPM that
     #           this wizard does not move such a VM and how to move it yourself (the two certificates of its guardian with their
     #           private keys, exported from the store 'Shielded VM Local Certificates' of the source and imported into the same store
     #           at the destination, then your own tools); for the two disks to rename one disk file with the VM shut
-    #           down and attach it again; a reason that names its step already (the ISO) and an unknown one get none,
+    #           down and attach it again; a reason that names its task already (the ISO) and an unknown one get none,
     #   So that a VM that cannot move is never a dead end, and nothing is promised that the wizard does not do,
     #   As measured by the INFO lines of the list.
-    It 'S-STEPS-1: each known reason gets its step; a reason with its own step, or an unknown one, gets none' {
+    It 'S-STEPS-1: each known reason gets its task; a reason with its own task, or an unknown one, gets none' {
         $tpm = @{ Row = @{ name = 'APP-TPM01'; computer = 'HV-NODE-01' }; Why = @(Get-MoveDeviceBlockers -Row @{ tpm = $true; usedGB = 1 }) }
         $twin = @{ Row = @{ name = 'APP-TWO01'; computer = 'HV-NODE-01' }
             Why = @('two of its disks have the same file name (disk.vhdx): one folder cannot hold both',

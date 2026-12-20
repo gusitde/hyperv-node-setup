@@ -1,5 +1,5 @@
 # What the detail log says about the run itself: the settings in effect, the begin and the end of every
-# step, and the full error of a step that failed or of an error that reached the top of the wizard. Each
+# task, and the full error of a task that failed or of an error that reached the top of the wizard. Each
 # function returns at once without an open detail log, and an error inside it closes the detail log
 # (Stop-DetailLog) and never reaches the wizard.
 
@@ -25,7 +25,7 @@ function Write-DetailSettings {
     if (-not (Test-DetailLogOpen)) { return }
     try {
         Write-DetailLog -Kind 'FACT' -Text "settings from: $($Cfg.Source)"
-        Write-DetailLog -Kind 'FACT' -Text ('run: Phase {0}, CheckReady {1}, ConfigFile {2}' -f $Cfg.Phase, $Cfg.CheckReady, $Cfg.ConfigFile)
+        Write-DetailLog -Kind 'FACT' -Text ('run: Step {0}, CheckReady {1}, ConfigFile {2}' -f $Cfg.Phase, $Cfg.CheckReady, $Cfg.ConfigFile)
         foreach ($spec in @($script:Settings)) {
             $from = Get-SettingOrigin -Cfg $Cfg -Key $spec.Key
             Write-DetailLog -Kind 'FACT' -Text "setting $($spec.Key) = $(Format-DetailSetting -Spec $spec -Cfg $Cfg) ($from)"
@@ -51,17 +51,17 @@ function Write-DetailSettingGiven {
     catch { Stop-DetailLog -Why (Get-DetailWhy $_) }
 }
 
-# The begin of a step: its id and name; its time starts here (the window for the events of a failure).
+# The begin of a task: its id and name; its time starts here (the window for the events of a failure).
 function Write-DetailStepBegin {
     param($Step)
     if (-not (Test-DetailLogOpen)) { return }
     $script:DetailLog.StepUtc = [DateTime]::UtcNow
     $script:DetailLog.StepLocal = [DateTime]::Now
     $script:DetailLog.StepAsked = Get-AnswerSeconds
-    Write-DetailLog -Kind 'STEP' -Text "begin $($Step.Id) $($Step.Name)"
+    Write-DetailLog -Kind 'TASK' -Text "begin $($Step.Id) $($Step.Name)"
 }
 
-# The end of a step: its result word (OK, FAIL, SKIP, STOP), its seconds since its begin, of them the
+# The end of a task: its result word (OK, FAIL, SKIP, STOP), its seconds since its begin, of them the
 # seconds that its questions waited for an answer (Get-AnswerSeconds: the results table leaves them out),
 # and its detail.
 function Write-DetailStepEnd {
@@ -75,18 +75,18 @@ function Write-DetailStepEnd {
         if ($null -ne $script:DetailLog.StepAsked) { $waited = Format-Number ((Get-AnswerSeconds) - [double]$script:DetailLog.StepAsked) 1 }
         if ($waited -ne '0.0') { $text += " (of it $waited s waiting for answers)" }
         if ("$($Row.Detail)") { $text += " ($($Row.Detail))" }
-        Write-DetailLog -Kind 'STEP' -Text $text
+        Write-DetailLog -Kind 'TASK' -Text $text
     }
     catch { Stop-DetailLog -Why (Get-DetailWhy $_) }
 }
 
-# The steps of a phase that did not run: DONE (not needed, the server was so already) and LEFT (not reached).
+# The tasks of a step that did not run: DONE (not needed, the server was so already) and LEFT (not reached).
 function Write-DetailStepRows {
     param([object[]]$Rows)
     if (-not (Test-DetailLogOpen)) { return }
-    $why = @{ DONE = 'not run: nothing to do, the server is so already'; LEFT = 'not run: the phase ended before it' }
+    $why = @{ DONE = 'not run: nothing to do, the server is so already'; LEFT = 'not run: the step ended before it' }
     foreach ($row in @($Rows | Where-Object { $_ -and $why.ContainsKey("$($_.Result)") })) {
-        Write-DetailLog -Kind 'STEP' -Text "$($row.Id) $($row.Name): $($row.Result) ($($why["$($row.Result)"]))"
+        Write-DetailLog -Kind 'TASK' -Text "$($row.Id) $($row.Name): $($row.Result) ($($why["$($row.Result)"]))"
     }
 }
 
@@ -150,8 +150,8 @@ function Get-DetailErrorLines {
     return $lines
 }
 
-# A failure: the full error (ERROR), for a step also what Windows logged since the step began (EVENT,
-# Log/Events.ps1) and, for a step that failed on a node ($Node: Name, Fqdn), what the node logged
+# A failure: the full error (ERROR), for a task also what Windows logged since the task began (EVENT,
+# Log/Events.ps1) and, for a task that failed on a node ($Node: Name, Fqdn), what the node logged
 # (Log/EventsNode.ps1); then one line on the console that names the detail log.
 function Write-DetailFailure {
     param([string]$What, $ErrorRecord, [string]$Message, [switch]$Events, $Node = $null)

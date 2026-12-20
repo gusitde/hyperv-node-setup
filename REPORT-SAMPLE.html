@@ -196,8 +196,8 @@ th{position:static}
   $('print').addEventListener('click', function () { openForPrint(); window.print(); });
   var TEMPLATE_NOTE = '<div class="card empty"><h2>This page is the template of the sizing report</h2>' +
     '<p class="sub">It holds no data. On the Hyper-V host start <code>.\\Setup-HyperVNode.ps1</code> and choose on its first page ' +
-    'phase 3 (it scans this host and the cluster), then phase 4 (it makes the report from that scan): ' +
-    'phase 4 writes <code>HyperV-Node.report.html</code> next to the script, with the data inside.</p></div>';
+    'step 3 (it scans this host and the cluster), then step 4 (it makes the report from that scan): ' +
+    'step 4 writes <code>HyperV-Node.report.html</code> next to the script, with the data inside.</p></div>';
   if (typeof D === 'string' || !D || !D.host) {
     $('panels').innerHTML = TEMPLATE_NOTE;
     return;
@@ -462,7 +462,7 @@ th{position:static}
   function unjudgedVerdict(f) {
     var vol = f.unknown.indexOf('data volume') >= 0 ? 'For the data volume: check its drive letter (' + VOL.letter + ':) in the settings. ' : '';
     return { kind: 'FAIL', big: 'The fit cannot be judged: this host\'s ' + f.unknown.join(' and ') + ' could not be read.',
-      more: ['Nothing is said to fit until it is read. ' + vol + 'Then choose phase 3 on the wizard\'s first page to scan again, and phase 4 ' +
+      more: ['Nothing is said to fit until it is read. ' + vol + 'Then choose step 3 on the wizard\'s first page to scan again, and step 4 ' +
         'for the report.'] };
   }
   function noClusterVerdict() {
@@ -471,7 +471,7 @@ th{position:static}
         more: [sentence(CL.error) + ' See the Checks tab.'] };
     }
     return { kind: 'INFO', big: 'No cluster is linked: only this host was scanned, so no VM of a cluster is in the fit.',
-      more: ['On the wizard\'s first page choose phase 2 to link the cluster, then phase 3 to scan both sides and phase 4 for the report.'] };
+      more: ['On the wizard\'s first page choose step 2 to link the cluster, then step 3 to scan both sides and step 4 for the report.'] };
   }
   function noneVerdict() {
     if (!hasCluster) return noClusterVerdict();
@@ -983,7 +983,7 @@ th{position:static}
   }
 
   // ---------------------------------------------------------------- move time
-  var AGAIN = 'For a measured rate choose phase 3 again on the wizard\'s first page and say yes to the transfer test, then phase 4 for the report.';
+  var AGAIN = 'For a measured rate choose step 3 again on the wizard\'s first page and say yes to the transfer test, then step 4 for the report.';
   function assumedWords(p) {
     return 'not measured: ' + plainNumber(S.pol.assumedLinkPercent) + ' % of the ' + fmt(p.linkGbps, 1) + ' Gbps link ' +
       '(the fastest connected card of the slower side; 1 Gbps = 119.209 MB/s).';

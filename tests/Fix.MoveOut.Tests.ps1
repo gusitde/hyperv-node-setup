@@ -1,22 +1,22 @@
-# Phase 5, flow O (from this server to the cluster), a VM that flow O left on a node without the
-# cluster's care because step O.3 failed, did not run, or its role could not be read, stays open in the record, and the next start of
-# phase 5 offers it as 'Finish what was left'; a plain no to O.3 (and O.3 not offered for an older Windows) is warned in the run and
-# does not lock the page. A read that fails after the move does not end the phase. Each test starts from a case that went
+# Step 5, flow O (from this server to the cluster), a VM that flow O left on a node without the
+# cluster's care because task O.3 failed, did not run, or its role could not be read, stays open in the record, and the next start of
+# step 5 offers it as 'Finish what was left'; a plain no to O.3 (and O.3 not offered for an older Windows) is warned in the run and
+# does not lock the page. A read that fails after the move does not end the step. Each test starts from a case that went
 # wrong once and shows the fault gone. ASCII only.
 
 BeforeAll { . (Join-Path $PSScriptRoot 'Helpers/Load.ps1') }
 AfterAll { Restore-HVEnvironment }
 
-Describe 'flow O: a VM left on a node without the cluster care by a step that failed or did not run is offered again' {
+Describe 'flow O: a VM left on a node without the cluster care by a task that failed or did not run is offered again' {
     BeforeEach { Initialize-HVOut }
     It 'O.3 failed: the entry stays moved with the reason, the run says what the next start does, and the next start finishes it' {
         $global:HVWorld.ClusterAddFails = 'the cluster refused the role'
         Invoke-HVOutRun -Answers @('1', '1', 'y', 'y', 'y') | Should -Be 3
         $entry = @(Get-HVOutEntries -Name 'APP-NEW01')[-1]
         $entry.result | Should -Be 'moved'
-        $entry.note | Should -Be "without the cluster's care: step O.3 failed: the cluster refused the role"
-        $said = "^WARN APP-NEW01 is on AZL-N1 WITHOUT the cluster's care \(step O\.3 failed: the cluster refused the role\): .*"
-        (Get-HVLineMatch ($said + "Start phase 5 again: it offers 'Finish what was left' for it\.$")).Count | Should -Be 1
+        $entry.note | Should -Be "without the cluster's care: task O.3 failed: the cluster refused the role"
+        $said = "^WARN APP-NEW01 is on AZL-N1 WITHOUT the cluster's care \(task O\.3 failed: the cluster refused the role\): .*"
+        (Get-HVLineMatch ($said + "Start step 5 again: it offers 'Finish what was left' for it\.$")).Count | Should -Be 1
         $global:HVWorld.ClusterAddFails = $null
         Clear-HVMoveRun
         Invoke-HVOutRun -Pick '1' -Answers @('y') | Should -Be 0
@@ -30,7 +30,7 @@ Describe 'flow O: a VM left on a node without the cluster care by a step that fa
         Invoke-HVOutRun -Answers @('1', '1', 'y', 'y', 'y') | Should -Be 1
         $entry = @(Get-HVOutEntries -Name 'APP-NEW01')[-1]
         $entry.result | Should -Be 'moved'
-        $entry.note | Should -Be "without the cluster's care: step O.3 was not offered: AZL-N1 is being drained now"
+        $entry.note | Should -Be "without the cluster's care: task O.3 was not offered: AZL-N1 is being drained now"
         Clear-HVMoveRun
         Invoke-HVOutRun -Pick '2' | Should -Be 2
         (Get-HVConsoleMatch "Finish what was left: put APP-NEW01 back under the cluster's care").Count | Should -BeGreaterThan 0
@@ -42,9 +42,9 @@ Describe 'flow O: a plain no to O.3, or O.3 not offered for an older Windows, is
     It 'a no at O.3: the entry ends as moved, without the cluster care, and the next start offers the three flows' {
         Initialize-HVOut
         Invoke-HVOutRun -Answers @('1', '1', 'y', 'y', 'n') | Should -Be 1
-        @(Get-HVOutEntries -Name 'APP-NEW01')[-1].result | Should -Be "moved, without the cluster's care: step O.3 was declined"
-        (Get-HVLineMatch "^WARN APP-NEW01 is on AZL-N1 WITHOUT the cluster's care \(step O\.3 was declined\): ").Count | Should -Be 1
-        (Get-HVLineMatch "Start phase 5 again: it offers 'Finish what was left'").Count | Should -Be 0
+        @(Get-HVOutEntries -Name 'APP-NEW01')[-1].result | Should -Be "moved, without the cluster's care: task O.3 was declined"
+        (Get-HVLineMatch "^WARN APP-NEW01 is on AZL-N1 WITHOUT the cluster's care \(task O\.3 was declined\): ").Count | Should -Be 1
+        (Get-HVLineMatch "Start step 5 again: it offers 'Finish what was left'").Count | Should -Be 0
         Clear-HVMoveRun
         Invoke-HVOutRun -Pick '4' | Should -Be 2
         (Get-HVConsoleMatch 'Prove the path: make a test VM').Count | Should -BeGreaterThan 0
@@ -54,7 +54,7 @@ Describe 'flow O: a plain no to O.3, or O.3 not offered for an older Windows, is
         Initialize-HVOut -Care 'skipped'
         $global:HVWorld.HostBuild = '20348'
         Invoke-HVOutRun -Answers @('1', '1', 'y', 'y') | Should -Be 1
-        @(Get-HVOutEntries -Name 'APP-NEW01')[-1].result | Should -Match "^moved, without the cluster's care: step O\.3 was not offered: this server's"
+        @(Get-HVOutEntries -Name 'APP-NEW01')[-1].result | Should -Match "^moved, without the cluster's care: task O\.3 was not offered: this server's"
     }
 }
 
@@ -91,7 +91,7 @@ Describe 'flow O: the end of one VM, with the reads mocked' {
         Mock Get-MoveVM { [pscustomobject]@{ State = 'Off'; IsClustered = $false } }
         Mock Get-ClusterVMGroup { $null }
         Close-MoveOutOnNode -Run $script:Run -Ctx $script:Ctx -Out @{ Kind = 'failed'; Text = 'failed at O.2: x' } -Node 'AZL-N1'
-        $script:Entry.note | Should -Be "without the cluster's care: step O.3 did not run"
+        $script:Entry.note | Should -Be "without the cluster's care: task O.3 did not run"
         @(Get-MoveLeft -Record $script:Run.Record).Count | Should -Be 1
     }
     It 'the VM cannot be read on its node after the move (flow O): no error leaves, the result is noted, the role decides' {
@@ -101,7 +101,7 @@ Describe 'flow O: the end of one VM, with the reads mocked' {
         { Close-MoveOutOnNode -Run $script:Run -Ctx $script:Ctx -Out @{ Kind = 'failed'; Text = 'failed at O.3: refused' } -Node 'AZL-N1' } |
             Should -Not -Throw
         @($script:Run.Results).Count | Should -Be 1
-        @($script:Lines | Where-Object { $_ -match "^WARN vm1 is on AZL-N1 WITHOUT the cluster's care \(step O\.3 failed: refused\)" }).Count | Should -Be 1
+        @($script:Lines | Where-Object { $_ -match "^WARN vm1 is on AZL-N1 WITHOUT the cluster's care \(task O\.3 failed: refused\)" }).Count | Should -Be 1
         @(Get-MoveLeft -Record $script:Run.Record).Count | Should -Be 1
     }
 }

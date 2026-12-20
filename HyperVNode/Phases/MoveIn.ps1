@@ -1,7 +1,7 @@
-# Phase 5, flow I: VMs from the cluster to this server. The list is read now from every usable node;
+# Step 5, flow I: VMs from the cluster to this server. The list is read now from every usable node;
 # the VMs are marked, never typed; each marked VM is checked, explained and asked on its own, one at
-# a time, in the order of the list (steps I.1 to I.5). A VM whose role was removed and that did not
-# move is never left without the cluster's care in silence: step R.1 is asked for it at once.
+# a time, in the order of the list (tasks I.1 to I.5). A VM whose role was removed and that did not
+# move is never left without the cluster's care in silence: task R.1 is asked for it at once.
 
 # The ids of the test VM of this server, which the lists do not offer: the VM of its name on this
 # server ($HostRows: the VMs of this server), and the VM of a proof of an earlier version that did
@@ -73,7 +73,7 @@ function Get-MoveInList {
     return $out
 }
 
-# The steps of one VM from the cluster to this server.
+# The tasks of one VM from the cluster to this server.
 function Get-MoveInSteps {
     param($Ctx)
     return @((New-MoveCheckStep -Id 'I.1' -Ctx $Ctx), (New-MoveCareOffStep -Id 'I.2' -Ctx $Ctx), (New-MoveRecheckStep -Id 'I.3' -Ctx $Ctx),
@@ -82,7 +82,7 @@ function Get-MoveInSteps {
 
 # One marked VM: not started when the list has ended, not moved when it ran at the marking and the
 # live question was answered no, or when the confirmation "not made in Azure" is not the typed yes;
-# else its steps, then Complete-MoveIn. $Own: the wizard made this VM itself (the test VM of the
+# else its tasks, then Complete-MoveIn. $Own: the wizard made this VM itself (the test VM of the
 # proof), so it is not asked about Azure. The context of the VM is kept in Run.LastCtx.
 function Invoke-MoveInVM {
     param($Run, $Row, [bool]$Own = $false)
@@ -138,11 +138,11 @@ function Read-MoveRoleOnNode {
 }
 
 # The WARN line for a VM whose cluster role could not be read after its flow: it may run without the
-# cluster's care, where it was last seen, and what the next start of phase 5 does about it.
+# cluster's care, where it was last seen, and what the next start of step 5 does about it.
 function Write-MoveCareUnread {
     param([string]$Name, [string]$Node, [string]$Why)
     Write-Line 'WARN' ("$Name was last seen on $Node, and whether the cluster cares for it could not be read ($Why): it may be WITHOUT the " +
-        "cluster's care, and then the cluster does not restart it when its node fails. Start phase 5 again: it reads its role again and offers " +
+        "cluster's care, and then the cluster does not restart it when its node fails. Start step 5 again: it reads its role again and offers " +
         "'Finish what was left' when it has none.")
 }
 
@@ -164,7 +164,7 @@ function Write-MoveUnclearCare {
     $unread = @($Where.Unread) -join ', '
     Write-Line 'WARN' ("$($Ctx.Name) is on $($places[0]) WITHOUT the cluster's care: the cluster does not restart it when its node fails, and an " +
         "update run does not take it along. It is not put under the cluster's care now: $unread could not be asked, and a second copy " +
-        "there cannot be ruled out. Start phase 5 again when $unread answers: it offers 'Finish what was left' for it.")
+        "there cannot be ruled out. Start step 5 again when $unread answers: it offers 'Finish what was left' for it.")
     return ", without the cluster's care"
 }
 
@@ -188,7 +188,7 @@ function Close-MoveInUnclear {
 }
 
 # The VM is on a usable node after its flow. When its role was removed in this run and it has none
-# now, a WARN line says so and step R.1 is asked at once; the result says where it is left.
+# now, a WARN line says so and task R.1 is asked at once; the result says where it is left.
 function Close-MoveInOnNode {
     param($Run, $Ctx, $Out, [string]$Node)
     $role = Read-MoveRoleOnNode -Run $Run -Ctx $Ctx -Node $Node
@@ -203,7 +203,7 @@ function Close-MoveInOnNode {
 }
 
 # A VM whose role was removed in this run and that is still on a node without one: the WARN line,
-# then step R.1 at once. When its role cannot be read, the WARN line says that it may be without the
+# then task R.1 at once. When its role cannot be read, the WARN line says that it may be without the
 # cluster's care (its entry stays open for the next start). Returns the result @{ Kind; Text }: its
 # role was made again, or it is left on the node without the cluster's care (that ends the list).
 function Close-MoveInWithoutCare {
@@ -223,7 +223,7 @@ function Close-MoveInWithoutCare {
     return @{ Kind = $kind; Text = "$text; left on $Node without the cluster's care" }
 }
 
-# After the steps of one VM: where it is now, by its id on this server and on every usable node, and
+# After the tasks of one VM: where it is now, by its id on this server and on every usable node, and
 # the final result of its entry and of its row in the end table.
 function Complete-MoveIn {
     param($Run, $Ctx)

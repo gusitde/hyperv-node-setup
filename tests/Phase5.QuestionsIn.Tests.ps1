@@ -1,4 +1,4 @@
-# Phase 5 (Move VMs), the order of the questions of flow I "from the cluster to this server" as the design fixes it: the marking, the live
+# Step 5 (Move VMs), the order of the questions of flow I "from the cluster to this server" as the design fixes it: the marking, the live
 # question (once, when a marked VM runs), then for each VM in the order of the list the confirmation "not made in Azure" (only with the sign
 # of Azure Local's cloud layer), the questions of I.2 and I.4 and R.1 when its move did not happen after its role was removed; and what
 # each no does. Every answer is scripted. Counted: Move-VM, Remove-ClusterGroup, Add-ClusterVirtualMachineRole with their values; read
@@ -99,7 +99,7 @@ Describe 'Flow I: each no' {
         (Get-HVConsoleMatch '^  INFO  APP-SQL01 \(now on [^)]*\): not moved: live moves declined').Count | Should -Be 1
         @((Read-HVP5Record).moves | ForEach-Object { $_.vm }) | Should -Be @('APP-DB02')
     }
-    It 'step I.2 for the first VM: it stays where it is with its role, the list goes on with the second, exit 2' {
+    It 'task I.2 for the first VM: it stays where it is with its role, the list goes on with the second, exit 2' {
         Invoke-HVP5 -Answers @('2', 'y', 'n', 'y', 'y') -Keys $script:SqlAndDb | Should -Be 2
         Get-HVP5Questions | Should -Be @($script:Page, 'MARK', $script:Live, $script:OutSql, $script:OutDb, $script:MoveDb)
         Get-HVP5Changes | Should -Be 'Move-VM=1 Remove-ClusterGroup=1'
@@ -109,7 +109,7 @@ Describe 'Flow I: each no' {
         (Get-HVP5Entry 'APP-SQL01') | Should -BeNullOrEmpty
         (Get-HVConsoleMatch '^  INFO  APP-SQL01 \(now on [^)]*\): stopped by you').Count | Should -Be 1
     }
-    It 'step I.4 after I.2, then R.1 yes: the role is made again with its name, the list goes on, exit 2' {
+    It 'task I.4 after I.2, then R.1 yes: the role is made again with its name, the list goes on, exit 2' {
         Invoke-HVP5 -Answers @('2', 'y', 'y', 'n', 'y', 'y', 'y') -Keys $script:SqlAndDb | Should -Be 2
         Get-HVP5Questions | Should -Be @($script:Page, 'MARK', $script:Live, $script:OutSql, $script:MoveSql, $script:BackSql, $script:OutDb, $script:MoveDb)
         $global:HVAnswers.Count | Should -Be 0
@@ -123,7 +123,7 @@ Describe 'Flow I: each no' {
         (Get-HVP5Entry 'APP-SQL01').result | Should -Be 'role made again'
         (Get-HVP5Entry 'APP-DB02').result | Should -Be 'moved'
     }
-    It 'step I.4 after I.2, then R.1 no: the VM is left without the cluster care and said so, the list ends, exit 1' {
+    It 'task I.4 after I.2, then R.1 no: the VM is left without the cluster care and said so, the list ends, exit 1' {
         Invoke-HVP5 -Answers @('2', 'y', 'y', 'n', 'n') -Keys $script:SqlAndDb | Should -Be 1
         Get-HVP5Questions | Should -Be @($script:Page, 'MARK', $script:Live, $script:OutSql, $script:MoveSql, $script:BackSql)
         Get-HVP5Changes | Should -Be 'Remove-ClusterGroup=1'

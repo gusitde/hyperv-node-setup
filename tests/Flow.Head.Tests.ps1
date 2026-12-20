@@ -1,9 +1,9 @@
-# What a step shows: its head before the question, and the results table that ends a phase.
+# What a task shows: its head before the question, and the results table that ends a step.
 
 BeforeAll { . (Join-Path $PSScriptRoot 'Helpers/Load.ps1') }
 AfterAll { Restore-HVEnvironment }
 
-Describe 'The head of a step' {
+Describe 'The head of a task' {
     BeforeEach {
         Reset-HV
         Install-HVMocks
@@ -11,11 +11,11 @@ Describe 'The head of a step' {
             -What 'line one', 'line two' -Why 'the reason' -Command 'Set-ADComputer AZL-N1'
     }
 
-    It 'the first line has STEP n/total, the id, the name, the mark of the change and the further marks' {
+    It 'the first line has TASK n/total, the id, the name, the mark of the change and the further marks' {
         Write-StepHead -Step $script:Step -Number 2 -Total 5
-        $expected = '  STEP 2/5  2.4a  Account AZL-N1  [CHANGES ACTIVE DIRECTORY]  [WINDOWS MUST RESTART]  [SECOND]'
-        (Get-HVConsoleMatch '^  STEP ').Count | Should -Be 1
-        @(Get-HVConsoleMatch '^  STEP ')[0] | Should -Be $expected
+        $expected = '  TASK 2/5  2.4a  Account AZL-N1  [CHANGES ACTIVE DIRECTORY]  [WINDOWS MUST RESTART]  [SECOND]'
+        (Get-HVConsoleMatch '^  TASK ').Count | Should -Be 1
+        @(Get-HVConsoleMatch '^  TASK ')[0] | Should -Be $expected
     }
     It 'the change "<Changes>" is marked "<Mark>"' -ForEach @(
         @{ Changes = 'server'; Mark = 'CHANGES THIS SERVER' }, @{ Changes = 'directory'; Mark = 'CHANGES ACTIVE DIRECTORY' }
@@ -23,11 +23,11 @@ Describe 'The head of a step' {
     ) {
         $step = New-FlowStep -Id '1.1' -Name 'N' -Changes $Changes
         Write-StepHead -Step $step -Number 1 -Total 1
-        @(Get-HVConsoleMatch '^  STEP ')[0] | Should -Be "  STEP 1/1  1.1  N  [$Mark]"
+        @(Get-HVConsoleMatch '^  TASK ')[0] | Should -Be "  TASK 1/1  1.1  N  [$Mark]"
     }
-    It 'a step that only reads has no mark of change' {
+    It 'a task that only reads has no mark of change' {
         Write-StepHead -Step (New-FlowStep -Id '1.9' -Name 'Verify') -Number 1 -Total 1
-        @(Get-HVConsoleMatch '^  STEP ')[0] | Should -Be '  STEP 1/1  1.9  Verify'
+        @(Get-HVConsoleMatch '^  TASK ')[0] | Should -Be '  TASK 1/1  1.9  Verify'
     }
     It 'What, Why and Command follow: the label stands on the first line only' {
         Write-StepHead -Step $script:Step -Number 1 -Total 1
@@ -40,24 +40,24 @@ Describe 'The head of a step' {
         Write-StepHead -Step (New-FlowStep -Id '1.1' -Name 'N') -Number 1 -Total 1
         (Get-HVConsoleMatch 'Command:').Count | Should -Be 0
     }
-    It 'the strip shows the steps done so far: 0 of 4 at step 1, 2 of 4 at step 3' {
+    It 'the strip shows the tasks done so far: 0 of 4 at task 1, 2 of 4 at task 3' {
         Write-StepHead -Step $script:Step -Number 1 -Total 4
         Write-StepHead -Step $script:Step -Number 3 -Total 4
-        (Get-HVConsoleMatch '^  \[.{30}\]  0/4 steps$').Count | Should -Be 1
-        (Get-HVConsoleMatch '^  \[.{30}\]  2/4 steps$').Count | Should -Be 1
+        (Get-HVConsoleMatch '^  \[.{30}\]  0/4 tasks$').Count | Should -Be 1
+        (Get-HVConsoleMatch '^  \[.{30}\]  2/4 tasks$').Count | Should -Be 1
     }
     It 'the strip fills in proportion: a full block per done share' {
         Write-FlowStrip -Done 15 -Total 30
         $full = [string](Get-Glyph 'Full')
-        @(Get-HVConsoleMatch 'steps$')[0] | Should -Match ('^  \[' + $full + '{15}.{15}\]  15/30 steps$')
+        @(Get-HVConsoleMatch 'tasks$')[0] | Should -Match ('^  \[' + $full + '{15}.{15}\]  15/30 tasks$')
     }
-    It 'the head counts over the needed steps only, in a run' {
+    It 'the head counts over the needed tasks only, in a run' {
         Set-HVDefaultAnswer 'y'
         $steps = @((New-HVStep -Id '1.1' -Needed $false), (New-HVStep -Id '1.2'), (New-HVStep -Id '1.3'))
         $null = Invoke-FlowSteps -Title 'T' -Steps $steps -Ctx @{ Exit = $null }
-        (Get-HVConsoleMatch '^  STEP 1/2  1\.2 ').Count | Should -Be 1
-        (Get-HVConsoleMatch '^  STEP 2/2  1\.3 ').Count | Should -Be 1
-        (Get-HVConsoleMatch '^  STEP .*1\.1 ').Count | Should -Be 0
+        (Get-HVConsoleMatch '^  TASK 1/2  1\.2 ').Count | Should -Be 1
+        (Get-HVConsoleMatch '^  TASK 2/2  1\.3 ').Count | Should -Be 1
+        (Get-HVConsoleMatch '^  TASK .*1\.1 ').Count | Should -Be 0
     }
 }
 
@@ -67,16 +67,16 @@ Describe 'The results table' {
         Install-HVMocks
     }
 
-    It 'one row per step in order, with the result and the time; the title and the header come first' {
+    It 'one row per task in order, with the result and the time; the title and the header come first' {
         Set-HVDefaultAnswer 'y'
-        $steps = @(1..3 | ForEach-Object { New-HVStep -Id "1.$_" -Name "Step $_" })
-        $null = Invoke-FlowSteps -Title 'PHASE ONE' -Steps $steps -Ctx @{ Exit = $null }
-        (Get-HVConsoleMatch '^  PHASE ONE$').Count | Should -Be 1
-        (Get-HVConsoleMatch '^  Step  +Name +Result +Time$').Count | Should -Be 1
-        $rows = @(Get-HVConsoleMatch '^  1\.\d +Step \d +OK +\d\d:\d\d$')
+        $steps = @(1..3 | ForEach-Object { New-HVStep -Id "1.$_" -Name "Task $_" })
+        $null = Invoke-FlowSteps -Title 'STEP ONE' -Steps $steps -Ctx @{ Exit = $null }
+        (Get-HVConsoleMatch '^  STEP ONE$').Count | Should -Be 1
+        (Get-HVConsoleMatch '^  Task  +Name +Result +Time$').Count | Should -Be 1
+        $rows = @(Get-HVConsoleMatch '^  1\.\d +Task \d +OK +\d\d:\d\d$')
         $rows.Count | Should -Be 3
-        $rows[0] | Should -Match '^  1\.1 +Step 1 '
-        $rows[2] | Should -Match '^  1\.3 +Step 3 '
+        $rows[0] | Should -Match '^  1\.1 +Task 1 '
+        $rows[2] | Should -Match '^  1\.3 +Task 3 '
     }
     It 'the totals line counts OK and DONE as done, FAIL as failed, SKIP STOP and LEFT as not done' {
         $rows = @('OK', 'DONE', 'FAIL', 'SKIP', 'STOP', 'LEFT') | ForEach-Object {
@@ -99,10 +99,10 @@ Describe 'The results table' {
         Write-FlowSummary -Title 'T' -Rows @($row)
         (Get-HVConsoleMatch ('^  1\.1 +' + $name + ' ')).Count | Should -Be 1
     }
-    It 'a step that did not run has no time: a dash' {
+    It 'a task that did not run has no time: a dash' {
         $steps = @((New-HVStep -Id '1.1' -Needed $false))
         $null = Invoke-FlowSteps -Title 'T' -Steps $steps -Ctx @{ Exit = $null }
-        (Get-HVConsoleMatch '^  1\.1 +Test step +DONE +-$').Count | Should -Be 1
+        (Get-HVConsoleMatch '^  1\.1 +Test task +DONE +-$').Count | Should -Be 1
     }
     It 'Format-StepTime gives mm:ss, and a dash below zero' {
         Format-StepTime 0 | Should -Be '00:00'
@@ -110,9 +110,9 @@ Describe 'The results table' {
         Format-StepTime 3599 | Should -Be '59:59'
         Format-StepTime -1 | Should -Be '-'
     }
-    It 'Get-FlowRows keeps the row of a run, DONE for a step not needed, LEFT for one not reached' {
+    It 'Get-FlowRows keeps the row of a run, DONE for a task not needed, LEFT for one not reached' {
         $steps = @((New-HVStep -Id 'a' -Needed $false), (New-HVStep -Id 'b'), (New-HVStep -Id 'c'))
-        $ran = [pscustomobject]@{ Id = 'b'; Name = 'Test step'; Result = 'FAIL'; Seconds = 4; Detail = 'x' }
+        $ran = [pscustomobject]@{ Id = 'b'; Name = 'Test task'; Result = 'FAIL'; Seconds = 4; Detail = 'x' }
         $rows = @(Get-FlowRows -Steps $steps -Rows @($ran))
         @($rows | ForEach-Object { $_.Result }) | Should -Be @('DONE', 'FAIL', 'LEFT')
         $rows[1].Detail | Should -Be 'x'

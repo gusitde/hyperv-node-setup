@@ -28,21 +28,21 @@ function global:Get-HVNameOfCard {
     return (@($global:HVWorld.Adapters | Where-Object { $_.InterfaceDescription -eq $Card }))[0].Name
 }
 
-# The settings of a phase 1 run: the ISO is a real file in the test folder; -Extra adds or replaces settings.
+# The settings of a step 1 run: the ISO is a real file in the test folder; -Extra adds or replaces settings.
 function global:New-HVPortsCfg {
     param([hashtable]$Extra = @{})
     $iso = New-HVIso -Dir (Get-HVFolder)
     return (New-HVCfg -Extra (@{ IsoPath = $iso } + $Extra))
 }
 
-# Phase 1 in a session that can ask and says yes to every question: returns the exit code.
+# Step 1 in a session that can ask and says yes to every question: returns the exit code.
 function global:Invoke-HVPortsPhase {
     param([hashtable]$Extra = @{})
     Set-HVDefaultAnswer 'yes'
     return (Get-HVExit (Invoke-PhaseSetup -Cfg (New-HVPortsCfg -Extra $Extra)))
 }
 
-# Phase 1 in a session that cannot ask (the dry run): returns the exit code.
+# Step 1 in a session that cannot ask (the dry run): returns the exit code.
 function global:Invoke-HVPortsDry {
     param([hashtable]$Extra = @{})
     Set-HVCanAsk $false

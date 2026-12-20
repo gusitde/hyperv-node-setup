@@ -1,4 +1,4 @@
-# The scan (phase 3), part 1: the hardware of a computer and the figures the sizing starts from: Get-ComputerCapacity,
+# The scan (step 3), part 1: the hardware of a computer and the figures the sizing starts from: Get-ComputerCapacity,
 # Format-Number, Format-GB, Get-VMMemoryNeedGB and the policy values.
 
 BeforeAll { . (Join-Path $PSScriptRoot 'Helpers/Load.ps1') }

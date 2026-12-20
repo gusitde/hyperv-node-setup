@@ -1,6 +1,6 @@
-# What the wizard needs, shown and used: the table of the day-0 validation, the stop at the start of a phase
-# when something it needs is not usable and no step of the wizard installs it, and the proof after an install
-# that the commands load in this PowerShell window (steps 1.4 and C.1).
+# What the wizard needs, shown and used: the table of the day-0 validation, the stop at the start of a step
+# when something it needs is not usable and no task of the wizard installs it, and the proof after an install
+# that the commands load in this PowerShell window (tasks 1.4 and C.1).
 
 # What to do for a row that is not present, in one sentence (or two).
 function Get-PrereqDo {
@@ -20,7 +20,7 @@ function Get-PrereqDo {
     return 'It comes with Windows Server: this Windows lacks it (a client Windows, or a part removed). Use Windows Server 2022 or 2025.'
 }
 
-# True when a row stops the phase: the phase needs it (with its setting on), it is not usable, and no step of the
+# True when a row stops the step: the step needs it (with its setting on), it is not usable, and no task of the
 # wizard installs it. A row that could not be read stops it too: it is never taken as present.
 function Test-PrereqBlocks {
     param($Row, [int]$Phase, $Cfg)
@@ -39,21 +39,21 @@ function Write-PrereqFacts {
     }
 }
 
-# The start of a phase: reads what the wizard needs and stops the phase, before anything is changed, with one FAIL
+# The start of a step: reads what the wizard needs and stops the step, before anything is changed, with one FAIL
 # per thing that is not usable. When nothing stops it, one OK line says what was read (Get-PrereqCheckedText).
-# Returns $true when the phase must not start.
+# Returns $true when the step must not start.
 function Test-PhaseNeedsMissing {
     param([int]$Number, $Cfg)
     $rows = @(Get-PrereqRows)
     Write-PrereqFacts -Rows $rows
     $stops = @($rows | Where-Object { Test-PrereqBlocks -Row $_ -Phase $Number -Cfg $Cfg })
     if ($stops.Count -eq 0) { Write-Line 'OK' (Get-PrereqCheckedText -Rows $rows -Number $Number); return $false }
-    foreach ($row in $stops) { Write-Line 'FAIL' "Phase $Number needs $($row.Name) ($($row.Need)): $($row.State). $($row.Do)" }
-    Write-Line 'INFO' "Phase $Number did not start: nothing was changed."
+    foreach ($row in $stops) { Write-Line 'FAIL' "Step $Number needs $($row.Name) ($($row.Need)): $($row.State). $($row.Do)" }
+    Write-Line 'INFO' "Step $Number did not start: nothing was changed."
     return $true
 }
 
-# The OK line at the start of a phase that nothing stops, from the rows read: what is present on this server,
+# The OK line at the start of a step that nothing stops, from the rows read: what is present on this server,
 # counted by kind ($script:PrereqCountKinds), then what is not (Get-PrereqNotPresentText). Each row is a FACT
 # line of the detail log (Write-PrereqFacts).
 function Get-PrereqCheckedText {
@@ -63,14 +63,14 @@ function Get-PrereqCheckedText {
         $n = @($rows | Where-Object { $_.Kind -eq $kind -and $_.State -eq 'present' }).Count
         if ($n -eq 1) { "1 $kind" } else { "$n ${kind}s" }
     }
-    $said = "checked for phase ${Number}: present on $("$env:COMPUTERNAME".ToUpperInvariant()): $(@($counts) -join ', ')"
+    $said = "checked for step ${Number}: present on $("$env:COMPUTERNAME".ToUpperInvariant()): $(@($counts) -join ', ')"
     $not = @($rows | Where-Object { $_.State -ne 'present' })
     if ($not.Count -eq 0) { return "$said (each is named in the detail log)" }
     return "$said; not present: $(Get-PrereqNotPresentText -Rows $not) - each is named in the detail log"
 }
 
-# The rows that are not present, for the OK line: the missing rows that a step of the wizard installs are
-# grouped by that step (By), in the order of the catalog; any other row is named with its state.
+# The rows that are not present, for the OK line: the missing rows that a task of the wizard installs are
+# grouped by that task (By), in the order of the catalog; any other row is named with its state.
 function Get-PrereqNotPresentText {
     param([object[]]$Rows)
     $order = @(); $names = @{}
@@ -91,9 +91,9 @@ function Get-PrereqNotPresentText {
     return (@($said) -join '; ')
 }
 
-# The level of the line under the table for a row that is not present: FAIL for what stops a phase (with the
-# settings in $Cfg), INFO for what a step of the wizard installs (missing, or waiting for a restart), WARN for the
-# rest: a thing that could not be read, whose commands do not load, or that no phase needs with these settings.
+# The level of the line under the table for a row that is not present: FAIL for what stops a step (with the
+# settings in $Cfg), INFO for what a task of the wizard installs (missing, or waiting for a restart), WARN for the
+# rest: a thing that could not be read, whose commands do not load, or that no step needs with these settings.
 function Get-PrereqLevel {
     param($Row, $Cfg)
     if (@(@($Row.Phases) | Where-Object { Test-PrereqBlocks -Row $Row -Phase $_ -Cfg $Cfg }).Count -gt 0) { return 'FAIL' }
@@ -101,7 +101,7 @@ function Get-PrereqLevel {
     return 'WARN'
 }
 
-# True when a row that is not present makes the day-0 validation end with exit code 1: it stops a phase, it could
+# True when a row that is not present makes the day-0 validation end with exit code 1: it stops a step, it could
 # not be read (never taken as present), or Windows shows it installed and its commands do not load.
 function Test-PrereqCounts {
     param($Row, $Cfg)
@@ -119,12 +119,12 @@ function Write-PrereqRows {
     foreach ($row in @($Rows | Where-Object { $_.State -ne 'present' })) { Write-Line (Get-PrereqLevel $row $Cfg) "$($row.Name): $($row.State). $($row.Do)" }
     $bad = @($Rows | Where-Object { Test-PrereqCounts -Row $_ -Cfg $Cfg })
     $present = "$(@($Rows | Where-Object { $_.State -eq 'present' }).Count) of $($Rows.Count) are present"
-    if ($bad.Count -eq 0) { Write-Line 'OK' "$present; nothing stops a phase (the lines above say what the wizard installs itself, after asking)."; return 0 }
+    if ($bad.Count -eq 0) { Write-Line 'OK' "$present; nothing stops a step (the lines above say what the wizard installs itself, after asking)."; return 0 }
     Write-Line 'WARN' "$present. Not usable now, and not installed by the wizard: $($bad.Count)."
     return 1
 }
 
-# After a step installed a module: proves in this PowerShell window that its commands load (an import, then
+# After a task installed a module: proves in this PowerShell window that its commands load (an import, then
 # Get-Command for one command). Returns @{ Ok; Why }: Why names the error and what is needed when they do not.
 function Test-PrereqLoads {
     param([string]$Module, [string]$Probe)

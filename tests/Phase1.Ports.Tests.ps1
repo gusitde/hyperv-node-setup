@@ -1,10 +1,10 @@
-# Phase 1, step 1.1 Ports: every physical port gets a short name (Port1 ... PortN). The step is explained and asked like
-# every other step; its check reads the adapter names again. A session that can ask says yes to every question.
+# Step 1, task 1.1 Ports: every physical port gets a short name (Port1 ... PortN). The task is explained and asked like
+# every other task; its check reads the adapter names again. A session that can ask says yes to every question.
 
 BeforeAll { . (Join-Path $PSScriptRoot 'Helpers/Load.ps1') }
 AfterAll { Restore-HVEnvironment }
 
-Describe 'Phase 1, step 1.1: plan and rename' {
+Describe 'Step 1, task 1.1: plan and rename' {
     BeforeEach {
         Reset-HV -Kind 'running'
         Install-HVMocks
@@ -16,30 +16,30 @@ Describe 'Phase 1, step 1.1: plan and rename' {
         @(Get-HVChangeCalls).Count | Should -Be 0
         (Get-HVLineMatch "^TODO 1\.1 Ports: rename 'Ethernet 1' -> Port1, 'Ethernet 2' -> Port2").Count | Should -Be 1
     }
-    It 'a host whose ports are already Port1..N: OK line, no rename, the step is not needed' {
+    It 'a host whose ports are already Port1..N: OK line, no rename, the task is not needed' {
         Reset-HV -Kind 'running'
         Invoke-HVPortsDry | Should -Be 0
         (Get-HVLineMatch '^OK 1\.1 Ports: Port1, Port2').Count | Should -Be 1
         Get-HVCallCount 'Rename-NetAdapter' | Should -Be 0
     }
-    It 'the step is explained and asked: its head names the renames and the command, the answer y renames' {
+    It 'the task is explained and asked: its head names the renames and the command, the answer y renames' {
         Set-HVDefaultAnswer 'yes'
         $null = Invoke-HVPortsPhase @{ NetAdapterName = @('1') }
-        (Get-HVConsoleMatch '^  STEP 1/\d+ +1\.1 +Ports').Count | Should -Be 1
+        (Get-HVConsoleMatch '^  TASK 1/\d+ +1\.1 +Ports').Count | Should -Be 1
         (Get-HVConsoleMatch "^ +'Ethernet 1' -> Port1$").Count | Should -Be 1
         (Get-HVConsoleMatch '^ +Why: +the names then have no spaces').Count | Should -Be 1
         (Get-HVConsoleMatch '^ +Command: Rename-NetAdapter, once per port').Count | Should -Be 1
         (Get-HVLineMatch '^OK 1\.1 Ports done').Count | Should -Be 1
         (Get-HVLineMatch '^OK checked: the ports are named Port1, Port2').Count | Should -Be 1
     }
-    It 'the answer n to the question of step 1.1: no port is renamed, the phase ends with exit 2' {
+    It 'the answer n to the question of task 1.1: no port is renamed, the step ends with exit 2' {
         Set-HVAnswers @('y', 'n')
         Set-HVDefaultAnswer 'n'
         Get-HVExit (Invoke-PhaseSetup -Cfg (New-HVPortsCfg @{ NetAdapterName = @('1') })) | Should -Be 2
         Get-HVCallCount 'Rename-NetAdapter' | Should -Be 0
         (Get-HVConsoleMatch '^  1\.1 +Ports +STOP').Count | Should -Be 1
     }
-    It 'the renaming comes first, before the storage step, in two passes through HVTmp-N' {
+    It 'the renaming comes first, before the storage task, in two passes through HVTmp-N' {
         Invoke-HVPortsPhase @{ NetAdapterName = @('1') } | Should -Be 0
         $calls = @($global:HVCalls)
         [array]::IndexOf($calls, 'Rename-NetAdapter') | Should -BeLessThan ([array]::IndexOf($calls, 'Initialize-Disk'))
@@ -47,15 +47,15 @@ Describe 'Phase 1, step 1.1: plan and rename' {
         ($global:HVWorld.Adapters | ForEach-Object Name) | Should -Be @('Port1', 'Port2')
         Should -Invoke New-VMSwitch -Times 1 -Exactly -ParameterFilter { $NetAdapterName -contains 'Port1' }
     }
-    It 'the check reads the adapter names again: a rename that did not stick fails the step with exit 3' {
+    It 'the check reads the adapter names again: a rename that did not stick fails the task with exit 3' {
         Mock Rename-NetAdapter { Add-HVCall 'Rename-NetAdapter' }
         Invoke-HVPortsPhase @{ NetAdapterName = @('1') } | Should -Be 3
-        (Get-HVLineMatch '^FAIL Step 1\.1 Ports failed: the step ran, but its result is not there').Count | Should -Be 1
+        (Get-HVLineMatch '^FAIL Task 1\.1 Ports failed: the task ran, but its result is not there').Count | Should -Be 1
         Get-HVCallCount 'Initialize-Disk' | Should -Be 0
     }
 }
 
-Describe 'Phase 1, step 1.1: names that are kept, refused or saved' {
+Describe 'Step 1, task 1.1: names that are kept, refused or saved' {
     BeforeEach {
         Reset-HV -Kind 'running'
         Install-HVMocks

@@ -1,4 +1,4 @@
-# The ISO on the volume that changes its drive letter: step 1.2 warns, and after the step the path of the ISO is the
+# The ISO on the volume that changes its drive letter: task 1.2 warns, and after the task the path of the ISO is the
 # one under the new letter. Fictional names only.
 
 BeforeAll { . (Join-Path $PSScriptRoot 'Helpers/Load.ps1') }
@@ -13,7 +13,7 @@ Describe 'IsoPath on the volume that changes letter' {
         Set-HVDefaultAnswer 'yes'
     }
 
-    It 'a settings file (not asked): the plan WARNs to change IsoPath; after step 1.2 the value is rewritten and an INFO says so' {
+    It 'a settings file (not asked): the plan WARNs to change IsoPath; after task 1.2 the value is rewritten and an INFO says so' {
         $cfg = New-HVCfg -Extra @{ IsoPath = 'D:\ISO\WS.iso'; DataTarget = 'D:' }
         Get-HVExit (Invoke-PhaseSetup -Cfg $cfg) | Should -Be 0
         $warn = '^WARN 1\.2 Storage: the ISO on D: is then read as V:\\ISO\\WS\.iso\. Change IsoPath in the settings file'
@@ -22,7 +22,7 @@ Describe 'IsoPath on the volume that changes letter' {
         (Get-HVLineMatch '^INFO IsoPath is now V:\\ISO\\WS\.iso: its volume got the letter V:').Count | Should -Be 1
         $cfg.DataTarget | Should -Be 'D:' -Because 'the places are only cleared when the answers are asked'
     }
-    It 'the answers are asked: the plan says INFO (the saved answers change with it); step 1.2 clears the place and saves again' {
+    It 'the answers are asked: the plan says INFO (the saved answers change with it); task 1.2 clears the place and saves again' {
         Mock Invoke-Wizard { 0 }
         Mock Save-Answers { $script:SavedPlace = "$($Cfg.DataTarget)|$($Cfg.DataTargetId)|$($Cfg.IsoPath)" }
         $cfg = New-HVCfg -Extra @{ IsoPath = 'D:\ISO\WS.iso'; DataTarget = 'D:' }

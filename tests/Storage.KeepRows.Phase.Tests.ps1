@@ -1,10 +1,10 @@
-# Phase 1 with a "keep" place: marked in the questions, named in a settings file, or saved and now in use.
+# Step 1 with a "keep" place: marked in the questions, named in a settings file, or saved and now in use.
 # A kept volume is the data volume under its own letter: nothing on it changes. Fictional names only.
 
 BeforeAll { . (Join-Path $PSScriptRoot 'Helpers/Load.ps1') }
 AfterAll { Restore-HVEnvironment }
 
-Describe 'Keep rows: the questions of phase 1' {
+Describe 'Keep rows: the questions of step 1' {
     BeforeEach {
         Reset-HV -Kind 'running'
         Install-HVMocks

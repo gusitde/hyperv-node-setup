@@ -102,7 +102,7 @@ Describe 'Test-CanAsk: nobody to ask when PowerShell was started with -NonIntera
         Set-HVEmptyAnswers 0
         (& $script:RealCanAsk) | Should -Be ([Environment]::UserInteractive)
     }
-    It 'a scheduled run with -NonInteractive and no phase runs phase 1 as a dry run: nobody is asked' {
+    It 'a scheduled run with -NonInteractive and no step runs step 1 as a dry run: nobody is asked' {
         Mock Test-StartedNonInteractive { $true }
         Mock Test-CanAsk { & $script:RealCanAsk }
         $null = Invoke-HyperVNode -Bound @{ SwitchName = 'ExtSwitch'; NetAdapterName = @('Port1') }

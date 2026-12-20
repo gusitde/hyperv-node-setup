@@ -1,12 +1,12 @@
-# Update the wizard from 2.4.4 to 2.4.5
+# Update the wizard from 2.4.5 to 2.5.0
 
-This page is for you when the wizard (Setup-HyperVNode) already runs on a server in version 2.4.4 and
-you want version 2.4.5 there. It takes about five minutes, most of it the download. The update itself
+This page is for you when the wizard (Setup-HyperVNode) already runs on a server in version 2.4.5 and
+you want version 2.5.0 there. It takes about five minutes, most of it the download. The update itself
 runs for about one minute.
 
 **What the update does.** It puts the files of the new version into the folder that you already use.
 **What stays.** Everything that the wizard saved in that folder: your answers, the notes of the
-phases, the scan, the reports, the record of the moves and the logs. The phases that you have done
+steps, the scan, the reports, the record of the moves and the logs. The steps of the wizard that you have done
 stay done. Nothing on the server is changed but that one folder: no VM, no switch, no setting of
 Windows, nothing on the cluster.
 
@@ -20,24 +20,24 @@ lose what the wizard saved.
 - No move is running. Do the update between two moves, and close every other window in which the
   wizard is open.
 - You know the folder of the wizard. In this page it is `C:\Program Files\HyperV-Node-Setup`.
-- The first lines of the wizard show `V 2.4.4`. With `V 2.4.3` the steps are the same, and the screen
-  names 2.4.3 where this page says 2.4.4. If they show an older version, go to "If your version is
-  older than 2.4.3" below.
+- The first lines of the wizard show `V 2.4.5`. With `V 2.4.3` or `V 2.4.4` the steps are the same,
+  and the screen names that version where this page says 2.4.5. If they show an older version, go to
+  "If your version is older than 2.4.3" below.
 
 ## Step by step
 
-1. **Download the zip to the server.** Take `HyperV-Node-Setup-2.4.5.zip` from the
-   [release 2.4.5](https://github.com/gusitde/hyperv-node-setup/releases/tag/v2.4.5).
+1. **Download the zip to the server.** Take `HyperV-Node-Setup-2.5.0.zip` from the
+   [release 2.5.0](https://github.com/gusitde/hyperv-node-setup/releases/tag/v2.5.0).
 
 2. **Compare its SHA-256.** It must be the value below. If it is not, do not use the file: download
    it again.
 
    ```powershell
-   Get-FileHash .\HyperV-Node-Setup-2.4.5.zip -Algorithm SHA256
+   Get-FileHash .\HyperV-Node-Setup-2.5.0.zip -Algorithm SHA256
    ```
 
    ```
-   120BB1D3516DC5FE536D3D6A2A54AEA073795F6A14FB16DDC368B9048503B910
+   FC5053C15DDE3A7869D1986B0495B63168FFD8AA0DB6BE28017EECA234589DCA
    ```
 
 3. **Unblock the zip** if Windows shows **Unblock** in its properties (right-click, Properties).
@@ -56,10 +56,10 @@ lose what the wizard saved.
    folder, and the SHA-256 of the zip. Compare the SHA-256 with step 2 once more, then answer **y**:
 
    ```
-     INFO  The zip C:\Users\you\Downloads\HyperV-Node-Setup-2.4.5.zip holds version 2.4.5. This folder (C:\Program Files\HyperV-Node-Setup) holds version 2.4.4.
-     INFO  SHA-256 of the zip: 120BB1D3516DC5FE536D3D6A2A54AEA073795F6A14FB16DDC368B9048503B910
+     INFO  The zip C:\Users\you\Downloads\HyperV-Node-Setup-2.5.0.zip holds version 2.5.0. This folder (C:\Program Files\HyperV-Node-Setup) holds version 2.4.5.
+     INFO  SHA-256 of the zip: FC5053C15DDE3A7869D1986B0495B63168FFD8AA0DB6BE28017EECA234589DCA
 
-     Put version 2.4.5 into this folder?
+     Put version 2.5.0 into this folder?
      > [y/N]:
    ```
 
@@ -70,10 +70,10 @@ lose what the wizard saved.
    after:
 
    ```
-     OK    The folder as it was is copied to C:\Program Files\HyperV-Node-Setup.before-2.4.5-<date>-<time> (<n> file(s)).
-     OK    C:\Program Files\HyperV-Node-Setup holds version 2.4.5 now: 207 file(s) of the wizard, each the same as in this folder (SHA-256).
+     OK    The folder as it was is copied to C:\Program Files\HyperV-Node-Setup.before-2.5.0-<date>-<time> (<n> file(s)).
+     OK    C:\Program Files\HyperV-Node-Setup holds version 2.5.0 now: 339 file(s) of the wizard, each the same as in this folder (SHA-256).
      OK    <n> other file(s) are as they were (SHA-256 before and after): HyperV-Node.answers.json, HyperV-Node.phases.json, ...
-     OK    This folder holds version 2.4.5 now. This window still runs version 2.4.4.
+     OK    This folder holds version 2.5.0 now. This window still runs version 2.4.5.
      INFO  The wizard ends now. Start it again: it runs the new version, and the first page shows the phases you have done.
      INFO  Exit code 11: this folder holds a new version of the wizard, or the files of an earlier install: start it again.
    ```
@@ -82,46 +82,46 @@ lose what the wizard saved.
 
 ## How you know that it worked
 
-- The three OK lines of step 7 are there: the copy, "holds version 2.4.5 now: 207 file(s)", and
+- The three OK lines of step 7 are there: the copy, "holds version 2.5.0 now: 339 file(s)", and
   "other file(s) are as they were".
-- The first lines of the wizard now show `V 2.4.5`.
-- The first page shows the same phases as done as before the update, with the same times.
+- The first lines of the wizard now show `V 2.5.0`.
+- The first page shows the same steps as done as before the update, with the same times.
 
 When the new version has run and you are content, remove the copy
-`C:\Program Files\HyperV-Node-Setup.before-2.4.5-<date>-<time>`. Until then it is your folder exactly
+`C:\Program Files\HyperV-Node-Setup.before-2.5.0-<date>-<time>`. Until then it is your folder exactly
 as it was before the update.
 
 ## If something stops
 
 | What you see | What it means | What to do |
 |---|---|---|
-| The first page has no entry U | The folder holds a version older than 2.4.3 | Use "If your version is older than 2.4.3" below |
+| The first page has no helper U | The folder holds a version older than 2.4.3 | Use "If your version is older than 2.4.3" below |
 | The SHA-256 is not the one of step 2 | The file is not the release zip | Do not use it. Download it again from the release page |
-| The wizard refuses the zip and says why | It is not a zip of the wizard, or it is older than the folder | Choose `HyperV-Node-Setup-2.4.5.zip`. Nothing was changed |
+| The wizard refuses the zip and says why | It is not a zip of the wizard, or it is older than the folder | Choose `HyperV-Node-Setup-2.5.0.zip`. Nothing was changed |
 | "FAIL  The update did not end: ..." and "The folder was not changed." | A step failed before any file was replaced | Read the reason, put it right, type U again |
 | "FAIL  The update did not end: ..." and a line "To put the folder back as it was: ..." | A step failed after files were replaced | Run the two commands of that line, then start again at step 4 |
 
-## Going back to 2.4.4
+## Going back to 2.4.5
 
 The copy of step 7 is the folder as it was. To go back, close the wizard and run, as Administrator,
-with the name of your copy. Nothing is deleted: the folder with 2.4.5 is set aside under another
+with the name of your copy. Nothing is deleted: the folder with 2.5.0 is set aside under another
 name.
 
 ```powershell
-Rename-Item -LiteralPath 'C:\Program Files\HyperV-Node-Setup' -NewName 'HyperV-Node-Setup.with-2.4.5'
-Rename-Item -LiteralPath 'C:\Program Files\HyperV-Node-Setup.before-2.4.5-<date>-<time>' -NewName 'HyperV-Node-Setup'
+Rename-Item -LiteralPath 'C:\Program Files\HyperV-Node-Setup' -NewName 'HyperV-Node-Setup.with-2.5.0'
+Rename-Item -LiteralPath 'C:\Program Files\HyperV-Node-Setup.before-2.5.0-<date>-<time>' -NewName 'HyperV-Node-Setup'
 ```
 
-Start the wizard as before: it runs 2.4.4 again. What the wizard saved after the update (new logs, a
-move that you made with 2.4.5) is in the folder `HyperV-Node-Setup.with-2.4.5`, not in the folder
+Start the wizard as before: it runs 2.4.5 again. What the wizard saved after the update (new logs, a
+move that you made with 2.5.0) is in the folder `HyperV-Node-Setup.with-2.5.0`, not in the folder
 you went back to. Remove that folder only when you are sure that you need nothing from it.
 
 ## If your version is older than 2.4.3
 
-Its first page has no entry U. The new zip brings its own update script, which does the same:
+Its first page has no helper U. The new zip brings its own update script, which does the same:
 
 1. Close the wizard.
-2. Unzip `HyperV-Node-Setup-2.4.5.zip` to a new, empty folder. Not into the folder you use.
+2. Unzip `HyperV-Node-Setup-2.5.0.zip` to a new, empty folder. Not into the folder you use.
 3. Open Windows PowerShell as Administrator in that new folder and run:
 
    ```powershell
@@ -130,46 +130,38 @@ Its first page has no entry U. The new zip brings its own update script, which d
    ```
 
 4. Answer **y** to its one question. Its last lines are the first three OK lines of step 7 (the
-   copy, "holds version 2.4.5 now: 207 file(s)", "other file(s) are as they were"), and it ends with
-   exit code 0. The lines about the window and about exit code 11 come only from entry U. A no ends
+   copy, "holds version 2.5.0 now: 339 file(s)", "other file(s) are as they were"), and it ends with
+   exit code 0. The lines about the window and about exit code 11 come only from helper U. A no ends
    the script with exit code 2 and changes nothing.
 5. Start the wizard from the folder you use, as before.
 
 ## The other way: a new folder, and the old one stays as it is
 
 If you would rather keep the old folder untouched: unzip the new version to a new folder under
-`C:\Program Files` (for example `C:\Program Files\HyperV-Node-Setup-2.4.5`), start the wizard there,
+`C:\Program Files` (for example `C:\Program Files\HyperV-Node-Setup-2.5.0`), start the wizard there,
 type **I** on the first page, and choose the folder of the earlier install in the folder window.
 After your yes the wizard copies what was saved there into the new folder, compares each file by
-SHA-256, and ends with exit code 11. Start it again: the first page shows the phases you have done.
+SHA-256, and ends with exit code 11. Start it again: the first page shows the steps you have done.
 The old folder is not changed. From then on, start the wizard from the new folder.
 
-## What is different for you in 2.4.5
+## What is different for you in 2.5.0
 
-Only the marking of the VMs for a move changes ("Move VMs from the cluster to this server" and "Move
-VMs from this server to the cluster" on the page of phase 5).
+2.5.0 is the first release with chapter 2. Chapter 1 does what it did in 2.4.5.
 
-- **The list holds every VM.** The window, and the console list where the server has no desktop,
-  shows every VM that was read. In 2.4.4 a VM with any finding was left out of it.
-- **Only a critical finding keeps a VM from being marked.** Such a VM is still in the list, faded,
-  with its reason in the column Note, and its box takes no tick. Critical are: an entry that an
-  earlier run left open, a VM of Azure Local itself, a configuration version that the destination
-  does not run, a pass-through disk, an assigned device or a GPU partition, a shared virtual disk, a
-  twin, a name or a fixed MAC address that is at the destination already, and a VM that does not fit
-  there even alone.
-- **A warning keeps no VM out.** A VM with a warning (an ISO, a checkpoint, a virtual TPM, ...) can
-  be marked, and the list shows the warning. Its own check before its move judges it again and
-  stops it there with nothing changed.
-- **The marked VMs are added up against this server** as you mark them: their disks against the free
-  space of the data volume, the memory of the ones that run against the free memory, and their
-  virtual processors against what this server takes. The line under the list shows the sums. A mark
-  that would overfill this server is not taken, and the line says the figures: unmark another VM
-  first, or move it in a second run.
-- **A move by copy** (between Windows Server and Azure Local) no longer judges the processors of the
-  two sides: the VM is shut down and started again.
+- **Chapter 2 is on the first page**, as steps 7 to 17: from the loaner it checks the requirements,
+  gives the rights of a deployment, asks and checks the parameters, checks the plan, pauses one node
+  of the old cluster, checks a server, installs Azure Local on it through its iDRAC and registers it
+  with Azure Arc, and forms the new cluster through Microsoft's own deployment. 49 of its 69 tasks
+  do their work in this release; a task that is still a dry run says so on the screen and changes
+  nothing. The README names the dry ones, in the section on chapter 2.
+- **The words on the screens.** What 2.4.5 called a phase is now a step, and what it called a step
+  is now a task. The steps of chapter 1 keep their numbers 1 to 6.
+- **The helpers of the first page have letters** (R, D, T, P, F, S, L, U, I and X; X ends the
+  wizard) and no numbers any more: type U for the update, as in this page.
+- **The first page marks every step** with the time it ended: a check mark when it is done, ! when
+  it is not complete, was stopped or failed, and ~ when it still has dry-run tasks.
 
-How a VM is moved is the same as in 2.4.4. The full list is in the
-[release notes](https://github.com/gusitde/hyperv-node-setup/releases/tag/v2.4.5), and every detail
-of the update is in the guide, in the chapter on copying the folder to the server. If you come from
-2.4.3, read also what changed in 2.4.4, in the
-[release notes of 2.4.4](https://github.com/gusitde/hyperv-node-setup/releases/tag/v2.4.4).
+The full list is in the
+[release notes](https://github.com/gusitde/hyperv-node-setup/releases/tag/v2.5.0). If you come from
+2.4.4 or 2.4.3, read also what changed in the
+[release notes of 2.4.5](https://github.com/gusitde/hyperv-node-setup/releases/tag/v2.4.5).

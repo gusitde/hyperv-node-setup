@@ -3,7 +3,7 @@
 # What on this server uses a drive letter: shares, service programs, AD DS and SYSVOL, SQL Server,
 # DHCP, WSUS, IIS, DFS Replication, the search index, page file settings, crash dumps, VMs. A volume
 # that something uses never gets a new letter: those would break. Data that other programs keep on a
-# volume is not found here; the explanation of step 1.2 says so.
+# volume is not found here; the explanation of task 1.2 says so.
 function Get-LetterUsers {
     param([string]$Letter)
     $root = "$($Letter):\"

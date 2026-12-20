@@ -1,4 +1,4 @@
-# Phase 5, a move by copy that keeps the old disk files at the source: the six scenarios the owner approved (S-KEEP-01 to S-KEEP-06),
+# Step 5, a move by copy that keeps the old disk files at the source: the six scenarios the owner approved (S-KEEP-01 to S-KEEP-06),
 # one case each, named after its id. Given is the set-up, When the action, Then and As measured by the assertions. The files are real
 # files in the temp folder of the test (Helpers/Extra.MoveKeep.ps1). Fictional names only. ASCII only.
 
@@ -103,7 +103,7 @@ Describe 'Keep the old disk files at the source' {
         $ctx.Blocked = @(Get-MoveCheckReasons -Ctx $ctx -FromNode $null -ToNode $run.Nodes[0] -FolderFqdn $global:HVKeepNode)
         $names = '\(APP-VM-01\.vhdx, APP-VM-01-data\.vhdx\)'
         $ctx.Blocked[0] | Should -Match "holds the old disk files that the move of APP-VM-01 on 2026-12-09 14:02 kept there $names"
-        $ctx.Blocked[0] | Should -Match ([regex]::Escape("Remove them first with '$script:Choice' on the page of phase 5"))
+        $ctx.Blocked[0] | Should -Match ([regex]::Escape("Remove them first with '$script:Choice' on the page of step 5"))
         $flow = Invoke-FlowSteps -Title 'Move APP-VM-01 to the cluster' -Steps @(New-MoveGoStep -Id 'O.2' -Ctx $ctx) -Ctx $ctx
         @($flow.Rows)[0].Result | Should -Be 'SKIP'
         $global:HVKeepSteps.Count | Should -Be 0

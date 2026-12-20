@@ -1,4 +1,4 @@
-# Security of phase 5: a forged record (HyperV-Node.moves.json). The record steers later runs, so nothing in it is taken as it stands: a folder
+# Security of step 5: a forged record (HyperV-Node.moves.json). The record steers later runs, so nothing in it is taken as it stands: a folder
 # that lies outside the places the wizard may use, a node name with a space, an id that is no GUID, a proof for another cluster or one that
 # claims the cluster's care was proven, an open entry for a VM that does not exist, a record of another computer, broken JSON. Each is
 # ignored or refused as the design says, and nothing is moved or changed by it (counted with the call log of the world). ASCII only: a
@@ -26,7 +26,7 @@ BeforeAll {
     function script:Get-BrokenFail {
         $p = [regex]::Escape((Get-HVMoveRecordPath))
         return ("^  FAIL  The record of the moves $p cannot be read \(.+\)\. It is never taken for an empty record and never written over: " +
-            "put $p\.bak in its place, or move the broken file away, then start phase 5 again\.$")
+            "put $p\.bak in its place, or move the broken file away, then start step 5 again\.$")
     }
 }
 AfterAll { Restore-HVEnvironment }
@@ -39,7 +39,7 @@ Describe 'A record that cannot be read (<Label>)' -ForEach $broken {
         $script:Before = Get-HVRecordBytes
         $script:Run = Invoke-HVHostileRun -Cfg $cfg -Answers @('3', '1', '1')
     }
-    It 'phase 5 stops with exit 1 and the sentence of the design, before the page, with no question' {
+    It 'step 5 stops with exit 1 and the sentence of the design, before the page, with no question' {
         $script:Run.Code | Should -Be 1
         @($script:Run.Console | Where-Object { $_ -match (Get-BrokenFail) }).Count | Should -Be 1
         @($script:Run.Console | Where-Object { $_ -match '^==== STATE ' }).Count | Should -Be 0
@@ -72,7 +72,7 @@ Describe 'A record written on another computer (<Label>)' -ForEach @(
     }
     It 'a WARN line names the computer cleaned and says the file is not used; the path is not proven' {
         $warn = '^  WARN  .* was written on ' + [regex]::Escape($Shown) + ': it is not used\. Before the first move or change of a cluster ' +
-            'role, phase 5 copies it to .*HyperV-Node\.moves\.' + [regex]::Escape($Keep) + '\.json and then writes this server''s own ' +
+            'role, step 5 copies it to .*HyperV-Node\.moves\.' + [regex]::Escape($Keep) + '\.json and then writes this server''s own ' +
             'record in its place; when that copy cannot be made, nothing is changed\.$'
         @($script:Run.Console | Where-Object { $_ -match $warn }).Count | Should -Be 1
         @($script:Run.Console | Where-Object { $_ -match '\.bak' }).Count | Should -Be 0
@@ -155,7 +155,7 @@ Describe 'An open entry for a VM that does not exist (<Way>, <Result>)' -ForEach
         @($script:Run.Calls | Where-Object { $_.Name -in $script:Six }).Count | Should -Be 0
         Test-HVSameBytes -A $script:Before -B (Get-HVRecordBytes) | Should -BeTrue
     }
-    It 'the page is not locked for it: a lock that nothing can lift would close phase 5 for good, so the usual four choices stay' {
+    It 'the page is not locked for it: a lock that nothing can lift would close step 5 for good, so the usual four choices stay' {
         @($script:Run.Console | Where-Object { $_ -match '^     \d\) ' }) | Should -Be @(
             '     1) Prove the path: make a test VM in the cluster and move it to this server'
             '     2) Move VMs from the cluster to this server'

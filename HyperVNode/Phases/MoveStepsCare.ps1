@@ -1,4 +1,4 @@
-# The care steps of phase 5: out of the cluster's care (I.2, T.5) and back under it (O.3, R.1, T.3).
+# The care tasks of step 5: out of the cluster's care (I.2, T.5) and back under it (O.3, R.1, T.3).
 # Nothing else on the cluster is changed, ever. The cluster's name and the VM's id go to the cluster
 # commands only as values of their parameters.
 
@@ -13,7 +13,7 @@ function Set-MoveTripCare {
 }
 
 # The test VM on its node and its cluster role, read now (Ctx.Vm, Ctx.Role, Ctx.Group). Returns ''
-# when it has a role, the reason to leave the step out when it has none. Throws when the role
+# when it has a role, the reason to leave the task out when it has none. Throws when the role
 # cannot be read.
 function Read-MoveTestRole {
     param($Ctx)
@@ -26,26 +26,26 @@ function Read-MoveTestRole {
     return ''
 }
 
-# What the proof of the path did not show of the cluster's care, for the step that removes a role:
-# nothing after a proof with its care steps; else that the care was not tried (the proof left it
+# What the proof of the path did not show of the cluster's care, for the task that removes a role:
+# nothing after a proof with its care tasks; else that the care was not tried (the proof left it
 # out), that it failed in the proof, or that the path was not proven at all ($Care '').
 function Get-MoveCareUnshown {
     param([string]$Care, [string]$Why)
-    $then = 'if the move fails after this step, the role may have to be made again on a node.'
+    $then = 'if the move fails after this task, the role may have to be made again on a node.'
     if ($Care -eq 'proven') { return @() }
     if ($Care -eq 'skipped') {
         return @("It was not tried with the test VM whether this cluster lets a VM go without stopping it, nor whether this server can give a " +
             "VM its role back: $then")
     }
     if ($Care -eq 'failed') {
-        return @("The proof of the path found the cluster's care failing ($Why): this step may fail, or the VM may stop when its role is " +
+        return @("The proof of the path found the cluster's care failing ($Why): this task may fail, or the VM may stop when its role is " +
             "removed; $then")
     }
     return @('The path was not proven with the test VM, so it was not tried whether this cluster lets a VM go without stopping it, nor ' +
         "whether this server can give a VM its role back: $then")
 }
 
-# What step I.2 says it does: the role and everything it carries, what the VM does, what the cluster
+# What task I.2 says it does: the role and everything it carries, what the VM does, what the cluster
 # no longer does, and what the path proof did not show.
 function Get-MoveCareOffWhat {
     param($Ctx)
@@ -64,12 +64,12 @@ function Get-MoveCareOffWhat {
     $lines += $still
     $lines += ('From then on the cluster does not restart it or move it when a node fails, and an update run of the cluster does not take it ' +
         'along: when its node restarts for updates, the VM stops with it.')
-    if ($Ctx.Run.Proving) { return ($lines + 'This is the test VM of the proof: whether this cluster lets a VM go is what this step shows.') }
+    if ($Ctx.Run.Proving) { return ($lines + 'This is the test VM of the proof: whether this cluster lets a VM go is what this task shows.') }
     $lines += @(Get-MoveCareUnshown -Care $care -Why "$($Ctx.Run.Record.Proof.careWhy)")
     return $lines
 }
 
-# When step I.2 or T.5 comes up: what stopped the move, the role (T.5 reads it now), the node now.
+# When task I.2 or T.5 comes up: what stopped the move, the role (T.5 reads it now), the node now.
 function Initialize-MoveCareOff {
     param($Ctx, $Step)
     $halt = Get-MoveStepHalt -Ctx $Ctx
@@ -81,7 +81,7 @@ function Initialize-MoveCareOff {
     elseif ($Ctx.Role.State -ne 'role') { return 'it has no cluster role now' }
     $now = Test-MoveNodeNow -Ctx $Ctx
     if ($now) { return $now }
-    $Step.What = @("takes the test VM out of the cluster's care again: its cluster role is removed. The VM itself is not changed; this step " +
+    $Step.What = @("takes the test VM out of the cluster's care again: its cluster role is removed. The VM itself is not changed; this task " +
         "shows whether it keeps running on $($Ctx.Node.Name).")
     if ($Step.Id -eq 'I.2') { $Step.What = @(Get-MoveCareOffWhat -Ctx $Ctx) }
     return ''
@@ -109,7 +109,7 @@ function Get-MoveRoleMoved {
     return (Get-ClusterNodeNow -Cluster $Ctx.Run.ClusterAddress -Name "$($Ctx.Node.Name)")
 }
 
-# Step I.2: the entry with the role's facts is saved and read back FIRST; the role is read again
+# Task I.2: the entry with the role's facts is saved and read back FIRST; the role is read again
 # right before the removal; then the role is removed, and the entry says so.
 function Invoke-MoveCareOffIn {
     param($Ctx)
@@ -131,8 +131,8 @@ function Invoke-MoveCareOffIn {
     $null = Save-MoveRecord -Record $record
 }
 
-# Step T.5: the role is read again (its owner must be the node of the proof); the test VM is read on
-# its node, and the step fails with nothing changed when it does not run: T.5 shows whether a running
+# Task T.5: the role is read again (its owner must be the node of the proof); the test VM is read on
+# its node, and the task fails with nothing changed when it does not run: T.5 shows whether a running
 # VM keeps running, so the role stays and the care of the trip is left as it was (Ctx.CareKept says
 # why: 'gone' or 'off'; the end of the proof reads it). Then the role is removed, the test VM is read
 # once and the trip notes what the cluster's care came to.
@@ -145,7 +145,7 @@ function Invoke-MoveCareOffTest {
     if (-not $vm) { $Ctx.CareKept = 'gone'; throw "the test VM is not on $node any more: nothing was changed" }
     if ("$($vm.State)" -ne 'Running') {
         $Ctx.CareKept = 'off'
-        throw ("the test VM is $($vm.State) on ${node}: this step shows whether a running VM keeps running. Start it on $node (Start-VM), then " +
+        throw ("the test VM is $($vm.State) on ${node}: this task shows whether a running VM keeps running. Start it on $node (Start-VM), then " +
             "choose 'Prove the path' again; nothing was changed")
     }
     try { Remove-ClusterVMGroup -Cluster $Ctx.Run.ClusterAddress -Id $Ctx.Id }
@@ -159,13 +159,13 @@ function Invoke-MoveCareOffTest {
     Set-MoveTripCare -Ctx $Ctx -Care 'failed' -Why "the removal of its role left it $state"
 }
 
-# Step I.2 or T.5: what it does.
+# Task I.2 or T.5: what it does.
 function Invoke-MoveCareOff {
     param($Ctx, [string]$Id)
     if ($Id -eq 'T.5') { Invoke-MoveCareOffTest -Ctx $Ctx } else { Invoke-MoveCareOffIn -Ctx $Ctx }
 }
 
-# Reads step I.2 or T.5 back: no cluster role for the id any more, and the VM, looked for by its id on
+# Reads task I.2 or T.5 back: no cluster role for the id any more, and the VM, looked for by its id on
 # every usable node, on the node of the plan in the state it had (the test VM: Running).
 function Test-MoveCareOff {
     param($Ctx, [string]$Id)

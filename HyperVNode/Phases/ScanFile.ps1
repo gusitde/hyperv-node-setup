@@ -1,4 +1,4 @@
-# The saved scan: phase 3 writes it, phase 4 makes the report from it. So the report can be made
+# The saved scan: step 3 writes it, step 4 makes the report from it. So the report can be made
 # again at any time without reading the cluster again.
 
 function Get-ScanFilePath {
@@ -69,10 +69,10 @@ function Save-ScanFile {
 function Read-ScanFile {
     $path = Get-ScanFilePath
     $out = @{ Error = ''; File = $path }
-    if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { $out.Error = 'there is no saved scan yet: choose phase 3 first'; return $out }
+    if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { $out.Error = 'there is no saved scan yet: choose step 3 first'; return $out }
     try { $r = ConvertTo-Record -Value (Get-Content -LiteralPath $path -Raw -Encoding UTF8 | ConvertFrom-Json) }
-    catch { $out.Error = "the saved scan $path cannot be read: choose phase 3 again"; return $out }
-    if (-not ($r.meta -and $r.host -and $r.path)) { $out.Error = "the saved scan $path is not complete: choose phase 3 again"; return $out }
+    catch { $out.Error = "the saved scan $path cannot be read: choose step 3 again"; return $out }
+    if (-not ($r.meta -and $r.host -and $r.path)) { $out.Error = "the saved scan $path is not complete: choose step 3 again"; return $out }
     $out.Meta = $r.meta
     $out.Path = $r.path
     $out.HostSide = @{

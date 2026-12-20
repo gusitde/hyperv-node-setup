@@ -1,4 +1,4 @@
-# How the storage step names a disk and a place: the disk text of the STORAGE list, what step 1.2 says before it
+# How the storage task names a disk and a place: the disk text of the STORAGE list, what task 1.2 says before it
 # erases or re-letters, the MBR disk that holds C:, and the text when there is no place at all. Fictional names only.
 
 BeforeAll { . (Join-Path $PSScriptRoot 'Helpers/Load.ps1') }
@@ -21,7 +21,7 @@ Describe 'Storage: the words about a disk and a place' {
         (@($rows | Where-Object Key -eq 'E:')[0]).Disk | Should -Be 'disk 1 DELL VD1 (7.00 TB, RAID, serial SN1)'
         (@($rows | Where-Object Key -eq 'D:')[0]).Disk | Should -Be 'disk 0 DELL VD0 (480 GB, RAID), with Windows'
     }
-    It 'step 1.2 on a RAW disk says ERASED with the disk text (serial inside) before it asks for the typed yes' {
+    It 'task 1.2 on a RAW disk says ERASED with the disk text (serial inside) before it asks for the typed yes' {
         $global:HVWorld.Disks[1].SerialNumber = 'SN9'
         Set-HVDefaultAnswer 'yes'
         $cfg = New-HVCfg -Extra @{ IsoPath = $script:Iso; DataTarget = 'Disk1' }
@@ -50,13 +50,13 @@ Describe 'Storage: the words about a disk and a place' {
         @(Get-HVCands).Count | Should -Be 0
         $script:StorageWhyNot[0].OnlyWhenEmpty | Should -BeTrue
         $text = 'it holds C:, and C: itself is never used for the VMs; it is an MBR disk, whose free space is not used\. '
-        $text += 'Make a second virtual disk in the PERC \(iDRAC: Storage > Virtual Disks\), then choose phase 1 again\.$'
+        $text += 'Make a second virtual disk in the PERC \(iDRAC: Storage > Virtual Disks\), then choose step 1 again\.$'
         $script:StorageWhyNot[0].Text | Should -Match $text
     }
     It 'the NoPlaceText is the shorter text that points to the Not listed lines' {
         $expected = 'No place for the VMs: no NTFS or ReFS volume, free space or empty disk of 100 GB or more qualifies ' +
         '(the "Not listed" lines above say why for each big disk, and what to do). Make a place (iDRAC: Storage > Virtual Disks, ' +
-        'or Disk Management), then choose phase 1 again.'
+        'or Disk Management), then choose step 1 again.'
         $script:NoPlaceText | Should -Be $expected
     }
 }

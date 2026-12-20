@@ -1,8 +1,8 @@
 # The rights of a task, scoped and then scanned. First the rights the task needs are said in exact
 # words, place by place: in the domain, on the cluster, on this server. Then the signed-in Windows
-# account is read against each of them (the rows of the check of rights, entry R of the first page).
+# account is read against each of them (the rows of the check of rights, helper R of the first page).
 # The result is shown and written into the log of the run with the groups of the account, so that a
-# step that fails later can be read against it. A right that is missing is named with its place,
+# task that fails later can be read against it. A right that is missing is named with its place,
 # with what was found and with how it is given. It only reads: nothing is changed.
 
 # Where each right of a move lies, and the right in exact words.
@@ -47,7 +47,7 @@ function Write-RightsMoveNeeds {
     Write-RightsNeeds -Rows @($script:RightsScope.Keys | ForEach-Object { @{ Key = $_ } })
     Write-DetailLog -Kind 'FACT' -Text "the cluster refused $(Get-CurrentAccount); its groups: $(Get-DetailAccountGroups -Names)"
     Write-Line 'INFO' ("The cluster refused your account $(Get-CurrentAccount) before these could be read one by one: the rights on the cluster are " +
-        'missing. Entry R of the first page reads your account against each of them. A domain administrator is not needed.')
+        'missing. Helper R of the first page reads your account against each of them. A domain administrator is not needed.')
 }
 
 # The scan in the log of the run: the groups of the account by name, and every right as it was read.
@@ -99,7 +99,7 @@ function Test-RightsScope {
 # What a yes means, under the question of Confirm-RightsScope.
 $script:RightsGoOnWords = @('The scan reads each right in one way, and for every node of the cluster.',
     "A node that did not answer, or that keeps its administrators' share closed, makes a right look missing that the node you use gives.",
-    'A yes goes on: a step that needs a right that is really missing fails and says so, and each VM is still checked, shown and asked on its own.',
+    'A yes goes on: a task that needs a right that is really missing fails and says so, and each VM is still checked, shown and asked on its own.',
     'A no (Enter) ends here: nothing is changed.')
 
 # The scope and the scan of the rights of a task, and the one question after a right that the scan

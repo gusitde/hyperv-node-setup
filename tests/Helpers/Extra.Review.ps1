@@ -1,4 +1,4 @@
-# Extra helpers of the tests of the typed yes, the link with the cluster and the stopped step.
+# Extra helpers of the tests of the typed yes, the link with the cluster and the stopped task.
 # Install-HVMocksExtraReview is called in BeforeEach after Install-HVMocks (and after Install-HVMocksExtraCluster, when that is used).
 #   - Read-Answer: the answer to the typed-yes question "Type yes ..." can be set apart: $global:HVTypedYesAnswer ($null = the queue).
 #   - Add-DirectoryDelegation with the world additions of the link tests ($global:HVAdIgnore, $global:HVAdRefusal).
@@ -40,9 +40,19 @@ function global:Invoke-HVStoppedRun {
     $ps = [powershell]::Create()
     $null = $ps.AddScript("$head`n$load`n$Stand`n$Call")
     $async = $ps.BeginInvoke()
-    $until = (Get-Date).AddSeconds(15)
-    while ((Get-Date) -lt $until -and -not ([System.IO.File]::ReadAllText($MarkFile) -match 'waiting')) { Start-Sleep -Milliseconds 100 }
+    $until = (Get-Date).AddSeconds(60)
+    while ((Get-Date) -lt $until -and -not ((Read-HVMarks -MarkFile $MarkFile) -match 'waiting')) { Start-Sleep -Milliseconds 100 }
     $ps.Stop()
     $ps.Dispose()
-    return @([System.IO.File]::ReadAllLines($MarkFile))
+    return @((Read-HVMarks -MarkFile $MarkFile) -split "`n" | Where-Object { $_ -ne '' })
+}
+
+# The marks that the second instance has written so far, as one text. The file is opened so that the instance can
+# go on writing it: a plain read fails now and then while a mark is being written, and the test with it.
+function global:Read-HVMarks {
+    param([string]$MarkFile)
+    $share = [System.IO.FileShare]::ReadWrite
+    $stream = New-Object System.IO.FileStream -ArgumentList $MarkFile, ([System.IO.FileMode]::Open), ([System.IO.FileAccess]::Read), $share
+    try { return (New-Object System.IO.StreamReader -ArgumentList $stream).ReadToEnd() }
+    finally { $stream.Dispose() }
 }

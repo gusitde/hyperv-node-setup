@@ -1,11 +1,11 @@
-# Phase 5, flow T (the path proof): the plain run with all seven steps. Every test proves what was shown and asked, which changing
+# Step 5, flow T (the path proof): the plain run with all seven tasks. Every test proves what was shown and asked, which changing
 # commands ran with which values, and where every VM is afterwards on both sides with the record read back.
-# The steps are T.1 to T.7 of flow T, "Prove the path".
+# The tasks are T.1 to T.7 of flow T, "Prove the path".
 
 BeforeAll { . (Join-Path $PSScriptRoot 'Helpers/Load.ps1') }
 AfterAll { Restore-HVEnvironment }
 
-Describe 'flow T: the whole path, all seven steps' {
+Describe 'flow T: the whole path, all seven tasks' {
     BeforeAll {
         Initialize-HVProofTest
         $script:W = $global:HVWorld
@@ -14,7 +14,7 @@ Describe 'flow T: the whole path, all seven steps' {
         $script:Text = Get-HVProofText
         $script:Record = Get-HVProofRecord
     }
-    It 'ends with 0 and the table says OK for each of the seven steps, with the title of the flow' {
+    It 'ends with 0 and the table says OK for each of the seven tasks, with the title of the flow' {
         $script:Run.Exit | Should -Be 0
         $script:Text | Should -Match 'Prove the path with the test VM'
         foreach ($n in 1..7) { (Get-HVConsoleMatch "^  T\.$n +.* +OK +\d\d:\d\d").Count | Should -Be 1 -Because "T.$n" }
@@ -108,8 +108,8 @@ Describe 'flow T: the whole path, all seven steps' {
         $script:Text | Should -Match 'checked: VM01 is on this server, running as before'
         $script:Text | Should -Match "checked: the path is proven both ways with AZL-N1 \(AZL-OLD\), and the cluster let the test VM go without stopping it"
     }
-    It 'shows every step what, why and its command, and marks T.2 as a move that places a VM on the node' {
-        $script:Text | Should -Match 'STEP 2/7  T\.2  To the node  \[MOVES A VM\]  \[PLACES A VM ON THE NODE AZL-N1\]'
+    It 'shows every task what, why and its command, and marks T.2 as a move that places a VM on the node' {
+        $script:Text | Should -Match 'TASK 2/7  T\.2  To the node  \[MOVES A VM\]  \[PLACES A VM ON THE NODE AZL-N1\]'
         $script:Text | Should -Match 'Remove-ClusterGroup -Cluster ''azl-old\.corp\.example'' -VMId ''[0-9a-f-]{36}'' -RemoveResources -Force'
         $script:Text | Should -Match 'Add-ClusterVirtualMachineRole -Cluster ''azl-old\.corp\.example'' -VMId ''[0-9a-f-]{36}'''
         $script:Text | Should -Match 'Move-VM -CompatibilityReport \$r'
@@ -136,7 +136,7 @@ Describe 'flow T: the next start shows the proof, and the page has no more to pr
     }
 }
 
-Describe 'flow T: the live question, asked once before the first step when the test VM runs' {
+Describe 'flow T: the live question, asked once before the first task when the test VM runs' {
     BeforeEach { Initialize-HVProofTest }
     It 'a no moves nothing: exit 2, "Nothing was moved.", four questions asked, no command ran, no record written' {
         $run = Invoke-HVProof -Answers @('1', '1', '1', 'n')
@@ -147,7 +147,7 @@ Describe 'flow T: the live question, asked once before the first step when the t
         Get-HVProofRecord | Should -BeNullOrEmpty
         Get-HVProofPlaces | Should -Contain 'VM01@host=Running'
         Get-HVProofOthers | Should -Be $global:HVProofOthers0
-        Get-HVProofText | Should -Not -Match 'STEP 1/7'
+        Get-HVProofText | Should -Not -Match 'TASK 1/7'
     }
     It 'a yes is kept with its time in both entries of the trip' {
         $null = Invoke-HVProof

@@ -1,6 +1,6 @@
-# The cluster as this server sees it in phase 5. The cluster commands (the PowerShell module
+# The cluster as this server sees it in step 5. The cluster commands (the PowerShell module
 # FailoverClusters) run ON THIS SERVER with -Cluster <the cluster's name>, never inside a remote
-# session on a node: there Add-ClusterVirtualMachineRole is refused. Phase 5 opens no remote session
+# session on a node: there Add-ClusterVirtualMachineRole is refused. Step 5 opens no remote session
 # at all. A folder on a node is looked at through the node's administrative share. Every name, id
 # and path goes to a command as the value of a parameter and is never part of a command text.
 
@@ -33,7 +33,7 @@ function Get-ClusterObjectName {
 # and compared. Asking by the id (Get-ClusterGroup -VMId) is not used for it: for a VM without a
 # role, and for an id of no VM at all, that command throws an error of the kind InvalidArgument
 # with a text in the language of Windows, which cannot be told from a real fault (seen on a real
-# cluster: it made a role that was removed look like a failed step). An error of the read goes to
+# cluster: it made a role that was removed look like a failed task). An error of the read goes to
 # the caller: a role that could not be read is never taken as "no role".
 function Get-ClusterVMResource {
     param([string]$Cluster, [string]$Id)
@@ -84,7 +84,7 @@ function Add-ClusterVMRole {
     $null = Add-ClusterVirtualMachineRole @params
 }
 
-# One shared volume of the cluster as phase 5 uses it. Disk: the name in the parentheses of the
+# One shared volume of the cluster as step 5 uses it. Disk: the name in the parentheses of the
 # resource name ("Cluster Virtual Disk (UserStorage_1)" gives UserStorage_1). A volume that is not
 # Online is listed without touching SharedVolumeInfo: it may have none.
 function ConvertTo-ClusterVolume {

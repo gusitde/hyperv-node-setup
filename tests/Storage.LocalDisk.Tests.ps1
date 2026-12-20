@@ -1,6 +1,6 @@
 # A typed drive letter obeys the rules of the STORAGE list. A volume on a USB, SD, iSCSI, Fibre Channel or
 # virtual disk, or on a clustered disk, is a conflict with the reason; a RAID, NVMe, SAS or Storage Spaces disk is taken. In the questions
-# the letter is asked again; with a settings file phase 1 ends with exit 1 before any step. Fictional names only.
+# the letter is asked again; with a settings file step 1 ends with exit 1 before any task. Fictional names only.
 
 BeforeAll { . (Join-Path $PSScriptRoot 'Helpers/Load.ps1') }
 AfterAll { Clear-HVExtraReview; Restore-HVEnvironment }
@@ -84,12 +84,12 @@ Describe 'A typed drive letter on a disk that is not local' {
         Request-WizardDriveLetter -Cfg $cfg | Should -Be 1
         (Get-HVLineMatch '^WARN E: is on a USB disk').Count | Should -Be 3
     }
-    It 'DriveLetter E in a settings file: phase 1 ends with exit 1 before any step, nothing is changed' {
+    It 'DriveLetter E in a settings file: step 1 ends with exit 1 before any task, nothing is changed' {
         Set-HVDefaultAnswer 'yes'
         $cfg = New-HVCfg -Extra @{ IsoPath = $script:Iso; DriveLetter = 'E' }
         Get-HVExit (Invoke-PhaseSetup -Cfg $cfg) | Should -Be 1
         (Get-HVLineMatch 'USB disk: the VMs must be on a local disk').Count | Should -BeGreaterThan 0
-        (Get-HVConsoleMatch '^  STEP ').Count | Should -Be 0
+        (Get-HVConsoleMatch '^  TASK ').Count | Should -Be 0
         @(Get-HVChangeCalls).Count | Should -Be 0
         (Get-HVLineMatch '^OK 1\.2 Storage').Count | Should -Be 0
     }

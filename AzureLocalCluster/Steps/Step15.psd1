@@ -1,0 +1,161 @@
+# Step 15 of chapter 2: what the wizard shows for it and for each of its tasks.
+# The names, addresses and figures in the texts are examples: the dry run shows them as they stand here.
+# Word: how a question is answered: empty for y or n, yes for the typed word yes, or the exact word to type (Hint names it).
+@{
+    Key = 15
+    Title = 'Form the cluster'
+    Runs = 'the loaner, signed in to Azure, and the new server'
+    Kind = 'It changes Azure, Active Directory and the new server: the cluster is formed.'
+    Lead = @(
+        'The first server becomes the new Azure Local cluster. Every value comes from the parameters',
+        'file. The step makes what is still missing in Azure and in the directory, lets Azure',
+        'validate the plan, and only then lets Azure form the cluster.'
+    )
+    Back = @(
+        'Before task 15.4: remove what was made, each object is listed. After it: install the server',
+        'again (step 14) and form again.'
+    )
+    Tasks = @(
+        @{
+            Id = '15.1'; Name = 'Directory'
+            Marks = @(
+                'CHANGES ACTIVE DIRECTORY'
+            )
+            What = @(
+                'makes the unit of the parameters file in Active Directory and the deployment account in it,',
+                'with the password you type twice. Microsoft''s own tool does it: the unit blocks the policies',
+                'from above, and the account gets its rights on the unit. The password is kept for this run',
+                'alone: the next task puts it into the vault. When your account may not make the unit, the',
+                'commands are saved as a file for a domain administrator, as step 2 does.'
+            )
+            Why = @(
+                'Azure Local joins its servers to the domain in a unit of its own, under an account that may',
+                'do that and nothing else.'
+            )
+            Risk = @()
+            Command = 'New-HciAdObjectsPreCreation (Microsoft''s preparation module): the unit OU=AZL-NEW and the account azl-new-deploy'
+            Shows = @()
+            Ask = 'Make the unit OU=AZL-NEW and its deployment account azl-new-deploy?'
+            Word = ''
+            Hint = ''
+            Reads = 'the unit and the account are there; the account holds its rights on the unit; the directory takes its password'
+        },
+        @{
+            Id = '15.2'; Name = 'Azure'
+            Marks = @(
+                'CHANGES AZURE'
+            )
+            What = @(
+                'makes what the deployment needs in Azure and is not there yet, as Microsoft''s own template',
+                'does: the vault for the secrets, its two secrets (the local administrator of the server and',
+                'the deployment account, each with the password that was typed and proven in this run), and',
+                'four roles on the resource group: three for the server''s own identity, one for Azure Local''s',
+                'own service. Each is shown by name before the question, and all of it is read back.'
+            )
+            Why = @(
+                'the identity of the server exists only since its registration, so its rights cannot be given',
+                'earlier. A missing one makes Azure''s validation fail late.'
+            )
+            Risk = @()
+            Command = 'the vault azl-new-kv and its 2 secrets; New-AzRoleAssignment (4 roles on rg-azl-new)'
+            Shows = @()
+            Ask = 'Make the vault azl-new-kv, write its two secrets and give the 4 roles on rg-azl-new?'
+            Word = ''
+            Hint = ''
+            Reads = 'the vault is there with its 2 secrets; the identity of AZN-01 holds its 3 roles and the service its role'
+        },
+        @{
+            Id = '15.3'; Name = 'Validate'
+            Marks = @(
+                'CHANGES AZURE'
+            )
+            What = @(
+                'reads the ports of the server and asks which of them the cluster uses, and reads that what a',
+                'deployment needs is there: the server registered in the resource group and connected, its',
+                'roles, the two secrets, six free addresses. Then, as Microsoft''s create-cluster template',
+                'does, it adds the server (its device record), waits until Azure has installed its four',
+                'extensions there (minutes; Azure refuses a plan before), makes the empty record of the',
+                'cluster and sends the plan in validate mode: Azure runs its own validation on the server.',
+                'Every look is shown with its time, each part as Azure reports it, and what Azure refuses in',
+                'Azure''s own words.'
+            )
+            Why = @(
+                'it is the last gate. What it refuses, the deployment would refuse two hours later. A',
+                'validation changes nothing of the system of the server.'
+            )
+            Risk = @()
+            Command = 'the device record of AZN-01, the record of AZL-NEW, its settings in validate mode'
+            Shows = @()
+            Ask = 'Let Azure validate the plan for AZL-NEW?'
+            Word = ''
+            Hint = ''
+            Reads = 'Azure reports the validation of the plan as Succeeded'
+        },
+        @{
+            Id = '15.4'; Name = 'Deploy'
+            Marks = @(
+                'FORMS THE CLUSTER'
+            )
+            What = @(
+                'Azure forms the cluster AZL-NEW from AZN-01: it joins the server to the domain, makes the',
+                'pool on its data drives and the volumes of the system, forms the cluster and brings up its',
+                'services in Azure. About two to three hours. The settings that Azure validated are sent',
+                'unchanged. The task shows each part as Azure reports it. This window may be closed: Azure',
+                'goes on, and the task finds the deployment again. A part that fails is shown in Azure''s own',
+                'words, and the deployment goes on from there when the cause is mended.'
+            )
+            Why = @(
+                'this is the new cluster.'
+            )
+            Risk = @(
+                'the data drives of the server are taken into the pool. To start over, the server is',
+                'installed again (step 14).'
+            )
+            Command = 'the settings that Azure validated are sent again, in deploy mode'
+            Shows = @()
+            Ask = 'Form the cluster AZL-NEW now? Its server and its data drives then belong to it.'
+            Word = 'AZL-NEW'
+            Hint = 'the name of the cluster (AZL-NEW)'
+            Reads = 'Azure reports the deployment as Succeeded'
+        },
+        @{
+            Id = '15.5'; Name = 'Verify'
+            Marks = @()
+            What = @(
+                'reads what the formed cluster shows, in seven lines. In Azure: the deployment says',
+                'Succeeded, the cluster is connected, its place for VMs and its bridge to Azure are there. On',
+                'the server: every node is up, the pool and every volume are healthy. A line that cannot be',
+                'read says so, and is never taken for a good one.'
+            )
+            Why = @(
+                'a deployment that says Succeeded is proven by what the cluster and Azure show.'
+            )
+            Risk = @()
+            Command = 'Get-ClusterNode; Get-StoragePool; Get-VirtualDisk; the cluster in Azure (reads only)'
+            Shows = @()
+            Ask = ''
+            Word = ''
+            Hint = ''
+            Reads = '7 of 7 lines are OK'
+        },
+        @{
+            Id = '15.6'; Name = 'Places for the VMs'
+            Marks = @()
+            What = @(
+                'reads the volume for the workloads that Azure made at the deployment, and the virtual switch',
+                'for the VMs, and keeps both in the parameters file. It makes nothing on the cluster.'
+            )
+            Why = @(
+                'a VM is moved only to a cluster that has a volume for it and a switch for its network: the',
+                'move reads them here.'
+            )
+            Risk = @()
+            Command = 'Get-ClusterSharedVolume; Get-VMSwitch (reads only); the parameters file'
+            Shows = @()
+            Ask = ''
+            Word = ''
+            Hint = ''
+            Reads = '2 of 2 lines are OK'
+        }
+    )
+}

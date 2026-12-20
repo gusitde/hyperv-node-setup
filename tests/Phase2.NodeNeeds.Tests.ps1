@@ -1,6 +1,6 @@
-# Phase 2: the needs of a cluster node are one list, so that the dry run ("2.2 Nodes" lines), step 2.6 ("Node" lines) and the readiness
+# Step 2: the needs of a cluster node are one list, so that the dry run ("2.2 Nodes" lines), task 2.6 ("Node" lines) and the readiness
 # list give a kind of need the same level. Live migration switched off is the one need that is a FAIL; every other need is a WARN.
-# The closing lines of phase 2: every node ready, or the link made while a node is still not ready on its own side. Fictional names only.
+# The closing lines of step 2: every node ready, or the link made while a node is still not ready on its own side. Fictional names only.
 
 BeforeAll {
     . (Join-Path $PSScriptRoot 'Helpers/Load.ps1')
@@ -20,7 +20,7 @@ BeforeAll {
 }
 AfterAll { Remove-Item 'function:Set-NodeNeed' -ErrorAction SilentlyContinue; Restore-HVEnvironment }
 
-Describe 'The level of a need is the same in the dry run, in step 2.6 and in the readiness list' {
+Describe 'The level of a need is the same in the dry run, in task 2.6 and in the readiness list' {
     BeforeEach {
         Reset-HV
         Install-HVMocks
@@ -56,15 +56,15 @@ Describe 'The level of a need is the same in the dry run, in step 2.6 and in the
     }
 }
 
-Describe 'The closing lines of phase 2' {
+Describe 'The closing lines of step 2' {
     BeforeEach {
         Reset-HV
         Install-HVMocks
         Install-HVMocksExtraCluster
         Add-HVCluster -W $global:HVWorld
         Set-HVDefaultAnswer 'yes'
-        $script:Ready = '^OK Phase 2 is complete: this host and the cluster can move VMs to each other\. No cluster node was changed\.$'
-        $script:Set = '^OK Phase 2 is complete: constrained delegation is set both ways\. No cluster node was changed\.$'
+        $script:Ready = '^OK Step 2 is complete: this host and the cluster can move VMs to each other\. No cluster node was changed\.$'
+        $script:Set = '^OK Step 2 is complete: constrained delegation is set both ways\. No cluster node was changed\.$'
     }
 
     It 'every node PASS: the one OK line that says VMs can move, no WARN, exit 0' {
@@ -78,7 +78,7 @@ Describe 'The closing lines of phase 2' {
         Invoke-HVLinkRun | Should -Be 0
         (Get-HVLineMatch $script:Set).Count | Should -Be 1
         (Get-HVLineMatch $script:Ready).Count | Should -Be 0
-        $warn = '^WARN Not every node is ready on its own side: AZL-N2 \(the lines of step 2\.6 say what\)\. ' +
+        $warn = '^WARN Not every node is ready on its own side: AZL-N2 \(the lines of task 2\.6 say what\)\. ' +
             "The cluster's administrator changes that; this wizard never changes a cluster node\.$"
         (Get-HVLineMatch $warn).Count | Should -Be 1
     }

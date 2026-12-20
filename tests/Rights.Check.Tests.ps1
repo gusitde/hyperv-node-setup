@@ -1,4 +1,4 @@
-# "Check the rights" (S-RIGHTS-01 to S-RIGHTS-06, S-RIGHTS-15, S-RIGHTS-16): one row per right for every phase, with one of three results.
+# "Check the rights" (S-RIGHTS-01 to S-RIGHTS-06, S-RIGHTS-15, S-RIGHTS-16): one row per right for every step, with one of three results.
 # PASS only when the right was tested and is there; a right that could not be tested is NOT KNOWN and never counts
 # as there. It only reads. The entry of the first page is the letter R. Fictional names only. ASCII only.
 
@@ -24,8 +24,8 @@ BeforeAll {
     function script:Get-Row { param([object[]]$Rows, [string]$Key) return @($Rows | Where-Object { $_.Key -eq $Key })[0] }
     function script:Get-Cfg { return (New-HVCfg -Extra @{ ClusterName = 'AZL-OLD' }) }
     $script:Keys = @('Write', 'Grant', 'Versions', 'Os', 'Admin', 'Domain', 'Acted', 'Session', 'NodeAdmin', 'HyperV', 'Cluster', 'Path')
-    $script:Other = 'Have a domain administrator at the console for phase 2: step 2.2a asks for the account there. ' +
-        'Or let a domain administrator run the commands that phase 2 saves.'
+    $script:Other = 'Have a domain administrator at the console for step 2: task 2.2a asks for the account there. ' +
+        'Or let a domain administrator run the commands that step 2 saves.'
     $script:NodeGroup = "Have the cluster's administrator put the account into the Administrators group of each node."
     $script:ByGroup = "the cluster's access list gives full control to the Administrators group of its nodes, " +
         'and the account is not shown to be in that group on every node'
@@ -41,7 +41,7 @@ Describe 'Check the rights: the rows' {
         Add-HVCluster -W $global:HVWorld
     }
 
-    It 'S-RIGHTS-01: every right has its row in every run, in the order of the table, with the phases that need it' {
+    It 'S-RIGHTS-01: every right has its row in every run, in the order of the table, with the steps that need it' {
         $rows = @(Get-RightsRows -Cfg (Get-Cfg))
         @($rows | ForEach-Object { $_.Key }) | Should -Be $script:Keys
         @($rows | ForEach-Object { $_.Phase }) | Should -Be @('2', '2', 'all', 'all', 'all', '2 to 5', '5', '2 to 5', '2 to 5', '3 to 5', '5', '5')
@@ -70,7 +70,7 @@ Describe 'Check the rights: the rows' {
         Mock Get-HyperVRoleState { 'Available' }
         $row = Get-Row @(Get-RightsRows -Cfg (Get-Cfg)) 'HyperV'
         $row.Result | Should -Be 'NOT KNOWN'
-        $row.Do | Should -Be 'Phase 1 brings them: check the rights again after it.'
+        $row.Do | Should -Be 'Step 1 brings them: check the rights again after it.'
     }
     It 'S-RIGHTS-02: no cluster is named: this server is still tested, and nothing on the cluster''s side counts as there' {
         $global:HVCanAsk = $false
@@ -110,7 +110,7 @@ Describe 'Check the rights: the rows' {
         $row.Found | Should -BeLike $Found
         $row.Do | Should -Be $script:Other
     }
-    It 'S-RIGHTS-03: nothing is left to write: phase 2 needs no right in Active Directory any more' {
+    It 'S-RIGHTS-03: nothing is left to write: step 2 needs no right in Active Directory any more' {
         Set-HVDefaultAnswer 'yes'
         Invoke-HVLinkRun | Should -Be 0
         $global:HVWorld.NoWrite = @{ '' = '*' }
@@ -166,7 +166,7 @@ Describe 'Check the rights: the rows' {
         $global:HVRights.Access = @((New-AccessRow -Sid 'S-1-5-32-544'), (New-AccessRow -Sid 'S-1-5-21-11-22-33-1104'))
         (Get-Row @(Get-RightsRows -Cfg (Get-Cfg)) 'Cluster').Result | Should -Be 'PASS' -Because 'a name of the account itself needs no node group'
     }
-    It 'S-RIGHTS-16: a node was not read and the others run another edition: the two rights of phase 2 are NOT KNOWN, never a FAIL' {
+    It 'S-RIGHTS-16: a node was not read and the others run another edition: the two rights of step 2 are NOT KNOWN, never a FAIL' {
         Set-HVTwoEditions -W $global:HVWorld
         Set-HVNodeUnasked -W $global:HVWorld -Node 'AZL-N2' -Kind Port
         $global:HVWorld.NoWrite = @{ '' = '*' }
@@ -179,7 +179,7 @@ Describe 'Check the rights: the rows' {
             (Get-Row $rows $key).Do | Should -Be 'Validate again when every node answers.'
         }
         $null = Write-RightsRows -Rows $rows
-        @(Get-HVLineMatch '^WARN Does the signed-in account have the rights in the domain that phase 2 needs\? NOT KNOWN\.$').Count | Should -Be 1
+        @(Get-HVLineMatch '^WARN Does the signed-in account have the rights in the domain that step 2 needs\? NOT KNOWN\.$').Count | Should -Be 1
     }
     It 'S-RIGHTS-04: every row that is not a PASS says what to do, and has its line under the table' {
         $global:HVWorld.NoWrite = @{ '' = '*' }
@@ -188,10 +188,10 @@ Describe 'Check the rights: the rows' {
         @($rows | Where-Object { $_.Result -ne 'PASS' -and -not $_.Do }).Count | Should -Be 0
         Clear-HVRun
         Invoke-CheckRights -Cfg (Get-Cfg) | Should -Be 1
-        $fail = '^FAIL May write the delegation settings of the computer accounts \(phase 2\): FAIL\. Active Directory does not let it '
+        $fail = '^FAIL May write the delegation settings of the computer accounts \(step 2\): FAIL\. Active Directory does not let it '
         (Get-HVLineMatch $fail).Count | Should -Be 1
-        (Get-HVLineMatch '^WARN Holds the right to set delegation \(phase 2\): NOT KNOWN\. Not a member of ').Count | Should -Be 1
-        (Get-HVLineMatch '^WARN Full control of the cluster \(phase 5\): NOT KNOWN\. ').Count | Should -Be 1
+        (Get-HVLineMatch '^WARN Holds the right to set delegation \(step 2\): NOT KNOWN\. Not a member of ').Count | Should -Be 1
+        (Get-HVLineMatch '^WARN Full control of the cluster \(step 5\): NOT KNOWN\. ').Count | Should -Be 1
     }
     It 'S-RIGHTS-05: the run says as which account and when it checked, and that nothing was changed' {
         $null = Invoke-CheckRights -Cfg (Get-Cfg)
@@ -207,14 +207,14 @@ Describe 'Check the rights: the rows' {
     }
 }
 
-Describe 'Check the rights: the entry R of the first page' {
+Describe 'Check the rights: the helper R of the first page' {
     BeforeEach {
         Reset-HV
         Install-HVMocks
         Mock Invoke-CheckRights { Add-HVCall 'Invoke-CheckRights'; 0 }
     }
 
-    It 'the letter <Answer> chooses it, and the numbers of the list stay as they are' -ForEach @(@{ Answer = 'R' }, @{ Answer = 'r' }) {
+    It 'the letter <Answer> chooses it, and the steps keep their numbers' -ForEach @(@{ Answer = 'R' }, @{ Answer = 'r' }) {
         Set-HVAnswers @($Answer)
         $entry = Read-FirstPageChoice -Cfg (New-HVCfg)
         $entry.Action | Should -Be 'rights'
@@ -222,13 +222,13 @@ Describe 'Check the rights: the entry R of the first page' {
         Get-HVCallCount 'Invoke-CheckRights' | Should -Be 1
         $line = '     R) Day 0: validate this server and this account before anything else (it only reads)'
         @($global:HVConsole | Where-Object { $_ -ceq $line }).Count | Should -Be 1
-        @($global:HVConsole | Where-Object { $_ -match '^    10\) Exit$' }).Count | Should -Be 1
-        @(Get-FirstPageEntries -State @{}).Count | Should -Be 11
+        @($global:HVConsole | Where-Object { $_ -match '^     X\) Exit$' }).Count | Should -Be 1
+        @(Get-FirstPageEntries -State @{}).Count | Should -Be 17
     }
-    It 'an answer that is neither a number of the list nor the letter is asked again, and the letter is named' {
-        Set-HVAnswers @('x', 'R')
+    It 'an answer that is neither a number of the list nor a letter is asked again, and the letters are named' {
+        Set-HVAnswers @('q', 'R')
         (Read-FirstPageChoice -Cfg (New-HVCfg)).Action | Should -Be 'rights'
-        (Get-HVLineMatch '^WARN Choose 0 to 10, or R or 12 or L or U or I\.$').Count | Should -Be 1
+        (Get-HVLineMatch '^WARN Choose 1 to 17, or R, D, T, P, F, S, L, U, I or X\.$').Count | Should -Be 1
     }
     It 'a list without a letter is as it was: only its numbers are taken' {
         Set-HVAnswers @('R', '2')

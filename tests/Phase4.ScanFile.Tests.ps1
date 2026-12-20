@@ -1,5 +1,5 @@
-# The saved scan (HyperV-Node.scan.json): phase 3 writes it, phase 4 reads it. Save-ScanFile then Read-ScanFile gives back the shapes
-# phase 4 works with: this host's side, the cluster, the nodes, the volumes, the VM rows as objects, the path. A missing file, a broken
+# The saved scan (HyperV-Node.scan.json): step 3 writes it, step 4 reads it. Save-ScanFile then Read-ScanFile gives back the shapes
+# step 4 works with: this host's side, the cluster, the nodes, the volumes, the VM rows as objects, the path. A missing file, a broken
 # file and an incomplete file each give their own sentence.
 
 BeforeAll { . (Join-Path $PSScriptRoot 'Helpers/Load.ps1') }
@@ -15,7 +15,7 @@ Describe 'The saved scan' {
         $script:Put = { param([string]$Text) [System.IO.File]::WriteAllText($script:File, $Text) }
     }
 
-    Context 'Save-ScanFile and Read-ScanFile: the shapes that phase 4 works with' {
+    Context 'Save-ScanFile and Read-ScanFile: the shapes that step 4 works with' {
         BeforeEach {
             Invoke-HVTestScan | Should -Be 0
             $script:Read = Read-ScanFile
@@ -86,26 +86,26 @@ Describe 'The saved scan' {
     }
 
     Context 'Read-ScanFile: each trouble has its own sentence' {
-        It 'no file: there is no saved scan yet, choose phase 3 first' {
+        It 'no file: there is no saved scan yet, choose step 3 first' {
             $r = Read-ScanFile
-            $r.Error | Should -Be 'there is no saved scan yet: choose phase 3 first'
+            $r.Error | Should -Be 'there is no saved scan yet: choose step 3 first'
         }
-        It 'a file that is not JSON: it cannot be read, choose phase 3 again' {
+        It 'a file that is not JSON: it cannot be read, choose step 3 again' {
             & $script:Put 'this is { not json'
-            (Read-ScanFile).Error | Should -Be "the saved scan $($script:File) cannot be read: choose phase 3 again"
+            (Read-ScanFile).Error | Should -Be "the saved scan $($script:File) cannot be read: choose step 3 again"
         }
         It 'an empty file: it holds none of the parts, so it is not complete' {
             & $script:Put ''
-            (Read-ScanFile).Error | Should -Be "the saved scan $($script:File) is not complete: choose phase 3 again"
+            (Read-ScanFile).Error | Should -Be "the saved scan $($script:File) is not complete: choose step 3 again"
         }
-        It 'a file that misses a part (<Name>): it is not complete, choose phase 3 again' -ForEach @(
+        It 'a file that misses a part (<Name>): it is not complete, choose step 3 again' -ForEach @(
             @{ Name = 'meta'; Json = '{ "host": { "name": "H" }, "path": { "measured": false } }' }
             @{ Name = 'host'; Json = '{ "meta": { "script": "1" }, "path": { "measured": false } }' }
             @{ Name = 'path'; Json = '{ "meta": { "script": "1" }, "host": { "name": "H" } }' }
             @{ Name = 'everything'; Json = '{ "other": 1 }' }
         ) {
             & $script:Put $Json
-            (Read-ScanFile).Error | Should -Be "the saved scan $($script:File) is not complete: choose phase 3 again"
+            (Read-ScanFile).Error | Should -Be "the saved scan $($script:File) is not complete: choose step 3 again"
         }
         It 'a file with the three parts is read, a cluster-less scan too' {
             $none = '"cluster": { "name": "" }, "nodes": [], "volumes": [], "vms": []'

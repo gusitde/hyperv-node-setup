@@ -1,5 +1,5 @@
-# A session that cannot ask (PowerShell started with -NonInteractive, no console): the questions of phase 1 that run out of answers
-# end the phase with exit 1, no answers are saved and the first page gets no note. The real Read-Answer never reaches Read-Host in
+# A session that cannot ask (PowerShell started with -NonInteractive, no console): the questions of step 1 that run out of answers
+# end the step with exit 1, no answers are saved and the first page gets no note. The real Read-Answer never reaches Read-Host in
 # such a session; -Phase 3 leaves out the transfer test, -Phase 2 without a cluster name ends with 1, a settings file without
 # ClusterName is not asked. Fictional names only.
 
@@ -10,7 +10,7 @@ BeforeAll {
 }
 AfterAll { Clear-HVExtraReview; Restore-HVEnvironment }
 
-Describe 'A session that stops being able to ask during the questions of phase 1' {
+Describe 'A session that stops being able to ask during the questions of step 1' {
     BeforeEach {
         Reset-HV -Kind 'running'
         Install-HVMocks
@@ -29,9 +29,9 @@ Describe 'A session that stops being able to ask during the questions of phase 1
         (Read-PhaseState)['1'] | Should -BeNullOrEmpty
         Get-PhaseStateText -State (Read-PhaseState) -Phase 1 | Should -Be 'not run yet'
         @(Get-HVChangeCalls).Count | Should -Be 0
-        (Get-HVLineMatch '^OK Phase 1 is complete').Count | Should -Be 0
+        (Get-HVLineMatch '^OK Step 1 is complete').Count | Should -Be 0
     }
-    It 'the phase says that the questions were not answered to the end and what to do, and the dry run is not shown as a result' {
+    It 'the step says that the questions were not answered to the end and what to do, and the dry run is not shown as a result' {
         Mock Read-Answer { Add-HVCall 'Read-Answer'; Set-HVEmptyAnswers 40; '' }
         $null = Invoke-HyperVNode -Bound $script:Bound
         $line = '^FAIL The questions were not answered to the end: this session cannot ask\. Nothing was changed\. ' +
@@ -46,14 +46,14 @@ Describe 'A session that stops being able to ask during the questions of phase 1
         Test-Path -LiteralPath $global:HVAnswersPath | Should -BeFalse
         (Read-PhaseState)['1'] | Should -BeNullOrEmpty
     }
-    It 'a session that can ask to the end saves its answers, and the phase is noted' {
+    It 'a session that can ask to the end saves its answers, and the step is noted' {
         Get-HVExit (Invoke-HyperVNode -Bound $script:Bound) | Should -Be 2
         Test-Path -LiteralPath $global:HVAnswersPath | Should -BeTrue
         (Read-PhaseState)['1'].code | Should -Be 2
     }
 }
 
-Describe 'Invoke-Phase notes a phase only when it could ask to the end' {
+Describe 'Invoke-Phase notes a step only when it could ask to the end' {
     BeforeEach {
         Reset-HV
         Install-HVMocks
@@ -64,15 +64,15 @@ Describe 'Invoke-Phase notes a phase only when it could ask to the end' {
         $script:Cfg = @{ Source = 'a test' }
     }
 
-    It 'phase <Number> stops being able to ask on the way: no note' -ForEach @(@{ Number = 1 }, @{ Number = 2 }) {
+    It 'step <Number> stops being able to ask on the way: no note' -ForEach @(@{ Number = 1 }, @{ Number = 2 }) {
         Invoke-Phase -Number $Number -Cfg $script:Cfg | Should -Be 0
         (Read-PhaseState).Count | Should -Be 0
     }
-    It 'phase 3 reads and does its work whatever the session: it is noted' {
+    It 'step 3 reads and does its work whatever the session: it is noted' {
         Invoke-Phase -Number 3 -Cfg $script:Cfg | Should -Be 0
         (Read-PhaseState)['3'].code | Should -Be 0
     }
-    It 'phase 1 that could ask from the start to the end is noted' {
+    It 'step 1 that could ask from the start to the end is noted' {
         Mock Invoke-PhaseSetup { 0 }
         Invoke-Phase -Number 1 -Cfg $script:Cfg | Should -Be 0
         (Read-PhaseState)['1'].code | Should -Be 0
@@ -118,7 +118,7 @@ Describe '-Phase 3 and -Phase 2 in a session that cannot ask' {
         Get-HVCallCount 'Read-Answer' | Should -Be 0
         @($global:HVPrompts).Count | Should -Be 0
         $line = '^INFO 3\.4 Transfer test: not done, this session cannot ask, and the test writes files only after a yes\. ' +
-            'Nothing was changed by this step\.$'
+            'Nothing was changed by this task\.$'
         (Get-HVLineMatch $line).Count | Should -Be 1
         Get-HVCallCount 'Measure-TransferPath' | Should -Be 0
         Test-Path -LiteralPath (Join-Path (Get-HVFolder) 'HyperV-Node.scan.json') | Should -BeTrue
@@ -130,7 +130,7 @@ Describe '-Phase 3 and -Phase 2 in a session that cannot ask' {
         Get-HVCallCount 'Find-Cluster' | Should -Be 0
         @(Get-HVChangeCalls).Count | Should -Be 0
     }
-    It 'phase 2 with a saved cluster name: the dry run, exit 0, no question, no change' {
+    It 'step 2 with a saved cluster name: the dry run, exit 0, no question, no change' {
         $cfg = New-HVCfgAsked -Extra @{ ClusterName = 'AZL-OLD' } -FromSaved @('ClusterName')
         $cfg.Given = @('ClusterName')
         Get-HVExit (Invoke-PhaseLink -Cfg $cfg) | Should -Be 0
@@ -140,7 +140,7 @@ Describe '-Phase 3 and -Phase 2 in a session that cannot ask' {
     }
 }
 
-Describe 'Phase 2 from a settings file that names no cluster is not asked' {
+Describe 'Step 2 from a settings file that names no cluster is not asked' {
     BeforeEach {
         Reset-HV -Kind 'ended'
         Install-HVMocks
@@ -159,6 +159,6 @@ Describe 'Phase 2 from a settings file that names no cluster is not asked' {
         Set-HVAnswers @('')
         Get-HVExit (Invoke-PhaseLink -Cfg (New-HVCfgAsked)) | Should -Be 2
         Get-HVCallCount 'Read-Answer' | Should -Be 1
-        (Get-HVLineMatch '^INFO No cluster is named: there is nothing to link\. Phase 2 is not done\.$').Count | Should -Be 1
+        (Get-HVLineMatch '^INFO No cluster is named: there is nothing to link\. Step 2 is not done\.$').Count | Should -Be 1
     }
 }

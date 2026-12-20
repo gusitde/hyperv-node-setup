@@ -1,4 +1,4 @@
-# The stand-in world of phase 5 (Move VMs), part 5: the repair of Hyper-V's report (Connect and Disconnect on a card, the live card as
+# The stand-in world of step 5 (Move VMs), part 5: the repair of Hyper-V's report (Connect and Disconnect on a card, the live card as
 # the Source), what Hyper-V says for a VM under the cluster's care, what a move leaves behind, and the ping of a VM.
 
 BeforeAll { . (Join-Path $PSScriptRoot 'Helpers/Load.ps1') }

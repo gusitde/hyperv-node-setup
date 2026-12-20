@@ -1,6 +1,6 @@
-# Phase 1: on a host where Hyper-V runs and nothing else is set, the steps are asked and done in order, each with
-# the command and the settings it should have, and the world shows the result. It prints the two lines "MEASURE phase 1 steps".
-# A session that can ask says yes to every question; the typed yes is only for the step that erases a disk.
+# Step 1: on a host where Hyper-V runs and nothing else is set, the tasks are asked and done in order, each with
+# the command and the settings it should have, and the world shows the result. It prints the two lines "MEASURE step 1 tasks".
+# A session that can ask says yes to every question; the typed yes is only for the task that erases a disk.
 
 BeforeAll {
     . (Join-Path $PSScriptRoot 'Helpers/Load.ps1')
@@ -8,7 +8,7 @@ BeforeAll {
 }
 AfterAll { Restore-HVEnvironment }
 
-Describe 'Phase 1: the steps on a host where Hyper-V runs' {
+Describe 'Step 1: the tasks on a host where Hyper-V runs' {
     BeforeEach {
         Reset-HV -Kind 'running'
         Install-HVMocks
@@ -21,11 +21,11 @@ Describe 'Phase 1: the steps on a host where Hyper-V runs' {
     }
     AfterAll {
         $m = $global:HVMeasure
-        [Console]::WriteLine("MEASURE phase 1 steps: steps invoked in order = $($m['S2steps']) / 8")
-        [Console]::WriteLine("MEASURE phase 1 steps with a cluster: steps 0 to 8 in order = $($m['S2steps9']) / 9")
+        [Console]::WriteLine("MEASURE step 1 tasks: tasks invoked in order = $($m['S2steps']) / 8")
+        [Console]::WriteLine("MEASURE step 1 tasks with a cluster: tasks 0 to 8 in order = $($m['S2steps9']) / 9")
     }
 
-    Context 'with a cluster name the steps of the phases 1 and 2 run in order' {
+    Context 'with a cluster name the tasks of the steps 1 and 2 run in order' {
         It 'ports renamed, storage, firewall, host, switch, ISO, VM, then the Active Directory change and the ticket refresh (9 of 9)' {
             $W = $global:HVWorld
             $W.Adapters = @((New-HVNic -Name 'Ethernet 1' -Index 5 -Desc 'Intel X710 #1' -Mac '00-11-22-33-44-01'),
@@ -45,7 +45,7 @@ Describe 'Phase 1: the steps on a host where Hyper-V runs' {
             $global:HVMeasure['S2steps9'] = $ok
             $ok | Should -Be 9
         }
-        It 'phase 3 then measures the path by itself: the latency is read, the transfer test only on a yes' {
+        It 'step 3 then measures the path by itself: the latency is read, the transfer test only on a yes' {
             Add-HVCluster -W $global:HVWorld
             Set-HVAnswers @('n')
             $cfg = New-HVCfg -Extra @{ ClusterName = 'AZL-OLD' }
@@ -56,13 +56,13 @@ Describe 'Phase 1: the steps on a host where Hyper-V runs' {
     }
 
     Context 'Hyper-V already runs, nothing else is set' {
-        It 'asks and does the steps in order and ends by the readiness report' {
+        It 'asks and does the tasks in order and ends by the readiness report' {
             $code = & $script:Setup
             $calls = @($global:HVCalls)
             $chain = 'Initialize-Disk', 'New-Partition', 'Format-Volume', 'New-NetFirewallRule', 'Set-VMHost', 'Enable-VMMigration',
             'New-VMSwitch', 'Copy-IsoToDataVolume', 'New-VM', 'Set-VMProcessor', 'Add-VMDvdDrive', 'Set-VMFirmware'
             Test-HVCallOrder $chain | Should -BeTrue -Because 'each command comes after the one before it'
-            # the groups of the phase: storage, firewall, host, switch, ISO, VM, VM settings, readiness report
+            # the groups of the step: storage, firewall, host, switch, ISO, VM, VM settings, readiness report
             $groups = @(@('Initialize-Disk', 'New-Partition', 'Format-Volume'), @('New-NetFirewallRule'), @('Set-VMHost', 'Enable-VMMigration'),
                 @('New-VMSwitch'), @('Copy-IsoToDataVolume'), @('New-VM'), @('Set-VMProcessor', 'Add-VMDvdDrive', 'Set-VMFirmware'))
             $steps = 0; $end = -1
@@ -77,13 +77,13 @@ Describe 'Phase 1: the steps on a host where Hyper-V runs' {
             Get-HVCallCount 'Set-Disk' | Should -Be 0
             $code | Should -Be 0
         }
-        It 'asks the go question and one question for each of the six steps that change something; only the erase is typed' {
+        It 'asks the go question and one question for each of the six tasks that change something; only the erase is typed' {
             $null = & $script:Setup
             Get-HVCallCount 'Read-Answer' | Should -Be 7 -Because 'the go question, then 1.2, 1.3, 1.5, 1.6, 1.7 and 1.8 (1.10 only reads)'
             @($global:HVPrompts | Where-Object { $_ -match 'Type yes' }).Count | Should -Be 1
-            (Get-HVConsoleMatch 'STEP \d/7 +1\.10 +Verify').Count | Should -Be 1
+            (Get-HVConsoleMatch 'TASK \d/7 +1\.10 +Verify').Count | Should -Be 1
         }
-        It 'every step is checked by reading the server again, and the world shows the result' {
+        It 'every task is checked by reading the server again, and the world shows the result' {
             $null = & $script:Setup
             (Get-HVLineMatch '^OK checked: the data volume is there: V: HyperV-Data, 7.00 TB, NTFS').Count | Should -Be 1
             (Get-HVLineMatch '^OK checked: both inbound rules are there and on').Count | Should -Be 1
@@ -159,7 +159,7 @@ Describe 'Phase 1: the steps on a host where Hyper-V runs' {
             Should -Invoke Add-VMMigrationNetwork -Times 1 -Exactly -ParameterFilter { $Subnet -eq '10.10.50.0/24' }
             $global:HVWorld.VMHost.UseAnyNetworkForMigration | Should -BeFalse
         }
-        It 'realistic end: a fresh VM still has the ISO in its DVD drive: the report says FAIL on that check only, the phase exit is 0' {
+        It 'realistic end: a fresh VM still has the ISO in its DVD drive: the report says FAIL on that check only, the step exit is 0' {
             $code = & $script:Setup
             $rows = @(Get-ReadinessReport (New-HVCfg -Extra @{ IsoPath = $script:Iso }))
             $failed = @($rows | Where-Object Result -eq 'FAIL' | ForEach-Object Check)

@@ -1,10 +1,10 @@
-# Phase 3 (the scan), part 3: step 3.3 The path: the link speed of both sides and the live-migration settings of this host.
-# It reads only and asks nothing; the transfer test is its own step (Phase3.ScanTransfer.Tests.ps1).
+# Step 3 (the scan), part 3: task 3.3 The path: the link speed of both sides and the live-migration settings of this host.
+# It reads only and asks nothing; the transfer test is its own task (Phase3.ScanTransfer.Tests.ps1).
 
 BeforeAll { . (Join-Path $PSScriptRoot 'Helpers/Load.ps1') }
 AfterAll { Restore-HVEnvironment }
 
-Describe 'Phase 3: the path' {
+Describe 'Step 3: the path' {
     BeforeEach {
         Reset-HV -Kind 'ended'
         Install-HVMocks
@@ -15,9 +15,9 @@ Describe 'Phase 3: the path' {
         $script:Saved = { return (Get-Content -LiteralPath (Join-Path (Get-HVFolder) 'HyperV-Node.scan.json') -Raw | ConvertFrom-Json) }
     }
 
-    It 'the step says what it reads and why, and reads without asking anything' {
+    It 'the task says what it reads and why, and reads without asking anything' {
         $null = & $script:Scan
-        (Get-HVConsoleMatch "STEP \d/5 +3\.3 +The path").Count | Should -Be 1
+        (Get-HVConsoleMatch "TASK \d/5 +3\.3 +The path").Count | Should -Be 1
         (Get-HVConsoleMatch "What: reads the link speed of both sides and this host's live-migration settings\.$").Count | Should -Be 1
         (Get-HVConsoleMatch 'Why:  the time a move takes depends on the slowest part of this path\.$').Count | Should -Be 1
     }

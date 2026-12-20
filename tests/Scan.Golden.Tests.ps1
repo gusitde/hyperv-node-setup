@@ -1,4 +1,4 @@
-# The scan (phase 3), part 4: the golden case of the sizing, worked out by hand. Prints the line "MEASURE report figures".
+# The scan (step 3), part 4: the golden case of the sizing, worked out by hand. Prints the line "MEASURE report figures".
 # The assumed rate is 10 Gbps x 119.209 MB/s x 30 % = 357.627 MB/s, and the record has the keys judged, unknown, the three levels,
 # noSize and rateExactMBps.
 

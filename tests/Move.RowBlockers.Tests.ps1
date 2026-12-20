@@ -1,4 +1,4 @@
-# Phase 5, rows and destinations as the world gives them, judged by the blockers: the facts that Move/Facts.ps1 and Move/Targets.ps1 read
+# Step 5, rows and destinations as the world gives them, judged by the blockers: the facts that Move/Facts.ps1 and Move/Targets.ps1 read
 # go into the sentences of Move/Blockers.ps1 (a network controller card, two disks with one file name, what Hyper-V reports, a fixed MAC
 # address, the pool under a thin volume). Every refusal here proves that no changing command ran. ASCII only.
 

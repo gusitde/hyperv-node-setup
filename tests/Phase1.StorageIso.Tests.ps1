@@ -1,5 +1,5 @@
-# A volume that gets a new letter takes its files along: an ISO on it is read under the new letter after step 1.2
-# (Get-SetupIsoPath). The dry run says so, the text of step 1.7 shows the new path, and the settings change only
+# A volume that gets a new letter takes its files along: an ISO on it is read under the new letter after task 1.2
+# (Get-SetupIsoPath). The dry run says so, the text of task 1.7 shows the new path, and the settings change only
 # after the change succeeded. Fictional names only.
 
 BeforeAll {
@@ -11,7 +11,7 @@ BeforeAll {
 }
 AfterAll { Restore-HVEnvironment }
 
-Describe 'Get-SetupIsoPath: the ISO path as it is after step 1.2' {
+Describe 'Get-SetupIsoPath: the ISO path as it is after task 1.2' {
     BeforeEach {
         Reset-HV -Kind 'running'
         Install-HVMocks
@@ -49,7 +49,7 @@ Describe 'Get-SetupIsoPath: the ISO path as it is after step 1.2' {
     }
 }
 
-Describe 'The dry run and the text of step 1.7 say where the ISO is read' {
+Describe 'The dry run and the text of task 1.7 say where the ISO is read' {
     BeforeEach {
         Reset-HV -Kind 'running'
         Install-HVMocks
@@ -84,14 +84,14 @@ Describe 'The dry run and the text of step 1.7 say where the ISO is read' {
         (Get-HVLineMatch '^WARN 1\.2 Storage: the settings file D:\\cfg\\node\.json is on D:, which becomes V::').Count | Should -Be 1
         (Get-HVLineMatch '-ConfigFile V:\\cfg\\node\.json').Count | Should -Be 1
     }
-    It 'the dry run of a whole phase says so for the ISO on the volume, and nothing is changed' {
+    It 'the dry run of a whole step says so for the ISO on the volume, and nothing is changed' {
         $null = & $script:Moved
         Set-HVCanAsk $false
         Get-HVExit (Invoke-PhaseSetup -Cfg $script:Cfg) | Should -Be 0
         (Get-HVLineMatch '^WARN 1\.2 Storage: the ISO on D: is then read as V:\\ISO\\WS2022\.iso').Count | Should -Be 1
         @(Get-HVChangeCalls).Count | Should -Be 0
     }
-    It 'the step 1.7 text shows the new path before step 1.2 ran, and the settings still hold the old one' {
+    It 'the task 1.7 text shows the new path before task 1.2 ran, and the settings still hold the old one' {
         $state = New-SetupState
         $state.Target = & $script:Moved
         $step = New-SetupStepIso -Cfg $script:Cfg -State $state
@@ -157,7 +157,7 @@ Describe 'Invoke-SetupStepStorage: the settings change after the change succeede
     }
 }
 
-Describe 'A whole phase 1 with the ISO on the volume that gets the letter' {
+Describe 'A whole step 1 with the ISO on the volume that gets the letter' {
     BeforeEach {
         Reset-HV -Kind 'running'
         Install-HVMocks
@@ -165,7 +165,7 @@ Describe 'A whole phase 1 with the ISO on the volume that gets the letter' {
         Set-HVDefaultAnswer 'yes'
     }
 
-    It 'the ISO is copied from the new letter, the plan and the step agree, exit 0' {
+    It 'the ISO is copied from the new letter, the plan and the task agree, exit 0' {
         $null = & $script:Moved
         $cfg = New-HVCfg -Extra @{ IsoPath = 'D:\ISO\WS2022.iso'; DataTarget = 'D:' }
         Get-HVExit (Invoke-PhaseSetup -Cfg $cfg) | Should -Be 0

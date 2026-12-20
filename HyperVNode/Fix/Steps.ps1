@@ -1,15 +1,15 @@
-# Entry 12, "Fix issues": one step per VM and helper. Each step says what it does, why, its risk
+# Helper F, "Fix issues": one task per VM and helper. Each task says what it does, why, its risk
 # (what stops, what cannot be taken back, whether the VM restarts) and the command behind it, asks,
-# does it on the node that holds the VM (from this server), and reads the result back. A step that stops a running VM
+# does it on the node that holds the VM (from this server), and reads the result back. A task that stops a running VM
 # or deletes something asks for the typed word yes.
 
-# What every helper step has in common.
+# What every helper task has in common.
 function New-FixStepBase {
     param([string]$Id, $Row, [string]$What)
     return @{ Id = $Id; Name = "$What`: $($Row.Name)"; Changes = 'clustervm'; OnNo = 'skip'; OnFail = 'continue'; Again = $true; Data = $Row }
 }
 
-# 12.1 and 12.2: processor compatibility on, in the mode for moves to other servers.
+# F.1 and F.2: processor compatibility on, in the mode for moves to other servers.
 function New-FixCompatStep {
     param([string]$Id, $Row)
     $step = New-FixStepBase -Id $Id -Row $Row -What 'Processor compatibility'
@@ -21,7 +21,7 @@ function New-FixCompatStep {
     $step.Risk = @('The setting cannot change while the VM runs.')
     if ($running) {
         $step.Risk += 'THIS VM IS RUNNING: it is shut down by its own shut-down, changed, and started again. Its guest is down for some minutes.'
-        $step.Risk += 'A guest that does not shut down fails the step: the VM is then started again as it was, and nothing is changed.'
+        $step.Risk += 'A guest that does not shut down fails the task: the VM is then started again as it was, and nothing is changed.'
         $step.Typed = $true
         $step.Marks = @('THE VM RESTARTS')
     }
@@ -34,7 +34,7 @@ function New-FixCompatStep {
     return (New-FlowStep @step)
 }
 
-# Reads 12.1 and 12.2 back: compatibility is on, not in the cluster's own mode, and the VM is in the state it was in.
+# Reads F.1 and F.2 back: compatibility is on, not in the cluster's own mode, and the VM is in the state it was in.
 function Test-FixCompat {
     param([string]$Said, $Row)
     $f = @("$Said" -split '\|')
@@ -45,7 +45,7 @@ function Test-FixCompat {
     return (New-StepCheck -Ok $ok -Good $text -Bad $text)
 }
 
-# 12.3: the attached ISO is taken out.
+# F.3: the attached ISO is taken out.
 function New-FixIsoStep {
     param([string]$Id, $Row)
     $step = New-FixStepBase -Id $Id -Row $Row -What 'Eject the ISO'
@@ -60,7 +60,7 @@ function New-FixIsoStep {
     return (New-FlowStep @step)
 }
 
-# Reads 12.3 back: no ISO is attached any more. The drives are read until they are empty, for at
+# Reads F.3 back: no ISO is attached any more. The drives are read until they are empty, for at
 # most the seconds of the setting SettleSeconds: Hyper-V lets go of the media a moment after the
 # command returns (seen on real machines: still shown right after it, gone seconds later).
 function Test-FixIso {
@@ -74,7 +74,7 @@ function Test-FixIso {
     return (New-StepCheck -Ok ($left -eq '0') -Good "$($Row.Name): no ISO is attached" -Bad "$($Row.Name): $left ISO file(s) still attached")
 }
 
-# 12.4: the checkpoints that a person made are deleted, and Hyper-V merges them.
+# F.4: the checkpoints that a person made are deleted, and Hyper-V merges them.
 function New-FixCheckpointStep {
     param([string]$Id, $Row)
     $step = New-FixStepBase -Id $Id -Row $Row -What 'Delete the checkpoints'
@@ -95,7 +95,7 @@ function New-FixCheckpointStep {
     return (New-FlowStep @step)
 }
 
-# Reads 12.4 back: no checkpoint of a person is left.
+# Reads F.4 back: no checkpoint of a person is left.
 function Test-FixCheckpoint {
     param([string]$Said, $Row)
     $f = @("$Said" -split '\|')
@@ -103,7 +103,7 @@ function Test-FixCheckpoint {
     return (New-StepCheck -Ok ($f.Count -eq 2 -and $f[0] -eq '0') -Good $text -Bad $text)
 }
 
-# The step of one helper for one VM.
+# The task of one helper for one VM.
 function New-FixStep {
     param([string]$Id, $Row)
     $key = "$($script:FixKinds[$Id].Key)"

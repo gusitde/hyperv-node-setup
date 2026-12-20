@@ -1,4 +1,4 @@
-# The sizing report (phase 4), part 8: the sizing lines taken from the findings, the two sides in one line each, the findings with
+# The sizing report (step 4), part 8: the sizing lines taken from the findings, the two sides in one line each, the findings with
 # their counts, and the two VM tables (Report/Sections.ps1).
 
 BeforeAll { . (Join-Path $PSScriptRoot 'Helpers/Load.ps1') }

@@ -14,7 +14,7 @@ exact command or the choice you made in the wizard, and what it printed, copied 
 result that is as the guide says counts too, and a guess of the guide that proves wrong is a result.
 
 **A correction.** A line that the wizard prints, a sentence of the guide or a page of this
-repository that says something a server, a cluster or Active Directory does not do, or a step that
+repository that says something a server, a cluster or Active Directory does not do, or a task that
 did something it did not say. [Open a correction](https://github.com/gusitde/hyperv-node-setup/issues/new?template=correction.yml). Say
 what you ran and what happened; a link to Microsoft's documentation that shows the right behaviour
 is welcome but not required.
@@ -40,8 +40,9 @@ Fork, change, and open a pull request. The house rules:
    never typed.
 2. **The code rule.** Files under 300 lines, functions under 30 lines, nesting at most 3 levels,
    lines at most 160 characters. The code runs in Windows PowerShell 5.1: no ternary, no `??`, no
-   `&&` in PowerShell code, no `-Parallel`. After a part file of `HyperVNode/` is added or removed,
-   run `python3 -B tools/build_release.py --parts`.
+   `&&` in PowerShell code, no `-Parallel`. After a part file of `HyperVNode/` or of
+   `AzureLocalCluster/` is added or removed, run `python3 -B tools/build_release.py --parts`: it
+   writes the list of parts of both folders.
 3. **A console text changes together with its test and its page.** A test takes every expected text
    from the code or from a run, never from memory. When a line on the console changes, change in the
    same pull request the tests that expect it, the guide (`source/guide/`), the stored runs
@@ -50,11 +51,11 @@ Fork, change, and open a pull request. The house rules:
    `HV_SCENARIO_OUT="$PWD/source/dryrun/runs" pwsh -NoProfile -Command "Invoke-Pester -Path ./tests/Scenario.EndToEnd.Tests.ps1, ./tests/Scenario.EndToEndMoves.Tests.ps1"`.
    Then build the dry-run page (`python3 source/build_dryrun.py`) and the pictures of the README
    (`python3 -B tools/build_readme_pictures.py`). Never make a test weaker to get it green.
-4. **A step that changes something is explained, asked and read back.** It says what it does, why,
+4. **A task that changes something is explained, asked and read back.** It says what it does, why,
    and the command behind it, asks yes or no, and is done only when a read of the server shows the
    result.
 5. **Nothing is changed in a session that cannot ask.** No server, no account in Active Directory
-   and no cluster: there a phase shows its dry run, or reads and reports, and ends.
+   and no cluster: there a step shows its dry run, or reads and reports, and ends.
 
 ## Running the tests and the checkers
 
@@ -63,7 +64,7 @@ tests and the second checker call it). From the root of the repository:
 
 ```shell
 pwsh -NoProfile -Command "Invoke-Pester -Path ./tests"
-pwsh -NoProfile -File ./tools/Test-CodeRules.ps1 ./HyperVNode ./Setup-HyperVNode.ps1 ./tools ./tests
+pwsh -NoProfile -File ./tools/Test-CodeRules.ps1 ./HyperVNode ./AzureLocalCluster ./Setup-HyperVNode.ps1 ./Setup-AzureLocalCluster.ps1 ./Update-HyperVNode.ps1 ./tools ./tests
 python3 tools/Test-SourceRules.py source tools
 ```
 

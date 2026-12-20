@@ -1,7 +1,7 @@
 BeforeAll { . (Join-Path $PSScriptRoot 'Helpers/Load.ps1') }
 AfterAll { Restore-HVEnvironment }
 
-# Phase 5, flow I: what stops a move, the VM itself, its processors, its cluster role, the cluster's care and Hyper-V's own check.
+# Step 5, flow I: what stops a move, the VM itself, its processors, its cluster role, the cluster's care and Hyper-V's own check.
 # Every test is one blocker with its sentence and no change: none of Move-VM, Connect, Disconnect, Remove-ClusterGroup,
 # Add-ClusterVirtualMachineRole, Install-WindowsFeature ran, the VM is where it was with its role, and the record holds no entry for it.
 # A blocker that the facts of the list already show puts the VM into the list of the VMs that cannot move (nothing is left to mark);
@@ -69,7 +69,7 @@ BeforeDiscovery {
     $fit = ", which does not fit a VM that is Running (Online for a running VM, Offline for one that is off): the cluster may be moving or starting it"
     $care = "the cluster's care failed in the path proof (it stopped): a VM whose role is removed might stop, or could not be given its role back from here"
     $signIn = "The node could not act for your account: an account in Protected Users or marked 'sensitive and cannot be delegated' is never delegated, "
-    $signIn += 'and the delegation of phase 2 needs some minutes to reach every domain controller.'
+    $signIn += 'and the delegation of step 2 needs some minutes to reach every domain controller.'
     $roleRows = @(
         @{ n = 'a role that is Offline for a running VM'; role = { @{ State = 'Offline' } }; vm = { @{} }; w = {}
             text = "its cluster role 'X' is Offline$fit" }
@@ -89,14 +89,14 @@ BeforeDiscovery {
             w = { $global:HVWorld.MoveCompareFails = 'The operation failed 0x8009030E' }
             text = "Hyper-V's own check of the move (Compare-VM) could not run: The operation failed 0x8009030E. $signIn" }
         @{ n = 'a Compare-VM that fails to sign in'; role = { @{} }; vm = { @{} }; w = { $global:HVWorld.MoveCompareFails = 'logon failure 0x80090322' }
-            text = 'sign-in between the two servers failed: phase 2 sets it, and a change in Active Directory needs some minutes' }
+            text = 'sign-in between the two servers failed: step 2 sets it, and a change in Active Directory needs some minutes' }
         @{ n = 'a message of Hyper-V other than a switch'; role = { @{} }; vm = { @{} }
             w = { $global:HVWorld.MoveIncompat = @{ X = @(@{ Message = 'Cannot do it.'; MessageId = 24004 }) } }
             text = 'Hyper-V says: Cannot do it (message 24004)' }
     )
 }
 
-Describe 'Phase 5 flow I: what in the VM and its processors stops the move' {
+Describe 'Step 5 flow I: what in the VM and its processors stops the move' {
     BeforeEach {
         $null = Initialize-HVIn
         Clear-HVInVms
@@ -143,7 +143,7 @@ Describe 'Phase 5 flow I: what in the VM and its processors stops the move' {
     }
 }
 
-Describe 'Phase 5 flow I: the cluster role, the care and Hyper-V''s own check' {
+Describe 'Step 5 flow I: the cluster role, the care and Hyper-V''s own check' {
     BeforeEach {
         $null = Initialize-HVIn
         Clear-HVInVms
@@ -163,7 +163,7 @@ Describe 'Phase 5 flow I: the cluster role, the care and Hyper-V''s own check' {
         Assert-HVInRefused -Text 'Hyper-V says: Cannot do it (message 24004)' -Check -NoRole
     }
 
-    It 'adds no hint of the care steps to a refusal when the proof holds an answer of Hyper-V' {
+    It 'adds no hint of the care tasks to a refusal when the proof holds an answer of Hyper-V' {
         $null = Add-HVInVm -Name 'X'
         $global:HVWorld.MoveClusteredRefusal = @(@{ Message = 'The VM is clustered.'; MessageId = 21026 })
         Invoke-HVIn -Marks @('1') -Answers @('y', 'y', 'y') | Should -Be 1
@@ -175,7 +175,7 @@ Describe 'Phase 5 flow I: the cluster role, the care and Hyper-V''s own check' {
         $null = Set-HVMoveProof -Care 'proven' -Clustered @{ ids = @(21026); error = '' }
         $global:HVWorld.MoveClusteredRefusal = @(@{ Message = 'The VM is clustered.'; MessageId = 21026 })
         Invoke-HVIn -Marks @('1') -Answers @('y', 'y', 'y') | Should -Be 0
-        $line = 'Hyper-V says The VM is clustered (message 21026) while the cluster cares for it, as it did for the test VM: checked again at step I.3'
+        $line = 'Hyper-V says The VM is clustered (message 21026) while the cluster cares for it, as it did for the test VM: checked again at task I.3'
         (Get-HVInLines 'INFO' $line).Count | Should -Be 1
         Assert-HVInCalls @{ 'Remove-ClusterGroup' = 1; 'Move-VM' = 1 }
         Get-HVInCallAt 'Compare-VM' | Should -HaveCount 3
@@ -225,7 +225,7 @@ Describe 'Phase 5 flow I: the cluster role, the care and Hyper-V''s own check' {
     }
 }
 
-Describe 'Phase 5 flow I: this server runs an older Windows than the cluster' {
+Describe 'Step 5 flow I: this server runs an older Windows than the cluster' {
     BeforeEach {
         $null = Initialize-HVIn
         Clear-HVInVms

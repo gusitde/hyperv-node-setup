@@ -1,8 +1,8 @@
-# The validation of the first day (entry R of the first page): one table that answers two questions
-# before anything is set up, and then every right for every phase. Does the signed-in account have
+# The validation of the first day (helper R of the first page): one table that answers two questions
+# before anything is set up, and then every right for every step. Does the signed-in account have
 # the rights in the domain? Do this server and the cluster fit together (the Windows of this server
 # against the versions of the cluster's VMs)? It only reads, and it can be run again at any time. The
-# cluster is asked for when none is named yet, as phase 2 asks, and its name is kept.
+# cluster is asked for when none is named yet, as step 2 asks, and its name is kept.
 
 # The rows that need the cluster: without a link that could be read, none of them was tested.
 $script:RightsOfCluster = @('Write', 'Grant', 'Versions', 'Session', 'NodeAdmin', 'HyperV', 'Cluster')
@@ -28,7 +28,7 @@ function Get-RightsRefusedRows {
     return $rows
 }
 
-# Reads the link with the cluster as phase 2 reads it, without its stops for a write. Returns
+# Reads the link with the cluster as step 2 reads it, without its stops for a write. Returns
 # @{ Link; Why; Refused }: Why says why there is no link (no cluster is named, it could not be read,
 # or, with Refused, it refuses the signed-in account).
 function Read-RightsLink {
@@ -91,12 +91,12 @@ function Get-RightsRowsRead {
     return $rows
 }
 
-# The phases of a row, as words.
+# The steps of a row, as words.
 function Get-RightsPhaseText {
     param([string]$Phase)
-    if ($Phase -eq 'all') { return 'every phase' }
-    if ($Phase -match ' ') { return "phases $Phase" }
-    return "phase $Phase"
+    if ($Phase -eq 'all') { return 'every step' }
+    if ($Phase -match ' ') { return "steps $Phase" }
+    return "step $Phase"
 }
 
 # One of the two questions of the first day, answered from its rows: NO when one is a FAIL, NOT KNOWN
@@ -118,9 +118,9 @@ function Write-RightsAnswer {
 function Write-RightsRows {
     param([object[]]$Rows)
     Write-Section 'THE FIRST DAY: TWO QUESTIONS'
-    Write-RightsAnswer -Rows $Rows -Question 'Does the signed-in account have the rights in the domain that phase 2 needs?' -Keys 'Domain', 'Write', 'Grant'
+    Write-RightsAnswer -Rows $Rows -Question 'Does the signed-in account have the rights in the domain that step 2 needs?' -Keys 'Domain', 'Write', 'Grant'
     Write-RightsAnswer -Rows $Rows -Question 'Do this server and the cluster fit together (Windows and the versions of the VMs)?' -Keys 'Os', 'Versions'
-    Write-Section 'EVERY ROW, FOR EVERY PHASE'
+    Write-Section 'EVERY ROW, FOR EVERY STEP'
     Write-Table @($Rows | Select-Object Phase, Right, Result, Found)
     foreach ($row in @($Rows | Where-Object { $_.Result -ne 'PASS' })) {
         $level = 'WARN'
@@ -156,7 +156,7 @@ function Invoke-CheckRights {
     param($Cfg)
     Write-Title 'Day 0 - Validate this server and this account'
     Write-Explain 'Answers two questions before anything is set up: does the signed-in account have the rights in the domain, and do this',
-        'server and the cluster fit together? Then it shows every right for every phase: on this server, in Active Directory, on the',
+        'server and the cluster fit together? Then it shows every right for every step: on this server, in Active Directory, on the',
         'nodes and on the cluster, and last what the wizard needs on this server. It only reads: nothing is changed. What cannot be',
         'tested is shown as NOT KNOWN, never as a PASS.'
     $code = Write-RightsRows -Rows @(Get-RightsRows -Cfg $Cfg)

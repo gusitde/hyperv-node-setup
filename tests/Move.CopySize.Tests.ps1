@@ -1,4 +1,4 @@
-# Phase 5, the move by copy: the size of a file is what was read from it, not what its folder lists, and a configuration file that
+# Step 5, the move by copy: the size of a file is what was read from it, not what its folder lists, and a configuration file that
 # Hyper-V wrote meanwhile is copied again (S-COPYSIZE-1 to S-COPYSIZE-5), one case each, named after its id. Given is the set-up, When
 # the action, Then and As measured by the assertions. The files are real files in the temp folder of the test
 # (Helpers/Extra.MoveKeep.ps1); what Hyper-V does to a file is done at the end of a read (the progress bar's last call). In

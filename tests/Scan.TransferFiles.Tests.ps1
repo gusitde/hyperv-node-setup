@@ -1,4 +1,4 @@
-# The scan (phase 3), part 10: the real file work of the transfer test, on a real temporary folder (no mocks of files):
+# The scan (step 3), part 10: the real file work of the transfer test, on a real temporary folder (no mocks of files):
 # Measure-FileRate and Remove-TransferFiles. Measure-FileRate returns @{ MBps; Direct }; it tries the way past the file cache first
 # and falls back to the cached way (Direct false); data goes in chunks of 4 MB.
 

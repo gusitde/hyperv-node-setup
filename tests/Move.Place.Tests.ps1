@@ -1,4 +1,4 @@
-# Phase 5, the place of a VM on the cluster (Move/Place.ps1): the node, the volume, the switch for each switch name the node lacks and
+# Step 5, the place of a VM on the cluster (Move/Place.ps1): the node, the volume, the switch for each switch name the node lacks and
 # the folder. Each is chosen by number from what the cluster shows now, never typed; one choice only is taken without a question. A
 # node that cannot take a VM from here, and the volume of Azure Local itself, are never offered. Nothing here changes anything. ASCII only.
 

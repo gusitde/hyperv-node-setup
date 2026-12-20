@@ -1,6 +1,6 @@
 # The RAID page: an empty RAID drive is brought online in Windows. Windows holds a new disk offline
 # where its policy for new disks says so (the policy OfflineShared takes the drive of a RAID
-# controller for a shared one; seen on a real server). Phase 1 never lists an offline disk, so the
+# controller for a shared one; seen on a real server). Step 1 never lists an offline disk, so the
 # wizard brings the drive online itself, and only an EMPTY one: a disk that Windows shows as RAW
 # (no partition table). A drive that holds anything is not offered: it may belong to another system.
 
@@ -24,18 +24,18 @@ function Test-RaidDiskOnline {
     param($Ctx)
     $d = Get-Disk -Number ([int]$Ctx.Disk) -ErrorAction SilentlyContinue
     $ok = ($d -and -not $d.IsOffline -and -not $d.IsReadOnly)
-    $good = "Windows holds disk $($Ctx.Disk) online and writable: phase 1 lists it as a place for the VMs"
+    $good = "Windows holds disk $($Ctx.Disk) online and writable: step 1 lists it as a place for the VMs"
     return (New-StepCheck -Ok ([bool]$ok) -Good $good -Bad "disk $($Ctx.Disk) is still offline or read-only")
 }
 
-# What the step says of the disk it brings online.
+# What the task says of the disk it brings online.
 function Get-RaidOnlineWhat {
     param([int]$Disk, [string]$Drive)
     return @("brings disk $Disk of Windows online and makes it writable. It is $Drive, and it is empty (RAW).",
-        'Nothing is written to it: phase 1 makes the volume, after its own question.')
+        'Nothing is written to it: step 1 makes the volume, after its own question.')
 }
 
-# After a drive was made: the step is left out when Windows holds the new disk online already, and
+# After a drive was made: the task is left out when Windows holds the new disk online already, and
 # its text is completed with the disk number that Windows gave the new drive.
 function Get-RaidOnlineReady {
     param($Ctx, $Step)
@@ -49,11 +49,11 @@ function Get-RaidOnlineReady {
     return ''
 }
 
-# The step. $Ready is given when the disk is known only after an earlier step of the same run.
+# The task. $Ready is given when the disk is known only after an earlier task of the same run.
 function New-RaidOnlineStep {
     param([string]$Id, [string[]]$What, [scriptblock]$Ready)
     $one = @{ Id = $Id; Name = 'Bring the RAID drive online'; Changes = 'server'; OnNo = 'skip'; What = $What; Command = 'Set-Disk -IsOffline $false'
-        Why = 'Windows holds the new disk offline (its policy for new disks), and phase 1 never lists an offline disk.'
+        Why = 'Windows holds the new disk offline (its policy for new disks), and step 1 never lists an offline disk.'
         Ask = 'Bring this empty disk online?' }
     $do = { param($c, $s) Set-RaidDiskOnline -Ctx $c -Step $s }
     return (New-FlowStep @one -Ready $Ready -Action $do -Check { param($c) Test-RaidDiskOnline -Ctx $c })

@@ -1,4 +1,4 @@
-# The data of the migration report (phase 6): one row for every entry of the record of the moves,
+# The data of the migration report (step 6): one row for every entry of the record of the moves,
 # and what this server knows now about each of those VMs. It reads the record and this server only:
 # no other server is asked, and nothing is changed.
 
@@ -122,6 +122,6 @@ function Get-MigrationNotes {
     }
     $kept = @($entry.kept | Where-Object { $_ })
     if ($kept.Count -gt 0 -and "$($entry.keptGone)") { $notes += "old files kept at the source ($($entry.from)) were removed on $($entry.keptGone)" }
-    elseif ($kept.Count -gt 0) { $notes += "old files kept at the source ($($entry.from)): $($kept -join '; '). Phase 5 removes them when you choose it" }
+    elseif ($kept.Count -gt 0) { $notes += "old files kept at the source ($($entry.from)): $($kept -join '; '). Step 5 removes them when you choose it" }
     return $notes
 }

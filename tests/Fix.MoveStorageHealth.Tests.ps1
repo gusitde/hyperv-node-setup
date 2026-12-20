@@ -1,5 +1,5 @@
 # The health of the cluster's storage that cannot be read: Get-ClusterStorageHealth keeps the first line of the error in its answer
-# (key error), and phase 5 says it in the sentence that stops the move, instead of a reason of its own. ASCII only.
+# (key error), and step 5 says it in the sentence that stops the move, instead of a reason of its own. ASCII only.
 
 BeforeAll { . (Join-Path $PSScriptRoot 'Helpers/Load.ps1') }
 AfterAll { Restore-HVEnvironment }

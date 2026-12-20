@@ -1,5 +1,5 @@
 # Helpers of the unit tests of the move engine (tests/Move.<Part>.Tests.ps1 of the engine key). They sit on top of the stand-in
-# world of phase 5 (Extra.Move*.ps1) and add nothing to it but small builders and readers. ASCII only.
+# world of step 5 (Extra.Move*.ps1) and add nothing to it but small builders and readers. ASCII only.
 
 # The full name of a node from its short name (azl-n1 gives azl-n1.corp.example).
 function global:Get-HVEngNode {
@@ -44,7 +44,7 @@ function global:New-HVEngPlan {
     return $plan
 }
 
-# The usable nodes of the link as phase 5 reads them now (Get-UsableNodes over Get-ClusterLink).
+# The usable nodes of the link as step 5 reads them now (Get-UsableNodes over Get-ClusterLink).
 function global:Get-HVEngNodes {
     $cfg = New-HVCfg -Extra @{ ClusterName = 'AZL-OLD' }
     $link = Get-ClusterLink -Cfg $cfg -Running $true

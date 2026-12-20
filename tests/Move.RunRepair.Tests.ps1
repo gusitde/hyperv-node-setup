@@ -1,4 +1,4 @@
-# Phase 5, the repair of Hyper-V's report and the live cards of the running VM (Move/Run.ps1: Get-MoveConnectKey, Connect-MoveCards,
+# Step 5, the repair of Hyper-V's report and the live cards of the running VM (Move/Run.ps1: Get-MoveConnectKey, Connect-MoveCards,
 # Get-MoveLiveSwitches, Restore-MoveLiveSwitches and the guard of Invoke-VMMove). Whether the Source of a 33012 entry is a card of a
 # planned VM or the card of the running VM is not documented: the world key RepairTouchesSource makes it the live card. ASCII only.
 

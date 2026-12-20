@@ -1,4 +1,4 @@
-# What phase 5 reads about a VM: the VM by its id, its row (the facts of the report's list, plus
+# What step 5 reads about a VM: the VM by its id, its row (the facts of the report's list, plus
 # its folder, its cards, its disk files and its state as Hyper-V reports it), where an id is
 # registered, and whether the cluster cares for it. Read only.
 

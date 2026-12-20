@@ -1,4 +1,4 @@
-# The stand-in world of phase 5, part 2: where the VMs are, Compare-VM and Move-VM. ASCII only.
+# The stand-in world of step 5, part 2: where the VMs are, Compare-VM and Move-VM. ASCII only.
 # Compare-VM never changes anything. Move-VM -CompatibilityReport takes the VM object out of the list of its computer and puts it
 # into the list of the destination (this server: $W.HostVMs, a node: $W.Nodes[fqdn].VMs). With -IncludeStorage its Path and
 # the paths of its disks become the destination folder and the folder it left is gone. Not modelled: the free memory of the

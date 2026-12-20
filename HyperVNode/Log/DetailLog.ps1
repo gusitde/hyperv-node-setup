@@ -4,8 +4,8 @@
 # the time in UTC, the time since the start of the run, the kind and the text; a text of several lines
 # goes on in lines that start with four spaces. The kinds: FACT (the head of the run, Log/Facts.ps1),
 # LINE (what the wizard wrote to the console through its own writers), ASK and ANSWER (every question
-# and how it was answered; a secret answer is "(not shown)"), STEP (the begin and the end of every
-# step), ERROR (the full error, Log/Errors.ps1), EVENT (what Windows logged while a step failed,
+# and how it was answered; a secret answer is "(not shown)"), TASK (the begin and the end of every
+# task), ERROR (the full error, Log/Errors.ps1), EVENT (what Windows logged while a task failed,
 # Log/Events.ps1) and END (the exit code and the total time). END is not the last entry: after it come
 # the LINE that says the Windows events of the run are read, and the FACT of that read (Close-Run).
 # The log never stops, slows or changes a run: every part of it is in try/catch, the first part that
@@ -146,14 +146,16 @@ function Write-DetailAnswer {
     Write-DetailLog -Kind 'ANSWER' -Text $text
 }
 
-# A numbered list as its question (Read-Choice): the question, then every choice with its number or key.
+# A numbered list as its question (Read-Choice): the question, then every choice with its number or key, in the
+# order the list showed them ($KeysFirst: the choices with a key of their own came first).
 function Write-DetailChoice {
-    param([string]$Question, [string[]]$Options, [int]$From, [string[]]$Key = @(), [string[]]$KeyText = @())
+    param([string]$Question, [string[]]$Options, [int]$From, [string[]]$Key = @(), [string[]]$KeyText = @(), [switch]$KeysFirst)
     if (-not (Test-DetailLogOpen)) { return }
     try {
-        $lines = @($Question)
-        for ($i = 0; $i -lt @($Options).Count; $i++) { $lines += ('{0,2}) {1}' -f ($i + $From), $Options[$i]) }
-        for ($k = 0; $k -lt @($Key).Count; $k++) { $lines += ('{0,2}) {1}' -f $Key[$k], $KeyText[$k]) }
+        $numbered = @(for ($i = 0; $i -lt @($Options).Count; $i++) { '{0,2}) {1}' -f ($i + $From), $Options[$i] })
+        $keyed = @(for ($k = 0; $k -lt @($Key).Count; $k++) { '{0,2}) {1}' -f $Key[$k], $KeyText[$k] })
+        $lines = @($Question) + $numbered + $keyed
+        if ($KeysFirst) { $lines = @($Question) + $keyed + $numbered }
         Write-DetailLog -Kind 'ASK' -Text ($lines -join "`n")
     }
     catch { Stop-DetailLog -Why (Get-DetailWhy $_) }

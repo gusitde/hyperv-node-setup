@@ -1,5 +1,5 @@
-# Entry I of the first page: what the folder of an earlier install of the wizard saved is brought
-# into this folder: the answers, the notes of the phases, the scan, the reports, the records and the
+# Helper I of the first page: what the folder of an earlier install of the wizard saved is brought
+# into this folder: the answers, the notes of the steps, the scan, the reports, the records and the
 # logs. The operator names that folder (a folder window where the server has a desktop, else a typed
 # path). The folder is read first: it must hold what a wizard saved, it must lie on this server's
 # own disk, and only administrators may be able to change it, because what is saved there steers the
@@ -10,7 +10,7 @@
 # The files that a run of the wizard saves next to the script, as patterns of their names. Two
 # names of that form are not saved files and are never taken: the example settings file, which is
 # a file of the wizard itself, and HyperV-Node.json, the usual name of the operator's own settings
-# file (way 2), which the wizard only reads. A zip for support is not taken: entry L makes a new one.
+# file (way 2), which the wizard only reads. A zip for support is not taken: helper L makes a new one.
 $script:ImportPatterns = @('HyperV-Node.*', 'HyperV-Node_*')
 $script:ImportOwnSettings = 'HyperV-Node.json'
 $script:ImportNever = @('HyperV-Node.example.json', $script:ImportOwnSettings)
@@ -52,7 +52,7 @@ function Get-ImportStop {
     $there = [System.IO.Path]::GetFullPath($Folder).TrimEnd('\')
     $here = [System.IO.Path]::GetFullPath($Root).TrimEnd('\')
     if ([string]::Equals($there, $here, [System.StringComparison]::OrdinalIgnoreCase)) { return 'that is the folder this wizard runs from' }
-    if (@(Get-ImportNames -Folder $Folder).Count -eq 0) { return "$Folder holds nothing that a wizard saved (no answers, no notes of the phases, no records)" }
+    if (@(Get-ImportNames -Folder $Folder).Count -eq 0) { return "$Folder holds nothing that a wizard saved (no answers, no notes of the steps, no records)" }
     $own = 'what is saved there is not taken. Read those files and copy them yourself if you trust them'
     $place = Get-FolderPlaceProblem -Path $Folder
     if ($place) { return "$Folder ${place}: $own" }
@@ -61,7 +61,7 @@ function Get-ImportStop {
     $clash = @(Get-ImportClash -Folder $Folder -Root $Root)
     if ($clash.Count -gt 0) {
         return "this folder has saved files of its own with another content ($($clash -join ', ')): an import would mix two installs. " +
-            'Start the wizard from a folder unzipped fresh from the zip, or use the update (entry U)'
+            'Start the wizard from a folder unzipped fresh from the zip, or use the update (helper U)'
     }
     return ''
 }
@@ -95,15 +95,15 @@ function Confirm-ImportEntry {
     if ([System.IO.File]::Exists((Join-Path $Folder $ownFile))) {
         Write-Line 'INFO' "It also holds $ownFile, a settings file of your own: that one is not taken. Copy it yourself if you start with -ConfigFile."
     }
-    $why = @('What is saved there steers the next run: the saved answers name the cluster of phase 2, and the record of phase 2 is the source of its undo.',
+    $why = @('What is saved there steers the next run: the saved answers name the cluster of step 2, and the record of step 2 is the source of its undo.',
         'Take it only from the folder of your own earlier install on this server.',
         "The files are copied into this folder ($Root), each compared by SHA-256. The folder they come from is not changed.",
         'A file that this folder holds already is never replaced. A zip for support and a settings file of your own are not taken.',
-        'The wizard ends after the import: start it again, and the first page shows the phases you have done. A no changes nothing.')
+        'The wizard ends after the import: start it again, and the first page shows the steps you have done. A no changes nothing.')
     return (Read-YesNo -Question "Take what the wizard saved in $Folder into this folder?" -Why $why)
 }
 
-# Entry I. Returns 11 when the files are in this folder (the wizard ends: its answers are read at
+# Helper I. Returns 11 when the files are in this folder (the wizard ends: its answers are read at
 # the start), 1 after a FAIL, 2 after a no or when no folder was named.
 function Invoke-ImportEntry {
     param($Cfg)
@@ -120,6 +120,6 @@ function Invoke-ImportEntry {
     catch { Write-Line 'FAIL' "The import did not end: $("$($_.Exception.Message)".Trim()). The files taken until then stay in this folder."; return 1 }
     Write-Line 'OK' "$(@($done.Taken).Count) file(s) are in this folder now, each the same as in $folder (SHA-256)."
     if (@($done.Here).Count -gt 0) { Write-Line 'INFO' "Not taken, because this folder holds them already: $(@($done.Here) -join ', ')" }
-    Write-Line 'INFO' 'The wizard ends now. Start it again: it reads the saved answers, and the first page shows the phases you have done.'
+    Write-Line 'INFO' 'The wizard ends now. Start it again: it reads the saved answers, and the first page shows the steps you have done.'
     return $script:UpdatedCode
 }

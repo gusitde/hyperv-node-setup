@@ -7,16 +7,16 @@ function global:New-HVQuestionsCfg {
     return (Resolve-Config -Bound $Bound).Cfg
 }
 
-# The keys of the settings in the order that phase 1 asks them on a host where Hyper-V runs and the data
+# The keys of the settings in the order that step 1 asks them on a host where Hyper-V runs and the data
 # volume is still to be made (the place is marked with keys, the ports too, the ISO is typed). VMInstallOS
-# (step 1.9) is asked after the ISO, for a Windows guest only.
+# (task 1.9) is asked after the ISO, for a Windows guest only.
 function global:Get-HVAskOrder {
     return @('DriveLetter', 'VolumeLabel', 'MigrationNetwork', 'MaxMigrations', 'SwitchName', 'VMName', 'CpuCount',
         'MemoryGB', 'DiskGB', 'GuestOS', 'VMVlanId', 'TargetVersion', 'IsoPath', 'VMInstallOS')
 }
 
-# The typed answers of phase 1 in that order: Enter for every key, the value of -Typed where one is given.
-# VMInstallOS is answered n unless -Typed gives it: step 1.9 is left out, as in New-HVCfg; it is not asked
+# The typed answers of step 1 in that order: Enter for every key, the value of -Typed where one is given.
+# VMInstallOS is answered n unless -Typed gives it: task 1.9 is left out, as in New-HVCfg; it is not asked
 # (and not in the list) when -Typed makes the guest Linux. -Skip leaves out the keys that the command line gave.
 function global:New-HVAnswerList {
     param([hashtable]$Typed = @{}, [string[]]$Skip = @())
@@ -29,8 +29,8 @@ function global:New-HVAnswerList {
     return $list
 }
 
-# Runs phase 1 with the questions: the typed answers first, then yes to everything that is left (the go
-# question and one question for each step). Returns the exit code.
+# Runs step 1 with the questions: the typed answers first, then yes to everything that is left (the go
+# question and one question for each task). Returns the exit code.
 function global:Invoke-HVQuestionsRun {
     param($Cfg, [string[]]$Answers)
     Set-HVAnswers $Answers
@@ -53,6 +53,6 @@ function global:Read-HVAnswersFile {
 
 # Extra mocks of these tests, called in BeforeEach after Install-HVMocks.
 function global:Install-HVMocksExtraSettings {
-    # Phase 2 is not what these tests are about: the question of the cluster must never be reached from phase 1.
+    # Step 2 is not what these tests are about: the question of the cluster must never be reached from step 1.
     Mock Request-WizardCluster { Add-HVCall 'Request-WizardCluster'; 0 }
 }

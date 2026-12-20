@@ -1,11 +1,11 @@
-# Phase 5, flow T (the path proof): the cluster's care. T.3 puts the test VM under the care of the cluster, T.4 notes what Hyper-V answers
+# Step 5, flow T (the path proof): the cluster's care. T.3 puts the test VM under the care of the cluster, T.4 notes what Hyper-V answers
 # for it, T.5 takes it away again. The proof says what the care came to: proven, skipped or failed with its reason, never "not tried" for
-# a care that failed. The steps are T.3 to T.7 of flow T.
+# a care that failed. The tasks are T.3 to T.7 of flow T.
 
 BeforeAll { . (Join-Path $PSScriptRoot 'Helpers/Load.ps1') }
 AfterAll { Restore-HVEnvironment }
 
-Describe 'the care steps skipped: a no to T.3 leaves the care out and the proof says it was not tried' {
+Describe 'the care tasks skipped: a no to T.3 leaves the care out and the proof says it was not tried' {
     BeforeAll {
         Initialize-HVProofTest
         $script:Run = Invoke-HVProof -Answers @('1', '1', '1', 'y', 'y', 'n', 'y')
@@ -16,7 +16,7 @@ Describe 'the care steps skipped: a no to T.3 leaves the care out and the proof 
         foreach ($n in 3, 4, 5) { (Get-HVConsoleMatch "^  T\.$n +.* +SKIP +\d\d:\d\d").Count | Should -Be 1 -Because "T.$n" }
         foreach ($n in 1, 2, 6, 7) { (Get-HVConsoleMatch "^  T\.$n +.* +OK +\d\d:\d\d").Count | Should -Be 1 -Because "T.$n" }
         $global:HVPrompts.Count | Should -Be 7
-        (Get-HVLineMatch '^INFO T\.3 .*not done, by your answer\. Nothing was changed by this step\.').Count | Should -Be 1
+        (Get-HVLineMatch '^INFO T\.3 .*not done, by your answer\. Nothing was changed by this task\.').Count | Should -Be 1
         (Get-HVLineMatch '^INFO T\.4 .*not done, the test VM has no cluster role').Count | Should -Be 1
         (Get-HVLineMatch '^INFO T\.5 .*not done, the test VM has no cluster role').Count | Should -Be 1
     }
@@ -55,7 +55,7 @@ Describe 'the care failed at T.3: the cluster role cannot be made from this serv
     It 'ends the flow with 3 at T.3, counts the move and the one try, and leaves the test VM running on the node' {
         $script:Run.Exit | Should -Be 3
         $script:Run.Calls | Should -Be @('Move-VM', 'Add-ClusterVirtualMachineRole')
-        (Get-HVLineMatch '^FAIL Step T\.3 Under the cluster''s care failed: The cluster API refused the role \(0x80070005\)').Count | Should -Be 1
+        (Get-HVLineMatch '^FAIL Task T\.3 Under the cluster''s care failed: The cluster API refused the role \(0x80070005\)').Count | Should -Be 1
         Get-HVProofPlaces | Should -Contain 'VM01@azl-n1=Running'
         Get-HVProofOthers | Should -Be $global:HVProofOthers0
         Get-HVProofPlaces | Should -Not -Contain 'VM01@host=Running'
@@ -90,7 +90,7 @@ Describe 'the care failed at T.3: making the role leaves the test VM stopped' {
         $global:HVWorld.RoleAddStops = $true
         $run = Invoke-HVProof
         $run.Exit | Should -Be 3
-        (Get-HVLineMatch '^FAIL Step T\.3 .*VM01 is Off now \(its role is Online\)').Count | Should -Be 1
+        (Get-HVLineMatch '^FAIL Task T\.3 .*VM01 is Off now \(its role is Online\)').Count | Should -Be 1
         $run.Calls | Should -Be @('Move-VM', 'Add-ClusterVirtualMachineRole')
         @((Get-HVProofRecord).moves)[0].care | Should -Be 'failed'
         @((Get-HVProofRecord).moves)[0].careWhy | Should -Be 'making its role left it Off (its role is Online)'
@@ -107,7 +107,7 @@ Describe 'the care failed at T.5: the cluster stops the test VM when its role go
     }
     It 'fails the check with the sentence of the design, counts the removal once and leaves the VM Off on the node without a role' {
         $script:Run.Exit | Should -Be 3
-        (Get-HVLineMatch '^FAIL Step T\.5 .*VM01 is Off now: this cluster stops a VM that leaves its care').Count | Should -Be 1
+        (Get-HVLineMatch '^FAIL Task T\.5 .*VM01 is Off now: this cluster stops a VM that leaves its care').Count | Should -Be 1
         $script:Run.Calls | Should -Be @('Move-VM', 'Add-ClusterVirtualMachineRole', 'Remove-ClusterGroup')
         Get-HVProofPlaces | Should -Contain 'VM01@azl-n1=Off'
         Get-HVProofOthers | Should -Be $global:HVProofOthers0
@@ -151,7 +151,7 @@ Describe 'the care failed at T.5: the removal itself throws' {
     }
     It 'fails with the error line, leaves the VM running on the node under the care of the cluster, and notes the care as failed' {
         $script:Run.Exit | Should -Be 3
-        (Get-HVLineMatch '^FAIL Step T\.5 .*failed: Access is denied').Count | Should -Be 1
+        (Get-HVLineMatch '^FAIL Task T\.5 .*failed: Access is denied').Count | Should -Be 1
         $script:Run.Calls | Should -Be @('Move-VM', 'Add-ClusterVirtualMachineRole', 'Remove-ClusterGroup')
         Get-HVProofPlaces | Should -Contain 'VM01@azl-n1=Running'
         Get-HVProofOthers | Should -Be $global:HVProofOthers0
@@ -185,7 +185,7 @@ Describe 'T.4: what Hyper-V answers for the test VM under the cluster''s care is
         @(@($record.moves)[0].clustered.ids) | Should -Be @(33024, 33001)
         $run.Calls | Should -Be @('Move-VM', 'Add-ClusterVirtualMachineRole', 'Remove-ClusterGroup', 'Move-VM')
     }
-    It 'notes the first line of the error when Compare-VM throws, never fails the step, and the care is still proven' {
+    It 'notes the first line of the error when Compare-VM throws, never fails the task, and the care is still proven' {
         $global:HVWorld.MoveClusteredRefusal = 'The operation failed with 0x80070005'
         $run = Invoke-HVProof
         $run.Exit | Should -Be 0
@@ -219,7 +219,7 @@ Describe 'the cluster moves the test VM to another node before T.5 removes its r
     It 'refuses the removal and changes nothing: no Remove-ClusterGroup was counted, the VM is on the other node' {
         $script:Run.Exit | Should -Be 3
         $script:Run.Calls | Should -Be @('Move-VM', 'Add-ClusterVirtualMachineRole')
-        (Get-HVLineMatch '^FAIL Step T\.5 .*the cluster moved VM01 to AZL-N2 .*nothing was changed').Count | Should -Be 1
+        (Get-HVLineMatch '^FAIL Task T\.5 .*the cluster moved VM01 to AZL-N2 .*nothing was changed').Count | Should -Be 1
         Get-HVProofPlaces | Should -Contain 'VM01@azl-n2=Running'
         Get-HVProofOthers | Should -Be $global:HVProofOthers0
     }
@@ -245,7 +245,7 @@ Describe 'the cluster moves the test VM away at once, while T.3 makes its role' 
         $run = Invoke-HVProof
         $run.Exit | Should -Be 3
         $run.Calls | Should -Be @('Move-VM', 'Add-ClusterVirtualMachineRole')
-        $line = @(Get-HVLineMatch '^FAIL Step T\.3 ')
+        $line = @(Get-HVLineMatch '^FAIL Task T\.3 ')
         $line.Count | Should -Be 1
         $line[0] | Should -Not -Match 'VM01 is  now'
         $line[0] | Should -Match 'VM01 is \S+.* now'

@@ -5,7 +5,7 @@
 function Add-ReadinessMigrationOnRow {
     param($VMHost, [scriptblock]$Add)
     if ($VMHost.VirtualMachineMigrationEnabled) { & $Add 'Live migration on' 'PASS' "up to $($VMHost.MaximumVirtualMachineMigrations) at a time" }
-    else { & $Add 'Live migration on' 'FAIL' 'off: phase 1 turns it on (step 1.5)' }
+    else { & $Add 'Live migration on' 'FAIL' 'off: step 1 turns it on (task 1.5)' }
 }
 
 # Check 9: a live migration travels over SMB.

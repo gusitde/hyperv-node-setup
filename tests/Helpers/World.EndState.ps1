@@ -1,7 +1,7 @@
-# The finished host: every phase 1 step is done and the test VM VM01 is built. ASCII only.
+# The finished host: every step 1 task is done and the test VM VM01 is built. ASCII only.
 
-# The test VM as phase 1 leaves it: off, version 10.0, its disk on V: with a system on it (11 GB written, so step 1.9 has
-# nothing to do), an empty DVD drive, and the DVD drive as its first boot device (step 1.8 sets that).
+# The test VM as step 1 leaves it: off, version 10.0, its disk on V: with a system on it (11 GB written, so task 1.9 has
+# nothing to do), an empty DVD drive, and the DVD drive as its first boot device (task 1.8 sets that).
 function global:Add-HVReadyVM {
     param($W, [string]$SwitchName = 'ExtSwitch')
     $W.VM = [pscustomobject]@{

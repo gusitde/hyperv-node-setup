@@ -44,7 +44,7 @@ function New-ReportData {
 }
 
 # Marks every VM of the cluster against this host, from what the scan holds: what stops it, what
-# needs a step first, whether it is in the fit.
+# needs a task first, whether it is in the fit.
 function Set-ReportMarks {
     param($HostSide, $Scan)
     foreach ($row in @($Scan.Rows)) {

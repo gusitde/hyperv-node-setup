@@ -1,4 +1,4 @@
-# Phase 5, flow T (the path proof): refusals (not one changing command ran), a move that fails at T.2 and on the way back, and the repair of
+# Step 5, flow T (the path proof): refusals (not one changing command ran), a move that fails at T.2 and on the way back, and the repair of
 # Hyper-V's report that changes the running VM. It covers what stops a move and the signed-in account.
 
 BeforeAll { . (Join-Path $PSScriptRoot 'Helpers/Load.ps1') }
@@ -13,7 +13,7 @@ Describe 'a refusal changes nothing: no changing command, no record, the test VM
         $run.Exit | Should -Be 3
         $said = "^FAIL VM01 is $State`: the proof is of a move while the VM runs\. Start it \(Start-VM -Name 'VM01'; it needs no operating system for this\)"
         (Get-HVLineMatch ($said + " and choose 'Prove the path' again\.$")).Count | Should -Be 1
-        (Get-HVLineMatch '^FAIL Step T\.1 Check failed: .*Nothing was moved\.').Count | Should -Be 1
+        (Get-HVLineMatch '^FAIL Task T\.1 Check failed: .*Nothing was moved\.').Count | Should -Be 1
         Get-HVProofText | Should -Not -Match 'Move running VMs although'
         $global:HVPrompts.Count | Should -Be 4 -Because 'the check only reads: it can be tried again in place, and that is asked'
         $run.Calls.Count | Should -Be 0
@@ -24,7 +24,7 @@ Describe 'a refusal changes nothing: no changing command, no record, the test VM
         $script:W.HostVMs = @()
         $run = Invoke-HVProof
         $run.Exit | Should -Be 1
-        (Get-HVLineMatch '^FAIL There is no VM named VM01 on this server: phase 1 builds it\. Nothing was moved\.').Count | Should -Be 1
+        (Get-HVLineMatch '^FAIL There is no VM named VM01 on this server: step 1 builds it\. Nothing was moved\.').Count | Should -Be 1
         $global:HVPrompts.Count | Should -Be 1
         $run.Calls.Count | Should -Be 0
     }
@@ -98,7 +98,7 @@ Describe 'a refusal changes nothing: no changing command, no record, the test VM
         $run = Invoke-HVProof
         $run.Exit | Should -Be 3
         (Get-HVLineMatch $Say).Count | Should -Be 1
-        (Get-HVLineMatch '^FAIL Step T\.1 Check failed: 1 reason\(s\) stop the proof \(the FAIL lines above\)\. Nothing was moved\.').Count | Should -Be 1
+        (Get-HVLineMatch '^FAIL Task T\.1 Check failed: 1 reason\(s\) stop the proof \(the FAIL lines above\)\. Nothing was moved\.').Count | Should -Be 1
         $run.Calls.Count | Should -Be 0
         Get-HVProofRecord | Should -BeNullOrEmpty
         Get-HVProofPlaces | Should -Contain 'VM01@host=Running'
@@ -123,7 +123,7 @@ Describe 'a move that fails at T.2' {
         $run = Invoke-HVProof
         $run.Exit | Should -Be 3
         $run.Calls | Should -Be @('Move-VM')
-        (Get-HVLineMatch '^FAIL Step T\.2 To the node failed: The migration failed: 0x8009030E').Count | Should -Be 1
+        (Get-HVLineMatch '^FAIL Task T\.2 To the node failed: The migration failed: 0x8009030E').Count | Should -Be 1
         $m = @((Get-HVProofRecord).moves)
         $m.Count | Should -Be 1
         $m[0].way | Should -Be 'test to the cluster'
@@ -159,7 +159,7 @@ Describe 'a move that fails at T.2' {
         $script:W.MoveLeavesTwin = @('VM01')
         $run = Invoke-HVProof
         $run.Exit | Should -Be 3
-        (Get-HVLineMatch '^FAIL Step T\.2 .*VM01 is registered on this server and on AZL-N1: a twin\. Two copies of one VM must never run').Count |
+        (Get-HVLineMatch '^FAIL Task T\.2 .*VM01 is registered on this server and on AZL-N1: a twin\. Two copies of one VM must never run').Count |
             Should -Be 1
         $run.Calls | Should -Be @('Move-VM')
     }
@@ -167,7 +167,7 @@ Describe 'a move that fails at T.2' {
         Set-HVMoveRecordBlock -Part write
         $run = Invoke-HVProof
         $run.Exit | Should -Be 3
-        (Get-HVLineMatch '^FAIL Step T\.2 To the node failed: the record could not be saved in .*HyperV-Node\.moves\.json: nothing is changed').Count |
+        (Get-HVLineMatch '^FAIL Task T\.2 To the node failed: the record could not be saved in .*HyperV-Node\.moves\.json: nothing is changed').Count |
             Should -Be 1
         $run.Calls.Count | Should -Be 0
         Get-HVProofPlaces | Should -Contain 'VM01@host=Running'
@@ -186,7 +186,7 @@ Describe 'a move that fails on the way back' {
         $run = Invoke-HVProof -Answers @('1', 'y', 'y')
         $run.Exit | Should -Be 3
         $run.Calls | Should -Be @('Move-VM')
-        (Get-HVLineMatch '^FAIL Step T\.6 Back to this server failed: The migration failed: 0x8009030E').Count | Should -Be 1
+        (Get-HVLineMatch '^FAIL Task T\.6 Back to this server failed: The migration failed: 0x8009030E').Count | Should -Be 1
         $back = @((Get-HVProofRecord).moves)[-1]
         $back.way | Should -Be 'test back'
         $back.result | Should -Be 'not moved: The migration failed: 0x8009030E'
@@ -204,7 +204,7 @@ Describe 'a move that fails on the way back' {
         $script:W.MoveLeavesTwin = @('VM01')
         $run = Invoke-HVProof -Answers @('1', 'y', 'y')
         $run.Exit | Should -Be 3
-        (Get-HVLineMatch '^FAIL Step T\.6 .*VM01 is registered on this server and on AZL-N1: a twin').Count | Should -Be 1
+        (Get-HVLineMatch '^FAIL Task T\.6 .*VM01 is registered on this server and on AZL-N1: a twin').Count | Should -Be 1
         (Get-HVProofRecord).proof | Should -BeNullOrEmpty
     }
     It 'a node that is draining on the way back fails T.6 in its Ready: nothing is counted, the test VM stays, no proof' {
@@ -212,7 +212,7 @@ Describe 'a move that fails on the way back' {
         $run = Invoke-HVProof -Answers @('1', 'y', 'y')
         $run.Exit | Should -Be 3
         $run.Calls.Count | Should -Be 0
-        (Get-HVLineMatch '^FAIL Step T\.6 .*the way back cannot be made now: AZL-N1 is being drained now').Count | Should -Be 1
+        (Get-HVLineMatch '^FAIL Task T\.6 .*the way back cannot be made now: AZL-N1 is being drained now').Count | Should -Be 1
         Get-HVProofPlaces | Should -Contain 'VM01@azl-n1=Running'
         Get-HVProofOthers | Should -Be $global:HVProofOthers0
         (Get-HVProofRecord).proof | Should -BeNullOrEmpty
@@ -233,7 +233,7 @@ Describe 'the way back is refused by its own check' {
         $run = Invoke-HVProof
         $run.Exit | Should -Be 3
         $run.Calls | Should -Be @('Move-VM', 'Add-ClusterVirtualMachineRole', 'Remove-ClusterGroup')
-        $said = '^FAIL Step T\.6 .*the way back cannot be made now: the folder for it on this server is there already and holds files'
+        $said = '^FAIL Task T\.6 .*the way back cannot be made now: the folder for it on this server is there already and holds files'
         (Get-HVLineMatch ($said + ': disk\.avhdx, x\.bin')).Count | Should -Be 1
         Get-HVProofPlaces | Should -Contain 'VM01@azl-n1=Running'
         Get-HVProofOthers | Should -Be $global:HVProofOthers0
@@ -254,7 +254,7 @@ Describe 'the repair of Hyper-V''s report changes the running VM' {
         $c = @(Get-HVMoveCalls 'Connect-VMNetworkAdapter')
         $c[0].Args.SwitchName | Should -Be 'NodeSw'
         $c[1].Args.SwitchName | Should -Be 'ExtSwitch'
-        $said = '^FAIL Step T\.2 To the node failed: repairing Hyper-V''s report changed the running VM \(card Network Adapter\); '
+        $said = '^FAIL Task T\.2 To the node failed: repairing Hyper-V''s report changed the running VM \(card Network Adapter\); '
         (Get-HVLineMatch ($said + 'it was put back at once\. Nothing was moved\.')).Count | Should -Be 1
         (Get-HVMoveVmOn -W $script:W -Where 'host' -Name 'VM01').TestNics[0].SwitchName | Should -Be 'ExtSwitch'
         @(Get-HVMoveCalls 'Move-VM').Count | Should -Be 0
@@ -288,9 +288,9 @@ Describe 'a node that is draining when the unfinished proof starts at T.5' {
         $run = Invoke-HVProof -Answers @('1', 'y', 'y', 'y')
         $run.Calls.Count | Should -Be 0
         $run.Exit | Should -Not -Be 0
-        (Get-HVLineMatch '^INFO T\.5 Out of the cluster''s care: not done, AZL-N1 is being drained now\. Nothing was changed by this step\.').Count |
+        (Get-HVLineMatch '^INFO T\.5 Out of the cluster''s care: not done, AZL-N1 is being drained now\. Nothing was changed by this task\.').Count |
             Should -Be 1
-        (Get-HVLineMatch '^INFO T\.6 Back to this server: not done, AZL-N1 is being drained now\. Nothing was changed by this step\.').Count |
+        (Get-HVLineMatch '^INFO T\.6 Back to this server: not done, AZL-N1 is being drained now\. Nothing was changed by this task\.').Count |
             Should -Be 1
         (Get-HVProofRecord).proof | Should -BeNullOrEmpty
         Get-HVProofPlaces | Should -Contain 'VM01@azl-n1=Running'

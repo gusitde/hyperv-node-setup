@@ -1,11 +1,11 @@
-# The stand-in world of phase 5, part 6: the cluster roles, the shared volumes and the storage pool under them. ASCII only.
+# The stand-in world of step 5, part 6: the cluster roles, the shared volumes and the storage pool under them. ASCII only.
 # The storage of a node is read over CIM (namespace root\Microsoft\Windows\Storage) from the tables of the node:
 #   $W.Nodes[fqdn].VDisks   MSFT_VirtualDisk: FriendlyName, ProvisioningType (1 thin, 2 fixed), AllocatedSize, FootprintOnPool,
 #                           NumberOfDataCopies, ResiliencySettingName, HealthStatus, PoolName ('' = the pool of the node)
 #   $W.Nodes[fqdn].Pools    MSFT_StoragePool: FriendlyName, Size, AllocatedSize, ThinProvisioningAlertThresholds, IsPrimordial, TestDisks
 #   a pool's TestDisks      MSFT_PhysicalDisk: Size, Usage (1 auto, 5 journal)
 # Get-CimAssociatedInstance goes from a virtual disk to its pool and from a pool to its disks. The health of a virtual disk is also
-# what the old table $W.VDisks says (the health read of phase 3 and of the destination): a status other than 0 in either wins.
+# what the old table $W.VDisks says (the health read of step 3 and of the destination): a status other than 0 in either wins.
 # Per node: VDiskCimThrow (text: the virtual disks cannot be read, the health too), PoolCimThrow (text: pools, their disks and
 # the association cannot be read).
 

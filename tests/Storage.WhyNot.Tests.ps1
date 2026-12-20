@@ -27,13 +27,13 @@ Describe 'Why-not lines: a disk that is skipped' {
         $script:D1.IsOffline = $true
         $null = Get-HVCands
         $script:StorageWhyNot[0].Text | Should -Match 'it is offline\..*Set-Disk -Number 1 -IsOffline \$false'
-        $script:StorageWhyNot[0].Text | Should -Match 'then choose phase 1 again\.$'
+        $script:StorageWhyNot[0].Text | Should -Match 'then choose step 1 again\.$'
     }
     It 'read-only' {
         $script:D1.IsReadOnly = $true
         $null = Get-HVCands
         $script:StorageWhyNot[0].Text | Should -Match 'it is read-only\..*Set-Disk -Number 1 -IsReadOnly \$false'
-        $script:StorageWhyNot[0].Text | Should -Match 'then choose phase 1 again\.$'
+        $script:StorageWhyNot[0].Text | Should -Match 'then choose step 1 again\.$'
     }
     It 'a disk under 100 GB that is skipped gives no line' {
         $script:D1.Size = [int64]50GB

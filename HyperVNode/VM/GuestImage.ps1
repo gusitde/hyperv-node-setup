@@ -1,4 +1,4 @@
-# Step 1.9, the image: the operating system is put onto the empty disk of the test VM from the
+# Task 1.9, the image: the operating system is put onto the empty disk of the test VM from the
 # installation ISO, without the pages of Windows Setup. The image of the chosen edition is copied to
 # the disk as it is (Windows Setup does the same), the boot files are written, and an answer file
 # tells Windows what it would otherwise ask at its first start (VM/GuestAnswer.ps1).
@@ -54,7 +54,7 @@ function Get-ImageLanguage {
 
 # True when a disk file that is not small holds nothing all the same: the VM is off, its disk is
 # opened read-only without a drive letter, and Windows shows it as not initialized. That is what
-# step 1.9 leaves when it fails after the image was put on: Install-GuestImage empties the disk
+# task 1.9 leaves when it fails after the image was put on: Install-GuestImage empties the disk
 # again, but the file does not shrink. A disk that cannot be opened is not known to be empty, and
 # only a disk that this function opened is closed by it.
 function Test-GuestDiskBlank {
@@ -83,7 +83,7 @@ function Test-GuestDiskEmpty {
     return (Test-GuestDiskBlank -Cfg $Cfg -Vhd "$($drive.Path)")
 }
 
-# True when step 1.9 has work: the settings ask for it, the guest is Windows, and the VM is not
+# True when task 1.9 has work: the settings ask for it, the guest is Windows, and the VM is not
 # there yet or its disk is still empty.
 function Test-GuestInstallDue {
     param($Cfg, [bool]$VmExists)
@@ -218,7 +218,7 @@ function Copy-GuestImage {
 # Mounts the disk of the VM, makes sure it is empty, makes its partitions, puts the image and the
 # answer file on it, and lets go of the disk again whatever happens. When it fails after the
 # partitions were made, they are taken off again: the disk was empty before, and it is empty again,
-# so the step can be chosen again. $Guest: what Windows is told at its first start (New-GuestPlan).
+# so the task can be chosen again. $Guest: what Windows is told at its first start (New-GuestPlan).
 function Install-GuestImage {
     param([string]$Vhd, [string]$ImageFile, [int]$Index, $Guest)
     $disk = Mount-VHD -Path $Vhd -NoDriveLetter -Passthru -ErrorAction Stop | Get-Disk

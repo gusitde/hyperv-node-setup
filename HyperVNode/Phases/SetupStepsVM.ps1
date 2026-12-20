@@ -1,7 +1,7 @@
-# Phase 1, the steps 1.5 to 1.8 and 1.10: what is done when Hyper-V runs (1.9 is in SetupStepsGuest). While it does not run yet they
+# Step 1, the tasks 1.5 to 1.8 and 1.10: what is done when Hyper-V runs (1.9 is in SetupStepsGuest). While it does not run yet they
 # are still to do, and the results table shows them as LEFT.
 
-# Step 1.5: Hyper-V's folders and the live-migration settings of this host.
+# Task 1.5: Hyper-V's folders and the live-migration settings of this host.
 function New-SetupStepHost {
     param($Cfg, $State)
     $changes = @($State.HostChanges | ForEach-Object { "  $_" })
@@ -15,7 +15,7 @@ function New-SetupStepHost {
     return (New-FlowStep @step)
 }
 
-# What step 1.6 does, in lines: a new switch on the marked ports, or the VLAN move to finish.
+# What task 1.6 does, in lines: a new switch on the marked ports, or the VLAN move to finish.
 function Get-SetupSwitchWhat {
     param($Cfg, $State)
     if ($State.SwitchState -eq 'ready') {
@@ -33,7 +33,7 @@ function Get-SetupSwitchWhat {
     return $what
 }
 
-# Step 1.6: the external virtual switch.
+# Task 1.6: the external virtual switch.
 function New-SetupStepSwitch {
     param($Cfg, $State)
     $todo = ($State.SwitchState -ne 'ready' -or @($State.FinishRows).Count -gt 0)
@@ -48,7 +48,7 @@ function New-SetupStepSwitch {
     return (New-FlowStep @step)
 }
 
-# Step 1.7: the installation ISO is copied to the data volume.
+# Task 1.7: the installation ISO is copied to the data volume.
 function New-SetupStepIso {
     param($Cfg, $State)
     $source = Get-SetupIsoPath -Cfg $Cfg -Target $State.Target
@@ -61,7 +61,7 @@ function New-SetupStepIso {
     return (New-FlowStep @step)
 }
 
-# Step 1.8: the test VM.
+# Task 1.8: the test VM.
 function New-SetupStepVM {
     param($Cfg, $State)
     if ($State.VmExists -and @($State.VmOutside).Count -gt 0) { return (New-SetupStepVMHome -Cfg $Cfg -State $State) }
@@ -79,12 +79,12 @@ function New-SetupStepVM {
     return (New-FlowStep @step)
 }
 
-# Step 1.10: the readiness list of the test VM and of this host. It only reads.
+# Task 1.10: the readiness list of the test VM and of this host. It only reads.
 function New-SetupStepVerify {
     $step = @{ Id = '1.10'; Name = 'Verify'
         What = 'reads the readiness checks of the test VM and of this host (the list READY TO MOVE?).'
-        Why = 'the phase is done when the server shows it, not when the commands ran. A FAIL in the list is work for later:',
-        'the ISO leaves the VM after its operating system is installed, and phase 2 links the cluster.' }
+        Why = 'the step is done when the server shows it, not when the commands ran. A FAIL in the list is work for later:',
+        'the ISO leaves the VM after its operating system is installed, and step 2 links the cluster.' }
     $step.Action = { param($c) $c.Ready = @(Get-ReadinessReport $c.Cfg); $null = Write-Readiness $c.Ready }
     $step.Check = { param($c) Test-SetupReady -State $c }
     return (New-FlowStep @step)

@@ -1,4 +1,4 @@
-# Phase 5, the destination of a move read now (Move/Targets.ps1): this server and a node with a shared volume. What could not be read
+# Step 5, the destination of a move read now (Move/Targets.ps1): this server and a node with a shared volume. What could not be read
 # is kept with the first line of its error, so that a blocker that needs it stops the move; a volume is read again each time, so that
 # the second of two VMs sees what the first one used. All reads: no changing command ever runs. ASCII only.
 
@@ -233,11 +233,11 @@ Describe 'Get-NodeMoveTarget and Set-NodeTargetVolume: a node with a volume, rea
         $pool[0].What | Should -Be 'the storage pool of C:\ClusterStorage\Volume1'
         $pool[0].Why | Should -Be 'The pool service is stopped'
     }
-    It 'versions that the node did not name when phase 5 started: an unread fact' {
+    It 'versions that the node did not name when step 5 started: an unread fact' {
         $script:Node.Facts.Versions = @()
         $t = Get-NodeMoveTarget -Node $script:Node -Volume $script:V1 -Nodes 3
         $t.Unread[0].What | Should -Be 'the configuration versions it runs'
-        $t.Unread[0].Why | Should -Be 'it named none when phase 5 started'
+        $t.Unread[0].Why | Should -Be 'it named none when step 5 started'
     }
     It 'a memory and a list of VMs that cannot be read: unread, with the first line, the memory only for a running VM' {
         $script:W.Nodes['azl-n1.corp.example'].CimFails = @{ Win32_OperatingSystem = "Access denied`nmore" }

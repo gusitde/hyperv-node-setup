@@ -3,12 +3,12 @@
  HYPER-V NODE SETUP 
 ███▓▓▓▒▒▒░░░
   Dell host to Hyper-V node, linked with Azure Local  
-V 2.1.1
+V 2.5.0
   set up ─ link ─ scan ─ report ─ move
   Every run is logged next to the script  -  Ctrl+C exits at any time
   ──────────────────────────────────────────────────────────────────────
 
-  This walks you through one phase at a time. Nothing is changed without
+  This walks you through one step at a time. Nothing is changed without
   showing you first and asking.
 
 ==== SERVER ==================================================================
@@ -23,20 +23,47 @@ V 2.1.1
 
   What would you like to do?
 
-     1) Phase 1 - Set up this node         not run yet
-     2) Phase 2 - Link with the cluster    not run yet
-     3) Phase 3 - Scan both sides          not run yet
-     4) Phase 4 - Create the report        not run yet
-     5) Phase 5 - Move VMs                 not run yet
-     6) Check the test VM: is it ready to move?
-     7) Prepare the test VM for a move (the ISO leaves it)
-     8) Settings: show them, or have the questions asked again
-     9) Exit
+  Helpers
+     R) Day 0: validate this server and this account before anything else (it only reads)
+     D) Storage: make a RAID drive for the VMs (before step 1, only where it is needed)
+     T) Check the test VM: is it ready to move?
+     P) Prepare the test VM for a move (the ISO leaves it)
+     F) Fix issues: helpers for what the report found on the VMs (each is explained and asked)
+     S) Settings: show them, or have the questions asked again
+     L) Logs: collect them in one zip for support (it only reads, and writes one zip file)
+     U) Update: put a newer version of the wizard into this folder (what you have done stays)
+     I) Import: bring what an earlier install saved into this folder (its folder is not changed)
+     X) Exit
+
+  Chapter 1 - The loaner: prepare it, scan the workloads, move the first workloads
+     1) Step 1 - Set up this node            not run yet
+     2) Step 2 - Link with the cluster       not run yet
+     3) Step 3 - Scan both sides             not run yet
+     4) Step 4 - Create the report           not run yet
+     5) Step 5 - Move VMs                    not run yet
+     6) Step 6 - Migration report            not run yet
+
+  Chapter 2 - The new cluster: free one node, build the cluster on it, bring the others over
+     7) Step 7 - Check the requirements      not run yet
+     8) Step 8 - Give the rights             not run yet
+     9) Step 9 - Set the parameters          not run yet
+    10) Step 10 - Check the plan             not run yet
+    11) Step 11 - Pause one node             not run yet
+    12) Step 12 - Hand over the paused node  not run yet
+    13) Step 13 - Check a server             not run yet
+    14) Step 14 - Install a server           not run yet
+    15) Step 15 - Form the cluster           not run yet
+    16) Step 16 - Add a server               not run yet
+    17) Step 17 - Take down the old cluster  not run yet
+
+  Marks: √ done   ! not complete, stopped or failed   ~ has dry-run tasks   no mark: not run yet
+  Status: chapter 1: 0 of 6 steps done; chapter 2: 0 of 11 steps done
 
   ASK       choice # [1]
   TYPED 1
+  OK    checked for step 1: present on HV-NODE-01: 11 modules, 1 feature, 3 programs; not present: feature Hyper-V, feature Hyper-V-PowerShell (task 1.4 installs them, after asking) - each is named in the detail log
 
--- Phase 1 - Set up this node ------------------------------------------------
+-- Step 1 - Set up this node -------------------------------------------------
   Turns this server into a Hyper-V node with one test VM: the ports, the place for the VMs, the firewall,
   the Hyper-V role, the host settings, the virtual switch, the ISO and the VM. It changes this server only.
 
@@ -137,8 +164,13 @@ Disk1 7.00 TB RAW disk: ERASED and set up whole (GPT, NTFS 64 KB) -   disk 1 DEL
   ASK     > (Enter cancels)
   TYPED C:\Program Files\HyperV-Node-Setup\WS2022.iso
 
+  Install the operating system into the test VM by itself, from the ISO? (y/n)
+  With y the wizard puts Windows from the ISO onto the disk of the VM, starts the VM and gives it its address: nothing is typed inside the VM. With n the VM is built with the ISO in its DVD drive, and you install it yourself.
+  ASK     > [y]
+  TYPED n
+
   Restart Windows by itself after the Hyper-V role is installed? (y/n)
-  The role needs one restart. With n you restart the server yourself; then phase 1 is chosen again.
+  The role needs one restart. With n you restart the server yourself; then step 1 is chosen again.
   ASK     > [n]
   TYPED n
   INFO  Answers saved in C:\Program Files\HyperV-Node-Setup\HyperV-Node.answers.json
@@ -154,18 +186,19 @@ Disk1 7.00 TB RAW disk: ERASED and set up whole (GPT, NTFS 64 KB) -   disk 1 DEL
   TODO  1.1 Ports: rename 'Ethernet 1' -> Port1, 'Ethernet 2' -> Port2
   TODO  1.2 Storage: ERASE the RAW disk 1 DELL VD1 (7.00 TB, RAID) and set it up as V: 'HyperV-Data' (GPT, NTFS 64 KB); Hyper-V's folders go to V:\Hyper-V
   TODO  1.3 Firewall: add HVNode-LiveMigration-TCP-6600, HVNode-SMB-TCP-445
-  TODO  1.4 Hyper-V: install the role with its tools (Windows must restart; then phase 1 is chosen again)
-  INFO  1.5 to 1.8 Host settings, switch, ISO and VM: after Hyper-V runs (phase 1 is chosen again then). Their settings are checked now:
+  TODO  1.4 Hyper-V: install the role with its tools (Windows must restart; then step 1 is chosen again)
+  INFO  1.5 to 1.8 Host settings, switch, ISO and VM: after Hyper-V runs (step 1 is chosen again then). Their settings are checked now:
   INFO  1.6 Switch: 'ExtSwitch' on Port1 (Intel E810-XXV #1, 10.10.50.5); then the host's address and gateway must answer
   TODO  1.7 ISO: copy C:\Program Files\HyperV-Node-Setup\WS2022.iso to V:\ISO
   TODO  1.8 VM: VM01, Gen 2, version 10.0, 4 vCPU, 8 GB, 127 GB disk on V:, processor compatibility on, Secure Boot (Windows), no VLAN
+  INFO  1.9 Operating system: installed by you from the ISO in the DVD drive (VMInstallOS is n)
 
-  Go through the steps now? Each change is explained and asked on its own before it is made.
+  Go through the tasks now? Each change is explained and asked on its own before it is made.
   ASK     > [y/N]
   TYPED y
 
-  STEP 1/9  1.1  Ports  [CHANGES THIS SERVER]
-  [░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░]  0/9 steps
+  TASK 1/9  1.1  Ports  [CHANGES THIS SERVER]
+  [░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░]  0/9 tasks
       What: gives every physical network port a short name, in hardware order:
               'Ethernet 1' -> Port1
               'Ethernet 2' -> Port2
@@ -173,15 +206,15 @@ Disk1 7.00 TB RAW disk: ERASED and set up whole (GPT, NTFS 64 KB) -   disk 1 DEL
             Addresses and VLANs do not change. The iDRAC USB card keeps its name.
       Command: Rename-NetAdapter, once per port
 
-  Run this step?
+  Run this task?
   ASK     > [y/N]
   TYPED y
   INFO  Old and new port names are kept in C:\Program Files\HyperV-Node-Setup\HyperV-Node.portmap.json
   OK    1.1 Ports done
   OK    checked: the ports are named Port1, Port2
 
-  STEP 2/9  1.2  Storage  [CHANGES THIS SERVER]  [ERASES A DISK]
-  [███░░░░░░░░░░░░░░░░░░░░░░░░░░░]  1/9 steps
+  TASK 2/9  1.2  Storage  [CHANGES THIS SERVER]  [ERASES A DISK]
+  [███░░░░░░░░░░░░░░░░░░░░░░░░░░░]  1/9 tasks
       What: the RAW disk 1 DELL VD1 (7.00 TB, RAID) is ERASED and set up as one NTFS volume V: 'HyperV-Data' (GPT, 64 KB clusters).
             RAW means that Windows reads no partitions on it: make sure no other system uses it.
       Why:  the VMs get a volume of their own, never C:: their files stay together there, and a full volume cannot stop Windows.
@@ -194,8 +227,8 @@ Disk1 7.00 TB RAW disk: ERASED and set up whole (GPT, NTFS 64 KB) -   disk 1 DEL
   INFO  Answers saved in C:\Program Files\HyperV-Node-Setup\HyperV-Node.answers.json
   OK    checked: the data volume is there: V: HyperV-Data, 7.00 TB, NTFS, 6.99 TB free
 
-  STEP 3/9  1.3  Firewall  [CHANGES THIS SERVER]
-  [███████░░░░░░░░░░░░░░░░░░░░░░░]  2/9 steps
+  TASK 3/9  1.3  Firewall  [CHANGES THIS SERVER]
+  [███████░░░░░░░░░░░░░░░░░░░░░░░]  2/9 tasks
       What: adds or turns on the inbound rule(s) of this wizard, for the Domain and Private profiles:
               HVNode-LiveMigration-TCP-6600  (TCP 6600)
               HVNode-SMB-TCP-445  (TCP 445)
@@ -203,27 +236,27 @@ Disk1 7.00 TB RAW disk: ERASED and set up whole (GPT, NTFS 64 KB) -   disk 1 DEL
       Why:  a move into this host connects to it on TCP 6600 (live migration) and TCP 445 (SMB, for the disks).
       Command: New-NetFirewallRule -Direction Inbound -Protocol TCP -Action Allow (Enable-NetFirewallRule for a rule that exists)
 
-  Run this step?
+  Run this task?
   ASK     > [y/N]
   TYPED y
   OK    1.3 Firewall done
   OK    checked: both inbound rules are there and on (TCP 6600 and TCP 445)
 
-  STEP 4/9  1.4  Hyper-V role  [CHANGES THIS SERVER]  [WINDOWS MUST RESTART]
-  [██████████░░░░░░░░░░░░░░░░░░░░]  3/9 steps
-      What: installs the Hyper-V role with its management tools. The phase ends after this step: Windows must restart.
+  TASK 4/9  1.4  Hyper-V role  [CHANGES THIS SERVER]  [WINDOWS MUST RESTART]
+  [██████████░░░░░░░░░░░░░░░░░░░░]  3/9 tasks
+      What: installs the Hyper-V role with its management tools. The step ends after this task: Windows must restart.
       Why:  without the role this server can neither run nor receive VMs.
       Command: Install-WindowsFeature Hyper-V -IncludeManagementTools
 
-  Run this step?
+  Run this task?
   ASK     > [y/N]
   TYPED y
   OK    1.4 Hyper-V role done
   OK    checked: the Hyper-V role is installed; it runs after Windows has restarted
 
   ========================================================================
-  Phase 1 - Set up this node
-  Step  Name                                             Result Time
+  Step 1 - Set up this node
+  Task  Name                                             Result Time
   1.1   Ports                                            OK     00:00
   1.2   Storage                                          OK     00:00
   1.3   Firewall                                         OK     00:00
@@ -232,9 +265,10 @@ Disk1 7.00 TB RAW disk: ERASED and set up whole (GPT, NTFS 64 KB) -   disk 1 DEL
   1.6   Switch                                           LEFT   -
   1.7   ISO                                              LEFT   -
   1.8   Test VM                                          LEFT   -
-  1.9   Verify                                           LEFT   -
+  1.9   Operating system                                 DONE   -
+  1.10  Verify                                           LEFT   -
   ------------------------------------------------------------------------
-  totals: 4 done, 0 failed, 5 not done
+  totals: 5 done, 0 failed, 5 not done (5 not reached)
 
 ==== RESTART =================================================================
-  WARN  Windows must restart for Hyper-V. After the restart start the wizard and choose phase 1 again: it goes on at step 1.5.
+  WARN  Windows must restart for Hyper-V. After the restart start the wizard and choose step 1 again: it goes on at task 1.5.

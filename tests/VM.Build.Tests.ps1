@@ -1,4 +1,4 @@
-# The test VM: a VM that fails half way is taken away again (Undo-NodeVM), and the step says what is left.
+# The test VM: a VM that fails half way is taken away again (Undo-NodeVM), and the task says what is left.
 # A session that can ask says yes to every question. Fictional names only.
 
 BeforeAll { . (Join-Path $PSScriptRoot 'Helpers/Load.ps1') }
@@ -11,7 +11,7 @@ Describe 'VM build rollback (Undo-NodeVM)' {
         Install-HVMocksExtraDisks
         Set-HVDefaultAnswer 'yes'
         $script:Cfg = New-HVCfg -Extra @{ IsoPath = (New-HVIso -Dir $TestDrive) }
-        $script:Fail = '^FAIL Step 1\.8 Test VM failed: building the VM failed'
+        $script:Fail = '^FAIL Task 1\.8 Test VM failed: building the VM failed'
     }
 
     It 'the settings fail: the VM and its VHD are removed, exit 3, the message says everything was removed' {

@@ -62,7 +62,7 @@ function Get-LbfoTeamProblem {
     param([string]$Port, [string]$Team)
     return ("$Port is in the Windows NIC team '$Team' (LBFO), which a Hyper-V switch cannot use on Windows Server 2022: " +
         "from the iDRAC console remove the team (Remove-NetLbfoTeam -Name '$Team'), give its address back to one of its ports, " +
-        'then choose phase 1 again; the switch makes its own team (SET) of the two ports')
+        'then choose step 1 again; the switch makes its own team (SET) of the two ports')
 }
 
 function Get-AdapterProblem {

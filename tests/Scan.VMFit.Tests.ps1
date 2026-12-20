@@ -1,5 +1,5 @@
-# The scan (phase 3), part 3: one VM of the cluster against this host: Set-VMFit with its blockers (what stops the VM) and its
-# notes (what needs a step first). A VM of the platform itself is a NOTE, not a blocker (movable, but not counted); a VM larger than
+# The scan (step 3), part 3: one VM of the cluster against this host: Set-VMFit with its blockers (what stops the VM) and its
+# notes (what needs a task first). A VM of the platform itself is a NOTE, not a blocker (movable, but not counted); a VM larger than
 # this host is a blocker 'toobig'; the VM flag 'compatmode'.
 
 BeforeAll { . (Join-Path $PSScriptRoot 'Helpers/Load.ps1') }
@@ -70,7 +70,7 @@ Describe 'Scan: Set-VMFit marks one VM against this host' {
         }
     }
 
-    Context 'what needs a step first' {
+    Context 'what needs a task first' {
         It 'a flag without a blocker: <Flag>' -ForEach @(
             @{ Flag = 'switch'; Over = @{ switches = 'Legacy' } }, @{ Flag = 'tpm'; Over = @{ tpm = $true } }
             @{ Flag = 'iso'; Over = @{ iso = 1 } }, @{ Flag = 'checkpoint'; Over = @{ checkpoints = 2 } }

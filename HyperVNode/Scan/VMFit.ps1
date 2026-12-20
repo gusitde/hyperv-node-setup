@@ -1,4 +1,4 @@
-# One VM of the cluster against this host: what stops it as it is, and what needs a step first.
+# One VM of the cluster against this host: what stops it as it is, and what needs a task first.
 # Every finding is @{ Flag; Text }: the flag is for the report page, the text for the reader.
 
 # A VM that is larger than this host could not start here. Judged only when the host was read.
@@ -47,7 +47,7 @@ function Get-VMProcessorNotes {
     return @()
 }
 
-# What needs a step or a decision before the VM moves.
+# What needs a task or a decision before the VM moves.
 function Get-VMNotes {
     param($Vm, $HostCap, [string[]]$HostSwitches, $Node)
     $found = @()

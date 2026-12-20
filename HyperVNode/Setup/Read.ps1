@@ -1,6 +1,6 @@
-# Phase 1, reading: the server as it is (disks, role, ports, answers, the place, the host).
+# Step 1, reading: the server as it is (disks, role, ports, answers, the place, the host).
 
-# Reads the disks, the Hyper-V role and the ports and prints PORTS. Ends the phase on a Windows
+# Reads the disks, the Hyper-V role and the ports and prints PORTS. Ends the step on a Windows
 # without Server Manager.
 function Read-SetupServer {
     param($Cfg, $State)
@@ -22,7 +22,7 @@ function Read-SetupServer {
 }
 
 # Way 1, the questions: asks what the settings do not hold yet, in a session that can ask. Ends the
-# phase when the answers are cancelled or not valid. Settings from a JSON file are never asked.
+# step when the answers are cancelled or not valid. Settings from a JSON file are never asked.
 function Read-SetupAnswers {
     param($Cfg, $State)
     # Saved answers of an earlier run count as given: only what they do not hold is asked
@@ -145,7 +145,7 @@ function Select-SetupDisk {
     $State.Pick = $pick
 }
 
-# Reads what the steps 1.3 to 1.8 start from: the firewall rules, the host settings, the switch and
+# Reads what the tasks 1.3 to 1.8 start from: the firewall rules, the host settings, the switch and
 # the VM. Ends the run when this host cannot make VMs of the configuration version that is wanted.
 function Read-SetupHost {
     param($Cfg, $State)

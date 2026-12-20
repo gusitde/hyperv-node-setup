@@ -1,4 +1,4 @@
-# The scan (phase 3), part 5: how the chosen VMs fill this host: the rules of Get-FitSummary one by one. A shown percent is
+# The scan (step 3), part 5: how the chosen VMs fill this host: the rules of Get-FitSummary one by one. A shown percent is
 # rounded UP to one decimal and $null when its base is unknown; a level is judged on the raw shares with an allowance of 1e-9; a
 # host that could not be read is not judged (nothing fits); the worst case of dynamic memory is capped at what the host can give;
 # the count goes on after a VM that does not fit; ties go by the lower-case id.

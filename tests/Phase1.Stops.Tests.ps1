@@ -1,10 +1,10 @@
-# Phase 1: where the phase ends before or in the middle of its steps: the Hyper-V role and the
-# restart, a failing step, and the settings the server cannot take. A session that can ask says yes to every question.
+# Step 1: where the step ends before or in the middle of its tasks: the Hyper-V role and the
+# restart, a failing task, and the settings the server cannot take. A session that can ask says yes to every question.
 
 BeforeAll { . (Join-Path $PSScriptRoot 'Helpers/Load.ps1') }
 AfterAll { Restore-HVEnvironment }
 
-Describe 'Phase 1: the Hyper-V role and the restart' {
+Describe 'Step 1: the Hyper-V role and the restart' {
     BeforeEach {
         Reset-HV -Kind 'blank'
         Install-HVMocks
@@ -24,7 +24,7 @@ Describe 'Phase 1: the Hyper-V role and the restart' {
         (Get-HVConsoleMatch '1\.5 +Host settings +LEFT').Count | Should -Be 1
         (Get-HVLineMatch '^WARN Windows must restart for Hyper-V').Count | Should -Be 1
     }
-    It 'the restart is not needed (RestartNeeded No): the role runs at once and phase 1 goes on with a second pass, exit 0' {
+    It 'the restart is not needed (RestartNeeded No): the role runs at once and step 1 goes on with a second pass, exit 0' {
         $global:HVWorld.RestartNeeded = 'No'
         $cfg = New-HVCfg -Extra @{ IsoPath = $script:Iso }
         Get-HVExit (Invoke-PhaseSetup -Cfg $cfg) | Should -Be 0
@@ -46,7 +46,7 @@ Describe 'Phase 1: the Hyper-V role and the restart' {
         @(Get-HVChangeCalls).Count | Should -Be 0
         Get-HVCallCount 'Read-Answer' | Should -Be 0
     }
-    It 'after the restart the phase goes on at 1.5 and the role is not installed again' {
+    It 'after the restart the step goes on at 1.5 and the role is not installed again' {
         $null = Get-HVExit (Invoke-PhaseSetup -Cfg (New-HVCfg -Extra @{ IsoPath = $script:Iso }))
         Complete-HVRestart
         $global:HVCalls.Clear()
@@ -57,7 +57,7 @@ Describe 'Phase 1: the Hyper-V role and the restart' {
     }
 }
 
-Describe 'Phase 1: a step that fails, and settings the server cannot take' {
+Describe 'Step 1: a task that fails, and settings the server cannot take' {
     BeforeEach {
         Reset-HV -Kind 'running'
         Install-HVMocks
@@ -66,21 +66,21 @@ Describe 'Phase 1: a step that fails, and settings the server cannot take' {
         $script:Cfg = { param([hashtable]$Extra = @{}) New-HVCfg -Extra (@{ IsoPath = $script:Iso } + $Extra) }
     }
 
-    It 'a failing step ends with exit 3, names the step, and the steps after it are not run' {
+    It 'a failing task ends with exit 3, names the task, and the tasks after it are not run' {
         Mock New-VMSwitch { Add-HVCall 'New-VMSwitch'; throw 'switch refused' }
         Get-HVExit (Invoke-PhaseSetup -Cfg (& $script:Cfg)) | Should -Be 3
-        (Get-HVLineMatch '^FAIL Step 1\.6 Switch failed: the switch could not be made \(switch refused\)').Count | Should -Be 1
+        (Get-HVLineMatch '^FAIL Task 1\.6 Switch failed: the switch could not be made \(switch refused\)').Count | Should -Be 1
         Get-HVCallCount 'New-VM' | Should -Be 0
         (Get-HVConsoleMatch '^  1\.6 +Switch +FAIL +\d\d:\d\d').Count | Should -Be 1
         (Get-HVConsoleMatch '1\.8 +Test VM +LEFT').Count | Should -Be 1
     }
-    It 'a step that ran but whose result is not there fails: the format works but the volume does not appear' {
+    It 'a task that ran but whose result is not there fails: the format works but the volume does not appear' {
         Mock Format-Volume { Add-HVCall 'Format-Volume' }
         Get-HVExit (Invoke-PhaseSetup -Cfg (& $script:Cfg)) | Should -Be 3
-        (Get-HVLineMatch '^FAIL Step 1\.2 Storage failed: the step ran, but its result is not there').Count | Should -Be 1
+        (Get-HVLineMatch '^FAIL Task 1\.2 Storage failed: the task ran, but its result is not there').Count | Should -Be 1
         Get-HVCallCount 'Set-VMHost' | Should -Be 0
     }
-    It 'a format that fails three times stops the phase with exit 3 and says the partition was made' {
+    It 'a format that fails three times stops the step with exit 3 and says the partition was made' {
         $global:HVWorld.FormatFails = 3
         Get-HVExit (Invoke-PhaseSetup -Cfg (& $script:Cfg)) | Should -Be 3
         (Get-HVLineMatch 'the partition on disk 1 was made, but formatting it failed three times').Count | Should -Be 1

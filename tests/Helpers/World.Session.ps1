@@ -1,6 +1,6 @@
 # The session of a test: Reset-HV starts it clean; the answers, the keys and the files of one run. ASCII only.
 
-# One folder for what a run writes (answers, notes of the phases, port map, scan, report): next to the
+# One folder for what a run writes (answers, notes of the steps, port map, scan, report): next to the
 # answers file. Reset-HV deletes the folder of the test before and makes a new one.
 function global:Get-HVFolder { return (Split-Path -Parent $global:HVAnswersPath) }
 
@@ -9,7 +9,7 @@ function global:Remove-HVFolder {
     $global:HVTempFolder = ''
 }
 
-# New files for this test: the answers, the notes of the phases and the port map, all in one new temp folder.
+# New files for this test: the answers, the notes of the steps and the port map, all in one new temp folder.
 function global:New-HVFolder {
     Remove-HVFolder
     $global:HVTempFolder = Join-Path ([System.IO.Path]::GetTempPath()) ('hvtest-' + [guid]::NewGuid().ToString('N'))

@@ -1,4 +1,4 @@
-# The proof of the path names the test VM that made the trip (its id), and phase 5's STATE says when the test VM on this
+# The proof of the path names the test VM that made the trip (its id), and step 5's STATE says when the test VM on this
 # server now is another one (Move/RecordUse.ps1, Move/Record.ps1, Phases/MoveState.ps1). Fictional names only. ASCII only.
 
 BeforeAll { . (Join-Path $PSScriptRoot 'Helpers/Load.ps1') }
@@ -16,8 +16,8 @@ Describe 'A proof of the path and a test VM made again' {
 
     # S-PROOF-1 A proof made with a test VM that was made again since is named as an earlier one.
     #   Given   the record proves the path for cluster clu01 with node1, made by the test VM with one id, and the test VM VM01
-    #           on this server now has another id (it was made again in phase 1),
-    #   When    phase 5 shows its STATE,
+    #           on this server now has another id (it was made again in step 1),
+    #   When    step 5 shows its STATE,
     #   Then    one WARN says that the proof is of an earlier test VM, names both ids, and says to run "Prove the path" again;
     #           the run goes on (no stop); the same id, or a proof from an older record without an id, gives no WARN,
     #   So that nobody relies on a proof of a test VM that no longer exists,

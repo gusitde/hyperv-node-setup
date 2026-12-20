@@ -39,7 +39,7 @@ Describe 'Partitions: what is not listed' {
         $null = Get-HVCands
         $fat = 'partition 2 .*: it has the file system FAT32, not NTFS or ReFS\. If it holds nothing you need, format it NTFS'
         $script:StorageWhyNot[0].Text | Should -Match $fat
-        $script:StorageWhyNot[0].Text | Should -Match 'then choose phase 1 again\.$'
+        $script:StorageWhyNot[0].Text | Should -Match 'then choose step 1 again\.$'
         $script:StorageWhyNot[1].Text | Should -Match 'partition 3 .*: it has no file system, not NTFS or ReFS'
     }
     It 'a partition under 100 GB that cannot be used gives no line' {
@@ -52,6 +52,6 @@ Describe 'Partitions: what is not listed' {
         $script:D1.LargestFreeExtent = [int64]6TB
         @(Get-HVCands).Count | Should -Be 0
         $script:StorageWhyNot[0].Text | Should -Match 'MBR disk .*convert it to GPT'
-        $script:StorageWhyNot[0].Text | Should -Match 'choose phase 1 again\.$'
+        $script:StorageWhyNot[0].Text | Should -Match 'choose step 1 again\.$'
     }
 }

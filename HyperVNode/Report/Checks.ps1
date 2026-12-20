@@ -1,4 +1,4 @@
-# The findings of the report's Checks tab. FAIL: it stops something. WARN: it needs a step or a
+# The findings of the report's Checks tab. FAIL: it stops something. WARN: it needs a task or a
 # decision first. PASS: it was checked and is fine. INFO: worth knowing.
 
 # Adds one finding to the list of the Checks tab.
@@ -68,7 +68,7 @@ function Get-ReportChecks {
     param($Data)
     $checks = New-Object System.Collections.ArrayList
     if (-not $Data.cluster.name) {
-        $detail = 'On the first page choose phase 2 to name the cluster, then phase 3 to scan it and phase 4 for this report.'
+        $detail = 'On the first page choose step 2 to name the cluster, then step 3 to scan it and step 4 for this report.'
         Add-ReportCheck -Checks $checks -Level 'INFO' -Area 'Scope' -Title 'No cluster is linked: only this host was scanned' -Detail $detail -Vms @()
         return $checks.ToArray()
     }

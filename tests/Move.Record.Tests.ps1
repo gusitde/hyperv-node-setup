@@ -1,4 +1,4 @@
-# Phase 5, the record of the moves (Move/Record.ps1, Move/RecordUse.ps1): every field is checked when it is read, a forged
+# Step 5, the record of the moves (Move/Record.ps1, Move/RecordUse.ps1): every field is checked when it is read, a forged
 # entry is left out, a record that cannot be read is never taken for an empty one and never written over, a save replaces the
 # record and keeps the one before as .bak, and a save before a change is read back. ASCII only.
 
@@ -140,7 +140,7 @@ Describe 'Read-MoveRecord and Save-MoveRecord' {
         $back.Proof.care | Should -BeExactly 'proven'
         @($back.Proof.clustered.ids) | Should -Be @(21026)
     }
-    It 'Save-MoveIntent reads the entry back; when the record cannot be written it throws, and the step that called it changes nothing' {
+    It 'Save-MoveIntent reads the entry back; when the record cannot be written it throws, and the task that called it changes nothing' {
         $r = Read-MoveRecord
         $e = New-TestEntry -Result 'removing role'
         Save-MoveIntent -Record $r -Entry $e

@@ -11,12 +11,12 @@ function Add-ReportInboundCheck {
     if ("$($in.port6600)" -ne 'open') { $shut += "TCP 6600 ($($in.port6600))" }
     if ("$($in.port445)" -ne 'open') { $shut += "TCP 445 ($($in.port445))" }
     if (-not $in.migrationOn) {
-        $detail = 'A move into this host cannot start. Phase 1 turns it on (step 1.5).'
+        $detail = 'A move into this host cannot start. Step 1 turns it on (task 1.5).'
         Add-ReportCheck -Checks $Checks -Level 'FAIL' -Area 'Path' -Title 'Live migration is off on this host' -Detail $detail -Vms @()
     }
     if ($shut.Count -gt 0) {
         $detail = 'A move from the cluster connects to this host on TCP 6600 (the live migration) and TCP 445 (the storage of the VM).' +
-            ' Phase 1 adds the two rules (step 1.3); a domain policy can still close them.'
+            ' Step 1 adds the two rules (task 1.3); a domain policy can still close them.'
         Add-ReportCheck -Checks $Checks -Level 'FAIL' -Area 'Path' -Title "This host's firewall does not let in $($shut -join ' and ')" -Detail $detail -Vms @()
     }
     if (-not $in.migrationOn -or $shut.Count -gt 0) { return }
@@ -58,7 +58,7 @@ function Add-ReportDelegationCheck {
     if (@($Data.nodes).Count -eq 0) { return }
     $open = @($Data.nodes | Where-Object { -not $_.delegationTo -or -not $_.delegationFrom } | ForEach-Object { $_.name })
     if ($open.Count -gt 0) {
-        $detail = 'On the first page choose phase 2: it sets it both ways, one computer account at a time.'
+        $detail = 'On the first page choose step 2: it sets it both ways, one computer account at a time.'
         $title = "Constrained delegation is not complete for $($open -join ', ')"
         Add-ReportCheck -Checks $Checks -Level 'FAIL' -Area 'Path' -Title $title -Detail $detail -Vms @()
         return
@@ -120,7 +120,7 @@ function Add-ReportTransferChecks {
         Add-ReportCheck -Checks $Checks -Level 'WARN' -Area 'Path' -Title 'The transfer test did not work' -Detail "$($path.error). $assumed" -Vms @()
         return
     }
-    $detail = "$assumed For a measured rate choose phase 3 again and say yes to the transfer test."
+    $detail = "$assumed For a measured rate choose step 3 again and say yes to the transfer test."
     Add-ReportCheck -Checks $Checks -Level 'INFO' -Area 'Path' -Title 'The transfer rate was not measured' -Detail $detail -Vms @()
 }
 
