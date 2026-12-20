@@ -83,8 +83,8 @@ Describe 'Step 14: the texts of the install image' {
     }
 
     # Given the line of the first-start script that makes the certificate of remote management, on a server whose clock
-    # is off: fourteen hours ahead (a hardware clock in UTC that Windows reads as the local time of a zone far west, as
-    # on 20 December 2026), and thirty days behind; When the line runs with stand-ins for Get-Date and
+    # is off: fourteen hours ahead (more than a hardware clock in UTC that Windows reads as local time can be: twelve
+    # hours at most, eight on 20 December 2026), and thirty days behind; When the line runs with stand-ins for Get-Date and
     # New-SelfSignedCertificate; Then the certificate it asks for is valid at the true time in both cases, from two days
     # before the server's clock to two years after it; So that the wizard reaches a new server over HTTPS whatever its
     # clock says, and task 14.6 can set its time sources; As measured by the dates that the stand-in received.

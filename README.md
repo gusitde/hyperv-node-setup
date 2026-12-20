@@ -313,7 +313,7 @@ of them by SHA-256, and read every other file before and after to show that it w
 last lines say so. For example, on a server where the wizard had saved 97 files:
 
 ```
-  OK    C:\Program Files\HyperV-Node-Setup holds version 2.4.5 now: 207 file(s) of the wizard, each the same as in this folder (SHA-256).
+  OK    C:\Program Files\HyperV-Node-Setup holds version 2.5.0 now: 339 file(s) of the wizard, each the same as in this folder (SHA-256).
   OK    97 other file(s) are as they were (SHA-256 before and after): HyperV-Node.answers.json, HyperV-Node.migration.html, HyperV-Node.moves.json, ..., and 84 log and support file(s).
 ```
 
@@ -1027,7 +1027,7 @@ into the folder you use, see "Update from an earlier release" above, or [UPDATE.
 - **Task 15.3 keeps the order of Microsoft's deployment**: it adds each server as a device of Azure
   Local, waits for the four extensions that Azure installs then, makes the record of the cluster
   and sends the plan in validate mode.
-- **A server whose clock is off is still reached.** The first start of a new system makes its
+- **A server whose clock is hours off is still reached.** The first start of a new system makes its
   certificate of remote management valid from two days before its own clock. A server whose
   hardware clock holds UTC while Windows reads it as local time starts hours off, and its
   certificate was refused by task 14.6 until then.

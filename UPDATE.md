@@ -74,7 +74,7 @@ lose what the wizard saved.
      OK    C:\Program Files\HyperV-Node-Setup holds version 2.5.0 now: 339 file(s) of the wizard, each the same as in this folder (SHA-256).
      OK    <n> other file(s) are as they were (SHA-256 before and after): HyperV-Node.answers.json, HyperV-Node.phases.json, ...
      OK    This folder holds version 2.5.0 now. This window still runs version 2.4.5.
-     INFO  The wizard ends now. Start it again: it runs the new version, and the first page shows the steps you have done.
+     INFO  The wizard ends now. Start it again: it runs the new version, and the first page shows the phases you have done.
      INFO  Exit code 11: this folder holds a new version of the wizard, or the files of an earlier install: start it again.
    ```
 
