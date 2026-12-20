@@ -1,4 +1,4 @@
-# Step 8 of chapter 2, task 8.7 for real: administrator on the servers (S-GSRV-1 to S-GSRV-6). The task makes the
+# Step 8 of chapter 2, task 8.7 for real: administrator on the servers (S-GSRV-1 to S-GSRV-7). The task makes the
 # account of the person who does the work a member of the group Administrators of this server and of each node of the
 # old cluster that task 7.6 named, where it is not one yet, and gives it full control of that cluster when no entry of
 # the cluster gives it that. It reads first, lists on the screen what it will give, asks for the sign-in name of the
@@ -56,12 +56,12 @@ Describe 'Step 8, task 8.7: the account is made an administrator of the servers'
         $text | Should -Match "(?m)^  TASK 2/2  8\.7  Administrator on the servers  \[CHANGES THIS SERVER\]  \[CHANGES THE OLD CLUSTER'S NODES\]$"
         $flat | Should -Match 'To give now, to CORP\\helper, and nothing else:'
         $flat | Should -Match "- member of the group Administrators of $([regex]::Escape($env:COMPUTERNAME)), this server\."
-        $flat | Should -Match '- member of the group Administrators of RUN-N1, a node of the old cluster\.'
-        $flat | Should -Match '- member of the group Administrators of RUN-N2, a node of the old cluster\.'
+        $flat | Should -Match '- member of the group Administrators of RUN-N1, a node of the old cluster AZL-RUN\.'
+        $flat | Should -Match '- member of the group Administrators of RUN-N2, a node of the old cluster AZL-RUN\.'
         $flat | Should -Not -Match 'full control of the cluster'
         $flat | Should -Match 'Not given: a membership of any other group, and a right on any other server or cluster\.'
         $text | Should -Match 'Command: Add-LocalGroupMember -SID S-1-5-32-544 -Member CORP\\helper'
-        $text | Should -Match '(?m)^  Give these 3 right\(s\) on the servers to CORP\\helper\?$'
+        $text | Should -Match '(?m)^  Give these 3 right\(s\) on this server and the old cluster AZL-RUN to CORP\\helper\?$'
         @($global:HVPrompts | Where-Object { $_ -eq "  Type the account's sign-in name to do it (anything else: not done)" }).Count | Should -Be 1
         @($global:HVAdmins.Changes) | Should -Be $script:Members
         $given = @(Get-HVGiven | ForEach-Object { "$($_.what)|$($_.name)|$($_.where)|$($_.to)|$($_.id)|$($_.by)" })
@@ -132,7 +132,7 @@ Describe 'Step 8, task 8.7: the account is made an administrator of the servers'
         $run = Invoke-SrvRun -Answers @('', $script:Worker, '')
         $run.Exit | Should -Be 3
         $run.Rows[1].Result | Should -Be 'FAIL'
-        $run.Rows[1].Detail | Should -Be "'member of the group Administrators of RUN-N2, a node of the old cluster' was not given: Access is denied."
+        $run.Rows[1].Detail | Should -Be "'member of the group Administrators of RUN-N2, a node of the old cluster AZL-RUN' was not given: Access is denied."
         @(Get-HVGiven).Count | Should -Be 2
         $global:HVAdmins.Fails.Clear()
         # the stand-in of Azure is signed in by now: task 8.1 asks first whether to go on with that account
@@ -174,5 +174,19 @@ Describe 'Step 8, task 8.7: the account is made an administrator of the servers'
         $list = 'TODO 8.7 Administrator on the servers (real in this version): Give the rights that are missing'
         @($global:HVLines | Where-Object { $_ -eq $list }).Count | Should -Be 1
         @($global:HVLines | Where-Object { $_ -like 'INFO 8.7 *: not done, task 8.1 did not run this time*' }).Count | Should -Be 1
+    }
+    # Given a parameters file whose old cluster is AZL-OLD, while the node that task 7.6 read it through answers now
+    # as a node of AZL-RUN (the work builds the new cluster on a node that it freed); When task 8.7 is prepared; Then
+    # it stops before its question with both names, and nothing is changed; So that no right is ever given on another
+    # cluster than the one that was named; As measured by the reason, the questions, the changes and the record.
+    It 'S-GSRV-7: a node that answers as another cluster than the one named stops the task before its question' {
+        Set-HVGiveFile
+        Save-ChapterTwoParameters -Sections ([ordered]@{ oldCluster = [ordered]@{ name = 'AZL-OLD'; node = 'RUN-N1' } })
+        $run = Invoke-SrvRun -Answers @('', $script:Worker)
+        $run.Rows[1].Result | Should -Be 'FAIL'
+        $run.Rows[1].Detail | Should -Match 'RUN-N1 is a node of the cluster AZL-RUN now, not of AZL-OLD: task 7\.6 names the old cluster again'
+        @($global:HVCalls | Where-Object { $_ -eq 'Read-Answer' }).Count | Should -Be 1
+        @($global:HVAdmins.Changes).Count | Should -Be 0
+        @(Get-HVGiven).Count | Should -Be 0
     }
 }

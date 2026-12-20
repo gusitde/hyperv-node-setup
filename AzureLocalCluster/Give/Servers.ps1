@@ -30,11 +30,15 @@ function Get-GiveServersLeftOut {
 }
 
 # The old cluster that task 7.6 named, read again through the node that it was read through: @{ Found; Problem }, as
-# task 7.6 keeps it.
+# task 7.6 keeps it. The node must still be a node of that cluster: the work frees a node of the old cluster and
+# builds the new cluster on it, so a node that answers as another cluster is never taken for the old one.
 function Read-GiveServersCluster {
     $old = (Read-ChapterTwoParameters).oldCluster
-    try { return @{ Found = @{ Cluster = (Get-ChapterTwoDrainCluster -Node "$($old.node)"); Via = "$($old.node)" }; Problem = '' } }
+    try { $cluster = Get-ChapterTwoDrainCluster -Node "$($old.node)" }
     catch { return @{ Found = $null; Problem = "the old cluster $($old.name) was not read: $(Get-ServersWhy $_)" } }
+    $other = "$($old.node) is a node of the cluster $($cluster.Name) now, not of $($old.name): task 7.6 names the old cluster again"
+    if ("$($cluster.Name)" -ne ("$($old.name)" -split '\.')[0]) { return @{ Found = $null; Problem = $other } }
+    return @{ Found = @{ Cluster = $cluster; Via = "$($old.node)" }; Problem = '' }
 }
 
 # What the rights of the account read now, as task 7.6 reads them: @{ Name; Who; Facts; Lines }. Facts is $null when
@@ -96,7 +100,9 @@ function Get-GiveServersPlan {
     $plan = @()
     if (-not (Test-ServersAdmin -Facts $Facts -Server '')) { $plan += @{ Key = 'member:'; Kind = 'member'; On = ''; Name = "$env:COMPUTERNAME" } }
     foreach ($node in @($Facts.Cluster.Nodes | ForEach-Object { "$($_.Name)" })) {
-        if (-not (Test-ServersAdmin -Facts $Facts -Server $node)) { $plan += @{ Key = "member:$node"; Kind = 'member'; On = $node; Name = $node } }
+        if (-not (Test-ServersAdmin -Facts $Facts -Server $node)) {
+            $plan += @{ Key = "member:$node"; Kind = 'member'; On = $node; Name = $node; Cluster = "$($Facts.Cluster.Name)" }
+        }
     }
     $cluster = "$($Facts.Cluster.Name)"
     if (-not (Test-GiveServersFull -Facts $Facts)) { $plan += @{ Key = "cluster:$cluster"; Kind = 'cluster'; On = "$($Facts.Via)"; Name = $cluster } }
@@ -108,7 +114,7 @@ function Get-GiveServersText {
     param($Item)
     if ($Item.Kind -eq 'cluster') { return "full control of the cluster $($Item.Name), by an entry of its own" }
     if (-not $Item.On) { return "member of the group Administrators of $($Item.Name), this server" }
-    return "member of the group Administrators of $($Item.Name), a node of the old cluster"
+    return "member of the group Administrators of $($Item.Name), a node of the old cluster $($Item.Cluster)"
 }
 
 # The changes to make, for the head of the task: one line each; then what is not given.
@@ -147,7 +153,7 @@ function Set-GiveServersPlan {
     }
     $account = Get-ChapterTwoAccountName -Sid "$($Ctx.Give.Worker.Directory.Sid)"
     $Step.Data.Account = $account
-    $Step.Ask = "Give these $($plan.Count) right(s) on the servers to $($read.Name)?"
+    $Step.Ask = "Give these $($plan.Count) right(s) on this server and the old cluster $($read.Facts.Cluster.Name) to $($read.Name)?"
     $Step.Word = "$($read.Name)"
     $Step.Hint = "the account's sign-in name"
     $Step.Command = Get-GiveServersCommand -Plan $plan -Account $account
