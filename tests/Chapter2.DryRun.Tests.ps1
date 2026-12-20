@@ -109,7 +109,7 @@ Describe 'Chapter 2 as a dry run' {
         foreach ($data in @(Get-ChapterTwoEntries | ForEach-Object { $_.Tasks })) { (New-ChapterTwoStep -Data $data).Action | Should -BeNullOrEmpty }
         $ids = @(Get-ChapterTwoEntries | ForEach-Object { $_.Tasks } | ForEach-Object { "$($_.Id)" })
         $real = @($ids | Where-Object { Test-Path -LiteralPath "function:New-ChapterTwoRealStep$($_ -replace '\.', 'x')" })
-        $want = @('7.1', '7.2', '7.3', '7.4', '7.5', '7.6', '7.8', '8.1', '8.2', '8.3', '8.4', '8.5', '8.6', '8.8', '9.1', '9.2', '9.3')
+        $want = @('7.1', '7.2', '7.3', '7.4', '7.5', '7.6', '7.8', '8.1', '8.2', '8.3', '8.4', '8.5', '8.6', '8.8', '9.1', '9.2', '9.3', '9.4')
         $want += @('10.1', '10.2', '10.3', '10.4', '11.1', '11.2', '11.3', '11.4', '11.5', '11.6')
         $want += @('13.1', '13.2', '13.3', '13.4', '13.5', '13.6', '14.1', '14.2', '14.3', '14.4', '14.5', '14.6', '14.7', '14.8', '14.9')
         $real | Should -Be ($want + @('15.1', '15.2', '15.3', '15.4', '15.5', '15.6', '16.1'))
@@ -127,6 +127,7 @@ Describe 'Chapter 2 as a dry run' {
             'Set-GiveSubscriptionPlan', 'Add-GiveProvider', 'Add-GiveGroup', 'Invoke-GiveSubscriptionStep', 'Set-GiveRolesPlan', 'Add-GiveRole',
             'Invoke-GiveRolesStep', 'Add-ChapterTwoDirectoryAllow', 'Set-GiveDirectoryPlan', 'Add-GiveDirectoryRight', 'Invoke-GiveDirectoryStep',
             'Invoke-RightsDirectoryStep', 'Invoke-GiveVerifyStep', 'Invoke-KnownStep', 'Invoke-ParametersStep', 'New-ParametersBag',
+            'Invoke-NewClusterPageStep',
             'New-ParametersCheck', 'Invoke-CheckStep', 'Invoke-ChapterTwoOnServer', 'Invoke-ServerStep', 'Invoke-HardwareStep',
             'Invoke-ChapterTwoChecker', 'Invoke-FirewallStep', 'Invoke-ReadinessStep', 'Invoke-IdracStep', 'Invoke-SettingsStep',
             'Set-ChapterTwoIdracSystem', 'Invoke-CablesStep', 'Enable-ChapterTwoPortAgents', 'Disable-ChapterTwoPortAgents', 'Invoke-ClusterStep',

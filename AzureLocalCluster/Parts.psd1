@@ -78,6 +78,7 @@
         'Parameters/CheckStep.ps1',
         'Parameters/File.ps1',
         'Parameters/Known.ps1',
+        'Parameters/PageStep.ps1',
         'Parameters/Rules.ps1',
         'Parameters/RulesNetwork.ps1',
         'Parameters/Sections.ps1',

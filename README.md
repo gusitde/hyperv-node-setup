@@ -489,8 +489,8 @@ warning at the top of this page and the guide chapter on step 5 before you choos
 
 ## Chapter 2: build the new Azure Local cluster
 
-> **Where it is.** Chapter 2 is in release 2.5.0, the first release that holds it. 49 of its 69 tasks
-> do their work; the table below names the ones that are still a dry run. This section is brought up
+> **Where it is.** Chapter 2 came in release 2.5.0, the first release that holds it. In this build 50
+> of its 69 tasks do their work; the table below names the ones that are still a dry run. This section is brought up
 > to date with every change to chapter 2. Last change: 20 December 2026.
 
 Chapter 1 gets a loaner server ready and moves the first VMs to it. Chapter 2 does the rest of a move
@@ -517,13 +517,13 @@ session, and through that server's iDRAC. Nothing is typed by hand beside it.
 
 A task is **real** (it does its work) or a **dry run** (it shows what it will do and asks its
 question, and changes nothing). The first page marks a step that still has dry tasks with `~`. In
-this build 49 of the 69 tasks are real:
+this build 50 of the 69 tasks are real:
 
 | Step | What it does | In this build |
 | --- | --- | --- |
 | 7 Check the requirements | Installs the PowerShell tools of Microsoft on the loaner after a yes, signs in to Azure for this window, lets you choose the subscription, the resource group and the place in Active Directory from lists, and reads whether the subscription and the person who does the work are ready | 7 of 8 real: among them the rights of the account on this server and on the nodes of the old cluster, and the last one, which writes what the step read as the page `HyperV-Node.rights.html` |
 | 8 Give the rights | For the administrator: gives the person who does the work exactly the rights of a deployment, in Azure and in Active Directory, each explained, asked, read back and recorded | 7 of 8 real: the list of what will be given is a page, written before anything is given |
-| 9 Set the parameters | Asks the names, the addresses and the time servers of the new cluster, writes them into one parameters file, and reads whether the names and addresses are free and the time servers answer | 3 of 4 real |
+| 9 Set the parameters | Asks the names, the addresses and the time servers of the new cluster, writes them into one parameters file, and reads whether the names and addresses are free and the time servers answer | every task real: the last one writes every value and what was checked as the page `HyperV-Node.newcluster.html` |
 | 10 Check the plan | Reads both sides as they are now (every node of the old cluster with its VMs, this server, and the server that starts the new cluster with its data drives) and makes three sums: can the first node be freed, do this server and the first server hold every VM, each whole on one of them, and can the first server start a cluster alone | 4 of 5 real; it changes nothing, and a sum that does not fit stops nothing here |
 | 11 Pause one node | Reads the old cluster, records what is on the node, pauses the node with drain after its name was typed, takes it out of the VM placement of Azure Local, verifies, and resumes it when the step is chosen again | all 6 real |
 | 12 Hand over the paused node | Names the paused node as a server of the plan. The node stays a paused member of the old cluster | dry run |
@@ -581,6 +581,13 @@ a server in the field, and each is a line that the wizard reads before it acts:
 
 **What changed, newest first**
 
+- **20 December 2026: task 9.4 writes the parameters page.** Task 9.4 was a dry run. It now writes
+  `HyperV-Node.newcluster.html` next to the script, for the people who own the addresses and the
+  names: every value of the new cluster that the parameters file holds, as task 9.2 shows them, and
+  the lines that task 9.3 read in the same run, each OK, MISSING or NOT CHECKED with what sets it
+  right. When task 9.3 did not check in this run, the page says so in a line that reads NOT
+  CHECKED, and it does not read as ready. The task reads no server and changes none. With it every
+  task of step 9 is real.
 - **20 December 2026: task 14.9 does not wait for a registration that does not come by itself.** When
   Microsoft's command first brings the system to the version of the deployment, the server restarts
   for that update, and afterwards the registration does not go on by itself: Microsoft says to run
