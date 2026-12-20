@@ -592,7 +592,7 @@ a server in the field, and each is a line that the wizard reads before it acts:
   "Other requirements". What cannot be read, and what a later task names (the old cluster, the
   iDRACs, the time servers, the image), reads NOT CHECKED, never MISSING, and the line says why or
   which task. With it every task of step 7 is real, so task 7.8 writes its page in every run of the
-  step, also when the tools were declined; the page reads not ready until steps 7.6 and 9 have run.
+  step, also when the tools were declined; the page does not read as ready until steps 7.6 and 9 have run.
 - **20 December 2026: task 14.9 does not wait for a registration that does not come by itself.** When
   Microsoft's command first brings the system to the version of the deployment, the server restarts
   for that update, and afterwards the registration does not go on by itself: Microsoft says to run
