@@ -132,15 +132,21 @@ Describe 'Step 7, task 7.7: the other requirements of the work are read from thi
         (Get-OthText) | Should -Match 'FAIL OR-6 MISSING: D:\\Images\\AzureLocal24H2\S+ holds 2 GB: too little for a system image\.'
     }
 
-    # Given an old cluster whose node does not answer; When task 7.7 runs; Then the line of the old cluster reads NOT
-    # CHECKED with the first line of the error, and the other five lines are still read; So that one silent node
-    # stops nothing else; As measured by the row and the lines.
-    It 'S-OREQ-5: an old cluster that cannot be read leaves its line NOT CHECKED, and the others are read' {
+    # Given an old cluster whose node does not answer, and then a node that answers as another cluster than the one
+    # task 7.6 named; When task 7.7 runs; Then the line of the old cluster reads NOT CHECKED with the first line of the
+    # error, or with both names, and the other five lines are still read; So that one silent node stops nothing else,
+    # and the nodes of another cluster are never taken for the old one; As measured by the rows and the lines.
+    It 'S-OREQ-5: an old cluster that cannot be read, or another cluster, leaves its line NOT CHECKED; the others are read' {
         Set-OthFile
         Mock Get-ChapterTwoDrainCluster { throw "WinRM cannot complete the operation.`nmore" }
         $run = Invoke-OthRun
         $run.Rows[0].Detail | Should -Be '5 of 6 lines are OK; NOT CHECKED: OR-2'
         (Get-OthText) | Should -Match 'WARN OR-2 NOT CHECKED: it could not be read: WinRM cannot complete the operation\.'
+        Mock Get-ChapterTwoDrainCluster { return (Get-HVDrainCluster) }
+        $global:HVDrain.Cluster = 'AZL-NEW'
+        $other = Invoke-OthRun
+        $other.Rows[0].Detail | Should -Be '5 of 6 lines are OK; NOT CHECKED: OR-2'
+        (Get-OthText) | Should -Match 'WARN OR-2 NOT CHECKED: RUN-N1 is a node of the cluster AZL-NEW now, not of AZL-RUN\. Task 7\.6 names'
     }
     # Given a plan that names one iDRAC with a port of its own and one with its usual port, then one that names an
     # iDRAC by a text that is no address; When task 7.7 runs; Then each iDRAC is tried on its own port, and the text
