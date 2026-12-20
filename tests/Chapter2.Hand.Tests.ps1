@@ -16,8 +16,8 @@ BeforeAll {
     }
     # The record of step 11: RUN-N1 paused by this wizard; -Resumed: resumed since.
     function script:Set-HandRecord {
-        param([switch]$Resumed, [string]$Cluster = 'AZL-RUN')
-        $record = @{ Cluster = $Cluster; Node = 'RUN-N1'; RecordedAt = '2026-12-20T09:00:00Z'; PausedAt = '2026-12-20T09:05:00Z'; ResumedAt = ''
+        param([switch]$Resumed, [string]$Cluster = 'AZL-RUN', [string]$Node = 'RUN-N1')
+        $record = @{ Cluster = $Cluster; Node = $Node; RecordedAt = '2026-12-20T09:00:00Z'; PausedAt = '2026-12-20T09:05:00Z'; ResumedAt = ''
             InPlacement = $false; Vms = @(); Roles = @() }
         if ($Resumed) { $record.ResumedAt = '2026-12-20T10:00:00Z' }
         Save-ChapterTwoDrainRecord -Record $record
@@ -74,7 +74,7 @@ Describe 'Step 12: the paused node is handed over' {
         $run.Rows[2].Detail | Should -Be 'the old cluster runs on RUN-N2; RUN-N1 stays its paused node until step 17'
         Get-HandName | Should -Be 'RUN-N1'
         (Get-HandText) | Should -Match 'RUN-N1 stays a member of AZL-RUN, paused, until step 17 takes the old cluster down\.'
-        (Get-HandText) | Should -Match 'OK H-2 RUN-N1 owns nothing\.'
+        (Get-HandText) | Should -Match 'OK H-2 RUN-N1 owns no VM and no role that a drain moves\.'
         @($global:HVDrain.Reads | Where-Object { $_ -like 'placement *' }) | Should -Be @('placement RUN-N2')
         @($global:HVDrain.Calls).Count | Should -Be 0
         @($global:HVCalls | Where-Object { $_ -eq 'Read-Answer' }).Count | Should -Be 0
@@ -90,7 +90,7 @@ Describe 'Step 12: the paused node is handed over' {
         $global:HVDrain.Placement = @{ Known = $true; Nodes = @('RUN-N1', 'RUN-N2') }
         @($global:HVDrain.Volumes)[0].State = 'Offline'
         $run = Invoke-HandRun
-        $run.Rows[0].Detail | Should -Match '^RUN-N1 is not handed over: 2 of 5 lines are OK; MISSING: H-2, H-3, H-5$'
+        $run.Rows[0].Detail | Should -Match '^RUN-N1 is not handed over in this run: 2 of 5 lines are OK; MISSING: H-2, H-3, H-5$'
         @($run.Rows | ForEach-Object { $_.Result }) | Should -Be @('STOP', 'LEFT', 'LEFT')
         $text = Get-HandText
         $text | Should -Match 'FAIL H-2 MISSING: RUN-N1 owns Cluster Group\. Step 11 moves them away'
@@ -167,10 +167,20 @@ Describe 'Step 12: the paused node is handed over' {
             @((Invoke-HandRun).Rows | ForEach-Object { $_.Result }) | Should -Be @('STOP', 'LEFT', 'LEFT')
             (Get-HandText) | Should -Match "FAIL H-1 MISSING: RUN-N1 is $($state.ToLower()), not paused\. $($states[$state])"
         }
+        Save-ChapterTwoParameters -Sections ([ordered]@{ prepare = [ordered]@{ namesToday = [ordered]@{ '1' = 'RUN-N1' } } })
+        $global:HVLines.Clear()
+        $null = Invoke-HandRun
+        (Get-HandText) | Should -Match 'FAIL H-1 MISSING: RUN-N1 is down, not paused\. The parameters file names it as server 1 already'
+        Save-ChapterTwoParameters -Sections ([ordered]@{ prepare = [ordered]@{ namesToday = [ordered]@{} } })
+        Set-HandRecord -Node 'RUN-N9'
+        $global:HVLines.Clear()
+        $null = Invoke-HandRun
+        (Get-HandText) | Should -Match 'FAIL H-1 MISSING: RUN-N9 is no node of AZL-RUN any more\.'
+        Set-HandRecord
         $global:HVDrain.Nodes['RUN-N1'].State = 'Paused'
         $global:HVDrain.Witness = @{ Kind = 'Cloud Witness'; State = 'Offline' }
         $global:HVLines.Clear()
-        (Invoke-HandRun).Rows[0].Detail | Should -Be 'RUN-N1 is not handed over: 4 of 5 lines are OK; MISSING: H-4'
+        (Invoke-HandRun).Rows[0].Detail | Should -Be 'RUN-N1 is not handed over in this run: 4 of 5 lines are OK; MISSING: H-4'
         (Get-HandText) | Should -Match 'FAIL H-4 MISSING: RUN-N2 is left alone, and the cluster has no witness that is online\.'
         $global:HVDrain.Nodes['RUN-N2'].State = 'Down'
         $global:HVLines.Clear()

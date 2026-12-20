@@ -48,9 +48,21 @@ function Get-HandPausedLine {
     $state = "$($node.State)"
     $not = "$($Hand.Node) is $($state.ToLower()), not paused"
     $do = 'Step 11 pauses it again before it is handed over.'
-    if ($state -eq 'Down') { $do = 'Start its server and choose step 12 again: a node is handed over while it runs, paused.' }
+    if ($state -eq 'Down') { $do = Get-HandDownAdvice -Hand $Hand }
     if ($state -ne 'Paused') { return (Get-HandLine -Id 'H-1' -Result 'MISSING' -Found $not -Do $do) }
     return (Get-HandLine -Id 'H-1' -Result 'OK' -Found "$($Hand.Node) is paused by this wizard since $($Hand.Record.PausedAt)")
+}
+
+# What sets H-1 right for a node that is down. Task 14.3 shuts the old system of the server down on purpose, after
+# the hand-over: when the parameters file names the node as a server already, there is nothing more to hand over.
+# Before that, the server is started again: a node is handed over while it runs, paused.
+function Get-HandDownAdvice {
+    param($Hand)
+    $names = (Read-ChapterTwoParameters).prepare.namesToday
+    $order = @($names.PSObject.Properties | Where-Object { "$($_.Value)" -eq $Hand.Node } | ForEach-Object { "$($_.Name)" })[0]
+    $done = "The parameters file names it as server $order already: it was handed over, and its old system is down "
+    if ($order) { return $done + '(task 14.3 shuts it down for the install). Step 12 has nothing more to do for it.' }
+    return 'Start its server and choose step 12 again: a node is handed over while it runs, paused.'
 }
 
 # H-2: no role of the cluster, VM or other, has the node as its owner. The roles are those that a drain moves, as
@@ -58,7 +70,7 @@ function Get-HandPausedLine {
 function Get-HandOwnedLine {
     param($Hand, $Cluster)
     $owned = @(Get-DrainRolesOf -Cluster $Cluster -Node $Hand.Node | ForEach-Object { "$($_.Name)" })
-    if ($owned.Count -eq 0) { return (Get-HandLine -Id 'H-2' -Result 'OK' -Found "$($Hand.Node) owns nothing") }
+    if ($owned.Count -eq 0) { return (Get-HandLine -Id 'H-2' -Result 'OK' -Found "$($Hand.Node) owns no VM and no role that a drain moves") }
     $found = "$($Hand.Node) owns $(Get-FirewallFew -Items $owned -Show 4)"
     return (Get-HandLine -Id 'H-2' -Result 'MISSING' -Found $found -Do 'Step 11 moves them away (task 11.3).')
 }
@@ -137,7 +149,8 @@ function Test-HandCheckStep {
     if ($lines.Count -eq 0) { return (New-StepCheck -Ok $false -Bad 'the old cluster was not read') }
     $text = Get-ChapterTwoLinesText -Lines $lines
     $node = "$($Ctx.HandNode.Node)"
-    if (@($lines | Where-Object { $_.Result -eq 'MISSING' }).Count -gt 0) { return (New-StepCheck -Ok $true -Good "$node is not handed over: $text" -Stops) }
+    $not = "$node is not handed over in this run: $text"
+    if (@($lines | Where-Object { $_.Result -eq 'MISSING' }).Count -gt 0) { return (New-StepCheck -Ok $true -Good $not -Stops) }
     $open = @($lines | Where-Object { $_.Result -ne 'OK' }).Count
     return (New-StepCheck -Ok $true -Good "$node is paused and empty, and its cluster holds without it: $text" -Gaps:($open -gt 0))
 }

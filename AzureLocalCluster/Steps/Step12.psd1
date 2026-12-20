@@ -24,8 +24,8 @@
             Marks = @()
             What = @(
                 'reads that AZL-N1 is the node this wizard paused (the record of step 11), that it is still',
-                'paused and owns nothing, that it is out of the VM placement, that the other nodes hold the',
-                'cluster with the witness, and that every volume is online.'
+                'paused and owns no VM and no role that a drain moves, that it is out of the VM placement,',
+                'that the other nodes hold the cluster with the witness, and that every volume is online.'
             )
             Why = @(
                 'the server is given to the new cluster only when the old cluster is seen to hold without it.'
