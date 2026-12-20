@@ -1042,6 +1042,10 @@ into the folder you use, see "Update from an earlier release" above, or [UPDATE.
   certificate of remote management valid from two days before its own clock. A server whose
   hardware clock holds UTC while Windows reads it as local time starts hours off, and its
   certificate was refused by task 14.6 until then.
+- **Task 14.9 does not wait for a registration that does not come by itself.** After Microsoft's
+  update of the system and the restart for it, the registration does not go on by itself. The task
+  now ends its wait in that one state, names the build before and after, and r runs Microsoft's
+  command again. Every other state is waited for as before.
 - **Run on real machines before this release:** steps 7 to 15, in a lab with one two-node cluster
   and two Dell PowerEdge servers. Step 14 installed Azure Local on both servers through their
   iDRACs and registered the first with Azure Arc; on the second it met the clock above. Step 15
