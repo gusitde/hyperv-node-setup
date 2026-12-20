@@ -69,7 +69,7 @@ Describe 'Step 7, task 7.6: the rights of the account on the servers are read' {
         $run.Rows[0].Result | Should -Be 'GAPS'
         $run.Rows[0].Detail | Should -Be '0 of 3 lines are OK; MISSING: SV-1, SV-2, SV-3'
         $text = (($global:HVLines -join ' ') -replace '\s+', ' ')
-        $give = 'An administrator of the servers gives it: step 8 does not give it in this version \(task 8\.7 is a dry run\)\.'
+        $give = 'Step 8 gives it \(task 8\.7\)\.'
         $text | Should -Match ('FAIL SV-1 MISSING: CORP\\helper is not in the group Administrators of \S+\. ' + $give)
         $text | Should -Match ('FAIL SV-2 MISSING: CORP\\helper is no administrator of RUN-N1, RUN-N2\. ' + $give)
         $text | Should -Match ('FAIL SV-3 MISSING: no entry of AZL-RUN gives CORP\\helper full control\. ' + $give)

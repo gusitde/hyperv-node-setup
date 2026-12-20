@@ -48,6 +48,7 @@
         'Give/Own.ps1',
         'Give/Record.ps1',
         'Give/Roles.ps1',
+        'Give/Servers.ps1',
         'Give/Subscription.ps1',
         'Give/Verify.ps1',
         'Idrac/Boot.ps1',

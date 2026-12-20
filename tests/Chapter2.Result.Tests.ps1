@@ -99,9 +99,7 @@ Describe 'Step 7, task 7.8: what the step read is written as one page' {
         $page = Get-ResPage
         $page | Should -Match '<span class="pill warn">not ready</span>'
         @([regex]::Matches($page, '<span class="pill warn">MISSING</span>')).Count | Should -Be 12
-        # task 8.7 is a dry run in this version: the page names who gives the right, and promises nothing of step 8
-        $page | Should -Match 'An administrator of the servers gives it: step 8 does not give it in this version \(task 8\.7 is a dry run\)\.'
-        $page | Should -Not -Match 'Step 8 gives it \(task 8\.7\)'
+        $page | Should -Match 'Step 8 gives it \(task 8\.7\)\.'
         $page | Should -Match 'Step 8 gives it \(task 8\.6\)\.'
         $page | Should -Match 'Step 8 gives what is missing \(task 8\.5\)\.'
     }
