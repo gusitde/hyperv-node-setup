@@ -110,7 +110,7 @@ Describe 'Chapter 2 as a dry run' {
         $ids = @(Get-ChapterTwoEntries | ForEach-Object { $_.Tasks } | ForEach-Object { "$($_.Id)" })
         $real = @($ids | Where-Object { Test-Path -LiteralPath "function:New-ChapterTwoRealStep$($_ -replace '\.', 'x')" })
         $want = @('7.1', '7.2', '7.3', '7.4', '7.5', '7.6', '7.7', '7.8', '8.1', '8.2', '8.3', '8.4', '8.5', '8.6', '8.7', '8.8', '9.1', '9.2', '9.3', '9.4')
-        $want += @('10.1', '10.2', '10.3', '10.4', '11.1', '11.2', '11.3', '11.4', '11.5', '11.6')
+        $want += @('10.1', '10.2', '10.3', '10.4', '11.1', '11.2', '11.3', '11.4', '11.5', '11.6', '12.1', '12.2', '12.3')
         $want += @('13.1', '13.2', '13.3', '13.4', '13.5', '13.6', '14.1', '14.2', '14.3', '14.4', '14.5', '14.6', '14.7', '14.8', '14.9')
         $real | Should -Be ($want + @('15.1', '15.2', '15.3', '15.4', '15.5', '15.6', '16.1'))
         $verbs = 'Remove|Set|Add|Clear|Stop|Suspend|Resume|Register|Unregister|Disable|Enable|Grant|Rename|Install|Restart|Invoke|Move|Copy|New'
@@ -134,6 +134,7 @@ Describe 'Chapter 2 as a dry run' {
             'Invoke-ChapterTwoChecker', 'Invoke-FirewallStep', 'Invoke-ReadinessStep', 'Invoke-IdracStep', 'Invoke-SettingsStep',
             'Set-ChapterTwoIdracSystem', 'Invoke-CablesStep', 'Enable-ChapterTwoPortAgents', 'Disable-ChapterTwoPortAgents', 'Invoke-ClusterStep',
             'Invoke-DrainCheckStep', 'Invoke-DrainRecordStep', 'Invoke-DrainPauseStep', 'Invoke-DrainVerifyStep', 'Invoke-DrainResumeStep',
+            'Invoke-HandCheckStep', 'Invoke-HandServerStep', 'Invoke-HandStaysStep',
             'Set-DrainPausePlan', 'Set-DrainRecordPaused', 'Set-DrainPlacementPlan', 'Set-DrainResumePlan', 'Invoke-ChapterTwoDrainPause',
             'Invoke-ChapterTwoDrainResume', 'Invoke-ChapterTwoPlacementOut', 'Invoke-ChapterTwoPlacementIn', 'Invoke-InstallShutStep',
             'Invoke-InstallShutInside',

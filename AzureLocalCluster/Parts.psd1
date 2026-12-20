@@ -18,6 +18,7 @@
         'Directory/Rights.ps1',
         'Drain/Change.ps1',
         'Drain/CheckStep.ps1',
+        'Drain/HandStep.ps1',
         'Drain/Lines.ps1',
         'Drain/PauseStep.ps1',
         'Drain/Read.ps1',

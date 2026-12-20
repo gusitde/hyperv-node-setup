@@ -54,6 +54,12 @@
     is chosen again for a node that it paused, it resumes the node after its name was typed, puts it into the
     VM placement again, and waits for the storage. The node stays a member of its cluster, paused: Microsoft
     takes no node out of an Azure Local system.
+    The three tasks of step 12 are real, and they change no server. 12.1 reads that the node that step 11
+    paused is still paused, owns no VM and no role that a drain moves, is out of the VM placement, that the
+    other nodes hold the cluster, and that every volume is online; a line that is missing ends the step
+    there. 12.2 reads the service tag of the node, finds the server of the plan that carries it, and writes
+    into the parameters file under which name that server is reached today. 12.3 says what stays in the old
+    cluster until step 17.
     The six tasks of step 13 are real, and none of them erases anything: the data drives are cleared after
     the install (task 14.7). A node of a running cluster is prepared only when this wizard paused it (step 11). Four only read:
     13.1, the server, reads the server that becomes a node through a remote session and proves by its service
