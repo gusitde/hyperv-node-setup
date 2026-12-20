@@ -127,7 +127,7 @@ Describe 'Chapter 2 as a dry run' {
             'New-ChapterTwoLineUnread', 'Invoke-RightsStep', 'Invoke-GiveAccountsStep', 'Invoke-GiveOwnStep', 'Add-ChapterTwoGiven',
             'Set-GiveSubscriptionPlan', 'Add-GiveProvider', 'Add-GiveGroup', 'Invoke-GiveSubscriptionStep', 'Set-GiveRolesPlan', 'Add-GiveRole',
             'Invoke-GiveRolesStep', 'Add-ChapterTwoDirectoryAllow', 'Set-GiveDirectoryPlan', 'Add-GiveDirectoryRight', 'Invoke-GiveDirectoryStep',
-            'Set-GiveServersPlan', 'Add-GiveServersRight', 'Invoke-GiveServersStep',
+            'Set-GiveServersPlan', 'Set-GiveServersMarks', 'Add-GiveServersRight', 'Invoke-GiveServersStep',
             'Invoke-RightsDirectoryStep', 'Invoke-GiveVerifyStep', 'Invoke-KnownStep', 'Invoke-ParametersStep', 'New-ParametersBag',
             'New-ParametersCheck', 'Invoke-CheckStep', 'Invoke-ChapterTwoOnServer', 'Invoke-ServerStep', 'Invoke-HardwareStep',
             'Invoke-ChapterTwoChecker', 'Invoke-FirewallStep', 'Invoke-ReadinessStep', 'Invoke-IdracStep', 'Invoke-SettingsStep',
