@@ -1050,11 +1050,11 @@ into the folder you use, see "Update from an earlier release" above, or [UPDATE.
   and two Dell PowerEdge servers. Step 14 installed Azure Local on both servers through their
   iDRACs and registered both with Azure Arc. On the second it first met the clock above; with the
   fix it ran again from the install, and task 14.9 brought the system to 12.2611.1004.13 with
-  Microsoft's update and its restart. That build waited out its 90 minutes after it (the change of
-  task 14.9 above); r then ran the command again, and Azure listed the machine as Connected in its
-  resource group four minutes later. Step 15 ran on the first server up to Azure's validation,
-  which refused its drives: SSDs and hard disks in one server, where Microsoft takes SSD or NVMe
-  alone for a cluster of one server.
+  Microsoft's update and its restart. The wizard there, from before the change of task 14.9 above,
+  waited out its 90 minutes after it; r then ran the command again, and Azure listed the machine as
+  Connected in its resource group four minutes later. Step 15 ran on the first server up to
+  Azure's validation, which refused its drives: SSDs and hard disks in one server, where Microsoft
+  takes SSD or NVMe alone for a cluster of one server.
 
 **2.4.5: the window to mark VMs shows every VM, only a critical finding blocks one, and the marked VMs are added up against the server**
 
