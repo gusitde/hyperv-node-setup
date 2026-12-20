@@ -23,7 +23,7 @@ Describe 'The version is 2.5.0' {
     }
     It 'the banner shows it: V 2.5.0' {
         Write-Banner
-        ($global:HVConsole -join "`n") | Should -Match 'V 2\.4\.5'
+        ($global:HVConsole -join "`n") | Should -Match 'V 2\.5\.0'
     }
     It 'a new scan names this version in its meta' {
         $hostSide = [pscustomobject]@{ Name = 'H'; Versions = @(); Switches = @(); Rows = @() }
