@@ -15,20 +15,24 @@ function global:Set-HVAdmins {
         Groups = @{ 'SID-helper' = @('S-1-5-21-1-2-3-513') }
         Fails = @{}
         GainAfter = @{}
+        LoseAfter = @{}
         Reads = [System.Collections.Generic.List[string]]::new()
         Changes = [System.Collections.Generic.List[string]]::new()
     }
 }
 
-# Another administrator gives the helper the group Administrators of a node in the meantime: GainAfter names the node
-# and how many reads of it come first.
+# Another administrator gives the helper the group Administrators of a node in the meantime (GainAfter), or takes
+# it away (LoseAfter): each names the node and how many reads of it come first.
 function global:Step-HVAdminsGain {
     param([string]$Key)
     $w = $global:HVAdmins
-    if (-not $Key -or -not $w.GainAfter.ContainsKey($Key)) { return }
-    if (@($w.Reads | Where-Object { $_ -eq "admins $Key" }).Count -lt [int]$w.GainAfter[$Key]) { return }
-    $w.Nodes[$Key] += 'SID-helper'
-    $w.GainAfter.Remove($Key)
+    if (-not $Key) { return }
+    $reads = @($w.Reads | Where-Object { $_ -eq "admins $Key" }).Count
+    if ($w.GainAfter.ContainsKey($Key) -and $reads -ge [int]$w.GainAfter[$Key]) { $w.Nodes[$Key] += 'SID-helper'; $w.GainAfter.Remove($Key) }
+    if ($w.LoseAfter.ContainsKey($Key) -and $reads -ge [int]$w.LoseAfter[$Key]) {
+        $w.Nodes[$Key] = @($w.Nodes[$Key] | Where-Object { $_ -ne 'SID-helper' })
+        $w.LoseAfter.Remove($Key)
+    }
 }
 
 # The mocks of the three reads.

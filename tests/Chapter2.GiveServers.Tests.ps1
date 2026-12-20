@@ -1,4 +1,4 @@
-# Step 8 of chapter 2, task 8.7 for real: administrator on the servers (S-GSRV-1 to S-GSRV-10). The task makes the
+# Step 8 of chapter 2, task 8.7 for real: administrator on the servers (S-GSRV-1 to S-GSRV-11). The task makes the
 # account of the person who does the work a member of the group Administrators of this server and of each node of the
 # old cluster that task 7.6 named, where it is not one yet, and gives it full control of that cluster when no entry of
 # the cluster gives it that. It reads first, lists on the screen what it will give, asks for the sign-in name of the
@@ -136,7 +136,10 @@ Describe 'Step 8, task 8.7: the account is made an administrator of the servers'
         @(Get-HVGiven).Count | Should -Be 2
         $global:HVAdmins.Fails.Clear()
         # the stand-in of Azure is signed in by now: task 8.1 asks first whether to go on with that account
+        $global:HVConsole.Clear()
         $again = Invoke-SrvRun -Answers @('y', $script:Worker)
+        # only RUN-N2 is left to give: the head marks the nodes of the old cluster, and not this server
+        (Get-SrvText) | Should -Match "(?m)^  TASK 2/2  8\.7  Administrator on the servers  \[CHANGES THE OLD CLUSTER'S NODES\]$"
         $again.Rows[1].Result | Should -Be 'OK'
         @($global:HVAdmins.Changes) | Should -Be $script:Members
         Reset-HVGive; Set-HVAdmins; Set-SrvFile
@@ -223,17 +226,32 @@ Describe 'Step 8, task 8.7: the account is made an administrator of the servers'
         $run.Rows[1].Detail | Should -Match $said
         @($global:HVAdmins.Changes) | Should -Be @('admin SID-helper on LOANER')
     }
+    # Given an account that is an administrator of RUN-N1 already, so that the question names this server and RUN-N2;
+    # and another administrator who takes RUN-N1 away from it after the question; When task 8.7 gives; Then it gives
+    # what the question named and nothing more, and the read-back says that RUN-N1 is missing; So that a typed name is
+    # never stretched to a right it did not name; As measured by the changes and the row.
+    It 'S-GSRV-11: a right lost after the question is not given: only what the question named is given' {
+        Set-SrvFile
+        Add-HVServersMember
+        $global:HVAdmins.Here = @('SID-domain-admins')
+        $global:HVAdmins.Nodes['RUN-N2'] = @('SID-domain-admins')
+        $global:HVAdmins.LoseAfter['RUN-N1'] = 1
+        $run = Invoke-SrvRun -Answers @('', $script:Worker, '')
+        @($global:HVAdmins.Changes) | Should -Be @('admin SID-helper on LOANER', 'admin SID-helper on RUN-N2')
+        $run.Rows[1].Result | Should -Be 'FAIL'
+        $run.Rows[1].Detail | Should -Match 'after the giving, not every right reads as held: .*MISSING: SV-2'
+    }
 }
 
 Describe 'Step 8, task 8.7: the two changes on the servers themselves' {
     BeforeAll {
-        # The commands of Windows that the changes call, where this computer has none of its own: only to be stood in.
-        if (-not (Get-Command Add-LocalGroupMember -ErrorAction SilentlyContinue)) {
-            function global:Add-LocalGroupMember { [CmdletBinding()] param([string]$SID, $Member) }
-        }
-        if (-not (Get-Command Grant-ClusterAccess -ErrorAction SilentlyContinue)) {
-            function global:Grant-ClusterAccess { [CmdletBinding()] param($User, [switch]$Full) }
-        }
+        # The commands of Windows that the changes call, stood in always: a function comes before a command of Windows
+        # of the same name, so a mock that does not take still changes nothing on this computer, and the test fails.
+        function global:Add-LocalGroupMember { [CmdletBinding()] param([string]$SID, $Member) throw 'test guard: no group is changed' }
+        function global:Grant-ClusterAccess { [CmdletBinding()] param($User, [switch]$Full) throw 'test guard: no cluster is changed' }
+    }
+    AfterAll {
+        Remove-Item -Path function:global:Add-LocalGroupMember, function:global:Grant-ClusterAccess -ErrorAction SilentlyContinue
     }
 
     # Given the commands of Windows and the remote session stood in; When the account is added on this server and on

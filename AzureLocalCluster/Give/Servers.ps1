@@ -158,7 +158,17 @@ function Set-GiveServersPlan {
     $Step.Hint = "the account's sign-in name"
     $Step.Command = Get-GiveServersCommand -Plan $plan -Account $account
     $Step.What = @($Step.What) + @(Get-GiveServersList -Plan $plan -Account $account)
+    Set-GiveServersMarks -Step $Step -Plan $plan
     return ''
+}
+
+# The marks of the head, from what the plan changes: this server, the nodes of the old cluster (and its access list).
+function Set-GiveServersMarks {
+    param($Step, [object[]]$Plan)
+    $Step.Changes = ''
+    $Step.Marks = @()
+    if (@($Plan | Where-Object { -not $_.On }).Count -gt 0) { $Step.Changes = 'server' }
+    if (@($Plan | Where-Object { $_.On }).Count -gt 0) { $Step.Marks = @("CHANGES THE OLD CLUSTER'S NODES") }
 }
 
 # Makes one change and notes it in the record at once. Throws, with the change and the reason that the server gave,

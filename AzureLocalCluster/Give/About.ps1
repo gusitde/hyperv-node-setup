@@ -24,7 +24,9 @@ function Get-GiveAboutNot {
 function Get-GiveAboutServers {
     param($Give)
     if ($Give.Both) { return 'Nothing: one account gives the rights and does the work, and task 8.7 is left out for it.' }
-    return "Task 8.7 makes $($Give.Worker.Directory.Name) an administrator of this server and of each node of the old cluster where " +
+    $old = "$((Read-ChapterTwoParameters).oldCluster.name)"
+    if (-not $old) { return 'Nothing yet: task 7.6 has not named the old cluster, and task 8.7 is left out until it does.' }
+    return "Task 8.7 makes $($Give.Worker.Directory.Name) an administrator of this server and of each node of the old cluster $old where " +
         'it is not one yet, and gives it full control of that cluster where no entry gives that. It reads and lists them on its own, before its question.'
 }
 

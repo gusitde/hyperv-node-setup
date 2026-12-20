@@ -180,4 +180,18 @@ Describe 'Step 8, task 8.3: what is given is listed before it is given' {
         $line.Result | Should -Be 'NOT CHECKED'
         $line.Found | Should -Be 'the parameters name no place in Active Directory'
     }
+    # Given two accounts, first with no old cluster named, then with the old cluster that task 7.6 named; When task
+    # 8.3 writes its page; Then its part on the servers says that nothing is given yet, and then what task 8.7 gives,
+    # on this server and on the nodes of that cluster by name; So that the people who must agree see every change of
+    # the step, by its place; As measured by the page.
+    It 'S-GABT-8: the page says what task 8.7 gives on the servers, with the old cluster by name, or that nothing is given yet' {
+        Set-HVGiveFile
+        $null = Invoke-AbtRun
+        $part = 'On the servers</h2><div class="meta">'
+        (Get-AbtPage) | Should -Match ($part + 'Nothing yet: task 7\.6 has not named the old cluster, and task 8\.7 is left out')
+        Save-ChapterTwoParameters -Sections ([ordered]@{ oldCluster = [ordered]@{ name = 'AZL-RUN'; node = 'RUN-N1' } })
+        $null = Invoke-HVGrantRun -Answers @('y') -Ids '8.1', '8.3'
+        $gives = 'Task 8\.7 makes CORP\\helper an administrator of this server and of each node of the old cluster AZL-RUN where'
+        (Get-AbtPage) | Should -Match ($part + $gives)
+    }
 }
