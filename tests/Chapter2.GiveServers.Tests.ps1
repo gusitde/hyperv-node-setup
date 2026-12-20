@@ -1,4 +1,4 @@
-# Step 8 of chapter 2, task 8.7 for real: administrator on the servers (S-GSRV-1 to S-GSRV-7). The task makes the
+# Step 8 of chapter 2, task 8.7 for real: administrator on the servers (S-GSRV-1 to S-GSRV-10). The task makes the
 # account of the person who does the work a member of the group Administrators of this server and of each node of the
 # old cluster that task 7.6 named, where it is not one yet, and gives it full control of that cluster when no entry of
 # the cluster gives it that. It reads first, lists on the screen what it will give, asks for the sign-in name of the
@@ -19,7 +19,7 @@ BeforeAll {
     function script:Invoke-SrvRun { param([string[]]$Answers) return (Invoke-HVGrantRun -Answers $Answers -Ids '8.1', '8.7') }
 }
 AfterAll {
-    Remove-Variable -Name HVWho, HVDrain, HVAdmins -Scope Global -ErrorAction SilentlyContinue
+    Remove-Variable -Name HVWho, HVDrain, HVAdmins, HVSeen -Scope Global -ErrorAction SilentlyContinue
     Restore-HVEnvironment
 }
 
@@ -60,7 +60,7 @@ Describe 'Step 8, task 8.7: the account is made an administrator of the servers'
         $flat | Should -Match '- member of the group Administrators of RUN-N2, a node of the old cluster AZL-RUN\.'
         $flat | Should -Not -Match 'full control of the cluster'
         $flat | Should -Match 'Not given: a membership of any other group, and a right on any other server or cluster\.'
-        $text | Should -Match 'Command: Add-LocalGroupMember -SID S-1-5-32-544 -Member CORP\\helper'
+        $text | Should -Match 'Command: Add-LocalGroupMember -SID S-1-5-32-544 -Member \(the SID of CORP\\helper\)'
         $text | Should -Match '(?m)^  Give these 3 right\(s\) on this server and the old cluster AZL-RUN to CORP\\helper\?$'
         @($global:HVPrompts | Where-Object { $_ -eq "  Type the account's sign-in name to do it (anything else: not done)" }).Count | Should -Be 1
         @($global:HVAdmins.Changes) | Should -Be $script:Members
@@ -141,13 +141,13 @@ Describe 'Step 8, task 8.7: the account is made an administrator of the servers'
         @($global:HVAdmins.Changes) | Should -Be $script:Members
         Reset-HVGive; Set-HVAdmins; Set-SrvFile
         $global:HVAdmins.Fails['RUN-N2'] = 'WinRM cannot complete the operation.'
-        $unread = Invoke-SrvRun -Answers @('', $script:Worker)
+        $unread = Invoke-SrvRun -Answers @('')
         $unread.Rows[1].Result | Should -Be 'FAIL'
         $said = 'the rights of CORP\\helper on the servers could not be read \(not read: RUN-N2 \(WinRM cannot complete the operation\.\)\)'
         $unread.Rows[1].Detail | Should -Match $said
         Reset-HVGive; Set-HVAdmins; Set-SrvFile
         $global:HVAdmins.Access += @{ Name = 'CORP\helper'; Sid = 'SID-helper'; Rights = 'Full'; Type = 'Deny' }
-        $deny = Invoke-SrvRun -Answers @('', $script:Worker)
+        $deny = Invoke-SrvRun -Answers @('')
         $deny.Rows[1].Detail | Should -Match 'AZL-RUN refuses the account by an entry for CORP\\helper: an administrator of AZL-RUN takes it away first'
         @($global:HVCalls | Where-Object { $_ -eq 'Read-Answer' }).Count | Should -Be 1
         @($global:HVAdmins.Changes).Count | Should -Be 0
@@ -182,11 +182,77 @@ Describe 'Step 8, task 8.7: the account is made an administrator of the servers'
     It 'S-GSRV-7: a node that answers as another cluster than the one named stops the task before its question' {
         Set-HVGiveFile
         Save-ChapterTwoParameters -Sections ([ordered]@{ oldCluster = [ordered]@{ name = 'AZL-OLD'; node = 'RUN-N1' } })
-        $run = Invoke-SrvRun -Answers @('', $script:Worker)
+        $run = Invoke-SrvRun -Answers @('')
         $run.Rows[1].Result | Should -Be 'FAIL'
         $run.Rows[1].Detail | Should -Match 'RUN-N1 is a node of the cluster AZL-RUN now, not of AZL-OLD: task 7\.6 names the old cluster again'
         @($global:HVCalls | Where-Object { $_ -eq 'Read-Answer' }).Count | Should -Be 1
         @($global:HVAdmins.Changes).Count | Should -Be 0
         @(Get-HVGiven).Count | Should -Be 0
+    }
+    # Given a node of the old cluster that is down; and then a node that another administrator makes the account an
+    # administrator of after the question and before the giving; When task 8.7 runs; Then the first stops the task
+    # before its question with the node and why, and changes nothing; and the second is given on the other servers
+    # only, and every right reads back as held; So that a right is never given to a server that was not read, nor
+    # twice; As measured by the reason, the questions, the changes and the row.
+    It 'S-GSRV-8: a node that is down stops the task first; a right given in the meantime is not given again' {
+        Set-SrvFile
+        $global:HVDrain.Nodes['RUN-N2'].State = 'Down'
+        $down = Invoke-SrvRun -Answers @('')
+        $down.Rows[1].Result | Should -Be 'FAIL'
+        $down.Rows[1].Detail | Should -Match 'could not be read \(not read: RUN-N2 \(it is down\)\)'
+        @($global:HVCalls | Where-Object { $_ -eq 'Read-Answer' }).Count | Should -Be 1
+        @($global:HVAdmins.Changes).Count | Should -Be 0
+        Reset-HVGive; Set-HVAdmins; Set-HVDrain; Set-SrvFile
+        $global:HVAdmins.GainAfter['RUN-N2'] = 1
+        $run = Invoke-SrvRun -Answers @('', $script:Worker)
+        $run.Rows[1].Result | Should -Be 'OK'
+        $run.Rows[1].Detail | Should -Be '2 right(s) given; all are held: 3 of 3 lines are OK'
+        @($global:HVAdmins.Changes) | Should -Be @('admin SID-helper on LOANER', 'admin SID-helper on RUN-N1')
+    }
+
+    # Given a record that cannot be written after a change was made; When task 8.7 gives; Then it fails and names the
+    # change that was made and the record to note it in, and gives nothing more; So that no change is left unnamed; As
+    # measured by the reason and the changes.
+    It 'S-GSRV-9: a record that cannot be written after a change fails the task and names the change that was made' {
+        Set-SrvFile
+        Mock Add-ChapterTwoGiven { throw 'The process cannot access the file because it is being used by another process.' }
+        $run = Invoke-SrvRun -Answers @('', $script:Worker, '')
+        $run.Rows[1].Result | Should -Be 'FAIL'
+        $said = "this server' was given, and the record could not be written \(The process cannot access the file .+\): " +
+            'note it in HyperV-Node\.rights-given\.json by hand'
+        $run.Rows[1].Detail | Should -Match $said
+        @($global:HVAdmins.Changes) | Should -Be @('admin SID-helper on LOANER')
+    }
+}
+
+Describe 'Step 8, task 8.7: the two changes on the servers themselves' {
+    BeforeAll {
+        # The commands of Windows that the changes call, where this computer has none of its own: only to be stood in.
+        if (-not (Get-Command Add-LocalGroupMember -ErrorAction SilentlyContinue)) {
+            function global:Add-LocalGroupMember { [CmdletBinding()] param([string]$SID, $Member) }
+        }
+        if (-not (Get-Command Grant-ClusterAccess -ErrorAction SilentlyContinue)) {
+            function global:Grant-ClusterAccess { [CmdletBinding()] param($User, [switch]$Full) }
+        }
+    }
+
+    # Given the commands of Windows and the remote session stood in; When the account is added on this server and on
+    # a node, and given full control of the cluster on that node; Then this server is changed in place and the node
+    # through its remote session, the group is named by its identifier S-1-5-32-544 and the account by its own, full
+    # control goes to the account by name, and each command stops at its first error; So that the change is the one
+    # the question named, in any language of Windows; As measured by the calls and the scripts.
+    It 'S-GSRV-10: the account is added by its SID to S-1-5-32-544, here in place and on a node remotely; full control on the node' {
+        $global:HVSeen = [System.Collections.Generic.List[string]]::new()
+        Mock Add-LocalGroupMember { $global:HVSeen.Add("add $SID $Member") }
+        Mock Grant-ClusterAccess { $global:HVSeen.Add("grant $User full $([bool]$Full)") }
+        Mock Invoke-ChapterTwoOnServer { $global:HVSeen.Add("remote $Server $(@($Arguments) -join ',')"); & $Script @Arguments }
+        Add-ChapterTwoServerAdmin -Sid 'S-1-5-21-9-9-9-1001'
+        Add-ChapterTwoServerAdmin -Server 'RUN-N1' -Sid 'S-1-5-21-9-9-9-1001'
+        Grant-ChapterTwoClusterFull -Node 'RUN-N1' -Account 'CORP\helper'
+        $want = @('add S-1-5-32-544 S-1-5-21-9-9-9-1001', 'remote RUN-N1 S-1-5-21-9-9-9-1001', 'add S-1-5-32-544 S-1-5-21-9-9-9-1001',
+            'remote RUN-N1 CORP\helper', 'grant CORP\helper full True')
+        @($global:HVSeen) | Should -Be $want
+        "$script:ServerAdminAddScript" | Should -Match 'Add-LocalGroupMember -SID ''S-1-5-32-544'' -Member \$Sid -ErrorAction Stop'
+        "$script:ClusterFullScript" | Should -Match 'Grant-ClusterAccess -User \$Account -Full -ErrorAction Stop'
     }
 }

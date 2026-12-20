@@ -5,22 +5,23 @@
     Key = 8
     Title = 'Give the rights'
     Runs = 'the loaner, by an administrator of the customer: a domain administrator who is owner or user access administrator of the subscription'
-    Kind = 'It changes Active Directory and Azure: rights are given to named accounts, and to no group.'
+    Kind = 'It changes Active Directory, Azure and the servers of the work: rights are given to named accounts, and to no group.'
     Lead = @(
         'For the administrator who gives the rights. As a rule the person who does the work has',
         'another account, which is no administrator; a person who is both said so in task 7.2, and',
         'the step then gives that one account what it still lacks in Azure, and no right in Active',
-        'Directory: an administrator of the domain gives that. The step takes the accounts from task',
-        '7.2. First it tests that you can give every right. Before anything is given, it explains',
-        'every right in plain words: what it lets the account do, where, which part of the work needs',
-        'it, and what is not given. Then it gives exactly these rights, validates each one by reading',
-        'it back, and records them, so that they can be taken back when the work is done.'
+        'Directory or on the servers: an administrator gives that. The step takes the accounts from',
+        'task 7.2. First it tests that you can give every right. Before anything is given, it',
+        'explains every right in plain words: what it lets the account do, where, which part of the',
+        'work needs it, and what is not given. Then it gives exactly these rights, validates each one',
+        'by reading it back, and records them, so that they can be taken back when the work is done.'
     )
     Back = @(
         'In this version the wizard does not take a right back itself. Everything it made or gave is',
         'noted at once in HyperV-Node.rights-given.json, each with the id that Azure gave it or its',
         'entry in the access list: an administrator removes it by that record. Task 8.8 shows the',
-        'record and reads every right again.'
+        'record and reads every right in Azure and in Active Directory again; task 8.7 reads its own',
+        'back.'
     )
     Tasks = @(
         @{

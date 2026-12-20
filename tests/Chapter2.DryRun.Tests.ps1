@@ -127,7 +127,7 @@ Describe 'Chapter 2 as a dry run' {
             'New-ChapterTwoLineUnread', 'Invoke-RightsStep', 'Invoke-GiveAccountsStep', 'Invoke-GiveOwnStep', 'Add-ChapterTwoGiven',
             'Set-GiveSubscriptionPlan', 'Add-GiveProvider', 'Add-GiveGroup', 'Invoke-GiveSubscriptionStep', 'Set-GiveRolesPlan', 'Add-GiveRole',
             'Invoke-GiveRolesStep', 'Add-ChapterTwoDirectoryAllow', 'Set-GiveDirectoryPlan', 'Add-GiveDirectoryRight', 'Invoke-GiveDirectoryStep',
-            'Set-GiveServersPlan', 'Add-GiveServersRight', 'Invoke-GiveServersStep', 'Add-ChapterTwoServerAdmin', 'Grant-ChapterTwoClusterFull',
+            'Set-GiveServersPlan', 'Add-GiveServersRight', 'Invoke-GiveServersStep',
             'Invoke-RightsDirectoryStep', 'Invoke-GiveVerifyStep', 'Invoke-KnownStep', 'Invoke-ParametersStep', 'New-ParametersBag',
             'New-ParametersCheck', 'Invoke-CheckStep', 'Invoke-ChapterTwoOnServer', 'Invoke-ServerStep', 'Invoke-HardwareStep',
             'Invoke-ChapterTwoChecker', 'Invoke-FirewallStep', 'Invoke-ReadinessStep', 'Invoke-IdracStep', 'Invoke-SettingsStep',
@@ -200,7 +200,8 @@ Describe 'Chapter 2 as a dry run' {
             'Azure/SignIn.ps1' = @('Disable-AzContextAutosave', 'Update-AzConfig'); 'Who/Ask.ps1' = @('Set-AzContext'); 'Parameters/File.ps1' = @('Move-Item')
             'Subscription/Read.ps1' = @('Invoke-AzRestMethod'); 'Azure/Rest.ps1' = @('Invoke-AzRestMethod')
             'Give/Accounts.ps1' = @('Set-AzContext'); 'Give/Subscription.ps1' = @('New-AzResourceGroup', 'Register-AzResourceProvider')
-            'Give/Roles.ps1' = @('New-AzRoleAssignment'); 'Give/Servers.ps1' = @('Add-LocalGroupMember', 'Grant-ClusterAccess')
+            'Give/Roles.ps1' = @('New-AzRoleAssignment')
+            'Give/Servers.ps1' = @('Add-ChapterTwoServerAdmin', 'Add-LocalGroupMember', 'Grant-ChapterTwoClusterFull', 'Grant-ClusterAccess')
             'Server/Read.ps1' = @('Invoke-Command')
             'Server/Checker.ps1' = @('Invoke-AzStackHciConnectivityValidation', 'Invoke-AzStackHciHardwareValidation', 'New-PSSession', 'Remove-PSSession')
             'Idrac/Open.ps1' = @('Enable-IdracTls', 'Invoke-IdracRequest', 'New-IdracSession')

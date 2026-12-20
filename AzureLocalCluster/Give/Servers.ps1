@@ -130,7 +130,7 @@ function Get-GiveServersList {
 function Get-GiveServersCommand {
     param([object[]]$Plan, [string]$Account)
     $parts = @()
-    if (@($Plan | Where-Object { $_.Kind -eq 'member' }).Count -gt 0) { $parts += "Add-LocalGroupMember -SID S-1-5-32-544 -Member $Account" }
+    if (@($Plan | Where-Object { $_.Kind -eq 'member' }).Count -gt 0) { $parts += "Add-LocalGroupMember -SID S-1-5-32-544 -Member (the SID of $Account)" }
     if (@($Plan | Where-Object { $_.Kind -eq 'cluster' }).Count -gt 0) { $parts += "Grant-ClusterAccess -User $Account -Full" }
     $command = $parts -join '; '
     if ($command.Length -gt 89) { $command = ($parts | ForEach-Object { ($_ -split ' ')[0] }) -join ' and ' }
@@ -172,7 +172,11 @@ function Add-GiveServersRight {
     catch { throw "'$(Get-GiveServersText -Item $Item)' was not given: $(Get-ServersWhy $_)" }
     $note = @{ What = 'server right'; Name = 'member of the group Administrators'; Where = "$($Item.Name)"; To = $Account; Id = 'S-1-5-32-544' }
     if ($Item.Kind -eq 'cluster') { $note.Name = 'full control of the cluster'; $note.Id = 'Grant-ClusterAccess -Full' }
-    Add-ChapterTwoGiven @note -By "$($Give.Administrator.DirectoryAccount)"
+    try { Add-ChapterTwoGiven @note -By "$($Give.Administrator.DirectoryAccount)" }
+    catch {
+        $why = Get-ServersWhy $_
+        throw "'$(Get-GiveServersText -Item $Item)' was given, and the record could not be written ($why): note it in HyperV-Node.rights-given.json by hand"
+    }
     Write-Line 'OK' "given: $(Get-GiveServersText -Item $Item)"
 }
 
