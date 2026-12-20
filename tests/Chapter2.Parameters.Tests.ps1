@@ -237,11 +237,12 @@ Describe 'Step 9, tasks 9.1 and 9.2: the parameters of the new cluster are read,
         $global:HVLines.Clear()
         Set-HVCanAsk $false
         $null = Invoke-ChapterTwoEntry -Key 9
-        @(Get-HVLineMatch '^WARN IN THIS VERSION tasks 9\.1, 9\.2 and 9\.3 do their work for real, each after its own questions\.').Count | Should -Be 1
+        @(Get-HVLineMatch '^WARN IN THIS VERSION every task of this step does its work for real, each after its own questions\.').Count | Should -Be 1
         @($global:HVLines | Where-Object { $_ -eq 'INFO 9.1 What is known already (real in this version): it reads' }).Count | Should -Be 1
         $writes = 'INFO 9.2 The questions (real in this version): it writes one file, and changes nothing else'
         @($global:HVLines | Where-Object { $_ -eq $writes }).Count | Should -Be 1
-        @($global:HVLines | Where-Object { $_ -eq 'INFO 9.4 The parameters page: it writes one file, and changes nothing else' }).Count | Should -Be 1
+        $page = 'INFO 9.4 The parameters page (real in this version): it writes one file, and changes nothing else'
+        @($global:HVLines | Where-Object { $_ -eq $page }).Count | Should -Be 1
     }
 
     # Given the clocks of the domain as its directory names them (task 9.1); When task 9.2 asks the time servers; Then

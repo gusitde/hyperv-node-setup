@@ -30,12 +30,13 @@
     one yet, and gives it full control of that cluster when no entry gives it that, after its sign-in name
     was typed, and reads every right back. What they make and give is noted at once in the file
     HyperV-Node.rights-given.json next to the script.
-    Three tasks of step 9 are real: 9.1, what is known already, reads from this server and from the parameters
+    The four tasks of step 9 are real: 9.1, what is known already, reads from this server and from the parameters
     file what is not to be typed (the domain, the network, the DNS servers, the time zone, the answers of task
     7.2); 9.2, the questions, asks the parameters of the new cluster, each value once, with a value in [ ]
     where one was read, and writes them into the parameters file; 9.3, check the values, reads each parameter
-    against Active Directory, DNS, the network and Azure: the names and the addresses are free. All three
-    change no server, no directory and no cloud.
+    against Active Directory, DNS, the network and Azure: the names and the addresses are free; 9.4, the
+    parameters page, writes the values and what 9.3 read of them as the page HyperV-Node.newcluster.html.
+    All four change no server, no directory and no cloud.
     Four tasks of step 10 are real, and they only read: 10.1, read both sides, asks which cluster is the old
     one and which of its nodes is freed first, and reads every node with its VMs, this server with its data
     volume, and the server that starts the new cluster (server 1 of the parameters) with its data drives;

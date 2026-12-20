@@ -247,7 +247,7 @@ Describe 'Step 9, task 9.3: the parameters are read against what is there today'
         $global:HVLines.Clear()
         Set-HVCanAsk $false
         $null = Invoke-ChapterTwoEntry -Key 9
-        @(Get-HVLineMatch '^WARN IN THIS VERSION tasks 9\.1, 9\.2 and 9\.3 do their work for real, each after its own questions\.').Count | Should -Be 1
+        @(Get-HVLineMatch '^WARN IN THIS VERSION every task of this step does its work for real, each after its own questions\.').Count | Should -Be 1
         @($global:HVLines | Where-Object { $_ -eq 'INFO 9.3 Check the values (real in this version): it reads' }).Count | Should -Be 1
     }
 
