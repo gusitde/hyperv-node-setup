@@ -153,7 +153,7 @@ function Set-GiveServersPlan {
     }
     $account = Get-ChapterTwoAccountName -Sid "$($Ctx.Give.Worker.Directory.Sid)"
     $Step.Data.Account = $account
-    $Step.Ask = "Give these $($plan.Count) right(s) on this server and the old cluster $($read.Facts.Cluster.Name) to $($read.Name)?"
+    $Step.Ask = Get-GiveServersAsk -Plan $plan -Cluster "$($read.Facts.Cluster.Name)" -Name "$($read.Name)"
     $Step.Word = "$($read.Name)"
     $Step.Hint = "the account's sign-in name"
     $Step.Command = Get-GiveServersCommand -Plan $plan -Account $account
@@ -162,10 +162,21 @@ function Set-GiveServersPlan {
     return ''
 }
 
+# The question of the task: it names where the rights are given, on this server, on the old cluster, or on both.
+function Get-GiveServersAsk {
+    param([object[]]$Plan, [string]$Cluster, [string]$Name)
+    $where = @()
+    if (@($Plan | Where-Object { -not $_.On }).Count -gt 0) { $where += 'this server' }
+    if (@($Plan | Where-Object { $_.On }).Count -gt 0) { $where += "the old cluster $Cluster" }
+    return "Give these $(@($Plan).Count) right(s) on $($where -join ' and ') to ${Name}?"
+}
+
 # The marks of the head, from what the plan changes: this server, the nodes of the old cluster (and its access list).
+# Changes stays set whenever there is something to give, since the flow asks only a task that changes something: with
+# the nodes alone it is 'oldcluster', which has no mark of its own, and the mark of the nodes says what is changed.
 function Set-GiveServersMarks {
     param($Step, [object[]]$Plan)
-    $Step.Changes = ''
+    $Step.Changes = 'oldcluster'
     $Step.Marks = @()
     if (@($Plan | Where-Object { -not $_.On }).Count -gt 0) { $Step.Changes = 'server' }
     if (@($Plan | Where-Object { $_.On }).Count -gt 0) { $Step.Marks = @("CHANGES THE OLD CLUSTER'S NODES") }

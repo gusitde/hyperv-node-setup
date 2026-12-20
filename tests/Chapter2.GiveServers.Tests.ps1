@@ -1,4 +1,4 @@
-# Step 8 of chapter 2, task 8.7 for real: administrator on the servers (S-GSRV-1 to S-GSRV-11). The task makes the
+# Step 8 of chapter 2, task 8.7 for real: administrator on the servers (S-GSRV-1 to S-GSRV-12). The task makes the
 # account of the person who does the work a member of the group Administrators of this server and of each node of the
 # old cluster that task 7.6 named, where it is not one yet, and gives it full control of that cluster when no entry of
 # the cluster gives it that. It reads first, lists on the screen what it will give, asks for the sign-in name of the
@@ -12,6 +12,8 @@ BeforeAll {
     $script:Worker = 'CORP\helper'
     $script:Members = @("admin SID-helper on LOANER", 'admin SID-helper on RUN-N1', 'admin SID-helper on RUN-N2')
     function script:Get-SrvText { return ($global:HVConsole -join "`n") }
+    $script:Typed = "  Type the account's sign-in name to do it (anything else: not done)"
+    function script:Get-SrvTyped { return @($global:HVPrompts | Where-Object { $_ -eq $script:Typed }).Count }
     function script:Set-SrvFile {
         Set-HVGiveFile
         Save-ChapterTwoParameters -Sections ([ordered]@{ oldCluster = [ordered]@{ name = 'AZL-RUN'; node = 'RUN-N1' } })
@@ -62,7 +64,7 @@ Describe 'Step 8, task 8.7: the account is made an administrator of the servers'
         $flat | Should -Match 'Not given: a membership of any other group, and a right on any other server or cluster\.'
         $text | Should -Match 'Command: Add-LocalGroupMember -SID S-1-5-32-544 -Member \(the SID of CORP\\helper\)'
         $text | Should -Match '(?m)^  Give these 3 right\(s\) on this server and the old cluster AZL-RUN to CORP\\helper\?$'
-        @($global:HVPrompts | Where-Object { $_ -eq "  Type the account's sign-in name to do it (anything else: not done)" }).Count | Should -Be 1
+        Get-SrvTyped | Should -Be 1
         @($global:HVAdmins.Changes) | Should -Be $script:Members
         $given = @(Get-HVGiven | ForEach-Object { "$($_.what)|$($_.name)|$($_.where)|$($_.to)|$($_.id)|$($_.by)" })
         $given | Should -Be @(@($env:COMPUTERNAME, 'RUN-N1', 'RUN-N2') | ForEach-Object {
@@ -136,10 +138,12 @@ Describe 'Step 8, task 8.7: the account is made an administrator of the servers'
         @(Get-HVGiven).Count | Should -Be 2
         $global:HVAdmins.Fails.Clear()
         # the stand-in of Azure is signed in by now: task 8.1 asks first whether to go on with that account
-        $global:HVConsole.Clear()
+        $global:HVConsole.Clear(); $global:HVPrompts.Clear()
         $again = Invoke-SrvRun -Answers @('y', $script:Worker)
         # only RUN-N2 is left to give: the head marks the nodes of the old cluster, and not this server
         (Get-SrvText) | Should -Match "(?m)^  TASK 2/2  8\.7  Administrator on the servers  \[CHANGES THE OLD CLUSTER'S NODES\]$"
+        (Get-SrvText) | Should -Match '(?m)^  Give these 1 right\(s\) on the old cluster AZL-RUN to CORP\\helper\?$'
+        Get-SrvTyped | Should -Be 1
         $again.Rows[1].Result | Should -Be 'OK'
         @($global:HVAdmins.Changes) | Should -Be $script:Members
         Reset-HVGive; Set-HVAdmins; Set-SrvFile
@@ -240,6 +244,23 @@ Describe 'Step 8, task 8.7: the account is made an administrator of the servers'
         @($global:HVAdmins.Changes) | Should -Be @('admin SID-helper on LOANER', 'admin SID-helper on RUN-N2')
         $run.Rows[1].Result | Should -Be 'FAIL'
         $run.Rows[1].Detail | Should -Match 'after the giving, not every right reads as held: .*MISSING: SV-2'
+    }
+    # Given an account that is an administrator of this server already and of no node of the old cluster; When task 8.7
+    # runs; Then the head marks the nodes alone, the question names the old cluster only, and the sign-in name is asked:
+    # another word, or nothing, changes nothing and stops the step, and the name gives the two memberships; So that no
+    # right on the old cluster is given without the typed name; As measured by the head, question, prompts and changes.
+    It 'S-GSRV-12: with this server held already, the nodes are given only after the typed sign-in name' {
+        foreach ($word in @('yes', '', $script:Worker)) {
+            Reset-HVGive; Set-HVAdmins; Set-SrvFile; $global:HVConsole.Clear(); $global:HVPrompts.Clear()
+            $global:HVAdmins.Here += 'SID-helper'
+            $run = Invoke-SrvRun -Answers @('', $word)
+            Get-SrvTyped | Should -Be 1
+            (Get-SrvText) | Should -Match "(?m)^  TASK 2/2  8\.7  Administrator on the servers  \[CHANGES THE OLD CLUSTER'S NODES\]$"
+            (Get-SrvText) | Should -Match '(?m)^  Give these 2 right\(s\) on the old cluster AZL-RUN to CORP\\helper\?$'
+            if ($word -ne $script:Worker) { $run.Rows[1].Result | Should -Be 'STOP'; @($global:HVAdmins.Changes).Count | Should -Be 0 }
+        }
+        $run.Rows[1].Result | Should -Be 'OK'
+        @($global:HVAdmins.Changes) | Should -Be @('admin SID-helper on RUN-N1', 'admin SID-helper on RUN-N2')
     }
 }
 
