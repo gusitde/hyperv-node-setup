@@ -183,12 +183,12 @@ Describe 'Step 8, task 8.5: the roles are given' {
         $global:HVConsole.Clear(); $global:HVLines.Clear()
         Set-HVCanAsk $false
         $null = Invoke-ChapterTwoEntry -Key 8
-        $real = '^WARN IN THIS VERSION tasks 8\.1, 8\.2, 8\.3, 8\.4, 8\.5.* do their work for real, each after its own questions\.'
+        $real = '^WARN IN THIS VERSION every task of this step does its work for real, each after its own questions\.'
         @(Get-HVLineMatch $real).Count | Should -Be 1
         @($global:HVLines | Where-Object { $_ -like 'TODO 8.[45] * (real in this version): [GR]* the *' }).Count | Should -Be 2
         @($global:HVConsole | Where-Object { $_ -like '  TODO  8.[1245] *' -and $_.Length -gt 104 }) | Should -BeNullOrEmpty
         # the name of the step is short: the title and what kind of run it was fit one line of the console
-        $title = '(?m)^  Step 8 - Give the rights \(tasks 8\.1, 8\.2, 8\.3, 8\.4, 8\.5.* real, the others a dry run\)$'
+        $title = '(?m)^  Step 8 - Give the rights \(every task real\)$'
         (Get-GrantText) | Should -Match $title
         @($global:HVLines | Where-Object { $_ -like 'INFO 8.[45] *: not done, task 8.1 did not run this time*' }).Count | Should -Be 2
     }
