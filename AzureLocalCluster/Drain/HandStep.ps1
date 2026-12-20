@@ -47,14 +47,17 @@ function Get-HandPausedLine {
     if (-not $node) { return (Get-HandLine -Id 'H-1' -Result 'MISSING' -Found $gone -Do 'Read step 11 again.') }
     $state = "$($node.State)"
     $not = "$($Hand.Node) is $($state.ToLower()), not paused"
-    if ($state -ne 'Paused') { return (Get-HandLine -Id 'H-1' -Result 'MISSING' -Found $not -Do 'Step 11 pauses it again before it is handed over.') }
+    $do = 'Step 11 pauses it again before it is handed over.'
+    if ($state -eq 'Down') { $do = 'Start its server and choose step 12 again: a node is handed over while it runs, paused.' }
+    if ($state -ne 'Paused') { return (Get-HandLine -Id 'H-1' -Result 'MISSING' -Found $not -Do $do) }
     return (Get-HandLine -Id 'H-1' -Result 'OK' -Found "$($Hand.Node) is paused by this wizard since $($Hand.Record.PausedAt)")
 }
 
-# H-2: no role of the cluster, VM or other, has the node as its owner.
+# H-2: no role of the cluster, VM or other, has the node as its owner. The roles are those that a drain moves, as
+# step 11 counts them: the place where the cluster keeps unused storage always has an owner, and never moves.
 function Get-HandOwnedLine {
     param($Hand, $Cluster)
-    $owned = @($Cluster.Roles | Where-Object { "$($_.Owner)" -eq $Hand.Node } | ForEach-Object { "$($_.Name)" })
+    $owned = @(Get-DrainRolesOf -Cluster $Cluster -Node $Hand.Node | ForEach-Object { "$($_.Name)" })
     if ($owned.Count -eq 0) { return (Get-HandLine -Id 'H-2' -Result 'OK' -Found "$($Hand.Node) owns nothing") }
     $found = "$($Hand.Node) owns $(Get-FirewallFew -Items $owned -Show 4)"
     return (Get-HandLine -Id 'H-2' -Result 'MISSING' -Found $found -Do 'Step 11 moves them away (task 11.3).')
@@ -68,14 +71,25 @@ function Get-HandPlacementLine {
     return (Get-HandLine -Id 'H-3' -Result 'MISSING' -Found "$($Hand.Node) is still in the VM placement" -Do 'Step 11 takes it out (task 11.4).')
 }
 
-# H-4 and H-5: the nodes that are left hold the cluster, as task 11.1 judges it, and every volume is online. A volume
-# that reads degraded is no gap here: with the node paused, every volume has one copy less.
-function Get-HandHoldLines {
+# H-4: the nodes that are left hold the cluster, as task 11.1 judges it (its line D-3, under the id and text of this
+# step). With no other node up there is nothing that holds it, and step 12 says so in its own words.
+function Get-HandQuorumLine {
     param($Hand, $Cluster)
+    $up = @($Cluster.Nodes | Where-Object { "$($_.Name)" -ne $Hand.Node -and "$($_.State)" -eq 'Up' })
+    $none = "no node of $($Cluster.Name) is up besides $($Hand.Node)"
+    $do = 'The old cluster needs another node that is up before its paused node is handed over.'
+    if ($up.Count -eq 0) { return (Get-HandLine -Id 'H-4' -Result 'MISSING' -Found $none -Do $do) }
     $quorum = Get-DrainQuorumLine -Drain @{ Cluster = $Cluster; Node = $Hand.Node }
     $quorum.Id = 'H-4'
     $quorum.Requirement = $script:HandTexts['H-4']
-    $quorum
+    return $quorum
+}
+
+# H-4 and H-5: the nodes that are left hold the cluster, and every volume is online. A volume that reads degraded is
+# no gap here: with the node paused, every volume has one copy less.
+function Get-HandHoldLines {
+    param($Hand, $Cluster)
+    Get-HandQuorumLine -Hand $Hand -Cluster $Cluster
     $off = @($Cluster.Volumes | Where-Object { "$($_.State)" -ne 'Online' } | ForEach-Object { "$($_.Name) is $("$($_.State)".ToLower())" })
     $count = @($Cluster.Volumes).Count
     if ($off.Count -eq 0) { return (Get-HandLine -Id 'H-5' -Result 'OK' -Found "$count of $count volume(s) are online") }
@@ -90,12 +104,22 @@ function Get-HandPlacement {
     try { return (Get-ChapterTwoDrainPlacement -Node "$($other.Name)") } catch { return @{ Known = $false; Nodes = @() } }
 }
 
+# The old cluster, read through the node that task 7.6 named. A node that answers as another cluster than the one
+# that task 7.6 named stops the task: a node is never handed over from another cluster.
+function Read-HandOldCluster {
+    param($Hand)
+    $cluster = Get-ChapterTwoDrainCluster -Node $Hand.Via
+    $meant = ("$($Hand.Cluster)" -split '\.')[0]
+    if ("$($cluster.Name)" -eq $meant) { return $cluster }
+    throw "$($Hand.Via) is a node of the cluster $($cluster.Name) now, not of $($Hand.Cluster): task 7.6 names the old cluster again"
+}
+
 # The work of task 12.1: the cluster read through the node of task 7.6, then the five lines.
 function Invoke-HandCheckStep {
     param($Ctx, $Step)
     $hand = $Ctx.HandNode
     Write-Line 'INFO' "$($hand.Cluster) is read: does it hold without $($hand.Node)? Nothing is changed."
-    $cluster = Get-ChapterTwoDrainCluster -Node $hand.Via
+    $cluster = Read-HandOldCluster -Hand $hand
     $placement = Get-HandPlacement -Hand $hand -Cluster $cluster
     $lines = @(Get-HandPausedLine -Hand $hand -Cluster $cluster) + @(Get-HandOwnedLine -Hand $hand -Cluster $cluster)
     $lines += @(Get-HandPlacementLine -Hand $hand -Placement $placement) + @(Get-HandHoldLines -Hand $hand -Cluster $cluster)
@@ -121,9 +145,24 @@ function Test-HandCheckStep {
 # Why task 12.2 is left out, or '': it names the server of a node that task 12.1 read as handed over in this run.
 function Get-HandServerLeftOut {
     param($Ctx)
-    if (-not $Ctx.HandNode) { return (Get-HandNode) }
+    if (-not $Ctx.HandNode) {
+        $hand = Get-HandNode
+        if ($hand -is [string]) { return $hand }
+        return 'task 12.1 did not read the old cluster in this run: the server is not handed over on a guess'
+    }
     if (-not $Ctx.HandOk) { return 'task 12.1 did not read the old cluster as holding without the node: the server is not handed over on a guess' }
     return ''
+}
+
+# The server of the plan that carries a service tag. Throws when no server carries it, or more than one does: task 9.2
+# gives each server its own tag, and a name is never written on a guess.
+function Get-HandServerOfTag {
+    param($File, [string]$Tag, [string]$Node)
+    $found = @($File.servers | Where-Object { $_ -and $Tag -and "$($_.serviceTag)".Trim() -eq $Tag })
+    if ($found.Count -eq 1) { return $found[0] }
+    if ($found.Count -eq 0) { throw "the service tag '$Tag' of $Node is on no server of the parameters file: task 9.2 names the servers by their tags" }
+    $names = @($found | ForEach-Object { "$($_.name)" }) -join ', '
+    throw "the service tag '$Tag' of $Node is on $($found.Count) servers of the parameters file ($names): task 9.2 gives each server its own tag"
 }
 
 # The work of task 12.2: the service tag of the node, read on the node, and the server of the plan that carries it;
@@ -133,8 +172,7 @@ function Invoke-HandServerStep {
     $hand = $Ctx.HandNode
     $tag = "$((Get-ChapterTwoServerFacts -Server $hand.Node).Tag)".Trim()
     $file = Read-ChapterTwoParameters
-    $server = @($file.servers | Where-Object { $_ -and $tag -and "$($_.serviceTag)".Trim() -eq $tag })[0]
-    if (-not $server) { throw "the service tag '$tag' of $($hand.Node) is on no server of the parameters file: task 9.2 names the servers by their tags" }
+    $server = Get-HandServerOfTag -File $file -Tag $tag -Node $hand.Node
     $names = [ordered]@{}
     foreach ($known in @($file.prepare.namesToday.PSObject.Properties | Where-Object { $_ })) { $names[$known.Name] = "$($known.Value)" }
     $names["$($server.order)"] = $hand.Node
