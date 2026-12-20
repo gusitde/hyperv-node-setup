@@ -20,8 +20,9 @@ $script:NewArcRegister = {
 }
 
 # The state of the registration, on the new system: what the start script of the image says of it, with its parts
-# that apply (the update of the system first, when one runs), and what the agent of Azure Arc says. Status is ''
-# while nothing was started; a read that fails says nothing either.
+# that apply (the update of the system first, when one runs), what the agent of Azure Arc says, and the build of the
+# system that runs (CurrentBuildNumber.UBR). Status is '' while nothing was started; a read that fails says nothing
+# either.
 $script:NewArcRead = {
     $flat = { param($r) @(@($r.DetailedResponse) + @($r.DetailedResponse | ForEach-Object { @($_.DetailedResponse) }) |
             Where-Object { $_ -and "$($_.Status)" -notin '', 'NotApplicable' } | ForEach-Object { "$($_.Name) $($_.Status)" }) }
@@ -40,7 +41,20 @@ $script:NewArcRead = {
         $connected = ((& $agent show 2>&1 | Out-String) -match 'Agent Status\s*:\s*Connected')
         $version = "$((((& $agent version 2>&1 | Out-String) -replace '[^0-9\.]', ' ').Trim() -split '\s+')[0])"
     }
-    @{ Status = $status; Parts = $parts; Agent = [bool]$there; Connected = [bool]$connected; Version = $version }
+    $build = ''
+    try {
+        $v = Get-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion' -ErrorAction Stop
+        $build = "$($v.CurrentBuildNumber).$($v.UBR)"
+    }
+    catch { $build = '' }
+    @{ Status = $status; Parts = $parts; Agent = [bool]$there; Connected = [bool]$connected; Version = $version; Build = $build }
+}
+
+# The build of the system that runs now (CurrentBuildNumber.UBR), read before Microsoft's command: its update of the
+# system moves the build, and only a restart brings the new one up.
+$script:NewArcBuildRead = {
+    $v = Get-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion' -ErrorAction Stop
+    "$($v.CurrentBuildNumber).$($v.UBR)"
 }
 
 # The task, from its texts in the data file.
@@ -114,30 +128,39 @@ function Get-NewArcLookText {
     return "$text; Arc agent: $agent"
 }
 
-# True when Microsoft's update of the system is installed and the server answers, while no agent of Azure Arc is
-# there: the registration itself has not begun, and it does not go on by itself after the restart of the update
-# (Microsoft: run the command again after the restart).
+# The build of the new system before Microsoft's command runs, or '' when it cannot be read: no wait is then cut short.
+function Get-NewArcBuild {
+    param($Server)
+    try { return "$(Invoke-ChapterTwoOnNewServer -Server $Server -Script $script:NewArcBuildRead)" } catch { return '' }
+}
+
+# True in the one state that waits for nobody: Microsoft's update of the system is installed and a restart brought it
+# up (the build of the system moved since before the command), its start script says Succeeded while its
+# registration has not begun, and no agent of Azure Arc is there. The registration does not go on by itself then:
+# Microsoft says to run the command again after the restart.
 function Test-NewArcUpdateDone {
-    param($State)
-    return ("$($State.Status)" -ne 'no answer' -and @($State.Parts) -contains 'update Succeeded' -and -not $State.Agent)
+    param($State, [string]$BuildBefore)
+    $moved = [bool]$BuildBefore -and [bool]"$($State.Build)" -and "$($State.Build)" -ne $BuildBefore
+    $parts = @($State.Parts)
+    $waits = $parts -contains 'update Succeeded' -and $parts -contains 'ArcRegistration NotStarted'
+    return ($moved -and $waits -and "$($State.Status)" -eq 'Succeeded' -and -not $State.Agent)
 }
 
 # Waits until the server says that the registration succeeded and its agent is connected. Returns the last state.
 # Throws when the server says that it failed. A read that fails is not the end: the server may restart for an update.
-# The wait ends early when, after such a restart, the update is installed and the registration has not begun: the
-# command must run again, and the check says so. Every look writes one line, with its time.
+# The wait ends early in the one state that waits for nobody (Test-NewArcUpdateDone): the command must run again, and
+# the check says so. $BuildBefore: the build of the system before the command. Every look writes one line.
 function Wait-NewArcState {
-    param($Server)
-    $state = @{ Status = ''; Parts = @(); Agent = $false; Connected = $false; Version = '' }
+    param($Server, [string]$BuildBefore = '')
+    $state = @{ Status = ''; Parts = @(); Agent = $false; Connected = $false; Version = ''; Build = '' }
     $looks = [int]([int]$script:NewArcWait.Minutes * 60 / [int]$script:NewArcWait.Seconds)
-    $restarted = $false
     for ($look = 1; $look -le $looks; $look++) {
         try { $state = Invoke-ChapterTwoOnNewServer -Server $Server -Script $script:NewArcRead }
-        catch { $state = @{ Status = 'no answer'; Parts = @(); Agent = $null; Connected = $false; Version = '' }; $restarted = $true }
+        catch { $state = @{ Status = 'no answer'; Parts = @(); Agent = $null; Connected = $false; Version = ''; Build = '' } }
         Write-ChapterTwoWrapped -Status 'INFO' -Text "$(Get-ChapterTwoClock) $($Server.Name): $(Get-NewArcLookText -State $state)"
         if ("$($state.Status)" -eq 'Succeeded' -and $state.Connected) { return $state }
         if ("$($state.Status)" -eq 'Failed') { throw "the registration failed on $($Server.Name): its start script says Failed" }
-        if ($restarted -and (Test-NewArcUpdateDone -State $state)) { return $state }
+        if (Test-NewArcUpdateDone -State $state -BuildBefore $BuildBefore) { return $state }
         Start-Sleep -Seconds ([int]$script:NewArcWait.Seconds)
     }
     return $state
@@ -150,6 +173,7 @@ function Invoke-NewArcStep {
     $place = Get-NewArcPlace -Ctx $Ctx
     if (-not (Get-ChapterTwoAzureAccount)) { $null = Connect-ChapterTwoAzure -Tenant $place.Tenant }
     $server = Open-ChapterTwoNewServer -Ctx $Ctx
+    $Step.Data.BuildBefore = Get-NewArcBuild -Server $server
     $token = Get-NewArcToken -Tenant $place.Tenant
     Write-Line 'INFO' "$($server.Name) registers itself with Azure Arc by Microsoft's own command; its lines follow."
     $with = @($place.Tenant, $place.Subscription, $place.Group, $place.Region, $token)
@@ -157,7 +181,7 @@ function Invoke-NewArcStep {
     try { $Step.Data.Said = @(Invoke-ChapterTwoOnNewServer -Server $server -Script $script:NewArcRegister -Arguments $with | ForEach-Object { & $show $_ }) }
     catch { Write-Line 'WARN' 'The session to the server ended before the command did: the server may restart for an update. The task waits.' }
     finally { $token = $null; $with = $null }
-    $Step.Data.State = Wait-NewArcState -Server $server
+    $Step.Data.State = Wait-NewArcState -Server $server -BuildBefore "$($Step.Data.BuildBefore)"
     $Step.Data.Place = $place
 }
 
@@ -169,9 +193,10 @@ function Test-NewArcStep {
     $state = $Step.Data.State
     $last = "$(@($Step.Data.Said) | Select-Object -Last 1)"
     $bad = "$name is not registered: its start script says '$($state.Status)', its agent is connected: $([bool]$state.Connected). The command said last: $last"
-    $again = "Microsoft's update is installed on $name, and the registration does not go on by itself after its restart: " +
-        "answer r to run Microsoft's command again. Its list of updates then holds one, the version that is installed: choose it"
-    if (Test-NewArcUpdateDone -State $state) { return (New-StepCheck -Ok $false -Bad $again) }
+    $before = "$($Step.Data.BuildBefore)"
+    $again = "Microsoft's update is installed on $name (build $before before the command, $($state.Build) after its restart), and its " +
+        "registration has not begun: it does not go on by itself. Answer r to run Microsoft's command again, and choose the version that is installed"
+    if (Test-NewArcUpdateDone -State $state -BuildBefore $before) { return (New-StepCheck -Ok $false -Bad $again) }
     if ("$($state.Status)" -ne 'Succeeded' -or -not $state.Connected) { return (New-StepCheck -Ok $false -Bad $bad) }
     $old = "the Arc agent of $name is $($state.Version), older than $($script:NewArcWait.Agent): Azure then does not see the version of its system"
     $version = [version]'0.0'
