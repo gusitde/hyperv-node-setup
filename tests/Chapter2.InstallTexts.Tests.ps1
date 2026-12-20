@@ -1,4 +1,4 @@
-# Step 14 of chapter 2: the texts that the wizard writes into the install image of a server (S-INS-10, S-INS-11):
+# Step 14 of chapter 2: the texts that the wizard writes into the install image of a server (S-INS-10, S-INS-11, S-INS-19):
 # the answer file of Windows Setup, the script that runs before Windows Setup and proves the boot mirror, the start
 # file of the installer that names it, the script of the first start, and the script that runs after Setup.
 # S-INS-11 runs the script before Setup under the real cmd.exe, with every command of the installer replaced by a
@@ -80,5 +80,37 @@ Describe 'Step 14: the texts of the install image' {
         $failed = Invoke-HVPickScript -Disk 5 -Samples @{ 5 = $boss } -CleanFails
         $failed | Should -Match 'REFUSING: disk 5 could not be cleaned'
         $failed | Should -Not -Match 'SETUP-STARTED'
+    }
+
+    # Given the line of the first-start script that makes the certificate of remote management, on a server whose clock
+    # is off: fourteen hours ahead (a hardware clock in UTC that Windows reads as the local time of a zone far west, as
+    # on 20 December 2026), and thirty days behind; When the line runs with stand-ins for Get-Date and
+    # New-SelfSignedCertificate; Then the certificate it asks for is valid at the true time in both cases, from two days
+    # before the server's clock to two years after it; So that the wizard reaches a new server over HTTPS whatever its
+    # clock says, and task 14.6 can set its time sources; As measured by the dates that the stand-in received.
+    It 'S-INS-19: the certificate of the first start is valid at the true time on a server whose clock is off' {
+        $line = @(Get-InstallFirstRemoteLines -Plan @{ Wizard = '10.10.50.5' }) | Where-Object { $_ -match 'New-SelfSignedCertificate' }
+        @($line).Count | Should -Be 1
+        $real = [DateTime]::new(2026, 12, 20, 18, 0, 0, [DateTimeKind]::Utc)
+        foreach ($skew in @([TimeSpan]::FromHours(14), [TimeSpan]::FromDays(-30))) {
+            $script:HVClock = $real + $skew
+            $script:HVAsked = $null
+            $made = & {
+                function Get-Date { $script:HVClock }
+                function New-SelfSignedCertificate {
+                    param($DnsName, $CertStoreLocation, $NotBefore, $NotAfter)
+                    $script:HVAsked = @{ From = $NotBefore; To = $NotAfter }
+                    'made'
+                }
+                $cert = $null; $name = 'AZN-01'; $ip = '10.10.50.11'
+                Invoke-Expression $line
+                $cert
+            }
+            $made | Should -Be 'made'
+            $script:HVAsked.From | Should -BeOfType [DateTime]
+            $script:HVAsked.To | Should -BeOfType [DateTime]
+            $script:HVAsked.From | Should -BeLessOrEqual $real
+            $script:HVAsked.To | Should -BeGreaterOrEqual $real.AddDays(300)
+        }
     }
 }
