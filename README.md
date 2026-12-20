@@ -581,6 +581,14 @@ a server in the field, and each is a line that the wizard reads before it acts:
 
 **What changed, newest first**
 
+- **20 December 2026: task 14.9 does not wait for a registration that does not come by itself.** When
+  Microsoft's command first brings the system to the version of the deployment, the server restarts
+  for that update, and afterwards the registration does not go on by itself: Microsoft says to run
+  the command again after the restart. The task waited up to 90 minutes for it all the same. It now
+  ends its wait at the first look after the restart that reads the update as installed and no agent
+  of Azure Arc there, and fails with that reason: answer r and Microsoft's command runs again. Its
+  list of updates then holds one, the version that is installed; choose it, and the registration
+  runs. On a lab server the task had waited out its 90 minutes in that state.
 - **19 December 2026: task 15.3 waits for Azure's four extensions after it adds the server.** On the
   lab, Azure installed the four extensions that Azure Local needs (LcmController,
   DeviceManagementExtension, TelemetryAndDiagnostics, EdgeRemoteSupport) within six minutes of the

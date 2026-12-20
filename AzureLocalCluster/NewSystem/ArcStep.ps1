@@ -114,19 +114,30 @@ function Get-NewArcLookText {
     return "$text; Arc agent: $agent"
 }
 
+# True when Microsoft's update of the system is installed and the server answers, while no agent of Azure Arc is
+# there: the registration itself has not begun, and it does not go on by itself after the restart of the update
+# (Microsoft: run the command again after the restart).
+function Test-NewArcUpdateDone {
+    param($State)
+    return ("$($State.Status)" -ne 'no answer' -and @($State.Parts) -contains 'update Succeeded' -and -not $State.Agent)
+}
+
 # Waits until the server says that the registration succeeded and its agent is connected. Returns the last state.
 # Throws when the server says that it failed. A read that fails is not the end: the server may restart for an update.
-# Every look writes one line, with its time.
+# The wait ends early when, after such a restart, the update is installed and the registration has not begun: the
+# command must run again, and the check says so. Every look writes one line, with its time.
 function Wait-NewArcState {
     param($Server)
     $state = @{ Status = ''; Parts = @(); Agent = $false; Connected = $false; Version = '' }
     $looks = [int]([int]$script:NewArcWait.Minutes * 60 / [int]$script:NewArcWait.Seconds)
+    $restarted = $false
     for ($look = 1; $look -le $looks; $look++) {
         try { $state = Invoke-ChapterTwoOnNewServer -Server $Server -Script $script:NewArcRead }
-        catch { $state = @{ Status = 'no answer'; Parts = @(); Agent = $null; Connected = $false; Version = '' } }
+        catch { $state = @{ Status = 'no answer'; Parts = @(); Agent = $null; Connected = $false; Version = '' }; $restarted = $true }
         Write-ChapterTwoWrapped -Status 'INFO' -Text "$(Get-ChapterTwoClock) $($Server.Name): $(Get-NewArcLookText -State $state)"
         if ("$($state.Status)" -eq 'Succeeded' -and $state.Connected) { return $state }
         if ("$($state.Status)" -eq 'Failed') { throw "the registration failed on $($Server.Name): its start script says Failed" }
+        if ($restarted -and (Test-NewArcUpdateDone -State $state)) { return $state }
         Start-Sleep -Seconds ([int]$script:NewArcWait.Seconds)
     }
     return $state
@@ -158,6 +169,9 @@ function Test-NewArcStep {
     $state = $Step.Data.State
     $last = "$(@($Step.Data.Said) | Select-Object -Last 1)"
     $bad = "$name is not registered: its start script says '$($state.Status)', its agent is connected: $([bool]$state.Connected). The command said last: $last"
+    $again = "Microsoft's update is installed on $name, and the registration does not go on by itself after its restart: " +
+        "answer r to run Microsoft's command again. Its list of updates then holds one, the version that is installed: choose it"
+    if (Test-NewArcUpdateDone -State $state) { return (New-StepCheck -Ok $false -Bad $again) }
     if ("$($state.Status)" -ne 'Succeeded' -or -not $state.Connected) { return (New-StepCheck -Ok $false -Bad $bad) }
     $old = "the Arc agent of $name is $($state.Version), older than $($script:NewArcWait.Agent): Azure then does not see the version of its system"
     $version = [version]'0.0'

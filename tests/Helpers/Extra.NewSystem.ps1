@@ -31,6 +31,7 @@ function global:Set-HVNewSystem {
         ArcEnds = @{ Status = 'Succeeded'; Connected = $true; Version = '1.64' }
         ArcLooks = 0; ArcAfter = 2; ArcSent = @(); ArcDrops = $false; Listed = ''; ListedAfter = 'Connected'; SignedIn = 'helper@partner.example'
         ArcSays = @('Waiting for bootstrap to complete... Current Status: InProgress', 'the last line of the command'); ArcParts = @(); ArcReadFails = 0
+        ArcUpdate = $false; ArcRuns = 0
         SignIns = 0; ClearHitsSystem = $false; ShownAt = @() }
 }
 
@@ -66,6 +67,18 @@ function global:Get-HVNewAnswer {
     $w.Drives.CanPool = @($w.Cleared).Count
 }
 
+# How the registration ends, at the look that the test names: as the test says it ends (ArcEnds); with
+# ArcUpdate, the first run of the command installs Microsoft's update and ends there, with no agent of Azure Arc:
+# only a second run registers.
+function global:Get-HVNewArcEnd {
+    $w = $global:HVNew
+    if ($w.ArcUpdate -and $w.ArcRuns -eq 1) {
+        $done = @('update Succeeded', 'update Install Succeeded', 'ArcConfiguration NotStarted', 'ArcRegistration NotStarted')
+        return @{ Status = 'Succeeded'; Parts = $done; Agent = $false; Connected = $false; Version = '' }
+    }
+    return @{ Status = $w.ArcEnds.Status; Parts = @(); Agent = $true; Connected = [bool]$w.ArcEnds.Connected; Version = "$($w.ArcEnds.Version)" }
+}
+
 # What the new system answers of its registration with Azure Arc. The command is kept without the sign-in that
 # it carries, and writes the lines of the world (ArcSays) one after another; the registration reports the parts of
 # the world (ArcParts) while it runs, and ends, as the test says it ends, at the look that the test names.
@@ -74,6 +87,7 @@ function global:Get-HVNewArcAnswer {
     $w = $global:HVNew
     if ($Text -eq "$script:NewArcRegister") {
         $w.Calls.Add('register')
+        $w.ArcRuns++
         $w.ArcSent = @($Arguments[0..3])
         $w.ArcToken = "$($Arguments[4])"
         $w.Arc.Status = 'InProgress'
@@ -86,7 +100,7 @@ function global:Get-HVNewArcAnswer {
     if ($w.ArcReadFails -gt 0) { $w.ArcReadFails--; throw 'The WinRM client cannot complete the operation within the time specified.' }
     $w.ArcLooks++
     if ($w.Calls -contains 'register' -and $w.ArcLooks -ge $w.ArcAfter) {
-        $w.Arc = @{ Status = $w.ArcEnds.Status; Parts = @(); Agent = $true; Connected = [bool]$w.ArcEnds.Connected; Version = "$($w.ArcEnds.Version)" }
+        $w.Arc = Get-HVNewArcEnd
         if ($w.Arc.Connected) { $w.Listed = $w.ListedAfter }
     }
     return $w.Arc
