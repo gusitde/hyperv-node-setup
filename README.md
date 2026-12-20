@@ -17,8 +17,8 @@ it in a browser from the unzipped folder.
   <br><sub>The first page, from a stored run on the stand-in server. All names are made up.</sub>
 </p>
 
-**At a glance** (`V 2.4.5`): six steps chosen by number on one first page, every change a task of
-its own with its command, a sizing report on one page that needs no internet, four pages to read
+**At a glance** (`V 2.5.0`): seventeen steps in two chapters, chosen by number on one first page,
+every change a task of its own with its command, a sizing report on one page that needs no internet, four pages to read
 before the first run, thirteen stored end-to-end runs, 65 numbered lab checks (L1 to L65) and more
 than 5,900 automated tests that need no server.
 
@@ -26,7 +26,8 @@ than 5,900 automated tests that need no server.
 
 > [!IMPORTANT]
 > **This is a pre-release.** Version 2 has run on real servers in one lab only: one Dell server
-> (with Windows Server 2022, then with 2025) and one two-node Azure Local cluster. "What is new" says which parts
+> (with Windows Server 2022, then with 2025), one two-node Azure Local cluster, and two Dell servers
+> that chapter 2 installed with Azure Local. "What is new" says which parts
 > ran there; everything else is tested against stand-ins on PowerShell 7. Run it in a lab of your
 > own first. The guide chapter "The lab run" lists, as numbered checks (L1 to L65), what only
 > real machines can show and what to send back.
@@ -223,17 +224,18 @@ failover cluster, but everything here is described and tested for Azure Local.
 For the work in its order, one stage at a time, as it was run on real servers, read the
 [deployment guide](DEPLOYMENT-GUIDE.md): what you do at each stage, what the wizard does, and how you
 know the stage is done. Its chapter 1 (prepare the loaner, scan the workloads, move the first
-workloads) is what the wizard does today; chapters 2 and 3 (the new cluster, more nodes, the
-clean-up) are coming.
+workloads) is written; its chapters 2 and 3 (the new cluster, more nodes, the clean-up) are coming.
+Until then, the wizard's own chapter 2 is described in
+[Chapter 2: build the new Azure Local cluster](#chapter-2-build-the-new-azure-local-cluster) below.
 
-1. Download `HyperV-Node-Setup-2.4.5.zip` from the
+1. Download `HyperV-Node-Setup-2.5.0.zip` from the
    [releases page](https://github.com/gusitde/hyperv-node-setup/releases). Each release holds
    `HyperV-Node-Setup-<version>.zip`, with its SHA-256 in the release notes. A version that has not
    yet run on a real server is marked as a pre-release there.
 2. Compare the SHA-256 before you unzip. If it is not the same, do not use the file.
 
    ```powershell
-   Get-FileHash .\HyperV-Node-Setup-2.4.5.zip -Algorithm SHA256
+   Get-FileHash .\HyperV-Node-Setup-2.5.0.zip -Algorithm SHA256
    ```
 
 3. If Windows shows **Unblock** in the properties of the zip, check it before you unzip. Unzip it and
@@ -262,7 +264,7 @@ notes of the steps, the scan, the reports and the records next to the script. Th
 them, so the steps you have done stay done. It changes nothing on the server but the folder of the
 wizard.
 
-For the update from 2.4.4 to 2.4.5 there is a page of its own, with what the screen shows at each
+For the update from 2.4.5 to 2.5.0 there is a page of its own, with what the screen shows at each
 task, how to go back, and what to do when it stops: [UPDATE.md](UPDATE.md).
 
 **First, on the server**
@@ -311,7 +313,7 @@ of them by SHA-256, and read every other file before and after to show that it w
 last lines say so. For example, on a server where the wizard had saved 97 files:
 
 ```
-  OK    C:\Program Files\HyperV-Node-Setup holds version 2.4.5 now: 207 file(s) of the wizard, each the same as in this folder (SHA-256).
+  OK    C:\Program Files\HyperV-Node-Setup holds version 2.5.0 now: 339 file(s) of the wizard, each the same as in this folder (SHA-256).
   OK    97 other file(s) are as they were (SHA-256 before and after): HyperV-Node.answers.json, HyperV-Node.migration.html, HyperV-Node.moves.json, ..., and 84 log and support file(s).
 ```
 
@@ -487,9 +489,9 @@ warning at the top of this page and the guide chapter on step 5 before you choos
 
 ## Chapter 2: build the new Azure Local cluster
 
-> **Where it is.** Chapter 2 is on the `chapter-2` branch and is in no release yet: the newest
-> release, 2.4.5, holds chapter 1 alone. This section is brought up to date with every change to that
-> branch. Last change: 17 December 2026.
+> **Where it is.** Chapter 2 is in release 2.5.0, the first release that holds it. 49 of its 69 tasks
+> do their work; the table below names the ones that are still a dry run. This section is brought up
+> to date with every change to chapter 2. Last change: 20 December 2026.
 
 Chapter 1 gets a loaner server ready and moves the first VMs to it. Chapter 2 does the rest of a move
 from an old cluster to a new Azure Local system: it frees one node of the old cluster, builds the new
@@ -1003,6 +1005,37 @@ with the release.
   byte, so the SHA-256 in the release notes can be made again from the repository at the tag.
 
 ## What is new
+
+**2.5.0: chapter 2, the new Azure Local cluster, as steps 7 to 17 of the first page**
+
+The first release with chapter 2. Chapter 1 does what it did in 2.4.5; its screens now say step and
+task (2.4.5 said phase and step), and the helpers of the first page have letters. To put this version
+into the folder you use, see "Update from an earlier release" above, or [UPDATE.md](UPDATE.md).
+
+- **Chapter 2 builds the new cluster from the loaner.** It checks the requirements and gives the
+  rights of a deployment (steps 7 and 8), asks and checks the parameters (9), checks the plan (10),
+  pauses one node of the old cluster (11), checks a server with Microsoft's own checkers (13),
+  installs Azure Local on it through its iDRAC and registers it with Azure Arc (14), and forms the
+  cluster through Microsoft's own deployment: the directory, Azure, validate, deploy, verify (15).
+- **49 of its 69 tasks do their work.** Still a dry run in this release: tasks 7.7, 8.7, 9.4 and
+  10.5, step 12, five of the six tasks of step 16, and step 17. A dry task shows what it will do,
+  asks its question and changes nothing; the first page marks its step with ~.
+- **Every step marks itself on the first page** with the time it ended: a check mark when it is
+  done, ! when it is not complete, was stopped or failed, ~ when it still has dry-run tasks.
+- **A task that waits on Azure writes a line every minute**, with the time and the state of each
+  part, and Microsoft's own lines are shown as they come, the question of its update included.
+- **Task 15.3 keeps the order of Microsoft's deployment**: it adds each server as a device of Azure
+  Local, waits for the four extensions that Azure installs then, makes the record of the cluster
+  and sends the plan in validate mode.
+- **A server whose clock is hours off is still reached.** The first start of a new system makes its
+  certificate of remote management valid from two days before its own clock. A server whose
+  hardware clock holds UTC while Windows reads it as local time starts hours off, and its
+  certificate was refused by task 14.6 until then.
+- **Run on real machines before this release:** steps 7 to 15, in a lab with one two-node cluster
+  and two Dell PowerEdge servers. Step 14 installed Azure Local on both servers through their
+  iDRACs and registered the first with Azure Arc; on the second it met the clock above. Step 15
+  ran on the first server up to Azure's validation, which refused its drives: SSDs and hard disks
+  in one server, where Microsoft takes SSD or NVMe alone for a cluster of one server.
 
 **2.4.5: the window to mark VMs shows every VM, only a critical finding blocks one, and the marked VMs are added up against the server**
 

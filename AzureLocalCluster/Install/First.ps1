@@ -29,7 +29,11 @@ function Get-InstallFirstNetworkLines {
 
 # The lines that open remote management for the wizard: Windows Remote Management over HTTPS (port 5986), with
 # a certificate that the server makes for itself, for the local administrator, and a firewall rule for the address
-# of the wizard alone. The wizard uses this way alone: it shares no domain with a server that was just installed.
+# of the wizard alone. The certificate is valid from two days before the server's clock to two years after it: a
+# server whose hardware clock holds UTC while Windows reads it as local time starts hours off (seen on 20 December
+# 2026: eight hours ahead), and the wizard's side refuses a certificate that is not valid yet even though it skips
+# the checks of the authority and the name. Task 14.6 then sets the time sources of the server. The wizard uses
+# this way alone: it shares no domain with a server that was just installed.
 # The listener over HTTP (port 5985), which a Windows server has from its start, is left as it is: there Windows
 # encrypts what is sent itself, and the deployment of Azure Local reaches the server over it. Nothing here allows
 # a sign-in or a message that is not encrypted. What is there already is left: the lines can run again.
@@ -39,7 +43,8 @@ function Get-InstallFirstRemoteLines {
     $rule += " -Direction Inbound -Action Allow -Protocol TCP -LocalPort 5986 -RemoteAddress '$($Plan.Wizard)' | Out-Null"
     return @('$name = $env:COMPUTERNAME',
         '$cert = Get-ChildItem Cert:\LocalMachine\My | Where-Object { $_.Subject -eq "CN=$name" } | Select-Object -First 1',
-        'if (-not $cert) { $cert = New-SelfSignedCertificate -DnsName $name, $ip -CertStoreLocation Cert:\LocalMachine\My }',
+        ('if (-not $cert) { $cert = New-SelfSignedCertificate -DnsName $name, $ip -CertStoreLocation Cert:\LocalMachine\My' +
+            ' -NotBefore (Get-Date).AddDays(-2) -NotAfter (Get-Date).AddYears(2) }'),
         'Enable-PSRemoting -Force -SkipNetworkProfileCheck | Out-Null',
         '$secure = @(Get-ChildItem WSMan:\localhost\Listener -ErrorAction SilentlyContinue | Where-Object { $_.Keys -contains "Transport=HTTPS" })',
         'if ($cert -and $secure.Count -eq 0) {',
