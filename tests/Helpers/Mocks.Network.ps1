@@ -108,4 +108,14 @@ function global:Install-HVMocksNetwork {
     Install-HVMocksCards
     Install-HVMocksAddresses
     Install-HVMocksVlan
+    Install-HVMocksNoReach
+}
+
+# No test reaches the network from this computer: task 7.7 tries ports, the proxy and the time servers of the plan
+# from the server it runs on. A test that means those reads gives its own answers after this (Helpers/Extra.Other.ps1,
+# and Extra.Firewall.ps1 for task 13.4); in any other test a try is refused, and the task reads it as NOT CHECKED.
+function global:Install-HVMocksNoReach {
+    Mock Get-ChapterTwoReachable { throw 'test guard: no test reaches the network' }
+    Mock Get-ChapterTwoProxyState { throw 'test guard: no test reaches the network' }
+    Mock Get-ChapterTwoClockOffset { $null }
 }

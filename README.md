@@ -582,13 +582,17 @@ a server in the field, and each is a line that the wizard reads before it acts:
 **What changed, newest first**
 
 - **20 December 2026: task 7.7 reads the other requirements of the work.** Task 7.7 was a dry run.
-  It now reads, and changes nothing: that the tools of the work are on this server, that this
-  server reaches each node of the old cluster (port 5985), each iDRAC of the plan (443) and every
-  address of Microsoft's list for the region, that its clock is at most 60 seconds off the time
-  servers of the parameters, and that the install image the parameters name is deployment media of
-  4 GB or more. Its six lines stand in the page of step 7 under "Other requirements". What a later
-  task names (the old cluster, the iDRACs, the time servers, the image) reads NOT CHECKED until that
-  task has run, and the line says which task.
+  It now reads, and changes nothing: that the tools of the work are on this server; that this server
+  reaches each node of the old cluster (port 5985), each iDRAC of the plan (on its port: 443 unless
+  the plan names another) and the addresses of Microsoft's list for the region that can be tried by
+  address and port (behind a proxy none: task 13.4 reads the way through it; the rows that cannot
+  be tried are counted in the line); that its clock is at most 60 seconds off the first time server
+  of the parameters that answers; and that the install image the parameters name is there, named as
+  Microsoft's deployment media, and 4 GB or more. Its six lines stand in the page of step 7 under
+  "Other requirements". What cannot be read, and what a later task names (the old cluster, the
+  iDRACs, the time servers, the image), reads NOT CHECKED, never MISSING, and the line says why or
+  which task. With it every task of step 7 is real, so task 7.8 writes its page in every run of the
+  step, also when the tools were declined; the page reads not ready until steps 7.6 and 9 have run.
 - **19 December 2026: task 15.3 waits for Azure's four extensions after it adds the server.** On the
   lab, Azure installed the four extensions that Azure Local needs (LcmController,
   DeviceManagementExtension, TelemetryAndDiagnostics, EdgeRemoteSupport) within six minutes of the

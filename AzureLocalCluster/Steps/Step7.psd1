@@ -186,17 +186,19 @@
             What = @(
                 'reads what this server needs for the work, and changes nothing: that the tools of the work',
                 'are there (task 7.1 installs them); that it reaches every node of the old cluster on port',
-                '5985, the iDRAC of every server of the plan on port 443 and the addresses of Microsoft''s',
-                'list for the region on their ports; that its clock agrees with a time server of the plan;',
-                'and that the install image of the plan is there and is Microsoft''s deployment media. What a',
-                'later task names (the old cluster in task 7.6, the plan in step 9) reads NOT CHECKED until',
-                'then.'
+                '5985, the iDRAC of every server of the plan on its port (443 unless the plan names another)',
+                'and the addresses of Microsoft''s list for the region that can be tried by address and port',
+                '(behind a proxy none: task 13.4 reads the way through it); that its clock agrees with the',
+                'first time server of the plan that answers; and that the install image of the plan is there,',
+                'named as Microsoft''s deployment media and big enough for one. What a later task names (the',
+                'old cluster in task 7.6, the plan in step 9) reads NOT CHECKED until then.'
             )
             Why = @(
                 'everything that is not a right, and still stops the work.'
             )
             Risk = @()
-            Command = 'Get-WindowsFeature; Get-Module; a connect to each node (5985), iDRAC (443) and address of the list; w32tm /stripchart (reads only)'
+            Command =
+    'Get-WindowsFeature; Get-Module; a connect to each node (5985), iDRAC (its port) and address of the list; w32tm /stripchart (reads only)'
             Shows = @()
             Ask = ''
             Word = ''
