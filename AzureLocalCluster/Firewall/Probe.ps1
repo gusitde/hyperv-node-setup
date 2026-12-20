@@ -103,6 +103,8 @@ function Get-ChapterTwoProxyState {
         $script = & $shown -Text "$((Get-ItemProperty -LiteralPath $key -Name AutoConfigURL -ErrorAction SilentlyContinue).AutoConfigURL)"
         @{ Proxy = $proxy.Text; SignIn = $proxy.SignIn; Script = $script.Text }
     }
+    # No server named: this server itself (task 7.7), read in place.
+    if (-not $Server) { return (& $probe "${function:ConvertTo-FirewallProxyShown}") }
     return (Invoke-ChapterTwoOnServer -Server $Server -Script $probe -Arguments @("${function:ConvertTo-FirewallProxyShown}"))
 }
 
