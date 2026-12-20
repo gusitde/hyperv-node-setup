@@ -45,6 +45,15 @@ function Test-ChapterTwoTimeAnswer {
     return ($chart -match '[+-]\d+[.,]\d+s')
 }
 
+# How far the clock of this server is from a time server, in seconds, or $null when the server gives no answer:
+# the time tool of Windows prints the offset with a point or, in some languages of Windows, a comma.
+function Get-ChapterTwoClockOffset {
+    param([string]$Server)
+    $chart = "$(& w32tm.exe /stripchart "/computer:$Server" /samples:1 /dataonly 2>&1 | Out-String)"
+    if ($chart -notmatch '([+-]\d+)[.,](\d+)s') { return $null }
+    return [double]::Parse("$($Matches[1]).$($Matches[2])", [System.Globalization.CultureInfo]::InvariantCulture)
+}
+
 # The entries of the neighbour table of this server for an address. None when the table has no entry for it:
 # that is the usual answer for an address that nobody holds. Any other failure of the read throws.
 function Get-ChapterTwoNeighbours {

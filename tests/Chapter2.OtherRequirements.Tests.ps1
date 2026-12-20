@@ -1,0 +1,141 @@
+# Step 7 of chapter 2, task 7.7 for real: the other requirements of the work (S-OREQ-1 to S-OREQ-5). The task reads,
+# from this server, that the tools of the work are there, that every node of the old cluster answers on port 5985,
+# that the iDRAC of every server of the plan answers on port 443, that the addresses of Microsoft's list for the
+# region answer on theirs, that the clock of this server agrees with a time server of the plan, and that the install
+# image of the plan is Microsoft's deployment media. It changes nothing and asks nothing. What a later task names
+# reads NOT CHECKED until then, never OK and never MISSING. The stand-ins: Helpers/Extra.Drain.ps1 for the old
+# cluster, and the world below for what answers. Fictional names only. ASCII only.
+
+BeforeAll {
+    . (Join-Path $PSScriptRoot 'Helpers/Load.ps1')
+    $script:C2Root = Join-Path $global:HVRoot 'AzureLocalCluster'
+    foreach ($part in @((Import-PowerShellDataFile -LiteralPath (Join-Path $script:C2Root 'Parts.psd1')).Parts)) { . (Join-Path $script:C2Root $part) }
+    # The parameters file as tasks 7.2, 7.6 and 9.2 leave it. -Bare: as task 7.2 alone leaves it.
+    function script:Set-OthFile {
+        param([switch]$Bare, [string]$Image = $global:HVOtherImage)
+        Set-HVGiveFile
+        if (-not $Bare) { Set-HVOtherPlan -Image $Image -Old }
+    }
+    # The tool state of task 7.1, with the tools of HVOther.Missing not there.
+    function script:Get-OthToolState {
+        param($Tool)
+        if ($global:HVOther.Missing -contains $Tool.Name) { return @{ Tool = $Tool; State = 'missing'; Text = 'MISSING' } }
+        return @{ Tool = $Tool; State = 'there'; Text = 'there' }
+    }
+    function script:Install-OthToolMock {
+        Mock Get-ChapterTwoToolState { @($script:ChapterTwoTools | ForEach-Object { Get-OthToolState -Tool $_ }) }
+    }
+    function script:Invoke-OthRun { return (Invoke-HVEntryRun -Key 7 -Ids '7.7') }
+    function script:Get-OthText { return (($global:HVLines -join ' ') -replace '\s+', ' ') }
+}
+AfterAll {
+    Remove-Variable -Name HVOther, HVDrain, HVWho -Scope Global -ErrorAction SilentlyContinue
+    Restore-HVEnvironment
+}
+
+Describe 'Step 7, task 7.7: the other requirements of the work are read from this server' {
+    BeforeEach {
+        Reset-HV
+        Install-HVMocks
+        Reset-HVGive
+        Install-HVWhoMocks
+        Set-HVDrain
+        Install-HVDrainMocks
+        Set-HVOtherWorld
+        Install-HVOtherMocks
+        Install-OthToolMock
+    }
+
+    # Given a plan with two servers, an old cluster named by task 7.6, and a server where every tool is there, every
+    # node, iDRAC and address answers, the clock is 0.2 s off the first time server and the image is Microsoft's;
+    # When task 7.7 runs; Then its six lines read OK, everything is tried from this server and nothing is changed;
+    # So that the work can begin on what this server needs; As measured by the row, the lines and what was tried.
+    It 'S-OREQ-1: what this server needs is all there: six lines OK, all tried from this server' {
+        Set-OthFile
+        $run = Invoke-OthRun
+        $run.Exit | Should -Be 0
+        $run.Rows[0].Result | Should -Be 'OK'
+        $run.Rows[0].Detail | Should -Be '6 of 6 lines are OK'
+        $text = Get-OthText
+        $text | Should -Match 'OK OR-2 2 of 2 node\(s\) of AZL-RUN answer on port 5985\.'
+        $text | Should -Match 'OK OR-3 2 of 2 iDRAC\(s\) answer on port 443\.'
+        $text | Should -Match "OK OR-4 \d+ of \d+ addresses of Microsoft's list for East US answer on their port"
+        $text | Should -Match 'OK OR-5 the clock of this server is 0\.2 s off dc01\.corp\.example\.'
+        $text | Should -Match 'OK OR-6 AzureLocal24H2\.26100\.32230\.LCM\.12\.2610\.0\.3098\.x64\.en-us\.iso, 7 GB\.'
+        @($global:HVOther.Tried | Where-Object { $_ -notmatch '^\[\] ' }) | Should -BeNullOrEmpty
+        @($global:HVOther.Tried) | Should -Contain '[] RUN-N2:5985'
+        @($global:HVOther.Tried) | Should -Contain '[] 10.10.60.12:443'
+        @($global:HVDrain.Reads) | Should -Be @('cluster RUN-N1')
+        @($global:HVDrain.Calls).Count | Should -Be 0
+    }
+
+    # Given the parameters file as task 7.2 alone leaves it (no old cluster, no plan); When task 7.7 runs; Then the
+    # lines of the old cluster, the iDRACs, the clock and the image read NOT CHECKED with the task that names them,
+    # the tools and Azure are still read, and no cluster is read; So that nothing unknown reads OK or MISSING; As
+    # measured by the row, the lines and the reads.
+    It 'S-OREQ-2: before the old cluster and the plan are named, their lines are NOT CHECKED with the task that names them' {
+        Set-OthFile -Bare
+        $run = Invoke-OthRun
+        $run.Rows[0].Result | Should -Be 'GAPS'
+        $run.Rows[0].Detail | Should -Be '2 of 6 lines are OK; NOT CHECKED: OR-2, OR-3, OR-5, OR-6'
+        $text = Get-OthText
+        $text | Should -Match 'WARN OR-2 NOT CHECKED: the old cluster is not named yet\. Task 7\.6 asks which cluster is the old one\.'
+        $text | Should -Match 'WARN OR-3 NOT CHECKED: the plan names no server yet\. Step 9 names the servers and their iDRACs\.'
+        $text | Should -Match 'WARN OR-5 NOT CHECKED: the plan names no time server yet\.'
+        $text | Should -Match 'WARN OR-6 NOT CHECKED: the plan names no install image yet\.'
+        @($global:HVDrain.Reads).Count | Should -Be 0
+    }
+
+    # Given a tool that is not there, a node and an iDRAC that do not answer, a clock 95 s off and an image that is
+    # not there; When task 7.7 runs; Then those five lines read MISSING, each with what was read and what sets it
+    # right, and Azure still reads OK; So that the person sees every gap at once, before the work; As measured by the
+    # row and the lines.
+    It 'S-OREQ-3: what is not there reads MISSING, with what was found and what sets it right' {
+        Set-OthFile
+        $global:HVOther.Missing = @('GPMC')
+        $global:HVOther.Closed['RUN-N2:5985'] = 'failed TimedOut'
+        $global:HVOther.Closed['10.10.60.12:443'] = 'no answer in 6 seconds'
+        $global:HVOther.Offsets['dc01.corp.example'] = -95.5
+        $global:HVOther.Image = $null
+        $run = Invoke-OthRun
+        $run.Rows[0].Result | Should -Be 'GAPS'
+        $run.Rows[0].Detail | Should -Be '1 of 6 lines are OK; MISSING: OR-1, OR-2, OR-3, OR-5, OR-6'
+        $text = Get-OthText
+        $text | Should -Match 'FAIL OR-1 MISSING: not there: GPMC\. Task 7\.1 installs them'
+        $text | Should -Match 'FAIL OR-2 MISSING: 1 of 2 do not answer: RUN-N2, up \(failed TimedOut\)\.'
+        $text | Should -Match 'FAIL OR-3 MISSING: 1 of 2 do not answer: the iDRAC of AZN-02 at 10\.10\.60\.12 \(no answer in 6 seconds\)\.'
+        $text | Should -Match 'FAIL OR-5 MISSING: the clock of this server is 95\.5 s off dc01\.corp\.example\. Set the time source'
+        $text | Should -Match 'FAIL OR-6 MISSING: D:\\Images\\AzureLocal24H2\S+ is not there\.'
+    }
+
+    # Given an image under a name that is not Microsoft's, then an image of 2 GB, and time servers that do not answer;
+    # When task 7.7 runs; Then a name it cannot judge reads NOT CHECKED, never MISSING, an image too small reads
+    # MISSING, and silent time servers read NOT CHECKED; So that only what was read as wrong reads MISSING; As measured
+    # by the lines of two runs.
+    It 'S-OREQ-4: an image under another name and silent time servers are NOT CHECKED; an image of 2 GB is MISSING' {
+        Set-OthFile -Image 'D:\Images\renamed.iso'
+        $global:HVOther.Image = [pscustomobject]@{ Name = 'renamed.iso'; Length = 7GB }
+        $global:HVOther.Offsets = @{}
+        $null = Invoke-OthRun
+        $text = Get-OthText
+        $text | Should -Match 'WARN OR-6 NOT CHECKED: D:\\Images\\renamed\.iso \(7 GB\) is not named as Microsoft names its deployment media'
+        $text | Should -Match 'WARN OR-5 NOT CHECKED: no time server answered: dc01\.corp\.example, dc02\.corp\.example\.'
+        Reset-HV
+        Install-HVMocks
+        Set-OthFile
+        $global:HVOther.Image = [pscustomobject]@{ Name = (Split-Path $global:HVOtherImage -Leaf); Length = 2GB }
+        $null = Invoke-OthRun
+        (Get-OthText) | Should -Match 'FAIL OR-6 MISSING: D:\\Images\\AzureLocal24H2\S+ holds 2 GB: too little for a system image\.'
+    }
+
+    # Given an old cluster whose node does not answer; When task 7.7 runs; Then the line of the old cluster reads NOT
+    # CHECKED with the first line of the error, and the other five lines are still read; So that one silent node
+    # stops nothing else; As measured by the row and the lines.
+    It 'S-OREQ-5: an old cluster that cannot be read leaves its line NOT CHECKED, and the others are read' {
+        Set-OthFile
+        Mock Get-ChapterTwoDrainCluster { throw "WinRM cannot complete the operation.`nmore" }
+        $run = Invoke-OthRun
+        $run.Rows[0].Detail | Should -Be '5 of 6 lines are OK; NOT CHECKED: OR-2'
+        (Get-OthText) | Should -Match 'WARN OR-2 NOT CHECKED: it could not be read: WinRM cannot complete the operation\.'
+    }
+}

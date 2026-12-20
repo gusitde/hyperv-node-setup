@@ -20,7 +20,8 @@ function ConvertTo-FirewallTarget {
     return @{ Id = [int]$Row.Id; Name = $name; Port = [int]$Row.Port; Kind = $kind }
 }
 
-# On the server: which of the targets answer on their port. All are tried at once, for six seconds at most.
+# On the server: which of the targets answer on their port. All are tried at once, for six seconds at most. An empty
+# server is this server: task 7.7 tries from here.
 # Returns, by "name:port", 'ok' or why not (HostNotFound, ConnectionRefused, no answer ...).
 function Get-ChapterTwoReachable {
     param([string]$Server, [object[]]$Targets)
@@ -43,6 +44,7 @@ function Get-ChapterTwoReachable {
         }
         $said
     }
+    if (-not $Server) { return (& $probe @($Targets)) }
     return (Invoke-ChapterTwoOnServer -Server $Server -Script $probe -Arguments (, @($Targets)))
 }
 

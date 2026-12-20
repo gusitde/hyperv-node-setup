@@ -105,18 +105,20 @@ Describe 'Task 7.1: the tools of this server' {
 
     It 'S-TOOLS-4: a no installs nothing, the task reads SKIP, and the step goes on with its other tasks' {
         Set-HVAnswers @('n')
-        Invoke-ChapterTwoEntry -Key 7 | Should -Be 0
+        # the step reads gaps (exit 1): the tasks that read without the sign-in say what is missing
+        Invoke-ChapterTwoEntry -Key 7 | Should -Be 1
         $global:HVToolCalls.Count | Should -Be 0
         $text = $global:HVConsole -join "`n"
         $text | Should -Match '(?m)^  7\.1\s+The tools of this server\s+SKIP\s'
-        # the tasks after it that are real too read with the sign-in of task 7.2: without the tools 7.2 is left out, and so
-        # are they; every other task is shown as a dry run. No task is lost: eight rows in all.
+        # the tasks that read with the sign-in of task 7.2 are left out: without the tools 7.2 is left out, and so are
+        # they. The other requirements (7.7) and the page (7.8) are read all the same, and read gaps. No task is lost:
+        # eight rows in all.
         $text | Should -Match '(?m)^  7\.2\s+Who and where\s+SKIP\s'
         $text | Should -Match '(?m)^  7\.3\s+The Azure subscription\s+SKIP\s'
-        $dry = @([regex]::Matches($text, '(?m)^  7\.[2-8]\s+.+\sDRY\s')).Count
-        $left = @([regex]::Matches($text, '(?m)^  7\.[2-8]\s+.+\sSKIP\s')).Count
-        ($dry + $left) | Should -Be 7
-        $dry | Should -BeGreaterThan 0
+        $gaps = @([regex]::Matches($text, '(?m)^  7\.[78]\s+.+\sGAPS\s')).Count
+        $left = @([regex]::Matches($text, '(?m)^  7\.[2-6]\s+.+\sSKIP\s')).Count
+        ($gaps + $left) | Should -Be 7
+        $gaps | Should -Be 2
         @($global:HVLines | Where-Object { $_ -like 'INFO 7.1 The tools of this server: not done, by your answer.*' }).Count | Should -Be 1
     }
 
@@ -184,13 +186,13 @@ Describe 'Task 7.1: the tools of this server' {
         Set-HVTools -There $script:AllTools -NuGet $true
         # in a session that cannot ask, the tools task still reads (every tool is there); the task with questions is left out
         Set-HVCanAsk $false
-        Invoke-ChapterTwoEntry -Key 7 | Should -Be 0
+        Invoke-ChapterTwoEntry -Key 7 | Should -Be 1
         $text = $global:HVConsole -join "`n"
-        @($global:HVLines | Where-Object { $_ -like 'WARN IN THIS VERSION tasks 7.1, 7.2* do their work for real, each after its own *' }).Count |
-            Should -Be 1
+        $every = 'WARN IN THIS VERSION every task of this step does its work for real, each after its own questions.'
+        @($global:HVLines | Where-Object { $_ -eq $every }).Count | Should -Be 1
         @($global:HVLines | Where-Object { $_ -eq 'INFO 7.1 The tools of this server (real in this version): it reads' }).Count | Should -Be 1
-        $text | Should -Match 'Step 7 - Check the requirements\s+\(tasks 7\.1, 7\.2.* real, the others a dry run\)'
-        $text | Should -Match '(?m)^  totals: 1 done, 0 failed, \d not done \(\d left out\); \d shown as a dry run: those changed nothing$'
+        $text | Should -Match 'Step 7 - Check the requirements\s+\(every task real\)'
+        $text | Should -Match '(?m)^  totals: 1 done, 0 failed, 5 not done \(5 left out\)$'
         # a step without a real task still says that it is a dry run as a whole
         $global:HVConsole.Clear(); $global:HVLines.Clear()
         Set-HVCanAsk $false

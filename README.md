@@ -489,8 +489,8 @@ warning at the top of this page and the guide chapter on step 5 before you choos
 
 ## Chapter 2: build the new Azure Local cluster
 
-> **Where it is.** Chapter 2 is in release 2.5.0, the first release that holds it. 49 of its 69 tasks
-> do their work; the table below names the ones that are still a dry run. This section is brought up
+> **Where it is.** Chapter 2 came in release 2.5.0, the first release that holds it. In this build 50
+> of its 69 tasks do their work; the table below names the ones that are still a dry run. This section is brought up
 > to date with every change to chapter 2. Last change: 20 December 2026.
 
 Chapter 1 gets a loaner server ready and moves the first VMs to it. Chapter 2 does the rest of a move
@@ -517,11 +517,11 @@ session, and through that server's iDRAC. Nothing is typed by hand beside it.
 
 A task is **real** (it does its work) or a **dry run** (it shows what it will do and asks its
 question, and changes nothing). The first page marks a step that still has dry tasks with `~`. In
-this build 49 of the 69 tasks are real:
+this build 50 of the 69 tasks are real:
 
 | Step | What it does | In this build |
 | --- | --- | --- |
-| 7 Check the requirements | Installs the PowerShell tools of Microsoft on the loaner after a yes, signs in to Azure for this window, lets you choose the subscription, the resource group and the place in Active Directory from lists, and reads whether the subscription and the person who does the work are ready | 7 of 8 real: among them the rights of the account on this server and on the nodes of the old cluster, and the last one, which writes what the step read as the page `HyperV-Node.rights.html` |
+| 7 Check the requirements | Installs the PowerShell tools of Microsoft on the loaner after a yes, signs in to Azure for this window, lets you choose the subscription, the resource group and the place in Active Directory from lists, and reads whether the subscription and the person who does the work are ready | every task real: among them the rights of the account on this server and on the nodes of the old cluster, what else this server needs (its tools, the way to every node, iDRAC and address of Azure, its clock, the install image), and the last one, which writes what the step read as the page `HyperV-Node.rights.html` |
 | 8 Give the rights | For the administrator: gives the person who does the work exactly the rights of a deployment, in Azure and in Active Directory, each explained, asked, read back and recorded | 7 of 8 real: the list of what will be given is a page, written before anything is given |
 | 9 Set the parameters | Asks the names, the addresses and the time servers of the new cluster, writes them into one parameters file, and reads whether the names and addresses are free and the time servers answer | 3 of 4 real |
 | 10 Check the plan | Reads both sides as they are now (every node of the old cluster with its VMs, this server, and the server that starts the new cluster with its data drives) and makes three sums: can the first node be freed, do this server and the first server hold every VM, each whole on one of them, and can the first server start a cluster alone | 4 of 5 real; it changes nothing, and a sum that does not fit stops nothing here |
@@ -581,6 +581,14 @@ a server in the field, and each is a line that the wizard reads before it acts:
 
 **What changed, newest first**
 
+- **20 December 2026: task 7.7 reads the other requirements of the work.** Task 7.7 was a dry run.
+  It now reads, and changes nothing: that the tools of the work are on this server, that this
+  server reaches each node of the old cluster (port 5985), each iDRAC of the plan (443) and every
+  address of Microsoft's list for the region, that its clock is at most 60 seconds off the time
+  servers of the parameters, and that the install image the parameters name is deployment media of
+  4 GB or more. Its six lines stand in the page of step 7 under "Other requirements". What a later
+  task names (the old cluster, the iDRACs, the time servers, the image) reads NOT CHECKED until that
+  task has run, and the line says which task.
 - **19 December 2026: task 15.3 waits for Azure's four extensions after it adds the server.** On the
   lab, Azure installed the four extensions that Azure Local needs (LcmController,
   DeviceManagementExtension, TelemetryAndDiagnostics, EdgeRemoteSupport) within six minutes of the

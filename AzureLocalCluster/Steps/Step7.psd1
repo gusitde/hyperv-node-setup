@@ -184,20 +184,25 @@
             Id = '7.7'; Name = 'Other requirements'
             Marks = @()
             What = @(
-                'reads what this server needs for the work: its PowerShell modules, that it reaches every',
-                'node of the old cluster, the iDRAC of every node and the addresses in Azure, that the clocks',
-                'agree, and that the install image is there and is deployment media of a version Azure takes.'
+                'reads what this server needs for the work, and changes nothing: that the tools of the work',
+                'are there (task 7.1 installs them); that it reaches every node of the old cluster on port',
+                '5985, the iDRAC of every server of the plan on port 443 and the addresses of Microsoft''s',
+                'list for the region on their ports; that its clock agrees with a time server of the plan;',
+                'and that the install image of the plan is there and is Microsoft''s deployment media. What a',
+                'later task names (the old cluster in task 7.6, the plan in step 9) reads NOT CHECKED until',
+                'then.'
             )
             Why = @(
                 'everything that is not a right, and still stops the work.'
             )
             Risk = @()
-            Command = 'Get-Module -ListAvailable; Test-NetConnection; Invoke-AzStackHciConnectivityValidation (reads only)'
+            Command = 'Get-WindowsFeature; Get-Module; a connect to each node (5985), iDRAC (443) and address of the list; w32tm /stripchart (reads only)'
             Shows = @()
             Ask = ''
             Word = ''
             Hint = ''
-            Reads = 'the modules are there; 3 of 3 nodes and 3 of 3 iDRACs answer; 82 of 82 addresses in Azure are reached; the image is deployment media'
+            Reads =
+    'the tools are there; 2 of 2 nodes and 2 of 2 iDRACs answer; 73 of 73 addresses answer; the clock is 0.2 s off; the image is deployment media'
         },
         @{
             Id = '7.8'; Name = 'The result'

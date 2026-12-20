@@ -91,6 +91,7 @@
         'Plan/Step.ps1',
         'Report/Pages.ps1',
         'Requirements/Lines.ps1',
+        'Requirements/OtherStep.ps1',
         'Requirements/ResultStep.ps1',
         'Rights/AzureLines.ps1',
         'Rights/AzureStep.ps1',
