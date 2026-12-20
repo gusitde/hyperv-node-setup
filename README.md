@@ -586,12 +586,12 @@ a server in the field, and each is a line that the wizard reads before it acts:
   for that update, and afterwards the registration does not go on by itself: Microsoft says to run
   the command again after the restart. The task waited up to 90 minutes for it all the same. It now
   reads the build of the system before the command, and ends its wait at the first look that reads
-  that one state: the update installed, a new build brought up by the restart, the start script done
-  with its registration not begun, and no agent of Azure Arc. It then fails with both builds and the
-  way on: answer r, and Microsoft's command runs again; choose the version that is installed, and the
+  that one state: the update installed and its new build up, the start script done with its
+  registration not begun, and no agent of Azure Arc. It then fails with both builds and the way on:
+  answer r, and Microsoft's command runs again; choose the version that is installed, and the
   registration runs. Every other state is waited for as before, a registration that goes on by
-  itself after the update included. On a lab server the task had waited out its 90 minutes in that
-  state.
+  itself after the update included. When the build cannot be read before the command, the task says
+  so and waits as before. On a lab server the task had waited out its 90 minutes in that state.
 - **19 December 2026: task 15.3 waits for Azure's four extensions after it adds the server.** On the
   lab, Azure installed the four extensions that Azure Local needs (LcmController,
   DeviceManagementExtension, TelemetryAndDiagnostics, EdgeRemoteSupport) within six minutes of the

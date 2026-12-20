@@ -50,8 +50,8 @@ $script:NewArcRead = {
     @{ Status = $status; Parts = $parts; Agent = [bool]$there; Connected = [bool]$connected; Version = $version; Build = $build }
 }
 
-# The build of the system that runs now (CurrentBuildNumber.UBR), read before Microsoft's command: its update of the
-# system moves the build, and only a restart brings the new one up.
+# The build of the system that runs now (CurrentBuildNumber.UBR), read before Microsoft's command: a new build after it
+# shows that Microsoft's update of the system is up.
 $script:NewArcBuildRead = {
     $v = Get-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion' -ErrorAction Stop
     "$($v.CurrentBuildNumber).$($v.UBR)"
@@ -134,10 +134,10 @@ function Get-NewArcBuild {
     try { return "$(Invoke-ChapterTwoOnNewServer -Server $Server -Script $script:NewArcBuildRead)" } catch { return '' }
 }
 
-# True in the one state that waits for nobody: Microsoft's update of the system is installed and a restart brought it
-# up (the build of the system moved since before the command), its start script says Succeeded while its
-# registration has not begun, and no agent of Azure Arc is there. The registration does not go on by itself then:
-# Microsoft says to run the command again after the restart.
+# True in the one state that waits for nobody: Microsoft's update of the system is installed and up (the build of the
+# system moved since before the command), its start script says Succeeded while its registration has not begun, and
+# no agent of Azure Arc is there. The registration does not go on by itself then: Microsoft says to run the command
+# again after the restart of its update.
 function Test-NewArcUpdateDone {
     param($State, [string]$BuildBefore)
     $moved = [bool]$BuildBefore -and [bool]"$($State.Build)" -and "$($State.Build)" -ne $BuildBefore
@@ -174,6 +174,8 @@ function Invoke-NewArcStep {
     if (-not (Get-ChapterTwoAzureAccount)) { $null = Connect-ChapterTwoAzure -Tenant $place.Tenant }
     $server = Open-ChapterTwoNewServer -Ctx $Ctx
     $Step.Data.BuildBefore = Get-NewArcBuild -Server $server
+    $blind = "The build of $($server.Name) was not read: after an update of the system the task waits its $($script:NewArcWait.Minutes) minutes."
+    if (-not $Step.Data.BuildBefore) { Write-Line 'WARN' $blind }
     $token = Get-NewArcToken -Tenant $place.Tenant
     Write-Line 'INFO' "$($server.Name) registers itself with Azure Arc by Microsoft's own command; its lines follow."
     $with = @($place.Tenant, $place.Subscription, $place.Group, $place.Region, $token)
@@ -194,7 +196,7 @@ function Test-NewArcStep {
     $last = "$(@($Step.Data.Said) | Select-Object -Last 1)"
     $bad = "$name is not registered: its start script says '$($state.Status)', its agent is connected: $([bool]$state.Connected). The command said last: $last"
     $before = "$($Step.Data.BuildBefore)"
-    $again = "Microsoft's update is installed on $name (build $before before the command, $($state.Build) after its restart), and its " +
+    $again = "Microsoft's update is installed on $name (build $before before the command, $($state.Build) now), and its " +
         "registration has not begun: it does not go on by itself. Answer r to run Microsoft's command again, and choose the version that is installed"
     if (Test-NewArcUpdateDone -State $state -BuildBefore $before) { return (New-StepCheck -Ok $false -Bad $again) }
     if ("$($state.Status)" -ne 'Succeeded' -or -not $state.Connected) { return (New-StepCheck -Ok $false -Bad $bad) }

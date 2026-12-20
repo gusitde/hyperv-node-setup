@@ -157,9 +157,10 @@ Describe 'Step 14, task 14.9: the new system registers itself with Azure Arc' {
     # new build up, after which the start script says Succeeded with the registration not begun and no agent of Azure
     # Arc is there; When task 14.9 waits, whether a look saw the restart or only the session of the command did; Then
     # the wait ends at the first look that reads so, and the task fails with the two builds and the way on; and the
-    # answer r runs the command a second time, which registers the server, although Microsoft still says Succeeded of
-    # its update and a look times out; So that nobody waits an hour and a half for a registration that does not come by
-    # itself; As measured by the looks, the waits, the reason, the runs of the command and the rows.
+    # answer r runs the command a second time, which reads the build again and registers the server, although a look
+    # times out and the next still reads the state of the first run; So that nobody waits an hour and a half for a
+    # registration that does not come by itself; As measured by the looks, the waits, the reason, the runs of the
+    # command and the rows.
     It 'S-NEW-15: after the update and its restart the wait ends at once, with the builds, and r runs the command again' {
         $global:HVNew.ArcUpdate = 'stops'
         $global:HVNew.ArcAfter = 1
@@ -167,7 +168,7 @@ Describe 'Step 14, task 14.9: the new system registers itself with Azure Arc' {
         $run = Invoke-ArcRun -Answers @('y', '')
         (Get-ArcRow $run).Result | Should -Be 'FAIL'
         $said = "the task ran, but its result is not there: Microsoft's update is installed on AZN-01 (build 26100.32230 before " +
-            "the command, 26100.34034 after its restart), and its registration has not begun: it does not go on by itself. " +
+            "the command, 26100.34034 now), and its registration has not begun: it does not go on by itself. " +
             "Answer r to run Microsoft's command again, and choose the version that is installed"
         (Get-ArcRow $run).Detail | Should -Be $said
         $looks = @(Get-ArcLooks)
@@ -193,13 +194,16 @@ Describe 'Step 14, task 14.9: the new system registers itself with Azure Arc' {
         @($global:HVNew.Calls | Where-Object { $_ -eq 'register' }).Count | Should -Be 2
         @($global:HVLines | Where-Object { $_ -like 'INFO 14.9 *: trying again.' }).Count | Should -Be 1
         @(Get-ArcLooks | Where-Object { $_ -like '*no answer*' }).Count | Should -Be 2 -Because 'a look of the second run timed out too'
+        $stuck = [regex]::Matches((($global:HVLines -join ' ') -replace '\s+', ' '), 'ArcRegistration NotStarted\); Arc agent: not there').Count
+        $stuck | Should -Be 2 -Because 'the second run read the state of the first run once, and did not end its wait for it'
     }
 
-    # Given the same update and the same state, but no restart brought a new build up; and given a registration that
-    # goes on by itself after the update and its restart; When task 14.9 waits; Then the first is waited out to the end
-    # and fails as an unfinished registration, without the way of r; and the second is waited for until the machine is
-    # connected, with one run of the command; So that the wait is cut short only when the restart is proven and the
-    # registration has not begun; As measured by the looks, the reasons, the runs of the command and the rows.
+    # Given the same update and the same state, but no new build came up; and given a registration that goes on by
+    # itself after the update and its restart, whose start script reads InProgress with its registration begun, or
+    # not begun yet; When task 14.9 waits; Then the first is waited out to the end and fails as an unfinished
+    # registration, without the way of r; and the others are waited for until the machine is connected, with one run
+    # of the command; So that the wait is cut short only when the new build is up and the start script is done
+    # without its registration; As measured by the looks, the reasons, the runs of the command and the rows.
     It 'S-NEW-16: without a new build, or with a registration that goes on by itself, the wait is not cut short' {
         $global:HVNew.ArcUpdate = 'no-build'
         $global:HVNew.ArcAfter = 1
@@ -207,13 +211,15 @@ Describe 'Step 14, task 14.9: the new system registers itself with Azure Arc' {
         (Get-ArcRow $run).Result | Should -Be 'FAIL'
         (Get-ArcRow $run).Detail | Should -Match "AZN-01 is not registered: its start script says 'Succeeded'"
         @(Get-ArcLooks).Count | Should -Be 180
-        Reset-ArcCase
-        $global:HVNew.ArcUpdate = 'goes-on'
-        $global:HVNew.ArcAfter = 3
-        $global:HVNew.ArcParts = @('update Succeeded', 'ArcRegistration InProgress')
-        $on = Invoke-ArcRun
-        (Get-ArcRow $on).Result | Should -Be 'OK'
-        @($global:HVNew.Calls | Where-Object { $_ -eq 'register' }).Count | Should -Be 1
-        @(Get-ArcLooks).Count | Should -Be 3
+        foreach ($parts in @(@('update Succeeded', 'ArcRegistration InProgress'), @('update Succeeded', 'ArcRegistration NotStarted'))) {
+            Reset-ArcCase
+            $global:HVNew.ArcUpdate = 'goes-on'
+            $global:HVNew.ArcAfter = 3
+            $global:HVNew.ArcParts = $parts
+            $on = Invoke-ArcRun
+            (Get-ArcRow $on).Result | Should -Be 'OK'
+            @($global:HVNew.Calls | Where-Object { $_ -eq 'register' }).Count | Should -Be 1
+            @(Get-ArcLooks).Count | Should -Be 3
+        }
     }
 }

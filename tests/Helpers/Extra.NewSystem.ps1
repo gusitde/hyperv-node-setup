@@ -83,16 +83,18 @@ function global:Get-HVNewArcEnd {
 }
 
 # A run of the command in a world with Microsoft's update (ArcUpdate). The first run installs the update, and the
-# restart for it brings a new build up, except in 'no-build'. A later run is the run after r: Microsoft still says
-# Succeeded of its update while the registration runs, and one look on the server times out.
+# restart for it brings a new build up, except in 'no-build'. A later run is the run after r: one look on the server
+# times out, the next still reads the state that the first run left (Microsoft says Succeeded of its update, the
+# registration not begun, no agent), and the registration then ends.
 function global:Set-HVNewArcRun {
     $w = $global:HVNew
     if (-not $w.ArcUpdate) { return }
     if ($w.ArcRuns -eq 1 -and $w.ArcUpdate -ne 'no-build') { $w.ArcBuild = $w.ArcNewBuild }
     if ($w.ArcRuns -lt 2) { return }
     $w.ArcLooks = 0
+    $w.ArcAfter = 2
     $w.ArcReadFails = 1
-    $w.Arc.Parts = @('update Succeeded', 'ArcRegistration InProgress')
+    $w.Arc = @{ Status = 'Succeeded'; Parts = @('update Succeeded', 'ArcRegistration NotStarted'); Agent = $false; Connected = $false; Version = '' }
 }
 
 # What the new system answers of its registration with Azure Arc. The command is kept without the sign-in that
