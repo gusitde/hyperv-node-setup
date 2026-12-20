@@ -46,9 +46,10 @@
             What = @(
                 'reads the service tag of AZL-N1 and finds the server of the parameters file that carries it',
                 '(AZN-01): the paused node is that server. It writes into the parameters file under which',
-                'name that server is reached today, and that it is a paused node of AZL-OLD: step 13 then',
-                'reads it as it is, and never clears its data drives while its old system runs, because those',
-                'drives still belong to the pool of the old cluster.'
+                'name that server is reached today. By that name and the record of step 11, steps 13 and 14',
+                'know it as the paused node of AZL-OLD: step 13 reads it as it is, and no task clears its',
+                'data drives while its old system runs, because those drives still belong to the pool of the',
+                'old cluster.'
             )
             Why = @(
                 'from here on the wizard knows the server by its service tag, whatever its name is.'
