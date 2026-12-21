@@ -1,4 +1,4 @@
-# Step 9 of chapter 2 with an OU and a deployment account that are there already (S-PTHERE-1 to S-PTHERE-7), on the
+# Step 9 of chapter 2 with an OU and a deployment account that are there already (S-PTHERE-1 to S-PTHERE-8), on the
 # owner's word of 21 December 2026: a customer made an OU for the new cluster beforehand, with its account in it. Task
 # 9.2 lists the OUs of the place of task 7.2 and the accounts in the one chosen, or takes new ones; task 9.3 reads them
 # as Microsoft's tool prepares an OU (lines P-15 to P-17); step 15 makes nothing for what was there already and has
@@ -33,10 +33,11 @@ BeforeAll {
     }
     # The parameters file of task 9.3 with an OU and an account that were there already.
     function script:Set-ThereFile {
+        param([bool]$Account = $true)
         Set-HVChkFile -Servers 1 -Image (New-HVIso -Dir (Get-HVFolder) -Name 'AzureLocal.iso')
         $file = Read-ChapterTwoParameters
         $file.cluster | Add-Member -NotePropertyName unitExisting -NotePropertyValue $true -Force
-        $file.cluster | Add-Member -NotePropertyName accountExisting -NotePropertyValue $true -Force
+        $file.cluster | Add-Member -NotePropertyName accountExisting -NotePropertyValue $Account -Force
         Save-ChapterTwoParameters -Sections ([ordered]@{ cluster = $file.cluster })
     }
     function script:Set-ThereState { param([hashtable]$More = @{})
@@ -218,5 +219,27 @@ Describe 'Step 9 with an OU and an account that are there already' {
         $c = (Get-ThereFile).cluster
         "$($c.unit)|$($c.unitExisting)|$($c.deploymentAccount)|$($c.accountExisting)" | Should -Be 'AzureLocal|True|lcm-deploy|True'
         "$($c.unitPath)" | Should -Be 'OU=AzureLocal,OU=Servers,DC=corp,DC=example'
+    }
+
+    # Given an OU that is there already and a new deployment account for it; When task 9.3 runs; Then P-15, P-7 (the
+    # name is free) and P-17 (step 15 makes the account and its rights) read OK, without P-16; and a name that an account
+    # elsewhere holds reads P-7 MISSING with where it lies; So that a new account in a prepared OU reads no false MISSING,
+    # and a taken name is found before step 15; As measured by the row and the lines.
+    It 'S-PTHERE-8: a new account in an OU that is there already: its name is read free (P-7), and P-16 is not read' {
+        Set-HVChkWorld; Install-HVChkMocks -Tools $script:ChapterTwoTools
+        Set-ThereFile -Account $false
+        Set-ThereState -More @{ Account = $false; Inside = $false }
+        Mock Get-PreparedState { $global:HVThere }
+        $run = Invoke-HVChkRun
+        $run.Rows[0].Detail | Should -Be '14 of 14 lines are OK'
+        $text = Get-HVChkText
+        $text | Should -Match 'OK P-7 Active Directory has no account azl-new-deploy\.'
+        $text | Should -Match 'OK P-17 the account azl-new-deploy is new: step 15 makes it in the OU'
+        $text | Should -Not -Match 'P-16 '
+        $global:HVLines.Clear()
+        Set-ThereState -More @{ Account = $true; Inside = $false; Elsewhere = 'CN=azl-new-deploy,OU=People,DC=corp,DC=example' }
+        $null = Invoke-HVChkRun
+        $taken = 'FAIL P-7 MISSING: Active Directory has an account azl-new-deploy already, in CN=azl-new-deploy,OU=People,DC=corp,DC=example\.'
+        Get-HVChkText | Should -Match $taken
     }
 }

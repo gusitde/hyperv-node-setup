@@ -19,19 +19,26 @@ function Test-ParametersAzureWindow {
 }
 
 # The names of the vaults (or storage accounts) in the resource group of the new cluster. None when this window is not
-# signed in, or the group is not made yet; when Azure does not answer, an INFO line says so and the name is typed.
+# signed in, or the group is not made yet; when Azure does not answer, an INFO line says so and the name is typed. A
+# vault that gives its rights by access policies is not offered, and an INFO line names it: step 15 gives the servers
+# a role on the vault, and a role holds only in a vault that gives its rights by roles.
 function Get-ParametersAzureThere {
     param($Bag, [string]$Kind)
     $azure = $Bag.File.azure
     $k = $script:ParametersAzureKinds[$Kind]
     if (-not (Test-ParametersAzureWindow -Bag $Bag)) { return @() }
     $path = "/subscriptions/$($azure.subscriptionId)/resourceGroups/$($azure.resourceGroup)/providers/$($k.Provider)?api-version=$($k.Api)"
-    try { return @((Get-ChapterTwoAzureJson -Path $path).value | ForEach-Object { "$($_.name)" } | Where-Object { $_ } | Sort-Object) }
+    try { $all = @((Get-ChapterTwoAzureJson -Path $path).value | Where-Object { $_ -and "$($_.name)" }) }
     catch {
         $why = (("$($_.Exception.Message)" -split "`r?`n")[0]).Trim()
         if ($why -notmatch 'answered 404') { Write-Line 'INFO' "The $($k.What)s of $($azure.resourceGroup) could not be read ($why): a name is typed." }
         return @()
     }
+    $policies = @()
+    if ($Kind -eq 'vault') { $policies = @($all | Where-Object { -not [bool]$_.properties.enableRbacAuthorization } | ForEach-Object { "$($_.name)" }) }
+    $not = "Not offered, as they give their rights by access policies, not by roles: $($policies -join ', ')."
+    if ($policies.Count -gt 0) { Write-ChapterTwoWrapped -Status 'INFO' -Text $not }
+    return @($all | ForEach-Object { "$($_.name)" } | Where-Object { $policies -notcontains $_ } | Sort-Object)
 }
 
 # What Azure says of a typed name, at once, as a doubt: '' when it is free, or is a vault (storage account) of the
@@ -49,8 +56,19 @@ function Get-ParametersAzureDoubt {
     if ($state -eq 'taken') { return "Azure has the name $Value taken, by another $what or by a deleted one that still holds it: choose another" }
     $said = "Azure has the name $Value free"
     if ($state -eq 'ours') { $said = "the $what $Value is there already, in the resource group of the new cluster" }
+    if ($state -eq 'ours' -and $kind -eq 'vault') { $doubt = Get-ParametersVaultDoubt -Azure $azure -Name $Value; if ($doubt) { return $doubt } }
     Write-Line 'OK' "Azure: $said."
     return ''
+}
+
+# Why a vault that is there already in the resource group cannot be the vault of the new cluster, or '': it gives its
+# rights by access policies. When Azure does not answer, an INFO line says that task 9.3 asks again.
+function Get-ParametersVaultDoubt {
+    param($Azure, [string]$Name)
+    try { $rbac = Test-ChapterTwoVaultRbac -Subscription "$($Azure.subscriptionId)" -Group "$($Azure.resourceGroup)" -Name $Name }
+    catch { Write-Line 'INFO' "Azure did not answer about the rights of $Name; task 9.3 asks it."; return '' }
+    if ($rbac) { return '' }
+    return "the vault $Name gives its rights by access policies, not by roles as step 15 needs: choose another, or a new name"
 }
 
 # The vault (or storage account) of the new cluster: one that lies in its resource group already, or a new name,

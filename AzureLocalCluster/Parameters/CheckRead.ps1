@@ -106,6 +106,15 @@ function Get-ChapterTwoAzureNameState {
     return 'taken'
 }
 
+# True when the vault of that name in the resource group gives its rights by roles (Azure RBAC). Step 15 gives the
+# servers a role on the vault (Key Vault Secrets User), and a role holds only in such a vault, not in one that gives
+# its rights by access policies. Throws when Azure does not answer.
+function Test-ChapterTwoVaultRbac {
+    param([string]$Subscription, [string]$Group, [string]$Name)
+    $path = "/subscriptions/$Subscription/resourceGroups/$Group/providers/Microsoft.KeyVault/vaults/$($Name)?api-version=2023-07-01"
+    return [bool](Get-ChapterTwoAzureJson -Path $path).properties.enableRbacAuthorization
+}
+
 # True when this window is signed in to Azure and works in the subscription that the parameters file names: the
 # sign-in that task 7.2 or task 8.1 made in this window. Azure is asked about a name only then.
 function Test-ChapterTwoAzureWindow {

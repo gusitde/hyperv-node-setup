@@ -1,4 +1,4 @@
-# Step 9 of chapter 2, the names in Azure asked at once (S-PAZ-1 to S-PAZ-3), on the owner's word of 21 December 2026:
+# Step 9 of chapter 2, the names in Azure asked at once (S-PAZ-1 to S-PAZ-4), on the owner's word of 21 December 2026:
 # a customer who does not know a name, or makes a mistake, hears it when the name is typed, not an hour later. Task 9.2
 # lists the vaults and storage accounts of the resource group of the new cluster, and asks Azure about a name that is
 # typed (taken by somebody else: said and asked again). Nothing is made in Azure. Fictional names only. ASCII only.
@@ -56,7 +56,8 @@ Describe 'Step 9: the names in Azure are asked of Azure when they are typed' {
     # questions to Azure.
     It 'S-PAZ-2: the vaults of the resource group are listed; one that is chosen is taken as there already' {
         Mock Get-ChapterTwoAzureJson {
-            $two = @([pscustomobject]@{ name = 'kv-b' }, [pscustomobject]@{ name = 'kv-a' })
+            $roles = @{ enableRbacAuthorization = $true }
+            $two = @([pscustomobject]@{ name = 'kv-b'; properties = $roles }, [pscustomobject]@{ name = 'kv-a'; properties = $roles })
             if ("$Path" -like '*Microsoft.KeyVault/vaults?*') { return [pscustomobject]@{ value = $two } }
             [pscustomobject]@{ value = @() }
         }
@@ -86,5 +87,32 @@ Describe 'Step 9: the names in Azure are asked of Azure when they are typed' {
         Mock Get-ChapterTwoAzureNameState { 'taken' }
         Get-ParametersAzureDoubt -Bag $script:Bag -Key 'cluster.witness' -Value 'azlx' | Should -Match 'by another storage account or by a deleted one'
         Get-ParametersAzureDoubt -Bag $script:Bag -Key 'cluster.name' -Value 'AZL-NEW' | Should -Be ''
+    }
+
+    # Given the resource group holds the vault kv-rbac, which gives its rights by roles, and kv-pol, which gives them by
+    # access policies; When task 9.2 lists the vaults and kv-pol is typed; Then kv-pol is not offered and is named in an
+    # INFO line, the typed kv-pol is said with the reason and asked again, and line P-8 of task 9.3 reads MISSING for it
+    # and OK for kv-rbac; So that a vault that step 15 could not use is never taken; As measured by the list, the lines
+    # and the line P-8.
+    It 'S-PAZ-4: a vault that gives its rights by access policies is not offered, refused when typed, and MISSING in P-8' {
+        Mock Get-ChapterTwoAzureJson {
+            $vaults = @([pscustomobject]@{ name = 'kv-rbac'; properties = @{ enableRbacAuthorization = $true } },
+                [pscustomobject]@{ name = 'kv-pol'; properties = @{ enableRbacAuthorization = $false } })
+            if ("$Path" -match 'Microsoft\.KeyVault/vaults/kv-pol\?') { return $vaults[1] }
+            if ("$Path" -match 'Microsoft\.KeyVault/vaults/kv-rbac\?') { return $vaults[0] }
+            if ("$Path" -match 'Microsoft\.KeyVault/vaults\?') { return [pscustomobject]@{ value = $vaults } }
+            [pscustomobject]@{ value = @() }
+        }
+        Mock Get-ChapterTwoAzureNameState { if ("$Name" -like 'kv-*') { 'ours' } else { 'free' } }
+        $null = Invoke-AzRun -Vault '2', 'kv-pol', 'azl-kv-new'
+        (($global:HVConsole -join ' ') -replace '\s+', ' ') | Should -Match '1\) kv-rbac \(there already\) 2\) A new vault: its name is typed'
+        @(Get-HVLineMatch '^INFO Not offered, as they give their rights by access policies, not by roles: kv-pol\.$').Count | Should -Be 1
+        $said = "cannot be used: the vault kv-pol gives its rights by access policies, not by roles as step 15 needs"
+        (($global:HVLines -join ' ') -replace '\s+', ' ') | Should -Match ([regex]::Escape($said))
+        "$((Get-AzFile).cluster.vault)" | Should -Be 'azl-kv-new'
+        $file = @{ azure = @{ subscriptionId = 'sub-1'; resourceGroup = 'rg-azl-new' } }
+        $pol = Get-CheckAzureLine -Id 'P-8' -File $file -Kind 'vault' -What 'vault' -Name 'kv-pol'
+        "$($pol.Result)|$($pol.Found)" | Should -Match '\AMISSING\|the vault kv-pol is there already, .*, and it gives its rights by access policies'
+        (Get-CheckAzureLine -Id 'P-8' -File $file -Kind 'vault' -What 'vault' -Name 'kv-rbac').Result | Should -Be 'OK'
     }
 }

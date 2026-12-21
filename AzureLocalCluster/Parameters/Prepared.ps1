@@ -154,17 +154,35 @@ function Get-CheckPreparedRightsLine {
     return (Get-CheckLine -Id 'P-17' -Result 'MISSING' -Found ($missing -join '; ') -Do $do)
 }
 
-# Lines P-15 to P-17 for an OU that was there already (task 9.2). A read that fails makes all three NOT CHECKED.
+# P-7 and P-17 for a new deployment account in an OU that is there already: its name must be free in the whole
+# directory (an account of that name in the OU is chosen from the list of task 9.2, not typed as new); the rights and
+# the block of the policies from above are what step 15 gives it with Microsoft's tool.
+function Get-CheckPreparedNewLines {
+    param([string]$Account, $Now)
+    $do = 'Choose another name in task 9.2; an account that lies in the OU is chosen from its list.'
+    $where = "$($Now.Elsewhere)"
+    if ($Now.Inside) { $where = 'the OU' }
+    if ($Now.Account) { Get-CheckLine -Id 'P-7' -Result 'MISSING' -Found "Active Directory has an account $Account already, in $where" -Do $do }
+    else { Get-CheckLine -Id 'P-7' -Result 'OK' -Found "Active Directory has no account $Account" }
+    $new = "the account $Account is new: step 15 makes it in the OU, and Microsoft's tool gives it its three rights and blocks the policies from above"
+    Get-CheckLine -Id 'P-17' -Result 'OK' -Found $new
+}
+
+# Lines P-15 to P-17 for an OU that was there already (task 9.2); with a new account in it, P-15, P-7 and P-17. A read
+# that fails makes all of them NOT CHECKED.
 function Get-CheckPreparedLines {
     param($File)
     $unit = "$($File.cluster.unitPath)"
     $account = "$($File.cluster.deploymentAccount)"
+    $ids = @('P-15', 'P-16', 'P-17')
+    if (-not $File.cluster.accountExisting) { $ids = @('P-15', 'P-7', 'P-17') }
     try { $now = Get-PreparedState -Unit $unit -Account $account }
     catch {
         $problem = $_
-        return @('P-15', 'P-16', 'P-17' | ForEach-Object { New-ChapterTwoLineUnread -Id $_ -Text $script:CheckTexts[$_] -Problem $problem })
+        return @($ids | ForEach-Object { New-ChapterTwoLineUnread -Id $_ -Text $script:CheckTexts[$_] -Problem $problem })
     }
     Get-CheckPreparedUnitLine -Unit $unit -Now $now
+    if (-not $File.cluster.accountExisting) { Get-CheckPreparedNewLines -Account $account -Now $now; return }
     Get-CheckPreparedAccountLine -Unit $unit -Account $account -Now $now
     Get-CheckPreparedRightsLine -Account $account -Now $now
 }

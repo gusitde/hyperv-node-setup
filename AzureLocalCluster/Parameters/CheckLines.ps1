@@ -125,6 +125,17 @@ function Get-CheckDirectoryLines {
     Get-CheckLineRead -Id 'P-7' -Read $accountRead -Good "Active Directory has no account $account" -Do $doAccount
 }
 
+# P-8 for a vault that is there already, in the resource group of the new cluster: it must give its rights by roles,
+# as step 15 gives the servers a role on it (Test-ChapterTwoVaultRbac).
+function Get-CheckVaultLine {
+    param([string]$Id, $Azure, [string]$Name, [string]$Ours)
+    try { $rbac = Test-ChapterTwoVaultRbac -Subscription "$($Azure.subscriptionId)" -Group "$($Azure.resourceGroup)" -Name $Name }
+    catch { return (New-ChapterTwoLineUnread -Id $Id -Text $script:CheckTexts[$Id] -Problem $_) }
+    if ($rbac) { return (Get-CheckLine -Id $Id -Result 'OK' -Found "$Ours; it gives its rights by roles") }
+    $found = "$Ours, and it gives its rights by access policies: step 15 gives the servers a role on it"
+    return (Get-CheckLine -Id $Id -Result 'MISSING' -Found $found -Do 'Choose a vault that gives its rights by roles (Azure RBAC), or a new one, in task 9.2.')
+}
+
 # One line about a name in Azure, from what Azure says of it (free, ours, taken). $What: 'vault' or 'storage account'.
 function Get-CheckAzureLine {
     param([string]$Id, $File, [string]$Kind, [string]$What, [string]$Name)
@@ -137,6 +148,7 @@ function Get-CheckAzureLine {
     catch { return (New-ChapterTwoLineUnread -Id $Id -Text $script:CheckTexts[$Id] -Problem $_) }
     if ($state -eq 'free') { return (Get-CheckLine -Id $Id -Result 'OK' -Found "Azure has the name $Name free") }
     $ours = "the $What $Name is there already, in the resource group of the new cluster"
+    if ($state -eq 'ours' -and $Kind -eq 'vault') { return (Get-CheckVaultLine -Id $Id -Azure $azure -Name $Name -Ours $ours) }
     if ($state -eq 'ours') { return (Get-CheckLine -Id $Id -Result 'OK' -Found $ours) }
     $taken = "Azure has the name $Name taken: by another $What, or by a deleted one that still holds its name"
     return (Get-CheckLine -Id $Id -Result 'MISSING' -Found $taken -Do 'Choose another name in task 9.2.')
@@ -217,8 +229,11 @@ function Get-CheckLines {
     param($File)
     $flat = ConvertTo-ParametersFlat -Sections $File
     $doubts = @(Get-ParametersDoubts -Flat $flat)
-    $there = [bool]$File.cluster.unitExisting
-    $skip = @('P-1') + @(if (-not "$($File.cluster.witness)") { 'P-9' }) + @(if ($there) { 'P-6', 'P-7' } else { 'P-15', 'P-16', 'P-17' })
+    # an OU that is there already is read as Microsoft's tool prepares it (P-15 to P-17); with a new account in it, the
+    # name of the account must be free (P-7) in place of P-16
+    $unit = @('P-15', 'P-16', 'P-17')
+    if ($File.cluster.unitExisting) { $unit = @('P-6', 'P-7'); if (-not $File.cluster.accountExisting) { $unit = @('P-6', 'P-16') } }
+    $skip = @('P-1') + @(if (-not "$($File.cluster.witness)") { 'P-9' }) + $unit
     $ids = @($script:CheckTexts.Keys | Where-Object { $skip -notcontains $_ })
     if ($doubts.Count -gt 0) {
         $held = @{ Result = 'NOT CHECKED'; Found = 'a value of the file cannot be used (P-1)'; Do = 'Set it right in task 9.2 first.' }
