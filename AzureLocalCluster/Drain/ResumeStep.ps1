@@ -28,6 +28,7 @@ function Set-DrainResumePlan {
     $drain = $Ctx.Drain
     $node = "$($drain.Node)"
     if ($drain.Mode -eq 'pause') { return "this run pauses ${node}: to resume it, choose this step again" }
+    if ($drain.Mode -eq 'found') { return "this run takes $node as it was found, paused: to resume it, choose this step again" }
     if ($drain.Mode -eq 'keep') { return "you chose to leave $node paused" }
     $Step.Ask = "Resume $node and bring the workloads of the record home?"
     $Step.Word = $node

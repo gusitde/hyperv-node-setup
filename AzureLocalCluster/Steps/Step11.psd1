@@ -30,7 +30,9 @@
                 'can move while it runs: it is a role of the cluster, and no device, GPU, disk or image of',
                 'the node ties it down. A line that is MISSING ends the step here. A node that this wizard',
                 'paused before, and that is still paused, is found by its record: the task then asks whether',
-                'it stays paused or is resumed.'
+                'it stays paused or is resumed. A node that somebody else paused already is not paused again:',
+                'the task reads that it owns no role and that no VM of its own lies on it, in place of the',
+                'last two lines, and the step moves on with it as it is.'
             )
             Why = @(
                 'everything that would stop the drain halfway is found here, before anything is changed.'
@@ -50,7 +52,7 @@
             )
             What = @(
                 'writes HyperV-Node.drain.json next to the script: the cluster, the node, the time, and every',
-                'VM and role that is on the node now.'
+                'VM and role that is on the node now. A node found paused is noted as found paused.'
             )
             Why = @(
                 '"Resume" brings home exactly what this record names, and the step knows by it which node it',

@@ -1,8 +1,9 @@
 # The record of a pause, and what task 11.1 shows. The record is the file HyperV-Node.drain.json next to the script:
 # for each cluster, which of its nodes this wizard paused, when, and every VM and role that was on it. "Resume"
-# brings home what the record names; a node that somebody else paused has no record, and the wizard does not resume
-# it. Each cluster has a record of its own: the pause of a node in one cluster never writes over the record of a
-# node in another. The file holds no password.
+# brings home what the record names. A node that somebody else paused has a record only when step 11 took it as it
+# was (paused already and empty): the record then says "found", and nothing to bring home. Each cluster has a record
+# of its own: the pause of a node in one cluster never writes over the record of a node in another. The file holds
+# no password.
 
 # The file of the records.
 function Get-ChapterTwoDrainRecordPath {
@@ -17,7 +18,7 @@ function ConvertTo-DrainTime {
 }
 
 # One record of the file as the wizard uses it: @{ Cluster; Node; RecordedAt; PausedAt; ResumedAt; InPlacement;
-# Vms; Roles }.
+# Vms; Roles; Found }. Found: the node was paused already, by somebody else, when step 11 took it.
 function ConvertTo-DrainRecord {
     param([string]$Cluster, $Entry)
     $vms = @()
@@ -27,7 +28,7 @@ function ConvertTo-DrainRecord {
     $roles = @($Entry.roles | Where-Object { $_ } | ForEach-Object { @{ Name = "$($_.name)"; Kind = "$($_.kind)" } })
     return @{ Cluster = $Cluster; Node = "$($Entry.node)"; RecordedAt = (ConvertTo-DrainTime $Entry.recordedAt)
         PausedAt = (ConvertTo-DrainTime $Entry.pausedAt); ResumedAt = (ConvertTo-DrainTime $Entry.resumedAt)
-        InPlacement = [bool]$Entry.inPlacement; Vms = $vms; Roles = $roles }
+        InPlacement = [bool]$Entry.inPlacement; Vms = $vms; Roles = $roles; Found = [bool]$Entry.found }
 }
 
 # Every record of the file, by the name of its cluster in upper case; empty when there is no file, or it cannot be
@@ -56,7 +57,7 @@ function ConvertTo-DrainEntry {
     $vms = @($Record.Vms | ForEach-Object { [ordered]@{ name = "$($_.Name)"; id = "$($_.Id)"; state = "$($_.State)"; memoryGB = [double]$_.MemoryGB } })
     $roles = @($Record.Roles | ForEach-Object { [ordered]@{ name = "$($_.Name)"; kind = "$($_.Kind)" } })
     return [ordered]@{ node = "$($Record.Node)"; recordedAt = "$($Record.RecordedAt)"; pausedAt = "$($Record.PausedAt)"
-        resumedAt = "$($Record.ResumedAt)"; inPlacement = [bool]$Record.InPlacement; vms = $vms; roles = $roles }
+        resumedAt = "$($Record.ResumedAt)"; inPlacement = [bool]$Record.InPlacement; vms = $vms; roles = $roles; found = [bool]$Record.Found }
 }
 
 # Why the file of the records cannot be written, or '': a file that is there and cannot be read as what this wizard
@@ -81,7 +82,8 @@ function Save-ChapterTwoDrainRecord {
     $all["$($Record.Cluster)".ToUpperInvariant()] = $Record
     $records = [ordered]@{}
     foreach ($key in @($all.Keys | Sort-Object)) { $records["$($all[$key].Cluster)"] = ConvertTo-DrainEntry -Record $all[$key] }
-    $note = 'For each cluster, the node that this wizard paused, with every VM and role that was on it. Step 11 writes it. No password is in it.'
+    $note = 'For each cluster, the node that this wizard paused (or found paused), with every VM and role that was on it. ' +
+        'Step 11 writes it. No password is in it.'
     $text = [ordered]@{ _note = $note; records = $records } | ConvertTo-Json -Depth 6
     $path = Get-ChapterTwoDrainRecordPath
     [System.IO.File]::WriteAllText("$path.new", $text, (New-Object System.Text.UTF8Encoding($false)))

@@ -178,7 +178,7 @@ Describe 'Step 11: one node of the old cluster is paused with drain, and resumed
         $again = Invoke-DrnRun -Answers @('2', '2', 'RUN-N1')
         @($again.Rows | ForEach-Object { $_.Result }) | Should -Be @('OK', 'SKIP', 'SKIP', 'SKIP', 'SKIP', 'OK')
         $again.Rows[0].Detail | Should -Match '\ARUN-N1 is paused by this wizard since \S+: task 11\.6 resumes it\z'
-        $again.Rows[1].Detail | Should -Match '\ARUN-N1 is paused already, by this wizard \(the record of \S+\)\z'
+        $again.Rows[1].Detail | Should -Match '\ARUN-N1 is paused by this wizard since \S+ \(the record of step 11\)\z'
         $again.Rows[5].Detail | Should -Be 'RUN-N1 is up and owns 3 role(s); the storage is healthy and at rest'
         @($global:HVDrain.Calls) | Should -Be @('pause RUN-N1 on RUN-N2', 'resume RUN-N1 on RUN-N2')
         @($global:HVDrain.Vms | Where-Object { $_.On -eq 'RUN-N1' } | ForEach-Object { $_.Name }) | Should -Be @('vm-a', 'vm-b')

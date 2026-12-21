@@ -25,6 +25,7 @@ function Set-DrainPausePlan {
     if ($leftOut) { return $leftOut }
     $drain = $Ctx.Drain
     $node = "$($drain.Node)"
+    if ($drain.Mode -eq 'found') { return "$node is paused already, and empty (task 11.1): it is not paused again" }
     $vms = @((Get-DrainNodeFacts -Drain $drain -Name $node).Vms).Count
     $roles = @(Get-DrainServicesOf -Cluster $drain.Cluster -Node $node).Count
     $Step.Ask = "Pause $node and move its workloads to the other nodes?"
