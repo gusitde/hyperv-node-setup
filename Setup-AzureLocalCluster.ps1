@@ -3,8 +3,8 @@
 <#
 .SYNOPSIS
     Chapter 2 of the kit: free one node of the old cluster, build the new Azure Local cluster on it, and
-    bring the other nodes over. In this version the steps are a DRY RUN: a task is shown and asked exactly
-    as it will be, and changes nothing. The eight tasks of step 7 are real: 7.1, the tools
+    bring the other nodes over. In this version a step can still have tasks that are a DRY RUN: such a task
+    is shown and asked exactly as it will be, and changes nothing. The eight tasks of step 7 are real: 7.1, the tools
     of this server, installs the missing PowerShell modules of Microsoft and Windows features after your
     yes; 7.2, who and where, signs in to Azure for this window, lets you choose the subscription, the
     resource group and the place in Active Directory from lists, and writes the parameters file; 7.3, the
