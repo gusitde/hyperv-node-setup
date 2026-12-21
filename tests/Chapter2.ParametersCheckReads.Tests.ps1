@@ -1,4 +1,4 @@
-# Step 9 of chapter 2, task 9.3: the reads themselves (S-PCHK-9 and S-PCHK-11). What a read of the task takes as free, as taken,
+# Step 9 of chapter 2, task 9.3: the reads themselves (S-PCHK-9, S-PCHK-11 and S-PCHK-16). What a read of the task takes as free, as taken,
 # and as not read: DNS that says a name does not exist, holds a record, or does not answer; an address that answers a
 # ping or shows in the neighbour table; Azure that is asked whether a name is free. No real network and no real cloud
 # is asked: the commands are stand-ins (Helpers/Extra.Azure.ps1). Fictional names only. ASCII only.
@@ -88,5 +88,21 @@ Describe 'Step 9, task 9.3: what its reads take as free, as taken, and as not re
         Test-ChapterTwoTimeAnswer -Server 'dc01.corp.example' | Should -BeTrue
         Mock w32tm.exe { @('Tracking dc09.corp.example [10.10.50.9:123].', '00:00:00, error: 0x800705B4') }
         Test-ChapterTwoTimeAnswer -Server 'dc09.corp.example' | Should -BeFalse
+    }
+
+    # Given a DNS server that gives the records of the domain controllers, one that answers that the name does not
+    # exist, and one that gives no answer; When the read of task 9.3 asks each; Then the first knows the domain, the
+    # second does not, and the third throws; So that silence is never taken for an answer; As measured by what the read
+    # returns.
+    It 'S-PCHK-16: the read of a DNS server tells knowing, not knowing and silence apart' {
+        Mock Resolve-DnsName {
+            if ($Server -eq '10.10.50.2') { return @([pscustomobject]@{ Section = 'Answer'; Type = 'SRV'; NameTarget = 'dc01.corp.example' }) }
+            if ($Server -eq '10.10.50.3') { $e = New-Object System.ComponentModel.Win32Exception 9003; throw $e }
+            throw 'This operation returned because the timeout period expired'
+        }
+        Get-ChapterTwoDnsDomainState -Server '10.10.50.2' -Domain 'corp.example' | Should -Be 'knows'
+        Get-ChapterTwoDnsDomainState -Server '10.10.50.3' -Domain 'corp.example' | Should -Be 'unknown'
+        { Get-ChapterTwoDnsDomainState -Server '10.10.50.4' -Domain 'corp.example' } | Should -Throw '*timeout period expired*'
+        Should -Invoke Resolve-DnsName -ParameterFilter { $Name -eq '_ldap._tcp.dc._msdcs.corp.example' -and $Type -eq 'SRV' } -Times 3 -Exactly
     }
 }

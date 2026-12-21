@@ -1165,6 +1165,27 @@ To put this version into the folder you use, see "Update from an earlier release
   them only after the typed word yes; Enter keeps them (up to 2.5.2 Enter removed them). "Remove the
   old files that earlier moves kept" on the page of step 5 removes kept files later, as before.
 
+- **Every typed question shows what to type, and every answer is confirmed.** The questions of step 9,
+  and the other questions of chapter 2 where a value is typed, carry an example of their form, like
+  `10.10.50.60` for the first of the six addresses (one address: the wizard takes it and the five after
+  it). An answer of step 9 that is taken is shown at once as the wizard keeps it, like
+  `OK  Taken: 10.10.50.60, so the six addresses are 10.10.50.60 to 10.10.50.65`; an answer in a form
+  that cannot be used is said with the reason and asked again, as before.
+- **Task 9.3 checks the network around the new cluster.** Three more lines: the gateway answers
+  (P-12; one that refuses pings reads NOT CHECKED), every DNS server answers and knows the domain
+  controllers of the domain (P-13), every iDRAC answers on its port (P-14). The question of the OU
+  says what it is: a new OU for the cluster alone, not the cluster; to have it inside the OU of the
+  old cluster, choose that OU as the place in task 7.2.
+- **An OU and a deployment account that are there already can be used.** Task 9.2 lists the OUs in
+  the place of task 7.2 and, for the one chosen, the accounts in it, each "(there already)", and last
+  "A new OU" or "A new account", typed as before. Task 9.3 then reads the chosen OU and account as
+  Microsoft's own tool prepares them (lines P-15 to P-17): the OU holds no computer, the account lies
+  in it, is enabled and its password never expires, it holds its three rights on the OU (create and
+  delete computer objects, read every property, full control of the BitLocker recovery information),
+  and the OU blocks the policies from above. What is missing, step 15 adds with Microsoft's tool after
+  its question; it keeps the OU and the account, and makes nothing in place of one that has gone. Read
+  on a real OU that Microsoft's tool prepared: its account holds all three rights.
+
 Chapter 1 and every other task of chapter 2 do what they did in 2.5.2.
 
 **2.5.2: the launcher of chapter 2 starts under Windows PowerShell 5.1**

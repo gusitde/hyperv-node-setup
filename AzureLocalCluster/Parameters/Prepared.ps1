@@ -1,0 +1,139 @@
+# An OU and a deployment account that are there already, made for the new cluster beforehand, read the way that
+# Microsoft's own tool prepares them (module AsHciADArtifactsPreCreationTool, command New-HciAdObjectsPreCreation; its
+# code read on a real server, version 10.2402): the OU; the account in it, enabled, its password never expiring; three
+# rights of the account on the OU; and the policies from above blocked on the OU. An OU of its own holds no computer
+# yet (Microsoft wants an OU for each system). Task 9.3 reads all of it here, as lines P-15 to P-17. Nothing is changed.
+
+# The three rights that Microsoft's tool gives the deployment account on its OU: create and delete computer objects;
+# read every property; full control of the BitLocker recovery information below. Object: the kind of object that the
+# right holds for ('' = every kind); Below: the kind of object below that inherits it ('' = every kind).
+$script:PreparedRights = @(
+    @{ Name = 'create and delete computer objects'; Rights = 'CreateChild, DeleteChild'; Object = 'bf967a86-0de6-11d0-a285-00aa003049e2'; Below = '' }
+    @{ Name = 'read every property'; Rights = 'ReadProperty'; Object = ''; Below = '' }
+    @{ Name = 'full control of the BitLocker recovery information'; Rights = 'GenericAll'; Object = ''; Below = 'ea715d30-8f53-40d0-bd1e-6109186d782c' })
+
+# True when the kind of object of an entry of the access list covers the kind that is wanted: an entry for every kind
+# (the empty id) covers each, an entry for one kind covers that kind alone.
+function Test-PreparedKindCovers {
+    param([string]$Entry, [string]$Want)
+    return (-not $Entry -or $Entry -eq [guid]::Empty.ToString() -or -not $Want -or $Entry -eq $Want)
+}
+
+# True when one of the entries of the access list (each allows something to the account) gives the right that is
+# wanted: its rights hold the wanted ones (full control holds every right), and its kinds of object cover the wanted
+# ones. A right on a kind of object below must reach below: an entry for the OU alone does not give it.
+function Test-PreparedRightHeld {
+    param([object[]]$Entries, $Want)
+    $wanted = [System.DirectoryServices.ActiveDirectoryRights]"$($Want.Rights)"
+    $all = [System.DirectoryServices.ActiveDirectoryRights]::GenericAll
+    foreach ($entry in @($Entries | Where-Object { $_ })) {
+        $rights = [System.DirectoryServices.ActiveDirectoryRights]$entry.ActiveDirectoryRights
+        if (($rights -band $all) -ne $all -and ($rights -band $wanted) -ne $wanted) { continue }
+        if (-not (Test-PreparedKindCovers -Entry "$($entry.ObjectType)" -Want "$($Want.Object)")) { continue }
+        if (-not (Test-PreparedKindCovers -Entry "$($entry.InheritedObjectType)" -Want "$($Want.Below)")) { continue }
+        if ("$($entry.InheritanceType)" -eq 'None' -and ("$($Want.Object)" -or "$($Want.Below)")) { continue }
+        return $true
+    }
+    return $false
+}
+
+# The rights of the three that the account does not hold on the OU, by their names: empty when it holds all three.
+# The entries that the OU inherits count too: they give the right as well.
+function Get-PreparedMissingRights {
+    param([string]$Unit, [string]$Sid)
+    $entry = Get-ChapterTwoDirectoryObject -Path $Unit
+    $rules = $entry.psbase.ObjectSecurity.GetAccessRules($true, $true, [System.Security.Principal.SecurityIdentifier])
+    $mine = @($rules | Where-Object { "$($_.IdentityReference.Value)" -eq $Sid -and "$($_.AccessControlType)" -eq 'Allow' })
+    $lacking = @($script:PreparedRights | Where-Object { -not (Test-PreparedRightHeld -Entries $mine -Want $_) })
+    return @($lacking | ForEach-Object { $_.Name })
+}
+
+# The computer accounts in an OU and below it, by their names.
+function Get-ChapterTwoUnitComputers {
+    param([string]$Unit)
+    $computers = @(Get-ADComputer -Filter * -SearchBase $Unit -SearchScope Subtree -ErrorAction Stop)
+    return @($computers | ForEach-Object { "$($_.Name)" } | Sort-Object)
+}
+
+# The user accounts directly in an OU, by their sign-in names (SamAccountName).
+function Get-ChapterTwoUnitUsers {
+    param([string]$Unit)
+    $users = @(Get-ADUser -Filter * -SearchBase $Unit -SearchScope OneLevel -ErrorAction Stop)
+    return @($users | ForEach-Object { "$($_.SamAccountName)" } | Sort-Object)
+}
+
+# True when the password of an account never expires.
+function Test-ChapterTwoNeverExpires {
+    param([string]$Name)
+    return [bool](@(Get-ADUser -Filter "SamAccountName -eq '$Name'" -Properties PasswordNeverExpires -ErrorAction Stop)[0].PasswordNeverExpires)
+}
+
+# What the directory holds of an OU and an account that are there already: @{ Unit; Computers; Account; Inside;
+# Elsewhere; Enabled; NeverExpires; Blocks; Missing }. The rights are read only for an account in the OU.
+function Get-PreparedState {
+    param([string]$Unit, [string]$Account)
+    $now = @{ Unit = [bool](Test-ChapterTwoDirectoryPath -Path $Unit); Computers = @(); Account = $false; Inside = $false; Elsewhere = ''
+        Enabled = $false; NeverExpires = $false; Blocks = $false; Missing = @() }
+    if ($now.Unit) { $now.Computers = @(Get-ChapterTwoUnitComputers -Unit $Unit); $now.Blocks = [bool](Test-FormUnitBlocks -Unit $Unit) }
+    $user = Get-FormDirectoryAccount -Name $Account
+    if (-not $user) { return $now }
+    $now.Account = $true; $now.Enabled = [bool]$user.Enabled; $now.NeverExpires = [bool](Test-ChapterTwoNeverExpires -Name $Account)
+    $now.Inside = ("$($user.Place)" -like "*,$Unit")
+    if (-not $now.Inside) { $now.Elsewhere = "$($user.Place)" }
+    if ($now.Unit -and $now.Inside) { $now.Missing = @(Get-PreparedMissingRights -Unit $Unit -Sid "$($user.Sid)") }
+    return $now
+}
+
+# P-15: the OU that is there already: it is there, and holds no computer account.
+function Get-CheckPreparedUnitLine {
+    param([string]$Unit, $Now)
+    $again = 'Choose the OU again in task 9.2.'
+    if (-not $Now.Unit) { return (Get-CheckLine -Id 'P-15' -Result 'MISSING' -Found "the OU $Unit is not there" -Do $again) }
+    $count = @($Now.Computers).Count
+    if ($count -eq 0) { return (Get-CheckLine -Id 'P-15' -Result 'OK' -Found "the OU $Unit is there and holds no computer account") }
+    $found = "the OU $Unit holds $count computer account(s): $(@($Now.Computers | Select-Object -First 5) -join ', ')"
+    $do = 'Microsoft wants an OU for each system: choose an OU of its own in task 9.2, or move them out.'
+    return (Get-CheckLine -Id 'P-15' -Result 'MISSING' -Found $found -Do $do)
+}
+
+# P-16: the deployment account that is there already: it is in the OU, enabled, and its password never expires.
+function Get-CheckPreparedAccountLine {
+    param([string]$Unit, [string]$Account, $Now)
+    $wrong = @()
+    if (-not $Now.Account) { $wrong += "Active Directory has no account $Account" }
+    elseif (-not $Now.Inside) { $wrong += "$Account lies in $($Now.Elsewhere), not in the OU: move it into the OU" }
+    if ($Now.Account -and -not $Now.Enabled) { $wrong += "$Account is disabled" }
+    if ($Now.Account -and -not $Now.NeverExpires) { $wrong += "the password of $Account expires: Microsoft's tool sets it to never expire" }
+    $do = 'Set it right in Active Directory, or choose the account again in task 9.2.'
+    if ($wrong.Count -gt 0) { return (Get-CheckLine -Id 'P-16' -Result 'MISSING' -Found ($wrong -join '; ') -Do $do) }
+    return (Get-CheckLine -Id 'P-16' -Result 'OK' -Found "$Account is in the OU, enabled, and its password never expires")
+}
+
+# P-17: the OU as Microsoft's tool prepares it: the three rights of the account, and the policies from above
+# blocked. What is missing, step 15 adds with Microsoft's tool, after its question: the OU and the account stay.
+function Get-CheckPreparedRightsLine {
+    param([string]$Account, $Now)
+    $none = 'the OU or the account in it is not there (P-15, P-16)'
+    if (-not ($Now.Unit -and $Now.Inside)) { return (Get-CheckLine -Id 'P-17' -Result 'NOT CHECKED' -Found $none) }
+    $missing = @($Now.Missing | ForEach-Object { "$Account may not $_" })
+    if (-not $Now.Blocks) { $missing += 'the OU does not block the policies from above' }
+    $good = 'the three rights of the account are there, and the OU blocks the policies from above'
+    if ($missing.Count -eq 0) { return (Get-CheckLine -Id 'P-17' -Result 'OK' -Found $good) }
+    $do = 'Step 15 adds it with Microsoft''s tool, after its question; the OU and the account stay as they are.'
+    return (Get-CheckLine -Id 'P-17' -Result 'MISSING' -Found ($missing -join '; ') -Do $do)
+}
+
+# Lines P-15 to P-17 for an OU that was there already (task 9.2). A read that fails makes all three NOT CHECKED.
+function Get-CheckPreparedLines {
+    param($File)
+    $unit = "$($File.cluster.unitPath)"
+    $account = "$($File.cluster.deploymentAccount)"
+    try { $now = Get-PreparedState -Unit $unit -Account $account }
+    catch {
+        $problem = $_
+        return @('P-15', 'P-16', 'P-17' | ForEach-Object { New-ChapterTwoLineUnread -Id $_ -Text $script:CheckTexts[$_] -Problem $problem })
+    }
+    Get-CheckPreparedUnitLine -Unit $unit -Now $now
+    Get-CheckPreparedAccountLine -Unit $unit -Account $account -Now $now
+    Get-CheckPreparedRightsLine -Account $account -Now $now
+}

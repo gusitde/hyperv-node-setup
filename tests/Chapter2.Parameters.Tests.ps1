@@ -36,6 +36,7 @@ Describe 'Step 9, tasks 9.1 and 9.2: the parameters of the new cluster are read,
         Install-HVWhoMocks
         Set-ParamKnown
         Mock Get-ChapterTwoKnown { $global:HVKnown }
+        Mock Get-ChapterTwoUnitsBelow { @() }
     }
 
     # Given the answers of task 7.2 and a person who answers every question; When task 9.2 runs; Then the parameters
@@ -47,7 +48,7 @@ Describe 'Step 9, tasks 9.1 and 9.2: the parameters of the new cluster are read,
         $run = Invoke-ParamRun
         $run.Exit | Should -Be 0
         $run.Rows[0].Result | Should -Be 'OK'
-        $run.Rows[0].Detail | Should -Be 'the parameters file holds the 25 answers; no password is in it'
+        $run.Rows[0].Detail | Should -Be 'the parameters file holds the 27 answers; no password is in it'
         $file = Get-ParamFile
         $c = $file.cluster
         "$($c.name)|$($c.serversAtStart)|$($c.serversInTheEnd)|$($c.domain)|$($c.unit)" | Should -Be 'AZL-NEW|1|2|corp.example|AZL-NEW'
@@ -81,17 +82,24 @@ Describe 'Step 9, tasks 9.1 and 9.2: the parameters of the new cluster are read,
         Set-HVGiveFile
         $null = Invoke-ParamRun
         $asked = @($global:HVPrompts | ForEach-Object { "$_".Trim() })
-        foreach ($with in 'The gateway [10.10.50.1]', 'The size of the network, as its prefix length (24 for 255.255.255.0) [24]',
-            'The DNS servers, with commas between them [10.10.50.2,10.10.50.3]', 'How many servers the cluster has in the end [1]',
-            'The time servers, with commas between them [dc01.corp.example,dc02.corp.example]',
-            'The VLAN of the first storage network [711]', 'The VLAN of the second storage network [712]', 'The name of the unit [AZL-NEW]',
-            'The name of the deployment account [azl-new-deploy]', 'The name of the vault for the secrets [azl-new-kv]',
-            'The name of the storage account for the witness [azlnewwitness]', 'The time zone of the servers [W. Europe Standard Time]') {
+        $withs = @('The gateway: one address, like 10.10.50.1 [10.10.50.1]',
+            'The size of the network, as its prefix length: a number, like 24 for 255.255.255.0 [24]',
+            'The DNS servers, with commas, like 10.10.50.10,10.10.50.11 [10.10.50.2,10.10.50.3]',
+            'How many servers the cluster has in the end, as a number, like 2 [1]',
+            'The time servers, with commas, like 10.10.50.10,10.10.50.11 [dc01.corp.example,dc02.corp.example]',
+            'The VLAN of the first storage network: a number from 1 to 4094, like 711 [711]',
+            'The VLAN of the second storage network: a number from 1 to 4094, like 712 [712]',
+            'The name of the new OU for the cluster, like AZL-CLU01 [AZL-NEW]',
+            'The name of the deployment account, like azl-deploy [azl-new-deploy]', 'The name of the vault for the secrets, like azl-clu01-kv [azl-new-kv]',
+            'The name of the storage account for the witness, like azlclu01witness [azlnewwitness]',
+            'The time zone of the servers, like Eastern Standard Time [W. Europe Standard Time]')
+        foreach ($with in $withs) {
             $asked | Should -Contain $with
         }
-        foreach ($without in 'The name of the new cluster (Enter cancels)', 'Server 1: its computer name (Enter cancels)',
-            'Server 2: the address it gets in the management network (Enter cancels)', 'The first of the six addresses in a row (Enter cancels)',
-            'The path of the install image (Enter = it is not on this server yet)') {
+        foreach ($without in 'The name of the new cluster, like AZL-CLU01 (Enter cancels)', 'Server 1: its computer name, like AZL-NODE01 (Enter cancels)',
+            'Server 2: the address it gets in the management network, like 10.10.50.22 (Enter cancels)',
+            'The first of the six addresses: one address, like 10.10.50.60 (Enter cancels)',
+            'The path of the install image, like C:\Images\AzureLocal.iso (Enter = it is not on this server yet)') {
             $asked | Should -Contain $without
         }
         @($asked | Where-Object { $_.Length -gt 100 }).Count | Should -Be 0
@@ -130,7 +138,9 @@ Describe 'Step 9, tasks 9.1 and 9.2: the parameters of the new cluster are read,
         $run.Exit | Should -Be 0
         $run.Rows[0].Result | Should -Be 'OK'
         $asked = @($global:HVPrompts | ForEach-Object { "$_".Trim() })
-        foreach ($kept in 'The name of the new cluster [AZL-NEW]', 'Server 1: its computer name [AZN-01]', 'How many servers the cluster has in the end [2]') {
+        $kepts = @('The name of the new cluster, like AZL-CLU01 [AZL-NEW]', 'Server 1: its computer name, like AZL-NODE01 [AZN-01]',
+            'How many servers the cluster has in the end, as a number, like 2 [2]')
+        foreach ($kept in $kepts) {
             $asked | Should -Contain $kept
         }
         $asked | Should -Contain 'choice # [1]'
@@ -156,7 +166,7 @@ Describe 'Step 9, tasks 9.1 and 9.2: the parameters of the new cluster are read,
         ($after.cluster | ConvertTo-Json -Compress) | Should -Be ($before.cluster | ConvertTo-Json -Compress)
         ($after.servers | ConvertTo-Json -Compress) | Should -Be ($before.servers | ConvertTo-Json -Compress)
         ($after.network | ConvertTo-Json -Compress) | Should -Be ($before.network | ConvertTo-Json -Compress)
-        @($global:HVPrompts | ForEach-Object { "$_".Trim() }) | Should -Contain 'Server 2: its service tag [ABC1235]'
+        @($global:HVPrompts | ForEach-Object { "$_".Trim() }) | Should -Contain 'Server 2: its service tag, 7 letters and digits, like ABC1234 [ABC1235]'
         Set-HVGiveFile -Worker 'CORP\consultant'
         $kept = Get-ParamFile
         $kept.who.worker.directoryAccount | Should -Be 'CORP\consultant'
@@ -171,7 +181,7 @@ Describe 'Step 9, tasks 9.1 and 9.2: the parameters of the new cluster are read,
         Set-HVGiveFile
         $one = @('1', '', 'azl-one', '', '', '', '', 'azn-01', 'abc1234', '10.10.60.11', '10.10.50.11', '10.10.50.60', '', '', '', '', '')
         $run = Invoke-ParamRun -Answers $one
-        $run.Rows[0].Detail | Should -Be 'the parameters file holds the 17 answers; no password is in it'
+        $run.Rows[0].Detail | Should -Be 'the parameters file holds the 19 answers; no password is in it'
         $asked = ($global:HVPrompts -join '|')
         $asked | Should -Not -Match 'witness|storage'
         $file = Get-ParamFile
@@ -254,7 +264,8 @@ Describe 'Step 9, tasks 9.1 and 9.2: the parameters of the new cluster are read,
         Set-HVGiveFile
         $global:HVKnown.TimeServers = @()
         $null = Invoke-ParamRun
-        @($global:HVPrompts | ForEach-Object { "$_".Trim() }) | Should -Contain 'The time servers, with commas between them [10.10.50.2,10.10.50.3]'
+        $clocks = 'The time servers, with commas, like 10.10.50.10,10.10.50.11 [10.10.50.2,10.10.50.3]'
+        @($global:HVPrompts | ForEach-Object { "$_".Trim() }) | Should -Contain $clocks
         ((Get-ParamFile).network.timeServers -join '+') | Should -Be '10.10.50.2+10.10.50.3'
         Reset-HVGive
         Set-HVGiveFile
@@ -265,5 +276,21 @@ Describe 'Step 9, tasks 9.1 and 9.2: the parameters of the new cluster are read,
         ((Get-ParamFile).network.timeServers -join '+') | Should -Be 'time-a.corp.example+10.10.50.9'
         @(Get-HVLineMatch "^WARN 'time_a!' cannot be used: time_a! is no name and no address of a server").Count | Should -Be 1
         (Get-ParamText) | Should -Match 'The servers take their time from the time servers'
+    }
+
+    # Given a whole run in which the first of the six addresses is typed once with a mask; When task 9.2 runs; Then the
+    # answer with the mask is said with its reason and asked again, and every answer that is taken gets its OK line at
+    # once, as the wizard keeps it: the name in capitals, a list with each entry, the six addresses from first to last;
+    # So that whoever types sees that the form was right; As measured by the lines of the console.
+    It 'S-PARAM-10: each answer that is taken is said at once as it is kept; a wrong form is said and asked again' {
+        Set-HVGiveFile
+        $answers = [System.Collections.ArrayList]@(Get-ParamAnswers)
+        $answers.Insert($answers.IndexOf('10.10.50.60'), '10.10.50.60/24')
+        $null = Invoke-ParamRun -Answers @($answers)
+        @(Get-HVLineMatch "^WARN '10\.10\.50\.60/24' cannot be used: an address is written as four numbers").Count | Should -Be 1
+        @(Get-HVLineMatch '^OK Taken: 10\.10\.50\.60, so the six addresses are 10\.10\.50\.60 to 10\.10\.50\.65$').Count | Should -Be 1
+        @(Get-HVLineMatch '^OK Taken: AZL-NEW$').Count | Should -BeGreaterThan 0
+        @(Get-HVLineMatch '^OK Taken: 2 entries: 10\.10\.50\.2, 10\.10\.50\.3$').Count | Should -Be 1
+        ((Get-ParamFile).network.servicesFirst) | Should -Be '10.10.50.60'
     }
 }

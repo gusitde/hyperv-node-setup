@@ -26,6 +26,7 @@ function ConvertTo-ParametersSections {
     $count = [int]$n['cluster.servers']
     $cluster = [ordered]@{ name = "$($n['cluster.name'])"; serversAtStart = [int]$n['cluster.start']; serversInTheEnd = $count
         domain = "$($Bag.Known.Domain)"; unit = "$($n['cluster.unit'])"; unitPath = "OU=$($n['cluster.unit']),$($Bag.File.directory.unitPlace)"
+        unitExisting = ("$($n['cluster.unitThere'])" -eq 'yes'); accountExisting = ("$($n['cluster.accountThere'])" -eq 'yes')
         deploymentAccount = "$($n['cluster.deployAccount'])"; vault = "$($n['cluster.vault'])"; witness = "$($n['cluster.witness'])"
         installImage = "$($n['cluster.image'])"; timeZone = "$($n['cluster.timeZone'])" }
     $servers = @()
@@ -51,6 +52,8 @@ function ConvertTo-ParametersFlat {
         'network.prefix' = $w.prefixLength; 'network.dns' = (@($w.dnsServers) -join ','); 'network.first' = $w.servicesFirst
         'network.vlan1' = @($w.storageVlans)[0]; 'network.vlan2' = @($w.storageVlans)[1]; 'network.time' = (@($w.timeServers) -join ',') }
     if ($null -ne $w.storageThroughSwitches) { $map['network.switches'] = @('no', 'yes')[[int][bool]$w.storageThroughSwitches] }
+    if ($null -ne $c.unitExisting) { $map['cluster.unitThere'] = @('no', 'yes')[[int][bool]$c.unitExisting] }
+    if ($null -ne $c.accountExisting) { $map['cluster.accountThere'] = @('no', 'yes')[[int][bool]$c.accountExisting] }
     $order = 0
     foreach ($s in @($Sections.servers | Where-Object { $_ })) {
         $order++
@@ -93,8 +96,9 @@ function Get-ParametersNameRows {
     $c = $Sections.cluster
     $a = $Sections.azure
     $rows = @([pscustomobject]@{ Parameter = 'Domain'; Value = "$($c.domain)" })
-    $rows += [pscustomobject]@{ Parameter = 'Unit in Active Directory'; Value = "$($c.unitPath)" }
-    $rows += [pscustomobject]@{ Parameter = 'Deployment account'; Value = "$($c.deploymentAccount)" }
+    $was = @{ $true = ' (there already)'; $false = ' (new: step 15 makes it)' }
+    $rows += [pscustomobject]@{ Parameter = 'OU in Active Directory'; Value = "$($c.unitPath)$($was[[bool]$c.unitExisting])" }
+    $rows += [pscustomobject]@{ Parameter = 'Deployment account'; Value = "$($c.deploymentAccount)$($was[[bool]$c.accountExisting])" }
     $rows += [pscustomobject]@{ Parameter = 'Azure subscription'; Value = "$($a.subscriptionName)" }
     $rows += [pscustomobject]@{ Parameter = 'Resource group and region'; Value = "$($a.resourceGroup), $($a.regionText)" }
     $rows += [pscustomobject]@{ Parameter = 'Vault for the secrets'; Value = "$($c.vault)" }

@@ -32,6 +32,14 @@ function global:Set-HVFormDirectoryThere {
     $d.Account = @{ Place = $Place; Enabled = $true; Sid = 'S-1-5-21-1-2-3-4444' }
 }
 
+# The three rights of the account on the unit (Get-PreparedMissingRights): all there when the world gives it rights.
+function global:Install-HVFormRightsMock {
+    Mock Get-PreparedMissingRights {
+        if ([int]$global:HVForm.Directory.Rights -gt 0) { return @() }
+        @('create and delete computer objects', 'read every property', 'full control of the BitLocker recovery information')
+    }
+}
+
 # The mocks of the directory: the reads answer from the world, and Microsoft's tool makes the unit and the account.
 function global:Install-HVFormDirectoryMocks {
     Mock Get-ChapterTwoToolState { @($script:ChapterTwoTools | ForEach-Object { @{ Tool = $_; State = 'there'; Text = 'there' } }) }
@@ -39,6 +47,7 @@ function global:Install-HVFormDirectoryMocks {
     Mock Test-FormUnitBlocks { [bool]$global:HVForm.Directory.Blocks }
     Mock Get-FormDirectoryAccount { $global:HVForm.Directory.Account }
     Mock Get-FormUnitRights { [int]$global:HVForm.Directory.Rights }
+    Install-HVFormRightsMock
     Mock Test-FormDirectoryMayMake { [bool]$global:HVForm.Directory.MayMake }
     Mock Test-FormAccountSecret {
         $global:HVForm.Directory.Asked++

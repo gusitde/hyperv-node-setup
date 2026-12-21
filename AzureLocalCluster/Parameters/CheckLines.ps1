@@ -8,12 +8,18 @@ $script:CheckTexts = [ordered]@{ 'P-1' = 'Every value of the file keeps its rule
     'P-3' = 'The names of the servers are free in Active Directory and in DNS'
     'P-4' = 'The addresses of the servers answer nobody and stand in no DNS record'
     'P-5' = 'The six addresses answer nobody and stand in no DNS record'
-    'P-6' = 'The place of the unit is there, and the unit is not there yet'
+    'P-6' = 'The place of the new OU is there, and the OU is not there yet'
     'P-7' = 'The name of the deployment account is free in Active Directory'
     'P-8' = 'The name of the vault is free in Azure'
     'P-9' = 'The name of the storage account for the witness is free in Azure'
     'P-10' = 'The install image is there'
-    'P-11' = 'Every time server answers a time query' }
+    'P-11' = 'Every time server answers a time query'
+    'P-12' = 'The gateway answers'
+    'P-13' = 'Every DNS server answers and knows the domain'
+    'P-14' = 'Every iDRAC answers at its address'
+    'P-15' = 'The OU that is there already holds no computer'
+    'P-16' = 'The deployment account that is there already is in the OU, enabled, its password never expiring'
+    'P-17' = 'The OU is prepared as Microsoft''s tool prepares it: the rights of the account, the policies blocked' }
 
 # One line with its result. A line that is not OK says what sets it right.
 function Get-CheckLine {
@@ -100,9 +106,11 @@ function Get-CheckPoolLine {
     return (Get-CheckLineRead -Id 'P-5' -Read $read -Good $good -Do 'Choose six other addresses in task 9.2, or free these.')
 }
 
-# P-6 and P-7: the unit of the new cluster and its deployment account.
+# P-6 and P-7: the unit of the new cluster and its deployment account. An OU that was there already (task 9.2) is
+# read as Microsoft's tool prepares one instead: lines P-15 to P-17 (Prepared.ps1).
 function Get-CheckDirectoryLines {
     param($File)
+    if ($File.cluster.unitExisting) { return (Get-CheckPreparedLines -File $File) }
     $place = "$($File.directory.unitPlace)"
     $unit = "$($File.cluster.unitPath)"
     $account = "$($File.cluster.deploymentAccount)"
@@ -156,13 +164,62 @@ function Get-CheckTimeLine {
     return (Get-CheckLineRead -Id 'P-11' -Read $read -Good "$($named.Count) time server(s) answer: $($named -join ', ')" -Do $do)
 }
 
+# P-12: the gateway of the management network answers a ping, or stands in the neighbour table of this server. One
+# that does not answer reads NOT CHECKED, never MISSING: a gateway may refuse pings, and this server may stand in
+# another network than the new servers.
+function Get-CheckGatewayLine {
+    param($File)
+    $gateway = "$($File.network.gateway)"
+    try { $answer = Get-ChapterTwoAddressAnswer -Address $gateway }
+    catch { return (New-ChapterTwoLineUnread -Id 'P-12' -Text $script:CheckTexts['P-12'] -Problem $_) }
+    if ($answer) { return (Get-CheckLine -Id 'P-12' -Result 'OK' -Found "the gateway $gateway answers ($answer)") }
+    $found = "the gateway $gateway answers no ping from this server and is not in its neighbour table: it may refuse pings"
+    return (Get-CheckLine -Id 'P-12' -Result 'NOT CHECKED' -Found $found -Do 'Check the address of the gateway in task 9.2, and the way to it.')
+}
+
+# P-13: the DNS servers. Each answers this server and knows the domain controllers of the domain: the new servers
+# find the domain through them. One that answers without them is MISSING. One that does not answer is NOT CHECKED,
+# with the reason: the way from this server may be closed where the way of the new servers is open.
+function Get-CheckDnsLine {
+    param($File)
+    $domain = "$($File.cluster.domain)"
+    $named = @($File.network.dnsServers | Where-Object { $_ } | ForEach-Object { "$_" })
+    $unknown = @(); $silent = @()
+    foreach ($server in $named) {
+        try { if ((Get-ChapterTwoDnsDomainState -Server $server -Domain $domain) -ne 'knows') { $unknown += $server } }
+        catch { $silent += "$server ($((("$($_.Exception.Message)" -split "`r?`n")[0]).Trim()))" }
+    }
+    $do = 'Name the DNS servers of the domain in task 9.2.'
+    if ($unknown.Count -gt 0) { return (Get-CheckLine -Id 'P-13' -Result 'MISSING' -Found "$($unknown -join ', '): no domain controller of $domain" -Do $do) }
+    $way = 'Check the addresses of the DNS servers in task 9.2, and UDP and TCP 53 on the way to them.'
+    if ($silent.Count -gt 0) { return (Get-CheckLine -Id 'P-13' -Result 'NOT CHECKED' -Found "no answer from $($silent -join '; ')" -Do $way) }
+    $good = "$($named.Count) DNS server(s) answer and know the domain controllers of ${domain}: $($named -join ', ')"
+    return (Get-CheckLine -Id 'P-13' -Result 'OK' -Found $good)
+}
+
+# P-14: the iDRAC of every server answers on its port (443 unless the parameters name another), from this server: the
+# install of step 14 works through it.
+function Get-CheckIdracLine {
+    param($File)
+    $places = @($File.servers | ForEach-Object { ConvertTo-IdracPlace "$($_.idrac)" } | Where-Object { $_ })
+    $read = {
+        foreach ($place in $places) {
+            if (-not (Test-TcpPort -ComputerName $place.Address -Port $place.Port)) { "$($place.Address) does not answer on TCP $($place.Port)" }
+        }
+    }
+    $good = "$($places.Count) iDRAC(s) answer: $(@($places | ForEach-Object { "$($_.Address) on TCP $($_.Port)" }) -join ', ')"
+    return (Get-CheckLineRead -Id 'P-14' -Read $read -Good $good -Do 'Check the address of each iDRAC in task 9.2, and the way to it.')
+}
+
 # Every line of the task. With a value of the file that breaks its rule, nothing is asked about any value: the
 # other lines read NOT CHECKED until the file is right.
 function Get-CheckLines {
     param($File)
     $flat = ConvertTo-ParametersFlat -Sections $File
     $doubts = @(Get-ParametersDoubts -Flat $flat)
-    $ids = @($script:CheckTexts.Keys | Where-Object { $_ -ne 'P-1' -and ($_ -ne 'P-9' -or "$($File.cluster.witness)") })
+    $there = [bool]$File.cluster.unitExisting
+    $skip = @('P-1') + @(if (-not "$($File.cluster.witness)") { 'P-9' }) + @(if ($there) { 'P-6', 'P-7' } else { 'P-15', 'P-16', 'P-17' })
+    $ids = @($script:CheckTexts.Keys | Where-Object { $skip -notcontains $_ })
     if ($doubts.Count -gt 0) {
         $held = @{ Result = 'NOT CHECKED'; Found = 'a value of the file cannot be used (P-1)'; Do = 'Set it right in task 9.2 first.' }
         Get-CheckLine -Id 'P-1' -Result 'MISSING' -Found ($doubts -join '; ') -Do 'Task 9.2 asks each value again.'
@@ -178,4 +235,7 @@ function Get-CheckLines {
     if ($ids -contains 'P-9') { Get-CheckAzureLine @witness }
     Get-CheckImageLine -File $File
     Get-CheckTimeLine -File $File
+    Get-CheckGatewayLine -File $File
+    Get-CheckDnsLine -File $File
+    Get-CheckIdracLine -File $File
 }

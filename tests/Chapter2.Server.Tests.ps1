@@ -133,7 +133,7 @@ Describe 'Step 13, tasks 13.1 and 13.2: the server that becomes a node is read, 
         $global:HVPrompts.Clear()
         $again = Invoke-SrvRun -Answers @('1', '') -Ids '13.1'
         $again.Rows[0].Result | Should -Be 'OK'
-        @($global:HVPrompts | ForEach-Object { "$_".Trim() }) | Should -Contain 'The name of this server today [OLD-N1]'
+        @($global:HVPrompts | ForEach-Object { "$_".Trim() }) | Should -Contain 'The name of this server today, like AZL-NODE01 [OLD-N1]'
         $second = Invoke-SrvRun -Answers @('2', 'OLD-N2') -Ids '13.1'
         $second.Rows[0].Result | Should -Be 'OK'
         "$((Get-SrvFile).prepare.namesToday.'1')|$((Get-SrvFile).prepare.namesToday.'2')" | Should -Be 'OLD-N1|OLD-N2'

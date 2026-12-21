@@ -12,7 +12,7 @@ function Read-WhoAzureAccount {
     if ($account -and (Read-YesNo -Question "The Azure commands on this server are signed in as $account. Go on with this account?")) { return $account }
     Write-Explain @('The sign-in is for this PowerShell window only: nothing of it is kept on this server, and',
         'closing the window ends it. A consultant with a guest account names the tenant of the customer',
-        'here, by its domain name or its id.')
+        'here, by its domain name, like corp.onmicrosoft.com, or by its id.')
     $tenant = "$(Read-Answer '  The tenant of the subscription (Enter = the home tenant of the account that signs in)')".Trim()
     return (Connect-ChapterTwoAzure -Tenant $tenant)
 }
@@ -42,7 +42,7 @@ function Read-WhoRegion {
 # The name of a new resource group, typed. A group of that name that is there already in the region is taken as it is.
 function Read-WhoNewGroup {
     param($Region)
-    $name = "$(Read-Answer '  The name of the new resource group (Enter cancels)')".Trim()
+    $name = "$(Read-Answer '  The name of the new resource group, like rg-azl-clu01 (Enter cancels)')".Trim()
     if (-not $name) { throw 'no resource group was named' }
     $doubt = Get-ChapterTwoGroupNameDoubt -Name $name
     if ($doubt) { throw "'$name' cannot be the name of a resource group: $doubt" }

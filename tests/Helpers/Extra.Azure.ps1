@@ -30,5 +30,5 @@ function global:Get-AzADServicePrincipal { [CmdletBinding()] param([string]$Appl
 function global:Set-AzKeyVaultSecret { [CmdletBinding()] param([string]$VaultName, [string]$Name, $SecretValue, [string]$ContentType) }
 function global:Get-AzKeyVaultSecret { [CmdletBinding()] param([string]$VaultName, [string]$Name) }
 function global:Get-ADObject { [CmdletBinding()] param($Identity, [string]$Filter) }
-function global:Resolve-DnsName { [CmdletBinding()] param([string]$Name, [string]$Type, [switch]$DnsOnly) }
+function global:Resolve-DnsName { [CmdletBinding()] param([string]$Name, [string]$Type, [switch]$DnsOnly, [string]$Server, [switch]$QuickTimeout) }
 function global:Get-NetNeighbor { [CmdletBinding()] param([string]$IPAddress) }

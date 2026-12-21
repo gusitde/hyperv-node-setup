@@ -73,7 +73,7 @@ function Read-InstallImage {
     $pick = Read-Choice -Question 'Which file is the install image of Azure Local?' -Options $options
     if ($pick -lt 0) { throw 'no install image was chosen' }
     if ($pick -lt $found.Count) { return "$($found[$pick])" }
-    $typed = "$(Read-Answer '  The path of the install image')".Trim().Trim('"')
+    $typed = "$(Read-Answer '  The path of the install image, like C:\Images\AzureLocal.iso')".Trim().Trim('"')
     if (-not [System.IO.File]::Exists($typed)) { throw "there is no file $typed" }
     return $typed
 }
@@ -221,7 +221,7 @@ function Read-InstallBootDisk {
     Write-Explain @('The old system of the server was not asked in this run which of its disks is the boot mirror.', $known,
         'When the installer refused a disk, its screen named the disk that is the mirror: type that number. The installer',
         'checks the number before it writes anything: a disk that is not the boot mirror is refused, and nothing changes.')
-    $typed = "$(Read-Answer '  The number of the boot mirror disk')".Trim()
+    $typed = "$(Read-Answer '  The number of the boot mirror disk, the number alone, like 0')".Trim()
     if (-not $typed) { $typed = $kept }
     if ($typed -notmatch '\A\d{1,2}\z') { throw 'the number of the boot mirror disk is not known: nothing was built' }
     return [int]$typed

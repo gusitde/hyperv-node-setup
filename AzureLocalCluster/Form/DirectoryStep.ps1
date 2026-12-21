@@ -62,8 +62,8 @@ function Set-FormDirectoryPlan {
     $doubt = Get-FormAccountDoubt -Name "$($plan.Account)"
     if ($doubt) { throw "the deployment account $($plan.Account) cannot be used ($doubt): task 9.2 names another" }
     $now = Get-FormDirectoryNow -Plan $plan
-    $other = "Active Directory has an account $($plan.Account) already, outside the unit ($($now.Elsewhere))"
-    if ($now.Elsewhere) { throw "$($other): choose another name in task 9.2, or remove that account. Nothing is made" }
+    $stop = Get-FormDirectoryStop -Plan $plan -Now $now
+    if ($stop) { throw "$stop. Nothing is made" }
     $Step.Data.Plan = $plan
     $Step.Data.Make = (-not (Test-FormDirectoryWhole -Now $now))
     if (-not $Step.Data.Make) {
@@ -162,6 +162,7 @@ function Test-FormDirectoryStep {
     elseif (-not $now.Inside) { $bad += "the account $($plan.Account) is not in the unit" }
     elseif (-not $now.Enabled) { $bad += "the account $($plan.Account) is disabled" }
     elseif ([int]$now.Rights -eq 0) { $bad += "the account $($plan.Account) holds no right of its own on the unit" }
+    elseif (@($now.Missing).Count -gt 0) { $bad += "the account $($plan.Account) may not $(@($now.Missing) -join ', nor ') on the unit" }
     if ($bad.Count -gt 0) { return (New-StepCheck -Ok $false -Bad ($bad -join '; ')) }
     if (-not (Test-FormDirectorySecret -Plan $plan -Secret $Ctx.Form.Deploy -Made ([bool]$Step.Data.Make))) {
         $Ctx.Form.Deploy = $null

@@ -46,7 +46,7 @@ function Read-ServerNameToday {
     Write-Explain @("In the new cluster this server is called $($Plan.name). Today its Windows may still have another name:",
         'it is reached by that one.')
     for ($try = 1; $try -le 3; $try++) {
-        $typed = "$(Read-Answer "  The name of this server today [$proposal]")".Trim()
+        $typed = "$(Read-Answer "  The name of this server today, like AZL-NODE01 [$proposal]")".Trim()
         if (-not $typed) { $typed = $proposal }
         if ($typed -match '\A[A-Za-z0-9]([A-Za-z0-9-]{0,62})(\.[A-Za-z0-9-]{1,63})*\z' -and $typed -notmatch '\A[\d.]+\z') { return $typed }
         Write-Line 'WARN' "'$typed' cannot be used: a computer name like AZL-N1 or azl-n1.corp.example, not an address."

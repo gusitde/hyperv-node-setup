@@ -81,9 +81,11 @@
                 'unit is there and the unit is not there yet; the name of the deployment account is free. The',
                 'names of the vault and of the witness are free in Azure, or are there already in the',
                 'resource group of the new cluster: Azure is asked with the sign-in of this window. The',
-                'install image is there. Every time server answers a time query from this server. The service',
-                'tags are not read here: task 13.1 reads the tag of a server from its BIOS, through a remote',
-                'session to its Windows.'
+                'install image is there. Every time server answers a time query from this server. The gateway',
+                'answers (a ping, or the neighbour table; one that refuses pings reads NOT CHECKED). Every DNS',
+                'server answers and knows the domain controllers of the domain. Every iDRAC answers on its',
+                'port. The service tags are not read here: task 13.1 reads the tag of a server from its BIOS,',
+                'through a remote session to its Windows.'
             )
             Why = @(
                 'a name or an address that is taken stops Azure''s deployment after an hour. Here it costs a',
@@ -91,12 +93,12 @@
             )
             Risk = @()
             Command =
-    'Get-ADComputer; Get-ADObject; Resolve-DnsName; a ping; Get-NetNeighbor; w32tm /stripchart; a question to Azure about a name (reads only)'
+    'Get-ADComputer; Get-ADObject; Resolve-DnsName; a ping; Get-NetNeighbor; w32tm /stripchart; TCP to each iDRAC; a name asked of Azure (reads only)'
             Shows = @()
             Ask = ''
             Word = ''
             Hint = ''
-            Reads = '11 of 11 lines are OK'
+            Reads = '14 of 14 lines are OK'
         },
         @{
             Id = '9.4'; Name = 'The parameters page'

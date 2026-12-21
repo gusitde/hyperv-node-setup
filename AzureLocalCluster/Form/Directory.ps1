@@ -8,7 +8,8 @@
 function Get-FormDirectoryPlan {
     $file = Read-ChapterTwoParameters
     return @{ Unit = "$($file.cluster.unitPath)"; Account = "$($file.cluster.deploymentAccount)"; Place = "$($file.directory.unitPlace)"
-        Domain = "$($file.cluster.domain)"; Cluster = "$($file.cluster.name)" }
+        Domain = "$($file.cluster.domain)"; Cluster = "$($file.cluster.name)"; UnitThere = [bool]$file.cluster.unitExisting
+        AccountThere = [bool]$file.cluster.accountExisting }
 }
 
 # Why the name of a deployment account cannot be used, or '': Microsoft's rules for it, and the two names that
@@ -54,22 +55,38 @@ function Get-FormUnitRights {
 function Get-FormDirectoryNow {
     param($Plan)
     $now = @{ Unit = [bool](Test-ChapterTwoDirectoryPath -Path "$($Plan.Unit)"); Blocks = $false; Account = $false; Enabled = $false
-        Inside = $false; Elsewhere = ''; Sid = ''; Rights = 0 }
+        Inside = $false; Elsewhere = ''; Sid = ''; Rights = 0; Missing = @() }
     if ($now.Unit) { $now.Blocks = [bool](Test-FormUnitBlocks -Unit "$($Plan.Unit)") }
     $user = Get-FormDirectoryAccount -Name "$($Plan.Account)"
     if (-not $user) { return $now }
     $now.Account = $true; $now.Enabled = [bool]$user.Enabled; $now.Sid = "$($user.Sid)"
     $now.Inside = ("$($user.Place)" -like "*,$($Plan.Unit)")
     if (-not $now.Inside) { $now.Elsewhere = "$($user.Place)" }
-    if ($now.Unit -and $now.Inside) { $now.Rights = [int](Get-FormUnitRights -Unit "$($Plan.Unit)" -Sid $now.Sid) }
+    if (-not ($now.Unit -and $now.Inside)) { return $now }
+    $now.Rights = [int](Get-FormUnitRights -Unit "$($Plan.Unit)" -Sid $now.Sid)
+    $now.Missing = @(Get-PreparedMissingRights -Unit "$($Plan.Unit)" -Sid $now.Sid)
     return $now
 }
 
 # True when everything of the plan is in the directory: the unit that blocks what it would inherit, and in it the
-# account, enabled, with rights of its own on the unit.
+# account, enabled, with the three rights that Microsoft's tool gives it on the unit (Get-PreparedMissingRights).
 function Test-FormDirectoryWhole {
     param($Now)
-    return ($Now.Unit -and $Now.Blocks -and $Now.Account -and $Now.Enabled -and $Now.Inside -and [int]$Now.Rights -gt 0)
+    $rights = ([int]$Now.Rights -gt 0 -and @($Now.Missing).Count -eq 0)
+    return ($Now.Unit -and $Now.Blocks -and $Now.Account -and $Now.Enabled -and $Now.Inside -and $rights)
+}
+
+# Why nothing may be made now, as a sentence, or '': an account of that name lies outside the unit, or what task 9.2
+# took as there already is not there any more (a new one in its place would be made on a guess).
+function Get-FormDirectoryStop {
+    param($Plan, $Now)
+    if ($Now.Elsewhere) {
+        return "Active Directory has an account $($Plan.Account) already, outside the unit ($($Now.Elsewhere)): move it into the unit, or choose another"
+    }
+    $again = 'was there already when step 9 ran, and is not there now: choose step 9 again'
+    if ($Plan.UnitThere -and -not $Now.Unit) { return "the OU $($Plan.Unit) $again" }
+    if ($Plan.AccountThere -and -not $Now.Account) { return "the account $($Plan.Account) $again" }
+    return ''
 }
 
 # True when the directory takes the password for the account: one read of the account itself, signed in as the

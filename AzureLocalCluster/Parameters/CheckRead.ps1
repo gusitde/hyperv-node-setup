@@ -28,6 +28,22 @@ function Get-ChapterTwoDnsRecords {
     return @($answers | ForEach-Object { "$($_.IPAddress)$($_.NameHost)" } | Where-Object { $_ })
 }
 
+# What a DNS server says of the domain: 'knows' when it gives the records of the domain controllers of the domain
+# (_ldap._tcp.dc._msdcs.<domain>, the records by which Windows finds them to join the domain), 'unknown' when it
+# answers without them. Throws when the server does not answer.
+function Get-ChapterTwoDnsDomainState {
+    param([string]$Server, [string]$Domain)
+    $name = "_ldap._tcp.dc._msdcs.$Domain"
+    try { $found = @(Resolve-DnsName -Name $name -Type SRV -Server $Server -DnsOnly -QuickTimeout -ErrorAction Stop) }
+    catch {
+        # 9003: the name does not exist. 9501: the name is there, with no record of that kind.
+        if ("$($_.Exception.NativeErrorCode)" -in '9003', '9501') { return 'unknown' }
+        throw
+    }
+    if (@($found | Where-Object { "$($_.Section)" -eq 'Answer' -and "$($_.Type)" -eq 'SRV' }).Count -gt 0) { return 'knows' }
+    return 'unknown'
+}
+
 # True when a machine answers a ping at an address: two tries, a second each.
 function Test-ChapterTwoPing {
     param([string]$Address)
