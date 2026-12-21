@@ -54,6 +54,7 @@ function Set-AcrossPlace {
     $Scan.Volume = $picked.Volume
     $Scan.Volumes = @($picked.All)
     $Scan.Target = Get-AcrossTarget -Scan $Scan
+    $Scan.Side = Get-AcrossSide -Scan $Scan
 }
 
 # One node as a row of the table of the two clusters: its cluster and the part of that cluster in the move, its
@@ -82,7 +83,7 @@ function Read-AcrossSides {
     if ("$($from.Name)" -eq "$($to.Name)") {
         throw "$($to.Name) was named twice: the cluster that takes the VMs must be another one than the cluster that they leave"
     }
-    return @{ From = $from; To = $to; Rows = @(); Problems = @{}; Cloud = 'yes'; Node = $null; Volume = $null; Volumes = @(); Target = $null
+    return @{ From = $from; To = $to; Rows = @(); Problems = @{}; Cloud = 'yes'; Node = $null; Volume = $null; Volumes = @(); Target = $null; Side = $null
         List = @{ Can = @(); Cannot = @(); Warn = @() }; ReadAt = (Get-Date) }
 }
 

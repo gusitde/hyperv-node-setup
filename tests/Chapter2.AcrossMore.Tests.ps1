@@ -1,4 +1,4 @@
-# Step 18 of chapter 2 for real, part 2 (S-ACROSS-7 to S-ACROSS-13): the confirmations, the record, the care of the
+# Step 18 of chapter 2 for real, part 2 (S-ACROSS-7 to S-ACROSS-14): the confirmations, the record, the care of the
 # cluster that takes a VM, the switches, the cluster commands, and what a run that was cut off left. The stand-ins:
 # Helpers/Extra.Across.ps1. Fictional names only. ASCII only.
 
@@ -156,5 +156,21 @@ Describe 'Step 18: the confirmations, the record and what is left' {
         $text = Get-AcrossText
         $text | Should -Match 'a run of this step began to move it on 2026-12-20T10:00:00Z and did not end: it is on AZL-N1 and on AZN-01 now'
         @($global:HVAcross.Calls).Count | Should -Be 0
+    }
+
+    # Given the cluster that takes the VMs has two nodes, AZN-01 is chosen, and AZN-02 holds another VM named
+    # APP-VM-01; When the scan judges APP-VM-01 and when its check runs; Then the list shows the VM with the reason
+    # that names the cluster, and the check stops its move with nothing changed; So that two VMs of one name never
+    # meet in one cluster by a move; As measured by the lines and the changes (none).
+    It 'S-ACROSS-14: a VM of the same name on another node of the cluster that takes the VMs stops the move' {
+        $global:HVAcross.Clusters['AZL-NEW'] = New-HVAcrossCluster -Name 'AZL-NEW' -Nodes 'AZN-01', 'AZN-02'
+        $global:HVAcross.Rows += (New-HVAcrossRow -Name 'APP-VM-01' -Id '33333333-3333-4333-8333-333333333333' -On 'AZN-02' -State 'Off')
+        $run = Invoke-AcrossRun -Answers '1', 'y', 'y'
+        $text = Get-AcrossText
+        $text | Should -Match 'INFO APP-VM-01 on AZL-N1: a VM of the same name \(APP-VM-01\) is on AZL-NEW already'
+        $text | Should -Match 'WARN Stops the move: a VM of the same name \(APP-VM-01\) is on AZL-NEW already'
+        @($global:HVAcross.Calls).Count | Should -Be 0
+        @(Get-HVAcrossRecord).Count | Should -Be 0
+        (Get-AcrossRow $run '18.4').Result | Should -BeExactly 'GAPS'
     }
 }

@@ -4,6 +4,21 @@
 # changes through chapter 1's move engine; the move by copy itself is one stand-in (Invoke-MoveCopySteps): it puts the VM
 # on the other node, or fails when the world says so. Fictional names only. ASCII only.
 
+# For the guard of chapter 2 (S-C2DRY-8 in Chapter2.DryRun.Tests.ps1), which names every command with a changing verb
+# that a part of chapter 2 may call. Own: the wizard's own functions of step 18 and of chapter 1 that carry such a verb
+# and change nothing on a server themselves (they read, build a task, a plan or a row, or write the step's own record).
+$global:HVAcrossOwn = @('Invoke-AcrossScanStep', 'Set-AcrossPlace', 'New-AcrossNode', 'New-MoveTarget', 'Invoke-MoveRead', 'Invoke-AcrossPageStep',
+    'Invoke-AcrossMoveStep', 'Invoke-AcrossVm', 'Invoke-FlowSteps', 'Add-MoveListRow', 'Add-AcrossEntry', 'Add-AcrossResult', 'Set-AcrossEntry',
+    'Set-AcrossGoText', 'New-AcrossVmCtx', 'New-AcrossCheckStep', 'New-AcrossCareOffStep', 'New-AcrossGoStep', 'New-AcrossCareOnStep',
+    'New-AcrossVerifyStep', 'New-AcrossPutBackStep', 'New-AcrossPlan', 'New-MovePlan', 'Set-MoveCopyPlan', 'Invoke-AcrossCheck',
+    'Invoke-AcrossCareOff', 'Invoke-AcrossGo', 'Invoke-AcrossCareOn')
+# May: the three parts of step 18 that call what changes something, each call after the question of its task, and all
+# of them the wizard's own functions of chapter 1: the cluster commands are installed on this server (task 18.1); the
+# cluster role of a VM is removed in the cluster it leaves (task V.2), the VM is moved by the move by copy (task V.3),
+# and a role is made for it in the cluster that takes it (task V.4); or again in the cluster it did not leave (task R.1).
+$global:HVAcrossMay = @{ 'Across/ScanStep.ps1' = @('Install-ClusterTools')
+    'Across/VmWork.ps1' = @('Add-ClusterVMRole', 'Invoke-MoveCopySteps', 'Remove-ClusterVMGroup'); 'Across/VmEnd.ps1' = @('Add-ClusterVMRole') }
+
 # One VM as the move engine reads it (Get-MoveRows): the facts that its rules judge, all fit for a move unless changed.
 function global:New-HVAcrossRow {
     param([string]$Name, [string]$Id, [string]$On = 'AZL-N1', [string]$State = 'Running', [double]$UsedGB = 20, [bool]$Clustered = $true)
@@ -77,6 +92,7 @@ function global:Invoke-HVAcrossCopy {
     $said = "copy $($Plan.Row.name) $($Plan.FromLabel)>$($Plan.ToLabel) direct=$([bool]$Plan.Direct) verify=$($Cfg.CopyVerify)"
     foreach ($key in @($Plan.Switches.Keys | Sort-Object)) { $said += " switch:$key>$($Plan.Switches[$key])" }
     [void]$global:HVAcross.Calls.Add($said)
+    $global:HVAcross.Cfg = $Cfg
     $undone = 'Nothing was moved: the copies were removed, and it was started again where it was.'
     if ("$($global:HVAcross.CopyFails)") { throw "$($global:HVAcross.CopyFails). $undone" }
     $row = @($global:HVAcross.Rows | Where-Object { "$($_.id)" -eq "$($Plan.Row.id)" })[0]

@@ -42,6 +42,7 @@ function Get-AcrossCheckReasons {
     $ask = @{ Where = (Find-MoveVM -Id $Ctx.Id -Nodes @(Get-AcrossAllNodes -Scan $scan)); FolderState = "$($files.State)"
         FolderFiles = @($files.Files); FolderTrust = $trust; Cpu = $null; Live = 'yes' }
     $found += @(Get-MoveBlockers -Row $Ctx.Row -Target (Get-AcrossTarget -Scan $scan -Chosen $Ctx.Chosen) @ask)
+    $found += @(Get-AcrossSideReasons -Side (Get-AcrossSide -Scan $scan) -Row $Ctx.Row)
     if ("$($Ctx.Role.State)" -eq 'unknown') { $found += "whether $($scan.From.Name) cares for it could not be read: $($Ctx.Role.Why)" }
     $found += @(Get-MoveRoleBlockers -Group $Ctx.Role.Group -Row $Ctx.Row)
     return @(@($found) + @($Plan.Refused) | Where-Object { $_ } | Select-Object -Unique)

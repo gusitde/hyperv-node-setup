@@ -4,10 +4,11 @@
 # opened. A read that fails is kept with its reason: nothing is taken as read.
 
 # The settings of the move engine that a move by copy uses, at their defaults: how long a VM may take to shut
-# down, how often a wait reads, and how a copy is compared (by its SHA-256).
+# down, how often a wait reads, how long Hyper-V is given to settle after an order, and how a copy is compared (by
+# its SHA-256).
 function Get-AcrossSettings {
     $cfg = @{}
-    foreach ($key in 'GuestStopMinutes', 'PollSeconds') { $cfg[$key] = [int](Get-SettingSpec -Key $key).Default }
+    foreach ($key in 'GuestStopMinutes', 'PollSeconds', 'SettleSeconds') { $cfg[$key] = [int](Get-SettingSpec -Key $key).Default }
     $cfg.CopyVerify = "$((Get-SettingSpec -Key 'CopyVerify').Default)"
     return $cfg
 }

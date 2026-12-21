@@ -146,12 +146,7 @@ Describe 'Chapter 2 as a dry run' {
             'Invoke-FormAzureStep', 'New-FormVault', 'Add-FormRole', 'Add-FormRoles', 'Set-FormSecret', 'New-FormIntent',
             'New-FormHostNetwork', 'New-FormDeploymentData', 'New-FormSettingsBody', 'Set-FormValidatePlan', 'Invoke-FormValidateStep',
             'Set-FormDeployAsk', 'Set-FormDeployPlan', 'Invoke-FormDeployStep', 'New-FormDeployBody', 'Set-FormFormedPlan',
-            'Invoke-FormVerifyStep', 'Invoke-FormPlacesStep',
-            'Invoke-AcrossScanStep', 'Set-AcrossPlace', 'New-AcrossNode', 'Invoke-AcrossPageStep', 'Invoke-AcrossMoveStep', 'Invoke-AcrossVm',
-            'Invoke-FlowSteps', 'Add-MoveListRow', 'Add-AcrossEntry', 'Add-AcrossResult', 'Set-AcrossEntry', 'Set-AcrossGoText',
-            'New-AcrossVmCtx', 'New-AcrossCheckStep', 'New-AcrossCareOffStep', 'New-AcrossGoStep', 'New-AcrossCareOnStep', 'New-AcrossVerifyStep',
-            'New-AcrossPutBackStep', 'New-AcrossPlan', 'New-MovePlan', 'Set-MoveCopyPlan', 'Invoke-AcrossCheck', 'Invoke-AcrossCareOff',
-            'Invoke-AcrossGo', 'Invoke-AcrossCareOn')
+            'Invoke-FormVerifyStep', 'Invoke-FormPlacesStep') + @($global:HVAcrossOwn)
         # A command of Windows that changes something is CALLED in one part only, the install of the tools, and there are exactly
         # three. The parser of PowerShell finds the calls: a command that a text only names (the command line a task shows) is none.
         $found = @{}
@@ -202,13 +197,8 @@ Describe 'Chapter 2 as a dry run' {
         # also sets the subscription that this window works in); and the one part of tasks 15.3 and 15.4 that sends
         # Azure a request: the device record of the registered server, the empty record of the cluster, and the
         # deployment settings, to validate after the question of task 15.3, and to deploy after the name of the
-        # cluster was typed in task 15.4; and the parts of step 18: the one that installs the cluster commands on this
-        # server, after the question of task 18.1 (the wizard's own function of chapter 1 for that feature), and the two
-        # that work on a VM which moves from one Azure Local system to another, each call after the question of its
-        # task: the cluster role of the VM is removed in the cluster it leaves (task V.2), the VM is moved by the move by
-        # copy of chapter 1 (task V.3), and a cluster role is made for it in the cluster that takes it (task V.4), or
-        # again in the cluster it did not leave (task R.1). All of these are the wizard's own functions of chapter 1.
-        # No other part calls a command that changes.
+        # cluster was typed in task 15.4; and the three parts of step 18 that Helpers/Extra.Across.ps1 names, with what
+        # each may call. No other part calls a command that changes.
         $may = @{ 'Tools/Install.ps1' = @('Install-Module', 'Install-PackageProvider', 'Install-WindowsFeature')
             'Azure/SignIn.ps1' = @('Disable-AzContextAutosave', 'Update-AzConfig'); 'Who/Ask.ps1' = @('Set-AzContext'); 'Parameters/File.ps1' = @('Move-Item')
             'Subscription/Read.ps1' = @('Invoke-AzRestMethod'); 'Azure/Rest.ps1' = @('Invoke-AzRestMethod')
@@ -231,8 +221,7 @@ Describe 'Chapter 2 as a dry run' {
             'NewSystem/ArcStep.ps1' = @('Invoke-AzStackHciArcInitialization')
             'Form/Directory.ps1' = @('New-HciAdObjectsPreCreation')
             'Form/Azure.ps1' = @('Invoke-AzRestMethod', 'New-AzRoleAssignment', 'Set-AzContext', 'Set-AzKeyVaultSecret')
-            'Form/Requests.ps1' = @('Invoke-AzRestMethod'); 'Across/ScanStep.ps1' = @('Install-ClusterTools')
-            'Across/VmWork.ps1' = @('Add-ClusterVMRole', 'Invoke-MoveCopySteps', 'Remove-ClusterVMGroup'); 'Across/VmEnd.ps1' = @('Add-ClusterVMRole') }
+            'Form/Requests.ps1' = @('Invoke-AzRestMethod') } + $global:HVAcrossMay
         foreach ($part in $may.Keys) { @($found[$part]) | Should -Be $may[$part] -Because $part }
         # Chapter 2 sends an iDRAC a change from one part only, the one of the install (Idrac/Change.ps1). Every other part
         # sends nothing but reads: where it sends a request itself, the request names no method, and a request without one

@@ -111,12 +111,14 @@ function Get-AcrossLines {
 }
 
 # Everything that the list sees against the move of one VM to the place, as sentences: what the move engine
-# holds against it there (the VM itself, the room, twins and names, its cards), and a disk that stands on another
+# holds against it there (the VM itself, the room, twins and names, its cards), a VM of its id or name on another
+# node of that cluster, and a disk that stands on another
 # disk (a move by copy takes only disks that stand alone). The processors are not judged: the VM is shut down,
 # copied and started again. The folder, the cluster role and the shut-down are judged when the VM is moved.
 function Get-AcrossReasons {
     param($Scan, $Row)
     $found = @(Get-MoveBlockers -Row $Row -Target $Scan.Target -Where $null -FolderState '' -Cpu $null -Live 'yes')
+    $found += @(Get-AcrossSideReasons -Side $Scan.Side -Row $Row)
     return @(@($found) + @(Get-MoveCopyParentBlockers -Row $Row) | Where-Object { $_ })
 }
 

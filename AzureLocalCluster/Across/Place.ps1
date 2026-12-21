@@ -40,6 +40,28 @@ function Get-AcrossTarget {
     return $target
 }
 
+# The other nodes of the cluster that takes the VMs, as one side: the VMs that every node which takes part holds,
+# but for the chosen node (the place reads its own node). A VM of the same id, name or fixed MAC address there
+# stops a move as it does on the chosen node, and is named with the cluster. A node whose VMs cannot be read is
+# kept as unread: a twin cannot be ruled out there.
+function Get-AcrossSide {
+    param($Scan)
+    $side = New-MoveTarget -Side 'cluster' -Label "$($Scan.To.Name)" -Fqdn '' -Versions @() -FreeGB $null -FreeMemoryGB $null -Rows @()
+    foreach ($node in @(Get-AcrossUsable -Cluster $Scan.To | Where-Object { "$($_.Name)" -ne "$($Scan.Node.Name)" })) {
+        $fqdn = "$($node.Fqdn)"
+        $side.Rows = @($side.Rows) + @(Invoke-MoveRead -Target $side -What "the list of the VMs of $($node.Name)" -Read { Get-MoveNames -Fqdn $fqdn })
+    }
+    return $side
+}
+
+# What the other nodes of the cluster that takes the VMs hold against the move of one VM, as sentences.
+function Get-AcrossSideReasons {
+    param($Side, $Row)
+    $found = @(Get-MoveTwinBlockers -Row $Row -Target $Side -Where $null)
+    $unread = @($Side.Unread | Where-Object { $_ } | ForEach-Object { "$($_.What) could not be read: a VM of its id or name cannot be ruled out there" })
+    return @($found) + @($unread)
+}
+
 # The folder of a VM on the volume: <the volume>\<the folder name of the VM>, as step 5 names it. '' when none can
 # be named.
 function Get-AcrossFolder {

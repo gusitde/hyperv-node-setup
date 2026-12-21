@@ -41,6 +41,12 @@ Describe 'Step 18: VMs move from one Azure Local system to another' {
             'copy APP-VM-01 AZL-N1>AZN-01 direct=True verify=hash', 'role-on AZL-NEW APP-VM-01')
         $global:HVAcross.Roles['AZL-OLD'].ContainsKey($script:One) | Should -BeFalse
         $global:HVAcross.Roles['AZL-NEW'][$script:One] | Should -BeExactly 'APP-VM-01'
+        # the move engine gets every setting that its move by copy reads, at the default of the settings
+        foreach ($key in 'GuestStopMinutes', 'PollSeconds', 'SettleSeconds') {
+            $global:HVAcross.Cfg[$key] | Should -Be ([int](Get-SettingSpec -Key $key).Default) -Because $key
+            $global:HVAcross.Cfg[$key] | Should -BeGreaterThan 0 -Because $key
+        }
+        "$($global:HVAcross.Cfg.CopyVerify)" | Should -BeExactly 'hash'
         $entry = @(Get-HVAcrossRecord)
         $entry.Count | Should -Be 1
         "$($entry[0].result)" | Should -BeExactly 'moved by copy (it was away for 01:35)'
