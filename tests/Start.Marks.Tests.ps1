@@ -18,6 +18,9 @@ BeforeAll {
         return ($global:HVConsole -join "`n")
     }
     $script:StepSeven = @{ Text = 'x'; Phase = 0; Action = 'chapter2'; Key = 7 }
+    # Step 17 is the last step that will get real tasks: until then it is the step whose tasks are all a dry run. Every
+    # task of step 7 does its work since task 7.7 does: its reads are not stood in here, so it ends as not complete.
+    $script:StepLast = @{ Text = 'x'; Phase = 0; Action = 'chapter2'; Key = 17 }
 }
 AfterAll { Restore-HVEnvironment }
 
@@ -49,12 +52,13 @@ Describe 'The marks of the first page' {
     }
 
     It 'S-MARK-3: a step of chapter 2 that has dry-run tasks carries ~, never the check mark, and its line and the status say so' {
-        Invoke-FirstPageEntry -Entry $script:StepSeven -Cfg $script:Cfg | Should -Be 0
-        $note = (Read-PhaseState)['7']
+        Set-HVAnswers @('AZL-OLD', 'AZL-OLD', 'yes', 'yes')
+        Invoke-FirstPageEntry -Entry $script:StepLast -Cfg $script:Cfg | Should -Be 0
+        $note = (Read-PhaseState)['17']
         $note.code | Should -Be 0
         $note.dry | Should -BeTrue
         $text = Get-MarkPage
-        $text | Should -Match '(?m)^ ~   7\) Step 7 - Check the requirements\s+has dry-run tasks \(step ended '
+        $text | Should -Match '(?m)^ ~  17\) Step 17 - Take down the old cluster\s+has dry-run tasks \(step ended '
         $text | Should -Not -Match "(?m)^ $($script:Check) +([7-9]|1[0-7])\) "
         $text | Should -Match '(?m)^  Status: chapter 1: 0 of 6 steps done; chapter 2: 0 of 11 steps done, 1 with dry-run tasks$'
     }
@@ -115,7 +119,11 @@ Describe 'The marks of the first page' {
 
     It 'S-MARK-6: a step of chapter 2 that ran in a session that cannot ask leaves no note: its line stays without a sign' {
         Set-HVCanAsk $false
-        Invoke-FirstPageEntry -Entry $script:StepSeven -Cfg $script:Cfg | Should -Be 0
+        Invoke-FirstPageEntry -Entry $script:StepLast -Cfg $script:Cfg | Should -Be 0
+        (Read-PhaseState).ContainsKey('17') | Should -BeFalse
+        Test-Path -LiteralPath $global:HVPhaseStatePath | Should -BeFalse
+        # nor does a step that ends as not complete there: task 7.7 reads, and nothing answers its reads in this test
+        Invoke-FirstPageEntry -Entry $script:StepSeven -Cfg $script:Cfg | Should -Be 1
         (Read-PhaseState).ContainsKey('7') | Should -BeFalse
         Test-Path -LiteralPath $global:HVPhaseStatePath | Should -BeFalse
     }
