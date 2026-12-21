@@ -50,9 +50,9 @@ Describe 'Saving and reading the notes' {
         Save-PhaseResult -Phase 4 -Code 0
         (Read-PhaseState)['4'].code | Should -Be 0
     }
-    It 'only the numbers of steps are taken from the file: 1 to 17, and no other key' {
+    It 'only the numbers of steps are taken from the file: 1 to 18, and no other key' {
         $text = ('{ "_computer": "HV-NODE-01", "0": { "code": 0, "at": "x" }, "1": { "code": 0, "at": "x" }, "5": { "code": 1, "at": "y" }, ' +
-            '"6": { "code": 0, "at": "x" }, "7": { "code": 0, "at": "x" }, "18": { "code": 0, "at": "x" }, "55": { "code": 0, "at": "x" }, "abc": 1 }')
+            '"6": { "code": 0, "at": "x" }, "7": { "code": 0, "at": "x" }, "19": { "code": 0, "at": "x" }, "55": { "code": 0, "at": "x" }, "abc": 1 }')
         Set-Content -LiteralPath $global:HVPhaseStatePath -Value $text
         @((Read-PhaseState).Keys | Sort-Object { [int]$_ }) | Should -Be @('1', '5', '6', '7')
         (Read-PhaseState)['5'].code | Should -Be 1

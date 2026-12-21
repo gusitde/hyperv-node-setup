@@ -3,17 +3,17 @@
 # Word: how a question is answered: empty for y or n, yes for the typed word yes, or the exact word to type (Hint names it).
 @{
     Key = 18
-    Title = 'Move VMs from Azure Local to Azure Local'
+    Title = 'Move VMs to Azure Local'
     Runs = 'the loaner, which asks both clusters from here: no remote session is opened'
     Kind = 'It reads both clusters, writes one report page, and then moves the VMs that you mark, each after its own questions.'
     Lead = @(
-        'Once step 15 has formed the new cluster, the workloads of the old cluster move to it. This step',
-        'does that between any two Azure Local systems, in the way of chapter 1: it scans both sides,',
-        'writes the report, and then moves the VMs that you mark. A VM moves by copy: it is shut down, its',
-        'files are copied straight from its node to a volume of the other cluster and compared, it is',
-        'registered there with the same identity, and only then is it taken off the cluster it was on.',
-        'Each VM is away once, for as long as its copy takes. The move of a VM that is shut down is the',
-        'way that Microsoft names onto Azure Local.'
+        'This step moves VMs from Azure Local to Azure Local. Once step 15 has formed the new cluster, the',
+        'workloads of the old cluster move to it; the step does that between any two Azure Local systems,',
+        'in the way of chapter 1: it scans both sides, writes the report, and then moves the VMs that you',
+        'mark. A VM moves by copy: it is shut down, its files are copied straight from its node to a',
+        'volume of the other cluster and compared, it is registered there with the same identity, and',
+        'only then is it taken off the cluster it was on. Each VM is away once, for as long as its copy',
+        'takes. The move of a VM that is shut down is the way that Microsoft names onto Azure Local.'
     )
     Back = @(
         'The scan and the report change nothing. A move that fails before the VM is registered on the',

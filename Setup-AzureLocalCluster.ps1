@@ -127,7 +127,7 @@
     version of its system, where it lives in Azure, its networks, its storage and its witness. It judges six
     lines, one of them Microsoft's rule that a cluster of two nodes or more whose storage is cabled server to
     server takes no node, and shows what a new server must match.
-    All four tasks of step 18 are real. Its place in the work is after step 15: once the new cluster is formed,
+    All four tasks of step 18 are real. It moves VMs from Azure Local to Azure Local. Its place in the work is after step 15: once the new cluster is formed,
     the workloads of the old cluster move to it. It works between any two Azure Local systems, in the way of
     chapter 1: scan both sides, write the report, then move. 18.1 installs the cluster commands on this server
     when they are missing, after your yes. 18.2, the scan, asks which cluster the VMs leave and which cluster
@@ -160,7 +160,7 @@
       15  Step 15 - Form the cluster
       16  Step 16 - Add a server
       17  Step 17 - Take down the old cluster
-      18  Step 18 - Move VMs from Azure Local to Azure Local
+      18  Step 18 - Move VMs to Azure Local
        X  Exit
     Each line of the page also says how the last run of its step ended. A step that is chosen says first what it
     is for, where it runs and what kind of change it makes.

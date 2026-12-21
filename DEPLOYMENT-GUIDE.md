@@ -241,7 +241,7 @@ The wizard checks the server and shows its first page:
     15) Step 15 - Form the cluster           not run yet
     16) Step 16 - Add a server               not run yet
     17) Step 17 - Take down the old cluster  not run yet
-    18) Step 18 - Move VMs from Azure Local to Azure Local not run yet
+    18) Step 18 - Move VMs to Azure Local    not run yet
 ```
 
 You choose a step by its number and a helper by its letter. Enter takes the number in brackets.

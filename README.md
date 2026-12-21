@@ -383,7 +383,7 @@ Every detail is in the guide, in the chapter on copying the folder to the server
     15) Step 15 - Form the cluster           not run yet
     16) Step 16 - Add a server               not run yet
     17) Step 17 - Take down the old cluster  not run yet
-    18) Step 18 - Move VMs from Azure Local to Azure Local not run yet
+    18) Step 18 - Move VMs to Azure Local    not run yet
 
   Marks: √ done   ! not complete, stopped or failed   ~ has dry-run tasks   no mark: not run yet
   Status: chapter 1: 0 of 6 steps done; chapter 2: 0 of 12 steps done
@@ -515,7 +515,7 @@ session, and through that server's iDRAC. Nothing is typed by hand beside it.
     15) Step 15 - Form the cluster           not run yet
     16) Step 16 - Add a server               not run yet
     17) Step 17 - Take down the old cluster  not run yet
-    18) Step 18 - Move VMs from Azure Local to Azure Local not run yet
+    18) Step 18 - Move VMs to Azure Local    not run yet
 ```
 
 The steps keep their numbers when one is added, so step 18 stands last in the list. Its place in the
@@ -538,7 +538,7 @@ this build 60 of the 73 tasks are real:
 | 15 Form the cluster | Makes the unit and the deployment account in Active Directory with Microsoft's own tool; makes the vault, writes its two secrets and gives the four roles of a deployment in Azure; reads the ports of the server and asks which of them the cluster uses; lets Azure validate the plan; and, on the typed name of the cluster, lets Azure form the cluster from one server, showing each part as Azure reports it; then reads the formed cluster in Azure and on the server, line by line, and keeps its volume for the workloads and its switch for the VMs in the parameters file | every task real |
 | 16 Add a server | Reads the cluster that gets the server (its nodes, its version, where it lives in Azure, its networks, its storage, its witness) and judges whether it can take one more | 1 of 6 real |
 | 17 Take down the old cluster | Removes the old cluster as a whole, and everything it left, when it carries nothing any more | dry run |
-| 18 Move VMs from Azure Local to Azure Local | In the way of chapter 1, between two Azure Local systems: scans both clusters from the loaner, lets the place on the one that takes the VMs be chosen (a node and a workload volume), writes the report page, and moves the VMs that you mark, one at a time and by copy: each is shut down, copied straight from its node to the other cluster, compared, registered there with the same identity, put under the care of that cluster, and read back | every task real: the first installs the cluster commands on the loaner when they are missing; the scan and the report change nothing; the page is `HyperV-Node.cluster-move.html`, the record `HyperV-Node.cluster-moves.json` |
+| 18 Move VMs to Azure Local | Moves VMs from Azure Local to Azure Local, in the way of chapter 1: scans both clusters from the loaner, lets the place on the one that takes the VMs be chosen (a node and a workload volume), writes the report page, and moves the VMs that you mark, one at a time and by copy: each is shut down, copied straight from its node to the other cluster, compared, registered there with the same identity, put under the care of that cluster, and read back | every task real: the first installs the cluster commands on the loaner when they are missing; the scan and the report change nothing; the page is `HyperV-Node.cluster-move.html`, the record `HyperV-Node.cluster-moves.json` |
 
 **The rules that chapter 2 keeps.** Each comes from Microsoft's documentation of Azure Local or from
 a server in the field, and each is a line that the wizard reads before it acts:
@@ -605,8 +605,8 @@ a server in the field, and each is a line that the wizard reads before it acts:
 
 **What changed, newest first**
 
-- **21 December 2026: step 18 moves VMs from Azure Local to Azure Local.** A new step, with four
-  tasks that are all real. It does between two Azure Local systems what chapter 1 does between a
+- **21 December 2026: step 18 moves VMs from Azure Local to Azure Local.** A new step, "Move VMs to
+  Azure Local" on the first page, with four tasks that are all real. It does between two Azure Local systems what chapter 1 does between a
   cluster and the loaner: scan both sides, write the report, then move. Task 18.1 installs the cluster
   commands on the loaner when they are missing, after a yes. Task 18.2, the scan, asks which cluster
   the VMs leave and which cluster takes them, reads both from the loaner without a remote session,

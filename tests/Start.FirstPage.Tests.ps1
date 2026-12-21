@@ -213,14 +213,14 @@ Describe 'What ends the first page' {
         $global:HVAnswers.Count | Should -Be 0
     }
     It 'three wrong choices end the page with the code of the last thing (0 here), after three questions' {
-        Set-HVAnswers @('q', '99', '18', 'X')
+        Set-HVAnswers @('q', '99', '19', 'X')
         Invoke-FirstPage -Cfg $script:Cfg | Should -Be 0
         Get-HVCallCount 'Read-Answer' | Should -Be 3
         (Get-HVLineMatch $script:Choose).Count | Should -Be 3
         @($global:HVCalls | Where-Object { $_ -ne 'Read-Answer' }).Count | Should -Be 0
     }
-    It 'the numbers 0 and 18 are no choice, and neither is 12.1: the page asks again' {
-        Set-HVAnswers @('0', '18', 'X')
+    It 'the numbers 0 and 19 are no choice, and neither is 12.1: the page asks again' {
+        Set-HVAnswers @('0', '19', 'X')
         Invoke-FirstPage -Cfg $script:Cfg | Should -Be 0
         (Get-HVLineMatch $script:Choose).Count | Should -Be 2
         @($global:HVCalls | Where-Object { $_ -ne 'Read-Answer' }).Count | Should -Be 0
