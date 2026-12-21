@@ -7,7 +7,8 @@ update itself runs for about one minute.
 **Why 2.6.0.** It brings step 18, "Move VMs to Azure Local": VMs move from one Azure Local system to
 another, scanned, reported and moved one at a time. And it brings the rules for moves of production
 VMs: a moved VM must be seen working, and nothing is deleted without the typed word yes, in step 5
-too. See "What is different for you in 2.6.0" below.
+too. And it takes what was made beforehand as it is: an OU with its deployment account, a key vault,
+and a node of the old cluster that is paused already. See "What is different for you in 2.6.0" below.
 
 **What the update does.** It puts the files of the new version into the folder that you already use.
 **What stays.** Everything that the wizard saved in that folder: your answers, the notes of the
@@ -159,9 +160,10 @@ The old folder is not changed. From then on, start the wizard from the new folde
 ## What is different for you in 2.6.0
 
 Chapter 1, the update, the helpers of the first page and every task of chapter 2 up to step 17 do
-what they did in 2.5.2, but for the question about the old disk files in step 5, the examples and
-the confirmations of the typed questions, the three new checks of task 9.3, an OU and an account that are there
-already, and the names in Azure checked when they are typed (the last five points).
+what they did in 2.5.2, but for what the points below name: the old disk files in step 5, the
+examples and the confirmations of the typed questions, the new checks of task 9.3, an OU and an
+account made beforehand (tasks 7.2 to 15.1), the names in Azure, the time zone, and a node that is
+paused already (step 11).
 
 - **Step 18, "Move VMs to Azure Local" (new).** It scans the cluster that the VMs leave and the one
   that takes them, writes the page `HyperV-Node.cluster-move.html`, and moves the VMs that you mark
@@ -181,8 +183,8 @@ already, and the names in Azure checked when they are typed (the last five point
   once task V.5 saw the VM on the new node. In step 5 the question is now "Delete the old disk files
   at the source after each move?": only the typed word yes deletes them, and Enter keeps them. In
   2.5.2 and before the question was "Keep the old disk files at the source after each move?", and
-  Enter removed them. Kept files are removed later with "Remove the old files that earlier moves
-  kept" on the page of step 5, as before.
+  Enter removed them. A run that is not asked keeps them too. Kept files are removed later with
+  "Remove the old files that earlier moves kept" on the page of step 5, as before.
 - **Every typed question shows what to type, and every answer is confirmed.** The questions of step 9,
   and the other questions of chapter 2 where a value is typed, carry an example of their form, like
   `10.10.50.60` for the first of the six addresses (one address: the wizard takes it and the five after
@@ -194,7 +196,11 @@ already, and the names in Azure checked when they are typed (the last five point
   controllers of the domain (P-13), every iDRAC answers on its port (P-14). The question of the OU
   says what it is: a new OU for the cluster alone, not the cluster; to have it inside the OU of the
   old cluster, choose that OU as the place in task 7.2.
-- **An OU and a deployment account that are there already can be used.** Task 9.2 lists the OUs in
+- **An OU and a deployment account that are there already can be used.** Task 7.2 asks, for the OU
+  that is reached, whether it is a place for a new OU (Enter, as before) or the OU of the new cluster,
+  made for it beforehand. For such an OU, steps 7 and 8 need and give no right to make an OU, and task
+  9.2 takes it without a question. An OU that holds a computer account is never taken, and step 15
+  never runs Microsoft's tool on one. Task 9.2 lists the OUs in
   the place of task 7.2 and, for the one chosen, the accounts in it, each "(there already)", and last
   "A new OU" or "A new account", typed as before. Task 9.3 then reads the chosen OU and account as
   Microsoft's own tool prepares them (lines P-15 to P-17): the OU holds no computer, the account lies
@@ -202,12 +208,18 @@ already, and the names in Azure checked when they are typed (the last five point
   delete computer objects, read every property, full control of the BitLocker recovery information),
   and the OU blocks the policies from above. What is missing, step 15 adds with Microsoft's tool after
   its question; it keeps the OU and the account, and makes nothing in place of one that has gone. Read
-  on a real OU that Microsoft's tool prepared: its account holds all three rights.
+  on a real OU that Microsoft's tool prepared: its account holds all three rights. The password of an
+  account that is there is asked once, and stays.
 - **Names in Azure are checked when they are typed.** Step 9 lists the vaults (and, from two servers
   on, the storage accounts) that lie in the resource group of the new cluster already, and takes a new
   name typed. A typed name is asked of Azure at once: one that somebody else holds, or that a deleted
   vault still holds, is said with the reason and asked again. Without the sign-in of the window, the
-  line says that task 9.3 asks Azure. Nothing is made in Azure in step 9.
+  line says that task 9.3 asks Azure. Nothing is made in Azure in step 9. A vault that gives its
+  rights by access policies is not offered, and task 9.3 reads it MISSING: step 15 needs one that gives
+  its rights by roles.
+- **Step 11 takes a node that is paused already.** A node that somebody else paused is not paused
+  again: task 11.1 reads that it owns no VM and no role, the record notes it as found paused, and the
+  step and step 12 go on with it. One that still holds a VM or a role stops the step, which names them.
 - **The time zone is typed by its letters.** EST, CST, MST, PST, UTC and the like (or the name of
   Windows, in any case); the line of the answer names the zone in full, like "Eastern Standard Time,
   (UTC-05:00) Eastern Time (US & Canada)".
