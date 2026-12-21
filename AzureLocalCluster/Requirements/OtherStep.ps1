@@ -65,13 +65,17 @@ function Get-OtherReachLine {
     return (Get-OtherLine -Id $Id -Result 'MISSING' -Found "$($closed.Count) of $all do not answer: $($closed -join '; ')$Tail" -Do $Do)
 }
 
-# OR-2: every node of the old cluster that task 7.6 named, read through the node it named, on port 5985.
+# OR-2: every node of the old cluster that task 7.6 named, read through the node it named, on port 5985. A node that
+# answers as another cluster leaves the line NOT CHECKED: the nodes of the named cluster were not read.
 function Get-OtherNodesLine {
     param($File)
     $name = "$($File.oldCluster.name)"
     if (-not $name) { return (Get-OtherNotYetLine -Id 'OR-2' -Found 'the old cluster is not named yet' -Do 'Task 7.6 asks which cluster is the old one.') }
     try { $cluster = Get-ChapterTwoDrainCluster -Node "$($File.oldCluster.node)" }
     catch { return (New-ChapterTwoLineUnread -Id 'OR-2' -Text $script:OtherTexts['OR-2'] -Problem $_) }
+    $other = "$($File.oldCluster.node) is a node of the cluster $($cluster.Name) now, not of $name"
+    $again = 'Task 7.6 names the old cluster again.'
+    if ("$($cluster.Name)" -ne ($name -split '\.')[0]) { return (Get-OtherLine -Id 'OR-2' -Result 'NOT CHECKED' -Found $other -Do $again) }
     $targets = @($cluster.Nodes | ForEach-Object { @{ Name = "$($_.Name)"; Port = 5985; Label = "$($_.Name), $("$($_.State)".ToLower())" } })
     $do = "Open port 5985 from this server to them, and start a node that is down."
     return (Get-OtherReachLine -Id 'OR-2' -Targets $targets -Counted "node(s) of $name answer on port 5985" -Do $do)
