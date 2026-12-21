@@ -84,7 +84,7 @@ function Read-AcrossSides {
         throw "$($to.Name) was named twice: the cluster that takes the VMs must be another one than the cluster that they leave"
     }
     return @{ From = $from; To = $to; Rows = @(); Problems = @{}; Cloud = 'yes'; Node = $null; Volume = $null; Volumes = @(); Target = $null; Side = $null
-        List = @{ Can = @(); Cannot = @(); Warn = @() }; ReadAt = (Get-Date) }
+        Controllers = @(); List = @{ Can = @(); Cannot = @(); Warn = @() }; ReadAt = (Get-Date) }
 }
 
 # The work of task 18.2: both clusters, the VMs of the one that they leave, the place on the one that takes them,
@@ -97,6 +97,7 @@ function Invoke-AcrossScanStep {
     Write-Line 'INFO' "$($scan.From.Name) and $($scan.To.Name) are read. Nothing is changed."
     $scan.Rows = @(Get-AcrossRows -Cluster $scan.From -Problems $scan.Problems)
     $scan.Cloud = Get-AcrossCloud -Cluster $scan.From
+    $scan.Controllers = @(Read-AcrossControllers)
     Set-AcrossPlace -Scan $scan
     $scan.List = Get-AcrossLists -Scan $scan -Open (Get-AcrossOpenById -Scan $scan)
     $Step.Data.Scan = $scan

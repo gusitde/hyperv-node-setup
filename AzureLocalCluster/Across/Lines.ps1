@@ -110,15 +110,34 @@ function Get-AcrossLines {
         (Get-AcrossSumLine -Id 'X-8' -What 'memory' -Need $memory -Free $free.Memory -Count $running.Count))
 }
 
+# The domain controllers of the domain, by the names that its directory gives them, read as step 10 reads them
+# (Get-PlanControllerRead). A directory that cannot be read, or names none, is said in a WARN line: no VM of the
+# list is then told as a domain controller.
+function Read-AcrossControllers {
+    $read = Get-PlanControllerRead
+    if ("$($read.Why)") { Write-Line 'WARN' "The domain controllers of the domain are not known ($($read.Why)): no VM of the list is told as one." }
+    return @($read.Names)
+}
+
+# The sentence for a VM that the directory names a domain controller (its name up to the first dot, as step 10
+# tells one): a warning, not a stop. Seen on a real run: a domain controller could be marked with no word about it.
+function Get-AcrossControllerWarn {
+    param($Scan, $Row)
+    if (-not (Test-PlanController -Name "$($Row.name)" -Controllers @($Scan.Controllers))) { return @() }
+    return @('the directory names it a domain controller: move it alone, after the other VMs, and only while another domain ' +
+        'controller of the domain runs')
+}
+
 # Everything that the list sees against the move of one VM to the place, as sentences: what the move engine
 # holds against it there (the VM itself, the room, twins and names, its cards), a VM of its id or name on another
-# node of that cluster, and a disk that stands on another
-# disk (a move by copy takes only disks that stand alone). The processors are not judged: the VM is shut down,
-# copied and started again. The folder, the cluster role and the shut-down are judged when the VM is moved.
+# node of that cluster, a disk that stands on another disk (a move by copy takes only disks that stand alone), and
+# that it is a domain controller. The processors are not judged: the VM is shut down, copied and started again.
+# The folder, the cluster role and the shut-down are judged when the VM is moved.
 function Get-AcrossReasons {
     param($Scan, $Row)
     $found = @(Get-MoveBlockers -Row $Row -Target $Scan.Target -Where $null -FolderState '' -Cpu $null -Live 'yes')
     $found += @(Get-AcrossSideReasons -Side $Scan.Side -Row $Row)
+    $found += @(Get-AcrossControllerWarn -Scan $Scan -Row $Row)
     return @(@($found) + @(Get-MoveCopyParentBlockers -Row $Row) | Where-Object { $_ })
 }
 
@@ -136,6 +155,15 @@ function Get-AcrossLists {
     return $out
 }
 
+# What a VM that can be marked with a warning asks of whoever marks it: a domain controller moves alone and last.
+function Get-AcrossWarnDo {
+    param($Scan, $Row)
+    if (@(Get-AcrossControllerWarn -Scan $Scan -Row $Row).Count -gt 0) {
+        return 'It can be marked: move a domain controller alone, after the other VMs, while another one runs.'
+    }
+    return 'It can be marked: the move settles it, or stops.'
+}
+
 # One line for each VM of the list, V-1 on: OK when nothing is held against its move, MISSING with every reason
 # when a critical finding keeps it out of the list, NOT CHECKED with its warnings when it can be marked and the
 # move settles them (the switch for a card is chosen then).
@@ -149,7 +177,7 @@ function Get-AcrossVmLines {
         $stopped = @($Scan.List.Cannot | Where-Object { $_ -and "$($_.Row.id)" -eq "$($row.id)" })[0]
         $warned = @($Scan.List.Warn | Where-Object { $_ -and "$($_.Row.id)" -eq "$($row.id)" })[0]
         $line = @{ Id = "V-$n"; Text = $text; Result = 'OK'; Found = "nothing is held against its move to $($Scan.Node.Name)" }
-        if ($warned) { $line.Result = 'NOT CHECKED'; $line.Found = @($warned.Why) -join '; '; $line.Do = 'It can be marked: the move settles it, or stops.' }
+        if ($warned) { $line.Result = 'NOT CHECKED'; $line.Found = @($warned.Why) -join '; '; $line.Do = (Get-AcrossWarnDo -Scan $Scan -Row $row) }
         if ($stopped) { $line.Result = 'MISSING'; $line.Found = @($stopped.Why) -join '; '; $line.Do = 'Set it right, then run the scan again.' }
         $lines += (New-ChapterTwoLine @line)
     }

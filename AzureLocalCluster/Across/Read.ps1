@@ -44,13 +44,51 @@ function Get-AcrossUsable {
     return @($Cluster.Nodes | Where-Object { $_ -and -not "$($_.Why)" })
 }
 
-# A cluster, asked for itself and its nodes under the name that was chosen or typed. Returns @{ Name; Fqdn;
-# Address; Nodes }: Address is the name that its cluster commands are sent to (its own full name, or one of its
-# nodes when its management does not answer under its name: seen on a real Azure Local system). Throws with a
-# plain sentence when the cluster does not answer.
-function Get-AcrossCluster {
-    param([string]$Name)
+# A node of a cluster that answers for it: found among the computers that lie where the name of the cluster lies in
+# the directory ($Place); a computer that takes no connection on TCP 5985 within a second and a half is passed.
+# Returns @{ Node; Found } with the answer of the cluster through that node; $null when the cluster was typed (no
+# place), or when none of them answers as a node of it.
+function Find-AcrossClusterNode {
+    param([string]$Name, [string]$Place)
+    if (-not $Place) { return $null }
+    $want = ("$Name" -split '\.')[0].ToUpperInvariant()
+    try { $guesses = @(Get-ChapterTwoClusterNodeGuesses -Place $Place) } catch { return $null }
+    foreach ($guess in $guesses) {
+        if (-not (Test-ChapterTwoRemotePort -Server $guess)) { continue }
+        $found = Find-Cluster -Name $guess
+        if ("$($found.Name)" -eq $want) { return @{ Node = $guess; Found = $found } }
+    }
+    return $null
+}
+
+# A cluster as Find-Cluster answers, asked under its own name first. When that name does not answer (the network
+# name of a cluster belongs to the cluster's own account, and Kerberos refuses it with 0x80090322: seen on a real
+# Azure Local system), the cluster is asked through one of its nodes: one found next to its name in the directory,
+# else one that is typed. That answer counts only when the node names the cluster that was meant.
+function Find-AcrossCluster {
+    param([string]$Name, [string]$Place = '')
     $found = Find-Cluster -Name $Name
+    if (-not "$($found.Error)") { return $found }
+    Write-Line 'INFO' "$Name does not answer under its own name ($($found.Error)); it is asked through one of its nodes."
+    $hit = Find-AcrossClusterNode -Name $Name -Place $Place
+    if ($hit) { Write-Line 'INFO' "$Name is read through its node $($hit.Node)."; return $hit.Found }
+    $node = Read-ClusterTypedName -Ask "The name of one node of $Name"
+    $again = Find-Cluster -Name $node
+    if ("$($again.Error)") { return $again }
+    if ("$($again.Name)" -ne ("$Name" -split '\.')[0].ToUpperInvariant()) {
+        return @{ Error = "$node is a node of the cluster $($again.Name), not of ${Name}: nothing more was read"; Name = ''; Fqdn = ''; Nodes = @() }
+    }
+    Write-Line 'INFO' "$Name is read through its node $node."
+    return $again
+}
+
+# A cluster, asked for itself and its nodes under the name that was chosen or typed (Find-AcrossCluster: through
+# one of its nodes when its own name does not answer). Returns @{ Name; Fqdn; Address; Nodes }: Address is the name
+# that its cluster commands are sent to (its own full name, or one of its nodes when its management does not answer
+# under its name: seen on a real Azure Local system). Throws with a plain sentence when the cluster does not answer.
+function Get-AcrossCluster {
+    param([string]$Name, [string]$Place = '')
+    $found = Find-AcrossCluster -Name $Name -Place $Place
     if ("$($found.Error)") { throw "$($found.Error)" }
     $cluster = @{ Name = "$($found.Name)"; Fqdn = "$($found.Fqdn)"; Address = "$($found.Name)"
         Nodes = @($found.Nodes | ForEach-Object { New-AcrossNode -Found $_ }) }
@@ -65,7 +103,7 @@ function Get-AcrossCluster {
 function Read-AcrossCluster {
     param([string]$Question, [string]$Ask)
     $choice = Read-ClusterChoice -Question $Question -Ask $Ask
-    return (Get-AcrossCluster -Name "$($choice.Name)")
+    return (Get-AcrossCluster -Name "$($choice.Name)" -Place "$($choice.Place)")
 }
 
 # The nodes of a cluster that take part and do not run Azure Local, each as "<name> runs <its Windows>": the

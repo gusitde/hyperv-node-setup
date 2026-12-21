@@ -53,7 +53,7 @@ function global:Set-HVAcross {
         Rows = @((New-HVAcrossRow -Name 'APP-VM-01' -Id $one), (New-HVAcrossRow -Name 'APP-VM-02' -Id $two -On 'AZL-N2' -State 'Off' -Clustered $false))
         Roles = @{ 'AZL-OLD' = @{ $one = 'APP-VM-01' }; 'AZL-NEW' = @{} }; Volumes = @($volume); Sku = @{}; Closed445 = @(); Unknown = @()
         Cloud = 'no'; CopyFails = ''; FolderState = 'none'; FolderFiles = @(); Switches = @('ConvergedSwitch(compute)'); NodeSwitches = @{}
-        Tools = $true; Seconds = 95 }
+        Tools = $true; Seconds = 95; Refuse = @(); Place = ''; Guesses = @(); Controllers = @('dc-01.corp.example'); DcFails = $false }
 }
 
 # The node of a full name, and the cluster of a node.
@@ -104,12 +104,6 @@ function global:Invoke-HVAcrossCopy {
 # The reads of the two clusters and their nodes.
 function global:Install-HVAcrossReads {
     Mock Test-ClusterTools { [bool]$global:HVAcross.Tools }
-    Mock Read-ClusterChoice { $name = $global:HVAcross.Ask[$global:HVAcross.Asked]; $global:HVAcross.Asked++; @{ Name = "$name"; Place = '' } }
-    Mock Find-Cluster {
-        $found = $global:HVAcross.Clusters["$Name".ToUpperInvariant()]
-        if ($found) { return $found }
-        return @{ Error = "'$Name' does not answer as a cluster."; Name = ''; Fqdn = ''; Nodes = @() }
-    }
     Mock Get-MoveClusterAddress { "$($Link.Cluster.Name)" }
     Mock Test-TcpPort { $global:HVAcross.Closed445 -notcontains (Get-HVAcrossNodeName $ComputerName) }
     Mock Get-NodeFacts {
@@ -170,9 +164,35 @@ function global:Install-HVAcrossChanges {
     Mock Show-ReportPages { }
 }
 
+# The clusters by their names and the directory of the domain: the cluster that a name or a node answers for (a name
+# in Refuse refuses Kerberos), the computers next to the name of a cluster (each takes a connection), and the domain
+# controllers that the directory names, or a directory that does not answer.
+function global:Install-HVAcrossDirectory {
+    Mock Read-ClusterChoice {
+        $name = $global:HVAcross.Ask[$global:HVAcross.Asked]; $global:HVAcross.Asked++
+        @{ Name = "$name"; Place = "$($global:HVAcross.Place)" }
+    }
+    Mock Find-Cluster {
+        $key = "$Name".ToUpperInvariant()
+        if ($global:HVAcross.Refuse -contains $key) { return @{ Error = "'$Name' could not be asked with Kerberos (0x80090322)."; Name = ''; Nodes = @() } }
+        $found = $global:HVAcross.Clusters[$key]
+        $of = Get-HVAcrossClusterOf -Node (Get-HVAcrossNodeName $Name)
+        if (-not $found -and $of) { $found = $global:HVAcross.Clusters[$of] }
+        if ($found) { return $found }
+        return @{ Error = "'$Name' does not answer as a cluster."; Name = ''; Fqdn = ''; Nodes = @() }
+    }
+    Mock Get-ChapterTwoClusterNodeGuesses { @($global:HVAcross.Guesses) }
+    Mock Test-ChapterTwoRemotePort { $true }
+    Mock Get-ChapterTwoPlanControllers {
+        if ($global:HVAcross.DcFails) { throw 'The specified domain either does not exist or could not be contacted.' }
+        @($global:HVAcross.Controllers)
+    }
+}
+
 # Every stand-in of step 18.
 function global:Install-HVAcrossMocks {
     Install-HVAcrossReads
+    Install-HVAcrossDirectory
     Install-HVAcrossPlace
     Install-HVAcrossChanges
 }

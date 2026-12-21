@@ -21,8 +21,9 @@ function New-ChapterTwoRealStep18x4 {
     return (New-FlowStep @step)
 }
 
-# Why task 18.4 is left out, or '': the scan was not made in this run, nobody can answer, or a line of the scan
-# that a move stands on reads MISSING (the two systems, the cluster commands, the place, the storage).
+# Why task 18.4 is left out, or '': the scan was not made in this run, nobody can answer, a line of the scan that
+# a move stands on reads MISSING (the two systems, the cluster commands, the place, the storage), or no VM of the
+# scan can move to the place as it is (seen on a real run: the mark was asked over an empty list).
 function Get-AcrossMoveLeftOut {
     param($Ctx)
     $left = Get-AcrossScanLeftOut -Ctx $Ctx
@@ -31,6 +32,9 @@ function Get-AcrossMoveLeftOut {
     $needed = @('X-1', 'X-2', 'X-4', 'X-5', 'X-6')
     $stop = @(Get-AcrossLines -Scan $Ctx.Across | Where-Object { $_.Result -eq 'MISSING' -and $needed -contains "$($_.Id)" })[0]
     if ($stop) { return "line $($stop.Id) of the scan reads MISSING ($($stop.Found)): no VM is moved until it is set right" }
+    if (@($Ctx.Across.List.Can | Where-Object { $_ }).Count -eq 0) {
+        return 'no VM can move to the place that task 18.2 read as it is (its lines V-1 on say why): there is nothing to mark'
+    }
     return ''
 }
 
