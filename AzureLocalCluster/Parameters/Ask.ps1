@@ -174,12 +174,7 @@ function Read-ParametersNames {
     param($Bag)
     $name = "$($Bag.Now['cluster.name'])"
     $place = "$($Bag.File.directory.unitPlace)"
-    Write-ParametersGroup -Title 'Active Directory' -Text @(
-        'The cluster gets an OU (organizational unit) of its own, in the place that task 7.2 chose:', $place,
-        'Azure Local puts the computer accounts of its servers and its deployment account into it.',
-        'The OUs that are there already in that place are listed: one made for this cluster beforehand',
-        'can be chosen, with an account in it; task 9.3 then reads both as Microsoft prepares them.',
-        'Or a new OU is typed: the name of the cluster is proposed. Step 15 makes a new OU and account.')
+    Write-ParametersGroup -Title 'Active Directory' -Text @(Get-ParametersUnitText -Directory $Bag.File.directory)
     Read-ParametersUnit -Bag $Bag -Place $place -Name $name
     Read-ParametersAccount -Bag $Bag -Unit "OU=$($Bag.Now['cluster.unit']),$place" -Name $name
     $azure = $Bag.File.azure

@@ -6,22 +6,28 @@
 
 # The three rights that Microsoft's tool gives the deployment account on its OU: create and delete computer objects;
 # read every property; full control of the BitLocker recovery information below. Object: the kind of object that the
-# right holds for ('' = every kind); Below: the kind of object below that inherits it ('' = every kind).
+# right holds for ('' = every kind); Below: the kind of object below that inherits it ('' = every kind). Reach: how
+# the entry may be handed down (its InheritanceType) for the right to hold where Azure Local needs it. The tool writes
+# All, to the OU and everything in it; the recovery information lies two levels below the OU, in a computer account,
+# so an entry for the objects below alone (Descendents) gives that right too.
 $script:PreparedRights = @(
-    @{ Name = 'create and delete computer objects'; Rights = 'CreateChild, DeleteChild'; Object = 'bf967a86-0de6-11d0-a285-00aa003049e2'; Below = '' }
-    @{ Name = 'read every property'; Rights = 'ReadProperty'; Object = ''; Below = '' }
-    @{ Name = 'full control of the BitLocker recovery information'; Rights = 'GenericAll'; Object = ''; Below = 'ea715d30-8f53-40d0-bd1e-6109186d782c' })
+    @{ Name = 'create and delete computer objects'; Rights = 'CreateChild, DeleteChild'; Object = 'bf967a86-0de6-11d0-a285-00aa003049e2'; Below = ''
+        Reach = @('All') }
+    @{ Name = 'read every property'; Rights = 'ReadProperty'; Object = ''; Below = ''; Reach = @('All') }
+    @{ Name = 'full control of the BitLocker recovery information'; Rights = 'GenericAll'; Object = ''; Below = 'ea715d30-8f53-40d0-bd1e-6109186d782c'
+        Reach = @('All', 'Descendents') })
 
 # True when the kind of object of an entry of the access list covers the kind that is wanted: an entry for every kind
-# (the empty id) covers each, an entry for one kind covers that kind alone.
+# (the empty id) covers each; an entry for one kind covers that kind alone, and never every kind.
 function Test-PreparedKindCovers {
     param([string]$Entry, [string]$Want)
-    return (-not $Entry -or $Entry -eq [guid]::Empty.ToString() -or -not $Want -or $Entry -eq $Want)
+    if (-not $Entry -or $Entry -eq [guid]::Empty.ToString()) { return $true }
+    return ([bool]$Want -and $Entry -eq $Want)
 }
 
 # True when one of the entries of the access list (each allows something to the account) gives the right that is
-# wanted: its rights hold the wanted ones (full control holds every right), and its kinds of object cover the wanted
-# ones. A right on a kind of object below must reach below: an entry for the OU alone does not give it.
+# wanted: its rights hold the wanted ones (full control holds every right), its kinds of object cover the wanted
+# ones, and it is handed down as far as the right needs (Reach).
 function Test-PreparedRightHeld {
     param([object[]]$Entries, $Want)
     $wanted = [System.DirectoryServices.ActiveDirectoryRights]"$($Want.Rights)"
@@ -31,21 +37,46 @@ function Test-PreparedRightHeld {
         if (($rights -band $all) -ne $all -and ($rights -band $wanted) -ne $wanted) { continue }
         if (-not (Test-PreparedKindCovers -Entry "$($entry.ObjectType)" -Want "$($Want.Object)")) { continue }
         if (-not (Test-PreparedKindCovers -Entry "$($entry.InheritedObjectType)" -Want "$($Want.Below)")) { continue }
-        if ("$($entry.InheritanceType)" -eq 'None' -and ("$($Want.Object)" -or "$($Want.Below)")) { continue }
+        if (@($Want.Reach) -notcontains "$($entry.InheritanceType)") { continue }
         return $true
     }
     return $false
 }
 
+# True when an entry that denies something to the account takes a part of the right away: it denies one of its rights
+# about every kind of object, or about a kind that the right is about. Read on the safe side: a right with any such
+# entry counts as missing, however far the entry is handed down.
+function Test-PreparedRightDenied {
+    param([object[]]$Entries, $Want)
+    $wanted = [System.DirectoryServices.ActiveDirectoryRights]"$($Want.Rights)"
+    foreach ($entry in @($Entries | Where-Object { $_ })) {
+        if (([System.DirectoryServices.ActiveDirectoryRights]$entry.ActiveDirectoryRights -band $wanted) -eq 0) { continue }
+        $kind = "$($entry.ObjectType)"
+        $every = (-not $kind -or $kind -eq [guid]::Empty.ToString())
+        if (-not $every -and "$($Want.Object)" -and $kind -ne "$($Want.Object)") { continue }
+        return $true
+    }
+    return $false
+}
+
+# The entries of the access list of an OU, its own and the ones it inherits, each naming its account by its security
+# identifier.
+function Get-PreparedRules {
+    param([string]$Unit)
+    $entry = Get-ChapterTwoDirectoryObject -Path $Unit
+    return @($entry.psbase.ObjectSecurity.GetAccessRules($true, $true, [System.Security.Principal.SecurityIdentifier]))
+}
+
 # The rights of the three that the account does not hold on the OU, by their names: empty when it holds all three.
-# The entries that the OU inherits count too: they give the right as well.
+# The entries that the OU inherits count too: they give the right as well, and take it away as well. Only the entries
+# for the account itself are read: a right that comes through a group is not counted.
 function Get-PreparedMissingRights {
     param([string]$Unit, [string]$Sid)
-    $entry = Get-ChapterTwoDirectoryObject -Path $Unit
-    $rules = $entry.psbase.ObjectSecurity.GetAccessRules($true, $true, [System.Security.Principal.SecurityIdentifier])
-    $mine = @($rules | Where-Object { "$($_.IdentityReference.Value)" -eq $Sid -and "$($_.AccessControlType)" -eq 'Allow' })
-    $lacking = @($script:PreparedRights | Where-Object { -not (Test-PreparedRightHeld -Entries $mine -Want $_) })
-    return @($lacking | ForEach-Object { $_.Name })
+    $mine = @(Get-PreparedRules -Unit $Unit | Where-Object { "$($_.IdentityReference.Value)" -eq $Sid })
+    $allow = @($mine | Where-Object { "$($_.AccessControlType)" -eq 'Allow' })
+    $deny = @($mine | Where-Object { "$($_.AccessControlType)" -eq 'Deny' })
+    $lacks = { param($right) -not (Test-PreparedRightHeld -Entries $allow -Want $right) -or (Test-PreparedRightDenied -Entries $deny -Want $right) }
+    return @($script:PreparedRights | Where-Object { & $lacks $_ } | ForEach-Object { $_.Name })
 }
 
 # The computer accounts in an OU and below it, by their names.

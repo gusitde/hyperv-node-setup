@@ -79,12 +79,13 @@ function Read-WhoUnitBelow {
     }
 }
 
-# The place in Active Directory where the unit of the new cluster will be made: chosen from the list, with the units
-# below a chosen place offered next, or typed.
+# The place in Active Directory where the unit of the new cluster will be made, or the OU made for it beforehand:
+# chosen from the list, with the units below a chosen place offered next, or typed.
 function Read-WhoUnitPlace {
     $places = @(Get-ChapterTwoUnitPlaces)
     $other = 'Another place: its path is typed'
-    $pick = Read-Choice -Question 'In which place of Active Directory will the unit of the new cluster be made?' -Options (@($places) + @($other))
+    $question = 'Where in Active Directory is the OU of the new cluster, or where will it be made?'
+    $pick = Read-Choice -Question $question -Options (@($places) + @($other))
     if ($pick -lt 0) { throw 'no place was chosen' }
     if ($pick -lt $places.Count) { return (Read-WhoUnitBelow -Place $places[$pick]) }
     $path = "$(Read-Answer '  The path of the place, like OU=Servers,DC=corp,DC=example (Enter cancels)')".Trim()
@@ -92,4 +93,45 @@ function Read-WhoUnitPlace {
     $doubt = Get-ChapterTwoUnitPlaceDoubt -Path $path
     if ($doubt) { throw "'$path' cannot be the place: $doubt" }
     return $path
+}
+
+# What an OU that was reached is for the new cluster: the place where step 15 makes a new OU for it (Enter), or the
+# OU of the new cluster itself, made for it beforehand, as with Microsoft's tool. Returns @{ Place; Unit; There; Path }:
+# for an OU made beforehand, Place is where it lies and Unit its name.
+function Read-WhoUnitKind {
+    param([string]$Path)
+    $new = @{ Place = $Path; Unit = ''; There = $false; Path = '' }
+    if ($Path -notlike 'OU=*') { return $new }
+    $parts = $Path -split '(?<!\\),', 2
+    $name = $parts[0] -replace '\AOU=', ''
+    $options = @("A place: step 15 makes a new OU for the cluster in $name", "The OU of the new cluster: $name was made for it beforehand")
+    $pick = Read-Choice -Question "What is the OU $name for the new cluster?" -Options $options -Default 0
+    if ($pick -lt 0) { throw 'no answer came for the OU' }
+    if ($pick -eq 0) { return $new }
+    return @{ Place = $parts[1]; Unit = $name; There = $true; Path = $Path }
+}
+
+# Why an OU made beforehand cannot be the OU of the new cluster, or '': its path holds a character that the deployment
+# refuses, or it holds a computer account. Microsoft's tool blocks the policies from above on the OU of a cluster and
+# gives the deployment account rights on the computers in it: an OU that serves other machines is never taken.
+function Get-WhoUnitThereDoubt {
+    param([string]$Path)
+    $doubt = Get-ChapterTwoUnitPlaceDoubt -Path $Path
+    if ($doubt) { return $doubt }
+    $computers = @(Get-ChapterTwoUnitComputers -Unit $Path)
+    if ($computers.Count -eq 0) { return '' }
+    return "it holds $($computers.Count) computer account(s), like $(@($computers | Select-Object -First 3) -join ', ')"
+}
+
+# The OU of the new cluster: the place where step 15 makes it, or the OU made for it beforehand. An OU made beforehand
+# that cannot be the OU of the cluster is said in a WARN line, and the place is asked again, up to three times.
+function Read-WhoUnit {
+    for ($try = 1; $try -le 3; $try++) {
+        $unit = Read-WhoUnitKind -Path (Read-WhoUnitPlace)
+        if (-not $unit.There) { return $unit }
+        $doubt = Get-WhoUnitThereDoubt -Path $unit.Path
+        if (-not $doubt) { return $unit }
+        Write-ChapterTwoWrapped -Status 'WARN' -Text "The OU $($unit.Unit) cannot be the OU of the new cluster: $doubt. Choose again."
+    }
+    throw 'no OU was chosen that can be the OU of the new cluster'
 }

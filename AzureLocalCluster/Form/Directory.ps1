@@ -49,14 +49,14 @@ function Get-FormUnitRights {
     return @($rules | Where-Object { "$($_.IdentityReference.Value)" -eq $Sid -and "$($_.AccessControlType)" -eq 'Allow' }).Count
 }
 
-# What the directory holds of the plan now: @{ Unit; Blocks; Account; Enabled; Inside; Elsewhere; Sid; Rights }.
-# Inside: the account lies in the unit. Elsewhere: where it lies when it is not in the unit. A read that fails
-# throws: nothing is made on a guess.
+# What the directory holds of the plan now: @{ Unit; Blocks; Computers; Account; Enabled; Inside; Elsewhere; Sid;
+# Rights; Missing }. Inside: the account lies in the unit. Elsewhere: where it lies when it is not in the unit.
+# Computers: the computer accounts in the unit and below it. A read that fails throws: nothing is made on a guess.
 function Get-FormDirectoryNow {
     param($Plan)
-    $now = @{ Unit = [bool](Test-ChapterTwoDirectoryPath -Path "$($Plan.Unit)"); Blocks = $false; Account = $false; Enabled = $false
+    $now = @{ Unit = [bool](Test-ChapterTwoDirectoryPath -Path "$($Plan.Unit)"); Blocks = $false; Computers = @(); Account = $false; Enabled = $false
         Inside = $false; Elsewhere = ''; Sid = ''; Rights = 0; Missing = @() }
-    if ($now.Unit) { $now.Blocks = [bool](Test-FormUnitBlocks -Unit "$($Plan.Unit)") }
+    if ($now.Unit) { $now.Blocks = [bool](Test-FormUnitBlocks -Unit "$($Plan.Unit)"); $now.Computers = @(Get-ChapterTwoUnitComputers -Unit "$($Plan.Unit)") }
     $user = Get-FormDirectoryAccount -Name "$($Plan.Account)"
     if (-not $user) { return $now }
     $now.Account = $true; $now.Enabled = [bool]$user.Enabled; $now.Sid = "$($user.Sid)"
@@ -69,19 +69,27 @@ function Get-FormDirectoryNow {
 }
 
 # True when everything of the plan is in the directory: the unit that blocks what it would inherit, and in it the
-# account, enabled, with the three rights that Microsoft's tool gives it on the unit (Get-PreparedMissingRights).
+# account, enabled, with the three rights that Microsoft's tool gives it on the unit, read as line P-17 of task 9.3
+# reads them (Get-PreparedMissingRights): the entries that the unit inherits count as well.
 function Test-FormDirectoryWhole {
     param($Now)
-    $rights = ([int]$Now.Rights -gt 0 -and @($Now.Missing).Count -eq 0)
-    return ($Now.Unit -and $Now.Blocks -and $Now.Account -and $Now.Enabled -and $Now.Inside -and $rights)
+    return ($Now.Unit -and $Now.Blocks -and $Now.Account -and $Now.Enabled -and $Now.Inside -and @($Now.Missing).Count -eq 0)
 }
 
-# Why nothing may be made now, as a sentence, or '': an account of that name lies outside the unit, or what task 9.2
-# took as there already is not there any more (a new one in its place would be made on a guess).
+# Why nothing may be made now, as a sentence, or '': an account of that name lies outside the unit; the unit holds
+# a computer account while something is still to be made (Microsoft's tool would block the policies from above on it
+# and give the deployment account rights on those computers); or what task 9.2 took as there already is not there
+# any more (a new one in its place would be made on a guess).
 function Get-FormDirectoryStop {
     param($Plan, $Now)
     if ($Now.Elsewhere) {
         return "Active Directory has an account $($Plan.Account) already, outside the unit ($($Now.Elsewhere)): move it into the unit, or choose another"
+    }
+    $computers = @($Now.Computers | Where-Object { $_ })
+    if ($computers.Count -gt 0 -and -not (Test-FormDirectoryWhole -Now $Now)) {
+        $some = @($computers | Select-Object -First 3) -join ', '
+        return "the unit $($Plan.Unit) holds $($computers.Count) computer account(s), like $($some): Microsoft's tool would change their policies " +
+            'and rights. Choose an OU of its own for the cluster in step 7 and step 9'
     }
     $again = 'was there already when step 9 ran, and is not there now: choose step 9 again'
     if ($Plan.UnitThere -and -not $Now.Unit) { return "the OU $($Plan.Unit) $again" }

@@ -1,7 +1,26 @@
-# Task 9.2, the OU and the deployment account of the new cluster: chosen from what is there already in the place of
-# task 7.2 (an OU made for this cluster beforehand, and an account in it), or new: typed, and made in step 15. The
+# Task 9.2, the OU and the deployment account of the new cluster: the OU made beforehand that task 7.2 chose; else
+# chosen from what is there already in the place of task 7.2 (an OU made for this cluster beforehand, and an account
+# in it; never an OU that holds computers), or new: typed, and made in step 15. The
 # lists are read from the directory; one that cannot be read leaves the typed name, and a WARN line says so. Task 9.3
 # reads an OU and an account that are there already against everything that Microsoft's tool prepares (Prepared.ps1).
+
+# What the group of Active Directory of task 9.2 says: the OU that was made beforehand (task 7.2), or the place of a
+# new OU, with the OUs that are there already in it.
+function Get-ParametersUnitText {
+    param($Directory)
+    $place = "$($Directory.unitPlace)"
+    if ($Directory.unitThere) {
+        return @('The cluster takes the OU that was made for it beforehand (task 7.2):', "OU=$($Directory.unit),$place",
+            'Azure Local puts the computer accounts of its servers and its deployment account into it.',
+            'The accounts in it are listed: one made for this cluster beforehand can be chosen, or a new one',
+            'is typed. Task 9.3 reads the OU and the account as Microsoft prepares them.')
+    }
+    return @('The cluster gets an OU (organizational unit) of its own, in the place that task 7.2 chose:', $place,
+        'Azure Local puts the computer accounts of its servers and its deployment account into it.',
+        'The OUs that are there already in that place are listed: one made for this cluster beforehand',
+        'can be chosen, with an account in it; task 9.3 then reads both as Microsoft prepares them.',
+        'Or a new OU is typed: the name of the cluster is proposed. Step 15 makes a new OU and account.')
+}
 
 # A line about a read of the directory that failed: the name is then typed.
 function Write-ParametersUnread {
@@ -9,11 +28,23 @@ function Write-ParametersUnread {
     Write-Line 'WARN' "$What could not be read ($((("$($Problem.Exception.Message)" -split "`r?`n")[0]).Trim())): the name is typed."
 }
 
-# The names of the OUs directly in the place of task 7.2; none when the directory cannot be read.
+# The names of the OUs directly in the place of task 7.2 that can be the OU of the new cluster; none when the
+# directory cannot be read. An OU that holds a computer account, or whose computers cannot be read, is not offered
+# and is named in an INFO line: Microsoft's tool blocks the policies from above on the OU of a cluster and gives the
+# deployment account rights on the computers in it.
 function Get-ParametersUnitsThere {
     param([string]$Place)
-    try { return @(Get-ChapterTwoUnitsBelow -Place $Place | ForEach-Object { ("$_" -split '(?<!\\),')[0] -replace '\AOU=', '' }) }
+    try { $paths = @(Get-ChapterTwoUnitsBelow -Place $Place) }
     catch { Write-ParametersUnread -What "The OUs in $Place" -Problem $_; return @() }
+    $free = @(); $busy = @()
+    foreach ($path in $paths) {
+        $name = ("$path" -split '(?<!\\),')[0] -replace '\AOU=', ''
+        try { $held = @(Get-ChapterTwoUnitComputers -Unit $path).Count } catch { $held = -1 }
+        if ($held -eq 0) { $free += $name } else { $busy += $name }
+    }
+    $not = "Not offered, as they hold computer accounts (or could not be read): $($busy -join ', ')."
+    if ($busy.Count -gt 0) { Write-ChapterTwoWrapped -Status 'INFO' -Text $not }
+    return $free
 }
 
 # The accounts directly in an OU that is there already whose names Azure Local takes (Get-FormAccountDoubt); an
@@ -41,10 +72,18 @@ function Read-ParametersThere {
     return ''
 }
 
-# The OU of the new cluster: one that is there already in the place of task 7.2, or a new one, typed.
+# The OU of the new cluster: the OU made for it beforehand that task 7.2 chose, without a question; else one that is
+# there already in the place of task 7.2, or a new one, typed.
 function Read-ParametersUnit {
     param($Bag, [string]$Place, [string]$Name)
     $Bag.Now['cluster.unitThere'] = 'no'
+    $made = $Bag.File.directory
+    if ($made.unitThere -and "$($made.unit)") {
+        $Bag.Now['cluster.unit'] = "$($made.unit)"; $Bag.Now['cluster.unitThere'] = 'yes'
+        $said = "Taken: the OU $($made.unit), made beforehand (task 7.2). Task 9.3 reads it as Microsoft's tool prepares one."
+        Write-ChapterTwoWrapped -Status 'OK' -Text $said
+        return
+    }
     $there = @(Get-ParametersUnitsThere -Place $Place)
     $chosen = ''
     if ($there.Count -gt 0) {

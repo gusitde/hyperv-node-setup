@@ -77,7 +77,12 @@ function Get-KnownRows {
     if (-not "$($File.azure.subscriptionName)") { return $rows }
     $rows += [pscustomobject]@{ Known = 'Subscription'; Value = "$($File.azure.subscriptionName)"; From = 'task 7.2' }
     $rows += [pscustomobject]@{ Known = 'Resource group and region'; Value = "$($File.azure.resourceGroup), $($File.azure.regionText)"; From = 'task 7.2' }
-    $rows += [pscustomobject]@{ Known = 'The unit will be made in'; Value = "$($File.directory.unitPlace)"; From = 'task 7.2' }
+    $unit = [ordered]@{ Known = 'The unit will be made in'; Value = "$($File.directory.unitPlace)"; From = 'task 7.2' }
+    if ($File.directory.unitThere) {
+        $path = "OU=$($File.directory.unit),$($File.directory.unitPlace)"
+        $unit = [ordered]@{ Known = 'The OU of the cluster'; Value = "$path (there already)"; From = 'task 7.2' }
+    }
+    $rows += [pscustomobject]$unit
     return $rows
 }
 

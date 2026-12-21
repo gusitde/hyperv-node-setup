@@ -8,7 +8,7 @@
 # AZN-01 is registered and connected in Azure, the vault is not there, no role is given; the window is signed in.
 function global:Set-HVForm {
     $directory = @{ Unit = $false; Blocks = $false; Account = $null; Rights = 0; MayMake = $true; Password = ''; ToolFails = ''; Asked = 0; Behind = 0
-        Calls = [System.Collections.Generic.List[string]]::new() }
+        Computers = @(); Calls = [System.Collections.Generic.List[string]]::new() }
     $azure = @{ SignedIn = 'helper@partner.example'; SignIns = 0; Service = '99999999-0000-0000-0000-000000000009'
         Machines = @{ 'AZN-01' = @{ Status = 'Connected'; Identity = 'aaaaaaaa-0000-0000-0000-000000000001' } }
         Vault = @{ State = 'free'; Rbac = $true; Body = '' }; Roles = @{}; Secrets = @{}; Kinds = @{}; RoleLag = 0; Refuses = 0
@@ -45,6 +45,7 @@ function global:Install-HVFormDirectoryMocks {
     Mock Get-ChapterTwoToolState { @($script:ChapterTwoTools | ForEach-Object { @{ Tool = $_; State = 'there'; Text = 'there' } }) }
     Mock Test-ChapterTwoDirectoryPath { [bool]$global:HVForm.Directory.Unit }
     Mock Test-FormUnitBlocks { [bool]$global:HVForm.Directory.Blocks }
+    Mock Get-ChapterTwoUnitComputers { @($global:HVForm.Directory.Computers) }
     Mock Get-FormDirectoryAccount { $global:HVForm.Directory.Account }
     Mock Get-FormUnitRights { [int]$global:HVForm.Directory.Rights }
     Install-HVFormRightsMock
@@ -55,20 +56,28 @@ function global:Install-HVFormDirectoryMocks {
         (ConvertFrom-GuestSecret -Secret $Secret) -ceq "$($global:HVForm.Directory.Password)"
     }
     Mock Start-Sleep { }
+    Install-HVFormToolMock
+    Install-HVFormTypedMock
+}
+
+# Microsoft's tool for the directory: it makes the unit, and the account when it is not there, and gives the rights.
+function global:Install-HVFormToolMock {
     Mock New-HciAdObjectsPreCreation {
         $d = $global:HVForm.Directory
         $d.Calls.Add("make $AsHciOUName for $($AzureStackLCMUserCredential.UserName)")
         if ($d.ToolFails) { throw $d.ToolFails }
         $d.Unit = $true; $d.Blocks = $true; $d.Rights = 4
-        $d.Password = $AzureStackLCMUserCredential.GetNetworkCredential().Password
-        $d.Account = @{ Place = "CN=$($AzureStackLCMUserCredential.UserName),$AsHciOUName"; Enabled = $true; Sid = 'S-1-5-21-1-2-3-4444' }
+        # as Microsoft's tool does: an account that is in the unit already is kept, and its password is not changed
+        if (-not $d.Account) {
+            $d.Password = $AzureStackLCMUserCredential.GetNetworkCredential().Password
+            $d.Account = @{ Place = "CN=$($AzureStackLCMUserCredential.UserName),$AsHciOUName"; Enabled = $true; Sid = 'S-1-5-21-1-2-3-4444' }
+        }
         # each line is written one after the other; the count of the console lines at each says what was shown before it
         $d.ShownAt = @($global:HVLines.Count)
         'The unit was made.'
         $d.ShownAt += $global:HVLines.Count
         'The account was made and has its rights on the unit.'
     }
-    Install-HVFormTypedMock
 }
 
 # The password questions: each is noted, and answered with what the test typed, in order.

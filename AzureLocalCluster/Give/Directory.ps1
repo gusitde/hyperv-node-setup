@@ -20,10 +20,12 @@ function New-ChapterTwoRealStep8x6 {
 
 # The rights in Active Directory of the work, in this version: each @{ Id; Text; On (the object); Lets; Need; Right
 # and Class (what the access list then holds); Does (the entry in plain words, for the command line); Entry (the entry
-# as the directory names it, for the record) }. The rights on the old cluster are not given in this version.
+# as the directory names it, for the record) }. The rights on the old cluster are not given in this version. For an
+# OU that was made for the new cluster beforehand (task 7.2) the work needs no right here: the list is empty.
 function Get-GiveDirectoryRights {
     param($Give)
-    $lets = 'make the unit of the new cluster there. The account owns the unit that it makes: it can make the deployment account in it'
+    if ($Give.Directory.unitThere) { return @() }
+    $lets ='make the unit of the new cluster there. The account owns the unit that it makes: it can make the deployment account in it'
     return @(@{ Id = 'R-1'; Text = 'Make units in the place that was named'; On = "$($Give.Directory.unitPlace)"; Lets = $lets
             Need = 'step 15'; Right = 'CreateChild'; Class = $script:ChapterTwoUnitClass; Does = 'to create units'
             Entry = 'CreateChild organizationalUnit, this object only' })
@@ -58,6 +60,7 @@ function Get-GiveDirectoryLines {
 function Get-GiveDirectoryLeftOut {
     param($Ctx)
     if (-not $Ctx.Give) { return 'task 8.1 did not run this time: it signs in to Azure and reads the two accounts' }
+    if ($Ctx.Give.Directory.unitThere) { return "the OU $($Ctx.Give.Directory.unit) was made for the new cluster beforehand: no right to make one is given" }
     if ($Ctx.Give.Both) { return 'one account gives the rights and does the work: this step gives that account no right in Active Directory' }
     return ''
 }

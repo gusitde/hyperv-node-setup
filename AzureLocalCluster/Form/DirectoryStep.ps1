@@ -31,24 +31,42 @@ function Get-FormDirectoryLeftOut {
     return ''
 }
 
-# True when the account that runs the wizard may make the unit: the right that task 8.6 gives, read from the
-# access list of the place as task 7.5 reads it. A domain administrator may.
+# True when the account that runs the wizard may make what is missing. A new unit: the right that task 8.6 gives,
+# read from the access list of the place as task 7.5 reads it; a domain administrator may. A unit that was there
+# already belongs to whoever made it: only a domain administrator completes it here, else the commands are written.
 function Test-FormDirectoryMayMake {
+    param($Plan)
+    if ($Plan.UnitThere) { return (Test-ChapterTwoRunningAdmin) }
     $file = Read-ChapterTwoParameters
     $who = @{ Directory = $file.directory; Name = (Get-ChapterTwoRunningAccount); Sid = (Get-ChapterTwoRunningSid); Do = '' }
     $lines = @(Get-RightsDirectoryLines @who)
     return ($lines.Count -gt 0 -and @($lines | Where-Object { $_.Result -ne 'OK' }).Count -eq 0)
 }
 
-# What the head says of the directory as it is now, and of what is made.
+# Throws, with the commands for a domain administrator written next to the script, when the account that runs the
+# wizard may not make what is missing.
+function Assert-FormDirectoryMayMake {
+    param($Plan)
+    if (Test-FormDirectoryMayMake -Plan $Plan) { return }
+    $file = Save-FormDirectoryCommands -Plan $Plan
+    $other = "Or a domain administrator runs the commands of $file. Nothing is made"
+    if ($Plan.UnitThere) { throw "the unit $($Plan.Unit) was made beforehand and is not whole yet: a domain administrator completes it. $other" }
+    throw "your account may not make units in $($Plan.Place): task 8.6 gives that right. $other"
+}
+
+# What the head says of the directory as it is now, and of what is made. What is there stays as it is: Microsoft's
+# tool keeps a unit and an account that are there, and does not touch the password of the account.
 function Get-FormDirectoryLines {
     param($Plan, $Now)
     $unit = 'is not there yet'
-    if ($Now.Unit) { $unit = 'is there' }
+    if ($Now.Unit -and $Now.Blocks) { $unit = 'is there' }
+    elseif ($Now.Unit) { $unit = 'is there, and does not block the policies from above' }
     $account = 'is not there yet'
-    if ($Now.Account) { $account = "is there, with $($Now.Rights) right(s) of its own on the unit" }
+    if ($Now.Account) { $account = 'is there' }
+    if ($Now.Account -and @($Now.Missing).Count -gt 0) { $account = "is there, and may not $(@($Now.Missing) -join ', nor ') on the unit" }
     $said = "Now: the unit $($Plan.Unit) $unit; the account $($Plan.Account) $account. Microsoft's tool makes what is missing:"
     $said = "$said the unit, which blocks the policies from above, the account in it, and the rights of the account on the unit."
+    if ($Now.Unit -or $Now.Account) { $said = "$said What is there stays, and the password of an account that is there is not changed." }
     return @(Split-ChapterTwoText -Text $said -Width 88)
 }
 
@@ -65,6 +83,7 @@ function Set-FormDirectoryPlan {
     $stop = Get-FormDirectoryStop -Plan $plan -Now $now
     if ($stop) { throw "$stop. Nothing is made" }
     $Step.Data.Plan = $plan
+    $Step.Data.AccountThere = [bool]$now.Account
     $Step.Data.Make = (-not (Test-FormDirectoryWhole -Now $now))
     if (-not $Step.Data.Make) {
         $Step.Changes = ''; $Step.Marks = @(); $Step.Command = '(nothing to make)'
@@ -72,13 +91,11 @@ function Set-FormDirectoryPlan {
         $Step.What = @($Step.What) + @(Split-ChapterTwoText -Text "$there The password of the account is asked once: task 15.2 needs it." -Width 88)
         return ''
     }
-    if (-not (Test-FormDirectoryMayMake)) {
-        $file = Save-FormDirectoryCommands -Plan $plan
-        $other = "Or a domain administrator runs the commands of $file"
-        throw "your account may not make units in $($plan.Place): task 8.6 gives that right. $($other). Nothing is made"
-    }
-    $Step.Ask = "Make the unit $($plan.Unit) and its deployment account $($plan.Account)?"
-    if ($Step.Ask.Length -gt 96) { $Step.Ask = "Make the unit of $($plan.Cluster) and its deployment account $($plan.Account)?" }
+    Assert-FormDirectoryMayMake -Plan $plan
+    $verb = 'Make'
+    if ($now.Unit -or $now.Account) { $verb = 'Complete' }
+    $Step.Ask = "$verb the unit $($plan.Unit) and its deployment account $($plan.Account)?"
+    if ($Step.Ask.Length -gt 96) { $Step.Ask = "$verb the unit of $($plan.Cluster) and its deployment account $($plan.Account)?" }
     $Step.Command = 'New-HciAdObjectsPreCreation -AzureStackLCMUserCredential <typed> -AsHciOUName <the unit>'
     $Step.What = @($Step.What) + @(Get-FormDirectoryLines -Plan $plan -Now $now)
     return ''
@@ -115,7 +132,7 @@ function Read-FormDeploySecret {
 function Invoke-FormDirectoryStep {
     param($Ctx, $Step)
     $plan = $Step.Data.Plan
-    $secret = Read-FormDeploySecret -Plan $plan -New ([bool]$Step.Data.Make)
+    $secret = Read-FormDeploySecret -Plan $plan -New (-not $Step.Data.AccountThere)
     if (-not $Ctx.Form) { $Ctx.Form = @{} }
     $Ctx.Form.Deploy = $secret
     if (-not $Step.Data.Make) { return }
@@ -150,7 +167,8 @@ function Test-FormDirectorySecret {
 }
 
 # Reads the task back: the unit is there and blocks what it would inherit, the account is in it and enabled, it
-# holds rights of its own on the unit, and the directory takes the password that was typed.
+# holds the three rights on the unit (read as line P-17 reads them), and the directory takes the password that was
+# typed.
 function Test-FormDirectoryStep {
     param($Ctx, $Step)
     $plan = $Step.Data.Plan
@@ -161,7 +179,6 @@ function Test-FormDirectoryStep {
     if (-not $now.Account) { $bad += "the account $($plan.Account) is not there" }
     elseif (-not $now.Inside) { $bad += "the account $($plan.Account) is not in the unit" }
     elseif (-not $now.Enabled) { $bad += "the account $($plan.Account) is disabled" }
-    elseif ([int]$now.Rights -eq 0) { $bad += "the account $($plan.Account) holds no right of its own on the unit" }
     elseif (@($now.Missing).Count -gt 0) { $bad += "the account $($plan.Account) may not $(@($now.Missing) -join ', nor ') on the unit" }
     if ($bad.Count -gt 0) { return (New-StepCheck -Ok $false -Bad ($bad -join '; ')) }
     if (-not (Test-FormDirectorySecret -Plan $plan -Secret $Ctx.Form.Deploy -Made ([bool]$Step.Data.Make))) {
@@ -170,6 +187,7 @@ function Test-FormDirectoryStep {
     }
     $made = 'not changed'
     if ($Step.Data.Make) { $made = 'made now' }
+    if ($Step.Data.Make -and $Step.Data.AccountThere) { $made = 'completed now' }
     Write-Line 'INFO' "Read back: $($plan.Unit), and in it $($plan.Account)."
-    return (New-StepCheck -Ok $true -Good "the unit and the account are there ($made); $($now.Rights) right(s) on the unit; password taken")
+    return (New-StepCheck -Ok $true -Good "the unit and the account are there ($made); the three rights on the unit; password taken")
 }

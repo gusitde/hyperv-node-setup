@@ -51,7 +51,7 @@ Describe 'Step 15, tasks 15.1 and 15.2: the directory and Azure before the clust
         $run = Invoke-FormRun -Ids '15.1' -Answers 'y' -Typed $script:Deploy, $script:Deploy
         $run.Exit | Should -Be 0
         (Get-FormRow $run '15.1').Result | Should -Be 'OK'
-        (Get-FormRow $run '15.1').Detail | Should -Be 'the unit and the account are there (made now); 4 right(s) on the unit; password taken'
+        (Get-FormRow $run '15.1').Detail | Should -Be 'the unit and the account are there (made now); the three rights on the unit; password taken'
         @($global:HVLines | Where-Object { $_ -eq "INFO Read back: $($script:Unit), and in it azl-new-deploy." }).Count | Should -Be 1
         @($global:HVForm.Directory.Calls) | Should -Be @("make $($script:Unit) for azl-new-deploy")
         $all = Get-FormAll
@@ -98,7 +98,7 @@ Describe 'Step 15, tasks 15.1 and 15.2: the directory and Azure before the clust
         Set-HVFormDirectoryThere
         $run = Invoke-FormRun -Ids '15.1' -Typed $script:Deploy
         (Get-FormRow $run '15.1').Result | Should -Be 'OK'
-        (Get-FormRow $run '15.1').Detail | Should -Be 'the unit and the account are there (not changed); 4 right(s) on the unit; password taken'
+        (Get-FormRow $run '15.1').Detail | Should -Be 'the unit and the account are there (not changed); the three rights on the unit; password taken'
         @($global:HVForm.Directory.Calls).Count | Should -Be 0
         @($global:HVForm.Prompts) | Should -Be @('  Password of azl-new-deploy (it is not shown)')
         @($global:HVPrompts | Where-Object { $_ -like '*y/N*' }).Count | Should -Be 0

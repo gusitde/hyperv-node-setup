@@ -1,4 +1,4 @@
-# Step 9 of chapter 2 with an OU and a deployment account that are there already (S-PTHERE-1 to S-PTHERE-5), on the
+# Step 9 of chapter 2 with an OU and a deployment account that are there already (S-PTHERE-1 to S-PTHERE-7), on the
 # owner's word of 21 December 2026: a customer made an OU for the new cluster beforehand, with its account in it. Task
 # 9.2 lists the OUs of the place of task 7.2 and the accounts in the one chosen, or takes new ones; task 9.3 reads them
 # as Microsoft's tool prepares an OU (lines P-15 to P-17); step 15 makes nothing for what was there already and has
@@ -23,11 +23,13 @@ BeforeAll {
     function script:Get-ThereFile { return ([System.IO.File]::ReadAllText((Join-Path (Get-HVFolder) 'HyperV-Node.newcluster.json')) | ConvertFrom-Json) }
     # A rule of an access list as the directory gives it.
     function script:New-ThereRule {
-        param([string]$Rights, [string]$Object = '', [string]$Below = '', [string]$Spread = 'All')
+        param([string]$Rights, [string]$Object = '', [string]$Below = '', [string]$Spread = 'All', [string]$Type = 'Allow',
+            [string]$Sid = 'S-1-5-21-7-7-7-1105')
         $empty = [guid]::Empty
         $o = $empty; if ($Object) { $o = [guid]$Object }
         $b = $empty; if ($Below) { $b = [guid]$Below }
-        return [pscustomobject]@{ ActiveDirectoryRights = $Rights; ObjectType = $o; InheritedObjectType = $b; InheritanceType = $Spread }
+        return [pscustomobject]@{ ActiveDirectoryRights = $Rights; ObjectType = $o; InheritedObjectType = $b; InheritanceType = $Spread
+            AccessControlType = $Type; IdentityReference = [pscustomobject]@{ Value = $Sid } }
     }
     # The parameters file of task 9.3 with an OU and an account that were there already.
     function script:Set-ThereFile {
@@ -45,7 +47,7 @@ BeforeAll {
     }
 }
 AfterAll {
-    Remove-Variable -Name HVWho, HVKnown, HVPlan, HVThere -Scope Global -ErrorAction SilentlyContinue
+    Remove-Variable -Name HVWho, HVKnown, HVPlan, HVThere, HVRules -Scope Global -ErrorAction SilentlyContinue
     Restore-HVEnvironment
 }
 
@@ -54,30 +56,37 @@ Describe 'Step 9 with an OU and an account that are there already' {
         Reset-HV; Install-HVMocks; Reset-HVGive; Install-HVWhoMocks
         Set-ThereKnown
         Mock Get-ChapterTwoKnown { $global:HVKnown }
-        Mock Get-ChapterTwoUnitsBelow { @("OU=AzureLocal,$Place", "OU=Hosts,$Place") }
+        Mock Get-ChapterTwoUnitsBelow { @("OU=AzureLocal,$Place", "OU=Hosts,$Place", "OU=Shut,$Place") }
+        Mock Get-ChapterTwoUnitComputers {
+            if ("$Unit" -like 'OU=Hosts,*') { return @('HOST-01') }
+            if ("$Unit" -like 'OU=Shut,*') { throw 'Access is denied' }
+            @()
+        }
         Mock Get-ChapterTwoUnitUsers { @('lcm-deploy', 'bad.name') }
         Mock Test-ChapterTwoAzureWindow { $false }
     }
 
-    # Given the place of task 7.2 holds the OUs AzureLocal and Hosts, and AzureLocal holds the accounts lcm-deploy and
-    # bad.name; When task 9.2 asks for the OU and the account; Then both are lists of what is there plus a new one, the
-    # account whose name Azure Local refuses is not offered, and the file keeps the OU and the account as there
-    # already; and the last choice of each list takes a new one, typed; So that what the customer prepared is chosen,
-    # never mistyped; As measured by the questions, the lines and the file.
+    # Given the place of task 7.2 holds the OUs AzureLocal, Hosts (with a computer in it) and Shut (whose computers
+    # cannot be read), and AzureLocal holds the accounts lcm-deploy and bad.name; When task 9.2 asks for the OU and the
+    # account; Then both are lists of what is there plus a new one, Hosts and Shut and the account whose name Azure
+    # Local refuses are not offered, and the file keeps the OU and the account as there already; and the last choice of
+    # each list takes a new one, typed; So that what the customer prepared is chosen, never mistyped, and an OU that
+    # serves other machines is never offered; As measured by the questions, the lines and the file.
     It 'S-PTHERE-1: task 9.2 lists the OUs of the place and the accounts in the one chosen, or takes new ones' {
         Set-HVGiveFile
         $null = Invoke-HVEntryRun -Key 9 -Ids '9.2' -Answers (Get-ThereAnswers -Unit '1' -Account '1')
         $asked = ($global:HVConsole -join ' ') -replace '\s+', ' '
-        $asked | Should -Match '1\) AzureLocal \(there already\) 2\) Hosts \(there already\) 3\) A new OU: its name is typed'
+        $asked | Should -Match '1\) AzureLocal \(there already\) 2\) A new OU: its name is typed'
         $asked | Should -Match '1\) lcm-deploy \(there already\) 2\) A new account: its name is typed'
+        @(Get-HVLineMatch '^INFO Not offered, as they hold computer accounts \(or could not be read\): Hosts, Shut\.$').Count | Should -Be 1
         @(Get-HVLineMatch '^INFO Not offered, as Azure Local refuses their names: bad\.name\.$').Count | Should -Be 1
         @(Get-HVLineMatch "^OK Taken: the OU AzureLocal, there already\.").Count | Should -Be 1
         $c = (Get-ThereFile).cluster
         "$($c.unit)|$($c.unitExisting)|$($c.deploymentAccount)|$($c.accountExisting)" | Should -Be 'AzureLocal|True|lcm-deploy|True'
         "$($c.unitPath)" | Should -Be "OU=AzureLocal,$((Get-ThereFile).directory.unitPlace)"
         Reset-HV; Install-HVMocks; Reset-HVGive; Install-HVWhoMocks; Set-ThereKnown; Set-HVGiveFile
-        # the third choice is a new OU: its name is typed, and the account is new too (Enter keeps the proposal)
-        $null = Invoke-HVEntryRun -Key 9 -Ids '9.2' -Answers (Get-ThereAnswers -Unit '3' -Account 'azl-new2')
+        # the second choice is a new OU: its name is typed, and the account is new too (Enter keeps the proposal)
+        $null = Invoke-HVEntryRun -Key 9 -Ids '9.2' -Answers (Get-ThereAnswers -Unit '2' -Account 'azl-new2')
         $c = (Get-ThereFile).cluster
         "$($c.unit)|$($c.unitExisting)|$($c.accountExisting)" | Should -Be 'azl-new2|False|False'
     }
@@ -143,6 +152,37 @@ Describe 'Step 9 with an OU and an account that are there already' {
         @(& $missing @($here)) | Should -Contain 'create and delete computer objects'
     }
 
+    # Given Microsoft's full control on the recovery information alone, an entry handed down to the objects below alone,
+    # a read of one property, an entry that denies a right, and an entry for another account; When the rights of the
+    # account are read; Then each gives no right beyond its own, the denied right and the other account's count as
+    # missing; So that P-17 and step 15 never take an OU as prepared when Azure would refuse it; As measured by what the
+    # read finds missing.
+    It 'S-PTHERE-6: an entry for one kind, for the objects below alone, for one property, or that denies, gives no more than it says' {
+        $missing = {
+            param($rules)
+            @($script:PreparedRights | Where-Object { -not (Test-PreparedRightHeld -Entries $rules -Want $_) } | ForEach-Object { $_.Name })
+        }
+        @(& $missing @(New-ThereRule -Rights 'GenericAll' -Below $script:Recovery)) | Should -Be @('create and delete computer objects', 'read every property')
+        $below = New-ThereRule -Rights 'CreateChild, DeleteChild' -Object $script:Computers -Spread 'Descendents'
+        @(& $missing @($below)) | Should -Contain 'create and delete computer objects'
+        @(& $missing @(New-ThereRule -Rights 'ReadProperty' -Object '4828cc14-1437-45bc-9b07-ad6f015e5f28')) | Should -Contain 'read every property'
+        $deny = New-ThereRule -Rights 'DeleteChild' -Object $script:Computers -Type 'Deny'
+        Test-PreparedRightDenied -Entries @($deny) -Want $script:PreparedRights[0] | Should -BeTrue
+        Test-PreparedRightDenied -Entries @(New-ThereRule -Rights 'CreateChild' -Object $script:Recovery -Type 'Deny') -Want $script:PreparedRights[0] |
+            Should -BeFalse
+        # the whole read: Microsoft's three entries, the deny of the account, and a full control of another account
+        $microsoft = @((New-ThereRule -Rights 'CreateChild, DeleteChild' -Object $script:Computers), (New-ThereRule -Rights 'ReadProperty'),
+            (New-ThereRule -Rights 'GenericAll' -Below $script:Recovery))
+        $global:HVRules = @($microsoft) + @($deny) + @(New-ThereRule -Rights 'GenericAll' -Sid 'S-1-5-21-7-7-7-2000')
+        Mock Get-PreparedRules { $global:HVRules }
+        # read on the safe side: the deny takes away deleting computer objects, and full control is not whole either
+        $denied = @('create and delete computer objects', 'full control of the BitLocker recovery information')
+        @(Get-PreparedMissingRights -Unit 'OU=AzureLocal,DC=corp,DC=example' -Sid 'S-1-5-21-7-7-7-1105') | Should -Be $denied
+        $global:HVRules = @($microsoft)
+        @(Get-PreparedMissingRights -Unit 'OU=AzureLocal,DC=corp,DC=example' -Sid 'S-1-5-21-7-7-7-1105').Count | Should -Be 0
+        @(Get-PreparedMissingRights -Unit 'OU=AzureLocal,DC=corp,DC=example' -Sid 'S-1-5-21-7-7-7-3000').Count | Should -Be 3
+    }
+
     # Given task 9.2 took the OU or the account as there already, and it is not there when step 15 runs; or an account of
     # that name lies outside the OU; When step 15 plans what it makes; Then it stops with that sentence and makes nothing;
     # and with all there it has no reason to stop; So that nothing new is made on a guess in place of what the customer
@@ -155,5 +195,28 @@ Describe 'Step 9 with an OU and an account that are there already' {
         Get-FormDirectoryStop -Plan $plan -Now @{ Unit = $true; Account = $true; Elsewhere = 'CN=lcm-deploy,OU=People,DC=corp,DC=example' } |
             Should -Match 'outside the unit \(CN=lcm-deploy,OU=People,DC=corp,DC=example\): move it into the unit'
         Get-FormDirectoryStop -Plan $plan -Now @{ Unit = $true; Account = $true; Elsewhere = '' } | Should -Be ''
+        # an OU with a computer in it is never completed; a whole one (a cluster that runs has its servers in it) is left alone
+        $busy = @{ Unit = $true; Blocks = $false; Account = $true; Enabled = $true; Inside = $true; Elsewhere = ''; Computers = @('SQL-01'); Missing = @() }
+        Get-FormDirectoryStop -Plan $plan -Now $busy | Should -Match 'holds 1 computer account\(s\), like SQL-01: Microsoft''s tool would change'
+        $busy.Blocks = $true
+        Get-FormDirectoryStop -Plan $plan -Now $busy | Should -Be ''
+    }
+
+    # Given task 7.2 chose the OU AzureLocal as made beforehand; When task 9.2 runs; Then it asks no question for the
+    # OU, takes AzureLocal as there already with a line that says so, and lists the accounts in it; So that the OU is
+    # chosen once, where its place is chosen; As measured by the questions, the line and the file.
+    It 'S-PTHERE-7: task 9.2 takes the OU that task 7.2 chose as made beforehand, without a question' {
+        Set-HVGiveFile
+        $made = [ordered]@{ unitPlace = 'OU=Servers,DC=corp,DC=example'; unitThere = $true; unit = 'AzureLocal' }
+        Save-ChapterTwoParameters -Sections ([ordered]@{ directory = $made })
+        # without the question of the OU, the answer for the account comes where the OU's would
+        $null = Invoke-HVEntryRun -Key 9 -Ids '9.2' -Answers (Get-ThereAnswers -Unit '1' -Account '')
+        $asked = ($global:HVConsole -join ' ') -replace '\s+', ' '
+        $asked | Should -Not -Match 'A new OU: its name is typed'
+        $asked | Should -Match 'The cluster takes the OU that was made for it beforehand \(task 7\.2\): OU=AzureLocal,OU=Servers,DC=corp,DC=example'
+        @(Get-HVLineMatch '^OK Taken: the OU AzureLocal, made beforehand \(task 7\.2\)\.').Count | Should -Be 1
+        $c = (Get-ThereFile).cluster
+        "$($c.unit)|$($c.unitExisting)|$($c.deploymentAccount)|$($c.accountExisting)" | Should -Be 'AzureLocal|True|lcm-deploy|True'
+        "$($c.unitPath)" | Should -Be 'OU=AzureLocal,OU=Servers,DC=corp,DC=example'
     }
 }
