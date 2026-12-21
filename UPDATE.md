@@ -208,6 +208,9 @@ already, and the names in Azure checked when they are typed (the last five point
   name typed. A typed name is asked of Azure at once: one that somebody else holds, or that a deleted
   vault still holds, is said with the reason and asked again. Without the sign-in of the window, the
   line says that task 9.3 asks Azure. Nothing is made in Azure in step 9.
+- **The time zone is typed by its letters.** EST, CST, MST, PST, UTC and the like (or the name of
+  Windows, in any case); the line of the answer names the zone in full, like "Eastern Standard Time,
+  (UTC-05:00) Eastern Time (US & Canada)".
 
 If you come from 2.5.1 or 2.5.0, read also what changed in 2.5.2, in its
 [release notes](https://github.com/gusitde/hyperv-node-setup/releases/tag/v2.5.2): the launcher of

@@ -1190,6 +1190,9 @@ To put this version into the folder you use, see "Update from an earlier release
   name typed. A typed name is asked of Azure at once: one that somebody else holds, or that a deleted
   vault still holds, is said with the reason and asked again. Without the sign-in of the window, the
   line says that task 9.3 asks Azure. Nothing is made in Azure in step 9.
+- **The time zone is typed by its letters.** EST, CST, MST, PST, UTC and the like (or the name of
+  Windows, in any case); the line of the answer names the zone in full, like "Eastern Standard Time,
+  (UTC-05:00) Eastern Time (US & Canada)".
 
 Chapter 1 and every other task of chapter 2 do what they did in 2.5.2.
 

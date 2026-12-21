@@ -93,7 +93,7 @@ Describe 'Step 9, tasks 9.1 and 9.2: the parameters of the new cluster are read,
             'The name of the new OU for the cluster, like AZL-CLU01 [AZL-NEW]',
             'The name of the deployment account, like azl-deploy [azl-new-deploy]', 'The name of the vault for the secrets, like azl-clu01-kv [azl-new-kv]',
             'The name of the storage account for the witness, like azlclu01witness [azlnewwitness]',
-            'The time zone of the servers, like Eastern Standard Time [W. Europe Standard Time]')
+            'The time zone of the servers, like EST, CST, MST, PST or UTC [W. Europe Standard Time]')
         foreach ($with in $withs) {
             $asked | Should -Contain $with
         }

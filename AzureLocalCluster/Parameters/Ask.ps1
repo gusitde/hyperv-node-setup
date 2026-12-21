@@ -71,7 +71,17 @@ function Write-ParametersTaken {
         $said = "$Value, so the six addresses are $Value to $(ConvertTo-ParametersAddress ((ConvertTo-ParametersNumber $Value) + 5))"
     }
     elseif ($list.Count -gt 1) { $said = "$($list.Count) entries: $($list -join ', ')" }
+    elseif ($Key -eq 'cluster.timeZone') { $said = Get-ParametersZoneText -Id $Value }
     Write-Line 'OK' "Taken: $said"
+}
+
+# The name of a time zone with what Windows shows for it, like: Eastern Standard Time, (UTC-05:00) Eastern Time (US &
+# Canada). So the zone that letters stand for is seen at once.
+function Get-ParametersZoneText {
+    param([string]$Id)
+    $zone = @([System.TimeZoneInfo]::GetSystemTimeZones() | Where-Object { $_.Id -eq $Id })[0]
+    if (-not $zone) { return $Id }
+    return "$Id, $($zone.DisplayName)"
 }
 
 # One value chosen from a list by its number. Enter takes the earlier answer when there is one. $Values: what is
@@ -186,7 +196,7 @@ function Read-ParametersInstall {
     Write-ParametersGroup -Title 'The install' -Text @('The install image of Azure Local is an ISO file on this server: step 14 installs the servers from it.')
     $text = 'The path of the install image, like C:\Images\AzureLocal.iso'
     Read-ParametersOne -Bag $Bag -Key 'cluster.image' -Text $text -Rule 'image' -Open 'it is not on this server yet'
-    $text = 'The time zone of the servers, like Eastern Standard Time'
+    $text = 'The time zone of the servers, like EST, CST, MST, PST or UTC'
     Read-ParametersOne -Bag $Bag -Key 'cluster.timeZone' -Text $text -Rule 'timeZone' -Fallback "$($Bag.Known.TimeZone)"
 }
 
