@@ -1,0 +1,107 @@
+# After the tasks of one VM: where it is now, read on every node of both clusters and on this server; the entry of
+# the record closed with how it ended; and its line for the end of the run. A VM whose role was removed for a move
+# that did not happen is never left without the care of its cluster in silence: the task that puts it back is
+# asked at once.
+
+# How the tasks of a VM ended, in words, from their rows: '' when none failed and none was stopped.
+function Get-AcrossFlowWord {
+    param([object[]]$Rows)
+    $fail = @($Rows | Where-Object { $_ -and "$($_.Result)" -eq 'FAIL' })[0]
+    if ($fail) { return "task $($fail.Id) failed: $($fail.Detail)" }
+    $stop = @($Rows | Where-Object { $_ -and "$($_.Result)" -eq 'STOP' })[0]
+    if ($stop -and $stop.Found) { return 'its check found what stops the move' }
+    if ($stop) { return "stopped at task $($stop.Id) by an answer" }
+    return ''
+}
+
+# One VM in the results of a run: its name, where it is now, how it ended (Kind: moved; left, moved and without
+# the care of its new cluster; no, not moved and nothing wrong; failed), the words, and the seconds it was away.
+function Add-AcrossResult {
+    param($Run, [string]$Name, [string]$On, [string]$Kind, [string]$Text, [int]$Seconds = 0)
+    $Run.Results = @($Run.Results) + @(@{ Name = $Name; On = $On; Kind = $Kind; Text = $Text; Seconds = $Seconds })
+}
+
+# Task R.1: back under the care of the cluster that the VM did not leave.
+function New-AcrossPutBackStep {
+    param($Ctx)
+    $from = "$($Ctx.Scan.From.Name)"
+    $step = @{ Id = 'R.1'; Name = "Back under the care of $from"; Changes = 'clustervm'; Again = $true; Ask = "Put $($Ctx.Name) back under the care of ${from}?"
+        Command = "Add-ClusterVirtualMachineRole -Cluster $(ConvertTo-QuotedLiteral $from) -VMId $(ConvertTo-QuotedLiteral $Ctx.Id)"
+        What = @("makes the cluster role of $($Ctx.Name) in $from again, under the name it had. The VM is not stopped by this.")
+        Why = @("its role was removed for a move that did not happen: without a role $from does not start it again when its node fails.")
+        Risk = @('the role gets the defaults of the cluster: priority, preferred owners and the failover settings are set again by hand.') }
+    $step.Action = { param($c, $s) Add-ClusterVMRole -Cluster "$($c.Scan.From.Address)" -Id $c.Id -Name "$($c.Role.Group.Name)" }
+    $step.Check = { param($c, $s) Test-AcrossPutBack -Ctx $c }
+    return (New-FlowStep @step)
+}
+
+# Reads task R.1 back: the cluster that the VM is on has a role for it again.
+function Test-AcrossPutBack {
+    param($Ctx)
+    $vm = Get-MoveVM -Id $Ctx.Id -Fqdn "$($Ctx.Node.Fqdn)"
+    $role = Get-MoveRoleState -Cluster "$($Ctx.Scan.From.Address)" -Id $Ctx.Id -Vm $vm
+    $good = "$($Ctx.Scan.From.Name) cares for $($Ctx.Name) again: its role '$($role.Group.Name)' is $($role.Group.State)"
+    return (New-StepCheck -Ok ("$($role.State)" -eq 'role') -Good $good -Bad "$($Ctx.Name) has no cluster role in $($Ctx.Scan.From.Name) ($($role.Why))")
+}
+
+# For a VM that is still on its node after its role was removed: reads its role, and when it has none, says so and
+# asks task R.1 at once. Returns the end of its result: '' when it has its role, else what became of it.
+function Restore-AcrossCare {
+    param($Ctx)
+    if (-not $Ctx.RoleRemoved) { return '' }
+    $from = "$($Ctx.Scan.From.Name)"
+    $vm = Get-MoveVM -Id $Ctx.Id -Fqdn "$($Ctx.Node.Fqdn)"
+    $role = Get-MoveRoleState -Cluster "$($Ctx.Scan.From.Address)" -Id $Ctx.Id -Vm $vm
+    if ("$($role.State)" -eq 'role') { return '' }
+    Write-Line 'WARN' "$($Ctx.Name) is on $($Ctx.Node.Name) WITHOUT the care of ${from}: its role was removed for a move that did not happen."
+    $flow = Invoke-FlowSteps -Title "Put $($Ctx.Name) back under the care of $from" -Steps @(New-AcrossPutBackStep -Ctx $Ctx) -Ctx $Ctx
+    if ([int]$flow.Exit -eq 0) { return "; it is back under the care of $from" }
+    return "; it is left on $($Ctx.Node.Name) WITHOUT the care of $from"
+}
+
+# The VM is on the node that took it, and nowhere else.
+function Close-AcrossMoved {
+    param($Run, $Ctx, [string]$Word)
+    $text = 'moved by copy (it was off)'
+    if ($Ctx.StateBefore -eq 'Running') { $text = "moved by copy (it was away for $(Format-StepTime -Seconds $Ctx.Seconds))" }
+    $kind = 'moved'
+    if (-not $Ctx.CareOn) { $text += "; it is WITHOUT the care of $($Ctx.Scan.To.Name)"; $kind = 'left' }
+    if ($Word) { $text += "; $Word"; $kind = 'failed' }
+    if ($Ctx.Entry) { Close-AcrossEntry -Entry $Ctx.Entry -Result $text -Seconds $Ctx.Seconds }
+    Add-AcrossResult -Run $Run -Name $Ctx.Name -On "$($Ctx.Scan.Node.Name)" -Kind $kind -Text $text -Seconds $Ctx.Seconds
+}
+
+# The VM is on the node it was on, and nowhere else: it was not moved. A task that failed makes it a failure; a
+# role that was removed is put back, or said.
+function Close-AcrossStayed {
+    param($Run, $Ctx, [string]$Word)
+    $text = 'not moved'
+    if ($Word) { $text = "not moved: $Word" }
+    $kind = 'no'
+    if ($Word -like 'task * failed*') { $kind = 'failed' }
+    $care = Restore-AcrossCare -Ctx $Ctx
+    if ($care -like '*WITHOUT*') { $kind = 'failed' }
+    $text += $care
+    if ($Ctx.Entry) { Close-AcrossEntry -Entry $Ctx.Entry -Result $text }
+    Add-AcrossResult -Run $Run -Name $Ctx.Name -On "$($Ctx.Node.Name)" -Kind $kind -Text $text
+}
+
+# After the tasks of one VM: its place decides. On the node that took it alone: moved. On the node it was on alone:
+# not moved. Anything else (two places, none, or a node that could not be asked) is said in a WARN line, and its
+# entry stays open: the next scan reads it again before the VM is offered.
+function Complete-AcrossVm {
+    param($Run, $Ctx, $Flow)
+    $word = Get-AcrossFlowWord -Rows @($Flow.Rows)
+    $where = Find-MoveVM -Id $Ctx.Id -Nodes @(Get-AcrossAllNodes -Scan $Ctx.Scan)
+    $places = @(Get-MovePlaces -Where $where)
+    $clear = ($places.Count -eq 1 -and @($where.Unread).Count -eq 0)
+    if ($clear -and "$($places[0])" -eq "$($Ctx.Scan.Node.Name)") { Close-AcrossMoved -Run $Run -Ctx $Ctx -Word $word; return }
+    if ($clear -and "$($places[0])" -eq "$($Ctx.Node.Name)") { Close-AcrossStayed -Run $Run -Ctx $Ctx -Word $word; return }
+    $said = "$($Ctx.Name) is $(Get-MoveWhereText -Where $where)"
+    if (@($where.Unread).Count -gt 0) { $said += "; not asked: $(@($where.Unread) -join ', ')" }
+    Write-Line 'WARN' "$said. Look for it before anything else is done with it."
+    $kind = 'no'
+    if ($Ctx.RoleRemoved -or $Ctx.Started -or $places.Count -gt 1) { $kind = 'failed' }
+    $text = (@($word, $said) | Where-Object { $_ }) -join '; '
+    Add-AcrossResult -Run $Run -Name $Ctx.Name -On '?' -Kind $kind -Text $text
+}

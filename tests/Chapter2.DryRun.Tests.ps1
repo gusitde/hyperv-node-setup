@@ -1,4 +1,4 @@
-# Chapter 2 as a dry run (S-C2DRY-1 to S-C2DRY-10): the page of Setup-AzureLocalCluster.ps1, its eleven steps (7 to 17)
+# Chapter 2 as a dry run (S-C2DRY-1 to S-C2DRY-10): the page of Setup-AzureLocalCluster.ps1, its twelve steps (7 to 18)
 # and their tasks, shown and asked as they will be, with nothing changed. The tasks are data (AzureLocalCluster/Steps);
 # how a task is shown, asked and listed is the shared code of the module HyperVNode.
 
@@ -23,9 +23,9 @@ Describe 'Chapter 2 as a dry run' {
         Install-HVMocks
     }
 
-    It 'S-C2DRY-1: every step from 7 to 17 has its tasks, numbered in order, each with what, why, command and read back' {
+    It 'S-C2DRY-1: every step from 7 to 18 has its tasks, numbered in order, each with what, why, command and read back' {
         $entries = @(Get-ChapterTwoEntries)
-        @($entries | ForEach-Object { [int]$_.Key }) | Should -Be @(7..17)
+        @($entries | ForEach-Object { [int]$_.Key }) | Should -Be @(7..18)
         foreach ($entry in $entries) {
             $ids = @($entry.Tasks | ForEach-Object { "$($_.Id)" })
             $ids | Should -Be @(1..$ids.Count | ForEach-Object { "$($entry.Key).$_" })
@@ -45,11 +45,11 @@ Describe 'Chapter 2 as a dry run' {
         }
     }
 
-    It 'S-C2DRY-3: the page lists the eleven steps under the numbers 7 to 17 and X, and Enter starts none of them' {
+    It 'S-C2DRY-3: the page lists the twelve steps under the numbers 7 to 18 and X, and Enter starts none of them' {
         Set-HVAnswers @('', '', '')
         Read-ChapterTwoChoice | Should -Be 0
         $text = Get-C2Text
-        foreach ($key in 7..17) { $text | Should -Match ("(?m)^\s+$key\) ") }
+        foreach ($key in 7..18) { $text | Should -Match ("(?m)^\s+$key\) ") }
         $text | Should -Match '(?m)^\s+X\) Exit'
         $text | Should -Not -Match 'choice # \['
         Set-HVAnswers @('13')
@@ -271,7 +271,7 @@ Describe 'Chapter 2 as a dry run' {
 
     # Given a start of Setup-AzureLocalCluster.ps1 with -Entry and a number of the earlier numbering (20 to 30); When
     # the run reads what it was started with; Then it takes the step that has that work now (27 is 14), -Step wins
-    # when both are given, and no parameter means the page; and the script takes -Step 7 to 17 and -Entry 20 to 30
+    # when both are given, and no parameter means the page; and the script takes -Step 7 to 18 and -Entry 20 to 30
     # and nothing outside them, and its help lists the steps as the page names them; So that a call written for the
     # earlier numbers still runs the same work; As measured by the step taken, the two ranges and the help text.
     It 'S-C2DRY-10: -Entry with an earlier number starts the step that has that work now, and the help lists the steps as the page does' {
@@ -288,7 +288,7 @@ Describe 'Chapter 2 as a dry run' {
             $a = @($p.Attributes | Where-Object { $_.TypeName.Name -eq 'ValidateRange' })[0]
             $ranges[$p.Name.VariablePath.UserPath] = @($a.PositionalArguments | ForEach-Object { [int]$_.Value })
         }
-        $ranges['Step'] | Should -Be @(7, 17)
+        $ranges['Step'] | Should -Be @(7, 18)
         $ranges['Entry'] | Should -Be @(20, 30)
         $help = [System.IO.File]::ReadAllText($file)
         foreach ($entry in @(Get-ChapterTwoEntries)) {

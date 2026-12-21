@@ -3,6 +3,16 @@
 # Written by tools/build_release.py --parts; do not edit it by hand.
 @{
     Parts = @(
+        'Across/Lines.ps1',
+        'Across/MoveStep.ps1',
+        'Across/PageStep.ps1',
+        'Across/Place.ps1',
+        'Across/Read.ps1',
+        'Across/Record.ps1',
+        'Across/ScanStep.ps1',
+        'Across/VmEnd.ps1',
+        'Across/VmSteps.ps1',
+        'Across/VmWork.ps1',
         'Azure/Rest.ps1',
         'Azure/SignIn.ps1',
         'Cables/Checks.ps1',

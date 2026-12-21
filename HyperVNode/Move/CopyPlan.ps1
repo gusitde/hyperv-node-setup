@@ -128,6 +128,7 @@ function Get-MoveCopyWords {
     $from = Get-MoveSideText -Plan $Plan -Side 'from'
     $to = Get-MoveSideText -Plan $Plan -Side 'to'
     $lines = @("Windows does not move a VM directly between $from and $to (two editions of Windows): it is moved by copy, shut down.")
+    if ($Plan.Direct) { $lines = @("it goes from $from to $to by copy, shut down: the way that Microsoft names for a move onto Azure Local.") }
     if ($Plan.Hard) { $lines += $script:MoveCopyHardWords }
     elseif ("$($Plan.Vm.State)" -eq 'Running') {
         $lines += "it runs now: it is shut down by its own shut-down (not a power-off), copied, and started again on $to."

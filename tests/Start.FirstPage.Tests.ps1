@@ -1,5 +1,5 @@
 # The first page: ten helpers under their letters, then the steps under their numbers (chapter 1: 1 to 6, chapter 2:
-# 7 to 17), the choice, what each line calls, and what ends the page.
+# 7 to 18), the choice, what each line calls, and what ends the page.
 # The steps (step 5 too), the readiness list, the preparation and the settings page are faked here (Install-HVMocksExtraFlowMove).
 
 BeforeAll { . (Join-Path $PSScriptRoot 'Helpers/Load.ps1') }
@@ -21,13 +21,13 @@ Describe 'The lines of the first page' {
         @($helpers | ForEach-Object { $_.Action }) | Should -Be $actions
         @($helpers | ForEach-Object { $_.Phase } | Sort-Object -Unique) | Should -Be @(0)
     }
-    It 'the steps are numbered straight through: the six of chapter 1, then the eleven of chapter 2' {
+    It 'the steps are numbered straight through: the six of chapter 1, then the twelve of chapter 2' {
         $entries = @(Get-FirstPageEntries -State @{})
         $entries.Count | Should -Be 17
         @($entries | Select-Object -First 6 | ForEach-Object { $_.Phase }) | Should -Be @(1, 2, 3, 4, 5, 6)
         @($entries | Select-Object -First 6 | ForEach-Object { $_.Action }) | Should -Be @('', '', '', '', '', '')
         @($entries | Select-Object -Skip 6 | ForEach-Object { $_.Action } | Sort-Object -Unique) | Should -Be @('chapter2')
-        @($entries | Select-Object -Skip 6 | ForEach-Object { $_.Key }) | Should -Be @(7..17)
+        @($entries | Select-Object -Skip 6 | ForEach-Object { $_.Key }) | Should -Be @(7..18)
     }
     It 'the steps carry their number, their name and the state of their last run' {
         $state = @{ '1' = [pscustomobject]@{ code = 10; at = '2026-12-07 09:00' }; '3' = [pscustomobject]@{ code = 0; at = '2026-12-07 09:05' }
@@ -183,7 +183,7 @@ Describe 'What ends the first page' {
         Install-HVMocks
         Install-HVMocksExtraFlowMove
         $script:Cfg = @{ Source = 'a test' }
-        $script:Choose = '^WARN Choose 1 to 17, or R, D, T, P, F, S, L, U, I or X\.'
+        $script:Choose = '^WARN Choose 1 to 18, or R, D, T, P, F, S, L, U, I or X\.'
     }
 
     It 'the exit code 10 ends the loop at once: no "back to the first page", no second choice' {

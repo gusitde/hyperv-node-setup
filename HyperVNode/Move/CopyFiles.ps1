@@ -27,8 +27,7 @@ function ConvertTo-MoveCopyPath {
 # <Folder>\Virtual Hard Disks. $ConfigFolder: the VM's configuration location at the source.
 function Get-MoveCopyList {
     param($Plan, [string]$ConfigFolder)
-    $toFqdn = ''
-    if (-not "$($Plan.From)") { $toFqdn = "$($Plan.To)" }
+    $toFqdn = Get-MoveCopyFqdn -Plan $Plan -Side 'to'
     $config = ConvertTo-MoveCopyPath -Fqdn "$($Plan.From)" -Path $ConfigFolder
     $base = ConvertTo-MoveCopyPath -Fqdn $toFqdn -Path "$($Plan.Folder)"
     $list = @()

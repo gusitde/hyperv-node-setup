@@ -4,8 +4,9 @@
 # sign-in between the two servers as the move). A name or a path of the plan goes to a command only
 # as the value of a parameter; in the command line that a task shows, it stands as a quoted literal.
 
-# A plan before Hyper-V was asked. One side is always this server: $From is '' when the VM starts
-# here, else the full name of its node; $To is the full name of the destination.
+# A plan before Hyper-V was asked. One side is this server: $From is '' when the VM starts here,
+# else the full name of its node; $To is the full name of the destination. A direct plan (Direct)
+# is the one case with two other computers: both names are nodes, of two clusters.
 #   Row, Vm          the row of the VM and the VM as Hyper-V returned it
 #   Folder, Volume   the folder at the destination, and the volume it lies on (a move onto the cluster)
 #   Switches         switch name at the source -> the switch chosen for it at the destination ('' = not connected)
@@ -22,18 +23,21 @@
 #   Record           the record of the moves, set right before the move: a move by copy writes its mark there
 #   Keep, Kept       a copy plan: the run asked to keep the old disk files at the source, and the files that were kept (Move/Keep.ps1)
 #   Editions         the node and this server run two editions of Windows (Move/Pair.ps1): the plan is a copy plan, Hyper-V is not asked
+#   Direct           the VM goes from a node of one cluster to a node of another, by copy (step 18): neither side is this server
 function New-MovePlan {
     param($Row, $Vm, [string]$From, [string]$FromLabel, [string]$To, [string]$ToLabel, [string]$Folder, $Switches = @{})
     if ($null -eq $Switches) { $Switches = @{} }
     return @{ Row = $Row; Vm = $Vm; From = $From; FromLabel = $FromLabel; To = $To; ToLabel = $ToLabel; Folder = $Folder; Volume = $null
         Switches = $Switches; Have = @(); Wishes = @{}; Back = @{}; Connect = @(); Disconnect = @(); Refused = @(); Deferred = @(); Compared = $false
         SourceChanged = $false; ChosenVolume = $null; Root = ''; Method = 'live'; Hard = $false; Keep = $false; Kept = @(); Editions = $false
-        Record = $null }
+        Record = $null; Direct = $false }
 }
 
 # One side of a plan as it stands in a sentence: "this server", or the name of the node.
 function Get-MoveSideText {
     param($Plan, [string]$Side)
+    if ($Plan.Direct -and $Side -eq 'to') { return "$($Plan.ToLabel)" }
+    if ($Plan.Direct) { return "$($Plan.FromLabel)" }
     $startsHere = (-not "$($Plan.From)")
     if ($Side -eq 'to' -and $startsHere) { return "$($Plan.ToLabel)" }
     if ($Side -ne 'to' -and -not $startsHere) { return "$($Plan.FromLabel)" }

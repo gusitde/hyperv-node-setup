@@ -1,5 +1,5 @@
 # The steps of chapter 2 and their tasks are data: one file per step in this folder, Step7.psd1 to
-# Step17.psd1. A file holds what the wizard shows for the step and for each task: what it does, why, what
+# Step18.psd1. A file holds what the wizard shows for the step and for each task: what it does, why, what
 # it can cost, the command behind it, the question, and what the task must read back before it is done.
 
 # The numbers of the steps are one list for the whole kit: $script:ChapterTwoKeys, in the shared part

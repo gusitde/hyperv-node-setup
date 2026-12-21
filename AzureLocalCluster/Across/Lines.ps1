@@ -1,0 +1,155 @@
+# The lines of step 18, and the lists of its VMs. A line reads OK, MISSING or NOT CHECKED, as every line of chapter
+# 2 does. The lines X-1 to X-8 say whether the two clusters and the place are fit for a move; then one line for
+# each VM says whether it can move, with every reason against it. The reasons are those of the move engine of
+# chapter 1 (Move/Blockers.ps1, Move/Critical.ps1), judged against the place on the cluster that takes the VMs: no
+# rule is written twice. $Scan is what task 18.2 read (Across/ScanStep.ps1).
+
+$script:AcrossTexts = [ordered]@{ 'X-1' = 'The cluster that the VMs leave answers, and it is an Azure Local system'
+    'X-2' = 'The cluster that takes the VMs answers, and it is an Azure Local system'
+    'X-3' = 'Every node of both clusters is up, was read, and is reached on TCP 445'
+    'X-4' = 'The cluster commands are on this server'
+    'X-5' = 'The place for the VMs was read: a node, and a workload volume that is online'
+    'X-6' = 'The storage of the cluster that takes the VMs is healthy'
+    'X-7' = 'The disks of the VMs that can move fit on the volume, all together'
+    'X-8' = 'The memory of the running VMs that can move is free on the node, all together' }
+
+# One line with its result.
+function Get-AcrossLine {
+    param([string]$Id, [string]$Result, [string]$Found, [string]$Do = '')
+    return (New-ChapterTwoLine -Id $Id -Text $script:AcrossTexts[$Id] -Result $Result -Found $Found -Do $Do)
+}
+
+# X-1 and X-2: the cluster answers with a node that takes part, and every such node runs Azure Local.
+function Get-AcrossSystemLine {
+    param([string]$Id, $Cluster)
+    $up = @(Get-AcrossUsable -Cluster $Cluster)
+    $what = "$($Cluster.Name) with $(@($Cluster.Nodes).Count) node(s)"
+    if ($up.Count -eq 0) {
+        return (Get-AcrossLine -Id $Id -Result 'NOT CHECKED' -Found "${what}: no node of it could be read" -Do 'Line X-3 says why. Then run the scan again.')
+    }
+    $other = @(Get-AcrossOtherEditions -Cluster $Cluster)
+    $do = 'This step moves VMs between two Azure Local systems. Between Windows Server and Azure Local, step 5 moves them.'
+    if ($other.Count -gt 0) { return (Get-AcrossLine -Id $Id -Result 'MISSING' -Found "${what}: $($other -join '; ')" -Do $do) }
+    return (Get-AcrossLine -Id $Id -Result 'OK' -Found "$what runs $($up[0].Facts.Os) (build $($up[0].Facts.Build))")
+}
+
+# X-3: every node of both clusters takes part. A node that does not is named with its reason; so is a node whose
+# VMs could not be read.
+function Get-AcrossNodesLine {
+    param($Scan)
+    $out = @()
+    foreach ($cluster in @($Scan.From, $Scan.To)) {
+        $out += @($cluster.Nodes | Where-Object { "$($_.Why)" } | ForEach-Object { "$($_.Name) of $($cluster.Name): $($_.Why)" })
+    }
+    $out += @($Scan.Problems.Keys | Sort-Object | ForEach-Object { "${_}: $($Scan.Problems[$_])" })
+    $all = @($Scan.From.Nodes).Count + @($Scan.To.Nodes).Count
+    if ($out.Count -eq 0) { return (Get-AcrossLine -Id 'X-3' -Result 'OK' -Found "all $all nodes of $($Scan.From.Name) and $($Scan.To.Name)") }
+    $do = 'The VMs of a node that was not read are not in the list, and such a node takes no VM. Run the scan again when it answers.'
+    return (Get-AcrossLine -Id 'X-3' -Result 'NOT CHECKED' -Found ($out -join '; ') -Do $do)
+}
+
+# X-4: the cluster commands (the Windows feature RSAT-Clustering-PowerShell) are on this server.
+function Get-AcrossToolsLine {
+    if (Test-ClusterTools) { return (Get-AcrossLine -Id 'X-4' -Result 'OK' -Found 'Get-ClusterGroup is found on this server') }
+    return (Get-AcrossLine -Id 'X-4' -Result 'MISSING' -Found 'Get-ClusterGroup is not found on this server' -Do 'Task 18.1 installs them, after your yes.')
+}
+
+# X-5: the node and the volume, with the room there. What could not be read of the place is named.
+function Get-AcrossPlaceLine {
+    param($Scan)
+    if (-not $Scan.Target) {
+        return (Get-AcrossLine -Id 'X-5' -Result 'NOT CHECKED' -Found "it could not be read: $($Scan.PlaceWhy)" -Do 'Run the scan again.')
+    }
+    $t = $Scan.Target
+    $what = "$($Scan.Node.Name) of $($Scan.To.Name), volume $($Scan.Volume.Path)"
+    $stops = @($t.Stops | Where-Object { $_ })
+    if ($stops.Count -gt 0) { return (Get-AcrossLine -Id 'X-5' -Result 'MISSING' -Found "${what}: $($stops -join '; ')" -Do 'Bring the volume online.') }
+    $unread = @($t.Unread | Where-Object { $_ } | ForEach-Object { "$($_.What) ($($_.Why))" })
+    if ($unread.Count -gt 0) {
+        return (Get-AcrossLine -Id 'X-5' -Result 'NOT CHECKED' -Found "${what}; not read: $($unread -join '; ')" -Do 'Run the scan again.')
+    }
+    return (Get-AcrossLine -Id 'X-5' -Result 'OK' -Found "${what}: room for $(Format-GB $t.FreeGB), $(Format-GB $t.FreeMemoryGB) of memory free")
+}
+
+# X-6: no virtual disk of the cluster that takes the VMs is unhealthy. A storage job that runs is said, and stops
+# nothing here.
+function Get-AcrossHealthLine {
+    param($Scan)
+    $t = $Scan.Target
+    if (-not $t) { return (Get-AcrossLine -Id 'X-6' -Result 'NOT CHECKED' -Found 'the place was not read' -Do 'Line X-5 says why.') }
+    $why = @($t.Unread | Where-Object { $_ -and "$($_.What)" -like '*health*' } | ForEach-Object { "$($_.Why)" })
+    if ($why.Count -gt 0) { return (Get-AcrossLine -Id 'X-6' -Result 'NOT CHECKED' -Found "it could not be read: $($why[0])" -Do 'Run the scan again.') }
+    $sick = @($t.Unhealthy | Where-Object { $_ })
+    $do = 'No VM is put on a cluster whose storage is not healthy: wait for its repair, then run the scan again.'
+    if ($sick.Count -gt 0) { return (Get-AcrossLine -Id 'X-6' -Result 'MISSING' -Found "not healthy: $($sick -join ', ')" -Do $do) }
+    return (Get-AcrossLine -Id 'X-6' -Result 'OK' -Found "every virtual disk is healthy; $([int]$t.Jobs) storage job(s) run")
+}
+
+# X-7 and X-8: the sum of what the VMs that can move need, held against what the place has free. Each VM is judged
+# alone in its own line; these two lines say whether all of them fit together.
+function Get-AcrossSumLine {
+    param([string]$Id, [string]$What, $Need, $Free, [int]$Count)
+    if ($null -eq $Free) { return (Get-AcrossLine -Id $Id -Result 'NOT CHECKED' -Found "the free $What of the place was not read" -Do 'Line X-5 says why.') }
+    $found = "$Count VM(s) need $(Format-GB $Need); $(Format-GB $Free) are free"
+    if ([double]$Need -le [double]$Free) { return (Get-AcrossLine -Id $Id -Result 'OK' -Found $found) }
+    return (Get-AcrossLine -Id $Id -Result 'MISSING' -Found $found -Do "Not all of them fit together: move fewer, or make $What free there first.")
+}
+
+# The lines X-1 to X-8 of a scan.
+function Get-AcrossLines {
+    param($Scan)
+    $can = @($Scan.List.Can | Where-Object { $_ })
+    $running = @($can | Where-Object { $_.running })
+    $disk = [double](($can | ForEach-Object { [double]$_.usedGB } | Measure-Object -Sum).Sum)
+    $memory = [double](($running | ForEach-Object { [double]$_.memNeedGB } | Measure-Object -Sum).Sum)
+    $free = @{ Disk = $null; Memory = $null }
+    if ($Scan.Target) { $free.Disk = $Scan.Target.FreeGB; $free.Memory = $Scan.Target.FreeMemoryGB }
+    return @((Get-AcrossSystemLine -Id 'X-1' -Cluster $Scan.From), (Get-AcrossSystemLine -Id 'X-2' -Cluster $Scan.To),
+        (Get-AcrossNodesLine -Scan $Scan), (Get-AcrossToolsLine), (Get-AcrossPlaceLine -Scan $Scan), (Get-AcrossHealthLine -Scan $Scan),
+        (Get-AcrossSumLine -Id 'X-7' -What 'room' -Need $disk -Free $free.Disk -Count $can.Count),
+        (Get-AcrossSumLine -Id 'X-8' -What 'memory' -Need $memory -Free $free.Memory -Count $running.Count))
+}
+
+# Everything that the list sees against the move of one VM to the place, as sentences: what the move engine
+# holds against it there (the VM itself, the room, twins and names, its cards), and a disk that stands on another
+# disk (a move by copy takes only disks that stand alone). The processors are not judged: the VM is shut down,
+# copied and started again. The folder, the cluster role and the shut-down are judged when the VM is moved.
+function Get-AcrossReasons {
+    param($Scan, $Row)
+    $found = @(Get-MoveBlockers -Row $Row -Target $Scan.Target -Where $null -FolderState '' -Cpu $null -Live 'yes')
+    return @(@($found) + @(Get-MoveCopyParentBlockers -Row $Row) | Where-Object { $_ })
+}
+
+# The VMs of a scan sorted into the lists of a move: Can, Cannot (@{ Row; Why } with every reason, the critical
+# ones first) and Warn (@{ Row; Why } for a VM of Can with a warning). $Open: id of a VM -> what an earlier run
+# of this step left half done for it; such a VM is never offered for marking.
+function Get-AcrossLists {
+    param($Scan, [hashtable]$Open = @{})
+    $out = @{ Can = @(); Cannot = @(); Warn = @() }
+    foreach ($row in @($Scan.Rows | Where-Object { $_ })) {
+        $left = "$($Open["$($row.id)"])"
+        $why = @(@($left) + @(Get-AcrossReasons -Scan $Scan -Row $row) | Where-Object { $_ })
+        Add-MoveListRow -Out $out -Row $row -Parts (Split-MoveReasons -Row $row -Target $Scan.Target -Open $left -All $why)
+    }
+    return $out
+}
+
+# One line for each VM of the list, V-1 on: OK when nothing is held against its move, MISSING with every reason
+# when a critical finding keeps it out of the list, NOT CHECKED with its warnings when it can be marked and the
+# move settles them (the switch for a card is chosen then).
+function Get-AcrossVmLines {
+    param($Scan)
+    $lines = @()
+    $n = 0
+    foreach ($row in @($Scan.Rows | Where-Object { $_ })) {
+        $n++
+        $text = "$($row.name) on $($row.computer) can move ($("$($row.state)".ToLowerInvariant()), $(Format-GB $row.usedGB) on disk)"
+        $stopped = @($Scan.List.Cannot | Where-Object { $_ -and "$($_.Row.id)" -eq "$($row.id)" })[0]
+        $warned = @($Scan.List.Warn | Where-Object { $_ -and "$($_.Row.id)" -eq "$($row.id)" })[0]
+        $line = @{ Id = "V-$n"; Text = $text; Result = 'OK'; Found = "nothing is held against its move to $($Scan.Node.Name)" }
+        if ($warned) { $line.Result = 'NOT CHECKED'; $line.Found = @($warned.Why) -join '; '; $line.Do = 'It can be marked: the move settles it, or stops.' }
+        if ($stopped) { $line.Result = 'MISSING'; $line.Found = @($stopped.Why) -join '; '; $line.Do = 'Set it right, then run the scan again.' }
+        $lines += (New-ChapterTwoLine @line)
+    }
+    return $lines
+}

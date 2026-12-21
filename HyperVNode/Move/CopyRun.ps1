@@ -8,11 +8,12 @@
 # read on real servers: the folders of the VM are taken over by themselves, each disk must be
 # pointed to its copy (message 40010), and a network card arrives unconnected.
 
-# The computer of one side of a plan (from, to): its full name, or '' for this server.
+# The computer of one side of a plan (from, to): its full name, or '' for this server. In a direct
+# plan both sides are other computers.
 function Get-MoveCopyFqdn {
     param($Plan, [string]$Side)
     if ($Side -ne 'to') { return "$($Plan.From)" }
-    if ("$($Plan.From)") { return '' }
+    if ("$($Plan.From)" -and -not $Plan.Direct) { return '' }
     return "$($Plan.To)"
 }
 
@@ -114,7 +115,8 @@ function Set-MoveCopyDisks {
 function Import-MoveCopy {
     param($Plan, [object[]]$List)
     $where = @{}
-    if (-not "$($Plan.From)") { $where['ComputerName'] = "$($Plan.To)" }
+    $there = Get-MoveCopyFqdn -Plan $Plan -Side 'to'
+    if ($there) { $where['ComputerName'] = $there }
     $leaf = "$(@($List | Where-Object { $_.Kind -eq 'configuration' -and $_.Leaf -like '*.vmcx' })[0].Leaf)"
     $config = [System.IO.Path]::Combine("$($Plan.Folder)", 'Virtual Machines', $leaf)
     try { $report = Compare-VM @where -Path $config -Register -ErrorAction Stop }

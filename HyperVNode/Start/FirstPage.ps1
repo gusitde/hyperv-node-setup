@@ -1,7 +1,7 @@
 # The first page: three groups. The helpers come first, each under a letter of its own: what stands around the work
 # (the validation of the first day, the storage, the test VM, the fixes for the VMs, the settings, the logs, the
 # update, the import, the way out). Then the steps of the work, numbered straight through: chapter 1 is the steps 1
-# to 6; chapter 2 (when its folder is in the kit: Start/ChapterTwo.ps1) is the steps 7 to 17. A step has tasks, and a
+# to 6; chapter 2 (when its folder is in the kit: Start/ChapterTwo.ps1) is the steps 7 to 18. A step has tasks, and a
 # task carries the number of its step: task 1.3 is the third task of step 1. The operator types a letter or a
 # number. Nothing is chosen with switches.
 $script:HelpersHeading = 'Helpers'

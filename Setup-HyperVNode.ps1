@@ -34,7 +34,7 @@
     Chapter 1 - The loaner (the steps 1 to 6):
       1  Step 1 - Set up this node      2  Step 2 - Link with the cluster   3  Step 3 - Scan both sides
       4  Step 4 - Create the report     5  Step 5 - Move VMs                6  Step 6 - Migration report
-    Chapter 2 - The new cluster (when the folder AzureLocalCluster is in the kit): the steps 7 to 17.
+    Chapter 2 - The new cluster (when the folder AzureLocalCluster is in the kit): the steps 7 to 18.
     The page shows how the last run of each step ended, and offers the next step to do (Enter
     never offers step 5: you type its number, and that of step 6). A step can be chosen again at any time:
     it reads the server first and does only what is still to do.

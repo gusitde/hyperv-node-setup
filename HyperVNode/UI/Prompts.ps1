@@ -151,7 +151,7 @@ function Write-ChoiceList {
 }
 
 # The keys of a list in words, for the sentence after a wrong answer: "R or X", "R, L or X". Three or more
-# numbers in a row are said as one range: "7 to 17".
+# numbers in a row are said as one range: "7 to 18".
 function Get-ChoiceKeyText {
     param([string[]]$Key)
     $parts = @()
