@@ -491,7 +491,7 @@ warning at the top of this page and the guide chapter on step 5 before you choos
 
 > **Where it is.** Chapter 2 came in release 2.5.0, the first release that holds it. In this build 56
 > of its 69 tasks do their work; the table below names the ones that are still a dry run. This section is brought up
-> to date with every change to chapter 2. Last change: 20 December 2026.
+> to date with every change to chapter 2. Last change: 21 December 2026.
 
 Chapter 1 gets a loaner server ready and moves the first VMs to it. Chapter 2 does the rest of a move
 from an old cluster to a new Azure Local system: it frees one node of the old cluster, builds the new
@@ -586,6 +586,14 @@ a server in the field, and each is a line that the wizard reads before it acts:
 
 **What changed, newest first**
 
+- **21 December 2026: `Setup-AzureLocalCluster.ps1` starts under Windows PowerShell 5.1.** In 2.5.0
+  and 2.5.1 the launcher of chapter 2 ended at once there, with a switch or without one:
+  `FAILED: Cannot find an overload for "Contains" and the argument count: "1".` and exit code 3. The
+  module read which step was meant with a method that the table of a script's parameters does not
+  have. The first page of `Setup-HyperVNode.ps1` was never affected: it started every step of chapter
+  2 all along, and it is the way around the fault in those two releases. The module now reads the
+  names of the parameters from the keys of the table. A test starts the launcher in a real Windows
+  PowerShell 5.1, where one is on the computer: without a switch, with `-Step` and with `-Entry`.
 - **20 December 2026: task 10.5 writes the plan page.** Task 10.5 was a dry run. It now writes
   `HyperV-Node.plan.html` next to the script, for the people who own the VMs: for every VM of the
   old cluster where task 10.3 placed it in the same run (the loaner or the new cluster), in which
