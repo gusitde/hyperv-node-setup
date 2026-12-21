@@ -21,9 +21,9 @@ lose what the wizard saved.
   wizard is open.
 - You know the folder of the wizard. In this page it is `C:\Program Files\HyperV-Node-Setup`.
 - The first lines of the wizard show `V 2.5.0`. With `V 2.4.3`, `V 2.4.4` or `V 2.4.5` the steps are
-  the same: the screen names that version where this page says 2.5.0, and says "phases" where this
-  page says "steps". If they show an older version, go to "If your version is older than 2.4.3"
-  below.
+  the same: the screen names that version where this page says 2.5.0, and the last line of helper U
+  says "phases" where this page says "steps". If they show an older version, go to "If your
+  version is older than 2.4.3" below.
 
 ## Step by step
 
@@ -65,7 +65,7 @@ lose what the wizard saved.
      > [y/N]:
    ```
 
-   Where the three dots stand, the wizard says in four sentences what the update does. A no, or
+   Where the three dots stand, the wizard says in four lines what the update does. A no, or
    Enter, changes nothing and takes you back to the first page.
 
 7. **Wait for the last lines.** The wizard copies the folder as it is to a folder next to it, replaces
@@ -160,9 +160,8 @@ new is in chapter 2:
   Still a dry run: five of the six tasks of step 16, and step 17.
 - **Task 7.7 reads the other requirements of the work** and changes nothing: the tools of this
   server, its way to every node of the old cluster, to the iDRAC of every server of the plan and to
-  those addresses of
-  Microsoft's list that can be tried by address and port (none behind a proxy: task 13.4 reads the
-  way through it), its clock, and the install image.
+  those addresses of Microsoft's list that can be tried by address and port (none behind a proxy:
+  task 13.4 reads the way through it), its clock, and the install image.
 - **Step 7 can now end as not complete (!), where 2.5.0 marked it ~.** Until step 9 has named the
   iDRACs, the time servers and the install image, task 7.7 reads them as NOT CHECKED. Run step 7
   again after step 9.
