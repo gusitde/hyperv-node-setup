@@ -8,8 +8,12 @@
 function Get-ChapterTwoStartStep {
     param([System.Collections.IDictionary]$Bound)
     if ($null -eq $Bound) { return 0 }
-    if ($Bound.Contains('Step')) { return [int]$Bound['Step'] }
-    if ($Bound.Contains('Entry')) { return ([int]$Bound['Entry'] - 13) }
+    # The names are read from the keys. The table of the parameters that a script was started with has no method
+    # Contains that Windows PowerShell 5.1 can call with one argument: the launcher of chapter 2 ended there at once
+    # with "Cannot find an overload for Contains", with a switch or without one (seen on a real server).
+    $given = @($Bound.Keys | ForEach-Object { "$_" })
+    if ($given -contains 'Step') { return [int]$Bound['Step'] }
+    if ($given -contains 'Entry') { return ([int]$Bound['Entry'] - 13) }
     return 0
 }
 
