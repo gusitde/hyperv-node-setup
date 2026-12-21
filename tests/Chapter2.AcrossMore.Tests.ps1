@@ -83,16 +83,17 @@ Describe 'Step 18: the confirmations, the record and what is left' {
     }
 
     # Given APP-VM-01 has moved; When the question of task V.4 is answered with no; Then the VM stays on AZN-01
-    # without a role of AZL-NEW, task V.5 and the line of the VM say so in capitals, the entry says so, and the row of
-    # task 18.4 reads GAPS; So that a VM without a cluster's care is never reported as done; As measured by the role,
-    # the lines, the entry and the row.
+    # without a role of AZL-NEW, task V.5 and the line of the VM say so in capitals, the entry says so (and names the
+    # old disk file that the Enter at task V.7 kept), and the row of task 18.4 reads GAPS; So that a VM without a
+    # cluster's care is never reported as done; As measured by the role, the lines, the entry and the row.
     It 'S-ACROSS-10: a VM that moved and got no role of its new cluster is said so, and the task is not OK' {
         $run = Invoke-AcrossRun -Answers 'y', 'y', 'y', 'y', 'n'
         $text = Get-AcrossText
         Get-AcrossWhere 'APP-VM-01' | Should -BeExactly 'AZN-01'
         $global:HVAcross.Roles['AZL-NEW'].ContainsKey($script:One) | Should -BeFalse
         $text | Should -Match 'WARN checked: APP-VM-01 is on AZN-01 of AZL-NEW alone, running, WITHOUT the care of AZL-NEW'
-        "$(@(Get-HVAcrossRecord)[0].result)" | Should -BeExactly 'moved by copy (it was away for 01:35); it is WITHOUT the care of AZL-NEW'
+        "$(@(Get-HVAcrossRecord)[0].result)" | Should -BeExactly ('moved by copy (it was away for 01:35); it is WITHOUT the care of AZL-NEW; ' +
+            'its old disk files stay on AZL-N1: C:\ClusterStorage\UserStorage_1\APP-VM-01\Virtual Hard Disks\APP-VM-01.vhdx')
         (Get-AcrossRow $run '18.4').Result | Should -BeExactly 'GAPS'
     }
 

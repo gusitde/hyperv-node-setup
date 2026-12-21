@@ -22,7 +22,8 @@ function ConvertTo-AcrossText {
     return "$Value"
 }
 
-# The names of the fields of an entry: all are text, but seconds, which is a whole number.
+# The names of the fields of an entry: all are text, but seconds, which is a whole number, and kept, the old disk
+# files that the move left on the node the VM came from (Get-RecordKept: only paths of virtual disks).
 $script:AcrossEntryKeys = @('id', 'name', 'fromCluster', 'fromNode', 'fromFolder', 'toCluster', 'toNode', 'toFolder', 'startedAt', 'endedAt',
     'result', 'state', 'role')
 
@@ -33,6 +34,7 @@ function ConvertTo-AcrossEntry {
     foreach ($key in $script:AcrossEntryKeys) { $out[$key] = ConvertTo-AcrossText $Entry.$key }
     $out['seconds'] = 0
     if ("$($Entry.seconds)" -match '\A\d{1,9}\z') { $out['seconds'] = [int]"$($Entry.seconds)" }
+    $out['kept'] = @(Get-RecordKept -Value @($Entry.kept | Where-Object { $_ }))
     return $out
 }
 
@@ -71,7 +73,7 @@ function Add-AcrossEntry {
     param($Scan, $Plan, [string]$Role)
     $entry = [ordered]@{ id = "$($Plan.Row.id)"; name = "$($Plan.Row.name)"; fromCluster = "$($Scan.From.Name)"; fromNode = "$($Plan.FromLabel)"
         fromFolder = "$($Plan.Row.path)"; toCluster = "$($Scan.To.Name)"; toNode = "$($Plan.ToLabel)"; toFolder = "$($Plan.Folder)"
-        startedAt = (Get-AcrossNow); endedAt = ''; result = 'started'; state = "$($Plan.Row.state)"; role = $Role; seconds = 0 }
+        startedAt = (Get-AcrossNow); endedAt = ''; result = 'started'; state = "$($Plan.Row.state)"; role = $Role; seconds = 0; kept = @() }
     $record = Read-AcrossRecord
     $record.Moves = @($record.Moves) + @($entry)
     Save-AcrossRecord -Record $record
@@ -80,14 +82,14 @@ function Add-AcrossEntry {
     return $entry
 }
 
-# Closes the entry of a move: how it ended, when, and for how long the VM was away. A record that cannot be
-# written now is said in a WARN line: the move itself is not undone for it.
+# Closes the entry of a move: how it ended, when, for how long the VM was away, and the old disk files that are
+# still at its source. A record that cannot be written now is said in a WARN line: the move itself is not undone.
 function Close-AcrossEntry {
-    param($Entry, [string]$Result, [int]$Seconds = 0)
+    param($Entry, [string]$Result, [int]$Seconds = 0, [string[]]$Kept = @())
     try {
         $record = Read-AcrossRecord
         foreach ($one in @($record.Moves | Where-Object { "$($_.id)" -eq "$($Entry.id)" -and "$($_.startedAt)" -eq "$($Entry.startedAt)" })) {
-            $one['result'] = $Result; $one['endedAt'] = (Get-AcrossNow); $one['seconds'] = $Seconds
+            $one['result'] = $Result; $one['endedAt'] = (Get-AcrossNow); $one['seconds'] = $Seconds; $one['kept'] = @($Kept)
         }
         Save-AcrossRecord -Record $record
     }

@@ -1,10 +1,11 @@
-# Step 5, a move by copy that keeps the old disk files at the source: the six scenarios the owner approved (S-KEEP-01 to S-KEEP-06),
-# one case each, named after its id. Given is the set-up, When the action, Then and As measured by the assertions. The files are real
-# files in the temp folder of the test (Helpers/Extra.MoveKeep.ps1). Fictional names only. ASCII only.
+# Step 5, a move by copy that keeps the old disk files at the source: the six scenarios the owner approved (S-KEEP-01 to S-KEEP-06;
+# S-KEEP-01 as the owner changed it on 21 December 2026: nothing is deleted without the typed word yes), one case each, named after
+# its id. Given is the set-up, When the action, Then and As measured by the assertions. The files are real files in the temp folder of
+# the test (Helpers/Extra.MoveKeep.ps1). Fictional names only. ASCII only.
 
 BeforeAll {
     . (Join-Path $PSScriptRoot 'Helpers/Load.ps1')
-    $script:Ask = 'Keep the old disk files at the source after each move\?'
+    $script:Ask = 'Delete the old disk files at the source after each move\?'
     $script:Choice = 'Remove the old files that earlier moves kept'
     $script:Stamp = '\A\d{4}-\d\d-\d\d \d\d:\d\d UTC[+-]\d\d:\d\d\z'
 }
@@ -13,7 +14,11 @@ AfterAll { Restore-HVEnvironment }
 Describe 'Keep the old disk files at the source' {
     BeforeEach { Initialize-HVKeep }
 
-    It 'S-KEEP-01: a run that moves by copy asks once, after the shut-down question; Enter means no; never for a live pair or the test VM' {
+    # Given a run that moves by copy; When the question about the old disk files is answered with Enter, with y, or with the typed word
+    # yes; Then it is asked once, after the shut-down question, and only the typed word yes deletes them: Enter and y keep them; it is
+    # never asked for a live pair or the test VM; So that no old disk file is deleted without a yes for it; As measured by the
+    # questions asked, their order, the words under the question, and what the run keeps.
+    It 'S-KEEP-01: a run that moves by copy asks once, after the shut-down question; only the typed word yes deletes; never for a live pair or the test VM' {
         $rows = @([pscustomobject]@{ name = 'APP-VM-01'; state = 'Running' }, [pscustomobject]@{ name = 'APP-VM-02'; state = 'Off' })
         $run = New-MoveRun -Cfg $null
         $run.Cluster = 'CLU-01'
@@ -26,13 +31,18 @@ Describe 'Keep the old disk files at the source' {
         $shut.Count | Should -Be 1
         $keep.Count | Should -Be 1
         $keep[0] | Should -BeGreaterThan $shut[0]
-        @(Get-HVConsoleMatch 'A no \(Enter\) does that: the copy at the other side is then the only copy of the VM').Count | Should -Be 1
-        $run.Keep | Should -BeFalse
+        @(Get-HVConsoleMatch 'Any other answer \(Enter too\) leaves the old disk files of every VM of this run where they are').Count | Should -Be 1
+        $run.Keep | Should -BeTrue
         Clear-HVRun
         Set-HVAnswers @('y', 'y')
         Set-MoveRunLive -Run $run -Rows $rows
         @(Get-HVConsoleMatch $script:Ask).Count | Should -Be 1
         $run.Keep | Should -BeTrue
+        Clear-HVRun
+        Set-HVAnswers @('y', 'yes')
+        Set-MoveRunLive -Run $run -Rows $rows
+        @(Get-HVConsoleMatch $script:Ask).Count | Should -Be 1
+        $run.Keep | Should -BeFalse
         Clear-HVRun
         Set-HVAnswers @('y')
         $live = New-MoveRun -Cfg $null

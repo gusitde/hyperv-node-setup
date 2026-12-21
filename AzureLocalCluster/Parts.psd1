@@ -11,6 +11,7 @@
         'Across/Record.ps1',
         'Across/ScanStep.ps1',
         'Across/VmEnd.ps1',
+        'Across/VmLast.ps1',
         'Across/VmSteps.ps1',
         'Across/VmWork.ps1',
         'Azure/Rest.ps1',

@@ -1,6 +1,7 @@
-# The tasks of one VM in task 18.4, V.1 to V.5: check, out of the care of the cluster it leaves, the move by copy,
-# under the care of the cluster that takes it, verify. Each is explained, asked when it changes something, done,
-# and read back, like every task of the wizard. The context of a VM ($Ctx) holds what its tasks share:
+# The tasks of one VM in task 18.4, V.1 to V.7: check, out of the care of the cluster it leaves, the move by copy,
+# under the care of the cluster that takes it, verify, start a VM that was off (V.6), and the old disk files (V.7;
+# both in Across/VmLast.ps1). Each is explained, asked when it changes something, done, and read back, like every
+# task of the wizard. The context of a VM ($Ctx) holds what its tasks share:
 #   Scan, Row, Node   what task 18.2 read, the row of the VM in the list, and the node it is on (Name, Fqdn)
 #   Cfg, Chosen       the settings of the move engine, and the switches chosen for this run
 #   Plan, Role        the plan of the move and the cluster role of the VM, both read by task V.1
@@ -8,6 +9,9 @@
 #   Entry             the entry of the record, written before the first change
 #   RoleRemoved, Started, Moved, CareOn          what was done so far
 #   Seconds, StateBefore, Where                  how long the VM was away, the state it had, and where task V.5 found it
+#   BeatBefore, FromFolder                       its heartbeat and its folder before the move, as task V.1 read them
+#   Verified, KeptLeft, Folders                  task V.5 saw it as it should be; the old disk files still there; the
+#                                                folders that task V.7 deleted
 
 # The context of one VM.
 function New-AcrossVmCtx {
@@ -15,7 +19,8 @@ function New-AcrossVmCtx {
     $node = Get-AcrossRowNode -Scan $Run.Scan -Row $Row
     return @{ Exit = $null; Scan = $Run.Scan; Row = $Row; Node = @{ Name = "$($node.Name)"; Fqdn = "$($node.Fqdn)" }; Cfg = $Run.Cfg
         Chosen = $Run.Chosen; Plan = $null; Role = $null; Reasons = @(); Entry = $null; RoleRemoved = $false; Started = $false; Seconds = 0
-        StateBefore = "$($Row.state)"; Name = "$($Row.name)"; Id = "$($Row.id)"; Moved = $false; CareOn = $false; Where = $null }
+        StateBefore = "$($Row.state)"; Name = "$($Row.name)"; Id = "$($Row.id)"; Moved = $false; CareOn = $false; Where = $null
+        BeatBefore = ''; FromFolder = ''; Verified = $false; KeptLeft = @(); Folders = @() }
 }
 
 # Why a task after V.1 is left out, or '': task V.1 did not read the VM, or it found what stops the move.
@@ -127,7 +132,8 @@ function Get-AcrossCareOnLeftOut {
 function New-AcrossVerifyStep {
     param($Ctx)
     $step = @{ Id = 'V.5'; Name = 'Verify'; Again = $true; Command = 'Get-VM; Get-ClusterResource (reads only)'
-        What = @("reads where $($Ctx.Name) is now, on every node of both clusters and on this server, its state, and its cluster role.")
+        What = @("reads where $($Ctx.Name) is now, on every node of both clusters and on this server, its state, and its cluster role.",
+            'A VM that ran must run again, and answer (heartbeat) when it answered before the move; else this task fails.')
         Why = @('one VM on two servers must never happen, and a move is done only when a read shows its result.') }
     $step.Ready = { param($c, $s) Get-AcrossCareOnLeftOut -Ctx $c }
     $step.Action = { param($c, $s) $c.Where = Find-MoveVM -Id $c.Id -Nodes @(Get-AcrossAllNodes -Scan $c.Scan) }
@@ -139,5 +145,5 @@ function New-AcrossVerifyStep {
 function Get-AcrossVmSteps {
     param($Ctx)
     return @((New-AcrossCheckStep -Ctx $Ctx), (New-AcrossCareOffStep -Ctx $Ctx), (New-AcrossGoStep -Ctx $Ctx), (New-AcrossCareOnStep -Ctx $Ctx),
-        (New-AcrossVerifyStep -Ctx $Ctx))
+        (New-AcrossVerifyStep -Ctx $Ctx), (New-AcrossStartStep -Ctx $Ctx), (New-AcrossOldStep -Ctx $Ctx))
 }

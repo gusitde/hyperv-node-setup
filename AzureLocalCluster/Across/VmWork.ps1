@@ -12,13 +12,18 @@ function Get-AcrossAllNodes {
 
 # The plan of the move of one VM: from its node to the node that takes it, into its folder on the volume, by copy.
 # Refused holds what stops a move by copy (a disk that stands on another disk, two disks of one file name, a card
-# that needs a switch and has none), and Hard says that the VM runs and takes no shut-down from outside.
+# that needs a switch and has none), and Hard says that the VM runs and takes no shut-down from outside. The move
+# keeps the old disk files where they are (Keep): task V.7 deletes them, after the typed word yes, once task V.5 saw
+# the VM where it should be.
 function New-AcrossPlan {
     param($Ctx, $Vm)
     $scan = $Ctx.Scan
     $ends = @{ From = "$($Ctx.Node.Fqdn)"; FromLabel = "$($Ctx.Node.Name)"; To = "$($scan.Node.Fqdn)"; ToLabel = "$($scan.Node.Name)" }
     $plan = New-MovePlan -Row $Ctx.Row -Vm $Vm @ends -Folder (Get-AcrossFolder -Scan $scan -Row $Ctx.Row) -Switches $Ctx.Chosen
     $plan.Direct = $true
+    $plan.Keep = $true
+    $plan.KeepWords = 'its old disk files stay there until task V.7, which deletes them only after the typed word yes'
+    $plan.KeepNote = "Task V.7 deletes them only after the typed word yes, once task V.5 has seen $($Ctx.Name) on $($ends.ToLabel)."
     $plan.Volume = $scan.Volume
     $plan.Root = "$($scan.Volume.Path)"
     $plan.Have = @($scan.Node.Facts.Switches | Where-Object { $_ } | ForEach-Object { "$_" })
@@ -71,6 +76,8 @@ function Invoke-AcrossCheck {
     if (-not $vm) { throw "$($Ctx.Name) is not on $($Ctx.Node.Name) any more: run the scan again" }
     $Ctx.Row = Get-MoveRow -Vm $vm -Fqdn "$($Ctx.Node.Fqdn)" -Side 'cluster' -Label "$($Ctx.Node.Name)"
     $Ctx.StateBefore = "$($Ctx.Row.state)"
+    $Ctx.BeatBefore = "$($vm.Heartbeat)"
+    $Ctx.FromFolder = "$($Ctx.Row.path)"
     $Ctx.Role = Get-MoveRoleState -Cluster "$($Ctx.Scan.From.Address)" -Id $Ctx.Id -Vm $vm
     $plan = New-AcrossPlan -Ctx $Ctx -Vm $vm
     $Ctx.Reasons = @(Get-AcrossCheckReasons -Ctx $Ctx -Plan $plan)
@@ -141,6 +148,7 @@ function Test-AcrossGo {
     $places = @(Get-MovePlaces -Where $where)
     $to = "$($Ctx.Scan.Node.Name)"
     $Ctx.Moved = ($places.Count -eq 1 -and "$($places[0])" -eq $to -and @($where.Unread).Count -eq 0)
+    if ($Ctx.Moved) { $Ctx.KeptLeft = @($Ctx.Plan.Kept | Where-Object { $_ }) }
     $good = "$($Ctx.Name) is on $to alone, with its copied files in $($Ctx.Plan.Folder); it was away for $(Format-StepTime -Seconds $Ctx.Seconds)"
     return (New-StepCheck -Ok $Ctx.Moved -Good $good -Bad "$($Ctx.Name) is $(Get-MoveWhereText -Where $where)")
 }
@@ -163,8 +171,24 @@ function Test-AcrossCareOn {
     return (New-StepCheck -Ok $Ctx.CareOn -Good $good -Bad "$($Ctx.Name) has no cluster role in $($Ctx.Scan.To.Name) ($($role.Why))")
 }
 
-# Reads task V.5 back: the VM is on the node that took it and nowhere else, in the state it had before the move.
-# Without the care of its new cluster the row reads GAPS, and the sentence says so.
+# What keeps the VM from being as it should be on the node that took it, as a sentence, or '': it is in the state it
+# had before the move, and a VM that answered (heartbeat) before the move answers again: a VM can run and still not
+# answer, and a production VM must be seen working, not only switched on.
+function Get-AcrossStateWrong {
+    param($Ctx, $Vm)
+    $to = "$($Ctx.Scan.Node.Name)"
+    $state = "$($Vm.State)"
+    $want = 'Off'
+    if ($Ctx.StateBefore -eq 'Running') { $want = 'Running' }
+    if ($state -ne $want) { return "$($Ctx.Name) was $($Ctx.StateBefore) before the move and is $state on $to now" }
+    if ($want -ne 'Running' -or "$($Ctx.BeatBefore)" -notlike 'Ok*' -or "$($Vm.Heartbeat)" -like 'Ok*') { return '' }
+    return ("$($Ctx.Name) runs on $to, but it does not answer (heartbeat $("$($Vm.Heartbeat)".Trim()); before the move: $($Ctx.BeatBefore)): " +
+        'look at its screen')
+}
+
+# Reads task V.5 back: the VM is on the node that took it and nowhere else, in the state it had before the move, and
+# answering when it answered before (Get-AcrossStateWrong). Without the care of its new cluster the row reads GAPS,
+# and the sentence says so.
 function Test-AcrossVerify {
     param($Ctx)
     $where = $Ctx.Where
@@ -173,12 +197,13 @@ function Test-AcrossVerify {
     $unread = @($where.Unread | Where-Object { $_ })
     if ($unread.Count -gt 0) { return (New-StepCheck -Ok $false -Bad "$($unread -join ', ') could not be asked whether $($Ctx.Name) is there too") }
     if ($places.Count -ne 1 -or "$($places[0])" -ne $to) { return (New-StepCheck -Ok $false -Bad "$($Ctx.Name) is $(Get-MoveWhereText -Where $where)") }
-    $state = "$((Get-MoveVM -Id $Ctx.Id -Fqdn "$($Ctx.Scan.Node.Fqdn)").State)"
-    $want = 'Off'
-    if ($Ctx.StateBefore -eq 'Running') { $want = 'Running' }
-    if ($state -ne $want) { return (New-StepCheck -Ok $false -Bad "$($Ctx.Name) was $($Ctx.StateBefore) before the move and is $state on $to now") }
+    $vm = Get-MoveVM -Id $Ctx.Id -Fqdn "$($Ctx.Scan.Node.Fqdn)"
+    $wrong = Get-AcrossStateWrong -Ctx $Ctx -Vm $vm
+    if ($wrong) { return (New-StepCheck -Ok $false -Bad $wrong) }
+    $Ctx.Verified = $true
     $care = "WITHOUT the care of $($Ctx.Scan.To.Name)"
     if ($Ctx.CareOn) { $care = "under the care of $($Ctx.Scan.To.Name)" }
-    $good = "$($Ctx.Name) is on $to of $($Ctx.Scan.To.Name) alone, $($state.ToLowerInvariant()), $care; it is on no node of $($Ctx.Scan.From.Name) any more"
+    $state = "$($vm.State)".ToLowerInvariant()
+    $good = "$($Ctx.Name) is on $to of $($Ctx.Scan.To.Name) alone, $state, $care; it is on no node of $($Ctx.Scan.From.Name) any more"
     return (New-StepCheck -Ok $true -Good $good -Gaps:(-not $Ctx.CareOn))
 }

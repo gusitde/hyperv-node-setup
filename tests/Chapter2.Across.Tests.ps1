@@ -27,18 +27,20 @@ Describe 'Step 18: VMs move from one Azure Local system to another' {
     }
 
     # Given both clusters stand (AZL-OLD with APP-VM-01 running under its care, AZL-NEW with a workload volume) and
-    # APP-VM-01 is marked; When the yes for that VM is given (the move, the shut-down, each of its tasks); Then the
-    # wizard takes it out of the care of AZL-OLD, moves it by the copy of chapter 1 straight from AZL-N1 to AZN-01 with
-    # every copy compared by its SHA-256, puts it under the care of AZL-NEW and reads it back there alone; So that
-    # each VM is down once and copied once; As measured by where the VM is, the order of the changes, the setting of
-    # the compare, and the entry of the record with the time it was away.
+    # APP-VM-01 is marked; When the yes for that VM is given (the move, the shut-down, each of its tasks, and the typed
+    # yes for its old disk files); Then the wizard takes it out of the care of AZL-OLD, moves it by the copy of chapter 1
+    # straight from AZL-N1 to AZN-01 with every copy compared by its SHA-256, puts it under the care of AZL-NEW, reads it
+    # back there alone, and then deletes the old disk file on AZL-N1; So that each VM is down once and copied once; As
+    # measured by where the VM is, the order of the changes, the setting of the compare, and the entry of the record
+    # with the time it was away and no kept file.
     It 'S-ACROSS-1: a marked VM goes straight to the other cluster by copy, once, and is read back there under its care' {
-        $run = Invoke-AcrossRun -Answers 'y', 'y', 'y', 'y', 'y'
+        $run = Invoke-AcrossRun -Answers 'y', 'y', 'y', 'y', 'y', 'yes'
         $text = Get-AcrossText
         $run.Exit | Should -Be 0 -Because $text
         Get-AcrossWhere 'APP-VM-01' | Should -BeExactly 'AZN-01'
         @($global:HVAcross.Calls) | Should -Be @("role-off AZL-OLD $($script:One)", 'ready APP-VM-01',
-            'copy APP-VM-01 AZL-N1>AZN-01 direct=True verify=hash', 'role-on AZL-NEW APP-VM-01')
+            'copy APP-VM-01 AZL-N1>AZN-01 direct=True verify=hash', 'role-on AZL-NEW APP-VM-01',
+            'delete C:\ClusterStorage\UserStorage_1\APP-VM-01\Virtual Hard Disks\APP-VM-01.vhdx')
         $global:HVAcross.Roles['AZL-OLD'].ContainsKey($script:One) | Should -BeFalse
         $global:HVAcross.Roles['AZL-NEW'][$script:One] | Should -BeExactly 'APP-VM-01'
         # the move engine gets every setting that its move by copy reads, at the default of the settings
@@ -51,6 +53,7 @@ Describe 'Step 18: VMs move from one Azure Local system to another' {
         $entry.Count | Should -Be 1
         "$($entry[0].result)" | Should -BeExactly 'moved by copy (it was away for 01:35)'
         [int]$entry[0].seconds | Should -Be 95
+        @($entry[0].kept).Count | Should -Be 0
         "$($entry[0].fromNode)>$($entry[0].toNode)" | Should -BeExactly 'AZL-N1>AZN-01'
         "$($entry[0].toFolder)" | Should -BeExactly 'C:\ClusterStorage\UserStorage_1\APP-VM-01'
         (Get-AcrossRow $run '18.4').Result | Should -BeExactly 'OK'

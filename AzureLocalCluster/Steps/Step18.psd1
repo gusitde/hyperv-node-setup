@@ -96,10 +96,12 @@
             )
             What = @(
                 'shows the list and lets you mark the VMs that move; they are never typed. Then they move one at',
-                'a time, each through five tasks of its own that are explained and asked: check (V.1), out of',
-                'the care of AZL-OLD (V.2), the move by copy (V.3), under the care of AZL-NEW (V.4), verify',
-                '(V.5). The entry of a VM goes into the record HyperV-Node.cluster-moves.json before anything',
-                'is changed for it. After a VM that failed no further VM is started.'
+                'a time, each through tasks of its own that are explained and asked: check (V.1), out of the',
+                'care of AZL-OLD (V.2), the move by copy (V.3), under the care of AZL-NEW (V.4), verify (V.5: a',
+                'VM that ran must run and answer again), start a VM that was off (V.6, after a yes), and delete',
+                'its old disk files on AZL-OLD (V.7, after the typed word yes; any other answer keeps them). The',
+                'entry of a VM goes into the record HyperV-Node.cluster-moves.json before anything is changed for',
+                'it. After a VM that failed no further VM is started.'
             )
             Why = @(
                 'the workloads leave the old cluster one by one, each only after a read showed that it can,',
@@ -110,7 +112,7 @@
                 'is not started again when its node fails. On AZL-NEW a moved VM is a plain Hyper-V VM: Azure',
                 'does not show it.'
             )
-            Command = 'Remove-ClusterGroup; Stop-VM; copy; Compare-VM -Register; Import-VM; Remove-VM; Start-VM; Add-ClusterVirtualMachineRole'
+            Command = 'Remove-ClusterGroup; Stop-VM; copy; Compare-VM -Register; Import-VM; Remove-VM; Start-VM; Add-ClusterVirtualMachineRole; Remove-Item'
             Shows = @()
             Ask = 'Mark the VMs that move to the other cluster, and move them?'
             Word = ''

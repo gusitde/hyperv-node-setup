@@ -136,6 +136,7 @@ function Get-MoveCopyWords {
     else { $lines += 'it is off, and it is copied as it is.' }
     $old = 'its old disk files removed'
     if ($Plan.Keep) { $old = 'its old disk files stay there, as this run asked: a second copy, named in the record of the moves' }
+    if ($Plan.Keep -and "$($Plan.KeepWords)") { $old = "$($Plan.KeepWords)" }
     $lines += ("its files are copied and compared ($(Format-GB $Plan.Row.usedGB) on disk), it is registered on $to with the same identity, and only " +
         "then is it taken off $from and $old.")
     return $lines

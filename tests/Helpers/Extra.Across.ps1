@@ -11,13 +11,16 @@ $global:HVAcrossOwn = @('Invoke-AcrossScanStep', 'Set-AcrossPlace', 'New-AcrossN
     'Invoke-AcrossMoveStep', 'Invoke-AcrossVm', 'Invoke-FlowSteps', 'Add-MoveListRow', 'Add-AcrossEntry', 'Add-AcrossResult', 'Set-AcrossEntry',
     'Set-AcrossGoText', 'New-AcrossVmCtx', 'New-AcrossCheckStep', 'New-AcrossCareOffStep', 'New-AcrossGoStep', 'New-AcrossCareOnStep',
     'New-AcrossVerifyStep', 'New-AcrossPutBackStep', 'New-AcrossPlan', 'New-MovePlan', 'Set-MoveCopyPlan', 'Invoke-AcrossCheck',
-    'Invoke-AcrossCareOff', 'Invoke-AcrossGo', 'Invoke-AcrossCareOn')
-# May: the three parts of step 18 that call what changes something, each call after the question of its task, and all
-# of them the wizard's own functions of chapter 1: the cluster commands are installed on this server (task 18.1); the
-# cluster role of a VM is removed in the cluster it leaves (task V.2), the VM is moved by the move by copy (task V.3),
-# and a role is made for it in the cluster that takes it (task V.4); or again in the cluster it did not leave (task R.1).
+    'Invoke-AcrossCareOff', 'Invoke-AcrossGo', 'Invoke-AcrossCareOn', 'New-AcrossStartStep', 'New-AcrossOldStep', 'Set-AcrossOldText')
+# May: the four parts of step 18 that call what changes something, each call after the question of its task: the
+# cluster commands are installed on this server (task 18.1); the cluster role of a VM is removed in the cluster it
+# leaves (task V.2), the VM is moved by the move by copy (task V.3), and a role is made for it in the cluster that
+# takes it (task V.4), or again in the cluster it did not leave (task R.1), each through the wizard's own functions of
+# chapter 1; and the old disk files that the move kept are deleted, with the folders of the VM that they leave empty,
+# after the typed word yes of task V.7.
 $global:HVAcrossMay = @{ 'Across/ScanStep.ps1' = @('Install-ClusterTools')
-    'Across/VmWork.ps1' = @('Add-ClusterVMRole', 'Invoke-MoveCopySteps', 'Remove-ClusterVMGroup'); 'Across/VmEnd.ps1' = @('Add-ClusterVMRole') }
+    'Across/VmWork.ps1' = @('Add-ClusterVMRole', 'Invoke-MoveCopySteps', 'Remove-ClusterVMGroup'); 'Across/VmEnd.ps1' = @('Add-ClusterVMRole')
+    'Across/VmLast.ps1' = @('Remove-AcrossEmptyFolders', 'Remove-AcrossOldFiles', 'Remove-Item') }
 
 # One VM as the move engine reads it (Get-MoveRows): the facts that its rules judge, all fit for a move unless changed.
 function global:New-HVAcrossRow {
@@ -53,7 +56,8 @@ function global:Set-HVAcross {
         Rows = @((New-HVAcrossRow -Name 'APP-VM-01' -Id $one), (New-HVAcrossRow -Name 'APP-VM-02' -Id $two -On 'AZL-N2' -State 'Off' -Clustered $false))
         Roles = @{ 'AZL-OLD' = @{ $one = 'APP-VM-01' }; 'AZL-NEW' = @{} }; Volumes = @($volume); Sku = @{}; Closed445 = @(); Unknown = @()
         Cloud = 'no'; CopyFails = ''; FolderState = 'none'; FolderFiles = @(); Switches = @('ConvergedSwitch(compute)'); NodeSwitches = @{}
-        Tools = $true; Seconds = 95; Refuse = @(); Place = ''; Guesses = @(); Controllers = @('dc-01.corp.example'); DcFails = $false }
+        Tools = $true; Seconds = 95; Refuse = @(); Place = ''; Guesses = @(); Controllers = @('dc-01.corp.example'); DcFails = $false
+        Old = @{}; OldBlind = $false; Silent = @(); StaysOff = @() }
 }
 
 # The node of a full name, and the cluster of a node.
@@ -71,7 +75,10 @@ function global:Get-HVAcrossVm {
     if (-not $row) { return $null }
     $cluster = Get-HVAcrossClusterOf -Node "$($row.computer)"
     $role = $global:HVAcross.Roles[$cluster].ContainsKey($Id)
-    return [pscustomobject]@{ Name = "$($row.name)"; VMId = [guid]$Id; State = "$($row.state)"; IsClustered = $role }
+    $beat = ''
+    if ($row.running) { $beat = 'OkApplicationsHealthy' }
+    if ($row.running -and "$($row.computer)" -eq 'AZN-01' -and $global:HVAcross.Silent -contains "$($row.name)") { $beat = 'NoContact' }
+    return [pscustomobject]@{ Name = "$($row.name)"; VMId = [guid]$Id; State = "$($row.state)"; IsClustered = $role; Heartbeat = $beat }
 }
 
 # The cluster role of a VM as Get-MoveRoleState answers.
@@ -98,6 +105,10 @@ function global:Invoke-HVAcrossCopy {
     $row = @($global:HVAcross.Rows | Where-Object { "$($_.id)" -eq "$($Plan.Row.id)" })[0]
     $row.computer = "$($Plan.ToLabel)"
     $row.path = "$($Plan.Folder)"
+    if ($global:HVAcross.StaysOff -contains "$($row.name)") { $row.state = 'Off'; $row.running = $false }
+    if ($Plan.Keep) { $Plan.Kept = @($row.files | ForEach-Object { "$($_.Path)" }) }
+    foreach ($kept in @($Plan.Kept)) { $global:HVAcross.Old["$kept"] = [int64]21474836480 }
+    if ($Plan.Keep) { Write-MoveKept -Plan $Plan -Old @($Plan.Kept | ForEach-Object { @{ Source = "$_" } }) }
     return [int]$global:HVAcross.Seconds
 }
 
@@ -162,6 +173,26 @@ function global:Install-HVAcrossChanges {
         return @{ Code = 0; Rows = $marked }
     }
     Mock Show-ReportPages { }
+    Install-HVAcrossOld
+}
+
+# The VM that is started by task V.6, and the old disk files that a move kept (Old: path -> bytes), each looked at
+# and deleted in the world alone (a path that the world does not hold goes to the real command).
+function global:Install-HVAcrossOld {
+    Mock Start-MoveCopyVM {
+        [void]$global:HVAcross.Calls.Add("start $($Plan.Row.name)")
+        $row = @($global:HVAcross.Rows | Where-Object { "$($_.id)" -eq "$($Plan.Row.id)" })[0]
+        $row.state = 'Running'; $row.running = $true
+    }
+    Mock Get-MoveKeptFile {
+        $state = 'gone'
+        if ($global:HVAcross.Old.ContainsKey("$Path")) { $state = 'there' }
+        if ($global:HVAcross.OldBlind) { $state = 'unread' }
+        @{ Path = "$Path"; Open = "$Path"; State = $state; Bytes = [int64]$global:HVAcross.Old["$Path"] }
+    }
+    Mock Remove-Item -ParameterFilter { $global:HVAcross.Old.ContainsKey("$LiteralPath") } {
+        [void]$global:HVAcross.Calls.Add("delete $LiteralPath"); $global:HVAcross.Old.Remove("$LiteralPath")
+    }
 }
 
 # The clusters by their names and the directory of the domain: the cluster that a name or a node answers for (a name

@@ -10,21 +10,23 @@ $script:MoveKeepChoice = 'Remove the old files that earlier moves kept'
 
 # What is said under the question of a run.
 $script:MoveKeepWords = @(
-    'A move by copy removes the old disk files at the source once the copy is compared, registered at the other side and started.',
-    'A no (Enter) does that: the copy at the other side is then the only copy of the VM, apart from your backups.',
-    'A yes leaves the old disk files of every VM of this run where they are: a second copy, which takes its room there.',
+    'A move by copy can delete the old disk files at the source once the copy is compared, registered at the other side and started.',
+    'Type yes for that: the copy at the other side is then the only copy of the VM, apart from your backups.',
+    'Any other answer (Enter too) leaves the old disk files of every VM of this run where they are: a second copy, which takes its room there.',
     "The record of the moves names them, and '$script:MoveKeepChoice' on the page of step 5 removes them later.")
 
-# The question of a run that moves by copy, asked once, after the question about running VMs: keep
-# the old disk files at the source? Enter means no, which removes them as before. Not asked, and
-# $false, for a pair of servers that moves VMs live, and when no marked VM will move (each of them
-# runs, and the run has a no to shutting running VMs down). The trip of the test VM never asks it.
+# The question of a run that moves by copy, asked once, after the question about running VMs: delete
+# the old disk files at the source after each move? Only the typed word yes deletes them: any other
+# answer, Enter too, keeps them (owner, 21 December 2026: nothing is deleted without a yes for it).
+# Returns whether they are kept. Not asked, and $false, for a pair of servers that moves VMs live, and
+# when no marked VM will move (each of them runs, and the run has a no to shutting running VMs down).
+# The trip of the test VM never asks it.
 function Confirm-KeepOldFiles {
     param($Run, [object[]]$Rows)
     if ("$($Run.Method)" -ne 'copy') { return $false }
     $moving = @($Rows | Where-Object { $_ -and -not ("$($_.state)" -eq 'Running' -and "$($Run.Live)" -eq 'no') })
     if ($moving.Count -eq 0) { return $false }
-    return [bool](Read-YesNo -Question 'Keep the old disk files at the source after each move?' -Why $script:MoveKeepWords)
+    return (-not [bool](Read-TypedYes -Question 'Delete the old disk files at the source after each move?' -Why $script:MoveKeepWords))
 }
 
 # True when a text is the path of a kept file as the record takes it: a drive path that
@@ -62,7 +64,9 @@ function Write-MoveKept {
         if (@($Plan.Kept) -notcontains "$($file.Source)") { $said += ' The record of the moves cannot name this path: remove the file by hand later.' }
         Write-Line 'WARN' $said
     }
-    Write-Line 'INFO' "The record of the moves names them: '$script:MoveKeepChoice' on the page of step 5 removes them once the VM is seen working."
+    $note = "The record of the moves names them: '$script:MoveKeepChoice' on the page of step 5 removes them once the VM is seen working."
+    if ("$($Plan.KeepNote)") { $note = "$($Plan.KeepNote)" }
+    Write-Line 'INFO' $note
 }
 
 # After the move command of a task: the files that the plan kept go into the entry of the move when

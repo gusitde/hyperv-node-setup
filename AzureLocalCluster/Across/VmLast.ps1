@@ -1,0 +1,124 @@
+# Tasks V.6 and V.7 of one VM in task 18.4, after task V.5 has seen it on the node that took it. These are production
+# VMs: nothing is started and nothing is deleted without an answer for it, and Enter is no. V.6 starts a VM that was
+# off before its move, after a yes: it may be off on purpose. V.7 deletes the old disk files that the move by copy
+# kept on the node the VM came from, after the typed word yes, and then the folders of the VM there that they leave
+# empty. Any other answer leaves the files: the line of the VM and the record of the step name them.
+
+# Why task V.6 or V.7 is left out, or '': the halt of V.1, the move was not made, or task V.5 did not see the VM on
+# the node that took it as it should be there.
+function Get-AcrossAfterLeftOut {
+    param($Ctx)
+    $left = Get-AcrossCareOnLeftOut -Ctx $Ctx
+    if ($left) { return $left }
+    if (-not $Ctx.Verified) { return "task V.5 did not see $($Ctx.Name) on $($Ctx.Scan.Node.Name) as it should be there" }
+    return ''
+}
+
+# V.6: a VM that was off before its move is started, after a yes. Not shown for a VM that ran: task V.3 started it
+# again, and task V.5 read it running.
+function New-AcrossStartStep {
+    param($Ctx)
+    $to = "$($Ctx.Scan.Node.Name) of $($Ctx.Scan.To.Name)"
+    $step = @{ Id = 'V.6'; Name = 'Start it'; Changes = 'clustervm'; OnNo = 'skip'; Applies = ("$($Ctx.StateBefore)" -ne 'Running')
+        Ask = "$($Ctx.Name) was off before its move: start it on $to now?"
+        Command = "Start-VM -VM (Get-VM -Id $(ConvertTo-QuotedLiteral $Ctx.Id) -ComputerName $(ConvertTo-QuotedLiteral "$($Ctx.Scan.Node.Fqdn)"))"
+        What = @("starts $($Ctx.Name) on $to. It was off before its move, and the move left it off.")
+        Why = @('a VM that is off may be off on purpose: it is started only after a yes. A no (Enter) leaves it off.')
+        Risk = @("$($Ctx.Name) runs from now on, with its network cards as task V.1 showed them.") }
+    $step.Ready = { param($c, $s) Get-AcrossAfterLeftOut -Ctx $c }
+    $step.Action = { param($c, $s) Start-MoveCopyVM -Plan $c.Plan -Cfg $c.Cfg -Beat '' }
+    $step.Check = { param($c, $s) Test-AcrossStarted -Ctx $c }
+    return (New-FlowStep @step)
+}
+
+# Reads task V.6 back: the VM runs on the node that took it.
+function Test-AcrossStarted {
+    param($Ctx)
+    $to = "$($Ctx.Scan.Node.Name)"
+    $state = "$((Get-MoveVM -Id $Ctx.Id -Fqdn "$($Ctx.Scan.Node.Fqdn)").State)"
+    return (New-StepCheck -Ok ($state -eq 'Running') -Good "$($Ctx.Name) runs on $to now" -Bad "$($Ctx.Name) is $state on $to, it does not run")
+}
+
+# V.7: the old disk files on the node that the VM came from, which the move by copy kept there. Deleted after the
+# typed word yes, and only once task V.5 saw the VM where it should be. Any other answer (Enter too) leaves them.
+function New-AcrossOldStep {
+    param($Ctx)
+    $from = "$($Ctx.Node.Name)"
+    $to = "$($Ctx.Scan.Node.Name) of $($Ctx.Scan.To.Name)"
+    $step = @{ Id = 'V.7'; Name = 'The old disk files'; Changes = 'cluster'; Marks = @('DELETES FILES'); Typed = $true; OnNo = 'skip'; Again = $true
+        Ask = "Delete the old disk files of $($Ctx.Name) on ${from}?"
+        Why = @("$($Ctx.Name) is on $to now, with its copied files, and task V.5 saw it there. These files are the copy that its move",
+            "kept on ${from}: a way back, until you have seen the VM work.")
+        Risk = @('It cannot be taken back: the files are deleted, not put into a recycle bin.',
+            "Afterwards the copy on $to is the only copy of $($Ctx.Name), apart from your backups.") }
+    $step.Ready = { param($c, $s) Set-AcrossOldText -Ctx $c -Step $s }
+    $step.Action = { param($c, $s) Remove-AcrossOldFiles -Ctx $c }
+    $step.Check = { param($c, $s) Test-AcrossOldGone -Ctx $c }
+    return (New-FlowStep @step)
+}
+
+# The old disk files that the move kept, each as it is now on the node the VM came from (Get-MoveKeptFile: there, gone,
+# or unread).
+function Get-AcrossOldFiles {
+    param($Ctx)
+    return @(@($Ctx.Plan.Kept | Where-Object { $_ }) | ForEach-Object { Get-MoveKeptFile -Fqdn "$($Ctx.Node.Fqdn)" -Path "$_" })
+}
+
+# Completes task V.7 before its head is shown: each old file as it is now, with its size, and the command. Returns why
+# the task is left out, or ''.
+function Set-AcrossOldText {
+    param($Ctx, $Step)
+    $left = Get-AcrossAfterLeftOut -Ctx $Ctx
+    if ($left) { return "${left}: its old disk files stay on $($Ctx.Node.Name)" }
+    $there = @(Get-AcrossOldFiles -Ctx $Ctx | Where-Object { $_.State -ne 'gone' })
+    if ($there.Count -eq 0) { return "no old disk file of $($Ctx.Name) is left on $($Ctx.Node.Name)" }
+    $Step.What = @("deletes the $($there.Count) old disk file(s) of $($Ctx.Name) on $($Ctx.Node.Name) that its move kept:") +
+        @($there | ForEach-Object { "$($_.Path) ($(Format-MoveFileSize $_.Bytes))" }) +
+        @("Then the folders of $($Ctx.Name) there that they leave empty. Nothing else is touched.")
+    $Step.Command = @($there | ForEach-Object { "Remove-Item -LiteralPath $(ConvertTo-QuotedLiteral "$($_.Open)") -Force" }) -join '; '
+    return ''
+}
+
+# The work of task V.7: every kept file is looked at again right before it is deleted; when one cannot be looked at,
+# nothing is deleted. Then the folders of the VM that are left empty (Remove-AcrossEmptyFolders).
+function Remove-AcrossOldFiles {
+    param($Ctx)
+    $now = @(Get-AcrossOldFiles -Ctx $Ctx)
+    $blind = @($now | Where-Object { $_.State -eq 'unread' } | ForEach-Object { "$($_.Path)" })
+    if ($blind.Count -gt 0) { throw "$($blind -join '; ') could not be looked at now. Nothing was deleted." }
+    $there = @($now | Where-Object { $_.State -eq 'there' })
+    foreach ($file in $there) { Remove-Item -LiteralPath $file.Open -Force -ErrorAction Stop }
+    $folders = @($now | ForEach-Object { [System.IO.Path]::GetDirectoryName("$($_.Open)") })
+    if ("$($Ctx.FromFolder)") { $folders += ConvertTo-MoveCopyPath -Fqdn "$($Ctx.Node.Fqdn)" -Path (Join-Path "$($Ctx.FromFolder)" 'Virtual Machines') }
+    $Ctx.Folders = @(Remove-AcrossEmptyFolders -Name $Ctx.Name -Folders $folders)
+}
+
+# The folders that a VM leaves empty on the node it came from once its old disk files are deleted. A folder is deleted
+# only when it holds nothing and it is the VM's own folder (it bears the VM's name) or lies right in it: any other
+# folder stays, empty or not. Seen on a real run: the folder of the VM was left with two empty folders in it. Returns
+# the folders that were deleted.
+function Remove-AcrossEmptyFolders {
+    param([string]$Name, [string[]]$Folders)
+    $parents = @($Folders | Where-Object { $_ } | ForEach-Object { [System.IO.Path]::GetDirectoryName("$_") })
+    $own = @($parents | Where-Object { $_ -and [System.IO.Path]::GetFileName($_) -ieq $Name } | Select-Object -Unique)
+    $inner = @($Folders | Where-Object { $_ -and $own -contains [System.IO.Path]::GetDirectoryName("$_") } | Select-Object -Unique)
+    $gone = @()
+    foreach ($dir in @($inner) + @($own)) {
+        if (-not [System.IO.Directory]::Exists($dir)) { continue }
+        if (@(Get-ChildItem -LiteralPath $dir -Force -ErrorAction Stop).Count -gt 0) { continue }
+        Remove-Item -LiteralPath $dir -Force -ErrorAction Stop
+        $gone += $dir
+    }
+    return $gone
+}
+
+# Reads task V.7 back: every old disk file that the move kept is gone. What is still there stays named for the line
+# of the VM and the record.
+function Test-AcrossOldGone {
+    param($Ctx)
+    $left = @(Get-AcrossOldFiles -Ctx $Ctx | Where-Object { $_.State -ne 'gone' } | ForEach-Object { "$($_.Path)" })
+    $Ctx.KeptLeft = $left
+    $good = "the old disk files of $($Ctx.Name) on $($Ctx.Node.Name) are deleted"
+    if (@($Ctx.Folders).Count -gt 0) { $good += ", and the $(@($Ctx.Folders).Count) folder(s) that they left empty" }
+    return (New-StepCheck -Ok ($left.Count -eq 0) -Good $good -Bad "still there, or not to be looked at: $($left -join '; ')")
+}

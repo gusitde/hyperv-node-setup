@@ -59,7 +59,8 @@ function Restore-AcrossCare {
     return "; it is left on $($Ctx.Node.Name) WITHOUT the care of $from"
 }
 
-# The VM is on the node that took it, and nowhere else.
+# The VM is on the node that took it, and nowhere else. Old disk files that are still on the node it came from (task
+# V.7 was answered no, or did not come up) are named in its line and in its entry of the record.
 function Close-AcrossMoved {
     param($Run, $Ctx, [string]$Word)
     $text = 'moved by copy (it was off)'
@@ -67,7 +68,9 @@ function Close-AcrossMoved {
     $kind = 'moved'
     if (-not $Ctx.CareOn) { $text += "; it is WITHOUT the care of $($Ctx.Scan.To.Name)"; $kind = 'left' }
     if ($Word) { $text += "; $Word"; $kind = 'failed' }
-    if ($Ctx.Entry) { Close-AcrossEntry -Entry $Ctx.Entry -Result $text -Seconds $Ctx.Seconds }
+    $kept = @($Ctx.KeptLeft | Where-Object { $_ })
+    if ($kept.Count -gt 0) { $text += "; its old disk files stay on $($Ctx.Node.Name): $($kept -join '; ')" }
+    if ($Ctx.Entry) { Close-AcrossEntry -Entry $Ctx.Entry -Result $text -Seconds $Ctx.Seconds -Kept $kept }
     Add-AcrossResult -Run $Run -Name $Ctx.Name -On "$($Ctx.Scan.Node.Name)" -Kind $kind -Text $text -Seconds $Ctx.Seconds
 }
 
