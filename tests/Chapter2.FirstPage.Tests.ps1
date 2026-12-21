@@ -85,7 +85,7 @@ Describe 'The first page in three groups' {
         foreach ($part in @(Get-ChapterTwoParts)) { . $part }
         $fromData = @(Get-ChapterTwoEntries | ForEach-Object { "$($_.Key)) " + (Get-StepPageLine -Number $_.Key -Title $_.Title -Said 'not run yet') })
         $onFirst | Should -Be $fromData
-        $onFirst.Count | Should -Be 11
+        $onFirst.Count | Should -Be 12
         Set-HVAnswers @('X')
         Read-ChapterTwoChoice | Should -Be 0
         $own = $global:HVConsole -join "`n"

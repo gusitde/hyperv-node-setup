@@ -23,7 +23,7 @@ Describe 'The lines of the first page' {
     }
     It 'the steps are numbered straight through: the six of chapter 1, then the twelve of chapter 2' {
         $entries = @(Get-FirstPageEntries -State @{})
-        $entries.Count | Should -Be 17
+        $entries.Count | Should -Be 18
         @($entries | Select-Object -First 6 | ForEach-Object { $_.Phase }) | Should -Be @(1, 2, 3, 4, 5, 6)
         @($entries | Select-Object -First 6 | ForEach-Object { $_.Action }) | Should -Be @('', '', '', '', '', '')
         @($entries | Select-Object -Skip 6 | ForEach-Object { $_.Action } | Sort-Object -Unique) | Should -Be @('chapter2')

@@ -223,7 +223,7 @@ Describe 'Check the rights: the helper R of the first page' {
         $line = '     R) Day 0: validate this server and this account before anything else (it only reads)'
         @($global:HVConsole | Where-Object { $_ -ceq $line }).Count | Should -Be 1
         @($global:HVConsole | Where-Object { $_ -match '^     X\) Exit$' }).Count | Should -Be 1
-        @(Get-FirstPageEntries -State @{}).Count | Should -Be 17
+        @(Get-FirstPageEntries -State @{}).Count | Should -Be 18
     }
     It 'an answer that is neither a number of the list nor a letter is asked again, and the letters are named' {
         Set-HVAnswers @('q', 'R')

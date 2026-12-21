@@ -35,7 +35,7 @@ Describe 'Chapter 2 as a dry run' {
                 @($step.Why).Count | Should -BeGreaterThan 0 -Because "$($step.Id) Why"
             }
         }
-        @($entries | ForEach-Object { @($_.Tasks).Count } | Measure-Object -Sum).Sum | Should -Be 69
+        @($entries | ForEach-Object { @($_.Tasks).Count } | Measure-Object -Sum).Sum | Should -Be 73
     }
 
     It 'S-C2DRY-2: a task with a typed word other than yes names what is typed, and a task without a question has no word' {
