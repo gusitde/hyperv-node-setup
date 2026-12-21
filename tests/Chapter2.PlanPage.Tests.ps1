@@ -64,7 +64,7 @@ BeforeAll {
     }
     $script:New = 'the new cluster (RUN-N1)'
     $script:Old = 'the loaner (LOANER)'
-    $script:See = 'above; then choose step 10 again.'
+    $script:See = '; then choose step 10 again.'
     $script:No = 'NOT CHECKED|no wave in this run: '
 }
 AfterAll {
@@ -79,25 +79,26 @@ Describe 'Step 10, task 10.5: the plan page' {
 
     # Given task 10.3 (gate B) placing every VM of the old cluster whole in this run, on the loaner or on the first
     # server of the new cluster: VMs whose order by memory is not their order by disks, VMs that are off (one with
-    # more memory at its start than any VM that runs, four with equal disks and names that a language of Windows
-    # sorts in its own way: a hyphen, a capital, an underscore), and two that the directory names as domain controllers; and then VMs that only the
-    # order by disk space places; When the step runs, task 10.5 last; Then it writes HyperV-Node.plan.html with one
-    # row per VM (its wave and its place in the wave, its name, where it runs now, where it goes, its memory and
-    # disks): wave 1 holds the VMs placed on the new cluster, wave 2 those placed on the loaner, each wave the largest
-    # first (the memory that a VM takes there, none while it is off; then its disks; then its name by its
-    # characters); every domain controller is a wave of its own after them; the page reads ready, the row of the task
-    # is OK with the VMs, the waves and the lines counted, and nothing is changed; So that the people who own the VMs
-    # read one page and know when their VM moves; As measured by the rows, the waves and the order on the page,
-    # against a plan written out in the test.
+    # more memory at its start than any VM that runs, five with equal disks and names that a language of Windows
+    # sorts in its own way: a hyphen, capitals, an underscore), and two that the directory names as domain
+    # controllers; then VMs that only the order by disk space places; then a first server too small for any VM; When
+    # the step runs, task 10.5 last; Then it writes HyperV-Node.plan.html with one row per VM (its wave and its place
+    # in the wave, its name, where it runs now, where it goes, its memory and disks): wave 1 holds the VMs placed on
+    # the new cluster, wave 2 those placed on the loaner (a wave without a VM is said), each wave the largest first
+    # (the memory that a VM takes there, none while it is off; then its disks; then its name by its characters);
+    # every domain controller is a wave of its own after them; the page reads ready, the row of the task is OK with
+    # the VMs, the waves and the lines counted, and nothing is changed; So that the people who own the VMs read one
+    # page and know when their VM moves; As measured by the rows, the waves and the order on the page, against a plan
+    # written out in the test.
     It 'S-PLAN-1: wave 1 is the new cluster, wave 2 the loaner, each the largest first; each domain controller alone, last' {
         Set-WaveWorld
         $global:HVPlan.Vms['vm-b'].UsedGB = 300.0
         Add-WaveVm -Name 'off-big' -On 'RUN-N2' -MemoryGB 32 -DiskGB 30 -State 'Off'
-        foreach ($name in 'Coop', 'co-op') { Add-WaveVm -Name $name -On 'RUN-N2' -State 'Off' }
+        foreach ($name in 'Coop', 'co-op', 'COOP') { Add-WaveVm -Name $name -On 'RUN-N2' -State 'Off' }
         foreach ($name in 'off_a', 'off1a') { Add-WaveVm -Name $name -On 'RUN-N1' -State 'Off' }
         $run = Invoke-HVPlanRun -Ids '10.1', '10.2', '10.3', '10.4', '10.5'
         @($run.Rows | ForEach-Object { $_.Result }) | Should -Be @('OK', 'OK', 'OK', 'OK', 'OK')
-        (Get-WaveRow $run).Detail | Should -Be 'the plan page is there: 10 VM(s) in 4 wave(s); 18 lines, 18 OK, 0 MISSING, 0 NOT CHECKED'
+        (Get-WaveRow $run).Detail | Should -Be 'the plan page is there: 11 VM(s) in 4 wave(s); 19 lines, 19 OK, 0 MISSING, 0 NOT CHECKED'
         $html = Get-WaveHtml
         $html | Should -Match '<h1>The plan of the move from AZL-RUN: where each VM goes, and when</h1>'
         $html | Should -Match '<span class="pill ok">ready</span>'
@@ -106,18 +107,19 @@ Describe 'Step 10, task 10.5: the plan page' {
         $html | Should -Not -Match 'No VM is in wave'
         $html | Should -Match 'Made on \d{4}-\d\d-\d\d \d\d:\d\d by Setup-HyperVNode \d+\.\d+\.\d+, from what step 10 read and placed in this run\.'
         $plan = @("1|1 of 2|vm-a|RUN-N1|$script:New|8.09 GB|100 GB", "1|2 of 2|vm-b|RUN-N1|$script:New|4.05 GB|300 GB",
-            "2|1 of 6|vm-c|RUN-N2|$script:Old|16.15 GB|200 GB", "2|2 of 6|off-big|RUN-N2|$script:Old|off|30 GB",
-            "2|3 of 6|co-op|RUN-N2|$script:Old|off|20 GB", "2|4 of 6|Coop|RUN-N2|$script:Old|off|20 GB",
-            "2|5 of 6|off1a|RUN-N1|$script:Old|off|20 GB", "2|6 of 6|off_a|RUN-N1|$script:Old|off|20 GB",
+            "2|1 of 7|vm-c|RUN-N2|$script:Old|16.15 GB|200 GB", "2|2 of 7|off-big|RUN-N2|$script:Old|off|30 GB",
+            "2|3 of 7|co-op|RUN-N2|$script:Old|off|20 GB", "2|4 of 7|COOP|RUN-N2|$script:Old|off|20 GB",
+            "2|5 of 7|Coop|RUN-N2|$script:Old|off|20 GB", "2|6 of 7|off1a|RUN-N1|$script:Old|off|20 GB",
+            "2|7 of 7|off_a|RUN-N1|$script:Old|off|20 GB",
             "3|1 of 1|dc-2 (domain controller)|RUN-N1|$script:New|2.04 GB|40 GB", "4|1 of 1|dc-1 (domain controller)|RUN-N2|$script:Old|6.07 GB|60 GB")
         Get-WaveTable -Html $html | Should -Be $plan
         $lines = Get-WaveLines -Html $html
-        $lines['GB-4'] | Should -Be 'OK|each of the 10 VM(s) fits whole: 7 on LOANER, 3 on RUN-N1; 2 GB of memory and 10 GB of disk space stay free on each|'
+        $lines['GB-4'] | Should -Be 'OK|each of the 11 VM(s) fits whole: 8 on LOANER, 3 on RUN-N1; 2 GB of memory and 10 GB of disk space stay free on each|'
         $dcs = 'OK|the directory names 3: DC-1.corp.example, dc-2.corp.example, dc-9.corp.example; VMs with such a name, each alone in a wave of '
         $dcs += 'its own, last: dc-1, dc-2; no VM has the name of dc-9.corp.example (a VM that runs one of them under another name is not told: '
         $lines['DC-1'] | Should -Be ($dcs + 'move it alone and last all the same)|')
         $lines['V-1'] | Should -Be "OK|wave 1, 1 of 2: to $script:New; it runs on RUN-N1 now|"
-        $lines['V-10'] | Should -Be "OK|wave 4, 1 of 1: to $script:Old; it runs on RUN-N2 now; a domain controller: alone in its wave, after every other VM|"
+        $lines['V-11'] | Should -Be "OK|wave 4, 1 of 1: to $script:Old; it runs on RUN-N2 now; a domain controller: alone in its wave, after every other VM|"
         @($global:HVDrain.Calls).Count | Should -Be 0
         Reset-WaveWorld
         $global:HVDrain.Vms = @((New-HVDrainVm -Name 'vm-a' -On 'RUN-N2' -MemoryGB 44), (New-HVDrainVm -Name 'vm-b' -On 'RUN-N2' -State 'Off'))
@@ -127,14 +129,20 @@ Describe 'Step 10, task 10.5: the plan page' {
         $global:HVPlan.Drives['RUN-N1'] = @((New-HVPlanDrive -GB 820), (New-HVPlanDrive -GB 820))
         $null = Invoke-HVPlanRun -Ids '10.1', '10.3', '10.5'
         Get-WaveTable -Html (Get-WaveHtml) | Should -Be @("1|1 of 1|vm-a|RUN-N2|$script:New|44.37 GB|400 GB", "2|1 of 1|vm-b|RUN-N2|$script:Old|off|900 GB")
+        Reset-WaveWorld
+        $global:HVDrain.Nodes['RUN-N1'].TotalGB = 11
+        $null = Invoke-HVPlanRun -Ids '10.1', '10.3', '10.5'
+        $html = Get-WaveHtml
+        $html | Should -Match 'No VM is in wave 1 in this plan\.'
+        @(Get-WaveTable -Html $html | ForEach-Object { ($_ -split '\|')[0, 2] -join ' ' }) | Should -Be @('2 vm-c', '2 vm-a', '2 vm-b')
     }
 
     # Given gate B that did not place every VM in this run: first task 10.3 is not in the run; then a VM has more
     # virtual processors than either server has logical processors, so that it fits nowhere; then the disks of a VM
-    # cannot be read, so that it is placed without them and its place is not checked; and then task 10.1 is not in the
-    # run either; When task 10.5 runs; Then the page names each VM as NOT CHECKED, with why no VM has a wave and the
-    # line that says what sets it right, gives none a wave, and does not read as ready; the line of task 10.3 stands
-    # on the page once, with its own result; the row of task 10.5 says that the page was written, and reads GAPS
+    # cannot be read, so that its place is not checked; then a node and the first server do not answer (the line of the
+    # domain controllers then reads NOT CHECKED too: one may run there); and then task 10.1 is not in the run; When task 10.5
+    # runs; Then the page names each VM as NOT CHECKED, with why no VM has a wave and what to do, gives none a wave,
+    # and does not read as ready; the row of task 10.5 says that the page was written, and reads GAPS
     # without task 10.3, while the row of task 10.3 judges its own line; without task 10.1 the task is left out with
     # the reason and writes no page; So that no VM is planned on a guess; As measured by the page verdict, the rows of
     # the page and the row of the task.
@@ -146,11 +154,11 @@ Describe 'Step 10, task 10.5: the plan page' {
         (Get-WaveRow $run).Detail | Should -Be $text
         $html = Get-WaveHtml
         $html | Should -Match '<span class="pill info">open</span>'
-        $html | Should -Match 'No VM has a wave in this run: task 10\.3 did not place the VMs\. What was checked, below, says what sets it right\.'
+        $html | Should -Match 'No VM has a wave in this run: task 10\.3 did not place the VMs\. Set right what line T-10\.3 says; then choose step 10'
         @(Get-WaveTable -Html $html).Count | Should -Be 0
         $lines = Get-WaveLines -Html $html
         $lines['T-10.3'] | Should -Be 'NOT CHECKED|it did not read in this run|Choose step 10 again, with task 10.3.'
-        $want = "$($script:No)task 10.3 did not place the VMs|Set right what line T-10.3 says, $script:See"
+        $want = "$($script:No)task 10.3 did not place the VMs|Set right what line T-10.3 says$script:See"
         foreach ($k in 1..5) { $lines["V-$k"] | Should -Be $want }
         Reset-WaveWorld
         Set-WaveWorld
@@ -163,7 +171,7 @@ Describe 'Step 10, task 10.5: the plan page' {
         $html | Should -Match '<span class="pill warn">not ready</span>'
         $lines = Get-WaveLines -Html $html
         $lines['GB-4'] | Should -Match '^MISSING\|no server has room for vm-c .*\|A VM with more virtual processors than a server has logical processors'
-        $want = "$($script:No)line GB-4 of task 10.3 reads MISSING|Set right what line GB-4 says, $script:See"
+        $want = "$($script:No)line GB-4 of task 10.3 reads MISSING|Set right what line GB-4 says$script:See"
         foreach ($k in 1..5) { $lines["V-$k"] | Should -Be $want }
         Reset-WaveWorld
         Set-WaveWorld
@@ -175,8 +183,17 @@ Describe 'Step 10, task 10.5: the plan page' {
         $html = Get-WaveHtml
         $html | Should -Match '<span class="pill info">open</span>'
         @(Get-WaveTable -Html $html).Count | Should -Be 0
-        $want = "$($script:No)line GB-4 of task 10.3 reads NOT CHECKED|Set right what line GB-4 says, $script:See"
+        $want = "$($script:No)line GB-4 of task 10.3 reads NOT CHECKED|Set right what line GB-4 says$script:See"
         (Get-WaveLines -Html $html)['V-2'] | Should -Be $want
+        Reset-WaveWorld
+        Set-WaveWorld
+        Set-HVPlanOtherServer
+        foreach ($name in 'RUN-N2', 'OLD-N1') { $global:HVPlan.Unread[$name] = "$name does not answer" }
+        $half = Invoke-HVPlanRun -Ids '10.1', '10.2', '10.3', '10.4', '10.5'
+        (Get-WaveRow $half).Detail | Should -Be 'the plan page is there: 3 VM(s) in 0 wave(s); 11 lines, 0 OK, 0 MISSING, 11 NOT CHECKED'
+        $dcs = 'NOT CHECKED|the directory names 3: DC-1.corp.example, dc-2.corp.example, dc-9.corp.example; VMs with such a name, each alone in a '
+        $dcs += 'wave of its own, last: dc-2; the VMs of OLD-N1, RUN-N2 were not read: a domain controller may be among them|Run step 10 again when '
+        (Get-WaveLines -Html (Get-WaveHtml))['DC-1'] | Should -Be ($dcs + 'every server of the plan is read: a domain controller may run on one that was not.')
         Reset-WaveWorld
         $none = Invoke-HVPlanRun -Ids '10.5'
         (Get-WaveRow $none).Result | Should -Be 'SKIP'
@@ -227,7 +244,7 @@ Describe 'Step 10, task 10.5: the plan page' {
         $found = 'the domain controllers of the domain could not be read (The specified domain either does not exist or could not be contacted.): '
         $do = 'Choose step 10 again where the directory of the domain answers: domain controllers move one at a time, and last.'
         $lines['DC-1'] | Should -Be "NOT CHECKED|$($found)no VM is taken for one, and none gets a wave|$do"
-        $want = "$($script:No)the domain controllers are not known (line DC-1)|Set right what line DC-1 says, $script:See"
+        $want = "$($script:No)the domain controllers are not known (line DC-1)|Set right what line DC-1 says$script:See"
         foreach ($k in 1..5) { $lines["V-$k"] | Should -Be $want }
         Reset-WaveWorld
         Set-WaveWorld

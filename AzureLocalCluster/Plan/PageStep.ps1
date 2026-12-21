@@ -4,7 +4,7 @@
 # not read: as the page of task 7.8, it never reads as ready on less than the step. A VM has a wave only when what
 # the waves stand on is there: line GB-4 of task 10.3 reads OK (every VM placed whole, with disks that were read), a
 # place was kept for every VM, and the directory of the domain named its domain controllers. Else no VM has a wave:
-# each reads NOT CHECKED and points to the line that says what sets it right. As tasks 7.8 and 9.4 do, the row of the
+# each reads NOT CHECKED and names the line that must be set right first. As tasks 7.8 and 9.4 do, the row of the
 # task says whether the page was written: a line that another task read is judged in the row of that task. The row
 # reads GAPS for what no other row says: a task of the step that did not read, and what this task itself could not
 # read. The task changes nothing, on no server.
@@ -56,11 +56,25 @@ function Get-PlanStepLines {
     }
 }
 
+# The servers whose VMs task 10.1 could not read: nodes of the old cluster that did not answer, and the server that
+# starts the new cluster when it was not read (it may be no node of the old cluster, with VMs of its own).
+function Get-PlanUnreadServers {
+    param($Plan)
+    $names = @($Plan.Problems.Keys | ForEach-Object { "$_" })
+    $first = $Plan.First
+    if ($first -and $first.Facts) { return @(Get-PlanNameOrder -Names $names) }
+    $name = 'the server that starts the new cluster'
+    if ($first -and "$($first.Name)") { $name = "$($first.Name)" }
+    if ($names -notcontains $name) { $names += $name }
+    return @(Get-PlanNameOrder -Names $names)
+}
+
 # The domain controllers as one line. OK: the names that the directory gives, the VMs that have one of them, and the
 # names that no VM has (a VM that runs such a controller under another name is not told). NOT CHECKED when the
-# directory could not be read or named none: no VM is then taken for a domain controller, and none gets a wave.
+# directory could not be read or named none (no VM is then taken for a domain controller, and none gets a wave),
+# and when the VMs of a server were not read: a domain controller may be among them, so no name is said to have no VM.
 function Get-PlanControllerLine {
-    param($Read, [object[]]$Rows)
+    param($Plan, $Read, [object[]]$Rows)
     $text = 'The domain controllers of the domain are read, and told among the VMs by their names'
     if ("$($Read.Why)") {
         $found = "the domain controllers of the domain could not be read ($($Read.Why)): no VM is taken for one, and none gets a wave"
@@ -70,9 +84,15 @@ function Get-PlanControllerLine {
     $names = @($Read.Names)
     $all = @($Rows | Where-Object { $_ } | ForEach-Object { "$($_.name)" })
     $vms = @(Get-PlanNameOrder -Names @($all | Where-Object { Test-PlanController -Name $_ -Controllers $names }))
-    $other = @($names | Where-Object { -not (Test-PlanController -Name "$_" -Controllers $all) })
     $found = "the directory names $($names.Count): $($names -join ', ')"
     if ($vms.Count -gt 0) { $found += "; VMs with such a name, each alone in a wave of its own, last: $($vms -join ', ')" }
+    $unread = @(Get-PlanUnreadServers -Plan $Plan)
+    if ($unread.Count -gt 0) {
+        $found += "; the VMs of $($unread -join ', ') were not read: a domain controller may be among them"
+        $do = 'Run step 10 again when every server of the plan is read: a domain controller may run on one that was not.'
+        return (New-ChapterTwoLine -Id 'DC-1' -Text $text -Result 'NOT CHECKED' -Found $found -Do $do)
+    }
+    $other = @($names | Where-Object { -not (Test-PlanController -Name "$_" -Controllers $all) })
     $told = 'a VM that runs one of them under another name is not told: move it alone and last all the same'
     if ($other.Count -gt 0) { $found += "; no VM has the name of $($other -join ', ') ($told)" }
     return (New-ChapterTwoLine -Id 'DC-1' -Text $text -Result 'OK' -Found $found)
@@ -80,22 +100,23 @@ function Get-PlanControllerLine {
 
 # Why no VM has a wave in this run, as @{ Kind; Found; Do }, or $null when the waves stand. Kind: task (task 10.3 did
 # not read), gate (its line GB-4 does not read OK), kept (it kept no place for every VM) or directory (the domain
-# controllers are not known). Do points to the line of the page that says what sets it right.
+# controllers are not known). Do says what to do: to set right what a line of the page says, or, when no place was
+# kept, to choose the step again.
 function Get-PlanNoWave {
     param($Plan, $Gate, $Read, [object[]]$Rows)
-    $see = "Set right what line $($Gate.Id) says, above; then choose step 10 again."
+    $see = "Set right what line $($Gate.Id) says; then choose step 10 again."
     if ("$($Gate.Id)" -ne 'GB-4') { return @{ Kind = 'task'; Found = 'task 10.3 did not place the VMs'; Do = $see } }
     if ("$($Gate.Result)" -ne 'OK') { return @{ Kind = 'gate'; Found = "line GB-4 of task 10.3 reads $($Gate.Result)"; Do = $see } }
     $kept = @($Plan.Placed | Where-Object { $_ }).Count
     $vms = @($Rows | Where-Object { $_ }).Count
     if ($kept -ne $vms) { return @{ Kind = 'kept'; Found = "task 10.3 kept a place for $kept of the $vms VM(s)"; Do = 'Choose step 10 again.' } }
-    $controllers = 'Set right what line DC-1 says, above; then choose step 10 again.'
+    $controllers = 'Set right what line DC-1 says; then choose step 10 again.'
     if ("$($Read.Why)") { return @{ Kind = 'directory'; Found = 'the domain controllers are not known (line DC-1)'; Do = $controllers } }
     return $null
 }
 
 # One VM on the page as a line, by its place on the page ($K): with its wave, OK, with where it goes and when;
-# without one, NOT CHECKED, with why no VM has a wave and the line that says what sets it right.
+# without one, NOT CHECKED, with why no VM has a wave and what to do.
 function Get-PlanVmLine {
     param([int]$K, $Row, $Entry, $NoWave)
     $text = "$($Row.name) has a place and a wave"
@@ -131,10 +152,11 @@ function Get-PlanWaveRows {
     }
 }
 
-# The note over the waves: the rule, with the waves that hold no VM in this plan; or why no VM has a wave.
+# The note over the waves: the rule, with the waves that hold no VM in this plan; or why no VM has a wave, and what
+# to do.
 function Get-PlanWavesNote {
     param($Plan, [object[]]$Entries, $NoWave)
-    if ($NoWave) { return "No VM has a wave in this run: $($NoWave.Found). What was checked, below, says what sets it right." }
+    if ($NoWave) { return "No VM has a wave in this run: $($NoWave.Found). $($NoWave.Do)" }
     $note = "Wave 1 holds the VMs that go to the new cluster ($($Plan.First.Name)), wave 2 the VMs that go to the loaner ($($Plan.Here.Name)), "
     $note += 'each wave the largest first (by the memory that a VM takes there, none while it is off; then by what its disks hold). From '
     $note += 'wave 3 on, each domain controller alone, one at a time, last. A domain controller is told by its name, as the directory of '
@@ -182,7 +204,7 @@ function Invoke-PlanPageStep {
     $none = Get-PlanNoWave -Plan $plan -Gate $gate -Read $read -Rows $rows
     $entries = @()
     if (-not $none) { $entries = @(Get-PlanWaves -Placed @($plan.Placed) -Controllers @($read.Names)) }
-    $lines = @($checked + @(Get-PlanControllerLine -Read $read -Rows $rows) + @(Get-PlanVmLines -Rows $rows -Entries $entries -NoWave $none))
+    $lines = @($checked + @(Get-PlanControllerLine -Plan $plan -Read $read -Rows $rows) + @(Get-PlanVmLines -Rows $rows -Entries $entries -NoWave $none))
     $Step.Data.Page = Write-PlanPage -Plan $plan -Lines $lines -Entries $entries -NoWave $none
     $Step.Data.Lines = $lines
     $Step.Data.Vms = $rows.Count
