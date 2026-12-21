@@ -108,7 +108,8 @@ function Invoke-PlanReadStep {
     param($Ctx, $Step)
     $ask = @{ Question = 'Which cluster is the old cluster, whose workloads move?'; Ask = 'The name of the old cluster' }
     $found = Get-DrainClusterOfChoice @ask
-    $plan = @{ Cluster = $found.Cluster; Via = $found.Via; Node = ''; Gone = ''; Nodes = @{}; Problems = @{}; Here = $null; First = $null; Lines = @() }
+    $plan = @{ Cluster = $found.Cluster; Via = $found.Via; Node = ''; Gone = ''; Nodes = @{}; Problems = @{}; Here = $null; First = $null
+        Lines = @(); Placed = $null }
     Set-PlanNode -Plan $plan
     Write-Line 'INFO' "$($found.Cluster.Name), its nodes and this server are read. Nothing is changed."
     Read-PlanNodes -Plan $plan

@@ -489,7 +489,7 @@ warning at the top of this page and the guide chapter on step 5 before you choos
 
 ## Chapter 2: build the new Azure Local cluster
 
-> **Where it is.** Chapter 2 came in release 2.5.0, the first release that holds it. In this build 55
+> **Where it is.** Chapter 2 came in release 2.5.0, the first release that holds it. In this build 56
 > of its 69 tasks do their work; the table below names the ones that are still a dry run. This section is brought up
 > to date with every change to chapter 2. Last change: 20 December 2026.
 
@@ -517,14 +517,14 @@ session, and through that server's iDRAC. Nothing is typed by hand beside it.
 
 A task is **real** (it does its work) or a **dry run** (it shows what it will do and asks its
 question, and changes nothing). The first page marks a step that still has dry tasks with `~`. In
-this build 55 of the 69 tasks are real:
+this build 56 of the 69 tasks are real:
 
 | Step | What it does | In this build |
 | --- | --- | --- |
 | 7 Check the requirements | Installs the PowerShell tools of Microsoft on the loaner after a yes, signs in to Azure for this window, lets you choose the subscription, the resource group and the place in Active Directory from lists, and reads whether the subscription and the person who does the work are ready | every task real: among them the rights of the account on this server and on the nodes of the old cluster, what else this server needs (its tools, the way to every node, iDRAC and address of Azure, its clock, the install image), and the last one, which writes what the step read as the page `HyperV-Node.rights.html` |
 | 8 Give the rights | For the administrator: gives the person who does the work exactly the rights of a deployment, in Azure, in Active Directory and on the servers, each explained, asked, read back and recorded | every task real: the list of what will be given is a page, written before anything is given; the account of the work is made an administrator of this server and of the nodes of the old cluster where it is not one yet |
 | 9 Set the parameters | Asks the names, the addresses and the time servers of the new cluster, writes them into one parameters file, and reads whether the names and addresses are free and the time servers answer | every task real: the last one writes every value and what was checked as the page `HyperV-Node.newcluster.html` |
-| 10 Check the plan | Reads both sides as they are now (every node of the old cluster with its VMs, this server, and the server that starts the new cluster with its data drives) and makes three sums: can the first node be freed, do this server and the first server hold every VM, each whole on one of them, and can the first server start a cluster alone | 4 of 5 real; it changes nothing, and a sum that does not fit stops nothing here |
+| 10 Check the plan | Reads both sides as they are now (every node of the old cluster with its VMs, this server, and the server that starts the new cluster with its data drives) and makes three sums: can the first node be freed, do this server and the first server hold every VM, each whole on one of them, and can the first server start a cluster alone; then writes where each VM goes, and in which wave | every task real: the last one writes the plan as the page `HyperV-Node.plan.html`; it changes nothing, and a sum that does not fit stops nothing here |
 | 11 Pause one node | Reads the old cluster, records what is on the node, pauses the node with drain after its name was typed, takes it out of the VM placement of Azure Local, verifies, and resumes it when the step is chosen again | every task real |
 | 12 Hand over the paused node | Names the paused node as a server of the plan. The node stays a paused member of the old cluster | every task real: it reads that the old cluster holds without the node, finds its server by the service tag, and writes the name it is reached by today |
 | 13 Check a server | Reads the server, lets Microsoft's own checker judge its hardware and its way to Azure, reads its cables by LLDP, and writes what it read as report pages: readiness, firewall, and the switch and cables | every task real; it erases nothing |
@@ -547,6 +547,10 @@ a server in the field, and each is a line that the wizard reads before it acts:
   and every sum of the step is made from that read: no figure comes from an earlier scan. Its sums
   use the same rules as the steps that act on them (the placement of step 11, the sums of the moves
   of chapter 1), every VM is placed whole, and it stops nothing itself.
+- **A VM moves in a wave, and a domain controller alone.** The plan page of task 10.5 puts the VMs
+  that go to the new cluster first, then those that go to the loaner, each wave the largest first;
+  each domain controller is a wave of its own, one at a time, last. When the placement of gate B
+  does not read OK, no VM has a wave, and the page does not read as ready.
 - **A node is paused only when the others can carry everything.** Every running VM must fit whole on
   another node with memory to spare, every VM must be a role of the cluster, and the others must hold
   the cluster alone. One line that is MISSING stops the step before its question.
@@ -581,6 +585,19 @@ a server in the field, and each is a line that the wizard reads before it acts:
 
 **What changed, newest first**
 
+- **20 December 2026: task 10.5 writes the plan page.** Task 10.5 was a dry run. It now writes
+  `HyperV-Node.plan.html` next to the script, for the people who own the VMs: for every VM of the
+  old cluster where task 10.3 placed it in the same run (the loaner or the new cluster), in which
+  wave it moves, and at which place in the wave. First come the VMs that go to the new cluster,
+  then those that go to the loaner, a wave each, the largest first (by the memory that a VM takes
+  there, then by what its disks hold); then each domain controller alone, in a wave of its own, one
+  at a time, last. A domain controller is told by its name, as the directory of the domain names
+  its controllers: a VM that runs one under another name is not told. A VM has a wave only when
+  the line of task 10.3 that places every VM whole reads OK in that run: else the page names each
+  VM as MISSING or NOT CHECKED with what sets it right, gives none a wave, and does not read as
+  ready. When the directory does not answer, the page says so in a line that reads NOT CHECKED and
+  takes no VM for a domain controller. The task asks nothing and changes no server. With it every
+  task of step 10 is real.
 - **20 December 2026: step 12 hands over the paused node.** Step 12 was a dry run. Task 12.1 now
   reads, without a change, that the node that step 11 paused (its record) is still paused, owns no
   VM and no role that a drain moves, is out of the VM placement, that the other nodes hold the cluster (as task 11.1

@@ -117,20 +117,24 @@
                 'WRITES ONE FILE'
             )
             What = @(
-                'writes HyperV-Node.plan.html next to the script: for every VM where it goes (the loaner or',
-                'the new cluster), in which wave, and in which order. Domain controllers go one at a time,',
-                'and last.'
+                'writes HyperV-Node.plan.html next to the script: for every VM where task 10.3 placed it in',
+                'this run (the loaner or the new cluster), in which wave, and in which order: first the VMs',
+                'that go to the new cluster, then those that go to the loaner, a wave each, the largest',
+                'first; then each domain controller, as the directory of the domain names them, alone in a',
+                'wave of its own, one at a time, last. A VM has a wave only when the line of task 10.3 that',
+                'places every VM whole reads OK in this run: else the page says for each VM what sets it',
+                'right, and does not read as ready. It reads no server and changes none.'
             )
             Why = @(
                 'the people who own the VMs read one page and know when their VM moves.'
             )
             Risk = @()
-            Command = '(writes one HTML file; no server is touched)'
+            Command = 'the domain controllers, from the directory of the domain (reads only); writes one HTML file'
             Shows = @()
             Ask = ''
             Word = ''
             Hint = ''
-            Reads = 'the plan page is there: 14 VMs in 4 waves'
+            Reads = 'the plan page is there: 14 VM(s) in 4 wave(s); 16 lines, 16 OK, 0 MISSING, 0 NOT CHECKED'
         }
     )
 }

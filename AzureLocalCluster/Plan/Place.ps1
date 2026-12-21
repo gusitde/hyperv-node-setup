@@ -7,9 +7,12 @@
 # largest first by memory, then by disk space) find no placement and nothing proves that none exists, the line is
 # NOT CHECKED: a placement may still exist. Drives of the first server that are not known (Plan/Drives.ps1) can
 # only change its disk space: they turn a shortfall of disk space into NOT CHECKED, never one of memory or processors.
+# Where a placement that finds a place for every VM puts each VM is kept with the plan, for the plan page of task 10.5.
 
 # The two places, each with what it can still take. Open names the resource of a place that may be larger than it
-# was read: the disk space of the first server when some of its drives are not known.
+# was read: the disk space of the first server when some of its drives are not known. Side names the place for the
+# plan page (loaner: this server; new: the first server of the new cluster), and Placed holds the VMs that a
+# placement gives it.
 function Get-PlanPlaces {
     param($Plan, $Room)
     $memory = [double]$script:PlanKeep.MemoryGB
@@ -17,10 +20,10 @@ function Get-PlanPlaces {
     $open = @('', 'Disk')[[int](@(Get-PlanUnknownDrives -Drives @($Plan.First.Drives)).Count -gt 0)]
     $hereCpu = [math]::Floor([double]$Plan.Here.Logical * $Room.Ratio) - [int]$Plan.Here.CpuNow
     $here = @{ Name = "$($Plan.Here.Name)"; Memory = $Room.HereMemory - $memory; Disk = [double]$Room.HereDisk - $disk; Cpu = $hereCpu
-        Logical = [int]$Plan.Here.Logical; Vms = 0; Open = '' }
+        Logical = [int]$Plan.Here.Logical; Vms = 0; Open = ''; Side = 'loaner'; Placed = @() }
     $firstCpu = [math]::Floor([double]$Plan.First.Facts.Logical * $Room.Ratio)
     $first = @{ Name = "$($Plan.First.Name)"; Memory = $Room.FirstMemory - $memory; Disk = [double]$Room.FirstDisk - $disk; Cpu = $firstCpu
-        Logical = [int]$Plan.First.Facts.Logical; Vms = 0; Open = $open }
+        Logical = [int]$Plan.First.Facts.Logical; Vms = 0; Open = $open; Side = 'new'; Placed = @() }
     return @($here, $first)
 }
 
@@ -66,7 +69,8 @@ function Get-PlanOverSums {
 }
 
 # Places every VM whole, one after the other, the largest first by $By (Memory or Disk), each on the place that has
-# the most of that room left for it. Returns the VMs that found no place.
+# the most of that room left for it. Returns the VMs that found no place. Each place keeps the VMs that it takes, in
+# Placed.
 function Get-PlanPlacement {
     param([object[]]$Rows, [object[]]$Places, [string]$By)
     $other = @{ Memory = 'Disk'; Disk = 'Memory' }[$By]
@@ -78,8 +82,17 @@ function Get-PlanPlacement {
         if ($fit.Count -eq 0) { $left += $row; continue }
         foreach ($key in 'Memory', 'Disk', 'Cpu') { $fit[0][$key] = [double]$fit[0][$key] - [double]$need[$key] }
         $fit[0].Vms += 1
+        $fit[0].Placed += $row
     }
     return $left
+}
+
+# Where a placement that found a place for every VM put each one: @{ Row; To; Side } each, To the name of its server.
+function Get-PlanPlacedVms {
+    param([object[]]$Places)
+    foreach ($place in $Places) {
+        foreach ($row in @($place.Placed)) { @{ Row = $row; To = "$($place.Name)"; Side = "$($place.Side)" } }
+    }
 }
 
 # One VM in words: what it needs.
@@ -134,7 +147,8 @@ function Get-PlanPlacedLine {
 }
 
 # GB-4: every VM whole on one of the two servers. A sum over the two can say yes where neither has room for the
-# largest VM: a move carries a VM whole to one server.
+# largest VM: a move carries a VM whole to one server. Where each VM goes is kept with the plan ($Plan.Placed) when
+# every VM has a place.
 function Get-PlanPlaceLine {
     param($Plan, [object[]]$Rows, $Room)
     $vms = @($Rows | Where-Object { $_ })
@@ -145,7 +159,9 @@ function Get-PlanPlaceLine {
     if ($short) { return $short }
     foreach ($by in 'Memory', 'Disk') {
         $try = @($places | ForEach-Object { $_.Clone() })
-        if (@(Get-PlanPlacement -Rows $vms -Places $try -By $by).Count -eq 0) { return (Get-PlanPlacedLine -Rows $vms -Places $try) }
+        if (@(Get-PlanPlacement -Rows $vms -Places $try -By $by).Count -gt 0) { continue }
+        $Plan.Placed = @(Get-PlanPlacedVms -Places $try)
+        return (Get-PlanPlacedLine -Rows $vms -Places $try)
     }
     $found = "no way to place each of the $($vms.Count) VM(s) whole was found, the largest first by memory and by disk space; one may "
     $found += "still exist: each fits alone, and the sums fit; $(Get-PlanKeptText)"
