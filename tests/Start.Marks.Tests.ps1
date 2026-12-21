@@ -163,7 +163,7 @@ Describe 'The marks of the first page' {
         $state['3'].PSObject.Properties['dry'] | Should -BeNullOrEmpty
         $file = Get-Content -LiteralPath $global:HVPhaseStatePath -Raw | ConvertFrom-Json
         $note = [pscustomobject]@{ code = 0; at = 'then' }
-        foreach ($other in '0', '18', '19', '31') { $file | Add-Member -NotePropertyName $other -NotePropertyValue $note }
+        foreach ($other in '0', '19', '20', '31') { $file | Add-Member -NotePropertyName $other -NotePropertyValue $note }
         ConvertTo-Json -InputObject $file -Depth 3 | Set-Content -LiteralPath $global:HVPhaseStatePath -Encoding UTF8
         @((Read-PhaseState).Keys | Sort-Object { [int]$_ }) | Should -Be @('3', '7', '17')
     }
