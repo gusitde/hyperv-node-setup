@@ -43,7 +43,7 @@ lose what the wizard saved.
    ```
 
    ```
-   9EAF4084804B871D8631E02B86D501BB026FF4EE15ED69DC5B35BAE1DCC109ED
+   EE550A4A6AC72AE89FC9FC06F47C7C2DF63AD5CC0813C51A3352EC6635246C2F
    ```
 
 3. **Unblock the zip** if Windows shows **Unblock** in its properties (right-click, Properties).
@@ -63,7 +63,7 @@ lose what the wizard saved.
 
    ```
      INFO  The zip C:\Users\you\Downloads\HyperV-Node-Setup-2.6.0.zip holds version 2.6.0. This folder (C:\Program Files\HyperV-Node-Setup) holds version 2.5.2.
-     INFO  SHA-256 of the zip: 9EAF4084804B871D8631E02B86D501BB026FF4EE15ED69DC5B35BAE1DCC109ED
+     INFO  SHA-256 of the zip: EE550A4A6AC72AE89FC9FC06F47C7C2DF63AD5CC0813C51A3352EC6635246C2F
 
      Put version 2.6.0 into this folder?
      ...
