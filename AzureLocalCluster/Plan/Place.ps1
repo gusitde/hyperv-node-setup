@@ -148,7 +148,7 @@ function Get-PlanPlacedLine {
 
 # GB-4: every VM whole on one of the two servers. A sum over the two can say yes where neither has room for the
 # largest VM: a move carries a VM whole to one server. Where each VM goes is kept with the plan ($Plan.Placed) when
-# every VM has a place.
+# every VM has a place, by whichever of the two orders placed them. Each try starts with places that hold no VM.
 function Get-PlanPlaceLine {
     param($Plan, [object[]]$Rows, $Room)
     $vms = @($Rows | Where-Object { $_ })
@@ -158,7 +158,7 @@ function Get-PlanPlaceLine {
     $short = Get-PlanPlaceShort -Plan $Plan -Rows $vms -Places $places
     if ($short) { return $short }
     foreach ($by in 'Memory', 'Disk') {
-        $try = @($places | ForEach-Object { $_.Clone() })
+        $try = @($places | ForEach-Object { $copy = $_.Clone(); $copy.Placed = @(); $copy })
         if (@(Get-PlanPlacement -Rows $vms -Places $try -By $by).Count -gt 0) { continue }
         $Plan.Placed = @(Get-PlanPlacedVms -Places $try)
         return (Get-PlanPlacedLine -Rows $vms -Places $try)

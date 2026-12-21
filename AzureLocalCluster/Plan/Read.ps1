@@ -140,5 +140,5 @@ function Get-ChapterTwoPlanDrives {
 # (dc01.corp.example). Throws when this server is in no domain, or when its directory does not answer.
 function Get-ChapterTwoPlanControllers {
     $domain = [System.DirectoryServices.ActiveDirectory.Domain]::GetComputerDomain()
-    return @($domain.DomainControllers | ForEach-Object { "$($_.Name)" } | Where-Object { $_ } | Sort-Object)
+    return @($domain.DomainControllers | ForEach-Object { "$($_.Name)" } | Where-Object { $_ })
 }

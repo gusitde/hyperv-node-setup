@@ -548,9 +548,10 @@ a server in the field, and each is a line that the wizard reads before it acts:
   use the same rules as the steps that act on them (the placement of step 11, the sums of the moves
   of chapter 1), every VM is placed whole, and it stops nothing itself.
 - **A VM moves in a wave, and a domain controller alone.** The plan page of task 10.5 puts the VMs
-  that go to the new cluster first, then those that go to the loaner, each wave the largest first;
-  each domain controller is a wave of its own, one at a time, last. When the placement of gate B
-  does not read OK, no VM has a wave, and the page does not read as ready.
+  that go to the new cluster in wave 1 and those that go to the loaner in wave 2, each wave the
+  largest first; from wave 3 on, each domain controller is a wave of its own, one at a time, last.
+  No VM has a wave unless gate B placed every VM and the domain controllers are known, and the page
+  never reads as ready on less than step 10 read.
 - **A node is paused only when the others can carry everything.** Every running VM must fit whole on
   another node with memory to spare, every VM must be a role of the cluster, and the others must hold
   the cluster alone. One line that is MISSING stops the step before its question.
@@ -588,15 +589,15 @@ a server in the field, and each is a line that the wizard reads before it acts:
 - **20 December 2026: task 10.5 writes the plan page.** Task 10.5 was a dry run. It now writes
   `HyperV-Node.plan.html` next to the script, for the people who own the VMs: for every VM of the
   old cluster where task 10.3 placed it in the same run (the loaner or the new cluster), in which
-  wave it moves, and at which place in the wave. First come the VMs that go to the new cluster,
-  then those that go to the loaner, a wave each, the largest first (by the memory that a VM takes
-  there, then by what its disks hold); then each domain controller alone, in a wave of its own, one
-  at a time, last. A domain controller is told by its name, as the directory of the domain names
-  its controllers: a VM that runs one under another name is not told. A VM has a wave only when
-  the line of task 10.3 that places every VM whole reads OK in that run: else the page names each
-  VM as MISSING or NOT CHECKED with what sets it right, gives none a wave, and does not read as
-  ready. When the directory does not answer, the page says so in a line that reads NOT CHECKED and
-  takes no VM for a domain controller. The task asks nothing and changes no server. With it every
+  wave it moves, and at which place in the wave. Wave 1 is the VMs that go to the new cluster, wave
+  2 those that go to the loaner, each wave the largest first (by the memory that a VM takes there,
+  then by what its disks hold, then by name); from wave 3 on, each domain controller alone, one at
+  a time, last. A domain controller is told by its name, as the directory of the domain names its
+  controllers; the page lists the controllers whose name no VM has, because a VM that runs one
+  under another name is not told. The page carries every line of tasks 10.2 to 10.4, and never
+  reads as ready on less than the step read. A VM has a wave only when task 10.3 placed every VM
+  whole and the directory named the domain controllers: else no VM has one, and each points to the
+  line that says what sets it right. The task asks nothing and changes no server. With it every
   task of step 10 is real.
 - **20 December 2026: step 12 hands over the paused node.** Step 12 was a dry run. Task 12.1 now
   reads, without a change, that the node that step 11 paused (its record) is still paused, owns no
