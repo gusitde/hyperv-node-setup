@@ -1,12 +1,9 @@
 # Step 10 of chapter 2, task 10.5 for real: the plan page (S-PLAN-1 to S-PLAN-5). The task writes
 # HyperV-Node.plan.html: where task 10.3 placed each VM of the old cluster in this run, and in which wave it moves.
-# Wave 1 is the VMs that go to the new cluster, wave 2 those that go to the loaner, each the largest first; from wave
-# 3 on, each domain controller alone, last. Tasks 10.1 to 10.4 run for real on the stand-ins of
-# Helpers/Extra.Plan.ps1 (the cluster of Helpers/Extra.Drain.ps1): what they hand to task 10.5 is their own. The
-# directory of the domain is a mock of Get-ChapterTwoPlanControllers. Every expected plan is written out here, worked
-# out by hand from the rule of gate B (the largest first by memory, each VM on the server with the most memory left;
-# LOANER takes its free memory less 2 GB, RUN-N1 150 GB). No test reaches a real cluster or a real directory.
-# Fictional names only. ASCII only.
+# Tasks 10.1 to 10.4 run for real on the stand-ins of Helpers/Extra.Plan.ps1 (the cluster of Helpers/Extra.Drain.ps1);
+# the directory of the domain is a mock of Get-ChapterTwoPlanControllers. Every expected plan is written out here, by
+# hand from the rule of gate B (the largest first by memory, each VM on the server with the most memory left; LOANER
+# takes its free memory less 2 GB, RUN-N1 150 GB). No test reaches a real cluster. Fictional names only. ASCII only.
 
 BeforeAll {
     . (Join-Path $PSScriptRoot 'Helpers/Load.ps1')
@@ -112,7 +109,10 @@ Describe 'Step 10, task 10.5: the plan page' {
             "2|5 of 7|Coop|RUN-N2|$script:Old|off|20 GB", "2|6 of 7|off1a|RUN-N1|$script:Old|off|20 GB",
             "2|7 of 7|off_a|RUN-N1|$script:Old|off|20 GB",
             "3|1 of 1|dc-2 (domain controller)|RUN-N1|$script:New|2.04 GB|40 GB", "4|1 of 1|dc-1 (domain controller)|RUN-N2|$script:Old|6.07 GB|60 GB")
-        Get-WaveTable -Html $html | Should -Be $plan
+        Get-WaveTable -Html $html | Should -BeExactly $plan
+        # the last key, capitals as they are, decides alone, whichever name comes first (Should -Be would not see capitals)
+        $pair = @('Coop', 'COOP' | ForEach-Object { @{ Row = [pscustomobject]@{ name = $_; running = $false; cpu = 2; usedGB = 20.0 } } })
+        foreach ($i in @(0, 1), @(1, 0)) { @(Get-PlanLargestFirst -Entries $pair[$i] | ForEach-Object { $_.Row.name }) | Should -BeExactly @('COOP', 'Coop') }
         $lines = Get-WaveLines -Html $html
         $lines['GB-4'] | Should -Be 'OK|each of the 11 VM(s) fits whole: 8 on LOANER, 3 on RUN-N1; 2 GB of memory and 10 GB of disk space stay free on each|'
         $dcs = 'OK|the directory names 3: DC-1.corp.example, dc-2.corp.example, dc-9.corp.example; VMs with such a name, each alone in a wave of '
@@ -216,7 +216,7 @@ Describe 'Step 10, task 10.5: the plan page' {
         $plan = @("1|1 of 3|vm-c|RUN-N2|$script:New|16.15 GB|200 GB", "1|2 of 3|vm-a|RUN-N1|$script:New|8.09 GB|100 GB",
             "1|3 of 3|vm-b|RUN-N1|$script:New|4.05 GB|50 GB", "3|1 of 1|dc-2.corp.example (domain controller)|RUN-N1|$script:New|32.27 GB|40 GB",
             "4|1 of 1|dc-1 (domain controller)|RUN-N2|$script:New|2.04 GB|60 GB")
-        Get-WaveTable -Html $html | Should -Be $plan
+        Get-WaveTable -Html $html | Should -BeExactly $plan
         $html | Should -Match 'From wave 3 on, each domain controller alone, one at a time, last\.'
         $html | Should -Match 'No VM is in wave 2 in this plan\.'
         $html | Should -Match '<span class="pill ok">ready</span>'
