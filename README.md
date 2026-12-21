@@ -1091,8 +1091,12 @@ earlier release" above, or [UPDATE.md](UPDATE.md).
   and step 17.
 - **Task 7.7 reads the other requirements of the work**, and changes nothing: the tools of this
   server, its way to every node of the old cluster, to the iDRAC of every server of the plan and to
-  Microsoft's addresses, its clock, and the install image. It reads the nodes of the cluster that
-  task 7.6 named, and of no other.
+  those addresses of
+  Microsoft's list that can be tried by address and port (none behind a proxy: task 13.4 reads the
+  way through it), its clock, and the install image. It reads the nodes of the cluster that task 7.6
+  named, and of no other. Until step 9 has named the iDRACs, the time servers and the install image
+  it reads them as NOT CHECKED, so step 7 run before step 9 ends as not complete (!), where 2.5.0
+  marked it ~.
 - **Task 8.7 makes the account of the work an administrator of the servers**, after its sign-in name
   was typed: of this server and of each node of the old cluster where it is not one yet, with full
   control of that cluster. Every right is read back and recorded.

@@ -38,7 +38,7 @@ lose what the wizard saved.
    ```
 
    ```
-   D8E7E0BA14738C9A930CF425E8666C81562DD9BBC3C696187B514E31E5E4C95D
+   F453FCA4D4CBFFBB413D97F2CF93617139B5CD513E83632F91F1C840CA7827D8
    ```
 
 3. **Unblock the zip** if Windows shows **Unblock** in its properties (right-click, Properties).
@@ -58,13 +58,15 @@ lose what the wizard saved.
 
    ```
      INFO  The zip C:\Users\you\Downloads\HyperV-Node-Setup-2.5.1.zip holds version 2.5.1. This folder (C:\Program Files\HyperV-Node-Setup) holds version 2.5.0.
-     INFO  SHA-256 of the zip: D8E7E0BA14738C9A930CF425E8666C81562DD9BBC3C696187B514E31E5E4C95D
+     INFO  SHA-256 of the zip: F453FCA4D4CBFFBB413D97F2CF93617139B5CD513E83632F91F1C840CA7827D8
 
      Put version 2.5.1 into this folder?
+     ...
      > [y/N]:
    ```
 
-   A no, or Enter, changes nothing and takes you back to the first page.
+   Where the three dots stand, the wizard says in four sentences what the update does. A no, or
+   Enter, changes nothing and takes you back to the first page.
 
 7. **Wait for the last lines.** The wizard copies the folder as it is to a folder next to it, replaces
    its own files, compares each of them by SHA-256, and reads every file that you saved before and
@@ -74,6 +76,9 @@ lose what the wizard saved.
      OK    The folder as it was is copied to C:\Program Files\HyperV-Node-Setup.before-2.5.1-<date>-<time> (<n> file(s)).
      OK    C:\Program Files\HyperV-Node-Setup holds version 2.5.1 now: 345 file(s) of the wizard, each the same as in this folder (SHA-256).
      OK    <n> other file(s) are as they were (SHA-256 before and after): HyperV-Node.answers.json, HyperV-Node.phases.json, ...
+     INFO  Those are what the wizard saved (answers, notes of the steps, scan, reports, records, logs) and what is yours.
+     INFO  Start the wizard in C:\Program Files\HyperV-Node-Setup as before: the first page shows the steps you have done.
+     INFO  The folder as it was (version 2.5.0) stays in C:\Program Files\HyperV-Node-Setup.before-2.5.1-<date>-<time>: remove it once the new version has run.
      OK    This folder holds version 2.5.1 now. This window still runs version 2.5.0.
      INFO  The wizard ends now. Start it again: it runs the new version, and the first page shows the steps you have done.
      INFO  Exit code 11: this folder holds a new version of the wizard, or the files of an earlier install: start it again.
@@ -155,7 +160,12 @@ new is in chapter 2:
   Still a dry run: five of the six tasks of step 16, and step 17.
 - **Task 7.7 reads the other requirements of the work** and changes nothing: the tools of this
   server, its way to every node of the old cluster, to the iDRAC of every server of the plan and to
-  Microsoft's addresses, its clock, and the install image.
+  those addresses of
+  Microsoft's list that can be tried by address and port (none behind a proxy: task 13.4 reads the
+  way through it), its clock, and the install image.
+- **Step 7 can now end as not complete (!), where 2.5.0 marked it ~.** Until step 9 has named the
+  iDRACs, the time servers and the install image, task 7.7 reads them as NOT CHECKED. Run step 7
+  again after step 9.
 - **Task 8.7 changes servers.** After the sign-in name of the account of the work was typed, it makes
   that account a member of the group Administrators of this server and of each node of the old
   cluster where it is not one yet, and gives it full control of that cluster. It reads every right
