@@ -66,7 +66,7 @@ h2{break-after:avoid}tr{break-inside:avoid}}
 <header class="bar"><a href="GUIDE.html" class="here" aria-current="page">Hyper-V node setup: the guide</a><a href="WIZARD-MOCKUP.html">The questions, shown</a></header>
 <main>
 <h1>Hyper-V node setup: task by task</h1>
-<p class="lede">Setup-HyperVNode.ps1 (version 2.5.1) is a wizard. It turns a Dell server into a Hyper-V node with one test VM. It can also link this node with an Azure Local cluster, scan both sides and write a sizing report: do the VMs of the cluster fit on this node? With step 5 it also moves VMs between the cluster and this node, each one only after your yes. You start it with one command and it shows a first page with a numbered list. Nothing is changed without showing you first and asking you. Every screen of every task, as the real code prints it on a stand-in server, is on one page: <a href="DRY-RUN.html">DRY-RUN.html</a>.</p>
+<p class="lede">Setup-HyperVNode.ps1 (version 2.5.2) is a wizard. It turns a Dell server into a Hyper-V node with one test VM. It can also link this node with an Azure Local cluster, scan both sides and write a sizing report: do the VMs of the cluster fit on this node? With step 5 it also moves VMs between the cluster and this node, each one only after your yes. You start it with one command and it shows a first page with a numbered list. Nothing is changed without showing you first and asking you. Every screen of every task, as the real code prints it on a stand-in server, is on one page: <a href="DRY-RUN.html">DRY-RUN.html</a>.</p>
 <nav class="toc" aria-label="Contents"><p class="toc-title">Contents</p><ul>
 <li><a href="#how-the-wizard-works">How the wizard works</a></li>
 <li><a href="#what-you-need-before-you-start">What you need before you start</a></li>
@@ -160,7 +160,7 @@ h2{break-after:avoid}tr{break-inside:avoid}}
 <ol>
 <li>Before you unzip, compare the SHA-256 of the zip file with the SHA-256 on the release page. They must be the same. If they are not, do not use the file.</li>
 </ol>
-<pre><code>Get-FileHash .\HyperV-Node-Setup-2.5.1.zip -Algorithm SHA256</code></pre>
+<pre><code>Get-FileHash .\HyperV-Node-Setup-2.5.2.zip -Algorithm SHA256</code></pre>
 <ol start="2">
 <li>If you downloaded the zip file: right-click it &gt; Properties &gt; check <strong>Unblock</strong> if Windows shows it &gt; OK. Do this before you unzip, so that no file in the folder is blocked.</li>
 <li>Unzip the file and copy the whole folder <code>HyperV-Node-Setup</code> to the server, to <code>C:\Program Files\HyperV-Node-Setup</code>. Why there: under C:\ every user of the server may add files to a new folder, and the wizard trusts what it finds in its folder. Under Program Files only administrators may. The folder must hold at least:<ul><li><code>Setup-HyperVNode.ps1</code>, the launcher</li><li>the folder <code>HyperVNode</code>, which holds the work, with <code>HyperVNode\Parts.psd1</code>, the list of its files. It must stay next to the launcher.</li><li>the folder <code>AzureLocalCluster</code>, which holds chapter 2 (the steps 7 to 17 of the first page), with <code>AzureLocalCluster\Parts.psd1</code>, the list of its files, and <code>Setup-AzureLocalCluster.ps1</code>, which starts chapter 2 alone. The folder must stay next to the folder <code>HyperVNode</code>. Without it the first page shows chapter 1 only.</li><li><code>REPORT-TEMPLATE.html</code>, the page that step 4 fills in</li><li><code>HyperV-Node.example.json</code>, the example of the settings file (way 2)</li><li><code>DRY-RUN.html</code>, every screen of every task as the wizard prints it (you read it; the wizard does not need it)</li></ul><p>Copy the whole folder, not the script alone. Without the folder <code>HyperVNode</code> the script stops at once with the message that the folder is not next to it. Without <code>REPORT-TEMPLATE.html</code> step 4 warns and writes no report page.</p><p>The wizard also checks its own folder before it reads anything on the server. When a file of <code>HyperVNode</code> is missing, or a script was added to it that is not in the zip, it stops with exit code 3 and says:</p></li>
@@ -207,7 +207,7 @@ h2{break-after:avoid}tr{break-inside:avoid}}
 <p>There is no dry-run switch. A step that changes something shows a dry run first, and the wizard asks before it changes anything.</p>
 <h3 id="what-you-see-first">What you see first</h3>
 <ol>
-<li>A banner with the version (V 2.5.1).</li>
+<li>A banner with the version (V 2.5.2).</li>
 <li>A SERVER section: the PowerShell modules, the server model and Service Tag, the Windows version, the storage controller, and whether the server is a member of a domain. Without a domain it shows a WARN: Kerberos live migration needs both hosts in Active Directory. The run stops here, with a FAIL and exit code 1, when you are not Administrator, when this is PowerShell 7, when a module is missing, when this is a client Windows, or when the processor cannot run Hyper-V. Two things only warn, and the run goes on: a Windows Server older than 2022 (build below 20348), and a folder of the wizard that is not on the server's own disk (a file share, a drive that is not fixed) or that accounts other than the administrators group, the system and the account that runs the wizard can change. For that folder the WARN says the place, or who and what, and that step 1, step 2, step 5 and "Prepare the test VM for a move" do not start from it. Steps 3 and 4 and the checks go on. A step that does not start says so with a FAIL (see the chapter on copying the folder). The PowerShell 7 line says: "This is PowerShell 7.x (pwsh). The wizard is made for Windows PowerShell 5.1: start "Windows PowerShell" as administrator (powershell.exe) and run it there. Nothing was changed."</li>
 <li>The first page:</li>
 </ol>
@@ -1913,6 +1913,6 @@ Disable-VMMigration</code></pre>
 <p>Send back for L65: the portal state after each task, the commands and what they printed.</p>
 <p>When a line shows that the guide or the wizard is wrong, write it down, and change the guide and the wizard after the run. When a line shows that Microsoft's page and the real machine disagree, write down both.</p>
 </main>
-<footer>Built from the chapters in source/guide on 20 December 2026. A local file: nothing in it is loaded from the internet.</footer>
+<footer>Built from the chapters in source/guide on 21 December 2026. A local file: nothing in it is loaded from the internet.</footer>
 </body>
 </html>

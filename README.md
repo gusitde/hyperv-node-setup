@@ -17,7 +17,7 @@ it in a browser from the unzipped folder.
   <br><sub>The first page, from a stored run on the stand-in server. All names are made up.</sub>
 </p>
 
-**At a glance** (`V 2.5.1`): seventeen steps in two chapters, chosen by number on one first page,
+**At a glance** (`V 2.5.2`): seventeen steps in two chapters, chosen by number on one first page,
 every change a task of its own with its command, a sizing report on one page that needs no internet, four pages to read
 before the first run, thirteen stored end-to-end runs, 65 numbered lab checks (L1 to L65) and more
 than 5,900 automated tests that need no server.
@@ -228,14 +228,14 @@ workloads) is written; its chapters 2 and 3 (the new cluster, more nodes, the cl
 Until then, the wizard's own chapter 2 is described in
 [Chapter 2: build the new Azure Local cluster](#chapter-2-build-the-new-azure-local-cluster) below.
 
-1. Download `HyperV-Node-Setup-2.5.1.zip` from the
+1. Download `HyperV-Node-Setup-2.5.2.zip` from the
    [releases page](https://github.com/gusitde/hyperv-node-setup/releases). Each release holds
    `HyperV-Node-Setup-<version>.zip`, with its SHA-256 in the release notes. A version that has not
    yet run on a real server is marked as a pre-release there.
 2. Compare the SHA-256 before you unzip. If it is not the same, do not use the file.
 
    ```powershell
-   Get-FileHash .\HyperV-Node-Setup-2.5.1.zip -Algorithm SHA256
+   Get-FileHash .\HyperV-Node-Setup-2.5.2.zip -Algorithm SHA256
    ```
 
 3. If Windows shows **Unblock** in the properties of the zip, check it before you unzip. Unzip it and
@@ -264,7 +264,7 @@ notes of the steps, the scan, the reports and the records next to the script. Th
 them, so the steps you have done stay done. It changes nothing on the server but the folder of the
 wizard.
 
-For the update from 2.5.0 to 2.5.1 there is a page of its own, with what the screen shows at each
+For the update from 2.5.0 or 2.5.1 to 2.5.2 there is a page of its own, with what the screen shows at each
 task, how to go back, and what to do when it stops: [UPDATE.md](UPDATE.md).
 
 **First, on the server**
@@ -313,7 +313,7 @@ of them by SHA-256, and read every other file before and after to show that it w
 last lines say so. For example, on a server where the wizard had saved 97 files:
 
 ```
-  OK    C:\Program Files\HyperV-Node-Setup holds version 2.5.1 now: 345 file(s) of the wizard, each the same as in this folder (SHA-256).
+  OK    C:\Program Files\HyperV-Node-Setup holds version 2.5.2 now: 345 file(s) of the wizard, each the same as in this folder (SHA-256).
   OK    97 other file(s) are as they were (SHA-256 before and after): HyperV-Node.answers.json, HyperV-Node.migration.html, HyperV-Node.moves.json, ..., and 84 log and support file(s).
 ```
 
@@ -491,7 +491,7 @@ warning at the top of this page and the guide chapter on step 5 before you choos
 
 > **Where it is.** Chapter 2 came in release 2.5.0, the first release that holds it. In this build 56
 > of its 69 tasks do their work; the table below names the ones that are still a dry run. This section is brought up
-> to date with every change to chapter 2. Last change: 20 December 2026.
+> to date with every change to chapter 2. Last change: 21 December 2026.
 
 Chapter 1 gets a loaner server ready and moves the first VMs to it. Chapter 2 does the rest of a move
 from an old cluster to a new Azure Local system: it frees one node of the old cluster, builds the new
@@ -586,6 +586,14 @@ a server in the field, and each is a line that the wizard reads before it acts:
 
 **What changed, newest first**
 
+- **21 December 2026: `Setup-AzureLocalCluster.ps1` starts under Windows PowerShell 5.1.** In 2.5.0
+  and 2.5.1 the launcher of chapter 2 ended at once there, with a switch or without one:
+  `FAILED: Cannot find an overload for "Contains" and the argument count: "1".` and exit code 3. The
+  module read which step was meant with a method that the table of a script's parameters does not
+  have. The first page of `Setup-HyperVNode.ps1` was never affected: it started every step of chapter
+  2 all along, and it is the way around the fault in those two releases. The module now reads the
+  names of the parameters from the keys of the table. A test starts the launcher in a real Windows
+  PowerShell 5.1, where one is on the computer: without a switch, with `-Step` and with `-Entry`.
 - **20 December 2026: task 10.5 writes the plan page.** Task 10.5 was a dry run. It now writes
   `HyperV-Node.plan.html` next to the script, for the people who own the VMs: for every VM of the
   old cluster where task 10.3 placed it in the same run (the loaner or the new cluster), in which
@@ -1080,6 +1088,28 @@ with the release.
   byte, so the SHA-256 in the release notes can be made again from the repository at the tag.
 
 ## What is new
+
+**2.5.2: the launcher of chapter 2 starts under Windows PowerShell 5.1**
+
+One fix, nothing else. To put this version into the folder you use, see "Update from an earlier
+release" above, or [UPDATE.md](UPDATE.md).
+
+- **`Setup-AzureLocalCluster.ps1` starts.** In 2.5.0 and 2.5.1 it ended at once under Windows
+  PowerShell 5.1, with a switch or without one: `FAILED: Cannot find an overload for "Contains" and
+  the argument count: "1".` and exit code 3. It was reported from a real server. The module read
+  which step was meant with a method that the table of a script's parameters does not have; it now
+  reads the names of the parameters from the keys of that table. The first page of
+  `Setup-HyperVNode.ps1` was never affected: it started every step of chapter 2 all along, and it is
+  the way around the fault in 2.5.0 and 2.5.1.
+- **Seen on a real server.** On the loaner of the lab, at its console: the 2.5.0 kit failed with the
+  line above; after the update with this fix the same command showed the page of chapter 2, and `-Step 17` started
+  step 17.
+- **A test starts the launcher itself.** `tests/Launcher.ChapterTwoStart.Tests.ps1` hands the module a
+  table of the kind a script gets, and starts the launcher in a real Windows PowerShell 5.1 where one
+  is on the computer: without a switch, with `-Step` and with `-Entry`. Both tests failed on the code
+  of 2.5.1.
+
+Chapter 1 and every task of chapter 2 do what they did in 2.5.1.
 
 **2.5.1: seven more tasks of chapter 2 do their work, and every task of steps 7 to 15 is real**
 
