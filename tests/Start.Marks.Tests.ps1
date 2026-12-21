@@ -61,6 +61,10 @@ Describe 'The marks of the first page' {
         $text | Should -Match '(?m)^ ~  17\) Step 17 - Take down the old cluster\s+has dry-run tasks \(step ended '
         $text | Should -Not -Match "(?m)^ $($script:Check) +([7-9]|1[0-7])\) "
         $text | Should -Match '(?m)^  Status: chapter 1: 0 of 6 steps done; chapter 2: 0 of 11 steps done, 1 with dry-run tasks$'
+        # a step with real tasks and dry ones is noted the same way: step 16, whose first task alone does its work
+        Mock Invoke-ChapterTwoEntry { 0 }
+        Invoke-FirstPageEntry -Entry @{ Text = 'x'; Phase = 0; Action = 'chapter2'; Key = 16 } -Cfg $script:Cfg | Should -Be 0
+        (Read-PhaseState)['16'].dry | Should -BeTrue
     }
 
     It 'S-MARK-10: a step of chapter 2 that read a line as missing or not checked carries !, not ~: it is not complete' {

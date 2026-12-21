@@ -216,7 +216,7 @@ Describe 'Step 10, task 10.5: the plan page' {
         $plan = @("1|1 of 3|vm-c|RUN-N2|$script:New|16.15 GB|200 GB", "1|2 of 3|vm-a|RUN-N1|$script:New|8.09 GB|100 GB",
             "1|3 of 3|vm-b|RUN-N1|$script:New|4.05 GB|50 GB", "3|1 of 1|dc-2.corp.example (domain controller)|RUN-N1|$script:New|32.27 GB|40 GB",
             "4|1 of 1|dc-1 (domain controller)|RUN-N2|$script:New|2.04 GB|60 GB")
-        Get-WaveTable -Html $html | Should -Be $plan
+        Get-WaveTable -Html $html | Should -BeExactly $plan
         $html | Should -Match 'From wave 3 on, each domain controller alone, one at a time, last\.'
         $html | Should -Match 'No VM is in wave 2 in this plan\.'
         $html | Should -Match '<span class="pill ok">ready</span>'
