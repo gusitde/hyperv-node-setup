@@ -21,7 +21,7 @@
       "id": "chapter-2",
       "label": "Chapter 2 alone",
       "command": ".\\Setup-AzureLocalCluster.ps1",
-      "description": "The page of chapter 2, the new cluster: its steps 7 to 17, which the first page of the wizard lists as well. In this version a step can have tasks that are a dry run: such a task is shown and asks its question as the real run will, and changes nothing."
+      "description": "The page of chapter 2, the new cluster: its steps 7 to 18, which the first page of the wizard lists as well. In this version a step can have tasks that are a dry run: such a task is shown and asks its question as the real run will, and changes nothing."
     },
     {
       "id": "check-ready",

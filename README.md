@@ -13,7 +13,7 @@ read [the guide](GUIDE.html) first**: `GUIDE.html` is in the zip and in this rep
 it in a browser from the unzipped folder.
 
 <p align="center">
-  <img src="docs/img/first-page.svg" alt="The first page of the wizard in a console window, from a stored run: the helpers under their letters R, D, T, P, F, S, L, U, I and X, chapter 1 with steps 1 to 4 done and steps 5 and 6 not run yet, chapter 2 with steps 7 to 17 not run yet, and the line that explains the marks" width="100%">
+  <img src="docs/img/first-page.svg" alt="The first page of the wizard in a console window, from a stored run: the helpers under their letters R, D, T, P, F, S, L, U, I and X, chapter 1 with steps 1 to 4 done and steps 5 and 6 not run yet, chapter 2 with steps 7 to 18 not run yet, and the line that explains the marks" width="100%">
   <br><sub>The first page, from a stored run on the stand-in server. All names are made up.</sub>
 </p>
 
@@ -383,15 +383,16 @@ Every detail is in the guide, in the chapter on copying the folder to the server
     15) Step 15 - Form the cluster           not run yet
     16) Step 16 - Add a server               not run yet
     17) Step 17 - Take down the old cluster  not run yet
+    18) Step 18 - Move VMs from Azure Local to Azure Local not run yet
 
   Marks: √ done   ! not complete, stopped or failed   ~ has dry-run tasks   no mark: not run yet
-  Status: chapter 1: 0 of 6 steps done; chapter 2: 0 of 11 steps done
+  Status: chapter 1: 0 of 6 steps done; chapter 2: 0 of 12 steps done
 
     choice # [1]:
 ```
 
 **The names.** A chapter has steps, and a step has tasks. The steps are numbered straight through:
-chapter 1 is the steps 1 to 6, chapter 2 the steps 7 to 17 (chapter 2 is on the `chapter-2` branch,
+chapter 1 is the steps 1 to 6, chapter 2 the steps 7 to 18 (chapter 2 is on the `chapter-2` branch,
 see below). A task carries the number of its step: task 14.3 is the third task of step 14. The
 helpers stand around the work and have a letter each.
 
@@ -489,14 +490,15 @@ warning at the top of this page and the guide chapter on step 5 before you choos
 
 ## Chapter 2: build the new Azure Local cluster
 
-> **Where it is.** Chapter 2 came in release 2.5.0, the first release that holds it. In this build 56
-> of its 69 tasks do their work; the table below names the ones that are still a dry run. This section is brought up
+> **Where it is.** Chapter 2 came in release 2.5.0, the first release that holds it. In this build 60
+> of its 73 tasks do their work; the table below names the ones that are still a dry run. This section is brought up
 > to date with every change to chapter 2. Last change: 21 December 2026.
 
 Chapter 1 gets a loaner server ready and moves the first VMs to it. Chapter 2 does the rest of a move
 from an old cluster to a new Azure Local system: it frees one node of the old cluster, builds the new
-cluster on that server, and brings the other servers over, one in one run. It is on the same first
-page, under the numbers 7 to 17, and a task is shown, explained and asked first, as in chapter 1.
+cluster on that server, and brings the other servers over, one in one run. Once the new cluster is
+formed, step 18 moves the VMs of the old cluster to it. It is on the same first
+page, under the numbers 7 to 18, and a task is shown, explained and asked first, as in chapter 1.
 The wizard does the work itself, from the loaner: on a server that becomes a node through a remote
 session, and through that server's iDRAC. Nothing is typed by hand beside it.
 
@@ -513,11 +515,15 @@ session, and through that server's iDRAC. Nothing is typed by hand beside it.
     15) Step 15 - Form the cluster           not run yet
     16) Step 16 - Add a server               not run yet
     17) Step 17 - Take down the old cluster  not run yet
+    18) Step 18 - Move VMs from Azure Local to Azure Local not run yet
 ```
+
+The steps keep their numbers when one is added, so step 18 stands last in the list. Its place in the
+work is after step 15: the new cluster is formed first, then the workloads move to it.
 
 A task is **real** (it does its work) or a **dry run** (it shows what it will do and asks its
 question, and changes nothing). The first page marks a step that still has dry tasks with `~`. In
-this build 56 of the 69 tasks are real:
+this build 60 of the 73 tasks are real:
 
 | Step | What it does | In this build |
 | --- | --- | --- |
@@ -532,10 +538,23 @@ this build 56 of the 69 tasks are real:
 | 15 Form the cluster | Makes the unit and the deployment account in Active Directory with Microsoft's own tool; makes the vault, writes its two secrets and gives the four roles of a deployment in Azure; reads the ports of the server and asks which of them the cluster uses; lets Azure validate the plan; and, on the typed name of the cluster, lets Azure form the cluster from one server, showing each part as Azure reports it; then reads the formed cluster in Azure and on the server, line by line, and keeps its volume for the workloads and its switch for the VMs in the parameters file | every task real |
 | 16 Add a server | Reads the cluster that gets the server (its nodes, its version, where it lives in Azure, its networks, its storage, its witness) and judges whether it can take one more | 1 of 6 real |
 | 17 Take down the old cluster | Removes the old cluster as a whole, and everything it left, when it carries nothing any more | dry run |
+| 18 Move VMs from Azure Local to Azure Local | In the way of chapter 1, between two Azure Local systems: scans both clusters from the loaner, lets the place on the one that takes the VMs be chosen (a node and a workload volume), writes the report page, and moves the VMs that you mark, one at a time and by copy: each is shut down, copied straight from its node to the other cluster, compared, registered there with the same identity, put under the care of that cluster, and read back | every task real: the first installs the cluster commands on the loaner when they are missing; the scan and the report change nothing; the page is `HyperV-Node.cluster-move.html`, the record `HyperV-Node.cluster-moves.json` |
 
 **The rules that chapter 2 keeps.** Each comes from Microsoft's documentation of Azure Local or from
 a server in the field, and each is a line that the wizard reads before it acts:
 
+- **A VM goes from one Azure Local system to another by copy, shut down, and once.** Step 18 moves a
+  VM the way that Microsoft names onto Azure Local: shut down. Its files go straight from its node to a
+  volume of the other cluster, through the loaner and the administrative shares of the two nodes, and
+  every copy is compared with what was read by its SHA-256. The VM is registered on the other cluster
+  with the identity it had, and only then is it taken off the cluster it was on: until then nothing is
+  moved, a copy that fails is removed, and the VM is started again where it was. The entry of a VM is
+  written into the record before anything is changed for it. A VM whose cluster role was removed for a
+  move that did not happen is offered its role back at once. On a cluster where Azure Local's cloud
+  layer runs, each VM is confirmed with the typed word yes: a VM made in Azure can become
+  unmanageable from Azure when it leaves its cluster, and on the other cluster a moved VM is a plain
+  Hyper-V VM that Azure does not show. The step moves nothing between Windows Server and Azure Local:
+  step 5 does that.
 - **No node is taken out of an Azure Local system.** Microsoft removes no node for good. The node
   that step 11 pauses stays a member of the old cluster, paused, for the rest of the project; its
   server is what the new cluster is built on. The old cluster goes as a whole, in step 17.
@@ -586,6 +605,21 @@ a server in the field, and each is a line that the wizard reads before it acts:
 
 **What changed, newest first**
 
+- **21 December 2026: step 18 moves VMs from Azure Local to Azure Local.** A new step, with four
+  tasks that are all real. It does between two Azure Local systems what chapter 1 does between a
+  cluster and the loaner: scan both sides, write the report, then move. Task 18.1 installs the cluster
+  commands on the loaner when they are missing, after a yes. Task 18.2, the scan, asks which cluster
+  the VMs leave and which cluster takes them, reads both from the loaner without a remote session,
+  lets the place be chosen by number (a node and a workload volume of the cluster that takes them),
+  and judges every VM against that place with the rules of chapter 1: eight lines for the two systems
+  and the place, and the lists of the VMs that can move, that can be marked with a warning, and that
+  cannot move as they are. Task 18.3 writes all of it as the page `HyperV-Node.cluster-move.html`.
+  Task 18.4 lets you mark the VMs and moves them one at a time, each through five tasks of its own
+  that are explained and asked: check (V.1), out of the care of the cluster it leaves (V.2), the move
+  by copy (V.3), under the care of the cluster that takes it (V.4), verify (V.5). The move by copy is
+  the one of chapter 1; its plan can now name two nodes, so the files go straight from one cluster to
+  the other and the VM is away once. The record of the step is `HyperV-Node.cluster-moves.json`. Not
+  seen on real machines yet.
 - **21 December 2026: `Setup-AzureLocalCluster.ps1` starts under Windows PowerShell 5.1.** In 2.5.0
   and 2.5.1 the launcher of chapter 2 ended at once there, with a switch or without one:
   `FAILED: Cannot find an overload for "Contains" and the argument count: "1".` and exit code 3. The
@@ -1033,7 +1067,7 @@ the server needs:
 | --- | --- |
 | `Setup-HyperVNode.ps1` | The wizard: start this one |
 | `HyperVNode/` | Its code, as a PowerShell module of small files, and `HyperVNode/Parts.psd1`, the list of those files |
-| `AzureLocalCluster/` | Chapter 2 (the new cluster): its code and the tasks of its steps 7 to 17, and `AzureLocalCluster/Parts.psd1`, the list of its part files. It stays next to `HyperVNode/`: the first page starts its entries from there |
+| `AzureLocalCluster/` | Chapter 2 (the new cluster): its code and the tasks of its steps 7 to 18, and `AzureLocalCluster/Parts.psd1`, the list of its part files. It stays next to `HyperVNode/`: the first page starts its entries from there |
 | `Setup-AzureLocalCluster.ps1` | Chapter 2 alone, without the first page. A task of chapter 2 is real or a dry run: a dry task shows what it will do and asks its question, and changes nothing. Which tasks are real is in "Chapter 2" above |
 | `Update-HyperVNode.ps1` | Puts this version into the folder of the wizard you already use, and keeps what the wizard saved there (way 2 above) |
 | `HyperV-Node.example.json` | The settings as a file, for a run without the questions |

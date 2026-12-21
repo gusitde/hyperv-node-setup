@@ -10,7 +10,7 @@ Get-FileHash .\HyperV-Node-Setup-2.5.2.zip -Algorithm SHA256
 3. Unzip the file and copy the whole folder `HyperV-Node-Setup` to the server, to `C:\Program Files\HyperV-Node-Setup`. Why there: under C:\ every user of the server may add files to a new folder, and the wizard trusts what it finds in its folder. Under Program Files only administrators may. The folder must hold at least:
    - `Setup-HyperVNode.ps1`, the launcher
    - the folder `HyperVNode`, which holds the work, with `HyperVNode\Parts.psd1`, the list of its files. It must stay next to the launcher.
-   - the folder `AzureLocalCluster`, which holds chapter 2 (the steps 7 to 17 of the first page), with `AzureLocalCluster\Parts.psd1`, the list of its files, and `Setup-AzureLocalCluster.ps1`, which starts chapter 2 alone. The folder must stay next to the folder `HyperVNode`. Without it the first page shows chapter 1 only.
+   - the folder `AzureLocalCluster`, which holds chapter 2 (the steps 7 to 18 of the first page), with `AzureLocalCluster\Parts.psd1`, the list of its files, and `Setup-AzureLocalCluster.ps1`, which starts chapter 2 alone. The folder must stay next to the folder `HyperVNode`. Without it the first page shows chapter 1 only.
    - `REPORT-TEMPLATE.html`, the page that step 4 fills in
    - `HyperV-Node.example.json`, the example of the settings file (way 2)
    - `DRY-RUN.html`, every screen of every task as the wizard prints it (you read it; the wizard does not need it)
