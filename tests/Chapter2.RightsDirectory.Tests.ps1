@@ -102,7 +102,7 @@ Describe 'Step 7, task 7.5: the rights of the Active Directory account are read'
     }
 
     # Given task 7.2 has not been answered, or the commands for Active Directory are not on the server; When task
-    # 7.5 comes up; Then it is left out with the reason; and the step names task 7.5 among its real tasks; So that
+    # 7.5 comes up; Then it is left out with the reason; and the step says that every task of it is real; So that
     # the step goes on and nobody takes a dry task for a real one; As measured by the rows, the head and the list.
     It 'S-RDIR-5: without the answers of task 7.2, or without the tool, the task is left out with the reason; the step names it as real' {
         $none = Invoke-RdirRun
@@ -116,7 +116,7 @@ Describe 'Step 7, task 7.5: the rights of the Active Directory account are read'
         $global:HVLines.Clear()
         Set-HVCanAsk $false
         $null = Invoke-ChapterTwoEntry -Key 7
-        $real = '^WARN IN THIS VERSION tasks 7\.1, 7\.2, 7\.3, 7\.4, 7\.5, 7\.6 and 7\.8 do their work for real, each after its own questions\.'
+        $real = '^WARN IN THIS VERSION every task of this step does its work for real, each after its own questions\.'
         @(Get-HVLineMatch $real).Count | Should -Be 1
         $list = 'INFO 7.5 The rights of the Active Directory account (real in this version): it reads'
         @($global:HVLines | Where-Object { $_ -eq $list }).Count | Should -Be 1

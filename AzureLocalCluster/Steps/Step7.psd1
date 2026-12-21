@@ -184,20 +184,27 @@
             Id = '7.7'; Name = 'Other requirements'
             Marks = @()
             What = @(
-                'reads what this server needs for the work: its PowerShell modules, that it reaches every',
-                'node of the old cluster, the iDRAC of every node and the addresses in Azure, that the clocks',
-                'agree, and that the install image is there and is deployment media of a version Azure takes.'
+                'reads what this server needs for the work, and changes nothing: that the tools of the work',
+                'are there (task 7.1 installs them); that it reaches every node of the old cluster on port',
+                '5985, the iDRAC of every server of the plan on its port (443 unless the plan names another)',
+                'and the addresses of Microsoft''s list for the region that can be tried by address and port',
+                '(behind a proxy none: task 13.4 reads the way through it); that its clock agrees with the',
+                'first time server of the plan that answers; and that the install image of the plan is there,',
+                'named as Microsoft''s deployment media and big enough for one. What is not named yet (the old',
+                'cluster before task 7.6, the plan before step 9) reads NOT CHECKED until it is.'
             )
             Why = @(
                 'everything that is not a right, and still stops the work.'
             )
             Risk = @()
-            Command = 'Get-Module -ListAvailable; Test-NetConnection; Invoke-AzStackHciConnectivityValidation (reads only)'
+            Command =
+    'Get-WindowsFeature; Get-Module; a connect to each node (5985), iDRAC (its port) and address of the list; w32tm /stripchart (reads only)'
             Shows = @()
             Ask = ''
             Word = ''
             Hint = ''
-            Reads = 'the modules are there; 3 of 3 nodes and 3 of 3 iDRACs answer; 82 of 82 addresses in Azure are reached; the image is deployment media'
+            Reads =
+    'the tools are there; 2 of 2 nodes and 2 of 2 iDRACs answer; 73 of 73 addresses answer; the clock is 0.2 s off; the image is deployment media'
         },
         @{
             Id = '7.8'; Name = 'The result'

@@ -194,10 +194,9 @@ Describe 'Task 7.2: who and where' {
     It 'S-WHO-10: the step names both real tasks, in its head and in the title of its table' {
         Set-HVCanAsk $false
         $null = Invoke-ChapterTwoEntry -Key 7
-        $said = 'WARN IN THIS VERSION tasks 7.1, 7.2* do their work for real, each after its own questions. ' +
-            'Every other task of this step is a DRY RUN:'
-        @($global:HVLines | Where-Object { $_ -like $said }).Count | Should -Be 1
-        ($global:HVConsole -join "`n") | Should -Match 'Step 7 - Check the requirements\s+\(tasks 7\.1, 7\.2.* real, the others a dry run\)'
+        $said = 'WARN IN THIS VERSION every task of this step does its work for real, each after its own questions.'
+        @($global:HVLines | Where-Object { $_ -eq $said }).Count | Should -Be 1
+        ($global:HVConsole -join "`n") | Should -Match 'Step 7 - Check the requirements\s+\(every task real\)'
         $writes = 'INFO 7.2 Who and where (real in this version): it writes one file, and changes nothing else'
         @($global:HVLines | Where-Object { $_ -eq $writes }).Count | Should -Be 1
     }

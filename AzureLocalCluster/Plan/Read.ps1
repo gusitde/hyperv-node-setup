@@ -1,8 +1,8 @@
 # What step 10 reads for its sums, as things are now: every node of the old cluster with its memory, its
 # processors and its VMs (each with its memory, its processors and what its disks hold), this server (the loaner)
 # with its data volume, and the server that starts the new cluster with its drives. Each node is read through a
-# remote session of its own, from this server. Every script here only reads. A read that fails throws: nothing
-# is taken as read.
+# remote session of its own, from this server. For the plan page, the domain controllers of the domain, from its
+# directory. Every script here only reads. A read that fails throws: nothing is taken as read.
 
 # What the disks of a VM hold, in GB: every virtual disk file with every parent it stands on, as a move carries
 # them. A disk of the node itself (pass-through) is no file and is not counted. A disk that a guest cluster shares
@@ -134,4 +134,11 @@ $script:PlanDrivesScript = {
 function Get-ChapterTwoPlanDrives {
     param([string]$Server)
     return @(Invoke-ChapterTwoOnServer -Server $Server -Script $script:PlanDrivesScript 3>$null 4>$null)
+}
+
+# The domain controllers of the domain of this server, by the full names that its directory gives them
+# (dc01.corp.example). Throws when this server is in no domain, or when its directory does not answer.
+function Get-ChapterTwoPlanControllers {
+    $domain = [System.DirectoryServices.ActiveDirectory.Domain]::GetComputerDomain()
+    return @($domain.DomainControllers | ForEach-Object { "$($_.Name)" } | Where-Object { $_ })
 }

@@ -80,15 +80,16 @@ Describe 'Step 7, task 7.6: what cannot be read does not end the step' {
         @($global:HVAdmins.Reads).Count | Should -Be 0
     }
 
-    # Given this version, in which task 8.7 is a dry run, and then a version in which it does its work; When a
-    # line says who gives a right that is missing; Then it promises step 8 only when the task is there; So that no
-    # line names a task that gives nothing; As measured by the words.
-    It 'S-SRVR-12: a missing right is promised to step 8 only when task 8.7 does its work' {
-        $dry = 'An administrator of the servers gives it: step 8 does not give it in this version (task 8.7 is a dry run).'
-        Get-ServersGiver | Should -Be $dry
-        function New-ChapterTwoRealStep8x7 { param($Data) }
+    # Given the account of another person, and then one account that gives the rights and does the work; When a line
+    # says who gives a right that is missing; Then it promises task 8.7 of step 8 for the account of another person
+    # only, and else names an administrator of the servers; So that no line names a task that gives nothing (task 8.7
+    # is left out for that account); As measured by the words.
+    It 'S-SRVR-12: a missing right is promised to task 8.7 only for the account of another person' {
         Get-ServersGiver | Should -Be 'Step 8 gives it (task 8.7).'
         Get-ServersGiver -What 'what is missing' | Should -Be 'Step 8 gives what is missing (task 8.7).'
+        Set-HVGiveFile -By 'both' -Worker 'CORP\admin' -Azure 'admin@corp.example'
+        $both = 'An administrator of the servers gives it: for one account that gives the rights and does the work, step 8 gives none here.'
+        Get-ServersGiver | Should -Be $both
     }
 }
 

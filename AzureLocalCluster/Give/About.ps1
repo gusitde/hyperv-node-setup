@@ -12,16 +12,22 @@
 # The name of the page.
 $script:GiveAboutPageName = 'HyperV-Node.rights-to-give.html'
 
-# What this step never gives, in plain words. Administrator of a server is the work of task 8.7: while that task
-# is a dry run in this version, the line says that this version does not give it.
+# What this step never gives, in plain words.
 function Get-GiveAboutNot {
-    $server = 'Administrator of a server: task 8.7 asks for that on its own'
-    if (-not (Test-Path -LiteralPath 'function:New-ChapterTwoRealStep8x7')) {
-        $server = 'Administrator of a server: not given in this version (task 8.7 is a dry run)'
-    }
     return @('A role on the subscription, or on any other resource group', 'The roles Owner and User Access Administrator',
         'A right to change or delete a unit, an account or a record that is in Active Directory today',
-        'Membership of a group, in Azure or in Active Directory', $server)
+        'Membership of a group, in Azure or in Active Directory')
+}
+
+# What this step gives on the servers, in plain words: task 8.7 reads it, lists it and asks for it on its own, after
+# this page. For one account that gives the rights and does the work, it gives nothing there.
+function Get-GiveAboutServers {
+    param($Give)
+    if ($Give.Both) { return 'Nothing: one account gives the rights and does the work, and task 8.7 is left out for it.' }
+    $old = "$((Read-ChapterTwoParameters).oldCluster.name)"
+    if (-not $old) { return 'Nothing yet: task 7.6 has not named the old cluster, and task 8.7 is left out until it does.' }
+    return "Task 8.7 makes $($Give.Worker.Directory.Name) an administrator of this server and of each node of the old cluster $old where " +
+        'it is not one yet, and gives it full control of that cluster where no entry gives that. It reads and lists them on its own, before its question.'
 }
 
 # The task, from its texts in the data file. It asks nothing.
@@ -100,7 +106,7 @@ function Get-GiveAboutDirectoryLines {
     return @(Get-RightsDirectoryLines -Directory $Give.Directory -Name "$($worker.Name)" -Sid "$($worker.Sid)" -Do $task)
 }
 
-# The parts of the page: the subscription, the roles, the right in Active Directory, and what is not given.
+# The parts of the page: the subscription, the roles, the right in Active Directory, the servers, and what is not given.
 function Get-GiveAboutParts {
     param($Give)
     $azure = $Give.Azure
@@ -113,6 +119,7 @@ function Get-GiveAboutParts {
         @{ Title = 'In Azure: the roles of a deployment'; Note = $to; Rows = @($rows | Select-Object -First $count)
             Lines = @(Get-GiveAboutRoleLines -Give $Give -Subscription $subscription) },
         @{ Title = 'In Active Directory'; Note = $one; Lines = @(Get-GiveAboutDirectoryLines -Give $Give); Rows = @($rows | Select-Object -Skip $count) },
+        @{ Title = 'On the servers'; Note = (Get-GiveAboutServers -Give $Give); Lines = @(); Rows = @() },
         @{ Title = 'What this step does not give'; Note = ''; Lines = @()
             Rows = @(Get-GiveAboutNot | ForEach-Object { [pscustomobject]@{ 'Not given' = "$_" } }) })
 }
@@ -135,6 +142,7 @@ function Invoke-GiveAboutStep {
     $Step.Data.Both = [bool]$who.Both
     $Step.Data.Lines = @($parts | ForEach-Object { @($_.Lines) } | Where-Object { $_ })
     Write-ChapterTwoLines -Lines $Step.Data.Lines
+    Write-ChapterTwoWrapped -Status 'INFO' -Text "On the servers: $(Get-GiveAboutServers -Give $who)"
     Write-Line 'INFO' 'Not given by this step:'
     foreach ($not in @(Get-GiveAboutNot)) { Write-Line '' "- $not" }
     $head = @{ Kind = 'RIGHTS TO GIVE'; Title = 'What step 8 gives, and what it does not'; Meta = (Get-GiveAboutMeta -Give $who) }

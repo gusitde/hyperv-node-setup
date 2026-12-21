@@ -3,8 +3,8 @@
 <#
 .SYNOPSIS
     Chapter 2 of the kit: free one node of the old cluster, build the new Azure Local cluster on it, and
-    bring the other nodes over. In this version the steps are a DRY RUN: a task is shown and asked exactly
-    as it will be, and changes nothing. Seven tasks of step 7 are real: 7.1, the tools
+    bring the other nodes over. In this version a step can still have tasks that are a DRY RUN: such a task
+    is shown and asked exactly as it will be, and changes nothing. The eight tasks of step 7 are real: 7.1, the tools
     of this server, installs the missing PowerShell modules of Microsoft and Windows features after your
     yes; 7.2, who and where, signs in to Azure for this window, lets you choose the subscription, the
     resource group and the place in Active Directory from lists, and writes the parameters file; 7.3, the
@@ -12,33 +12,44 @@
     rights of the Azure account, reads whether the person who does the work holds the roles of a deployment;
     7.5, the rights of the Active Directory account, reads whether that person may make units in the place
     that was named; 7.6, its rights on the servers, asks which cluster is the old one and reads that the
-    account is an administrator of this server and of every node of it, and may manage the cluster; 7.8,
-    the result, writes what the step read as the page HyperV-Node.rights.html.
-    Seven tasks of step 8 are real too. Four only read: 8.1 reads the two accounts of the person who does
+    account is an administrator of this server and of every node of it, and may manage the cluster; 7.7,
+    the other requirements, reads that the tools of the work are here, that this server reaches the nodes,
+    the iDRACs and the addresses of Azure, that its clock agrees with the time servers, and that the install
+    image is there; 7.8, the result, writes what the step read as the page HyperV-Node.rights.html.
+    The eight tasks of step 8 are real too. Four only read: 8.1 reads the two accounts of the person who does
     the work again, 8.2 reads what the administrator at the console may give, 8.3 lists what the step is
     about to give and writes it as the page HyperV-Node.rights-to-give.html, and 8.8 shows the record of
-    what was given and reads every right again. Two change Azure, each
+    what was given and reads every right in Azure and in Active Directory again. Two change Azure, each
     after its own question: 8.4 registers the resource providers that are missing and makes the resource
     group when it is not there; 8.5 gives the account of the person who does the work the roles of a
     deployment that it does not hold, on that resource group, after the sign-in name of the account was
     typed, and reads every role back. One changes Active Directory: 8.6 gives the account of that person
     the right to make units in the place that was named, as one entry for that place only, after its sign-in
-    name was typed, and reads it back from the access list. What they make and give is noted at once in the file
+    name was typed, and reads it back from the access list. One changes the servers: 8.7 makes that account
+    a member of the group Administrators of this server and of each node of the old cluster where it is not
+    one yet, and gives it full control of that cluster when no entry gives it that, after its sign-in name
+    was typed, and reads every right back. What they make and give is noted at once in the file
     HyperV-Node.rights-given.json next to the script.
-    Three tasks of step 9 are real: 9.1, what is known already, reads from this server and from the parameters
+    The four tasks of step 9 are real: 9.1, what is known already, reads from this server and from the parameters
     file what is not to be typed (the domain, the network, the DNS servers, the time zone, the answers of task
     7.2); 9.2, the questions, asks the parameters of the new cluster, each value once, with a value in [ ]
     where one was read, and writes them into the parameters file; 9.3, check the values, reads each parameter
-    against Active Directory, DNS, the network and Azure: the names and the addresses are free. All three
-    change no server, no directory and no cloud.
-    Four tasks of step 10 are real, and they only read: 10.1, read both sides, asks which cluster is the old
-    one and which of its nodes is freed first, and reads every node with its VMs, this server with its data
-    volume, and the server that starts the new cluster (server 1 of the parameters) with its data drives;
-    10.2, gate A, places every running VM of that node on another node, as step 11 does; 10.3, gate B, holds
-    every VM of the old cluster against this server and the first server of the new cluster together (memory,
-    virtual processors and disk space) and places each VM whole on one of the two; 10.4 holds the data drives
-    of the first server against Microsoft's rule for a system of one machine. A sum that does not fit stops
-    nothing in this step: the step that depends on it judges it again before it changes anything.
+    against Active Directory, DNS, the network and Azure: the names and the addresses are free; 9.4, the
+    parameters page, writes the values and what 9.3 read of them as the page HyperV-Node.newcluster.html.
+    All four change no server, no directory and no cloud.
+    The five tasks of step 10 are real, and they change no server: 10.1, read both sides, asks which cluster
+    is the old one and which of its nodes is freed first, and reads every node with its VMs, this server with
+    its data volume, and the server that starts the new cluster (server 1 of the parameters) with its data
+    drives; 10.2, gate A, places every running VM of that node on another node, as step 11 does; 10.3, gate
+    B, holds every VM of the old cluster against this server and the first server of the new cluster together
+    (memory, virtual processors and disk space) and places each VM whole on one of the two; 10.4 holds the
+    data drives of the first server against Microsoft's rule for a system of one machine; 10.5, the plan
+    page, writes where 10.3 placed each VM and in which wave it moves as the page HyperV-Node.plan.html:
+    wave 1 is the VMs that go to the new cluster, wave 2 those that go to the loaner, each wave the largest
+    first, and from wave 3 on each domain controller alone, last. The page carries every line of 10.2 to
+    10.4; a VM has a wave only when 10.3 placed every VM and the directory named the domain controllers. A
+    sum that does not fit stops nothing in this step: the step that depends on it judges it again before it
+    changes anything.
     The six tasks of step 11 are real. 11.1, the check, reads the cluster and every node and judges five
     lines: every node is up, the storage is healthy, the other nodes hold the cluster, every running VM of
     the node fits on another node, and every VM can move while it runs; a line that is missing ends the step
@@ -48,6 +59,12 @@
     is chosen again for a node that it paused, it resumes the node after its name was typed, puts it into the
     VM placement again, and waits for the storage. The node stays a member of its cluster, paused: Microsoft
     takes no node out of an Azure Local system.
+    The three tasks of step 12 are real, and they change no server. 12.1 reads that the node that step 11
+    paused is still paused, owns no VM and no role that a drain moves, is out of the VM placement, that the
+    other nodes hold the cluster, and that every volume is online; a line that is missing ends the step
+    there. 12.2 reads the service tag of the node, finds the server of the plan that carries it, and writes
+    into the parameters file under which name that server is reached today. 12.3 says what stays in the old
+    cluster until step 17.
     The six tasks of step 13 are real, and none of them erases anything: the data drives are cleared after
     the install (task 14.7). A node of a running cluster is prepared only when this wizard paused it (step 11). Four only read:
     13.1, the server, reads the server that becomes a node through a remote session and proves by its service
