@@ -17,8 +17,9 @@ BeforeAll {
     function script:Get-AcrossRecordFile { return (Join-Path (Get-HVFolder) 'HyperV-Node.cluster-moves.json') }
     # An entry that a run which was cut off left: APP-VM-01 was on its way from AZL-N1 to AZN-01.
     function script:Set-AcrossStarted {
-        $entry = [ordered]@{ id = $script:One; name = 'APP-VM-01'; fromCluster = 'AZL-OLD'; fromNode = 'AZL-N1'; fromFolder = 'C:\ClusterStorage\UserStorage_1\APP-VM-01'
-            toCluster = 'AZL-NEW'; toNode = 'AZN-01'; toFolder = 'C:\ClusterStorage\UserStorage_1\APP-VM-01'; startedAt = '2026-12-20T10:00:00Z'; endedAt = ''
+        $folder = 'C:\ClusterStorage\UserStorage_1\APP-VM-01'
+        $entry = [ordered]@{ id = $script:One; name = 'APP-VM-01'; fromCluster = 'AZL-OLD'; fromNode = 'AZL-N1'; fromFolder = $folder
+            toCluster = 'AZL-NEW'; toNode = 'AZN-01'; toFolder = $folder; startedAt = '2026-12-20T10:00:00Z'; endedAt = ''
             result = 'started'; state = 'Running'; role = 'APP-VM-01'; seconds = 0 }
         [System.IO.File]::WriteAllText((Get-AcrossRecordFile), ([ordered]@{ moves = @($entry) } | ConvertTo-Json -Depth 4))
     }
@@ -60,7 +61,8 @@ Describe 'Step 18: the confirmations, the record and what is left' {
         $global:HVAcross.Ask = @('AZL-OLD', 'AZL-OLD')
         $run = Invoke-AcrossRun
         $run.Exit | Should -Be 3
-        (Get-AcrossRow $run '18.2').Detail | Should -BeExactly 'AZL-OLD was named twice: the cluster that takes the VMs must be another one than the cluster that they leave'
+        (Get-AcrossRow $run '18.2').Detail | Should -BeExactly ('AZL-OLD was named twice: the cluster that takes the VMs must be another one ' +
+            'than the cluster that they leave')
         @($run.Rows | Where-Object { $_.Id -eq '18.4' -and $_.Result -eq 'OK' }).Count | Should -Be 0
         @($global:HVAcross.Calls).Count | Should -Be 0
         Should -Invoke Get-MoveRows -Times 0 -Exactly
@@ -103,7 +105,8 @@ Describe 'Step 18: the confirmations, the record and what is left' {
         $run = Invoke-AcrossRun -Answers 'y', 'y', 'y', 'y', 'y'
         $text = Get-AcrossText
         $run.Exit | Should -Be 0 -Because $text
-        $text | Should -Match "INFO APP-VM-01 on AZL-N1: a card needs a switch on AZN-01 and none is chosen: 'Network Adapter' \(on 'ConvergedSwitch\(compute\)' now\)"
+        $text | Should -Match ("INFO APP-VM-01 on AZL-N1: a card needs a switch on AZN-01 and none is chosen: 'Network Adapter' " +
+            "\(on 'ConvergedSwitch\(compute\)' now\)")
         $text | Should -Match "it is connected to 'ComputeSwitch' there"
         $text | Should -Match "INFO AZN-01 has no switch named 'ConvergedSwitch\(compute\)': a card on it needs another switch there\."
         $text | Should -Match "INFO The switch on AZN-01 for 'ConvergedSwitch\(compute\)': ComputeSwitch \(the only one, so it is taken without a question\)"
@@ -131,7 +134,8 @@ Describe 'Step 18: the confirmations, the record and what is left' {
         Set-HVAcross
         $global:HVAcross.Tools = $false
         $run = Invoke-AcrossRun -Ids '18.2'
-        (Get-AcrossRow $run '18.2').Detail | Should -Match '^the cluster commands are not on this server, and no volume of a cluster can be read without them: task 18\.1 installs them'
+        (Get-AcrossRow $run '18.2').Detail | Should -Match ('^the cluster commands are not on this server, and no volume of a cluster can be ' +
+            'read without them: task 18\.1 installs them')
     }
 
     # Given the record holds an entry of APP-VM-01 that still says started; When the VM is found on AZL-N1 alone;

@@ -60,7 +60,8 @@ Describe 'Step 18: VMs move from one Azure Local system to another' {
         $global:HVAcross.Sku['AZN-01'] = '8'
         $run = Invoke-AcrossRun -Answers 'y'
         $text = Get-AcrossText
-        $text | Should -Match 'FAIL X-2 MISSING: AZL-NEW with 1 node\(s\): AZN-01 runs Microsoft Azure Stack HCI\. This step moves VMs between two Azure Local systems'
+        $text | Should -Match ('FAIL X-2 MISSING: AZL-NEW with 1 node\(s\): AZN-01 runs Microsoft Azure Stack HCI\. ' +
+            'This step moves VMs between two Azure Local systems')
         (Get-AcrossRow $run '18.2').Result | Should -BeExactly 'GAPS'
         (Get-AcrossRow $run '18.4').Result | Should -BeExactly 'SKIP'
         (Get-AcrossRow $run '18.4').Detail | Should -Match '^line X-2 of the scan reads MISSING'

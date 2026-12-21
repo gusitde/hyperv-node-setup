@@ -5,10 +5,11 @@
 # read is kept for the tasks after it in this run: the report and every move are made from it, and each VM is
 # read again right before it moves. The scan changes nothing, on no server.
 
-# Task 18.1, from its texts in the data file.
+# Task 18.1, from its texts in the data file. What it changes is this server: the head of the task says so by
+# itself, so the mark of the data file (which the dry run shows) is not added a second time.
 function New-ChapterTwoRealStep18x1 {
     param($Data)
-    $step = @{ Id = "$($Data.Id)"; Name = "$($Data.Name)"; Marks = @($Data.Marks); What = @($Data.What); Why = @($Data.Why)
+    $step = @{ Id = "$($Data.Id)"; Name = "$($Data.Name)"; What = @($Data.What); Why = @($Data.Why)
         Command = "$($Data.Command)"; Changes = 'server'; Ask = "$($Data.Ask)"; Data = @{ Reads = "$($Data.Reads)" }; Again = $true }
     $step.Ready = { param($c, $s) Get-AcrossToolsLeftOut }
     $step.Action = { param($c, $s) $c.Restart = Install-ClusterTools }

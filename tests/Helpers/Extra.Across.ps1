@@ -33,7 +33,8 @@ function global:Set-HVAcross {
     $volume = @{ Name = 'Cluster Virtual Disk (UserStorage_1)'; Disk = 'UserStorage_1'; Path = 'C:\ClusterStorage\UserStorage_1'; State = 'Online'
         FreeGB = 500; SizeGB = 1000; Infra = $false }
     $global:HVAcross = @{ Ask = @('AZL-OLD', 'AZL-NEW'); Asked = 0; Mark = @('APP-VM-01'); Calls = (New-Object System.Collections.ArrayList)
-        Clusters = @{ 'AZL-OLD' = (New-HVAcrossCluster -Name 'AZL-OLD' -Nodes 'AZL-N1', 'AZL-N2'); 'AZL-NEW' = (New-HVAcrossCluster -Name 'AZL-NEW' -Nodes 'AZN-01') }
+        Clusters = @{ 'AZL-OLD' = (New-HVAcrossCluster -Name 'AZL-OLD' -Nodes 'AZL-N1', 'AZL-N2')
+            'AZL-NEW' = (New-HVAcrossCluster -Name 'AZL-NEW' -Nodes 'AZN-01') }
         Rows = @((New-HVAcrossRow -Name 'APP-VM-01' -Id $one), (New-HVAcrossRow -Name 'APP-VM-02' -Id $two -On 'AZL-N2' -State 'Off' -Clustered $false))
         Roles = @{ 'AZL-OLD' = @{ $one = 'APP-VM-01' }; 'AZL-NEW' = @{} }; Volumes = @($volume); Sku = @{}; Closed445 = @(); Unknown = @()
         Cloud = 'no'; CopyFails = ''; FolderState = 'none'; FolderFiles = @(); Switches = @('ConvergedSwitch(compute)'); NodeSwitches = @{}
@@ -44,8 +45,8 @@ function global:Set-HVAcross {
 function global:Get-HVAcrossNodeName { param([string]$Fqdn) return ("$Fqdn" -split '\.')[0].ToUpperInvariant() }
 function global:Get-HVAcrossClusterOf {
     param([string]$Node)
-    foreach ($name in @($global:HVAcross.Clusters.Keys)) { if (@($global:HVAcross.Clusters[$name].Nodes | ForEach-Object { $_.Name }) -contains $Node) { return $name } }
-    return ''
+    $has = { param($name) @($global:HVAcross.Clusters[$name].Nodes | ForEach-Object { $_.Name }) -contains $Node }
+    return "$(@($global:HVAcross.Clusters.Keys | Where-Object { & $has $_ })[0])"
 }
 
 # A VM as Hyper-V returns it on one node: there only when the world has it on that node.
@@ -54,7 +55,8 @@ function global:Get-HVAcrossVm {
     $row = @($global:HVAcross.Rows | Where-Object { "$($_.id)" -eq $Id -and "$($_.computer)" -eq (Get-HVAcrossNodeName $Fqdn) })[0]
     if (-not $row) { return $null }
     $cluster = Get-HVAcrossClusterOf -Node "$($row.computer)"
-    return [pscustomobject]@{ Name = "$($row.name)"; VMId = [guid]$Id; State = "$($row.state)"; IsClustered = $global:HVAcross.Roles[$cluster].ContainsKey($Id) }
+    $role = $global:HVAcross.Roles[$cluster].ContainsKey($Id)
+    return [pscustomobject]@{ Name = "$($row.name)"; VMId = [guid]$Id; State = "$($row.state)"; IsClustered = $role }
 }
 
 # The cluster role of a VM as Get-MoveRoleState answers.
@@ -65,7 +67,8 @@ function global:Get-HVAcrossRole {
     $row = @($global:HVAcross.Rows | Where-Object { "$($_.id)" -eq $Id })[0]
     $state = 'Offline'
     if ($row.running) { $state = 'Online' }
-    return @{ State = 'role'; Why = ''; Group = @{ Name = $name; State = $state; Owner = "$($row.computer)"; Types = @('Virtual Machine', 'Virtual Machine Configuration') } }
+    $group = @{ Name = $name; State = $state; Owner = "$($row.computer)"; Types = @('Virtual Machine', 'Virtual Machine Configuration') }
+    return @{ State = 'role'; Why = ''; Group = $group }
 }
 
 # The stand-in of the move by copy: it fails with the sentence of the world, or puts the VM on the other node.
@@ -74,7 +77,8 @@ function global:Invoke-HVAcrossCopy {
     $said = "copy $($Plan.Row.name) $($Plan.FromLabel)>$($Plan.ToLabel) direct=$([bool]$Plan.Direct) verify=$($Cfg.CopyVerify)"
     foreach ($key in @($Plan.Switches.Keys | Sort-Object)) { $said += " switch:$key>$($Plan.Switches[$key])" }
     [void]$global:HVAcross.Calls.Add($said)
-    if ("$($global:HVAcross.CopyFails)") { throw "$($global:HVAcross.CopyFails). Nothing was moved: the copies were removed, and it was started again where it was." }
+    $undone = 'Nothing was moved: the copies were removed, and it was started again where it was.'
+    if ("$($global:HVAcross.CopyFails)") { throw "$($global:HVAcross.CopyFails). $undone" }
     $row = @($global:HVAcross.Rows | Where-Object { "$($_.id)" -eq "$($Plan.Row.id)" })[0]
     $row.computer = "$($Plan.ToLabel)"
     $row.path = "$($Plan.Folder)"
@@ -108,13 +112,19 @@ function global:Install-HVAcrossReads {
     Mock Get-NodeArcAgent { @{ State = "$($global:HVAcross.Cloud)"; Why = '' } }
 }
 
+# The VMs of one node as a twin check reads them: id, name, state, and no fixed MAC address.
+function global:Get-HVAcrossNames {
+    param([string]$Fqdn)
+    $there = @($global:HVAcross.Rows | Where-Object { "$($_.computer)" -eq (Get-HVAcrossNodeName $Fqdn) })
+    return @($there | ForEach-Object { [pscustomobject]@{ id = "$($_.id)"; name = "$($_.name)"; state = "$($_.state)"; macs = @() } })
+}
+
 # The reads of the place, and of one VM right before its move.
 function global:Install-HVAcrossPlace {
     Mock Get-ClusterVolumes { @($global:HVAcross.Volumes | ForEach-Object { $_.Clone() }) }
     Mock Get-NodePoolRoom { @{ Known = $true; Why = ''; FreeGB = $Volume.FreeGB; Limit = 'volume'; Thin = $false; PoolRoomGB = $Volume.FreeGB } }
     Mock Get-NodeFreeMemoryGB { @{ GB = 64; Why = '' } }
-    Mock Get-MoveNames { @($global:HVAcross.Rows | Where-Object { "$($_.computer)" -eq (Get-HVAcrossNodeName $Fqdn) } | ForEach-Object {
-                [pscustomobject]@{ id = "$($_.id)"; name = "$($_.name)"; state = "$($_.state)"; macs = @() } }) }
+    Mock Get-MoveNames { @(Get-HVAcrossNames -Fqdn $Fqdn) }
     Mock Get-ClusterStorageHealth { @{ known = $true; unhealthy = @(); jobs = 0; error = '' } }
     Mock Find-MoveVM {
         $at = @($global:HVAcross.Rows | Where-Object { "$($_.id)" -eq $Id } | ForEach-Object { "$($_.computer)" })
