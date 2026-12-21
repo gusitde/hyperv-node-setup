@@ -1185,6 +1185,11 @@ To put this version into the folder you use, see "Update from an earlier release
   and the OU blocks the policies from above. What is missing, step 15 adds with Microsoft's tool after
   its question; it keeps the OU and the account, and makes nothing in place of one that has gone. Read
   on a real OU that Microsoft's tool prepared: its account holds all three rights.
+- **Names in Azure are checked when they are typed.** Step 9 lists the vaults (and, from two servers
+  on, the storage accounts) that lie in the resource group of the new cluster already, and takes a new
+  name typed. A typed name is asked of Azure at once: one that somebody else holds, or that a deleted
+  vault still holds, is said with the reason and asked again. Without the sign-in of the window, the
+  line says that task 9.3 asks Azure. Nothing is made in Azure in step 9.
 
 Chapter 1 and every other task of chapter 2 do what they did in 2.5.2.
 

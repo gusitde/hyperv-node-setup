@@ -86,6 +86,7 @@
         'NewSystem/SettingsStep.ps1',
         'NewSystem/VerifyStep.ps1',
         'Parameters/Ask.ps1',
+        'Parameters/AskAzure.ps1',
         'Parameters/AskUnit.ps1',
         'Parameters/CheckLines.ps1',
         'Parameters/CheckRead.ps1',

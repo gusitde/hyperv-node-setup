@@ -52,8 +52,10 @@ function Read-ParametersOne {
         if (-not $typed -and $Open) { $Bag.Now[$Key] = ''; return }
         if (-not $typed) { throw "no answer came for: $Text" }
         $check = & $script:ParameterRules[$Rule] -Value $typed -Bag $Bag -Index $Index
-        if (-not $check.Doubt) { $Bag.Now[$Key] = "$($check.Value)"; Write-ParametersTaken -Key $Key -Value "$($check.Value)"; return }
-        Write-ParametersDoubt -Typed $typed -Doubt "$($check.Doubt)"
+        $doubt = "$($check.Doubt)"
+        if (-not $doubt) { $doubt = Get-ParametersAzureDoubt -Bag $Bag -Key $Key -Value "$($check.Value)" }
+        if (-not $doubt) { $Bag.Now[$Key] = "$($check.Value)"; Write-ParametersTaken -Key $Key -Value "$($check.Value)"; return }
+        Write-ParametersDoubt -Typed $typed -Doubt $doubt
     }
     throw "three answers could not be used for: $Text"
 }
@@ -173,12 +175,9 @@ function Read-ParametersNames {
     $azure = $Bag.File.azure
     Write-ParametersGroup -Title 'Azure' -Text @("The cluster lives where task 7.2 said: subscription $($azure.subscriptionName),",
         "resource group $($azure.resourceGroup), $($azure.regionText).")
-    $vault = Get-ParametersNameProposal -Cluster $name -Kind 'vault'
-    Read-ParametersOne -Bag $Bag -Key 'cluster.vault' -Text 'The name of the vault for the secrets, like azl-clu01-kv' -Rule 'vault' -Fallback $vault
+    Read-ParametersAzureName -Bag $Bag -Kind 'vault' -Proposal (Get-ParametersNameProposal -Cluster $name -Kind 'vault')
     if ([int]$Bag.Now['cluster.servers'] -lt 2) { return }
-    $witness = Get-ParametersNameProposal -Cluster $name -Kind 'witness'
-    $text = 'The name of the storage account for the witness, like azlclu01witness'
-    Read-ParametersOne -Bag $Bag -Key 'cluster.witness' -Text $text -Rule 'witness' -Fallback $witness
+    Read-ParametersAzureName -Bag $Bag -Kind 'storage' -Proposal (Get-ParametersNameProposal -Cluster $name -Kind 'witness')
 }
 
 # The install: the image and the time zone. The image may stay open until it is on this server.

@@ -160,8 +160,8 @@ The old folder is not changed. From then on, start the wizard from the new folde
 
 Chapter 1, the update, the helpers of the first page and every task of chapter 2 up to step 17 do
 what they did in 2.5.2, but for the question about the old disk files in step 5, the examples and
-the confirmations of the typed questions, the three new checks of task 9.3, and an OU and an account that are
-there already (the last four points).
+the confirmations of the typed questions, the three new checks of task 9.3, an OU and an account that are there
+already, and the names in Azure checked when they are typed (the last five points).
 
 - **Step 18, "Move VMs to Azure Local" (new).** It scans the cluster that the VMs leave and the one
   that takes them, writes the page `HyperV-Node.cluster-move.html`, and moves the VMs that you mark
@@ -203,6 +203,11 @@ there already (the last four points).
   and the OU blocks the policies from above. What is missing, step 15 adds with Microsoft's tool after
   its question; it keeps the OU and the account, and makes nothing in place of one that has gone. Read
   on a real OU that Microsoft's tool prepared: its account holds all three rights.
+- **Names in Azure are checked when they are typed.** Step 9 lists the vaults (and, from two servers
+  on, the storage accounts) that lie in the resource group of the new cluster already, and takes a new
+  name typed. A typed name is asked of Azure at once: one that somebody else holds, or that a deleted
+  vault still holds, is said with the reason and asked again. Without the sign-in of the window, the
+  line says that task 9.3 asks Azure. Nothing is made in Azure in step 9.
 
 If you come from 2.5.1 or 2.5.0, read also what changed in 2.5.2, in its
 [release notes](https://github.com/gusitde/hyperv-node-setup/releases/tag/v2.5.2): the launcher of

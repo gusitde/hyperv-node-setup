@@ -56,6 +56,7 @@ Describe 'Step 9 with an OU and an account that are there already' {
         Mock Get-ChapterTwoKnown { $global:HVKnown }
         Mock Get-ChapterTwoUnitsBelow { @("OU=AzureLocal,$Place", "OU=Hosts,$Place") }
         Mock Get-ChapterTwoUnitUsers { @('lcm-deploy', 'bad.name') }
+        Mock Test-ChapterTwoAzureWindow { $false }
     }
 
     # Given the place of task 7.2 holds the OUs AzureLocal and Hosts, and AzureLocal holds the accounts lcm-deploy and

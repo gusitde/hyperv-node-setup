@@ -37,6 +37,7 @@ Describe 'Step 9, tasks 9.1 and 9.2: the parameters of the new cluster are read,
         Set-ParamKnown
         Mock Get-ChapterTwoKnown { $global:HVKnown }
         Mock Get-ChapterTwoUnitsBelow { @() }
+        Mock Test-ChapterTwoAzureWindow { $false }
     }
 
     # Given the answers of task 7.2 and a person who answers every question; When task 9.2 runs; Then the parameters
