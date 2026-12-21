@@ -5,7 +5,7 @@ This page is for you when the wizard (Setup-HyperVNode) already runs on a server
 update itself runs for about one minute.
 
 **Why 2.5.2.** It brings one fix: `Setup-AzureLocalCluster.ps1`, the launcher of chapter 2 on its own,
-starts again under Windows PowerShell 5.1. In 2.5.1 and 2.5.0 it ended at once with
+starts under Windows PowerShell 5.1. In 2.5.1 and 2.5.0 it ended at once with
 `FAILED: Cannot find an overload for "Contains" and the argument count: "1".` The first page of
 `Setup-HyperVNode.ps1` was never affected. See "What is different for you in 2.5.2" below.
 

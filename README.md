@@ -1102,7 +1102,7 @@ release" above, or [UPDATE.md](UPDATE.md).
   `Setup-HyperVNode.ps1` was never affected: it started every step of chapter 2 all along, and it is
   the way around the fault in 2.5.0 and 2.5.1.
 - **Seen on a real server.** On the loaner of the lab, at its console: the 2.5.0 kit failed with the
-  line above; after the update the same command showed the page of chapter 2, and `-Step 17` started
+  line above; after the update with this fix the same command showed the page of chapter 2, and `-Step 17` started
   step 17.
 - **A test starts the launcher itself.** `tests/Launcher.ChapterTwoStart.Tests.ps1` hands the module a
   table of the kind a script gets, and starts the launcher in a real Windows PowerShell 5.1 where one
