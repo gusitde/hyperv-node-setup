@@ -17,7 +17,7 @@ it in a browser from the unzipped folder.
   <br><sub>The first page, from a stored run on the stand-in server. All names are made up.</sub>
 </p>
 
-**At a glance** (`V 2.5.0`): seventeen steps in two chapters, chosen by number on one first page,
+**At a glance** (`V 2.5.1`): seventeen steps in two chapters, chosen by number on one first page,
 every change a task of its own with its command, a sizing report on one page that needs no internet, four pages to read
 before the first run, thirteen stored end-to-end runs, 65 numbered lab checks (L1 to L65) and more
 than 5,900 automated tests that need no server.
@@ -228,14 +228,14 @@ workloads) is written; its chapters 2 and 3 (the new cluster, more nodes, the cl
 Until then, the wizard's own chapter 2 is described in
 [Chapter 2: build the new Azure Local cluster](#chapter-2-build-the-new-azure-local-cluster) below.
 
-1. Download `HyperV-Node-Setup-2.5.0.zip` from the
+1. Download `HyperV-Node-Setup-2.5.1.zip` from the
    [releases page](https://github.com/gusitde/hyperv-node-setup/releases). Each release holds
    `HyperV-Node-Setup-<version>.zip`, with its SHA-256 in the release notes. A version that has not
    yet run on a real server is marked as a pre-release there.
 2. Compare the SHA-256 before you unzip. If it is not the same, do not use the file.
 
    ```powershell
-   Get-FileHash .\HyperV-Node-Setup-2.5.0.zip -Algorithm SHA256
+   Get-FileHash .\HyperV-Node-Setup-2.5.1.zip -Algorithm SHA256
    ```
 
 3. If Windows shows **Unblock** in the properties of the zip, check it before you unzip. Unzip it and
@@ -264,7 +264,7 @@ notes of the steps, the scan, the reports and the records next to the script. Th
 them, so the steps you have done stay done. It changes nothing on the server but the folder of the
 wizard.
 
-For the update from 2.4.5 to 2.5.0 there is a page of its own, with what the screen shows at each
+For the update from 2.5.0 to 2.5.1 there is a page of its own, with what the screen shows at each
 task, how to go back, and what to do when it stops: [UPDATE.md](UPDATE.md).
 
 **First, on the server**
@@ -313,7 +313,7 @@ of them by SHA-256, and read every other file before and after to show that it w
 last lines say so. For example, on a server where the wizard had saved 97 files:
 
 ```
-  OK    C:\Program Files\HyperV-Node-Setup holds version 2.5.0 now: 339 file(s) of the wizard, each the same as in this folder (SHA-256).
+  OK    C:\Program Files\HyperV-Node-Setup holds version 2.5.1 now: 345 file(s) of the wizard, each the same as in this folder (SHA-256).
   OK    97 other file(s) are as they were (SHA-256 before and after): HyperV-Node.answers.json, HyperV-Node.migration.html, HyperV-Node.moves.json, ..., and 84 log and support file(s).
 ```
 
@@ -1080,6 +1080,32 @@ with the release.
   byte, so the SHA-256 in the release notes can be made again from the repository at the tag.
 
 ## What is new
+
+**2.5.1: seven more tasks of chapter 2 do their work, and every task of steps 7 to 15 is real**
+
+Chapter 1 does what it did in 2.5.0. To put this version into the folder you use, see "Update from an
+earlier release" above, or [UPDATE.md](UPDATE.md).
+
+- **56 of the 69 tasks of chapter 2 do their work** (2.5.0: 49). New: tasks 7.7, 8.7, 9.4 and 10.5,
+  and the three tasks of step 12. Still a dry run in this release: five of the six tasks of step 16,
+  and step 17.
+- **Task 7.7 reads the other requirements of the work**, and changes nothing: the tools of this
+  server, its way to every node of the old cluster, to the iDRAC of every server of the plan and to
+  Microsoft's addresses, its clock, and the install image. It reads the nodes of the cluster that
+  task 7.6 named, and of no other.
+- **Task 8.7 makes the account of the work an administrator of the servers**, after its sign-in name
+  was typed: of this server and of each node of the old cluster where it is not one yet, with full
+  control of that cluster. Every right is read back and recorded.
+- **Task 9.4 writes the parameters page** `HyperV-Node.newcluster.html`: every value of the new
+  cluster, and what task 9.3 checked of it in the same run.
+- **Task 10.5 writes the plan page** `HyperV-Node.plan.html`: for every VM where task 10.3 placed
+  it, and in which wave it moves. Wave 1 is the VMs that go to the new cluster, wave 2 those that go
+  to the loaner, each wave the largest first; from wave 3 on, each domain controller alone, last. No
+  VM has a wave unless task 10.3 placed every VM and the domain controllers are known.
+- **Step 12 hands over the paused node**: it reads that the old cluster holds without the node,
+  finds its server by the service tag, and writes under which name it is reached today.
+- **Checked against stand-ins, not yet on real machines.** The seven new tasks were not run on real
+  hardware before this release. What 2.5.0 ran on real machines is in its note below.
 
 **2.5.0: chapter 2, the new Azure Local cluster, as steps 7 to 17 of the first page**
 
