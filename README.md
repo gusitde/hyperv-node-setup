@@ -17,7 +17,7 @@ it in a browser from the unzipped folder.
   <br><sub>The first page, from a stored run on the stand-in server. All names are made up.</sub>
 </p>
 
-**At a glance** (`V 2.5.2`): seventeen steps in two chapters, chosen by number on one first page,
+**At a glance** (`V 2.6.0`): eighteen steps in two chapters, chosen by number on one first page,
 every change a task of its own with its command, a sizing report on one page that needs no internet, four pages to read
 before the first run, thirteen stored end-to-end runs, 65 numbered lab checks (L1 to L65) and more
 than 5,900 automated tests that need no server.
@@ -228,14 +228,14 @@ workloads) is written; its chapters 2 and 3 (the new cluster, more nodes, the cl
 Until then, the wizard's own chapter 2 is described in
 [Chapter 2: build the new Azure Local cluster](#chapter-2-build-the-new-azure-local-cluster) below.
 
-1. Download `HyperV-Node-Setup-2.5.2.zip` from the
+1. Download `HyperV-Node-Setup-2.6.0.zip` from the
    [releases page](https://github.com/gusitde/hyperv-node-setup/releases). Each release holds
    `HyperV-Node-Setup-<version>.zip`, with its SHA-256 in the release notes. A version that has not
    yet run on a real server is marked as a pre-release there.
 2. Compare the SHA-256 before you unzip. If it is not the same, do not use the file.
 
    ```powershell
-   Get-FileHash .\HyperV-Node-Setup-2.5.2.zip -Algorithm SHA256
+   Get-FileHash .\HyperV-Node-Setup-2.6.0.zip -Algorithm SHA256
    ```
 
 3. If Windows shows **Unblock** in the properties of the zip, check it before you unzip. Unzip it and
@@ -264,7 +264,7 @@ notes of the steps, the scan, the reports and the records next to the script. Th
 them, so the steps you have done stay done. It changes nothing on the server but the folder of the
 wizard.
 
-For the update from 2.5.0 or 2.5.1 to 2.5.2 there is a page of its own, with what the screen shows at each
+For the update from 2.5.0, 2.5.1 or 2.5.2 to 2.6.0 there is a page of its own, with what the screen shows at each
 task, how to go back, and what to do when it stops: [UPDATE.md](UPDATE.md).
 
 **First, on the server**
@@ -313,7 +313,7 @@ of them by SHA-256, and read every other file before and after to show that it w
 last lines say so. For example, on a server where the wizard had saved 97 files:
 
 ```
-  OK    C:\Program Files\HyperV-Node-Setup holds version 2.5.2 now: 345 file(s) of the wizard, each the same as in this folder (SHA-256).
+  OK    C:\Program Files\HyperV-Node-Setup holds version 2.6.0 now: @NFILES@ file(s) of the wizard, each the same as in this folder (SHA-256).
   OK    97 other file(s) are as they were (SHA-256 before and after): HyperV-Node.answers.json, HyperV-Node.migration.html, HyperV-Node.moves.json, ..., and 84 log and support file(s).
 ```
 
@@ -605,6 +605,16 @@ a server in the field, and each is a line that the wizard reads before it acts:
 
 **What changed, newest first**
 
+- **21 December 2026: production VMs are seen working, and nothing is deleted without a yes.** The
+  owner's rules for moves of production VMs. In step 18 a VM that ran must run again on the node
+  that took it, and answer (heartbeat) when it answered before the move, or task V.5 fails; a VM
+  that was off is started only after a yes (task V.6); its old disk files stay on the node it came
+  from until task V.7, which deletes them, with the folders of the VM there that they leave empty,
+  only after the typed word yes and only once task V.5 saw the VM; any other answer keeps them,
+  named in the line of the VM and in the record. In step 5 the question "Delete the old disk files
+  at the source after each move?" deletes them only after the typed word yes: Enter keeps them now
+  (up to 2.5.2 Enter removed them). Every question that removes, turns off or deletes something
+  does nothing on Enter.
 - **21 December 2026: step 18 moves VMs from Azure Local to Azure Local.** A new step, "Move VMs to
   Azure Local" on the first page, with four tasks that are all real. It does between two Azure Local systems what chapter 1 does between a
   cluster and the loaner: scan both sides, write the report, then move. Task 18.1 installs the cluster
@@ -614,9 +624,10 @@ a server in the field, and each is a line that the wizard reads before it acts:
   and judges every VM against that place with the rules of chapter 1: eight lines for the two systems
   and the place, and the lists of the VMs that can move, that can be marked with a warning, and that
   cannot move as they are. Task 18.3 writes all of it as the page `HyperV-Node.cluster-move.html`.
-  Task 18.4 lets you mark the VMs and moves them one at a time, each through five tasks of its own
-  that are explained and asked: check (V.1), out of the care of the cluster it leaves (V.2), the move
-  by copy (V.3), under the care of the cluster that takes it (V.4), verify (V.5). The move by copy is
+  Task 18.4 lets you mark the VMs and moves them one at a time, each through tasks of its own that
+  are explained and asked: check (V.1), out of the care of the cluster it leaves (V.2), the move by
+  copy (V.3), under the care of the cluster that takes it (V.4), verify (V.5), start a VM that was
+  off (V.6), and its old disk files (V.7). The move by copy is
   the one of chapter 1; its plan can now name two nodes, so the files go straight from one cluster to
   the other and the VM is away once. The record of the step is `HyperV-Node.cluster-moves.json`. The
   first real run, on two lab systems on 21 December 2026: one empty test VM moved from a four-node
@@ -1127,6 +1138,34 @@ with the release.
   byte, so the SHA-256 in the release notes can be made again from the repository at the tag.
 
 ## What is new
+
+**2.6.0: step 18 moves VMs from one Azure Local system to another, and production VMs move with care**
+
+To put this version into the folder you use, see "Update from an earlier release" above, or
+[UPDATE.md](UPDATE.md).
+
+- **Step 18, "Move VMs to Azure Local".** It does between two Azure Local systems what chapter 1 does
+  between a cluster and the loaner: it scans both clusters, writes the page
+  `HyperV-Node.cluster-move.html`, and moves the VMs that you mark, one at a time and straight from one
+  cluster to the other, each by copy and shut down, the way that Microsoft names for a move onto Azure
+  Local. Every task that changes something asks first. The record of the step is
+  `HyperV-Node.cluster-moves.json`.
+- **Seen on real machines.** On two lab systems on 21 December 2026, at the console of the loaner: one
+  empty test VM moved from a four-node system to a two-node one and was away for 10 seconds; the run
+  back was refused, because the storage pool of the four-node system had no room. What that run
+  showed is fixed: a cluster whose own name refuses Kerberos (0x80090322) is read through one of its
+  nodes, task 18.4 asks nothing when no VM can move, and a domain controller is named in the list with
+  a warning.
+- **Production VMs are seen working, and nothing is deleted without a yes.** A VM that ran must run
+  and answer again after its move, or task V.5 fails; a VM that was off is started only after a yes
+  (task V.6); its old disk files stay on the node it came from until the typed word yes deletes them
+  (task V.7), once task V.5 saw the VM on the new node. The new parts (the answer that task V.5 reads,
+  tasks V.6 and V.7) have not run on real machines yet: their tests use the stand-ins of the tests.
+- **Step 5 asks the same way.** "Delete the old disk files at the source after each move?" deletes
+  them only after the typed word yes; Enter keeps them (up to 2.5.2 Enter removed them). "Remove the
+  old files that earlier moves kept" on the page of step 5 removes kept files later, as before.
+
+Chapter 1 and every other task of chapter 2 do what they did in 2.5.2.
 
 **2.5.2: the launcher of chapter 2 starts under Windows PowerShell 5.1**
 

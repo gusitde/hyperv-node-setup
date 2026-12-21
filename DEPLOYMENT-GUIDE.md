@@ -484,10 +484,10 @@ Do this in the time you agreed for these VMs.
    VMs against this server, and it does not take a mark that would overfill it. Mark only what your
    plan says for this sitting. They move one at a time, in the order of the list.
 4. Answer "Shut running VMs down for their move?". A no leaves every running VM where it is.
-   Then answer "Keep the old disk files at the source after each move?". Enter means no: the
-   old disk files on the cluster are removed after each move, and the copy on the server is then
-   the only copy of the VM, apart from your backups. Answer yes when your plan asks for a
-   second copy on the cluster until the VM is seen working: the files stay, the record of the
+   Then answer "Delete the old disk files at the source after each move?". Only the typed word
+   yes deletes them: the old disk files on the cluster are removed after each move, and the copy
+   on the server is then the only copy of the VM, apart from your backups. Any other answer, Enter
+   too, keeps them as a second copy on the cluster until the VM is seen working: the record of the
    moves names them, and **Remove the old files that earlier moves kept** on the page of
    step 5 deletes them later, after the typed word yes for each VM. While they are there, the
    VM cannot be moved back into its old folder: remove them first.

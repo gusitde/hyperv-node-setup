@@ -59,7 +59,7 @@ Choose **Prove the path: make a test VM in the cluster and move it to this serve
 **Then the test VM moves to this server with the tasks of flow I** (I.1 to I.5, described below). What differs for the test VM:
 
 - Nothing is asked about a missing proof: this run is the proof. The VM is not asked "not made in Azure": the wizard made it itself.
-- The test VM is off, so the live question and the shut-down question are not asked. Between Windows Server and Azure Local the move is by copy, and the question whether the old disk files stay at the source is asked as for any VM.
+- The test VM is off, so the live question and the shut-down question are not asked. Between Windows Server and Azure Local the move is by copy, and the question whether the old disk files at the source are deleted is asked as for any VM.
 - Task I.2 says: "This is the test VM of the proof: whether this cluster lets a VM go is what this task shows."
 - The automatic start action of the test VM is not asked: it stays off.
 - When something stops the move before its first task: FAIL "The test VM <VM> cannot be moved to this server as it is: <reasons>." (exit 1).
@@ -252,12 +252,12 @@ Where Windows moves no VM directly between the two servers, flows I and O move a
 **The question.** After the question "Shut running VMs down for their move?" (or in its place, when no marked VM runs), a run that moves by copy asks once:
 
 ```
-  Keep the old disk files at the source after each move?
-  > [y/N]
+  Delete the old disk files at the source after each move?
+  Type yes (in English; YES, Yes or yes) to do it (anything else: not done)
 ```
 
-- **Enter or no:** as before. The old disk files are removed after each move, and the copy at the other side is then the only copy of the VM, apart from your backups.
-- **yes:** the old disk files of every VM of this run stay where they are. They are a second copy, and they take their room at the source.
+- **yes, typed:** the old disk files are removed after each move, and the copy at the other side is then the only copy of the VM, apart from your backups.
+- **Enter, or any other answer:** the old disk files of every VM of this run stay where they are. They are a second copy, and they take their room at the source. Up to 2.5.2 Enter removed them; since 2.6.0 nothing is deleted without the typed word yes.
 
 The question is asked once for the run, not for each VM, and the answer is not saved: the next run asks again. It is not asked for "Prove the path" (the test VM), and not where the two servers move VMs live. The compare of the copies is the same with either answer: the setting `CopyVerify` alone says how copies are compared, and the wizard does not change it.
 
