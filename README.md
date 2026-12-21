@@ -618,8 +618,13 @@ a server in the field, and each is a line that the wizard reads before it acts:
   that are explained and asked: check (V.1), out of the care of the cluster it leaves (V.2), the move
   by copy (V.3), under the care of the cluster that takes it (V.4), verify (V.5). The move by copy is
   the one of chapter 1; its plan can now name two nodes, so the files go straight from one cluster to
-  the other and the VM is away once. The record of the step is `HyperV-Node.cluster-moves.json`. Not
-  seen on real machines yet.
+  the other and the VM is away once. The record of the step is `HyperV-Node.cluster-moves.json`. The
+  first real run, on two lab systems on 21 December 2026: one empty test VM moved from a four-node
+  system to a two-node one and was away for 10 seconds; the run back was refused, because the storage
+  pool of the four-node system had no room. What that run showed is fixed: a cluster whose own name
+  refuses Kerberos (0x80090322) is read through one of its nodes, found next to its name in the
+  directory or typed; task 18.4 is left out, and asks nothing, when no VM can move; a VM that the
+  directory names a domain controller is marked in the list with a warning that it moves alone and last.
 - **21 December 2026: `Setup-AzureLocalCluster.ps1` starts under Windows PowerShell 5.1.** In 2.5.0
   and 2.5.1 the launcher of chapter 2 ended at once there, with a switch or without one:
   `FAILED: Cannot find an overload for "Contains" and the argument count: "1".` and exit code 3. The
