@@ -71,9 +71,9 @@ Describe 'Step 18: production VMs are seen working, and nothing is deleted witho
 
     # Given APP-VM-01 moved and task V.5 saw it running and answering; When task V.7 is answered with Enter, or with y;
     # Then the old disk file stays, and it is named in a WARN line, in the line of the VM and in the record; and only
-    # with the typed word yes is it deleted, after its size was shown; and a file that cannot be looked at stops the
-    # task with nothing deleted; So that a production VM keeps its way back until someone types yes; As measured by
-    # the question, the deletes, the lines and the entry of the record.
+    # with the typed word yes is it deleted, after its size was shown; and a file that cannot be looked at leaves the
+    # task out, with nothing asked and nothing deleted; So that a production VM keeps its way back until someone types
+    # yes; As measured by the question, the deletes, the lines and the entry of the record.
     It 'S-ACROSS-21: the old disk files are deleted only after the typed word yes, and are named wherever they stay' {
         foreach ($answer in '', 'y') {
             Reset-Across
@@ -95,7 +95,9 @@ Describe 'Step 18: production VMs are seen working, and nothing is deleted witho
         $global:HVAcross.OldBlind = $true
         $run = Invoke-AcrossRun -Answers 'y', 'y', 'y', 'y', 'y', 'yes'
         @(Get-AcrossDeletes).Count | Should -Be 0
-        (Get-AcrossRow $run '18.4').Result | Should -BeExactly 'FAIL'
+        (Get-AcrossRow $run '18.4').Result | Should -BeExactly 'OK'
+        Get-AcrossAsked | Should -Not -Match 'Delete the old disk files of APP-VM-01'
+        Get-AcrossText | Should -Match 'could not be looked at now: the old disk files stay on AZL-N1'
     }
 
     # Given a run of step 18; When a question that removes, turns off or moves something is answered with Enter (the

@@ -60,6 +60,8 @@ function Confirm-AcrossRows {
     if (@($Rows | Where-Object { "$($_.state)" -eq 'Running' }).Count -gt 0) {
         $shut = [bool](Read-YesNo -Question 'Shut running VMs down for their move?' -Why $script:AcrossShutWords)
     }
+    # kept for task V.1 of each VM: a VM that runs by then is not shut down after a no
+    $Run.Shut = $shut
     $out = @()
     foreach ($row in @($Rows)) {
         $left = ''

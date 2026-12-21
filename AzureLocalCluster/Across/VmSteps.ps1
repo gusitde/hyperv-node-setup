@@ -10,8 +10,9 @@
 #   RoleRemoved, Started, Moved, CareOn          what was done so far
 #   Seconds, StateBefore, Where                  how long the VM was away, the state it had, and where task V.5 found it
 #   BeatBefore, FromFolder                       its heartbeat and its folder before the move, as task V.1 read them
-#   Verified, KeptLeft, Folders                  task V.5 saw it as it should be; the old disk files still there; the
-#                                                folders that task V.7 deleted
+#   Verified, KeptLeft, Folders                  task V.5 saw it as it should be; the old disk files still there ($null
+#                                                until a task read them); the folders that task V.7 deleted
+#   Shut                                         the run's answer to the shut-down of running VMs (Confirm-AcrossRows)
 
 # The context of one VM.
 function New-AcrossVmCtx {
@@ -20,7 +21,7 @@ function New-AcrossVmCtx {
     return @{ Exit = $null; Scan = $Run.Scan; Row = $Row; Node = @{ Name = "$($node.Name)"; Fqdn = "$($node.Fqdn)" }; Cfg = $Run.Cfg
         Chosen = $Run.Chosen; Plan = $null; Role = $null; Reasons = @(); Entry = $null; RoleRemoved = $false; Started = $false; Seconds = 0
         StateBefore = "$($Row.state)"; Name = "$($Row.name)"; Id = "$($Row.id)"; Moved = $false; CareOn = $false; Where = $null
-        BeatBefore = ''; FromFolder = ''; Verified = $false; KeptLeft = @(); Folders = @() }
+        BeatBefore = ''; FromFolder = ''; Verified = $false; KeptLeft = $null; Folders = @(); Shut = ($Run.Shut -ne $false) }
 }
 
 # Why a task after V.1 is left out, or '': task V.1 did not read the VM, or it found what stops the move.

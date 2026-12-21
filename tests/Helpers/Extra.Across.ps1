@@ -57,7 +57,7 @@ function global:Set-HVAcross {
         Roles = @{ 'AZL-OLD' = @{ $one = 'APP-VM-01' }; 'AZL-NEW' = @{} }; Volumes = @($volume); Sku = @{}; Closed445 = @(); Unknown = @()
         Cloud = 'no'; CopyFails = ''; FolderState = 'none'; FolderFiles = @(); Switches = @('ConvergedSwitch(compute)'); NodeSwitches = @{}
         Tools = $true; Seconds = 95; Refuse = @(); Place = ''; Guesses = @(); Controllers = @('dc-01.corp.example'); DcFails = $false
-        Old = @{}; OldBlind = $false; Silent = @(); StaysOff = @() }
+        Old = @{}; OldBlind = $false; Silent = @(); StaysOff = @(); FailsAfter = '' }
 }
 
 # The node of a full name, and the cluster of a node.
@@ -109,6 +109,8 @@ function global:Invoke-HVAcrossCopy {
     if ($Plan.Keep) { $Plan.Kept = @($row.files | ForEach-Object { "$($_.Path)" }) }
     foreach ($kept in @($Plan.Kept)) { $global:HVAcross.Old["$kept"] = [int64]21474836480 }
     if ($Plan.Keep) { Write-MoveKept -Plan $Plan -Old @($Plan.Kept | ForEach-Object { @{ Source = "$_" } }) }
+    # FailsAfter: the VM is off its node and on the other one, and the move fails after that (its start, say)
+    if ("$($global:HVAcross.FailsAfter)") { throw "$($global:HVAcross.FailsAfter)" }
     return [int]$global:HVAcross.Seconds
 }
 

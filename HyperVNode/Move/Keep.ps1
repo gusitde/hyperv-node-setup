@@ -18,14 +18,16 @@ $script:MoveKeepWords = @(
 # The question of a run that moves by copy, asked once, after the question about running VMs: delete
 # the old disk files at the source after each move? Only the typed word yes deletes them: any other
 # answer, Enter too, keeps them (owner, 21 December 2026: nothing is deleted without a yes for it).
-# Returns whether they are kept. Not asked, and $false, for a pair of servers that moves VMs live, and
-# when no marked VM will move (each of them runs, and the run has a no to shutting running VMs down).
-# The trip of the test VM never asks it.
+# Returns whether they are kept. Not asked for a pair of servers that moves VMs live, and when no
+# marked VM will move (each of them runs, and the run has a no to shutting running VMs down): they are
+# then kept, $true, as a VM of the run can still be moved by copy (a pair that refuses a live move, a
+# server with two editions) and nothing is deleted without its yes. The trip of the test VM never asks
+# it: the test VM is the wizard's own, and its trip removes its old copy itself (Confirm-MoveTestLive).
 function Confirm-KeepOldFiles {
     param($Run, [object[]]$Rows)
-    if ("$($Run.Method)" -ne 'copy') { return $false }
+    if ("$($Run.Method)" -ne 'copy') { return $true }
     $moving = @($Rows | Where-Object { $_ -and -not ("$($_.state)" -eq 'Running' -and "$($Run.Live)" -eq 'no') })
-    if ($moving.Count -eq 0) { return $false }
+    if ($moving.Count -eq 0) { return $true }
     return (-not [bool](Read-TypedYes -Question 'Delete the old disk files at the source after each move?' -Why $script:MoveKeepWords))
 }
 
@@ -85,10 +87,24 @@ function Get-MoveKeptEntries {
     return @($Record.Moves | Where-Object { $_ -and -not "$($_.keptGone)" -and @($_.kept | Where-Object { $_ }).Count -gt 0 })
 }
 
+# True when a path is known not to be there: the nearest folder above it that is there can be listed, and it does
+# not hold the next part of the path. A folder that cannot be seen or listed says nothing: a file in it may be there,
+# unseen. Throws when the listing fails.
+function Test-MovePathGone {
+    param([string]$Open)
+    $child = $Open
+    $parent = [System.IO.Path]::GetDirectoryName($child)
+    while ($parent -and -not [System.IO.Directory]::Exists($parent)) { $child = $parent; $parent = [System.IO.Path]::GetDirectoryName($child) }
+    if (-not $parent) { return $false }
+    $names = @(Get-ChildItem -LiteralPath $parent -Force -ErrorAction Stop | ForEach-Object { "$($_.Name)" })
+    return ($names -notcontains [System.IO.Path]::GetFileName($child))
+}
+
 # One kept file as it is now, on this server ($Fqdn '') or on a node through its administrative
 # share: @{ Path; Open; State; Bytes }. Open is the path as this server opens it. State is there,
-# gone, or unread: the drive must answer before "gone" is said, because a share that cannot be
-# reached must never look like a file that is gone.
+# gone, or unread: the drive must answer, and the folder above the file must be listed without it,
+# before "gone" is said, because a share that cannot be reached, or a folder that hides its files,
+# must never look like a file that is gone.
 function Get-MoveKeptFile {
     param([string]$Fqdn, [string]$Path)
     $out = @{ Path = $Path; Open = ''; State = 'unread'; Bytes = [int64]0 }
@@ -97,7 +113,10 @@ function Get-MoveKeptFile {
         $out.Open = ConvertTo-MoveCopyPath -Fqdn $Fqdn -Path $Path
         $drive = ConvertTo-MoveCopyPath -Fqdn $Fqdn -Path $Path.Substring(0, 3)
         if (-not (Test-Path -LiteralPath $drive -ErrorAction Stop)) { return $out }
-        if (-not (Test-Path -LiteralPath $out.Open -PathType Leaf -ErrorAction Stop)) { $out.State = 'gone'; return $out }
+        if (-not (Test-Path -LiteralPath $out.Open -PathType Leaf -ErrorAction Stop)) {
+            if (Test-MovePathGone -Open $out.Open) { $out.State = 'gone' }
+            return $out
+        }
         $out.Bytes = [int64](Get-Item -LiteralPath $out.Open -Force -ErrorAction Stop).Length
         $out.State = 'there'
     }

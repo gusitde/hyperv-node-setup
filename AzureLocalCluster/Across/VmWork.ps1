@@ -49,6 +49,7 @@ function Get-AcrossCheckReasons {
     $found += @(Get-MoveBlockers -Row $Ctx.Row -Target (Get-AcrossTarget -Scan $scan -Chosen $Ctx.Chosen) @ask)
     $found += @(Get-AcrossSideReasons -Side (Get-AcrossSide -Scan $scan) -Row $Ctx.Row)
     if ("$($Ctx.Role.State)" -eq 'unknown') { $found += "whether $($scan.From.Name) cares for it could not be read: $($Ctx.Role.Why)" }
+    if (-not $Ctx.Shut -and "$($Ctx.Row.state)" -eq 'Running') { $found += 'it runs now, and this run has a no to the shut-down of running VMs' }
     $found += @(Get-MoveRoleBlockers -Group $Ctx.Role.Group -Row $Ctx.Row)
     return @(@($found) + @($Plan.Refused) | Where-Object { $_ } | Select-Object -Unique)
 }

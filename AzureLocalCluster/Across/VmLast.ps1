@@ -14,6 +14,17 @@ function Get-AcrossAfterLeftOut {
     return ''
 }
 
+# Why task V.6 is left out, or '': as V.7 (Get-AcrossAfterLeftOut), or task V.1 read the VM running. The task is
+# shown from the state of the scan; a VM that was started since then ran when task V.1 read it, task V.3 started it
+# again, and a VM that runs is never started a second time.
+function Get-AcrossStartLeftOut {
+    param($Ctx)
+    $left = Get-AcrossAfterLeftOut -Ctx $Ctx
+    if ($left) { return $left }
+    if ("$($Ctx.StateBefore)" -eq 'Running') { return "$($Ctx.Name) ran when task V.1 read it: task V.3 started it again" }
+    return ''
+}
+
 # V.6: a VM that was off before its move is started, after a yes. Not shown for a VM that ran: task V.3 started it
 # again, and task V.5 read it running.
 function New-AcrossStartStep {
@@ -25,7 +36,7 @@ function New-AcrossStartStep {
         What = @("starts $($Ctx.Name) on $to. It was off before its move, and the move left it off.")
         Why = @('a VM that is off may be off on purpose: it is started only after a yes. A no (Enter) leaves it off.')
         Risk = @("$($Ctx.Name) runs from now on, with its network cards as task V.1 showed them.") }
-    $step.Ready = { param($c, $s) Get-AcrossAfterLeftOut -Ctx $c }
+    $step.Ready = { param($c, $s) Get-AcrossStartLeftOut -Ctx $c }
     $step.Action = { param($c, $s) Start-MoveCopyVM -Plan $c.Plan -Cfg $c.Cfg -Beat '' }
     $step.Check = { param($c, $s) Test-AcrossStarted -Ctx $c }
     return (New-FlowStep @step)
@@ -70,7 +81,10 @@ function Set-AcrossOldText {
     param($Ctx, $Step)
     $left = Get-AcrossAfterLeftOut -Ctx $Ctx
     if ($left) { return "${left}: its old disk files stay on $($Ctx.Node.Name)" }
-    $there = @(Get-AcrossOldFiles -Ctx $Ctx | Where-Object { $_.State -ne 'gone' })
+    $now = @(Get-AcrossOldFiles -Ctx $Ctx)
+    $blind = @($now | Where-Object { $_.State -eq 'unread' } | ForEach-Object { "$($_.Path)" })
+    if ($blind.Count -gt 0) { return "$($blind -join '; ') could not be looked at now: the old disk files stay on $($Ctx.Node.Name)" }
+    $there = @($now | Where-Object { $_.State -eq 'there' })
     if ($there.Count -eq 0) { return "no old disk file of $($Ctx.Name) is left on $($Ctx.Node.Name)" }
     $Step.What = @("deletes the $($there.Count) old disk file(s) of $($Ctx.Name) on $($Ctx.Node.Name) that its move kept:") +
         @($there | ForEach-Object { "$($_.Path) ($(Format-MoveFileSize $_.Bytes))" }) +
@@ -80,17 +94,23 @@ function Set-AcrossOldText {
 }
 
 # The work of task V.7: every kept file is looked at again right before it is deleted; when one cannot be looked at,
-# nothing is deleted. Then the folders of the VM that are left empty (Remove-AcrossEmptyFolders).
+# nothing is deleted. Then the folders of the VM that are left empty (Remove-AcrossEmptyFolders). However it ends,
+# the files that are still named afterwards are those that were there and were not deleted: a delete that fails
+# halfway never leaves a record that names a file as kept which is gone.
 function Remove-AcrossOldFiles {
     param($Ctx)
     $now = @(Get-AcrossOldFiles -Ctx $Ctx)
     $blind = @($now | Where-Object { $_.State -eq 'unread' } | ForEach-Object { "$($_.Path)" })
     if ($blind.Count -gt 0) { throw "$($blind -join '; ') could not be looked at now. Nothing was deleted." }
     $there = @($now | Where-Object { $_.State -eq 'there' })
-    foreach ($file in $there) { Remove-Item -LiteralPath $file.Open -Force -ErrorAction Stop }
-    $folders = @($now | ForEach-Object { [System.IO.Path]::GetDirectoryName("$($_.Open)") })
-    if ("$($Ctx.FromFolder)") { $folders += ConvertTo-MoveCopyPath -Fqdn "$($Ctx.Node.Fqdn)" -Path (Join-Path "$($Ctx.FromFolder)" 'Virtual Machines') }
-    $Ctx.Folders = @(Remove-AcrossEmptyFolders -Name $Ctx.Name -Folders $folders)
+    $done = @()
+    try {
+        foreach ($file in $there) { Remove-Item -LiteralPath $file.Open -Force -ErrorAction Stop; $done += "$($file.Path)" }
+        $folders = @($now | ForEach-Object { [System.IO.Path]::GetDirectoryName("$($_.Open)") })
+        if ("$($Ctx.FromFolder)") { $folders += ConvertTo-MoveCopyPath -Fqdn "$($Ctx.Node.Fqdn)" -Path (Join-Path "$($Ctx.FromFolder)" 'Virtual Machines') }
+        $Ctx.Folders = @(Remove-AcrossEmptyFolders -Name $Ctx.Name -Folders $folders)
+    }
+    finally { $Ctx.KeptLeft = @($there | Where-Object { $done -notcontains "$($_.Path)" } | ForEach-Object { "$($_.Path)" }) }
 }
 
 # The folders that a VM leaves empty on the node it came from once its old disk files are deleted. A folder is deleted

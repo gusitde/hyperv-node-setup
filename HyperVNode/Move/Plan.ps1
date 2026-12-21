@@ -21,7 +21,7 @@
 #   Method           live (Hyper-V moves it) or copy (shut down, its files copied, imported in place: Move/CopyPlan.ps1)
 #   Hard             a copy plan whose VM runs and takes no shut-down from outside: the move can only turn it off
 #   Record           the record of the moves, set right before the move: a move by copy writes its mark there
-#   Keep, Kept       a copy plan: the run asked to keep the old disk files at the source, and the files that were kept (Move/Keep.ps1)
+#   Keep, Kept       a copy plan keeps the old disk files at the source unless the run's typed yes deletes them, and the files kept (Move/Keep.ps1)
 #   Editions         the node and this server run two editions of Windows (Move/Pair.ps1): the plan is a copy plan, Hyper-V is not asked
 #   Direct           the VM goes from a node of one cluster to a node of another, by copy (step 18): neither side is this server
 function New-MovePlan {
@@ -29,7 +29,7 @@ function New-MovePlan {
     if ($null -eq $Switches) { $Switches = @{} }
     return @{ Row = $Row; Vm = $Vm; From = $From; FromLabel = $FromLabel; To = $To; ToLabel = $ToLabel; Folder = $Folder; Volume = $null
         Switches = $Switches; Have = @(); Wishes = @{}; Back = @{}; Connect = @(); Disconnect = @(); Refused = @(); Deferred = @(); Compared = $false
-        SourceChanged = $false; ChosenVolume = $null; Root = ''; Method = 'live'; Hard = $false; Keep = $false; Kept = @(); Editions = $false
+        SourceChanged = $false; ChosenVolume = $null; Root = ''; Method = 'live'; Hard = $false; Keep = $true; Kept = @(); Editions = $false
         Record = $null; Direct = $false }
 }
 

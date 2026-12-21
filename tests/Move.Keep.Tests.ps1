@@ -16,7 +16,8 @@ Describe 'Keep the old disk files at the source' {
 
     # Given a run that moves by copy; When the question about the old disk files is answered with Enter, with y, or with the typed word
     # yes; Then it is asked once, after the shut-down question, and only the typed word yes deletes them: Enter and y keep them; it is
-    # never asked for a live pair or the test VM; So that no old disk file is deleted without a yes for it; As measured by the
+    # never asked for a live pair, a run whose method is not known yet, or the test VM, and a run that is not asked keeps them, but for
+    # the trip of the test VM, the wizard's own; So that no old disk file is deleted without a yes for it; As measured by the
     # questions asked, their order, the words under the question, and what the run keeps.
     It 'S-KEEP-01: a run that moves by copy asks once, after the shut-down question; only the typed word yes deletes; never for a live pair or the test VM' {
         $rows = @([pscustomobject]@{ name = 'APP-VM-01'; state = 'Running' }, [pscustomobject]@{ name = 'APP-VM-02'; state = 'Off' })
@@ -50,7 +51,18 @@ Describe 'Keep the old disk files at the source' {
         $live.Record = @{ Proof = @{ cluster = 'CLU-01'; method = 'live' }; Moves = @() }
         Set-MoveRunLive -Run $live -Rows $rows
         @(Get-HVConsoleMatch $script:Ask).Count | Should -Be 0
-        $live.Keep | Should -BeFalse
+        $live.Keep | Should -BeTrue
+        Clear-HVRun
+        # no proof yet: the method is not known when the questions are asked, and a VM may still move by copy later
+        Mock Test-MoveRunCopy { $false }
+        Set-HVAnswers @('y')
+        $unknown = New-MoveRun -Cfg $null
+        $unknown.Cluster = 'CLU-01'
+        $unknown.Record = @{ Proof = $null; Moves = @() }
+        Set-MoveRunLive -Run $unknown -Rows $rows
+        @(Get-HVConsoleMatch $script:Ask).Count | Should -Be 0
+        $unknown.Keep | Should -BeTrue
+        (New-MovePlan -Row $null -Vm $null -From 'a' -FromLabel 'A' -To 'b' -ToLabel 'B' -Folder 'C:\VMs').Keep | Should -BeTrue
         Clear-HVRun
         Set-HVAnswers @('y')
         Mock Test-MovePairCopy { $true }
