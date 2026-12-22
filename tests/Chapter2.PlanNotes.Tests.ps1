@@ -1,4 +1,5 @@
-# The notes that steps 12 to 14 keep of a server, when task 9.2 is answered again with other servers (S-PARAM-11). The
+# The notes that steps 12 to 14 keep of a server, when task 9.2 is answered again with other servers (S-PARAM-11), and
+# when step 14 writes one while the questions of task 9.2 stand open in another window (S-PARAM-12). The
 # notes stand in the parameters file under the number of the server in the plan, and belong to the server with its
 # service tag. The test goes the whole way: the notes, the questions of task 9.2, and what step 14 then does to the
 # server that took the place. The stand-ins: Helpers/Extra.Server.ps1, Extra.Idrac.ps1 and Extra.Install.ps1: no test
@@ -23,7 +24,7 @@ BeforeAll {
     }
 }
 AfterAll {
-    Remove-Variable -Name HVWho, HVIdrac, HVInstall, HVServers, HVServerReads, HVKnown -Scope Global -ErrorAction SilentlyContinue
+    Remove-Variable -Name HVWho, HVIdrac, HVInstall, HVServers, HVServerReads, HVKnown, HVEnded -Scope Global -ErrorAction SilentlyContinue
     Restore-HVEnvironment
 }
 
@@ -86,5 +87,36 @@ Describe 'Task 9.2 answered again: what is noted of a server goes with its servi
         Get-NotesText | Should -Be "OLD-N2+|3+|+|+|$done+"
         (Set-NotesServers -Numbers 3, 2).Rows[0].Result | Should -Be 'OK'
         Get-NotesText | Should -Be "+OLD-N2|+3|+|+|+$done"
+    }
+
+    # Given two windows of the wizard on one folder: an install of server 1 that runs in the first, and task 9.2 in the second;
+    # When the install ends while the questions of task 9.2 stand open, and its answers are saved after that, with the servers in
+    # the same places and then in other ones; Then the note that the server is installed stays with it, and the note that its
+    # install has not ended is gone; and When step 14 is chosen again for it and its old name does not answer; Then task 14.3 is
+    # left out and its iDRAC gets nothing; So that a server that is finished, and may be a node of the new cluster by then, is
+    # never switched off on a note that is out of date; As measured by the lists in the file, the row and what the iDRAC got.
+    It 'S-PARAM-12: an install that ends while the questions of task 9.2 stand open stays noted, and the server is not switched off' {
+        $when = [DateTime]::UtcNow.AddMinutes(-50).ToString('yyyy-MM-dd HH:mm') + ' UTC'
+        $begun = { [ordered]@{ bootDisks = [ordered]@{ '1' = 5 }; readBefore = [ordered]@{ '1' = "OLD-N1, $when" }; started = [ordered]@{ '1' = $when } } }
+        $names = [ordered]@{ namesToday = [ordered]@{ '1' = 'OLD-N1' } }
+        Mock Test-ChapterTwoAzureWindow { $global:HVEnded++; if ($global:HVEnded -eq 1) { Save-InstallServerDone -Index '1' }; $false }
+        foreach ($case in @(@(2, 1, '+OLD-N1|+5|+|+|+{0}'), @(1, 2, 'OLD-N1+|5+|+|+|{0}+'))) {
+            $global:HVEnded = 0
+            Set-HVPlanFile -Servers 2
+            Save-ChapterTwoParameters -Sections ([ordered]@{ prepare = $names; install = (& $begun) })
+            (Set-NotesServers -Numbers $case[0], $case[1]).Rows[0].Result | Should -Be 'OK'
+            $global:HVEnded | Should -BeGreaterThan 0
+            $done = "$(@((Get-InstallKept).done.Values)[0])"
+            $done | Should -Match '\A\d{4}-\d\d-\d\d \d\d:\d\d UTC\z'
+            Get-NotesText | Should -Be ($case[2] -f $done)
+        }
+        $global:HVServers = @{}
+        $global:HVInstall.Answers = $true
+        $global:HVInstall.ShutsDown = $false
+        $global:HVAnswers.Clear()
+        $run = Invoke-HVEntryRun -Key 14 -Ids '14.1', '14.3' -Answers '1', 'y', 'root', 'ABC1231'
+        $row = @($run.Rows | Where-Object { $_.Id -eq '14.3' })[0]
+        "$($row.Result): $($row.Detail)" | Should -Match '\ASKIP: AZN-01 was installed by this wizard \(.* UTC\), and its new system answers at 10\.10\.50\.11'
+        @($global:HVInstall.Sent) | Should -BeNullOrEmpty
     }
 }

@@ -26,6 +26,8 @@ function Get-ParametersStepLeftOut {
 
 # The work of the task: the questions in their order, then the file, then the list of what the file holds. The
 # answers of a try that broke off are kept with the task: when it is tried again, each is shown and Enter keeps it.
+# What step 14 noted of the servers is read again right before the file is written: an install can end in a second
+# window while the questions stand open, and an old note would call a finished server one whose install has not ended.
 function Invoke-ParametersStep {
     param($Ctx, $Step)
     Assert-ChapterTwoParametersWritable
@@ -35,7 +37,7 @@ function Invoke-ParametersStep {
     $Step.Data.Bag = $bag
     Read-ParametersAll -Bag $bag
     $sections = ConvertTo-ParametersSections -Bag $bag
-    $notes = Get-ParametersMovedNotes -File $bag.File -Servers $sections.servers
+    $notes = Get-ParametersMovedNotes -File (Read-ChapterTwoParameters) -Servers $sections.servers
     foreach ($name in @($notes.Keys)) { $sections[$name] = $notes[$name] }
     Save-ChapterTwoParameters -Sections $sections
     Write-Host ''
