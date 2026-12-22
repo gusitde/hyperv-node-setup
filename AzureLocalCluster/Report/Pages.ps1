@@ -6,9 +6,10 @@
 
 # The look of these pages on top of the look of the migration report: that one gives its first two columns a
 # width of their own, which its table needs and these tables do not. Here every column is as wide as what it
-# holds, and a long address may break, so that a table with many columns fits a small screen.
+# holds, and a long address may break, so that a table with many columns fits a small screen. The mark of a result
+# never breaks: on a small screen NOT CHECKED would else be cut inside a word.
 function Get-ReportCss {
-    return 'td:first-child,td:nth-child(2),td:nth-child(8){min-width:0} td{overflow-wrap:anywhere}'
+    return 'td:first-child,td:nth-child(2),td:nth-child(8){min-width:0} td{overflow-wrap:anywhere} .pill{white-space:nowrap}'
 }
 
 # The mark of a result: green for OK, red for MISSING, blue for a line that was not checked.
