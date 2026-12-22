@@ -166,6 +166,9 @@ Every task does what it did in 2.6.0, but for what these points name.
   server stays with that server, also when task 9.2 changes the plan in another window. One window for
   these steps is still the simpler way: when two windows write in the same moment, what one of them wrote
   can get lost.
+- **A server counts by its place in the list of the parameters file.** What its number "order" says no
+  longer matters. This is of interest only if you changed the file `HyperV-Node.newcluster.json` by hand:
+  then choose steps 12 and 13 again before step 14.
 - **A resume whose answer got lost (step 11)** is seen: the task reads that the node is up, says so and
   goes on. Before, it failed, and the node stayed out of the VM placement of Azure Local. Version 2.6.1
   does not find a node that an earlier version left like that. Pause and resume it once more with step 11.

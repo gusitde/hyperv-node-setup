@@ -52,11 +52,12 @@ function Invoke-IdracStep {
 
 # The number under which the parameters file holds the server of this run now, or '' when the plan does not hold it any
 # more. What is noted of a server stands in the file under that number and belongs to the server with its service tag:
-# task 9.2 can give its place to another server, in a second window, while step 14 works on it.
+# task 9.2 can give its place to another server, in a second window, while step 13 or 14 works on it. $File: the sections
+# that the caller has read and goes on with.
 function Get-IdracServerNumber {
-    param($Ctx)
+    param($Ctx, $File = (Read-ChapterTwoParameters))
     $tag = "$($Ctx.Idrac.Plan.serviceTag)"
-    $servers = @((Read-ChapterTwoParameters).servers | Where-Object { $_ })
+    $servers = @($File.servers | Where-Object { $_ })
     for ($i = 0; $i -lt $servers.Count; $i++) { if ($tag -and "$($servers[$i].serviceTag)" -eq $tag) { return "$($i + 1)" } }
     return ''
 }
