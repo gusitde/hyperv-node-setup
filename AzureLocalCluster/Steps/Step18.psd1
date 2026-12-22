@@ -49,11 +49,12 @@
             Id = '18.2'; Name = 'Scan both clusters'
             Marks = @()
             What = @(
-                'asks which cluster the VMs leave (AZL-OLD) and which cluster takes them (AZL-NEW), and reads',
-                'both: every node with its Windows, its switches and the configuration versions it runs; every',
-                'VM of AZL-OLD with its memory, its disks, its cards and its cluster role. Then the place on',
-                'AZL-NEW is chosen by number: a node, and a workload volume. Every VM is judged against that',
-                'place, and the lines X-1 to X-8 say whether the two systems and the place are fit for a move.'
+                'asks which cluster the VMs leave, the old one, and which cluster takes them, the new one,',
+                'and reads both: every node with its Windows, its switches and the configuration versions it',
+                'runs; every VM of the old one with its memory, its disks, its cards and its cluster role.',
+                'Then the place on the new one is chosen by number: a node, and a workload volume. Every VM',
+                'is judged against that place, and the lines X-1 to X-8 say whether the two systems and the',
+                'place are fit for a move.'
             )
             Why = @(
                 'no VM is marked, and none is moved, on a guess: the report and every move are made from what',
@@ -74,7 +75,7 @@
             )
             What = @(
                 'writes what task 18.2 read as the page HyperV-Node.cluster-move.html next to the script: the',
-                'two systems and the place with their lines, and every VM of AZL-OLD with one line that says',
+                'two systems and the place with their lines, and every VM of the old one with a line that says',
                 'whether it can move, and what is held against it.'
             )
             Why = @(
@@ -97,11 +98,12 @@
             What = @(
                 'shows the list and lets you mark the VMs that move; they are never typed. Then they move one at',
                 'a time, each through tasks of its own that are explained and asked: check (V.1), out of the',
-                'care of AZL-OLD (V.2), the move by copy (V.3), under the care of AZL-NEW (V.4), verify (V.5: a',
-                'VM that ran must run and answer again), start a VM that was off (V.6, after a yes), and delete',
-                'its old disk files on AZL-OLD (V.7, after the typed word yes; any other answer keeps them). The',
-                'entry of a VM goes into the record HyperV-Node.cluster-moves.json before anything is changed for',
-                'it. After a VM that failed no further VM is started.'
+                'care of the old cluster (V.2), the move by copy (V.3), under the care of the new one (V.4),',
+                'verify (V.5: a VM that ran must run and answer again), start a VM that was off (V.6, after a',
+                'yes), and delete its old disk files on the old cluster (V.7, after the typed word yes; any',
+                'other answer keeps them). The entry of a VM goes into the record',
+                'HyperV-Node.cluster-moves.json before anything is changed for it. After a VM that failed no',
+                'further VM is started.'
             )
             Why = @(
                 'the workloads leave the old cluster one by one, each only after a read showed that it can,',
@@ -109,8 +111,8 @@
             )
             Risk = @(
                 'a VM is away while its files are copied. From task V.2 to task V.4 no cluster cares for it: it',
-                'is not started again when its node fails. On AZL-NEW a moved VM is a plain Hyper-V VM: Azure',
-                'does not show it.'
+                'is not started again when its node fails. On the new cluster a moved VM is a plain Hyper-V',
+                'VM: Azure does not show it.'
             )
             Command = 'Remove-ClusterGroup; Stop-VM; copy; Compare-VM -Register; Import-VM; Remove-VM; Start-VM; Add-ClusterVirtualMachineRole; Remove-Item'
             Shows = @()

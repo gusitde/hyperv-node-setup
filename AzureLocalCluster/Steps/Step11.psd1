@@ -86,7 +86,7 @@
                 'while the node is paused, what is written to the volumes is not written to its drives: every',
                 'volume has one copy less. A VM can lose its network for a second or two while it moves.'
             )
-            Command = 'Suspend-ClusterNode -Name AZL-N1 -Drain -Wait (on another node)'
+            Command = 'Suspend-ClusterNode -Name <the node> -Drain -Wait (on another node)'
             Shows = @()
             Ask = 'Pause AZL-N1 and move its workloads to the other nodes?'
             Word = 'AZL-N1'
@@ -108,7 +108,7 @@
                 'could still be placed on it.'
             )
             Risk = @()
-            Command = 'Remove-MocPhysicalNode -nodeName AZL-N1 (on another node)'
+            Command = 'Remove-MocPhysicalNode -nodeName <the node> (on another node)'
             Shows = @()
             Ask = 'Take AZL-N1 out of the VM placement of Azure Local, so that no new VM is placed on it?'
             Word = ''

@@ -147,7 +147,7 @@
                 'also ask an administrator to register."'
             )
             Risk = @()
-            Command = 'Register-AzResourceProvider (each one that is missing); New-AzResourceGroup -Name rg-azl-new -Location eastus'
+            Command = 'Register-AzResourceProvider (each one that is missing); New-AzResourceGroup -Name <the group> -Location <the region>'
             Shows = @()
             Ask = 'Register 2 resource provider(s) and make the resource group rg-azl-new?'
             Word = ''
@@ -174,7 +174,7 @@
             Risk = @(
                 'the account can then deploy and delete in this one resource group, and nowhere else.'
             )
-            Command = 'New-AzRoleAssignment -RoleDefinitionName <each> -ResourceGroupName rg-azl-new'
+            Command = 'New-AzRoleAssignment -RoleDefinitionName <each> -ResourceGroupName <the group>'
             Shows = @()
             Ask = 'Give these 8 role(s) to consultant@partner.example?'
             Word = 'consultant@partner.example'

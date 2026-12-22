@@ -133,7 +133,7 @@
                 'and builds nothing: it says which address and port the iDRAC must reach when the iDRAC gave',
                 'no answer in time, and shows the iDRAC''s own words when it refused the offer itself (virtual',
                 'media without its licence, a drive in use). Then it builds the install image of this server:',
-                'the Azure Local image, with an answer file (the new name AZN-01, the time zone, the password',
+                'the Azure Local image, with an answer file (the new name, the time zone, the password',
                 'in the form that Setup reads, and that one disk) and two scripts. One is put into the',
                 'installer and runs before Windows Setup: it proves by the model of the disk (DELLBOSS) that',
                 'the number is the boot mirror, cleans that disk and no other, and starts Windows Setup. A',
@@ -256,7 +256,7 @@
                 'cluster held on this server: from here on that cluster has its data on its other nodes',
                 'alone.'
             )
-            Command = 'Remove-StoragePool; Reset-PhysicalDisk; Clear-Disk -RemoveData -RemoveOEM (on AZN-01, each drive by its unique id)'
+            Command = 'Remove-StoragePool; Reset-PhysicalDisk; Clear-Disk -RemoveData -RemoveOEM (on the server, each drive by its unique id)'
             Shows = @(
     '  Disk Size    Model               Bus Now',
     '  ---- ----    -----               --- ---',
@@ -293,7 +293,7 @@
                 'later.'
             )
             Risk = @()
-            Command = 'Get-Disk; Get-PhysicalDisk; Get-PnpDevice; Get-NetIPAddress; Get-CimInstance Win32_PnPSignedDriver (on AZN-01; reads only)'
+            Command = 'Get-Disk; Get-PhysicalDisk; Get-PnpDevice; Get-NetIPAddress; Get-CimInstance Win32_PnPSignedDriver (on the server; reads only)'
             Shows = @()
             Ask = ''
             Word = ''

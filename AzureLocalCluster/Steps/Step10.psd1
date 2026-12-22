@@ -44,7 +44,7 @@
             Id = '10.2'; Name = 'Gate A: the node to free'
             Marks = @()
             What = @(
-                'places every running VM of the node that is freed first (AZL-N1) on one of the other nodes,',
+                'places every running VM of the node that is freed first on one of the other nodes,',
                 'the largest first, and keeps 2 GB free on each node. A VM is placed whole: half a VM fits',
                 'nowhere.'
             )
@@ -93,7 +93,7 @@
             Id = '10.4'; Name = 'The first server alone'
             Marks = @()
             What = @(
-                'holds the data drives of the server that starts the new cluster (AZL-N1) against Microsoft''s',
+                'holds the data drives of the server that starts the new cluster against Microsoft''s',
                 'rule for a system of one machine: one drive type (NVMe or SSD), at least two drives of 500',
                 'GB or more, no hard disks. A drive behind a RAID controller, or one that does not say what',
                 'it is, is not known: NOT CHECKED. Microsoft''s own checker reads the drives again in task',

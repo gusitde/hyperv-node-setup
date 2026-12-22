@@ -35,7 +35,7 @@
                 'do that and nothing else.'
             )
             Risk = @()
-            Command = 'New-HciAdObjectsPreCreation (Microsoft''s preparation module): the unit OU=AZL-NEW and the account azl-new-deploy'
+            Command = 'New-HciAdObjectsPreCreation (Microsoft''s preparation module): the unit and the account of the new cluster'
             Shows = @()
             Ask = 'Make the unit OU=AZL-NEW and its deployment account azl-new-deploy?'
             Word = ''
@@ -59,7 +59,7 @@
                 'earlier. A missing one makes Azure''s validation fail late.'
             )
             Risk = @()
-            Command = 'the vault azl-new-kv and its 2 secrets; New-AzRoleAssignment (4 roles on rg-azl-new)'
+            Command = 'the vault and its 2 secrets; New-AzRoleAssignment (4 roles on the resource group)'
             Shows = @()
             Ask = 'Make the vault azl-new-kv, write its two secrets and give the 4 roles on rg-azl-new?'
             Word = ''
@@ -86,7 +86,7 @@
                 'validation changes nothing of the system of the server.'
             )
             Risk = @()
-            Command = 'the device record of AZN-01, the record of AZL-NEW, its settings in validate mode'
+            Command = 'the device record of the server, the record of the new cluster, its settings in validate mode'
             Shows = @()
             Ask = 'Let Azure validate the plan for AZL-NEW?'
             Word = ''
@@ -99,7 +99,7 @@
                 'FORMS THE CLUSTER'
             )
             What = @(
-                'Azure forms the cluster AZL-NEW from AZN-01: it joins the server to the domain, makes the',
+                'Azure forms the new cluster from its server: it joins the server to the domain, makes the',
                 'pool on its data drives and the volumes of the system, forms the cluster and brings up its',
                 'services in Azure. About two to three hours. The settings that Azure validated are sent',
                 'unchanged. The task shows each part as Azure reports it. This window may be closed: Azure',

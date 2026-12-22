@@ -25,7 +25,7 @@ function Invoke-AzureLocalCluster {
     $ErrorActionPreference = 'Stop'
     if ($null -eq $Bound) { $Bound = @{} }
     Write-Banner
-    Write-Line 'INFO' 'Chapter 2 in this version is a dry run, except the tasks that a step names as real. A dry task changes nothing.'
+    Write-Line 'INFO' 'Most tasks of chapter 2 are real. A step names its dry-run tasks: those change nothing.'
     if (Test-PreflightWrongEdition) { return 1 }
     $step = Get-ChapterTwoStartStep -Bound $Bound
     if ($step -gt 0) { return (Invoke-ChapterTwoFromPage -Key $step) }

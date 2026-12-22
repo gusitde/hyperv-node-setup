@@ -23,7 +23,7 @@
             )
             What = @(
                 'asks which server of the parameters file is prepared, and under which name that server is',
-                'reached today (AZL-N1): the name of its Windows now, which is often not the name it gets in',
+                'reached today: the name of its Windows now, which is often not the name it gets in',
                 'the new cluster. It reads the server through a remote session with your account: the model,',
                 'the service tag, the Windows that runs, whether its cluster service runs, and its VMs. The',
                 'service tag must be the one the parameters file names for this server. The name of today is',
@@ -35,7 +35,7 @@
                 'proves that the session reached the server that was meant.'
             )
             Risk = @()
-            Command = 'Invoke-Command AZL-N1: Get-CimInstance Win32_BIOS, Win32_ComputerSystem, Msvm_ComputerSystem; Get-Service ClusSvc (reads only)'
+            Command = 'Get-CimInstance Win32_BIOS, Win32_ComputerSystem, Msvm_ComputerSystem; Get-Service ClusSvc (on the server; reads only)'
             Shows = @()
             Ask = ''
             Word = ''
@@ -46,7 +46,7 @@
             Id = '13.2'; Name = 'Hardware'
             Marks = @()
             What = @(
-                'reads on AZL-N1 what a node needs, and judges four lines: UEFI, Secure Boot on, a TPM 2.0',
+                'reads on the server what a node needs, and judges four lines: UEFI, Secure Boot on, a TPM 2.0',
                 'that is ready, virtualization on. Memory, processors and the network ports with their speed',
                 'are shown as they are read: Microsoft''s own checker judges them in task 13.3. In this',
                 'version what a port is cabled to is not read.'
@@ -55,7 +55,7 @@
                 'what is wrong here is cheap to fix today and costs a day after the install.'
             )
             Risk = @()
-            Command = 'Invoke-Command AZL-N1: Confirm-SecureBootUEFI; Get-Tpm; Get-NetAdapter -Physical (reads only)'
+            Command = 'Confirm-SecureBootUEFI; Get-Tpm; Get-NetAdapter -Physical (on the server; reads only)'
             Shows = @()
             Ask = ''
             Word = ''
@@ -66,7 +66,7 @@
             Id = '13.3'; Name = 'Readiness check'
             Marks = @()
             What = @(
-                'runs Microsoft''s own checker for the hardware against AZL-N1, from this server, through a',
+                'runs Microsoft''s own checker for the hardware against the server, from this one, through a',
                 'remote session, and shows every check that did not pass. The servers that start the cluster',
                 'together are judged together when this step knows their names of today: the checker is',
                 'stricter with a server alone. A critical finding makes the line MISSING and the row GAPS; a',
@@ -89,7 +89,7 @@
             Id = '13.4'; Name = 'Way to Azure'
             Marks = @()
             What = @(
-                'the firewall test of AZL-N1, run on that server through a remote session, by Microsoft''s',
+                'the firewall test of the server, run on it through a remote session, by Microsoft''s',
                 'page on the firewall requirements. Seven lines: Microsoft''s own checker, asked for the',
                 'region, reaches Azure, and nothing on the way opens the encrypted traffic; every address of',
                 'Microsoft''s list for the region answers on its port (80 or 443); every address of the list',
@@ -120,7 +120,7 @@
                 'SWITCHES LLDP ON, AND OFF AGAIN'
             )
             What = @(
-                'reads what every network port of AZL-N1 hears by LLDP: the switch, or the server, at the',
+                'reads what every network port of the server hears by LLDP: the switch, or a server, at the',
                 'other end of each cable, and on which of its ports the cable ends. Windows hears nothing',
                 'until its LLDP agent is on, so after your yes the agent is switched on for the ports that',
                 'are up, for a minute at most, and switched off again where it was off. It judges: every port',
@@ -138,7 +138,7 @@
                 'while LLDP is on, the server sends its own LLDP messages on these ports. A switch only',
                 'receives them.'
             )
-            Command = 'Enable-NetLldpAgent; Get-NetLldpAgent; Disable-NetLldpAgent (on AZL-N1, each port that is up)'
+            Command = 'Enable-NetLldpAgent; Get-NetLldpAgent; Disable-NetLldpAgent (on the server, each port that is up)'
             Shows = @()
             Ask = 'Switch LLDP on for the network ports of this server for a minute, and off again after the read?'
             Word = ''
