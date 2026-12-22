@@ -4,10 +4,11 @@ This page is for you when the wizard (Setup-HyperVNode) already runs on a server
 2.6.0, 2.5.2, 2.5.1 or 2.5.0 and you want version 2.7.0 there. It takes about five minutes, most of it the
 download. The update itself runs for about one minute.
 
-**Why 2.7.0.** It brings one new task that is optional: 13.7 reads the switches of the storage ports,
-when they are Dell switches with SmartFabric OS10. See "What is different for you in 2.7.0" below. When
-you come from 2.6.0 or older, read "What is different for you in 2.6.1" too: that version mended the two
-limits that the release text of 2.6.0 names.
+**Why 2.7.0.** A new cluster can start with two servers. One new task is optional: 13.7 reads the switches
+of the storage ports, when they are Dell switches with SmartFabric OS10. And two windows of the wizard wait
+for each other when they write. See "What is different for you in 2.7.0" below. When you come from 2.6.0 or
+older, read "What is different for you in 2.6.1" too: that version mended the two limits that the release
+text of 2.6.0 names.
 
 **What the update does.** It puts the files of the new version into the folder that you already use.
 **What stays.** Everything that the wizard saved in that folder: your answers, the notes of the
@@ -79,7 +80,7 @@ lose what the wizard saved.
 
    ```
      OK    The folder as it was is copied to C:\Program Files\HyperV-Node-Setup.before-2.7.0-<date>-<time> (<n> file(s)).
-     OK    C:\Program Files\HyperV-Node-Setup holds version 2.7.0 now: 377 file(s) of the wizard, each the same as in this folder (SHA-256).
+     OK    C:\Program Files\HyperV-Node-Setup holds version 2.7.0 now: 382 file(s) of the wizard, each the same as in this folder (SHA-256).
      OK    <n> other file(s) are as they were (SHA-256 before and after): HyperV-Node.answers.json, HyperV-Node.phases.json, ...
      INFO  Those are what the wizard saved (answers, notes of the steps, scan, reports, records, logs) and what is yours.
      INFO  Start the wizard in C:\Program Files\HyperV-Node-Setup as before: the first page shows the steps you have done.
@@ -93,7 +94,7 @@ lose what the wizard saved.
 
 ## How you know that it worked
 
-- The three OK lines of step 7 are there: the copy, "holds version 2.7.0 now: 377 file(s)", and
+- The three OK lines of step 7 are there: the copy, "holds version 2.7.0 now: 382 file(s)", and
   "other file(s) are as they were".
 - The first lines of the wizard now show `V 2.7.0`.
 - The first page shows the same steps as done as before the update, with the same times.
@@ -143,7 +144,7 @@ Its first page has no helper U. The new zip brings its own update script, which 
    ```
 
 4. Answer **y** to its one question. Its last lines are the first three OK lines of step 7 (the
-   copy, "holds version 2.7.0 now: 377 file(s)", "other file(s) are as they were"), and it ends with
+   copy, "holds version 2.7.0 now: 382 file(s)", "other file(s) are as they were"), and it ends with
    exit code 0. The lines about the window and about exit code 11 come only from helper U. A no ends
    the script with exit code 2 and changes nothing.
 5. Start the wizard from the folder you use, as before.
@@ -159,8 +160,14 @@ The old folder is not changed. From then on, start the wizard from the new folde
 
 ## What is different for you in 2.7.0
 
-Every task does what it did in 2.6.1, but for this point.
+Every task does what it did in 2.6.1, but for what these points name.
 
+- **Step 15 forms a cluster from one server or from two.** The number of servers at the start (task 9.2)
+  decides. With two, task 15.2 also makes a witness in Azure (a storage account) and keeps its key as a
+  third secret, and task 15.5 reads an eighth line. A plan for one server is formed as before.
+- **Task 15.3 says what Azure's validation does**: it joins the servers to the domain and restarts them,
+  20 to 45 minutes in all. With ports for storage, tasks 15.3 and 15.4 take away the VLAN that Azure's
+  own test left on them.
 - **Task 13.7, "Storage ports on the switches" (new, optional).** It is asked after task 13.6, and a no
   leaves it out. It is only for storage through Dell switches with SmartFabric OS10. It signs in to the
   switches of the two storage ports with the OpenSSH client of Windows, reads what they have for these
@@ -169,6 +176,21 @@ Every task does what it did in 2.6.1, but for this point.
   switch could not be read, after a mistyped password for example, the task fails and r tries it again
   at once. Once the task runs, a setting that does not read OK marks step 13 as not complete on the first
   page. It has not run against a real switch yet.
+- **Two windows of the wizard wait for each other** when they write into the same file, ten seconds at
+  most. Nothing gets lost any more, and no note stands under another server. Both windows must run
+  2.7.0: an older one does not wait.
+- **What steps 12 to 14 note of a server stands under its service tag** in the file
+  `HyperV-Node.newcluster.json`, and no longer under its number. You need to do nothing: the first write
+  changes it. An older version does not find these notes. So do not copy this file from the folder of
+  2.7.0 into the folder of an older version: it would offer to install a finished server again.
+- **Step 14 says when it could not note something**, and what follows from it.
+- **A new system takes no address by DHCP on its other ports (step 14)**: Azure's own check refuses one. A
+  system that you installed with 2.6.1 or older is not changed: task 15.3 names such a port, and the
+  command that takes the address away.
+- **Tasks 15.5 and 15.6 sign in as ASBuiltInAdmin**: the deployment gives the local administrator of the
+  servers this name, and leaves the password. They ask you for the same password as before.
+- **A free address is not called taken because of a second port** of the server that the wizard runs on
+  (tasks 9.3 and 15.3).
 
 ## What is different for you in 2.6.1
 

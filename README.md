@@ -313,7 +313,7 @@ of them by SHA-256, and read every other file before and after to show that it w
 last lines say so. For example, on a server where the wizard had saved 97 files:
 
 ```
-  OK    C:\Program Files\HyperV-Node-Setup holds version 2.7.0 now: 377 file(s) of the wizard, each the same as in this folder (SHA-256).
+  OK    C:\Program Files\HyperV-Node-Setup holds version 2.7.0 now: 382 file(s) of the wizard, each the same as in this folder (SHA-256).
   OK    97 other file(s) are as they were (SHA-256 before and after): HyperV-Node.answers.json, HyperV-Node.migration.html, HyperV-Node.moves.json, ..., and 84 log and support file(s).
 ```
 
@@ -535,7 +535,7 @@ this build 61 of the 74 tasks are real:
 | 12 Hand over the paused node | Names the paused node as a server of the plan. The node stays a paused member of the old cluster | every task real: it reads that the old cluster holds without the node, finds its server by the service tag, and writes the name it is reached by today |
 | 13 Check a server | Reads the server, lets Microsoft's own checker judge its hardware and its way to Azure, reads its cables by LLDP, and writes what it read as report pages: readiness, firewall, and the switch and cables. Optional, for storage through Dell switches with SmartFabric OS10: it signs in to the switches of the storage ports, reads what they have for them, and sends lines of these ports only after the name of the switch was typed | every task real; it erases nothing. The optional task (13.7) has not run against a real switch yet |
 | 14 Install a server | Signs in to the iDRAC of the server, reads its settings and its boot mirror, shuts its old system down, builds its install image, installs it on the boot mirror and watches the install; then, in the new system, sets the first settings, clears the data drives, verifies, and registers the server with Azure Arc | every task real |
-| 15 Form the cluster | Makes the unit and the deployment account in Active Directory with Microsoft's own tool; makes the vault, writes its two secrets and gives the four roles of a deployment in Azure; reads the ports of the server and asks which of them the cluster uses; lets Azure validate the plan; and, on the typed name of the cluster, lets Azure form the cluster from one server, showing each part as Azure reports it; then reads the formed cluster in Azure and on the server, line by line, and keeps its volume for the workloads and its switch for the VMs in the parameters file | every task real |
+| 15 Form the cluster | Makes the unit and the deployment account in Active Directory with Microsoft's own tool; makes the vault, writes its secrets and gives the roles of a deployment in Azure, and makes the witness when the cluster starts with two servers; reads the ports of the servers and asks which of them the cluster uses; lets Azure validate the plan; and, on the typed name of the cluster, lets Azure form the cluster from one server or from two, showing each part as Azure reports it; then reads the formed cluster in Azure and on its servers, line by line, and keeps its volume for the workloads and its switch for the VMs in the parameters file | every task real |
 | 16 Add a server | Reads the cluster that gets the server (its nodes, its version, where it lives in Azure, its networks, its storage, its witness) and judges whether it can take one more | 1 of 6 real |
 | 17 Take down the old cluster | Removes the old cluster as a whole, and everything it left, when it carries nothing any more | dry run |
 | 18 Move VMs to Azure Local | Moves VMs from Azure Local to Azure Local, in the way of chapter 1: scans both clusters from the loaner, lets the place on the one that takes the VMs be chosen (a node and a workload volume), writes the report page, and moves the VMs that you mark, one at a time and by copy: each is shut down, copied straight from its node to the other cluster, compared, registered there with the same identity, put under the care of that cluster, and read back | every task real: the first installs the cluster commands on the loaner when they are missing; the scan and the report change nothing; the page is `HyperV-Node.cluster-move.html`, the record `HyperV-Node.cluster-moves.json` |
@@ -1142,11 +1142,25 @@ with the release.
 
 ## What is new
 
-**2.7.0: an optional look at the switches of the storage ports**
+**2.7.0: a cluster can start with two servers, and an optional look at the switches of the storage ports**
 
 To put this version into the folder you use, see "Update from an earlier release" above, or
 [UPDATE.md](UPDATE.md).
 
+- **Step 15 forms a cluster from one server or from two.** Until now it took the first server alone.
+  With "2" as the number of servers at the start (task 9.2), the same six tasks work on both. Task 15.2
+  also makes the witness that two servers need: a storage account in Azure, and its key as the third
+  secret of the vault. Task 15.3 takes only ports that both servers have under the same name, reads
+  whether the ports for storage can be used, and brings Azure's extensions to the same version on both:
+  Azure refuses a plan in which they differ. Task 15.5 reads an eighth line, the witness.
+- **What Azure's validation does to the servers is said, and what it leaves is mended (tasks 15.3 and
+  15.4).** The validation joins the servers to the domain, restarts them and tests once more: 20 to 45
+  minutes in all. With ports for storage, Azure's own test leaves its VLAN on them, and Azure then
+  refuses the next validation for that. The task takes this VLAN away before it sends a plan. A server
+  that is a node of a running cluster keeps its VLANs.
+- **Step 15 can be chosen again at any time.** A deployment that Azure works on is found and watched,
+  never sent twice. A formed cluster is left as it is. A plan that was validated for other servers than
+  the parameters file names is not deployed.
 - **Optional task 13.7, "Storage ports on the switches".** Only for storage through Dell switches with
   SmartFabric OS10. After your yes it signs in to the switches of the two storage ports of the server
   and reads what they have for these ports: every setting of the switch report (task 13.6) reads OK,
@@ -1163,6 +1177,34 @@ To put this version into the folder you use, see "Update from an earlier release
   network. A no leaves the task out, and no other task waits for it; once it runs, a setting that does
   not read OK marks step 13 as not complete. **It has not run against a real switch yet:** its tests
   answer in place of one, and the whole way was run with the ssh of Windows against a made-up switch.
+- **Two windows of the wizard wait for each other (steps 7 to 15).** When both write into the parameters
+  file, the record of the rights or the record of the paused nodes in the same moment, the second waits
+  until the first is done, ten seconds at most, and goes on from what the file says by then. The entry
+  of 2.6.1 below names this as its limit: a note could get lost, or stand under another server. Two real
+  windows wrote against each other in 3,048 rounds: every note was there, under its own server. A window
+  of an older version does not wait: use the same version in both.
+- **A note stays with its server when you change the list by hand (steps 12 to 14).** What these steps
+  note of a server stands in the parameters file under its service tag now, and no longer under its
+  number. The first write of this version changes the notes of an older file. The advice of 2.6.1, to
+  choose steps 12 and 13 again after a change by hand, is no longer needed for a file that 2.7.0 wrote.
+- **A note that could not be written is said (step 14).** Before, the install went on without a word,
+  and the next run could offer to install a finished server again. Now a line says what is not noted,
+  what follows from it, and why.
+- **A new system takes no address by DHCP on its other ports (step 14).** A server that stands in one
+  network with two ports got a second address at its first start, and Azure's own check of the network
+  refuses that. The first start now turns DHCP off on every port but the management port, and takes away
+  what it gave. The port of the iDRAC inside the server stays as it is. A system that 2.6.1 or older
+  installed is not changed: task 15.3 names such a port, and the command that takes the address away.
+- **Tasks 15.5 and 15.6 sign in to a formed cluster.** The deployment of Azure gives the local
+  administrator of the servers another name, ASBuiltInAdmin, and leaves the password. Both tasks use that
+  name first, then "Administrator", for a server that was given its old name back.
+- **A free address is not called taken because of a second port (tasks 9.3 and 15.3).** When the server
+  of the wizard stands in one network with two ports, Windows keeps an old entry for an address on the
+  port that the look did not use. Only the entry of the port that was used counts now. The release text
+  of 2.6.1 names this as a limit.
+- **The end of an earlier run is not taken as the end of this one (tasks 15.3 and 15.4).** Azure can show
+  the last end for a moment after a new plan was sent. When the run itself cannot be read in that moment,
+  the task waits until Azure shows it at work.
 
 Every other task does what it did in 2.6.1.
 
