@@ -73,8 +73,8 @@ function Get-NewDrivesHeadLines {
 }
 
 # Prepares the task before its head is shown: the new system is read, and the head and the question name what is
-# cleared. Returns why the task is left out, or ''. A system that is no fresh install, or a read that does not add up,
-# throws: its drives are not cleared.
+# cleared. Returns why the task is left out, or '': no data drive shows, or all of them are empty. A system that is no
+# fresh install, or a read that does not add up, throws: its drives are not cleared.
 function Set-NewDrivesPlan {
     param($Ctx, $Step)
     $leftOut = Get-NewSystemLeftOut -Ctx $Ctx
@@ -83,6 +83,8 @@ function Set-NewDrivesPlan {
     $safe = Read-NewDrivesSafe -Server $server
     $read = $safe.Read
     $targets = @($safe.Targets)
+    $buses = $script:NewDrivesBuses -join ', '
+    if ($targets.Count -eq 0) { return "no data drive of $($server.Name) shows: this task clears drives on $buses alone" }
     if (@(Get-NewDrivesDirty -Disks $targets).Count -eq 0) { return "the $($targets.Count) data drive(s) of $($server.Name) are empty already" }
     $Step.Data.Targets = $targets
     $Step.Data.System = Get-NewDrivesSystemText -Read $read

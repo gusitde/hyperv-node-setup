@@ -20,12 +20,15 @@ function ConvertTo-ChapterTwoRole {
     return @{ Name = "$($Definition.properties.roleName)"; Sets = @($Definition.properties.permissions) }
 }
 
-# A role by its name, or $null when Azure has no role of that name.
+# A role by its name, or $null when Azure has no role of that name. It is looked up at the subscription; an account with
+# rights on the resource group alone may be refused there, and finds the same role at the scope.
 function Get-ChapterTwoRole {
-    param([string]$Subscription, [string]$Name)
+    param([string]$Subscription, [string]$Scope, [string]$Name)
     $filter = [uri]::EscapeDataString("roleName eq '$($Name.Replace("'", "''"))'")
-    $path = "/subscriptions/$Subscription/providers/Microsoft.Authorization/roleDefinitions?api-version=2022-04-01&`$filter=$filter"
-    $found = @((Get-ChapterTwoAzureJson -Path $path).value)[0]
+    $path = "providers/Microsoft.Authorization/roleDefinitions?api-version=2022-04-01&`$filter=$filter"
+    try { $said = Get-ChapterTwoAzureJson -Path "/subscriptions/$Subscription/$path" }
+    catch { $said = Get-ChapterTwoAzureJson -Path "$Scope/$path" }
+    $found = @($said.value)[0]
     if (-not $found) { return $null }
     return (ConvertTo-ChapterTwoRole -Definition $found)
 }

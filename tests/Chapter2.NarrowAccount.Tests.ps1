@@ -1,5 +1,5 @@
 # Chapter 2 with an account that has its rights in Azure on the resource group of the new cluster alone, as step 8 gives
-# them (S-NARROW-1 to S-NARROW-3). Azure refuses such an account what is asked of the whole subscription: whether a name
+# them (S-NARROW-1 to S-NARROW-4). Azure refuses such an account what is asked of the whole subscription: whether a name
 # is free, and the definition of a role at the subscription. The wizard reads the same at the resource group where it can
 # be read there, says what it could not ask, and goes on. The stand-ins are Helpers/Extra.Form.ps1 and the answers below:
 # no test reaches a real cloud. Fictional names only. ASCII only.
@@ -123,5 +123,48 @@ Describe 'Chapter 2 with an account that has its rights on the resource group al
         $row.Result | Should -Be 'FAIL'
         $row.Detail | Should -Match 'Azure did not make the vault azl-new-kv \(it answered 409\): The vault name azl-new-kv is already in use\.'
         @($global:HVForm.Azure.Calls).Count | Should -Be 0
+    }
+
+    # Given an account that owns the resource group and has nothing at the subscription, where Azure refuses it every read; When
+    # task 7.4 reads the eight roles and task 8.5 asks which ones are missing; Then each role is looked up by its name at the
+    # resource group, the seven that the owner's rights cover read OK, the one with rights on data reads MISSING and is the one
+    # that task 8.5 would give; an account that may read them at the subscription is asked there alone; and when the group refuses
+    # them too, all eight read NOT CHECKED and task 8.5 gives nothing; So that an account whose rights lie on the group alone is
+    # told what it lacks; As measured by the lines, the names of the roles and the questions to Azure.
+    It 'S-NARROW-4: a role that is not given by its name is looked up at the resource group when the subscription refuses' {
+        Mock Invoke-AzRestMethod {
+            $global:HVAsked += "$Path"
+            $role = '/providers/Microsoft.Authorization/roleDefinitions'
+            $given = '{"value":[{"properties":{"roleDefinitionId":"/subscriptions/sub-1' + $role + '/r-owner",'
+            $given += '"scope":"' + $script:Rg + '","principalType":"User"}}]}'
+            if ("$Path" -like "$($script:Rg)/*/roleAssignments?*") { return (Get-HVNarrowAnswer -Status 200 -Text $given) }
+            $owner = '{"properties":{"roleName":"Owner","permissions":[{"actions":["*"]}]}}'
+            if ("$Path" -like "$($script:Rg)$role/r-owner?*") { return (Get-HVNarrowAnswer -Status 200 -Text $owner) }
+            $sets = '{"actions":["Microsoft.Example/things/read"]}'
+            if ("$Path" -like '*Secrets%20Officer*') { $sets = '{"actions":[],"dataActions":["Microsoft.KeyVault/vaults/secrets/*"]}' }
+            $text = '{"value":[{"properties":{"roleName":"one of the list","permissions":[' + $sets + ']}}]}'
+            if ("$Path" -like "/subscriptions/sub-1$($role)?*filter=*") { return (Get-HVNarrowAnswer -Status $global:HVNarrow.Question -Text $text) }
+            if ("$Path" -like "$($script:Rg)$($role)?*filter=*") { return (Get-HVNarrowAnswer -Status $global:HVNarrow.Group -Text $text) }
+            return (Get-HVNarrowAnswer -Status 403 -Text '{"error":{"code":"AuthorizationFailed"}}')
+        }
+        $who = 'aaaaaaaa-0000-0000-0000-000000000001'
+        $read = { @(Get-RightsAzureLines -Azure $script:File.azure -ObjectId $who -There $true) }
+        $give = @{ Azure = $script:File.azure; Worker = @{ Azure = @{ Id = $who; Name = 'worker@corp.example' } } }
+        $byName = { @($global:HVAsked | Where-Object { $_ -like '*filter=*' -and $_ -like '*roleDefinitions?*' }) }
+        $lines = & $read
+        @($lines | ForEach-Object { "$($_.Id) $($_.Result)" }) -join ', ' |
+            Should -Be 'Z-1 OK, Z-2 OK, Z-3 OK, Z-4 MISSING, Z-5 OK, Z-6 OK, Z-7 OK, Z-8 OK'
+        $lines[0].Found | Should -Be 'not given by name; its rights are covered by: Owner'
+        $lines[3].Found | Should -Match 'not covered by Owner \(first right that is missing: Microsoft\.KeyVault/vaults/secrets/\* \(a right on data\)\)'
+        @(& $byName).Count | Should -Be 16
+        @(& $byName)[1] | Should -BeLike "$($script:Rg)/providers/Microsoft.Authorization/roleDefinitions?*roleName*"
+        Get-GiveRolesMissing -Give $give | Should -Be 'Key Vault Secrets Officer'
+        $global:HVAsked = @()
+        $global:HVNarrow.Question = 200
+        @(& $read | Where-Object { $_.Result -eq 'MISSING' }).Count | Should -Be 1
+        @(& $byName).Count | Should -Be 8
+        $global:HVNarrow = @{ Question = 403; Group = 403 }
+        @(& $read | Where-Object { $_.Result -eq 'NOT CHECKED' }).Count | Should -Be 8
+        { Get-GiveRolesMissing -Give $give } | Should -Throw '*could not be read*'
     }
 }

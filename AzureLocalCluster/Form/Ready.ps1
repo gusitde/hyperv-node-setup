@@ -20,11 +20,19 @@ function Test-FormAddressUsed {
 }
 
 # Throws when one of the addresses for the cluster's services is in use: Azure gives them to the cluster's own
-# services, and a deployment hangs on an address that somebody else holds.
+# services, and a deployment hangs on an address that somebody else holds. That nobody answers means free only when this
+# server stands in their network itself: from another one a machine that answers no ping does not show (as in task 9.3).
 function Assert-FormAddressesFree {
     param($Plan)
     $used = @(Get-FormServiceAddresses -Plan $Plan | Where-Object { Test-FormAddressUsed -Address $_ })
-    if ($used.Count -eq 0) { Write-Line 'OK' "The addresses $($Plan.First) to $($Plan.Last) answer nobody: they are free."; return }
+    if ($used.Count -eq 0) {
+        $quiet = "The addresses $($Plan.First) to $($Plan.Last) answer nobody"
+        try { $near = Test-ChapterTwoOnNetwork -Address "$($Plan.First)" } catch { $near = $false }
+        if ($near) { Write-Line 'OK' "$($quiet): they are free."; return }
+        $far = 'but a machine there that answers no ping does not show from this server'
+        Write-ChapterTwoWrapped -Status 'WARN' -Text "$quiet, $($far): ask the people who keep these addresses whether they are free."
+        return
+    }
     $said = "in use: $($used -join ', '). The addresses for the cluster's services ($($Plan.First) to $($Plan.Last)) must be free"
     throw "$($said): task 9.2 names others. Nothing was sent to Azure"
 }

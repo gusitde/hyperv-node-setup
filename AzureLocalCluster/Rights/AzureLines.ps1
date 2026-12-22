@@ -13,13 +13,13 @@ function Get-RightsWhereText {
     return $where
 }
 
-# The line of one role. $Held: the roles that hold for the account. $Azure: the answers of task 7.2.
+# The line of one role. $Held: the roles that hold for the account at $Scope. $Azure: the answers of task 7.2.
 function Get-RightsLine {
-    param($Need, [object[]]$Held, $Azure)
+    param($Need, [object[]]$Held, $Azure, [string]$Scope)
     $given = @($Held | Where-Object { "$($_.Name)" -eq "$($Need.Name)" })[0]
     $line = @{ Id = $Need.Id; Text = $Need.Name }
     if ($given) { return (New-ChapterTwoLine @line -Result 'OK' -Found "given $(Get-RightsWhereText -Held $given -Subscription $Azure.subscriptionId)") }
-    $role = Get-ChapterTwoRole -Subscription "$($Azure.subscriptionId)" -Name "$($Need.Name)"
+    $role = Get-ChapterTwoRole -Subscription "$($Azure.subscriptionId)" -Scope $Scope -Name "$($Need.Name)"
     if (-not $role) { return (New-ChapterTwoLine @line -Result 'NOT CHECKED' -Found 'Azure has no role of this name' -Do 'Send the log.') }
     $gaps = @(Get-ChapterTwoRoleGaps -Role $role -Held $Held)
     $names = @($Held | ForEach-Object { "$($_.Name)" } | Sort-Object -Unique) -join ', '
@@ -50,7 +50,7 @@ function Get-RightsAzureLines {
     }
     $lines = @()
     foreach ($need in @($script:ChapterTwoRoles)) {
-        try { $lines += Get-RightsLine -Need $need -Held $held -Azure $Azure }
+        try { $lines += Get-RightsLine -Need $need -Held $held -Azure $Azure -Scope $scope }
         catch { $lines += New-ChapterTwoLineUnread -Id $need.Id -Text $need.Name -Problem $_ }
     }
     return $lines

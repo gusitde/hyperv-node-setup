@@ -180,6 +180,7 @@ function global:Install-HVFormRunMocks {
     Mock Get-ChapterTwoAzureJson { Get-HVFormRunJson -Path $Path }
     Mock Invoke-AzRestMethod { Get-HVFormRunAnswer -Method $Method -Path $Path -Payload $Payload } -ParameterFilter { $Path -match 'AzureStackHCI' }
     Mock Test-FormAddressUsed { @($global:HVForm.Used) -contains $Address }
+    Mock Test-ChapterTwoOnNetwork { if ($global:HVForm.Near -is [string]) { throw "$($global:HVForm.Near)" }; $global:HVForm.Near -ne $false }
     Mock Invoke-ChapterTwoOnNewServer {
         $global:HVForm.Users += "$($Server.Credential.UserName)@$($Server.Address)"
         if ($Server.Credential.GetNetworkCredential().Password -cne "$($global:HVForm.Local)") { throw 'Access is denied.' }
