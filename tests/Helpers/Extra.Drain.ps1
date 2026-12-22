@@ -69,14 +69,24 @@ function global:Invoke-HVDrainPause {
     if ($w.PauseFails) { $w.Nodes[$Node].Drain = 'Failed'; throw "$($w.PauseFails)" }
 }
 
-# The resume of the world: the node is up, and what the drain moved comes home.
+# The resume of the world: the node is up, and what the drain moved comes home; without failback nothing moves.
 function global:Invoke-HVDrainResume {
-    param([string]$Node)
+    param([string]$Node, [switch]$NoFailback)
     $w = $global:HVDrain
     $w.Nodes[$Node].State = 'Up'
     $w.Nodes[$Node].Drain = 'NotInitiated'
+    if ($NoFailback) { return }
     foreach ($vm in @($w.Vms | Where-Object { $_.Home -eq $Node })) { $vm.On = $Node }
     foreach ($role in @($w.Services | Where-Object { $_.Home -eq $Node })) { $role.Owner = $Node }
+}
+
+# The resume, noted as a call ("without failback" when it was asked so) and made in the world.
+function global:Add-HVDrainResume {
+    param([string]$Node, [string]$Via, [switch]$NoFailback)
+    $how = ''
+    if ($NoFailback) { $how = ' without failback' }
+    $global:HVDrain.Calls.Add("resume $Node on $Via$how")
+    Invoke-HVDrainResume -Node $Node -NoFailback:$NoFailback
 }
 
 # The mocks: the reads answer from the world, the changes change it and are noted.
@@ -95,7 +105,7 @@ function global:Install-HVDrainMocks {
     }
     Mock Get-ChapterTwoDrainState { return (Get-HVDrainState -Node $Node) }
     Mock Invoke-ChapterTwoDrainPause { $global:HVDrain.Calls.Add("pause $Node on $Via"); Invoke-HVDrainPause -Node $Node }
-    Mock Invoke-ChapterTwoDrainResume { $global:HVDrain.Calls.Add("resume $Node on $Via"); Invoke-HVDrainResume -Node $Node }
+    Mock Invoke-ChapterTwoDrainResume { Add-HVDrainResume -Node $Node -Via $Via -NoFailback:$NoFailback }
     Mock Invoke-ChapterTwoPlacementOut {
         $global:HVDrain.Calls.Add("placement out $Node on $Via")
         $global:HVDrain.Placement.Nodes = @($global:HVDrain.Placement.Nodes | Where-Object { $_ -ne $Node })

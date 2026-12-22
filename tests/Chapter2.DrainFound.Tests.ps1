@@ -1,9 +1,11 @@
-# Step 11 of chapter 2 with a node that is paused already, by somebody else (S-DFND-1 to S-DFND-2), on the owner's
+# Step 11 of chapter 2 with a node that is paused already, by somebody else (S-DFND-1 to S-DFND-5), on the owner's
 # word of 21 December 2026: "if the node is already paused we need to detect that and move on". Task 11.1 finds the
 # node paused and reads that it is empty; task 11.2 notes it in the record as found paused; it is not paused again;
 # the VM placement, the verification and step 12 go on from there. A node found paused that still holds a role or a
-# VM of its own stops the step: nothing is moved for it. The stand-in is Helpers/Extra.Drain.ps1. No test reaches a
-# real cluster. Fictional names only. ASCII only.
+# VM of its own stops the step: nothing is moved for it. Such a node is resumed without failback; a record of the
+# wizard's own that lacks the time of the pause is never read as a node found paused; and a line that could not be
+# read never reads as "taken". The stand-in is Helpers/Extra.Drain.ps1. No test reaches a real cluster. Fictional
+# names only. ASCII only.
 
 BeforeAll {
     . (Join-Path $PSScriptRoot 'Helpers/Load.ps1')
@@ -99,5 +101,68 @@ Describe 'Step 11 with a node that is paused already' {
         $again = Invoke-FndRun -Answers @('2', '1')
         $again.Rows[0].Detail | Should -Match '\ARUN-N1 is paused since \S+, when step 11 found it paused \(not by this wizard\): it stays paused\z'
         (Get-FndText) | Should -Match 'INFO RUN-N1 was found paused on \S+ \(not by this wizard\), with 0 VM\(s\) on it then\. It is still paused\.'
+    }
+
+    # Given the record of RUN-N1 as a node that step 11 found paused, by somebody else; When step 11 is chosen again
+    # and "resume" is answered, with the name of the node typed; Then the choice and the question say that no workload
+    # is moved back, the node is resumed without failback, it goes back into the VM placement that the step took it out
+    # of, nothing moves to it, and the record notes the resume; So that the wizard never moves workloads that it did
+    # not move away, and says so before the yes; As measured by the question, the command, the call, the VMs and the
+    # record.
+    It 'S-DFND-3: a node that was found paused is resumed without failback, and the question says that nothing is moved' {
+        Set-FndPausedEmpty
+        $null = Invoke-FndRun
+        $global:HVDrain.Calls.Clear(); $global:HVLines.Clear(); $global:HVConsole.Clear(); $global:HVPrompts.Clear()
+        $again = Invoke-FndRun -Answers @('2', '2', 'RUN-N1')
+        $again.Exit | Should -Be 0
+        @($global:HVDrain.Calls) | Should -Be @('resume RUN-N1 on RUN-N2 without failback', 'placement in RUN-N1 on RUN-N2')
+        @($global:HVDrain.Vms | Where-Object { $_.On -eq 'RUN-N1' }).Count | Should -Be 0
+        $all = ((@($global:HVLines) + @($global:HVConsole) + @($global:HVPrompts)) -join ' ') -replace '\s+', ' '
+        $all | Should -Match '2\) Resume RUN-N1: no workload is moved back to it \(task 11\.6\)'
+        $all | Should -Match 'Resume RUN-N1\? Step 11 found it paused: no workload is moved back to it\.'
+        $all | Should -Match 'Resume-ClusterNode -Name RUN-N1 -Failback NoFailback \(on RUN-N2\)'
+        $all | Should -Match 'INFO No workload is moved: step 11 found the node paused, and its record holds none\.'
+        $all | Should -Not -Match 'come home'
+        [bool]"$((Get-FndRecord).resumedAt)" | Should -BeTrue
+    }
+
+    # Given the wizard's own record of RUN-N1 with its two VMs, written by task 11.2, without the time of the pause (the
+    # window was closed while the cluster drained the node), and RUN-N1 paused now; When step 11 is chosen again; Then
+    # the node is read as paused by this wizard, a line says that the record is completed, the record keeps its VMs and
+    # is not marked as found, the step asks whether the node stays paused, and a resume brings the workloads home; So
+    # that the only list of what was on the node is never written over with an empty one; As measured by the line, the
+    # record, the question and the call.
+    It 'S-DFND-4: a record of the wizard without the time of its pause, for a node that is paused, is kept and completed' {
+        $null = Invoke-FndRun -Answers @('2', '1', 'n')
+        (Get-FndRecord).pausedAt | Should -BeNullOrEmpty
+        Invoke-HVDrainPause -Node 'RUN-N1'
+        $global:HVLines.Clear()
+        $again = Invoke-FndRun -Answers @('2', '2', 'RUN-N1')
+        $again.Exit | Should -Be 0
+        $text = Get-FndText
+        $text | Should -Match 'INFO The record of step 11 names RUN-N1, written on \S+, and does not say when it was paused\. It is paused now: it is'
+        $text | Should -Match 'read as paused by this wizard, and the record is completed with that time\.'
+        $text | Should -Not -Match 'not by this wizard'
+        $record = Get-FndRecord
+        "$($record.node)|$($record.found)|$(@($record.vms).Count)|$([bool]"$($record.pausedAt)")" | Should -Be 'RUN-N1|False|2|True'
+        @($global:HVDrain.Calls) | Should -Contain 'resume RUN-N1 on RUN-N2'
+        @($global:HVDrain.Vms | Where-Object { $_.On -eq 'RUN-N1' }).Count | Should -Be 2
+    }
+
+    # Given RUN-N1 paused by somebody else, and its VMs cannot be read; When step 11 runs and RUN-N1 is chosen; Then
+    # line D-6 is NOT CHECKED, the row of task 11.1 reads GAPS and says that the node is not taken yet, never that it is
+    # empty, and the tasks after it are left out; So that a node is never called empty on a read that failed; As
+    # measured by the row, the line and the calls.
+    It 'S-DFND-5: a node found paused whose VMs could not be read is not called empty, and is not taken' {
+        Set-FndPausedEmpty
+        $global:HVDrain.Unread['RUN-N1'] = 'Access is denied'
+        $run = Invoke-FndRun
+        $run.Rows[0].Result | Should -Be 'GAPS'
+        $not = '\ARUN-N1 is paused already; not every line was read, so it is not taken yet: 3 of 4 lines are OK; NOT CHECKED: D-6\z'
+        $run.Rows[0].Detail | Should -Match $not
+        $run.Rows[0].Detail | Should -Not -Match 'empty'
+        (Get-FndText) | Should -Match 'WARN D-6 NOT CHECKED: the VMs of RUN-N1 could not be read: Access is denied'
+        $run.Rows[1].Detail | Should -Match 'task 11\.1 did not read everything as it must be \(D-6 NOT CHECKED\): a drain is not started on a guess'
+        @($global:HVDrain.Calls).Count | Should -Be 0
     }
 }

@@ -16,16 +16,33 @@ function New-ChapterTwoRealStep11x1 {
 }
 
 # The node that this wizard paused and that is still paused in this cluster, by the record of this cluster; '' when
-# there is none.
+# there is none. A record that names the node without the time of its pause counts too, while the node is paused:
+# task 11.2 wrote it, and the pause that followed was not noted (the window was closed, or the call did not come
+# back). It is the wizard's own record of what was on the node, and is never read as a node found paused, which
+# would write a new, empty record over it.
 # A node of the record that is down now serves the new cluster: nothing is paused or resumed for it any more.
 function Get-DrainStanding {
     param($Cluster, $Record)
-    if (-not $Record -or "$($Record.Cluster)" -ne "$($Cluster.Name)" -or -not "$($Record.PausedAt)" -or "$($Record.ResumedAt)") { return '' }
+    if (-not $Record -or "$($Record.Cluster)" -ne "$($Cluster.Name)" -or "$($Record.ResumedAt)") { return '' }
     $node = @($Cluster.Nodes | Where-Object { "$($_.Name)" -eq "$($Record.Node)" })[0]
     if ($node -and "$($node.State)" -eq 'Paused') { return "$($node.Name)" }
+    if (-not "$($Record.PausedAt)") { return '' }
     $gone = "$($Record.Node) was paused by this wizard on $($Record.PausedAt) and is $("$($node.State)".ToLower()) now: nothing is paused or resumed here"
     if ($node -and "$($node.State)" -eq 'Down') { throw $gone }
     return ''
+}
+
+# The record of a node that is paused, completed when it does not say when the node was paused: the time the record
+# was written is noted, as the pause follows the record at once, and a line says so. Returns the record.
+function Complete-DrainStandingRecord {
+    param($Record)
+    if ("$($Record.PausedAt)") { return $Record }
+    $said = "The record of step 11 names $($Record.Node), written on $($Record.RecordedAt), and does not say when it was paused. " +
+        'It is paused now: it is read as paused by this wizard, and the record is completed with that time.'
+    Write-ChapterTwoWrapped -Status 'INFO' -Text $said
+    $Record.PausedAt = "$($Record.RecordedAt)"
+    Save-ChapterTwoDrainRecord -Record $Record
+    return (Read-ChapterTwoDrainRecord -Cluster "$($Record.Cluster)")
 }
 
 # How the node of a record came to be paused, as the lines and rows say it: by this wizard, or found paused by task
@@ -53,7 +70,9 @@ function Read-DrainStandingChoice {
     $how = "was paused by this wizard on $($Record.PausedAt)"
     if ($Record.Found) { $how = "was found paused on $($Record.PausedAt) (not by this wizard)" }
     Write-Line 'INFO' "$Node $how, with $(@($Record.Vms).Count) VM(s) on it then. It is still paused."
-    $options = @("Leave $Node paused: only read the cluster", "Resume ${Node}: its workloads go home (task 11.6)")
+    $back = 'its workloads go home'
+    if ($Record.Found) { $back = 'no workload is moved back to it' }
+    $options = @("Leave $Node paused: only read the cluster", "Resume ${Node}: $back (task 11.6)")
     $pick = Read-Choice -Question "What is done with $Node now?" -Options $options
     if ($pick -lt 0) { throw 'no answer was given' }
     return @('keep', 'resume')[$pick]
@@ -109,7 +128,10 @@ function Invoke-DrainCheckStep {
     $drain = @{ Cluster = $found.Cluster; Via = $found.Via; Node = ''; Mode = 'pause'; Record = $record; Nodes = @{}; Problems = @{}
         Placement = @{ Known = $false; Nodes = @() }; Paused = $false }
     $standing = Get-DrainStanding -Cluster $found.Cluster -Record $record
-    if ($standing) { $drain.Node = $standing; $drain.Mode = Read-DrainStandingChoice -Node $standing -Record $record }
+    if ($standing) {
+        $drain.Record = Complete-DrainStandingRecord -Record $record
+        $drain.Node = $standing; $drain.Mode = Read-DrainStandingChoice -Node $standing -Record $drain.Record
+    }
     else { $drain.Node = Read-DrainNodeChoice -Cluster $found.Cluster; $drain.Mode = Get-DrainChosenMode -Cluster $found.Cluster -Node $drain.Node }
     $other = @($found.Cluster.Nodes | Where-Object { "$($_.Name)" -ne $drain.Node -and "$($_.State)" -eq 'Up' })[0]
     if ($other) { $drain.Via = "$($other.Name)" }
@@ -141,6 +163,7 @@ function Test-DrainCheckStep {
     $open = @($lines | Where-Object { $_.Result -ne 'OK' }).Count
     $good = "nothing stops the drain of $($drain.Node): $text"
     if ($found) { $good = "$($drain.Node) is paused already and empty: it is taken as it is ($text)" }
+    if ($found -and $open -gt 0) { $good = "$($drain.Node) is paused already; not every line was read, so it is not taken yet: $text" }
     return (New-StepCheck -Ok $true -Good $good -Gaps:($open -gt 0))
 }
 

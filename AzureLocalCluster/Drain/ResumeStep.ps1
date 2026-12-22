@@ -3,7 +3,8 @@
 # the node is resumed and the workloads that the drain moved come home; the node goes back into the VM placement
 # of Azure Local when it was in it; and the task waits until the storage has caught up: while the node was paused,
 # every volume had one copy less, and what was written meanwhile is copied to it now. These are Microsoft's own
-# tasks for resuming a machine of an Azure Local system.
+# tasks for resuming a machine of an Azure Local system. A node that step 11 found paused, by somebody else, is
+# resumed without failback: its record holds nothing that was on it, so the task moves nothing, and says so.
 
 # How often, and every how many seconds, the storage is read while it catches up: half an hour at most.
 $script:DrainStorageTries = 120
@@ -34,7 +35,24 @@ function Set-DrainResumePlan {
     $Step.Word = $node
     $Step.Hint = "the name of the node ($node)"
     $Step.Command = "Resume-ClusterNode -Name $node -Failback Immediate (on $($drain.Via))"
+    if ($drain.Record.Found) { Set-DrainResumeFound -Step $Step -Node $node -Via "$($drain.Via)" }
     return ''
+}
+
+# Task 11.6 for a node that step 11 found paused, by somebody else: the question, the command and the head say that
+# no workload is moved, in place of the texts of the data file. The record holds nothing that was on the node, and
+# the cluster's own memory of an older drain is not this wizard's to act on: whoever paused the node moves its
+# workloads back.
+function Set-DrainResumeFound {
+    param($Step, [string]$Node, [string]$Via)
+    $Step.Ask = "Resume ${Node}? Step 11 found it paused: no workload is moved back to it."
+    $Step.Command = "Resume-ClusterNode -Name $Node -Failback NoFailback (on $Via)"
+    $said = "the way back for a node that step 11 found paused, not by this wizard. $Node is resumed without failback: no " +
+        'workload is moved to it, as the record of step 11 holds none; whoever paused it moves its workloads back. The node ' +
+        'goes back into the VM placement of Azure Local when this step took it out, and the task waits, half an hour at ' +
+        'most, until no storage job runs and every virtual disk is healthy. The name of the node is typed to do it.'
+    $Step.What = @(Split-ChapterTwoText -Text $said -Width 88)
+    $Step.Risk = @('no VM is moved. Until the storage has caught up, no other node may be paused.')
 }
 
 # True when the storage is at rest: no storage job runs, and every virtual disk is healthy.
@@ -66,9 +84,11 @@ function Invoke-DrainResumeStep {
     $drain = $Ctx.Drain
     $node = "$($drain.Node)"
     $via = "$($drain.Via)"
+    $found = [bool]$drain.Record.Found
     Write-Line 'INFO' "$node is resumed, on $via."
-    Write-Line 'INFO' 'The workloads that the drain moved come home, one after the other.'
-    Invoke-ChapterTwoDrainResume -Via $via -Node $node
+    if ($found) { Write-Line 'INFO' 'No workload is moved: step 11 found the node paused, and its record holds none.' }
+    else { Write-Line 'INFO' 'The workloads that the drain moved come home, one after the other.' }
+    Invoke-ChapterTwoDrainResume -Via $via -Node $node -NoFailback:$found
     $back = [bool]$drain.Record.InPlacement -and $drain.Placement.Known -and @($drain.Placement.Nodes) -notcontains $node
     if ($back) {
         Write-Line 'INFO' "$node goes back into the VM placement of Azure Local (New-MocPhysicalNode)."
