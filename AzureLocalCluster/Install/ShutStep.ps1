@@ -37,7 +37,7 @@ function Get-InstallStepLeftOut {
 # A name that reaches a server with another service tag throws: the read worked, and proved the wrong server.
 function Get-InstallServerNow {
     param($Ctx)
-    $name = "$((Read-ChapterTwoParameters).prepare.namesToday."$($Ctx.Idrac.Index)")"
+    $name = "$((Read-ChapterTwoParameters).prepare.namesToday."$(Get-IdracServerNumber -Ctx $Ctx)")"
     if (-not $name) { return $null }
     try { $facts = Get-ChapterTwoServerFacts -Server $name } catch { return $null }
     $tag = "$($Ctx.Idrac.Plan.serviceTag)"
@@ -52,7 +52,7 @@ function Get-InstallServerNow {
 function Set-InstallShutRead {
     param($Ctx, $Step, $Now)
     $plan = $Ctx.Idrac.Plan
-    try { Reset-InstallServerStarted -Index "$($Ctx.Idrac.Index)" } catch { $null = $_ }
+    try { Reset-InstallServerStarted -Index (Get-IdracServerNumber -Ctx $Ctx) } catch { $null = $_ }
     $Ctx.BootDisk = [int]$Now.Disk
     $Step.Ask = "Shut down the system that runs on $($plan.name) (service tag $($plan.serviceTag)) now?"
     $read = "Now: its system answers as $($Now.Name), has no VM, and is no node that carries workloads."
@@ -67,7 +67,7 @@ function Set-InstallShutRead {
 function Set-InstallShutBlind {
     param($Ctx, $Step)
     $plan = $Ctx.Idrac.Plan
-    $began = Get-InstallServerStarted -Index "$($Ctx.Idrac.Index)"
+    $began = Get-InstallServerStarted -Index (Get-IdracServerNumber -Ctx $Ctx)
     $started = ''
     if ($began) { $started = "$($began.ToString('yyyy-MM-dd HH:mm')) UTC" }
     $Step.Data.Blind = $true
@@ -177,7 +177,8 @@ function Invoke-InstallShutStep {
     $read = $Ctx.ServerRead
     $Step.Data.Inside = $false
     $Step.Data.Lost = ''
-    if ($read) { try { Save-InstallServerRead -Index "$($Ctx.Idrac.Index)" -Name "$($read.Name)" -Disk ([int]$read.Disk) } catch { $null = $_ } }
+    $keep = @{ Index = (Get-IdracServerNumber -Ctx $Ctx); Name = "$($read.Name)"; Disk = [int]$read.Disk }
+    if ($read) { try { Save-InstallServerRead @keep } catch { $null = $_ } }
     if ((Get-ChapterTwoServerPower -Session $session) -eq 'Off') { return }
     Write-Line 'INFO' "The system of $name is asked to shut down. The task waits until the server is off."
     Set-ChapterTwoServerPower -Session $session -Kind 'GracefulShutdown'

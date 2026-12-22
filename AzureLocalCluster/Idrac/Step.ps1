@@ -50,6 +50,17 @@ function Invoke-IdracStep {
     Write-Table (Get-IdracRows -Idrac $Ctx.Idrac)
 }
 
+# The number under which the parameters file holds the server of this run now, or '' when the plan does not hold it any
+# more. What is noted of a server stands in the file under that number and belongs to the server with its service tag:
+# task 9.2 can give its place to another server, in a second window, while step 14 works on it.
+function Get-IdracServerNumber {
+    param($Ctx)
+    $tag = "$($Ctx.Idrac.Plan.serviceTag)"
+    $servers = @((Read-ChapterTwoParameters).servers | Where-Object { $_ })
+    for ($i = 0; $i -lt $servers.Count; $i++) { if ($tag -and "$($servers[$i].serviceTag)" -eq $tag) { return "$($i + 1)" } }
+    return ''
+}
+
 # Reads the task back: a proven iDRAC is signed in to. A health that is not OK does not stop the step: the row
 # reads GAPS, and the task says where the reason stands.
 function Test-IdracStep {
