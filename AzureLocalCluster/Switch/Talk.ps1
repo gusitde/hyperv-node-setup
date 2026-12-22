@@ -87,12 +87,16 @@ function Wait-SwitchPrompt {
 # Opens the conversation: ssh asks its own questions at the console, then the switch shows its first prompt. Returns
 # @{ Open; Why; Name; Mode; Said; Text; Wire }: Open is $false when no prompt came, and Why says why. Text is everything
 # that was typed and written, for the file that is saved before a change. What was typed before ssh starts is dropped: it
-# must not answer ssh's own questions, least of all the one about a fingerprint that nobody has seen yet.
+# must not answer ssh's own questions, least of all the one about a fingerprint that nobody has seen yet. A task that is
+# stopped here (Ctrl+C while ssh waits for the switch or for the password) ends ssh and puts the console back too.
 function Open-SwitchTalk {
     param([string]$Address, [string]$User)
     Clear-PendingInput
     $talk = @{ Open = $true; Why = ''; Name = ''; Mode = ''; Said = ''; Text = ''; Wire = (Open-ChapterTwoSwitchWire -Address $Address -User $User) }
-    if (Wait-SwitchPrompt -Talk $talk) { Set-SwitchConsole -When 'again'; return $talk }
+    $ready = $null
+    try { $ready = Wait-SwitchPrompt -Talk $talk }
+    finally { if ($null -eq $ready) { $null = Close-SwitchTalk -Talk $talk } }
+    if ($ready) { Set-SwitchConsole -When 'again'; return $talk }
     $last = @(Get-SwitchTextLines -Text $talk.Said | Where-Object { $_ })
     $exit = Close-SwitchTalk -Talk $talk
     if ($talk.Why -eq 'the connection ended') { $talk.Why = "ssh ended with $exit before the switch showed its prompt" }

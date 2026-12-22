@@ -6,7 +6,7 @@
   the typed name), S-SWCFG-2 (a setting of the switch as a whole is never sent). Proposed with the code: S-SWCFG-3 (a
   port that also carries something else gets no line); and, after two independent reviews on the same day, S-SWRD-2 to
   15 (which switch is read, what counts as read, and how it is judged), S-SWCFG-4 to 16 (a send that does not go as
-  planned, and the tries after it) and S-SWTALK-1 to 6 (the conversation itself).
+  planned, and the tries after it) and S-SWTALK-1 to 7 (the conversation itself).
 
 ## The question
 

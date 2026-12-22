@@ -1,4 +1,4 @@
-# Step 13 of chapter 2, task 13.7: the conversation with a switch, over a real program (S-SWTALK-1 to S-SWTALK-6).
+# Step 13 of chapter 2, task 13.7: the conversation with a switch, over a real program (S-SWTALK-1 to S-SWTALK-7).
 # PROPOSALS, from the independent reviews of the task on 22 December 2026. The other tests of the task answer in place of
 # the connection; here its four parts run as they are: a program is started, typed to, read and ended. The program is not
 # ssh and reaches nothing: a small script of this test that writes a prompt and answers lines as a switch does.
@@ -189,5 +189,18 @@ Describe 'Step 13, task 13.7: the conversation with a switch' {
         $script:SwitchWaits.Silent = 3
         (Read-SwitchAnswer -Talk $talk -Line 'hang').Came | Should -BeFalse
         (Get-TalkFile -Name 'typed.txt') -split "`n" | ForEach-Object { @($_ -split ' ').Count } | Should -Be @(5, 1, 12, 4, 1)
+    }
+
+    # Given a person who presses Ctrl+C while ssh still waits for the switch, or for the password: no conversation is open yet;
+    # When the task is stopped there; Then the program that was started is ended and the console is put back, once; So that
+    # nothing keeps running after the wizard, and what the console shows next looks right; As measured by the program itself
+    # and the calls for the console.
+    It 'S-SWTALK-7: a task that is stopped before the first prompt ends ssh and puts the console back' {
+        $script:SwitchWaits.End = 1
+        Mock Set-SwitchConsole { }
+        Mock Wait-SwitchPrompt { $script:TalkStarted = $Talk.Wire.Run.Id; throw 'stopped from outside' }
+        { Open-SwitchTalk -Address '10.10.50.251' -User 'admin' } | Should -Throw 'stopped from outside'
+        @(Get-Process -Id $script:TalkStarted -ErrorAction SilentlyContinue).Count | Should -Be 0
+        Should -Invoke Set-SwitchConsole -Times 1 -Exactly -ParameterFilter { $When -eq 'end' }
     }
 }
