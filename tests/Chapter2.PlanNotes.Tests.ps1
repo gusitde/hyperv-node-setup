@@ -1,9 +1,9 @@
 # The notes that steps 12 to 14 keep of a server, when task 9.2 is answered again with other servers (S-PARAM-11), and
-# when step 14 writes one while the questions of task 9.2 stand open in another window (S-PARAM-12). The
-# notes stand in the parameters file under the number of the server in the plan, and belong to the server with its
-# service tag. The test goes the whole way: the notes, the questions of task 9.2, and what step 14 then does to the
-# server that took the place. The stand-ins: Helpers/Extra.Server.ps1, Extra.Idrac.ps1 and Extra.Install.ps1: no test
-# reaches a real server or a real iDRAC. Fictional names only. ASCII only.
+# when step 14 and task 9.2 work at the same time in two windows (S-PARAM-12, S-PARAM-13). The notes stand in the
+# parameters file under the number of the server in the plan, and belong to the server with its service tag. The test goes
+# the whole way: the notes, the questions of task 9.2, and what step 14 then does to the server that took the place. The
+# stand-ins: Helpers/Extra.Server.ps1, Extra.Idrac.ps1 and Extra.Install.ps1: no test reaches a real server or a real
+# iDRAC. Fictional names only. ASCII only.
 
 BeforeAll {
     . (Join-Path $PSScriptRoot 'Helpers/Load.ps1')
@@ -16,6 +16,17 @@ BeforeAll {
         $global:HVAnswers.Clear()
         return (Invoke-HVEntryRun -Key 9 -Ids '9.2' -Answers (@('1', '2', '', '', '', '', '') + $typed + @('', '1', '', '', '', '', '', '', '', '')))
     }
+    # What task 9.2 in another window saves meanwhile: the plan with these servers, in this order, and the notes that go
+    # with them.
+    function script:Set-NotesOtherWindow {
+        param([int[]]$Numbers)
+        $servers = @($Numbers | ForEach-Object { [ordered]@{ name = "AZN-0$_"; serviceTag = "ABC123$_"; idrac = "10.10.60.1$_"; address = "10.10.50.1$_" } })
+        for ($i = 0; $i -lt $servers.Count; $i++) { $servers[$i].order = $i + 1 }
+        $sections = [ordered]@{ servers = $servers }
+        $notes = Get-ParametersMovedNotes -File (Read-ChapterTwoParameters) -Servers $servers
+        foreach ($name in @($notes.Keys)) { $sections[$name] = $notes[$name] }
+        Save-ChapterTwoParameters -Sections $sections
+    }
     # The lists of the notes as one text: what each holds for server 1 and for server 2 of the plan.
     function script:Get-NotesText {
         $file = Read-ChapterTwoParameters
@@ -24,7 +35,7 @@ BeforeAll {
     }
 }
 AfterAll {
-    Remove-Variable -Name HVWho, HVIdrac, HVInstall, HVServers, HVServerReads, HVKnown, HVEnded -Scope Global -ErrorAction SilentlyContinue
+    Remove-Variable -Name HVWho, HVIdrac, HVInstall, HVServers, HVServerReads, HVKnown, HVEnded, HVSwap -Scope Global -ErrorAction SilentlyContinue
     Restore-HVEnvironment
 }
 
@@ -118,5 +129,36 @@ Describe 'Task 9.2 answered again: what is noted of a server goes with its servi
         $row = @($run.Rows | Where-Object { $_.Id -eq '14.3' })[0]
         "$($row.Result): $($row.Detail)" | Should -Match '\ASKIP: AZN-01 was installed by this wizard \(.* UTC\), and its new system answers at 10\.10\.50\.11'
         @($global:HVInstall.Sent) | Should -BeNullOrEmpty
+    }
+
+    # Given an install of server 1 that runs in one window; When task 9.2 is answered in another window meanwhile, so that the two
+    # servers change places, or that another server takes the place of the one that is installed; and the install then ends, or
+    # breaks off; Then its note stands under the new number of its own server, and nowhere when the plan does not hold it any more;
+    # the server that took the place has no note; So that a server which may carry workloads is never taken for one whose install
+    # broke off, and switched off hard; As measured by the lists in the file and what task 14.3 reads of the server in the place.
+    It 'S-PARAM-13: a note of step 14 goes to the server that it worked on, also when task 9.2 gave its place to another one meanwhile' {
+        Mock Save-ChapterTwoScreen {
+            if ($global:HVSwap) { Set-NotesOtherWindow -Numbers $global:HVSwap; $global:HVSwap = $null }
+            $false
+        }
+        foreach ($case in @(@('AZN-01', @(2, 1), 'done'), @('WIN-A1B2C3', @(2, 1), 'started'), @('WIN-A1B2C3', @(3, 2), ''))) {
+            Set-HVPlanFile -Servers 2
+            Save-ChapterTwoParameters -Sections ([ordered]@{ prepare = [ordered]@{ namesToday = [ordered]@{ '1' = 'OLD-N1' } }; install = [ordered]@{} })
+            Set-HVIdrac
+            Set-HVInstall
+            $global:HVInstall.SignHost = $case[0]
+            $global:HVSwap = $case[1]
+            $global:HVAnswers.Clear()
+            $null = Invoke-HVEntryRun -Key 14 -Ids '14.1', '14.3', '14.4', '14.5' -Answers '1', 'y', 'root', 'ABC1231', 'y', '1', '', 'ABC1231'
+            $global:HVSwap | Should -BeNullOrEmpty -Because 'the plan was changed while the install ran'
+            $global:HVInstall.Minute | Should -BeGreaterThan 2
+            $kept = Get-InstallKept
+            foreach ($list in 'started', 'done') {
+                $want = ''
+                if ($case[2] -eq $list) { $want = '2' }
+                @($kept[$list].Keys) -join ',' | Should -Be $want -Because "$($case[0]), servers $($case[1] -join '+'): $list"
+            }
+            Get-InstallServerStarted -Index '1' | Should -BeNullOrEmpty
+        }
     }
 }

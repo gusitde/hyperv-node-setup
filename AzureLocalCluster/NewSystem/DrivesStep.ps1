@@ -22,9 +22,10 @@ function New-ChapterTwoRealStep14x7 {
 # not safe on its other nodes throws: nothing is cleared.
 function Get-NewDrivesOldLines {
     param($Ctx)
-    $noted = "$((Read-ChapterTwoParameters).prepare.namesToday."$($Ctx.Idrac.Index)")"
+    $number = Get-IdracServerNumber -Ctx $Ctx
+    $noted = "$((Read-ChapterTwoParameters).prepare.namesToday."$number")"
     $lines = @()
-    foreach ($pause in @(Get-NewDrivesPauses -Index "$($Ctx.Idrac.Index)")) {
+    foreach ($pause in @(Get-NewDrivesPauses -Index $number)) {
         $old = Get-NewDrivesOldCluster -Pause $pause
         $who = "this server was the node $($old.Node) of the cluster $($old.Name), which this wizard paused"
         $said = "These drives were the share of $($old.Node) in the storage of the cluster $($old.Name)."
