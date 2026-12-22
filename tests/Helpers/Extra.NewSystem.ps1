@@ -7,11 +7,11 @@
 function global:New-HVNewDisk {
     param(
         $Number, [string]$Model = 'EXAMPLE SSD 1600', [string]$Bus = 'SAS', [string]$Style = 'GPT', [int]$Parts = 2,
-        [string]$Pool = '', [string]$Id = '', [switch]$System
+        [string]$Pool = '', [string]$Id = '', [switch]$System, [switch]$Stale
     )
     if (-not $Id) { $Id = "ID-OF-DRIVE-$Number" }
     $one = @{ Number = $Number; Id = $Id; Model = $Model; Bus = $Bus; GB = 1490; Style = $Style; Parts = $Parts; Pool = $Pool }
-    return ($one + @{ Boot = [bool]$System; System = [bool]$System; Offline = $false; ReadOnly = $false })
+    return ($one + @{ Boot = [bool]$System; System = [bool]$System; Offline = $false; ReadOnly = $false; Stale = [bool]$Stale })
 }
 
 # The world: the new system of server 1 of the plan (AZN-01, service tag ABC1231), installed on the mirror of its
@@ -33,7 +33,7 @@ function global:Set-HVNewSystem {
         Settings = @{ Locked = $false; Basic = 'true'; Plain = 'true'; Peers = ''; Kind = 'NT5DS' }; ClockOff = 0
         Drives = @{ Disks = $disks; Pools = @('SU1_Pool'); Spaces = @('Infrastructure_1', 'UserStorage_1'); Cluster = ''; Service = 'Stopped'
             Start = 'Manual'; Database = $false; Domain = $false }
-        PoolStays = ''; ClearFails = $null; OnClear = $null
+        PoolStays = ''; ClearFails = $null; OnClear = $null; OnDrives = @{}; PoolReadFails = ''; PoolNames = $null; SpacesFail = ''
         Verify = $verify; Old = $null; Cleared = @(); Calls = [System.Collections.Generic.List[string]]::new(); Users = @(); Asked = 0
         Arc = @{ Status = ''; Parts = @(); Agent = $false; Connected = $false; Version = '' }
         ArcEnds = @{ Status = 'Succeeded'; Connected = $true; Version = '1.64' }
@@ -41,6 +41,16 @@ function global:Set-HVNewSystem {
         ArcSays = @('Waiting for bootstrap to complete... Current Status: InProgress', 'the last line of the command'); ArcParts = @(); ArcReadFails = 0
         ArcUpdate = ''; ArcRuns = 0; ArcBuild = '26100.32230'; ArcNewBuild = '26100.34034'
         SignIns = 0; ClearHitsSystem = $false; ShownAt = @() }
+}
+
+# What the new system answers when its drives are read; what the test says happens before that read happens first.
+function global:Get-HVNewDrivesAnswer {
+    param([string]$Text)
+    $w = $global:HVNew
+    $w.Calls.Add('drives')
+    $at = $w.OnDrives[@($w.Calls | Where-Object { $_ -eq 'drives' }).Count]
+    if ($at) { $null = & $at }
+    return (Invoke-HVNewStore -Text $Text)
 }
 
 # What the new system does with the script of one task, and what it answers. The answer of the registration is not
@@ -52,7 +62,7 @@ function global:Get-HVNewAnswer {
     if (-not $w.Reaches) { throw 'Connecting to remote server failed: WinRM cannot complete the operation.' }
     if ($Text -eq "$script:NewSystemWho") { $w.Calls.Add('who'); return $w.Who }
     if ($Text -eq "$script:NewSettingsRead") { return ($w.Settings + @{ Clock = [DateTime]::UtcNow.AddSeconds($w.ClockOff).ToString('o') }) }
-    if ($Text -eq "$script:NewDrivesRead") { $w.Calls.Add('drives'); return (Invoke-HVNewStore -Text $Text) }
+    if ($Text -eq "$script:NewDrivesRead") { return (Get-HVNewDrivesAnswer -Text $Text) }
     if ($Text -eq "$script:NewVerifyRead") { $w.Calls.Add('verify'); return $w.Verify }
     if ($Text -eq "$script:NewDriversRead") {
         $w.Calls.Add('drivers')

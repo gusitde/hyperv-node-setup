@@ -103,7 +103,8 @@ Describe 'Step 14, tasks 14.6 to 14.8: the first settings, the data drives and t
         @($global:HVNew.Cleared) | Should -Be @(0, 1, 2, 3)
         @($global:HVNew.Drives.Pools).Count | Should -Be 0
         @($global:HVNew.Drives.Disks | Where-Object { $_.Style -ne 'RAW' } | ForEach-Object { $_.Number }) | Should -Be @(4, 5, 6)
-        @($global:HVNew.Calls) | Should -Be @('who', 'drives', 'clear', 'drives')
+        # read for the head, read again after the yes, and read back
+        @($global:HVNew.Calls) | Should -Be @('who', 'drives', 'drives', 'clear', 'drives')
         $all = Get-NewAll
         @([regex]::Matches($all, 'EXAMPLE SSD 1600 SAS in the pool SU1_Pool')).Count | Should -Be 4
         $all | Should -Match 'Clear the 4 data drive\(s\) of AZN-01 \(service tag ABC1231\)\? What is on them is gone for good\.'

@@ -1,14 +1,19 @@
 # What task 14.7 reads in the new system before it clears a drive, and what it clears. The read tells whether the
 # system is one that was just installed: a system that is a node of a cluster, that is a member of a domain, or
 # that carries the database of a cluster is never cleared. The drives that are cleared are the ones that are not
-# the system: never the disk the system started from, never the mirror of the boot card, never a USB drive and
-# never a virtual drive of the iDRAC. The clearing is Microsoft's own procedure for drives that held Storage
-# Spaces before: what an old cluster left on them (its pool, its virtual disks) is removed first.
+# the system and that are on a bus of a data drive: never the disk the system started from, never the mirror of the
+# boot card, never a USB drive, never a virtual drive of the iDRAC and never a disk that another system lends to this
+# one. The clearing is Microsoft's own procedure for drives that held Storage Spaces before: what an old cluster left on
+# them (its pool, its virtual disks) is removed first, and only a pool that lies on these drives alone.
+
+# The buses that a data drive of a server is on. What is on another bus (iSCSI, Fibre Channel) can belong to others.
+$script:NewDrivesBuses = @('SAS', 'SATA', 'NVMe', 'SCM', 'RAID')
 
 # The read: the disks, the pools and virtual disks that the drives still carry, and the marks of a system that
 # is more than a fresh install. Windows does not name a drive that is in a pool among its disks (Get-Disk names the
 # virtual disks of the pool there): it is read among the physical drives, with the name of its pool. The drives of
-# that pool that stayed in the other servers are named there too, without a number: they are left out.
+# that pool that stayed in the other servers are named there too, without a number: they are left out. A read of the
+# drives of a pool that fails ends the script: a drive that is not named would be taken for a drive that is not there.
 $script:NewDrivesRead = {
     Update-StorageProviderCache -DiscoveryLevel Full -ErrorAction SilentlyContinue
     $drives = @(Get-PhysicalDisk -ErrorAction Stop)
@@ -22,10 +27,12 @@ $script:NewDrivesRead = {
         if (-not $one.Id) { $one.Id = "$($disk.UniqueId)" }
         $disks += $one
     }
-    $pools = @(Get-StoragePool -ErrorAction Stop | Where-Object { -not $_.IsPrimordial })
-    foreach ($pool in $pools) {
-        $held = @($pool | Get-PhysicalDisk -ErrorAction SilentlyContinue | ForEach-Object { "$($_.UniqueId)" })
-        foreach ($drive in @($here | Where-Object { $held -contains "$($_.UniqueId)" })) {
+    $pools = @()
+    foreach ($pool in @(Get-StoragePool -ErrorAction Stop | Where-Object { -not $_.IsPrimordial })) {
+        $held = @($pool | Get-PhysicalDisk -ErrorAction Stop | ForEach-Object { "$($_.UniqueId)" })
+        $mine = @($here | Where-Object { $held -contains "$($_.UniqueId)" })
+        $pools += @{ Name = "$($pool.FriendlyName)"; Numbers = @($mine | ForEach-Object { [int]$_.DeviceId }) }
+        foreach ($drive in $mine) {
             $one = @($disks | Where-Object { $_.Number -eq [int]$drive.DeviceId })[0]
             if ($one) { $one.Pool = "$($pool.FriendlyName)"; continue }
             $one = @{ Number = [int]$drive.DeviceId; Id = "$($drive.UniqueId)"; Model = "$($drive.FriendlyName)"; Bus = "$($drive.BusType)" }
@@ -33,27 +40,36 @@ $script:NewDrivesRead = {
             $disks += $one
         }
     }
-    $spaces = @(Get-VirtualDisk -ErrorAction SilentlyContinue | ForEach-Object { "$($_.FriendlyName)" })
+    $spaces = @(); $unread = ''
+    try { $spaces = @(Get-VirtualDisk -ErrorAction Stop | ForEach-Object { "$($_.FriendlyName)" }) } catch { $unread = "$($_.Exception.Message)" }
     $cluster = ''
     try { $cluster = "$((Get-Cluster -ErrorAction Stop -WarningAction SilentlyContinue).Name)" } catch { $cluster = '' }
     $service = Get-CimInstance -ClassName Win32_Service -Filter "Name='ClusSvc'" -ErrorAction SilentlyContinue
     $computer = Get-CimInstance -ClassName Win32_ComputerSystem -ErrorAction Stop
-    @{ Disks = @($disks | Sort-Object { $_.Number }); Pools = @($pools | ForEach-Object { "$($_.FriendlyName)" }); Spaces = $spaces; Cluster = $cluster
+    @{ Disks = @($disks | Sort-Object { $_.Number }); Pools = $pools; Spaces = $spaces; SpacesUnread = $unread; Cluster = $cluster
         Service = "$($service.State)"; Start = "$($service.StartMode)"; Domain = [bool]$computer.PartOfDomain
         Database = [bool](Get-Item -LiteralPath (Join-Path $env:windir 'Cluster\CLUSDB') -Force -ErrorAction SilentlyContinue)
         CanPool = @($drives | Where-Object { $_.CanPool }).Count }
 }
 
 # The clearing, on the new system. $Ids: the drives that are cleared, each by its unique id, for a number can belong
-# to another drive after a restart. What an old cluster left goes first; then each drive is reset, put online and
-# writable, and cleared, in the order of Microsoft's page. A pool that misses most of its drives refuses to remove its
-# virtual disks one by one (its configuration is read-only) and goes all the same, with them: so nothing stops here.
-# What Windows said is given back, for the read that follows.
+# to another drive after a restart. A node of a cluster is refused here too, at the last moment. What an old cluster left
+# goes first, and only a pool of which every drive in this server is one of $Ids; then each drive is reset, put online
+# and writable, and cleared, in the order of Microsoft's page. A pool that misses most of its drives refuses to remove
+# its virtual disks one by one (its configuration is read-only) and goes all the same, with them: so nothing stops
+# here. What Windows said is given back, for the read that follows.
 $script:NewDrivesClear = {
     param([string[]]$Ids)
     $wanted = @($Ids | Where-Object { $_ })
+    $service = Get-CimInstance -ClassName Win32_Service -Filter "Name='ClusSvc'" -ErrorAction SilentlyContinue
+    $database = Get-Item -LiteralPath (Join-Path $env:windir 'Cluster\CLUSDB') -Force -ErrorAction SilentlyContinue
+    if ("$($service.State)" -eq 'Running' -or $database) { throw 'the server is a node of a cluster now: nothing is cleared' }
     Update-StorageProviderCache -DiscoveryLevel Full -ErrorAction SilentlyContinue
+    $here = @(Get-PhysicalDisk -ErrorAction Stop | Where-Object { "$($_.DeviceId)" -match '\A\d+\z' } | ForEach-Object { "$($_.UniqueId)" })
     foreach ($pool in @(Get-StoragePool -ErrorAction SilentlyContinue | Where-Object { -not $_.IsPrimordial })) {
+        $held = @($pool | Get-PhysicalDisk -ErrorAction SilentlyContinue | ForEach-Object { "$($_.UniqueId)" })
+        $mine = @($here | Where-Object { $held -contains $_ })
+        if ($mine.Count -eq 0 -or @($mine | Where-Object { $wanted -notcontains $_ }).Count -gt 0) { continue }
         $pool | Set-StoragePool -IsReadOnly:$false -ErrorAction SilentlyContinue
         $pool | Get-VirtualDisk -ErrorAction SilentlyContinue | Remove-VirtualDisk -Confirm:$false -ErrorAction SilentlyContinue
         $refused = @()
@@ -89,15 +105,35 @@ function Get-NewDrivesRefusals {
     return $why
 }
 
-# The disks that task 14.7 may clear: every disk that is not the system. Never the disk that the system started
-# from or that holds it, never the mirror of a boot card, never a USB drive and never a virtual drive, nor a virtual
-# disk of an old pool: that one goes with its pool.
+# The disks that task 14.7 may clear: every disk that is not the system and is on a bus of a data drive. Never the disk
+# that the system started from or that holds it, never the mirror of a boot card, never a USB drive and never a virtual
+# drive, nor a virtual disk of an old pool: that one goes with its pool.
 function Get-NewDrivesTargets {
     param($Read)
     return @($Read.Disks | Where-Object {
-            -not $_.Boot -and -not $_.System -and "$($_.Bus)" -notin 'USB', 'File Backed Virtual', 'Virtual', 'Spaces' -and
+            -not $_.Boot -and -not $_.System -and $script:NewDrivesBuses -contains "$($_.Bus)" -and
             "$($_.Model)" -notmatch '\A(NVMe )?DELL ?BOSS|Virtual'
         })
+}
+
+# What of the read does not add up, as a text, or '': then nothing is cleared. A pool of which no drive in this server
+# was read; a pool that lies on data drives and on a disk that this task never clears; and data drives without a unique
+# id of their own: they are cleared by it, and another drive could be the one that is meant.
+function Get-NewDrivesDoubt {
+    param($Read, [object[]]$Targets)
+    $data = @($Targets | ForEach-Object { [int]$_.Number })
+    foreach ($pool in @($Read.Pools)) {
+        $mine = @($pool.Numbers | ForEach-Object { [int]$_ })
+        if ($mine.Count -eq 0) { return "the pool $($pool.Name) is there, and which drives of this server are in it could not be read" }
+        $other = @($mine | Where-Object { $data -notcontains $_ })
+        $both = "the pool $($pool.Name) lies on the data drives and on disk $($other -join ', '), which this task never clears"
+        if ($other.Count -gt 0 -and $other.Count -lt $mine.Count) { return $both }
+    }
+    $count = @{}
+    foreach ($disk in @($Read.Disks)) { $count["$($disk.Id)"] = 1 + [int]$count["$($disk.Id)"] }
+    $odd = @($Targets | Where-Object { -not "$($_.Id)" -or $count["$($_.Id)"] -gt 1 } | ForEach-Object { $_.Number })
+    if ($odd.Count -gt 0) { return "Windows gives disk $($odd -join ', ') no unique id of its own, and the drives are cleared by that id" }
+    return ''
 }
 
 # The disk that the system started from and that holds it, as one text: its number, what it is, and its partitions.

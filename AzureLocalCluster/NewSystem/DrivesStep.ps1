@@ -2,7 +2,8 @@
 # only empty drives, and Microsoft's own page clears them after the install and before the registration. For a
 # server that was a node of an old cluster, the drives hold its share of that cluster's storage: the task reads
 # that cluster first, through another of its nodes, and clears nothing unless every volume of it is online there.
-# The question names the server and is answered with its service tag. What is on the drives is gone for good.
+# The question names the server, stands under the table of the drives, and is answered with the service tag. It can
+# stand open for long: after the yes everything is read again. What is on the drives is gone for good.
 
 # The task, from its texts in the data file.
 function New-ChapterTwoRealStep14x7 {
@@ -38,47 +39,90 @@ function Get-NewDrivesOldLines {
     return $lines
 }
 
-# Prepares the task before its head is shown: the new system is read, and the question names what is cleared.
-# Returns why the task is left out, or ''. A system that is no fresh install throws: its drives are never cleared.
+# Reads the new system, and throws when its drives may not be cleared: it is no fresh install, or the read does not add
+# up. Returns the read with its targets: @{ Read; Targets }.
+function Read-NewDrivesSafe {
+    param($Server)
+    $read = Invoke-ChapterTwoOnNewServer -Server $Server -Script $script:NewDrivesRead
+    $refusals = @(Get-NewDrivesRefusals -Read $read)
+    if ($refusals.Count -gt 0) { throw "$($Server.Name) is no system that was just installed: $($refusals -join '; '). Its drives are not cleared" }
+    $targets = @(Get-NewDrivesTargets -Read $read)
+    $doubt = Get-NewDrivesDoubt -Read $read -Targets $targets
+    if ($doubt) { throw "$doubt. No drive of $($Server.Name) is cleared" }
+    return @{ Read = $read; Targets = $targets }
+}
+
+# What the head says before the question, as lines: what a cluster left on the drives, the table of the drives that are
+# cleared, and what lies on other disks and stays.
+function Get-NewDrivesHeadLines {
+    param($Read, [object[]]$Targets)
+    $data = @($Targets | ForEach-Object { [int]$_.Number })
+    $pools = @($Read.Pools | Where-Object { @($_.Numbers | Where-Object { $data -contains [int]$_ }).Count -gt 0 } | ForEach-Object { "$($_.Name)" })
+    $spaces = "with $(@($Read.Spaces).Count) virtual disk(s)"
+    if ("$($Read.SpacesUnread)") { $spaces = 'and its virtual disks, which could not be read' }
+    $lines = @('They carry nothing of a storage pool.')
+    if ($pools.Count -gt 0) { $lines = @("They carry what a cluster left: the pool $($pools -join ', ') $spaces.") }
+    $table = (Get-NewDrivesRows -Targets $Targets | Format-Table -Property * -AutoSize | Out-String -Width 90) -split "`r?`n"
+    $lines += @('These drives are cleared:') + @($table | Where-Object { "$_".Trim() })
+    foreach ($pool in @($Read.Pools | Where-Object { $pools -notcontains "$($_.Name)" })) {
+        $lines += "The pool $($pool.Name) lies on disk $(@($pool.Numbers) -join ', ') alone, which this task never clears: it stays."
+    }
+    $far = @($Read.Disks | Where-Object { -not $_.System -and "$($_.Bus)" -in 'iSCSI', 'Fibre Channel' } | ForEach-Object { "$($_.Number) ($($_.Bus))" })
+    if ($far.Count -gt 0) { $lines += "Another system lends disk $($far -join ', ') to this server: it is not touched." }
+    return $lines
+}
+
+# Prepares the task before its head is shown: the new system is read, and the head and the question name what is
+# cleared. Returns why the task is left out, or ''. A system that is no fresh install, or a read that does not add up,
+# throws: its drives are not cleared.
 function Set-NewDrivesPlan {
     param($Ctx, $Step)
     $leftOut = Get-NewSystemLeftOut -Ctx $Ctx
     if ($leftOut) { return $leftOut }
     $server = Open-ChapterTwoNewServer -Ctx $Ctx
-    $read = Invoke-ChapterTwoOnNewServer -Server $server -Script $script:NewDrivesRead
-    $refusals = @(Get-NewDrivesRefusals -Read $read)
-    if ($refusals.Count -gt 0) { throw "$($server.Name) is no system that was just installed: $($refusals -join '; '). Its drives are not cleared" }
-    $targets = @(Get-NewDrivesTargets -Read $read)
+    $safe = Read-NewDrivesSafe -Server $server
+    $read = $safe.Read
+    $targets = @($safe.Targets)
     if (@(Get-NewDrivesDirty -Disks $targets).Count -eq 0) { return "the $($targets.Count) data drive(s) of $($server.Name) are empty already" }
     $Step.Data.Targets = $targets
     $Step.Data.System = Get-NewDrivesSystemText -Read $read
     $Step.Ask = "Clear the $($targets.Count) data drive(s) of $($server.Name) (service tag $($server.Tag))? What is on them is gone for good."
     $Step.Word = "$($server.Tag)"
     $Step.Hint = "the service tag of the server ($($server.Tag))"
-    $left = 'They carry nothing of a storage pool.'
-    $spaces = @($read.Spaces).Count
-    if (@($read.Pools).Count -gt 0) { $left = "They carry what a cluster left: the pool $($read.Pools -join ', ') with $spaces virtual disk(s)." }
-    $Step.What = @($Step.What) + @($left) + @(Get-NewDrivesOldLines -Ctx $Ctx)
-    $Step.Data.Rows = @(Get-NewDrivesRows -Targets $targets)
+    $Step.Command = "$($Step.Command)" -replace '\(on [^,]+,', "(on $($server.Name),"
+    $Step.What = @($Step.What) + @(Get-NewDrivesOldLines -Ctx $Ctx) + @(Get-NewDrivesHeadLines -Read $read -Targets $targets)
     return ''
 }
 
-# The work of the task: the drives are shown once more, and cleared by their unique ids. What Windows refused is
-# kept for the read back.
+# After the yes, before anything is cleared: the server and the old cluster of its drives are read again, for the
+# question can stand open for hours. A server that joined a cluster meanwhile, a volume of the old cluster that is not
+# online any more, or a drive of the table that is no data drive now throws, and nothing is cleared.
+function Assert-NewDrivesStill {
+    param($Ctx, $Step)
+    $name = "$($Ctx.NewServer.Name)"
+    $ids = @((Read-NewDrivesSafe -Server $Ctx.NewServer).Targets | ForEach-Object { "$($_.Id)" })
+    $lost = @($Step.Data.Targets | Where-Object { $ids -notcontains "$($_.Id)" } | ForEach-Object { $_.Number })
+    if ($lost.Count -gt 0) { throw "disk $($lost -join ', ') of $name changed since the question: it is gone, or no data drive any more. Nothing is cleared" }
+    $null = Get-NewDrivesOldLines -Ctx $Ctx
+}
+
+# The work of the task: the drives of the table are cleared by their unique ids. What Windows refused is kept for the
+# read back.
 function Invoke-NewDrivesStep {
     param($Ctx, $Step)
     $server = $Ctx.NewServer
-    Write-Table $Step.Data.Rows
+    Assert-NewDrivesStill -Ctx $Ctx -Step $Step
     Write-Line 'INFO' "The $(@($Step.Data.Targets).Count) data drive(s) of $($server.Name) are cleared. The disk of its system is not touched."
     $ids = [string[]]@($Step.Data.Targets | ForEach-Object { "$($_.Id)" })
     $Step.Data.Said = @(Invoke-ChapterTwoOnNewServer -Server $server -Script $script:NewDrivesClear -Arguments @(, $ids) | ForEach-Object { "$_" })
 }
 
 # What is wrong with the drives after the clearing, or '': a drive that is not read any more, a pool that is still
-# there, or a partition. The numbers of the drives are named, and what Windows said when it refused.
+# there, or a partition, on the drives of the table and on every other data drive that is read now. The numbers of the
+# drives are named, and what Windows said when it refused.
 function Get-NewDrivesLeftText {
     param([object[]]$Targets, $Read, [string]$Name, [string[]]$Said = @())
-    $ids = @($Targets | ForEach-Object { "$($_.Id)" })
+    $ids = @(@($Targets) + @(Get-NewDrivesTargets -Read $Read) | ForEach-Object { "$($_.Id)" })
     $now = @($Read.Disks | Where-Object { $ids -contains "$($_.Id)" })
     $why = ''
     if (@($Said).Count -gt 0) { $why = ". Windows said: $(@($Said | Select-Object -First 2) -join '; ')" }
@@ -99,6 +143,7 @@ function Test-NewDrivesStep {
     $server = $Ctx.NewServer
     $read = Invoke-ChapterTwoOnNewServer -Server $server -Script $script:NewDrivesRead
     $left = Get-NewDrivesLeftText -Targets $Step.Data.Targets -Read $read -Name "$($server.Name)" -Said $Step.Data.Said
+    if (-not $left) { $left = Get-NewDrivesDoubt -Read $read -Targets @(Get-NewDrivesTargets -Read $read) }
     if ($left) { return (New-StepCheck -Ok $false -Bad $left) }
     $now = Get-NewDrivesSystemText -Read $read
     $was = "$($Step.Data.System)"

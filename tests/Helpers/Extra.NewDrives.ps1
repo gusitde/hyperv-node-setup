@@ -5,10 +5,13 @@
 #     stayed in other servers too, without a number;
 #   - Remove-VirtualDisk fails on such a pool ("its configuration is read-only"), Remove-StoragePool removes it all
 #     the same, and each of its drives is then a disk again, with one partition;
-#   - Reset-PhysicalDisk on a drive that is in a pool says nothing and changes nothing.
+#   - Reset-PhysicalDisk on a drive that is in a pool says nothing and changes nothing; on a drive that an old pool left
+#     half behind (Stale) it is what makes the drive one that can be pooled again.
 # The world is $global:HVNew (Extra.NewSystem.ps1): Drives.Disks, .Pools, .Spaces and the marks of the system. A test
-# names what Windows refuses: PoolStays (the words for the pool), ClearFails (a disk number and its words), and
-# OnClear, a script that runs before the clearing (what happened while the question stood open). ASCII only.
+# names what Windows refuses: PoolStays (the words for the pool), ClearFails (a disk number and its words), PoolReadFails
+# and SpacesFail (the words when the drives of a pool, or the virtual disks, are read), PoolNames (the numbers of the
+# drives that a read of a pool names; $null: all); and what happens meanwhile: OnDrives (by the count of the read before
+# which it runs) and OnClear (before the clearing). ASCII only.
 
 # The commands of Windows that the scripts call, each with the function that answers for it.
 $global:HVNewStoreCommands = @{ 'Get-Disk' = 'Get-HVStoreDisk'; 'Set-Disk' = 'Set-HVStoreDisk'; 'Clear-Disk' = 'Clear-HVStoreDisk'
@@ -36,8 +39,12 @@ function global:Get-HVStoreDisk {
 function global:Get-HVStoreDrive {
     [CmdletBinding()] param([Parameter(ValueFromPipeline = $true)]$Pool)
     process {
-        foreach ($d in @($global:HVNew.Drives.Disks | Where-Object { -not $Pool -or "$($_.Pool)" -eq "$($Pool.FriendlyName)" })) {
-            $can = -not $d.Pool -and -not $d.System -and "$($d.Bus)" -notin 'USB', 'Virtual'
+        $w = $global:HVNew
+        if ($Pool -and $w.PoolReadFails) { Write-Error "$($w.PoolReadFails)"; return }
+        $named = @($w.Drives.Disks | Where-Object { -not $Pool -or "$($_.Pool)" -eq "$($Pool.FriendlyName)" })
+        if ($Pool -and $null -ne $w.PoolNames) { $named = @($named | Where-Object { @($w.PoolNames) -contains $_.Number }) }
+        foreach ($d in $named) {
+            $can = -not $d.Pool -and -not $d.System -and -not $d.Stale -and "$($d.Bus)" -notin 'USB', 'Virtual'
             $one = @{ DeviceId = "$($d.Number)"; UniqueId = $d.Id; FriendlyName = $d.Model; BusType = $d.Bus; Size = $d.GB * 1GB; CanPool = $can }
             [pscustomobject]$one
         }
@@ -93,6 +100,7 @@ function global:Remove-HVStorePool {
 
 function global:Get-HVStoreSpace {
     [CmdletBinding()] param([Parameter(ValueFromPipeline = $true)]$Pool)
+    begin { if ($global:HVNew.SpacesFail) { Write-Error "$($global:HVNew.SpacesFail)" } }
     process { foreach ($name in @($global:HVNew.Drives.Spaces)) { [pscustomobject]@{ FriendlyName = $name; Pool = "$($Pool.FriendlyName)" } } }
 }
 
@@ -101,9 +109,17 @@ function global:Remove-HVStoreSpace {
     process { Write-Error 'The storage pool could not complete the operation because its configuration is read-only.' }
 }
 
-# The two that change nothing here: a drive that is in a pool is not freed by its reset.
+# Changes nothing here.
 function global:Set-HVStorePool { [CmdletBinding(SupportsShouldProcess)] param([Parameter(ValueFromPipeline = $true)]$Pool, [bool]$IsReadOnly) process { } }
-function global:Reset-HVStoreDrive { [CmdletBinding(SupportsShouldProcess)] param([Parameter(ValueFromPipeline = $true)]$Drive) process { } }
+
+# A drive that is in a pool is not freed by its reset; one that an old pool left half behind can be pooled again.
+function global:Reset-HVStoreDrive {
+    [CmdletBinding(SupportsShouldProcess)] param([Parameter(ValueFromPipeline = $true)]$Drive)
+    process {
+        if (-not $PSCmdlet.ShouldProcess("$($Drive.UniqueId)")) { return }
+        foreach ($d in @($global:HVNew.Drives.Disks | Where-Object { $_.Id -eq "$($Drive.UniqueId)" -and -not $_.Pool })) { $d.Stale = $false }
+    }
+}
 function global:Update-HVStoreCache { [CmdletBinding()] param([string]$DiscoveryLevel) }
 
 # The marks of a system that is more than a fresh install.

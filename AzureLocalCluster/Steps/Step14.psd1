@@ -234,13 +234,14 @@
                 'NO WAY BACK'
             )
             What = @(
-                'clears every drive of the server that is not its system, in the new system: Microsoft''s',
-                'page clears the drives after the install and before the registration. Never the disk that',
-                'the system started from, never the mirror of the boot card, never a USB drive and never a',
-                'virtual drive of the iDRAC. What a cluster left on the drives (its pool, its virtual disks)',
-                'is removed first: Windows does not list a drive that is still in a pool among its disks, so',
-                'the table names it with its pool. A system that is more than a fresh install is refused: a',
-                'node of a cluster, a member of a domain, a system that carries the database of a cluster.',
+                'clears every data drive of the server, in the new system: Microsoft''s page clears the',
+                'drives after the install and before the registration. Never the disk that the system',
+                'started from, never the mirror of the boot card, never a USB drive, never a virtual drive',
+                'of the iDRAC and never a disk that another system lends to the server. What a cluster left',
+                'on the drives (its pool, its virtual disks) is removed first: Windows does not list a drive',
+                'that is still in a pool among its disks, so the table names it with its pool. A system that',
+                'is more than a fresh install is refused: a node of a cluster, a member of a domain, a',
+                'system that carries the database of a cluster. After the yes everything is read once more.',
                 'For a server that was the paused node of an old cluster, the drives hold its share of that',
                 'cluster''s storage: the task reads that cluster now, through another of its nodes, and',
                 'clears nothing unless every volume of it is online there. Drives that are empty already',

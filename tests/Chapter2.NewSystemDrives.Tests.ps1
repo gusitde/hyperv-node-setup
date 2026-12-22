@@ -1,7 +1,9 @@
 # Step 14 of chapter 2, task 14.7 for real, where the clearing does not go as planned: Windows refuses, a drive goes
-# away, or the numbers of the drives change (S-NEW-17, S-NEW-18); and where the old cluster is asked first, however the
-# name of the server was noted (S-NEW-19). The scripts of the task run against the stand-in of
-# Helpers/Extra.NewDrives.ps1, which answers as Windows did with real pools: no test reaches a real server.
+# away, or the numbers of the drives change (S-NEW-17, S-NEW-18); where the old cluster is asked first, however the
+# name of the server was noted (S-NEW-19); and where nothing may be cleared, or not all of it: a read that is not whole
+# (S-NEW-20), a disk that is no data drive (S-NEW-21), and what changed while the question stood open (S-NEW-22,
+# S-NEW-23). The scripts of the task run against the stand-in of Helpers/Extra.NewDrives.ps1, which answers as Windows
+# did with real pools: no test reaches a real server.
 # Fictional names only. ASCII only.
 
 BeforeAll {
@@ -19,6 +21,17 @@ BeforeAll {
         return @($run.Rows | Where-Object { $_.Id -eq '14.7' })[0]
     }
     function script:Get-DrivesDirtyNumbers { return @($global:HVNew.Drives.Disks | Where-Object { $_.Style -ne 'RAW' } | ForEach-Object { $_.Number }) }
+    function script:Get-DrivesText { return ((@($global:HVLines) + @($global:HVConsole)) -join ' ') -replace '\s+', ' ' }
+    # The result of a run, what the clearing touched, and the pools that are left, as one text.
+    function script:Get-DrivesEnd {
+        param($Row)
+        return "$($Row.Result)|$(@($global:HVNew.Cleared) -join ',')|$(@($global:HVNew.Drives.Pools) -join ',')"
+    }
+    # The data drives of the world with partitions and in no pool; the system, the USB drive and the virtual drive stay.
+    function script:Set-DrivesPlain {
+        $global:HVNew.Drives.Disks = @(0..3 | ForEach-Object { New-HVNewDisk -Number $_ }) + @($global:HVNew.Drives.Disks | Where-Object { $_.Number -ge 4 })
+        $global:HVNew.Drives.Pools = @(); $global:HVNew.Drives.Spaces = @()
+    }
 }
 AfterAll {
     Remove-Variable -Name HVWho, HVIdrac, HVInstall, HVNew, HVServers, HVServerReads, HVOldCluster -Scope Global -ErrorAction SilentlyContinue
@@ -88,6 +101,104 @@ Describe 'Step 14, task 14.7: what the clearing leaves is named, and only the dr
         "$($usb.Number)|$($usb.Style)|$($usb.Parts)" | Should -Be '0|MBR|1'
         $empty = @($global:HVNew.Drives.Disks | Where-Object { $_.Style -eq 'RAW' } | ForEach-Object { $_.Id } | Sort-Object)
         $empty | Should -Be @(0..3 | ForEach-Object { "ID-OF-DRIVE-$_" })
+    }
+}
+
+Describe 'Step 14, task 14.7: what is not read whole, or is no data drive, is not cleared' {
+    BeforeEach {
+        Reset-HV; Install-HVMocks; Reset-HVGive; Install-HVWhoMocks; Set-HVPlanFile -Servers 1; Set-HVIdrac; Install-HVIdracMocks
+        Set-HVServers; Install-HVServerMocks; Set-HVInstall; Install-HVInstallMocks; Set-HVNewSystem; Install-HVNewSystemMocks
+    }
+
+    # Given the pool of an old cluster whose drives Windows does not name: the read of them fails, or gives none; then a
+    # data drive without a unique id, and a USB drive with the id of a data drive; then virtual disks that cannot be read,
+    # and a read that names only two of the four drives of the pool; When task 14.7 is reached; Then the first four fail
+    # with the reason before the question, and nothing is cleared; the fifth says that the virtual disks were not read;
+    # the last clears what was shown and fails with the drives that still hold a partition; So that a read that failed
+    # is never taken for "nothing is there"; As measured by the rows, the drives that were cleared and the pool.
+    It 'S-NEW-20: a read that is not whole stops the task or is named: never "empty already", and never a drive by a doubtful id' {
+        $row = Invoke-DrivesRun { $global:HVNew.PoolReadFails = 'The WS-Management service cannot process the request.' }
+        Get-DrivesEnd $row | Should -Be 'FAIL||SU1_Pool'
+        $row.Detail | Should -Match 'The WS-Management service cannot process the request'
+        $row = Invoke-DrivesRun { $global:HVNew.PoolNames = @() }
+        Get-DrivesEnd $row | Should -Be 'FAIL||SU1_Pool'
+        $row.Detail | Should -Match 'the pool SU1_Pool is there, and which drives of this server are in it could not be read\. No drive of AZN-01 is cleared'
+        $row = Invoke-DrivesRun { Set-DrivesPlain; $global:HVNew.Drives.Disks[2].Id = '' }
+        Get-DrivesEnd $row | Should -Be 'FAIL||'
+        $row.Detail | Should -Match 'Windows gives disk 2 no unique id of its own, and the drives are cleared by that id\. No drive of AZN-01 is cleared'
+        $row = Invoke-DrivesRun { Set-DrivesPlain; @($global:HVNew.Drives.Disks | Where-Object { $_.Bus -eq 'USB' })[0].Id = 'ID-OF-DRIVE-3' }
+        Get-DrivesEnd $row | Should -Be 'FAIL||'
+        $row.Detail | Should -Match 'Windows gives disk 3 no unique id of its own'
+        @($global:HVPrompts | Where-Object { $_ -match 'service tag' }).Count | Should -Be 0
+        $global:HVLines.Clear(); $global:HVConsole.Clear()
+        $row = Invoke-DrivesRun { $global:HVNew.SpacesFail = 'Access denied' }
+        $row.Result | Should -Be 'OK'
+        Get-DrivesText | Should -Match 'the pool SU1_Pool and its virtual disks, which could not be read\.'
+        $row = Invoke-DrivesRun { $global:HVNew.PoolNames = @(0, 1) }
+        Get-DrivesEnd $row | Should -Be 'FAIL|0,1|'
+        $row.Detail | Should -Match '2 data drive\(s\) of AZN-01 still hold a partition: disk 2, 3'
+    }
+
+    # Given data drives in the pool of an old cluster, and a USB drive in a pool of its own; then a pool that lies on the
+    # data drives and on the USB drive; then a disk that another system lends over iSCSI, and the mirror of the boot card
+    # while the system started from data drive 0; and a drive that its old pool left half behind; When task 14.7 runs on
+    # the typed service tag; Then the first clears the four drives and leaves the pool of the USB drive, and says so; the
+    # second fails and clears nothing; the third touches neither the lent disk nor the mirror; the last can be pooled
+    # again; So that only the data drives of this server lose what they hold; As measured by the rows, the pools and the
+    # drives that were cleared.
+    It 'S-NEW-21: a pool on a USB drive, a disk that another system lends and the mirror of the boot card are never touched' {
+        $usb = { New-HVNewDisk -Number 7 -Bus 'USB' -Model 'Example USB Backup' -Pool $args[0] }
+        $row = Invoke-DrivesRun { $global:HVNew.Drives.Disks += (& $usb 'Backup_Pool'); $global:HVNew.Drives.Pools = @('SU1_Pool', 'Backup_Pool') }
+        Get-DrivesEnd $row | Should -Be 'OK|0,1,2,3|Backup_Pool'
+        Get-DrivesText | Should -Match 'the pool SU1_Pool with 2 virtual disk\(s\)\..*The pool Backup_Pool lies on disk 7 alone, .*: it stays\.'
+        $row = Invoke-DrivesRun { $global:HVNew.Drives.Disks += (& $usb 'SU1_Pool') }
+        Get-DrivesEnd $row | Should -Be 'FAIL||SU1_Pool'
+        $row.Detail | Should -Match 'the pool SU1_Pool lies on the data drives and on disk 7, which this task never clears\. No drive of AZN-01 is cleared'
+        $row = Invoke-DrivesRun {
+            Set-DrivesPlain
+            $global:HVNew.Drives.Disks += (New-HVNewDisk -Number 8 -Bus 'iSCSI' -Model 'EXAMPLE LUN')
+            foreach ($d in $global:HVNew.Drives.Disks) { $d.System = $d.Boot = ($d.Number -eq 0) }
+        }
+        Get-DrivesEnd $row | Should -Be 'OK|1,2,3|'
+        Get-DrivesText | Should -Match 'Another system lends disk 8 \(iSCSI\) to this server: it is not touched\.'
+        $row = Invoke-DrivesRun { Set-DrivesPlain; $global:HVNew.Drives.Disks[1].Stale = $true }
+        $row.Detail | Should -Match '\A4 data drive\(s\) of AZN-01 are empty; 4 drive\(s\) can be pooled;'
+    }
+
+    # Given the question of task 14.7 standing open; When meanwhile the server joins a cluster (seen by the read after the
+    # yes, or only by the clearing itself), or a drive of the table becomes the disk of the system (seen by the read, or
+    # only by the clearing), and the service tag is typed then; Then the task fails with the reason, and the pool of the
+    # running cluster and the disk of the system hold what they held; So that a yes that is hours old never erases what is
+    # in use now; As measured by the rows, the drives that were cleared and the pool.
+    It 'S-NEW-22: what changed while the question stood open is read again after the yes: a node of a cluster is never cleared' {
+        $join = { $global:HVNew.Drives.Cluster = 'AZL-CLU01'; $global:HVNew.Drives.Service = 'Running'; $global:HVNew.Drives.Database = $true }
+        $row = Invoke-DrivesRun { $global:HVNew.OnDrives[2] = $join }
+        Get-DrivesEnd $row | Should -Be 'FAIL||SU1_Pool'
+        $row.Detail | Should -Match 'AZN-01 is no system that was just installed: it is a node of the cluster AZL-CLU01.*Its drives are not cleared'
+        @($global:HVNew.Calls) | Should -Not -Contain 'clear'
+        $row = Invoke-DrivesRun { $global:HVNew.OnClear = $join }
+        Get-DrivesEnd $row | Should -Be 'FAIL||SU1_Pool'
+        $row.Detail | Should -Match 'the server is a node of a cluster now: nothing is cleared'
+        $system = { foreach ($d in $global:HVNew.Drives.Disks) { $d.System = $d.Boot = ($d.Number -eq 2) } }
+        $row = Invoke-DrivesRun { Set-DrivesPlain; $global:HVNew.OnDrives[2] = $system }
+        Get-DrivesEnd $row | Should -Be 'FAIL||'
+        $row.Detail | Should -Match 'disk 2 of AZN-01 changed since the question: it is gone, or no data drive any more\. Nothing is cleared'
+        $row = Invoke-DrivesRun { Set-DrivesPlain; $global:HVNew.OnClear = $system }
+        Get-DrivesEnd $row | Should -Be 'FAIL|0,1,3|'
+    }
+
+    # Given four data drives in the pool of an old cluster; When task 14.7 asks its question; Then the table of the drives,
+    # each with its size, model, bus and what is on it, stands on the console before the question, and the command names
+    # this server; So that the person says yes to drives that they have seen; As measured by the order of the lines on the
+    # console.
+    It 'S-NEW-23: the table of the drives stands above the question that clears them' {
+        $row = Invoke-DrivesRun
+        $row.Result | Should -Be 'OK'
+        $all = @($global:HVConsole | ForEach-Object { "$_" -split "`r?`n" })
+        $rows = @(0..($all.Count - 1) | Where-Object { $all[$_] -match '^\s+[0-3]\s+1490 GB\s+EXAMPLE SSD 1600\s+SAS\s+in the pool SU1_Pool' })
+        $asked = @(0..($all.Count - 1) | Where-Object { $all[$_] -match 'Clear the 4 data drive\(s\) of AZN-01 \(service tag ABC1231\)\?' })
+        "$($rows.Count)|$($asked.Count -gt 0)|$($rows[-1] -lt $asked[0])" | Should -Be '4|True|True'
+        $all -join ' ' | Should -Match 'Clear-Disk -RemoveData -RemoveOEM \(on AZN-01, each drive by its unique id\)'
     }
 }
 
