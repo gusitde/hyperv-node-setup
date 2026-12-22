@@ -158,11 +158,11 @@ function global:Install-HVNewSystemMocks {
     Install-HVNewArcMocks
 }
 
-# The record of step 11: this wizard holds the node paused in its cluster.
+# The record of step 11: this wizard holds the node paused in its cluster; with -Found somebody else had paused it.
 function global:Set-HVNewPaused {
-    param([string]$Node = 'OLD-N1', [string]$Cluster = 'AZL-OLD')
+    param([string]$Node = 'OLD-N1', [string]$Cluster = 'AZL-OLD', [switch]$Found)
     Save-ChapterTwoDrainRecord -Record @{ Cluster = $Cluster; Node = $Node; RecordedAt = '2026-12-20T09:00:00Z'; PausedAt = '2026-12-20T09:05:00Z'
-        ResumedAt = ''; InPlacement = $false; Vms = @(); Roles = @() }
+        ResumedAt = ''; InPlacement = $false; Vms = @(); Roles = @(); Found = [bool]$Found }
 }
 
 # The mocks of Azure for the registration: the account of this window, its sign-in, its token, and what Azure
