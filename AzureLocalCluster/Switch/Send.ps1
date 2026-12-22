@@ -1,114 +1,172 @@
-# Task 13.7, the sending and what is read after it. The lines of one switch go out in one conversation, which reads
-# the switch again at its end. The change holds only when the switch refused no line and every setting that a line
-# was sent for reads OK afterwards; else the lines are taken back in a second conversation, and the task fails. A
-# comparison of what the switch showed before and after is kept and shown. After the last switch the ports are
-# heard once more (LLDP), as task 13.5 hears them: the row of the task says whether they hear what was set.
+# Task 13.7, the sending. All of it is one conversation with one switch. The switch proves once more that it is the one
+# which the storage ports hear, and is read once more: one that changed since the person saw its settings gets nothing.
+# Then the lines are typed, one at a time and each only at its own place (Switch/Talk.ps1). The change holds only when
+# the switch took every line and every setting of its ports reads OK afterwards; else what can be in effect is taken
+# back in the same conversation. When the connection breaks in between, the task says that lines may be left on the
+# switch, and never that they were taken back.
 
-# Why a change did not hold, from the conversation that sent it, or '': the switch refused a line, or a setting
-# that a line was sent for does not read OK afterwards. $Rows: the rows of the switch, judged again after the send.
+# Why nothing may be sent to a switch now, or '': no conversation, another switch, an answer that is not whole, or a
+# switch that does not show any more what the person saw when its name was typed.
+function Get-SwitchHold {
+    param($Talk, $Switch)
+    if (-not $Talk.Open) { return $Talk.Why }
+    $stranger = Get-SwitchStranger -Talk $Talk -Targets $Switch.Targets
+    if ($stranger) { return $stranger }
+    $now = Read-SwitchNow -Talk $Talk -Ports $Switch.PortNames
+    if (-not $now.All) { return "this time not everything was read ($(Get-FirewallFew -Items $now.Unread -Show 2))" }
+    $differs = @(Compare-SwitchReads -Before $Switch.Read -After $now)
+    if ($differs.Count -gt 0) { return "it changed since the table above, in: $($differs -join '; '). Choose r below: the task then reads it anew" }
+    return ''
+}
+
+# Leaves the configuration of the switch, from wherever in it the conversation stands. Returns $true when the prompt
+# then says that it stands outside.
+function Exit-SwitchConfiguration {
+    param($Talk)
+    if (-not (Test-SwitchPlace -Talk $Talk -Place '')) { $null = Read-SwitchAnswer -Talk $Talk -Line 'end' }
+    return (Test-SwitchPlace -Talk $Talk -Place '')
+}
+
+# Types one block of a change, and stops at the first line that the switch did not take. Returns @{ Why; Left }: Why is ''
+# when it took them all; Left is the block as far as it can be in effect now, with the lines that take back what was
+# typed, the last one first, or $null when nothing of it can be.
+function Send-SwitchBlock {
+    param($Talk, $Block)
+    $in = Send-SwitchLine -Talk $Talk -Line $Block.Enter -From 'config' -To $Block.Place
+    if (-not $in.May) { return @{ Why = $in.Why; Left = $null } }
+    $left = @{ Enter = $Block.Enter; Place = $Block.Place; Vlan = $Block.Vlan; Undo = @() }
+    $why = $in.Why
+    for ($i = 0; -not $why -and $i -lt @($Block.Send).Count; $i++) {
+        $one = Send-SwitchLine -Talk $Talk -Line $Block.Send[$i] -From $Block.Place -To $Block.Place
+        if ($one.May) { $left.Undo = @($Block.Undo[$i]) + $left.Undo }
+        $why = $one.Why
+    }
+    if (-not $why) { $why = (Send-SwitchLine -Talk $Talk -Line 'exit' -From $Block.Place -To 'config').Why }
+    return @{ Why = $why; Left = $left }
+}
+
+# Types the blocks of a change, one after the other, up to the first that was not taken whole. Returns @{ Why; Left },
+# with every block that can be in effect now, the last one first.
+function Send-SwitchBlocks {
+    param($Talk, [object[]]$Blocks)
+    $sent = @{ Why = (Send-SwitchLine -Talk $Talk -Line 'configure terminal' -From '' -To 'config').Why; Left = @() }
+    foreach ($block in @($Blocks)) {
+        if ($sent.Why) { break }
+        $one = Send-SwitchBlock -Talk $Talk -Block $block
+        $sent.Why = $one.Why
+        if ($one.Left) { $sent.Left = @($one.Left) + $sent.Left }
+    }
+    return $sent
+}
+
+# Takes the lines of one port back, each only inside that port. A line that the switch does not take is no reason to
+# leave out the others: whether the port is as it was is read afterwards.
+function Undo-SwitchPort {
+    param($Talk, $Block)
+    $in = Send-SwitchLine -Talk $Talk -Line $Block.Enter -From 'config' -To $Block.Place
+    if (-not $in.Ok) { return }
+    foreach ($line in @($Block.Undo)) { $null = Send-SwitchLine -Talk $Talk -Line $line -From $Block.Place -To $Block.Place }
+    $null = Send-SwitchLine -Talk $Talk -Line 'exit' -From $Block.Place -To 'config'
+}
+
+# Takes back a VLAN that this change made, once its ports are out of it. One that names a port by now stays: somebody
+# else uses it. One whose row was not read stays too.
+function Undo-SwitchVlan {
+    param($Talk, $Block)
+    $table = ConvertFrom-SwitchVlans -Answer (Read-SwitchAnswer -Talk $Talk -Line 'show vlan | no-more')
+    if ($null -eq $table -or -not $table.ContainsKey([int]$Block.Vlan)) { return }
+    $users = @(Get-SwitchVlanUsers -Row $table[[int]$Block.Vlan])
+    if ($users.Count -gt 0) { Write-Line 'WARN' "VLAN $($Block.Vlan) stays: it names $(Get-FirewallFew -Items $users -Show 3)."; return }
+    $null = Send-SwitchLine -Talk $Talk -Line 'configure terminal' -From '' -To 'config'
+    $null = Send-SwitchLine -Talk $Talk -Line "no $($Block.Enter)" -From 'config' -To 'config'
+    $null = Exit-SwitchConfiguration -Talk $Talk
+}
+
+# Takes back what a send can have left on the switch, in the same conversation: the ports first, then the VLANs. Whether
+# the switch shows again what it showed before is not judged here.
+function Undo-SwitchBlocks {
+    param($Talk, [object[]]$Left)
+    if (-not (Exit-SwitchConfiguration -Talk $Talk)) { return }
+    $null = Send-SwitchLine -Talk $Talk -Line 'configure terminal' -From '' -To 'config'
+    foreach ($block in @($Left | Where-Object { -not $_.Vlan })) { Undo-SwitchPort -Talk $Talk -Block $block }
+    $null = Exit-SwitchConfiguration -Talk $Talk
+    foreach ($block in @($Left | Where-Object { $_.Vlan })) { Undo-SwitchVlan -Talk $Talk -Block $block }
+}
+
+# Why a change does not hold, or '': a line that was not taken, a read afterwards that is not whole, or a setting that
+# does not read OK. $Rows: the rows of the switch, judged again after the send.
 function Get-SwitchSendDoubt {
-    param([string]$Text, [object[]]$Rows)
-    $refused = @(Get-SwitchRefusals -Text $Text)
-    if ($refused.Count -gt 0) { return "the switch refused: $(Get-FirewallFew -Items $refused -Show 3)" }
+    param([string]$Why, $Read, [object[]]$Rows)
+    if ($Why) { return $Why }
+    if (-not $Read.All) { return "after the lines were sent not everything was read ($(Get-FirewallFew -Items $Read.Unread -Show 2))" }
     $open = @($Rows | Where-Object { "$($_.Result)" -ne 'OK' } | ForEach-Object { "$($_.SwitchPort) $($_.Setting) ($($_.Result))" })
     if ($open.Count -gt 0) { return "after the lines were sent it does not read OK: $(Get-FirewallFew -Items $open -Show 4)" }
     return ''
 }
 
-# Takes the lines of a change back, in one conversation, and reads the switch again. Returns what the switch showed
-# after it. The lines that take a change back were written into the file of the change before anything was sent:
-# when this conversation fails too, a person sends them by hand.
-function Undo-SwitchChange {
-    param($Switch, $Change)
-    Write-Line 'WARN' "The lines are taken back from $(Get-CablesShort -Text "$($Switch.Name)" -Max 30): ssh asks the password once more."
-    $typed = Get-SwitchTypedLines -Lines $Change.Undo -Ports $Switch.PortNames
-    $said = Invoke-ChapterTwoSwitchSession -Address $Switch.Address -User $Switch.User -Lines $typed
-    return (ConvertFrom-SwitchRead -Text "$($said.Text)" -Ports $Switch.PortNames)
+# How a change that did not hold ended, once it was taken back or could not be: 'back', the switch shows what it showed
+# before anything was sent; or 'left', when it does not or was not read whole: the person is told what to do.
+function Complete-SwitchBack {
+    param($Switch, $Sent)
+    $name = Get-CablesShort -Text "$($Switch.Name)" -Max 30
+    if ($Switch.Read.All) { $Sent.Differs = @(Compare-SwitchReads -Before $Sent.Was -After $Switch.Read) }
+    if ($Switch.Read.All -and $Sent.Differs.Count -eq 0) {
+        $Sent.State = 'back'
+        Write-Line 'OK' "${name}: nothing of the lines is left; it shows what it showed before."
+        return
+    }
+    $Sent.State = 'left'
+    $now = 'what it has now was not read'
+    if ($Switch.Read.All) { $now = "it differs from before in: $($Sent.Differs -join '; ')" }
+    $say = "${name}: lines of this task may still be on it ($now). Choose r below: the task then reads it again and offers what is missing."
+    Write-ChapterTwoWrapped -Status 'WARN' -Text "$say The lines to take them back by hand are in $(Get-SwitchFileSaid -Path $Sent.File)."
 }
 
-# The rows of one switch, judged anew from what it shows now, put in the place of its older rows.
-function Update-SwitchRows {
-    param($Step, $File, $Switch, [object[]]$Targets)
-    $new = @(Get-SwitchReadRows -File $File -Targets $Targets -Switches @{ "$($Switch.Key)" = $Switch })
-    $Step.Data.Rows = @($Step.Data.Rows | Where-Object { "$($_.Key)" -ne "$($Switch.Key)" }) + $new
-    return $new
+# The change itself, in an open conversation, once its file is saved: the lines, the read after them, and the taking back
+# of a change that does not hold. The record says how it ended, in State: held, back or left.
+function Complete-SwitchChange {
+    param($Talk, $Step, $File, $Switch, $Change, $Sent)
+    $name = Get-CablesShort -Text "$($Switch.Name)" -Max 30
+    $typed = Send-SwitchBlocks -Talk $Talk -Blocks $Change.Blocks
+    $null = Exit-SwitchConfiguration -Talk $Talk
+    $rows = @(Read-SwitchAgain -Talk $Talk -Step $Step -File $File -Switch $Switch)
+    $Sent.Why = Get-SwitchSendDoubt -Why $typed.Why -Read $Switch.Read -Rows $rows
+    if (-not $Sent.Why) {
+        $Sent.State = 'held'
+        $Sent.Differs = @(Compare-SwitchReads -Before $Sent.Was -After $Switch.Read)
+        Write-ChapterTwoWrapped -Status 'OK' -Text "${name}: sent and read back. Before and after differ in: $($Sent.Differs -join '; ')."
+        return
+    }
+    Write-ChapterTwoWrapped -Status 'WARN' -Text "${name}: $($Sent.Why).$(@('', ' The lines are taken back.')[[int]$Talk.Open])"
+    Undo-SwitchBlocks -Talk $Talk -Left $typed.Left
+    $null = Read-SwitchAgain -Talk $Talk -Step $Step -File $File -Switch $Switch
+    Complete-SwitchBack -Switch $Switch -Sent $Sent
 }
 
 # Sends the lines of one switch, after its name was typed: the ports are heard once more first (a port whose cable
-# moved gets nothing); what the switch showed is saved with the lines and the lines that take them back; the lines
-# go out and the switch is read again; a change that did not hold is taken back. What was done is kept for the
-# check of the task: @{ Switch; Lines; Before; Differs; Why; Restored }.
+# moved gets nothing); then one conversation, in which nothing is sent when Get-SwitchHold names a reason. What the
+# switch showed is saved with the lines and the lines that take them back, and the record of the send stands before
+# the first line is typed: @{ Switch; Key; Try; Lines; File; Was; State; Why; Differs }, State 'open' until it is known.
+# When nothing was sent although the name was typed, Unsent of the switch keeps the reason: the task then fails.
 function Send-SwitchChange {
-    param($Ctx, $Step, $File, $Switch, [object[]]$Targets, $Change)
+    param($Ctx, $Step, $File, $Switch, $Change)
     $name = Get-CablesShort -Text "$($Switch.Name)" -Max 30
-    if (-not (Test-SwitchPortsSteady -Server "$($Ctx.Server.Name)" -Targets $Targets)) {
+    if (-not (Test-SwitchPortsSteady -Server "$($Ctx.Server.Name)" -Targets $Switch.Targets)) {
+        $Switch.Unsent = 'a cable moved'
         Write-Line 'WARN' "Nothing was sent to ${name}. Choose task 13.5 again, then this task."
         return
     }
-    $sent = @{ Switch = "$($Switch.Name)"; Lines = @($Change.Send); Before = (Save-SwitchBefore -Switch $Switch -Change $Change); Restored = $false }
-    $saved = "Saved before anything is sent: what $name showed, the lines, and the lines that take them back, in $($sent.Before)."
-    Write-ChapterTwoWrapped -Status 'OK' -Text $saved
     Write-Line 'INFO' "The lines are sent to $name now: ssh asks the password once more."
-    $before = $Switch.Read
-    $typed = Get-SwitchTypedLines -Lines $Change.Send -Ports $Switch.PortNames
-    $said = Invoke-ChapterTwoSwitchSession -Address $Switch.Address -User $Switch.User -Lines $typed
-    Set-SwitchRead -Switch $Switch -Read (ConvertFrom-SwitchRead -Text "$($said.Text)" -Ports $Switch.PortNames)
-    $sent.Why = Get-SwitchSendDoubt -Text "$($said.Text)" -Rows @(Update-SwitchRows -Step $Step -File $File -Switch $Switch -Targets $Targets)
-    $sent.Differs = @(Compare-SwitchReads -Before $before -After $Switch.Read)
-    if ($sent.Why) { Restore-SwitchChange -Step $Step -File $File -Switch $Switch -Targets $Targets -Change $Change -Sent $sent -Before $before }
-    else { Write-ChapterTwoWrapped -Status 'OK' -Text "${name}: sent and read back. Before and after differ in: $($sent.Differs -join '; ')." }
-    $Step.Data.Sent = @($Step.Data.Sent) + @($sent)
-}
-
-# A change that did not hold: why is said, the lines are taken back, and the switch is compared with what it showed
-# before anything was sent. What still differs is named, with the file that holds the lines to take back by hand.
-function Restore-SwitchChange {
-    param($Step, $File, $Switch, [object[]]$Targets, $Change, $Sent, $Before)
-    $name = Get-CablesShort -Text "$($Switch.Name)" -Max 30
-    $Sent.Restored = $true
-    Write-ChapterTwoWrapped -Status 'WARN' -Text "${name}: $($Sent.Why). The lines are taken back."
-    Set-SwitchRead -Switch $Switch -Read (Undo-SwitchChange -Switch $Switch -Change $Change)
-    $null = Update-SwitchRows -Step $Step -File $File -Switch $Switch -Targets $Targets
-    $left = @(Compare-SwitchReads -Before $Before -After $Switch.Read)
-    if ($left.Count -eq 0) { Write-Line 'OK' "${name}: taken back; it shows what it showed before."; return }
-    $hand = "${name}: after the lines were taken back it still differs from before in: $($left -join '; '). The lines to take back"
-    Write-ChapterTwoWrapped -Status 'WARN' -Text "$hand by hand are in $($Sent.Before)."
-}
-
-# What the storage ports hear by LLDP after a change, judged as task 13.5 judges it: the line of the settings for
-# RDMA (N-4), and the rows of the switch report for those ports with their line (N-5). The read switches LLDP on
-# for a minute at most and off again where it was off. A switch that says a setting only late, or not at all by
-# LLDP, makes these lines read NOT CHECKED: the row of the task then has gaps, and task 13.5 is chosen again later.
-function Get-SwitchHeardLines {
-    param($Ctx, $File, [object[]]$Targets)
-    Write-Line 'INFO' 'The storage ports are heard once more (LLDP), as task 13.5 hears them.'
-    $read = Get-ChapterTwoPortNeighbours -Server "$($Ctx.Server.Name)"
-    $mine = @($Targets | ForEach-Object { "$($_.Port)" })
-    $now = @($read.Ports | ForEach-Object { ConvertTo-CablesNeighbour -Port $_ } | Where-Object { $mine -contains "$($_.Port)" })
-    $lines = @((Get-CablesRdmaLine -Neighbours $now), (Get-SwitchPortsLine -Rows @(Get-SwitchPortRows -File $File -Neighbours $now)))
-    Write-ChapterTwoLines -Lines $lines
-    $late = 'A switch says a new setting by LLDP only after a while: choose task 13.5 again later to hear it.'
-    if (@($lines | Where-Object { "$($_.Result)" -ne 'OK' }).Count -gt 0) { Write-ChapterTwoWrapped -Status 'INFO' -Text $late }
-    return $lines
-}
-
-# Reads the task back. A change that was taken back fails the task (its WARN lines say why, and name the file of the
-# change). Else the row says how many settings read OK on how many switches, to how many switches lines were sent,
-# and whether the ports hear them by LLDP; anything that is not OK makes it read GAPS. The row is short: the console
-# shows it on one line, and the lines above it name the switches.
-function Test-SwitchPortsStep {
-    param($Step)
-    $rows = @($Step.Data.Rows)
-    if ($rows.Count -eq 0) { return (New-StepCheck -Ok $false -Bad 'no switch was read') }
-    $back = @($Step.Data.Sent | Where-Object { $_.Restored }).Count
-    if ($back -gt 0) { return (New-StepCheck -Ok $false -Bad "lines taken back on $back switch(es): see the WARN lines") }
-    $open = @($rows | Where-Object { "$($_.Result)" -ne 'OK' }).Count
-    $count = @($rows | ForEach-Object { "$($_.Key)" } | Sort-Object -Unique).Count
-    $good = "$($rows.Count - $open) of $($rows.Count) settings OK on $count switch(es)"
-    $sent = @($Step.Data.Sent).Count
-    if ($sent -eq 0) { return (New-StepCheck -Ok $true -Good "$good; nothing was sent" -Gaps:($open -gt 0)) }
-    $deaf = @($Step.Data.Heard | Where-Object { "$($_.Result)" -ne 'OK' } | ForEach-Object { "$($_.Id)" })
-    $good += "; lines sent to $sent, read back"
-    if ($deaf.Count -eq 0) { return (New-StepCheck -Ok $true -Good "$good; N-4 and N-5 OK" -Gaps:($open -gt 0)) }
-    return (New-StepCheck -Ok $true -Good "$good; LLDP not yet: $($deaf -join ', ')" -Gaps)
+    $talk = Open-SwitchTalk -Address $Switch.Address -User $Switch.User
+    try {
+        $Switch.Unsent = Get-SwitchHold -Talk $talk -Switch $Switch
+        if ($Switch.Unsent) { Write-ChapterTwoWrapped -Status 'WARN' -Text "Nothing was sent to ${name}: $($Switch.Unsent)."; return }
+        $sent = @{ Switch = "$($Switch.Name)"; Key = "$($Switch.Key)"; Try = $Step.Data.Try; Lines = @($Change.Send); Was = $Switch.Read
+            File = (Save-SwitchBefore -Switch $Switch -Change $Change); State = 'open'; Why = ''; Differs = @() }
+        $saved = "Saved before anything is sent: what $name showed, the lines, and the lines that take them back, in"
+        Write-ChapterTwoWrapped -Status 'OK' -Text "$saved $(Get-SwitchFileSaid -Path $sent.File)."
+        $Step.Data.Sent = @($Step.Data.Sent) + @($sent)
+        Complete-SwitchChange -Talk $talk -Step $Step -File $File -Switch $Switch -Change $Change -Sent $sent
+    }
+    finally { $null = Close-SwitchTalk -Talk $talk }
 }

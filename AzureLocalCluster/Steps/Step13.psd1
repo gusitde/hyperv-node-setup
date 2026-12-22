@@ -187,16 +187,19 @@
                 'switch), and for each switch its address and the account that signs in. It starts the',
                 'OpenSSH client of Windows: on the first contact ssh shows the fingerprint of the switch and',
                 'you say whether it is the right one, and ssh asks the password itself. The wizard does not',
-                'see the password and does not keep it. It then reads, with show commands alone, the two',
-                'ports, the VLANs and the policies for the traffic classes, and lists every setting of the',
-                'switch report (task 13.6) for each port: OK, DIFFERENT, MISSING or NOT READ. Where only',
-                'lines of a port or its storage VLAN are missing, it shows them and sends them after the',
-                'name of the switch was typed: what the switch showed is saved first, with the lines and the',
-                'lines that take them back; the switch is read again, and lines that did not hold are taken',
-                'back. A setting of the switch as a whole (a policy, a class, a map) is never sent: it is',
-                'named in a file for the people of the network, and nothing is sent to that switch. Nothing',
-                'is saved for the next start of a switch. This task has not run against a real switch yet:',
-                'its tests answer in place of one.'
+                'see the password and does not keep it. The switch must then name the identity that the',
+                'storage port hears: another switch at a mistyped address is not read. The task reads, with',
+                'show commands alone, the two ports, the VLANs and the policies for the traffic classes, and',
+                'lists every setting of the switch report (task 13.6) for each port: OK, DIFFERENT, MISSING',
+                'or NOT READ. Where only lines of a port or its storage VLAN are missing, it shows them and',
+                'sends them after the name of the switch was typed, in a second sign-in: what the switch',
+                'showed is saved first, with the lines that take them back; each line is typed inside its own',
+                'port; the switch is read again, and lines that did not hold are taken back. When the',
+                'connection breaks in between, the task says that lines may be left on the switch. A setting',
+                'of the switch as a whole (a policy, a class, a map) is never sent, and neither is a line for',
+                'a port that also serves something else: both are named in a file for the people of the',
+                'network, and nothing is sent to that switch. Nothing is saved for the next start of a',
+                'switch. This task has not run against a real switch yet: its tests answer in place of one.'
             )
             Why = @(
                 'the switch report names what a port needs, and LLDP says only a part of what a switch has:',
@@ -204,8 +207,9 @@
             )
             Risk = @(
                 'a line that is sent changes a port of a switch that other systems may use too: only the two',
-                'storage ports of this server and the storage VLAN are named in it, and a port whose cable',
-                'moved since task 13.5 gets nothing. While a port is set, its link can pause for a moment.'
+                'storage ports of this server and the storage VLAN are named in it. A port whose cable moved',
+                'since task 13.5 gets nothing, and neither does a switch that changed since you saw its',
+                'settings. While a port is set, its link can pause for a moment.'
             )
             Command = 'ssh <account>@<switch>: show commands (a read); lines of the two ports only after the typed name'
             Shows = @()

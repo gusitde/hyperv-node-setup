@@ -15,12 +15,13 @@ function Get-SwitchWanted {
         Vlan = [int]$Vlans[$Index]; Other = [int]$Vlans[1 - $Index] }
 }
 
-# One judgement: @{ Result; Has; Fix; Send; Undo }. Fix says who sets it right: 'port' (a line of the port, or the
-# VLAN of the switch: Send holds the lines and Undo the lines that take them back), 'switch' (a setting of the
-# switch as a whole: never sent), or '' for a row that is OK or was not read.
+# One judgement: @{ Result; Has; Fix; Send; Undo; Vlan }. Fix says who sets it right: 'port' (lines of the port: Send
+# holds them and Undo, one for one, the lines that take them back; or the storage VLAN that is to be made on the
+# switch: Vlan holds its number), 'switch' (a setting of the switch as a whole, or of a port that serves something
+# else: never sent), or '' for a row that is OK or was not read.
 function New-SwitchJudgement {
-    param([string]$Result, [string]$Has, [string]$Fix = '', [string[]]$Send = @(), [string[]]$Undo = @())
-    return @{ Result = $Result; Has = $Has; Fix = $Fix; Send = @($Send); Undo = @($Undo) }
+    param([string]$Result, [string]$Has, [string]$Fix = '', [string[]]$Send = @(), [string[]]$Undo = @(), [int]$Vlan = 0)
+    return @{ Result = $Result; Has = $Has; Fix = $Fix; Send = @($Send); Undo = @($Undo); Vlan = $Vlan }
 }
 
 # The judgement of a setting that needs the port and the policies of the switch, when one of them was not shown, or
@@ -33,29 +34,31 @@ function Get-SwitchUnread {
 
 # The storage VLAN: it is there on this switch, and the VLAN of the other storage network is not (with two switches:
 # a VLAN that both have is carried over the link between them). A VLAN that is not there is made; one too many is
-# for the people of the network: the wizard removes no VLAN.
+# for the people of the network: the wizard removes no VLAN that was there before it.
 function Get-SwitchVlanJudgement {
     param($Switch, $Wanted, [bool]$Two)
     if ($null -eq $Switch.Vlans) { return (New-SwitchJudgement -Result 'NOT READ' -Has 'the table of the VLANs was not shown') }
     $both = "VLAN $($Wanted.Vlan) and VLAN $($Wanted.Other) are both there: this switch must have VLAN $($Wanted.Vlan) alone"
     if ($Two -and @($Switch.Vlans) -contains $Wanted.Other) { return (New-SwitchJudgement -Result 'DIFFERENT' -Has $both -Fix 'switch') }
     if (@($Switch.Vlans) -contains $Wanted.Vlan) { return (New-SwitchJudgement -Result 'OK' -Has "VLAN $($Wanted.Vlan) is there") }
-    $make = @("interface vlan $($Wanted.Vlan)", 'exit')
-    return (New-SwitchJudgement -Result 'MISSING' -Has "VLAN $($Wanted.Vlan) is not there" -Fix 'port' -Send $make -Undo @("no interface vlan $($Wanted.Vlan)"))
+    return (New-SwitchJudgement -Result 'MISSING' -Has "VLAN $($Wanted.Vlan) is not there" -Fix 'port' -Vlan $Wanted.Vlan)
 }
 
 # What of a port only the people of the network can judge, in words, or '': untagged frames that go to a storage VLAN,
-# other VLANs that the port allows, and a port channel that it is a member of. Which VLAN "is used for nothing else"
-# only they know, and another VLAN or the other ports of a channel can be in use today, by this server too: the
-# wizard never changes the VLAN of untagged frames, takes no VLAN off a port and no port out of a channel.
+# other VLANs that the port allows, a port channel that it is a member of, and lines that the task does not know.
+# Which VLAN "is used for nothing else" only they know, and another VLAN, the other ports of a channel or an address
+# of the port can be in use today, by this server too: the wizard never changes the VLAN of untagged frames, takes no
+# VLAN off a port and no port out of a channel, and sets no port that it does not understand whole.
 function Get-SwitchPortForPeople {
     param($Port, $Wanted)
     $said = @()
     $untagged = [int]("0$($Port.Access)" -replace '\D', '')
     $more = @($Port.Allowed | Where-Object { $_ -ne $Wanted.Vlan })
     if (@($Wanted.Vlan, $Wanted.Other) -contains $untagged) { $said += "untagged frames go to the storage VLAN $untagged" }
-    if ($more.Count -gt 0) { $said += "it also allows VLAN $($more -join ', ')" }
+    if ($more.Count -gt 0) { $said += "it also allows VLAN $(Get-CablesShort -Text (ConvertTo-SwitchList -Numbers $more) -Max 60)" }
     if ("$($Port.Channel)") { $said += "it is a member of port channel $($Port.Channel)" }
+    $other = @($Port.Other | ForEach-Object { "'$(Get-CablesShort -Text "$_" -Max 40)'" })
+    if ($other.Count -gt 0) { $said += "it has lines that this task does not know: $(Get-FirewallFew -Items $other -Show 3)" }
     return ($said -join '; ')
 }
 

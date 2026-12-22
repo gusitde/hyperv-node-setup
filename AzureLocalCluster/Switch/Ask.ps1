@@ -17,13 +17,14 @@ function Get-SwitchCandidates {
     return @($Neighbours | Where-Object { $_ -and $_.Heard -and $_.IsSwitch -and "$($_.DevicePort)" -and "$($_.Speed)" -match '[1-9]' })
 }
 
-# One storage port as the task keeps it: @{ Port; Speed; Index; Key; Device; SwitchPort }. Key tells the switches
-# apart (the chassis id and the name together, as the switch report does); Index is 0 for the port of the first
-# storage network and 1 for the second, which decides the VLAN.
+# One storage port as the task keeps it: @{ Port; Speed; Index; Key; Device; Chassis; SwitchPort }. Key tells the
+# switches apart (the chassis id and the name together, as the switch report does); Chassis is the identity that the
+# switch must name itself before it is read (Get-SwitchStranger); Index is 0 for the port of the first storage network
+# and 1 for the second, which decides the VLAN.
 function New-SwitchTarget {
     param($Neighbour, [int]$Index)
     return @{ Port = "$($Neighbour.Port)"; Speed = "$($Neighbour.Speed)"; Index = $Index; Key = "$($Neighbour.Chassis)|$($Neighbour.Device)"
-        Device = "$($Neighbour.Device)"; SwitchPort = (Get-SwitchPortName -Port "$($Neighbour.DevicePort)") }
+        Device = "$($Neighbour.Device)"; Chassis = "$($Neighbour.Chassis)"; SwitchPort = (Get-SwitchPortName -Port "$($Neighbour.DevicePort)") }
 }
 
 # Asks which port carries the first storage network and which the second. The ports that step 15 already keeps as
