@@ -143,9 +143,10 @@ Describe 'Chapter 2 as a dry run' {
             'New-FormHostNetwork', 'New-FormDeploymentData', 'New-FormSettingsBody', 'Set-FormValidatePlan', 'Invoke-FormValidateStep',
             'Set-FormDeployAsk', 'Set-FormDeployPlan', 'Invoke-FormDeployStep', 'New-FormDeployBody', 'Set-FormFormedPlan', 'Set-FormSecret',
             'Invoke-FormVerifyStep', 'Invoke-FormPlacesStep', 'New-FormIntent') + @($global:HVAcrossOwn) + @($global:HVDrainOwn)
-        # This list can never hide a command of Windows: the text of every name on it lies in a file of the wizard, and is
-        # read below as well. The one exception makes an object in memory.
-        @($ours | Where-Object { $_ -ne 'New-Object' -and "$((Get-Command -Name $_).ScriptBlock.File)" -notlike "$global:HVRoot\*" }) | Should -BeNullOrEmpty
+        # This list can never hide a command of Windows or Azure: the text of every name on it lies in a file of the wizard, not of
+        # its tests, and is read below as well. The one exception makes an object in memory.
+        $lies = "\A$([regex]::Escape($global:HVRoot))\\(AzureLocalCluster|HyperVNode)\\"
+        @($ours | Where-Object { $_ -ne 'New-Object' -and "$((Get-Command -Name $_).ScriptBlock.File)" -notmatch $lies }) | Should -BeNullOrEmpty
         # A command of Windows that changes something is CALLED in one part only, the install of the tools, and there are exactly
         # three. The parser of PowerShell finds the calls: a command that a text only names (the command line a task shows) is none.
         $found = @{}

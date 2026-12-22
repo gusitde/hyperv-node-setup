@@ -81,6 +81,10 @@ Describe 'Task 15.1 beside others who work in the same directory' {
 
         $world.Blocks = $true
         (& $line).Found | Should -Be $free
+        $global:HVLines.Clear(); $global:HVConsole.Clear(); $global:HVPrompts.Clear()
+        $null = Invoke-Task15x1 -Answers 'n'
+        Get-Shown | Should -Match ([regex]::Escape($script:Unit))
+        Get-Shown | Should -Not -Match 'other user account'
         $world.Blocks = $false
         $world.Users = @('azl-new-deploy')
         (& $line).Found | Should -Be $free

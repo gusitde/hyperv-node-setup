@@ -228,5 +228,12 @@ Describe 'What an empty answer of Active Directory is worth: a name as Windows t
         Get-ChapterTwoNameSid -Name $admins | Should -Be 'S-1-5-32-544'
         Get-ChapterTwoNameSid -Name "$(($admins -split '\\')[0])\hv-nobody-has-this" | Should -BeExactly ''
         { Get-ChapterTwoNameSid -Name ('x' * 600) } | Should -Throw
+        Mock New-Object {
+            $account = [pscustomobject]@{ Name = 'x' }
+            $broken = { param($to) throw [System.SystemException]::new('The trust relationship failed') }
+            $account | Add-Member -MemberType ScriptMethod -Name Translate -Value $broken
+            return $account
+        } -ParameterFilter { "$TypeName" -like '*NTAccount' }
+        { Get-ChapterTwoNameSid -Name 'CORP\krbtgt' } | Should -Throw '*trust relationship failed*'
     }
 }
