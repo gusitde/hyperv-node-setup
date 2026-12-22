@@ -9,7 +9,7 @@
     Lead = @(
         'Is the server ready to become a node of the new cluster? From the loaner, through a remote',
         'session: it reads the server, lets Microsoft''s own checker judge the hardware, tests the way',
-        'to Azure, and reads the cables. A node that this wizard paused (step 11) is read as it is.',
+        'to Azure, and reads the cables. A node that is paused and empty (step 11) is read as it is.',
         'The data drives of the server are cleared after its install, in its new system (task 14.7).'
     )
     Back = @(
@@ -30,9 +30,9 @@
                 'kept in the parameters file, so that it is asked once.'
             )
             Why = @(
-                'a node of a running cluster is prepared only when this wizard paused and emptied it (step',
-                '11), and a server that still has VMs never: the step ends here for them. And the service tag',
-                'proves that the session reached the server that was meant.'
+                'a node of a running cluster is prepared only when step 11 paused and emptied it, or found it',
+                'paused and empty; and a server that still has VMs never: the step ends here for them. And',
+                'the service tag proves that the session reached the server that was meant.'
             )
             Risk = @()
             Command = 'Get-CimInstance Win32_BIOS, Win32_ComputerSystem, Msvm_ComputerSystem; Get-Service ClusSvc (on the server; reads only)'

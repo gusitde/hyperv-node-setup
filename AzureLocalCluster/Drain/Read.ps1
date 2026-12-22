@@ -69,11 +69,12 @@ function Get-ChapterTwoDrainNode {
 # The VM placement of Azure Local (MOC), as one node says it: @{ Known; Nodes }. Known is $false on a cluster that
 # has no such commands: it is then no Azure Local system, and has no VM placement. Microsoft's module renews its own
 # sign-in on the node when that has run out, and says so itself: that is its own doing, on any of its commands.
-# The lines that the module writes while it loads are not shown.
+# The lines that the module writes while it loads are not shown, and the progress box that it opens with every command
+# and never closes is not either: that works only here, in the script that runs on the node.
 function Get-ChapterTwoDrainPlacement {
     param([string]$Node)
     $read = {
-        $WarningPreference = 'SilentlyContinue'; $VerbosePreference = 'SilentlyContinue'
+        $WarningPreference = 'SilentlyContinue'; $VerbosePreference = 'SilentlyContinue'; $ProgressPreference = 'SilentlyContinue'
         if (-not (Get-Module -ListAvailable -Name Moc -Verbose:$false)) { return @{ Known = $false; Nodes = @() } }
         Import-Module -Name Moc -DisableNameChecking -Verbose:$false -ErrorAction Stop 3>$null 4>$null
         $names = @((Get-MocNode -Location (Get-MocConfig).cloudLocation).Name | ForEach-Object { "$_" })

@@ -169,7 +169,7 @@ Describe 'Step 14, tasks 14.6 to 14.8: the first settings, the data drives and t
         $global:HVNew.Old = @{ Name = 'AZL-OLD'; Node = 'OLD-N1'; Volumes = 3; Bad = 'its volume(s) Volume2 are not online' }
         $bad = Invoke-NewRun -Ids '14.7'
         (Get-NewRow $bad '14.7').Result | Should -Be 'FAIL'
-        $said = 'this server was the node OLD-N1 of the cluster AZL-OLD, which this wizard paused, and its volume\(s\) Volume2 are not online'
+        $said = 'this server was the node OLD-N1 of the cluster AZL-OLD \(this wizard paused it on \S+\), and its volume\(s\) Volume2 are not online'
         (Get-NewRow $bad '14.7').Detail | Should -Match $said
         (Get-NewRow $bad '14.7').Detail | Should -Match 'Nothing is cleared'
         @($global:HVNew.Cleared).Count | Should -Be 0

@@ -54,7 +54,7 @@ function Get-ReadinessRows {
 # The work of the task: which servers are judged together, then the line.
 function Invoke-ReadinessStep {
     param($Ctx, $Step)
-    $others = Get-FirewallOthers -File (Read-ChapterTwoParameters) -Index ([int]$Ctx.Server.Index)
+    $others = Get-FirewallOthers -File (Read-ChapterTwoParameters) -Server $Ctx.Server
     $servers = @("$($Ctx.Server.Name)") + @($others.Names)
     if ($others.Wanted -gt @($others.Names).Count) {
         Write-Line 'INFO' "$($Ctx.Server.Name) is judged alone: the name of today of another server of the start is not known yet."

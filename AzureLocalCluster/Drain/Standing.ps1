@@ -1,10 +1,11 @@
 # Step 11 chosen again: what the record of an earlier run says, read against the cluster as it is now. The record
 # carries a stamp for each part of the way in and the way back, each written at the moment the part runs: the pause
 # started (PauseStartedAt, written right before the pause is asked, and taken out again when the pause failed and the
-# node is up), the node paused (PausedAt), the node resumed (ResumedAt, written right after the resume came back), its
-# return into the VM placement (PlacementPending, then PlacementInAt; ReturnOpen in a newer record of the same node) and
-# the end of the wait for the storage (WaitEndedAt). A window that was closed halfway leaves the stamps of what ran, and
-# nothing else: only what the stamps say is taken as done by this wizard.
+# node is up), the node paused (PausedAt), the resume started (ResumeStartedAt, written right before the resume is asked,
+# and taken out again when the resume failed and the node is not up), the node resumed (ResumedAt), its return into the VM
+# placement (PlacementPending, then PlacementInAt; ReturnOpen in a newer record of the same node) and the end of the wait
+# for the storage (WaitEndedAt). A window that was closed halfway leaves the stamps of what ran, and nothing else: only
+# what the stamps say is taken as done by this wizard.
 
 # The node of the record that is still paused in this cluster, by the record of this cluster; '' when there is none. A
 # record without the time of its pause counts only when it holds the stamp of a pause that this wizard started: the
@@ -34,41 +35,54 @@ function Get-DrainStanding {
     return ''
 }
 
-# Asked when the record holds only the start of a pause and the node is paused now. The window may have been closed while
-# the cluster drained the node, or before the cluster got the order, and somebody else may have paused the node since: the
-# record cannot tell which, and only a pause of this wizard may be resumed with failback. Returns the marks that settle
-# the record: the pause of this wizard, with the time at which it was started, or a node found paused.
+# Asked when the record holds only the start of a pause, or the start of a resume without its end, and the node is paused
+# now. The window may have been closed while the cluster drained or resumed the node, or before the cluster got the order,
+# and somebody else may have paused the node since: the record cannot tell which, and only a pause of this wizard may be
+# resumed with failback. Returns the marks that settle the record: the pause of this wizard, with the time of that pause or
+# of its start, or a node found paused.
 function Read-DrainWhosePause {
     param([string]$Node, $Record)
-    $said = "The record of step 11 names ${Node}: this wizard started to pause it on $($Record.PauseStartedAt), and how that ended was not " +
-        "noted. $Node is paused now, by that or by somebody else since."
-    Write-ChapterTwoWrapped -Status 'INFO' -Text $said
+    $since = "$(@($Record.PausedAt, $Record.PauseStartedAt | Where-Object { "$_" })[0])"
+    $said = "this wizard started to pause it on ${since}, and how that ended was not noted. $Node is paused now, by that or by somebody else since."
+    if ("$($Record.ResumeStartedAt)") {
+        $said = "this wizard paused it on $since and started to resume it on $($Record.ResumeStartedAt), and how that ended was not noted. " +
+            "$Node is paused now: it was not resumed, or somebody else has paused it since."
+    }
+    Write-ChapterTwoWrapped -Status 'INFO' -Text "The record of step 11 names ${Node}: $said"
     $options = @('This wizard: a resume brings its workloads home', 'Somebody else, or you do not know: a resume moves no workload back to it')
     $pick = Read-Choice -Question "Who paused ${Node}?" -Options $options
     if ($pick -lt 0) { throw 'no answer was given' }
-    if ($pick -eq 0) { return @{ PausedAt = "$($Record.PauseStartedAt)" } }
-    return @{ PausedAt = (Get-ChapterTwoDrainNow); Found = $true }
+    if ($pick -eq 0) { return @{ PausedAt = $since; ResumeStartedAt = '' } }
+    return @{ PausedAt = (Get-ChapterTwoDrainNow); Found = $true; ResumeStartedAt = '' }
 }
 
 # What is done with a node of the record that is still paused: the person is asked. A record that holds only the start of
-# a pause is settled first, from the answer to whose pause it is. Nothing is written before that answer. Returns
-# @{ Record; Mode }.
+# a pause, or the start of a resume of a node that this wizard paused, is settled first, from the answer to whose pause it
+# is. Nothing is written before that answer. Returns @{ Record; Mode }.
 function Resolve-DrainStanding {
     param([string]$Node, $Record)
-    if (-not "$($Record.PausedAt)") {
+    if (-not "$($Record.PausedAt)" -or ("$($Record.ResumeStartedAt)" -and -not $Record.Found)) {
         $Record = Set-DrainRecordMarks -Cluster "$($Record.Cluster)" -Marks (Read-DrainWhosePause -Node $Node -Record $Record)
     }
     return @{ Record = $Record; Mode = (Read-DrainStandingChoice -Node $Node -Record $Record) }
 }
 
 # When this wizard resumed the node of a record whose return into the VM placement of Azure Local is still open, or '': the
-# window was closed after the resume, the return failed, or the placement could not be read. A newer record of the same
-# node carries that time (ReturnOpen) until the node is paused: from then on the way back of that pause makes the return.
+# window was closed after the resume, the return failed, or the placement could not be read. When the end of the resume was
+# not noted, it is the time at which it was started. A newer record of the same node carries that time (ReturnOpen) until the
+# node is paused: from then on the way back of that pause makes the return.
 function Get-DrainReturnTime {
     param($Record)
-    if ("$($Record.ResumedAt)") { if ($Record.PlacementPending) { return "$($Record.ResumedAt)" }; return '' }
+    $resumed = "$(@($Record.ResumedAt, $Record.ResumeStartedAt | Where-Object { "$_" })[0])"
+    if ($resumed) { if ($Record.PlacementPending) { return $resumed }; return '' }
     if ("$($Record.PausedAt)") { return '' }
     return "$($Record.ReturnOpen)"
+}
+
+# True when a record holds the start of a resume by this wizard, and not its end.
+function Test-DrainResumeUnnoted {
+    param($Record)
+    return ("$($Record.ResumeStartedAt)" -and -not "$($Record.ResumedAt)")
 }
 
 # The time that a new record of a node carries: the one of the record that the cluster has of it, or of the one that was
@@ -95,9 +109,11 @@ function Get-DrainPlacementOpen {
 function Read-DrainPlacementChoice {
     param($Record)
     $node = "$($Record.Node)"
-    $when = Get-DrainReturnTime -Record $Record
-    $said = "$node was resumed by this wizard on $when, and its return into the VM placement of Azure Local is still open: " +
-        'until then no new VM is placed on it.'
+    $open = 'return into the VM placement of Azure Local is still open: until then no new VM is placed on it.'
+    $said = "$node was resumed by this wizard on $(Get-DrainReturnTime -Record $Record), and its $open"
+    if (Test-DrainResumeUnnoted -Record $Record) {
+        $said = "$node is up; this wizard started to resume it on $($Record.ResumeStartedAt), and how that ended was not noted. Its $open"
+    }
     Write-ChapterTwoWrapped -Status 'INFO' -Text $said
     $options = @("Put $node back into the VM placement now (task 11.6)", 'Leave that open and choose a node: this step asks again the next time')
     $pick = Read-Choice -Question "What is done with $node now?" -Options $options
@@ -117,7 +133,7 @@ function Test-DrainOfPlacement {
 }
 
 # Writes stamps into a record, at once, and gives the record back as it is now. $Cluster: the name under which the file
-# holds it. $Marks: the fields of the record to set (PauseStartedAt, PausedAt, ResumedAt, PlacementPending,
+# holds it. $Marks: the fields of the record to set (PauseStartedAt, PausedAt, ResumeStartedAt, ResumedAt, PlacementPending,
 # PlacementInAt, WaitEndedAt, ReturnOpen, InPlacement, Found).
 function Set-DrainRecordMarks {
     param([string]$Cluster, [hashtable]$Marks)

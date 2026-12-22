@@ -136,9 +136,11 @@ function Get-InstallKept {
 }
 
 # Keeps what task 14.3 read of server $Index before it shut it down: that its system answered as $Name and
-# carried nothing, and which disk is its boot mirror. A later run, in which that system no longer answers, has it.
+# carried nothing, and which disk is its boot mirror. A later run, in which that system no longer answers, has it. A
+# server that left the plan meanwhile has no number, and nothing is kept of it, here and below.
 function Save-InstallServerRead {
     param([string]$Index, [string]$Name, [int]$Disk)
+    if (-not $Index) { return }
     $kept = Get-InstallKept
     if ($Disk -ge 0) { $kept.bootDisks["$Index"] = $Disk }
     $kept.readBefore["$Index"] = "$Name, $([DateTime]::UtcNow.ToString('yyyy-MM-dd HH:mm')) UTC"
@@ -171,6 +173,7 @@ function Reset-InstallServerStarted {
 # system that is half installed: nothing that carries workloads.
 function Save-InstallServerStarted {
     param([string]$Index)
+    if (-not $Index) { return }
     $kept = Get-InstallKept
     $kept.started["$Index"] = "$([DateTime]::UtcNow.ToString('yyyy-MM-dd HH:mm')) UTC"
     Save-ChapterTwoParameters -Sections ([ordered]@{ install = $kept })
@@ -180,6 +183,7 @@ function Save-InstallServerStarted {
 # began: the next time that system is read again.
 function Save-InstallServerDone {
     param([string]$Index)
+    if (-not $Index) { return }
     $kept = Get-InstallKept
     $kept.readBefore.Remove("$Index")
     $kept.started.Remove("$Index")
@@ -202,7 +206,7 @@ function Reset-InstallServerDone {
 function Get-InstallDoneReason {
     param($Ctx)
     $plan = $Ctx.Idrac.Plan
-    $done = "$((Get-InstallKept).done."$($Ctx.Idrac.Index)")"
+    $done = "$((Get-InstallKept).done."$(Get-IdracServerNumber -Ctx $Ctx)")"
     if (-not $done -or -not (Test-InstallAnswers -Address "$($plan.address)")) { return '' }
     return "$($plan.name) was installed by this wizard ($done), and its new system answers at $($plan.address)"
 }
@@ -215,7 +219,7 @@ function Get-InstallDoneReason {
 function Read-InstallBootDisk {
     param($Ctx)
     if ($null -ne $Ctx.BootDisk -and [int]$Ctx.BootDisk -ge 0) { return [int]$Ctx.BootDisk }
-    $kept = "$((Read-ChapterTwoParameters).install.bootDisks."$($Ctx.Idrac.Index)")"
+    $kept = "$((Read-ChapterTwoParameters).install.bootDisks."$(Get-IdracServerNumber -Ctx $Ctx)")"
     $known = 'Windows shows it with Get-Disk: the disk whose name starts with DELLBOSS.'
     if ($kept -match '\A\d+\z') { $known = "An earlier run read it as disk ${kept}: Enter takes that number." }
     Write-Explain @('The old system of the server was not asked in this run which of its disks is the boot mirror.', $known,

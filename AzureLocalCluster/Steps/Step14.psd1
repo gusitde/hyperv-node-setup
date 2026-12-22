@@ -78,7 +78,7 @@
             What = @(
                 'the server is switched off through its iDRAC, after its service tag was typed. Before the',
                 'question the server is read once more, under the name it had when step 13 read it. A server',
-                'that still has VMs, and a node of a running cluster that this wizard has not paused, are',
+                'that still has VMs, and a node of a running cluster that is not paused (step 11), are',
                 'never switched off from here; a name that now reaches another server fails the task. A',
                 'system that answers is asked to shut down, and the task waits, ten minutes at most. When it',
                 'is still on then (a person signed in to it can hold the request), its service tag is asked',

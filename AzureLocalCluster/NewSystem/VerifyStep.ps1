@@ -87,7 +87,7 @@ function Invoke-NewVerifyStep {
     # a system that started from another disk than the mirror is installed again: the tasks that install the server
     # are left out while the wizard notes it as installed and it answers, so that note is dropped here
     $wrong = @($Step.Data.Lines | Where-Object { "$($_.Id)" -eq 'V-1' -and "$($_.Result)" -ne 'OK' })
-    if ($wrong.Count -gt 0) { Reset-InstallServerDone -Index "$($Ctx.Idrac.Index)" }
+    if ($wrong.Count -gt 0) { Reset-InstallServerDone -Index (Get-IdracServerNumber -Ctx $Ctx) }
     Write-ChapterTwoLines -Lines $Step.Data.Lines
     if (@($drivers.Rows).Count -gt 0) { Write-Table @($drivers.Rows) }
     $missing = @($Step.Data.Lines | Where-Object { "$($_.Id)" -in 'V-5', 'V-7' -and "$($_.Result)" -eq 'MISSING' })

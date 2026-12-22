@@ -1,7 +1,7 @@
-# Step 9 of chapter 2, task 9.3: the reads themselves (S-PCHK-9, S-PCHK-11, S-PCHK-16 and S-PCHK-18). What a read of the
-# task takes as free, as taken, and as not read: DNS that says a name does not exist, holds a record, or does not answer; an address that answers a
-# ping or shows in the neighbour table; Azure that is asked whether a name is free. No real network and no real cloud
-# is asked: the commands are stand-ins (Helpers/Extra.Azure.ps1). Fictional names only. ASCII only.
+# Step 9 of chapter 2, task 9.3: the reads themselves (S-PCHK-9, S-PCHK-11, S-PCHK-16, S-PCHK-18 and S-PCHK-19). What a
+# read of the task takes as free, as taken, and as not read: DNS that says a name does not exist, holds a record, or does not
+# answer; an address that answers a ping or shows in the neighbour table; Azure that is asked whether a name is free. No real
+# network and no real cloud is asked: the commands are stand-ins (Helpers/Extra.Azure.ps1). Fictional names only. ASCII only.
 
 BeforeAll {
     . (Join-Path $PSScriptRoot 'Helpers/Load.ps1')
@@ -9,7 +9,7 @@ BeforeAll {
     foreach ($part in @((Import-PowerShellDataFile -LiteralPath (Join-Path $script:C2Root 'Parts.psd1')).Parts)) { . (Join-Path $script:C2Root $part) }
 }
 AfterAll {
-    Remove-Variable -Name HVAsked -Scope Global -ErrorAction SilentlyContinue
+    Remove-Variable -Name HVAsked, HVNear, HVLooks -Scope Global -ErrorAction SilentlyContinue
     Restore-HVEnvironment
 }
 
@@ -17,6 +17,34 @@ Describe 'Step 9, task 9.3: what its reads take as free, as taken, and as not re
     BeforeEach {
         Reset-HV
         Install-HVMocks
+    }
+
+    # Given an address that answers no ping, and an entry of an earlier talk with it in the neighbour table; and what Windows shows
+    # there in the seconds after the ping: Probe, and after five seconds Reachable (the machine is there, and silent); Probe, and
+    # after eight seconds Unreachable (the machine is gone); or an entry that stays in doubt; When task 9.3 looks at the address,
+    # and when task 15.3 does; Then both wait for the end of the doubt, and take the first and the last as held and the second as
+    # free; an address without an entry is free at once; So that neither a silent machine gets a second owner of its address, nor
+    # a free address is refused; As measured by what both answer, and by the number of looks.
+    It 'S-PCHK-19: an entry of the neighbour table that is in doubt is looked at again until Windows knows whether the machine is there' {
+        Mock Test-ChapterTwoPing { $false }
+        Mock Test-Connection { $false }
+        Mock Start-Sleep { }
+        Mock Get-NetNeighbor {
+            $state = $global:HVNear[[math]::Min($global:HVLooks, $global:HVNear.Count - 1)]
+            $global:HVLooks++
+            if (-not $state) { Write-Error -Message 'No matching MSFT_NetNeighbor objects found' -Category ObjectNotFound; return }
+            return [pscustomobject]@{ State = $state; LinkLayerAddress = '00-15-5D-01-02-03' }
+        }
+        $cases = @(@('there, silent', (@('Probe') * 5 + 'Reachable'), $true, 6), @('gone', (@('Stale') + @('Probe') * 7 + 'Unreachable'), $false, 9),
+            @('in doubt without end', @('Stale'), $true, 12), @('never met', @(''), $false, 1))
+        foreach ($case in $cases) {
+            foreach ($look in 'Get-ChapterTwoAddressAnswer', 'Test-FormAddressUsed') {
+                $global:HVNear = @($case[1])
+                $global:HVLooks = 0
+                [bool](& $look -Address '10.10.50.61') | Should -Be $case[2] -Because "$($case[0]), $look"
+                $global:HVLooks | Should -Be $case[3] -Because "$($case[0]), $look"
+            }
+        }
     }
 
     # Given DNS answers that a name does not exist, holds a record, or does not answer; an address that answers a ping,
@@ -36,7 +64,7 @@ Describe 'Step 9, task 9.3: what its reads take as free, as taken, and as not re
         Mock Resolve-DnsName { @([pscustomobject]@{ Section = 'Answer'; NameHost = 'old.corp.example' }) }
         @(Get-ChapterTwoDnsRecords -Name '10.10.50.12' -Type 'PTR') | Should -Be @('old.corp.example')
         Mock Test-ChapterTwoPing { $false }
-        Mock Get-NetNeighbor { @([pscustomobject]@{ State = 'Stale'; LinkLayerAddress = '00-15-5D-01-02-03' }) }
+        Mock Get-NetNeighbor { @([pscustomobject]@{ State = 'Reachable'; LinkLayerAddress = '00-15-5D-01-02-03' }) }
         (Get-ChapterTwoAddressAnswer -Address '10.10.50.61') | Should -Be 'its hardware address in the neighbour table'
         Mock Get-NetNeighbor { @([pscustomobject]@{ State = 'Unreachable'; LinkLayerAddress = '00-00-00-00-00-00' }) }
         (Get-ChapterTwoAddressAnswer -Address '10.10.50.61') | Should -Be ''

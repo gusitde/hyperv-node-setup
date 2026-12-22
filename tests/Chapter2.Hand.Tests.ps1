@@ -208,6 +208,12 @@ Describe 'Step 12: the paused node is handed over' {
         (Invoke-HandRun).Rows[1].Result | Should -Be 'OK'
         Get-HandName | Should -Be 'RUN-N1'
         "$((Read-ChapterTwoParameters).prepare.namesToday.'2')" | Should -Be 'HV-OLD-2'
+        # a list that was changed by hand: the number of a server is its place there, whatever its "order" says
+        Reset-HVGive; Set-HandFile; Set-HandRecord
+        $turned = @(2, 1 | ForEach-Object { [ordered]@{ order = $_; name = "AZN-0$_"; serviceTag = "ABC123$_"; idrac = "10.10.60.1$_" } })
+        Save-ChapterTwoParameters -Sections ([ordered]@{ servers = $turned })
+        (Invoke-HandRun).Rows[1].Detail | Should -Be 'RUN-N1 (service tag ABC1231) is server 2 of the plan: AZN-01'
+        ((Read-ChapterTwoParameters).prepare.namesToday | ConvertTo-Json -Compress) | Should -Be '{"2":"RUN-N1"}'
         Reset-HVGive; Set-HandFile; Set-HandRecord
         $twins = @(1, 2 | ForEach-Object { [ordered]@{ order = $_; name = "AZN-0$_"; serviceTag = 'ABC1231'; idrac = "10.10.60.1$_" } })
         Save-ChapterTwoParameters -Sections ([ordered]@{ servers = $twins })
