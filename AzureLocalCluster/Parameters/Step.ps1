@@ -34,7 +34,10 @@ function Invoke-ParametersStep {
     $bag = New-ParametersBag -File (Read-ChapterTwoParameters) -Known $known -Before $Step.Data.Bag
     $Step.Data.Bag = $bag
     Read-ParametersAll -Bag $bag
-    Save-ChapterTwoParameters -Sections (ConvertTo-ParametersSections -Bag $bag)
+    $sections = ConvertTo-ParametersSections -Bag $bag
+    $notes = Get-ParametersMovedNotes -File $bag.File -Servers $sections.servers
+    foreach ($name in @($notes.Keys)) { $sections[$name] = $notes[$name] }
+    Save-ChapterTwoParameters -Sections $sections
     Write-Host ''
     Write-Table (Get-ParametersRows -Sections (Read-ChapterTwoParameters))
 }

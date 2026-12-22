@@ -16,18 +16,26 @@ function New-ChapterTwoRealStep14x7 {
     return (New-FlowStep @step)
 }
 
-# What the head says of the cluster that the server was a node of, as lines; none when it was a node of none.
-# A cluster whose volumes are not safe on its other nodes throws: nothing is cleared.
+# What the head says of the cluster that the server was a node of, as lines; none when it was a node of none. When
+# nobody noted the name that the server had, the lines say that it may be the paused node. A cluster whose volumes are
+# not safe on its other nodes throws: nothing is cleared.
 function Get-NewDrivesOldLines {
     param($Ctx)
-    $before = "$((Read-ChapterTwoParameters).prepare.namesToday."$($Ctx.Idrac.Index)")"
-    $old = Get-NewDrivesOldCluster -NameBefore $before
-    if (-not $old) { return @() }
-    $stop = "this server was the node $before of the cluster $($old.Name), which this wizard paused, and $($old.Bad)"
-    if ($old.Bad) { throw "$($stop): its drives hold what may be the last good copy. Nothing is cleared" }
-    $said = "These drives were the share of $before in the storage of the cluster $($old.Name). Read now, through another of its"
-    $said = "$said nodes: its $($old.Volumes) volume(s) are online there. From here on that cluster has no copy on this server."
-    return @(Split-ChapterTwoText -Text $said -Width 88)
+    $noted = "$((Read-ChapterTwoParameters).prepare.namesToday."$($Ctx.Idrac.Index)")"
+    $lines = @()
+    foreach ($pause in @(Get-NewDrivesPauses -Index "$($Ctx.Idrac.Index)")) {
+        $old = Get-NewDrivesOldCluster -Pause $pause
+        $who = "this server was the node $($old.Node) of the cluster $($old.Name), which this wizard paused"
+        $said = "These drives were the share of $($old.Node) in the storage of the cluster $($old.Name)."
+        if (-not $noted) {
+            $who = "nobody noted the name of this server, so it may be the node $($old.Node) of the cluster $($old.Name), which this wizard paused"
+            $said = "Nobody noted the name of this server: its drives may be the share of $($old.Node) in the storage of the cluster $($old.Name)."
+        }
+        if ($old.Bad) { throw "$who, and $($old.Bad): its drives hold what may be the last good copy. Nothing is cleared" }
+        $said = "$said Read now, through another of its nodes: its $($old.Volumes) volume(s) are online there."
+        $lines += @(Split-ChapterTwoText -Text "$said From here on that cluster has no copy on this server." -Width 88)
+    }
+    return $lines
 }
 
 # Prepares the task before its head is shown: the new system is read, and the question names what is cleared.

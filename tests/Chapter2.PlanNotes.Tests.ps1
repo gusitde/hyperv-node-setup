@@ -1,0 +1,90 @@
+# The notes that steps 12 to 14 keep of a server, when task 9.2 is answered again with other servers (S-PARAM-11). The
+# notes stand in the parameters file under the number of the server in the plan, and belong to the server with its
+# service tag. The test goes the whole way: the notes, the questions of task 9.2, and what step 14 then does to the
+# server that took the place. The stand-ins: Helpers/Extra.Server.ps1, Extra.Idrac.ps1 and Extra.Install.ps1: no test
+# reaches a real server or a real iDRAC. Fictional names only. ASCII only.
+
+BeforeAll {
+    . (Join-Path $PSScriptRoot 'Helpers/Load.ps1')
+    $script:C2Root = Join-Path $global:HVRoot 'AzureLocalCluster'
+    foreach ($part in @((Import-PowerShellDataFile -LiteralPath (Join-Path $script:C2Root 'Parts.psd1')).Parts)) { . (Join-Path $script:C2Root $part) }
+    # Task 9.2 answered again: every value stays but the servers, which are typed in the order of these numbers.
+    function script:Set-NotesServers {
+        param([int[]]$Numbers)
+        $typed = @($Numbers | ForEach-Object { "azn-0$_"; "abc123$_"; "10.10.60.1$_"; "10.10.50.1$_" })
+        $global:HVAnswers.Clear()
+        return (Invoke-HVEntryRun -Key 9 -Ids '9.2' -Answers (@('1', '2', '', '', '', '', '') + $typed + @('', '1', '', '', '', '', '', '', '', '')))
+    }
+    # The lists of the notes as one text: what each holds for server 1 and for server 2 of the plan.
+    function script:Get-NotesText {
+        $file = Read-ChapterTwoParameters
+        $lists = @($file.prepare.namesToday, $file.install.bootDisks, $file.install.readBefore, $file.install.started, $file.install.done)
+        return (@($lists | ForEach-Object { "$($_.'1')+$($_.'2')" }) -join '|')
+    }
+}
+AfterAll {
+    Remove-Variable -Name HVWho, HVIdrac, HVInstall, HVServers, HVServerReads, HVKnown -Scope Global -ErrorAction SilentlyContinue
+    Restore-HVEnvironment
+}
+
+Describe 'Task 9.2 answered again: what is noted of a server goes with its service tag' {
+    BeforeEach {
+        Reset-HV
+        Install-HVMocks
+        Reset-HVGive
+        Install-HVWhoMocks
+        Set-HVPlanFile -Servers 2
+        Set-HVIdrac
+        Install-HVIdracMocks
+        Set-HVServers
+        Install-HVServerMocks
+        Set-HVInstall
+        Install-HVInstallMocks
+        $net = @{ Address = '10.10.50.20'; Prefix = 24; Gateway = '10.10.50.1'; Dns = @('10.10.50.2', '10.10.50.3') }
+        $global:HVKnown = @{ Domain = 'corp.example'; Network = $net; TimeZone = 'W. Europe Standard Time'; TimeServers = @('dc01.corp.example')
+            None = @(); Unread = @() }
+        Mock Get-ChapterTwoKnown { $global:HVKnown }
+        Mock Get-ChapterTwoUnitsBelow { @() }
+        Mock Test-ChapterTwoAzureWindow { $false }
+    }
+
+    # Given the first server of the plan, on which an install of this wizard began and broke off within the last day,
+    # and notes of both servers; When task 9.2 is answered again with the two servers the other way round, and later
+    # with a new server in place of the one whose install broke off; Then each note stands under the new number of its
+    # own server, that it was installed too, and the notes of the server that left are gone; and When task 14.3 runs for the server that is first
+    # now, which does not answer; Then nobody says that its old system is gone, it is asked to shut down, and nothing is
+    # forced; So that a server which may carry workloads is never taken for another one and switched off hard; As
+    # measured by the lists in the file, the words of the question and the changes that the iDRAC got.
+    It 'S-PARAM-11: the notes of a server go with its service tag: a server that takes a place in the plan never gets the notes of the one before' {
+        $when = [DateTime]::UtcNow.ToString('yyyy-MM-dd HH:mm') + ' UTC'
+        $install = [ordered]@{ bootDisks = [ordered]@{ '1' = 5; '2' = 3 }; readBefore = [ordered]@{ '1' = "OLD-N1, $when" }
+            started = [ordered]@{ '1' = $when } }
+        $names = [ordered]@{ '1' = 'OLD-N1'; '2' = 'OLD-N2' }
+        Save-ChapterTwoParameters -Sections ([ordered]@{ prepare = [ordered]@{ namesToday = $names }; install = $install })
+        (Set-NotesServers -Numbers 1, 2).Rows[0].Result | Should -Be 'OK'
+        Get-NotesText | Should -Be "OLD-N1+OLD-N2|5+3|OLD-N1, $when+|$when+|+"
+        (Set-NotesServers -Numbers 2, 1).Rows[0].Result | Should -Be 'OK'
+        (@((Read-ChapterTwoParameters).servers | ForEach-Object { $_.serviceTag }) -join '+') | Should -Be 'ABC1232+ABC1231'
+        Get-NotesText | Should -Be "OLD-N2+OLD-N1|3+5|+OLD-N1, $when|+$when|+"
+        # neither system answers: the one is being installed, and the other cannot be reached
+        $global:HVServers = @{}
+        Set-HVIdrac -Number 2
+        $global:HVInstall.ShutsDown = $false
+        $global:HVAnswers.Clear()
+        $global:HVPrompts.Clear()
+        $run = Invoke-HVEntryRun -Key 14 -Ids '14.1', '14.3' -Answers '1', 'y', 'root', 'ABC1232'
+        $row = @($run.Rows | Where-Object { $_.Id -eq '14.3' })[0]
+        $row.Result | Should -Be 'FAIL'
+        $row.Detail | Should -Match 'Nothing was forced\. Nobody could read it'
+        @($global:HVInstall.Sent) | Should -Be @('POST ComputerSystem.Reset GracefulShutdown')
+        $said = (@($global:HVLines) + @($global:HVConsole) + @($global:HVPrompts)) -join ' ' -replace '\s+', ' '
+        $said | Should -Match 'Shut down AZN-02 \(service tag ABC1232\) now\? Nobody could read what runs on it\.'
+        $said | Should -Not -Match 'An install of this wizard has not ended there'
+        Save-InstallServerDone -Index '1'
+        $done = "$((Get-InstallKept).done.'1')"
+        (Set-NotesServers -Numbers 2, 3).Rows[0].Result | Should -Be 'OK'
+        Get-NotesText | Should -Be "OLD-N2+|3+|+|+|$done+"
+        (Set-NotesServers -Numbers 3, 2).Rows[0].Result | Should -Be 'OK'
+        Get-NotesText | Should -Be "+OLD-N2|+3|+|+|+$done"
+    }
+}

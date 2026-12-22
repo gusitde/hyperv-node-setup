@@ -156,7 +156,8 @@ Describe 'Step 14, tasks 14.6 to 14.8: the first settings, the data drives and t
     # the rows and the numbers that were sent.
     It 'S-NEW-5: the drives of a paused node are cleared only while every volume of its old cluster is online on the other nodes' {
         Save-ChapterTwoParameters -Sections ([ordered]@{ prepare = [ordered]@{ namesToday = [ordered]@{ '1' = 'OLD-N1' } } })
-        $global:HVNew.Old = @{ Name = 'AZL-OLD'; Volumes = 3; Bad = '' }
+        Set-HVNewPaused
+        $global:HVNew.Old = @{ Name = 'AZL-OLD'; Node = 'OLD-N1'; Volumes = 3; Bad = '' }
         $run = Invoke-NewRun -Ids '14.7' -Answers 'ABC1231'
         (Get-NewRow $run '14.7').Result | Should -Be 'OK'
         $said = 'These drives were the share of OLD-N1 in the storage of the cluster AZL-OLD\. Read now, through another of'
@@ -164,7 +165,7 @@ Describe 'Step 14, tasks 14.6 to 14.8: the first settings, the data drives and t
         (Get-NewAll) | Should -Match $said
         Set-HVIdrac
         Set-HVNewSystem
-        $global:HVNew.Old = @{ Name = 'AZL-OLD'; Volumes = 3; Bad = 'its volume(s) Volume2 are not online' }
+        $global:HVNew.Old = @{ Name = 'AZL-OLD'; Node = 'OLD-N1'; Volumes = 3; Bad = 'its volume(s) Volume2 are not online' }
         $bad = Invoke-NewRun -Ids '14.7'
         (Get-NewRow $bad '14.7').Result | Should -Be 'FAIL'
         $said = 'this server was the node OLD-N1 of the cluster AZL-OLD, which this wizard paused, and its volume\(s\) Volume2 are not online'

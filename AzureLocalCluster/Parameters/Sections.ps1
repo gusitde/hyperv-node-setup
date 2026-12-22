@@ -39,6 +39,33 @@ function ConvertTo-ParametersSections {
     return [ordered]@{ cluster = $cluster; servers = $servers; network = (ConvertTo-ParametersNetwork -Now $n) }
 }
 
+# What later steps noted of a server stands in the file under the number of the server in the plan: the name under
+# which it is reached today (step 13), and what step 14 read and did on it. A note belongs to the server with its
+# service tag, not to a place in the list. When the answers put another server in a place, each note goes with its
+# server to its new place, and the notes of a server that left the plan go away: else step 14 would take a server that
+# does not answer for the one before it, whose install this wizard began, and switch it off hard. Returns the two
+# sections, prepare and install, as they are written with the new list of servers.
+function Get-ParametersMovedNotes {
+    param($File, [object[]]$Servers)
+    $places = @{}
+    $order = 0
+    foreach ($old in @($File.servers | Where-Object { $_ })) {
+        $order++
+        $now = @($Servers | Where-Object { "$($_.serviceTag)" -and "$($_.serviceTag)" -eq "$($old.serviceTag)" })[0]
+        if ($now) { $places["$order"] = "$($now.order)" }
+    }
+    $moved = [ordered]@{}
+    foreach ($name in @('prepare', 'install' | Where-Object { $File.$_ })) {
+        $moved[$name] = [ordered]@{}
+        foreach ($list in @($File.$name.PSObject.Properties | Where-Object { $_ })) {
+            $kept = [ordered]@{}
+            foreach ($note in @($list.Value.PSObject.Properties | Where-Object { $_ -and $places[$_.Name] })) { $kept[$places[$note.Name]] = $note.Value }
+            $moved[$name][$list.Name] = $kept
+        }
+    }
+    return $moved
+}
+
 # The sections of the file as answers by their key: what a later run proposes, and what the task reads back. A
 # value that the file does not hold has no key. The servers are taken in the order of their list: the number that
 # the file gives each one is not trusted, so a file that was written by hand cannot stop the step with it.

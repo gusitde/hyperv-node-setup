@@ -125,22 +125,36 @@ function Get-NewDrivesRows {
         })
 }
 
-# The cluster whose paused node this server was, read now through another of its nodes: @{ Name; Volumes; Bad },
-# where Bad says why its volumes are not safe on the other nodes. $null when this wizard paused no node under the
-# name that the server had. A cluster that cannot be read is not safe: nobody knows that it holds without this
-# server's drives.
-function Get-NewDrivesOldCluster {
-    param([string]$NameBefore)
+# The records of the nodes that this wizard holds paused and that server $Index of the plan may have been: the node
+# under whose name step 12 or 13 noted the server; when nobody noted a name for it, every node that is not noted as
+# another server of the plan. Names are compared by their first part: task 13.1 takes a full DNS name too. A file of
+# the records that cannot be read throws: nobody knows then whether the server was such a node.
+function Get-NewDrivesPauses {
+    param([string]$Index)
+    $doubt = Get-ChapterTwoDrainFileDoubt
+    if ($doubt) { throw "nobody knows whether this server was a node of an old cluster: $doubt. Nothing is cleared" }
+    $names = @{}
+    foreach ($known in @((Read-ChapterTwoParameters).prepare.namesToday.PSObject.Properties | Where-Object { $_ -and "$($_.Value)" })) {
+        $names[$known.Name] = ("$($known.Value)" -split '\.')[0]
+    }
     $open = @((Read-ChapterTwoDrainRecords).Values | Where-Object { "$($_.PausedAt)" -and -not "$($_.ResumedAt)" })
-    $record = @($open | Where-Object { "$($_.Node)" -eq $NameBefore })[0]
-    if (-not $NameBefore -or -not $record) { return $null }
-    $old = @{ Name = "$($record.Cluster)"; Volumes = 0; Bad = 'none of its other nodes could be read' }
+    if ($names[$Index]) { return @($open | Where-Object { ("$($_.Node)" -split '\.')[0] -eq $names[$Index] }) }
+    return @($open | Where-Object { @($names.Values) -notcontains ("$($_.Node)" -split '\.')[0] })
+}
+
+# The cluster of such a node, read now through another of its nodes: @{ Name; Node; Volumes; Bad }, where Bad says why
+# its volumes are not safe on the other nodes. A cluster that cannot be read is not safe: nobody knows that it holds
+# without the drives of this server.
+function Get-NewDrivesOldCluster {
+    param($Pause)
+    $node = "$($Pause.Node)"
+    $old = @{ Name = "$($Pause.Cluster)"; Node = $node; Volumes = 0; Bad = 'none of its other nodes could be read' }
     try {
         $place = "$(@(Get-ChapterTwoClusterNames | Where-Object { "$($_.Name)" -eq $old.Name })[0].Place)"
-        $guesses = @(Get-ChapterTwoClusterNodeGuesses -Place $place | Where-Object { $_ -ne $NameBefore })
-        $node = Find-ChapterTwoClusterNode -Cluster $old.Name -Guesses $guesses
-        if (-not $node) { return $old }
-        $now = Get-ChapterTwoDrainCluster -Node $node
+        $guesses = @(Get-ChapterTwoClusterNodeGuesses -Place $place | Where-Object { $_ -ne $node })
+        $other = Find-ChapterTwoClusterNode -Cluster $old.Name -Guesses $guesses
+        if (-not $other) { return $old }
+        $now = Get-ChapterTwoDrainCluster -Node $other
     }
     catch { return $old }
     $down = @($now.Volumes | Where-Object { "$($_.State)" -ne 'Online' } | ForEach-Object { "$($_.Name)" })

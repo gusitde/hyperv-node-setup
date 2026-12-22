@@ -137,13 +137,22 @@ function global:Invoke-AzStackHciArcInitialization {
 }
 
 # The mocks: the new system answers from the world, its password is typed by the test, and the old cluster of a
-# paused node is what the test says it is.
+# paused node is what the test says it is. -OldRead: the wizard's own read of that cluster runs, and the test stands in
+# for its nodes.
 function global:Install-HVNewSystemMocks {
+    param([switch]$OldRead)
     Mock Invoke-ChapterTwoOnNewServer { Get-HVNewAnswer -Server $Server -Text "$Script" -Arguments $Arguments }
     Mock Read-GuestSecret { $global:HVNew.Asked++; ConvertTo-SecureString -String 'Pass-word-of-the-test-1' -AsPlainText -Force }
-    Mock Get-NewDrivesOldCluster { $global:HVNew.Old }
+    if (-not $OldRead) { Mock Get-NewDrivesOldCluster { $global:HVNew.Old } }
     Mock Test-InstallAnswers { [bool]$global:HVNew.Reaches }
     Install-HVNewArcMocks
+}
+
+# The record of step 11: this wizard holds the node paused in its cluster.
+function global:Set-HVNewPaused {
+    param([string]$Node = 'OLD-N1', [string]$Cluster = 'AZL-OLD')
+    Save-ChapterTwoDrainRecord -Record @{ Cluster = $Cluster; Node = $Node; RecordedAt = '2026-12-20T09:00:00Z'; PausedAt = '2026-12-20T09:05:00Z'
+        ResumedAt = ''; InPlacement = $false; Vms = @(); Roles = @() }
 }
 
 # The mocks of Azure for the registration: the account of this window, its sign-in, its token, and what Azure

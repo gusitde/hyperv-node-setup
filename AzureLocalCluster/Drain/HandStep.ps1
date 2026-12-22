@@ -59,7 +59,7 @@ function Get-HandPausedLine {
 function Get-HandDownAdvice {
     param($Hand)
     $names = (Read-ChapterTwoParameters).prepare.namesToday
-    $order = @($names.PSObject.Properties | Where-Object { "$($_.Value)" -eq $Hand.Node } | ForEach-Object { "$($_.Name)" })[0]
+    $order = @($names.PSObject.Properties | Where-Object { ("$($_.Value)" -split '\.')[0] -eq $Hand.Node } | ForEach-Object { "$($_.Name)" })[0]
     $done = "The parameters file names it as server $order already: it was handed over, and its old system is down "
     if ($order) { return $done + '(task 14.3 shuts it down for the install). Step 12 has nothing more to do for it.' }
     return 'Start its server and choose step 12 again: a node is handed over while it runs, paused.'
