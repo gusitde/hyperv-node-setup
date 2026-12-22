@@ -27,6 +27,17 @@ function New-SwitchTarget {
         Device = "$($Neighbour.Device)"; Chassis = "$($Neighbour.Chassis)"; SwitchPort = (Get-SwitchPortName -Port "$($Neighbour.DevicePort)") }
 }
 
+# The ports that can still be chosen after a storage port was: not that port itself, and none that hears the same port of
+# the same switch (two parts of one card, or a small switch in between), which cannot carry both storage networks.
+function Get-SwitchPortsLeft {
+    param([object[]]$Neighbours, $Target)
+    foreach ($one in @($Neighbours | Where-Object { "$($_.Port)" -ne "$($Target.Port)" })) {
+        $like = New-SwitchTarget -Neighbour $one -Index 0
+        if ($like.Key -ne $Target.Key -or $like.SwitchPort -ne $Target.SwitchPort) { $one; continue }
+        Write-Line 'INFO' "$($one.Port) is not offered: it hears the same switch port as $($Target.Port)."
+    }
+}
+
 # Asks which port carries the first storage network and which the second. The ports that step 15 already keeps as
 # the storage ports are proposed. Returns the two storage ports.
 function Read-SwitchStoragePorts {
@@ -37,21 +48,23 @@ function Read-SwitchStoragePorts {
     $kept = @($File.deployment.storagePorts | Where-Object { $_ } | ForEach-Object { "$_" })
     $targets = @()
     foreach ($index in 0, 1) {
+        if ($left.Count -eq 0) { throw 'no other port of this server hears a switch port of its own: the storage needs two' }
         $options = @($left | ForEach-Object { "$($_.Port): $(Get-CablesShort -Text "$($_.Device)" -Max 30), its port $($_.DevicePort)" })
         $default = [array]::IndexOf(@($left | ForEach-Object { "$($_.Port)" }), "$(@($kept)[$index])")
         $word = @('first', 'second')[$index]
         $pick = Read-Choice -Question "Which port of $Server carries the $word storage network (VLAN $($vlans[$index]))?" -Options $options -Default $default
         if ($pick -lt 0) { throw 'no port was chosen for the storage' }
         $targets += New-SwitchTarget -Neighbour $left[$pick] -Index $index
-        $left = @($left | Where-Object { "$($_.Port)" -ne "$($targets[-1].Port)" })
+        $left = @(Get-SwitchPortsLeft -Neighbours $left -Target $targets[-1])
     }
     return $targets
 }
 
 # A typed answer that must have a form. Enter keeps the proposal. A form that is not met is said and asked again,
-# up to three times.
+# up to three times. What was typed before the question is dropped: it was meant for something else.
 function Read-SwitchTyped {
     param([string]$Question, [string]$Proposal, [string]$Form, [string]$Rule)
+    Clear-PendingInput
     for ($try = 1; $try -le 3; $try++) {
         $shown = "  $Question"
         if ($Proposal) { $shown += " [$Proposal]" }
@@ -64,14 +77,25 @@ function Read-SwitchTyped {
 }
 
 # Asks where a switch is reached and which account signs in. The address is typed: LLDP names the switch and its
-# port, and this version reads no address from it.
+# port, and this version reads no address from it. The question names the port of the server that hears the switch: two new
+# switches can have the same name.
 function Read-SwitchPlace {
     param($Switch)
     $name = Get-CablesShort -Text "$($Switch.Name)" -Max 30
-    $address = @{ Question = "The address of the switch $name for the sign-in (SSH), like 10.10.50.250"; Form = $script:SwitchAddressForm }
+    $at = @($Switch.Targets | ForEach-Object { "$($_.Port)" }) -join ' and '
+    $address = @{ Question = "The address (SSH) of $name, the switch at $at, like 10.10.50.250"; Form = $script:SwitchAddressForm }
     $Switch.Address = Read-SwitchTyped @address -Proposal '' -Rule 'an address like 10.10.50.250, or a name, without spaces'
     $account = @{ Question = "The account that signs in to $name"; Form = $script:SwitchUserForm }
     $Switch.User = Read-SwitchTyped @account -Proposal 'admin' -Rule 'a name of letters, digits, dots, hyphens or underscores'
+}
+
+# Waits for Enter after a sign-in that failed; what is typed before it is not shown and not kept. ssh shows no sign while a
+# password is typed, so a person can still be typing it when ssh has ended already: the rest of it must not become the
+# answer to the next question of the wizard, which stands on the screen and in its logs.
+function Wait-SwitchEnter {
+    Clear-PendingInput
+    Write-Host '  Press Enter to go on. What is typed before it is not shown and not kept.'
+    try { while ([Console]::ReadKey($true).Key -ne [ConsoleKey]::Enter) { continue } } catch { $null = $_ }
 }
 
 # True when every storage port still hears, in a second read of LLDP, the switch and the port that it heard in task

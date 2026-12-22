@@ -50,9 +50,15 @@ function Get-SwitchFileSaid {
     return "$(Split-Path -Leaf $Path), next to the script"
 }
 
+# Where a person finds the lines that take back by hand what a send can have left on its switch.
+function Get-SwitchByHand {
+    param($Sent)
+    return "The lines to take them back by hand are in $(Get-SwitchFileSaid -Path $Sent.File)."
+}
+
 # Saves what belongs to a change of one switch, before it is sent: what the switch showed, the lines that will be sent
 # and the lines that take them back, each under its own heading. Returns the path. The file holds no password: the
-# wizard never has one.
+# wizard never has one. Without the file nothing is sent: a file that cannot be written throws, and the task says both.
 function Save-SwitchBefore {
     param($Switch, $Change)
     $stamp = [DateTime]::UtcNow.ToString('yyyyMMdd-HHmmss')
@@ -61,6 +67,7 @@ function Save-SwitchBefore {
     $lines += @("$($Switch.Read.Text)" -split "`n")
     $lines += @('', '# The lines that task 13.7 sends (after "configure terminal"):') + @($Change.Send)
     $lines += @('', '# The lines that take them back (after "configure terminal"; the VLAN only when no port is in it):') + @($Change.Undo)
-    [System.IO.File]::WriteAllLines($path, [string[]]$lines)
+    try { [System.IO.File]::WriteAllLines($path, [string[]]$lines) }
+    catch { throw "nothing was sent to $($Switch.Name): the file with its settings could not be written ($($_.Exception.GetBaseException().Message))" }
     return $path
 }

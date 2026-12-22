@@ -28,28 +28,30 @@ function global:Get-HVSwitchHeard {
     return (New-HVHeardSwitch @heard)
 }
 
-# The ports of the server as the world has them now: NIC1 hears tor-a and NIC2 hears tor-b on their storage ports,
-# and one 1 Gb port hears a switch that is no part of the task. From its second read on, a port named in Moved
-# hears another port of its switch.
+# The ports of the server as the world has them now: NIC1 hears tor-a and NIC2 hears tor-b on their storage ports, or
+# what More says for them and for further ports; and one 1 Gb port hears a switch that is no part of the task. From its
+# second read on, a port named in Moved hears another port of its switch.
 function global:Sync-HVSwitchCables {
     param([string]$Server)
     $w = $global:HVSwitches
     $w.Reads++
     $where = [ordered]@{ NIC1 = @('tor-a', 'ethernet1/1/5'); NIC2 = @('tor-b', 'ethernet1/1/3') }
+    foreach ($nic in @($w.More.Keys)) { $where[$nic] = $w.More[$nic] }
     $ports = @()
     foreach ($nic in $where.Keys) {
         $parts = Get-HVSwitchHeard -Name $where[$nic][0] -Port $where[$nic][1]
         if ($w.Moved -eq $nic -and $w.Reads -gt 1) { $parts = New-HVHeardSwitch -Name $where[$nic][0] -Port 'ethernet1/1/40' -Chassis 2, 0, 0, 0, 10, 1 }
         $ports += New-HVCablePort -Name $nic -Parts $parts
     }
-    $ports += New-HVCablePort -Name 'SLOT 1 Port 1' -Speed '1 Gbps' -Parts (New-HVHeardSwitch -Port 'port7')
+    if (-not $w.More.Contains('SLOT 1 Port 1')) { $ports += New-HVCablePort -Name 'SLOT 1 Port 1' -Speed '1 Gbps' -Parts (New-HVHeardSwitch -Port 'port7') }
     $global:HVCables[$Server].Ports = $ports
 }
 
-# The mocks: the connection answers from the world, the OpenSSH client counts as there, and every read of LLDP gives
-# what the ports hear from the world as it is at that moment.
+# The mocks: the connection answers from the world, the OpenSSH client counts as there, nobody has to press Enter after a
+# sign-in that failed, and every read of LLDP gives what the ports hear from the world as it is at that moment.
 function global:Install-HVSwitchMocks {
     Mock Get-ChapterTwoSwitchClient { 'C:\Windows\System32\OpenSSH\ssh.exe' }
+    Mock Wait-SwitchEnter { }
     Mock Open-ChapterTwoSwitchWire { Open-HVSwitchWire -Address $Address }
     Mock Write-ChapterTwoSwitchWire { Write-HVSwitchWire -Wire $Wire -Text $Text }
     Mock Read-ChapterTwoSwitchWire { Read-HVSwitchWire -Wire $Wire }
@@ -75,6 +77,19 @@ function global:Invoke-HVSwitchRun {
     $answers = @('2', 'OLD-N2', 'y', 'y', '1', '1', '10.10.50.251', '', $SecondAddress, '') + $More
     return (Invoke-HVEntryRun -Key 13 -Ids '13.1', '13.5', '13.7' -Answers $answers)
 }
+
+# The rows of task 13.7 for the port of NIC1, from one read of tor-a as the world has it now.
+function global:Read-HVSwitchRows {
+    $talk = Open-SwitchTalk -Address '10.10.50.251' -User 'admin'
+    $switch = @{ Name = 'tor-a'; Key = 'k' }
+    Set-SwitchRead -Switch $switch -Read (Read-SwitchNow -Talk $talk -Ports 'ethernet1/1/5')
+    $null = Close-SwitchTalk -Talk $talk
+    $target = @{ Port = 'NIC1'; Speed = '25 Gbps'; Index = 0; Key = 'k'; SwitchPort = 'ethernet1/1/5' }
+    return @(Get-SwitchReadRows -File (Read-ChapterTwoParameters) -Targets @($target) -Switches @{ k = $switch })
+}
+
+# The results of rows, in their order, as one text.
+function global:Get-HVSwitchResults { param([object[]]$Rows) return (@($Rows | ForEach-Object { "$($_.Result)" }) -join ',') }
 
 # Everything that the run wrote and asked, as one text.
 function global:Get-HVSwitchText { return (((@($global:HVLines) + @($global:HVConsole) + @($global:HVPrompts)) -join ' ') -replace '\s+', ' ') }

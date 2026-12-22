@@ -9,8 +9,8 @@
 # Every typed line is noted in HVSwitches.Typed with the prompt before it. No test starts ssh. Fictional names. ASCII.
 
 # The wizard's own functions of the task whose verb is one that the list of S-C2DRY-8 looks for.
-$global:HVSwitchOwn = @('Set-SwitchRead', 'New-SwitchJudgement', 'New-SwitchTarget', 'Invoke-SwitchPortsStep', 'Invoke-SwitchOffer',
-    'Update-SwitchRows', 'Update-SwitchSent')
+$global:HVSwitchOwn = @('Set-SwitchRead', 'New-SwitchJudgement', 'New-SwitchTarget', 'Invoke-SwitchPortsStep', 'Invoke-SwitchTry', 'Invoke-SwitchOffer',
+    'Update-SwitchRows', 'Update-SwitchSent', 'Add-SwitchQosBlock', 'Set-SwitchConsole', 'New-SwitchSent')
 
 # The settings of a switch as a whole, as the storage needs them: priority 3 alone is paused, the storage has 50
 # percent and the heartbeat of the cluster 1 percent, and the class of the storage marks congestion.
@@ -23,23 +23,27 @@ $global:HVSwitchQos = @(
     '  random-detect ecn', ' !', ' class q7', '  bandwidth percent 1', 'system qos', ' trust-map dot1p default',
     'wred ecn', ' random-detect ecn')
 
-# One switch of the world: its port as a new switch has it (an access port in VLAN 1), VLAN 1 alone. $Last: the last
-# number of its identity, which its ports send by LLDP and which it names itself.
+# One switch of the world: its port as a new switch has it (an access port in VLAN 1), VLAN 1 alone, which is its default
+# one. $Last: the last number of its identity, which its ports send by LLDP and which it names itself. States: its words
+# for a VLAN without and with a port. Pair: it works with another switch as a pair (VLT), and the link between the two,
+# port channel 1000, is in every VLAN. Gone: it takes no connection any more.
 function global:New-HVSwitchUnit {
     param([string]$Name, [string]$Address, [string]$Port, [int]$Last)
     $says = "Dell SmartFabric OS10 Enterprise`nOS Version: 10.5.6.1`nSystem Type: S5248F-ON"
-    return @{ Name = $Name; Address = $Address; Says = $says; Last = $Last; Vlans = @(1); Qos = @($global:HVSwitchQos)
+    return @{ Name = $Name; Address = $Address; Says = $says; Last = $Last; Vlans = @(1); Default = 1; Qos = @($global:HVSwitchQos)
+        States = @('Inactive', 'Active'); Pair = $false; Gone = $false
         Ports = @{ $Port = @('no shutdown', 'switchport access vlan 1') } }
 }
 
 # Sets the world up afresh: tor-a with the port of NIC1, tor-b with the port of NIC2, nothing set for storage yet.
-# Refuse: lines that a switch refuses with its percent sign, each with the number of the time from which it does.
+# Refuse: lines that a switch refuses, each with the number of the time from which it does; Refusal: the words for it.
 # Drop: a line that the switch takes and does not keep. Cut: a line at which the connection breaks, once; Late: the
 # switch takes that line first. At: what happens at a sign-in ("sign-in 2") or at a typed line, before it is taken.
-# Moved: a port of the server that hears another switch port from its second read on.
+# Moved: a port of the server that hears another switch port from its second read on. More: further ports of the server, or
+# another place for one, each with the switch and the port that it hears.
 function global:Set-HVSwitches {
     $global:HVSwitches = @{ Typed = [System.Collections.Generic.List[string]]::new(); SignIns = [System.Collections.Generic.List[string]]::new()
-        Refuse = @{}; Drop = ''; Cut = ''; Late = $false; At = @{}; Moved = ''; Reads = 0
+        Refuse = @{}; Refusal = '% Error: Unrecognized command.'; Drop = ''; Cut = ''; Late = $false; At = @{}; Moved = ''; Reads = 0; More = [ordered]@{}
         Units = [ordered]@{ 'tor-a' = (New-HVSwitchUnit -Name 'tor-a' -Address '10.10.50.251' -Port 'ethernet1/1/5' -Last 1)
             'tor-b' = (New-HVSwitchUnit -Name 'tor-b' -Address '10.10.50.252' -Port 'ethernet1/1/3' -Last 2) } }
 }
@@ -65,16 +69,17 @@ function global:Get-HVSwitchSection {
     return $out
 }
 
-# The ports that are in a VLAN, as the table of the VLANs names them: untagged (A) or tagged (T).
+# The ports that are in a VLAN, as the table of the VLANs names them: untagged (A) or tagged (T), a port channel as Po.
 function global:Get-HVSwitchVlanPorts {
     param($Unit, [int]$Vlan)
     foreach ($port in @($Unit.Ports.Keys | Sort-Object)) {
-        $short = $port -replace '\Aethernet', 'Eth'
+        $short = $port -replace '\Aethernet', 'Eth' -replace '\Aport-channel', 'Po'
         $trunk = @($Unit.Ports[$port] | Where-Object { $_ -like 'switchport trunk allowed vlan *' })
         $tagged = @($trunk | ForEach-Object { ($_ -split '\s+')[-1] -split ',' })
         if ($Unit.Ports[$port] -contains "switchport access vlan $Vlan") { "A $short" }
         if ($tagged -contains "$Vlan") { "T $short" }
     }
+    if ($Unit.Pair) { "$(@('T', 'A')[[int]($Vlan -eq $Unit.Default)]) Po1000" }
 }
 
 # The table of the VLANs, each with the ports that are in it, one on a line.
@@ -85,7 +90,8 @@ function global:Get-HVSwitchVlanTable {
     '    NUM    Status    Description                     Q Ports'
     foreach ($vlan in @($Unit.Vlans | Sort-Object)) {
         $in = @(Get-HVSwitchVlanPorts -Unit $Unit -Vlan $vlan)
-        '{0}   {1,-6} {2,-41} {3}' -f @(' ', '*')[[int]($vlan -eq 1)], $vlan, @('Inactive', 'Active')[[int]($in.Count -gt 0)], "$($in | Select-Object -First 1)"
+        $mark = @(' ', '*')[[int]($vlan -eq $Unit.Default)]
+        '{0}   {1,-6} {2,-41} {3}' -f $mark, $vlan, $Unit.States[[int]($in.Count -gt 0)], "$($in | Select-Object -First 1)"
         $in | Select-Object -Skip 1 | ForEach-Object { (' ' * 53) + $_ }
     }
 }
@@ -102,7 +108,8 @@ function global:Get-HVSwitchShow {
         if ($Matches[1] -eq 'lldp') { return @("Device ID: 02:00:00:00:0a:0$($Unit.Last)", "Port ID: $port", "System Name: $($Unit.Name)") }
         return @('!', "interface $port") + @($Unit.Ports[$port] | ForEach-Object { " $_" })
     }
-    $kinds = @{ 'class-map' = 'class-map'; 'policy-map' = 'policy-map'; 'qos-map' = 'qos-map'; 'system-qos' = 'system qos'; 'wred' = 'wred' }
+    $kinds = @{ 'class-map' = 'class-map'; 'policy-map' = 'policy-map'; 'qos-map' = 'qos-map'; 'system-qos' = 'system qos'; 'wred' = 'wred'
+        'trust-map' = 'trust' }
     $kind = $what -replace '\Ashow running-configuration ', ''
     if ($what -like 'show running-configuration *' -and $kinds.ContainsKey($kind)) { return @(Get-HVSwitchSection -Unit $Unit -Start $kinds[$kind]) }
     return @('% Error: Unrecognized command.')
@@ -164,6 +171,7 @@ function global:Open-HVSwitchWire {
     if (-not $unit) { return @{ Out = ''; Ended = $true; Exit = 255 } }
     $w.SignIns.Add("$($unit.Name)")
     if ($w.At["sign-in $($w.SignIns.Count)"]) { & $w.At["sign-in $($w.SignIns.Count)"] }
+    if ($unit.Gone) { return @{ Out = ''; Ended = $true; Exit = 255 } }
     return @{ Unit = $unit; Out = "`r`n$($unit.Name)# "; Mode = ''; Port = ''; Ended = $false; Exit = 0 }
 }
 
@@ -182,7 +190,7 @@ function global:Write-HVSwitchWire {
     $times = @($w.Typed | Where-Object { $_ -like "$($Wire.Unit.Name)*# $line" }).Count
     $said = @()
     if ($cut -and -not $w.Late -and $Wire.Mode) { $said = @() }
-    elseif ($w.Refuse[$line] -and $times -ge $w.Refuse[$line]) { $said = @('% Error: Unrecognized command.') }
+    elseif ($w.Refuse[$line] -and $times -ge $w.Refuse[$line]) { $said = @($w.Refusal) }
     elseif ($Wire.Mode) { $said = @(Set-HVSwitchLine -Wire $Wire -Line $line) }
     elseif ($line -eq 'configure terminal') { $Wire.Mode = 'config' }
     elseif ($line -eq 'exit') { $Wire.Ended = $true; return }

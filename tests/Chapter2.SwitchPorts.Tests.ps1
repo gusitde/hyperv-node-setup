@@ -29,7 +29,7 @@ Describe 'Step 13, task 13.7: the storage ports on the switches' {
     It 'S-SWRD-1: the read lists each setting of task 13.6 for each storage port and changes nothing' {
         $run = Invoke-HVSwitchRun -More @('no', 'no')
         $run.Rows[2].Result | Should -Be 'GAPS'
-        $run.Rows[2].Detail | Should -Be '2 of 12 settings OK on 2 switch(es); nothing was sent'
+        $run.Rows[2].Detail | Should -Be '0 of 12 settings OK on 2 switch(es); nothing was sent'
         Get-HVSwitchNotShown | Should -BeNullOrEmpty
         @($global:HVSwitches.Units['tor-a'].Ports['ethernet1/1/5']) | Should -Be @('no shutdown', 'switchport access vlan 1')
         @($global:HVSwitches.Units['tor-a'].Vlans) | Should -Be @(1)
@@ -40,7 +40,7 @@ Describe 'Step 13, task 13.7: the storage ports on the switches' {
         $rows = @(Get-SwitchReadRows -File (Read-ChapterTwoParameters) -Targets @($target) -Switches @{ k = $switch })
         $settings = @(Get-SwitchStorageRows -Plan (Get-ChapterTwoSwitchPlan) -Vlans 713, 714 | ForEach-Object { "$($_.Setting)" })
         @($rows | ForEach-Object { "$($_.Setting)" }) | Should -Be $settings
-        @($rows | ForEach-Object { "$($_.Result)" }) | Should -Be @('MISSING', 'MISSING', 'MISSING', 'MISSING', 'MISSING', 'OK')
+        @($rows | ForEach-Object { "$($_.Result)" }) | Should -Be @('MISSING', 'MISSING', 'MISSING', 'MISSING', 'MISSING', 'MISSING')
         $console = ($global:HVConsole -join "`n")
         foreach ($setting in $settings) { $console | Should -Match "(?m)^NIC2\s+tor-b ethernet1/1/3\s+$([regex]::Escape($setting))\s" }
         Should -Invoke Read-GuestSecret -Times 0 -Exactly
@@ -89,6 +89,12 @@ Describe 'Step 13, task 13.7: the storage ports on the switches' {
         $kept | Should -Match '(?s)# What the switch showed:.*interface ethernet1/1/5\s+no shutdown\s+switchport access vlan 1\s'
         $kept | Should -Match '(?s)switchport access vlan 1\s.*# The lines that task 13\.7 sends'
         $kept | Should -Match '(?s)# The lines that take them back.*interface ethernet 1/1/5\s+no ets mode on.*no mtu.*no interface vlan 713'
+        # what a switch of the customer showed never goes into a repository that somebody makes of this folder
+        $ignored = @([System.IO.File]::ReadAllLines((Join-Path $global:HVRoot '.gitignore')) | Where-Object { $_ -like 'HyperV-Node*' })
+        $files = @(Get-ChildItem -LiteralPath (Get-HVFolder) -Filter 'HyperV-Node.switch-tor*' | ForEach-Object { $_.Name })
+        $files += @('HyperV-Node.switch-hosts.txt', 'HyperV-Node.switch-tor-a-10.10.50.251-for-the-network-team.txt')
+        @($files | Where-Object { $name = $_; -not @($ignored | Where-Object { $name -like $_ }) }) | Should -BeNullOrEmpty
+        $files.Count | Should -Be 4
         @($global:HVLines + $global:HVPrompts | Where-Object { "$_".Length -gt 104 }) | Should -BeNullOrEmpty
         # a switch that takes a line and does not keep it: the lines are taken back, and the task fails
         Set-HVSwitches

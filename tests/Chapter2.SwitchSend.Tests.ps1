@@ -1,7 +1,8 @@
-# Step 13 of chapter 2, task 13.7: what happens when a send does not go as planned (S-SWCFG-4 to S-SWCFG-8). PROPOSALS,
-# from the independent review of the task on 22 December 2026: a switch that changed gets nothing; a connection that
-# breaks is never called "taken back"; after r the task can end OK; only what was typed is taken back, each line inside
-# its own port; and a VLAN that somebody else uses by now stays.
+# Step 13 of chapter 2, task 13.7: what happens when a send does not go as planned (S-SWCFG-4 to 8, and 12 to 15; for the
+# tries after it see Chapter2.SwitchTries.Tests.ps1). PROPOSALS, from the independent reviews of the task on 22 December
+# 2026: a switch that changed gets nothing; a connection that breaks is never called "taken back"; after r the task can
+# end OK; only what was typed is taken back, each line inside its own port, and a port gets back what it had; a VLAN that
+# somebody else uses by now stays; and without the file with the way back nothing is sent.
 # NOT RUN AGAINST A REAL SWITCH: the stand-in is Helpers/Extra.SwitchPorts.ps1, written from Dell's documentation.
 # No test starts ssh or reaches a switch. Fictional names only. ASCII only.
 
@@ -59,7 +60,7 @@ Describe 'Step 13, task 13.7: a send that does not go as planned' {
             $said | Should -Match ('WARN tor-a: lines of this task may still be on it \(what it has now was not read\)\. Choose r below: the task then ' +
                 'reads it again and offers what is missing\. The lines to take them back by hand are in HyperV-Node\.switch-tor-a-10\.10\.50\.251-before-' +
                 '[0-9-]+\.txt, next to the script\.')
-            $said | Should -Not -Match 'The lines are taken back|nothing of the lines is left'
+            $said | Should -Not -Match 'The lines are taken back|nothing of the lines is left|Lines that this task sent in try'
             @($global:HVSwitches.Units['tor-a'].Vlans) | Should -Be @(1, 713)
             ($global:HVSwitches.Units['tor-a'].Ports['ethernet1/1/5'] -contains 'mtu 9216') | Should -Be $late
             Get-HVSwitchFile -Like 'tor-a-10.10.50.251-before-*.txt' | Should -Match 'no interface vlan 713'
@@ -89,7 +90,7 @@ Describe 'Step 13, task 13.7: a send that does not go as planned' {
             $global:HVSwitches.Units['tor-a'].Ports['ethernet1/1/5'] = @('no shutdown', 'switchport access vlan 1')
         }
         $run = Invoke-HVSwitchRun -More (@('tor-a', 'no') + $script:SwsAgain + @('no', 'no'))
-        "$($run.Rows[2].Result)|$($run.Rows[2].Detail)" | Should -Be 'GAPS|2 of 12 settings OK on 2 switch(es); no line of this task is left'
+        "$($run.Rows[2].Result)|$($run.Rows[2].Detail)" | Should -Be 'GAPS|0 of 12 settings OK on 2 switch(es); no line of this task is left'
     }
 
     # Given tor-a that refuses the line for the shares; and in a second run also lets nobody into the port again; When
@@ -107,7 +108,8 @@ Describe 'Step 13, task 13.7: a send that does not go as planned' {
         $back = @('config: interface ethernet 1/1/5') + $back + @('conf-if-eth1/1/5: exit', 'config: no interface vlan 713')
         @(Get-HVSwitchSent -Name 'tor-a' -At | Select-Object -Skip 10) | Should -Be $back
         $a = $global:HVSwitches.Units['tor-a']
-        "$($a.Vlans)|$($a.Ports['ethernet1/1/5'] -join ',')|$($a.Qos.Count)" | Should -Be "1|no shutdown,switchport access vlan 1|$($global:HVSwitchQos.Count)"
+        "$($a.Vlans)|$($a.Ports['ethernet1/1/5'] -join ',')" | Should -Be '1|no shutdown,switchport access vlan 1'
+        @($a.Qos) | Should -Be @($global:HVSwitchQos)
         $said = Get-HVSwitchText
         $said | Should -Match ("WARN tor-a: the switch refused 'service-policy output type queuing ets': % Error: Unrecognized command\. " +
             'The lines are taken back\.')
@@ -146,5 +148,72 @@ Describe 'Step 13, task 13.7: a send that does not go as planned' {
         $said | Should -Match 'WARN VLAN 713 stays: it names Eth1/1/6\.'
         $said | Should -Match 'WARN tor-a: lines of this task may still be on it \(it differs from before in: VLAN 713 \(new\)\)\.'
         @($global:HVLines + $global:HVPrompts | Where-Object { "$_".Length -gt 104 -and "$_" -notlike 'FAIL Task *' }) | Should -BeNullOrEmpty
+    }
+
+    # Given a task that is stopped while the lines of tor-a are typed (Ctrl+C, or an error); When it ends; Then the last
+    # thing that it says about tor-a is that lines of it may be on the switch, that none was taken back, and which file
+    # holds the lines for it; and the detail log names each line before it is typed; So that a person who stops a task
+    # that seems to hang knows what is left behind; As measured by the WARN line, the row and the detail log.
+    It 'S-SWCFG-12: a task that is stopped while it sends lines says that they may be on the switch' {
+        $global:HVSwitches.Typing = [System.Collections.Generic.List[string]]::new()
+        Mock Write-DetailLog { $global:HVSwitches.Typing.Add("log $Text") } -ParameterFilter { $Text -like 'typed to *' }
+        Mock Write-ChapterTwoSwitchWire { $global:HVSwitches.Typing.Add("wire $($Text.Trim())"); Write-HVSwitchWire -Wire $Wire -Text $Text }
+        Mock Exit-SwitchConfiguration { throw 'stopped from outside' }
+        $run = Invoke-HVSwitchRun -More @('tor-a')
+        (Get-HVSwitchText) | Should -Match ('WARN tor-a: the sending was stopped\. Lines of this task may be on it now, and none was taken back\. The lines ' +
+            'to take them back by hand are in HyperV-Node\.switch-tor-a-10\.10\.50\.251-before-[0-9-]+\.txt, next to the script\.')
+        "$($run.Rows[2].Result)|$($run.Rows[2].Detail)" | Should -Match '\AFAIL\|.*lines may still be on 1 switch\(es\).*: stopped from outside'
+        $typing = @($global:HVSwitches.Typing)
+        $at = $typing.IndexOf('wire mtu 9216')
+        $typing[$at - 1] | Should -Be 'log typed to tor-a(conf-if-eth1/1/5)# mtu 9216'
+    }
+
+    # Given two switches that work as a pair (VLT), whose link is in every VLAN by itself, and a line that tor-a refuses;
+    # then the same with a port channel of somebody else in the new VLAN, and with a port channel 1000 that is in this VLAN
+    # alone; When the change is taken back; Then the link does not count as somebody who uses the VLAN: the VLAN goes, and
+    # nothing is left; the other two do count: the VLAN stays, and the task says so; So that a pair of switches, the usual
+    # build for a cluster, is left as it was, and a VLAN in use is never cut; As measured by the world, the WARN lines and
+    # the row.
+    It 'S-SWCFG-13: the link between two switches of a pair does not keep a VLAN of this task, a port channel of somebody else does' {
+        $a = $global:HVSwitches.Units['tor-a']
+        $a.Pair = $true; $global:HVSwitches.Refuse['ets mode on'] = 1
+        $run = Invoke-HVSwitchRun -More @('tor-a', 'no')
+        $run.Rows[2].Detail | Should -Match ': the lines did not hold on 1 switch\(es\), and none is left there: see the WARN lines\z'
+        "$($a.Vlans)" | Should -Be '1'
+        $global:HVSwitches.At['ets mode on'] = { $global:HVSwitches.Units['tor-a'].Ports['port-channel20'] = @('switchport trunk allowed vlan 713') }
+        $run = Invoke-HVSwitchRun -More @('tor-a', 'no')
+        $run.Rows[2].Detail | Should -Match ': lines may still be on 1 switch\(es\): see the WARN lines\z'
+        "$($a.Vlans)" | Should -Be '1 713'
+        (Get-HVSwitchText) | Should -Match 'WARN VLAN 713 stays: it names Po20\.'
+        Set-HVSwitches
+        $global:HVSwitches.Refuse['ets mode on'] = 1
+        $global:HVSwitches.At['ets mode on'] = { $global:HVSwitches.Units['tor-a'].Ports['port-channel1000'] = @('switchport trunk allowed vlan 713') }
+        $null = Invoke-HVSwitchRun -More @('tor-a', 'no')
+        (Get-HVSwitchText) | Should -Match 'WARN VLAN 713 stays: it names Po1000\.'
+    }
+
+    # Given a folder in which the file with the way back cannot be written; When the name of the switch is typed; Then no
+    # line is typed, and the row says that nothing was sent and why; So that nobody has to guess whether a switch was
+    # changed; As measured by what was typed and the row.
+    It 'S-SWCFG-14: without the file with the way back nothing is sent, and the row says so' {
+        Mock Get-SwitchFilePath { Join-Path (Get-HVFolder) 'no such folder\file.txt' }
+        $run = Invoke-HVSwitchRun -More @('tor-a')
+        "$($run.Rows[2].Result)|$($run.Rows[2].Detail)" | Should -Match ('\AFAIL\|.*nothing was sent to tor-a: the file with its settings could not be ' +
+            'written \(Could not find a part of the path')
+        Get-HVSwitchNotShown | Should -BeNullOrEmpty
+    }
+
+    # Given a port with a frame size of its own that is too small for the storage, and tor-a that refuses a later line; When
+    # the lines are taken back; Then the port has its own frame size again, and nothing is left; So that taking back means
+    # what the port had, not what a new port has; As measured by the line in the file, the world and the row.
+    It 'S-SWCFG-15: a port gets back the frame size that it had' {
+        $a = $global:HVSwitches.Units['tor-a']
+        $a.Ports['ethernet1/1/5'] = @('no shutdown', 'switchport access vlan 1', 'mtu 1554')
+        $global:HVSwitches.Refuse['ets mode on'] = 1
+        $run = Invoke-HVSwitchRun -More @('tor-a', 'no')
+        $run.Rows[2].Detail | Should -Match ': the lines did not hold on 1 switch\(es\), and none is left there: see the WARN lines\z'
+        @(Get-HVSwitchSent -Name 'tor-a') | Should -Contain 'mtu 9216'
+        @($a.Ports['ethernet1/1/5'] | Sort-Object) | Should -Be @('mtu 1554', 'no shutdown', 'switchport access vlan 1')
+        Get-HVSwitchFile -Like 'tor-a-10.10.50.251-before-*.txt' | Should -Match '(?m)^mtu 1554\r?$'
     }
 }

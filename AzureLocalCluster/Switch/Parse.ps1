@@ -98,9 +98,13 @@ function ConvertFrom-SwitchPort {
         Edge = ($lines -contains 'spanning-tree port type edge'); Channel = @((Get-SwitchValue -Lines $lines -Words 'channel-group') -split '\s+')[0] }
 }
 
+# A row of the table of the VLANs: signs for its kind, its number, its state, and what follows.
+$script:SwitchVlanRow = '^[*@MRPCI\s]{1,8}(\d+)\s+(\S+)(.*)$'
+
 # The VLANs that the switch has, from the answer to "show vlan": the number of each, with the text that follows its
-# state (its description and the ports that are in it, on as many lines as the switch needs). $null when the answer is
-# not whole or holds no such table: the VLANs are then not read.
+# state (its description and the ports that are in it, on as many lines as the switch needs). $null when the VLANs were
+# not read: the answer is not whole or holds no such table, a row has another state than the two that OS10 knows, or no
+# row was understood, although every switch has its default VLAN.
 function ConvertFrom-SwitchVlans {
     param($Answer)
     if (-not (Test-SwitchAnswer -Answer $Answer)) { return $null }
@@ -108,16 +112,41 @@ function ConvertFrom-SwitchVlans {
     $table = @{}
     $now = 0
     foreach ($line in @($Answer.Lines)) {
-        if ($line -match '^[*@MRPCI\s]*\s(\d+)\s+(Active|Inactive)\b(.*)$') { $now = [int]$Matches[1]; $table[$now] = "$($Matches[3])".Trim() }
+        if ($line -match $script:SwitchVlanRow) {
+            if (@('Active', 'Inactive') -notcontains $Matches[2]) { return $null }
+            $now = [int]$Matches[1]; $table[$now] = "$($Matches[3])".Trim()
+        }
         elseif ($now -and $line -match '^\s+\S') { $table[$now] += " $($line.Trim())" }
     }
+    if ($table.Count -eq 0) { return $null }
     return $table
 }
 
-# The ports that the row of a VLAN names, or none: "T Eth1/1/5" (a port), "A Po10" (a port channel).
+# The number of the VLAN that the table marks with a star, the default one of the switch, or 0 when it marks none.
+function Get-SwitchDefaultVlan {
+    param($Answer)
+    if (-not (Test-SwitchAnswer -Answer $Answer)) { return 0 }
+    foreach ($line in @($Answer.Lines)) { if ($line -match '^[@MRPCI\s]*\*[@MRPCI\s]*\s(\d+)\s+(Active|Inactive)\b') { return [int]$Matches[1] } }
+    return 0
+}
+
+# The ports that the row of a VLAN names, or none: "T Eth1/1/5" (a port), "A Po10" (a port channel). Two switches that work
+# as a pair (VLT) are linked by port channel 1000, which OS10 itself puts into every VLAN: when each VLAN of the table names
+# it, it says nothing about who uses this one.
 function Get-SwitchVlanUsers {
+    param([hashtable]$Table, [int]$Vlan)
+    $link = '(?i)\APo[a-z-]*\s?1000\z'
+    $each = @(foreach ($row in $Table.Values) { @(Get-SwitchRowPorts -Row $row | Where-Object { $_ -match $link }).Count })
+    $pair = ($each -notcontains 0)
+    return @(Get-SwitchRowPorts -Row $Table[$Vlan] | Where-Object { -not ($pair -and $_ -match $link) })
+}
+
+# The names of ports and port channels in the text of a row, one by one: "Eth1/1/5,1/1/20-1/1/24" names a port and a range.
+function Get-SwitchRowPorts {
     param([string]$Row)
-    return @([regex]::Matches($Row, '(?i)\b(Eth|Po)[a-z-]*\s?\d[\d/:,-]*') | ForEach-Object { "$($_.Value)".TrimEnd(',') })
+    foreach ($group in [regex]::Matches($Row, '(?i)\b((?:Eth|Po)[a-z-]*\s?)(\d[\d/:,-]*)')) {
+        foreach ($one in @($group.Groups[2].Value -split ',' | Where-Object { $_ })) { "$($group.Groups[1].Value)$one" }
+    }
 }
 
 # The classes of a policy block: the name of each class with its settings, as @{ Name; Lines }. In a policy the
@@ -139,56 +168,85 @@ function Get-SwitchBlockName {
     return ("$($Block.Head)" -split '\s+')[-1]
 }
 
-# The priorities that a policy of the kind network-qos pauses.
-function Get-SwitchPaused {
+# The classes of a policy of the kind network-qos that pause, each with the priorities that it pauses: the word alone, or
+# with sizes of its buffers after it.
+function Get-SwitchPauseClasses {
     param($Block)
-    $classes = @(Get-SwitchPolicyClasses -Block $Block | Where-Object { $_.Lines -contains 'pause' })
-    return @($classes | ForEach-Object { ConvertFrom-SwitchList -Text (Get-SwitchValue -Lines $_.Lines -Words 'pfc-cos') } | Sort-Object -Unique)
+    foreach ($class in @(Get-SwitchPolicyClasses -Block $Block)) {
+        if (@($class.Lines | Where-Object { $_ -match '\Apause\b' }).Count -eq 0) { continue }
+        @{ Class = $class.Name; Cos = @(ConvertFrom-SwitchList -Text (Get-SwitchValue -Lines $class.Lines -Words 'pfc-cos')) }
+    }
 }
 
-# The classes of a policy of the kind queuing, each with its share and the profile that marks congestion.
+# The classes of a policy of the kind queuing, each with its share, the profile that marks congestion, and the lines that
+# say anything else (served strictly first, a limit): with them the share is not all that decides.
 function Get-SwitchShareClasses {
     param($Block)
     foreach ($class in @(Get-SwitchPolicyClasses -Block $Block)) {
         $percent = Get-SwitchValue -Lines $class.Lines -Words 'bandwidth percent'
-        @{ Class = $class.Name; Percent = $percent; Profile = (Get-SwitchValue -Lines $class.Lines -Words 'random-detect') }
+        $other = @($class.Lines | Where-Object { $_ -notmatch '\A(bandwidth percent \d+|random-detect \S+)\z' })
+        @{ Class = $class.Name; Percent = $percent; Profile = (Get-SwitchValue -Lines $class.Lines -Words 'random-detect'); Other = $other }
     }
 }
 
-# The settings of the switch as a whole that the storage needs, from its blocks: @{ Pfc; Queues; Shares; Ecn; Maps;
-# Trust; Ets }. Pfc: the policies of the kind network-qos, by name, each with the priorities it pauses. Queues: the
-# classes of the kind queuing, by name, each with its queue. Shares: the policies of the kind queuing, by name, each
-# with the share and the congestion profile of each of its classes. Ecn: the profiles that mark congestion. Maps:
-# the maps from traffic class to queue, by name. Trust and Ets: what the block "system qos" sets for every port.
+# A map of eight numbers (priorities, or traffic classes) from its lines, "<word> N <words> LIST": the number that each of
+# the eight goes to, in their order. $null when the map does not name each of them once: how the switch then treats the
+# others is not said there, and nothing is guessed.
+function ConvertFrom-SwitchMap {
+    param([string[]]$Lines, [string]$Form)
+    $to = @{}
+    foreach ($line in @($Lines)) {
+        if ($line -notmatch $Form) { return $null }
+        $target = [int]$Matches[1]
+        foreach ($one in @(ConvertFrom-SwitchList -Text $Matches[2])) {
+            if ($to.ContainsKey($one)) { return $null }
+            $to[$one] = $target
+        }
+    }
+    $all = @(0..7 | Where-Object { $to.ContainsKey($_) } | ForEach-Object { $to[$_] })
+    if ($all.Count -ne 8) { return $null }
+    return $all
+}
+
+# The lines of "system qos", which hold for every port, that say nothing about the settings of the storage beyond what is
+# read from them: the trust map, the shares switched on or off, and the sizes of buffers.
+$script:SwitchSystemKnown = '\A(no )?(trust-map dot1p \S+|ets mode (on|off)|(pfc|buffer)-\S.*)\z'
+
+# The settings of the switch as a whole that the storage needs, from its blocks: @{ Pfc; Groups; Queues; Shares; Ecn; Maps;
+# Trusts; Trust; Ets; System }. Pfc: the policies of the kind network-qos, by name, each with its classes that pause.
+# Groups: the classes of that kind, by name, each with its traffic classes. Queues: the classes of the kind queuing, by
+# name, each with its queue. Shares: the policies of the kind queuing, by name, each with its classes. Ecn: the profiles
+# that mark congestion. Maps: the maps from traffic class to queue, and Trusts: those from priority to traffic class, by
+# name, each as ConvertFrom-SwitchMap gives it. Trust, Ets and System: what "system qos" sets for every port, System the
+# lines of it that the task does not judge.
 function ConvertFrom-SwitchQos {
     param([string[]]$Lines)
-    $qos = @{ Pfc = @{}; Queues = @{}; Shares = @{}; Ecn = @(); Maps = @{}; Trust = ''; Ets = $false }
-    foreach ($b in @(Get-SwitchBlocks -Lines $Lines -Start 'policy-map\s+type\s+network-qos')) {
-        $qos.Pfc[(Get-SwitchBlockName -Block $b)] = @(Get-SwitchPaused -Block $b)
-    }
-    foreach ($b in @(Get-SwitchBlocks -Lines $Lines -Start 'class-map\s+type\s+queuing')) {
-        $qos.Queues[(Get-SwitchBlockName -Block $b)] = (Get-SwitchValue -Lines $b.Lines -Words 'match queue')
-    }
-    foreach ($b in @(Get-SwitchBlocks -Lines $Lines -Start 'policy-map\s+type\s+queuing')) {
-        $qos.Shares[(Get-SwitchBlockName -Block $b)] = @(Get-SwitchShareClasses -Block $b)
-    }
-    $marking = @(Get-SwitchBlocks -Lines $Lines -Start 'wred\s+\S' | Where-Object { $_.Lines -contains 'random-detect ecn' })
-    $qos.Ecn = @($marking | ForEach-Object { Get-SwitchBlockName -Block $_ })
-    foreach ($b in @(Get-SwitchBlocks -Lines $Lines -Start 'qos-map\s+traffic-class')) { $qos.Maps[(Get-SwitchBlockName -Block $b)] = @($b.Lines) }
+    $qos = @{ Pfc = @{}; Groups = @{}; Queues = @{}; Shares = @{}; Ecn = @(); Maps = @{}; Trusts = @{ default = @(0..7) }
+        Trust = ''; Ets = $false; System = @() }
+    foreach ($b in @(Get-SwitchBlocks -Lines $Lines -Start '(class-map|policy-map|qos-map|trust|wred)\s')) { Add-SwitchQosBlock -Qos $qos -Block $b }
     $system = @(Get-SwitchBlocks -Lines $Lines -Start 'system\s+qos')
     if ($system.Count -eq 0) { return $qos }
-    $qos.Trust = (Get-SwitchValue -Lines $system[-1].Lines -Words 'trust-map dot1p')
-    $qos.Ets = ($system[-1].Lines -contains 'ets mode on')
+    $all = @($system[-1].Lines)
+    $qos.Trust = (Get-SwitchValue -Lines $all -Words 'trust-map dot1p')
+    $qos.Ets = ($all -contains 'ets mode on')
+    $qos.System = @($all | Where-Object { $_ -notmatch $script:SwitchSystemKnown })
     return $qos
 }
 
-# The queue of a priority by a map from traffic class to queue: the line "queue N qos-group LIST" whose list holds
-# the priority. A switch that trusts the priority of a frame (dot1p) gives priorities 3 and 7 the traffic class of
-# the same number, by its own default map. '' when the map names no queue for it.
-function Get-SwitchQueue {
-    param([string[]]$Map, [int]$Priority)
-    foreach ($line in @($Map)) {
-        if ($line -match '\Aqueue\s+(\d+)\s+qos-group\s+(\S+)' -and @(ConvertFrom-SwitchList -Text $Matches[2]) -contains $Priority) { return "$($Matches[1])" }
+# Puts one block of the settings of the switch as a whole where it belongs (ConvertFrom-SwitchQos). A block of another
+# kind (an application, a control plane) says nothing about the storage and is left out.
+function Add-SwitchQosBlock {
+    param([hashtable]$Qos, $Block)
+    $name = Get-SwitchBlockName -Block $Block
+    $lines = @($Block.Lines)
+    $group = Get-SwitchValue -Lines $lines -Words 'match qos-group'
+    switch -Regex ($Block.Head) {
+        '\Apolicy-map\s+type\s+network-qos\s' { $Qos.Pfc[$name] = @(Get-SwitchPauseClasses -Block $Block) }
+        '\Aclass-map\s+type\s+network-qos\s' { $Qos.Groups[$name] = @(ConvertFrom-SwitchList -Text $group) }
+        '\Aclass-map\s+type\s+queuing\s' { $Qos.Queues[$name] = (Get-SwitchValue -Lines $lines -Words 'match queue') }
+        '\Apolicy-map\s+type\s+queuing\s' { $Qos.Shares[$name] = @(Get-SwitchShareClasses -Block $Block) }
+        '\Aqos-map\s+traffic-class\s' { $Qos.Maps[$name] = (ConvertFrom-SwitchMap -Lines $lines -Form '\Aqueue\s+(\d)\s+qos-group\s+(\S+)\z') }
+        '\Atrust\s+dot1p-map\s' { $Qos.Trusts[$name] = (ConvertFrom-SwitchMap -Lines $lines -Form '\Aqos-group\s+(\d)\s+dot1p\s+(\S+)\z') }
+        '\Awred\s' { if ($lines -contains 'random-detect ecn') { $Qos.Ecn += $name } }
     }
-    return ''
 }

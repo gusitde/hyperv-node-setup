@@ -75,7 +75,7 @@ function Undo-SwitchVlan {
     param($Talk, $Block)
     $table = ConvertFrom-SwitchVlans -Answer (Read-SwitchAnswer -Talk $Talk -Line 'show vlan | no-more')
     if ($null -eq $table -or -not $table.ContainsKey([int]$Block.Vlan)) { return }
-    $users = @(Get-SwitchVlanUsers -Row $table[[int]$Block.Vlan])
+    $users = @(Get-SwitchVlanUsers -Table $table -Vlan ([int]$Block.Vlan))
     if ($users.Count -gt 0) { Write-Line 'WARN' "VLAN $($Block.Vlan) stays: it names $(Get-FirewallFew -Items $users -Show 3)."; return }
     $null = Send-SwitchLine -Talk $Talk -Line 'configure terminal' -From '' -To 'config'
     $null = Send-SwitchLine -Talk $Talk -Line "no $($Block.Enter)" -From 'config' -To 'config'
@@ -105,21 +105,34 @@ function Get-SwitchSendDoubt {
 }
 
 # How a change that did not hold ended, once it was taken back or could not be: 'back', the switch shows what it showed
-# before anything was sent; or 'left', when it does not or was not read whole: the person is told what to do.
+# before anything was sent; or 'left', when it does not or was not read whole: the person is told what to do. While
+# lines of an earlier try may still be on that switch, the task does not say that none is left: it shows what it showed
+# before this try, and Write-SwitchLeft names the others.
 function Complete-SwitchBack {
-    param($Switch, $Sent)
+    param($Step, $Switch, $Sent)
     $name = Get-CablesShort -Text "$($Switch.Name)" -Max 30
     if ($Switch.Read.All) { $Sent.Differs = @(Compare-SwitchReads -Before $Sent.Was -After $Switch.Read) }
     if ($Switch.Read.All -and $Sent.Differs.Count -eq 0) {
         $Sent.State = 'back'
-        Write-Line 'OK' "${name}: nothing of the lines is left; it shows what it showed before."
+        $earlier = @(Get-SwitchUnsettled -Step $Step -Key "$($Switch.Key)").Count
+        if ($earlier -gt 0) { Write-Line 'INFO' "${name}: it shows what it showed before this try." }
+        else { Write-Line 'OK' "${name}: nothing of the lines is left; it shows what it showed before." }
         return
     }
-    $Sent.State = 'left'
+    $Sent.State = 'left'; $Sent.Said = $Step.Data.Try
     $now = 'what it has now was not read'
     if ($Switch.Read.All) { $now = "it differs from before in: $($Sent.Differs -join '; ')" }
     $say = "${name}: lines of this task may still be on it ($now). Choose r below: the task then reads it again and offers what is missing."
-    Write-ChapterTwoWrapped -Status 'WARN' -Text "$say The lines to take them back by hand are in $(Get-SwitchFileSaid -Path $Sent.File)."
+    Write-ChapterTwoWrapped -Status 'WARN' -Text "$say $(Get-SwitchByHand -Sent $Sent)"
+}
+
+# Says that a send was stopped while its lines were typed (Ctrl+C, or an error): how it ended is not known, and nothing was
+# taken back. It is said in the finally of the send, before anything else: after Ctrl+C nothing but that runs any more.
+function Write-SwitchStopped {
+    param($Step, $Sent)
+    $Sent.Said = $Step.Data.Try
+    $say = "$(Get-CablesShort -Text "$($Sent.Switch)" -Max 30): the sending was stopped. Lines of this task may be on it now, and none was taken back."
+    Write-ChapterTwoWrapped -Status 'WARN' -Text "$say $(Get-SwitchByHand -Sent $Sent)"
 }
 
 # The change itself, in an open conversation, once its file is saved: the lines, the read after them, and the taking back
@@ -134,20 +147,34 @@ function Complete-SwitchChange {
     if (-not $Sent.Why) {
         $Sent.State = 'held'
         $Sent.Differs = @(Compare-SwitchReads -Before $Sent.Was -After $Switch.Read)
-        Write-ChapterTwoWrapped -Status 'OK' -Text "${name}: sent and read back. Before and after differ in: $($Sent.Differs -join '; ')."
+        $save = 'It is not saved for the next start of the switch: its people do that.'
+        Write-ChapterTwoWrapped -Status 'OK' -Text "${name}: sent and read back. Before and after differ in: $($Sent.Differs -join '; '). $save"
         return
     }
-    Write-ChapterTwoWrapped -Status 'WARN' -Text "${name}: $($Sent.Why).$(@('', ' The lines are taken back.')[[int]$Talk.Open])"
+    $back = @('', ' The lines are taken back.')[[int]($Talk.Open -and @($typed.Left).Count -gt 0)]
+    Write-ChapterTwoWrapped -Status 'WARN' -Text "${name}: $($Sent.Why).$back"
     Undo-SwitchBlocks -Talk $Talk -Left $typed.Left
     $null = Read-SwitchAgain -Talk $Talk -Step $Step -File $File -Switch $Switch
-    Complete-SwitchBack -Switch $Switch -Sent $Sent
+    Complete-SwitchBack -Step $Step -Switch $Switch -Sent $Sent
+}
+
+# The record of a send, which stands before its first line is typed: @{ Switch; Key; Try; Said; Ports; File; Was; State; Why;
+# Differs }, State 'open' until it is known. What the switch showed is saved first, with the lines and the lines that take
+# them back (File).
+function New-SwitchSent {
+    param($Step, $Switch, $Change)
+    $sent = @{ Switch = "$($Switch.Name)"; Key = "$($Switch.Key)"; Try = $Step.Data.Try; Said = 0; Was = $Switch.Read; State = 'open'; Why = ''
+        Ports = @($Change.Blocks | Where-Object { -not $_.Vlan } | ForEach-Object { $_.Place }); Differs = @()
+        File = (Save-SwitchBefore -Switch $Switch -Change $Change) }
+    $saved = "Saved before anything is sent: what $(Get-CablesShort -Text $sent.Switch -Max 30) showed, the lines, and the lines that take them back, in"
+    Write-ChapterTwoWrapped -Status 'OK' -Text "$saved $(Get-SwitchFileSaid -Path $sent.File)."
+    $Step.Data.Sent = @($Step.Data.Sent) + @($sent)
+    return $sent
 }
 
 # Sends the lines of one switch, after its name was typed: the ports are heard once more first (a port whose cable
-# moved gets nothing); then one conversation, in which nothing is sent when Get-SwitchHold names a reason. What the
-# switch showed is saved with the lines and the lines that take them back, and the record of the send stands before
-# the first line is typed: @{ Switch; Key; Try; Lines; File; Was; State; Why; Differs }, State 'open' until it is known.
-# When nothing was sent although the name was typed, Unsent of the switch keeps the reason: the task then fails.
+# moved gets nothing); then one conversation, in which nothing is sent when Get-SwitchHold names a reason. When nothing
+# was sent although the name was typed, Unsent of the switch keeps the reason: the task then fails.
 function Send-SwitchChange {
     param($Ctx, $Step, $File, $Switch, $Change)
     $name = Get-CablesShort -Text "$($Switch.Name)" -Max 30
@@ -157,16 +184,21 @@ function Send-SwitchChange {
         return
     }
     Write-Line 'INFO' "The lines are sent to $name now: ssh asks the password once more."
+    $sent = $null
     $talk = Open-SwitchTalk -Address $Switch.Address -User $Switch.User
+    $in = $talk.Open
     try {
         $Switch.Unsent = Get-SwitchHold -Talk $talk -Switch $Switch
-        if ($Switch.Unsent) { Write-ChapterTwoWrapped -Status 'WARN' -Text "Nothing was sent to ${name}: $($Switch.Unsent)."; return }
-        $sent = @{ Switch = "$($Switch.Name)"; Key = "$($Switch.Key)"; Try = $Step.Data.Try; Lines = @($Change.Send); Was = $Switch.Read
-            File = (Save-SwitchBefore -Switch $Switch -Change $Change); State = 'open'; Why = ''; Differs = @() }
-        $saved = "Saved before anything is sent: what $name showed, the lines, and the lines that take them back, in"
-        Write-ChapterTwoWrapped -Status 'OK' -Text "$saved $(Get-SwitchFileSaid -Path $sent.File)."
-        $Step.Data.Sent = @($Step.Data.Sent) + @($sent)
+        if ($Switch.Unsent) {
+            Write-ChapterTwoWrapped -Status 'WARN' -Text "Nothing was sent to ${name}: $($Switch.Unsent)."
+            if (-not $in) { Wait-SwitchEnter }
+            return
+        }
+        $sent = New-SwitchSent -Step $Step -Switch $Switch -Change $Change
         Complete-SwitchChange -Talk $talk -Step $Step -File $File -Switch $Switch -Change $Change -Sent $sent
     }
-    finally { $null = Close-SwitchTalk -Talk $talk }
+    finally {
+        if ($sent -and $sent.State -eq 'open') { Write-SwitchStopped -Step $Step -Sent $sent }
+        $null = Close-SwitchTalk -Talk $talk
+    }
 }

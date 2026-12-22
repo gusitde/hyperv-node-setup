@@ -16,16 +16,38 @@ function Read-SwitchAgain {
     return @($Step.Data.Rows | Where-Object { "$($_.Key)" -eq "$($Switch.Key)" })
 }
 
-# A send whose lines may be left on its switch counts as left until a later read of this run settles it: every setting
-# of that switch reads OK now ('held'), or it shows again what it showed before that send ('back').
+# The sends of this run whose lines may still be on their switch: 'open', how it ended is not known, or 'left'. $Key: only
+# those to one switch.
+function Get-SwitchUnsettled {
+    param($Step, [string]$Key = '')
+    return @($Step.Data.Sent | Where-Object { @('open', 'left') -contains $_.State -and (-not $Key -or $_.Key -eq $Key) })
+}
+
+# A send whose lines may be left on its switch counts as left until a later read of this run settles it: the switch shows
+# again what it showed before that send ('back'), or every port that got its lines is a storage port of this try too, and
+# every setting of that switch reads OK ('held'). A read of other ports says nothing about the ports of that send.
 function Update-SwitchSent {
     param($Step)
-    foreach ($sent in @($Step.Data.Sent | Where-Object { @('open', 'left') -contains $_.State })) {
+    foreach ($sent in @(Get-SwitchUnsettled -Step $Step)) {
         $switch = $Step.Data.Switches[$sent.Key]
         if (-not $switch -or -not $switch.Read.All) { continue }
-        $open = @($Step.Data.Rows | Where-Object { "$($_.Key)" -eq $sent.Key -and "$($_.Result)" -ne 'OK' })
-        if ($open.Count -eq 0) { $sent.State = 'held'; continue }
-        if (@(Compare-SwitchReads -Before $sent.Was -After $switch.Read).Count -eq 0) { $sent.State = 'back' }
+        if (@(Compare-SwitchReads -Before $sent.Was -After $switch.Read).Count -eq 0) { $sent.State = 'back'; continue }
+        $rows = @($Step.Data.Rows | Where-Object { "$($_.Key)" -eq $sent.Key })
+        $open = @($rows | Where-Object { "$($_.Result)" -ne 'OK' })
+        $elsewhere = @($sent.Ports | Where-Object { @($rows | ForEach-Object { "$($_.SwitchPort)" }) -notcontains $_ })
+        if ($rows.Count -gt 0 -and $open.Count -eq 0 -and $elsewhere.Count -eq 0) { $sent.State = 'held' }
+    }
+}
+
+# Names each send whose lines may still be on their switch, with its ports and the file that holds the lines to take them
+# back: at the end of a try, for the sends of the tries before it. The try that made a send says so itself (Said).
+function Write-SwitchLeft {
+    param($Step)
+    foreach ($sent in @(Get-SwitchUnsettled -Step $Step | Where-Object { $_.Said -ne $Step.Data.Try })) {
+        $sent.Said = $Step.Data.Try
+        $where = "$(Get-CablesShort -Text "$($sent.Switch)" -Max 30) (port $($sent.Ports -join ', '))"
+        $say = "Lines that this task sent in try $($sent.Try) may still be on ${where}."
+        Write-ChapterTwoWrapped -Status 'WARN' -Text "$say $(Get-SwitchByHand -Sent $sent)"
     }
 }
 
@@ -53,14 +75,16 @@ function Get-SwitchHeardLines {
     return $lines
 }
 
-# Why the task failed, or '': lines that may be left on a switch; a change of this try that did not hold; lines whose
-# switch was named and that were not sent; and a switch that was not read (no sign-in, another switch, a connection
-# that broke). The WARN lines above say why, and after such a failure the task can be tried again at once.
+# Why the task failed, or '': lines that may be left on a switch; a change of this try that did not hold; two ports that may
+# have been chosen in the other order; lines whose switch was named and that were not sent; and a switch that was not
+# read (no sign-in, another switch, a connection that broke). The WARN lines above say why, and after such a failure
+# the task can be tried again at once.
 function Get-SwitchStepFault {
     param($Step)
     $see = 'see the WARN lines'
     $left = Get-SwitchSentCount -Step $Step -State 'open', 'left'
     if ($left -gt 0) { return "lines may still be on $left switch(es): $see" }
+    if ($Step.Data.Crossed) { return "the two ports may have been chosen in the other order: $see" }
     $back = Get-SwitchSentCount -Step $Step -State 'back' -Try $Step.Data.Try
     if ($back -gt 0) { return "the lines did not hold on $back switch(es), and none is left there: $see" }
     $unsent = @($Step.Data.Switches.Values | Where-Object { $_.Unsent }).Count

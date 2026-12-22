@@ -1,91 +1,142 @@
 # Task 13.7, the shares of a port and the marking of congestion, and the rows of the task. A share is read along
-# the way a switch with OS10 gives it: the priority of a frame is its traffic class; a map from traffic class to
-# queue names the queue; a class of the kind queuing stands for that queue; a policy of the kind queuing gives the
-# class its share, and the profile that marks congestion (ECN). All of these but their three lines at the port are
+# the way a switch with OS10 gives it: the trust map gives the priority of a frame its traffic class; a map from traffic
+# class to queue names the queue; a class of the kind queuing stands for that queue; a policy of the kind queuing gives
+# the class its share, and the profile that marks congestion (ECN). All of these but their three lines at the port are
 # settings of the switch as a whole: the task reads them and never changes them.
+# As in task 13.5, a share that the storage has only together with other traffic is not its share.
 
-# What a policy and a map give one priority: @{ Percent; Profile }, or $null when the way to its share breaks off
-# (the map names no queue for it, no class stands for the queue, or the policy does not hold the class).
+# The queue of each of the eight priorities, in their order, by a trust map and a map from traffic class to queue. Empty
+# when one of the two is not there or was not shown whole.
+function Get-SwitchQueues {
+    param($Qos, [string]$Trust, [string]$Map)
+    $groups = @($Qos.Trusts[$Trust])
+    $queues = @($Qos.Maps[$Map])
+    if ($groups.Count -ne 8 -or $queues.Count -ne 8) { return @() }
+    return @($groups | ForEach-Object { $queues[$_] })
+}
+
+# What a policy gives one priority: @{ Percent; Profile; Alone }, or $null when the way to its share breaks off (no queue
+# is known for it, no class of the policy stands for that queue, or more than one does). Alone: no other priority goes
+# to its queue. $Queues: the queue of each priority (Get-SwitchQueues).
 function Get-SwitchShare {
-    param($Qos, [string]$Policy, [string]$Map, [int]$Priority)
-    $queue = Get-SwitchQueue -Map @($Qos.Maps[$Map]) -Priority $Priority
-    if (-not $queue) { return $null }
+    param($Qos, [string]$Policy, [object[]]$Queues, [int]$Priority)
+    if (@($Queues).Count -ne 8) { return $null }
+    $queue = "$($Queues[$Priority])"
     $classes = @($Qos.Queues.Keys | Where-Object { "$($Qos.Queues[$_])" -eq $queue })
-    $entry = @(@($Qos.Shares[$Policy]) | Where-Object { $_ -and $classes -contains "$($_.Class)" } | Select-Object -First 1)
-    if ($entry.Count -eq 0) { return $null }
-    return @{ Percent = [int]("0$($entry[0].Percent)" -replace '\D', ''); Profile = "$($entry[0].Profile)" }
+    $entry = @(@($Qos.Shares[$Policy]) | Where-Object { $_ -and $classes -contains "$($_.Class)" })
+    if ($entry.Count -ne 1) { return $null }
+    return @{ Percent = [int]("0$($entry[0].Percent)" -replace '\D', ''); Profile = "$($entry[0].Profile)"
+        Alone = (@($Queues | Where-Object { "$_" -eq $queue }).Count -eq 1) }
 }
 
-# True when a policy and a map give the storage and the heartbeat of the cluster the shares that the plan asks.
+# True when a policy and a map give the storage and the heartbeat of the cluster the shares that the plan asks, each in a
+# queue of its own, and no class of the policy has a line that decides more than its share (served strictly first, a limit).
 function Test-SwitchSharesFit {
-    param($Qos, [string]$Policy, [string]$Map, $Wanted)
-    $storage = Get-SwitchShare -Qos $Qos -Policy $Policy -Map $Map -Priority $Wanted.Priority
-    $beat = Get-SwitchShare -Qos $Qos -Policy $Policy -Map $Map -Priority $Wanted.Beat
-    return ($storage -and $beat -and $storage.Percent -ge $Wanted.Share -and $beat.Percent -ge $Wanted.BeatShare)
+    param($Qos, [string]$Trust, [string]$Policy, [string]$Map, $Wanted)
+    $queues = @(Get-SwitchQueues -Qos $Qos -Trust $Trust -Map $Map)
+    $storage = Get-SwitchShare -Qos $Qos -Policy $Policy -Queues $queues -Priority $Wanted.Priority
+    $beat = Get-SwitchShare -Qos $Qos -Policy $Policy -Queues $queues -Priority $Wanted.Beat
+    if (-not $storage -or -not $beat -or -not $storage.Alone -or -not $beat.Alone) { return $false }
+    if (@(@($Qos.Shares[$Policy]) | Where-Object { @($_.Other).Count -gt 0 }).Count -gt 0) { return $false }
+    return ($storage.Percent -ge $Wanted.Share -and $beat.Percent -ge $Wanted.BeatShare)
 }
 
-# A policy and a map of the switch that give the shares of the plan: @{ Policy; Map }, or $null when it has none.
-function Get-SwitchSharesPair {
-    param($Qos, $Wanted)
-    foreach ($policy in @($Qos.Shares.Keys | Sort-Object)) {
-        foreach ($map in @($Qos.Maps.Keys | Sort-Object)) {
-            if (Test-SwitchSharesFit -Qos $Qos -Policy $policy -Map $map -Wanted $Wanted) { return @{ Policy = "$policy"; Map = "$map" } }
-        }
+# True when the class of the storage in a policy names a profile of the switch that marks congestion.
+function Test-SwitchMarks {
+    param($Qos, [string]$Trust, [string]$Policy, [string]$Map, $Wanted)
+    $queues = @(Get-SwitchQueues -Qos $Qos -Trust $Trust -Map $Map)
+    $share = Get-SwitchShare -Qos $Qos -Policy $Policy -Queues $queues -Priority $Wanted.Priority
+    return [bool]($share -and $share.Profile -and @($Qos.Ecn) -contains $share.Profile)
+}
+
+# The policies and maps of the switch that give the shares of the plan, each as @{ Policy; Map }. A policy or a map that
+# the port has already is kept: only pairs with it count. Of several, those that also mark congestion.
+function Get-SwitchSharesPairs {
+    param($Port, $Switch, $Wanted)
+    $about = @{ Qos = $Switch.Qos; Trust = (Get-SwitchTrustName -Port $Port -Switch $Switch); Wanted = $Wanted }
+    $policies = @($Switch.Qos.Shares.Keys | Where-Object { -not "$($Port.Queuing)" -or $_ -eq "$($Port.Queuing)" } | Sort-Object)
+    $maps = @($Switch.Qos.Maps.Keys | Where-Object { -not "$($Port.QosMap)" -or $_ -eq "$($Port.QosMap)" } | Sort-Object)
+    $pairs = @(foreach ($policy in $policies) {
+            foreach ($map in $maps) { if (Test-SwitchSharesFit @about -Policy $policy -Map $map) { @{ Policy = "$policy"; Map = "$map" } } }
+        })
+    $marking = @($pairs | Where-Object { Test-SwitchMarks @about -Policy $_.Policy -Map $_.Map })
+    if ($marking.Count -gt 0) { return $marking }
+    return $pairs
+}
+
+# Why no line for the shares can be named, as a judgement: the port has a policy or a map that does not give them, the
+# switch has none that does, or it has several and only its own people know which is the one for the storage.
+function Get-SwitchSharesRefusal {
+    param($Port, [object[]]$Pairs, [string]$Need)
+    $set = @("$($Port.Queuing)", "$($Port.QosMap)" | Where-Object { $_ })
+    if (@($Pairs).Count -gt 1) {
+        $names = Get-FirewallFew -Items @($Pairs | ForEach-Object { "$($_.Policy) with $($_.Map)" }) -Show 3
+        $many = "the switch has $(@($Pairs).Count) pairs of policy and map for them ($names): its people choose"
+        return (New-SwitchJudgement -Result 'MISSING' -Has $many -Fix 'switch')
     }
-    return $null
+    $wrong = "the port has $($set -join ' and '), which does not give $Need, or not in a way that this task can judge"
+    if ($set.Count -gt 0) { return (New-SwitchJudgement -Result 'DIFFERENT' -Has $wrong -Fix 'switch') }
+    return (New-SwitchJudgement -Result 'MISSING' -Has "the switch has no policy and map that give $Need" -Fix 'switch')
 }
 
-# The shares of the port: switched on, with a policy and a map that give the storage and the heartbeat their shares.
+# The shares of the port: switched on, with a policy and a map that give the storage and the heartbeat their shares, each
+# in a queue of its own. Lines are named only when exactly one policy and map of the switch would do.
 function Get-SwitchSharesJudgement {
     param($Port, $Switch, $Wanted)
     $unread = Get-SwitchUnread -Port $Port -Switch $Switch
     if ($unread) { return $unread }
-    $need = "priority $($Wanted.Priority) $($Wanted.Share) percent or more, priority $($Wanted.Beat) $($Wanted.BeatShare) percent or more"
-    if (Test-SwitchSharesFit -Qos $Switch.Qos -Policy "$($Port.Queuing)" -Map "$($Port.QosMap)" -Wanted $Wanted) {
-        $on = ($Port.Ets -or $Switch.Qos.Ets)
-        if ($on) { return (New-SwitchJudgement -Result 'OK' -Has "on, with the policy $($Port.Queuing) and the map $($Port.QosMap) ($need)") }
-        return (New-SwitchJudgement -Result 'MISSING' -Has 'not switched on at the port' -Fix 'port' -Send @('ets mode on') -Undo @('no ets mode on'))
-    }
-    $pair = Get-SwitchSharesPair -Qos $Switch.Qos -Wanted $Wanted
-    if (-not $pair) { return (New-SwitchJudgement -Result 'MISSING' -Has "the switch has no policy and map that give $need" -Fix 'switch') }
-    $send = @("service-policy output type queuing $($pair.Policy)", "qos-map traffic-class $($pair.Map)")
-    $undo = @("no service-policy output type queuing $($pair.Policy)", "no qos-map traffic-class $($pair.Map)")
-    if ("$($Port.Queuing)") { $undo[0] = "service-policy output type queuing $($Port.Queuing)" }
-    if ("$($Port.QosMap)") { $undo[1] = "qos-map traffic-class $($Port.QosMap)" }
-    if (-not ($Port.Ets -or $Switch.Qos.Ets)) { $send += 'ets mode on'; $undo += 'no ets mode on' }
-    $set = ("$($Port.Queuing)" -or "$($Port.QosMap)")
-    $said = @('no policy and map for the shares at the port', "its policy and map do not give $need")[[int][bool]$set]
-    return (New-SwitchJudgement -Result @('MISSING', 'DIFFERENT')[[int][bool]$set] -Has $said -Fix 'port' -Send $send -Undo $undo)
+    $need = "priority $($Wanted.Priority) alone $($Wanted.Share) percent or more, priority $($Wanted.Beat) alone $($Wanted.BeatShare) percent or more"
+    $pairs = @(Get-SwitchSharesPairs -Port $Port -Switch $Switch -Wanted $Wanted)
+    if ($pairs.Count -ne 1) { return (Get-SwitchSharesRefusal -Port $Port -Pairs $pairs -Need $need) }
+    $policy = "service-policy output type queuing $($pairs[0].Policy)"; $map = "qos-map traffic-class $($pairs[0].Map)"
+    $parts = @()
+    if (-not "$($Port.Queuing)") { $parts += @{ Said = 'no policy for the shares at the port'; Send = $policy; Undo = "no $policy" } }
+    if (-not "$($Port.QosMap)") { $parts += @{ Said = 'no map to the queues'; Send = $map; Undo = "no $map" } }
+    if (-not ($Port.Ets -or $Switch.Qos.Ets)) { $parts += @{ Said = 'not switched on at the port'; Send = 'ets mode on'; Undo = 'no ets mode on' } }
+    if ($parts.Count -gt 0) { return (Join-SwitchParts -Parts $parts) }
+    return (New-SwitchJudgement -Result 'OK' -Has "on, with the policy $($pairs[0].Policy) and the map $($pairs[0].Map) ($need)")
 }
 
 # The marking of congestion (ECN) for the storage: the class of the storage in the policy of the shares names a
 # profile that marks congestion. It is a setting of the switch as a whole: the row says what is missing, and
-# nothing is sent. The policy is the one of the port, or, before the port has one, the one that the task would name.
+# nothing is sent. The policy is the one of the port, or, before the port has one, the one that the task would name:
+# the marking then comes with that policy and its map, and it is not on before the port has both.
 function Get-SwitchEcnJudgement {
     param($Port, $Switch, $Wanted)
     $unread = Get-SwitchUnread -Port $Port -Switch $Switch
     if ($unread) { return $unread }
-    $policy = "$($Port.Queuing)"; $map = "$($Port.QosMap)"
-    $pair = Get-SwitchSharesPair -Qos $Switch.Qos -Wanted $Wanted
-    if (-not (Test-SwitchSharesFit -Qos $Switch.Qos -Policy $policy -Map $map -Wanted $Wanted) -and $pair) { $policy = $pair.Policy; $map = $pair.Map }
-    $share = Get-SwitchShare -Qos $Switch.Qos -Policy $policy -Map $map -Priority $Wanted.Priority
-    if (-not $share) { return (New-SwitchJudgement -Result 'MISSING' -Has 'the switch has no class for the storage in a policy of the shares' -Fix 'switch') }
-    $marks = ($share.Profile -and @($Switch.Qos.Ecn) -contains $share.Profile)
-    if ($marks) { return (New-SwitchJudgement -Result 'OK' -Has "on, by the profile $($share.Profile)") }
-    return (New-SwitchJudgement -Result 'MISSING' -Has "the class of the storage in the policy $policy names no profile that marks congestion" -Fix 'switch')
+    $pairs = @(Get-SwitchSharesPairs -Port $Port -Switch $Switch -Wanted $Wanted)
+    $pair = @{ Policy = "$($Port.Queuing)"; Map = "$($Port.QosMap)" }
+    if ($pairs.Count -gt 0) { $pair = $pairs[0] }
+    $queues = @(Get-SwitchQueues -Qos $Switch.Qos -Trust (Get-SwitchTrustName -Port $Port -Switch $Switch) -Map $pair.Map)
+    $share = Get-SwitchShare -Qos $Switch.Qos -Policy $pair.Policy -Queues $queues -Priority $Wanted.Priority
+    if (-not $share) { return (New-SwitchJudgement -Result 'MISSING' -Has 'no class for the storage was found in a policy of the shares' -Fix 'switch') }
+    if (-not $share.Profile -or @($Switch.Qos.Ecn) -notcontains $share.Profile) {
+        $none = "the class of the storage in the policy $($pair.Policy) names no profile that marks congestion"
+        return (New-SwitchJudgement -Result 'MISSING' -Has $none -Fix 'switch')
+    }
+    $comes = "not on at the port: it comes with the policy $($pair.Policy) and its map (the profile $($share.Profile))"
+    if (-not "$($Port.Queuing)" -or -not "$($Port.QosMap)") { return (New-SwitchJudgement -Result 'MISSING' -Has $comes -Fix 'port') }
+    return (New-SwitchJudgement -Result 'OK' -Has "on, by the profile $($share.Profile)")
 }
 
-# The six judgements of one port, in the order of the settings of task 13.6.
+# The six judgements of one port, in the order of the settings of task 13.6. When lines of the port would be offered and
+# its untagged frames go to another VLAN than the default one of the switch, something may use that VLAN today, this
+# server too: the row of the port says so, and leaves the port to the people of the network.
 function Get-SwitchJudgements {
     param($Target, $Switch, $Wanted, [bool]$Two)
     $port = $Switch.Ports["$($Target.SwitchPort)"]
     if (-not $port) { $port = @{ Read = $false } }
-    Get-SwitchVlanJudgement -Switch $Switch -Wanted $Wanted -Two $Two
-    Get-SwitchPortJudgement -Port $port -Wanted $Wanted
-    Get-SwitchFrameJudgement -Port $port -Wanted $Wanted
-    Get-SwitchPfcJudgement -Port $port -Switch $Switch -Wanted $Wanted
-    Get-SwitchSharesJudgement -Port $port -Switch $Switch -Wanted $Wanted
-    Get-SwitchEcnJudgement -Port $port -Switch $Switch -Wanted $Wanted
+    $all = @((Get-SwitchVlanJudgement -Switch $Switch -Wanted $Wanted -Two $Two -Port "$($port.Port)"),
+        (Get-SwitchPortJudgement -Port $port -Switch $Switch -Wanted $Wanted),
+        (Get-SwitchFrameJudgement -Port $port -Wanted $Wanted), (Get-SwitchPfcJudgement -Port $port -Switch $Switch -Wanted $Wanted),
+        (Get-SwitchSharesJudgement -Port $port -Switch $Switch -Wanted $Wanted), (Get-SwitchEcnJudgement -Port $port -Switch $Switch -Wanted $Wanted))
+    if (-not $port.Read -or $null -eq $Switch.Vlans -or $all[1].Fix -eq 'switch') { return $all }
+    $untagged = Get-SwitchUntagged -Port $port -Switch $Switch
+    $lines = @($all | Where-Object { $_.Fix -eq 'port' }).Count
+    $used = "untagged frames go to VLAN $untagged, which the switch does not mark as its default one: something may use it"
+    if ($lines -gt 0 -and $untagged -ne [int]$Switch.DefaultVlan) { $all[1] = New-SwitchJudgement -Result 'DIFFERENT' -Has $used -Fix 'switch' }
+    return $all
 }
 
 # One row of the task, from the judgement of one setting of one storage port. $About: @{ Target; Switch; Wanted }.

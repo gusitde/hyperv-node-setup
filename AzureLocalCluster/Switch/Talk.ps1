@@ -8,14 +8,16 @@
 
 # How long a switch may take, in seconds. Whole: from the start of ssh to the first prompt (a person compares the
 # fingerprint and types the password in that time), and from a typed line to the next prompt. Silent: without any sign,
-# once it has spoken or a line was typed. End: for ssh to end. Quiet, in thousandths of a second: a prompt after which
-# nothing more came for this long is the end of an answer.
-$script:SwitchWaits = @{ Whole = 300; Silent = 60; End = 5; Quiet = 200 }
+# once it has spoken or a line was typed. Hidden: without any sign, once its prompt came and a message of the switch stands
+# behind it. End: for ssh to end. Quiet, in thousandths of a second: a prompt after which nothing more came for this long is
+# the end of an answer.
+$script:SwitchWaits = @{ Whole = 300; Silent = 60; Hidden = 3; End = 5; Quiet = 200 }
 
 # The forms: the prompt as the last line that was written, and a line in which the switch says that it did not take
-# what was typed. A warning is no refusal: what was typed is in effect, and the read after a change judges it.
+# what was typed: "% Error: Unrecognized command.", and also "Illegal command line", without a percent sign. A warning
+# is no refusal: what was typed is in effect, and the read after a change judges it.
 $script:SwitchPromptForm = '\A([\w+\-.:/\[\]]+)((?:\([^()]+\)){0,3})[#>] ?\z'
-$script:SwitchRefusalForm = '\A\s*%(?!\s*(Warning|Info))|\A\s*(Syntax error|Error:|Invalid input|Incomplete command|Ambiguous command)'
+$script:SwitchRefusalForm = '\A\s*(%(?!\s*(Warning|Info))|(Syntax error|Error|Illegal|Invalid|Incomplete|Ambiguous|Unrecognized)\b)'
 
 # A text that a switch wrote, without the codes that a terminal does not show (colour, cursor, title).
 function ConvertTo-SwitchPlain {
@@ -41,6 +43,25 @@ function Get-SwitchPrompt {
     return @{ Name = "$($Matches[1])"; Mode = "$($Matches[2])" -replace '\A\(|\)\z', '' }
 }
 
+# True when the switch showed its prompt below the typed line, and something came after it, for example a message about the
+# link of the port that was just set: the prompt is then not the last thing that was written.
+function Test-SwitchPromptHidden {
+    param($Talk)
+    if (-not $Talk.Name) { return $false }
+    $plain = ConvertTo-SwitchPlain -Text $Talk.Said
+    $typed = $plain.IndexOf("`n")
+    return ($typed -ge 0 -and $plain.Substring($typed + 1) -cmatch "(?m)^$([regex]::Escape($Talk.Name))(\([^()]+\)){0,3}[#>]")
+}
+
+# Types an empty line, once, to a switch whose prompt is hidden: it changes nothing, and the switch shows its prompt again.
+# Returns whether the line was typed.
+function Show-SwitchPrompt {
+    param($Talk, [double]$Silent)
+    if ($Silent -lt $script:SwitchWaits.Hidden -or -not (Test-SwitchPromptHidden -Talk $Talk)) { return $false }
+    try { Write-ChapterTwoSwitchWire -Wire $Talk.Wire -Text "`n" } catch { $null = $_ }
+    return $true
+}
+
 # Waits until the switch shows its prompt and writes nothing after it. Returns $true, with the name and the place of the
 # switch in the conversation; or $false when ssh ended or no prompt came in time: the conversation is then over, and
 # Why says which of the two it was.
@@ -48,6 +69,7 @@ function Wait-SwitchPrompt {
     param($Talk)
     $whole = [System.Diagnostics.Stopwatch]::StartNew()
     $silent = [System.Diagnostics.Stopwatch]::StartNew()
+    $shown = $false
     $Talk.Why = 'no prompt came in time'
     while ($whole.Elapsed.TotalSeconds -lt $script:SwitchWaits.Whole) {
         $prompt = Get-SwitchPrompt -Text $Talk.Said -Name $Talk.Name
@@ -55,6 +77,7 @@ function Wait-SwitchPrompt {
         if ($null -eq $came) { $Talk.Why = 'the connection ended'; break }
         if ("$came" -ne '') { $Talk.Said += $came; $silent.Restart(); continue }
         if ($prompt) { $Talk.Name = $prompt.Name; $Talk.Mode = $prompt.Mode; $Talk.Why = ''; return $true }
+        if (-not $shown) { $shown = Show-SwitchPrompt -Talk $Talk -Silent $silent.Elapsed.TotalSeconds }
         if ("$($Talk.Name)$($Talk.Said)" -and $silent.Elapsed.TotalSeconds -ge $script:SwitchWaits.Silent) { break }
     }
     $Talk.Open = $false
@@ -63,11 +86,13 @@ function Wait-SwitchPrompt {
 
 # Opens the conversation: ssh asks its own questions at the console, then the switch shows its first prompt. Returns
 # @{ Open; Why; Name; Mode; Said; Text; Wire }: Open is $false when no prompt came, and Why says why. Text is everything
-# that was typed and written, for the file that is saved before a change.
+# that was typed and written, for the file that is saved before a change. What was typed before ssh starts is dropped: it
+# must not answer ssh's own questions, least of all the one about a fingerprint that nobody has seen yet.
 function Open-SwitchTalk {
     param([string]$Address, [string]$User)
+    Clear-PendingInput
     $talk = @{ Open = $true; Why = ''; Name = ''; Mode = ''; Said = ''; Text = ''; Wire = (Open-ChapterTwoSwitchWire -Address $Address -User $User) }
-    if (Wait-SwitchPrompt -Talk $talk) { return $talk }
+    if (Wait-SwitchPrompt -Talk $talk) { Set-SwitchConsole -When 'again'; return $talk }
     $last = @(Get-SwitchTextLines -Text $talk.Said | Where-Object { $_ })
     $exit = Close-SwitchTalk -Talk $talk
     if ($talk.Why -eq 'the connection ended') { $talk.Why = "ssh ended with $exit before the switch showed its prompt" }
@@ -89,12 +114,14 @@ function Close-SwitchTalk {
 
 # Types one line and reads the answer: @{ Came; Lines; Refused }. Came: the prompt came back. Lines: what the switch wrote
 # between the typed line and that prompt. Refused: the line in which it says that it did not take what was typed, or ''.
+# The detail log names each line before it is typed: when the task is stopped at it, the log says at which one.
 function Read-SwitchAnswer {
     param($Talk, [string]$Line)
     $answer = @{ Came = $false; Lines = @(); Refused = '' }
     if (-not $Talk.Open) { return $answer }
     $at = "$($Talk.Name)$(@('', "($($Talk.Mode))")[[int][bool]$Talk.Mode])#"
     $Talk.Said = ''
+    Write-DetailLog -Kind 'FACT' -Text "typed to $at $Line"
     try { Write-ChapterTwoSwitchWire -Wire $Talk.Wire -Text "$Line`n" }
     catch { $Talk.Open = $false; $Talk.Why = 'the connection ended'; return $answer }
     $answer.Came = Wait-SwitchPrompt -Talk $Talk
@@ -109,7 +136,7 @@ function Read-SwitchAnswer {
     $Talk.Text += (@("$at $Line") + $lines + @('') -join "`n")
     $end = $answer.Refused
     if (-not $answer.Came) { $end = 'no answer came' }
-    Write-DetailLog -Kind 'FACT' -Text "typed to $at $Line$(@('', " | $end")[[int][bool]$end])"
+    if ($end) { Write-DetailLog -Kind 'FACT' -Text "the answer to '$Line': $end" }
     return $answer
 }
 
