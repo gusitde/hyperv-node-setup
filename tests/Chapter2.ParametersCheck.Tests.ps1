@@ -122,7 +122,7 @@ Describe 'Step 9, task 9.3: the parameters are read against what is there today'
         $null = Invoke-HVChkRun
         $text = Get-HVChkText
         $text | Should -Match 'FAIL P-8 MISSING: Azure has the name azl-new-kv taken: by another vault, or by a deleted one that still holds its name\.'
-        $text | Should -Match 'OK P-9 the storage account azlnewwitness is there already, in the resource group of the new cluster\.'
+        $text | Should -Match 'OK P-9 the storage account azlnewwitness is there already, in the resource group of the new cluster; it takes its access key\.'
         $global:HVLines.Clear()
         $global:HVPlan.Window = $false
         $out = Invoke-HVChkRun
@@ -207,11 +207,12 @@ Describe 'Step 9, task 9.3: the parameters are read against what is there today'
     }
 
     # Given time servers in the parameters that all answer a time query from this server; When task 9.3 runs; Then the
-    # line reads OK and names them; Given one that does not answer; Then it is MISSING and says which, and what sets it
-    # right; Given a parameters file that names none (written by an earlier version); Then it is MISSING and task 9.2
-    # is named; So that a new server never comes up without a clock that Azure and the directory accept; As measured by
-    # the lines and the rows.
-    It 'S-PCHK-10: every time server answers, or the line names the silent one; a file that names none is MISSING' {
+    # line reads OK and names them; Given one that does not answer; Then it is NOT CHECKED, never MISSING, and says which
+    # and why, for the way from this server may be closed where the way of the new servers is open; Given a parameters
+    # file that names none (written by an earlier version); Then it is MISSING and task 9.2 is named; So that a new
+    # server never comes up without a clock that Azure and the directory accept, and a time server that works is not
+    # called missing; As measured by the lines and the rows.
+    It 'S-PCHK-10: every time server answers, or the silent one is NOT CHECKED with the reason; a file that names none is MISSING' {
         Set-HVChkFile
         $null = Invoke-HVChkRun
         (Get-HVChkText) | Should -Match 'OK P-11 2 time server\(s\) answer: dc01\.corp\.example, dc02\.corp\.example'
@@ -219,7 +220,8 @@ Describe 'Step 9, task 9.3: the parameters are read against what is there today'
         $global:HVLines.Clear()
         $one = Invoke-HVChkRun
         $one.Rows[0].Result | Should -Be 'GAPS'
-        (Get-HVChkText) | Should -Match 'FAIL P-11 MISSING: dc02\.corp\.example does not answer a time query\. Name time servers that answer in task 9\.2'
+        $silent = 'WARN P-11 NOT CHECKED: no answer from dc02\.corp\.example \(error: 0x800705B4\)\. Check the time servers in task 9\.2, and UDP 123'
+        (Get-HVChkText) | Should -Match $silent
         Set-HVChkWorld
         Set-HVChkFile -Time @()
         $global:HVLines.Clear()

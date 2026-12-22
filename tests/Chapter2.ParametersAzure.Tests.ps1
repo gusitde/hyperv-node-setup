@@ -1,4 +1,4 @@
-# Step 9 of chapter 2, the names in Azure asked at once (S-PAZ-1 to S-PAZ-5), on the owner's word of 21 December 2026:
+# Step 9 of chapter 2, the names in Azure asked at once (S-PAZ-1 to S-PAZ-6), on the owner's word of 21 December 2026:
 # a customer who does not know a name, or makes a mistake, hears it when the name is typed, not an hour later. Task 9.2
 # lists the vaults and storage accounts of the resource group of the new cluster, and asks Azure about a name that is
 # typed (taken by somebody else: said and asked again). Nothing is made in Azure. Fictional names only. ASCII only.
@@ -51,9 +51,9 @@ Describe 'Step 9: the names in Azure are asked of Azure when they are typed' {
     }
 
     # Given the resource group of the new cluster holds the vaults kv-b and kv-a; When task 9.2 lists them and the second
-    # is chosen; Then kv-b is taken as there already, and Azure is not asked whether its name is free; So that a vault
-    # that the customer made beforehand is chosen, not typed; As measured by the list, the line, the file and the
-    # questions to Azure.
+    # is chosen; Then kv-b is taken as there already, with a line that says who reads whether it can be used, and Azure is
+    # not asked whether its name is free; So that a vault that the customer made beforehand is chosen, not typed, and is
+    # not taken for one that is ready; As measured by the list, the line, the file and the questions to Azure.
     It 'S-PAZ-2: the vaults of the resource group are listed; one that is chosen is taken as there already' {
         Mock Get-ChapterTwoAzureJson {
             $roles = @{ enableRbacAuthorization = $true }
@@ -64,7 +64,8 @@ Describe 'Step 9: the names in Azure are asked of Azure when they are typed' {
         $null = Invoke-AzRun -Vault '2'
         $list = '1\) kv-a \(there already\) 2\) kv-b \(there already\) 3\) A new vault: its name is typed'
         (($global:HVConsole -join ' ') -replace '\s+', ' ') | Should -Match $list
-        @(Get-HVLineMatch '^OK Taken: the vault kv-b, there already in the resource group\.$').Count | Should -Be 1
+        $said = 'OK Taken: the vault kv-b, there already in the resource group\. Task 9\.3 reads whether it can be used\.'
+        (($global:HVLines -join ' ') -replace '\s+', ' ') | Should -Match $said
         "$((Get-AzFile).cluster.vault)" | Should -Be 'kv-b'
         Should -Invoke Get-ChapterTwoAzureNameState -Times 0 -Exactly
         @(Get-ParametersAzureThere -Bag $script:Bag -Kind 'storage').Count | Should -Be 0
@@ -139,5 +140,42 @@ Describe 'Step 9: the names in Azure are asked of Azure when they are typed' {
         "$($wall.Result)|$($wall.Found)" | Should -Match '\ANOT CHECKED\|.*and its firewall refuses every network that it does not name: '
         (Get-CheckAzureLine -Id 'P-8' -File $file -Kind 'vault' -What 'vault' -Name 'kv-open').Result | Should -Be 'OK'
         (Get-ChapterTwoVaultFacts -Subscription 'sub-1' -Group 'rg-azl-new' -Name 'kv-off').Rbac | Should -BeTrue
+    }
+
+    # Given storage accounts of the resource group: one that refuses its access key; three that take it and are closed to
+    # the public network (its access off, a firewall, a perimeter); one that is open; and one of the kind that Azure gives
+    # no value for, because nobody set it; When task 9.3 reads line P-9 for each; Then the first reads MISSING, for the
+    # witness of a cluster signs in with that key, the next three NOT CHECKED, each with its reason, and the last two OK;
+    # one that Azure does not give reads NOT CHECKED; and the typed name of one that is there says that task 9.3 reads it;
+    # So that a storage account that the cluster could not use as its witness is never taken as ready; As measured by the
+    # result, what was found and the advice of the line.
+    It 'S-PAZ-6: a storage account that refuses its access key is MISSING in P-9, a closed one NOT CHECKED, an open one OK' {
+        $script:Accounts = @{ stnokey = @{ allowSharedKeyAccess = $false }; stoff = @{ publicNetworkAccess = 'Disabled' }
+            stwall = @{ networkAcls = @{ defaultAction = 'Deny' } }; stedge = @{ publicNetworkAccess = 'SecuredByPerimeter' }; stold = @{}
+            stopen = @{ allowSharedKeyAccess = $true; publicNetworkAccess = 'Enabled'; networkAcls = @{ defaultAction = 'Allow' } } }
+        Mock Get-ChapterTwoAzureJson {
+            $name = [regex]::Match("$Path", '/rg-azl-new/providers/Microsoft\.Storage/storageAccounts/(\w+)\?api-version=').Groups[1].Value
+            if (-not $script:Accounts.ContainsKey($name)) { throw 'Azure answered 403' }
+            [pscustomobject]@{ properties = $script:Accounts[$name] }
+        }
+        Mock Get-ChapterTwoAzureNameState { 'ours' }
+        $file = @{ azure = @{ subscriptionId = 'sub-1'; resourceGroup = 'rg-azl-new' } }
+        $keys = 'it takes its access key'; $unread = 'whether the servers reach it was not read'
+        $says = [ordered]@{ stnokey = 'MISSING|and it refuses a call with its access key: the witness of a cluster signs in with that key'
+            stoff = "NOT CHECKED|$keys, and its public network access is off: $unread"
+            stwall = "NOT CHECKED|$keys, and its firewall refuses every network that it does not name: $unread"
+            stedge = "NOT CHECKED|$keys, and a network security perimeter of Azure decides who reaches it: $unread"
+            stopen = "OK|$keys"; stold = "OK|$keys"; stgone = 'NOT CHECKED|it could not be read: Azure answered 403' }
+        foreach ($name in $says.Keys) {
+            $result, $found = $says[$name] -split '\|'
+            $line = Get-CheckAzureLine -Id 'P-9' -File $file -Kind 'storage' -What 'storage account' -Name $name
+            $line.Result | Should -Be $result -Because $name
+            $line.Found | Should -Match "$([regex]::Escape($found))\z"
+        }
+        (Get-CheckAzureLine -Id 'P-9' -File $file -Kind 'storage' -What 'storage account' -Name 'stnokey').Do |
+            Should -Match '\AAllow the access key \(the configuration of the storage account\), or choose another storage account'
+        Get-ParametersAzureDoubt -Bag $script:Bag -Key 'cluster.witness' -Value 'stold' | Should -Be ''
+        $typed = 'OK Azure: the storage account stold is there already, in the resource group of the new cluster; task 9\.3 reads whether it can be used\.'
+        (($global:HVLines -join ' ') -replace '\s+', ' ') | Should -Match $typed
     }
 }

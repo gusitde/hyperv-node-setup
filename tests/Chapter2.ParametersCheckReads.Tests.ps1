@@ -1,5 +1,5 @@
-# Step 9 of chapter 2, task 9.3: the reads themselves (S-PCHK-9, S-PCHK-11 and S-PCHK-16). What a read of the task takes as free, as taken,
-# and as not read: DNS that says a name does not exist, holds a record, or does not answer; an address that answers a
+# Step 9 of chapter 2, task 9.3: the reads themselves (S-PCHK-9, S-PCHK-11, S-PCHK-16 and S-PCHK-18). What a read of the
+# task takes as free, as taken, and as not read: DNS that says a name does not exist, holds a record, or does not answer; an address that answers a
 # ping or shows in the neighbour table; Azure that is asked whether a name is free. No real network and no real cloud
 # is asked: the commands are stand-ins (Helpers/Extra.Azure.ps1). Fictional names only. ASCII only.
 
@@ -78,16 +78,40 @@ Describe 'Step 9, task 9.3: what its reads take as free, as taken, and as not re
     }
 
     # Given the time tool of Windows, which prints the offset of the two clocks for a server that answers (with a
-    # point or, in some languages of Windows, with a comma) and an error line for one that does not; When the read
-    # asks a server for the time; Then an offset in either writing is an answer and an error line is none; So that a
-    # time server that answers is never called silent; As measured by what the read returns.
-    It 'S-PCHK-11: a time server answers when the tool prints an offset, with a point or with a comma; an error line is no answer' {
+    # point or, in some languages of Windows, with a comma), an error line for one that does not, an error of another
+    # kind for a name that nobody has, or nothing at all; When the read asks a server for the time; Then an offset in
+    # either writing is an answer, and for each of the others the reason comes back in the words of the tool, without the
+    # time of day; So that a time server that answers is never called silent, and a silent one is named with why; As
+    # measured by what the read returns.
+    It 'S-PCHK-11: a time server answers when the tool prints an offset, with a point or with a comma; else its last words are the reason' {
         Mock w32tm.exe { @('Tracking dc01.corp.example [10.10.50.2:123].', '00:00:00, +00.0123456s') }
-        Test-ChapterTwoTimeAnswer -Server 'dc01.corp.example' | Should -BeTrue
+        Get-ChapterTwoTimeSilence -Server 'dc01.corp.example' | Should -Be ''
         Mock w32tm.exe { @('Tracking dc01.corp.example [10.10.50.2:123].', '00:00:00, -00,0123456s') }
-        Test-ChapterTwoTimeAnswer -Server 'dc01.corp.example' | Should -BeTrue
-        Mock w32tm.exe { @('Tracking dc09.corp.example [10.10.50.9:123].', '00:00:00, error: 0x800705B4') }
-        Test-ChapterTwoTimeAnswer -Server 'dc09.corp.example' | Should -BeFalse
+        Get-ChapterTwoTimeSilence -Server 'dc01.corp.example' | Should -Be ''
+        Mock w32tm.exe { @('Tracking dc09.corp.example [10.10.50.9:123].', '9:05:07, error: 0x800705B4', '') }
+        Get-ChapterTwoTimeSilence -Server 'dc09.corp.example' | Should -Be 'error: 0x800705B4'
+        Mock w32tm.exe { 'The following error occurred: No such host is known. (0x80072AF9)' }
+        Get-ChapterTwoTimeSilence -Server 'dc10.corp.example' | Should -Be 'The following error occurred: No such host is known. (0x80072AF9)'
+        Mock w32tm.exe { }
+        Get-ChapterTwoTimeSilence -Server 'dc11.corp.example' | Should -Be 'the time tool of Windows said nothing'
+    }
+
+    # Given this server has the address 10.10.50.20 of a /24, one of another network, one that it gave itself because no
+    # DHCP server answered, and one that Windows found on another machine too; When the read asks for an address whether
+    # this server stands in its network; Then it does for each address of the first two, and not for a neighbour of the
+    # last two or for an address behind a gateway; and addresses that cannot be read throw; So that silence is judged only
+    # where this server would see a machine; As measured by what the read returns.
+    It 'S-PCHK-18: this server stands in the network of an address when one of its own addresses in use has it in its network' {
+        Mock Get-NetIPAddress {
+            @(@('10.10.50.20', 24, 'Preferred'), @('10.10.70.10', 26, 'Preferred'), @('169.254.10.10', 16, 'Preferred'), @('10.10.60.5', 24, 'Duplicate')) |
+                ForEach-Object { [pscustomobject]@{ IPAddress = $_[0]; PrefixLength = $_[1]; AddressState = $_[2] } }
+        }
+        $says = [ordered]@{ '10.10.50.61' = $true; '10.10.70.60' = $true; '10.10.70.70' = $false; '10.10.51.61' = $false; '169.254.10.11' = $false
+            '10.10.60.9' = $false }
+        foreach ($address in $says.Keys) { Test-ChapterTwoOnNetwork -Address $address | Should -Be $says[$address] -Because $address }
+        Mock Get-NetIPAddress { throw 'Access is denied' }
+        { Test-ChapterTwoOnNetwork -Address '10.10.50.61' } | Should -Throw '*Access is denied*'
+        (Get-CheckQuietLine -Id 'P-5' -Addresses '10.10.50.61' -Good 'free').Result | Should -Be 'NOT CHECKED'
     }
 
     # Given a DNS server that gives the records of the domain controllers, one that answers that the name does not

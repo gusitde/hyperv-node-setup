@@ -25,21 +25,22 @@ function Get-ParametersUnitText {
 # Why the OU that task 9.2 wrote does not match the answer of task 7.2, or '' (also while task 9.2 wrote none). An OU
 # made beforehand (task 7.2) must be the OU that task 9.2 took as there already; and in every case the OU of task 9.2
 # lies directly in the place of task 7.2. Task 7.2 answered again after task 9.2 can change either: task 9.2 is then
-# answered again, and nothing is read or made on the older answer. Names are compared without regard to case.
+# answered again, and nothing is read or made on the older answer. The path is the name of the OU in that place, for a
+# new OU too: the page shows the name, and step 15 makes the path. A file that holds one of the three alone (it can be
+# written by hand) cannot be compared, and is never read as a match. Names are compared without regard to case.
 function Get-ChapterTwoUnitMismatch {
     param($File)
-    $d = $File.directory
-    $path = "$($File.cluster.unitPath)"
-    if (-not $path -or -not $d) { return '' }
+    $place = "$($File.directory.unitPlace)"; $unit = "$($File.cluster.unit)"; $path = "$($File.cluster.unitPath)"
+    if (-not $unit -and -not $path) { return '' }
+    if (-not $place) { return 'the file holds the OU of task 9.2 and not its place: choose task 7.2, then task 9.2 again' }
+    if (-not $unit -or -not $path) { return "the file does not hold both the name and the path of the OU of task 9.2 ($unit$path): choose task 9.2 again" }
     $again = 'task 7.2 was answered after task 9.2: choose task 9.2 again'
-    if ($d.unitThere) {
-        $want = "OU=$($d.unit),$($d.unitPlace)"
-        if ($File.cluster.unitExisting -and $path -eq $want) { return '' }
-        return "task 7.2 took the OU $want as made beforehand, and task 9.2 the OU $($path): $again"
-    }
-    $above = ($path -split '(?<!\\),', 2)[1]
-    if ("$above" -eq "$($d.unitPlace)") { return '' }
-    return "the OU $path of task 9.2 does not lie in the place $($d.unitPlace) of task 7.2: $again"
+    $made = "OU=$($File.directory.unit),$place"
+    $taken = ($File.cluster.unitExisting -and $path -eq $made)
+    if ($File.directory.unitThere -and -not $taken) { return "task 7.2 took the OU $made as made beforehand, and task 9.2 the OU $($path): $again" }
+    if ((Get-ChapterTwoPlaceAbove -Path $path) -ne $place) { return "the OU $path of task 9.2 does not lie in the place $place of task 7.2: $again" }
+    if ($path -eq "OU=$unit,$place") { return '' }
+    return "the file names the OU of task 9.2 as $unit and as $($path): choose task 9.2 again"
 }
 
 # Where an OU that cannot be used is chosen again: task 7.2 names one that was made beforehand, task 9.2 every other.
@@ -55,14 +56,15 @@ function Write-ParametersUnread {
     Write-Line 'WARN' "$What could not be read ($((("$($Problem.Exception.Message)" -split "`r?`n")[0]).Trim())): the name is typed."
 }
 
-# The names of the OUs directly in the place of task 7.2 that can be the OU of the new cluster; none when the
-# directory cannot be read. An OU that task 7.2 would refuse (Get-WhoUnitThereDoubt: computers or OUs in it, or a name
-# that the rule of a unit refuses), or that cannot be read, is not offered and is named in an INFO line: Microsoft's
-# tool blocks the policies from above on the OU of a cluster and gives the deployment account rights on its computers.
+# The names of the OUs directly in the place of task 7.2: @{ Free; Busy }, Free the ones that can be the OU of the new
+# cluster; none of either when the directory cannot be read. An OU that task 7.2 would refuse (Get-WhoUnitThereDoubt:
+# computers or OUs in it, or a name that the rule of a unit refuses), or that cannot be read, is Busy: it is not offered
+# and is named in an INFO line. Microsoft's tool blocks the policies from above on the OU of a cluster and gives the
+# deployment account rights on its computers.
 function Get-ParametersUnitsThere {
     param([string]$Place)
     try { $paths = @(Get-ChapterTwoUnitsBelow -Place $Place) }
-    catch { Write-ParametersUnread -What "The OUs in $Place" -Problem $_; return @() }
+    catch { Write-ParametersUnread -What "The OUs in $Place" -Problem $_; return @{ Free = @(); Busy = @() } }
     $free = @(); $busy = @()
     foreach ($path in $paths) {
         $name = Get-ChapterTwoUnitName -Path $path
@@ -71,7 +73,7 @@ function Get-ParametersUnitsThere {
     }
     $not = "Not offered, as they hold computers or OUs, have a name that cannot be used, or could not be read: $($busy -join ', ')."
     if ($busy.Count -gt 0) { Write-ChapterTwoWrapped -Status 'INFO' -Text $not }
-    return $free
+    return @{ Free = $free; Busy = $busy }
 }
 
 # The accounts directly in an OU that is there already whose names Azure Local takes (Get-FormAccountDoubt); an
@@ -100,7 +102,10 @@ function Read-ParametersThere {
 }
 
 # The OU of the new cluster: the OU made for it beforehand that task 7.2 chose, without a question; else one that is
-# there already in the place of task 7.2, or a new one, typed.
+# there already in the place of task 7.2, or a new one, typed. The typed name of an OU that is there and can be taken
+# takes that one, as the name of a resource group or a vault does. The name of one that cannot be taken is refused by the
+# rule of the name (Busy), but not the one that the file names already: after step 15 it is the OU of the cluster itself,
+# with its servers in it, and task 9.2 can be answered again for another value.
 function Read-ParametersUnit {
     param($Bag, [string]$Place, [string]$Name)
     $Bag.Now['cluster.unitThere'] = 'no'
@@ -111,19 +116,21 @@ function Read-ParametersUnit {
         Write-ChapterTwoWrapped -Status 'OK' -Text $said
         return
     }
-    $there = @(Get-ParametersUnitsThere -Place $Place)
+    $there = Get-ParametersUnitsThere -Place $Place
+    $Bag.UnitsBusy = @($there.Busy | Where-Object { "OU=$_,$Place" -ne "$($Bag.File.cluster.unitPath)" })
     $chosen = ''
-    if ($there.Count -gt 0) {
-        $ask = @{ Question = 'The OU of the new cluster'; Names = $there; Earlier = (Get-ParametersProposal -Bag $Bag -Key 'cluster.unit')
+    if ($there.Free.Count -gt 0) {
+        $ask = @{ Question = 'The OU of the new cluster'; Names = $there.Free; Earlier = (Get-ParametersProposal -Bag $Bag -Key 'cluster.unit')
             New = 'A new OU: its name is typed, and step 15 makes it' }
         $chosen = Read-ParametersThere @ask
     }
-    if ($chosen) {
-        $Bag.Now['cluster.unit'] = $chosen; $Bag.Now['cluster.unitThere'] = 'yes'
-        Write-Line 'OK' "Taken: the OU $chosen, there already. Task 9.3 reads it as Microsoft's tool prepares one."
-        return
+    if (-not $chosen) {
+        Read-ParametersOne -Bag $Bag -Key 'cluster.unit' -Text 'The name of the new OU for the cluster, like AZL-CLU01' -Rule 'unit' -Fallback $Name
+        $chosen = @($there.Free | Where-Object { $_ -eq "$($Bag.Now['cluster.unit'])" })[0]
     }
-    Read-ParametersOne -Bag $Bag -Key 'cluster.unit' -Text 'The name of the new OU for the cluster, like AZL-CLU01' -Rule 'unit' -Fallback $Name
+    if (-not $chosen) { return }
+    $Bag.Now['cluster.unit'] = "$chosen"; $Bag.Now['cluster.unitThere'] = 'yes'
+    Write-ChapterTwoWrapped -Status 'OK' -Text "Taken: the OU $chosen, there already. Task 9.3 reads it as Microsoft's tool prepares one."
 }
 
 # The deployment account: for an OU that is there already, one of the accounts in it or a new one; for a new OU, a

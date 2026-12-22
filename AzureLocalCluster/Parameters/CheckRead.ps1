@@ -52,13 +52,15 @@ function Test-ChapterTwoPing {
     finally { $ping.Dispose() }
 }
 
-# True when a server answers a time query now (UDP 123), asked from this server with the time tool of Windows: the
-# tool prints the offset of the two clocks for an answer (with a point or, in some languages of Windows, a comma),
-# and an error line for none.
-function Test-ChapterTwoTimeAnswer {
+# Why a server gives no answer to a time query now (UDP 123), asked from this server with the time tool of Windows, or ''
+# when it answers: the tool prints the offset of the two clocks for an answer (with a point or, in some languages of
+# Windows, a comma), and an error for none. The reason is the last line of the tool, without the time of day before it.
+function Get-ChapterTwoTimeSilence {
     param([string]$Server)
-    $chart = "$(& w32tm.exe /stripchart "/computer:$Server" /samples:1 /dataonly 2>&1 | Out-String)"
-    return ($chart -match '[+-]\d+[.,]\d+s')
+    $lines = @(& w32tm.exe /stripchart "/computer:$Server" /samples:1 /dataonly 2>&1 | ForEach-Object { "$_".Trim() } | Where-Object { $_ })
+    if (@($lines -match '[+-]\d+[.,]\d+s').Count -gt 0) { return '' }
+    if ($lines.Count -eq 0) { return 'the time tool of Windows said nothing' }
+    return ($lines[-1] -replace '\A\d{1,2}:\d{2}:\d{2}, ', '').TrimEnd('.')
 }
 
 # How far the clock of this server is from a time server, in seconds, or $null when the server gives no answer:
@@ -90,6 +92,14 @@ function Get-ChapterTwoAddressAnswer {
     return ''
 }
 
+# True when this server stands in the network of an address itself: one of its own addresses has it in its network. Only
+# there does the neighbour table of this server show a machine that answers no ping: behind a gateway it does not.
+function Test-ChapterTwoOnNetwork {
+    param([string]$Address)
+    $own = @(Get-NetIPAddress -AddressFamily IPv4 -ErrorAction Stop | Where-Object { Test-RealAddress $_ })
+    return (@($own | Where-Object { Test-IpInSubnet -Ip $Address -Cidr "$($_.IPAddress)/$($_.PrefixLength)" }).Count -gt 0)
+}
+
 # What Azure says of a name for a vault or a storage account: 'free'; 'ours' when it is taken and the resource of
 # that name lies in the resource group of the new cluster; 'taken' when somebody else holds it (a deleted vault holds
 # its name too, until it is purged). $Kind: vault or storage. Azure is asked with the sign-in of this window. A
@@ -106,20 +116,38 @@ function Get-ChapterTwoAzureNameState {
     return 'taken'
 }
 
+# Why a call from the public network does not reach a vault or a storage account, or '', from its properties as Azure gives
+# them: its public network access is off, a perimeter of Azure decides about it, or its firewall refuses every network
+# that it does not name.
+function Get-ChapterTwoClosedText {
+    param($Said)
+    if ("$($Said.publicNetworkAccess)" -eq 'Disabled') { return 'its public network access is off' }
+    if ("$($Said.publicNetworkAccess)" -eq 'SecuredByPerimeter') { return 'a network security perimeter of Azure decides who reaches it' }
+    if ("$($Said.networkAcls.defaultAction)" -eq 'Deny') { return 'its firewall refuses every network that it does not name' }
+    return ''
+}
+
+# What Azure says of the storage account of that name in the resource group: @{ Keys; Closed }. Keys: it lets in a call
+# with its access key. The witness of a cluster signs in with that key, or with a token made from it (Set-ClusterQuorum
+# -CloudWitness -AccessKey), and an account that refuses the key refuses both. Azure gives no value for an account where
+# nobody set it: the key is then allowed. Closed: as for a vault. Throws when Azure does not answer.
+function Get-ChapterTwoStorageFacts {
+    param([string]$Subscription, [string]$Group, [string]$Name)
+    $path = "/subscriptions/$Subscription/resourceGroups/$Group/providers/Microsoft.Storage/storageAccounts/$($Name)?api-version=2023-05-01"
+    $said = (Get-ChapterTwoAzureJson -Path $path).properties
+    return @{ Keys = ("$($said.allowSharedKeyAccess)" -ne 'False'); Closed = (Get-ChapterTwoClosedText -Said $said) }
+}
+
 # What Azure says of the vault of that name in the resource group: @{ Rbac; Closed }. Rbac: it gives its rights by
 # roles (Azure RBAC). Step 15 gives the servers a role on the vault (Key Vault Secrets User), and a role holds only in
 # such a vault, not in one that gives its rights by access policies. Closed: why a call from the public network does
-# not reach it, or '': its public network access is off, or its firewall refuses every network that it does not
-# name. Step 15 writes the secrets into the vault from this server, and the servers read them there: whether they
-# are let in cannot be read from here. Throws when Azure does not answer.
+# not reach it, or '' (Get-ChapterTwoClosedText). Step 15 writes the secrets into the vault from this server, and the
+# servers read them there: whether they are let in cannot be read from here. Throws when Azure does not answer.
 function Get-ChapterTwoVaultFacts {
     param([string]$Subscription, [string]$Group, [string]$Name)
     $path = "/subscriptions/$Subscription/resourceGroups/$Group/providers/Microsoft.KeyVault/vaults/$($Name)?api-version=2023-07-01"
     $said = (Get-ChapterTwoAzureJson -Path $path).properties
-    $closed = ''
-    if ("$($said.networkAcls.defaultAction)" -eq 'Deny') { $closed = 'its firewall refuses every network that it does not name' }
-    if ("$($said.publicNetworkAccess)" -eq 'Disabled') { $closed = 'its public network access is off' }
-    return @{ Rbac = [bool]$said.enableRbacAuthorization; Closed = $closed }
+    return @{ Rbac = [bool]$said.enableRbacAuthorization; Closed = (Get-ChapterTwoClosedText -Said $said) }
 }
 
 # True when the vault of that name in the resource group gives its rights by roles (Azure RBAC). Throws when Azure

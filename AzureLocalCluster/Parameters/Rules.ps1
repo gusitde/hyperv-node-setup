@@ -81,7 +81,8 @@ function Get-ParametersTagCheck {
 # The name of the unit of the new cluster in Active Directory: one name, not a path. Microsoft's tool for the unit
 # takes none of & " ' < >; a comma, an equals sign and the other signs of a path would have to be written in another
 # way inside a path, and so would a space at the start or the end: they are not taken either. So the path of the unit
-# is its name in its place, sign by sign.
+# is its name in its place, sign by sign. The name of an OU that task 9.2 found in that place and cannot take
+# (UnitsBusy) is no new one: the directory holds one OU of a name in a place.
 function Get-ParametersUnitCheck {
     param([string]$Value, $Bag, [int]$Index)
     $doubt = ''
@@ -89,6 +90,9 @@ function Get-ParametersUnitCheck {
         $doubt = 'the name of a unit has 1 to 64 characters and none of & " '' < > , = + ; # \ /. It is a name, not a path'
     }
     if ($Value -match '\A\s|\s\z') { $doubt = 'the name of a unit has no space at its start or its end' }
+    if (-not $doubt -and @($Bag.UnitsBusy) -contains $Value) {
+        $doubt = 'an OU of that name is there already in this place, and cannot be taken: it holds computers or OUs, or could not be read'
+    }
     return (New-ParametersCheck -Value $Value -Doubt $doubt)
 }
 

@@ -55,9 +55,10 @@ function Get-ParametersAzureDoubt {
     catch { Write-Line 'INFO' "Azure did not answer about $Value ($((("$($_.Exception.Message)" -split "`r?`n")[0]).Trim())); $later."; return '' }
     if ($state -eq 'taken') { return "Azure has the name $Value taken, by another $what or by a deleted one that still holds it: choose another" }
     $said = "Azure has the name $Value free"
-    if ($state -eq 'ours') { $said = "the $what $Value is there already, in the resource group of the new cluster" }
+    $there = "the $what $Value is there already, in the resource group of the new cluster; task 9.3 reads whether it can be used"
+    if ($state -eq 'ours') { $said = $there }
     if ($state -eq 'ours' -and $kind -eq 'vault') { $doubt = Get-ParametersVaultDoubt -Azure $azure -Name $Value; if ($doubt) { return $doubt } }
-    Write-Line 'OK' "Azure: $said."
+    Write-ChapterTwoWrapped -Status 'OK' -Text "Azure: $said."
     return ''
 }
 
@@ -83,6 +84,11 @@ function Read-ParametersAzureName {
             New = "A new $($k.What): its name is typed" }
         $chosen = Read-ParametersThere @ask
     }
-    if ($chosen) { $Bag.Now[$k.Key] = $chosen; Write-Line 'OK' "Taken: the $($k.What) $chosen, there already in the resource group."; return }
+    if ($chosen) {
+        $Bag.Now[$k.Key] = $chosen
+        $said = "Taken: the $($k.What) $chosen, there already in the resource group. Task 9.3 reads whether it can be used."
+        Write-ChapterTwoWrapped -Status 'OK' -Text $said
+        return
+    }
     Read-ParametersOne -Bag $Bag -Key $k.Key -Text $k.Text -Rule $k.Rule -Fallback $Proposal
 }

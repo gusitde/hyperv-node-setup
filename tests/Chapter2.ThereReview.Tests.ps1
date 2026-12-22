@@ -1,5 +1,5 @@
 # What was made beforehand, after the second and the third review of release 2.6.0 (S-PTHERE-9, S-PTHERE-10,
-# S-PTHERE-12, S-FTHERE-4, S-FTHERE-5, S-WHO-15, S-WHO-16): the OU of task 9.2 must match the answer of task 7.2, in
+# S-PTHERE-12, S-PTHERE-13, S-FTHERE-4, S-FTHERE-5, S-WHO-15, S-WHO-16): the OU of task 9.2 must match the answer of task 7.2, in
 # task 9.3 and in step 15; who may make what is missing is judged by what the directory holds; a path is compared as
 # text, never as a pattern; and an OU is refused, in task 7.2, in task 9.3 and in step 15, when its name breaks the rule
 # of a unit or it holds OUs of its own. No test reaches a real directory. Fictional names only. ASCII only.
@@ -45,8 +45,10 @@ Describe 'What was made beforehand: the fixes of the second and the third review
     # 9.2 still holds a new OU AZL-NEW; or it names another place than the one the OU of task 9.2 lies in; When task
     # 9.3 runs, and when task 15.1 is reached; Then line P-1 reads MISSING with the two answers and every other line is
     # NOT CHECKED, and task 15.1 fails with the same sentence, asks no password and never runs Microsoft's tool; and
-    # answers that match raise nothing; So that no report reads OK, and nothing is made, on an answer that was replaced;
-    # As measured by the lines, the rows, the password questions, the calls of the tool and the sentence.
+    # answers that match raise nothing; a file that holds the place, the name or the path alone, or a name and a path that
+    # are not the same OU (a file can be written by hand), is no match either, and is sent back to its task; So that no
+    # report reads OK, and nothing is made, on an answer that was replaced or that cannot be compared; As measured by the
+    # lines, the rows, the password questions, the calls of the tool and the sentence.
     It 'S-PTHERE-9: an OU of task 9.2 that does not match task 7.2 stops task 9.3 and task 15.1; nothing is made on it' {
         Set-ReviewFile -Made 'AzureLocal'
         $said = "task 7.2 took the OU OU=AzureLocal,$script:Place as made beforehand, and task 9.2 the OU OU=AZL-NEW,$script:Place"
@@ -71,6 +73,48 @@ Describe 'What was made beforehand: the fixes of the second and the third review
         (Get-ChapterTwoUnitMismatch -File (Read-ChapterTwoParameters)) | Should -Be ''
         Set-ReviewFile -Made 'azl-new' -Existing $true
         (Get-ChapterTwoUnitMismatch -File (Read-ChapterTwoParameters)) | Should -Be ''
+        # what cannot be compared is no match
+        $in = @{ unitPlace = $script:Place }; $path = "OU=AZL-NEW,$script:Place"
+        $both = 'the file does not hold both the name and the path of the OU of task 9.2'
+        $noPlace = 'the file holds the OU of task 9.2 and not its place: choose task 7.2, then task 9.2 again'
+        $cases = @(@{ Place = $null; Unit = 'AZL-NEW'; Path = $path; Says = $noPlace }
+            @{ Place = $in; Unit = 'AZL-NEW'; Path = ''; Says = "$both (AZL-NEW): choose task 9.2 again" }
+            @{ Place = $in; Unit = ''; Path = $path; Says = "$both ($path): choose task 9.2 again" }
+            @{ Place = $in; Unit = 'AZL-OLD'; Path = $path; Says = "the file names the OU of task 9.2 as AZL-OLD and as $($path): choose task 9.2 again" }
+            @{ Place = $in; Unit = 'azl-new'; Path = $path; Says = '' }, @{ Place = $null; Unit = ''; Path = ''; Says = '' })
+        foreach ($case in $cases) {
+            $file = @{ directory = $case.Place; cluster = @{ unit = $case.Unit; unitPath = $case.Path } }
+            Get-ChapterTwoUnitMismatch -File $file | Should -Be $case.Says
+        }
+    }
+
+    # Given the place of task 7.2 holds the OU AzureLocal, which can be taken, and the OU Hosts, which holds a computer;
+    # When task 9.2 asks for the OU and the person takes a new one and types hosts, then azurelocal; and When Hosts is
+    # typed while the file names that very OU from an earlier run; Then hosts is refused with the reason and asked again,
+    # azurelocal is taken as the OU that is there already, and the OU that the file names already is kept; So that an OU
+    # that serves other machines is never taken for a new one, and the values of a cluster that runs, with its servers in
+    # its OU, can be asked again; As measured by the answers and the lines.
+    It 'S-PTHERE-13: the typed name of an OU that is there takes that OU, or is refused when it cannot be taken' {
+        Mock Get-ChapterTwoUnitsBelow { if ($Place -eq $script:Place) { @("OU=AzureLocal,$Place", "OU=Hosts,$Place") } else { @() } }
+        Mock Get-ChapterTwoUnitComputers { if ($Unit -like 'OU=Hosts,*') { @('HOST-01') } else { @() } }
+        $ask = {
+            param($Cluster, [string[]]$Answers)
+            $bag = New-ParametersBag -File @{ directory = @{ unitPlace = $script:Place }; cluster = $Cluster } -Known @{} -Before $null
+            $global:HVLines.Clear()
+            Set-HVAnswers $Answers
+            Read-ParametersUnit -Bag $bag -Place $script:Place -Name 'AZL-NEW'
+            "$($bag.Now['cluster.unit'])|$($bag.Now['cluster.unitThere'])"
+        }
+        & $ask @{} @('2', 'hosts', 'azurelocal') | Should -BeExactly 'AzureLocal|yes'
+        $why = 'an OU of that name is there already in this place, and cannot be taken: it holds computers or OUs, or could not be read'
+        Get-HVChkText | Should -Match "WARN 'hosts' cannot be used: $why\."
+        Get-HVChkText | Should -Match 'OK Taken: the OU AzureLocal, there already\. Task 9\.3 reads it'
+        & $ask @{} @('2', 'AZL-NEW') | Should -BeExactly 'AZL-NEW|no'
+        $own = @{ unit = 'Hosts'; unitPath = "OU=Hosts,$script:Place" }
+        & $ask $own @('2', '') | Should -BeExactly 'Hosts|no'
+        $own.unitPath = 'OU=Hosts,OU=Clusters,DC=corp,DC=example'
+        & $ask $own @('2', '', 'AZL-NEW') | Should -BeExactly 'AZL-NEW|no'
+        Get-HVChkText | Should -Match "WARN 'Hosts' cannot be used: $why\."
     }
 
     # Given an OU that is there now, whether or not task 9.2 took it as there already; an OU that is still to be made;
@@ -211,7 +255,7 @@ Describe 'What was made beforehand: the fixes of the second and the third review
         $kind = Read-WhoUnitKind -Path "OU=A\,B,$script:Place"
         "$($kind.Unit)|$($kind.Place)" | Should -BeExactly "A,B|$script:Place"
         Mock Get-ChapterTwoUnitsBelow { if ($Place -eq $script:Place) { @("OU=A\+B,$Place", "OU=AZL (new),$Place") } else { @() } }
-        @(Get-ParametersUnitsThere -Place $script:Place) | Should -Be @('AZL (new)')
+        (Get-ParametersUnitsThere -Place $script:Place).Free | Should -Be @('AZL (new)')
         Get-HVChkText | Should -Match 'INFO Not offered, .* could not be read: A\+B\.'
     }
 }

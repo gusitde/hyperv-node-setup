@@ -1,7 +1,7 @@
 # Helpers of the tests of task 9.3, check the values (Chapter2.ParametersCheck.Tests.ps1, Chapter2.ParametersCheckNet.Tests.ps1):
 # the parameters file as tasks 7.2 and 9.2 leave it, and the stand-in of what is there today: computer accounts, DNS records,
 # addresses that answer (the gateway does), the paths of the directory, the names that Azure has taken, DNS servers that know the
-# domain, iDRACs that answer. Names start with HVChk. Fictional names only. ASCII only.
+# domain, iDRACs that answer; this server stands in the network of the new cluster. Names start with HVChk. Fictional names only. ASCII only.
 
 $global:HVChkPlace = 'OU=Servers,DC=corp,DC=example'
 
@@ -25,7 +25,7 @@ function global:Set-HVChkFile {
 # What is there today: nothing is taken, nothing answers, the place of the unit is there, the window is signed in.
 function global:Set-HVChkWorld {
     $global:HVPlan = @{ Computers = @(); Dns = @{}; Answers = @{ '10.10.50.1' = 'a ping' }; Paths = @($global:HVChkPlace); Azure = @{}; Window = $true
-        Down = ''; Silent = @(); DnsDomain = @{}; IdracShut = @() }
+        Down = ''; Silent = @(); DnsDomain = @{}; IdracShut = @(); Far = @() }
 }
 function global:Install-HVChkMocks {
     param([object[]]$Tools)
@@ -43,7 +43,7 @@ function global:Install-HVChkMocks {
         @($global:HVPlan.Dns[$Name] | Where-Object { $_ })
     }
     Mock Get-ChapterTwoAddressAnswer { "$($global:HVPlan.Answers[$Address])" }
-    Mock Test-ChapterTwoTimeAnswer { $global:HVPlan.Silent -notcontains $Server }
+    Mock Get-ChapterTwoTimeSilence { if ($global:HVPlan.Silent -contains $Server) { 'error: 0x800705B4' } else { '' } }
     Install-HVChkNetMocks
     Mock Test-ChapterTwoAzureWindow { [bool]$global:HVPlan.Window }
     Mock Get-ChapterTwoAzureNameState {
@@ -51,13 +51,15 @@ function global:Install-HVChkMocks {
         if ($global:HVPlan.Azure[$Name]) { return "$($global:HVPlan.Azure[$Name])" }
         return 'free'
     }
+    Mock Get-ChapterTwoStorageFacts { @{ Keys = $true; Closed = '' } }
 }
 function global:Invoke-HVChkRun { return (Invoke-HVEntryRun -Key 9 -Ids '9.3') }
 function global:Get-HVChkText { return (($global:HVLines -join ' ') -replace '\s+', ' ') }
 
 # The DNS servers of the plan, which know the domain unless the world says otherwise ('unknown', or 'silent' for no answer),
-# and the iDRACs, which answer unless their address and port stand in IdracShut.
+# the iDRACs, which answer unless their address and port stand in IdracShut, and the addresses of another network (Far).
 function global:Install-HVChkNetMocks {
+    Mock Test-ChapterTwoOnNetwork { $global:HVPlan.Far -notcontains $Address }
     Mock Get-ChapterTwoDnsDomainState {
         $said = "$($global:HVPlan.DnsDomain[$Server])"
         if ($global:HVPlan.Down -eq 'dns' -or $said -eq 'silent') { throw 'This operation returned because the timeout period expired' }

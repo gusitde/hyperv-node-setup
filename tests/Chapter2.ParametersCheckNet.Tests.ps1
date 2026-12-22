@@ -1,5 +1,6 @@
-# Step 9 of chapter 2, task 9.3, the network around the new cluster (S-PCHK-12 to S-PCHK-15), added on the owner's word of
-# 21 December 2026: the gateway answers, every DNS server answers and knows the domain, every iDRAC answers on its port. A
+# Step 9 of chapter 2, task 9.3, the network around the new cluster (S-PCHK-12 to S-PCHK-15, S-PCHK-17), added on the owner's
+# word of 21 December 2026: the gateway answers, every DNS server answers and knows the domain, every iDRAC answers on its
+# port; and an address where nobody answers is free only when this server stands in its network (third review). A
 # line reads OK, MISSING or NOT CHECKED; what cannot be told from this server is NOT CHECKED, never OK. The stand-ins:
 # Helpers/Extra.ParamCheck.ps1. Fictional names only. ASCII only.
 
@@ -72,5 +73,26 @@ Describe 'Step 9, task 9.3: the gateway, the DNS servers and the iDRACs' {
         $null = Invoke-HVChkRun
         Get-HVChkText | Should -Match 'FAIL P-14 MISSING: 10\.10\.60\.12 does not answer on TCP 443\. Check the address of each iDRAC in task 9\.2'
         Should -Invoke Test-TcpPort -ParameterFilter { $ComputerName -eq '10.10.60.11' -and $Port -eq 8443 } -Times 1 -Exactly
+    }
+
+    # Given this server has no address in the network of the second server and of the last of the six addresses, and
+    # nobody answers at any of them; When task 9.3 runs; Then P-4 and P-5 read NOT CHECKED, each with the first address
+    # that is not in its network and with what to do; and an address of the six that answers is MISSING all the same;
+    # So that silence is taken for a free address only where a machine that refuses pings would show; As measured by the
+    # lines.
+    It 'S-PCHK-17: from another network an address where nobody answers is NOT CHECKED, never OK' {
+        $global:HVPlan.Far = @('10.10.50.12', '10.10.50.65')
+        $null = Invoke-HVChkRun
+        $text = Get-HVChkText
+        $far = { param($at) "; but this server has no address in the network of $([regex]::Escape($at)): a machine there that answers no ping does not " +
+            'show from here' }
+        $do = 'Run this step on a server in that network, or ask the people who keep its addresses\.'
+        $text | Should -Match "WARN P-4 NOT CHECKED: no machine answers at them, and no DNS record names them$(& $far '10.10.50.12')\. $do"
+        $six = 'no machine answers at 10\.10\.50\.60 to 10\.10\.50\.65, and no DNS record names one of them'
+        $text | Should -Match "WARN P-5 NOT CHECKED: $six$(& $far '10.10.50.65')\. $do"
+        $global:HVPlan.Answers['10.10.50.61'] = 'a ping'
+        $global:HVLines.Clear()
+        $null = Invoke-HVChkRun
+        Get-HVChkText | Should -Match 'FAIL P-5 MISSING: 10\.10\.50\.61 answers \(a ping\)\. Choose six other addresses'
     }
 }

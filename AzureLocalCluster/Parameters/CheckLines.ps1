@@ -1,6 +1,7 @@
 # The lines of task 9.3: each parameter of the new cluster against what is there today. A line reads OK, MISSING
 # or NOT CHECKED (Requirements/Lines.ps1). A read that fails is NOT CHECKED with the reason, never OK. Nothing is
-# changed: the reads are in CheckRead.ps1.
+# changed: the reads are in CheckRead.ps1. The lines about the names in Azure are in CheckAzure.ps1, those about an OU
+# that is there already in Prepared.ps1.
 
 # The lines of the task, by their id.
 $script:CheckTexts = [ordered]@{ 'P-1' = 'Every value of the file keeps its rule'
@@ -66,6 +67,19 @@ function Get-CheckAddressState {
     return @{ Answers = (Get-ChapterTwoAddressAnswer -Address $Address); Records = @(Get-ChapterTwoDnsRecords -Name $Address -Type 'PTR') }
 }
 
+# The line when no machine answers at the addresses and no DNS record names them: OK while this server stands in their
+# network itself, where a machine that answers no ping still shows in its neighbour table; else NOT CHECKED, for such a
+# machine does not show from another network, and Windows as it is installed answers no ping.
+function Get-CheckQuietLine {
+    param([string]$Id, [string[]]$Addresses, [string]$Good)
+    try { $far = @($Addresses | Where-Object { -not (Test-ChapterTwoOnNetwork -Address $_) }) }
+    catch { return (New-ChapterTwoLineUnread -Id $Id -Text $script:CheckTexts[$Id] -Problem $_) }
+    if ($far.Count -eq 0) { return (Get-CheckLine -Id $Id -Result 'OK' -Found $Good) }
+    $found = "$Good; but this server has no address in the network of $($far[0]): a machine there that answers no ping does not show from here"
+    $do = 'Run this step on a server in that network, or ask the people who keep its addresses.'
+    return (Get-CheckLine -Id $Id -Result 'NOT CHECKED' -Found $found -Do $do)
+}
+
 # P-4: the addresses of the servers. A DNS record for one is in the way. A machine that answers at one may be the
 # server itself, before its install, or another machine: that cannot be told from here, so the line is NOT CHECKED
 # then, and never OK.
@@ -73,8 +87,9 @@ function Get-CheckServerAddressLine {
     param($File)
     $records = @()
     $answers = @()
+    $all = @($File.servers | ForEach-Object { "$($_.address)" })
     try {
-        foreach ($address in @($File.servers | ForEach-Object { "$($_.address)" })) {
+        foreach ($address in $all) {
             $state = Get-CheckAddressState -Address $address
             if ($state.Records.Count -gt 0) { $records += "$address stands in DNS ($($state.Records -join ', '))" }
             if ($state.Answers) { $answers += "$address answers ($($state.Answers))" }
@@ -86,11 +101,11 @@ function Get-CheckServerAddressLine {
     $which = 'it cannot be told from here whether that is the server itself, before its install, or another machine'
     $unknown = @{ Result = 'NOT CHECKED'; Found = "$($answers -join '; '): $which"; Do = 'Step 13 reads the address on the server itself.' }
     if ($answers.Count -gt 0) { return (Get-CheckLine -Id 'P-4' @unknown) }
-    return (Get-CheckLine -Id 'P-4' -Result 'OK' -Found 'no machine answers at them, and no DNS record names them')
+    return (Get-CheckQuietLine -Id 'P-4' -Addresses $all -Good 'no machine answers at them, and no DNS record names them')
 }
 
 # P-5: the six addresses for the cluster's own services. A machine that answers at one, or a DNS record for one,
-# is in the way.
+# is in the way. When none is, silence counts as in P-4 (Get-CheckQuietLine).
 function Get-CheckPoolLine {
     param($File)
     $first = ConvertTo-ParametersNumber "$($File.network.servicesFirst)"
@@ -103,7 +118,9 @@ function Get-CheckPoolLine {
         }
     }
     $good = "no machine answers at $($six[0]) to $($six[5]), and no DNS record names one of them"
-    return (Get-CheckLineRead -Id 'P-5' -Read $read -Good $good -Do 'Choose six other addresses in task 9.2, or free these.')
+    $line = Get-CheckLineRead -Id 'P-5' -Read $read -Good $good -Do 'Choose six other addresses in task 9.2, or free these.'
+    if ($line.Result -ne 'OK') { return $line }
+    return (Get-CheckQuietLine -Id 'P-5' -Addresses $six -Good $good)
 }
 
 # P-6 and P-7: the unit of the new cluster and its deployment account. An OU that was there already (task 9.2) is
@@ -128,42 +145,6 @@ function Get-CheckDirectoryLines {
     Get-CheckLineRead -Id 'P-7' -Read $accountRead -Good "Active Directory has no account $account" -Do $doAccount
 }
 
-# P-8 for a vault that is there already, in the resource group of the new cluster: it must give its rights by roles,
-# as step 15 gives the servers a role on it (Get-ChapterTwoVaultFacts). A vault that is closed to the public network
-# is NOT CHECKED, never OK: whether this server and the servers are let in cannot be read from here.
-function Get-CheckVaultLine {
-    param([string]$Id, $Azure, [string]$Name, [string]$Ours)
-    try { $vault = Get-ChapterTwoVaultFacts -Subscription "$($Azure.subscriptionId)" -Group "$($Azure.resourceGroup)" -Name $Name }
-    catch { return (New-ChapterTwoLineUnread -Id $Id -Text $script:CheckTexts[$Id] -Problem $_) }
-    $other = 'in task 9.2'
-    if (-not $vault.Rbac) {
-        $found = "$Ours, and it gives its rights by access policies: step 15 gives the servers a role on it"
-        return (Get-CheckLine -Id $Id -Result 'MISSING' -Found $found -Do "Choose a vault that gives its rights by roles (Azure RBAC), or a new one, $other.")
-    }
-    if (-not $vault.Closed) { return (Get-CheckLine -Id $Id -Result 'OK' -Found "$Ours; it gives its rights by roles") }
-    $found = "$Ours; it gives its rights by roles, and $($vault.Closed): whether step 15 and the servers reach it was not read"
-    $do = "Let this server and the servers in (the networking of the vault), or choose another vault, or a new one, $other."
-    return (Get-CheckLine -Id $Id -Result 'NOT CHECKED' -Found $found -Do $do)
-}
-
-# One line about a name in Azure, from what Azure says of it (free, ours, taken). $What: 'vault' or 'storage account'.
-function Get-CheckAzureLine {
-    param([string]$Id, $File, [string]$Kind, [string]$What, [string]$Name)
-    $signIn = 'Choose step 7 (task 7.2 signs in), then this step again.'
-    $azure = $File.azure
-    $noWindow = 'this window is not signed in to the subscription of the new cluster'
-    $signedIn = Test-ChapterTwoAzureWindow -Subscription "$($azure.subscriptionId)"
-    if (-not $signedIn) { return (Get-CheckLine -Id $Id -Result 'NOT CHECKED' -Found $noWindow -Do $signIn) }
-    try { $state = Get-ChapterTwoAzureNameState -Subscription "$($azure.subscriptionId)" -Group "$($azure.resourceGroup)" -Kind $Kind -Name $Name }
-    catch { return (New-ChapterTwoLineUnread -Id $Id -Text $script:CheckTexts[$Id] -Problem $_) }
-    if ($state -eq 'free') { return (Get-CheckLine -Id $Id -Result 'OK' -Found "Azure has the name $Name free") }
-    $ours = "the $What $Name is there already, in the resource group of the new cluster"
-    if ($state -eq 'ours' -and $Kind -eq 'vault') { return (Get-CheckVaultLine -Id $Id -Azure $azure -Name $Name -Ours $ours) }
-    if ($state -eq 'ours') { return (Get-CheckLine -Id $Id -Result 'OK' -Found $ours) }
-    $taken = "Azure has the name $Name taken: by another $What, or by a deleted one that still holds its name"
-    return (Get-CheckLine -Id $Id -Result 'MISSING' -Found $taken -Do 'Choose another name in task 9.2.')
-}
-
 # P-10: the install image. No image named yet is NOT CHECKED: the image may come later, and is never taken as there.
 function Get-CheckImageLine {
     param($File)
@@ -176,14 +157,19 @@ function Get-CheckImageLine {
 }
 
 # P-11: the time servers, each asked for the time from this server. None named is MISSING: Azure and Active
-# Directory refuse a server whose clock is off, so a new server needs a time source before anything else.
+# Directory refuse a server whose clock is off, so a new server needs a time source before anything else. One that does
+# not answer is NOT CHECKED, with the reason, as a silent DNS server is (P-13): the way from this server may be closed
+# where the way of the new servers is open.
 function Get-CheckTimeLine {
     param($File)
     $named = @($File.network.timeServers | Where-Object { $_ } | ForEach-Object { "$_" })
     if ($named.Count -eq 0) { return (Get-CheckLine -Id 'P-11' -Result 'MISSING' -Found 'the parameters name no time server' -Do 'Task 9.2 asks them.') }
-    $read = { @($named | Where-Object { -not (Test-ChapterTwoTimeAnswer -Server $_) } | ForEach-Object { "$_ does not answer a time query" }) }
-    $do = 'Name time servers that answer in task 9.2, or open UDP 123 on the way to them.'
-    return (Get-CheckLineRead -Id 'P-11' -Read $read -Good "$($named.Count) time server(s) answer: $($named -join ', ')" -Do $do)
+    $silent = @()
+    try { foreach ($server in $named) { $why = Get-ChapterTwoTimeSilence -Server $server; if ($why) { $silent += "$server ($why)" } } }
+    catch { return (New-ChapterTwoLineUnread -Id 'P-11' -Text $script:CheckTexts['P-11'] -Problem $_) }
+    $do = 'Check the time servers in task 9.2, and UDP 123 on the way to them.'
+    if ($silent.Count -gt 0) { return (Get-CheckLine -Id 'P-11' -Result 'NOT CHECKED' -Found "no answer from $($silent -join '; ')" -Do $do) }
+    return (Get-CheckLine -Id 'P-11' -Result 'OK' -Found "$($named.Count) time server(s) answer: $($named -join ', ')")
 }
 
 # P-12: the gateway of the management network answers a ping, or stands in the neighbour table of this server. One
