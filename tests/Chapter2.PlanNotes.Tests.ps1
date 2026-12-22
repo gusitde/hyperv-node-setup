@@ -162,7 +162,7 @@ Describe 'Task 9.2 answered again: what is noted of a server goes with its servi
     # window reads the parameters file in the very moment in which the other one puts its new text in the place of the old, so
     # that no file is there, at each of the reads that a write makes; Then it looks again, up to five times, and finds the file: the
     # note of the end is kept, every other note and section stays, and task 14.3, for a server that does not answer, forces nothing;
-    # and a file that is not there at all reads as none, and one that stays closed is never taken for an empty one; So that a
+    # and a file that is not there at all reads as none at once, and one that stays closed is never taken for an empty one; So that a
     # server that is finished is never switched off hard, and no answer is lost, for a read that came a moment too early; As
     # measured by the lists and the sections in the file, the looks, the row and what the iDRAC got.
     It 'S-PARAM-18: a file that another window is just writing is looked at again: no note and no section of it is lost' {
@@ -174,13 +174,13 @@ Describe 'Task 9.2 answered again: what is noted of a server goes with its servi
         $script:State = ${function:Get-ChapterTwoFileState}
         Mock Get-ChapterTwoFileState {
             $global:HVGone.Reads++
-            if ($global:HVGone.Reads -eq $global:HVGone.At) { [System.IO.File]::Move($Path, "$Path.away") }
+            if ($global:HVGone.Reads -eq $global:HVGone.At) { [System.IO.File]::Move($Path, "$Path.new") }
             return (& $script:State -Path $Path)
         }
         Mock Start-Sleep -ParameterFilter { $Milliseconds -eq 20 } -MockWith {
             $global:HVGone.Waits++
             $file = Get-ChapterTwoParametersPath
-            if ($global:HVGone.Waits -eq $global:HVGone.Back) { [System.IO.File]::Move("$file.away", $file) }
+            if ($global:HVGone.Waits -eq $global:HVGone.Back) { [System.IO.File]::Move("$file.new", $file) }
         }
         & $begun
         $sections = @((Read-ChapterTwoParameters).Keys) -join ','
@@ -212,9 +212,12 @@ Describe 'Task 9.2 answered again: what is noted of a server goes with its servi
         try { { Save-ChapterTwoParameters -Sections ([ordered]@{ who = @{} }) } | Should -Throw '*cannot be read (*It is never written over*' }
         finally { $held.Close() }
         $global:HVGone.Waits | Should -Be 4
-        [System.IO.File]::Delete($path)
+        [System.IO.File]::Move($path, "$path.new")
         (Get-ChapterTwoParametersState).State | Should -Be 'none'
-        $global:HVGone.Waits | Should -Be 8
+        $global:HVGone.Waits | Should -Be 8 -Because 'a new text whose window ended before it was in its place is waited for, and not for ever'
+        [System.IO.File]::Delete("$path.new")
+        (Get-ChapterTwoParametersState).State | Should -Be 'none'
+        $global:HVGone.Waits | Should -Be 8 -Because 'without a file and without a new text there is nothing to wait for'
     }
 
     # Given an install of server 1 that runs in one window; When task 9.2 is answered in another window meanwhile, so that the two

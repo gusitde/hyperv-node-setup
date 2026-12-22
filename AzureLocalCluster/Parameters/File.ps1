@@ -13,13 +13,17 @@ function Get-ChapterTwoParametersPath {
 function Get-ChapterTwoFileState {
     param([string]$Path)
     $sections = [ordered]@{}
-    # another window that writes the file takes the old text away right before it puts the new one in its place: look again
+    $none = @{ State = 'none'; Sections = $sections; Why = '' }
+    # another window that writes the file takes the old text away right before it puts the new one ("$Path.new") in its place:
+    # look again while the one or the other is there. With neither there is no file, and nothing to wait for.
     $text = $null
     for ($look = 1; $look -le 5 -and $null -eq $text; $look++) {
         if ($look -gt 1) { Start-Sleep -Milliseconds 20 }
         try { $text = [System.IO.File]::ReadAllText($Path) } catch { $why = "$("$($_.Exception.Message)".Trim())" }
+        $there = $null -ne $text -or [System.IO.File]::Exists("$Path.new") -or [System.IO.File]::Exists($Path)
+        if (-not $there) { return $none }
     }
-    if ($null -eq $text -and -not [System.IO.File]::Exists($Path)) { return @{ State = 'none'; Sections = $sections; Why = '' } }
+    if ($null -eq $text -and -not [System.IO.File]::Exists($Path)) { return $none }
     if ($null -eq $text) { return @{ State = 'broken'; Sections = $sections; Why = $why } }
     try { $saved = $text | ConvertFrom-Json -ErrorAction Stop }
     catch { return @{ State = 'broken'; Sections = $sections; Why = "$("$($_.Exception.Message)".Trim())" } }
