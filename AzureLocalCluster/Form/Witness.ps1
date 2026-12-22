@@ -71,16 +71,16 @@ function Wait-FormWitness {
 }
 
 # The first access key of the account as the deployment reads it from the vault: the key in base64, as Microsoft's
-# template writes it. The key is never shown, logged or kept outside the vault: an answer that cannot be read is said in
-# words of our own, because PowerShell puts the text that it could not read, and with it the key, into its message.
+# template writes it. The key is never shown, logged or kept outside the vault. So it is taken out of the answer by its
+# place there, and the answer is never given to ConvertFrom-Json: Windows PowerShell puts a text that it cannot read, and
+# with it the key, into its error, and the log of a run (Start-Transcript) writes that error down although it is caught.
 function Get-FormWitnessSecret {
     param($Place)
     $what = "the access key of the storage account $($Place.Witness)"
     $answer = Invoke-AzRestMethod -Method POST -Path (Get-FormWitnessPath -Place $Place -More '/listKeys') -ErrorAction Stop
     if ([int]$answer.StatusCode -ne 200) { throw "Azure does not give $what (it answered $($answer.StatusCode)): $(Get-FormAzureWhy -Answer $answer)" }
-    $keys = @()
-    try { $keys = @(("$($answer.Content)" | ConvertFrom-Json -ErrorAction Stop).keys | Where-Object { $_ }) } catch { $keys = @() }
-    $key = "$(@($keys)[0].value)"
+    $key = ''
+    if ("$($answer.Content)" -match '"value"\s*:\s*"((?:[^"\\]|\\.)+)"') { $key = [regex]::Unescape($Matches[1]) }
     if (-not $key) { throw "Azure gives no value that can be read for $what" }
     $coded = [Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes($key))
     $key = $null

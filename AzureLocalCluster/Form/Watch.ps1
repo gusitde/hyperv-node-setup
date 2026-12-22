@@ -67,14 +67,14 @@ function Get-FormProgressText {
 
 # What Azure says now of a run: @{ Settings; State; Parts; Ended; Why; Began }. With an operation of this window, the
 # operation says whether the run has ended; without one, the settings say it. The settings can show the end of an earlier
-# run for a moment: when the operation cannot be read, an end in the settings counts only when they have shown this run at
+# run for a moment: when no operation can be read, an end in the settings counts only when they have shown this run at
 # work before ($Began). Why: Azure's words when the operation failed.
 function Get-FormRunNow {
     param($Place, [string]$Mode, [string]$Operation, [bool]$Began)
     $settings = Get-FormSettings -Place $Place
     $over = Test-FormEndState -State "$($settings.State)"
     $now = @{ Settings = $settings; State = "$($settings.State)"; Parts = $settings.Validation; Why = ''; Began = ($Began -or -not $over) }
-    $now.Ended = ($over -and ($Began -or -not $Operation))
+    $now.Ended = ($over -and $Began)
     if ($Mode -eq 'Deploy') { $now.Parts = $settings.Deployment }
     if (-not $Operation) { return $now }
     try { $asked = Get-ChapterTwoAzureJson -Path $Operation } catch { return $now }
@@ -87,12 +87,13 @@ function Get-FormRunNow {
 
 # Watches a run until Azure names its end, or until the time of this window for it is over. Returns what Azure
 # said last (Get-FormRunNow, with Minutes: how long was watched). Throws when Azure cannot be read several times
-# in a row. From the fourth look on the settings no longer show an earlier run.
+# in a row. $Found: the run was at work when the task came, and this window has sent nothing. A run that this window has
+# just sent can be hidden behind an earlier one for a moment: from the fourth look on the settings no longer show that.
 function Wait-FormRun {
-    param($Place, [string]$Mode, [string]$Operation, [int]$Minutes)
+    param($Place, [string]$Mode, [string]$Operation, [int]$Minutes, [bool]$Found)
     $seen = @{}
     $misses = 0
-    $now = @{ Settings = $null; State = 'not read'; Parts = $null; Ended = $false; Why = ''; Minutes = 0; Began = $false }
+    $now = @{ Settings = $null; State = 'not read'; Parts = $null; Ended = $false; Why = ''; Minutes = 0; Began = $Found }
     $looks = [math]::Max(1, [int]($Minutes * 60 / [int]$script:FormWatch.Seconds))
     for ($look = 1; $look -le $looks; $look++) {
         Start-Sleep -Seconds ([int]$script:FormWatch.Seconds)

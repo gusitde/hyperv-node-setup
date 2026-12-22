@@ -152,10 +152,12 @@ function Send-FormVersionWork {
 }
 
 # One look at the versions: asks for what is needed (Send-FormVersionWork), says what is still open, and returns those
-# rows.
+# rows. Nothing is asked when Azure has taken another plan since the task read the settings: $Run.Taken then says so.
 function Read-FormVersionLook {
     param($Place, [hashtable]$Run)
     $open = @(Get-FormExtensionsUneven -Rows @(Get-FormExtensionRows -Place $Place) -Listed $Run.Listed)
+    if ($open.Count -gt 0) { $Run.Taken = Get-FormMeanwhile -Place $Place -Was $Run.Was }
+    if ($Run.Taken) { return $open }
     foreach ($name in @($open | ForEach-Object { $_.Server } | Select-Object -Unique)) {
         Send-FormVersionWork -Place $Place -Name $name -Rows @($open | Where-Object { $_.Server -eq $name }) -Run $Run
     }
@@ -178,12 +180,13 @@ function Get-FormUnevenWhy {
 # Brings the four extensions to one version on every server, and waits until Azure and its record of each server show it:
 # a look at once, then every FormWatch.Seconds, for FormWatch.Extensions minutes in all. A read that fails is said and the
 # task looks again, up to FormWatch.Misses in a row. A request that Azure ended badly is said before anything goes on, also
-# when the versions are right. One server alone has nothing to compare. $run keeps what this run has asked: the operations
-# by their server (Raised, Written), the versions asked for (Wanted), and what each record has shown (Listed).
+# when the versions are right. One server alone has nothing to compare. $Was: the settings as the task read them. $run
+# keeps what this run has asked: the operations by their server (Raised, Written), the versions asked for (Wanted), and what
+# each record has shown (Listed).
 function Sync-FormExtensions {
-    param($Place)
+    param($Place, $Was)
     if (@($Place.Servers).Count -lt 2) { return }
-    $run = @{ Raised = @{}; Written = @{}; Wanted = @{}; Listed = @{} }
+    $run = @{ Raised = @{}; Written = @{}; Wanted = @{}; Listed = @{}; Was = $Was; Taken = '' }
     $open = @()
     $misses = 0
     $looks = 1 + [math]::Max(1, [int]([int]$script:FormWatch.Extensions * 60 / [int]$script:FormWatch.Seconds))
@@ -197,9 +200,10 @@ function Sync-FormExtensions {
             Write-ChapterTwoWrapped -Status 'WARN' -Text "$(Get-ChapterTwoClock) Azure could not be read or asked ($why). The task looks again."
             continue
         }
+        if ($run.Taken) { throw $run.Taken }
         Assert-FormTaken -Sent $run.Raised -What 'raise the extensions of'
         Assert-FormTaken -Sent $run.Written -What 'write the record of'
-        if ($open.Count -eq 0) { Write-Line 'OK' 'Every server has the same version of each extension.'; return }
+        if ($open.Count -eq 0) { Write-Line 'OK' 'No server has an older version of an extension than another server.'; return }
     }
     throw (Get-FormUnevenWhy -Open $open)
 }

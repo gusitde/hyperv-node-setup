@@ -84,14 +84,17 @@ function Clear-FormServerTag {
 }
 
 # Takes the VLAN off the ports for storage on every server of the plan. A plan without such ports needs nothing, and no
-# server is asked. It is the one part of step 15 that changes a setting of a server.
+# server is asked. It is the one part of step 15 that changes a setting of a server. The sign-in can wait for a password,
+# so Azure is asked after it whether it has taken another plan since the task read the settings ($Was): the ports of a
+# server that Azure works on carry what the deployment gave them.
 function Clear-FormPortsTag {
-    param($Ctx, $Place, [string[]]$Names, [bool]$GoesOn = $false)
+    param($Ctx, $Place, $Was, [string[]]$Names, [bool]$GoesOn = $false)
     if (@($Names).Count -eq 0) { return }
-    $was = 0
+    $cleared = 0
     foreach ($server in @($Place.Servers)) {
         $opened = Open-FormServer -Ctx $Ctx -Server $server -Accounts $script:FormTagAdministrators
-        $was += [int](Clear-FormServerTag -Server $opened -Name "$($server.name)" -Names $Names -GoesOn $GoesOn)
+        Assert-FormUnchanged -Place $Place -Was $Was
+        $cleared += [int](Clear-FormServerTag -Server $opened -Name "$($server.name)" -Names $Names -GoesOn $GoesOn)
     }
-    if ($was -eq 0) { Write-Line 'INFO' 'The ports for storage carry no VLAN, as Azure wants them before it gives them their own.' }
+    if ($cleared -eq 0) { Write-Line 'INFO' 'The ports for storage carry no VLAN, as Azure wants them before it gives them their own.' }
 }

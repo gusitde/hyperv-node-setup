@@ -218,6 +218,21 @@ function global:Get-HVFormTagAnswer {
     return $answer
 }
 
+# What another window does at this moment ($global:HVOtherPlan: Mode, State, Witness): Azure takes its plan, and says that state
+# of it. As the real one does, it goes on after the parts that were done: those keep their times. A new part begins in a
+# validation that is at work or has ended; one that Azure has just accepted, a deployment, and a plan with another Witness show
+# none here. A deployment gives the ports for storage their VLANs before a cluster service runs.
+function global:Send-HVFormOther {
+    $s = $global:HVForm.Azure.Settings
+    $s.Mode = "$($global:HVOtherPlan.Mode)"; $s.State = "$($global:HVOtherPlan.State)"; $s.Left = @()
+    if ($global:HVOtherPlan.Witness) { $s.Body = "$($s.Body)" -replace 'azlnewwitness', "$($global:HVOtherPlan.Witness)" }
+    elseif ($s.Mode -eq 'Validate' -and $s.State -ne 'Accepted') {
+        $s.Parts = @($s.Parts) + @{ name = 'Check the storage'; status = 'Success'; startTimeUtc = '2026-12-22T12:00:00Z' }
+    }
+    $global:HVForm.Azure.Requests.Add('the other window')
+    if ($s.Mode -eq 'Deploy') { foreach ($key in @($global:HVForm.Tags.Keys)) { $global:HVForm.Tags[$key] = @{ NIC1 = '813'; NIC2 = '814' } } }
+}
+
 # What a new system answers, by the address at which it is asked: its ports, their VLANs, the cluster that it is in, or who
 # it is.
 function global:Get-HVFormTwoServer {

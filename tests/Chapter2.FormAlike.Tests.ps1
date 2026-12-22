@@ -71,7 +71,7 @@ Describe 'Step 15 with two servers: one version of each extension on both' {
         $all = Get-FormAll
         $all | Should -Match 'AZN-01 has TelemetryAndDiagnostics 2\.0\.9\.0, another server has 2\.0\.58\.0: Azure raises it now'
         $all | Should -Match 'AZN-01: TelemetryAndDiagnostics 2\.0\.9\.0 \(Updating\), 2\.0\.58\.0 is wanted'
-        @(Get-HVLineMatch 'Every server has the same version of each extension\.').Count | Should -Be 1
+        @(Get-HVLineMatch 'No server has an older version of an extension than another server\.').Count | Should -Be 1
         Reset-FormTwo
         $even = Invoke-FormRun -Ids '15.3' -Answers 'y', '', '' -Typed $script:Local
         (Get-FormRow $even '15.3').Result | Should -Be 'OK'
@@ -120,7 +120,7 @@ Describe 'Step 15 with two servers: one version of each extension on both' {
         $lines = ($global:HVLines -join ' ') -replace '\s+', ' '
         [regex]::Matches($lines, "$($row)Azure writes its record of the server").Count | Should -Be 2 -Because 'it is not at rest in two of the looks'
         [regex]::Matches($lines, "$($row)Azure Local's record of the server shows no version yet").Count | Should -Be 1
-        @(Get-HVLineMatch 'Every server has the same version of each extension\.').Count | Should -Be 1
+        @(Get-HVLineMatch 'No server has an older version of an extension than another server\.').Count | Should -Be 1
         $said = 'Azure did not write the record of AZN-01 \(its words are above\): choose this step again'
         $over = "Azure Local's record of a server does not show its extensions after 2 minutes still: choose this step again"
         foreach ($case in @(@('The record is locked.', 'Failed', $true, $said), @('The record is locked.', 'Failed', $false, $said),
@@ -181,7 +181,7 @@ Describe 'Step 15 with two servers: one version of each extension on both' {
         @($a.Requests) | Should -Be @('PUT device', 'PUT device', 'POST raise AZN-01', 'PUT device again AZN-02', 'POST raise AZN-01',
             'PUT device again AZN-01', 'PUT cluster', 'PUT settings')
         $a.Raise.Body | Should -Be '{"extensionTargets":{"Example.Publisher.TelemetryAndDiagnostics":{"targetVersion":"2.0.60.0"}}}'
-        @(Get-HVLineMatch 'Every server has the same version of each extension\.').Count | Should -Be 1
+        @(Get-HVLineMatch 'No server has an older version of an extension than another server\.').Count | Should -Be 1
         Reset-FormTwo
         $a = $global:HVForm.Azure
         $a.Versions = @{ 'AZN-01' = @{} + $even; 'AZN-02' = @{} + $even }

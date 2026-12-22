@@ -23,7 +23,7 @@ function global:Set-HVFormRun {
     $pass = @(@{ State = 'InProgress'; Parts = @($net, @{ name = 'Check the directory'; status = 'InProgress' }) },
         @{ State = 'Succeeded'; Parts = @($net, @{ name = 'Check the directory'; status = 'Success' }) })
     $a.Script = @{ Validate = $pass; Deploy = @(Get-HVFormDeployScript) }
-    $a.Nulls = $false; $a.OperationReadFails = 0
+    $a.Nulls = $false; $a.OperationReadFails = 0; $a.Unnamed = $false
     $a.Why = ''
     $a.Refuse = ''
     $a.Requests = [System.Collections.Generic.List[string]]::new()
@@ -169,7 +169,8 @@ function global:Test-HVFormRunThere {
 
 # What Azure answers to a request that changes: each is noted; the device record of a server is made, the record
 # of the cluster is made, the settings are taken in their mode and the run starts. $a.Refuse names a request that
-# Azure refuses (device, cluster, settings). Step 15 asks Azure for no check of the server.
+# Azure refuses (device, cluster, settings); with $a.Unnamed it names no operation. Step 15 asks Azure for no check of the
+# server.
 function global:Get-HVFormRunAnswer {
     param([string]$Method, [string]$Path, [string]$Payload)
     $a = $global:HVForm.Azure
@@ -187,6 +188,7 @@ function global:Get-HVFormRunAnswer {
     $mode = "$(($Payload | ConvertFrom-Json).properties.deploymentMode)"
     $s = $a.Settings
     $s.There = $true; $s.Mode = $mode; $s.State = 'Accepted'; $s.Body = $Payload; $s.Parts = @(); $s.Left = @($a.Script[$mode])
+    if ($a.Unnamed) { return [pscustomobject]@{ StatusCode = 202; Content = '{}'; Headers = @() } }
     $url = 'https://management.azure.com/providers/Microsoft.AzureStackHCI/locations/westeurope/operationStatuses/run-1?api-version=2026-04-30'
     return [pscustomobject]@{ StatusCode = 202; Content = '{}'; Headers = @([pscustomobject]@{ Key = 'Azure-AsyncOperation'; Value = @($url) }) }
 }

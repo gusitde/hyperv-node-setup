@@ -46,15 +46,20 @@ function Get-FormTakenLeftOut {
     return ''
 }
 
-# Why the plan that Azure has validated is not the one of the parameters file, or '': the servers of the start are others.
-# A plan of one server that was validated before the file got a second one would form a cluster of one.
+# Why the plan that Azure holds is not the one of the parameters file, or '': the servers of the start are others, or their
+# witness is. A plan of one server that was validated before the file got a second one would form a cluster of one. A
+# deployment that stopped goes on with the plan that it began with, so the same holds for it.
 function Get-FormHeldDoubt {
     param($Place, $Now)
     $data = @($Now.Properties.deploymentConfiguration.scaleUnits)[0].deploymentData
     $held = @($data.physicalNodes | ForEach-Object { "$($_.name) ($($_.ipv4Address))" } | Sort-Object) -join ', '
     $want = @($Place.Servers | ForEach-Object { "$($_.name) ($($_.address))" } | Sort-Object) -join ', '
+    if ("$($data.cluster.cloudAccountName)") { $held += " and the witness $($data.cluster.cloudAccountName)" }
+    if ("$($Place.Witness)") { $want += " and the witness $($Place.Witness)" }
     if ($held -eq $want) { return '' }
-    return "Azure has validated a plan for $held, and the parameters start the cluster with $($want): task 15.3 validates that one"
+    $but = "$held, and the parameters start the cluster with $want"
+    if ($Now.Mode -ne 'Deploy') { return "Azure has validated a plan for $($but): task 15.3 validates that one" }
+    return "Azure began the deployment with $($but): it goes on only with what it began with, and task 9.2 names that again"
 }
 
 # What Azure holds as the validated plan, in words: the cluster, its servers, its addresses and its ports, and for two
@@ -111,7 +116,7 @@ function Set-FormDeployPlan {
     if ($now.There) { $said = "it says $($now.State) in $($now.Mode) mode" }
     if ($kind -eq 'none') { return "Azure has not validated a plan for $($place.Cluster) ($said): task 15.3 does" }
     if ($kind -eq 'formed') { return "Azure reports the deployment of $($place.Cluster) as Succeeded already: the cluster is formed" }
-    $doubt = $(if ($kind -eq 'start') { Get-FormHeldDoubt -Place $place -Now $now } else { '' })
+    $doubt = $(if ($kind -in 'start', 'again') { Get-FormHeldDoubt -Place $place -Now $now } else { '' })
     if ($doubt) { return $doubt }
     Set-FormDeployAsk -Step $Step -Place $place -Kind $kind -Now $now
     $Step.Data.Asked = $kind
@@ -126,11 +131,11 @@ function Set-FormDeployPlan {
 # Returns the operation that Azure names.
 function Send-FormDeployment {
     param($Ctx, $Place, $Now, [bool]$GoesOn)
-    Sync-FormExtensions -Place $Place
+    Sync-FormExtensions -Place $Place -Was $Now
     $lanes = @(@($Now.Properties.deploymentConfiguration.scaleUnits)[0].deploymentData.hostNetwork.storageNetworks | Where-Object { $_ })
-    Clear-FormPortsTag -Ctx $Ctx -Place $Place -Names @($lanes | ForEach-Object { "$($_.networkAdapterName)" }) -GoesOn $GoesOn
+    Clear-FormPortsTag -Ctx $Ctx -Place $Place -Was $Now -Names @($lanes | ForEach-Object { "$($_.networkAdapterName)" }) -GoesOn $GoesOn
     $body = New-FormDeployBody -Held $Now.Properties
-    $operation = Send-FormSettings -Place $Place -Body $body -Mode 'Deploy'
+    $operation = Send-FormSettings -Place $Place -Was $Now -Body $body -Mode 'Deploy'
     Write-Line 'OK' "Azure took the plan of $($Place.Cluster) for the deployment. It works alone from here, two to three hours."
     Write-Line 'INFO' 'This window may stay open or be closed: Azure goes on, and this task finds the deployment again.'
     return $operation
@@ -149,7 +154,7 @@ function Invoke-FormDeployStep {
     $Step.Data.Kind = $kind
     if ($kind -eq 'none') { throw "Azure has not validated a plan for $($place.Cluster): task 15.3 does. Nothing was sent" }
     if ($kind -eq 'formed') { return }
-    $doubt = $(if ($kind -eq 'start') { Get-FormHeldDoubt -Place $place -Now $now } else { '' })
+    $doubt = $(if ($kind -in 'start', 'again') { Get-FormHeldDoubt -Place $place -Now $now } else { '' })
     if ($doubt) { throw "$($doubt). Nothing was sent" }
     $stopped = "the deployment of $($place.Cluster) stopped while the question was open (Azure says $($now.State))"
     if ($kind -ne 'running' -and $Step.Data.Asked -eq 'running') { throw "$($stopped): choose step 15 again and answer with its name. Nothing was sent" }
@@ -157,7 +162,8 @@ function Invoke-FormDeployStep {
     $runs = "The deployment of $($place.Cluster) runs in Azure already (it says $($now.State)): nothing is sent, the task watches it."
     if ($kind -eq 'running') { Write-Line 'INFO' $runs }
     else { $operation = Send-FormDeployment -Ctx $Ctx -Place $place -Now $now -GoesOn ($kind -eq 'again') }
-    $Step.Data.End = Wait-FormRun -Place $place -Mode 'Deploy' -Operation $operation -Minutes ([int]$script:FormWatch.Deploy)
+    $watch = @{ Mode = 'Deploy'; Operation = $operation; Minutes = [int]$script:FormWatch.Deploy; Found = ($kind -eq 'running') }
+    $Step.Data.End = Wait-FormRun -Place $place @watch
     if ($Step.Data.End.Ended -and $Step.Data.End.State -ne 'Succeeded') { $Step.Data.Failed = Write-FormFailed -Now $Step.Data.End }
 }
 

@@ -67,20 +67,20 @@ function Set-FormValidatePlan {
 
 # Everything before the watch, in its order: the ports, what must be there, the device record of the server, the
 # wait for its four extensions and for one version of each on every server, the record of the cluster, and the settings
-# sent in validate mode. Returns the operation that Azure names for the request.
+# sent in validate mode. $Was: the settings as the task read them. Returns the operation that Azure names for the request.
 function Send-FormValidation {
-    param($Ctx, $Place, [string]$By)
+    param($Ctx, $Place, $Was, [string]$By)
     $plan = Get-FormDeployPlan
     $plan.Ports = Read-FormPortsPlan -Ctx $Ctx -Place $Place -Plan $plan
     $ready = Assert-FormReady -Place $Place -Plan $plan
     $plan.VaultUri = "$($ready.VaultUri)"
     Initialize-FormDevices -Place $Place -By $By
     Wait-FormExtensions -Place $Place
-    Sync-FormExtensions -Place $Place
+    Sync-FormExtensions -Place $Place -Was $Was
     Initialize-FormCluster -Place $Place -By $By
     $body = New-FormSettingsBody -Place $Place -Plan $plan -Machines @($ready.Machines) -Mode 'Validate'
-    Clear-FormPortsTag -Ctx $Ctx -Place $Place -Names @($plan.Ports.Storage)
-    $operation = Send-FormSettings -Place $Place -Body $body -Mode 'Validate'
+    Clear-FormPortsTag -Ctx $Ctx -Place $Place -Was $Was -Names @($plan.Ports.Storage)
+    $operation = Send-FormSettings -Place $Place -Was $Was -Body $body -Mode 'Validate'
     Write-Line 'OK' "Azure took the plan of $($Place.Cluster) and validates it: 20 to 45 minutes, each server restarts once."
     return $operation
 }
@@ -98,8 +98,8 @@ function Invoke-FormValidateStep {
     $operation = ''
     $runs = ($now.There -and -not (Test-FormEndState -State $now.State))
     if ($runs) { Write-Line 'INFO' "A validation of $($place.Cluster) runs in Azure already (it says $($now.State)): nothing is sent, the task watches it." }
-    else { $operation = Send-FormValidation -Ctx $Ctx -Place $place -By $by }
-    $Step.Data.End = Wait-FormRun -Place $place -Mode 'Validate' -Operation $operation -Minutes ([int]$script:FormWatch.Validate)
+    else { $operation = Send-FormValidation -Ctx $Ctx -Place $place -Was $now -By $by }
+    $Step.Data.End = Wait-FormRun -Place $place -Mode 'Validate' -Operation $operation -Minutes ([int]$script:FormWatch.Validate) -Found $runs
     if ($Step.Data.End.Ended -and $Step.Data.End.State -ne 'Succeeded') { $Step.Data.Failed = Write-FormFailed -Now $Step.Data.End }
 }
 
