@@ -200,10 +200,10 @@ Describe 'Chapter 2 as a dry run' {
         # raise of an older extension, the record of the cluster and its settings (15.3), and the settings to deploy (15.4); and the
         # three parts of step 18 that Helpers/Extra.Across.ps1 names, with what each may call. No other part calls a command that changes.
         $may = @{ 'Tools/Install.ps1' = @('Install-Module', 'Install-PackageProvider', 'Install-WindowsFeature')
-            'Azure/SignIn.ps1' = @('Disable-AzContextAutosave', 'Update-AzConfig'); 'Who/Ask.ps1' = @('Set-AzContext'); 'Parameters/File.ps1' = @('Move-Item')
+            'Azure/SignIn.ps1' = @('Disable-AzContextAutosave', 'Update-AzConfig'); 'Who/Ask.ps1' = @('Set-AzContext')
             'Subscription/Read.ps1' = @('Invoke-AzRestMethod'); 'Azure/Rest.ps1' = @('Invoke-AzRestMethod')
             'Give/Accounts.ps1' = @('Set-AzContext'); 'Give/Subscription.ps1' = @('New-AzResourceGroup', 'Register-AzResourceProvider')
-            'Give/Roles.ps1' = @('New-AzRoleAssignment')
+            'Give/Roles.ps1' = @('New-AzRoleAssignment'); 'Parameters/File.ps1' = @('Add-Member', 'Move-Item')
             'Give/Servers.ps1' = @('Add-ChapterTwoServerAdmin', 'Add-LocalGroupMember', 'Grant-ChapterTwoClusterFull', 'Grant-ClusterAccess')
             'Server/Read.ps1' = @('Invoke-Command')
             'Server/Checker.ps1' = @('Invoke-AzStackHciConnectivityValidation', 'Invoke-AzStackHciHardwareValidation', 'New-PSSession', 'Remove-PSSession')

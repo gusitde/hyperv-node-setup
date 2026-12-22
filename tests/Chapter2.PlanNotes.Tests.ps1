@@ -1,5 +1,5 @@
 # The notes that steps 12 to 14 keep of a server, when task 9.2 is answered again with other servers (S-PARAM-11), and
-# when step 14 and task 9.2 work at the same time in two windows (S-PARAM-12 to S-PARAM-15, S-PARAM-18). The notes stand in the
+# when step 14 and task 9.2 work at the same time in two windows (S-PARAM-12 to S-PARAM-15, S-PARAM-18, S-PARAM-23). The notes stand in the
 # parameters file under the number of the server in the plan, and belong to the server with its service tag. The test goes
 # the whole way: the notes, the questions of task 9.2, and what step 14 then does to the server that took the place. The
 # stand-ins: Helpers/Extra.Server.ps1, Extra.Idrac.ps1, Extra.Install.ps1 and Extra.OtherWindow.ps1: no test reaches a real
@@ -209,7 +209,7 @@ Describe 'Task 9.2 answered again: what is noted of a server goes with its servi
         $path = Get-ChapterTwoParametersPath
         $global:HVGone = @{ At = 0; Reads = 0; Waits = 0; Back = 0 }
         $held = [System.IO.File]::Open($path, 'Open', 'Read', 'None')
-        try { { Save-ChapterTwoParameters -Sections ([ordered]@{ who = @{} }) } | Should -Throw '*cannot be read (*It is never written over*' }
+        try { { Save-ChapterTwoParameters -Sections ([ordered]@{ who = @{} }) } | Should -Throw '*cannot be read (?*). It is never written over*' }
         finally { $held.Close() }
         $global:HVGone.Waits | Should -Be 4
         [System.IO.File]::Move($path, "$path.new")
@@ -218,6 +218,48 @@ Describe 'Task 9.2 answered again: what is noted of a server goes with its servi
         [System.IO.File]::Delete("$path.new")
         (Get-ChapterTwoParametersState).State | Should -Be 'none'
         $global:HVGone.Waits | Should -Be 8 -Because 'without a file and without a new text there is nothing to wait for'
+    }
+
+    # Given an install of server 1 that ends now; When another window reads the parameters file at the moment at which the end is
+    # noted, so that the old text cannot be replaced; Then the note is written as soon as that window lets go of the file, within
+    # five tries; and a file that stays held fails the write, and what it says stays whole; and When another window writes at the same
+    # moment, takes the new text along, and leaves no file, or its own; Then the file stands there after with every section it had, the
+    # note, and what the other window wrote; So that a server that is finished is never taken for one whose install broke off, and no
+    # answer is lost; As measured by the notes, the tries and the sections in the file.
+    It 'S-PARAM-23: a write that meets another window is done again: the note of the end is kept, and so is the whole file' {
+        $path = Get-ChapterTwoParametersPath
+        $global:HVGone = @{ Waits = 0; Back = 3; Held = [System.IO.File]::Open($path, 'Open', 'Read', 'Read') }
+        Mock Start-Sleep -ParameterFilter { $Milliseconds -eq 20 } -MockWith {
+            $global:HVGone.Waits++
+            if ($global:HVGone.Waits -eq $global:HVGone.Back) { $global:HVGone.Held.Close() }
+        }
+        Save-InstallServerDone -Index '1'
+        "$((Get-InstallKept).done.'1')" | Should -Match '\A\d{4}-\d\d-\d\d \d\d:\d\d UTC\z'
+        $global:HVGone.Waits | Should -Be 3
+        $text = [System.IO.File]::ReadAllText($path)
+        $global:HVGone = @{ Waits = 0; Back = 99; Held = [System.IO.File]::Open($path, 'Open', 'Read', 'Read') }
+        try { { Save-ChapterTwoParameters -Sections ([ordered]@{ who = @{} }) } | Should -Throw }
+        finally { $global:HVGone.Held.Close() }
+        $global:HVGone.Waits | Should -Be 4
+        [System.IO.File]::ReadAllText($path) | Should -Be $text
+        $had = @((Read-ChapterTwoParameters).Keys)
+        Mock Move-Item -ParameterFilter { "$LiteralPath" -like '*.newcluster.json.new' -and -not $global:HVGone.Took } -MockWith {
+            $global:HVGone.Took = $true
+            $file = [System.IO.File]::ReadAllText($Destination) | ConvertFrom-Json
+            foreach ($gone in $LiteralPath, $Destination) { [System.IO.File]::Delete($gone) }
+            $file | Add-Member -NotePropertyName theirs -NotePropertyValue 'written by the other window' -Force
+            if ($global:HVGone.Theirs) { [System.IO.File]::WriteAllText($Destination, (ConvertTo-Json -InputObject $file -Depth 6)) }
+            throw 'the new text is not there'
+        }
+        foreach ($theirs in $false, $true) {
+            $global:HVGone = @{ Waits = 0; Back = 99; Took = $false; Theirs = $theirs }
+            Save-InstallServerDone -Index '2'
+            "$($global:HVGone.Took), $($global:HVGone.Waits) wait" | Should -Be 'True, 1 wait'
+            $now = Read-ChapterTwoParameters
+            @($had | Where-Object { @($now.Keys) -notcontains $_ }) | Should -BeNullOrEmpty -Because "the other window left its file: $theirs"
+            "$($now.theirs)" | Should -Be @('', 'written by the other window')[[int]$theirs]
+            @((Get-InstallKept).done.Keys) -join ',' | Should -Be '1,2'
+        }
     }
 
     # Given an install of server 1 that runs in one window; When task 9.2 is answered in another window meanwhile, so that the two
