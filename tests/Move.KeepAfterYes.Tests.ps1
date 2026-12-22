@@ -164,6 +164,16 @@ Describe 'Old disk files that are still at the source after the typed yes' {
         Write-MoveLeftFolder -Fqdn $global:HVKeepNode -Path $script:Folder -Where 'AZL-N1' -Copy -Stayed
         @(Get-HVLineMatch '^INFO the folder .* holds no file now \(the old disk files that were not removed are not in this folder: ').Count |
             Should -Be 1
+        # Task I.5 itself, after a typed yes whose old files stayed.
+        foreach ($part in 'Assert-MoveArrived', 'Assert-MoveMacs', 'Get-MoveVerifyWarnings', 'Write-MoveStartLine', 'Assert-MoveGuestNow',
+            'Get-MoveOthersText', 'Get-MoveMacSaid') { Mock $part { } }
+        Mock Get-NodeFolderFiles { @{ State = 'files'; Files = @('APP-VM-01-data.vhdx') } }
+        $plan = New-HVKeepPlan -Keep $false
+        $plan.Kept = @($global:HVKeepDisks[-1])
+        $ctx = @{ Node = @{ Fqdn = $global:HVKeepNode; Name = 'AZL-N1' }; Row = $plan.Row; Plan = $plan; Way = 'to this server'; Name = 'APP-VM-01' }
+        $ctx += @{ Net = ''; Answer = ''; Run = @{ Others = @() } }
+        Invoke-MoveVerify -Ctx $ctx -Id 'I.5'
+        @(Get-HVLineMatch $said).Count | Should -Be 2
     }
 
     # Given the migration report; When it says how a move by copy is made; Then it says when old files stay, also after a yes, and that
