@@ -1,10 +1,10 @@
-# What must be there before the plan is sent to Azure, read by task 15.3 after its question: the server is
-# registered in the resource group and connected, it holds its roles, the vault holds the two secrets, and the six
-# addresses for the cluster's services are free. Each of these makes Azure's own validation fail late, or the
-# deployment hang, when it is missing: so it is read here, and said in the words of the task that mends it.
-# Everything here reads; nothing is changed. Azure's extensions are waited for only after the server is added (its
-# device record): the registration installs none, Azure installs the four once the server is added, and its
-# validation refuses a plan until they are in.
+# What must be there before the plan is sent to Azure, read by task 15.3 after its question: every server is
+# registered in the resource group and connected, it holds its roles, the vault holds the secrets, the account of the
+# witness is there when the cluster has one, and the six addresses for the cluster's services are free. Each of these
+# makes Azure's own validation fail late, or the deployment hang, when it is missing: so it is read here, and said in
+# the words of the task that mends it. Everything here reads; nothing is changed. Azure's extensions are waited for
+# only after the server is added (its device record): the registration installs none, Azure installs the four once the
+# server is added, and its validation refuses a plan until they are in.
 
 # The four extensions that Azure Local needs on a server before it takes a plan, by their type, as Azure's
 # validation names them.
@@ -40,12 +40,11 @@ function Assert-FormAddressesFree {
     throw "$($said): task 9.2 names others. Nothing was sent to Azure"
 }
 
-# Throws when the vault does not hold one of the two secrets of the deployment. Only that it is there is read:
-# its content was read back by task 15.2.
+# Throws when the vault does not hold one of the secrets of the deployment. Only that it is there is read: its
+# content was read back by task 15.2.
 function Assert-FormSecretsThere {
     param($Place)
-    $names = Get-FormSecretNames -Place $Place
-    foreach ($name in @($names.Local, $names.Deploy)) {
+    foreach ($name in @((Get-FormSecretNames -Place $Place).Values)) {
         $path = "$($Place.Scope)/providers/Microsoft.KeyVault/vaults/$($Place.Vault)/secrets/$($name)?api-version=2023-07-01"
         if (Test-ChapterTwoAzureThere -Path $path) { continue }
         throw "the vault $($Place.Vault) does not hold the secret $($name): task 15.2 writes it. Nothing was sent to Azure"
@@ -101,7 +100,8 @@ function Wait-FormExtensions {
             Write-ChapterTwoWrapped -Status 'WARN' -Text "$(Get-ChapterTwoClock) Azure could not be read ($why). The task looks again."
             continue
         }
-        if ($open.Count -eq 0) { Write-Line 'OK' "Azure's four extensions are installed on the server."; return }
+        $where = $(if (@($Place.Servers).Count -gt 1) { 'on every server' } else { 'on the server' })
+        if ($open.Count -eq 0) { Write-Line 'OK' "Azure's four extensions are installed $where."; return }
         $failed = @($open | Where-Object { $_ -match ' (Failed|Canceled) on ' })
         foreach ($one in $failed) { Write-ChapterTwoWrapped -Status 'WARN' -Text "$($one): Azure shows why at the machine, under Extensions" }
         if ($failed.Count -gt 0) { throw 'an extension did not install (see above): choose this step again' }
@@ -119,8 +119,12 @@ function Assert-FormReady {
     $open = @($now.Machines | ForEach-Object { @($_.Missing).Count } | Measure-Object -Sum).Sum + @($now.Service.Missing).Count
     if ($open -gt 0) { throw "$open role(s) of the deployment are not held on $($Place.Group) yet: task 15.2 gives them. Nothing was sent to Azure" }
     if (-not $now.Vault.There) { throw "the vault $($Place.Vault) is not there: task 15.2 makes it. Nothing was sent to Azure" }
+    $witness = $now.Witness
+    if ($witness -and -not $witness.There) { throw "the storage account $($Place.Witness) is not there: task 15.2 makes it. Nothing was sent to Azure" }
     Assert-FormSecretsThere -Place $Place
-    Write-Line 'OK' "The server is registered and holds its roles; the vault $($Place.Vault) holds the two secrets."
+    $said = "The server is registered and holds its roles; the vault $($Place.Vault) holds the two secrets."
+    if ($witness) { $said = "Every server is registered and holds its roles; the vault $($Place.Vault) holds the three secrets; the witness is there." }
+    Write-ChapterTwoWrapped -Status 'OK' -Text $said
     Assert-FormAddressesFree -Plan $Plan
     return @{ Machines = @($now.Machines | ForEach-Object { "$($_.Id)" }); VaultUri = "$($now.Vault.Uri)" }
 }

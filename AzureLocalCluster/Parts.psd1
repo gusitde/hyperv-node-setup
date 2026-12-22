@@ -57,6 +57,7 @@
         'Form/ValidateStep.ps1',
         'Form/VerifyStep.ps1',
         'Form/Watch.ps1',
+        'Form/Witness.ps1',
         'Give/About.ps1',
         'Give/Accounts.ps1',
         'Give/Directory.ps1',

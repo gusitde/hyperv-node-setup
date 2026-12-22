@@ -1,9 +1,10 @@
 # Task 15.2 for real: what the deployment needs in Azure and is not there yet. The servers that form the cluster
 # are registered with Azure Arc since step 14: each has an identity of its own in Azure. That identity gets three
 # roles on the resource group of the new cluster, and Azure Local's own service gets one. The vault for the
-# secrets is made, and the two secrets of the deployment are written into it: the local administrator of the
-# servers and the deployment account, each with the password that was typed in this run and proven first (the
-# server takes the one, Active Directory took the other in task 15.1). Everything is read back from Azure.
+# secrets is made, and the secrets of the deployment are written into it: the local administrator of the servers and
+# the deployment account, each with the password that was typed in this run and proven first (the server takes the
+# one, Active Directory took the other in task 15.1). When two servers start the cluster, the storage account of its
+# witness is made as well, and its key is the third secret (Form/Witness.ps1). Everything is read back from Azure.
 
 # The task, from its texts in the data file.
 function New-ChapterTwoRealStep15x2 {
@@ -24,18 +25,24 @@ function Get-FormAzureLeftOut {
     if ($leftOut) { return $leftOut }
     $asked = ($Ctx.Form -and $Ctx.Form.Deploy)
     if (-not $asked) { return 'task 15.1 did not run this time: it asks the password of the deployment account, which is written into the vault here' }
+    $bare = (@($Place.Servers).Count -ge 2 -and -not "$($Place.Witness)")
+    if ($bare) { return 'a cluster that starts with two servers needs a witness, and task 9.2 has not named its storage account yet' }
     return ''
 }
 
-# The names of the two secrets, as Microsoft's template names them: the name of the cluster in front.
+# The names of the secrets, as Microsoft's template names them: the name of the cluster in front. In their order: the
+# local administrator, the deployment account, and the key of the witness when the cluster has one.
 function Get-FormSecretNames {
     param($Place)
-    return @{ Local = "$($Place.Cluster)-LocalAdminCredential"; Deploy = "$($Place.Cluster)-AzureStackLCMUserCredential" }
+    $names = [ordered]@{ Local = "$($Place.Cluster)-LocalAdminCredential"; Deploy = "$($Place.Cluster)-AzureStackLCMUserCredential" }
+    if ("$($Place.Witness)") { $names.Witness = "$($Place.Cluster)-WitnessStorageKey" }
+    return $names
 }
 
-# What Azure holds now: @{ Machines; Service; Vault }. Machines: one per server that forms the cluster, with the
-# roles its identity lacks. Service: Azure Local's own service, with the role it lacks. Throws when a server is not
-# registered and connected: nothing can be given to an identity that is not there.
+# What Azure holds now: @{ Machines; Service; Vault; Witness }. Machines: one per server that forms the cluster, with
+# the roles its identity lacks. Service: Azure Local's own service, with the role it lacks. Witness: the storage
+# account of the witness, $null for a cluster without one. Throws when a server is not registered and connected:
+# nothing can be given to an identity that is not there.
 function Get-FormAzureNow {
     param($Place)
     $machines = @()
@@ -51,7 +58,17 @@ function Get-FormAzureNow {
     }
     $service = @{ Id = (Get-FormServiceId) }
     $service.Missing = @(Get-FormRolesMissing -Place $Place -Principal $service.Id -For 'service')
-    return @{ Machines = $machines; Service = $service; Vault = (Get-FormVault -Place $Place) }
+    return @{ Machines = $machines; Service = $service; Vault = (Get-FormVault -Place $Place); Witness = (Get-FormWitness -Place $Place) }
+}
+
+# What the head says of the witness: nothing for a cluster without one, else its account and what is there now.
+function Get-FormWitnessLines {
+    param($Place, $Now)
+    if (-not "$($Place.Witness)") { return @() }
+    $state = 'made, or left as it is when it is there'
+    if ($Now) { $state = $(if ($Now.Witness.There) { 'it is there' } else { 'it is made now' }) }
+    return @("- the storage account $($Place.Witness), for the witness of the two servers: $state",
+        "- the secret $((Get-FormSecretNames -Place $Place).Witness), written from the key of that account")
 }
 
 # What the head says: the vault, the secrets and the roles, each with what is there now when Azure could be read.
@@ -66,6 +83,7 @@ function Get-FormAzureLines {
     if ($Now -and $Now.Vault.State -eq 'unasked') { $lines += $unasked }
     $lines += "- its two secrets, written from what was typed: $($names.Local),"
     $lines += "  $($names.Deploy)"
+    $lines += @(Get-FormWitnessLines -Place $Place -Now $Now)
     foreach ($role in $script:FormRoles) {
         $who = "the identity of $(@($Place.Servers | ForEach-Object { "$($_.name)" }) -join ', ')"
         if ($role.For -eq 'service') { $who = "Azure Local's own service" }
@@ -87,12 +105,22 @@ function Set-FormAzurePlan {
     if (Test-ChapterTwoAzureWindow -Subscription "$($place.Subscription)") { $now = Get-FormAzureNow -Place $place }
     $taken = "the name $($place.Vault) is taken in Azure: by another vault, or by a deleted vault that Azure still keeps"
     if ($now -and $now.Vault.State -eq 'taken') { throw "$($taken). Task 9.2 names another vault. Nothing is made" }
+    if ($now) { Assert-FormWitness -Place $place -Witness $now.Witness }
     $Step.Data.Place = $place
-    $Step.Ask = "Make the vault $($place.Vault), write its two secrets and give the 4 roles on $($place.Group)?"
-    if ($Step.Ask.Length -gt 96) { $Step.Ask = "Make the vault of $($place.Cluster), write its two secrets and give the 4 roles in Azure?" }
-    $Step.Command = 'the vault and its secrets; New-AzRoleAssignment -RoleDefinitionName <each> (4 roles)'
+    Set-FormAzureAsk -Step $Step -Place $place
     $Step.What = @($Step.What) + @(Get-FormAzureLines -Place $place -Now $now)
     return ''
+}
+
+# The question of the task and its command, for a cluster without a witness and for one with it.
+function Set-FormAzureAsk {
+    param($Step, $Place)
+    $Step.Ask = "Make the vault $($Place.Vault), write its two secrets and give the 4 roles on $($Place.Group)?"
+    if ($Step.Ask.Length -gt 96) { $Step.Ask = "Make the vault of $($Place.Cluster), write its two secrets and give the 4 roles in Azure?" }
+    $Step.Command = 'the vault and its secrets; New-AzRoleAssignment -RoleDefinitionName <each> (4 roles)'
+    if (-not "$($Place.Witness)") { return }
+    $Step.Ask = "Make the vault and the witness of $($Place.Cluster), write 3 secrets and give the 4 roles in Azure?"
+    $Step.Command = 'the vault, the storage account and 3 secrets; New-AzRoleAssignment (4 roles)'
 }
 
 # Proves the password of the local administrator on every server that forms the cluster: the server is opened
@@ -141,7 +169,8 @@ function Add-FormRoles {
 }
 
 # The work of the task: the sign-in, the password of the local administrator proven on the servers, then the
-# vault, the roles and the secrets. What is there already is left as it is; the secrets are written anew.
+# vault, the roles, the account of the witness and the secrets. What is there already is left as it is; the secrets
+# are written anew.
 function Invoke-FormAzureStep {
     param($Ctx, $Step)
     $place = $Step.Data.Place
@@ -154,14 +183,19 @@ function Invoke-FormAzureStep {
     $names = Get-FormSecretNames -Place $place
     $Ctx.Form.Secrets = @{ $names.Local = (ConvertTo-FormSecretValue -Name 'Administrator' -Secret $local)
         $names.Deploy = (ConvertTo-FormSecretValue -Name "$((Get-FormDirectoryPlan).Account)" -Secret $Ctx.Form.Deploy) }
-    foreach ($name in @($names.Local, $names.Deploy)) {
+    if ("$($place.Witness)") {
+        Initialize-FormWitness -Place $place -Step $Step -By $by
+        $Ctx.Form.Secrets[$names.Witness] = Get-FormWitnessSecret -Place $place
+    }
+    foreach ($name in @($names.Values)) {
         Set-FormSecret -Place $place -Name $name -Value $Ctx.Form.Secrets[$name]
         Write-Line 'OK' "written: the secret $name"
     }
 }
 
-# Reads the task back from Azure: the vault is there and gives its rights by roles, both secrets hold what was
-# typed, and every role is held. Azure can need a moment until a new role shows: the roles are read up to four times.
+# Reads the task back from Azure: the vault is there and gives its rights by roles, every secret holds what was
+# written, the account of the witness is there and lets the cluster in, and every role is held. Azure can need a moment
+# until a new role shows: the roles are read up to four times.
 function Test-FormAzureStep {
     param($Ctx, $Step)
     $place = $Step.Data.Place
@@ -171,6 +205,10 @@ function Test-FormAzureStep {
     if (-not $vault.Rbac) { return (New-StepCheck -Ok $false -Bad $policies) }
     $wrong = @($Ctx.Form.Secrets.Keys | Sort-Object | Where-Object { -not (Test-FormSecret -Place $place -Name $_ -Value $Ctx.Form.Secrets[$_]) })
     if ($wrong.Count -gt 0) { return (New-StepCheck -Ok $false -Bad "the vault does not hold what was typed: $($wrong -join ', ')") }
+    $witness = Get-FormWitness -Place $place
+    $unfit = ($witness -and (-not $witness.There -or $witness.Doubt))
+    $not = "the storage account $($place.Witness) does not read back as a witness"
+    if ($unfit) { return (New-StepCheck -Ok $false -Bad "$($not): $("$($witness.State) $($witness.Doubt)".Trim())") }
     $open = 1
     foreach ($try in 1..4) {
         $now = Get-FormAzureNow -Place $place
@@ -180,5 +218,7 @@ function Test-FormAzureStep {
     }
     if ($open -gt 0) { return (New-StepCheck -Ok $false -Bad "after the giving, $open role(s) do not read as held on $($place.Group)") }
     Write-Line 'INFO' "Read back: the vault $($place.Vault) and the roles on $($place.Group), for $(@($place.Servers).Count) server(s) and the service."
-    return (New-StepCheck -Ok $true -Good 'the vault and 2 secrets are read back; every role is held (3 per server, 1 for the service)')
+    $good = "the vault and $(@($Ctx.Form.Secrets.Keys).Count) secrets are read back; every role is held (3 per server, 1 for the service)"
+    if ($witness) { $good = 'the vault, 3 secrets and the witness are read back; every role is held (3 per server)' }
+    return (New-StepCheck -Ok $true -Good $good)
 }

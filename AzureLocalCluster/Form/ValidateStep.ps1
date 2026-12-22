@@ -1,12 +1,12 @@
 # Task 15.3 for real: Azure validates the plan. The task shows the plan in words, and after its question it reads
 # the ports of the new system and asks which of them the cluster uses, reads that everything a deployment needs
-# is there (Form/Ready.ps1): the server registered in the resource group, its roles, the two secrets, six free
-# addresses. Then, in the order of Microsoft's create-cluster template, it adds the server (its device record),
-# waits until Azure has installed its four extensions there (minutes: Azure refuses a plan before), makes the empty
-# record of the cluster, and sends the deployment settings in validate mode. Azure then runs its own validation on
-# the server: the task writes a line at every look, shows each part as Azure reports it, and what Azure refuses in
-# Azure's own words. A validation changes nothing of the server's system. What it refuses, the deployment would
-# refuse hours later.
+# is there (Form/Ready.ps1): each server registered in the resource group, its roles, the secrets, the witness of two
+# servers, six free addresses. Then, in the order of Microsoft's create-cluster template, it adds each server (its
+# device record), waits until Azure has installed its four extensions there (minutes: Azure refuses a plan before),
+# makes the empty record of the cluster, and sends the deployment settings in validate mode. Azure then runs its own
+# validation on the servers: the task writes a line at every look, shows each part as Azure reports it, and what
+# Azure refuses in Azure's own words. A validation changes nothing of a server's system. What it refuses, the
+# deployment would refuse hours later.
 
 # The task, from its texts in the data file.
 function New-ChapterTwoRealStep15x3 {
@@ -20,16 +20,22 @@ function New-ChapterTwoRealStep15x3 {
     return (New-FlowStep @step)
 }
 
-# Why the task is left out this time, or ''.
+# Why the task is left out this time, or ''. This version forms a cluster from one server or from two; two exchange
+# their storage traffic through switches.
 function Get-FormValidateLeftOut {
     param($Place, $Plan)
     $leftOut = Get-FormBasicsLeftOut -Place $Place -Need 'Az.Accounts', 'Az.Resources'
     if ($leftOut) { return $leftOut }
+    $count = @($Place.Servers).Count
+    $many = "this version forms a cluster from one server or from two, and the parameters start it with $($Plan.Start)"
+    if ([int]$Plan.Start -gt 2) { return "$($many): task 9.2 sets that; more join in step 16" }
+    if ($count -lt [int]$Plan.Start) { return "the parameters start the cluster with $($Plan.Start) servers and name $($count): task 9.2 asks it" }
     $gaps = @(Get-FormPlanGaps -Plan $Plan)
     if ($gaps.Count -gt 0) { return "the parameters file does not hold $($gaps -join ', ') yet: task 9.2 asks it" }
-    $one = (@($Place.Servers).Count -eq 1 -and [int]$Plan.Start -eq 1)
-    if ($one) { return '' }
-    return "this version forms a cluster from one server, and the parameters start it with $($Plan.Start): task 9.2 sets one; more join in step 16"
+    if ($count -eq 1) { return '' }
+    if (-not "$($Place.Witness)") { return 'a cluster that starts with two servers needs a witness, and task 9.2 has not named its storage account yet' }
+    if (-not $Plan.Switches) { return 'this version forms a cluster from two servers with storage through switches, and the parameters have a direct cable' }
+    return ''
 }
 
 # Prepares the task before its head is shown. Returns why it is left out, or ''. A window that is signed in to

@@ -1,8 +1,9 @@
 # What step 15 reads and makes in Azure before the cluster is formed, as Microsoft's own template for a deployment
-# makes it: the vault for the secrets of the deployment, the two secrets in it (the local administrator of the
-# servers and the deployment account, each as name and password), and four roles on the resource group: three for
-# the identity of each server that forms the cluster, one for Azure Local's own service. This part holds the reads
-# and the calls that change Azure; the task is Form/AzureStep.ps1.
+# makes it: the vault for the secrets of the deployment, the secrets in it (the local administrator of the servers
+# and the deployment account, each as name and password; the key of the witness when two servers start the cluster,
+# Form/Witness.ps1), and four roles on the resource group: three for the identity of each server that forms the
+# cluster, one for Azure Local's own service. This part holds the reads and the calls that change Azure; the task is
+# Form/AzureStep.ps1.
 
 # Azure Local's own service: the application that Microsoft registers in every tenant. Its object there takes a role.
 $script:FormServiceApp = '1412d89f-b8a8-4111-b4fd-e82905cbd85d'
@@ -16,8 +17,9 @@ $script:FormRoles = @(
 )
 
 # Where the cluster lives in Azure and which servers form it, from the parameters file: @{ Tenant; Subscription;
-# SubscriptionName; Group; Region; Scope; Cluster; Vault; Servers }. Servers: the servers that start the cluster,
-# in their order, each @{ order; name; address; serviceTag }. '' for a value that is not there yet.
+# SubscriptionName; Group; Region; Scope; Cluster; Vault; Servers; Witness }. Servers: the servers that start the
+# cluster, in their order, each @{ order; name; address; serviceTag }. Witness: the storage account of the witness,
+# '' when one server starts the cluster. '' for a value that is not there yet.
 function Get-FormPlace {
     $file = Read-ChapterTwoParameters
     $azure = $file.azure
@@ -26,6 +28,8 @@ function Get-FormPlace {
     $place.Scope = "/subscriptions/$($place.Subscription)/resourceGroups/$($place.Group)"
     $start = [math]::Max(1, [int]$file.cluster.serversAtStart)
     $place.Servers = @($file.servers | Where-Object { $_ } | Sort-Object { [int]$_.order } | Select-Object -First $start)
+    $place.Witness = ''
+    if ($start -ge 2) { $place.Witness = "$($file.cluster.witness)" }
     return $place
 }
 
