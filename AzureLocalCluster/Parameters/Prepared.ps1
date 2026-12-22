@@ -125,8 +125,8 @@ function Get-CheckPreparedRightsLine {
     if ($denied) { return $denied }
     $same = Get-CheckPreparedNamesakeLine -Now $Now
     if ($same) { return $same }
-    $do = 'Step 15 adds it with Microsoft''s tool, after its question, run by a domain administrator or by an account with the rights on the OU ' +
-        '(its owner); the OU and the account stay as they are.'
+    $do = 'Step 15 adds it with Microsoft''s tool, after its question, run by a domain administrator or by an account that the access list of ' +
+        'the OU gives the rights for it; the OU and the account stay as they are.'
     return (Get-CheckLine -Id 'P-17' -Result 'MISSING' -Found ($missing -join '; ') -Do $do)
 }
 
@@ -144,8 +144,9 @@ function Get-CheckPreparedNewLines {
 }
 
 # P-17 for a new account in an OU that is there already: NOT CHECKED while the OU or the name is not right (P-15,
-# P-7); MISSING when the account of this window may not complete such an OU (step 15 judges it by the same read, and
-# writes its commands for a domain administrator then); OK otherwise: step 15 makes the account and gives it its rights.
+# P-7); MISSING when the account of this window may not complete such an OU, with what it may not do there (step 15 judges
+# it by the same read, and writes its commands for a domain administrator then); OK otherwise: step 15 makes the account
+# and gives it its rights.
 function Get-CheckPreparedNewRightsLine {
     param([string]$Unit, [string]$Account, $Now)
     $busy = @(@($Now.Computers) + @($Now.Units) | Where-Object { $_ }).Count -gt 0
@@ -155,11 +156,12 @@ function Get-CheckPreparedNewRightsLine {
     if ($Now.Unread) { return (New-ChapterTwoLineUnread -Id 'P-17' -Text $script:CheckTexts['P-17'] -Problem $Now.Unread) }
     $stops = @((Get-CheckPreparedDeniedLine -Now $Now), (Get-CheckPreparedNamesakeLine -Now $Now) | Where-Object { $_ })
     if ($stops.Count -gt 0) { return $stops[0] }
-    try { $may = Test-FormUnitMayComplete -Unit $Unit -Now $Now }
+    try { $lacks = @(Get-FormUnitLacks -Unit $Unit -Now $Now) }
     catch { return (New-ChapterTwoLineUnread -Id 'P-17' -Text $script:CheckTexts['P-17'] -Problem $_) }
-    if (-not $may) {
-        $found = "the account $Account is new, and the account of this window holds no rights to make it in an OU that was there already"
-        $do = 'Run step 15 as a domain administrator or as the owner of the OU, or hand its commands to a domain administrator.'
+    if ($lacks.Count -gt 0) {
+        $found = "the account $Account is new, and the OU was there already: the account of this window may not $($lacks -join ', nor ')"
+        $do = 'A domain administrator runs step 15, or an account that the access list of the OU gives these rights. For any other account ' +
+            'step 15 writes the commands for a domain administrator into a file.'
         return (Get-CheckLine -Id 'P-17' -Result 'MISSING' -Found $found -Do $do)
     }
     $new = "the account $Account is new: step 15 makes it in the OU with Microsoft's tool, which gives it its three rights and blocks the policies from above"

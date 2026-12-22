@@ -136,7 +136,7 @@ Describe 'Step 9 with an OU and an account that are there already' {
         Set-ThereState -More @{ Missing = @('read every property'); Blocks = $false }
         $null = Invoke-HVChkRun
         Get-HVChkText | Should -Match ("FAIL P-17 MISSING: azl-new-deploy may not read every property; the OU does not block the policies from above\. " +
-            "Step 15 adds it with Microsoft's tool, after its question, run by a domain administrator or by an account with the rights on the OU")
+            "Step 15 adds it with Microsoft's tool, after its question, run by a domain administrator or by an account that the access list of the OU gives")
     }
 
     # Given the access list as Microsoft's tool writes it, a full control on every kind, one right alone, and a right on
@@ -238,10 +238,11 @@ Describe 'Step 9 with an OU and an account that are there already' {
     # Given an OU that is there already and a new deployment account for it, at a window that runs as a domain
     # administrator; When task 9.3 runs; Then P-15, P-7 (the name is free) and P-17 (step 15 makes the account and its
     # rights) read OK, without P-16; a name that an account elsewhere holds reads P-7 MISSING with where it lies, and
-    # P-17 is then NOT CHECKED; and at a window that runs as no domain administrator P-17 reads MISSING when the account
-    # holds no rights on that OU, OK when it owns the OU, and NOT CHECKED when the OU cannot be read, for step 15 judges
-    # it by the same read; So that a new account in a prepared OU reads no false MISSING and no false OK, and a taken
-    # name is found before step 15; As measured by the row and the lines.
+    # P-17 is then NOT CHECKED; and at a window that runs as no domain administrator P-17 reads MISSING with what the
+    # account may not do on that OU, also when it owns the OU, which lets it change the access list alone; OK when an
+    # entry of the OU gives it the rest; and NOT CHECKED when the OU cannot be read, for step 15 judges it by the same
+    # read; So that a new account in a prepared OU reads no false MISSING and no false OK, and a taken name is found before
+    # step 15; As measured by the row and the lines.
     It 'S-PTHERE-8: a new account in an OU that is there already: its name is read free (P-7), and P-16 is not read' {
         Set-HVChkWorld; Install-HVChkMocks -Tools $script:ChapterTwoTools
         Set-ThereFile -Account $false
@@ -262,17 +263,22 @@ Describe 'Step 9 with an OU and an account that are there already' {
         Get-HVChkText | Should -Match 'WARN P-17 NOT CHECKED: the OU or the name of the account is not right yet \(P-15, P-7\)'
         Set-ThereState -More @{ Account = $false; Inside = $false }
         Mock Test-ChapterTwoRunningAdmin { $false }
-        Mock Get-ChapterTwoRunningGroups { @() }
-        Mock Get-PreparedRules { @() }
+        Mock Get-ChapterTwoRunningGroups { @('S-1-5-21-7-7-7-2000') }
+        Mock Get-PreparedRules { @($global:HVThere.List) }
         Mock Get-ChapterTwoOwner { if ("$($global:HVThere.Owner)" -eq 'unread') { throw 'Access is denied' }; "$($global:HVThere.Owner)" }
         $new = 'the account azl-new-deploy is new'
-        $says = @{ 'SID-somebody' = "FAIL P-17 MISSING: $new, and the account of this window holds no rights to make it in an OU that was there already"
-            'SID-admin' = "OK P-17 $($new): step 15 makes it in the OU"; 'unread' = 'WARN P-17 NOT CHECKED: it could not be read: Access is denied' }
-        foreach ($owner in @($says.Keys)) {
-            $global:HVThere.Owner = $owner
+        $not = "FAIL P-17 MISSING: $new, and the OU was there already: the account of this window may not"
+        $who = 'A domain administrator runs step 15, or an account that the access list of the OU gives these rights\.'
+        $entry = New-ThereRule -Rights 'CreateChild' -Object 'bf967aba-0de6-11d0-a285-00aa003049e2' -Sid 'S-1-5-21-7-7-7-2000'
+        $cases = @(@{ Owner = 'SID-somebody'; Says = "$not change its access list, nor make an account in it\. $who" }
+            @{ Owner = 'SID-admin'; Says = "$not make an account in it\. $who" }
+            @{ Owner = 'SID-admin'; List = @($entry); Says = "OK P-17 $($new): step 15 makes it in the OU" }
+            @{ Owner = 'unread'; Says = 'WARN P-17 NOT CHECKED: it could not be read: Access is denied' })
+        foreach ($case in $cases) {
+            $global:HVThere.Owner = $case.Owner; $global:HVThere.List = @($case.List | Where-Object { $_ })
             $global:HVLines.Clear()
             $null = Invoke-HVChkRun
-            Get-HVChkText | Should -Match $says[$owner] -Because "the owner of the OU is $owner"
+            Get-HVChkText | Should -Match $case.Says -Because "the owner of the OU is $($case.Owner), and it has $(@($case.List).Count) entries"
         }
     }
 }

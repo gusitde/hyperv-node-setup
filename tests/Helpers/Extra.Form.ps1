@@ -9,7 +9,7 @@
 function global:Set-HVForm {
     $directory = @{ Unit = $false; Blocks = $false; Account = $null; Rights = 0; MayMake = $true; Password = ''; ToolFails = ''; Asked = 0; Behind = 0
         Computers = @(); Units = @(); Namesakes = @(); Calls = [System.Collections.Generic.List[string]]::new(); ToolFailsOnce = ''; ToolStops = ''
-        Owner = 'S-1-5-21-1-2-3-500'; Rules = @(); Groups = @('S-1-5-32-544', 'S-1-5-21-1-2-3-513'); Unseen = 0 }
+        Owner = 'S-1-5-21-1-2-3-500'; Rules = @(); Above = ''; Groups = @('S-1-5-32-544', 'S-1-5-21-1-2-3-513'); Unseen = 0 }
     $azure = @{ SignedIn = 'helper@partner.example'; SignIns = 0; Service = '99999999-0000-0000-0000-000000000009'
         Machines = @{ 'AZN-01' = @{ Status = 'Connected'; Identity = 'aaaaaaaa-0000-0000-0000-000000000001' } }
         Vault = @{ State = 'free'; Rbac = $true; Body = '' }; Roles = @{}; Secrets = @{}; Kinds = @{}; RoleLag = 0; Refuses = 0
@@ -41,14 +41,30 @@ function global:Install-HVFormRightsMock {
     }
 }
 
+# The entries of the place of the unit, as the directory gives them. Above: these entries in one text (SDDL).
+function global:Get-HVFormAboveRules {
+    $place = New-HVDirectoryObject -Owner 'S-1-5-21-1-2-3-512' -List "$($global:HVForm.Directory.Above)"
+    return @($place.ObjectSecurity.GetAccessRules($true, $true, [System.Security.Principal.SecurityIdentifier]))
+}
+
+# The place hands down to the units below it what Microsoft's tool needs in a new one: to make an account there, and to
+# block the policies from above. It gives both to a group of the account that runs the wizard.
+function global:Set-HVFormHanded {
+    $group = 'S-1-5-21-1-2-3-2000'
+    $d = $global:HVForm.Directory
+    $d.Groups = @($d.Groups) + @($group)
+    $d.Above = "(OA;CI;CC;bf967aba-0de6-11d0-a285-00aa003049e2;;$group)(OA;CI;WP;f30e3bbf-9ff0-11d1-b603-0000f80367c1;;$group)"
+}
+
 # Who may make what is missing: the answer of the world (MayMake); or, with -Real, the wizard's own reading of it, from
-# the owner of the unit, its access list and the groups of the account that runs the wizard.
+# the owner of the unit, its access list (Rules), the one of its place (Above) and the groups of the account that runs
+# the wizard.
 function global:Install-HVFormMayMocks {
     param([switch]$Real)
     Mock Get-ChapterTwoRunningGroups { @($global:HVForm.Directory.Groups) }
     Mock Get-ChapterTwoOwner { "$($global:HVForm.Directory.Owner)" }
-    Mock Get-PreparedRules { @($global:HVForm.Directory.Rules) }
-    if (-not $Real) { Mock Test-FormDirectoryMayMake { [bool]$global:HVForm.Directory.MayMake } }
+    Mock Get-PreparedRules { if ("$Unit" -like 'OU=AZL-NEW,*') { @($global:HVForm.Directory.Rules) } else { Get-HVFormAboveRules } }
+    if (-not $Real) { Mock Get-FormDirectoryLacks { if (-not $global:HVForm.Directory.MayMake) { "make the unit $($Plan.Unit)" } } }
 }
 
 # The account as the directory shows it. Unseen: how many reads after Microsoft's tool ran find it not shown yet, while the
@@ -120,7 +136,8 @@ function global:Install-HVFormToolMock {
         $d = $global:HVForm.Directory
         $d.Calls.Add("make $AsHciOUName for $($AzureStackLCMUserCredential.UserName)")
         if ($d.ToolFails) { throw $d.ToolFails }
-        if (-not $d.Unit) { $d.Owner = 'SID-' + ("$($global:HVWho.Runs)" -split '\\')[-1] }
+        # whoever makes the unit owns it, and it gets what its place hands down
+        if (-not $d.Unit) { $d.Owner = 'SID-' + ("$($global:HVWho.Runs)" -split '\\')[-1]; $d.Rules = @($d.Rules) + @(Get-HVFormAboveRules) }
         if ($d.ToolFailsOnce -and $d.Calls.Count -eq 1) { $d.Unit = $true; $d.Blocks = $true; throw $d.ToolFailsOnce }
         $d.Unit = $true; $d.Blocks = $true; $d.Rights = 4 * [int](-not $d.ToolStops)
         # as Microsoft's tool does: an account that is in the unit already is kept, and its password is not changed

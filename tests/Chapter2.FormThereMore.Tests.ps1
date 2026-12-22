@@ -22,13 +22,15 @@ BeforeAll {
         $all = @($global:HVLines) + @($global:HVConsole) + @($global:HVPrompts) + @($global:HVForm.Prompts)
         return (($all -join "`n") -replace '\s+', ' ')
     }
-    # The world afresh, at the window of a domain administrator, or of a person who holds the right of task 8.6 alone.
+    # The world afresh, at the window of a domain administrator, or of a person who holds the right of task 8.6; with
+    # -Handed the place also hands down to that person what they need in a new unit.
     function script:Reset-FormWorld {
-        param([switch]$Person)
+        param([switch]$Person, [switch]$Handed)
         Set-HVForm
         if (-not $Person) { $global:HVForm.Directory.Groups = @('S-1-5-21-1-2-3-512'); return }
         Set-HVDirectoryRights
         Add-HVDirectoryAllow -Path $script:Place -Sid 'SID-admin' -Rights 'CreateChild' -Class $script:ChapterTwoUnitClass
+        if ($Handed) { Set-HVFormHanded }
     }
 }
 AfterAll {
@@ -91,45 +93,54 @@ Describe 'Step 15, task 15.1: what is there is read again when the work is done'
 
     # Given a unit that somebody else made in the meantime, not whole yet, while task 9.2 holds it as new; and a person
     # who may make units in the place and holds no right on that unit; When task 15.1 is reached; Then it fails before
-    # its question, says that the unit is there and not whole yet, names the file with the commands for a domain
-    # administrator, and the tool never runs; So that the right to make a unit is never taken for a right on the unit of
+    # its question, says that the unit is there and not whole yet and what the person may not do there, names the file
+    # with the commands for a domain administrator, and the tool never runs; So that the right to make a unit is never taken for a right on the unit of
     # somebody else; As measured by the row, the file, the questions and the calls.
     It 'S-FTHERE-8: a unit that somebody else made is not completed by a person who only may make units in its place' {
         Reset-FormWorld -Person
         $global:HVForm.Directory.Unit = $true
         $run = Invoke-FormRun -Ids '15.1' -Answers 'y' -Typed $script:Deploy, $script:Deploy
         (Get-FormRow $run).Result | Should -Be 'FAIL'
-        (Get-FormRow $run).Detail | Should -Match "the unit $($script:Unit) is there and not whole yet, and your account holds no rights on it to complete it"
+        $not = 'change its access list, nor make an account in it, nor block the policies from above for it'
+        $who = 'a domain administrator, or an account that the access list of the unit gives these rights, runs this step'
+        (Get-FormRow $run).Detail | Should -Match "the unit $($script:Unit) is there and not whole yet, and your account may not $($not): $who; or a domain"
         (Get-FormRow $run).Detail | Should -Match "a domain administrator runs the commands of .*$([regex]::Escape($script:Commands))\. Nothing is made\z"
         [System.IO.File]::ReadAllText((Join-Path (Get-HVFolder) $script:Commands)) | Should -Match "-AsHciOUName '$($script:Unit)'"
         @($global:HVForm.Directory.Calls).Count | Should -Be 0
         @($global:HVPrompts | Where-Object { $_ -like '*y/N*' }).Count | Should -Be 0
     }
 
-    # Given a person who is no domain administrator and holds the right of task 8.6, to make units in the place; When
-    # their first run makes the unit and stops, and they choose step 15 again; Then the second run asks to complete the
-    # unit and completes it, for they made it and own it; So that nobody has to find a domain administrator to finish
-    # what they began themselves; As measured by the question, the calls and the row of the second run.
-    It 'S-FTHERE-9: a person who made the unit in an earlier run completes it in the next one' {
-        Reset-FormWorld -Person
-        $global:HVForm.Directory.ToolStops = 'The server is not operational'
+    # Given a person who is no domain administrator, may make units in the place, and holds in a new unit what the place
+    # hands down; When their first run makes the unit and stops, and they choose step 15 again; Then the second run asks to
+    # complete the unit and completes it, for they own it and hold the other rights on it; and when those are taken away in
+    # between, it stops before its question: whoever owns a unit may not make an account in it for that; So that nobody has
+    # to find a domain administrator to finish what they may finish themselves, and nobody is sent on who may not; As
+    # measured by the question, the calls and the rows.
+    It 'S-FTHERE-9: a person who made the unit in an earlier run completes it in the next one, with the rights for it' {
+        Reset-FormWorld -Person -Handed
+        $global:HVForm.Directory.ToolFailsOnce = 'The server is not operational'
         $first = Invoke-FormRun -Ids '15.1' -Answers 'y', '' -Typed $script:Deploy, $script:Deploy
-        (Get-FormRow $first).Result | Should -Be 'FAIL'
+        (Get-FormRow $first).Detail | Should -Be 'The server is not operational'
         $global:HVForm.Directory.Owner | Should -Be 'SID-admin'
-        $second = Invoke-FormRun -Ids '15.1' -Answers 'y' -Typed $script:Deploy
-        (Get-FormRow $second).Result | Should -Be 'OK'
-        (Get-FormRow $second).Detail | Should -Be 'the unit and the account are there (completed now); the three rights on the unit; password taken'
+        $handed = @($global:HVForm.Directory.Rules)
+        $global:HVForm.Directory.Rules = @()
+        $bare = Invoke-FormRun -Ids '15.1' -Answers 'y' -Typed $script:Deploy, $script:Deploy
+        (Get-FormRow $bare).Detail | Should -Match 'is there and not whole yet, and your account may not make an account in it: a domain administrator, or'
+        @($global:HVForm.Directory.Calls).Count | Should -Be 1
+        $global:HVForm.Directory.Rules = $handed
+        $second = Invoke-FormRun -Ids '15.1' -Answers 'y' -Typed $script:Deploy, $script:Deploy
+        (Get-FormRow $second).Detail | Should -Be 'the unit and the account are there (made now); the three rights on the unit; password taken'
         (Get-FormAll) | Should -Match 'Complete the unit of AZL-NEW and its deployment account azl-new-deploy\?'
         @($global:HVForm.Directory.Calls).Count | Should -Be 2
     }
 
-    # Given a person who may make units in the place, and a directory that refuses what Microsoft's tool does in the new
-    # unit; When task 15.1 runs; Then it fails with the words of the tool as they came, and a line before them names the
+    # Given a person who holds every right that the wizard reads, and a directory that refuses what Microsoft's tool does
+    # in the new unit; When task 15.1 runs; Then it fails with the words of the tool as they came, and a line before them names the
     # file with the commands for a domain administrator; and a domain administrator, who has no use for that file, gets
     # the words alone; So that a refused right never leaves a person without a way on; As measured by the row, the lines
     # and the file.
     It 'S-FTHERE-11: when Microsoft''s tool is refused, the commands for a domain administrator are written and named' {
-        Reset-FormWorld -Person
+        Reset-FormWorld -Person -Handed
         $global:HVForm.Directory.ToolFails = 'Access is denied'
         $run = Invoke-FormRun -Ids '15.1' -Answers 'y', '' -Typed $script:Deploy, $script:Deploy
         (Get-FormRow $run).Detail | Should -Be 'Access is denied'
@@ -196,12 +207,13 @@ Describe 'Step 15: who may complete a unit, and an OU that task 7.2 replaced' {
     }
 
     # Given the owner and the access list of a unit as the directory writes them, and a person who is no domain
-    # administrator, but an administrator of this server; When step 15 asks whether they may complete the unit; Then the
-    # owner may, and so may a person whose own entries or whose group give each right that Microsoft's tool needs there
-    # now; a right that is missing, that holds for the objects below alone, that is denied, or that only the
-    # administrators of the domain's own computers have, does not do; and the entry that protects an OU from being
-    # deleted by accident takes nothing away; So that the answer is the one the directory would give; As measured by the
-    # answers for each access list.
+    # administrator, but an administrator of this server; When step 15 asks what they may not do to complete the unit; Then
+    # nothing is missing for a person whose own entries or whose group give each right that Microsoft's tool needs there
+    # now; the owner needs no entry to change the access list, and needs one for all the rest; an entry for OWNER RIGHTS
+    # that holds for the unit says instead what the owner may; a right that is missing, that holds for the objects below
+    # alone, that is denied, or that only the administrators of the domain's own computers have, is named; and the entry
+    # that protects an OU from being deleted by accident takes nothing away; So that the answer is the one the directory
+    # would give; As measured by what is named for each access list.
     It 'S-FTHERE-10: who may complete a unit is read from its owner and its access list, in the order of the directory' {
         Mock Get-ChapterTwoDirectoryObject { $global:HVForm.Object }
         Mock Get-ChapterTwoRunningSid { 'S-1-5-21-1-2-3-1105' }
@@ -210,27 +222,35 @@ Describe 'Step 15: who may complete a unit, and an OU that task 7.2 replaced' {
         $list = "(A;CI;WD;;;$me)"
         $make = "(OA;CI;CC;bf967aba-0de6-11d0-a285-00aa003049e2;;$me)"
         $block = "(OA;CI;WP;f30e3bbf-9ff0-11d1-b603-0000f80367c1;;$me)"
-        $cases = @(@{ Why = 'no right at all'; List = '' }, @{ Why = 'the owner'; List = ''; Owner = $me; May = $true }
-            @{ Why = 'a group of the person is the owner'; List = ''; Owner = $group; May = $true }
-            @{ Why = 'the three rights'; List = "$list$make$block"; May = $true }
-            @{ Why = 'the access list may not be written'; List = "$make$block" }
-            @{ Why = 'no account may be made'; List = "$list$block" }
-            @{ Why = 'no account may be made, and it is there'; List = "$list$block"; Account = $true; May = $true }
-            @{ Why = 'the policies may not be blocked'; List = "$list$make" }
-            @{ Why = 'the policies may not be blocked, and are'; List = "$list$make"; Blocks = $true; May = $true }
-            @{ Why = 'full control of a group'; List = "(A;CI;$full;;;$group)"; May = $true }
-            @{ Why = 'full control of the objects below alone'; List = "(A;CIIO;$full;;;$me)" }
-            @{ Why = 'denied to the person'; List = "(D;;CC;;;$me)$list$make$block" }
-            @{ Why = 'denied to everyone'; List = "(D;;CC;;;WD)$list$make$block" }
-            @{ Why = 'denied from above, and given on the unit itself'; List = "$list$make$block(D;CIID;CC;;;$me)"; May = $true }
-            @{ Why = 'protected from being deleted by accident'; List = "(D;;SDDT;;;WD)$list$make$block"; May = $true }
-            @{ Why = 'full control of the group Administrators'; List = "(A;CI;$full;;;BA)" })
+        # what is named when it is missing: L the access list, A an account in the unit, P the policies from above
+        $words = @{ L = 'change its access list'; A = 'make an account in it'; P = 'block the policies from above for it' }
+        $cases = @(@{ Why = 'no right at all'; List = ''; Not = 'LAP' }, @{ Why = 'the owner'; List = ''; Owner = $me; Not = 'AP' }
+            @{ Why = 'the owner, with the entries for the rest'; List = "$make$block"; Owner = $me }
+            @{ Why = 'the owner, with the account and the block there'; List = ''; Owner = $me; Account = $true; Blocks = $true }
+            @{ Why = 'a group of the person is the owner'; List = $make; Owner = $group; Not = 'P' }
+            @{ Why = 'OWNER RIGHTS may only read the list'; List = "(A;;RC;;;OW)$make$block"; Owner = $me; Not = 'L' }
+            @{ Why = 'OWNER RIGHTS for the objects below alone'; List = "(A;CIIO;RC;;;OW)$make$block"; Owner = $me }
+            @{ Why = 'full control of OWNER RIGHTS, the owner'; List = "(A;;$full;;;OW)"; Owner = $me }
+            @{ Why = 'full control of OWNER RIGHTS, not the owner'; List = "(A;;$full;;;OW)"; Not = 'LAP' }
+            @{ Why = 'the three rights'; List = "$list$make$block" }
+            @{ Why = 'the access list may not be written'; List = "$make$block"; Not = 'L' }
+            @{ Why = 'no account may be made'; List = "$list$block"; Not = 'A' }
+            @{ Why = 'no account may be made, and it is there'; List = "$list$block"; Account = $true }
+            @{ Why = 'the policies may not be blocked'; List = "$list$make"; Not = 'P' }
+            @{ Why = 'the policies may not be blocked, and are'; List = "$list$make"; Blocks = $true }
+            @{ Why = 'full control of a group'; List = "(A;CI;$full;;;$group)" }
+            @{ Why = 'full control of the objects below alone'; List = "(A;CIIO;$full;;;$me)"; Not = 'LAP' }
+            @{ Why = 'denied to the person'; List = "(D;;CC;;;$me)$list$make$block"; Not = 'A' }
+            @{ Why = 'denied to everyone'; List = "(D;;CC;;;WD)$list$make$block"; Not = 'A' }
+            @{ Why = 'denied from above, and given on the unit itself'; List = "$list$make$block(D;CIID;CC;;;$me)" }
+            @{ Why = 'protected from being deleted by accident'; List = "(D;;SDDT;;;WD)$list$make$block" }
+            @{ Why = 'full control of the group Administrators'; List = "(A;CI;$full;;;BA)"; Not = 'LAP' })
         foreach ($case in $cases) {
             $owner = 'S-1-5-21-1-2-3-500'
             if ($case.Owner) { $owner = $case.Owner }
             $global:HVForm.Object = New-HVDirectoryObject -Owner $owner -List $case.List
-            $may = Test-FormUnitMayComplete -Unit $script:Unit -Now @{ Account = [bool]$case.Account; Blocks = [bool]$case.Blocks }
-            $may | Should -Be ([bool]$case.May) -Because $case.Why
+            $not = @(Get-FormUnitLacks -Unit $script:Unit -Now @{ Unit = $true; Account = [bool]$case.Account; Blocks = [bool]$case.Blocks })
+            $not -join '|' | Should -Be (@("$($case.Not)".ToCharArray() | ForEach-Object { $words["$_"] }) -join '|') -Because $case.Why
         }
     }
 

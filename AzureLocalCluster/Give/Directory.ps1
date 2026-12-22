@@ -25,7 +25,8 @@ function New-ChapterTwoRealStep8x6 {
 function Get-GiveDirectoryRights {
     param($Give)
     if ($Give.Directory.unitThere) { return @() }
-    $lets ='make the unit of the new cluster there. The account owns the unit that it makes: it can make the deployment account in it'
+    $lets = 'make the unit of the new cluster there. That is not enough for the deployment account in the unit: step 15 reads whether ' +
+        'the place hands down the rights for it, and else writes the commands for a domain administrator'
     return @(@{ Id = 'R-1'; Text = 'Make units in the place that was named'; On = "$($Give.Directory.unitPlace)"; Lets = $lets
             Need = 'step 15'; Right = 'CreateChild'; Class = $script:ChapterTwoUnitClass; Does = 'to create units'
             Entry = 'CreateChild organizationalUnit, this object only' })

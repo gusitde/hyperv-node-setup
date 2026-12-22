@@ -132,7 +132,7 @@ function Invoke-FormDirectoryStep {
     Write-Line 'INFO' "Microsoft's tool makes the unit and the account. Its lines follow as it writes them."
     $Step.Data.Ran = $true
     try { Invoke-FormDirectoryTool -Unit "$($plan.Unit)" -Credential $who }
-    catch { Write-FormDirectoryHelp -Plan $plan; throw }
+    catch { $first = $_; Write-FormDirectoryHelp -Plan $plan; throw $first }
 }
 
 # Microsoft's tool, run once more when its first run did not find the unit that it had just made: a domain of more

@@ -35,7 +35,8 @@ function Get-ChapterTwoDirectoryAllows {
 }
 
 # The security identifier of the owner of an object of the directory: whoever made it (for one of the domain's
-# administrators, their group), or whoever took it over. The owner may always change the access list of the object.
+# administrators, their group), or whoever took it over. The owner may change the access list of the object without an
+# entry for it, and nothing more by that alone (Get-FormUnitLacks).
 function Get-ChapterTwoOwner {
     param([string]$Path)
     $entry = Get-ChapterTwoDirectoryObject -Path $Path

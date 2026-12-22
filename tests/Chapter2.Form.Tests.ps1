@@ -128,7 +128,8 @@ Describe 'Step 15, tasks 15.1 and 15.2: the directory and Azure before the clust
         $global:HVForm.Directory.MayMake = $false
         $may = Invoke-FormRun -Ids '15.1' -Answers 'y' -Typed $script:Deploy, $script:Deploy
         (Get-FormRow $may '15.1').Result | Should -Be 'FAIL'
-        (Get-FormRow $may '15.1').Detail | Should -Match 'your account may not make units in OU=Servers,DC=corp,DC=example: task 8\.6 gives that right\.'
+        $not = 'your account may not make the unit OU=AZL-NEW,OU=Servers,DC=corp,DC=example: task 8\.6 gives the right to make units there\.'
+        (Get-FormRow $may '15.1').Detail | Should -Match $not
         $file = Join-Path (Get-HVFolder) 'HyperV-Node.newcluster-directory-commands.txt'
         $text = [System.IO.File]::ReadAllText($file)
         $text | Should -Match "New-HciAdObjectsPreCreation -AzureStackLCMUserCredential \(Get-Credential -UserName 'azl-new-deploy' "

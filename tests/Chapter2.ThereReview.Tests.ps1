@@ -118,27 +118,29 @@ Describe 'What was made beforehand: the fixes of the second and the third review
     }
 
     # Given an OU that is there now, whether or not task 9.2 took it as there already; an OU that is still to be made;
-    # and one that task 9.2 took as there already and that is gone; When step 15 asks whether the account at the console
-    # may make what is missing; Then for an OU that is there the rights on that OU decide, for an OU to be made the
-    # right to make units in its own place, the place above it in its path, and one that is gone is never made anew; So
-    # that the rights are read on the object that Microsoft's tool writes to, not on the one of an older answer; As
-    # measured by the answers and by the objects that were read.
+    # and one that task 9.2 took as there already and that is gone; When step 15 asks what the account at the console may
+    # not do of what is missing; Then for an OU that is there the rights on that OU decide; for an OU to be made the right
+    # to make units in its own place, the place above it in its path, and the rights that the new OU will have; and one that
+    # is gone is never made anew; So that the rights are read on the object that Microsoft's tool writes to, not on the one
+    # of an older answer; As measured by the answers and by the objects that were read.
     It 'S-FTHERE-4: who may make what is missing is judged by what the directory holds, on the object that is written to' {
         $plan = @{ Unit = "OU=AZL-NEW,$script:Place"; Place = 'OU=Elsewhere,DC=corp,DC=example'; UnitThere = $false }
-        $script:AskedPlace = ''; $script:AskedUnit = ''; $script:MayComplete = $true
+        $script:AskedPlace = ''; $script:AskedUnit = ''; $script:Lacks = @()
         Mock Get-ChapterTwoRunningAccount { 'CORP\helper' }
         Mock Get-ChapterTwoRunningSid { 'S-1-5-21-7-7-7-1105' }
         Mock Get-RightsDirectoryLines { $script:AskedPlace = "$($Directory.unitPlace)"; @([pscustomobject]@{ Id = 'R-1'; Result = 'OK' }) }
-        Mock Test-FormUnitMayComplete { $script:AskedUnit = "$Unit"; $script:MayComplete }
-        Test-FormDirectoryMayMake -Plan $plan -Now @{ Unit = $true } | Should -BeTrue
-        $script:AskedUnit | Should -Be $plan.Unit
-        $script:MayComplete = $false
-        Test-FormDirectoryMayMake -Plan $plan -Now @{ Unit = $true } | Should -BeFalse
+        Mock Get-FormUnitLacks { $script:AskedUnit = "$Unit|$([bool]$Now.Unit)"; $script:Lacks }
+        @(Get-FormDirectoryLacks -Plan $plan -Now @{ Unit = $true }).Count | Should -Be 0
+        $script:AskedUnit | Should -Be "$($plan.Unit)|True"
+        $script:Lacks = @('make an account in it')
+        @(Get-FormDirectoryLacks -Plan $plan -Now @{ Unit = $true }) | Should -Be @('make an account in it')
         Should -Invoke Get-RightsDirectoryLines -Times 0 -Exactly
-        Test-FormDirectoryMayMake -Plan $plan -Now @{ Unit = $false } | Should -BeTrue
-        $script:AskedPlace | Should -Be $script:Place
+        @(Get-FormDirectoryLacks -Plan $plan -Now @{ Unit = $false }) | Should -Be @('make an account in it')
+        "$script:AskedUnit|$script:AskedPlace" | Should -Be "$($plan.Unit)|False|$script:Place"
+        $script:Lacks = @()
+        @(Get-FormDirectoryLacks -Plan $plan -Now @{ Unit = $false }).Count | Should -Be 0
         $plan.UnitThere = $true
-        Test-FormDirectoryMayMake -Plan $plan -Now @{ Unit = $false } | Should -BeFalse
+        @(Get-FormDirectoryLacks -Plan $plan -Now @{ Unit = $false }) | Should -Be @("make the unit $($plan.Unit)")
     }
 
     # Given the path of an account, and units whose names hold signs that a pattern would read (a star, a question mark,
