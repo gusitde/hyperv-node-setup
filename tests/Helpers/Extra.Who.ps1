@@ -6,7 +6,10 @@
 # accounts of the directory (one disabled, one that the directory guards as an administrator), three of the tenant
 # (one disabled, one with a mail address of its own),
 # and the units of the directory. The person at the console is the person who does the work, until
-# Set-HVWhoAdministrator says otherwise.
+# Set-HVWhoAdministrator says otherwise. What the directory shows to that person: Lists holds, by the path of an object,
+# its access list as one text (SDDL), $null for a list that the directory does not give; an object without one has the
+# list of a new OU, which every account that signed in may read and list. Known: names that the domain knows and the
+# directory does not show; Mute: the domain says of no name whether it knows it. MemberOf: the groups of an account.
 function global:Set-HVWho {
     $subs = @(@{ Name = 'Production'; Id = '11111111-1111-1111-1111-111111111111'; State = 'Enabled' },
         @{ Name = 'Old one'; Id = '22222222-2222-2222-2222-222222222222'; State = 'Disabled' },
@@ -21,6 +24,7 @@ function global:Set-HVWho {
     $global:HVWho = @{ Account = ''; SignsIn = 'consultant@partner.example'; Calls = [System.Collections.Generic.List[string]]::new()
         Subscriptions = $seen; Groups = $groups; Runs = 'CORP\consultant'; Tenant = $inTenant; TenantUnread = $false
         Users = @{ consultant = $true; helper = $true; gone = $false; admin = $true; guarded = $true }; Chosen = ''
+        Lists = @{}; Known = @(); Mute = $false; MemberOf = @('S-1-5-21-1-2-3-513')
         Units = @('OU=Servers,DC=corp,DC=example', 'OU=Clusters,DC=corp,DC=example'); Tools = 'there'
         Below = @{ 'OU=Clusters,DC=corp,DC=example' = @('OU=East,OU=Clusters,DC=corp,DC=example', 'OU=West,OU=Clusters,DC=corp,DC=example') } }
 }
@@ -56,17 +60,35 @@ function global:Install-HVWhoMocks {
     Install-HVWhoTenantMocks
 }
 
+# What the directory shows and what the domain knows, for the reads that prove an empty answer: an object with its access
+# list in memory (never a real one), and the names that the domain gives an identifier for.
+function global:Install-HVWhoSeenMocks {
+    Mock Get-ChapterTwoDirectoryObject {
+        if ("$Path" -notlike '*DC=corp,DC=example') { throw "test guard: no test reads the access list of a real object ($Path)" }
+        $list = '(A;;RPLCLORC;;;AU)'
+        if ($global:HVWho.Lists.ContainsKey("$Path")) { $list = $global:HVWho.Lists["$Path"] }
+        $object = New-HVDirectoryObject -Owner 'S-1-5-21-1-2-3-512' -List "$list" -Groups @($global:HVWho.MemberOf)
+        if ($null -eq $list) { $object.ObjectSecurity = $null }
+        return $object
+    }
+    Mock Get-ChapterTwoNameSid {
+        $known = @('corp.example\krbtgt') + @($global:HVWho.Known | ForEach-Object { "corp.example\$_" })
+        if (-not $global:HVWho.Mute -and $known -contains $Name) { return 'S-1-5-21-1-2-3-7777' }
+        return ''
+    }
+}
+
 # The directory: its accounts (each with the identifier that tells two names of one account apart), its domain, the
 # place of this server, and the units below a place.
 function global:Install-HVWhoDirectoryMocks {
-    Mock Get-ChapterTwoDirectoryObject { throw "test guard: no test reads the access list of a real object ($Path)" }
+    Install-HVWhoSeenMocks
     Mock Get-ADUser {
         $name = [regex]::Match("$Filter", "'([^']+)'").Groups[1].Value -replace '@.*$', ''
         if (-not $global:HVWho.Users.ContainsKey($name)) { return @() }
         $guarded = [int]($name -eq 'guarded')
         return @([pscustomobject]@{ SamAccountName = $name; Enabled = $global:HVWho.Users[$name]; SID = "SID-$name"; adminCount = $guarded })
     }
-    Mock Get-ADDomain { [pscustomobject]@{ DistinguishedName = 'DC=corp,DC=example' } }
+    Mock Get-ADDomain { [pscustomobject]@{ DistinguishedName = 'DC=corp,DC=example'; DNSRoot = 'corp.example' } }
     Mock Get-ADComputer { [pscustomobject]@{ DistinguishedName = 'CN=HV-NODE-01,OU=Hosts,OU=Servers,DC=corp,DC=example' } }
     Mock Get-ADOrganizationalUnit {
         $names = @($global:HVWho.Below["$SearchBase"])

@@ -70,7 +70,7 @@ function Read-WhoGroup {
 function Read-WhoUnitBelow {
     param([string]$Place)
     while ($true) {
-        $below = @(Get-ChapterTwoUnitsBelow -Place $Place)
+        $below = @(Get-ChapterTwoUnitsSeen -Place $Place)
         if ($below.Count -eq 0) { return $Place }
         $pick = Read-Choice -Question "In $Place itself, or in a unit below it?" -Options (@("In $Place itself") + @($below))
         if ($pick -lt 0) { throw 'no place was chosen' }
@@ -125,12 +125,14 @@ function Get-WhoUnitThereDoubt {
 }
 
 # The OU of the new cluster: the place where step 15 makes it, or the OU made for it beforehand. An OU made beforehand
-# that cannot be the OU of the cluster is said in a WARN line, and the place is asked again, up to three times.
+# that cannot be the OU of the cluster, or that cannot be read, is said in a WARN line, and the place is asked again, up
+# to three times.
 function Read-WhoUnit {
     for ($try = 1; $try -le 3; $try++) {
         $unit = Read-WhoUnitKind -Path (Read-WhoUnitPlace)
         if (-not $unit.There) { return $unit }
-        $doubt = Get-WhoUnitThereDoubt -Path $unit.Path
+        try { $doubt = Get-WhoUnitThereDoubt -Path $unit.Path }
+        catch { $doubt = "it could not be read ($(Get-PlanWhy -Problem $_))" }
         if (-not $doubt) { return $unit }
         Write-ChapterTwoWrapped -Status 'WARN' -Text "The OU $($unit.Unit) cannot be the OU of the new cluster: $doubt. Choose again."
     }

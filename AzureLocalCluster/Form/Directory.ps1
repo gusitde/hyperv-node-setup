@@ -50,12 +50,14 @@ function Assert-FormDirectoryNames {
 }
 
 # The deployment account as the directory has it: @{ Place; Enabled; Sid }, or $null when it has none of that name.
-# Place is its distinguished name.
+# Place is its distinguished name. None is an answer only when the domain does not know the name: else this throws
+# (Directory/Seen.ps1), so that the name of an account that does not show is never taken as free.
 function Get-FormDirectoryAccount {
     param([string]$Name)
     $user = @(Get-ADUser -Filter "SamAccountName -eq '$Name'" -ErrorAction Stop)[0]
-    if (-not $user) { return $null }
-    return @{ Place = "$($user.DistinguishedName)"; Enabled = [bool]$user.Enabled; Sid = "$($user.SID)" }
+    if ($user) { return @{ Place = "$($user.DistinguishedName)"; Enabled = [bool]$user.Enabled; Sid = "$($user.SID)" } }
+    Assert-ChapterTwoNameUnknown -Name $Name
+    return $null
 }
 
 # True when the unit blocks the policies that it would inherit from above.
@@ -76,27 +78,34 @@ function Get-FormUnitRights {
 }
 
 # What the directory holds of the plan now: @{ Unit; Blocks; Units; Computers; Namesakes; Account; Enabled; Inside;
-# Elsewhere; Sid; Rights; Missing }. Units: the OUs directly in the unit. Computers: the computer accounts in the unit
-# and below it. Namesakes: the other OUs of its name in the place where it lies, or will lie. Inside: the account lies
-# in the unit. Elsewhere: where it lies when it is not in the unit. A read that fails throws: nothing is made on a guess.
+# Elsewhere; Sid; Rights; Missing; Denied }. Units: the OUs directly in the unit. Computers: the computer accounts in the
+# unit and below it. Namesakes: the other OUs of its name in the place where it lies, or will lie. Inside: the account
+# lies in the unit. Elsewhere: where it lies when it is not in the unit. Missing: the rights that the account does not
+# hold on the unit. Denied: what the unit itself denies it. A read that fails throws: nothing is made on a guess.
 function Get-FormDirectoryNow {
     param($Plan)
     $unit = "$($Plan.Unit)"
     $now = @{ Unit = [bool](Test-ChapterTwoDirectoryPath -Path $unit); Blocks = $false; Units = @(); Computers = @(); Account = $false; Enabled = $false
-        Inside = $false; Elsewhere = ''; Sid = ''; Rights = 0; Missing = @(); Namesakes = @(Get-ChapterTwoUnitNamesakes -Path $unit) }
+        Inside = $false; Elsewhere = ''; Sid = ''; Rights = 0; Missing = @(); Denied = @(); Namesakes = @(Get-ChapterTwoUnitNamesakes -Path $unit) }
     if ($now.Unit) {
         $now.Blocks = [bool](Test-FormUnitBlocks -Unit $unit)
         $now.Units = @(Get-ChapterTwoUnitsBelow -Place $unit)
         $now.Computers = @(Get-ChapterTwoUnitComputers -Unit $unit)
     }
     $user = Get-FormDirectoryAccount -Name "$($Plan.Account)"
-    if (-not $user) { return $now }
-    $now.Account = $true; $now.Enabled = [bool]$user.Enabled; $now.Sid = "$($user.Sid)"
-    $now.Inside = (Test-ChapterTwoPathIn -Path "$($user.Place)" -Unit $unit)
-    if (-not $now.Inside) { $now.Elsewhere = "$($user.Place)" }
-    if (-not ($now.Unit -and $now.Inside)) { return $now }
-    $now.Rights = [int](Get-FormUnitRights -Unit $unit -Sid $now.Sid)
-    $now.Missing = @(Get-PreparedMissingRights -Unit $unit -Sid $now.Sid)
+    if ($user) {
+        $now.Account = $true; $now.Enabled = [bool]$user.Enabled; $now.Sid = "$($user.Sid)"
+        $now.Inside = (Test-ChapterTwoPathIn -Path "$($user.Place)" -Unit $unit)
+        if (-not $now.Inside) { $now.Elsewhere = "$($user.Place)" }
+    }
+    if (-not $now.Unit) { return $now }
+    $of = @{ Unit = $unit; Sid = ''; Account = '' }
+    if ($now.Inside) {
+        $of.Sid = $now.Sid; $of.Account = "$($user.Place)"
+        $now.Rights = [int](Get-FormUnitRights -Unit $unit -Sid $now.Sid)
+        $now.Missing = @(Get-PreparedMissingRights @of)
+    }
+    $now.Denied = @(Get-PreparedDenials @of)
     return $now
 }
 
@@ -124,8 +133,9 @@ function Get-FormUnitUnfit {
 }
 
 # Why nothing may be made now, as a sentence, or '': an account of that name lies outside the unit, or is disabled;
-# what task 9.2 took as there already is not there any more (a new one in its place would be made on a guess); or
-# Microsoft's tool may not run on the unit (Get-FormUnitUnfit).
+# what task 9.2 took as there already is not there any more (a new one in its place would be made on a guess); the unit
+# itself denies the account a right that it needs, which Microsoft's tool cannot mend; or the tool may not run on the
+# unit (Get-FormUnitUnfit).
 function Get-FormDirectoryStop {
     param($Plan, $Now)
     if ($Now.Elsewhere) {
@@ -136,6 +146,8 @@ function Get-FormDirectoryStop {
     if ($Plan.MadeBefore) { $again = 'was there already when steps 7 and 9 ran, and is not there now: choose step 7 and step 9 again' }
     if ($Plan.UnitThere -and -not $Now.Unit) { return "the OU $($Plan.Unit) $again" }
     if ($Plan.AccountThere -and -not $Now.Account) { return "the account $($Plan.Account) $again" }
+    $denied = Get-PreparedDeniedDoubt -Denied $Now.Denied
+    if ($denied) { return "the unit $($Plan.Unit) cannot be used as it is: $denied. $(Get-PreparedDeniedRemedy) Then choose this step again" }
     return (Get-FormUnitUnfit -Plan $Plan -Now $Now)
 }
 

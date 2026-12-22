@@ -140,7 +140,7 @@ function Get-CheckDirectoryLines {
     }
     $doUnit = 'Task 7.2 names the place and task 9.2 the unit. A unit that an earlier try left is removed first.'
     Get-CheckLineRead -Id 'P-6' -Read $unitRead -Good "the place is there, and it holds no unit $($File.cluster.unit)" -Do $doUnit
-    $accountRead = { if (Get-ChapterTwoDirectoryUser -SignIn $account) { "Active Directory has an account $account already" } }
+    $accountRead = { if (Get-FormDirectoryAccount -Name $account) { "Active Directory has an account $account already" } }
     $doAccount = 'Choose another name in task 9.2, or remove the account that an earlier try left.'
     Get-CheckLineRead -Id 'P-7' -Read $accountRead -Good "Active Directory has no account $account" -Do $doAccount
 }

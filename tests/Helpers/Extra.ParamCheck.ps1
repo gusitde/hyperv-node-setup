@@ -27,9 +27,8 @@ function global:Set-HVChkWorld {
     $global:HVPlan = @{ Computers = @(); Dns = @{}; Answers = @{ '10.10.50.1' = 'a ping' }; Paths = @($global:HVChkPlace); Azure = @{}; Window = $true
         Down = ''; Silent = @(); DnsDomain = @{}; IdracShut = @(); Far = @() }
 }
-function global:Install-HVChkMocks {
-    param([object[]]$Tools)
-    Mock Get-ChapterTwoToolState { @($Tools | ForEach-Object { @{ Tool = $_; State = 'there'; Text = 'there' } }) }
+# The directory of the world: its computer accounts and its paths.
+function global:Install-HVChkDirectoryMocks {
     Mock Test-ChapterTwoComputerThere {
         if ($global:HVPlan.Down -eq 'directory') { throw 'The server is not operational' }
         $global:HVPlan.Computers -contains $Name
@@ -38,6 +37,12 @@ function global:Install-HVChkMocks {
         if ($global:HVPlan.Down -eq 'directory') { throw 'The server is not operational' }
         $global:HVPlan.Paths -contains $Path
     }
+}
+# -RealDirectory: the directory is read by the wizard's own reads, on the stand-ins of its commands (Extra.Who.ps1).
+function global:Install-HVChkMocks {
+    param([object[]]$Tools, [switch]$RealDirectory)
+    Mock Get-ChapterTwoToolState { @($Tools | ForEach-Object { @{ Tool = $_; State = 'there'; Text = 'there' } }) }
+    if (-not $RealDirectory) { Install-HVChkDirectoryMocks }
     Mock Get-ChapterTwoDnsRecords {
         if ($global:HVPlan.Down -eq 'dns') { throw 'This operation returned because the timeout period expired' }
         @($global:HVPlan.Dns[$Name] | Where-Object { $_ })

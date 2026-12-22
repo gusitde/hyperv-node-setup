@@ -2,100 +2,23 @@
 # Microsoft's own tool prepares them (module AsHciADArtifactsPreCreationTool, command New-HciAdObjectsPreCreation; its
 # code read on a real server, version 10.2402): the OU; the account in it, enabled, its password never expiring; three
 # rights of the account on the OU; and the policies from above blocked on the OU. An OU of its own holds no computer
-# yet, and no OU (Microsoft wants an OU for each system). Task 9.3 reads all of it here, as lines P-15 to P-17. Nothing
-# is changed.
+# yet, and no OU (Microsoft wants an OU for each system). Task 9.3 reads all of it here, as lines P-15 to P-17; the
+# three rights are read in PreparedRights.ps1. Nothing is changed.
 
-# The three rights that Microsoft's tool gives the deployment account on its OU: create and delete computer objects;
-# read every property; full control of the BitLocker recovery information below. Object: the kind of object that the
-# right holds for ('' = every kind); Below: the kind of object below that inherits it ('' = every kind). Reach: how
-# the entry may be handed down (its InheritanceType) for the right to hold where Azure Local needs it. The tool writes
-# All, to the OU and everything in it; the recovery information lies two levels below the OU, in a computer account,
-# so an entry for the objects below alone (Descendents) gives that right too. On and Deny are for an entry that denies:
-# On is the kind of object on which the right is used ('' = every kind), Deny how far an entry must be handed down to
-# touch it there (none named = any). The entry that protects an OU from being deleted by accident (everyone may not
-# delete it; the usual tools set it, Microsoft's own among them) holds for the OU alone: it touches none of the three.
-$script:PreparedRights = @(
-    @{ Name = 'create and delete computer objects'; Rights = 'CreateChild, DeleteChild'; Object = 'bf967a86-0de6-11d0-a285-00aa003049e2'; Below = ''
-        Reach = @('All'); On = $script:ChapterTwoUnitClass }
-    @{ Name = 'read every property'; Rights = 'ReadProperty'; Object = ''; Below = ''; Reach = @('All') }
-    @{ Name = 'full control of the BitLocker recovery information'; Rights = 'GenericAll'; Object = ''; Below = 'ea715d30-8f53-40d0-bd1e-6109186d782c'
-        Reach = @('All', 'Descendents'); On = 'ea715d30-8f53-40d0-bd1e-6109186d782c'; Deny = @('All', 'Descendents') })
-
-# True when the kind of object of an entry of the access list covers the kind that is wanted: an entry for every kind
-# (the empty id) covers each; an entry for one kind covers that kind alone, and never every kind.
-function Test-PreparedKindCovers {
-    param([string]$Entry, [string]$Want)
-    if (-not $Entry -or $Entry -eq [guid]::Empty.ToString()) { return $true }
-    return ([bool]$Want -and $Entry -eq $Want)
-}
-
-# True when one of the entries of the access list (each allows something to the account) gives the right that is
-# wanted: its rights hold the wanted ones (full control holds every right), its kinds of object cover the wanted
-# ones, and it is handed down as far as the right needs (Reach).
-function Test-PreparedRightHeld {
-    param([object[]]$Entries, $Want)
-    $wanted = [System.DirectoryServices.ActiveDirectoryRights]"$($Want.Rights)"
-    $all = [System.DirectoryServices.ActiveDirectoryRights]::GenericAll
-    foreach ($entry in @($Entries | Where-Object { $_ })) {
-        $rights = [System.DirectoryServices.ActiveDirectoryRights]$entry.ActiveDirectoryRights
-        if (($rights -band $all) -ne $all -and ($rights -band $wanted) -ne $wanted) { continue }
-        if (-not (Test-PreparedKindCovers -Entry "$($entry.ObjectType)" -Want "$($Want.Object)")) { continue }
-        if (-not (Test-PreparedKindCovers -Entry "$($entry.InheritedObjectType)" -Want "$($Want.Below)")) { continue }
-        if (@($Want.Reach) -notcontains "$($entry.InheritanceType)") { continue }
-        return $true
-    }
-    return $false
-}
-
-# True when an entry that denies something to the account takes a part of the right away: it denies one of its rights
-# about every kind of object, or about a kind that the right is about, and it reaches the objects on which the right is
-# used (On, Deny). Read on the safe side: a right with any such entry counts as missing.
-function Test-PreparedRightDenied {
-    param([object[]]$Entries, $Want)
-    $wanted = [System.DirectoryServices.ActiveDirectoryRights]"$($Want.Rights)"
-    foreach ($entry in @($Entries | Where-Object { $_ })) {
-        if (([System.DirectoryServices.ActiveDirectoryRights]$entry.ActiveDirectoryRights -band $wanted) -eq 0) { continue }
-        if ($Want.Deny -and @($Want.Deny) -notcontains "$($entry.InheritanceType)") { continue }
-        if ("$($Want.On)" -and -not (Test-PreparedKindCovers -Entry "$($entry.InheritedObjectType)" -Want "$($Want.On)")) { continue }
-        $kind = "$($entry.ObjectType)"
-        $every = (-not $kind -or $kind -eq [guid]::Empty.ToString())
-        if (-not $every -and "$($Want.Object)" -and $kind -ne "$($Want.Object)") { continue }
-        return $true
-    }
-    return $false
-}
-
-# The entries of the access list of an OU, its own and the ones it inherits, each naming its account by its security
-# identifier.
-function Get-PreparedRules {
-    param([string]$Unit)
-    $entry = Get-ChapterTwoDirectoryObject -Path $Unit
-    return @($entry.psbase.ObjectSecurity.GetAccessRules($true, $true, [System.Security.Principal.SecurityIdentifier]))
-}
-
-# The rights of the three that the account does not hold on the OU, by their names: empty when it holds all three.
-# The entries that the OU inherits count too: they give the right as well, and take it away as well. Only the entries
-# for the account itself are read: a right that comes through a group is not counted.
-function Get-PreparedMissingRights {
-    param([string]$Unit, [string]$Sid)
-    $mine = @(Get-PreparedRules -Unit $Unit | Where-Object { "$($_.IdentityReference.Value)" -eq $Sid })
-    $allow = @($mine | Where-Object { "$($_.AccessControlType)" -eq 'Allow' })
-    $deny = @($mine | Where-Object { "$($_.AccessControlType)" -eq 'Deny' })
-    $lacks = { param($right) -not (Test-PreparedRightHeld -Entries $allow -Want $right) -or (Test-PreparedRightDenied -Entries $deny -Want $right) }
-    return @($script:PreparedRights | Where-Object { & $lacks $_ } | ForEach-Object { $_.Name })
-}
-
-# The computer accounts in an OU and below it, by their names.
+# The computer accounts in an OU and below it, by their names. None is an answer only when the account that runs the
+# wizard may list the OU: else this throws (Directory/Seen.ps1).
 function Get-ChapterTwoUnitComputers {
     param([string]$Unit)
     $computers = @(Get-ADComputer -Filter * -SearchBase $Unit -SearchScope Subtree -ErrorAction Stop)
+    if ($computers.Count -eq 0) { Assert-ChapterTwoMayList -Place $Unit }
     return @($computers | ForEach-Object { "$($_.Name)" } | Sort-Object)
 }
 
-# The user accounts directly in an OU, by their sign-in names (SamAccountName).
+# The user accounts directly in an OU, by their sign-in names (SamAccountName). None is an answer as for the computers.
 function Get-ChapterTwoUnitUsers {
     param([string]$Unit)
     $users = @(Get-ADUser -Filter * -SearchBase $Unit -SearchScope OneLevel -ErrorAction Stop)
+    if ($users.Count -eq 0) { Assert-ChapterTwoMayList -Place $Unit }
     return @($users | ForEach-Object { "$($_.SamAccountName)" } | Sort-Object)
 }
 
@@ -105,13 +28,27 @@ function Test-ChapterTwoNeverExpires {
     return [bool](@(Get-ADUser -Filter "SamAccountName -eq '$Name'" -Properties PasswordNeverExpires -ErrorAction Stop)[0].PasswordNeverExpires)
 }
 
+# The rights of the account on an OU that is there, into $Now: Missing, the ones that it does not hold (for an account in
+# the OU); Denied, what the OU itself denies it, or an account that is still to be made. What cannot be read goes into
+# Unread: the line of the rights is then not checked, and the lines about the OU and the account are.
+function Read-PreparedRights {
+    param([string]$Unit, $Now, $User)
+    $of = @{ Unit = $Unit; Sid = ''; Account = '' }
+    if ($Now.Inside) { $of.Sid = "$($User.Sid)"; $of.Account = "$($User.Place)" }
+    try {
+        if ($Now.Inside) { $Now.Missing = @(Get-PreparedMissingRights @of) }
+        $Now.Denied = @(Get-PreparedDenials @of)
+    }
+    catch { $Now.Unread = $_ }
+}
+
 # What the directory holds of an OU and an account that are there already: @{ Unit; Units; Computers; Namesakes;
-# Account; Inside; Elsewhere; Enabled; NeverExpires; Blocks; Missing }, read as step 15 reads it (Get-FormDirectoryNow).
-# The rights are read only for an account in the OU.
+# Account; Inside; Elsewhere; Enabled; NeverExpires; Blocks; Missing; Denied; Unread }, read as step 15 reads it
+# (Get-FormDirectoryNow).
 function Get-PreparedState {
     param([string]$Unit, [string]$Account)
     $now = @{ Unit = [bool](Test-ChapterTwoDirectoryPath -Path $Unit); Units = @(); Computers = @(); Account = $false; Inside = $false; Elsewhere = ''
-        Enabled = $false; NeverExpires = $false; Blocks = $false; Missing = @(); Namesakes = @() }
+        Enabled = $false; NeverExpires = $false; Blocks = $false; Missing = @(); Denied = @(); Unread = $null; Namesakes = @() }
     if ($now.Unit) {
         $now.Namesakes = @(Get-ChapterTwoUnitNamesakes -Path $Unit)
         $now.Units = @(Get-ChapterTwoUnitsBelow -Place $Unit)
@@ -119,11 +56,12 @@ function Get-PreparedState {
         $now.Blocks = [bool](Test-FormUnitBlocks -Unit $Unit)
     }
     $user = Get-FormDirectoryAccount -Name $Account
-    if (-not $user) { return $now }
-    $now.Account = $true; $now.Enabled = [bool]$user.Enabled; $now.NeverExpires = [bool](Test-ChapterTwoNeverExpires -Name $Account)
-    $now.Inside = (Test-ChapterTwoPathIn -Path "$($user.Place)" -Unit $Unit)
-    if (-not $now.Inside) { $now.Elsewhere = "$($user.Place)" }
-    if ($now.Unit -and $now.Inside) { $now.Missing = @(Get-PreparedMissingRights -Unit $Unit -Sid "$($user.Sid)") }
+    if ($user) {
+        $now.Account = $true; $now.Enabled = [bool]$user.Enabled; $now.NeverExpires = [bool](Test-ChapterTwoNeverExpires -Name $Account)
+        $now.Inside = (Test-ChapterTwoPathIn -Path "$($user.Place)" -Unit $Unit)
+        if (-not $now.Inside) { $now.Elsewhere = "$($user.Place)" }
+    }
+    if ($now.Unit) { Read-PreparedRights -Unit $Unit -Now $now -User $user }
     return $now
 }
 
@@ -162,16 +100,29 @@ function Get-CheckPreparedNamesakeLine {
     return (Get-CheckLine -Id 'P-17' -Result 'MISSING' -Found "step 15 cannot prepare the OU: $same" -Do $do)
 }
 
+# P-17 when the OU itself denies the account a right that it needs, or $null: Microsoft's tool cannot give it, so step 15
+# makes nothing until a person has taken the entry out. $Missing: what else is said to be missing.
+function Get-CheckPreparedDeniedLine {
+    param($Now, [string[]]$Missing = @())
+    $why = Get-PreparedDeniedDoubt -Denied $Now.Denied
+    if (-not $why) { return $null }
+    $found = @(@($Missing) + @($why) | Where-Object { $_ }) -join '; '
+    return (Get-CheckLine -Id 'P-17' -Result 'MISSING' -Found $found -Do "$(Get-PreparedDeniedRemedy) Step 15 then adds what is missing.")
+}
+
 # P-17: the OU as Microsoft's tool prepares it: the three rights of the account, and the policies from above
 # blocked. What is missing, step 15 adds with Microsoft's tool, after its question: the OU and the account stay.
 function Get-CheckPreparedRightsLine {
     param([string]$Account, $Now)
     $none = 'the OU or the account in it is not there (P-15, P-16)'
     if (-not ($Now.Unit -and $Now.Inside)) { return (Get-CheckLine -Id 'P-17' -Result 'NOT CHECKED' -Found $none) }
+    if ($Now.Unread) { return (New-ChapterTwoLineUnread -Id 'P-17' -Text $script:CheckTexts['P-17'] -Problem $Now.Unread) }
     $missing = @($Now.Missing | ForEach-Object { "$Account may not $_" })
     if (-not $Now.Blocks) { $missing += 'the OU does not block the policies from above' }
     $good = 'the three rights of the account are there, and the OU blocks the policies from above'
     if ($missing.Count -eq 0) { return (Get-CheckLine -Id 'P-17' -Result 'OK' -Found $good) }
+    $denied = Get-CheckPreparedDeniedLine -Now $Now -Missing $missing
+    if ($denied) { return $denied }
     $same = Get-CheckPreparedNamesakeLine -Now $Now
     if ($same) { return $same }
     $do = 'Step 15 adds it with Microsoft''s tool, after its question, run by a domain administrator or by an account with the rights on the OU ' +
@@ -201,8 +152,9 @@ function Get-CheckPreparedNewRightsLine {
     if (-not $Now.Unit -or $busy -or $Now.Account) {
         return (Get-CheckLine -Id 'P-17' -Result 'NOT CHECKED' -Found 'the OU or the name of the account is not right yet (P-15, P-7)')
     }
-    $same = Get-CheckPreparedNamesakeLine -Now $Now
-    if ($same) { return $same }
+    if ($Now.Unread) { return (New-ChapterTwoLineUnread -Id 'P-17' -Text $script:CheckTexts['P-17'] -Problem $Now.Unread) }
+    $stops = @((Get-CheckPreparedDeniedLine -Now $Now), (Get-CheckPreparedNamesakeLine -Now $Now) | Where-Object { $_ })
+    if ($stops.Count -gt 0) { return $stops[0] }
     try { $may = Test-FormUnitMayComplete -Unit $Unit -Now $Now }
     catch { return (New-ChapterTwoLineUnread -Id 'P-17' -Text $script:CheckTexts['P-17'] -Problem $_) }
     if (-not $may) {

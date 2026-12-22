@@ -26,7 +26,9 @@
                 'with the password you type twice. Microsoft''s own tool does it: the unit blocks the policies',
                 'from above, and the account gets its rights on the unit. The password is kept for this run',
                 'alone: the next task puts it into the vault. When your account may not make the unit, the',
-                'commands are saved as a file for a domain administrator, as step 2 does.'
+                'commands are saved as a file for a domain administrator, as step 2 does. A unit that is',
+                'there already and whose own access list denies the account one of its rights stops the task',
+                'before anything is made: Microsoft''s tool takes no such entry out, a person does.'
             )
             Why = @(
                 'Azure Local joins its servers to the domain in a unit of its own, under an account that may',

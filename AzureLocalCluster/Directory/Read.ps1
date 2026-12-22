@@ -58,7 +58,8 @@ function Get-ChapterTwoPlaceAbove {
 
 # The other OUs with the name of an OU, anywhere below the place in which it lies or will lie, as distinguished names.
 # Microsoft's tool looks for the OU of a cluster in just that way, by its name in the place and in everything below it
-# (its code, version 10.2402): it would take one of these for the OU of the path that it was given.
+# (its code, version 10.2402): it would take one of these for the OU of the path that it was given. One that does not
+# show to the account that runs the wizard does not show to the tool either, which runs under the same account.
 function Get-ChapterTwoUnitNamesakes {
     param([string]$Path)
     $with = @{ Filter = "Name -eq '$(Get-ChapterTwoUnitName -Path $Path)'"; SearchBase = (Get-ChapterTwoPlaceAbove -Path $Path); SearchScope = 'Subtree' }
@@ -90,11 +91,21 @@ function Get-ChapterTwoComputersDoubt {
     return "it holds $($all.Count) computer account(s), like $(@($all | Select-Object -First 3) -join ', ')"
 }
 
-# The units directly below a place of the directory, as distinguished names, by name.
-function Get-ChapterTwoUnitsBelow {
+# The units directly below a place of the directory that show to the account that runs the wizard, as distinguished names,
+# by name. For a list to choose from: the path of one that does not show can still be typed.
+function Get-ChapterTwoUnitsSeen {
     param([string]$Place)
     $units = @(Get-ADOrganizationalUnit -Filter * -SearchBase $Place -SearchScope OneLevel -ErrorAction Stop)
     return @($units | ForEach-Object { "$($_.DistinguishedName)" } | Sort-Object)
+}
+
+# The units directly below a place of the directory. None is an answer only when the account may list the place: else
+# this throws (Seen.ps1), so that an OU that it cannot look into is never read as one that holds no OU.
+function Get-ChapterTwoUnitsBelow {
+    param([string]$Place)
+    $units = @(Get-ChapterTwoUnitsSeen -Place $Place)
+    if ($units.Count -eq 0) { Assert-ChapterTwoMayList -Place $Place }
+    return $units
 }
 
 # The places where the unit of the new cluster can be made, as distinguished names: first the unit that holds this
@@ -108,7 +119,7 @@ function Get-ChapterTwoUnitPlaces {
         if ($parent -like 'OU=*') { $places += $parent }
     }
     catch { $null = $_ }
-    $top = @(Get-ChapterTwoUnitsBelow -Place $domain)
+    $top = @(Get-ChapterTwoUnitsSeen -Place $domain)
     return @($places + @($top | Where-Object { $places -notcontains $_ }))
 }
 

@@ -43,10 +43,23 @@ function Get-ChapterTwoOwner {
     return "$($entry.psbase.ObjectSecurity.GetOwner([System.Security.Principal.SecurityIdentifier]).Value)"
 }
 
+# The security identifiers of the groups that an account of the directory is in, directly or through other groups, as the
+# directory works them out (tokenGroups; the users of the domain among them). $Path: the path of the account. Throws when
+# the directory does not give them: in many domains only an administrator may read them for another account.
+function Get-ChapterTwoGroupSids {
+    param([string]$Path)
+    $entry = Get-ChapterTwoDirectoryObject -Path $Path
+    $entry.psbase.RefreshCache([string[]]@('tokenGroups'))
+    $text = { param($bytes) "$((New-Object System.Security.Principal.SecurityIdentifier([byte[]]$bytes, 0)).Value)" }
+    $sids = @(foreach ($one in $entry.psbase.Properties['tokenGroups']) { & $text $one })
+    if ($sids.Count -eq 0) { throw "the directory does not give your account the groups of $Path" }
+    return $sids
+}
+
 # True when the entries of an access list give a right to an account, read in the order in which the directory reads
 # them: what is set on the object itself before what comes from above, and in each of the two what denies before what
 # allows. $Sids: every identifier by which the directory knows the account. $Want: the right, as the table of
-# Parameters/Prepared.ps1 writes one.
+# Parameters/PreparedRights.ps1 writes one.
 function Test-ChapterTwoRightGiven {
     param([object[]]$Rules, [string[]]$Sids, $Want)
     $mine = @($Rules | Where-Object { $_ -and $Sids -contains "$($_.IdentityReference.Value)" })

@@ -53,7 +53,7 @@ function Get-ChapterTwoUnitAgain {
 # A line about a read of the directory that failed: the name is then typed.
 function Write-ParametersUnread {
     param([string]$What, $Problem)
-    Write-Line 'WARN' "$What could not be read ($((("$($Problem.Exception.Message)" -split "`r?`n")[0]).Trim())): the name is typed."
+    Write-ChapterTwoWrapped -Status 'WARN' -Text "$What could not be read ($(Get-PlanWhy -Problem $Problem)): the name is typed."
 }
 
 # The names of the OUs directly in the place of task 7.2: @{ Free; Busy }, Free the ones that can be the OU of the new

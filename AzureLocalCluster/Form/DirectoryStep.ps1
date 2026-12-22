@@ -150,16 +150,18 @@ function Invoke-FormDirectoryTool {
 }
 
 # What the directory holds after the task. What was made a moment ago may not show on every domain controller at
-# once: the read is made again, up to six times, ten seconds apart, until all of it is there.
+# once: the read is made again, up to six times, ten seconds apart, until all of it is there. A read that throws in
+# between is such a moment too (the domain knows the name of the new account, and the controller that is asked does not
+# show it yet): only the last one counts.
 function Get-FormDirectoryAfter {
     param($Plan, [bool]$Made)
-    $now = Get-FormDirectoryNow -Plan $Plan
     foreach ($try in 1..5) {
-        if (-not $Made -or (Test-FormDirectoryWhole -Now $now)) { break }
+        if (-not $Made) { break }
+        try { $now = Get-FormDirectoryNow -Plan $Plan; if (Test-FormDirectoryWhole -Now $now) { return $now } }
+        catch { $null = $_ }
         Start-Sleep -Seconds 10
-        $now = Get-FormDirectoryNow -Plan $Plan
     }
-    return $now
+    return (Get-FormDirectoryNow -Plan $Plan)
 }
 
 # True when the directory takes the password for the account. For an account that was made a moment ago the

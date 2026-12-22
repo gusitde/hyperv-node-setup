@@ -9,7 +9,7 @@
 function global:Set-HVForm {
     $directory = @{ Unit = $false; Blocks = $false; Account = $null; Rights = 0; MayMake = $true; Password = ''; ToolFails = ''; Asked = 0; Behind = 0
         Computers = @(); Units = @(); Namesakes = @(); Calls = [System.Collections.Generic.List[string]]::new(); ToolFailsOnce = ''; ToolStops = ''
-        Owner = 'S-1-5-21-1-2-3-500'; Rules = @(); Groups = @('S-1-5-32-544', 'S-1-5-21-1-2-3-513') }
+        Owner = 'S-1-5-21-1-2-3-500'; Rules = @(); Groups = @('S-1-5-32-544', 'S-1-5-21-1-2-3-513'); Unseen = 0 }
     $azure = @{ SignedIn = 'helper@partner.example'; SignIns = 0; Service = '99999999-0000-0000-0000-000000000009'
         Machines = @{ 'AZN-01' = @{ Status = 'Connected'; Identity = 'aaaaaaaa-0000-0000-0000-000000000001' } }
         Vault = @{ State = 'free'; Rbac = $true; Body = '' }; Roles = @{}; Secrets = @{}; Kinds = @{}; RoleLag = 0; Refuses = 0
@@ -51,18 +51,31 @@ function global:Install-HVFormMayMocks {
     if (-not $Real) { Mock Test-FormDirectoryMayMake { [bool]$global:HVForm.Directory.MayMake } }
 }
 
+# The account as the directory shows it. Unseen: how many reads after Microsoft's tool ran find it not shown yet, while the
+# domain knows its name: such a read throws, as the wizard's own does (Directory/Seen.ps1).
+function global:Install-HVFormAccountMock {
+    Mock Get-FormDirectoryAccount {
+        $d = $global:HVForm.Directory
+        $late = "the domain corp.example knows the name $Name, but shows your account nothing of it"
+        if ($d.Unseen -gt 0 -and $d.Calls.Count -gt 0) { $d.Unseen--; throw $late }
+        return $d.Account
+    }
+}
+
 # The mocks of the directory: the reads answer from the world, and Microsoft's tool makes the unit and the account.
+# -RealMay: who may make what is missing is the wizard's own reading. -RealRights: so are the rights of the account, from
+# the entries of the world (Rules).
 function global:Install-HVFormDirectoryMocks {
-    param([switch]$RealMay)
+    param([switch]$RealMay, [switch]$RealRights)
     Mock Get-ChapterTwoToolState { @($script:ChapterTwoTools | ForEach-Object { @{ Tool = $_; State = 'there'; Text = 'there' } }) }
     Mock Test-ChapterTwoDirectoryPath { [bool]$global:HVForm.Directory.Unit }
     Mock Test-FormUnitBlocks { [bool]$global:HVForm.Directory.Blocks }
     Mock Get-ChapterTwoUnitComputers { @($global:HVForm.Directory.Computers) }
     Mock Get-ChapterTwoUnitsBelow { @($global:HVForm.Directory.Units) }
     Mock Get-ChapterTwoUnitNamesakes { @($global:HVForm.Directory.Namesakes) }
-    Mock Get-FormDirectoryAccount { $global:HVForm.Directory.Account }
+    Install-HVFormAccountMock
     Mock Get-FormUnitRights { [int]$global:HVForm.Directory.Rights }
-    Install-HVFormRightsMock
+    if (-not $RealRights) { Install-HVFormRightsMock }
     Install-HVFormMayMocks -Real:$RealMay
     Mock Test-FormAccountSecret {
         $global:HVForm.Directory.Asked++
@@ -75,17 +88,26 @@ function global:Install-HVFormDirectoryMocks {
 }
 
 # An object of the directory in memory, for the reads of the wizard to run on for real: its owner and its access list, as
-# Windows writes them in one text (SDDL). $List: the entries, each in its brackets, in their order.
+# Windows writes them in one text (SDDL). $List: the entries, each in its brackets, in their order. $Groups: the groups
+# of an account, by their identifiers; as in the directory they are there only once they were asked for by their name.
 function global:New-HVDirectoryObject {
-    param([string]$Owner, [string]$List)
+    param([string]$Owner, [string]$List, [string[]]$Groups = @())
     if (-not ('HVDirectoryObject' -as [type])) {
-        Add-Type -TypeDefinition ('public class HVDirectoryOptions { public object SecurityMasks; } public class HVDirectoryObject ' +
-            '{ public HVDirectoryOptions Options = new HVDirectoryOptions(); public object ObjectSecurity; }')
+        Add-Type -TypeDefinition ('public class HVDirectoryOptions { public object SecurityMasks; } public class HVDirectoryObject { ' +
+            'public HVDirectoryOptions Options = new HVDirectoryOptions(); public object ObjectSecurity; public object Groups; ' +
+            'public System.Collections.Hashtable Properties = new System.Collections.Hashtable(); ' +
+            'public void RefreshCache(string[] names) { foreach (string name in names) { if (name == "tokenGroups") { Properties[name] = Groups; } } } }')
     }
     $security = New-Object System.DirectoryServices.ActiveDirectorySecurity
     $security.SetSecurityDescriptorSddlForm("O:$($Owner)G:S-1-5-21-1-2-3-513D:AI$List")
     $object = New-Object HVDirectoryObject
     $object.ObjectSecurity = $security
+    $object.Groups = @(foreach ($group in @($Groups | Where-Object { $_ })) {
+            $sid = New-Object System.Security.Principal.SecurityIdentifier($group)
+            $bytes = New-Object byte[] $sid.BinaryLength
+            $sid.GetBinaryForm($bytes, 0)
+            , $bytes
+        })
     return $object
 }
 

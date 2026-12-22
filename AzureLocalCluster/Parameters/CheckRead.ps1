@@ -2,16 +2,23 @@
 # server, Azure. Each function reads one thing and changes nothing. A read that fails throws: the line that asked for
 # it then reads NOT CHECKED, never free.
 
-# True when Active Directory has a computer account of that name.
+# True when Active Directory has a computer account of that name. None is an answer only when the domain does not know the
+# name: else this throws (Directory/Seen.ps1).
 function Test-ChapterTwoComputerThere {
     param([string]$Name)
-    return (@(Get-ADComputer -Filter "Name -eq '$Name'" -ErrorAction Stop).Count -gt 0)
+    if (@(Get-ADComputer -Filter "Name -eq '$Name'" -ErrorAction Stop).Count -gt 0) { return $true }
+    Assert-ChapterTwoNameUnknown -Name "$Name`$"
+    return $false
 }
 
-# True when Active Directory has an object at that path.
+# True when Active Directory has an object at that path. None is an answer only when the account that runs the wizard may
+# list the place above it, where the object would show, or when that place is not there either: else this throws.
 function Test-ChapterTwoDirectoryPath {
     param([string]$Path)
-    return (@(Get-ADObject -Filter "DistinguishedName -eq '$Path'" -ErrorAction Stop).Count -gt 0)
+    if (@(Get-ADObject -Filter "DistinguishedName -eq '$Path'" -ErrorAction Stop).Count -gt 0) { return $true }
+    $above = Get-ChapterTwoPlaceAbove -Path $Path
+    if ($above -and (Test-ChapterTwoDirectoryPath -Path $above)) { Assert-ChapterTwoMayList -Place $above }
+    return $false
 }
 
 # What DNS holds for a name (its addresses), or for an address (the names of its PTR record), as texts. Empty when

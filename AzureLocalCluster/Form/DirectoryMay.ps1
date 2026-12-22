@@ -5,7 +5,7 @@
 # second run. For anybody else the commands are written for a domain administrator. Nothing is changed here.
 
 # What Microsoft's tool writes on a unit that is there (its code, version 10.2402), as the rights that it needs on the
-# unit itself, each written as the rights of Parameters/Prepared.ps1 are: the access list of the unit, each time; an
+# unit itself, each written as the rights of Parameters/PreparedRights.ps1 are: the access list of the unit, each time; an
 # account in it, when there is none; the block of the policies from above (gPOptions), when they are not blocked. An
 # entry of the access list gives or denies one when it holds for the unit itself: for it alone (None), for it and all
 # below it (All), or for it and what lies directly in it (SelfAndChildren).
