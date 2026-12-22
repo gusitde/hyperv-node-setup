@@ -13,8 +13,15 @@ function Get-ChapterTwoParametersPath {
 function Get-ChapterTwoFileState {
     param([string]$Path)
     $sections = [ordered]@{}
-    if (-not [System.IO.File]::Exists($Path)) { return @{ State = 'none'; Sections = $sections; Why = '' } }
-    try { $saved = [System.IO.File]::ReadAllText($Path) | ConvertFrom-Json -ErrorAction Stop }
+    # another window that writes the file takes the old text away right before it puts the new one in its place: look again
+    $text = $null
+    for ($look = 1; $look -le 5 -and $null -eq $text; $look++) {
+        if ($look -gt 1) { Start-Sleep -Milliseconds 20 }
+        try { $text = [System.IO.File]::ReadAllText($Path) } catch { $why = "$("$($_.Exception.Message)".Trim())" }
+    }
+    if ($null -eq $text -and -not [System.IO.File]::Exists($Path)) { return @{ State = 'none'; Sections = $sections; Why = '' } }
+    if ($null -eq $text) { return @{ State = 'broken'; Sections = $sections; Why = $why } }
+    try { $saved = $text | ConvertFrom-Json -ErrorAction Stop }
     catch { return @{ State = 'broken'; Sections = $sections; Why = "$("$($_.Exception.Message)".Trim())" } }
     $empty = ($null -eq $saved -or $saved -isnot [pscustomobject])
     if ($empty) { return @{ State = 'broken'; Sections = $sections; Why = 'it holds nothing that the wizard wrote' } }

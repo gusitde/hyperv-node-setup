@@ -137,8 +137,9 @@ function Get-FirmwareLines {
     if ($parts.Count -gt 0) { Save-ChapterTwoFirmware -Tag "$($Idrac.Plan.serviceTag)" -Name "$($Idrac.Plan.name)" -Parts $parts }
     Get-FirmwareReadLine -Parts $parts
     $start = [int]$File.cluster.serversAtStart
-    $servers = @($File.servers | Where-Object { $_ })
-    if ([int]$Idrac.Index -gt $start -or $start -lt 2) { return }
-    $others = @(1..$start | Where-Object { $_ -ne [int]$Idrac.Index } | ForEach-Object { $servers[$_ - 1] } | Where-Object { $_ })
+    $first = @($File.servers | Where-Object { $_ } | Select-Object -First $start)
+    # by the service tag, not by the number of the sign-in: the plan can have changed in another window since then
+    $others = @($first | Where-Object { "$($_.serviceTag)" -ne "$($Idrac.Plan.serviceTag)" })
+    if ($start -lt 2 -or $others.Count -eq $first.Count) { return }
     Get-FirmwareSameLine -Parts $parts -Others $others -Kept (Read-ChapterTwoFirmwareFile)
 }

@@ -1153,10 +1153,12 @@ To put this version into the folder you use, see "Update from an earlier release
   seconds an address. Measured on a real network on 22 December 2026: a machine that answers no ping was
   found after 5.1 seconds, and an address that nobody uses read free after 8.0 seconds. This closes a
   limit that the release text of 2.6.0 names.
-- **Two windows no longer mix up what is noted of the servers (steps 9 and 14).** What step 14 notes of
-  a server goes to that server, also when task 9.2 gives its place in the plan to another server in a
-  second window. And a server keeps its notes when another window changes the plan while the questions
-  of task 9.2 are open. The release text of 2.6.0 names this as its other limit. One window for both
+- **Two windows no longer mix up what is noted of the servers (steps 9, 13 and 14).** What steps 13 and
+  14 note of a server goes to that server, also when task 9.2 gives its place in the plan to another
+  server in a second window. Task 14.2 then still compares the firmware with that of the other server,
+  never with its own. And a server keeps its notes when another window changes the plan while the
+  questions of task 9.2 are open. The release text of 2.6.0 names this as its other limit. A file that
+  another window is just writing is looked at again before it counts as gone. One window for these
   steps is still the simpler way: when two windows write in the same moment, what one of them wrote can
   get lost.
 - **A resume whose answer got lost is seen (step 11).** The cluster can resume a node while the
