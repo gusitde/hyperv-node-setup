@@ -1,7 +1,7 @@
 # Step 14 of chapter 2, task 14.7 for real, where the clearing does not go as planned: Windows refuses, a drive goes
 # away, or the numbers of the drives change (S-NEW-17, S-NEW-18); where the old cluster is asked first, however the
 # name of the server was noted (S-NEW-19); and where nothing may be cleared, or not all of it: a read that is not whole
-# (S-NEW-20), a disk that is no data drive (S-NEW-21), and what changed while the question stood open (S-NEW-22,
+# (S-NEW-20), a disk that is no data drive (S-NEW-21, S-NEW-24), and what changed while the question stood open (S-NEW-22,
 # S-NEW-23). The scripts of the task run against the stand-in of Helpers/Extra.NewDrives.ps1, which answers as Windows
 # did with real pools: no test reaches a real server.
 # Fictional names only. ASCII only.
@@ -163,6 +163,18 @@ Describe 'Step 14, task 14.7: what is not read whole, or is no data drive, is no
         Get-DrivesText | Should -Match 'Another system lends disk 8 \(iSCSI\) to this server: it is not touched\.'
         $row = Invoke-DrivesRun { Set-DrivesPlain; $global:HVNew.Drives.Disks[1].Stale = $true }
         $row.Detail | Should -Match '\A4 data drive\(s\) of AZN-01 are empty; 4 drive\(s\) can be pooled;'
+    }
+
+    # Given a new system whose four data drives carry a partition, and two volumes that other systems lend it, over iSCSI and
+    # over Fibre Channel, each with a partition too; When task 14.8 reads it; Then the four data drives are counted and named
+    # as holding a volume, and the two lent ones are neither; So that the check never sends a person to clear a disk that
+    # belongs to others; As measured by what the read gives back.
+    It 'S-NEW-24: a disk that another system lends is not judged by the check of the new system' {
+        Set-DrivesPlain
+        $global:HVNew.Drives.Disks += (New-HVNewDisk -Number 8 -Bus 'iSCSI' -Model 'EXAMPLE LUN')
+        $global:HVNew.Drives.Disks += (New-HVNewDisk -Number 9 -Bus 'Fibre Channel' -Model 'EXAMPLE LUN')
+        $read = Invoke-HVNewStore -Text "$script:NewVerifyRead"
+        "$($read.Data)|$(@($read.Others) -join ',')" | Should -Be '4|0,1,2,3'
     }
 
     # Given the question of task 14.7 standing open; When meanwhile the server joins a cluster (seen by the read after the
