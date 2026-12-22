@@ -8,7 +8,7 @@
 # AZN-01 is registered and connected in Azure, the vault is not there, no role is given; the window is signed in.
 function global:Set-HVForm {
     $directory = @{ Unit = $false; Blocks = $false; Account = $null; Rights = 0; MayMake = $true; Password = ''; ToolFails = ''; Asked = 0; Behind = 0
-        Computers = @(); Units = @(); Namesakes = @(); Calls = [System.Collections.Generic.List[string]]::new(); ToolFailsOnce = ''; ToolStops = ''
+        Computers = @(); Users = @(); Units = @(); Namesakes = @(); Calls = [System.Collections.Generic.List[string]]::new(); ToolFailsOnce = ''; ToolStops = ''
         Owner = 'S-1-5-21-1-2-3-500'; Rules = @(); Above = ''; Groups = @('S-1-5-32-544', 'S-1-5-21-1-2-3-513'); Unseen = 0 }
     $azure = @{ SignedIn = 'helper@partner.example'; SignIns = 0; Service = '99999999-0000-0000-0000-000000000009'
         Machines = @{ 'AZN-01' = @{ Status = 'Connected'; Identity = 'aaaaaaaa-0000-0000-0000-000000000001' } }
@@ -87,6 +87,7 @@ function global:Install-HVFormDirectoryMocks {
     Mock Test-ChapterTwoDirectoryPath { [bool]$global:HVForm.Directory.Unit }
     Mock Test-FormUnitBlocks { [bool]$global:HVForm.Directory.Blocks }
     Mock Get-ChapterTwoUnitComputers { @($global:HVForm.Directory.Computers) }
+    Mock Get-ChapterTwoUnitUsers { @($global:HVForm.Directory.Users) }
     Mock Get-ChapterTwoUnitsBelow { @($global:HVForm.Directory.Units) }
     Mock Get-ChapterTwoUnitNamesakes { @($global:HVForm.Directory.Namesakes) }
     Install-HVFormAccountMock

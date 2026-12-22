@@ -77,20 +77,23 @@ function Get-FormUnitRights {
     return @($rules | Where-Object { "$($_.IdentityReference.Value)" -eq $Sid -and "$($_.AccessControlType)" -eq 'Allow' }).Count
 }
 
-# What the directory holds of the plan now: @{ Unit; Blocks; Units; Computers; Namesakes; Account; Enabled; Inside;
-# Elsewhere; Sid; Rights; Missing; Denied }. Units: the OUs directly in the unit. Computers: the computer accounts in the
-# unit and below it. Namesakes: the other OUs of its name in the place where it lies, or will lie. Inside: the account
-# lies in the unit. Elsewhere: where it lies when it is not in the unit. Missing: the rights that the account does not
-# hold on the unit. Denied: what the unit itself denies it. A read that fails throws: nothing is made on a guess.
+# What the directory holds of the plan now: @{ Unit; Blocks; Others; Units; Computers; Namesakes; Account; Enabled;
+# Inside; Elsewhere; Sid; Rights; Missing; Denied }. Others: how many other user accounts lie in a unit that does not
+# block the policies from above yet. Units: the OUs directly in the unit. Computers: the computer accounts in the unit
+# and below it. Namesakes: the other OUs of its name in the place where it lies, or will lie. Inside: the account lies
+# in the unit. Elsewhere: where it lies when it is not in the unit. Missing: the rights that the account does not hold
+# on the unit. Denied: what the unit itself denies it. A read that fails throws: nothing is made on a guess.
 function Get-FormDirectoryNow {
     param($Plan)
     $unit = "$($Plan.Unit)"
     $now = @{ Unit = [bool](Test-ChapterTwoDirectoryPath -Path $unit); Blocks = $false; Units = @(); Computers = @(); Account = $false; Enabled = $false
-        Inside = $false; Elsewhere = ''; Sid = ''; Rights = 0; Missing = @(); Denied = @(); Namesakes = @(Get-ChapterTwoUnitNamesakes -Path $unit) }
+        Inside = $false; Elsewhere = ''; Sid = ''; Rights = 0; Missing = @(); Denied = @(); Namesakes = @(Get-ChapterTwoUnitNamesakes -Path $unit)
+        Others = 0 }
     if ($now.Unit) {
         $now.Blocks = [bool](Test-FormUnitBlocks -Unit $unit)
         $now.Units = @(Get-ChapterTwoUnitsBelow -Place $unit)
         $now.Computers = @(Get-ChapterTwoUnitComputers -Unit $unit)
+        if (-not $now.Blocks) { $now.Others = [int](Get-ChapterTwoOthersCount -Unit $unit -Account "$($Plan.Account)") }
     }
     $user = Get-FormDirectoryAccount -Name "$($Plan.Account)"
     if ($user) {

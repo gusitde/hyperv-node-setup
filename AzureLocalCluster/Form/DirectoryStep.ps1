@@ -44,6 +44,7 @@ function Get-FormDirectoryLines {
     $said = "Now: the unit $($Plan.Unit) $unit; the account $($Plan.Account) $account. Microsoft's tool makes what is missing:"
     $said = "$said the unit, which blocks the policies from above, the account in it, and the rights of the account on the unit."
     if ($Now.Unit -or $Now.Account) { $said = "$said What is there stays, and the password of an account that is there is not changed." }
+    if ($Now.Others -gt 0) { $said = "$said The unit holds $($Now.Others) other user account(s): the policies from above stop for them too." }
     return @(Split-ChapterTwoText -Text $said -Width 88)
 }
 

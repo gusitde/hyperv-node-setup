@@ -22,6 +22,13 @@ function Get-ChapterTwoUnitUsers {
     return @($users | ForEach-Object { "$($_.SamAccountName)" } | Sort-Object)
 }
 
+# How many other user accounts lie in an OU that does not block the policies from above yet: Microsoft's tool blocks them on the
+# OU, and then they stop for these accounts too. That is said (P-15, the head of task 15.1); it refuses no OU.
+function Get-ChapterTwoOthersCount {
+    param([string]$Unit, [string]$Account)
+    return @(Get-ChapterTwoUnitUsers -Unit $Unit | Where-Object { $_ -ne $Account }).Count
+}
+
 # True when the password of an account never expires.
 function Test-ChapterTwoNeverExpires {
     param([string]$Name)
@@ -43,17 +50,18 @@ function Read-PreparedRights {
 }
 
 # What the directory holds of an OU and an account that are there already: @{ Unit; Units; Computers; Namesakes;
-# Account; Inside; Elsewhere; Enabled; NeverExpires; Blocks; Missing; Denied; Unread }, read as step 15 reads it
+# Account; Inside; Elsewhere; Enabled; NeverExpires; Blocks; Others; Missing; Denied; Unread }, read as step 15 reads it
 # (Get-FormDirectoryNow).
 function Get-PreparedState {
     param([string]$Unit, [string]$Account)
     $now = @{ Unit = [bool](Test-ChapterTwoDirectoryPath -Path $Unit); Units = @(); Computers = @(); Account = $false; Inside = $false; Elsewhere = ''
-        Enabled = $false; NeverExpires = $false; Blocks = $false; Missing = @(); Denied = @(); Unread = $null; Namesakes = @() }
+        Enabled = $false; NeverExpires = $false; Blocks = $false; Missing = @(); Denied = @(); Unread = $null; Namesakes = @(); Others = 0 }
     if ($now.Unit) {
         $now.Namesakes = @(Get-ChapterTwoUnitNamesakes -Path $Unit)
         $now.Units = @(Get-ChapterTwoUnitsBelow -Place $Unit)
         $now.Computers = @(Get-ChapterTwoUnitComputers -Unit $Unit)
         $now.Blocks = [bool](Test-FormUnitBlocks -Unit $Unit)
+        if (-not $now.Blocks) { $now.Others = [int](Get-ChapterTwoOthersCount -Unit $Unit -Account $Account) }
     }
     $user = Get-FormDirectoryAccount -Name $Account
     if ($user) {
@@ -72,6 +80,8 @@ function Get-CheckPreparedUnitLine {
     if (-not $Now.Unit) { return (Get-CheckLine -Id 'P-15' -Result 'MISSING' -Found "the OU $Unit is not there" -Do "$Again.") }
     $wrong = @((Get-ChapterTwoBelowDoubt -Units $Now.Units), (Get-ChapterTwoComputersDoubt -Computers $Now.Computers) | Where-Object { $_ })
     $good = "the OU $Unit is there, and holds no computer account and no OU"
+    $more = "$good. It holds $($Now.Others) other user account(s): step 15 blocks the policies from above on the OU, for them too"
+    if ($Now.Others -gt 0) { $good = $more }
     if ($wrong.Count -eq 0) { return (Get-CheckLine -Id 'P-15' -Result 'OK' -Found $good) }
     $do = "Microsoft wants an OU for each system: move them out, or: $Again."
     return (Get-CheckLine -Id 'P-15' -Result 'MISSING' -Found "the OU $Unit cannot be used: $($wrong -join '; ')" -Do $do)
