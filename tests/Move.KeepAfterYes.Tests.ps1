@@ -2,8 +2,9 @@
 # about them, and a file that is still at the source after the typed yes is named, in the record and in the migration report. One case
 # each, named after its id. Given is the set-up, When the action, Then and As measured by the assertions. S-KEEP-07 runs in the
 # stand-in world of the moves (the move by copy itself is a stand-in there), the others with real files in the temp folder of the test
-# (Helpers/Extra.MoveKeep.ps1). S-COPYUNDO-5 is here for the same real files: the copies of a move that failed, at a destination that
-# does not answer. Fictional names only. ASCII only.
+# (Helpers/Extra.MoveKeep.ps1). S-COPYUNDO-5 to S-COPYUNDO-7 are here for the same real files: the copies of a move that failed, at a
+# destination that does not answer, beside a file of somebody else, and where the look after the removal fails. Fictional names only.
+# ASCII only.
 
 BeforeAll {
     . (Join-Path $PSScriptRoot 'Helpers/Load.ps1')
@@ -43,6 +44,14 @@ BeforeAll {
         try { Complete-MoveCopy -Plan $plan -Cfg $Cfg -Stop @{ Vm = $null; Ran = $true; Beat = '' } -List $list } catch { $script:Said = "$_" }
         return $plan
     }
+
+    # One file of APP-VM-01 at the source, and where its copy goes at the destination, as the list of a move by copy holds it.
+    function script:Add-HVKeepPair {
+        param([string]$Leaf, [string]$Kind)
+        $from = Add-HVKeepFile -Path "$($script:Folder)\$Leaf" -Fqdn $global:HVKeepNode -Bytes 4096
+        return @{ From = $from; To = (Get-HVKeepOpen -Path "V:\Hyper-V\APP-VM-01\$Leaf"); Kind = $Kind; Leaf = $Leaf }
+    }
+    $script:Cfg = @{ CopyVerify = 'hash'; PollSeconds = 1; GuestStopMinutes = 1 }
 
     # What the migration report names for the move of a plan, as TO LOOK AT shows it, once the record was written and read back.
     function script:Get-NotesOf {
@@ -92,6 +101,31 @@ Describe 'The copies of a move by copy that failed, at a destination that does n
         $here = Add-HVKeepFile -Path 'V:\Hyper-V\APP-VM-01\Virtual Hard Disks\APP-VM-01.vhdx'
         Undo-MoveCopy @undo -List @(@{ Kind = 'disk'; To = $here; Made = $true }) | Should -BeExactly 'Nothing was moved: the copies were removed.'
         [System.IO.File]::Exists($here) | Should -BeFalse
+    }
+
+    # Given a move by copy of two files, and at the destination a file of somebody else under the name of the second; When the files are
+    # copied, and the copy is undone; Then the copy stops at that file, the undo removes the copy that this run made, and the file of
+    # somebody else holds what it held; So that the way back never removes what the wizard did not make; As measured by both files.
+    It 'S-COPYUNDO-6: the undo removes only what this run made: a file that was there before holds what it held' {
+        $first = Add-HVKeepPair -Leaf "$global:HVKeepId.vmcx" -Kind 'configuration'
+        $disk = Add-HVKeepPair -Leaf 'APP-VM-01.vhdx' -Kind 'disk'
+        $null = New-Item -ItemType Directory -Path ([System.IO.Path]::GetDirectoryName($disk.To)) -Force
+        [System.IO.File]::WriteAllText($disk.To, 'the disk of somebody else')
+        { Copy-MoveFiles -List @($first, $disk) -Cfg $script:Cfg } | Should -Throw
+        "$([bool]$first.Made)|$([bool]$disk.Made)|$([System.IO.File]::Exists($first.To))" | Should -Be 'True|False|True'
+        @(Remove-MoveCopies -List @($first, $disk)).Count | Should -Be 0
+        [System.IO.File]::Exists($first.To) | Should -BeFalse
+        [System.IO.File]::ReadAllText($disk.To) | Should -BeExactly 'the disk of somebody else'
+    }
+
+    # Given a copy that this run made, at a destination where the look after the removal fails: its folder may not be listed; When the
+    # copy is undone; Then the copy is returned as one that could not be removed; So that "gone" is never said of a file that nobody
+    # could look at; As measured by what the undo returns.
+    It 'S-COPYUNDO-7: a copy whose look after the removal fails is named, never said to be gone' {
+        $file = Add-HVKeepPair -Leaf 'APP-VM-01.vhdx' -Kind 'disk'
+        Copy-MoveFiles -List @($file) -Cfg $script:Cfg
+        Mock Test-MovePathGone { throw 'Access to the path is denied.' }
+        @(Remove-MoveCopies -List @($file)) | Should -Be @($file.To)
     }
 }
 
