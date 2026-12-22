@@ -1,0 +1,194 @@
+# What two windows of the wizard on one folder write in the same moment (S-PARAM-26 to S-PARAM-28), the notes of a file that an
+# older version wrote (S-PARAM-25), a name that stands under one server alone (S-PARAM-29), and a note that could not be written
+# (S-INS-21). The other window is a real one: a second session that holds the sign of the file and writes it
+# (Helpers/Extra.OtherWindow.ps1). No test reaches a real server or a real iDRAC. Fictional names only. ASCII only.
+
+BeforeAll {
+    . (Join-Path $PSScriptRoot 'Helpers/Load.ps1')
+    $script:C2Root = Join-Path $global:HVRoot 'AzureLocalCluster'
+    foreach ($part in @((Import-PowerShellDataFile -LiteralPath (Join-Path $script:C2Root 'Parts.psd1')).Parts)) { . (Join-Path $script:C2Root $part) }
+    # The notes as they stand in the file itself, under the service tags.
+    function script:Get-AloneRaw {
+        $file = [System.IO.File]::ReadAllText((Get-ChapterTwoParametersPath)) | ConvertFrom-Json
+        return "$(ConvertTo-Json -InputObject $file.prepare -Compress)$(ConvertTo-Json -InputObject $file.install -Compress)"
+    }
+    # The text that the file has after another window did this; the file itself is as before.
+    function script:Get-AloneText {
+        param([scriptblock]$Did)
+        $path = Get-ChapterTwoParametersPath
+        $before = [System.IO.File]::ReadAllText($path)
+        & $Did
+        $after = [System.IO.File]::ReadAllText($path)
+        [System.IO.File]::WriteAllText($path, $before)
+        return $after
+    }
+}
+AfterAll {
+    $names = 'HVWho', 'HVIdrac', 'HVInstall', 'HVServers', 'HVServerReads', 'HVKnown', 'HVSwap', 'HVOther', 'HVText', 'HVReads'
+    Remove-Variable -Name $names -Scope Global -ErrorAction SilentlyContinue
+    Restore-HVEnvironment
+}
+
+Describe 'Two windows that write in the same moment, and the notes in the file' {
+    BeforeEach {
+        Reset-HV
+        Install-HVMocks
+        Reset-HVGive
+        Install-HVWhoMocks
+        Set-HVPlanFile -Servers 2
+        Set-HVIdrac
+        Install-HVIdracMocks
+        Set-HVServers
+        Install-HVServerMocks
+        Set-HVInstall
+        Install-HVInstallMocks
+        $script:Path = Get-ChapterTwoParametersPath
+        $script:ChapterTwoWait = 10
+        $script:Mine = @{ Idrac = @{ Plan = @{ name = 'AZN-01'; serviceTag = 'ABC1231' } } }
+    }
+
+    # Given a parameters file that a version before 2.7.0 wrote, with its notes under the numbers of the servers; When it is read;
+    # Then every note counts for the server at its place, as before, and one under a number that the list does not have counts for
+    # none; and When this version writes the file; Then each note stands under the service tag; and When an older version notes something
+    # after that, under a number; Then the newer note is the one that counts; So that an update, and a way back to the old
+    # version, never gives a server the note of another one; As measured by the notes in the file and by what the steps read.
+    It 'S-PARAM-25: the notes of an older version count by their number, and the first write puts them under the service tags' {
+        $file = [System.IO.File]::ReadAllText($script:Path) | ConvertFrom-Json
+        $file | Add-Member -NotePropertyName prepare -NotePropertyValue @{ namesToday = [ordered]@{ '1' = 'OLD-N1'; '3' = 'OLD-N3' } } -Force
+        $file | Add-Member -NotePropertyName install -NotePropertyValue @{ bootDisks = [ordered]@{ '2' = 3 } } -Force
+        [System.IO.File]::WriteAllText($script:Path, (ConvertTo-Json -InputObject $file -Depth 6))
+        Get-HVNotesText | Should -Be 'OLD-N1+|+3|+|+|+'
+        "$((Read-ChapterTwoParameters).prepare.namesToday.'3')" | Should -Be '' -Because 'the list holds two servers'
+        Save-ChapterTwoParameters -Sections ([ordered]@{ who = @{ by = 'somebody' } })
+        Get-AloneRaw | Should -Be '{"namesToday":{"ABC1231":"OLD-N1"}}{"bootDisks":{"ABC1232":3}}'
+        Get-HVNotesText | Should -Be 'OLD-N1+|+3|+|+|+'
+        $text = [System.IO.File]::ReadAllText($script:Path) -replace '("ABC1231":\s*"OLD-N1")', '$1, "1": "NEW-N1"'
+        [System.IO.File]::WriteAllText($script:Path, $text)
+        Get-HVNotesText | Should -Be 'NEW-N1+|+3|+|+|+'
+        # a list alone, in another order, takes no note with it
+        $list = @(@{ name = 'AZN-02'; serviceTag = 'ABC1232' }, @{ name = 'AZN-01'; serviceTag = 'ABC1231' })
+        Save-ChapterTwoParameters -Sections ([ordered]@{ servers = $list })
+        Get-AloneRaw | Should -Be '{"namesToday":{"ABC1231":"NEW-N1"}}{"bootDisks":{"ABC1232":3}}'
+        Get-HVNotesText | Should -Be '+NEW-N1|3+|+|+|+'
+    }
+
+    # Given two windows on one folder, and task 9.2 in the one, in which the two servers change places; When the other window notes the
+    # name of today of ABC1231 (task 13.1), or that its install has ended (task 14.5), in the moment in which the plan is written;
+    # and when it is the other way round; Then the one waits until the other has written, and counts from what the file says by then:
+    # the note stands under the new number of its own server, and nothing else is lost; So that task 14.7 always knows which old cluster to
+    # ask, and task 14.3 switches no other server off hard; As measured by the notes, the list of the servers, and the sign
+    # that is gone at the end.
+    It 'S-PARAM-26: two windows that write in the same moment wait for each other: a note is never lost and never under another server' {
+        $global:HVText = Get-AloneText { Set-HVOtherWindow -Numbers 2, 1 }
+        Mock Get-ChapterTwoServerFacts { $global:HVOther = Start-HVOtherWriter -Path $script:Path -Text $global:HVText; $global:HVServers[$Server].Facts }
+        $row = (Invoke-HVEntryRun -Key 13 -Ids '13.1' -Answers '1', 'OLD-N1').Rows[0]
+        Stop-HVOtherWriter
+        "$($row.Result): $($row.Detail)" | Should -Match '\AOK: OLD-N1 \(tag ABC1231\) is server 2 of the parameters;'
+        Get-HVNotesText | Should -Be '+OLD-N1|+|+|+|+'
+        [System.IO.File]::Delete($script:Path)
+        Set-HVPlanFile -Servers 2
+        $global:HVOther = Start-HVOtherWriter -Path $script:Path -Text $global:HVText
+        Save-ChapterTwoNote -Work { Save-InstallServerDone -Index (Get-IdracServerNumber -Ctx $script:Mine) } -Lost 'not noted'
+        Stop-HVOtherWriter
+        Get-HVNotesText | Should -Match '\A\+\|\+\|\+\|\+\|\+\d{4}-\d\d-\d\d \d\d:\d\d UTC\z'
+        # the other way round: this window writes the plan, the other one the name, next to a name that was there before
+        [System.IO.File]::Delete($script:Path)
+        Set-HVPlanFile -Servers 2
+        $null = Save-ChapterTwoNameToday -Tag 'ABC1232' -Node 'OLD-N2'
+        $global:HVText = Get-AloneText { $null = Save-ChapterTwoNameToday -Tag 'ABC1231' -Node 'OLD-N1' }
+        $before = Read-ChapterTwoParameters
+        $typed = @(@{ order = 1; name = 'AZN-02'; serviceTag = 'ABC1232' }, @{ order = 2; name = 'AZN-01'; serviceTag = 'ABC1231' })
+        Mock ConvertTo-ParametersSections { [ordered]@{ servers = $typed } }
+        Mock Read-ParametersAll { $Bag.File = $before; $global:HVOther = Start-HVOtherWriter -Path $script:Path -Text $global:HVText }
+        Mock Get-ParametersRows { [pscustomobject]@{ Row = 'one' } }
+        Invoke-ParametersStep -Ctx @{} -Step @{ Data = @{} }
+        Stop-HVOtherWriter
+        Get-HVNotesText | Should -Be 'OLD-N2+OLD-N1|+|+|+|+'
+        [System.IO.File]::Exists("$($script:Path).lock") | Should -BeFalse
+    }
+
+    # Given another window that holds the parameters file, the record of the rights or the record of the paused nodes for longer
+    # than this one waits; When this window writes there; Then it says which file the other window is writing, and what to do,
+    # and writes nothing; and When the folder takes no new file; Then the words of Windows come at once; So that nobody waits
+    # without an end, and no write passes another one; As measured by the words, the time and the files.
+    It 'S-PARAM-27: a window that holds a file too long is named, and nothing is written past it' {
+        $script:ChapterTwoWait = 0.2
+        $drain = @{ Cluster = 'AZL-OLD'; Node = 'OLD-N1'; Vms = @(); Roles = @() }
+        $writes = [ordered]@{ (Get-ChapterTwoParametersPath) = { Save-ChapterTwoParameters -Sections ([ordered]@{ who = @{} }) }
+            (Get-ChapterTwoGivenPath) = { Add-ChapterTwoGiven -What 'role' -Name 'Reader' -Where 'here' }
+            (Get-ChapterTwoDrainRecordPath) = { Save-ChapterTwoDrainRecord -Record $drain } }
+        foreach ($path in @($writes.Keys)) {
+            $was = ''
+            if ([System.IO.File]::Exists($path)) { $was = [System.IO.File]::ReadAllText($path) }
+            $sign = New-HVSign -Path $path
+            $words = "another window of the wizard has been writing $path for more than 0 seconds: wait until it is done, then choose the task again"
+            try { $writes[$path] | Should -Throw $words } finally { $sign.Dispose() }
+            $is = ''
+            if ([System.IO.File]::Exists($path)) { $is = [System.IO.File]::ReadAllText($path) }
+            $is | Should -Be $was -Because $path
+        }
+        $script:ChapterTwoWait = 30
+        $clock = [System.Diagnostics.Stopwatch]::StartNew()
+        { Open-ChapterTwoSign -Path (Join-Path $script:Path 'no-folder\file.lock') } | Should -Throw '*no-folder*'
+        $clock.Elapsed.TotalSeconds | Should -BeLessThan 5
+    }
+
+    # Given a parameters file with every section; When a task writes one section, and the file could be read at the first look alone, for
+    # another program closes it right after; Then the write goes by that one read: every other section is still there; So that the
+    # answers of a person are never lost without a word; As measured by the reads of the write and the sections after it.
+    It 'S-PARAM-28: a write reads the file once: it never goes on with a second look that found nothing' {
+        $had = @((Read-ChapterTwoParameters).Keys)
+        $global:HVReads = 0
+        $script:State = ${function:Get-ChapterTwoFileState}
+        Mock Get-ChapterTwoFileState {
+            $global:HVReads++
+            if ($global:HVReads -gt 1) { return @{ State = 'broken'; Sections = [ordered]@{}; Why = 'it is closed for others' } }
+            return (& $script:State -Path $Path)
+        }
+        Save-ChapterTwoParameters -Sections ([ordered]@{ later = @{ by = 'somebody' } })
+        $global:HVReads | Should -Be 1
+        $global:HVReads = 0
+        @((Read-ChapterTwoParameters).Keys) | Should -Be ($had + 'later')
+    }
+
+    # Given a file in which the name OLD-N1 stands under the other server, as a list that was changed by hand can leave it; When
+    # task 13.1 reads OLD-N1 and proves its service tag; Then the name stands under that server alone, whether it was typed in short or
+    # in full; So that tasks 13.3 to 13.5 never take a server for the other one and compare it with itself; As measured by the names.
+    It 'S-PARAM-29: a name of today belongs to one server: it goes away where it stood before' {
+        foreach ($typed in 'OLD-N1', 'old-n1.corp.example') {
+            Save-ChapterTwoParameters -Sections ([ordered]@{ prepare = [ordered]@{ namesToday = [ordered]@{ '2' = 'OLD-N1' } } })
+            $server = Save-ChapterTwoNameToday -Tag 'ABC1231' -Node $typed
+            "$($server.name), $($server.order)" | Should -Be 'AZN-01, 1'
+            Get-HVNotesText | Should -Be "$typed+|+|+|+|+"
+        }
+        Save-ChapterTwoParameters -Sections ([ordered]@{ prepare = [ordered]@{ namesToday = [ordered]@{ '2' = 'OLD-N2' } } })
+        $null = Save-ChapterTwoNameToday -Tag 'ABC1231' -Node 'OLD-N1'
+        Get-HVNotesText | Should -Be 'OLD-N1+OLD-N2|+|+|+|+'
+    }
+
+    # Given an install that ends, or begins, or a server that is read before it is shut down, while another window holds the
+    # parameters file for longer than this one waits; When the note is written; Then the task goes on, and says in one line what could not
+    # be noted, what follows from that, and why; So that nobody is surprised when the wizard offers to install a finished server again;
+    # As measured by the lines.
+    It 'S-INS-21: a note of the install that could not be written is said, with what follows from it' {
+        $script:ChapterTwoWait = 0.1
+        $sign = New-HVSign -Path $script:Path
+        try {
+            $global:HVInstall.Answers = $true
+            $install = @{ Plan = @{ Name = 'AZN-01'; Address = '10.10.50.11' }; Begun = $false }
+            $ctx = @{ Idrac = @{ Plan = $script:Mine.Idrac.Plan; Session = @{} }; Install = $install }
+            Mock Get-ChapterTwoMedia { @{ Inserted = $false } }
+            Mock Get-InstallReadBytes { [long]::MaxValue }
+            (Test-InstallRunStep -Ctx $ctx -Step @{ Data = @{ Sign = 'called' } }).Ok | Should -BeTrue
+            Save-InstallBegun -Ctx $ctx
+            Set-InstallShutRead -Ctx $ctx -Step @{ What = @() } -Now @{ Name = 'OLD-N1'; Disk = 5 }
+        }
+        finally { $sign.Dispose() }
+        $said = @($global:HVLines | Where-Object { $_ -like 'WARN *' })
+        $said.Count | Should -Be 3
+        $said[0] | Should -Match 'AZN-01 is installed: when you choose step 14 again for it, the wizard offers to install it once more\. Answer no then'
+        $said[1] | Should -Match 'the install of AZN-01 has begun\. If it breaks off, .* switches nothing off hard: do that at the iDRAC then'
+        $said[2] | Should -Match 'The old note that an install began on AZN-01 could not be taken away'
+        foreach ($line in $said) { $line | Should -Match '\(the reason: another window of the wizard has been writing ' }
+    }
+}

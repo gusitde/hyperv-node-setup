@@ -21,6 +21,37 @@ function global:Invoke-HVOtherWindow {
     Set-HVOtherWindow -Numbers $numbers
 }
 
+# The sign that a window holds while it writes the file $Path: end it with .Dispose().
+function global:New-HVSign {
+    param([string]$Path)
+    $how = @("$Path.lock", [System.IO.FileMode]'OpenOrCreate', [System.IO.FileAccess]'ReadWrite', [System.IO.FileShare]'None', 1,
+        [System.IO.FileOptions]'DeleteOnClose')
+    return (New-Object System.IO.FileStream $how)
+}
+
+# The other window writes the parameters file right now: a second session holds the sign of the file, puts $Text in its place
+# a moment later and lets go. This returns when it holds the sign; Stop-HVOtherWriter waits for its end.
+function global:Start-HVOtherWriter {
+    param([string]$Path, [string]$Text, [int]$Milliseconds = 300)
+    $held = New-Object System.Threading.ManualResetEvent($false)
+    $shell = [powershell]::Create()
+    $null = $shell.AddScript({
+            param($Path, $Text, $Milliseconds, $Held, $Sign)
+            $sign = & ([scriptblock]::Create($Sign)) $Path
+            $null = $Held.Set()
+            [System.Threading.Thread]::Sleep($Milliseconds)
+            [System.IO.File]::WriteAllText($Path, $Text)
+            $sign.Dispose()
+        }).AddArgument($Path).AddArgument($Text).AddArgument($Milliseconds).AddArgument($held).AddArgument("${function:New-HVSign}")
+    $other = @{ Shell = $shell; Run = $shell.BeginInvoke() }
+    if (-not $held.WaitOne(20000)) { throw 'the other window did not get the sign' }
+    return $other
+}
+function global:Stop-HVOtherWriter {
+    $null = $global:HVOther.Shell.EndInvoke($global:HVOther.Run)
+    $global:HVOther.Shell.Dispose()
+}
+
 # The lists of the notes as one text: what each holds for server 1 and for server 2 of the plan.
 function global:Get-HVNotesText {
     $file = Read-ChapterTwoParameters

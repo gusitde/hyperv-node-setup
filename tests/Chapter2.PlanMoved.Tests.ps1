@@ -133,6 +133,37 @@ Describe 'Task 9.2 in another window gives the place of a server to another one 
         }
     }
 
+    # Given a file in which steps 12 to 14 noted both servers: ABC1231 as the paused node OLD-N1, and an install that began on ABC1232;
+    # When a person changes the places of the two in the file, takes the first one out, writes another tag for one of them, or
+    # gives both the same tag; Then each note still counts for the server with its service tag, and one whose tag is not in the
+    # list, or is there twice, counts for none; and task 14.7 for ABC1231 asks the old cluster, whose volume is offline, and
+    # clears nothing; and task 14.3 forces nothing on it; So that a hand in the file never leads the clearing of drives past
+    # the old cluster, and never switches the wrong server off hard; As measured by the notes, the rows, the node that was
+    # asked, the drives and what the iDRAC got.
+    It 'S-PARAM-24: a note follows its server by the service tag when a person changes the list by hand' {
+        Set-HVNewPaused
+        $names = [ordered]@{ namesToday = [ordered]@{ '1' = 'OLD-N1'; '2' = 'OLD-N2' } }
+        $kept = [ordered]@{ bootDisks = [ordered]@{ '1' = 5; '2' = 3 }; started = [ordered]@{ '2' = $script:When } }
+        Save-ChapterTwoParameters -Sections ([ordered]@{ prepare = $names; install = $kept })
+        $path = Get-ChapterTwoParametersPath
+        $first = [System.IO.File]::ReadAllText($path)
+        foreach ($case in @(@('1', '2', "OLD-N1+OLD-N2|5+3|+|+$($script:When)|+"), @('2', '', "OLD-N2+|3+|+|$($script:When)+|+"),
+                @('3', '1', '+OLD-N1|+5|+|+|+'), @('1', '1', '+|+|+|+|+'), @('2', '1', "OLD-N2+OLD-N1|3+5|+|$($script:When)+|+"))) {
+            [System.IO.File]::WriteAllText($path, $first)
+            Set-MovedByHand -List @($case[0..1] | Where-Object { $_ })
+            Get-HVNotesText | Should -Be $case[2] -Because "the list is $($case[0..1] -join ', ')"
+        }
+        $global:HVServers = @{}
+        $global:HVInstall.ShutsDown = $false
+        $rows = (Invoke-HVEntryRun -Key 14 -Ids '14.1', '14.7' -Answers '2', 'y', 'root', 'ABC1231').Rows
+        "$($rows[1].Result): $($rows[1].Detail)" | Should -Match "\AFAIL: .*this server was the node OLD-N1 of the cluster AZL-OLD .*$($script:Last)"
+        "$(@($global:HVOldAsked) -join '+')|$(@($global:HVNew.Cleared) -join ',')" | Should -Be 'OLD-N2|'
+        $global:HVAnswers.Clear()
+        $rows = (Invoke-HVEntryRun -Key 14 -Ids '14.1', '14.3' -Answers '2', 'y', 'root', 'ABC1231').Rows
+        "$($rows[1].Result): $($rows[1].Detail)" | Should -Match '\AFAIL: .*Nothing was forced'
+        @($global:HVInstall.Sent) | Should -Be @('POST ComputerSystem.Reset GracefulShutdown')
+    }
+
     # Given two servers that start the cluster together, both read by task 13.1 and cabled to each other, and port 445 of OLD-N1
     # closed; When the two change places in another window right after task 13.1 for OLD-N2; Then tasks 13.3, 13.4 and 13.5 still
     # take OLD-N1 for the other server: Microsoft's checker gets both, the closed port is MISSING, and the cables between the two

@@ -28,7 +28,9 @@ function Add-ChapterTwoGiven {
     param([string]$What, [string]$Name, [string]$Where, [string]$To = '', [string]$Id = '', [string]$By = '')
     $entry = [ordered]@{ what = $What; name = $Name; where = $Where; to = $To; id = $Id; at = (Get-TimeStamp); by = $By }
     $same = { param($old) "$($old.what)|$($old.name)|$($old.where)|$($old.to)" -eq "$What|$Name|$Where|$To" }
-    $all = @(Read-ChapterTwoGiven | Where-Object { -not (& $same $_) }) + @([pscustomobject]$entry)
     $note = 'What step 8 of Setup-HyperVNode made and gave, noted at once, so that it can be taken back. No password is in this file.'
-    Save-ChapterTwoFile -Path (Get-ChapterTwoGivenPath) -What 'the record of the rights' -Note $note -Sections ([ordered]@{ given = $all })
+    Invoke-ChapterTwoAlone -Path (Get-ChapterTwoGivenPath) {
+        $all = @(Read-ChapterTwoGiven | Where-Object { -not (& $same $_) }) + @([pscustomobject]$entry)
+        Save-ChapterTwoFile -Path (Get-ChapterTwoGivenPath) -What 'the record of the rights' -Note $note -Sections ([ordered]@{ given = $all })
+    }
 }

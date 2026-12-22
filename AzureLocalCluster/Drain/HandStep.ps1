@@ -184,13 +184,7 @@ function Invoke-HandServerStep {
     param($Ctx, $Step)
     $hand = $Ctx.HandNode
     $tag = "$((Get-ChapterTwoServerFacts -Server $hand.Node).Tag)".Trim()
-    $file = Read-ChapterTwoParameters
-    $server = Get-HandServerOfTag -File $file -Tag $tag -Node $hand.Node
-    $names = [ordered]@{}
-    foreach ($known in @($file.prepare.namesToday.PSObject.Properties | Where-Object { $_ })) { $names[$known.Name] = "$($known.Value)" }
-    $names["$($server.order)"] = $hand.Node
-    Assert-ChapterTwoParametersWritable
-    Save-ChapterTwoParameters -Sections ([ordered]@{ prepare = [ordered]@{ namesToday = $names } })
+    $server = Save-ChapterTwoNameToday -Tag $tag -Node $hand.Node
     $Step.Data.Index = "$($server.order)"
     $Step.Data.Text = "$($hand.Node) (service tag $tag) is server $($server.order) of the plan: $($server.name)"
     $Ctx.HandIndex = $Step.Data.Index

@@ -108,9 +108,16 @@ function Get-ChapterTwoDrainFileDoubt {
     return "$said Look at it, and move it aside when it holds no record that is still needed"
 }
 
-# Writes the record of one cluster next to the records of the others. The new text is whole before the file is
-# put in its place. A file that cannot be read is not written over: the write throws.
+# Writes the record of one cluster next to the records of the others, while no other window writes the file: task 14.7 asks
+# an old cluster only when its record is there.
 function Save-ChapterTwoDrainRecord {
+    param($Record)
+    Invoke-ChapterTwoAlone -Path (Get-ChapterTwoDrainRecordPath) { Write-ChapterTwoDrainRecord -Record $Record }
+}
+
+# The write itself. The new text is whole before the file is put in its place. A file that cannot be read is not written
+# over: the write throws.
+function Write-ChapterTwoDrainRecord {
     param($Record)
     $doubt = Get-ChapterTwoDrainFileDoubt
     if ($doubt) { throw $doubt }
