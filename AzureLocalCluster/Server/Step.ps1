@@ -95,11 +95,14 @@ function Invoke-ServerStep {
     $meant = "the parameters name the service tag $($plan.serviceTag) for $($plan.name)"
     $other = "the session to $name reached a server with the service tag $($facts.Tag); $($meant): nothing is prepared"
     if ("$($facts.Tag)" -ne "$($plan.serviceTag)") { throw $other }
+    # the plan can have changed in another window while the questions stood open: the name goes to the server with this tag
+    $file = Read-ChapterTwoParameters
+    $plan = Get-HandServerOfTag -File $file -Tag "$($facts.Tag)".Trim() -Node $name
     $names = [ordered]@{}
     foreach ($known in @($file.prepare.namesToday.PSObject.Properties | Where-Object { $_ })) { $names[$known.Name] = "$($known.Value)" }
-    $names["$index"] = $name
+    $names["$($plan.order)"] = $name
     Save-ChapterTwoParameters -Sections ([ordered]@{ prepare = [ordered]@{ namesToday = $names } })
-    $Step.Data.Server = @{ Index = $index; Plan = $plan; Name = $name; Facts = $facts }
+    $Step.Data.Server = @{ Index = [int]$plan.order; Plan = $plan; Name = $name; Facts = $facts }
     $Step.Data.Stop = Get-ServerStop -Name $name -Facts $facts
     $Ctx.Server = $Step.Data.Server
     $Ctx.Report = @{}

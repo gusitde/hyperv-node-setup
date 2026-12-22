@@ -107,8 +107,8 @@ function Get-CablesRdmaLine {
 # address of every network port of each of them, read on that server, with its name of today. A server whose ports
 # cannot be read is said, and is then known by its name alone.
 function Get-CablesOthers {
-    param($File, [int]$Index)
-    $others = Get-FirewallOthers -File $File -Index $Index
+    param($File, $Server)
+    $others = Get-FirewallOthers -File $File -Server $Server
     $others.Ports = @{}
     foreach ($name in @($others.Names)) {
         try { foreach ($address in @(Get-ChapterTwoPortAddresses -Server $name)) { $others.Ports["$address"] = "$name" } }
@@ -121,7 +121,7 @@ function Get-CablesOthers {
 # cluster that starts with one server has no storage between servers: lines N-2 and N-4 are not there then.
 function Get-CablesLines {
     param($File, $Server, [object[]]$Neighbours)
-    $others = Get-CablesOthers -File $File -Index ([int]$Server.Index)
+    $others = Get-CablesOthers -File $File -Server $Server
     Get-CablesHeardLine -Neighbours $Neighbours
     $switches = [bool]$File.network.storageThroughSwitches
     if ($others.Wanted -gt 0) { Get-CablesStorageLine -Neighbours $Neighbours -Switches $switches -Others $others }
