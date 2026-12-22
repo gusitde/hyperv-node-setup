@@ -3,13 +3,23 @@
 # New-HciAdObjectsPreCreation): the unit, which blocks the policies that it would inherit, the account in it, and the
 # rights of the account on the unit. This part holds the reads, and the one call that makes objects in the directory.
 
-# What the parameters file names for the directory: @{ Unit; Account; Place; Domain; Cluster }. Unit is the
-# distinguished name of the unit, Place the place it is made in. '' for a value that is not there yet.
+# What the parameters file names for the directory: @{ Unit; Account; Place; Domain; Cluster; UnitThere; AccountThere;
+# MadeBefore; Mismatch }. Unit is the distinguished name of the unit, Place the place it is made in. MadeBefore: task
+# 7.2 chose the OU as made beforehand. Mismatch: why the OU of task 9.2 does not match task 7.2, or ''. '' for a
+# value that is not there yet.
 function Get-FormDirectoryPlan {
     $file = Read-ChapterTwoParameters
     return @{ Unit = "$($file.cluster.unitPath)"; Account = "$($file.cluster.deploymentAccount)"; Place = "$($file.directory.unitPlace)"
         Domain = "$($file.cluster.domain)"; Cluster = "$($file.cluster.name)"; UnitThere = [bool]$file.cluster.unitExisting
-        AccountThere = [bool]$file.cluster.accountExisting }
+        AccountThere = [bool]$file.cluster.accountExisting; MadeBefore = [bool]$file.directory.unitThere
+        Mismatch = (Get-ChapterTwoUnitMismatch -File $file) }
+}
+
+# True when a distinguished name lies directly or deeper in a unit: it ends with ",<unit>", compared as text without
+# regard to case. No sign of the name is read as a wildcard.
+function Test-ChapterTwoPathIn {
+    param([string]$Path, [string]$Unit)
+    return ([bool]$Unit -and "$Path".EndsWith(",$Unit", [System.StringComparison]::OrdinalIgnoreCase))
 }
 
 # Why the name of a deployment account cannot be used, or '': Microsoft's rules for it, and the two names that
@@ -60,7 +70,7 @@ function Get-FormDirectoryNow {
     $user = Get-FormDirectoryAccount -Name "$($Plan.Account)"
     if (-not $user) { return $now }
     $now.Account = $true; $now.Enabled = [bool]$user.Enabled; $now.Sid = "$($user.Sid)"
-    $now.Inside = ("$($user.Place)" -like "*,$($Plan.Unit)")
+    $now.Inside = (Test-ChapterTwoPathIn -Path "$($user.Place)" -Unit "$($Plan.Unit)")
     if (-not $now.Inside) { $now.Elsewhere = "$($user.Place)" }
     if (-not ($now.Unit -and $now.Inside)) { return $now }
     $now.Rights = [int](Get-FormUnitRights -Unit "$($Plan.Unit)" -Sid $now.Sid)
@@ -82,9 +92,11 @@ function Test-FormDirectoryWhole {
 # any more (a new one in its place would be made on a guess).
 function Get-FormDirectoryStop {
     param($Plan, $Now)
+    if ($Plan.Mismatch) { return "$($Plan.Mismatch)" }
     if ($Now.Elsewhere) {
         return "Active Directory has an account $($Plan.Account) already, outside the unit ($($Now.Elsewhere)): move it into the unit, or choose another"
     }
+    if ($Now.Account -and -not $Now.Enabled) { return "the account $($Plan.Account) is disabled: enable it in Active Directory, or choose another in step 9" }
     $computers = @($Now.Computers | Where-Object { $_ })
     if ($computers.Count -gt 0 -and -not (Test-FormDirectoryWhole -Now $Now)) {
         $some = @($computers | Select-Object -First 3) -join ', '
@@ -92,6 +104,7 @@ function Get-FormDirectoryStop {
             'and rights. Choose an OU of its own for the cluster in step 7 and step 9'
     }
     $again = 'was there already when step 9 ran, and is not there now: choose step 9 again'
+    if ($Plan.MadeBefore) { $again = 'was there already when steps 7 and 9 ran, and is not there now: choose step 7 and step 9 again' }
     if ($Plan.UnitThere -and -not $Now.Unit) { return "the OU $($Plan.Unit) $again" }
     if ($Plan.AccountThere -and -not $Now.Account) { return "the account $($Plan.Account) $again" }
     return ''

@@ -31,14 +31,15 @@ function Get-FormDirectoryLeftOut {
     return ''
 }
 
-# True when the account that runs the wizard may make what is missing. A new unit: the right that task 8.6 gives,
-# read from the access list of the place as task 7.5 reads it; a domain administrator may. A unit that was there
-# already belongs to whoever made it: only a domain administrator completes it here, else the commands are written.
+# True when the account that runs the wizard may make what is missing, judged by what the directory holds now. A unit
+# that is there belongs to whoever made it: only a domain administrator completes it here. A unit to be made: the
+# right to make units in its own place (the place above it in its path), read from that access list as task 7.5 reads
+# it; a domain administrator may. Else the commands are written for one.
 function Test-FormDirectoryMayMake {
-    param($Plan)
-    if ($Plan.UnitThere) { return (Test-ChapterTwoRunningAdmin) }
-    $file = Read-ChapterTwoParameters
-    $who = @{ Directory = $file.directory; Name = (Get-ChapterTwoRunningAccount); Sid = (Get-ChapterTwoRunningSid); Do = '' }
+    param($Plan, $Now)
+    if ($Plan.UnitThere -or $Now.Unit) { return (Test-ChapterTwoRunningAdmin) }
+    $place = ("$($Plan.Unit)" -split '(?<!\\),', 2)[1]
+    $who = @{ Directory = @{ unitPlace = "$place" }; Name = (Get-ChapterTwoRunningAccount); Sid = (Get-ChapterTwoRunningSid); Do = '' }
     $lines = @(Get-RightsDirectoryLines @who)
     return ($lines.Count -gt 0 -and @($lines | Where-Object { $_.Result -ne 'OK' }).Count -eq 0)
 }
@@ -46,11 +47,11 @@ function Test-FormDirectoryMayMake {
 # Throws, with the commands for a domain administrator written next to the script, when the account that runs the
 # wizard may not make what is missing.
 function Assert-FormDirectoryMayMake {
-    param($Plan)
-    if (Test-FormDirectoryMayMake -Plan $Plan) { return }
+    param($Plan, $Now)
+    if (Test-FormDirectoryMayMake -Plan $Plan -Now $Now) { return }
     $file = Save-FormDirectoryCommands -Plan $Plan
     $other = "Or a domain administrator runs the commands of $file. Nothing is made"
-    if ($Plan.UnitThere) { throw "the unit $($Plan.Unit) was made beforehand and is not whole yet: a domain administrator completes it. $other" }
+    if ($Plan.UnitThere -or $Now.Unit) { throw "the unit $($Plan.Unit) is there and not whole yet: a domain administrator completes it. $other" }
     throw "your account may not make units in $($Plan.Place): task 8.6 gives that right. $other"
 }
 
@@ -91,7 +92,7 @@ function Set-FormDirectoryPlan {
         $Step.What = @($Step.What) + @(Split-ChapterTwoText -Text "$there The password of the account is asked once: task 15.2 needs it." -Width 88)
         return ''
     }
-    Assert-FormDirectoryMayMake -Plan $plan
+    Assert-FormDirectoryMayMake -Plan $plan -Now $now
     $verb = 'Make'
     if ($now.Unit -or $now.Account) { $verb = 'Complete' }
     $Step.Ask = "$verb the unit $($plan.Unit) and its deployment account $($plan.Account)?"
@@ -128,7 +129,9 @@ function Read-FormDeploySecret {
     throw 'no password was given for the deployment account. Nothing was made'
 }
 
-# The work of the task: the password is asked, and Microsoft's tool makes what is missing.
+# The work of the task: the password is asked, and Microsoft's tool makes what is missing. The password of an
+# account that is there is proven once before the tool runs: a mistyped one stops the task with nothing changed, and
+# no second sign-in with it is tried (an account can be locked after a few).
 function Invoke-FormDirectoryStep {
     param($Ctx, $Step)
     $plan = $Step.Data.Plan
@@ -136,9 +139,27 @@ function Invoke-FormDirectoryStep {
     if (-not $Ctx.Form) { $Ctx.Form = @{} }
     $Ctx.Form.Deploy = $secret
     if (-not $Step.Data.Make) { return }
+    if ($Step.Data.AccountThere -and -not (Test-FormAccountSecret -Plan $plan -Secret $secret)) {
+        $Ctx.Form.Deploy = $null
+        throw "Active Directory does not take the password that was typed for $($plan.Account). Nothing was made"
+    }
     $who = New-Object System.Management.Automation.PSCredential -ArgumentList "$($plan.Account)", $secret
     Write-Line 'INFO' "Microsoft's tool makes the unit and the account. Its lines follow as it writes them."
-    $null = @(New-FormDirectoryObjects -Unit "$($plan.Unit)" -Credential $who)
+    Invoke-FormDirectoryTool -Unit "$($plan.Unit)" -Credential $who
+}
+
+# Microsoft's tool, run once more when its first run did not find the unit that it had just made: a domain of more
+# than one domain controller can answer from one that does not have it yet (seen on a real domain, 21 December
+# 2026: "Cannot find path 'AD:\OU=...' because it does not exist"). It keeps what is there, so the second run only
+# completes the first. Any other failure throws as it came.
+function Invoke-FormDirectoryTool {
+    param([string]$Unit, [System.Management.Automation.PSCredential]$Credential)
+    try { $null = @(New-FormDirectoryObjects -Unit $Unit -Credential $Credential); return }
+    catch { if ("$($_.Exception.Message)" -notmatch "Cannot find path 'AD:") { throw } }
+    $said = 'A domain controller did not have the new unit yet. In 30 seconds Microsoft''s tool runs once more: it keeps what is there.'
+    Write-ChapterTwoWrapped -Status 'INFO' -Text $said
+    Start-Sleep -Seconds 30
+    $null = @(New-FormDirectoryObjects -Unit $Unit -Credential $Credential)
 }
 
 # What the directory holds after the task. What was made a moment ago may not show on every domain controller at
@@ -181,7 +202,8 @@ function Test-FormDirectoryStep {
     elseif (-not $now.Enabled) { $bad += "the account $($plan.Account) is disabled" }
     elseif (@($now.Missing).Count -gt 0) { $bad += "the account $($plan.Account) may not $(@($now.Missing) -join ', nor ') on the unit" }
     if ($bad.Count -gt 0) { return (New-StepCheck -Ok $false -Bad ($bad -join '; ')) }
-    if (-not (Test-FormDirectorySecret -Plan $plan -Secret $Ctx.Form.Deploy -Made ([bool]$Step.Data.Make))) {
+    $madeNow = ([bool]$Step.Data.Make -and -not $Step.Data.AccountThere)
+    if (-not (Test-FormDirectorySecret -Plan $plan -Secret $Ctx.Form.Deploy -Made $madeNow)) {
         $Ctx.Form.Deploy = $null
         return (New-StepCheck -Ok $false -Bad "Active Directory does not take the password that was typed for $($plan.Account)")
     }

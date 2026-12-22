@@ -112,12 +112,18 @@ function Read-WhoUnitKind {
 }
 
 # Why an OU made beforehand cannot be the OU of the new cluster, or '': its path holds a character that the deployment
-# refuses, or it holds a computer account. Microsoft's tool blocks the policies from above on the OU of a cluster and
-# gives the deployment account rights on the computers in it: an OU that serves other machines is never taken.
+# refuses, its name breaks the rule of the name of a unit (task 9.2 asks nothing about it), it holds OUs below it, or
+# it holds a computer account. Microsoft's tool blocks the policies from above on the OU of a cluster, for the OUs
+# below it too, and gives the deployment account rights on the computers in it: an OU that serves other machines is
+# never taken. Throws when the directory cannot be read.
 function Get-WhoUnitThereDoubt {
     param([string]$Path)
     $doubt = Get-ChapterTwoUnitPlaceDoubt -Path $Path
     if ($doubt) { return $doubt }
+    $rule = "$((Get-ParametersUnitCheck -Value ((("$Path" -split '(?<!\\),', 2)[0]) -replace '\AOU=', '')).Doubt)"
+    if ($rule) { return $rule }
+    $below = @(Get-ChapterTwoUnitsBelow -Place $Path)
+    if ($below.Count -gt 0) { return "it holds $($below.Count) OU(s) below it: Microsoft's tool would block the policies from above for them too" }
     $computers = @(Get-ChapterTwoUnitComputers -Unit $Path)
     if ($computers.Count -eq 0) { return '' }
     return "it holds $($computers.Count) computer account(s), like $(@($computers | Select-Object -First 3) -join ', ')"

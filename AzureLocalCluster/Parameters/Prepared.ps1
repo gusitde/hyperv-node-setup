@@ -109,21 +109,23 @@ function Get-PreparedState {
     $user = Get-FormDirectoryAccount -Name $Account
     if (-not $user) { return $now }
     $now.Account = $true; $now.Enabled = [bool]$user.Enabled; $now.NeverExpires = [bool](Test-ChapterTwoNeverExpires -Name $Account)
-    $now.Inside = ("$($user.Place)" -like "*,$Unit")
+    $now.Inside = (Test-ChapterTwoPathIn -Path "$($user.Place)" -Unit $Unit)
     if (-not $now.Inside) { $now.Elsewhere = "$($user.Place)" }
     if ($now.Unit -and $now.Inside) { $now.Missing = @(Get-PreparedMissingRights -Unit $Unit -Sid "$($user.Sid)") }
     return $now
 }
 
-# P-15: the OU that is there already: it is there, and holds no computer account.
+# P-15: the OU that is there already: it is there, and holds no computer account. $MadeBefore: task 7.2 chose it, and
+# another OU is then chosen there.
 function Get-CheckPreparedUnitLine {
-    param([string]$Unit, $Now)
+    param([string]$Unit, $Now, [bool]$MadeBefore)
     $again = 'Choose the OU again in task 9.2.'
+    if ($MadeBefore) { $again = 'Choose the OU again in task 7.2, then task 9.2.' }
     if (-not $Now.Unit) { return (Get-CheckLine -Id 'P-15' -Result 'MISSING' -Found "the OU $Unit is not there" -Do $again) }
     $count = @($Now.Computers).Count
     if ($count -eq 0) { return (Get-CheckLine -Id 'P-15' -Result 'OK' -Found "the OU $Unit is there and holds no computer account") }
     $found = "the OU $Unit holds $count computer account(s): $(@($Now.Computers | Select-Object -First 5) -join ', ')"
-    $do = 'Microsoft wants an OU for each system: choose an OU of its own in task 9.2, or move them out.'
+    $do = "Microsoft wants an OU for each system: move them out, or: $again"
     return (Get-CheckLine -Id 'P-15' -Result 'MISSING' -Found $found -Do $do)
 }
 
@@ -150,7 +152,7 @@ function Get-CheckPreparedRightsLine {
     if (-not $Now.Blocks) { $missing += 'the OU does not block the policies from above' }
     $good = 'the three rights of the account are there, and the OU blocks the policies from above'
     if ($missing.Count -eq 0) { return (Get-CheckLine -Id 'P-17' -Result 'OK' -Found $good) }
-    $do = 'Step 15 adds it with Microsoft''s tool, after its question; the OU and the account stay as they are.'
+    $do = 'Step 15 adds it with Microsoft''s tool, run as a domain administrator, after its question; the OU and the account stay as they are.'
     return (Get-CheckLine -Id 'P-17' -Result 'MISSING' -Found ($missing -join '; ') -Do $do)
 }
 
@@ -164,8 +166,24 @@ function Get-CheckPreparedNewLines {
     if ($Now.Inside) { $where = 'the OU' }
     if ($Now.Account) { Get-CheckLine -Id 'P-7' -Result 'MISSING' -Found "Active Directory has an account $Account already, in $where" -Do $do }
     else { Get-CheckLine -Id 'P-7' -Result 'OK' -Found "Active Directory has no account $Account" }
-    $new = "the account $Account is new: step 15 makes it in the OU, and Microsoft's tool gives it its three rights and blocks the policies from above"
-    Get-CheckLine -Id 'P-17' -Result 'OK' -Found $new
+    Get-CheckPreparedNewRightsLine -Account $Account -Now $Now
+}
+
+# P-17 for a new account in an OU that is there already: NOT CHECKED while the OU or the name is not right (P-15,
+# P-7); MISSING when this window does not run as a domain administrator, for only one completes such an OU in step 15
+# (else its commands are written for one); OK otherwise: step 15 makes the account and gives it its rights.
+function Get-CheckPreparedNewRightsLine {
+    param([string]$Account, $Now)
+    $busy = @($Now.Computers | Where-Object { $_ }).Count -gt 0
+    if (-not $Now.Unit -or $busy -or $Now.Account) {
+        return (Get-CheckLine -Id 'P-17' -Result 'NOT CHECKED' -Found 'the OU or the name of the account is not right yet (P-15, P-7)')
+    }
+    if (-not (Test-ChapterTwoRunningAdmin)) {
+        $found = "the account $Account is new, and only a domain administrator makes it in an OU that was there already: this window runs as none"
+        return (Get-CheckLine -Id 'P-17' -Result 'MISSING' -Found $found -Do 'Run step 15 as a domain administrator, or hand its commands to one.')
+    }
+    $new = "the account $Account is new: step 15 makes it in the OU with Microsoft's tool, which gives it its three rights and blocks the policies from above"
+    return (Get-CheckLine -Id 'P-17' -Result 'OK' -Found $new)
 }
 
 # Lines P-15 to P-17 for an OU that was there already (task 9.2); with a new account in it, P-15, P-7 and P-17. A read
@@ -181,7 +199,7 @@ function Get-CheckPreparedLines {
         $problem = $_
         return @($ids | ForEach-Object { New-ChapterTwoLineUnread -Id $_ -Text $script:CheckTexts[$_] -Problem $problem })
     }
-    Get-CheckPreparedUnitLine -Unit $unit -Now $now
+    Get-CheckPreparedUnitLine -Unit $unit -Now $now -MadeBefore ([bool]$File.directory.unitThere)
     if (-not $File.cluster.accountExisting) { Get-CheckPreparedNewLines -Account $account -Now $now; return }
     Get-CheckPreparedAccountLine -Unit $unit -Account $account -Now $now
     Get-CheckPreparedRightsLine -Account $account -Now $now

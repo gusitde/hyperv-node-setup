@@ -8,7 +8,7 @@
 # AZN-01 is registered and connected in Azure, the vault is not there, no role is given; the window is signed in.
 function global:Set-HVForm {
     $directory = @{ Unit = $false; Blocks = $false; Account = $null; Rights = 0; MayMake = $true; Password = ''; ToolFails = ''; Asked = 0; Behind = 0
-        Computers = @(); Calls = [System.Collections.Generic.List[string]]::new() }
+        Computers = @(); Calls = [System.Collections.Generic.List[string]]::new(); ToolFailsOnce = '' }
     $azure = @{ SignedIn = 'helper@partner.example'; SignIns = 0; Service = '99999999-0000-0000-0000-000000000009'
         Machines = @{ 'AZN-01' = @{ Status = 'Connected'; Identity = 'aaaaaaaa-0000-0000-0000-000000000001' } }
         Vault = @{ State = 'free'; Rbac = $true; Body = '' }; Roles = @{}; Secrets = @{}; Kinds = @{}; RoleLag = 0; Refuses = 0
@@ -61,11 +61,14 @@ function global:Install-HVFormDirectoryMocks {
 }
 
 # Microsoft's tool for the directory: it makes the unit, and the account when it is not there, and gives the rights.
+# ToolFails: what it says when it fails, each time. ToolFailsOnce: what its first run says after it made the unit
+# (a domain controller that does not have the new unit yet); its second run completes it.
 function global:Install-HVFormToolMock {
     Mock New-HciAdObjectsPreCreation {
         $d = $global:HVForm.Directory
         $d.Calls.Add("make $AsHciOUName for $($AzureStackLCMUserCredential.UserName)")
         if ($d.ToolFails) { throw $d.ToolFails }
+        if ($d.ToolFailsOnce -and $d.Calls.Count -eq 1) { $d.Unit = $true; $d.Blocks = $true; throw $d.ToolFailsOnce }
         $d.Unit = $true; $d.Blocks = $true; $d.Rights = 4
         # as Microsoft's tool does: an account that is in the unit already is kept, and its password is not changed
         if (-not $d.Account) {

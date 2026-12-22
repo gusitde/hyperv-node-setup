@@ -106,13 +106,27 @@ function Get-ChapterTwoAzureNameState {
     return 'taken'
 }
 
-# True when the vault of that name in the resource group gives its rights by roles (Azure RBAC). Step 15 gives the
-# servers a role on the vault (Key Vault Secrets User), and a role holds only in such a vault, not in one that gives
-# its rights by access policies. Throws when Azure does not answer.
-function Test-ChapterTwoVaultRbac {
+# What Azure says of the vault of that name in the resource group: @{ Rbac; Closed }. Rbac: it gives its rights by
+# roles (Azure RBAC). Step 15 gives the servers a role on the vault (Key Vault Secrets User), and a role holds only in
+# such a vault, not in one that gives its rights by access policies. Closed: why a call from the public network does
+# not reach it, or '': its public network access is off, or its firewall refuses every network that it does not
+# name. Step 15 writes the secrets into the vault from this server, and the servers read them there: whether they
+# are let in cannot be read from here. Throws when Azure does not answer.
+function Get-ChapterTwoVaultFacts {
     param([string]$Subscription, [string]$Group, [string]$Name)
     $path = "/subscriptions/$Subscription/resourceGroups/$Group/providers/Microsoft.KeyVault/vaults/$($Name)?api-version=2023-07-01"
-    return [bool](Get-ChapterTwoAzureJson -Path $path).properties.enableRbacAuthorization
+    $said = (Get-ChapterTwoAzureJson -Path $path).properties
+    $closed = ''
+    if ("$($said.networkAcls.defaultAction)" -eq 'Deny') { $closed = 'its firewall refuses every network that it does not name' }
+    if ("$($said.publicNetworkAccess)" -eq 'Disabled') { $closed = 'its public network access is off' }
+    return @{ Rbac = [bool]$said.enableRbacAuthorization; Closed = $closed }
+}
+
+# True when the vault of that name in the resource group gives its rights by roles (Azure RBAC). Throws when Azure
+# does not answer.
+function Test-ChapterTwoVaultRbac {
+    param([string]$Subscription, [string]$Group, [string]$Name)
+    return [bool](Get-ChapterTwoVaultFacts -Subscription $Subscription -Group $Group -Name $Name).Rbac
 }
 
 # True when this window is signed in to Azure and works in the subscription that the parameters file names: the

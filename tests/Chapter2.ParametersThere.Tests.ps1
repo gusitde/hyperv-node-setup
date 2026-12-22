@@ -57,7 +57,11 @@ Describe 'Step 9 with an OU and an account that are there already' {
         Reset-HV; Install-HVMocks; Reset-HVGive; Install-HVWhoMocks
         Set-ThereKnown
         Mock Get-ChapterTwoKnown { $global:HVKnown }
-        Mock Get-ChapterTwoUnitsBelow { @("OU=AzureLocal,$Place", "OU=Hosts,$Place", "OU=Shut,$Place") }
+        Mock Get-ChapterTwoUnitsBelow {
+            if ("$Place" -like 'OU=Nested,*') { return @("OU=Inner,$Place") }
+            if ("$Place" -match '\AOU=(AzureLocal|Hosts|Shut|Inner),') { return @() }
+            @("OU=AzureLocal,$Place", "OU=Hosts,$Place", "OU=Nested,$Place", "OU=Shut,$Place")
+        }
         Mock Get-ChapterTwoUnitComputers {
             if ("$Unit" -like 'OU=Hosts,*') { return @('HOST-01') }
             if ("$Unit" -like 'OU=Shut,*') { throw 'Access is denied' }
@@ -67,19 +71,21 @@ Describe 'Step 9 with an OU and an account that are there already' {
         Mock Test-ChapterTwoAzureWindow { $false }
     }
 
-    # Given the place of task 7.2 holds the OUs AzureLocal, Hosts (with a computer in it) and Shut (whose computers
-    # cannot be read), and AzureLocal holds the accounts lcm-deploy and bad.name; When task 9.2 asks for the OU and the
-    # account; Then both are lists of what is there plus a new one, Hosts and Shut and the account whose name Azure
-    # Local refuses are not offered, and the file keeps the OU and the account as there already; and the last choice of
-    # each list takes a new one, typed; So that what the customer prepared is chosen, never mistyped, and an OU that
-    # serves other machines is never offered; As measured by the questions, the lines and the file.
+    # Given the place of task 7.2 holds the OUs AzureLocal, Hosts (with a computer in it), Nested (with an OU below it)
+    # and Shut (whose computers cannot be read), and AzureLocal holds the accounts lcm-deploy and bad.name; When task 9.2
+    # asks for the OU and the account; Then both are lists of what is there plus a new one; Hosts, Nested and Shut and
+    # the account whose name Azure Local refuses are not offered, by the same read as task 7.2 makes; and the file keeps
+    # the OU and the account as there already; and the last choice of each list takes a new one, typed; So that what the
+    # customer prepared is chosen, never mistyped, and an OU that serves other machines or holds other OUs is never
+    # offered; As measured by the questions, the lines and the file.
     It 'S-PTHERE-1: task 9.2 lists the OUs of the place and the accounts in the one chosen, or takes new ones' {
         Set-HVGiveFile
         $null = Invoke-HVEntryRun -Key 9 -Ids '9.2' -Answers (Get-ThereAnswers -Unit '1' -Account '1')
         $asked = ($global:HVConsole -join ' ') -replace '\s+', ' '
         $asked | Should -Match '1\) AzureLocal \(there already\) 2\) A new OU: its name is typed'
         $asked | Should -Match '1\) lcm-deploy \(there already\) 2\) A new account: its name is typed'
-        @(Get-HVLineMatch '^INFO Not offered, as they hold computer accounts \(or could not be read\): Hosts, Shut\.$').Count | Should -Be 1
+        $not = 'INFO Not offered, as they hold computers or OUs, have a name that cannot be used, or could not be read: Hosts, Nested, Shut\.'
+        (($global:HVLines -join ' ') -replace '\s+', ' ') | Should -Match $not
         @(Get-HVLineMatch '^INFO Not offered, as Azure Local refuses their names: bad\.name\.$').Count | Should -Be 1
         @(Get-HVLineMatch "^OK Taken: the OU AzureLocal, there already\.").Count | Should -Be 1
         $c = (Get-ThereFile).cluster
@@ -129,7 +135,7 @@ Describe 'Step 9 with an OU and an account that are there already' {
         Set-ThereState -More @{ Missing = @('read every property'); Blocks = $false }
         $null = Invoke-HVChkRun
         Get-HVChkText | Should -Match ("FAIL P-17 MISSING: azl-new-deploy may not read every property; the OU does not block the policies from above\. " +
-            "Step 15 adds it with Microsoft's tool, after its question")
+            "Step 15 adds it with Microsoft's tool, run as a domain administrator, after its question")
     }
 
     # Given the access list as Microsoft's tool writes it, a full control on every kind, one right alone, and a right on
@@ -190,12 +196,19 @@ Describe 'Step 9 with an OU and an account that are there already' {
     # prepared; As measured by the sentence.
     It 'S-PTHERE-5: step 15 makes nothing when what was there already is gone, or the account lies outside the OU' {
         $plan = @{ Unit = 'OU=AzureLocal,OU=Servers,DC=corp,DC=example'; Account = 'lcm-deploy'; UnitThere = $true; AccountThere = $true }
-        Get-FormDirectoryStop -Plan $plan -Now @{ Unit = $false; Account = $true; Elsewhere = '' } |
+        Get-FormDirectoryStop -Plan $plan -Now @{ Unit = $false; Account = $true; Enabled = $true; Elsewhere = '' } |
             Should -Be 'the OU OU=AzureLocal,OU=Servers,DC=corp,DC=example was there already when step 9 ran, and is not there now: choose step 9 again'
         Get-FormDirectoryStop -Plan $plan -Now @{ Unit = $true; Account = $false; Elsewhere = '' } | Should -Match '\Athe account lcm-deploy was there already'
-        Get-FormDirectoryStop -Plan $plan -Now @{ Unit = $true; Account = $true; Elsewhere = 'CN=lcm-deploy,OU=People,DC=corp,DC=example' } |
+        Get-FormDirectoryStop -Plan $plan -Now @{ Unit = $true; Account = $true; Enabled = $true; Elsewhere = 'CN=lcm-deploy,OU=People,DC=corp,DC=example' } |
             Should -Match 'outside the unit \(CN=lcm-deploy,OU=People,DC=corp,DC=example\): move it into the unit'
-        Get-FormDirectoryStop -Plan $plan -Now @{ Unit = $true; Account = $true; Elsewhere = '' } | Should -Be ''
+        Get-FormDirectoryStop -Plan $plan -Now @{ Unit = $true; Account = $true; Enabled = $true; Elsewhere = '' } | Should -Be ''
+        # a disabled account is said before Microsoft's tool runs; an OU of task 7.2 that is gone sends back to task 7.2
+        Get-FormDirectoryStop -Plan $plan -Now @{ Unit = $true; Account = $true; Enabled = $false; Elsewhere = '' } |
+            Should -Be 'the account lcm-deploy is disabled: enable it in Active Directory, or choose another in step 9'
+        $plan.MadeBefore = $true
+        Get-FormDirectoryStop -Plan $plan -Now @{ Unit = $false; Account = $true; Enabled = $true; Elsewhere = '' } |
+            Should -Match 'was there already when steps 7 and 9 ran, and is not there now: choose step 7 and step 9 again\z'
+        $plan.MadeBefore = $false
         # an OU with a computer in it is never completed; a whole one (a cluster that runs has its servers in it) is left alone
         $busy = @{ Unit = $true; Blocks = $false; Account = $true; Enabled = $true; Inside = $true; Elsewhere = ''; Computers = @('SQL-01'); Missing = @() }
         Get-FormDirectoryStop -Plan $plan -Now $busy | Should -Match 'holds 1 computer account\(s\), like SQL-01: Microsoft''s tool would change'
@@ -221,15 +234,18 @@ Describe 'Step 9 with an OU and an account that are there already' {
         "$($c.unitPath)" | Should -Be 'OU=AzureLocal,OU=Servers,DC=corp,DC=example'
     }
 
-    # Given an OU that is there already and a new deployment account for it; When task 9.3 runs; Then P-15, P-7 (the
-    # name is free) and P-17 (step 15 makes the account and its rights) read OK, without P-16; and a name that an account
-    # elsewhere holds reads P-7 MISSING with where it lies; So that a new account in a prepared OU reads no false MISSING,
-    # and a taken name is found before step 15; As measured by the row and the lines.
+    # Given an OU that is there already and a new deployment account for it, at a window that runs as a domain
+    # administrator; When task 9.3 runs; Then P-15, P-7 (the name is free) and P-17 (step 15 makes the account and its
+    # rights) read OK, without P-16; a name that an account elsewhere holds reads P-7 MISSING with where it lies, and
+    # P-17 is then NOT CHECKED; and at a window that runs as no domain administrator P-17 reads MISSING, as only one
+    # completes such an OU; So that a new account in a prepared OU reads no false MISSING and no false OK, and a taken
+    # name is found before step 15; As measured by the row and the lines.
     It 'S-PTHERE-8: a new account in an OU that is there already: its name is read free (P-7), and P-16 is not read' {
         Set-HVChkWorld; Install-HVChkMocks -Tools $script:ChapterTwoTools
         Set-ThereFile -Account $false
         Set-ThereState -More @{ Account = $false; Inside = $false }
         Mock Get-PreparedState { $global:HVThere }
+        Mock Test-ChapterTwoRunningAdmin { $true }
         $run = Invoke-HVChkRun
         $run.Rows[0].Detail | Should -Be '14 of 14 lines are OK'
         $text = Get-HVChkText
@@ -241,5 +257,12 @@ Describe 'Step 9 with an OU and an account that are there already' {
         $null = Invoke-HVChkRun
         $taken = 'FAIL P-7 MISSING: Active Directory has an account azl-new-deploy already, in CN=azl-new-deploy,OU=People,DC=corp,DC=example\.'
         Get-HVChkText | Should -Match $taken
+        Get-HVChkText | Should -Match 'WARN P-17 NOT CHECKED: the OU or the name of the account is not right yet \(P-15, P-7\)'
+        $global:HVLines.Clear()
+        Set-ThereState -More @{ Account = $false; Inside = $false }
+        Mock Test-ChapterTwoRunningAdmin { $false }
+        $null = Invoke-HVChkRun
+        $none = 'FAIL P-17 MISSING: the account azl-new-deploy is new, and only a domain administrator makes it in an OU that was there already'
+        Get-HVChkText | Should -Match $none
     }
 }

@@ -22,6 +22,26 @@ function Get-ParametersUnitText {
         'Or a new OU is typed: the name of the cluster is proposed. Step 15 makes a new OU and account.')
 }
 
+# Why the OU that task 9.2 wrote does not match the answer of task 7.2, or '' (also while task 9.2 wrote none). An OU
+# made beforehand (task 7.2) must be the OU that task 9.2 took as there already; and in every case the OU of task 9.2
+# lies directly in the place of task 7.2. Task 7.2 answered again after task 9.2 can change either: task 9.2 is then
+# answered again, and nothing is read or made on the older answer. Names are compared without regard to case.
+function Get-ChapterTwoUnitMismatch {
+    param($File)
+    $d = $File.directory
+    $path = "$($File.cluster.unitPath)"
+    if (-not $path -or -not $d) { return '' }
+    $again = 'task 7.2 was answered after task 9.2: choose task 9.2 again'
+    if ($d.unitThere) {
+        $want = "OU=$($d.unit),$($d.unitPlace)"
+        if ($File.cluster.unitExisting -and $path -eq $want) { return '' }
+        return "task 7.2 took the OU $want as made beforehand, and task 9.2 the OU $($path): $again"
+    }
+    $above = ($path -split '(?<!\\),', 2)[1]
+    if ("$above" -eq "$($d.unitPlace)") { return '' }
+    return "the OU $path of task 9.2 does not lie in the place $($d.unitPlace) of task 7.2: $again"
+}
+
 # A line about a read of the directory that failed: the name is then typed.
 function Write-ParametersUnread {
     param([string]$What, $Problem)
@@ -29,9 +49,9 @@ function Write-ParametersUnread {
 }
 
 # The names of the OUs directly in the place of task 7.2 that can be the OU of the new cluster; none when the
-# directory cannot be read. An OU that holds a computer account, or whose computers cannot be read, is not offered
-# and is named in an INFO line: Microsoft's tool blocks the policies from above on the OU of a cluster and gives the
-# deployment account rights on the computers in it.
+# directory cannot be read. An OU that task 7.2 would refuse (Get-WhoUnitThereDoubt: computers or OUs in it, or a name
+# that the rule of a unit refuses), or that cannot be read, is not offered and is named in an INFO line: Microsoft's
+# tool blocks the policies from above on the OU of a cluster and gives the deployment account rights on its computers.
 function Get-ParametersUnitsThere {
     param([string]$Place)
     try { $paths = @(Get-ChapterTwoUnitsBelow -Place $Place) }
@@ -39,10 +59,10 @@ function Get-ParametersUnitsThere {
     $free = @(); $busy = @()
     foreach ($path in $paths) {
         $name = ("$path" -split '(?<!\\),')[0] -replace '\AOU=', ''
-        try { $held = @(Get-ChapterTwoUnitComputers -Unit $path).Count } catch { $held = -1 }
-        if ($held -eq 0) { $free += $name } else { $busy += $name }
+        try { $why = Get-WhoUnitThereDoubt -Path $path } catch { $why = 'not read' }
+        if (-not $why) { $free += $name } else { $busy += $name }
     }
-    $not = "Not offered, as they hold computer accounts (or could not be read): $($busy -join ', ')."
+    $not = "Not offered, as they hold computers or OUs, have a name that cannot be used, or could not be read: $($busy -join ', ')."
     if ($busy.Count -gt 0) { Write-ChapterTwoWrapped -Status 'INFO' -Text $not }
     return $free
 }

@@ -126,14 +126,21 @@ function Get-CheckDirectoryLines {
 }
 
 # P-8 for a vault that is there already, in the resource group of the new cluster: it must give its rights by roles,
-# as step 15 gives the servers a role on it (Test-ChapterTwoVaultRbac).
+# as step 15 gives the servers a role on it (Get-ChapterTwoVaultFacts). A vault that is closed to the public network
+# is NOT CHECKED, never OK: whether this server and the servers are let in cannot be read from here.
 function Get-CheckVaultLine {
     param([string]$Id, $Azure, [string]$Name, [string]$Ours)
-    try { $rbac = Test-ChapterTwoVaultRbac -Subscription "$($Azure.subscriptionId)" -Group "$($Azure.resourceGroup)" -Name $Name }
+    try { $vault = Get-ChapterTwoVaultFacts -Subscription "$($Azure.subscriptionId)" -Group "$($Azure.resourceGroup)" -Name $Name }
     catch { return (New-ChapterTwoLineUnread -Id $Id -Text $script:CheckTexts[$Id] -Problem $_) }
-    if ($rbac) { return (Get-CheckLine -Id $Id -Result 'OK' -Found "$Ours; it gives its rights by roles") }
-    $found = "$Ours, and it gives its rights by access policies: step 15 gives the servers a role on it"
-    return (Get-CheckLine -Id $Id -Result 'MISSING' -Found $found -Do 'Choose a vault that gives its rights by roles (Azure RBAC), or a new one, in task 9.2.')
+    $other = 'in task 9.2'
+    if (-not $vault.Rbac) {
+        $found = "$Ours, and it gives its rights by access policies: step 15 gives the servers a role on it"
+        return (Get-CheckLine -Id $Id -Result 'MISSING' -Found $found -Do "Choose a vault that gives its rights by roles (Azure RBAC), or a new one, $other.")
+    }
+    if (-not $vault.Closed) { return (Get-CheckLine -Id $Id -Result 'OK' -Found "$Ours; it gives its rights by roles") }
+    $found = "$Ours; it gives its rights by roles, and $($vault.Closed): whether step 15 and the servers reach it was not read"
+    $do = "Let this server and the servers in (the networking of the vault), or choose another vault, or a new one, $other."
+    return (Get-CheckLine -Id $Id -Result 'NOT CHECKED' -Found $found -Do $do)
 }
 
 # One line about a name in Azure, from what Azure says of it (free, ours, taken). $What: 'vault' or 'storage account'.
@@ -228,7 +235,7 @@ function Get-CheckIdracLine {
 function Get-CheckLines {
     param($File)
     $flat = ConvertTo-ParametersFlat -Sections $File
-    $doubts = @(Get-ParametersDoubts -Flat $flat)
+    $doubts = @(Get-ParametersDoubts -Flat $flat) + @(Get-ChapterTwoUnitMismatch -File $File | Where-Object { $_ })
     # an OU that is there already is read as Microsoft's tool prepares it (P-15 to P-17); with a new account in it, the
     # name of the account must be free (P-7) in place of P-16
     $unit = @('P-15', 'P-16', 'P-17')

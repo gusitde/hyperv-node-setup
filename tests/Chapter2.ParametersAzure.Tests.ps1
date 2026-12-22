@@ -1,4 +1,4 @@
-# Step 9 of chapter 2, the names in Azure asked at once (S-PAZ-1 to S-PAZ-4), on the owner's word of 21 December 2026:
+# Step 9 of chapter 2, the names in Azure asked at once (S-PAZ-1 to S-PAZ-5), on the owner's word of 21 December 2026:
 # a customer who does not know a name, or makes a mistake, hears it when the name is typed, not an hour later. Task 9.2
 # lists the vaults and storage accounts of the resource group of the new cluster, and asks Azure about a name that is
 # typed (taken by somebody else: said and asked again). Nothing is made in Azure. Fictional names only. ASCII only.
@@ -114,5 +114,30 @@ Describe 'Step 9: the names in Azure are asked of Azure when they are typed' {
         $pol = Get-CheckAzureLine -Id 'P-8' -File $file -Kind 'vault' -What 'vault' -Name 'kv-pol'
         "$($pol.Result)|$($pol.Found)" | Should -Match '\AMISSING\|the vault kv-pol is there already, .*, and it gives its rights by access policies'
         (Get-CheckAzureLine -Id 'P-8' -File $file -Kind 'vault' -What 'vault' -Name 'kv-rbac').Result | Should -Be 'OK'
+    }
+
+    # Given two vaults of the resource group that give their rights by roles: kv-off, whose public network access is
+    # off, and kv-wall, whose firewall refuses every network that it does not name; When task 9.3 reads line P-8 for
+    # each; Then both read NOT CHECKED with the reason and with what to do, never OK; and a vault that is open reads OK
+    # as before; So that a vault that step 15 or the servers may not reach is never taken as ready; As measured by the
+    # result, what was found and the advice of the line.
+    It 'S-PAZ-5: a vault that is closed to the public network reads NOT CHECKED in P-8, never OK' {
+        Mock Get-ChapterTwoAzureJson {
+            $said = @{ enableRbacAuthorization = $true }
+            if ("$Path" -match 'vaults/kv-off\?') { $said.publicNetworkAccess = 'Disabled' }
+            if ("$Path" -match 'vaults/kv-wall\?') { $said.networkAcls = @{ defaultAction = 'Deny'; bypass = 'AzureServices' } }
+            if ("$Path" -match 'vaults/kv-open\?') { $said.publicNetworkAccess = 'Enabled'; $said.networkAcls = @{ defaultAction = 'Allow' } }
+            [pscustomobject]@{ properties = $said }
+        }
+        Mock Get-ChapterTwoAzureNameState { 'ours' }
+        $file = @{ azure = @{ subscriptionId = 'sub-1'; resourceGroup = 'rg-azl-new' } }
+        $off = Get-CheckAzureLine -Id 'P-8' -File $file -Kind 'vault' -What 'vault' -Name 'kv-off'
+        $off.Result | Should -Be 'NOT CHECKED'
+        $off.Found | Should -Match 'it gives its rights by roles, and its public network access is off: whether step 15 and the servers reach it was not read\z'
+        $off.Do | Should -Match '\ALet this server and the servers in \(the networking of the vault\), or choose another vault'
+        $wall = Get-CheckAzureLine -Id 'P-8' -File $file -Kind 'vault' -What 'vault' -Name 'kv-wall'
+        "$($wall.Result)|$($wall.Found)" | Should -Match '\ANOT CHECKED\|.*and its firewall refuses every network that it does not name: '
+        (Get-CheckAzureLine -Id 'P-8' -File $file -Kind 'vault' -What 'vault' -Name 'kv-open').Result | Should -Be 'OK'
+        (Get-ChapterTwoVaultFacts -Subscription 'sub-1' -Group 'rg-azl-new' -Name 'kv-off').Rbac | Should -BeTrue
     }
 }
