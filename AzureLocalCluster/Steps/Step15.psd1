@@ -77,7 +77,8 @@
                 'roles, the two secrets; and, when this server stands in their network, that the six',
                 'addresses are free. Then, as Microsoft''s create-cluster template does, it adds the server',
                 '(its device record), waits until Azure has installed its four extensions there (minutes;',
-                'Azure refuses a plan before), makes the empty record of the cluster and sends the plan in',
+                'Azure refuses a plan before) and, where servers have different versions of one, until Azure',
+                'has raised the older. It makes the empty record of the cluster and sends the plan in',
                 'validate mode: Azure runs its own validation on the server. Every look is shown with its',
                 'time, each part as Azure reports it, and what Azure refuses in Azure''s own words.'
             )

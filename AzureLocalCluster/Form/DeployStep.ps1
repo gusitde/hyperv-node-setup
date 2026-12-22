@@ -31,6 +31,21 @@ function Get-FormDeployKind {
     return 'none'
 }
 
+# Why a task that prepares the deployment (15.1, 15.2) is left out, or '': Azure works on the deployment, or has formed
+# the cluster. What it needs was made and proven before. A secret that is written anew while Azure reads it could stop
+# it, and nobody types a password for nothing. A deployment that stopped does not leave the task out: a password can be
+# what stopped it. A window that is not signed in to Azure says nothing.
+function Get-FormTakenLeftOut {
+    param($Place)
+    if (-not $Place.Group -or -not $Place.Cluster) { return '' }
+    if (-not (Test-ChapterTwoAzureWindow -Subscription "$($Place.Subscription)")) { return '' }
+    $now = Get-FormSettings -Place $Place
+    $kind = Get-FormDeployKind -Now $now
+    if ($kind -eq 'running') { return "Azure forms $($Place.Cluster) now (it says $($now.State)): what that needs is there, nothing is made or written" }
+    if ($kind -eq 'formed') { return "Azure has formed $($Place.Cluster) already: what that needed is there, nothing is made or written" }
+    return ''
+}
+
 # What Azure holds as the validated plan, in words: the cluster, its servers, its addresses and its ports.
 function Get-FormHeldLines {
     param($Place, $Now)

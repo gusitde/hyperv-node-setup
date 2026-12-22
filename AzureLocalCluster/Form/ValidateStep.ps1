@@ -2,8 +2,9 @@
 # the ports of the new system and asks which of them the cluster uses, reads that everything a deployment needs
 # is there (Form/Ready.ps1): each server registered in the resource group, its roles, the secrets, the witness of two
 # servers, six free addresses. Then, in the order of Microsoft's create-cluster template, it adds each server (its
-# device record), waits until Azure has installed its four extensions there (minutes: Azure refuses a plan before),
-# makes the empty record of the cluster, and sends the deployment settings in validate mode. Azure then runs its own
+# device record), waits until Azure has installed its four extensions there (minutes: Azure refuses a plan before), has
+# Azure bring them to one version where the servers differ (Form/Alike.ps1), makes the empty record of the cluster, and
+# sends the deployment settings in validate mode. Azure then runs its own
 # validation on the servers: the task writes a line at every look, shows each part as Azure reports it, and what
 # Azure refuses in Azure's own words. A validation changes nothing of a server's system. What it refuses, the
 # deployment would refuse hours later.
@@ -64,8 +65,8 @@ function Set-FormValidatePlan {
 }
 
 # Everything before the watch, in its order: the ports, what must be there, the device record of the server, the
-# wait for its four extensions, the record of the cluster, and the settings sent in validate mode. Returns the
-# operation that Azure names for the request.
+# wait for its four extensions and for one version of each on every server, the record of the cluster, and the settings
+# sent in validate mode. Returns the operation that Azure names for the request.
 function Send-FormValidation {
     param($Ctx, $Place, [string]$By)
     $plan = Get-FormDeployPlan
@@ -74,6 +75,7 @@ function Send-FormValidation {
     $plan.VaultUri = "$($ready.VaultUri)"
     Initialize-FormDevices -Place $Place -By $By
     Wait-FormExtensions -Place $Place
+    Sync-FormExtensions -Place $Place
     Initialize-FormCluster -Place $Place -By $By
     $body = New-FormSettingsBody -Place $Place -Plan $plan -Machines @($ready.Machines) -Mode 'Validate'
     $operation = Send-FormSettings -Place $Place -Body $body -Mode 'Validate'

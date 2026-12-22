@@ -142,7 +142,8 @@ Describe 'Chapter 2 as a dry run' {
             'New-FormDirectoryObjects', 'Set-FormAzurePlan', 'Invoke-FormAzureStep', 'New-FormVault', 'Add-FormRole', 'Add-FormRoles',
             'New-FormHostNetwork', 'New-FormDeploymentData', 'New-FormSettingsBody', 'Set-FormValidatePlan', 'Invoke-FormValidateStep',
             'Set-FormDeployAsk', 'Set-FormDeployPlan', 'Invoke-FormDeployStep', 'New-FormDeployBody', 'Set-FormFormedPlan', 'Set-FormSecret',
-            'Invoke-FormVerifyStep', 'Invoke-FormPlacesStep', 'New-FormIntent') + @($global:HVAcrossOwn) + @($global:HVDrainOwn)
+            'Invoke-FormVerifyStep', 'Invoke-FormPlacesStep', 'New-FormIntent', 'Set-FormAzureAsk', 'New-FormClusterData',
+            'New-FormExtensionRow') + @($global:HVAcrossOwn) + @($global:HVDrainOwn)
         # This list can never hide a command of Windows or Azure: the text of every name on it lies in a file of the wizard, not of
         # its tests, and is read below as well. The one exception makes an object in memory.
         $lies = "\A$([regex]::Escape($global:HVRoot))\\(AzureLocalCluster|HyperVNode)\\"
@@ -193,12 +194,11 @@ Describe 'Chapter 2 as a dry run' {
         # for the registration with Azure Arc on the new system, after the question of that task; and the two parts of
         # step 15 that make what a deployment needs: the one that lets Microsoft's own tool make the unit and the
         # deployment account in Active Directory, after the question of task 15.1, and the one that makes the vault,
-        # gives the roles of a deployment and writes its two secrets in Azure, after the question of task 15.2 (it
-        # also sets the subscription that this window works in); and the one part of tasks 15.3 and 15.4 that sends
-        # Azure a request: the device record of the registered server, the empty record of the cluster, and the
-        # deployment settings, to validate after the question of task 15.3, and to deploy after the name of the
-        # cluster was typed in task 15.4; and the three parts of step 18 that Helpers/Extra.Across.ps1 names, with what
-        # each may call. No other part calls a command that changes.
+        # gives the roles of a deployment and writes its secrets in Azure, after the question of task 15.2; the part that
+        # asks Azure for the access key of the witness (a POST that Azure only answers); and the one part of step 15
+        # that sends Azure a request, each after the question of its task: the account of the witness (15.2), the device records, the
+        # raise of an older extension, the record of the cluster and its settings (15.3), and the settings to deploy (15.4); and the
+        # three parts of step 18 that Helpers/Extra.Across.ps1 names, with what each may call. No other part calls a command that changes.
         $may = @{ 'Tools/Install.ps1' = @('Install-Module', 'Install-PackageProvider', 'Install-WindowsFeature')
             'Azure/SignIn.ps1' = @('Disable-AzContextAutosave', 'Update-AzConfig'); 'Who/Ask.ps1' = @('Set-AzContext'); 'Parameters/File.ps1' = @('Move-Item')
             'Subscription/Read.ps1' = @('Invoke-AzRestMethod'); 'Azure/Rest.ps1' = @('Invoke-AzRestMethod')
@@ -221,7 +221,7 @@ Describe 'Chapter 2 as a dry run' {
             'NewSystem/ArcStep.ps1' = @('Invoke-AzStackHciArcInitialization')
             'Form/Directory.ps1' = @('New-HciAdObjectsPreCreation')
             'Form/Azure.ps1' = @('Invoke-AzRestMethod', 'New-AzRoleAssignment', 'Set-AzContext', 'Set-AzKeyVaultSecret')
-            'Form/Requests.ps1' = @('Invoke-AzRestMethod') } + $global:HVAcrossMay
+            'Form/Requests.ps1' = @('Invoke-AzRestMethod'); 'Form/Witness.ps1' = @('Invoke-AzRestMethod') } + $global:HVAcrossMay
         foreach ($part in $may.Keys) { @($found[$part]) | Should -Be $may[$part] -Because $part }
         # Chapter 2 sends an iDRAC a change from one part only, the one of the install (Idrac/Change.ps1). Every other part
         # sends nothing but reads: where it sends a request itself, the request names no method, and a request without one

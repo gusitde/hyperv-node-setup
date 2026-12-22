@@ -51,12 +51,18 @@ function Assert-FormSecretsThere {
     }
 }
 
+# The extensions of one server as Azure lists them.
+function Get-FormExtensionsListed {
+    param($Place, [string]$Name)
+    $path = "$($Place.Scope)/providers/Microsoft.HybridCompute/machines/$Name/extensions?api-version=2024-07-10"
+    return @((Get-ChapterTwoAzureJson -Path $path).value | Where-Object { $_ })
+}
+
 # The state of each of the four extensions on one server, as Azure lists them: an ordered table of type and state;
 # a type that Azure does not list yet reads 'not there yet'.
 function Get-FormExtensionStates {
     param($Place, [string]$Name)
-    $path = "$($Place.Scope)/providers/Microsoft.HybridCompute/machines/$Name/extensions?api-version=2024-07-10"
-    $listed = @((Get-ChapterTwoAzureJson -Path $path).value | Where-Object { $_ })
+    $listed = @(Get-FormExtensionsListed -Place $Place -Name $Name)
     $states = [ordered]@{}
     foreach ($type in $script:FormExtensionTypes) {
         $one = @($listed | Where-Object { "$($_.properties.type)" -eq $type })[0]

@@ -1,7 +1,7 @@
 # Step 15 of chapter 2 when two servers start the cluster: the witness and its key (S-FORM-27), the plan that Azure
-# validates and deploys (S-FORM-28), and what stops a plan of two servers before Azure is asked (S-FORM-29). The
-# stand-ins are Helpers/Extra.Form.ps1, Extra.FormRun.ps1 and Extra.FormTwo.ps1: no test reaches a real cloud or a
-# real server. Fictional names only. ASCII only.
+# validates and deploys (S-FORM-28), what stops a plan of two servers before Azure is asked (S-FORM-29), and the
+# extensions that must have one version on both (S-FORM-32). The stand-ins are Helpers/Extra.Form.ps1,
+# Extra.FormRun.ps1 and Extra.FormTwo.ps1: no test reaches a real cloud or a real server. Fictional names only. ASCII only.
 
 BeforeAll {
     . (Join-Path $PSScriptRoot 'Helpers/Load.ps1')
@@ -115,13 +115,16 @@ Describe 'Step 15 with two servers at the start' {
         @((Get-FormSent).arcNodeResourceIds | ForEach-Object { ($_ -split '/')[-1] }) | Should -Be @('AZN-01', 'AZN-02')
         $data = Get-FormData
         $c = $data.cluster
-        "$($c.name)|$($c.witnessType)|$($c.witnessPath)|$($c.cloudAccountName)|$($c.azureServiceEndpoint)" | Should -Be 'AZL-NEW|Cloud||azlnewwitness|core.windows.net'
+        $witness = "$($c.name)|$($c.witnessType)|$($c.witnessPath)|$($c.cloudAccountName)|$($c.azureServiceEndpoint)"
+        $witness | Should -Be 'AZL-NEW|Cloud||azlnewwitness|core.windows.net'
         @($data.physicalNodes | ForEach-Object { "$($_.name)=$($_.ipv4Address)" }) | Should -Be @('AZN-01=10.10.50.11', 'AZN-02=10.10.50.12')
-        @($data.hostNetwork.intents | ForEach-Object { "$(@($_.trafficType) -join '+')=$(@($_.adapter) -join ',')|$($_.adapterPropertyOverrides.networkDirect)" }) |
+        $intent = { param($i) "$(@($i.trafficType) -join '+')=$(@($i.adapter) -join ',')|$($i.adapterPropertyOverrides.networkDirect)" }
+        @($data.hostNetwork.intents | ForEach-Object { & $intent $_ }) |
             Should -Be @('Management+Compute=SLOT 1 Port 2,SLOT 1 Port 1|Disabled', 'Storage=NIC1,NIC2|Enabled')
         @($data.hostNetwork.storageNetworks | ForEach-Object { "$($_.networkAdapterName)=$($_.vlanId)" }) | Should -Be @('NIC1=813', 'NIC2=814')
         "$($data.hostNetwork.storageConnectivitySwitchless)|$($data.hostNetwork.enableStorageAutoIp)" | Should -Be 'False|True'
-        @($data.secrets | ForEach-Object { "$($_.eceSecretName)=$(($_.secretLocation -split '/')[-1])" }) | Should -Be @('LocalAdminCredential=AZL-NEW-LocalAdminCredential',
+        $secrets = @($data.secrets | ForEach-Object { "$($_.eceSecretName)=$(($_.secretLocation -split '/')[-1])" })
+        $secrets | Should -Be @('LocalAdminCredential=AZL-NEW-LocalAdminCredential',
             'AzureStackLCMUserCredential=AZL-NEW-AzureStackLCMUserCredential', 'WitnessStorageKey=AZL-NEW-WitnessStorageKey')
         $all = Get-FormAll
         $all | Should -Match 'Ports for storage, two \(the first on VLAN 813, the second on 814\) \[NIC1, NIC2\]'
@@ -143,9 +146,11 @@ Describe 'Step 15 with two servers at the start' {
     # of two that cannot stand; As measured by the rows and the requests.
     It 'S-FORM-29: what does not fit two servers stops tasks 15.2 and 15.3 before Azure is asked' {
         $two = 'a cluster that starts with two servers needs a witness, and task 9\.2 has not named its storage account yet'
-        $left = @(@('cluster', 'serversAtStart', 3, 'forms a cluster from one server or from two, and the parameters start it with 3'), @('cluster', 'witness', '', $two),
+        $left = @(@('cluster', 'serversAtStart', 3, 'forms a cluster from one server or from two, and the parameters start it with 3'),
+            @('cluster', 'witness', '', $two),
             @('network', 'storageThroughSwitches', $false, 'storage through switches, and the parameters have a direct cable'),
-            @('network', 'storageVlans', @(813, 813), 'does not hold two VLANs for storage yet: task 9\.2 asks it'), @('network', 'storageVlans', @(), 'two VLANs for storage'))
+            @('network', 'storageVlans', @(813, 813), 'does not hold two VLANs for storage yet: task 9\.2 asks it'),
+            @('network', 'storageVlans', @(), 'two VLANs for storage'))
         foreach ($case in $left) {
             Reset-FormTwo
             Set-FormAnswer -Section $case[0] -Key $case[1] -Value $case[2]
@@ -153,7 +158,8 @@ Describe 'Step 15 with two servers at the start' {
             "$($row.Result): $($row.Detail)" | Should -Match "^SKIP: .*$($case[3])" -Because "$($case[1]) = $($case[2])"
             @($global:HVForm.Azure.Requests).Count | Should -Be 0
         }
-        $wrong = @(@('State', 'taken', 'the name azlnewwitness is taken in Azure by another storage account'), @('Keys', $false, 'it refuses a call with its access key'),
+        $wrong = @(@('State', 'taken', 'the name azlnewwitness is taken in Azure by another storage account'),
+            @('Keys', $false, 'it refuses a call with its access key'),
             @('Closed', 'its public network access is off', 'cannot be the witness: its public network access is off'))
         foreach ($case in $wrong) {
             Reset-FormTwo
@@ -164,17 +170,55 @@ Describe 'Step 15 with two servers at the start' {
         }
         Reset-FormTwo
         $global:HVForm.Azure.Storage.State = 'free'
-        (Get-FormRow (Invoke-FormRun -Ids '15.3' -Answers 'y', '', '' -Typed $script:Local) '15.3').Detail | Should -Match 'azlnewwitness is not there: task 15\.2 makes it'
+        $gone = Invoke-FormRun -Ids '15.3' -Answers 'y', '', '' -Typed $script:Local
+        (Get-FormRow $gone '15.3').Detail | Should -Match 'azlnewwitness is not there: task 15\.2 makes it'
         @($global:HVForm.Azure.Requests).Count | Should -Be 0
         foreach ($case in @(@('gone', 'on AZN-02, the server has no port named NIC2'), @('slow', 'they are not of the same kind and speed on every server'))) {
             Reset-FormTwo
             $ports = @($global:HVForm.PortsOf['10.10.50.12'])
-            if ($case[0] -eq 'gone') { $ports = @($ports | Where-Object { $_.Name -ne 'NIC2' }) } else { foreach ($port in $ports[0, 1]) { $port.Speed = 10000000000 } }
+            if ($case[0] -eq 'gone') { $ports = @($ports | Where-Object { $_.Name -ne 'NIC2' }) }
+            else { foreach ($port in $ports[0, 1]) { $port.Speed = 10000000000 } }
             $global:HVForm.PortsOf['10.10.50.12'] = $ports
             $row = Get-FormRow (Invoke-FormRun -Ids '15.3' -Answers 'y', '', 'NIC1, NIC2', '' -Typed $script:Local) '15.3'
             "$($row.Result): $($row.Detail)" | Should -Match '^FAIL: no answer came for: Ports for storage' -Because 'no pair is proposed, and Enter cancels'
             (Get-FormAll) | Should -Match "'NIC1, NIC2' cannot be used: $($case[1])"
             @($global:HVForm.Azure.Requests).Count | Should -Be 0
         }
+    }
+
+    # Given two servers that were added on different days: one of Azure's extensions has an older version on the first
+    # server; When task 15.3 runs; Then Azure is asked once, for that server and that extension alone, to raise it to the
+    # version of the other one, before the record of the cluster is made; the task waits until the extension and Azure
+    # Local's own record of the server show that version, and only then sends the plan; servers that are even are asked
+    # nothing; and a raise that Azure ends badly stops the task with Azure's words, and no plan is sent; So that a plan is
+    # not refused for the days between two installs; As measured by the requests in their order, the body of the one that
+    # raises, the lines and the rows.
+    It 'S-FORM-32: an extension that is older on one server is raised before the plan is sent, and nothing else is' {
+        $a = $global:HVForm.Azure
+        $a.Versions['AZN-01'] = @{ TelemetryAndDiagnostics = '2.0.9.0'; LcmController = '30.2611.0.1530' }
+        $a.Versions['AZN-02'] = @{ TelemetryAndDiagnostics = '2.0.58.0'; LcmController = '30.2611.0.1530' }
+        $run = Invoke-FormRun -Ids '15.3' -Answers 'y', '', '' -Typed $script:Local
+        (Get-FormRow $run '15.3').Result | Should -Be 'OK'
+        @($a.Requests) | Should -Be @('PUT device', 'PUT device', 'POST raise AZN-01', 'PUT cluster', 'PUT settings')
+        $a.Raise.Body | Should -Be '{"extensionTargets":{"Example.Publisher.TelemetryAndDiagnostics":{"targetVersion":"2.0.58.0"}}}'
+        $all = Get-FormAll
+        $all | Should -Match 'AZN-01 has TelemetryAndDiagnostics 2\.0\.9\.0, another server has 2\.0\.58\.0: Azure raises it now'
+        $all | Should -Match 'AZN-01: TelemetryAndDiagnostics 2\.0\.9\.0 \(Updating\), 2\.0\.58\.0 is wanted'
+        $late = "AZN-01: TelemetryAndDiagnostics 2\.0\.58\.0 \(Succeeded\), 2\.0\.58\.0 is wanted; Azure Local's record of the server still shows 2\.0\.9\.0"
+        $all | Should -Match $late
+        @(Get-HVLineMatch 'Every server has the same version of each extension\.').Count | Should -Be 1
+        Reset-FormTwo
+        $even = Invoke-FormRun -Ids '15.3' -Answers 'y', '', '' -Typed $script:Local
+        (Get-FormRow $even '15.3').Result | Should -Be 'OK'
+        @($global:HVForm.Azure.Requests | Where-Object { $_ -like 'POST*' }).Count | Should -Be 0
+        Reset-FormTwo
+        $global:HVForm.Azure.Versions['AZN-02'] = @{ EdgeRemoteSupport = '1.0.12.0' }
+        $global:HVForm.Azure.Versions['AZN-01'] = @{ EdgeRemoteSupport = '1.0.13.2' }
+        $global:HVForm.Azure.Raise.Fails = 'The agent of the machine did not answer.'
+        $bad = Invoke-FormRun -Ids '15.3' -Answers 'y', '', '' -Typed $script:Local
+        (Get-FormRow $bad '15.3').Result | Should -Be 'FAIL'
+        (Get-FormRow $bad '15.3').Detail | Should -Match 'Azure did not raise the extensions of AZN-02 \(its words are above\): choose this step again'
+        (Get-FormAll) | Should -Match "Azure's answer for AZN-02: The agent of the machine did not answer\."
+        @($global:HVForm.Azure.Requests) | Should -Be @('PUT device', 'PUT device', 'POST raise AZN-02')
     }
 }

@@ -43,6 +43,7 @@
         'Firewall/Step.ps1',
         'Flow/DryStep.ps1',
         'Flow/Entry.ps1',
+        'Form/Alike.ps1',
         'Form/Azure.ps1',
         'Form/AzureStep.ps1',
         'Form/DeployStep.ps1',

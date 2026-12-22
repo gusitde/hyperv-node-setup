@@ -2,7 +2,11 @@
 # the cluster, its place for VMs and its bridge to Azure; on the server, the nodes, the pool, the volumes and the
 # virtual switches. A deployment that says Succeeded is proven by these reads, not taken on its word. Everything
 # here reads. The server is reached as the new system was (NewSystem/Remote.ps1): as its local administrator, and
-# proven by its service tag first.
+# proven by its service tag first. The deployment has given that account another name, and left its password.
+
+# The names of the local administrator on a server of a formed cluster. Azure Local names it ASBuiltInAdmin at the
+# deployment (Microsoft: Security features for Azure Local); one that was given its old name back is tried second.
+$script:FormedAdministrators = @('ASBuiltInAdmin', 'Administrator')
 
 # The read on a node of the cluster: its nodes, its pools, its virtual disks, its shared volumes and its switches.
 $script:FormClusterRead = {
@@ -24,7 +28,7 @@ function Get-FormClusterRead {
     $server = @($Place.Servers)[0]
     $Ctx.NewServer = $null
     $Ctx.Idrac = @{ Plan = $server; Index = "$($server.order)"; Session = $null }
-    $opened = Open-ChapterTwoNewServer -Ctx $Ctx
+    $opened = Open-ChapterTwoNewServer -Ctx $Ctx -Accounts $script:FormedAdministrators
     $read = Invoke-ChapterTwoOnNewServer -Server $opened -Script $script:FormClusterRead
     if (-not $Ctx.Form) { $Ctx.Form = @{} }
     $Ctx.Form.Cluster = $read

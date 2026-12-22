@@ -62,7 +62,8 @@ function global:Set-HVFormFormed {
         Switches = @(@{ Name = 'ConvergedSwitch(compute_management)'; Kind = 'External' }) }
 }
 
-# Azure holds settings already: in that mode and state, with the plan that the wizard would send.
+# Azure holds settings already: in that mode and state, with the plan that the wizard would send. A deployment that has
+# succeeded has given the local administrator of the servers its other name.
 function global:Set-HVFormSettings {
     param([string]$Mode, [string]$State)
     $plan = Get-FormDeployPlan
@@ -73,6 +74,7 @@ function global:Set-HVFormSettings {
     $s = $global:HVForm.Azure.Settings
     $s.There = $true; $s.Mode = $Mode; $s.State = $State; $s.Body = $body; $s.Left = @()
     $global:HVForm.Azure.Cluster = $true
+    if ($Mode -eq 'Deploy' -and $State -eq 'Succeeded') { $global:HVForm.LocalName = 'ASBuiltInAdmin' }
 }
 
 # What Azure answers to a read of the settings: each read after a request moves to the next look of the script.
@@ -83,6 +85,7 @@ function global:Get-HVFormSettingsJson {
         $s.Left = @(@($s.Left) | Select-Object -Skip 1)
         $s.State = "$($look.State)"
         $s.Parts = @($look.Parts)
+        if ($s.Mode -eq 'Deploy' -and $s.State -eq 'Succeeded') { $global:HVForm.LocalName = 'ASBuiltInAdmin' }
     }
     $sent = ("$($s.Body)" | ConvertFrom-Json).properties
     # what Azure adds on its own to the settings that it holds
@@ -182,8 +185,7 @@ function global:Install-HVFormRunMocks {
     Mock Test-FormAddressUsed { @($global:HVForm.Used) -contains $Address }
     Mock Test-ChapterTwoOnNetwork { if ($global:HVForm.Near -is [string]) { throw "$($global:HVForm.Near)" }; $global:HVForm.Near -ne $false }
     Mock Invoke-ChapterTwoOnNewServer {
-        $global:HVForm.Users += "$($Server.Credential.UserName)@$($Server.Address)"
-        if ($Server.Credential.GetNetworkCredential().Password -cne "$($global:HVForm.Local)") { throw 'Access is denied.' }
+        Assert-HVFormSignIn -Server $Server
         if ("$Script" -match 'Get-NetAdapter') { return @($global:HVForm.Ports) }
         if ("$Script" -match 'Get-ClusterNode') { return $global:HVForm.Cluster }
         @{ Name = 'AZN-01'; Tag = 'ABC1231'; Build = '10.0.26100'; Installed = '2026-12-17 12:00' }

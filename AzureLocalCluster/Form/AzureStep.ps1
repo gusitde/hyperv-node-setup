@@ -11,7 +11,7 @@ function New-ChapterTwoRealStep15x2 {
     param($Data)
     $step = @{ Id = "$($Data.Id)"; Name = "$($Data.Name)"; Marks = @($Data.Marks); What = @($Data.What); Why = @($Data.Why); Risk = @($Data.Risk)
         Changes = 'azure'; Ask = 'Make what the deployment needs in Azure?'; Command = "$($Data.Command)"
-        Data = @{ Reads = "$($Data.Reads)"; Place = $null; Made = @() }; Again = $true }
+        Data = @{ Reads = "$($Data.Reads)"; Place = $null; Made = @(); Kept = '' }; Again = $true }
     $step.Ready = { param($c, $s) Set-FormAzurePlan -Ctx $c -Step $s }
     $step.Action = { param($c, $s) Invoke-FormAzureStep -Ctx $c -Step $s }
     $step.Check = { param($c, $s) Test-FormAzureStep -Ctx $c -Step $s }
@@ -22,6 +22,7 @@ function New-ChapterTwoRealStep15x2 {
 function Get-FormAzureLeftOut {
     param($Ctx, $Place)
     $leftOut = Get-FormBasicsLeftOut -Place $Place -Need 'Az.Accounts', 'Az.Resources', 'Az.KeyVault'
+    if (-not $leftOut) { $leftOut = Get-FormTakenLeftOut -Place $Place }
     if ($leftOut) { return $leftOut }
     $asked = ($Ctx.Form -and $Ctx.Form.Deploy)
     if (-not $asked) { return 'task 15.1 did not run this time: it asks the password of the deployment account, which is written into the vault here' }
@@ -124,13 +125,14 @@ function Set-FormAzureAsk {
 }
 
 # Proves the password of the local administrator on every server that forms the cluster: the server is opened
-# with it and proven by its service tag. Returns the password. Every server of one cluster has the same.
+# with it and proven by its service tag. Returns the password. Every server of one cluster has the same. A deployment
+# that stopped late can have given the account its other name already: that one is tried second.
 function Get-FormLocalSecret {
     param($Ctx, $Place)
     foreach ($server in @($Place.Servers)) {
         $Ctx.NewServer = $null
         $Ctx.Idrac = @{ Plan = $server; Index = "$($server.order)"; Session = $null }
-        $opened = Open-ChapterTwoNewServer -Ctx $Ctx
+        $opened = Open-ChapterTwoNewServer -Ctx $Ctx -Accounts 'Administrator', 'ASBuiltInAdmin'
         Write-Line 'OK' "$($opened.Name) takes the password of its local administrator (service tag $($opened.Tag))."
     }
     return (Get-NewSystemSecret -Ctx $Ctx)
@@ -170,11 +172,13 @@ function Add-FormRoles {
 
 # The work of the task: the sign-in, the password of the local administrator proven on the servers, then the
 # vault, the roles, the account of the witness and the secrets. What is there already is left as it is; the secrets
-# are written anew.
+# are written anew. A deployment that Azure works on, which a window sees only after its sign-in, is left alone.
 function Invoke-FormAzureStep {
     param($Ctx, $Step)
     $place = $Step.Data.Place
     $by = Open-FormAzure -Place $place
+    $Step.Data.Kept = Get-FormTakenLeftOut -Place $place
+    if ($Step.Data.Kept) { return }
     Assert-ChapterTwoGivenWritable
     $local = Get-FormLocalSecret -Ctx $Ctx -Place $place
     $now = Get-FormAzureNow -Place $place
@@ -198,6 +202,7 @@ function Invoke-FormAzureStep {
 # until a new role shows: the roles are read up to four times.
 function Test-FormAzureStep {
     param($Ctx, $Step)
+    if ($Step.Data.Kept) { return (New-StepCheck -Ok $true -Good "$($Step.Data.Kept)") }
     $place = $Step.Data.Place
     $vault = Get-FormVault -Place $place
     if (-not $vault.There) { return (New-StepCheck -Ok $false -Bad "the vault $($place.Vault) is not there") }
