@@ -22,14 +22,16 @@ function New-ChapterTwoRealStep14x7 {
 # not safe on its other nodes throws: nothing is cleared.
 function Get-NewDrivesOldLines {
     param($Ctx)
-    $noted = "$((Read-ChapterTwoParameters).prepare.namesToday."$($Ctx.Idrac.Index)")"
+    $number = Get-IdracServerNumber -Ctx $Ctx
+    $noted = "$((Read-ChapterTwoParameters).prepare.namesToday."$number")"
     $lines = @()
-    foreach ($pause in @(Get-NewDrivesPauses -Index "$($Ctx.Idrac.Index)")) {
+    foreach ($pause in @(Get-NewDrivesPauses -Index $number)) {
         $old = Get-NewDrivesOldCluster -Pause $pause
-        $who = "this server was the node $($old.Node) of the cluster $($old.Name), which this wizard paused"
+        $held = "the node $($old.Node) of the cluster $($old.Name) ($(Get-DrainPausedBy -Record $pause))"
+        $who = "this server was $held"
         $said = "These drives were the share of $($old.Node) in the storage of the cluster $($old.Name)."
         if (-not $noted) {
-            $who = "nobody noted the name of this server, so it may be the node $($old.Node) of the cluster $($old.Name), which this wizard paused"
+            $who = "nobody noted the name of this server, so it may be $held"
             $said = "Nobody noted the name of this server: its drives may be the share of $($old.Node) in the storage of the cluster $($old.Name)."
         }
         if ($old.Bad) { throw "$who, and $($old.Bad): its drives hold what may be the last good copy. Nothing is cleared" }

@@ -95,18 +95,45 @@ function Wait-DrainStorage {
     return $cluster
 }
 
-# The resume itself, and its stamp in the record right after it came back: the time, and whether the node still has
-# to go back into the VM placement. A run that ends after this point is known by a later run as resumed.
+# The resume itself, with its stamps in the record: right before it, that this wizard starts it, and whether the node still
+# has to go back into the VM placement; right after it, the time. A run that ends in between is known by a later run. A call
+# that failed can still have resumed the node, for the connection can break after the cluster got the order: the state of
+# the node decides then (Assert-DrainResumed).
 function Invoke-DrainResumeOnly {
     param($Drain, [bool]$Back)
     $node = "$($Drain.Node)"
+    $cluster = "$($Drain.Record.Cluster)"
     $found = [bool]$Drain.Record.Found
     Write-Line 'INFO' "$node is resumed, on $($Drain.Via)."
     if ($found) { Write-Line 'INFO' 'No workload is moved: step 11 found the node paused, and moved none away.' }
     else { Write-Line 'INFO' 'The workloads that the drain moved come home, one after the other.' }
-    Invoke-ChapterTwoDrainResume -Via "$($Drain.Via)" -Node $node -NoFailback:$found
-    $marks = @{ ResumedAt = (Get-ChapterTwoDrainNow); PlacementPending = $Back }
+    $marks = @{ ResumeStartedAt = (Get-ChapterTwoDrainNow); PlacementPending = $Back }
+    $Drain.Record = Set-DrainRecordMarks -Cluster $cluster -Marks $marks
+    try { Invoke-ChapterTwoDrainResume -Via "$($Drain.Via)" -Node $node -NoFailback:$found }
+    catch { Assert-DrainResumed -Drain $Drain -Why (("$($_.Exception.Message)" -split "`r?`n")[0]).Trim() }
+    $Drain.Record = Set-DrainRecordMarks -Cluster $cluster -Marks @{ ResumedAt = (Get-ChapterTwoDrainNow) }
+}
+
+# What the cluster says of the node after a resume whose call failed. Up: the node is resumed, a line says so, and the task
+# goes on. Not up: it was not resumed, the start is taken out of the record again, and the task fails with the reason. A
+# state that cannot be read leaves the start in the record: the next try, or a later run, settles it.
+function Assert-DrainResumed {
+    param($Drain, [string]$Why)
+    $node = "$($Drain.Node)"
+    try { $state = "$((Get-ChapterTwoDrainState -Via "$($Drain.Via)" -Node $node).State)" }
+    catch {
+        $unread = (("$($_.Exception.Message)" -split "`r?`n")[0]).Trim()
+        throw "the resume ended with an error ($Why), and the state of $node could not be read after it (${unread}): choose this step again"
+    }
+    if ($state -eq 'Up') {
+        $said = "The call that resumes $node ended with an error ($Why), and $node is up: the task goes on."
+        if (-not $Drain.Record.Found) { $said += ' Look in the cluster whether its workloads came home.' }
+        Write-ChapterTwoWrapped -Status 'WARN' -Text $said
+        return
+    }
+    $marks = @{ ResumeStartedAt = ''; PlacementPending = $false }
     $Drain.Record = Set-DrainRecordMarks -Cluster "$($Drain.Record.Cluster)" -Marks $marks
+    throw "the resume did not end as it must (${Why}): $node is $($state.ToLower()) now. Choose this step again to resume it"
 }
 
 # The work of task 11.6: resume (not for a node that this run or an earlier one resumed: a task that is tried again goes
@@ -123,7 +150,7 @@ function Invoke-DrainResumeStep {
     $unread = ($was -and -not $drain.Placement.Known)
     if ($drain.Mode -ne 'placement' -and -not "$($drain.Record.ResumedAt)") { Invoke-DrainResumeOnly -Drain $drain -Back ($back -or $unread) }
     $marks = @{ PlacementPending = $unread; ReturnOpen = '' }
-    if (-not "$($drain.Record.ResumedAt)") { $marks.ResumedAt = "$($drain.Record.ReturnOpen)" }
+    if (-not "$($drain.Record.ResumedAt)") { $marks.ResumedAt = Get-DrainReturnTime -Record $drain.Record }
     if ($back) {
         Write-Line 'INFO' "$node goes back into the VM placement of Azure Local (New-MocPhysicalNode)."
         $drain.Placement.Nodes = @(Invoke-ChapterTwoPlacementIn -Via $via -Node $node)

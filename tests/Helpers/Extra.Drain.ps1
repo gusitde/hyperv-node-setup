@@ -23,6 +23,8 @@ function global:New-HVDrainVm {
 # role, RUN-N2 with one VM and 80 GB free; a cloud witness; two volumes, healthy; no storage job; both nodes in the
 # VM placement. Stuck: the VMs that a drain does not move. PauseFails: what the pause says when it fails with the
 # node paused; PauseRefused: what it says when it fails and the node stays up.
+# ResumeBreaksOnce: what the call of the next resume says when it breaks after the node was resumed; ResumeRefused: what
+# every resume says when the cluster refuses it and the node stays paused.
 # JobsAfter: the numbers of storage jobs that the reads after a resume see, one after the other. StateFailsOnce and
 # PlacementInFailsOnce: what the next read of a node's state, or the next return into the VM placement, throws once.
 function global:Set-HVDrain {
@@ -42,6 +44,7 @@ function global:Set-HVDrain {
         Placement = @{ Known = $true; Nodes = @('RUN-N1', 'RUN-N2') }
         Calls = [System.Collections.Generic.List[string]]::new(); Reads = [System.Collections.Generic.List[string]]::new()
         Stuck = @(); PauseFails = ''; PauseRefused = ''; Unread = @{}; PlacementFails = ''; StateFailsOnce = ''; PlacementInFailsOnce = ''
+        ResumeBreaksOnce = ''; ResumeRefused = ''
     }
 }
 
@@ -90,16 +93,20 @@ function global:Invoke-HVDrainResume {
     foreach ($role in @($w.Services | Where-Object { $_.Home -eq $Node })) { $role.Owner = $Node }
 }
 
-# The resume, noted as a call ("without failback" when it was asked so) and made in the world.
+# The resume, noted as a call ("without failback" when it was asked so) and made in the world. A node that is not paused is
+# not resumed: the call then fails with the words of the cluster.
 function global:Add-HVDrainResume {
     param([string]$Node, [string]$Via, [switch]$NoFailback)
     $how = ''
     if ($NoFailback) { $how = ' without failback' }
     $global:HVDrain.Calls.Add("resume $Node on $Via$how")
+    if ($global:HVDrain.ResumeRefused) { throw "$($global:HVDrain.ResumeRefused)" }
+    if ("$($global:HVDrain.Nodes[$Node].State)" -ne 'Paused') { throw 'The cluster node is not paused.' }
     Invoke-HVDrainResume -Node $Node -NoFailback:$NoFailback
+    Assert-HVDrainOnce -Key 'ResumeBreaksOnce'
 }
 
-# Throws what a test set under a key of the world (StateFailsOnce, PlacementInFailsOnce), once.
+# Throws what a test set under a key of the world (StateFailsOnce, PlacementInFailsOnce, ResumeBreaksOnce), once.
 function global:Assert-HVDrainOnce {
     param([string]$Key)
     $fails = "$($global:HVDrain[$Key])"

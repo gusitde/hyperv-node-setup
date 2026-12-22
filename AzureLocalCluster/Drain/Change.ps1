@@ -43,7 +43,7 @@ function Invoke-ChapterTwoPlacementOut {
     param([string]$Via, [string]$Node)
     $out = {
         param([string]$Name)
-        $WarningPreference = 'SilentlyContinue'; $VerbosePreference = 'SilentlyContinue'
+        $WarningPreference = 'SilentlyContinue'; $VerbosePreference = 'SilentlyContinue'; $ProgressPreference = 'SilentlyContinue'
         Import-Module -Name Moc -DisableNameChecking -Verbose:$false -ErrorAction Stop 3>$null 4>$null
         $null = Remove-MocPhysicalNode -nodeName $Name -ErrorAction Stop
         @((Get-MocNode -Location (Get-MocConfig).cloudLocation).Name | ForEach-Object { "$_" })
@@ -56,7 +56,7 @@ function Invoke-ChapterTwoPlacementIn {
     param([string]$Via, [string]$Node)
     $in = {
         param([string]$Name)
-        $WarningPreference = 'SilentlyContinue'; $VerbosePreference = 'SilentlyContinue'
+        $WarningPreference = 'SilentlyContinue'; $VerbosePreference = 'SilentlyContinue'; $ProgressPreference = 'SilentlyContinue'
         Import-Module -Name Moc -DisableNameChecking -Verbose:$false -ErrorAction Stop 3>$null 4>$null
         $null = New-MocPhysicalNode -nodeName $Name -ErrorAction Stop
         @((Get-MocNode -Location (Get-MocConfig).cloudLocation).Name | ForEach-Object { "$_" })

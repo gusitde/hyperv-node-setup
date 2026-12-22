@@ -255,16 +255,20 @@ Describe 'Step 14, task 14.7: the old cluster is asked before the drives of its 
     # whose name nobody noted; then such a server while the paused node is noted as another server of the plan; and
     # then a file of the pause records that cannot be read; When task 14.7 is reached; Then in the first two the old
     # cluster is asked through its other node, the second says that the server may be the paused node, and with a volume
-    # that is not online nothing is cleared; in the third it is not asked, and the drives are cleared; in the fourth
-    # the task fails; So that the last good copy of a volume is never cleared because of how a name was noted; As
-    # measured by the rows, the words, the node that was asked and the drives that were cleared.
+    # that is not online nothing is cleared, and the row says who paused the node; in the third it is not asked, and the
+    # drives are cleared; in the fourth the task fails; So that the last good copy of a volume is never cleared because of
+    # how a name was noted; As measured by the rows, the words, the node that was asked and the drives that were cleared.
     It 'S-NEW-19: the old cluster is asked before the drives are cleared, however the name of the server was noted' {
         Set-HVNewPaused
         $full = @{ '1' = 'old-n1.corp.example' }
         $bad = Invoke-OldRun -Names $full -State 'Offline'
         "$($bad.Result)|$(@($global:HVNew.Cleared).Count)|$($global:HVOldCluster.Asked -join '+')" | Should -Be 'FAIL|0|OLD-N2'
-        $said = 'this server was the node OLD-N1 of the cluster AZL-OLD, which this wizard paused, and its volume\(s\) Volume1 are not online'
+        $said = 'this server was the node OLD-N1 of the cluster AZL-OLD \(this wizard paused it on \S+\), and its volume\(s\) Volume1 are not online'
         $bad.Detail | Should -Match $said
+        Set-HVNewPaused -Found
+        $said = 'the cluster AZL-OLD \(step 11 found it paused on \S+, not by this wizard\), and its volume\(s\) Volume1 are not online'
+        (Invoke-OldRun -Names $full -State 'Offline').Detail | Should -Match $said
+        Set-HVNewPaused
         (Invoke-OldRun -Names $full).Result | Should -Be 'OK'
         $said = 'These drives were the share of OLD-N1 in the storage of the cluster AZL-OLD\. Read now, .* its 1 volume\(s\) are online there\.'
         Get-OldText | Should -Match $said

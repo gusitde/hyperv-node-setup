@@ -17,7 +17,7 @@ it in a browser from the unzipped folder.
   <br><sub>The first page, from a stored run on the stand-in server. All names are made up.</sub>
 </p>
 
-**At a glance** (`V 2.6.0`): eighteen steps in two chapters, chosen by number on one first page,
+**At a glance** (`V 2.6.1`): eighteen steps in two chapters, chosen by number on one first page,
 every change a task of its own with its command, a sizing report on one page that needs no internet, four pages to read
 before the first run, thirteen stored end-to-end runs, 65 numbered lab checks (L1 to L65) and more
 than 5,900 automated tests that need no server.
@@ -228,14 +228,14 @@ workloads) is written; its chapters 2 and 3 (the new cluster, more nodes, the cl
 Until then, the wizard's own chapter 2 is described in
 [Chapter 2: build the new Azure Local cluster](#chapter-2-build-the-new-azure-local-cluster) below.
 
-1. Download `HyperV-Node-Setup-2.6.0.zip` from the
+1. Download `HyperV-Node-Setup-2.6.1.zip` from the
    [releases page](https://github.com/gusitde/hyperv-node-setup/releases). Each release holds
    `HyperV-Node-Setup-<version>.zip`, with its SHA-256 in the release notes. A version that has not
    yet run on a real server is marked as a pre-release there.
 2. Compare the SHA-256 before you unzip. If it is not the same, do not use the file.
 
    ```powershell
-   Get-FileHash .\HyperV-Node-Setup-2.6.0.zip -Algorithm SHA256
+   Get-FileHash .\HyperV-Node-Setup-2.6.1.zip -Algorithm SHA256
    ```
 
 3. If Windows shows **Unblock** in the properties of the zip, check it before you unzip. Unzip it and
@@ -264,7 +264,7 @@ notes of the steps, the scan, the reports and the records next to the script. Th
 them, so the steps you have done stay done. It changes nothing on the server but the folder of the
 wizard.
 
-For the update from 2.5.0, 2.5.1 or 2.5.2 to 2.6.0 there is a page of its own, with what the screen shows at each
+For the update from 2.6.0, 2.5.2, 2.5.1 or 2.5.0 to 2.6.1 there is a page of its own, with what the screen shows at each
 task, how to go back, and what to do when it stops: [UPDATE.md](UPDATE.md).
 
 **First, on the server**
@@ -313,7 +313,7 @@ of them by SHA-256, and read every other file before and after to show that it w
 last lines say so. For example, on a server where the wizard had saved 97 files:
 
 ```
-  OK    C:\Program Files\HyperV-Node-Setup holds version 2.6.0 now: 365 file(s) of the wizard, each the same as in this folder (SHA-256).
+  OK    C:\Program Files\HyperV-Node-Setup holds version 2.6.1 now: 365 file(s) of the wizard, each the same as in this folder (SHA-256).
   OK    97 other file(s) are as they were (SHA-256 before and after): HyperV-Node.answers.json, HyperV-Node.migration.html, HyperV-Node.moves.json, ..., and 84 log and support file(s).
 ```
 
@@ -1142,10 +1142,49 @@ with the release.
 
 ## What is new
 
-**2.6.0: step 18 moves VMs from one Azure Local system to another, and production VMs move with care**
+**2.6.1: the two known limits of 2.6.0 are mended, and small fixes**
 
 To put this version into the folder you use, see "Update from an earlier release" above, or
 [UPDATE.md](UPDATE.md).
+
+- **An address that is in use is not called free (tasks 9.3 and 15.3).** A machine that is there and
+  answers no ping shows in Windows only after about five seconds. Task 15.3 looked once, and could miss
+  it. Now both tasks use the same look, and it goes on until Windows has decided, for at most sixteen
+  seconds an address. Measured on a real network on 22 December 2026: a machine that answers no ping was
+  found after 5.1 seconds, and an address that nobody uses read free after 8.0 seconds. This closes a
+  limit that the release text of 2.6.0 names.
+- **Two windows no longer mix up what is noted of the servers (steps 9, 13 and 14).** What steps 13 and
+  14 note of a server goes to that server, also when task 9.2 gives its place in the plan to another
+  server in a second window. Tasks 13.3 to 13.5 and 14.2 then still compare the server with the other
+  one, never with itself. And a server keeps its notes when another window changes the plan while the
+  questions of task 9.2 are open. The release text of 2.6.0 names this as its other limit. The
+  parameters file is looked at again when another window is just writing it, and a write that meets
+  another window is done again, so that the whole file can no longer get lost. One window for these
+  steps is still the simpler way: when two windows write in the same moment, what one of them wrote can
+  get lost, or stand under the number of another server. While task 9.2 is answered again, let no other
+  window run steps 12 to 14.
+- **A server counts by its place in the list (steps 9 to 15).** In a parameters file that somebody
+  changed by hand, the number "order" of a server can be wrong. Task 12.2 went by it, and could note the
+  paused node under the number of another server: task 14.7 then cleared its drives without asking the
+  old cluster. Now every step counts the servers of the list. A file that the wizard alone wrote was
+  never affected. After you changed the list of the servers by hand, choose steps 12 and 13 again before
+  step 14, while the old system of the server still runs. If it no longer runs, look at the old cluster
+  yourself before task 14.7: it must not need the drives of this server any more.
+- **A resume whose answer got lost is seen (step 11).** The cluster can resume a node while the
+  connection to it breaks. Task 11.6 then failed, each further try failed with "The cluster node is not
+  paused.", and the node stayed out of the VM placement of Azure Local. Now the task reads the state of
+  the node: it is up, so the task says so and goes on, and a later run offers what is still open.
+- **The texts say who paused a node (steps 13 and 14).** Step 11 also takes a node that somebody else had
+  paused. The texts of the later steps no longer say that the wizard did it, and task 14.7 names who
+  paused the node, and when.
+- **No box of Microsoft's own module stays over the page.** Its progress box came back over the page when
+  chapter 2 was left after step 11 or 12.
+- **The guards around deleting have tests of their own**: nine looks right before the clearing of task
+  14.7 and in the undo of a move by copy. Each was taken out once to see its test turn red.
+
+Every other task does what it did in 2.6.0.
+
+**2.6.0: step 18 moves VMs from one Azure Local system to another, and production VMs move with care**
 
 - **Step 18, "Move VMs to Azure Local".** It does between two Azure Local systems what chapter 1 does
   between a cluster and the loaner: it scans both clusters, writes the page

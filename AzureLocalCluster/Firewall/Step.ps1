@@ -16,13 +16,15 @@ function New-ChapterTwoRealStep13x4 {
     return (New-FlowStep @step)
 }
 
-# The names of today of the other servers that start the cluster with this one, as far as step 13 knows them.
-# $Known: how many of them are known; a cluster that starts with one server has no other.
+# The names of today of the other servers that start the cluster with this one, as far as step 13 knows them. $Server: this
+# one, as task 13.1 read it; its number is the one that it has in the file now. Wanted: how many others there are; a cluster
+# that starts with one server has none.
 function Get-FirewallOthers {
-    param($File, [int]$Index)
+    param($File, $Server)
     $start = [int]$File.cluster.serversAtStart
-    if ($Index -gt $start) { return @{ Wanted = 0; Names = @() } }
-    $names = @(1..$start | Where-Object { $_ -ne $Index } | ForEach-Object { "$($File.prepare.namesToday."$_")" } | Where-Object { $_ })
+    $mine = [int](Get-IdracServerNumber -Ctx @{ Idrac = $Server } -File $File)
+    if ($mine -gt $start) { return @{ Wanted = 0; Names = @() } }
+    $names = @(1..$start | Where-Object { $_ -ne $mine } | ForEach-Object { "$($File.prepare.namesToday."$_")" } | Where-Object { $_ })
     return @{ Wanted = ($start - 1); Names = $names }
 }
 
@@ -40,7 +42,7 @@ function Get-FirewallLines {
     Get-FirewallArcLine -Server $name -Rows @($lists.RegionRows)
     Get-FirewallTimeLine -Server $name
     if ($proxy) { Get-FirewallProxyLine -Proxy $proxy } else { $unread }
-    $others = Get-FirewallOthers -File $File -Index ([int]$Server.Index)
+    $others = Get-FirewallOthers -File $File -Server $Server
     if ($others.Wanted -gt 0) { Get-FirewallNodesLine -Server $name -Others @($others.Names) }
 }
 

@@ -13,8 +13,20 @@ function Get-ChapterTwoParametersPath {
 function Get-ChapterTwoFileState {
     param([string]$Path)
     $sections = [ordered]@{}
-    if (-not [System.IO.File]::Exists($Path)) { return @{ State = 'none'; Sections = $sections; Why = '' } }
-    try { $saved = [System.IO.File]::ReadAllText($Path) | ConvertFrom-Json -ErrorAction Stop }
+    $none = @{ State = 'none'; Sections = $sections; Why = '' }
+    # another window that writes the file takes the old text away right before it puts the new one ("$Path.new") in its place:
+    # look again while the one or the other is there. With neither there is no file, and nothing to wait for.
+    $text = $null
+    for ($look = 1; $look -le 5 -and $null -eq $text; $look++) {
+        if ($look -gt 1) { Start-Sleep -Milliseconds 20 }
+        try { $text = [System.IO.File]::ReadAllText($Path) } catch { $why = "$("$($_.Exception.Message)".Trim())" }
+        # in this order: the new text moves from "$Path.new" to the file, so that one of the two looks finds it
+        $there = $null -ne $text -or [System.IO.File]::Exists("$Path.new") -or [System.IO.File]::Exists($Path)
+        if (-not $there) { return $none }
+    }
+    if ($null -eq $text -and -not [System.IO.File]::Exists($Path)) { return $none }
+    if ($null -eq $text) { return @{ State = 'broken'; Sections = $sections; Why = $why } }
+    try { $saved = $text | ConvertFrom-Json -ErrorAction Stop }
     catch { return @{ State = 'broken'; Sections = $sections; Why = "$("$($_.Exception.Message)".Trim())" } }
     $empty = ($null -eq $saved -or $saved -isnot [pscustomobject])
     if ($empty) { return @{ State = 'broken'; Sections = $sections; Why = 'it holds nothing that the wizard wrote' } }
@@ -23,9 +35,17 @@ function Get-ChapterTwoFileState {
     return @{ State = 'ok'; Sections = $sections; Why = '' }
 }
 
-# What the parameters file is now.
+# What the parameters file is now. The number of a server is its place in the list, as every step counts it. The number that
+# the file gives it is not trusted: a file that was changed by hand could give a server the number of another one, and
+# what is noted under that number decides whether task 14.7 may clear its drives.
 function Get-ChapterTwoParametersState {
-    return (Get-ChapterTwoFileState -Path (Get-ChapterTwoParametersPath))
+    $state = Get-ChapterTwoFileState -Path (Get-ChapterTwoParametersPath)
+    $place = 0
+    foreach ($server in @($state.Sections['servers'] | Where-Object { $_ })) {
+        $place++
+        $server | Add-Member -NotePropertyName order -NotePropertyValue $place -Force
+    }
+    return $state
 }
 
 # Reads the file. Returns its sections as a table (who, azure, directory ...): empty when there is no file, when it
@@ -55,15 +75,26 @@ function Assert-ChapterTwoParametersWritable {
 # line of the file, which says what it is.
 function Save-ChapterTwoFile {
     param([string]$Path, [string]$What, [string]$Note, [System.Collections.IDictionary]$Sections)
-    Assert-ChapterTwoFileWritable -Path $Path -What $What
-    $all = (Get-ChapterTwoFileState -Path $Path).Sections
-    foreach ($name in @($Sections.Keys)) { $all[$name] = $Sections[$name] }
-    $out = [ordered]@{ _note = $Note }
-    $out['_computer'] = "$env:COMPUTERNAME"
-    $out['_written'] = (Get-TimeStamp)
-    foreach ($name in @($all.Keys)) { $out[$name] = $all[$name] }
-    [System.IO.File]::WriteAllText("$Path.new", (ConvertTo-Json -InputObject $out -Depth 6), (New-Object System.Text.UTF8Encoding($true)))
-    Move-Item -LiteralPath "$Path.new" -Destination $Path -Force -ErrorAction Stop
+    $all = [ordered]@{}
+    # another window can hold the file for an instant while it reads, so that it cannot be replaced, or write at the same
+    # moment and take the new text of this one along, so that no file is there for an instant: then all of it is done once
+    # more, with what the file says by then on top of what was read before
+    for ($try = 1; $true; $try++) {
+        Assert-ChapterTwoFileWritable -Path $Path -What $What
+        $now = (Get-ChapterTwoFileState -Path $Path).Sections
+        foreach ($name in @($now.Keys)) { $all[$name] = $now[$name] }
+        foreach ($name in @($Sections.Keys)) { $all[$name] = $Sections[$name] }
+        $out = [ordered]@{ _note = $Note; _computer = "$env:COMPUTERNAME"; _written = (Get-TimeStamp) }
+        foreach ($name in @($all.Keys)) { $out[$name] = $all[$name] }
+        try {
+            $text = ConvertTo-Json -InputObject $out -Depth 6
+            [System.IO.File]::WriteAllText("$Path.new", $text, (New-Object System.Text.UTF8Encoding($true)))
+            Move-Item -LiteralPath "$Path.new" -Destination $Path -Force -ErrorAction Stop
+            return
+        }
+        catch { if ($try -ge 5) { throw } }
+        Start-Sleep -Milliseconds 20
+    }
 }
 
 # Writes sections into the parameters file: an answer that is not kept is not taken as given.

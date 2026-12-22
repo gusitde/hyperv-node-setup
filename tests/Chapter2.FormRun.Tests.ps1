@@ -133,6 +133,18 @@ Describe 'Step 15, task 15.3: Azure validates the plan' {
         @($global:HVLines | Where-Object { "$_".Length -gt 104 }) | Should -BeNullOrEmpty
     }
 
+    # Given a server in the network of the six addresses whose neighbour table cannot be read for one of them; When task 15.3
+    # looks at the addresses; Then no line calls them free, a WARN line says that a silent machine there does not show, and the
+    # plan goes to Azure; So that a look that failed is never told as a free address; As measured by the lines and the row.
+    It 'S-FORM-26: an address whose look failed is not called free' {
+        Mock Test-FormAddressUsed { if ($Address -eq '10.10.50.63') { throw 'Access denied' }; $false }
+        $global:HVLines.Clear()
+        (Get-FormRow (Invoke-FormRun -Ids '15.3' -Answers 'y', '', '' -Typed $script:Local) '15.3').Result | Should -Be 'OK'
+        $said = "$(@($global:HVLines) -join ' ')" -replace '\s+', ' '
+        $said | Should -Not -Match 'answer nobody: they are free'
+        $said | Should -Match 'WARN The addresses 10\.10\.50\.60 to 10\.10\.50\.65 answer nobody, but a machine there that answers no ping does not show'
+    }
+
     # Given a plan that Azure refuses in a part of its validation, or a request for the settings that Azure does not
     # take; When task 15.3 runs; Then a part that failed is shown with Azure's own words and the row fails with the
     # number of failed parts, and a refused request fails the task with Azure's words; So that the person reads
