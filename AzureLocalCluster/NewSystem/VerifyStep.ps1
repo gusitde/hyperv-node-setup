@@ -8,13 +8,15 @@
 # also shows every device in error and the drivers of the network adapters and of the Intel chipset, and writes
 # them as the drivers report next to the script). The task reads the server and changes nothing on it.
 
-# The read, on the new system.
+# The read, on the new system. A disk that another system lends to this one (iSCSI, Fibre Channel) is no data drive of the
+# server, as in task 14.7: what is on it is not judged.
 $script:NewVerifyRead = {
+    $lent = 'iSCSI', 'Fibre Channel'
     $start = Get-Disk -ErrorAction Stop | Where-Object { $_.IsBoot } | Select-Object -First 1
     $others = @(Get-Disk -ErrorAction Stop | Where-Object { -not $_.IsBoot -and -not $_.IsSystem -and "$($_.PartitionStyle)" -ne 'RAW' })
-    $others = @($others | Where-Object { "$($_.BusType)" -notin 'USB', 'File Backed Virtual', 'Virtual' })
+    $others = @($others | Where-Object { "$($_.BusType)" -notin (@('USB', 'File Backed Virtual', 'Virtual') + $lent) })
     $data = @(Get-PhysicalDisk -ErrorAction Stop | Where-Object { "$($_.FriendlyName)" -notmatch '\A(NVMe )?DELL ?BOSS|Virtual' })
-    $data = @($data | Where-Object { "$($_.BusType)" -ne 'USB' })
+    $data = @($data | Where-Object { "$($_.BusType)" -notin (@('USB') + $lent) })
     $key = 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Environment\EdgeArcBootstrapSetup'
     $ready = Get-ItemProperty -LiteralPath $key -ErrorAction SilentlyContinue
     $command = Get-Command -Name Invoke-AzStackHciArcInitialization -ErrorAction SilentlyContinue

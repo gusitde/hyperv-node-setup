@@ -32,7 +32,7 @@ function Get-MoveKeptWhy {
     param($Run, $Row)
     $entry = $Row.Entry
     $name = "$($entry.vm)"
-    $toHere = ("$($entry.way)" -eq 'to this server')
+    $toHere = ("$($entry.way)" -in 'to this server', 'test back')
     $where = Find-MoveVM -Id "$($entry.id)" -Nodes $Run.Nodes
     if (@($where.Unread).Count -gt 0) { return "where $name is now could not be read ($(@($where.Unread) -join ', ') could not be asked)" }
     $places = @(Get-MovePlaces -Where $where)
@@ -59,7 +59,7 @@ function Get-MoveKeptWhy {
 function Get-MoveKeptRow {
     param($Run, $Entry)
     $row = @{ Entry = $Entry; Fqdn = ''; Side = 'this server'; Other = 'the cluster'; Files = @(); Gone = $false; Why = '' }
-    if ("$($Entry.way)" -eq 'to this server') {
+    if ("$($Entry.way)" -in 'to this server', 'test back') {
         $row.Side = "$($Entry.from)"; $row.Other = 'this server'
         $node = @($Run.Nodes | Where-Object { $_ -and "$($_.Name)" -eq "$($Entry.from)" }) | Select-Object -First 1
         if (-not $node) { $row.Why = "its old files are on $($Entry.from), and step 5 cannot use that node now"; return $row }

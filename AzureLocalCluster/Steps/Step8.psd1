@@ -115,7 +115,7 @@
     '  IN ACTIVE DIRECTORY, to consultant@corp.example',
     '  Right                                            On                              What it lets the account do                  Needed for',
     '  -----                                            --                              ---------------------------                  ----------',
-    '  Create a unit, and full control of that unit     OU=Servers,DC=corp,DC=example   make OU=AZL-NEW and the account in it        step 15',
+    '  Create units, this object only                   OU=Servers,DC=corp,DC=example   make OU=AZL-NEW, not the account in it       step 15',
     '  Delete this computer account                     AZL-OLD$, CAU-AZL-OLD$          delete the old cluster''s own two accounts    step 17',
     '  Delete this computer account                     AZL-N1$, AZL-N2$, AZL-N3$       delete the accounts of its three servers     steps 12, 17',
     '  Delete this DNS record                           5 records, zone corp.example    delete the records of those five names       steps 12, 17',
@@ -147,7 +147,7 @@
                 'also ask an administrator to register."'
             )
             Risk = @()
-            Command = 'Register-AzResourceProvider (each one that is missing); New-AzResourceGroup -Name rg-azl-new -Location eastus'
+            Command = 'Register-AzResourceProvider (each one that is missing); New-AzResourceGroup -Name <the group> -Location <the region>'
             Shows = @()
             Ask = 'Register 2 resource provider(s) and make the resource group rg-azl-new?'
             Word = ''
@@ -174,7 +174,7 @@
             Risk = @(
                 'the account can then deploy and delete in this one resource group, and nowhere else.'
             )
-            Command = 'New-AzRoleAssignment -RoleDefinitionName <each> -ResourceGroupName rg-azl-new'
+            Command = 'New-AzRoleAssignment -RoleDefinitionName <each> -ResourceGroupName <the group>'
             Shows = @()
             Ask = 'Give these 8 role(s) to consultant@partner.example?'
             Word = 'consultant@partner.example'

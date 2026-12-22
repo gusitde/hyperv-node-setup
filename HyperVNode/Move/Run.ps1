@@ -157,8 +157,7 @@ function Get-MoveRestoreFailText {
 # path that the check used; without it, the folder above the destination folder.
 function Assert-MoveFolderNow {
     param($Plan)
-    $fqdn = ''
-    if (-not "$($Plan.From)") { $fqdn = "$($Plan.To)" }
+    $fqdn = Get-MoveCopyFqdn -Plan $Plan -Side 'to'
     $root = "$($Plan.Root)"
     if (-not $root) { $root = Get-MoveParentPath -Path "$($Plan.Folder)" }
     $files = Get-NodeFolderFiles -Fqdn $fqdn -Path "$($Plan.Folder)"

@@ -80,7 +80,7 @@ function Get-GiveDirectoryLine {
     if (@($groups | Where-Object { $_ -match '-(512|519)\z' }).Count -gt 0) {
         return (New-ChapterTwoLine -Id 'G-4' -Text $text -Result 'OK' -Found 'you are an administrator of the domain')
     }
-    $do = 'A domain administrator runs this step, or gives you the right to make a unit in the place that was named.'
+    $do = 'A domain administrator runs this step, or an account that may change the access list of the place that was named.'
     $found = 'you are no administrator of the domain: it cannot be read without trying'
     return (New-ChapterTwoLine -Id 'G-4' -Text $text -Result 'NOT CHECKED' -Found $found -Do $do)
 }

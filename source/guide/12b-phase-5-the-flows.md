@@ -59,7 +59,7 @@ Choose **Prove the path: make a test VM in the cluster and move it to this serve
 **Then the test VM moves to this server with the tasks of flow I** (I.1 to I.5, described below). What differs for the test VM:
 
 - Nothing is asked about a missing proof: this run is the proof. The VM is not asked "not made in Azure": the wizard made it itself.
-- The test VM is off, so the live question and the shut-down question are not asked. Between Windows Server and Azure Local the move is by copy, and the question whether the old disk files stay at the source is asked as for any VM.
+- The test VM is off, so the live question and the shut-down question are not asked. Between Windows Server and Azure Local the move is by copy. The question about the old disk files at the source is not asked either: the test VM is the wizard's own and holds nothing, so its old disk file is removed once the copy here is registered, and the move task says so before its question.
 - Task I.2 says: "This is the test VM of the proof: whether this cluster lets a VM go is what this task shows."
 - The automatic start action of the test VM is not asked: it stays off.
 - When something stops the move before its first task: FAIL "The test VM <VM> cannot be moved to this server as it is: <reasons>." (exit 1).
@@ -161,7 +161,7 @@ The WARN lines:
 - the start action is Nothing and the VM had a cluster role at I.1: "<VM> does not start by itself when this server restarts. The cluster started it before. You are asked after this task." For a VM that was off at I.1 this is an INFO line instead: "<VM> is off, and has the start action Nothing: once you start it, it does not start by itself when this server restarts. You are asked after this task." (and the Why of the question reads "on this server nothing starts it after a restart"). After the task the question "Shall <VM> start by itself when this server restarts?" [y/N] names the setting: a yes sets its automatic start action to 'start if it was running' (StartIfRunning) and reads it back ("checked: <VM> has the automatic start action StartIfRunning (...)"); a no keeps it, and an INFO line gives the command for later: Get-VM -Id '<id>' | Set-VM -AutomaticStartAction StartIfRunning. A VM that had no cluster role at I.1 gets no WARN and no question: an INFO line says what it keeps, for example "<VM> keeps the automatic start action Nothing (it does not start by itself when this server restarts).";
 - a card has a dynamic MAC: "card '<c>' keeps the MAC <m> while <VM> runs, but gets a new one from this server's range the next time it is turned on (DHCP reservations and licences tied to the MAC break). To keep it, with the VM off: Get-VM -Id '<id>' | Get-VMNetworkAdapter | Where-Object { $_.MacAddress -eq '<m>' } | Set-VMNetworkAdapter -StaticMacAddress '<m>'".
 
-The folder it left on the node: INFO "left in <folder> on <N>: <up to five names> (the wizard deletes nothing)", "the folder <folder> on <N> holds no file now (the wizard deletes nothing)", "the folder <folder> on <N> is gone", or "the folder <folder> on <N> could not be looked at". After a move by copy the words in brackets are "the wizard removed only the files of the VM itself", and, when the run kept the old disk files, "the old disk files stay there, as this run asked: the record of the moves names them" (for a folder that holds no file: "the old disk files that this run kept are not in this folder: the record of the moves names them"). A folder that holds no file may still hold empty folders: the wizard leaves them, and the line ends with the command that removes them, run on the server it names (this server with its name: "this server (<NAME>)"): "...; its empty folders stay (the wizard does not remove them). To remove them, run on <N>: Get-ChildItem -LiteralPath '<folder>' -Recurse -Directory -Force | Sort-Object { $_.FullName.Length } -Descending | ForEach-Object { [IO.Directory]::Delete($_.FullName) }; [IO.Directory]::Delete('<folder>') (each call fails on a folder that holds anything)". It removes the deepest folder first, one at a time, and never a folder with what it holds.
+The folder it left on the node: INFO "left in <folder> on <N>: <up to five names> (the wizard deletes nothing)", "the folder <folder> on <N> holds no file now (the wizard deletes nothing)", "the folder <folder> on <N> is gone", or "the folder <folder> on <N> could not be looked at". After a move by copy the words in brackets are "the wizard removed only the files of the VM itself", and, when the run kept the old disk files, "the old disk files stay there, as no yes was typed to delete them: the record of the moves names them" (for a folder that holds no file: "the old disk files that this run kept are not in this folder: the record of the moves names them"). When old disk files are still at the source although the run was to delete them, the words are "old disk files of the VM were not removed: the record of the moves names them" (for a folder that holds no file: "the old disk files that were not removed are not in this folder: the record of the moves names them"). A folder that holds no file may still hold empty folders: the wizard leaves them, and the line ends with the command that removes them, run on the server it names (this server with its name: "this server (<NAME>)"): "...; its empty folders stay (the wizard does not remove them). To remove them, run on <N>: Get-ChildItem -LiteralPath '<folder>' -Recurse -Directory -Force | Sort-Object { $_.FullName.Length } -Descending | ForEach-Object { [IO.Directory]::Delete($_.FullName) }; [IO.Directory]::Delete('<folder>') (each call fails on a folder that holds anything)". It removes the deepest folder first, one at a time, and never a folder with what it holds.
 
 The ping. Where a ping answered at I.1, it must answer now; else the task FAILS:
 
@@ -247,28 +247,28 @@ Choose **Finish what was left: put <VM> back under the cluster's care**. It is o
 
 #### A move by copy: keep the old disk files at the source
 
-Where Windows moves no VM directly between the two servers, flows I and O move a VM by copy: it is shut down, its files are copied and each copy is compared (SHA-256), it is registered at the other side and started, and it is taken off its source. Then its old disk files at the source are removed. A run can keep them instead.
+Where Windows moves no VM directly between the two servers, flows I and O move a VM by copy: it is shut down, its files are copied and each copy is compared (SHA-256), it is registered at the other side and started, and it is taken off its source. Its old disk files stay at the source, as a second copy, unless the typed yes of the run asked to delete them.
 
 **The question.** After the question "Shut running VMs down for their move?" (or in its place, when no marked VM runs), a run that moves by copy asks once:
 
 ```
-  Keep the old disk files at the source after each move?
-  > [y/N]
+  Delete the old disk files at the source after each move?
+  Type yes (in English; YES, Yes or yes) to do it (anything else: not done)
 ```
 
-- **Enter or no:** as before. The old disk files are removed after each move, and the copy at the other side is then the only copy of the VM, apart from your backups.
-- **yes:** the old disk files of every VM of this run stay where they are. They are a second copy, and they take their room at the source.
+- **yes, typed:** the old disk files are removed after each move, and the copy at the other side is then the only copy of the VM, apart from your backups.
+- **Enter, or any other answer:** the old disk files of every VM of this run stay where they are. They are a second copy, and they take their room at the source. Up to 2.5.2 Enter removed them; since 2.6.0 nothing is deleted without the typed word yes.
 
 The question is asked once for the run, not for each VM, and the answer is not saved: the next run asks again. It is not asked for "Prove the path" (the test VM), and not where the two servers move VMs live. The compare of the copies is the same with either answer: the setting `CopyVerify` alone says how copies are compared, and the wizard does not change it.
 
-**After a move that kept them.** The move task says before you answer: "its old disk files stay there, as this run asked: a second copy, named in the record of the moves". After the move, one WARN line names each file:
+**After a move that kept them.** The move task says before you answer: "its old disk files stay there, as no yes was typed to delete them: a second copy, named in the record of the moves". After the move, one WARN line names each file:
 
 ```
 WARN  Kept on <source>: <path of the disk file>. It is a second copy of a disk of <VM>.
 INFO  The record of the moves names them: 'Remove the old files that earlier moves kept' on the page of step 5 removes them once the VM is seen working.
 ```
 
-The entry of the move in the record names each kept file with its full path (key `kept`), and the migration report of step 6 shows "old files kept at the source" for that move. The files are noted as soon as the VM is off its source, also when it then does not start at the other side.
+The entry of the move in the record names each kept file with its full path (key `kept`), and the migration report of step 6 shows "old files kept at the source" for that move. The files are noted as soon as the VM is off its source, also when it then does not start at the other side. **Files that stay after a yes:** a yes deletes each old disk file whose copy was read back and is the same file. Three things leave a file at the source all the same: it cannot be deleted (a program holds it), the copies were compared by their size only (the setting `CopyVerify`), or the VM did not start at the other side. In the first two cases a WARN line names the files; in the third the failed task says that they are still on the source. A source that stops answering after the yes is a fourth case: the WARN line then says that the files could not be looked at and may still be there. The entry of the move names them under the same key each time, and so the migration report and "Remove the old files that earlier moves kept" find them too.
 
 **A move back.** A VM is never moved into a folder that holds its kept files: the check (task I.1 or O.1) stops, before the VM is shut down, with "the folder <folder> holds the old disk files that the move of <VM> on <time> kept there (<names>): they are its second copy, and a move never writes into them. Remove them first with 'Remove the old files that earlier moves kept' on the page of step 5, then choose the move again". Nothing is moved, and the VM keeps running.
 

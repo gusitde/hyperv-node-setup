@@ -37,6 +37,7 @@ function Get-FormValidateLeftOut {
 # plan that passed asks whether it is validated once more (a no then lets the next task go on).
 function Set-FormValidatePlan {
     param($Ctx, $Step)
+    Assert-FormUnitAnswers
     $place = Get-FormPlace
     $plan = Get-FormDeployPlan
     $leftOut = Get-FormValidateLeftOut -Place $place -Plan $plan

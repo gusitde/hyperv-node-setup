@@ -125,19 +125,24 @@ function Get-MoveEmptyFolderHand {
 # The folder a VM left at the source, looked at (through the administrative share of a node): what is
 # still in it is named. The wizard deletes nothing there; after a move by copy (-Copy) it has
 # removed the files of the VM itself, as Hyper-V does after a move, and nothing else; when the run
-# kept the old disk files (-Kept), the line says that they stay on purpose; a folder that holds
-# no file then (the disks lay elsewhere) says that the kept files are not in it, and how to remove its
+# kept the old disk files (-Kept), the line says that they stay on purpose, and when some stayed
+# although the run was to remove them (-Stayed), that they were not removed; a folder that holds
+# no file then (the disks lay elsewhere) says that those files are not in it, and how to remove its
 # empty folders by hand (Get-MoveEmptyFolderHand).
 function Write-MoveLeftFolder {
-    param([string]$Fqdn, [string]$Path, [string]$Where, [switch]$Copy, [switch]$Kept)
+    param([string]$Fqdn, [string]$Path, [string]$Where, [switch]$Copy, [switch]$Kept, [switch]$Stayed)
     if (-not $Path) { return }
     $left = Get-NodeFolderFiles -Fqdn $Fqdn -Path $Path -Max 5
     $note = 'the wizard deletes nothing'
     if ($Copy) { $note = 'the wizard removed only the files of the VM itself' }
     $empty = $note
     if ($Copy -and $Kept) {
-        $note = 'the old disk files stay there, as this run asked: the record of the moves names them'
+        $note = 'the old disk files stay there, as no yes was typed to delete them: the record of the moves names them'
         $empty = 'the old disk files that this run kept are not in this folder: the record of the moves names them'
+    }
+    elseif ($Copy -and $Stayed) {
+        $note = 'old disk files of the VM were not removed: the record of the moves names them'
+        $empty = 'the old disk files that were not removed are not in this folder: the record of the moves names them'
     }
     $text = "the folder $Path on $Where could not be looked at"
     if ($left.State -eq 'files') { $text = "left in $Path on ${Where}: $(@($left.Files) -join ', ') ($note)" }
@@ -161,7 +166,8 @@ function Invoke-MoveVerify {
     # The WARN lines and the folder come before the ping: a lost network fails the task, and they still matter then.
     foreach ($line in @(Get-MoveVerifyWarnings -Row $Ctx.Row -Plan $Ctx.Plan -Way $Ctx.Way)) { Write-Line 'WARN' $line }
     if ($Ctx.Way -eq 'to this server') { Write-MoveStartLine -Ctx $Ctx }
-    Write-MoveLeftFolder -Fqdn $from -Path "$($Ctx.Row.path)" -Where $fromText -Copy:("$($Ctx.Plan.Method)" -eq 'copy') -Kept:([bool]$Ctx.Plan.Keep)
+    $old = @{ Copy = ("$($Ctx.Plan.Method)" -eq 'copy'); Kept = [bool]$Ctx.Plan.Keep; Stayed = (@($Ctx.Plan.Kept | Where-Object { $_ }).Count -gt 0) }
+    Write-MoveLeftFolder -Fqdn $from -Path "$($Ctx.Row.path)" -Where $fromText @old
     Assert-MoveGuestNow -Ctx $Ctx -Id $Id
     $ping = 'its network was not checked'
     if ($Ctx.Net -eq 'answered') { $ping = "it answers a ping at $($Ctx.Answer)" }

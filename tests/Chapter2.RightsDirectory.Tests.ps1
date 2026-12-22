@@ -1,4 +1,4 @@
-# Step 7 of chapter 2, task 7.5 for real: the rights of the Active Directory account (S-RDIR-1 to S-RDIR-5). The
+# Step 7 of chapter 2, task 7.5 for real: the rights of the Active Directory account (S-RDIR-1 to S-RDIR-6). The
 # task reads, from the access list of the place that task 7.2 named, whether the account of the person who does the
 # work may make units there. It changes nothing and asks nothing: step 8 gives what is missing. The stand-in holds
 # the directory and its access lists: Helpers/Extra.Who.ps1 and Extra.Give.ps1. Fictional names only. ASCII only.
@@ -120,5 +120,27 @@ Describe 'Step 7, task 7.5: the rights of the Active Directory account are read'
         @(Get-HVLineMatch $real).Count | Should -Be 1
         $list = 'INFO 7.5 The rights of the Active Directory account (real in this version): it reads'
         @($global:HVLines | Where-Object { $_ -eq $list }).Count | Should -Be 1
+    }
+
+    # Given task 7.2 chose an OU made for the new cluster beforehand; When task 7.5 runs; Then it reads no right to
+    # make an OU, and its one line reads OK when the OU is there and MISSING when it is gone; and task 8.6 is left out
+    # with the reason, its list of rights empty; So that a customer who prepared the OU sees no false gap and is offered
+    # no right; As measured by the lines, the rows and the reason.
+    It 'S-RDIR-6: for an OU made beforehand no right to make one is read or given; the OU is read to be there' {
+        Set-HVGiveFile
+        $made = [ordered]@{ unitPlace = $script:Place; unitThere = $true; unit = 'AzureLocal' }
+        Save-ChapterTwoParameters -Sections ([ordered]@{ directory = $made })
+        Mock Test-ChapterTwoDirectoryPath { "$Path" -eq 'OU=AzureLocal,OU=Servers,DC=corp,DC=example' }
+        $run = Invoke-RdirRun
+        $run.Rows[0].Result | Should -Be 'OK'
+        $run.Rows[0].Detail | Should -Be '1 of 1 lines are OK'
+        (Get-RdirText) | Should -Match 'OK R-1 OU=AzureLocal,OU=Servers,DC=corp,DC=example is there: no right to make an OU is needed\.'
+        (Get-RdirText) | Should -Not -Match 'Active Directory are read\. Where'
+        Mock Test-ChapterTwoDirectoryPath { $false }
+        (Invoke-RdirRun).Rows[0].Detail | Should -Be '0 of 1 lines are OK; MISSING: R-1'
+        $directory = (Read-ChapterTwoParameters).directory
+        Get-GiveDirectoryLeftOut -Ctx @{ Give = @{ Directory = $directory; Both = $false } } |
+            Should -Be 'the OU AzureLocal was made for the new cluster beforehand: no right to make one is given'
+        @(Get-GiveDirectoryRights -Give @{ Directory = $directory }).Count | Should -Be 0
     }
 }

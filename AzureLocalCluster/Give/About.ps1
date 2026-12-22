@@ -115,6 +115,7 @@ function Get-GiveAboutParts {
     $count = @($script:ChapterTwoRoles).Count
     $to = "For $($Give.Worker.Azure.Name), on the resource group $($azure.resourceGroup) and nowhere else. Task 8.5 gives a role that is missing."
     $one = "For $($Give.Worker.Directory.Name). One entry for one place, not handed down to the units below it."
+    if ($Give.Directory.unitThere) { $one = "The OU $($Give.Directory.unit) was made for the new cluster beforehand: no right is given here." }
     return @(@{ Title = 'In Azure: the subscription'; Note = "The subscription $($azure.subscriptionName)."; Lines = $subscription.Lines; Rows = @() },
         @{ Title = 'In Azure: the roles of a deployment'; Note = $to; Rows = @($rows | Select-Object -First $count)
             Lines = @(Get-GiveAboutRoleLines -Give $Give -Subscription $subscription) },

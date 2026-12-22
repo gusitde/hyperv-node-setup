@@ -2,16 +2,23 @@
 # server, Azure. Each function reads one thing and changes nothing. A read that fails throws: the line that asked for
 # it then reads NOT CHECKED, never free.
 
-# True when Active Directory has a computer account of that name.
+# True when Active Directory has a computer account of that name. None is an answer only when the domain does not know the
+# name: else this throws (Directory/Seen.ps1).
 function Test-ChapterTwoComputerThere {
     param([string]$Name)
-    return (@(Get-ADComputer -Filter "Name -eq '$Name'" -ErrorAction Stop).Count -gt 0)
+    if (@(Get-ADComputer -Filter "Name -eq '$Name'" -ErrorAction Stop).Count -gt 0) { return $true }
+    Assert-ChapterTwoNameUnknown -Name "$Name`$"
+    return $false
 }
 
-# True when Active Directory has an object at that path.
+# True when Active Directory has an object at that path. None is an answer only when the account that runs the wizard may
+# list the place above it, where the object would show, or when that place is not there either: else this throws.
 function Test-ChapterTwoDirectoryPath {
     param([string]$Path)
-    return (@(Get-ADObject -Filter "DistinguishedName -eq '$Path'" -ErrorAction Stop).Count -gt 0)
+    if (@(Get-ADObject -Filter "DistinguishedName -eq '$Path'" -ErrorAction Stop).Count -gt 0) { return $true }
+    $above = Get-ChapterTwoPlaceAbove -Path $Path
+    if ($above -and (Test-ChapterTwoDirectoryPath -Path $above)) { Assert-ChapterTwoMayList -Place $above }
+    return $false
 }
 
 # What DNS holds for a name (its addresses), or for an address (the names of its PTR record), as texts. Empty when
@@ -28,6 +35,22 @@ function Get-ChapterTwoDnsRecords {
     return @($answers | ForEach-Object { "$($_.IPAddress)$($_.NameHost)" } | Where-Object { $_ })
 }
 
+# What a DNS server says of the domain: 'knows' when it gives the records of the domain controllers of the domain
+# (_ldap._tcp.dc._msdcs.<domain>, the records by which Windows finds them to join the domain), 'unknown' when it
+# answers without them. Throws when the server does not answer.
+function Get-ChapterTwoDnsDomainState {
+    param([string]$Server, [string]$Domain)
+    $name = "_ldap._tcp.dc._msdcs.$Domain"
+    try { $found = @(Resolve-DnsName -Name $name -Type SRV -Server $Server -DnsOnly -QuickTimeout -ErrorAction Stop) }
+    catch {
+        # 9003: the name does not exist. 9501: the name is there, with no record of that kind.
+        if ("$($_.Exception.NativeErrorCode)" -in '9003', '9501') { return 'unknown' }
+        throw
+    }
+    if (@($found | Where-Object { "$($_.Section)" -eq 'Answer' -and "$($_.Type)" -eq 'SRV' }).Count -gt 0) { return 'knows' }
+    return 'unknown'
+}
+
 # True when a machine answers a ping at an address: two tries, a second each.
 function Test-ChapterTwoPing {
     param([string]$Address)
@@ -36,13 +59,15 @@ function Test-ChapterTwoPing {
     finally { $ping.Dispose() }
 }
 
-# True when a server answers a time query now (UDP 123), asked from this server with the time tool of Windows: the
-# tool prints the offset of the two clocks for an answer (with a point or, in some languages of Windows, a comma),
-# and an error line for none.
-function Test-ChapterTwoTimeAnswer {
+# Why a server gives no answer to a time query now (UDP 123), asked from this server with the time tool of Windows, or ''
+# when it answers: the tool prints the offset of the two clocks for an answer (with a point or, in some languages of
+# Windows, a comma), and an error for none. The reason is the last line of the tool, without the time of day before it.
+function Get-ChapterTwoTimeSilence {
     param([string]$Server)
-    $chart = "$(& w32tm.exe /stripchart "/computer:$Server" /samples:1 /dataonly 2>&1 | Out-String)"
-    return ($chart -match '[+-]\d+[.,]\d+s')
+    $lines = @(& w32tm.exe /stripchart "/computer:$Server" /samples:1 /dataonly 2>&1 | ForEach-Object { "$_".Trim() } | Where-Object { $_ })
+    if (@($lines -match '[+-]\d+[.,]\d+s').Count -gt 0) { return '' }
+    if ($lines.Count -eq 0) { return 'the time tool of Windows said nothing' }
+    return ($lines[-1] -replace '\A\d{1,2}:\d{2}:\d{2}, ', '').TrimEnd('.')
 }
 
 # How far the clock of this server is from a time server, in seconds, or $null when the server gives no answer:
@@ -74,20 +99,72 @@ function Get-ChapterTwoAddressAnswer {
     return ''
 }
 
+# True when this server stands in the network of an address itself: one of its own addresses has it in its network. Only
+# there does the neighbour table of this server show a machine that answers no ping: behind a gateway it does not.
+function Test-ChapterTwoOnNetwork {
+    param([string]$Address)
+    $own = @(Get-NetIPAddress -AddressFamily IPv4 -ErrorAction Stop | Where-Object { Test-RealAddress $_ })
+    return (@($own | Where-Object { Test-IpInSubnet -Ip $Address -Cidr "$($_.IPAddress)/$($_.PrefixLength)" }).Count -gt 0)
+}
+
 # What Azure says of a name for a vault or a storage account: 'free'; 'ours' when it is taken and the resource of
 # that name lies in the resource group of the new cluster; 'taken' when somebody else holds it (a deleted vault holds
-# its name too, until it is purged). $Kind: vault or storage. Azure is asked with the sign-in of this window. A
-# read that Azure does not answer throws, also the second one: a name is never said to be taken by somebody else
-# when the look into the own resource group failed.
+# its name too, until it is purged); 'unasked' when the account may not ask it and the resource group has no such
+# resource: the question is one to the whole subscription, and an account with rights on the resource group alone is
+# refused. $Kind: vault or storage. Azure is asked with the sign-in of this window. A read that Azure does not answer
+# throws, also the second one: a name is never said to be taken by somebody else when the look into the own resource
+# group failed.
 function Get-ChapterTwoAzureNameState {
     param([string]$Subscription, [string]$Group, [string]$Kind, [string]$Name)
     $api = @{ vault = @('Microsoft.KeyVault', '2023-07-01', 'vaults'); storage = @('Microsoft.Storage', '2023-05-01', 'storageAccounts') }[$Kind]
     $path = "/subscriptions/$Subscription/providers/$($api[0])/checkNameAvailability?api-version=$($api[1])"
     $said = Get-ChapterTwoAzureAnswer -Path $path -Ask @{ name = $Name; type = "$($api[0])/$($api[2])" }
-    if ($said.nameAvailable) { return 'free' }
+    if ($said -and $said.nameAvailable) { return 'free' }
     $own = "/subscriptions/$Subscription/resourceGroups/$Group/providers/$($api[0])/$($api[2])/$($Name)?api-version=$($api[1])"
     if (Test-ChapterTwoAzureThere -Path $own) { return 'ours' }
+    if (-not $said) { return 'unasked' }
     return 'taken'
+}
+
+# Why a call from the public network does not reach a vault or a storage account, or '', from its properties as Azure gives
+# them: its public network access is off, a perimeter of Azure decides about it, or its firewall refuses every network
+# that it does not name.
+function Get-ChapterTwoClosedText {
+    param($Said)
+    if ("$($Said.publicNetworkAccess)" -eq 'Disabled') { return 'its public network access is off' }
+    if ("$($Said.publicNetworkAccess)" -eq 'SecuredByPerimeter') { return 'a network security perimeter of Azure decides who reaches it' }
+    if ("$($Said.networkAcls.defaultAction)" -eq 'Deny') { return 'its firewall refuses every network that it does not name' }
+    return ''
+}
+
+# What Azure says of the storage account of that name in the resource group: @{ Keys; Closed }. Keys: it lets in a call
+# with its access key. The witness of a cluster signs in with that key, or with a token made from it (Set-ClusterQuorum
+# -CloudWitness -AccessKey), and an account that refuses the key refuses both. Azure gives no value for an account where
+# nobody set it: the key is then allowed. Closed: as for a vault. Throws when Azure does not answer.
+function Get-ChapterTwoStorageFacts {
+    param([string]$Subscription, [string]$Group, [string]$Name)
+    $path = "/subscriptions/$Subscription/resourceGroups/$Group/providers/Microsoft.Storage/storageAccounts/$($Name)?api-version=2023-05-01"
+    $said = (Get-ChapterTwoAzureJson -Path $path).properties
+    return @{ Keys = ("$($said.allowSharedKeyAccess)" -ne 'False'); Closed = (Get-ChapterTwoClosedText -Said $said) }
+}
+
+# What Azure says of the vault of that name in the resource group: @{ Rbac; Closed }. Rbac: it gives its rights by
+# roles (Azure RBAC). Step 15 gives the servers a role on the vault (Key Vault Secrets User), and a role holds only in
+# such a vault, not in one that gives its rights by access policies. Closed: why a call from the public network does
+# not reach it, or '' (Get-ChapterTwoClosedText). Step 15 writes the secrets into the vault from this server, and the
+# servers read them there: whether they are let in cannot be read from here. Throws when Azure does not answer.
+function Get-ChapterTwoVaultFacts {
+    param([string]$Subscription, [string]$Group, [string]$Name)
+    $path = "/subscriptions/$Subscription/resourceGroups/$Group/providers/Microsoft.KeyVault/vaults/$($Name)?api-version=2023-07-01"
+    $said = (Get-ChapterTwoAzureJson -Path $path).properties
+    return @{ Rbac = [bool]$said.enableRbacAuthorization; Closed = (Get-ChapterTwoClosedText -Said $said) }
+}
+
+# True when the vault of that name in the resource group gives its rights by roles (Azure RBAC). Throws when Azure
+# does not answer.
+function Test-ChapterTwoVaultRbac {
+    param([string]$Subscription, [string]$Group, [string]$Name)
+    return [bool](Get-ChapterTwoVaultFacts -Subscription $Subscription -Group $Group -Name $Name).Rbac
 }
 
 # True when this window is signed in to Azure and works in the subscription that the parameters file names: the

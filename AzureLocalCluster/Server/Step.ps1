@@ -46,7 +46,7 @@ function Read-ServerNameToday {
     Write-Explain @("In the new cluster this server is called $($Plan.name). Today its Windows may still have another name:",
         'it is reached by that one.')
     for ($try = 1; $try -le 3; $try++) {
-        $typed = "$(Read-Answer "  The name of this server today [$proposal]")".Trim()
+        $typed = "$(Read-Answer "  The name of this server today, like AZL-NODE01 [$proposal]")".Trim()
         if (-not $typed) { $typed = $proposal }
         if ($typed -match '\A[A-Za-z0-9]([A-Za-z0-9-]{0,62})(\.[A-Za-z0-9-]{1,63})*\z' -and $typed -notmatch '\A[\d.]+\z') { return $typed }
         Write-Line 'WARN' "'$typed' cannot be used: a computer name like AZL-N1 or azl-n1.corp.example, not an address."
@@ -54,8 +54,8 @@ function Read-ServerNameToday {
     throw 'the name of the server today was not named in a form that can be used'
 }
 
-# The record of a pause that names this server: the wizard paused it as a node of a cluster, and has not resumed
-# it. $null when there is none.
+# The record of a pause that names this server: step 11 paused it as a node of a cluster, or found it paused there, and
+# has not resumed it. $null when there is none.
 function Get-ServerPauseRecord {
     param($Facts)
     $open = @((Read-ChapterTwoDrainRecords).Values | Where-Object { "$($_.PausedAt)" -and -not "$($_.ResumedAt)" })
@@ -113,7 +113,7 @@ function Get-ServerRows {
     $cluster = @{ Running = 'the cluster service runs'; none = 'no cluster service' }["$($f.Cluster)"]
     if (-not $cluster) { $cluster = "the cluster service is there and does not run ($($f.Cluster))" }
     $record = Get-ServerPauseRecord -Facts $f
-    $paused = "a node of $($record.Cluster), $("$($f.Node)".ToLower()); this wizard paused it on $($record.PausedAt)"
+    $paused = "a node of $($record.Cluster), $("$($f.Node)".ToLower()); $(Get-DrainPausedBy -Record $record)"
     if ("$($f.Cluster)" -eq 'Running' -and $record) { $cluster = $paused }
     return @([pscustomobject]@{ Read = 'Server'; Value = "$($f.Name) today; $($Server.Plan.name) in the new cluster (server $($Server.Index))" },
         [pscustomobject]@{ Read = 'Model and service tag'; Value = "$($f.Maker) $($f.Model), $($f.Tag)" },
@@ -131,7 +131,12 @@ function Test-ServerStep {
     if ($Step.Data.Stop) { return (New-StepCheck -Ok $true -Good "$($Step.Data.Stop)" -Stops) }
     $f = $server.Facts
     $where = 'in no running cluster'
-    if ("$($f.Cluster)" -eq 'Running') { $where = "the node that this wizard paused in $((Get-ServerPauseRecord -Facts $f).Cluster)" }
+    if ("$($f.Cluster)" -eq 'Running') {
+        $record = Get-ServerPauseRecord -Facts $f
+        $by = 'this wizard paused'
+        if ($record.Found) { $by = 'step 11 found paused' }
+        $where = "the node that $by in $($record.Cluster)"
+    }
     $good = "$($server.Name) (tag $($f.Tag)) is server $($server.Index) of the parameters; $where, no VM"
     return (New-StepCheck -Ok $true -Good $good)
 }

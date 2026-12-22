@@ -167,10 +167,12 @@ Describe 'Step 12: the paused node is handed over' {
             @((Invoke-HandRun).Rows | ForEach-Object { $_.Result }) | Should -Be @('STOP', 'LEFT', 'LEFT')
             (Get-HandText) | Should -Match "FAIL H-1 MISSING: RUN-N1 is $($state.ToLower()), not paused\. $($states[$state])"
         }
-        Save-ChapterTwoParameters -Sections ([ordered]@{ prepare = [ordered]@{ namesToday = [ordered]@{ '1' = 'RUN-N1' } } })
-        $global:HVLines.Clear()
-        $null = Invoke-HandRun
-        (Get-HandText) | Should -Match 'FAIL H-1 MISSING: RUN-N1 is down, not paused\. The parameters file names it as server 1 already'
+        foreach ($name in 'RUN-N1', 'run-n1.corp.example') {
+            Save-ChapterTwoParameters -Sections ([ordered]@{ prepare = [ordered]@{ namesToday = [ordered]@{ '1' = $name } } })
+            $global:HVLines.Clear()
+            $null = Invoke-HandRun
+            (Get-HandText) | Should -Match 'FAIL H-1 MISSING: RUN-N1 is down, not paused\. The parameters file names it as server 1 already'
+        }
         Save-ChapterTwoParameters -Sections ([ordered]@{ prepare = [ordered]@{ namesToday = [ordered]@{} } })
         Set-HandRecord -Node 'RUN-N9'
         $global:HVLines.Clear()

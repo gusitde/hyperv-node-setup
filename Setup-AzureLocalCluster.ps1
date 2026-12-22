@@ -56,8 +56,9 @@
     there. 11.2 writes the record of what is on the node. 11.3 pauses the node with drain, after the name of
     the node was typed: the cluster moves its VMs while they run. 11.4 takes the node out of the VM placement
     of Azure Local. 11.5 reads every VM of the record where it runs now. 11.6 is the way back: when the step
-    is chosen again for a node that it paused, it resumes the node after its name was typed, puts it into the
-    VM placement again, and waits for the storage. The node stays a member of its cluster, paused: Microsoft
+    is chosen again for a node that it paused, it resumes the node after its name was typed, brings its VMs
+    home, puts it into the VM placement again, and waits for the storage; a node that somebody else had
+    paused is resumed without moving anything. The node stays a member of its cluster, paused: Microsoft
     takes no node out of an Azure Local system.
     The three tasks of step 12 are real, and they change no server. 12.1 reads that the node that step 11
     paused is still paused, owns no VM and no role that a drain moves, is out of the VM placement, that the
@@ -127,6 +128,18 @@
     version of its system, where it lives in Azure, its networks, its storage and its witness. It judges six
     lines, one of them Microsoft's rule that a cluster of two nodes or more whose storage is cabled server to
     server takes no node, and shows what a new server must match.
+    All four tasks of step 18 are real. It moves VMs from Azure Local to Azure Local. Its place in the work is after step 15: once the new cluster is formed,
+    the workloads of the old cluster move to it. It works between any two Azure Local systems, in the way of
+    chapter 1: scan both sides, write the report, then move. 18.1 installs the cluster commands on this server
+    when they are missing, after your yes. 18.2, the scan, asks which cluster the VMs leave and which cluster
+    takes them, reads both from this server without a remote session, lets the place be chosen by number (a
+    node and a workload volume), and judges every VM against that place. 18.3 writes what the scan read as the
+    page HyperV-Node.cluster-move.html. 18.4 lets you mark the VMs and moves them one at a time, by copy: each
+    VM is checked, taken out of the care of the cluster it leaves, shut down, copied straight to the other
+    cluster with every copy compared by its SHA-256, registered there with the same identity, put under the
+    care of that cluster, and read back there alone. Its entry goes into the record
+    HyperV-Node.cluster-moves.json before anything is changed for it; a copy that fails is removed, and the VM
+    is started again where it was.
 
 .DESCRIPTION
     Run it on the loaner, the server on which Setup-HyperVNode.ps1 runs, in Windows PowerShell 5.1 as
@@ -148,12 +161,13 @@
       15  Step 15 - Form the cluster
       16  Step 16 - Add a server
       17  Step 17 - Take down the old cluster
+      18  Step 18 - Move VMs to Azure Local
        X  Exit
     Each line of the page also says how the last run of its step ended. A step that is chosen says first what it
     is for, where it runs and what kind of change it makes.
 
     THE NAMES. A chapter has steps, and a step has tasks. The steps are numbered straight through: chapter 1
-    is the steps 1 to 6, chapter 2 the steps 7 to 17. A task carries the number of its step: task 14.3 is the
+    is the steps 1 to 6, chapter 2 the steps 7 to 18. A task carries the number of its step: task 14.3 is the
     third task of step 14.
 
     WHAT A DRY RUN IS. It is said of a task, not of a step: a step names in its first lines the task
@@ -167,7 +181,7 @@
     The run is logged next to the script, like a run of Setup-HyperVNode.ps1.
 
 .PARAMETER Step
-    Shows one step (7 to 17) and ends, without the page. A task of a step is real (it does its work, after
+    Shows one step (7 to 18) and ends, without the page. A task of a step is real (it does its work, after
     its own question where it changes something) or a dry run (it is shown and asked as it will be, and
     changes nothing). The head of every step says which of its tasks are real, and the synopsis above
     names them. In a session that cannot ask, the questions are named and not asked, and a task that would
@@ -188,7 +202,7 @@
 #>
 [CmdletBinding()]
 param(
-    [ValidateRange(7, 17)]
+    [ValidateRange(7, 18)]
     [int]$Step,
     [ValidateRange(20, 30)]
     [int]$Entry

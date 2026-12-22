@@ -2,7 +2,7 @@
 # names it. The log, the detail log and the end of the run are those of chapter 1 (Start/Entry.ps1 of the
 # module HyperVNode): chapter 2 writes into the same folder, with the same file names.
 
-# The step that the script was started for, or 0 when none was named: -Step 7 to 17. -Entry is the name that
+# The step that the script was started for, or 0 when none was named: -Step 7 to 18. -Entry is the name that
 # parameter had before the steps were numbered straight through, with the numbers 20 to 30: -Entry 27 is -Step 14.
 # -Step wins when both are given.
 function Get-ChapterTwoStartStep {
@@ -25,7 +25,7 @@ function Invoke-AzureLocalCluster {
     $ErrorActionPreference = 'Stop'
     if ($null -eq $Bound) { $Bound = @{} }
     Write-Banner
-    Write-Line 'INFO' 'Chapter 2 in this version is a dry run, except the tasks that a step names as real. A dry task changes nothing.'
+    Write-Line 'INFO' 'Most tasks of chapter 2 are real. A step names its dry-run tasks: those change nothing.'
     if (Test-PreflightWrongEdition) { return 1 }
     $step = Get-ChapterTwoStartStep -Bound $Bound
     if ($step -gt 0) { return (Invoke-ChapterTwoFromPage -Key $step) }

@@ -1,4 +1,4 @@
-# Task 7.2 of chapter 2 for real (S-WHO-1 to S-WHO-13, without 5): who and where. The person signs in to Azure with a code, for
+# Task 7.2 of chapter 2 for real (S-WHO-1 to S-WHO-14, without 5): who and where. The person signs in to Azure with a code, for
 # this window only; then every answer that can be listed is chosen from a list that was read (the subscription, the resource
 # group, the place in Active Directory); this version works in one region, which is told. Two people take part: the
 # administrator who gives the rights and the person who does the work, as a rule two accounts; the person at the console says
@@ -119,6 +119,27 @@ Describe 'Task 7.2: who and where' {
         $global:HVWho.Account = ''
         (Invoke-HVWhoOnly -Answers @('', '2', '1', '2', '2', '1')).Rows[0].Result | Should -Be 'OK'
         (Get-Content -LiteralPath (Get-ChapterTwoParametersPath) -Raw | ConvertFrom-Json).directory.unitPlace | Should -Be 'OU=Clusters,DC=corp,DC=example'
+    }
+
+    # Given the OU East, made for the new cluster beforehand with no computer in it, and the OU Hosts that holds one;
+    # When task 7.2 reaches East and the answer says it is the OU of the cluster; Then the file keeps East as there
+    # already, with the place above it, and the list says so; and Hosts, said to be the OU of the cluster, is refused in
+    # a WARN line and the place is asked again; Enter keeps a place for a new OU (S-WHO-1); So that an OU that a
+    # customer made beforehand is taken as it is, and one that serves other machines never; As measured by the file,
+    # the rows and the lines.
+    It 'S-WHO-14: an OU made beforehand is chosen as the OU of the cluster; one that holds a computer is refused' {
+        Mock Get-ChapterTwoUnitComputers { if ("$Unit" -like 'OU=Hosts,*') { @('HV-NODE-01') } else { @() } }
+        (Invoke-HVWhoOnly -Answers @('', '2', '1', '2', '2', '2', '2')).Rows[0].Result | Should -Be 'OK'
+        $file = Get-Content -LiteralPath (Get-ChapterTwoParametersPath) -Raw | ConvertFrom-Json
+        "$($file.directory.unitPlace)|$($file.directory.unitThere)|$($file.directory.unit)" | Should -Be 'OU=Clusters,DC=corp,DC=example|True|East'
+        @(Get-HVConsoleMatch 'What is the OU East for the new cluster\?').Count | Should -Be 1
+        ($global:HVConsole -join "`n") | Should -Match '(?m)^The OU of the cluster\s+OU=East,OU=Clusters,DC=corp,DC=example \(there already\)\s*$'
+        $global:HVWho.Account = ''
+        (Invoke-HVWhoOnly -Answers @('', '2', '1', '2', '1', '2', '2', '2', '2')).Rows[0].Result | Should -Be 'OK'
+        $warn = 'WARN The OU Hosts cannot be the OU of the new cluster: it holds 1 computer account\(s\), like HV-NODE-01\. Choose again\.'
+        (($global:HVLines -join ' ') -replace '\s+', ' ') | Should -Match $warn
+        (Get-Content -LiteralPath (Get-ChapterTwoParametersPath) -Raw | ConvertFrom-Json).directory.unit | Should -Be 'East'
+        @($global:HVLines + $global:HVPrompts | Where-Object { "$_".Length -gt 104 }) | Should -BeNullOrEmpty
     }
 
     It 'S-WHO-7: a session that cannot ask, or a server without the tools, leaves the task out: no sign-in is started' {

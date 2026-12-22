@@ -27,8 +27,7 @@ function ConvertTo-MoveCopyPath {
 # <Folder>\Virtual Hard Disks. $ConfigFolder: the VM's configuration location at the source.
 function Get-MoveCopyList {
     param($Plan, [string]$ConfigFolder)
-    $toFqdn = ''
-    if (-not "$($Plan.From)") { $toFqdn = "$($Plan.To)" }
+    $toFqdn = Get-MoveCopyFqdn -Plan $Plan -Side 'to'
     $config = ConvertTo-MoveCopyPath -Fqdn "$($Plan.From)" -Path $ConfigFolder
     $base = ConvertTo-MoveCopyPath -Fqdn $toFqdn -Path "$($Plan.Folder)"
     $list = @()
@@ -224,13 +223,14 @@ function Copy-MoveFiles {
 
 # Removes the copies that this run made (Made: a file that was there before is never touched), and
 # the two folders they were put in when those are empty then. Used when a move by copy fails
-# before the VM is registered at the destination. Says what could not be removed.
+# before the VM is registered at the destination. Returns what could not be removed; a copy that
+# cannot be looked at (the destination does not answer any more) is one of them.
 function Remove-MoveCopies {
     param([object[]]$List)
     $left = @()
-    foreach ($file in @($List | Where-Object { $_ -and $_.Made -and (Test-Path -LiteralPath $_.To) })) {
+    foreach ($file in @($List | Where-Object { $_ -and $_.Made })) {
         Remove-Item -LiteralPath $file.To -Force -ErrorAction SilentlyContinue
-        if (Test-Path -LiteralPath $file.To) { $left += $file.To }
+        if (-not (Test-MoveOpenGone -Open $file.To)) { $left += $file.To }
     }
     foreach ($dir in @($List | Where-Object { $_ -and $_.Made } | ForEach-Object { [System.IO.Path]::GetDirectoryName($_.To) } | Select-Object -Unique)) {
         $empty = ((Test-Path -LiteralPath $dir) -and @(Get-ChildItem -LiteralPath $dir -Force).Count -eq 0)

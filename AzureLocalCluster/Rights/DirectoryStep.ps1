@@ -25,15 +25,35 @@ function Get-RightsDirectoryLeftOut {
     return 'task 7.2 has not said yet who does the work and where: it writes the account and the place that are read here'
 }
 
+# True when the account that runs the wizard is an administrator of the domain or of the forest: its groups, as
+# Windows holds them for this session, end in -512 or -519.
+function Test-ChapterTwoRunningAdmin {
+    return (@(Get-ChapterTwoRunningGroups | Where-Object { $_ -match '-(512|519)\z' }).Count -gt 0)
+}
+
+# The line for an OU that was made for the new cluster beforehand (task 7.2): no right to make an OU is needed, so
+# none is read or given; the OU is read to be there. Task 9.3 reads it as Microsoft's tool prepares one.
+function Get-RightsDirectoryUnitLine {
+    param($Directory)
+    $path = "OU=$($Directory.unit),$($Directory.unitPlace)"
+    $line = @{ Id = 'R-1'; Text = 'The OU made for the new cluster beforehand is there' }
+    try { $there = [bool](Test-ChapterTwoDirectoryPath -Path $path) }
+    catch { return (New-ChapterTwoLineUnread @line -Problem $_) }
+    if (-not $there) { return (New-ChapterTwoLine @line -Result 'MISSING' -Found "Active Directory has no OU $path" -Do 'Task 7.2 names the OU again.') }
+    $found = "$path is there: no right to make an OU is needed. Task 9.3 reads it as Microsoft's tool prepares one"
+    return (New-ChapterTwoLine @line -Result 'OK' -Found $found)
+}
+
 # The lines about the rights in Active Directory of one account, by its name and its security identifier. A right
 # counts when the access list of its object gives it to the account itself. An administrator of the domain who sits
 # at this console holds every right through its group: its lines are OK without a look at the access lists. $Do: what
 # gives a right that is missing.
 function Get-RightsDirectoryLines {
     param($Directory, [string]$Name, [string]$Sid, [string]$Do)
+    if ($Directory.unitThere) { return @(Get-RightsDirectoryUnitLine -Directory $Directory) }
     $give = @{ Directory = $Directory; Worker = @{ Directory = @{ Name = $Name; Sid = $Sid } } }
     $own = ($Sid -and $Sid -eq (Get-ChapterTwoRunningSid))
-    $admin = ($own -and @(Get-ChapterTwoRunningGroups | Where-Object { $_ -match '-(512|519)\z' }).Count -gt 0)
+    $admin = ($own -and (Test-ChapterTwoRunningAdmin))
     if (-not $admin) { return @(Get-GiveDirectoryLines -Give $give -Do $Do) }
     $found = 'the account is an administrator of the domain: it may'
     return @(Get-GiveDirectoryRights -Give $give | ForEach-Object { New-ChapterTwoLine -Id $_.Id -Text $_.Text -Result 'OK' -Found $found })
@@ -44,6 +64,7 @@ function Get-RightsDirectoryLines {
 # its rights, and the step reads on.
 function Get-RightsDirectoryAccountLines {
     param($File, [string]$Name)
+    if ($File.directory.unitThere) { return @(Get-RightsDirectoryUnitLine -Directory $File.directory) }
     $rights = @(Get-GiveDirectoryRights -Give @{ Directory = $File.directory })
     try { $user = Get-ChapterTwoDirectoryUser -SignIn $Name }
     catch {
@@ -70,10 +91,11 @@ function Invoke-RightsDirectoryStep {
     param($Ctx, $Step)
     $file = Read-ChapterTwoParameters
     $name = "$($file.who.worker.directoryAccount)"
-    Write-Line 'INFO' "The rights of $name in Active Directory are read. Where: $($file.directory.unitPlace)."
+    $note = "The rights of $name in $($file.directory.unitPlace). $(Get-RightsDirectoryGiver -File $file)"
+    if ($file.directory.unitThere) { $note = "The OU $($file.directory.unit) was made for the new cluster beforehand: no right to make one is needed." }
+    else { Write-Line 'INFO' "The rights of $name in Active Directory are read. Where: $($file.directory.unitPlace)." }
     $Step.Data.Lines = @(Get-RightsDirectoryAccountLines -File $file -Name $name)
     Write-ChapterTwoLines -Lines $Step.Data.Lines
-    $note = "The rights of $name in $($file.directory.unitPlace). $(Get-RightsDirectoryGiver -File $file)"
     Add-ResultPart -Ctx $Ctx -Key 'directory' -Lines $Step.Data.Lines -Note $note
 }
 

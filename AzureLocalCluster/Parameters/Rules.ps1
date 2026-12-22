@@ -80,12 +80,18 @@ function Get-ParametersTagCheck {
 
 # The name of the unit of the new cluster in Active Directory: one name, not a path. Microsoft's tool for the unit
 # takes none of & " ' < >; a comma, an equals sign and the other signs of a path would have to be written in another
-# way inside a path, so they are not taken either.
+# way inside a path, and so would a space at the start or the end: they are not taken either. So the path of the unit
+# is its name in its place, sign by sign. The name of an OU that task 9.2 found in that place and cannot take
+# (UnitsBusy) is no new one: the directory holds one OU of a name in a place.
 function Get-ParametersUnitCheck {
     param([string]$Value, $Bag, [int]$Index)
     $doubt = ''
     if ($Value.Length -gt 64 -or $Value -match '[&"''<>,=+;#\\/\p{Cc}]') {
         $doubt = 'the name of a unit has 1 to 64 characters and none of & " '' < > , = + ; # \ /. It is a name, not a path'
+    }
+    if ($Value -match '\A\s|\s\z') { $doubt = 'the name of a unit has no space at its start or its end' }
+    if (-not $doubt -and @($Bag.UnitsBusy) -contains $Value) {
+        $doubt = 'an OU of that name is there already in this place, and cannot be taken: it holds computers or OUs, or could not be read'
     }
     return (New-ParametersCheck -Value $Value -Doubt $doubt)
 }
@@ -128,12 +134,28 @@ function Get-ParametersImageCheck {
     return (New-ParametersCheck -Value $path -Doubt (Test-IsoFile $path))
 }
 
-# The time zone of the servers: one that Windows knows, kept as Windows writes it.
+# The time zones by the letters that people type for them (owner, 21 December 2026: the names of Windows are not
+# typed by anybody), each as the name of Windows that Azure Local takes. Letters that stand for more than one zone
+# are read as the zones of North America, where this version works (East US).
+$script:TimeZoneLetters = @{ 'UTC' = 'UTC'; 'GMT' = 'GMT Standard Time'; 'CET' = 'W. Europe Standard Time'; 'CEST' = 'W. Europe Standard Time'
+    'EST' = 'Eastern Standard Time'; 'EDT' = 'Eastern Standard Time'; 'ET' = 'Eastern Standard Time'
+    'CST' = 'Central Standard Time'; 'CDT' = 'Central Standard Time'; 'CT' = 'Central Standard Time'
+    'MST' = 'Mountain Standard Time'; 'MDT' = 'Mountain Standard Time'; 'MT' = 'Mountain Standard Time'
+    'PST' = 'Pacific Standard Time'; 'PDT' = 'Pacific Standard Time'; 'PT' = 'Pacific Standard Time'
+    'AKST' = 'Alaskan Standard Time'; 'AKDT' = 'Alaskan Standard Time'; 'HST' = 'Hawaiian Standard Time'
+    'JST' = 'Tokyo Standard Time'; 'AEST' = 'AUS Eastern Standard Time' }
+
+# The time zone of the servers: its letters (EST, PST, UTC, ...) or a name that Windows knows, in any case; kept as
+# Windows writes the name.
 function Get-ParametersTimeZoneCheck {
     param([string]$Value, $Bag, [int]$Index)
-    $zone = @([System.TimeZoneInfo]::GetSystemTimeZones() | Where-Object { $_.Id -eq $Value })[0]
+    $name = "$Value".Trim()
+    $letters = $script:TimeZoneLetters[$name.ToUpperInvariant()]
+    if ($letters) { $name = $letters }
+    $zone = @([System.TimeZoneInfo]::GetSystemTimeZones() | Where-Object { $_.Id -ieq $name })[0]
     if ($zone) { return (New-ParametersCheck -Value "$($zone.Id)") }
-    return (New-ParametersCheck -Value $Value -Doubt 'Windows knows no time zone of that name. A name like W. Europe Standard Time: tzutil /l lists them')
+    $doubt = 'Windows knows no time zone of that name: type its letters, like EST, CST, MST, PST or UTC, or its name, like Eastern Standard Time'
+    return (New-ParametersCheck -Value $Value -Doubt $doubt)
 }
 
 # What the wizard proposes for a name that goes with the name of the cluster: the deployment account, the vault and

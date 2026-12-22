@@ -22,19 +22,19 @@ function Get-PlanWhy {
     return (("$($Problem.Exception.Message)" -split "`r?`n")[0]).Trim()
 }
 
-# The node that is freed first: the node that this wizard paused and that is still paused, by the record of the
-# cluster; else it is asked. A node of the record that is down now serves the new cluster already: it is that
-# node, and $Plan.Gone says so.
+# The node that is freed first: the node of the record of the cluster that is still paused, whoever paused it; else it
+# is asked. A node of the record that is down now serves the new cluster already: it is that node, and $Plan.Gone
+# says so.
 function Set-PlanNode {
     param($Plan)
     $record = Read-ChapterTwoDrainRecord -Cluster "$($Plan.Cluster.Name)"
-    $since = "this wizard paused it on $($record.PausedAt)"
+    $since = Get-DrainPausedBy -Record $record
     try { $Plan.Node = Get-DrainStanding -Cluster $Plan.Cluster -Record $record }
     catch {
         $Plan.Node = "$($record.Node)"
         $Plan.Gone = "$($record.Node) is down in $($Plan.Cluster.Name) ($since): no VM of the old cluster runs on it"
     }
-    if ($Plan.Node) { Write-Line 'INFO' "$($Plan.Node) is the node that is freed first: $since."; return }
+    if ($Plan.Node) { Write-ChapterTwoWrapped -Status 'INFO' -Text "$($Plan.Node) is the node that is freed first: $since."; return }
     $Plan.Node = Read-DrainNodeChoice -Cluster $Plan.Cluster -Question "Which node of $($Plan.Cluster.Name) is freed first, for the new cluster?"
 }
 

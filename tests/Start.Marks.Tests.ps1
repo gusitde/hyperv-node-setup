@@ -39,7 +39,7 @@ Describe 'The marks of the first page' {
         foreach ($key in @('R', 'D', 'T', 'P', 'F', 'S', 'L', 'U', 'I', 'X') + @(7..17)) { $text | Should -Match "(?m)^ {4,5}$key\) " }
         @([regex]::Matches($text, "(?m)^ [$($script:Check)!~] ")).Count | Should -Be 6
         $text | Should -Match "(?m)^  Marks: $($script:Check) done   ! not complete, stopped or failed   ~ has dry-run tasks   no mark: not run yet$"
-        $text | Should -Match '(?m)^  Status: chapter 1: 5 of 6 steps done; chapter 2: 0 of 11 steps done$'
+        $text | Should -Match '(?m)^  Status: chapter 1: 5 of 6 steps done; chapter 2: 0 of 12 steps done$'
     }
 
     It 'S-MARK-2: with no note at all no line carries a sign, every step says "not run yet", and the status counts nothing as done' {
@@ -48,7 +48,7 @@ Describe 'The marks of the first page' {
         foreach ($n in 1..6) { $text | Should -Match "(?m)^     $n\) Step $n - .+ not run yet$" }
         $text | Should -Match '(?m)^     7\) Step 7 - Check the requirements\s+not run yet$'
         $text | Should -Match '(?m)^    17\) Step 17 - Take down the old cluster\s+not run yet$'
-        $text | Should -Match '(?m)^  Status: chapter 1: 0 of 6 steps done; chapter 2: 0 of 11 steps done$'
+        $text | Should -Match '(?m)^  Status: chapter 1: 0 of 6 steps done; chapter 2: 0 of 12 steps done$'
     }
 
     It 'S-MARK-3: a step of chapter 2 that has dry-run tasks carries ~, never the check mark, and its line and the status say so' {
@@ -60,7 +60,7 @@ Describe 'The marks of the first page' {
         $text = Get-MarkPage
         $text | Should -Match '(?m)^ ~  17\) Step 17 - Take down the old cluster\s+has dry-run tasks \(step ended '
         $text | Should -Not -Match "(?m)^ $($script:Check) +([7-9]|1[0-7])\) "
-        $text | Should -Match '(?m)^  Status: chapter 1: 0 of 6 steps done; chapter 2: 0 of 11 steps done, 1 with dry-run tasks$'
+        $text | Should -Match '(?m)^  Status: chapter 1: 0 of 6 steps done; chapter 2: 0 of 12 steps done, 1 with dry-run tasks$'
         # a step with real tasks and dry ones is noted the same way: step 16, whose first task alone does its work
         Mock Invoke-ChapterTwoEntry { 0 }
         Invoke-FirstPageEntry -Entry @{ Text = 'x'; Phase = 0; Action = 'chapter2'; Key = 16 } -Cfg $script:Cfg | Should -Be 0
@@ -75,7 +75,7 @@ Describe 'The marks of the first page' {
         [bool]$note.dry | Should -BeFalse
         $text = Get-MarkPage
         $text | Should -Match '(?m)^ !   7\) Step 7 - Check the requirements\s+not complete \(step ended '
-        $text | Should -Match '(?m)^  Status: chapter 1: 0 of 6 steps done; chapter 2: 0 of 11 steps done, 1 not complete$'
+        $text | Should -Match '(?m)^  Status: chapter 1: 0 of 6 steps done; chapter 2: 0 of 12 steps done, 1 not complete$'
     }
 
     # Given steps of chapter 2 that ran and have dry-run tasks, one of them after its real tasks changed something, and
@@ -91,7 +91,7 @@ Describe 'The marks of the first page' {
         $text | Should -Match '(?m)^  Marks: .+ ~ has dry-run tasks   no mark: not run yet$'
         $text | Should -Not -Match 'only shown as a dry run'
         $text | Should -Match '(?m)^  Status: chapter 1: 0 of 6 steps done$'
-        $text | Should -Match '(?m)^          chapter 2: 0 of 11 steps done, 2 with dry-run tasks, 1 not complete$'
+        $text | Should -Match '(?m)^          chapter 2: 0 of 12 steps done, 2 with dry-run tasks, 1 not complete$'
         @($text -split "`r?`n" | Where-Object { $_ -match '^\s+(Marks:|Status:|chapter 2:)' -and $_.Length -gt 104 }) | Should -BeNullOrEmpty
     }
 
@@ -102,7 +102,7 @@ Describe 'The marks of the first page' {
         $text | Should -Match "(?m)^ $($script:Check)   9\) Step 9 - Set the parameters\s+done \(step ended "
         $text | Should -Match '(?m)^ !  11\) Step 11 - Pause one node\s+a task failed \(step ended '
         $text | Should -Match '(?m)^    10\) Step 10 - Check the plan\s+not run yet$'
-        $text | Should -Match '(?m)^  Status: chapter 1: 0 of 6 steps done; chapter 2: 1 of 11 steps done, 1 not complete$'
+        $text | Should -Match '(?m)^  Status: chapter 1: 0 of 6 steps done; chapter 2: 1 of 12 steps done, 1 not complete$'
     }
 
     It 'S-MARK-5: a step noted done whose line says that it has work again carries !, not the check mark' {
@@ -150,7 +150,7 @@ Describe 'The marks of the first page' {
         $text | Should -Match '(?m)^ ~   7\) Step 7 - Check the requirements\s+has dry-run tasks \(step ended '
         $text | Should -Match "(?m)^ $($script:Check)   9\) Step 9 - Set the parameters\s+done \(step ended "
         $text | Should -Match '(?m)^     8\) Step 8 - Give the rights\s+not run yet$'
-        $text | Should -Match '(?m)^  Status: 1 of 11 steps done, 1 with dry-run tasks$'
+        $text | Should -Match '(?m)^  Status: 1 of 12 steps done, 1 with dry-run tasks$'
     }
 
     It 'S-MARK-9: the notes of both chapters share one file: a later run of a step keeps them, and no other number is read' {
@@ -163,7 +163,7 @@ Describe 'The marks of the first page' {
         $state['3'].PSObject.Properties['dry'] | Should -BeNullOrEmpty
         $file = Get-Content -LiteralPath $global:HVPhaseStatePath -Raw | ConvertFrom-Json
         $note = [pscustomobject]@{ code = 0; at = 'then' }
-        foreach ($other in '0', '18', '19', '31') { $file | Add-Member -NotePropertyName $other -NotePropertyValue $note }
+        foreach ($other in '0', '19', '20', '31') { $file | Add-Member -NotePropertyName $other -NotePropertyValue $note }
         ConvertTo-Json -InputObject $file -Depth 3 | Set-Content -LiteralPath $global:HVPhaseStatePath -Encoding UTF8
         @((Read-PhaseState).Keys | Sort-Object { [int]$_ }) | Should -Be @('3', '7', '17')
     }

@@ -1,5 +1,5 @@
 # The first page in three groups (S-CHAP-1 to S-CHAP-9). The helpers stand first, under their letters. The steps are
-# numbered straight through: chapter 1 is the steps 1 to 6, chapter 2 the steps 7 to 17. Chapter 2 is the folder
+# numbered straight through: chapter 1 is the steps 1 to 6, chapter 2 the steps 7 to 18. Chapter 2 is the folder
 # AzureLocalCluster next to the folder HyperVNode: its steps are started by their number, and never by Enter.
 
 BeforeAll { . (Join-Path $PSScriptRoot 'Helpers/Load.ps1') }
@@ -12,7 +12,7 @@ Describe 'The first page in three groups' {
         $script:Cfg = @{ Source = 'a test source' }
     }
 
-    It 'S-CHAP-1: the page has three headings: Helpers over the letters, chapter 1 over the steps 1 to 6, chapter 2 over 7 to 17' {
+    It 'S-CHAP-1: the page has three headings: Helpers over the letters, chapter 1 over the steps 1 to 6, chapter 2 over 7 to 18' {
         Set-HVAnswers @('X')
         $null = Read-FirstPageChoice -Cfg $script:Cfg
         $text = $global:HVConsole -join "`n"
@@ -32,7 +32,7 @@ Describe 'The first page in three groups' {
             $at | Should -BeGreaterThan $one -Because "step $n is of chapter 1"
             $at | Should -BeLessThan $two -Because "step $n is of chapter 1"
         }
-        foreach ($n in 7..17) { [regex]::Match($text, "(?m)^\s+$n\) Step $n - ").Index | Should -BeGreaterThan $two -Because "step $n is of chapter 2" }
+        foreach ($n in 7..18) { [regex]::Match($text, "(?m)^\s+$n\) Step $n - ").Index | Should -BeGreaterThan $two -Because "step $n is of chapter 2" }
         $text | Should -Match '(?m)^\s+7\) Step 7 - Check the requirements\s+not run yet$'
         $text | Should -Not -Match '(?i)\bphase\b|\bentry\b|\bentries\b'
     }
@@ -85,7 +85,7 @@ Describe 'The first page in three groups' {
         foreach ($part in @(Get-ChapterTwoParts)) { . $part }
         $fromData = @(Get-ChapterTwoEntries | ForEach-Object { "$($_.Key)) " + (Get-StepPageLine -Number $_.Key -Title $_.Title -Said 'not run yet') })
         $onFirst | Should -Be $fromData
-        $onFirst.Count | Should -Be 11
+        $onFirst.Count | Should -Be 12
         Set-HVAnswers @('X')
         Read-ChapterTwoChoice | Should -Be 0
         $own = $global:HVConsole -join "`n"
@@ -133,20 +133,20 @@ Describe 'The first page in three groups' {
         Invoke-FirstPageEntry -Entry @{ Text = 'x'; Phase = 0; Action = 'chapter2'; Key = 12 } -Cfg $script:Cfg | Should -Be 0
     }
 
-    It 'S-CHAP-9: a page offers the numbers 7 to 17 and no other file of the folder; a step whose file is gone keeps its number' {
+    It 'S-CHAP-9: a page offers the numbers 7 to 18 and no other file of the folder; a step whose file is gone keeps its number' {
         $steps = Join-Path (Join-Path $global:HVTempFolder 'kit-with-one-more') 'Steps'
         $null = [System.IO.Directory]::CreateDirectory($steps)
         $real = Join-Path $global:HVRoot 'AzureLocalCluster/Steps'
         [System.IO.File]::Copy((Join-Path $real 'Step7.psd1'), (Join-Path $steps 'Step7.psd1'), $true)
-        [System.IO.File]::Copy((Join-Path $real 'Step17.psd1'), (Join-Path $steps 'Step18.psd1'), $true)
+        [System.IO.File]::Copy((Join-Path $real 'Step18.psd1'), (Join-Path $steps 'Step19.psd1'), $true)
         Mock Get-ChapterTwoFolder { Join-Path $global:HVTempFolder 'kit-with-one-more' }
         $entries = @(Get-ChapterTwoPageEntries)
-        @($entries | ForEach-Object { $_.Key }) | Should -Be @(7..17)
+        @($entries | ForEach-Object { $_.Key }) | Should -Be @(7..18)
         $entries[0].Text | Should -Match '^Step 7 - Check the requirements +not run yet$'
         foreach ($entry in @($entries | Select-Object -Skip 1)) {
             $entry.Text | Should -Be "Step $($entry.Key) of chapter 2: its file cannot be read (copy the folder AzureLocalCluster from the zip again)"
         }
-        @($entries | Where-Object { $_.Text -match '18' }).Count | Should -Be 0
-        @($script:ChapterTwoKeys) | Should -Be @(7..17)
+        @($entries | Where-Object { $_.Text -match '19' }).Count | Should -Be 0
+        @($script:ChapterTwoKeys) | Should -Be @(7..18)
     }
 }

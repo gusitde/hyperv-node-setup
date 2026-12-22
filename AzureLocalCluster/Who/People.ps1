@@ -8,6 +8,7 @@
 # The account in Active Directory of the person who does the work, named by the administrator: the directory has it, it
 # is enabled, and it is not the account that runs the wizard, however its name is typed.
 function Read-WhoWorkerDirectory {
+    Write-Explain @('An account of Active Directory is typed like worker, CORP\worker or worker@corp.example.')
     $typed = "$(Read-Answer '  The account in Active Directory of the person who does the work (Enter cancels)')".Trim()
     if (-not $typed) { throw 'the account in Active Directory of the person who does the work was not named' }
     $user = Get-ChapterTwoDirectoryUser -SignIn $typed
@@ -26,6 +27,7 @@ function Read-WhoWorkerDirectory {
 # empty.
 function Read-WhoWorkerAzure {
     param([string]$SignedIn)
+    Write-Explain @('An account of Azure is typed as its sign-in name, like worker@partner.example.')
     $typed = "$(Read-Answer '  The account in Azure of the person who does the work (Enter cancels)')".Trim()
     if (-not $typed) { throw 'the account in Azure of the person who does the work was not named' }
     if ($typed -notmatch '\A[^@\s]+@[^@\s]+\.[^@\s]+\z') { throw "'$typed' is no sign-in name of Azure: a name like consultant@partner.example" }

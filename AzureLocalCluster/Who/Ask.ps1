@@ -12,7 +12,7 @@ function Read-WhoAzureAccount {
     if ($account -and (Read-YesNo -Question "The Azure commands on this server are signed in as $account. Go on with this account?")) { return $account }
     Write-Explain @('The sign-in is for this PowerShell window only: nothing of it is kept on this server, and',
         'closing the window ends it. A consultant with a guest account names the tenant of the customer',
-        'here, by its domain name or its id.')
+        'here, by its domain name, like corp.onmicrosoft.com, or by its id.')
     $tenant = "$(Read-Answer '  The tenant of the subscription (Enter = the home tenant of the account that signs in)')".Trim()
     return (Connect-ChapterTwoAzure -Tenant $tenant)
 }
@@ -42,7 +42,7 @@ function Read-WhoRegion {
 # The name of a new resource group, typed. A group of that name that is there already in the region is taken as it is.
 function Read-WhoNewGroup {
     param($Region)
-    $name = "$(Read-Answer '  The name of the new resource group (Enter cancels)')".Trim()
+    $name = "$(Read-Answer '  The name of the new resource group, like rg-azl-clu01 (Enter cancels)')".Trim()
     if (-not $name) { throw 'no resource group was named' }
     $doubt = Get-ChapterTwoGroupNameDoubt -Name $name
     if ($doubt) { throw "'$name' cannot be the name of a resource group: $doubt" }
@@ -70,7 +70,7 @@ function Read-WhoGroup {
 function Read-WhoUnitBelow {
     param([string]$Place)
     while ($true) {
-        $below = @(Get-ChapterTwoUnitsBelow -Place $Place)
+        $below = @(Get-ChapterTwoUnitsSeen -Place $Place)
         if ($below.Count -eq 0) { return $Place }
         $pick = Read-Choice -Question "In $Place itself, or in a unit below it?" -Options (@("In $Place itself") + @($below))
         if ($pick -lt 0) { throw 'no place was chosen' }
@@ -79,12 +79,13 @@ function Read-WhoUnitBelow {
     }
 }
 
-# The place in Active Directory where the unit of the new cluster will be made: chosen from the list, with the units
-# below a chosen place offered next, or typed.
+# The place in Active Directory where the unit of the new cluster will be made, or the OU made for it beforehand:
+# chosen from the list, with the units below a chosen place offered next, or typed.
 function Read-WhoUnitPlace {
     $places = @(Get-ChapterTwoUnitPlaces)
     $other = 'Another place: its path is typed'
-    $pick = Read-Choice -Question 'In which place of Active Directory will the unit of the new cluster be made?' -Options (@($places) + @($other))
+    $question = 'Where in Active Directory is the OU of the new cluster, or where will it be made?'
+    $pick = Read-Choice -Question $question -Options (@($places) + @($other))
     if ($pick -lt 0) { throw 'no place was chosen' }
     if ($pick -lt $places.Count) { return (Read-WhoUnitBelow -Place $places[$pick]) }
     $path = "$(Read-Answer '  The path of the place, like OU=Servers,DC=corp,DC=example (Enter cancels)')".Trim()
@@ -92,4 +93,48 @@ function Read-WhoUnitPlace {
     $doubt = Get-ChapterTwoUnitPlaceDoubt -Path $path
     if ($doubt) { throw "'$path' cannot be the place: $doubt" }
     return $path
+}
+
+# What an OU that was reached is for the new cluster: the place where step 15 makes a new OU for it (Enter), or the
+# OU of the new cluster itself, made for it beforehand, as with Microsoft's tool. Returns @{ Place; Unit; There; Path }:
+# for an OU made beforehand, Place is where it lies and Unit its name.
+function Read-WhoUnitKind {
+    param([string]$Path)
+    $new = @{ Place = $Path; Unit = ''; There = $false; Path = '' }
+    if ($Path -notlike 'OU=*') { return $new }
+    $name = Get-ChapterTwoUnitName -Path $Path
+    $options = @("A place: step 15 makes a new OU for the cluster in $name", "The OU of the new cluster: $name was made for it beforehand")
+    $pick = Read-Choice -Question "What is the OU $name for the new cluster?" -Options $options -Default 0
+    if ($pick -lt 0) { throw 'no answer came for the OU' }
+    if ($pick -eq 0) { return $new }
+    return @{ Place = (Get-ChapterTwoPlaceAbove -Path $Path); Unit = $name; There = $true; Path = $Path }
+}
+
+# Why an OU made beforehand cannot be the OU of the new cluster, or '': its path holds a character that the deployment
+# refuses, its name breaks the rule of the name of a unit (task 9.2 asks nothing about it), it holds OUs below it, or
+# it holds a computer account. Microsoft's tool blocks the policies from above on the OU of a cluster, for the OUs
+# below it too, and gives the deployment account rights on the computers in it: an OU that serves other machines is
+# never taken. Throws when the directory cannot be read.
+function Get-WhoUnitThereDoubt {
+    param([string]$Path)
+    $doubt = Get-ChapterTwoUnitPathDoubt -Path $Path
+    if (-not $doubt) { $doubt = Get-ChapterTwoUnitPlaceDoubt -Path $Path }
+    if (-not $doubt) { $doubt = Get-ChapterTwoBelowDoubt -Units @(Get-ChapterTwoUnitsBelow -Place $Path) }
+    if ($doubt) { return $doubt }
+    return (Get-ChapterTwoComputersDoubt -Computers @(Get-ChapterTwoUnitComputers -Unit $Path))
+}
+
+# The OU of the new cluster: the place where step 15 makes it, or the OU made for it beforehand. An OU made beforehand
+# that cannot be the OU of the cluster, or that cannot be read, is said in a WARN line, and the place is asked again, up
+# to three times.
+function Read-WhoUnit {
+    for ($try = 1; $try -le 3; $try++) {
+        $unit = Read-WhoUnitKind -Path (Read-WhoUnitPlace)
+        if (-not $unit.There) { return $unit }
+        try { $doubt = Get-WhoUnitThereDoubt -Path $unit.Path }
+        catch { $doubt = "it could not be read ($(Get-PlanWhy -Problem $_))" }
+        if (-not $doubt) { return $unit }
+        Write-ChapterTwoWrapped -Status 'WARN' -Text "The OU $($unit.Unit) cannot be the OU of the new cluster: $doubt. Choose again."
+    }
+    throw 'no OU was chosen that can be the OU of the new cluster'
 }

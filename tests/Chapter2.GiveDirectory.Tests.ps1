@@ -46,6 +46,7 @@ Describe 'Step 8, task 8.6: the rights in Active Directory are given' {
         $text | Should -Match '(?m)^  TASK 2/2  8\.6  Rights in Active Directory  \[CHANGES ACTIVE DIRECTORY\]$'
         $flat | Should -Match 'To give now, in Active Directory, to CORP\\helper, and nothing else:'
         $flat | Should -Match '- Make units in the place that was named, OU=Servers,DC=corp,DC=example: make the unit of the new cluster there\.'
+        $flat | Should -Match 'there\. That is not enough for the deployment account in the unit: step 15 reads whether the place hands down the rights for it'
         $flat | Should -Match 'Each is one entry for that object only: it is not handed down to the units below\.'
         $flat | Should -Match 'Not given: a right on any unit, account or record that is there today, and no membership of a group\.'
         $text | Should -Match 'Command: access list of the place: allow CORP\\helper to create units, this object only'

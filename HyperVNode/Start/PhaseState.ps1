@@ -39,7 +39,7 @@ function Get-PhaseStatePath {
 }
 
 # The number under which a note counts now, or '' for a note that is none of a step. The steps 1 to 6 and the
-# steps of chapter 2 (7 to 17, the list of Start/ChapterTwo.ps1) count under their own number. An earlier version
+# steps of chapter 2 (7 to 18, the list of Start/ChapterTwo.ps1) count under their own number. An earlier version
 # kept the notes of chapter 2 under the numbers 20 to 30: such a note counts under the number its step has now.
 function Get-PhaseStateKey {
     param([string]$Name)
@@ -51,7 +51,7 @@ function Get-PhaseStateKey {
 }
 
 # Reads the notes. Returns a table by the number of the step: chapter 1 ('1' to '6') and chapter 2 ('7' to
-# '17'). It is empty when there is no file, when it cannot be read, or when another server wrote it. A note under
+# '18'). It is empty when there is no file, when it cannot be read, or when another server wrote it. A note under
 # a number of today wins over a note that an earlier version kept under an old number (Get-PhaseStateKey): the
 # notes are read in the order of their numbers, and the next save writes the numbers of today alone.
 function Read-PhaseState {
@@ -68,7 +68,7 @@ function Read-PhaseState {
     return $state
 }
 
-# Notes the result of a step that just ran ($Phase: its number, 1 to 17). A note that cannot be
+# Notes the result of a step that just ran ($Phase: its number, 1 to 18). A note that cannot be
 # written is left out: the first page then says "not run yet", and the step itself still reads the
 # truth. $Dry: a step of chapter 2 has tasks that are a dry run: the first page never marks it as done.
 function Save-PhaseResult {
@@ -79,7 +79,7 @@ function Save-PhaseResult {
     if ($Repaired -gt 0) { $one['repaired'] = $Repaired }
     if ($Dry) { $one['dry'] = $true }
     $state["$Phase"] = [pscustomobject]$one
-    $said = 'The result of the last run of each step (chapter 1: 1 to 6, chapter 2: 7 to 17), as the first page of Setup-HyperVNode shows it.'
+    $said = 'The result of the last run of each step (chapter 1: 1 to 6, chapter 2: 7 to 18), as the first page of Setup-HyperVNode shows it.'
     $out = [ordered]@{ _note = $said }
     $out['_computer'] = "$env:COMPUTERNAME"
     foreach ($key in @($state.Keys | Sort-Object)) { $out[$key] = $state[$key] }

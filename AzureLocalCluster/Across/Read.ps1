@@ -1,0 +1,146 @@
+# What step 18 reads: two clusters, the one that the VMs leave and the one that takes them. Everything here only
+# reads, and reads from this server: a cluster and its nodes are asked themselves (CIM, and the commands of
+# Hyper-V and of the cluster with -ComputerName or -Cluster), as step 5 of chapter 1 asks them. No remote session is
+# opened. A read that fails is kept with its reason: nothing is taken as read.
+
+# The settings of the move engine that a move by copy uses, at their defaults: how long a VM may take to shut
+# down, how often a wait reads, how long Hyper-V is given to settle after an order, and how a copy is compared (by
+# its SHA-256).
+function Get-AcrossSettings {
+    $cfg = @{}
+    foreach ($key in 'GuestStopMinutes', 'PollSeconds', 'SettleSeconds') { $cfg[$key] = [int](Get-SettingSpec -Key $key).Default }
+    $cfg.CopyVerify = "$((Get-SettingSpec -Key 'CopyVerify').Default)"
+    return $cfg
+}
+
+# Why a node takes no part in a move, or '': the cluster does not show it as up, it could not be read, or this
+# server does not reach its files (TCP 445: the files of a VM travel through the administrative share of a node).
+function Get-AcrossNodeWhy {
+    param($Node)
+    if ("$($Node.State)" -ne 'Up') { return "its cluster shows it as $("$($Node.State)".ToLowerInvariant())" }
+    if (-not $Node.Facts.Known) { return "it could not be read ($($Node.Facts.Error))" }
+    if (-not $Node.Port445) { return 'it does not answer on TCP 445 from this server, so its files cannot be reached' }
+    return ''
+}
+
+# One node as step 18 keeps it: its name, its full name, its state in its cluster, what it says about itself (the
+# facts of a node as chapter 1 reads them: its Windows and its edition number, the configuration versions it runs,
+# its switches), whether its file port answers, and Why: the reason it takes no part, '' when it does.
+function New-AcrossNode {
+    param($Found)
+    $node = @{ Name = "$($Found.Name)"; Fqdn = "$($Found.Fqdn)"; State = "$($Found.State)"; Port445 = $false; Why = ''
+        Facts = @{ Known = $false; Error = 'it is not up'; Versions = @(); Switches = @(); SwitchTypes = @{}; Sku = ''; Os = ''; Build = '' } }
+    if ($node.State -eq 'Up') {
+        $node.Facts = Get-NodeFacts -Fqdn $node.Fqdn
+        $node.Port445 = [bool](Test-TcpPort -ComputerName $node.Fqdn -Port 445)
+    }
+    $node.Why = Get-AcrossNodeWhy -Node $node
+    return $node
+}
+
+# The nodes of a cluster that take part in a move.
+function Get-AcrossUsable {
+    param($Cluster)
+    return @($Cluster.Nodes | Where-Object { $_ -and -not "$($_.Why)" })
+}
+
+# A node of a cluster that answers for it: found among the computers that lie where the name of the cluster lies in
+# the directory ($Place); a computer that takes no connection on TCP 5985 within a second and a half is passed.
+# Returns @{ Node; Found } with the answer of the cluster through that node; $null when the cluster was typed (no
+# place), or when none of them answers as a node of it.
+function Find-AcrossClusterNode {
+    param([string]$Name, [string]$Place)
+    if (-not $Place) { return $null }
+    $want = ("$Name" -split '\.')[0].ToUpperInvariant()
+    try { $guesses = @(Get-ChapterTwoClusterNodeGuesses -Place $Place) } catch { return $null }
+    foreach ($guess in $guesses) {
+        if (-not (Test-ChapterTwoRemotePort -Server $guess)) { continue }
+        $found = Find-Cluster -Name $guess
+        if ("$($found.Name)" -eq $want) { return @{ Node = $guess; Found = $found } }
+    }
+    return $null
+}
+
+# A cluster as Find-Cluster answers, asked under its own name first. When that name does not answer (the network
+# name of a cluster belongs to the cluster's own account, and Kerberos refuses it with 0x80090322: seen on a real
+# Azure Local system), the cluster is asked through one of its nodes: one found next to its name in the directory,
+# else one that is typed. That answer counts only when the node names the cluster that was meant.
+function Find-AcrossCluster {
+    param([string]$Name, [string]$Place = '')
+    $found = Find-Cluster -Name $Name
+    if (-not "$($found.Error)") { return $found }
+    Write-Line 'INFO' "$Name does not answer under its own name ($($found.Error)); it is asked through one of its nodes."
+    $hit = Find-AcrossClusterNode -Name $Name -Place $Place
+    if ($hit) { Write-Line 'INFO' "$Name is read through its node $($hit.Node)."; return $hit.Found }
+    $node = Read-ClusterTypedName -Ask "The name of one node of $Name"
+    $again = Find-Cluster -Name $node
+    if ("$($again.Error)") { return $again }
+    if ("$($again.Name)" -ne ("$Name" -split '\.')[0].ToUpperInvariant()) {
+        return @{ Error = "$node is a node of the cluster $($again.Name), not of ${Name}: nothing more was read"; Name = ''; Fqdn = ''; Nodes = @() }
+    }
+    Write-Line 'INFO' "$Name is read through its node $node."
+    return $again
+}
+
+# A cluster, asked for itself and its nodes under the name that was chosen or typed (Find-AcrossCluster: through
+# one of its nodes when its own name does not answer). Returns @{ Name; Fqdn; Address; Nodes }: Address is the name
+# that its cluster commands are sent to (its own full name, or one of its nodes when its management does not answer
+# under its name: seen on a real Azure Local system). Throws with a plain sentence when the cluster does not answer.
+function Get-AcrossCluster {
+    param([string]$Name, [string]$Place = '')
+    $found = Find-AcrossCluster -Name $Name -Place $Place
+    if ("$($found.Error)") { throw "$($found.Error)" }
+    $cluster = @{ Name = "$($found.Name)"; Fqdn = "$($found.Fqdn)"; Address = "$($found.Name)"
+        Nodes = @($found.Nodes | ForEach-Object { New-AcrossNode -Found $_ }) }
+    if (Test-ClusterTools) {
+        $link = @{ Cluster = @{ Name = $cluster.Name; Fqdn = $cluster.Fqdn } }
+        $cluster.Address = Get-MoveClusterAddress -Link $link -Nodes @(Get-AcrossUsable -Cluster $cluster)
+    }
+    return $cluster
+}
+
+# Asks which cluster is meant (from the clusters that the directory knows, or a typed name) and reads it.
+function Read-AcrossCluster {
+    param([string]$Question, [string]$Ask)
+    $choice = Read-ClusterChoice -Question $Question -Ask $Ask
+    return (Get-AcrossCluster -Name "$($choice.Name)" -Place "$($choice.Place)")
+}
+
+# The nodes of a cluster that take part and do not run Azure Local, each as "<name> runs <its Windows>": the
+# edition is told by its number, as chapter 1 tells it (Move/Pair.ps1), never by its name.
+function Get-AcrossOtherEditions {
+    param($Cluster)
+    $other = @(Get-AcrossUsable -Cluster $Cluster | Where-Object { "$($_.Facts.Sku)" -ne $script:AzureLocalSku })
+    return @($other | ForEach-Object { "$($_.Name) runs $($_.Facts.Os)" })
+}
+
+# The VMs of every node that takes part, as the move engine of chapter 1 reads them (Get-MoveRows: the facts of
+# the report's list, the cards, the disk files). A node whose VMs cannot be read is kept in $Problems with the
+# reason: its VMs are then not listed, and the scan says so.
+function Get-AcrossRows {
+    param($Cluster, [hashtable]$Problems)
+    $rows = @()
+    foreach ($node in @(Get-AcrossUsable -Cluster $Cluster)) {
+        try { $rows += @(Get-MoveRows -Fqdn "$($node.Fqdn)" -Side 'cluster' -Label "$($node.Name)") }
+        catch { $Problems["$($node.Name)"] = "its VMs could not be read: $(Get-MoveErrorLine $_)" }
+    }
+    return $rows
+}
+
+# Whether Azure Local's cloud layer (MOC) runs on a cluster: yes when the service wssdagent is on a node that takes
+# part, and also when a node could not be asked (any VM may then have been made in Azure); no when every such
+# node was asked and has none.
+function Get-AcrossCloud {
+    param($Cluster)
+    $state = 'no'
+    foreach ($node in @(Get-AcrossUsable -Cluster $Cluster)) {
+        if ("$((Get-NodeArcAgent -Fqdn "$($node.Fqdn)").State)" -ne 'no') { $state = 'yes' }
+    }
+    return $state
+}
+
+# The node on which a VM of the list is: the node of the cluster that the VMs leave whose name the row carries.
+function Get-AcrossRowNode {
+    param($Scan, $Row)
+    return @($Scan.From.Nodes | Where-Object { "$($_.Name)" -eq "$($Row.computer)" })[0]
+}

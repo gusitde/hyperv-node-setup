@@ -26,7 +26,7 @@ function Get-ClusterStepLeftOut {
 function Read-ClusterTypedName {
     param([string]$Ask)
     for ($try = 1; $try -le 3; $try++) {
-        $typed = "$(Read-Answer "  $Ask")".Trim()
+        $typed = "$(Read-Answer "  $Ask, a computer name like AZL-N1 or azl-n1.corp.example")".Trim()
         if ($typed -match '\A[A-Za-z0-9]([A-Za-z0-9-]{0,62})(\.[A-Za-z0-9-]{1,63})*\z' -and $typed -notmatch '\A[\d.]+\z') { return $typed }
         Write-Line 'WARN' "'$typed' cannot be used: a computer name like AZL-N1 or azl-n1.corp.example, not an address."
     }

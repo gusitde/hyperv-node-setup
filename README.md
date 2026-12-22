@@ -13,11 +13,11 @@ read [the guide](GUIDE.html) first**: `GUIDE.html` is in the zip and in this rep
 it in a browser from the unzipped folder.
 
 <p align="center">
-  <img src="docs/img/first-page.svg" alt="The first page of the wizard in a console window, from a stored run: the helpers under their letters R, D, T, P, F, S, L, U, I and X, chapter 1 with steps 1 to 4 done and steps 5 and 6 not run yet, chapter 2 with steps 7 to 17 not run yet, and the line that explains the marks" width="100%">
+  <img src="docs/img/first-page.svg" alt="The first page of the wizard in a console window, from a stored run: the helpers under their letters R, D, T, P, F, S, L, U, I and X, chapter 1 with steps 1 to 4 done and steps 5 and 6 not run yet, chapter 2 with steps 7 to 18 not run yet, and the line that explains the marks" width="100%">
   <br><sub>The first page, from a stored run on the stand-in server. All names are made up.</sub>
 </p>
 
-**At a glance** (`V 2.5.2`): seventeen steps in two chapters, chosen by number on one first page,
+**At a glance** (`V 2.6.0`): eighteen steps in two chapters, chosen by number on one first page,
 every change a task of its own with its command, a sizing report on one page that needs no internet, four pages to read
 before the first run, thirteen stored end-to-end runs, 65 numbered lab checks (L1 to L65) and more
 than 5,900 automated tests that need no server.
@@ -228,14 +228,14 @@ workloads) is written; its chapters 2 and 3 (the new cluster, more nodes, the cl
 Until then, the wizard's own chapter 2 is described in
 [Chapter 2: build the new Azure Local cluster](#chapter-2-build-the-new-azure-local-cluster) below.
 
-1. Download `HyperV-Node-Setup-2.5.2.zip` from the
+1. Download `HyperV-Node-Setup-2.6.0.zip` from the
    [releases page](https://github.com/gusitde/hyperv-node-setup/releases). Each release holds
    `HyperV-Node-Setup-<version>.zip`, with its SHA-256 in the release notes. A version that has not
    yet run on a real server is marked as a pre-release there.
 2. Compare the SHA-256 before you unzip. If it is not the same, do not use the file.
 
    ```powershell
-   Get-FileHash .\HyperV-Node-Setup-2.5.2.zip -Algorithm SHA256
+   Get-FileHash .\HyperV-Node-Setup-2.6.0.zip -Algorithm SHA256
    ```
 
 3. If Windows shows **Unblock** in the properties of the zip, check it before you unzip. Unzip it and
@@ -264,7 +264,7 @@ notes of the steps, the scan, the reports and the records next to the script. Th
 them, so the steps you have done stay done. It changes nothing on the server but the folder of the
 wizard.
 
-For the update from 2.5.0 or 2.5.1 to 2.5.2 there is a page of its own, with what the screen shows at each
+For the update from 2.5.0, 2.5.1 or 2.5.2 to 2.6.0 there is a page of its own, with what the screen shows at each
 task, how to go back, and what to do when it stops: [UPDATE.md](UPDATE.md).
 
 **First, on the server**
@@ -313,7 +313,7 @@ of them by SHA-256, and read every other file before and after to show that it w
 last lines say so. For example, on a server where the wizard had saved 97 files:
 
 ```
-  OK    C:\Program Files\HyperV-Node-Setup holds version 2.5.2 now: 345 file(s) of the wizard, each the same as in this folder (SHA-256).
+  OK    C:\Program Files\HyperV-Node-Setup holds version 2.6.0 now: 365 file(s) of the wizard, each the same as in this folder (SHA-256).
   OK    97 other file(s) are as they were (SHA-256 before and after): HyperV-Node.answers.json, HyperV-Node.migration.html, HyperV-Node.moves.json, ..., and 84 log and support file(s).
 ```
 
@@ -383,15 +383,16 @@ Every detail is in the guide, in the chapter on copying the folder to the server
     15) Step 15 - Form the cluster           not run yet
     16) Step 16 - Add a server               not run yet
     17) Step 17 - Take down the old cluster  not run yet
+    18) Step 18 - Move VMs to Azure Local    not run yet
 
   Marks: √ done   ! not complete, stopped or failed   ~ has dry-run tasks   no mark: not run yet
-  Status: chapter 1: 0 of 6 steps done; chapter 2: 0 of 11 steps done
+  Status: chapter 1: 0 of 6 steps done; chapter 2: 0 of 12 steps done
 
     choice # [1]:
 ```
 
 **The names.** A chapter has steps, and a step has tasks. The steps are numbered straight through:
-chapter 1 is the steps 1 to 6, chapter 2 the steps 7 to 17 (chapter 2 is on the `chapter-2` branch,
+chapter 1 is the steps 1 to 6, chapter 2 the steps 7 to 18 (chapter 2 is on the `chapter-2` branch,
 see below). A task carries the number of its step: task 14.3 is the third task of step 14. The
 helpers stand around the work and have a letter each.
 
@@ -489,14 +490,15 @@ warning at the top of this page and the guide chapter on step 5 before you choos
 
 ## Chapter 2: build the new Azure Local cluster
 
-> **Where it is.** Chapter 2 came in release 2.5.0, the first release that holds it. In this build 56
-> of its 69 tasks do their work; the table below names the ones that are still a dry run. This section is brought up
-> to date with every change to chapter 2. Last change: 21 December 2026.
+> **Where it is.** Chapter 2 came in release 2.5.0, the first release that holds it. In this build 60
+> of its 73 tasks do their work; the table below names the ones that are still a dry run. This section is brought up
+> to date with every change to chapter 2. Last change: 22 December 2026.
 
 Chapter 1 gets a loaner server ready and moves the first VMs to it. Chapter 2 does the rest of a move
 from an old cluster to a new Azure Local system: it frees one node of the old cluster, builds the new
-cluster on that server, and brings the other servers over, one in one run. It is on the same first
-page, under the numbers 7 to 17, and a task is shown, explained and asked first, as in chapter 1.
+cluster on that server, and brings the other servers over, one in one run. Once the new cluster is
+formed, step 18 moves the VMs of the old cluster to it. It is on the same first
+page, under the numbers 7 to 18, and a task is shown, explained and asked first, as in chapter 1.
 The wizard does the work itself, from the loaner: on a server that becomes a node through a remote
 session, and through that server's iDRAC. Nothing is typed by hand beside it.
 
@@ -513,11 +515,15 @@ session, and through that server's iDRAC. Nothing is typed by hand beside it.
     15) Step 15 - Form the cluster           not run yet
     16) Step 16 - Add a server               not run yet
     17) Step 17 - Take down the old cluster  not run yet
+    18) Step 18 - Move VMs to Azure Local    not run yet
 ```
+
+The steps keep their numbers when one is added, so step 18 stands last in the list. Its place in the
+work is after step 15: the new cluster is formed first, then the workloads move to it.
 
 A task is **real** (it does its work) or a **dry run** (it shows what it will do and asks its
 question, and changes nothing). The first page marks a step that still has dry tasks with `~`. In
-this build 56 of the 69 tasks are real:
+this build 60 of the 73 tasks are real:
 
 | Step | What it does | In this build |
 | --- | --- | --- |
@@ -532,10 +538,23 @@ this build 56 of the 69 tasks are real:
 | 15 Form the cluster | Makes the unit and the deployment account in Active Directory with Microsoft's own tool; makes the vault, writes its two secrets and gives the four roles of a deployment in Azure; reads the ports of the server and asks which of them the cluster uses; lets Azure validate the plan; and, on the typed name of the cluster, lets Azure form the cluster from one server, showing each part as Azure reports it; then reads the formed cluster in Azure and on the server, line by line, and keeps its volume for the workloads and its switch for the VMs in the parameters file | every task real |
 | 16 Add a server | Reads the cluster that gets the server (its nodes, its version, where it lives in Azure, its networks, its storage, its witness) and judges whether it can take one more | 1 of 6 real |
 | 17 Take down the old cluster | Removes the old cluster as a whole, and everything it left, when it carries nothing any more | dry run |
+| 18 Move VMs to Azure Local | Moves VMs from Azure Local to Azure Local, in the way of chapter 1: scans both clusters from the loaner, lets the place on the one that takes the VMs be chosen (a node and a workload volume), writes the report page, and moves the VMs that you mark, one at a time and by copy: each is shut down, copied straight from its node to the other cluster, compared, registered there with the same identity, put under the care of that cluster, and read back | every task real: the first installs the cluster commands on the loaner when they are missing; the scan and the report change nothing; the page is `HyperV-Node.cluster-move.html`, the record `HyperV-Node.cluster-moves.json` |
 
 **The rules that chapter 2 keeps.** Each comes from Microsoft's documentation of Azure Local or from
 a server in the field, and each is a line that the wizard reads before it acts:
 
+- **A VM goes from one Azure Local system to another by copy, shut down, and once.** Step 18 moves a
+  VM the way that Microsoft names onto Azure Local: shut down. Its files go straight from its node to a
+  volume of the other cluster, through the loaner and the administrative shares of the two nodes, and
+  every copy is compared with what was read by its SHA-256. The VM is registered on the other cluster
+  with the identity it had, and only then is it taken off the cluster it was on: until then nothing is
+  moved, a copy that fails is removed, and the VM is started again where it was. The entry of a VM is
+  written into the record before anything is changed for it. A VM whose cluster role was removed for a
+  move that did not happen is offered its role back at once. On a cluster where Azure Local's cloud
+  layer runs, each VM is confirmed with the typed word yes: a VM made in Azure can become
+  unmanageable from Azure when it leaves its cluster, and on the other cluster a moved VM is a plain
+  Hyper-V VM that Azure does not show. The step moves nothing between Windows Server and Azure Local:
+  step 5 does that.
 - **No node is taken out of an Azure Local system.** Microsoft removes no node for good. The node
   that step 11 pauses stays a member of the old cluster, paused, for the rest of the project; its
   server is what the new cluster is built on. The old cluster goes as a whole, in step 17.
@@ -554,7 +573,8 @@ a server in the field, and each is a line that the wizard reads before it acts:
   never reads as ready on less than step 10 read.
 - **A node is paused only when the others can carry everything.** Every running VM must fit whole on
   another node with memory to spare, every VM must be a role of the cluster, and the others must hold
-  the cluster alone. One line that is MISSING stops the step before its question.
+  the cluster alone. One line that is MISSING stops the step before its question. A node that somebody
+  else paused already is not paused again: it is taken as it is only when it owns no VM and no role.
 - **The system goes on the boot mirror and nowhere else.** The boot card (BOSS, of any kind) must
   hold two healthy drives in a mirror (RAID 1) that is whole: only the iDRAC tells that from one
   drive alone. The answer file names that one disk, and a script in the installer proves it by its
@@ -565,6 +585,8 @@ a server in the field, and each is a line that the wizard reads before it acts:
 - **The data drives are cleared after the install, in the new system**, as Microsoft's page orders
   it, and only in a system that was just installed. For a server that was the paused node of an old
   cluster, that cluster is read first: nothing is cleared unless its volumes are online elsewhere.
+  Drives that still carry the pool of that cluster are found through it, as Windows does not show them
+  among its disks; each is listed with the name of the pool, and the pool goes with them.
 - **A server that carries workloads is never prepared and never shut down**: a server with VMs, and
   a node of a running cluster that this wizard has not paused, fail the task. A system is asked to
   shut down and is never cut off, whether it could be read or not. A system that was read, carries
@@ -586,6 +608,37 @@ a server in the field, and each is a line that the wizard reads before it acts:
 
 **What changed, newest first**
 
+- **21 December 2026: production VMs are seen working, and nothing is deleted without a yes.** The
+  owner's rules for moves of production VMs. In step 18 a VM that ran must run again on the node
+  that took it, and answer (heartbeat) when it answered before the move, or task V.5 fails; a VM
+  that was off is started only after a yes (task V.6); its old disk files stay on the node it came
+  from until task V.7, which deletes them, with the folders of the VM there that they leave empty,
+  only after the typed word yes and only once task V.5 saw the VM; any other answer keeps them,
+  named in the line of the VM and in the record. In step 5 the question "Delete the old disk files
+  at the source after each move?" deletes them only after the typed word yes: Enter keeps them now
+  (up to 2.5.2 Enter removed them). Every question that removes, turns off or deletes something
+  does nothing on Enter.
+- **21 December 2026: step 18 moves VMs from Azure Local to Azure Local.** A new step, "Move VMs to
+  Azure Local" on the first page, with four tasks that are all real. It does between two Azure Local systems what chapter 1 does between a
+  cluster and the loaner: scan both sides, write the report, then move. Task 18.1 installs the cluster
+  commands on the loaner when they are missing, after a yes. Task 18.2, the scan, asks which cluster
+  the VMs leave and which cluster takes them, reads both from the loaner without a remote session,
+  lets the place be chosen by number (a node and a workload volume of the cluster that takes them),
+  and judges every VM against that place with the rules of chapter 1: eight lines for the two systems
+  and the place, and the lists of the VMs that can move, that can be marked with a warning, and that
+  cannot move as they are. Task 18.3 writes all of it as the page `HyperV-Node.cluster-move.html`.
+  Task 18.4 lets you mark the VMs and moves them one at a time, each through tasks of its own that
+  are explained and asked: check (V.1), out of the care of the cluster it leaves (V.2), the move by
+  copy (V.3), under the care of the cluster that takes it (V.4), verify (V.5), start a VM that was
+  off (V.6), and its old disk files (V.7). The move by copy is
+  the one of chapter 1; its plan can now name two nodes, so the files go straight from one cluster to
+  the other and the VM is away once. The record of the step is `HyperV-Node.cluster-moves.json`. The
+  first real run, on two lab systems on 21 December 2026: one empty test VM moved from a four-node
+  system to a two-node one and was away for 10 seconds; the run back was refused, because the storage
+  pool of the four-node system had no room. What that run showed is fixed: a cluster whose own name
+  refuses Kerberos (0x80090322) is read through one of its nodes, found next to its name in the
+  directory or typed; task 18.4 is left out, and asks nothing, when no VM can move; a VM that the
+  directory names a domain controller is marked in the list with a warning that it moves alone and last.
 - **21 December 2026: `Setup-AzureLocalCluster.ps1` starts under Windows PowerShell 5.1.** In 2.5.0
   and 2.5.1 the launcher of chapter 2 ended at once there, with a switch or without one:
   `FAILED: Cannot find an overload for "Contains" and the argument count: "1".` and exit code 3. The
@@ -1033,7 +1086,7 @@ the server needs:
 | --- | --- |
 | `Setup-HyperVNode.ps1` | The wizard: start this one |
 | `HyperVNode/` | Its code, as a PowerShell module of small files, and `HyperVNode/Parts.psd1`, the list of those files |
-| `AzureLocalCluster/` | Chapter 2 (the new cluster): its code and the tasks of its steps 7 to 17, and `AzureLocalCluster/Parts.psd1`, the list of its part files. It stays next to `HyperVNode/`: the first page starts its entries from there |
+| `AzureLocalCluster/` | Chapter 2 (the new cluster): its code and the tasks of its steps 7 to 18, and `AzureLocalCluster/Parts.psd1`, the list of its part files. It stays next to `HyperVNode/`: the first page starts its entries from there |
 | `Setup-AzureLocalCluster.ps1` | Chapter 2 alone, without the first page. A task of chapter 2 is real or a dry run: a dry task shows what it will do and asks its question, and changes nothing. Which tasks are real is in "Chapter 2" above |
 | `Update-HyperVNode.ps1` | Puts this version into the folder of the wizard you already use, and keeps what the wizard saved there (way 2 above) |
 | `HyperV-Node.example.json` | The settings as a file, for a run without the questions |
@@ -1051,7 +1104,7 @@ sources of the pages and this README are not in the zip.
 | In the repository | What it is |
 | --- | --- |
 | `HyperVNode/` | The module: `Start` (first page, steps), `Flow` (the task engine), `Steps`, `Setup`, `Storage`, `Network`, `HostRole`, `VM`, `Cluster`, `Move`, `Scan`, `Report`, `Readiness`, `Settings`, `Wizard`, `UI`, `Core` |
-| `AzureLocalCluster/` | The module of chapter 2: `Start` (its own page), `Flow` (how a task is shown and asked), `Steps` (one data file per step, `Step7.psd1` to `Step17.psd1`), and one folder for each subject of the real tasks (`Tools`, `Who`, `Subscription`, `Give`, `Parameters`, `Server`, `Firewall`, `Cables`, `Idrac`, `Install`, `Drain`, `Cluster` and others). How a line is written, a question asked and a task logged is the code of `HyperVNode/`, loaded from there and not copied |
+| `AzureLocalCluster/` | The module of chapter 2: `Start` (its own page), `Flow` (how a task is shown and asked), `Steps` (one data file per step, `Step7.psd1` to `Step18.psd1`), and one folder for each subject of the real tasks (`Tools`, `Who`, `Subscription`, `Give`, `Parameters`, `Server`, `Firewall`, `Cables`, `Idrac`, `Install`, `Drain`, `Cluster` and others). How a line is written, a question asked and a task logged is the code of `HyperVNode/`, loaded from there and not copied |
 | `tests/` | Pester tests by subject, with every Windows cmdlet stubbed and a stand-in server, so they run wherever PowerShell 7 runs |
 | `tools/` | `Test-CodeRules.ps1` and `Test-SourceRules.py` check the code rule; `Test-MockupRuns.py` checks that every console line of the step 5 screens of the mock-up is a line of a stored run; `build_readme_pictures.py` builds the pictures of this page from the stored runs; `build_release.py` makes the release zip, and `build_release.py --parts` writes `HyperVNode/Parts.psd1` and `AzureLocalCluster/Parts.psd1` (run it after a part file is added or removed) |
 | `source/` | The sources of the four pages, `guide/`, `report/`, `mockup/` and `dryrun/` (with the stored runs in `dryrun/runs/`), and their build scripts `source/build_*.py`; `readme/pictures.json` names the lines of each picture of this page |
@@ -1088,6 +1141,174 @@ with the release.
   byte, so the SHA-256 in the release notes can be made again from the repository at the tag.
 
 ## What is new
+
+**2.6.0: step 18 moves VMs from one Azure Local system to another, and production VMs move with care**
+
+To put this version into the folder you use, see "Update from an earlier release" above, or
+[UPDATE.md](UPDATE.md).
+
+- **Step 18, "Move VMs to Azure Local".** It does between two Azure Local systems what chapter 1 does
+  between a cluster and the loaner: it scans both clusters, writes the page
+  `HyperV-Node.cluster-move.html`, and moves the VMs that you mark, one at a time and straight from one
+  cluster to the other, each by copy and shut down, the way that Microsoft names for a move onto Azure
+  Local. Every task that changes something asks first. The record of the step is
+  `HyperV-Node.cluster-moves.json`.
+- **Seen on real machines.** On two lab systems on 21 December 2026, at the console of the loaner: one
+  empty test VM moved from a four-node system to a two-node one and was away for 10 seconds; the run
+  back was refused, because the storage pool of the four-node system had no room. What that run
+  showed is fixed: a cluster whose own name refuses Kerberos (0x80090322) is read through one of its
+  nodes, task 18.4 asks nothing when no VM can move, and a domain controller is named in the list with
+  a warning.
+- **Production VMs are seen working, and nothing is deleted without a yes.** A VM that ran must run
+  and answer again after its move, or task V.5 fails; a VM that was off is started only after a yes
+  (task V.6); its old disk files stay on the node it came from until the typed word yes deletes them
+  (task V.7), once task V.5 saw the VM on the new node. The new parts (the answer that task V.5 reads,
+  tasks V.6 and V.7) have not run on real machines yet: their tests use the stand-ins of the tests.
+- **Step 5 asks the same way.** "Delete the old disk files at the source after each move?" deletes
+  them only after the typed word yes; Enter keeps them (up to 2.5.2 Enter removed them). A run that is
+  not asked (a pair of servers that moves VMs live, or a run that does not know yet how it moves) keeps
+  them too, should a VM still move by copy; only "Prove the path" never asks and removes the old copy
+  of its test VM, which is the wizard's own and holds nothing. The lines of a move that kept them say
+  "as no yes was typed to delete them", asked or not. A file that is still at the source after a yes
+  (it could not be deleted, the copies were compared by their size only, or the VM did not start at the
+  other side) is named in the record and in the migration report as well, and so is one that could not
+  be looked at any more, for the source did not answer: it is never said to be removed. "Remove the old
+  files that earlier moves kept" on the page of step 5 removes all of them later, as before.
+- **The old disk files are named truly.** Task V.7 leaves out a file that it cannot look at, with
+  nothing asked and nothing deleted; after a delete that fails halfway, the line and the record name
+  only the files that are still there; a move that fails once the VM is off its node still names the
+  files that it kept. A file reads as gone only when the folder above it can be read without it.
+  Task V.1 stops a VM that was started after the scan when the run said no to shutting running VMs
+  down, and task V.6 is left out for a VM that task V.1 read running.
+- **Drives that come out of an old cluster are found, and emptied in one run (task 14.7).** On a
+  system that was just installed, Windows does not show a drive among its disks while the pool of an
+  old cluster is still on it. Up to 2.5.2 task 14.7 looked for the drives there: it asked to clear 0
+  data drives, removed the pool and left a partition on each drive, so that it had to run again. Now
+  it finds them through their pool, lists each with its number, its model and the name of that pool,
+  clears each by its unique id, and names a drive that is not empty afterwards with what Windows
+  said. The drives are listed before the question and read again after the typed service tag: a pool
+  that lies on another disk as well, a drive without an id of its own, or a read that fails stops
+  the task, and nothing is cleared. A disk that another system lends (iSCSI, Fibre Channel) is named
+  and left alone, and task 14.8 does not judge it. A system on which no data drive shows is said as
+  that: up to 2.5.2 the task called its "0 data drive(s)" empty. Seen on 22 December 2026 in virtual
+  machines with Windows Server 2025, where the two scripts of the task (the read and the clearing)
+  were run by hand, not the whole task: the pool of a cluster with six drives, given to a new system
+  with two, three and all six of its drives, was gone after one run each time, every drive was
+  empty, and the disk of the system was untouched.
+- **An account with rights on the resource group alone can do the work.** Step 8 gives the person
+  who does the work eight roles on the resource group of the new cluster, and nothing on the
+  subscription. Azure can refuse such an account what is asked of the whole subscription, and up to
+  2.5.2 task 15.2 would have stopped there. Now a role that is refused at the subscription, by its
+  name or by its id, is read at the resource group (tasks 7.4, 8.5 and 15.2). A vault or a storage
+  account that lies in the resource group is found without the question whether its name is free. A
+  new name that the account may not ask about is taken, reads NOT CHECKED in task 9.3 and says what
+  to do; task 15.2 then makes the vault, and stops with Azure's own words when the name is taken.
+  The lines of task 7.3 about the providers, the region and the locks can still read NOT CHECKED for
+  such an account. The tests use stand-ins: no such account has run the steps on a real Azure yet.
+- **Every typed question shows what to type, and every answer is confirmed.** The questions of step 9,
+  and the other questions of chapter 2 where a value is typed, carry an example of their form, like
+  `10.10.50.60` for the first of the six addresses (one address: the wizard takes it and the five after
+  it). An answer of step 9 that is taken is shown at once as the wizard keeps it, like
+  `OK  Taken: 10.10.50.60, so the six addresses are 10.10.50.60 to 10.10.50.65`; an answer in a form
+  that cannot be used is said with the reason and asked again, as before.
+- **Task 9.3 checks the network around the new cluster.** Three more lines: the gateway answers
+  (P-12; one that refuses pings reads NOT CHECKED), every DNS server answers and knows the domain
+  controllers of the domain (P-13), every iDRAC answers on its port (P-14). What this server cannot
+  see is said, and never read as right: an address that should be free and answers nobody reads OK
+  only when this server stands in the network of that address, for from another network a machine
+  that answers no ping does not show (P-4 and P-5; task 15.3 says the same of the six addresses
+  before the plan goes to Azure); and a time server that does not answer reads NOT CHECKED with the
+  reason, MISSING only when none is named (P-11). The question of the OU says what it is: a new OU
+  for the cluster alone, not the cluster; to have it inside the OU of the old cluster, choose that
+  OU as the place in task 7.2.
+- **An OU and a deployment account that are there already can be used.** Task 7.2 asks, for the OU
+  that is reached, whether it is a place for a new OU (Enter, as before) or the OU of the new
+  cluster, made for it beforehand. For such an OU, tasks 7.5, 8.3 and 8.8 read that it is there and
+  need no right to make an OU, task 8.6 gives none, and task 9.2 takes it without a question. An OU
+  that holds a computer account is never taken: Microsoft's tool would block the policies from above
+  on it and give the deployment account rights on those computers; task 9.2 does not list one
+  either, and step 15 stops before the tool when the OU of the plan holds one. An OU that holds OUs
+  of its own, or whose name breaks the rule of the name of a unit, is refused in the same way, by
+  the same read in tasks 7.2 and 9.2. Task 9.2 lists the OUs in the place of task 7.2 and, for the
+  one chosen, the accounts in it, each "(there already)", and last "A new OU" or "A new account",
+  typed as before. The typed name of an OU that is there takes that OU; the name of one that cannot
+  be taken is refused with the reason and asked again. Task 9.3 then reads the chosen OU and account
+  as Microsoft's own tool prepares them (lines P-15 to P-17): the OU holds no computer and no OU of
+  its own, the account lies in it, is enabled and its password never expires, it holds its three
+  rights on the OU (create and delete computer objects, read every property, full control of the
+  BitLocker recovery information), and the OU blocks the policies from above. What is missing, step
+  15 adds with Microsoft's tool after its question; it keeps the OU and the account, and makes
+  nothing in place of one that has gone. An OU that holds accounts of other people is taken, and
+  line P-15 and task 15.1 say how many there are: the policies from above stop for them too. An OU
+  that is there is completed by a domain administrator, or by an account that the access list of
+  that OU gives the rights for it (whoever owns the OU may change its access list, and nothing more
+  by that alone): for anybody else the commands are written for a domain administrator, and for a
+  new account in such an OU line P-17 says beforehand what the account of the window may not do. An
+  OU that is still to be made needs more than the right of task 8.6, which makes the OU and gives
+  nothing in it: a domain administrator, or an account to which the place also hands down the rights
+  in the units below it; task 15.1 says so before its question. Read on a real OU that Microsoft's
+  tool prepared: its account holds all three rights. A right counts only as Microsoft's tool writes
+  it: an entry for one kind of object, one that reaches only below the OU, or one that a deny takes
+  away, does not. An entry that denies one of the three rights counts also when it is meant for
+  everyone or for a group of the account; one on the OU itself stops step 15 before its question:
+  only a person can take it out, in Active Directory (it often comes from the protection of an
+  object from accidental deletion). What your account may not see in Active Directory reads NOT
+  CHECKED in task 9.3, never free, and step 15 makes nothing on it; task 7.2 says so of an OU that
+  it cannot look into, and asks for the place again. The password of an account that is there is
+  asked once, and stays: it is proven once before Microsoft's tool runs, and a mistyped one makes
+  nothing and is not tried again (an account can be locked after a few). A new account in an OU that
+  is there reads its name free in the whole directory (P-7). When task 7.2 is answered again after
+  task 9.2 and the two no longer name the same OU (its place, its name and its path are compared),
+  task 9.3 says so in line P-1 and step 15 makes nothing until task 9.2 is answered again. In a
+  domain of more than one domain controller, Microsoft's tool can end before each of them has the
+  new OU: the task then waits 30 seconds and runs it once more. Seen on a real domain and a real
+  subscription on 21 December 2026, at the console of the loaner, with the version before the fixes
+  of the second review: an OU and its account that Microsoft's tool had made, and a vault and a
+  storage account made in Azure beforehand, were chosen from the lists of tasks 7.2 and 9.2, and
+  task 9.3 read its 15 lines OK. On 22 December 2026 step 9 ran there again, with later fixes and
+  without a sign-in to Azure: it listed the OUs and the accounts of the same domain, 12 of its 15
+  lines read OK, and the other three could not be checked in that run. Step 15 has not run on real
+  machines with objects made beforehand: its tests use stand-ins.
+- **Names in Azure are checked when they are typed.** Step 9 lists the vaults (and, from two servers on,
+  the storage accounts) that lie in the resource group of the new cluster already, and takes a new name
+  typed. A typed name is asked of Azure at once: one that somebody else holds, or that a deleted vault
+  still holds, is said with the reason and asked again. Without the sign-in of the window, the line says
+  that task 9.3 asks Azure. Nothing is made in Azure in step 9. A vault that gives its rights by access
+  policies is not offered and is refused when typed, and task 9.3 reads it MISSING: step 15 gives the
+  servers a role on the vault, and a role holds only where rights go by roles. A vault that is closed to
+  the public network (its public network access is off, or its firewall refuses every network that it
+  does not name) reads NOT CHECKED in line P-8, never OK: whether step 15 and the servers reach it
+  cannot be read from here. A storage account that is there already is read in the same way (P-9): one
+  that refuses its access key reads MISSING, for the witness of the cluster signs in with that key, and
+  one that is closed to the public network reads NOT CHECKED.
+- **Step 11 takes a node that is paused already.** A node that somebody else paused is found by task
+  11.1, which reads that it owns no VM and no role (line D-6, in place of the lines of a drain);
+  task 11.2 notes it in the record as found paused, it is not paused again, and the step and step 12
+  go on with it. A node found paused that still holds a VM or a role stops the step, which names
+  them; one whose VMs could not be read is not called empty, and is not taken. When the step is
+  chosen again for such a node and "resume" is answered, the node is resumed without failback, and
+  the question says so: the wizard moves back only what it moved away. The record notes each part of
+  the way as it runs: the start of the pause, the pause, the resume, the return into the VM
+  placement of Azure Local, and the end of the wait for the storage. A run that was cut short goes
+  on from that record. When the record holds only the start of a pause, task 11.1 asks who paused
+  the node: this wizard (a resume brings its workloads home), or somebody else (a resume moves
+  nothing back to it). The wait for the storage alone is not taken up again: the next run reads the
+  storage as it is then. A pause that never ran (task 11.3 was answered no, or the pause failed) is
+  never read as the wizard's own. A node whose return into the VM placement is still open is asked
+  about first: put it back now, or leave that open and choose a node; it is then asked again the
+  next time.
+- **The notes of a server follow the server.** When task 9.2 puts another server into a place of the
+  plan, what steps 12 to 14 noted of the first one (the name it had before, what was read of it, its
+  install) moves with it by its service tag, and is never read as a note of the new one. An install
+  that ends in a second window while the questions of task 9.2 stand open stays noted as ended.
+- **The text of a real task speaks of your machines.** The real tasks of chapter 2 no longer name
+  the servers and clusters of the examples (AZL-N1, AZN-01, AZL-OLD): only a dry-run task does. On a
+  small screen, the pages keep the mark NOT CHECKED in one piece.
+- **The time zone is typed by its letters.** EST, CST, MST, PST, UTC and the like (or the name of
+  Windows, in any case); the line of the answer names the zone in full, like "Eastern Standard Time,
+  (UTC-05:00) Eastern Time (US & Canada)".
+
+Chapter 1 and every other task of chapter 2 do what they did in 2.5.2.
 
 **2.5.2: the launcher of chapter 2 starts under Windows PowerShell 5.1**
 

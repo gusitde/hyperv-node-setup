@@ -34,6 +34,44 @@ function Get-ChapterTwoDirectoryAllows {
     return @($mine | ForEach-Object { & $one $_ })
 }
 
+# The security identifier of the owner of an object of the directory: whoever made it (for one of the domain's
+# administrators, their group), or whoever took it over. The owner may change the access list of the object without an
+# entry for it, and nothing more by that alone (Get-FormUnitLacks).
+function Get-ChapterTwoOwner {
+    param([string]$Path)
+    $entry = Get-ChapterTwoDirectoryObject -Path $Path
+    $entry.psbase.Options.SecurityMasks = [System.DirectoryServices.SecurityMasks]::Owner
+    return "$($entry.psbase.ObjectSecurity.GetOwner([System.Security.Principal.SecurityIdentifier]).Value)"
+}
+
+# The security identifiers of the groups that an account of the directory is in, directly or through other groups, as the
+# directory works them out (tokenGroups; the users of the domain among them). $Path: the path of the account. Throws when
+# the directory does not give them: in many domains only an administrator may read them for another account.
+function Get-ChapterTwoGroupSids {
+    param([string]$Path)
+    $entry = Get-ChapterTwoDirectoryObject -Path $Path
+    $entry.psbase.RefreshCache([string[]]@('tokenGroups'))
+    $text = { param($bytes) "$((New-Object System.Security.Principal.SecurityIdentifier([byte[]]$bytes, 0)).Value)" }
+    $sids = @(foreach ($one in $entry.psbase.Properties['tokenGroups']) { & $text $one })
+    if ($sids.Count -eq 0) { throw "the directory does not give your account the groups of $Path" }
+    return $sids
+}
+
+# True when the entries of an access list give a right to an account, read in the order in which the directory reads
+# them: what is set on the object itself before what comes from above, and in each of the two what denies before what
+# allows. $Sids: every identifier by which the directory knows the account. $Want: the right, as the table of
+# Parameters/PreparedRights.ps1 writes one.
+function Test-ChapterTwoRightGiven {
+    param([object[]]$Rules, [string[]]$Sids, $Want)
+    $mine = @($Rules | Where-Object { $_ -and $Sids -contains "$($_.IdentityReference.Value)" })
+    foreach ($above in $false, $true) {
+        $part = @($mine | Where-Object { [bool]$_.IsInherited -eq $above })
+        if (Test-PreparedRightDenied -Entries @($part | Where-Object { "$($_.AccessControlType)" -eq 'Deny' }) -Want $Want) { return $false }
+        if (Test-PreparedRightHeld -Entries @($part | Where-Object { "$($_.AccessControlType)" -eq 'Allow' }) -Want $Want) { return $true }
+    }
+    return $false
+}
+
 # The name of an account as Windows writes it (DOMAIN\name), from its security identifier.
 function Get-ChapterTwoAccountName {
     param([string]$Sid)

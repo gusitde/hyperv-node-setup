@@ -116,7 +116,7 @@ function Invoke-ChapterTwoSteps {
     return @{ Exit = $exit; Rows = @(Get-FlowRows -Steps $Steps -Rows $rows) }
 }
 
-# One step of chapter 2, by its key (7 to 17). Returns its exit code.
+# One step of chapter 2, by its key (7 to 18). Returns its exit code.
 function Invoke-ChapterTwoEntry {
     param([int]$Key)
     $entry = Get-ChapterTwoEntry -Key $Key

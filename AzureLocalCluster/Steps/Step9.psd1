@@ -52,10 +52,12 @@
                 'The servers, in the order they join: the computer name, the service tag, the iDRAC address',
                 'and the address each one gets. Six free addresses in a row for the cluster''s own services;',
                 'for two servers or more, storage with or without switches and its two VLANs. Active',
-                'Directory: the name of the unit for the new cluster and of its deployment account. Azure:',
-                'the names of the vault and of the witness; subscription, resource group and region are the',
-                'answers of task 7.2. The install image and the time zone. In this version the ports of the',
-                'servers are not asked: they are chosen from what a server shows once it is installed.'
+                'Directory: the unit of the new cluster and its deployment account, each one that is there',
+                'already, chosen from a list, or a new one, typed; the typed name of a unit that is there',
+                'takes that unit, or is refused when it holds computers or units. Azure: the names of the',
+                'vault and of the witness; subscription, resource group and region are the answers of task',
+                '7.2. The install image and the time zone. In this version the ports of the servers are not',
+                'asked: they are chosen from what a server shows once it is installed.'
             )
             Why = @(
                 'asked once, in one place, and never again in the middle of an install.'
@@ -76,14 +78,19 @@
                 'CHECKED. Every value goes through its rule once more: the file can be written by hand. The',
                 'name of the cluster and each computer name are free in Active Directory and in DNS. The six',
                 'addresses answer nobody (a ping, and the neighbour table of this server for a machine that',
-                'answers no ping) and stand in no DNS record. The address of a server that answers reads NOT',
-                'CHECKED: the machine there may be the server itself, before its install. The place of the',
-                'unit is there and the unit is not there yet; the name of the deployment account is free. The',
-                'names of the vault and of the witness are free in Azure, or are there already in the',
-                'resource group of the new cluster: Azure is asked with the sign-in of this window. The',
-                'install image is there. Every time server answers a time query from this server. The service',
-                'tags are not read here: task 13.1 reads the tag of a server from its BIOS, through a remote',
-                'session to its Windows.'
+                'answers no ping) and stand in no DNS record; silence in another network than the one of this',
+                'server reads NOT CHECKED. The address of a server that answers reads NOT CHECKED: the',
+                'machine there may be the server itself, before its install. The place of the unit is there',
+                'and the unit is not there yet; the name of the deployment account is free. A unit that is',
+                'there already is read as Microsoft''s tool prepares one. What your account may not see in',
+                'Active Directory reads NOT CHECKED, never free. The names of the vault and of the witness',
+                'are free in Azure, or are there already in the resource group of the new cluster and can be',
+                'used: Azure is asked with the sign-in of this window. The install image is there. Every time',
+                'server answers a time query from this server (a silent one reads NOT CHECKED). The gateway',
+                'answers (a ping, or the neighbour table; one that refuses pings reads NOT CHECKED). Every',
+                'DNS server answers and knows the domain controllers of the domain. Every iDRAC answers on',
+                'its port. The service tags are not read here: task 13.1 reads the tag of a server from its',
+                'BIOS, through a remote session to its Windows.'
             )
             Why = @(
                 'a name or an address that is taken stops Azure''s deployment after an hour. Here it costs a',
@@ -91,12 +98,12 @@
             )
             Risk = @()
             Command =
-    'Get-ADComputer; Get-ADObject; Resolve-DnsName; a ping; Get-NetNeighbor; w32tm /stripchart; a question to Azure about a name (reads only)'
+    'Get-ADComputer; Get-ADObject; Resolve-DnsName; a ping; Get-NetNeighbor; w32tm /stripchart; TCP to each iDRAC; a name asked of Azure (reads only)'
             Shows = @()
             Ask = ''
             Word = ''
             Hint = ''
-            Reads = '11 of 11 lines are OK'
+            Reads = '14 of 14 lines are OK'
         },
         @{
             Id = '9.4'; Name = 'The parameters page'

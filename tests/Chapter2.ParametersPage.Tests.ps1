@@ -37,7 +37,8 @@ BeforeAll {
         'Server 2 (joins later)|AZN-02, tag ABC1232, iDRAC 10.10.60.12, 10.10.50.12',
         'Gateway, network size, DNS|10.10.50.1, /24, 10.10.50.2 and 10.10.50.3', 'Time servers|dc01.corp.example',
         "Addresses for the cluster's services|10.10.50.60 to 10.10.50.65 (six, in a row)", 'Storage|through switches, VLANs 711 and 712',
-        'Domain|corp.example', 'Unit in Active Directory|OU=AZL-NEW,OU=Servers,DC=corp,DC=example', 'Deployment account|azl-new-deploy',
+        'Domain|corp.example', 'OU in Active Directory|OU=AZL-NEW,OU=Servers,DC=corp,DC=example (new: step 15 makes it)',
+        'Deployment account|azl-new-deploy (new: step 15 makes it)',
         'Azure subscription|Production', 'Resource group and region|rg-azl-old, East US', 'Vault for the secrets|azl-new-kv',
         'Witness (from two servers on)|a storage account, azlnewwitness',
         'Install image|D:\Images\AzureLocal24H2.26100.32230.LCM.12.2610.0.3098.x64.en-us.iso', 'Time zone|W. Europe Standard Time')
