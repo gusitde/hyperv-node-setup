@@ -18,8 +18,8 @@ function ConvertTo-DrainTime {
     return "$Value"
 }
 
-# One record of the file as the wizard uses it: @{ Cluster; Node; RecordedAt; PauseStartedAt; PausedAt; ResumedAt;
-# PlacementPending; PlacementInAt; WaitEndedAt; ReturnOpen; InPlacement; Vms; Roles; Found }. Found: the node was paused
+# One record of the file as the wizard uses it: @{ Cluster; Node; RecordedAt; PauseStartedAt; PausedAt; ResumeStartedAt;
+# ResumedAt; PlacementPending; PlacementInAt; WaitEndedAt; ReturnOpen; InPlacement; Vms; Roles; Found }. Found: the node was paused
 # already, by somebody else, when step 11 took it. ReturnOpen: the time of an earlier resume of this node whose return
 # into the VM placement was still open when this record was written. The stamps are written as each part runs
 # (Drain/Standing.ps1).
@@ -32,7 +32,8 @@ function ConvertTo-DrainRecord {
     $roles = @($Entry.roles | Where-Object { $_ } | ForEach-Object { @{ Name = "$($_.name)"; Kind = "$($_.kind)" } })
     return @{ Cluster = $Cluster; Node = "$($Entry.node)"; RecordedAt = (ConvertTo-DrainTime $Entry.recordedAt)
         PauseStartedAt = (ConvertTo-DrainTime $Entry.pauseStartedAt); PausedAt = (ConvertTo-DrainTime $Entry.pausedAt)
-        ResumedAt = (ConvertTo-DrainTime $Entry.resumedAt); PlacementPending = [bool]$Entry.placementPending
+        ResumeStartedAt = (ConvertTo-DrainTime $Entry.resumeStartedAt); ResumedAt = (ConvertTo-DrainTime $Entry.resumedAt)
+        PlacementPending = [bool]$Entry.placementPending
         PlacementInAt = (ConvertTo-DrainTime $Entry.placementInAt); WaitEndedAt = (ConvertTo-DrainTime $Entry.waitEndedAt)
         ReturnOpen = (ConvertTo-DrainTime $Entry.returnOpen); InPlacement = [bool]$Entry.inPlacement
         Vms = $vms; Roles = $roles; Found = [bool]$Entry.found }
@@ -89,7 +90,8 @@ function ConvertTo-DrainEntry {
     $vms = @($Record.Vms | ForEach-Object { [ordered]@{ name = "$($_.Name)"; id = "$($_.Id)"; state = "$($_.State)"; memoryGB = [double]$_.MemoryGB } })
     $roles = @($Record.Roles | ForEach-Object { [ordered]@{ name = "$($_.Name)"; kind = "$($_.Kind)" } })
     return [ordered]@{ node = "$($Record.Node)"; recordedAt = "$($Record.RecordedAt)"; pauseStartedAt = "$($Record.PauseStartedAt)"
-        pausedAt = "$($Record.PausedAt)"; resumedAt = "$($Record.ResumedAt)"; placementPending = [bool]$Record.PlacementPending
+        pausedAt = "$($Record.PausedAt)"; resumeStartedAt = "$($Record.ResumeStartedAt)"; resumedAt = "$($Record.ResumedAt)"
+        placementPending = [bool]$Record.PlacementPending
         placementInAt = "$($Record.PlacementInAt)"; waitEndedAt = "$($Record.WaitEndedAt)"; returnOpen = "$($Record.ReturnOpen)"
         inPlacement = [bool]$Record.InPlacement; vms = $vms; roles = $roles; found = [bool]$Record.Found }
 }
