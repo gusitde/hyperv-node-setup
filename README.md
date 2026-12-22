@@ -1161,12 +1161,15 @@ To put this version into the folder you use, see "Update from an earlier release
   parameters file is looked at again when another window is just writing it, and a write that meets
   another window is done again, so that the whole file can no longer get lost. One window for these
   steps is still the simpler way: when two windows write in the same moment, what one of them wrote can
-  get lost.
+  get lost, or stand under the number of another server. While task 9.2 is answered again, let no other
+  window run steps 12 to 14.
 - **A server counts by its place in the list (steps 9 to 15).** In a parameters file that somebody
   changed by hand, the number "order" of a server can be wrong. Task 12.2 went by it, and could note the
   paused node under the number of another server: task 14.7 then cleared its drives without asking the
   old cluster. Now every step counts the servers of the list. A file that the wizard alone wrote was
-  never affected.
+  never affected. After you changed the list of the servers by hand, choose steps 12 and 13 again before
+  step 14, while the old system of the server still runs. If it no longer runs, look at the old cluster
+  yourself before task 14.7: it must not need the drives of this server any more.
 - **A resume whose answer got lost is seen (step 11).** The cluster can resume a node while the
   connection to it breaks. Task 11.6 then failed, each further try failed with "The cluster node is not
   paused.", and the node stayed out of the VM placement of Azure Local. Now the task reads the state of
