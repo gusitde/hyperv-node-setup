@@ -66,6 +66,25 @@ function Get-ParametersMovedNotes {
     return $moved
 }
 
+# The same from the file as it is now, right before it is written again. A server that the file does not name now keeps what
+# the file held of it when the questions began ($Before): another window took it out of the plan meanwhile, or is putting
+# its own text in the place of the file at this moment, so that nothing can be read there.
+function Get-ParametersNotesNow {
+    param($Before, [object[]]$Servers)
+    $now = Read-ChapterTwoParameters
+    $tags = @($now.servers | Where-Object { $_ } | ForEach-Object { "$($_.serviceTag)" })
+    $notes = Get-ParametersMovedNotes -File $now -Servers $Servers
+    $old = Get-ParametersMovedNotes -File $Before -Servers @($Servers | Where-Object { $tags -notcontains "$($_.serviceTag)" })
+    foreach ($name in @($old.Keys)) {
+        if (-not $notes[$name]) { $notes[$name] = [ordered]@{} }
+        foreach ($list in @($old[$name].Keys)) {
+            if (-not $notes[$name][$list]) { $notes[$name][$list] = [ordered]@{} }
+            foreach ($place in @($old[$name][$list].Keys)) { $notes[$name][$list][$place] = $old[$name][$list][$place] }
+        }
+    }
+    return $notes
+}
+
 # The sections of the file as answers by their key: what a later run proposes, and what the task reads back. A
 # value that the file does not hold has no key. The servers are taken in the order of their list: the number that
 # the file gives each one is not trusted, so a file that was written by hand cannot stop the step with it.

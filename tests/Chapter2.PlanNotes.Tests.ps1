@@ -1,5 +1,5 @@
 # The notes that steps 12 to 14 keep of a server, when task 9.2 is answered again with other servers (S-PARAM-11), and
-# when step 14 and task 9.2 work at the same time in two windows (S-PARAM-12, S-PARAM-13). The notes stand in the
+# when step 14 and task 9.2 work at the same time in two windows (S-PARAM-12 to S-PARAM-15). The notes stand in the
 # parameters file under the number of the server in the plan, and belong to the server with its service tag. The test goes
 # the whole way: the notes, the questions of task 9.2, and what step 14 then does to the server that took the place. The
 # stand-ins: Helpers/Extra.Server.ps1, Extra.Idrac.ps1 and Extra.Install.ps1: no test reaches a real server or a real
@@ -35,7 +35,7 @@ BeforeAll {
     }
 }
 AfterAll {
-    Remove-Variable -Name HVWho, HVIdrac, HVInstall, HVServers, HVServerReads, HVKnown, HVEnded, HVSwap -Scope Global -ErrorAction SilentlyContinue
+    Remove-Variable -Name HVWho, HVIdrac, HVInstall, HVServers, HVServerReads, HVKnown, HVEnded, HVSwap, HVGone -Scope Global -ErrorAction SilentlyContinue
     Restore-HVEnvironment
 }
 
@@ -129,6 +129,50 @@ Describe 'Task 9.2 answered again: what is noted of a server goes with its servi
         $row = @($run.Rows | Where-Object { $_.Id -eq '14.3' })[0]
         "$($row.Result): $($row.Detail)" | Should -Match '\ASKIP: AZN-01 was installed by this wizard \(.* UTC\), and its new system answers at 10\.10\.50\.11'
         @($global:HVInstall.Sent) | Should -BeNullOrEmpty
+    }
+
+    # Given server 1, which this wizard installed, and task 9.2 open in this window; When task 9.2 in another window takes that
+    # server out of the plan meanwhile, and this window then saves its answers with it; Then the file says again that it was
+    # installed and how it was called, beside what it says of the other server; and task 14.3 is left out for it; So that two
+    # windows with two answers never offer to shut a finished server down; As measured by the lists in the file and the row.
+    It 'S-PARAM-14: a server that another window took out of the plan, and this one puts back, keeps what was noted of it' {
+        $names = [ordered]@{ namesToday = [ordered]@{ '1' = 'OLD-N1'; '2' = 'OLD-N2' } }
+        Save-ChapterTwoParameters -Sections ([ordered]@{ prepare = $names; install = [ordered]@{ bootDisks = [ordered]@{ '1' = 5; '2' = 3 } } })
+        Save-InstallServerDone -Index '1'
+        $done = "$((Get-InstallKept).done.'1')"
+        $global:HVSwap = @(2)
+        Mock Test-ChapterTwoAzureWindow { if ($global:HVSwap) { Set-NotesOtherWindow -Numbers $global:HVSwap; $global:HVSwap = $null }; $false }
+        (Set-NotesServers -Numbers 1, 2).Rows[0].Result | Should -Be 'OK'
+        $global:HVSwap | Should -BeNullOrEmpty -Because 'the other window saved its plan meanwhile'
+        Get-NotesText | Should -Be "OLD-N1+OLD-N2|5+3|+|+|$done+"
+        $global:HVServers = @{}
+        $global:HVInstall.Answers = $true
+        $global:HVAnswers.Clear()
+        $run = Invoke-HVEntryRun -Key 14 -Ids '14.1', '14.3' -Answers '1', 'y', 'root', 'ABC1231'
+        "$(@($run.Rows | Where-Object { $_.Id -eq '14.3' })[0].Result)|$(@($global:HVInstall.Sent).Count)" | Should -Be 'SKIP|0'
+    }
+
+    # Given an install of server 1 that this wizard began, and task 9.2 in which the two servers change places; When the file
+    # cannot be read at the moment before it is written, for another window is putting its own text in its place; Then the notes
+    # go with their server all the same, from what the file held before the questions, and step 14 names no install for the
+    # server that took the place; So that no server is switched off hard on a note of another one; As measured by the lists in
+    # the file.
+    It 'S-PARAM-15: a file that cannot be read for a moment, before task 9.2 writes it, leaves no note in the wrong place' {
+        $when = [DateTime]::UtcNow.AddMinutes(-50).ToString('yyyy-MM-dd HH:mm') + ' UTC'
+        $names = [ordered]@{ namesToday = [ordered]@{ '1' = 'OLD-N1' } }
+        Save-ChapterTwoParameters -Sections ([ordered]@{ prepare = $names; install = [ordered]@{ started = [ordered]@{ '1' = $when } } })
+        $global:HVGone = 0
+        $script:Asked = ${function:Read-ParametersAll}
+        $script:State = ${function:Get-ChapterTwoFileState}
+        Mock Read-ParametersAll { & $script:Asked -Bag $Bag; $global:HVGone = 1 }
+        Mock Get-ChapterTwoFileState {
+            if ($global:HVGone -eq 1) { $global:HVGone = 2; return @{ State = 'none'; Sections = [ordered]@{}; Why = '' } }
+            return (& $script:State -Path $Path)
+        }
+        (Set-NotesServers -Numbers 2, 1).Rows[0].Result | Should -Be 'OK'
+        $global:HVGone | Should -Be 2 -Because 'one read after the questions found no file'
+        Get-NotesText | Should -Be "+OLD-N1|+|+|+$when|+"
+        "$([bool](Get-InstallServerStarted -Index '1'))|$([bool](Get-InstallServerStarted -Index '2'))" | Should -Be 'False|True'
     }
 
     # Given an install of server 1 that runs in one window; When task 9.2 is answered in another window meanwhile, so that the two
