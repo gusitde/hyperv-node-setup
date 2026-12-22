@@ -59,6 +59,7 @@ function global:Install-HVWhoMocks {
 # The directory: its accounts (each with the identifier that tells two names of one account apart), its domain, the
 # place of this server, and the units below a place.
 function global:Install-HVWhoDirectoryMocks {
+    Mock Get-ChapterTwoDirectoryObject { throw "test guard: no test reads the access list of a real object ($Path)" }
     Mock Get-ADUser {
         $name = [regex]::Match("$Filter", "'([^']+)'").Groups[1].Value -replace '@.*$', ''
         if (-not $global:HVWho.Users.ContainsKey($name)) { return @() }

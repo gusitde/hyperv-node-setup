@@ -42,6 +42,13 @@ function Get-ChapterTwoUnitMismatch {
     return "the OU $path of task 9.2 does not lie in the place $($d.unitPlace) of task 7.2: $again"
 }
 
+# Where an OU that cannot be used is chosen again: task 7.2 names one that was made beforehand, task 9.2 every other.
+function Get-ChapterTwoUnitAgain {
+    param([bool]$MadeBefore)
+    if ($MadeBefore) { return 'Choose the OU again in task 7.2, then task 9.2' }
+    return 'Choose the OU again in task 9.2'
+}
+
 # A line about a read of the directory that failed: the name is then typed.
 function Write-ParametersUnread {
     param([string]$What, $Problem)
@@ -58,7 +65,7 @@ function Get-ParametersUnitsThere {
     catch { Write-ParametersUnread -What "The OUs in $Place" -Problem $_; return @() }
     $free = @(); $busy = @()
     foreach ($path in $paths) {
-        $name = ("$path" -split '(?<!\\),')[0] -replace '\AOU=', ''
+        $name = Get-ChapterTwoUnitName -Path $path
         try { $why = Get-WhoUnitThereDoubt -Path $path } catch { $why = 'not read' }
         if (-not $why) { $free += $name } else { $busy += $name }
     }

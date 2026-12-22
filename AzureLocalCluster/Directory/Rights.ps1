@@ -34,6 +34,30 @@ function Get-ChapterTwoDirectoryAllows {
     return @($mine | ForEach-Object { & $one $_ })
 }
 
+# The security identifier of the owner of an object of the directory: whoever made it (for one of the domain's
+# administrators, their group), or whoever took it over. The owner may always change the access list of the object.
+function Get-ChapterTwoOwner {
+    param([string]$Path)
+    $entry = Get-ChapterTwoDirectoryObject -Path $Path
+    $entry.psbase.Options.SecurityMasks = [System.DirectoryServices.SecurityMasks]::Owner
+    return "$($entry.psbase.ObjectSecurity.GetOwner([System.Security.Principal.SecurityIdentifier]).Value)"
+}
+
+# True when the entries of an access list give a right to an account, read in the order in which the directory reads
+# them: what is set on the object itself before what comes from above, and in each of the two what denies before what
+# allows. $Sids: every identifier by which the directory knows the account. $Want: the right, as the table of
+# Parameters/Prepared.ps1 writes one.
+function Test-ChapterTwoRightGiven {
+    param([object[]]$Rules, [string[]]$Sids, $Want)
+    $mine = @($Rules | Where-Object { $_ -and $Sids -contains "$($_.IdentityReference.Value)" })
+    foreach ($above in $false, $true) {
+        $part = @($mine | Where-Object { [bool]$_.IsInherited -eq $above })
+        if (Test-PreparedRightDenied -Entries @($part | Where-Object { "$($_.AccessControlType)" -eq 'Deny' }) -Want $Want) { return $false }
+        if (Test-PreparedRightHeld -Entries @($part | Where-Object { "$($_.AccessControlType)" -eq 'Allow' }) -Want $Want) { return $true }
+    }
+    return $false
+}
+
 # The name of an account as Windows writes it (DOMAIN\name), from its security identifier.
 function Get-ChapterTwoAccountName {
     param([string]$Sid)

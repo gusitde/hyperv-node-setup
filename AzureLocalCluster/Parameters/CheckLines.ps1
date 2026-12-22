@@ -17,7 +17,7 @@ $script:CheckTexts = [ordered]@{ 'P-1' = 'Every value of the file keeps its rule
     'P-12' = 'The gateway answers'
     'P-13' = 'Every DNS server answers and knows the domain'
     'P-14' = 'Every iDRAC answers at its address'
-    'P-15' = 'The OU that is there already holds no computer'
+    'P-15' = 'The OU that is there already holds no computer and no OU'
     'P-16' = 'The deployment account that is there already is in the OU, enabled, its password never expiring'
     'P-17' = 'The OU is prepared as Microsoft''s tool prepares it: the rights of the account, the policies blocked' }
 
@@ -115,8 +115,11 @@ function Get-CheckDirectoryLines {
     $unit = "$($File.cluster.unitPath)"
     $account = "$($File.cluster.deploymentAccount)"
     $unitRead = {
-        if (-not (Test-ChapterTwoDirectoryPath -Path $place)) { "the place $place is not there" }
+        $doubt = Get-ChapterTwoUnitPathDoubt -Path $unit
+        if ($doubt) { return "the unit $unit cannot be used: $doubt" }
+        if (-not (Test-ChapterTwoDirectoryPath -Path $place)) { return "the place $place is not there" }
         if (Test-ChapterTwoDirectoryPath -Path $unit) { "the unit $unit is there already" }
+        Get-ChapterTwoNamesakeDoubt -Namesakes @(Get-ChapterTwoUnitNamesakes -Path $unit) | Where-Object { $_ }
     }
     $doUnit = 'Task 7.2 names the place and task 9.2 the unit. A unit that an earlier try left is removed first.'
     Get-CheckLineRead -Id 'P-6' -Read $unitRead -Good "the place is there, and it holds no unit $($File.cluster.unit)" -Do $doUnit

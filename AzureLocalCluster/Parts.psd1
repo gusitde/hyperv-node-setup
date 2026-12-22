@@ -46,6 +46,7 @@
         'Form/AzureStep.ps1',
         'Form/DeployStep.ps1',
         'Form/Directory.ps1',
+        'Form/DirectoryMay.ps1',
         'Form/DirectoryStep.ps1',
         'Form/Formed.ps1',
         'Form/Ports.ps1',

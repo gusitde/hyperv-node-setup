@@ -8,7 +8,8 @@
 # AZN-01 is registered and connected in Azure, the vault is not there, no role is given; the window is signed in.
 function global:Set-HVForm {
     $directory = @{ Unit = $false; Blocks = $false; Account = $null; Rights = 0; MayMake = $true; Password = ''; ToolFails = ''; Asked = 0; Behind = 0
-        Computers = @(); Calls = [System.Collections.Generic.List[string]]::new(); ToolFailsOnce = '' }
+        Computers = @(); Units = @(); Namesakes = @(); Calls = [System.Collections.Generic.List[string]]::new(); ToolFailsOnce = ''; ToolStops = ''
+        Owner = 'S-1-5-21-1-2-3-500'; Rules = @(); Groups = @('S-1-5-32-544', 'S-1-5-21-1-2-3-513') }
     $azure = @{ SignedIn = 'helper@partner.example'; SignIns = 0; Service = '99999999-0000-0000-0000-000000000009'
         Machines = @{ 'AZN-01' = @{ Status = 'Connected'; Identity = 'aaaaaaaa-0000-0000-0000-000000000001' } }
         Vault = @{ State = 'free'; Rbac = $true; Body = '' }; Roles = @{}; Secrets = @{}; Kinds = @{}; RoleLag = 0; Refuses = 0
@@ -40,16 +41,29 @@ function global:Install-HVFormRightsMock {
     }
 }
 
+# Who may make what is missing: the answer of the world (MayMake); or, with -Real, the wizard's own reading of it, from
+# the owner of the unit, its access list and the groups of the account that runs the wizard.
+function global:Install-HVFormMayMocks {
+    param([switch]$Real)
+    Mock Get-ChapterTwoRunningGroups { @($global:HVForm.Directory.Groups) }
+    Mock Get-ChapterTwoOwner { "$($global:HVForm.Directory.Owner)" }
+    Mock Get-PreparedRules { @($global:HVForm.Directory.Rules) }
+    if (-not $Real) { Mock Test-FormDirectoryMayMake { [bool]$global:HVForm.Directory.MayMake } }
+}
+
 # The mocks of the directory: the reads answer from the world, and Microsoft's tool makes the unit and the account.
 function global:Install-HVFormDirectoryMocks {
+    param([switch]$RealMay)
     Mock Get-ChapterTwoToolState { @($script:ChapterTwoTools | ForEach-Object { @{ Tool = $_; State = 'there'; Text = 'there' } }) }
     Mock Test-ChapterTwoDirectoryPath { [bool]$global:HVForm.Directory.Unit }
     Mock Test-FormUnitBlocks { [bool]$global:HVForm.Directory.Blocks }
     Mock Get-ChapterTwoUnitComputers { @($global:HVForm.Directory.Computers) }
+    Mock Get-ChapterTwoUnitsBelow { @($global:HVForm.Directory.Units) }
+    Mock Get-ChapterTwoUnitNamesakes { @($global:HVForm.Directory.Namesakes) }
     Mock Get-FormDirectoryAccount { $global:HVForm.Directory.Account }
     Mock Get-FormUnitRights { [int]$global:HVForm.Directory.Rights }
     Install-HVFormRightsMock
-    Mock Test-FormDirectoryMayMake { [bool]$global:HVForm.Directory.MayMake }
+    Install-HVFormMayMocks -Real:$RealMay
     Mock Test-FormAccountSecret {
         $global:HVForm.Directory.Asked++
         if ($global:HVForm.Directory.Behind -gt 0) { $global:HVForm.Directory.Behind--; return $false }
@@ -60,21 +74,39 @@ function global:Install-HVFormDirectoryMocks {
     Install-HVFormTypedMock
 }
 
+# An object of the directory in memory, for the reads of the wizard to run on for real: its owner and its access list, as
+# Windows writes them in one text (SDDL). $List: the entries, each in its brackets, in their order.
+function global:New-HVDirectoryObject {
+    param([string]$Owner, [string]$List)
+    if (-not ('HVDirectoryObject' -as [type])) {
+        Add-Type -TypeDefinition ('public class HVDirectoryOptions { public object SecurityMasks; } public class HVDirectoryObject ' +
+            '{ public HVDirectoryOptions Options = new HVDirectoryOptions(); public object ObjectSecurity; }')
+    }
+    $security = New-Object System.DirectoryServices.ActiveDirectorySecurity
+    $security.SetSecurityDescriptorSddlForm("O:$($Owner)G:S-1-5-21-1-2-3-513D:AI$List")
+    $object = New-Object HVDirectoryObject
+    $object.ObjectSecurity = $security
+    return $object
+}
+
 # Microsoft's tool for the directory: it makes the unit, and the account when it is not there, and gives the rights.
 # ToolFails: what it says when it fails, each time. ToolFailsOnce: what its first run says after it made the unit
-# (a domain controller that does not have the new unit yet); its second run completes it.
+# (a domain controller that does not have the new unit yet); its second run completes it. ToolStops: what its first run
+# says after it made the unit and the account, before it gave the account its rights.
 function global:Install-HVFormToolMock {
     Mock New-HciAdObjectsPreCreation {
         $d = $global:HVForm.Directory
         $d.Calls.Add("make $AsHciOUName for $($AzureStackLCMUserCredential.UserName)")
         if ($d.ToolFails) { throw $d.ToolFails }
+        if (-not $d.Unit) { $d.Owner = 'SID-' + ("$($global:HVWho.Runs)" -split '\\')[-1] }
         if ($d.ToolFailsOnce -and $d.Calls.Count -eq 1) { $d.Unit = $true; $d.Blocks = $true; throw $d.ToolFailsOnce }
-        $d.Unit = $true; $d.Blocks = $true; $d.Rights = 4
+        $d.Unit = $true; $d.Blocks = $true; $d.Rights = 4 * [int](-not $d.ToolStops)
         # as Microsoft's tool does: an account that is in the unit already is kept, and its password is not changed
         if (-not $d.Account) {
             $d.Password = $AzureStackLCMUserCredential.GetNetworkCredential().Password
             $d.Account = @{ Place = "CN=$($AzureStackLCMUserCredential.UserName),$AsHciOUName"; Enabled = $true; Sid = 'S-1-5-21-1-2-3-4444' }
         }
+        if ($d.ToolStops) { $said = $d.ToolStops; $d.ToolStops = ''; throw $said }
         # each line is written one after the other; the count of the console lines at each says what was shown before it
         $d.ShownAt = @($global:HVLines.Count)
         'The unit was made.'

@@ -109,7 +109,7 @@ Describe 'Step 9 with an OU and an account that are there already' {
         $run = Invoke-HVChkRun
         $run.Rows[0].Detail | Should -Be '14 of 14 lines are OK'
         $text = Get-HVChkText
-        $text | Should -Match 'OK P-15 the OU OU=AZL-NEW,OU=Servers,DC=corp,DC=example is there and holds no computer account\.'
+        $text | Should -Match 'OK P-15 the OU OU=AZL-NEW,OU=Servers,DC=corp,DC=example is there, and holds no computer account and no OU\.'
         $text | Should -Match 'OK P-16 azl-new-deploy is in the OU, enabled, and its password never expires\.'
         $text | Should -Match 'OK P-17 the three rights of the account are there, and the OU blocks the policies from above\.'
         $text | Should -Not -Match 'P-6 |P-7 '
@@ -127,7 +127,8 @@ Describe 'Step 9 with an OU and an account that are there already' {
         Mock Get-PreparedState { $global:HVThere }
         $null = Invoke-HVChkRun
         $text = Get-HVChkText
-        $text | Should -Match 'FAIL P-15 MISSING: the OU OU=AZL-NEW,OU=Servers,DC=corp,DC=example holds 1 computer account\(s\): OLD-N1\.'
+        $busy = 'cannot be used: it holds 1 computer account\(s\), like OLD-N1\. Microsoft wants an OU for each system: move them out, or: Choose the OU again'
+        $text | Should -Match "FAIL P-15 MISSING: the OU OU=AZL-NEW,OU=Servers,DC=corp,DC=example $busy in task 9\.2\."
         $elsewhere = 'azl-new-deploy lies in CN=azl-new-deploy,OU=People,DC=corp,DC=example, not in the OU: move it into the OU; the password'
         $text | Should -Match "FAIL P-16 MISSING: $elsewhere"
         $text | Should -Match 'WARN P-17 NOT CHECKED: the OU or the account in it is not there'
@@ -135,7 +136,7 @@ Describe 'Step 9 with an OU and an account that are there already' {
         Set-ThereState -More @{ Missing = @('read every property'); Blocks = $false }
         $null = Invoke-HVChkRun
         Get-HVChkText | Should -Match ("FAIL P-17 MISSING: azl-new-deploy may not read every property; the OU does not block the policies from above\. " +
-            "Step 15 adds it with Microsoft's tool, run as a domain administrator, after its question")
+            "Step 15 adds it with Microsoft's tool, after its question, run by a domain administrator or by an account with the rights on the OU")
     }
 
     # Given the access list as Microsoft's tool writes it, a full control on every kind, one right alone, and a right on
@@ -237,8 +238,9 @@ Describe 'Step 9 with an OU and an account that are there already' {
     # Given an OU that is there already and a new deployment account for it, at a window that runs as a domain
     # administrator; When task 9.3 runs; Then P-15, P-7 (the name is free) and P-17 (step 15 makes the account and its
     # rights) read OK, without P-16; a name that an account elsewhere holds reads P-7 MISSING with where it lies, and
-    # P-17 is then NOT CHECKED; and at a window that runs as no domain administrator P-17 reads MISSING, as only one
-    # completes such an OU; So that a new account in a prepared OU reads no false MISSING and no false OK, and a taken
+    # P-17 is then NOT CHECKED; and at a window that runs as no domain administrator P-17 reads MISSING when the account
+    # holds no rights on that OU, OK when it owns the OU, and NOT CHECKED when the OU cannot be read, for step 15 judges
+    # it by the same read; So that a new account in a prepared OU reads no false MISSING and no false OK, and a taken
     # name is found before step 15; As measured by the row and the lines.
     It 'S-PTHERE-8: a new account in an OU that is there already: its name is read free (P-7), and P-16 is not read' {
         Set-HVChkWorld; Install-HVChkMocks -Tools $script:ChapterTwoTools
@@ -258,11 +260,19 @@ Describe 'Step 9 with an OU and an account that are there already' {
         $taken = 'FAIL P-7 MISSING: Active Directory has an account azl-new-deploy already, in CN=azl-new-deploy,OU=People,DC=corp,DC=example\.'
         Get-HVChkText | Should -Match $taken
         Get-HVChkText | Should -Match 'WARN P-17 NOT CHECKED: the OU or the name of the account is not right yet \(P-15, P-7\)'
-        $global:HVLines.Clear()
         Set-ThereState -More @{ Account = $false; Inside = $false }
         Mock Test-ChapterTwoRunningAdmin { $false }
-        $null = Invoke-HVChkRun
-        $none = 'FAIL P-17 MISSING: the account azl-new-deploy is new, and only a domain administrator makes it in an OU that was there already'
-        Get-HVChkText | Should -Match $none
+        Mock Get-ChapterTwoRunningGroups { @() }
+        Mock Get-PreparedRules { @() }
+        Mock Get-ChapterTwoOwner { if ("$($global:HVThere.Owner)" -eq 'unread') { throw 'Access is denied' }; "$($global:HVThere.Owner)" }
+        $new = 'the account azl-new-deploy is new'
+        $says = @{ 'SID-somebody' = "FAIL P-17 MISSING: $new, and the account of this window holds no rights to make it in an OU that was there already"
+            'SID-admin' = "OK P-17 $($new): step 15 makes it in the OU"; 'unread' = 'WARN P-17 NOT CHECKED: it could not be read: Access is denied' }
+        foreach ($owner in @($says.Keys)) {
+            $global:HVThere.Owner = $owner
+            $global:HVLines.Clear()
+            $null = Invoke-HVChkRun
+            Get-HVChkText | Should -Match $says[$owner] -Because "the owner of the OU is $owner"
+        }
     }
 }

@@ -102,13 +102,12 @@ function Read-WhoUnitKind {
     param([string]$Path)
     $new = @{ Place = $Path; Unit = ''; There = $false; Path = '' }
     if ($Path -notlike 'OU=*') { return $new }
-    $parts = $Path -split '(?<!\\),', 2
-    $name = $parts[0] -replace '\AOU=', ''
+    $name = Get-ChapterTwoUnitName -Path $Path
     $options = @("A place: step 15 makes a new OU for the cluster in $name", "The OU of the new cluster: $name was made for it beforehand")
     $pick = Read-Choice -Question "What is the OU $name for the new cluster?" -Options $options -Default 0
     if ($pick -lt 0) { throw 'no answer came for the OU' }
     if ($pick -eq 0) { return $new }
-    return @{ Place = $parts[1]; Unit = $name; There = $true; Path = $Path }
+    return @{ Place = (Get-ChapterTwoPlaceAbove -Path $Path); Unit = $name; There = $true; Path = $Path }
 }
 
 # Why an OU made beforehand cannot be the OU of the new cluster, or '': its path holds a character that the deployment
@@ -118,15 +117,11 @@ function Read-WhoUnitKind {
 # never taken. Throws when the directory cannot be read.
 function Get-WhoUnitThereDoubt {
     param([string]$Path)
-    $doubt = Get-ChapterTwoUnitPlaceDoubt -Path $Path
+    $doubt = Get-ChapterTwoUnitPathDoubt -Path $Path
+    if (-not $doubt) { $doubt = Get-ChapterTwoUnitPlaceDoubt -Path $Path }
+    if (-not $doubt) { $doubt = Get-ChapterTwoBelowDoubt -Units @(Get-ChapterTwoUnitsBelow -Place $Path) }
     if ($doubt) { return $doubt }
-    $rule = "$((Get-ParametersUnitCheck -Value ((("$Path" -split '(?<!\\),', 2)[0]) -replace '\AOU=', '')).Doubt)"
-    if ($rule) { return $rule }
-    $below = @(Get-ChapterTwoUnitsBelow -Place $Path)
-    if ($below.Count -gt 0) { return "it holds $($below.Count) OU(s) below it: Microsoft's tool would block the policies from above for them too" }
-    $computers = @(Get-ChapterTwoUnitComputers -Unit $Path)
-    if ($computers.Count -eq 0) { return '' }
-    return "it holds $($computers.Count) computer account(s), like $(@($computers | Select-Object -First 3) -join ', ')"
+    return (Get-ChapterTwoComputersDoubt -Computers @(Get-ChapterTwoUnitComputers -Unit $Path))
 }
 
 # The OU of the new cluster: the place where step 15 makes it, or the OU made for it beforehand. An OU made beforehand

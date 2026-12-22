@@ -80,13 +80,15 @@ function Get-ParametersTagCheck {
 
 # The name of the unit of the new cluster in Active Directory: one name, not a path. Microsoft's tool for the unit
 # takes none of & " ' < >; a comma, an equals sign and the other signs of a path would have to be written in another
-# way inside a path, so they are not taken either.
+# way inside a path, and so would a space at the start or the end: they are not taken either. So the path of the unit
+# is its name in its place, sign by sign.
 function Get-ParametersUnitCheck {
     param([string]$Value, $Bag, [int]$Index)
     $doubt = ''
     if ($Value.Length -gt 64 -or $Value -match '[&"''<>,=+;#\\/\p{Cc}]') {
         $doubt = 'the name of a unit has 1 to 64 characters and none of & " '' < > , = + ; # \ /. It is a name, not a path'
     }
+    if ($Value -match '\A\s|\s\z') { $doubt = 'the name of a unit has no space at its start or its end' }
     return (New-ParametersCheck -Value $Value -Doubt $doubt)
 }
 
