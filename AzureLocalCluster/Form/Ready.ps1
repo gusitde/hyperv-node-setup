@@ -11,23 +11,26 @@
 $script:FormExtensionTypes = @('LcmController', 'DeviceManagementExtension', 'TelemetryAndDiagnostics', 'EdgeRemoteSupport')
 
 # True when an address answers: to a ping, or to the question of the network who holds it (a system that does not
-# answer a ping still answers that one, when it stands in the network of this server).
+# answer a ping still answers that one, when it stands in the network of this server). It is the look of task 9.3.
 function Test-FormAddressUsed {
     param([string]$Address)
-    if (Test-Connection -ComputerName $Address -Count 1 -Quiet -ErrorAction SilentlyContinue) { return $true }
-    $near = @(Get-NetNeighbor -IPAddress $Address -ErrorAction SilentlyContinue | Where-Object { "$($_.State)" -in 'Reachable', 'Permanent' })
-    return ($near.Count -gt 0)
+    return [bool](Get-ChapterTwoAddressAnswer -Address $Address)
 }
 
 # Throws when one of the addresses for the cluster's services is in use: Azure gives them to the cluster's own
 # services, and a deployment hangs on an address that somebody else holds. That nobody answers means free only when this
-# server stands in their network itself: from another one a machine that answers no ping does not show (as in task 9.3).
+# server stands in their network itself: from another one a machine that answers no ping does not show (as in task 9.3). A
+# look that failed says no more than one from another network.
 function Assert-FormAddressesFree {
     param($Plan)
-    $used = @(Get-FormServiceAddresses -Plan $Plan | Where-Object { Test-FormAddressUsed -Address $_ })
+    $used = @()
+    $near = $true
+    foreach ($address in @(Get-FormServiceAddresses -Plan $Plan)) {
+        try { if (Test-FormAddressUsed -Address $address) { $used += $address } } catch { $near = $false }
+    }
     if ($used.Count -eq 0) {
         $quiet = "The addresses $($Plan.First) to $($Plan.Last) answer nobody"
-        try { $near = Test-ChapterTwoOnNetwork -Address "$($Plan.First)" } catch { $near = $false }
+        try { $near = $near -and (Test-ChapterTwoOnNetwork -Address "$($Plan.First)") } catch { $near = $false }
         if ($near) { Write-Line 'OK' "$($quiet): they are free."; return }
         $far = 'but a machine there that answers no ping does not show from this server'
         Write-ChapterTwoWrapped -Status 'WARN' -Text "$quiet, $($far): ask the people who keep these addresses whether they are free."
