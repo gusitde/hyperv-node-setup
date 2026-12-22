@@ -183,7 +183,7 @@
             )
             What = @(
                 'optional, and only for storage through Dell switches with SmartFabric OS10. After your yes',
-                'it asks which two ports of AZL-N1 carry the storage (of the ports that task 13.5 heard on a',
+                'it asks which two ports of this server carry the storage (of the ports task 13.5 heard on a',
                 'switch), and for each switch its address and the account that signs in. It starts the',
                 'OpenSSH client of Windows: on the first contact ssh shows the fingerprint of the switch and',
                 'you say whether it is the right one, and ssh asks the password itself. The wizard does not',
