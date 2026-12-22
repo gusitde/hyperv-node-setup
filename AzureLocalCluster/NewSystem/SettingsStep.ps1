@@ -59,7 +59,7 @@ function Read-NewTimeSources {
     $proposed = @($network.dnsServers | ForEach-Object { "$_" } | Where-Object { $_ }) -join ' '
     Write-Explain @('The new system takes its time from the servers that you name: as a rule the domain controllers.',
         "Proposed: the DNS servers of the parameters ($proposed). Enter takes them.")
-    $typed = "$(Read-Answer '  The time sources (names or addresses, with a space between)')".Trim()
+    $typed = "$(Read-Answer '  The time sources, with a space between them, like dc01.corp.example 10.10.50.10')".Trim()
     if (-not $typed) { $typed = $proposed }
     $list = @($typed -split '[\s,;]+' | Where-Object { $_ })
     $bad = @($list | Where-Object { $_ -notmatch '\A[A-Za-z0-9][A-Za-z0-9.\-]*\z' })

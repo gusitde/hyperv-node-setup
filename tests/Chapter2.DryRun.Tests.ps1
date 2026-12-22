@@ -1,4 +1,4 @@
-# Chapter 2 as a dry run (S-C2DRY-1 to S-C2DRY-10): the page of Setup-AzureLocalCluster.ps1, its eleven steps (7 to 17)
+# Chapter 2 as a dry run (S-C2DRY-1 to S-C2DRY-10): the page of Setup-AzureLocalCluster.ps1, its twelve steps (7 to 18)
 # and their tasks, shown and asked as they will be, with nothing changed. The tasks are data (AzureLocalCluster/Steps);
 # how a task is shown, asked and listed is the shared code of the module HyperVNode.
 
@@ -23,9 +23,9 @@ Describe 'Chapter 2 as a dry run' {
         Install-HVMocks
     }
 
-    It 'S-C2DRY-1: every step from 7 to 17 has its tasks, numbered in order, each with what, why, command and read back' {
+    It 'S-C2DRY-1: every step from 7 to 18 has its tasks, numbered in order, each with what, why, command and read back' {
         $entries = @(Get-ChapterTwoEntries)
-        @($entries | ForEach-Object { [int]$_.Key }) | Should -Be @(7..17)
+        @($entries | ForEach-Object { [int]$_.Key }) | Should -Be @(7..18)
         foreach ($entry in $entries) {
             $ids = @($entry.Tasks | ForEach-Object { "$($_.Id)" })
             $ids | Should -Be @(1..$ids.Count | ForEach-Object { "$($entry.Key).$_" })
@@ -35,7 +35,7 @@ Describe 'Chapter 2 as a dry run' {
                 @($step.Why).Count | Should -BeGreaterThan 0 -Because "$($step.Id) Why"
             }
         }
-        @($entries | ForEach-Object { @($_.Tasks).Count } | Measure-Object -Sum).Sum | Should -Be 69
+        @($entries | ForEach-Object { @($_.Tasks).Count } | Measure-Object -Sum).Sum | Should -Be 73
     }
 
     It 'S-C2DRY-2: a task with a typed word other than yes names what is typed, and a task without a question has no word' {
@@ -45,11 +45,11 @@ Describe 'Chapter 2 as a dry run' {
         }
     }
 
-    It 'S-C2DRY-3: the page lists the eleven steps under the numbers 7 to 17 and X, and Enter starts none of them' {
+    It 'S-C2DRY-3: the page lists the twelve steps under the numbers 7 to 18 and X, and Enter starts none of them' {
         Set-HVAnswers @('', '', '')
         Read-ChapterTwoChoice | Should -Be 0
         $text = Get-C2Text
-        foreach ($key in 7..17) { $text | Should -Match ("(?m)^\s+$key\) ") }
+        foreach ($key in 7..18) { $text | Should -Match ("(?m)^\s+$key\) ") }
         $text | Should -Match '(?m)^\s+X\) Exit'
         $text | Should -Not -Match 'choice # \['
         Set-HVAnswers @('13')
@@ -112,7 +112,7 @@ Describe 'Chapter 2 as a dry run' {
         $want = @('7.1', '7.2', '7.3', '7.4', '7.5', '7.6', '7.7', '7.8', '8.1', '8.2', '8.3', '8.4', '8.5', '8.6', '8.7', '8.8', '9.1', '9.2', '9.3', '9.4')
         $want += @('10.1', '10.2', '10.3', '10.4', '10.5', '11.1', '11.2', '11.3', '11.4', '11.5', '11.6', '12.1', '12.2', '12.3')
         $want += @('13.1', '13.2', '13.3', '13.4', '13.5', '13.6', '14.1', '14.2', '14.3', '14.4', '14.5', '14.6', '14.7', '14.8', '14.9')
-        $real | Should -Be ($want + @('15.1', '15.2', '15.3', '15.4', '15.5', '15.6', '16.1'))
+        $real | Should -Be ($want + @('15.1', '15.2', '15.3', '15.4', '15.5', '15.6', '16.1', '18.1', '18.2', '18.3', '18.4'))
         $verbs = 'Remove|Set|Add|Clear|Stop|Suspend|Resume|Register|Unregister|Disable|Enable|Grant|Rename|Install|Restart|Invoke|Move|Copy|New'
         $verbs += '|Mount|Dismount|Reset|Update'
         # The wizard's own functions with such a verb: Clear-PendingInput drops keys that were typed ahead of a question.
@@ -133,20 +133,20 @@ Describe 'Chapter 2 as a dry run' {
             'New-ParametersCheck', 'Invoke-CheckStep', 'Invoke-ChapterTwoOnServer', 'Invoke-ServerStep', 'Invoke-HardwareStep',
             'Invoke-ChapterTwoChecker', 'Invoke-FirewallStep', 'Invoke-ReadinessStep', 'Invoke-IdracStep', 'Invoke-SettingsStep',
             'Set-ChapterTwoIdracSystem', 'Invoke-CablesStep', 'Enable-ChapterTwoPortAgents', 'Disable-ChapterTwoPortAgents', 'Invoke-ClusterStep',
-            'Invoke-DrainCheckStep', 'Invoke-DrainRecordStep', 'Invoke-DrainPauseStep', 'Invoke-DrainVerifyStep', 'Invoke-DrainResumeStep',
-            'Invoke-HandCheckStep', 'Invoke-HandServerStep', 'Invoke-HandStaysStep',
-            'Set-DrainPausePlan', 'Set-DrainRecordPaused', 'Set-DrainPlacementPlan', 'Set-DrainResumePlan', 'Invoke-ChapterTwoDrainPause',
-            'Invoke-ChapterTwoDrainResume', 'Invoke-ChapterTwoPlacementOut', 'Invoke-ChapterTwoPlacementIn', 'Invoke-InstallShutStep',
-            'Invoke-InstallShutInside',
+            'Invoke-InstallShutStep', 'Invoke-InstallShutInside',
             'Set-InstallShutPlan', 'Invoke-InstallMediaStep', 'Set-InstallMediaPlan', 'Invoke-InstallRunStep', 'Set-InstallRunPlan',
             'Set-InstallShutRead', 'Set-InstallShutBlind', 'Invoke-ChapterTwoOnNewServer', 'Set-NewSettingsPlan', 'Invoke-NewSettingsStep',
             'Set-NewDrivesPlan', 'Invoke-NewDrivesStep', 'Invoke-NewVerifyStep', 'Set-NewArcPlan', 'Invoke-NewArcStep',
             'Reset-WindowContext', 'Reset-ChapterTwoInstallFiles', 'Reset-ChapterTwoInstallLeft', 'Reset-InstallServerStarted',
-            'Reset-InstallServerDone', 'Set-FormDirectoryPlan', 'Invoke-FormDirectoryStep', 'New-FormDirectoryObjects', 'Set-FormAzurePlan',
-            'Invoke-FormAzureStep', 'New-FormVault', 'Add-FormRole', 'Add-FormRoles', 'Set-FormSecret', 'New-FormIntent',
+            'Reset-InstallServerDone', 'Set-FormDirectoryPlan', 'Invoke-FormDirectoryStep', 'Invoke-FormDirectoryTool',
+            'New-FormDirectoryObjects', 'Set-FormAzurePlan', 'Invoke-FormAzureStep', 'New-FormVault', 'Add-FormRole', 'Add-FormRoles',
             'New-FormHostNetwork', 'New-FormDeploymentData', 'New-FormSettingsBody', 'Set-FormValidatePlan', 'Invoke-FormValidateStep',
-            'Set-FormDeployAsk', 'Set-FormDeployPlan', 'Invoke-FormDeployStep', 'New-FormDeployBody', 'Set-FormFormedPlan',
-            'Invoke-FormVerifyStep', 'Invoke-FormPlacesStep')
+            'Set-FormDeployAsk', 'Set-FormDeployPlan', 'Invoke-FormDeployStep', 'New-FormDeployBody', 'Set-FormFormedPlan', 'Set-FormSecret',
+            'Invoke-FormVerifyStep', 'Invoke-FormPlacesStep', 'New-FormIntent') + @($global:HVAcrossOwn) + @($global:HVDrainOwn)
+        # This list can never hide a command of Windows or Azure: the text of every name on it lies in a file of the wizard, not of
+        # its tests, and is read below as well. The one exception makes an object in memory.
+        $lies = "\A$([regex]::Escape($global:HVRoot))\\(AzureLocalCluster|HyperVNode)\\"
+        @($ours | Where-Object { $_ -ne 'New-Object' -and "$((Get-Command -Name $_).ScriptBlock.File)" -notmatch $lies }) | Should -BeNullOrEmpty
         # A command of Windows that changes something is CALLED in one part only, the install of the tools, and there are exactly
         # three. The parser of PowerShell finds the calls: a command that a text only names (the command line a task shows) is none.
         $found = @{}
@@ -197,7 +197,8 @@ Describe 'Chapter 2 as a dry run' {
         # also sets the subscription that this window works in); and the one part of tasks 15.3 and 15.4 that sends
         # Azure a request: the device record of the registered server, the empty record of the cluster, and the
         # deployment settings, to validate after the question of task 15.3, and to deploy after the name of the
-        # cluster was typed in task 15.4. No other part calls a command that changes.
+        # cluster was typed in task 15.4; and the three parts of step 18 that Helpers/Extra.Across.ps1 names, with what
+        # each may call. No other part calls a command that changes.
         $may = @{ 'Tools/Install.ps1' = @('Install-Module', 'Install-PackageProvider', 'Install-WindowsFeature')
             'Azure/SignIn.ps1' = @('Disable-AzContextAutosave', 'Update-AzConfig'); 'Who/Ask.ps1' = @('Set-AzContext'); 'Parameters/File.ps1' = @('Move-Item')
             'Subscription/Read.ps1' = @('Invoke-AzRestMethod'); 'Azure/Rest.ps1' = @('Invoke-AzRestMethod')
@@ -220,7 +221,7 @@ Describe 'Chapter 2 as a dry run' {
             'NewSystem/ArcStep.ps1' = @('Invoke-AzStackHciArcInitialization')
             'Form/Directory.ps1' = @('New-HciAdObjectsPreCreation')
             'Form/Azure.ps1' = @('Invoke-AzRestMethod', 'New-AzRoleAssignment', 'Set-AzContext', 'Set-AzKeyVaultSecret')
-            'Form/Requests.ps1' = @('Invoke-AzRestMethod') }
+            'Form/Requests.ps1' = @('Invoke-AzRestMethod') } + $global:HVAcrossMay
         foreach ($part in $may.Keys) { @($found[$part]) | Should -Be $may[$part] -Because $part }
         # Chapter 2 sends an iDRAC a change from one part only, the one of the install (Idrac/Change.ps1). Every other part
         # sends nothing but reads: where it sends a request itself, the request names no method, and a request without one
@@ -271,7 +272,7 @@ Describe 'Chapter 2 as a dry run' {
 
     # Given a start of Setup-AzureLocalCluster.ps1 with -Entry and a number of the earlier numbering (20 to 30); When
     # the run reads what it was started with; Then it takes the step that has that work now (27 is 14), -Step wins
-    # when both are given, and no parameter means the page; and the script takes -Step 7 to 17 and -Entry 20 to 30
+    # when both are given, and no parameter means the page; and the script takes -Step 7 to 18 and -Entry 20 to 30
     # and nothing outside them, and its help lists the steps as the page names them; So that a call written for the
     # earlier numbers still runs the same work; As measured by the step taken, the two ranges and the help text.
     It 'S-C2DRY-10: -Entry with an earlier number starts the step that has that work now, and the help lists the steps as the page does' {
@@ -288,7 +289,7 @@ Describe 'Chapter 2 as a dry run' {
             $a = @($p.Attributes | Where-Object { $_.TypeName.Name -eq 'ValidateRange' })[0]
             $ranges[$p.Name.VariablePath.UserPath] = @($a.PositionalArguments | ForEach-Object { [int]$_.Value })
         }
-        $ranges['Step'] | Should -Be @(7, 17)
+        $ranges['Step'] | Should -Be @(7, 18)
         $ranges['Entry'] | Should -Be @(20, 30)
         $help = [System.IO.File]::ReadAllText($file)
         foreach ($entry in @(Get-ChapterTwoEntries)) {

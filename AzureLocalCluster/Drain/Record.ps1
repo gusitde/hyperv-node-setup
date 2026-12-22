@@ -1,8 +1,10 @@
 # The record of a pause, and what task 11.1 shows. The record is the file HyperV-Node.drain.json next to the script:
 # for each cluster, which of its nodes this wizard paused, when, and every VM and role that was on it. "Resume"
-# brings home what the record names; a node that somebody else paused has no record, and the wizard does not resume
-# it. Each cluster has a record of its own: the pause of a node in one cluster never writes over the record of a
-# node in another. The file holds no password.
+# brings home what the record names. A node that somebody else paused has a record only when step 11 took it as it
+# was (paused already and empty): the record then says "found", and nothing to bring home. Each cluster has a record
+# of its own: the pause of a node in one cluster never writes over the record of a node in another. The record of a
+# node that still waits for its return into the VM placement is set aside when another node of its cluster is chosen:
+# it is then kept under the name of the cluster, a slash and the name of the node. The file holds no password.
 
 # The file of the records.
 function Get-ChapterTwoDrainRecordPath {
@@ -16,8 +18,11 @@ function ConvertTo-DrainTime {
     return "$Value"
 }
 
-# One record of the file as the wizard uses it: @{ Cluster; Node; RecordedAt; PausedAt; ResumedAt; InPlacement;
-# Vms; Roles }.
+# One record of the file as the wizard uses it: @{ Cluster; Node; RecordedAt; PauseStartedAt; PausedAt; ResumedAt;
+# PlacementPending; PlacementInAt; WaitEndedAt; ReturnOpen; InPlacement; Vms; Roles; Found }. Found: the node was paused
+# already, by somebody else, when step 11 took it. ReturnOpen: the time of an earlier resume of this node whose return
+# into the VM placement was still open when this record was written. The stamps are written as each part runs
+# (Drain/Standing.ps1).
 function ConvertTo-DrainRecord {
     param([string]$Cluster, $Entry)
     $vms = @()
@@ -26,8 +31,11 @@ function ConvertTo-DrainRecord {
     }
     $roles = @($Entry.roles | Where-Object { $_ } | ForEach-Object { @{ Name = "$($_.name)"; Kind = "$($_.kind)" } })
     return @{ Cluster = $Cluster; Node = "$($Entry.node)"; RecordedAt = (ConvertTo-DrainTime $Entry.recordedAt)
-        PausedAt = (ConvertTo-DrainTime $Entry.pausedAt); ResumedAt = (ConvertTo-DrainTime $Entry.resumedAt)
-        InPlacement = [bool]$Entry.inPlacement; Vms = $vms; Roles = $roles }
+        PauseStartedAt = (ConvertTo-DrainTime $Entry.pauseStartedAt); PausedAt = (ConvertTo-DrainTime $Entry.pausedAt)
+        ResumedAt = (ConvertTo-DrainTime $Entry.resumedAt); PlacementPending = [bool]$Entry.placementPending
+        PlacementInAt = (ConvertTo-DrainTime $Entry.placementInAt); WaitEndedAt = (ConvertTo-DrainTime $Entry.waitEndedAt)
+        ReturnOpen = (ConvertTo-DrainTime $Entry.returnOpen); InPlacement = [bool]$Entry.inPlacement
+        Vms = $vms; Roles = $roles; Found = [bool]$Entry.found }
 }
 
 # Every record of the file, by the name of its cluster in upper case; empty when there is no file, or it cannot be
@@ -50,13 +58,40 @@ function Read-ChapterTwoDrainRecord {
     return (Read-ChapterTwoDrainRecords)["$Cluster".ToUpperInvariant()]
 }
 
+# The name under which the record of a node is set aside. No cluster has a slash in its name.
+function Get-DrainAsideName {
+    param([string]$Cluster, [string]$Node)
+    return "$Cluster/$Node"
+}
+
+# Every record that the file holds for one cluster: its own first, then the ones that were set aside.
+function Read-DrainRecordsOf {
+    param([string]$Cluster)
+    $all = Read-ChapterTwoDrainRecords
+    $mine = "$Cluster".ToUpperInvariant()
+    $keys = @($all.Keys | Where-Object { "$_" -eq $mine -or "$_".StartsWith("$mine/", [System.StringComparison]::Ordinal) } | Sort-Object)
+    return @($keys | ForEach-Object { $all[$_] })
+}
+
+# Sets the record of another node aside while its return into the VM placement is still open: the record of the
+# cluster is about to be written for the node that was chosen now.
+function Save-DrainOpenReturn {
+    param([string]$Cluster, [string]$Node)
+    $old = Read-ChapterTwoDrainRecord -Cluster $Cluster
+    if (-not $old -or -not (Get-DrainReturnTime -Record $old) -or "$($old.Node)" -eq $Node) { return }
+    $old.Cluster = Get-DrainAsideName -Cluster $Cluster -Node "$($old.Node)"
+    Save-ChapterTwoDrainRecord -Record $old
+}
+
 # One record as the file holds it.
 function ConvertTo-DrainEntry {
     param($Record)
     $vms = @($Record.Vms | ForEach-Object { [ordered]@{ name = "$($_.Name)"; id = "$($_.Id)"; state = "$($_.State)"; memoryGB = [double]$_.MemoryGB } })
     $roles = @($Record.Roles | ForEach-Object { [ordered]@{ name = "$($_.Name)"; kind = "$($_.Kind)" } })
-    return [ordered]@{ node = "$($Record.Node)"; recordedAt = "$($Record.RecordedAt)"; pausedAt = "$($Record.PausedAt)"
-        resumedAt = "$($Record.ResumedAt)"; inPlacement = [bool]$Record.InPlacement; vms = $vms; roles = $roles }
+    return [ordered]@{ node = "$($Record.Node)"; recordedAt = "$($Record.RecordedAt)"; pauseStartedAt = "$($Record.PauseStartedAt)"
+        pausedAt = "$($Record.PausedAt)"; resumedAt = "$($Record.ResumedAt)"; placementPending = [bool]$Record.PlacementPending
+        placementInAt = "$($Record.PlacementInAt)"; waitEndedAt = "$($Record.WaitEndedAt)"; returnOpen = "$($Record.ReturnOpen)"
+        inPlacement = [bool]$Record.InPlacement; vms = $vms; roles = $roles; found = [bool]$Record.Found }
 }
 
 # Why the file of the records cannot be written, or '': a file that is there and cannot be read as what this wizard
@@ -81,7 +116,8 @@ function Save-ChapterTwoDrainRecord {
     $all["$($Record.Cluster)".ToUpperInvariant()] = $Record
     $records = [ordered]@{}
     foreach ($key in @($all.Keys | Sort-Object)) { $records["$($all[$key].Cluster)"] = ConvertTo-DrainEntry -Record $all[$key] }
-    $note = 'For each cluster, the node that this wizard paused, with every VM and role that was on it. Step 11 writes it. No password is in it.'
+    $note = 'For each cluster, the node that this wizard paused (or found paused), with every VM and role that was on it. ' +
+        'A name with a slash holds a node that waits for its return into the VM placement. Step 11 writes it. No password is in it.'
     $text = [ordered]@{ _note = $note; records = $records } | ConvertTo-Json -Depth 6
     $path = Get-ChapterTwoDrainRecordPath
     [System.IO.File]::WriteAllText("$path.new", $text, (New-Object System.Text.UTF8Encoding($false)))

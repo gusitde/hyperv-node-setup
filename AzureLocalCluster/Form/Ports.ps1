@@ -125,7 +125,8 @@ function Read-FormPortsPlan {
     if ($proposal.Count -eq 0) { throw "$differ. Nothing was sent to Azure" }
     Write-Explain @('Azure Local joins the ports for management and the VMs into one virtual switch: name the ports that are',
         'cabled to the management network, one or two of the same kind. Storage needs two ports of its own, through',
-        'switches, from the second server on: with none now, storage is set when a second server joins (step 16).')
+        'switches, from the second server on: with none now, storage is set when a second server joins (step 16).',
+        'Ports are typed by their names as the server shows them, with commas between them, like NIC1, NIC2.')
     $first = @(Get-FormPortsKept -Ports $ports -Kept $Plan.Ports.Management -For 'management' -Address $address -Fallback $proposal)
     $management = @(Read-FormPortList -Ports $ports -Text 'Ports for management and the VMs' -For 'management' -Proposal $first -Address $address)
     $second = @(Get-FormPortsKept -Ports $ports -Kept $Plan.Ports.Storage -For 'storage' -Taken $management)

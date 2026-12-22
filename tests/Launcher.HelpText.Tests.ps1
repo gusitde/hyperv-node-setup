@@ -22,7 +22,7 @@ Describe 'The help text of the launcher: what the wizard does' {
         foreach ($line in '1  Step 1 - Set up this node', '2  Step 2 - Link with the cluster', '3  Step 3 - Scan both sides',
             '4  Step 4 - Create the report', '5  Step 5 - Move VMs', '6  Step 6 - Migration report', 'T  Check the test VM',
             'P  Prepare the test VM for a move', 'S  Settings', 'X  Exit', 'D  Storage: make a RAID drive for the VMs', 'R  Day 0: validate',
-            'F  Fix issues', 'L  Logs', 'U  Update', 'I  Import', 'the steps 7 to 17', 'A chapter has steps, and a step has tasks') {
+            'F  Fix issues', 'L  Logs', 'U  Update', 'I  Import', 'the steps 7 to 18', 'A chapter has steps, and a step has tasks') {
             $d | Should -Match ([regex]::Escape($line))
         }
         $d | Should -Not -Match '(?i)\bphase [0-9]|\bentry\b'

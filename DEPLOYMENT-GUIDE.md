@@ -241,11 +241,12 @@ The wizard checks the server and shows its first page:
     15) Step 15 - Form the cluster           not run yet
     16) Step 16 - Add a server               not run yet
     17) Step 17 - Take down the old cluster  not run yet
+    18) Step 18 - Move VMs to Azure Local    not run yet
 ```
 
 You choose a step by its number and a helper by its letter. Enter takes the number in brackets.
 Step 5 and step 6 are never offered by Enter: you type 5 or 6. A step that is done shows the time it
-was done. On the `chapter-2` branch the steps of chapter 2 (7 to 17) follow on the same page.
+was done. On the `chapter-2` branch the steps of chapter 2 (7 to 18) follow on the same page.
 
 Done when: the lines above the first page show OK for the PowerShell modules and "Member of the
 domain" with the name of your domain. A FAIL there names what is missing: fix it and start again.
@@ -483,10 +484,10 @@ Do this in the time you agreed for these VMs.
    VMs against this server, and it does not take a mark that would overfill it. Mark only what your
    plan says for this sitting. They move one at a time, in the order of the list.
 4. Answer "Shut running VMs down for their move?". A no leaves every running VM where it is.
-   Then answer "Keep the old disk files at the source after each move?". Enter means no: the
-   old disk files on the cluster are removed after each move, and the copy on the server is then
-   the only copy of the VM, apart from your backups. Answer yes when your plan asks for a
-   second copy on the cluster until the VM is seen working: the files stay, the record of the
+   Then answer "Delete the old disk files at the source after each move?". Only the typed word
+   yes deletes them: the old disk files on the cluster are removed after each move, and the copy
+   on the server is then the only copy of the VM, apart from your backups. Any other answer, Enter
+   too, keeps them as a second copy on the cluster until the VM is seen working: the record of the
    moves names them, and **Remove the old files that earlier moves kept** on the page of
    step 5 deletes them later, after the typed word yes for each VM. While they are there, the
    VM cannot be moved back into its old folder: remove them first.

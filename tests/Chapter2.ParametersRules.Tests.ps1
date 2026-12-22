@@ -192,4 +192,18 @@ Describe 'Step 9, task 9.2: the rules of the names and the addresses' {
         }
         finally { [System.IO.Directory]::Delete($folder, $true) }
     }
+
+    # Given the time zone typed by its letters (est, PST, cst with spaces, utc, CET), or letters that name no zone; When
+    # its rule looks at it; Then the zone is kept by its name of Windows, the line of an answer names it with what
+    # Windows shows for it, and unknown letters are said with how to type a zone; So that nobody has to know the names
+    # of Windows; As measured by what the rule keeps, its doubt, and the text of the line.
+    It 'S-PRULE-7: a time zone is typed by its letters, like EST or PST, and kept by its name of Windows' {
+        (Get-Prule timeZone 'est').Value | Should -Be 'Eastern Standard Time'
+        (Get-Prule timeZone 'PST').Value | Should -Be 'Pacific Standard Time'
+        (Get-Prule timeZone ' cst ').Value | Should -Be 'Central Standard Time'
+        (Get-Prule timeZone 'utc').Value | Should -Be 'UTC'
+        (Get-Prule timeZone 'CET').Value | Should -Be 'W. Europe Standard Time'
+        (Get-Prule timeZone 'XYZ').Doubt | Should -Match 'type its letters, like EST, CST, MST, PST or UTC, or its name'
+        Get-ParametersZoneText -Id 'Eastern Standard Time' | Should -Match '\AEastern Standard Time, \(UTC-05:00\) '
+    }
 }

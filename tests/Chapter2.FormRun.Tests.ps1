@@ -112,6 +112,27 @@ Describe 'Step 15, task 15.3: Azure validates the plan' {
         @($global:HVForm.Azure.Requests).Count | Should -Be 0
     }
 
+    # Given six addresses that answer nobody; When task 15.3 looks at them from their own network, then from another one, and then
+    # on a server whose own addresses cannot be read; Then only the first says that they are free; the others say that a machine
+    # there may not show, and what to do; and each time the plan goes to Azure; So that silence from far away is never called free;
+    # As measured by the lines and the requests.
+    It 'S-FORM-25: addresses that answer nobody are called free only from their own network' {
+        $free = 'OK The addresses 10.10.50.60 to 10.10.50.65 answer nobody: they are free.'
+        foreach ($case in @(@($true, 1), @($false, 0), @('no answer', 0))) {
+            Set-HVFormRun
+            $global:HVForm.Near = $case[0]
+            $global:HVLines.Clear()
+            (Get-FormRow (Invoke-FormRun -Ids '15.3' -Answers 'y', '', '' -Typed $script:Local) '15.3').Result | Should -Be 'OK'
+            @($global:HVLines | Where-Object { $_ -eq $free }).Count | Should -Be $case[1] -Because "near: $($case[0])"
+            $said = @(@($global:HVLines) -join ' ' -split '(?=WARN The addresses)' | Where-Object { $_ -like 'WARN The addresses*' })
+            $said.Count | Should -Be (1 - $case[1]) -Because "near: $($case[0])"
+            $want = 'answer nobody, but a machine there that answers no ping does not show from this server'
+            if ($said) { "$($said[0])" -replace '\s+', ' ' | Should -Match $want }
+        }
+        @($global:HVForm.Azure.Requests).Count | Should -BeGreaterThan 0
+        @($global:HVLines | Where-Object { "$_".Length -gt 104 }) | Should -BeNullOrEmpty
+    }
+
     # Given a plan that Azure refuses in a part of its validation, or a request for the settings that Azure does not
     # take; When task 15.3 runs; Then a part that failed is shown with Azure's own words and the row fails with the
     # number of failed parts, and a refused request fails the task with Azure's words; So that the person reads

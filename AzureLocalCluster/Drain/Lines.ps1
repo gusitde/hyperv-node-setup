@@ -9,7 +9,8 @@ $script:DrainTexts = [ordered]@{ 'D-1' = 'Every node of the cluster is up'
     'D-2' = 'Every volume is online and healthy, and no storage job runs'
     'D-3' = 'The other nodes hold the cluster while this node is paused'
     'D-4' = 'Every running VM of the node fits on another node'
-    'D-5' = 'Every VM of the node can move while it runs' }
+    'D-5' = 'Every VM of the node can move while it runs'
+    'D-6' = 'The node that is paused already owns no VM and no role' }
 
 # The memory that stays free on every node that takes VMs, in GB.
 $script:DrainKeepFreeGB = 2
@@ -27,12 +28,16 @@ function Get-DrainNodeFacts {
     return $null
 }
 
-# D-1: every node is up.
+# D-1: every node is up; the node that task 11.1 found paused already is not counted.
 function Get-DrainNodesLine {
     param($Drain)
     $nodes = @($Drain.Cluster.Nodes)
-    $down = @($nodes | Where-Object { "$($_.State)" -ne 'Up' } | ForEach-Object { "$($_.Name) is $("$($_.State)".ToLower())" })
-    if ($down.Count -eq 0) { return (Get-DrainLine -Id 'D-1' -Result 'OK' -Found "$($nodes.Count) of $($nodes.Count) node(s) are up") }
+    $found = ($Drain.Mode -eq 'found')
+    $others = @($nodes | Where-Object { -not ($found -and "$($_.Name)" -eq "$($Drain.Node)") })
+    $down = @($others | Where-Object { "$($_.State)" -ne 'Up' } | ForEach-Object { "$($_.Name) is $("$($_.State)".ToLower())" })
+    $up = "$($nodes.Count) of $($nodes.Count) node(s) are up"
+    if ($found) { $up = "the $($others.Count) other node(s) are up; $($Drain.Node) is paused already" }
+    if ($down.Count -eq 0) { return (Get-DrainLine -Id 'D-1' -Result 'OK' -Found $up) }
     $do = 'Bring every node up first: a node is paused only in a cluster that is whole.'
     return (Get-DrainLine -Id 'D-1' -Result 'MISSING' -Found ($down -join '; ') -Do $do)
 }
@@ -142,12 +147,31 @@ function Get-DrainTiesLine {
     return (Get-DrainLine -Id 'D-5' -Result 'MISSING' -Found (Get-FirewallFew -Items $held -Show 5) -Do $do)
 }
 
-# Every line of the task.
+# D-6: a node that was paused already, by somebody else, holds nothing: it owns no role of the cluster (a VM, or a
+# service), and no VM that is no role lies on it. A pause without drain leaves roles where they are: the wizard does
+# not move them, it says which, and how they move.
+function Get-DrainEmptyLine {
+    param($Drain)
+    $node = "$($Drain.Node)"
+    $mine = Get-DrainNodeFacts -Drain $Drain -Name $node
+    $why = "$($Drain.Problems[$node])"
+    if (-not $mine) { return (Get-DrainLine -Id 'D-6' -Result 'NOT CHECKED' -Found "the VMs of $node could not be read: $why" -Do 'Read it again.') }
+    $held = @(Get-DrainRolesOf -Cluster $Drain.Cluster -Node $node | ForEach-Object { "$($_.Name)" })
+    $held += @($mine.Vms | Where-Object { -not $_.Clustered } | ForEach-Object { "$($_.Name) (no role of the cluster)" })
+    if ($held.Count -eq 0) { return (Get-DrainLine -Id 'D-6' -Result 'OK' -Found "$node is paused already, owns no role, and no VM lies on it") }
+    $found = "$node is paused already, and still holds $(Get-FirewallFew -Items $held -Show 5)"
+    $do = "Move them to another node first, or resume $node and choose step 11 again: it then pauses the node with drain."
+    return (Get-DrainLine -Id 'D-6' -Result 'MISSING' -Found $found -Do $do)
+}
+
+# Every line of the task. A node found paused already is not drained: D-6 reads that it is empty, in place of the
+# lines of the drain (D-4 and D-5).
 function Get-DrainLines {
     param($Drain)
     Get-DrainNodesLine -Drain $Drain
     Get-DrainStorageLine -Drain $Drain
     Get-DrainQuorumLine -Drain $Drain
+    if ($Drain.Mode -eq 'found') { Get-DrainEmptyLine -Drain $Drain; return }
     Get-DrainFitLine -Drain $Drain
     Get-DrainTiesLine -Drain $Drain
 }

@@ -201,7 +201,7 @@ Describe 'Helper F: the parts' {
         Invoke-FirstPageEntry -Entry $entry -Cfg (New-HVCfg) | Should -Be 0
         Get-HVCallCount 'Invoke-FixIssues' | Should -Be 1
         @($global:HVConsole | Where-Object { "$_" -like '     F) Fix issues: helpers for what the report found on the VMs*' }).Count | Should -Be 1
-        @(Get-FirstPageEntries -State @{}).Count | Should -Be 17
+        @(Get-FirstPageEntries -State @{}).Count | Should -Be 18
     }
     It 'a task shows its risk after the reason, and a task without a risk shows none' {
         $check = { New-StepCheck -Ok $true -Good 'ok' -Bad 'no' }

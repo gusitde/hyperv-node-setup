@@ -20,14 +20,26 @@ function ConvertTo-ChapterTwoRole {
     return @{ Name = "$($Definition.properties.roleName)"; Sets = @($Definition.properties.permissions) }
 }
 
-# A role by its name, or $null when Azure has no role of that name.
+# A role by its name, or $null when Azure has no role of that name. It is looked up at the subscription; an account with
+# rights on the resource group alone may be refused there, and finds the same role at the scope.
 function Get-ChapterTwoRole {
-    param([string]$Subscription, [string]$Name)
+    param([string]$Subscription, [string]$Scope, [string]$Name)
     $filter = [uri]::EscapeDataString("roleName eq '$($Name.Replace("'", "''"))'")
-    $path = "/subscriptions/$Subscription/providers/Microsoft.Authorization/roleDefinitions?api-version=2022-04-01&`$filter=$filter"
-    $found = @((Get-ChapterTwoAzureJson -Path $path).value)[0]
+    $path = "providers/Microsoft.Authorization/roleDefinitions?api-version=2022-04-01&`$filter=$filter"
+    try { $said = Get-ChapterTwoAzureJson -Path "/subscriptions/$Subscription/$path" }
+    catch { $said = Get-ChapterTwoAzureJson -Path "$Scope/$path" }
+    $found = @($said.value)[0]
     if (-not $found) { return $null }
     return (ConvertTo-ChapterTwoRole -Definition $found)
+}
+
+# The definition of a role that was given, by the id that Azure names it with. That id lies at the subscription: an
+# account with rights on the resource group alone may be refused there, and reads the same definition at the scope.
+function Get-ChapterTwoRoleById {
+    param([string]$Scope, [string]$Id)
+    try { return (Get-ChapterTwoAzureJson -Path "$($Id)?api-version=2022-04-01") }
+    catch { $at = "$Scope/providers/Microsoft.Authorization/roleDefinitions/$(($Id -split '/')[-1])" }
+    return (Get-ChapterTwoAzureJson -Path "$($at)?api-version=2022-04-01")
 }
 
 # The roles that hold for one account at a scope: its own, those of the groups it is in, and those that come down
@@ -38,7 +50,7 @@ function Get-ChapterTwoHeldRoles {
     $given = @((Get-ChapterTwoAzureJson -Path "$Scope/providers/Microsoft.Authorization/roleAssignments?api-version=2022-04-01&`$filter=$filter").value)
     $held = @()
     foreach ($one in $given) {
-        $role = ConvertTo-ChapterTwoRole -Definition (Get-ChapterTwoAzureJson -Path "$($one.properties.roleDefinitionId)?api-version=2022-04-01")
+        $role = ConvertTo-ChapterTwoRole -Definition (Get-ChapterTwoRoleById -Scope $Scope -Id "$($one.properties.roleDefinitionId)")
         $role.At = "$($one.properties.scope)"
         $role.Group = ("$($one.properties.principalType)" -eq 'Group')
         $held += $role

@@ -6,7 +6,7 @@
 # this wizard paused in the old cluster and that is still paused (the record of step 11), there is nothing to hand
 # over, and every task is left out with that reason.
 
-$script:HandTexts = [ordered]@{ 'H-1' = 'The node is the one this wizard paused, and it is still paused'
+$script:HandTexts = [ordered]@{ 'H-1' = 'The node is the one of the record of step 11, and it is still paused'
     'H-2' = 'The node owns no VM and no role'
     'H-3' = 'The node is out of the VM placement'
     'H-4' = 'The other nodes hold the cluster'
@@ -50,7 +50,7 @@ function Get-HandPausedLine {
     $do = 'Step 11 pauses it again before it is handed over.'
     if ($state -eq 'Down') { $do = Get-HandDownAdvice -Hand $Hand }
     if ($state -ne 'Paused') { return (Get-HandLine -Id 'H-1' -Result 'MISSING' -Found $not -Do $do) }
-    return (Get-HandLine -Id 'H-1' -Result 'OK' -Found "$($Hand.Node) is paused by this wizard since $($Hand.Record.PausedAt)")
+    return (Get-HandLine -Id 'H-1' -Result 'OK' -Found (Get-DrainSinceText -Record $Hand.Record))
 }
 
 # What sets H-1 right for a node that is down. Task 14.3 shuts the old system of the server down on purpose, after
@@ -59,7 +59,7 @@ function Get-HandPausedLine {
 function Get-HandDownAdvice {
     param($Hand)
     $names = (Read-ChapterTwoParameters).prepare.namesToday
-    $order = @($names.PSObject.Properties | Where-Object { "$($_.Value)" -eq $Hand.Node } | ForEach-Object { "$($_.Name)" })[0]
+    $order = @($names.PSObject.Properties | Where-Object { ("$($_.Value)" -split '\.')[0] -eq $Hand.Node } | ForEach-Object { "$($_.Name)" })[0]
     $done = "The parameters file names it as server $order already: it was handed over, and its old system is down "
     if ($order) { return $done + '(task 14.3 shuts it down for the install). Step 12 has nothing more to do for it.' }
     return 'Start its server and choose step 12 again: a node is handed over while it runs, paused.'

@@ -3,16 +3,23 @@
 # one function that runs something on a new system is replaced, and answers from the world below. Fictional names
 # only. ASCII only.
 
-# One disk of the new system.
+# One disk of the new system. A disk without a number is a drive of the same pool that stayed in another server.
 function global:New-HVNewDisk {
-    param([int]$Number, [string]$Model = 'EXAMPLE SSD 1600', [string]$Bus = 'SAS', [string]$Style = 'GPT', [int]$Parts = 2, [switch]$System)
-    return @{ Number = $Number; Model = $Model; Bus = $Bus; GB = 1490; Style = $Style; Boot = [bool]$System; System = [bool]$System; Parts = $Parts }
+    param(
+        $Number, [string]$Model = 'EXAMPLE SSD 1600', [string]$Bus = 'SAS', [string]$Style = 'GPT', [int]$Parts = 2,
+        [string]$Pool = '', [string]$Id = '', [switch]$System, [switch]$Stale
+    )
+    if (-not $Id) { $Id = "ID-OF-DRIVE-$Number" }
+    $one = @{ Number = $Number; Id = $Id; Model = $Model; Bus = $Bus; GB = 1490; Style = $Style; Parts = $Parts; Pool = $Pool }
+    return ($one + @{ Boot = [bool]$System; System = [bool]$System; Offline = $false; ReadOnly = $false; Stale = [bool]$Stale })
 }
 
 # The world: the new system of server 1 of the plan (AZN-01, service tag ABC1231), installed on the mirror of its
-# boot card, with four data drives that still carry the pool of an old cluster, a USB drive and a virtual drive.
+# boot card, with four data drives that are still in the pool of an old cluster (two more drives of that pool stayed
+# in another server of it), a USB drive and a virtual drive.
 function global:Set-HVNewSystem {
-    $disks = @(0..3 | ForEach-Object { New-HVNewDisk -Number $_ })
+    $disks = @(0..3 | ForEach-Object { New-HVNewDisk -Number $_ -Pool 'SU1_Pool' })
+    $disks += @('A', 'B' | ForEach-Object { New-HVNewDisk -Number $null -Pool 'SU1_Pool' -Id "ID-ELSEWHERE-$_" })
     $disks += (New-HVNewDisk -Number 4 -Model 'DELLBOSS VD' -Bus 'SATA' -Parts 3 -System)
     $disks += (New-HVNewDisk -Number 5 -Model 'Example Flash' -Bus 'USB' -Style 'MBR' -Parts 1)
     $disks += (New-HVNewDisk -Number 6 -Model 'Virtual CD' -Bus 'Virtual' -Style 'MBR' -Parts 1)
@@ -25,7 +32,8 @@ function global:Set-HVNewSystem {
         Drivers = $drivers; DriversFail = ''
         Settings = @{ Locked = $false; Basic = 'true'; Plain = 'true'; Peers = ''; Kind = 'NT5DS' }; ClockOff = 0
         Drives = @{ Disks = $disks; Pools = @('SU1_Pool'); Spaces = @('Infrastructure_1', 'UserStorage_1'); Cluster = ''; Service = 'Stopped'
-            Start = 'Manual'; Database = $false; Domain = $false; CanPool = 0 }
+            Start = 'Manual'; Database = $false; Domain = $false }
+        PoolStays = ''; ClearFails = $null; OnClear = $null; OnDrives = @{}; PoolReadFails = ''; PoolNames = $null; SpacesFail = ''
         Verify = $verify; Old = $null; Cleared = @(); Calls = [System.Collections.Generic.List[string]]::new(); Users = @(); Asked = 0
         Arc = @{ Status = ''; Parts = @(); Agent = $false; Connected = $false; Version = '' }
         ArcEnds = @{ Status = 'Succeeded'; Connected = $true; Version = '1.64' }
@@ -33,6 +41,16 @@ function global:Set-HVNewSystem {
         ArcSays = @('Waiting for bootstrap to complete... Current Status: InProgress', 'the last line of the command'); ArcParts = @(); ArcReadFails = 0
         ArcUpdate = ''; ArcRuns = 0; ArcBuild = '26100.32230'; ArcNewBuild = '26100.34034'
         SignIns = 0; ClearHitsSystem = $false; ShownAt = @() }
+}
+
+# What the new system answers when its drives are read; what the test says happens before that read happens first.
+function global:Get-HVNewDrivesAnswer {
+    param([string]$Text)
+    $w = $global:HVNew
+    $w.Calls.Add('drives')
+    $at = $w.OnDrives[@($w.Calls | Where-Object { $_ -eq 'drives' }).Count]
+    if ($at) { $null = & $at }
+    return (Invoke-HVNewStore -Text $Text)
 }
 
 # What the new system does with the script of one task, and what it answers. The answer of the registration is not
@@ -44,7 +62,7 @@ function global:Get-HVNewAnswer {
     if (-not $w.Reaches) { throw 'Connecting to remote server failed: WinRM cannot complete the operation.' }
     if ($Text -eq "$script:NewSystemWho") { $w.Calls.Add('who'); return $w.Who }
     if ($Text -eq "$script:NewSettingsRead") { return ($w.Settings + @{ Clock = [DateTime]::UtcNow.AddSeconds($w.ClockOff).ToString('o') }) }
-    if ($Text -eq "$script:NewDrivesRead") { $w.Calls.Add('drives'); return $w.Drives }
+    if ($Text -eq "$script:NewDrivesRead") { return (Get-HVNewDrivesAnswer -Text $Text) }
     if ($Text -eq "$script:NewVerifyRead") { $w.Calls.Add('verify'); return $w.Verify }
     if ($Text -eq "$script:NewDriversRead") {
         $w.Calls.Add('drivers')
@@ -59,12 +77,8 @@ function global:Get-HVNewAnswer {
     if ($Text -in "$script:NewArcRead", "$script:NewArcRegister", "$script:NewArcBuildRead") { Get-HVNewArcAnswer -Text $Text -Arguments $Arguments; return }
     if ($Text -ne "$script:NewDrivesClear") { throw 'test guard: a script that the stand-in does not know was sent to the new system' }
     $w.Calls.Add('clear')
-    $w.Cleared = @($Arguments[0])
-    foreach ($disk in @($w.Drives.Disks | Where-Object { $w.Cleared -contains $_.Number })) { $disk.Style = 'RAW'; $disk.Parts = 0 }
-    if ($w.ClearHitsSystem) { foreach ($disk in @($w.Drives.Disks | Where-Object { $_.System })) { $disk.Parts = 0 } }
-    $w.Drives.Pools = @()
-    $w.Drives.Spaces = @()
-    $w.Drives.CanPool = @($w.Cleared).Count
+    if ($w.OnClear) { $null = & $w.OnClear }
+    Invoke-HVNewStore -Text $Text -Arguments $Arguments
 }
 
 # How the registration ends, at the look that the test names: as the test says it ends (ArcEnds). With ArcUpdate the
@@ -133,13 +147,22 @@ function global:Invoke-AzStackHciArcInitialization {
 }
 
 # The mocks: the new system answers from the world, its password is typed by the test, and the old cluster of a
-# paused node is what the test says it is.
+# paused node is what the test says it is. -OldRead: the wizard's own read of that cluster runs, and the test stands in
+# for its nodes.
 function global:Install-HVNewSystemMocks {
+    param([switch]$OldRead)
     Mock Invoke-ChapterTwoOnNewServer { Get-HVNewAnswer -Server $Server -Text "$Script" -Arguments $Arguments }
     Mock Read-GuestSecret { $global:HVNew.Asked++; ConvertTo-SecureString -String 'Pass-word-of-the-test-1' -AsPlainText -Force }
-    Mock Get-NewDrivesOldCluster { $global:HVNew.Old }
+    if (-not $OldRead) { Mock Get-NewDrivesOldCluster { $global:HVNew.Old } }
     Mock Test-InstallAnswers { [bool]$global:HVNew.Reaches }
     Install-HVNewArcMocks
+}
+
+# The record of step 11: this wizard holds the node paused in its cluster.
+function global:Set-HVNewPaused {
+    param([string]$Node = 'OLD-N1', [string]$Cluster = 'AZL-OLD')
+    Save-ChapterTwoDrainRecord -Record @{ Cluster = $Cluster; Node = $Node; RecordedAt = '2026-12-20T09:00:00Z'; PausedAt = '2026-12-20T09:05:00Z'
+        ResumedAt = ''; InPlacement = $false; Vms = @(); Roles = @() }
 }
 
 # The mocks of Azure for the registration: the account of this window, its sign-in, its token, and what Azure

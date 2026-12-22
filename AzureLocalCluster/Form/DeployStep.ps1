@@ -68,6 +68,7 @@ function Set-FormDeployAsk {
 # after the sign-in. Which question was asked is kept: a yes to watching is never taken for the typed name.
 function Set-FormDeployPlan {
     param($Ctx, $Step)
+    Assert-FormUnitAnswers
     $place = Get-FormPlace
     $leftOut = Get-FormBasicsLeftOut -Place $place -Need 'Az.Accounts', 'Az.Resources'
     if ($leftOut) { return $leftOut }

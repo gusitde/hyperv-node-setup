@@ -57,7 +57,7 @@ Describe 'Step 5: a move without the proof of the path' {
         @(Get-MoveCareBlockers -Group $group -Proof @{ care = 'failed'; careWhy = 'it stopped' } -Gap $null -Id 'a' -Accepted $true).Count | Should -Be 0
     }
 
-    It 'S-NOPROOF-6: two editions and no proof: the run is by copy, so the shut-down question and the keep question are asked' {
+    It 'S-NOPROOF-6: two editions and no proof: the run is by copy, so the shut-down question and the old-files question are asked' {
         $null = Initialize-HVIn -NoProof
         Set-HVTwoEditions -W $global:HVWorld
         Clear-HVInVms
@@ -70,7 +70,7 @@ Describe 'Step 5: a move without the proof of the path' {
         Clear-HVInVms
         $null = Add-HVInVm -Name 'APP-OFF01' -Vm @{ State = 'Off' }
         Invoke-HVIn -Marks @('1') -Answers @('y', 'n', 'n') | Out-Null
-        (Get-HVConsoleMatch 'Keep the old disk files at the source after each move\?').Count | Should -Be 1
+        (Get-HVConsoleMatch 'Delete the old disk files at the source after each move\?').Count | Should -Be 1
     }
 
     It 'S-NOPROOF-7: the way of a run without a proof is read from the editions (Test-MoveRunCopy)' {

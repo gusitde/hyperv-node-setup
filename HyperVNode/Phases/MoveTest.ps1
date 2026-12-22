@@ -53,6 +53,8 @@ function Select-MoveTestPlace {
 # question, when the test VM runs, in the words that fit. Returns $null to go on, or 2 after a no.
 function Confirm-MoveTestLive {
     param($Run, $Vm, [string]$To, [string]$Folder, $Node = $null)
+    # the test VM is the wizard's own: after each leg of its trip its old copy goes, so that the way back is free
+    $Run.Keep = $false
     if ($Node -and $Node.TwoEditions) { $Run.Method = 'copy'; Write-Line 'INFO' $script:MoveEditionsCopyLine }
     elseif (Test-MovePairCopy -Vm $Vm -To $To -Folder $Folder) { $Run.Method = 'copy'; Write-Line 'INFO' $script:MovePairCopyLine }
     else { $Run.Method = 'live' }

@@ -30,7 +30,12 @@
                 'can move while it runs: it is a role of the cluster, and no device, GPU, disk or image of',
                 'the node ties it down. A line that is MISSING ends the step here. A node that this wizard',
                 'paused before, and that is still paused, is found by its record: the task then asks whether',
-                'it stays paused or is resumed.'
+                'it stays paused or is resumed; when the record knows only that a pause began, it asks first',
+                'who paused the node. A node that it resumed, and that is not back in the VM placement yet,',
+                'is found there too: the task asks whether it goes back now, or whether that stays open while',
+                'a node is chosen. A node that somebody else paused already is not paused again: the task',
+                'reads that it owns no role and that no VM of its own lies on it, in place of the last two',
+                'lines, and the step moves on with it as it is.'
             )
             Why = @(
                 'everything that would stop the drain halfway is found here, before anything is changed.'
@@ -50,7 +55,7 @@
             )
             What = @(
                 'writes HyperV-Node.drain.json next to the script: the cluster, the node, the time, and every',
-                'VM and role that is on the node now.'
+                'VM and role that is on the node now. A node found paused is noted as found paused.'
             )
             Why = @(
                 '"Resume" brings home exactly what this record names, and the step knows by it which node it',
@@ -81,7 +86,7 @@
                 'while the node is paused, what is written to the volumes is not written to its drives: every',
                 'volume has one copy less. A VM can lose its network for a second or two while it moves.'
             )
-            Command = 'Suspend-ClusterNode -Name AZL-N1 -Drain -Wait (on another node)'
+            Command = 'Suspend-ClusterNode -Name <the node> -Drain -Wait (on another node)'
             Shows = @()
             Ask = 'Pause AZL-N1 and move its workloads to the other nodes?'
             Word = 'AZL-N1'
@@ -103,7 +108,7 @@
                 'could still be placed on it.'
             )
             Risk = @()
-            Command = 'Remove-MocPhysicalNode -nodeName AZL-N1 (on another node)'
+            Command = 'Remove-MocPhysicalNode -nodeName <the node> (on another node)'
             Shows = @()
             Ask = 'Take AZL-N1 out of the VM placement of Azure Local, so that no new VM is placed on it?'
             Word = ''
@@ -138,7 +143,8 @@
                 '"resume" was chosen in task 11.1. The node is resumed, the workloads that the drain moved',
                 'come home, the node goes back into the VM placement of Azure Local, and the task waits, half',
                 'an hour at most, until no storage job runs and every virtual disk is healthy. The name of',
-                'the node is typed to do it.'
+                'the node is typed to do it. A node that somebody else had paused is resumed too, and nothing',
+                'is moved onto it: this wizard moved nothing off it.'
             )
             Why = @(
                 'the way back must be as sure as the way in: it is Microsoft''s own tasks for resuming a',

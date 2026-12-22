@@ -63,7 +63,7 @@ Describe 'tools/build_release.py on a copy of the project' {
             'AzureLocalCluster/AzureLocalCluster.psm1', 'AzureLocalCluster/Parts.psd1')
         $parts = @((Import-PowerShellDataFile -LiteralPath (Join-Path $script:Root 'AzureLocalCluster/Parts.psd1')).Parts)
         $need += @($parts | ForEach-Object { "AzureLocalCluster/$_" })
-        $need += @(7..17 | ForEach-Object { "AzureLocalCluster/Steps/Step$_.psd1" })
+        $need += @(7..18 | ForEach-Object { "AzureLocalCluster/Steps/Step$_.psd1" })
         # The two official lists of addresses of the firewall test: a data file that a part reads, no part itself.
         $need += 'AzureLocalCluster/Firewall/Endpoints.psd1'
         # The values of the switch report (Microsoft's figures and its list of switches): a data file too.

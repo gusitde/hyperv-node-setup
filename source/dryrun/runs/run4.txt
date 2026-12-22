@@ -3,7 +3,7 @@
  HYPER-V NODE SETUP 
 ███▓▓▓▒▒▒░░░
   Dell host to Hyper-V node, linked with Azure Local  
-V 2.5.2
+V 2.6.0
   set up ─ link ─ scan ─ report ─ move
   Every run is logged next to the script  -  Ctrl+C exits at any time
   ──────────────────────────────────────────────────────────────────────
@@ -55,9 +55,10 @@ V 2.5.2
     15) Step 15 - Form the cluster           not run yet
     16) Step 16 - Add a server               not run yet
     17) Step 17 - Take down the old cluster  not run yet
+    18) Step 18 - Move VMs to Azure Local    not run yet
 
   Marks: √ done   ! not complete, stopped or failed   ~ has dry-run tasks   no mark: not run yet
-  Status: chapter 1: 1 of 6 steps done; chapter 2: 0 of 11 steps done
+  Status: chapter 1: 1 of 6 steps done; chapter 2: 0 of 12 steps done
 
   ASK       choice # [2]
   TYPED T
@@ -121,9 +122,10 @@ V 2.5.2
     15) Step 15 - Form the cluster           not run yet
     16) Step 16 - Add a server               not run yet
     17) Step 17 - Take down the old cluster  not run yet
+    18) Step 18 - Move VMs to Azure Local    not run yet
 
   Marks: √ done   ! not complete, stopped or failed   ~ has dry-run tasks   no mark: not run yet
-  Status: chapter 1: 1 of 6 steps done; chapter 2: 0 of 11 steps done
+  Status: chapter 1: 1 of 6 steps done; chapter 2: 0 of 12 steps done
 
   ASK       choice # [2]
   TYPED P
@@ -227,9 +229,10 @@ V 2.5.2
     15) Step 15 - Form the cluster           not run yet
     16) Step 16 - Add a server               not run yet
     17) Step 17 - Take down the old cluster  not run yet
+    18) Step 18 - Move VMs to Azure Local    not run yet
 
   Marks: √ done   ! not complete, stopped or failed   ~ has dry-run tasks   no mark: not run yet
-  Status: chapter 1: 1 of 6 steps done; chapter 2: 0 of 11 steps done
+  Status: chapter 1: 1 of 6 steps done; chapter 2: 0 of 12 steps done
 
   ASK       choice # [2]
   TYPED X

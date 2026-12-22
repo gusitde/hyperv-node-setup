@@ -1,5 +1,5 @@
 # Chapter 2 on the first page. The steps of the wizard are numbered straight through: chapter 1 is the steps 1 to 6,
-# chapter 2 (the new cluster) the steps 7 to 17. Chapter 2 is the folder AzureLocalCluster next to the folder
+# chapter 2 (the new cluster) the steps 7 to 18. Chapter 2 is the folder AzureLocalCluster next to the folder
 # HyperVNode. This file reads the lines of its steps for a page and starts one of them. A kit without that folder
 # shows the first page without chapter 2.
 
@@ -13,7 +13,7 @@ function Get-ChapterTwoFolder {
 
 # The numbers of the steps of chapter 2. The first page and chapter 2's own page both go by this one list, so
 # they can never offer different steps.
-$script:ChapterTwoKeys = @(7..17)
+$script:ChapterTwoKeys = @(7..18)
 
 # The line of one step of chapter 2 on a page: its number and its name, read from its data file (Step<number>.psd1),
 # and how its last run ended ($Said). A file that is missing, that cannot be read, or that is not the file of that

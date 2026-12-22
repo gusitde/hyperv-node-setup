@@ -73,7 +73,7 @@ function Get-FormServiceId {
 
 # The vault as Azure has it: @{ There; Rbac; Uri; State }. State: 'ours' (it lies in the resource group of the new
 # cluster), 'free' (the name is free), 'taken' (somebody else holds the name, or Azure still keeps a deleted vault
-# of that name).
+# of that name), 'unasked' (the account may not ask whether the name is free: Azure says it when the vault is made).
 function Get-FormVault {
     param($Place)
     $vault = @{ There = $false; Rbac = $false; Uri = ''; State = '' }

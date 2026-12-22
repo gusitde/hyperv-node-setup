@@ -8,11 +8,12 @@
 # read on real servers: the folders of the VM are taken over by themselves, each disk must be
 # pointed to its copy (message 40010), and a network card arrives unconnected.
 
-# The computer of one side of a plan (from, to): its full name, or '' for this server.
+# The computer of one side of a plan (from, to): its full name, or '' for this server. In a direct
+# plan both sides are other computers.
 function Get-MoveCopyFqdn {
     param($Plan, [string]$Side)
     if ($Side -ne 'to') { return "$($Plan.From)" }
-    if ("$($Plan.From)") { return '' }
+    if ("$($Plan.From)" -and -not $Plan.Direct) { return '' }
     return "$($Plan.To)"
 }
 
@@ -114,7 +115,8 @@ function Set-MoveCopyDisks {
 function Import-MoveCopy {
     param($Plan, [object[]]$List)
     $where = @{}
-    if (-not "$($Plan.From)") { $where['ComputerName'] = "$($Plan.To)" }
+    $there = Get-MoveCopyFqdn -Plan $Plan -Side 'to'
+    if ($there) { $where['ComputerName'] = $there }
     $leaf = "$(@($List | Where-Object { $_.Kind -eq 'configuration' -and $_.Leaf -like '*.vmcx' })[0].Leaf)"
     $config = [System.IO.Path]::Combine("$($Plan.Folder)", 'Virtual Machines', $leaf)
     try { $report = Compare-VM @where -Path $config -Register -ErrorAction Stop }
@@ -142,10 +144,27 @@ function Start-MoveCopyVM {
     Write-Line 'WARN' "$name is started, but it gave no heartbeat within $($Cfg.GuestStopMinutes) minutes (now: $now): look at its screen."
 }
 
+# Removes the old disk files at the source after the typed yes and looks for each of them again
+# (Get-MoveFileNow). Returns @{ There; Unread }: the files that are still there, and those that could
+# not be looked at any more. A node that stops answering must never read as files that are gone.
+function Remove-MoveOldFiles {
+    param($Plan, [object[]]$Old)
+    $left = @{ There = @(); Unread = @() }
+    foreach ($file in @($Old)) {
+        Remove-Item -LiteralPath $file.From -Force -ErrorAction SilentlyContinue
+        $now = Get-MoveFileNow -Fqdn (Get-MoveCopyFqdn -Plan $Plan -Side 'from') -Path "$($file.Source)"
+        if ($now.State -eq 'there') { $left.There += $file }
+        if ($now.State -eq 'unread') { $left.Unread += $file }
+    }
+    return $left
+}
+
 # The old disk files at the source, once the VM is the copy: kept and named when the run asked for
 # it (Plan.Keep: Write-MoveKept; the compare of the copies is the same either way); else removed
 # when each copy was read back and is the same file (the setting CopyVerify says hash); left where
-# they are, and named, when the copies were compared by their size only.
+# they are, and named, when the copies were compared by their size only. A file that is still there,
+# or that could not be looked at, stays in the plan (Plan.Kept), so that the record and the migration
+# report name it after a yes too.
 function Remove-MoveCopyOld {
     param($Plan, $Cfg, [object[]]$List)
     $from = Get-MoveSideText -Plan $Plan -Side 'from'
@@ -153,23 +172,25 @@ function Remove-MoveCopyOld {
     if ($Plan.Keep) { Write-MoveKept -Plan $Plan -Old $old; return }
     if ("$($Cfg.CopyVerify)" -eq 'size') {
         Write-Line 'WARN' ("The old disk files on $from are left where they are, because the copies were compared by their size only: " +
-            "$(@($old | ForEach-Object { $_.Source }) -join '; '). Delete them once the VM is seen working.")
+            "$(@($old | ForEach-Object { $_.Source }) -join '; '). $(Get-MoveKeptLater -Plan $Plan -Old $old)")
         return
     }
-    $left = @()
-    foreach ($file in $old) {
-        Remove-Item -LiteralPath $file.From -Force -ErrorAction SilentlyContinue
-        if (Test-Path -LiteralPath $file.From) { $left += "$($file.Source)" }
+    $left = Remove-MoveOldFiles -Plan $Plan -Old $old
+    Set-MovePlanKept -Plan $Plan -List @($left.There + $left.Unread)
+    if ($left.There.Count + $left.Unread.Count -eq 0) { Write-Line 'INFO' "The old disk files on $from are removed: the VM is the copy now."; return }
+    $lines = @(@{ Files = $left.There; Said = 'could not be removed' }
+        @{ Files = $left.Unread; Said = "could not be looked at after their removal ($from did not answer), so they may still be there" })
+    foreach ($line in @($lines | Where-Object { $_.Files.Count -gt 0 })) {
+        Write-Line 'WARN' ("The old disk files on $from $($line.Said): $(@($line.Files | ForEach-Object { $_.Source }) -join '; '). " +
+            "They are not used any more. $(Get-MoveKeptLater -Plan $Plan -Old $line.Files)")
     }
-    if ($left.Count -gt 0) { Write-Line 'WARN' "The old disk files on $from could not be removed: $($left -join '; '). They are not used any more." }
-    else { Write-Line 'INFO' "The old disk files on $from are removed: the VM is the copy now." }
 }
 
 # After the VM is registered at the destination: it is taken off the source (its registration; the
 # copy at the destination is the VM now), started again when it ran before, and its old disk files
-# at the source are removed, or kept when the run asked for it (Remove-MoveCopyOld). Kept files are
-# noted in the plan as soon as the VM is off its source: they are a second copy from then on, also
-# when the VM does not start at the destination.
+# at the source are removed, or kept when the run asked for it (Remove-MoveCopyOld). The files are
+# noted in the plan as soon as the VM is off its source, whatever the run answered: they are a second
+# copy from then on, also when the VM does not start at the destination.
 function Complete-MoveCopy {
     param($Plan, $Cfg, $Stop, [object[]]$List)
     $name = "$($Plan.Row.name)"
@@ -179,7 +200,7 @@ function Complete-MoveCopy {
         throw ("$name is registered at the destination, but it could not be taken off $from ($(Get-MoveErrorLine $_)): " +
             "it is on both now, off. Remove it on $from.")
     }
-    if ($Plan.Keep) { Set-MovePlanKept -Plan $Plan -List $List }
+    Set-MovePlanKept -Plan $Plan -List $List
     try { if ($Stop.Ran) { Start-MoveCopyVM -Plan $Plan -Cfg $Cfg -Beat $Stop.Beat } }
     catch {
         throw ("$name is on $(Get-MoveSideText -Plan $Plan -Side 'to') now, with its copied files, but it did not start there " +

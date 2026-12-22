@@ -39,7 +39,7 @@ function ConvertTo-WhoSections {
         azure = [ordered]@{ tenantId = "$($Answers.Subscription.TenantId)"; subscriptionId = "$($Answers.Subscription.Id)"
             subscriptionName = "$($Answers.Subscription.Name)"; region = "$($Answers.Region.Name)"; regionText = "$($Answers.Region.Text)"
             resourceGroup = "$($Answers.Group.Name)"; resourceGroupIsNew = [bool]$Answers.Group.IsNew }
-        directory = [ordered]@{ unitPlace = "$($Answers.UnitPlace)" }
+        directory = [ordered]@{ unitPlace = "$($Answers.UnitPlace)"; unitThere = [bool]$Answers.Unit.There; unit = "$($Answers.Unit.Unit)" }
     }
 }
 
@@ -54,7 +54,8 @@ function Invoke-WhoStep {
     $a.Region = Read-WhoRegion
     $a.Group = Read-WhoGroup -Region $a.Region
     $a.People = Read-WhoPeople -SignedIn $a.SignedIn
-    $a.UnitPlace = Read-WhoUnitPlace
+    $a.Unit = Read-WhoUnit
+    $a.UnitPlace = "$($a.Unit.Place)"
     Save-ChapterTwoParameters -Sections (ConvertTo-WhoSections -Answers $a)
     $Step.Data.Answers = $a
     $Ctx.Who = $a
@@ -71,7 +72,8 @@ function Get-WhoAnswerRows {
     $rows = @(Get-WhoPeopleRows -People $Answers.People)
     $rows += [pscustomobject]@{ Answer = 'Subscription'; Value = "$($Answers.Subscription.Name)" }
     $rows += [pscustomobject]@{ Answer = 'Resource group'; Value = "$($Answers.Group.Name) ($kind), in $($Answers.Region.Text)" }
-    $rows += [pscustomobject]@{ Answer = 'The unit will be made in'; Value = "$($Answers.UnitPlace)" }
+    if ($Answers.Unit.There) { $rows += [pscustomobject]@{ Answer = 'The OU of the cluster'; Value = "$($Answers.Unit.Path) (there already)" } }
+    else { $rows += [pscustomobject]@{ Answer = 'The unit will be made in'; Value = "$($Answers.UnitPlace)" } }
     return $rows
 }
 

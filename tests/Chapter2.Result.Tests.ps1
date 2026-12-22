@@ -19,8 +19,9 @@ BeforeAll {
     function script:Invoke-ResRun {
         param([string[]]$Ids = @('7.2', '7.3', '7.4', '7.5', '7.6', '7.7', '7.8'), [switch]$Tools)
         if ($Tools) { $Ids = @('7.1') + @($Ids) }
-        # the last answer is for task 7.6: the second cluster of the list is the old one
-        Set-HVAnswers (@($script:Admin) + @('2'))
+        # then Enter for task 7.2's question about the OU that was reached (a place for a new OU); the last answer is
+        # for task 7.6: the second cluster of the list is the old one
+        Set-HVAnswers (@($script:Admin) + @('', '2'))
         $data = @((Get-ChapterTwoEntry -Key 7).Tasks | Where-Object { $Ids -contains "$($_.Id)" })
         return (Invoke-ChapterTwoSteps -Steps @($data | ForEach-Object { New-ChapterTwoFlowStep -Data $_ }))
     }

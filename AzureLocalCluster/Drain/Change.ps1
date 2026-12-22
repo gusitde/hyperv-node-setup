@@ -26,11 +26,15 @@ function Invoke-ChapterTwoDrainPause {
     $null = Invoke-ChapterTwoOnServer -Server $Via -Script $pause -Arguments @($Node) 3>$null 4>$null
 }
 
-# Resumes a node: the workloads that the drain moved away come home.
+# Resumes a node. The workloads that the drain of this wizard moved away come home (failback at once). With
+# -NoFailback the node is up again and nothing is moved to it: for a node that step 11 found paused, by somebody
+# else, the record holds nothing that was on it, and what the cluster would bring back is not this wizard's to move.
 function Invoke-ChapterTwoDrainResume {
-    param([string]$Via, [string]$Node)
-    $resume = { param([string]$Name) $null = Resume-ClusterNode -Name $Name -Failback Immediate -ErrorAction Stop }
-    $null = Invoke-ChapterTwoOnServer -Server $Via -Script $resume -Arguments @($Node) 3>$null 4>$null
+    param([string]$Via, [string]$Node, [switch]$NoFailback)
+    $how = 'Immediate'
+    if ($NoFailback) { $how = 'NoFailback' }
+    $resume = { param([string]$Name, [string]$How) $null = Resume-ClusterNode -Name $Name -Failback $How -ErrorAction Stop }
+    $null = Invoke-ChapterTwoOnServer -Server $Via -Script $resume -Arguments @($Node, $how) 3>$null 4>$null
 }
 
 # Takes a node out of the VM placement of Azure Local, so that no new VM is placed on it. Returns the nodes that

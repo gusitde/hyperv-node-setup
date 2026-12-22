@@ -1,4 +1,4 @@
-# The page of chapter 2: its steps, chosen by their number (7 to 17). Enter never starts a step: a
+# The page of chapter 2: its steps, chosen by their number (7 to 18). Enter never starts a step: a
 # number is always typed. X ends the script. The lines of the page and the start of a step are those of the
 # first page of Setup-HyperVNode.ps1 (the shared part Start/ChapterTwo.ps1): both pages offer the same steps,
 # and a step whose file cannot be read ends with one sentence on both.
@@ -24,7 +24,7 @@ function Write-ChapterTwoList {
     Write-Title 'Chapter 2 - The new cluster: free one node, build the cluster on it, bring the others over'
     foreach ($entry in @(Get-ChapterTwoPageEntries)) { Write-Host ('    {0,2}) {1}' -f $entry.Key, (ConvertTo-ShownText "$($entry.Text)")) }
     Write-Line 'INFO' 'This session cannot ask: start Setup-AzureLocalCluster.ps1 at the console of the server to choose a step.'
-    Write-Line 'INFO' 'With -Step 7 to 17 one step is shown and the script ends. A task that would install or change something is left out here.'
+    Write-Line 'INFO' 'With -Step 7 to 18 one step is shown and the script ends. A task that would install or change something is left out here.'
 }
 
 # The page, shown again after each step, until X is chosen or nobody answers any more. Returns the exit

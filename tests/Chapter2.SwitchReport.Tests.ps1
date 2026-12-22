@@ -80,7 +80,9 @@ Describe 'Step 13: the switch report holds the settings for Azure Local and each
         $page | Should -Match '12 of 12 row\(s\) read OK'
         $page | Should -Match '<span class="pill ok">ready</span>'
         # The page gives no column a width of its own: a table with many columns fits a small screen.
-        $page | Should -Match 'td:first-child,td:nth-child\(2\),td:nth-child\(8\)\{min-width:0\} td\{overflow-wrap:anywhere\}</style>'
+        $page | Should -Match 'td:first-child,td:nth-child\(2\),td:nth-child\(8\)\{min-width:0\} td\{overflow-wrap:anywhere\}'
+        # The mark of a result stays whole there: NOT CHECKED is not cut inside a word.
+        $page | Should -Match '\.pill\{white-space:nowrap\}</style>'
     }
 
     # Given ports whose switch says something else than the policy asks; When the rows are made; Then a frame that
