@@ -88,7 +88,8 @@ function Get-SwitchOptimumRows {
     if (Test-SwitchCarriesStorage -File $File) { $rows += @(Get-SwitchStorageRows -Plan $plan -Vlans (Get-SwitchVlans -File $File -Plan $plan)) }
     else { $rows += New-SwitchSettingRow -Setting 'Storage' -Value $none -From 'Microsoft: reference for the QoS policy of the switch' }
     $commands = 'This page names the settings, not the commands of a switch. For SmartFabric OS10 they are in Dell''s reference guide of switch '
-    $commands += 'configurations for RoCE and iWARP, written for its systems for Azure Local. The wizard signs in to no switch and changes none.'
+    $commands += 'configurations for RoCE and iWARP, written for its systems for Azure Local. The wizard signs in to no switch and changes none for '
+    $commands += 'this page; optional task 13.7 reads a Dell switch with OS10 itself, and sends lines of the storage ports only after its name is typed.'
     $rows += New-SwitchSettingRow -Setting 'The commands' -Value $commands -From 'Dell'
     return $rows
 }
