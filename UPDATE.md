@@ -163,7 +163,8 @@ Chapter 1, the update, the helpers of the first page and every task of chapter 2
 what they did in 2.5.2, but for what the points below name: the old disk files in step 5, the
 examples and the confirmations of the typed questions, the new checks of task 9.3, an OU and an
 account made beforehand (tasks 7.2 to 15.1), the names in Azure, the time zone, a node that is
-paused already (step 11), and data drives that come out of an old cluster (task 14.7).
+paused already (step 11), data drives that come out of an old cluster (task 14.7), and an account that
+has its rights in Azure on the resource group alone (tasks 7.4, 9.2, 9.3 and 15.2).
 
 - **Step 18, "Move VMs to Azure Local" (new).** It scans the cluster that the VMs leave and the one
   that takes them, writes the page `HyperV-Node.cluster-move.html`, and moves the VMs that you mark
@@ -192,6 +193,11 @@ paused already (step 11), and data drives that come out of an old cluster (task 
   looked only there. Now it lists such drives with the name of their old pool and empties them all
   after the typed service tag. What is on them is gone for good, as before. A disk that another
   system lends (iSCSI, Fibre Channel) is left alone.
+- **An account with rights on the resource group alone can do the work.** Azure can refuse such an
+  account what is asked of the whole subscription: whether a name is free, and the definition of a role.
+  The wizard now reads a role and an existing vault or storage account at the resource group. A new name
+  that the account may not ask about reads NOT CHECKED in task 9.3, and task 15.2 makes the vault: Azure
+  itself refuses a name that is taken. This has not run with such an account on a real Azure yet.
 - **Every typed question shows what to type, and every answer is confirmed.** The questions of step 9,
   and the other questions of chapter 2 where a value is typed, carry an example of their form, like
   `10.10.50.60` for the first of the six addresses (one address: the wizard takes it and the five after

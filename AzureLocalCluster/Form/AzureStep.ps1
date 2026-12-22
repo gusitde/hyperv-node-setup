@@ -62,6 +62,8 @@ function Get-FormAzureLines {
     $vault = 'made, or left as it is when it is there'
     if ($Now) { $vault = $(if ($Now.Vault.There) { 'it is there' } else { 'it is made now' }) }
     $lines += "- the vault $($Place.Vault): $vault"
+    $unasked = '  (your account may not ask whether that name is free: Azure refuses a name that is taken)'
+    if ($Now -and $Now.Vault.State -eq 'unasked') { $lines += $unasked }
     $lines += "- its two secrets, written from what was typed: $($names.Local),"
     $lines += "  $($names.Deploy)"
     foreach ($role in $script:FormRoles) {

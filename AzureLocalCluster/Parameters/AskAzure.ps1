@@ -53,6 +53,7 @@ function Get-ParametersAzureDoubt {
     if (-not (Test-ParametersAzureWindow -Bag $Bag)) { Write-Line 'INFO' "Azure was not asked about $Value (not signed in here); $later."; return '' }
     try { $state = Get-ChapterTwoAzureNameState -Subscription "$($azure.subscriptionId)" -Group "$($azure.resourceGroup)" -Kind $kind -Name $Value }
     catch { Write-Line 'INFO' "Azure did not answer about $Value ($((("$($_.Exception.Message)" -split "`r?`n")[0]).Trim())); $later."; return '' }
+    if ($state -eq 'unasked') { Write-Line 'INFO' "Your account may not ask Azure whether $Value is free; task 9.3 says what to do."; return '' }
     if ($state -eq 'taken') { return "Azure has the name $Value taken, by another $what or by a deleted one that still holds it: choose another" }
     $said = "Azure has the name $Value free"
     $there = "the $what $Value is there already, in the resource group of the new cluster; task 9.3 reads whether it can be used"

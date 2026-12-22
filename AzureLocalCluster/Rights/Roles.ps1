@@ -30,6 +30,15 @@ function Get-ChapterTwoRole {
     return (ConvertTo-ChapterTwoRole -Definition $found)
 }
 
+# The definition of a role that was given, by the id that Azure names it with. That id lies at the subscription: an
+# account with rights on the resource group alone may be refused there, and reads the same definition at the scope.
+function Get-ChapterTwoRoleById {
+    param([string]$Scope, [string]$Id)
+    try { return (Get-ChapterTwoAzureJson -Path "$($Id)?api-version=2022-04-01") }
+    catch { $at = "$Scope/providers/Microsoft.Authorization/roleDefinitions/$(($Id -split '/')[-1])" }
+    return (Get-ChapterTwoAzureJson -Path "$($at)?api-version=2022-04-01")
+}
+
 # The roles that hold for one account at a scope: its own, those of the groups it is in, and those that come down
 # from above the scope. Each: @{ Name; Sets; At (where it was given); Group (it comes through a group) }.
 function Get-ChapterTwoHeldRoles {
@@ -38,7 +47,7 @@ function Get-ChapterTwoHeldRoles {
     $given = @((Get-ChapterTwoAzureJson -Path "$Scope/providers/Microsoft.Authorization/roleAssignments?api-version=2022-04-01&`$filter=$filter").value)
     $held = @()
     foreach ($one in $given) {
-        $role = ConvertTo-ChapterTwoRole -Definition (Get-ChapterTwoAzureJson -Path "$($one.properties.roleDefinitionId)?api-version=2022-04-01")
+        $role = ConvertTo-ChapterTwoRole -Definition (Get-ChapterTwoRoleById -Scope $Scope -Id "$($one.properties.roleDefinitionId)")
         $role.At = "$($one.properties.scope)"
         $role.Group = ("$($one.properties.principalType)" -eq 'Group')
         $held += $role

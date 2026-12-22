@@ -1194,7 +1194,16 @@ To put this version into the folder you use, see "Update from an earlier release
   were run by hand, not the whole task: the pool of a cluster with six drives, given to a new system
   with two, three and all six of its drives, was gone after one run each time, every drive was
   empty, and the disk of the system was untouched.
-
+- **An account with rights on the resource group alone can do the work.** Step 8 gives the person who
+  does the work eight roles on the resource group of the new cluster, and nothing on the subscription.
+  Azure can refuse such an account what is asked of the whole subscription, and up to 2.5.2 task 15.2
+  would have stopped there. Now the definition of a role that is refused at the subscription is read at
+  the resource group (tasks 7.4 and 15.2). A vault or a storage account that lies in the resource group
+  is found without the question whether its name is free. A new name that the account may not ask about
+  is taken, reads NOT CHECKED in task 9.3 and says what to do; task 15.2 then makes the vault, and stops
+  with Azure's own words when the name is taken. The lines of task 7.3 about the providers, the region
+  and the locks can still read NOT CHECKED for such an account. The tests use stand-ins: no such account
+  has run the steps on a real Azure yet.
 - **Every typed question shows what to type, and every answer is confirmed.** The questions of step 9,
   and the other questions of chapter 2 where a value is typed, carry an example of their form, like
   `10.10.50.60` for the first of the six addresses (one address: the wizard takes it and the five after

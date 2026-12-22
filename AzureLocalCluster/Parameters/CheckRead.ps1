@@ -109,17 +109,20 @@ function Test-ChapterTwoOnNetwork {
 
 # What Azure says of a name for a vault or a storage account: 'free'; 'ours' when it is taken and the resource of
 # that name lies in the resource group of the new cluster; 'taken' when somebody else holds it (a deleted vault holds
-# its name too, until it is purged). $Kind: vault or storage. Azure is asked with the sign-in of this window. A
-# read that Azure does not answer throws, also the second one: a name is never said to be taken by somebody else
-# when the look into the own resource group failed.
+# its name too, until it is purged); 'unasked' when the account may not ask it and the resource group has no such
+# resource: the question is one to the whole subscription, and an account with rights on the resource group alone is
+# refused. $Kind: vault or storage. Azure is asked with the sign-in of this window. A read that Azure does not answer
+# throws, also the second one: a name is never said to be taken by somebody else when the look into the own resource
+# group failed.
 function Get-ChapterTwoAzureNameState {
     param([string]$Subscription, [string]$Group, [string]$Kind, [string]$Name)
     $api = @{ vault = @('Microsoft.KeyVault', '2023-07-01', 'vaults'); storage = @('Microsoft.Storage', '2023-05-01', 'storageAccounts') }[$Kind]
     $path = "/subscriptions/$Subscription/providers/$($api[0])/checkNameAvailability?api-version=$($api[1])"
     $said = Get-ChapterTwoAzureAnswer -Path $path -Ask @{ name = $Name; type = "$($api[0])/$($api[2])" }
-    if ($said.nameAvailable) { return 'free' }
+    if ($said -and $said.nameAvailable) { return 'free' }
     $own = "/subscriptions/$Subscription/resourceGroups/$Group/providers/$($api[0])/$($api[2])/$($Name)?api-version=$($api[1])"
     if (Test-ChapterTwoAzureThere -Path $own) { return 'ours' }
+    if (-not $said) { return 'unasked' }
     return 'taken'
 }
 

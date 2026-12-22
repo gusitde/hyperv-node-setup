@@ -39,7 +39,8 @@ function Get-CheckStorageLine {
     return (Get-CheckLine -Id $Id -Result 'NOT CHECKED' -Found $found -Do $do)
 }
 
-# One line about a name in Azure, from what Azure says of it (free, ours, taken). $What: 'vault' or 'storage account'.
+# One line about a name in Azure, from what Azure says of it (free, ours, taken, unasked). $What: 'vault' or 'storage
+# account'.
 function Get-CheckAzureLine {
     param([string]$Id, $File, [string]$Kind, [string]$What, [string]$Name)
     $signIn = 'Choose step 7 (task 7.2 signs in), then this step again.'
@@ -50,6 +51,9 @@ function Get-CheckAzureLine {
     try { $state = Get-ChapterTwoAzureNameState -Subscription "$($azure.subscriptionId)" -Group "$($azure.resourceGroup)" -Kind $Kind -Name $Name }
     catch { return (New-ChapterTwoLineUnread -Id $Id -Text $script:CheckTexts[$Id] -Problem $_) }
     if ($state -eq 'free') { return (Get-CheckLine -Id $Id -Result 'OK' -Found "Azure has the name $Name free") }
+    $may = "your account may not ask Azure whether the name $Name is free: that is a question to the whole subscription"
+    $know = "Azure refuses a name that is taken when the $What is made. An account that is a Reader of the subscription can ask it now."
+    if ($state -eq 'unasked') { return (Get-CheckLine -Id $Id -Result 'NOT CHECKED' -Found $may -Do $know) }
     $ours = "the $What $Name is there already, in the resource group of the new cluster"
     if ($state -eq 'ours' -and $Kind -eq 'vault') { return (Get-CheckVaultLine -Id $Id -Azure $azure -Name $Name -Ours $ours) }
     if ($state -eq 'ours') { return (Get-CheckStorageLine -Id $Id -Azure $azure -Name $Name -Ours $ours) }
