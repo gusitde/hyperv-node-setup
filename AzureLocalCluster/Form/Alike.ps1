@@ -8,15 +8,22 @@
 # and that record does not follow by itself (see Send-FormRecordAgain): the task writes it again. The task is
 # Form/ValidateStep.ps1; the wait for the installation comes first (Form/Ready.ps1).
 
-# The words of Azure for a record of a server that it is writing at this moment.
-$script:FormRecordWorks = 'Accepted', 'Creating', 'Updating', 'InProgress', 'Provisioning'
+# The words of Azure for an extension or a record of a server that it works on at this moment.
+$script:FormWorks = 'Accepted', 'Creating', 'Updating', 'Deleting', 'Moving', 'InProgress', 'Provisioning', 'DisableInProgress'
 
-# A version as a number that can be compared. A text that is none counts as the oldest.
+# A version as a number of four parts that can be compared: 30.2611.0 is the same version as 30.2611.0.0. A text that is
+# none counts as the oldest.
 function ConvertTo-FormVersion {
     param([string]$Text)
     $number = $null
-    if ([version]::TryParse($Text, [ref]$number)) { return $number }
-    return [version]'0.0'
+    if (-not [version]::TryParse($Text, [ref]$number)) { return [version]'0.0.0.0' }
+    return [version]"$($number.Major).$($number.Minor).$([math]::Max(0, $number.Build)).$([math]::Max(0, $number.Revision))"
+}
+
+# True when two texts name the same version.
+function Test-FormVersionSame {
+    param([string]$One, [string]$Other)
+    return ((ConvertTo-FormVersion -Text $One) -eq (ConvertTo-FormVersion -Text $Other))
 }
 
 # What Azure Local's own record of a server shows: @{ Versions; Works }. Versions: the version of each extension, by its
@@ -24,7 +31,7 @@ function ConvertTo-FormVersion {
 function Get-FormVersionsShown {
     param($Place, [string]$Name)
     $record = Get-ChapterTwoAzureJson -Path "$(Get-FormDeviceId -Place $Place -Name $Name)?api-version=$script:FormApi"
-    $shown = @{ Versions = @{}; Works = ("$($record.properties.provisioningState)" -in $script:FormRecordWorks) }
+    $shown = @{ Versions = @{}; Works = ("$($record.properties.provisioningState)" -in $script:FormWorks) }
     foreach ($one in @($record.properties.reportedProperties.extensionProfile.extensions | Where-Object { $_ })) {
         $shown.Versions["$($one.extensionName)"] = "$($one.typeHandlerVersion)"
     }
@@ -56,10 +63,11 @@ function Get-FormExtensionRows {
 
 # The rows that are not there yet, each with Want, the newest version that a server has; Behind, true when the server
 # itself has an older one; and Late, true when Azure Local's record of the server does not show it: the record has
-# another version, or Azure writes it at this moment. $Written: the servers whose record this task has written again;
-# such a record must show a version, while one that never showed any is not waited for.
+# another version, or Azure writes it at this moment. $Listed keeps, for the run, which extension a record has shown
+# ("server|type"): a record that is written again may show none for a while and is waited for, while an extension that a
+# record never names is not.
 function Get-FormExtensionsUneven {
-    param([object[]]$Rows, [hashtable]$Written = @{})
+    param([object[]]$Rows, [hashtable]$Listed = @{})
     $newest = @{}
     foreach ($row in $Rows) {
         $known = "$($newest[$row.Type])"
@@ -67,9 +75,10 @@ function Get-FormExtensionsUneven {
     }
     foreach ($row in $Rows) {
         $row.Want = "$($newest[$row.Type])"
-        $row.Behind = ($row.Version -ne $row.Want)
-        $shows = ($row.Shown -or $Written.ContainsKey($row.Server))
-        $row.Late = ($row.Works -or ($shows -and $row.Shown -ne $row.Want))
+        $row.Behind = -not (Test-FormVersionSame -One $row.Version -Other $row.Want)
+        if ($row.Shown) { $Listed["$($row.Server)|$($row.Type)"] = $true }
+        $shows = $Listed.ContainsKey("$($row.Server)|$($row.Type)")
+        $row.Late = ($row.Works -or ($shows -and -not (Test-FormVersionSame -One $row.Shown -Other $row.Want)))
         if ($row.Behind -or $row.State -ne 'Succeeded' -or $row.Late) { $row }
     }
 }
@@ -126,18 +135,29 @@ function Get-FormLateText {
     return "; Azure Local's record of the server still shows $($Row.Shown)"
 }
 
-# One look at the versions. For a server that is behind it asks Azure once to raise its extensions ($Raised), and for
-# one whose extensions are right and whose record is old it has the record written again once ($Written). Says what is
-# still open, and returns those rows.
+# Asks Azure for what one server needs, from its open rows. Extensions that are behind are raised, once for each version
+# that is wanted, and not while Azure works on one of them. When the extensions are right and at rest and the record is
+# old, the record is written again, once after each raise. $Run keeps what was asked (Sync-FormExtensions).
+function Send-FormVersionWork {
+    param($Place, [string]$Name, [object[]]$Rows, [hashtable]$Run)
+    $ask = @($Rows | Where-Object { $_.Behind -and "$($Run.Wanted["$Name|$($_.Type)"])" -ne $_.Want })
+    $works = @($Rows | Where-Object { $_.State -in $script:FormWorks })
+    if ($ask.Count -gt 0 -and $works.Count -eq 0) {
+        $Run.Raised[$Name] = Send-FormRaise -Place $Place -Name $Name -Rows $ask
+        foreach ($row in $ask) { $Run.Wanted["$Name|$($row.Type)"] = $row.Want }
+        $Run.Written.Remove($Name)
+    }
+    $busy = @($Rows | Where-Object { $_.Behind -or $_.Works -or $_.State -ne 'Succeeded' })
+    if ($busy.Count -eq 0 -and -not $Run.Written.ContainsKey($Name)) { $Run.Written[$Name] = Send-FormRecordAgain -Place $Place -Name $Name }
+}
+
+# One look at the versions: asks for what is needed (Send-FormVersionWork), says what is still open, and returns those
+# rows.
 function Read-FormVersionLook {
-    param($Place, [hashtable]$Raised, [hashtable]$Written)
-    $open = @(Get-FormExtensionsUneven -Rows @(Get-FormExtensionRows -Place $Place) -Written $Written)
+    param($Place, [hashtable]$Run)
+    $open = @(Get-FormExtensionsUneven -Rows @(Get-FormExtensionRows -Place $Place) -Listed $Run.Listed)
     foreach ($name in @($open | ForEach-Object { $_.Server } | Select-Object -Unique)) {
-        $rows = @($open | Where-Object { $_.Server -eq $name })
-        $behind = @($rows | Where-Object { $_.Behind })
-        $busy = @($rows | Where-Object { $_.Behind -or $_.Works -or $_.State -ne 'Succeeded' })
-        if ($behind.Count -gt 0 -and -not $Raised.ContainsKey($name)) { $Raised[$name] = Send-FormRaise -Place $Place -Name $name -Rows $behind }
-        if ($busy.Count -eq 0 -and -not $Written.ContainsKey($name)) { $Written[$name] = Send-FormRecordAgain -Place $Place -Name $name }
+        Send-FormVersionWork -Place $Place -Name $name -Rows @($open | Where-Object { $_.Server -eq $name }) -Run $Run
     }
     foreach ($row in $open) {
         $said = "$($row.Server): $($row.Type) $($row.Version) ($($row.State)), $($row.Want) is wanted$(Get-FormLateText -Row $row)"
@@ -157,18 +177,19 @@ function Get-FormUnevenWhy {
 
 # Brings the four extensions to one version on every server, and waits until Azure and its record of each server show it:
 # a look at once, then every FormWatch.Seconds, for FormWatch.Extensions minutes in all. A read that fails is said and the
-# task looks again, up to FormWatch.Misses in a row. One server alone has nothing to compare.
+# task looks again, up to FormWatch.Misses in a row. A request that Azure ended badly is said before anything goes on, also
+# when the versions are right. One server alone has nothing to compare. $run keeps what this run has asked: the operations
+# by their server (Raised, Written), the versions asked for (Wanted), and what each record has shown (Listed).
 function Sync-FormExtensions {
     param($Place)
     if (@($Place.Servers).Count -lt 2) { return }
-    $raised = @{}
-    $written = @{}
+    $run = @{ Raised = @{}; Written = @{}; Wanted = @{}; Listed = @{} }
     $open = @()
     $misses = 0
     $looks = 1 + [math]::Max(1, [int]([int]$script:FormWatch.Extensions * 60 / [int]$script:FormWatch.Seconds))
     for ($look = 1; $look -le $looks; $look++) {
         if ($look -gt 1) { Start-Sleep -Seconds ([int]$script:FormWatch.Seconds) }
-        try { $open = @(Read-FormVersionLook -Place $Place -Raised $raised -Written $written); $misses = 0 }
+        try { $open = @(Read-FormVersionLook -Place $Place -Run $run); $misses = 0 }
         catch {
             $misses++
             if ($misses -ge [int]$script:FormWatch.Misses) { throw }
@@ -176,9 +197,9 @@ function Sync-FormExtensions {
             Write-ChapterTwoWrapped -Status 'WARN' -Text "$(Get-ChapterTwoClock) Azure could not be read or asked ($why). The task looks again."
             continue
         }
+        Assert-FormTaken -Sent $run.Raised -What 'raise the extensions of'
+        Assert-FormTaken -Sent $run.Written -What 'write the record of'
         if ($open.Count -eq 0) { Write-Line 'OK' 'Every server has the same version of each extension.'; return }
-        Assert-FormTaken -Sent $raised -What 'raise the extensions of'
-        Assert-FormTaken -Sent $written -What 'write the record of'
     }
     throw (Get-FormUnevenWhy -Open $open)
 }

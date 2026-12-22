@@ -127,6 +127,8 @@ function Assert-FormReady {
     if (-not $now.Vault.There) { throw "the vault $($Place.Vault) is not there: task 15.2 makes it. Nothing was sent to Azure" }
     $witness = $now.Witness
     if ($witness -and -not $witness.There) { throw "the storage account $($Place.Witness) is not there: task 15.2 makes it. Nothing was sent to Azure" }
+    $shut = "the storage account $($Place.Witness) cannot be the witness: $($witness.Doubt). Nothing was sent to Azure"
+    if ($witness -and $witness.Doubt) { throw $shut }
     Assert-FormSecretsThere -Place $Place
     $said = "The server is registered and holds its roles; the vault $($Place.Vault) holds the two secrets."
     if ($witness) { $said = "Every server is registered and holds its roles; the vault $($Place.Vault) holds the three secrets; the witness is there." }

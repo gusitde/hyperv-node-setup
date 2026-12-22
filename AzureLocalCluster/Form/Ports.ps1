@@ -77,6 +77,21 @@ function Get-FormPortsProposal {
     return @("$($main.Name)") + @($twins | Select-Object -First 1 | ForEach-Object { "$($_.Name)" })
 }
 
+# Why Azure's own check of the network would refuse one of the ports for an address that it holds, or ''. A port for
+# storage has none until the deployment gives it one, and of the management ports only the one with the address of the
+# server has one. An address that Windows gives itself (169.254) does not count. A port that asks for an address by DHCP
+# gets one as soon as somebody answers there: step 14 switches that off on every port but the management port.
+function Get-FormPortsHeld {
+    param([object[]]$Ports, [string]$Address)
+    foreach ($port in $Ports) {
+        $held = @($port.Addresses | Where-Object { "$_" -and "$_" -notlike '169.254.*' })
+        if ($held.Count -eq 0 -or ($Address -and $held -contains $Address)) { continue }
+        $off = "on the server, Set-NetIPInterface '$($port.Name)' -Dhcp Disabled takes one from DHCP away"
+        return "the port $($port.Name) has the address $($held -join ', '), which Azure refuses there ($off)"
+    }
+    return ''
+}
+
 # Why the named ports cannot be used for that purpose, or ''. $For: management or storage. $Address: the address
 # of the server, which one of the management ports must hold. $Taken: the ports that are used already.
 function Get-FormPortsDoubt {
@@ -95,7 +110,7 @@ function Get-FormPortsDoubt {
     if ($For -eq 'storage' -and $chosen.Count -ne 2) { return 'storage takes two ports' }
     $holds = @($chosen | Where-Object { @($_.Addresses) -contains $Address }).Count
     if ($For -eq 'management' -and $holds -eq 0) { return "none of them holds the address of the server ($Address)" }
-    return ''
+    return (Get-FormPortsHeld -Ports $chosen -Address $(if ($For -eq 'management') { $Address } else { '' }))
 }
 
 # Why the named ports cannot be used for that purpose on one of the servers, or ''. $Found: the servers with their
@@ -114,6 +129,17 @@ function Get-FormPortsDoubtAll {
     return ''
 }
 
+# The list that is proposed, when every server can use those ports for that purpose. Else the reason is said and nothing
+# is proposed: a person then names the ports, or mends what is wrong first.
+function Select-FormPortsUsable {
+    param($Found, [string[]]$Names, [string]$For, [string[]]$Taken = @())
+    if (@($Names).Count -eq 0) { return @() }
+    $doubt = Get-FormPortsDoubtAll -Found $Found -Names $Names -For $For -Taken $Taken
+    if (-not $doubt) { return @($Names) }
+    Write-ChapterTwoWrapped -Status 'WARN' -Text "Not proposed for $($For): $($Names -join ', '), because $doubt"
+    return @()
+}
+
 # The ports that are proposed for storage when two servers start the cluster: two with a link that no other traffic
 # uses, of one kind and of the highest speed, in the order of their names. Empty when not every server has such two.
 function Get-FormStorageProposal {
@@ -123,8 +149,7 @@ function Get-FormStorageProposal {
     $best = @($pairs | Sort-Object { [long]@($_.Group)[0].Speed } -Descending)[0]
     if (-not $best) { return @() }
     $names = @($best.Group | ForEach-Object { "$($_.Name)" } | Sort-Object | Select-Object -First 2)
-    if (Get-FormPortsDoubtAll -Found $Found -Names $names -For 'storage' -Taken $Taken) { return @() }
-    return $names
+    return @(Select-FormPortsUsable -Found $Found -Names $names -For 'storage' -Taken $Taken)
 }
 
 # One list of ports, typed by their names with commas. Enter takes the list in [ ]. Without one, Enter gives the
@@ -191,8 +216,7 @@ function Read-FormPortsPlan {
     param($Ctx, $Place, $Plan)
     $found = @(Get-FormPortsFound -Ctx $Ctx -Place $Place)
     $proposal = @(Get-FormPortsProposal -Ports $found[0].Ports -Address $found[0].Address)
-    if (Get-FormPortsDoubtAll -Found $found -Names $proposal -For 'management') { $proposal = @($proposal | Select-Object -First 1) }
-    if (Get-FormPortsDoubtAll -Found $found -Names $proposal -For 'management') { $proposal = @() }
+    $proposal = @(Select-FormPortsUsable -Found $found -Names $proposal -For 'management')
     Write-FormPortsHelp -Servers $found.Count
     $first = @(Get-FormPortsKept -Found $found -Kept $Plan.Ports.Management -For 'management' -Fallback $proposal)
     $management = @(Read-FormPortList -Found $found -Text 'Ports for management and the VMs' -For 'management' -Proposal $first)

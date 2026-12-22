@@ -151,12 +151,14 @@ function New-FormSettingsBody {
 $script:FormDataKeys = @('securitySettings', 'observability', 'cluster', 'storage', 'namingPrefix', 'domainFqdn', 'infrastructureNetwork',
     'physicalNodes', 'hostNetwork', 'adouPath', 'secrets', 'optionalServices')
 $script:FormClusterKeys = @('name', 'witnessType', 'witnessPath', 'cloudAccountName', 'azureServiceEndpoint')
+$script:FormLaneKeys = @('name', 'networkAdapterName', 'vlanId')
 
-# The values of the named keys of an object, in their order.
+# The values of the named keys of an object, in their order. A text that was sent empty and that Azure answers as null goes
+# out empty again: a null was never validated.
 function Select-FormKeys {
     param($From, [string[]]$Keys)
     $out = [ordered]@{}
-    foreach ($key in $Keys) { $out[$key] = $From.$key }
+    foreach ($key in $Keys) { $out[$key] = $(if ($null -eq $From.$key) { '' } else { , $From.$key }) }
     return $out
 }
 
@@ -166,6 +168,8 @@ function New-FormDeployBody {
     param($Held)
     $data = Select-FormKeys -From @($Held.deploymentConfiguration.scaleUnits)[0].deploymentData -Keys $script:FormDataKeys
     $data.cluster = Select-FormKeys -From $data.cluster -Keys $script:FormClusterKeys
+    $lanes = @($data.hostNetwork.storageNetworks | Where-Object { $_ })
+    $data.hostNetwork.storageNetworks = @($lanes | ForEach-Object { Select-FormKeys -From $_ -Keys $script:FormLaneKeys })
     $unit = [ordered]@{ deploymentData = $data }
     $properties = [ordered]@{ arcNodeResourceIds = @($Held.arcNodeResourceIds); deploymentMode = 'Deploy'
         deploymentConfiguration = [ordered]@{ version = "$($Held.deploymentConfiguration.version)"; scaleUnits = @($unit) } }

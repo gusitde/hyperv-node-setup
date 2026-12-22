@@ -1,6 +1,7 @@
 # The script of the first start of a new system, as a text that goes into the install image. It runs on the new
 # server as the system, at the end of the install and again at every start until it says that it is done. It gives
-# the management port its address, opens remote management for the wizard, and calls the wizard from that address:
+# the management port its address, takes DHCP from the other ports, opens remote management for the wizard, and calls the
+# wizard from that address:
 # the sign of life. It is done when the address is in use and the call got through; after five starts it gives up. Either
 # way it removes its own task. Its log is on the new server (C:\Windows\Temp\azl-first.log).
 
@@ -25,6 +26,24 @@ function Get-InstallFirstNetworkLines {
         '    if (-not (Get-NetIPAddress -InterfaceIndex $index -IPAddress $ip -ErrorAction SilentlyContinue)) {',
         "        New-NetIPAddress -InterfaceIndex `$index -IPAddress `$ip -PrefixLength $([int]$Plan.Prefix) -DefaultGateway '$($Plan.Gateway)' | Out-Null",
         '    }', "    Set-DnsClientServerAddress -InterfaceIndex `$index -ServerAddresses $dns", '}')
+}
+
+# The lines that take DHCP from every other port, with the address and the way out that it gave. Azure's own check of the
+# network refuses an address on a port for storage, and one from DHCP on the second management port, and a server with two
+# ports on one network has such an address from its first start (seen on real servers, 21 December 2026). The port of the
+# iDRAC inside the server (USB) is left as it is. Without the management port nothing is changed: the server would have no
+# address at all.
+function Get-InstallFirstOtherLines {
+    $quiet = '-ErrorAction SilentlyContinue'
+    $which = "`$_.ifIndex -ne `$port.ifIndex -and `$_.InterfaceDescription -notmatch 'NDIS|USB'"
+    return @('$rest = @()', "if (`$port) { `$rest = @(`$ports | Where-Object { $which }) }",
+        "foreach (`$one in `$rest) { Set-NetIPInterface -InterfaceIndex `$one.ifIndex -AddressFamily IPv4 -Dhcp Disabled $quiet }",
+        'if ($rest.Count -gt 0) { Start-Sleep -Seconds 4 }', 'foreach ($one in $rest) {',
+        "    `$given = @(Get-NetIPAddress -InterfaceIndex `$one.ifIndex -AddressFamily IPv4 $quiet | Where-Object { `$_.PrefixOrigin -eq 'Dhcp' })",
+        "    `$given | Remove-NetIPAddress -Confirm:`$false $quiet",
+        "    `$out = @(Get-NetRoute -InterfaceIndex `$one.ifIndex -DestinationPrefix '0.0.0.0/0' $quiet)",
+        "    `$out | Remove-NetRoute -Confirm:`$false $quiet",
+        "    'DHCP is off on: ' + `$one.Name", '}')
 }
 
 # The lines that open remote management for the wizard: Windows Remote Management over HTTPS (port 5986), with
@@ -93,6 +112,7 @@ function Get-InstallFirstText {
         '$starts = 0', 'if (Test-Path $count) { $starts = [int](Get-Content $count -TotalCount 1) }', '$starts++', 'Set-Content -Path $count -Value $starts',
         "Start-Transcript -Path 'C:\Windows\Temp\azl-first.log' -Append | Out-Null", "'=== first start ' + `$starts + ', ' + (Get-Date) + ' ==='")
     $lines += @(Get-InstallFirstNetworkLines -Plan $Plan)
+    $lines += @(Get-InstallFirstOtherLines)
     $lines += @(Get-InstallFirstRemoteLines -Plan $Plan)
     $lines += @(Get-InstallFirstCallLines -Plan $Plan)
     $lines += @('$mine = @(Get-NetIPAddress -AddressFamily IPv4 -IPAddress $ip -ErrorAction SilentlyContinue)',

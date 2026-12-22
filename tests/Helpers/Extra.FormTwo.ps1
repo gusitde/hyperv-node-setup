@@ -19,14 +19,18 @@ function global:Set-HVFormTwo {
     $a.Machines['AZN-02'] = @{ Status = 'Connected'; Identity = 'aaaaaaaa-0000-0000-0000-000000000002' }
     $a.Roles['aaaaaaaa-0000-0000-0000-000000000002'] = @($a.Roles['aaaaaaaa-0000-0000-0000-000000000001'])
     $a.Named = @($a.Named) + @('AZL-NEW-WitnessStorageKey')
-    $a.Storage = @{ State = 'ours'; Keys = $true; Closed = ''; Body = ''; Late = 2; Key = 'S3cret-Storage-Key-of-the-witness=='; Answers = 200; Asked = 0 }
+    $a.Storage = @{ State = 'ours'; Keys = $true; Closed = ''; Body = ''; Late = 2; Key = 'S3cret-Storage-Key-of-the-witness=='; Answers = 200; Cut = $false
+        Asked = 0 }
     if ($Bare) { $a.Vault.State = 'free'; $a.Roles.Clear(); $a.Named = @(); $a.Storage.State = 'free' }
     $a.Versions = @{ 'AZN-01' = @{}; 'AZN-02' = @{} }
-    $a.Raise = @{ Of = ''; Body = ''; Want = @{}; Looks = 1; Fails = '' }
+    $a.Raise = @{ Of = ''; Body = ''; Want = @{}; Quiet = 0; Looks = 1; Fails = '' }
     $a.Late = @{}
-    $a.Again = @{ Body = ''; Steps = @('Updating none'); Stays = $false; Fails = '' }
+    $a.Again = @{ Body = ''; Steps = @('Updating none'); Stays = $false; Fails = ''; End = 'Failed'; Runs = 0; At = 0 }
+    $a.Own = @{ Look = @{}; Busy = @{}; Works = @{}; Never = @(); Turn = @{ Of = ''; At = 0; To = @{} }; Fails = 0 }
     $global:HVForm.PortsOf = @{}
     foreach ($n in 1, 2) { $global:HVForm.PortsOf["10.10.50.1$n"] = @(Get-HVFormTwoPorts -Address "10.10.50.1$n") }
+    $global:HVForm.Cluster.Nodes = @(@{ Name = 'AZN-01'; State = 'Up' }, @{ Name = 'AZN-02'; State = 'Up' })
+    $global:HVForm.Cluster.Witness = @(@{ Name = 'Cloud Witness'; State = 'Online' })
 }
 
 # The ports of one of the two servers.
@@ -38,13 +42,15 @@ function global:Get-HVFormTwoPorts {
         @{ Name = 'SLOT 1 Port 2'; Kind = 'Example 10Gb Adapter'; Up = $true; Speed = 10000000000; Addresses = @($Address) })
 }
 
-# What Azure answers to a request about the storage account: it is made, or it gives its keys.
+# What Azure answers to a request about the storage account: it is made, or it gives its keys (Cut: the answer ends in the
+# middle of the first key).
 function global:Get-HVFormStorageAnswer {
     param([string]$Method, [string]$Path, [string]$Payload)
     $s = $global:HVForm.Azure.Storage
     if ($Path -match '/listKeys\?') {
         $s.Asked++
         $keys = @{ keys = @(@{ keyName = 'key1'; value = "$($s.Key)" }, @{ keyName = 'key2'; value = 'the-other-key==' }) } | ConvertTo-Json -Depth 4
+        if ($s.Cut) { $keys = $keys.Substring(0, $keys.IndexOf('S3cret') + 20) }
         if ($s.Answers -ne 200) { $keys = '{"error":{"message":"The client may not list the keys."}}' }
         return [pscustomobject]@{ StatusCode = $s.Answers; Content = $keys; Headers = @() }
     }
@@ -61,22 +67,41 @@ function global:Get-HVFormStorageJson {
     return [pscustomobject]@{ properties = [pscustomobject]@{ provisioningState = 'Succeeded' } }
 }
 
+# What Azure does on its own while the task looks at the versions ($a.Own), by the server and the number of the look (one
+# read of its record): Busy, up to which look one of its extensions is still being installed; Works, up to which look
+# Azure writes its record; Turn, the look at which Azure raises an extension of a server by itself, and the record of that
+# server stays old. Never: extensions that no record names. Fails: so many reads of a record are not answered.
+function global:Step-HVFormTwoLook {
+    param([string]$Name)
+    $a = $global:HVForm.Azure
+    $own = $a.Own
+    if ($own.Fails -gt 0) { $own.Fails--; throw 'Azure answered 503 to a read of the record' }
+    $own.Look[$Name] = 1 + [int]$own.Look[$Name]
+    if ($own.Turn.Of -ne $Name -or $own.Turn.At -ne $own.Look[$Name]) { return }
+    $a.Late[$Name] = @{ Shown = @{} + $a.Versions[$Name]; Written = $false }
+    foreach ($type in @($own.Turn.To.Keys)) { $a.Versions[$Name][$type] = $own.Turn.To[$type] }
+}
+
 # The extensions of a server with their versions (1.0.0.0 where the test names none). After Azure was asked to raise
-# some, the old version shows for as many reads as Raise.Looks says, and then the new one.
+# some, the old version shows: at rest for as many reads as Raise.Quiet says (Azure has not begun), then as being raised
+# for as many as Raise.Looks says, and then the new one.
 function global:Get-HVFormTwoExtensions {
     param([string]$Name)
     $a = $global:HVForm.Azure
     $r = $a.Raise
     $list = Get-HVFormExtensionsJson
-    $works = ($r.Of -eq $Name -and $r.Looks -gt 0)
+    $quiet = ($r.Of -eq $Name -and $r.Quiet -gt 0)
+    if ($quiet) { $r.Quiet-- }
+    $works = ($r.Of -eq $Name -and $r.Looks -gt 0 -and -not $quiet)
     if ($works) { $r.Looks-- }
-    elseif ($r.Of -eq $Name -and -not $r.Fails) { foreach ($type in @($r.Want.Keys)) { $a.Versions[$Name][$type] = $r.Want[$type] } }
+    elseif ($r.Of -eq $Name -and -not $quiet -and -not $r.Fails) { foreach ($type in @($r.Want.Keys)) { $a.Versions[$Name][$type] = $r.Want[$type] } }
     foreach ($one in @($list.value)) {
         $version = "$($a.Versions[$Name][$one.properties.type])"
         if (-not $version) { $version = '1.0.0.0' }
         $one.properties | Add-Member -NotePropertyName publisher -NotePropertyValue 'Example.Publisher'
         $one.properties | Add-Member -NotePropertyName typeHandlerVersion -NotePropertyValue $version
-        if ($works -and $r.Want.ContainsKey($one.properties.type)) { $one.properties.provisioningState = 'Updating' }
+        $busy = ($a.Own.Look[$Name] -and [int]$a.Own.Busy[$Name] -ge $a.Own.Look[$Name] -and $one.properties.type -eq 'TelemetryAndDiagnostics')
+        if ($busy -or ($works -and $r.Want.ContainsKey($one.properties.type))) { $one.properties.provisioningState = 'Updating' }
     }
     return $list
 }
@@ -88,7 +113,8 @@ function global:Get-HVFormTwoExtensions {
 function global:Get-HVFormTwoRecord {
     param([string]$Name)
     $a = $global:HVForm.Azure
-    $state = 'Succeeded'
+    Step-HVFormTwoLook -Name $Name
+    $state = $(if ([int]$a.Own.Works[$Name] -ge $a.Own.Look[$Name]) { 'Updating' } else { 'Succeeded' })
     $shown = @{ LcmController = '1.0.0.0'; DeviceManagementExtension = '1.0.0.0'; TelemetryAndDiagnostics = '1.0.0.0'; EdgeRemoteSupport = '1.0.0.0' }
     foreach ($type in @($a.Versions[$Name].Keys)) { $shown[$type] = $a.Versions[$Name][$type] }
     $late = $a.Late[$Name]
@@ -99,6 +125,7 @@ function global:Get-HVFormTwoRecord {
         if ($none) { $shown = @{} }
         $a.Again.Steps = @($steps | Select-Object -Skip 1)
     }
+    foreach ($type in $a.Own.Never) { $shown.Remove($type) }
     $all = @($shown.Keys | ForEach-Object { [pscustomobject]@{ extensionName = $_; typeHandlerVersion = $shown[$_] } })
     $ports = @([pscustomobject]@{ adapterName = 'SLOT 1 Port 2'; ip4Address = "of $Name"; dnsServers = @('10.10.50.2') })
     return [pscustomobject]@{ kind = 'HCI'; properties = [pscustomobject]@{ provisioningState = $state
@@ -115,6 +142,7 @@ function global:Get-HVFormAgainAnswer {
     $name = $Matches[1]
     $a.Requests.Add("$Method device again $name")
     $a.Again.Body = $Payload
+    $a.Again.At = $a.Own.Look[$name]
     if ($a.Late[$name] -and -not ($a.Raise.Of -eq $name -and $a.Raise.Looks -gt 0)) { $a.Late[$name].Written = $true }
     $url = 'https://management.azure.com/providers/Microsoft.AzureStackHCI/locations/westeurope/operationStatuses/again-1?api-version=2026-04-30'
     return [pscustomobject]@{ StatusCode = 202; Content = ''; Headers = @([pscustomobject]@{ Key = 'Azure-AsyncOperation'; Value = @($url) }) }
@@ -144,16 +172,19 @@ function global:Get-HVFormTwoJson {
     if ($Path -match '/machines/([^/?]+)/providers/Microsoft\.AzureStackHCI/edgeDevices/default\?') { return (Get-HVFormTwoRecord -Name $Matches[1]) }
     if ($Path -notmatch '/(operationStatus/raise-1|operationStatuses/again-1)\?') { return (Get-HVFormRunJson -Path $Path) }
     $fails = "$($global:HVForm.Azure.Raise.Fails)"
-    if ($Path -match '/again-1\?') { $fails = "$($global:HVForm.Azure.Again.Fails)" }
+    $end = 'Failed'
+    if ($Path -match '/again-1\?') { $fails = "$($global:HVForm.Azure.Again.Fails)"; $end = "$($global:HVForm.Azure.Again.End)" }
+    if ($Path -match '/again-1\?' -and $global:HVForm.Azure.Again.Runs-- -gt 0) { return [pscustomobject]@{ status = 'InProgress' } }
     if (-not $fails) { return [pscustomobject]@{ status = 'Succeeded' } }
-    return [pscustomobject]@{ status = 'Failed'; error = [pscustomobject]@{ message = $fails; details = @() } }
+    return [pscustomobject]@{ status = $end; error = [pscustomobject]@{ message = $fails; details = @() } }
 }
 
-# What a new system answers, by the address at which it is asked: its ports, or who it is.
+# What a new system answers, by the address at which it is asked: its ports, the cluster that it is in, or who it is.
 function global:Get-HVFormTwoServer {
     param($Server, [string]$Script)
     Assert-HVFormSignIn -Server $Server
     if ($Script -match 'Get-NetAdapter') { return @($global:HVForm.PortsOf["$($Server.Address)"]) }
+    if ($Script -match 'Get-ClusterNode') { return $global:HVForm.Cluster }
     $n = "$($Server.Address)".Substring("$($Server.Address)".Length - 1)
     @{ Name = "AZN-0$n"; Tag = "ABC123$n"; Build = '10.0.26100'; Installed = '2026-12-17 12:00' }
 }

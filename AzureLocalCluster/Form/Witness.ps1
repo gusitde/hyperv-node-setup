@@ -50,33 +50,38 @@ function Initialize-FormWitness {
     $path = Get-FormWitnessPath -Place $Place
     $null = Send-FormRequest -Method 'PUT' -Path $path -Body ($body | ConvertTo-Json -Depth 6 -Compress) -What "the storage account $name"
     Add-ChapterTwoGiven -What 'witness' -Name $name -Where "resource group $($Place.Group)" -By $By
-    if (-not (Wait-FormWitness -Path $path)) { throw "the storage account $name is not ready 3 minutes after Azure took it: choose this step again" }
+    Wait-FormWitness -Name $name -Path $path
     $Step.Data.Made = @($Step.Data.Made) + @("the storage account $name")
     Write-Line 'OK' "made: the storage account $name, for the witness"
 }
 
-# True when Azure says within three minutes that the new account is ready. Azure answers for some seconds that it is
-# not there yet: such a look is no failure, and neither is one that Azure does not answer.
+# Waits until Azure says that the new account is ready, three minutes at most. Azure answers for some seconds that it is
+# not there yet: such a look is no failure, and neither is one that Azure does not answer. Throws with what the last look
+# brought when the time is over.
 function Wait-FormWitness {
-    param([string]$Path)
+    param([string]$Name, [string]$Path)
+    $said = ''
     foreach ($try in 1..36) {
-        $state = ''
-        try { $state = "$((Get-ChapterTwoAzureJson -Path $Path).properties.provisioningState)" } catch { $state = '' }
-        if ($state -eq 'Succeeded') { return $true }
+        try { $said = "Azure says $((Get-ChapterTwoAzureJson -Path $Path).properties.provisioningState)" }
+        catch { $said = (("$($_.Exception.Message)" -split "`r?`n")[0]).Trim() }
+        if ($said -eq 'Azure says Succeeded') { return }
         Start-Sleep -Seconds 5
     }
-    return $false
+    throw "the storage account $Name is not ready 3 minutes after Azure took it ($said): choose this step again"
 }
 
 # The first access key of the account as the deployment reads it from the vault: the key in base64, as Microsoft's
-# template writes it. The key is never shown, logged or kept outside the vault.
+# template writes it. The key is never shown, logged or kept outside the vault: an answer that cannot be read is said in
+# words of our own, because PowerShell puts the text that it could not read, and with it the key, into its message.
 function Get-FormWitnessSecret {
     param($Place)
     $what = "the access key of the storage account $($Place.Witness)"
     $answer = Invoke-AzRestMethod -Method POST -Path (Get-FormWitnessPath -Place $Place -More '/listKeys') -ErrorAction Stop
     if ([int]$answer.StatusCode -ne 200) { throw "Azure does not give $what (it answered $($answer.StatusCode)): $(Get-FormAzureWhy -Answer $answer)" }
-    $key = "$(@(("$($answer.Content)" | ConvertFrom-Json).keys)[0].value)"
-    if (-not $key) { throw "Azure gives no value for $what" }
+    $keys = @()
+    try { $keys = @(("$($answer.Content)" | ConvertFrom-Json -ErrorAction Stop).keys | Where-Object { $_ }) } catch { $keys = @() }
+    $key = "$(@($keys)[0].value)"
+    if (-not $key) { throw "Azure gives no value that can be read for $what" }
     $coded = [Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes($key))
     $key = $null
     return (ConvertTo-SecureString -String $coded -AsPlainText -Force)
