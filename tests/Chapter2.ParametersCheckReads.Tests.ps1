@@ -9,7 +9,7 @@ BeforeAll {
     foreach ($part in @((Import-PowerShellDataFile -LiteralPath (Join-Path $script:C2Root 'Parts.psd1')).Parts)) { . (Join-Path $script:C2Root $part) }
 }
 AfterAll {
-    Remove-Variable -Name HVAsked, HVNear, HVLooks -Scope Global -ErrorAction SilentlyContinue
+    Remove-Variable -Name HVAsked, HVNear, HVLooks, HVBeside -Scope Global -ErrorAction SilentlyContinue
     Restore-HVEnvironment
 }
 
@@ -49,10 +49,12 @@ Describe 'Step 9, task 9.3: what its reads take as free, as taken, and as not re
 
     # Given a server that stands in one network with two ports, and an old entry for an address on both; the ping leaves through
     # the first port: its entry turns Unreachable after eight seconds (the machine is gone), or Reachable after five (it is there
-    # and silent), while the entry of the second port stays Stale for good, because no ping renews it; When task 9.3 looks at the
-    # address, and when task 15.3 does; Then the address is free in the first case and held in the second; So that an old entry
-    # of the other port refuses no free address; As measured by what both answer, and by the number of looks.
-    It 'S-PCHK-20: of two ports in the same network, only the entry of the port that the ping went through counts' {
+    # and silent), while the entry of the second port stays Stale for good, because no ping renews it; or nobody answers behind the
+    # first port, and the entry of the second one says that the machine is there now, or was written by hand; When task 9.3
+    # looks at the address, and when task 15.3 does; Then the address is free in the first case and held in the others; So that an
+    # old entry of the other port refuses no free address, and no machine gets a second owner of its address; As measured by what
+    # both answer, and by the number of looks.
+    It 'S-PCHK-20: of two ports in the same network, the one of the ping counts, and the other one when it says that the machine is there' {
         Mock Test-ChapterTwoPing { $false }
         Mock Test-Connection { $false }
         Mock Start-Sleep { }
@@ -61,12 +63,15 @@ Describe 'Step 9, task 9.3: what its reads take as free, as taken, and as not re
             $state = $global:HVNear[[math]::Min($global:HVLooks, $global:HVNear.Count - 1)]
             $global:HVLooks++
             $mac = '00-15-5D-01-02-03'
-            return @([pscustomobject]@{ InterfaceIndex = 12; State = 'Stale'; LinkLayerAddress = $mac },
+            return @([pscustomobject]@{ InterfaceIndex = 12; State = $global:HVBeside; LinkLayerAddress = $mac },
                 [pscustomobject]@{ InterfaceIndex = 7; State = $state; LinkLayerAddress = $mac })
         }
-        foreach ($case in @(@('gone', (@('Stale') + @('Probe') * 7 + 'Unreachable'), $false, 9), @('silent', (@('Probe') * 5 + 'Reachable'), $true, 6))) {
+        $cases = @(@('gone', (@('Stale') + @('Probe') * 7 + 'Unreachable'), $false, 9, 'Stale'), @('silent', (@('Probe') * 5 + 'Reachable'), $true, 6, 'Stale'),
+            @('behind the other port', @('Unreachable'), $true, 1, 'Reachable'), @('written by hand', @('Unreachable'), $true, 1, 'Permanent'))
+        foreach ($case in $cases) {
             foreach ($look in 'Get-ChapterTwoAddressAnswer', 'Test-FormAddressUsed') {
                 $global:HVNear = @($case[1])
+                $global:HVBeside = $case[4]
                 $global:HVLooks = 0
                 [bool](& $look -Address '10.10.50.61') | Should -Be $case[2] -Because "$($case[0]), $look"
                 $global:HVLooks | Should -Be $case[3] -Because "$($case[0]), $look"

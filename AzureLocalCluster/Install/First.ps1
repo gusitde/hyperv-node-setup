@@ -30,13 +30,15 @@ function Get-InstallFirstNetworkLines {
 
 # The lines that take DHCP from every other port, with the address and the way out that it gave. Azure's own check of the
 # network refuses an address on a port for storage, and one from DHCP on the second management port, and a server with two
-# ports on one network has such an address from its first start (seen on real servers, 21 December 2026). The port of the
-# iDRAC inside the server (USB) is left as it is. Without the management port nothing is changed: the server would have no
-# address at all.
+# ports on one network has such an address from its first start (seen on real servers, 21 December 2026). The ports are
+# listed again: the driver of another card may have come after the management port. The port of the iDRAC inside the server
+# (Remote NDIS, USB) is left as it is. While the management port does not hold its address, nothing is changed: the server
+# would have no address at all.
 function Get-InstallFirstOtherLines {
     $quiet = '-ErrorAction SilentlyContinue'
-    $which = "`$_.ifIndex -ne `$port.ifIndex -and `$_.InterfaceDescription -notmatch 'NDIS|USB'"
-    return @('$rest = @()', "if (`$port) { `$rest = @(`$ports | Where-Object { $which }) }",
+    $which = "`$_.ifIndex -ne `$port.ifIndex -and `$_.InterfaceDescription -notmatch 'Remote NDIS|USB'"
+    return @('$rest = @()', "`$holds = `$port -and (Get-NetIPAddress -InterfaceIndex `$port.ifIndex -IPAddress `$ip $quiet)",
+        "if (`$holds) { `$rest = @(Get-NetAdapter -Physical $quiet | Where-Object { $which }) }",
         "foreach (`$one in `$rest) { Set-NetIPInterface -InterfaceIndex `$one.ifIndex -AddressFamily IPv4 -Dhcp Disabled $quiet }",
         'if ($rest.Count -gt 0) { Start-Sleep -Seconds 4 }', 'foreach ($one in $rest) {',
         "    `$given = @(Get-NetIPAddress -InterfaceIndex `$one.ifIndex -AddressFamily IPv4 $quiet | Where-Object { `$_.PrefixOrigin -eq 'Dhcp' })",
