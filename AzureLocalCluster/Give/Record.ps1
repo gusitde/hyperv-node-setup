@@ -19,7 +19,7 @@ function Assert-ChapterTwoGivenWritable {
 }
 
 # Notes one thing that was made or given: What ('resource group', 'provider', 'role', 'directory right', and from
-# step 15 'vault', 'device' or 'cluster'), its Name,
+# step 15 'vault', 'witness', 'device' or 'cluster'), its Name,
 # Where it holds, To which account ('' when it is given to nobody), and the Id that Azure gave it (for a right in
 # Active Directory: the entry of the access list, in the directory's words). When, and By whom, are noted with it.
 # A thing is in the record once: when it is noted again (a task that was tried again), the new note takes the place

@@ -6,8 +6,9 @@
 # Azure bring them to one version where the servers differ (Form/Alike.ps1), makes the empty record of the cluster, and
 # sends the deployment settings in validate mode. Azure then runs its own
 # validation on the servers: the task writes a line at every look, shows each part as Azure reports it, and what
-# Azure refuses in Azure's own words. A validation changes nothing of a server's system. What it refuses, the
-# deployment would refuse hours later.
+# Azure refuses in Azure's own words. On the way Azure joins the servers to the domain, restarts them and runs its
+# tests once more (measured 22 December 2026: about 40 minutes for two servers, 18 for a second one). It makes no
+# cluster, no pool and no switch. What it refuses, the deployment would refuse hours later.
 
 # The task, from its texts in the data file.
 function New-ChapterTwoRealStep15x3 {
@@ -59,7 +60,7 @@ function Set-FormValidatePlan {
     $now = Get-FormSettings -Place $place
     if ($now.Mode -eq 'Deploy') { return "Azure took the plan of $($place.Cluster) for the deployment already (it says $($now.State)): task 15.4 goes on" }
     if ($now.Mode -ne 'Validate' -or $now.State -ne 'Succeeded') { return '' }
-    $Step.Ask = "Azure validated a plan for $($place.Cluster) already. Validate again (about 20 minutes)?"
+    $Step.Ask = "Azure validated a plan for $($place.Cluster) already. Validate again (20 to 45 minutes)?"
     $Step.OnNo = 'skip'
     return ''
 }
@@ -80,7 +81,7 @@ function Send-FormValidation {
     $body = New-FormSettingsBody -Place $Place -Plan $plan -Machines @($ready.Machines) -Mode 'Validate'
     Clear-FormPortsTag -Ctx $Ctx -Place $Place -Names @($plan.Ports.Storage)
     $operation = Send-FormSettings -Place $Place -Body $body -Mode 'Validate'
-    Write-Line 'OK' "Azure took the plan of $($Place.Cluster) and validates it on the server. This takes about 20 minutes."
+    Write-Line 'OK' "Azure took the plan of $($Place.Cluster) and validates it: 20 to 45 minutes, each server restarts once."
     return $operation
 }
 

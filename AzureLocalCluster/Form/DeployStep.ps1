@@ -1,7 +1,7 @@
 # Task 15.4 for real: Azure forms the cluster. The task sends the settings that Azure validated, as Azure holds
 # them, in deploy mode: not one value is typed or built again between the validation and the deployment. What
 # Azure added to the settings on its own is left out: it is not part of what a deployment is asked with. Azure
-# then works alone for two to three hours: it joins the server to the domain, makes the pool on its data drives
+# then works alone for two to three hours: it joins a server that is not in the domain yet, makes the pool on the data drives
 # and the volumes of the system, forms the cluster and brings up its services in Azure. The task shows each part
 # as Azure reports it. A window that is closed does not stop Azure: the task finds the deployment again and goes
 # on watching. A deployment that stopped at a part goes on from that part when the same settings are sent again.

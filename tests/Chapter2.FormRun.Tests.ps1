@@ -218,7 +218,7 @@ Describe 'Step 15, task 15.3: Azure validates the plan' {
         Set-HVFormSettings -Mode 'Validate' -State 'Succeeded'
         $again = Invoke-FormRun -Ids '15.3' -Answers 'n'
         (Get-FormRow $again '15.3').Result | Should -Be 'SKIP'
-        (Get-FormAll) | Should -Match 'Azure validated a plan for AZL-NEW already\. Validate again \(about 20 minutes\)\?'
+        (Get-FormAll) | Should -Match 'Azure validated a plan for AZL-NEW already\. Validate again \(20 to 45 minutes\)\?'
         Set-HVFormSettings -Mode 'Validate' -State 'InProgress'
         $still = @{ State = 'InProgress'; Parts = @() }
         $global:HVForm.Azure.Settings.Left = @($still, $still) + @($global:HVForm.Azure.Script.Validate)
