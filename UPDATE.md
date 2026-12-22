@@ -193,6 +193,9 @@ has its rights in Azure on the resource group alone (tasks 7.4, 9.2, 9.3 and 15.
   looked only there. Now it lists such drives with the name of their old pool and empties them all
   after the typed service tag. What is on them is gone for good, as before. A disk that another
   system lends (iSCSI, Fibre Channel) is left alone.
+- **The notes of a server follow the server.** When task 9.2 puts another server into a place of the
+  plan, what steps 12 to 14 noted of the first one moves with it by its service tag, and is never read
+  as a note of the new one.
 - **An account with rights on the resource group alone can do the work.** Azure can refuse such an
   account what is asked of the whole subscription: whether a name is free, and the definition of a role.
   The wizard now reads a role and an existing vault or storage account at the resource group. A new name
@@ -207,8 +210,9 @@ has its rights in Azure on the resource group alone (tasks 7.4, 9.2, 9.3 and 15.
 - **Task 9.3 checks the network around the new cluster.** Three more lines: the gateway answers (P-12;
   one that refuses pings reads NOT CHECKED), every DNS server answers and knows the domain controllers
   of the domain (P-13), every iDRAC answers on its port (P-14). An address that answers nobody reads OK
-  only when this server stands in its network, and NOT CHECKED from another one (P-4 and P-5); a time
-  server that does not answer reads NOT CHECKED with the reason, MISSING only when none is named (P-11).
+  only when this server stands in its network, and NOT CHECKED from another one (P-4 and P-5; task 15.3
+  says the same of the six addresses); a time server that does not answer reads NOT CHECKED with the
+  reason, MISSING only when none is named (P-11).
   The question of the OU says what it is: a new OU for the cluster alone, not the cluster; to have it
   inside the OU of the old cluster, choose that OU as the place in task 7.2.
 - **An OU and a deployment account that are there already can be used.** Task 7.2 asks, for the OU

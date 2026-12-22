@@ -1104,7 +1104,7 @@ sources of the pages and this README are not in the zip.
 | In the repository | What it is |
 | --- | --- |
 | `HyperVNode/` | The module: `Start` (first page, steps), `Flow` (the task engine), `Steps`, `Setup`, `Storage`, `Network`, `HostRole`, `VM`, `Cluster`, `Move`, `Scan`, `Report`, `Readiness`, `Settings`, `Wizard`, `UI`, `Core` |
-| `AzureLocalCluster/` | The module of chapter 2: `Start` (its own page), `Flow` (how a task is shown and asked), `Steps` (one data file per step, `Step7.psd1` to `Step17.psd1`), and one folder for each subject of the real tasks (`Tools`, `Who`, `Subscription`, `Give`, `Parameters`, `Server`, `Firewall`, `Cables`, `Idrac`, `Install`, `Drain`, `Cluster` and others). How a line is written, a question asked and a task logged is the code of `HyperVNode/`, loaded from there and not copied |
+| `AzureLocalCluster/` | The module of chapter 2: `Start` (its own page), `Flow` (how a task is shown and asked), `Steps` (one data file per step, `Step7.psd1` to `Step18.psd1`), and one folder for each subject of the real tasks (`Tools`, `Who`, `Subscription`, `Give`, `Parameters`, `Server`, `Firewall`, `Cables`, `Idrac`, `Install`, `Drain`, `Cluster` and others). How a line is written, a question asked and a task logged is the code of `HyperVNode/`, loaded from there and not copied |
 | `tests/` | Pester tests by subject, with every Windows cmdlet stubbed and a stand-in server, so they run wherever PowerShell 7 runs |
 | `tools/` | `Test-CodeRules.ps1` and `Test-SourceRules.py` check the code rule; `Test-MockupRuns.py` checks that every console line of the step 5 screens of the mock-up is a line of a stored run; `build_readme_pictures.py` builds the pictures of this page from the stored runs; `build_release.py` makes the release zip, and `build_release.py --parts` writes `HyperVNode/Parts.psd1` and `AzureLocalCluster/Parts.psd1` (run it after a part file is added or removed) |
 | `source/` | The sources of the four pages, `guide/`, `report/`, `mockup/` and `dryrun/` (with the stored runs in `dryrun/runs/`), and their build scripts `source/build_*.py`; `readme/pictures.json` names the lines of each picture of this page |
@@ -1187,38 +1187,40 @@ To put this version into the folder you use, see "Update from an earlier release
   it finds them through their pool, lists each with its number, its model and the name of that pool,
   clears each by its unique id, and names a drive that is not empty afterwards with what Windows
   said. The drives are listed before the question and read again after the typed service tag: a pool
-  that lies on another disk as well, a drive without an id of its own, or a read that is not whole
-  stops the task, and nothing is cleared. A disk that another system lends (iSCSI, Fibre Channel) is
-  named and left alone, and task 14.8 does not judge it. Seen on 22 December 2026 in virtual
+  that lies on another disk as well, a drive without an id of its own, or a read that fails stops
+  the task, and nothing is cleared. A disk that another system lends (iSCSI, Fibre Channel) is named
+  and left alone, and task 14.8 does not judge it. A system on which no data drive shows is said as
+  that: up to 2.5.2 the task called its "0 data drive(s)" empty. Seen on 22 December 2026 in virtual
   machines with Windows Server 2025, where the two scripts of the task (the read and the clearing)
   were run by hand, not the whole task: the pool of a cluster with six drives, given to a new system
   with two, three and all six of its drives, was gone after one run each time, every drive was
   empty, and the disk of the system was untouched.
-- **An account with rights on the resource group alone can do the work.** Step 8 gives the person who
-  does the work eight roles on the resource group of the new cluster, and nothing on the subscription.
-  Azure can refuse such an account what is asked of the whole subscription, and up to 2.5.2 task 15.2
-  would have stopped there. Now the definition of a role that is refused at the subscription is read at
-  the resource group (tasks 7.4 and 15.2). A vault or a storage account that lies in the resource group
-  is found without the question whether its name is free. A new name that the account may not ask about
-  is taken, reads NOT CHECKED in task 9.3 and says what to do; task 15.2 then makes the vault, and stops
-  with Azure's own words when the name is taken. The lines of task 7.3 about the providers, the region
-  and the locks can still read NOT CHECKED for such an account. The tests use stand-ins: no such account
-  has run the steps on a real Azure yet.
+- **An account with rights on the resource group alone can do the work.** Step 8 gives the person
+  who does the work eight roles on the resource group of the new cluster, and nothing on the
+  subscription. Azure can refuse such an account what is asked of the whole subscription, and up to
+  2.5.2 task 15.2 would have stopped there. Now a role that is refused at the subscription, by its
+  name or by its id, is read at the resource group (tasks 7.4, 8.5 and 15.2). A vault or a storage
+  account that lies in the resource group is found without the question whether its name is free. A
+  new name that the account may not ask about is taken, reads NOT CHECKED in task 9.3 and says what
+  to do; task 15.2 then makes the vault, and stops with Azure's own words when the name is taken.
+  The lines of task 7.3 about the providers, the region and the locks can still read NOT CHECKED for
+  such an account. The tests use stand-ins: no such account has run the steps on a real Azure yet.
 - **Every typed question shows what to type, and every answer is confirmed.** The questions of step 9,
   and the other questions of chapter 2 where a value is typed, carry an example of their form, like
   `10.10.50.60` for the first of the six addresses (one address: the wizard takes it and the five after
   it). An answer of step 9 that is taken is shown at once as the wizard keeps it, like
   `OK  Taken: 10.10.50.60, so the six addresses are 10.10.50.60 to 10.10.50.65`; an answer in a form
   that cannot be used is said with the reason and asked again, as before.
-- **Task 9.3 checks the network around the new cluster.** Three more lines: the gateway answers (P-12;
-  one that refuses pings reads NOT CHECKED), every DNS server answers and knows the domain controllers
-  of the domain (P-13), every iDRAC answers on its port (P-14). What this server cannot see is said, and
-  never read as right: an address that should be free and answers nobody reads OK only when this server
-  stands in the network of that address, for from another network a machine that answers no ping does
-  not show (P-4 and P-5); and a time server that does not answer reads NOT CHECKED with the reason,
-  MISSING only when none is named (P-11). The question of the OU says what it is: a new OU for the
-  cluster alone, not the cluster; to have it inside the OU of the old cluster, choose that OU as the
-  place in task 7.2.
+- **Task 9.3 checks the network around the new cluster.** Three more lines: the gateway answers
+  (P-12; one that refuses pings reads NOT CHECKED), every DNS server answers and knows the domain
+  controllers of the domain (P-13), every iDRAC answers on its port (P-14). What this server cannot
+  see is said, and never read as right: an address that should be free and answers nobody reads OK
+  only when this server stands in the network of that address, for from another network a machine
+  that answers no ping does not show (P-4 and P-5; task 15.3 says the same of the six addresses
+  before the plan goes to Azure); and a time server that does not answer reads NOT CHECKED with the
+  reason, MISSING only when none is named (P-11). The question of the OU says what it is: a new OU
+  for the cluster alone, not the cluster; to have it inside the OU of the old cluster, choose that
+  OU as the place in task 7.2.
 - **An OU and a deployment account that are there already can be used.** Task 7.2 asks, for the OU
   that is reached, whether it is a place for a new OU (Enter, as before) or the OU of the new
   cluster, made for it beforehand. For such an OU, tasks 7.5, 8.3 and 8.8 read that it is there and
@@ -1296,8 +1298,9 @@ To put this version into the folder you use, see "Update from an earlier release
   about first: put it back now, or leave that open and choose a node; it is then asked again the
   next time.
 - **The notes of a server follow the server.** When task 9.2 puts another server into a place of the
-  plan, what steps 12 to 14 noted of the first one (its iDRAC, its install, the name it had before)
-  moves with it by its service tag, and is never read as a note of the new one.
+  plan, what steps 12 to 14 noted of the first one (the name it had before, what was read of it, its
+  install) moves with it by its service tag, and is never read as a note of the new one. An install
+  that ends in a second window while the questions of task 9.2 stand open stays noted as ended.
 - **The text of a real task speaks of your machines.** The real tasks of chapter 2 no longer name
   the servers and clusters of the examples (AZL-N1, AZN-01, AZL-OLD): only a dry-run task does. On a
   small screen, the pages keep the mark NOT CHECKED in one piece.
