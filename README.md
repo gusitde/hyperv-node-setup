@@ -585,6 +585,8 @@ a server in the field, and each is a line that the wizard reads before it acts:
 - **The data drives are cleared after the install, in the new system**, as Microsoft's page orders
   it, and only in a system that was just installed. For a server that was the paused node of an old
   cluster, that cluster is read first: nothing is cleared unless its volumes are online elsewhere.
+  Drives that still carry the pool of that cluster are found through it, as Windows does not show them
+  among its disks; each is listed with the name of the pool, and the pool goes with them.
 - **A server that carries workloads is never prepared and never shut down**: a server with VMs, and
   a node of a running cluster that this wizard has not paused, fail the task. A system is asked to
   shut down and is never cut off, whether it could be read or not. A system that was read, carries
@@ -1165,16 +1167,27 @@ To put this version into the folder you use, see "Update from an earlier release
 - **Step 5 asks the same way.** "Delete the old disk files at the source after each move?" deletes
   them only after the typed word yes; Enter keeps them (up to 2.5.2 Enter removed them). A run that is
   not asked (a pair of servers that moves VMs live, or a run that does not know yet how it moves) keeps
-  them too, should a VM still move by copy; only the trip of the test VM, the wizard's own, removes its
-  old copy. The lines of a move that kept them say "as no yes was typed to delete them", asked or
-  not. "Remove the old files that earlier moves kept" on the page of step 5 removes kept files
-  later, as before.
+  them too, should a VM still move by copy; only "Prove the path" never asks and removes the old copy
+  of its test VM, which is the wizard's own and holds nothing. The lines of a move that kept them say
+  "as no yes was typed to delete them", asked or not. A file that is still at the source after a yes
+  (it could not be deleted, the copies were compared by their size only, or the VM did not start at the
+  other side) is named in the record and in the migration report as well. "Remove the old files that
+  earlier moves kept" on the page of step 5 removes all of them later, as before.
 - **The old disk files are named truly.** Task V.7 leaves out a file that it cannot look at, with
   nothing asked and nothing deleted; after a delete that fails halfway, the line and the record name
   only the files that are still there; a move that fails once the VM is off its node still names the
   files that it kept. A file reads as gone only when the folder above it can be read without it.
   Task V.1 stops a VM that was started after the scan when the run said no to shutting running VMs
   down, and task V.6 is left out for a VM that task V.1 read running.
+- **Drives that come out of an old cluster are found, and emptied in one run (task 14.7).** On a system
+  that was just installed, Windows does not show a drive among its disks while the pool of an old
+  cluster is still on it. Up to 2.5.2 task 14.7 looked for the drives there: it asked to clear 0 data
+  drives, removed the pool and left a partition on each drive, so that it had to run again. Now it finds
+  them through their pool, lists each with its number, its model and the name of that pool, clears each
+  by its unique id, and names a drive that is not empty afterwards with what Windows said. Seen on 22
+  December 2026 in virtual machines with Windows Server 2025: the pool of a cluster with six drives,
+  given to a new system with two, three and all six of its drives, was gone after one run each time,
+  every drive was empty, and the disk of the system was untouched.
 
 - **Every typed question shows what to type, and every answer is confirmed.** The questions of step 9,
   and the other questions of chapter 2 where a value is typed, carry an example of their form, like
@@ -1198,22 +1211,24 @@ To put this version into the folder you use, see "Update from an earlier release
   tasks 7.2 and 9.2. Task 9.2 lists the OUs in
   the place of task 7.2 and, for the one chosen, the accounts in it, each "(there already)", and last
   "A new OU" or "A new account", typed as before. Task 9.3 then reads the chosen OU and account as
-  Microsoft's own tool prepares them (lines P-15 to P-17): the OU holds no computer, the account lies
-  in it, is enabled and its password never expires, it holds its three rights on the OU (create and
-  delete computer objects, read every property, full control of the BitLocker recovery information),
-  and the OU blocks the policies from above. What is missing, step 15 adds with Microsoft's tool after
-  its question; it keeps the OU and the account, and makes nothing in place of one that has gone. An
-  OU that is there is completed by a domain administrator only: at another window the commands are
-  written for one, and for a new account in such an OU line P-17 says so beforehand. Read
-  on a real OU that Microsoft's tool prepared: its account holds all three rights. A right counts only
-  as Microsoft's tool writes it: an entry for one kind of object, one that reaches only below the OU, or
-  one that a deny takes away, does not. The password of an account that is there is asked once, and
-  stays: it is proven once before Microsoft's tool runs, and a mistyped one makes nothing and is not
-  tried again (an account can be locked after a few). A new account in an OU that is there reads its
-  name free in the whole directory (P-7). When task 7.2 is answered again after task 9.2 and the two
-  no longer name the same OU, task 9.3 says so in line P-1 and step 15 makes nothing until task 9.2
-  is answered again. In a domain of more than one domain controller, Microsoft's tool can end before
-  each of them has the new OU: the task then waits 30 seconds and runs it once more.
+  Microsoft's own tool prepares them (lines P-15 to P-17): the OU holds no computer and no OU of its
+  own, the account lies in it, is enabled and its password never expires, it holds its three rights
+  on the OU (create and delete computer objects, read every property, full control of the BitLocker
+  recovery information), and the OU blocks the policies from above. What is missing, step 15 adds
+  with Microsoft's tool after its question; it keeps the OU and the account, and makes nothing in
+  place of one that has gone. An OU that is there is completed by a domain administrator, or by an
+  account that holds the rights on that OU itself, its owner first of all (the person who made it):
+  for anybody else the commands are written for a domain administrator, and for a new account in such
+  an OU line P-17 says so beforehand. Read on a real OU that Microsoft's tool prepared: its account
+  holds all three rights. A right counts only as Microsoft's tool writes it: an entry for one kind of
+  object, one that reaches only below the OU, or one that a deny takes away, does not. The password
+  of an account that is there is asked once, and stays: it is proven once before Microsoft's tool
+  runs, and a mistyped one makes nothing and is not tried again (an account can be locked after a
+  few). A new account in an OU that is there reads its name free in the whole directory (P-7). When
+  task 7.2 is answered again after task 9.2 and the two no longer name the same OU, task 9.3 says so
+  in line P-1 and step 15 makes nothing until task 9.2 is answered again. In a domain of more than
+  one domain controller, Microsoft's tool can end before each of them has the new OU: the task then
+  waits 30 seconds and runs it once more.
   Seen on a real domain and a real subscription on 21 December 2026, at the console of the loaner,
   with the version before the fixes of the second review: an OU and its account that Microsoft's tool
   had made, and a vault and a storage account made in Azure beforehand, were chosen from the lists of
@@ -1236,9 +1251,12 @@ To put this version into the folder you use, see "Update from an earlier release
   with it. A node found paused that still holds a VM or a role stops the step, which names them; one
   whose VMs could not be read is not called empty, and is not taken. When the step is chosen again for
   such a node and "resume" is answered, the node is resumed without failback, and the question says
-  so: the wizard moves back only what it moved away. A record of the wizard's own pause that lacks
-  the time of the pause (the window was closed while the cluster drained the node) is kept and
-  completed, never written over as a node found paused.
+  so: the wizard moves back only what it moved away. The record notes each part of the way as it runs:
+  the start of the pause, the pause, the resume, the return into the VM placement of Azure Local, and
+  the end of the wait for the storage. A run that is cut short is so taken up where it stopped, and a
+  pause that never ran (task 11.3 was answered no, or the pause failed) is never read as the wizard's
+  own. A node whose return into the VM placement is still open is asked about first: put it back now,
+  or leave that open and choose a node; it is then asked again the next time.
 - **The time zone is typed by its letters.** EST, CST, MST, PST, UTC and the like (or the name of
   Windows, in any case); the line of the answer names the zone in full, like "Eastern Standard Time,
   (UTC-05:00) Eastern Time (US & Canada)".

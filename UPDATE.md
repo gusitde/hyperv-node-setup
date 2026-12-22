@@ -162,8 +162,8 @@ The old folder is not changed. From then on, start the wizard from the new folde
 Chapter 1, the update, the helpers of the first page and every task of chapter 2 up to step 17 do
 what they did in 2.5.2, but for what the points below name: the old disk files in step 5, the
 examples and the confirmations of the typed questions, the new checks of task 9.3, an OU and an
-account made beforehand (tasks 7.2 to 15.1), the names in Azure, the time zone, and a node that is
-paused already (step 11).
+account made beforehand (tasks 7.2 to 15.1), the names in Azure, the time zone, a node that is
+paused already (step 11), and data drives that come out of an old cluster (task 14.7).
 
 - **Step 18, "Move VMs to Azure Local" (new).** It scans the cluster that the VMs leave and the one
   that takes them, writes the page `HyperV-Node.cluster-move.html`, and moves the VMs that you mark
@@ -183,8 +183,14 @@ paused already (step 11).
   once task V.5 saw the VM on the new node. In step 5 the question is now "Delete the old disk files
   at the source after each move?": only the typed word yes deletes them, and Enter keeps them. In
   2.5.2 and before the question was "Keep the old disk files at the source after each move?", and
-  Enter removed them. A run that is not asked keeps them too. Kept files are removed later with
-  "Remove the old files that earlier moves kept" on the page of step 5, as before.
+  Enter removed them. A run that is not asked keeps them too, and "Prove the path" never asks: its test
+  VM holds nothing, and its old copy goes. Files that stayed, kept or still there after a yes, are named
+  in the record and in the migration report, and are removed later with "Remove the old files that
+  earlier moves kept" on the page of step 5, as before.
+- **Data drives of an old cluster are emptied in one run (task 14.7).** Windows does not show a drive
+  among its disks while the pool of an old cluster is still on it, and up to 2.5.2 the task looked only
+  there. Now it lists such drives with the name of their old pool and empties them all after the typed
+  service tag. What is on them is gone for good, as before.
 - **Every typed question shows what to type, and every answer is confirmed.** The questions of step 9,
   and the other questions of chapter 2 where a value is typed, carry an example of their form, like
   `10.10.50.60` for the first of the six addresses (one address: the wizard takes it and the five after
@@ -203,17 +209,17 @@ paused already (step 11).
   taken, and step 15 never runs Microsoft's tool on one that holds a computer. Task 9.2 lists the OUs in
   the place of task 7.2 and, for the one chosen, the accounts in it, each "(there already)", and last
   "A new OU" or "A new account", typed as before. Task 9.3 then reads the chosen OU and account as
-  Microsoft's own tool prepares them (lines P-15 to P-17): the OU holds no computer, the account lies
-  in it, is enabled and its password never expires, it holds its three rights on the OU (create and
-  delete computer objects, read every property, full control of the BitLocker recovery information),
-  and the OU blocks the policies from above. What is missing, step 15 adds with Microsoft's tool after
-  its question; it keeps the OU and the account, and makes nothing in place of one that has gone. An
-  OU that is there is completed by a domain administrator only; at another window the commands are
-  written for one. Read
-  on a real OU that Microsoft's tool prepared: its account holds all three rights. The password of an
-  account that is there is asked once, and stays: it is proven once before Microsoft's tool runs, and
-  a mistyped one makes nothing. When task 7.2 is answered again after task 9.2, task 9.3 and step 15
-  say so, and task 9.2 is answered again first.
+  Microsoft's own tool prepares them (lines P-15 to P-17): the OU holds no computer and no OU of its
+  own, the account lies in it, is enabled and its password never expires, it holds its three rights on
+  the OU (create and delete computer objects, read every property, full control of the BitLocker
+  recovery information), and the OU blocks the policies from above. What is missing, step 15 adds with
+  Microsoft's tool after its question; it keeps the OU and the account, and makes nothing in place of
+  one that has gone. An OU that is there is completed by a domain administrator, or by an account that
+  holds the rights on that OU itself, its owner first of all (the person who made it); for anybody else
+  the commands are written for a domain administrator. Read on a real OU that Microsoft's tool prepared:
+  its account holds all three rights. The password of an account that is there is asked once, and stays:
+  it is proven once before Microsoft's tool runs, and a mistyped one makes nothing. When task 7.2 is
+  answered again after task 9.2, task 9.3 and step 15 say so, and task 9.2 is answered again first.
 - **Names in Azure are checked when they are typed.** Step 9 lists the vaults (and, from two servers
   on, the storage accounts) that lie in the resource group of the new cluster already, and takes a new
   name typed. A typed name is asked of Azure at once: one that somebody else holds, or that a deleted
@@ -225,7 +231,8 @@ paused already (step 11).
   again: task 11.1 reads that it owns no VM and no role, the record notes it as found paused, and the
   step and step 12 go on with it. One that still holds a VM or a role stops the step, which names them.
   When such a node is resumed later (the step chosen again), it is resumed without failback: the
-  wizard moves back only what it moved away, and the question says so.
+  wizard moves back only what it moved away, and the question says so. A run that was cut short is
+  taken up where it stopped, and a pause that never ran is never read as the wizard's own.
 - **The time zone is typed by its letters.** EST, CST, MST, PST, UTC and the like (or the name of
   Windows, in any case); the line of the answer names the zone in full, like "Eastern Standard Time,
   (UTC-05:00) Eastern Time (US & Canada)".
