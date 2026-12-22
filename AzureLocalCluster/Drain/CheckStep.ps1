@@ -135,6 +135,9 @@ function Test-DrainCheckStep {
 function Test-DrainCheckReturn {
     param($Drain)
     $was = "$($Drain.Node) was resumed on $(Get-DrainReturnTime -Record $Drain.Record)"
+    if (Test-DrainResumeUnnoted -Record $Drain.Record) {
+        $was = "$($Drain.Node) is up, and this wizard started to resume it on $($Drain.Record.ResumeStartedAt)"
+    }
     $doubt = Get-DrainPlacementDoubt -Drain $Drain
     if ($doubt) { return (New-StepCheck -Ok $true -Good "$was; ${doubt}: its return stays open, choose this step again" -Gaps) }
     return (New-StepCheck -Ok $true -Good "${was}: task 11.6 puts it back into the VM placement of Azure Local")
