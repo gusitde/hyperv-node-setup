@@ -51,7 +51,9 @@ function Set-DrainRecordPaused {
 # The work of task 11.3: the pause with drain, then what the cluster says of the node. Right before the pause is
 # asked, the record notes that this wizard starts it: a run that ends before the pause is noted (the window closed
 # while the cluster drained the node, or the read after it failed) is still known as the wizard's own pause. A pause
-# that did not end as it must still leaves the node paused: the record says so, so that the step can resume it.
+# that did not end as it must can still leave the node paused: the record says so, so that the step can resume it. When
+# the cluster says that the node is up, no pause of this wizard stands, and the stamp is taken out again: a pause that
+# somebody else makes later is never read as this one.
 function Invoke-DrainPauseStep {
     param($Ctx, $Step)
     $drain = $Ctx.Drain
@@ -66,8 +68,13 @@ function Invoke-DrainPauseStep {
     $state = Get-ChapterTwoDrainState -Via "$($drain.Via)" -Node $node
     $Step.Data.State = $state
     if ("$($state.State)" -eq 'Paused') { $drain.Paused = $true; Set-DrainRecordPaused -Drain $drain }
+    $next = 'resume it'
+    if ("$($state.State)" -eq 'Up') {
+        $next = 'pause it'
+        $drain.Record = Set-DrainRecordMarks -Cluster "$($drain.Cluster.Name)" -Marks @{ PauseStartedAt = '' }
+    }
     $after = "$node is $("$($state.State)".ToLower()) now and owns $(@($state.Owns).Count) role(s)"
-    if ($failed) { throw "the pause did not end as it must ($failed). ${after}: choose this step again to resume it" }
+    if ($failed) { throw "the pause did not end as it must ($failed). ${after}: choose this step again to $next" }
 }
 
 # Reads task 11.3 back from the cluster: the node is paused, and owns no VM and no role.
@@ -88,7 +95,7 @@ function New-ChapterTwoRealStep11x4 {
         Changes = 'old cluster'; Ask = 'Take the node out of the VM placement of Azure Local?'; OnNo = 'skip'; Command = "$($Data.Command)"
         Data = @{ Reads = "$($Data.Reads)"; After = @() }; Again = $true }
     $step.Ready = { param($c, $s) Set-DrainPlacementPlan -Ctx $c -Step $s }
-    $step.Action = { param($c, $s) $s.Data.After = @(Invoke-ChapterTwoPlacementOut -Via "$($c.Drain.Via)" -Node "$($c.Drain.Node)") }
+    $step.Action = { param($c, $s) Invoke-DrainPlacementStep -Ctx $c -Step $s }
     $step.Check = { param($c, $s) Test-DrainPlacementStep -Ctx $c -Step $s }
     return (New-FlowStep @step)
 }
@@ -108,6 +115,15 @@ function Set-DrainPlacementPlan {
     $Step.Ask = "Take $node out of the VM placement of Azure Local, so that no new VM is placed on it?"
     $Step.Command = "Remove-MocPhysicalNode -nodeName $node (on $($drain.Via))"
     return ''
+}
+
+# The work of task 11.4. The record notes first that the node belongs to the placement: a record that was written while
+# the placement could not be read does not say so, and the way back (task 11.6) goes by the record.
+function Invoke-DrainPlacementStep {
+    param($Ctx, $Step)
+    $drain = $Ctx.Drain
+    $null = Set-DrainRecordMarks -Cluster "$($drain.Cluster.Name)" -Marks @{ InPlacement = $true }
+    $Step.Data.After = @(Invoke-ChapterTwoPlacementOut -Via "$($drain.Via)" -Node "$($drain.Node)")
 }
 
 # Reads task 11.4 back: the VM placement no longer holds the node.

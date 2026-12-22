@@ -68,12 +68,14 @@ function Complete-DrainFacts {
 }
 
 # The node of this run and how it is taken, from the record of an earlier run when it holds one that is still open:
-# a node resumed whose return into the VM placement is open ('placement'), a node paused by this wizard or found
-# paused (the person chooses 'keep' or 'resume'); else the node that the person chooses ('pause' or 'found').
+# a node resumed whose return into the VM placement is open, when the person puts it back now ('placement'); a node
+# paused by this wizard or found paused (the person chooses 'keep' or 'resume'); else the node that the person chooses
+# ('pause' or 'found').
 function Set-DrainNodeAndMode {
     param($Drain, $Cluster, $Record)
-    $pending = Get-DrainPlacementPending -Cluster $Cluster -Record $Record
-    if ($pending) { $Drain.Node = $pending; $Drain.Mode = 'placement'; return }
+    foreach ($open in @(Get-DrainPlacementOpen -Cluster $Cluster)) {
+        if (Read-DrainPlacementChoice -Record $open) { $Drain.Node = "$($open.Node)"; $Drain.Record = $open; $Drain.Mode = 'placement'; return }
+    }
     $standing = Get-DrainStanding -Cluster $Cluster -Record $Record
     if ($standing) {
         $answer = Resolve-DrainStanding -Node $standing -Record $Record
@@ -155,17 +157,23 @@ function New-ChapterTwoRealStep11x2 {
     return (New-FlowStep @step)
 }
 
-# The work of task 11.2: the record of what is on the node now, written before anything is changed.
+# The work of task 11.2: the record of what is on the node now, written before anything is changed. The record of
+# another node whose return into the VM placement is still open is set aside first; one that was set aside for this very
+# node is closed, for its new record holds the return.
 function Invoke-DrainRecordStep {
     param($Ctx)
     $drain = $Ctx.Drain
-    $mine = Get-DrainNodeFacts -Drain $drain -Name "$($drain.Node)"
-    $record = @{ Cluster = "$($drain.Cluster.Name)"; Node = "$($drain.Node)"; RecordedAt = (Get-ChapterTwoDrainNow); PausedAt = ''; ResumedAt = ''
-        InPlacement = (@($drain.Placement.Nodes) -contains "$($drain.Node)"); Vms = @($mine.Vms)
-        Roles = @(Get-DrainServicesOf -Cluster $drain.Cluster -Node "$($drain.Node)"); Found = ($drain.Mode -eq 'found') }
+    $cluster = "$($drain.Cluster.Name)"
+    $node = "$($drain.Node)"
+    $mine = Get-DrainNodeFacts -Drain $drain -Name $node
+    $record = @{ Cluster = $cluster; Node = $node; RecordedAt = (Get-ChapterTwoDrainNow); PausedAt = ''; ResumedAt = ''
+        InPlacement = (Test-DrainOfPlacement -Drain $drain); Vms = @($mine.Vms)
+        Roles = @(Get-DrainServicesOf -Cluster $drain.Cluster -Node $node); Found = ($drain.Mode -eq 'found') }
     if ($record.Found) { $record.PausedAt = $record.RecordedAt }
+    Save-DrainOpenReturn -Cluster $cluster -Node $node
     Save-ChapterTwoDrainRecord -Record $record
-    $drain.Record = Read-ChapterTwoDrainRecord -Cluster "$($drain.Cluster.Name)"
+    $null = Set-DrainRecordMarks -Cluster (Get-DrainAsideName -Cluster $cluster -Node $node) -Marks @{ PlacementPending = $false }
+    $drain.Record = Read-ChapterTwoDrainRecord -Cluster $cluster
     if ($record.Found) { $drain.Paused = $true }
 }
 

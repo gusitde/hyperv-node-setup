@@ -8,9 +8,9 @@
 # The wizard's own functions of steps 11 and 12 whose verb is one that S-C2DRY-8 looks for: each is read there too.
 $global:HVDrainOwn = @('Invoke-DrainCheckStep', 'Invoke-DrainRecordStep', 'Invoke-DrainPauseStep', 'Invoke-DrainVerifyStep', 'Invoke-DrainResumeStep',
     'Invoke-DrainResumeOnly', 'Set-DrainPausePlan', 'Set-DrainRecordPaused', 'Set-DrainPlacementPlan', 'Set-DrainResumePlan', 'Set-DrainResumeFound',
-    'Set-DrainPlacementBack', 'Set-DrainRecordMarks', 'Set-DrainNodeAndMode', 'Resolve-DrainStanding', 'Invoke-ChapterTwoDrainPause',
-    'Invoke-ChapterTwoDrainResume', 'Invoke-ChapterTwoPlacementOut', 'Invoke-ChapterTwoPlacementIn', 'Invoke-HandCheckStep', 'Invoke-HandServerStep',
-    'Invoke-HandStaysStep')
+    'Set-DrainPlacementBack', 'Set-DrainRecordMarks', 'Set-DrainNodeAndMode', 'Resolve-DrainStanding', 'Invoke-DrainPlacementStep',
+    'Invoke-ChapterTwoDrainPause', 'Invoke-ChapterTwoDrainResume', 'Invoke-ChapterTwoPlacementOut', 'Invoke-ChapterTwoPlacementIn',
+    'Invoke-HandCheckStep', 'Invoke-HandServerStep', 'Invoke-HandStaysStep')
 
 # One VM of the world.
 function global:New-HVDrainVm {
@@ -21,7 +21,8 @@ function global:New-HVDrainVm {
 
 # Sets the world up afresh: AZL-RUN with two nodes that are up, RUN-N1 with two VMs (8 and 4 GB) and one service
 # role, RUN-N2 with one VM and 80 GB free; a cloud witness; two volumes, healthy; no storage job; both nodes in the
-# VM placement. Stuck: the VMs that a drain does not move. PauseFails: what the pause says when it fails.
+# VM placement. Stuck: the VMs that a drain does not move. PauseFails: what the pause says when it fails with the
+# node paused; PauseRefused: what it says when it fails and the node stays up.
 # JobsAfter: the numbers of storage jobs that the reads after a resume see, one after the other. StateFailsOnce and
 # PlacementInFailsOnce: what the next read of a node's state, or the next return into the VM placement, throws once.
 function global:Set-HVDrain {
@@ -40,7 +41,7 @@ function global:Set-HVDrain {
         Jobs = 0; JobsAfter = [System.Collections.Generic.Queue[int]]::new()
         Placement = @{ Known = $true; Nodes = @('RUN-N1', 'RUN-N2') }
         Calls = [System.Collections.Generic.List[string]]::new(); Reads = [System.Collections.Generic.List[string]]::new()
-        Stuck = @(); PauseFails = ''; Unread = @{}; PlacementFails = ''; StateFailsOnce = ''; PlacementInFailsOnce = ''
+        Stuck = @(); PauseFails = ''; PauseRefused = ''; Unread = @{}; PlacementFails = ''; StateFailsOnce = ''; PlacementInFailsOnce = ''
     }
 }
 
@@ -65,10 +66,11 @@ function global:Get-HVDrainState {
 }
 
 # The pause of the world: the node is paused, and what is on it moves to the first other node that is up, but for
-# the VMs that are stuck. With PauseFails the pause throws after it.
+# the VMs that are stuck. With PauseFails the pause throws after it, with PauseRefused before it.
 function global:Invoke-HVDrainPause {
     param([string]$Node)
     $w = $global:HVDrain
+    if ($w.PauseRefused) { throw "$($w.PauseRefused)" }
     $to = @($w.Nodes.Keys | Where-Object { $_ -ne $Node -and $w.Nodes[$_].State -eq 'Up' })[0]
     $w.Nodes[$Node].State = 'Paused'
     $w.Nodes[$Node].Drain = 'Completed'

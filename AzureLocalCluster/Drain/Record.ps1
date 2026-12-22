@@ -2,8 +2,9 @@
 # for each cluster, which of its nodes this wizard paused, when, and every VM and role that was on it. "Resume"
 # brings home what the record names. A node that somebody else paused has a record only when step 11 took it as it
 # was (paused already and empty): the record then says "found", and nothing to bring home. Each cluster has a record
-# of its own: the pause of a node in one cluster never writes over the record of a node in another. The file holds
-# no password.
+# of its own: the pause of a node in one cluster never writes over the record of a node in another. The record of a
+# node that still waits for its return into the VM placement is set aside when another node of its cluster is chosen:
+# it is then kept under the name of the cluster, a slash and the name of the node. The file holds no password.
 
 # The file of the records.
 function Get-ChapterTwoDrainRecordPath {
@@ -54,6 +55,31 @@ function Read-ChapterTwoDrainRecord {
     return (Read-ChapterTwoDrainRecords)["$Cluster".ToUpperInvariant()]
 }
 
+# The name under which the record of a node is set aside. No cluster has a slash in its name.
+function Get-DrainAsideName {
+    param([string]$Cluster, [string]$Node)
+    return "$Cluster/$Node"
+}
+
+# Every record that the file holds for one cluster: its own first, then the ones that were set aside.
+function Read-DrainRecordsOf {
+    param([string]$Cluster)
+    $all = Read-ChapterTwoDrainRecords
+    $mine = "$Cluster".ToUpperInvariant()
+    $keys = @($all.Keys | Where-Object { "$_" -eq $mine -or "$_".StartsWith("$mine/", [System.StringComparison]::Ordinal) } | Sort-Object)
+    return @($keys | ForEach-Object { $all[$_] })
+}
+
+# Sets the record of another node aside while its return into the VM placement is still open: the record of the
+# cluster is about to be written for the node that was chosen now.
+function Save-DrainOpenReturn {
+    param([string]$Cluster, [string]$Node)
+    $old = Read-ChapterTwoDrainRecord -Cluster $Cluster
+    if (-not $old -or -not $old.PlacementPending -or "$($old.Node)" -eq $Node) { return }
+    $old.Cluster = Get-DrainAsideName -Cluster $Cluster -Node "$($old.Node)"
+    Save-ChapterTwoDrainRecord -Record $old
+}
+
 # One record as the file holds it.
 function ConvertTo-DrainEntry {
     param($Record)
@@ -88,7 +114,7 @@ function Save-ChapterTwoDrainRecord {
     $records = [ordered]@{}
     foreach ($key in @($all.Keys | Sort-Object)) { $records["$($all[$key].Cluster)"] = ConvertTo-DrainEntry -Record $all[$key] }
     $note = 'For each cluster, the node that this wizard paused (or found paused), with every VM and role that was on it. ' +
-        'Step 11 writes it. No password is in it.'
+        'A name with a slash holds a node that waits for its return into the VM placement. Step 11 writes it. No password is in it.'
     $text = [ordered]@{ _note = $note; records = $records } | ConvertTo-Json -Depth 6
     $path = Get-ChapterTwoDrainRecordPath
     [System.IO.File]::WriteAllText("$path.new", $text, (New-Object System.Text.UTF8Encoding($false)))

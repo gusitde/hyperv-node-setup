@@ -1,4 +1,4 @@
-# Step 11 of chapter 2 with a node that is paused already, by somebody else (S-DFND-1 to S-DFND-6), on the owner's
+# Step 11 of chapter 2 with a node that is paused already, by somebody else (S-DFND-1 to S-DFND-7), on the owner's
 # word of 21 December 2026: "if the node is already paused we need to detect that and move on". Task 11.1 finds the
 # node paused and reads that it is empty; task 11.2 notes it in the record as found paused; it is not paused again;
 # the VM placement, the verification and step 12 go on from there. A node found paused that still holds a role or a
@@ -160,11 +160,11 @@ Describe 'Step 11 with a node that is paused already' {
     }
 
     # Given a record of RUN-N1 whose pause never ran here (task 11.3 was answered no), and RUN-N1 paused afterwards by
-    # somebody else; When step 11 is chosen again, and then once more to resume; Then a line says that this wizard never
-    # started its pause and that somebody else paused the node, no text calls it paused by this wizard, nothing is
-    # written before the node is chosen, it is taken as found paused, and its resume moves nothing back to it; So that
-    # the wizard never fails back workloads that it did not move away; As measured by the lines, the record and the
-    # calls.
+    # somebody else; When step 11 is chosen again, and then once more to resume; Then a line says that the record holds
+    # no start of a pause by this wizard and that the node is read as paused by somebody else, no text calls it paused by
+    # this wizard, nothing is written before the node is chosen, it is taken as found paused, and its resume moves
+    # nothing back to it; So that the wizard never fails back workloads that it did not move away; As measured by the
+    # lines, the record and the calls.
     It 'S-DFND-6: a record whose pause never ran, for a node that somebody else paused, is not read as the wizard own pause' {
         $null = Invoke-FndRun -Answers @('2', '1', 'no')
         "$((Get-FndRecord).pauseStartedAt)" | Should -BeNullOrEmpty
@@ -173,9 +173,30 @@ Describe 'Step 11 with a node that is paused already' {
         $second = Invoke-FndRun
         $second.Rows[0].Detail | Should -Match '\ARUN-N1 is paused already and empty: it is taken as it is'
         $text = Get-FndText
-        $text | Should -Match 'INFO The record of step 11 names RUN-N1, written on \S+, but this wizard never started its pause: RUN-N1 was paused'
+        $says = 'INFO The record of step 11 names RUN-N1, written on \S+, and holds no start of a pause by this wizard: '
+        $text | Should -Match "$($says)RUN-N1 is read as paused by somebody else\. The record stays as it is until a node is chosen\."
         $text | Should -Not -Match 'paused by this wizard'
         [bool](Get-FndRecord).found | Should -BeTrue
+        $global:HVDrain.Calls.Clear()
+        $null = Invoke-FndRun -Answers @('2', '2', 'RUN-N1')
+        @($global:HVDrain.Calls) | Should -Be @('resume RUN-N1 on RUN-N2 without failback', 'placement in RUN-N1 on RUN-N2')
+    }
+
+    # Given step 11 pausing RUN-N1 itself (task 11.3 answered with the name), and a cluster that refuses the pause, so
+    # that RUN-N1 stays up; When somebody else pauses RUN-N1 later and step 11 is chosen again, and then once more to
+    # resume; Then the failed task says that the node is up and is paused by choosing the step again, the record holds no
+    # start of a pause any more, the node is taken as found paused, and its resume moves nothing back to it; So that a
+    # pause that failed never stands for the one of somebody else; As measured by the rows, the stamp and the calls.
+    It 'S-DFND-7: a pause that failed leaves no start in the record: the node is found paused when somebody else pauses it later' {
+        $global:HVDrain.PauseRefused = 'The cluster could not pause the node.'
+        $first = Invoke-FndRun -Answers @('2', '1', 'RUN-N1')
+        $first.Rows[2].Detail | Should -Be ('the pause did not end as it must (The cluster could not pause the node.). RUN-N1 is up now ' +
+            'and owns 3 role(s): choose this step again to pause it')
+        "$((Get-FndRecord).pauseStartedAt)|$((Get-FndRecord).pausedAt)" | Should -Be '|'
+        $global:HVDrain.PauseRefused = ''
+        Set-FndPausedEmpty
+        $global:HVDrain.Calls.Clear()
+        (Invoke-FndRun).Rows[0].Detail | Should -Match '\ARUN-N1 is paused already and empty: it is taken as it is'
         $global:HVDrain.Calls.Clear()
         $null = Invoke-FndRun -Answers @('2', '2', 'RUN-N1')
         @($global:HVDrain.Calls) | Should -Be @('resume RUN-N1 on RUN-N2 without failback', 'placement in RUN-N1 on RUN-N2')

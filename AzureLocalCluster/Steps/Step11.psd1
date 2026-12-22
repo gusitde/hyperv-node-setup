@@ -30,9 +30,11 @@
                 'can move while it runs: it is a role of the cluster, and no device, GPU, disk or image of',
                 'the node ties it down. A line that is MISSING ends the step here. A node that this wizard',
                 'paused before, and that is still paused, is found by its record: the task then asks whether',
-                'it stays paused or is resumed. A node that somebody else paused already is not paused again:',
-                'the task reads that it owns no role and that no VM of its own lies on it, in place of the',
-                'last two lines, and the step moves on with it as it is.'
+                'it stays paused or is resumed. A node that it resumed, and that is not back in the VM',
+                'placement yet, is found there too: the task asks whether it goes back now, or whether that',
+                'stays open while a node is chosen. A node that somebody else paused already is not paused',
+                'again: the task reads that it owns no role and that no VM of its own lies on it, in place of',
+                'the last two lines, and the step moves on with it as it is.'
             )
             Why = @(
                 'everything that would stop the drain halfway is found here, before anything is changed.'

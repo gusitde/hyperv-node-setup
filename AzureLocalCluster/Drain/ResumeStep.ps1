@@ -107,12 +107,12 @@ function Invoke-DrainResumeOnly {
     else { Write-Line 'INFO' 'The workloads that the drain moved come home, one after the other.' }
     Invoke-ChapterTwoDrainResume -Via "$($Drain.Via)" -Node $node -NoFailback:$found
     $marks = @{ ResumedAt = (Get-ChapterTwoDrainNow); PlacementPending = $Back }
-    $Drain.Record = Set-DrainRecordMarks -Cluster "$($Drain.Cluster.Name)" -Marks $marks
+    $Drain.Record = Set-DrainRecordMarks -Cluster "$($Drain.Record.Cluster)" -Marks $marks
 }
 
 # The work of task 11.6: resume (not for a node that an earlier run resumed), the VM placement, the wait for the
-# storage. Each part is noted in the record as soon as it is done. A placement that cannot be read stays open in the
-# record: a later run offers the return.
+# storage. Each part is noted in the record of the node (the one of the cluster, or one that was set aside) as soon as
+# it is done. A placement that cannot be read stays open in the record: a later run offers the return.
 function Invoke-DrainResumeStep {
     param($Ctx, $Step)
     $drain = $Ctx.Drain
@@ -128,9 +128,9 @@ function Invoke-DrainResumeStep {
         $drain.Placement.Nodes = @(Invoke-ChapterTwoPlacementIn -Via $via -Node $node)
         $marks.PlacementInAt = Get-ChapterTwoDrainNow
     }
-    $drain.Record = Set-DrainRecordMarks -Cluster "$($drain.Cluster.Name)" -Marks $marks
+    $drain.Record = Set-DrainRecordMarks -Cluster "$($drain.Record.Cluster)" -Marks $marks
     $Step.Data.Cluster = Wait-DrainStorage -Via $via
-    $drain.Record = Set-DrainRecordMarks -Cluster "$($drain.Cluster.Name)" -Marks @{ WaitEndedAt = (Get-ChapterTwoDrainNow) }
+    $drain.Record = Set-DrainRecordMarks -Cluster "$($drain.Record.Cluster)" -Marks @{ WaitEndedAt = (Get-ChapterTwoDrainNow) }
 }
 
 # Reads task 11.6 back: the node is up; it is in the VM placement again when it was in it; and the storage is at
