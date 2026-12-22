@@ -48,14 +48,18 @@ function Set-DrainRecordPaused {
     $Drain.Record = $record
 }
 
-# The work of task 11.3: the pause with drain, then what the cluster says of the node. A pause that did not end as
-# it must still leaves the node paused: the record says so, so that the step can resume it.
+# The work of task 11.3: the pause with drain, then what the cluster says of the node. Right before the pause is
+# asked, the record notes that this wizard starts it: a run that ends before the pause is noted (the window closed
+# while the cluster drained the node, or the read after it failed) is still known as the wizard's own pause. A pause
+# that did not end as it must still leaves the node paused: the record says so, so that the step can resume it.
 function Invoke-DrainPauseStep {
     param($Ctx, $Step)
     $drain = $Ctx.Drain
     $node = "$($drain.Node)"
     Write-Line 'INFO' "$node is paused with drain, on $($drain.Via)."
     Write-Line 'INFO' 'The cluster moves one VM after the other: this can take long.'
+    $marked = Set-DrainRecordMarks -Cluster "$($drain.Cluster.Name)" -Marks @{ PauseStartedAt = (Get-ChapterTwoDrainNow) }
+    if ($marked) { $drain.Record = $marked }
     $failed = ''
     try { Invoke-ChapterTwoDrainPause -Via "$($drain.Via)" -Node $node }
     catch { $failed = (("$($_.Exception.Message)" -split "`r?`n")[0]).Trim() }
@@ -96,7 +100,7 @@ function Set-DrainPlacementPlan {
     if (-not $Ctx -or -not $Ctx.Drain) { return 'task 11.1 has not read the cluster in this run' }
     $drain = $Ctx.Drain
     $node = "$($drain.Node)"
-    if ($drain.Mode -eq 'resume') { return "$node is resumed in this run (task 11.6)" }
+    if ($drain.Mode -in 'resume', 'placement') { return "$node is resumed in this run, or was in an earlier one (task 11.6)" }
     if (-not $drain.Paused -and $drain.Mode -ne 'keep') { return "$node was not paused in this run: task 11.3 pauses it first" }
     if ($drain.Problems['placement']) { return "the VM placement of Azure Local could not be read ($($drain.Problems['placement']))" }
     if (-not $drain.Placement.Known) { return 'this cluster has no VM placement of Azure Local: there is nothing to take the node out of' }
@@ -132,7 +136,7 @@ function Get-DrainVerifyLeftOut {
     param($Ctx)
     if (-not $Ctx -or -not $Ctx.Drain) { return 'task 11.1 has not read the cluster in this run' }
     $drain = $Ctx.Drain
-    if ($drain.Mode -eq 'resume') { return "$($drain.Node) is resumed in this run (task 11.6)" }
+    if ($drain.Mode -in 'resume', 'placement') { return "$($drain.Node) is resumed in this run, or was in an earlier one (task 11.6)" }
     if (-not $drain.Paused -and $drain.Mode -ne 'keep') { return "$($drain.Node) was not paused in this run: task 11.3 pauses it first" }
     if (-not $drain.Record) { return 'there is no record of what was on the node' }
     return ''

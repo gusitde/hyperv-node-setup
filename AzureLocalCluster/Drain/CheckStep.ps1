@@ -15,44 +15,6 @@ function New-ChapterTwoRealStep11x1 {
     return (New-FlowStep @step)
 }
 
-# The node that this wizard paused and that is still paused in this cluster, by the record of this cluster; '' when
-# there is none. A record that names the node without the time of its pause counts too, while the node is paused:
-# task 11.2 wrote it, and the pause that followed was not noted (the window was closed, or the call did not come
-# back). It is the wizard's own record of what was on the node, and is never read as a node found paused, which
-# would write a new, empty record over it.
-# A node of the record that is down now serves the new cluster: nothing is paused or resumed for it any more.
-function Get-DrainStanding {
-    param($Cluster, $Record)
-    if (-not $Record -or "$($Record.Cluster)" -ne "$($Cluster.Name)" -or "$($Record.ResumedAt)") { return '' }
-    $node = @($Cluster.Nodes | Where-Object { "$($_.Name)" -eq "$($Record.Node)" })[0]
-    if ($node -and "$($node.State)" -eq 'Paused') { return "$($node.Name)" }
-    if (-not "$($Record.PausedAt)") { return '' }
-    $gone = "$($Record.Node) was paused by this wizard on $($Record.PausedAt) and is $("$($node.State)".ToLower()) now: nothing is paused or resumed here"
-    if ($node -and "$($node.State)" -eq 'Down') { throw $gone }
-    return ''
-}
-
-# The record of a node that is paused, completed when it does not say when the node was paused: the time the record
-# was written is noted, as the pause follows the record at once, and a line says so. Returns the record.
-function Complete-DrainStandingRecord {
-    param($Record)
-    if ("$($Record.PausedAt)") { return $Record }
-    $said = "The record of step 11 names $($Record.Node), written on $($Record.RecordedAt), and does not say when it was paused. " +
-        'It is paused now: it is read as paused by this wizard, and the record is completed with that time.'
-    Write-ChapterTwoWrapped -Status 'INFO' -Text $said
-    $Record.PausedAt = "$($Record.RecordedAt)"
-    Save-ChapterTwoDrainRecord -Record $Record
-    return (Read-ChapterTwoDrainRecord -Cluster "$($Record.Cluster)")
-}
-
-# How the node of a record came to be paused, as the lines and rows say it: by this wizard, or found paused by task
-# 11.1, paused by somebody else before.
-function Get-DrainSinceText {
-    param($Record)
-    if ($Record.Found) { return "$($Record.Node) is paused since $($Record.PausedAt), when step 11 found it paused (not by this wizard)" }
-    return "$($Record.Node) is paused by this wizard since $($Record.PausedAt)"
-}
-
 # How the node that was chosen is taken: 'pause' when it is not paused; 'found' when it is paused already, by somebody
 # else (a node that this wizard paused is found by its record before this). A node found paused is not paused again:
 # task 11.1 reads that it is empty, and task 11.2 notes it in the record as found paused.
@@ -62,20 +24,6 @@ function Get-DrainChosenMode {
     if ($state -ne 'Paused') { return 'pause' }
     Write-ChapterTwoWrapped -Status 'INFO' -Text "$Node is paused already, not by this wizard: it is not paused again. Task 11.1 reads that it is empty."
     return 'found'
-}
-
-# Asked when the node of the record is still paused: does it stay so, or is it resumed? Returns keep or resume.
-function Read-DrainStandingChoice {
-    param([string]$Node, $Record)
-    $how = "was paused by this wizard on $($Record.PausedAt)"
-    if ($Record.Found) { $how = "was found paused on $($Record.PausedAt) (not by this wizard)" }
-    Write-Line 'INFO' "$Node $how, with $(@($Record.Vms).Count) VM(s) on it then. It is still paused."
-    $back = 'its workloads go home'
-    if ($Record.Found) { $back = 'no workload is moved back to it' }
-    $options = @("Leave $Node paused: only read the cluster", "Resume ${Node}: $back (task 11.6)")
-    $pick = Read-Choice -Question "What is done with $Node now?" -Options $options
-    if ($pick -lt 0) { throw 'no answer was given' }
-    return @('keep', 'resume')[$pick]
 }
 
 # Which node is paused: chosen from the nodes of the cluster, each with its state. $Question: the question over the
@@ -119,6 +67,23 @@ function Complete-DrainFacts {
     catch { $Drain.Problems['placement'] = (("$($_.Exception.Message)" -split "`r?`n")[0]).Trim() }
 }
 
+# The node of this run and how it is taken, from the record of an earlier run when it holds one that is still open:
+# a node resumed whose return into the VM placement is open ('placement'), a node paused by this wizard or found
+# paused (the person chooses 'keep' or 'resume'); else the node that the person chooses ('pause' or 'found').
+function Set-DrainNodeAndMode {
+    param($Drain, $Cluster, $Record)
+    $pending = Get-DrainPlacementPending -Cluster $Cluster -Record $Record
+    if ($pending) { $Drain.Node = $pending; $Drain.Mode = 'placement'; return }
+    $standing = Get-DrainStanding -Cluster $Cluster -Record $Record
+    if ($standing) {
+        $answer = Resolve-DrainStanding -Node $standing -Record $Record
+        $Drain.Node = $standing; $Drain.Record = $answer.Record; $Drain.Mode = $answer.Mode
+        return
+    }
+    $Drain.Node = Read-DrainNodeChoice -Cluster $Cluster
+    $Drain.Mode = Get-DrainChosenMode -Cluster $Cluster -Node $Drain.Node
+}
+
 # The work of task 11.1: the cluster, the node, what every node answers, and the lines. What was read is kept for
 # the tasks after it in this run.
 function Invoke-DrainCheckStep {
@@ -127,12 +92,7 @@ function Invoke-DrainCheckStep {
     $record = Read-ChapterTwoDrainRecord -Cluster "$($found.Cluster.Name)"
     $drain = @{ Cluster = $found.Cluster; Via = $found.Via; Node = ''; Mode = 'pause'; Record = $record; Nodes = @{}; Problems = @{}
         Placement = @{ Known = $false; Nodes = @() }; Paused = $false }
-    $standing = Get-DrainStanding -Cluster $found.Cluster -Record $record
-    if ($standing) {
-        $drain.Record = Complete-DrainStandingRecord -Record $record
-        $drain.Node = $standing; $drain.Mode = Read-DrainStandingChoice -Node $standing -Record $drain.Record
-    }
-    else { $drain.Node = Read-DrainNodeChoice -Cluster $found.Cluster; $drain.Mode = Get-DrainChosenMode -Cluster $found.Cluster -Node $drain.Node }
+    Set-DrainNodeAndMode -Drain $drain -Cluster $found.Cluster -Record $record
     $other = @($found.Cluster.Nodes | Where-Object { "$($_.Name)" -ne $drain.Node -and "$($_.State)" -eq 'Up' })[0]
     if ($other) { $drain.Via = "$($other.Name)" }
     Write-Line 'INFO' "$($found.Cluster.Name) and its nodes are read. Nothing is changed."
@@ -153,6 +113,8 @@ function Test-DrainCheckStep {
     if (-not $drain) { return (New-StepCheck -Ok $false -Bad 'the cluster was not read') }
     if ($drain.Mode -eq 'keep') { return (New-StepCheck -Ok $true -Good "$(Get-DrainSinceText -Record $drain.Record): it stays paused") }
     if ($drain.Mode -eq 'resume') { return (New-StepCheck -Ok $true -Good "$(Get-DrainSinceText -Record $drain.Record): task 11.6 resumes it") }
+    $back = "$($drain.Node) was resumed on $($drain.Record.ResumedAt): task 11.6 puts it back into the VM placement of Azure Local"
+    if ($drain.Mode -eq 'placement') { return (New-StepCheck -Ok $true -Good $back) }
     $lines = @($Step.Data.Lines)
     $text = Get-ChapterTwoLinesText -Lines $lines
     $found = ($drain.Mode -eq 'found')
@@ -174,6 +136,7 @@ function Get-DrainStepLeftOut {
     param($Ctx)
     if (-not $Ctx -or -not $Ctx.Drain) { return 'task 11.1 has not read the cluster in this run' }
     $drain = $Ctx.Drain
+    if ($drain.Mode -eq 'placement') { return "$($drain.Node) was resumed in an earlier run: only its return into the VM placement is left (task 11.6)" }
     if ($drain.Mode -notin 'pause', 'found') { return "$(Get-DrainSinceText -Record $drain.Record) (the record of step 11)" }
     $lines = @(Get-DrainLines -Drain $drain)
     $open = @($lines | Where-Object { $_.Result -ne 'OK' } | ForEach-Object { "$($_.Id) $($_.Result)" })

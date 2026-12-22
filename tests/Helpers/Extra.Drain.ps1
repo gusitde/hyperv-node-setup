@@ -5,6 +5,13 @@
 # Helpers/Extra.AddNode.ps1, which stands in for the directory. No test reaches a real cluster. Fictional names
 # only. ASCII only.
 
+# The wizard's own functions of steps 11 and 12 whose verb is one that S-C2DRY-8 looks for: each is read there too.
+$global:HVDrainOwn = @('Invoke-DrainCheckStep', 'Invoke-DrainRecordStep', 'Invoke-DrainPauseStep', 'Invoke-DrainVerifyStep', 'Invoke-DrainResumeStep',
+    'Invoke-DrainResumeOnly', 'Set-DrainPausePlan', 'Set-DrainRecordPaused', 'Set-DrainPlacementPlan', 'Set-DrainResumePlan', 'Set-DrainResumeFound',
+    'Set-DrainPlacementBack', 'Set-DrainRecordMarks', 'Set-DrainNodeAndMode', 'Resolve-DrainStanding', 'Invoke-ChapterTwoDrainPause',
+    'Invoke-ChapterTwoDrainResume', 'Invoke-ChapterTwoPlacementOut', 'Invoke-ChapterTwoPlacementIn', 'Invoke-HandCheckStep', 'Invoke-HandServerStep',
+    'Invoke-HandStaysStep')
+
 # One VM of the world.
 function global:New-HVDrainVm {
     param([string]$Name, [string]$On, [double]$MemoryGB = 8, [string]$State = 'Running')
@@ -15,7 +22,8 @@ function global:New-HVDrainVm {
 # Sets the world up afresh: AZL-RUN with two nodes that are up, RUN-N1 with two VMs (8 and 4 GB) and one service
 # role, RUN-N2 with one VM and 80 GB free; a cloud witness; two volumes, healthy; no storage job; both nodes in the
 # VM placement. Stuck: the VMs that a drain does not move. PauseFails: what the pause says when it fails.
-# JobsAfter: the numbers of storage jobs that the reads after a resume see, one after the other.
+# JobsAfter: the numbers of storage jobs that the reads after a resume see, one after the other. StateFailsOnce and
+# PlacementInFailsOnce: what the next read of a node's state, or the next return into the VM placement, throws once.
 function global:Set-HVDrain {
     $global:HVDrain = @{
         Cluster = 'AZL-RUN'
@@ -32,7 +40,7 @@ function global:Set-HVDrain {
         Jobs = 0; JobsAfter = [System.Collections.Generic.Queue[int]]::new()
         Placement = @{ Known = $true; Nodes = @('RUN-N1', 'RUN-N2') }
         Calls = [System.Collections.Generic.List[string]]::new(); Reads = [System.Collections.Generic.List[string]]::new()
-        Stuck = @(); PauseFails = ''; Unread = @{}; PlacementFails = ''
+        Stuck = @(); PauseFails = ''; Unread = @{}; PlacementFails = ''; StateFailsOnce = ''; PlacementInFailsOnce = ''
     }
 }
 
@@ -89,6 +97,14 @@ function global:Add-HVDrainResume {
     Invoke-HVDrainResume -Node $Node -NoFailback:$NoFailback
 }
 
+# Throws what a test set under a key of the world (StateFailsOnce, PlacementInFailsOnce), once.
+function global:Assert-HVDrainOnce {
+    param([string]$Key)
+    $fails = "$($global:HVDrain[$Key])"
+    $global:HVDrain[$Key] = ''
+    if ($fails) { throw $fails }
+}
+
 # The mocks: the reads answer from the world, the changes change it and are noted.
 function global:Install-HVDrainMocks {
     Mock Get-ChapterTwoDrainCluster { $global:HVDrain.Reads.Add("cluster $Node"); return (Get-HVDrainCluster) }
@@ -103,7 +119,7 @@ function global:Install-HVDrainMocks {
         if ($global:HVDrain.PlacementFails) { throw "$($global:HVDrain.PlacementFails)" }
         return @{ Known = [bool]$global:HVDrain.Placement.Known; Nodes = @($global:HVDrain.Placement.Nodes) }
     }
-    Mock Get-ChapterTwoDrainState { return (Get-HVDrainState -Node $Node) }
+    Mock Get-ChapterTwoDrainState { Assert-HVDrainOnce -Key 'StateFailsOnce'; return (Get-HVDrainState -Node $Node) }
     Mock Invoke-ChapterTwoDrainPause { $global:HVDrain.Calls.Add("pause $Node on $Via"); Invoke-HVDrainPause -Node $Node }
     Mock Invoke-ChapterTwoDrainResume { Add-HVDrainResume -Node $Node -Via $Via -NoFailback:$NoFailback }
     Mock Invoke-ChapterTwoPlacementOut {
@@ -112,6 +128,7 @@ function global:Install-HVDrainMocks {
         return @($global:HVDrain.Placement.Nodes)
     }
     Mock Invoke-ChapterTwoPlacementIn {
+        Assert-HVDrainOnce -Key 'PlacementInFailsOnce'
         $global:HVDrain.Calls.Add("placement in $Node on $Via")
         $global:HVDrain.Placement.Nodes = @($global:HVDrain.Placement.Nodes) + @($Node)
         return @($global:HVDrain.Placement.Nodes)

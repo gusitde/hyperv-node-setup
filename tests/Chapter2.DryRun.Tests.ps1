@@ -133,11 +133,7 @@ Describe 'Chapter 2 as a dry run' {
             'New-ParametersCheck', 'Invoke-CheckStep', 'Invoke-ChapterTwoOnServer', 'Invoke-ServerStep', 'Invoke-HardwareStep',
             'Invoke-ChapterTwoChecker', 'Invoke-FirewallStep', 'Invoke-ReadinessStep', 'Invoke-IdracStep', 'Invoke-SettingsStep',
             'Set-ChapterTwoIdracSystem', 'Invoke-CablesStep', 'Enable-ChapterTwoPortAgents', 'Disable-ChapterTwoPortAgents', 'Invoke-ClusterStep',
-            'Invoke-DrainCheckStep', 'Invoke-DrainRecordStep', 'Invoke-DrainPauseStep', 'Invoke-DrainVerifyStep', 'Invoke-DrainResumeStep',
-            'Invoke-HandCheckStep', 'Invoke-HandServerStep', 'Invoke-HandStaysStep', 'Set-DrainResumeFound', 'Invoke-ChapterTwoDrainPause',
-            'Set-DrainPausePlan', 'Set-DrainRecordPaused', 'Set-DrainPlacementPlan', 'Set-DrainResumePlan',
-            'Invoke-ChapterTwoDrainResume', 'Invoke-ChapterTwoPlacementOut', 'Invoke-ChapterTwoPlacementIn', 'Invoke-InstallShutStep',
-            'Invoke-InstallShutInside',
+            'Invoke-InstallShutStep', 'Invoke-InstallShutInside',
             'Set-InstallShutPlan', 'Invoke-InstallMediaStep', 'Set-InstallMediaPlan', 'Invoke-InstallRunStep', 'Set-InstallRunPlan',
             'Set-InstallShutRead', 'Set-InstallShutBlind', 'Invoke-ChapterTwoOnNewServer', 'Set-NewSettingsPlan', 'Invoke-NewSettingsStep',
             'Set-NewDrivesPlan', 'Invoke-NewDrivesStep', 'Invoke-NewVerifyStep', 'Set-NewArcPlan', 'Invoke-NewArcStep',
@@ -146,7 +142,10 @@ Describe 'Chapter 2 as a dry run' {
             'New-FormDirectoryObjects', 'Set-FormAzurePlan', 'Invoke-FormAzureStep', 'New-FormVault', 'Add-FormRole', 'Add-FormRoles',
             'New-FormHostNetwork', 'New-FormDeploymentData', 'New-FormSettingsBody', 'Set-FormValidatePlan', 'Invoke-FormValidateStep',
             'Set-FormDeployAsk', 'Set-FormDeployPlan', 'Invoke-FormDeployStep', 'New-FormDeployBody', 'Set-FormFormedPlan', 'Set-FormSecret',
-            'Invoke-FormVerifyStep', 'Invoke-FormPlacesStep', 'New-FormIntent') + @($global:HVAcrossOwn)
+            'Invoke-FormVerifyStep', 'Invoke-FormPlacesStep', 'New-FormIntent') + @($global:HVAcrossOwn) + @($global:HVDrainOwn)
+        # This list can never hide a command of Windows: every name on it is a function of the wizard, whose own text is
+        # read below as well. The one exception makes an object in memory.
+        @($ours | Where-Object { $_ -ne 'New-Object' -and (Get-Command -Name $_).CommandType -ne 'Function' }) | Should -BeNullOrEmpty
         # A command of Windows that changes something is CALLED in one part only, the install of the tools, and there are exactly
         # three. The parser of PowerShell finds the calls: a command that a text only names (the command line a task shows) is none.
         $found = @{}

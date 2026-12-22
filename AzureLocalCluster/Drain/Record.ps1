@@ -17,8 +17,9 @@ function ConvertTo-DrainTime {
     return "$Value"
 }
 
-# One record of the file as the wizard uses it: @{ Cluster; Node; RecordedAt; PausedAt; ResumedAt; InPlacement;
-# Vms; Roles; Found }. Found: the node was paused already, by somebody else, when step 11 took it.
+# One record of the file as the wizard uses it: @{ Cluster; Node; RecordedAt; PauseStartedAt; PausedAt; ResumedAt;
+# PlacementPending; PlacementInAt; WaitEndedAt; InPlacement; Vms; Roles; Found }. Found: the node was paused already,
+# by somebody else, when step 11 took it. The stamps are written as each part runs (Drain/Standing.ps1).
 function ConvertTo-DrainRecord {
     param([string]$Cluster, $Entry)
     $vms = @()
@@ -27,7 +28,9 @@ function ConvertTo-DrainRecord {
     }
     $roles = @($Entry.roles | Where-Object { $_ } | ForEach-Object { @{ Name = "$($_.name)"; Kind = "$($_.kind)" } })
     return @{ Cluster = $Cluster; Node = "$($Entry.node)"; RecordedAt = (ConvertTo-DrainTime $Entry.recordedAt)
-        PausedAt = (ConvertTo-DrainTime $Entry.pausedAt); ResumedAt = (ConvertTo-DrainTime $Entry.resumedAt)
+        PauseStartedAt = (ConvertTo-DrainTime $Entry.pauseStartedAt); PausedAt = (ConvertTo-DrainTime $Entry.pausedAt)
+        ResumedAt = (ConvertTo-DrainTime $Entry.resumedAt); PlacementPending = [bool]$Entry.placementPending
+        PlacementInAt = (ConvertTo-DrainTime $Entry.placementInAt); WaitEndedAt = (ConvertTo-DrainTime $Entry.waitEndedAt)
         InPlacement = [bool]$Entry.inPlacement; Vms = $vms; Roles = $roles; Found = [bool]$Entry.found }
 }
 
@@ -56,8 +59,10 @@ function ConvertTo-DrainEntry {
     param($Record)
     $vms = @($Record.Vms | ForEach-Object { [ordered]@{ name = "$($_.Name)"; id = "$($_.Id)"; state = "$($_.State)"; memoryGB = [double]$_.MemoryGB } })
     $roles = @($Record.Roles | ForEach-Object { [ordered]@{ name = "$($_.Name)"; kind = "$($_.Kind)" } })
-    return [ordered]@{ node = "$($Record.Node)"; recordedAt = "$($Record.RecordedAt)"; pausedAt = "$($Record.PausedAt)"
-        resumedAt = "$($Record.ResumedAt)"; inPlacement = [bool]$Record.InPlacement; vms = $vms; roles = $roles; found = [bool]$Record.Found }
+    return [ordered]@{ node = "$($Record.Node)"; recordedAt = "$($Record.RecordedAt)"; pauseStartedAt = "$($Record.PauseStartedAt)"
+        pausedAt = "$($Record.PausedAt)"; resumedAt = "$($Record.ResumedAt)"; placementPending = [bool]$Record.PlacementPending
+        placementInAt = "$($Record.PlacementInAt)"; waitEndedAt = "$($Record.WaitEndedAt)"; inPlacement = [bool]$Record.InPlacement
+        vms = $vms; roles = $roles; found = [bool]$Record.Found }
 }
 
 # Why the file of the records cannot be written, or '': a file that is there and cannot be read as what this wizard

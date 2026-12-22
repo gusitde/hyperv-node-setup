@@ -35,6 +35,7 @@
         'Drain/Read.ps1',
         'Drain/Record.ps1',
         'Drain/ResumeStep.ps1',
+        'Drain/Standing.ps1',
         'Firewall/Lines.ps1',
         'Firewall/Probe.ps1',
         'Firewall/Rules.ps1',

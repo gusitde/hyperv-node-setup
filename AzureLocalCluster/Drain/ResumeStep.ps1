@@ -31,6 +31,9 @@ function Set-DrainResumePlan {
     if ($drain.Mode -eq 'pause') { return "this run pauses ${node}: to resume it, choose this step again" }
     if ($drain.Mode -eq 'found') { return "this run takes $node as it was found, paused: to resume it, choose this step again" }
     if ($drain.Mode -eq 'keep') { return "you chose to leave $node paused" }
+    $unread = "the VM placement of Azure Local could not be read ($($drain.Problems['placement'])): choose this step again"
+    if ($drain.Mode -eq 'placement' -and -not $drain.Placement.Known) { return $unread }
+    if ($drain.Mode -eq 'placement') { Set-DrainPlacementBack -Step $Step -Node $node -Via "$($drain.Via)"; return '' }
     $Step.Ask = "Resume $node and bring the workloads of the record home?"
     $Step.Word = $node
     $Step.Hint = "the name of the node ($node)"
@@ -51,6 +54,21 @@ function Set-DrainResumeFound {
         'workload is moved to it, as the record of step 11 holds none; whoever paused it moves its workloads back. The node ' +
         'goes back into the VM placement of Azure Local when this step took it out, and the task waits, half an hour at ' +
         'most, until no storage job runs and every virtual disk is healthy. The name of the node is typed to do it.'
+    $Step.What = @(Split-ChapterTwoText -Text $said -Width 88)
+    $Step.Risk = @('no VM is moved. Until the storage has caught up, no other node may be paused.')
+}
+
+# Task 11.6 for a node that an earlier run resumed, whose return into the VM placement of Azure Local was not noted:
+# the node is not resumed again; it goes back into the VM placement, and the task waits for the storage.
+function Set-DrainPlacementBack {
+    param($Step, [string]$Node, [string]$Via)
+    $Step.Ask = "Put $Node back into the VM placement of Azure Local? It was resumed in an earlier run."
+    $Step.Word = $Node
+    $Step.Hint = "the name of the node ($Node)"
+    $Step.Command = "New-MocPhysicalNode -nodeName $Node (on $Via)"
+    $said = "the rest of the way back for a node that an earlier run of this step resumed: $Node is up, and its return into the VM " +
+        'placement of Azure Local was not noted. It goes back into the placement when it is not in it, and the task waits, half an ' +
+        'hour at most, until no storage job runs and every virtual disk is healthy. The name of the node is typed to do it.'
     $Step.What = @(Split-ChapterTwoText -Text $said -Width 88)
     $Step.Risk = @('no VM is moved. Until the storage has caught up, no other node may be paused.')
 }
@@ -78,27 +96,41 @@ function Wait-DrainStorage {
     return $cluster
 }
 
-# The work of task 11.6: resume, the VM placement, the wait for the storage, and the record.
+# The resume itself, and its stamp in the record right after it came back: the time, and whether the node still has
+# to go back into the VM placement. A run that ends after this point is known by a later run as resumed.
+function Invoke-DrainResumeOnly {
+    param($Drain, [bool]$Back)
+    $node = "$($Drain.Node)"
+    $found = [bool]$Drain.Record.Found
+    Write-Line 'INFO' "$node is resumed, on $($Drain.Via)."
+    if ($found) { Write-Line 'INFO' 'No workload is moved: step 11 found the node paused, and its record holds none.' }
+    else { Write-Line 'INFO' 'The workloads that the drain moved come home, one after the other.' }
+    Invoke-ChapterTwoDrainResume -Via "$($Drain.Via)" -Node $node -NoFailback:$found
+    $marks = @{ ResumedAt = (Get-ChapterTwoDrainNow); PlacementPending = $Back }
+    $Drain.Record = Set-DrainRecordMarks -Cluster "$($Drain.Cluster.Name)" -Marks $marks
+}
+
+# The work of task 11.6: resume (not for a node that an earlier run resumed), the VM placement, the wait for the
+# storage. Each part is noted in the record as soon as it is done. A placement that cannot be read stays open in the
+# record: a later run offers the return.
 function Invoke-DrainResumeStep {
     param($Ctx, $Step)
     $drain = $Ctx.Drain
     $node = "$($drain.Node)"
     $via = "$($drain.Via)"
-    $found = [bool]$drain.Record.Found
-    Write-Line 'INFO' "$node is resumed, on $via."
-    if ($found) { Write-Line 'INFO' 'No workload is moved: step 11 found the node paused, and its record holds none.' }
-    else { Write-Line 'INFO' 'The workloads that the drain moved come home, one after the other.' }
-    Invoke-ChapterTwoDrainResume -Via $via -Node $node -NoFailback:$found
-    $back = [bool]$drain.Record.InPlacement -and $drain.Placement.Known -and @($drain.Placement.Nodes) -notcontains $node
+    $was = [bool]$drain.Record.InPlacement
+    $back = ($was -and $drain.Placement.Known -and @($drain.Placement.Nodes) -notcontains $node)
+    $unread = ($was -and -not $drain.Placement.Known)
+    if ($drain.Mode -ne 'placement') { Invoke-DrainResumeOnly -Drain $drain -Back ($back -or $unread) }
+    $marks = @{ PlacementPending = $unread }
     if ($back) {
         Write-Line 'INFO' "$node goes back into the VM placement of Azure Local (New-MocPhysicalNode)."
         $drain.Placement.Nodes = @(Invoke-ChapterTwoPlacementIn -Via $via -Node $node)
+        $marks.PlacementInAt = Get-ChapterTwoDrainNow
     }
+    $drain.Record = Set-DrainRecordMarks -Cluster "$($drain.Cluster.Name)" -Marks $marks
     $Step.Data.Cluster = Wait-DrainStorage -Via $via
-    $record = Read-ChapterTwoDrainRecord -Cluster "$($drain.Cluster.Name)"
-    $record.ResumedAt = Get-ChapterTwoDrainNow
-    Save-ChapterTwoDrainRecord -Record $record
-    $drain.Record = $record
+    $drain.Record = Set-DrainRecordMarks -Cluster "$($drain.Cluster.Name)" -Marks @{ WaitEndedAt = (Get-ChapterTwoDrainNow) }
 }
 
 # Reads task 11.6 back: the node is up; it is in the VM placement again when it was in it; and the storage is at
@@ -112,6 +144,8 @@ function Test-DrainResumeStep {
     $out = [bool]$drain.Record.InPlacement -and $drain.Placement.Known -and @($drain.Placement.Nodes) -notcontains $node
     if ($out) { return (New-StepCheck -Ok $false -Bad "$node is up, and not in the VM placement of Azure Local again") }
     $good = "$node is up and owns $(@($state.Owns).Count) role(s)"
+    $unread = "$good; whether it is in the VM placement of Azure Local could not be read: choose this step again"
+    if ($drain.Record.PlacementPending) { return (New-StepCheck -Ok $true -Good $unread -Gaps) }
     $cluster = $Step.Data.Cluster
     if (Test-DrainStorageAtRest -Cluster $cluster) { return (New-StepCheck -Ok $true -Good "$good; the storage is healthy and at rest") }
     $busy = "$good; the storage still catches up ($($cluster.Jobs) storage job(s) run): pause no other node until it is done"
