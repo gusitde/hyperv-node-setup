@@ -234,15 +234,17 @@
                 'NO WAY BACK'
             )
             What = @(
-                'clears every drive of the server that is not its system, in the new system: Microsoft''s page',
-                'clears the drives after the install and before the registration. Never the disk that the',
-                'system started from, never the mirror of the boot card, never a USB drive and never a',
+                'clears every drive of the server that is not its system, in the new system: Microsoft''s',
+                'page clears the drives after the install and before the registration. Never the disk that',
+                'the system started from, never the mirror of the boot card, never a USB drive and never a',
                 'virtual drive of the iDRAC. What a cluster left on the drives (its pool, its virtual disks)',
-                'is removed first. A system that is more than a fresh install is refused: a node of a',
-                'cluster, a member of a domain, a system that carries the database of a cluster. For a server',
-                'that was the paused node of an old cluster, the drives hold its share of that cluster''s',
-                'storage: the task reads that cluster now, through another of its nodes, and clears nothing',
-                'unless every volume of it is online there. Drives that are empty already leave the task out.'
+                'is removed first: Windows does not list a drive that is still in a pool among its disks, so',
+                'the table names it with its pool. A system that is more than a fresh install is refused: a',
+                'node of a cluster, a member of a domain, a system that carries the database of a cluster.',
+                'For a server that was the paused node of an old cluster, the drives hold its share of that',
+                'cluster''s storage: the task reads that cluster now, through another of its nodes, and',
+                'clears nothing unless every volume of it is online there. Drives that are empty already',
+                'leave the task out.'
             )
             Why = @(
                 'a new Azure Local system takes only empty drives. Its own readiness check fails on a drive',
@@ -253,12 +255,12 @@
                 'cluster held on this server: from here on that cluster has its data on its other nodes',
                 'alone.'
             )
-            Command = 'Remove-VirtualDisk; Remove-StoragePool; Clear-Disk -RemoveData -RemoveOEM (on AZN-01, each disk by its number)'
+            Command = 'Remove-StoragePool; Reset-PhysicalDisk; Clear-Disk -RemoveData -RemoveOEM (on AZN-01, each drive by its unique id)'
             Shows = @(
     '  Disk Size    Model               Bus Now',
     '  ---- ----    -----               --- ---',
-    '  0    1490 GB EXAMPLE SSD 1600    SAS GPT, 2 partition(s)',
-    '  1    1490 GB EXAMPLE SSD 1600    SAS GPT, 2 partition(s)'
+    '  0    1490 GB EXAMPLE SSD 1600    SAS in the pool S2D on AZL-OLD',
+    '  1    1490 GB EXAMPLE SSD 1600    SAS in the pool S2D on AZL-OLD'
             )
             Ask = 'Clear the 6 data drive(s) of AZN-01 (service tag ABC1234)? What is on them is gone for good.'
             Word = 'ABC1234'

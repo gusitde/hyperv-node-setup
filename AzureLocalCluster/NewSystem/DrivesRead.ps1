@@ -6,45 +6,74 @@
 # Spaces before: what an old cluster left on them (its pool, its virtual disks) is removed first.
 
 # The read: the disks, the pools and virtual disks that the drives still carry, and the marks of a system that
-# is more than a fresh install.
+# is more than a fresh install. Windows does not name a drive that is in a pool among its disks (Get-Disk names the
+# virtual disks of the pool there): it is read among the physical drives, with the name of its pool. The drives of
+# that pool that stayed in the other servers are named there too, without a number: they are left out.
 $script:NewDrivesRead = {
     Update-StorageProviderCache -DiscoveryLevel Full -ErrorAction SilentlyContinue
+    $drives = @(Get-PhysicalDisk -ErrorAction Stop)
+    $here = @($drives | Where-Object { "$($_.DeviceId)" -match '\A\d+\z' })
     $disks = @()
     foreach ($disk in @(Get-Disk -ErrorAction Stop | Where-Object { $null -ne $_.Number } | Sort-Object Number)) {
         $one = @{ Number = [int]$disk.Number; Model = "$($disk.FriendlyName)"; Bus = "$($disk.BusType)"; GB = [math]::Round($disk.Size / 1GB) }
         $one += @{ Style = "$($disk.PartitionStyle)"; Boot = [bool]$disk.IsBoot; System = [bool]$disk.IsSystem; Parts = [int]$disk.NumberOfPartitions }
+        $same = @($here | Where-Object { [int]$_.DeviceId -eq [int]$disk.Number })[0]
+        $one += @{ Id = "$($same.UniqueId)"; Pool = '' }
+        if (-not $one.Id) { $one.Id = "$($disk.UniqueId)" }
         $disks += $one
     }
-    $pools = @(Get-StoragePool -ErrorAction Stop | Where-Object { -not $_.IsPrimordial } | ForEach-Object { "$($_.FriendlyName)" })
+    $pools = @(Get-StoragePool -ErrorAction Stop | Where-Object { -not $_.IsPrimordial })
+    foreach ($pool in $pools) {
+        $held = @($pool | Get-PhysicalDisk -ErrorAction SilentlyContinue | ForEach-Object { "$($_.UniqueId)" })
+        foreach ($drive in @($here | Where-Object { $held -contains "$($_.UniqueId)" })) {
+            $one = @($disks | Where-Object { $_.Number -eq [int]$drive.DeviceId })[0]
+            if ($one) { $one.Pool = "$($pool.FriendlyName)"; continue }
+            $one = @{ Number = [int]$drive.DeviceId; Id = "$($drive.UniqueId)"; Model = "$($drive.FriendlyName)"; Bus = "$($drive.BusType)" }
+            $one += @{ GB = [math]::Round($drive.Size / 1GB); Style = ''; Boot = $false; System = $false; Parts = 0; Pool = "$($pool.FriendlyName)" }
+            $disks += $one
+        }
+    }
     $spaces = @(Get-VirtualDisk -ErrorAction SilentlyContinue | ForEach-Object { "$($_.FriendlyName)" })
     $cluster = ''
     try { $cluster = "$((Get-Cluster -ErrorAction Stop -WarningAction SilentlyContinue).Name)" } catch { $cluster = '' }
     $service = Get-CimInstance -ClassName Win32_Service -Filter "Name='ClusSvc'" -ErrorAction SilentlyContinue
     $computer = Get-CimInstance -ClassName Win32_ComputerSystem -ErrorAction Stop
-    $free = @(Get-PhysicalDisk -ErrorAction Stop | Where-Object { $_.CanPool }).Count
-    @{ Disks = $disks; Pools = $pools; Spaces = $spaces; Cluster = $cluster; Service = "$($service.State)"; Start = "$($service.StartMode)"
+    @{ Disks = @($disks | Sort-Object { $_.Number }); Pools = @($pools | ForEach-Object { "$($_.FriendlyName)" }); Spaces = $spaces; Cluster = $cluster
+        Service = "$($service.State)"; Start = "$($service.StartMode)"; Domain = [bool]$computer.PartOfDomain
         Database = [bool](Get-Item -LiteralPath (Join-Path $env:windir 'Cluster\CLUSDB') -Force -ErrorAction SilentlyContinue)
-        Domain = [bool]$computer.PartOfDomain; CanPool = $free }
+        CanPool = @($drives | Where-Object { $_.CanPool }).Count }
 }
 
-# The clearing, on the new system. $Numbers: the disks that are cleared, by number. What an old cluster left is
-# removed first; then each disk is put online and writable and cleared, as Microsoft's page says it.
+# The clearing, on the new system. $Ids: the drives that are cleared, each by its unique id, for a number can belong
+# to another drive after a restart. What an old cluster left goes first; then each drive is reset, put online and
+# writable, and cleared, in the order of Microsoft's page. A pool that misses most of its drives refuses to remove its
+# virtual disks one by one (its configuration is read-only) and goes all the same, with them: so nothing stops here.
+# What Windows said is given back, for the read that follows.
 $script:NewDrivesClear = {
-    param([int[]]$Numbers)
+    param([string[]]$Ids)
+    $wanted = @($Ids | Where-Object { $_ })
     Update-StorageProviderCache -DiscoveryLevel Full -ErrorAction SilentlyContinue
     foreach ($pool in @(Get-StoragePool -ErrorAction SilentlyContinue | Where-Object { -not $_.IsPrimordial })) {
         $pool | Set-StoragePool -IsReadOnly:$false -ErrorAction SilentlyContinue
         $pool | Get-VirtualDisk -ErrorAction SilentlyContinue | Remove-VirtualDisk -Confirm:$false -ErrorAction SilentlyContinue
-        $pool | Remove-StoragePool -Confirm:$false -ErrorAction SilentlyContinue
+        $refused = @()
+        $pool | Remove-StoragePool -Confirm:$false -ErrorAction SilentlyContinue -ErrorVariable refused
+        foreach ($no in @($refused)) { "the pool $($pool.FriendlyName): $(("$($no.Exception.Message)" -split "`r?`n")[0])" }
     }
-    foreach ($disk in @(Get-Disk -ErrorAction Stop | Where-Object { $Numbers -contains [int]$_.Number -and -not $_.IsBoot -and -not $_.IsSystem })) {
-        if ($disk.IsOffline) { $disk | Set-Disk -IsOffline:$false }
-        if ($disk.IsReadOnly) { $disk | Set-Disk -IsReadOnly:$false }
-        if ("$($disk.PartitionStyle)" -ne 'RAW') { $disk | Clear-Disk -RemoveData -RemoveOEM -Confirm:$false }
+    Update-StorageProviderCache -DiscoveryLevel Full -ErrorAction SilentlyContinue
+    $drives = @(Get-PhysicalDisk -ErrorAction SilentlyContinue | Where-Object { $wanted -contains "$($_.UniqueId)" })
+    foreach ($drive in @($drives | Where-Object { -not $_.CanPool })) { $drive | Reset-PhysicalDisk -ErrorAction SilentlyContinue }
+    Update-StorageProviderCache -DiscoveryLevel Full -ErrorAction SilentlyContinue
+    $numbers = @($drives | ForEach-Object { "$($_.DeviceId)" } | Where-Object { $_ })
+    $disks = @(Get-Disk -ErrorAction Stop | Where-Object { $numbers -contains "$($_.Number)" -or $wanted -contains "$($_.UniqueId)" })
+    foreach ($disk in @($disks | Where-Object { -not $_.IsBoot -and -not $_.IsSystem })) {
+        try {
+            if ($disk.IsOffline) { Set-Disk -Number $disk.Number -IsOffline $false -ErrorAction Stop }
+            if ($disk.IsReadOnly) { Set-Disk -Number $disk.Number -IsReadOnly $false -ErrorAction Stop }
+            if ("$($disk.PartitionStyle)" -ne 'RAW') { Clear-Disk -Number $disk.Number -RemoveData -RemoveOEM -Confirm:$false -ErrorAction Stop }
+        }
+        catch { "disk $($disk.Number): $(("$($_.Exception.Message)" -split "`r?`n")[0])" }
     }
-    $held = @(Get-PhysicalDisk -ErrorAction SilentlyContinue | Where-Object { -not $_.CanPool -and "$($_.BusType)" -in 'SAS', 'SATA', 'NVMe' })
-    $held = @($held | Where-Object { ($_.CannotPoolReason -join ',') -notmatch 'In a Pool|In Use by Cluster' })
-    foreach ($drive in $held) { $drive | Reset-PhysicalDisk -ErrorAction SilentlyContinue }
     Update-StorageProviderCache -DiscoveryLevel Full -ErrorAction SilentlyContinue
 }
 
@@ -61,11 +90,12 @@ function Get-NewDrivesRefusals {
 }
 
 # The disks that task 14.7 may clear: every disk that is not the system. Never the disk that the system started
-# from or that holds it, never the mirror of a boot card, never a USB drive and never a virtual drive.
+# from or that holds it, never the mirror of a boot card, never a USB drive and never a virtual drive, nor a virtual
+# disk of an old pool: that one goes with its pool.
 function Get-NewDrivesTargets {
     param($Read)
     return @($Read.Disks | Where-Object {
-            -not $_.Boot -and -not $_.System -and "$($_.Bus)" -notin 'USB', 'File Backed Virtual', 'Virtual' -and
+            -not $_.Boot -and -not $_.System -and "$($_.Bus)" -notin 'USB', 'File Backed Virtual', 'Virtual', 'Spaces' -and
             "$($_.Model)" -notmatch '\A(NVMe )?DELL ?BOSS|Virtual'
         })
 }
@@ -78,12 +108,19 @@ function Get-NewDrivesSystemText {
     return (@($own | ForEach-Object { "disk $($_.Number), $($_.Model), $($_.Style), $($_.Parts) partition(s)" }) -join '; ')
 }
 
+# Of these disks, the ones that are not empty: in a pool, or with a partition table.
+function Get-NewDrivesDirty {
+    param([object[]]$Disks)
+    return @($Disks | Where-Object { "$($_.Pool)" -or "$($_.Style)" -ne 'RAW' })
+}
+
 # The targets as rows of a table: what each disk is, and what is on it now.
 function Get-NewDrivesRows {
     param([object[]]$Targets)
     return @($Targets | ForEach-Object {
             $now = 'empty'
             if ("$($_.Style)" -ne 'RAW') { $now = "$($_.Style), $($_.Parts) partition(s)" }
+            if ("$($_.Pool)") { $now = "in the pool $($_.Pool)" }
             [pscustomobject]@{ Disk = $_.Number; Size = "$($_.GB) GB"; Model = "$($_.Model)"; Bus = "$($_.Bus)"; Now = $now }
         })
 }

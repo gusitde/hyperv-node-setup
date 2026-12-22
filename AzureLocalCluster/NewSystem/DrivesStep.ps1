@@ -9,7 +9,7 @@ function New-ChapterTwoRealStep14x7 {
     param($Data)
     $step = @{ Id = "$($Data.Id)"; Name = "$($Data.Name)"; Marks = @($Data.Marks); What = @($Data.What); Why = @($Data.Why); Risk = @($Data.Risk)
         Changes = 'new server'; Ask = 'Clear the data drives of the server?'; Command = "$($Data.Command)"
-        Data = @{ Reads = "$($Data.Reads)"; Targets = @(); System = '' }; Again = $true }
+        Data = @{ Reads = "$($Data.Reads)"; Targets = @(); System = ''; Said = @() }; Again = $true }
     $step.Ready = { param($c, $s) Set-NewDrivesPlan -Ctx $c -Step $s }
     $step.Action = { param($c, $s) Invoke-NewDrivesStep -Ctx $c -Step $s }
     $step.Check = { param($c, $s) Test-NewDrivesStep -Ctx $c -Step $s }
@@ -41,8 +41,7 @@ function Set-NewDrivesPlan {
     $refusals = @(Get-NewDrivesRefusals -Read $read)
     if ($refusals.Count -gt 0) { throw "$($server.Name) is no system that was just installed: $($refusals -join '; '). Its drives are not cleared" }
     $targets = @(Get-NewDrivesTargets -Read $read)
-    $dirty = @($targets | Where-Object { "$($_.Style)" -ne 'RAW' })
-    if ($dirty.Count -eq 0 -and @($read.Pools).Count -eq 0) { return "the $($targets.Count) data drive(s) of $($server.Name) are empty already" }
+    if (@(Get-NewDrivesDirty -Disks $targets).Count -eq 0) { return "the $($targets.Count) data drive(s) of $($server.Name) are empty already" }
     $Step.Data.Targets = $targets
     $Step.Data.System = Get-NewDrivesSystemText -Read $read
     $Step.Ask = "Clear the $($targets.Count) data drive(s) of $($server.Name) (service tag $($server.Tag))? What is on them is gone for good."
@@ -56,32 +55,48 @@ function Set-NewDrivesPlan {
     return ''
 }
 
-# The work of the task: the drives are shown once more, and cleared by their numbers.
+# The work of the task: the drives are shown once more, and cleared by their unique ids. What Windows refused is
+# kept for the read back.
 function Invoke-NewDrivesStep {
     param($Ctx, $Step)
     $server = $Ctx.NewServer
     Write-Table $Step.Data.Rows
     Write-Line 'INFO' "The $(@($Step.Data.Targets).Count) data drive(s) of $($server.Name) are cleared. The disk of its system is not touched."
-    $numbers = [int[]]@($Step.Data.Targets | ForEach-Object { [int]$_.Number })
-    $null = Invoke-ChapterTwoOnNewServer -Server $server -Script $script:NewDrivesClear -Arguments @(, $numbers)
+    $ids = [string[]]@($Step.Data.Targets | ForEach-Object { "$($_.Id)" })
+    $Step.Data.Said = @(Invoke-ChapterTwoOnNewServer -Server $server -Script $script:NewDrivesClear -Arguments @(, $ids) | ForEach-Object { "$_" })
 }
 
-# Reads the task back: no drive of the targets holds a partition, no pool is left, and the disk that the system
-# started from is as it was read before the clearing (its number, what it is, its partitions).
+# What is wrong with the drives after the clearing, or '': a drive that is not read any more, a pool that is still
+# there, or a partition. The numbers of the drives are named, and what Windows said when it refused.
+function Get-NewDrivesLeftText {
+    param([object[]]$Targets, $Read, [string]$Name, [string[]]$Said = @())
+    $ids = @($Targets | ForEach-Object { "$($_.Id)" })
+    $now = @($Read.Disks | Where-Object { $ids -contains "$($_.Id)" })
+    $why = ''
+    if (@($Said).Count -gt 0) { $why = ". Windows said: $(@($Said | Select-Object -First 2) -join '; ')" }
+    $gone = @($Targets | Where-Object { @($now | ForEach-Object { "$($_.Id)" }) -notcontains "$($_.Id)" } | ForEach-Object { $_.Number })
+    if ($gone.Count -gt 0) { return "$($gone.Count) data drive(s) of $Name are not read any more: disk $($gone -join ', ')$why" }
+    $dirty = @(Get-NewDrivesDirty -Disks $now)
+    if ($dirty.Count -eq 0) { return '' }
+    $which = "disk $(@($dirty | ForEach-Object { $_.Number }) -join ', ')"
+    $pools = @($dirty | ForEach-Object { "$($_.Pool)" } | Where-Object { $_ } | Select-Object -Unique)
+    if ($pools.Count -gt 0) { return "the pool $($pools -join ', ') is still on the drives of $Name ($which)$why" }
+    return "$($dirty.Count) data drive(s) of $Name still hold a partition: $which$why"
+}
+
+# Reads the task back: every drive of the targets is read and empty, in no pool and without a partition, and the disk
+# that the system started from is as it was read before the clearing (its number, what it is, its partitions).
 function Test-NewDrivesStep {
     param($Ctx, $Step)
     $server = $Ctx.NewServer
     $read = Invoke-ChapterTwoOnNewServer -Server $server -Script $script:NewDrivesRead
-    $numbers = @($Step.Data.Targets | ForEach-Object { [int]$_.Number })
-    $dirty = @($read.Disks | Where-Object { $numbers -contains [int]$_.Number -and "$($_.Style)" -ne 'RAW' })
-    $which = @($dirty | ForEach-Object { $_.Number }) -join ', '
-    if ($dirty.Count -gt 0) { return (New-StepCheck -Ok $false -Bad "$($dirty.Count) data drive(s) of $($server.Name) still hold a partition: disk $which") }
-    if (@($read.Pools).Count -gt 0) { return (New-StepCheck -Ok $false -Bad "the pool $($read.Pools -join ', ') is still on the drives of $($server.Name)") }
+    $left = Get-NewDrivesLeftText -Targets $Step.Data.Targets -Read $read -Name "$($server.Name)" -Said $Step.Data.Said
+    if ($left) { return (New-StepCheck -Ok $false -Bad $left) }
     $now = Get-NewDrivesSystemText -Read $read
     $was = "$($Step.Data.System)"
     if (-not $now -or $now -ne $was) {
         return (New-StepCheck -Ok $false -Bad "the disk of the system of $($server.Name) is not as it was before the clearing (before: $was; now: $now)")
     }
-    $good = "$($numbers.Count) data drive(s) of $($server.Name) are empty; $($read.CanPool) drive(s) can be pooled; the disk of its system is as before"
-    return (New-StepCheck -Ok $true -Good $good)
+    $good = "$(@($Step.Data.Targets).Count) data drive(s) of $($server.Name) are empty; $($read.CanPool) drive(s) can be pooled"
+    return (New-StepCheck -Ok $true -Good "$good; the disk of its system is as before")
 }

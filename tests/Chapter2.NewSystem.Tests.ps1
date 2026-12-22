@@ -88,19 +88,24 @@ Describe 'Step 14, tasks 14.6 to 14.8: the first settings, the data drives and t
         $global:HVNew.Settings.Peers | Should -Be 'time-a.corp.example,0x8 time-b.corp.example,0x8'
     }
 
-    # Given a fresh system whose four data drives still carry the pool of a cluster, with its system on the mirror of
-    # the boot card, a USB drive and a virtual drive; When task 14.7 runs and the service tag is typed; Then exactly
-    # the four data drives are cleared and the pool is gone, the other three disks are never named, and the row says
-    # so; and with another word nothing is cleared; So that only what is no system is erased, and only on the word
-    # that names the server; As measured by the numbers that were sent, the question, the rows and the lines.
+    # Given a fresh system whose four data drives are still in the pool of a cluster (Windows does not name such a drive
+    # among its disks), two drives of that pool that stayed in another server, its system on the mirror of the boot
+    # card, a USB drive and a virtual drive; When task 14.7 runs and the service tag is typed; Then the question counts
+    # the four drives, the table names their pool, and in that one run the pool goes and exactly these four are empty;
+    # the other disks are never named, and the row says so; and with another word nothing is cleared; So that only what
+    # is no system is erased, all of it, and only on the word that names the server; As measured by the drives that
+    # were cleared, what they hold after, the question, the table, the rows and the lines.
     It 'S-NEW-3: task 14.7 clears the data drives alone, after the typed service tag: never the system, a USB drive or a virtual drive' {
         $run = Invoke-NewRun -Ids '14.7' -Answers 'ABC1231'
         $run.Exit | Should -Be 0
         (Get-NewRow $run '14.7').Result | Should -Be 'OK'
         (Get-NewRow $run '14.7').Detail | Should -Be '4 data drive(s) of AZN-01 are empty; 4 drive(s) can be pooled; the disk of its system is as before'
         @($global:HVNew.Cleared) | Should -Be @(0, 1, 2, 3)
+        @($global:HVNew.Drives.Pools).Count | Should -Be 0
+        @($global:HVNew.Drives.Disks | Where-Object { $_.Style -ne 'RAW' } | ForEach-Object { $_.Number }) | Should -Be @(4, 5, 6)
         @($global:HVNew.Calls) | Should -Be @('who', 'drives', 'clear', 'drives')
         $all = Get-NewAll
+        @([regex]::Matches($all, 'EXAMPLE SSD 1600 SAS in the pool SU1_Pool')).Count | Should -Be 4
         $all | Should -Match 'Clear the 4 data drive\(s\) of AZN-01 \(service tag ABC1231\)\? What is on them is gone for good\.'
         $all | Should -Match 'They carry what a cluster left: the pool SU1_Pool with 2 virtual disk\(s\)\.'
         $all | Should -Not -Match 'DELLBOSS VD|Example Flash|Virtual CD'
@@ -135,7 +140,8 @@ Describe 'Step 14, tasks 14.6 to 14.8: the first settings, the data drives and t
         @($global:HVNew.Calls) | Should -Not -Contain 'clear'
         Set-HVIdrac
         Set-HVNewSystem
-        foreach ($disk in @($global:HVNew.Drives.Disks | Where-Object { $_.Number -le 3 })) { $disk.Style = 'RAW'; $disk.Parts = 0 }
+        $global:HVNew.Drives.Disks = @($global:HVNew.Drives.Disks | Where-Object { $_.Number -ge 4 })
+        $global:HVNew.Drives.Disks += @(0..3 | ForEach-Object { New-HVNewDisk -Number $_ -Style 'RAW' -Parts 0 })
         $global:HVNew.Drives.Pools = @()
         $empty = Invoke-NewRun -Ids '14.7'
         (Get-NewRow $empty '14.7').Result | Should -Be 'SKIP'
