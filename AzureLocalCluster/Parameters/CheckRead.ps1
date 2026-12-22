@@ -88,14 +88,31 @@ function Get-ChapterTwoNeighbours {
     return @()
 }
 
+# How often, a second apart, an entry of the neighbour table is looked at that is in doubt.
+$script:NeighbourLooks = 12
+
+# True when the neighbour table of this server holds a machine at an address, right after a ping that nobody answered. An
+# entry of an earlier talk is in doubt then (Stale, Delay, Probe): the ping makes Windows ask that machine again. It reads
+# Reachable after about five seconds when the machine is there and only answers no ping, and Unreachable after about eight
+# when it is gone. An entry that stays in doubt counts as a machine.
+function Test-ChapterTwoNeighbour {
+    param([string]$Address)
+    for ($look = 1; $look -le $script:NeighbourLooks; $look++) {
+        if ($look -gt 1) { Start-Sleep -Seconds 1 }
+        $known = @(Get-ChapterTwoNeighbours -Address $Address | Where-Object { "$($_.LinkLayerAddress)" -replace '[-:0]', '' })
+        if (@($known | Where-Object { "$($_.State)" -in 'Reachable', 'Permanent' }).Count -gt 0) { return $true }
+        if (@($known | Where-Object { "$($_.State)" -in 'Stale', 'Delay', 'Probe' }).Count -eq 0) { return $false }
+    }
+    return $true
+}
+
 # How a machine answers at an address, or '' when none does: it answers a ping, or the neighbour table of this
 # server holds its hardware address after the ping. A machine of the same network that answers no ping (Windows
 # does not, as it is installed) still shows there.
 function Get-ChapterTwoAddressAnswer {
     param([string]$Address)
     if (Test-ChapterTwoPing -Address $Address) { return 'a ping' }
-    $known = @(Get-ChapterTwoNeighbours -Address $Address | Where-Object { "$($_.State)" -in 'Reachable', 'Stale', 'Delay', 'Probe' })
-    if (@($known | Where-Object { "$($_.LinkLayerAddress)" -replace '[-:0]', '' }).Count -gt 0) { return 'its hardware address in the neighbour table' }
+    if (Test-ChapterTwoNeighbour -Address $Address) { return 'its hardware address in the neighbour table' }
     return ''
 }
 
