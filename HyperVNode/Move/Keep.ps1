@@ -116,18 +116,24 @@ function Test-MovePathGone {
     return ($names -notcontains [System.IO.Path]::GetFileName($child))
 }
 
-# One kept file as it is now, on this server ($Fqdn '') or on a node through its administrative
-# share: @{ Path; Open; State; Bytes }. Open is the path as this server opens it. State is there,
-# gone, or unread: the drive must answer, and the folder above the file must be listed without it,
-# before "gone" is said, because a share that cannot be reached, or a folder that hides its files,
-# must never look like a file that is gone.
-function Get-MoveKeptFile {
+# True when no file is known to be at a path as this server opens it (Test-MovePathGone). What cannot be looked at says nothing: false.
+function Test-MoveOpenGone {
+    param([string]$Open)
+    try { return ((-not (Test-Path -LiteralPath $Open -ErrorAction Stop)) -and (Test-MovePathGone -Open $Open)) }
+    catch { return $false }
+}
+
+# One file as it is now, on this server ($Fqdn '') or on a node through its administrative share:
+# @{ Path; Open; State; Bytes }. Open is the path as this server opens it. State is there, gone, or
+# unread: the drive (or the share of a path that starts with one) must answer, and the folder above
+# the file must be listed without it, before "gone" is said, because a share that cannot be reached,
+# or a folder that hides its files, must never look like a file that is gone.
+function Get-MoveFileNow {
     param([string]$Fqdn, [string]$Path)
     $out = @{ Path = $Path; Open = ''; State = 'unread'; Bytes = [int64]0 }
-    if (-not (Test-MoveKeptPath -Path $Path)) { return $out }
     try {
         $out.Open = ConvertTo-MoveCopyPath -Fqdn $Fqdn -Path $Path
-        $drive = ConvertTo-MoveCopyPath -Fqdn $Fqdn -Path $Path.Substring(0, 3)
+        $drive = ConvertTo-MoveCopyPath -Fqdn $Fqdn -Path ([System.IO.Path]::GetPathRoot($Path))
         if (-not (Test-Path -LiteralPath $drive -ErrorAction Stop)) { return $out }
         if (-not (Test-Path -LiteralPath $out.Open -PathType Leaf -ErrorAction Stop)) {
             if (Test-MovePathGone -Open $out.Open) { $out.State = 'gone' }
@@ -138,6 +144,13 @@ function Get-MoveKeptFile {
     }
     catch { $out.State = 'unread' }
     return $out
+}
+
+# One kept file as it is now (Get-MoveFileNow). A text that is not a path the record takes is never looked for: it reads unread.
+function Get-MoveKeptFile {
+    param([string]$Fqdn, [string]$Path)
+    if (-not (Test-MoveKeptPath -Path $Path)) { return @{ Path = $Path; Open = ''; State = 'unread'; Bytes = [int64]0 } }
+    return (Get-MoveFileNow -Fqdn $Fqdn -Path $Path)
 }
 
 # What stops a move into a folder that holds old files which an earlier move kept, as a sentence, or

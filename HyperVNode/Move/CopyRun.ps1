@@ -144,11 +144,27 @@ function Start-MoveCopyVM {
     Write-Line 'WARN' "$name is started, but it gave no heartbeat within $($Cfg.GuestStopMinutes) minutes (now: $now): look at its screen."
 }
 
+# Removes the old disk files at the source after the typed yes and looks for each of them again
+# (Get-MoveFileNow). Returns @{ There; Unread }: the files that are still there, and those that could
+# not be looked at any more. A node that stops answering must never read as files that are gone.
+function Remove-MoveOldFiles {
+    param($Plan, [object[]]$Old)
+    $left = @{ There = @(); Unread = @() }
+    foreach ($file in @($Old)) {
+        Remove-Item -LiteralPath $file.From -Force -ErrorAction SilentlyContinue
+        $now = Get-MoveFileNow -Fqdn (Get-MoveCopyFqdn -Plan $Plan -Side 'from') -Path "$($file.Source)"
+        if ($now.State -eq 'there') { $left.There += $file }
+        if ($now.State -eq 'unread') { $left.Unread += $file }
+    }
+    return $left
+}
+
 # The old disk files at the source, once the VM is the copy: kept and named when the run asked for
 # it (Plan.Keep: Write-MoveKept; the compare of the copies is the same either way); else removed
 # when each copy was read back and is the same file (the setting CopyVerify says hash); left where
-# they are, and named, when the copies were compared by their size only. A file that is still there
-# stays in the plan (Plan.Kept), so that the record and the migration report name it after a yes too.
+# they are, and named, when the copies were compared by their size only. A file that is still there,
+# or that could not be looked at, stays in the plan (Plan.Kept), so that the record and the migration
+# report name it after a yes too.
 function Remove-MoveCopyOld {
     param($Plan, $Cfg, [object[]]$List)
     $from = Get-MoveSideText -Plan $Plan -Side 'from'
@@ -159,15 +175,15 @@ function Remove-MoveCopyOld {
             "$(@($old | ForEach-Object { $_.Source }) -join '; '). $(Get-MoveKeptLater -Plan $Plan -Old $old)")
         return
     }
-    $left = @()
-    foreach ($file in $old) {
-        Remove-Item -LiteralPath $file.From -Force -ErrorAction SilentlyContinue
-        if (Test-Path -LiteralPath $file.From) { $left += $file }
+    $left = Remove-MoveOldFiles -Plan $Plan -Old $old
+    Set-MovePlanKept -Plan $Plan -List @($left.There + $left.Unread)
+    if ($left.There.Count + $left.Unread.Count -eq 0) { Write-Line 'INFO' "The old disk files on $from are removed: the VM is the copy now."; return }
+    $lines = @(@{ Files = $left.There; Said = 'could not be removed' }
+        @{ Files = $left.Unread; Said = "could not be looked at after their removal ($from did not answer), so they may still be there" })
+    foreach ($line in @($lines | Where-Object { $_.Files.Count -gt 0 })) {
+        Write-Line 'WARN' ("The old disk files on $from $($line.Said): $(@($line.Files | ForEach-Object { $_.Source }) -join '; '). " +
+            "They are not used any more. $(Get-MoveKeptLater -Plan $Plan -Old $line.Files)")
     }
-    Set-MovePlanKept -Plan $Plan -List $left
-    if ($left.Count -eq 0) { Write-Line 'INFO' "The old disk files on $from are removed: the VM is the copy now."; return }
-    Write-Line 'WARN' ("The old disk files on $from could not be removed: $(@($left | ForEach-Object { $_.Source }) -join '; '). " +
-        "They are not used any more. $(Get-MoveKeptLater -Plan $Plan -Old $left)")
 }
 
 # After the VM is registered at the destination: it is taken off the source (its registration; the
