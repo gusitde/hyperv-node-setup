@@ -44,7 +44,7 @@ lose what the wizard saved.
    ```
 
    ```
-   EE550A4A6AC72AE89FC9FC06F47C7C2DF63AD5CC0813C51A3352EC6635246C2F
+   474550DC9AEA0CE8A9EE6566B9863F1083BA441C041804153AFDDFCF0731E0FD
    ```
 
 3. **Unblock the zip** if Windows shows **Unblock** in its properties (right-click, Properties).
@@ -64,7 +64,7 @@ lose what the wizard saved.
 
    ```
      INFO  The zip C:\Users\you\Downloads\HyperV-Node-Setup-2.6.0.zip holds version 2.6.0. This folder (C:\Program Files\HyperV-Node-Setup) holds version 2.5.2.
-     INFO  SHA-256 of the zip: EE550A4A6AC72AE89FC9FC06F47C7C2DF63AD5CC0813C51A3352EC6635246C2F
+     INFO  SHA-256 of the zip: 474550DC9AEA0CE8A9EE6566B9863F1083BA441C041804153AFDDFCF0731E0FD
 
      Put version 2.6.0 into this folder?
      ...
@@ -164,7 +164,7 @@ what they did in 2.5.2, but for what the points below name: the old disk files i
 examples and the confirmations of the typed questions, the new checks of task 9.3, an OU and an
 account made beforehand (tasks 7.2 to 15.1), the names in Azure, the time zone, a node that is
 paused already (step 11), data drives that come out of an old cluster (task 14.7), and an account that
-has its rights in Azure on the resource group alone (tasks 7.4, 9.2, 9.3 and 15.2).
+has its rights in Azure on the resource group alone (tasks 7.4, 8.5, 9.2, 9.3 and 15.2).
 
 - **Step 18, "Move VMs to Azure Local" (new).** It scans the cluster that the VMs leave and the one
   that takes them, writes the page `HyperV-Node.cluster-move.html`, and moves the VMs that you mark
