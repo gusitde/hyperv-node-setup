@@ -187,10 +187,11 @@ paused already (step 11), and data drives that come out of an old cluster (task 
   VM holds nothing, and its old copy goes. Files that stayed, kept or still there after a yes, are named
   in the record and in the migration report, and are removed later with "Remove the old files that
   earlier moves kept" on the page of step 5, as before.
-- **Data drives of an old cluster are emptied in one run (task 14.7).** Windows does not show a drive
-  among its disks while the pool of an old cluster is still on it, and up to 2.5.2 the task looked only
-  there. Now it lists such drives with the name of their old pool and empties them all after the typed
-  service tag. What is on them is gone for good, as before.
+- **Data drives of an old cluster are emptied in one run (task 14.7).** Windows does not show a
+  drive among its disks while the pool of an old cluster is still on it, and up to 2.5.2 the task
+  looked only there. Now it lists such drives with the name of their old pool and empties them all
+  after the typed service tag. What is on them is gone for good, as before. A disk that another
+  system lends (iSCSI, Fibre Channel) is left alone.
 - **Every typed question shows what to type, and every answer is confirmed.** The questions of step 9,
   and the other questions of chapter 2 where a value is typed, carry an example of their form, like
   `10.10.50.60` for the first of the six addresses (one address: the wizard takes it and the five after
@@ -204,26 +205,31 @@ paused already (step 11), and data drives that come out of an old cluster (task 
   server that does not answer reads NOT CHECKED with the reason, MISSING only when none is named (P-11).
   The question of the OU says what it is: a new OU for the cluster alone, not the cluster; to have it
   inside the OU of the old cluster, choose that OU as the place in task 7.2.
-- **An OU and a deployment account that are there already can be used.** Task 7.2 asks, for the OU that
-  is reached, whether it is a place for a new OU (Enter, as before) or the OU of the new cluster, made
-  for it beforehand. For such an OU, steps 7 and 8 need and give no right to make an OU, and task 9.2
-  takes it without a question. An OU that holds a computer account or OUs of its own is never taken, and
-  step 15 never runs Microsoft's tool on one that holds a computer. Task 9.2 lists the OUs in the place
-  of task 7.2 and, for the one chosen, the accounts in it, each "(there already)", and last "A new OU"
-  or "A new account", typed as before. The typed name of an OU that is there takes that OU; the name of
-  one that cannot be taken is refused with the reason and asked again. Task 9.3 then reads the chosen OU
-  and account as Microsoft's own tool prepares them (lines P-15 to P-17): the OU holds no computer and
-  no OU of its own, the account lies in it, is enabled and its password never expires, it holds its
-  three rights on the OU (create and delete computer objects, read every property, full control of the
-  BitLocker recovery information), and the OU blocks the policies from above. What is missing, step 15
-  adds with Microsoft's tool after its question; it keeps the OU and the account, and makes nothing in
-  place of one that has gone. An OU that is there is completed by a domain administrator, or by an
-  account that holds the rights on that OU itself, its owner first of all (the person who made it); for
-  anybody else the commands are written for a domain administrator. Read on a real OU that Microsoft's
-  tool prepared: its account holds all three rights. The password of an account that is there is asked
-  once, and stays: it is proven once before Microsoft's tool runs, and a mistyped one makes nothing.
-  When task 7.2 is answered again after task 9.2, task 9.3 and step 15 say so, and task 9.2 is answered
-  again first.
+- **An OU and a deployment account that are there already can be used.** Task 7.2 asks, for the OU
+  that is reached, whether it is a place for a new OU (Enter, as before) or the OU of the new
+  cluster, made for it beforehand. For such an OU, steps 7 and 8 need and give no right to make an
+  OU, and task 9.2 takes it without a question. An OU that holds a computer account or OUs of its
+  own is never taken, and step 15 never runs Microsoft's tool on one that holds a computer. Task 9.2
+  lists the OUs in the place of task 7.2 and, for the one chosen, the accounts in it, each "(there
+  already)", and last "A new OU" or "A new account", typed as before. The typed name of an OU that
+  is there takes that OU; the name of one that cannot be taken is refused with the reason and asked
+  again. Task 9.3 then reads the chosen OU and account as Microsoft's own tool prepares them (lines
+  P-15 to P-17): the OU holds no computer and no OU of its own, the account lies in it, is enabled
+  and its password never expires, it holds its three rights on the OU (create and delete computer
+  objects, read every property, full control of the BitLocker recovery information), and the OU
+  blocks the policies from above. What is missing, step 15 adds with Microsoft's tool after its
+  question; it keeps the OU and the account, and makes nothing in place of one that has gone. An OU
+  that holds accounts of other people is taken, and task 9.3 and task 15.1 say how many: the
+  policies from above stop for them too. An OU that is there is completed by a domain administrator,
+  or by an account that the access list of that OU gives the rights for it; for an OU that is still
+  to be made the right of task 8.6 is not enough for the account in it; for anybody else the
+  commands are written for a domain administrator. An entry on the OU that denies one of the three
+  rights stops step 15 before its question. What your account may not see in Active Directory reads
+  NOT CHECKED, never free, and an OU that it cannot look into is asked again in task 7.2. Read on a
+  real OU that Microsoft's tool prepared: its account holds all three rights. The password of an
+  account that is there is asked once, and stays: it is proven once before Microsoft's tool runs,
+  and a mistyped one makes nothing. When task 7.2 is answered again after task 9.2, task 9.3 and
+  step 15 say so, and task 9.2 is answered again first.
 - **Names in Azure are checked when they are typed.** Step 9 lists the vaults (and, from two servers on,
   the storage accounts) that lie in the resource group of the new cluster already, and takes a new name
   typed. A typed name is asked of Azure at once: one that somebody else holds, or that a deleted vault
@@ -234,11 +240,12 @@ paused already (step 11), and data drives that come out of an old cluster (task 
   account that is there already and refuses its access key reads MISSING (the witness signs in with that
   key); one that is closed to the public network reads NOT CHECKED.
 - **Step 11 takes a node that is paused already.** A node that somebody else paused is not paused
-  again: task 11.1 reads that it owns no VM and no role, the record notes it as found paused, and the
-  step and step 12 go on with it. One that still holds a VM or a role stops the step, which names them.
-  When such a node is resumed later (the step chosen again), it is resumed without failback: the
-  wizard moves back only what it moved away, and the question says so. A run that was cut short is
-  taken up where it stopped, and a pause that never ran is never read as the wizard's own.
+  again: task 11.1 reads that it owns no VM and no role, the record notes it as found paused, and
+  the step and step 12 go on with it. One that still holds a VM or a role stops the step, which
+  names them. When such a node is resumed later (the step chosen again), it is resumed without
+  failback: the wizard moves back only what it moved away, and the question says so. A run that was
+  cut short goes on from its record; when that holds only the start of a pause, task 11.1 asks who
+  paused the node. A pause that never ran is never read as the wizard's own.
 - **The time zone is typed by its letters.** EST, CST, MST, PST, UTC and the like (or the name of
   Windows, in any case); the line of the answer names the zone in full, like "Eastern Standard Time,
   (UTC-05:00) Eastern Time (US & Canada)".

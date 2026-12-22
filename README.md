@@ -492,7 +492,7 @@ warning at the top of this page and the guide chapter on step 5 before you choos
 
 > **Where it is.** Chapter 2 came in release 2.5.0, the first release that holds it. In this build 60
 > of its 73 tasks do their work; the table below names the ones that are still a dry run. This section is brought up
-> to date with every change to chapter 2. Last change: 21 December 2026.
+> to date with every change to chapter 2. Last change: 22 December 2026.
 
 Chapter 1 gets a loaner server ready and moves the first VMs to it. Chapter 2 does the rest of a move
 from an old cluster to a new Azure Local system: it frees one node of the old cluster, builds the new
@@ -1171,23 +1171,29 @@ To put this version into the folder you use, see "Update from an earlier release
   of its test VM, which is the wizard's own and holds nothing. The lines of a move that kept them say
   "as no yes was typed to delete them", asked or not. A file that is still at the source after a yes
   (it could not be deleted, the copies were compared by their size only, or the VM did not start at the
-  other side) is named in the record and in the migration report as well. "Remove the old files that
-  earlier moves kept" on the page of step 5 removes all of them later, as before.
+  other side) is named in the record and in the migration report as well, and so is one that could not
+  be looked at any more, for the source did not answer: it is never said to be removed. "Remove the old
+  files that earlier moves kept" on the page of step 5 removes all of them later, as before.
 - **The old disk files are named truly.** Task V.7 leaves out a file that it cannot look at, with
   nothing asked and nothing deleted; after a delete that fails halfway, the line and the record name
   only the files that are still there; a move that fails once the VM is off its node still names the
   files that it kept. A file reads as gone only when the folder above it can be read without it.
   Task V.1 stops a VM that was started after the scan when the run said no to shutting running VMs
   down, and task V.6 is left out for a VM that task V.1 read running.
-- **Drives that come out of an old cluster are found, and emptied in one run (task 14.7).** On a system
-  that was just installed, Windows does not show a drive among its disks while the pool of an old
-  cluster is still on it. Up to 2.5.2 task 14.7 looked for the drives there: it asked to clear 0 data
-  drives, removed the pool and left a partition on each drive, so that it had to run again. Now it finds
-  them through their pool, lists each with its number, its model and the name of that pool, clears each
-  by its unique id, and names a drive that is not empty afterwards with what Windows said. Seen on 22
-  December 2026 in virtual machines with Windows Server 2025: the pool of a cluster with six drives,
-  given to a new system with two, three and all six of its drives, was gone after one run each time,
-  every drive was empty, and the disk of the system was untouched.
+- **Drives that come out of an old cluster are found, and emptied in one run (task 14.7).** On a
+  system that was just installed, Windows does not show a drive among its disks while the pool of an
+  old cluster is still on it. Up to 2.5.2 task 14.7 looked for the drives there: it asked to clear 0
+  data drives, removed the pool and left a partition on each drive, so that it had to run again. Now
+  it finds them through their pool, lists each with its number, its model and the name of that pool,
+  clears each by its unique id, and names a drive that is not empty afterwards with what Windows
+  said. The drives are listed before the question and read again after the typed service tag: a pool
+  that lies on another disk as well, a drive without an id of its own, or a read that is not whole
+  stops the task, and nothing is cleared. A disk that another system lends (iSCSI, Fibre Channel) is
+  named and left alone, and task 14.8 does not judge it. Seen on 22 December 2026 in virtual
+  machines with Windows Server 2025, where the two scripts of the task (the read and the clearing)
+  were run by hand, not the whole task: the pool of a cluster with six drives, given to a new system
+  with two, three and all six of its drives, was gone after one run each time, every drive was
+  empty, and the disk of the system was untouched.
 
 - **Every typed question shows what to type, and every answer is confirmed.** The questions of step 9,
   and the other questions of chapter 2 where a value is typed, carry an example of their form, like
@@ -1204,41 +1210,54 @@ To put this version into the folder you use, see "Update from an earlier release
   MISSING only when none is named (P-11). The question of the OU says what it is: a new OU for the
   cluster alone, not the cluster; to have it inside the OU of the old cluster, choose that OU as the
   place in task 7.2.
-- **An OU and a deployment account that are there already can be used.** Task 7.2 asks, for the OU that
-  is reached, whether it is a place for a new OU (Enter, as before) or the OU of the new cluster, made
-  for it beforehand. For such an OU, tasks 7.5, 8.3 and 8.8 read that it is there and need no right to
-  make an OU, task 8.6 gives none, and task 9.2 takes it without a question. An OU that holds a computer
-  account is never taken: Microsoft's tool would block the policies from above on it and give the
-  deployment account rights on those computers; task 9.2 does not list one either, and step 15 stops
-  before the tool when the OU of the plan holds one. An OU that holds OUs of its own, or whose name
-  breaks the rule of the name of a unit, is refused in the same way, by the same read in tasks 7.2 and
-  9.2. Task 9.2 lists the OUs in the place of task 7.2 and, for the one chosen, the accounts in it, each
-  "(there already)", and last "A new OU" or "A new account", typed as before. The typed name of an OU
-  that is there takes that OU; the name of one that cannot be taken is refused with the reason and asked
-  again. Task 9.3 then reads the chosen OU and account as Microsoft's own tool prepares them (lines P-15
-  to P-17): the OU holds no computer and no OU of its own, the account lies in it, is enabled and its
-  password never expires, it holds its three rights on the OU (create and delete computer objects, read
-  every property, full control of the BitLocker recovery information), and the OU blocks the policies
-  from above. What is missing, step 15 adds with Microsoft's tool after its question; it keeps the OU
-  and the account, and makes nothing in place of one that has gone. An OU that is there is completed by
-  a domain administrator, or by an account that holds the rights on that OU itself, its owner first of
-  all (the person who made it): for anybody else the commands are written for a domain administrator,
-  and for a new account in such an OU line P-17 says so beforehand. Read on a real OU that Microsoft's
-  tool prepared: its account holds all three rights. A right counts only as Microsoft's tool writes it:
-  an entry for one kind of object, one that reaches only below the OU, or one that a deny takes away,
-  does not. The password of an account that is there is asked once, and stays: it is proven once before
-  Microsoft's tool runs, and a mistyped one makes nothing and is not tried again (an account can be
-  locked after a few). A new account in an OU that is there reads its name free in the whole directory
-  (P-7). When task 7.2 is answered again after task 9.2 and the two no longer name the same OU (its
-  place, its name and its path are compared), task 9.3 says so in line P-1 and step 15 makes nothing
-  until task 9.2 is answered again. In a domain of more than one domain controller, Microsoft's tool can
-  end before each of them has the new OU: the task then waits 30 seconds and runs it once more.
-  Seen on a real domain and a real subscription on 21 December 2026, at the console of the loaner,
-  with the version before the fixes of the second review: an OU and its account that Microsoft's tool
-  had made, and a vault and a storage account made in Azure beforehand, were chosen from the lists of
-  tasks 7.2 and 9.2, and task 9.3 read its 15 lines OK. Step 15 has not run on real machines with
-  objects made beforehand, and neither have the fixes named in this point: their tests use the
-  stand-ins of the tests.
+- **An OU and a deployment account that are there already can be used.** Task 7.2 asks, for the OU
+  that is reached, whether it is a place for a new OU (Enter, as before) or the OU of the new
+  cluster, made for it beforehand. For such an OU, tasks 7.5, 8.3 and 8.8 read that it is there and
+  need no right to make an OU, task 8.6 gives none, and task 9.2 takes it without a question. An OU
+  that holds a computer account is never taken: Microsoft's tool would block the policies from above
+  on it and give the deployment account rights on those computers; task 9.2 does not list one
+  either, and step 15 stops before the tool when the OU of the plan holds one. An OU that holds OUs
+  of its own, or whose name breaks the rule of the name of a unit, is refused in the same way, by
+  the same read in tasks 7.2 and 9.2. Task 9.2 lists the OUs in the place of task 7.2 and, for the
+  one chosen, the accounts in it, each "(there already)", and last "A new OU" or "A new account",
+  typed as before. The typed name of an OU that is there takes that OU; the name of one that cannot
+  be taken is refused with the reason and asked again. Task 9.3 then reads the chosen OU and account
+  as Microsoft's own tool prepares them (lines P-15 to P-17): the OU holds no computer and no OU of
+  its own, the account lies in it, is enabled and its password never expires, it holds its three
+  rights on the OU (create and delete computer objects, read every property, full control of the
+  BitLocker recovery information), and the OU blocks the policies from above. What is missing, step
+  15 adds with Microsoft's tool after its question; it keeps the OU and the account, and makes
+  nothing in place of one that has gone. An OU that holds accounts of other people is taken, and
+  line P-15 and task 15.1 say how many there are: the policies from above stop for them too. An OU
+  that is there is completed by a domain administrator, or by an account that the access list of
+  that OU gives the rights for it (whoever owns the OU may change its access list, and nothing more
+  by that alone): for anybody else the commands are written for a domain administrator, and for a
+  new account in such an OU line P-17 says beforehand what the account of the window may not do. An
+  OU that is still to be made needs more than the right of task 8.6, which makes the OU and gives
+  nothing in it: a domain administrator, or an account to which the place also hands down the rights
+  in the units below it; task 15.1 says so before its question. Read on a real OU that Microsoft's
+  tool prepared: its account holds all three rights. A right counts only as Microsoft's tool writes
+  it: an entry for one kind of object, one that reaches only below the OU, or one that a deny takes
+  away, does not. An entry that denies one of the three rights counts also when it is meant for
+  everyone or for a group of the account; one on the OU itself stops step 15 before its question:
+  only a person can take it out, in Active Directory (it often comes from the protection of an
+  object from accidental deletion). What your account may not see in Active Directory reads NOT
+  CHECKED in task 9.3, never free, and step 15 makes nothing on it; task 7.2 says so of an OU that
+  it cannot look into, and asks for the place again. The password of an account that is there is
+  asked once, and stays: it is proven once before Microsoft's tool runs, and a mistyped one makes
+  nothing and is not tried again (an account can be locked after a few). A new account in an OU that
+  is there reads its name free in the whole directory (P-7). When task 7.2 is answered again after
+  task 9.2 and the two no longer name the same OU (its place, its name and its path are compared),
+  task 9.3 says so in line P-1 and step 15 makes nothing until task 9.2 is answered again. In a
+  domain of more than one domain controller, Microsoft's tool can end before each of them has the
+  new OU: the task then waits 30 seconds and runs it once more. Seen on a real domain and a real
+  subscription on 21 December 2026, at the console of the loaner, with the version before the fixes
+  of the second review: an OU and its account that Microsoft's tool had made, and a vault and a
+  storage account made in Azure beforehand, were chosen from the lists of tasks 7.2 and 9.2, and
+  task 9.3 read its 15 lines OK. On 22 December 2026 step 9 ran there again, with later fixes and
+  without a sign-in to Azure: it listed the OUs and the accounts of the same domain, 12 of its 15
+  lines read OK, and the other three could not be checked in that run. Step 15 has not run on real
+  machines with objects made beforehand: its tests use stand-ins.
 - **Names in Azure are checked when they are typed.** Step 9 lists the vaults (and, from two servers on,
   the storage accounts) that lie in the resource group of the new cluster already, and takes a new name
   typed. A typed name is asked of Azure at once: one that somebody else holds, or that a deleted vault
@@ -1252,17 +1271,27 @@ To put this version into the folder you use, see "Update from an earlier release
   that refuses its access key reads MISSING, for the witness of the cluster signs in with that key, and
   one that is closed to the public network reads NOT CHECKED.
 - **Step 11 takes a node that is paused already.** A node that somebody else paused is found by task
-  11.1, which reads that it owns no VM and no role (line D-6, in place of the lines of a drain); task
-  11.2 notes it in the record as found paused, it is not paused again, and the step and step 12 go on
-  with it. A node found paused that still holds a VM or a role stops the step, which names them; one
-  whose VMs could not be read is not called empty, and is not taken. When the step is chosen again for
-  such a node and "resume" is answered, the node is resumed without failback, and the question says
-  so: the wizard moves back only what it moved away. The record notes each part of the way as it runs:
-  the start of the pause, the pause, the resume, the return into the VM placement of Azure Local, and
-  the end of the wait for the storage. A run that is cut short is so taken up where it stopped, and a
-  pause that never ran (task 11.3 was answered no, or the pause failed) is never read as the wizard's
-  own. A node whose return into the VM placement is still open is asked about first: put it back now,
-  or leave that open and choose a node; it is then asked again the next time.
+  11.1, which reads that it owns no VM and no role (line D-6, in place of the lines of a drain);
+  task 11.2 notes it in the record as found paused, it is not paused again, and the step and step 12
+  go on with it. A node found paused that still holds a VM or a role stops the step, which names
+  them; one whose VMs could not be read is not called empty, and is not taken. When the step is
+  chosen again for such a node and "resume" is answered, the node is resumed without failback, and
+  the question says so: the wizard moves back only what it moved away. The record notes each part of
+  the way as it runs: the start of the pause, the pause, the resume, the return into the VM
+  placement of Azure Local, and the end of the wait for the storage. A run that was cut short goes
+  on from that record. When the record holds only the start of a pause, task 11.1 asks who paused
+  the node: this wizard (a resume brings its workloads home), or somebody else (a resume moves
+  nothing back to it). The wait for the storage alone is not taken up again: the next run reads the
+  storage as it is then. A pause that never ran (task 11.3 was answered no, or the pause failed) is
+  never read as the wizard's own. A node whose return into the VM placement is still open is asked
+  about first: put it back now, or leave that open and choose a node; it is then asked again the
+  next time.
+- **The notes of a server follow the server.** When task 9.2 puts another server into a place of the
+  plan, what steps 12 to 14 noted of the first one (its iDRAC, its install, the name it had before)
+  moves with it by its service tag, and is never read as a note of the new one.
+- **The text of a real task speaks of your machines.** The real tasks of chapter 2 no longer name
+  the servers and clusters of the examples (AZL-N1, AZN-01, AZL-OLD): only a dry-run task does. On a
+  small screen, the pages keep the mark NOT CHECKED in one piece.
 - **The time zone is typed by its letters.** EST, CST, MST, PST, UTC and the like (or the name of
   Windows, in any case); the line of the answer names the zone in full, like "Eastern Standard Time,
   (UTC-05:00) Eastern Time (US & Canada)".
