@@ -313,7 +313,7 @@ of them by SHA-256, and read every other file before and after to show that it w
 last lines say so. For example, on a server where the wizard had saved 97 files:
 
 ```
-  OK    C:\Program Files\HyperV-Node-Setup holds version 2.7.0 now: 373 file(s) of the wizard, each the same as in this folder (SHA-256).
+  OK    C:\Program Files\HyperV-Node-Setup holds version 2.7.0 now: 377 file(s) of the wizard, each the same as in this folder (SHA-256).
   OK    97 other file(s) are as they were (SHA-256 before and after): HyperV-Node.answers.json, HyperV-Node.migration.html, HyperV-Node.moves.json, ..., and 84 log and support file(s).
 ```
 
@@ -1151,13 +1151,17 @@ To put this version into the folder you use, see "Update from an earlier release
   SmartFabric OS10. After your yes it signs in to the switches of the two storage ports of the server
   and reads what they have for these ports: every setting of the switch report (task 13.6) reads OK,
   DIFFERENT, MISSING or NOT READ. The sign-in is that of the OpenSSH client of Windows: ssh shows the
-  fingerprint of the switch and asks the password itself, and the wizard never sees it. Where only lines
-  of a port or its storage VLAN are missing, the task shows them and sends them after the name of the
-  switch was typed. What the switch showed is saved first; lines that did not hold are taken back. A
-  setting of the switch as a whole, a port that also carries another VLAN, and a port of a port channel
-  are never touched: they are named in a file for the people of the network. A no leaves the task out,
-  and no other task waits for it. **It has not run against a real switch yet:** its tests answer in place
-  of one.
+  fingerprint of the switch and asks the password itself, and the wizard never sees it. The switch must
+  then name the identity that the storage port hears by LLDP: another switch at a mistyped address is
+  not read. Where only lines of a port or its storage VLAN are missing, the task shows them and sends
+  them after the name of the switch was typed, one at a time and each only inside its own port. What the
+  switch showed is saved first; lines that did not hold are taken back. When the connection breaks in
+  between, the task says that lines may be left on the switch, and names the file with the lines that
+  take them back. A setting of the switch as a whole, and a port that also serves something else (another
+  VLAN, a port channel, an address, any line that the task does not know), are never touched: they are
+  named in a file for the people of the network. A no leaves the task out, and no other task waits for
+  it. **It has not run against a real switch yet:** its tests answer in place of one, and the whole way
+  was run with the ssh of Windows against a made-up switch.
 - **An address that is in use is not called free (tasks 9.3 and 15.3).** A machine that is there and
   answers no ping shows in Windows only after about five seconds. Task 15.3 looked once, and could miss
   it. Now both tasks use the same look, and it goes on until Windows has decided, for at most twelve

@@ -79,7 +79,7 @@ lose what the wizard saved.
 
    ```
      OK    The folder as it was is copied to C:\Program Files\HyperV-Node-Setup.before-2.7.0-<date>-<time> (<n> file(s)).
-     OK    C:\Program Files\HyperV-Node-Setup holds version 2.7.0 now: 373 file(s) of the wizard, each the same as in this folder (SHA-256).
+     OK    C:\Program Files\HyperV-Node-Setup holds version 2.7.0 now: 377 file(s) of the wizard, each the same as in this folder (SHA-256).
      OK    <n> other file(s) are as they were (SHA-256 before and after): HyperV-Node.answers.json, HyperV-Node.phases.json, ...
      INFO  Those are what the wizard saved (answers, notes of the steps, scan, reports, records, logs) and what is yours.
      INFO  Start the wizard in C:\Program Files\HyperV-Node-Setup as before: the first page shows the steps you have done.
@@ -93,7 +93,7 @@ lose what the wizard saved.
 
 ## How you know that it worked
 
-- The three OK lines of step 7 are there: the copy, "holds version 2.7.0 now: 373 file(s)", and
+- The three OK lines of step 7 are there: the copy, "holds version 2.7.0 now: 377 file(s)", and
   "other file(s) are as they were".
 - The first lines of the wizard now show `V 2.7.0`.
 - The first page shows the same steps as done as before the update, with the same times.
@@ -142,7 +142,7 @@ Its first page has no helper U. The new zip brings its own update script, which 
    ```
 
 4. Answer **y** to its one question. Its last lines are the first three OK lines of step 7 (the
-   copy, "holds version 2.7.0 now: 373 file(s)", "other file(s) are as they were"), and it ends with
+   copy, "holds version 2.7.0 now: 377 file(s)", "other file(s) are as they were"), and it ends with
    exit code 0. The lines about the window and about exit code 11 come only from helper U. A no ends
    the script with exit code 2 and changes nothing.
 5. Start the wizard from the folder you use, as before.
@@ -164,8 +164,9 @@ Every task does what it did in 2.6.0, but for what these points name.
   leaves it out. It is only for storage through Dell switches with SmartFabric OS10. It signs in to the
   switches of the two storage ports with the OpenSSH client of Windows, reads what they have for these
   ports, and lists every setting as OK, DIFFERENT, MISSING or NOT READ. It sends lines of these two ports
-  and their storage VLAN only after the name of the switch was typed, and nothing else ever. It has not
-  run against a real switch yet.
+  and their storage VLAN only after the name of the switch was typed, and nothing else ever. When a
+  switch could not be read, after a mistyped password for example, the task fails and r tries it again
+  at once. It has not run against a real switch yet.
 - **Tasks 9.3 and 15.3 take longer to say that an address is free**, up to twelve seconds an address. They
   wait until Windows knows whether a machine is there that answers no ping. You no longer need to run
   task 9.3 again shortly before step 15 for that reason.
