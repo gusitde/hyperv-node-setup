@@ -136,7 +136,7 @@ function Write-MoveLeftFolder {
     if ($Copy) { $note = 'the wizard removed only the files of the VM itself' }
     $empty = $note
     if ($Copy -and $Kept) {
-        $note = 'the old disk files stay there, as this run asked: the record of the moves names them'
+        $note = 'the old disk files stay there, as no yes was typed to delete them: the record of the moves names them'
         $empty = 'the old disk files that this run kept are not in this folder: the record of the moves names them'
     }
     $text = "the folder $Path on $Where could not be looked at"

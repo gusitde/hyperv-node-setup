@@ -46,7 +46,8 @@ Describe 'The move by copy and the old disk files' {
         $plan = New-HVKeepPlan -Keep $false
         (Get-MoveCopyWords -Plan $plan)[-1] | Should -Match 'only then is it taken off AZL-N1 and its old disk files removed\.\z'
         $plan.Keep = $true
-        (Get-MoveCopyWords -Plan $plan)[-1] | Should -Match 'taken off AZL-N1 and its old disk files stay there, as this run asked: a second copy'
+        $stay = 'taken off AZL-N1 and its old disk files stay there, as no yes was typed to delete them: a second copy'
+        (Get-MoveCopyWords -Plan $plan)[-1] | Should -Match $stay
     }
     It 'a disk whose path the record does not take is kept too, and its WARN line says that it must be removed by hand' {
         $plan = New-HVKeepPlan -Keep $true
@@ -202,7 +203,8 @@ Describe 'The clean-up of kept files' {
     It 'the line of the folder a VM left says that the old disk files stay on purpose when the run kept them' {
         Mock Get-NodeFolderFiles { @{ State = 'files'; Files = @('APP-VM-01.vhdx') } }
         Write-MoveLeftFolder -Fqdn $global:HVKeepNode -Path $script:Folder -Where 'AZL-N1' -Copy -Kept
-        @(Get-HVLineMatch '^INFO left in .*APP-VM-01 on AZL-N1: APP-VM-01\.vhdx \(the old disk files stay there, as this run asked: ').Count | Should -Be 1
+        $left = '^INFO left in .*APP-VM-01 on AZL-N1: APP-VM-01\.vhdx \(the old disk files stay there, as no yes was typed to delete them: '
+        @(Get-HVLineMatch $left).Count | Should -Be 1
         Clear-HVRun
         Write-MoveLeftFolder -Fqdn $global:HVKeepNode -Path $script:Folder -Where 'AZL-N1' -Copy
         @(Get-HVLineMatch '^INFO left in .*\(the wizard removed only the files of the VM itself\)$').Count | Should -Be 1
