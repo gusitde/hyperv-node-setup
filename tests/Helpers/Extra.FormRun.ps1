@@ -200,6 +200,7 @@ function global:Install-HVFormRunMocks {
     Mock Test-ChapterTwoOnNetwork { if ($global:HVForm.Near -is [string]) { throw "$($global:HVForm.Near)" }; $global:HVForm.Near -ne $false }
     Mock Invoke-ChapterTwoOnNewServer {
         Assert-HVFormSignIn -Server $Server
+        if ("$Script" -match 'VLANID') { return @{ Ports = @($Arguments[0] | ForEach-Object { @{ Name = $_; Tag = '0'; Up = $true } }); Work = '' } }
         if ("$Script" -match 'Get-NetAdapter') { return @($global:HVForm.Ports) }
         if ("$Script" -match 'Get-ClusterNode') { return $global:HVForm.Cluster }
         @{ Name = 'AZN-01'; Tag = 'ABC1231'; Build = '10.0.26100'; Installed = '2026-12-17 12:00' }

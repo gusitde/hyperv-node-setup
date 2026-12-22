@@ -29,6 +29,8 @@ function global:Set-HVFormTwo {
     $a.Own = @{ Look = @{}; Busy = @{}; Works = @{}; Never = @(); Turn = @{ Of = ''; At = 0; To = @{} }; Fails = 0 }
     $global:HVForm.PortsOf = @{}
     foreach ($n in 1, 2) { $global:HVForm.PortsOf["10.10.50.1$n"] = @(Get-HVFormTwoPorts -Address "10.10.50.1$n") }
+    $global:HVForm.Tags = @{ '10.10.50.11' = @{ NIC1 = '0'; NIC2 = '0' }; '10.10.50.12' = @{ NIC1 = '0'; NIC2 = '0' } }
+    $global:HVForm.Tag = @{ Work = @{}; Stays = $false; Dark = 0; Left = 0 }
     $global:HVForm.Cluster.Nodes = @(@{ Name = 'AZN-01'; State = 'Up' }, @{ Name = 'AZN-02'; State = 'Up' })
     $global:HVForm.Cluster.Witness = @(@{ Name = 'Cloud Witness'; State = 'Online' })
 }
@@ -179,10 +181,49 @@ function global:Get-HVFormTwoJson {
     return [pscustomobject]@{ status = $end; error = [pscustomobject]@{ message = $fails; details = @() } }
 }
 
-# What a new system answers, by the address at which it is asked: its ports, the cluster that it is in, or who it is.
+# What a new system answers about the VLANs of its ports for storage ($global:HVForm.Tags, by its address): what they carry,
+# and what the server is at work with (Tag.Work, by its address). The command that sets them to 0 is noted among the
+# requests to Azure, so that a test reads the order; then the ports have no link for as many looks as Tag.Dark says. With
+# Tag.Stays a VLAN does not go away.
+function global:Get-HVFormTagServer {
+    param([string]$Address, [string]$Script, [string[]]$Names)
+    $world = $global:HVForm.Tag
+    $tags = $global:HVForm.Tags[$Address]
+    if ($Script -match 'Set-NetAdapterAdvancedProperty') {
+        $global:HVForm.Azure.Requests.Add("VLAN 0 $Address $($Names -join ',')")
+        if (-not $world.Stays) { foreach ($name in $Names) { $tags[$name] = '0' } }
+        $world.Left = $world.Dark
+        return
+    }
+    $up = ($world.Left -le 0)
+    $world.Left--
+    return @{ Ports = @($Names | ForEach-Object { @{ Name = $_; Tag = "$($tags[$_])"; Up = $up } }); Work = "$($world.Work[$Address])" }
+}
+
+# What Azure answers when it takes the settings for two servers, as the real one does: a port for storage that carries a
+# VLAN fails the run, on a server that is not at work yet; and a validation that gets further leaves the VLANs of the plan
+# on those ports of both servers.
+function global:Get-HVFormTagAnswer {
+    param([string]$Method, [string]$Path, [string]$Payload)
+    $answer = Get-HVFormRunAnswer -Method $Method -Path $Path -Payload $Payload
+    if ($answer.StatusCode -ne 202) { return $answer }
+    $all = $global:HVForm.Tags
+    $new = @($all.Keys | Where-Object { -not $global:HVForm.Tag.Work[$_] })
+    $s = $global:HVForm.Azure.Settings
+    $part = @{ name = 'Check the storage ports'; status = 'Failed'; exception = @('A port for storage carries a VLAN.') }
+    if (@($new | Where-Object { @($all[$_].Values) -ne '0' }).Count -gt 0) { $s.Left = @(@{ State = 'Failed'; Parts = @($part) }); return $answer }
+    if ($s.Mode -ne 'Validate') { return $answer }
+    $data = @(($Payload | ConvertFrom-Json).properties.deploymentConfiguration.scaleUnits)[0].deploymentData
+    foreach ($address in $new) { foreach ($lane in @($data.hostNetwork.storageNetworks)) { $all[$address]["$($lane.networkAdapterName)"] = "$($lane.vlanId)" } }
+    return $answer
+}
+
+# What a new system answers, by the address at which it is asked: its ports, their VLANs, the cluster that it is in, or who
+# it is.
 function global:Get-HVFormTwoServer {
-    param($Server, [string]$Script)
+    param($Server, [string]$Script, [object[]]$Arguments)
     Assert-HVFormSignIn -Server $Server
+    if ($Script -match 'VLANID') { return (Get-HVFormTagServer -Address "$($Server.Address)" -Script $Script -Names @($Arguments)[0]) }
     if ($Script -match 'Get-NetAdapter') { return @($global:HVForm.PortsOf["$($Server.Address)"]) }
     if ($Script -match 'Get-ClusterNode') { return $global:HVForm.Cluster }
     $n = "$($Server.Address)".Substring("$($Server.Address)".Length - 1)
@@ -199,5 +240,8 @@ function global:Install-HVFormTwoMocks {
         $Path -match '/machines/([^/?]+)/providers/Microsoft\.AzureStackHCI/edgeDevices/default\?' -and @($global:HVForm.Azure.Devices) -contains $Matches[1]
     }
     Mock Invoke-AzRestMethod { Get-HVFormStorageAnswer -Method $Method -Path $Path -Payload $Payload } -ParameterFilter { $Path -match 'Microsoft\.Storage' }
-    Mock Invoke-ChapterTwoOnNewServer { Get-HVFormTwoServer -Server $Server -Script "$Script" }
+    Mock Invoke-AzRestMethod { Get-HVFormTagAnswer -Method $Method -Path $Path -Payload $Payload } -ParameterFilter {
+        $Path -match '/deploymentSettings/default\?'
+    }
+    Mock Invoke-ChapterTwoOnNewServer { Get-HVFormTwoServer -Server $Server -Script "$Script" -Arguments $Arguments }
 }

@@ -17,13 +17,19 @@ $script:FormPortsRead = {
     @(Get-NetAdapter -Physical -ErrorAction Stop | Sort-Object Name | ForEach-Object { & $one $_ })
 }
 
-# The ports of one server of the plan. The new system is opened as its local administrator and proven by its
-# service tag first (NewSystem/Remote.ps1); the password is asked once in a run.
-function Get-FormPorts {
-    param($Ctx, $Server)
+# One server of the plan, opened as its local administrator and proven by its service tag first (NewSystem/Remote.ps1);
+# the password is asked once in a run. $Accounts: the names that this account can have, the likeliest first.
+function Open-FormServer {
+    param($Ctx, $Server, [string[]]$Accounts = @('Administrator'))
     $Ctx.NewServer = $null
     $Ctx.Idrac = @{ Plan = $Server; Index = "$($Server.order)"; Session = $null }
-    $opened = Open-ChapterTwoNewServer -Ctx $Ctx
+    return (Open-ChapterTwoNewServer -Ctx $Ctx -Accounts $Accounts)
+}
+
+# The ports of one server of the plan.
+function Get-FormPorts {
+    param($Ctx, $Server)
+    $opened = Open-FormServer -Ctx $Ctx -Server $Server
     return @(Invoke-ChapterTwoOnNewServer -Server $opened -Script $script:FormPortsRead)
 }
 

@@ -121,11 +121,14 @@ function Set-FormDeployPlan {
 
 # Sends the settings that Azure holds, with their values unchanged, in deploy mode (Form/Settings.ps1). The extensions of
 # two servers are brought to one version first, as before the validation (Form/Alike.ps1): Azure may have raised one of
-# them since, and a plan that Azure holds for the deployment cannot go back to task 15.3. Returns the operation that Azure
-# names.
+# them since, and a plan that Azure holds for the deployment cannot go back to task 15.3. Then the VLAN that the validation
+# left on the ports for storage is taken away (Form/PortsTag.ps1). $GoesOn: the deployment stopped before, and goes on.
+# Returns the operation that Azure names.
 function Send-FormDeployment {
-    param($Place, $Now)
+    param($Ctx, $Place, $Now, [bool]$GoesOn)
     Sync-FormExtensions -Place $Place
+    $lanes = @(@($Now.Properties.deploymentConfiguration.scaleUnits)[0].deploymentData.hostNetwork.storageNetworks | Where-Object { $_ })
+    Clear-FormPortsTag -Ctx $Ctx -Place $Place -Names @($lanes | ForEach-Object { "$($_.networkAdapterName)" }) -GoesOn $GoesOn
     $body = New-FormDeployBody -Held $Now.Properties
     $operation = Send-FormSettings -Place $Place -Body $body -Mode 'Deploy'
     Write-Line 'OK' "Azure took the plan of $($Place.Cluster) for the deployment. It works alone from here, two to three hours."
@@ -153,7 +156,7 @@ function Invoke-FormDeployStep {
     $operation = ''
     $runs = "The deployment of $($place.Cluster) runs in Azure already (it says $($now.State)): nothing is sent, the task watches it."
     if ($kind -eq 'running') { Write-Line 'INFO' $runs }
-    else { $operation = Send-FormDeployment -Place $place -Now $now }
+    else { $operation = Send-FormDeployment -Ctx $Ctx -Place $place -Now $now -GoesOn ($kind -eq 'again') }
     $Step.Data.End = Wait-FormRun -Place $place -Mode 'Deploy' -Operation $operation -Minutes ([int]$script:FormWatch.Deploy)
     if ($Step.Data.End.Ended -and $Step.Data.End.State -ne 'Succeeded') { $Step.Data.Failed = Write-FormFailed -Now $Step.Data.End }
 }

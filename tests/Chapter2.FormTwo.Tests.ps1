@@ -144,7 +144,7 @@ Describe 'Step 15 with two servers at the start' {
         @($global:HVLines + $global:HVPrompts | Where-Object { "$_".Length -gt 104 }) | Should -BeNullOrEmpty
         $validated = $data | ConvertTo-Json -Depth 12 -Compress
         $global:HVForm.Azure.Nulls = $true
-        $deploy = Invoke-FormRun -Ids '15.4' -Answers 'AZL-NEW'
+        $deploy = Invoke-FormRun -Ids '15.4' -Answers 'AZL-NEW' -Typed $script:Local
         (Get-FormRow $deploy '15.4').Result | Should -Be 'OK'
         (Get-FormSent).deploymentMode | Should -Be 'Deploy'
         $kept = Get-FormData

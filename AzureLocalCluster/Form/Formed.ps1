@@ -29,9 +29,7 @@ function Get-FormClusterRead {
     param($Ctx, $Place)
     if ($Ctx.Form -and $Ctx.Form.Cluster) { return $Ctx.Form.Cluster }
     $server = @($Place.Servers)[0]
-    $Ctx.NewServer = $null
-    $Ctx.Idrac = @{ Plan = $server; Index = "$($server.order)"; Session = $null }
-    $opened = Open-ChapterTwoNewServer -Ctx $Ctx -Accounts $script:FormedAdministrators
+    $opened = Open-FormServer -Ctx $Ctx -Server $server -Accounts $script:FormedAdministrators
     $read = Invoke-ChapterTwoOnNewServer -Server $opened -Script $script:FormClusterRead
     if (-not $Ctx.Form) { $Ctx.Form = @{} }
     $Ctx.Form.Cluster = $read

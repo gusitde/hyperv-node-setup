@@ -52,6 +52,7 @@
         'Form/DirectoryStep.ps1',
         'Form/Formed.ps1',
         'Form/Ports.ps1',
+        'Form/PortsTag.ps1',
         'Form/Ready.ps1',
         'Form/Requests.ps1',
         'Form/Settings.ps1',

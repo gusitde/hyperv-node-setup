@@ -203,8 +203,9 @@ Describe 'Step 15 with two servers: one version of each extension on both' {
         (Get-FormRow (Invoke-FormRun -Ids '15.3' -Answers 'y', '', '' -Typed $script:Local) '15.3').Result | Should -Be 'OK'
         $a.Requests.Clear()
         $a.Versions['AZN-01'] = @{ LcmController = '30.2701.0.10' }
-        (Get-FormRow (Invoke-FormRun -Ids '15.4' -Answers 'AZL-NEW') '15.4').Result | Should -Be 'OK'
-        @($a.Requests) | Should -Be @('POST raise AZN-02', 'PUT device again AZN-02', 'PUT settings')
+        (Get-FormRow (Invoke-FormRun -Ids '15.4' -Answers 'AZL-NEW' -Typed $script:Local) '15.4').Result | Should -Be 'OK'
+        $vlans = 'VLAN 0 10.10.50.11 NIC1,NIC2', 'VLAN 0 10.10.50.12 NIC1,NIC2'
+        @($a.Requests) | Should -Be (@('POST raise AZN-02', 'PUT device again AZN-02') + $vlans + @('PUT settings'))
         Reset-FormTwo
         $a = $global:HVForm.Azure
         (Get-FormRow (Invoke-FormRun -Ids '15.3' -Answers 'y', '', '' -Typed $script:Local) '15.3').Result | Should -Be 'OK'

@@ -118,8 +118,7 @@ Describe 'Chapter 2 as a dry run' {
         # The wizard's own functions with such a verb: Clear-PendingInput drops keys that were typed ahead of a question.
         $ours = @('Clear-PendingInput', 'Add-ServerReportPart', 'Invoke-ServerReportStep', 'Add-FirewallListRows', 'Add-SwitchReportParts',
             'New-SwitchSettingRow', 'New-SwitchCheckRow', 'Add-ResultPart', 'Invoke-ResultStep', 'Invoke-GiveAboutStep', 'Invoke-ServersStep',
-            'Invoke-OtherStep',
-            'Invoke-PlanReadStep', 'Set-PlanNode', 'New-PlanGateStep', 'Invoke-PlanGateStep', 'Invoke-PlanPageStep',
+            'Invoke-OtherStep', 'Invoke-PlanReadStep', 'Set-PlanNode', 'New-PlanGateStep', 'Invoke-PlanGateStep', 'Invoke-PlanPageStep',
             'Invoke-DryStep', 'Invoke-ChapterTwoSteps', 'Invoke-ChapterTwoEntry', 'Invoke-ChapterTwoPage',
             'Invoke-ChapterTwoFromPage', 'Invoke-AzureLocalCluster', 'Invoke-FlowStep', 'Invoke-ToolsStep', 'Install-ChapterTwoNuGet',
             'Install-ChapterTwoModules', 'Install-ChapterTwoFeatures', 'Install-ChapterTwoTools', 'Invoke-WhoStep', 'New-ChapterTwoStep',
@@ -129,8 +128,7 @@ Describe 'Chapter 2 as a dry run' {
             'Invoke-GiveRolesStep', 'Add-ChapterTwoDirectoryAllow', 'Set-GiveDirectoryPlan', 'Add-GiveDirectoryRight', 'Invoke-GiveDirectoryStep',
             'Set-GiveServersPlan', 'Set-GiveServersMarks', 'Add-GiveServersRight', 'Invoke-GiveServersStep',
             'Invoke-RightsDirectoryStep', 'Invoke-GiveVerifyStep', 'Invoke-KnownStep', 'Invoke-ParametersStep', 'New-ParametersBag',
-            'Invoke-NewClusterPageStep',
-            'New-ParametersCheck', 'Invoke-CheckStep', 'Invoke-ChapterTwoOnServer', 'Invoke-ServerStep', 'Invoke-HardwareStep',
+            'Invoke-NewClusterPageStep', 'New-ParametersCheck', 'Invoke-CheckStep', 'Invoke-ChapterTwoOnServer', 'Invoke-ServerStep', 'Invoke-HardwareStep',
             'Invoke-ChapterTwoChecker', 'Invoke-FirewallStep', 'Invoke-ReadinessStep', 'Invoke-IdracStep', 'Invoke-SettingsStep',
             'Set-ChapterTwoIdracSystem', 'Invoke-CablesStep', 'Enable-ChapterTwoPortAgents', 'Disable-ChapterTwoPortAgents', 'Invoke-ClusterStep',
             'Invoke-InstallShutStep', 'Invoke-InstallShutInside',
@@ -143,7 +141,7 @@ Describe 'Chapter 2 as a dry run' {
             'New-FormHostNetwork', 'New-FormDeploymentData', 'New-FormSettingsBody', 'Set-FormValidatePlan', 'Invoke-FormValidateStep',
             'Set-FormDeployAsk', 'Set-FormDeployPlan', 'Invoke-FormDeployStep', 'New-FormDeployBody', 'Set-FormFormedPlan', 'Set-FormSecret',
             'Invoke-FormVerifyStep', 'Invoke-FormPlacesStep', 'New-FormIntent', 'Set-FormAzureAsk', 'New-FormClusterData',
-            'New-FormExtensionRow') + @($global:HVAcrossOwn) + @($global:HVDrainOwn)
+            'New-FormExtensionRow', 'Clear-FormServerTag', 'Clear-FormPortsTag') + @($global:HVAcrossOwn) + @($global:HVDrainOwn)
         # This list can never hide a command of Windows or Azure: the text of every name on it lies in a file of the wizard, not of
         # its tests, and is read below as well. The one exception makes an object in memory.
         $lies = "\A$([regex]::Escape($global:HVRoot))\\(AzureLocalCluster|HyperVNode)\\"
@@ -197,8 +195,9 @@ Describe 'Chapter 2 as a dry run' {
         # gives the roles of a deployment and writes its secrets in Azure, after the question of task 15.2; the part that
         # asks Azure for the access key of the witness (a POST that Azure only answers); and the one part of step 15
         # that sends Azure a request, each after the question of its task: the account of the witness (15.2), the device records, the
-        # raise of an older extension, the record of the cluster and its settings (15.3), and the settings to deploy (15.4); and the
-        # three parts of step 18 that Helpers/Extra.Across.ps1 names, with what each may call. No other part calls a command that changes.
+        # raise of an older extension, the record of the cluster and its settings (15.3), and the settings to deploy (15.4); the part whose
+        # script sets the VLAN of the ports for storage of a new server to 0 (15.3, 15.4); and the three parts of step 18 that
+        # Helpers/Extra.Across.ps1 names, with what each may call. No other part calls a command that changes.
         $may = @{ 'Tools/Install.ps1' = @('Install-Module', 'Install-PackageProvider', 'Install-WindowsFeature')
             'Azure/SignIn.ps1' = @('Disable-AzContextAutosave', 'Update-AzConfig'); 'Who/Ask.ps1' = @('Set-AzContext')
             'Subscription/Read.ps1' = @('Invoke-AzRestMethod'); 'Azure/Rest.ps1' = @('Invoke-AzRestMethod')
@@ -221,7 +220,8 @@ Describe 'Chapter 2 as a dry run' {
             'NewSystem/ArcStep.ps1' = @('Invoke-AzStackHciArcInitialization')
             'Form/Directory.ps1' = @('New-HciAdObjectsPreCreation')
             'Form/Azure.ps1' = @('Invoke-AzRestMethod', 'New-AzRoleAssignment', 'Set-AzContext', 'Set-AzKeyVaultSecret')
-            'Form/Requests.ps1' = @('Invoke-AzRestMethod'); 'Form/Witness.ps1' = @('Invoke-AzRestMethod') } + $global:HVAcrossMay
+            'Form/PortsTag.ps1' = @('Set-NetAdapterAdvancedProperty'); 'Form/Requests.ps1' = @('Invoke-AzRestMethod')
+            'Form/Witness.ps1' = @('Invoke-AzRestMethod') } + $global:HVAcrossMay
         foreach ($part in $may.Keys) { @($found[$part]) | Should -Be $may[$part] -Because $part }
         # Chapter 2 sends an iDRAC a change from one part only, the one of the install (Idrac/Change.ps1). Every other part
         # sends nothing but reads: where it sends a request itself, the request names no method, and a request without one

@@ -78,6 +78,7 @@ function Send-FormValidation {
     Sync-FormExtensions -Place $Place
     Initialize-FormCluster -Place $Place -By $By
     $body = New-FormSettingsBody -Place $Place -Plan $plan -Machines @($ready.Machines) -Mode 'Validate'
+    Clear-FormPortsTag -Ctx $Ctx -Place $Place -Names @($plan.Ports.Storage)
     $operation = Send-FormSettings -Place $Place -Body $body -Mode 'Validate'
     Write-Line 'OK' "Azure took the plan of $($Place.Cluster) and validates it on the server. This takes about 20 minutes."
     return $operation
