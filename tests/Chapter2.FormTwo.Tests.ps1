@@ -1,7 +1,8 @@
 # Step 15 of chapter 2 when two servers start the cluster: the witness and its key (S-FORM-27), the plan that Azure
 # validates and deploys (S-FORM-28), what stops a plan of two servers before Azure is asked (S-FORM-29), and the
-# extensions that must have one version on both (S-FORM-32). The stand-ins are Helpers/Extra.Form.ps1,
-# Extra.FormRun.ps1 and Extra.FormTwo.ps1: no test reaches a real cloud or a real server. Fictional names only. ASCII only.
+# extensions that must have one version on both (S-FORM-32), in Azure Local's record of each server too (S-FORM-33). The
+# stand-ins are Helpers/Extra.Form.ps1, Extra.FormRun.ps1 and Extra.FormTwo.ps1: no test reaches a real cloud or a real
+# server. Fictional names only. ASCII only.
 
 BeforeAll {
     . (Join-Path $PSScriptRoot 'Helpers/Load.ps1')
@@ -188,24 +189,22 @@ Describe 'Step 15 with two servers at the start' {
 
     # Given two servers that were added on different days: one of Azure's extensions has an older version on the first
     # server; When task 15.3 runs; Then Azure is asked once, for that server and that extension alone, to raise it to the
-    # version of the other one, before the record of the cluster is made; the task waits until the extension and Azure
-    # Local's own record of the server show that version, and only then sends the plan; servers that are even are asked
-    # nothing; and a raise that Azure ends badly stops the task with Azure's words, and no plan is sent; So that a plan is
-    # not refused for the days between two installs; As measured by the requests in their order, the body of the one that
-    # raises, the lines and the rows.
+    # version of the other one, before the record of the cluster is made; the task waits until the extension has that
+    # version, and only then sends the plan; servers that are even are asked nothing; and a raise that Azure ends badly
+    # stops the task with Azure's words, one that does not end stops it when the minutes are over, and no plan is sent; So
+    # that a plan is not refused for the days between two installs; As measured by the requests in their order, the body
+    # of the one that raises, the lines and the rows.
     It 'S-FORM-32: an extension that is older on one server is raised before the plan is sent, and nothing else is' {
         $a = $global:HVForm.Azure
         $a.Versions['AZN-01'] = @{ TelemetryAndDiagnostics = '2.0.9.0'; LcmController = '30.2611.0.1530' }
         $a.Versions['AZN-02'] = @{ TelemetryAndDiagnostics = '2.0.58.0'; LcmController = '30.2611.0.1530' }
         $run = Invoke-FormRun -Ids '15.3' -Answers 'y', '', '' -Typed $script:Local
         (Get-FormRow $run '15.3').Result | Should -Be 'OK'
-        @($a.Requests) | Should -Be @('PUT device', 'PUT device', 'POST raise AZN-01', 'PUT cluster', 'PUT settings')
+        @($a.Requests) | Should -Be @('PUT device', 'PUT device', 'POST raise AZN-01', 'PUT device again AZN-01', 'PUT cluster', 'PUT settings')
         $a.Raise.Body | Should -Be '{"extensionTargets":{"Example.Publisher.TelemetryAndDiagnostics":{"targetVersion":"2.0.58.0"}}}'
         $all = Get-FormAll
         $all | Should -Match 'AZN-01 has TelemetryAndDiagnostics 2\.0\.9\.0, another server has 2\.0\.58\.0: Azure raises it now'
         $all | Should -Match 'AZN-01: TelemetryAndDiagnostics 2\.0\.9\.0 \(Updating\), 2\.0\.58\.0 is wanted'
-        $late = "AZN-01: TelemetryAndDiagnostics 2\.0\.58\.0 \(Succeeded\), 2\.0\.58\.0 is wanted; Azure Local's record of the server still shows 2\.0\.9\.0"
-        $all | Should -Match $late
         @(Get-HVLineMatch 'Every server has the same version of each extension\.').Count | Should -Be 1
         Reset-FormTwo
         $even = Invoke-FormRun -Ids '15.3' -Answers 'y', '', '' -Typed $script:Local
@@ -220,5 +219,55 @@ Describe 'Step 15 with two servers at the start' {
         (Get-FormRow $bad '15.3').Detail | Should -Match 'Azure did not raise the extensions of AZN-02 \(its words are above\): choose this step again'
         (Get-FormAll) | Should -Match "Azure's answer for AZN-02: The agent of the machine did not answer\."
         @($global:HVForm.Azure.Requests) | Should -Be @('PUT device', 'PUT device', 'POST raise AZN-02')
+        Reset-FormTwo
+        $script:FormWatch.Extensions = 2
+        $global:HVForm.Azure.Versions['AZN-01'] = @{ LcmController = '30.2611.0.1530' }
+        $global:HVForm.Azure.Raise.Looks = 9
+        $slow = Get-FormRow (Invoke-FormRun -Ids '15.3' -Answers 'y', '', '' -Typed $script:Local) '15.3'
+        "$($slow.Result): $($slow.Detail)" | Should -Match '^FAIL: .*the servers have different versions of an extension after 2 minutes still'
+        @($global:HVForm.Azure.Requests) | Should -Be @('PUT device', 'PUT device', 'POST raise AZN-02')
+    }
+
+    # Given two servers whose extensions have one version, while Azure Local's record of the first one still shows an
+    # older one, as it does after a raise until somebody writes it; When task 15.3 runs; Then the record of that server
+    # alone is written again, once, with the network ports that it holds, no extension is touched, the task waits until
+    # Azure has written it and it shows the version, and only then sends the plan; a write that Azure ends badly stops the
+    # task with Azure's words, and a record that still shows the old version ends it when the minutes are over, each time
+    # after one write and with no plan sent; So that Azure's validation reads what is installed; As measured by the
+    # requests in their order, the body of the one that writes, the lines and the rows.
+    It 'S-FORM-33: a record of a server that is older than its extensions is written again before the plan is sent' {
+        $even = @{ TelemetryAndDiagnostics = '2.0.58.0' }
+        $late = @{ Shown = @{ TelemetryAndDiagnostics = '2.0.56.0' }; Written = $false }
+        $a = $global:HVForm.Azure
+        $a.Versions = @{ 'AZN-01' = @{} + $even; 'AZN-02' = @{} + $even }
+        $a.Late['AZN-01'] = @{} + $late
+        $a.Again.Steps = 'Updating none', 'Updating', 'Succeeded none'
+        $run = Invoke-FormRun -Ids '15.3' -Answers 'y', '', '' -Typed $script:Local
+        (Get-FormRow $run '15.3').Result | Should -Be 'OK'
+        @($a.Requests) | Should -Be @('PUT device', 'PUT device', 'PUT device again AZN-01', 'PUT cluster', 'PUT settings')
+        $a.Again.Body | Should -Be ('{"kind":"HCI","properties":{"deviceConfiguration":{"nicDetails":[{"adapterName":"SLOT 1 Port 2",' +
+            '"ip4Address":"of AZN-01","dnsServers":["10.10.50.2"]}]}}}')
+        $all = Get-FormAll
+        $all | Should -Match "Azure Local's record of AZN-01 is older than its extensions: it is written again, with what it holds"
+        $row = 'AZN-01: TelemetryAndDiagnostics 2\.0\.58\.0 \(Succeeded\), 2\.0\.58\.0 is wanted; '
+        $all | Should -Match "$($row)Azure Local's record of the server still shows 2\.0\.56\.0"
+        $lines = ($global:HVLines -join ' ') -replace '\s+', ' '
+        [regex]::Matches($lines, "$($row)Azure writes its record of the server").Count | Should -Be 2 -Because 'it is not at rest in two of the looks'
+        [regex]::Matches($lines, "$($row)Azure Local's record of the server shows no version yet").Count | Should -Be 1
+        @(Get-HVLineMatch 'Every server has the same version of each extension\.').Count | Should -Be 1
+        foreach ($case in @(@('The record is locked.', 'Azure did not write the record of AZN-01 \(its words are above\): choose this step again'),
+                @('', "Azure Local's record of a server does not show its extensions after 2 minutes still: choose this step again"))) {
+            Reset-FormTwo
+            $script:FormWatch.Extensions = 2
+            $a = $global:HVForm.Azure
+            $a.Versions = @{ 'AZN-01' = @{} + $even; 'AZN-02' = @{} + $even }
+            $a.Late['AZN-01'] = @{} + $late
+            $a.Again.Fails = $case[0]
+            $a.Again.Stays = $true
+            $bad = Get-FormRow (Invoke-FormRun -Ids '15.3' -Answers 'y', '', '' -Typed $script:Local) '15.3'
+            "$($bad.Result): $($bad.Detail)" | Should -Match "^FAIL: .*$($case[1])"
+            @($a.Requests) | Should -Be @('PUT device', 'PUT device', 'PUT device again AZN-01')
+            if ($case[0]) { (Get-FormAll) | Should -Match "Azure's answer for AZN-01: The record is locked\." }
+        }
     }
 }

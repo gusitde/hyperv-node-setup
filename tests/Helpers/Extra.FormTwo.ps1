@@ -22,7 +22,9 @@ function global:Set-HVFormTwo {
     $a.Storage = @{ State = 'ours'; Keys = $true; Closed = ''; Body = ''; Late = 2; Key = 'S3cret-Storage-Key-of-the-witness=='; Answers = 200; Asked = 0 }
     if ($Bare) { $a.Vault.State = 'free'; $a.Roles.Clear(); $a.Named = @(); $a.Storage.State = 'free' }
     $a.Versions = @{ 'AZN-01' = @{}; 'AZN-02' = @{} }
-    $a.Raise = @{ Of = ''; Body = ''; Want = @{}; Looks = 1; Follows = 1; Fails = ''; Old = @{} }
+    $a.Raise = @{ Of = ''; Body = ''; Want = @{}; Looks = 1; Fails = '' }
+    $a.Late = @{}
+    $a.Again = @{ Body = ''; Steps = @('Updating none'); Stays = $false; Fails = '' }
     $global:HVForm.PortsOf = @{}
     foreach ($n in 1, 2) { $global:HVForm.PortsOf["10.10.50.1$n"] = @(Get-HVFormTwoPorts -Address "10.10.50.1$n") }
 }
@@ -79,20 +81,47 @@ function global:Get-HVFormTwoExtensions {
     return $list
 }
 
-# Azure Local's record of a server: the versions as its extensions have them, and for as many reads as Raise.Follows
-# says after a raise, still the old ones.
+# Azure Local's record of a server: its network ports, and the versions of its four extensions as they are. A record
+# that is late ($a.Late, by the server: Shown holds the old versions) shows the old ones until it is written again. After
+# that each read takes one of Again.Steps, the state of the record and "none" when it shows no version at that moment;
+# then it shows the new ones, or still the old ones (Again.Stays).
 function global:Get-HVFormTwoRecord {
     param([string]$Name)
     $a = $global:HVForm.Azure
-    $r = $a.Raise
-    $shown = @{} + $a.Versions[$Name]
-    if ($r.Of -eq $Name -and $r.Looks -le 0 -and $r.Follows -gt 0) { $r.Follows--; foreach ($type in @($r.Old.Keys)) { $shown[$type] = $r.Old[$type] } }
+    $state = 'Succeeded'
+    $shown = @{ LcmController = '1.0.0.0'; DeviceManagementExtension = '1.0.0.0'; TelemetryAndDiagnostics = '1.0.0.0'; EdgeRemoteSupport = '1.0.0.0' }
+    foreach ($type in @($a.Versions[$Name].Keys)) { $shown[$type] = $a.Versions[$Name][$type] }
+    $late = $a.Late[$Name]
+    if ($late -and ($a.Again.Stays -or -not $late.Written)) { foreach ($type in @($late.Shown.Keys)) { $shown[$type] = $late.Shown[$type] } }
+    $steps = @($a.Again.Steps)
+    if ($late -and $late.Written -and $steps.Count -gt 0) {
+        $state, $none = $steps[0] -split ' '
+        if ($none) { $shown = @{} }
+        $a.Again.Steps = @($steps | Select-Object -Skip 1)
+    }
     $all = @($shown.Keys | ForEach-Object { [pscustomobject]@{ extensionName = $_; typeHandlerVersion = $shown[$_] } })
-    $reported = [pscustomobject]@{ extensionProfile = [pscustomobject]@{ extensions = $all } }
-    return [pscustomobject]@{ properties = [pscustomobject]@{ reportedProperties = $reported } }
+    $ports = @([pscustomobject]@{ adapterName = 'SLOT 1 Port 2'; ip4Address = "of $Name"; dnsServers = @('10.10.50.2') })
+    return [pscustomobject]@{ kind = 'HCI'; properties = [pscustomobject]@{ provisioningState = $state
+            deviceConfiguration = [pscustomobject]@{ nicDetails = $ports }
+            reportedProperties = [pscustomobject]@{ extensionProfile = [pscustomobject]@{ extensions = $all } } } }
 }
 
-# What Azure answers to the request that raises the extensions of a server: it is noted with its body, and taken.
+# What Azure answers when the record of a server that is there is written again: it is noted with its body, and taken.
+# While an extension of the server is still being raised, the record takes in the old version and stays late.
+function global:Get-HVFormAgainAnswer {
+    param([string]$Method, [string]$Path, [string]$Payload)
+    $a = $global:HVForm.Azure
+    $null = $Path -match '/machines/([^/?]+)/'
+    $name = $Matches[1]
+    $a.Requests.Add("$Method device again $name")
+    $a.Again.Body = $Payload
+    if ($a.Late[$name] -and -not ($a.Raise.Of -eq $name -and $a.Raise.Looks -gt 0)) { $a.Late[$name].Written = $true }
+    $url = 'https://management.azure.com/providers/Microsoft.AzureStackHCI/locations/westeurope/operationStatuses/again-1?api-version=2026-04-30'
+    return [pscustomobject]@{ StatusCode = 202; Content = ''; Headers = @([pscustomobject]@{ Key = 'Azure-AsyncOperation'; Value = @($url) }) }
+}
+
+# What Azure answers to the request that raises the extensions of a server: it is noted with its body, and taken. Its
+# record keeps the old versions: Azure takes the new ones in only when the record is written.
 function global:Get-HVFormRaiseAnswer {
     param([string]$Method, [string]$Path, [string]$Payload)
     $a = $global:HVForm.Azure
@@ -100,7 +129,7 @@ function global:Get-HVFormRaiseAnswer {
     $a.Requests.Add("$Method raise $($Matches[1])")
     $a.Raise.Of = $Matches[1]
     $a.Raise.Body = $Payload
-    $a.Raise.Old = @{} + $a.Versions[$a.Raise.Of]
+    $a.Late[$a.Raise.Of] = @{ Shown = @{} + $a.Versions[$a.Raise.Of]; Written = $false }
     $targets = ($Payload | ConvertFrom-Json).extensionTargets
     foreach ($one in $targets.PSObject.Properties) { $a.Raise.Want[($one.Name -split '\.')[-1]] = $one.Value.targetVersion }
     $url = 'https://management.azure.com/providers/Microsoft.HybridCompute/locations/westeurope/operationStatus/raise-1?api-version=2024-07-10'
@@ -113,8 +142,9 @@ function global:Get-HVFormTwoJson {
     if ($Path -match '/storageAccounts/') { return (Get-HVFormStorageJson) }
     if ($Path -match '/machines/([^/?]+)/extensions\?') { return (Get-HVFormTwoExtensions -Name $Matches[1]) }
     if ($Path -match '/machines/([^/?]+)/providers/Microsoft\.AzureStackHCI/edgeDevices/default\?') { return (Get-HVFormTwoRecord -Name $Matches[1]) }
-    if ($Path -notmatch '/operationStatus/raise-1\?') { return (Get-HVFormRunJson -Path $Path) }
+    if ($Path -notmatch '/(operationStatus/raise-1|operationStatuses/again-1)\?') { return (Get-HVFormRunJson -Path $Path) }
     $fails = "$($global:HVForm.Azure.Raise.Fails)"
+    if ($Path -match '/again-1\?') { $fails = "$($global:HVForm.Azure.Again.Fails)" }
     if (-not $fails) { return [pscustomobject]@{ status = 'Succeeded' } }
     return [pscustomobject]@{ status = 'Failed'; error = [pscustomobject]@{ message = $fails; details = @() } }
 }
@@ -134,6 +164,9 @@ function global:Install-HVFormTwoMocks {
     Mock Get-ChapterTwoStorageFacts { @{ Keys = [bool]$global:HVForm.Azure.Storage.Keys; Closed = "$($global:HVForm.Azure.Storage.Closed)" } }
     Mock Get-ChapterTwoAzureJson { Get-HVFormTwoJson -Path $Path }
     Mock Invoke-AzRestMethod { Get-HVFormRaiseAnswer -Method $Method -Path $Path -Payload $Payload } -ParameterFilter { $Path -match '/upgradeExtensions' }
+    Mock Invoke-AzRestMethod { Get-HVFormAgainAnswer -Method $Method -Path $Path -Payload $Payload } -ParameterFilter {
+        $Path -match '/machines/([^/?]+)/providers/Microsoft\.AzureStackHCI/edgeDevices/default\?' -and @($global:HVForm.Azure.Devices) -contains $Matches[1]
+    }
     Mock Invoke-AzRestMethod { Get-HVFormStorageAnswer -Method $Method -Path $Path -Payload $Payload } -ParameterFilter { $Path -match 'Microsoft\.Storage' }
     Mock Invoke-ChapterTwoOnNewServer { Get-HVFormTwoServer -Server $Server -Script "$Script" }
 }

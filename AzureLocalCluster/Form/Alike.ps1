@@ -4,8 +4,12 @@
 # of Arc Extension [TelemetryAndDiagnostics]. Please install same version across nodes"). Azure has a request that raises
 # the extensions of a server, the one behind its own automatic upgrade. Task 15.3 sends it for a server that is behind,
 # up to the version that another server of the plan has, and waits until all show the same. Nothing is removed, and no
-# server goes back to an older version. The task is Form/ValidateStep.ps1; the wait for the installation comes first
-# (Form/Ready.ps1).
+# server goes back to an older version. Azure's validation reads the versions in Azure Local's own record of a server,
+# and that record does not follow by itself (see Send-FormRecordAgain): the task writes it again. The task is
+# Form/ValidateStep.ps1; the wait for the installation comes first (Form/Ready.ps1).
+
+# The words of Azure for a record of a server that it is writing at this moment.
+$script:FormRecordWorks = 'Accepted', 'Creating', 'Updating', 'InProgress', 'Provisioning'
 
 # A version as a number that can be compared. A text that is none counts as the oldest.
 function ConvertTo-FormVersion {
@@ -15,27 +19,28 @@ function ConvertTo-FormVersion {
     return [version]'0.0'
 }
 
-# The versions that Azure Local's own record of a server shows, by the type of the extension. Azure's validation reads
-# this record, and it follows the extensions some minutes later. A record that shows none gives an empty table.
+# What Azure Local's own record of a server shows: @{ Versions; Works }. Versions: the version of each extension, by its
+# type; a record that shows none gives an empty table. Works: true while Azure writes the record.
 function Get-FormVersionsShown {
     param($Place, [string]$Name)
-    $shown = @{}
     $record = Get-ChapterTwoAzureJson -Path "$(Get-FormDeviceId -Place $Place -Name $Name)?api-version=$script:FormApi"
+    $shown = @{ Versions = @{}; Works = ("$($record.properties.provisioningState)" -in $script:FormRecordWorks) }
     foreach ($one in @($record.properties.reportedProperties.extensionProfile.extensions | Where-Object { $_ })) {
-        $shown["$($one.extensionName)"] = "$($one.typeHandlerVersion)"
+        $shown.Versions["$($one.extensionName)"] = "$($one.typeHandlerVersion)"
     }
     return $shown
 }
 
-# One extension of a server as a row: @{ Server; Type; Key; Version; State; Shown }. Key: the name that Azure's request
-# takes (publisher and type). Version: the one that is installed. Shown: the one in Azure Local's record, or ''.
+# One extension of a server as a row: @{ Server; Type; Key; Version; State; Shown; Works }. Key: the name that Azure's
+# request takes (publisher and type). Version: the one that is installed. Shown: the one in Azure Local's record, or ''.
+# Works: Azure writes that record at this moment.
 function New-FormExtensionRow {
     param([string]$Name, $One, [hashtable]$Shown)
     $type = "$($One.properties.type)"
     $version = "$($One.properties.instanceView.typeHandlerVersion)"
     if (-not $version) { $version = "$($One.properties.typeHandlerVersion)" }
     return @{ Server = $Name; Type = $type; Key = "$($One.properties.publisher).$type"; Version = $version
-        State = "$($One.properties.provisioningState)"; Shown = "$($Shown[$type])" }
+        State = "$($One.properties.provisioningState)"; Shown = "$($Shown.Versions[$type])"; Works = [bool]$Shown.Works }
 }
 
 # The four extensions of every server of the plan, as rows.
@@ -49,11 +54,12 @@ function Get-FormExtensionRows {
     }
 }
 
-# The rows that are not there yet, each with Want, the newest version that a server has, and Behind: true when the
-# server itself has an older one. A row that is not behind waits for Azure: the extension is still at work, or Azure
-# Local's record of the server shows the older version.
+# The rows that are not there yet, each with Want, the newest version that a server has; Behind, true when the server
+# itself has an older one; and Late, true when Azure Local's record of the server does not show it: the record has
+# another version, or Azure writes it at this moment. $Written: the servers whose record this task has written again;
+# such a record must show a version, while one that never showed any is not waited for.
 function Get-FormExtensionsUneven {
-    param([object[]]$Rows)
+    param([object[]]$Rows, [hashtable]$Written = @{})
     $newest = @{}
     foreach ($row in $Rows) {
         $known = "$($newest[$row.Type])"
@@ -62,7 +68,9 @@ function Get-FormExtensionsUneven {
     foreach ($row in $Rows) {
         $row.Want = "$($newest[$row.Type])"
         $row.Behind = ($row.Version -ne $row.Want)
-        if ($row.Behind -or $row.State -ne 'Succeeded' -or ($row.Shown -and $row.Shown -ne $row.Want)) { $row }
+        $shows = ($row.Shown -or $Written.ContainsKey($row.Server))
+        $row.Late = ($row.Works -or ($shows -and $row.Shown -ne $row.Want))
+        if ($row.Behind -or $row.State -ne 'Succeeded' -or $row.Late) { $row }
     }
 }
 
@@ -80,47 +88,87 @@ function Send-FormRaise {
     return (Send-FormRequest -Method 'POST' -Path $path -Body $body -What "the request to raise the extensions of $Name")
 }
 
-# Throws when Azure ended the request for a server badly, after its own words were shown.
-function Assert-FormRaised {
-    param([hashtable]$Sent)
+# Writes Azure Local's record of one server again, with the network data that it holds. Azure takes the versions of the
+# extensions into the record when the record is written, and the server itself writes it only when its own hardware or
+# network has changed (its log says so every ten minutes, read on a real server on 22 December 2026: "There is no
+# difference between current edge device payload and existing edge device payload, so not trying to push to cloud").
+# Microsoft's template writes the record in front of each validation too, and "create EdgeDevice resource again" is what
+# Azure's validation itself says of an old one. Returns the operation that Azure names, or ''. It is one of the places
+# of step 15 that change Azure.
+function Send-FormRecordAgain {
+    param($Place, [string]$Name)
+    $path = "$(Get-FormDeviceId -Place $Place -Name $Name)?api-version=$script:FormApi"
+    $held = (Get-ChapterTwoAzureJson -Path $path).properties.deviceConfiguration
+    $body = [ordered]@{ kind = 'HCI'; properties = @{} }
+    if ($held) { $body.properties = @{ deviceConfiguration = $held } }
+    Write-ChapterTwoWrapped -Status 'INFO' -Text "Azure Local's record of $Name is older than its extensions: it is written again, with what it holds"
+    return (Send-FormRequest -Method 'PUT' -Path $path -Body ($body | ConvertTo-Json -Depth 12 -Compress) -What "the record of $Name")
+}
+
+# Throws when Azure ended a request for a server badly, after its own words were shown. $What: what was asked, as
+# "raise the extensions of".
+function Assert-FormTaken {
+    param([hashtable]$Sent, [string]$What)
     foreach ($name in @($Sent.Keys | Where-Object { $Sent[$_] })) {
         try { $said = Get-ChapterTwoAzureJson -Path $Sent[$name] } catch { continue }
         if ("$($said.status)" -notin 'Failed', 'Canceled') { continue }
         Write-ChapterTwoWrapped -Status 'WARN' -Text "Azure's answer for $($name): $(Get-FormOperationWhy -Operation $said)"
-        throw "Azure did not raise the extensions of $name (its words are above): choose this step again"
+        throw "Azure did not $What $name (its words are above): choose this step again"
     }
 }
 
-# One look at the versions: asks Azure once for each server that is behind, and says what is still open. Returns how
-# many rows are open.
+# What the line of an open row says of Azure Local's record: nothing while the extension itself is not there yet.
+function Get-FormLateText {
+    param($Row)
+    if ($Row.Behind -or $Row.State -ne 'Succeeded') { return '' }
+    if ($Row.Works) { return "; Azure writes its record of the server" }
+    if (-not $Row.Shown) { return "; Azure Local's record of the server shows no version yet" }
+    return "; Azure Local's record of the server still shows $($Row.Shown)"
+}
+
+# One look at the versions. For a server that is behind it asks Azure once to raise its extensions ($Raised), and for
+# one whose extensions are right and whose record is old it has the record written again once ($Written). Says what is
+# still open, and returns those rows.
 function Read-FormVersionLook {
-    param($Place, [hashtable]$Sent)
-    $open = @(Get-FormExtensionsUneven -Rows @(Get-FormExtensionRows -Place $Place))
-    foreach ($name in @($open | Where-Object { $_.Behind } | ForEach-Object { $_.Server } | Select-Object -Unique)) {
-        if ($Sent.ContainsKey($name)) { continue }
-        $Sent[$name] = Send-FormRaise -Place $Place -Name $name -Rows @($open | Where-Object { $_.Server -eq $name -and $_.Behind })
+    param($Place, [hashtable]$Raised, [hashtable]$Written)
+    $open = @(Get-FormExtensionsUneven -Rows @(Get-FormExtensionRows -Place $Place) -Written $Written)
+    foreach ($name in @($open | ForEach-Object { $_.Server } | Select-Object -Unique)) {
+        $rows = @($open | Where-Object { $_.Server -eq $name })
+        $behind = @($rows | Where-Object { $_.Behind })
+        $busy = @($rows | Where-Object { $_.Behind -or $_.Works -or $_.State -ne 'Succeeded' })
+        if ($behind.Count -gt 0 -and -not $Raised.ContainsKey($name)) { $Raised[$name] = Send-FormRaise -Place $Place -Name $name -Rows $behind }
+        if ($busy.Count -eq 0 -and -not $Written.ContainsKey($name)) { $Written[$name] = Send-FormRecordAgain -Place $Place -Name $name }
     }
     foreach ($row in $open) {
-        $late = $(if ($row.Behind -or $row.State -ne 'Succeeded') { '' } else { "; Azure Local's record of the server still shows $($row.Shown)" })
-        $said = "$($row.Server): $($row.Type) $($row.Version) ($($row.State)), $($row.Want) is wanted$late"
+        $said = "$($row.Server): $($row.Type) $($row.Version) ($($row.State)), $($row.Want) is wanted$(Get-FormLateText -Row $row)"
         Write-ChapterTwoWrapped -Status 'INFO' -Text "$(Get-ChapterTwoClock) $said"
     }
-    return $open.Count
+    return $open
 }
 
-# Brings the four extensions to one version on every server, and waits until Azure shows it: a look at once, then every
-# FormWatch.Seconds, for FormWatch.Extensions minutes in all. A read that fails is said and the task looks again, up to
-# FormWatch.Misses in a row. One server alone has nothing to compare.
+# The reason that ends the task when the minutes are over: which of the two is not there.
+function Get-FormUnevenWhy {
+    param([object[]]$Open)
+    $still = @($Open | Where-Object { $_.Behind -or $_.State -ne 'Succeeded' }).Count
+    $what = "Azure Local's record of a server does not show its extensions"
+    if ($still -gt 0) { $what = 'the servers have different versions of an extension' }
+    return "$what after $($script:FormWatch.Extensions) minutes still: choose this step again"
+}
+
+# Brings the four extensions to one version on every server, and waits until Azure and its record of each server show it:
+# a look at once, then every FormWatch.Seconds, for FormWatch.Extensions minutes in all. A read that fails is said and the
+# task looks again, up to FormWatch.Misses in a row. One server alone has nothing to compare.
 function Sync-FormExtensions {
     param($Place)
     if (@($Place.Servers).Count -lt 2) { return }
-    $sent = @{}
+    $raised = @{}
+    $written = @{}
+    $open = @()
     $misses = 0
     $looks = 1 + [math]::Max(1, [int]([int]$script:FormWatch.Extensions * 60 / [int]$script:FormWatch.Seconds))
     for ($look = 1; $look -le $looks; $look++) {
         if ($look -gt 1) { Start-Sleep -Seconds ([int]$script:FormWatch.Seconds) }
-        Assert-FormRaised -Sent $sent
-        try { $open = Read-FormVersionLook -Place $Place -Sent $sent; $misses = 0 }
+        try { $open = @(Read-FormVersionLook -Place $Place -Raised $raised -Written $written); $misses = 0 }
         catch {
             $misses++
             if ($misses -ge [int]$script:FormWatch.Misses) { throw }
@@ -128,7 +176,9 @@ function Sync-FormExtensions {
             Write-ChapterTwoWrapped -Status 'WARN' -Text "$(Get-ChapterTwoClock) Azure could not be read or asked ($why). The task looks again."
             continue
         }
-        if ($open -eq 0) { Write-Line 'OK' 'Every server has the same version of each extension.'; return }
+        if ($open.Count -eq 0) { Write-Line 'OK' 'Every server has the same version of each extension.'; return }
+        Assert-FormTaken -Sent $raised -What 'raise the extensions of'
+        Assert-FormTaken -Sent $written -What 'write the record of'
     }
-    throw "the servers have different versions of an extension after $($script:FormWatch.Extensions) minutes still: choose this step again"
+    throw (Get-FormUnevenWhy -Open $open)
 }
