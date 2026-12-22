@@ -1,4 +1,4 @@
-# Step 11 of chapter 2 with a node that is paused already, by somebody else (S-DFND-1 to S-DFND-7), on the owner's
+# Step 11 of chapter 2 with a node that is paused already, by somebody else (S-DFND-1 to S-DFND-8), on the owner's
 # word of 21 December 2026: "if the node is already paused we need to detect that and move on". Task 11.1 finds the
 # node paused and reads that it is empty; task 11.2 notes it in the record as found paused; it is not paused again;
 # the VM placement, the verification and step 12 go on from there. A node found paused that still holds a role or a
@@ -100,7 +100,7 @@ Describe 'Step 11 with a node that is paused already' {
         $global:HVLines.Clear()
         $again = Invoke-FndRun -Answers @('2', '1')
         $again.Rows[0].Detail | Should -Match '\ARUN-N1 is paused since \S+, when step 11 found it paused \(not by this wizard\): it stays paused\z'
-        (Get-FndText) | Should -Match 'INFO RUN-N1 was found paused on \S+ \(not by this wizard\), with 0 VM\(s\) on it then\. It is still paused\.'
+        (Get-FndText) | Should -Match 'INFO RUN-N1 was found paused on \S+ \(not by this wizard\)\. Its record names 0 VM\(s\)\. It is still paused\.'
     }
 
     # Given the record of RUN-N1 as a node that step 11 found paused, by somebody else; When step 11 is chosen again
@@ -121,18 +121,18 @@ Describe 'Step 11 with a node that is paused already' {
         $all | Should -Match '2\) Resume RUN-N1: no workload is moved back to it \(task 11\.6\)'
         $all | Should -Match 'Resume RUN-N1\? Step 11 found it paused: no workload is moved back to it\.'
         $all | Should -Match 'Resume-ClusterNode -Name RUN-N1 -Failback NoFailback \(on RUN-N2\)'
-        $all | Should -Match 'INFO No workload is moved: step 11 found the node paused, and its record holds none\.'
+        $all | Should -Match 'INFO No workload is moved: step 11 found the node paused, and moved none away\.'
         $all | Should -Not -Match 'come home'
         [bool]"$((Get-FndRecord).resumedAt)" | Should -BeTrue
     }
 
     # Given step 11 pausing RUN-N1 itself (task 11.3 answered with the name), the cluster draining it, and the read of
-    # the node after the pause failing, so that the end of the pause is not noted; When step 11 is chosen again and
-    # resume is answered; Then the node is read as paused by this wizard from the stamp of the pause it started, the
-    # record is completed with the time that pause started (not the time the record was written), keeps its two VMs
-    # and is not marked found, and the resume brings the workloads home; So that the only list of what was on the node
-    # is never written over, and what this wizard moved comes back; As measured by the stamps, the line, the record,
-    # the calls and the VMs.
+    # the node after the pause failing, so that the end of the pause is not noted; When step 11 is chosen again, the
+    # pause is said to be this wizard's, and resume is answered; Then the step says that the end was not noted and asks
+    # who paused the node, the record is completed with the time that pause started (not the time the record was
+    # written), keeps its two VMs and is not marked found, and the resume brings the workloads home; So that the only
+    # list of what was on the node is never written over, and what this wizard moved comes back; As measured by the
+    # stamps, the line, the question, the record, the calls and the VMs.
     It 'S-DFND-4: a pause that this wizard started and did not note is read by its stamp, completed from it, and resumed with failback' {
         # a clock that goes on by one second at each stamp: the record and the start of the pause differ
         $script:Tick = 0
@@ -144,15 +144,15 @@ Describe 'Step 11 with a node that is paused already' {
         $was = Get-FndRecord
         $started = ConvertTo-DrainTime $was.pauseStartedAt
         "$($started -gt (ConvertTo-DrainTime $was.recordedAt))|$([bool]"$($was.pausedAt)")" | Should -Be 'True|False'
-        # nobody answers what is done with the node: nothing is written into the record
+        # nobody answers who paused the node: nothing is written into the record
         (Invoke-FndRun -Answers @('2')).Rows[0].Result | Should -Be 'FAIL'
         "$((Get-FndRecord).pausedAt)" | Should -BeNullOrEmpty
-        $global:HVLines.Clear(); $global:HVDrain.Calls.Clear()
-        $again = Invoke-FndRun -Answers @('2', '2', 'RUN-N1')
+        $global:HVLines.Clear(); $global:HVConsole.Clear(); $global:HVDrain.Calls.Clear()
+        $again = Invoke-FndRun -Answers @('2', '1', '2', 'RUN-N1')
         $again.Exit | Should -Be 0
-        $text = Get-FndText
-        $text | Should -Match "INFO The record of step 11 names RUN-N1: this wizard started its pause on $([regex]::Escape($started)), and the end of"
-        $text | Should -Match 'It is paused now: it is read as paused by this wizard, and the record is completed with that time\.'
+        (Get-FndText) | Should -Match ("INFO The record of step 11 names RUN-N1: this wizard started to pause it on $([regex]::Escape($started)), " +
+            'and how that ended was not noted\. RUN-N1 is paused now, by that or by somebody else since\.')
+        ($global:HVConsole -join ' ') | Should -Match 'Who paused RUN-N1\?.*1\) This wizard: .*2\) Somebody else, or you do not know: '
         $record = Get-FndRecord
         "$($record.node)|$($record.found)|$(@($record.vms).Count)|$(ConvertTo-DrainTime $record.pausedAt)" | Should -Be "RUN-N1|False|2|$started"
         @($global:HVDrain.Calls) | Should -Be @('resume RUN-N1 on RUN-N2')
@@ -200,6 +200,33 @@ Describe 'Step 11 with a node that is paused already' {
         $global:HVDrain.Calls.Clear()
         $null = Invoke-FndRun -Answers @('2', '2', 'RUN-N1')
         @($global:HVDrain.Calls) | Should -Be @('resume RUN-N1 on RUN-N2 without failback', 'placement in RUN-N1 on RUN-N2')
+    }
+
+    # Given step 11 asking the cluster to pause RUN-N1, a cluster that refuses it, and the read of the node after it failing
+    # too, so that the record keeps the start of a pause that never ran; When somebody else pauses RUN-N1 later, steps 10
+    # and 11 are chosen, and "somebody else, or you do not know" is answered; Then neither step says that this wizard paused
+    # the node, the record is marked as found paused with the time of now and keeps its two VMs, and the resume moves no
+    # workload back; So that the wizard never fails back what it did not move away, also when it cannot know; As measured by
+    # the lines, the record and the calls.
+    It 'S-DFND-8: a pause whose start alone is noted is never called the wizard own pause before a person said so' {
+        $global:HVDrain.PauseRefused = 'The cluster could not pause the node.'
+        $global:HVDrain.StateFailsOnce = 'The RPC server is unavailable.'
+        (Invoke-FndRun -Answers @('2', '1', 'RUN-N1')).Rows[2].Result | Should -Be 'FAIL'
+        "$([bool]"$((Get-FndRecord).pauseStartedAt)")|$((Get-FndRecord).pausedAt)" | Should -Be 'True|'
+        $global:HVDrain.PauseRefused = ''
+        Set-FndPausedEmpty
+        $global:HVLines.Clear(); $global:HVDrain.Calls.Clear()
+        Set-PlanNode -Plan @{ Cluster = (Get-HVDrainCluster); Node = ''; Gone = '' }
+        (Get-FndText) | Should -Match ('INFO RUN-N1 is the node that is freed first: this wizard started to pause it on \S+, and how that ended was ' +
+            'not noted \(step 11 asks\)\.')
+        $again = Invoke-FndRun -Answers @('2', '2', '2', 'RUN-N1')
+        $again.Rows[0].Detail | Should -Match '\ARUN-N1 is paused since \S+, when step 11 found it paused \(not by this wizard\): task 11\.6 resumes it\z'
+        (Get-FndText) | Should -Match 'INFO RUN-N1 was found paused on \S+ \(not by this wizard\)\. Its record names 2 VM\(s\)\. It is still paused\.'
+        $record = Get-FndRecord
+        "$($record.found)|$(@($record.vms).Count)|$((ConvertTo-DrainTime $record.pausedAt) -ge (ConvertTo-DrainTime $record.pauseStartedAt))" |
+            Should -Be 'True|2|True'
+        @($global:HVDrain.Calls) | Should -Be @('resume RUN-N1 on RUN-N2 without failback')
+        (Get-FndText) | Should -Not -Match 'paused by this wizard'
     }
 
     # Given RUN-N1 paused by somebody else, and its VMs cannot be read; When step 11 runs and RUN-N1 is chosen; Then

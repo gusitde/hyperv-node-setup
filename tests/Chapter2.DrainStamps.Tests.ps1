@@ -1,4 +1,4 @@
-# Step 11 of chapter 2: the stamps of the record and the way back (S-DSTMP-1 to S-DSTMP-7), after the third review
+# Step 11 of chapter 2: the stamps of the record and the way back (S-DSTMP-1 to S-DSTMP-9), after the third review
 # of 2.6.0. The resume sends the cluster the failback that the record allows; a resume that is noted at once, before
 # the node goes back into the VM placement, lets a later run finish only that part, or leave it open and go on with
 # another node; and whatever is paused in between, a node that belongs to the placement goes back into it. The stand-in
@@ -89,9 +89,14 @@ Describe 'Step 11: a way back that ended halfway' {
         $global:HVDrain.Calls.Clear()
         $back = Invoke-StmRun -Answers @('2', '2', 'RUN-N1')
         $back.Rows[5].Result | Should -Be 'GAPS'
-        $back.Rows[5].Detail | Should -Match 'whether it is in the VM placement of Azure Local could not be read: choose this step again\z'
+        $back.Rows[5].Detail | Should -Match 'whether RUN-N1 is in the VM placement of Azure Local could not be read: choose this step again\z'
         (Get-StmRecord).placementPending | Should -BeTrue
         @($global:HVDrain.Calls) | Should -Be @('resume RUN-N1 on RUN-N2')
+        # the placement still cannot be read: the check says so, and that task 11.6 is left out, instead of a return that is not made
+        $still = Invoke-StmRun -Answers @('2', '1')
+        "$($still.Rows[0].Result)|$($still.Rows[5].Result)" | Should -Be 'GAPS|SKIP'
+        $still.Rows[0].Detail | Should -Match ('\ARUN-N1 was resumed on \S+; the VM placement of Azure Local could not be read \(Access is denied\): ' +
+            'its return stays open, choose this step again\z')
         $global:HVDrain.PlacementFails = ''
         $global:HVDrain.Calls.Clear()
         $null = Invoke-StmRun -Answers @('2', '1', 'RUN-N1')
@@ -149,6 +154,57 @@ Describe 'Step 11: a way back that ended halfway' {
             $null = Invoke-StmRun -Answers @('2', '1', 'no')
             ($global:HVConsole -join ' ') | Should -Not -Match 'What is done with RUN-N1' -Because "set aside: $aside"
         }
+    }
+
+    # Given RUN-N1 up and out of the VM placement, its return still open; When that is left open, RUN-N1 itself is chosen
+    # again, and its pause is answered no, or is refused by the cluster, and the step is chosen once more; Then the step
+    # asks about the return again, names the time of the first resume, puts the node back when that is chosen, and asks no
+    # more after that; So that a node that is chosen and then not paused never stays out of the placement without a word;
+    # As measured by the record, the questions and the calls.
+    It 'S-DSTMP-8: an open return is not lost when the same node is chosen again and then is not paused' {
+        foreach ($word in 'no', 'RUN-N1') {
+            Set-HVDrain
+            Set-StmOpen
+            $since = ConvertTo-DrainTime (Get-StmRecord).resumedAt
+            if ($word -eq 'RUN-N1') { $global:HVDrain.PauseRefused = 'The cluster could not pause the node.' }
+            $null = Invoke-StmRun -Answers @('2', '2', '1', $word)
+            $record = Get-StmRecord
+            "$($record.node)|$($record.pausedAt)|$(ConvertTo-DrainTime $record.returnOpen)" | Should -Be "RUN-N1||$since" -Because $word
+            $global:HVDrain.PauseRefused = ''
+            Clear-StmWorld
+            $rest = Invoke-StmRun -Answers @('2', '1', 'RUN-N1')
+            $rest.Rows[0].Detail | Should -Be "RUN-N1 was resumed on ${since}: task 11.6 puts it back into the VM placement of Azure Local" -Because $word
+            @($global:HVDrain.Calls) | Should -Be @('placement in RUN-N1 on RUN-N2') -Because $word
+            $done = Get-StmRecord
+            "$(ConvertTo-DrainTime $done.resumedAt)|$($done.returnOpen)|$([bool]"$($done.placementInAt)")" | Should -Be "$since||True" -Because $word
+            Clear-StmWorld
+            $null = Invoke-StmRun -Answers @('2', '1', 'no')
+            ($global:HVConsole -join ' ') | Should -Not -Match 'What is done with RUN-N1' -Because $word
+        }
+    }
+
+    # Given RUN-N1 paused by this wizard and taken out of the VM placement; When it is resumed, its return into the placement
+    # fails, and the task is tried again at once (r); and when the storage still catches up while the placement cannot be
+    # read; Then the node is resumed once, the second try makes only the return, and the row that says that the placement
+    # was not read also says that no other node may be paused yet; So that nothing is resumed twice, and one gap never
+    # hides another; As measured by the calls and the row.
+    It 'S-DSTMP-9: a task 11.6 that is tried again never resumes twice, and its row names every gap' {
+        $null = Invoke-StmRun -Answers @('2', '1', 'RUN-N1', 'y')
+        $global:HVDrain.PlacementInFailsOnce = 'The connection to the VM placement was reset.'
+        Clear-StmWorld
+        $back = Invoke-StmRun -Answers @('2', '2', 'RUN-N1', 'r', 'RUN-N1')
+        $back.Rows[5].Result | Should -Be 'OK'
+        @($global:HVDrain.Calls) | Should -Be @('resume RUN-N1 on RUN-N2', 'placement in RUN-N1 on RUN-N2')
+        "$([bool]"$((Get-StmRecord).resumedAt)")|$((Get-StmRecord).placementPending)" | Should -Be 'True|False'
+
+        Set-HVDrain
+        $null = Invoke-StmRun -Answers @('2', '1', 'RUN-N1', 'y')
+        $global:HVDrain.PlacementFails = 'Access is denied'
+        $global:HVDrain.Jobs = 2
+        $busy = Invoke-StmRun -Answers @('2', '2', 'RUN-N1')
+        $busy.Rows[5].Result | Should -Be 'GAPS'
+        $busy.Rows[5].Detail | Should -Match ('the storage still catches up \(2 storage job\(s\) run\): pause no other node until it is done; ' +
+            'whether RUN-N1 is in the VM placement of Azure Local could not be read: choose this step again\z')
     }
 
     # Given a VM placement that cannot be read when RUN-N1 is recorded and paused; When the step is chosen again with the

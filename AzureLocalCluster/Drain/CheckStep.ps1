@@ -115,8 +115,7 @@ function Test-DrainCheckStep {
     if (-not $drain) { return (New-StepCheck -Ok $false -Bad 'the cluster was not read') }
     if ($drain.Mode -eq 'keep') { return (New-StepCheck -Ok $true -Good "$(Get-DrainSinceText -Record $drain.Record): it stays paused") }
     if ($drain.Mode -eq 'resume') { return (New-StepCheck -Ok $true -Good "$(Get-DrainSinceText -Record $drain.Record): task 11.6 resumes it") }
-    $back = "$($drain.Node) was resumed on $($drain.Record.ResumedAt): task 11.6 puts it back into the VM placement of Azure Local"
-    if ($drain.Mode -eq 'placement') { return (New-StepCheck -Ok $true -Good $back) }
+    if ($drain.Mode -eq 'placement') { return (Test-DrainCheckReturn -Drain $drain) }
     $lines = @($Step.Data.Lines)
     $text = Get-ChapterTwoLinesText -Lines $lines
     $found = ($drain.Mode -eq 'found')
@@ -129,6 +128,25 @@ function Test-DrainCheckStep {
     if ($found) { $good = "$($drain.Node) is paused already and empty: it is taken as it is ($text)" }
     if ($found -and $open -gt 0) { $good = "$($drain.Node) is paused already; not every line was read, so it is not taken yet: $text" }
     return (New-StepCheck -Ok $true -Good $good -Gaps:($open -gt 0))
+}
+
+# Reads task 11.1 back for a node whose return into the VM placement is made now: a placement that cannot be used makes the
+# row read GAPS, for task 11.6 is then left out.
+function Test-DrainCheckReturn {
+    param($Drain)
+    $was = "$($Drain.Node) was resumed on $(Get-DrainReturnTime -Record $Drain.Record)"
+    $doubt = Get-DrainPlacementDoubt -Drain $Drain
+    if ($doubt) { return (New-StepCheck -Ok $true -Good "$was; ${doubt}: its return stays open, choose this step again" -Gaps) }
+    return (New-StepCheck -Ok $true -Good "${was}: task 11.6 puts it back into the VM placement of Azure Local")
+}
+
+# Why a node cannot go back into the VM placement in this run, or '': it was not read, or the cluster says it has none.
+function Get-DrainPlacementDoubt {
+    param($Drain)
+    if ($Drain.Placement.Known) { return '' }
+    $why = $Drain.Problems['placement']
+    if ($why) { return "the VM placement of Azure Local could not be read ($why)" }
+    return 'the cluster says now that it has no VM placement of Azure Local'
 }
 
 # Why a task of the step that pauses is left out, or '': task 11.1 did not read the cluster in this run, the node
@@ -158,8 +176,8 @@ function New-ChapterTwoRealStep11x2 {
 }
 
 # The work of task 11.2: the record of what is on the node now, written before anything is changed. The record of
-# another node whose return into the VM placement is still open is set aside first; one that was set aside for this very
-# node is closed, for its new record holds the return.
+# another node whose return into the VM placement is still open is set aside first; an open return of this very node goes
+# into its new record, and the record that was set aside for it is closed.
 function Invoke-DrainRecordStep {
     param($Ctx)
     $drain = $Ctx.Drain
@@ -167,12 +185,12 @@ function Invoke-DrainRecordStep {
     $node = "$($drain.Node)"
     $mine = Get-DrainNodeFacts -Drain $drain -Name $node
     $record = @{ Cluster = $cluster; Node = $node; RecordedAt = (Get-ChapterTwoDrainNow); PausedAt = ''; ResumedAt = ''
-        InPlacement = (Test-DrainOfPlacement -Drain $drain); Vms = @($mine.Vms)
+        ReturnOpen = (Get-DrainReturnToCarry -Drain $drain); InPlacement = (Test-DrainOfPlacement -Drain $drain); Vms = @($mine.Vms)
         Roles = @(Get-DrainServicesOf -Cluster $drain.Cluster -Node $node); Found = ($drain.Mode -eq 'found') }
     if ($record.Found) { $record.PausedAt = $record.RecordedAt }
     Save-DrainOpenReturn -Cluster $cluster -Node $node
     Save-ChapterTwoDrainRecord -Record $record
-    $null = Set-DrainRecordMarks -Cluster (Get-DrainAsideName -Cluster $cluster -Node $node) -Marks @{ PlacementPending = $false }
+    $null = Set-DrainRecordMarks -Cluster (Get-DrainAsideName -Cluster $cluster -Node $node) -Marks @{ PlacementPending = $false; ReturnOpen = '' }
     $drain.Record = Read-ChapterTwoDrainRecord -Cluster $cluster
     if ($record.Found) { $drain.Paused = $true }
 }

@@ -183,7 +183,7 @@ Describe 'Step 11: one node of the old cluster is paused with drain, and resumed
         @($global:HVDrain.Calls) | Should -Be @('pause RUN-N1 on RUN-N2', 'resume RUN-N1 on RUN-N2')
         @($global:HVDrain.Vms | Where-Object { $_.On -eq 'RUN-N1' } | ForEach-Object { $_.Name }) | Should -Be @('vm-a', 'vm-b')
         "$((Get-DrnRecord).resumedAt)" | Should -Not -BeNullOrEmpty
-        $said = 'RUN-N1 was paused by this wizard on \S+, with 2 VM\(s\) on it then\. It is still paused\.'
+        $said = 'RUN-N1 was paused by this wizard on \S+\. Its record names 2 VM\(s\)\. It is still paused\.'
         ($global:HVConsole -join "`n") | Should -Match $said
     }
 

@@ -56,8 +56,9 @@
     there. 11.2 writes the record of what is on the node. 11.3 pauses the node with drain, after the name of
     the node was typed: the cluster moves its VMs while they run. 11.4 takes the node out of the VM placement
     of Azure Local. 11.5 reads every VM of the record where it runs now. 11.6 is the way back: when the step
-    is chosen again for a node that it paused, it resumes the node after its name was typed, puts it into the
-    VM placement again, and waits for the storage. The node stays a member of its cluster, paused: Microsoft
+    is chosen again for a node that it paused, it resumes the node after its name was typed, brings its VMs
+    home, puts it into the VM placement again, and waits for the storage; a node that somebody else had
+    paused is resumed without moving anything. The node stays a member of its cluster, paused: Microsoft
     takes no node out of an Azure Local system.
     The three tasks of step 12 are real, and they change no server. 12.1 reads that the node that step 11
     paused is still paused, owns no VM and no role that a drain moves, is out of the VM placement, that the

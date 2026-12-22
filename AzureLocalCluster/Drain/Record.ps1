@@ -19,8 +19,10 @@ function ConvertTo-DrainTime {
 }
 
 # One record of the file as the wizard uses it: @{ Cluster; Node; RecordedAt; PauseStartedAt; PausedAt; ResumedAt;
-# PlacementPending; PlacementInAt; WaitEndedAt; InPlacement; Vms; Roles; Found }. Found: the node was paused already,
-# by somebody else, when step 11 took it. The stamps are written as each part runs (Drain/Standing.ps1).
+# PlacementPending; PlacementInAt; WaitEndedAt; ReturnOpen; InPlacement; Vms; Roles; Found }. Found: the node was paused
+# already, by somebody else, when step 11 took it. ReturnOpen: the time of an earlier resume of this node whose return
+# into the VM placement was still open when this record was written. The stamps are written as each part runs
+# (Drain/Standing.ps1).
 function ConvertTo-DrainRecord {
     param([string]$Cluster, $Entry)
     $vms = @()
@@ -32,7 +34,8 @@ function ConvertTo-DrainRecord {
         PauseStartedAt = (ConvertTo-DrainTime $Entry.pauseStartedAt); PausedAt = (ConvertTo-DrainTime $Entry.pausedAt)
         ResumedAt = (ConvertTo-DrainTime $Entry.resumedAt); PlacementPending = [bool]$Entry.placementPending
         PlacementInAt = (ConvertTo-DrainTime $Entry.placementInAt); WaitEndedAt = (ConvertTo-DrainTime $Entry.waitEndedAt)
-        InPlacement = [bool]$Entry.inPlacement; Vms = $vms; Roles = $roles; Found = [bool]$Entry.found }
+        ReturnOpen = (ConvertTo-DrainTime $Entry.returnOpen); InPlacement = [bool]$Entry.inPlacement
+        Vms = $vms; Roles = $roles; Found = [bool]$Entry.found }
 }
 
 # Every record of the file, by the name of its cluster in upper case; empty when there is no file, or it cannot be
@@ -75,7 +78,7 @@ function Read-DrainRecordsOf {
 function Save-DrainOpenReturn {
     param([string]$Cluster, [string]$Node)
     $old = Read-ChapterTwoDrainRecord -Cluster $Cluster
-    if (-not $old -or -not $old.PlacementPending -or "$($old.Node)" -eq $Node) { return }
+    if (-not $old -or -not (Get-DrainReturnTime -Record $old) -or "$($old.Node)" -eq $Node) { return }
     $old.Cluster = Get-DrainAsideName -Cluster $Cluster -Node "$($old.Node)"
     Save-ChapterTwoDrainRecord -Record $old
 }
@@ -87,8 +90,8 @@ function ConvertTo-DrainEntry {
     $roles = @($Record.Roles | ForEach-Object { [ordered]@{ name = "$($_.Name)"; kind = "$($_.Kind)" } })
     return [ordered]@{ node = "$($Record.Node)"; recordedAt = "$($Record.RecordedAt)"; pauseStartedAt = "$($Record.PauseStartedAt)"
         pausedAt = "$($Record.PausedAt)"; resumedAt = "$($Record.ResumedAt)"; placementPending = [bool]$Record.PlacementPending
-        placementInAt = "$($Record.PlacementInAt)"; waitEndedAt = "$($Record.WaitEndedAt)"; inPlacement = [bool]$Record.InPlacement
-        vms = $vms; roles = $roles; found = [bool]$Record.Found }
+        placementInAt = "$($Record.PlacementInAt)"; waitEndedAt = "$($Record.WaitEndedAt)"; returnOpen = "$($Record.ReturnOpen)"
+        inPlacement = [bool]$Record.InPlacement; vms = $vms; roles = $roles; found = [bool]$Record.Found }
 }
 
 # Why the file of the records cannot be written, or '': a file that is there and cannot be read as what this wizard

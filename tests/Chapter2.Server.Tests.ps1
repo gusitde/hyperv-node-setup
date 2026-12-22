@@ -104,6 +104,13 @@ Describe 'Step 13, tasks 13.1 and 13.2: the server that becomes a node is read, 
         $run.Rows[0].Result | Should -Be 'OK'
         $run.Rows[0].Detail | Should -Be 'OLD-N1 (tag ABC1231) is server 1 of the parameters; the node that this wizard paused in AZL-OLD, no VM'
         ($global:HVConsole -join "`n") | Should -Match '(?m)^Cluster\s+a node of AZL-OLD, paused; this wizard paused it on 2026-01-10T08:05:00Z\s*$'
+        # a node that step 11 found paused is never called paused by this wizard
+        $record.Found = $true
+        Save-ChapterTwoDrainRecord -Record $record
+        $global:HVConsole.Clear()
+        $found = Invoke-SrvRun -Answers @('1', 'OLD-N1')
+        $found.Rows[0].Detail | Should -Be 'OLD-N1 (tag ABC1231) is server 1 of the parameters; the node that step 11 found paused in AZL-OLD, no VM'
+        ($global:HVConsole -join "`n") | Should -Match 'a node of AZL-OLD, paused; step 11 found it paused on 2026-01-10T08:05:00Z, not by this wizard'
         $global:HVServers['OLD-N1'].Facts.Node = 'Up'
         $up = Invoke-SrvRun -Answers @('1', '')
         $up.Rows[0].Result | Should -Be 'STOP'
