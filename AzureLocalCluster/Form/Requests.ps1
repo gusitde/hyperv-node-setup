@@ -10,8 +10,8 @@
 $script:FormApi = '2026-04-30'
 
 # How long the tasks wait, in minutes, and how often they look (Seconds). Misses: how many reads in a row may fail
-# before a wait gives up.
-$script:FormWatch = @{ Seconds = 60; Extensions = 30; Validate = 90; Deploy = 300; Misses = 5 }
+# before a wait gives up. Links: how many seconds a port has to get its link back after its VLAN was taken away.
+$script:FormWatch = @{ Seconds = 60; Extensions = 30; Validate = 90; Deploy = 300; Misses = 5; Links = 60 }
 
 # The path of the cluster in Azure, or of something below it ($More), with the version of the interface.
 function Get-FormClusterPath {

@@ -113,4 +113,44 @@ Describe 'Step 14: the texts of the install image' {
             $script:HVAsked.To | Should -BeGreaterOrEqual $real.AddDays(300)
         }
     }
+
+    # Given a new system with its management port, a second port on the same network and a port for storage that both got an
+    # address and a way out by DHCP, one of them with an address set by hand too, and the port of the iDRAC inside the server;
+    # When the lines of the first start for the other ports run, with stand-ins for the commands of Windows; Then DHCP is off
+    # on the two other ports, what it gave is gone, and the address set by hand, the management port and the port of the iDRAC
+    # are as they were; and when no port carries the hardware address of the management port, nothing is changed; So that the
+    # servers pass Azure's own check of their network; As measured by the calls that the stand-ins received.
+    It 'S-INS-20: the first start takes DHCP from every port but the management port' {
+        $stand = @'
+$PSModuleAutoLoadingPreference = 'None'
+$did = [System.Collections.Generic.List[string]]::new()
+$card = { param($n, $index, $kind) [pscustomobject]@{ Name = $n; ifIndex = $index; InterfaceDescription = $kind } }
+$ports = @((& $card 'SLOT 1 Port 2' 7 'Example 10Gb Adapter'), (& $card 'SLOT 1 Port 1' 8 'Example 10Gb Adapter #2'),
+    (& $card 'NIC1' 9 'Example 25Gb Adapter'), (& $card 'Ethernet' 10 'Remote NDIS Compatible Device'))
+function Set-NetIPInterface { param($InterfaceIndex, $AddressFamily, $Dhcp) $did.Add("dhcp $InterfaceIndex $AddressFamily $Dhcp") }
+function Get-NetIPAddress {
+    param($InterfaceIndex, $AddressFamily)
+    [pscustomobject]@{ IPAddress = "10.10.50.$InterfaceIndex"; PrefixOrigin = 'Dhcp' }
+    if ($InterfaceIndex -eq 9) { [pscustomobject]@{ IPAddress = '10.71.1.9'; PrefixOrigin = 'Manual' } }
+}
+function Get-NetRoute { param($InterfaceIndex, $DestinationPrefix) [pscustomobject]@{ Way = "$DestinationPrefix of $InterfaceIndex" } }
+function Remove-NetIPAddress { param([Parameter(ValueFromPipeline)]$One, [switch]$Confirm) process { $did.Add("address $($One.IPAddress)") } }
+function Remove-NetRoute { param([Parameter(ValueFromPipeline)]$One, [switch]$Confirm) process { $did.Add("route $($One.Way)") } }
+function Start-Sleep { param($Seconds) $did.Add("wait $Seconds") }
+'@
+        $run = {
+            param($Port)
+            $shell = [powershell]::Create()
+            try { @($shell.AddScript((@($stand, $Port) + @(Get-InstallFirstOtherLines) + '$did') -join "`r`n").Invoke() | ForEach-Object { "$_" }) }
+            finally { $shell.Dispose() }
+        }
+        (& $run '$port = $ports[0]') | Should -Be @('DHCP is off on: SLOT 1 Port 1', 'DHCP is off on: NIC1', 'dhcp 8 IPv4 Disabled',
+            'dhcp 9 IPv4 Disabled', 'wait 4', 'address 10.10.50.8', 'route 0.0.0.0/0 of 8', 'address 10.10.50.9', 'route 0.0.0.0/0 of 9')
+        (& $run '$port = $null') | Should -BeNullOrEmpty -Because 'without the management port the server would have no address at all'
+        $plan = @{ Address = '10.10.50.11'; Prefix = 24; Gateway = '10.10.50.1'; Dns = @('10.10.50.2'); Mac = '02:00:00:00:01:A3'
+            Alive = 'http://10.10.50.5:47311/w/alive'; Wizard = '10.10.50.5' }
+        $whole = Get-InstallFirstText -Plan $plan
+        $whole.IndexOf('$rest = @()') | Should -BeGreaterThan $whole.IndexOf('New-NetIPAddress') -Because 'the management port has its address by then'
+        $whole.IndexOf('$rest = @()') | Should -BeLessThan $whole.IndexOf('TcpClient')
+    }
 }

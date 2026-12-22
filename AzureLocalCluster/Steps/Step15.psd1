@@ -52,7 +52,8 @@
                 'does: the vault for the secrets, its two secrets (the local administrator of the server and',
                 'the deployment account, each with the password that was typed and proven in this run), and',
                 'four roles on the resource group: three for the server''s own identity, one for Azure Local''s',
-                'own service. Each is shown by name before the question, and all of it is read back.'
+                'own service. A start with two servers needs a witness too: its storage account, and the key of',
+                'it as the third secret. Each is shown by name before the question, and all of it is read back.'
             )
             Why = @(
                 'the identity of the server exists only since its registration, so its rights cannot be given',
@@ -77,13 +78,15 @@
                 'roles, the two secrets; and, when this server stands in their network, that the six',
                 'addresses are free. Then, as Microsoft''s create-cluster template does, it adds the server',
                 '(its device record), waits until Azure has installed its four extensions there (minutes;',
-                'Azure refuses a plan before), makes the empty record of the cluster and sends the plan in',
-                'validate mode: Azure runs its own validation on the server. Every look is shown with its',
-                'time, each part as Azure reports it, and what Azure refuses in Azure''s own words.'
+                'Azure refuses a plan before) and, where servers have different versions of one, until Azure',
+                'has raised the older. It makes the empty record of the cluster and sends the plan in',
+                'validate mode: Azure runs its own validation on the server. On the way Azure joins the server',
+                'to the domain, restarts it and tests once more: 20 to 45 minutes in all. Every look is shown',
+                'with its time, each part as Azure reports it, and what Azure refuses in Azure''s own words.'
             )
             Why = @(
-                'it is the last gate. What it refuses, the deployment would refuse two hours later. A',
-                'validation changes nothing of the system of the server.'
+                'it is the last gate. What it refuses, the deployment would refuse two hours later. It makes',
+                'no cluster, no pool and no switch: the data drives of the server stay as they are.'
             )
             Risk = @()
             Command = 'the device record of the server, the record of the new cluster, its settings in validate mode'
@@ -99,12 +102,14 @@
                 'FORMS THE CLUSTER'
             )
             What = @(
-                'Azure forms the new cluster from its server: it joins the server to the domain, makes the',
-                'pool on its data drives and the volumes of the system, forms the cluster and brings up its',
-                'services in Azure. About two to three hours. The settings that Azure validated are sent',
-                'unchanged. The task shows each part as Azure reports it. This window may be closed: Azure',
-                'goes on, and the task finds the deployment again. A part that fails is shown in Azure''s own',
-                'words, and the deployment goes on from there when the cause is mended.'
+                'Azure forms the new cluster from its server, or from its two servers: it makes the pool on',
+                'the data drives and the volumes of the system, forms the cluster and brings up its services',
+                'in Azure. About two to three hours. The settings that Azure validated are sent unchanged. With',
+                'ports for storage the task first takes away the VLAN that Azure''s own test left on them, and',
+                'asks for the password of the servers for that when this run does not know it. The task shows',
+                'each part as Azure reports it. This window may be closed: Azure goes on, and the task finds',
+                'the deployment again. A part that fails is shown in Azure''s own words, and the deployment goes',
+                'on from there when the cause is mended.'
             )
             Why = @(
                 'this is the new cluster.'
@@ -126,8 +131,9 @@
             What = @(
                 'reads what the formed cluster shows, in seven lines. In Azure: the deployment says',
                 'Succeeded, the cluster is connected, its place for VMs and its bridge to Azure are there. On',
-                'the server: every node is up, the pool and every volume are healthy. A line that cannot be',
-                'read says so, and is never taken for a good one.'
+                'the server: every node is up, the pool and every volume are healthy. With two servers an',
+                'eighth line reads the witness. A line that cannot be read says so, and is never taken for a',
+                'good one.'
             )
             Why = @(
                 'a deployment that says Succeeded is proven by what the cluster and Azure show.'

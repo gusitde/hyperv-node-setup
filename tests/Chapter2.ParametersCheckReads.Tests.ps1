@@ -1,4 +1,4 @@
-# Step 9 of chapter 2, task 9.3: the reads themselves (S-PCHK-9, S-PCHK-11, S-PCHK-16, S-PCHK-18 and S-PCHK-19). What a
+# Step 9 of chapter 2, task 9.3: the reads themselves (S-PCHK-9, -11, -16 and -18 to -20). What a
 # read of the task takes as free, as taken, and as not read: DNS that says a name does not exist, holds a record, or does not
 # answer; an address that answers a ping or shows in the neighbour table; Azure that is asked whether a name is free. No real
 # network and no real cloud is asked: the commands are stand-ins (Helpers/Extra.Azure.ps1). Fictional names only. ASCII only.
@@ -38,6 +38,33 @@ Describe 'Step 9, task 9.3: what its reads take as free, as taken, and as not re
         $cases = @(@('there, silent', (@('Probe') * 5 + 'Reachable'), $true, 6), @('gone', (@('Stale') + @('Probe') * 7 + 'Unreachable'), $false, 9),
             @('in doubt without end', @('Stale'), $true, 12), @('never met', @(''), $false, 1))
         foreach ($case in $cases) {
+            foreach ($look in 'Get-ChapterTwoAddressAnswer', 'Test-FormAddressUsed') {
+                $global:HVNear = @($case[1])
+                $global:HVLooks = 0
+                [bool](& $look -Address '10.10.50.61') | Should -Be $case[2] -Because "$($case[0]), $look"
+                $global:HVLooks | Should -Be $case[3] -Because "$($case[0]), $look"
+            }
+        }
+    }
+
+    # Given a server that stands in one network with two ports, and an old entry for an address on both; the ping leaves through
+    # the first port: its entry turns Unreachable after eight seconds (the machine is gone), or Reachable after five (it is there
+    # and silent), while the entry of the second port stays Stale for good, because no ping renews it; When task 9.3 looks at the
+    # address, and when task 15.3 does; Then the address is free in the first case and held in the second; So that an old entry
+    # of the other port refuses no free address; As measured by what both answer, and by the number of looks.
+    It 'S-PCHK-20: of two ports in the same network, only the entry of the port that the ping went through counts' {
+        Mock Test-ChapterTwoPing { $false }
+        Mock Test-Connection { $false }
+        Mock Start-Sleep { }
+        Mock Find-NetRoute { @([pscustomobject]@{ InterfaceIndex = 7 }, [pscustomobject]@{ InterfaceIndex = 7 }) }
+        Mock Get-NetNeighbor {
+            $state = $global:HVNear[[math]::Min($global:HVLooks, $global:HVNear.Count - 1)]
+            $global:HVLooks++
+            $mac = '00-15-5D-01-02-03'
+            return @([pscustomobject]@{ InterfaceIndex = 12; State = 'Stale'; LinkLayerAddress = $mac },
+                [pscustomobject]@{ InterfaceIndex = 7; State = $state; LinkLayerAddress = $mac })
+        }
+        foreach ($case in @(@('gone', (@('Stale') + @('Probe') * 7 + 'Unreachable'), $false, 9), @('silent', (@('Probe') * 5 + 'Reachable'), $true, 6))) {
             foreach ($look in 'Get-ChapterTwoAddressAnswer', 'Test-FormAddressUsed') {
                 $global:HVNear = @($case[1])
                 $global:HVLooks = 0
