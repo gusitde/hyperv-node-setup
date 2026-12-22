@@ -7,9 +7,9 @@
     Runs = 'the loaner, signed in to Azure, and the new server'
     Kind = 'It changes Azure, Active Directory and the new server: the cluster is formed.'
     Lead = @(
-        'The first server becomes the new Azure Local cluster. Every value comes from the parameters',
-        'file. The step makes what is still missing in Azure and in the directory, lets Azure',
-        'validate the plan, and only then lets Azure form the cluster.'
+        'The first server, or the first two, become the new Azure Local cluster: the parameters file',
+        'says how many, and every other value too. The step makes what is still missing in Azure and',
+        'in the directory, lets Azure validate the plan, and only then lets Azure form the cluster.'
     )
     Back = @(
         'Before task 15.4: remove what was made, each object is listed. After it: install the server',
@@ -70,26 +70,30 @@
         @{
             Id = '15.3'; Name = 'Validate'
             Marks = @(
-                'CHANGES AZURE'
+                'CHANGES AZURE',
+                'CHANGES THE NEW SERVER'
             )
             What = @(
                 'reads the ports of the server and asks which of them the cluster uses, and reads that what a',
                 'deployment needs is there: the server registered in the resource group and connected, its',
-                'roles, the two secrets; and, when this server stands in their network, that the six',
-                'addresses are free. Then, as Microsoft''s create-cluster template does, it adds the server',
-                '(its device record), waits until Azure has installed its four extensions there (minutes;',
-                'Azure refuses a plan before) and, where servers have different versions of one, until Azure',
-                'has raised the older. It makes the empty record of the cluster and sends the plan in',
-                'validate mode: Azure runs its own validation on the server. On the way Azure joins the server',
-                'to the domain, restarts it and tests once more: 20 to 45 minutes in all. Every look is shown',
-                'with its time, each part as Azure reports it, and what Azure refuses in Azure''s own words.'
+                'roles, the two secrets (three with two servers); and, when this server stands in their',
+                'network, that the six addresses are free. Then, as Microsoft''s create-cluster template does,',
+                'it adds the server (its device record), waits until Azure has installed its four extensions',
+                'there (minutes; Azure refuses a plan before) and, where servers have different versions of',
+                'one, until Azure has raised the older. It makes the empty record of the cluster. With two',
+                'servers it sets the VLAN of their ports for storage to 0 where an earlier test of Azure left',
+                'one: Azure takes no such port. Those ports start again, a few seconds each. Then it sends the',
+                'plan in validate mode: Azure runs its own validation on the server. On the way Azure joins the',
+                'server to the domain, restarts it and tests once more: 20 to 45 minutes in all. Every look is',
+                'shown with its time, each part as Azure reports it, and what Azure refuses in Azure''s own',
+                'words.'
             )
             Why = @(
                 'it is the last gate. What it refuses, the deployment would refuse two hours later. It makes',
                 'no cluster, no pool and no switch: the data drives of the server stay as they are.'
             )
             Risk = @()
-            Command = 'the device record of the server, the record of the new cluster, its settings in validate mode'
+            Command = 'the records of server and cluster in Azure; VLANID 0 on the ports for storage; the plan in validate mode'
             Shows = @()
             Ask = 'Let Azure validate the plan for AZL-NEW?'
             Word = ''
@@ -106,10 +110,10 @@
                 'the data drives and the volumes of the system, forms the cluster and brings up its services',
                 'in Azure. About two to three hours. The settings that Azure validated are sent unchanged. With',
                 'ports for storage the task first takes away the VLAN that Azure''s own test left on them, and',
-                'asks for the password of the servers for that when this run does not know it. The task shows',
-                'each part as Azure reports it. This window may be closed: Azure goes on, and the task finds',
-                'the deployment again. A part that fails is shown in Azure''s own words, and the deployment goes',
-                'on from there when the cause is mended.'
+                'asks for the password of the servers for that when this run does not know it: those ports',
+                'start again, a few seconds each. The task shows each part as Azure reports it. This window may',
+                'be closed: Azure goes on, and the task finds the deployment again. A part that fails is shown',
+                'in Azure''s own words, and the deployment goes on from there when the cause is mended.'
             )
             Why = @(
                 'this is the new cluster.'

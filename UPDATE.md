@@ -167,7 +167,11 @@ Every task does what it did in 2.6.1, but for what these points name.
   third secret, and task 15.5 reads an eighth line. A plan for one server is formed as before.
 - **Task 15.3 says what Azure's validation does**: it joins the servers to the domain and restarts them,
   20 to 45 minutes in all. With ports for storage, tasks 15.3 and 15.4 take away the VLAN that Azure's
-  own test left on them.
+  own test left on them: those ports start again, a few seconds each.
+- **Task 15.4 goes on with a stopped deployment only for the same servers and the same witness** that the
+  parameters file names. Otherwise it is left out, and says what Azure began and what the file says now.
+- **For tasks 15.3 and 15.4 use one window.** When another window sent a plan while this one waited, this
+  one sends and changes nothing more, and says so. Two that send within the same second are not kept apart.
 - **Task 13.7, "Storage ports on the switches" (new, optional).** It is asked after task 13.6, and a no
   leaves it out. It is only for storage through Dell switches with SmartFabric OS10. It signs in to the
   switches of the two storage ports with the OpenSSH client of Windows, reads what they have for these
@@ -176,17 +180,18 @@ Every task does what it did in 2.6.1, but for what these points name.
   switch could not be read, after a mistyped password for example, the task fails and r tries it again
   at once. Once the task runs, a setting that does not read OK marks step 13 as not complete on the first
   page. It has not run against a real switch yet.
-- **Two windows of the wizard wait for each other** when they write into the same file, ten seconds at
-  most. Nothing gets lost any more, and no note stands under another server. Both windows must run
-  2.7.0: an older one does not wait.
+- **Two windows of the wizard wait for each other** when they write into the parameters file, the record
+  of the rights or the record of the paused nodes, ten seconds at most. No note of a server gets lost
+  there any more, and none stands under another server. Both windows must run 2.7.0: an older one does
+  not wait.
 - **What steps 12 to 14 note of a server stands under its service tag** in the file
   `HyperV-Node.newcluster.json`, and no longer under its number. You need to do nothing: the first write
   changes it. An older version does not find these notes. So do not copy this file from the folder of
   2.7.0 into the folder of an older version: it would offer to install a finished server again.
 - **Step 14 says when it could not note something**, and what follows from it.
-- **A new system takes no address by DHCP on its other ports (step 14)**: Azure's own check refuses one. A
-  system that you installed with 2.6.1 or older is not changed: task 15.3 names such a port, and the
-  command that takes the address away.
+- **A new system takes no address by DHCP on its other ports (step 14)**, once its management port has its
+  address: Azure's own check refuses one. A system that you installed with 2.6.1 or older is not changed:
+  task 15.3 names such a port, and the command that takes the address away.
 - **Tasks 15.5 and 15.6 sign in as ASBuiltInAdmin**: the deployment gives the local administrator of the
   servers this name, and leaves the password. They ask you for the same password as before.
 - **A free address is not called taken because of a second port** of the server that the wizard runs on

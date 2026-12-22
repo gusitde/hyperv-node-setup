@@ -1153,14 +1153,21 @@ To put this version into the folder you use, see "Update from an earlier release
   secret of the vault. Task 15.3 takes only ports that both servers have under the same name, reads
   whether the ports for storage can be used, and brings Azure's extensions to the same version on both:
   Azure refuses a plan in which they differ. Task 15.5 reads an eighth line, the witness.
+- **Seen on real machines.** A build of this version formed a cluster from two real servers on 22 December
+  2026 with tasks 15.1 to 15.6. The deployment took 2 hours and 42 minutes, and every line of tasks 15.5
+  and 15.6 read OK. The line of the witness and the look for the plan of another window were added after
+  that run: they are tested against stand-ins alone.
 - **What Azure's validation does to the servers is said, and what it leaves is mended (tasks 15.3 and
   15.4).** The validation joins the servers to the domain, restarts them and tests once more: 20 to 45
   minutes in all. With ports for storage, Azure's own test leaves its VLAN on them, and Azure then
-  refuses the next validation for that. The task takes this VLAN away before it sends a plan. A server
-  that is a node of a running cluster keeps its VLANs.
+  refuses the next validation for that. The task takes this VLAN away before it sends a plan: those ports
+  start again, a few seconds each. A server that is a node of a running cluster keeps its VLANs.
 - **Step 15 can be chosen again at any time.** A deployment that Azure works on is found and watched,
-  never sent twice. A formed cluster is left as it is. A plan that was validated for other servers than
-  the parameters file names is not deployed.
+  and a formed cluster is left as it is. Azure is asked again right before a plan is sent: when another
+  window sent one meanwhile, this window sends and changes nothing more, and says what Azure has taken.
+  Two windows that send within the same second are not kept apart: use one window for tasks 15.3 and
+  15.4. A plan that Azure validated, and a deployment that stopped, go on only when the parameters file
+  still names the same servers and the same witness.
 - **Optional task 13.7, "Storage ports on the switches".** Only for storage through Dell switches with
   SmartFabric OS10. After your yes it signs in to the switches of the two storage ports of the server
   and reads what they have for these ports: every setting of the switch report (task 13.6) reads OK,
@@ -1181,8 +1188,9 @@ To put this version into the folder you use, see "Update from an earlier release
   file, the record of the rights or the record of the paused nodes in the same moment, the second waits
   until the first is done, ten seconds at most, and goes on from what the file says by then. The entry
   of 2.6.1 below names this as its limit: a note could get lost, or stand under another server. Two real
-  windows wrote against each other in 3,048 rounds: every note was there, under its own server. A window
-  of an older version does not wait: use the same version in both.
+  windows wrote against each other in 3,048 rounds: every note was there, under its own server. Task
+  14.7 waits in the same way before it reads which node is paused. A window of an older version does
+  not wait: use the same version in both.
 - **A note stays with its server when you change the list by hand (steps 12 to 14).** What these steps
   note of a server stands in the parameters file under its service tag now, and no longer under its
   number. The first write of this version changes the notes of an older file. The advice of 2.6.1, to
@@ -1192,19 +1200,22 @@ To put this version into the folder you use, see "Update from an earlier release
   what follows from it, and why.
 - **A new system takes no address by DHCP on its other ports (step 14).** A server that stands in one
   network with two ports got a second address at its first start, and Azure's own check of the network
-  refuses that. The first start now turns DHCP off on every port but the management port, and takes away
-  what it gave. The port of the iDRAC inside the server stays as it is. A system that 2.6.1 or older
-  installed is not changed: task 15.3 names such a port, and the command that takes the address away.
+  refuses that. When the management port has its address, the first start now turns DHCP off on the other
+  ports and takes away what it gave. The port of the iDRAC inside the server stays as it is. When Windows
+  refuses the address of the management port, no other port is changed: the server would have no address
+  at all. A system that 2.6.1 or older installed is not changed: task 15.3 names such a port, and the
+  command that takes the address away.
 - **Tasks 15.5 and 15.6 sign in to a formed cluster.** The deployment of Azure gives the local
   administrator of the servers another name, ASBuiltInAdmin, and leaves the password. Both tasks use that
   name first, then "Administrator", for a server that was given its old name back.
 - **A free address is not called taken because of a second port (tasks 9.3 and 15.3).** When the server
   of the wizard stands in one network with two ports, Windows keeps an old entry for an address on the
-  port that the look did not use. Only the entry of the port that was used counts now. The release text
-  of 2.6.1 names this as a limit.
+  port that the look did not use. Now the entry of the port that was used counts, and one of another port
+  only when it says that the machine is there at this moment. The release text of 2.6.1 names this as a
+  limit.
 - **The end of an earlier run is not taken as the end of this one (tasks 15.3 and 15.4).** Azure can show
   the last end for a moment after a new plan was sent. When the run itself cannot be read in that moment,
-  the task waits until Azure shows it at work.
+  the task waits until Azure shows it at work, or for four looks: about four minutes.
 
 Every other task does what it did in 2.6.1.
 
