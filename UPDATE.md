@@ -197,36 +197,42 @@ paused already (step 11), and data drives that come out of an old cluster (task 
   it). An answer of step 9 that is taken is shown at once as the wizard keeps it, like
   `OK  Taken: 10.10.50.60, so the six addresses are 10.10.50.60 to 10.10.50.65`; an answer in a form
   that cannot be used is said with the reason and asked again, as before.
-- **Task 9.3 checks the network around the new cluster.** Three more lines: the gateway answers
-  (P-12; one that refuses pings reads NOT CHECKED), every DNS server answers and knows the domain
-  controllers of the domain (P-13), every iDRAC answers on its port (P-14). The question of the OU
-  says what it is: a new OU for the cluster alone, not the cluster; to have it inside the OU of the
-  old cluster, choose that OU as the place in task 7.2.
-- **An OU and a deployment account that are there already can be used.** Task 7.2 asks, for the OU
-  that is reached, whether it is a place for a new OU (Enter, as before) or the OU of the new cluster,
-  made for it beforehand. For such an OU, steps 7 and 8 need and give no right to make an OU, and task
-  9.2 takes it without a question. An OU that holds a computer account or OUs of its own is never
-  taken, and step 15 never runs Microsoft's tool on one that holds a computer. Task 9.2 lists the OUs in
-  the place of task 7.2 and, for the one chosen, the accounts in it, each "(there already)", and last
-  "A new OU" or "A new account", typed as before. Task 9.3 then reads the chosen OU and account as
-  Microsoft's own tool prepares them (lines P-15 to P-17): the OU holds no computer and no OU of its
-  own, the account lies in it, is enabled and its password never expires, it holds its three rights on
-  the OU (create and delete computer objects, read every property, full control of the BitLocker
-  recovery information), and the OU blocks the policies from above. What is missing, step 15 adds with
-  Microsoft's tool after its question; it keeps the OU and the account, and makes nothing in place of
-  one that has gone. An OU that is there is completed by a domain administrator, or by an account that
-  holds the rights on that OU itself, its owner first of all (the person who made it); for anybody else
-  the commands are written for a domain administrator. Read on a real OU that Microsoft's tool prepared:
-  its account holds all three rights. The password of an account that is there is asked once, and stays:
-  it is proven once before Microsoft's tool runs, and a mistyped one makes nothing. When task 7.2 is
-  answered again after task 9.2, task 9.3 and step 15 say so, and task 9.2 is answered again first.
-- **Names in Azure are checked when they are typed.** Step 9 lists the vaults (and, from two servers
-  on, the storage accounts) that lie in the resource group of the new cluster already, and takes a new
-  name typed. A typed name is asked of Azure at once: one that somebody else holds, or that a deleted
-  vault still holds, is said with the reason and asked again. Without the sign-in of the window, the
-  line says that task 9.3 asks Azure. Nothing is made in Azure in step 9. A vault that gives its
-  rights by access policies is not offered, and task 9.3 reads it MISSING: step 15 needs one that gives
-  its rights by roles. A vault that is closed to the public network reads NOT CHECKED there, never OK.
+- **Task 9.3 checks the network around the new cluster.** Three more lines: the gateway answers (P-12;
+  one that refuses pings reads NOT CHECKED), every DNS server answers and knows the domain controllers
+  of the domain (P-13), every iDRAC answers on its port (P-14). An address that answers nobody reads OK
+  only when this server stands in its network, and NOT CHECKED from another one (P-4 and P-5); a time
+  server that does not answer reads NOT CHECKED with the reason, MISSING only when none is named (P-11).
+  The question of the OU says what it is: a new OU for the cluster alone, not the cluster; to have it
+  inside the OU of the old cluster, choose that OU as the place in task 7.2.
+- **An OU and a deployment account that are there already can be used.** Task 7.2 asks, for the OU that
+  is reached, whether it is a place for a new OU (Enter, as before) or the OU of the new cluster, made
+  for it beforehand. For such an OU, steps 7 and 8 need and give no right to make an OU, and task 9.2
+  takes it without a question. An OU that holds a computer account or OUs of its own is never taken, and
+  step 15 never runs Microsoft's tool on one that holds a computer. Task 9.2 lists the OUs in the place
+  of task 7.2 and, for the one chosen, the accounts in it, each "(there already)", and last "A new OU"
+  or "A new account", typed as before. The typed name of an OU that is there takes that OU; the name of
+  one that cannot be taken is refused with the reason and asked again. Task 9.3 then reads the chosen OU
+  and account as Microsoft's own tool prepares them (lines P-15 to P-17): the OU holds no computer and
+  no OU of its own, the account lies in it, is enabled and its password never expires, it holds its
+  three rights on the OU (create and delete computer objects, read every property, full control of the
+  BitLocker recovery information), and the OU blocks the policies from above. What is missing, step 15
+  adds with Microsoft's tool after its question; it keeps the OU and the account, and makes nothing in
+  place of one that has gone. An OU that is there is completed by a domain administrator, or by an
+  account that holds the rights on that OU itself, its owner first of all (the person who made it); for
+  anybody else the commands are written for a domain administrator. Read on a real OU that Microsoft's
+  tool prepared: its account holds all three rights. The password of an account that is there is asked
+  once, and stays: it is proven once before Microsoft's tool runs, and a mistyped one makes nothing.
+  When task 7.2 is answered again after task 9.2, task 9.3 and step 15 say so, and task 9.2 is answered
+  again first.
+- **Names in Azure are checked when they are typed.** Step 9 lists the vaults (and, from two servers on,
+  the storage accounts) that lie in the resource group of the new cluster already, and takes a new name
+  typed. A typed name is asked of Azure at once: one that somebody else holds, or that a deleted vault
+  still holds, is said with the reason and asked again. Without the sign-in of the window, the line says
+  that task 9.3 asks Azure. Nothing is made in Azure in step 9. A vault that gives its rights by access
+  policies is not offered, and task 9.3 reads it MISSING: step 15 needs one that gives its rights by
+  roles. A vault that is closed to the public network reads NOT CHECKED there, never OK. A storage
+  account that is there already and refuses its access key reads MISSING (the witness signs in with that
+  key); one that is closed to the public network reads NOT CHECKED.
 - **Step 11 takes a node that is paused already.** A node that somebody else paused is not paused
   again: task 11.1 reads that it owns no VM and no role, the record notes it as found paused, and the
   step and step 12 go on with it. One that still holds a VM or a role stops the step, which names them.
