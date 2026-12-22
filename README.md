@@ -490,8 +490,8 @@ warning at the top of this page and the guide chapter on step 5 before you choos
 
 ## Chapter 2: build the new Azure Local cluster
 
-> **Where it is.** Chapter 2 came in release 2.5.0, the first release that holds it. In this build 60
-> of its 73 tasks do their work; the table below names the ones that are still a dry run. This section is brought up
+> **Where it is.** Chapter 2 came in release 2.5.0, the first release that holds it. In this build 61
+> of its 74 tasks do their work; the table below names the ones that are still a dry run. This section is brought up
 > to date with every change to chapter 2. Last change: 22 December 2026.
 
 Chapter 1 gets a loaner server ready and moves the first VMs to it. Chapter 2 does the rest of a move
@@ -523,7 +523,7 @@ work is after step 15: the new cluster is formed first, then the workloads move 
 
 A task is **real** (it does its work) or a **dry run** (it shows what it will do and asks its
 question, and changes nothing). The first page marks a step that still has dry tasks with `~`. In
-this build 60 of the 73 tasks are real:
+this build 61 of the 74 tasks are real:
 
 | Step | What it does | In this build |
 | --- | --- | --- |
@@ -533,7 +533,7 @@ this build 60 of the 73 tasks are real:
 | 10 Check the plan | Reads both sides as they are now (every node of the old cluster with its VMs, this server, and the server that starts the new cluster with its data drives) and makes three sums: can the first node be freed, do this server and the first server hold every VM, each whole on one of them, and can the first server start a cluster alone; then writes where each VM goes, and in which wave | every task real: the last one writes the plan as the page `HyperV-Node.plan.html`; it changes nothing, and a sum that does not fit stops nothing here |
 | 11 Pause one node | Reads the old cluster, records what is on the node, pauses the node with drain after its name was typed, takes it out of the VM placement of Azure Local, verifies, and resumes it when the step is chosen again | every task real |
 | 12 Hand over the paused node | Names the paused node as a server of the plan. The node stays a paused member of the old cluster | every task real: it reads that the old cluster holds without the node, finds its server by the service tag, and writes the name it is reached by today |
-| 13 Check a server | Reads the server, lets Microsoft's own checker judge its hardware and its way to Azure, reads its cables by LLDP, and writes what it read as report pages: readiness, firewall, and the switch and cables | every task real; it erases nothing |
+| 13 Check a server | Reads the server, lets Microsoft's own checker judge its hardware and its way to Azure, reads its cables by LLDP, and writes what it read as report pages: readiness, firewall, and the switch and cables. Optional, for storage through Dell switches with SmartFabric OS10: it signs in to the switches of the storage ports, reads what they have for them, and sends lines of these ports only after the name of the switch was typed | every task real; it erases nothing. The optional task (13.7) has not run against a real switch yet |
 | 14 Install a server | Signs in to the iDRAC of the server, reads its settings and its boot mirror, shuts its old system down, builds its install image, installs it on the boot mirror and watches the install; then, in the new system, sets the first settings, clears the data drives, verifies, and registers the server with Azure Arc | every task real |
 | 15 Form the cluster | Makes the unit and the deployment account in Active Directory with Microsoft's own tool; makes the vault, writes its two secrets and gives the four roles of a deployment in Azure; reads the ports of the server and asks which of them the cluster uses; lets Azure validate the plan; and, on the typed name of the cluster, lets Azure form the cluster from one server, showing each part as Azure reports it; then reads the formed cluster in Azure and on the server, line by line, and keeps its volume for the workloads and its switch for the VMs in the parameters file | every task real |
 | 16 Add a server | Reads the cluster that gets the server (its nodes, its version, where it lives in Azure, its networks, its storage, its witness) and judges whether it can take one more | 1 of 6 real |
