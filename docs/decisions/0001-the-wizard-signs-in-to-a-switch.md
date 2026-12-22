@@ -4,9 +4,9 @@
 - Where: chapter 2, step 13, task 13.7 (`AzureLocalCluster/Switch/`).
 - Scenarios: S-SWRD-1 (the read changes nothing), S-SWCFG-1 (only lines of the storage ports and their VLAN, after
   the typed name), S-SWCFG-2 (a setting of the switch as a whole is never sent). Proposed with the code: S-SWCFG-3 (a
-  port that also carries something else gets no line); and, after an independent review on the same day, S-SWRD-2 to 4
-  (which switch is read, and what counts as read), S-SWCFG-4 to 8 (a send that does not go as planned) and S-SWTALK-1
-  to 3 (the conversation itself).
+  port that also carries something else gets no line); and, after two independent reviews on the same day, S-SWRD-2 to
+  15 (which switch is read, what counts as read, and how it is judged), S-SWCFG-4 to 16 (a send that does not go as
+  planned, and the tries after it) and S-SWTALK-1 to 6 (the conversation itself).
 
 ## The question
 
@@ -21,10 +21,13 @@ compared the page with the switch by hand. Should the wizard read the switch its
 2. **It may set the lines of the two storage ports and their VLAN, and nothing else**, after the name of the switch
    was typed. It saves what the switch showed, sends, reads again, and takes back what did not hold.
 3. **It never sets the switch as a whole** (a policy, a class, a map, "system qos"), takes no VLAN off a port and no
-   port out of a port channel, sets no port that has a line which it does not know, and saves nothing for the next
-   start of the switch. Those are named in a file for the people of the network.
-4. **It speaks through the OpenSSH client of Windows** (`ssh.exe`), started in one file. ssh shows the fingerprint of
-   the switch, asks whether it is the right one, and asks the password itself.
+   port out of a port channel, sets no port that has a line which it does not know or whose untagged frames go to
+   another VLAN than the default one of the switch, and saves nothing for the next start of the switch. Those are named
+   in a file for the people of the network. Nothing that somebody else set is replaced, but for a frame size that is too
+   small: its line back is known.
+4. **It speaks through the OpenSSH client of Windows** (`ssh.exe` in the system folder, by its full path, never one that
+   the search path finds first), started in one file. ssh shows the fingerprint of the switch, asks whether it is the
+   right one, and asks the password itself.
 5. **It reads and sets only the switch that the storage port hears.** The address is typed by a person, and two
    switches can have one name. So the switch must name the identity (the chassis id) that it sends by LLDP on that
    port, and it must be the one that task 13.5 heard there.
@@ -45,9 +48,12 @@ compared the page with the switch by hand. Should the wizard read the switch its
 
 - The wizard never holds a password of a switch. It cannot sign in a second time by itself: ssh asks at each sign-in,
   once for the read and once for the lines.
-- When the connection breaks while lines are sent, the wizard says that lines may be left on the switch and fails. A
-  second try reads the switch again and offers what is missing; the file next to the script holds the lines that take
-  everything back by hand.
+- When the connection breaks while lines are sent, or a person stops the task with Ctrl+C, the wizard says that lines may
+  be left on the switch and fails. A second try reads the switch again and offers what is missing; the file next to the
+  script holds the lines that take everything back by hand. Lines that may be left on a switch are named at the end of
+  each try, until a read of their port settles it.
+- What a policy, a map or a VLAN means is judged along the way that a frame of the storage takes: from its priority to
+  its class, its queue and its share. What the task cannot follow reads NOT READ, and nothing is sent to that switch.
 - The identity of each switch is kept next to the script. A switch that answers with another one is refused by ssh.
 - What was sent holds until the switch restarts. The people of the network save it when they agree.
 - The forms of the lines come from Dell's OS10 User Guide, and the forms of the prompt and of a refusal from Dell's

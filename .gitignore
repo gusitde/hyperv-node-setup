@@ -28,6 +28,7 @@ HyperV-Node.firmware.json
 HyperV-Node.readiness-*.html
 HyperV-Node.firewall-*.html
 HyperV-Node.switch-*.html
+HyperV-Node.switch-*.txt
 HyperV-Node.drivers-*.html
 HyperV-Node.checker/
 HyperV-Node.install/

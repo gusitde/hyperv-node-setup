@@ -1153,15 +1153,16 @@ To put this version into the folder you use, see "Update from an earlier release
   DIFFERENT, MISSING or NOT READ. The sign-in is that of the OpenSSH client of Windows: ssh shows the
   fingerprint of the switch and asks the password itself, and the wizard never sees it. The switch must
   then name the identity that the storage port hears by LLDP: another switch at a mistyped address is
-  not read. Where only lines of a port or its storage VLAN are missing, the task shows them and sends
-  them after the name of the switch was typed, one at a time and each only inside its own port. What the
-  switch showed is saved first; lines that did not hold are taken back. When the connection breaks in
-  between, the task says that lines may be left on the switch, and names the file with the lines that
-  take them back. A setting of the switch as a whole, and a port that also serves something else (another
-  VLAN, a port channel, an address, any line that the task does not know), are never touched: they are
-  named in a file for the people of the network. A no leaves the task out, and no other task waits for
-  it. **It has not run against a real switch yet:** its tests answer in place of one, and the whole way
-  was run with the ssh of Windows against a made-up switch.
+  not read. Where only lines of a port or its storage VLAN are missing, or its frame size is too small,
+  the task shows the lines and sends them after the name of the switch was typed, one at a time and each
+  only inside its own port. What the switch showed is saved first; lines that did not hold are taken
+  back. When the connection breaks in between, or the task is stopped with Ctrl+C, it says that lines may
+  be left on the switch, and names the file with the lines that take them back. A setting of the switch
+  as a whole, and a port that also serves something else (another VLAN, a port channel, an address, any
+  line that the task does not know), are never touched: they are named in a file for the people of the
+  network. A no leaves the task out, and no other task waits for it; once it runs, a setting that does
+  not read OK marks step 13 as not complete. **It has not run against a real switch yet:** its tests
+  answer in place of one, and the whole way was run with the ssh of Windows against a made-up switch.
 - **An address that is in use is not called free (tasks 9.3 and 15.3).** A machine that is there and
   answers no ping shows in Windows only after about five seconds. Task 15.3 looked once, and could miss
   it. Now both tasks use the same look, and it goes on until Windows has decided, for at most twelve

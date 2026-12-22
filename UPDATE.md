@@ -166,7 +166,8 @@ Every task does what it did in 2.6.0, but for what these points name.
   ports, and lists every setting as OK, DIFFERENT, MISSING or NOT READ. It sends lines of these two ports
   and their storage VLAN only after the name of the switch was typed, and nothing else ever. When a
   switch could not be read, after a mistyped password for example, the task fails and r tries it again
-  at once. It has not run against a real switch yet.
+  at once. Once the task runs, a setting that does not read OK marks step 13 as not complete on the first
+  page. It has not run against a real switch yet.
 - **Tasks 9.3 and 15.3 take longer to say that an address is free**, up to twelve seconds an address. They
   wait until Windows knows whether a machine is there that answers no ping. You no longer need to run
   task 9.3 again shortly before step 15 for that reason.

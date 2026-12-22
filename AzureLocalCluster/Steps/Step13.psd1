@@ -5,15 +5,17 @@
     Key = 13
     Title = 'Check a server'
     Runs = 'the loaner, through a remote session to the server that becomes a node'
-    Kind = 'It reads that server and erases nothing. One task switches LLDP on for a minute, to read the cables.'
+    Kind = 'It reads that server and erases nothing. Its last task, optional, can set two ports of your switches.'
     Lead = @(
         'Is the server ready to become a node of the new cluster? From the loaner, through a remote',
         'session: it reads the server, lets Microsoft''s own checker judge the hardware, tests the way',
-        'to Azure, and reads the cables. A node that is paused and empty (step 11) is read as it is.',
-        'The data drives of the server are cleared after its install, in its new system (task 14.7).'
+        'to Azure, and reads the cables: for that, two of its tasks switch LLDP on for a minute. A node',
+        'that is paused and empty (step 11) is read as it is. The data drives of the server are cleared',
+        'after its install, in its new system (task 14.7).'
     )
     Back = @(
-        'Nothing to undo: the step reads.'
+        'Nothing to undo on the server: the step reads it. What the optional task 13.7 sent to a switch is taken back with the',
+        'lines in its file HyperV-Node.switch-<switch>-<address>-before-<time>.txt, next to the script.'
     )
     Tasks = @(
         @{
@@ -191,15 +193,18 @@
                 'storage port hears: another switch at a mistyped address is not read. The task reads, with',
                 'show commands alone, the two ports, the VLANs and the policies for the traffic classes, and',
                 'lists every setting of the switch report (task 13.6) for each port: OK, DIFFERENT, MISSING',
-                'or NOT READ. Where only lines of a port or its storage VLAN are missing, it shows them and',
-                'sends them after the name of the switch was typed, in a second sign-in: what the switch',
-                'showed is saved first, with the lines that take them back; each line is typed inside its own',
-                'port; the switch is read again, and lines that did not hold are taken back. When the',
-                'connection breaks in between, the task says that lines may be left on the switch. A setting',
-                'of the switch as a whole (a policy, a class, a map) is never sent, and neither is a line for',
-                'a port that also serves something else: both are named in a file for the people of the',
-                'network, and nothing is sent to that switch. Nothing is saved for the next start of a',
-                'switch. This task has not run against a real switch yet: its tests answer in place of one.'
+                'or NOT READ. Where only lines of a port or its storage VLAN are missing, or its frame size',
+                'is too small, it shows the lines and sends them after the name of the switch was typed, in a',
+                'second sign-in: what the switch showed is saved first, with the lines that take them back;',
+                'each line is typed inside its own port; the switch is read again, and lines that did not',
+                'hold are taken back. When the connection breaks in between, or you stop the task with',
+                'Ctrl+C, it says that lines may be left on the switch, and names the file with the lines that',
+                'take them back. A setting of the switch as a whole (a policy, a class, a map) is never sent,',
+                'and neither is a line for a port that also serves something else: both are named in a file',
+                'for the people of the network, and nothing is sent to that switch. Nothing is saved for the',
+                'next start of a switch. The task is optional; once it runs, a setting that does not read OK',
+                'marks step 13 as not complete on the first page. This task has not run against a real switch',
+                'yet: its tests answer in place of one.'
             )
             Why = @(
                 'the switch report names what a port needs, and LLDP says only a part of what a switch has:',
