@@ -8,20 +8,22 @@ $script:ChapterTwoWait = 10
 
 # Opens the sign: a file that nobody else can open meanwhile, and that Windows takes away when it is closed, also when this
 # window ends in between. Another window that holds it is waited for. A folder in which nothing can be
-# written is no matter of waiting: then what Windows says is thrown at once, or after a second when it may still be the
-# sign of the other window that is just going away.
+# written is no matter of waiting: then what Windows says is thrown, a second after the sign was last seen as held, because
+# until then it may still be the sign of the other window that is just going away.
 function Open-ChapterTwoSign {
     param([string]$Path)
     # every value with its type: a bare 'DeleteOnClose' would be taken for a yes, and the file would stay
     $how = @($Path, [System.IO.FileMode]'OpenOrCreate', [System.IO.FileAccess]'ReadWrite', [System.IO.FileShare]'None', 1,
         [System.IO.FileOptions]'DeleteOnClose')
     $began = [DateTime]::UtcNow
+    $seen = 0
     while ($true) {
         try { return (New-Object System.IO.FileStream $how) }
         catch { $why = $_.Exception.GetBaseException() }
         $waited = ([DateTime]::UtcNow - $began).TotalSeconds
         $held = ($why.HResult -eq -2147024864)
-        $going = ($why -is [System.UnauthorizedAccessException] -and $waited -lt 1)
+        if ($held) { $seen = $waited }
+        $going = ($why -is [System.UnauthorizedAccessException] -and ($waited - $seen) -lt 1)
         if (-not $held -and -not $going) { throw $why }
         $file = $Path -replace '\.lock\z', ''
         $long = "another window of the wizard has been writing $file for more than $([int]$script:ChapterTwoWait) seconds"

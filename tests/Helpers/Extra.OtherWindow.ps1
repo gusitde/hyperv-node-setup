@@ -47,6 +47,23 @@ function global:Start-HVOtherWriter {
     if (-not $held.WaitOne(20000)) { throw 'the other window did not get the sign' }
     return $other
 }
+# The other window wants to write at this moment, and waits when this one holds the sign: a second session tries until it gets the
+# sign, and puts $Text in its place at once. This returns when it has written, or has seen that it must wait.
+function global:Start-HVOtherWaiter {
+    param([string]$Path, [string]$Text)
+    $tried = New-Object System.Threading.ManualResetEvent($false)
+    $shell = [powershell]::Create()
+    $null = $shell.AddScript({
+            param($Path, $Text, $Tried, $How)
+            $open = { try { & ([scriptblock]::Create($How)) $Path } catch { $null = $Tried.Set(); [System.Threading.Thread]::Sleep(5) } }
+            for ($i = 0; $i -lt 2000 -and -not $mine; $i++) { $mine = & $open }
+            if ($mine) { [System.IO.File]::WriteAllText($Path, $Text); $mine.Dispose() }
+            $null = $Tried.Set()
+        }).AddArgument($Path).AddArgument($Text).AddArgument($tried).AddArgument("${function:New-HVSign}")
+    $other = @{ Shell = $shell; Run = $shell.BeginInvoke() }
+    if (-not $tried.WaitOne(20000)) { throw 'the other window did not try to write' }
+    return $other
+}
 function global:Stop-HVOtherWriter {
     $null = $global:HVOther.Shell.EndInvoke($global:HVOther.Run)
     $global:HVOther.Shell.Dispose()

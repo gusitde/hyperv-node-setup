@@ -34,10 +34,11 @@ function Get-InstallStepLeftOut {
 # What the system that runs on the server says of itself, read under its name of today; $null when no name of
 # today is known, or the system does not answer. @{ Name; Stop; Disk }: Stop is why the server is never taken as
 # it is; Disk is the number of its boot mirror, which the install needs (-1 when the system shows no single one).
-# A name that reaches a server with another service tag throws: the read worked, and proved the wrong server.
+# A name that reaches a server with another service tag throws: the read worked, and proved the wrong server. The number of
+# the server and its name are read while no other window changes the list.
 function Get-InstallServerNow {
     param($Ctx)
-    $name = "$((Read-ChapterTwoParameters).prepare.namesToday."$(Get-IdracServerNumber -Ctx $Ctx)")"
+    $name = Invoke-ChapterTwoAlone { "$((Read-ChapterTwoParameters).prepare.namesToday."$(Get-IdracServerNumber -Ctx $Ctx)")" }
     if (-not $name) { return $null }
     try { $facts = Get-ChapterTwoServerFacts -Server $name } catch { return $null }
     $tag = "$($Ctx.Idrac.Plan.serviceTag)"
@@ -69,7 +70,7 @@ function Set-InstallShutRead {
 function Set-InstallShutBlind {
     param($Ctx, $Step)
     $plan = $Ctx.Idrac.Plan
-    $began = Get-InstallServerStarted -Index (Get-IdracServerNumber -Ctx $Ctx)
+    $began = Invoke-ChapterTwoAlone { Get-InstallServerStarted -Index (Get-IdracServerNumber -Ctx $Ctx) }
     $started = ''
     if ($began) { $started = "$($began.ToString('yyyy-MM-dd HH:mm')) UTC" }
     $Step.Data.Blind = $true
