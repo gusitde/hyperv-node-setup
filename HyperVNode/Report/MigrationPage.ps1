@@ -139,7 +139,9 @@ function Get-MigrationHow {
 <ol><li><b>by copy</b> (Windows does not move a VM directly between the two servers): the VM is shut down, or was off; its files are
 copied and compared; it is registered at the destination with the identity it had and started again when it ran before; only then is it
 taken off the source. The setting CopyVerify says how copies are compared; now it says: $(ConvertTo-PageText $verify). Its old disk
-files at the source stay there unless the typed yes of the run asked to delete them: the column TO LOOK AT names kept files.</li>
+files at the source stay there unless the typed yes of the run asked to delete them. After a yes a file can still stay: it could not be
+deleted, the copies were compared by their size only, or the VM did not start at the destination. The column TO LOOK AT names the
+old files that stayed.</li>
 <li><b>live</b>: the VM moved while it ran, with its disks, by Hyper-V's own move.</li></ol>
 <h2>What this page is</h2>
 <p>It is made from the record of the moves that step 5 keeps next to the script, and from a read of this server at the time above.

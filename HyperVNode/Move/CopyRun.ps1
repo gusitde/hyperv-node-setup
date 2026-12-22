@@ -147,7 +147,8 @@ function Start-MoveCopyVM {
 # The old disk files at the source, once the VM is the copy: kept and named when the run asked for
 # it (Plan.Keep: Write-MoveKept; the compare of the copies is the same either way); else removed
 # when each copy was read back and is the same file (the setting CopyVerify says hash); left where
-# they are, and named, when the copies were compared by their size only.
+# they are, and named, when the copies were compared by their size only. A file that is still there
+# stays in the plan (Plan.Kept), so that the record and the migration report name it after a yes too.
 function Remove-MoveCopyOld {
     param($Plan, $Cfg, [object[]]$List)
     $from = Get-MoveSideText -Plan $Plan -Side 'from'
@@ -155,23 +156,25 @@ function Remove-MoveCopyOld {
     if ($Plan.Keep) { Write-MoveKept -Plan $Plan -Old $old; return }
     if ("$($Cfg.CopyVerify)" -eq 'size') {
         Write-Line 'WARN' ("The old disk files on $from are left where they are, because the copies were compared by their size only: " +
-            "$(@($old | ForEach-Object { $_.Source }) -join '; '). Delete them once the VM is seen working.")
+            "$(@($old | ForEach-Object { $_.Source }) -join '; '). $(Get-MoveKeptLater -Plan $Plan -Old $old)")
         return
     }
     $left = @()
     foreach ($file in $old) {
         Remove-Item -LiteralPath $file.From -Force -ErrorAction SilentlyContinue
-        if (Test-Path -LiteralPath $file.From) { $left += "$($file.Source)" }
+        if (Test-Path -LiteralPath $file.From) { $left += $file }
     }
-    if ($left.Count -gt 0) { Write-Line 'WARN' "The old disk files on $from could not be removed: $($left -join '; '). They are not used any more." }
-    else { Write-Line 'INFO' "The old disk files on $from are removed: the VM is the copy now." }
+    Set-MovePlanKept -Plan $Plan -List $left
+    if ($left.Count -eq 0) { Write-Line 'INFO' "The old disk files on $from are removed: the VM is the copy now."; return }
+    Write-Line 'WARN' ("The old disk files on $from could not be removed: $(@($left | ForEach-Object { $_.Source }) -join '; '). " +
+        "They are not used any more. $(Get-MoveKeptLater -Plan $Plan -Old $left)")
 }
 
 # After the VM is registered at the destination: it is taken off the source (its registration; the
 # copy at the destination is the VM now), started again when it ran before, and its old disk files
-# at the source are removed, or kept when the run asked for it (Remove-MoveCopyOld). Kept files are
-# noted in the plan as soon as the VM is off its source: they are a second copy from then on, also
-# when the VM does not start at the destination.
+# at the source are removed, or kept when the run asked for it (Remove-MoveCopyOld). The files are
+# noted in the plan as soon as the VM is off its source, whatever the run answered: they are a second
+# copy from then on, also when the VM does not start at the destination.
 function Complete-MoveCopy {
     param($Plan, $Cfg, $Stop, [object[]]$List)
     $name = "$($Plan.Row.name)"
@@ -181,7 +184,7 @@ function Complete-MoveCopy {
         throw ("$name is registered at the destination, but it could not be taken off $from ($(Get-MoveErrorLine $_)): " +
             "it is on both now, off. Remove it on $from.")
     }
-    if ($Plan.Keep) { Set-MovePlanKept -Plan $Plan -List $List }
+    Set-MovePlanKept -Plan $Plan -List $List
     try { if ($Stop.Ran) { Start-MoveCopyVM -Plan $Plan -Cfg $Cfg -Beat $Stop.Beat } }
     catch {
         throw ("$name is on $(Get-MoveSideText -Plan $Plan -Side 'to') now, with its copied files, but it did not start there " +

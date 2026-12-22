@@ -21,10 +21,12 @@ $script:MoveKeepWords = @(
 # Returns whether they are kept. Not asked for a pair of servers that moves VMs live, and when no
 # marked VM will move (each of them runs, and the run has a no to shutting running VMs down): they are
 # then kept, $true, as a VM of the run can still be moved by copy (a pair that refuses a live move, a
-# server with two editions) and nothing is deleted without its yes. The trip of the test VM never asks
-# it: the test VM is the wizard's own, and its trip removes its old copy itself (Confirm-MoveTestLive).
+# server with two editions) and nothing is deleted without its yes. The proof of the path never asks it:
+# its test VM is the wizard's own and holds nothing, and its old copy goes, as the move task says before
+# its question (Run.Proving; the trip of an earlier version: Confirm-MoveTestLive).
 function Confirm-KeepOldFiles {
     param($Run, [object[]]$Rows)
+    if ($Run.Proving) { return $false }
     if ("$($Run.Method)" -ne 'copy') { return $true }
     $moving = @($Rows | Where-Object { $_ -and -not ("$($_.state)" -eq 'Running' -and "$($Run.Live)" -eq 'no') })
     if ($moving.Count -eq 0) { return $true }
@@ -47,13 +49,27 @@ function Get-RecordKept {
     return @($Value | ForEach-Object { Get-RecordText -Value $_ -Max 240 } | Where-Object { Test-MoveKeptPath -Path $_ } | Select-Object -Unique)
 }
 
-# Notes in the plan which old disk files stay at the source (Plan.Kept): the disks of the copy list
-# by their path on the source, as far as the record takes the path. Called once the VM is taken off
-# its source: from then on the files are a second copy, whatever happens after it.
+# Notes in the plan which old disk files are still at the source (Plan.Kept): the disks of the copy
+# list by their path on the source, as far as the record takes the path. Called once the VM is taken
+# off its source, whatever the run answered: from then on the files are a second copy, whatever happens
+# after it. Called again with what is left once they were removed (Remove-MoveCopyOld).
 function Set-MovePlanKept {
     param($Plan, [object[]]$List)
     $disks = @($List | Where-Object { $_ -and $_.Kind -eq 'disk' } | ForEach-Object { "$($_.Source)" })
     $Plan.Kept = @($disks | Where-Object { Test-MoveKeptPath -Path $_ })
+}
+
+# What is said after old disk files that are still at the source were named: the record names them, and
+# which choice removes them later. A path that the record cannot name (it is not in the plan, as the
+# record would not take it) is removed by hand.
+function Get-MoveKeptLater {
+    param($Plan, [object[]]$Old)
+    $paths = @($Old | Where-Object { $_ } | ForEach-Object { "$($_.Source)" })
+    $odd = @($paths | Where-Object { @($Plan.Kept) -notcontains $_ })
+    if ($odd.Count -eq $paths.Count) { return 'The record of the moves cannot name them: remove them by hand once the VM is seen working.' }
+    $said = "The record of the moves names them: '$script:MoveKeepChoice' on the page of step 5 removes them once the VM is seen working."
+    if ($odd.Count -gt 0) { $said += " It cannot name $($odd -join '; '): remove that by hand." }
+    return $said
 }
 
 # The lines of a move that kept the old disk files: a WARN line names each file, and says so when

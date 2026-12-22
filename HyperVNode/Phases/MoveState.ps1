@@ -8,7 +8,8 @@
 #   Record                 the record of the moves (Read-MoveRecord)
 #   Account, Gap, Cloud    Get-MoveAccountBlock, Get-MoveBuildGap, Get-MoveCloudSign
 #   Live, LiveAt           the answer to the live question of this run ('yes', 'no', '') and its time
-#   Keep                   the old disk files of a move by copy stay at the source: true unless the typed yes of Confirm-KeepOldFiles
+#   Keep                   the old disk files of a move by copy stay at the source: true unless the typed yes of Confirm-KeepOldFiles;
+#                          false for the wizard's own test VM
 #   Method                 how this pair of servers moves VMs when it is known: copy, live, or ''
 #   Cpu                    the processors read in this run, by computer
 #   Results, Ended         the end table, and why the list ended ('' while it goes on)
