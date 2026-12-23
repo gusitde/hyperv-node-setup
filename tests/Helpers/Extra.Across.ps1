@@ -12,7 +12,7 @@ $global:HVAcrossOwn = @('Invoke-AcrossScanStep', 'Set-AcrossPlace', 'New-AcrossN
     'Set-AcrossGoText', 'New-AcrossVmCtx', 'New-AcrossCheckStep', 'New-AcrossCareOffStep', 'New-AcrossGoStep', 'New-AcrossCareOnStep',
     'New-AcrossVerifyStep', 'New-AcrossPutBackStep', 'New-AcrossPlan', 'New-MovePlan', 'Set-MoveCopyPlan', 'Invoke-AcrossCheck',
     'Invoke-AcrossCareOff', 'Invoke-AcrossGo', 'Invoke-AcrossCareOn', 'New-AcrossStartStep', 'New-AcrossOldStep', 'Set-AcrossOldText',
-    'Add-AcrossFolderHint', 'Set-AcrossCarried', 'Set-AcrossStartRisk')
+    'Add-AcrossFolderHint', 'Set-AcrossCarried', 'Set-AcrossStartRisk', 'Set-AcrossLeftPlace')
 # May: the four parts of step 16 that call what changes something, each call after the question of its task: the
 # cluster commands are installed on this server (task 16.1); the cluster role of a VM is removed in the cluster it
 # leaves (task V.2), the VM is moved by the move by copy (task V.3), and a role is made for it in the cluster that
@@ -130,6 +130,7 @@ function global:Invoke-HVAcrossCopy {
     if ($global:HVAcross.StaysOff -contains "$($row.name)") { $row.state = 'Off'; $row.running = $false }
     if ($Plan.Keep) { $Plan.Kept = @($row.files | ForEach-Object { "$($_.Path)" }) }
     foreach ($kept in @($Plan.Kept)) { $global:HVAcross.Old["$kept"] = [int64]21474836480 }
+    $row.files = @($row.files | ForEach-Object { @{ Path = "$($Plan.Folder)\Virtual Hard Disks\$(("$($_.Path)" -split '\\')[-1])"; Parents = @() } })
     if ($Plan.Keep) { Write-MoveKept -Plan $Plan -Old @($Plan.Kept | ForEach-Object { @{ Source = "$_" } }) }
     # FailsAfter: the VM is off its node and on the other one, and the move fails after that (its start, say)
     if ("$($global:HVAcross.FailsAfter)") { throw "$($global:HVAcross.FailsAfter)" }
@@ -191,6 +192,8 @@ function global:Install-HVAcrossPlace {
     Mock Get-MoveRow { @($global:HVAcross.Rows | Where-Object { "$($_.id)" -eq "$($Vm.VMId)" })[0] }
     Mock Get-MoveRoleState { Get-HVAcrossRole -Cluster $Cluster -Id $Id }
     Mock Get-ClusterNodeNow { '' }
+    Mock Get-ClusterNode { Get-HVAcrossStates -Cluster "$Cluster" }
+    Mock Get-AcrossNodeVms { Get-HVAcrossUsers -Fqdn $Fqdn }
     Mock Get-NodeFolderFiles {
         # Folders: the files of one folder of one node ('AZN-01 C:\...' = names); any other folder is as FolderState says
         $key = "$(Get-HVAcrossNodeName $Fqdn) $Path"

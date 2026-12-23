@@ -136,13 +136,13 @@ Describe 'Step 16: a move that was cut off is said wherever somebody may look' {
             $text | Should -Match 'Stops the move: the folder for it on AZN-01 is there already and holds files: APP-VM-01\.vhdx'
             ($text -match 'delete them there') | Should -Be $case.Says
         }
+        # a move the other way round that was cut off: its copy went to AZL-N1, not into this folder. Enter: it is not settled
         Reset-Across
         Set-HVAcrossCutOff
         $cut = New-HVAcrossStarted
-        $cut.toCluster = 'AZL-THIRD'; $cut.toNode = 'AZT-01'
+        $cut.fromCluster = 'AZL-NEW'; $cut.fromNode = 'AZN-01'; $cut.toCluster = 'AZL-OLD'; $cut.toNode = 'AZL-N1'
         Save-HVAcrossMoves -Moves @($cut)
-        # yes at the first question: that move is settled, so the VM is offered, and its check runs
-        $null = Invoke-AcrossRun -Answers 'y', 'y', 'y'
+        $null = Invoke-AcrossRun -Answers '', 'y', 'y'
         Get-AcrossText | Should -Match 'Stops the move: the folder for it on AZN-01 is there already and holds files: APP-VM-01\.vhdx'
         Get-AcrossText | Should -Not -Match 'delete them there'
         # the record of step 5 knows the node that a VM left, not its cluster

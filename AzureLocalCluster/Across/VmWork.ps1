@@ -27,8 +27,8 @@ function New-AcrossPlan {
 
 # Everything that stops the move of the VM now, as sentences: both nodes as their clusters show them now, what the
 # move engine holds against the VM at the place (read now, with the folder there and with every node asked for a
-# twin), its cluster role, and what stops a move by copy. A folder that holds files is said with whose files they are, but
-# never when the VM is registered in that cluster: they are its own then. The nodes that were not asked are kept (Unasked).
+# twin), its cluster role, and what stops a move by copy. A folder that holds files is said with whose files they are
+# (Across/Folder.ps1). The nodes that were not asked are kept (Unasked).
 function Get-AcrossCheckReasons {
     param($Ctx, $Plan)
     $scan = $Ctx.Scan
@@ -40,15 +40,15 @@ function Get-AcrossCheckReasons {
     $trust = @()
     if (@('none', 'empty') -contains $files.State) { $trust = @(Get-MoveFolderTrust -Fqdn $fqdn -Path "$($Plan.Folder)" -Root "$($Plan.Root)") }
     $where = Find-AcrossVm -Scan $scan -Id $Ctx.Id
+    $where.Held = @(Get-AcrossHeld -Scan $scan -Id $Ctx.Id -Where $where)
     $Ctx.Unasked = @($where.Unasked)
-    $there = @($scan.To.Nodes | Where-Object { @($where.Nodes) -contains "$($_.Name)" }).Count -gt 0
     $ask = @{ Where = $where; FolderState = "$($files.State)"; FolderFiles = @($files.Files); FolderTrust = $trust; Cpu = $null; Live = 'yes' }
     $found += @(Get-MoveBlockers -Row $Ctx.Row -Target (Get-AcrossTarget -Scan $scan -Chosen $Ctx.Chosen) @ask)
     $found += @(Get-AcrossSideReasons -Side (Get-AcrossSide -Scan $scan) -Row $Ctx.Row)
     if ("$($Ctx.Role.State)" -eq 'unknown') { $found += "whether $($scan.From.Name) cares for it could not be read: $($Ctx.Role.Why)" }
     if (-not $Ctx.Shut -and "$($Ctx.Row.state)" -eq 'Running') { $found += 'it runs now, and this run has a no to the shut-down of running VMs' }
-    $found += @(Get-MoveRoleBlockers -Group $Ctx.Role.Group -Row $Ctx.Row) + @(Get-AcrossUnaskedReason -Ctx $Ctx)
-    if ("$($files.State)" -eq 'files' -and -not $there) { $found = @(Add-AcrossFolderHint -Reasons $found -Hint (Get-AcrossFolderHint -Ctx $Ctx -Plan $Plan)) }
+    $found += @(Get-MoveRoleBlockers -Group $Ctx.Role.Group -Row $Ctx.Row) + @(Get-AcrossWhereReasons -Ctx $Ctx -Where $where)
+    if ("$($files.State)" -eq 'files') { $found = @(Add-AcrossFolderHint -Reasons $found -Hint (Get-AcrossFolderHint -Ctx $Ctx -Plan $Plan -Where $where)) }
     return @(@($found) + @($Plan.Refused) | Where-Object { $_ } | Select-Object -Unique)
 }
 
@@ -161,7 +161,7 @@ function Test-AcrossGo {
     if ($Ctx.Moved) { $Ctx.KeptLeft = @($Ctx.Plan.Kept | Where-Object { $_ }) }
     $good = "$($Ctx.Name) is on $to alone, with its copied files in $($Ctx.Plan.Folder); it was away for $(Format-StepTime -Seconds $Ctx.Seconds)"
     $good += Get-MoveOthersText -Others $where.Unasked
-    return (New-StepCheck -Ok $Ctx.Moved -Good $good -Bad "$($Ctx.Name) is $(Get-MoveWhereText -Where $where)")
+    return (New-StepCheck -Ok $Ctx.Moved -Good $good -Bad "$($Ctx.Name) is $(Get-MoveWhereText -Where $where)$(Get-AcrossMuteEnd -Where $where)")
 }
 
 # The work of task V.4: the role is made under the name of the old role, or of the VM when it had none.

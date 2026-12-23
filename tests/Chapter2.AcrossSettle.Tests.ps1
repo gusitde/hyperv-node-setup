@@ -39,8 +39,9 @@ Describe 'Step 16: a VM that was cut off is judged wherever it is found' {
 
     # Given a VM that a cut-off run left off and without its role, and a planned VM of its id on the other cluster; When the
     # step runs; Then it says that the VM is off and without its role, how the planned VM is discarded and the commands for
-    # the VM, and does not offer it; and Given a node that did not answer; Then it names that node, and gives no command
-    # that starts the VM; So that a VM that is down is seen, and none is started twice; As measured by the lines.
+    # the VM, does not offer it, and does not ask whether its move is settled; and Given a node that did not answer; Then it
+    # names that node, and gives no command that starts the VM; So that a VM that is down is seen, and none is started twice;
+    # As measured by the lines and the questions.
     It 'S-ACROSS-52: a VM is said to be off also when a planned VM is left, or a computer did not answer' {
         foreach ($more in 'Planned', 'Unread') {
             Reset-Across
@@ -51,7 +52,8 @@ Describe 'Step 16: a VM that was cut off is judged wherever it is found' {
                 $found[$global:HVMore] = @('AZN-01')
                 $found
             }
-            $null = Invoke-AcrossRun -Answers '', 'y'
+            $null = Invoke-AcrossRun -Answers 'y'
+            Get-AcrossAsked | Should -Not -Match 'Is the move of APP-VM-01'
             $text = Get-AcrossText
             $text | Should -Match "WARN $script:Began It is on AZL-N1.* now: $script:Off"
             $text | Should -Match 'INFO APP-VM-01 on AZL-N1: a run of this step began to move it .* Look at it before it is moved again'

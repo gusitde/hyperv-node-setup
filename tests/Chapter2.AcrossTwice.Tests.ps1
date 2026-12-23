@@ -57,9 +57,9 @@ Describe 'Step 16: a VM of a move that was cut off is looked for on every node' 
 
     # Given such a move, and one of its two nodes is down, could not be read, or is paused and does not answer; When the step
     # runs; Then it says where the VM is and that nobody knows whether it is on that node, with the reason, prints no command
-    # that starts it, does not offer it, and keeps the entry; a node that is down or could not be read is not asked at all; and
-    # an answer that the move is settled goes into the record with these words; So that what is not known is never taken for
-    # "not there"; As measured by the lines, the reads, the changes and the record.
+    # that starts it, does not offer it, keeps the entry, and does not ask whether the move is settled; a node that is down or
+    # could not be read is not asked for the VM at all; So that what is not known is never taken for "not there"; As measured
+    # by the lines, the reads, the questions, the changes and the record.
     It 'S-ACROSS-60: a node that was not asked keeps such a move open, and is named with its reason' {
         $cases = @(@{ State = 'Down'; Why = 'its cluster shows it as down' }, @{ State = 'Up'; Why = 'it could not be read \(Access is denied\.\)' },
             @{ State = 'Paused'; Why = 'its cluster shows it as paused' })
@@ -72,7 +72,7 @@ Describe 'Step 16: a VM of a move that was cut off is looked for on every node' 
                 Set-HVAcrossState -Node $node -State $case.State
                 if ($case.State -eq 'Up') { $global:HVAcross.Unknown = @($node) }
                 $global:HVAcross.Mute = @($node)
-                $null = Invoke-AcrossRun -Answers '', 'y'
+                $null = Invoke-AcrossRun -Answers 'y', 'y'
                 $because = "$node $($case.State)"
                 $text = Get-AcrossText
                 $dark = "whether it is on $node is not known \($($case.Why)\)"
@@ -87,8 +87,7 @@ Describe 'Step 16: a VM of a move that was cut off is looked for on every node' 
                 @($global:HVAcross.Calls).Count | Should -Be 0 -Because $because
                 Get-AcrossResults | Should -BeExactly 'started' -Because $because
                 ($global:HVAcross.Searched -contains $node) | Should -Be ($case.State -eq 'Paused') -Because $because
-                $null = Invoke-AcrossRun -Answers 'y', 'n'
-                Get-AcrossResults | Should -Match "^cut off; settled by an answer: It is on $at now: .*$dark$blind$" -Because $because
+                Get-AcrossAsked | Should -Not -Match 'Is the move of APP-VM-01' -Because $because
             }
         }
     }

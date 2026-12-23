@@ -618,16 +618,24 @@ a server in the field, and each is a line that the wizard reads before it acts:
     move of <VM> did not end"), and the scan (task 16.2, also when no VM is left to mark), the page and the list
     say what is left of it, with the commands that put it right: start the VM, give it its role back, remove the
     part of the copy. That stays so until it is put right, or a later run has moved the VM between the same two
-    clusters and left nothing open: a second try that fails, or that leaves the VM off, hides nothing. The scan
-    asks for such a move whether it is settled as it is, for a VM that was deleted, say, or a cluster that does
-    not answer any more: a yes ends the warning. A VM that is not moved then is offered back to the care of its
-    cluster. Before a copy starts, the task says what a closed window would leave behind.
-  - **One VM never runs twice.** Version 2.7.0 looked for a VM only on the nodes that take part in a move. The
-    VM of a move that was cut off could lie, and run, on a node that was paused since: the list offered it
-    again, and a second copy of it could be started. Every node that is not down is asked now, a paused one
-    too. A node that could not be asked is named with its reason, by the scan, by the check and the last look
-    at a VM, and over the question that starts one. A VM of a move that was cut off is offered again only when
-    it is seen on one computer alone.
+    clusters and left nothing open: a second try that fails, or that leaves the VM off, hides nothing. When it is
+    known where the VM is, the scan asks whether such a move is settled as it is, for a VM that was deleted, say:
+    a yes ends the warning. For a cluster that does not answer any more it asks that once the cluster is named. A
+    VM that is not moved then is offered back to the care of its cluster. Before a copy starts, the task says what
+    a closed window would leave behind.
+  - **One VM never runs twice.** Version 2.7.0 looked for a VM only on the nodes that take part in a move, as they
+    were at the scan. The VM of a move that was cut off could lie, and run, on a node that was paused or down
+    then: the list offered it again, and a second copy of it could be started. Every node that is not down is asked
+    now, a paused one too, and before a VM is moved the clusters are asked again which nodes are up. A cluster that
+    has a role for the VM and shows it on no node counts too: a stopped role hides its VM. A node that could not
+    be asked is named with its reason, by the scan, by the check and the last look at a VM, and over the question
+    that starts one. While one was not asked, a VM of a move that was cut off is not offered, and no answer
+    releases it: a node that is gone for good is taken out of its cluster first.
+  - **Files are called a leftover only when they are nobody's.** The folder of a copy that was cut off can hold the
+    disks of a VM by now: of the VM itself, or of one that somebody made from them. Every node of that cluster is
+    asked which of its VMs uses something there, and that VM is named. While one node does not say it, the step says
+    that it is not known whose the files are, and that nothing there is to be deleted. An old disk file that another
+    VM still uses is not deleted by task V.7.
   - **What the old cluster role carried is written down.** A VM gets a new role on the new cluster. The task
     and the record name what the old one carried (priority, preferred owners, anti-affinity, failover
     settings), and the step says what is to be set again by hand.

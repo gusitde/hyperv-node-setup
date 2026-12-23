@@ -1,0 +1,107 @@
+# What an earlier run of step 16 began and did not end (Across/Left.ps1 says it, and holds what each field means): read now, from
+# both clusters. Nobody guesses here: a computer that could not be asked, a cluster that has a role for the VM and shows it on no
+# node, and a planned VM each leave open where the VM is. Such a VM is not offered, and nobody is asked whether its move is settled.
+
+# Why it is not known whether the VM of such a move is somewhere else too, as sentences: it may be there, and run there.
+function Get-AcrossLeftBlind {
+    param($Now)
+    $too = ' too'
+    if (@(Get-MovePlaces -Where $Now.Where).Count -eq 0) { $too = '' }
+    foreach ($name in @($Now.Where.Unread | Where-Object { $_ })) { "$name could not be asked whether it is there$too" }
+    Get-AcrossUnaskedSaid -Unasked $Now.Where.Unasked
+    Get-AcrossHeldSaid -Held $Now.Where.Held
+}
+
+# The node of an entry, by its name, when its files can be looked at now, or $null: a node that did not answer, or whose
+# file port is closed, is not waited for.
+function Get-AcrossLeftNode {
+    param($Now, [object[]]$Nodes, [string]$Name)
+    $node = @($Nodes | Where-Object { "$($_.Name)" -eq $Name })[0]
+    $mute = @($Now.Where.Unread) + @($Now.Where.Unasked | ForEach-Object { "$($_.Name)" })
+    if (-not $node -or $mute -contains $Name -or ("$($node.State)" -eq 'Up' -and -not $node.Port445)) { return $null }
+    return $node
+}
+
+# The folder that the copy of an entry was to fill, as it is now: @{ Of; Say } ($Now as Read-AcrossLeftOne builds it; $Cluster: the
+# one that was to take the VM; $To: its node, when its files can be looked at). Of: none (nothing is in it), own, other or
+# unknown (Get-AcrossFolderOwner), kept (old disk files that a later move left there on purpose), copy (the part of the copy: no
+# VM of that cluster has anything there), or unread.
+function Get-AcrossLeftFolder {
+    param($Now, $Cluster, $To)
+    $folder = "$($Now.Entry.toFolder)".TrimEnd('\')
+    $id = "$($Now.Entry.id)"
+    $look = @{ State = 'unread'; Files = @() }
+    if ($To) { $look = Get-NodeFolderFiles -Fqdn "$($To.Fqdn)" -Path $folder -Max 200 }
+    if (@('none', 'empty') -contains "$($look.State)") { return @{ Of = 'none'; Say = '' } }
+    $in = @($Cluster.Nodes | Where-Object { @($Now.Where.Nodes) -contains "$($_.Name)" }).Count -gt 0
+    if ("$($look.State)" -ne 'files' -and -not $in) { return @{ Of = 'unread'; Say = '' } }
+    $owner = Get-AcrossFolderOwner -Cluster $Cluster -Where $Now.Where -Folder $folder -Id $id
+    if ($owner.Of -eq 'own') { return $owner }
+    if ("$($look.State)" -ne 'files') { return @{ Of = 'unread'; Say = '' } }
+    if ($owner.Of -ne 'nobody') { return $owner }
+    $kept = @(Get-AcrossKeptNames -Cluster $Cluster -Id $id -Folder $folder -After "$($Now.Entry.startedAt)")
+    $files = @($look.Files | Where-Object { $_ })
+    if ($files.Count -gt 0 -and @($files | Where-Object { $kept -notcontains "$_" }).Count -eq 0) { return @{ Of = 'kept'; Say = '' } }
+    return @{ Of = 'copy'; Say = '' }
+}
+
+# The VM of an entry on the one computer where it was found ('' = this server), or $null. One that does not answer any more a
+# moment later counts as not asked: where the VM is, is not known then.
+function Read-AcrossLeftVm {
+    param($Now, [string]$Place, [string]$Fqdn)
+    $vm = $null
+    try { $vm = Get-MoveVM -Id "$($Now.Entry.id)" -Fqdn $Fqdn } catch { $null = $_ }
+    if ($vm) { return $vm }
+    $Now.Where.Here = $false
+    $Now.Where.Nodes = @()
+    $Now.Where.Unread = @($Now.Where.Unread | Where-Object { $_ }) + @($Place)
+    return $null
+}
+
+# Where the VM of an entry is now, and whether that is all: At, Node, Vm, Known and Clear of $Now ($From, $To: the clusters).
+function Set-AcrossLeftPlace {
+    param($Now, $From, $To)
+    $Now.At = 'unclear'
+    $places = @(Get-MovePlaces -Where $Now.Where)
+    if ($places.Count -eq 1) {
+        $Now.Node = @(@($From.Nodes) + @($To.Nodes) | Where-Object { $_ -and "$($_.Name)" -eq "$($places[0])" })[0]
+        $Now.Vm = Read-AcrossLeftVm -Now $Now -Place "$($places[0])" -Fqdn "$($Now.Node.Fqdn)"
+        if (-not $Now.Vm) { $Now.Node = $null }
+    }
+    if ($Now.Vm) {
+        $Now.At = 'here'
+        if ($Now.Node) { $Now.At = 'source' }
+        if ($Now.Node -and @($To.Nodes | ForEach-Object { "$($_.Name)" }) -contains "$($Now.Node.Name)") { $Now.At = 'destination' }
+    }
+    $Now.Known = ($places.Count -lt 2 -and @(Get-AcrossLeftBlind -Now $Now).Count -eq 0 -and @($Now.Where.Planned | Where-Object { $_ }).Count -eq 0)
+    $Now.Clear = ($Now.Known -and $null -ne $Now.Vm)
+}
+
+# What both clusters show now of one entry that a run left open (Get-MovesCutOff).
+function Read-AcrossLeftOne {
+    param($Scan, $Open)
+    $entry = $Open.Entry
+    $now = @{ Entry = $entry; Later = [bool]$Open.Later; Closed = $false; At = 'other'; Known = $false; Clear = $false; Where = $null; Node = $null
+        Vm = $null; Files = @{ Of = 'none'; Say = '' }; Old = @(); Set = '' }
+    $side = @{ "$($Scan.From.Name)" = $Scan.From; "$($Scan.To.Name)" = $Scan.To }
+    $from = $side["$($entry.fromCluster)"]
+    $to = $side["$($entry.toCluster)"]
+    if (-not $from -or -not $to) { return $now }
+    $now.Where = Find-AcrossVm -Scan $Scan -Id "$($entry.id)"
+    $now.Where.Held = @(Get-AcrossHeld -Scan $Scan -Id "$($entry.id)" -Where $now.Where)
+    Set-AcrossLeftPlace -Now $now -From $from -To $to
+    $nodes = @(@($from.Nodes) + @($to.Nodes) | Where-Object { $_ })
+    $now.Files = Get-AcrossLeftFolder -Now $now -Cluster $to -To (Get-AcrossLeftNode -Now $now -Nodes $nodes -Name "$($entry.toNode)")
+    $now.Old = @(Get-AcrossLeftOld -Now $now -From (Get-AcrossLeftNode -Now $now -Nodes $nodes -Name "$($entry.fromNode)"))
+    $now.Set = Get-AcrossLeftNotSet -Scan $Scan -Now $now
+    return $now
+}
+
+# Every move that an earlier run of this step began and did not end, each as both clusters show it now. A record that is
+# there and cannot be read may hold such a move: Doubt keeps why, and it is said with these moves.
+function Read-AcrossLeft {
+    param($Scan)
+    $record = Read-AcrossRecord
+    $Scan.Doubt = "$($record.Doubt)"
+    return @(Get-MovesCutOff -Moves @($record.Moves) | ForEach-Object { Read-AcrossLeftOne -Scan $Scan -Open $_ })
+}

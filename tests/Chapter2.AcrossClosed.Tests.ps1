@@ -12,7 +12,7 @@ BeforeAll {
     $script:Settled = 'Is the move of APP-VM-01 that began on 2026-12-20T10:00:00Z settled as it is\?'
     function script:Invoke-AcrossRun {
         param([string[]]$Answers = @())
-        $global:HVLines.Clear(); $global:HVConsole.Clear(); $global:HVAcross.Asked = 0
+        $global:HVLines.Clear(); $global:HVConsole.Clear(); $global:HVAnswers.Clear(); $global:HVAcross.Asked = 0
         return (Invoke-HVEntryRun -Key 16 -Ids '16.2', '16.3', '16.4' -Answers $Answers)
     }
     function script:Get-AcrossText { return (($global:HVLines -join ' ') -replace '\s+', ' ') }
@@ -37,22 +37,27 @@ Describe 'Step 16: a move that was cut off between two other clusters' {
     BeforeEach { Reset-Across }
 
     # Given a run was cut off while it moved APP-VM-01 from AZL-OLD to AZL-THIRD; When the step runs for AZL-OLD and AZL-NEW;
-    # Then the VM is not offered, for it may run on AZL-THIRD, and the line names the two clusters to choose; and once an
-    # answer has settled that move, the VM is offered, moves, and is said to have been off before its move; So that a VM is
-    # never started here while it runs on a cluster that nobody asked; As measured by the lines, the question and the changes.
+    # Then the VM is not offered, for it may run on AZL-THIRD, no question comes, and the line names the two clusters to choose;
+    # and When AZL-THIRD is named and does not answer, and a yes settles that move; Then the next run offers the VM, moves it, and
+    # says that it was off before its move; So that a VM is never started here while it runs on a cluster that nobody asked;
+    # As measured by the lines, the questions, the record and the changes.
     It 'S-ACROSS-65: a VM of an open move to a third cluster is kept back until that move is settled' {
         Set-HVAcrossCutOff -NoFiles
         Save-HVAcrossMoves -Moves @(New-AcrossThird)
-        $null = Invoke-AcrossRun -Answers '', 'y'
+        $null = Invoke-AcrossRun -Answers 'y', 'y'
         $text = Get-AcrossText
         $text | Should -Match ('WARN An earlier run began to move APP-VM-01 from AZL-N1 to AZT-01 on 2026-12-20T10:00:00Z and did not end\. ' +
-            'Name AZL-OLD and AZL-THIRD in task 16\.2')
+            'Name AZL-OLD and AZL-THIRD in task 16\.2, and this step says what is left of it, also when one of them is gone\.')
+        Get-AcrossAsked | Should -Not -Match 'settled as it is\?|Is it certain'
         $text | Should -Match ('INFO APP-VM-01 on AZL-N1: a run of this step began to move it on 2026-12-20T10:00:00Z and did not end: it was to go ' +
             'from AZL-OLD to AZL-THIRD, and this run does not read both\. Name these two in task 16\.2 first: it may be on either of them')
         @($global:HVAcross.Calls).Count | Should -Be 0
         Get-AcrossResults | Should -BeExactly 'started'
-        $null = Invoke-AcrossRun -Answers 'y', 'y', 'y', 'y', 'y'
-        @(Get-HVAcrossRecord)[0].result | Should -BeExactly 'cut off; settled by an answer'
+        $global:HVAcross.Ask = @('AZL-OLD', 'AZL-THIRD')
+        $null = Invoke-AcrossRun -Answers '', '', '', 'y'
+        @(Get-HVAcrossRecord)[0].result | Should -BeExactly 'cut off; settled by an answer: AZL-THIRD could not be read'
+        $global:HVAcross.Ask = @('AZL-OLD', 'AZL-NEW')
+        $null = Invoke-AcrossRun -Answers 'y', 'y', 'y', 'y'
         @($global:HVAcross.Calls) | Should -Contain 'start APP-VM-01'
         Get-AcrossAsked | Should -Match 'APP-VM-01 was off before its move: start it on AZN-01 of AZL-NEW now\?'
         Get-AcrossAsked | Should -Not -Match 'ran until the move of'
@@ -80,30 +85,32 @@ Describe 'Step 16: a move that was cut off between two other clusters' {
         }
     }
 
-    # Given the cluster of a move that was cut off was taken down since; When the scan cannot read it; Then the step names
-    # that move and asks whether it is settled, and after that the task fails with the reason of the read; a yes closes the
-    # entry, and the first page names it no more; Enter leaves it; and nothing is asked for a cluster that no open move names,
-    # nor for a move that a later run settled; So that a move to a cluster that is gone can be closed by a person; As measured
-    # by the question, the record, and the row.
+    # Given the cluster of a move that was cut off was taken down since; When the scan cannot read it, by its name or by that of
+    # its node; Then the step names that move and asks whether it is certain that the VM does not run there, and after that the
+    # task fails with the reason of the read; a yes closes the entry, and the first page names it no more; Enter leaves it;
+    # and nothing is asked for a cluster that no open move names, nor for a move that a later run settled; So that a move to a
+    # cluster that is gone can be closed by a person; As measured by the question, the record, and the row.
     It 'S-ACROSS-67: a cluster that does not answer any more is no reason for a move that stays open for ever' {
         $later = New-AcrossThird
         $later.startedAt = '2026-12-20T12:00:00Z'; $later.endedAt = '2026-12-20T12:20:00Z'; $later.result = 'moved by copy (it was away for 01:35)'
+        $sure = 'Is it certain that APP-VM-01 does not run on AZL-THIRD, and is that move settled\?'
         $cases = @(@{ Name = 'AZL-THIRD'; Answer = 'y'; More = @() }, @{ Name = 'AZL-THIRD'; Answer = ''; More = @() },
-            @{ Name = 'AZL-FOURTH'; Answer = 'y'; More = @() }, @{ Name = 'AZL-THIRD'; Answer = 'y'; More = @($later) })
+            @{ Name = 'azt-01.corp.example'; Answer = 'y'; More = @() }, @{ Name = 'AZL-FOURTH'; Answer = 'y'; More = @() },
+            @{ Name = 'AZL-THIRD'; Answer = 'y'; More = @($later) })
         foreach ($case in $cases) {
             Reset-Across
             Save-HVAcrossMoves -Moves (@(New-AcrossThird) + $case.More)
             $global:HVAcross.Ask = @('AZL-OLD', $case.Name)
             $run = Invoke-AcrossRun -Answers '', '', '', $case.Answer
             $settled = ($case.More.Count -gt 0)
-            $named = ($case.Name -eq 'AZL-THIRD' -and -not $settled)
+            $named = ($case.Name -ne 'AZL-FOURTH' -and -not $settled)
             $closed = ($named -and $case.Answer -eq 'y')
             $because = "$($case.Name) '$($case.Answer)' $settled"
             ((Get-AcrossText) -match ('WARN An earlier run began to move APP-VM-01 from AZL-N1 to AZT-01 on 2026-12-20T10:00:00Z and did not end\. ' +
                 'AZL-THIRD could not be read now, so this step cannot say what is left of it\.')) | Should -Be $named -Because $because
-            ((Get-AcrossAsked) -match $script:Settled) | Should -Be $named -Because $because
+            ((Get-AcrossAsked) -match $sure) | Should -Be $named -Because $because
             $end = 'started'
-            if ($closed) { $end = 'cut off; settled by an answer' }
+            if ($closed) { $end = 'cut off; settled by an answer: AZL-THIRD could not be read' }
             @(Get-HVAcrossRecord)[0].result | Should -BeExactly $end -Because $because
             ((Get-AcrossFirstPage) -match 'broken off') | Should -Be (-not $closed -and -not $settled) -Because $because
             (Get-AcrossRow $run '16.2').Result | Should -BeExactly 'FAIL' -Because $because
@@ -131,7 +138,8 @@ Describe 'Step 16: the end of an entry says what only the record still knows' {
             $entry = New-HVAcrossStarted
             if ($case.Is -eq 'name') { $entry.Remove('group') }
             if ($case.Is -eq 'all') { $global:HVAcross.Carries["AZL-OLD $script:One"] = @{ Priority = 3000; Preferred = @('AZL-N2') } }
-            if ($case.Is -eq 'unread') { Mock Get-MoveRoleState { @{ State = 'unknown'; Group = $null; Why = 'Access is denied.' } } }
+            $blind = { @{ State = 'unknown'; Why = 'Access is denied.' } }
+            if ($case.Is -eq 'unread') { Mock Get-MoveRoleState $blind -ParameterFilter { $Cluster -eq 'AZL-OLD' } }
             Save-HVAcrossMoves -Moves @($entry)
             $null = Invoke-AcrossRun -Answers 'y'
             $end = '$'
