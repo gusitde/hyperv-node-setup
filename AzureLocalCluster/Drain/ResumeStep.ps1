@@ -156,9 +156,7 @@ function Invoke-DrainResumeStep {
     $marks = @{ PlacementPending = ($unread -or $Step.Data.NoAccount); ReturnOpen = '' }
     if (-not "$($drain.Record.ResumedAt)") { $marks.ResumedAt = Get-DrainReturnTime -Record $drain.Record }
     if ($account) {
-        Write-Line 'INFO' "$node goes back into the VM placement of Azure Local (New-MocPhysicalNode)."
-        Write-Line 'INFO' "Microsoft's command runs on $via now: this takes some minutes."
-        $drain.Placement.Nodes = @(Invoke-ChapterTwoPlacementIn -Via $via -Node $node -Account $account)
+        $drain.Placement.Nodes = @(Invoke-DrainPlacementIn -Drain $drain -Account $account)
         $marks.PlacementInAt = Get-ChapterTwoDrainNow
     }
     $drain.Record = Set-DrainRecordMarks -Cluster "$($drain.Record.Cluster)" -Marks $marks

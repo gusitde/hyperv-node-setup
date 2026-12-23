@@ -140,7 +140,8 @@ function Test-DrainPlacementStep {
         $good = "no account was typed: $node stays in the VM placement of Azure Local, and Azure could still place a new VM on it"
         return (New-StepCheck -Ok $true -Good "$good. Choose this step again to take it out" -Gaps)
     }
-    $after = @($Step.Data.After)
+    $after = @($Step.Data.After | Where-Object { "$_" })
+    if ($after.Count -eq 0) { return (New-StepCheck -Ok $false -Bad 'the VM placement of Azure Local could not be read after the command') }
     if ($after -contains $node) { return (New-StepCheck -Ok $false -Bad "$node is still in the VM placement of Azure Local") }
     $Ctx.Drain.Placement.Nodes = $after
     return (New-StepCheck -Ok $true -Good "$node is out of the VM placement of Azure Local; it holds $($after -join ', ')")

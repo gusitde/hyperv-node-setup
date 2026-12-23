@@ -98,8 +98,10 @@ function Invoke-AcrossScanStep {
     $scan.Rows = @(Get-AcrossRows -Cluster $scan.From -Problems $scan.Problems)
     $scan.Cloud = Get-AcrossCloud -Cluster $scan.From
     $scan.Controllers = @(Read-AcrossControllers)
-    Set-AcrossPlace -Scan $scan
+    # what earlier runs left is said before anything else can end this task or leave the next ones out
     $scan.Left = @(Read-AcrossLeft -Scan $scan)
+    Write-AcrossLeft -Scan $scan
+    Set-AcrossPlace -Scan $scan
     $scan.List = Get-AcrossLists -Scan $scan -Open (Get-AcrossOpenById -Scan $scan)
     $Step.Data.Scan = $scan
     $Ctx.Across = $scan
@@ -110,7 +112,8 @@ function Invoke-AcrossScanStep {
 }
 
 # Reads task 16.2 back: what was read, in figures, and which of its lines are not OK. A line that is not OK makes
-# the row read GAPS: the scan read everything it could, and the report and the move say what follows from it.
+# the row read GAPS: the scan read everything it could, and the report and the move say what follows from it. So does a
+# move of an earlier run that did not end.
 function Test-AcrossScanStep {
     param($Step)
     $scan = $Step.Data.Scan
@@ -122,7 +125,8 @@ function Test-AcrossScanStep {
     if ($own -gt 0) { $text += ", $own stay(s) (Azure Local's own)" }
     $open = @($Step.Data.Lines | Where-Object { $_.Result -ne 'OK' } | ForEach-Object { "$($_.Id) $($_.Result)" })
     if ($open.Count -gt 0) { $text += "; not OK: $($open -join ', ')" }
-    return (New-StepCheck -Ok $true -Good $text -Gaps:($open.Count -gt 0))
+    $left = Get-AcrossLeftEnd -Scan $scan
+    return (New-StepCheck -Ok $true -Good "$text$left" -Gaps:($open.Count -gt 0 -or [bool]$left))
 }
 
 # Why a task of the step that works from the scan is left out, or '': task 16.2 has not read both clusters in this

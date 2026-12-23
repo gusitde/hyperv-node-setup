@@ -9,13 +9,15 @@
 $global:HVDrainOwn = @('Invoke-DrainCheckStep', 'Invoke-DrainRecordStep', 'Invoke-DrainPauseStep', 'Invoke-DrainVerifyStep', 'Invoke-DrainResumeStep',
     'Invoke-DrainResumeOnly', 'Set-DrainPausePlan', 'Set-DrainRecordPaused', 'Set-DrainPlacementPlan', 'Set-DrainResumePlan', 'Set-DrainResumeFound',
     'Set-DrainPlacementBack', 'Set-DrainRecordMarks', 'Set-DrainNodeAndMode', 'Resolve-DrainStanding', 'Invoke-DrainPlacementStep',
-    'Invoke-DrainPlacementOut', 'Invoke-PlacementTask',
+    'Invoke-DrainPlacementOut', 'Invoke-DrainPlacementIn', 'Invoke-PlacementTask',
     'Invoke-ChapterTwoDrainPause', 'Invoke-ChapterTwoDrainResume', 'Invoke-ChapterTwoPlacementOut', 'Invoke-ChapterTwoPlacementIn',
     'Invoke-HandCheckStep', 'Invoke-HandServerStep', 'Invoke-HandStaysStep')
 
 # What Drain/Placement.ps1 may call of Windows and of Microsoft's module: the two changes of the placement, in one task.
-$global:HVPlacementMay = @('Invoke-Command', 'New-MocPhysicalNode', 'New-ScheduledTaskAction', 'Register-ScheduledTask', 'Remove-Item',
+$global:HVPlacementMay = @('Invoke-Command', 'New-MocPhysicalNode', 'Remove-Item',
     'Remove-MocPhysicalNode', 'Stop-ScheduledTask', 'Unregister-ScheduledTask')
+# What Server/Read.ps1 may call: the one call that runs something on another server, and how long it waits for it.
+$global:HVServerMay = @('Invoke-Command', 'New-PSSessionOption')
 
 # One VM of the world.
 function global:New-HVDrainVm {

@@ -29,15 +29,23 @@ function Get-ChapterTwoPageLine {
     return "Step $Key of chapter 2: its file cannot be read (copy the folder AzureLocalCluster from the zip again)"
 }
 
+# Whether an entry of the record of step 16 says that its run moved the VM, and that no task failed on the way.
+function Test-MoveSettled {
+    param($Entry)
+    return ([bool]"$($Entry.endedAt)" -and "$($Entry.result)" -like 'moved by copy*' -and "$($Entry.result)" -notlike '*; task * failed: *')
+}
+
 # The entries of the record of step 16 that still say "started": a run that was cut off left them. Each comes with
-# whether a later run of that step ended a move of the same VM (Later). $Moves: the entries in the order of the file.
+# whether a later run of that step moved the same VM (Later): what the VM is then, that run left, and it said so. A later
+# run that did not move it, or whose move failed on the way, settles nothing: the VM may still be off and without its
+# role because of the first one. $Moves: the entries in the order of the file.
 function Get-MovesCutOff {
     param([object[]]$Moves)
     $all = @($Moves | Where-Object { $_ })
     for ($i = 0; $i -lt $all.Count; $i++) {
         if ("$($all[$i].result)" -ne 'started') { continue }
         $id = "$($all[$i].id)"
-        $after = @($all | Select-Object -Skip ($i + 1) | Where-Object { "$($_.id)" -eq $id -and "$($_.endedAt)" })
+        $after = @($all | Select-Object -Skip ($i + 1) | Where-Object { "$($_.id)" -eq $id -and (Test-MoveSettled -Entry $_) })
         @{ Entry = $all[$i]; Later = ($after.Count -gt 0) }
     }
 }

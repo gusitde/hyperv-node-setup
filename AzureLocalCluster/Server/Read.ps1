@@ -3,10 +3,15 @@
 # no password is asked or sent. Every script here only reads. A read that fails throws: nothing is taken as read.
 
 # Runs a script on a server and gives back what it returns. It is the one place of chapter 2 that runs something on
-# another server.
+# another server. $Seconds: how long a server that does not answer is waited for (0: as long as Windows does by itself).
 function Invoke-ChapterTwoOnServer {
-    param([string]$Server, [scriptblock]$Script, [object[]]$Arguments = @())
-    return (Invoke-Command -ComputerName $Server -Authentication Kerberos -ScriptBlock $Script -ArgumentList $Arguments -ErrorAction Stop)
+    param([string]$Server, [scriptblock]$Script, [object[]]$Arguments = @(), [int]$Seconds = 0)
+    $more = @{}
+    if ($Seconds -gt 0) {
+        $wait = $Seconds * 1000
+        $more.SessionOption = New-PSSessionOption -OpenTimeout $wait -OperationTimeout $wait -CancelTimeout $wait -MaxConnectionRetryCount 1
+    }
+    return (Invoke-Command -ComputerName $Server -Authentication Kerberos -ScriptBlock $Script -ArgumentList $Arguments -ErrorAction Stop @more)
 }
 
 # Who the server is: its name, its domain, its maker and model, its service tag (the serial number its BIOS names),

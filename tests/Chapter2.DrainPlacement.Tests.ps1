@@ -1,4 +1,4 @@
-# Step 11 of chapter 2: the two changes of the VM placement of Azure Local (S-DPLC-1 to S-DPLC-9). Seen on a real system on
+# Step 11 of chapter 2: the two changes of the VM placement of Azure Local (S-DPLC-1 to S-DPLC-10; more in Chapter2.DrainPlacementEnd). Seen on a real system on
 # 23 December 2026: Microsoft's commands go on from one node to the other, which the wizard's remote session may not do; the
 # way out ended with "Access is denied", and the way back waited without an end. The real script texts run here in a
 # PowerShell of their own, as the task on the node runs them, against a stand-in of Microsoft's module. No test reaches a
@@ -36,7 +36,7 @@ function Note([string]$What) {
     if ([System.IO.File]::ReadAllText("$at\fails.txt") -eq $What) { throw "Access is denied.`r`nsecond line" }
 }
 function Get-MocConfig { [pscustomobject]@{ cloudLocation = 'MocLocation' } }
-function Get-MocNode { param([string]$Location)
+function Get-MocNode { [CmdletBinding()] param([string]$Location)
     @([System.IO.File]::ReadAllLines("$at\nodes.txt")) | Where-Object { $_ } | ForEach-Object { [pscustomobject]@{ Name = $_ } }
 }
 function Remove-MocPhysicalNode { [CmdletBinding()] param([string]$nodeName)
@@ -55,13 +55,15 @@ function Invoke-Command { [CmdletBinding()] param([string]$ComputerName, [script
         param([scriptblock]$Script, [object[]]$With)
         $w = $global:HVPlc
         if ("$Script" -eq "$script:PlacementStartScript") { $w.Steps.Add('start'); $w.Text = "$($With[1])"; $w.Who = $With[2]; return }
-        if ("$Script" -eq "$script:PlacementEndScript") { $w.Steps.Add('end'); if ($w.EndFails) { throw $w.EndFails }; return }
+        if ("$Script" -eq "$script:PlacementEndScript") { $w.Ends = $With; $w.Steps.Add('end'); if ($w.EndFails) { throw $w.EndFails }; return }
         if ("$Script" -ne "$script:PlacementReadScript") { throw 'test guard: another script was sent to a server' }
         $w.Steps.Add('read')
-        $next = ''
+        $next = "$($w.Then)"
         if ($w.Answers.Count -gt 0) { $next = $w.Answers.Dequeue() }
+        $global:HVPlc.Clock += $w.LookTakes
         if ($next -eq 'broken') { throw 'The connection was closed.' }
-        return $next
+        if ($next -like '{*') { return @{ State = 'gone'; Result = ''; Answer = $next } }
+        return @{ State = $next; Result = '3221225786'; Answer = '' }
     }
     # What Microsoft's commands of the stand-in were asked, in their order.
     function script:Get-PlcCalls {
@@ -74,7 +76,9 @@ function Invoke-Command { [CmdletBinding()] param([string]$ComputerName, [script
         param([scriptblock]$Script, [string]$Node = 'RUN-N1')
         $file = Join-Path $script:PlcAt 'answer.json'
         $shell = [powershell]::Create()
-        try { $null = $shell.AddScript((Get-PlacementTaskText -Script $Script -Node $Node -File $file)).Invoke() }
+        $away = "function Unregister-ScheduledTask { [CmdletBinding()] param([string]`$TaskName, [switch]`$Confirm) " +
+            "[System.IO.File]::WriteAllText('$script:PlcAt\away.txt', `"`$TaskName `$([System.IO.File]::Exists('$file'))`") }`n"
+        try { $null = $shell.AddScript($away + (Get-PlacementTaskText -Script $Script -Node $Node -File $file -Id 'the-task')).Invoke() }
         finally { $shell.Dispose() }
         return ([System.IO.File]::ReadAllText($file) | ConvertFrom-Json)
     }
@@ -113,15 +117,17 @@ Describe 'The VM placement: what runs on the node' {
         Set-PlcModule -Nodes @('run-n1', 'run-n2') -Fails 'out RUN-N1'
         $env:PSModulePath = "$script:PlcAt$([System.IO.Path]::PathSeparator)$script:ModulesWere"
         "$((Invoke-PlcTaskText -Script $script:PlacementOutScript).Error)" | Should -Be 'Access is denied.'
+        [System.IO.File]::ReadAllText((Join-Path $script:PlcAt 'away.txt')) | Should -Be 'the-task True' -Because 'its last act takes the task away'
     }
 }
 
 Describe 'The VM placement: the task on the node, seen from the wizard' {
     BeforeEach {
         Reset-HV; Install-HVMocks
-        $global:HVPlc = @{ Steps = [System.Collections.Generic.List[string]]::new(); Text = ''; EndFails = ''
-            Answers = [System.Collections.Generic.Queue[string]]::new() }
-        Mock Start-Sleep { }
+        $global:HVPlc = @{ Steps = [System.Collections.Generic.List[string]]::new(); Text = ''; EndFails = ''; Then = 'Running'
+            Clock = 0; LookTakes = 0; Ends = @(); Answers = [System.Collections.Generic.Queue[string]]::new() }
+        Mock Start-Sleep { $global:HVPlc.Clock += $Seconds }
+        Mock Get-PlacementSeconds { $global:HVPlc.Clock }
         Mock Invoke-ChapterTwoOnServer { Get-PlcServerAnswer -Script $Script -With $Arguments }
         $secret = ConvertTo-SecureString -String 'Pass-word-of-the-test-1' -AsPlainText -Force
         $script:Account = New-Object System.Management.Automation.PSCredential('CORP\cluster-admin', $secret)
@@ -131,7 +137,7 @@ Describe 'The VM placement: the task on the node, seen from the wizard' {
     # back the nodes, takes the task away, and the text that is sent holds no password; So that a short break of the
     # connection does not end Microsoft's command; As measured by the steps, the answer and the text.
     It 'S-DPLC-3: the wizard waits for the answer, survives a look that fails, and takes the task away' {
-        foreach ($one in '', 'broken', '{"Nodes":["run-n2"],"Error":""}') { $global:HVPlc.Answers.Enqueue($one) }
+        foreach ($one in 'Running', 'broken', '{"Nodes":["run-n2"],"Error":""}') { $global:HVPlc.Answers.Enqueue($one) }
         @(Invoke-ChapterTwoPlacementOut -Via 'RUN-N2' -Node 'RUN-N1' -Account $script:Account) | Should -Be @('run-n2')
         ($global:HVPlc.Steps -join ',') | Should -Be 'start,read,read,read,end'
         $global:HVPlc.Who.UserName | Should -Be 'CORP\cluster-admin'
@@ -141,25 +147,48 @@ Describe 'The VM placement: the task on the node, seen from the wizard' {
     }
 
     # Given a command that never ends, and one that ends with a reason; When the wizard waits; Then the first is ended after
-    # the time that is set, and both fail with the reason, with the task taken away; So that the wizard never hangs; As
+    # the time that is set, and both fail with the reason, with the task taken away; and looks that take long, for the node does not
+    # answer, do not stretch that time, and a line says that it could not be asked; So that the wizard never hangs; As
     # measured by the message, the number of looks and the last step.
     It 'S-DPLC-4: a command that never ends is ended after the time that is set, and a failed one gives its reason' {
         { Invoke-ChapterTwoPlacementIn -Via 'RUN-N2' -Node 'RUN-N1' -Account $script:Account } |
             Should -Throw "Microsoft's command did not end within 20 minutes, and was ended"
         @($global:HVPlc.Steps | Where-Object { $_ -eq 'read' }).Count | Should -Be 240
         $global:HVPlc.Steps[-1] | Should -Be 'end'
+        $global:HVPlc.Clock = 0; $global:HVPlc.LookTakes = 55; $global:HVPlc.Then = 'broken'; $global:HVPlc.Steps.Clear()
+        { Invoke-ChapterTwoPlacementIn -Via 'RUN-N2' -Node 'RUN-N1' -Account $script:Account } | Should -Throw '*did not end within 20 minutes*'
+        @($global:HVPlc.Steps | Where-Object { $_ -eq 'read' }).Count | Should -Be 20 -Because 'looks that take long count towards the time'
+        Get-PlcText | Should -Match 'INFO RUN-N2 could not be asked just now whether Microsoft''s command still works'
+        $global:HVPlc.Clock = 0
         $global:HVPlc.Answers.Enqueue('{"Nodes":[],"Error":"Access is denied."}')
         { Invoke-ChapterTwoPlacementIn -Via 'RUN-N2' -Node 'RUN-N1' -Account $script:Account } | Should -Throw 'Access is denied.'
         $global:HVPlc.Steps[-1] | Should -Be 'end'
     }
 
     # Given a task that cannot be taken away; When the command has ended well; Then its answer stands, and a line names the
-    # task and the server; So that nothing is left behind without a word; As measured by the answer and the line.
+    # task, the server and when Windows removes it; and When the command did not end either; Then it is not said to be
+    # ended; So that nothing is left behind without a word; As measured by the answer, the line and the message.
     It 'S-DPLC-5: a task that cannot be taken away is named in a line' {
         $global:HVPlc.EndFails = 'Access is denied.'
         $global:HVPlc.Answers.Enqueue('{"Nodes":["run-n2"],"Error":""}')
         @(Invoke-ChapterTwoPlacementOut -Via 'RUN-N2' -Node 'RUN-N1' -Account $script:Account) | Should -Be @('run-n2')
-        Get-PlcText | Should -Match 'WARN The task HyperV-Node-Setup-[0-9a-f]{12} could not be taken away on RUN-N2'
+        Get-PlcText | Should -Match 'WARN The task HyperV-Node-Setup-[0-9a-f]{12} could not be taken away on RUN-N2\. Windows removes it there by itself'
+        { Invoke-ChapterTwoPlacementOut -Via 'RUN-N2' -Node 'RUN-N1' -Account $script:Account } |
+            Should -Throw "Microsoft's command did not end within 20 minutes, and could not be ended: it may still work on RUN-N2"
+    }
+
+    # Given a task that is not running any more and left no answer, or an answer without a node; When the wizard waits;
+    # Then the first fails after the second look, with the result that Windows gives, and the second says that the
+    # placement was not read; So that nobody waits twenty minutes for a command that is dead, and a read that failed is no
+    # success; As measured by the messages and the number of looks.
+    It 'S-DPLC-10: a task that died is said after two looks, and an answer without a node is no answer' {
+        $global:HVPlc.Then = 'Ready'
+        { Invoke-ChapterTwoPlacementOut -Via 'RUN-N2' -Node 'RUN-N1' -Account $script:Account } |
+            Should -Throw "the task for Microsoft's command does not run on RUN-N2, and left no answer (Windows: task ready, result 0xC000013A)"
+        ($global:HVPlc.Steps -join ',') | Should -Be 'start,read,read,end'
+        $global:HVPlc.Answers.Enqueue('{"Nodes":[""],"Error":""}')
+        { Invoke-ChapterTwoPlacementOut -Via 'RUN-N2' -Node 'RUN-N1' -Account $script:Account } |
+            Should -Throw 'Microsoft''s command ended, and the nodes of the VM placement could not be read after it'
     }
 }
 
@@ -237,7 +266,8 @@ Describe 'The VM placement: the account that is typed' {
     }
 
     # Given Enter at the name; a wrong password twice; and no password; When the account is asked; Then Enter takes the
-    # account that runs the wizard, two wrong passwords end the question, and no password signs in nowhere; So that no
+    # account that runs the wizard, two wrong passwords end the question, no password signs in nowhere, and a name without
+    # its domain is not taken; So that no
     # account is locked out by the wizard; As measured by the answer, and by how often it asked and signed in.
     It 'S-DPLC-9: Enter takes the own account; two wrong passwords, or none, give no account' {
         Set-HVCanAsk $true
@@ -251,6 +281,9 @@ Describe 'The VM placement: the account that is typed' {
         $global:HVPlc.Names.Enqueue('CORP\other')
         Read-PlacementAccount -Via 'RUN-N2' -Node 'RUN-N1' | Should -BeNullOrEmpty
         @($global:HVPlc.Roots).Count | Should -Be 3
+        foreach ($one in 1, 2) { $global:HVPlc.Names.Enqueue('admin') }
+        Read-PlacementAccount -Via 'RUN-N2' -Node 'RUN-N1' | Should -BeNullOrEmpty
+        $global:HVPlc.Asked | Should -Be 4 -Because 'no password is asked for a name without its domain'
         Set-HVCanAsk $false
         Read-PlacementAccount -Via 'RUN-N2' -Node 'RUN-N1' | Should -BeNullOrEmpty
         $global:HVPlc.Asked | Should -Be 4

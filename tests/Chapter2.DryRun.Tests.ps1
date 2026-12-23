@@ -204,7 +204,7 @@ Describe 'Chapter 2 as a dry run' {
             'Give/Accounts.ps1' = @('Set-AzContext'); 'Give/Subscription.ps1' = @('New-AzResourceGroup', 'Register-AzResourceProvider')
             'Give/Roles.ps1' = @('New-AzRoleAssignment'); 'Parameters/File.ps1' = @('Add-Member', 'Move-Item')
             'Give/Servers.ps1' = @('Add-ChapterTwoServerAdmin', 'Add-LocalGroupMember', 'Grant-ChapterTwoClusterFull', 'Grant-ClusterAccess')
-            'Server/Read.ps1' = @('Invoke-Command')
+            'Server/Read.ps1' = @($global:HVServerMay)
             'Server/Checker.ps1' = @('Invoke-AzStackHciConnectivityValidation', 'Invoke-AzStackHciHardwareValidation', 'New-PSSession', 'Remove-PSSession')
             'Idrac/Open.ps1' = @('Enable-IdracTls', 'Invoke-IdracRequest', 'New-IdracSession')
             'Cables/Read.ps1' = @('Disable-NetLldpAgent', 'Enable-NetLldpAgent')

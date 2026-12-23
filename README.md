@@ -615,9 +615,11 @@ a server in the field, and each is a line that the wizard reads before it acts:
   on the way:
   - **A move that was cut off is found again.** A window that closes while step 16 copies a VM leaves that
     VM off and without its cluster role. The first page now says so in the line of step 16 ("broken off: the
-    move of <VM> did not end"), and the step says under its lists what is left of it, with the commands that
-    put it right: start the VM, give it its role back, remove the part of the copy. Before a copy starts, the
-    task says what a closed window would leave behind.
+    move of <VM> did not end"), and the scan (task 16.2, also when no VM is left to mark), the page and the list
+    say what is left of it, with the commands that put it right: start the VM, give it its role back, remove the
+    part of the copy. That stays so until it is put right, or a later run has moved the VM: a second try that
+    fails hides nothing. A VM that is not moved then is offered back to the care of its cluster. Before a copy
+    starts, the task says what a closed window would leave behind.
   - **What the old cluster role carried is written down.** A VM gets a new role on the new cluster. The task
     and the record name what the old one carried (priority, preferred owners, anti-affinity, failover
     settings), and the step says what is to be set again by hand.
@@ -640,7 +642,9 @@ a server in the field, and each is a line that the wizard reads before it acts:
     Microsoft's command for the first ended with "Access is denied", and the one for the second never ended,
     also not with Ctrl+C: both go on from one node to the other, which a remote session may not do. The tasks
     11.4 and 11.6 now ask for an account that is an administrator of both nodes, and its password (not shown,
-    not saved), and run the command as a task of Windows that is taken away again, for 20 minutes at most.
+    and not saved by the wizard), and run the command as a task of Windows, for 20 minutes at most. Windows
+    holds the password while that task is there. The task takes itself away at its end, also when the window of
+    the wizard was closed, and Windows removes one that is left, 25 minutes after its start.
     What an earlier try left on the node is cleared first. Without a password the node is paused or resumed all
     the same, and the row says what is open. **With 2.7.0 and earlier, answer no in task 11.4.**
   - **The names of the old cluster are not proposed for the new one.** When step 9 gets another cluster name,

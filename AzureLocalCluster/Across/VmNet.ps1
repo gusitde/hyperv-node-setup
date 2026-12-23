@@ -66,7 +66,7 @@ function Read-AcrossNetNow {
     $Ctx.NetLost = ''
     $node = $Ctx.Scan.Node
     $state = "$((Get-MoveVM -Id $Ctx.Id -Fqdn "$($node.Fqdn)").State)"
-    foreach ($line in @(Get-MoveVerifyWarnings -Row $Ctx.Row -Plan $Ctx.Plan -Way 'to the cluster')) { Write-Line 'WARN' $line }
+    foreach ($line in @(Get-MoveVerifyWarnings -Row $Ctx.Row -Plan $Ctx.Plan -Way 'to the cluster')) { Write-LineCommand 'WARN' $line }
     if ($state -ne 'Running' -or @($Ctx.IpsBefore).Count -eq 0) { return }
     $probe = @{ Name = $Ctx.Name; Id = $Ctx.Id; Answer = $Ctx.Answer; Net = ''; Plan = $Ctx.Plan; Row = $Ctx.Row; Node = $node; Run = @{ Cfg = $Ctx.Cfg } }
     $Ctx.NetLost = Get-AcrossNetWrong -Ctx $Ctx -Probe $probe

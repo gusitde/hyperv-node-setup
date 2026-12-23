@@ -16,6 +16,7 @@
 #   Shut                                         the run's answer to the shut-down of running VMs (Confirm-AcrossRows)
 #   IpsBefore, Answer, NetLost                   its addresses before the move, the one that answered a ping then, and
 #                                                what task V.5 found wrong with its network, or '' (Across/VmNet.ps1)
+#   Cut, RoleLost                                what an earlier run of this step that was cut off left (Across/Carry.ps1)
 
 # The context of one VM.
 function New-AcrossVmCtx {
@@ -25,7 +26,7 @@ function New-AcrossVmCtx {
         Chosen = $Run.Chosen; Plan = $null; Role = $null; Reasons = @(); Entry = $null; RoleRemoved = $false; Started = $false; Seconds = 0
         StateBefore = "$($Row.state)"; Name = "$($Row.name)"; Id = "$($Row.id)"; Moved = $false; CareOn = $false; Where = $null
         BeatBefore = ''; FromFolder = ''; Verified = $false; KeptLeft = $null; Folders = @(); Shut = ($Run.Shut -ne $false); NotSet = @()
-        IpsBefore = @(); Answer = ''; NetLost = '' }
+        IpsBefore = @(); Answer = ''; NetLost = ''; Cut = $null; RoleLost = $false }
 }
 
 # Why a task after V.1 is left out, or '': task V.1 did not read the VM, or it found what stops the move.

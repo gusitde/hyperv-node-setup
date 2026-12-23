@@ -12,7 +12,7 @@ $global:HVAcrossOwn = @('Invoke-AcrossScanStep', 'Set-AcrossPlace', 'New-AcrossN
     'Set-AcrossGoText', 'New-AcrossVmCtx', 'New-AcrossCheckStep', 'New-AcrossCareOffStep', 'New-AcrossGoStep', 'New-AcrossCareOnStep',
     'New-AcrossVerifyStep', 'New-AcrossPutBackStep', 'New-AcrossPlan', 'New-MovePlan', 'Set-MoveCopyPlan', 'Invoke-AcrossCheck',
     'Invoke-AcrossCareOff', 'Invoke-AcrossGo', 'Invoke-AcrossCareOn', 'New-AcrossStartStep', 'New-AcrossOldStep', 'Set-AcrossOldText',
-    'Add-AcrossFolderHint')
+    'Add-AcrossFolderHint', 'Set-AcrossCarried')
 # May: the four parts of step 16 that call what changes something, each call after the question of its task: the
 # cluster commands are installed on this server (task 16.1); the cluster role of a VM is removed in the cluster it
 # leaves (task V.2), the VM is moved by the move by copy (task V.3), and a role is made for it in the cluster that

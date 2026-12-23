@@ -23,7 +23,7 @@ BeforeAll {
         $global:HVAcross.Rows = @($global:HVAcross.Rows) + @($row)
     }
     # The record of a run that was cut off while it copied APP-VM-01, which ran before; the VM is off on AZL-N1 now.
-    # With -Later a second run of the step ended a move of that VM: it said then what was left of the first.
+    # With -Later a second run of the step moved that VM: what it is now, that run left.
     function script:Set-AcrossCutOff {
         param([string]$State = 'Running', [switch]$Later)
         $row = @($global:HVAcross.Rows | Where-Object { $_.name -eq 'APP-VM-01' })[0]
@@ -33,7 +33,7 @@ BeforeAll {
             toCluster = 'AZL-NEW'; toNode = 'AZN-01'; toFolder = $script:Folder; startedAt = '2026-12-20T10:00:00Z'; endedAt = ''; result = 'started'
             state = $State; role = 'APP-VM-01'; seconds = 0; kept = @() }
         $moves = @($entry)
-        if ($Later) { $moves += [ordered]@{ id = $script:One; name = 'APP-VM-01'; endedAt = '2026-12-20T12:20:00Z'; result = 'not moved'; kept = @() } }
+        if ($Later) { $moves += [ordered]@{ id = $script:One; name = 'APP-VM-01'; endedAt = '2026-12-20T12:20:00Z'; result = 'moved by copy'; kept = @() } }
         [System.IO.File]::WriteAllText((Join-Path (Get-HVFolder) 'HyperV-Node.cluster-moves.json'), ([ordered]@{ moves = $moves } | ConvertTo-Json -Depth 6))
     }
 }
@@ -80,7 +80,7 @@ Describe 'Step 16: what is said of a VM is true for it' {
 
     # Given APP-VM-01 ran, and a run was cut off after it had shut the VM down for its copy; When a later run has moved
     # the VM; Then task V.6 says that it ran until that move was cut off, and not that it may be off on purpose; and
-    # Given a VM that was off before that run too, or one that a later run of the step has ended its move of; Then the
+    # Given a VM that was off before that run too, or one that a later run of the step has moved since; Then the
     # task says that it was off before its move; So that nobody leaves a VM down that only the wizard had turned off; As
     # measured by the question and the text of the task.
     It 'S-ACROSS-40: a VM that a move that was cut off had shut down is not called off on purpose' {

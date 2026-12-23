@@ -3,6 +3,7 @@
 # Written by tools/build_release.py --parts; do not edit it by hand.
 @{
     Parts = @(
+        'Across/Carry.ps1',
         'Across/Left.ps1',
         'Across/Lines.ps1',
         'Across/MoveStep.ps1',

@@ -64,9 +64,11 @@ function Write-AcrossPlan {
     Write-Line 'INFO' "The folder on $($plan.ToLabel): $($plan.Folder)"
     foreach ($line in @(Get-MoveCardLines -Plan $plan)) { Write-Line 'INFO' "$line" }
     $role = "it has no cluster role in $($Ctx.Scan.From.Name)"
+    $carries = 'That role carries'
+    if ($Ctx.RoleLost) { $role += ": $(Get-AcrossRoleWhy -Ctx $Ctx)"; $carries = 'That role carried' }
     if ("$($Ctx.Role.State)" -eq 'role') { $role = "its cluster role in $($Ctx.Scan.From.Name) is '$($Ctx.Role.Group.Name)' ($($Ctx.Role.Group.State))" }
     Write-Line 'INFO' "$($Ctx.Name) is $("$($Ctx.Row.state)".ToLowerInvariant()) on $($Ctx.Node.Name); $role."
-    if ($Ctx.Role.Group) { Write-Line 'INFO' "That role carries: $(Get-MoveGroupCarries -Group $Ctx.Role.Group)." }
+    if ($Ctx.Role.Group) { Write-Line 'INFO' "${carries}: $(Get-MoveGroupCarries -Group $Ctx.Role.Group)." }
     foreach ($why in @($Ctx.Reasons)) { Write-Line 'WARN' "Stops the move: $why" }
 }
 
@@ -86,6 +88,7 @@ function Invoke-AcrossCheck {
     $plan = New-AcrossPlan -Ctx $Ctx -Vm $vm
     $Ctx.Reasons = @(Get-AcrossCheckReasons -Ctx $Ctx -Plan $plan)
     $Ctx.Plan = $plan
+    Set-AcrossCarried -Ctx $Ctx
     Write-AcrossPlan -Ctx $Ctx
     if ($Ctx.Reasons.Count -eq 0) { Read-AcrossNetBefore -Ctx $Ctx }
 }
@@ -107,7 +110,7 @@ function Set-AcrossEntry {
     if ($Ctx.Entry) { return }
     $group = $null
     if ($Ctx.Role) { $group = $Ctx.Role.Group }
-    $Ctx.Entry = Add-AcrossEntry -Scan $Ctx.Scan -Plan $Ctx.Plan -Group $group
+    $Ctx.Entry = Add-AcrossEntry -Scan $Ctx.Scan -Plan $Ctx.Plan -Group $group -State (Get-AcrossStateFirst -Ctx $Ctx)
 }
 
 # The work of task V.2: the entry of the record first, then the role is removed, and Hyper-V on the node is waited
@@ -164,9 +167,7 @@ function Test-AcrossGo {
 # The work of task V.4: the role is made under the name of the old role, or of the VM when it had none.
 function Invoke-AcrossCareOn {
     param($Ctx)
-    $name = "$($Ctx.Name)"
-    if ($Ctx.Role -and $Ctx.Role.Group -and "$($Ctx.Role.Group.Name)") { $name = "$($Ctx.Role.Group.Name)" }
-    Add-ClusterVMRole -Cluster "$($Ctx.Scan.To.Address)" -Id $Ctx.Id -Name $name
+    Add-ClusterVMRole -Cluster "$($Ctx.Scan.To.Address)" -Id $Ctx.Id -Name (Get-AcrossRoleName -Ctx $Ctx)
 }
 
 # What the new role of the VM ($Group, read back) lacks of what its old role carried, said in one line and kept for

@@ -62,6 +62,19 @@ function Write-Line {
     Write-DetailLog -Kind 'LINE' -Text ('{0,-5} {1}' -f $Status, $Text)
 }
 
+# A line that ends with a command for the person at the window ('... : Get-VM ...'). When the line does not fit the
+# window, the command stands alone below its text, unbroken, so that it can be copied as it stands (Core/Window.ps1).
+function Write-LineCommand {
+    param([string]$Status, [string]$Text)
+    $width = Get-ConsoleWidth
+    $at = [regex]::Match($Text, ': (?=(Add|Get|Start)-[A-Z][A-Za-z]+ -)')
+    if ($width -eq 0 -or -not $at.Success -or $Text.Length + 8 -le $width) { Write-Line $Status $Text; return }
+    $command = $Text.Substring($at.Index + 2)
+    Write-Line $Status $Text.Substring(0, $at.Index + 1)
+    Write-Host ('        ' + (ConvertTo-ShownText $command)) -ForegroundColor DarkCyan
+    Write-DetailLog -Kind 'LINE' -Text $command
+}
+
 # A table. Every cell is cleaned before the table is formatted: a carriage return in a cell must not
 # reach the console, where it would write over the start of its row. A table that is wider than the window is shown
 # with narrower columns (Get-TableColumns); the detail log always gets it as wide as it is.

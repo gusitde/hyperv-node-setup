@@ -1,7 +1,7 @@
 # Task 16.4 for real: the moves. It works from what task 16.2 read in this run. The VMs are marked in the list and
 # never typed; one question covers the shut-down of the running ones; on a cluster where Azure Local's cloud layer
 # runs, each VM is confirmed on its own with the typed word yes; the switch for a switch name that the node lacks is
-# chosen once. Then the VMs move one at a time, in the order of the list, each through its own tasks V.1 to V.5
+# chosen once. Then the VMs move one at a time, in the order of the list, each through its own tasks V.1 to V.7
 # (Across/VmSteps.ps1). After a VM that failed no further VM is started.
 
 # What is said under the question about the running VMs.

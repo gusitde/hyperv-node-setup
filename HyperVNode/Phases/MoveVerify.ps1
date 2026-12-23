@@ -189,7 +189,7 @@ function Invoke-MoveVerify {
     if ($Id -eq 'O.4') { $there = "$($Ctx.Node.Fqdn)"; $from = ''; $fromText = 'this server' }
     Assert-MoveMacs -Ctx $Ctx -Fqdn $there -Before @($Ctx.Row.cards)
     # The WARN lines and the folder come before the ping: a lost network fails the task, and they still matter then.
-    foreach ($line in @(Get-MoveVerifyWarnings -Row $Ctx.Row -Plan $Ctx.Plan -Way $Ctx.Way)) { Write-Line 'WARN' $line }
+    foreach ($line in @(Get-MoveVerifyWarnings -Row $Ctx.Row -Plan $Ctx.Plan -Way $Ctx.Way)) { Write-LineCommand 'WARN' $line }
     if ($Ctx.Way -eq 'to this server') { Write-MoveStartLine -Ctx $Ctx }
     $old = @{ Copy = ("$($Ctx.Plan.Method)" -eq 'copy'); Kept = [bool]$Ctx.Plan.Keep; Stayed = (@($Ctx.Plan.Kept | Where-Object { $_ }).Count -gt 0) }
     Write-MoveLeftFolder -Fqdn $from -Path "$($Ctx.Row.path)" -Where $fromText @old

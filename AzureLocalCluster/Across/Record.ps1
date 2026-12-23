@@ -71,14 +71,15 @@ function Save-AcrossRecord {
 }
 
 # The entry of a move that is about to begin: written into the record and read back before anything is changed
-# for the VM. $Group is its cluster role as the cluster shows it now (Get-ClusterVMGroup), or $null. Returns the
+# for the VM. $Group is its cluster role as the cluster shows it now (Get-ClusterVMGroup), or as an earlier run that was
+# cut off noted it, or $null; $State is the state that the VM had before anything was done to it (Across/Carry.ps1). Returns the
 # entry as the record holds it. Throws when the record cannot be written or does not hold the entry afterwards: then
 # nothing was changed.
 function Add-AcrossEntry {
-    param($Scan, $Plan, $Group)
+    param($Scan, $Plan, $Group, [string]$State)
     $entry = [ordered]@{ id = "$($Plan.Row.id)"; name = "$($Plan.Row.name)"; fromCluster = "$($Scan.From.Name)"; fromNode = "$($Plan.FromLabel)"
         fromFolder = "$($Plan.Row.path)"; toCluster = "$($Scan.To.Name)"; toNode = "$($Plan.ToLabel)"; toFolder = "$($Plan.Folder)"
-        startedAt = (Get-AcrossNow); endedAt = ''; result = 'started'; state = "$($Plan.Row.state)"; role = "$($Group.Name)"; seconds = 0
+        startedAt = (Get-AcrossNow); endedAt = ''; result = 'started'; state = $State; role = "$($Group.Name)"; seconds = 0
         kept = @(); group = (ConvertTo-MoveGroupFacts -Group $Group) }
     $record = Read-AcrossRecord
     $record.Moves = @($record.Moves) + @($entry)

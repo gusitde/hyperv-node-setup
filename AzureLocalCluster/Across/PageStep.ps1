@@ -41,16 +41,19 @@ function Get-AcrossPageMeta {
 
 # The page as a file: the two systems and the place, then the VMs. Returns its path.
 function Write-AcrossPage {
-    param($Scan, [object[]]$Lines, [object[]]$VmLines)
+    param($Scan, [object[]]$Lines, [object[]]$VmLines, [object[]]$Left)
     $place = "$($Scan.Node.Name), volume $($Scan.Volume.Path)"
     $systems = @{ Title = 'The two systems and the place'; Lines = $Lines; Rows = @(Get-AcrossNodeRows -Scan $Scan)
         Note = "The VMs leave $($Scan.From.Name) and go to $($Scan.To.Name): to $place. A VM moves by copy, shut down, one at a time." }
     $vms = @{ Title = 'The VMs'; Lines = $VmLines; Rows = @(Get-AcrossVmRows -Scan $Scan)
         Note = ('Every VM is judged alone against the place. A line that reads MISSING keeps its VM out of the list until it is set right; ' +
             'a line that reads NOT CHECKED is settled when the VM is moved, or stops its move then.') }
+    $parts = @($systems, $vms)
+    $note = 'An earlier run of step 16 was cut off while it moved these VMs. This is how each of them is now, and what can be done.'
+    if (@($Left).Count -gt 0) { $parts = @(@{ Title = 'Moves that did not end'; Lines = $Left; Rows = @(); Note = $note }) + $parts }
     $head = @{ Kind = 'MOVE BETWEEN TWO SYSTEMS'; Title = "The move from $($Scan.From.Name) to $($Scan.To.Name): which VMs can move"
         Meta = (Get-AcrossPageMeta); Open = 'has a warning, or could not be read' }
-    return (Write-ReportPage -Name $script:AcrossPageName -Html (Get-ReportPageHtml -Page $head -Parts @($systems, $vms)))
+    return (Write-ReportPage -Name $script:AcrossPageName -Html (Get-ReportPageHtml -Page $head -Parts $parts))
 }
 
 # The work of the task: the lines of the scan and one line for each VM, as one page, written and shown.
@@ -59,8 +62,9 @@ function Invoke-AcrossPageStep {
     $scan = $Ctx.Across
     $lines = @(Get-AcrossLines -Scan $scan)
     $vmLines = @(Get-AcrossVmLines -Scan $scan)
-    $Step.Data.Page = Write-AcrossPage -Scan $scan -Lines $lines -VmLines $vmLines
-    $Step.Data.Lines = @($lines + $vmLines)
+    $left = @(Get-AcrossLeftLines -Scan $scan)
+    $Step.Data.Page = Write-AcrossPage -Scan $scan -Lines $lines -VmLines $vmLines -Left $left
+    $Step.Data.Lines = @($left + $lines + $vmLines)
     $Step.Data.Vms = @($scan.Rows).Count
     Write-Line 'OK' "The page is in $($Step.Data.Page)"
     Write-Line 'INFO' 'Hand it to the people who own the VMs: it says which VMs can move, and what is held against the others.'
