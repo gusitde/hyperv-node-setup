@@ -136,13 +136,16 @@
         },
         @{
             Id = '15.5'; Name = 'Verify'
-            Marks = @()
+            Marks = @(
+                'WRITES ONE FILE'
+            )
             What = @(
                 'reads what the formed cluster shows, in seven lines. In Azure: the deployment says',
                 'Succeeded, the cluster is connected, its place for VMs and its bridge to Azure are there. On',
                 'the server: every node is up, the pool and every volume are healthy. With two servers an',
                 'eighth line reads the witness. A line that cannot be read says so, and is never taken for a',
-                'good one.'
+                'good one. When Azure says that the cluster is formed, the parameters file gets a note of it:',
+                'from then on steps 13 and 14 refuse the servers of this cluster.'
             )
             Why = @(
                 'a deployment that says Succeeded is proven by what the cluster and Azure show.'

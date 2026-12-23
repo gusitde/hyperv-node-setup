@@ -9,7 +9,9 @@
     Lead = @(
         'The server gets the Azure Local system. Nobody stands at the server: the loaner speaks to',
         'its iDRAC, offers the install image, waits for Windows Setup without touching it, and',
-        'registers the new system with Azure. Name, address and iDRAC come from the parameters file.'
+        'registers the new system with Azure. Name, address and iDRAC come from the parameters file.',
+        'Before each task that changes the server, the wizard asks whether it may be taken, also when',
+        'it is switched off: a node of the new cluster is never installed again from here.'
     )
     Back = @(
         'None once Windows Setup has begun: the old system of the server is gone then. A failed',
@@ -20,12 +22,14 @@
             Id = '14.1'; Name = 'iDRAC'
             Marks = @()
             What = @(
-                'asks which server of the parameters file is installed, takes the address of its iDRAC from',
-                'that file, shows the fingerprint of the certificate that the iDRAC carries and asks whether',
-                'to go on with it. Before a password is typed, the iDRAC must name the service tag that the',
-                'parameters file names for this server. Then it asks for the user name and the password (not',
-                'shown, not logged, not saved) and reads model, service tag, health and power from the',
-                'server''s own page. The step signs out of the iDRAC when it ends.'
+                'asks which server of the parameters file is installed. A node of the new cluster, and a node',
+                'of an old cluster that neither step 11 paused nor step 17 released, end the step here. Then',
+                'it takes the address of its iDRAC from that file, shows the fingerprint of the certificate',
+                'that the iDRAC carries and asks whether to go on with it. Before a password is typed, the',
+                'iDRAC must name the service tag that the parameters file names for this server. Then it asks',
+                'for the user name and the password (not shown, not logged, not saved) and reads model,',
+                'service tag, health and power from the server''s own page. The step signs out of the iDRAC',
+                'when it ends.'
             )
             Why = @(
                 'every later task acts on this server through its iDRAC. A wrong address would install the',
@@ -78,23 +82,23 @@
             What = @(
                 'the server is switched off through its iDRAC, after its service tag was typed. Before the',
                 'question the server is read once more, under the name it had when step 13 read it. A server',
-                'that still has VMs, and a node of a running cluster that is not paused (step 11), are',
-                'never switched off from here; a name that now reaches another server fails the task. A',
-                'system that answers is asked to shut down, and the task waits, ten minutes at most. When it',
-                'is still on then (a person signed in to it can hold the request), its service tag is asked',
-                'again, and Windows is told from inside to close its programs, sign out who is signed in and',
-                'shut down, as from its own menu: no power cut; without that tag it is left running. Just',
-                'before, the server proves once more that it has that service tag and no VM; one that does',
-                'not is not shut down, and the task fails. A remote session that breaks as Windows goes down',
-                'is no failure: the power of the server decides. The same read tells which of the disks of',
-                'the server is the boot mirror, and the number is kept: the install goes to that disk. A',
-                'system that does not answer cannot be read: the task shows a picture of its screen, says',
-                'that nobody read it, and asks it to shut down all the same; it is not forced either, because',
-                'it may still carry VMs. One case alone ends in a hard switch-off, two minutes after the',
-                'server was asked: within the last day an install of this wizard began on the server and has',
-                'not ended. It began when Windows Setup read the system image, which it does only after the',
-                'old system was cleaned from the boot mirror: what runs there is the installer. A server that',
-                'is off is left as it is.'
+                'that still has VMs, a node of the new cluster, and a node of an old cluster that is neither',
+                'paused (step 11) nor released (step 17), are never switched off from here; a name that now',
+                'reaches another server fails the task. A system that answers is asked to shut down, and the',
+                'task waits, ten minutes at most. When it is still on then (a person signed in to it can hold',
+                'the request), its service tag is asked again, and Windows is told from inside to close its',
+                'programs, sign out who is signed in and shut down, as from its own menu: no power cut;',
+                'without that tag it is left running. Just before, the server proves once more that it has',
+                'that service tag and no VM; one that does not is not shut down, and the task fails. A remote',
+                'session that breaks as Windows goes down is no failure: the power of the server decides. The',
+                'same read tells which of the disks of the server is the boot mirror, and the number is kept:',
+                'the install goes to that disk. A system that does not answer cannot be read: the task shows',
+                'a picture of its screen, says that nobody read it, and asks it to shut down all the same; it',
+                'is not forced either, because it may still carry VMs. One case alone ends in a hard',
+                'switch-off, two minutes after the server was asked: within the last day an install of this',
+                'wizard began on the server and has not ended. It began when Windows Setup read the system',
+                'image, which it does only after the old system was cleaned from the boot mirror: what runs',
+                'there is the installer. A server that is off is left as it is.'
             )
             Why = @(
                 'the install starts the server from the install image, and that is done from a server that is',
@@ -174,14 +178,15 @@
                 'NO WAY BACK'
             )
             What = @(
-                'the server is told to start once from the virtual drive, and is switched on. Windows Setup',
-                'then runs alone, about 40 minutes with its own restarts: it replaces what is on the boot',
-                'mirror and touches no other drive. The wizard does not touch the server meanwhile. Once a',
-                'minute it says how much of the image the server has read, and takes a picture of its screen',
-                'through the iDRAC (the file is named). The task ends when the new system calls this server',
-                'under its planned name, or after 150 minutes without that call; it gives up after 15 minutes',
-                'when the iDRAC never read the image. However it ends, the server is told to start from its',
-                'own disk again, and the image is taken out of the virtual drive.'
+                'after the typed service tag the wizard asks once more whether the server may be taken. Then',
+                'it is told to start once from the virtual drive, and is switched on. Windows Setup then runs',
+                'alone, about 40 minutes with its own restarts: it replaces what is on the boot mirror and',
+                'touches no other drive. The wizard does not touch the server meanwhile. Once a minute it',
+                'says how much of the image the server has read, and takes a picture of its screen through',
+                'the iDRAC (the file is named). The task ends when the new system calls this server under its',
+                'planned name, or after 150 minutes without that call; it gives up after 15 minutes when the',
+                'iDRAC never read the image. However it ends, the server is told to start from its own disk',
+                'again, and the image is taken out of the virtual drive.'
             )
             Why = @(
                 'Windows Setup must not be interrupted: a restart from outside in the middle leaves a drive',
@@ -190,7 +195,8 @@
             )
             Risk = @(
                 'the old system of the server is gone when Windows Setup has begun. There is no way back to',
-                'it.'
+                'it. For a server that step 17 released, the volumes of the old cluster most likely go',
+                'offline for good with it.'
             )
             Command = 'iDRAC: start once from the virtual drive; ComputerSystem.Reset (On); then it watches'
             Shows = @()
@@ -234,18 +240,19 @@
                 'NO WAY BACK'
             )
             What = @(
-                'clears every data drive of the server, in the new system: Microsoft''s page clears the',
-                'drives after the install and before the registration. Never the disk that the system',
-                'started from, never the mirror of the boot card, never a USB drive, never a virtual drive',
-                'of the iDRAC and never a disk that another system lends to the server. What a cluster left',
-                'on the drives (its pool, its virtual disks) is removed first: Windows does not list a drive',
-                'that is still in a pool among its disks, so the table names it with its pool. A system that',
-                'is more than a fresh install is refused: a node of a cluster, a member of a domain, a',
-                'system that carries the database of a cluster. After the yes everything is read once more.',
-                'For a server that was the paused node of an old cluster, the drives hold its share of that',
-                'cluster''s storage: the task reads that cluster now, through another of its nodes, and',
-                'clears nothing unless every volume of it is online there. Drives that are empty already',
-                'leave the task out.'
+                'clears every data drive of the server, in the new system: Microsoft''s page clears the drives',
+                'after the install and before the registration. Never the disk that the system started from,',
+                'never the mirror of the boot card, never a USB drive, never a virtual drive of the iDRAC and',
+                'never a disk that another system lends to the server. What a cluster left on the drives (its',
+                'pool, its virtual disks) is removed first: Windows does not list a drive that is still in a',
+                'pool among its disks, so the table names it with its pool. A system that is more than a',
+                'fresh install is refused: a node of a cluster, a member of a domain, a system that carries',
+                'the database of a cluster. After the yes everything is read once more. For a server that was',
+                'the paused node of an old cluster, the drives hold its share of that cluster''s storage: the',
+                'task reads that cluster now, through another of its nodes, and clears nothing unless every',
+                'volume of it is online there. For a server that step 17 released that cluster is not asked',
+                'for its volumes: they were given up with the release. Drives that are empty already leave',
+                'the task out.'
             )
             Why = @(
                 'a new Azure Local system takes only empty drives. Its own readiness check fails on a drive',
