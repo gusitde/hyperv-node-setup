@@ -7,7 +7,8 @@ function New-ReportScan {
     return @{ Code = 0; Cluster = $cluster; Nodes = @(); Rows = @(); Volumes = @() }
 }
 
-# The entry of one cluster node in the report as the link shows it, before the node itself is read.
+# The entry of one cluster node in the report as the link shows it, before the node itself is read. twoEditions: this
+# host and the node run two editions of Windows (Windows Server and Azure Local), and VMs move between them by copy.
 function New-ReportNode {
     param($LinkNode, $HostFlag)
     return [ordered]@{
@@ -15,6 +16,7 @@ function New-ReportNode {
         port6600 = [bool]$LinkNode.Port6600; port445 = [bool]$LinkNode.Port445
         delegationTo = ($LinkNode.ToNodeMissing.Count -eq 0 -and $HostFlag)
         delegationFrom = ($LinkNode.FromNodeMissing.Count -eq 0 -and $LinkNode.NodeFlag)
+        twoEditions = [bool]$LinkNode.TwoEditions
         auth = ''; migrationOn = $false; anyNetwork = $true; networks = @(); versions = @(); switches = @(); latencyMs = $null; vms = 0
     }
 }
@@ -96,7 +98,7 @@ function Add-ReportNode {
 function Read-ReportCluster {
     param($Scan, $Cfg, $HostSide)
     if (-not $Cfg.ClusterName) { return }
-    Write-Line 'INFO' "Reading the cluster $($Cfg.ClusterName) ..."
+    Write-Line 'INFO' "Reading the cluster that answers as $($Cfg.ClusterName) ..."
     $link = Get-ClusterLink -Cfg $Cfg -Running $true
     if ($link.Error) {
         Write-Line 'FAIL' "The cluster: $($link.Error)"

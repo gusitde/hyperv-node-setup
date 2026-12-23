@@ -90,4 +90,17 @@ Describe 'Step 3: a node that could not be asked' {
         $n1 = @((Read-HVScanJson).nodes | Where-Object { $_.name -eq 'AZL-N1' })[0]
         $n1.delegationTo | Should -BeTrue
     }
+    # S-EDIT-3 The scan says of each node whether it runs the other edition of Windows.
+    # Given a cluster of Azure Local and this host with Windows Server, and then the same cluster with this host's own edition;
+    # When step 3 scans; Then each node of the scan file says twoEditions true, and then false; So that the report of step 4
+    # knows how a VM moves; As measured by the nodes of HyperV-Node.scan.json.
+    It 'S-EDIT-3: the scan file says of each node whether it and this host are two editions of Windows' {
+        Set-HVTwoEditions -W $global:HVWorld
+        Invoke-HVTestScan | Should -Be 0
+        @((Read-HVScanJson).nodes | Where-Object { $_.twoEditions -eq $true }).Count | Should -Be 3
+        Set-HVAnswers @('n')
+        Set-HVTwoEditions -W $global:HVWorld -HostSku 406
+        Invoke-HVTestScan | Should -Be 0
+        @((Read-HVScanJson).nodes | Where-Object { $_.twoEditions -eq $false }).Count | Should -Be 3
+    }
 }

@@ -81,5 +81,20 @@ Describe 'Report: the findings about the path' {
             $c = & $script:Checks (New-HVScanData -Nodes @(& $script:Node 'N1' @{ delegationFrom = $false }))
             (Find-HVScanCheck $c 'Path' 'delegation is not complete for N1')[0].level | Should -Be 'FAIL'
         }
+        # S-EDIT-2 The report asks for no delegation where no move uses it.
+        # Given a cluster of the other edition of Windows, without a delegation, with CredSSP on its node N1 and with its node N2
+        # down; When the findings of the report are made; Then the delegation is one PASS that says it is not needed, and there is
+        # no finding about a missing delegation or about CredSSP; So that nobody sets up step 2 for moves that go by copy; As
+        # measured by the findings of the area Path.
+        It 'S-EDIT-2: two editions of Windows: the delegation is not needed, and CredSSP is no finding' {
+            $n = @((& $script:Node 'N1' @{ twoEditions = $true; delegationTo = $false; delegationFrom = $false; auth = 'CredSSP' }),
+                (& $script:Node 'N2' @{ state = 'Down'; scanned = $false; auth = ''; delegationTo = $false; delegationFrom = $false }))
+            $c = & $script:Checks (New-HVScanData -Nodes $n)
+            $f = @(Find-HVScanCheck $c 'Path' 'delegation')
+            $f.Count | Should -Be 1
+            $f[0].level | Should -Be 'PASS'; $f[0].title | Should -Be 'Constrained delegation is not needed: VMs move by copy'
+            $f[0].detail | Should -Match 'two editions of Windows.+by copy.+Step 2 is not needed'
+            (Find-HVScanCheck $c 'Path' 'CredSSP').Count | Should -Be 0
+        }
     }
 }
