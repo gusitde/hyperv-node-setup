@@ -1,5 +1,5 @@
-# Step 16 of chapter 2, task 16.2 for real: the server that joins is compared with the cluster (S-ADD-10, S-ADD-11, S-ADD-24, S-ADD-25).
-# Every run is task 16.1 and then task 16.2, as the step runs them. Each line by itself, and the reads that fail, are in
+# Step 18 of chapter 2, task 18.2 for real: the server that joins is compared with the cluster (S-ADD-10, S-ADD-11, S-ADD-24, S-ADD-25).
+# Every run is task 18.1 and then task 18.2, as the step runs them. Each line by itself, and the reads that fail, are in
 # Chapter2.JoinLines.Tests.ps1. The stand-in: Helpers/Extra.JoinServer.ps1. No test reaches a real server, a real directory or Azure.
 # Fictional names only. ASCII only.
 
@@ -7,13 +7,13 @@ BeforeAll {
     . (Join-Path $PSScriptRoot 'Helpers/Load.ps1')
     $script:C2Root = Join-Path $global:HVRoot 'AzureLocalCluster'
     foreach ($part in @((Import-PowerShellDataFile -LiteralPath (Join-Path $script:C2Root 'Parts.psd1')).Parts)) { . (Join-Path $script:C2Root $part) }
-    # Tasks 16.1 and 16.2 in one run: the first cluster of the list, then the first server that is no node of it yet.
+    # Tasks 18.1 and 18.2 in one run: the first cluster of the list, then the first server that is no node of it yet.
     function script:Invoke-JoinRun {
-        param([string[]]$Answers = @('1', '1'), [string[]]$Ids = @('16.1', '16.2'))
+        param([string[]]$Answers = @('1', '1'), [string[]]$Ids = @('18.1', '18.2'))
         foreach ($list in $global:HVAnswers, $global:HVLines, $global:HVConsole, $global:HVPrompts, $global:HVFit.Asked) { $list.Clear() }
-        return (Invoke-HVEntryRun -Key 16 -Ids $Ids -Answers $Answers)
+        return (Invoke-HVEntryRun -Key 18 -Ids $Ids -Answers $Answers)
     }
-    function script:Get-JoinRow2 { param($Run) return @($Run.Rows | Where-Object { $_.Id -eq '16.2' })[0] }
+    function script:Get-JoinRow2 { param($Run) return @($Run.Rows | Where-Object { $_.Id -eq '18.2' })[0] }
     function script:Get-JoinSaid { return (($global:HVLines -join ' ') -replace '\s+', ' ') }
     function script:Get-JoinConsole { return ($global:HVConsole -join "`n") }
 }
@@ -23,7 +23,7 @@ AfterAll {
     Restore-HVEnvironment
 }
 
-Describe 'Step 16, task 16.2: the server that joins is compared with the cluster' {
+Describe 'Step 18, task 18.2: the server that joins is compared with the cluster' {
     BeforeEach {
         Reset-HV
         Install-HVMocks
@@ -35,10 +35,10 @@ Describe 'Step 16, task 16.2: the server that joins is compared with the cluster
 
     # Given a server that is an old node without a release, has one data drive less, a storage port with an address, a port of another speed, an
     # old computer account with its name, and less memory and fewer cores; and then the same server with an entry of step 17 that says
-    # cleared; When task 16.2 compares it with the cluster; Then the five faults are MISSING with the values of the node and of the
+    # cleared; When task 18.2 compares it with the cluster; Then the five faults are MISSING with the values of the node and of the
     # server, its size is a warning alone, and with the entry its line reads free; So that no change is made for a join that must not
     # happen; As measured by exactly five lines that are MISSING, one that names step 17 and one that names task 17.8, one warning, the exit
-    # code 1, and the list and the record of steps 16 and 17, which are as before.
+    # code 1, and the list and the record of steps 18 and 17, which are as before.
     It 'S-ADD-10: a server with five faults has five lines that are MISSING, each with both values, and its memory is only told' {
         [System.IO.File]::Delete((Get-GuardFilePath -Kind 'takedown'))
         $seen = $global:HVFit.Seen
@@ -69,7 +69,7 @@ Describe 'Step 16, task 16.2: the server that joins is compared with the cluster
         (Get-JoinSaid) | Should -Match 'OK N-2 it is in no cluster and in no domain, no old cluster has it, and its service tag ABC1232 is none of the nodes'''
     }
 
-    # Given a server that fits; When task 16.2 compares it; Then the ten lines read OK, both sides stand next to each other in one
+    # Given a server that fits; When task 18.2 compares it; Then the ten lines read OK, both sides stand next to each other in one
     # table, the node was read by its name and the server by its address, and what was read is kept for the tasks after it; So that
     # the person sees what was compared, and no later task works from a text that was typed; As measured by the lines, the table, the
     # reads, the kept server, the password that was asked once and shown nowhere, and the length of every line.
@@ -105,7 +105,7 @@ Describe 'Step 16, task 16.2: the server that joins is compared with the cluster
 
     # Given three new servers whose chosen version nobody has noted: one with another build of Windows, one with the build of the cluster from an
     # image that is not known to be the same, and one with the same build and the same image, on a cluster that still runs the version it
-    # was formed with; and then the third on a cluster that was updated since; When task 16.2 compares each; Then the first reads
+    # was formed with; and then the third on a cluster that was updated since; When task 18.2 compares each; Then the first reads
     # MISSING, the second NOT CHECKED, the third OK, and the fourth NOT CHECKED; So that no server joins with a system of another
     # version; As measured by the line, which holds both builds and both image notes, and by the output, which names no web address.
     It 'S-ADD-11: without a noted version, the build and the image of both sides decide, and only on a cluster that was not updated' {

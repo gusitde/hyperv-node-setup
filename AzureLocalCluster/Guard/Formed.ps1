@@ -39,7 +39,7 @@ function Get-GuardFormedAzure {
 }
 
 # Why the new cluster counts as formed, or '' when it is proven that it is not. A note says so: task 15.5 read it formed, or step
-# 18 began to move a VM to it. Without a note Azure is asked when this window is signed in there, and else the directory: a window
+# 16 began to move a VM to it. Without a note Azure is asked when this window is signed in there, and else the directory: a window
 # of steps 13 and 14 may have no sign-in, or not even the tools of task 7.1. When neither answers, the cluster counts as formed.
 function Get-GuardFormedWhy {
     param($Place)
@@ -48,7 +48,7 @@ function Get-GuardFormedWhy {
     if ("$($file.formed.cluster)" -eq $Place.Cluster) { return "task 15.5 read it as formed, $($file.formed.at)" }
     $moves = Read-AcrossRecord
     if ($moves.Doubt) { return "$($moves.Doubt)" }
-    if (@($moves.Moves | Where-Object { "$($_.toCluster)" -eq $Place.Cluster }).Count -gt 0) { return 'step 18 began to move VMs to it' }
+    if (@($moves.Moves | Where-Object { "$($_.toCluster)" -eq $Place.Cluster }).Count -gt 0) { return 'step 16 began to move VMs to it' }
     try { if (Test-ChapterTwoAzureWindow -Subscription "$($Place.Subscription)") { return (Get-GuardFormedAzure -Place $Place) } } catch { $null = $_ }
     try { $there = Test-GuardInDirectory -Cluster $Place.Cluster -Domain "$($file.cluster.domain)" }
     catch { return "neither Azure nor the directory says that it is not ($(Get-GuardProblem -Problem $_))" }

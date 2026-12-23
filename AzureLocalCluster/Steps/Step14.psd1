@@ -148,7 +148,7 @@
                 'opened for the iDRAC and the new address alone, under a path made for this run. An image',
                 'that is in the virtual drive already is taken out first. The server is not started here.',
                 'The SHA-256 of the Azure Local image is read too: once the install has begun, task 14.5',
-                'notes it for this server with the name and the size of the file, and step 16 compares it',
+                'notes it for this server with the name and the size of the file, and step 18 compares it',
                 'before the server joins a cluster.'
             )
             Why = @(
@@ -323,7 +323,7 @@
                 'task waits until that command says that it succeeded, which takes minutes, or 40 to 45',
                 'minutes and a restart when it brings the system to the version of the deployment first. Then',
                 'it reads in Azure that the machine is there and connected. The version that was chosen is',
-                'noted in the parameters file: step 16 compares it before a server joins a cluster.'
+                'noted in the parameters file: step 18 compares it before a server joins a cluster.'
             )
             Why = @(
                 'Azure forms the cluster only from servers it knows.'

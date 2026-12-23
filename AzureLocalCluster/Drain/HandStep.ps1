@@ -27,7 +27,19 @@ function Get-HandNode {
     if ($record -and "$($record.PausedAt)" -and -not "$($record.ResumedAt)") {
         return @{ Cluster = "$($old.name)"; Node = "$($record.Node)"; Via = "$($old.node)"; Record = $record }
     }
-    return "this wizard paused no node of $($old.name) that is still paused (the record of step 11): there is nothing to hand over"
+    return "this wizard paused no node of $($old.name) that is still paused (the record of step 11)$(Get-HandElsewhere -Old "$($old.name)")"
+}
+
+# The end of that sentence: a node that this wizard paused in another cluster, and that is still paused there, is named,
+# with the task that says which cluster is the old one; without one there is nothing to hand over. (A record that was set
+# aside has the name of its cluster before a slash.)
+function Get-HandElsewhere {
+    param([string]$Old)
+    $paused = @((Read-ChapterTwoDrainRecords).Values | Where-Object { "$($_.PausedAt)" -and -not "$($_.ResumedAt)" })
+    $others = @($paused | Where-Object { ("$($_.Cluster)" -split '/')[0] -ne $Old })
+    if ($others.Count -eq 0) { return ': there is nothing to hand over' }
+    $named = Get-FirewallFew -Items @($others | ForEach-Object { "$($_.Node) of $($_.Cluster)" }) -Show 3
+    return ". It did pause $named. If that is the old cluster, name it in task 7.6"
 }
 
 # Why task 12.1 is left out, or ''. The node it finds is kept for the tasks after it.

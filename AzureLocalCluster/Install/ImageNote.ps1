@@ -3,7 +3,7 @@
 # versions can carry the same number of Windows, so that number alone does not say that two servers are of one version. Task 14.4
 # reads the file that it builds from, and task 14.5 notes it for the server from the moment on at which the old system is gone.
 # The file is where a server begins: Microsoft's command of task 14.9 raises the system to a version that a person chooses from
-# its list, and names that version. Step 16 compares these notes before a server joins a cluster.
+# its list, and names that version. Step 18 compares these notes before a server joins a cluster.
 
 # What is noted of an image file: @{ file; bytes; sha256 }. The whole file is read for its SHA-256.
 function Get-InstallImageFacts {
@@ -65,7 +65,7 @@ function Save-InstallVersion {
     param($Ctx, [string[]]$Said)
     $named = @($Said | ForEach-Object { if ("$_" -match 'Selected version:\s*(\d+\.\d+\.\d+\.\d+)') { $Matches[1] } })
     if ($named.Count -eq 0) { return }
-    $lost = "It could not be noted that $($Ctx.Idrac.Plan.name) was registered with version $($named[-1]): step 16 then asks for a new install"
+    $lost = "It could not be noted that $($Ctx.Idrac.Plan.name) was registered with version $($named[-1]): step 18 then asks for a new install"
     Save-ChapterTwoNote -Lost $lost -Work {
         $index = Get-IdracServerNumber -Ctx $Ctx
         if (-not $index) { return }

@@ -20,6 +20,7 @@
         'Core/Session.ps1',
         'Core/Version.ps1',
         'Core/Wait.ps1',
+        'Core/Window.ps1',
         'Fix/Node.ps1',
         'Fix/Rows.ps1',
         'Fix/Steps.ps1',

@@ -1,6 +1,6 @@
-# The ten lines of task 16.2, the first five of them: does the server fit the cluster that it joins? They are judged from what
+# The ten lines of task 18.2, the first five of them: does the server fit the cluster that it joins? They are judged from what
 # Join/Read.ps1 read of the server and of a node. A server that differs is refused by the cluster after it has taken part of it in,
-# so every line must be OK before step 16 changes anything. A part that could not be read is NOT CHECKED with the reason, never
+# so every line must be OK before step 18 changes anything. A part that could not be read is NOT CHECKED with the reason, never
 # OK. The other five lines and the table are in Join/More.ps1.
 
 $script:JoinTexts = [ordered]@{ 'N-1' = 'Its system is of the version that the cluster runs'
@@ -111,7 +111,7 @@ function Get-JoinFreeLine {
     return (New-JoinLine -Id 'N-2' -Bad "$($Join.Old.Why)" -Good $good -Do $do -Unsure:(-not $Join.Old.Sure))
 }
 
-# The drives of the server as one text, in the form of task 16.1: "2 x SSD 373 GB; 6 x HDD 1118 GB".
+# The drives of the server as one text, in the form of task 18.1: "2 x SSD 373 GB; 6 x HDD 1118 GB".
 function Get-JoinDrivesText {
     param([object[]]$Drives)
     $kinds = @($Drives | Where-Object { $_ } | Group-Object { "$($_.Kind)" } | Sort-Object Name | ForEach-Object { "$($_.Count) x $($_.Name)" })
@@ -189,7 +189,7 @@ function Get-JoinStorageLine {
     $unread = Get-JoinUnread -Join $Join -Id 'N-5' -Parts 'Network'
     if ($unread) { return $unread }
     $storage = @($Join.Cluster.Network.Intents | Where-Object { $_.Storage })
-    $none = 'the cluster has no storage network yet: task 16.4 names its ports, and this is read again after it'
+    $none = 'the cluster has no storage network yet: task 18.4 names its ports, and this is read again after it'
     if ($storage.Count -eq 0) { return (New-JoinLine -Id 'N-5' -Good $none) }
     $own = @($storage | Where-Object { @($_.Kinds).Count -eq 1 } | ForEach-Object { $_.Ports } | Where-Object { $_ })
     if ($own.Count -eq 0) { return (New-JoinLine -Id 'N-5' -Good 'storage has no ports of its own in this cluster') }

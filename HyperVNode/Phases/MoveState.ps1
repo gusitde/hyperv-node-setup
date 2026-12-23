@@ -130,9 +130,23 @@ function Get-MoveProofStaleText {
         "$($Run.Cfg.VMName) on this server has the id $($now[0]) now, it was made again. Run 'Prove the path' again before you rely on the proof.")
 }
 
+# The VMs on this server that the record says came from the cluster, without the test VM that a proof of the path made.
+# A VM that came from a node which is not in the cluster of this run stands in a line of its own, with that node.
+function Write-MoveCameState {
+    param($Run, [object[]]$Here)
+    $own = @(); $other = @()
+    foreach ($vm in $Here) {
+        $entry = Get-MoveOrigin -Record $Run.Record -Id "$($vm.id)"
+        if (-not $entry -or $entry.test) { continue }
+        if (Test-MoveFromHere -Run $Run -Entry $entry) { $own += "$($vm.name)" }
+        else { $other += "$($vm.name) ($(("$($entry.from)" -split '\.')[0]))" }
+    }
+    if ($own.Count -gt 0) { Write-Line 'INFO' "On this server from the cluster (the record says so): $($own -join ', ')" }
+    if ($other.Count -gt 0) { Write-Line 'INFO' "On this server from a node that is not in $($Run.Cluster) (the record says so): $($other -join ', ')" }
+}
+
 # The test VM of a proof of an earlier version that did not end: the node it is on (with a node that
-# could not be asked, and a twin). A proof that names an earlier test VM. And the VMs on this server
-# that the record says came from the cluster, without the test VM that a proof of the path made.
+# could not be asked, and a twin). A proof that names an earlier test VM. And the VMs from the cluster.
 function Write-MoveVMsState {
     param($Run)
     $trip = Get-MoveTestTrip -Record $Run.Record
@@ -142,9 +156,7 @@ function Write-MoveVMsState {
     if ($line) { Write-Line $line.Status $line.Text }
     $stale = Get-MoveProofStaleText -Run $Run -Here $here
     if ($stale) { Write-Line 'WARN' $stale }
-    $came = @($here | Where-Object { $from = Get-MoveOrigin -Record $Run.Record -Id "$($_.id)"; $from -and -not $from.test } |
-        ForEach-Object { "$($_.name)" })
-    if ($came.Count -gt 0) { Write-Line 'INFO' "On this server from the cluster (the record says so): $($came -join ', ')" }
+    Write-MoveCameState -Run $Run -Here $here
     $bare = @(Get-MoveNoCareEntries -Record $Run.Record | ForEach-Object {
             "$($_.vm) on $($_.to) since its move of $($_.at) ($("$($_.result)" -replace "^moved, without the cluster's care: ", ''))" })
     if ($bare.Count -gt 0) { Write-Line 'INFO' "On a node WITHOUT the cluster's care (the record says so): $($bare -join '; ')" }

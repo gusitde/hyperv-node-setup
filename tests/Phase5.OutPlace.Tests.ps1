@@ -177,7 +177,7 @@ Describe 'flow O: a switch for each card' {
         $imds = "^WARN card 'Imds' is not connected: Azure verification for VMs needs it on the switch 'AZSHCI_HOST-IMDS_DO_NOT_MODIFY' of AZL-N1\."
         $warn = @(Get-HVLineMatch $imds)
         $warn.Count | Should -Be 1
-        $get = "Get-VM -Id '$($vm.VMId)' -ComputerName 'azl-n1\.corp\.example' \| Get-VMNetworkAdapter \| Where-Object \{ \`$_\.MacAddress -eq '$mac' \}"
+        $get = "Get-VM -Id '$($vm.VMId)' -ComputerName 'azl-n1\.corp\.example' \| Get-VMNetworkAdapter \| Where-Object \{ \`$_\.Id -eq 'Microsoft:CARD-$mac' \}"
         $warn[0] | Should -Match ($get + " \| Connect-VMNetworkAdapter -SwitchName 'AZSHCI_HOST-IMDS_DO_NOT_MODIFY'")
         Assert-HVOutChanges @{ 'Move-VM' = 1; 'Add-ClusterVirtualMachineRole' = 1 }
         Assert-HVOutWhere @{ 'APP-NEW01' = 'azl-n1.corp.example' }
@@ -212,6 +212,18 @@ Describe 'flow O: the folder' {
         (Get-HVMoveCalls -Name 'Move-VM')[0].Args.DestinationStoragePath | Should -Be $script:Vm2
         Assert-HVOutWhere @{ 'APP-NEW01' = 'azl-n1.corp.example' }
         @(Get-HVOutEntries -Name 'APP-NEW01')[-1].folder | Should -Be $script:Vm2
+    }
+    # Given a VM on this server that came from a node of another cluster, out of a folder whose path reads like a
+    # volume of this cluster; When it is moved to this cluster and another volume is chosen; Then it goes into its
+    # folder on the chosen volume, and no line says that it came from there; So that the answer of the person holds
+    # (the volumes of every Azure Local have the same names); As measured by the lines, the call of the move and the entry.
+    It 'S-CAME-1: a VM that came from another cluster goes to the chosen volume, though its old path reads like one of this cluster' {
+        $null = Set-HVOutOrigins -Entries @((New-HVOutOrigin -Name 'APP-NEW01' -From 'OLD-N1' -FromFolder $script:Vm2))
+        Invoke-HVOutRun -Answers @('1', '1', 'y', 'y', 'y') | Should -Be 0
+        Get-HVOutSaid 'where it came from' | Should -Be 0
+        (Get-HVMoveCalls -Name 'Move-VM')[0].Args.DestinationStoragePath | Should -Be 'C:\ClusterStorage\Volume1\APP-NEW01'
+        Assert-HVOutWhere @{ 'APP-NEW01' = 'azl-n1.corp.example' }
+        @(Get-HVOutEntries -Name 'APP-NEW01')[-1].folder | Should -Be 'C:\ClusterStorage\Volume1\APP-NEW01'
     }
     It 'the space is checked on the volume of the folder used: 20 GB free there stops the move though the chosen volume has room' {
         $v2 = @($global:HVWorld.ClusterVolumes | Where-Object { $_.Name -match 'Vol2' })[0]

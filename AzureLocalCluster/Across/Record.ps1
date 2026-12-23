@@ -1,9 +1,11 @@
-# The record of step 18: the file HyperV-Node.cluster-moves.json next to the script. One entry for each VM that the
+# The record of step 16: the file HyperV-Node.cluster-moves.json next to the script. One entry for each VM that the
 # step began to move: which VM, from which node and folder of which cluster, to which node and folder of which
-# cluster, when it began and ended, how it ended, how long the VM was away, and the cluster role it had. The entry
-# is written and read back BEFORE the VM is shut down, and closed when its move ends, however it ends: a run that
-# is cut off leaves an entry that says "started", and the next scan reads where that VM is before it is offered
-# again. The file holds no password. It is the record of this step alone: the record of step 5 is another file.
+# cluster, when it began and ended, how it ended, how long the VM was away, and the cluster role it had with what that
+# role carried (priority, preferred owners, anti-affinity classes, failover settings): once the role is removed, no
+# other place holds that. The entry is written and read back BEFORE the VM is shut down, and closed when its move
+# ends, however it ends: a run that is cut off leaves an entry that says "started", and the next scan reads what is
+# left of it (Across/Left.ps1). The file holds no password. It is the record of this step alone: the record of
+# step 5 is another file.
 
 # The file of the record.
 function Get-AcrossRecordPath {
@@ -22,8 +24,10 @@ function ConvertTo-AcrossText {
     return "$Value"
 }
 
-# The names of the fields of an entry: all are text, but seconds, which is a whole number, and kept, the old disk
-# files that the move left on the node the VM came from (Get-RecordKept: only paths of virtual disks).
+# The names of the fields of an entry: all are text, but seconds, which is a whole number, disks, the disk files of the
+# VM where it was when its move began, kept, those of them that the move left there (Get-RecordKept: only paths of virtual
+# disks), and group, what the cluster role of the VM carried (as the record of step 5 keeps it, ConvertTo-MoveGroup;
+# $null without a role, or when only its name is known).
 $script:AcrossEntryKeys = @('id', 'name', 'fromCluster', 'fromNode', 'fromFolder', 'toCluster', 'toNode', 'toFolder', 'startedAt', 'endedAt',
     'result', 'state', 'role')
 
@@ -34,7 +38,8 @@ function ConvertTo-AcrossEntry {
     foreach ($key in $script:AcrossEntryKeys) { $out[$key] = ConvertTo-AcrossText $Entry.$key }
     $out['seconds'] = 0
     if ("$($Entry.seconds)" -match '\A\d{1,9}\z') { $out['seconds'] = [int]"$($Entry.seconds)" }
-    $out['kept'] = @(Get-RecordKept -Value @($Entry.kept | Where-Object { $_ }))
+    foreach ($key in 'disks', 'kept') { $out[$key] = @(Get-RecordKept -Value @($Entry.$key | Where-Object { $_ })) }
+    $out['group'] = ConvertTo-MoveGroup -Group $Entry.group
     return $out
 }
 
@@ -58,8 +63,8 @@ function Read-AcrossRecord {
 function Save-AcrossRecord {
     param($Record)
     if ("$($Record.Doubt)") { throw "$($Record.Doubt)" }
-    $note = 'Every VM that step 18 began to move from one Azure Local system to another, and how its move ended. No password is in it.'
-    $text = [ordered]@{ _note = $note; moves = @($Record.Moves | Select-Object -Last 500) } | ConvertTo-Json -Depth 4
+    $note = 'Every VM that step 16 began to move from one Azure Local system to another, and how its move ended. No password is in it.'
+    $text = [ordered]@{ _note = $note; moves = @($Record.Moves | Select-Object -Last 500) } | ConvertTo-Json -Depth 6
     $path = "$($Record.Path)"
     [System.IO.File]::WriteAllText("$path.new", $text, (New-Object System.Text.UTF8Encoding($false)))
     [System.IO.File]::Copy("$path.new", $path, $true)
@@ -67,13 +72,19 @@ function Save-AcrossRecord {
 }
 
 # The entry of a move that is about to begin: written into the record and read back before anything is changed
-# for the VM. Returns the entry as the record holds it. Throws when the record cannot be written or does not
-# hold the entry afterwards: then nothing was changed.
+# for the VM. $Group is its cluster role as the cluster shows it now (Get-ClusterVMGroup), or as an earlier run that was
+# cut off noted it, or $null; $State is the state that the VM had before anything was done to it (Across/Carry.ps1). Returns the
+# entry as the record holds it. Throws when the record cannot be written or does not hold the entry afterwards: then
+# nothing was changed.
 function Add-AcrossEntry {
-    param($Scan, $Plan, [string]$Role)
+    param($Scan, $Plan, $Group, [string]$State)
+    $facts = $null
+    if (Test-AcrossRoleFacts -Group $Group) { $facts = ConvertTo-MoveGroupFacts -Group $Group }
+    $disks = @($Plan.Row.files | Where-Object { $_ } | ForEach-Object { "$($_.Path)" })
     $entry = [ordered]@{ id = "$($Plan.Row.id)"; name = "$($Plan.Row.name)"; fromCluster = "$($Scan.From.Name)"; fromNode = "$($Plan.FromLabel)"
         fromFolder = "$($Plan.Row.path)"; toCluster = "$($Scan.To.Name)"; toNode = "$($Plan.ToLabel)"; toFolder = "$($Plan.Folder)"
-        startedAt = (Get-AcrossNow); endedAt = ''; result = 'started'; state = "$($Plan.Row.state)"; role = $Role; seconds = 0; kept = @() }
+        startedAt = (Get-AcrossNow); endedAt = ''; result = 'started'; state = $State; role = "$($Group.Name)"; seconds = 0
+        disks = $disks; kept = @(); group = $facts }
     $record = Read-AcrossRecord
     $record.Moves = @($record.Moves) + @($entry)
     Save-AcrossRecord -Record $record
@@ -83,7 +94,8 @@ function Add-AcrossEntry {
 }
 
 # Closes the entry of a move: how it ended, when, for how long the VM was away, and the old disk files that are
-# still at its source. A record that cannot be written now is said in a WARN line: the move itself is not undone.
+# still at its source. Returns whether the record was written. When it cannot be written now, a WARN line says so: the move
+# itself is not undone.
 function Close-AcrossEntry {
     param($Entry, [string]$Result, [int]$Seconds = 0, [string[]]$Kept = @())
     try {
@@ -92,23 +104,8 @@ function Close-AcrossEntry {
             $one['result'] = $Result; $one['endedAt'] = (Get-AcrossNow); $one['seconds'] = $Seconds; $one['kept'] = @($Kept)
         }
         Save-AcrossRecord -Record $record
+        return $true
     }
     catch { Write-Line 'WARN' "The record of the moves could not be written ($(Get-MoveErrorLine $_)): the entry of $($Entry.name) still says 'started'." }
-}
-
-# What an earlier run of this step left half done, by the id of the VM: an entry that still says "started" whose VM
-# is not found on exactly one node now (it is on two, on none, or a node could not be asked, or a copy that was
-# read and never imported is left). A VM that is found on one node alone is whole, there: it is offered again.
-function Get-AcrossOpenById {
-    param($Scan)
-    $open = @{}
-    $nodes = @(Get-AcrossUsable -Cluster $Scan.From) + @(Get-AcrossUsable -Cluster $Scan.To)
-    foreach ($entry in @((Read-AcrossRecord).Moves | Where-Object { "$($_.result)" -eq 'started' })) {
-        $where = Find-MoveVM -Id "$($entry.id)" -Nodes $nodes
-        $whole = (@(Get-MovePlaces -Where $where).Count -eq 1 -and @($where.Unread).Count -eq 0 -and @($where.Planned).Count -eq 0)
-        if ($whole) { continue }
-        $open["$($entry.id)"] = ("a run of this step began to move it on $($entry.startedAt) and did not end: it is $(Get-MoveWhereText -Where $where) " +
-            'now. Look at it before it is moved again')
-    }
-    return $open
+    return $false
 }

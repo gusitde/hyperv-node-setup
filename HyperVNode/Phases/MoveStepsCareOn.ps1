@@ -18,10 +18,10 @@ function Get-MoveListKey {
     return (@($Items | Where-Object { "$_" } | ForEach-Object { "$_".ToUpperInvariant() } | Sort-Object) -join ',')
 }
 
-# What the wizard does not set again when a role is made anew, in one line: each fact of the old role
-# ($Old, as the record holds it) that the new role, read back after the task ($New, Get-ClusterVMGroup),
-# does not carry over. No value of Windows is assumed: the new role says what it has. '' when it has them all.
-function Get-MoveNotSetLine {
+# What the wizard does not set again when a role is made anew: each fact of the old role ($Old, as the
+# record holds it) that the new role, read back after the task ($New, Get-ClusterVMGroup), does not
+# carry over. No value of Windows is assumed: the new role says what it has. Empty when it has them all.
+function Get-MoveNotSetItems {
     param($Old, $New)
     $items = @()
     if ("$($Old.priority)" -and "$($Old.priority)" -ne "$($New.Priority)") { $items += "priority $(Format-MovePriority $Old.priority)" }
@@ -29,11 +29,18 @@ function Get-MoveNotSetLine {
     if ((Get-MoveListKey $Old.antiAffinity) -ne (Get-MoveListKey $New.AntiAffinity)) {
         $items += "anti-affinity classes $(Format-MoveList $Old.antiAffinity)"
     }
-    $failover = "$($Old.failoverThreshold) in $($Old.failoverPeriod) hours"
-    if ("$($Old.failoverThreshold)" -and $failover -ne "$($New.FailoverThreshold) in $($New.FailoverPeriod) hours") {
+    $failover = Format-MoveFailover -Threshold "$($Old.failoverThreshold)" -Period "$($Old.failoverPeriod)"
+    if ("$($Old.failoverThreshold)" -and $failover -ne (Format-MoveFailover "$($New.FailoverThreshold)" "$($New.FailoverPeriod)")) {
         $items += "failover threshold and period $failover"
     }
     if ("$($Old.autoFailback)" -and "$($Old.autoFailback)" -ne "$($New.AutoFailback)") { $items += "failback $($Old.autoFailback)" }
+    return $items
+}
+
+# The same as one line, or '' when the new role has every fact of the old one.
+function Get-MoveNotSetLine {
+    param($Old, $New)
+    $items = @(Get-MoveNotSetItems -Old $Old -New $New)
     if ($items.Count -eq 0) { return '' }
     return "The wizard does not set again: $($items -join ', '). The cluster's administrator sets them in Failover Cluster Manager."
 }

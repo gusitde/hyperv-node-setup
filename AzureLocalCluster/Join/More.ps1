@@ -1,4 +1,4 @@
-# The other lines of task 16.2: the address, the names and the clock, the way between the two computers, Azure and the directory;
+# The other lines of task 18.2: the address, the names and the clock, the way between the two computers, Azure and the directory;
 # and the table that shows both sides next to each other. The first five lines are in Join/Lines.ps1.
 
 # N-6: the address of the plan on the first port of the management network, and none that the cluster's own services use.

@@ -1,4 +1,4 @@
-# Step 16 of chapter 2, task 16.2: each line by itself (S-ADD-22), the reads that fail (S-ADD-23), which server is meant and what leaves
+# Step 18 of chapter 2, task 18.2: each line by itself (S-ADD-22), the reads that fail (S-ADD-23), which server is meant and what leaves
 # the task out (S-ADD-24), and the read that runs on both sides (S-ADD-26). The runs as a whole are in Chapter2.JoinServer.Tests.ps1.
 # The stand-in: Helpers/Extra.JoinServer.ps1. No test reaches a real server, a real directory or Azure. Fictional names only. ASCII only.
 
@@ -6,12 +6,12 @@ BeforeAll {
     . (Join-Path $PSScriptRoot 'Helpers/Load.ps1')
     $script:C2Root = Join-Path $global:HVRoot 'AzureLocalCluster'
     foreach ($part in @((Import-PowerShellDataFile -LiteralPath (Join-Path $script:C2Root 'Parts.psd1')).Parts)) { . (Join-Path $script:C2Root $part) }
-    # Tasks 16.1 and 16.2 in one run: the row of 16.2.
+    # Tasks 18.1 and 18.2 in one run: the row of 18.2.
     function script:Invoke-LineRun {
-        param([string[]]$Answers = @('1', '1'), [string[]]$Ids = @('16.1', '16.2'))
+        param([string[]]$Answers = @('1', '1'), [string[]]$Ids = @('18.1', '18.2'))
         foreach ($list in $global:HVAnswers, $global:HVLines, $global:HVConsole, $global:HVPrompts, $global:HVFit.Asked) { $list.Clear() }
-        $run = Invoke-HVEntryRun -Key 16 -Ids $Ids -Answers $Answers
-        return @($run.Rows | Where-Object { $_.Id -eq '16.2' })[0]
+        $run = Invoke-HVEntryRun -Key 18 -Ids $Ids -Answers $Answers
+        return @($run.Rows | Where-Object { $_.Id -eq '18.2' })[0]
     }
     # What the task said of one line, from its mark to the next one.
     function script:Get-LineSaid {
@@ -26,7 +26,7 @@ AfterAll {
     Restore-HVEnvironment
 }
 
-Describe 'Step 16, task 16.2: each line by itself' {
+Describe 'Step 18, task 18.2: each line by itself' {
     BeforeEach {
         Reset-HV
         Install-HVMocks
@@ -36,7 +36,7 @@ Describe 'Step 16, task 16.2: each line by itself' {
         Install-HVFitMocks
     }
 
-    # Given a server that fits but for one thing; When task 16.2 compares it; Then the line of that thing is MISSING with what was
+    # Given a server that fits but for one thing; When task 18.2 compares it; Then the line of that thing is MISSING with what was
     # found, and every other line stays OK; or, where the thing is no fault, all of them do; So that each fault is found by its own line
     # and nothing else is blamed; As measured by the row and the text of the line in each case.
     It 'S-ADD-22: <Id> <Why>' -ForEach @(
@@ -63,7 +63,7 @@ Describe 'Step 16, task 16.2: each line by itself' {
             Want = '^OK N-5 storage has no ports of its own in this cluster\.$' }
         @{ Id = 'N-5'; Why = 'a cluster without a storage network'; Ok = $true
             Do = { $global:HVJoin.Network.Intents = @($global:HVJoin.Network.Intents[0]) }
-            Want = '^OK N-5 the cluster has no storage network yet: task 16\.4 names its ports, and this is read again after it\.$' }
+            Want = '^OK N-5 the cluster has no storage network yet: task 18\.4 names its ports, and this is read again after it\.$' }
         @{ Id = 'N-4, N-5'; Why = 'a storage port without a link'; Do = { $global:HVFit.Seen.Ports[3].Up = $false }
             Want = '^FAIL N-5 MISSING: its storage port Port4 has no link\.' }
         @{ Id = 'N-6'; Why = 'its address on the second port'
@@ -107,7 +107,7 @@ Describe 'Step 16, task 16.2: each line by itself' {
     }
 
     # Given one part that cannot be read, of the cluster, of the node, of the server's record in Azure, of the directory or of the old
-    # cluster; When task 16.2 judges the server; Then every line that needs this part reads NOT CHECKED with the reason, never OK, the
+    # cluster; When task 18.2 judges the server; Then every line that needs this part reads NOT CHECKED with the reason, never OK, the
     # others stand, and the table is shown; So that a read that failed is never taken for a server that fits; As measured by the row
     # in each case and the reason in the first of its lines.
     It 'S-ADD-23: without <Part> the lines <Lines> are NOT CHECKED' -ForEach @(
@@ -135,7 +135,7 @@ Describe 'Step 16, task 16.2: each line by itself' {
     }
 
     # Given an old cluster that does not name the service tag of a node, or that nobody can read any more, and a server of which nobody
-    # knows then whether it was one of its nodes; When task 16.2 judges it; Then its line reads NOT CHECKED and not MISSING, with the way
+    # knows then whether it was one of its nodes; When task 18.2 judges it; Then its line reads NOT CHECKED and not MISSING, with the way
     # to say that the old cluster is gone; So that a doubt is told as a doubt; As measured by the line.
     It 'S-ADD-23: an old cluster that nobody can read leaves a doubt, and the line says so' {
         $untold = @{ Name = 'AZL-OLD'; Nodes = @(@{ Name = 'OLD-N2'; State = 'Up'; Serial = '' }) }
@@ -152,7 +152,7 @@ Describe 'Step 16, task 16.2: each line by itself' {
 
     # Given more than one server that is no node yet, one alone, a server that does not answer, or that is another one; and a session that cannot
     # ask, a cluster that was not read, one that is no Azure Local system or is not that of the parameters, and a plan whose servers
-    # are nodes already; When task 16.2 is reached; Then the server is chosen or told, a server that is not reached or not proven fails the
+    # are nodes already; When task 18.2 is reached; Then the server is chosen or told, a server that is not reached or not proven fails the
     # task, and the others leave it out with the reason; So that no server is compared that was not meant; As measured by the rows.
     It 'S-ADD-24: one server is told, more are chosen, and what does not fit the task leaves it out with the reason' {
         (Invoke-LineRun -Answers @('1', '2')).Result | Should -Be 'FAIL'
@@ -167,10 +167,10 @@ Describe 'Step 16, task 16.2: each line by itself' {
         ($global:HVLines -join ' ') | Should -Match 'INFO One server of the parameters is no node of AZL-NEW yet: AZN-02, service tag ABC1232\.'
         $global:HVJoin.Base.Nodes += @{ Name = 'AZN-02'; State = 'Up'; Model = 'Server R1'; Serial = 'ABC1232' }
         (Invoke-LineRun).Detail | Should -Be 'every server of the parameters is a node of AZL-NEW already: task 9.2 names a further one'
-        (Invoke-LineRun -Answers @('2')).Detail | Should -Be 'the parameters file is that of the cluster AZL-NEW, and task 16.1 read AZL-OLD'
+        (Invoke-LineRun -Answers @('2')).Detail | Should -Be 'the parameters file is that of the cluster AZL-NEW, and task 18.1 read AZL-OLD'
         $global:HVJoin.System = @{ Version = ''; Initial = ''; Package = ''; Switchless = '' }
         (Invoke-LineRun).Detail | Should -Be 'AZL-NEW is no Azure Local system, and this step adds a server to such a system alone'
-        (Invoke-LineRun -Ids @('16.2') -Answers @()).Detail | Should -Be 'task 16.1 has read no cluster in this run: the server is compared with that one'
+        (Invoke-LineRun -Ids @('18.2') -Answers @()).Detail | Should -Be 'task 18.1 has read no cluster in this run: the server is compared with that one'
         $unnamed = (Read-ChapterTwoParameters).cluster
         $unnamed.name = ''
         Save-ChapterTwoParameters -Sections ([ordered]@{ cluster = $unnamed })
@@ -181,7 +181,7 @@ Describe 'Step 16, task 16.2: each line by itself' {
     }
 }
 
-Describe 'Step 16, task 16.2: the read that runs on both sides' {
+Describe 'Step 18, task 18.2: the read that runs on both sides' {
     BeforeEach {
         Reset-HV
         Install-HVMocks

@@ -1,4 +1,4 @@
-# What task 16.7 reads of the storage of a cluster, through one of its nodes, and of the VMs on each volume, through each node.
+# What task 18.7 reads of the storage of a cluster, through one of its nodes, and of the VMs on each volume, through each node.
 # It only reads. A read that fails throws: nothing is taken as read.
 
 # Runs on a node: the nodes, the storage jobs that run, what the pool has free, and every volume: its health, how many copies

@@ -1,11 +1,11 @@
-# Task 16.3 for real: what the new server needs in Azure before it joins. The registration (task 14.9) gave it an identity of its own in
+# Task 18.3 for real: what the new server needs in Azure before it joins. The registration (task 14.9) gave it an identity of its own in
 # Azure. That identity gets the three roles on the resource group of the cluster that Microsoft's page on adding a node names, each one
 # noted at once in the record of what was given. Then the task waits for the four extensions of Azure Local on that server and
 # judges three lines (Join/AzureLines.ps1). It installs no extension and raises none. A line that is not OK keeps the join from being
-# begun (task 16.6).
+# begun (task 18.6).
 
 # The task, from its texts in the data file. Until it is prepared its question is a short one, for the list of the tasks.
-function New-ChapterTwoRealStep16x3 {
+function New-ChapterTwoRealStep18x3 {
     param($Data)
     $step = @{ Id = "$($Data.Id)"; Name = "$($Data.Name)"; Marks = @($Data.Marks); What = @($Data.What); Why = @($Data.Why); Risk = @($Data.Risk)
         Changes = 'azure'; Ask = 'Give the new server the roles that it lacks?'; Command = "$($Data.Command)"
@@ -41,7 +41,7 @@ function Get-JoinNodeRolesText {
 # task is left out, or ''.
 function Set-JoinAzurePlan {
     param($Ctx, $Step)
-    $leftOut = Get-JoinGate -Ctx $Ctx -Id '16.3' -Network
+    $leftOut = Get-JoinGate -Ctx $Ctx -Id '18.3' -Network
     if ($leftOut) { return $leftOut }
     $join = $Ctx.Join
     $name = "$($join.Plan.name)"

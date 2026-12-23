@@ -1,4 +1,4 @@
-# What step 18 reads: two clusters, the one that the VMs leave and the one that takes them. Everything here only
+# What step 16 reads: two clusters, the one that the VMs leave and the one that takes them. Everything here only
 # reads, and reads from this server: a cluster and its nodes are asked themselves (CIM, and the commands of
 # Hyper-V and of the cluster with -ComputerName or -Cluster), as step 5 of chapter 1 asks them. No remote session is
 # opened. A read that fails is kept with its reason: nothing is taken as read.
@@ -23,7 +23,7 @@ function Get-AcrossNodeWhy {
     return ''
 }
 
-# One node as step 18 keeps it: its name, its full name, its state in its cluster, what it says about itself (the
+# One node as step 16 keeps it: its name, its full name, its state in its cluster, what it says about itself (the
 # facts of a node as chapter 1 reads them: its Windows and its edition number, the configuration versions it runs,
 # its switches), whether its file port answers, and Why: the reason it takes no part, '' when it does.
 function New-AcrossNode {
@@ -42,6 +42,31 @@ function New-AcrossNode {
 function Get-AcrossUsable {
     param($Cluster)
     return @($Cluster.Nodes | Where-Object { $_ -and -not "$($_.Why)" })
+}
+
+# Where a VM is now (Find-MoveVM), asked on this server and on the nodes of both clusters. The nodes that take no part in a
+# move are asked too: on a node that its cluster shows as paused, or whose files this server does not reach, a VM can lie, and
+# run, all the same, and one VM must never run twice. A node that its cluster shows as down is not asked, nor one that is up
+# and could not be read. Unread names who takes part and did not answer; Unasked (@{ Name; Why } each) holds every other node
+# that was not asked or did not answer: whoever reads the result says so.
+function Find-AcrossVm {
+    param($Scan, [string]$Id)
+    $nodes = @(@($Scan.From.Nodes) + @($Scan.To.Nodes) | Where-Object { $_ })
+    $silent = { param($node) "$($node.State)" -eq 'Down' -or ("$($node.State)" -eq 'Up' -and -not $node.Facts.Known) }
+    $mute = @($nodes | Where-Object { & $silent $_ } | ForEach-Object { "$($_.Name)" })
+    $where = Find-MoveVM -Id $Id -Nodes @($nodes | Where-Object { $mute -notcontains "$($_.Name)" })
+    $mute += @($where.Unread | Where-Object { $_ })
+    $aside = @($nodes | Where-Object { "$($_.Why)" -and $mute -contains "$($_.Name)" })
+    $names = @($aside | ForEach-Object { "$($_.Name)" })
+    $where.Unasked = @($aside | ForEach-Object { @{ Name = "$($_.Name)"; Why = "$($_.Why)" } })
+    $where.Unread = @($where.Unread | Where-Object { $_ -and $names -notcontains "$_" })
+    return $where
+}
+
+# The nodes that were not asked for a VM (Unasked of Find-AcrossVm), each as a sentence without its full stop.
+function Get-AcrossUnaskedSaid {
+    param([object[]]$Unasked)
+    foreach ($node in @($Unasked | Where-Object { $_ })) { "whether it is on $($node.Name) is not known ($($node.Why))" }
 }
 
 # A node of a cluster that answers for it: found among the computers that lie where the name of the cluster lies in
@@ -72,6 +97,7 @@ function Find-AcrossCluster {
     Write-Line 'INFO' "$Name does not answer under its own name ($($found.Error)); it is asked through one of its nodes."
     $hit = Find-AcrossClusterNode -Name $Name -Place $Place
     if ($hit) { Write-Line 'INFO' "$Name is read through its node $($hit.Node)."; return $hit.Found }
+    Write-Explain @("Was $Name chosen by mistake? Then press Enter until the scan ends: r starts it again, with the question for the cluster.")
     $node = Read-ClusterTypedName -Ask "The name of one node of $Name"
     $again = Find-Cluster -Name $node
     if ("$($again.Error)") { return $again }
@@ -99,11 +125,18 @@ function Get-AcrossCluster {
     return $cluster
 }
 
-# Asks which cluster is meant (from the clusters that the directory knows, or a typed name) and reads it.
+# Asks which cluster is meant (from the clusters that the directory knows, or a typed name) and reads it. One that cannot be
+# read ends the task. The moves that an earlier run left open for it are asked about first: a cluster that was taken down
+# never answers again, and nobody could close them any more (Across/LeftEnd.ps1).
 function Read-AcrossCluster {
     param([string]$Question, [string]$Ask)
     $choice = Read-ClusterChoice -Question $Question -Ask $Ask
-    return (Get-AcrossCluster -Name "$($choice.Name)" -Place "$($choice.Place)")
+    try { return (Get-AcrossCluster -Name "$($choice.Name)" -Place "$($choice.Place)") }
+    catch {
+        $why = $_
+        Confirm-AcrossLeftUnread -Name "$($choice.Name)"
+        throw $why
+    }
 }
 
 # The nodes of a cluster that take part and do not run Azure Local, each as "<name> runs <its Windows>": the

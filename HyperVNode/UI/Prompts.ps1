@@ -57,10 +57,19 @@ function Clear-PendingInput {
     catch { $null = $_ }
 }
 
+# The line of a question. Like every text here it is broken between its words in a narrower window (Core/Window.ps1).
+function Write-Question {
+    param([string]$Question)
+    Write-Host ''
+    Write-Host (Format-ScreenText ('  ' + (ConvertTo-ShownText $Question))) -ForegroundColor White
+}
+
 # Explanation lines under a title or a question.
 function Write-Explain {
     param([string[]]$Text)
-    foreach ($line in @($Text)) { Write-Host ('  ' + (ConvertTo-ShownText "$line")) -ForegroundColor DarkGray }
+    foreach ($line in @(Join-SentenceLines -Lines $Text)) {
+        Write-Host (Format-ScreenText ('  ' + (ConvertTo-ShownText "$line"))) -ForegroundColor DarkGray
+    }
 }
 
 # The title of a stage of the run (a step, its dry run, an entry of the first page), with a rule
@@ -81,8 +90,7 @@ function Read-YesNo {
     $hint = 'y/N'
     if ($DefaultYes) { $hint = 'Y/n' }
     for ($try = 1; $try -le 3; $try++) {
-        Write-Host ''
-        Write-Host ('  ' + (ConvertTo-ShownText $Question)) -ForegroundColor White
+        Write-Question $Question
         Write-Explain $Why
         Write-DetailLog -Kind 'ASK' -Text $Question
         $answer = "$(Read-Answer "  > [$hint]")".Trim()
@@ -98,8 +106,7 @@ function Read-YesNo {
 function Read-TypedYes {
     param([string]$Question, [string[]]$Why = @())
     Clear-PendingInput
-    Write-Host ''
-    Write-Host ('  ' + (ConvertTo-ShownText $Question)) -ForegroundColor White
+    Write-Question $Question
     Write-Explain $Why
     Write-DetailLog -Kind 'ASK' -Text $Question
     return (Test-Yes (Read-Answer '  Type yes (in English; YES, Yes or yes) to do it (anything else: not done)'))
@@ -110,8 +117,7 @@ function Read-TypedYes {
 function Read-TypedWord {
     param([string]$Question, [string]$Hint, [string]$Word)
     Clear-PendingInput
-    Write-Host ''
-    Write-Host ('  ' + (ConvertTo-ShownText $Question)) -ForegroundColor White
+    Write-Question $Question
     Write-DetailLog -Kind 'ASK' -Text $Question
     return ("$(Read-Answer "  Type $Hint to do it (anything else: not done)")".Trim() -ieq $Word)
 }
@@ -145,8 +151,8 @@ function Write-ChoiceList {
         }
         $line = '    {0,2}) {1}' -f $labels[$i], (ConvertTo-ShownText "$($texts[$i])")
         $sign = $script:ChoiceMarks["$($Mark["$($labels[$i])"])"]
-        if ($sign) { Write-Host (" $($sign.Sign) " + $line.Substring(3)) -ForegroundColor $sign.Color }
-        else { Write-Host $line }
+        if ($sign) { Write-Host (Format-ScreenText -Text (" $($sign.Sign) " + $line.Substring(3)) -Indent 8) -ForegroundColor $sign.Color }
+        else { Write-Host (Format-ScreenText -Text $line -Indent 8) }
     }
 }
 
@@ -177,12 +183,11 @@ function Read-Choice {
     param([string]$Question, [string[]]$Options, [int]$Default = -1, [int]$From = 1, [string[]]$Key = @(), [string[]]$KeyText = @(),
         [hashtable]$Heading = @{}, [hashtable]$Mark = @{}, [string[]]$Foot = @(), [switch]$KeysFirst)
     Clear-PendingInput
-    Write-Host ''
-    Write-Host ('  ' + (ConvertTo-ShownText $Question)) -ForegroundColor White
+    Write-Question $Question
     Write-Host ''
     Write-ChoiceList -Options $Options -From $From -Key $Key -KeyText $KeyText -Heading $Heading -Mark $Mark -KeysFirst:$KeysFirst
     if (@($Foot).Count -gt 0) { Write-Host '' }
-    foreach ($line in @($Foot)) { Write-Host ('  ' + (ConvertTo-ShownText "$line")) -ForegroundColor DarkGray }
+    Write-Explain $Foot
     $range = "$From to $($Options.Count - 1 + $From)"
     if (@($Key).Count -gt 0) { $range += ", or $(Get-ChoiceKeyText -Key @($Key))" }
     Write-Host ''

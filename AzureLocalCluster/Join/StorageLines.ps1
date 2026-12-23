@@ -1,4 +1,4 @@
-# The volumes of a cluster as task 16.7 judges them, and its lines Q-1 to Q-4 (Join/StorageStep.ps1).
+# The volumes of a cluster as task 18.7 judges them, and its lines Q-1 to Q-4 (Join/StorageStep.ps1).
 
 # Every volume with its VMs and how it stands. Open: 'server' (it is lost with one server: its copies lie on the drives of one
 # server, or it has one copy), 'two' (it stands the loss of one server, and three servers could stand that of two), or ''.

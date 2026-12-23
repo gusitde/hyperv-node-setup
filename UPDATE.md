@@ -99,7 +99,7 @@ lose what the wizard saved.
 - The first lines of the wizard now show `V 2.7.0`.
 - The first page shows the same steps as done as before the update, with the same times.
 - Step 13 lists a seventh task when you choose it: 13.7, "Storage ports on the switches".
-- When you come from 2.5.2 or older: the first page now lists step 18, "Move VMs to Azure Local".
+- When you come from 2.5.2 or older: the first page now lists step 16, "Move VMs to Azure Local".
 
 When the new version has run and you are content, remove the copy
 `C:\Program Files\HyperV-Node-Setup.before-2.7.0-<date>-<time>`. Until then it is your folder exactly
@@ -235,7 +235,7 @@ account made beforehand (tasks 7.2 to 15.1), the names in Azure, the time zone, 
 paused already (step 11), data drives that come out of an old cluster (task 14.7), and an account that
 has its rights in Azure on the resource group alone (tasks 7.4, 8.5, 9.2, 9.3 and 15.2).
 
-- **Step 18, "Move VMs to Azure Local" (new).** It scans the cluster that the VMs leave and the one
+- **"Move VMs to Azure Local" (new; step 18 then, step 16 now).** It scans the cluster that the VMs leave and the one
   that takes them, writes the page `HyperV-Node.cluster-move.html`, and moves the VMs that you mark
   one at a time, straight from one cluster to the other, by copy and shut down. Each VM goes through
   tasks of its own, each explained and asked: check (V.1), out of the care of the cluster it leaves
@@ -248,7 +248,7 @@ has its rights in Azure on the resource group alone (tasks 7.4, 8.5, 9.2, 9.3 an
 - **Production VMs are seen working.** A VM that ran must run again on the node that took it, and
   answer (heartbeat) when it answered before the move, or task V.5 fails. A VM that was off is
   started only after a yes.
-- **Nothing is deleted without the typed word yes.** In step 18 the old disk files stay on the node
+- **Nothing is deleted without the typed word yes.** In that step the old disk files stay on the node
   that the VM came from until task V.7, which deletes them only after the typed word yes, and only
   once task V.5 saw the VM on the new node. In step 5 the question is now "Delete the old disk files
   at the source after each move?": only the typed word yes deletes them, and Enter keeps them. In

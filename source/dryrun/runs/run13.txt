@@ -53,9 +53,9 @@ V 2.7.0
     13) Step 13 - Check a server             not run yet
     14) Step 14 - Install a server           not run yet
     15) Step 15 - Form the cluster           not run yet
-    16) Step 16 - Add a server               not run yet
+    16) Step 16 - Move VMs to Azure Local    not run yet
     17) Step 17 - Take down the old cluster  not run yet
-    18) Step 18 - Move VMs to Azure Local    not run yet
+    18) Step 18 - Add a server               not run yet
 
   Marks: √ done   ! not complete, stopped or failed   ~ has dry-run tasks   no mark: not run yet
   Status: chapter 1: 5 of 6 steps done; chapter 2: 0 of 12 steps done
@@ -254,9 +254,9 @@ APP-WEB01 AZL-N1 Running 96 GB  16.1      ExtSwitch yes
     13) Step 13 - Check a server             not run yet
     14) Step 14 - Install a server           not run yet
     15) Step 15 - Form the cluster           not run yet
-    16) Step 16 - Add a server               not run yet
+    16) Step 16 - Move VMs to Azure Local    not run yet
     17) Step 17 - Take down the old cluster  not run yet
-    18) Step 18 - Move VMs to Azure Local    not run yet
+    18) Step 18 - Add a server               not run yet
 
   Marks: √ done   ! not complete, stopped or failed   ~ has dry-run tasks   no mark: not run yet
   Status: chapter 1: 4 of 6 steps done; chapter 2: 0 of 12 steps done
@@ -326,9 +326,9 @@ APP-WEB01 AZL-N1 Running 96 GB  16.1      ExtSwitch yes
     13) Step 13 - Check a server             not run yet
     14) Step 14 - Install a server           not run yet
     15) Step 15 - Form the cluster           not run yet
-    16) Step 16 - Add a server               not run yet
+    16) Step 16 - Move VMs to Azure Local    not run yet
     17) Step 17 - Take down the old cluster  not run yet
-    18) Step 18 - Move VMs to Azure Local    not run yet
+    18) Step 18 - Add a server               not run yet
 
   Marks: √ done   ! not complete, stopped or failed   ~ has dry-run tasks   no mark: not run yet
   Status: chapter 1: 4 of 6 steps done; chapter 2: 0 of 12 steps done

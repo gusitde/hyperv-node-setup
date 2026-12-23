@@ -1,4 +1,4 @@
-# Step 18 of chapter 2 for real, part 2 (S-ACROSS-7 to S-ACROSS-14): the confirmations, the record, the care of the
+# Step 16 of chapter 2 for real, part 2 (S-ACROSS-7 to S-ACROSS-14): the confirmations, the record, the care of the
 # cluster that takes a VM, the switches, the cluster commands, and what a run that was cut off left. The stand-ins:
 # Helpers/Extra.Across.ps1. Fictional names only. ASCII only.
 
@@ -8,8 +8,8 @@ BeforeAll {
     foreach ($part in @((Import-PowerShellDataFile -LiteralPath (Join-Path $script:C2Root 'Parts.psd1')).Parts)) { . (Join-Path $script:C2Root $part) }
     $script:One = '11111111-1111-4111-8111-111111111111'
     function script:Invoke-AcrossRun {
-        param([string[]]$Answers = @(), [string[]]$Ids = @('18.2', '18.3', '18.4'))
-        return (Invoke-HVEntryRun -Key 18 -Ids $Ids -Answers $Answers)
+        param([string[]]$Answers = @(), [string[]]$Ids = @('16.2', '16.3', '16.4'))
+        return (Invoke-HVEntryRun -Key 16 -Ids $Ids -Answers $Answers)
     }
     function script:Get-AcrossText { return (($global:HVLines -join ' ') -replace '\s+', ' ') }
     function script:Get-AcrossRow { param($Run, [string]$Id) return @($Run.Rows | Where-Object { "$($_.Id)" -eq $Id })[0] }
@@ -29,7 +29,7 @@ AfterAll {
     Restore-HVEnvironment
 }
 
-Describe 'Step 18: the confirmations, the record and what is left' {
+Describe 'Step 16: the confirmations, the record and what is left' {
     BeforeEach {
         Reset-HV
         Install-HVMocks
@@ -61,9 +61,9 @@ Describe 'Step 18: the confirmations, the record and what is left' {
         $global:HVAcross.Ask = @('AZL-OLD', 'AZL-OLD')
         $run = Invoke-AcrossRun
         $run.Exit | Should -Be 3
-        (Get-AcrossRow $run '18.2').Detail | Should -BeExactly ('AZL-OLD was named twice: the cluster that takes the VMs must be another one ' +
+        (Get-AcrossRow $run '16.2').Detail | Should -BeExactly ('AZL-OLD was named twice: the cluster that takes the VMs must be another one ' +
             'than the cluster that they leave')
-        @($run.Rows | Where-Object { $_.Id -eq '18.4' -and $_.Result -eq 'OK' }).Count | Should -Be 0
+        @($run.Rows | Where-Object { $_.Id -eq '16.4' -and $_.Result -eq 'OK' }).Count | Should -Be 0
         @($global:HVAcross.Calls).Count | Should -Be 0
         Should -Invoke Get-MoveRows -Times 0 -Exactly
     }
@@ -84,7 +84,7 @@ Describe 'Step 18: the confirmations, the record and what is left' {
 
     # Given APP-VM-01 has moved; When the question of task V.4 is answered with no; Then the VM stays on AZN-01
     # without a role of AZL-NEW, task V.5 and the line of the VM say so in capitals, the entry says so (and names the
-    # old disk file that the Enter at task V.7 kept), and the row of task 18.4 reads GAPS; So that a VM without a
+    # old disk file that the Enter at task V.7 kept), and the row of task 16.4 reads GAPS; So that a VM without a
     # cluster's care is never reported as done; As measured by the role, the lines, the entry and the row.
     It 'S-ACROSS-10: a VM that moved and got no role of its new cluster is said so, and the task is not OK' {
         $run = Invoke-AcrossRun -Answers 'y', 'y', 'y', 'y', 'n'
@@ -94,7 +94,7 @@ Describe 'Step 18: the confirmations, the record and what is left' {
         $text | Should -Match 'WARN checked: APP-VM-01 is on AZN-01 of AZL-NEW alone, running, WITHOUT the care of AZL-NEW'
         "$(@(Get-HVAcrossRecord)[0].result)" | Should -BeExactly ('moved by copy (it was away for 01:35); it is WITHOUT the care of AZL-NEW; ' +
             'its old disk files stay on AZL-N1: C:\ClusterStorage\UserStorage_1\APP-VM-01\Virtual Hard Disks\APP-VM-01.vhdx')
-        (Get-AcrossRow $run '18.4').Result | Should -BeExactly 'GAPS'
+        (Get-AcrossRow $run '16.4').Result | Should -BeExactly 'GAPS'
     }
 
     # Given the node that takes the VMs has no switch of the name that the card of APP-VM-01 is on, and one switch of
@@ -116,33 +116,34 @@ Describe 'Step 18: the confirmations, the record and what is left' {
         Get-AcrossWhere 'APP-VM-01' | Should -BeExactly 'AZN-01'
     }
 
-    # Given the cluster commands are not on this server; When task 18.1 is answered with yes; Then it installs them
+    # Given the cluster commands are not on this server; When task 16.1 is answered with yes; Then it installs them
     # and reads them back, and the scan reads both clusters; with them there already the task is left out and says
-    # so; and a scan without them fails with the sentence that names task 18.1; So that the step never reads a
+    # so; and a scan without them fails with the sentence that names task 16.1; So that the step never reads a
     # cluster half; As measured by the rows and the install calls.
     It 'S-ACROSS-12: the cluster commands are installed after a yes, left alone when they are there, and needed by the scan' {
         Mock Install-ClusterTools { [void]$global:HVAcross.Calls.Add('install'); $global:HVAcross.Tools = $true; $false }
         Mock Test-PrereqLoads { @{ Ok = $true; Why = '' } }
         $global:HVAcross.Tools = $false
         $global:HVAcross.Mark = @()
-        $run = Invoke-AcrossRun -Answers 'y', 'y' -Ids '18.1', '18.2'
-        (Get-AcrossRow $run '18.1').Result | Should -BeExactly 'OK'
-        (Get-AcrossRow $run '18.2').Result | Should -BeExactly 'OK'
+        $run = Invoke-AcrossRun -Answers 'y', 'y' -Ids '16.1', '16.2'
+        (Get-AcrossRow $run '16.1').Result | Should -BeExactly 'OK'
+        (Get-AcrossRow $run '16.2').Result | Should -BeExactly 'OK'
         @($global:HVAcross.Calls) | Should -Be @('install')
         Set-HVAcross
-        $run = Invoke-AcrossRun -Ids '18.1'
-        (Get-AcrossRow $run '18.1').Detail | Should -BeExactly 'the cluster commands are on this server already'
+        $run = Invoke-AcrossRun -Ids '16.1'
+        (Get-AcrossRow $run '16.1').Detail | Should -BeExactly 'the cluster commands are on this server already'
         Set-HVAcross
         $global:HVAcross.Tools = $false
-        $run = Invoke-AcrossRun -Ids '18.2'
-        (Get-AcrossRow $run '18.2').Detail | Should -Match ('^the cluster commands are not on this server, and no volume of a cluster can be ' +
-            'read without them: task 18\.1 installs them')
+        $run = Invoke-AcrossRun -Ids '16.2'
+        (Get-AcrossRow $run '16.2').Detail | Should -Match ('^the cluster commands are not on this server, and no volume of a cluster can be ' +
+            'read without them: task 16\.1 installs them')
     }
 
     # Given the record holds an entry of APP-VM-01 that still says started; When the VM is found on AZL-N1 alone;
-    # Then task 18.4 says in a WARN line what the earlier run began, and the VM is offered again; and When it is found
-    # on two nodes; Then it is kept out of the list with that sentence and is not moved; So that what a run that was
-    # cut off left is never passed in silence; As measured by the lines, the lists and the changes.
+    # Then task 16.4 says in a WARN line what the earlier run began, and the VM is offered again; and When it is found
+    # on two nodes; Then it is kept out of the list with that sentence and is not moved, and nobody is asked whether that
+    # is settled; So that what a run that was cut off left is never passed in silence; As measured by the lines, the lists,
+    # the questions and the changes.
     It 'S-ACROSS-13: what a run that was cut off left is said, and a VM that is not whole on one node is not offered' {
         Set-AcrossStarted
         $run = Invoke-AcrossRun -Answers 'y', 'y', 'y', 'y', 'y'
@@ -156,6 +157,7 @@ Describe 'Step 18: the confirmations, the record and what is left' {
         $null = Invoke-AcrossRun -Answers 'y'
         $text = Get-AcrossText
         $text | Should -Match 'a run of this step began to move it on 2026-12-20T10:00:00Z and did not end: it is on AZL-N1 and on AZN-01 now'
+        ($global:HVConsole -join ' ') | Should -Not -Match 'Is the move of APP-VM-01'
         @($global:HVAcross.Calls).Count | Should -Be 0
     }
 
@@ -172,6 +174,6 @@ Describe 'Step 18: the confirmations, the record and what is left' {
         $text | Should -Match 'WARN Stops the move: a VM of the same name \(APP-VM-01\) is on AZL-NEW already'
         @($global:HVAcross.Calls).Count | Should -Be 0
         @(Get-HVAcrossRecord).Count | Should -Be 0
-        (Get-AcrossRow $run '18.4').Result | Should -BeExactly 'GAPS'
+        (Get-AcrossRow $run '16.4').Result | Should -BeExactly 'GAPS'
     }
 }

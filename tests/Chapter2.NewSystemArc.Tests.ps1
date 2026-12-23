@@ -112,7 +112,7 @@ Describe 'Step 14, task 14.9: the new system registers itself with Azure Arc' {
     # Given a registration that fails, one that ends without a connected agent, one in which Microsoft's command names no version, and one
     # whose session breaks off after the command named the version that was chosen from its list; When task 14.9 has run, and later the
     # server is installed again; Then the first three note nothing, the fourth notes the version under the service tag of the server,
-    # with the time, and the new install takes the note away; So that step 16 knows the version of a server, which the number of
+    # with the time, and the new install takes the note away; So that step 18 knows the version of a server, which the number of
     # its Windows alone does not say; As measured by the note in the parameters file after each of them.
     It 'S-IMG-4: the version that was chosen for a server is noted when its registration succeeded, until its next install' {
         $note = { (Get-Content -LiteralPath (Get-ChapterTwoParametersPath) -Raw | ConvertFrom-Json).install.version.ABC1231 }

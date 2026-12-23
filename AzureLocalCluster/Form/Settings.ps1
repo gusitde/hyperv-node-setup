@@ -3,7 +3,7 @@
 # it asks nothing and sends nothing. No password is in the settings: they name the secrets of the vault, and Azure
 # Local reads those itself. A cluster is formed from one server or from two. From one it has no witness; from two its
 # witness is a storage account in Azure, and its storage traffic goes through switches, on two networks of its own.
-# Further servers join it in step 16.
+# Further servers join it in step 18.
 
 # What every deployment sets the same way: the protections of the system, as Microsoft proposes them.
 $script:FormSecurity = [ordered]@{ hvciProtection = $true; drtmProtection = $true; driftControlEnforced = $true; credentialGuardEnforced = $true

@@ -64,7 +64,7 @@ function Write-StepText {
     foreach ($line in @($Lines)) {
         $lead = '            '
         if ($first) { $lead = "      $Label " }
-        Write-Host ($lead + (ConvertTo-ShownText "$line"))
+        Write-Host (Format-ScreenText -Text ($lead + (ConvertTo-ShownText "$line")) -Indent 12)
         $first = $false
     }
     if (@($Lines).Count -gt 0) { Write-DetailLog -Kind 'LINE' -Text ("$Label " + (@($Lines) -join "`n")) }

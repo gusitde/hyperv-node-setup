@@ -3,6 +3,9 @@
 # Written by tools/build_release.py --parts; do not edit it by hand.
 @{
     Parts = @(
+        'Across/Carry.ps1',
+        'Across/Left.ps1',
+        'Across/LeftEnd.ps1',
         'Across/Lines.ps1',
         'Across/MoveStep.ps1',
         'Across/PageStep.ps1',
@@ -12,6 +15,7 @@
         'Across/ScanStep.ps1',
         'Across/VmEnd.ps1',
         'Across/VmLast.ps1',
+        'Across/VmNet.ps1',
         'Across/VmSteps.ps1',
         'Across/VmWork.ps1',
         'Azure/Rest.ps1',
@@ -33,6 +37,8 @@
         'Drain/HandStep.ps1',
         'Drain/Lines.ps1',
         'Drain/PauseStep.ps1',
+        'Drain/Placement.ps1',
+        'Drain/PlacementAccount.ps1',
         'Drain/Read.ps1',
         'Drain/Record.ps1',
         'Drain/ResumeStep.ps1',

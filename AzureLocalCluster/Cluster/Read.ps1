@@ -1,4 +1,4 @@
-# What step 16 reads from a cluster that runs, before a new server joins it. From the directory: which clusters
+# What step 18 reads from a cluster that runs, before a new server joins it. From the directory: which clusters
 # there are. From one node of the cluster, through a remote session with the account that runs the wizard: the
 # cluster itself, its nodes, the version of its system, where it lives in Azure, its networks, its storage and its
 # witness. A remote session reaches a node by the node's own name, never a cluster by the cluster's name: the way

@@ -56,9 +56,10 @@ function Get-ReportVerdict {
     return @{ Word = 'ready'; Class = 'ok'; Text = 'every line reads OK' }
 }
 
-# The tiles of the top row: the verdict, and how many lines read OK, MISSING and NOT CHECKED.
+# The tiles of the top row: the verdict, and how many lines read OK, MISSING and NOT CHECKED. $Open: what a line that
+# reads NOT CHECKED is on this page.
 function Get-ReportTiles {
-    param($Lines)
+    param($Lines, [string]$Open = 'could not be read')
     $all = @($Lines | Where-Object { $_ })
     $verdict = Get-ReportVerdict -Lines $all
     $count = { param($Word) @($all | Where-Object { "$($_.Result)" -eq $Word }).Count }
@@ -66,7 +67,7 @@ function Get-ReportTiles {
     $tiles = @(& $tile 'RESULT' "<span class=`"pill $($verdict.Class)`">$(ConvertTo-PageText $verdict.Word)</span>" (ConvertTo-PageText $verdict.Text))
     $tiles += & $tile 'LINES OK' (& $count 'OK') "of $($all.Count) line(s)"
     $tiles += & $tile 'MISSING' (& $count 'MISSING') 'to set right'
-    $tiles += & $tile 'NOT CHECKED' ($all.Count - (& $count 'OK') - (& $count 'MISSING')) 'could not be read'
+    $tiles += & $tile 'NOT CHECKED' ($all.Count - (& $count 'OK') - (& $count 'MISSING')) (ConvertTo-PageText $Open)
     return "<div class=`"tiles`">$($tiles -join '')</div>"
 }
 
@@ -79,18 +80,21 @@ function Get-ReportPartHtml {
     return $html + (Get-ReportFactsTable -Rows $Part.Rows)
 }
 
-# The whole page as text. $Page: @{ Kind; Title; Meta }. $Parts: @{ Title; Note; Lines; Rows } each.
+# The whole page as text. $Page: @{ Kind; Title; Meta }, and Open when a line that reads NOT CHECKED is on this page
+# not only one that could not be read. $Parts: @{ Title; Note; Lines; Rows } each.
 function Get-ReportPageHtml {
     param($Page, $Parts)
+    $open = 'could not be read'
+    if ("$($Page.Open)") { $open = "$($Page.Open)" }
     $lines = @($Parts | ForEach-Object { @($_.Lines) } | Where-Object { $_ })
     $html = @('<!DOCTYPE html>', '<html lang="en"><head><meta charset="utf-8">', "<title>$(ConvertTo-PageText "$($Page.Title)")</title>")
     $html += "<style>$(Get-MigrationCss)$(Get-ReportCss)</style></head><body><div class=`"wrap`">"
     $html += "<div class=`"kicker`">HYPER-V NODE SETUP &middot; $(ConvertTo-PageText "$($Page.Kind)")</div>"
     $html += "<h1>$(ConvertTo-PageText "$($Page.Title)")</h1><div class=`"meta`">$(ConvertTo-PageText "$($Page.Meta)")</div>"
-    $html += Get-ReportTiles -Lines $lines
+    $html += Get-ReportTiles -Lines $lines -Open $open
     $html += @($Parts | ForEach-Object { Get-ReportPartHtml -Part $_ })
     $html += '<h2>What this page is</h2><div class="meta">The lines of one run of the wizard, as it read them: nothing was changed by '
-    $html += 'reading. A line that reads MISSING says what sets it right; a line that reads NOT CHECKED could not be read, and is never '
+    $html += 'reading. A line that reads MISSING says what sets it right; a line that reads NOT CHECKED ' + (ConvertTo-PageText $open) + ', and is never '
     $html += 'counted as OK. Run the step again after a change: the page is written anew.</div></div></body></html>'
     return ($html -join "`n")
 }

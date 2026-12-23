@@ -75,8 +75,7 @@ function Request-Setting {
     if (-not $Force -and $Cfg.Given -contains $Key) { Write-DetailSettingGiven -Cfg $Cfg -Key $Key; return 'ok' }
     $spec = Get-SettingSpec $Key
     Clear-PendingInput
-    Write-Host ''
-    Write-Host ('  ' + $spec.Ask) -ForegroundColor White
+    Write-Question $spec.Ask
     if ($spec.Why) { Write-Explain $spec.Why }
     Write-DetailLog -Kind 'ASK' -Text "$($spec.Ask)"
     for ($try = 1; $try -le 3; $try++) {

@@ -136,7 +136,7 @@ function Get-PlanMemoryLine {
     $found = "the VMs that run need $($Sum.MemoryGB) GB; $($Plan.Here.Name) has $($Room.HereMemory) GB free and $($Plan.First.Name) gives "
     $found += "$($Room.FirstMemory) GB (its $($Plan.First.Facts.TotalGB) GB less $($Room.Reserve) GB for its own system): $have GB"
     if ([double]$Sum.MemoryGB -le $have) { return (Get-PlanLine -Id 'GB-1' -Result 'OK' -Found $found) }
-    $do = 'The old cluster is taken down only when its workloads have a place: add a server to the new cluster first (step 16), or decide which VMs stay off.'
+    $do = 'The old cluster is taken down only when its workloads have a place: add a server to the new cluster first (step 18), or decide which VMs stay off.'
     return (Get-PlanLine -Id 'GB-1' -Result 'MISSING' -Found $found -Do $do)
 }
 
@@ -149,7 +149,7 @@ function Get-PlanCpuLine {
     $found = "$($Sum.Cpu) virtual processors of the VMs that run and $($Plan.Here.CpuNow) that run on $($Plan.Here.Name) now, of at most "
     $found += "$($Room.Cpu) ($($Room.Ratio) for each of the $($Room.Logical) logical processors of $($Plan.Here.Name) and $($Plan.First.Name))"
     if ($need -le [int]$Room.Cpu) { return (Get-PlanLine -Id 'GB-2' -Result 'OK' -Found $found) }
-    $do = 'More virtual processors than that make every VM slow: add a server to the new cluster first (step 16), or decide which VMs stay off.'
+    $do = 'More virtual processors than that make every VM slow: add a server to the new cluster first (step 18), or decide which VMs stay off.'
     return (Get-PlanLine -Id 'GB-2' -Result 'MISSING' -Found $found -Do $do)
 }
 
@@ -185,7 +185,7 @@ function Get-PlanDiskLine {
     if (Test-PlanDrivesUneven -Drives @($Plan.First.Drives)) { $mirror += ', as far as the other drives can mirror the largest' }
     $found += "$($Plan.Here.Volume.Letter): and $($Plan.First.Name) gives $($Room.FirstDisk) GB ($mirror, less "
     $found += "$($script:PlanRules.InfrastructureGB) GB for the infrastructure volume): $have GB"
-    $do = 'Free space on this server, add a server to the new cluster first (step 16), or decide which VMs are not moved.'
+    $do = 'Free space on this server, add a server to the new cluster first (step 18), or decide which VMs are not moved.'
     if ([double]$Sum.DiskGB -gt $have) { return (Get-PlanDiskShort -Plan $Plan -Id 'GB-3' -Found $found -Do $do) }
     if ([int]$Sum.NoSize -eq 0) { return (Get-PlanLine -Id 'GB-3' -Result 'OK' -Found $found) }
     $noSize = @(Get-PlanVmRows -Plan $Plan | Where-Object { $null -eq $_.usedGB })

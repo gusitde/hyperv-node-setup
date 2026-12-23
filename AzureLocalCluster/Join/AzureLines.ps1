@@ -1,4 +1,4 @@
-# The three lines of task 16.3: is the new server ready in Azure for the join? They are judged from what Azure says after the work of the
+# The three lines of task 18.3: is the new server ready in Azure for the join? They are judged from what Azure says after the work of the
 # task (Join/AzureStep.ps1). A read that fails is NOT CHECKED with its reason, never OK.
 
 $script:JoinAzureTexts = [ordered]@{ 'E-1' = 'Its identity holds the three roles of a node on the resource group of the cluster'

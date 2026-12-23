@@ -1,5 +1,5 @@
-# The stand-in for task 16.3 of chapter 2: what Azure holds of the server that joins and of the node that was read: their identities, the
-# roles that these hold, and their extensions. It stands on the world of task 16.2 (Extra.JoinServer.ps1), in which AZN-02 fits the
+# The stand-in for task 18.3 of chapter 2: what Azure holds of the server that joins and of the node that was read: their identities, the
+# roles that these hold, and their extensions. It stands on the world of task 18.2 (Extra.JoinServer.ps1), in which AZN-02 fits the
 # cluster AZL-NEW in every line. No test reaches Azure: every request that could change something but the giving of a role is
 # refused by the guard below. Fictional names only. ASCII only.
 
@@ -9,8 +9,8 @@ $global:HVNodeRoles = @('Azure Stack HCI Device Management Role', 'Key Vault Sec
 # The list of what runs on real servers have shown, as a build for the lab has it; -Release: as a release has it, with the first task open.
 function global:Set-HVLab {
     param([switch]$Release)
-    $points = @(@{ Id = 'L-1'; Tasks = @('16.3'); Shown = ''; Run = ''; Text = 'that a server joins a cluster that runs' },
-        @{ Id = 'L-2'; Tasks = @('16.3', '16.4'); Shown = ''; Run = ''; Text = 'how its extensions come' })
+    $points = @(@{ Id = 'L-1'; Tasks = @('18.3'); Shown = ''; Run = ''; Text = 'that a server joins a cluster that runs' },
+        @{ Id = 'L-2'; Tasks = @('18.3', '18.4'); Shown = ''; Run = ''; Text = 'how its extensions come' })
     $build = 'LAB BUILD'
     if ($Release) { $build = '' }
     $global:HVLab = @{ Build = $build; Points = $points }
@@ -48,7 +48,7 @@ function global:Get-HVJoinExtensions {
     return [pscustomobject]@{ value = $list }
 }
 
-# The mocks of that world, after those of task 16.2.
+# The mocks of that world, after those of task 18.2.
 function global:Install-HVJoinAzureMocks {
     Install-HVFitMocks
     Mock Get-LabList { $global:HVLab }

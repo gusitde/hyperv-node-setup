@@ -1,4 +1,4 @@
-# What task 16.2 reads to compare the server that joins with a node of the cluster. One script runs on both: on the node with the
+# What task 18.2 reads to compare the server that joins with a node of the cluster. One script runs on both: on the node with the
 # account that runs the wizard, on the new server as its local administrator (NewSystem/Remote.ps1), for that server is in no
 # domain yet. What else is needed is read by functions that are there already. Everything here reads. A part that cannot be read
 # leaves the others standing, and is kept with its reason: its lines then read NOT CHECKED, never OK.
@@ -111,7 +111,7 @@ function Get-JoinOld {
     $release = Get-GuardRelease -Tag $tag
     if ($release.State -eq 'cleared') { return @{ Why = ''; Sure = $true } }
     if ($release) { return @{ Why = "it is the old node $($release.Name): step 17 has released it, and step 14 has not cleared it yet"; Sure = $true } }
-    $ask = @{ Tag = $tag; Who = "$($Join.Plan.name) (service tag $tag)"; Formed = "task 16.1 read $($Join.Cluster.Name)"; Doubt = $false }
+    $ask = @{ Tag = $tag; Who = "$($Join.Plan.name) (service tag $tag)"; Formed = "task 18.1 read $($Join.Cluster.Name)"; Doubt = $false }
     foreach ($old in @(Get-GuardOldClusters)) {
         $why = Get-GuardNodeStop -Ask $ask -Old $old
         if ($why) { return @{ Why = $why; Sure = (-not $ask.Doubt) } }
@@ -133,7 +133,7 @@ function Get-JoinServices {
     return @{ First = $plan.First; Last = $plan.Last; All = @(Get-FormServiceAddresses -Plan $plan) }
 }
 
-# Everything that task 16.2 compares: @{ Cluster; Plan; Place; On; Who; Seen; Marks; Node; Notes; Old; Machine; Account; Services;
+# Everything that task 18.2 compares: @{ Cluster; Plan; Place; On; Who; Seen; Marks; Node; Notes; Old; Machine; Account; Services;
 # Problems }. On: the name of the node that is read. Seen and Marks are of the new server: without them there is nothing to
 # compare, and the task fails. Account: the directory knows a computer of its name.
 function Get-JoinFacts {

@@ -25,7 +25,9 @@ function global:Install-HVMocksAsking {
     Mock Read-Answer { Add-HVCall 'Read-Answer'; Get-HVNextAnswer -Prompt $Prompt }
 }
 
+# The width of the window counts as not known: a text is then never broken, also when the tests run in a window.
 function global:Install-HVMocksPrinting {
+    Mock Get-ConsoleWidth { 0 }
     Mock Write-Line { [void]$global:HVLines.Add("$Status $Text"); [void]$global:HVConsole.Add(('  {0,-5} {1}' -f $Status, $Text)) }
     Mock Write-Section { [void]$global:HVConsole.Add(''); [void]$global:HVConsole.Add(('==== {0} ' -f $Title).PadRight(78, '=')) }
     Mock Write-Table {

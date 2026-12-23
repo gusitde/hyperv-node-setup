@@ -38,7 +38,7 @@ Describe 'Step 10: gate B places every VM whole, and says MISSING only where no 
     It 'S-PLN-18: the VMs of a first server that is no node of the old cluster are counted, once' {
         Set-HVPlanOtherServer
         $own = @(@{ Name = 'own-1'; State = 'Running'; MemoryGB = 240.0; StartupGB = 240.0; Dynamic = $false; Processors = 8; UsedGB = 500.0 },
-            @{ Name = 'own-2'; State = 'Off'; MemoryGB = 0.0; StartupGB = 16.0; Dynamic = $false; Processors = 4; UsedGB = 200.0 })
+            @{ Name = 'own-2'; State = 'Off'; MemoryGB = 0.0; StartupGB = 18.0; Dynamic = $false; Processors = 4; UsedGB = 200.0 })
         $global:HVPlan.Servers['OLD-N1'].Vms = $own
         $global:HVPlan.Here.FreeMemoryGB = 20.0
         $run = Invoke-HVPlanRun

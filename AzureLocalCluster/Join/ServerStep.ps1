@@ -1,10 +1,10 @@
-# Task 16.2 for real: the server that joins. It asks which server of the parameters file joins the cluster that task 16.1 read in this
+# Task 18.2 for real: the server that joins. It asks which server of the parameters file joins the cluster that task 18.1 read in this
 # run, opens its new system (it is proven by its service tag), reads it and a node of the cluster (Join/Read.ps1), and judges in ten
 # lines whether the server fits (Join/Lines.ps1, Join/More.ps1). The task changes nothing, on no server. What it read is kept, with
 # its lines, for the tasks after it in this run.
 
 # The task, from its texts in the data file. Its questions are its own: it asks no yes before them.
-function New-ChapterTwoRealStep16x2 {
+function New-ChapterTwoRealStep18x2 {
     param($Data)
     $step = @{ Id = "$($Data.Id)"; Name = "$($Data.Name)"; Marks = @($Data.Marks); What = @($Data.What); Why = @($Data.Why)
         Command = "$($Data.Command)"; Data = @{ Reads = "$($Data.Reads)"; Lines = @() }; Again = $true }
@@ -20,12 +20,12 @@ function Get-JoinStepLeftOut {
     param($Ctx)
     if (-not (Test-CanAsk)) { return 'this session cannot ask: the server is chosen at the console of the server' }
     $cluster = $Ctx.Cluster
-    if (-not $cluster) { return 'task 16.1 has read no cluster in this run: the server is compared with that one' }
+    if (-not $cluster) { return 'task 18.1 has read no cluster in this run: the server is compared with that one' }
     $system = "$($cluster.System.Version)$($cluster.Problems.System)"
     if (-not $system) { return "$($cluster.Name) is no Azure Local system, and this step adds a server to such a system alone" }
     $planned = "$((Read-ChapterTwoParameters).cluster.name)"
     if (-not $planned) { return 'task 9.2 has not named the cluster and its servers yet' }
-    if ($planned -ne $cluster.Name) { return "the parameters file is that of the cluster $planned, and task 16.1 read $($cluster.Name)" }
+    if ($planned -ne $cluster.Name) { return "the parameters file is that of the cluster $planned, and task 18.1 read $($cluster.Name)" }
     if (@(Get-JoinServers -Cluster $cluster).Count -gt 0) { return '' }
     return "every server of the parameters is a node of $planned already: task 9.2 names a further one"
 }

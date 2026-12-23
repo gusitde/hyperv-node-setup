@@ -1,4 +1,4 @@
-# Task 16.7 for real: the storage after a join. It waits until the storage is at rest, then judges every volume: is it healthy,
+# Task 18.7 for real: the storage after a join. It waits until the storage is at rest, then judges every volume: is it healthy,
 # and do its copies lie on different servers. Microsoft's system adjusts the volumes that the deployment made; a volume that
 # was made later stays as it was, reads as healthy, and is lost with the one server that holds its copies. Such a volume is
 # named with its VMs and the room that a new one needs. The task changes nothing: it can be chosen at any time, also without a
@@ -18,7 +18,7 @@ $script:JoinStorageTexts = [ordered]@{ 'Q-1' = 'The storage is at rest: two look
     'Q-4' = 'With three servers or more, every volume keeps its data when two of them are lost' }
 
 # The task, from its texts in the data file.
-function New-ChapterTwoRealStep16x7 {
+function New-ChapterTwoRealStep18x7 {
     param($Data)
     $step = @{ Id = "$($Data.Id)"; Name = "$($Data.Name)"; What = @($Data.What); Why = @($Data.Why); Command = "$($Data.Command)"
         Data = @{ Reads = "$($Data.Reads)"; Lines = @() }; Again = $true }
@@ -31,7 +31,7 @@ function New-ChapterTwoRealStep16x7 {
 # Why the task is left out this time, or ''.
 function Get-JoinStorageLeftOut {
     param($Ctx)
-    if (-not $Ctx.Cluster) { return 'task 16.1 has read no cluster in this run: the storage is that one''s' }
+    if (-not $Ctx.Cluster) { return 'task 18.1 has read no cluster in this run: the storage is that one''s' }
     return ''
 }
 

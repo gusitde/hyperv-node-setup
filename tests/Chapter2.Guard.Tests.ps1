@@ -125,7 +125,7 @@ Describe 'Steps 13 and 14 ask the guard before they take a server' {
         $global:HVGuard.Nodes['AZN-01'].On = $true
         $global:HVGuard.Nodes.Remove('AZN-02')
         Set-HVJoinNote -Tag 'ABC1232' -State 'started'
-        $begun = 'the join of AZN-02 \(service tag ABC1232\) to the cluster AZL-NEW was begun and has not ended \(the record of step 16\)'
+        $begun = 'the join of AZN-02 \(service tag ABC1232\) to the cluster AZL-NEW was begun and has not ended \(the record of step 18\)'
         Assert-GuardRefused -Number 2 -First 'FAIL' -Why $begun
 
         Set-HVGuardEarly

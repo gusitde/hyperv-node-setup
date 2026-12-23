@@ -1,5 +1,5 @@
 # Step 14 of chapter 2: from which install image a server was installed (S-IMG-1 to S-IMG-3; AzureLocalCluster/Install/ImageNote.ps1).
-# Step 16 compares these notes before a server joins a cluster. The stand-in of the install is Helpers/Extra.Install.ps1. Fictional
+# Step 18 compares these notes before a server joins a cluster. The stand-in of the install is Helpers/Extra.Install.ps1. Fictional
 # names only. ASCII only.
 
 BeforeAll {
@@ -55,7 +55,7 @@ Describe 'Step 14: the install notes from which image a server was installed' {
     }
 
     # Given a server and an install image; When tasks 14.4 and 14.5 install it; Then the parameters file holds the name, the size and
-    # the SHA-256 of that image under the service tag of the server, with the time; So that step 16 can prove that two servers
+    # the SHA-256 of that image under the service tag of the server, with the time; So that step 18 can prove that two servers
     # were installed from the same image; As measured by the note in the file, and by the image that was read: once, the one of the build.
     It 'S-IMG-1: an install notes the name, the size and the SHA-256 of its image under the service tag of the server' {
         (Invoke-ImgRun).Exit | Should -Be 0

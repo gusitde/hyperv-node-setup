@@ -167,7 +167,7 @@ function Wait-NewArcState {
 }
 
 # The work of the task: the sign-in of this window, the new system opened and proven, Microsoft's command on it,
-# and the wait until the server says that it is registered. The version that a person chose is noted then: step 16
+# and the wait until the server says that it is registered. The version that a person chose is noted then: step 18
 # compares it with the cluster that the server joins. It is noted too when Microsoft's update is installed and the
 # registration has not begun: the command runs again then, and can say "No updates available." without a version. A line
 # of the command is kept as it comes, so that a session which ends does not take it away.

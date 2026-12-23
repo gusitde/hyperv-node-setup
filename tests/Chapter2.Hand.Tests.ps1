@@ -115,6 +115,19 @@ Describe 'Step 12: the paused node is handed over' {
         Get-HandName | Should -BeNullOrEmpty
     }
 
+    # Given a node that this wizard paused in another cluster than the old cluster of task 7.6; When step 12 runs; Then the
+    # reason names that node and its cluster, and the task that says which cluster is the old one; and a node that was
+    # resumed, or a record that was set aside, is not named; So that a paused node is never denied; As measured by the row.
+    It 'S-HAND-8: a node that this wizard paused in another cluster is named, with the way to hand it over' {
+        Set-HandFile
+        Set-HandRecord -Cluster 'AZL-OTHER' -Node 'OTH-N1'
+        $detail = (Invoke-HandRun).Rows[0].Detail
+        $detail | Should -Match 'It did pause OTH-N1 of AZL-OTHER\. If that is the old cluster, name it in task 7\.6\z'
+        Set-HandRecord -Cluster 'AZL-OTHER' -Node 'OTH-N1' -Resumed
+        Set-HandRecord -Cluster 'AZL-RUN/RUN-N1'
+        (Invoke-HandRun).Rows[0].Detail | Should -Match 'the record of step 11\): there is nothing to hand over\z'
+    }
+
     # Given a node whose service tag is on no server of the plan; and then a placement that cannot be read; When step
     # 12 runs; Then the first fails task 12.2 with the tag and writes nothing; and the second leaves task 12.1 with a
     # line NOT CHECKED, so that task 12.2 is left out; So that a server is named only from what was read; As measured

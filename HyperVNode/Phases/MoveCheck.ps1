@@ -159,8 +159,10 @@ function Read-MoveInCheck {
 }
 
 # The check of a move from this server to a node (Ctx.Node, with the place in Ctx.Place). The
-# folder is the one the VM came from when the record says so and it lies on a workload volume, else
-# a new one on the chosen volume ($Folder: given for the test VM).
+# folder is the one the VM came from when the record says so, the VM left this cluster, and it lies on a
+# workload volume, else a new one on the chosen volume ($Folder: given for the test VM). A VM that came from
+# another cluster has no place here: the volumes of two clusters have the same paths as a rule (Azure Local
+# names them UserStorage_1, UserStorage_2 and so on), and the chosen volume is the one that was meant.
 function Read-MoveOutCheck {
     param($Ctx, [string]$Folder = '')
     $run = $Ctx.Run
@@ -171,7 +173,8 @@ function Read-MoveOutCheck {
     $Ctx.StateBefore = "$($Ctx.Row.state)"
     $origin = Get-MoveOrigin -Record $run.Record -Id $Ctx.Id
     $spot = @{ Folder = $Folder; Volume = $Ctx.Place.Volume }
-    if (-not $Folder) { $spot = Get-MoveFolder -Volume $Ctx.Place.Volume -Volumes $Ctx.Place.All -Row $Ctx.Row -Origin $origin -Fqdn "$($Ctx.Node.Fqdn)" }
+    $before = $(if (Test-MoveFromHere -Run $run -Entry $origin) { $origin })
+    if (-not $Folder) { $spot = Get-MoveFolder -Volume $Ctx.Place.Volume -Volumes $Ctx.Place.All -Row $Ctx.Row -Origin $before -Fqdn "$($Ctx.Node.Fqdn)" }
     $Ctx.Target = Get-MoveOutTarget -Ctx $Ctx -Volume $spot.Volume -Origin $origin
     $plan = New-MovePlan -Row $Ctx.Row -Vm $Ctx.Vm -From '' -FromLabel $run.HostLabel -To "$($Ctx.Node.Fqdn)" -ToLabel "$($Ctx.Node.Name)" `
         -Folder $spot.Folder -Switches $Ctx.Target.Chosen

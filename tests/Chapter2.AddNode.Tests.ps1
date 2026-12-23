@@ -1,4 +1,4 @@
-# Step 16 of chapter 2, task 16.1 for real: the cluster that gets a new server (S-ADD-1 to S-ADD-9). The task asks
+# Step 18 of chapter 2, task 18.1 for real: the cluster that gets a new server (S-ADD-1 to S-ADD-9). The task asks
 # which cluster is meant, finds one of its nodes, reads the cluster through that node and judges what must hold
 # before a server joins. The stand-in: Helpers/Extra.AddNode.ps1. No test reaches a real cluster or a real
 # directory. Fictional names only. ASCII only.
@@ -7,11 +7,11 @@ BeforeAll {
     . (Join-Path $PSScriptRoot 'Helpers/Load.ps1')
     $script:C2Root = Join-Path $global:HVRoot 'AzureLocalCluster'
     foreach ($part in @((Import-PowerShellDataFile -LiteralPath (Join-Path $script:C2Root 'Parts.psd1')).Parts)) { . (Join-Path $script:C2Root $part) }
-    # Task 16.1 alone, with the answers of the person; the cluster that the task kept is in $script:AddCtx.
+    # Task 18.1 alone, with the answers of the person; the cluster that the task kept is in $script:AddCtx.
     function script:Invoke-AddRun {
         param([string[]]$Answers = @('2'))
         Set-HVAnswers $Answers
-        $data = @((Get-ChapterTwoEntry -Key 16).Tasks | Where-Object { "$($_.Id)" -eq '16.1' })
+        $data = @((Get-ChapterTwoEntry -Key 18).Tasks | Where-Object { "$($_.Id)" -eq '18.1' })
         $script:AddCtx = @{ Exit = $null; Restart = $false }
         return (Invoke-ChapterTwoSteps -Steps @($data | ForEach-Object { New-ChapterTwoFlowStep -Data $_ }) -Ctx $script:AddCtx)
     }
@@ -23,7 +23,7 @@ AfterAll {
     Restore-HVEnvironment
 }
 
-Describe 'Step 16, task 16.1: the cluster that gets a new server is read from the cluster itself' {
+Describe 'Step 18, task 18.1: the cluster that gets a new server is read from the cluster itself' {
     BeforeEach {
         Reset-HV
         Install-HVMocks
@@ -34,7 +34,7 @@ Describe 'Step 16, task 16.1: the cluster that gets a new server is read from th
     }
 
     # Given a directory that knows two clusters, and four computers next to their names, one switched off and one a
-    # node of the other cluster; When task 16.1 runs and the second cluster is chosen from the list; Then a node of
+    # node of the other cluster; When task 18.1 runs and the second cluster is chosen from the list; Then a node of
     # it is found without a name being typed, the cluster is read through that node, six lines read OK, and what a
     # new server must match is shown; So that the facts of the join come from the cluster and not from memory; As
     # measured by the computers that were asked, the reads, the lines, the two tables and the cluster that is kept.
@@ -74,7 +74,7 @@ Describe 'Step 16, task 16.1: the cluster that gets a new server is read from th
     }
 
     # Given a cluster of two nodes whose system says that its storage ports are cabled server to server; When task
-    # 16.1 reads it; Then line C-6 is MISSING with Microsoft's rule, and the row reads GAPS; So that nobody tries to
+    # 18.1 reads it; Then line C-6 is MISSING with Microsoft's rule, and the row reads GAPS; So that nobody tries to
     # join a server to a cluster that Microsoft does not scale out; As measured by the line, the row and the exit.
     It 'S-ADD-2: a cluster of two nodes with storage cabled server to server takes no node: the line says Microsoft''s rule' {
         $global:HVJoin.System.Switchless = 'True'
@@ -90,7 +90,7 @@ Describe 'Step 16, task 16.1: the cluster that gets a new server is read from th
         (Get-AddConsole) | Should -Match '(?m)^Network storage\s+Port3, Port4: storage, VLANs 711, 712, cabled server to server\s*$'
     }
 
-    # Given a cluster of two nodes whose system does not say how its storage ports are cabled; When task 16.1 reads
+    # Given a cluster of two nodes whose system does not say how its storage ports are cabled; When task 18.1 reads
     # it; Then line C-6 is NOT CHECKED, never OK; So that a rule that could not be read is not taken as kept; As
     # measured by the line and the row.
     It 'S-ADD-3: a system that does not say how its storage is cabled is NOT CHECKED, never OK' {
@@ -102,7 +102,7 @@ Describe 'Step 16, task 16.1: the cluster that gets a new server is read from th
         $text | Should -Match 'whether these ports are cabled server to server\. Read the cables'
     }
 
-    # Given a cluster of one node; When task 16.1 reads it with a storage network, cabled either way, and then
+    # Given a cluster of one node; When task 18.1 reads it with a storage network, cabled either way, and then
     # without one; Then with a storage network line C-6 reads OK, as Microsoft's page lists one node to two with and
     # without a switch, and without one it is MISSING and names what sets it; So that the one case Microsoft lists
     # without a switch is not refused; As measured by the lines.
@@ -125,7 +125,7 @@ Describe 'Step 16, task 16.1: the cluster that gets a new server is read from th
     }
 
     # Given a cluster with a node that is paused, then one of 16 nodes, then one whose pool is degraded while a job
-    # runs; When task 16.1 reads each; Then the line of each is MISSING and names what was found; So that a join is
+    # runs; When task 18.1 reads each; Then the line of each is MISSING and names what was found; So that a join is
     # not started on a cluster that cannot take it; As measured by the lines.
     It 'S-ADD-5: a node that is not up, a full cluster and storage that is not at rest are each MISSING, by name' {
         $global:HVJoin.Base.Nodes[1].State = 'Paused'
@@ -149,7 +149,7 @@ Describe 'Step 16, task 16.1: the cluster that gets a new server is read from th
     }
 
     # Given a cluster whose registration with Azure cannot be read, and then one that is not connected; When task
-    # 16.1 reads it; Then the line of Azure is NOT CHECKED with the reason, or MISSING with the state, the other
+    # 18.1 reads it; Then the line of Azure is NOT CHECKED with the reason, or MISSING with the state, the other
     # lines stand, and the table of what a new server must match leaves out the row that was not read; So that one
     # read that fails neither hides the others nor reads as OK; As measured by the lines, the row and the tables.
     It 'S-ADD-6: a part that cannot be read is NOT CHECKED with its reason and leaves the other parts standing' {
@@ -172,7 +172,7 @@ Describe 'Step 16, task 16.1: the cluster that gets a new server is read from th
     }
 
     # Given a cluster that the list does not have and whose node is typed, where the computer that is named is a
-    # node of another cluster, and then one that does not answer; When task 16.1 runs; Then it fails with what was
+    # node of another cluster, and then one that does not answer; When task 18.1 runs; Then it fails with what was
     # found, and nothing more is read there; So that the facts of one cluster are never taken for another's; As
     # measured by the row and the reads.
     It 'S-ADD-7: a node of another cluster, and a computer that does not answer, end the task: nothing more is read' {
@@ -190,7 +190,7 @@ Describe 'Step 16, task 16.1: the cluster that gets a new server is read from th
     }
 
     # Given a directory that cannot be read, and then one where no computer next to the name of the cluster answers
-    # as its node; When task 16.1 runs; Then the name of the cluster, or of one node, is asked and typed, a name that
+    # as its node; When task 18.1 runs; Then the name of the cluster, or of one node, is asked and typed, a name that
     # is no computer name is asked again, and the cluster is read; So that the task works where the directory does
     # not help; As measured by the lines, the questions and the row.
     It 'S-ADD-8: where the directory does not help, the cluster and one node are named by hand' {
@@ -214,7 +214,7 @@ Describe 'Step 16, task 16.1: the cluster that gets a new server is read from th
     }
 
     # Given a cluster of Windows Server, which has no system of Azure Local, and then a session that cannot ask;
-    # When task 16.1 runs; Then the first line is MISSING and says that this step is not for it, only three lines
+    # When task 18.1 runs; Then the first line is MISSING and says that this step is not for it, only three lines
     # are judged, and without a person the task is left out with the reason; So that the way of Azure Local is not
     # tried on a cluster that is none; As measured by the lines and the rows.
     It 'S-ADD-9: a cluster that is no Azure Local system gets three lines and is told so; without a person the task is left out' {

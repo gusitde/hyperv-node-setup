@@ -3,123 +3,237 @@
 # Word: how a question is answered: empty for y or n, yes for the typed word yes, or the exact word to type (Hint names it).
 @{
     Key = 18
-    Title = 'Move VMs to Azure Local'
-    Runs = 'the loaner, which asks both clusters from here: no remote session is opened'
-    Kind = 'It reads both clusters, writes one report page, and then moves the VMs that you mark, each after its own questions.'
+    Title = 'Add a server'
+    Runs = 'the loaner; the join itself runs on a node of the cluster'
+    Kind = 'It changes the cluster: one more node.'
     Lead = @(
-        'This step moves VMs from Azure Local to Azure Local. Once step 15 has formed the new cluster, the',
-        'workloads of the old cluster move to it; the step does that between any two Azure Local systems,',
-        'in the way of chapter 1: it scans both sides, writes the report, and then moves the VMs that you',
-        'mark. A VM moves by copy: it is shut down, its files are copied straight from its node to a',
-        'volume of the other cluster and compared, it is registered there with the same identity, and',
-        'only then is it taken off the cluster it was on. Each VM is away once, for as long as its copy',
-        'takes. The move of a VM that is shut down is the way that Microsoft names onto Azure Local.'
+        'A cluster that runs gets one more node: its second server, its third, and so on, one',
+        'server in one run. The wizard reads from the cluster itself what the new server must',
+        'match and what the join needs: its nodes, the version of its system, where it lives in',
+        'Azure, its networks, its storage and its witness. Microsoft adds no node to a cluster',
+        'whose storage is cabled server to server (switchless): such a cluster is deployed again',
+        'to grow. The one case its page lists without a switch is one node that becomes two. A',
+        'server of an old cluster takes three steps, in this order: step 17 releases it, step 14',
+        'installs it, step 18 joins it.'
     )
     Back = @(
-        'The scan and the report change nothing. A move that fails before the VM is registered on the',
-        'other cluster is put back by the wizard: the copy is removed and the VM is started again where',
-        'it was. A VM that has moved is moved back by this same step, with the two clusters named the',
-        'other way round.'
+        'Before task 18.6 the roles, the storage network and the witness are taken back by hand.',
+        'After it: none. Microsoft: "It isn''t possible to permanently remove a node from a',
+        'system."'
     )
     Tasks = @(
         @{
-            Id = '18.1'; Name = 'Cluster commands'
-            Marks = @(
-                'CHANGES THIS SERVER'
-            )
-            What = @(
-                'installs the Windows feature RSAT-Clustering-PowerShell on this server: the PowerShell commands',
-                'for a failover cluster. Nothing else comes with it: no cluster service, no restart, and this',
-                'server does not become a node. The task is left out when the commands are there already.'
-            )
-            Why = @(
-                'the volumes of a cluster and the cluster role of a VM are read with these commands, and a role',
-                'is removed and made with them. They must run here: inside a remote session on a node they are',
-                'refused.'
-            )
-            Risk = @()
-            Command = 'Install-WindowsFeature -Name RSAT-Clustering-PowerShell'
-            Shows = @()
-            Ask = 'Install the cluster commands on this server?'
-            Word = ''
-            Hint = ''
-            Reads = 'the cluster commands are on this server, and they load in this PowerShell window'
-        },
-        @{
-            Id = '18.2'; Name = 'Scan both clusters'
+            Id = '18.1'; Name = 'The cluster'
             Marks = @()
             What = @(
-                'asks which cluster the VMs leave, the old one, and which cluster takes them, the new one,',
-                'and reads both: every node with its Windows, its switches and the configuration versions it',
-                'runs; every VM of the old one with its memory, its disks, its cards and its cluster role.',
-                'Then the place on the new one is chosen by number: a node, and a workload volume. Every VM',
-                'is judged against that place, and the lines X-1 to X-8 say whether the two systems and the',
-                'place are fit for a move.'
+                'asks which cluster gets the new server, from the list of the clusters that Active',
+                'Directory knows, finds one of its nodes, and reads the cluster through a remote session',
+                'to that node: every node and its state, the version of the system and the one it was',
+                'formed with, the subscription, resource group, region and tenant that its nodes are',
+                'registered with, the network ports and what they carry, the storage, the witness. Six',
+                'lines are judged: it is an Azure Local system; every node is up; it has room for one',
+                'more node (Microsoft: 16 at most, one at a time); it is registered with Azure and',
+                'connected; its storage is healthy and at rest; and its storage network takes one more',
+                'node (none for a cluster of two nodes or more that is cabled server to server). Then it',
+                'shows what a new server must match. What is read is kept for the tasks after this one.'
             )
             Why = @(
-                'no VM is marked, and none is moved, on a guess: the report and every move are made from what',
-                'this task reads in this run.'
+                'the facts of the join are the cluster''s own: its version, where it lives in Azure, the',
+                'names of its ports. Read from the cluster they are right; typed from memory they are a',
+                'guess.'
             )
             Risk = @()
-            Command = 'Get-CimInstance; Get-VM; Get-VMSwitch; Get-ClusterSharedVolume (reads only)'
+            Command = 'Get-ClusterNode; Get-StampInformation; Get-AzureStackHCI; Get-NetIntent (reads only)'
             Shows = @()
             Ask = ''
             Word = ''
             Hint = ''
-            Reads = 'AZL-OLD with 3 nodes and 12 VMs; AZL-NEW with 1 node; the place is AZN-01, C:\ClusterStorage\UserStorage_1'
+            Reads = 'AZL-NEW is an Azure Local system of version 12.2606.1003.205 with 1 node, up; 6 of 6 lines are OK'
         },
         @{
-            Id = '18.3'; Name = 'The report'
-            Marks = @(
-                'WRITES ONE FILE'
-            )
+            Id = '18.2'; Name = 'The new server'
+            Marks = @()
             What = @(
-                'writes what task 18.2 read as the page HyperV-Node.cluster-move.html next to the script: the',
-                'two systems and the place with their lines, and every VM of the old one with a line that says',
-                'whether it can move, and what is held against it.'
+                'asks which server of the parameters joins, opens its new system as its local',
+                'administrator, and proves it by its service tag. Then ten lines compare it with what',
+                'task 18.1 read, and with one of the nodes: it is of the version that the cluster runs',
+                '(two versions can share one build of Windows, so the version counts that was chosen when',
+                'task 14.9 registered it); it is in no cluster and in no domain, and no old cluster needs',
+                'it; its data drives are as many and as large as a node gives the pool, healthy and',
+                'empty; its network ports have the names and the speed of those of the node; its storage',
+                'ports carry nothing yet; its address is the planned one; it uses the DNS servers and a',
+                'time server of the cluster; the two reach each other; Azure Arc lists it as connected,',
+                'next to the nodes; and Active Directory has no computer account of its name. Less memory',
+                'or fewer processor cores than the node has are told, and stop nothing.'
             )
             Why = @(
-                'the people who own the VMs see before the move which of them can move, and what must be set',
-                'right for the others.'
+                'a node never leaves the system again, and a server that differs is refused after the',
+                'cluster has taken part of it in. What does not fit is found here, while nothing is',
+                'changed.'
             )
             Risk = @()
-            Command = '(reads no server; writes one page on this server)'
+            Command = 'Get-PhysicalDisk; Get-NetAdapter; Get-ADComputer; its machine in Azure (reads only)'
             Shows = @()
             Ask = ''
             Word = ''
             Hint = ''
-            Reads = 'the report page is there: 12 VMs, 11 can move'
+            Reads = 'AZN-02 fits the cluster AZL-NEW: 10 of 10 lines are OK'
         },
         @{
-            Id = '18.4'; Name = 'Move the VMs'
+            Id = '18.3'; Name = 'Azure for the new server'
             Marks = @(
-                'MOVES VMS BETWEEN TWO CLUSTERS'
+                'CHANGES AZURE'
             )
             What = @(
-                'shows the list and lets you mark the VMs that move; they are never typed. Then they move one at',
-                'a time, each through tasks of its own that are explained and asked: check (V.1), out of the',
-                'care of the old cluster (V.2), the move by copy (V.3), under the care of the new one (V.4),',
-                'verify (V.5: a VM that ran must run and answer again), start a VM that was off (V.6, after a',
-                'yes), and delete its old disk files on the old cluster (V.7, after the typed word yes; any',
-                'other answer keeps them). The entry of a VM goes into the record',
-                'HyperV-Node.cluster-moves.json before anything is changed for it. After a VM that failed no',
-                'further VM is started.'
+                'gives the identity of the new server the three roles on the resource group of the',
+                'cluster that Microsoft''s page on adding a node names: Azure Stack HCI Device Management',
+                'Role, Azure Stack HCI Connected InfraVMs and Key Vault Secrets User. They are compared',
+                'with the roles that a node of the cluster holds, and each one is noted when it is given.',
+                'Then the task reads the four extensions of Azure Local on that server, and waits up to',
+                '30 minutes for one that is still coming. Their versions must be those of a node. It',
+                'installs and raises no extension by hand.'
             )
             Why = @(
-                'the workloads leave the old cluster one by one, each only after a read showed that it can,',
-                'and each is read back on the new cluster before the next one starts.'
+                'the join works with these roles and through these extensions: it must not begin before',
+                'they are there.'
+            )
+            Risk = @()
+            Command = 'New-AzRoleAssignment for each role; the machine and its extensions in Azure (read)'
+            Shows = @()
+            Ask = 'Give the 3 roles to AZN-02 on the resource group rg-azl-new?'
+            Word = ''
+            Hint = ''
+            Reads = 'AZN-02 holds the 3 roles in rg-azl-new, and its 4 extensions read Succeeded'
+        },
+        @{
+            Id = '18.4'; Name = 'Storage network'
+            Marks = @(
+                'CHANGES THE CLUSTER'
+            )
+            What = @(
+                'applies to a cluster of one node that has no storage network yet; for any other it is',
+                'shown as done. It reads which ports of the node are free (a port that a virtual switch,',
+                'a team, a network or an address uses is not), asks which two carry storage, takes the',
+                'two storage VLANs of the parameters file, and saves in a file on this server how the',
+                'networks are now. After the typed name of the cluster it shows one command. A person',
+                'signs in at the iDRAC console of AZN-01 with the deployment account and types it there:',
+                'it tests first that this is the right cluster. The task then waits until the storage',
+                'network reads Success and Completed.'
+            )
+            Why = @(
+                'the drives of both servers form one pool over this network, so it is there before the',
+                'second server joins.'
             )
             Risk = @(
-                'a VM is away while its files are copied. From task V.2 to task V.4 no cluster cares for it: it',
-                'is not started again when its node fails. On the new cluster a moved VM is a plain Hyper-V',
-                'VM: Azure does not show it.'
+                'nobody has proven yet that the VMs on this server keep running while the network is',
+                'made. Take a quiet hour, and have a backup.'
             )
-            Command = 'Remove-ClusterGroup; Stop-VM; copy; Compare-VM -Register; Import-VM; Remove-VM; Start-VM; Add-ClusterVirtualMachineRole; Remove-Item'
+            Command = 'Set-StorageNetworkIntent -Switchless $false (a person types it on AZN-01)'
             Shows = @()
-            Ask = 'Mark the VMs that move to the other cluster, and move them?'
+            Ask = 'Show the command that gives AZL-NEW its storage network?'
+            Word = 'AZL-NEW'
+            Hint = 'the name of the cluster (AZL-NEW)'
+            Reads = 'the storage network of AZL-NEW on Port3 and Port4 reads Success and Completed'
+        },
+        @{
+            Id = '18.5'; Name = 'Witness'
+            Marks = @(
+                'CHANGES AZURE',
+                'CHANGES THE CLUSTER'
+            )
+            What = @(
+                'applies when one node becomes two; a cluster whose witness is online keeps it. It makes',
+                'the storage account of the parameters file in the resource group of the cluster, reads',
+                'its key from Azure into memory only, sets the cloud witness in a session to a node, and',
+                'reads it back. An account that is somebody else''s, or that of the old cluster, is never',
+                'used.'
+            )
+            Why = @(
+                'a cluster of two nodes without a witness stops when one node fails.'
+            )
+            Risk = @()
+            Command = 'New-AzStorageAccount; Set-ClusterQuorum -CloudWitness (its key is never shown)'
+            Shows = @()
+            Ask = 'Make the account azlnewwitness and set it as the witness of AZL-NEW?'
             Word = ''
             Hint = ''
-            Reads = '2 of 2 VMs moved to AZN-01 of AZL-NEW (APP-VM-01, APP-VM-02)'
+            Reads = 'the witness of AZL-NEW is a cloud witness and online'
+        },
+        @{
+            Id = '18.6'; Name = 'Add the node'
+            Marks = @(
+                'CHANGES THE CLUSTER',
+                'NO WAY BACK'
+            )
+            What = @(
+                'reads every line of the tasks before it once more. After the typed name of the server it',
+                'shows one command. A person signs in at the iDRAC console of AZN-01 with the deployment',
+                'account and types it there: it tests first that this is the right cluster, and asks the',
+                'password of the local administrator of AZN-02. The cluster then takes AZN-02 in: it',
+                'joins the domain, gets the settings of the cluster, and its drives join the pool. The',
+                'task asks the id of that operation, watches it and the nodes, one line a minute, and',
+                'goes on watching when the step is chosen again. While a join may be running the command',
+                'is never shown a second time. Microsoft names no time for it.'
+            )
+            Why = @(
+                'more room, and the protection of one more node.'
+            )
+            Risk = @(
+                'the drives of AZN-02 are taken into the pool. A node cannot be taken out of an Azure',
+                'Local system again.'
+            )
+            Command = 'Add-Server -Name AZN-02 -HostIpv4 10.10.50.12 (a person types it on AZN-01)'
+            Shows = @()
+            Ask = 'Show the command that adds AZN-02 to AZL-NEW? It can never be taken out again.'
+            Word = 'AZN-02'
+            Hint = 'the name of the server (AZN-02)'
+            Reads = 'the cluster lists AZN-01 and AZN-02, both up, and the operation ended well'
+        },
+        @{
+            Id = '18.7'; Name = 'Storage'
+            Marks = @()
+            What = @(
+                'waits until the storage is at rest after the join: two reads without a storage job, some',
+                'minutes apart, and every volume healthy. Then it shows for every volume how many copies',
+                'it has and whether they lie on different servers. The volumes that the deployment made',
+                'are changed by the system itself. A volume that was made later is not: it is named NOT',
+                'PROTECTED AGAINST THE LOSS OF A SERVER, with the VMs on it and the room that a new',
+                'volume needs. Nothing is converted here. It can take days: the window may be closed, and',
+                'the step chosen again.'
+            )
+            Why = @(
+                'until then no node may be paused or restarted, and no VM is moved in. And a volume with',
+                'both copies in one server reads as healthy, and is lost with that server.'
+            )
+            Risk = @()
+            Command = 'Get-StorageJob; Get-VirtualDisk; Get-StorageTier (reads only)'
+            Shows = @()
+            Ask = ''
+            Word = ''
+            Hint = ''
+            Reads = 'no storage job runs; 3 volumes healthy, each with a copy on both nodes'
+        },
+        @{
+            Id = '18.8'; Name = 'Verify'
+            Marks = @()
+            What = @(
+                'reads what shows that the join is done: every node up; the witness online; every network',
+                'of the new node Success and Completed; as many of its drives in the pool as of the',
+                'others; its place among the servers for the VMs; its machine in Azure connected, with',
+                'its four extensions and its three roles; no storage job; and the operation ended well.',
+                'Then the record of the join is closed, and the task says what comes next. Until then no',
+                'other server is added.'
+            )
+            Why = @(
+                'the join is done when both the cluster and Azure show it.'
+            )
+            Risk = @()
+            Command = 'Get-ClusterNode; Get-NetIntentStatus; Get-MocNode; the records in Azure (reads only)'
+            Shows = @()
+            Ask = ''
+            Word = ''
+            Hint = ''
+            Reads = 'AZL-NEW: 2 nodes up, the witness online; AZN-02 is connected in Azure'
         }
     )
 }

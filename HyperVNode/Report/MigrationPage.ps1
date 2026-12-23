@@ -8,7 +8,8 @@ function ConvertTo-PageText {
     return [System.Net.WebUtility]::HtmlEncode("$Text")
 }
 
-# The look of the page.
+# The look of the page. A word is broken only when it is longer than its column (a path, an id), and the columns with
+# short sentences under their first line keep room for a word.
 function Get-MigrationCss {
     return @'
 body{font-family:Segoe UI,Arial,sans-serif;margin:0;background:#f5f6f8;color:#1b1f24}
@@ -24,7 +25,8 @@ table{border-collapse:collapse;width:100%;background:#fff;border:1px solid #dfe3
 th{text-align:left;background:#eef1f5;padding:9px 12px;font-size:12px;letter-spacing:.05em;color:#3b4350}
 td{padding:10px 12px;border-top:1px solid #e8ebef;vertical-align:top}
 th{white-space:nowrap} td:first-child{min-width:170px} td:nth-child(2){min-width:150px} td:nth-child(8){min-width:190px}
-.sub{color:#6a7380;font-size:12px;margin-top:3px;word-break:break-all} .small{font-size:12.5px}
+td:nth-child(4){min-width:110px} td:nth-child(6){min-width:140px} td{overflow-wrap:anywhere}
+.sub{color:#6a7380;font-size:12px;margin-top:3px} .small{font-size:12.5px}
 .num{white-space:nowrap;font-variant-numeric:tabular-nums}
 .pill{display:inline-block;padding:2px 9px;border-radius:10px;font-size:12px;font-weight:600}
 .ok{background:#dff3e4;color:#17602c} .warn{background:#fde2e0;color:#8a1c13} .info{background:#e1ecfb;color:#1c4f9c}
@@ -40,7 +42,9 @@ function Get-MigrationTile {
         (ConvertTo-PageText $Label), (ConvertTo-PageText $Value), (ConvertTo-PageText $Under))
 }
 
-# The tiles: the workloads moved, in each direction; the time away; what is on this server now; the path.
+# The tiles: the workloads moved, in each direction; the time away; what is on this server now; the path, with the
+# cluster that it was proven with. That cluster stands nowhere else on the page: the moves of the record can belong to
+# more than one, for example to the old and to the new cluster, and each row names its own nodes.
 function Get-MigrationTiles {
     param($Data)
     $work = @($Data.Work)
@@ -55,7 +59,8 @@ function Get-MigrationTiles {
     $tiles += Get-MigrationTile 'ON THIS SERVER NOW' "$([int]$Data.Here) of $([int]$Data.Read)" $here
     $tiles += Get-MigrationTile 'NOT MOVED OR HALF DONE' "$(@($Data.Other).Count)" 'entries of the record that do not say moved'
     if ($Data.Proof) {
-        $tiles += Get-MigrationTile 'THE PATH' "$($Data.Proof.care)" "with $($Data.Proof.node) on $($Data.Proof.at), $($Data.Proof.method)"
+        $with = "with $($Data.Proof.node) of the cluster $($Data.Proof.cluster) on $($Data.Proof.at), $($Data.Proof.method)"
+        $tiles += Get-MigrationTile 'THE PATH' "$($Data.Proof.care)" $with
     }
     return ('<div class="tiles">' + ($tiles -join '') + '</div>')
 }
@@ -157,7 +162,6 @@ function Get-MigrationPageHtml {
     $trips = @($Data.Moved | Where-Object { Test-MigrationTrip -Entry $_.Entry })
     $title = "Migration report of $($Data.Computer)"
     $meta = "Made on $($Data.Made) by Setup-HyperVNode $script:ScriptVersion, as $(Get-CurrentAccount)."
-    if ($Data.Proof) { $meta += " The cluster: $($Data.Proof.cluster)." }
     $parts = @('<!DOCTYPE html>', '<html lang="en"><head><meta charset="utf-8">', "<title>$(ConvertTo-PageText $title)</title>")
     $parts += "<style>$(Get-MigrationCss)</style></head><body><div class=`"wrap`">"
     $parts += '<div class="kicker">HYPER-V NODE SETUP &middot; MIGRATION REPORT</div>'

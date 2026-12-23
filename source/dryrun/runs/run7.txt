@@ -53,9 +53,9 @@ V 2.7.0
     13) Step 13 - Check a server             not run yet
     14) Step 14 - Install a server           not run yet
     15) Step 15 - Form the cluster           not run yet
-    16) Step 16 - Add a server               not run yet
+    16) Step 16 - Move VMs to Azure Local    not run yet
     17) Step 17 - Take down the old cluster  not run yet
-    18) Step 18 - Move VMs to Azure Local    not run yet
+    18) Step 18 - Add a server               not run yet
 
   Marks: √ done   ! not complete, stopped or failed   ~ has dry-run tasks   no mark: not run yet
   Status: chapter 1: 2 of 6 steps done; chapter 2: 0 of 12 steps done
@@ -65,7 +65,7 @@ V 2.7.0
   OK    checked for step 3: present on HV-NODE-01: 11 modules, 3 features, 3 programs (each is named in the detail log)
 
 -- Step 3 - Scan both sides --------------------------------------------------
-  Reads this host and every node of the cluster AZL-OLD.
+  Reads this host and every node of the cluster that answers as AZL-OLD.
   It changes nothing on either side: the one task that writes, the transfer test, is asked on its own.
   What it finds is saved next to the script.
 
@@ -80,7 +80,7 @@ V 2.7.0
   [██████░░░░░░░░░░░░░░░░░░░░░░░░]  1/5 tasks
       What: reads every node that is up: its hardware, its VMs with their sizes, the health of the storage.
       Why:  these are the VMs that would move; what stops one of them is found here.
-  INFO  Reading the cluster AZL-OLD ...
+  INFO  Reading the cluster that answers as AZL-OLD ...
   INFO  AZL-N1: 2 VM(s)
   INFO  AZL-N2: 1 VM(s)
   INFO  AZL-N3: 1 VM(s)
@@ -175,9 +175,9 @@ AZL-N3 FS01      Running 10.0       4 16     1,730      2,400       2 checkpoint
     13) Step 13 - Check a server             not run yet
     14) Step 14 - Install a server           not run yet
     15) Step 15 - Form the cluster           not run yet
-    16) Step 16 - Add a server               not run yet
+    16) Step 16 - Move VMs to Azure Local    not run yet
     17) Step 17 - Take down the old cluster  not run yet
-    18) Step 18 - Move VMs to Azure Local    not run yet
+    18) Step 18 - Add a server               not run yet
 
   Marks: √ done   ! not complete, stopped or failed   ~ has dry-run tasks   no mark: not run yet
   Status: chapter 1: 3 of 6 steps done; chapter 2: 0 of 12 steps done

@@ -53,7 +53,9 @@ Describe 'Step 9, task 9.3: the parameters are read against what is there today'
 
     # Given the name of the cluster has a computer account, and the name of a server stands in DNS; When task 9.3 runs;
     # Then both lines read MISSING, each names what holds the name and what sets it right, the row reads GAPS and the
-    # step goes on; So that a name that is taken is found before the deployment; As measured by the lines and the row.
+    # step goes on; and the advice is another name, with the word that a running cluster needs its own; So that a name
+    # that is taken is found before the deployment, and nobody removes the account of the old cluster, which still runs
+    # (seen on 23 December 2026: "or remove what holds the name"); As measured by the lines and the row.
     It 'S-PCHK-2: a name that Active Directory or DNS holds is MISSING, with what holds it; the row reads GAPS' {
         Set-HVChkFile
         $global:HVPlan.Computers = @('AZL-NEW')
@@ -63,7 +65,7 @@ Describe 'Step 9, task 9.3: the parameters are read against what is there today'
         $run.Rows[0].Result | Should -Be 'GAPS'
         $run.Rows[0].Detail | Should -Be '11 of 14 lines are OK; MISSING: P-2, P-3; NOT CHECKED: P-10'
         $text = Get-HVChkText
-        $do = 'Choose another name in task 9\.2, or remove what holds the name\.'
+        $do = 'Choose another name in task 9\.2\. Remove what holds this one only when nothing uses it: a running cluster needs its name and its servers\.'
         $text | Should -Match "FAIL P-2 MISSING: AZL-NEW has a computer account in Active Directory\. $do"
         $text | Should -Match "FAIL P-3 MISSING: AZN-02 stands in DNS \(10\.10\.50\.99\)\. $do"
     }
@@ -82,26 +84,31 @@ Describe 'Step 9, task 9.3: the parameters are read against what is there today'
         $run.Rows[0].Detail | Should -Be '11 of 14 lines are OK; MISSING: P-5; NOT CHECKED: P-4, P-10'
         $text = Get-HVChkText
         $six = '10\.10\.50\.61 answers \(a ping\); 10\.10\.50\.63 answers \(its hardware address in the neighbour table\); 10\.10\.50\.64 stands in DNS'
-        $text | Should -Match "FAIL P-5 MISSING: $six \(printer\.corp\.example\)\. Choose six other addresses in task 9\.2, or free these\."
+        $text | Should -Match "FAIL P-5 MISSING: $six \(printer\.corp\.example\)\. Choose six other addresses in task 9\.2: these are in use\."
         $own = 'it cannot be told from here whether that is the server itself, before its install, or another machine'
         $text | Should -Match "WARN P-4 NOT CHECKED: 10\.10\.50\.11 answers \(a ping\): $own\. Step 13 reads the address on the server itself\."
         $global:HVLines.Clear()
         $global:HVPlan.Dns['10.10.50.12'] = @('old-node.corp.example')
         $null = Invoke-HVChkRun
-        $record = 'FAIL P-4 MISSING: 10\.10\.50\.12 stands in DNS \(old-node\.corp\.example\)\. Remove the record, or choose another address'
+        $record = 'FAIL P-4 MISSING: 10\.10\.50\.12 stands in DNS \(old-node\.corp\.example\)\. Choose another address in task 9\.2\. ' +
+            'Remove the record only when the machine that it names is gone\.'
         (Get-HVChkText) | Should -Match $record
     }
 
     # Given the unit is there already, the place of the unit is gone, or the directory has an account of the name of the
     # deployment account; When task 9.3 runs; Then the line of the unit or of the account reads MISSING with what is
-    # in the way; So that a unit or an account that an earlier try left is found; As measured by the lines.
+    # in the way, and advises another one before it speaks of removing one; So that a unit or an account that an earlier
+    # try left is found, and those of a running cluster stay; As measured by the lines.
     It 'S-PCHK-4: a unit that is there already, a place that is gone, or an account of that name is MISSING' {
         Set-HVChkFile -Deploy 'helper'
         $global:HVPlan.Paths = @($script:Place, "OU=AZL-NEW,$($script:Place)")
         $null = Invoke-HVChkRun
         $text = Get-HVChkText
-        $text | Should -Match "FAIL P-6 MISSING: the unit OU=AZL-NEW,$([regex]::Escape($script:Place)) is there already\. Task 7\.2 names the place"
-        $text | Should -Match 'FAIL P-7 MISSING: Active Directory has an account helper already\. Choose another name in task 9\.2, or remove the account'
+        $text | Should -Match ("FAIL P-6 MISSING: the unit OU=AZL-NEW,$([regex]::Escape($script:Place)) is there already\. " +
+            'Task 7\.2 names the place and task 9\.2 the unit: choose another one\. Remove a unit only when an earlier try left it and it is empty: ' +
+            'the unit of a running cluster holds its servers\.')
+        $text | Should -Match ('FAIL P-7 MISSING: Active Directory has an account helper already\. Choose another name in task 9\.2\. Remove the account ' +
+            'only when an earlier try left it: a running cluster needs its own\.')
         $global:HVLines.Clear()
         $global:HVPlan.Paths = @()
         Set-HVChkFile

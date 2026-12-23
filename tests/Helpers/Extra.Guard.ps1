@@ -76,7 +76,7 @@ function global:Set-HVRelease {
     Save-ChapterTwoFile -Path (Get-GuardFilePath -Kind 'takedown') -What 'the list of the test' -Note 'written by a test' -Sections $sections
 }
 
-# The record as step 16 writes it: the server with that service tag, and how far its join is (shown, started, done).
+# The record as step 18 writes it: the server with that service tag, and how far its join is (shown, started, done).
 function global:Set-HVJoinNote {
     param([string]$Tag, [string]$State)
     $joins = [ordered]@{ $Tag = [ordered]@{ name = "AZN-0$($Tag[-1])"; cluster = 'AZL-NEW'; state = $State } }

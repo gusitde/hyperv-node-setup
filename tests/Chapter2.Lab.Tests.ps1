@@ -5,7 +5,7 @@ BeforeAll {
     . (Join-Path $PSScriptRoot 'Helpers/Load.ps1')
     $script:C2Root = Join-Path $global:HVRoot 'AzureLocalCluster'
     foreach ($part in @((Import-PowerShellDataFile -LiteralPath (Join-Path $script:C2Root 'Parts.psd1')).Parts)) { . (Join-Path $script:C2Root $part) }
-    function script:New-LabPoint { param([string]$Shown, [string]$Text) return @{ Id = 'L-1'; Tasks = @('16.6'); Shown = $Shown; Run = ''; Text = $Text } }
+    function script:New-LabPoint { param([string]$Shown, [string]$Text) return @{ Id = 'L-1'; Tasks = @('18.6'); Shown = $Shown; Run = ''; Text = $Text } }
 }
 AfterAll { Restore-HVEnvironment }
 
@@ -25,7 +25,7 @@ Describe 'What runs on real servers have shown' {
         $ids = @(Get-ChapterTwoEntries | ForEach-Object { $_.Tasks } | ForEach-Object { "$($_.Id)" })
         $named = @($list.Points | ForEach-Object { $_.Tasks } | Sort-Object -Unique)
         @($named | Where-Object { $ids -notcontains $_ }) | Should -BeNullOrEmpty
-        $named | Should -Be @('16.3', '16.4', '16.5', '16.6', '17.4', '17.5', '17.6')
+        $named | Should -Be @('17.4', '17.5', '17.6', '18.3', '18.4', '18.5', '18.6')
         foreach ($point in @($list.Points)) {
             "$($point.Text)" | Should -Match '\A[a-z]' -Because "$($point.Id)"
             "$($point.Shown)" | Should -Match '\A(\d{4}-\d{2}-\d{2})?\z' -Because "$($point.Id)"
@@ -39,16 +39,16 @@ Describe 'What runs on real servers have shown' {
     It 'S-LAB-2: a task is offered when every point that names it has a date, and a gap in the list is no yes' {
         Mock Get-LabList { $global:HVLab }
         $global:HVLab = @{ Build = ''; Points = @((New-LabPoint '2027-01-04' 'the first'), (New-LabPoint '' 'the second')) }
-        Get-LabLeftOut -Id '16.6' | Should -Be 'this version does not offer it yet: no run on real servers has shown the second'
+        Get-LabLeftOut -Id '18.6' | Should -Be 'this version does not offer it yet: no run on real servers has shown the second'
         $global:HVLab.Points[1].Shown = 'soon'
-        Get-LabLeftOut -Id '16.6' | Should -Be 'this version does not offer it yet: no run on real servers has shown the second'
+        Get-LabLeftOut -Id '18.6' | Should -Be 'this version does not offer it yet: no run on real servers has shown the second'
         $global:HVLab.Points[1].Shown = '2027-01-05'
-        Get-LabLeftOut -Id '16.6' | Should -BeExactly ''
+        Get-LabLeftOut -Id '18.6' | Should -BeExactly ''
         { Get-LabLeftOut -Id '17.6' } | Should -Throw '*does not name task 17.6'
         $global:HVLab.Points = $null
-        { Get-LabLeftOut -Id '16.6' } | Should -Throw '*does not name task 16.6'
+        { Get-LabLeftOut -Id '18.6' } | Should -Throw '*does not name task 18.6'
         Mock Get-LabList { throw 'the file is cut short' }
-        { Get-LabLeftOut -Id '16.6' } | Should -Throw 'the file is cut short'
+        { Get-LabLeftOut -Id '18.6' } | Should -Throw 'the file is cut short'
     }
 
     # Given a build for the lab, a release, and a list that cannot be read; When a step begins; Then the first says at the head of the step that it is

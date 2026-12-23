@@ -1,13 +1,13 @@
 # Two files next to the script that say what became of a server, for the guard (Guard/Guard.ps1). HyperV-Node.takedown.json is the
 # list of step 17: the old cluster with its nodes, and which of them are released to be erased. HyperV-Node.join.json is the record of
-# step 16: which servers joined the new cluster, or began to. Both name a server by its service tag. A file that is there and cannot
+# step 18: which servers joined the new cluster, or began to. Both name a server by its service tag. A file that is there and cannot
 # be read, or that another server wrote, is never taken for an empty one: it throws, and no server is taken then.
 
 $script:GuardFiles = @{
     takedown = @{ What = 'the list of step 17'
         Note = 'The old cluster, as step 17 of Setup-HyperVNode read it, and which of its servers are released to be erased. No password is in it.' }
-    join = @{ What = 'the record of step 16'
-        Note = 'The servers that joined the new cluster, or began to, as step 16 of Setup-HyperVNode wrote them. No password is in it.' }
+    join = @{ What = 'the record of step 18'
+        Note = 'The servers that joined the new cluster, or began to, as step 18 of Setup-HyperVNode wrote them. No password is in it.' }
 }
 
 function Get-GuardFilePath {
@@ -59,7 +59,7 @@ function Set-GuardRelease {
     }
 }
 
-# Rule 2: a server that the record of step 16 names as joined, or as a join that was begun and has not ended, is refused: it is a node of
+# Rule 2: a server that the record of step 18 names as joined, or as a join that was begun and has not ended, is refused: it is a node of
 # the new cluster, or half of one.
 function Get-GuardJoinStop {
     param($Ask)
@@ -67,5 +67,5 @@ function Get-GuardJoinStop {
     if ("$($entry.state)" -notin 'started', 'done') { return '' }
     $said = "the join of $($Ask.Who) to the cluster $($entry.cluster) was begun and has not ended"
     if ("$($entry.state)" -eq 'done') { $said = "$($Ask.Who) has joined the cluster $($entry.cluster)" }
-    return "$said (the record of step 16). The repair of a node is work with Microsoft Support"
+    return "$said (the record of step 18). The repair of a node is work with Microsoft Support"
 }

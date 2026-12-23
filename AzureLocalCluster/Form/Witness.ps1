@@ -2,7 +2,7 @@
 # deployment makes it. When the two servers lose each other, the witness says which of them goes on; without one the
 # whole cluster stops as soon as either server fails. The cluster signs in to the account with its access key, and the
 # deployment reads that key from a third secret in the vault. A cluster that starts with one server has no witness:
-# step 16 gives it one when the second server joins. This part reads the account, makes it and takes its key; the task
+# step 18 gives it one when the second server joins. This part reads the account, makes it and takes its key; the task
 # is Form/AzureStep.ps1.
 
 # The path of the account in Azure, or of something below it ($More).

@@ -1,5 +1,5 @@
 # The rules of the guard (AzureLocalCluster/Guard) one by one: when the new cluster counts as formed (S-GRD-1), the two lists
-# that steps 16 and 17 write (S-GRD-2, S-GRD-3), the nodes of an old cluster (S-GRD-4), what a release needs (S-GRD-5), a server
+# that steps 18 and 17 write (S-GRD-2, S-GRD-3), the nodes of an old cluster (S-GRD-4), what a release needs (S-GRD-5), a server
 # with a cluster that nobody knows (S-GRD-6), and the states of a join (S-GRD-9). Whole runs of steps 13 and 14 are in
 # Chapter2.Guard.Tests.ps1, and the note of task 15.5 (S-GRD-10) is in Chapter2.FormAfter.Tests.ps1. The stand-in is
 # Helpers/Extra.Guard.ps1: no test asks a real directory or reaches a real server. Fictional names only. ASCII only.
@@ -43,7 +43,7 @@ Describe 'The rules of the guard, one by one' {
     }
 
     # Given what the notes, Azure and the directory say of the new cluster, one after another; When the guard asks whether it is formed;
-    # Then a note of task 15.5 or a move of step 18 decides alone; without one Azure decides when this window is signed in and Azure
+    # Then a note of task 15.5 or a move of step 16 decides alone; without one Azure decides when this window is signed in and Azure
     # answers, and a deployment that failed, or a plan that was only validated, is no formed cluster; else the directory decides;
     # and when none of them can say it, the cluster counts as formed; So that a cluster that carries VMs is never taken for one
     # that is not there, and a window without a sign-in to Azure can still prepare the first server; As measured by the reasons.
@@ -75,18 +75,18 @@ Describe 'The rules of the guard, one by one' {
         Get-GuardFormed | Should -Be ''
         $path = Get-AcrossRecordPath
         [System.IO.File]::WriteAllText($path, '{ "moves": [ { "id": "11111111-1111-1111-1111-111111111111", "name": "APP01", "toCluster": "AZL-NEW" } ] }')
-        Get-GuardFormed | Should -Be 'step 18 began to move VMs to it'
+        Get-GuardFormed | Should -Be 'step 16 began to move VMs to it'
         [System.IO.File]::WriteAllText($path, 'no record of this wizard')
         Get-GuardFormed | Should -Match 'cannot be read as the record of this step'
         Save-FormFormed -Place @{ Cluster = 'AZL-NEW' }
         Get-GuardFormed | Should -Match '\Atask 15\.5 read it as formed, \d{4}-\d\d-\d\d \d\d:\d\d UTC\z'
     }
 
-    # Given a list of step 17, or a record of step 16, that is no text of this wizard, that another server wrote, or that names a
+    # Given a list of step 17, or a record of step 18, that is no text of this wizard, that another server wrote, or that names a
     # state which no version of this wizard writes; When the guard asks it; Then every server is refused with that reason, and the
     # file stays as it was; So that a file that nobody can read is never taken for one that names nobody; As measured by the words and
     # the text of the file.
-    It 'S-GRD-2: a list of step 17 or a record of step 16 that cannot be read refuses every server, and is not written over' {
+    It 'S-GRD-2: a list of step 17 or a record of step 18 that cannot be read refuses every server, and is not written over' {
         foreach ($kind in 'takedown', 'join') {
             Set-GuardText -Kind $kind -Text 'not a text of this wizard'
             Get-GuardWord | Should -Match "\Anobody knows whether AZN-02 \(service tag ABC1232\) is still needed: the .*\.$kind\.json cannot be read"
@@ -209,7 +209,7 @@ Describe 'The rules of the guard, one by one' {
         @((Invoke-HVEntryRun -Key 13 -Ids '13.1' -Answers '1', 'OLD-N1').Rows)[0].Result | Should -Be 'OK'
     }
 
-    # Given a record of step 16 that says of a server that its join was only shown, that it was begun, or that it is done; When the
+    # Given a record of step 18 that says of a server that its join was only shown, that it was begun, or that it is done; When the
     # guard asks; Then the first is taken, for nobody typed the command, and the two others are refused, each with its words; So that a
     # window that was closed too early is no dead end, and a server that joined is never taken; As measured by the words.
     It 'S-GRD-9: a join that was only shown holds nobody back; one that was begun or is done does' {
@@ -221,6 +221,6 @@ Describe 'The rules of the guard, one by one' {
         Get-GuardWord | Should -Match '\Athe join of AZN-02 \(service tag ABC1232\) to the cluster AZL-NEW was begun and has not ended \(the record'
         Get-GuardWord -Number 3 | Should -Be 'taken'
         Set-HVJoinNote -Tag 'ABC1232' -State 'done'
-        Get-GuardWord | Should -Match '\AAZN-02 \(service tag ABC1232\) has joined the cluster AZL-NEW \(the record of step 16\)'
+        Get-GuardWord | Should -Match '\AAZN-02 \(service tag ABC1232\) has joined the cluster AZL-NEW \(the record of step 18\)'
     }
 }

@@ -194,7 +194,7 @@ function Write-FormPortsHelp {
     param([int]$Servers)
     $text = @('Azure Local joins the ports for management and the VMs into one virtual switch: name the ports that are',
         'cabled to the management network, one or two of the same kind. Storage needs two ports of its own, through',
-        'switches, from the second server on: with none now, storage is set when a second server joins (step 16).',
+        'switches, from the second server on: with none now, storage is set when a second server joins (step 18).',
         'Ports are typed by their names as the server shows them, with commas between them, like NIC1, NIC2.')
     if ($Servers -gt 1) {
         $text[2] = 'switches: the first that is named carries the first storage VLAN, the second one the other VLAN.'

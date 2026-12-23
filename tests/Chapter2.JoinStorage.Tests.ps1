@@ -1,4 +1,4 @@
-# Step 16 of chapter 2, task 16.7 for real: the storage after a join (S-ADD-20, S-ADD-27 to S-ADD-31). The task waits until the storage is
+# Step 18 of chapter 2, task 18.7 for real: the storage after a join (S-ADD-20, S-ADD-27 to S-ADD-31). The task waits until the storage is
 # at rest and says which volumes would be lost with one server. Read on two real systems on 23 December 2026; the volumes that no
 # real system showed stand here. No test reaches a server. Fictional names only. ASCII only.
 
@@ -16,11 +16,11 @@ BeforeAll {
         $list = @(1..$Nodes | ForEach-Object { @{ Name = "RUN-N$_"; State = 'Up' } })
         return @{ Nodes = $list; Volumes = $Volumes; Pool = 'SU1_Pool'; Free = [long]1099511627776; Jobs = $Jobs }
     }
-    # Runs the task alone, for a cluster that task 16.1 has read; the looks of the world come one after the other, the last one stays.
+    # Runs the task alone, for a cluster that task 18.1 has read; the looks of the world come one after the other, the last one stays.
     function script:Invoke-RestRun {
         param([object[]]$Looks, [string]$JoinedAt = '')
         $global:HVRest.Looks = $Looks
-        $step = New-ChapterTwoRealStep16x7 -Data @{ Id = '16.7'; Name = 'Storage'; What = @('w'); Why = @('y'); Command = 'c'; Reads = 'r' }
+        $step = New-ChapterTwoRealStep18x7 -Data @{ Id = '18.7'; Name = 'Storage'; What = @('w'); Why = @('y'); Command = 'c'; Reads = 'r' }
         $ctx = @{ Cluster = @{ Name = 'AZL-RUN'; Node = 'RUN-N1' }; JoinedAt = $JoinedAt }
         $flow = Invoke-FlowSteps -Title 't' -Steps @($step) -Ctx $ctx
         return @{ Row = @($flow.Rows)[0]; Ctx = $ctx }
@@ -32,7 +32,7 @@ AfterAll {
     Restore-HVEnvironment
 }
 
-Describe 'Step 16, task 16.7: the storage after a join' {
+Describe 'Step 18, task 18.7: the storage after a join' {
     BeforeEach {
         Reset-HV
         Install-HVMocks
@@ -52,7 +52,7 @@ Describe 'Step 16, task 16.7: the storage after a join' {
     }
 
     # Given a first look without a storage job, a later one with jobs, and one healthy volume whose copies lie in one server; When
-    # task 16.7 waits; Then it goes on after the first quiet look, ends after two quiet looks in a row some minutes apart, and names that
+    # task 18.7 waits; Then it goes on after the first quiet look, ends after two quiet looks in a row some minutes apart, and names that
     # volume NOT PROTECTED with its VMs and the room that a new one needs; So that nobody takes VMs for safe while they are not; As
     # measured by the number of looks and the waits between them, the row, the line and what is kept for the next join.
     It 'S-ADD-20: the wait ends after two quiet looks in a row, and a volume that is lost with one server is named with its VMs' {
@@ -130,7 +130,7 @@ Describe 'Step 16, task 16.7: the storage after a join' {
     }
 }
 
-Describe 'Step 16, task 16.7: what the reads give back from a node' {
+Describe 'Step 18, task 18.7: what the reads give back from a node' {
     # Given a node of a cluster with a mirrored volume that was renamed on one side, a volume made of two tiers of which one keeps
     # its copies in one server, and a volume without a folder; When the storage and the VMs are read there; Then each volume has its
     # own folder and use, the weakest tier speaks for the tiered one, a volume without a folder has no use, a finished job does not

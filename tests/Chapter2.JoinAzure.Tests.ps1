@@ -1,5 +1,5 @@
-# Step 16 of chapter 2, task 16.3 for real: what the new server needs in Azure before it joins (S-ADD-15, S-ADD-32 to S-ADD-36). Every run is
-# task 16.1, task 16.2 and then task 16.3, as the step runs them. The stand-in: Helpers/Extra.JoinAzure.ps1. No test reaches a real
+# Step 18 of chapter 2, task 18.3 for real: what the new server needs in Azure before it joins (S-ADD-15, S-ADD-32 to S-ADD-36). Every run is
+# task 18.1, task 18.2 and then task 18.3, as the step runs them. The stand-in: Helpers/Extra.JoinAzure.ps1. No test reaches a real
 # server, a real directory or Azure. Fictional names only. ASCII only.
 
 BeforeAll {
@@ -10,9 +10,9 @@ BeforeAll {
     function script:Invoke-AzureRun {
         param([string[]]$Answers = @('y'))
         foreach ($list in $global:HVAnswers, $global:HVLines, $global:HVConsole, $global:HVPrompts, $global:HVFit.Asked) { $list.Clear() }
-        return (Invoke-HVEntryRun -Key 16 -Ids '16.1', '16.2', '16.3' -Answers (@('1', '1') + @($Answers)))
+        return (Invoke-HVEntryRun -Key 18 -Ids '18.1', '18.2', '18.3' -Answers (@('1', '1') + @($Answers)))
     }
-    function script:Get-AzureRow { param($Run) return @($Run.Rows | Where-Object { $_.Id -eq '16.3' })[0] }
+    function script:Get-AzureRow { param($Run) return @($Run.Rows | Where-Object { $_.Id -eq '18.3' })[0] }
     function script:Get-AzureSaid { return (($global:HVLines -join ' ') -replace '\s+', ' ') }
     function script:Get-AzureShown { return (($global:HVConsole -join ' ') -replace '\s+', ' ') }
 }
@@ -22,7 +22,7 @@ AfterAll {
     Restore-HVEnvironment
 }
 
-Describe 'Step 16, task 16.3: Azure for the new server' {
+Describe 'Step 18, task 18.3: Azure for the new server' {
     BeforeEach {
         Reset-HV
         Install-HVMocks
@@ -33,7 +33,7 @@ Describe 'Step 16, task 16.3: Azure for the new server' {
     }
 
     # Given the new server is registered and connected, holds none of the three roles, and one of its four extensions does not come; When
-    # task 16.3 runs and is answered with yes; Then three roles are given and noted one by one, the missing extension reads MISSING
+    # task 18.3 runs and is answered with yes; Then three roles are given and noted one by one, the missing extension reads MISSING
     # after the wait of half an hour, and nothing is installed by hand; So that the join never starts on a server that Azure has not
     # made ready; As measured by three calls of the role stand-in, for the identity of the new server alone; three entries in
     # the record; no request that changes Azure otherwise; and the row, which reads GAPS and names the line of the extensions.
@@ -58,7 +58,7 @@ Describe 'Step 16, task 16.3: Azure for the new server' {
         Should -Invoke Invoke-AzRestMethod -Times 0 -Exactly
     }
 
-    # Given a release, in which no run on real servers has shown how a server joins; When step 16 comes to task 16.3; Then the task is left out
+    # Given a release, in which no run on real servers has shown how a server joins; When step 18 comes to task 18.3; Then the task is left out
     # with the first point that is open and the number of the others, nothing is asked, and nothing in Azure is given or waited for;
     # So that a customer is never the first to try what cannot be taken back; As measured by the row, the prompts and the calls.
     It 'S-ADD-32: a release does not offer the task before a run on real servers has shown what it rests on' {
@@ -73,7 +73,7 @@ Describe 'Step 16, task 16.3: Azure for the new server' {
         @(Get-HVGiven) | Should -BeNullOrEmpty
     }
 
-    # Given a server that holds the three roles already, and an extension that is listed only at the third look; When task 16.3 runs; Then it asks
+    # Given a server that holds the three roles already, and an extension that is listed only at the third look; When task 18.3 runs; Then it asks
     # and gives nothing, waits two looks, and the three lines read OK with the versions of both; So that the step can be chosen
     # again at any time; As measured by the lines, the wait, the calls, and a head without the mark of a change.
     It 'S-ADD-33: with every role held nothing is asked or given, and an extension that comes late is waited for' {
@@ -88,21 +88,21 @@ Describe 'Step 16, task 16.3: Azure for the new server' {
         $text | Should -Match 'extensions on AZN-02: .*EdgeRemoteSupport not there yet'
         $text | Should -Match 'OK E-3 LcmController 30\.2611\.0\.1243, .+ EdgeRemoteSupport 1\.1\.61\.0, as on AZN-01\.'
         $shown = Get-AzureShown
-        $shown | Should -Match 'TASK 3/3 16\.3 Azure for the new server (?!\[CHANGES)'
+        $shown | Should -Match 'TASK 3/3 18\.3 Azure for the new server (?!\[CHANGES)'
         $shown | Should -Match 'Now: AZN-02 holds all three roles on rg-azl-old\. The node AZN-01 holds all three\.'
         @($global:HVLines | Where-Object { $_.Length -gt 104 }) | Should -BeNullOrEmpty
     }
 
     # Given a line of the tasks before is open: a drive less in the server, a storage job in the cluster, a cluster of two nodes without a storage
-    # network, or a cluster of one node without one; When the step comes to task 16.3; Then it is left out and names the lines,
-    # except for the last case, for task 16.4 makes that network after it; So that no change is made for a join that must not
+    # network, or a cluster of one node without one; When the step comes to task 18.3; Then it is left out and names the lines,
+    # except for the last case, for task 18.4 makes that network after it; So that no change is made for a join that must not
     # happen, and a first server is no dead end; As measured by the row and the roles given.
     It 'S-ADD-34: an open line of the tasks before leaves it out: <Why>' -ForEach @(
-        @{ Why = 'a drive less'; Want = 'nothing is begun for the join while a line of tasks 16.1 and 16.2 is open: N-3'
+        @{ Why = 'a drive less'; Want = 'nothing is begun for the join while a line of tasks 18.1 and 18.2 is open: N-3'
             Do = { $global:HVFit.Seen.Drives = @($global:HVFit.Seen.Drives | Select-Object -Skip 1) } }
-        @{ Why = 'a storage job'; Want = 'nothing is begun for the join while a line of tasks 16.1 and 16.2 is open: C-5'
+        @{ Why = 'a storage job'; Want = 'nothing is begun for the join while a line of tasks 18.1 and 18.2 is open: C-5'
             Do = { $global:HVJoin.Storage.Jobs = 1 } }
-        @{ Why = 'two nodes and no storage network'; Want = 'nothing is begun for the join while a line of tasks 16.1 and 16.2 is open: C-6'
+        @{ Why = 'two nodes and no storage network'; Want = 'nothing is begun for the join while a line of tasks 18.1 and 18.2 is open: C-6'
             Do = { $global:HVJoin.Network.Intents = @($global:HVJoin.Network.Intents[0])
                 $global:HVJoin.Base.Nodes += @{ Name = 'AZN-03'; State = 'Up'; Model = 'Server R1'; Serial = 'ABC1233' } } }
         @{ Why = 'one node and no storage network'; Want = ''; Do = { $global:HVJoin.Network.Intents = @($global:HVJoin.Network.Intents[0]) } }) {
@@ -118,7 +118,7 @@ Describe 'Step 16, task 16.3: Azure for the new server' {
         $global:HVJoinAzure.Given.Count | Should -Be 3
     }
 
-    # Given another version on one side, an extension that failed, a node that lacks a role, or a read of Azure that fails; When task 16.3 judges the
+    # Given another version on one side, an extension that failed, a node that lacks a role, or a read of Azure that fails; When task 18.3 judges the
     # server; Then the line names both versions, the state or the reason, a part that was not read is NOT CHECKED and never OK, and no
     # version is changed; So that the cluster is not asked to take a server that Azure would refuse; As measured by the lines.
     It 'S-ADD-35: a line says what differs or could not be read: <Why>' -ForEach @(
@@ -154,7 +154,7 @@ Describe 'Step 16, task 16.3: Azure for the new server' {
         $global:HVJoinAzure.Refused = $global:HVNodeRoles[1]
         $run = Invoke-AzureRun -Answers 'y', 'r'
         (Get-AzureRow $run).Result | Should -Be 'OK'
-        (Get-AzureSaid) | Should -Match 'FAIL Task 16\.3 .+ failed: the role Key Vault Secrets User was not given: The client has no permission'
+        (Get-AzureSaid) | Should -Match 'FAIL Task 18\.3 .+ failed: the role Key Vault Secrets User was not given: The client has no permission'
         @($global:HVJoinAzure.Given) | Should -Be @($global:HVNodeRoles | ForEach-Object { "$_ to the-identity on rg-azl-old" })
         @(Get-HVGiven).Count | Should -Be 3
         Set-HVJoinAzure

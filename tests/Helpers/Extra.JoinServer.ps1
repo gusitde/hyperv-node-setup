@@ -1,9 +1,9 @@
-# The stand-in for task 16.2 of chapter 2: a server that was just installed, the first node of the new cluster, and what both answer
+# The stand-in for task 18.2 of chapter 2: a server that was just installed, the first node of the new cluster, and what both answer
 # to the read that compares them (Join/Read.ps1). It stands on the world of the guard (Extra.Guard.ps1: the old cluster AZL-OLD, whose
-# nodes are the servers 1 to 3 of the plan) and on the one of task 16.1 (Extra.AddNode.ps1: what a node says of its cluster). No
+# nodes are the servers 1 to 3 of the plan) and on the one of task 18.1 (Extra.AddNode.ps1: what a node says of its cluster). No
 # test reaches a real server, a real directory or Azure. Fictional names only. ASCII only.
 
-# For the guard of chapter 2 (S-C2DRY-8 in Chapter2.DryRun.Tests.ps1): the wizard's own functions of step 16 with a changing verb.
+# For the guard of chapter 2 (S-C2DRY-8 in Chapter2.DryRun.Tests.ps1): the wizard's own functions of step 18 with a changing verb.
 $global:HVJoinOwn = @('New-JoinLine', 'Invoke-JoinReadStep', 'Invoke-JoinStorageStep', 'Set-JoinRest', 'New-JoinAzureLine', 'Set-JoinAzurePlan',
     'Add-JoinRoles', 'Invoke-JoinAzureStep')
 
@@ -74,7 +74,7 @@ function global:Get-HVFitAnswer {
     return $global:HVFit[$Side]
 }
 
-# The mocks of that world, after those of steps 13 and 14 and of task 16.1.
+# The mocks of that world, after those of steps 13 and 14 and of task 18.1.
 function global:Install-HVFitMocks {
     Install-HVServerMocks
     Install-HVNewSystemMocks -OldRead
