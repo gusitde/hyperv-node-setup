@@ -609,6 +609,49 @@ a server in the field, and each is a line that the wizard reads before it acts:
 
 **What changed, newest first**
 
+- **23 December 2026: what two runs from end to end showed, and what was repaired.** In the lab four VMs
+  went from a cluster to the loaner, from there to a second cluster, and with step 16 from one cluster to
+  the other. Every file arrived as it had been (read inside the VMs, by SHA-256). What was wrong or unclear
+  on the way:
+  - **A move that was cut off is found again.** A window that closes while step 16 copies a VM leaves that
+    VM off and without its cluster role. The first page now says so in the line of step 16 ("broken off: the
+    move of <VM> did not end"), and the step says under its lists what is left of it, with the commands that
+    put it right: start the VM, give it its role back, remove the part of the copy. Before a copy starts, the
+    task says what a closed window would leave behind.
+  - **What the old cluster role carried is written down.** A VM gets a new role on the new cluster. The task
+    and the record name what the old one carried (priority, preferred owners, anti-affinity, failover
+    settings), and the step says what is to be set again by hand.
+  - **The volume that you choose is used.** In step 5 a VM that had come from another cluster went to the
+    volume of the same name, not to the chosen one.
+  - **A VM without an address.** After a move by copy the wizard waited without a word, and then named the
+    VLAN although no DHCP service had answered. It says now what it waits for, and tells the two cases apart.
+    The command that gives a network card its old MAC address back finds that card now.
+  - **The network after a move between two clusters is looked at.** Step 16 read OK for a VM that ran and had no
+    address any more. The check now notes the addresses of the VM, and the last check waits for one: it names
+    the new address, or says that the VM runs without its network and why. The table then reads GAPS, and the
+    question about the old disk files says to keep them. For a card with a dynamic MAC address the command
+    stands there that gives it its old one back.
+  - **Azure Local's own VM no longer makes the page of step 16 "not ready".** Every Azure Local has a control
+    plane VM. Its line now reads OK and says that it stays where it is.
+  - **A VM that a cut-off move had shut down** is not said to be "off before its move" by the next run.
+  - **The proof of the file path** counts only for the cluster that it was made with. Between two editions of
+    Windows the report does not call the delegation missing any more: VMs move by copy there and need none.
+  - **Step 11 takes a node out of the VM placement, and puts it back.** On a real Azure Local system
+    Microsoft's command for the first ended with "Access is denied", and the one for the second never ended,
+    also not with Ctrl+C: both go on from one node to the other, which a remote session may not do. The tasks
+    11.4 and 11.6 now ask for an account that is an administrator of both nodes, and its password (not shown,
+    not saved), and run the command as a task of Windows that is taken away again, for 20 minutes at most.
+    What an earlier try left on the node is cleared first. Without a password the node is paused or resumed all
+    the same, and the row says what is open. **With 2.7.0 and earlier, answer no in task 11.4.**
+  - **The names of the old cluster are not proposed for the new one.** When step 9 gets another cluster name,
+    the OU, the account, the vault and the witness that carry the earlier name are made anew from it.
+  - **The plan names the third way out for hard disks:** servers with hard disks next to flash drives can start
+    a new cluster when two of them start together (task 9.2). One server alone takes flash drives only.
+  - **Step 12 names a node that is paused in another cluster**, in place of saying that none is.
+  - **"Remove the old files that earlier moves kept"** worked for a minute and a half without a line. It
+    writes each move as soon as it is read, and says so when it did not look at the files.
+  - **Easier to read.** Step 16 writes a heading for each VM ("VM 2 OF 4: <VM>"), and its end names the reason
+    for each VM that was not moved. Long lines and tables keep their words whole in a narrow window.
 - **23 December 2026: the steps 16 to 18 stand in the order of the work.** Step 16 moves the VMs to the
   new cluster, step 17 takes down the old one, step 18 adds a server. Before, the first and the last of
   them stood the other way round: the notes below this one still use those numbers (step 16 was "Add a

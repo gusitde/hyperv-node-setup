@@ -129,7 +129,7 @@ Describe 'Chapter 2 as a dry run' {
             'Set-GiveServersPlan', 'Set-GiveServersMarks', 'Add-GiveServersRight', 'Invoke-GiveServersStep',
             'Invoke-RightsDirectoryStep', 'Invoke-GiveVerifyStep', 'Invoke-KnownStep', 'Invoke-ParametersStep', 'New-ParametersBag',
             'Invoke-NewClusterPageStep', 'New-ParametersCheck', 'Invoke-CheckStep', 'Invoke-ChapterTwoOnServer', 'Invoke-ServerStep', 'Invoke-HardwareStep',
-            'Invoke-ChapterTwoChecker', 'Invoke-FirewallStep', 'Invoke-ReadinessStep', 'Invoke-IdracStep', 'Invoke-SettingsStep',
+            'Invoke-ChapterTwoChecker', 'Clear-ParametersMadeNames', 'Invoke-FirewallStep', 'Invoke-ReadinessStep', 'Invoke-IdracStep', 'Invoke-SettingsStep',
             'Set-ChapterTwoIdracSystem', 'Invoke-CablesStep', 'Enable-ChapterTwoPortAgents', 'Disable-ChapterTwoPortAgents', 'Invoke-ClusterStep',
             'Invoke-InstallShutStep', 'Invoke-InstallShutInside', 'Invoke-ChapterTwoAlone',
             'Set-InstallShutPlan', 'Invoke-InstallMediaStep', 'Set-InstallMediaPlan', 'Invoke-InstallRunStep', 'Set-InstallRunPlan',
@@ -208,7 +208,8 @@ Describe 'Chapter 2 as a dry run' {
             'Server/Checker.ps1' = @('Invoke-AzStackHciConnectivityValidation', 'Invoke-AzStackHciHardwareValidation', 'New-PSSession', 'Remove-PSSession')
             'Idrac/Open.ps1' = @('Enable-IdracTls', 'Invoke-IdracRequest', 'New-IdracSession')
             'Cables/Read.ps1' = @('Disable-NetLldpAgent', 'Enable-NetLldpAgent')
-            'Drain/Change.ps1' = @('New-MocPhysicalNode', 'Remove-MocPhysicalNode', 'Resume-ClusterNode', 'Suspend-ClusterNode')
+            'Drain/Change.ps1' = @('Resume-ClusterNode', 'Suspend-ClusterNode')
+            'Drain/Placement.ps1' = @($global:HVPlacementMay)
             'Idrac/Change.ps1' = @('Invoke-IdracRequest'); 'Install/ShutStep.ps1' = @('Set-ChapterTwoServerPower', 'Stop-ChapterTwoServerInside')
             'Install/MediaStep.ps1' = @('Dismount-ChapterTwoMedia', 'Mount-ChapterTwoMedia')
             'Install/RunStep.ps1' = @('Dismount-ChapterTwoMedia', 'Set-ChapterTwoBootOnce', 'Set-ChapterTwoServerPower')

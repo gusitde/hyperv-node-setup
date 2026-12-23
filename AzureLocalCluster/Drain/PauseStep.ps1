@@ -60,6 +60,7 @@ function Invoke-DrainPauseStep {
     $node = "$($drain.Node)"
     Write-Line 'INFO' "$node is paused with drain, on $($drain.Via)."
     Write-Line 'INFO' 'The cluster moves one VM after the other: this can take long.'
+    Write-Line 'INFO' 'The volumes come last: that alone can take minutes, with nothing to see here.'
     $marked = Set-DrainRecordMarks -Cluster "$($drain.Cluster.Name)" -Marks @{ PauseStartedAt = (Get-ChapterTwoDrainNow) }
     if ($marked) { $drain.Record = $marked }
     $failed = ''
@@ -93,7 +94,7 @@ function New-ChapterTwoRealStep11x4 {
     param($Data)
     $step = @{ Id = "$($Data.Id)"; Name = "$($Data.Name)"; Marks = @($Data.Marks); What = @($Data.What); Why = @($Data.Why); Risk = @($Data.Risk)
         Changes = 'old cluster'; Ask = 'Take the node out of the VM placement of Azure Local?'; OnNo = 'skip'; Command = "$($Data.Command)"
-        Data = @{ Reads = "$($Data.Reads)"; After = @() }; Again = $true }
+        Data = @{ Reads = "$($Data.Reads)"; After = @(); NoAccount = $false }; Again = $true }
     $step.Ready = { param($c, $s) Set-DrainPlacementPlan -Ctx $c -Step $s }
     $step.Action = { param($c, $s) Invoke-DrainPlacementStep -Ctx $c -Step $s }
     $step.Check = { param($c, $s) Test-DrainPlacementStep -Ctx $c -Step $s }
@@ -118,18 +119,27 @@ function Set-DrainPlacementPlan {
 }
 
 # The work of task 11.4. The record notes first that the node belongs to the placement: a record that was written while
-# the placement could not be read does not say so, and the way back (task 11.6) goes by the record.
+# the placement could not be read does not say so, and the way back (task 11.6) goes by the record. Without an account
+# nothing is changed, and the row says so.
 function Invoke-DrainPlacementStep {
     param($Ctx, $Step)
     $drain = $Ctx.Drain
     $null = Set-DrainRecordMarks -Cluster "$($drain.Cluster.Name)" -Marks @{ InPlacement = $true }
-    $Step.Data.After = @(Invoke-ChapterTwoPlacementOut -Via "$($drain.Via)" -Node "$($drain.Node)")
+    $account = Read-PlacementAccount -Via "$($drain.Via)" -Node "$($drain.Node)"
+    $Step.Data.NoAccount = ($null -eq $account)
+    if (-not $account) { return }
+    Write-Line 'INFO' "Microsoft's command runs on $($drain.Via) now: this takes some minutes."
+    $Step.Data.After = @(Invoke-DrainPlacementOut -Drain $drain -Account $account)
 }
 
 # Reads task 11.4 back: the VM placement no longer holds the node.
 function Test-DrainPlacementStep {
     param($Ctx, $Step)
     $node = "$($Ctx.Drain.Node)"
+    if ($Step.Data.NoAccount) {
+        $good = "no account was typed: $node stays in the VM placement of Azure Local, and Azure could still place a new VM on it"
+        return (New-StepCheck -Ok $true -Good "$good. Choose this step again to take it out" -Gaps)
+    }
     $after = @($Step.Data.After)
     if ($after -contains $node) { return (New-StepCheck -Ok $false -Bad "$node is still in the VM placement of Azure Local") }
     $Ctx.Drain.Placement.Nodes = $after

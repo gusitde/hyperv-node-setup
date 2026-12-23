@@ -1,5 +1,6 @@
 # What step 11 changes on the old cluster, and nothing else in chapter 2 does: a node is paused with drain, taken
-# out of the VM placement of Azure Local, and, on the way back, resumed and put into the VM placement again. These
+# out of the VM placement of Azure Local, and, on the way back, resumed and put into the VM placement again (the two
+# changes of the placement are in Drain/Placement.ps1). These
 # are Microsoft's own tasks for suspending and resuming a machine of an Azure Local system, in its order. Each runs
 # on a node of the cluster that is not the node itself, through a remote session, and only after the question of
 # its task was answered. Each returns what the cluster says after it.
@@ -35,31 +36,4 @@ function Invoke-ChapterTwoDrainResume {
     if ($NoFailback) { $how = 'NoFailback' }
     $resume = { param([string]$Name, [string]$How) $null = Resume-ClusterNode -Name $Name -Failback $How -ErrorAction Stop }
     $null = Invoke-ChapterTwoOnServer -Server $Via -Script $resume -Arguments @($Node, $how) 3>$null 4>$null
-}
-
-# Takes a node out of the VM placement of Azure Local, so that no new VM is placed on it. Returns the nodes that
-# are in the placement after it.
-function Invoke-ChapterTwoPlacementOut {
-    param([string]$Via, [string]$Node)
-    $out = {
-        param([string]$Name)
-        $WarningPreference = 'SilentlyContinue'; $VerbosePreference = 'SilentlyContinue'; $ProgressPreference = 'SilentlyContinue'
-        Import-Module -Name Moc -DisableNameChecking -Verbose:$false -ErrorAction Stop 3>$null 4>$null
-        $null = Remove-MocPhysicalNode -nodeName $Name -ErrorAction Stop
-        @((Get-MocNode -Location (Get-MocConfig).cloudLocation).Name | ForEach-Object { "$_" })
-    }
-    return @(Invoke-ChapterTwoOnServer -Server $Via -Script $out -Arguments @($Node) 3>$null 4>$null)
-}
-
-# Puts a node into the VM placement of Azure Local again. Returns the nodes that are in the placement after it.
-function Invoke-ChapterTwoPlacementIn {
-    param([string]$Via, [string]$Node)
-    $in = {
-        param([string]$Name)
-        $WarningPreference = 'SilentlyContinue'; $VerbosePreference = 'SilentlyContinue'; $ProgressPreference = 'SilentlyContinue'
-        Import-Module -Name Moc -DisableNameChecking -Verbose:$false -ErrorAction Stop 3>$null 4>$null
-        $null = New-MocPhysicalNode -nodeName $Name -ErrorAction Stop
-        @((Get-MocNode -Location (Get-MocConfig).cloudLocation).Name | ForEach-Object { "$_" })
-    }
-    return @(Invoke-ChapterTwoOnServer -Server $Via -Script $in -Arguments @($Node) 3>$null 4>$null)
 }
