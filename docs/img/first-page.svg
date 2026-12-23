@@ -35,9 +35,9 @@
 <text x="16" y="633" xml:space="preserve">    13) Step 13 - Check a server             not run yet</text>
 <text x="16" y="651" xml:space="preserve">    14) Step 14 - Install a server           not run yet</text>
 <text x="16" y="669" xml:space="preserve">    15) Step 15 - Form the cluster           not run yet</text>
-<text x="16" y="687" xml:space="preserve">    16) Step 16 - Add a server               not run yet</text>
+<text x="16" y="687" xml:space="preserve">    16) Step 16 - Move VMs to Azure Local    not run yet</text>
 <text x="16" y="705" xml:space="preserve">    17) Step 17 - Take down the old cluster  not run yet</text>
-<text x="16" y="723" xml:space="preserve">    18) Step 18 - Move VMs to Azure Local    not run yet</text>
+<text x="16" y="723" xml:space="preserve">    18) Step 18 - Add a server               not run yet</text>
 <text x="16" y="759" xml:space="preserve">  Marks: &#8730; done   ! not complete, stopped or failed   ~ has dry-run tasks   no mark: not run yet</text>
 </g>
 </svg>
