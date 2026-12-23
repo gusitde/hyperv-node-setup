@@ -12,9 +12,10 @@
         'in the directory, lets Azure validate the plan, and only then lets Azure form the cluster.'
     )
     Back = @(
-        'Before task 15.4: remove what was made, each object is listed. After it: remove the cluster in',
-        'Azure, switch the server off at its iDRAC, install it again (step 14: it leaves a server that',
-        'still answers as it is), and choose this step again.'
+        'Before task 15.4: remove what was made, each object is listed. After a deployment that stopped:',
+        'remove the cluster in Azure, switch the server off at its iDRAC, install it again (step 14: it',
+        'leaves a server that still answers as it is), and choose this step again. A cluster that was',
+        'formed is not taken back: step 14 installs none of its nodes again.'
     )
     Tasks = @(
         @{
@@ -123,9 +124,9 @@
                 'this is the new cluster.'
             )
             Risk = @(
-                'the data drives of the server are taken into the pool. To start over, the cluster is removed in',
-                'Azure, the server is switched off at its iDRAC and installed again (step 14), and this step is',
-                'chosen again.'
+                'the data drives of the server are taken into the pool. To start over after a deployment that',
+                'stopped, the cluster is removed in Azure, the server is switched off at its iDRAC and installed',
+                'again (step 14), and this step is chosen again. A formed cluster is not taken back.'
             )
             Command = 'the settings that Azure validated are sent again, in deploy mode'
             Shows = @()
