@@ -103,7 +103,7 @@ function Save-InstallBegun {
     Save-GuardState -Ctx $Ctx -State 'install begun'
     $lost = "It could not be noted that the install of $($Ctx.Idrac.Plan.name) has begun. If it breaks off, task 14.3 does not know that"
     $lost = "$lost the old system is gone, and switches nothing off hard: do that at the iDRAC then"
-    Save-ChapterTwoNote -Work { Save-InstallServerStarted -Index (Get-IdracServerNumber -Ctx $Ctx) } -Lost $lost
+    Save-ChapterTwoNote -Work { Save-InstallServerStarted -Index (Get-IdracServerNumber -Ctx $Ctx) -Image $install.From } -Lost $lost
 }
 
 # Watches the install, minute by minute. Returns the sign of life. Throws with what was seen when it gives up.
@@ -178,6 +178,7 @@ function Test-InstallRunStep {
     $Ctx.Install.Done = $true
     Save-GuardState -Ctx $Ctx -State 'install begun'
     $lost = "It could not be noted that $($plan.Name) is installed: when you choose step 14 again for it, the wizard offers to install it"
-    Save-ChapterTwoNote -Work { Save-InstallServerDone -Index (Get-IdracServerNumber -Ctx $Ctx) } -Lost "$lost once more. Answer no then"
+    $lost = "$lost once more. Answer no then"
+    Save-ChapterTwoNote -Work { Save-InstallServerDone -Index (Get-IdracServerNumber -Ctx $Ctx) -Image $Ctx.Install.From } -Lost $lost
     return (New-StepCheck -Ok $true -Good "$($plan.Name) runs its new system and answers at $($plan.Address); the virtual drive is empty again")
 }

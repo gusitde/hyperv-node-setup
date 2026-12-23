@@ -87,6 +87,7 @@ function Invoke-InstallMediaStep {
     [System.IO.File]::WriteAllText((Join-Path $install.Folder 'port'), "$($install.Media.Port)")
     Test-InstallMediaPath -Ctx $Ctx -Install $install
     Write-Line 'INFO' "The install goes to disk $($install.Plan.Disk), the boot mirror: the installer proves it by its model first."
+    $install.From = Get-InstallImageFacts -Path "$($install.Plan.Image)"
     Write-Line 'INFO' "The install image of $($install.Plan.Name) is built from $(Split-Path -Leaf $install.Plan.Image): about five minutes."
     $install.Bytes = Write-InstallMedia -Install $install
     Write-Line 'INFO' "The iDRAC is given the image as its virtual drive: it reads it from $($install.Own), port $($install.Media.Port)."

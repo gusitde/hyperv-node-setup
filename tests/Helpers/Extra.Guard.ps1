@@ -3,9 +3,9 @@
 # or reaches a real server. Fictional names only. ASCII only.
 
 # For the guard of chapter 2 (S-C2DRY-8 in Chapter2.DryRun.Tests.ps1), which names every command with a changing verb that a part
-# of chapter 2 may call. Own: the wizard's own function that opens the directory for a read. May: the list of step 17 is written
-# by one function, and by these two parts alone.
-$global:HVGuardOwn = @('New-DirectoryRootEntry')
+# of chapter 2 may call. Own: the wizard's own function that opens the directory for a read, and the one that puts the image of an
+# install into the notes in memory. May: the list of step 17 is written by one function, and by these two parts alone.
+$global:HVGuardOwn = @('New-DirectoryRootEntry', 'Set-InstallImageKept')
 $global:HVGuardMay = @{ 'Guard/Guard.ps1' = @('Set-GuardRelease'); 'Guard/Old.ps1' = @('Set-GuardRelease'); 'Guard/Lists.ps1' = @('Add-Member') }
 
 # What every test of steps 13 and 14 needs: a directory that answers and holds no account of the new cluster. The new cluster is

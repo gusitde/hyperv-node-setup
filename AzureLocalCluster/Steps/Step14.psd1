@@ -146,7 +146,10 @@
                 'parameters file on the chosen port, opens remote management, and calls this server. The',
                 'image is offered to the iDRAC as its virtual drive, from this server over HTTP, on a port',
                 'opened for the iDRAC and the new address alone, under a path made for this run. An image',
-                'that is in the virtual drive already is taken out first. The server is not started here.'
+                'that is in the virtual drive already is taken out first. The server is not started here.',
+                'The SHA-256 of the Azure Local image is read too: once the install has begun, task 14.5',
+                'notes it for this server with the name and the size of the file, and step 16 compares it',
+                'before the server joins a cluster.'
             )
             Why = @(
                 'the install then needs no hand at the console. Windows Setup asks a question that no script',

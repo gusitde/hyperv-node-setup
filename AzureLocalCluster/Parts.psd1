@@ -82,6 +82,7 @@
         'Install/Answer.ps1',
         'Install/First.ps1',
         'Install/Image.ps1',
+        'Install/ImageNote.ps1',
         'Install/MediaStep.ps1',
         'Install/Plan.ps1',
         'Install/RunStep.ps1',

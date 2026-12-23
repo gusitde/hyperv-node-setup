@@ -122,14 +122,15 @@ function Get-ChapterTwoServerBootDisk {
     return [int]$mirrors[0].Number
 }
 
-# What the parameters file keeps of the install, as four lists by the number of the server in the plan: bootDisks
+# What the parameters file keeps of the install, as five lists by the number of the server in the plan: bootDisks
 # (the number of its boot mirror), readBefore (under which name its system was read before it was switched off,
-# and when), started (when an install of this wizard began on it that has not ended) and done (when this wizard
-# installed it).
+# and when), started (when an install of this wizard began on it that has not ended), done (when this wizard
+# installed it) and image (from which image file: Install/ImageNote.ps1).
 function Get-InstallKept {
     $file = Read-ChapterTwoParameters
-    $kept = [ordered]@{ bootDisks = [ordered]@{}; readBefore = [ordered]@{}; started = [ordered]@{}; done = [ordered]@{} }
-    foreach ($list in 'bootDisks', 'readBefore', 'started', 'done') {
+    $kept = [ordered]@{}
+    foreach ($list in 'bootDisks', 'readBefore', 'started', 'done', 'image') {
+        $kept[$list] = [ordered]@{}
         foreach ($known in @($file.install.$list.PSObject.Properties | Where-Object { $_ })) { $kept[$list][$known.Name] = $known.Value }
     }
     return $kept
@@ -147,15 +148,22 @@ function Save-InstallServerRead {
     Save-ChapterTwoParameters -Sections ([ordered]@{ install = $kept })
 }
 
+# A time as these notes carry it (2026-12-19 15:33 UTC), or $null for a text that is none.
+function ConvertTo-InstallTime {
+    param([string]$Note)
+    $when = [DateTime]::MinValue
+    $style = [System.Globalization.DateTimeStyles]'AssumeUniversal, AdjustToUniversal'
+    $text = $Note -replace ' UTC\z', ''
+    if ([DateTime]::TryParseExact($text, 'yyyy-MM-dd HH:mm', [System.Globalization.CultureInfo]::InvariantCulture, $style, [ref]$when)) { return $when }
+    return $null
+}
+
 # When this wizard's install on server $Index began, as a time, when that is less than a day ago; else $null. An
 # older note proves nothing any more: somebody may have installed the server by hand since.
 function Get-InstallServerStarted {
     param([string]$Index)
-    $note = "$((Get-InstallKept).started."$Index")" -replace ' UTC\z', ''
-    $when = [DateTime]::MinValue
-    $style = [System.Globalization.DateTimeStyles]'AssumeUniversal, AdjustToUniversal'
-    $read = [DateTime]::TryParseExact($note, 'yyyy-MM-dd HH:mm', [System.Globalization.CultureInfo]::InvariantCulture, $style, [ref]$when)
-    if (-not $read -or ([DateTime]::UtcNow - $when).TotalHours -ge 24 -or $when -gt [DateTime]::UtcNow.AddMinutes(5)) { return $null }
+    $when = ConvertTo-InstallTime -Note "$((Get-InstallKept).started."$Index")"
+    if (-not $when -or ([DateTime]::UtcNow - $when).TotalHours -ge 24 -or $when -gt [DateTime]::UtcNow.AddMinutes(5)) { return $null }
     return $when
 }
 
@@ -170,21 +178,23 @@ function Reset-InstallServerStarted {
 
 # Notes that this wizard's install on server $Index has begun: Windows Setup reads the system image, so the old
 # system is gone from the boot mirror. Until that install ends, what runs on the server is the installer, or a
-# system that is half installed: nothing that carries workloads.
+# system that is half installed: nothing that carries workloads. $Image: from which image, as task 14.4 read it.
 function Save-InstallServerStarted {
-    param([string]$Index)
+    param([string]$Index, $Image = $null)
     if (-not $Index) { return }
     $kept = Get-InstallKept
+    Set-InstallImageKept -Kept $kept -Index $Index -Image $Image
     $kept.started["$Index"] = "$([DateTime]::UtcNow.ToString('yyyy-MM-dd HH:mm')) UTC"
     Save-ChapterTwoParameters -Sections ([ordered]@{ install = $kept })
 }
 
-# Notes that server $Index is installed now, and forgets what was read of its old system and that an install
-# began: the next time that system is read again.
+# Notes that server $Index is installed now, and from which image, and forgets what was read of its old system and that an
+# install began: the next time that system is read again.
 function Save-InstallServerDone {
-    param([string]$Index)
+    param([string]$Index, $Image = $null)
     if (-not $Index) { return }
     $kept = Get-InstallKept
+    Set-InstallImageKept -Kept $kept -Index $Index -Image $Image
     $kept.readBefore.Remove("$Index")
     $kept.started.Remove("$Index")
     $kept.done["$Index"] = "$([DateTime]::UtcNow.ToString('yyyy-MM-dd HH:mm')) UTC"
