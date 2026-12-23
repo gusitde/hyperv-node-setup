@@ -124,7 +124,7 @@ Describe 'Steps 13 and 14 ask the guard before they take a server' {
         Assert-GuardRefused -Number 2 -First 'FAIL' -Why $unread
         $global:HVGuard.Nodes['AZN-01'].On = $true
         $global:HVGuard.Nodes.Remove('AZN-02')
-        Set-HVJoin -Tag 'ABC1232' -State 'started'
+        Set-HVJoinNote -Tag 'ABC1232' -State 'started'
         $begun = 'the join of AZN-02 \(service tag ABC1232\) to the cluster AZL-NEW was begun and has not ended \(the record of step 16\)'
         Assert-GuardRefused -Number 2 -First 'FAIL' -Why $begun
 
@@ -151,7 +151,7 @@ Describe 'Steps 13 and 14 ask the guard before they take a server' {
             Set-HVGuardServer -Number 1
             $null = Invoke-HVEntryRun -Key 13 -Ids '13.1' -Answers '1', 'OLD-N1'
             $global:HVGuard.Asks = 0
-            $global:HVGuard.OnAsk = @{ $case[0] = { Set-HVJoin -Tag 'ABC1231' -State 'started' } }
+            $global:HVGuard.OnAsk = @{ $case[0] = { Set-HVJoinNote -Tag 'ABC1231' -State 'started' } }
             $run = Invoke-GuardStep -Number 1
             $run.Results | Should -Be $case[1] -Because "the join began before question $($case[0])"
             $sent = @($global:HVInstall.Sent)

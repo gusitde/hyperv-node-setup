@@ -215,12 +215,12 @@ Describe 'The rules of the guard, one by one' {
     It 'S-GRD-9: a join that was only shown holds nobody back; one that was begun or is done does' {
         $global:HVGuard.There = $false
         [System.IO.File]::Delete((Get-ChapterTwoDrainRecordPath))
-        Set-HVJoin -Tag 'ABC1232' -State 'shown'
+        Set-HVJoinNote -Tag 'ABC1232' -State 'shown'
         Get-GuardWord | Should -Be 'taken'
-        Set-HVJoin -Tag 'ABC1232' -State 'started'
+        Set-HVJoinNote -Tag 'ABC1232' -State 'started'
         Get-GuardWord | Should -Match '\Athe join of AZN-02 \(service tag ABC1232\) to the cluster AZL-NEW was begun and has not ended \(the record'
         Get-GuardWord -Number 3 | Should -Be 'taken'
-        Set-HVJoin -Tag 'ABC1232' -State 'done'
+        Set-HVJoinNote -Tag 'ABC1232' -State 'done'
         Get-GuardWord | Should -Match '\AAZN-02 \(service tag ABC1232\) has joined the cluster AZL-NEW \(the record of step 16\)'
     }
 }

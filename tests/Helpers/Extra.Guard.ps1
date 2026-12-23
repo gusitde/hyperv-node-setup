@@ -77,7 +77,7 @@ function global:Set-HVRelease {
 }
 
 # The record as step 16 writes it: the server with that service tag, and how far its join is (shown, started, done).
-function global:Set-HVJoin {
+function global:Set-HVJoinNote {
     param([string]$Tag, [string]$State)
     $joins = [ordered]@{ $Tag = [ordered]@{ name = "AZN-0$($Tag[-1])"; cluster = 'AZL-NEW'; state = $State } }
     $sections = [ordered]@{ joins = $joins }
