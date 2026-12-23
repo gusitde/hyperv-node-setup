@@ -94,7 +94,8 @@ function Read-FlowAgain {
     param($Step)
     Clear-PendingInput
     Write-Host ''
-    Write-Host (ConvertTo-ShownText "  Task $($Step.Id) $($Step.Name) can be tried again here: nothing before it runs again.") -ForegroundColor White
+    $text = ConvertTo-ShownText "  Task $($Step.Id) $($Step.Name) can be tried again here: nothing before it runs again."
+    Write-Host (Format-ScreenText $text) -ForegroundColor White
     if ("$(Read-Answer '  > r = try this task again, Enter = stop here')".Trim() -ine 'r') { return $false }
     Write-Line 'INFO' "$($Step.Id) $($Step.Name): trying again."
     return $true

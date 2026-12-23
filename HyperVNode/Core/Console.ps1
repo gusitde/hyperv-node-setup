@@ -50,25 +50,30 @@ function Write-Section {
     Write-DetailLog -Kind 'LINE' -Text "==== $Title"
 }
 
-# One line with its status word. The detail log (Log/DetailLog.ps1) gets the same line.
+# One line with its status word, broken between its words when the window is narrower (Core/Window.ps1). The detail
+# log (Log/DetailLog.ps1) gets the same text as one line.
 function Write-Line {
     param([string]$Status, [string]$Text)
     $colors = @{ OK = 'Green'; PASS = 'Green'; DONE = 'Green'; TODO = 'Cyan'; ASK = 'Yellow'; WARN = 'Yellow'; FAIL = 'Red'; STOP = 'Red'; SKIP = 'DarkGray'
         INFO = 'Gray' }
     $color = 'Gray'
     if ($colors.ContainsKey($Status)) { $color = $colors[$Status] }
-    Write-Host ('  {0,-5} {1}' -f $Status, (ConvertTo-ShownText $Text)) -ForegroundColor $color
+    Write-Host (Format-ScreenText -Text ('  {0,-5} {1}' -f $Status, (ConvertTo-ShownText $Text)) -Indent 8) -ForegroundColor $color
     Write-DetailLog -Kind 'LINE' -Text ('{0,-5} {1}' -f $Status, $Text)
 }
 
 # A table. Every cell is cleaned before the table is formatted: a carriage return in a cell must not
-# reach the console, where it would write over the start of its row.
+# reach the console, where it would write over the start of its row. A table that is wider than the window is shown
+# with narrower columns (Get-TableColumns); the detail log always gets it as wide as it is.
 function Write-Table {
     param($Rows)
     if (@($Rows).Count -eq 0) { return }
     $shown = @($Rows | ForEach-Object { ConvertTo-ShownRow -Row $_ })
     # -Property *: without it Format-Table shows only the first ten columns
     $text = ($shown | Format-Table -Property * -AutoSize -Wrap | Out-String -Width 220).TrimEnd()
-    Write-Host (ConvertTo-ShownText $text -KeepBreaks)
+    $screen = $text
+    $columns = @(Get-TableColumns -Rows $shown)
+    if ($columns.Count -gt 0) { $screen = ($shown | Format-Table -Property $columns -Wrap | Out-String -Width 220).TrimEnd() }
+    Write-Host (ConvertTo-ShownText $screen -KeepBreaks)
     Write-DetailLog -Kind 'LINE' -Text $text.TrimStart("`r", "`n")
 }
