@@ -1,5 +1,5 @@
 # Step 5, task Verify (I.5, O.4) after a move by copy: what it says of the network of a VM that was started anew on
-# another server (S-NETNEW-1 to S-NETNEW-4). A run on real servers on 23 December 2026 showed each case: the DHCP
+# another server (S-NETNEW-1 to S-NETNEW-5). A run on real servers on 23 December 2026 showed each case: the DHCP
 # service had no free address for the new MAC address of a VM, the wizard waited ten minutes without a word and named
 # the switch ports, its command to keep the MAC address found no card, and its own advice made the check fail.
 
@@ -99,5 +99,16 @@ Describe 'Task Verify after a move by copy: the network of the VM' {
         $live = New-NetCtx -Method 'live' -Before @(New-NetCard -Mac '00155D000003')
         $why = 'the MAC addresses of APP-DB1 are 00155D000001 now; they were 00155D000003 before the move'
         { Assert-MoveMacs -Ctx $live -Fqdn 'azl-n1.corp.example' -Before @($live.Row.cards) } | Should -Throw $why
+    }
+
+    # Given a VM that was off at its move, with a dynamic MAC address; When task Verify prints its WARN lines; Then the
+    # line says that the card gets another address when the VM is turned on, and nothing of a VM that runs; So that the
+    # line fits the VM it speaks of; As measured by the text of the line.
+    It 'S-NETNEW-5: the line about the MAC address of a VM that is off speaks of the time when it is turned on' {
+        $ctx = New-NetCtx
+        $ctx.Row.running = $false
+        $said = "card 'Network Adapter' has the MAC 00155D000001, and gets another one from the range of AZL-N1 when APP-DB1 is turned on " +
+            '(DHCP reservations and licences tied to the MAC break). To keep 00155D000001, with the VM off: Get-VM *'
+        @(Get-MoveVerifyWarnings -Row $ctx.Row -Plan $ctx.Plan -Way 'to the cluster')[0] | Should -BeLike $said
     }
 }

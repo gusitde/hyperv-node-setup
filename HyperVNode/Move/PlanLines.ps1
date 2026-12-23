@@ -213,6 +213,7 @@ function Get-MoveVerifyWarnings {
     foreach ($card in @($Row.cards | Where-Object { $_ -and $_.DynamicMac -and -not (Test-MoveNoMac "$($_.Mac)") })) {
         $m = ConvertTo-MoveMac "$($card.Mac)"
         $said = "keeps the MAC $m while $($Row.name) runs, but gets a new one from $range the next time it is turned on"
+        if (-not $Row.running) { $said = "has the MAC $m, and gets another one from $range when $($Row.name) is turned on" }
         if ($started) { $said = "had the MAC ${m}: started anew by the move, it got its MAC from $range (another one, unless the ranges are the same)" }
         $found += ("card '$($card.Name)' $said (DHCP reservations and licences tied to the MAC break). To keep $m, with the VM off: $get | " +
             "$(Get-MoveCardPick -Card $card) | Set-VMNetworkAdapter -StaticMacAddress $(ConvertTo-QuotedLiteral $m)")
