@@ -14,8 +14,17 @@ function global:Set-HVForm {
         Machines = @{ 'AZN-01' = @{ Status = 'Connected'; Identity = 'aaaaaaaa-0000-0000-0000-000000000001' } }
         Vault = @{ State = 'free'; Rbac = $true; Body = '' }; Roles = @{}; Secrets = @{}; Kinds = @{}; RoleLag = 0; Refuses = 0
         Calls = [System.Collections.Generic.List[string]]::new() }
-    $global:HVForm = @{ Directory = $directory; Azure = $azure; Local = 'Local-Admin-Pass-1!'; Users = @()
+    $global:HVForm = @{ Directory = $directory; Azure = $azure; Local = 'Local-Admin-Pass-1!'; LocalName = 'Administrator'; Users = @()
         Typed = [System.Collections.Generic.Queue[string]]::new(); Prompts = [System.Collections.Generic.List[string]]::new() }
+}
+
+# A server takes a sign-in as its local administrator, under the name that the account has now and with its password;
+# each sign-in is noted. Every other one is refused as Windows refuses it.
+function global:Assert-HVFormSignIn {
+    param($Server)
+    $global:HVForm.Users += "$($Server.Credential.UserName)@$($Server.Address)"
+    $right = ("$($Server.Credential.UserName)" -like "*\$($global:HVForm.LocalName)")
+    if (-not $right -or $Server.Credential.GetNetworkCredential().Password -cne "$($global:HVForm.Local)") { throw 'Access is denied.' }
 }
 
 # What the test types at the password questions, in order. An empty text is Enter alone.
@@ -203,8 +212,7 @@ function global:Install-HVFormAzureMocks {
     Mock Get-AzADServicePrincipal { [pscustomobject]@{ Id = "$($global:HVForm.Azure.Service)" } }
     Mock Start-Sleep { }
     Mock Invoke-ChapterTwoOnNewServer {
-        $global:HVForm.Users += "$($Server.Credential.UserName)@$($Server.Address)"
-        if ($Server.Credential.GetNetworkCredential().Password -cne "$($global:HVForm.Local)") { throw 'Access is denied.' }
+        Assert-HVFormSignIn -Server $Server
         @{ Name = 'AZN-01'; Tag = 'ABC1231'; Build = '10.0.26100'; Installed = '2026-12-17 12:00' }
     }
     Install-HVFormAzureChanges

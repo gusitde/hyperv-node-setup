@@ -22,15 +22,18 @@ function New-ChapterTwoRealStep14x7 {
 # not safe on its other nodes throws: nothing is cleared.
 function Get-NewDrivesOldLines {
     param($Ctx)
-    $number = Get-IdracServerNumber -Ctx $Ctx
-    $noted = "$((Read-ChapterTwoParameters).prepare.namesToday."$number")"
+    # the number of the server and the names belong to one state of the file: no other window changes the list in between
+    $known = Invoke-ChapterTwoAlone {
+        $number = Get-IdracServerNumber -Ctx $Ctx
+        @{ Name = "$((Read-ChapterTwoParameters).prepare.namesToday."$number")"; Pauses = @(Get-NewDrivesPauses -Index $number) }
+    }
     $lines = @()
-    foreach ($pause in @(Get-NewDrivesPauses -Index $number)) {
+    foreach ($pause in @($known.Pauses)) {
         $old = Get-NewDrivesOldCluster -Pause $pause
         $held = "the node $($old.Node) of the cluster $($old.Name) ($(Get-DrainPausedBy -Record $pause))"
         $who = "this server was $held"
         $said = "These drives were the share of $($old.Node) in the storage of the cluster $($old.Name)."
-        if (-not $noted) {
+        if (-not $known.Name) {
             $who = "nobody noted the name of this server, so it may be $held"
             $said = "Nobody noted the name of this server: its drives may be the share of $($old.Node) in the storage of the cluster $($old.Name)."
         }

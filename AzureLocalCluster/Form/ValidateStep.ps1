@@ -1,12 +1,14 @@
 # Task 15.3 for real: Azure validates the plan. The task shows the plan in words, and after its question it reads
 # the ports of the new system and asks which of them the cluster uses, reads that everything a deployment needs
-# is there (Form/Ready.ps1): the server registered in the resource group, its roles, the two secrets, six free
-# addresses. Then, in the order of Microsoft's create-cluster template, it adds the server (its device record),
-# waits until Azure has installed its four extensions there (minutes: Azure refuses a plan before), makes the empty
-# record of the cluster, and sends the deployment settings in validate mode. Azure then runs its own validation on
-# the server: the task writes a line at every look, shows each part as Azure reports it, and what Azure refuses in
-# Azure's own words. A validation changes nothing of the server's system. What it refuses, the deployment would
-# refuse hours later.
+# is there (Form/Ready.ps1): each server registered in the resource group, its roles, the secrets, the witness of two
+# servers, six free addresses. Then, in the order of Microsoft's create-cluster template, it adds each server (its
+# device record), waits until Azure has installed its four extensions there (minutes: Azure refuses a plan before), has
+# Azure bring them to one version where the servers differ (Form/Alike.ps1), makes the empty record of the cluster, and
+# sends the deployment settings in validate mode. Azure then runs its own
+# validation on the servers: the task writes a line at every look, shows each part as Azure reports it, and what
+# Azure refuses in Azure's own words. On the way Azure joins the servers to the domain, restarts them and runs its
+# tests once more (measured 22 December 2026: about 40 minutes for two servers, 18 for a second one). It makes no
+# cluster, no pool and no switch. What it refuses, the deployment would refuse hours later.
 
 # The task, from its texts in the data file.
 function New-ChapterTwoRealStep15x3 {
@@ -20,16 +22,22 @@ function New-ChapterTwoRealStep15x3 {
     return (New-FlowStep @step)
 }
 
-# Why the task is left out this time, or ''.
+# Why the task is left out this time, or ''. This version forms a cluster from one server or from two; two exchange
+# their storage traffic through switches.
 function Get-FormValidateLeftOut {
     param($Place, $Plan)
     $leftOut = Get-FormBasicsLeftOut -Place $Place -Need 'Az.Accounts', 'Az.Resources'
     if ($leftOut) { return $leftOut }
+    $count = @($Place.Servers).Count
+    $many = "this version forms a cluster from one server or from two, and the parameters start it with $($Plan.Start)"
+    if ([int]$Plan.Start -gt 2) { return "$($many): task 9.2 sets that; more join in step 16" }
+    if ($count -lt [int]$Plan.Start) { return "the parameters start the cluster with $($Plan.Start) servers and name $($count): task 9.2 asks it" }
     $gaps = @(Get-FormPlanGaps -Plan $Plan)
     if ($gaps.Count -gt 0) { return "the parameters file does not hold $($gaps -join ', ') yet: task 9.2 asks it" }
-    $one = (@($Place.Servers).Count -eq 1 -and [int]$Plan.Start -eq 1)
-    if ($one) { return '' }
-    return "this version forms a cluster from one server, and the parameters start it with $($Plan.Start): task 9.2 sets one; more join in step 16"
+    if ($count -eq 1) { return '' }
+    if (-not "$($Place.Witness)") { return 'a cluster that starts with two servers needs a witness, and task 9.2 has not named its storage account yet' }
+    if (-not $Plan.Switches) { return 'this version forms a cluster from two servers with storage through switches, and the parameters have a direct cable' }
+    return ''
 }
 
 # Prepares the task before its head is shown. Returns why it is left out, or ''. A window that is signed in to
@@ -45,33 +53,36 @@ function Set-FormValidatePlan {
     $Step.Data.Place = $place
     $Step.Ask = "Let Azure validate the plan for $($place.Cluster)?"
     $servers = @($place.Servers | ForEach-Object { "$($_.name)" }) -join ', '
-    $Step.Command = "the device record of $servers, the record of $($place.Cluster), its settings in validate mode"
-    if ($Step.Command.Length -gt 89) { $Step.Command = 'the device record of each server, the cluster record, its settings in validate mode' }
+    $rest = 'VLANID 0 on storage ports; the plan to validate'
+    $Step.Command = "records of $servers and $($place.Cluster); $rest"
+    if ($Step.Command.Length -gt 89) { $Step.Command = "records of the servers and the cluster; $rest" }
     $Step.What = @($Step.What) + @(Get-FormPlanLines -Place $place -Plan $plan)
     if (-not (Test-ChapterTwoAzureWindow -Subscription "$($place.Subscription)")) { return '' }
     $now = Get-FormSettings -Place $place
     if ($now.Mode -eq 'Deploy') { return "Azure took the plan of $($place.Cluster) for the deployment already (it says $($now.State)): task 15.4 goes on" }
     if ($now.Mode -ne 'Validate' -or $now.State -ne 'Succeeded') { return '' }
-    $Step.Ask = "Azure validated a plan for $($place.Cluster) already. Validate again (about 20 minutes)?"
+    $Step.Ask = "Azure validated a plan for $($place.Cluster) already. Validate again (20 to 45 minutes)?"
     $Step.OnNo = 'skip'
     return ''
 }
 
 # Everything before the watch, in its order: the ports, what must be there, the device record of the server, the
-# wait for its four extensions, the record of the cluster, and the settings sent in validate mode. Returns the
-# operation that Azure names for the request.
+# wait for its four extensions and for one version of each on every server, the record of the cluster, and the settings
+# sent in validate mode. $Was: the settings as the task read them. Returns the operation that Azure names for the request.
 function Send-FormValidation {
-    param($Ctx, $Place, [string]$By)
+    param($Ctx, $Place, $Was, [string]$By)
     $plan = Get-FormDeployPlan
     $plan.Ports = Read-FormPortsPlan -Ctx $Ctx -Place $Place -Plan $plan
     $ready = Assert-FormReady -Place $Place -Plan $plan
     $plan.VaultUri = "$($ready.VaultUri)"
     Initialize-FormDevices -Place $Place -By $By
     Wait-FormExtensions -Place $Place
+    Sync-FormExtensions -Place $Place -Was $Was
     Initialize-FormCluster -Place $Place -By $By
     $body = New-FormSettingsBody -Place $Place -Plan $plan -Machines @($ready.Machines) -Mode 'Validate'
-    $operation = Send-FormSettings -Place $Place -Body $body -Mode 'Validate'
-    Write-Line 'OK' "Azure took the plan of $($Place.Cluster) and validates it on the server. This takes about 20 minutes."
+    Clear-FormPortsTag -Ctx $Ctx -Place $Place -Was $Was -Names @($plan.Ports.Storage)
+    $operation = Send-FormSettings -Place $Place -Was $Was -Body $body -Mode 'Validate'
+    Write-Line 'OK' "Azure took the plan of $($Place.Cluster) and validates it: 20 to 45 minutes, each server restarts once."
     return $operation
 }
 
@@ -88,8 +99,8 @@ function Invoke-FormValidateStep {
     $operation = ''
     $runs = ($now.There -and -not (Test-FormEndState -State $now.State))
     if ($runs) { Write-Line 'INFO' "A validation of $($place.Cluster) runs in Azure already (it says $($now.State)): nothing is sent, the task watches it." }
-    else { $operation = Send-FormValidation -Ctx $Ctx -Place $place -By $by }
-    $Step.Data.End = Wait-FormRun -Place $place -Mode 'Validate' -Operation $operation -Minutes ([int]$script:FormWatch.Validate)
+    else { $operation = Send-FormValidation -Ctx $Ctx -Place $place -Was $now -By $by }
+    $Step.Data.End = Wait-FormRun -Place $place -Mode 'Validate' -Operation $operation -Minutes ([int]$script:FormWatch.Validate) -Found $runs
     if ($Step.Data.End.Ended -and $Step.Data.End.State -ne 'Succeeded') { $Step.Data.Failed = Write-FormFailed -Now $Step.Data.End }
 }
 

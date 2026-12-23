@@ -23,6 +23,7 @@ function global:Set-HVFormRun {
     $pass = @(@{ State = 'InProgress'; Parts = @($net, @{ name = 'Check the directory'; status = 'InProgress' }) },
         @{ State = 'Succeeded'; Parts = @($net, @{ name = 'Check the directory'; status = 'Success' }) })
     $a.Script = @{ Validate = $pass; Deploy = @(Get-HVFormDeployScript) }
+    $a.Nulls = $false; $a.OperationReadFails = 0; $a.Unnamed = $false
     $a.Why = ''
     $a.Refuse = ''
     $a.Requests = [System.Collections.Generic.List[string]]::new()
@@ -48,7 +49,8 @@ function global:Get-HVFormDeployScript {
 }
 
 # What a formed cluster shows: Azure's record of it as connected, its place for VMs and its bridge, and on the
-# server one node that is up, a healthy pool, the volume of the system and one for the workloads, and one switch.
+# server one node that is up, a healthy pool, the volume of the system and one for the workloads, no witness (a cluster
+# of one server has none), and one switch.
 function global:Set-HVFormFormed {
     $a = $global:HVForm.Azure
     $a.Record = @{ status = 'ConnectedRecently'; connectivityStatus = 'Connected' }
@@ -59,10 +61,11 @@ function global:Set-HVFormFormed {
     $global:HVForm.Cluster = @{ Cluster = 'AZL-NEW'; Nodes = @(@{ Name = 'AZN-01'; State = 'Up' }); Pools = @(@{ Name = 'Pool 1'; Health = 'Healthy' })
         Disks = @(@{ Name = 'Infrastructure_1'; Health = 'Healthy' }, @{ Name = 'UserStorage_1'; Health = 'Healthy' })
         Volumes = @((& $shared 'Infrastructure_1' 150000000000), (& $shared 'UserStorage_1' 1900000000000))
-        Switches = @(@{ Name = 'ConvergedSwitch(compute_management)'; Kind = 'External' }) }
+        Witness = @(); Switches = @(@{ Name = 'ConvergedSwitch(compute_management)'; Kind = 'External' }) }
 }
 
-# Azure holds settings already: in that mode and state, with the plan that the wizard would send.
+# Azure holds settings already: in that mode and state, with the plan that the wizard would send. A deployment that has
+# succeeded has given the local administrator of the servers its other name.
 function global:Set-HVFormSettings {
     param([string]$Mode, [string]$State)
     $plan = Get-FormDeployPlan
@@ -73,6 +76,7 @@ function global:Set-HVFormSettings {
     $s = $global:HVForm.Azure.Settings
     $s.There = $true; $s.Mode = $Mode; $s.State = $State; $s.Body = $body; $s.Left = @()
     $global:HVForm.Azure.Cluster = $true
+    if ($Mode -eq 'Deploy' -and $State -eq 'Succeeded') { $global:HVForm.LocalName = 'ASBuiltInAdmin' }
 }
 
 # What Azure answers to a read of the settings: each read after a request moves to the next look of the script.
@@ -83,6 +87,7 @@ function global:Get-HVFormSettingsJson {
         $s.Left = @(@($s.Left) | Select-Object -Skip 1)
         $s.State = "$($look.State)"
         $s.Parts = @($look.Parts)
+        if ($s.Mode -eq 'Deploy' -and $s.State -eq 'Succeeded') { $global:HVForm.LocalName = 'ASBuiltInAdmin' }
     }
     $sent = ("$($s.Body)" | ConvertFrom-Json).properties
     # what Azure adds on its own to the settings that it holds
@@ -90,6 +95,7 @@ function global:Get-HVFormSettingsJson {
     $unit | Add-Member -NotePropertyName sbePartnerInfo -NotePropertyValue ([pscustomobject]@{ credentialList = @() }) -Force
     $unit.deploymentData | Add-Member -NotePropertyName assemblyInfo -NotePropertyValue ([pscustomobject]@{ packageVersion = '12.0.0.0' }) -Force
     $unit.deploymentData.cluster | Add-Member -NotePropertyName hardwareClass -NotePropertyValue 'Medium' -Force
+    if ($global:HVForm.Azure.Nulls) { Set-HVFormNulls -Data $unit.deploymentData }
     $status = [pscustomobject]@{ status = "$($s.State)"; steps = @($s.Parts | ForEach-Object { [pscustomobject]$_ }) }
     $reported = [pscustomobject]@{ validationStatus = $null; deploymentStatus = $null }
     if ($s.Mode -eq 'Deploy') { $reported.deploymentStatus = $status } else { $reported.validationStatus = $status }
@@ -98,11 +104,22 @@ function global:Get-HVFormSettingsJson {
     return [pscustomobject]@{ properties = $properties }
 }
 
+# The settings as an Azure would answer them that gives a null for a text that was sent empty, and names a value of the
+# storage networks that nobody sent.
+function global:Set-HVFormNulls {
+    param($Data)
+    $Data.cluster.witnessPath = $null
+    foreach ($one in @($Data.hostNetwork.storageNetworks | Where-Object { $_ })) {
+        $one | Add-Member -NotePropertyName storageAdapterIPInfo -NotePropertyValue $null -Force
+    }
+}
+
 # What Azure answers to a read of an operation: the operation of a request for the settings says what the settings
-# say.
+# say. The first OperationReadFails reads are not answered.
 function global:Get-HVFormOperationJson {
     param([string]$Path)
     $a = $global:HVForm.Azure
+    if ($a.OperationReadFails -gt 0) { $a.OperationReadFails--; throw 'Azure answered 404 to a read of the operation' }
     $state = "$($a.Settings.State)"
     $answer = [pscustomobject]@{ status = $state; error = $null }
     if ($state -in 'Failed', 'Canceled') { $answer.error = [pscustomobject]@{ message = "$($a.Why)"; details = @() } }
@@ -152,7 +169,8 @@ function global:Test-HVFormRunThere {
 
 # What Azure answers to a request that changes: each is noted; the device record of a server is made, the record
 # of the cluster is made, the settings are taken in their mode and the run starts. $a.Refuse names a request that
-# Azure refuses (device, cluster, settings). Step 15 asks Azure for no check of the server.
+# Azure refuses (device, cluster, settings); with $a.Unnamed it names no operation. Step 15 asks Azure for no check of the
+# server.
 function global:Get-HVFormRunAnswer {
     param([string]$Method, [string]$Path, [string]$Payload)
     $a = $global:HVForm.Azure
@@ -170,6 +188,7 @@ function global:Get-HVFormRunAnswer {
     $mode = "$(($Payload | ConvertFrom-Json).properties.deploymentMode)"
     $s = $a.Settings
     $s.There = $true; $s.Mode = $mode; $s.State = 'Accepted'; $s.Body = $Payload; $s.Parts = @(); $s.Left = @($a.Script[$mode])
+    if ($a.Unnamed) { return [pscustomobject]@{ StatusCode = 202; Content = '{}'; Headers = @() } }
     $url = 'https://management.azure.com/providers/Microsoft.AzureStackHCI/locations/westeurope/operationStatuses/run-1?api-version=2026-04-30'
     return [pscustomobject]@{ StatusCode = 202; Content = '{}'; Headers = @([pscustomobject]@{ Key = 'Azure-AsyncOperation'; Value = @($url) }) }
 }
@@ -182,8 +201,8 @@ function global:Install-HVFormRunMocks {
     Mock Test-FormAddressUsed { @($global:HVForm.Used) -contains $Address }
     Mock Test-ChapterTwoOnNetwork { if ($global:HVForm.Near -is [string]) { throw "$($global:HVForm.Near)" }; $global:HVForm.Near -ne $false }
     Mock Invoke-ChapterTwoOnNewServer {
-        $global:HVForm.Users += "$($Server.Credential.UserName)@$($Server.Address)"
-        if ($Server.Credential.GetNetworkCredential().Password -cne "$($global:HVForm.Local)") { throw 'Access is denied.' }
+        Assert-HVFormSignIn -Server $Server
+        if ("$Script" -match 'VLANID') { return @{ Ports = @($Arguments[0] | ForEach-Object { @{ Name = $_; Tag = '0'; Up = $true } }); Work = '' } }
         if ("$Script" -match 'Get-NetAdapter') { return @($global:HVForm.Ports) }
         if ("$Script" -match 'Get-ClusterNode') { return $global:HVForm.Cluster }
         @{ Name = 'AZN-01'; Tag = 'ABC1231'; Build = '10.0.26100'; Installed = '2026-12-17 12:00' }

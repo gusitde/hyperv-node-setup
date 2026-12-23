@@ -42,7 +42,7 @@ Describe 'Step 13, tasks 13.1 and 13.2: the server that becomes a node is read, 
         $run.Rows[0].Detail | Should -Be 'old-n1 (tag ABC1231) is server 1 of the parameters; in no running cluster, no VM'
         $run.Rows[1].Result | Should -Be 'OK'
         $run.Rows[1].Detail | Should -Be '4 of 4 lines are OK; 256 GB, 2 processor(s), 3 of 4 port(s) up'
-        (Get-SrvFile).prepare.namesToday.'1' | Should -Be 'old-n1'
+        (Get-SrvFile).prepare.namesToday.ABC1231 | Should -Be 'old-n1'
         (Get-SrvFile).cluster.name | Should -Be 'AZL-NEW'
         @($global:HVServerReads) | Should -Be @('facts old-n1', 'hardware old-n1')
         $text = ($global:HVConsole -join "`n")
@@ -143,7 +143,7 @@ Describe 'Step 13, tasks 13.1 and 13.2: the server that becomes a node is read, 
         @($global:HVPrompts | ForEach-Object { "$_".Trim() }) | Should -Contain 'The name of this server today, like AZL-NODE01 [OLD-N1]'
         $second = Invoke-SrvRun -Answers @('2', 'OLD-N2') -Ids '13.1'
         $second.Rows[0].Result | Should -Be 'OK'
-        "$((Get-SrvFile).prepare.namesToday.'1')|$((Get-SrvFile).prepare.namesToday.'2')" | Should -Be 'OLD-N1|OLD-N2'
+        "$((Get-SrvFile).prepare.namesToday.ABC1231)|$((Get-SrvFile).prepare.namesToday.ABC1232)" | Should -Be 'OLD-N1|OLD-N2'
         Reset-HVGive
         Set-HVPlanFile -Servers 1
         $global:HVLines.Clear()

@@ -208,7 +208,7 @@ Describe 'Step 15, task 15.3: Azure validates the plan' {
     # that does not end in the time of this window; When task 15.3 is reached; Then a plan in deploy mode leaves the
     # task out, a plan that passed is validated again only after a yes (a no lets the next task go on), a running
     # validation is watched and nothing is sent, and a validation that has not ended is never taken for one that
-    # passed; and a plan of two servers at the start is left out; So that a second run is safe and says where Azure
+    # passed; and a plan of three servers at the start is left out; So that a second run is safe and says where Azure
     # stands; As measured by the rows and the requests.
     It 'S-FORM-14: task 15.3 reads where Azure stands: deploy mode, a plan that passed, a validation that runs or does not end' {
         Set-HVFormSettings -Mode 'Deploy' -State 'InProgress'
@@ -218,7 +218,7 @@ Describe 'Step 15, task 15.3: Azure validates the plan' {
         Set-HVFormSettings -Mode 'Validate' -State 'Succeeded'
         $again = Invoke-FormRun -Ids '15.3' -Answers 'n'
         (Get-FormRow $again '15.3').Result | Should -Be 'SKIP'
-        (Get-FormAll) | Should -Match 'Azure validated a plan for AZL-NEW already\. Validate again \(about 20 minutes\)\?'
+        (Get-FormAll) | Should -Match 'Azure validated a plan for AZL-NEW already\. Validate again \(20 to 45 minutes\)\?'
         Set-HVFormSettings -Mode 'Validate' -State 'InProgress'
         $still = @{ State = 'InProgress'; Parts = @() }
         $global:HVForm.Azure.Settings.Left = @($still, $still) + @($global:HVForm.Azure.Script.Validate)
@@ -235,13 +235,13 @@ Describe 'Step 15, task 15.3: Azure validates the plan' {
         (Get-FormRow $late '15.3').Result | Should -Be 'FAIL'
         $want = "Azure's validation has not ended after 3 minutes here \(it says InProgress\): choose this step again, the task goes on watching"
         (Get-FormRow $late '15.3').Detail | Should -Match $want
-        Set-HVPlanFile -Servers 2
+        Set-HVPlanFile -Servers 3
         $file = Read-ChapterTwoParameters
-        $file.cluster.serversAtStart = 2
+        $file.cluster.serversAtStart = 3
         Save-ChapterTwoParameters -Sections ([ordered]@{ cluster = $file.cluster })
-        $two = Invoke-FormRun -Ids '15.3'
-        (Get-FormRow $two '15.3').Result | Should -Be 'SKIP'
-        (Get-FormRow $two '15.3').Detail | Should -Match 'this version forms a cluster from one server, and the parameters start it with 2'
+        $more = Invoke-FormRun -Ids '15.3'
+        (Get-FormRow $more '15.3').Result | Should -Be 'SKIP'
+        (Get-FormRow $more '15.3').Detail | Should -Match 'this version forms a cluster from one server or from two, and the parameters start it with 3'
     }
 
     # Given a validation that Azure reports over three looks, the second of which changes nothing; When task 15.3

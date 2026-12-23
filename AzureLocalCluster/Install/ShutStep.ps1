@@ -34,10 +34,11 @@ function Get-InstallStepLeftOut {
 # What the system that runs on the server says of itself, read under its name of today; $null when no name of
 # today is known, or the system does not answer. @{ Name; Stop; Disk }: Stop is why the server is never taken as
 # it is; Disk is the number of its boot mirror, which the install needs (-1 when the system shows no single one).
-# A name that reaches a server with another service tag throws: the read worked, and proved the wrong server.
+# A name that reaches a server with another service tag throws: the read worked, and proved the wrong server. The number of
+# the server and its name are read while no other window changes the list.
 function Get-InstallServerNow {
     param($Ctx)
-    $name = "$((Read-ChapterTwoParameters).prepare.namesToday."$(Get-IdracServerNumber -Ctx $Ctx)")"
+    $name = Invoke-ChapterTwoAlone { "$((Read-ChapterTwoParameters).prepare.namesToday."$(Get-IdracServerNumber -Ctx $Ctx)")" }
     if (-not $name) { return $null }
     try { $facts = Get-ChapterTwoServerFacts -Server $name } catch { return $null }
     $tag = "$($Ctx.Idrac.Plan.serviceTag)"
@@ -52,7 +53,9 @@ function Get-InstallServerNow {
 function Set-InstallShutRead {
     param($Ctx, $Step, $Now)
     $plan = $Ctx.Idrac.Plan
-    try { Reset-InstallServerStarted -Index (Get-IdracServerNumber -Ctx $Ctx) } catch { $null = $_ }
+    $lost = "The old note that an install began on $($plan.name) could not be taken away. Its system answers now. Should it not answer later"
+    $lost = "$lost today, task 14.3 would switch the server off hard: do not choose the task then"
+    Save-ChapterTwoNote -Work { Reset-InstallServerStarted -Index (Get-IdracServerNumber -Ctx $Ctx) } -Lost $lost
     $Ctx.BootDisk = [int]$Now.Disk
     $Step.Ask = "Shut down the system that runs on $($plan.name) (service tag $($plan.serviceTag)) now?"
     $read = "Now: its system answers as $($Now.Name), has no VM, and is no node that carries workloads."
@@ -67,7 +70,7 @@ function Set-InstallShutRead {
 function Set-InstallShutBlind {
     param($Ctx, $Step)
     $plan = $Ctx.Idrac.Plan
-    $began = Get-InstallServerStarted -Index (Get-IdracServerNumber -Ctx $Ctx)
+    $began = Invoke-ChapterTwoAlone { Get-InstallServerStarted -Index (Get-IdracServerNumber -Ctx $Ctx) }
     $started = ''
     if ($began) { $started = "$($began.ToString('yyyy-MM-dd HH:mm')) UTC" }
     $Step.Data.Blind = $true
@@ -177,8 +180,9 @@ function Invoke-InstallShutStep {
     $read = $Ctx.ServerRead
     $Step.Data.Inside = $false
     $Step.Data.Lost = ''
-    $keep = @{ Index = (Get-IdracServerNumber -Ctx $Ctx); Name = "$($read.Name)"; Disk = [int]$read.Disk }
-    if ($read) { try { Save-InstallServerRead @keep } catch { $null = $_ } }
+    $keep = @{ Name = "$($read.Name)"; Disk = [int]$read.Disk }
+    $lost = "It could not be noted what was read of $name before it was shut down: a later run asks for the number of its boot mirror"
+    if ($read) { Save-ChapterTwoNote -Work { Save-InstallServerRead -Index (Get-IdracServerNumber -Ctx $Ctx) @keep } -Lost $lost }
     if ((Get-ChapterTwoServerPower -Session $session) -eq 'Off') { return }
     Write-Line 'INFO' "The system of $name is asked to shut down. The task waits until the server is off."
     Set-ChapterTwoServerPower -Session $session -Kind 'GracefulShutdown'

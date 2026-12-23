@@ -44,10 +44,25 @@ function Get-NewSystemLeftOut {
     return 'task 14.1 has not named the server in this run: this task works in the new system of that server'
 }
 
+# Signs in on the new system under each name that its local administrator can have, until the system takes one. Returns
+# who it is, and leaves the credential that was taken in $Server. Throws what the first name was answered. A name that is
+# not there costs nothing: the system counts a failed sign-in for an account that it has, and for no other.
+function Get-NewSystemWho {
+    param([hashtable]$Server, [string]$Name, [string[]]$Accounts, [System.Security.SecureString]$Secret)
+    $first = $null
+    foreach ($account in $Accounts) {
+        $Server.Credential = New-Object System.Management.Automation.PSCredential -ArgumentList "$Name\$account", $Secret
+        try { return (Invoke-ChapterTwoOnNewServer -Server $Server -Script $script:NewSystemWho) }
+        catch { if (-not $first) { $first = $_ } }
+    }
+    throw $first
+}
+
 # The new system of the server that task 14.1 named, proven by its service tag: @{ Address; Credential; Name; Tag;
 # Build; Installed }. It is opened once in a run. Throws when the system cannot be reached, or is another server.
+# $Accounts: the names that its local administrator can have, the likeliest first (Form/Formed.ps1 names two).
 function Open-ChapterTwoNewServer {
-    param($Ctx)
+    param($Ctx, [string[]]$Accounts = @('Administrator'))
     if ($Ctx.NewServer) { return $Ctx.NewServer }
     $plan = $Ctx.Idrac.Plan
     $secret = Get-NewSystemSecret -Ctx $Ctx
@@ -55,9 +70,8 @@ function Open-ChapterTwoNewServer {
     # The name is said with the name of the new system before it: so it is an account of that system, before and
     # after the system joins a domain. A wizard server that is a member of a domain sends a bare name with its own
     # domain, and the new system, which is in no domain, refuses that: "Access is denied".
-    $name = "$($plan.name)\Administrator"
-    $server = @{ Address = "$($plan.address)"; Credential = (New-Object System.Management.Automation.PSCredential -ArgumentList $name, $secret) }
-    try { $who = Invoke-ChapterTwoOnNewServer -Server $server -Script $script:NewSystemWho }
+    $server = @{ Address = "$($plan.address)" }
+    try { $who = Get-NewSystemWho -Server $server -Name "$($plan.name)" -Accounts $Accounts -Secret $secret }
     catch {
         $Ctx.NewSecret = $null
         $why = (("$($_.Exception.Message)" -split "`r?`n")[0]).Trim()

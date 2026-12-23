@@ -39,13 +39,22 @@ function ConvertTo-DrainRecord {
         Vms = $vms; Roles = $roles; Found = [bool]$Entry.found }
 }
 
+# The text of the file, or '' when there is none. It is read while no other window writes it: half a text would say that no
+# node is paused, and then task 14.7 would clear drives without asking the old cluster. A file that another program holds
+# throws, with the words of Windows.
+function Read-DrainText {
+    $path = Get-ChapterTwoDrainRecordPath
+    if (-not [System.IO.File]::Exists($path)) { return '' }
+    return (Invoke-ChapterTwoAlone -Path $path { [System.IO.File]::ReadAllText($path) })
+}
+
 # Every record of the file, by the name of its cluster in upper case; empty when there is no file, or it cannot be
 # read as what this wizard wrote.
 function Read-ChapterTwoDrainRecords {
     $all = @{}
-    $path = Get-ChapterTwoDrainRecordPath
-    if (-not [System.IO.File]::Exists($path)) { return $all }
-    try { $file = [System.IO.File]::ReadAllText($path) | ConvertFrom-Json -ErrorAction Stop } catch { return $all }
+    $text = Read-DrainText
+    if (-not $text) { return $all }
+    try { $file = $text | ConvertFrom-Json -ErrorAction Stop } catch { return $all }
     if (-not $file.records) { return $all }
     foreach ($entry in @($file.records.PSObject.Properties)) {
         if ("$($entry.Value.node)") { $all["$($entry.Name)".ToUpperInvariant()] = ConvertTo-DrainRecord -Cluster "$($entry.Name)" -Entry $entry.Value }
@@ -102,15 +111,23 @@ function ConvertTo-DrainEntry {
 function Get-ChapterTwoDrainFileDoubt {
     $path = Get-ChapterTwoDrainRecordPath
     if (-not [System.IO.File]::Exists($path)) { return '' }
-    try { $file = [System.IO.File]::ReadAllText($path) | ConvertFrom-Json -ErrorAction Stop } catch { $file = $null }
+    $text = Read-DrainText
+    try { $file = $text | ConvertFrom-Json -ErrorAction Stop } catch { $file = $null }
     if ($file -and $file.PSObject.Properties['records']) { return '' }
     $said = "$path cannot be read as the records of this wizard, and is not written over."
     return "$said Look at it, and move it aside when it holds no record that is still needed"
 }
 
-# Writes the record of one cluster next to the records of the others. The new text is whole before the file is
-# put in its place. A file that cannot be read is not written over: the write throws.
+# Writes the record of one cluster next to the records of the others, while no other window writes the file: task 14.7 asks
+# an old cluster only when its record is there.
 function Save-ChapterTwoDrainRecord {
+    param($Record)
+    Invoke-ChapterTwoAlone -Path (Get-ChapterTwoDrainRecordPath) { Write-ChapterTwoDrainRecord -Record $Record }
+}
+
+# The write itself. The new text is whole before the file is put in its place. A file that cannot be read is not written
+# over: the write throws.
+function Write-ChapterTwoDrainRecord {
     param($Record)
     $doubt = Get-ChapterTwoDrainFileDoubt
     if ($doubt) { throw $doubt }

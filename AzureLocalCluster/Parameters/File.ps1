@@ -32,7 +32,7 @@ function Get-ChapterTwoFileState {
     if ($empty) { return @{ State = 'broken'; Sections = $sections; Why = 'it holds nothing that the wizard wrote' } }
     if ("$($saved._computer)" -ne "$env:COMPUTERNAME") { return @{ State = 'other'; Sections = $sections; Why = "$($saved._computer)" } }
     foreach ($p in @($saved.PSObject.Properties | Where-Object { $_.Name -notlike '_*' })) { $sections[$p.Name] = $p.Value }
-    return @{ State = 'ok'; Sections = $sections; Why = '' }
+    return @{ State = 'ok'; Sections = (ConvertTo-ChapterTwoNumberNotes -Sections $sections); Why = '' }
 }
 
 # What the parameters file is now. The number of a server is its place in the list, as every step counts it. The number that
@@ -55,10 +55,10 @@ function Read-ChapterTwoParameters {
 }
 
 # Throws, with what to do, when a file of chapter 2 is there and may not be written over: it cannot be read, or
-# another server wrote it. $What names the file in the sentence ('the parameters file').
+# another server wrote it. $What names the file in the sentence ('the parameters file'). $Now: the read of it that the caller
+# goes on with.
 function Assert-ChapterTwoFileWritable {
-    param([string]$Path, [string]$What)
-    $now = Get-ChapterTwoFileState -Path $Path
+    param([string]$Path, [string]$What, $Now = (Get-ChapterTwoFileState -Path $Path))
     $do = "It is never written over: move it away, or put a good copy in its place, then choose the step again."
     if ($now.State -eq 'broken') { throw "$What $Path cannot be read ($($now.Why)). $do" }
     if ($now.State -eq 'other') { throw "$What $Path was written by another server ($($now.Why)). $do" }
@@ -80,10 +80,10 @@ function Save-ChapterTwoFile {
     # moment and take the new text of this one along, so that no file is there for an instant: then all of it is done once
     # more, with what the file says by then on top of what was read before
     for ($try = 1; $true; $try++) {
-        Assert-ChapterTwoFileWritable -Path $Path -What $What
-        $now = (Get-ChapterTwoFileState -Path $Path).Sections
-        foreach ($name in @($now.Keys)) { $all[$name] = $now[$name] }
-        foreach ($name in @($Sections.Keys)) { $all[$name] = $Sections[$name] }
+        # one read for both: a file that could be read at the second look alone would be written over with the new section only
+        $now = Get-ChapterTwoFileState -Path $Path
+        Assert-ChapterTwoFileWritable -Path $Path -What $What -Now $now
+        Join-ChapterTwoSections -All $all -Now $now.Sections -Given $Sections
         $out = [ordered]@{ _note = $Note; _computer = "$env:COMPUTERNAME"; _written = (Get-TimeStamp) }
         foreach ($name in @($all.Keys)) { $out[$name] = $all[$name] }
         try {
@@ -97,9 +97,10 @@ function Save-ChapterTwoFile {
     }
 }
 
-# Writes sections into the parameters file: an answer that is not kept is not taken as given.
+# Writes sections into the parameters file: an answer that is not kept is not taken as given. A task that counts what it
+# writes from what the file says does both inside one Invoke-ChapterTwoAlone.
 function Save-ChapterTwoParameters {
     param([System.Collections.IDictionary]$Sections)
     $note = 'The parameters of the new cluster, as chapter 2 of Setup-HyperVNode asked them. No password is in this file.'
-    Save-ChapterTwoFile -Path (Get-ChapterTwoParametersPath) -What 'the parameters file' -Note $note -Sections $Sections
+    Invoke-ChapterTwoAlone { Save-ChapterTwoFile -Path (Get-ChapterTwoParametersPath) -What 'the parameters file' -Note $note -Sections $Sections }
 }

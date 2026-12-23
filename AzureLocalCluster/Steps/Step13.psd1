@@ -5,15 +5,17 @@
     Key = 13
     Title = 'Check a server'
     Runs = 'the loaner, through a remote session to the server that becomes a node'
-    Kind = 'It reads that server and erases nothing. One task switches LLDP on for a minute, to read the cables.'
+    Kind = 'It reads that server and erases nothing. Its last task, optional, can set two ports of your switches.'
     Lead = @(
         'Is the server ready to become a node of the new cluster? From the loaner, through a remote',
         'session: it reads the server, lets Microsoft''s own checker judge the hardware, tests the way',
-        'to Azure, and reads the cables. A node that is paused and empty (step 11) is read as it is.',
-        'The data drives of the server are cleared after its install, in its new system (task 14.7).'
+        'to Azure, and reads the cables: for that, two of its tasks switch LLDP on for a minute. A node',
+        'that is paused and empty (step 11) is read as it is. The data drives of the server are cleared',
+        'after its install, in its new system (task 14.7).'
     )
     Back = @(
-        'Nothing to undo: the step reads.'
+        'Nothing to undo on the server: the step reads it. What the optional task 13.7 sent to a switch is taken back with the',
+        'lines in its file HyperV-Node.switch-<switch>-<address>-before-<time>.txt, next to the script.'
     )
     Tasks = @(
         @{
@@ -174,6 +176,52 @@
             Word = ''
             Hint = ''
             Reads = '3 report page(s) written: HyperV-Node.readiness-AZN-01.html, HyperV-Node.firewall-AZN-01.html, HyperV-Node.switch-AZN-01.html'
+        },
+        @{
+            Id = '13.7'; Name = 'Storage ports on the switches'
+            Marks = @(
+                'OPTIONAL',
+                'SIGNS IN TO A SWITCH'
+            )
+            What = @(
+                'optional, and only for storage through Dell switches with SmartFabric OS10. After your yes',
+                'it asks which two ports of this server carry the storage (of the ports task 13.5 heard on a',
+                'switch), and for each switch its address and the account that signs in. It starts the',
+                'OpenSSH client of Windows: on the first contact ssh shows the fingerprint of the switch and',
+                'you say whether it is the right one, and ssh asks the password itself. The wizard does not',
+                'see the password and does not keep it. The switch must then name the identity that the',
+                'storage port hears: another switch at a mistyped address is not read. The task reads, with',
+                'show commands alone, the two ports, the VLANs and the policies for the traffic classes, and',
+                'lists every setting of the switch report (task 13.6) for each port: OK, DIFFERENT, MISSING',
+                'or NOT READ. Where only lines of a port or its storage VLAN are missing, or its frame size',
+                'is too small, it shows the lines and sends them after the name of the switch was typed, in a',
+                'second sign-in: what the switch showed is saved first, with the lines that take them back;',
+                'each line is typed inside its own port; the switch is read again, and lines that did not',
+                'hold are taken back. When the connection breaks in between, or you stop the task with',
+                'Ctrl+C, it says that lines may be left on the switch, and names the file with the lines that',
+                'take them back. A setting of the switch as a whole (a policy, a class, a map) is never sent,',
+                'and neither is a line for a port that also serves something else: both are named in a file',
+                'for the people of the network, and nothing is sent to that switch. Nothing is saved for the',
+                'next start of a switch. The task is optional; once it runs, a setting that does not read OK',
+                'marks step 13 as not complete on the first page. This task has not run against a real switch',
+                'yet: its tests answer in place of one.'
+            )
+            Why = @(
+                'the switch report names what a port needs, and LLDP says only a part of what a switch has:',
+                'here the switch itself is read, and a port that lacks a line can get exactly that line.'
+            )
+            Risk = @(
+                'a line that is sent changes a port of a switch that other systems may use too: only the two',
+                'storage ports of this server and the storage VLAN are named in it. A port whose cable moved',
+                'since task 13.5 gets nothing, and neither does a switch that changed since you saw its',
+                'settings. While a port is set, its link can pause for a moment.'
+            )
+            Command = 'ssh <account>@<switch>: show commands (a read); lines of the two ports only after the typed name'
+            Shows = @()
+            Ask = 'Sign in to the switches of the storage ports and read what they have for those ports?'
+            Word = ''
+            Hint = ''
+            Reads = '12 of 12 settings OK on 2 switch(es); nothing was sent'
         }
     )
 }

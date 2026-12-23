@@ -115,7 +115,7 @@ Describe 'Step 15, task 15.4: Azure forms the cluster' {
     # Given a deployment that fails at a part, one that outlasts the time of this window, and a window that is not
     # signed in; When task 15.4 runs; Then a failed part is shown in Azure's own words and the row fails and says
     # that Azure goes on from that part; a deployment that still runs is never taken for one that ended; and a
-    # window that is not signed in signs in after the name was typed, and sends nothing when no plan has passed;
+    # window that is not signed in signs in after a plain yes, and sends nothing when no plan has passed;
     # So that the row never says more than Azure does; As measured by the rows, the lines and the requests.
     It 'S-FORM-17: a failed part, a deployment that outlasts the window, and a window that is not signed in' {
         Set-HVFormSettings -Mode 'Validate' -State 'Succeeded'
@@ -138,7 +138,7 @@ Describe 'Step 15, task 15.4: Azure forms the cluster' {
         Set-HVFormRun
         $global:HVForm.Azure.SignedIn = ''
         Mock Open-FormAzure { $global:HVForm.Azure.SignIns++; $global:HVForm.Azure.SignedIn = 'helper@partner.example'; 'helper@partner.example' }
-        $out = Invoke-FormRun -Ids '15.4' -Answers 'AZL-NEW'
+        $out = Invoke-FormRun -Ids '15.4' -Answers 'y'
         (Get-FormRow $out '15.4').Result | Should -Be 'FAIL'
         (Get-FormRow $out '15.4').Detail | Should -Match 'Azure has not validated a plan for AZL-NEW: task 15\.3 does\. Nothing was sent'
         $global:HVForm.Azure.SignIns | Should -Be 1
@@ -160,5 +160,45 @@ Describe 'Step 15, task 15.4: Azure forms the cluster' {
         (Get-FormRow $run '15.4').Detail | Should -Match $want
         @($global:HVForm.Azure.Requests).Count | Should -Be 0
         (Get-FormSent).deploymentMode | Should -Be 'Deploy'
+    }
+
+    # Given a validated plan in Azure whose server is not the one of the parameters file: the file got another address for
+    # it since; When task 15.4 is reached, in a window that is signed in to Azure and in one that is not; Then the task is
+    # left out, or stops after the sign-in, with both servers named and the task that validates the new plan, and
+    # nothing is sent; So that a cluster is never formed from another plan than the one of the file; As measured by the
+    # rows and the requests.
+    It 'S-FORM-35: a validated plan with other servers than the parameters file is not deployed' {
+        Set-HVFormSettings -Mode 'Validate' -State 'Succeeded'
+        $a = $global:HVForm.Azure
+        $a.Settings.Body = "$($a.Settings.Body)" -replace '10\.10\.50\.11', '10.10.50.19'
+        $want = 'Azure has validated a plan for AZN-01 \(10\.10\.50\.19\), and the parameters start the cluster with AZN-01 \(10\.10\.50\.11\): ' +
+            'task 15\.3 validates that one'
+        $row = Get-FormRow (Invoke-FormRun -Ids '15.4') '15.4'
+        "$($row.Result): $($row.Detail)" | Should -Match "^SKIP: $want"
+        $a.SignedIn = ''
+        Mock Open-FormAzure { $global:HVForm.Azure.SignedIn = 'helper@partner.example'; 'helper@partner.example' }
+        $out = Get-FormRow (Invoke-FormRun -Ids '15.4' -Answers 'y') '15.4'
+        "$($out.Result): $($out.Detail)" | Should -Match "^FAIL: $want\. Nothing was sent"
+        @($a.Requests).Count | Should -Be 0
+    }
+
+    # Given a deployment that stopped and is sent again, while Azure does not answer about the new request and its settings
+    # still show the old end for a moment, or show an end that stays; When task 15.4 watches; Then the old end is not taken
+    # for the new one: the task watches until the settings have shown the run at work and then its end; and an end that
+    # stays is taken for the end after three more looks; So that a running deployment is never called a failed one; As
+    # measured by the rows with their minutes.
+    It 'S-FORM-37: the end of an earlier run is not taken for the end of the one that was just sent' {
+        $a = $global:HVForm.Azure
+        Set-HVFormSettings -Mode 'Deploy' -State 'Failed'
+        $a.OperationReadFails = 99
+        $a.Script.Deploy = @(@{ State = 'Failed'; Parts = @() }, @{ State = 'InProgress'; Parts = @() }, @{ State = 'Succeeded'; Parts = @() })
+        $run = Get-FormRow (Invoke-FormRun -Ids '15.4' -Answers 'AZL-NEW') '15.4'
+        "$($run.Result): $($run.Detail)" | Should -Be 'OK: Azure reports the deployment of AZL-NEW as Succeeded, after 3 minutes in this window'
+        Set-HVFormSettings -Mode 'Deploy' -State 'Failed'
+        $a.Script.Deploy = @(@{ State = 'Failed'; Parts = @() })
+        $global:HVLines.Clear()
+        $stays = Get-FormRow (Invoke-FormRun -Ids '15.4' -Answers 'AZL-NEW') '15.4'
+        "$($stays.Result): $($stays.Detail)" | Should -Match "^FAIL: .*Azure's deployment ended as Failed"
+        @($global:HVLines | Where-Object { $_ -match '^INFO \d\d:\d\dZ minute \d+: Azure says Failed' }).Count | Should -Be 4
     }
 }

@@ -65,14 +65,16 @@ function Get-FormProgressText {
     return $text
 }
 
-# What Azure says now of a run: @{ Settings; State; Parts; Ended; Why }. With an operation of this window, the
-# operation says whether the run has ended (the settings can show the end of an earlier run for a moment);
-# without one, the settings say it. Why: Azure's words when the operation failed.
+# What Azure says now of a run: @{ Settings; State; Parts; Ended; Why; Began }. With an operation of this window, the
+# operation says whether the run has ended; without one, the settings say it. The settings can show the end of an earlier
+# run for a moment: when no operation can be read, an end in the settings counts only when they have shown this run at
+# work before ($Began). Why: Azure's words when the operation failed.
 function Get-FormRunNow {
-    param($Place, [string]$Mode, [string]$Operation)
+    param($Place, [string]$Mode, [string]$Operation, [bool]$Began)
     $settings = Get-FormSettings -Place $Place
-    $now = @{ Settings = $settings; State = "$($settings.State)"; Parts = $settings.Validation; Ended = $false; Why = '' }
-    $now.Ended = Test-FormEndState -State $now.State
+    $over = Test-FormEndState -State "$($settings.State)"
+    $now = @{ Settings = $settings; State = "$($settings.State)"; Parts = $settings.Validation; Why = ''; Began = ($Began -or -not $over) }
+    $now.Ended = ($over -and $Began)
     if ($Mode -eq 'Deploy') { $now.Parts = $settings.Deployment }
     if (-not $Operation) { return $now }
     try { $asked = Get-ChapterTwoAzureJson -Path $Operation } catch { return $now }
@@ -85,16 +87,18 @@ function Get-FormRunNow {
 
 # Watches a run until Azure names its end, or until the time of this window for it is over. Returns what Azure
 # said last (Get-FormRunNow, with Minutes: how long was watched). Throws when Azure cannot be read several times
-# in a row.
+# in a row. $Found: the run was at work when the task came, and this window has sent nothing. A run that this window has
+# just sent can be hidden behind an earlier one for a moment: from the fourth look on the settings no longer show that.
 function Wait-FormRun {
-    param($Place, [string]$Mode, [string]$Operation, [int]$Minutes)
+    param($Place, [string]$Mode, [string]$Operation, [int]$Minutes, [bool]$Found)
     $seen = @{}
     $misses = 0
-    $now = @{ Settings = $null; State = 'not read'; Parts = $null; Ended = $false; Why = ''; Minutes = 0 }
+    $now = @{ Settings = $null; State = 'not read'; Parts = $null; Ended = $false; Why = ''; Minutes = 0; Began = $Found }
     $looks = [math]::Max(1, [int]($Minutes * 60 / [int]$script:FormWatch.Seconds))
     for ($look = 1; $look -le $looks; $look++) {
         Start-Sleep -Seconds ([int]$script:FormWatch.Seconds)
-        try { $now = Get-FormRunNow -Place $Place -Mode $Mode -Operation $Operation; $misses = 0 }
+        $began = ($now.Began -or $look -gt 3)
+        try { $now = Get-FormRunNow -Place $Place -Mode $Mode -Operation $Operation -Began $began; $misses = 0 }
         catch {
             $misses++
             $why = (("$($_.Exception.Message)" -split "`r?`n")[0]).Trim()

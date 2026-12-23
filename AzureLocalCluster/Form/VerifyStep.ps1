@@ -1,7 +1,7 @@
 # Tasks 15.5 and 15.6 for real: the cluster that Azure formed is read, and judged in lines that are OK, MISSING or
 # NOT CHECKED (Form/Formed.ps1). Task 15.5, Verify: Azure reports the deployment as Succeeded and shows the
 # cluster as connected, its place for VMs and its bridge to Azure are there; on the server every node is up, the
-# pool and every volume are healthy. Task 15.6, Places for the VMs: the volume for the workloads that Azure made at
+# pool and every volume are healthy, and the witness of two servers is online. Task 15.6, Places for the VMs: the volume for the workloads that Azure made at
 # the deployment, and the virtual switch for the VMs, are read and kept in the parameters file: the move of the
 # VMs reads them there. Both tasks only read the cluster; task 15.6 writes the parameters file and nothing else.
 
@@ -43,7 +43,7 @@ function Set-FormFormedPlan {
 }
 
 # The work of task 15.5: the sign-in, the lines of Azure, then the lines of the server. A cluster that Azure does
-# not report as formed is not read on the server: its three lines then say so, and nobody is asked a password.
+# not report as formed is not read on the server: one line then says so, and nobody is asked a password.
 function Invoke-FormVerifyStep {
     param($Ctx, $Step)
     $place = $Step.Data.Place

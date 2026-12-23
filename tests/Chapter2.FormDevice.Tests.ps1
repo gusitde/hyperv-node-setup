@@ -103,10 +103,10 @@ Describe 'Step 15, task 15.3: the server is added and its extensions are waited 
         @($global:HVConsole | Where-Object { $_ -match '^  (FAIL|WARN)' -and $_.Length -gt 104 }) | Should -BeNullOrEmpty
         Mock Get-FormValidateLeftOut { '' }; Mock Get-FormPlanLines { @() }; Mock Test-ChapterTwoAzureWindow { $false }
         $named = @{ Data = @{ Place = $null }; What = @(); Ask = ''; Command = '' }; $null = Set-FormValidatePlan -Ctx @{} -Step $named
-        $named.Command | Should -Be 'the device record of AZN-01, the record of AZL-NEW, its settings in validate mode'
+        $named.Command | Should -Be 'records of AZN-01 and AZL-NEW; VLANID 0 on storage ports; the plan to validate'
         Mock Get-FormPlace { @{ Servers = @(@{ name = 'AZN-01-ABCDEFGH' }); Cluster = 'AZL-NEW-ABCDEFG'; Subscription = '' } }
         $head = @{ Data = @{ Place = $null }; What = @(); Ask = ''; Command = '' }; $null = Set-FormValidatePlan -Ctx @{} -Step $head
         ('      Command: ' + $head.Command).Length | Should -BeLessOrEqual 104
-        $head.Command | Should -Be 'the device record of each server, the cluster record, its settings in validate mode'
+        $head.Command | Should -Be 'records of the servers and the cluster; VLANID 0 on storage ports; the plan to validate'
     }
 }
