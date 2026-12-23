@@ -112,6 +112,7 @@ function Read-ParametersCluster {
     $start = "$($Bag.Now['cluster.start'])"
     Read-ParametersOne -Bag $Bag -Key 'cluster.servers' -Text 'How many servers the cluster has in the end, as a number, like 2' -Rule 'count' -Fallback $start
     Read-ParametersOne -Bag $Bag -Key 'cluster.name' -Text 'The name of the new cluster, like AZL-CLU01' -Rule 'clusterName'
+    Clear-ParametersMadeNames -Bag $Bag
 }
 
 # The management network: gateway, size, DNS servers, and the time servers. The network that this server stands in

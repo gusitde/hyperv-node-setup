@@ -168,3 +168,19 @@ function Get-ParametersNameProposal {
     if (-not $Cluster -or (& $script:ParameterRules[$Kind] -Value $name -Bag @{ Now = @{} } -Index 0).Doubt) { return '' }
     return $name
 }
+
+# When the cluster gets another name than the earlier answers give it, the names that the wizard made from the earlier
+# name are not proposed again: the OU, the account, the vault and the witness of that name may belong to a cluster that
+# runs (seen on a real run: the OU of the old cluster was proposed for the new one). They are made from the new name
+# instead. A name that was typed otherwise stays proposed.
+function Clear-ParametersMadeNames {
+    param($Bag)
+    $now = "$($Bag.Now['cluster.name'])"
+    foreach ($from in @($Bag.Earlier, $Bag.Saved)) {
+        $old = "$($from['cluster.name'])"
+        if (-not $old -or $old -eq $now) { continue }
+        $made = @{ 'cluster.unit' = $old }
+        foreach ($kind in 'deployAccount', 'vault', 'witness') { $made["cluster.$kind"] = Get-ParametersNameProposal -Cluster $old -Kind $kind }
+        foreach ($key in @($made.Keys | Where-Object { "$($from[$_])" -and "$($from[$_])" -eq "$($made[$_])" })) { $from.Remove($key) }
+    }
+}

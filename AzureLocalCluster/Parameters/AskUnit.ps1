@@ -104,8 +104,8 @@ function Read-ParametersThere {
 # The OU of the new cluster: the OU made for it beforehand that task 7.2 chose, without a question; else one that is
 # there already in the place of task 7.2, or a new one, typed. The typed name of an OU that is there and can be taken
 # takes that one, as the name of a resource group or a vault does. The name of one that cannot be taken is refused by the
-# rule of the name (Busy), but not the one that the file names already: after step 15 it is the OU of the cluster itself,
-# with its servers in it, and task 9.2 can be answered again for another value.
+# rule of the name (Busy), but not the one that the file names already for a cluster of this name: after step 15 it is
+# the OU of the cluster itself, with its servers in it, and task 9.2 can be answered again for another value.
 function Read-ParametersUnit {
     param($Bag, [string]$Place, [string]$Name)
     $Bag.Now['cluster.unitThere'] = 'no'
@@ -117,7 +117,9 @@ function Read-ParametersUnit {
         return
     }
     $there = Get-ParametersUnitsThere -Place $Place
-    $Bag.UnitsBusy = @($there.Busy | Where-Object { "OU=$_,$Place" -ne "$($Bag.File.cluster.unitPath)" })
+    $own = ''
+    if ("$($Bag.File.cluster.name)" -eq $Name) { $own = "$($Bag.File.cluster.unitPath)" }
+    $Bag.UnitsBusy = @($there.Busy | Where-Object { "OU=$_,$Place" -ne $own })
     $chosen = ''
     if ($there.Free.Count -gt 0) {
         $ask = @{ Question = 'The OU of the new cluster'; Names = $there.Free; Earlier = (Get-ParametersProposal -Bag $Bag -Key 'cluster.unit')
