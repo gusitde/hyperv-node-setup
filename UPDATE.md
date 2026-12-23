@@ -1,12 +1,14 @@
-# Update the wizard to 2.6.1 (from 2.6.0, 2.5.2, 2.5.1 or 2.5.0)
+# Update the wizard to 2.7.0 (from 2.6.1, 2.6.0, 2.5.2, 2.5.1 or 2.5.0)
 
-This page is for you when the wizard (Setup-HyperVNode) already runs on a server in version 2.6.0,
-2.5.2, 2.5.1 or 2.5.0 and you want version 2.6.1 there. It takes about five minutes, most of it the
+This page is for you when the wizard (Setup-HyperVNode) already runs on a server in version 2.6.1,
+2.6.0, 2.5.2, 2.5.1 or 2.5.0 and you want version 2.7.0 there. It takes about five minutes, most of it the
 download. The update itself runs for about one minute.
 
-**Why 2.6.1.** It mends the two limits that the release text of 2.6.0 names: an address that is in use
-is no longer missed by task 15.3, and two windows of the wizard no longer mix up what is noted of the
-servers. It brings no new task. See "What is different for you in 2.6.1" below.
+**Why 2.7.0.** A new cluster can start with two servers. One new task is optional: 13.7 reads the switches
+of the storage ports, when they are Dell switches with SmartFabric OS10. And two windows of the wizard wait
+for each other when they write. See "What is different for you in 2.7.0" below. When you come from 2.6.0 or
+older, read "What is different for you in 2.6.1" too: that version mended the two limits that the release
+text of 2.6.0 names.
 
 **What the update does.** It puts the files of the new version into the folder that you already use.
 **What stays.** Everything that the wizard saved in that folder: your answers, the notes of the
@@ -24,25 +26,25 @@ lose what the wizard saved.
 - No move is running. Do the update between two moves, and close every other window in which the
   wizard is open.
 - You know the folder of the wizard. In this page it is `C:\Program Files\HyperV-Node-Setup`.
-- The first lines of the wizard show `V 2.6.0`. With `V 2.5.2`, `V 2.5.1`, `V 2.5.0`, `V 2.4.3`, `V 2.4.4` or
-  `V 2.4.5` the steps are the same: the screen names that version where this page says 2.6.0 (with 2.4.x
+- The first lines of the wizard show `V 2.6.1`. With `V 2.6.0`, `V 2.5.2`, `V 2.5.1`, `V 2.5.0`, `V 2.4.3`, `V 2.4.4` or
+  `V 2.4.5` the steps are the same: the screen names that version where this page says 2.6.1 (with 2.4.x
   the last line of helper U says "phases" where this page says "steps"). If they show an older version,
   go to "If your version is older than 2.4.3" below.
 
 ## Step by step
 
-1. **Download the zip to the server.** Take `HyperV-Node-Setup-2.6.1.zip` from the
-   [release 2.6.1](https://github.com/gusitde/hyperv-node-setup/releases/tag/v2.6.1).
+1. **Download the zip to the server.** Take `HyperV-Node-Setup-2.7.0.zip` from the
+   [release 2.7.0](https://github.com/gusitde/hyperv-node-setup/releases/tag/v2.7.0).
 
 2. **Compare its SHA-256.** It must be the value below. If it is not, do not use the file: download
    it again.
 
    ```powershell
-   Get-FileHash .\HyperV-Node-Setup-2.6.1.zip -Algorithm SHA256
+   Get-FileHash .\HyperV-Node-Setup-2.7.0.zip -Algorithm SHA256
    ```
 
    ```
-   71B32C2444684B27B29B383C74CBFC4212196E1CC26139DD6253D0D801AE47FB
+   A9A6796EEF995EBB09C3E8154AD183B9FA0AE4E5012405426DC46B0FA4E51FB3
    ```
 
 3. **Unblock the zip** if Windows shows **Unblock** in its properties (right-click, Properties).
@@ -61,10 +63,10 @@ lose what the wizard saved.
    folder, and the SHA-256 of the zip. Compare the SHA-256 with step 2 once more, then answer **y**:
 
    ```
-     INFO  The zip C:\Users\you\Downloads\HyperV-Node-Setup-2.6.1.zip holds version 2.6.1. This folder (C:\Program Files\HyperV-Node-Setup) holds version 2.6.0.
-     INFO  SHA-256 of the zip: 71B32C2444684B27B29B383C74CBFC4212196E1CC26139DD6253D0D801AE47FB
+     INFO  The zip C:\Users\you\Downloads\HyperV-Node-Setup-2.7.0.zip holds version 2.7.0. This folder (C:\Program Files\HyperV-Node-Setup) holds version 2.6.1.
+     INFO  SHA-256 of the zip: A9A6796EEF995EBB09C3E8154AD183B9FA0AE4E5012405426DC46B0FA4E51FB3
 
-     Put version 2.6.1 into this folder?
+     Put version 2.7.0 into this folder?
      ...
      > [y/N]:
    ```
@@ -77,13 +79,13 @@ lose what the wizard saved.
    after:
 
    ```
-     OK    The folder as it was is copied to C:\Program Files\HyperV-Node-Setup.before-2.6.1-<date>-<time> (<n> file(s)).
-     OK    C:\Program Files\HyperV-Node-Setup holds version 2.6.1 now: 365 file(s) of the wizard, each the same as in this folder (SHA-256).
+     OK    The folder as it was is copied to C:\Program Files\HyperV-Node-Setup.before-2.7.0-<date>-<time> (<n> file(s)).
+     OK    C:\Program Files\HyperV-Node-Setup holds version 2.7.0 now: 382 file(s) of the wizard, each the same as in this folder (SHA-256).
      OK    <n> other file(s) are as they were (SHA-256 before and after): HyperV-Node.answers.json, HyperV-Node.phases.json, ...
      INFO  Those are what the wizard saved (answers, notes of the steps, scan, reports, records, logs) and what is yours.
      INFO  Start the wizard in C:\Program Files\HyperV-Node-Setup as before: the first page shows the steps you have done.
-     INFO  The folder as it was (version 2.6.0) stays in C:\Program Files\HyperV-Node-Setup.before-2.6.1-<date>-<time>: remove it once the new version has run.
-     OK    This folder holds version 2.6.1 now. This window still runs version 2.6.0.
+     INFO  The folder as it was (version 2.6.1) stays in C:\Program Files\HyperV-Node-Setup.before-2.7.0-<date>-<time>: remove it once the new version has run.
+     OK    This folder holds version 2.7.0 now. This window still runs version 2.6.1.
      INFO  The wizard ends now. Start it again: it runs the new version, and the first page shows the steps you have done.
      INFO  Exit code 11: this folder holds a new version of the wizard, or the files of an earlier install: start it again.
    ```
@@ -92,14 +94,15 @@ lose what the wizard saved.
 
 ## How you know that it worked
 
-- The three OK lines of step 7 are there: the copy, "holds version 2.6.1 now: 365 file(s)", and
+- The three OK lines of step 7 are there: the copy, "holds version 2.7.0 now: 382 file(s)", and
   "other file(s) are as they were".
-- The first lines of the wizard now show `V 2.6.1`.
+- The first lines of the wizard now show `V 2.7.0`.
 - The first page shows the same steps as done as before the update, with the same times.
+- Step 13 lists a seventh task when you choose it: 13.7, "Storage ports on the switches".
 - When you come from 2.5.2 or older: the first page now lists step 18, "Move VMs to Azure Local".
 
 When the new version has run and you are content, remove the copy
-`C:\Program Files\HyperV-Node-Setup.before-2.6.1-<date>-<time>`. Until then it is your folder exactly
+`C:\Program Files\HyperV-Node-Setup.before-2.7.0-<date>-<time>`. Until then it is your folder exactly
 as it was before the update.
 
 ## If something stops
@@ -108,23 +111,23 @@ as it was before the update.
 |---|---|---|
 | The first page has no helper U | The folder holds a version older than 2.4.3 | Use "If your version is older than 2.4.3" below |
 | The SHA-256 is not the one of step 2 | The file is not the release zip | Do not use it. Download it again from the release page |
-| The wizard refuses the zip and says why | It is not a zip of the wizard, or it is older than the folder | Choose `HyperV-Node-Setup-2.6.1.zip`. Nothing was changed |
+| The wizard refuses the zip and says why | It is not a zip of the wizard, or it is older than the folder | Choose `HyperV-Node-Setup-2.7.0.zip`. Nothing was changed |
 | "FAIL  The update did not end: ..." and "The folder was not changed." | A step failed before any file was replaced | Read the reason, put it right, type U again |
 | "FAIL  The update did not end: ..." and a line "To put the folder back as it was: ..." | A step failed after files were replaced | Run the two commands of that line, then start again at step 4 |
 
 ## Going back to the version you had
 
 The copy of step 7 is the folder as it was. To go back, close the wizard and run, as Administrator,
-with the name of your copy. Nothing is deleted: the folder with 2.6.1 is set aside under another
+with the name of your copy. Nothing is deleted: the folder with 2.7.0 is set aside under another
 name.
 
 ```powershell
-Rename-Item -LiteralPath 'C:\Program Files\HyperV-Node-Setup' -NewName 'HyperV-Node-Setup.with-2.6.1'
-Rename-Item -LiteralPath 'C:\Program Files\HyperV-Node-Setup.before-2.6.1-<date>-<time>' -NewName 'HyperV-Node-Setup'
+Rename-Item -LiteralPath 'C:\Program Files\HyperV-Node-Setup' -NewName 'HyperV-Node-Setup.with-2.7.0'
+Rename-Item -LiteralPath 'C:\Program Files\HyperV-Node-Setup.before-2.7.0-<date>-<time>' -NewName 'HyperV-Node-Setup'
 ```
 
 Start the wizard as before: it runs the version you had again. What the wizard saved after the update
-(new logs, a move that you made with 2.6.1) is in the folder `HyperV-Node-Setup.with-2.6.1`, not in
+(new logs, a move that you made with 2.7.0) is in the folder `HyperV-Node-Setup.with-2.7.0`, not in
 the folder you went back to. Remove that folder only when you are sure that you need nothing from it.
 
 ## If your version is older than 2.4.3
@@ -132,7 +135,7 @@ the folder you went back to. Remove that folder only when you are sure that you 
 Its first page has no helper U. The new zip brings its own update script, which does the same:
 
 1. Close the wizard.
-2. Unzip `HyperV-Node-Setup-2.6.1.zip` to a new, empty folder. Not into the folder you use.
+2. Unzip `HyperV-Node-Setup-2.7.0.zip` to a new, empty folder. Not into the folder you use.
 3. Open Windows PowerShell as Administrator in that new folder and run:
 
    ```powershell
@@ -141,7 +144,7 @@ Its first page has no helper U. The new zip brings its own update script, which 
    ```
 
 4. Answer **y** to its one question. Its last lines are the first three OK lines of step 7 (the
-   copy, "holds version 2.6.1 now: 365 file(s)", "other file(s) are as they were"), and it ends with
+   copy, "holds version 2.7.0 now: 382 file(s)", "other file(s) are as they were"), and it ends with
    exit code 0. The lines about the window and about exit code 11 come only from helper U. A no ends
    the script with exit code 2 and changes nothing.
 5. Start the wizard from the folder you use, as before.
@@ -149,13 +152,59 @@ Its first page has no helper U. The new zip brings its own update script, which 
 ## The other way: a new folder, and the old one stays as it is
 
 If you would rather keep the old folder untouched: unzip the new version to a new folder under
-`C:\Program Files` (for example `C:\Program Files\HyperV-Node-Setup-2.6.1`), start the wizard there,
+`C:\Program Files` (for example `C:\Program Files\HyperV-Node-Setup-2.7.0`), start the wizard there,
 type **I** on the first page, and choose the folder of the earlier install in the folder window.
 After your yes the wizard copies what was saved there into the new folder, compares each file by
 SHA-256, and ends with exit code 11. Start it again: the first page shows the steps you have done.
 The old folder is not changed. From then on, start the wizard from the new folder.
 
+## What is different for you in 2.7.0
+
+Every task does what it did in 2.6.1, but for what these points name.
+
+- **Step 15 forms a cluster from one server or from two.** The number of servers at the start (task 9.2)
+  decides. With two, task 15.2 also makes a witness in Azure (a storage account) and keeps its key as a
+  third secret, and task 15.5 reads an eighth line. A plan for one server is formed as before.
+- **Task 15.3 says what Azure's validation does**: it joins the servers to the domain and restarts them,
+  20 to 45 minutes in all. With ports for storage, tasks 15.3 and 15.4 take away the VLAN that Azure's
+  own test left on them: those ports start again, a few seconds each.
+- **Task 15.4 goes on with a stopped deployment only for the same servers and the same witness** that the
+  parameters file names. Otherwise it is left out, and says what Azure began and what the file says now.
+- **For tasks 15.3 and 15.4 use one window.** When another window sent a plan while this one waited, this
+  one sends and changes nothing more, and says so. Two that send right after each other are not kept apart:
+  Azure can show the old state for a moment.
+- **Task 15.4 shows the plan before you type the name of the cluster**, also in a window that is not signed
+  in to Azure yet: that window asks for the sign-in first. A value that you change in task 9.2 after task
+  15.3 is not in that plan: as long as no deployment has begun, choose task 15.3 again for it. A deployment
+  that stopped keeps the values it began with.
+- **Task 13.7, "Storage ports on the switches" (new, optional).** It is asked after task 13.6, and a no
+  leaves it out. It is only for storage through Dell switches with SmartFabric OS10. It signs in to the
+  switches of the two storage ports with the OpenSSH client of Windows, reads what they have for these
+  ports, and lists every setting as OK, DIFFERENT, MISSING or NOT READ. It sends lines of these two ports
+  and their storage VLAN only after the name of the switch was typed, and nothing else ever. When a
+  switch could not be read, after a mistyped password for example, the task fails and r tries it again
+  at once. Once the task runs, a setting that does not read OK marks step 13 as not complete on the first
+  page. It has not run against a real switch yet.
+- **Two windows of the wizard wait for each other** when they write into the parameters file, the record
+  of the rights or the record of the paused nodes, ten seconds at most. No note of a server gets lost
+  there any more, and none stands under another server. Both windows must run 2.7.0: an older one does
+  not wait.
+- **What steps 12 to 14 note of a server stands under its service tag** in the file
+  `HyperV-Node.newcluster.json`, and no longer under its number. You need to do nothing: the first write
+  changes it. An older version does not find these notes. So do not copy this file from the folder of
+  2.7.0 into the folder of an older version: it would offer to install a finished server again.
+- **Step 14 says when it could not note something**, and what follows from it.
+- **A new system takes no address by DHCP on its other ports (step 14)**, once its management port has its
+  address: Azure's own check refuses one. A system that you installed with 2.6.1 or older is not changed:
+  task 15.3 names such a port, and the command that takes the address away.
+- **Tasks 15.5 and 15.6 sign in as ASBuiltInAdmin**: the deployment gives the local administrator of the
+  servers this name, and leaves the password. They ask you for the same password as before.
+- **A free address is not called taken because of a second port** of the server that the wizard runs on
+  (tasks 9.3 and 15.3).
+
 ## What is different for you in 2.6.1
+
+This is for you when you come from 2.6.0 or older.
 
 Every task does what it did in 2.6.0, but for what these points name.
 

@@ -79,13 +79,28 @@ function Get-ChapterTwoClockOffset {
     return [double]::Parse("$($Matches[1]).$($Matches[2])", [System.Globalization.CultureInfo]::InvariantCulture)
 }
 
-# The entries of the neighbour table of this server for an address. None when the table has no entry for it:
-# that is the usual answer for an address that nobody holds. Any other failure of the read throws.
+# The port of this server through which a ping to an address leaves, by its number, or $null when Windows does not say it.
+function Get-ChapterTwoPortTo {
+    param([string]$Address)
+    try { return @(Find-NetRoute -RemoteIPAddress $Address -ErrorAction Stop | ForEach-Object { $_.InterfaceIndex })[0] }
+    catch { return $null }
+}
+
+# The entries of the neighbour table of this server for an address. None when the table has no entry for it: that is the
+# usual answer for an address that nobody holds. Any other failure of the read throws. A server that stands in one network
+# with two ports can have an entry on each: only the one of the port that the ping went through is renewed. The other one
+# stays Stale for good, also when the machine is long gone, so it counts only while it says that the machine is there now
+# (Reachable), or that somebody has written it by hand (Permanent).
 function Get-ChapterTwoNeighbours {
     param([string]$Address)
-    try { return @(Get-NetNeighbor -IPAddress $Address -ErrorAction Stop) }
-    catch { if ("$($_.CategoryInfo.Category)" -ne 'ObjectNotFound') { throw } }
-    return @()
+    try { $all = @(Get-NetNeighbor -IPAddress $Address -ErrorAction Stop) }
+    catch {
+        if ("$($_.CategoryInfo.Category)" -ne 'ObjectNotFound') { throw }
+        return @()
+    }
+    $port = Get-ChapterTwoPortTo -Address $Address
+    if ($null -eq $port) { return $all }
+    return @($all | Where-Object { $_.InterfaceIndex -eq $port -or "$($_.State)" -in 'Reachable', 'Permanent' })
 }
 
 # How often, a second apart, an entry of the neighbour table is looked at that is in doubt.

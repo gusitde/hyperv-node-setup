@@ -19,7 +19,7 @@ function Assert-ChapterTwoGivenWritable {
 }
 
 # Notes one thing that was made or given: What ('resource group', 'provider', 'role', 'directory right', and from
-# step 15 'vault', 'device' or 'cluster'), its Name,
+# step 15 'vault', 'witness', 'device' or 'cluster'), its Name,
 # Where it holds, To which account ('' when it is given to nobody), and the Id that Azure gave it (for a right in
 # Active Directory: the entry of the access list, in the directory's words). When, and By whom, are noted with it.
 # A thing is in the record once: when it is noted again (a task that was tried again), the new note takes the place
@@ -28,7 +28,9 @@ function Add-ChapterTwoGiven {
     param([string]$What, [string]$Name, [string]$Where, [string]$To = '', [string]$Id = '', [string]$By = '')
     $entry = [ordered]@{ what = $What; name = $Name; where = $Where; to = $To; id = $Id; at = (Get-TimeStamp); by = $By }
     $same = { param($old) "$($old.what)|$($old.name)|$($old.where)|$($old.to)" -eq "$What|$Name|$Where|$To" }
-    $all = @(Read-ChapterTwoGiven | Where-Object { -not (& $same $_) }) + @([pscustomobject]$entry)
     $note = 'What step 8 of Setup-HyperVNode made and gave, noted at once, so that it can be taken back. No password is in this file.'
-    Save-ChapterTwoFile -Path (Get-ChapterTwoGivenPath) -What 'the record of the rights' -Note $note -Sections ([ordered]@{ given = $all })
+    Invoke-ChapterTwoAlone -Path (Get-ChapterTwoGivenPath) {
+        $all = @(Read-ChapterTwoGiven | Where-Object { -not (& $same $_) }) + @([pscustomobject]$entry)
+        Save-ChapterTwoFile -Path (Get-ChapterTwoGivenPath) -What 'the record of the rights' -Note $note -Sections ([ordered]@{ given = $all })
+    }
 }

@@ -34,3 +34,4 @@ function global:Get-AzKeyVaultSecret { [CmdletBinding()] param([string]$VaultNam
 function global:Get-ADObject { [CmdletBinding()] param($Identity, [string]$Filter) }
 function global:Resolve-DnsName { [CmdletBinding()] param([string]$Name, [string]$Type, [switch]$DnsOnly, [string]$Server, [switch]$QuickTimeout) }
 function global:Get-NetNeighbor { [CmdletBinding()] param([string]$IPAddress) }
+function global:Find-NetRoute { [CmdletBinding()] param([string]$RemoteIPAddress) }

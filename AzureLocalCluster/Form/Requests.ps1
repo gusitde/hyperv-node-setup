@@ -10,8 +10,8 @@
 $script:FormApi = '2026-04-30'
 
 # How long the tasks wait, in minutes, and how often they look (Seconds). Misses: how many reads in a row may fail
-# before a wait gives up.
-$script:FormWatch = @{ Seconds = 60; Extensions = 30; Validate = 90; Deploy = 300; Misses = 5 }
+# before a wait gives up. Links: how many seconds a port has to get its link back after its VLAN was taken away.
+$script:FormWatch = @{ Seconds = 60; Extensions = 30; Validate = 90; Deploy = 300; Misses = 5; Links = 60 }
 
 # The path of the cluster in Azure, or of something below it ($More), with the version of the interface.
 function Get-FormClusterPath {
@@ -31,12 +31,24 @@ function Test-FormEndState {
     return ($State -in 'Succeeded', 'Failed', 'Canceled', 'Error', 'PartiallySucceeded')
 }
 
+# What tells one run of Azure from another, as a text: the mode, the state, when each part began, and the plan itself. The
+# first part alone does not tell it: a plan that is sent again goes on at the part that failed, and the parts before it keep
+# their times (seen on 22 December 2026). While nothing runs, all of this stays as it is.
+function Get-FormRunMark {
+    param($Now)
+    $parts = @($Now.Validation.steps) + @($Now.Deployment.steps)
+    $began = @($parts | Where-Object { $_ } | ForEach-Object { "$($_.startTimeUtc)" })
+    $plan = ConvertTo-Json -InputObject $Now.Properties.deploymentConfiguration -Depth 20 -Compress
+    return "$($Now.Mode) $($Now.State) $($began -join ' ') $plan"
+}
+
 # What Azure holds as the deployment settings of the cluster: @{ There; State; Mode; Validation; Deployment;
-# Properties }. Mode: Validate or Deploy, the last request. Validation and Deployment: what Azure reports of its
-# parts. Not there: no settings were sent yet (or the record of the cluster is not there).
+# Properties; Mark }. Mode: Validate or Deploy, the last request. Validation and Deployment: what Azure reports of its
+# parts. Mark: Get-FormRunMark, taken at once, because the plan for the deployment is made out of these properties. Not
+# there: no settings were sent yet (or the record of the cluster is not there).
 function Get-FormSettings {
     param($Place)
-    $now = @{ There = $false; State = ''; Mode = ''; Validation = $null; Deployment = $null; Properties = $null }
+    $now = @{ There = $false; State = ''; Mode = ''; Validation = $null; Deployment = $null; Properties = $null; Mark = '' }
     $path = Get-FormClusterPath -Place $Place -More '/deploymentSettings/default'
     if (-not (Test-ChapterTwoAzureThere -Path $path)) { return $now }
     $properties = (Get-ChapterTwoAzureJson -Path $path).properties
@@ -46,7 +58,34 @@ function Get-FormSettings {
     $now.Mode = "$($properties.deploymentMode)"
     $now.Validation = $properties.reportedProperties.validationStatus
     $now.Deployment = $properties.reportedProperties.deploymentStatus
+    $now.Mark = Get-FormRunMark -Now $now
     return $now
+}
+
+# The words for settings that are not the ones any more that the task read or showed: what Azure holds of the cluster by now.
+function Get-FormOtherText {
+    param($Place, $Now)
+    $said = "Azure has taken another plan of $($Place.Cluster) meanwhile (it says $($Now.State) in $($Now.Mode) mode)"
+    if (-not $Now.There) { $said = "the plan of $($Place.Cluster) was removed from Azure meanwhile" }
+    return "$($said): this window sends and changes nothing more. Choose this step again, it goes on from there"
+}
+
+# Why nothing may be sent or changed any more, or '': Azure has taken another plan of this cluster since the task read the
+# settings ($Was). A task reads them first and then waits, for an extension up to half an hour, or for an answer as long
+# as nobody gives one, and another window can send a plan meanwhile. So Azure is asked again right before a plan is sent,
+# before a port of a server is changed and before an extension is raised: no plan goes over one that Azure works on.
+function Get-FormMeanwhile {
+    param($Place, $Was)
+    $now = Get-FormSettings -Place $Place
+    if ($now.Mark -ceq $Was.Mark) { return '' }
+    return (Get-FormOtherText -Place $Place -Now $now)
+}
+
+# Throws when Azure has taken another plan since the task read the settings.
+function Assert-FormUnchanged {
+    param($Place, $Was)
+    $why = Get-FormMeanwhile -Place $Place -Was $Was
+    if ($why) { throw $why }
 }
 
 # One value of the head of an answer of Azure, or ''.
@@ -122,9 +161,11 @@ function Initialize-FormCluster {
     Write-Line 'OK' "made: the record of the cluster $($Place.Cluster) in Azure (empty until the deployment)"
 }
 
-# Sends the deployment settings. Returns the path of the operation that Azure names for the request, or ''.
+# Sends the deployment settings, after a last look that Azure has taken no other plan since they were read ($Was). Returns
+# the path of the operation that Azure names for the request, or ''.
 function Send-FormSettings {
-    param($Place, [string]$Body, [string]$Mode)
+    param($Place, $Was, [string]$Body, [string]$Mode)
+    Assert-FormUnchanged -Place $Place -Was $Was
     $what = 'the plan for validation'
     if ($Mode -eq 'Deploy') { $what = 'the plan for deployment' }
     return (Send-FormRequest -Method 'PUT' -Path (Get-FormClusterPath -Place $Place -More '/deploymentSettings/default') -Body $Body -What $what)

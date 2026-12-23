@@ -39,7 +39,7 @@ function Set-InstallRunPlan {
     $Step.Ask = "Install the new system on $($plan.Name) (service tag $($plan.Tag)) now? What is on its boot mirror is replaced."
     $Step.Word = "$($plan.Tag)"
     $Step.Hint = "the service tag of the server ($($plan.Tag))"
-    $read = "$((Get-InstallKept).readBefore."$(Get-IdracServerNumber -Ctx $Ctx)")"
+    $read = Invoke-ChapterTwoAlone { "$((Get-InstallKept).readBefore."$(Get-IdracServerNumber -Ctx $Ctx)")" }
     $said = 'Nobody read what ran on this server before it was switched off. The service tag that you type is your word'
     $said = "$said that it carried nothing that is still needed."
     if ($read) { $said = "Before it was switched off, its system was read as $($read): it had no VM, and was no node that carried workloads." }
@@ -96,7 +96,9 @@ function Save-InstallBegun {
     $install = $Ctx.Install
     if ($install.Begun -or (Get-InstallReadBytes -Install $install) -lt [long]$script:InstallWatch.Begun) { return }
     $install.Begun = $true
-    try { Save-InstallServerStarted -Index (Get-IdracServerNumber -Ctx $Ctx) } catch { $null = $_ }
+    $lost = "It could not be noted that the install of $($Ctx.Idrac.Plan.name) has begun. If it breaks off, task 14.3 does not know that"
+    $lost = "$lost the old system is gone, and switches nothing off hard: do that at the iDRAC then"
+    Save-ChapterTwoNote -Work { Save-InstallServerStarted -Index (Get-IdracServerNumber -Ctx $Ctx) } -Lost $lost
 }
 
 # Watches the install, minute by minute. Returns the sign of life. Throws with what was seen when it gives up.
@@ -167,6 +169,7 @@ function Test-InstallRunStep {
     $bad = "the new system of $($plan.Name) called, and does not answer at $($plan.Address) on port 5986: its remote management is not up"
     if (-not (Test-InstallAnswers -Address "$($plan.Address)")) { return (New-StepCheck -Ok $false -Bad $bad) }
     $Ctx.Install.Done = $true
-    try { Save-InstallServerDone -Index (Get-IdracServerNumber -Ctx $Ctx) } catch { $null = $_ }
+    $lost = "It could not be noted that $($plan.Name) is installed: when you choose step 14 again for it, the wizard offers to install it"
+    Save-ChapterTwoNote -Work { Save-InstallServerDone -Index (Get-IdracServerNumber -Ctx $Ctx) } -Lost "$lost once more. Answer no then"
     return (New-StepCheck -Ok $true -Good "$($plan.Name) runs its new system and answers at $($plan.Address); the virtual drive is empty again")
 }

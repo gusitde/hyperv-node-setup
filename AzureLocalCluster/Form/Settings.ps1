@@ -1,8 +1,9 @@
 # The deployment settings of the new cluster as Azure takes them, built from the parameters file and from the
 # ports that task 15.3 asked: the shape of Microsoft's own template for a deployment. This part builds and shows;
-# it asks nothing and sends nothing. No password is in the settings: they name the two secrets of the vault, and
-# Azure Local reads those itself. In this version a cluster is formed from one server, so it has no witness;
-# further servers join it in step 16.
+# it asks nothing and sends nothing. No password is in the settings: they name the secrets of the vault, and Azure
+# Local reads those itself. A cluster is formed from one server or from two. From one it has no witness; from two its
+# witness is a storage account in Azure, and its storage traffic goes through switches, on two networks of its own.
+# Further servers join it in step 16.
 
 # What every deployment sets the same way: the protections of the system, as Microsoft proposes them.
 $script:FormSecurity = [ordered]@{ hvciProtection = $true; drtmProtection = $true; driftControlEnforced = $true; credentialGuardEnforced = $true
@@ -26,19 +27,22 @@ function Get-FormNamingPrefix {
 }
 
 # What the settings take from the parameters file: @{ Domain; UnitPath; Gateway; Mask; Dns; First; Last; Vlans;
-# Start; Prefix; Location; Ports; VaultUri }. Ports: @{ Management; Storage }, the answers of an earlier run of
-# task 15.3 (empty lists when there is none). Location: the name of the cluster's place in Azure for its VMs.
-# VaultUri is read from Azure by the task. The VLANs are the two that Azure Local proposes when the file has none.
+# Start; Switches; Prefix; Location; Ports; VaultUri }. Ports: @{ Management; Storage }, the answers of an earlier run
+# of task 15.3 (empty lists when there is none). Location: the name of the cluster's place in Azure for its VMs.
+# VaultUri is read from Azure by the task. Vlans: the two of the file. One server at the start takes the two that
+# Azure Local proposes when the file has none; two servers never do: their switches carry the VLANs of the file alone,
+# and another cluster on the same switches may use the proposed ones.
 function Get-FormDeployPlan {
     $file = Read-ChapterTwoParameters
     $w = $file.network
     $text = { param($list) @($list | Where-Object { "$_" } | ForEach-Object { "$_" }) }
     $plan = @{ Domain = "$($file.cluster.domain)"; UnitPath = "$($file.cluster.unitPath)"; Gateway = "$($w.gateway)"; Mask = ''
         Dns = @(& $text $w.dnsServers); First = "$($w.servicesFirst)"; Last = "$($w.servicesLast)"; Vlans = @(& $text $w.storageVlans)
-        Start = [int]$file.cluster.serversAtStart; Prefix = (Get-FormNamingPrefix -Cluster "$($file.cluster.name)")
+        Start = [int]$file.cluster.serversAtStart; Switches = [bool]$w.storageThroughSwitches
+        Prefix = (Get-FormNamingPrefix -Cluster "$($file.cluster.name)")
         Location = "$($file.cluster.name)-cl".ToLowerInvariant(); Ports = @{ Management = @(); Storage = @() }; VaultUri = '' }
     if ("$($w.prefixLength)") { $plan.Mask = ConvertTo-FormMask -Prefix ([int]$w.prefixLength) }
-    if ($plan.Vlans.Count -lt 2) { $plan.Vlans = @('711', '712') }
+    if ($plan.Vlans.Count -lt 2 -and $plan.Start -lt 2) { $plan.Vlans = @('711', '712') }
     $kept = $file.deployment
     if ($kept) { $plan.Ports = @{ Management = @(& $text $kept.managementPorts); Storage = @(& $text $kept.storagePorts) } }
     return $plan
@@ -51,6 +55,8 @@ function Get-FormPlanGaps {
     if ($Plan.First -and $Plan.Last) { $range = 'there' }
     $need = [ordered]@{ 'the domain' = $Plan.Domain; 'the unit' = $Plan.UnitPath; 'the gateway' = $Plan.Gateway
         'the size of the network' = $Plan.Mask; 'the DNS servers' = (@($Plan.Dns) -join ','); 'the addresses of the services' = $range }
+    $lanes = @($Plan.Vlans | Where-Object { [int]$_ -gt 0 } | Sort-Object -Unique).Count
+    if ([int]$Plan.Start -ge 2) { $need['two VLANs for storage'] = $(if ($lanes -eq 2) { 'there' } else { '' }) }
     return @($need.Keys | Where-Object { -not "$($need[$_])" })
 }
 
@@ -90,21 +96,35 @@ function New-FormHostNetwork {
     return [ordered]@{ intents = @($intents); storageNetworks = @($networks); storageConnectivitySwitchless = $false; enableStorageAutoIp = $true }
 }
 
-# The two secrets as the settings name them: the name in the vault, the name that Azure Local knows, the place.
+# The names that Azure Local knows the secrets of a deployment by.
+$script:FormSecretKinds = @{ Local = 'LocalAdminCredential'; Deploy = 'AzureStackLCMUserCredential'; Witness = 'WitnessStorageKey' }
+
+# The secrets as the settings name them: the name in the vault, the name that Azure Local knows, the place.
 function Get-FormSecretList {
     param($Place, $Plan)
     $names = Get-FormSecretNames -Place $Place
     $at = "$("$($Plan.VaultUri)".TrimEnd('/'))/secrets"
-    return @([ordered]@{ secretName = $names.Local; eceSecretName = 'LocalAdminCredential'; secretLocation = "$at/$($names.Local)" },
-        [ordered]@{ secretName = $names.Deploy; eceSecretName = 'AzureStackLCMUserCredential'; secretLocation = "$at/$($names.Deploy)" })
+    return @($names.Keys | ForEach-Object {
+            [ordered]@{ secretName = $names[$_]; eceSecretName = $script:FormSecretKinds[$_]; secretLocation = "$at/$($names[$_])" } })
 }
 
-# The data of the deployment, in the order of Microsoft's template. One server: no witness. Storage: Azure makes
-# the pool and the volumes itself (Express). Diagnostic data stays in the EU for a region in Europe.
+# The cluster and its witness as the settings name them: a storage account for two servers, nothing for one.
+function New-FormClusterData {
+    param($Place)
+    $cluster = [ordered]@{ name = "$($Place.Cluster)"; witnessType = ''; witnessPath = ''; cloudAccountName = ''; azureServiceEndpoint = '' }
+    if (-not "$($Place.Witness)") { return $cluster }
+    $cluster.witnessType = 'Cloud'
+    $cluster.cloudAccountName = "$($Place.Witness)"
+    $cluster.azureServiceEndpoint = 'core.windows.net'
+    return $cluster
+}
+
+# The data of the deployment, in the order of Microsoft's template. Storage: Azure makes the pool and the volumes
+# itself (Express). Diagnostic data stays in the EU for a region in Europe.
 function New-FormDeploymentData {
     param($Place, $Plan)
     $watch = [ordered]@{ streamingDataClient = $true; euLocation = ("$($Place.Region)" -match 'europe'); episodicDataUpload = $true }
-    $cluster = [ordered]@{ name = "$($Place.Cluster)"; witnessType = ''; witnessPath = ''; cloudAccountName = ''; azureServiceEndpoint = '' }
+    $cluster = New-FormClusterData -Place $Place
     $pool = @([ordered]@{ startingAddress = "$($Plan.First)"; endingAddress = "$($Plan.Last)" })
     $network = [ordered]@{ subnetMask = "$($Plan.Mask)"; gateway = "$($Plan.Gateway)"; ipPools = $pool; dnsServers = @($Plan.Dns); useDhcp = $false }
     $nodes = @($Place.Servers | ForEach-Object { [ordered]@{ name = "$($_.name)"; ipv4Address = "$($_.address)" } })
@@ -131,12 +151,14 @@ function New-FormSettingsBody {
 $script:FormDataKeys = @('securitySettings', 'observability', 'cluster', 'storage', 'namingPrefix', 'domainFqdn', 'infrastructureNetwork',
     'physicalNodes', 'hostNetwork', 'adouPath', 'secrets', 'optionalServices')
 $script:FormClusterKeys = @('name', 'witnessType', 'witnessPath', 'cloudAccountName', 'azureServiceEndpoint')
+$script:FormLaneKeys = @('name', 'networkAdapterName', 'vlanId')
 
-# The values of the named keys of an object, in their order.
+# The values of the named keys of an object, in their order. A text that was sent empty and that Azure answers as null goes
+# out empty again: a null was never validated.
 function Select-FormKeys {
     param($From, [string[]]$Keys)
     $out = [ordered]@{}
-    foreach ($key in $Keys) { $out[$key] = $From.$key }
+    foreach ($key in $Keys) { $out[$key] = $(if ($null -eq $From.$key) { '' } else { , $From.$key }) }
     return $out
 }
 
@@ -146,6 +168,8 @@ function New-FormDeployBody {
     param($Held)
     $data = Select-FormKeys -From @($Held.deploymentConfiguration.scaleUnits)[0].deploymentData -Keys $script:FormDataKeys
     $data.cluster = Select-FormKeys -From $data.cluster -Keys $script:FormClusterKeys
+    $lanes = @($data.hostNetwork.storageNetworks | Where-Object { $_ })
+    $data.hostNetwork.storageNetworks = @($lanes | ForEach-Object { Select-FormKeys -From $_ -Keys $script:FormLaneKeys })
     $unit = [ordered]@{ deploymentData = $data }
     $properties = [ordered]@{ arcNodeResourceIds = @($Held.arcNodeResourceIds); deploymentMode = 'Deploy'
         deploymentConfiguration = [ordered]@{ version = "$($Held.deploymentConfiguration.version)"; scaleUnits = @($unit) } }
@@ -158,7 +182,10 @@ function Get-FormPlanLines {
     $servers = @($Place.Servers | ForEach-Object { "$($_.name) ($($_.address))" }) -join ', '
     $texts = @("the cluster $($Place.Cluster) from $servers, in the domain $($Plan.Domain), unit $($Plan.UnitPath)")
     $texts += "six addresses for its services: $($Plan.First) to $($Plan.Last); gateway $($Plan.Gateway), mask $($Plan.Mask), DNS $(@($Plan.Dns) -join ' and ')"
-    $texts += "no witness (one server); Azure makes the pool and the volumes on the data drives; all protections of the system on"
+    $witness = 'no witness (one server)'
+    $lanes = "storage through switches, VLANs $(@($Plan.Vlans) -join ' and ')"
+    if ("$($Place.Witness)") { $witness = "its witness: the storage account $($Place.Witness); $lanes" }
+    $texts += "$witness; Azure makes the pool and the volumes on the data drives; all protections of the system on"
     $texts += "its secrets from the vault $($Place.Vault); its place for VMs in Azure: $($Plan.Location)"
     $lines = @('The plan that Azure validates, from the parameters file:')
     foreach ($text in $texts) {
@@ -166,5 +193,6 @@ function Get-FormPlanLines {
         $lines += "- $($parts[0])"
         $lines += @($parts | Select-Object -Skip 1 | ForEach-Object { "  $_" })
     }
-    return ($lines + 'The ports are asked after your yes: the task reads them on the server first.')
+    $where = $(if (@($Place.Servers).Count -gt 1) { 'on every server' } else { 'on the server' })
+    return ($lines + "The ports are asked after your yes: the task reads them $where first.")
 }

@@ -36,12 +36,13 @@ function global:New-HVHeardAdapter {
 # name, what it is, and that it is a bridge and a router (the part of type 7, which a computer does not send); and,
 # when the switch says them, its frame size, the VLAN of the port and its PFC priorities. $Vlans: the VLANs it names,
 # one part each. $Shares: the share of each priority, 0 to 7, in percent: the part then gives each priority a class
-# of its own. $About: what the switch says it is, in place of the made-up text.
+# of its own. $About: what the switch says it is, in place of the made-up text. $Chassis: the six numbers of its own
+# address, by which switches are told apart.
 function global:New-HVHeardSwitch {
     param([string]$Name = 'SW-A', [string]$Port = 'port7', [int]$FrameSize = 0, [int]$Vlan = 0, [int]$PfcBits = -1, [switch]$Ets,
-        [int[]]$Vlans = @(), [int[]]$Shares = @(), [string]$About = '')
+        [int[]]$Vlans = @(), [int[]]$Shares = @(), [string]$About = '', [int[]]$Chassis = @(2, 0, 0, 0, 9, 1))
     if (-not $About) { $About = "$Name example switch" }
-    $parts = @((New-HVLldpPart -Type 1 -Data @(4, 2, 0, 0, 0, 9, 1)), (New-HVLldpPart -Type 2 -Data (@(5) + (Get-HVBytes $Port))),
+    $parts = @((New-HVLldpPart -Type 1 -Data (@(4) + $Chassis)), (New-HVLldpPart -Type 2 -Data (@(5) + (Get-HVBytes $Port))),
         (New-HVLldpPart -Type 5 -Data (Get-HVBytes $Name)), (New-HVLldpPart -Type 6 -Data (Get-HVBytes $About)),
         (New-HVLldpPart -Type 7 -Data @(0, 20, 0, 16)))
     if ($FrameSize -gt 0) { $parts += (New-HVLldpPart -Type 127 -Oui '00-12-0F' -Sub 4 -Data @([int][math]::Floor($FrameSize / 256), ($FrameSize % 256))) }

@@ -56,6 +56,8 @@ function Set-FormDirectoryPlan {
     Assert-FormUnitAnswers
     $plan = Get-FormDirectoryPlan
     $leftOut = Get-FormDirectoryLeftOut -Plan $plan
+    # an Azure that cannot be read says nothing here: this task works in the directory alone
+    if (-not $leftOut) { try { $leftOut = Get-FormTakenLeftOut -Place (Get-FormPlace) } catch { $leftOut = '' } }
     if ($leftOut) { return $leftOut }
     Assert-FormDirectoryNames -Plan $plan
     $now = Get-FormDirectoryChecked -Plan $plan

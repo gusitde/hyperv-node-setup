@@ -67,7 +67,7 @@ Describe 'Step 13: the switch report holds the settings for Azure Local and each
         $page | Should -Match "$shares, 2 percent"
         $page | Should -Match '<td>Largest frame</td><td>9216 bytes on the ports to the servers\.</td>'
         $page | Should -Match 'S52xx series \(SmartFabric OS10 10\.5\.4 or later\)'
-        $page | Should -Match 'The wizard signs in to no switch and changes none\.'
+        $page | Should -Match 'The wizard signs in to no switch and changes none for this page; optional task 13\.7 reads'
         $page | Should -Not -Match 'switchport|priority-flow-control mode|service-policy'
         $page | Should -Match '<th>PORT</th><th>SWITCH</th><th>SETTING</th><th>WANTED</th><th>THE SWITCH SAYS</th><th>CHECK</th>'
         $one = '<td>NIC1</td><td>SW-A, its port ethernet1/1/1</td><td>Priority flow control</td><td>on, for priority 3 only</td>'

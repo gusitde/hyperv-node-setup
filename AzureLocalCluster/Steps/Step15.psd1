@@ -7,13 +7,14 @@
     Runs = 'the loaner, signed in to Azure, and the new server'
     Kind = 'It changes Azure, Active Directory and the new server: the cluster is formed.'
     Lead = @(
-        'The first server becomes the new Azure Local cluster. Every value comes from the parameters',
-        'file. The step makes what is still missing in Azure and in the directory, lets Azure',
-        'validate the plan, and only then lets Azure form the cluster.'
+        'The first server, or the first two, become the new Azure Local cluster: the parameters file',
+        'says how many, and every other value too. The step makes what is still missing in Azure and',
+        'in the directory, lets Azure validate the plan, and only then lets Azure form the cluster.'
     )
     Back = @(
-        'Before task 15.4: remove what was made, each object is listed. After it: install the server',
-        'again (step 14) and form again.'
+        'Before task 15.4: remove what was made, each object is listed. After it: remove the cluster in',
+        'Azure, switch the server off at its iDRAC, install it again (step 14: it leaves a server that',
+        'still answers as it is), and choose this step again.'
     )
     Tasks = @(
         @{
@@ -52,7 +53,8 @@
                 'does: the vault for the secrets, its two secrets (the local administrator of the server and',
                 'the deployment account, each with the password that was typed and proven in this run), and',
                 'four roles on the resource group: three for the server''s own identity, one for Azure Local''s',
-                'own service. Each is shown by name before the question, and all of it is read back.'
+                'own service. A start with two servers needs a witness too: its storage account, and the key of',
+                'it as the third secret. Each is shown by name before the question, and all of it is read back.'
             )
             Why = @(
                 'the identity of the server exists only since its registration, so its rights cannot be given',
@@ -69,24 +71,30 @@
         @{
             Id = '15.3'; Name = 'Validate'
             Marks = @(
-                'CHANGES AZURE'
+                'CHANGES AZURE',
+                'CHANGES THE NEW SERVER'
             )
             What = @(
                 'reads the ports of the server and asks which of them the cluster uses, and reads that what a',
                 'deployment needs is there: the server registered in the resource group and connected, its',
-                'roles, the two secrets; and, when this server stands in their network, that the six',
-                'addresses are free. Then, as Microsoft''s create-cluster template does, it adds the server',
-                '(its device record), waits until Azure has installed its four extensions there (minutes;',
-                'Azure refuses a plan before), makes the empty record of the cluster and sends the plan in',
-                'validate mode: Azure runs its own validation on the server. Every look is shown with its',
-                'time, each part as Azure reports it, and what Azure refuses in Azure''s own words.'
+                'roles, the two secrets (three with two servers); and, when this server stands in their',
+                'network, that the six addresses are free. Then, as Microsoft''s create-cluster template does,',
+                'it adds the server (its device record), waits until Azure has installed its four extensions',
+                'there (minutes; Azure refuses a plan before) and, where servers have different versions of',
+                'one, until Azure has raised the older. It makes the empty record of the cluster. Where an',
+                'earlier test of Azure left its VLAN on a port for storage, the task sets it to 0, because Azure',
+                'takes no such port: that port starts again, a few seconds. Then it sends the plan in validate',
+                'mode: Azure runs its own validation on the server. On the way Azure joins the server to the',
+                'domain, restarts it and tests once more: 20 to 45 minutes in all. Every look is shown with its',
+                'time, each part as Azure reports it, and what Azure refuses in Azure''s own words. Do not run',
+                'this task or task 15.4 in a second window meanwhile.'
             )
             Why = @(
-                'it is the last gate. What it refuses, the deployment would refuse two hours later. A',
-                'validation changes nothing of the system of the server.'
+                'it is the last gate. What it refuses, the deployment would refuse two hours later. It makes',
+                'no cluster, no pool and no switch: the data drives of the server stay as they are.'
             )
             Risk = @()
-            Command = 'the device record of the server, the record of the new cluster, its settings in validate mode'
+            Command = 'the records of server and cluster in Azure; VLANID 0 on the ports for storage; the plan in validate mode'
             Shows = @()
             Ask = 'Let Azure validate the plan for AZL-NEW?'
             Word = ''
@@ -99,19 +107,25 @@
                 'FORMS THE CLUSTER'
             )
             What = @(
-                'Azure forms the new cluster from its server: it joins the server to the domain, makes the',
-                'pool on its data drives and the volumes of the system, forms the cluster and brings up its',
-                'services in Azure. About two to three hours. The settings that Azure validated are sent',
-                'unchanged. The task shows each part as Azure reports it. This window may be closed: Azure',
-                'goes on, and the task finds the deployment again. A part that fails is shown in Azure''s own',
-                'words, and the deployment goes on from there when the cause is mended.'
+                'Azure forms the new cluster from its server, or from its two servers: it makes the pool on',
+                'the data drives and the volumes of the system, forms the cluster and brings up its services',
+                'in Azure. About two to three hours. The settings that Azure validated are sent unchanged: a',
+                'value that you changed in step 9 since then is not in them. As long as no deployment has begun,',
+                'task 15.3 validates it first. A deployment that stopped keeps the values it began with.',
+                'With ports for storage the task first takes away the VLAN that Azure''s own test left on them,',
+                'and asks for the password of the servers for that when this run does not know it: those ports',
+                'start again, a few seconds each. The task shows each part as Azure reports it. This window may',
+                'be closed: Azure goes on, and the task finds the deployment again. A part that fails is shown',
+                'in Azure''s own words, and the deployment goes on from there when the cause is mended. Do not',
+                'run this task in a second window meanwhile.'
             )
             Why = @(
                 'this is the new cluster.'
             )
             Risk = @(
-                'the data drives of the server are taken into the pool. To start over, the server is',
-                'installed again (step 14).'
+                'the data drives of the server are taken into the pool. To start over, the cluster is removed in',
+                'Azure, the server is switched off at its iDRAC and installed again (step 14), and this step is',
+                'chosen again.'
             )
             Command = 'the settings that Azure validated are sent again, in deploy mode'
             Shows = @()
@@ -126,8 +140,9 @@
             What = @(
                 'reads what the formed cluster shows, in seven lines. In Azure: the deployment says',
                 'Succeeded, the cluster is connected, its place for VMs and its bridge to Azure are there. On',
-                'the server: every node is up, the pool and every volume are healthy. A line that cannot be',
-                'read says so, and is never taken for a good one.'
+                'the server: every node is up, the pool and every volume are healthy. With two servers an',
+                'eighth line reads the witness. A line that cannot be read says so, and is never taken for a',
+                'good one.'
             )
             Why = @(
                 'a deployment that says Succeeded is proven by what the cluster and Azure show.'

@@ -66,7 +66,7 @@
     there. 12.2 reads the service tag of the node, finds the server of the plan that carries it, and writes
     into the parameters file under which name that server is reached today. 12.3 says what stays in the old
     cluster until step 17.
-    The six tasks of step 13 are real, and none of them erases anything: the data drives are cleared after
+    The seven tasks of step 13 are real, and none of them erases anything: the data drives are cleared after
     the install (task 14.7). A node of a running cluster is prepared only when this wizard paused it (step 11). Four only read:
     13.1, the server, reads the server that becomes a node through a remote session and proves by its service
     tag that it is the server that was meant; 13.2, the
@@ -80,7 +80,11 @@
     cable, and what a switch says of frame size and priority flow control), and switches it off again where it
     was off. It signs in to no switch. The sixth, 13.6, the reports, writes what the tasks of the run read as
     pages next to the script: the readiness report, the firewall report, and the report on the switch and
-    cables when that part was read. It reads no server and changes none.
+    cables when that part was read. It reads no server and changes none. The seventh, 13.7, is optional, and only
+    for storage through Dell switches with SmartFabric OS10: after a yes it signs in to the switches of the two
+    storage ports with the OpenSSH client of Windows and reads what they have for these ports. It sends lines of
+    these ports and their storage VLAN only after the name of the switch was typed, and never a setting of the
+    switch as a whole. It has not run against a real switch yet.
     All nine tasks of step 14 are real. The first two only read: 14.1, the iDRAC, shows the certificate of the iDRAC of
     the server that is installed, proves by the service tag that it is that server's, and signs in with the
     account that is typed (the password is not shown, not logged and not saved; the step signs out at its
@@ -115,14 +119,15 @@
     the step leaves the tasks that install the server out while its new system answers.
     All six tasks of step 15 are real: 15.1 lets Microsoft's own tool make the unit of the new cluster and its
     deployment account in Active Directory, with the password you type twice, and reads them back; 15.2 makes
-    the vault, writes its two secrets and gives the four roles of a deployment in Azure, after it proved the
-    password of the local administrator on the server, and reads all of it back; 15.3 asks which ports of
-    the server the cluster uses, reads that all a deployment needs is there, and lets Azure validate the
-    plan, showing each part as Azure reports it; 15.4 sends the validated settings unchanged in deploy mode,
+    the vault, writes its two secrets and gives the four roles of a deployment in Azure, and for two servers
+    the storage account of the witness with its key as the third secret, after it proved the password of the
+    local administrator on every server, and reads all of it back; 15.3 asks which ports of the servers the
+    cluster uses, reads that all a deployment needs is there, and lets Azure validate the plan, showing each
+    part as Azure reports it; 15.4 sends the validated settings unchanged in deploy mode,
     on the typed name of the cluster, and watches the deployment: Azure works alone, the window may be
     closed, and the task finds the deployment again; 15.5 reads the formed cluster in seven lines, in Azure
-    and on the server; 15.6 reads its volume for the workloads and its switch for the VMs, and keeps both
-    in the parameters file. A cluster is formed from one server.
+    and on the server, and the witness of two servers in an eighth; 15.6 reads its volume for the workloads and its switch for the VMs, and keeps both
+    in the parameters file. A cluster is formed from one server or from two.
     One task of step 16 is real, and it only reads: 16.1, the cluster, asks which cluster gets a new server,
     finds one of its nodes, and reads the cluster through a remote session to that node: its nodes, the
     version of its system, where it lives in Azure, its networks, its storage and its witness. It judges six

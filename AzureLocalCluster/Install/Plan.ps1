@@ -206,7 +206,7 @@ function Reset-InstallServerDone {
 function Get-InstallDoneReason {
     param($Ctx)
     $plan = $Ctx.Idrac.Plan
-    $done = "$((Get-InstallKept).done."$(Get-IdracServerNumber -Ctx $Ctx)")"
+    $done = Invoke-ChapterTwoAlone { "$((Get-InstallKept).done."$(Get-IdracServerNumber -Ctx $Ctx)")" }
     if (-not $done -or -not (Test-InstallAnswers -Address "$($plan.address)")) { return '' }
     return "$($plan.name) was installed by this wizard ($done), and its new system answers at $($plan.address)"
 }
@@ -219,7 +219,7 @@ function Get-InstallDoneReason {
 function Read-InstallBootDisk {
     param($Ctx)
     if ($null -ne $Ctx.BootDisk -and [int]$Ctx.BootDisk -ge 0) { return [int]$Ctx.BootDisk }
-    $kept = "$((Read-ChapterTwoParameters).install.bootDisks."$(Get-IdracServerNumber -Ctx $Ctx)")"
+    $kept = Invoke-ChapterTwoAlone { "$((Read-ChapterTwoParameters).install.bootDisks."$(Get-IdracServerNumber -Ctx $Ctx)")" }
     $known = 'Windows shows it with Get-Disk: the disk whose name starts with DELLBOSS.'
     if ($kept -match '\A\d+\z') { $known = "An earlier run read it as disk ${kept}: Enter takes that number." }
     Write-Explain @('The old system of the server was not asked in this run which of its disks is the boot mirror.', $known,

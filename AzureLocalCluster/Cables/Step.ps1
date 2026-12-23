@@ -129,7 +129,8 @@ function Get-CablesLines {
     if ($others.Wanted -gt 0 -and $switches) { Get-CablesRdmaLine -Neighbours $Neighbours }
 }
 
-# The work of the task: on, read, off again; then the table of the ports and the lines.
+# The work of the task: on, read, off again; then the table of the ports and the lines. What the ports heard is kept
+# for this run: optional task 13.7 takes the switch and the switch port of each storage port from it.
 function Invoke-CablesStep {
     param($Ctx, $Step)
     $name = "$($Ctx.Server.Name)"
@@ -138,6 +139,7 @@ function Invoke-CablesStep {
     $Step.Data.LeftOn = @($read.LeftOn)
     if (-not $read.Feature) { throw "Windows on $name has no LLDP agent (the feature Data-Center-Bridging with its LLDP tools): nothing was switched on" }
     $neighbours = @($read.Ports | ForEach-Object { ConvertTo-CablesNeighbour -Port $_ })
+    $Ctx.Cables = @{ Server = $name; Neighbours = $neighbours }
     Write-Table (Get-CablesRows -Neighbours $neighbours)
     $Step.Data.Lines = @(Get-CablesLines -File (Read-ChapterTwoParameters) -Server $Ctx.Server -Neighbours $neighbours)
     Write-ChapterTwoLines -Lines $Step.Data.Lines
