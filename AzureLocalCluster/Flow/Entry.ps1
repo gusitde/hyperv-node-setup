@@ -31,10 +31,12 @@ function Get-ChapterTwoRealText {
 }
 
 # The lines that open a step: what it is for, where it runs, what kind of step it is, its way back, and which
-# of its tasks do real work in this build: one, some, or all of them.
+# of its tasks do real work in this build: one, some, or all of them. A build for the lab says first that it is one.
 function Write-ChapterTwoEntryHead {
     param($Entry, [object[]]$Steps = @())
     Write-Title "Step $($Entry.Key) - $($Entry.Title)"
+    $lab = Get-LabBuildText
+    if ($lab) { Write-ChapterTwoWrapped -Status 'WARN' -Text $lab }
     Write-Explain @($Entry.Lead)
     Write-Line 'INFO' "Runs on: $($Entry.Runs)."
     Write-Line 'INFO' "$($Entry.Kind)"

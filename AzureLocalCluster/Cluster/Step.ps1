@@ -99,7 +99,8 @@ function Invoke-ClusterStep {
     $Step.Data.Cluster = $cluster
     $Ctx.Cluster = $cluster
     Write-Table @(Get-ClusterRows -Cluster $cluster)
-    $Step.Data.Lines = @(Get-ClusterLines -Cluster $cluster)
+    $cluster.Lines = @(Get-ClusterLines -Cluster $cluster)
+    $Step.Data.Lines = $cluster.Lines
     Write-ChapterTwoLines -Lines $Step.Data.Lines
     Write-Line 'INFO' 'What a new server must match, from what was read on the cluster:'
     Write-Table @(Get-ClusterNeedsRows -Cluster $cluster)

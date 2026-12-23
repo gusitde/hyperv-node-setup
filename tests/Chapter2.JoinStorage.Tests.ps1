@@ -102,7 +102,8 @@ Describe 'Step 16, task 16.7: the storage after a join' {
         Get-RestText | Should -Match 'WARN The storage could not be read \(The connection was closed\.\)\. It is read again\.'
         $global:HVRest.Reads = 0
         $five = @('The connection was closed.') * 5
-        (Invoke-RestRun -Looks ($five + @((New-RestLook)) + $five + @((New-RestLook)))).Row.Result | Should -Be 'OK' -Because 'a good look starts the count anew'
+        # A good look starts the count anew.
+        (Invoke-RestRun -Looks ($five + @((New-RestLook)) + $five + @((New-RestLook)))).Row.Result | Should -Be 'OK'
         $global:HVRest.Reads = 0
         $bad = Invoke-RestRun -Looks 'The connection was closed.'
         $bad.Row.Result | Should -Be 'FAIL'

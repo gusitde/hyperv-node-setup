@@ -85,12 +85,13 @@
                 'CHANGES AZURE'
             )
             What = @(
-                'gives the identity of AZN-02 the three roles on the resource group that Microsoft''s page',
-                'on adding a node names: Azure Stack HCI Device Management Role, Azure Stack HCI',
-                'Connected InfraVMs and Key Vault Secrets User. They are compared with the roles that a',
-                'node of the cluster holds, and each one is noted when it is given. Then the task reads',
-                'the four extensions of Azure Local on that server, and waits up to 30 minutes for one',
-                'that is still coming. It installs no extension by hand.'
+                'gives the identity of the new server the three roles on the resource group of the',
+                'cluster that Microsoft''s page on adding a node names: Azure Stack HCI Device Management',
+                'Role, Azure Stack HCI Connected InfraVMs and Key Vault Secrets User. They are compared',
+                'with the roles that a node of the cluster holds, and each one is noted when it is given.',
+                'Then the task reads the four extensions of Azure Local on that server, and waits up to',
+                '30 minutes for one that is still coming. Their versions must be those of a node. It',
+                'installs and raises no extension by hand.'
             )
             Why = @(
                 'the join works with these roles and through these extensions: it must not begin before',
