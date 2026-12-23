@@ -64,7 +64,7 @@ Describe 'Step 16: the list of a run, and a move that was cut off' {
         Set-HVAcrossCutOff
         $global:HVAcross.Address['AZL-OLD'] = 'azl-n2.corp.example'
         $global:HVAcross.Mark = @()
-        $null = Invoke-AcrossRun -Answers 'y'
+        $null = Invoke-AcrossRun -Answers '', 'y'
         $text = Get-AcrossText
         $left = ("it is off \(it ran before\); its cluster role in AZL-OLD is gone \(that run removed it\); a part of its copy lies in " +
             "$([regex]::Escape($script:Folder)) on AZN-01")
@@ -91,13 +91,13 @@ Describe 'Step 16: whose files stop a move, and when a move that was cut off is 
     It 'S-ACROSS-35: the check says whose files are in the folder that stops the move, when a record knows them' {
         $holds = "WARN Stops the move: the folder for it on AZN-01 is there already and holds files: "
         Set-HVAcrossCutOff
-        $null = Invoke-AcrossRun -Answers 'y', 'y'
+        $null = Invoke-AcrossRun -Answers '', 'y', 'y'
         Get-AcrossText | Should -Match ("${holds}APP-VM-01\.vhdx, $($script:One)\.vmcx\. They are the part of its copy that the run of " +
             '2026-12-20T10:00:00Z left when it was cut off: delete them there, then run this step again ')
         Reset-Across
         Set-HVAcrossCutOff
         $global:HVAcross.Folders["AZN-01 $($script:Folder)"] = @('APP-VM-01.vhdx', 'tools.iso')
-        $null = Invoke-AcrossRun -Answers 'y', 'y'
+        $null = Invoke-AcrossRun -Answers '', 'y', 'y'
         Get-AcrossText | Should -Match 'when it was cut off, but not tools\.iso: delete only what is no longer needed, then run this step again '
         Reset-Across
         $kept = "$($script:Folder)\Virtual Hard Disks\APP-VM-01.vhdx"
@@ -132,12 +132,12 @@ Describe 'Step 16: whose files stop a move, and when a move that was cut off is 
         $global:HVAcross.Roles['AZL-OLD'] = @{}
         Save-HVAcrossMoves -Moves @(New-HVAcrossStarted)
         $global:HVAcross.Mark = @()
-        $null = Invoke-AcrossRun -Answers 'y'
+        $null = Invoke-AcrossRun -Answers '', 'y'
         "$(@(Get-HVAcrossRecord)[0].result)" | Should -BeExactly 'started'
         Reset-Across
         Set-HVAcrossCutOff
         $global:HVAcross.Folders.Clear()
-        $null = Invoke-AcrossRun -Answers 'y', 'y', 'y', 'y', 'yes'
+        $null = Invoke-AcrossRun -Answers '', 'y', 'y', 'y', 'y', 'yes'
         $global:HVLines.Clear(); $global:HVAcross.Asked = 0; $global:HVAcross.Mark = @()
         $global:HVAcross.Folders["AZN-01 $($script:Folder)"] = @('APP-VM-01.vhdx')
         $null = Invoke-AcrossRun -Answers 'y'
@@ -153,9 +153,9 @@ Describe 'Step 16: whose files stop a move, and when a move that was cut off is 
     }
 
     # Given the record of step 16 holds a move that began and did not end; When the first page is shown; Then the line of
-    # step 16 says so and carries the mark !, as step 5 does for its own copies; and once a later run ended a move of
-    # that VM, or the record cannot be read, the line shows how the step ended; So that the VM that is down is seen
-    # before anything is chosen; As measured by the line and the mark of the step.
+    # step 16 says so and carries the mark !, as step 5 does for its own copies; and once a later run moved that VM and
+    # left nothing open, or the record cannot be read, the line shows how the step ended; So that the VM that is down is
+    # seen before anything is chosen; As measured by the line and the mark of the step.
     It 'S-ACROSS-37: the first page names a move between two clusters that did not end' {
         $line = { @(Get-ChapterTwoPageEntries -State @{} | Where-Object { $_.Key -eq 16 })[0] }
         (& $line).Text | Should -Match 'Step 16 - Move VMs to Azure Local +not run yet'
@@ -169,6 +169,12 @@ Describe 'Step 16: whose files stop a move, and when a move that was cut off is 
         $later = New-HVAcrossStarted -StartedAt '2026-12-20T12:00:00Z' -Result 'moved by copy' -EndedAt '2026-12-20T12:20:00Z'
         Save-HVAcrossMoves -Moves @((New-HVAcrossStarted), $later)
         (& $line).Text | Should -Match 'not run yet'
+        foreach ($open in '; task V.5 failed: it does not run', '; it is WITHOUT the care of AZL-NEW',
+            '; it is still off: it ran until the run of 2026-12-20T10:00:00Z was cut off') {
+            $later.result = "moved by copy (it was off)$open; its old disk files stay on AZL-N1"
+            Save-HVAcrossMoves -Moves @((New-HVAcrossStarted), $later)
+            (& $line).Text | Should -Match 'broken off: the move of APP-VM-01 did not end' -Because $open
+        }
         [System.IO.File]::WriteAllText((Join-Path (Get-HVFolder) 'HyperV-Node.cluster-moves.json'), 'no json')
         (& $line).Text | Should -Match 'not run yet'
     }

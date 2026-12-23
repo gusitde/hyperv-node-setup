@@ -5,6 +5,7 @@
 # the VM ran and had a role: when this run is cut off too, the one after it still knows.
 #   Ctx.Cut        the entry of that run, or $null
 #   Ctx.RoleLost   the VM has no role now, for that run removed it. Ctx.Role.Group then holds the role from the record
+#   Ctx.Runs       task V.6 has started the VM on the node that took it
 
 # The entry of the last run that began to move this VM between these two clusters and did not end, or $null.
 function Get-AcrossCut {
@@ -19,7 +20,17 @@ function Set-AcrossCarried {
     param($Ctx)
     $Ctx.Cut = Get-AcrossCut -Ctx $Ctx
     $Ctx.RoleLost = ($null -ne $Ctx.Cut -and "$($Ctx.Role.State)" -eq 'none' -and [bool]"$($Ctx.Cut.role)")
-    if ($Ctx.RoleLost) { $Ctx.Role = @{ State = 'none'; Why = ''; Group = $Ctx.Cut.group } }
+    if (-not $Ctx.RoleLost) { return }
+    $group = $Ctx.Cut.group
+    if (-not $group) { $group = [ordered]@{ name = "$($Ctx.Cut.role)" } }
+    $Ctx.Role = @{ State = 'none'; Why = ''; Group = $group }
+}
+
+# Whether it is known what a cluster role carried, and not only its name: version 2.7.0 noted the name alone. Every role
+# that is read has a priority.
+function Test-AcrossRoleFacts {
+    param($Group)
+    return ($null -ne $Group -and "$($Group.Priority)" -ne '')
 }
 
 # The state that the new entry of the record names: the one before anything was done to the VM.
@@ -43,10 +54,11 @@ function Get-AcrossRoleWhy {
     return 'its role was removed for a move that did not happen'
 }
 
-# The end of the line of a VM that was not moved and is still off because of that run, or ''.
+# The end of the line of a VM that is still off because of that run, moved or not, or ''. A later run takes that move as
+# open for as long as this stands in the record (Test-MoveSettled in Start/ChapterTwo.ps1 knows these words).
 function Get-AcrossOffEnd {
     param($Ctx)
-    if ("$($Ctx.Cut.state)" -ne 'Running' -or "$($Ctx.StateBefore)" -eq 'Running') { return '' }
+    if ("$($Ctx.Cut.state)" -ne 'Running' -or "$($Ctx.StateBefore)" -eq 'Running' -or $Ctx.Runs) { return '' }
     return "; it is still $("$($Ctx.StateBefore)".ToLowerInvariant()): it ran until the run of $($Ctx.Cut.startedAt) was cut off"
 }
 

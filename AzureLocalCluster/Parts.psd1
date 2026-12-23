@@ -5,6 +5,7 @@
     Parts = @(
         'Across/Carry.ps1',
         'Across/Left.ps1',
+        'Across/LeftEnd.ps1',
         'Across/Lines.ps1',
         'Across/MoveStep.ps1',
         'Across/PageStep.ps1',

@@ -68,7 +68,8 @@ function Write-AcrossPlan {
     if ($Ctx.RoleLost) { $role += ": $(Get-AcrossRoleWhy -Ctx $Ctx)"; $carries = 'That role carried' }
     if ("$($Ctx.Role.State)" -eq 'role') { $role = "its cluster role in $($Ctx.Scan.From.Name) is '$($Ctx.Role.Group.Name)' ($($Ctx.Role.Group.State))" }
     Write-Line 'INFO' "$($Ctx.Name) is $("$($Ctx.Row.state)".ToLowerInvariant()) on $($Ctx.Node.Name); $role."
-    if ($Ctx.Role.Group) { Write-Line 'INFO' "${carries}: $(Get-MoveGroupCarries -Group $Ctx.Role.Group)." }
+    if (Test-AcrossRoleFacts -Group $Ctx.Role.Group) { Write-Line 'INFO' "${carries}: $(Get-MoveGroupCarries -Group $Ctx.Role.Group)." }
+    elseif ($Ctx.Role.Group) { Write-Line 'INFO' 'What its old role carried is not in the record: only its name was noted.' }
     foreach ($why in @($Ctx.Reasons)) { Write-Line 'WARN' "Stops the move: $why" }
 }
 
@@ -177,6 +178,10 @@ function Write-AcrossNotSet {
     param($Ctx, $Group)
     $Ctx.NotSet = @()
     if (-not $Ctx.Role -or -not $Ctx.Role.Group) { return }
+    if (-not (Test-AcrossRoleFacts -Group $Ctx.Role.Group)) {
+        $Ctx.NotSet = @('priority, preferred owners, anti-affinity and failover settings, when its old role had any (only the name of that role was noted)')
+        return
+    }
     $old = ConvertTo-MoveGroupFacts -Group $Ctx.Role.Group
     $Ctx.NotSet = @(Get-MoveNotSetItems -Old $old -New $Group)
     if ($Ctx.NotSet.Count -eq 0) { Write-Line 'INFO' 'The new role carries over every fact of the old one.'; return }

@@ -101,6 +101,7 @@ function Invoke-AcrossScanStep {
     # what earlier runs left is said before anything else can end this task or leave the next ones out
     $scan.Left = @(Read-AcrossLeft -Scan $scan)
     Write-AcrossLeft -Scan $scan
+    Confirm-AcrossLeftEnded -Scan $scan
     Set-AcrossPlace -Scan $scan
     $scan.List = Get-AcrossLists -Scan $scan -Open (Get-AcrossOpenById -Scan $scan)
     $Step.Data.Scan = $scan

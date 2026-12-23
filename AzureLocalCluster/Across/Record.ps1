@@ -24,9 +24,10 @@ function ConvertTo-AcrossText {
     return "$Value"
 }
 
-# The names of the fields of an entry: all are text, but seconds, which is a whole number, kept, the old disk files
-# that the move left on the node the VM came from (Get-RecordKept: only paths of virtual disks), and group, what the
-# cluster role of the VM carried (as the record of step 5 keeps it, ConvertTo-MoveGroup; $null without a role).
+# The names of the fields of an entry: all are text, but seconds, which is a whole number, disks, the disk files of the
+# VM where it was when its move began, kept, those of them that the move left there (Get-RecordKept: only paths of virtual
+# disks), and group, what the cluster role of the VM carried (as the record of step 5 keeps it, ConvertTo-MoveGroup;
+# $null without a role, or when only its name is known).
 $script:AcrossEntryKeys = @('id', 'name', 'fromCluster', 'fromNode', 'fromFolder', 'toCluster', 'toNode', 'toFolder', 'startedAt', 'endedAt',
     'result', 'state', 'role')
 
@@ -37,7 +38,7 @@ function ConvertTo-AcrossEntry {
     foreach ($key in $script:AcrossEntryKeys) { $out[$key] = ConvertTo-AcrossText $Entry.$key }
     $out['seconds'] = 0
     if ("$($Entry.seconds)" -match '\A\d{1,9}\z') { $out['seconds'] = [int]"$($Entry.seconds)" }
-    $out['kept'] = @(Get-RecordKept -Value @($Entry.kept | Where-Object { $_ }))
+    foreach ($key in 'disks', 'kept') { $out[$key] = @(Get-RecordKept -Value @($Entry.$key | Where-Object { $_ })) }
     $out['group'] = ConvertTo-MoveGroup -Group $Entry.group
     return $out
 }
@@ -77,10 +78,13 @@ function Save-AcrossRecord {
 # nothing was changed.
 function Add-AcrossEntry {
     param($Scan, $Plan, $Group, [string]$State)
+    $facts = $null
+    if (Test-AcrossRoleFacts -Group $Group) { $facts = ConvertTo-MoveGroupFacts -Group $Group }
+    $disks = @($Plan.Row.files | Where-Object { $_ } | ForEach-Object { "$($_.Path)" })
     $entry = [ordered]@{ id = "$($Plan.Row.id)"; name = "$($Plan.Row.name)"; fromCluster = "$($Scan.From.Name)"; fromNode = "$($Plan.FromLabel)"
         fromFolder = "$($Plan.Row.path)"; toCluster = "$($Scan.To.Name)"; toNode = "$($Plan.ToLabel)"; toFolder = "$($Plan.Folder)"
         startedAt = (Get-AcrossNow); endedAt = ''; result = 'started'; state = $State; role = "$($Group.Name)"; seconds = 0
-        kept = @(); group = (ConvertTo-MoveGroupFacts -Group $Group) }
+        disks = $disks; kept = @(); group = $facts }
     $record = Read-AcrossRecord
     $record.Moves = @($record.Moves) + @($entry)
     Save-AcrossRecord -Record $record
@@ -90,7 +94,8 @@ function Add-AcrossEntry {
 }
 
 # Closes the entry of a move: how it ended, when, for how long the VM was away, and the old disk files that are
-# still at its source. A record that cannot be written now is said in a WARN line: the move itself is not undone.
+# still at its source. Returns whether the record was written. When it cannot be written now, a WARN line says so: the move
+# itself is not undone.
 function Close-AcrossEntry {
     param($Entry, [string]$Result, [int]$Seconds = 0, [string[]]$Kept = @())
     try {
@@ -99,6 +104,8 @@ function Close-AcrossEntry {
             $one['result'] = $Result; $one['endedAt'] = (Get-AcrossNow); $one['seconds'] = $Seconds; $one['kept'] = @($Kept)
         }
         Save-AcrossRecord -Record $record
+        return $true
     }
     catch { Write-Line 'WARN' "The record of the moves could not be written ($(Get-MoveErrorLine $_)): the entry of $($Entry.name) still says 'started'." }
+    return $false
 }

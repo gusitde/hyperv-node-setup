@@ -1,4 +1,4 @@
-# Step 11 of chapter 2: the end of the task that changes the VM placement (S-DPLC-11 to S-DPLC-14), from the review of
+# Step 11 of chapter 2: the end of the task that changes the VM placement (S-DPLC-11 to S-DPLC-16), from the reviews of
 # 23 December 2026: Windows holds a password for that task, so it must never stay on a node, whatever becomes of the
 # wizard's window; and a return into the placement is done only when the placement holds the node. No test reaches a
 # server or makes a task of Windows. Fictional names only. ASCII only.
@@ -99,6 +99,57 @@ $script:PlacementSeconds = 0
         $marks.Count | Should -Be 3
         $marks[0] | Should -Match "\Astart $script:Prefix[0-9a-f]{12}\z"
         $marks[2] | Should -Be ($marks[0] -replace '\Astart', 'end')
+    }
+}
+
+Describe 'The VM placement: what the wizard asks of the node about the task' {
+    BeforeEach {
+        Reset-HV; Install-HVMocks
+        $global:HVPlc = @{ Done = @(); Tasks = @('the-task'); Seconds = @(); Clock = 0; State = 'Ready' }
+        $script:File = Join-Path $TestDrive "answer-$([guid]::NewGuid().ToString('N')).json"
+        Mock Get-ScheduledTask { if ($global:HVPlc.Tasks -contains $TaskName) { [pscustomobject]@{ State = $global:HVPlc.State } } }
+        Mock Get-ScheduledTaskInfo { [pscustomobject]@{ LastTaskResult = 267009 } }
+        Mock Stop-ScheduledTask { $global:HVPlc.Done += "stop $TaskName"; [System.IO.File]::AppendAllText($script:File, ' until it was stopped') }
+        Mock Unregister-ScheduledTask { $global:HVPlc.Done += "away $TaskName"; $global:HVPlc.Tasks = @() }
+    }
+
+    # Given the task on the node, in each of its states, with and without its answer; When the wizard looks; Then it gets
+    # the state, what Windows says of the last run, and the answer, or that the task is gone; and When the wizard ends the
+    # task; Then the task is stopped before anything else, what it had written by then is given back, and neither the task,
+    # its answer nor half an answer is left; and a task that is still there is an error; So that no password stays on the
+    # node, and nothing is said to have ended that still works; As measured by the calls, the answers and the files.
+    It 'S-DPLC-15: a look tells the state and the answer, and the end stops the task, takes it away and leaves no file' {
+        foreach ($state in 'Running', 'Ready') {
+            $global:HVPlc.State = $state
+            $look = & $script:PlacementReadScript -Id 'the-task' -File $script:File
+            "$($look.State)|$($look.Result)|$($look.Answer)" | Should -BeExactly "$state|267009|"
+        }
+        [System.IO.File]::WriteAllText($script:File, 'the answer')
+        [System.IO.File]::WriteAllText("$script:File.new", 'half')
+        (& $script:PlacementReadScript -Id 'the-task' -File $script:File).Answer | Should -BeExactly 'the answer'
+        & $script:PlacementEndScript -Id 'the-task' -File $script:File | Should -BeExactly 'the answer until it was stopped'
+        $global:HVPlc.Done | Should -Be @('stop the-task', 'away the-task')
+        [System.IO.File]::Exists($script:File) -or [System.IO.File]::Exists("$script:File.new") | Should -BeFalse
+        (& $script:PlacementReadScript -Id 'the-task' -File $script:File).State | Should -BeExactly 'gone'
+        $global:HVPlc.Tasks = @('the-task')
+        Mock Unregister-ScheduledTask { }
+        { & $script:PlacementEndScript -Id 'the-task' -File $script:File } | Should -Throw 'the task the-task is still there'
+    }
+
+    # Given a command that ends between the last look and the time limit; When the wizard ends the task; Then the answer
+    # that it had written counts, and the task does not fail; and each look gives up after half a minute, for a node that
+    # does not answer must not stretch the limit; So that a node that is out is never called one that is not; As measured by
+    # the nodes that are given back, and the seconds that each look was given.
+    It 'S-DPLC-16: an answer that comes right at the time limit counts, and no look takes longer than half a minute' {
+        Mock Start-Sleep { $global:HVPlc.Clock += 400 }
+        Mock Get-PlacementSeconds { $global:HVPlc.Clock }
+        Mock Invoke-ChapterTwoOnServer {
+            if ("$Script" -eq "$script:PlacementReadScript") { $global:HVPlc.Seconds += $Seconds; return @{ State = 'Running'; Result = ''; Answer = '' } }
+            if ("$Script" -eq "$script:PlacementEndScript") { return '{"Nodes":["RUN-N2"],"Error":""}' }
+        }
+        $account = New-Object System.Management.Automation.PSCredential('CORP\cluster-admin', (New-Object System.Security.SecureString))
+        @(Invoke-ChapterTwoPlacementOut -Via 'RUN-N2' -Node 'RUN-N1' -Account $account) | Should -Be @('RUN-N2')
+        $global:HVPlc.Seconds | Should -Be @(30, 30, 30)
     }
 }
 

@@ -14,9 +14,10 @@ function Get-AcrossFlowWord {
     return ''
 }
 
-# One VM in the results of a run: its name, where it is now, how it ended (Kind: moved; left, moved and without
-# the care of its new cluster or without its network; no, not moved and nothing wrong; failed), the words, the seconds it was away, and the
-# reasons that task V.1 found against its move (Why: the list at the end of the run names them).
+# One VM in the results of a run: its name, where it is now, how it ended (Kind: moved; left, moved and without the care
+# of its new cluster, without its network, or still off because of a run that was cut off; no, not moved and nothing wrong;
+# failed), the words, the seconds it was away, and the reasons that task V.1 found against its move (Why: the list at the
+# end of the run names them).
 function Add-AcrossResult {
     param($Run, [string]$Name, [string]$On, [string]$Kind, [string]$Text, [int]$Seconds = 0, [string[]]$Why = @())
     $Run.Results = @($Run.Results) + @(@{ Name = $Name; On = $On; Kind = $Kind; Text = $Text; Seconds = $Seconds; Why = @($Why) })
@@ -80,13 +81,15 @@ function Close-AcrossMoved {
     $kind = 'moved'
     if (-not $Ctx.CareOn) { $text += "; it is WITHOUT the care of $($Ctx.Scan.To.Name)"; $kind = 'left' }
     if ("$($Ctx.NetLost)") { $text += Get-AcrossNetEnd -Ctx $Ctx; $kind = 'left' }
+    $off = Get-AcrossOffEnd -Ctx $Ctx
+    if ($off) { $text += $off; $kind = 'left' }
     $text += Get-AcrossNotSetEnd -Ctx $Ctx
     if ($Word) { $text += "; $Word"; $kind = 'failed' }
     # no task read the old disk files (task V.3 failed once the VM was off its node): the plan names what was kept
     $kept = @($Ctx.KeptLeft | Where-Object { $_ })
     if ($null -eq $Ctx.KeptLeft) { $kept = @($Ctx.Plan.Kept | Where-Object { $_ }) }
     if ($kept.Count -gt 0) { $text += "; its old disk files stay on $($Ctx.Node.Name): $($kept -join '; ')" }
-    if ($Ctx.Entry) { Close-AcrossEntry -Entry $Ctx.Entry -Result $text -Seconds $Ctx.Seconds -Kept $kept }
+    if ($Ctx.Entry) { $null = Close-AcrossEntry -Entry $Ctx.Entry -Result $text -Seconds $Ctx.Seconds -Kept $kept }
     Add-AcrossResult -Run $Run -Name $Ctx.Name -On "$($Ctx.Scan.Node.Name)" -Kind $kind -Text $text -Seconds $Ctx.Seconds
 }
 
@@ -101,7 +104,7 @@ function Close-AcrossStayed {
     $care = Restore-AcrossCare -Ctx $Ctx
     if ($care -like '*WITHOUT*' -and $Ctx.RoleRemoved) { $kind = 'failed' }
     $text += $care + (Get-AcrossOffEnd -Ctx $Ctx)
-    if ($Ctx.Entry) { Close-AcrossEntry -Entry $Ctx.Entry -Result $text }
+    if ($Ctx.Entry) { $null = Close-AcrossEntry -Entry $Ctx.Entry -Result $text }
     Add-AcrossResult -Run $Run -Name $Ctx.Name -On "$($Ctx.Node.Name)" -Kind $kind -Text $text -Why @($Ctx.Reasons)
 }
 

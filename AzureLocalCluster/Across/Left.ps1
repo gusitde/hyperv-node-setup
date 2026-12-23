@@ -4,14 +4,18 @@
 # on the other cluster. The scan reads all of that now, and the step says it wherever somebody may look: in lines with the
 # commands in task 16.2 (also when no VM is marked after it) and again right before the VMs are marked, at the VM in the
 # list, on the page, and in the check of the VM (task V.1).
-# Nothing is changed for the VM here: these are words. An entry is closed once nothing is left of it.
+# Nothing is changed for the VM here: these are words. An entry is closed once nothing is left of it, or by an answer
+# (Across/LeftEnd.ps1).
 #   Entry, Later   the entry, and whether a later run of this step moved the same VM (Get-MovesCutOff)
 #   Closed         its entry was closed in this run
-#   At             where its VM is now: source or destination (whole on a node of the cluster that it was to leave, or
-#                  of the one that was to take it), here (on this server), unclear (on two places, on none, or a
-#                  computer could not be asked), or other (this run does not read both clusters of the entry)
+#   At             where its VM is now: source or destination (on a node of the cluster that it was to leave, or of the
+#                  one that was to take it), here (on this server), unclear (on two places, or on none), or other (this
+#                  run does not read both clusters of the entry)
+#   Clear          whether that is all: every computer was asked, and no planned VM of it is left (a copy that Hyper-V
+#                  read and never imported). Only such a VM is offered again
 #   Where, Node, Vm, Files   where it was found, that node, the VM as Hyper-V shows it, and the folder that its copy
 #                  was to fill: none (no file that is not the VM's own), files, or unread
+#   Old            its old disk files, when it had reached the other cluster (Get-AcrossLeftOld)
 
 # The folder that the copy of an entry was to fill, as it is now ($Now as Read-AcrossLeftOne builds it; $To: the node
 # that was to take the VM). The files of a VM that is there, in that folder, are its own.
@@ -29,7 +33,8 @@ function Get-AcrossLeftFolder {
 function Read-AcrossLeftOne {
     param($Scan, $Open)
     $entry = $Open.Entry
-    $now = @{ Entry = $entry; Later = [bool]$Open.Later; Closed = $false; At = 'other'; Where = $null; Node = $null; Vm = $null; Files = 'none' }
+    $now = @{ Entry = $entry; Later = [bool]$Open.Later; Closed = $false; At = 'other'; Clear = $false; Where = $null; Node = $null; Vm = $null
+        Files = 'none'; Old = @() }
     $side = @{ "$($Scan.From.Name)" = $Scan.From; "$($Scan.To.Name)" = $Scan.To }
     $from = $side["$($entry.fromCluster)"]
     $to = $side["$($entry.toCluster)"]
@@ -38,7 +43,8 @@ function Read-AcrossLeftOne {
     $now.Where = Find-MoveVM -Id "$($entry.id)" -Nodes $nodes
     $places = @(Get-MovePlaces -Where $now.Where)
     $now.At = 'unclear'
-    if ($places.Count -eq 1 -and @($now.Where.Unread).Count -eq 0 -and @($now.Where.Planned).Count -eq 0) {
+    $now.Clear = ($places.Count -eq 1 -and @($now.Where.Unread).Count -eq 0 -and @($now.Where.Planned).Count -eq 0)
+    if ($places.Count -eq 1) {
         $now.At = 'here'
         $now.Node = @($nodes | Where-Object { "$($_.Name)" -eq "$($places[0])" })[0]
         if ($now.Node) { $now.At = 'source' }
@@ -46,6 +52,7 @@ function Read-AcrossLeftOne {
         $now.Vm = Get-MoveVM -Id "$($entry.id)" -Fqdn "$($now.Node.Fqdn)"
     }
     $now.Files = Get-AcrossLeftFolder -Now $now -To (@($nodes | Where-Object { "$($_.Name)" -eq "$($entry.toNode)" })[0])
+    $now.Old = @(Get-AcrossLeftOld -Now $now -From (@($nodes | Where-Object { "$($_.Name)" -eq "$($entry.fromNode)" })[0]))
     return $now
 }
 
@@ -61,27 +68,30 @@ function Read-AcrossLeft {
 function Get-AcrossOpenById {
     param($Scan)
     $open = @{}
-    foreach ($now in @($Scan.Left | Where-Object { $_ -and $_.At -eq 'unclear' })) {
+    foreach ($now in @($Scan.Left | Where-Object { $_ -and -not $_.Closed -and $_.At -ne 'other' -and -not $_.Clear })) {
         $open["$($now.Entry.id)"] = ("a run of this step began to move it on $($now.Entry.startedAt) and did not end: it is " +
             "$(Get-MoveWhereText -Where $now.Where) now. Look at it before it is moved again")
     }
     return $open
 }
 
-# What is left of such a move, one text for each thing: the VM is off and ran before, its cluster role is gone, a part
-# of its copy lies in the folder that it was to fill. None when nothing is left. After a later run that moved the same VM
-# only the folder counts: that run said the rest. A VM that is on this server now has no cluster role to miss.
+# What is left of such a move, one text for each thing: the VM is off and ran before, its cluster role is gone, a computer
+# that could not be asked for it, a part of its copy in the folder that it was to fill. None when nothing is left. After a
+# later run that moved the same VM the VM itself is not judged: that run said the rest. A VM that is on this server now has
+# no cluster role to miss.
 function Get-AcrossLeftItems {
     param($Now)
     $entry = $Now.Entry
     $items = @()
     if (-not $Now.Later -and @('source', 'destination', 'here') -contains $Now.At) {
         $state = "$($Now.Vm.State)"
+        if (-not $state) { $state = 'in a state that could not be read' }
         if ("$($entry.state)" -eq 'Running' -and $state -ne 'Running') { $items += "it is $($state.ToLowerInvariant()) (it ran before)" }
         $role = "it has no cluster role in $($entry.toCluster)"
         if ($Now.At -eq 'source') { $role = "its cluster role in $($entry.fromCluster) is gone (that run removed it)" }
         if ($Now.At -ne 'here' -and "$($entry.role)" -and -not $Now.Vm.IsClustered) { $items += $role }
     }
+    foreach ($name in @($Now.Where.Unread | Where-Object { $_ })) { $items += "$name could not be asked whether it is there too" }
     if ($Now.Files -eq 'files') { $items += "a part of its copy lies in $($entry.toFolder) on $($entry.toNode)" }
     if ($Now.Files -eq 'unread') { $items += "$($entry.toFolder) on $($entry.toNode) could not be looked at for a part of its copy" }
     return $items
@@ -90,7 +100,8 @@ function Get-AcrossLeftItems {
 # The warning for a VM of the list that such a run left: what it began, and what is left of that. The VM can be marked.
 function Get-AcrossLeftWarn {
     param($Scan, $Row)
-    foreach ($now in @($Scan.Left | Where-Object { $_ -and "$($_.Entry.id)" -eq "$($Row.id)" -and $_.At -ne 'unclear' })) {
+    $mine = @($Scan.Left | Where-Object { $_ -and "$($_.Entry.id)" -eq "$($Row.id)" -and -not $_.Closed })
+    foreach ($now in @($mine | Where-Object { $_.Clear -or $_.At -eq 'other' })) {
         $began = "an earlier run began to move it to $($now.Entry.toNode) on $($now.Entry.startedAt) and did not end"
         $items = @(Get-AcrossLeftItems -Now $now)
         if ($items.Count -gt 0) { "${began}: $($items -join '; ')" }
@@ -128,30 +139,60 @@ function Get-AcrossLeftCommands {
     return $run
 }
 
-# What can be done about such a move, as lines: move the VM now, or leave it where it is, with the commands; and what
-# its old cluster role carried, from the record (no other place holds that any more).
+# How such a VM is moved after all, when it is still on the cluster that it was to leave: in the list of this run, or of
+# one that names the two clusters the other way round.
+function Get-AcrossLeftGo {
+    param($Scan, $Now)
+    $entry = $Now.Entry
+    if ($Now.At -ne 'source' -or -not $Now.Clear) { return }
+    $go = 'To move it now: '
+    if ($Now.Files -eq 'files') {
+        $go += "delete the part of its copy in $($entry.toFolder) on $($entry.toNode) first (its check stops a move into a folder that holds files), then "
+    }
+    if ("$($Scan.From.Name)" -eq "$($entry.fromCluster)") { return "${go}mark it in the list." }
+    return "${go}start this step again, and name $($entry.fromCluster) as the cluster that the VMs leave."
+}
+
+# What is to be done first where a computer could not be asked, a planned VM is left, or the VM is on two places or on none.
+function Get-AcrossLeftFirst {
+    param($Scan, $Now)
+    $entry = $Now.Entry
+    $places = @(Get-MovePlaces -Where $Now.Where)
+    foreach ($name in @($Now.Where.Planned | Where-Object { $_ })) {
+        $node = @(@($Scan.From.Nodes) + @($Scan.To.Nodes) | Where-Object { "$($_.Name)" -eq "$name" })[0]
+        "To discard the planned VM on ${name}: $(Get-MovePlannedHandText -Id "$($entry.id)" -Fqdn "$($node.Fqdn)")"
+        $script:MovePlannedHandAfter
+    }
+    if (@($Now.Where.Unread | Where-Object { $_ }).Count -gt 0) {
+        "Start this step again when every computer answers. Do not start $($entry.name) before: it may run on one that could not be asked."
+    }
+    elseif ($places.Count -eq 0) {
+        "It was deleted, or it was moved to a place that this step does not ask. Its files may lie in $($entry.fromFolder) on $($entry.fromNode), " +
+        "or in $($entry.toFolder) on $($entry.toNode)."
+    }
+    if ($places.Count -gt 1) { "Look at each of them before one is started: it was to go from $($entry.fromNode) to $($entry.toNode)." }
+}
+
+# What can be done about such a move, as lines: what comes first, then move the VM now, or leave it where it is, with the
+# commands; and what its old cluster role carried, from the record (no other place holds that any more).
 function Get-AcrossLeftDo {
     param($Scan, $Now)
     $entry = $Now.Entry
-    $clear = "delete the part of its copy in $($entry.toFolder) on $($entry.toNode)"
-    if ($Now.At -eq 'source') {
-        $first = 'To move it now: '
-        if ($Now.Files -eq 'files') { $first += "$clear first (its check stops a move into a folder that holds files), then " }
-        "${first}mark it in the list."
-    }
+    Get-AcrossLeftFirst -Scan $Scan -Now $Now
+    Get-AcrossLeftGo -Scan $Scan -Now $Now
     if ($Now.Later -or @('source', 'destination', 'here') -notcontains $Now.At) { return }
+    if (@($Now.Where.Unread | Where-Object { $_ }).Count -gt 0) { return }
     $run = @(Get-AcrossLeftCommands -Scan $Scan -Now $Now)
     $there = 'this server'
     if ($Now.Node) { $there = "$($Now.Node.Name)" }
     if ($run.Count -gt 0) { "To leave it on ${there}: $($run -join '; ')" }
     if ($Now.At -ne 'here' -and $run.Count -gt 0 -and $entry.group) { "Its old cluster role carried: $(Get-MoveGroupCarries -Group $entry.group)." }
-    if ($Now.At -eq 'destination') {
-        "Its old disk files may still lie in $($entry.fromFolder) on $($entry.fromNode): look there once you have seen the VM work."
-    }
+    $old = Get-AcrossOldSaid -Now $Now
+    if ($old) { $old }
 }
 
-# The lines of such a move, or none when nothing is left of it: then its entry is closed in the record, and one line
-# says so. A move between two other clusters is only named.
+# The lines of such a move. When nothing is left of it, its entry is closed in the record, and one line says so. A move
+# between two other clusters is only named.
 function Write-AcrossLeftOne {
     param($Scan, $Now)
     $entry = $Now.Entry
@@ -161,12 +202,7 @@ function Write-AcrossLeftOne {
         if (-not $Now.Later) { Write-Line 'WARN' "$head $say" }
         return
     }
-    if (@(Get-AcrossLeftItems -Now $Now).Count -eq 0 -and $Now.At -ne 'unclear') {
-        $Now.Closed = $true
-        Close-AcrossEntry -Entry $entry -Result "cut off; nothing of it is left: it is $(Get-MoveWhereText -Where $Now.Where)"
-        Write-Line 'WARN' "$head It is $(Get-MoveWhereText -Where $Now.Where) now, and nothing of that move is left: its entry in the record is closed."
-        return
-    }
+    if ($Now.Clear -and @(Get-AcrossLeftItems -Now $Now).Count -eq 0) { Close-AcrossLeft -Now $Now -Head $head; return }
     Write-Line 'WARN' "$head $(Get-AcrossLeftSaid -Now $Now)."
     foreach ($line in @(Get-AcrossLeftDo -Scan $Scan -Now $Now)) { Write-LineCommand 'INFO' "$line" }
 }

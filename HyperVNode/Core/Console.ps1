@@ -67,7 +67,7 @@ function Write-Line {
 function Write-LineCommand {
     param([string]$Status, [string]$Text)
     $width = Get-ConsoleWidth
-    $at = [regex]::Match($Text, ': (?=(Add|Get|Start)-[A-Z][A-Za-z]+ -)')
+    $at = [regex]::Match($Text, ': (?=(\$s = )?(Add|Get|Start)-[A-Z][A-Za-z]+ -)')
     if ($width -eq 0 -or -not $at.Success -or $Text.Length + 8 -le $width) { Write-Line $Status $Text; return }
     $command = $Text.Substring($at.Index + 2)
     Write-Line $Status $Text.Substring(0, $at.Index + 1)

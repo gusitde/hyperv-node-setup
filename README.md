@@ -617,9 +617,11 @@ a server in the field, and each is a line that the wizard reads before it acts:
     VM off and without its cluster role. The first page now says so in the line of step 16 ("broken off: the
     move of <VM> did not end"), and the scan (task 16.2, also when no VM is left to mark), the page and the list
     say what is left of it, with the commands that put it right: start the VM, give it its role back, remove the
-    part of the copy. That stays so until it is put right, or a later run has moved the VM: a second try that
-    fails hides nothing. A VM that is not moved then is offered back to the care of its cluster. Before a copy
-    starts, the task says what a closed window would leave behind.
+    part of the copy. That stays so until it is put right, or a later run has moved the VM and left nothing
+    open: a second try that fails, or that leaves the VM off, hides nothing. The scan asks once for each such
+    move whether it is settled as it is, for a VM that was deleted, say: a yes ends the warning. A VM that is
+    not moved then is offered back to the care of its cluster. Before a copy starts, the task says what a
+    closed window would leave behind.
   - **What the old cluster role carried is written down.** A VM gets a new role on the new cluster. The task
     and the record name what the old one carried (priority, preferred owners, anti-affinity, failover
     settings), and the step says what is to be set again by hand.

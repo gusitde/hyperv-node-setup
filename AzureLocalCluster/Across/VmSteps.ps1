@@ -26,7 +26,7 @@ function New-AcrossVmCtx {
         Chosen = $Run.Chosen; Plan = $null; Role = $null; Reasons = @(); Entry = $null; RoleRemoved = $false; Started = $false; Seconds = 0
         StateBefore = "$($Row.state)"; Name = "$($Row.name)"; Id = "$($Row.id)"; Moved = $false; CareOn = $false; Where = $null
         BeatBefore = ''; FromFolder = ''; Verified = $false; KeptLeft = $null; Folders = @(); Shut = ($Run.Shut -ne $false); NotSet = @()
-        IpsBefore = @(); Answer = ''; NetLost = ''; Cut = $null; RoleLost = $false }
+        IpsBefore = @(); Answer = ''; NetLost = ''; Cut = $null; RoleLost = $false; Runs = $false }
 }
 
 # Why a task after V.1 is left out, or '': task V.1 did not read the VM, or it found what stops the move.

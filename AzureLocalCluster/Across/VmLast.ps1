@@ -61,8 +61,9 @@ function Test-AcrossStarted {
     param($Ctx)
     $to = "$($Ctx.Scan.Node.Name)"
     $state = "$((Get-MoveVM -Id $Ctx.Id -Fqdn "$($Ctx.Scan.Node.Fqdn)").State)"
+    $Ctx.Runs = ($state -eq 'Running')
     $good = "$($Ctx.Name) runs on $to now; its network is not checked"
-    return (New-StepCheck -Ok ($state -eq 'Running') -Good $good -Bad "$($Ctx.Name) is $state on $to, it does not run")
+    return (New-StepCheck -Ok $Ctx.Runs -Good $good -Bad "$($Ctx.Name) is $state on $to, it does not run")
 }
 
 # V.7: the old disk files on the node that the VM came from, which the move by copy kept there. Deleted after the

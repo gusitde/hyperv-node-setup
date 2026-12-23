@@ -85,7 +85,7 @@ Describe 'Step 16: what is said of a VM is true for it' {
     # measured by the question and the text of the task.
     It 'S-ACROSS-40: a VM that a move that was cut off had shut down is not called off on purpose' {
         Set-AcrossCutOff
-        $null = Invoke-AcrossRun -Answers 'y', 'y', 'y', 'y', 'y', 'yes'
+        $null = Invoke-AcrossRun -Answers '', 'y', 'y', 'y', 'y', 'y', 'yes'
         $asked = Get-AcrossAsked
         $asked | Should -Match 'APP-VM-01 ran until the move of 2026-12-20T10:00:00Z was cut off: start it on AZN-01 of AZL-NEW now\?'
         $asked | Should -Match 'Why: that run had shut it down for its copy\.'
@@ -93,7 +93,7 @@ Describe 'Step 16: what is said of a VM is true for it' {
         @($global:HVAcross.Calls) | Should -Contain 'start APP-VM-01'
         Reset-Across
         Set-AcrossCutOff -State 'Off'
-        $null = Invoke-AcrossRun -Answers 'y', 'y', 'y', 'y', '', ''
+        $null = Invoke-AcrossRun -Answers '', 'y', 'y', 'y', 'y', '', ''
         Get-AcrossAsked | Should -Match 'APP-VM-01 was off before its move: start it on AZN-01 of AZL-NEW now\?'
         Get-AcrossAsked | Should -Match 'Why: a VM that is off may be off on purpose'
         Reset-Across

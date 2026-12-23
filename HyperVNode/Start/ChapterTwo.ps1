@@ -29,16 +29,22 @@ function Get-ChapterTwoPageLine {
     return "Step $Key of chapter 2: its file cannot be read (copy the folder AzureLocalCluster from the zip again)"
 }
 
-# Whether an entry of the record of step 16 says that its run moved the VM, and that no task failed on the way.
+# What a run that moved a VM can leave open, in the words of its entry (Across/VmEnd.ps1 writes them): a task that failed
+# on the way, a VM that is still off because of a run that was cut off, and one that no cluster cares for.
+$script:MoveOpenWords = @('*; task * failed: *', '*; it is still *: it ran until the run of * was cut off*', '*; it is WITHOUT the care of *')
+
+# Whether an entry of the record of step 16 says that its run moved the VM and left nothing open.
 function Test-MoveSettled {
     param($Entry)
-    return ([bool]"$($Entry.endedAt)" -and "$($Entry.result)" -like 'moved by copy*' -and "$($Entry.result)" -notlike '*; task * failed: *')
+    $said = "$($Entry.result)"
+    if (-not "$($Entry.endedAt)" -or $said -notlike 'moved by copy*') { return $false }
+    return (@($script:MoveOpenWords | Where-Object { $said -like $_ }).Count -eq 0)
 }
 
 # The entries of the record of step 16 that still say "started": a run that was cut off left them. Each comes with
 # whether a later run of that step moved the same VM (Later): what the VM is then, that run left, and it said so. A later
-# run that did not move it, or whose move failed on the way, settles nothing: the VM may still be off and without its
-# role because of the first one. $Moves: the entries in the order of the file.
+# run that did not move it, or that left something open, settles nothing: the VM may still be off and without its role
+# because of the first one. $Moves: the entries in the order of the file.
 function Get-MovesCutOff {
     param([object[]]$Moves)
     $all = @($Moves | Where-Object { $_ })

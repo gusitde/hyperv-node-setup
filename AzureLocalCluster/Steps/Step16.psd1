@@ -54,7 +54,8 @@
                 'runs; every VM of the old one with its memory, its disks, its cards and its cluster role.',
                 'Then the place on the new one is chosen by number: a node, and a workload volume. Every VM',
                 'is judged against that place, and the lines X-1 to X-8 say whether the two systems and the',
-                'place are fit for a move.'
+                'place are fit for a move. When an earlier run was cut off, it says what is left of that',
+                'move, and asks whether the move is settled as it is.'
             )
             Why = @(
                 'no VM is marked, and none is moved, on a guess: the report and every move are made from what',

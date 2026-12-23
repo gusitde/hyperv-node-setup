@@ -98,13 +98,17 @@ $script:PlacementReadScript = {
     return $look
 }
 
-# Runs on a node: ends the task if it still works, and takes it and its files away.
+# Runs on a node: ends the task if it still works, and takes it and its files away. Returns the answer that it had written
+# by then, or '': a command that ends right at the time limit has ended all the same.
 $script:PlacementEndScript = {
     param([string]$Id, [string]$File)
     Stop-ScheduledTask -TaskName $Id -ErrorAction SilentlyContinue
+    $answer = ''
+    if ([System.IO.File]::Exists($File)) { $answer = [System.IO.File]::ReadAllText($File) }
     Unregister-ScheduledTask -TaskName $Id -Confirm:$false -ErrorAction SilentlyContinue
     Remove-Item -LiteralPath $File, "$File.new" -Force -ErrorAction SilentlyContinue
     if (Get-ScheduledTask -TaskName $Id -ErrorAction SilentlyContinue) { throw "the task $Id is still there" }
+    return $answer
 }
 
 # The seconds that a clock has run.
@@ -152,15 +156,17 @@ function Get-PlacementResultText {
     return (' (Windows: task {0}, result 0x{1:X})' -f "$($Look.State)".ToLowerInvariant(), [int64]"$($Look.Result)")
 }
 
-# Ends the task on the node and takes it away. Returns whether that was done; when it was not, a line says so.
+# Ends the task on the node and takes it away. Returns @{ Ended; Answer }: whether that was done (when it was not, a line
+# says so), and the answer that the task had written by then, or ''.
 function Complete-PlacementTask {
     param([string]$Via, [string]$Id, [string]$File)
-    try { $null = Invoke-ChapterTwoOnServer -Server $Via -Script $script:PlacementEndScript -Arguments @($Id, $File) -Seconds 60; return $true }
+    $with = @{ Server = $Via; Script = $script:PlacementEndScript; Arguments = @($Id, $File); Seconds = 60 }
+    try { return @{ Ended = $true; Answer = "$(Invoke-ChapterTwoOnServer @with)" } }
     catch { $null = $_ }
     $said = "The task $Id could not be taken away on ${Via}. Windows removes it there by itself, at the latest " +
         "$($script:PlacementMinutes + 5) minutes after its start; until then Windows holds the password for it."
     Write-ChapterTwoWrapped -Status 'WARN' -Text $said
-    return $false
+    return @{ Ended = $false; Answer = '' }
 }
 
 # Runs one of the two scripts above as a task on $Via, under the account that was typed. Returns the nodes that are in
@@ -178,9 +184,10 @@ function Invoke-PlacementTask {
         $null = Invoke-ChapterTwoOnServer -Server $Via -Script $script:PlacementStartScript -Arguments $with
         $answer = Wait-PlacementTask -Via $Via -Id $id -File $file
     }
-    finally { $ended = Complete-PlacementTask -Via $Via -Id $id -File $file }
+    finally { $end = Complete-PlacementTask -Via $Via -Id $id -File $file }
+    if (-not $answer) { $answer = $end.Answer }
     $late = "Microsoft's command did not end within $script:PlacementMinutes minutes"
-    if (-not $answer -and $ended) { throw "$late, and was ended" }
+    if (-not $answer -and $end.Ended) { throw "$late, and was ended" }
     if (-not $answer) { throw "$late, and could not be ended: it may still work on $Via" }
     $said = $answer | ConvertFrom-Json
     if ("$($said.Error)") { throw "$($said.Error)" }
