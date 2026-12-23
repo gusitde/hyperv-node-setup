@@ -1,13 +1,15 @@
 # The end of a move that an earlier run of step 16 began and did not end (Across/Left.ps1): when its entry in the record
 # is closed, and with which words. It is closed by itself once nothing is left of the move but old disk files, which are
 # named then, as task V.7 names those that it leaves. What only a person can know closes it by an answer: that the VM was
-# deleted, or is to stay off. An entry that nobody can close would be said for ever, and then nobody reads it any more: so
-# the question also comes for a cluster that does not answer any more. It does not come for a VM that is registered twice:
-# nothing about that is settled. Nothing is changed for the VM here.
+# deleted, or is to stay off. A VM whose move is closed is offered like any other: so the question comes only when it is known
+# where the VM is. It does not come while a node was not asked, nor for a VM that is registered twice: the VM would be moved
+# again, and could run twice. A node that is gone for good is taken out of its cluster, and then nobody waits for it. For a
+# cluster that does not answer any more the question comes in words of its own, or its moves would stay open for ever: what
+# runs there, only a person can know then. Nothing is changed for the VM here.
 
 # What a yes and a no to that question mean.
-$script:AcrossEndedWords = @('Yes: its entry in the record is closed, and no run and no page names it again. Nothing else is changed.',
-    'No (Enter): the VM is still to be moved, started or put back, or you do not know.')
+$script:AcrossEndedWords = @('Yes: its entry in the record is closed, and no run and no page names it again. Nothing else is changed: the VM is one like',
+    'any other then, and it can be moved again.', 'No (Enter): the VM is still to be moved, started or put back, or you do not know.')
 # What an entry of version 2.7.0 leaves to a person: it does not say what the old role carried.
 $script:AcrossOnlyName = ('only the name of its old cluster role was noted: look at the priority, the preferred owners, the anti-affinity and the ' +
     'failover settings of its role')
@@ -58,10 +60,16 @@ function Get-AcrossLeftNotSet {
     return "$text (the old owners are nodes of $($Now.Entry.fromCluster))"
 }
 
+# That text as the start of a sentence.
+function Get-AcrossSetSaid {
+    param($Now)
+    return "$("$($Now.Set)".Substring(0, 1).ToUpperInvariant())$("$($Now.Set)".Substring(1))"
+}
+
 # How the entry of a move ends of which nothing is left, for the record: where the VM is, where its old disk files are or
-# may be, and what is to be set again on its role ($Set).
+# may be, and what is to be set again on its role.
 function Get-AcrossLeftResult {
-    param($Now, [string[]]$Kept, [string]$Set)
+    param($Now, [string[]]$Kept)
     $entry = $Now.Entry
     $text = "cut off; nothing of it is left: it is $(Get-MoveWhereText -Where $Now.Where)"
     if (Get-AcrossOldSaid -Now $Now) {
@@ -69,54 +77,64 @@ function Get-AcrossLeftResult {
         if ($Kept.Count -gt 0) { $old = "its old disk files stay on $($entry.fromNode): $($Kept -join '; ')" }
         $text = "cut off once it was moved: it is $(Get-MoveWhereText -Where $Now.Where); $old"
     }
-    if ($Set) { $text += "; $Set" }
+    if ($Now.Set) { $text += "; $($Now.Set)" }
     return $text
 }
 
 # Closes the entry of a move of which nothing is left, and says so in one line, with what is still to be done by hand. A
 # record that cannot be written leaves the entry open, and the line says that.
 function Close-AcrossLeft {
-    param($Scan, $Now, [string]$Head)
+    param($Now, [string]$Head)
     $old = Get-AcrossOldSaid -Now $Now
-    $set = Get-AcrossLeftNotSet -Scan $Scan -Now $Now
     $kept = @($Now.Old | Where-Object { $_ } | ForEach-Object { $_.Path })
     $rest = 'nothing of that move is left'
     if ($old) { $rest = 'nothing else of that move is left' }
-    $Now.Closed = [bool](Close-AcrossEntry -Entry $Now.Entry -Result (Get-AcrossLeftResult -Now $Now -Kept $kept -Set $set) -Kept $kept)
+    $Now.Closed = [bool](Close-AcrossEntry -Entry $Now.Entry -Result (Get-AcrossLeftResult -Now $Now -Kept $kept) -Kept $kept)
     $end = 'its entry in the record is closed'
     if (-not $Now.Closed) { $end = 'its entry in the record stays open' }
-    if ($set) { $end += ". $($set.Substring(0, 1).ToUpperInvariant())$($set.Substring(1))" }
+    if ($Now.Set) { $end += ". $(Get-AcrossSetSaid -Now $Now)" }
     Write-Line 'WARN' "$Head It is $(Get-MoveWhereText -Where $Now.Where) now, and ${rest}: $end. $old".TrimEnd()
 }
 
-# Asks for each move that is still open after it was said whether it is settled as it is, and closes the entry after a
-# yes. Enter is no. Not asked for a VM that is registered twice. Task 16.2 is left out in a session that cannot ask.
+# Asks whether the move of an entry is settled, and closes the entry after a yes; $Said goes into its result, with the old disk
+# files that are still there ($Kept). Enter is no. Returns whether the entry is closed now.
+function Confirm-AcrossSettled {
+    param($Entry, [string]$Ask, [string[]]$Why, [string]$Said, [string[]]$Kept = @())
+    if (-not (Read-YesNo -Question $Ask -Why $Why)) { return $false }
+    if (-not (Close-AcrossEntry -Entry $Entry -Result "cut off; settled by an answer: $Said" -Kept $Kept)) { return $false }
+    Write-Line 'OK' "The entry of $($Entry.name) in the record is closed."
+    return $true
+}
+
+# Asks that for each move that is still open after it was said, when it is known where its VM is (Known: Across/Left.ps1). Task 16.2 is
+# left out in a session that cannot ask.
 function Confirm-AcrossLeftEnded {
     param($Scan)
-    foreach ($now in @($Scan.Left | Where-Object { $_ -and -not $_.Closed -and ($_.At -ne 'other' -or -not $_.Later) })) {
-        if (@(Get-MovePlaces -Where $now.Where).Count -gt 1) { continue }
-        $entry = $now.Entry
-        $ask = "Is the move of $($entry.name) that began on $($entry.startedAt) settled as it is?"
-        if (-not (Read-YesNo -Question $ask -Why $script:AcrossEndedWords)) { continue }
-        $said = ''
-        if ($now.At -ne 'other') { $said = ": $(Get-AcrossLeftSaid -Now $now)" }
+    foreach ($now in @($Scan.Left | Where-Object { $_ -and -not $_.Closed -and $_.Known })) {
+        $said = Get-AcrossLeftSaid -Now $now
+        if ($now.Set) { $said += "; $($now.Set)" }
         $kept = @($now.Old | Where-Object { $_ } | ForEach-Object { $_.Path })
-        $now.Closed = [bool](Close-AcrossEntry -Entry $entry -Result "cut off; settled by an answer$said" -Kept $kept)
-        if ($now.Closed) { Write-Line 'OK' "The entry of $($entry.name) in the record is closed." }
+        $ask = "Is the move of $($now.Entry.name) that began on $($now.Entry.startedAt) settled as it is?"
+        $now.Closed = Confirm-AcrossSettled -Entry $now.Entry -Ask $ask -Why $script:AcrossEndedWords -Said $said -Kept $kept
     }
 }
 
-# The same question before task 16.2 ends because a cluster ($Name) cannot be read: for each move to it or from it that an
-# earlier run left open. A cluster that was taken down never answers again, and its moves would stay open for ever.
+# The same before task 16.2 ends because a cluster cannot be read ($Name: the cluster, or a node of it): for each move to it or
+# from it that an earlier run left open. A cluster that was taken down never answers again, and its moves would stay open for
+# ever. Nobody but a person knows what runs there: the question says so.
 function Confirm-AcrossLeftUnread {
     param([string]$Name)
     $short = ("$Name" -split '\.')[0]
-    $open = @(Get-MovesCutOff -Moves @((Read-AcrossRecord).Moves) | Where-Object { -not $_.Later })
-    $left = @()
-    foreach ($entry in @($open | ForEach-Object { $_.Entry } | Where-Object { @("$($_.fromCluster)", "$($_.toCluster)") -contains $short })) {
+    foreach ($entry in @(Get-MovesCutOff -Moves @((Read-AcrossRecord).Moves) | Where-Object { -not $_.Later } | ForEach-Object { $_.Entry })) {
+        $cluster = ''
+        if (@("$($entry.fromCluster)", "$($entry.fromNode)") -contains $short) { $cluster = "$($entry.fromCluster)" }
+        if (@("$($entry.toCluster)", "$($entry.toNode)") -contains $short) { $cluster = "$($entry.toCluster)" }
+        if (-not $cluster) { continue }
         Write-Line 'WARN' ("An earlier run began to move $($entry.name) from $($entry.fromNode) to $($entry.toNode) on $($entry.startedAt) and did " +
-            "not end. $short could not be read now, so this step cannot say what is left of it.")
-        $left += @{ Entry = $entry; Later = $false; Closed = $false; At = 'other'; Where = $null; Old = @() }
+            "not end. $cluster could not be read now, so this step cannot say what is left of it.")
+        $why = @("Yes: $cluster is gone, or you have looked there. The entry in the record is closed, and this step offers the VM again.",
+            "No (Enter): $cluster comes back, or you do not know. One VM must never run twice.")
+        $ask = "Is it certain that $($entry.name) does not run on $cluster, and is that move settled?"
+        $null = Confirm-AcrossSettled -Entry $entry -Ask $ask -Why $why -Said "$cluster could not be read"
     }
-    Confirm-AcrossLeftEnded -Scan @{ Left = $left }
 }

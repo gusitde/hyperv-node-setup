@@ -32,7 +32,7 @@ function New-AcrossPutBackStep {
         What = @("makes the cluster role of $($Ctx.Name) in $from again, under the name it had. The VM is not stopped by this.")
         Why = @("$(Get-AcrossRoleWhy -Ctx $Ctx): without a role $from does not start it again when its node fails.")
         Risk = @('the role gets the defaults of the cluster: priority, preferred owners and the failover settings are set again by hand.',
-            'After the task, the wizard names each of them that the new role does not carry over.') }
+            'After the task, the wizard names each of them that the new role does not carry over.') + @(Get-AcrossTwiceRisk -Where $Ctx.Where) }
     $step.Action = { param($c, $s) Add-ClusterVMRole -Cluster "$($c.Scan.From.Address)" -Id $c.Id -Name (Get-AcrossRoleName -Ctx $c) }
     $step.Check = { param($c, $s) Test-AcrossPutBack -Ctx $c }
     return (New-FlowStep @step)
@@ -89,6 +89,7 @@ function Close-AcrossMoved {
     $kept = @($Ctx.KeptLeft | Where-Object { $_ })
     if ($null -eq $Ctx.KeptLeft) { $kept = @($Ctx.Plan.Kept | Where-Object { $_ }) }
     if ($kept.Count -gt 0) { $text += "; its old disk files stay on $($Ctx.Node.Name): $($kept -join '; ')" }
+    $text += Get-MoveOthersText -Others $Ctx.Where.Unasked
     if ($Ctx.Entry) { $null = Close-AcrossEntry -Entry $Ctx.Entry -Result $text -Seconds $Ctx.Seconds -Kept $kept }
     Add-AcrossResult -Run $Run -Name $Ctx.Name -On "$($Ctx.Scan.Node.Name)" -Kind $kind -Text $text -Seconds $Ctx.Seconds
 }
@@ -103,7 +104,7 @@ function Close-AcrossStayed {
     if ($Word -like 'task * failed*') { $kind = 'failed' }
     $care = Restore-AcrossCare -Ctx $Ctx
     if ($care -like '*WITHOUT*' -and $Ctx.RoleRemoved) { $kind = 'failed' }
-    $text += $care + (Get-AcrossOffEnd -Ctx $Ctx)
+    $text += $care + (Get-AcrossOffEnd -Ctx $Ctx) + (Get-MoveOthersText -Others $Ctx.Where.Unasked)
     if ($Ctx.Entry) { $null = Close-AcrossEntry -Entry $Ctx.Entry -Result $text }
     Add-AcrossResult -Run $Run -Name $Ctx.Name -On "$($Ctx.Node.Name)" -Kind $kind -Text $text -Why @($Ctx.Reasons)
 }
@@ -115,13 +116,12 @@ function Complete-AcrossVm {
     param($Run, $Ctx, $Flow)
     $word = Get-AcrossFlowWord -Rows @($Flow.Rows)
     $where = Find-AcrossVm -Scan $Ctx.Scan -Id $Ctx.Id
+    $Ctx.Where = $where
     $places = @(Get-MovePlaces -Where $where)
     $clear = ($places.Count -eq 1 -and @($where.Unread).Count -eq 0)
     if ($clear -and "$($places[0])" -eq "$($Ctx.Scan.Node.Name)") { Close-AcrossMoved -Run $Run -Ctx $Ctx -Word $word; return }
     if ($clear -and "$($places[0])" -eq "$($Ctx.Node.Name)") { Close-AcrossStayed -Run $Run -Ctx $Ctx -Word $word; return }
-    $said = "$($Ctx.Name) is $(Get-MoveWhereText -Where $where)"
-    if (@($where.Unread).Count -gt 0) { $said += "; not asked: $(@($where.Unread) -join ', ')" }
-    $said += Get-MoveOthersText -Others $where.Unasked
+    $said = "$($Ctx.Name) is $(Get-MoveWhereText -Where $where)$(Get-AcrossMuteEnd -Where $where)"
     Write-Line 'WARN' "$said. Look for it before anything else is done with it."
     $kind = 'no'
     if ($Ctx.RoleRemoved -or $Ctx.Started -or $places.Count -gt 1) { $kind = 'failed' }

@@ -19,6 +19,34 @@ function global:Set-HVAcrossState {
     foreach ($cluster in @($global:HVAcross.Clusters.Values)) { @($cluster.Nodes | Where-Object { $_.Name -eq $Node }) | ForEach-Object { $_.State = $State } }
 }
 
+# One run of the tasks 16.2, 16.3 and 16.4 with these answers alone: one that the run before did not take is not left over. Its lines,
+# its questions and the results in the record as texts: the lines and the questions are those of the last run.
+function global:Invoke-HVAcrossRun {
+    param([string[]]$Answers = @())
+    $global:HVLines.Clear(); $global:HVConsole.Clear(); $global:HVAnswers.Clear(); $global:HVAcross.Asked = 0
+    return (Invoke-HVEntryRun -Key 16 -Ids '16.2', '16.3', '16.4' -Answers $Answers)
+}
+function global:Get-HVAcrossText { return (($global:HVLines -join ' ') -replace '\s+', ' ') }
+function global:Get-HVAcrossAsked { return (($global:HVConsole -join ' ') -replace '\s+', ' ') }
+function global:Get-HVAcrossResults { return (@(Get-HVAcrossRecord | ForEach-Object { "$($_.result)" }) -join ' | ') }
+
+# The nodes of a cluster with the states that it shows now (Get-ClusterNode): a state can change after the scan has read it.
+function global:Get-HVAcrossStates {
+    param([string]$Cluster)
+    foreach ($node in @($global:HVAcross.Clusters[(Get-HVAcrossKey -Cluster $Cluster)].Nodes)) { [pscustomobject]@{ Name = $node.Name; State = $node.State } }
+}
+
+# The VMs of one node with the places that each of them uses (Get-AcrossNodeVms), or the error of a node that is mute (Mute).
+function global:Get-HVAcrossUsers {
+    param([string]$Fqdn)
+    $node = Get-HVAcrossNodeName $Fqdn
+    if ($global:HVAcross.Mute -contains $node) { throw 'The RPC server is unavailable.' }
+    foreach ($row in @($global:HVAcross.Rows | Where-Object { "$($_.computer)" -eq $node })) {
+        $paths = @("$($row.path)") + @($row.files | ForEach-Object { @("$($_.Path)") + @($_.Parents) })
+        @{ Id = "$($row.id)"; Name = "$($row.name)"; Paths = @($paths | Where-Object { $_ }) }
+    }
+}
+
 # Writes the record of step 16 with these entries.
 function global:Save-HVAcrossMoves {
     param([object[]]$Moves)

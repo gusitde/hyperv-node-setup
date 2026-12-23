@@ -31,8 +31,7 @@ function Set-AcrossStartRisk {
     param($Ctx, $Step)
     $left = Get-AcrossStartLeftOut -Ctx $Ctx
     if ($left) { return $left }
-    $blind = @(Get-AcrossUnaskedSaid -Unasked $Ctx.Where.Unasked)
-    if ($blind.Count -gt 0) { $Step.Risk = @($Step.Risk) + @("$($blind -join '; '): one VM must never run twice.") }
+    $Step.Risk = @($Step.Risk) + @(Get-AcrossTwiceRisk -Where $Ctx.Where)
     return ''
 }
 
@@ -110,7 +109,9 @@ function Get-AcrossOldRisk {
 }
 
 # Completes task V.7 before its head is shown: each old file as it is now, with its size, the risk and the command.
-# Returns why the task is left out, or ''. The files of a VM that was not moved are no old files: they are the VM.
+# Returns why the task is left out, or ''. The files of a VM that was not moved are no old files: they are the VM. A file
+# that a VM of the old cluster still uses is not old either: another VM can have it as its disk, or a disk that stands on it.
+# A node of that cluster that did not say what its VMs use is a risk of the task.
 function Set-AcrossOldText {
     param($Ctx, $Step)
     $left = Get-AcrossAfterLeftOut -Ctx $Ctx
@@ -124,7 +125,9 @@ function Set-AcrossOldText {
     $Step.What = @("deletes the $($there.Count) old disk file(s) of $($Ctx.Name) on $($Ctx.Node.Name) that its move kept:") +
         @($there | ForEach-Object { "$($_.Path) ($(Format-MoveFileSize $_.Bytes))" }) +
         @("Then the folders of $($Ctx.Name) there that they leave empty. Nothing else is touched.")
-    $Step.Risk = @(Get-AcrossOldRisk -Ctx $Ctx)
+    $use = Read-AcrossUsers -Cluster $Ctx.Scan.From -Where (Find-AcrossVm -Scan $Ctx.Scan -Id $Ctx.Id) -Places @($there | ForEach-Object { "$($_.Path)" })
+    if ($use.Vms.Count -gt 0) { return "$(Get-AcrossUserText -Vms $use.Vms) still uses one of them: the old disk files stay on $($Ctx.Node.Name)" }
+    $Step.Risk = @(Get-AcrossOldRisk -Ctx $Ctx) + @($use.Dark | ForEach-Object { "${_}: a VM there may still use these files." })
     $Step.Command = @($there | ForEach-Object { "Remove-Item -LiteralPath $(ConvertTo-QuotedLiteral "$($_.Open)") -Force" }) -join '; '
     return ''
 }

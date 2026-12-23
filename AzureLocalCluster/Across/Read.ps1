@@ -44,13 +44,30 @@ function Get-AcrossUsable {
     return @($Cluster.Nodes | Where-Object { $_ -and -not "$($_.Why)" })
 }
 
+# The state of every node of both clusters, read again: a node that was down at the scan may be up by now, and run a VM. A node
+# whose state has changed is read anew. A cluster that does not say it now leaves what was read before.
+function Read-AcrossStates {
+    param($Scan)
+    foreach ($cluster in @($Scan.From, $Scan.To)) {
+        try { $now = @(Get-ClusterNode -Cluster "$($cluster.Address)" -ErrorAction Stop) } catch { continue }
+        foreach ($node in @($cluster.Nodes | Where-Object { $_ })) {
+            $state = "$(@($now | Where-Object { "$($_.Name)" -eq "$($node.Name)" })[0].State)"
+            if (-not $state -or $state -eq "$($node.State)") { continue }
+            $new = New-AcrossNode -Found @{ Name = "$($node.Name)"; Fqdn = "$($node.Fqdn)"; State = $state }
+            foreach ($key in @($new.Keys)) { $node[$key] = $new[$key] }
+        }
+    }
+}
+
 # Where a VM is now (Find-MoveVM), asked on this server and on the nodes of both clusters. The nodes that take no part in a
 # move are asked too: on a node that its cluster shows as paused, or whose files this server does not reach, a VM can lie, and
 # run, all the same, and one VM must never run twice. A node that its cluster shows as down is not asked, nor one that is up
-# and could not be read. Unread names who takes part and did not answer; Unasked (@{ Name; Why } each) holds every other node
-# that was not asked or did not answer: whoever reads the result says so.
+# and could not be read; the state that counts is the one of now (Read-AcrossStates). Unread names who takes part and did not
+# answer; Unasked (@{ Name; Why } each) holds every other node that was not asked or did not answer: whoever reads the result
+# says so.
 function Find-AcrossVm {
     param($Scan, [string]$Id)
+    Read-AcrossStates -Scan $Scan
     $nodes = @(@($Scan.From.Nodes) + @($Scan.To.Nodes) | Where-Object { $_ })
     $silent = { param($node) "$($node.State)" -eq 'Down' -or ("$($node.State)" -eq 'Up' -and -not $node.Facts.Known) }
     $mute = @($nodes | Where-Object { & $silent $_ } | ForEach-Object { "$($_.Name)" })
@@ -67,6 +84,44 @@ function Find-AcrossVm {
 function Get-AcrossUnaskedSaid {
     param([object[]]$Unasked)
     foreach ($node in @($Unasked | Where-Object { $_ })) { "whether it is on $($node.Name) is not known ($($node.Why))" }
+}
+
+# The clusters that have a role for a VM which none of their nodes shows (@{ Cluster; Name; Why } each; $Where: Find-AcrossVm). A
+# role that was stopped as a whole takes its VM out of Hyper-V (measured on a real Azure Local system): its files are there, no
+# node names it, and it is there again, and can run, once the role is started. Why: the cluster could not be asked for a role
+# of the VM.
+function Get-AcrossHeld {
+    param($Scan, [string]$Id, $Where)
+    foreach ($cluster in @($Scan.From, $Scan.To)) {
+        if (@($cluster.Nodes | Where-Object { $_ -and @($Where.Nodes) -contains "$($_.Name)" }).Count -gt 0) { continue }
+        $role = Get-MoveRoleState -Cluster "$($cluster.Address)" -Id $Id -Vm $null
+        if ("$($role.State)" -ne 'none') { @{ Cluster = "$($cluster.Name)"; Name = "$($role.Group.Name)"; Why = "$($role.Why)" } }
+    }
+}
+
+# These clusters, each as a sentence without its full stop.
+function Get-AcrossHeldSaid {
+    param([object[]]$Held)
+    foreach ($one in @($Held | Where-Object { $_ })) {
+        if ("$($one.Why)") { "whether $($one.Cluster) has a cluster role for it could not be read ($("$($one.Why)".TrimEnd('.')))"; continue }
+        "$($one.Cluster) has a cluster role for it ('$($one.Name)') and shows it on no node: that role is stopped"
+    }
+}
+
+# Who could not be asked for a VM, as the end of a sentence that says where it is, or ''.
+function Get-AcrossMuteEnd {
+    param($Where)
+    $end = ''
+    $unread = @($Where.Unread | Where-Object { $_ })
+    if ($unread.Count -gt 0) { $end = "; not asked: $($unread -join ', ') (no answer)" }
+    return "$end$(Get-MoveOthersText -Others $Where.Unasked)"
+}
+
+# The risk of whatever puts a VM to work again while a node could not be asked for it, or nothing.
+function Get-AcrossTwiceRisk {
+    param($Where)
+    $blind = @(Get-AcrossUnaskedSaid -Unasked $Where.Unasked)
+    if ($blind.Count -gt 0) { "$($blind -join '; '): one VM must never run twice." }
 }
 
 # A node of a cluster that answers for it: found among the computers that lie where the name of the cluster lies in
