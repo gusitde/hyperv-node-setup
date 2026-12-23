@@ -18,11 +18,19 @@ function Format-MoveList {
     return ($all -join ', ')
 }
 
+# The failover threshold and period of a cluster role in words. 4294967295 is no number that somebody set: a role has it
+# when the threshold is left to the cluster.
+function Format-MoveFailover {
+    param([string]$Threshold, [string]$Period)
+    if ($Threshold -eq '4294967295') { return "the cluster's default in $Period hours" }
+    return "$Threshold in $Period hours"
+}
+
 # The cluster role of a VM in one line: its name, where it is, and all that it carries: priority,
 # preferred owners, anti-affinity classes, failover threshold and period, failback.
 function Get-MoveGroupLine {
     param($Group)
-    $failover = "$($Group.FailoverThreshold) in $($Group.FailoverPeriod) hours"
+    $failover = Format-MoveFailover -Threshold "$($Group.FailoverThreshold)" -Period "$($Group.FailoverPeriod)"
     return ("its cluster role '$($Group.Name)' (on $($Group.Owner), priority $(Format-MovePriority $Group.Priority), preferred owners: " +
         "$(Format-MoveList $Group.Preferred), anti-affinity classes: $(Format-MoveList $Group.AntiAffinity), failover threshold and period: " +
         "$failover, failback: $($Group.AutoFailback))")

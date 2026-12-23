@@ -29,8 +29,8 @@ function Get-MoveNotSetLine {
     if ((Get-MoveListKey $Old.antiAffinity) -ne (Get-MoveListKey $New.AntiAffinity)) {
         $items += "anti-affinity classes $(Format-MoveList $Old.antiAffinity)"
     }
-    $failover = "$($Old.failoverThreshold) in $($Old.failoverPeriod) hours"
-    if ("$($Old.failoverThreshold)" -and $failover -ne "$($New.FailoverThreshold) in $($New.FailoverPeriod) hours") {
+    $failover = Format-MoveFailover -Threshold "$($Old.failoverThreshold)" -Period "$($Old.failoverPeriod)"
+    if ("$($Old.failoverThreshold)" -and $failover -ne (Format-MoveFailover "$($New.FailoverThreshold)" "$($New.FailoverPeriod)")) {
         $items += "failover threshold and period $failover"
     }
     if ("$($Old.autoFailback)" -and "$($Old.autoFailback)" -ne "$($New.AutoFailback)") { $items += "failback $($Old.autoFailback)" }
