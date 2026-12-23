@@ -4,7 +4,7 @@
 # test reaches a real server, a real directory or Azure. Fictional names only. ASCII only.
 
 # For the guard of chapter 2 (S-C2DRY-8 in Chapter2.DryRun.Tests.ps1): the wizard's own functions of step 16 with a changing verb.
-$global:HVJoinOwn = @('New-JoinLine', 'Invoke-JoinReadStep')
+$global:HVJoinOwn = @('New-JoinLine', 'Invoke-JoinReadStep', 'Invoke-JoinStorageStep', 'Set-JoinRest')
 
 # One side as the read gives it: two ports of 10 Gbit/s for management and the VMs, two of 25 Gbit/s for storage, one without a link;
 # eight data drives; its DNS and time servers; and that it reaches the other side.
