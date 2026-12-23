@@ -105,7 +105,7 @@ Describe 'Remove-TeamMapping and Test-TeamMembers: a tie that cannot be taken aw
     }
 }
 
-Describe 'Write-ReportPage: the page is opened for a person at a desktop only' {
+Describe 'Write-SizingPage: the page is opened for a person at a desktop only' {
     BeforeEach {
         Reset-HV -Kind 'ended'
         Install-HVMocks

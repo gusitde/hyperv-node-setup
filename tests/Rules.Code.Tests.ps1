@@ -48,12 +48,12 @@ Describe 'The code rule holds for the project' {
         $run.Lines[-1] | Should -Match '^SOURCE RULES: clean'
         $run.Code | Should -Be 0
     }
-    # The parts of a module, and the helpers of the tests, are all loaded into one session: of two functions with one name the
+    # The parts of both modules, and the helpers of the tests, are all loaded into one session: of two functions with one name the
     # later one stays, and whoever meant the other one gets the wrong function without a word. The helpers of the moves replace
     # two stand-ins of Windows on purpose: theirs take one parameter more.
-    It 'no two functions of <Folder> have the same name' -ForEach @(@{ Folder = 'HyperVNode'; Known = @() }, @{ Folder = 'AzureLocalCluster'; Known = @() },
-        @{ Folder = 'tests/Helpers'; Known = @('Get-VM', 'Get-VMDvdDrive') }) {
-        $files = @(Get-ChildItem -LiteralPath (Join-Path $global:HVRoot $Folder) -Recurse -Filter '*.ps1')
+    It 'no two functions of <Folder> have the same name' -ForEach @(@{ Folder = 'HyperVNode', 'AzureLocalCluster'; Known = @() },
+        @{ Folder = @('tests/Helpers'); Known = @('Get-VM', 'Get-VMDvdDrive') }) {
+        $files = @(Get-ChildItem -LiteralPath @($Folder | ForEach-Object { Join-Path $global:HVRoot $_ }) -Recurse -Filter '*.ps1')
         $names = @($files | Select-String -Pattern '^function (global:)?([\w-]+)' | ForEach-Object { $_.Matches[0].Groups[2].Value })
         $names.Count | Should -BeGreaterThan 50
         @($names | Group-Object | Where-Object { $_.Count -gt 1 } | ForEach-Object { $_.Name } | Sort-Object) | Should -Be $Known
