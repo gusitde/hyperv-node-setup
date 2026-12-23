@@ -65,7 +65,7 @@ function Get-GuardOldNodes {
     return $nodes
 }
 
-# Why a server without a release is refused for one old cluster, or ''.
+# Why a server without a release is refused for one old cluster, or ''. $Ask.Doubt is set when the reason is that nobody can say it.
 function Get-GuardNodeStop {
     param($Ask, $Old)
     $name = Get-GuardNameToday -Tag $Ask.Tag
@@ -74,6 +74,7 @@ function Get-GuardNodeStop {
     $do = 'Step 17 releases it once every VM has left the old cluster'
     try { $nodes = @(Get-GuardOldNodes -Cluster $Old.Name) }
     catch {
+        $Ask.Doubt = $true
         $gone = "If that cluster is gone for good, move its record aside ($(Get-ChapterTwoDrainRecordPath))"
         return "$($Ask.Who) may be a node of the old cluster $($Old.Name), which could not be read now ($(Get-GuardProblem -Problem $_)). $do. $gone"
     }
@@ -81,6 +82,7 @@ function Get-GuardNodeStop {
         if ($free -contains $node.Name) { continue }
         if ($node.Tag -and $node.Tag -eq $Ask.Tag) { return "$($Ask.Who) is the node $($node.Name) of the old cluster $($Old.Name), and has no release. $do" }
         if ($node.Tag -or ($name -and $name -ne $node.Name)) { continue }
+        $Ask.Doubt = $true
         return "$($Ask.Who) may be the node $($node.Name) of the old cluster $($Old.Name), which does not name the service tag of that node. $do"
     }
     return ''

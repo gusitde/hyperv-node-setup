@@ -128,11 +128,14 @@
     closed, and the task finds the deployment again; 15.5 reads the formed cluster in seven lines, in Azure
     and on the server, and the witness of two servers in an eighth; 15.6 reads its volume for the workloads and its switch for the VMs, and keeps both
     in the parameters file. A cluster is formed from one server or from two.
-    One task of step 16 is real, and it only reads: 16.1, the cluster, asks which cluster gets a new server,
+    Two tasks of step 16 are real, and they only read. 16.1, the cluster, asks which cluster gets a new server,
     finds one of its nodes, and reads the cluster through a remote session to that node: its nodes, the
     version of its system, where it lives in Azure, its networks, its storage and its witness. It judges six
     lines, one of them Microsoft's rule that a cluster of two nodes or more whose storage is cabled server to
-    server takes no node, and shows what a new server must match.
+    server takes no node, and shows what a new server must match. 16.2, the new server, asks which server of
+    the parameters joins, reads its new system, and compares it with the cluster and with one of its nodes in
+    ten lines: the version, that it is in no cluster and no domain, the data drives, the ports, the ports for
+    storage, the address, the name and time servers, the way between the two, Azure Arc, and Active Directory.
     All four tasks of step 18 are real. It moves VMs from Azure Local to Azure Local. Its place in the work is after step 15: once the new cluster is formed,
     the workloads of the old cluster move to it. It works between any two Azure Local systems, in the way of
     chapter 1: scan both sides, write the report, then move. 18.1 installs the cluster commands on this server

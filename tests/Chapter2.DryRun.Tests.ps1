@@ -35,7 +35,7 @@ Describe 'Chapter 2 as a dry run' {
                 @($step.Why).Count | Should -BeGreaterThan 0 -Because "$($step.Id) Why"
             }
         }
-        @($entries | ForEach-Object { @($_.Tasks).Count } | Measure-Object -Sum).Sum | Should -Be 74
+        @($entries | ForEach-Object { @($_.Tasks).Count } | Measure-Object -Sum).Sum | Should -Be 76
     }
 
     It 'S-C2DRY-2: a task with a typed word other than yes names what is typed, and a task without a question has no word' {
@@ -71,7 +71,7 @@ Describe 'Chapter 2 as a dry run' {
     It 'S-C2DRY-5: a question answered with no stops the step there: the task reads STOP and the later ones LEFT' {
         $run = Get-C2Rows -Key 16 -Answers @('n')
         $run.Exit | Should -Be 2
-        @($run.Rows | ForEach-Object { $_.Result }) | Should -Be @('DRY', 'DRY', 'STOP', 'LEFT', 'LEFT', 'LEFT')
+        @($run.Rows | ForEach-Object { $_.Result }) | Should -Be @('DRY', 'DRY', 'STOP', 'LEFT', 'LEFT', 'LEFT', 'LEFT', 'LEFT')
         @($global:HVLines | Where-Object { $_ -like 'INFO 16.3 *not done, by your answer. Nothing was changed by this task.' }).Count | Should -Be 1
     }
 
@@ -112,7 +112,7 @@ Describe 'Chapter 2 as a dry run' {
         $want = @('7.1', '7.2', '7.3', '7.4', '7.5', '7.6', '7.7', '7.8', '8.1', '8.2', '8.3', '8.4', '8.5', '8.6', '8.7', '8.8', '9.1', '9.2', '9.3', '9.4')
         $want += @('10.1', '10.2', '10.3', '10.4', '10.5', '11.1', '11.2', '11.3', '11.4', '11.5', '11.6', '12.1', '12.2', '12.3')
         $want += @('13.1', '13.2', '13.3', '13.4', '13.5', '13.6', '13.7', '14.1', '14.2', '14.3', '14.4', '14.5', '14.6', '14.7', '14.8', '14.9')
-        $real | Should -Be ($want + @('15.1', '15.2', '15.3', '15.4', '15.5', '15.6', '16.1', '18.1', '18.2', '18.3', '18.4'))
+        $real | Should -Be ($want + @('15.1', '15.2', '15.3', '15.4', '15.5', '15.6', '16.1', '16.2', '18.1', '18.2', '18.3', '18.4'))
         $verbs = 'Remove|Set|Add|Clear|Stop|Suspend|Resume|Register|Unregister|Disable|Enable|Grant|Rename|Install|Restart|Invoke|Move|Copy|New'
         $verbs += '|Mount|Dismount|Reset|Update'
         # The wizard's own functions with such a verb: Clear-PendingInput drops keys that were typed ahead of a question.
@@ -131,7 +131,7 @@ Describe 'Chapter 2 as a dry run' {
             'Invoke-NewClusterPageStep', 'New-ParametersCheck', 'Invoke-CheckStep', 'Invoke-ChapterTwoOnServer', 'Invoke-ServerStep', 'Invoke-HardwareStep',
             'Invoke-ChapterTwoChecker', 'Invoke-FirewallStep', 'Invoke-ReadinessStep', 'Invoke-IdracStep', 'Invoke-SettingsStep',
             'Set-ChapterTwoIdracSystem', 'Invoke-CablesStep', 'Enable-ChapterTwoPortAgents', 'Disable-ChapterTwoPortAgents', 'Invoke-ClusterStep',
-            'Invoke-InstallShutStep', 'Invoke-InstallShutInside', 'Invoke-ChapterTwoAlone',
+            'Invoke-InstallShutStep', 'Invoke-InstallShutInside', 'Invoke-ChapterTwoAlone', 'Clear-FormServerTag', 'Clear-FormPortsTag',
             'Set-InstallShutPlan', 'Invoke-InstallMediaStep', 'Set-InstallMediaPlan', 'Invoke-InstallRunStep', 'Set-InstallRunPlan',
             'Set-InstallShutRead', 'Set-InstallShutBlind', 'Invoke-ChapterTwoOnNewServer', 'Set-NewSettingsPlan', 'Invoke-NewSettingsStep',
             'Set-NewDrivesPlan', 'Invoke-NewDrivesStep', 'Invoke-NewVerifyStep', 'Set-NewArcPlan', 'Invoke-NewArcStep',
@@ -140,8 +140,8 @@ Describe 'Chapter 2 as a dry run' {
             'New-FormDirectoryObjects', 'Set-FormAzurePlan', 'Invoke-FormAzureStep', 'New-FormVault', 'Add-FormRole', 'Add-FormRoles',
             'New-FormHostNetwork', 'New-FormDeploymentData', 'New-FormSettingsBody', 'Set-FormValidatePlan', 'Invoke-FormValidateStep',
             'Set-FormDeployAsk', 'Set-FormDeployPlan', 'Invoke-FormDeployStep', 'New-FormDeployBody', 'Set-FormFormedPlan', 'Set-FormSecret',
-            'Invoke-FormVerifyStep', 'Invoke-FormPlacesStep', 'New-FormIntent', 'Set-FormAzureAsk', 'New-FormClusterData', 'New-FormExtensionRow',
-            'Clear-FormServerTag', 'Clear-FormPortsTag') + @($global:HVAcrossOwn) + @($global:HVDrainOwn) + @($global:HVSwitchOwn) + @($global:HVGuardOwn)
+            'Invoke-FormVerifyStep', 'Invoke-FormPlacesStep', 'New-FormIntent', 'Set-FormAzureAsk', 'New-FormClusterData', 'New-FormExtensionRow')
+        $ours += @($global:HVAcrossOwn) + @($global:HVDrainOwn) + @($global:HVSwitchOwn) + @($global:HVGuardOwn) + @($global:HVJoinOwn)
         # This list can never hide a command of Windows or Azure: the text of every name on it lies in a file of the wizard, not of
         # its tests, and is read below as well. The one exception makes an object in memory.
         $lies = "\A$([regex]::Escape($global:HVRoot))\\(AzureLocalCluster|HyperVNode)\\"

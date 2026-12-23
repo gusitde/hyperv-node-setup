@@ -82,15 +82,16 @@ function Get-ChapterTwoClusterBase {
     return (Get-ChapterTwoFromNode -Node $Node -Script $read)
 }
 
-# The Azure Local system of the cluster, as its node says it: the version of the system, and whether the storage
-# ports are cabled server to server (switchless). The version is what the image of a new server must be of. Both
-# are read the way Microsoft's own commands read them. Version '' says: the node has no module of Microsoft for
-# it, so the cluster is no Azure Local system. The lines that those commands write while they load are not shown.
+# The Azure Local system of the cluster, as its node says it: the version of the system, the version it was formed
+# with (Initial), the version of the package of the maker of its servers (Package), and whether the storage ports are
+# cabled server to server (switchless). A new server must be of the version that runs. All are read the way Microsoft's
+# own commands read them. Version '' says: the node has no module of Microsoft for it, so the cluster is no Azure
+# Local system. The lines that those commands write while they load are not shown.
 function Get-ChapterTwoClusterSystem {
     param([string]$Node)
     $read = {
         $WarningPreference = 'SilentlyContinue'; $VerbosePreference = 'SilentlyContinue'
-        if (-not (Get-Module -ListAvailable -Name ECEClient -Verbose:$false)) { return @{ Version = ''; Switchless = '' } }
+        if (-not (Get-Module -ListAvailable -Name ECEClient -Verbose:$false)) { return @{ Version = ''; Initial = ''; Package = ''; Switchless = '' } }
         Import-Module -Name ECEClient -DisableNameChecking -Verbose:$false -ErrorAction Stop 3>$null 4>$null
         $stamp = Get-StampInformation -ErrorAction Stop 3>$null 4>$null
         $switchless = ''
@@ -101,7 +102,7 @@ function Get-ChapterTwoClusterSystem {
             if ($null -ne $network.storageConnectivitySwitchless) { $switchless = "$([bool]$network.storageConnectivitySwitchless)" }
         }
         catch { $switchless = '' }
-        @{ Version = "$($stamp.StampVersion)"; Switchless = $switchless }
+        @{ Version = "$($stamp.StampVersion)"; Initial = "$($stamp.InitialDeployedVersion)"; Package = "$($stamp.OemVersion)"; Switchless = $switchless }
     }
     return (Get-ChapterTwoFromNode -Node $Node -Script $read)
 }

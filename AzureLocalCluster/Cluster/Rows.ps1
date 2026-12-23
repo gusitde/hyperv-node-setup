@@ -73,6 +73,8 @@ function Get-ClusterRows {
     $system = "$($base.Windows) ($($base.Build))"
     if ($Cluster.Problems.System) { $system += "; its version was not read: $($Cluster.Problems.System)" }
     if ("$($Cluster.System.Version)") { $system += ", version $($Cluster.System.Version)" }
+    $first = "$($Cluster.System.Initial)"
+    if ($first -and $first -ne "$($Cluster.System.Version)") { $system += "; it was formed with version $first" }
     Get-ClusterRow -Read 'System' -Value $system
     Get-ClusterNodeRows -Cluster $Cluster
     Get-ClusterAzureRows -Cluster $Cluster
