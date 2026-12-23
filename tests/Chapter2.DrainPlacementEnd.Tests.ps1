@@ -111,6 +111,8 @@ Describe 'The VM placement: what the wizard asks of the node about the task' {
         Mock Get-ScheduledTaskInfo { [pscustomobject]@{ LastTaskResult = 267009 } }
         Mock Stop-ScheduledTask { $global:HVPlc.Done += "stop $TaskName"; [System.IO.File]::AppendAllText($script:File, ' until it was stopped') }
         Mock Unregister-ScheduledTask { $global:HVPlc.Done += "away $TaskName"; $global:HVPlc.Tasks = @() }
+        # The stand-in of the helpers deletes nothing that has a drive letter. The two files of this test go for real.
+        Mock Remove-Item { & $global:RealRemoveItem -LiteralPath $LiteralPath -Force:$Force } -ParameterFilter { "$LiteralPath" -like "$script:File*" }
     }
 
     # Given the task on the node, in each of its states, with and without its answer; When the wizard looks; Then it gets

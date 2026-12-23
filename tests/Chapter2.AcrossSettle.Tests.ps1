@@ -137,6 +137,7 @@ Describe 'Step 16: when a move that was cut off is settled' {
             Set-AcrossReached
             $entry = New-HVAcrossStarted
             $entry.disks = @($case.Disks)
+            if ($case.Disks.Count -eq 0) { $entry.Remove('group') }
             Save-HVAcrossMoves -Moves @($entry)
             if ($case.There) { $global:HVAcross.Old[$script:Disk] = [int64]21474836480 }
             $null = Invoke-AcrossRun -Answers 'y'
@@ -146,6 +147,11 @@ Describe 'Step 16: when a move that was cut off is settled' {
             ($text -match "Its old disk files are still on AZL-N1: $([regex]::Escape($script:Disk))\. Delete them once") | Should -Be $named
             ($text -match "Its old disk files may still lie in $([regex]::Escape($script:Folder)) on AZL-N1") | Should -Be ($case.Disks.Count -eq 0)
             @(@(Get-HVAcrossRecord)[0].kept).Count | Should -Be ([int]$named)
+            $end = 'cut off; nothing of it is left: it is on AZN-01; to be set again on its role by hand: '
+            if ($named) { $end = "cut off once it was moved: it is on AZN-01; its old disk files stay on AZL-N1: $script:Disk; to be set again on " }
+            $old = "cut off once it was moved: it is on AZN-01; its old disk files may still lie in $script:Folder on AZL-N1; only "
+            if ($case.Disks.Count -eq 0) { $end = $old }
+            Get-AcrossResults | Should -Match "^$([regex]::Escape($end))"
         }
     }
 

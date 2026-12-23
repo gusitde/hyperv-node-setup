@@ -84,7 +84,7 @@ function Read-AcrossSides {
         throw "$($to.Name) was named twice: the cluster that takes the VMs must be another one than the cluster that they leave"
     }
     return @{ From = $from; To = $to; Rows = @(); Problems = @{}; Cloud = 'yes'; Node = $null; Volume = $null; Volumes = @(); Target = $null; Side = $null
-        Controllers = @(); Left = @(); List = @{ Can = @(); Cannot = @(); Warn = @() }; ReadAt = (Get-Date) }
+        Controllers = @(); Left = @(); Doubt = ''; List = @{ Can = @(); Cannot = @(); Warn = @() }; ReadAt = (Get-Date) }
 }
 
 # The work of task 16.2: both clusters, the VMs of the one that they leave, the place on the one that takes them,
@@ -114,7 +114,7 @@ function Invoke-AcrossScanStep {
 
 # Reads task 16.2 back: what was read, in figures, and which of its lines are not OK. A line that is not OK makes
 # the row read GAPS: the scan read everything it could, and the report and the move say what follows from it. So does a
-# move of an earlier run that did not end.
+# move of an earlier run that did not end, and a record of such moves that could not be read.
 function Test-AcrossScanStep {
     param($Step)
     $scan = $Step.Data.Scan

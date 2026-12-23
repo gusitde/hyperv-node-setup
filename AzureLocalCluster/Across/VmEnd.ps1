@@ -114,13 +114,14 @@ function Close-AcrossStayed {
 function Complete-AcrossVm {
     param($Run, $Ctx, $Flow)
     $word = Get-AcrossFlowWord -Rows @($Flow.Rows)
-    $where = Find-MoveVM -Id $Ctx.Id -Nodes @(Get-AcrossAllNodes -Scan $Ctx.Scan)
+    $where = Find-AcrossVm -Scan $Ctx.Scan -Id $Ctx.Id
     $places = @(Get-MovePlaces -Where $where)
     $clear = ($places.Count -eq 1 -and @($where.Unread).Count -eq 0)
     if ($clear -and "$($places[0])" -eq "$($Ctx.Scan.Node.Name)") { Close-AcrossMoved -Run $Run -Ctx $Ctx -Word $word; return }
     if ($clear -and "$($places[0])" -eq "$($Ctx.Node.Name)") { Close-AcrossStayed -Run $Run -Ctx $Ctx -Word $word; return }
     $said = "$($Ctx.Name) is $(Get-MoveWhereText -Where $where)"
     if (@($where.Unread).Count -gt 0) { $said += "; not asked: $(@($where.Unread) -join ', ')" }
+    $said += Get-MoveOthersText -Others $where.Unasked
     Write-Line 'WARN' "$said. Look for it before anything else is done with it."
     $kind = 'no'
     if ($Ctx.RoleRemoved -or $Ctx.Started -or $places.Count -gt 1) { $kind = 'failed' }

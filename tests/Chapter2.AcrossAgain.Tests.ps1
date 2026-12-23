@@ -141,7 +141,9 @@ Describe 'Step 16: a move that was cut off is said wherever somebody may look' {
         $cut = New-HVAcrossStarted
         $cut.toCluster = 'AZL-THIRD'; $cut.toNode = 'AZT-01'
         Save-HVAcrossMoves -Moves @($cut)
-        $null = Invoke-AcrossRun -Answers '', 'y', 'y'
+        # yes at the first question: that move is settled, so the VM is offered, and its check runs
+        $null = Invoke-AcrossRun -Answers 'y', 'y', 'y'
+        Get-AcrossText | Should -Match 'Stops the move: the folder for it on AZN-01 is there already and holds files: APP-VM-01\.vhdx'
         Get-AcrossText | Should -Not -Match 'delete them there'
         # the record of step 5 knows the node that a VM left, not its cluster
         foreach ($case in @(@{ From = 'azn-01.corp.example'; Says = $true }, @{ From = 'azt-01.corp.example'; Says = $false })) {

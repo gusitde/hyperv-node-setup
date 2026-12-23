@@ -141,8 +141,9 @@ Describe 'Step 16: the confirmations, the record and what is left' {
 
     # Given the record holds an entry of APP-VM-01 that still says started; When the VM is found on AZL-N1 alone;
     # Then task 16.4 says in a WARN line what the earlier run began, and the VM is offered again; and When it is found
-    # on two nodes; Then it is kept out of the list with that sentence and is not moved; So that what a run that was
-    # cut off left is never passed in silence; As measured by the lines, the lists and the changes.
+    # on two nodes; Then it is kept out of the list with that sentence and is not moved, and nobody is asked whether that
+    # is settled; So that what a run that was cut off left is never passed in silence; As measured by the lines, the lists,
+    # the questions and the changes.
     It 'S-ACROSS-13: what a run that was cut off left is said, and a VM that is not whole on one node is not offered' {
         Set-AcrossStarted
         $run = Invoke-AcrossRun -Answers 'y', 'y', 'y', 'y', 'y'
@@ -156,6 +157,7 @@ Describe 'Step 16: the confirmations, the record and what is left' {
         $null = Invoke-AcrossRun -Answers 'y'
         $text = Get-AcrossText
         $text | Should -Match 'a run of this step began to move it on 2026-12-20T10:00:00Z and did not end: it is on AZL-N1 and on AZN-01 now'
+        ($global:HVConsole -join ' ') | Should -Not -Match 'Is the move of APP-VM-01'
         @($global:HVAcross.Calls).Count | Should -Be 0
     }
 

@@ -50,6 +50,7 @@ function Write-AcrossPage {
             'a line that reads NOT CHECKED is settled when the VM is moved, or stops its move then.') }
     $parts = @($systems, $vms)
     $note = 'An earlier run of step 16 was cut off while it moved these VMs. This is how each of them is now, and what can be done.'
+    if ($Scan.Doubt) { $note = 'A move that an earlier run of step 16 began and did not end stands in its record. That record could not be read.' }
     if (@($Left).Count -gt 0) { $parts = @(@{ Title = 'Moves that did not end'; Lines = $Left; Rows = @(); Note = $note }) + $parts }
     $head = @{ Kind = 'MOVE BETWEEN TWO SYSTEMS'; Title = "The move from $($Scan.From.Name) to $($Scan.To.Name): which VMs can move"
         Meta = (Get-AcrossPageMeta); Open = 'has a warning, or could not be read' }

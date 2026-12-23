@@ -33,25 +33,30 @@ function Get-ChapterTwoPageLine {
 # on the way, a VM that is still off because of a run that was cut off, and one that no cluster cares for.
 $script:MoveOpenWords = @('*; task * failed: *', '*; it is still *: it ran until the run of * was cut off*', '*; it is WITHOUT the care of *')
 
-# Whether an entry of the record of step 16 says that its run moved the VM and left nothing open.
+# Whether an entry of the record of step 16 settles an earlier one of the same VM that was cut off ($First): its run moved
+# the VM between the same two clusters, for it looked at no other one, and left nothing open. Version 2.7.0 said nothing of
+# a VM that was still off because of the first run: it noted Off as the state before its own move, and the first one Running.
 function Test-MoveSettled {
-    param($Entry)
+    param($Entry, $First)
     $said = "$($Entry.result)"
     if (-not "$($Entry.endedAt)" -or $said -notlike 'moved by copy*') { return $false }
+    if ("$($First.state)" -eq 'Running' -and "$($Entry.state)" -ne 'Running') { return $false }
+    $read = @("$($Entry.fromCluster)", "$($Entry.toCluster)")
+    if ($read -notcontains "$($First.fromCluster)" -or $read -notcontains "$($First.toCluster)") { return $false }
     return (@($script:MoveOpenWords | Where-Object { $said -like $_ }).Count -eq 0)
 }
 
 # The entries of the record of step 16 that still say "started": a run that was cut off left them. Each comes with
 # whether a later run of that step moved the same VM (Later): what the VM is then, that run left, and it said so. A later
-# run that did not move it, or that left something open, settles nothing: the VM may still be off and without its role
-# because of the first one. $Moves: the entries in the order of the file.
+# run that did not move it, that left something open, or that went to another cluster settles nothing (Test-MoveSettled):
+# the VM may still be off and without its role because of the first one. $Moves: the entries in the order of the file.
 function Get-MovesCutOff {
     param([object[]]$Moves)
     $all = @($Moves | Where-Object { $_ })
     for ($i = 0; $i -lt $all.Count; $i++) {
         if ("$($all[$i].result)" -ne 'started') { continue }
         $id = "$($all[$i].id)"
-        $after = @($all | Select-Object -Skip ($i + 1) | Where-Object { "$($_.id)" -eq $id -and (Test-MoveSettled -Entry $_) })
+        $after = @($all | Select-Object -Skip ($i + 1) | Where-Object { "$($_.id)" -eq $id -and (Test-MoveSettled -Entry $_ -First $all[$i]) })
         @{ Entry = $all[$i]; Later = ($after.Count -gt 0) }
     }
 }

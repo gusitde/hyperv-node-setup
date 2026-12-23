@@ -25,6 +25,17 @@ function Get-AcrossStartLeftOut {
     return ''
 }
 
+# Completes task V.6 before its head is shown: a node that task V.5 could not ask for the VM is a risk of its start. Returns
+# why the task is left out, or ''.
+function Set-AcrossStartRisk {
+    param($Ctx, $Step)
+    $left = Get-AcrossStartLeftOut -Ctx $Ctx
+    if ($left) { return $left }
+    $blind = @(Get-AcrossUnaskedSaid -Unasked $Ctx.Where.Unasked)
+    if ($blind.Count -gt 0) { $Step.Risk = @($Step.Risk) + @("$($blind -join '; '): one VM must never run twice.") }
+    return ''
+}
+
 # What task V.6 says of the VM: that it was off before its move, or that it ran until an earlier move of it was cut
 # off (Get-AcrossOffSince): then it is off because of that run, and not on purpose.
 function Get-AcrossStartText {
@@ -49,7 +60,7 @@ function New-AcrossStartStep {
         What = @("starts $($Ctx.Name) on $to. It $($say.Was), and this move left it off.")
         Why = @($say.Why)
         Risk = @("$($Ctx.Name) runs from now on, with its network cards as task V.1 showed them.") }
-    $step.Ready = { param($c, $s) Get-AcrossStartLeftOut -Ctx $c }
+    $step.Ready = { param($c, $s) Set-AcrossStartRisk -Ctx $c -Step $s }
     $step.Action = { param($c, $s) Start-MoveCopyVM -Plan $c.Plan -Cfg $c.Cfg -Beat '' }
     $step.Check = { param($c, $s) Test-AcrossStarted -Ctx $c }
     return (New-FlowStep @step)

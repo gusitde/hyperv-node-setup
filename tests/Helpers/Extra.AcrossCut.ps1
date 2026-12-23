@@ -13,6 +13,12 @@ function global:New-HVAcrossStarted {
             failoverPeriod = '6'; autoFailback = '0' } }
 }
 
+# The state of a node as its cluster shows it from now on: Up, Paused or Down.
+function global:Set-HVAcrossState {
+    param([string]$Node, [string]$State)
+    foreach ($cluster in @($global:HVAcross.Clusters.Values)) { @($cluster.Nodes | Where-Object { $_.Name -eq $Node }) | ForEach-Object { $_.State = $State } }
+}
+
 # Writes the record of step 16 with these entries.
 function global:Save-HVAcrossMoves {
     param([object[]]$Moves)

@@ -4,12 +4,6 @@
 # is compared with what was read (SHA-256), the copy is registered with the same identity, and only then is the
 # VM taken off the node it was on. The cluster commands run on this server, with -Cluster, never in a remote session.
 
-# Every node of both clusters that takes part: the nodes that are asked where a VM is.
-function Get-AcrossAllNodes {
-    param($Scan)
-    return @(Get-AcrossUsable -Cluster $Scan.From) + @(Get-AcrossUsable -Cluster $Scan.To)
-}
-
 # The plan of the move of one VM: from its node to the node that takes it, into its folder on the volume, by copy.
 # Refused holds what stops a move by copy (a disk that stands on another disk, two disks of one file name, a card
 # that needs a switch and has none), and Hard says that the VM runs and takes no shut-down from outside. The move
@@ -33,7 +27,8 @@ function New-AcrossPlan {
 
 # Everything that stops the move of the VM now, as sentences: both nodes as their clusters show them now, what the
 # move engine holds against the VM at the place (read now, with the folder there and with every node asked for a
-# twin), its cluster role, and what stops a move by copy. A folder that holds files is said with whose files they are.
+# twin), its cluster role, and what stops a move by copy. A folder that holds files is said with whose files they are, but
+# never when the VM is registered in that cluster: they are its own then. The nodes that were not asked are kept (Unasked).
 function Get-AcrossCheckReasons {
     param($Ctx, $Plan)
     $scan = $Ctx.Scan
@@ -44,14 +39,16 @@ function Get-AcrossCheckReasons {
     $files = Get-NodeFolderFiles -Fqdn $fqdn -Path "$($Plan.Folder)"
     $trust = @()
     if (@('none', 'empty') -contains $files.State) { $trust = @(Get-MoveFolderTrust -Fqdn $fqdn -Path "$($Plan.Folder)" -Root "$($Plan.Root)") }
-    $ask = @{ Where = (Find-MoveVM -Id $Ctx.Id -Nodes @(Get-AcrossAllNodes -Scan $scan)); FolderState = "$($files.State)"
-        FolderFiles = @($files.Files); FolderTrust = $trust; Cpu = $null; Live = 'yes' }
+    $where = Find-AcrossVm -Scan $scan -Id $Ctx.Id
+    $Ctx.Unasked = @($where.Unasked)
+    $there = @($scan.To.Nodes | Where-Object { @($where.Nodes) -contains "$($_.Name)" }).Count -gt 0
+    $ask = @{ Where = $where; FolderState = "$($files.State)"; FolderFiles = @($files.Files); FolderTrust = $trust; Cpu = $null; Live = 'yes' }
     $found += @(Get-MoveBlockers -Row $Ctx.Row -Target (Get-AcrossTarget -Scan $scan -Chosen $Ctx.Chosen) @ask)
     $found += @(Get-AcrossSideReasons -Side (Get-AcrossSide -Scan $scan) -Row $Ctx.Row)
     if ("$($Ctx.Role.State)" -eq 'unknown') { $found += "whether $($scan.From.Name) cares for it could not be read: $($Ctx.Role.Why)" }
     if (-not $Ctx.Shut -and "$($Ctx.Row.state)" -eq 'Running') { $found += 'it runs now, and this run has a no to the shut-down of running VMs' }
-    $found += @(Get-MoveRoleBlockers -Group $Ctx.Role.Group -Row $Ctx.Row)
-    if ("$($files.State)" -eq 'files') { $found = @(Add-AcrossFolderHint -Reasons $found -Hint (Get-AcrossFolderHint -Ctx $Ctx -Plan $Plan)) }
+    $found += @(Get-MoveRoleBlockers -Group $Ctx.Role.Group -Row $Ctx.Row) + @(Get-AcrossUnaskedReason -Ctx $Ctx)
+    if ("$($files.State)" -eq 'files' -and -not $there) { $found = @(Add-AcrossFolderHint -Reasons $found -Hint (Get-AcrossFolderHint -Ctx $Ctx -Plan $Plan)) }
     return @(@($found) + @($Plan.Refused) | Where-Object { $_ } | Select-Object -Unique)
 }
 
@@ -102,7 +99,8 @@ function Test-AcrossCheck {
     $count = @($Ctx.Reasons).Count
     if ($count -gt 0) { return (New-StepCheck -Ok $true -Good "$($Ctx.Name) is not moved: $count reason(s) stop it, each named above" -Stops) }
     $to = "$($Ctx.Scan.Node.Name) of $($Ctx.Scan.To.Name)"
-    return (New-StepCheck -Ok $true -Good "nothing stops the move of $($Ctx.Name) to ${to}: $(Format-GB $Ctx.Row.usedGB) to copy into $($Ctx.Plan.Folder)")
+    $good = "nothing stops the move of $($Ctx.Name) to ${to}: $(Format-GB $Ctx.Row.usedGB) to copy into $($Ctx.Plan.Folder)"
+    return (New-StepCheck -Ok $true -Good "$good$(Get-MoveOthersText -Others $Ctx.Unasked)")
 }
 
 # The entry of the record for this VM, written and read back before the first change; once for a VM.
@@ -153,15 +151,16 @@ function Invoke-AcrossGo {
     finally { if (-not $run.Ended) { Write-AcrossBroken -Ctx $Ctx -Run $run } }
 }
 
-# Reads task V.3 back: the VM is on the node that takes it, and on no other node of either cluster.
+# Reads task V.3 back: the VM is on the node that takes it, and on no other node of either cluster that was asked.
 function Test-AcrossGo {
     param($Ctx)
-    $where = Find-MoveVM -Id $Ctx.Id -Nodes @(Get-AcrossAllNodes -Scan $Ctx.Scan)
+    $where = Find-AcrossVm -Scan $Ctx.Scan -Id $Ctx.Id
     $places = @(Get-MovePlaces -Where $where)
     $to = "$($Ctx.Scan.Node.Name)"
     $Ctx.Moved = ($places.Count -eq 1 -and "$($places[0])" -eq $to -and @($where.Unread).Count -eq 0)
     if ($Ctx.Moved) { $Ctx.KeptLeft = @($Ctx.Plan.Kept | Where-Object { $_ }) }
     $good = "$($Ctx.Name) is on $to alone, with its copied files in $($Ctx.Plan.Folder); it was away for $(Format-StepTime -Seconds $Ctx.Seconds)"
+    $good += Get-MoveOthersText -Others $where.Unasked
     return (New-StepCheck -Ok $Ctx.Moved -Good $good -Bad "$($Ctx.Name) is $(Get-MoveWhereText -Where $where)")
 }
 
@@ -220,7 +219,7 @@ function Get-AcrossStateWrong {
 
 # Reads task V.5 back: the VM is on the node that took it and nowhere else, in the state it had before the move, and
 # answering when it answered before (Get-AcrossStateWrong). Without the care of its new cluster, or without its network
-# (Read-AcrossNetNow), the row reads GAPS, and the sentence says so.
+# (Read-AcrossNetNow), the row reads GAPS, and the sentence says so. It names each node that was not asked.
 function Test-AcrossVerify {
     param($Ctx)
     $where = $Ctx.Where
@@ -236,6 +235,9 @@ function Test-AcrossVerify {
     $care = "WITHOUT the care of $($Ctx.Scan.To.Name)"
     if ($Ctx.CareOn) { $care = "under the care of $($Ctx.Scan.To.Name)" }
     $state = "$($vm.State)".ToLowerInvariant()
-    $good = "$($Ctx.Name) is on $to of $($Ctx.Scan.To.Name) alone, $state, $care; it is on no node of $($Ctx.Scan.From.Name) any more"
+    $else = "it is on no node of $($Ctx.Scan.From.Name) any more"
+    $others = Get-MoveOthersText -Others $where.Unasked
+    if ($others) { $else = "it is on no other node that was asked$others" }
+    $good = "$($Ctx.Name) is on $to of $($Ctx.Scan.To.Name) alone, $state, $care; $else"
     return (New-StepCheck -Ok $true -Good "$good$(Get-AcrossNetEnd -Ctx $Ctx)" -Gaps:(-not $Ctx.CareOn -or [bool]$Ctx.NetLost))
 }

@@ -123,7 +123,8 @@ Describe 'Step 16: whose files stop a move, and when a move that was cut off is 
         Save-HVAcrossMoves -Moves @(New-HVAcrossStarted)
         $null = Invoke-AcrossRun -Answers 'y'
         Get-AcrossText | Should -Match "WARN $($script:Began) It is on AZL-N1 now, and nothing of that move is left: its entry in the record is closed\."
-        "$(@(Get-HVAcrossRecord)[0].result)" | Should -BeExactly 'cut off; nothing of it is left: it is on AZL-N1'
+        "$(@(Get-HVAcrossRecord)[0].result)" | Should -BeExactly ('cut off; nothing of it is left: it is on AZL-N1; to be set again on its role ' +
+            'by hand: priority High (3000), preferred owners AZL-N2')
         "$(@(Get-HVAcrossRecord)[0].endedAt)" | Should -Not -BeNullOrEmpty
         $global:HVLines.Clear(); $global:HVAcross.Asked = 0
         $null = Invoke-AcrossRun -Answers 'y'

@@ -15,6 +15,15 @@ function Get-AcrossCut {
     return $mine[-1].Entry
 }
 
+# Why the VM of such a run is not moved while a node could not be asked for it (task V.1), or nothing: that run may have
+# registered it there, and it may run there. For a VM of which no move was cut off, task V.1 only names the node.
+function Get-AcrossUnaskedReason {
+    param($Ctx)
+    $cut = Get-AcrossCut -Ctx $Ctx
+    $blind = @(Get-AcrossUnaskedSaid -Unasked $Ctx.Unasked)
+    if ($cut -and $blind.Count -gt 0) { "the run of $($cut.startedAt) was cut off while it moved this VM, and $($blind -join ', and ')" }
+}
+
 # Takes over what that run left, once task V.1 has read the VM and its role as they are now.
 function Set-AcrossCarried {
     param($Ctx)
@@ -62,9 +71,14 @@ function Get-AcrossOffEnd {
     return "; it is still $("$($Ctx.StateBefore)".ToLowerInvariant()): it ran until the run of $($Ctx.Cut.startedAt) was cut off"
 }
 
-# The moves of earlier runs that are still open between these two clusters, as lines of the page: L-1, L-2, ...
+# The moves of earlier runs that are still open between these two clusters, as lines of the page: L-1, L-2, ... A record that
+# could not be read is one line.
 function Get-AcrossLeftLines {
     param($Scan)
+    if ($Scan.Doubt) {
+        $do = 'Look at that file and move it aside, then run the scan again: no VM is moved until then.'
+        return (New-ChapterTwoLine -Id 'L-1' -Text 'The record of earlier moves was read' -Result 'NOT CHECKED' -Found "$($Scan.Doubt)" -Do $do)
+    }
     $n = 0
     foreach ($now in @($Scan.Left | Where-Object { $_ -and -not $_.Closed -and $_.At -ne 'other' })) {
         $n++
@@ -78,6 +92,7 @@ function Get-AcrossLeftLines {
 # The end of the sentence of task 16.2 about these moves, or ''.
 function Get-AcrossLeftEnd {
     param($Scan)
+    if ($Scan.Doubt) { return '; the record of earlier moves could not be read' }
     $names = @($Scan.Left | Where-Object { $_ -and -not $_.Closed -and $_.At -ne 'other' } | ForEach-Object { "$($_.Entry.name)" } | Select-Object -Unique)
     if ($names.Count -eq 0) { return '' }
     return "; an earlier move did not end, and something is left of it: $($names -join ', ')"

@@ -5,7 +5,7 @@
 #   Scan, Row, Node   what task 16.2 read, the row of the VM in the list, and the node it is on (Name, Fqdn)
 #   Cfg, Chosen       the settings of the move engine, and the switches chosen for this run
 #   Plan, Role        the plan of the move and the cluster role of the VM, both read by task V.1
-#   Reasons           what task V.1 found against the move (the VM is then not moved)
+#   Reasons, Unasked  what task V.1 found against the move (the VM is then not moved), and the nodes that it could not ask
 #   Entry             the entry of the record, written before the first change
 #   RoleRemoved, Started, Moved, CareOn          what was done so far
 #   NotSet                                       what its new cluster role lacks of what the old one carried
@@ -23,7 +23,7 @@ function New-AcrossVmCtx {
     param($Run, $Row)
     $node = Get-AcrossRowNode -Scan $Run.Scan -Row $Row
     return @{ Exit = $null; Scan = $Run.Scan; Row = $Row; Node = @{ Name = "$($node.Name)"; Fqdn = "$($node.Fqdn)" }; Cfg = $Run.Cfg
-        Chosen = $Run.Chosen; Plan = $null; Role = $null; Reasons = @(); Entry = $null; RoleRemoved = $false; Started = $false; Seconds = 0
+        Chosen = $Run.Chosen; Plan = $null; Role = $null; Reasons = @(); Unasked = @(); Entry = $null; RoleRemoved = $false; Started = $false; Seconds = 0
         StateBefore = "$($Row.state)"; Name = "$($Row.name)"; Id = "$($Row.id)"; Moved = $false; CareOn = $false; Where = $null
         BeatBefore = ''; FromFolder = ''; Verified = $false; KeptLeft = $null; Folders = @(); Shut = ($Run.Shut -ne $false); NotSet = @()
         IpsBefore = @(); Answer = ''; NetLost = ''; Cut = $null; RoleLost = $false; Runs = $false }
@@ -152,7 +152,7 @@ function New-AcrossVerifyStep {
             'Then its network: it must have an address again, and answer a ping when it did before. Without it the row reads GAPS.')
         Why = @('one VM on two servers must never happen, and a move is done only when a read shows its result.') }
     $step.Ready = { param($c, $s) Get-AcrossCareOnLeftOut -Ctx $c }
-    $step.Action = { param($c, $s) $c.Where = Find-MoveVM -Id $c.Id -Nodes @(Get-AcrossAllNodes -Scan $c.Scan); Read-AcrossNetNow -Ctx $c }
+    $step.Action = { param($c, $s) $c.Where = Find-AcrossVm -Scan $c.Scan -Id $c.Id; Read-AcrossNetNow -Ctx $c }
     $step.Check = { param($c, $s) Test-AcrossVerify -Ctx $c }
     return (New-FlowStep @step)
 }

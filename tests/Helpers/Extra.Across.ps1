@@ -12,7 +12,7 @@ $global:HVAcrossOwn = @('Invoke-AcrossScanStep', 'Set-AcrossPlace', 'New-AcrossN
     'Set-AcrossGoText', 'New-AcrossVmCtx', 'New-AcrossCheckStep', 'New-AcrossCareOffStep', 'New-AcrossGoStep', 'New-AcrossCareOnStep',
     'New-AcrossVerifyStep', 'New-AcrossPutBackStep', 'New-AcrossPlan', 'New-MovePlan', 'Set-MoveCopyPlan', 'Invoke-AcrossCheck',
     'Invoke-AcrossCareOff', 'Invoke-AcrossGo', 'Invoke-AcrossCareOn', 'New-AcrossStartStep', 'New-AcrossOldStep', 'Set-AcrossOldText',
-    'Add-AcrossFolderHint', 'Set-AcrossCarried')
+    'Add-AcrossFolderHint', 'Set-AcrossCarried', 'Set-AcrossStartRisk')
 # May: the four parts of step 16 that call what changes something, each call after the question of its task: the
 # cluster commands are installed on this server (task 16.1); the cluster role of a VM is removed in the cluster it
 # leaves (task V.2), the VM is moved by the move by copy (task V.3), and a role is made for it in the cluster that
@@ -59,7 +59,7 @@ function global:Set-HVAcross {
         Cloud = 'no'; CopyFails = ''; FolderState = 'none'; FolderFiles = @(); Switches = @('ConvergedSwitch(compute)'); NodeSwitches = @{}
         Tools = $true; Seconds = 95; Refuse = @(); Place = ''; Guesses = @(); Controllers = @('dc-01.corp.example'); DcFails = $false
         Old = @{}; OldBlind = $false; Silent = @(); StaysOff = @(); FailsAfter = ''; Carries = @{}; Address = @{}; Folders = @{}
-        NewIps = @(); Pings = @() }
+        NewIps = @(); Pings = @(); Mute = @(); Searched = @() }
 }
 
 # The cluster that a -Cluster value means: its own name, or a node of it when the world names that as its address.
@@ -168,6 +168,17 @@ function global:Get-HVAcrossNames {
     return @($there | ForEach-Object { [pscustomobject]@{ id = "$($_.id)"; name = "$($_.name)"; state = "$($_.state)"; macs = @() } })
 }
 
+# Where a VM is, as Find-MoveVM answers: only the nodes that it is given are asked (Searched), and one that is mute (Mute)
+# does not answer.
+function global:Find-HVAcrossVm {
+    param([string]$Id, [object[]]$Nodes)
+    $asked = @($Nodes | Where-Object { $_ } | ForEach-Object { "$($_.Name)" })
+    $global:HVAcross.Searched = @($global:HVAcross.Searched) + $asked
+    $mute = @($asked | Where-Object { $global:HVAcross.Mute -contains $_ })
+    $at = @($global:HVAcross.Rows | Where-Object { "$($_.id)" -eq $Id } | ForEach-Object { "$($_.computer)" })
+    return @{ Here = $false; Nodes = @($at | Where-Object { $asked -contains $_ -and $mute -notcontains $_ }); Unread = $mute; Planned = @() }
+}
+
 # The reads of the place, and of one VM right before its move.
 function global:Install-HVAcrossPlace {
     Mock Get-ClusterVolumes { @($global:HVAcross.Volumes | ForEach-Object { $_.Clone() }) }
@@ -175,10 +186,7 @@ function global:Install-HVAcrossPlace {
     Mock Get-NodeFreeMemoryGB { @{ GB = 64; Why = '' } }
     Mock Get-MoveNames { @(Get-HVAcrossNames -Fqdn $Fqdn) }
     Mock Get-ClusterStorageHealth { @{ known = $true; unhealthy = @(); jobs = 0; error = '' } }
-    Mock Find-MoveVM {
-        $at = @($global:HVAcross.Rows | Where-Object { "$($_.id)" -eq $Id } | ForEach-Object { "$($_.computer)" })
-        @{ Here = $false; Nodes = $at; Unread = @(); Planned = @() }
-    }
+    Mock Find-MoveVM { Find-HVAcrossVm -Id $Id -Nodes $Nodes }
     Mock Get-MoveVM { Get-HVAcrossVm -Id $Id -Fqdn $Fqdn }
     Mock Get-MoveRow { @($global:HVAcross.Rows | Where-Object { "$($_.id)" -eq "$($Vm.VMId)" })[0] }
     Mock Get-MoveRoleState { Get-HVAcrossRole -Cluster $Cluster -Id $Id }
