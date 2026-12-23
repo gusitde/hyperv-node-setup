@@ -111,7 +111,8 @@ function Get-ClusterSwitchLine {
     $count = @($Cluster.Base.Nodes).Count
     $rule = 'Microsoft adds no node to a system whose storage ports are cabled server to server (switchless)'
     $unsaid = @{ Result = 'NOT CHECKED'; Found = "$Where; the system does not say whether these ports are cabled server to server" }
-    if (-not "$($Cluster.System.Switchless)") { return (Get-ClusterLine -Id 'C-6' @unsaid -Do "Read the cables of the storage ports: $rule.") }
+    $say = 'When they go to switches, say it at the console of a node of this cluster: Set-StorageNetworkIntent -Switchless $false (it makes no network).'
+    if (-not "$($Cluster.System.Switchless)") { return (Get-ClusterLine -Id 'C-6' @unsaid -Do "Read the cables of the storage ports: $rule. $say") }
     $direct = @{ Result = 'MISSING'; Found = "$Where, cabled server to server (the system says: switchless), and the cluster has $count nodes" }
     $do = "${rule}: to grow, such a cluster is deployed again, with its storage on switches. No node is added to it here."
     if ("$($Cluster.System.Switchless)" -eq 'True') { return (Get-ClusterLine -Id 'C-6' @direct -Do $do) }
@@ -126,7 +127,8 @@ function Get-ClusterStorageNetworkLine {
     if ($Cluster.Problems.System) { return (Get-ClusterUnreadLine -Id 'C-6' -Why $Cluster.Problems.System) }
     $where = Get-ClusterStorageWhere -Cluster $Cluster
     $none = @{ Result = 'MISSING'; Found = 'the cluster has no storage network yet' }
-    $do = 'A node that was deployed alone gets its storage network before the join: Microsoft''s page on adding a node, Set-StorageNetworkIntent.'
+    $do = 'A node that was deployed alone gets its storage network before the join: task 18.4.'
+    if (@($Cluster.Base.Nodes).Count -ge 2) { $do = 'Its nodes were formed without one: that is work for Microsoft Support, before a node is added.' }
     if (-not $where) { return (Get-ClusterLine -Id 'C-6' @none -Do $do) }
     if (@($Cluster.Base.Nodes).Count -ge 2) { return (Get-ClusterSwitchLine -Cluster $Cluster -Where $where) }
     return (Get-ClusterLine -Id 'C-6' -Result 'OK' -Found "$where; one node becomes two: Microsoft's page takes that with and without a switch")

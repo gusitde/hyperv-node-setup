@@ -5,14 +5,14 @@
 
 # For the guard of chapter 2 (S-C2DRY-8 in Chapter2.DryRun.Tests.ps1): the wizard's own functions of step 18 with a changing verb.
 $global:HVJoinOwn = @('New-JoinLine', 'Invoke-JoinReadStep', 'Invoke-JoinStorageStep', 'Set-JoinRest', 'New-JoinAzureLine', 'Set-JoinAzurePlan',
-    'Add-JoinRoles', 'Invoke-JoinAzureStep')
+    'Add-JoinRoles', 'Invoke-JoinAzureStep', 'Set-JoinNetPlan', 'Invoke-JoinNetStep', 'Set-JoinNetSeen')
 
 # One side as the read gives it: two ports of 10 Gbit/s for management and the VMs, two of 25 Gbit/s for storage, one without a link;
 # eight data drives; its DNS and time servers; and that it reaches the other side.
 function global:New-HVFitSide {
     param([string]$Address, [string]$Clock)
     $port = { param($name, $gb, $held, $route)
-        @{ Name = $name; Up = ($gb -gt 0); Speed = [long]$gb * 1000000000; Vlan = 0; Addresses = @($held); Route = $route } }
+        @{ Name = $name; Kind = "Card of $gb Gbit"; Up = ($gb -gt 0); Speed = [long]$gb * 1000000000; Vlan = 0; Addresses = @($held); Route = $route } }
     $ports = @((& $port 'Port1' 10 @($Address) $true), (& $port 'Port2' 10 @() $false), (& $port 'Port3' 25 @() $false), (& $port 'Port4' 25 @() $false),
         (& $port 'Port5' 0 @() $false))
     $drives = @(1..6 | ForEach-Object { @{ Kind = 'HDD 1118 GB'; Health = 'Healthy'; CanPool = $true } })

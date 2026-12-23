@@ -22,8 +22,9 @@ $script:JoinRead = {
         $held["$($ip.InterfaceAlias)"] = @($held["$($ip.InterfaceAlias)"] | Where-Object { $_ }) + @("$($ip.IPAddress)")
     }
     $out = @(Get-NetRoute -DestinationPrefix '0.0.0.0/0' -ErrorAction SilentlyContinue | Sort-Object RouteMetric)
-    $port = { param($a) @{ Name = "$($a.Name)"; Up = ("$($a.Status)" -eq 'Up'); Speed = [long]$a.Speed; Vlan = [int]$a.VlanID
-            Addresses = @($held["$($a.Name)"] | Where-Object { $_ }); Route = (@($out | ForEach-Object { $_.InterfaceIndex }) -contains $a.InterfaceIndex) } }
+    $port = { param($a) @{ Name = "$($a.Name)"; Kind = "$($a.InterfaceDescription)"; Up = ("$($a.Status)" -eq 'Up'); Speed = [long]$a.Speed
+            Vlan = [int]$a.VlanID; Addresses = @($held["$($a.Name)"] | Where-Object { $_ })
+            Route = (@($out | ForEach-Object { $_.InterfaceIndex }) -contains $a.InterfaceIndex) } }
     $dns = @()
     if ($out.Count -gt 0) { $dns = @(Get-DnsClientServerAddress -InterfaceIndex $out[0].InterfaceIndex -AddressFamily IPv4 -ErrorAction Stop) }
     $time = Get-ItemProperty -LiteralPath 'HKLM:\SYSTEM\CurrentControlSet\Services\W32Time\Parameters' -ErrorAction Stop

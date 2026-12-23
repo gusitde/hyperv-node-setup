@@ -129,23 +129,35 @@ function Invoke-FlowStep {
     return $row
 }
 
+# What a part of a task says before its question, Ready or Choose: @{ LeftOut; Error }. LeftOut: why the task is
+# left out this time, or ''. Error: what it threw, or $null.
+function Invoke-FlowStepPart {
+    param([string]$Part, $Step, $Ctx)
+    $said = @{ LeftOut = ''; Error = $null }
+    if (-not $Step.$Part) { return $said }
+    try { $said.LeftOut = "$(& $Step.$Part $Ctx $Step)" }
+    catch { $said.Error = $_ }
+    return $said
+}
+
 # The run of one task. Result: OK, FAIL, SKIP (declined or left out, the step goes on) or STOP (declined,
 # the step ends; or a check that found what stops the work: Found, and the flow goes on, its later tasks
 # say why they are left out; after such a check ($AfterStop) the head of a task that is left out is shown
-# without What, Why and Command, as it does not run). A Ready that throws fails the task like an action
-# that throws: the task is not asked and not done. A task that failed can be tried again in place when
+# without What, Why and Command, as it does not run). A Ready or a Choose that throws fails the task like an
+# action that throws: the task is not asked and not done. A task that failed can be tried again in place when
 # Test-FlowStepAgain says so: as often as the answer is r. Its time leaves out the seconds that questions
 # asked inside it waited for an answer (Get-AnswerSeconds).
 function Invoke-FlowStepRun {
     param($Step, [int]$Number, [int]$Total, $Ctx, [bool]$AfterStop = $false)
     $row = [pscustomobject]@{ Id = $Step.Id; Name = $Step.Name; Result = 'OK'; Seconds = 0; Detail = ''; Found = $false; Answered = $false }
-    $leftOut = ''
-    $unready = ''
-    try { if ($Step.Ready) { $leftOut = "$(& $Step.Ready $Ctx $Step)" } }
-    catch { $unready = "it could not be prepared: $($_.Exception.Message)"; $unreadyError = $_ }
-    Write-StepHead -Step $Step -Number $Number -Total $Total -Short:([bool]$leftOut -and $AfterStop)
-    if ($unready) { return (Set-FlowStepFailed -Step $Step -Row $row -Message $unready -ErrorRecord $unreadyError -Node (Get-FlowStepNode -Ctx $Ctx)) }
-    if ($leftOut -or -not (Confirm-FlowStep -Step $Step)) { return (Close-FlowStepUndone -Step $Step -Row $row -LeftOut $leftOut) }
+    $said = Invoke-FlowStepPart -Part 'Ready' -Step $Step -Ctx $Ctx
+    Write-StepHead -Step $Step -Number $Number -Total $Total -Short:([bool]$said.LeftOut -and $AfterStop)
+    if (-not $said.LeftOut -and -not $said.Error) { $said = Invoke-FlowStepPart -Part 'Choose' -Step $Step -Ctx $Ctx }
+    if ($said.Error) {
+        $unready = "it could not be prepared: $($said.Error.Exception.Message)"
+        return (Set-FlowStepFailed -Step $Step -Row $row -Message $unready -ErrorRecord $said.Error -Node (Get-FlowStepNode -Ctx $Ctx))
+    }
+    if ($said.LeftOut -or -not (Confirm-FlowStep -Step $Step)) { return (Close-FlowStepUndone -Step $Step -Row $row -LeftOut $said.LeftOut) }
     $watch = [System.Diagnostics.Stopwatch]::StartNew()
     $asked = Get-AnswerSeconds
     $done = Invoke-FlowStepWork -Step $Step -Row $row -Ctx $Ctx

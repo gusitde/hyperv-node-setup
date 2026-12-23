@@ -121,7 +121,7 @@ Describe 'Step 18, task 18.1: the cluster that gets a new server is read from th
         $none.Rows[0].Detail | Should -Be '5 of 6 lines are OK; MISSING: C-6'
         $text = Get-AddText
         $text | Should -Match 'FAIL C-6 MISSING: the cluster has no storage network yet\. A node that was deployed alone gets its storage network'
-        $text | Should -Match 'before the join: Microsoft''s page on adding a node, Set-StorageNetworkIntent\.'
+        $text | Should -Match 'before the join: task 18\.4\.'
     }
 
     # Given a cluster with a node that is paused, then one of 16 nodes, then one whose pool is degraded while a job

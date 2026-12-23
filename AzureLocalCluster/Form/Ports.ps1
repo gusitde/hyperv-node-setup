@@ -99,7 +99,8 @@ function Get-FormPortsHeld {
 }
 
 # Why the named ports cannot be used for that purpose, or ''. $For: management or storage. $Address: the address
-# of the server, which one of the management ports must hold. $Taken: the ports that are used already.
+# of the server, which one of the management ports must hold. $Taken: the ports that are used already. A port can
+# say itself what uses it (Use: Join/NetRead.ps1 reads it on a server that runs already).
 function Get-FormPortsDoubt {
     param($Ports, [string[]]$Names, [string]$For, [string]$Address = '', [string[]]$Taken = @())
     $chosen = @()
@@ -107,6 +108,7 @@ function Get-FormPortsDoubt {
         $port = @($Ports | Where-Object { "$($_.Name)" -ieq $name })[0]
         if (-not $port) { return "the server has no port named $name" }
         if (-not $port.Up) { return "the port $($port.Name) has no link" }
+        if (@($port.Use | Where-Object { $_ }).Count -gt 0) { return "the port $($port.Name) is not free: $(@($port.Use) -join ', ')" }
         if ($Taken -contains "$($port.Name)") { return "the port $($port.Name) carries management and the VMs already" }
         $chosen += $port
     }

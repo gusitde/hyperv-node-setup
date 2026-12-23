@@ -18,6 +18,9 @@ $script:ChangeMarks = @{ server = 'CHANGES THIS SERVER'; directory = 'CHANGES AC
 #   Ready       { param($Ctx, $Step) } for a task that depends on what earlier tasks of the same run
 #               read: it runs when the task comes up, may complete the task's text, and returns ''
 #               or the reason why the task is left out this time (it is then not asked and not done)
+#   Choose      { param($Ctx, $Step) } for a task whose own question names what a person chooses first: it runs after
+#               the head and before that question, asks, and completes Ask, Word, Hint and Command. It returns the
+#               same as Ready
 #   Action      { param($Ctx, $Step) } does the work; it throws when it fails
 #   Check       { param($Ctx, $Step) } reads the result back; returns @{ Ok; Text } (New-StepCheck)
 #   Again       the action can be repeated as it is: after a failure the task can be tried again in place
@@ -29,11 +32,11 @@ function New-FlowStep {
     param([string]$Id, [string]$Name, [bool]$Needed = $true, [bool]$Applies = $true, [string]$Changes = '', [string[]]$Marks = @(),
         [string[]]$What = @(), [string[]]$Why = @(), [string]$Command = '', [string]$Ask = 'Run this task?',
         [switch]$Typed, [string]$OnNo = 'stop', [string]$OnFail = 'stop', $Data = $null, [scriptblock]$Ready, [scriptblock]$Action, [scriptblock]$Check,
-        [switch]$Again, [string[]]$Risk = @(), [string]$Word = '', [string]$Hint = '')
+        [switch]$Again, [string[]]$Risk = @(), [string]$Word = '', [string]$Hint = '', [scriptblock]$Choose)
     return [pscustomobject]@{
         Id = $Id; Name = $Name; Needed = $Needed; Applies = $Applies; Changes = $Changes; Marks = @($Marks); What = @($What); Why = @($Why)
         Command = $Command; Ask = $Ask; Typed = [bool]$Typed; Word = $Word; Hint = $Hint; OnNo = $OnNo; OnFail = $OnFail; Data = $Data
-        Ready = $Ready; Action = $Action; Check = $Check; Again = [bool]$Again; Risk = @($Risk)
+        Ready = $Ready; Choose = $Choose; Action = $Action; Check = $Check; Again = [bool]$Again; Risk = @($Risk)
     }
 }
 

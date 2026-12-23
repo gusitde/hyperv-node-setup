@@ -112,13 +112,14 @@
             )
             What = @(
                 'applies to a cluster of one node that has no storage network yet; for any other it is',
-                'shown as done. It reads which ports of the node are free (a port that a virtual switch,',
-                'a team, a network or an address uses is not), asks which two carry storage, takes the',
-                'two storage VLANs of the parameters file, and saves in a file on this server how the',
-                'networks are now. After the typed name of the cluster it shows one command. A person',
-                'signs in at the iDRAC console of AZN-01 with the deployment account and types it there:',
-                'it tests first that this is the right cluster. The task then waits until the storage',
-                'network reads Success and Completed.'
+                'left out. It reads which ports of the node are free (a port that a virtual switch, a',
+                'team, a network, an address, a route or a VLAN uses is not), and asks which two carry',
+                'storage: the new server must have the same two free. The two VLANs are those of the',
+                'parameters file. After the typed name of the cluster it saves in a file on this server',
+                'how the networks are now, and shows one command. A person signs in at the iDRAC console',
+                'of that node with the deployment account and types it there: it tests first that this is',
+                'the right cluster. The task then waits until the storage network reads Success and',
+                'Completed. It types nothing on the node itself.'
             )
             Why = @(
                 'the drives of both servers form one pool over this network, so it is there before the',
@@ -128,7 +129,7 @@
                 'nobody has proven yet that the VMs on this server keep running while the network is',
                 'made. Take a quiet hour, and have a backup.'
             )
-            Command = 'Set-StorageNetworkIntent -Switchless $false (a person types it on AZN-01)'
+            Command = 'Get-NetAdapter; Get-VMSwitch; Get-NetIntent (reads); a person types the change'
             Shows = @()
             Ask = 'Show the command that gives AZL-NEW its storage network?'
             Word = 'AZL-NEW'
