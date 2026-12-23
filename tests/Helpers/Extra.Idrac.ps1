@@ -111,6 +111,7 @@ function global:Get-HVIdracAnswer {
 
 # The mocks: the certificate, the typed password and every request answer from the stand-in above.
 function global:Install-HVIdracMocks {
+    Install-HVGuardMocks
     Mock Enable-IdracTls { }
     Mock Read-IdracCertificate { $global:HVIdrac.Cert }
     Mock Set-CertPinAllowed { $global:HVIdrac.Pinned = "$Print" }

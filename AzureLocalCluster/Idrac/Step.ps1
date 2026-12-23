@@ -1,5 +1,7 @@
-# Task 14.1 for real: the iDRAC of the server that is installed. It asks which server of the parameters is meant,
-# takes the address of its iDRAC from the parameters file, shows the certificate that the iDRAC carries and asks,
+# Task 14.1 for real: the iDRAC of the server that is installed. It asks which server of the parameters is meant, and then
+# the guard (Guard/Guard.ps1): for a node of the new cluster, and for an old node that nobody has freed, the step ends here,
+# before its iDRAC is asked anything. It takes the address of the iDRAC from the parameters file, shows the certificate
+# that the iDRAC carries and asks,
 # proves by the service tag that it is the iDRAC of that server, and only then asks for the user name and the
 # password. The password is typed at the console: it is not shown, not written to a log and not saved. The task
 # changes nothing on the server. The tasks after it read through this sign-in; the step signs out at its end.
@@ -8,7 +10,7 @@
 function New-ChapterTwoRealStep14x1 {
     param($Data)
     $step = @{ Id = "$($Data.Id)"; Name = "$($Data.Name)"; Marks = @($Data.Marks); What = @($Data.What); Why = @($Data.Why)
-        Command = "$($Data.Command)"; Data = @{ Reads = "$($Data.Reads)"; Idrac = $null }; Again = $true }
+        Command = "$($Data.Command)"; Data = @{ Reads = "$($Data.Reads)"; Idrac = $null; Stop = '' }; Again = $true }
     $step.Ready = { param($c, $s) Get-IdracStepLeftOut }
     $step.Action = { param($c, $s) Invoke-IdracStep -Ctx $c -Step $s }
     $step.Check = { param($c, $s) Test-IdracStep -Step $s }
@@ -40,6 +42,8 @@ function Invoke-IdracStep {
     $servers = @((Read-ChapterTwoParameters).servers | Where-Object { $_ })
     $index = Read-ServerChoice -Servers $servers -Question 'Which server of the parameters is installed now?'
     $plan = $servers[$index - 1]
+    $Step.Data.Stop = (Get-ServerGuard -Tag "$($plan.serviceTag)" -Name "$($plan.name)").Stop
+    if ($Step.Data.Stop) { return }
     $place = ConvertTo-IdracPlace -Text "$($plan.idrac)"
     if (-not $place) { throw "the parameters name no iDRAC address that can be used for $($plan.name) ('$($plan.idrac)'): task 9.2 asks it" }
     Write-Line 'INFO' "The iDRAC of $($plan.name) is asked at $($place.Address), the address of the parameters."
@@ -62,10 +66,11 @@ function Get-IdracServerNumber {
     return ''
 }
 
-# Reads the task back: a proven iDRAC is signed in to. A health that is not OK does not stop the step: the row
-# reads GAPS, and the task says where the reason stands.
+# Reads the task back: a proven iDRAC is signed in to, or the guard refused the server and the step ends. A health that is
+# not OK does not stop the step: the row reads GAPS, and the task says where the reason stands.
 function Test-IdracStep {
     param($Step)
+    if ($Step.Data.Stop) { return (New-StepCheck -Ok $true -Good "$($Step.Data.Stop)" -Stops) }
     $idrac = $Step.Data.Idrac
     if (-not $idrac -or -not $idrac.Session) { return (New-StepCheck -Ok $false -Bad 'no iDRAC is signed in to') }
     $s = $idrac.Session.System

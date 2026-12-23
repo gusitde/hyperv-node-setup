@@ -1,8 +1,8 @@
 # Task 14.3 for real: the server that is installed is switched off, through its iDRAC. It is the last moment of
 # the server's old life: a node that step 11 paused reads as down in its old cluster from here on, and stays a
 # member of it. Before the question the task reads the server once more, under the name it had when step 13 read
-# it. A server that still has VMs, and a node of a running cluster that this wizard has not paused, are never
-# switched off from here; a name that reaches another server fails the task. A system is asked to shut down, and
+# it. A server that the guard refuses (Guard/Guard.ps1) or that still has VMs, and a node of a running cluster that this wizard
+# has neither paused nor released, are never switched off from here; a name that reaches another server fails the task. A system is asked to shut down, and
 # is never cut off: not when it was read, and not when it does not answer, because a server that cannot be read
 # may still carry VMs that need their time. A system that was read and carries nothing, and that has not shut
 # down in ten minutes (a person signed in to it can hold the request), is shut down from inside after its service
@@ -34,11 +34,13 @@ function Get-InstallStepLeftOut {
 # What the system that runs on the server says of itself, read under its name of today; $null when no name of
 # today is known, or the system does not answer. @{ Name; Stop; Disk }: Stop is why the server is never taken as
 # it is; Disk is the number of its boot mirror, which the install needs (-1 when the system shows no single one).
-# A name that reaches a server with another service tag throws: the read worked, and proved the wrong server. The number of
-# the server and its name are read while no other window changes the list.
+# A name that reaches a server with another service tag throws: the read worked, and proved the wrong server. A server
+# that step 17 released is known by its name in the old cluster too. The number of the server and its name are read while
+# no other window changes the list. $Guard: what the guard said of this server.
 function Get-InstallServerNow {
-    param($Ctx)
+    param($Ctx, $Guard)
     $name = Invoke-ChapterTwoAlone { "$((Read-ChapterTwoParameters).prepare.namesToday."$(Get-IdracServerNumber -Ctx $Ctx)")" }
+    if (-not $name -and $Guard.Released) { $name = (Get-GuardRelease -Tag "$($Ctx.Idrac.Plan.serviceTag)").Name }
     if (-not $name) { return $null }
     try { $facts = Get-ChapterTwoServerFacts -Server $name } catch { return $null }
     $tag = "$($Ctx.Idrac.Plan.serviceTag)"
@@ -46,7 +48,7 @@ function Get-InstallServerNow {
     if ("$($facts.Tag)" -ne $tag) { throw "$other. Nothing is switched off" }
     $disk = -1
     try { $disk = Get-ChapterTwoServerBootDisk -Server $name } catch { $disk = -1 }
-    return @{ Name = $name; Stop = (Get-ServerStop -Name $name -Facts $facts); Disk = $disk }
+    return @{ Name = $name; Stop = (Get-ServerStop -Name $name -Facts $facts -Guard $Guard); Disk = $disk }
 }
 
 # The head of the task for a system that was read and carries nothing: it is asked to shut down, and no more.
@@ -91,16 +93,18 @@ function Set-InstallShutBlind {
     $Step.What = @($Step.What) + @(Split-ChapterTwoText -Text $read -Width 88) + @($seen)
 }
 
-# Prepares the task before its head is shown. Returns why it is left out, or ''. A server that still carries
-# workloads, and a name that reaches another server, throw: the task fails, and the step ends there.
+# Prepares the task before its head is shown. Returns why it is left out, or ''. A server that the guard refuses or that still
+# carries workloads, and a name that reaches another server, throw: the task fails, and the step ends there. The guard is
+# asked before the power is read: a server that is off is refused as well.
 function Set-InstallShutPlan {
     param($Ctx, $Step)
     $leftOut = Get-InstallStepLeftOut -Ctx $Ctx
     if (-not $leftOut) { $leftOut = Get-InstallDoneReason -Ctx $Ctx }
     if ($leftOut) { return $leftOut }
     $plan = $Ctx.Idrac.Plan
+    $guard = Assert-ServerGuard -Ctx $Ctx
     if ((Get-ChapterTwoServerPower -Session $Ctx.Idrac.Session) -eq 'Off') { return "$($plan.name) is switched off already" }
-    $now = Get-InstallServerNow -Ctx $Ctx
+    $now = Get-InstallServerNow -Ctx $Ctx -Guard $guard
     if ($now -and $now.Stop) { throw "$($now.Stop). It is not shut down" }
     $Ctx.ServerRead = $now
     $Step.Word = "$($plan.serviceTag)"

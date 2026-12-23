@@ -140,8 +140,8 @@ Describe 'Chapter 2 as a dry run' {
             'New-FormDirectoryObjects', 'Set-FormAzurePlan', 'Invoke-FormAzureStep', 'New-FormVault', 'Add-FormRole', 'Add-FormRoles',
             'New-FormHostNetwork', 'New-FormDeploymentData', 'New-FormSettingsBody', 'Set-FormValidatePlan', 'Invoke-FormValidateStep',
             'Set-FormDeployAsk', 'Set-FormDeployPlan', 'Invoke-FormDeployStep', 'New-FormDeployBody', 'Set-FormFormedPlan', 'Set-FormSecret',
-            'Invoke-FormVerifyStep', 'Invoke-FormPlacesStep', 'New-FormIntent', 'Set-FormAzureAsk', 'New-FormClusterData',
-            'New-FormExtensionRow', 'Clear-FormServerTag', 'Clear-FormPortsTag') + @($global:HVAcrossOwn) + @($global:HVDrainOwn) + @($global:HVSwitchOwn)
+            'Invoke-FormVerifyStep', 'Invoke-FormPlacesStep', 'New-FormIntent', 'Set-FormAzureAsk', 'New-FormClusterData', 'New-FormExtensionRow',
+            'Clear-FormServerTag', 'Clear-FormPortsTag') + @($global:HVAcrossOwn) + @($global:HVDrainOwn) + @($global:HVSwitchOwn) + @($global:HVGuardOwn)
         # This list can never hide a command of Windows or Azure: the text of every name on it lies in a file of the wizard, not of
         # its tests, and is read below as well. The one exception makes an object in memory.
         $lies = "\A$([regex]::Escape($global:HVRoot))\\(AzureLocalCluster|HyperVNode)\\"
@@ -196,8 +196,8 @@ Describe 'Chapter 2 as a dry run' {
         # asks Azure for the access key of the witness (a POST that Azure only answers); and the one part of step 15
         # that sends Azure a request, each after the question of its task: the account of the witness (15.2), the device records, the
         # raise of an older extension, the record of the cluster and its settings (15.3), and the settings to deploy (15.4); the part whose
-        # script sets the VLAN of the ports for storage of a new server to 0 (15.3, 15.4); and the three parts of step 18 that
-        # Helpers/Extra.Across.ps1 names, with what each may call. No other part calls a command that changes.
+        # script sets the VLAN of the ports for storage of a new server to 0 (15.3, 15.4); and the parts of step 18 and of the guard that
+        # Helpers/Extra.Across.ps1 and Extra.Guard.ps1 name, with what each may call. No other part calls a command that changes.
         $may = @{ 'Tools/Install.ps1' = @('Install-Module', 'Install-PackageProvider', 'Install-WindowsFeature')
             'Azure/SignIn.ps1' = @('Disable-AzContextAutosave', 'Update-AzConfig'); 'Who/Ask.ps1' = @('Set-AzContext')
             'Subscription/Read.ps1' = @('Invoke-AzRestMethod'); 'Azure/Rest.ps1' = @('Invoke-AzRestMethod')
@@ -221,7 +221,7 @@ Describe 'Chapter 2 as a dry run' {
             'Form/Directory.ps1' = @('New-HciAdObjectsPreCreation')
             'Form/Azure.ps1' = @('Invoke-AzRestMethod', 'New-AzRoleAssignment', 'Set-AzContext', 'Set-AzKeyVaultSecret')
             'Form/PortsTag.ps1' = @('Set-NetAdapterAdvancedProperty'); 'Form/Requests.ps1' = @('Invoke-AzRestMethod')
-            'Form/Witness.ps1' = @('Invoke-AzRestMethod') } + $global:HVAcrossMay
+            'Form/Witness.ps1' = @('Invoke-AzRestMethod') } + $global:HVAcrossMay + $global:HVGuardMay
         foreach ($part in $may.Keys) { @($found[$part]) | Should -Be $may[$part] -Because $part }
         # Chapter 2 sends an iDRAC a change from one part only, the one of the install (Idrac/Change.ps1). Every other part
         # sends nothing but reads: where it sends a request itself, the request names no method, and a request without one

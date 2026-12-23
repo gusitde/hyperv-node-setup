@@ -1,0 +1,149 @@
+# The last question of the guard (Guard/Guard.ps1): does an old cluster still need this server? The old clusters are the ones that
+# step 11 has a record of, and the one in the list of step 17. The node that step 11 holds paused was emptied for this work, and is
+# taken while the new cluster is not formed. Every other node needs a release of step 17, and so does a server that could be such
+# a node because the old cluster, or the tag of a node, cannot be read. A release alone is not enough either: it can be days
+# old, so every other old node, and the server itself, is read again. Everything here reads; one time is written: when a released
+# server was last read without a VM.
+
+# For how many hours the last read of a released server without a VM holds, when it does not answer any more.
+$script:GuardReadHours = 24
+
+# What an error says, as one short line: the cause itself, without the words of PowerShell around it.
+function Get-GuardProblem {
+    param($Problem)
+    return (("$($Problem.Exception.GetBaseException().Message)" -split "`r?`n")[0]).Trim().TrimEnd('.')
+}
+
+# The old clusters: @{ Name; Paused }. Paused: the names of the nodes that step 11 holds paused there; none when it gave the node
+# back, and that cluster then carries VMs on all of them. A record that was set aside carries the name of its cluster before a slash.
+function Get-GuardOldClusters {
+    $doubt = Get-ChapterTwoDrainFileDoubt
+    if ($doubt) { throw $doubt }
+    $all = [ordered]@{}
+    $listed = "$((Read-GuardFile -Kind 'takedown')['cluster'].name)"
+    if ($listed) { $all[$listed] = @{ Name = $listed; Paused = @() } }
+    foreach ($record in @((Read-ChapterTwoDrainRecords).Values)) {
+        $name = ("$($record.Cluster)" -split '/')[0]
+        if (-not $all.Contains($name)) { $all[$name] = @{ Name = $name; Paused = @() } }
+        if ("$($record.PausedAt)" -and -not "$($record.ResumedAt)") { $all[$name].Paused += "$($record.Node)" }
+    }
+    return @($all.Values)
+}
+
+# The first part of the name under which the server with that service tag was reached when step 12 or 13 read it, or ''.
+function Get-GuardNameToday {
+    param([string]$Tag)
+    $file = Read-ChapterTwoParameters
+    $number = (Get-ChapterTwoTagNumbers -Servers @($file.servers))[$Tag]
+    if (-not $number) { return '' }
+    return ("$($file.prepare.namesToday.$number)" -split '\.')[0]
+}
+
+# The service tag of the server that was reached under this name when step 12 or 13 read it, or ''.
+function Get-GuardTagOfName {
+    param([string]$Name)
+    $tags = @((Read-ChapterTwoParameters).servers | ForEach-Object { "$($_.serviceTag)" } | Where-Object { $_ })
+    return "$(@($tags | Where-Object { (Get-GuardNameToday -Tag $_) -eq $Name })[0])"
+}
+
+# The nodes of an old cluster, each @{ Name; Tag }: from the list of step 17, which was written while the cluster still answered, or else
+# from the cluster itself, read now through a node that answers. Throws when neither says them. Tag is '' when the cluster does
+# not name it and step 12 or 13 has not noted it.
+function Get-GuardOldNodes {
+    param([string]$Cluster)
+    $list = Read-GuardFile -Kind 'takedown'
+    if ("$($list['cluster'].name)" -eq $Cluster) {
+        return @($list['nodes'] | Where-Object { $_ } | ForEach-Object { @{ Name = "$($_.name)"; Tag = "$($_.tag)" } })
+    }
+    $place = "$(@(Get-ChapterTwoClusterNames | Where-Object { "$($_.Name)" -eq $Cluster })[0].Place)"
+    if (-not $place) { throw 'the directory holds no account of that name' }
+    $known = @((Read-ChapterTwoParameters).prepare.namesToday.PSObject.Properties | Where-Object { $_ -and "$($_.Value)" } | ForEach-Object { "$($_.Value)" })
+    $door = Find-ChapterTwoClusterNode -Cluster $Cluster -Guesses (@($known) + @(Get-ChapterTwoClusterNodeGuesses -Place $place))
+    if (-not $door) { throw 'none of its nodes answers' }
+    $nodes = @((Get-ChapterTwoClusterBase -Node $door).Nodes | ForEach-Object { @{ Name = "$($_.Name)"; Tag = "$($_.Serial)" } })
+    foreach ($node in @($nodes | Where-Object { -not $_.Tag })) { $node.Tag = Get-GuardTagOfName -Name $node.Name }
+    return $nodes
+}
+
+# Why a server without a release is refused for one old cluster, or ''.
+function Get-GuardNodeStop {
+    param($Ask, $Old)
+    $name = Get-GuardNameToday -Tag $Ask.Tag
+    $free = @($Old.Paused | Where-Object { -not $Ask.Formed })
+    if ($name -and $free -contains $name) { return '' }
+    $do = 'Step 17 releases it once every VM has left the old cluster'
+    try { $nodes = @(Get-GuardOldNodes -Cluster $Old.Name) }
+    catch {
+        $gone = "If that cluster is gone for good, move its record aside ($(Get-ChapterTwoDrainRecordPath))"
+        return "$($Ask.Who) may be a node of the old cluster $($Old.Name), which could not be read now ($(Get-GuardProblem -Problem $_)). $do. $gone"
+    }
+    foreach ($node in $nodes) {
+        if ($free -contains $node.Name) { continue }
+        if ($node.Tag -and $node.Tag -eq $Ask.Tag) { return "$($Ask.Who) is the node $($node.Name) of the old cluster $($Old.Name), and has no release. $do" }
+        if ($node.Tag -or ($name -and $name -ne $node.Name)) { continue }
+        return "$($Ask.Who) may be the node $($node.Name) of the old cluster $($Old.Name), which does not name the service tag of that node. $do"
+    }
+    return ''
+}
+
+# Why another node of the old cluster holds a released server back, or '': it was not read now without a VM.
+function Get-GuardOtherStop {
+    param($Node)
+    try { $facts = Get-ChapterTwoServerFacts -Server $Node.Name }
+    catch { return "could not be read now ($(Get-GuardProblem -Problem $_)), and it is not cleared" }
+    if ("$($facts.Tag)" -ne $Node.Tag) { return "could not be read now: its name reaches the server with the service tag $($facts.Tag)" }
+    if ([int]$facts.VMs -gt 0) { return "has $($facts.VMs) VM(s) now" }
+    return ''
+}
+
+# How the last read of a released server without a VM stands: '' when it is not older than GuardReadHours, else its age in words.
+function Get-GuardReadAge {
+    param([string]$ReadAt)
+    $when = [DateTime]::MinValue
+    $style = [System.Globalization.DateTimeStyles]'AssumeUniversal, AdjustToUniversal'
+    if (-not [DateTime]::TryParse($ReadAt, [System.Globalization.CultureInfo]::InvariantCulture, $style, [ref]$when)) { return 'nobody noted when' }
+    $hours = ([DateTime]::UtcNow - $when).TotalHours
+    if ($hours -gt -0.1 -and $hours -lt [double]$script:GuardReadHours) { return '' }
+    $said = "$([int][math]::Floor($hours)) hours ago"
+    if ($hours -lt 0) { $said = 'a time that has not come yet: a clock is wrong' }
+    return "$($when.ToString('yyyy-MM-dd HH:mm')) UTC, $said"
+}
+
+# Why a server is refused although step 17 released it, or ''. Every other old node counts as empty only when it was read now without a
+# VM, when its own release says that it is cleared, or when it is a node of the new cluster by now. The server itself is read by its old
+# name when the caller has not read it.
+function Get-GuardReleaseStop {
+    param($Ask)
+    $list = Read-GuardFile -Kind 'takedown'
+    foreach ($node in @(Get-GuardOldNodes -Cluster "$($list['cluster'].name)")) {
+        if ($node.Tag -eq $Ask.Tag -or $Ask.NewTags -contains $node.Tag) { continue }
+        if ((Get-GuardRelease -Tag $node.Tag).State -eq 'cleared') { continue }
+        $why = Get-GuardOtherStop -Node $node
+        if ($why) { return "step 17 released $($Ask.Who), but the old node $($node.Name) $why. No old server is erased while another one may carry a VM" }
+    }
+    $facts = $Ask.Facts
+    if (-not $facts) { try { $facts = Get-ChapterTwoServerFacts -Server $Ask.Release.Name } catch { $facts = $null } }
+    if ("$($facts.Tag)" -eq $Ask.Tag) {
+        if ([int]$facts.VMs -gt 0) { return "$($Ask.Who) has $($facts.VMs) VM(s) now. They are moved or removed first" }
+        Set-GuardRelease -Tag $Ask.Tag -Read
+        return ''
+    }
+    if ($Ask.Release.State -eq 'install begun') { return '' }
+    $age = Get-GuardReadAge -ReadAt $Ask.Release.ReadAt
+    if (-not $age) { return '' }
+    return "$($Ask.Who) does not answer, and was last read without a VM too long ago ($age). Switch it on, so that it can be read"
+}
+
+# Rule 3: the old clusters. The release stays in $Ask for the caller.
+function Get-GuardOldStop {
+    param($Ask)
+    $release = Get-GuardRelease -Tag $Ask.Tag
+    if ($release -and $release.State -eq 'cleared') { return '' }
+    $Ask.Release = $release
+    if ($release) { return (Get-GuardReleaseStop -Ask $Ask) }
+    foreach ($old in @(Get-GuardOldClusters)) {
+        $stop = Get-GuardNodeStop -Ask $Ask -Old $old
+        if ($stop) { return $stop }
+    }
+    return ''
+}

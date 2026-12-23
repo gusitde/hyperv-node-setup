@@ -34,7 +34,7 @@ BeforeAll {
     }
 }
 AfterAll {
-    Remove-Variable -Name HVWho, HVIdrac, HVInstall, HVNew, HVServers, HVServerReads, HVOldCluster -Scope Global -ErrorAction SilentlyContinue
+    Remove-Variable -Name HVWho, HVIdrac, HVInstall, HVNew, HVServers, HVServerReads, HVOldCluster, HVOldTags -Scope Global -ErrorAction SilentlyContinue
     Restore-HVEnvironment
 }
 
@@ -233,6 +233,7 @@ Describe 'Step 14, task 14.7: the old cluster is asked before the drives of its 
         Mock Get-ChapterTwoClusterNames { @{ Name = 'AZL-OLD'; Place = 'OU=Old,DC=corp,DC=example' } }
         Mock Get-ChapterTwoClusterNodeGuesses { @('OLD-N1', 'OLD-N2') }
         Mock Find-ChapterTwoClusterNode { @($Guesses)[0] }
+        Install-HVOldNodeMocks -Tags @{ 'OLD-N1' = 'ABC1231'; 'OLD-N2' = 'ABC1239' }
         Mock Get-ChapterTwoDrainCluster {
             $global:HVOldCluster.Asked.Add("$Node")
             return @{ Volumes = @(@{ Name = 'Volume1'; State = $global:HVOldCluster.State }); Disks = @(@{ Name = 'Volume1'; Health = 'Warning' }) }
@@ -256,7 +257,7 @@ Describe 'Step 14, task 14.7: the old cluster is asked before the drives of its 
     # then a file of the pause records that cannot be read; When task 14.7 is reached; Then in the first two the old
     # cluster is asked through its other node, the second says that the server may be the paused node, and with a volume
     # that is not online nothing is cleared, and the row says who paused the node; in the third it is not asked, and the
-    # drives are cleared; in the fourth the task fails; So that the last good copy of a volume is never cleared because of
+    # drives are cleared; in the fourth the step ends at task 14.1; So that the last good copy of a volume is never cleared because of
     # how a name was noted; As measured by the rows, the words, the node that was asked and the drives that were cleared.
     It 'S-NEW-19: the old cluster is asked before the drives are cleared, however the name of the server was noted' {
         Set-HVNewPaused
@@ -277,11 +278,13 @@ Describe 'Step 14, task 14.7: the old cluster is asked before the drives of its 
         $bad.Detail | Should -Match 'nobody noted the name of this server, so it may be the node OLD-N1 of the cluster AZL-OLD.*Nothing is cleared'
         (Invoke-OldRun).Result | Should -Be 'OK'
         Get-OldText | Should -Match 'its drives may be the share of OLD-N1 in the storage of the cluster AZL-OLD\.'
+        $global:HVOldTags['OLD-N1'] = 'ABC1232'
         $other = Invoke-OldRun -Names @{ '2' = 'OLD-N1' } -State 'Offline'
+        $global:HVOldTags['OLD-N1'] = 'ABC1231'
         "$($other.Result)|$(@($global:HVNew.Cleared).Count)|$($global:HVOldCluster.Asked.Count)" | Should -Be 'OK|4|0'
         [System.IO.File]::WriteAllText((Get-ChapterTwoDrainRecordPath), 'no record of this wizard')
         $lost = Invoke-OldRun -Names $full
-        "$($lost.Result)|$(@($global:HVNew.Cleared).Count)" | Should -Be 'FAIL|0'
-        $lost.Detail | Should -Match 'nobody knows whether this server was a node of an old cluster: .* cannot be read as the records of this wizard'
+        "$($lost.Result)|$(@($global:HVNew.Cleared).Count)" | Should -Be 'LEFT|0'
+        Get-OldText | Should -Match 'nobody knows whether AZN-01 \(service tag ABC1231\) is still needed: .* cannot be read as the records of this wizard'
     }
 }
