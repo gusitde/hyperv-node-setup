@@ -72,6 +72,7 @@ function Find-AcrossCluster {
     Write-Line 'INFO' "$Name does not answer under its own name ($($found.Error)); it is asked through one of its nodes."
     $hit = Find-AcrossClusterNode -Name $Name -Place $Place
     if ($hit) { Write-Line 'INFO' "$Name is read through its node $($hit.Node)."; return $hit.Found }
+    Write-Explain @("Was $Name chosen by mistake? Then press Enter until the scan ends: r starts it again, with the question for the cluster.")
     $node = Read-ClusterTypedName -Ask "The name of one node of $Name"
     $again = Find-Cluster -Name $node
     if ("$($again.Error)") { return $again }

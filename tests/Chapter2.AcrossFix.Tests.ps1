@@ -45,13 +45,15 @@ Describe 'Step 16: what the first real run showed' {
 
     # Given a typed name AZL-OLD that refuses Kerberos (no place in the directory); When the node question is answered
     # with azl-n1; Then AZL-OLD is read through azl-n1 and the VM moves; and when it is answered with AZN-01, a node
-    # of AZL-NEW, the scan fails with that sentence and nothing is moved; So that a node is never taken for a cluster
-    # it does not belong to; As measured by the question, the lines, the row of task 16.2, and the changes.
+    # of AZL-NEW, the scan fails with that sentence and nothing is moved; and the way out for whoever chose the wrong
+    # cluster stands over the question; So that a node is never taken for a cluster it does not belong to, and nobody
+    # is held at a question; As measured by the question, the lines, the row of task 16.2, and the changes.
     It 'S-ACROSS-16: a typed cluster whose name refuses is read through a typed node, and only a node of that cluster counts' {
         $global:HVAcross.Refuse = @('AZL-OLD')
         $run = Invoke-AcrossRun -Answers 'azl-n1', 'y', 'y', 'y', 'y', 'y'
         $run.Exit | Should -Be 0 -Because (Get-AcrossText)
-        Get-AcrossAsked | Should -Match 'The name of one node of AZL-OLD'
+        Get-AcrossAsked | Should -Match ('Was AZL-OLD chosen by mistake\? Then press Enter until the scan ends: r starts it again, with the question ' +
+            'for the cluster\..*The name of one node of AZL-OLD')
         Get-AcrossText | Should -Match 'INFO AZL-OLD is read through its node azl-n1\.'
         Get-AcrossWhere 'APP-VM-01' | Should -BeExactly 'AZN-01'
         Reset-Across

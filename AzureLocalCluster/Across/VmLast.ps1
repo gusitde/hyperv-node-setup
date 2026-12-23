@@ -25,16 +25,29 @@ function Get-AcrossStartLeftOut {
     return ''
 }
 
+# What task V.6 says of the VM: that it was off before its move, or that it ran until an earlier move of it was cut
+# off (Get-AcrossOffSince): then it is off because of that run, and not on purpose.
+function Get-AcrossStartText {
+    param($Ctx)
+    $cut = Get-AcrossOffSince -Ctx $Ctx
+    if ($cut) {
+        return @{ Was = "ran until the move of $cut was cut off"
+            Why = 'that run had shut it down for its copy. A VM that is off is started only after a yes. A no (Enter) leaves it off.' }
+    }
+    return @{ Was = 'was off before its move'; Why = 'a VM that is off may be off on purpose: it is started only after a yes. A no (Enter) leaves it off.' }
+}
+
 # V.6: a VM that was off before its move is started, after a yes. Not shown for a VM that ran: task V.3 started it
 # again, and task V.5 read it running.
 function New-AcrossStartStep {
     param($Ctx)
     $to = "$($Ctx.Scan.Node.Name) of $($Ctx.Scan.To.Name)"
+    $say = Get-AcrossStartText -Ctx $Ctx
     $step = @{ Id = 'V.6'; Name = 'Start it'; Changes = 'clustervm'; OnNo = 'skip'; Applies = ("$($Ctx.StateBefore)" -ne 'Running')
-        Ask = "$($Ctx.Name) was off before its move: start it on $to now?"
+        Ask = "$($Ctx.Name) $($say.Was): start it on $to now?"
         Command = "Start-VM -VM (Get-VM -Id $(ConvertTo-QuotedLiteral $Ctx.Id) -ComputerName $(ConvertTo-QuotedLiteral "$($Ctx.Scan.Node.Fqdn)"))"
-        What = @("starts $($Ctx.Name) on $to. It was off before its move, and the move left it off.")
-        Why = @('a VM that is off may be off on purpose: it is started only after a yes. A no (Enter) leaves it off.')
+        What = @("starts $($Ctx.Name) on $to. It $($say.Was), and this move left it off.")
+        Why = @($say.Why)
         Risk = @("$($Ctx.Name) runs from now on, with its network cards as task V.1 showed them.") }
     $step.Ready = { param($c, $s) Get-AcrossStartLeftOut -Ctx $c }
     $step.Action = { param($c, $s) Start-MoveCopyVM -Plan $c.Plan -Cfg $c.Cfg -Beat '' }
@@ -42,12 +55,14 @@ function New-AcrossStartStep {
     return (New-FlowStep @step)
 }
 
-# Reads task V.6 back: the VM runs on the node that took it.
+# Reads task V.6 back: the VM runs on the node that took it. Its network is not judged: it was off before the move, and
+# no address of it is known.
 function Test-AcrossStarted {
     param($Ctx)
     $to = "$($Ctx.Scan.Node.Name)"
     $state = "$((Get-MoveVM -Id $Ctx.Id -Fqdn "$($Ctx.Scan.Node.Fqdn)").State)"
-    return (New-StepCheck -Ok ($state -eq 'Running') -Good "$($Ctx.Name) runs on $to now" -Bad "$($Ctx.Name) is $state on $to, it does not run")
+    $good = "$($Ctx.Name) runs on $to now; its network is not checked"
+    return (New-StepCheck -Ok ($state -eq 'Running') -Good $good -Bad "$($Ctx.Name) is $state on $to, it does not run")
 }
 
 # V.7: the old disk files on the node that the VM came from, which the move by copy kept there. Deleted after the
@@ -60,8 +75,7 @@ function New-AcrossOldStep {
         Ask = "Delete the old disk files of $($Ctx.Name) on ${from}?"
         Why = @("$($Ctx.Name) is on $to now, with its copied files, and task V.5 saw it there. These files are the copy that its move",
             "kept on ${from}: a way back, until you have seen the VM work.")
-        Risk = @('It cannot be taken back: the files are deleted, not put into a recycle bin.',
-            "Afterwards the copy on $to is the only copy of $($Ctx.Name), apart from your backups.") }
+        Risk = @(Get-AcrossOldRisk -Ctx $Ctx) }
     $step.Ready = { param($c, $s) Set-AcrossOldText -Ctx $c -Step $s }
     $step.Action = { param($c, $s) Remove-AcrossOldFiles -Ctx $c }
     $step.Check = { param($c, $s) Test-AcrossOldGone -Ctx $c }
@@ -75,12 +89,21 @@ function Get-AcrossOldFiles {
     return @(@($Ctx.Plan.Kept | Where-Object { $_ }) | ForEach-Object { Get-MoveKeptFile -Fqdn "$($Ctx.Node.Fqdn)" -Path "$_" })
 }
 
-# Completes task V.7 before its head is shown: each old file as it is now, with its size, and the command. Returns why
-# the task is left out, or ''.
+# The risk of task V.7. A VM that has lost its network is not working yet: its old files are the way back.
+function Get-AcrossOldRisk {
+    param($Ctx)
+    if ("$($Ctx.NetLost)") { "$($Ctx.Name) runs WITHOUT its network (task V.5): keep these files until it works." }
+    'It cannot be taken back: the files are deleted, not put into a recycle bin.'
+    "Afterwards the copy on $($Ctx.Scan.Node.Name) of $($Ctx.Scan.To.Name) is the only copy of $($Ctx.Name), apart from your backups."
+}
+
+# Completes task V.7 before its head is shown: each old file as it is now, with its size, the risk and the command.
+# Returns why the task is left out, or ''. The files of a VM that was not moved are no old files: they are the VM.
 function Set-AcrossOldText {
     param($Ctx, $Step)
     $left = Get-AcrossAfterLeftOut -Ctx $Ctx
-    if ($left) { return "${left}: its old disk files stay on $($Ctx.Node.Name)" }
+    if ($left -and $Ctx.Moved) { return "${left}: its old disk files stay on $($Ctx.Node.Name)" }
+    if ($left) { return $left }
     $now = @(Get-AcrossOldFiles -Ctx $Ctx)
     $blind = @($now | Where-Object { $_.State -eq 'unread' } | ForEach-Object { "$($_.Path)" })
     if ($blind.Count -gt 0) { return "$($blind -join '; ') could not be looked at now: the old disk files stay on $($Ctx.Node.Name)" }
@@ -89,6 +112,7 @@ function Set-AcrossOldText {
     $Step.What = @("deletes the $($there.Count) old disk file(s) of $($Ctx.Name) on $($Ctx.Node.Name) that its move kept:") +
         @($there | ForEach-Object { "$($_.Path) ($(Format-MoveFileSize $_.Bytes))" }) +
         @("Then the folders of $($Ctx.Name) there that they leave empty. Nothing else is touched.")
+    $Step.Risk = @(Get-AcrossOldRisk -Ctx $Ctx)
     $Step.Command = @($there | ForEach-Object { "Remove-Item -LiteralPath $(ConvertTo-QuotedLiteral "$($_.Open)") -Force" }) -join '; '
     return ''
 }

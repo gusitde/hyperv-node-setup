@@ -25,6 +25,7 @@ function Get-AcrossVmRows {
         $can = 'yes'
         if ($warned -contains "$($row.id)") { $can = 'yes, with a warning' }
         if ($stopped -contains "$($row.id)") { $can = 'no' }
+        if (Test-AcrossOwnVm -Row $row) { $can = "it stays: Azure Local's own" }
         $role = 'no'
         if ($row.clustered) { $role = 'yes' }
         [pscustomobject][ordered]@{ VM = "$($row.name)"; 'Now on' = "$($row.computer)"; State = "$($row.state)"; Memory = (Format-GB $row.memNeedGB)
@@ -48,7 +49,7 @@ function Write-AcrossPage {
         Note = ('Every VM is judged alone against the place. A line that reads MISSING keeps its VM out of the list until it is set right; ' +
             'a line that reads NOT CHECKED is settled when the VM is moved, or stops its move then.') }
     $head = @{ Kind = 'MOVE BETWEEN TWO SYSTEMS'; Title = "The move from $($Scan.From.Name) to $($Scan.To.Name): which VMs can move"
-        Meta = (Get-AcrossPageMeta) }
+        Meta = (Get-AcrossPageMeta); Open = 'has a warning, or could not be read' }
     return (Write-ReportPage -Name $script:AcrossPageName -Html (Get-ReportPageHtml -Page $head -Parts @($systems, $vms)))
 }
 

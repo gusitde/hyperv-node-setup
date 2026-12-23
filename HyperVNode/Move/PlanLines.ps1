@@ -26,14 +26,19 @@ function Format-MoveFailover {
     return "$Threshold in $Period hours"
 }
 
-# The cluster role of a VM in one line: its name, where it is, and all that it carries: priority,
-# preferred owners, anti-affinity classes, failover threshold and period, failback.
-function Get-MoveGroupLine {
+# All that a cluster role carries: priority, preferred owners, anti-affinity classes, failover threshold
+# and period, failback.
+function Get-MoveGroupCarries {
     param($Group)
     $failover = Format-MoveFailover -Threshold "$($Group.FailoverThreshold)" -Period "$($Group.FailoverPeriod)"
-    return ("its cluster role '$($Group.Name)' (on $($Group.Owner), priority $(Format-MovePriority $Group.Priority), preferred owners: " +
-        "$(Format-MoveList $Group.Preferred), anti-affinity classes: $(Format-MoveList $Group.AntiAffinity), failover threshold and period: " +
-        "$failover, failback: $($Group.AutoFailback))")
+    return ("priority $(Format-MovePriority $Group.Priority), preferred owners: $(Format-MoveList $Group.Preferred), anti-affinity classes: " +
+        "$(Format-MoveList $Group.AntiAffinity), failover threshold and period: $failover, failback: $($Group.AutoFailback)")
+}
+
+# The cluster role of a VM in one line: its name, where it is, and all that it carries.
+function Get-MoveGroupLine {
+    param($Group)
+    return "its cluster role '$($Group.Name)' (on $($Group.Owner), $(Get-MoveGroupCarries -Group $Group))"
 }
 
 # The VLAN of a card for a line of the plan.

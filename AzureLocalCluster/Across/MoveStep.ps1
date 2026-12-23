@@ -73,59 +73,53 @@ function Confirm-AcrossRows {
     return $out
 }
 
-# One marked VM: its tasks, then where it is and how it ended. After a VM that failed, a VM is not started.
+# One marked VM: its heading with its place in the list ($Place: 'VM 2 OF 4'), its tasks, then where it is and how
+# it ended. After a VM that failed, a VM is not started.
 function Invoke-AcrossVm {
-    param($Run, $Row)
+    param($Run, $Row, [string]$Place)
     if (@($Run.Results | Where-Object { $_.Kind -eq 'failed' }).Count -gt 0) {
         Add-AcrossResult -Run $Run -Name "$($Row.name)" -On "$($Row.computer)" -Kind 'no' -Text 'not started: a VM before it in this run failed'
         return
     }
     $ctx = New-AcrossVmCtx -Run $Run -Row $Row
     $title = "Move $($ctx.Name) to $($Run.Scan.Node.Name) of $($Run.Scan.To.Name)"
+    Write-Section "${Place}: $($ctx.Name)"
     $flow = Invoke-FlowSteps -Title $title -Steps @(Get-AcrossVmSteps -Ctx $ctx) -Ctx $ctx
     Complete-AcrossVm -Run $Run -Ctx $ctx -Flow $flow
 }
 
-# What earlier runs of this step began and did not end, from the record: one WARN line for each such VM, with where
-# it was going. A VM that was shut down for its copy when the run was cut off is off where it was: it is started
-# there by hand, and the part of its copy is removed from the folder that is named.
-function Write-AcrossLeft {
-    $left = @((Read-AcrossRecord).Moves | Where-Object { "$($_.result)" -eq 'started' })
-    foreach ($entry in $left) {
-        Write-Line 'WARN' ("An earlier run began to move $($entry.name) from $($entry.fromNode) to $($entry.toNode) on $($entry.startedAt) and did not " +
-            "end. Look at it: when it is off on $($entry.fromNode), start it there; a part of its copy may lie in $($entry.toFolder) on " +
-            "$($entry.toNode), and the check stops a move into a folder that holds files.")
-    }
-}
-
-# The lines at the end of a run: each VM, where it is now, and how it ended.
+# The lines at the end of a run: each VM, where it is now, how it ended, and below a VM that its check stopped each
+# reason, so that nobody has to look for them further up.
 function Write-AcrossEndTable {
     param($Run)
     Write-Section 'THE VMS OF THIS RUN'
-    foreach ($r in @($Run.Results | Where-Object { $_ })) { Write-Line 'INFO' "$($r.Name) (now on $($r.On)): $($r.Text)" }
+    foreach ($r in @($Run.Results | Where-Object { $_ })) {
+        Write-Line 'INFO' "$($r.Name) (now on $($r.On)): $($r.Text)"
+        foreach ($why in @($r.Why | Where-Object { $_ })) { Write-Line 'INFO' "  $why" }
+    }
     Write-Line 'INFO' "The record of these moves: $(Get-AcrossRecordPath)"
 }
 
-# The work of task 16.4: what earlier runs left, the lists, the marking, the questions of the run, then each
-# marked VM through its tasks, and the lines of the run.
+# The work of task 16.4: the lists, what earlier runs left (the last lines before the window of the marking opens), the
+# marking, the questions of the run, then each marked VM through its tasks, and the lines of the run.
 function Invoke-AcrossMoveStep {
     param($Ctx, $Step)
     $scan = $Ctx.Across
     $run = @{ Scan = $scan; Cfg = (Get-AcrossSettings); Chosen = @{}; Results = @() }
     $Step.Data.Run = $run
-    Write-AcrossLeft
     Write-MoveLists -Can $scan.List.Can -Cannot $scan.List.Cannot -Warn $scan.List.Warn
+    Write-AcrossLeft -Scan $scan
     $mark = @{ Rows = @($scan.List.Can); Blocked = @($scan.List.Cannot); Warn = @($scan.List.Warn) }
     $pick = Select-MoveVMs @mark -Title "Move VMs from $($scan.From.Name) to $($scan.To.Name)"
     if ([int]$pick.Code -ne 0) { return }
     $rows = @(Confirm-AcrossRows -Run $run -Rows @($pick.Rows))
     if ($rows.Count -gt 0) { $run.Chosen = Select-AcrossSwitches -Scan $scan -Rows $rows }
-    foreach ($row in $rows) { Invoke-AcrossVm -Run $run -Row $row }
+    for ($i = 0; $i -lt $rows.Count; $i++) { Invoke-AcrossVm -Run $run -Row $rows[$i] -Place "VM $($i + 1) OF $($rows.Count)" }
     Write-AcrossEndTable -Run $run
 }
 
 # Reads task 16.4 back, from the results of its VMs: how many moved, and which did not. A VM that failed fails the
-# task; a VM that was left where it is, or that moved and has no cluster's care, makes the row read GAPS.
+# task; a VM that was left where it is, or that moved and has no cluster's care or no network, makes the row read GAPS.
 function Test-AcrossMoveStep {
     param($Step)
     $results = @($Step.Data.Run.Results | Where-Object { $_ })

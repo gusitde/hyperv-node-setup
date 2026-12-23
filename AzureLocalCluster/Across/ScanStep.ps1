@@ -84,7 +84,7 @@ function Read-AcrossSides {
         throw "$($to.Name) was named twice: the cluster that takes the VMs must be another one than the cluster that they leave"
     }
     return @{ From = $from; To = $to; Rows = @(); Problems = @{}; Cloud = 'yes'; Node = $null; Volume = $null; Volumes = @(); Target = $null; Side = $null
-        Controllers = @(); List = @{ Can = @(); Cannot = @(); Warn = @() }; ReadAt = (Get-Date) }
+        Controllers = @(); Left = @(); List = @{ Can = @(); Cannot = @(); Warn = @() }; ReadAt = (Get-Date) }
 }
 
 # The work of task 16.2: both clusters, the VMs of the one that they leave, the place on the one that takes them,
@@ -99,6 +99,7 @@ function Invoke-AcrossScanStep {
     $scan.Cloud = Get-AcrossCloud -Cluster $scan.From
     $scan.Controllers = @(Read-AcrossControllers)
     Set-AcrossPlace -Scan $scan
+    $scan.Left = @(Read-AcrossLeft -Scan $scan)
     $scan.List = Get-AcrossLists -Scan $scan -Open (Get-AcrossOpenById -Scan $scan)
     $Step.Data.Scan = $scan
     $Ctx.Across = $scan
@@ -116,7 +117,9 @@ function Test-AcrossScanStep {
     if (-not $scan -or -not $scan.Target) { return (New-StepCheck -Ok $false -Bad 'the two clusters and the place were not read') }
     $text = "read: $($scan.From.Name) with $(@($scan.From.Nodes).Count) node(s) and $(@($scan.Rows).Count) VM(s); $($scan.To.Name) with "
     $text += "$(@($scan.To.Nodes).Count) node(s); the place is $($scan.Node.Name), $($scan.Volume.Path); "
-    $text += "$(@($scan.List.Can).Count) VM(s) can move, $(@($scan.List.Cannot).Count) cannot as they are"
+    $own = @($scan.List.Cannot | Where-Object { $_ -and (Test-AcrossOwnVm -Row $_.Row) }).Count
+    $text += "$(@($scan.List.Can).Count) VM(s) can move, $(@($scan.List.Cannot).Count - $own) cannot as they are"
+    if ($own -gt 0) { $text += ", $own stay(s) (Azure Local's own)" }
     $open = @($Step.Data.Lines | Where-Object { $_.Result -ne 'OK' } | ForEach-Object { "$($_.Id) $($_.Result)" })
     if ($open.Count -gt 0) { $text += "; not OK: $($open -join ', ')" }
     return (New-StepCheck -Ok $true -Good $text -Gaps:($open.Count -gt 0))

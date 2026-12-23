@@ -29,8 +29,35 @@ function Get-ChapterTwoPageLine {
     return "Step $Key of chapter 2: its file cannot be read (copy the folder AzureLocalCluster from the zip again)"
 }
 
+# The entries of the record of step 16 that still say "started": a run that was cut off left them. Each comes with
+# whether a later run of that step ended a move of the same VM (Later). $Moves: the entries in the order of the file.
+function Get-MovesCutOff {
+    param([object[]]$Moves)
+    $all = @($Moves | Where-Object { $_ })
+    for ($i = 0; $i -lt $all.Count; $i++) {
+        if ("$($all[$i].result)" -ne 'started') { continue }
+        $id = "$($all[$i].id)"
+        $after = @($all | Select-Object -Skip ($i + 1) | Where-Object { "$($_.id)" -eq $id -and "$($_.endedAt)" })
+        @{ Entry = $all[$i]; Later = ($after.Count -gt 0) }
+    }
+}
+
+# The step that moves VMs from one cluster to another, and its line on a page when its record (a file next to the
+# script) holds a move that began and did not end, or ''. No server is asked here: that step reads what is left.
+$script:ChapterTwoMoveKey = 16
+function Get-ChapterTwoLiveMoves {
+    $path = Get-OutputPath 'HyperV-Node.cluster-moves.json'
+    if (-not [System.IO.File]::Exists($path)) { return '' }
+    try { $moves = @(([System.IO.File]::ReadAllText($path) | ConvertFrom-Json -ErrorAction Stop).moves) } catch { return '' }
+    $names = @(Get-MovesCutOff -Moves $moves | Where-Object { -not $_.Later } | ForEach-Object { "$($_.Entry.name)" } | Select-Object -Unique)
+    if ($names.Count -eq 0) { return '' }
+    if ($names.Count -eq 1) { return "broken off: the move of $($names[0]) did not end" }
+    return "broken off: the moves of $($names.Count) VMs did not end"
+}
+
 # The steps of chapter 2 for a page, in the order of their numbers: each with its line, its number and its Mark:
-# how its last run ended, from the notes of the first page (Get-PhaseMark). None when chapter 2 is not in the kit.
+# how its last run ended, from the notes of the first page (Get-PhaseMark); a move between two clusters that was cut
+# off stands in the line of its step until that step has closed it. None when chapter 2 is not in the kit.
 # Every number of the list above has a line, also when its file is not there: no line ever changes its number.
 function Get-ChapterTwoPageEntries {
     param([hashtable]$State = $null)
@@ -40,8 +67,11 @@ function Get-ChapterTwoPageEntries {
     $out = @()
     foreach ($key in $script:ChapterTwoKeys) {
         $said = Get-PhaseStateText -State $State -Phase $key
+        $live = ''
+        if ($key -eq $script:ChapterTwoMoveKey) { $live = Get-ChapterTwoLiveMoves }
+        if ($live) { $said = $live }
         $text = Get-ChapterTwoPageLine -File (Join-Path $steps "Step$key.psd1") -Key $key -Said $said
-        $out += @{ Text = $text; Phase = 0; Action = 'chapter2'; Key = [int]$key; Mark = (Get-PhaseMark -Note $State["$key"]) }
+        $out += @{ Text = $text; Phase = 0; Action = 'chapter2'; Key = [int]$key; Mark = (Get-PhaseMark -Note $State["$key"] -Live $live) }
     }
     return $out
 }

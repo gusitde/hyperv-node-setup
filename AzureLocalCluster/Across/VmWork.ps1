@@ -33,7 +33,7 @@ function New-AcrossPlan {
 
 # Everything that stops the move of the VM now, as sentences: both nodes as their clusters show them now, what the
 # move engine holds against the VM at the place (read now, with the folder there and with every node asked for a
-# twin), its cluster role, and what stops a move by copy.
+# twin), its cluster role, and what stops a move by copy. A folder that holds files is said with whose files they are.
 function Get-AcrossCheckReasons {
     param($Ctx, $Plan)
     $scan = $Ctx.Scan
@@ -51,10 +51,12 @@ function Get-AcrossCheckReasons {
     if ("$($Ctx.Role.State)" -eq 'unknown') { $found += "whether $($scan.From.Name) cares for it could not be read: $($Ctx.Role.Why)" }
     if (-not $Ctx.Shut -and "$($Ctx.Row.state)" -eq 'Running') { $found += 'it runs now, and this run has a no to the shut-down of running VMs' }
     $found += @(Get-MoveRoleBlockers -Group $Ctx.Role.Group -Row $Ctx.Row)
+    if ("$($files.State)" -eq 'files') { $found = @(Add-AcrossFolderHint -Reasons $found -Hint (Get-AcrossFolderHint -Ctx $Ctx -Plan $Plan)) }
     return @(@($found) + @($Plan.Refused) | Where-Object { $_ } | Select-Object -Unique)
 }
 
-# What task V.1 shows: the folder, each card and what becomes of it, the cluster role, and every reason that stops
+# What task V.1 shows: the folder, each card and what becomes of it, the cluster role with all that it carries (a
+# role is removed with that, and the role that is made for the VM later has none of it), and every reason that stops
 # the move.
 function Write-AcrossPlan {
     param($Ctx)
@@ -64,6 +66,7 @@ function Write-AcrossPlan {
     $role = "it has no cluster role in $($Ctx.Scan.From.Name)"
     if ("$($Ctx.Role.State)" -eq 'role') { $role = "its cluster role in $($Ctx.Scan.From.Name) is '$($Ctx.Role.Group.Name)' ($($Ctx.Role.Group.State))" }
     Write-Line 'INFO' "$($Ctx.Name) is $("$($Ctx.Row.state)".ToLowerInvariant()) on $($Ctx.Node.Name); $role."
+    if ($Ctx.Role.Group) { Write-Line 'INFO' "That role carries: $(Get-MoveGroupCarries -Group $Ctx.Role.Group)." }
     foreach ($why in @($Ctx.Reasons)) { Write-Line 'WARN' "Stops the move: $why" }
 }
 
@@ -84,6 +87,7 @@ function Invoke-AcrossCheck {
     $Ctx.Reasons = @(Get-AcrossCheckReasons -Ctx $Ctx -Plan $plan)
     $Ctx.Plan = $plan
     Write-AcrossPlan -Ctx $Ctx
+    if ($Ctx.Reasons.Count -eq 0) { Read-AcrossNetBefore -Ctx $Ctx }
 }
 
 # Reads task V.1 back. With a reason the row reads STOP: nothing is changed for this VM, and the tasks after it
@@ -101,9 +105,9 @@ function Test-AcrossCheck {
 function Set-AcrossEntry {
     param($Ctx)
     if ($Ctx.Entry) { return }
-    $role = ''
-    if ($Ctx.Role -and $Ctx.Role.Group) { $role = "$($Ctx.Role.Group.Name)" }
-    $Ctx.Entry = Add-AcrossEntry -Scan $Ctx.Scan -Plan $Ctx.Plan -Role $role
+    $group = $null
+    if ($Ctx.Role) { $group = $Ctx.Role.Group }
+    $Ctx.Entry = Add-AcrossEntry -Scan $Ctx.Scan -Plan $Ctx.Plan -Group $group
 }
 
 # The work of task V.2: the entry of the record first, then the role is removed, and Hyper-V on the node is waited
@@ -132,14 +136,17 @@ function Test-AcrossCareOff {
 
 # The work of task V.3: the entry of the record first (a VM without a role has none yet), then the move by copy of
 # chapter 1. Up to the registration on the other node nothing is moved: a copy that fails is removed there, and the
-# VM is started again where it was.
+# VM is started again where it was. A copy that is broken off (Ctrl+C) says where the VM is; its entry stays open.
 function Invoke-AcrossGo {
     param($Ctx)
     Set-AcrossEntry -Ctx $Ctx
     $list = @(Get-MoveCopyReady -Plan $Ctx.Plan -Cfg $Ctx.Cfg)
     $run = @{ Stage = 'stopping'; Ended = $false; Error = ''; Undo = ''; Off = 'shut down' }
+    Write-Line 'INFO' (Get-AcrossBreakText -Ctx $Ctx)
     $Ctx.Started = $true
-    $Ctx.Seconds = [int]@(Invoke-MoveCopySteps -Plan $Ctx.Plan -Cfg $Ctx.Cfg -List $list -Run $run)[-1]
+    try { $Ctx.Seconds = [int]@(Invoke-MoveCopySteps -Plan $Ctx.Plan -Cfg $Ctx.Cfg -List $list -Run $run)[-1]; $run.Ended = $true }
+    catch { $run.Ended = $true; throw }
+    finally { if (-not $run.Ended) { Write-AcrossBroken -Ctx $Ctx -Run $run } }
 }
 
 # Reads task V.3 back: the VM is on the node that takes it, and on no other node of either cluster.
@@ -162,12 +169,30 @@ function Invoke-AcrossCareOn {
     Add-ClusterVMRole -Cluster "$($Ctx.Scan.To.Address)" -Id $Ctx.Id -Name $name
 }
 
-# Reads task V.4 back: the cluster that took the VM has a role for it.
+# What the new role of the VM ($Group, read back) lacks of what its old role carried, said in one line and kept for
+# the line of the VM at the end of the run (Ctx.NotSet): the wizard does not set it. The old owners are nodes of the
+# cluster that the VM left, so other nodes take their place. Nothing is said for a VM that had no role.
+function Write-AcrossNotSet {
+    param($Ctx, $Group)
+    $Ctx.NotSet = @()
+    if (-not $Ctx.Role -or -not $Ctx.Role.Group) { return }
+    $old = ConvertTo-MoveGroupFacts -Group $Ctx.Role.Group
+    $Ctx.NotSet = @(Get-MoveNotSetItems -Old $old -New $Group)
+    if ($Ctx.NotSet.Count -eq 0) { Write-Line 'INFO' 'The new role carries over every fact of the old one.'; return }
+    $line = Get-MoveNotSetLine -Old $old -New $Group
+    if ($Ctx.Moved -and @($old.preferred).Count -gt 0) {
+        $line += " The old owners are nodes of $($Ctx.Scan.From.Name): choose nodes of $($Ctx.Scan.To.Name) in their place."
+    }
+    Write-Line 'INFO' $line
+}
+
+# Reads task V.4 back: the cluster that took the VM has a role for it. What that role lacks of the old one is said.
 function Test-AcrossCareOn {
     param($Ctx)
     $vm = Get-MoveVM -Id $Ctx.Id -Fqdn "$($Ctx.Scan.Node.Fqdn)"
     $role = Get-MoveRoleState -Cluster "$($Ctx.Scan.To.Address)" -Id $Ctx.Id -Vm $vm
     $Ctx.CareOn = ("$($role.State)" -eq 'role')
+    if ($Ctx.CareOn) { Write-AcrossNotSet -Ctx $Ctx -Group $role.Group }
     $good = "$($Ctx.Scan.To.Name) cares for $($Ctx.Name): its role '$($role.Group.Name)' is $($role.Group.State) on $($role.Group.Owner)"
     return (New-StepCheck -Ok $Ctx.CareOn -Good $good -Bad "$($Ctx.Name) has no cluster role in $($Ctx.Scan.To.Name) ($($role.Why))")
 }
@@ -188,8 +213,8 @@ function Get-AcrossStateWrong {
 }
 
 # Reads task V.5 back: the VM is on the node that took it and nowhere else, in the state it had before the move, and
-# answering when it answered before (Get-AcrossStateWrong). Without the care of its new cluster the row reads GAPS,
-# and the sentence says so.
+# answering when it answered before (Get-AcrossStateWrong). Without the care of its new cluster, or without its network
+# (Read-AcrossNetNow), the row reads GAPS, and the sentence says so.
 function Test-AcrossVerify {
     param($Ctx)
     $where = $Ctx.Where
@@ -206,5 +231,5 @@ function Test-AcrossVerify {
     if ($Ctx.CareOn) { $care = "under the care of $($Ctx.Scan.To.Name)" }
     $state = "$($vm.State)".ToLowerInvariant()
     $good = "$($Ctx.Name) is on $to of $($Ctx.Scan.To.Name) alone, $state, $care; it is on no node of $($Ctx.Scan.From.Name) any more"
-    return (New-StepCheck -Ok $true -Good $good -Gaps:(-not $Ctx.CareOn))
+    return (New-StepCheck -Ok $true -Good "$good$(Get-AcrossNetEnd -Ctx $Ctx)" -Gaps:(-not $Ctx.CareOn -or [bool]$Ctx.NetLost))
 }
