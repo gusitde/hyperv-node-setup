@@ -116,18 +116,19 @@ Describe 'Step 14: the texts of the install image' {
 
     # Given a new system with its management port, a second port on the same network whose driver calls itself an NDIS client, and
     # a port for storage: each got an address and a way out by DHCP, the last one has an address set by hand too, and its driver
-    # may be there a moment later than the others; and the port of the iDRAC inside the server; When the lines of the first start
-    # for the network run, with stand-ins for the commands of Windows; Then the management port has the planned address, DHCP is
-    # off on the two other ports, what it gave is gone, and the address set by hand and the port of the iDRAC are as they were;
-    # and when Windows refuses the planned address, or no port carries the hardware address of the management port, no other port
-    # is changed; So that the servers pass Azure's own check of their network, and none is left without an address; As measured
-    # by the addresses in the end and by the calls that the stand-ins received.
+    # may be there a moment later than the others; and the port of the iDRAC inside the server, which is a Remote NDIS or a USB
+    # device; When the lines of the first start for the network run, with stand-ins for the commands of Windows; Then the
+    # management port has the planned address, DHCP is off on the two other ports, what it gave is gone, and the address set by
+    # hand and the port of the iDRAC are as they were; and when Windows refuses the planned address, so that the port has only the
+    # one that Windows gives itself, or no port carries the hardware address of the management port, no other port is changed; So
+    # that the servers pass Azure's own check of their network, and none is left without an address; As measured by the addresses
+    # in the end and by the calls that the stand-ins received.
     It 'S-INS-20: the first start takes DHCP from every port but the management port, and only when that one has its address' {
         $stand = @'
 Import-Module Microsoft.PowerShell.Utility
 $ErrorActionPreference = 'Continue'; $PSModuleAutoLoadingPreference = 'None'
 $world = @{ Looks = 0; Late = 1; Refused = $false; Off = @(); Out = @(); Ip = @{ 7 = @('Dhcp 10.10.50.107'); 8 = @('Dhcp 10.10.50.108')
-        9 = @('Dhcp 10.10.50.109', 'Manual 10.71.1.9'); 10 = @('Dhcp 169.254.1.10') } }
+        9 = @('Dhcp 10.10.50.109', 'Manual 10.71.1.9'); 10 = @('Dhcp 169.254.1.10'); 11 = @('Dhcp 169.254.1.11') } }
 function Get-NetAdapter {
     [CmdletBinding()] param([switch]$Physical)
     $world.Looks++
@@ -137,7 +138,7 @@ function Get-NetAdapter {
     }
     & $card 'SLOT 1 Port 2' 7 'Example 10Gb Adapter (NDIS VBD Client)'; & $card 'SLOT 1 Port 1' 8 'Example 10Gb Adapter (NDIS VBD Client) #2'
     if ($world.Looks -ge $world.Late) { & $card 'NIC1' 9 'Example 25Gb Adapter' }
-    & $card 'Ethernet' 10 'Remote NDIS Compatible Device'
+    & $card 'Ethernet' 10 'Remote NDIS Compatible Device'; & $card 'Ethernet 2' 11 'Example USB Ethernet Adapter'
 }
 function Get-NetIPAddress {
     [CmdletBinding()] param([int]$InterfaceIndex, $AddressFamily, $IPAddress)
@@ -153,7 +154,8 @@ function Remove-NetIPAddress {
 }
 function New-NetIPAddress {
     [CmdletBinding()] param([int]$InterfaceIndex, $IPAddress, $PrefixLength, $DefaultGateway)
-    if ($world.Refused) { Write-Error 'The object already exists.' } else { $world.Ip[$InterfaceIndex] = @("Manual $IPAddress") }
+    if ($world.Refused) { $world.Ip[$InterfaceIndex] = @('WellKnown 169.254.7.7'); Write-Error 'The object already exists.'; return }
+    $world.Ip[$InterfaceIndex] = @("Manual $IPAddress")
 }
 function Get-NetRoute { [CmdletBinding()] param($InterfaceIndex, $DestinationPrefix) [pscustomobject]@{ On = $InterfaceIndex } }
 function Remove-NetRoute { [CmdletBinding()] param([Parameter(ValueFromPipeline)]$One, [switch]$Confirm) process { $world.Out += $One.On } }
@@ -163,7 +165,7 @@ function Start-Sleep { [CmdletBinding()] param($Seconds) }
         $plan = @{ Address = '10.10.50.11'; Prefix = 24; Gateway = '10.10.50.1'; Dns = @('10.10.50.2'); Mac = '02:00:00:00:01:A7'
             Alive = 'http://10.10.50.5:47311/w/alive'; Wizard = '10.10.50.5' }
         $end = '"off: $($world.Off -join ", "); ways out gone: $($world.Out -join ", ")"' + "`r`n" +
-            '@(7, 8, 9, 10 | ForEach-Object { "$_ [$($world.Ip[$_] -join ", ")]" }) -join " "'
+            '@(7, 8, 9, 10, 11 | ForEach-Object { "$_ [$($world.Ip[$_] -join ", ")]" }) -join " "'
         $run = {
             param([string]$Set, [string[]]$Lines)
             $shell = [powershell]::Create()
@@ -174,11 +176,13 @@ function Start-Sleep { [CmdletBinding()] param($Seconds) }
         foreach ($late in 1, 2) {
             (& $run "`$world.Late = $late" $network) | Should -Be @('port: SLOT 1 Port 2 Up', 'DHCP is off on: SLOT 1 Port 1', 'DHCP is off on: NIC1',
                 'off: 7 Disabled, 8 Disabled, 9 Disabled; ways out gone: 8, 9',
-                '7 [Manual 10.10.50.11] 8 [] 9 [Manual 10.71.1.9] 10 [Dhcp 169.254.1.10]') -Because "the card for storage shows at look $late"
+                '7 [Manual 10.10.50.11] 8 [] 9 [Manual 10.71.1.9] 10 [Dhcp 169.254.1.10] 11 [Dhcp 169.254.1.11]') -Because (
+                "the card for storage shows at look $late")
         }
-        $as = '8 [Dhcp 10.10.50.108] 9 [Dhcp 10.10.50.109, Manual 10.71.1.9] 10 [Dhcp 169.254.1.10]'
-        (& $run '$world.Refused = $true' $network) | Should -Be @('port: SLOT 1 Port 2 Up', 'off: 7 Disabled; ways out gone: ', "7 [] $as") -Because (
-            'the server can be reached at the address that DHCP gave to another port')
+        $as = '8 [Dhcp 10.10.50.108] 9 [Dhcp 10.10.50.109, Manual 10.71.1.9] 10 [Dhcp 169.254.1.10] 11 [Dhcp 169.254.1.11]'
+        (& $run '$world.Refused = $true' $network) | Should -Be @('port: SLOT 1 Port 2 Up', 'off: 7 Disabled; ways out gone: ',
+            "7 [WellKnown 169.254.7.7] $as") -Because (
+            'the server can be reached at the address that DHCP gave to another port, and at no address that Windows gave itself')
         (& $run '$port = $null; $ip = "10.10.50.11"') | Should -Be @('off: ; ways out gone: ', "7 [Dhcp 10.10.50.107] $as") -Because (
             'without the management port the server would have no address at all')
         $whole = Get-InstallFirstText -Plan $plan

@@ -39,7 +39,7 @@ function Set-InstallRunPlan {
     $Step.Ask = "Install the new system on $($plan.Name) (service tag $($plan.Tag)) now? What is on its boot mirror is replaced."
     $Step.Word = "$($plan.Tag)"
     $Step.Hint = "the service tag of the server ($($plan.Tag))"
-    $read = "$((Get-InstallKept).readBefore."$(Get-IdracServerNumber -Ctx $Ctx)")"
+    $read = Invoke-ChapterTwoAlone { "$((Get-InstallKept).readBefore."$(Get-IdracServerNumber -Ctx $Ctx)")" }
     $said = 'Nobody read what ran on this server before it was switched off. The service tag that you type is your word'
     $said = "$said that it carried nothing that is still needed."
     if ($read) { $said = "Before it was switched off, its system was read as $($read): it had no VM, and was no node that carried workloads." }

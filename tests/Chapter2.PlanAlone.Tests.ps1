@@ -1,7 +1,8 @@
-# What two windows of the wizard on one folder write and read in the same moment (S-PARAM-26 to -28 and -30 to -32), the notes of a
-# file that an older version wrote (S-PARAM-25), a name that stands under one server alone (S-PARAM-29), and a note that could not
-# be written (S-INS-21). The other window is a real one: a second session that holds the sign of the file and writes it
-# (Helpers/Extra.OtherWindow.ps1). No test reaches a real server or a real iDRAC. Fictional names only. ASCII only.
+# What two windows of the wizard on one folder write in the same moment (S-PARAM-26 to -28 and -32), the notes of a file that an
+# older version wrote (S-PARAM-25), a name that stands under one server alone (S-PARAM-29), and a note that could not be written
+# (S-INS-21). What a task reads meanwhile is in Chapter2.PlanReads.Tests.ps1. The other window is a real one: a second session that
+# holds the sign of the file and writes it (Helpers/Extra.OtherWindow.ps1). No test reaches a real server or a real iDRAC.
+# Fictional names only. ASCII only.
 
 BeforeAll {
     . (Join-Path $PSScriptRoot 'Helpers/Load.ps1')
@@ -164,69 +165,6 @@ Describe 'Two windows that write in the same moment, and the notes in the file' 
         Save-ChapterTwoParameters -Sections ([ordered]@{ prepare = [ordered]@{ namesToday = [ordered]@{ '2' = 'OLD-N2' } } })
         $null = Save-ChapterTwoNameToday -Tag 'ABC1231' -Node 'OLD-N1'
         Get-HVNotesText | Should -Be 'OLD-N1+OLD-N2|+|+|+|+'
-    }
-
-    # Given the record of a paused node of an old cluster, and another window that writes the file of these records right now:
-    # half of the text is in it, or none yet; When task 14.7 asks whose drives these are, and when a write looks whether the file
-    # can be read; Then both wait until the other window is through, and find the record; So that no drive is cleared without
-    # asking the old cluster, and nobody is told to move a good file aside; As measured by the record and by the doubt.
-    It 'S-PARAM-30: a read of the paused nodes waits for the window that writes them' {
-        Save-ChapterTwoParameters -Sections ([ordered]@{ prepare = [ordered]@{ namesToday = [ordered]@{ '1' = 'OLD-N1' } } })
-        Set-HVNewPaused
-        $path = Get-ChapterTwoDrainRecordPath
-        $whole = [System.IO.File]::ReadAllText($path)
-        foreach ($length in [int]($whole.Length / 2), 0) {
-            foreach ($look in { (Get-NewDrivesPauses -Index '1').Node }, { "doubt: $(Get-ChapterTwoDrainFileDoubt)" }) {
-                [System.IO.File]::WriteAllText($path, $whole.Substring(0, $length))
-                $global:HVOther = Start-HVOtherWriter -Path $path -Text $whole
-                $said = & $look
-                Stop-HVOtherWriter
-                $said | Should -BeIn 'OLD-N1', 'doubt: ' -Because "the other window had written $length signs: $look"
-            }
-        }
-    }
-
-    # Given two servers with their notes, and another window in which they change places: it writes its plan in the moment
-    # between the number of a server and its note; When a task reads the name of today of ABC1231 (14.3, 14.7), its boot mirror
-    # (14.4), or that an install began or ended on it (14.3, 14.5); Then the other window waits until both are read, the note is
-    # the one of ABC1231, and the plan of the other window is there after that; So that task 14.7 asks the right old cluster, and
-    # task 14.3 switches no other server off hard; As measured by what each read gives and by the list of the servers after it.
-    It 'S-PARAM-31: the number of a server and its note are read from one state of the file' {
-        $hour = "$([DateTime]::UtcNow.AddHours(-1).ToString('yyyy-MM-dd HH:mm')) UTC"
-        $one = [ordered]@{ '1' = $hour }
-        $notes = [ordered]@{ prepare = [ordered]@{ namesToday = [ordered]@{ '1' = 'OLD-N1'; '2' = 'OLD-N2' } }
-            install = [ordered]@{ bootDisks = [ordered]@{ '1' = 5; '2' = 3 }; readBefore = [ordered]@{}; started = $one; done = $one } }
-        Save-ChapterTwoParameters -Sections $notes
-        Set-HVNewPaused
-        $before = [System.IO.File]::ReadAllText($script:Path)
-        $swapped = Get-AloneText { Set-HVOtherWindow -Numbers 2, 1 }
-        $script:Number = ${function:Get-IdracServerNumber}
-        Mock Get-IdracServerNumber {
-            $number = & $script:Number -Ctx $Ctx
-            if (-not $global:HVOther) { $global:HVOther = Start-HVOtherWaiter -Path $script:Path -Text $global:HVText }
-            return $number
-        }
-        Mock Get-ChapterTwoServerFacts { @{ Tag = 'ABC1231'; Asked = $Server } }
-        Mock Get-ServerStop { '' }
-        Mock Get-ChapterTwoServerBootDisk { 5 }
-        Mock Test-InstallAnswers { $true }
-        Mock Read-Answer { '' }
-        Mock Save-ChapterTwoScreen { $false }
-        Mock Get-NewDrivesOldCluster { @{ Name = "$($Pause.Cluster)"; Node = "$($Pause.Node)"; Volumes = 1; Bad = '' } }
-        $script:Mine.Idrac.Plan.address = '10.10.50.11'
-        $reads = [ordered]@{ 'OLD-N1' = { (Get-InstallServerNow -Ctx $script:Mine).Name }; '5' = { Read-InstallBootDisk -Ctx $script:Mine }
-            'True' = { $step = @{ Data = @{}; What = @() }; Set-InstallShutBlind -Ctx $script:Mine -Step $step; $step.Data.Force }
-            "AZN-01 was installed by this wizard ($hour), and its new system answers at 10.10.50.11" = { Get-InstallDoneReason -Ctx $script:Mine }
-            'These drives were the share of OLD-N1 in the storage of the cluster AZL-OLD. Read now,' = { @(Get-NewDrivesOldLines -Ctx $script:Mine)[0] } }
-        foreach ($want in $reads.Keys) {
-            [System.IO.File]::WriteAllText($script:Path, $before)
-            $global:HVText = $swapped
-            $global:HVOther = $null
-            $said = "$(& $reads[$want])"
-            Stop-HVOtherWriter
-            $said | Should -BeLike "$want*"
-            (@((Read-ChapterTwoParameters).servers.serviceTag) -join ',') | Should -Be 'ABC1232,ABC1231' -Because "the other window has written: $want"
-        }
     }
 
     # Given another window that holds the sign of a file for more than a second and lets go of it, while another program still
