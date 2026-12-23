@@ -322,7 +322,8 @@
                 'second sign-in is asked on the server). Microsoft''s own command does it, on the server; the',
                 'task waits until that command says that it succeeded, which takes minutes, or 40 to 45',
                 'minutes and a restart when it brings the system to the version of the deployment first. Then',
-                'it reads in Azure that the machine is there and connected.'
+                'it reads in Azure that the machine is there and connected. The version that was chosen is',
+                'noted in the parameters file: step 16 compares it before a server joins a cluster.'
             )
             Why = @(
                 'Azure forms the cluster only from servers it knows.'

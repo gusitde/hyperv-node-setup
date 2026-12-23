@@ -129,7 +129,7 @@ function Get-ChapterTwoServerBootDisk {
 function Get-InstallKept {
     $file = Read-ChapterTwoParameters
     $kept = [ordered]@{}
-    foreach ($list in 'bootDisks', 'readBefore', 'started', 'done', 'image') {
+    foreach ($list in 'bootDisks', 'readBefore', 'started', 'done', 'image', 'version') {
         $kept[$list] = [ordered]@{}
         foreach ($known in @($file.install.$list.PSObject.Properties | Where-Object { $_ })) { $kept[$list][$known.Name] = $known.Value }
     }

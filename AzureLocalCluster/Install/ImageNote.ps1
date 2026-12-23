@@ -1,7 +1,9 @@
-# From which install image this wizard installed a server: the name of the file, its size and its SHA-256, under install.image in
-# the parameters file. Two versions of Azure Local can carry the same number of Windows, so that number alone does not say that
-# two servers are of one version. The same file does. Task 14.4 reads the file that it builds from, task 14.5 notes it for the
-# server from the moment on at which the old system is gone, and step 16 compares the notes before a server joins a cluster.
+# From which install image this wizard installed a server (the name of the file, its size and its SHA-256, under install.image in
+# the parameters file), and to which version of Azure Local the server was brought when it was registered (install.version). Two
+# versions can carry the same number of Windows, so that number alone does not say that two servers are of one version. Task 14.4
+# reads the file that it builds from, and task 14.5 notes it for the server from the moment on at which the old system is gone.
+# The file is where a server begins: Microsoft's command of task 14.9 raises the system to a version that a person chooses from
+# its list, and names that version. Step 16 compares these notes before a server joins a cluster.
 
 # What is noted of an image file: @{ file; bytes; sha256 }. The whole file is read for its SHA-256.
 function Get-InstallImageFacts {
@@ -13,10 +15,11 @@ function Get-InstallImageFacts {
 }
 
 # Puts what was read of the image into the notes of the install ($Kept), with the time. An older note of the server goes away in any
-# case: what runs there from now on is not from that image.
+# case, and so does its version: what runs there from now on is not from that image, and nobody has chosen its version yet.
 function Set-InstallImageKept {
     param($Kept, [string]$Index, $Image)
     $Kept.image.Remove("$Index")
+    $Kept.version.Remove("$Index")
     if (-not $Image) { return }
     $Kept.image["$Index"] = [ordered]@{ file = "$($Image.file)"; bytes = [long]$Image.bytes; sha256 = "$($Image.sha256)"
         at = "$([DateTime]::UtcNow.ToString('yyyy-MM-dd HH:mm')) UTC" }
@@ -53,4 +56,28 @@ function Get-InstallImageNote {
         Save-ChapterTwoParameters -Sections ([ordered]@{ install = $now })
     }
     return $facts
+}
+
+# Notes the version that was chosen for the server of this run when it was registered. $Said: the lines of Microsoft's command, which
+# names it ("Selected version: 12.2611.1004.13"). The last one counts. A command that names none leaves the note as it is: it had
+# nothing newer to offer ("No updates available."), so the system is still of the version that an earlier run brought.
+function Save-InstallVersion {
+    param($Ctx, [string[]]$Said)
+    $named = @($Said | ForEach-Object { if ("$_" -match 'Selected version:\s*(\d+\.\d+\.\d+\.\d+)') { $Matches[1] } })
+    if ($named.Count -eq 0) { return }
+    $lost = "It could not be noted that $($Ctx.Idrac.Plan.name) was registered with version $($named[-1]): step 16 then asks for a new install"
+    Save-ChapterTwoNote -Lost $lost -Work {
+        $index = Get-IdracServerNumber -Ctx $Ctx
+        if (-not $index) { return }
+        $kept = Get-InstallKept
+        $kept.version[$index] = [ordered]@{ version = $named[-1]; at = "$([DateTime]::UtcNow.ToString('yyyy-MM-dd HH:mm')) UTC" }
+        Save-ChapterTwoParameters -Sections ([ordered]@{ install = $kept })
+    }
+}
+
+# What is noted of the version of server $Index, @{ version; at }, or $null.
+function Get-InstallVersionNote {
+    param([string]$Index)
+    if (-not $Index) { return $null }
+    return (Invoke-ChapterTwoAlone { Get-InstallKept }).version["$Index"]
 }

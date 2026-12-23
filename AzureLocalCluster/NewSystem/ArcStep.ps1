@@ -167,7 +167,10 @@ function Wait-NewArcState {
 }
 
 # The work of the task: the sign-in of this window, the new system opened and proven, Microsoft's command on it,
-# and the wait until the server says that it is registered.
+# and the wait until the server says that it is registered. The version that a person chose is noted then: step 16
+# compares it with the cluster that the server joins. It is noted too when Microsoft's update is installed and the
+# registration has not begun: the command runs again then, and can say "No updates available." without a version. A line
+# of the command is kept as it comes, so that a session which ends does not take it away.
 function Invoke-NewArcStep {
     param($Ctx, $Step)
     $place = Get-NewArcPlace -Ctx $Ctx
@@ -179,12 +182,17 @@ function Invoke-NewArcStep {
     $token = Get-NewArcToken -Tenant $place.Tenant
     Write-Line 'INFO' "$($server.Name) registers itself with Azure Arc by Microsoft's own command; its lines follow."
     $with = @($place.Tenant, $place.Subscription, $place.Group, $place.Region, $token)
-    $show = { param($line) Write-ChapterTwoWrapped -Status 'INFO' -Text "Microsoft: $line"; "$line" }
-    try { $Step.Data.Said = @(Invoke-ChapterTwoOnNewServer -Server $server -Script $script:NewArcRegister -Arguments $with | ForEach-Object { & $show $_ }) }
+    $Step.Data.Said = @()
+    $show = { param($line) Write-ChapterTwoWrapped -Status 'INFO' -Text "Microsoft: $line"; $Step.Data.Said += "$line" }
+    try { Invoke-ChapterTwoOnNewServer -Server $server -Script $script:NewArcRegister -Arguments $with | ForEach-Object { & $show $_ } }
     catch { Write-Line 'WARN' 'The session to the server ended before the command did: the server may restart for an update. The task waits.' }
     finally { $token = $null; $with = $null }
-    $Step.Data.State = Wait-NewArcState -Server $server -BuildBefore "$($Step.Data.BuildBefore)"
+    $state = Wait-NewArcState -Server $server -BuildBefore "$($Step.Data.BuildBefore)"
+    $Step.Data.State = $state
     $Step.Data.Place = $place
+    $known = ("$($state.Status)" -eq 'Succeeded' -and $state.Connected)
+    if (-not $known) { $known = Test-NewArcUpdateDone -State $state -BuildBefore "$($Step.Data.BuildBefore)" }
+    if ($known) { Save-InstallVersion -Ctx $Ctx -Said $Step.Data.Said }
 }
 
 # Reads the task back, on the server and in Azure: the server says that the registration succeeded, its agent is
