@@ -12,8 +12,8 @@
         'in the directory, lets Azure validate the plan, and only then lets Azure form the cluster.'
     )
     Back = @(
-        'Before task 15.4: remove what was made, each object is listed. After it: install the server',
-        'again (step 14) and form again.'
+        'Before task 15.4: remove what was made, each object is listed. After it: remove the cluster in',
+        'Azure, install the server again (step 14), and choose this step again.'
     )
     Tasks = @(
         @{
@@ -80,13 +80,13 @@
                 'network, that the six addresses are free. Then, as Microsoft''s create-cluster template does,',
                 'it adds the server (its device record), waits until Azure has installed its four extensions',
                 'there (minutes; Azure refuses a plan before) and, where servers have different versions of',
-                'one, until Azure has raised the older. It makes the empty record of the cluster. With two',
-                'servers it sets the VLAN of their ports for storage to 0 where an earlier test of Azure left',
-                'one: Azure takes no such port. Those ports start again, a few seconds each. Then it sends the',
-                'plan in validate mode: Azure runs its own validation on the server. On the way Azure joins the',
-                'server to the domain, restarts it and tests once more: 20 to 45 minutes in all. Every look is',
-                'shown with its time, each part as Azure reports it, and what Azure refuses in Azure''s own',
-                'words.'
+                'one, until Azure has raised the older. It makes the empty record of the cluster. Where an',
+                'earlier test of Azure left its VLAN on a port for storage, the task sets it to 0, because Azure',
+                'takes no such port: that port starts again, a few seconds. Then it sends the plan in validate',
+                'mode: Azure runs its own validation on the server. On the way Azure joins the server to the',
+                'domain, restarts it and tests once more: 20 to 45 minutes in all. Every look is shown with its',
+                'time, each part as Azure reports it, and what Azure refuses in Azure''s own words. Do not run',
+                'this task or task 15.4 in a second window meanwhile.'
             )
             Why = @(
                 'it is the last gate. What it refuses, the deployment would refuse two hours later. It makes',
@@ -108,19 +108,21 @@
             What = @(
                 'Azure forms the new cluster from its server, or from its two servers: it makes the pool on',
                 'the data drives and the volumes of the system, forms the cluster and brings up its services',
-                'in Azure. About two to three hours. The settings that Azure validated are sent unchanged. With',
-                'ports for storage the task first takes away the VLAN that Azure''s own test left on them, and',
-                'asks for the password of the servers for that when this run does not know it: those ports',
+                'in Azure. About two to three hours. The settings that Azure validated are sent unchanged: a',
+                'value that you changed in step 9 since then is not in them, and task 15.3 validates it first.',
+                'With ports for storage the task first takes away the VLAN that Azure''s own test left on them,',
+                'and asks for the password of the servers for that when this run does not know it: those ports',
                 'start again, a few seconds each. The task shows each part as Azure reports it. This window may',
                 'be closed: Azure goes on, and the task finds the deployment again. A part that fails is shown',
-                'in Azure''s own words, and the deployment goes on from there when the cause is mended.'
+                'in Azure''s own words, and the deployment goes on from there when the cause is mended. Do not',
+                'run this task in a second window meanwhile.'
             )
             Why = @(
                 'this is the new cluster.'
             )
             Risk = @(
-                'the data drives of the server are taken into the pool. To start over, the server is',
-                'installed again (step 14).'
+                'the data drives of the server are taken into the pool. To start over, the cluster is removed in',
+                'Azure, the server is installed again (step 14), and this step is chosen again.'
             )
             Command = 'the settings that Azure validated are sent again, in deploy mode'
             Shows = @()

@@ -171,7 +171,11 @@ Every task does what it did in 2.6.1, but for what these points name.
 - **Task 15.4 goes on with a stopped deployment only for the same servers and the same witness** that the
   parameters file names. Otherwise it is left out, and says what Azure began and what the file says now.
 - **For tasks 15.3 and 15.4 use one window.** When another window sent a plan while this one waited, this
-  one sends and changes nothing more, and says so. Two that send within the same second are not kept apart.
+  one sends and changes nothing more, and says so. Two that send right after each other are not kept apart:
+  Azure can show the old state for a moment.
+- **Task 15.4 shows the plan before you type the name of the cluster**, also in a window that is not signed
+  in to Azure yet: that window asks for the sign-in first. A value that you change in task 9.2 after task
+  15.3 is not in that plan: choose task 15.3 again for it.
 - **Task 13.7, "Storage ports on the switches" (new, optional).** It is asked after task 13.6, and a no
   leaves it out. It is only for storage through Dell switches with SmartFabric OS10. It signs in to the
   switches of the two storage ports with the OpenSSH client of Windows, reads what they have for these

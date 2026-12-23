@@ -1156,7 +1156,8 @@ To put this version into the folder you use, see "Update from an earlier release
 - **Seen on real machines.** A build of this version formed a cluster from two real servers on 22 December
   2026 with tasks 15.1 to 15.6. The deployment took 2 hours and 42 minutes, and every line of tasks 15.5
   and 15.6 read OK. The line of the witness and the look for the plan of another window were added after
-  that run: they are tested against stand-ins alone.
+  that run, and the lines of step 14 that turn DHCP off after both servers were installed: these three are
+  tested against stand-ins alone.
 - **What Azure's validation does to the servers is said, and what it leaves is mended (tasks 15.3 and
   15.4).** The validation joins the servers to the domain, restarts them and tests once more: 20 to 45
   minutes in all. With ports for storage, Azure's own test leaves its VLAN on them, and Azure then
@@ -1165,9 +1166,15 @@ To put this version into the folder you use, see "Update from an earlier release
 - **Step 15 can be chosen again at any time.** A deployment that Azure works on is found and watched,
   and a formed cluster is left as it is. Azure is asked again right before a plan is sent: when another
   window sent one meanwhile, this window sends and changes nothing more, and says what Azure has taken.
-  Two windows that send within the same second are not kept apart: use one window for tasks 15.3 and
-  15.4. A plan that Azure validated, and a deployment that stopped, go on only when the parameters file
-  still names the same servers and the same witness.
+  Azure can show the old state for a moment after it took a plan, so two windows that send right after
+  each other are not kept apart: use one window for tasks 15.3 and 15.4. A plan that Azure validated,
+  and a deployment that stopped, go on only when the parameters file still names the same servers and
+  the same witness. Another value that you change in task 9.2 after the validation is not in that plan:
+  choose task 15.3 again for it.
+- **Task 15.4 sends only the plan that it has shown.** The name of the cluster that you type counts for
+  the plan on your screen: when Azure holds another one by then, nothing is sent. A window that is not
+  signed in to Azure yet first asks only for the sign-in, shows the plan after it, and then asks for
+  the name.
 - **Optional task 13.7, "Storage ports on the switches".** Only for storage through Dell switches with
   SmartFabric OS10. After your yes it signs in to the switches of the two storage ports of the server
   and reads what they have for these ports: every setting of the switch report (task 13.6) reads OK,
