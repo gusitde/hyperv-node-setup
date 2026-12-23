@@ -175,7 +175,8 @@ Every task does what it did in 2.6.1, but for what these points name.
   Azure can show the old state for a moment.
 - **Task 15.4 shows the plan before you type the name of the cluster**, also in a window that is not signed
   in to Azure yet: that window asks for the sign-in first. A value that you change in task 9.2 after task
-  15.3 is not in that plan: choose task 15.3 again for it.
+  15.3 is not in that plan: as long as no deployment has begun, choose task 15.3 again for it. A deployment
+  that stopped keeps the values it began with.
 - **Task 13.7, "Storage ports on the switches" (new, optional).** It is asked after task 13.6, and a no
   leaves it out. It is only for storage through Dell switches with SmartFabric OS10. It signs in to the
   switches of the two storage ports with the OpenSSH client of Windows, reads what they have for these

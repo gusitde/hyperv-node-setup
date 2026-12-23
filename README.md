@@ -1155,9 +1155,11 @@ To put this version into the folder you use, see "Update from an earlier release
   Azure refuses a plan in which they differ. Task 15.5 reads an eighth line, the witness.
 - **Seen on real machines.** A build of this version formed a cluster from two real servers on 22 December
   2026 with tasks 15.1 to 15.6. The deployment took 2 hours and 42 minutes, and every line of tasks 15.5
-  and 15.6 read OK. The line of the witness and the look for the plan of another window were added after
-  that run, and the lines of step 14 that turn DHCP off after both servers were installed: these three are
-  tested against stand-ins alone.
+  and 15.6 read OK. What this version got after that run is tested against stand-ins alone: the line of
+  the witness, the look for the plan of another window, the sign-in that a window without one asks for
+  before it shows the plan, and the look at Azure right before task 15.2 writes the secrets. The same is
+  true of the lines of the first start that turn DHCP off (step 14): both servers were installed before
+  these lines were written.
 - **What Azure's validation does to the servers is said, and what it leaves is mended (tasks 15.3 and
   15.4).** The validation joins the servers to the domain, restarts them and tests once more: 20 to 45
   minutes in all. With ports for storage, Azure's own test leaves its VLAN on them, and Azure then
@@ -1170,7 +1172,9 @@ To put this version into the folder you use, see "Update from an earlier release
   each other are not kept apart: use one window for tasks 15.3 and 15.4. A plan that Azure validated,
   and a deployment that stopped, go on only when the parameters file still names the same servers and
   the same witness. Another value that you change in task 9.2 after the validation is not in that plan:
-  choose task 15.3 again for it.
+  as long as no deployment has begun, choose task 15.3 again for it. A deployment that stopped keeps the
+  values it began with. To start over, remove the cluster in Azure, switch the server off at its iDRAC and
+  choose step 14 again: that step leaves a server that still answers as it is.
 - **Task 15.4 sends only the plan that it has shown.** The name of the cluster that you type counts for
   the plan on your screen: when Azure holds another one by then, nothing is sent. A window that is not
   signed in to Azure yet first asks only for the sign-in, shows the plan after it, and then asks for

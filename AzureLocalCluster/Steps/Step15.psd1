@@ -13,7 +13,8 @@
     )
     Back = @(
         'Before task 15.4: remove what was made, each object is listed. After it: remove the cluster in',
-        'Azure, install the server again (step 14), and choose this step again.'
+        'Azure, switch the server off at its iDRAC, install it again (step 14: it leaves a server that',
+        'still answers as it is), and choose this step again.'
     )
     Tasks = @(
         @{
@@ -109,7 +110,8 @@
                 'Azure forms the new cluster from its server, or from its two servers: it makes the pool on',
                 'the data drives and the volumes of the system, forms the cluster and brings up its services',
                 'in Azure. About two to three hours. The settings that Azure validated are sent unchanged: a',
-                'value that you changed in step 9 since then is not in them, and task 15.3 validates it first.',
+                'value that you changed in step 9 since then is not in them. As long as no deployment has begun,',
+                'task 15.3 validates it first. A deployment that stopped keeps the values it began with.',
                 'With ports for storage the task first takes away the VLAN that Azure''s own test left on them,',
                 'and asks for the password of the servers for that when this run does not know it: those ports',
                 'start again, a few seconds each. The task shows each part as Azure reports it. This window may',
@@ -122,7 +124,8 @@
             )
             Risk = @(
                 'the data drives of the server are taken into the pool. To start over, the cluster is removed in',
-                'Azure, the server is installed again (step 14), and this step is chosen again.'
+                'Azure, the server is switched off at its iDRAC and installed again (step 14), and this step is',
+                'chosen again.'
             )
             Command = 'the settings that Azure validated are sent again, in deploy mode'
             Shows = @()
