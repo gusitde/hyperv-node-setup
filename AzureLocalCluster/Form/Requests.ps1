@@ -62,6 +62,14 @@ function Get-FormSettings {
     return $now
 }
 
+# The words for settings that are not the ones any more that the task read or showed: what Azure holds of the cluster by now.
+function Get-FormOtherText {
+    param($Place, $Now)
+    $said = "Azure has taken another plan of $($Place.Cluster) meanwhile (it says $($Now.State) in $($Now.Mode) mode)"
+    if (-not $Now.There) { $said = "the plan of $($Place.Cluster) was removed from Azure meanwhile" }
+    return "$($said): this window sends and changes nothing more. Choose this step again, it goes on from there"
+}
+
 # Why nothing may be sent or changed any more, or '': Azure has taken another plan of this cluster since the task read the
 # settings ($Was). A task reads them first and then waits, for an extension up to half an hour, or for an answer as long
 # as nobody gives one, and another window can send a plan meanwhile. So Azure is asked again right before a plan is sent,
@@ -70,8 +78,7 @@ function Get-FormMeanwhile {
     param($Place, $Was)
     $now = Get-FormSettings -Place $Place
     if ($now.Mark -ceq $Was.Mark) { return '' }
-    $said = "Azure has taken another plan of $($Place.Cluster) meanwhile (it says $($now.State) in $($now.Mode) mode)"
-    return "$($said): this window sends and changes nothing more. Choose this step again, it goes on from there"
+    return (Get-FormOtherText -Place $Place -Now $now)
 }
 
 # Throws when Azure has taken another plan since the task read the settings.

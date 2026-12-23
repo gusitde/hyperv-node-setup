@@ -53,8 +53,9 @@ function Set-FormValidatePlan {
     $Step.Data.Place = $place
     $Step.Ask = "Let Azure validate the plan for $($place.Cluster)?"
     $servers = @($place.Servers | ForEach-Object { "$($_.name)" }) -join ', '
-    $Step.Command = "the device record of $servers, the record of $($place.Cluster), its settings in validate mode"
-    if ($Step.Command.Length -gt 89) { $Step.Command = 'the device record of each server, the cluster record, its settings in validate mode' }
+    $rest = 'VLANID 0 on storage ports; the plan to validate'
+    $Step.Command = "records of $servers and $($place.Cluster); $rest"
+    if ($Step.Command.Length -gt 89) { $Step.Command = "records of the servers and the cluster; $rest" }
     $Step.What = @($Step.What) + @(Get-FormPlanLines -Place $place -Plan $plan)
     if (-not (Test-ChapterTwoAzureWindow -Subscription "$($place.Subscription)")) { return '' }
     $now = Get-FormSettings -Place $place

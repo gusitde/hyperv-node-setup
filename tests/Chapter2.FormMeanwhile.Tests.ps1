@@ -1,6 +1,7 @@
 # Step 15 of chapter 2 when Azure and the parameters file do not stand still: another window sends a plan while this one waits
 # (S-FORM-43); a deployment that stopped, or a validated plan, is not the one of the parameters file any more (S-FORM-44); the
-# key of the witness never reaches the log of a run (S-FORM-45); Azure names no operation for a request (S-FORM-46). The
+# key of the witness never reaches the log of a run (S-FORM-45); Azure names no operation for a request (S-FORM-46); Azure holds
+# another plan than the one on the screen (S-FORM-47), or begins the deployment while task 15.2 asks (S-FORM-48). The
 # stand-ins are Helpers/Extra.Form.ps1, Extra.FormRun.ps1 and Extra.FormTwo.ps1: no test reaches a real cloud or a real
 # server. Fictional names only. ASCII only.
 
@@ -76,7 +77,8 @@ Describe 'Step 15 while Azure and the parameters file do not stand still' {
 
     # Given a window in which task 15.3 or 15.4 has read where Azure stands, and waits: for the password of the servers, for an
     # extension that Azure raises, or for the links of the ports; When another window sends a plan meanwhile, for the deployment,
-    # for a new validation or with another witness, and Azure works on it or has ended it; Then this window sends no plan, changes
+    # for one that had stopped, for a new validation or with another witness, and Azure works on it or has ended it (the one that
+    # had stopped stops again); Then this window sends no plan, changes
     # no port and asks for no extension any more, it ends its wait at that look, and its row says what Azure has taken; and When
     # the task is chosen again, it goes on from what Azure says, without a request; So that no plan goes over one that Azure works
     # on, no plan is deployed that nobody was shown, and nothing is changed on servers that Azure deploys; As measured by what was
@@ -89,13 +91,15 @@ Describe 'Step 15 while Azure and the parameters file do not stand still' {
         Mock Start-Sleep { $script:Slept++; if ($global:HVOtherPlan.At -in 'extension', 'links' -and $script:Slept -eq 2) { Send-HVFormOther } }
         $cases = @(@('15.4', 'password', 'Deploy', 'InProgress'), @('15.4', 'password', 'Deploy', 'Succeeded'), @('15.4', 'password', 'Validate', 'InProgress'),
             @('15.4', 'password', 'Validate', 'Succeeded'), @('15.4', 'password', 'Validate', 'Succeeded', 'otherwitness'),
+            @('15.4', 'password', 'Deploy', 'Failed', '', 'stopped before'),
             @('15.4', 'extension', 'Deploy', 'InProgress'), @('15.4', 'links', 'Validate', 'InProgress'), @('15.3', 'password', 'Deploy', 'InProgress'),
             @('15.3', 'password', 'Validate', 'Accepted'), @('15.3', 'links', 'Validate', 'Succeeded'))
         foreach ($case in $cases) {
-            $id, $at, $mode, $state, $witness = $case
+            $id, $at, $mode, $state, $witness, $before = $case
             $why = "$id, at the $($at): $mode $state"
             $global:HVOtherPlan = @{ At = '' }
             Reset-FormPlan
+            if ($before) { $global:HVForm.Azure.Settings.Mode = 'Deploy'; $global:HVForm.Azure.Settings.State = 'Failed' }
             $script:Slept = 0
             if ($at -eq 'extension') { $global:HVForm.Azure.Versions['AZN-01'] = @{ LcmController = '30.2701.0.10' }; $global:HVForm.Azure.Raise.Looks = 9 }
             $global:HVForm.Tag.Dark = 1
@@ -120,7 +124,7 @@ Describe 'Step 15 while Azure and the parameters file do not stand still' {
     # Given a deployment that stopped at a part, or a plan that Azure validated, for AZN-01 and AZN-02 with the witness
     # azlnewwitness; and a parameters file that by now starts the cluster with AZN-01 and AZN-03, or names another witness; When
     # task 15.4 is chosen, in a window that is signed in to Azure and in one that is not; Then it is left out, or stops after the
-    # typed name, with both plans in words and the task that sets it right; no server is asked, no VLAN is changed and nothing is
+    # sign-in, with both plans in words and the task that sets it right; no server is asked, no VLAN is changed and nothing is
     # sent; and the same two servers in another order go on; So that no cluster is formed from servers that nobody wants any
     # more, and no port of a server outside the plan is changed; As measured by the rows, the requests and the sign-ins.
     It 'S-FORM-44: a deployment that stopped goes on only with the servers and the witness of the parameters file' {
@@ -140,7 +144,7 @@ Describe 'Step 15 while Azure and the parameters file do not stand still' {
                 $row = Get-FormRow (Invoke-FormRun -Ids '15.4') '15.4'
                 "$($row.Result): $($row.Detail)" | Should -Match "^SKIP: $want\z" -Because "$mode, $change"
                 $global:HVForm.Azure.SignedIn = ''
-                $out = Get-FormRow (Invoke-FormRun -Ids '15.4' -Answers 'AZL-NEW') '15.4'
+                $out = Get-FormRow (Invoke-FormRun -Ids '15.4' -Answers 'y') '15.4'
                 "$($out.Result): $($out.Detail)" | Should -Match "^FAIL: .*$want\. Nothing was sent" -Because "$mode, $change"
                 @($global:HVForm.Azure.Requests) | Should -BeNullOrEmpty -Because "$mode, $change"
                 @($global:HVForm.Users) | Should -BeNullOrEmpty -Because 'no server was signed in to'
@@ -185,9 +189,9 @@ Describe 'Step 15 while Azure and the parameters file do not stand still' {
     }
 
     # Given a deployment that stopped and is sent again, for which Azure names no operation, and settings that still show the old
-    # end at the first look; When task 15.4 watches; Then the old end is not taken for the new one; and a run that was found
-    # at work and has ended by the first look is taken as ended at once; So that a running deployment is never called a failed
-    # one, and nobody waits for one that is over; As measured by the rows with their minutes.
+    # end at the first look; When task 15.4 watches; Then the old end is not taken for the new one; and a deployment or a validation
+    # that was found at work and has ended by the first look is taken as ended at once; So that a running deployment is never
+    # called a failed one, and nobody waits for one that is over; As measured by the rows with their minutes.
     It 'S-FORM-46: without an operation of Azure the end of an earlier run is not taken for the end of the new one' {
         Reset-FormPlan
         $a = $global:HVForm.Azure
@@ -201,5 +205,87 @@ Describe 'Step 15 while Azure and the parameters file do not stand still' {
         $found = Get-FormRow (Invoke-FormRun -Ids '15.4' -Answers 'y') '15.4'
         "$($found.Result): $($found.Detail)" | Should -Match "^FAIL: .*Azure's deployment ended as Failed"
         @($global:HVLines | Where-Object { $_ -match 'minute \d+: Azure says Failed' }).Count | Should -Be 2 -Because 'each run looked once at it'
+        Reset-FormPlan
+        $global:HVForm.Azure.Settings.State = 'InProgress'
+        $global:HVForm.Azure.Settings.Left = @('InProgress', 'InProgress', 'Failed' | ForEach-Object { @{ State = $_; Parts = @() } })
+        $three = Get-FormRow (Invoke-FormRun -Ids '15.3' -Answers 'y' -Typed $script:Local) '15.3'
+        "$($three.Result): $($three.Detail)" | Should -Match "^FAIL: .*Azure's validation ended as Failed"
+        @($global:HVLines | Where-Object { $_ -match 'minute \d+: Azure says Failed' }).Count | Should -Be 1 -Because 'the validation was over by then'
+    }
+
+    # Given a plan that Azure has validated, and a window that shows it with the question of task 15.4; When another window validates
+    # a plan with other VLANs and other addresses for the same servers while the question is open, or the plan is removed from
+    # Azure by then or a moment later, and the name of the cluster is typed; Then nothing is sent, and the row says what Azure holds; and
+    # When the window is not signed in to Azure; Then the task asks for the sign-in alone, shows the plan that Azure holds after it, asks
+    # for the name then, and sends that plan or nothing; So that no plan is deployed that nobody has seen; As measured by the order
+    # of the questions and the lines, by the requests and by the rows.
+    It 'S-FORM-47: the name of the cluster counts only for the plan that this window has shown' {
+        $other = {
+            $s = $global:HVForm.Azure.Settings
+            $s.Body = "$($s.Body)" -replace '"vlanId":"813"', '"vlanId":"913"' -replace '"vlanId":"814"', '"vlanId":"914"'
+            $s.Body = $s.Body -replace '10\.10\.50\.60', '10.10.50.70' -replace '10\.10\.50\.65', '10.10.50.75'
+        }
+        $removed = { $global:HVForm.Azure.Settings.There = $false }
+        Mock Read-Answer { if ($global:HVOtherPlan.At -eq 'question') { & $global:HVOtherPlan.Do }; Get-HVNextAnswer -Prompt $Prompt }
+        Mock Read-GuestSecret {
+            if ($global:HVOtherPlan.At -eq 'password') { & $global:HVOtherPlan.Do }
+            return (ConvertTo-SecureString -String 'Local-Admin-Pass-1!' -AsPlainText -Force)
+        }
+        $gone = 'this window sends and changes nothing more\. Choose this step again, it goes on from there'
+        $cases = @(@('question', $other, "Azure has taken another plan of AZL-NEW meanwhile \(it says Succeeded in Validate mode\): $gone"),
+            @('question', $removed, 'Azure has not validated a plan for AZL-NEW: task 15\.3 does\. Nothing was sent'),
+            @('password', $removed, "the plan of AZL-NEW was removed from Azure meanwhile: $gone"))
+        foreach ($case in $cases) {
+            $global:HVOtherPlan = @{ At = '' }
+            Reset-FormPlan
+            $global:HVOtherPlan = @{ At = $case[0]; Do = $case[1] }
+            $row = Get-FormRow (Invoke-FormRun -Ids '15.4' -Answers 'AZL-NEW') '15.4'
+            "$($row.Result): $($row.Detail)" | Should -Match "^FAIL: $($case[2])"
+            @($global:HVForm.Azure.Requests) | Should -BeNullOrEmpty -Because $case[2]
+        }
+        $asks = @{ Validate = 'Form the cluster AZL-NEW now?'; Deploy = 'The deployment of AZL-NEW stopped (Azure says Failed). Let Azure go on from there?' }
+        $said = @{ 'no' = 'FAIL: the name AZL-NEW was not typed after its plan was shown. Nothing was sent'
+            'AZL-NEW' = 'OK: Azure reports the deployment of AZL-NEW as Succeeded, after 2 minutes in this window' }
+        foreach ($case in @('Validate', 'no'), @('Validate', 'AZL-NEW'), @('Deploy', 'no'), @('Deploy', 'AZL-NEW')) {
+            $mode, $name = $case
+            $global:HVOtherPlan = @{ At = '' }
+            Reset-FormPlan
+            & $other
+            if ($mode -eq 'Deploy') { $global:HVForm.Azure.Settings.Mode = 'Deploy'; $global:HVForm.Azure.Settings.State = 'Failed' }
+            $global:HVForm.Azure.SignedIn = ''
+            $global:HVConsole.Clear()
+            $row = Get-FormRow (Invoke-FormRun -Ids '15.4' -Answers 'y', $name) '15.4'
+            "$($row.Result): $($row.Detail)" | Should -Be $said[$name] -Because $mode
+            @($global:HVForm.Azure.Requests) -contains 'PUT settings' | Should -Be ($name -eq 'AZL-NEW') -Because "$mode, $name"
+            $screen = @($global:HVConsole) -join ' '
+            $marks = 'Sign in to Azure and read the plan of AZL-NEW?', 'its services on 10.10.50.70 to 10.10.50.75', 'NIC1 on VLAN 913', $asks[$mode]
+            $at = @($marks | ForEach-Object { $screen.IndexOf($_) })
+            $at[0] | Should -BeGreaterThan 0
+            @($at | Sort-Object) | Should -Be $at -Because "the plan stands between the two questions: $mode"
+        }
+    }
+
+    # Given task 15.2 that asks for the password of the servers; When another window begins the deployment meanwhile, and Azure works on
+    # it or has formed the cluster by then; Then the task writes no secret, and its row says so; So that no secret changes while Azure
+    # reads it; As measured by the secrets that were written and by the row.
+    It 'S-FORM-48: task 15.2 writes no secret once Azure has begun the deployment' {
+        $deploy = 'Deploy-Account-Pw-9$'
+        Mock Read-GuestSecret {
+            $text = $global:HVForm.Typed.Dequeue()
+            if ($global:HVForm.Typed.Count -eq 0) { Send-HVFormOther }
+            return (ConvertTo-SecureString -String $text -AsPlainText -Force)
+        }
+        $want = [ordered]@{ InProgress = 'OK: Azure forms AZL-NEW now (it says InProgress): what that needs is there, no secret is written any more'
+            Succeeded = 'OK: Azure has formed AZL-NEW already: what that needed is there, no secret is written any more' }
+        foreach ($state in $want.Keys) {
+            $global:HVOtherPlan = @{ Mode = 'Validate'; State = 'Succeeded' }
+            Reset-FormPlan
+            Set-HVFormDirectoryThere -Password $deploy
+            $global:HVOtherPlan = @{ Mode = 'Deploy'; State = $state }
+            $row = Get-FormRow (Invoke-FormRun -Ids '15.1', '15.2' -Answers 'y' -Typed $deploy, $script:Local) '15.2'
+            "$($row.Result): $($row.Detail)" | Should -Be $want[$state]
+            @($global:HVForm.Azure.Requests) | Should -Contain 'the other window'
+            @($global:HVForm.Azure.Calls | Where-Object { $_ -like 'secret *' }) | Should -BeNullOrEmpty -Because $state
+        }
     }
 }

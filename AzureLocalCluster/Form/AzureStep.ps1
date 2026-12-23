@@ -172,7 +172,8 @@ function Add-FormRoles {
 
 # The work of the task: the sign-in, the password of the local administrator proven on the servers, then the
 # vault, the roles, the account of the witness and the secrets. What is there already is left as it is; the secrets
-# are written anew. A deployment that Azure works on, which a window sees only after its sign-in, is left alone.
+# are written anew. A deployment that Azure works on, which a window sees only after its sign-in, is left alone; and Azure
+# is asked again right before the secrets are written: another window can have begun one while a password was typed.
 function Invoke-FormAzureStep {
     param($Ctx, $Step)
     $place = $Step.Data.Place
@@ -191,6 +192,8 @@ function Invoke-FormAzureStep {
         Initialize-FormWitness -Place $place -Step $Step -By $by
         $Ctx.Form.Secrets[$names.Witness] = Get-FormWitnessSecret -Place $place
     }
+    $Step.Data.Kept = Get-FormTakenLeftOut -Place $place -Late
+    if ($Step.Data.Kept) { return }
     foreach ($name in @($names.Values)) {
         Set-FormSecret -Place $place -Name $name -Value $Ctx.Form.Secrets[$name]
         Write-Line 'OK' "written: the secret $name"

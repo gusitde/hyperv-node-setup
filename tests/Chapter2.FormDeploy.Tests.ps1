@@ -115,7 +115,7 @@ Describe 'Step 15, task 15.4: Azure forms the cluster' {
     # Given a deployment that fails at a part, one that outlasts the time of this window, and a window that is not
     # signed in; When task 15.4 runs; Then a failed part is shown in Azure's own words and the row fails and says
     # that Azure goes on from that part; a deployment that still runs is never taken for one that ended; and a
-    # window that is not signed in signs in after the name was typed, and sends nothing when no plan has passed;
+    # window that is not signed in signs in after a plain yes, and sends nothing when no plan has passed;
     # So that the row never says more than Azure does; As measured by the rows, the lines and the requests.
     It 'S-FORM-17: a failed part, a deployment that outlasts the window, and a window that is not signed in' {
         Set-HVFormSettings -Mode 'Validate' -State 'Succeeded'
@@ -138,7 +138,7 @@ Describe 'Step 15, task 15.4: Azure forms the cluster' {
         Set-HVFormRun
         $global:HVForm.Azure.SignedIn = ''
         Mock Open-FormAzure { $global:HVForm.Azure.SignIns++; $global:HVForm.Azure.SignedIn = 'helper@partner.example'; 'helper@partner.example' }
-        $out = Invoke-FormRun -Ids '15.4' -Answers 'AZL-NEW'
+        $out = Invoke-FormRun -Ids '15.4' -Answers 'y'
         (Get-FormRow $out '15.4').Result | Should -Be 'FAIL'
         (Get-FormRow $out '15.4').Detail | Should -Match 'Azure has not validated a plan for AZL-NEW: task 15\.3 does\. Nothing was sent'
         $global:HVForm.Azure.SignIns | Should -Be 1
@@ -164,7 +164,7 @@ Describe 'Step 15, task 15.4: Azure forms the cluster' {
 
     # Given a validated plan in Azure whose server is not the one of the parameters file: the file got another address for
     # it since; When task 15.4 is reached, in a window that is signed in to Azure and in one that is not; Then the task is
-    # left out, or stops after the typed name, with both servers named and the task that validates the new plan, and
+    # left out, or stops after the sign-in, with both servers named and the task that validates the new plan, and
     # nothing is sent; So that a cluster is never formed from another plan than the one of the file; As measured by the
     # rows and the requests.
     It 'S-FORM-35: a validated plan with other servers than the parameters file is not deployed' {
@@ -177,7 +177,7 @@ Describe 'Step 15, task 15.4: Azure forms the cluster' {
         "$($row.Result): $($row.Detail)" | Should -Match "^SKIP: $want"
         $a.SignedIn = ''
         Mock Open-FormAzure { $global:HVForm.Azure.SignedIn = 'helper@partner.example'; 'helper@partner.example' }
-        $out = Get-FormRow (Invoke-FormRun -Ids '15.4' -Answers 'AZL-NEW') '15.4'
+        $out = Get-FormRow (Invoke-FormRun -Ids '15.4' -Answers 'y') '15.4'
         "$($out.Result): $($out.Detail)" | Should -Match "^FAIL: $want\. Nothing was sent"
         @($a.Requests).Count | Should -Be 0
     }
