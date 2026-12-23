@@ -188,6 +188,15 @@ function Get-MovePoolWarnText {
     return "$text. The move itself has no room: $free."
 }
 
+# How a command finds one card of a VM again: by the id that the card keeps on every server. Its MAC address does
+# not name it: a dynamic one is another one as soon as the VM is started anew (a move by copy does that), and the
+# command would find no card and do nothing.
+function Get-MoveCardPick {
+    param($Card)
+    if ("$($Card.Id)") { return "Get-VMNetworkAdapter | Where-Object { `$_.Id -eq $(ConvertTo-QuotedLiteral "$($Card.Id)") }" }
+    return "Get-VMNetworkAdapter | Where-Object { `$_.MacAddress -eq $(ConvertTo-QuotedLiteral (ConvertTo-MoveMac "$($Card.Mac)")) }"
+}
+
 # The WARN lines after a move: what the VM does not keep by itself (its start action: Write-MoveStartLine).
 # Both ways: a dynamic MAC address (a VM that a
 # move by copy started anew has got its new one already; a card that has no MAC address yet has
@@ -203,11 +212,10 @@ function Get-MoveVerifyWarnings {
     $started = ("$($Plan.Method)" -eq 'copy' -and $Row.running)
     foreach ($card in @($Row.cards | Where-Object { $_ -and $_.DynamicMac -and -not (Test-MoveNoMac "$($_.Mac)") })) {
         $m = ConvertTo-MoveMac "$($card.Mac)"
-        $q = ConvertTo-QuotedLiteral $m
         $said = "keeps the MAC $m while $($Row.name) runs, but gets a new one from $range the next time it is turned on"
         if ($started) { $said = "had the MAC ${m}: started anew by the move, it got its MAC from $range (another one, unless the ranges are the same)" }
         $found += ("card '$($card.Name)' $said (DHCP reservations and licences tied to the MAC break). To keep $m, with the VM off: $get | " +
-            "Get-VMNetworkAdapter | Where-Object { `$_.MacAddress -eq $q } | Set-VMNetworkAdapter -StaticMacAddress $q")
+            "$(Get-MoveCardPick -Card $card) | Set-VMNetworkAdapter -StaticMacAddress $(ConvertTo-QuotedLiteral $m)")
     }
     if ($Way -eq 'to the cluster') { $found += @(Get-MoveImdsWarnings -Row $Row -Plan $Plan -Get $get) }
     return $found
@@ -223,7 +231,7 @@ function Get-MoveImdsWarnings {
         $was = "$($Plan.Wishes[$m])"
         if (-not $was -or -not (Test-MovePlatformSwitch -Name $was)) { continue }
         $found += ("card '$($card.Name)' is not connected: Azure verification for VMs needs it on the switch '$was' of $($Plan.ToLabel). The command " +
-            "(the wizard does not run it): $Get | Get-VMNetworkAdapter | Where-Object { `$_.MacAddress -eq $(ConvertTo-QuotedLiteral $m) } | " +
+            "(the wizard does not run it): $Get | $(Get-MoveCardPick -Card $card) | " +
             'Connect-VMNetworkAdapter ' +
             "-SwitchName $(ConvertTo-QuotedLiteral $was)")
     }

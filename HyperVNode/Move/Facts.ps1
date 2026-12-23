@@ -89,7 +89,7 @@ function Get-MoveCards {
     param($Vm)
     $cards = @()
     foreach ($nic in @(Get-VMNetworkAdapter -VM $Vm -ErrorAction Stop)) {
-        $card = @{ Name = "$($nic.Name)"; Switch = "$($nic.SwitchName)"; Mac = (ConvertTo-MoveMac "$($nic.MacAddress)")
+        $card = @{ Id = "$($nic.Id)"; Name = "$($nic.Name)"; Switch = "$($nic.SwitchName)"; Mac = (ConvertTo-MoveMac "$($nic.MacAddress)")
             DynamicMac = [bool]$nic.DynamicMacAddressEnabled; Ips = @($nic.IPAddresses | Where-Object { $_ } | ForEach-Object { "$_" })
             Vlan = (Get-MoveCardVlan -Nic $nic); Profile = ''; ProfileWhy = '' }
         try { $card.Profile = Get-MoveCardProfile -Nic $nic } catch { $card.ProfileWhy = Get-MoveErrorLine $_ }

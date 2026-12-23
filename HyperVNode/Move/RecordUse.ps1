@@ -35,6 +35,14 @@ function Get-MoveOrigin {
     return $found[-1]
 }
 
+# Whether the node that an entry names as the one the VM left is a node of the cluster that this run works with.
+# A run that knows no node of its cluster cannot tell: the entry counts then.
+function Test-MoveFromHere {
+    param($Run, $Entry)
+    $nodes = @($Run.Link.Nodes | Where-Object { $_ } | ForEach-Object { "$($_.Name)" })
+    return ($nodes.Count -eq 0 -or $nodes -contains ("$($Entry.from)" -split '\.')[0])
+}
+
 # Where a VM on the cluster was on this server before: the latest entry 'to the cluster' after which
 # it was on the cluster (result moved, role made, or moved without the cluster's care), or $null.
 # Its fromFolder is the folder it had here, the 'was' of its cards the switches it was on here.

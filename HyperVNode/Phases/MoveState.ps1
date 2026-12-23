@@ -134,13 +134,12 @@ function Get-MoveProofStaleText {
 # A VM that came from a node which is not in the cluster of this run stands in a line of its own, with that node.
 function Write-MoveCameState {
     param($Run, [object[]]$Here)
-    $nodes = @($Run.Link.Nodes | Where-Object { $_ } | ForEach-Object { "$($_.Name)" })
     $own = @(); $other = @()
     foreach ($vm in $Here) {
         $entry = Get-MoveOrigin -Record $Run.Record -Id "$($vm.id)"
         if (-not $entry -or $entry.test) { continue }
-        $from = ("$($entry.from)" -split '\.')[0]
-        if ($nodes.Count -eq 0 -or $nodes -contains $from) { $own += "$($vm.name)" } else { $other += "$($vm.name) ($from)" }
+        if (Test-MoveFromHere -Run $Run -Entry $entry) { $own += "$($vm.name)" }
+        else { $other += "$($vm.name) ($(("$($entry.from)" -split '\.')[0]))" }
     }
     if ($own.Count -gt 0) { Write-Line 'INFO' "On this server from the cluster (the record says so): $($own -join ', ')" }
     if ($other.Count -gt 0) { Write-Line 'INFO' "On this server from a node that is not in $($Run.Cluster) (the record says so): $($other -join ', ')" }
