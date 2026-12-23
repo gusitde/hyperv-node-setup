@@ -276,7 +276,7 @@ The entry of the move in the record names each kept file with its full path (key
 
 #### Flow K: remove the old files that earlier moves kept
 
-Choose **Remove the old files that earlier moves kept**. The choice is on the page only while the record names kept files. The flow lists each such move with its files and their size:
+Choose **Remove the old files that earlier moves kept**. The choice is on the page only while the record names kept files. The flow reads the disks of every VM once, which takes some time, and lists each such move as soon as it is read, with its files and their size:
 
 ```
 ==== OLD FILES THAT EARLIER MOVES KEPT ====
@@ -288,7 +288,7 @@ The files of a VM are offered only when the wizard can vouch for the removal. Th
 
 - the VM is not at the other side alone now: it was moved again, it is found nowhere, or it is on both sides ("these files may be its only other copy");
 - where the VM is could not be read, because a server could not be asked;
-- the files are on a node that step 5 cannot use now, or they could not be looked at;
+- the files are on a node that step 5 cannot use now, on a node of another cluster than the one that step 2 linked, or they could not be looked at (nobody looked: "not looked at now" stands in place of the size);
 - the files are on the cluster, and step 5 does not use every node of the cluster now ("the VMs on <nodes> could not be asked whether one of them uses these files"): the wizard never talks to a node it does not use, so it cannot know that no VM there uses a file. Make the node usable again (the page of step 5 names the reason), or remove the files by hand;
 - a VM of the source side uses one of the files now ("it is not an old file any more"), or the disks of those VMs could not be read.
 
