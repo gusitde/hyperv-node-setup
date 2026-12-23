@@ -4,7 +4,7 @@
 
 # The step that the script was started for, or 0 when none was named: -Step 7 to 18. -Entry is the name that
 # parameter had before the steps were numbered straight through, with the numbers 20 to 30: -Entry 27 is -Step 14.
-# -Step wins when both are given.
+# -Entry 29 is Add a server, which is step 18 now. -Step wins when both are given.
 function Get-ChapterTwoStartStep {
     param([System.Collections.IDictionary]$Bound)
     if ($null -eq $Bound) { return 0 }
@@ -14,8 +14,10 @@ function Get-ChapterTwoStartStep {
     # a real server).
     $given = @($Bound.Keys | ForEach-Object { "$_" })
     if ($given -contains 'Step') { return [int]$Bound['Step'] }
-    if ($given -contains 'Entry') { return ([int]$Bound['Entry'] - 13) }
-    return 0
+    if ($given -notcontains 'Entry') { return 0 }
+    $old = [int]$Bound['Entry']
+    if ($old -eq 29) { return 18 }
+    return ($old - 13)
 }
 
 # One run. Returns its exit code: 0 done, 1 it cannot go on or is not complete (see the FAIL, WARN or STOP line),

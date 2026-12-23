@@ -180,7 +180,7 @@ Describe 'Step 10: both sides are read, and the sums say whether the plan fits' 
         $lines['GB-1'].Found | Should -Match '^the VMs that run need 215\.7 GB; LOANER has 20 GB free and RUN-N1 gives 152 GB .*: 172 GB$'
         $lines['GB-2'].Found | Should -Match '^506 virtual processors of the VMs that run and 6 that run on LOANER now, of at most 384 '
         $lines['GB-3'].Found | Should -Match '^the disks of the VMs need 5417\.5 GB .*: 3630\.2 GB$'
-        $lines['GB-1'].Do | Should -Match 'add a server to the new cluster first \(step 16\)'
+        $lines['GB-1'].Do | Should -Match 'add a server to the new cluster first \(step 18\)'
         $place = 'no server has room for vm-c (201.59 GB of memory, 5250 GB of disk space, 500 virtual processors) alone: '
         $lines['GB-4'].Found | Should -Be ($place + 'LOANER (32 logical processors) and RUN-N1 (64); 2 GB of memory and 10 GB of disk space stay free on each')
     }

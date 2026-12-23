@@ -1,12 +1,12 @@
-# Task 18.3 for real: the report. It writes what task 18.2 read in this run as one page next to the script,
+# Task 16.3 for real: the report. It writes what task 16.2 read in this run as one page next to the script,
 # HyperV-Node.cluster-move.html: the two systems and the place with the lines X-1 to X-8, and every VM of the
 # cluster that the VMs leave with one line that says whether it can move and what is held against it. The page is
 # for the people who own the VMs and for the person who moves them. It reads no server and changes none.
 
 $script:AcrossPageName = 'HyperV-Node.cluster-move.html'
 
-# Task 18.3, from its texts in the data file.
-function New-ChapterTwoRealStep18x3 {
+# Task 16.3, from its texts in the data file.
+function New-ChapterTwoRealStep16x3 {
     param($Data)
     $step = @{ Id = "$($Data.Id)"; Name = "$($Data.Name)"; Marks = @($Data.Marks); What = @($Data.What); Why = @($Data.Why)
         Command = "$($Data.Command)"; Data = @{ Reads = "$($Data.Reads)"; Page = ''; Lines = @(); Vms = 0 }; Again = $true }
@@ -34,7 +34,7 @@ function Get-AcrossVmRows {
 
 # The line under the title of the page: when, by which version, and that the page changed nothing.
 function Get-AcrossPageMeta {
-    $meta = "Made on $((Get-Date).ToString('yyyy-MM-dd HH:mm')) by Setup-HyperVNode $script:ScriptVersion, from what step 18 read in this run. "
+    $meta = "Made on $((Get-Date).ToString('yyyy-MM-dd HH:mm')) by Setup-HyperVNode $script:ScriptVersion, from what step 16 read in this run. "
     return $meta + 'Nothing was changed by this page: each VM is read again right before it is moved.'
 }
 

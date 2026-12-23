@@ -105,7 +105,7 @@ function Write-ParametersGroup {
 # The cluster: with how many servers it starts, how many it has in the end, its name.
 function Read-ParametersCluster {
     param($Bag)
-    Write-ParametersGroup -Title 'The cluster' -Text @('A cluster can start on one server: the other servers join it later, one by one (step 16).',
+    Write-ParametersGroup -Title 'The cluster' -Text @('A cluster can start on one server: the other servers join it later, one by one (step 18).',
         'Or it starts on two servers at once.')
     Read-ParametersPick -Bag $Bag -Key 'cluster.start' -Question 'With how many servers does the new cluster start?' -Values @('1', '2') -Options @(
         'One server: the cluster starts on one, and every other server joins it later', 'Two servers: the cluster starts on two')

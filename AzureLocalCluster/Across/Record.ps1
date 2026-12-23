@@ -1,4 +1,4 @@
-# The record of step 18: the file HyperV-Node.cluster-moves.json next to the script. One entry for each VM that the
+# The record of step 16: the file HyperV-Node.cluster-moves.json next to the script. One entry for each VM that the
 # step began to move: which VM, from which node and folder of which cluster, to which node and folder of which
 # cluster, when it began and ended, how it ended, how long the VM was away, and the cluster role it had. The entry
 # is written and read back BEFORE the VM is shut down, and closed when its move ends, however it ends: a run that
@@ -58,7 +58,7 @@ function Read-AcrossRecord {
 function Save-AcrossRecord {
     param($Record)
     if ("$($Record.Doubt)") { throw "$($Record.Doubt)" }
-    $note = 'Every VM that step 18 began to move from one Azure Local system to another, and how its move ended. No password is in it.'
+    $note = 'Every VM that step 16 began to move from one Azure Local system to another, and how its move ended. No password is in it.'
     $text = [ordered]@{ _note = $note; moves = @($Record.Moves | Select-Object -Last 500) } | ConvertTo-Json -Depth 4
     $path = "$($Record.Path)"
     [System.IO.File]::WriteAllText("$path.new", $text, (New-Object System.Text.UTF8Encoding($false)))

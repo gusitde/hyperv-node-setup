@@ -1,4 +1,4 @@
-# The lines of task 16.1, and what it shows: what must hold on a cluster before a new server joins it, judged from
+# The lines of task 18.1, and what it shows: what must hold on a cluster before a new server joins it, judged from
 # what one of its nodes answered (Cluster/Read.ps1). The rules are Microsoft's, from its page on adding a node to an
 # Azure Local system and its planning pages: one node at a time, 16 at most, every node up, and no node for a
 # cluster of two nodes or more whose storage is cabled server to server (switchless). A part of the cluster that

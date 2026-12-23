@@ -69,10 +69,10 @@ Describe 'Chapter 2 as a dry run' {
     }
 
     It 'S-C2DRY-5: a question answered with no stops the step there: the task reads STOP and the later ones LEFT' {
-        $run = Get-C2Rows -Key 16 -Answers @('n')
+        $run = Get-C2Rows -Key 18 -Answers @('n')
         $run.Exit | Should -Be 2
         @($run.Rows | ForEach-Object { $_.Result }) | Should -Be @('DRY', 'DRY', 'STOP', 'LEFT', 'LEFT', 'LEFT')
-        @($global:HVLines | Where-Object { $_ -like 'INFO 16.3 *not done, by your answer. Nothing was changed by this task.' }).Count | Should -Be 1
+        @($global:HVLines | Where-Object { $_ -like 'INFO 18.3 *not done, by your answer. Nothing was changed by this task.' }).Count | Should -Be 1
     }
 
     It 'S-C2DRY-6: a task that names what it acts on goes on only for the exact word, typed: a node, or the service tag of a server' {
@@ -112,7 +112,7 @@ Describe 'Chapter 2 as a dry run' {
         $want = @('7.1', '7.2', '7.3', '7.4', '7.5', '7.6', '7.7', '7.8', '8.1', '8.2', '8.3', '8.4', '8.5', '8.6', '8.7', '8.8', '9.1', '9.2', '9.3', '9.4')
         $want += @('10.1', '10.2', '10.3', '10.4', '10.5', '11.1', '11.2', '11.3', '11.4', '11.5', '11.6', '12.1', '12.2', '12.3')
         $want += @('13.1', '13.2', '13.3', '13.4', '13.5', '13.6', '13.7', '14.1', '14.2', '14.3', '14.4', '14.5', '14.6', '14.7', '14.8', '14.9')
-        $real | Should -Be ($want + @('15.1', '15.2', '15.3', '15.4', '15.5', '15.6', '16.1', '18.1', '18.2', '18.3', '18.4'))
+        $real | Should -Be ($want + @('15.1', '15.2', '15.3', '15.4', '15.5', '15.6', '16.1', '16.2', '16.3', '16.4', '18.1'))
         $verbs = 'Remove|Set|Add|Clear|Stop|Suspend|Resume|Register|Unregister|Disable|Enable|Grant|Rename|Install|Restart|Invoke|Move|Copy|New'
         $verbs += '|Mount|Dismount|Reset|Update'
         # The wizard's own functions with such a verb: Clear-PendingInput drops keys that were typed ahead of a question.
@@ -196,7 +196,7 @@ Describe 'Chapter 2 as a dry run' {
         # asks Azure for the access key of the witness (a POST that Azure only answers); and the one part of step 15
         # that sends Azure a request, each after the question of its task: the account of the witness (15.2), the device records, the
         # raise of an older extension, the record of the cluster and its settings (15.3), and the settings to deploy (15.4); the part whose
-        # script sets the VLAN of the ports for storage of a new server to 0 (15.3, 15.4); and the three parts of step 18 that
+        # script sets the VLAN of the ports for storage of a new server to 0 (15.3, 15.4); and the three parts of step 16 that
         # Helpers/Extra.Across.ps1 names, with what each may call. No other part calls a command that changes.
         $may = @{ 'Tools/Install.ps1' = @('Install-Module', 'Install-PackageProvider', 'Install-WindowsFeature')
             'Azure/SignIn.ps1' = @('Disable-AzContextAutosave', 'Update-AzConfig'); 'Who/Ask.ps1' = @('Set-AzContext')
@@ -271,14 +271,13 @@ Describe 'Chapter 2 as a dry run' {
     }
 
     # Given a start of Setup-AzureLocalCluster.ps1 with -Entry and a number of the earlier numbering (20 to 30); When
-    # the run reads what it was started with; Then it takes the step that has that work now (27 is 14), -Step wins
+    # the run reads what it was started with; Then it takes the step that has that work now (27 is 14, 29 is 18), -Step wins
     # when both are given, and no parameter means the page; and the script takes -Step 7 to 18 and -Entry 20 to 30
     # and nothing outside them, and its help lists the steps as the page names them; So that a call written for the
     # earlier numbers still runs the same work; As measured by the step taken, the two ranges and the help text.
     It 'S-C2DRY-10: -Entry with an earlier number starts the step that has that work now, and the help lists the steps as the page does' {
-        Get-ChapterTwoStartStep -Bound @{ Entry = 27 } | Should -Be 14
-        Get-ChapterTwoStartStep -Bound @{ Entry = 20 } | Should -Be 7
-        Get-ChapterTwoStartStep -Bound @{ Entry = 30 } | Should -Be 17
+        foreach ($n in 20..28) { Get-ChapterTwoStartStep -Bound @{ Entry = $n } | Should -Be ($n - 13) }
+        @(29, 30 | ForEach-Object { Get-ChapterTwoStartStep -Bound @{ Entry = $_ } }) | Should -Be @(18, 17)
         Get-ChapterTwoStartStep -Bound @{ Step = 9; Entry = 27 } | Should -Be 9
         Get-ChapterTwoStartStep -Bound @{} | Should -Be 0
         Get-ChapterTwoStartStep -Bound $null | Should -Be 0

@@ -38,14 +38,22 @@ function Get-PhaseStatePath {
     return (Get-OutputPath -Name 'HyperV-Node.phases.json')
 }
 
+# The list of steps that a note of today is written for (the key _steps of the file). Up to version 2.7.0 the
+# file had no such key, and two steps of chapter 2 stood under each other's number: 16 was Add a server, and 18
+# was Move VMs to Azure Local. They are in the order of the work now: move the VMs, take down the old cluster,
+# add a server.
+$script:PhaseStepList = 2
+
 # The number under which a note counts now, or '' for a note that is none of a step. The steps 1 to 6 and the
-# steps of chapter 2 (7 to 18, the list of Start/ChapterTwo.ps1) count under their own number. An earlier version
-# kept the notes of chapter 2 under the numbers 20 to 30: such a note counts under the number its step has now.
+# steps of chapter 2 (7 to 18, the list of Start/ChapterTwo.ps1) count under their own number. Earlier versions
+# kept the notes of chapter 2 under other numbers: 20 to 30, and later 16 and 18 the other way round ($Before:
+# the file is of such a version). A note of them counts under the number that its step has now.
 function Get-PhaseStateKey {
-    param([string]$Name)
+    param([string]$Name, [switch]$Before)
     $n = 0
     if (-not [int]::TryParse($Name, [ref]$n)) { return '' }
     if ($n -ge 20 -and $n -le 30) { $n -= 13 }
+    if ($Before -and @(16, 18) -contains $n) { $n = 34 - $n }
     if (($n -ge 1 -and $n -le 6) -or @($script:ChapterTwoKeys) -contains $n) { return "$n" }
     return ''
 }
@@ -61,8 +69,9 @@ function Read-PhaseState {
     try { $saved = Get-Content -LiteralPath $path -Raw -Encoding UTF8 -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop }
     catch { return $state }
     if ("$($saved._computer)" -ne "$env:COMPUTERNAME") { return $state }
+    $before = ("$($saved._steps)" -ne "$script:PhaseStepList")
     foreach ($p in @($saved.PSObject.Properties | Where-Object { $_.Name -match '\A\d+\z' } | Sort-Object { [int]$_.Name })) {
-        $key = Get-PhaseStateKey -Name $p.Name
+        $key = Get-PhaseStateKey -Name $p.Name -Before:$before
         if ($key -and -not $state.ContainsKey($key)) { $state[$key] = $p.Value }
     }
     return $state
@@ -82,6 +91,7 @@ function Save-PhaseResult {
     $said = 'The result of the last run of each step (chapter 1: 1 to 6, chapter 2: 7 to 18), as the first page of Setup-HyperVNode shows it.'
     $out = [ordered]@{ _note = $said }
     $out['_computer'] = "$env:COMPUTERNAME"
+    $out['_steps'] = $script:PhaseStepList
     foreach ($key in @($state.Keys | Sort-Object)) { $out[$key] = $state[$key] }
     try { ConvertTo-Json -InputObject $out -Depth 3 | Set-Content -LiteralPath (Get-PhaseStatePath) -Encoding UTF8 -ErrorAction Stop }
     catch { $null = $_ }

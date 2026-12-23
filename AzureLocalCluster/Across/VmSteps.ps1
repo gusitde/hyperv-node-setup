@@ -1,8 +1,8 @@
-# The tasks of one VM in task 18.4, V.1 to V.7: check, out of the care of the cluster it leaves, the move by copy,
+# The tasks of one VM in task 16.4, V.1 to V.7: check, out of the care of the cluster it leaves, the move by copy,
 # under the care of the cluster that takes it, verify, start a VM that was off (V.6), and the old disk files (V.7;
 # both in Across/VmLast.ps1). Each is explained, asked when it changes something, done, and read back, like every
 # task of the wizard. The context of a VM ($Ctx) holds what its tasks share:
-#   Scan, Row, Node   what task 18.2 read, the row of the VM in the list, and the node it is on (Name, Fqdn)
+#   Scan, Row, Node   what task 16.2 read, the row of the VM in the list, and the node it is on (Name, Fqdn)
 #   Cfg, Chosen       the settings of the move engine, and the switches chosen for this run
 #   Plan, Role        the plan of the move and the cluster role of the VM, both read by task V.1
 #   Reasons           what task V.1 found against the move (the VM is then not moved)

@@ -1,4 +1,4 @@
-# Tasks V.6 and V.7 of one VM in task 18.4, after task V.5 has seen it on the node that took it. These are production
+# Tasks V.6 and V.7 of one VM in task 16.4, after task V.5 has seen it on the node that took it. These are production
 # VMs: nothing is started and nothing is deleted without an answer for it, and Enter is no. V.6 starts a VM that was
 # off before its move, after a yes: it may be off on purpose. V.7 deletes the old disk files that the move by copy
 # kept on the node the VM came from, after the typed word yes, and then the folders of the VM there that they leave

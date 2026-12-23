@@ -1,4 +1,4 @@
-# Task 16.1 for real: the cluster that gets a new server. It asks which cluster is meant, from the list of the
+# Task 18.1 for real: the cluster that gets a new server. It asks which cluster is meant, from the list of the
 # clusters that Active Directory knows, finds one of its nodes, and reads the cluster through that node: its nodes,
 # the version of its system, where it lives in Azure, its networks, its storage, its witness (Cluster/Read.ps1). It
 # judges what must hold before a server joins (Cluster/Lines.ps1) and shows what a new server must match
@@ -6,7 +6,7 @@
 # from the cluster, not from a text that was typed. The task changes nothing, on no server.
 
 # The task, from its texts in the data file. Its questions are its own: it asks no yes before them.
-function New-ChapterTwoRealStep16x1 {
+function New-ChapterTwoRealStep18x1 {
     param($Data)
     $step = @{ Id = "$($Data.Id)"; Name = "$($Data.Name)"; Marks = @($Data.Marks); What = @($Data.What); Why = @($Data.Why)
         Command = "$($Data.Command)"; Data = @{ Reads = "$($Data.Reads)"; Lines = @(); Cluster = $null }; Again = $true }
@@ -36,7 +36,7 @@ function Read-ClusterTypedName {
 # Which cluster is meant: chosen from the clusters that the directory knows. The last line of the list is for a
 # cluster that the list does not have: its name is typed. A directory that cannot be read, or knows no cluster,
 # leaves the typed name. $Question and $Ask: the question over the list, and the words before a typed name; they
-# are those of task 16.1 unless a task gives its own. Returns @{ Name; Place }; Place is '' for a typed name.
+# are those of task 18.1 unless a task gives its own. Returns @{ Name; Place }; Place is '' for a typed name.
 function Read-ClusterChoice {
     param([string]$Question = 'Which cluster gets the new server?', [string]$Ask = 'The name of the cluster that gets the new server')
     $known = @()

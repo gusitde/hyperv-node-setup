@@ -1,13 +1,13 @@
-# Tasks 18.1 and 18.2 for real. Task 18.1 puts the cluster commands on this server when they are missing (the
-# Windows feature RSAT-Clustering-PowerShell: the commands only, as task C.1 of step 5 installs them). Task 18.2 is
+# Tasks 16.1 and 16.2 for real. Task 16.1 puts the cluster commands on this server when they are missing (the
+# Windows feature RSAT-Clustering-PowerShell: the commands only, as task C.1 of step 5 installs them). Task 16.2 is
 # the scan: it asks which cluster the VMs leave and which cluster takes them, reads both, lets the place be chosen
 # on the one that takes them (a node and a workload volume), and judges every VM against that place. What it
 # read is kept for the tasks after it in this run: the report and every move are made from it, and each VM is
 # read again right before it moves. The scan changes nothing, on no server.
 
-# Task 18.1, from its texts in the data file. What it changes is this server: the head of the task says so by
+# Task 16.1, from its texts in the data file. What it changes is this server: the head of the task says so by
 # itself, so the mark of the data file (which the dry run shows) is not added a second time.
-function New-ChapterTwoRealStep18x1 {
+function New-ChapterTwoRealStep16x1 {
     param($Data)
     $step = @{ Id = "$($Data.Id)"; Name = "$($Data.Name)"; What = @($Data.What); Why = @($Data.Why)
         Command = "$($Data.Command)"; Changes = 'server'; Ask = "$($Data.Ask)"; Data = @{ Reads = "$($Data.Reads)" }; Again = $true }
@@ -17,26 +17,26 @@ function New-ChapterTwoRealStep18x1 {
     return (New-FlowStep @step)
 }
 
-# Why task 18.1 is left out, or '': the commands are there already, or this session cannot ask.
+# Why task 16.1 is left out, or '': the commands are there already, or this session cannot ask.
 function Get-AcrossToolsLeftOut {
     if (Test-ClusterTools) { return 'the cluster commands are on this server already' }
     if (-not (Test-CanAsk)) { return 'this session cannot ask: nothing is installed in it' }
     return ''
 }
 
-# Reads task 18.1 back: Windows asked for no restart, and the commands load in this PowerShell window.
+# Reads task 16.1 back: Windows asked for no restart, and the commands load in this PowerShell window.
 function Test-AcrossToolsStep {
     param($Ctx)
     $good = 'the cluster commands are on this server, and they load in this PowerShell window'
-    $restart = 'Windows asks for a restart after the feature: restart this server, then choose step 18 again'
+    $restart = 'Windows asks for a restart after the feature: restart this server, then choose step 16 again'
     if ($Ctx.Restart) { return (New-StepCheck -Ok $false -Good $good -Bad $restart) }
     if (-not (Test-ClusterTools)) { return (New-StepCheck -Ok $false -Good $good -Bad 'Get-ClusterGroup is still not found on this server') }
     $load = Test-PrereqLoads -Module 'FailoverClusters' -Probe 'Get-ClusterGroup'
-    return (New-StepCheck -Ok $load.Ok -Good $good -Bad "$($load.Why), then choose step 18 again")
+    return (New-StepCheck -Ok $load.Ok -Good $good -Bad "$($load.Why), then choose step 16 again")
 }
 
-# Task 18.2, from its texts in the data file. Its questions are its own: it asks no yes before them.
-function New-ChapterTwoRealStep18x2 {
+# Task 16.2, from its texts in the data file. Its questions are its own: it asks no yes before them.
+function New-ChapterTwoRealStep16x2 {
     param($Data)
     $step = @{ Id = "$($Data.Id)"; Name = "$($Data.Name)"; Marks = @($Data.Marks); What = @($Data.What); Why = @($Data.Why)
         Command = "$($Data.Command)"; Data = @{ Reads = "$($Data.Reads)"; Scan = $null; Lines = @() }; Again = $true }
@@ -87,11 +87,11 @@ function Read-AcrossSides {
         Controllers = @(); List = @{ Can = @(); Cannot = @(); Warn = @() }; ReadAt = (Get-Date) }
 }
 
-# The work of task 18.2: both clusters, the VMs of the one that they leave, the place on the one that takes them,
+# The work of task 16.2: both clusters, the VMs of the one that they leave, the place on the one that takes them,
 # and every VM judged against that place. What was read is kept for the tasks after this one.
 function Invoke-AcrossScanStep {
     param($Ctx, $Step)
-    $none = 'the cluster commands are not on this server, and no volume of a cluster can be read without them: task 18.1 installs them'
+    $none = 'the cluster commands are not on this server, and no volume of a cluster can be read without them: task 16.1 installs them'
     if (-not (Test-ClusterTools)) { throw $none }
     $scan = Read-AcrossSides
     Write-Line 'INFO' "$($scan.From.Name) and $($scan.To.Name) are read. Nothing is changed."
@@ -108,7 +108,7 @@ function Invoke-AcrossScanStep {
     Write-MoveLists -Can $scan.List.Can -Cannot $scan.List.Cannot -Warn $scan.List.Warn
 }
 
-# Reads task 18.2 back: what was read, in figures, and which of its lines are not OK. A line that is not OK makes
+# Reads task 16.2 back: what was read, in figures, and which of its lines are not OK. A line that is not OK makes
 # the row read GAPS: the scan read everything it could, and the report and the move say what follows from it.
 function Test-AcrossScanStep {
     param($Step)
@@ -122,10 +122,10 @@ function Test-AcrossScanStep {
     return (New-StepCheck -Ok $true -Good $text -Gaps:($open.Count -gt 0))
 }
 
-# Why a task of the step that works from the scan is left out, or '': task 18.2 has not read both clusters in this
+# Why a task of the step that works from the scan is left out, or '': task 16.2 has not read both clusters in this
 # run.
 function Get-AcrossScanLeftOut {
     param($Ctx)
     if ($Ctx -and $Ctx.Across -and $Ctx.Across.Target) { return '' }
-    return 'task 18.2 has not read both clusters in this run: the report and every move are made from what it reads'
+    return 'task 16.2 has not read both clusters in this run: the report and every move are made from what it reads'
 }

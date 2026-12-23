@@ -239,9 +239,9 @@ The wizard checks the server and shows its first page:
     13) Step 13 - Check a server             not run yet
     14) Step 14 - Install a server           not run yet
     15) Step 15 - Form the cluster           not run yet
-    16) Step 16 - Add a server               not run yet
+    16) Step 16 - Move VMs to Azure Local    not run yet
     17) Step 17 - Take down the old cluster  not run yet
-    18) Step 18 - Move VMs to Azure Local    not run yet
+    18) Step 18 - Add a server               not run yet
 ```
 
 You choose a step by its number and a helper by its letter. Enter takes the number in brackets.
@@ -679,8 +679,9 @@ steps stand on the first page there, after the steps of chapter 1:
 | 13 Check a server | reads the server, its hardware, its way to Azure and its cables |
 | 14 Install a server | installs Azure Local on the boot mirror of the server and registers it with Azure Arc |
 | 15 Form the cluster | lets Azure validate the plan and form the cluster from one server, and verifies it |
-| 16 Add a server | reads the cluster that gets a server, and adds it |
+| 16 Move VMs to Azure Local | moves the VMs of the old cluster to the new one, one at a time, by copy |
 | 17 Take down the old cluster | removes the old cluster as a whole when it carries nothing any more |
+| 18 Add a server | reads the cluster that gets a server, and adds it |
 
 A task of chapter 2 is real (it does its work) or a dry run (it shows what it will do, asks its
 question and changes nothing). Which tasks are real in the build of today, and the rules that the

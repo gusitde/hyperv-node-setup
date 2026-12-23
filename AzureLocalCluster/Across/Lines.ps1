@@ -1,8 +1,8 @@
-# The lines of step 18, and the lists of its VMs. A line reads OK, MISSING or NOT CHECKED, as every line of chapter
+# The lines of step 16, and the lists of its VMs. A line reads OK, MISSING or NOT CHECKED, as every line of chapter
 # 2 does. The lines X-1 to X-8 say whether the two clusters and the place are fit for a move; then one line for
 # each VM says whether it can move, with every reason against it. The reasons are those of the move engine of
 # chapter 1 (Move/Blockers.ps1, Move/Critical.ps1), judged against the place on the cluster that takes the VMs: no
-# rule is written twice. $Scan is what task 18.2 read (Across/ScanStep.ps1).
+# rule is written twice. $Scan is what task 16.2 read (Across/ScanStep.ps1).
 
 $script:AcrossTexts = [ordered]@{ 'X-1' = 'The cluster that the VMs leave answers, and it is an Azure Local system'
     'X-2' = 'The cluster that takes the VMs answers, and it is an Azure Local system'
@@ -51,7 +51,7 @@ function Get-AcrossNodesLine {
 # X-4: the cluster commands (the Windows feature RSAT-Clustering-PowerShell) are on this server.
 function Get-AcrossToolsLine {
     if (Test-ClusterTools) { return (Get-AcrossLine -Id 'X-4' -Result 'OK' -Found 'Get-ClusterGroup is found on this server') }
-    return (Get-AcrossLine -Id 'X-4' -Result 'MISSING' -Found 'Get-ClusterGroup is not found on this server' -Do 'Task 18.1 installs them, after your yes.')
+    return (Get-AcrossLine -Id 'X-4' -Result 'MISSING' -Found 'Get-ClusterGroup is not found on this server' -Do 'Task 16.1 installs them, after your yes.')
 }
 
 # X-5: the node and the volume, with the room there. What could not be read of the place is named.

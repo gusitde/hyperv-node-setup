@@ -1,19 +1,19 @@
-# The stand-in world of step 18: two clusters, AZL-OLD (AZL-N1, AZL-N2) that the VMs leave and AZL-NEW (AZN-01) that
+# The stand-in world of step 16: two clusters, AZL-OLD (AZL-N1, AZL-N2) that the VMs leave and AZL-NEW (AZN-01) that
 # takes them, in the domain corp.example. $global:HVAcross holds it: the clusters, where each VM is, the cluster roles,
 # the volume, and every change in the order it was made (Calls). The mocks stand in for what the product reads and
 # changes through chapter 1's move engine; the move by copy itself is one stand-in (Invoke-MoveCopySteps): it puts the VM
 # on the other node, or fails when the world says so. Fictional names only. ASCII only.
 
 # For the guard of chapter 2 (S-C2DRY-8 in Chapter2.DryRun.Tests.ps1), which names every command with a changing verb
-# that a part of chapter 2 may call. Own: the wizard's own functions of step 18 and of chapter 1 that carry such a verb
+# that a part of chapter 2 may call. Own: the wizard's own functions of step 16 and of chapter 1 that carry such a verb
 # and change nothing on a server themselves (they read, build a task, a plan or a row, or write the step's own record).
 $global:HVAcrossOwn = @('Invoke-AcrossScanStep', 'Set-AcrossPlace', 'New-AcrossNode', 'New-MoveTarget', 'Invoke-MoveRead', 'Invoke-AcrossPageStep',
     'Invoke-AcrossMoveStep', 'Invoke-AcrossVm', 'Invoke-FlowSteps', 'Add-MoveListRow', 'Add-AcrossEntry', 'Add-AcrossResult', 'Set-AcrossEntry',
     'Set-AcrossGoText', 'New-AcrossVmCtx', 'New-AcrossCheckStep', 'New-AcrossCareOffStep', 'New-AcrossGoStep', 'New-AcrossCareOnStep',
     'New-AcrossVerifyStep', 'New-AcrossPutBackStep', 'New-AcrossPlan', 'New-MovePlan', 'Set-MoveCopyPlan', 'Invoke-AcrossCheck',
     'Invoke-AcrossCareOff', 'Invoke-AcrossGo', 'Invoke-AcrossCareOn', 'New-AcrossStartStep', 'New-AcrossOldStep', 'Set-AcrossOldText')
-# May: the four parts of step 18 that call what changes something, each call after the question of its task: the
-# cluster commands are installed on this server (task 18.1); the cluster role of a VM is removed in the cluster it
+# May: the four parts of step 16 that call what changes something, each call after the question of its task: the
+# cluster commands are installed on this server (task 16.1); the cluster role of a VM is removed in the cluster it
 # leaves (task V.2), the VM is moved by the move by copy (task V.3), and a role is made for it in the cluster that
 # takes it (task V.4), or again in the cluster it did not leave (task R.1), each through the wizard's own functions of
 # chapter 1; and the old disk files that the move kept are deleted, with the folders of the VM that they leave empty,
@@ -222,7 +222,7 @@ function global:Install-HVAcrossDirectory {
     }
 }
 
-# Every stand-in of step 18.
+# Every stand-in of step 16.
 function global:Install-HVAcrossMocks {
     Install-HVAcrossReads
     Install-HVAcrossDirectory
@@ -230,7 +230,7 @@ function global:Install-HVAcrossMocks {
     Install-HVAcrossChanges
 }
 
-# The record of step 18 as the tasks left it: its entries, or none when there is no file.
+# The record of step 16 as the tasks left it: its entries, or none when there is no file.
 function global:Get-HVAcrossRecord {
     $path = Join-Path (Get-HVFolder) 'HyperV-Node.cluster-moves.json'
     if (-not [System.IO.File]::Exists($path)) { return @() }

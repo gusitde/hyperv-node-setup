@@ -30,7 +30,7 @@ function Get-FormValidateLeftOut {
     if ($leftOut) { return $leftOut }
     $count = @($Place.Servers).Count
     $many = "this version forms a cluster from one server or from two, and the parameters start it with $($Plan.Start)"
-    if ([int]$Plan.Start -gt 2) { return "$($many): task 9.2 sets that; more join in step 16" }
+    if ([int]$Plan.Start -gt 2) { return "$($many): task 9.2 sets that; more join in step 18" }
     if ($count -lt [int]$Plan.Start) { return "the parameters start the cluster with $($Plan.Start) servers and name $($count): task 9.2 asks it" }
     $gaps = @(Get-FormPlanGaps -Plan $Plan)
     if ($gaps.Count -gt 0) { return "the parameters file does not hold $($gaps -join ', ') yet: task 9.2 asks it" }

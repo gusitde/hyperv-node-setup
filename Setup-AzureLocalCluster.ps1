@@ -126,25 +126,26 @@
     part as Azure reports it; 15.4 sends the validated settings unchanged in deploy mode,
     on the typed name of the cluster, and watches the deployment: Azure works alone, the window may be
     closed, and the task finds the deployment again; 15.5 reads the formed cluster in seven lines, in Azure
-    and on the server, and the witness of two servers in an eighth; 15.6 reads its volume for the workloads and its switch for the VMs, and keeps both
-    in the parameters file. A cluster is formed from one server or from two.
-    One task of step 16 is real, and it only reads: 16.1, the cluster, asks which cluster gets a new server,
+    and on the server, and the witness of two servers in an eighth; 15.6 reads its volume for the workloads
+    and its switch for the VMs, and keeps both in the parameters file. A cluster is formed from one server or
+    from two.
+    All four tasks of step 16 are real. It moves VMs from Azure Local to Azure Local: once step 15 has formed
+    the new cluster, the workloads of the old cluster move to it. It works between any two Azure Local
+    systems, in the way of chapter 1: scan both sides, write the report, then move. 16.1 installs the cluster
+    commands on this server when they are missing, after your yes. 16.2, the scan, asks which cluster the VMs
+    leave and which cluster takes them, reads both from this server without a remote session, lets the place
+    be chosen by number (a node and a workload volume), and judges every VM against that place. 16.3 writes
+    what the scan read as the page HyperV-Node.cluster-move.html. 16.4 lets you mark the VMs and moves them
+    one at a time, by copy: each VM is checked, taken out of the care of the cluster it leaves, shut down,
+    copied straight to the other cluster with every copy compared by its SHA-256, registered there with the
+    same identity, put under the care of that cluster, and read back there alone. Its entry goes into the
+    record HyperV-Node.cluster-moves.json before anything is changed for it; a copy that fails is removed,
+    and the VM is started again where it was.
+    One task of step 18 is real, and it only reads: 18.1, the cluster, asks which cluster gets a new server,
     finds one of its nodes, and reads the cluster through a remote session to that node: its nodes, the
     version of its system, where it lives in Azure, its networks, its storage and its witness. It judges six
     lines, one of them Microsoft's rule that a cluster of two nodes or more whose storage is cabled server to
     server takes no node, and shows what a new server must match.
-    All four tasks of step 18 are real. It moves VMs from Azure Local to Azure Local. Its place in the work is after step 15: once the new cluster is formed,
-    the workloads of the old cluster move to it. It works between any two Azure Local systems, in the way of
-    chapter 1: scan both sides, write the report, then move. 18.1 installs the cluster commands on this server
-    when they are missing, after your yes. 18.2, the scan, asks which cluster the VMs leave and which cluster
-    takes them, reads both from this server without a remote session, lets the place be chosen by number (a
-    node and a workload volume), and judges every VM against that place. 18.3 writes what the scan read as the
-    page HyperV-Node.cluster-move.html. 18.4 lets you mark the VMs and moves them one at a time, by copy: each
-    VM is checked, taken out of the care of the cluster it leaves, shut down, copied straight to the other
-    cluster with every copy compared by its SHA-256, registered there with the same identity, put under the
-    care of that cluster, and read back there alone. Its entry goes into the record
-    HyperV-Node.cluster-moves.json before anything is changed for it; a copy that fails is removed, and the VM
-    is started again where it was.
 
 .DESCRIPTION
     Run it on the loaner, the server on which Setup-HyperVNode.ps1 runs, in Windows PowerShell 5.1 as
@@ -164,9 +165,9 @@
       13  Step 13 - Check a server
       14  Step 14 - Install a server
       15  Step 15 - Form the cluster
-      16  Step 16 - Add a server
+      16  Step 16 - Move VMs to Azure Local
       17  Step 17 - Take down the old cluster
-      18  Step 18 - Move VMs to Azure Local
+      18  Step 18 - Add a server
        X  Exit
     Each line of the page also says how the last run of its step ended. A step that is chosen says first what it
     is for, where it runs and what kind of change it makes.
@@ -194,8 +195,9 @@
     task (7.3, 7.4, and the tasks of step 8).
 
 .PARAMETER Entry
-    The name and the numbers that -Step had before the steps were numbered straight through: -Entry 20 to 30 is
-    -Step 7 to 17 (-Entry 27 is -Step 14). It still works. -Step wins when both are given.
+    The name and the numbers that -Step had before the steps were numbered straight through: -Entry 20 to 28 is
+    -Step 7 to 15 (-Entry 27 is -Step 14), -Entry 29 is -Step 18 (Add a server), and -Entry 30 is -Step 17. It
+    still works. -Step wins when both are given.
 
 .EXAMPLE
     .\Setup-AzureLocalCluster.ps1

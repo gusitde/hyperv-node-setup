@@ -23,7 +23,7 @@
 #   Record           the record of the moves, set right before the move: a move by copy writes its mark there
 #   Keep, Kept       a copy plan keeps the old disk files at the source unless the run's typed yes deletes them, and the files kept (Move/Keep.ps1)
 #   Editions         the node and this server run two editions of Windows (Move/Pair.ps1): the plan is a copy plan, Hyper-V is not asked
-#   Direct           the VM goes from a node of one cluster to a node of another, by copy (step 18): neither side is this server
+#   Direct           the VM goes from a node of one cluster to a node of another, by copy (step 16): neither side is this server
 function New-MovePlan {
     param($Row, $Vm, [string]$From, [string]$FromLabel, [string]$To, [string]$ToLabel, [string]$Folder, $Switches = @{})
     if ($null -eq $Switches) { $Switches = @{} }

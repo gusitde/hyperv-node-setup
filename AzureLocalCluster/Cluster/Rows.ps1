@@ -1,4 +1,4 @@
-# What task 16.1 shows of a cluster: the table of what one of its nodes answered, and the table of what a new
+# What task 18.1 shows of a cluster: the table of what one of its nodes answered, and the table of what a new
 # server must match, taken from the same answers. A part of the cluster that could not be read is one row that says
 # so. The values are shown as they were read.
 

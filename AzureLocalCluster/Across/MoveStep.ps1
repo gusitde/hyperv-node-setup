@@ -1,4 +1,4 @@
-# Task 18.4 for real: the moves. It works from what task 18.2 read in this run. The VMs are marked in the list and
+# Task 16.4 for real: the moves. It works from what task 16.2 read in this run. The VMs are marked in the list and
 # never typed; one question covers the shut-down of the running ones; on a cluster where Azure Local's cloud layer
 # runs, each VM is confirmed on its own with the typed word yes; the switch for a switch name that the node lacks is
 # chosen once. Then the VMs move one at a time, in the order of the list, each through its own tasks V.1 to V.5
@@ -10,8 +10,8 @@ $script:AcrossShutWords = @('A VM moves from one Azure Local system to the other
     'The move of a VM that is shut down is the way that Microsoft names onto Azure Local.',
     'A no leaves every running VM of this run where it is; a VM that is off is moved as it is.')
 
-# Task 18.4, from its texts in the data file.
-function New-ChapterTwoRealStep18x4 {
+# Task 16.4, from its texts in the data file.
+function New-ChapterTwoRealStep16x4 {
     param($Data)
     $step = @{ Id = "$($Data.Id)"; Name = "$($Data.Name)"; Marks = @($Data.Marks); What = @($Data.What); Why = @($Data.Why); Risk = @($Data.Risk)
         Command = "$($Data.Command)"; Changes = 'both clusters'; Ask = "$($Data.Ask)"; Data = @{ Reads = "$($Data.Reads)"; Run = $null } }
@@ -21,7 +21,7 @@ function New-ChapterTwoRealStep18x4 {
     return (New-FlowStep @step)
 }
 
-# Why task 18.4 is left out, or '': the scan was not made in this run, nobody can answer, a line of the scan that
+# Why task 16.4 is left out, or '': the scan was not made in this run, nobody can answer, a line of the scan that
 # a move stands on reads MISSING (the two systems, the cluster commands, the place, the storage), or no VM of the
 # scan can move to the place as it is (seen on a real run: the mark was asked over an empty list).
 function Get-AcrossMoveLeftOut {
@@ -33,7 +33,7 @@ function Get-AcrossMoveLeftOut {
     $stop = @(Get-AcrossLines -Scan $Ctx.Across | Where-Object { $_.Result -eq 'MISSING' -and $needed -contains "$($_.Id)" })[0]
     if ($stop) { return "line $($stop.Id) of the scan reads MISSING ($($stop.Found)): no VM is moved until it is set right" }
     if (@($Ctx.Across.List.Can | Where-Object { $_ }).Count -eq 0) {
-        return 'no VM can move to the place that task 18.2 read as it is (its lines V-1 on say why): there is nothing to mark'
+        return 'no VM can move to the place that task 16.2 read as it is (its lines V-1 on say why): there is nothing to mark'
     }
     return ''
 }
@@ -106,7 +106,7 @@ function Write-AcrossEndTable {
     Write-Line 'INFO' "The record of these moves: $(Get-AcrossRecordPath)"
 }
 
-# The work of task 18.4: what earlier runs left, the lists, the marking, the questions of the run, then each
+# The work of task 16.4: what earlier runs left, the lists, the marking, the questions of the run, then each
 # marked VM through its tasks, and the lines of the run.
 function Invoke-AcrossMoveStep {
     param($Ctx, $Step)
@@ -124,7 +124,7 @@ function Invoke-AcrossMoveStep {
     Write-AcrossEndTable -Run $run
 }
 
-# Reads task 18.4 back, from the results of its VMs: how many moved, and which did not. A VM that failed fails the
+# Reads task 16.4 back, from the results of its VMs: how many moved, and which did not. A VM that failed fails the
 # task; a VM that was left where it is, or that moved and has no cluster's care, makes the row read GAPS.
 function Test-AcrossMoveStep {
     param($Step)

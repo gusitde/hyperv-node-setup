@@ -1,4 +1,4 @@
-# What step 18 reads: two clusters, the one that the VMs leave and the one that takes them. Everything here only
+# What step 16 reads: two clusters, the one that the VMs leave and the one that takes them. Everything here only
 # reads, and reads from this server: a cluster and its nodes are asked themselves (CIM, and the commands of
 # Hyper-V and of the cluster with -ComputerName or -Cluster), as step 5 of chapter 1 asks them. No remote session is
 # opened. A read that fails is kept with its reason: nothing is taken as read.
@@ -23,7 +23,7 @@ function Get-AcrossNodeWhy {
     return ''
 }
 
-# One node as step 18 keeps it: its name, its full name, its state in its cluster, what it says about itself (the
+# One node as step 16 keeps it: its name, its full name, its state in its cluster, what it says about itself (the
 # facts of a node as chapter 1 reads them: its Windows and its edition number, the configuration versions it runs,
 # its switches), whether its file port answers, and Why: the reason it takes no part, '' when it does.
 function New-AcrossNode {
