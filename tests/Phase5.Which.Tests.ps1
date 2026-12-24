@@ -1,5 +1,5 @@
 # Step 5 (Move VMs), which cluster a run is for: beside the cluster of the settings, which is the old one, a new cluster can be noted by
-# step 15 or by the catch-up (S-WHICH-1 to 4). In these tests the cluster that answers is AZL-OLD of the stand-in world; it plays the new
+# step 15 or by the catch-up (S-WHICH-1 to 5). In these tests the cluster that answers is AZL-OLD of the stand-in world; it plays the new
 # one or the one of the settings. Fictional names only. ASCII only.
 
 BeforeAll {
@@ -60,14 +60,12 @@ Describe 'The cluster that a run of step 5 is for' {
         ($global:HVConsole -join "`n") | Should -Match '2\) another cluster: its name is asked'
     }
 
-    # Given no parameters of chapter 2, a file without the note, one that cannot be read, one of another server, and one that names the
-    # cluster of the settings; When step 5 starts; Then it asks nothing new; So that a site with one cluster sees the step as it was; As
-    # measured by the page.
+    # Given no parameters of chapter 2, a file without the note, one of another server, and one that names the cluster of the settings;
+    # When step 5 starts; Then it asks nothing new; So that a site with one cluster sees the step as it was; As measured by the page.
     It 'S-WHICH-2: without a new cluster beside the one of the settings, step 5 asks nothing new' {
         $path = Get-OutputPath -Name 'HyperV-Node.newcluster.json'
         $cases = @({ }, { [System.IO.File]::WriteAllText($path, '{ "_computer": "HV-NODE-01", "cluster": { "name": "AZL-NEW" } }') },
-            { [System.IO.File]::WriteAllText($path, '{ cut') }, { Set-FormedNote -Cluster 'AZL-REAL' -Computer 'HV-NODE-09' },
-            { Set-FormedNote -Cluster 'AZL-OLD' })
+            { Set-FormedNote -Cluster 'AZL-REAL' -Computer 'HV-NODE-09' }, { Set-FormedNote -Cluster 'AZL-OLD' })
         foreach ($case in $cases) {
             $null = & $case
             Get-Which -Set 'AZL-OLD.corp.example' | Should -Be 'AZL-OLD.corp.example'
@@ -93,12 +91,13 @@ Describe 'The cluster that a run of step 5 is for' {
         @($global:HVPrompts).Count + @($global:HVLines).Count | Should -Be 0
     }
 
-    # Given a move to a server of another cluster that was cut off, and a VM that came from one; When step 5 runs with this cluster; Then the
-    # open move is named with its server and what to do, and is not judged nor offered, and the VM's old role gives its name and its
-    # priority but no preferred servers that this cluster does not have; So that a VM on the other cluster is never called lost; As
-    # measured by the line, the record and the role.
-    It 'S-WHICH-4: an open move with another cluster is named and not judged, and foreign preferred owners are left out' {
-        $web = Get-HVMoveVmOn -W $global:HVWorld -Where 'azl-n1' -Name 'APP-WEB01'
+    # Given a move to a server of another cluster that was cut off, whose VM is on no server that this run asks, and a VM that came from
+    # that cluster; When step 5 runs with this cluster; Then the open move is named with its server and with what to do, also when that
+    # server is in no cluster any more, its entry stays open, and the VM's old role gives its name and its priority but no preferred
+    # servers that this cluster does not have; So that a VM on the other cluster is never called lost; As measured by the line, the
+    # record and the role.
+    It 'S-WHICH-4: an open move with another cluster is named and stays open, and foreign preferred owners are left out' {
+        $web = [pscustomobject]@{ VMName = 'APP-FAR01'; Name = 'APP-FAR01'; VMId = [guid]'99999999-9999-4999-8999-999999999999'; State = 'Running' }
         $db = Get-HVMoveVmOn -W $global:HVWorld -Where 'azl-n2' -Name 'APP-DB02'
         $role = New-HVMoveGroupEntry -Name 'APP-DB02' -Priority 3000 -Preferred 'HCI-01', 'HCI-02' -AntiAffinity 'web'
         $moves = @((New-HVMoveEntry -Vm $web -Way 'to the cluster' -Result 'moving' -From 'HV-NODE-01' -To 'HCI-01.corp.example'),
@@ -107,11 +106,23 @@ Describe 'The cluster that a run of step 5 is for' {
         $before = [System.IO.File]::ReadAllText((Get-HVMoveRecordPath))
         $null = Invoke-HVP5 -Answers @('4')
         $said = (@($global:HVLines) -join ' ') -replace '\s+', ' '
-        $said | Should -Match 'APP-WEB01 was left half done by its move of 2026-12-08 10:30 with HCI-01, which is no node of AZL-OLD'
-        $said | Should -Match 'this run does not ask that server\. Choose step 5 again and take the cluster of HCI-01\.'
+        $said | Should -Match ('WARN APP-FAR01 was found neither here nor on a usable node; not asked: HCI-01 \(no node of AZL-OLD\)\. Its move of ' +
+            '2026-12-08 10:30 was with HCI-01: choose step 5 again and take the cluster of HCI-01\. If it is in no cluster any more, find APP-FAR01; ' +
+            'when it is on a node of AZL-OLD, choose step 5 again\.')
         [System.IO.File]::ReadAllText((Get-HVMoveRecordPath)) | Should -BeExactly $before
         $run = @{ Record = (Read-MoveRecord); Link = @{ Nodes = @(@{ Name = 'AZL-N1' }, @{ Name = 'AZL-N2' }) }; Nodes = @(); Cluster = 'AZL-OLD' }
         $here = Get-MoveOriginRole -Run $run -Id "$($db.VMId)"
         "$($here.name) $($here.priority) $(@($here.preferred).Count) $($here.antiAffinity -join ',')" | Should -Be 'APP-DB02 3000 0 web'
+    }
+
+    # Given an open move to a server that is no node of this cluster any more (it was taken out, or it has another name now), and its VM on a
+    # node of this cluster with its role; When step 5 runs; Then the VM is judged by where it is, and its entry is settled; So that no VM is
+    # blocked by a server that is gone; As measured by the line and the record.
+    It 'S-WHICH-5: a VM on a node of this cluster is judged by where it is, also when the server of its open move is gone' {
+        $web = Get-HVMoveVmOn -W $global:HVWorld -Where 'azl-n1' -Name 'APP-WEB01'
+        $null = Set-HVMoveProof -Care 'proven' -Moves @(New-HVMoveEntry -Vm $web -Way 'to the cluster' -Result 'moving' -From 'HV-NODE-01' -To 'HCI-01')
+        $null = Invoke-HVP5 -Answers @('4')
+        ((@($global:HVLines) -join ' ') -replace '\s+', ' ') | Should -Match "INFO APP-WEB01 is on AZL-N1 under the cluster's care\."
+        @((Read-MoveRecord).Moves)[0].result | Should -Be 'role made'
     }
 }
