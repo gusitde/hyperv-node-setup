@@ -233,10 +233,13 @@ function Get-MoveLeftOnNode {
 # is the line of the page, Offer: "Finish what was left" can put it under the cluster's care again,
 # Lock: nothing else is offered while it stands, Update: the result its entry gets in a session
 # that can ask ('' for none). A VM that is found nowhere, or whose place cannot be read, locks
-# nothing: its WARN line says what to do, at every start.
+# nothing: its WARN line says what to do, at every start. An entry of a move with another cluster is
+# named and not judged: nobody asks that cluster in this run (Phases/MoveWhich.ps1).
 function Get-MoveLeftRow {
     param($Run, $Entry)
-    $row = @{ Entry = $Entry; Where = ''; Why = ''; Offer = $false; Lock = $false; Level = 'WARN'; Update = '' }
+    $row = @{ Entry = $Entry; Where = ''; Why = (Get-MoveOtherClusterText -Run $Run -Entry $Entry); Offer = $false; Lock = $false
+        Level = 'WARN'; Update = '' }
+    if ($row.Why) { return $row }
     $where = Find-MoveVM -Id "$($Entry.id)" -Nodes $Run.Nodes
     $places = @(Get-MovePlaces -Where $where)
     $name = "$($Entry.vm)"

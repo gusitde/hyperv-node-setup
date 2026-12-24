@@ -8,7 +8,7 @@
 function Get-MoveOldRole {
     param($Ctx, [string]$Id)
     if ($Id -eq 'R.1') { return $Ctx.Group }
-    if ($Id -eq 'O.3') { return (Get-MoveOrigin -Record $Ctx.Run.Record -Id $Ctx.Id).group }
+    if ($Id -eq 'O.3') { return (Get-MoveOriginRole -Run $Ctx.Run -Id $Ctx.Id) }
     return $null
 }
 

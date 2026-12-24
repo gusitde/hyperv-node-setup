@@ -251,14 +251,19 @@ function global:Install-HVAcrossOld {
     }
 }
 
-# The clusters by their names and the directory of the domain: the cluster that a name or a node answers for (a name
-# in Refuse refuses Kerberos), the computers next to the name of a cluster (each takes a connection), and the domain
-# controllers that the directory names, or a directory that does not answer.
+# The answers to the questions which cluster is meant, in their order (Ask), and what the names answer.
 function global:Install-HVAcrossDirectory {
     Mock Read-ClusterChoice {
         $name = $global:HVAcross.Ask[$global:HVAcross.Asked]; $global:HVAcross.Asked++
         @{ Name = "$name"; Place = "$($global:HVAcross.Place)" }
     }
+    Install-HVAcrossFind
+}
+
+# The clusters by their names and the directory of the domain: the cluster that a name or a node answers for (a name
+# in Refuse refuses Kerberos), the computers next to the name of a cluster (each takes a connection), and the domain
+# controllers that the directory names, or a directory that does not answer.
+function global:Install-HVAcrossFind {
     Mock Find-Cluster {
         $key = "$Name".ToUpperInvariant()
         if ($global:HVAcross.Refuse -contains $key) { return @{ Error = "'$Name' could not be asked with Kerberos (0x80090322)."; Name = ''; Nodes = @() } }

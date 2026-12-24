@@ -33,20 +33,38 @@ function Read-ClusterTypedName {
     throw 'no name was typed in a form that can be used'
 }
 
+# The clusters that the directory knows, for the list of a question: without those of $Without, and with $First on
+# top. None when the directory cannot be read (a WARN line says why).
+function Get-ClusterChoices {
+    param([string]$First, [string[]]$Without)
+    try { $known = @(Get-ChapterTwoClusterNames | Where-Object { $Without -notcontains "$($_.Name)" }) }
+    catch {
+        Write-Line 'WARN' "The clusters of Active Directory could not be read ($((("$($_.Exception.Message)" -split "`r?`n")[0]).Trim()))."
+        return
+    }
+    $known | Where-Object { "$($_.Name)" -eq $First }
+    $known | Where-Object { "$($_.Name)" -ne $First }
+}
+
 # Which cluster is meant: chosen from the clusters that the directory knows. The last line of the list is for a
 # cluster that the list does not have: its name is typed. A directory that cannot be read, or knows no cluster,
 # leaves the typed name. $Question and $Ask: the question over the list, and the words before a typed name; they
-# are those of task 18.1 unless a task gives its own. Returns @{ Name; Place }; Place is '' for a typed name.
+# are those of task 18.1 unless a task gives its own. A task can say more: $First, the cluster that is the likely
+# one, stands first and Enter takes it; the clusters of $Without are not in the list; $None is one more line, for
+# the answer that there is no such cluster. Returns @{ Name; Place }; Place is '' for a typed name, and both are ''
+# for the line $None.
 function Read-ClusterChoice {
-    param([string]$Question = 'Which cluster gets the new server?', [string]$Ask = 'The name of the cluster that gets the new server')
-    $known = @()
-    try { $known = @(Get-ChapterTwoClusterNames) }
-    catch { Write-Line 'WARN' "The clusters of Active Directory could not be read ($((("$($_.Exception.Message)" -split "`r?`n")[0]).Trim()))." }
-    if ($known.Count -eq 0) { return @{ Name = (Read-ClusterTypedName -Ask $Ask); Place = '' } }
-    $options = @($known | ForEach-Object { "$($_.Name)" }) + @('another cluster: its name is typed')
-    $pick = Read-Choice -Question $Question -Options $options
+    param([string]$Question = 'Which cluster gets the new server?', [string]$Ask = 'The name of the cluster that gets the new server',
+        [string]$First = '', [string[]]$Without = @(), [string]$None = '')
+    $known = @(Get-ClusterChoices -First $First -Without $Without)
+    if ($known.Count -eq 0 -and -not $None) { return @{ Name = (Read-ClusterTypedName -Ask $Ask); Place = '' } }
+    $options = @($known | ForEach-Object { "$($_.Name)" }) + @('another cluster: its name is typed') + @($None | Where-Object { $_ })
+    $default = -1
+    if ($First -and $known.Count -gt 0 -and "$($known[0].Name)" -eq $First) { $default = 0 }
+    $pick = Read-Choice -Question $Question -Options $options -Default $default
     if ($pick -lt 0) { throw 'no cluster was chosen' }
     if ($pick -lt $known.Count) { return $known[$pick] }
+    if ($pick -gt $known.Count) { return @{ Name = ''; Place = '' } }
     return @{ Name = (Read-ClusterTypedName -Ask $Ask); Place = '' }
 }
 

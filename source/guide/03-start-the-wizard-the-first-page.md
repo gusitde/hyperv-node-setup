@@ -30,6 +30,7 @@ There is no dry-run switch. A step that changes something shows a dry run first,
      L) Logs: collect them in one zip for support (it only reads, and writes one zip file)
      U) Update: put a newer version of the wizard into this folder (what you have done stays)
      I) Import: bring what an earlier install saved into this folder (its folder is not changed)
+     C) Catch up: read a cluster that was built without this wizard, and show what is left
      X) Exit
 
   Chapter 1 - The loaner: prepare it, scan the workloads, move the first workloads
@@ -89,6 +90,7 @@ Type the letter of a helper or the number of a step, and press Enter. A letter c
 | L Logs | Collects the logs of the wizard and its files in one zip next to the script, for support. It only reads, and writes the zip. It is chosen by its letter. |
 | U Update | Puts a newer version of the wizard into this folder from its release zip. What the wizard saved stays, so the steps you have done stay done. It changes this folder only. It is chosen by its letter. See "A newer version: update the folder you use" in the chapter on the folder. |
 | I Import | Brings what an earlier install of the wizard saved in its folder into this folder: the answers, the notes of the steps, the scan, the reports, the records and the logs. The folder they come from is not changed. It is chosen by its letter. See "Or: start in a new folder and import" in the chapter on the folder. |
+| C Catch up | For a new cluster that was built without this wizard, in the portal of Azure for example. It reads the new cluster, the old cluster and this server, takes the real names and addresses over into the parameters file after your yes, and shows what is left to do, in the order of the work. It changes no server, and can be run again at any time. It is a part of chapter 2. It is chosen by its letter. |
 | X Exit | Ends the wizard. |
 | 1 to 4 | Runs that step (see the next chapters). |
 | 5 Step 5 - Move VMs | Moves VMs between the cluster and this node. It has its own page and flows. See the chapter on step 5. |

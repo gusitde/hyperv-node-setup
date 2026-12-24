@@ -126,7 +126,7 @@ function Save-MoveGoIntent {
     $way = 'to the cluster'
     if ($Id -eq 'T.2') { $way = 'test to the cluster' }
     $old = $null
-    if ($Id -eq 'O.2') { $old = (Get-MoveOrigin -Record $Ctx.Run.Record -Id $Ctx.Id).group }
+    if ($Id -eq 'O.2') { $old = Get-MoveOriginRole -Run $Ctx.Run -Id $Ctx.Id }
     $entry = New-MoveEntry -Plan $Ctx.Plan -Way $way -Group $old -Live $Ctx.Run.LiveAt
     $entry.result = 'moving'
     Save-MoveIntent -Record $Ctx.Run.Record -Entry $entry

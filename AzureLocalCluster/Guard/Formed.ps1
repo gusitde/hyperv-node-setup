@@ -38,14 +38,16 @@ function Get-GuardFormedAzure {
     return "Azure says of its deployment: $($now.State)"
 }
 
-# Why the new cluster counts as formed, or '' when it is proven that it is not. A note says so: task 15.5 read it formed, or step
-# 16 began to move a VM to it. Without a note Azure is asked when this window is signed in there, and else the directory: a window
+# Why the new cluster counts as formed, or '' when it is proven that it is not. A note says so: task 15.5 or the catch-up read it formed,
+# or step 16 began to move a VM to it. Without a note Azure is asked when this window is signed in there, and else the directory: a window
 # of steps 13 and 14 may have no sign-in, or not even the tools of task 7.1. When neither answers, the cluster counts as formed.
 function Get-GuardFormedWhy {
     param($Place)
     if (-not $Place.Cluster) { return '' }
     $file = Read-ChapterTwoParameters
-    if ("$($file.formed.cluster)" -eq $Place.Cluster) { return "task 15.5 read it as formed, $($file.formed.at)" }
+    $who = 'task 15.5'
+    if ("$($file.formed.by)") { $who = "$($file.formed.by)" }
+    if ("$($file.formed.cluster)" -eq $Place.Cluster) { return "$who read it as formed, $($file.formed.at)" }
     $moves = Read-AcrossRecord
     if ($moves.Doubt) { return "$($moves.Doubt)" }
     if (@($moves.Moves | Where-Object { "$($_.toCluster)" -eq $Place.Cluster }).Count -gt 0) { return 'step 16 began to move VMs to it' }

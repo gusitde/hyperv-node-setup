@@ -100,6 +100,7 @@
         'Phases/MoveTest.ps1',
         'Phases/MoveTestSteps.ps1',
         'Phases/MoveVerify.ps1',
+        'Phases/MoveWhich.ps1',
         'Phases/PrepareMove.ps1',
         'Phases/RaidDelete.ps1',
         'Phases/RaidDrive.ps1',

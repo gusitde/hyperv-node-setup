@@ -1,4 +1,4 @@
-# The first page: ten helpers under their letters, then the steps under their numbers (chapter 1: 1 to 6, chapter 2:
+# The first page: eleven helpers under their letters, then the steps under their numbers (chapter 1: 1 to 6, chapter 2:
 # 7 to 18), the choice, what each line calls, and what ends the page.
 # The steps (step 5 too), the readiness list, the preparation and the settings page are faked here (Install-HVMocksExtraFlowMove).
 
@@ -14,10 +14,10 @@ Describe 'The lines of the first page' {
         Install-HVMocks
     }
 
-    It 'the helpers are ten, each under its letter, in order: R D T P F S L U I X' {
+    It 'the helpers are eleven, each under its letter, in order: R D T P F S L U I C X' {
         $helpers = @($script:FirstPageHelpers)
-        @($helpers | ForEach-Object { $_.Key }) | Should -Be @('R', 'D', 'T', 'P', 'F', 'S', 'L', 'U', 'I', 'X')
-        $actions = @('rights', 'storage', 'check', 'prepare', 'fix', 'settings', 'logs', 'update', 'import', 'exit')
+        @($helpers | ForEach-Object { $_.Key }) | Should -Be @('R', 'D', 'T', 'P', 'F', 'S', 'L', 'U', 'I', 'C', 'X')
+        $actions = @('rights', 'storage', 'check', 'prepare', 'fix', 'settings', 'logs', 'update', 'import', 'catchup', 'exit')
         @($helpers | ForEach-Object { $_.Action }) | Should -Be $actions
         @($helpers | ForEach-Object { $_.Phase } | Sort-Object -Unique) | Should -Be @(0)
     }
@@ -68,7 +68,8 @@ Describe 'The lines of the first page' {
         $text = $global:HVConsole -join "`n"
         $at = @('  Helpers', '     R) Day 0: ', '     D) Storage: make a RAID drive for the VMs (before step 1, only where it is needed)',
             '     T) Check the test VM: is it ready to move?', '     P) Prepare the test VM for a move (the ISO leaves it)', '     F) Fix issues: ',
-            '     S) Settings: show them, or have the questions asked again', '     L) Logs: ', '     U) Update: ', '     I) Import: ', '     X) Exit',
+            '     S) Settings: show them, or have the questions asked again', '     L) Logs: ', '     U) Update: ', '     I) Import: ',
+            '     C) Catch up: read a cluster that was built without this wizard', '     X) Exit',
             '  Chapter 1 - The loaner: ', '     1) Step 1 - Set up this node', '     6) Step 6 - Migration report', '  Chapter 2 - The new cluster: ',
             '     7) Step 7 - Check the requirements', '    17) Step 17 - Take down the old cluster') | ForEach-Object { $text.IndexOf($_) }
         @($at | Where-Object { $_ -lt 0 }).Count | Should -Be 0 -Because 'every line is on the page'
@@ -183,7 +184,7 @@ Describe 'What ends the first page' {
         Install-HVMocks
         Install-HVMocksExtraFlowMove
         $script:Cfg = @{ Source = 'a test' }
-        $script:Choose = '^WARN Choose 1 to 18, or R, D, T, P, F, S, L, U, I or X\.'
+        $script:Choose = '^WARN Choose 1 to 18, or R, D, T, P, F, S, L, U, I, C or X\.'
     }
 
     It 'the exit code 10 ends the loop at once: no "back to the first page", no second choice' {

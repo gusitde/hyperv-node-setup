@@ -113,7 +113,7 @@ function Get-JoinOld {
     if ($release.State -eq 'cleared') { return @{ Why = ''; Sure = $true } }
     if ($release) { return @{ Why = "it is the old node $($release.Name): step 17 has released it, and step 14 has not cleared it yet"; Sure = $true } }
     $ask = @{ Tag = $tag; Who = "$($Join.Plan.name) (service tag $tag)"; Formed = "task 18.1 read $($Join.Cluster.Name)"; Doubt = $false }
-    foreach ($old in @(Get-GuardOldClusters)) {
+    foreach ($old in @(Get-GuardOldClusters -Formed)) {
         $why = Get-GuardNodeStop -Ask $ask -Old $old
         if ($why) { return @{ Why = $why; Sure = (-not $ask.Doubt) } }
     }

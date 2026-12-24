@@ -84,6 +84,8 @@ Describe 'tools/build_release.py on a copy of the project' {
         $need += 'AzureLocalCluster/Cables/Switches.psd1'
         # What runs on real servers have shown, for the tasks that cannot be taken back: a data file too.
         $need += 'AzureLocalCluster/Lab/LabProofs.psd1'
+        # The texts of the catch-up's tasks: a data file too.
+        $need += 'AzureLocalCluster/CatchUp/Tasks.psd1'
         foreach ($name in $need) { $r.Lines | Should -Contain $name }
         @($r.Lines | Where-Object { $_ -like 'AzureLocalCluster/*' }).Count | Should -Be ($need.Count - 3)
     }

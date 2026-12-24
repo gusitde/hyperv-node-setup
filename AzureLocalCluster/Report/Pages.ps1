@@ -46,22 +46,23 @@ function Get-ReportFactsTable {
     return "<table style=`"margin-top:12px`"><tr>$head</tr>$(@($body) -join '')</table>"
 }
 
-# The verdict of a page from its lines: ready, not ready (a line is missing), or open (a line was not checked).
+# The verdict of a page from its lines: ready ($Good: the word of this page for it), not ready (a line is missing), or open (a line was
+# not checked).
 function Get-ReportVerdict {
-    param($Lines)
+    param($Lines, [string]$Good = 'ready')
     $missing = @($Lines | Where-Object { "$($_.Result)" -eq 'MISSING' }).Count
     $open = @($Lines | Where-Object { "$($_.Result)" -notin 'OK', 'MISSING' }).Count
     if ($missing -gt 0) { return @{ Word = 'not ready'; Class = 'warn'; Text = "$missing line(s) must be set right first" } }
     if ($open -gt 0) { return @{ Word = 'open'; Class = 'info'; Text = "$open line(s) could not be checked" } }
-    return @{ Word = 'ready'; Class = 'ok'; Text = 'every line reads OK' }
+    return @{ Word = $Good; Class = 'ok'; Text = 'every line reads OK' }
 }
 
 # The tiles of the top row: the verdict, and how many lines read OK, MISSING and NOT CHECKED. $Open: what a line that
-# reads NOT CHECKED is on this page.
+# reads NOT CHECKED is on this page. $Good: the word for a page whose every line reads OK.
 function Get-ReportTiles {
-    param($Lines, [string]$Open = 'could not be read')
+    param($Lines, [string]$Open = 'could not be read', [string]$Good = 'ready')
     $all = @($Lines | Where-Object { $_ })
-    $verdict = Get-ReportVerdict -Lines $all
+    $verdict = Get-ReportVerdict -Lines $all -Good $Good
     $count = { param($Word) @($all | Where-Object { "$($_.Result)" -eq $Word }).Count }
     $tile = { param($Key, $Value, $Under) "<div class=`"tile`"><div class=`"k`">$Key</div><div class=`"v`">$Value</div><div class=`"s`">$Under</div></div>" }
     $tiles = @(& $tile 'RESULT' "<span class=`"pill $($verdict.Class)`">$(ConvertTo-PageText $verdict.Word)</span>" (ConvertTo-PageText $verdict.Text))
@@ -80,18 +81,21 @@ function Get-ReportPartHtml {
     return $html + (Get-ReportFactsTable -Rows $Part.Rows)
 }
 
-# The whole page as text. $Page: @{ Kind; Title; Meta }, and Open when a line that reads NOT CHECKED is on this page
-# not only one that could not be read. $Parts: @{ Title; Note; Lines; Rows } each.
+# The whole page as text. $Page: @{ Kind; Title; Meta }, Open when a line that reads NOT CHECKED is on this page not
+# only one that could not be read, and Good when a page whose every line reads OK says more than ready. $Parts: @{
+# Title; Note; Lines; Rows } each.
 function Get-ReportPageHtml {
     param($Page, $Parts)
     $open = 'could not be read'
     if ("$($Page.Open)") { $open = "$($Page.Open)" }
+    $good = 'ready'
+    if ("$($Page.Good)") { $good = "$($Page.Good)" }
     $lines = @($Parts | ForEach-Object { @($_.Lines) } | Where-Object { $_ })
     $html = @('<!DOCTYPE html>', '<html lang="en"><head><meta charset="utf-8">', "<title>$(ConvertTo-PageText "$($Page.Title)")</title>")
     $html += "<style>$(Get-MigrationCss)$(Get-ReportCss)</style></head><body><div class=`"wrap`">"
     $html += "<div class=`"kicker`">HYPER-V NODE SETUP &middot; $(ConvertTo-PageText "$($Page.Kind)")</div>"
     $html += "<h1>$(ConvertTo-PageText "$($Page.Title)")</h1><div class=`"meta`">$(ConvertTo-PageText "$($Page.Meta)")</div>"
-    $html += Get-ReportTiles -Lines $lines -Open $open
+    $html += Get-ReportTiles -Lines $lines -Open $open -Good $good
     $html += @($Parts | ForEach-Object { Get-ReportPartHtml -Part $_ })
     $html += '<h2>What this page is</h2><div class="meta">The lines of one run of the wizard, as it read them: nothing was changed by '
     $html += 'reading. A line that reads MISSING says what sets it right; a line that reads NOT CHECKED ' + (ConvertTo-PageText $open) + ', and is never '

@@ -1,9 +1,9 @@
 # The last question of the guard (Guard/Guard.ps1): does an old cluster still need this server? The old clusters are the ones that
-# step 11 has a record of, and the one in the list of step 17. The node that step 11 holds paused was emptied for this work, and is
-# taken while the new cluster is not formed. Every other node needs a release of step 17, and so does a server that could be such
-# a node because the old cluster, or the tag of a node, cannot be read. A release alone is not enough either: it can be days
-# old, so every other old node, and the server itself, is read again. Everything here reads; one time is written: when a released
-# server was last read without a VM.
+# step 11 has a record of, the one in the list of step 17, and, once the new cluster is formed, the one that the parameters name.
+# The node that step 11 holds paused was emptied for this work, and is taken while the new cluster is not formed. Every other node
+# needs a release of step 17, and so does a server that could be such a node because the old cluster, or the tag of a node, cannot
+# be read. A release alone is not enough either: it can be days old, so every other old node, and the server itself, is read again.
+# Everything here reads; one time is written: when a released server was last read without a VM.
 
 # For how many hours the last read of a released server without a VM holds, when it does not answer any more.
 $script:GuardReadHours = 24
@@ -14,20 +14,27 @@ function Get-GuardProblem {
     return (("$($Problem.Exception.GetBaseException().Message)" -split "`r?`n")[0]).Trim().TrimEnd('.')
 }
 
-# The old clusters: @{ Name; Paused }. Paused: the names of the nodes that step 11 holds paused there; none when it gave the node
+# The old clusters: @{ Name; Paused; Gone }. Paused: the names of the nodes that step 11 holds paused there; none when it gave the node
 # back, and that cluster then carries VMs on all of them. A record that was set aside carries the name of its cluster before a slash.
+# $Formed: the new cluster is formed. The cluster that the parameters name as the old one counts from then on, also without a record of
+# step 11: a server of it was emptied by hand then. Gone: what to do when that cluster does not exist any more.
 function Get-GuardOldClusters {
+    param([switch]$Formed)
     $doubt = Get-ChapterTwoDrainFileDoubt
     if ($doubt) { throw $doubt }
     $all = [ordered]@{}
+    $gone = "move its record aside ($(Get-ChapterTwoDrainRecordPath))"
     $listed = "$((Read-GuardFile -Kind 'takedown')['cluster'].name)"
-    if ($listed) { $all[$listed] = @{ Name = $listed; Paused = @() } }
+    if ($listed) { $all[$listed] = @{ Name = $listed; Paused = @(); Gone = $gone } }
     foreach ($record in @((Read-ChapterTwoDrainRecords).Values)) {
         $name = ("$($record.Cluster)" -split '/')[0]
-        if (-not $all.Contains($name)) { $all[$name] = @{ Name = $name; Paused = @() } }
+        if (-not $all.Contains($name)) { $all[$name] = @{ Name = $name; Paused = @(); Gone = $gone } }
         if ("$($record.PausedAt)" -and -not "$($record.ResumedAt)") { $all[$name].Paused += "$($record.Node)" }
     }
-    return @($all.Values)
+    $file = Read-ChapterTwoParameters
+    $noted = "$($file.oldCluster.name)"
+    if (-not $Formed -or -not $noted -or $all.Contains($noted) -or $noted -eq "$($file.cluster.name)") { return @($all.Values) }
+    return @($all.Values) + @(@{ Name = $noted; Paused = @(); Gone = 'say so in the catch-up (letter C on the first page)' })
 }
 
 # The first part of the name under which the server with that service tag was reached when step 12 or 13 read it, or ''.
@@ -75,7 +82,7 @@ function Get-GuardNodeStop {
     try { $nodes = @(Get-GuardOldNodes -Cluster $Old.Name) }
     catch {
         $Ask.Doubt = $true
-        $gone = "If that cluster is gone for good, move its record aside ($(Get-ChapterTwoDrainRecordPath))"
+        $gone = "If that cluster is gone for good, $($Old.Gone)"
         return "$($Ask.Who) may be a node of the old cluster $($Old.Name), which could not be read now ($(Get-GuardProblem -Problem $_)). $do. $gone"
     }
     foreach ($node in $nodes) {
@@ -143,7 +150,7 @@ function Get-GuardOldStop {
     if ($release -and $release.State -eq 'cleared') { return '' }
     $Ask.Release = $release
     if ($release) { return (Get-GuardReleaseStop -Ask $Ask) }
-    foreach ($old in @(Get-GuardOldClusters)) {
+    foreach ($old in @(Get-GuardOldClusters -Formed:([bool]$Ask.Formed))) {
         $stop = Get-GuardNodeStop -Ask $Ask -Old $old
         if ($stop) { return $stop }
     }

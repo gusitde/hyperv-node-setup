@@ -131,6 +131,19 @@ function Get-ChapterTwoParts {
     return @($wanted | ForEach-Object { Join-Path $folder $_ })
 }
 
+# Runs the catch-up from the first page (helper C), in this run, with the parts of chapter 2 loaded as for one of its steps. A folder or
+# a data file that is not as the zip holds it ends here with one FAIL sentence and the exit code 1. It notes no result of its own: it
+# marks the steps whose work it found done (CatchUp/Take.ps1). Returns its exit code.
+function Invoke-CatchUpFromPage {
+    param($Cfg)
+    try { $parts = @(Get-ChapterTwoParts) }
+    catch { Write-Line 'FAIL' "The catch-up cannot start: $($_.Exception.Message)"; return 1 }
+    foreach ($part in $parts) { . $part }
+    try { $null = Get-CatchUpEntry }
+    catch { Write-Line 'FAIL' "The catch-up cannot start: $($_.Exception.Message)"; return 1 }
+    return [int]@(Invoke-CatchUp -Cfg $Cfg)[-1]
+}
+
 # Runs one step of chapter 2 from a page, in this run: the same log, the same questions. The parts of chapter 2
 # are loaded here, when a step of it is chosen, and not at the start of the wizard: chapter 1 starts and works
 # whatever the state of that folder is. A folder that is not as the zip holds it, or a step whose data file

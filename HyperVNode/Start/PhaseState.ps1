@@ -80,13 +80,15 @@ function Read-PhaseState {
 # Notes the result of a step that just ran ($Phase: its number, 1 to 18). A note that cannot be
 # written is left out: the first page then says "not run yet", and the step itself still reads the
 # truth. $Dry: a step of chapter 2 has tasks that are a dry run: the first page never marks it as done.
+# $Outside: this wizard did not run the step; the catch-up found its work done (helper C).
 function Save-PhaseResult {
-    param([int]$Phase, [int]$Code, [int]$NoCare = 0, [int]$Repaired = 0, [switch]$Dry)
+    param([int]$Phase, [int]$Code, [int]$NoCare = 0, [int]$Repaired = 0, [switch]$Dry, [switch]$Outside)
     $state = Read-PhaseState
     $one = [ordered]@{ code = $Code; at = (Get-TimeStamp) }
     if ($NoCare -gt 0) { $one['noCare'] = $NoCare }
     if ($Repaired -gt 0) { $one['repaired'] = $Repaired }
     if ($Dry) { $one['dry'] = $true }
+    if ($Outside) { $one['outside'] = $true }
     $state["$Phase"] = [pscustomobject]$one
     $said = 'The result of the last run of each step (chapter 1: 1 to 6, chapter 2: 7 to 18), as the first page of Setup-HyperVNode shows it.'
     $out = [ordered]@{ _note = $said }
@@ -105,11 +107,12 @@ function Get-StepPageLine {
 
 # What a page says after the name of a step: its result, broken copies that its page repaired, and when the
 # step ended (a VM's own time, in STATE, is when its move began). A step of chapter 2 that has tasks which are
-# a dry run says that, and never "done".
+# a dry run says that, and never "done". A step whose work the catch-up found done says since when that is known.
 function Get-PhaseStateText {
     param([hashtable]$State, [int]$Phase)
     $note = $State["$Phase"]
     if (-not $note) { return 'not run yet' }
+    if ($note.outside) { return "done without this wizard (seen $($note.at))" }
     $word = $script:PhaseResultWords[[int]$note.code]
     if (-not $word) { $word = "ended with code $($note.code)" }
     if ($note.dry) { $word = 'has dry-run tasks' }
