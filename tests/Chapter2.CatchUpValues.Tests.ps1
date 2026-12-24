@@ -68,6 +68,8 @@ Describe 'The values that the catch-up writes' {
         $out = Get-CatchUpSections -Seen $seen -File $file
         $out.cluster.serversInTheEnd | Should -Be 4
         $out.Contains('formed') | Should -BeFalse -Because 'the note of the first run stays'
+        @(Get-CatchUpServers -File $file -New (New-CuCluster -Servers 'OTHER-1 XYZ0001 10.10.50.90') | ForEach-Object { $_.name }) |
+            Should -Be @('OTHER-1', 'AZN-01', 'AZN-02', 'AZN-03') -Because 'only the first run gives the place of a planned server away'
     }
 
     # Given the places of three clusters in the directory; When the unit is taken from them; Then an escaped comma belongs to the name, and
@@ -88,6 +90,8 @@ Describe 'The values that the catch-up writes' {
         $plain = Get-CuNet (New-CuCluster)
         "$($plain.gateway) $($plain.prefixLength) $($plain.dnsServers) $($plain.storageVlans) $($plain.timeServers) $($plain.servicesFirst)" |
             Should -Be "$($was.gateway) $($was.prefixLength) $($was.dnsServers) $($was.storageVlans) $($was.timeServers) $($was.servicesFirst)"
+        $one = Get-CuNet (New-CuCluster -With @{ Network = @{ Intents = @(@{ Storage = $true; Vlans = @('811') }) } })
+        "$($one.storageVlans)" | Should -Be "$($was.storageVlans)" -Because 'one VLAN is not the two that the parameters want'
         $net = @{ Gateway = '10.10.50.1'; Prefix = 25; Dns = @('10.10.50.5', ''); Intents = @(@{ Storage = $true; Vlans = @('811', '812') }) }
         $more = @{ Address = '10.10.50.65'; Witness = ''; TimeType = 'NTP'; TimeList = 'a.example,0x8  b.example a.example,0x9' }
         $full = Get-CuNet (New-CuCluster -With @{ Network = $net; More = $more; System = @{ Version = '12'; Switchless = 'False' } })
@@ -118,6 +122,9 @@ Describe 'The values that the catch-up writes' {
         $other = @{ Tenant = ''; Subscription = '00000000-0000-0000-0000-0000000000ff'; ResourceGroup = 'rg'; Location = 'westeurope' }
         & $of $other | Should -Be '|westeurope|westeurope'
         & $of $null | Should -Be $planned
+        $was | Add-Member -NotePropertyName resourceGroupIsNew -NotePropertyValue $true -Force
+        $there = Get-CatchUpAzureSection -File $file -New (New-CuCluster -With @{ Azure = $other })
+        $there.resourceGroupIsNew | Should -BeFalse -Because 'a cluster stands in that group: step 8 is not to make it'
     }
 
     # Given an old cluster that answers through another server than the file names, one that is only guessed, and none any more; When the

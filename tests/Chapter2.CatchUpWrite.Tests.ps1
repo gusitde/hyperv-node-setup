@@ -95,12 +95,13 @@ Describe 'The catch-up: values that the catch-up writes' {
     }
 
     # Given step 14 that ran after the catch-up for the server that joins next, and failed; When C is run again and answered yes; Then the
-    # first page does not say of step 14 that it is done.
+    # first page does not say of step 14 that it is done; that run finds nothing to take over, so it asks nothing and writes nothing.
     It 'S-CATCH-62: a step 14 that failed for the next server does not become done by a later catch-up' {
         $null = Invoke-HVCatchUp
         Save-PhaseResult -Phase 14 -Code 3
         $was = Get-PhaseStateText -State (Read-PhaseState) -Phase 14
-        $null = Invoke-HVCatchUp
+        Invoke-HVCatchUp | Should -Be 0
+        (Get-HVConsoleMatch '^  CU\.5  .* SKIP ').Count | Should -Be 1 -Because 'only the first run had something to write'
         "$was -> $(Get-PhaseStateText -State (Read-PhaseState) -Phase 14)" | Should -Not -Match '-> done without this wizard'
     }
 }

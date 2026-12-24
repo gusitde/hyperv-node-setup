@@ -124,7 +124,7 @@ function Get-PhaseStateText {
     param([hashtable]$State, [int]$Phase)
     $note = $State["$Phase"]
     if (-not $note) { return 'not run yet' }
-    if ($note.outside) { return "done without this wizard (seen $($note.at))" }
+    if ($note.outside) { return "done without this wizard (seen $(("$($note.at)" -split ' ')[0]))" }
     $word = $script:PhaseResultWords[[int]$note.code]
     if (-not $word) { $word = "ended with code $($note.code)" }
     if ($note.dry) { $word = 'has dry-run tasks' }

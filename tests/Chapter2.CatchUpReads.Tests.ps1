@@ -6,22 +6,6 @@ BeforeAll {
     . (Join-Path $PSScriptRoot 'Helpers/Load.ps1')
     $script:C2Root = Join-Path $global:HVRoot 'AzureLocalCluster'
     foreach ($part in @((Import-PowerShellDataFile -LiteralPath (Join-Path $script:C2Root 'Parts.psd1')).Parts)) { . (Join-Path $script:C2Root $part) }
-    # What a run knows after its task CU.1, and after CU.2 and CU.3 with the two clusters of the stand-in.
-    function script:Get-CuOwn { param($Settings = @{ ClusterName = 'AZL-SET' }) return (Get-CatchUpOwn -Cfg (New-HVCfg -Extra $Settings)) }
-    function script:New-CuContext {
-        param($Own = (Get-CuOwn))
-        $ctx = @{ Cfg = (New-HVCfg); CatchUp = @{ Own = $Own; New = $null; Old = $null; Here = $null; Room = @{}
-                Changes = @(); Taken = $false; LeftOut = ''; Lines = @() } }
-        $new = Get-ChapterTwoClusterFacts -Name 'AZL-REAL' -Node 'REAL-01'
-        Read-CatchUpExtra -Cluster $new -Choice @{ Name = 'AZL-REAL'; Place = 'OU=AZL-REAL,OU=Clusters,DC=corp,DC=example' }
-        $ctx.CatchUp.New = $new
-        return $ctx
-    }
-    function script:Set-CuOld {
-        param($Ctx)
-        $Ctx.CatchUp.Old = Get-CatchUpOld -Seen $Ctx.CatchUp -Choice @{ Name = 'AZL-OLD'; Place = 'OU=Old,DC=corp,DC=example' }
-    }
-    function script:Set-CuHere { param($Ctx) $Ctx.CatchUp.Here = Get-CatchUpHere -Ctx $Ctx }
     # A line in short: its id, its result, and what it found.
     function script:Get-CuLine { param($Line) return "$($Line.Id) $($Line.Result): $($Line.Found)" }
     function script:Get-CuK1 { param($Ctx) return (Get-CuLine (Get-CatchUpServersLine -Seen $Ctx.CatchUp -Old $Ctx.CatchUp.Old)) }
@@ -48,7 +32,7 @@ Describe 'What the catch-up reads' {
     # twice; As measured by its rows and the reads of the stand-ins.
     It 'S-CATCH-3: the files name the old cluster, the server that was taken out, the plan and the moves, and no computer is asked' {
         Set-HVCatchUpMoves -More @(New-HVCatchUpMove -Name 'PATH-TEST' -Id '66666666-6666-4666-8666-666666666666' -Test $true)
-        $rows = @(Get-CatchUpOwnRows -Own (Get-CuOwn) | ForEach-Object { "$($_.Read)=$($_.Value)" })
+        $rows = @(Get-CatchUpOwnRows -Own (Get-HVCatchUpOwn) | ForEach-Object { "$($_.Read)=$($_.Value)" })
         $rows[0] | Should -Be 'Old cluster=AZL-OLD (from the record of step 11)'
         $rows[1] | Should -Match '^Server taken out of it=AZL-N2 of AZL-OLD, paused by step 11 on \d{4}-'
         $rows[2] | Should -Be 'New cluster, as planned=AZL-NEW, 1 server(s) at the start and 3 in the end: AZN-01, AZN-02, AZN-03'
@@ -82,11 +66,11 @@ Describe 'What the catch-up reads' {
         $good = [System.IO.File]::ReadAllText($path)
         foreach ($case in @(@('{ "Moves": ', 'cannot be read'), @($good.Replace('HV-NODE-01', 'HV-NODE-09'), 'was written by another server'))) {
             [System.IO.File]::WriteAllText($path, $case[0])
-            $own = Get-CuOwn
+            $own = Get-HVCatchUpOwn
             @($own.Doubts).Count | Should -Be 1
             $own.Doubts[0] | Should -Match "the record of step 5 .* $($case[1])"
             $ctx = @{ Cfg = (New-HVCfg); CatchUp = @{ Own = $own } }
-            Set-CuHere -Ctx $ctx
+            Set-HVCatchUpReadHere -Ctx $ctx
             Get-CuK3 -Ctx $ctx | Should -Match '^K-3 NOT CHECKED: 2 VM\(s\) are here, and the record of step 5 cannot be used'
         }
     }
@@ -95,8 +79,8 @@ Describe 'What the catch-up reads' {
     # or of which nobody knows anything; When task CU.3 reads the cluster; Then line K-1 says why in the first two cases and reads OK,
     # and MISSING in the third; So that no VM is forgotten on a server that is only broken; As measured by the line.
     It 'S-CATCH-5: a server that is down is explained, or named as missing' {
-        $ctx = New-CuContext
-        Set-CuOld -Ctx $ctx
+        $ctx = New-HVCatchUpContext
+        Set-HVCatchUpReadOld -Ctx $ctx
         Get-CuK1 -Ctx $ctx | Should -Be 'K-1 OK: AZL-N1 is up; AZL-N2 is down: it is the server REAL-01 of AZL-REAL now'
         $ctx.CatchUp.New.Base.Nodes[0].Serial = 'ABC9999'
         Get-CuK1 -Ctx $ctx | Should -Match '^K-1 OK: .*AZL-N2 is down: step 11 took it out on '
@@ -112,8 +96,8 @@ Describe 'What the catch-up reads' {
         $global:HVCatchUp.Roles = @(@{ Name = 'APP-VM-01'; Kind = 'VirtualMachine'; Owner = 'AZL-N1'; State = 'Offline' },
             @{ Name = 'APP-VM-09'; Kind = 'VirtualMachine'; Owner = 'AZL-N1'; State = 'Offline' },
             @{ Name = 'Files'; Kind = 'FileServer'; Owner = 'AZL-N1'; State = 'Offline' })
-        $ctx = New-CuContext
-        Set-CuOld -Ctx $ctx
+        $ctx = New-HVCatchUpContext
+        Set-HVCatchUpReadOld -Ctx $ctx
         $line = Get-CatchUpVmsLine -Old $ctx.CatchUp.Old
         Get-CuLine $line | Should -Match '^K-2 MISSING: 2 VM\(s\), .*; no server shows the VM of 1 role\(s\) of AZL-OLD: APP-VM-09 \(Offline\)$'
         $line.Do | Should -Match 'Start each of these roles on AZL-OLD'
@@ -128,15 +112,15 @@ Describe 'What the catch-up reads' {
     It 'S-CATCH-7: a VM that came from a cluster waits here, another one is named, a test VM is not counted' {
         Set-HVCatchUpMoves -More @(New-HVCatchUpMove -Name 'PATH-TEST' -Id '66666666-6666-4666-8666-666666666666' -Test $true)
         $global:HVAcross.Rows += New-HVAcrossRow -Name 'PATH-TEST' -Id '66666666-6666-4666-8666-666666666666' -On 'HV-NODE-01' -UsedGB 1 -Clustered $false
-        $ctx = New-CuContext
-        Set-CuHere -Ctx $ctx
+        $ctx = New-HVCatchUpContext
+        Set-HVCatchUpReadHere -Ctx $ctx
         Get-CuK3 -Ctx $ctx | Should -Be 'K-3 OK: 1 came from a cluster and wait here: APP-VM-03. Not brought by this wizard, and yours to decide: LOCAL-VM-1'
         Mock Get-MoveRows { throw 'The Hyper-V service does not answer.' }
-        Set-CuHere -Ctx $ctx
+        Set-HVCatchUpReadHere -Ctx $ctx
         Get-CuK3 -Ctx $ctx | Should -Be 'K-3 NOT CHECKED: they could not be read: The Hyper-V service does not answer'
         (Get-CatchUpHerePiece -Seen $ctx.CatchUp).State | Should -Be 'NOT KNOWN'
         Mock Get-Command { $null } -ParameterFilter { $Name -eq 'Get-VM' }
-        Set-CuHere -Ctx $ctx
+        Set-HVCatchUpReadHere -Ctx $ctx
         Get-CuK3 -Ctx $ctx | Should -Be 'K-3 NOT CHECKED: they could not be read: the commands of Hyper-V are not on this server (step 1 installs them)'
     }
 
@@ -144,9 +128,9 @@ Describe 'What the catch-up reads' {
     # even they fit; and a disk with too little room; When task CU.6 adds up; Then the lines read MISSING with the figures and the order
     # that helps; So that the first move does not start into a full cluster; As measured by the lines.
     It 'S-CATCH-12: too little memory or room is named with its figures and with the order that helps' {
-        $ctx = New-CuContext
-        Set-CuOld -Ctx $ctx
-        Set-CuHere -Ctx $ctx
+        $ctx = New-HVCatchUpContext
+        Set-HVCatchUpReadOld -Ctx $ctx
+        Set-HVCatchUpReadHere -Ctx $ctx
         Get-CuRoom -Ctx $ctx -K 4 |
             Should -Be ('K-4 OK: the VMs need 8 GB of memory (4 GB on the old cluster, 4 GB on this server); the 1 VM(s) that are off need 4 GB more ' +
                 'once they are started; AZL-REAL has 56 GB for them')
@@ -164,9 +148,9 @@ Describe 'What the catch-up reads' {
     # Given a server of the new cluster whose memory cannot be read, volumes that do not answer, and VMs that could not be read; When task
     # CU.6 adds up; Then the lines read NOT CHECKED with the reason, never OK; So that nobody relies on half a sum; As measured by the lines.
     It 'S-CATCH-12: what could not be read makes a line NOT CHECKED, never OK' {
-        $ctx = New-CuContext
-        Set-CuOld -Ctx $ctx
-        Set-CuHere -Ctx $ctx
+        $ctx = New-HVCatchUpContext
+        Set-HVCatchUpReadOld -Ctx $ctx
+        Set-HVCatchUpReadHere -Ctx $ctx
         $ctx.CatchUp.Old.Problems['AZL-N1'] = 'Access is denied'
         Get-CuRoom -Ctx $ctx -K 4 | Should -Match '^K-4 NOT CHECKED: .*; but the VMs of AZL-N1 could not be read \(Access is denied\)$'
         $global:HVCatchUp.MemoryFails = 'Access is denied'

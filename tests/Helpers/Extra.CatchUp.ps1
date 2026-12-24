@@ -142,6 +142,37 @@ function global:Get-HVCatchUpSaid {
     return ($out -join ' ')
 }
 
+# What a run knows after its task CU.1, and after CU.2 with the new cluster of this world; then what CU.3 and CU.4 read.
+function global:Get-HVCatchUpOwn {
+    param([hashtable]$Settings = @{ ClusterName = 'AZL-SET' })
+    return (Get-CatchUpOwn -Cfg (New-HVCfg -Extra $Settings))
+}
+function global:New-HVCatchUpContext {
+    param($Own = (Get-HVCatchUpOwn))
+    $ctx = @{ Cfg = (New-HVCfg); CatchUp = @{ Own = $Own; New = $null; Old = $null; Here = $null; Room = @{}; Changes = @(); Taken = $false
+            LeftOut = ''; Lines = @() } }
+    $new = Get-ChapterTwoClusterFacts -Name 'AZL-REAL' -Node 'REAL-01'
+    Read-CatchUpExtra -Cluster $new -Choice @{ Name = 'AZL-REAL'; Place = 'OU=AZL-REAL,OU=Clusters,DC=corp,DC=example' }
+    $ctx.CatchUp.New = $new
+    return $ctx
+}
+function global:Set-HVCatchUpReadOld {
+    param($Ctx)
+    $Ctx.CatchUp.Old = Get-CatchUpOld -Seen $Ctx.CatchUp -Choice @{ Name = 'AZL-OLD'; Place = 'OU=Old,DC=corp,DC=example' }
+}
+function global:Set-HVCatchUpReadHere { param($Ctx) $Ctx.CatchUp.Here = Get-CatchUpHere -Ctx $Ctx }
+
+# A line of the catch-up in short: its id, its result, and what it found.
+function global:Get-HVCatchUpLine {
+    param($Ctx, [string]$Id)
+    $seen = $Ctx.CatchUp
+    if ($Id -eq 'K-1') { $line = Get-CatchUpServersLine -Seen $seen -Old $seen.Old }
+    if ($Id -eq 'K-2') { $line = Get-CatchUpVmsLine -Old $seen.Old }
+    if ($Id -eq 'K-3') { $line = Get-CatchUpHereLine -Here $seen.Here -Record $seen.Own.Moves }
+    if ($Id -in 'K-4', 'K-5') { $line = @(Get-CatchUpRoomLines -Seen $seen | Where-Object { $_.Id -eq $Id })[0] }
+    return "$($line.Id) $($line.Result): $($line.Found)"
+}
+
 # The rows of the list of what is left, as the page has them: work | how much | state | step. None when no page was written.
 function global:Get-HVCatchUpPieces {
     $path = Join-Path (Get-HVFolder) 'HyperV-Node.catchup.html'

@@ -80,15 +80,17 @@ function Get-CatchUpRoomVerdict {
     return 'short'
 }
 
-# What to do when not all of it fits. $Old and $Here: what the two groups need. $What: 'memory' or 'disk'.
+# What to do when not all of it fits. $Old and $Here: what the two groups need. $What: 'memory' or 'disk'. A VM that is off needs no
+# memory, and its files are on the disk all the same.
 function Get-CatchUpOrderText {
     param([double]$Old, [double]$Here, [double]$Room, [string]$What, $Seen)
     $new = "$($Seen.New.Name)"
     $then = "Then choose C again: it says whether the VMs of this server have room (step 5)."
     if ((Get-CatchUpRoomVerdict -Old $Old -Here $Here -Room $Room) -eq 'short') {
+        $less = 'switch off the VMs that are not needed now'
+        if ($What -eq 'disk') { $less = 'remove the VMs that nobody needs any more' }
         return ("$(Format-GB ([math]::Round($Old + $Here - $Room, 1))) of $What are missing, and the VMs of the old cluster alone do not fit either: " +
-            'switch off or remove what is not needed, or let VMs wait on this server where it has room (step 5), until the first server of the ' +
-            'old cluster has joined.')
+            "$less, or let VMs wait on this server where it has room (step 5), until the first server of the old cluster has joined.")
     }
     if ($Seen.Old.None) { return "Let a further server join $new first (steps 13, 14 and 18). $then" }
     if ($Old -le 0) { return "No VM of the old cluster needs room: take it down first (step 17) and add its first server (steps 13, 14 and 18). $then" }
