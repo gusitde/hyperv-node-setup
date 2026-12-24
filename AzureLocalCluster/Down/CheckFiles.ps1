@@ -45,7 +45,7 @@ function Get-DownCheckDropped {
 # What of the two records of moves could not be read, as sentences. The record of step 5 keeps its last 400 entries, that of step 16 its last 500.
 function Get-DownCheckMoveDoubts {
     param($Files)
-    Get-CatchUpDoubts -Own @{ DrainDoubt = ''; File = @{ State = 'ok' }; Moves = $Files.Moves; Across = $Files.Across }
+    @('step5', 'step16') | ForEach-Object { Get-CatchUpDoubt -Own $Files -File $_ } | Where-Object { $_ }
     if ($Files.Moves.State -eq 'ok') { Get-DownCheckDropped -Path "$($Files.Moves.Path)" -Key 'moves' -Read @($Files.Moves.Moves).Count -Most 400 }
     if (-not $Files.Across.Doubt) { Get-DownCheckDropped -Path "$($Files.Across.Path)" -Key 'moves' -Read @($Files.Across.Moves).Count -Most 500 }
 }

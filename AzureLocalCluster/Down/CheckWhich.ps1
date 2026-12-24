@@ -13,11 +13,14 @@ function Get-DownCheckNewName {
     throw 'the parameters file names no new cluster. When it is there already, the letter C on the first page reads it and writes it down'
 }
 
-# Which cluster is the old one: asked, with the cluster on top that the latest record of step 11 names whose server was not given back, else
-# the one that the parameters file names as the old one. The new cluster is not in the list, and throws when its name is typed.
+# Which cluster is the old one: asked, with the cluster on top that the files of this wizard know as the old one (Get-CatchUpOldNames): the
+# latest record of step 11 whose server was not given back, the parameters file, the list of step 17, an ended pause, the moves of step 16.
+# The new cluster is not in the list, and throws when its name is typed.
 function Read-DownCheckOldChoice {
     param($Files, [string]$New)
-    $known = Get-CatchUpOldName -Paused (Get-CatchUpPaused -Drains $Files.Drains) -Sections $Files.Sections -Cfg $null
+    $own = @{ Pauses = @(Get-CatchUpPauses -Drains $Files.Drains); Drains = $Files.Drains; Sections = $Files.Sections; Across = $Files.Across
+        Listed = (Get-CatchUpListed) }
+    $known = Select-CatchUpOld -Names @(Get-CatchUpOldNames -Own $own -Cfg $null) -New $New
     $asked = @{ Question = 'Which cluster is the old one, the one that is given up?'; Ask = 'The name of the old cluster'; First = "$($known.Name)" }
     $choice = Read-ClusterChoice @asked -Without @($New)
     if ((Get-CatchUpShort "$($choice.Name)") -eq $New) { throw "$New is the new cluster, and the old one is asked here. Nothing was read of it" }
