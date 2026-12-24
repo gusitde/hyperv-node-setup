@@ -7,7 +7,8 @@
 function Get-DownRun {
     param($Ctx)
     if (-not $Ctx.Down) {
-        $Ctx.Down = @{ Name = ''; Place = ''; Node = ''; Kind = ''; Nodes = @(); Vms = @(); Given = @{}; Lines = @(); New = $null; FileLines = @() }
+        $Ctx.Down = @{ Name = ''; Place = ''; Node = ''; Kind = ''; Nodes = @(); Vms = @(); Given = @{}; Lines = @(); New = $null; FileLines = @()
+            Listed = $false }
     }
     return $Ctx.Down
 }
