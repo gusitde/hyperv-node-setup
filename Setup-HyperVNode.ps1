@@ -172,9 +172,9 @@
       -Step 6              writes the migration report of what step 5 moved. It only reads.
       -CheckReady          the readiness list: exit code 0 without a FAIL, else 1.
 
-    NOT done by this wizard: joining the domain, any change on a cluster node (step 2 changes
-    Active Directory; step 5 moves a VM and its cluster role only after your yes for that VM),
-    the operating system inside the VM.
+    NOT done by this wizard: joining this server to the domain. What a step changes outside this
+    server (Active Directory, a VM and its cluster role, in chapter 2 also a server of a cluster,
+    the rights of an account, and Azure) is explained and asked first, every time.
 
     A log of every run is written next to the script, or to the TEMP folder when that is not
     writable (HyperV-Node_<time>.log). Its last line names the exit code.
