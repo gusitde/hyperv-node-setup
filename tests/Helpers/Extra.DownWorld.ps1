@@ -80,7 +80,9 @@ function global:Add-HVDownOld {
     $global:HVDown.Names["$account/blobServices/default/containers"] = @('msft-cloud-witness')
     $global:HVDown.Objects['azloldwitness'] = @($global:HVDownId)
     foreach ($n in 1..3) {
-        Add-HVDownThing -Id (Get-HVDownIdOf -Group $global:HVDownOld -Kind 'machine' -Name "AZL-N$n") -With @{ properties = @{ status = 'Connected' }
+        # the first server was installed anew for the new cluster: its old record in Azure has no sign of life any more
+        $says = @{ status = $(if ($n -eq 1) { 'Disconnected' } else { 'Connected' }); detectedProperties = @{ serialNumber = "ABC123$n" } }
+        Add-HVDownThing -Id (Get-HVDownIdOf -Group $global:HVDownOld -Kind 'machine' -Name "AZL-N$n") -With @{ properties = $says
             identity = @{ principalId = "eeeeeeee-0000-0000-0000-0000000000a$n" } }
         Add-HVDownAccount -Name "AZL-N$n"
         $global:HVDown.Dns["AZL-N$n.corp.example"] = @("10.10.50.2$n")
@@ -146,12 +148,12 @@ function global:Get-HVDownList {
     }
     if ($Path -match '\A(/subscriptions/[^/]+)/resources\z') {
         $type = [regex]::Match($Query, "resourceType eq '([^']+)'").Groups[1].Value
-        return @{ All = @($all | Where-Object { $_.id -like "$($Matches[1])/*" -and $_.type -eq $type }) }
+        if ($type) { return @{ All = @($all | Where-Object { $_.id -like "$($Matches[1])/*" -and $_.type -eq $type }) } }
     }
-    if ($Path -match '\A(/subscriptions/[^/]+/resourceGroups/[^/]+)/resources\z') {
+    if ($Path -match '\A(/subscriptions/[^/]+(/resourceGroups/[^/]+)?)/resources\z') {
         $in = $Matches[1]
         $not = '/(deploymentSettings|arcSettings)/|/providers/.*/providers/'
-        return @{ All = @($all | Where-Object { $_.id -like "$in/providers/*" -and $_.id -notmatch $not }) }
+        return @{ All = @($all | Where-Object { $_.id -like "$in/*" -and $_.id -like '*/providers/*' -and $_.id -notmatch $not }) }
     }
     if ($Path -match '\A(.+)/providers/Microsoft\.Authorization/locks\z') { return @{ All = @(Get-HVDownLocks -At $Matches[1]) } }
     if ($Path -match '\A(.+)/providers/Microsoft\.Authorization/roleAssignments\z') {

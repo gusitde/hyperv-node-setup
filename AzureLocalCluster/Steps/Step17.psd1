@@ -86,30 +86,34 @@
                 'records; and every record in Azure with its exact id. Of a thing that others can share',
                 '(a vault, a storage account, a resource group) it reads who else uses it and what is in',
                 'it. It never says that nobody else does: it says in how many subscriptions it looked.',
-                'What the old cluster does not explain reads DO NOT DELETE, ASK.'
+                'What the old cluster does not explain reads DO NOT DELETE, ASK. What belongs to the new',
+                'cluster is left to no task. A server or a thing that an earlier run named stays on the',
+                'list. For a cluster that was deployed from Azure it writes a page as well, which names',
+                'every record for Microsoft Support, and the step ends there.'
             )
             Why = @(
                 'once the servers are erased nobody can ask the old cluster any more. What is not on the',
                 'list is forgotten, and a forgotten account or record blocks a name.'
             )
             Risk = @()
-            Command = 'Get-ADComputer; Get-DnsServerResourceRecord; reads of Azure and of Entra ID'
+            Command = 'Get-ClusterResource on the old cluster; Get-ADComputer; Resolve-DnsName; reads of Azure'
             Shows = @(
     '  What the old cluster left                              Where                            What happens',
     '  -------------------------                              -----                            ------------',
-    '  Machine records AZL-N2 and AZL-N3                      resource group rg-azl-old        removed by task 17.7',
-    '  Computer accounts AZL-N2$ and AZL-N3$                  OU=Clusters,DC=corp,DC=example   removed by task 17.8',
-    '  The accounts AZL-OLD$ and CAU-AZL-OLD$                 OU=Clusters,DC=corp,DC=example   removed by task 17.8',
-    '  4 DNS records (the cluster, its role, 2 servers)       zone corp.example                removed by task 17.8',
-    '  The cluster''s record AZL-OLD                           resource group rg-azl-old        ended by task 17.5',
-    '  Witness storage account azloldwitness                  resource group rg-azl-old        LEFT TO YOU: 3 subscriptions looked at',
-    '  Vault kv-shared, with a secret of another system       resource group rg-security       DO NOT DELETE, ASK',
-    '  Resource group rg-azl-old                              subscription Production          LEFT TO YOU, when it is empty'
+    '  Cluster record AZL-OLD                                 resource group rg-azl-old        ended by task 17.5',
+    '  3 x Machine record AZL-N1, AZL-N2, AZL-N3              resource group rg-azl-old        removed by task 17.7',
+    '  4 x Computer account AZL-N1$, AZL-N2$, AZL-N3$,        OU=Clusters,DC=corp,DC=example   removed by task 17.8',
+    '      AZL-OLD$',
+    '  4 x DNS record AZL-N1 (10.10.50.21), AZL-N2            zone corp.example                removed by task 17.8',
+    '      (10.10.50.22), AZL-N3 (10.10.50.23), AZL-OLD',
+    '      (10.10.50.30)',
+    '  Witness azloldwitness                                  resource group rg-azl-old        LEFT TO YOU',
+    '  Resource group rg-azl-old                              subscription Production          DO NOT DELETE, ASK'
             )
             Ask = ''
             Word = ''
             Hint = ''
-            Reads = 'the list is there: 14 things, 10 of them for tasks 17.7 and 17.8, 4 left to you'
+            Reads = 'the list is there: 14 things; for tasks 17.5, 17.7, 17.8: 12; left to you: 2'
         },
         @{
             Id = '17.4'; Name = 'The member that is gone'
@@ -255,20 +259,21 @@
         @{
             Id = '17.9'; Name = 'Verify and report'
             Marks = @(
-                'WRITES ONE FILE'
+                'WRITES FILES'
             )
             What = @(
                 'reads everything on the list once more and writes the page HyperV-Node.takedown.html:',
                 'what is gone, what is still there and what could not be read, who removed it and when,',
-                'and what is left to you. It says when the work is not finished yet. When every old',
-                'server is cleared, it closes the record of the pause of step 11.'
+                'and what is left to you. What is gone it notes in the list, with the time. It says when',
+                'the work is not finished yet. When every old server is cleared, it closes the record of',
+                'the pause of step 11 and the list: steps 13 and 14 do not count the old cluster then.'
             )
             Why = @(
                 '"removed" is a claim until a second read shows it. A read that does not find what must',
                 'be there proves nothing, and is said.'
             )
             Risk = @()
-            Command = 'the reads of task 17.3 once more; it writes one page'
+            Command = 'the reads of task 17.3 once more; it writes one page and its notes in the list'
             Shows = @()
             Ask = ''
             Word = ''

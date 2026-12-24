@@ -2,9 +2,10 @@
 # subscriptions that your account sees, and every cluster in them with what its settings name. A vault or a storage account can serve several
 # clusters, and only their settings say so. Every request here is a GET. What could not be read is said, and never counts as empty.
 
-# The version of Azure's interface for each kind of entry of the list.
+# The version of Azure's interface for each kind of entry of the list, and for the instance of a VM (which names the cluster of the VM).
 $script:DownListVersions = @{ machine = '2024-07-10'; cluster = '2024-04-01'; lock = '2016-09-01'; vault = '2023-07-01'; witness = '2023-05-01'
-    group = '2021-04-01'; role = '2022-04-01'; monitor = '2022-06-01'; vm = '2024-07-10'; bridge = '2022-10-27'; location = '2021-08-15' }
+    group = '2021-04-01'; role = '2022-04-01'; monitor = '2022-06-01'; vm = '2024-07-10'; bridge = '2022-10-27'; location = '2021-08-15'
+    instance = '2024-01-01' }
 
 # The path of a thing of that kind in Azure, or of something below it ($More), with the version of the interface.
 function Get-DownListPath {
