@@ -34,7 +34,12 @@
                 'the old cluster) and looks for each VM by its id on this server and on the new cluster.',
                 'Of every VM it reads where its disks, the disks they stand on, its checkpoints and its',
                 'images lie. Last it reads whether the new cluster can take a server now. Something that',
-                'is still needed ends the step, and is named.'
+                'is still needed ends the step, and is named.',
+                'Three things only you can say, by typing a name: that a VM which is found nowhere is',
+                'given up, which server of the new cluster an old one was that is down now, and that',
+                'the new cluster was installed from the image file that lies here. When VMs left the old',
+                'cluster before the scan, write the names of all VMs that it had into the file',
+                'HyperV-Node.vms-before.txt next to the script, one in each line: each is looked for.'
             )
             Why = @(
                 'the old cluster is given up only when it is empty and nobody works with it. A VM that',
