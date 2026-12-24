@@ -139,7 +139,7 @@
     away (Remove-ClusterGroup) or made again (Add-ClusterVirtualMachineRole) only after your yes,
     with the command shown. Nothing else on the cluster is changed. A VM of Azure Local itself is
     never moved; where Azure Local's cloud layer runs, each VM is confirmed as not made in Azure.
-      Prove the path   the test VM goes to a cluster node and back: needed first, for each cluster.
+      Prove the path   a rehearsal: a small test VM is made in the cluster and moved to this server.
       Move VMs         from the cluster to this server, and from this server to the cluster. With a
                        new cluster noted (step 15, helper C) it asks first which one is meant.
       Finish what was left   puts a VM back under the cluster's care after a run that ended early.

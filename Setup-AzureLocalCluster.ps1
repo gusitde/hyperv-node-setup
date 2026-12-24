@@ -141,7 +141,13 @@
     same identity, put under the care of that cluster, and read back there alone. Its entry goes into the
     record HyperV-Node.cluster-moves.json before anything is changed for it; a copy that fails is removed,
     and the VM is started again where it was.
-    Two tasks of step 18 are real, and they only read. 18.1, the cluster, asks which cluster gets a new server,
+    Four tasks of step 17 are real, and they only read. 17.1, the check, proves in twelve lines that nobody
+    needs the old cluster any more; a line that does not hold stops the step. 17.2 reads what is still stored
+    on the servers of the old cluster, and asks whether there is a backup of it. 17.3 lists what the cluster
+    leaves in Azure, in Active Directory and in the DNS, each with who takes it away. 17.9 looks for all of it
+    again and writes the page HyperV-Node.takedown.html. The tasks that take something away, 17.4 to 17.8, are
+    a dry run.
+    Three tasks of step 18 are real, and they only read. 18.1, the cluster, asks which cluster gets a new server,
     finds one of its nodes, and reads the cluster through a remote session to that node: its nodes, the
     version of its system, where it lives in Azure, its networks, its storage and its witness. It judges six
     lines, one of them Microsoft's rule that a cluster of two nodes or more whose storage is cabled server to
@@ -149,6 +155,13 @@
     the parameters joins, reads its new system, and compares it with the cluster and with one of its nodes in
     ten lines: the version, that it is in no cluster and no domain, the data drives, the ports, the ports for
     storage, the address, the name and time servers, the way between the two, Azure Arc, and Active Directory.
+    18.7, the storage, waits until the storage is at rest after a join and names every volume that does not
+    have its copies on different servers. The rights in Azure for the new server (18.3) and its storage network
+    (18.4) are left out of this version until a run on real servers has shown them; the witness, the join itself
+    and the last look (18.5, 18.6, 18.8) are a dry run: this version joins no server.
+    A new cluster that was built without this wizard, in the portal of Azure for example, is read by the
+    catch-up: the letter C on the first page of Setup-HyperVNode.ps1. It takes the real names and addresses into
+    the parameters file after your yes, marks the steps whose work it finds done, and shows what is left.
 
 .DESCRIPTION
     Run it on the loaner, the server on which Setup-HyperVNode.ps1 runs, in Windows PowerShell 5.1 as

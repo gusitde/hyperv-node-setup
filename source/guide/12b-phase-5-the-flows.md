@@ -249,6 +249,8 @@ Choose **Finish what was left: put <VM> back under the cluster's care**. It is o
 
 Where Windows moves no VM directly between the two servers, flows I and O move a VM by copy: it is shut down, its files are copied and each copy is compared (SHA-256), it is registered at the other side and started, and it is taken off its source. Its old disk files stay at the source, as a second copy, unless the typed yes of the run asked to delete them.
 
+**How long it takes.** Each disk goes over the network twice: once for the copy, and once more to read the copy back for the compare. The VM is off for both. Since 2.8.0 the wizard reads, writes and computes the checksum at the same time, and makes the new file in its full size before it writes. On one network port of 1 Gbps that gave 94 MB a second for the copy and 102 MB a second for reading it back (2.7.0: 59 and 96). A VM with 100 GB of used disk is then off for about 35 minutes; on a faster network it is less.
+
 **The question.** After the question "Shut running VMs down for their move?" (or in its place, when no marked VM runs), a run that moves by copy asks once:
 
 ```

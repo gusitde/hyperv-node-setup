@@ -7,7 +7,7 @@ Parts:  python3 tools/build_release.py --parts    writes HyperVNode/Parts.psd1 a
                                                   removing a part.
 Lab:    python3 tools/build_release.py --lab [--out <folder>]
                                                   a build for test servers alone, HyperV-Node-Setup-<version>-LAB.zip: it
-                                                  offers the tasks of steps 16 and 17 that no run on real servers has shown
+                                                  offers the tasks of steps 17 and 18 that no run on real servers has shown
                                                   yet, and says so at the head of every step. It is never given to a customer.
 
 In the zip, under the one folder HyperV-Node-Setup: the two launchers (Setup-HyperVNode.ps1 for the wizard and its first

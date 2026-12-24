@@ -77,6 +77,21 @@ WARN  Azure Local's cloud layer (MOC) runs on this cluster (the service wssdagen
 - For flows T and I: an account that Active Directory can delegate (see "The signed-in account" below).
 - The Windows feature `RSAT-Clustering-PowerShell` on this server. If it is missing, step 5 offers to install it as its first task.
 
+### Which cluster: the old one or the new one
+
+The settings name one cluster: the old one, which the steps 2 to 4 read. Once a new cluster is noted (step 15 formed it, or the catch-up, helper C, found it), step 5 asks at every run:
+
+```
+  Which cluster do the VMs move to or from?
+
+     1) AZL-NEW, the new cluster
+     2) AZL-OLD, the cluster of the settings
+
+    choice #: 
+```
+
+The answer counts for this run alone: the settings keep their cluster. So the VMs that wait on this server go straight to the new cluster (number 1, then the flow "from this server to the cluster"). A cluster that you name on the command line (`-ClusterName`) or in a settings file is not asked again. In a session that cannot ask, step 5 works with the cluster of the settings and says how the new one is named.
+
 ### The page of step 5
 
 What step 5 shows, in order. Reads and warnings come first, then the one change that may be asked (the cluster commands), then the page.
