@@ -34,6 +34,17 @@ function Set-PhaseRepaired {
     $script:PhaseRepaired = $Count
 }
 
+# What step 2 notes when a person answers its question with no and nothing of it is needed (Confirm-LinkSteps):
+# the name of the cluster. VMs move by copy between this server and that cluster (two editions of Windows,
+# Move/Pair.ps1), so there is nothing left to do: the first page marks the step as done and says that it is not
+# needed for this cluster. '' = no note.
+$script:PhaseNotNeeded = ''
+
+function Set-PhaseNotNeeded {
+    param([string]$Cluster)
+    $script:PhaseNotNeeded = $Cluster
+}
+
 function Get-PhaseStatePath {
     return (Get-OutputPath -Name 'HyperV-Node.phases.json')
 }
@@ -92,15 +103,17 @@ function Read-PhaseState {
 # Notes the result of a step that just ran ($Phase: its number, 1 to 18). A note that cannot be
 # written is left out: the first page then says "not run yet", and the step itself still reads the
 # truth. $Dry: a step of chapter 2 has tasks that are a dry run: the first page never marks it as done.
-# $Outside: this wizard did not run the step; the catch-up found its work done (helper C).
+# $Outside: this wizard did not run the step; the catch-up found its work done (helper C). $NotNeeded: the
+# cluster for which step 2 is not needed.
 function Save-PhaseResult {
-    param([int]$Phase, [int]$Code, [int]$NoCare = 0, [int]$Repaired = 0, [switch]$Dry, [switch]$Outside)
+    param([int]$Phase, [int]$Code, [int]$NoCare = 0, [int]$Repaired = 0, [string]$NotNeeded = '', [switch]$Dry, [switch]$Outside)
     $state = Read-PhaseState
     $one = [ordered]@{ code = $Code; at = (Get-TimeStamp) }
     if ($NoCare -gt 0) { $one['noCare'] = $NoCare }
     if ($Repaired -gt 0) { $one['repaired'] = $Repaired }
     if ($Dry) { $one['dry'] = $true }
     if ($Outside) { $one['outside'] = $true }
+    if ($NotNeeded) { $one['notNeeded'] = $NotNeeded }
     $state["$Phase"] = [pscustomobject]$one
     $said = 'The result of the last run of each step (chapter 1: 1 to 6, chapter 2: 7 to 18), as the first page of Setup-HyperVNode shows it.'
     $out = [ordered]@{ _note = $said }
@@ -119,12 +132,14 @@ function Get-StepPageLine {
 
 # What a page says after the name of a step: its result, broken copies that its page repaired, and when the
 # step ended (a VM's own time, in STATE, is when its move began). A step of chapter 2 that has tasks which are
-# a dry run says that, and never "done". A step whose work the catch-up found done says since when that is known.
+# a dry run says that, and never "done". A step whose work the catch-up found done says since when that is known,
+# and step 2 for which cluster it is not needed.
 function Get-PhaseStateText {
     param([hashtable]$State, [int]$Phase)
     $note = $State["$Phase"]
     if (-not $note) { return 'not run yet' }
     if ($note.outside) { return "done without this wizard (seen $(("$($note.at)" -split ' ')[0]))" }
+    if ("$($note.notNeeded)") { return "not needed for $($note.notNeeded): VMs move by copy (step ended $($note.at))" }
     $word = $script:PhaseResultWords[[int]$note.code]
     if (-not $word) { $word = "ended with code $($note.code)" }
     if ($note.dry) { $word = 'has dry-run tasks' }
@@ -229,9 +244,9 @@ function Invoke-Phase {
     $phase = @($script:Phases | Where-Object { $_.Number -eq $Number })[0]
     if (Test-PhaseNeedsMissing -Number $Number -Cfg $Cfg) { return 1 }
     $couldChange = (Test-CanAsk)
-    $script:PhaseNoCare = 0; $script:PhaseRepaired = 0
+    $script:PhaseNoCare = 0; $script:PhaseRepaired = 0; $script:PhaseNotNeeded = ''
     $code = [int]@(& $phase.Run $Cfg)[-1]
-    $notes = @{ NoCare = $script:PhaseNoCare; Repaired = $script:PhaseRepaired }
+    $notes = @{ NoCare = $script:PhaseNoCare; Repaired = $script:PhaseRepaired; NotNeeded = $script:PhaseNotNeeded }
     if (($couldChange -and (Test-CanAsk)) -or $Number -in 3, 4, 6) { Save-PhaseResult -Phase $Number -Code $code @notes }
     return $code
 }
