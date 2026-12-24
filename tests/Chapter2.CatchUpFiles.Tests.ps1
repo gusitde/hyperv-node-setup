@@ -21,12 +21,38 @@ Describe 'The catch-up: files and answers of the catch-up' {
     # Given the file with the marks of the steps, cut in the middle; When the catch-up reads the files of the wizard; Then it names that file,
     # as every other one that cannot be read, and does not show its steps as none.
     It 'S-CATCH-74: a file of marks that cannot be read is named, and is not taken for empty' {
-        [System.IO.File]::WriteAllText((Join-Path (Get-HVFolder) 'HyperV-Node.phases.json'), '{ "_computer": "HV-NODE-01", "1": { "code": 0, "at": "2026-')
+        $cut = '{ "_computer": "HV-NODE-01", "1": { "code": 0, "at": "2026-'
+        [System.IO.File]::WriteAllText((Get-PhaseStatePath), $cut)
         $null = Invoke-HVCatchUp
+        [System.IO.File]::ReadAllText((Get-PhaseStatePath)) | Should -BeExactly $cut -Because 'a person may still read in it what was done'
         $left = @((Read-PhaseState).Keys | Sort-Object { [int]$_ }) -join ','
         $row = [regex]::Match((Get-HVCatchUpConsole), 'Steps that are done .{0,20}').Value
         $named = ((Get-HVCatchUpText) -replace 'Kept as it was: \S+', '') -match 'HyperV-Node\.phases\.json'
         $named | Should -BeTrue -Because "the table says '$row'; the file holds the steps $left afterwards"
+        Get-HVCatchUpText | Should -Match 'No step is marked as done: '
+    }
+
+    # Given a new cluster whose version of Azure Local could not be read; When C runs and every question is answered yes; Then task CU.5 is
+    # left out and names line C-1, and neither the parameters nor the marks are written; So that no cluster is taken over that may be none
+    # of Azure Local; As measured by the bytes of the parameters, the marks and the row.
+    It 'S-CATCH-113: a new cluster whose version could not be read is not written into the files' {
+        $global:HVJoin.Fails['System'] = 'Access is denied.'
+        $was = [System.IO.File]::ReadAllText((Get-ChapterTwoParametersPath))
+        $null = Invoke-HVCatchUp
+        [System.IO.File]::ReadAllText((Get-ChapterTwoParametersPath)) | Should -BeExactly $was
+        @((Read-PhaseState).Keys).Count | Should -Be 0 -Because 'no step is done without this wizard on a cluster that nobody knows'
+        (Get-HVConsoleMatch '^  CU\.5  .* SKIP ').Count | Should -Be 1
+        "$(Get-HVCatchUpConsole) $(Get-HVCatchUpText)" | Should -Match 'it was not read that the new cluster is an Azure Local system \(line C-1\)'
+    }
+
+    # Given marks of the steps that this server does not let the wizard write; When a yes was given; Then the parameters are taken over, the
+    # task has gaps and names the steps whose marks are missing; So that nobody waits for a first page that says done; As measured by the
+    # words and the row.
+    It 'S-CATCH-114: marks that could not be written are named, and the task has gaps' {
+        Mock Save-PhaseResult { }
+        $null = Invoke-HVCatchUp
+        Get-HVCatchUpText | Should -Match 'holds what was read of AZL-REAL; the marks of the steps 12, 13, 14, 15 could not be written'
+        (Get-HVConsoleMatch '^  CU\.5  .* GAPS ').Count | Should -Be 1
     }
 
     # Given VMs on this server and Hyper-V's commands not on it; When the catch-up looks at this server; Then nothing says that no VM is here.
@@ -140,16 +166,37 @@ Describe 'The catch-up: files and answers of every kind' {
         @(Get-HVCatchUpPieces | Where-Object { $_ -match '^AZL-N1 .*joins' })[0] | Should -Match 'the plan has no name and no address for it'
     }
 
-    # The notes that stand at the number of a server follow its service tag when the order of the servers changes.
+    # Given a planned server without a service tag, with a note under its number as a version before 2.7.0 wrote it; When the catch-up gives
+    # its number to another server; Then that server does not get the note, and keeps its own; So that step 14 never takes one server for
+    # another one, whose install it began; As measured by the notes of the first two servers afterwards.
+    It 'S-CATCH-117: a note under the number of a server without a service tag does not end at another server' {
+        $servers = @((Read-ChapterTwoParameters).servers)
+        $servers[1].serviceTag = ''
+        Save-ChapterTwoParameters -Sections ([ordered]@{ servers = $servers })
+        Save-ChapterTwoParameters -Sections ([ordered]@{ install = [ordered]@{ bootDisks = [ordered]@{ '1' = 'DISK-A'; '2' = 'DISK-B'; '3' = 'DISK-C' } } })
+        $global:HVJoin.Base.Nodes = @(@{ Name = 'REAL-01'; State = 'Up'; Model = 'Server R1'; Serial = "$($servers[2].serviceTag)" })
+        $null = Invoke-HVCatchUp
+        $file = Read-ChapterTwoParameters
+        @($file.servers | ForEach-Object { "$($_.serviceTag)" }) | Should -Be @("$($servers[2].serviceTag)", "$($servers[0].serviceTag)", '')
+        "$($file.install.bootDisks.'1') $($file.install.bootDisks.'2') $($file.install.bootDisks.'3')" | Should -Be 'DISK-C DISK-A '
+    }
+
+    # Given notes that stand at the number of a server: its name of today, and the boot disk that step 14 read of it; When the catch-up
+    # changes the order of the servers; Then each note stands at the new number of its server; So that step 14 never takes one server for
+    # another one, whose install it began; As measured by the notes of each service tag before and after.
     It 'S-CATCH-84: the note of a server follows its service tag to its new number' {
-        $sections = [ordered]@{ prepare = [ordered]@{ namesToday = [ordered]@{ '1' = 'WIN-A'; '2' = 'AZL-N2.corp.example'; '3' = 'AZL-N1.corp.example' } } }
+        $sections = [ordered]@{ prepare = [ordered]@{ namesToday = [ordered]@{ '1' = 'WIN-A'; '2' = 'AZL-N2.corp.example'; '3' = 'AZL-N1.corp.example' } }
+            install = [ordered]@{ bootDisks = [ordered]@{ '1' = 'DISK-A'; '2' = 'DISK-B'; '3' = 'DISK-C' } } }
         $tags = @((Read-ChapterTwoParameters).servers | ForEach-Object { "$($_.serviceTag)" })
         Save-ChapterTwoParameters -Sections $sections
-        $before = @{}; foreach ($i in 1..3) { $before[$tags[$i - 1]] = "$($sections.prepare.namesToday["$i"])" }
+        $before = @{}
+        foreach ($i in 1..3) { $before[$tags[$i - 1]] = "$($sections.prepare.namesToday["$i"]) $($sections.install.bootDisks["$i"])" }
         $global:HVJoin.Base.Nodes = @(@{ Name = 'REAL-01'; State = 'Up'; Model = 'Server R1'; Serial = $tags[2] })
         $null = Invoke-HVCatchUp
         $file = Read-ChapterTwoParameters
         "$(@($file.servers)[0].serviceTag)" | Should -Be $tags[2] -Because 'the order must change, or this test says nothing'
-        for ($i = 0; $i -lt 3; $i++) { "$($file.prepare.namesToday."$($i + 1)")" | Should -Be $before["$(@($file.servers)[$i].serviceTag)"] }
+        for ($i = 0; $i -lt 3; $i++) {
+            "$($file.prepare.namesToday."$($i + 1)") $($file.install.bootDisks."$($i + 1)")" | Should -Be $before["$(@($file.servers)[$i].serviceTag)"]
+        }
     }
 }

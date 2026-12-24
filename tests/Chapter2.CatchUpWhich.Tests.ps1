@@ -110,4 +110,23 @@ Describe 'The catch-up: when nobody may say that there is no old cluster any mor
         $global:HVJoin.KnownFails = 'The server is not operational.'
         { Test-CuGone } | Should -Throw 'the directory could not be asked for the servers of AZL-OLD (The server is not operational)*'
     }
+
+    # Given a wizard whose settings name a cluster that no file calls old or planned; When that cluster is chosen as the new one; Then the
+    # wizard says what the settings use it for and asks, a no refuses it and a yes takes it, and a cluster that the settings do not name, or
+    # that is the planned one, is taken without the question; So that nobody takes the old cluster for the new one by a mere key; As
+    # measured by the question, the refusal and the console.
+    It 'S-CATCH-115: the cluster of the settings is the new one only after a yes' {
+        $own = Get-HVCatchUpOwn -Settings @{ ClusterName = 'AZL-SET' }
+        $cfg = New-HVCfg -Extra @{ ClusterName = 'azl-set.corp.example' }
+        $asks = { @($global:HVConsole | Where-Object { "$_" -match 'the new cluster, to which the VMs move\?' }).Count }
+        Assert-CatchUpNewChoice -Own $own -Cfg $cfg -Name 'AZL-OTHER'
+        Assert-CatchUpNewChoice -Own $own -Cfg (New-HVCfg -Extra @{ ClusterName = 'AZL-NEW' }) -Name 'AZL-NEW'
+        & $asks | Should -Be 0
+        Set-HVAnswers @('n')
+        { Assert-CatchUpNewChoice -Own $own -Cfg $cfg -Name 'AZL-SET' } | Should -Throw 'AZL-SET was not taken*'
+        & $asks | Should -Be 1
+        Get-HVCatchUpText | Should -Match 'The settings name AZL-SET as the cluster of the steps 2 to 5\. Most often that is the old cluster'
+        Set-HVAnswers @('y')
+        { Assert-CatchUpNewChoice -Own $own -Cfg $cfg -Name 'AZL-SET' } | Should -Not -Throw
+    }
 }

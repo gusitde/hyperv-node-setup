@@ -192,6 +192,21 @@ Describe 'The catch-up: the room for the VMs, and the order of the work' {
         Get-CatchUpOrderText @of -What 'disk' | Should -Match '^60 GB of disk are missing, .*: remove the VMs that nobody needs any more, or let VMs wait'
     }
 
+    # Given a new cluster of two servers, of which the second one does not say its address; When the cluster is read; Then the table names
+    # that server with the reason, and the file keeps its planned address next to the real one of the first server; So that nobody takes a
+    # planned address for one that was read; As measured by the table and the servers for the file.
+    It 'S-CATCH-116: a server whose address could not be read is named, and its planned address stays' {
+        $new = (New-HVCatchUpContext).CatchUp.New
+        $new.Base.Nodes = @($new.Base.Nodes) + @(@{ Name = 'REAL-02'; State = 'Up'; Model = 'Server R1'; Serial = 'ABC1232' })
+        Mock Get-ChapterTwoClusterNetwork -ParameterFilter { "$Node" -eq 'REAL-02' } { throw 'Access is denied.' }
+        Read-CatchUpExtra -Cluster $new -Choice @{ Name = 'AZL-REAL'; Place = '' }
+        $rows = @(Get-CatchUpExtraRows -Cluster $new | ForEach-Object { "$($_.Read): $($_.Value)" }) -join '|'
+        $rows | Should -Match '\|Address: not read: REAL-02 \(Access is denied'
+        $rows | Should -Match 'Address of REAL-01: 10\.10\.50\.81\|'
+        $servers = @(Get-CatchUpServers -File (Read-ChapterTwoParameters) -New $new | ForEach-Object { "$($_.name) $($_.address)" })
+        $servers[0, 1] | Should -Be @('REAL-01 10.10.50.81', 'REAL-02 10.10.50.12')
+    }
+
     # Given VMs on this server and a record of step 5 that is cut in the middle; When the list is made; Then the piece of those VMs is NOT
     # KNOWN and says how many they are; So that a VM of the old cluster is not called one that this wizard did not bring; As measured by the
     # piece.

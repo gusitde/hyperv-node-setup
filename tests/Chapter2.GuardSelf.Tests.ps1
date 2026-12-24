@@ -66,6 +66,13 @@ Describe 'The guard: a server that says itself that it is a node of a cluster th
         $null = Save-ChapterTwoNameToday -Tag 'ABC1232' -Node 'OLD-N2'
         $global:HVSelfOlds = @(@{ Name = 'AZL-OLD'; Paused = @('OLD-N2'); Gone = '' })
         Get-SelfSays 2 | Should -Not -BeNullOrEmpty
+        # The rule alone: the one of the old clusters comes before it, and refuses most of these servers by their service tag.
+        $ask = @{ Tag = 'ABC1232'; Who = 'AZN-02'; Formed = $false }
+        $of = { param($paused) Get-GuardSelfStop -Ask $ask -Olds @(@{ Name = 'AZL-OLD'; Paused = @($paused); Gone = '' }) }
+        & $of 'OLD-N2' | Should -BeNullOrEmpty
+        & $of 'OLD-N3' | Should -Match 'AZN-02 answers as OLD-N2, a node of the cluster AZL-OLD' -Because 'another node is paused'
+        $ask.Formed = $true
+        & $of 'OLD-N2' | Should -Match 'AZN-02 answers as OLD-N2, a node of the cluster AZL-OLD' -Because 'the new cluster stands'
     }
 }
 
