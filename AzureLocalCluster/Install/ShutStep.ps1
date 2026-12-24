@@ -1,7 +1,7 @@
 # Task 14.3 for real: the server that is installed is switched off, through its iDRAC. It is the last moment of
 # the server's old life: a node that step 11 paused reads as down in its old cluster from here on, and stays a
 # member of it. Before the question the task reads the server once more, under the name it had when step 13 read
-# it, or else under the name that its iDRAC gives the system that runs there. A server that the guard refuses
+# it, or else under the name that its iDRAC gives the system that runs there (Install/ShutWho.ps1). A server that the guard refuses
 # (Guard/Guard.ps1) or that still has VMs, and a node of a running cluster that this wizard
 # has neither paused nor released, are never switched off from here; a name that reaches another server fails the task. A system is asked to shut down, and
 # is never cut off: not when it was read, and not when it does not answer, because a server that cannot be read
@@ -18,7 +18,7 @@ function New-ChapterTwoRealStep14x3 {
     param($Data)
     $step = @{ Id = "$($Data.Id)"; Name = "$($Data.Name)"; Marks = @($Data.Marks); What = @($Data.What); Why = @($Data.Why); Risk = @($Data.Risk)
         Changes = 'new server'; Ask = 'Switch the server off?'; Command = "$($Data.Command)"
-        Data = @{ Reads = "$($Data.Reads)"; Blind = $false; Force = $false; Inside = $false; Lost = '' }; Again = $true }
+        Data = @{ Reads = "$($Data.Reads)"; Blind = $false; Force = $false; Off = $false; Inside = $false; Lost = '' }; Again = $true }
     $step.Ready = { param($c, $s) Set-InstallShutPlan -Ctx $c -Step $s }
     $step.Action = { param($c, $s) Invoke-InstallShutStep -Ctx $c -Step $s }
     $step.Check = { param($c, $s) Test-InstallShutStep -Ctx $c -Step $s }
@@ -30,39 +30,6 @@ function Get-InstallStepLeftOut {
     param($Ctx)
     if ($Ctx -and $Ctx.Idrac -and $Ctx.Idrac.Session) { return '' }
     return 'task 14.1 has not signed in to the iDRAC in this run: this task works through that sign-in'
-}
-
-# The name that the iDRAC gives the system that runs on the server, or '' when it gives none that a computer can have. The system told it to
-# the iDRAC, and it can be an old one: it counts only when the system that answers under it has the service tag.
-function Get-InstallSaidName {
-    param($Ctx)
-    $said = "$($Ctx.Idrac.Session.System.HostName)".Trim()
-    if ($said -match '\A[a-z0-9][a-z0-9_-]{0,62}(\.[a-z0-9_-]{1,63}){0,9}\z') { return $said }
-    return ''
-}
-
-# What the system that runs on the server says of itself, read under its name of today; $null when no name of
-# today is known, or the system does not answer. @{ Name; Stop; Disk }: Stop is why the server is never taken as
-# it is; Disk is the number of its boot mirror, which the install needs (-1 when the system shows no single one).
-# A name that reaches a server with another service tag throws: the read worked, and proved the wrong server. A server
-# that step 17 released is known by its name in the old cluster too. A server that no file names is read under the name that its iDRAC
-# gives it; when that one reaches another server, nobody knows the system. The number of the server and its name are read while
-# no other window changes the list. $Guard: what the guard said of this server.
-function Get-InstallServerNow {
-    param($Ctx, $Guard)
-    $name = Invoke-ChapterTwoAlone { "$((Read-ChapterTwoParameters).prepare.namesToday."$(Get-IdracServerNumber -Ctx $Ctx)")" }
-    if (-not $name -and $Guard.Released) { $name = (Get-GuardRelease -Tag "$($Ctx.Idrac.Plan.serviceTag)").Name }
-    $noted = [bool]$name
-    if (-not $noted) { $name = Get-InstallSaidName -Ctx $Ctx }
-    if (-not $name) { return $null }
-    try { $facts = Get-ChapterTwoServerFacts -Server $name } catch { return $null }
-    $tag = "$($Ctx.Idrac.Plan.serviceTag)"
-    if (-not $noted -and "$($facts.Tag)" -ne $tag) { return $null }
-    $other = "the name $name, under which step 13 read this server, now reaches a server with the service tag $($facts.Tag), not $tag"
-    if ("$($facts.Tag)" -ne $tag) { throw "$other. Nothing is switched off" }
-    $disk = -1
-    try { $disk = Get-ChapterTwoServerBootDisk -Server $name } catch { $disk = -1 }
-    return @{ Name = $name; Stop = (Get-ServerStop -Name $name -Facts $facts -Guard $Guard); Disk = $disk }
 }
 
 # The head of the task for a system that was read and carries nothing: it is asked to shut down, and no more.
@@ -83,8 +50,9 @@ function Set-InstallShutRead {
 # question says what the typed service tag stands for. The server is switched off hard only when an install of
 # this wizard began on it within the last day and has not ended: the note of that is written when Windows Setup
 # reads the system image, which is the proof that the old system is gone and that nothing there carries a workload.
+# $Noted: the name under which step 13 read the server.
 function Set-InstallShutBlind {
-    param($Ctx, $Step)
+    param($Ctx, $Step, [string]$Noted)
     $plan = $Ctx.Idrac.Plan
     $began = Invoke-ChapterTwoAlone { Get-InstallServerStarted -Index (Get-IdracServerNumber -Ctx $Ctx) }
     $started = ''
@@ -98,6 +66,9 @@ function Set-InstallShutBlind {
     $read = 'Now: its system does not answer, so nobody read whether it still carries workloads. It is asked to shut down, and'
     $read = "$read nothing is forced. The service tag that you type is your word that it carries nothing."
     if (Get-InstallSaidName -Ctx $Ctx) { $read = "$read Its iDRAC calls the system $(Get-InstallSaidName -Ctx $Ctx)." }
+    if (Get-InstallOtherName -Ctx $Ctx -Noted $Noted) {
+        $read = "$read Step 13 read it as ${Noted}: another system may run there since, and it can be a node of the new cluster."
+    }
     if ($started) {
         $Step.Ask = "Switch off $($plan.name) (service tag $($plan.serviceTag)) now? An install of this wizard has not ended there."
         $read = "Now: its system does not answer. An install of this wizard began on this server ($started) and has not ended:"
@@ -108,9 +79,24 @@ function Set-InstallShutBlind {
     $Step.What = @($Step.What) + @(Split-ChapterTwoText -Text $read -Width 88) + @($seen)
 }
 
+# The head of the task for a server that is off while its iDRAC names another system than step 13 read. Nothing is switched: the typed service
+# tag is the word of the person that nobody needs that system, for the tasks after this one erase it.
+function Set-InstallShutOff {
+    param($Ctx, $Step, [string]$Noted, [string]$Other)
+    $plan = $Ctx.Idrac.Plan
+    $Ctx.ServerRead = $null
+    $Step.Data.Off = $true
+    $Step.Ask = "Go on with $($plan.name) (service tag $($plan.serviceTag)), which is switched off? The tasks after this one erase its system $Other."
+    $read = "Now: the server is off. Its iDRAC calls the system that ran there last ${Other}, and step 13 read it as ${Noted}: another system was"
+    $read = "$read put on it since, it can be a node of the new cluster, and nobody read what it carries. The service tag that you type is"
+    $read = "$read your word that nobody needs it. To have it read, switch the server on and choose step 14 again."
+    $Step.What = @($Step.What) + @(Split-ChapterTwoText -Text $read -Width 88)
+}
+
 # Prepares the task before its head is shown. Returns why it is left out, or ''. A server that the guard refuses or that still
 # carries workloads, and a name that reaches another server, throw: the task fails, and the step ends there. The guard is
-# asked before the power is read: a server that is off is refused as well.
+# asked before the power is read: a server that is off is refused as well. A server that is off has nothing to be switched, but when
+# another system than the noted one ran there last (and no install of this wizard began there), the service tag is asked all the same.
 function Set-InstallShutPlan {
     param($Ctx, $Step)
     $leftOut = Get-InstallStepLeftOut -Ctx $Ctx
@@ -118,13 +104,20 @@ function Set-InstallShutPlan {
     if ($leftOut) { return $leftOut }
     $plan = $Ctx.Idrac.Plan
     $guard = Assert-ServerGuard -Ctx $Ctx
-    if ((Get-ChapterTwoServerPower -Session $Ctx.Idrac.Session) -eq 'Off') { return "$($plan.name) is switched off already" }
-    $now = Get-InstallServerNow -Ctx $Ctx -Guard $guard
-    if ($now -and $now.Stop) { throw "$($now.Stop). It is not shut down" }
-    $Ctx.ServerRead = $now
+    $noted = Get-InstallNotedName -Ctx $Ctx -Guard $guard
     $Step.Word = "$($plan.serviceTag)"
     $Step.Hint = "the service tag of the server ($($plan.serviceTag))"
-    if ($now) { Set-InstallShutRead -Ctx $Ctx -Step $Step -Now $now } else { Set-InstallShutBlind -Ctx $Ctx -Step $Step }
+    if ((Get-ChapterTwoServerPower -Session $Ctx.Idrac.Session) -eq 'Off') {
+        $other = Get-InstallOtherName -Ctx $Ctx -Noted $noted
+        $began = Invoke-ChapterTwoAlone { Get-InstallServerStarted -Index (Get-IdracServerNumber -Ctx $Ctx) }
+        if (-not $other -or $began) { return "$($plan.name) is switched off already" }
+        Set-InstallShutOff -Ctx $Ctx -Step $Step -Noted $noted -Other $other
+        return ''
+    }
+    $now = Get-InstallServerNow -Ctx $Ctx -Guard $guard -Noted $noted
+    if ($now -and $now.Stop) { throw "$($now.Stop). It is not shut down" }
+    $Ctx.ServerRead = $now
+    if ($now) { Set-InstallShutRead -Ctx $Ctx -Step $Step -Now $now } else { Set-InstallShutBlind -Ctx $Ctx -Step $Step -Noted $noted }
     return ''
 }
 
@@ -191,7 +184,8 @@ function Invoke-InstallShutInside {
 # was read is then shut down from inside after the typed service tag. Only a server on which this wizard's own
 # install has not ended is switched off hard, when it is still on after two minutes. What was read of the system is
 # kept first, for task 14.5. A server that went off meanwhile (during the question, or before a second try of the
-# task) gets no request: its iDRAC would refuse it.
+# task) gets no request: its iDRAC would refuse it. One that was off at the question and is on now gets none either: the typed
+# service tag was no word about a system that runs.
 function Invoke-InstallShutStep {
     param($Ctx, $Step)
     $session = $Ctx.Idrac.Session
@@ -203,6 +197,7 @@ function Invoke-InstallShutStep {
     $lost = "It could not be noted what was read of $name before it was shut down: a later run asks for the number of its boot mirror"
     if ($read) { Save-ChapterTwoNote -Work { Save-InstallServerRead -Index (Get-IdracServerNumber -Ctx $Ctx) @keep } -Lost $lost }
     if ((Get-ChapterTwoServerPower -Session $session) -eq 'Off') { return }
+    if ($Step.Data.Off) { throw "$name was off when its service tag was asked, and it is on now. Nothing was done: choose step 14 again" }
     Write-Line 'INFO' "The system of $name is asked to shut down. The task waits until the server is off."
     Set-ChapterTwoServerPower -Session $session -Kind 'GracefulShutdown'
     if (-not $Step.Data.Force) {

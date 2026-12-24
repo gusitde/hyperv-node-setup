@@ -28,7 +28,7 @@ Describe 'A move by copy that is broken off' {
         Mock Get-MoveRecordPath { $script:RecordPath }
         Mock Get-MoveCopyReady { $script:List }
         Mock Stop-MoveCopyVM { $global:HVMarksAtStop = @((Read-MoveRecord).Copies).Count; @{ Vm = $null; Ran = $true; Beat = '' } }
-        foreach ($name in 'Import-MoveCopy', 'Complete-MoveCopy') { Mock $name { } }
+        foreach ($name in 'Get-MoveCopyStale', 'Import-MoveCopy', 'Complete-MoveCopy') { Mock $name { } }
         Mock ConvertTo-MoveCopyPath { if ($Fqdn) { Join-Path $TestDrive ('node\' + $Path.Substring(3)) } else { $Path } }
         # The files of the copy are real files in the test drive: the file commands reach them (the world mocks every drive path).
         $script:Drive = "$TestDrive"

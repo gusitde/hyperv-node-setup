@@ -27,11 +27,13 @@ function Get-DownListWhere {
     return "resource group $where"
 }
 
-# What happens to a thing, in words: which task removes it, or what is left to a person.
+# What happens to a thing, in words: which task removes it, or what is left to a person. A task that is a dry run in this version removes
+# nothing, and its rows say so (Write-DownListDry says it once more below the table).
 function Get-DownListHappens {
     param($Entry)
     if ("$($Entry.goneAt)") { return 'gone' }
     if ("$($Entry.says)" -eq 'remove') {
+        if (-not (Test-ChapterTwoTaskReal -Id "$($Entry.task)")) { return "for task $($Entry.task) (dry run)" }
         if ("$($Entry.task)" -eq '17.5') { return 'ended by task 17.5' }
         return "removed by task $($Entry.task)"
     }

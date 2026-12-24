@@ -30,7 +30,7 @@ function New-MovePlan {
     return @{ Row = $Row; Vm = $Vm; From = $From; FromLabel = $FromLabel; To = $To; ToLabel = $ToLabel; Folder = $Folder; Volume = $null
         Switches = $Switches; Have = @(); Wishes = @{}; Back = @{}; Connect = @(); Disconnect = @(); Refused = @(); Deferred = @(); Compared = $false
         SourceChanged = $false; ChosenVolume = $null; Root = ''; Method = 'live'; Hard = $false; Keep = $true; Kept = @(); Editions = $false
-        Record = $null; Direct = $false }
+        Record = $null; Direct = $false; Asked = $null }
 }
 
 # One side of a plan as it stands in a sentence: "this server", or the name of the node.

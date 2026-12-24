@@ -87,11 +87,14 @@ function Get-AcrossHealthLine {
 }
 
 # X-7 and X-8: the sum of what the VMs that can move need, held against what the place has free. Each VM is judged
-# alone in its own line; these two lines say whether all of them fit together.
+# alone in its own line; these two lines say whether all of them fit together. $Blind: whose size is not in the sum, because nobody
+# could read it: the ones that were read may still not fit, but no sum without it says that all of them do.
 function Get-AcrossSumLine {
-    param([string]$Id, [string]$What, $Need, $Free, [int]$Count)
+    param([string]$Id, [string]$What, $Need, $Free, [int]$Count, [string]$Blind = '')
     if ($null -eq $Free) { return (Get-AcrossLine -Id $Id -Result 'NOT CHECKED' -Found "the free $What of the place was not read" -Do 'Line X-5 says why.') }
     $found = "$Count VM(s) need $(Format-GB $Need); $(Format-GB $Free) are free"
+    if ($Blind) { $found = "$found; $Blind, and it is not in this sum" }
+    if ($Blind -and [double]$Need -le [double]$Free) { return (Get-AcrossLine -Id $Id -Result 'NOT CHECKED' -Found $found -Do 'Run the scan again.') }
     if ([double]$Need -le [double]$Free) { return (Get-AcrossLine -Id $Id -Result 'OK' -Found $found) }
     return (Get-AcrossLine -Id $Id -Result 'MISSING' -Found $found -Do "Not all of them fit together: move fewer, or make $What free there first.")
 }
@@ -128,7 +131,7 @@ function Get-AcrossLines {
     if ($Scan.Target) { $free.Disk = $Scan.Target.FreeGB; $free.Memory = $Scan.Target.FreeMemoryGB }
     return @((Get-AcrossSystemLine -Id 'X-1' -Cluster $Scan.From), (Get-AcrossSystemLine -Id 'X-2' -Cluster $Scan.To),
         (Get-AcrossNodesLine -Scan $Scan), (Get-AcrossToolsLine), (Get-AcrossPlaceLine -Scan $Scan), (Get-AcrossHealthLine -Scan $Scan),
-        (Get-AcrossSumLine -Id 'X-7' -What 'room' -Need $disk -Free $free.Disk -Count $can.Count),
+        (Get-AcrossSumLine -Id 'X-7' -What 'room' -Need $disk -Free $free.Disk -Count $can.Count -Blind "$(Get-CatchUpUnsized -Rows $can)"),
         (Get-AcrossSumLine -Id 'X-8' -What 'memory' -Need $memory -Free $free.Memory -Count $running.Count), (Get-AcrossHiddenLine -Scan $Scan))
 }
 

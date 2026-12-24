@@ -45,8 +45,8 @@ function Get-CatchUpChanges {
 }
 
 # The values that the file will hold although nobody read them in this run, by the words that name them: a cluster does not say them, or
-# their part could not be read. Not among them: the servers that join later, and what this wizard notes itself. $Want: the values as
-# they will be.
+# their part could not be read. Not among them: the servers that join later, a witness that the cluster does not have (that was read, and
+# Get-CatchUpNoWitness says it), and what this wizard notes itself. $Want: the values as they will be.
 function Get-CatchUpKept {
     param($Seen, $File, $Want)
     $read = Get-CatchUpFlat -Sections (Get-CatchUpSections -Seen $Seen -File ([ordered]@{}))
@@ -55,6 +55,7 @@ function Get-CatchUpKept {
     for ($place = @($Seen.New.Base.Nodes).Count + 1; $place -le $all; $place++) {
         $not += @('name', 'tag', 'idrac', 'address' | ForEach-Object { Get-ParametersKeyText -Key "servers.$place.$_" })
     }
+    if (Get-CatchUpNoWitness -File $File -New $Seen.New) { $not += Get-ParametersKeyText -Key 'cluster.witness' }
     foreach ($text in @($Want.Keys)) { if (-not "$($read[$text])" -and $not -notcontains $text) { $text } }
 }
 
@@ -103,6 +104,8 @@ function Write-CatchUpPlan {
         Write-ChapterTwoWrapped -Status 'INFO' -Text ("Not read, so they stay as planned: $($kept -join ', '). When one of them is wrong, " +
             'task 9.2 asks it again.')
     }
+    $none = Get-CatchUpNoWitness -File $File -New $new
+    if ($none) { Write-ChapterTwoWrapped -Status 'INFO' -Text $none }
     $doubt = Get-PhaseStateDoubt
     if ($doubt) { Write-ChapterTwoWrapped -Status 'WARN' -Text "No step is marked as done: $doubt." }
     if ($Step.Data.Open.Count -gt 0) {

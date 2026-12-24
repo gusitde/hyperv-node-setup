@@ -62,12 +62,13 @@ function Get-MovesCutOff {
 }
 
 # The step that moves VMs from one cluster to another, and its line on a page when its record (a file next to the
-# script) holds a move that began and did not end, or ''. No server is asked here: that step reads what is left.
+# script) holds a move that began and did not end, or cannot be read; else ''. No server is asked here: that step reads what is left.
 $script:ChapterTwoMoveKey = 16
+$script:MoveRecordUnread = 'its record of the moves cannot be read: choose this step, it says why'
 function Get-ChapterTwoLiveMoves {
     $path = Get-OutputPath 'HyperV-Node.cluster-moves.json'
     if (-not [System.IO.File]::Exists($path)) { return '' }
-    try { $moves = @(([System.IO.File]::ReadAllText($path) | ConvertFrom-Json -ErrorAction Stop).moves) } catch { return '' }
+    try { $moves = @(([System.IO.File]::ReadAllText($path) | ConvertFrom-Json -ErrorAction Stop).moves) } catch { return $script:MoveRecordUnread }
     $names = @(Get-MovesCutOff -Moves $moves | Where-Object { -not $_.Later } | ForEach-Object { "$($_.Entry.name)" } | Select-Object -Unique)
     if ($names.Count -eq 0) { return '' }
     if ($names.Count -eq 1) { return "broken off: the move of $($names[0]) did not end" }

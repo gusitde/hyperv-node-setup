@@ -3,6 +3,13 @@
 # build has for real does its work between them (Tools/Step.ps1 is the first): the head of the step, the list and
 # the results table say which is which.
 
+# True when this build does the work of a task; any other task is a dry run, which only shows what it would do. A text that promises what
+# a task does asks here first.
+function Test-ChapterTwoTaskReal {
+    param([string]$Id)
+    return (Test-Path -LiteralPath "function:New-ChapterTwoRealStep$($Id -replace '\.', 'x')")
+}
+
 # True when a step still has a task that only shows itself. The page then marks a step that ran as shown as a
 # dry run, never as done (Start/ChapterTwo.ps1 of HyperVNode). A step whose tasks are all real is none.
 function Test-ChapterTwoEntryDry {

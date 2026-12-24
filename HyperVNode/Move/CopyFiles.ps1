@@ -129,7 +129,8 @@ function Read-MoveFileStream {
 }
 
 # Copies one file of the list ($File) and returns the SHA-256 of what was read from the source, as
-# hex; the count of the bytes that were read is noted in the file's entry (Bytes). The file at the
+# hex; the count of the bytes that were read is noted in the file's entry (Bytes), the count of those that were written (Put), and when
+# the source was written last (Written: nobody could write to a disk while it was read). The file at the
 # destination must not be there: it is made new, never written over, and only a file that this run
 # made is marked so (Made), which is what an undo may remove. A block is counted into the checksum while it is written, and the
 # buffer is given back only when both are done. The new file has its full size from the start (a volume without room for it says so
@@ -143,17 +144,20 @@ function Copy-MoveFile {
     $how = @([System.IO.FileMode]::CreateNew, [System.IO.FileAccess]::Write, [System.IO.FileShare]::None)
     $out = New-Object System.IO.FileStream($File.To, $how[0], $how[1], $how[2], 4096, $script:CopyOptions)
     $File.Made = $true
+    $File.Put = [int64]0
     $write = {
         param($buffer, $n)
         $put = Invoke-MoveStream -Said "$($File.To) could not be written" -Call { $out.BeginWrite($buffer, 0, $n, $null, $null) }
         $null = $sha.TransformBlock($buffer, 0, $n, $null, 0)
         $null = Invoke-MoveStream -Said "$($File.To) could not be written" -Call { $out.EndWrite($put) }
+        $File.Put += $n
     }
     $read = @{ Path = $File.From; What = $What; PollSeconds = $PollSeconds; Each = $write; Shared = ($File.Kind -eq 'configuration') }
     try {
         $size = Get-MoveFileLength -Path $File.From
         $null = Invoke-MoveStream -Said "$($File.To) could not be made with its size of $(Format-MoveFileSize $size)" -Call { $out.SetLength($size) }
         $File.Bytes = [int64](Read-MoveFileStream @read)
+        $File.Written = Get-MoveFileTime -Path $File.From
         $null = Invoke-MoveStream -Said "$($File.To) could not be written" -Call { $out.SetLength($File.Bytes) }
         $null = $sha.TransformFinalBlock((New-Object byte[] 0), 0, 0)
     }
@@ -190,25 +194,6 @@ function Get-MoveCopySumText {
     return "$text."
 }
 
-# The size of a file as it is now, asked of the file itself through an open handle. The size that
-# a folder lists can be an old one while a program holds the file open: Hyper-V holds the
-# configuration files of a VM, and the run state file of a VM that was just shut down on a node was
-# listed with the size it had before (seen on real servers: the move back stopped on it).
-function Get-MoveFileLength {
-    param([string]$Path)
-    $share = [System.IO.FileShare]'ReadWrite, Delete'
-    $in = New-Object System.IO.FileStream($Path, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, $share)
-    try { return [int64]$in.Length } finally { $in.Close() }
-}
-
-# True when a file is still what was read from it: its size now, and its SHA-256 read again.
-function Test-MoveFileAsRead {
-    param($File, [int]$PollSeconds)
-    if ((Get-MoveFileLength -Path $File.From) -ne [int64]$File.Bytes) { return $false }
-    $now = Get-MoveFileHash -Path $File.From -What "Reading $($File.Leaf) again" -PollSeconds $PollSeconds -Shared
-    return ($now -eq $File.Hash)
-}
-
 # Copies one file of the list. A disk is opened so that nobody writes it meanwhile. A configuration
 # file is read beside Hyper-V, which may still write it for a moment after the VM went off: when
 # the file is not what was read any more, the copy is removed and made again, every PollSeconds and
@@ -228,11 +213,13 @@ function Copy-MoveFileSettled {
 }
 
 # Compares one copy with what was read: by its size (the bytes that were read, not a size from a
-# list), and (unless the setting CopyVerify says size) by reading the copy back and comparing its
+# list) and by the count of the bytes that were written (the size alone is there before the first
+# block), and (unless the setting CopyVerify says size) by reading the copy back and comparing its
 # SHA-256. Returns the seconds of the read back. Throws when the copy differs.
 function Confirm-MoveFileCopy {
     param($File, $Cfg)
     if ((Get-MoveFileLength -Path $File.To) -ne [int64]$File.Bytes) { throw "the copy of $($File.Leaf) has another size than the file" }
+    if ([int64]$File.Put -ne [int64]$File.Bytes) { throw "the copy of $($File.Leaf) is not whole: $($File.Put) of $($File.Bytes) bytes were written" }
     if ("$($Cfg.CopyVerify)" -eq 'size') { return [double]0 }
     $watch = [System.Diagnostics.Stopwatch]::StartNew()
     $back = Get-MoveFileHash -Path $File.To -What "Reading the copy of $($File.Leaf) back" -PollSeconds ([int]$Cfg.PollSeconds)

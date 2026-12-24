@@ -68,20 +68,21 @@ Describe 'A run of step 5 for the new cluster, and what an earlier run left open
     }
 
     # Given old files that a move by copy kept on a server of the other cluster; When a run for the new cluster lists them; Then the line
-    # says that step 5 with that server's cluster removes them, and nothing of step 2; So that the advice can be followed; As measured by
-    # the line.
+    # says that step 5 with that server's cluster removes them while the VM is still here, and nothing of step 2; So that the advice can be
+    # followed; As measured by the line.
     It 'S-WHICH-9: old files on a server of another cluster wait for step 5 with that cluster' {
         Set-WhichCame -Kept 'C:\ClusterStorage\UserStorage_1\APP-CAME01\APP-CAME01.vhdx'
         $null = Invoke-HVOutRun -Pick '4'
         Get-WhichSaid | Should -Match ('its old files are on HCI-01, a node of another cluster than AZL-OLD, which this run works with: ' +
-            'to remove them, choose step 5 again with the cluster of HCI-01\.')
+            'to remove them, choose step 5 again with the cluster of HCI-01 while APP-CAME01 is still on this server\. Once it has moved on, ' +
+            'they are removed there by hand\.')
     }
 
     # Given a new cluster whose servers lack the delegation, and settings that name another cluster; When step 5 is told the new one and
     # no server of it can be used; Then a line says that step 2 works with the cluster of the settings, and how the wizard is started for
     # the new one; without the new cluster in between it says nothing of it; So that step 2 is not run for the old cluster again; As
     # measured by the lines.
-    It 'S-WHICH-9: when step 2 is missing for the new cluster, a line says how step 2 is started for it' {
+    It 'S-WHICH-10: when step 2 is missing for the new cluster, a line says how step 2 is started for it' {
         Set-WhichFormed
         $global:HVWorld.AD['HV-NODE-01'].Targets = @()
         $cfg = New-HVCfg -Extra @{ ClusterName = 'AZL-FIRST'; MigrationNetwork = '10.10.50.0/24'; DriveLetter = 'V' }

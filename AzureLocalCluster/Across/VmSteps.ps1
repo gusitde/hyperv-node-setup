@@ -8,7 +8,8 @@
 #   Reasons, Unasked  what task V.1 found against the move (the VM is then not moved), and the nodes that it could not ask
 #   PlannedHere       task V.1 found a planned VM of its id on the node that takes it: task V.3 asks for it
 #   Entry             the entry of the record, written before the first change
-#   RoleRemoved, Started, Moved, CareOn          what was done so far
+#   RoleRemoved, Started, Moved, CareOn          what was done so far. RoleRemoved is set before the order to remove the role: it can be
+#                                                carried out although its answer is lost. RoleGone: the cluster took that order
 #   NotSet                                       what its new cluster role lacks of what the old one carried
 #   Seconds, StateBefore, Where                  how long the VM was away, the state it had, and where task V.5 found it
 #   BeatBefore, FromFolder                       its heartbeat and its folder before the move, as task V.1 read them
@@ -25,7 +26,8 @@ function New-AcrossVmCtx {
     param($Run, $Row)
     $node = Get-AcrossRowNode -Scan $Run.Scan -Row $Row
     return @{ Exit = $null; Scan = $Run.Scan; Row = $Row; Node = @{ Name = "$($node.Name)"; Fqdn = "$($node.Fqdn)" }; Cfg = $Run.Cfg
-        Chosen = $Run.Chosen; Plan = $null; Role = $null; Reasons = @(); Unasked = @(); Entry = $null; RoleRemoved = $false; Started = $false; Seconds = 0
+        Chosen = $Run.Chosen; Plan = $null; Role = $null; Reasons = @(); Unasked = @(); Entry = $null
+        RoleRemoved = $false; RoleGone = $false; Started = $false; Seconds = 0
         StateBefore = "$($Row.state)"; Name = "$($Row.name)"; Id = "$($Row.id)"; Moved = $false; CareOn = $false; Where = $null
         BeatBefore = ''; FromFolder = ''; Verified = $false; KeptLeft = $null; Folders = @(); Shut = ($Run.Shut -ne $false); NotSet = @()
         IpsBefore = @(); Answer = ''; NetLost = ''; Cut = $null; RoleLost = $false; Runs = $false; PlannedHere = $false; OldDark = @() }

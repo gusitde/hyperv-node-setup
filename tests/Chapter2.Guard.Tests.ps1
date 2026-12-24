@@ -70,10 +70,10 @@ Describe 'Steps 13 and 14 ask the guard before they take a server' {
     # and one that is released and on, while the other old server is cleared; When steps 13 and 14 are chosen for it; Then
     # the first four are refused at the start of the step, and the last one is taken after its service tag was typed; So that no
     # server is erased while it or the old cluster may still carry something, and the last server is no dead end; As
-    # measured by the iDRAC that was not asked, the changes, images and cleared drives that are not there, a reason that names step 17,
+    # measured by the iDRAC that was not asked, the changes, images and cleared drives that are not there, a reason that names the release,
     # the VM or the age of the read, and, in the last run, the release that goes from released to install begun to cleared.
     It 'S-DOWN-09: an old server is taken only with a release that holds now, and the last one is taken too' {
-        $no = 'AZN-02 \(service tag ABC1232\) is the node OLD-N2 of the old cluster AZL-OLD, and has no release\. Step 17 releases it once'
+        $no = 'AZN-02 \(service tag ABC1232\) is the node OLD-N2 of the old cluster AZL-OLD, and has no release\. This version releases'
         Set-HVGuardServer -Number 2 -Off
         Assert-GuardRefused -Number 2 -First 'FAIL' -Why $no
         Set-HVGuardServer -Number 2

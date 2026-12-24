@@ -174,28 +174,39 @@ cluster (Azure Local 22H2 or later) and on this server. The wizard runs on this 
 - There is a backup of every VM that you can restore.
 - While a VM moves, nobody signs this session out and nobody restarts this server or a node. Turn automatic
   restarts for updates off for these days.
+- **Nobody starts a VM at its old place while it is copied, or once it was moved.** Tell everybody who could. The wizard
+  looks at the old place again before it registers the copy: when the VM ran there meanwhile, the move ends with
+  nothing moved, and the hours of copying are lost.
+- **Do not click into the window of the wizard while it copies.** A click marks text there, and Windows holds the
+  program until the mark is gone: the copy stands still and the VM stays off. When the title of the window begins with
+  "Select", press Esc.
 
 **The order**
 
-1. **C, "Catch up".** Choose the new cluster, then the old one. Read the lines at the end. **K-5 is the one that
+1. **Write down the names of all VMs now, before the first move.** Make a text file `HyperV-Node.vms-before.txt` in the
+   folder of the wizard, with one name in each line: every VM that the old cluster had before its first VM left it, also
+   those that are on this server by now. A list of the backup from before that day has them. Step 17 looks for each of
+   them, and ends without that list when VMs have left already.
+2. **C, "Catch up".** Choose the new cluster, then the old one. Read the lines at the end. **K-5 is the one that
    decides: it says whether the new cluster has room for the disks and the memory of every VM that still has to
    move.** When it reads MISSING, make room first or move fewer VMs. Then answer y: the wizard takes over what it read.
-2. **16, "Move VMs to Azure Local", for the VMs of the old cluster.** Choose the cluster that they leave, the one that
+3. **16, "Move VMs to Azure Local", for the VMs of the old cluster.** Choose the cluster that they leave, the one that
    takes them, and there a node and a volume. The page `HyperV-Node.cluster-move.html` lists every VM: can move, can
    move with a warning, cannot move as it is, each with its reason. **Mark one small VM first**, one that nobody
    misses for ten minutes. It is shut down, copied, compared, registered on the new cluster and started again.
-3. **Look at that VM yourself**: does it start, does its program answer, does it have its address? Only then go on.
-4. **16 again, for the others**, a few in one run. The list now says how long each of them will be off. Domain
+4. **Look at that VM yourself**: does it start, does its program answer, does it have its address? Only then go on.
+5. **16 again, for the others**, a few in one run. The list now says how long each of them will be off. Domain
    controllers move alone, one at a time, and last.
-5. **5, "Move VMs", for the VMs on this server.** The wizard asks which of the two clusters you mean: choose the new
+6. **5, "Move VMs", for the VMs on this server.** The wizard asks which of the two clusters you mean: choose the new
    one, then "Move VMs from this server to the cluster".
-6. **6, "Migration report"**: the page that says what went where, and what is still open.
-7. **17, "Take down the old cluster".** Task 17.1 only reads: it says whether anybody still needs the old cluster, with
+7. **6, "Migration report"**: the page that says what went where, and what is still open.
+8. **17, "Take down the old cluster".** Task 17.1 only reads: it says whether anybody still needs the old cluster, with
    the names. This version takes nothing down.
 
 **What you type.** For each VM the wizard asks before each change, so somebody has to be at the server. "Delete the
 old disk files?" needs the typed word yes. **Press Enter there, and keep the old files until the VM has worked for some
-days**: they are your way back. The wizard names them later ("Remove the old files that earlier moves kept").
+days**: they are your way back. What step 5 kept can be removed later in step 5 ("Remove the old files that earlier moves
+kept"). What step 16 kept stays on the old cluster: task 17.2 lists it, and this version removes nothing there.
 
 **How long it takes.** A VM is off while its files are copied and then read back once to compare them. This is
 arithmetic with the speed that was measured between two servers of the lab over one port of 1 Gbps (94 MB a second to

@@ -44,7 +44,7 @@ Describe 'The rules of the guard, one by one' {
 
     # Given what the notes, Azure and the directory say of the new cluster, one after another; When the guard asks whether it is formed;
     # Then a note of task 15.5 or a move of step 16 decides alone; without one Azure decides when this window is signed in and Azure
-    # answers, and a deployment that failed, or a plan that was only validated, is no formed cluster; else the directory decides;
+    # shows a deployment, and one that failed, or a plan that was only validated, is no formed cluster; else the directory decides;
     # and when none of them can say it, the cluster counts as formed; So that a cluster that carries VMs is never taken for one
     # that is not there, and a window without a sign-in to Azure can still prepare the first server; As measured by the reasons.
     It 'S-GRD-1: the new cluster counts as formed by a note, by Azure or by the directory, and when nobody can say it' {
@@ -58,7 +58,7 @@ Describe 'The rules of the guard, one by one' {
         Install-HVGuardWorld
         $global:HVGuard.Directory = ''
         foreach ($case in @(@('Deploy', 'Provisioning', $true), @('Deploy', 'Succeeded', $true), @('Deploy', 'Failed', $false),
-                @('Deploy', 'Canceled', $false), @('Validate', 'Succeeded', $false), @('', '', $false))) {
+                @('Deploy', 'Canceled', $false), @('Validate', 'Succeeded', $false))) {
             $global:HVGuard.Azure = @{ Mode = $case[0]; State = $case[1] }
             $global:HVGuard.There = -not $case[2]
             $want = $(if ($case[2]) { "Azure says of its deployment: $($case[1])" } else { '' })
@@ -133,7 +133,7 @@ Describe 'The rules of the guard, one by one' {
         Get-GuardWord -Number 1 | Should -Be 'taken'
         Get-GuardWord -Number 9 | Should -Be 'taken'
         $global:HVGuard.Nodes['OLD-N3'].Tag = ''
-        $could = 'may be the node OLD-N3 of the old cluster AZL-OLD, which does not name the service tag of that node\. Step 17'
+        $could = 'may be the node OLD-N3 of the old cluster AZL-OLD, which does not name the service tag of that node\. This version releases no'
         foreach ($n in 3, 9) { Get-GuardWord -Number $n | Should -Match $could }
         Save-ChapterTwoParameters -Sections ([ordered]@{ prepare = [ordered]@{ namesToday = [ordered]@{ '3' = 'old-n3.corp.example' } } })
         Get-GuardWord -Number 3 | Should -Match 'is the node OLD-N3 of the old cluster AZL-OLD, and has no release'
@@ -142,8 +142,8 @@ Describe 'The rules of the guard, one by one' {
         Get-GuardWord -Number 3 | Should -Be 'taken'
         $global:HVGuard.Nodes['OLD-N3'].Tag = 'ABC1233'
         foreach ($node in 'OLD-N1', 'OLD-N2', 'OLD-N3') { $global:HVGuard.Nodes[$node].On = $false }
-        $lost = 'may be a node of the old cluster AZL-OLD, which could not be read now \(none of its nodes answers\)\. Step 17 releases it'
-        Get-GuardWord -Number 2 | Should -Match "$lost.*If that cluster is gone for good, move its record aside"
+        $lost = 'may be a node of the old cluster AZL-OLD, which could not be read now \(none of its nodes answers\)\. This version releases no server'
+        Get-GuardWord -Number 2 | Should -Match "$lost.*Once it is gone for good, move its record aside"
         $global:HVGuard.Nodes['OLD-N3'].On = $true
         Set-GuardPause -ResumedAt '2026-12-20T11:00:00Z'
         Get-GuardWord -Number 1 | Should -Match 'is the node OLD-N1 of the old cluster AZL-OLD, and has no release'

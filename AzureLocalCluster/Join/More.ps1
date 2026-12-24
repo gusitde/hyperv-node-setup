@@ -89,6 +89,7 @@ function Get-JoinAccountLine {
     $bad = @()
     if ($Join.Account) { $bad += "Active Directory has a computer account $name already, and a server joins with a new one" }
     $do = 'Task 17.8 removes the accounts that an old cluster left. Another one is removed by a person who knows it.'
+    if (-not (Test-ChapterTwoTaskReal -Id '17.8')) { $do = 'A person who knows it removes it from the directory, once nobody needs it any more.' }
     return (New-JoinLine -Id 'N-10' -Bad $bad -Good "it knows no computer $name" -Do $do)
 }
 

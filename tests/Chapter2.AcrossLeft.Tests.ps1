@@ -155,8 +155,9 @@ Describe 'Step 16: whose files stop a move, and when a move that was cut off is 
 
     # Given the record of step 16 holds a move that began and did not end; When the first page is shown; Then the line of
     # step 16 says so and carries the mark !, as step 5 does for its own copies; and once a later run moved that VM and
-    # left nothing open, or the record cannot be read, the line shows how the step ended; So that the VM that is down is
-    # seen before anything is chosen; As measured by the line and the mark of the step.
+    # left nothing open, the line shows how the step ended; and a record that cannot be read is said, because nobody knows
+    # then whether a move is open; So that the VM that is down is seen before anything is chosen; As measured by the line
+    # and the mark of the step.
     It 'S-ACROSS-37: the first page names a move between two clusters that did not end' {
         $line = { @(Get-ChapterTwoPageEntries -State @{} | Where-Object { $_.Key -eq 16 })[0] }
         (& $line).Text | Should -Match 'Step 16 - Move VMs to Azure Local +not run yet'
@@ -177,7 +178,8 @@ Describe 'Step 16: whose files stop a move, and when a move that was cut off is 
             (& $line).Text | Should -Match 'broken off: the move of APP-VM-01 did not end' -Because $open
         }
         [System.IO.File]::WriteAllText((Join-Path (Get-HVFolder) 'HyperV-Node.cluster-moves.json'), 'no json')
-        (& $line).Text | Should -Match 'not run yet'
+        (& $line).Text | Should -Match 'its record of the moves cannot be read: choose this step, it says why'
+        (& $line).Mark | Should -BeExactly 'stopped'
     }
 
     # Given APP-VM-01 has left the care of its cluster; When its copy starts; Then one line says first what a window that

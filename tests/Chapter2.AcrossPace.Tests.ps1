@@ -141,6 +141,7 @@ Describe 'A move by copy hands on what its copy came to' {
         $sum.Back | Should -BeGreaterThan 0
         Mock Copy-MoveFiles { @{ Bytes = [int64]70000; Copy = 2.5; Back = 1.5 } }
         Mock Stop-MoveCopyVM { @{ Was = 'Running' } }
+        Mock Get-MoveCopyStale { }
         Mock Import-MoveCopy { 'said by the import' }
         Mock Complete-MoveCopy { }
         $run = @{ Stage = 'stopping'; Error = ''; Undo = '' }

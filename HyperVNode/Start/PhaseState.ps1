@@ -212,10 +212,16 @@ function Get-PhaseLiveTest {
     return @{ Text = "has work again: the test VM $($Cfg.VMName) is not on this server (done, step ended $($note.at))"; Work = $true }
 }
 
-# Step 5 when the record of the moves holds a move by copy that began and did not end: the line for
-# it, or ''. The record is a file next to the script; the servers are read by the lines of the page.
+# Step 5 when the record of the moves holds a move by copy that began and did not end, or cannot be
+# read: the line for it, or ''. The record is a file next to the script; the servers are read by the
+# lines of the page.
 function Get-PhaseLiveMoves {
-    try { $open = @(Get-MoveCopyOpen -Record (Read-MoveRecord)) } catch { return '' }
+    try {
+        $record = Read-MoveRecord
+        if ("$($record.State)" -eq 'broken') { return $script:MoveRecordUnread }
+        $open = @(Get-MoveCopyOpen -Record $record)
+    }
+    catch { return $script:MoveRecordUnread }
     if ($open.Count -eq 0) { return '' }
     return "broken off: the move by copy of $(@($open | ForEach-Object { "$($_.vm) (began $($_.at))" }) -join ', ') did not end"
 }

@@ -7,7 +7,8 @@
 # For the guard of chapter 2 (S-C2DRY-8 in Chapter2.DryRun.Tests.ps1), which names every command with a changing verb
 # that a part of chapter 2 may call. Own: the wizard's own functions of step 16 and of chapter 1 that carry such a verb
 # and change nothing on a server themselves (they read, build a task, a plan or a row, or write the step's own record).
-$global:HVAcrossOwn = @('Invoke-AcrossScanStep', 'Set-AcrossPlace', 'New-AcrossNode', 'New-MoveTarget', 'Invoke-MoveRead', 'Invoke-AcrossPageStep',
+$global:HVAcrossOwn = @('Set-MoveCopyAsked',
+    'Invoke-AcrossScanStep', 'Set-AcrossPlace', 'New-AcrossNode', 'New-MoveTarget', 'Invoke-MoveRead', 'Invoke-AcrossPageStep',
     'Invoke-AcrossMoveStep', 'Invoke-AcrossVm', 'Invoke-FlowSteps', 'Add-MoveListRow', 'Add-AcrossEntry', 'Add-AcrossResult', 'Set-AcrossEntry',
     'Set-AcrossGoText', 'New-AcrossVmCtx', 'New-AcrossCheckStep', 'New-AcrossCareOffStep', 'New-AcrossGoStep', 'New-AcrossCareOnStep',
     'New-AcrossVerifyStep', 'New-AcrossPutBackStep', 'New-AcrossPlan', 'New-MovePlan', 'Set-MoveCopyPlan', 'Invoke-AcrossCheck',

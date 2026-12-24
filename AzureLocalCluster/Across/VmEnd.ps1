@@ -48,6 +48,18 @@ function Test-AcrossPutBack {
     return (New-StepCheck -Ok ("$($role.State)" -eq 'role') -Good $good -Bad "$($Ctx.Name) has no cluster role in $($Ctx.Scan.From.Name) ($($role.Why))")
 }
 
+# Task V.2 gave the order to remove the role and got an error for an answer, and the cluster does not say now whether the role is there: that
+# is said, with where to look, and returned as the end of the VM's line. Nobody calls such a VM cared for.
+function Write-AcrossCareUnknown {
+    param($Ctx, [string]$Why)
+    $from = "$($Ctx.Scan.From.Name)"
+    $said = "whether $from still cares for it is not known: task V.2 ordered the removal of its role, and its roles could not be read after that"
+    if ($Why) { $said += " ($("$Why".TrimEnd('.')))" }
+    $look = "Look for its role in the cluster: without one $from does not start it again when its node fails"
+    Write-Line 'WARN' "$($Ctx.Name) is on $($Ctx.Node.Name); $said. $look."
+    return "; $said"
+}
+
 # For a VM that is still on its node after its role was removed, by this run or by an earlier one that was cut off: reads
 # its role, and when it has none, says so and asks task R.1 at once. Returns the end of its result: '' when it has its role, else what became of it.
 function Restore-AcrossCare {
@@ -57,6 +69,7 @@ function Restore-AcrossCare {
     $vm = Get-MoveVM -Id $Ctx.Id -Fqdn "$($Ctx.Node.Fqdn)"
     $role = Get-MoveRoleState -Cluster "$($Ctx.Scan.From.Address)" -Id $Ctx.Id -Vm $vm
     if ("$($role.State)" -eq 'role') { return '' }
+    if ("$($role.State)" -ne 'none' -and -not $Ctx.RoleGone -and -not $Ctx.RoleLost) { return (Write-AcrossCareUnknown -Ctx $Ctx -Why "$($role.Why)") }
     Write-Line 'WARN' "$($Ctx.Name) is on $($Ctx.Node.Name) WITHOUT the care of ${from}: $(Get-AcrossRoleWhy -Ctx $Ctx)."
     $flow = Invoke-FlowSteps -Title "Put $($Ctx.Name) back under the care of $from" -Steps @(New-AcrossPutBackStep -Ctx $Ctx) -Ctx $Ctx
     if ([int]$flow.Exit -eq 0) { return "; it is back under the care of $from$(Get-AcrossNotSetEnd -Ctx $Ctx)" }

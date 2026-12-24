@@ -46,6 +46,7 @@
         'Move/CopyCards.ps1',
         'Move/CopyFiles.ps1',
         'Move/CopyMark.ps1',
+        'Move/CopyNow.ps1',
         'Move/CopyPlan.ps1',
         'Move/CopyRun.ps1',
         'Move/CopyUndo.ps1',

@@ -53,7 +53,7 @@ Describe 'The list of what the old cluster left' {
         @($global:HVPrompts).Count | Should -Be 0
         @(Get-HVChangeCalls) | Should -BeNullOrEmpty
         $said = $global:HVConsole -join "`n"
-        $said | Should -Match '3 x Machine record AZL-N1, AZL-N2, AZL-N3 +resource group rg-azl-old +removed by task 17\.7'
+        $said | Should -Match '3 x Machine record AZL-N1, AZL-N2, AZL-N3 +resource group rg-azl-old +for task 17\.7 \(dry run\)'
         $said | Should -Match 'Witness azloldwitness: LEFT TO YOU: no other user found in the 3 subscription\(s\) that your'
     }
 

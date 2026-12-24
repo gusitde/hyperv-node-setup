@@ -127,7 +127,9 @@ function Get-CatchUpExtraRows {
     if ($Cluster.Problems.Address) { Get-ClusterRow -Read 'Address' -Value "not read: $($Cluster.Problems.Address)" }
     if ($Cluster.Problems.More) { return (Get-ClusterRow -Read 'Witness, address, time' -Value "not read: $($Cluster.Problems.More)") }
     Get-ClusterRow -Read 'Address of the cluster' -Value "$($Cluster.More.Address)"
-    if ("$($Cluster.More.Witness)") { Get-ClusterRow -Read 'Account of the witness' -Value "$($Cluster.More.Witness)" }
+    $witness = "$($Cluster.More.Witness)"
+    if (-not $witness) { $witness = 'none: it has no witness in Azure' }
+    Get-ClusterRow -Read 'Account of the witness' -Value $witness
     $time = @(Get-CatchUpTimeServers -More $Cluster.More) -join ', '
     if (-not $time) { $time = 'the domain' }
     Get-ClusterRow -Read 'Time from' -Value $time

@@ -64,6 +64,16 @@ function Get-DownListLooked {
     foreach ($server in @($Old.Servers)) { "machine:$($server.Name)" }
 }
 
+# Says below the table which of its tasks are a dry run in this version: nobody may think that the wizard takes these things away.
+function Write-DownListDry {
+    param([object[]]$Entries)
+    $tasks = @($Entries | Where-Object { $_ -and "$($_.says)" -eq 'remove' -and -not "$($_.goneAt)" } | ForEach-Object { "$($_.task)" } | Sort-Object -Unique)
+    $dry = @($tasks | Where-Object { -not (Test-ChapterTwoTaskReal -Id $_) })
+    if ($dry.Count -eq 0) { return }
+    Write-ChapterTwoWrapped -Status 'WARN' -Text ("Dry run in this version: task $($dry -join ', '). The wizard removes nothing of this list. It is for the " +
+        'people who run Azure, the directory and the DNS: they take each thing away once nobody needs the old cluster any more.')
+}
+
 # The work of the task: reads, writes, and shows what stands on the list. For a cluster that was deployed from Azure it writes the page as well.
 function Write-DownListStep {
     param($Ctx, $Step)
@@ -76,6 +86,7 @@ function Write-DownListStep {
     $all = @(Save-DownListRead -Read $read)
     $down.Listed = $true
     Write-Table @(Get-DownListRows -Entries $all)
+    Write-DownListDry -Entries $all
     foreach ($text in @(Get-DownListReasons -Entries $all)) { Write-ChapterTwoWrapped -Status 'INFO' -Text $text }
     foreach ($text in $Step.Data.Doubts) { Write-ChapterTwoWrapped -Status 'WARN' -Text "NOT CHECKED: $text" }
     if ($down.Kind -ne 'azure') { return }

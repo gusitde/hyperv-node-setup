@@ -152,6 +152,7 @@
         'Install/RunStep.ps1',
         'Install/Serve.ps1',
         'Install/ShutStep.ps1',
+        'Install/ShutWho.ps1',
         'Install/Types.ps1',
         'Join/AzureLines.ps1',
         'Join/AzureStep.ps1',

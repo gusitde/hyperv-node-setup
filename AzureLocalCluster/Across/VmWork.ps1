@@ -91,6 +91,7 @@ function Invoke-AcrossCheck {
     $plan = New-AcrossPlan -Ctx $Ctx -Vm $vm
     $Ctx.Reasons = @(Get-AcrossCheckReasons -Ctx $Ctx -Plan $plan)
     $Ctx.Plan = $plan
+    Set-MoveCopyAsked -Plan $plan -State $Ctx.StateBefore
     Set-AcrossCarried -Ctx $Ctx
     Write-AcrossPlan -Ctx $Ctx
     if ($Ctx.Reasons.Count -eq 0) { Read-AcrossNetBefore -Ctx $Ctx }
@@ -118,12 +119,14 @@ function Set-AcrossEntry {
 }
 
 # The work of task V.2: the entry of the record first, then the role is removed, and Hyper-V on the node is waited
-# for until it shows the VM as no longer clustered.
+# for until it shows the VM as no longer clustered. From the order on, the VM counts as one whose role is removed: when the order
+# ends with an error, the end of the VM's tasks reads whether the role is still there (Restore-AcrossCare).
 function Invoke-AcrossCareOff {
     param($Ctx)
     Set-AcrossEntry -Ctx $Ctx
-    Remove-ClusterVMGroup -Cluster "$($Ctx.Scan.From.Address)" -Id $Ctx.Id
     $Ctx.RoleRemoved = $true
+    Remove-ClusterVMGroup -Cluster "$($Ctx.Scan.From.Address)" -Id $Ctx.Id
+    $Ctx.RoleGone = $true
     $late = Wait-MoveUnclustered -Id $Ctx.Id -Fqdn "$($Ctx.Node.Fqdn)" -Name $Ctx.Name
     if ($late) { throw $late }
 }
@@ -143,7 +146,7 @@ function Test-AcrossCareOff {
 
 # Why the move is not begun now although task V.1 found nothing against it, or '': the question of a task waits for as long as
 # nobody answers it, and both clusters go on. Read right before the VM is shut down: both nodes take part, and the VM is on its
-# node, alone, and in no cluster's care.
+# node, alone, in no cluster's care, in the state and with the disks that task V.1 read (Get-MoveCopyChanged).
 function Get-AcrossGoStop {
     param($Ctx)
     $scan = $Ctx.Scan
@@ -153,9 +156,11 @@ function Get-AcrossGoStop {
     $where = Find-AcrossVm -Scan $scan -Id $Ctx.Id
     $places = @(Get-MovePlaces -Where $where)
     if ($places.Count -ne 1 -or "$($places[0])" -ne "$($Ctx.Node.Name)" -or @($where.Unread | Where-Object { $_ }).Count -gt 0) {
-        $why += "$($Ctx.Name) is $(Get-MoveWhereText -Where $where) now$(Get-AcrossMuteEnd -Where $where)"
+        return ((@($why) + @("$($Ctx.Name) is $(Get-MoveWhereText -Where $where) now$(Get-AcrossMuteEnd -Where $where)")) -join '; ')
     }
-    elseif ([bool](Get-MoveVM -Id $Ctx.Id -Fqdn "$($Ctx.Node.Fqdn)").IsClustered) { $why += "$($Ctx.Name) has a cluster role again" }
+    $vm = Get-MoveVM -Id $Ctx.Id -Fqdn "$($Ctx.Node.Fqdn)"
+    if ([bool]$vm.IsClustered) { $why += "$($Ctx.Name) has a cluster role again" }
+    $why += @(Get-MoveCopyChanged -Plan $Ctx.Plan -Vm $vm | Where-Object { $_ })
     return ($why -join '; ')
 }
 

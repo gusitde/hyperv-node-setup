@@ -37,7 +37,8 @@ Describe 'Step 18, task 18.2: the server that joins is compared with the cluster
     # old computer account with its name, and less memory and fewer cores; and then the same server with an entry of step 17 that says
     # cleared; When task 18.2 compares it with the cluster; Then the five faults are MISSING with the values of the node and of the
     # server, its size is a warning alone, and with the entry its line reads free; So that no change is made for a join that must not
-    # happen; As measured by exactly five lines that are MISSING, one that names step 17 and one that names task 17.8, one warning, the exit
+    # happen; As measured by exactly five lines that are MISSING, what to do for a server of an old cluster and for an old account in a version
+    # whose tasks 17.6 and 17.8 are a dry run (neither line names such a task as the one that does it), one warning, the exit
     # code 1, and the list and the record of steps 18 and 17, which are as before.
     It 'S-ADD-10: a server with five faults has five lines that are MISSING, each with both values, and its memory is only told' {
         [System.IO.File]::Delete((Get-GuardFilePath -Kind 'takedown'))
@@ -55,11 +56,13 @@ Describe 'Step 18, task 18.2: the server that joins is compared with the cluster
         @($global:HVLines | Where-Object { $_ -match '^FAIL N-\d+ MISSING: ' }).Count | Should -Be 5
         @($global:HVLines | Where-Object { $_ -match '^WARN (?!checked: 5 of 10)' }).Count | Should -Be 1
         $text = Get-JoinSaid
-        $text | Should -Match 'FAIL N-2 MISSING: AZN-02 \(service tag ABC1232\) is the node OLD-N2 of the old cluster AZL-OLD, and has no release\. Step 17'
+        $text | Should -Match ('FAIL N-2 MISSING: AZN-02 \(service tag ABC1232\) is the node OLD-N2 of the old cluster AZL-OLD, and has no release\. ' +
+            'This version releases no server of an old cluster that still stands')
         $text | Should -Match 'FAIL N-3 MISSING: it has 5 x HDD 1118 GB; 2 x SSD 373 GB, and AZN-01 gives the pool 6 x HDD 1118 GB; 2 x SSD 373 GB\.'
         $text | Should -Match 'FAIL N-4 MISSING: its port Port2 runs at 1 Gbit/s, that of AZN-01 at 10 Gbit/s\.'
         $text | Should -Match 'FAIL N-5 MISSING: its storage port Port4 holds the address 10\.71\.1\.7\.'
-        $text | Should -Match 'FAIL N-10 MISSING: Active Directory has a computer account AZN-02 already, and a server joins with a new one\. Task 17\.8'
+        $text | Should -Match ('FAIL N-10 MISSING: Active Directory has a computer account AZN-02 already, and a server joins with a new one\. A person ' +
+            'who knows it removes it from the directory, once nobody needs it any more\.')
         $text | Should -Match 'WARN AZN-02 has 256 GB of memory, AZN-01 has 512 GB; and 32 processor cores, AZN-01 has 64\. The join is possible\.'
         [System.IO.File]::Exists((Get-GuardFilePath -Kind 'takedown')) | Should -BeFalse
         [System.IO.File]::Exists((Get-GuardFilePath -Kind 'join')) | Should -BeFalse

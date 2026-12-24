@@ -59,7 +59,8 @@ function Get-MoveGoText {
 # The VM at the source of the plan, read now. Returns '' or why the move cannot start: it is not
 # there any more, or it runs now while this run has no yes to move running VMs (for a move by
 # copy: to shut them down). For a copy plan it also reads whether the VM takes a shut-down from
-# outside now (Plan.Hard: it does not, the move can only turn it off).
+# outside now (Plan.Hard: it does not, the move can only turn it off), and notes what the question is
+# about (Set-MoveCopyAsked): the move compares it with the VM once the answer is there.
 function Get-MoveLiveNow {
     param($Ctx)
     $vm = Get-MoveVM -Id $Ctx.Id -Fqdn "$($Ctx.Plan.From)"
@@ -68,6 +69,7 @@ function Get-MoveLiveNow {
     $runs = ("$($vm.State)" -eq 'Running')
     $Ctx.Plan.Vm = $vm
     $Ctx.Plan.Hard = $false
+    if ($copy) { Set-MoveCopyAsked -Plan $Ctx.Plan -State "$($vm.State)" }
     if ($runs -and $Ctx.Run.Live -ne 'yes') {
         if ($copy) { return 'it runs now, and this run has no yes to shut running VMs down' }
         return 'it runs now, and this run has no yes to move running VMs'

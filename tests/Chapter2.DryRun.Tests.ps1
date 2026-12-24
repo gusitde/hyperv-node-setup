@@ -134,7 +134,7 @@ Describe 'Chapter 2 as a dry run' {
             'Invoke-InstallShutStep', 'Invoke-InstallShutInside', 'Invoke-ChapterTwoAlone', 'Clear-FormServerTag', 'Clear-FormPortsTag',
             'Set-InstallShutPlan', 'Invoke-InstallMediaStep', 'Set-InstallMediaPlan', 'Invoke-InstallRunStep', 'Set-InstallRunPlan',
             'Set-InstallShutRead', 'Set-InstallShutBlind', 'Invoke-ChapterTwoOnNewServer', 'Set-NewSettingsPlan', 'Invoke-NewSettingsStep',
-            'Set-NewDrivesPlan', 'Invoke-NewDrivesStep', 'Invoke-NewVerifyStep', 'Set-NewArcPlan', 'Invoke-NewArcStep',
+            'Set-NewDrivesPlan', 'Invoke-NewDrivesStep', 'Invoke-NewVerifyStep', 'Set-NewArcPlan', 'Invoke-NewArcStep', 'Set-InstallShutOff',
             'Reset-WindowContext', 'Reset-ChapterTwoInstallFiles', 'Reset-ChapterTwoInstallLeft', 'Reset-InstallServerStarted',
             'Reset-InstallServerDone', 'Set-FormDirectoryPlan', 'Invoke-FormDirectoryStep', 'Invoke-FormDirectoryTool',
             'New-FormDirectoryObjects', 'Set-FormAzurePlan', 'Invoke-FormAzureStep', 'New-FormVault', 'Add-FormRole', 'Add-FormRoles',

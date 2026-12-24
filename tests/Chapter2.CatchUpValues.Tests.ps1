@@ -180,9 +180,9 @@ Describe 'The guard of steps 13 and 14 after the catch-up' {
         $global:HVGuard.There = $false
         Get-GuardSays 2 | Should -Be ''
         Set-GuardNoted
-        Get-GuardSays 2 | Should -Match 'is the node OLD-N2 of the old cluster AZL-OLD, and has no release\. Step 17 releases it'
+        Get-GuardSays 2 | Should -Match 'is the node OLD-N2 of the old cluster AZL-OLD, and has no release\. This version releases no server'
         foreach ($name in 'OLD-N1', 'OLD-N2', 'OLD-N3') { $global:HVGuard.Nodes[$name].On = $false }
-        Get-GuardSays 2 | Should -Match 'which could not be read now .* If that cluster is gone for good, say so in the catch-up \(letter C on the first page\)'
+        Get-GuardSays 2 | Should -Match 'which could not be read now .* Once it is gone for good, say so in the catch-up \(letter C on the first page\)'
         Save-ChapterTwoParameters -Sections ([ordered]@{ oldCluster = [ordered]@{ name = ''; node = '' } })
         Get-GuardSays 2 | Should -Be ''
     }

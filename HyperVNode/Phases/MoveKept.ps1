@@ -77,12 +77,14 @@ function Get-MoveKeptWhy {
 }
 
 # Why the kept files of an entry are not even looked at: they are on a node that step 5 does not use now, or on a
-# node of another cluster than the one that this run works with (Test-MoveFromHere): nothing is wrong with that node.
+# node of another cluster than the one that this run works with (Test-MoveFromHere): nothing is wrong with that node. A run with that
+# other cluster offers them only while the VM is on this server: it does not find a VM that went on from here to a third system.
 function Get-MoveKeptElsewhere {
     param($Run, $Entry)
     if (Test-MoveFromHere -Run $Run -Entry $Entry) { return "its old files are on $($Entry.from), and step 5 cannot use that node now" }
     return ("its old files are on $($Entry.from), a node of another cluster than $($Run.Cluster), which this run works with: to remove them, " +
-        "choose step 5 again with the cluster of $($Entry.from)")
+        "choose step 5 again with the cluster of $($Entry.from) while $($Entry.vm) is still on this server. Once it has moved on, they are " +
+        'removed there by hand')
 }
 
 # What the clean-up knows of one entry: @{ Entry; Fqdn; Side; Other; Files; Gone; Why }. $Seen: see Get-MoveKeptUsedNow.

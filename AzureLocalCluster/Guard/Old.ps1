@@ -117,18 +117,30 @@ function Get-GuardOldNodes {
     return $nodes
 }
 
+# How a server of an old cluster gets free, in words: by the release of step 17, or, in a version whose task 17.6 is a dry run, once that cluster
+# is gone. $Unread: the cluster could not be read, so it may be gone already.
+function Get-GuardFreeDo {
+    param($Old, [switch]$Unread)
+    if (-not (Test-ChapterTwoTaskReal -Id '17.6')) {
+        return "This version releases no server of an old cluster that still stands (task 17.6 is a dry run). Once it is gone for good, $($Old.Gone)"
+    }
+    $do = 'Step 17 releases it once every VM has left the old cluster'
+    if ($Unread) { $do = "$do. If that cluster is gone for good, $($Old.Gone)" }
+    return $do
+}
+
 # Why a server without a release is refused for one old cluster, or ''. $Ask.Doubt is set when the reason is that nobody can say it.
 function Get-GuardNodeStop {
     param($Ask, $Old)
     $name = Get-GuardNameToday -Tag $Ask.Tag
     $free = @($Old.Paused | Where-Object { -not $Ask.Formed })
     if ($name -and $free -contains $name) { return '' }
-    $do = 'Step 17 releases it once every VM has left the old cluster'
+    $do = Get-GuardFreeDo -Old $Old
     try { $nodes = @(Get-GuardOldNodes -Cluster $Old.Name) }
     catch {
         $Ask.Doubt = $true
-        $gone = "If that cluster is gone for good, $($Old.Gone)"
-        return "$($Ask.Who) may be a node of the old cluster $($Old.Name), which could not be read now ($(Get-GuardProblem -Problem $_)). $do. $gone"
+        $why = "which could not be read now ($(Get-GuardProblem -Problem $_))"
+        return "$($Ask.Who) may be a node of the old cluster $($Old.Name), $why. $(Get-GuardFreeDo -Old $Old -Unread)"
     }
     foreach ($node in $nodes) {
         if ($free -contains $node.Name) { continue }
@@ -165,7 +177,7 @@ function Get-GuardReadAge {
 
 # Why a server is refused although step 17 released it, or ''. Every other old node counts as empty only when it was read now without a
 # VM, when its own release says that it is cleared, or when it is a node of the new cluster by now. The server itself is read by its old
-# name when the caller has not read it.
+# name when the caller has not read it; when it is a node of another cluster than the released one by now, the release does not count.
 function Get-GuardReleaseStop {
     param($Ask)
     $list = Read-GuardFile -Kind 'takedown'
@@ -179,6 +191,8 @@ function Get-GuardReleaseStop {
     if (-not $facts) { try { $facts = Get-ChapterTwoServerFacts -Server $Ask.Release.Name } catch { $facts = $null } }
     if ("$($facts.Tag)" -eq $Ask.Tag) {
         if ([int]$facts.VMs -gt 0) { return "$($Ask.Who) has $($facts.VMs) VM(s) now. They are moved or removed first" }
+        $of = Get-ChapterTwoClusterOf -Server "$($facts.Name)"
+        if ($of -and $of -ne "$($list['cluster'].name)") { return "$($Ask.Who) was released, and is a node of the cluster $of by now, which runs" }
         Set-GuardRelease -Tag $Ask.Tag -Read
         return ''
     }

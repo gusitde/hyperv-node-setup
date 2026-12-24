@@ -80,37 +80,42 @@
                 'SWITCHES THE SERVER OFF'
             )
             What = @(
-                'the server is switched off through its iDRAC, after its service tag was typed. Before the',
-                'question the server is read once more, under the name it had when step 13 read it. A server',
-                'that still has VMs, a node of the new cluster, and a node of an old cluster that is neither',
-                'paused (step 11) nor released (step 17), are never switched off from here; a name that now',
-                'reaches another server fails the task. A system that answers is asked to shut down, and the',
-                'task waits, ten minutes at most. When it is still on then (a person signed in to it can hold',
-                'the request), its service tag is asked again, and Windows is told from inside to close its',
-                'programs, sign out who is signed in and shut down, as from its own menu: no power cut;',
-                'without that tag it is left running. Just before, the server proves once more that it has',
-                'that service tag and no VM; one that does not is not shut down, and the task fails. A remote',
-                'session that breaks as Windows goes down is no failure: the power of the server decides. The',
-                'same read tells which of the disks of the server is the boot mirror, and the number is kept:',
-                'the install goes to that disk. A system that does not answer cannot be read: the task shows',
-                'a picture of its screen, says that nobody read it, and asks it to shut down all the same; it',
-                'is not forced either, because it may still carry VMs. One case alone ends in a hard',
-                'switch-off, two minutes after the server was asked: within the last day an install of this',
-                'wizard began on the server and has not ended. It began when Windows Setup read the system',
-                'image, which it does only after the old system was cleaned from the boot mirror: what runs',
-                'there is the installer. A server that is off is left as it is.'
+                'the server is switched off through its iDRAC, after its service tag was typed. Before',
+                'the question the server is read once more, under the name it had when step 13 read it,',
+                'or else under the name that its iDRAC gives the system: somebody can have put another',
+                'one on it since then, and what step 11 or step 17 did for the old one does not count for',
+                'that. A server that still has VMs, a node of the new cluster, and a node of an old',
+                'cluster that is neither paused (step 11) nor released (step 17), are never switched off',
+                'from here; a name that now reaches another server fails the task. A system that answers',
+                'is asked to shut down, and the task waits, ten minutes at most. When it is still on then',
+                '(a person signed in to it can hold the request), its service tag is asked again, and',
+                'Windows is told from inside to close its programs, sign out who is signed in and shut',
+                'down, as from its own menu: no power cut; without that tag it is left running. Just',
+                'before, the server proves once more that it has that service tag and no VM; one that',
+                'does not is not shut down, and the task fails. A remote session that breaks as Windows',
+                'goes down is no failure: the power of the server decides. The same read tells which of',
+                'the disks of the server is the boot mirror, and the number is kept: the install goes to',
+                'that disk. A system that does not answer cannot be read: the task shows a picture of its',
+                'screen, says that nobody read it, and asks it to shut down all the same; it is not',
+                'forced either, because it may still carry VMs. One case alone ends in a hard switch-off,',
+                'two minutes after the server was asked: within the last day an install of this wizard',
+                'began on the server and has not ended. It began when Windows Setup read the system',
+                'image, which it does only after the old system was cleaned from the boot mirror: what',
+                'runs there is the installer. A server that is off is left as it is; when its iDRAC names',
+                'another system than step 13 read, its service tag is asked all the same, for the tasks',
+                'after this one erase that system.'
             )
             Why = @(
-                'the install starts the server from the install image, and that is done from a server that is',
-                'off. From here on a node that step 11 paused is down in its old cluster. It stays a member',
-                'of it: Azure Local takes no node out of a system.'
+                'the install starts the server from the install image, and that is done from a server',
+                'that is off. From here on a node that step 11 paused is down in its old cluster. It',
+                'stays a member of it: Azure Local takes no node out of a system.'
             )
             Risk = @(
-                'the server is off until task 14.5 has installed it. Until then its old system is still on',
-                'its boot mirror, and starts again when the server is switched on. For a system that does not',
-                'answer, look at the picture of its screen before you type its service tag: nobody read what',
-                'it carries. The shutdown from inside closes the programs of the server without saving what',
-                'is open in them (shutdown /f), and signs out who is signed in.'
+                'the server is off until task 14.5 has installed it. Until then its old system is still',
+                'on its boot mirror, and starts again when the server is switched on. For a system that',
+                'does not answer, look at the picture of its screen before you type its service tag:',
+                'nobody read what it carries. The shutdown from inside closes the programs of the server',
+                'without saving what is open in them (shutdown /f), and signs out who is signed in.'
             )
             Command = 'iDRAC: ComputerSystem.Reset (GracefulShutdown); GET power until Off; else shutdown /s /f'
             Shows = @()

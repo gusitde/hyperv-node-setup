@@ -40,15 +40,19 @@ function Get-AcrossAbout {
 # The time of the move of one VM for the page, or that nothing was measured on this way yet.
 function Get-AcrossTimeText {
     param($Pace, $GB)
+    if ($null -eq $GB) { return 'not known: its size could not be read' }
     if (-not $Pace) { return 'not known yet' }
     return (Get-AcrossAbout -Seconds (Get-AcrossTimeOf -Pace $Pace -GB $GB))
 }
 
-# What is said about the time of these VMs, as sentences ($Word: 'can move' or 'are marked'). Without a measure: how to get one.
+# What is said about the time of these VMs, as sentences ($Word: 'can move' or 'are marked'). Without a measure: how to get one. A VM whose
+# size could not be read is in no sum: it is named, for it takes its time too.
 function Get-AcrossPaceSaid {
     param($Scan, [object[]]$Rows, [string]$Word)
-    $list = @($Rows | Where-Object { $_ } | ForEach-Object { @{ Name = "$($_.name)"; GB = [double]$_.usedGB } })
-    if ($list.Count -eq 0) { return @() }
+    $list = @($Rows | Where-Object { $_ -and $null -ne $_.usedGB } | ForEach-Object { @{ Name = "$($_.name)"; GB = [double]$_.usedGB } })
+    $blind = "$(Get-CatchUpUnsized -Rows $Rows)"
+    if ($blind) { $blind = "$($blind.Substring(0, 1).ToUpperInvariant())$($blind.Substring(1)): the time of that move is not told." }
+    if ($list.Count -eq 0) { return @($blind | Where-Object { $_ }) }
     $way = "from $($Scan.From.Name) to $($Scan.To.Name)"
     $pace = Get-AcrossPace -Scan $Scan
     if (-not $pace) {
@@ -61,7 +65,8 @@ function Get-AcrossPaceSaid {
     foreach ($one in $list) { $size += $one.GB; $time += Get-AcrossTimeOf -Pace $pace -GB $one.GB }
     return @("The $($list.Count) VM(s) that $Word have $(Format-GB $size) on disk. One after the other, their moves take $(Get-AcrossAbout -Seconds $time).",
         "Each VM is off during its own move only. The longest: $($long.Name) with $(Format-GB $long.GB), $(Get-AcrossTimeText -Pace $pace -GB $long.GB).",
-        "Told from the last $($pace.Count) move(s) $way`: $(Format-Number ($pace.Rate / 1MB)) MB/s for the copy and its read back together.")
+        "Told from the last $($pace.Count) move(s) $way`: $(Format-Number ($pace.Rate / 1MB)) MB/s for the copy and its read back together.",
+        $blind | Where-Object { $_ })
 }
 
 # Writes these sentences.

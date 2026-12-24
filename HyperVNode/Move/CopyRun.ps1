@@ -186,7 +186,7 @@ function Remove-MoveCopyOld {
     }
 }
 
-# After the VM is registered at the destination: it is taken off the source (its registration; the
+# After the VM is registered at the destination: it is taken off the source (Remove-MoveCopySource: the
 # copy at the destination is the VM now), started again when it ran before, and its old disk files
 # at the source are removed, or kept when the run asked for it (Remove-MoveCopyOld). The files are
 # noted in the plan as soon as the VM is off its source, whatever the run answered: they are a second
@@ -195,11 +195,7 @@ function Complete-MoveCopy {
     param($Plan, $Cfg, $Stop, [object[]]$List)
     $name = "$($Plan.Row.name)"
     $from = Get-MoveSideText -Plan $Plan -Side 'from'
-    try { Remove-VM -VM $Stop.Vm -Force -ErrorAction Stop }
-    catch {
-        throw ("$name is registered at the destination, but it could not be taken off $from ($(Get-MoveErrorLine $_)): " +
-            "it is on both now, off. Remove it on $from.")
-    }
+    Remove-MoveCopySource -Plan $Plan -Cfg $Cfg -Stop $Stop -List $List
     Set-MovePlanKept -Plan $Plan -List $List
     try { if ($Stop.Ran) { Start-MoveCopyVM -Plan $Plan -Cfg $Cfg -Beat $Stop.Beat } }
     catch {
@@ -210,9 +206,9 @@ function Complete-MoveCopy {
 }
 
 # Before the VM is shut down: what can be known now is checked now, so that no VM is shut down for
-# a move that cannot be made, and last a planned VM of its id at the destination is said and only
-# discarded after a yes (Confirm-MoveCopyPlanned). Returns the files to copy. Throws with nothing
-# moved.
+# a move that cannot be made, then a planned VM of its id at the destination is said and only
+# discarded after a yes (Confirm-MoveCopyPlanned), and last the VM is still the one that the question
+# was about (Get-MoveCopyChanged). Returns the files to copy. Throws with nothing moved.
 function Get-MoveCopyReady {
     param($Plan, $Cfg)
     $vm = Get-MoveCopyVM -Plan $Plan -Side 'from'
@@ -221,10 +217,13 @@ function Get-MoveCopyReady {
     catch { throw "$((Get-MoveErrorLine $_).TrimEnd('.')). Nothing was moved." }
     Assert-MoveFolderNow -Plan $Plan
     Confirm-MoveCopyPlanned -Plan $Plan -Cfg $Cfg
+    $since = Get-MoveCopyChanged -Plan $Plan -Vm (Get-MoveCopyVM -Plan $Plan -Side 'from')
+    if ($since) { throw "$since. Nothing was moved: choose the move again." }
     return $list
 }
 
-# The tasks of a move by copy once its mark is written: the shut-down, the copy, the registration at
+# The tasks of a move by copy once its mark is written: the shut-down, the copy, a look at the source (a VM that was
+# started there meanwhile is not the copy any more: Get-MoveCopyStale), the registration at
 # the destination, and the end at the source. $Run.Stage says how far it got (for the lines of a copy
 # that is broken off). Returns the seconds from its shut-down until it was started again (or
 # registered, for a VM that was off). Throws when it fails; up to the registration nothing was
@@ -234,16 +233,21 @@ function Invoke-MoveCopySteps {
     param($Plan, $Cfg, [object[]]$List, $Run)
     $watch = [System.Diagnostics.Stopwatch]::StartNew()
     $stop = Stop-MoveCopyVM -Plan $Plan -Cfg $Cfg -Run $Run
+    $name = "$($Plan.Row.name)"
     $Run.Stage = 'copying'
     try {
-        Write-Line 'INFO' "The copy of $($Plan.Row.name) to $(Get-MoveSideText -Plan $Plan -Side 'to') starts now. Leave this window open until it has ended."
+        Write-Line 'INFO' "The copy of $name to $(Get-MoveSideText -Plan $Plan -Side 'to') starts now. Leave this window open until it has ended."
+        Write-Line 'INFO' "Nobody may start $name on $(Get-MoveSideText -Plan $Plan -Side 'from') meanwhile: the move would end with nothing moved."
+        Write-Line 'INFO' 'Do not click into this window: Windows holds the copy while text is marked in it. Esc lets it go on.'
         $Run.Sum = Copy-MoveFiles -List $List -Cfg $Cfg
+        $stale = Get-MoveCopyStale -Plan $Plan -Cfg $Cfg -List $List
+        if ($stale) { throw $stale }
         $Run.Stage = 'importing'
         $null = Import-MoveCopy -Plan $Plan -List $List
     }
     catch {
         $Run.Error = (Get-MoveErrorLine $_).TrimEnd('.')
-        $Run.Undo = Undo-MoveCopy -Plan $Plan -Cfg $Cfg -Stop $stop -List $List
+        $Run.Undo = Undo-MoveCopy -Plan $Plan -Cfg $Cfg -Stop $stop -List $List -Importing:($Run.Stage -eq 'importing')
         throw "$($Run.Error). $($Run.Undo)"
     }
     $Run.Stage = 'imported'

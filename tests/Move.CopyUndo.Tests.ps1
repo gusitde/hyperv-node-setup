@@ -12,6 +12,10 @@ BeforeAll {
     $script:Cfg = @{ SettleSeconds = 0; PollSeconds = 1 }
     function script:New-HVPlanned { param([string]$Class = 'Msvm_PlannedComputerSystem')
         [pscustomobject]@{ Name = $script:Id.ToUpper(); CimSystemProperties = [pscustomobject]@{ ClassName = $Class } } }
+    # The VM at its source is off, as its copy found it; at the destination there is none.
+    function script:Set-UndoSource {
+        Mock Get-MoveCopyVM { if ($Side -eq 'from') { [pscustomobject]@{ Name = 'APP-COPY03'; State = 'Off'; ConfigurationLocation = 'C:\VMs\APP-COPY03' } } }
+    }
     function script:New-UndoPlan {
         $row = [pscustomobject]@{ name = 'APP-COPY03'; id = $script:Id; startAction = 'StartIfRunning'; files = @(); cards = @() }
         New-MovePlan -Row $row -Vm ([pscustomobject]@{ State = 'Running' }) -From '' -FromLabel '' -To $script:Node -ToLabel 'AZL-N1' -Folder $script:Folder
@@ -61,6 +65,7 @@ Describe 'A planned VM that a move by copy leaves at the destination' {
     #   As measured by the calls of Get-CimInstance and Invoke-CimMethod, their order against the removal and the start, and the error.
     It 'S-COPYUNDO-1: a failed copy discards the planned VM at the destination and reads back that it is gone' {
         $global:HVPlannedOn[$script:Node] = @()
+        Set-UndoSource
         Mock Stop-MoveCopyVM { @{ Ran = $true; Vm = [pscustomobject]@{ Name = 'APP-COPY03' }; Beat = '' } }
         Mock Copy-MoveFiles { }
         Mock Compare-VM { if ($Register) { $global:HVPlannedOn[$script:Node] = @(New-HVPlanned); return @{ VM = 'planned' } }
@@ -233,7 +238,7 @@ Describe 'A planned VM that a move by copy leaves at the destination' {
             Should -Be 1
 
         $global:HVRefuse = $true; $global:HVOrder = @(); $global:HVPlannedOn[$script:Node] = @(New-HVPlanned)
-        Mock Get-MoveCopyVM { [pscustomobject]@{ Name = 'APP-COPY03'; ConfigurationLocation = 'C:\VMs\APP-COPY03' } }
+        Set-UndoSource
         Mock Get-MoveCopyList { @(@{ Kind = 'configuration'; Leaf = 'A1B2.vmcx' }) }
         Mock Assert-MoveFolderNow { }
         Set-HVAnswers @('y')

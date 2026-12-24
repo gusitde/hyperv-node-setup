@@ -37,6 +37,15 @@ function Get-CatchUpClusterSection {
     return (Join-CatchUpSection -Old $File.cluster -New $values)
 }
 
+# What is said of the planned witness when the cluster was read and has none in Azure, or ''. The plan is not wrong then, and it stays: a
+# cluster of one server needs no witness, and task 18.5 makes the planned account when a second server joins.
+function Get-CatchUpNoWitness {
+    param($File, $New)
+    $planned = "$($File.cluster.witness)"
+    if (-not $planned -or -not $New.More -or "$($New.More.Witness)") { return '' }
+    return "$($New.Name) has no witness in Azure. The planned account $planned stays in the file: a cluster needs a witness from two servers on."
+}
+
 # The planned server that each server of the cluster is, by the name of the server: first by the service tags, then, among the rest, by
 # the names (Test-CatchUpSame). A server that the plan does not have is not in the table.
 function Get-CatchUpPlans {
