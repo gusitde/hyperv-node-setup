@@ -100,14 +100,15 @@ function Write-AcrossEndTable {
     Write-Line 'INFO' "The record of these moves: $(Get-AcrossRecordPath)"
 }
 
-# The work of task 16.4: the lists, what earlier runs left (the last lines before the window of the marking opens), the
-# marking, the questions of the run, then each marked VM through its tasks, and the lines of the run.
+# The work of task 16.4: the lists, what earlier runs left (read again, for the scan may be some time ago: the last lines before the
+# window of the marking opens), the marking, the questions of the run, then each marked VM through its tasks, and the lines of the run.
 function Invoke-AcrossMoveStep {
     param($Ctx, $Step)
     $scan = $Ctx.Across
     $run = @{ Scan = $scan; Cfg = (Get-AcrossSettings); Chosen = @{}; Results = @() }
     $Step.Data.Run = $run
     Write-MoveLists -Can $scan.List.Can -Cannot $scan.List.Cannot -Warn $scan.List.Warn
+    $scan.Left = @(Read-AcrossLeft -Scan $scan)
     Write-AcrossLeft -Scan $scan
     $mark = @{ Rows = @($scan.List.Can); Blocked = @($scan.List.Cannot); Warn = @($scan.List.Warn) }
     $pick = Select-MoveVMs @mark -Title "Move VMs from $($scan.From.Name) to $($scan.To.Name)"

@@ -101,17 +101,19 @@ function global:Get-HVAcrossVm {
         Path = "$($row.path)" }
 }
 
-# The cluster role of a VM as Get-MoveRoleState answers.
+# The cluster role of a VM as Get-MoveRoleState answers: on the node of that cluster that has the VM, else stopped, on its first node.
 function global:Get-HVAcrossRole {
     param([string]$Cluster, [string]$Id)
     $key = Get-HVAcrossKey -Cluster $Cluster
     $name = "$($global:HVAcross.Roles[$key][$Id])"
     if (-not $name) { return @{ State = 'none'; Group = $null; Why = '' } }
-    $row = @($global:HVAcross.Rows | Where-Object { "$($_.id)" -eq $Id })[0]
+    $nodes = @($global:HVAcross.Clusters[$key].Nodes | ForEach-Object { "$($_.Name)" })
+    $row = @($global:HVAcross.Rows | Where-Object { "$($_.id)" -eq $Id -and $nodes -contains "$($_.computer)" })[0]
     $state = 'Offline'
     if ($row.running) { $state = 'Online' }
     $group = Get-HVAcrossCarries -Cluster $key -Id $Id
-    $group += @{ Name = $name; State = $state; Owner = "$($row.computer)"; Types = @('Virtual Machine', 'Virtual Machine Configuration') }
+    $group += @{ Name = $name; State = $state; Owner = "$(@(@($row.computer) + $nodes | Where-Object { $_ })[0])"
+        Types = @('Virtual Machine', 'Virtual Machine Configuration') }
     return @{ State = 'role'; Why = ''; Group = $group }
 }
 
@@ -281,6 +283,7 @@ function global:Install-HVAcrossMocks {
     Install-HVAcrossReads
     Install-HVAcrossDirectory
     Install-HVAcrossPlace
+    Install-HVAcrossUse
     Install-HVAcrossChanges
 }
 

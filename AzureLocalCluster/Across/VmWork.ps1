@@ -28,7 +28,7 @@ function New-AcrossPlan {
 # Everything that stops the move of the VM now, as sentences: both nodes as their clusters show them now, what the
 # move engine holds against the VM at the place (read now, with the folder there and with every node asked for a
 # twin), its cluster role, and what stops a move by copy. A folder that holds files is said with whose files they are
-# (Across/Folder.ps1). The nodes that were not asked are kept (Unasked).
+# (Across/Folder.ps1). The nodes that were not asked are kept (Unasked), and a planned VM on the node that takes it (PlannedHere).
 function Get-AcrossCheckReasons {
     param($Ctx, $Plan)
     $scan = $Ctx.Scan
@@ -42,6 +42,7 @@ function Get-AcrossCheckReasons {
     $where = Find-AcrossVm -Scan $scan -Id $Ctx.Id
     $where.Held = @(Get-AcrossHeld -Scan $scan -Id $Ctx.Id -Where $where)
     $Ctx.Unasked = @($where.Unasked)
+    $Ctx.PlannedHere = (@($where.Planned) -contains "$($scan.Node.Name)")
     $ask = @{ Where = $where; FolderState = "$($files.State)"; FolderFiles = @($files.Files); FolderTrust = $trust; Cpu = $null; Live = 'yes' }
     $found += @(Get-MoveBlockers -Row $Ctx.Row -Target (Get-AcrossTarget -Scan $scan -Chosen $Ctx.Chosen) @ask)
     $found += @(Get-AcrossSideReasons -Side (Get-AcrossSide -Scan $scan) -Row $Ctx.Row)
@@ -67,6 +68,10 @@ function Write-AcrossPlan {
     Write-Line 'INFO' "$($Ctx.Name) is $("$($Ctx.Row.state)".ToLowerInvariant()) on $($Ctx.Node.Name); $role."
     if (Test-AcrossRoleFacts -Group $Ctx.Role.Group) { Write-Line 'INFO' "${carries}: $(Get-MoveGroupCarries -Group $Ctx.Role.Group)." }
     elseif ($Ctx.Role.Group) { Write-Line 'INFO' 'What its old role carried is not in the record: only its name was noted.' }
+    if ($Ctx.PlannedHere) {
+        Write-Line 'WARN' ("A planned VM of its id is on $($plan.ToLabel) (a copy that Hyper-V read and never imported): task V.3 asks whether it is " +
+            'discarded, before the VM is touched. After a no the VM is not moved.')
+    }
     foreach ($why in @($Ctx.Reasons)) { Write-Line 'WARN' "Stops the move: $why" }
 }
 
@@ -136,6 +141,24 @@ function Test-AcrossCareOff {
     return (New-StepCheck -Ok $true -Good "$($Ctx.Name) has no cluster role in $($Ctx.Scan.From.Name) any more; it is still on $($Ctx.Node.Name), $state")
 }
 
+# Why the move is not begun now although task V.1 found nothing against it, or '': the question of a task waits for as long as
+# nobody answers it, and both clusters go on. Read right before the VM is shut down: both nodes take part, and the VM is on its
+# node, alone, and in no cluster's care.
+function Get-AcrossGoStop {
+    param($Ctx)
+    $scan = $Ctx.Scan
+    $ends = @((Get-ClusterNodeNow -Cluster "$($scan.From.Address)" -Name "$($Ctx.Node.Name)"),
+        (Get-ClusterNodeNow -Cluster "$($scan.To.Address)" -Name "$($scan.Node.Name)"))
+    $why = @($ends | Where-Object { $_ })
+    $where = Find-AcrossVm -Scan $scan -Id $Ctx.Id
+    $places = @(Get-MovePlaces -Where $where)
+    if ($places.Count -ne 1 -or "$($places[0])" -ne "$($Ctx.Node.Name)" -or @($where.Unread | Where-Object { $_ }).Count -gt 0) {
+        $why += "$($Ctx.Name) is $(Get-MoveWhereText -Where $where) now$(Get-AcrossMuteEnd -Where $where)"
+    }
+    elseif ([bool](Get-MoveVM -Id $Ctx.Id -Fqdn "$($Ctx.Node.Fqdn)").IsClustered) { $why += "$($Ctx.Name) has a cluster role again" }
+    return ($why -join '; ')
+}
+
 # The work of task V.3: the entry of the record first (a VM without a role has none yet), then the move by copy of
 # chapter 1. Up to the registration on the other node nothing is moved: a copy that fails is removed there, and the
 # VM is started again where it was. A copy that is broken off (Ctrl+C) says where the VM is; its entry stays open.
@@ -143,6 +166,8 @@ function Invoke-AcrossGo {
     param($Ctx)
     Set-AcrossEntry -Ctx $Ctx
     $list = @(Get-MoveCopyReady -Plan $Ctx.Plan -Cfg $Ctx.Cfg)
+    $stop = Get-AcrossGoStop -Ctx $Ctx
+    if ($stop) { throw "$stop. Nothing was moved." }
     $run = @{ Stage = 'stopping'; Ended = $false; Error = ''; Undo = ''; Off = 'shut down' }
     Write-Line 'INFO' (Get-AcrossBreakText -Ctx $Ctx)
     $Ctx.Started = $true

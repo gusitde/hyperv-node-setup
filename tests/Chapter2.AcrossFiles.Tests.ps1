@@ -45,7 +45,8 @@ Describe 'Step 16: whose the files in the folder of a copy are' {
             $null = Invoke-HVAcrossRun -Answers '', 'y', 'n'
             $text = Get-HVAcrossText
             $text | Should -Match "INFO The files in $script:In belong to APP-VM-01-NEW on AZN-01: they are no part of a copy\." -Because $case
-            $text | Should -Match "INFO To move it now: choose another volume in task 16\.2 than that of $script:In, then mark it in the list\." -Because $case
+            $text | Should -Match ("INFO To move it now: choose another volume in task 16\.2 than that of $script:In \(its check stops a move into a folder " +
+                'that holds files\), then mark it in the list\.') -Because $case
             $text | Should -Match ('WARN Stops the move: the folder for it on AZN-01 is there already and holds files: APP-VM-01\.vhdx, [^ ]*\.vmcx\. They ' +
                 'belong to APP-VM-01-NEW on AZN-01: delete nothing there, and choose another volume in task 16\.2') -Because $case
             $text | Should -Not -Match $lost -Because $case
