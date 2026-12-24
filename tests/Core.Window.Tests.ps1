@@ -56,6 +56,22 @@ Describe 'A text in a narrow window' {
         @($script:Shown | Select-Object -Last 2) | Should -Be @('            - the first item of a list', '            - the second one')
         $script:Logged[0] | Should -Be "What: $($what -join "`n")"
     }
+    # The same rule for a line that goes on with a name or a number; an item of a list and the path of a file stay alone.
+    It 'S-WRAP-4: a line that goes on with a name belongs to its sentence, and an item or a path does not' {
+        $full = 'The entry of a VM goes into the record of this step before anything is changed for it, and into'
+        $rows = @(
+            @{ Before = $full; Line = 'HyperV-Node.cluster-moves.json next to the script.'; On = $true }
+            @{ Before = $full; Line = '13.3 as well'; On = $true }
+            @{ Before = 'CHANGES AZURE'; Line = 'NO WAY BACK'; On = $false }
+            @{ Before = "$full."; Line = 'Then the next one.'; On = $false }
+            @{ Before = "$full"; Line = 'C:\ClusterStorage\UserStorage_1\APP-VM-01\disk.vhdx (20 GB)'; On = $false }
+            @{ Before = "C:\ClusterStorage\UserStorage_1\$('x' * 60)\disk.vhdx (20 GB)"; Line = 'Then the folders that are empty.'; On = $false }
+            @{ Before = "- $full"; Line = 'Then the next one'; On = $false }
+            @{ Before = 'short'; Line = 'and it goes on'; On = $true }
+            @{ Before = ''; Line = 'the first line'; On = $false }
+        )
+        foreach ($row in $rows) { Test-SentenceGoesOn -Before $row.Before -Line $row.Line | Should -Be $row.On -Because "$($row.Before) / $($row.Line)" }
+    }
     It 'a question, its reason and an entry of a list are broken the same way' {
         Mock Read-Answer { '1' }
         Mock Clear-PendingInput { }
