@@ -163,7 +163,8 @@ function Get-NewDrivesRows {
 
 # The records of the nodes that this wizard holds paused and that server $Index of the plan may have been: the node
 # under whose name step 12 or 13 noted the server; when nobody noted a name for it, every node that is not noted as
-# another server of the plan. Names are compared by their first part: task 13.1 takes a full DNS name too. A file of
+# another server of the plan. A cluster that was closed as taken down is asked no more: nothing on it needs the drives of
+# this server. Names are compared by their first part: task 13.1 takes a full DNS name too. A file of
 # the records that cannot be read throws: nobody knows then whether the server was such a node.
 function Get-NewDrivesPauses {
     param([string]$Index)
@@ -173,7 +174,7 @@ function Get-NewDrivesPauses {
     foreach ($known in @((Read-ChapterTwoParameters).prepare.namesToday.PSObject.Properties | Where-Object { $_ -and "$($_.Value)" })) {
         $names[$known.Name] = ("$($known.Value)" -split '\.')[0]
     }
-    $open = @((Read-ChapterTwoDrainRecords).Values | Where-Object { "$($_.PausedAt)" -and -not "$($_.ResumedAt)" })
+    $open = @((Read-ChapterTwoDrainRecords).Values | Where-Object { Test-DrainRecordOpen -Record $_ })
     if ($names[$Index]) { return @($open | Where-Object { ("$($_.Node)" -split '\.')[0] -eq $names[$Index] }) }
     return @($open | Where-Object { @($names.Values) -notcontains ("$($_.Node)" -split '\.')[0] })
 }

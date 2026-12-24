@@ -187,7 +187,7 @@ function Invoke-DrainRecordStep {
     $cluster = "$($drain.Cluster.Name)"
     $node = "$($drain.Node)"
     $mine = Get-DrainNodeFacts -Drain $drain -Name $node
-    $record = @{ Cluster = $cluster; Node = $node; RecordedAt = (Get-ChapterTwoDrainNow); PausedAt = ''; ResumedAt = ''
+    $record = @{ Cluster = $cluster; Node = $node; RecordedAt = (Get-ChapterTwoDrainNow); PausedAt = ''; ResumedAt = ''; TakenDownAt = ''
         ReturnOpen = (Get-DrainReturnToCarry -Drain $drain); InPlacement = (Test-DrainOfPlacement -Drain $drain); Vms = @($mine.Vms)
         Roles = @(Get-DrainServicesOf -Cluster $drain.Cluster -Node $node); Found = ($drain.Mode -eq 'found') }
     if ($record.Found) { $record.PausedAt = $record.RecordedAt }

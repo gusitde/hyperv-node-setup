@@ -1,6 +1,7 @@
 # Task CU.1: what this wizard wrote itself, read from the files next to the script: the settings, the record of step 11 (which server
-# was taken out of the old cluster), the parameters of the new cluster, the marks of the steps, and the records of the VMs that were
-# moved. No server is asked. A file that cannot be read is named in Doubts, and nothing that it could hold is taken for empty.
+# was taken out of the old cluster), the list of step 17, the parameters of the new cluster, the marks of the steps, and the records of
+# the VMs that were moved. No server is asked. A file that cannot be read is named in Doubts, and nothing that it could hold is taken
+# for empty.
 
 # The record of step 11, as @{ All; Doubt }.
 function Get-CatchUpDrains {
@@ -9,27 +10,48 @@ function Get-CatchUpDrains {
     return @{ All = (Read-ChapterTwoDrainRecords); Doubt = '' }
 }
 
-# The server that step 11 took out of its cluster and did not give back: the latest record of a pause, or $null.
+# The server that step 11 took out of its cluster and did not give back: the latest record of a pause, or $null. A cluster that is noted
+# as taken down has none.
 function Get-CatchUpPaused {
     param($Drains)
-    $open = @($Drains.All.Values | Where-Object { "$($_.PausedAt)" -and -not "$($_.ResumedAt)" } | Sort-Object { "$($_.PausedAt)" })
+    $open = @($Drains.All.Values | Where-Object { Test-DrainRecordOpen -Record $_ } | Sort-Object { "$($_.PausedAt)" })
     return @($open | Select-Object -Last 1)[0]
 }
 
-# The old cluster as the files name it: @{ Name; Sure; From }. The record of step 11 and the note of step 8 name it for sure; the
-# settings name the cluster of the steps 2 to 5, which is only the likely one. A cluster that is noted as formed is never the old one.
-# A record that was set aside carries the name of its cluster before a slash.
+# What the list of step 17 says of the old cluster: @{ Name; Nodes; Doubt }. Name: the cluster of the list, '' when there is no list or it
+# notes that this cluster is taken down. Nodes: the names of its servers. Doubt: why the list could not be read, or ''.
+function Get-CatchUpListed {
+    try { $list = Read-GuardFile -Kind 'takedown' }
+    catch { return @{ Name = ''; Nodes = @(); Doubt = (Get-CatchUpWhy -Problem $_) } }
+    if (Test-GuardListEnded -Section $list['cluster']) { return @{ Name = ''; Nodes = @(); Doubt = '' } }
+    $nodes = @($list['nodes'] | Where-Object { $_ } | ForEach-Object { "$($_.name)" })
+    return @{ Name = (Get-CatchUpShort "$($list['cluster'].name)"); Nodes = $nodes; Doubt = '' }
+}
+
+# The old cluster as the files name it: @{ Name; Sure; From }. The record of step 11, the note of step 8 and the list of step 17 name it
+# for sure; the settings name the cluster of the steps 2 to 5, which is only the likely one. A cluster that is noted as formed is never
+# the old one. A record that was set aside carries the name of its cluster before a slash. $Listed: the cluster of the list.
 function Get-CatchUpOldName {
-    param($Paused, $Sections, $Cfg)
+    param($Paused, $Sections, $Cfg, [string]$Listed = '')
     $new = Get-CatchUpShort "$($Sections.formed.cluster)"
     $all = @(@{ Name = ("$($Paused.Cluster)" -split '/')[0]; Sure = $true; From = 'the record of step 11' },
         @{ Name = "$($Sections.oldCluster.name)"; Sure = $true; From = 'the parameters file' },
+        @{ Name = $Listed; Sure = $true; From = 'the list of step 17' },
         @{ Name = "$($Cfg.ClusterName)"; Sure = $false; From = 'the settings' })
     foreach ($one in $all) {
         $one.Name = Get-CatchUpShort $one.Name
         if ($one.Name -and $one.Name -ne $new) { return $one }
     }
     return @{ Name = ''; Sure = $false; From = '' }
+}
+
+# Every cluster that the files name for sure as an old one, each once: the one whose pause is open in the record of step 11, the one that the
+# parameters note, and the one of the list of step 17. $New: the new cluster, which is never among them.
+function Get-CatchUpOldNames {
+    param($Own, [string]$New)
+    $all = @(("$($Own.Paused.Cluster)" -split '/')[0], "$($Own.Sections.oldCluster.name)", "$($Own.Listed.Name)")
+    $not = @((Get-CatchUpShort $New), (Get-CatchUpShort "$($Own.Sections.formed.cluster)"))
+    return @($all | ForEach-Object { Get-CatchUpShort $_ } | Where-Object { $_ -and $not -notcontains $_ } | Select-Object -Unique)
 }
 
 # The files that could not be read, each as a sentence without its full stop. $Own: what was read of them.
@@ -42,6 +64,7 @@ function Get-CatchUpDoubts {
     if ($Own.Moves.State -eq 'broken') { "the record of step 5 $($Own.Moves.Path) cannot be read ($($Own.Moves.Why))" }
     if ($Own.Moves.State -eq 'other') { "the record of step 5 $($Own.Moves.Path) was written by another server ($($Own.Moves.Computer)): it is not used" }
     if ("$($Own.Across.Doubt)") { "$($Own.Across.Doubt)" }
+    if ("$($Own.Listed.Doubt)") { "$($Own.Listed.Doubt)" }
 }
 
 # Everything that the files say, in one table for the tasks after this one.
@@ -49,9 +72,9 @@ function Get-CatchUpOwn {
     param($Cfg)
     $drains = Get-CatchUpDrains
     $file = Get-ChapterTwoParametersState
-    $own = @{ DrainDoubt = $drains.Doubt; Paused = (Get-CatchUpPaused -Drains $drains); File = $file; Sections = $file.Sections
-        Moves = (Read-MoveRecord); Across = (Read-AcrossRecord); Phases = (Read-PhaseState) }
-    $own.Old = Get-CatchUpOldName -Paused $own.Paused -Sections $own.Sections -Cfg $Cfg
+    $own = @{ DrainDoubt = $drains.Doubt; Paused = (Get-CatchUpPaused -Drains $drains); File = $file; Sections = $file.Sections; Gone = @()
+        Moves = (Read-MoveRecord); Across = (Read-AcrossRecord); Phases = (Read-PhaseState); Listed = (Get-CatchUpListed) }
+    $own.Old = Get-CatchUpOldName -Paused $own.Paused -Sections $own.Sections -Cfg $Cfg -Listed $own.Listed.Name
     $own.Doubts = @(Get-CatchUpDoubts -Own $own)
     return $own
 }

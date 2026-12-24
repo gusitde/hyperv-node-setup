@@ -3,7 +3,9 @@
 # The node that step 11 holds paused was emptied for this work, and is taken while the new cluster is not formed. Every other node
 # needs a release of step 17, and so does a server that could be such a node because the old cluster, or the tag of a node, cannot
 # be read. A release alone is not enough either: it can be days old, so every other old node, and the server itself, is read again.
-# Everything here reads; one time is written: when a released server was last read without a VM.
+# An old cluster that is gone needs no server any more: it was closed as taken down (by task 17.9, or by a person in the catch-up), or
+# every server of it in the list of step 17 is cleared or runs the new cluster. Everything here reads; one time is written: when a
+# released server was last read without a VM.
 
 # For how many hours the last read of a released server without a VM holds, when it does not answer any more.
 $script:GuardReadHours = 24
@@ -14,27 +16,70 @@ function Get-GuardProblem {
     return (("$($Problem.Exception.GetBaseException().Message)" -split "`r?`n")[0]).Trim().TrimEnd('.')
 }
 
+# True when the list of step 17 says of its cluster that it is taken down ($Section: its section cluster), and task 17.3 has not read that
+# cluster again since: a cluster that answers is not gone, whoever said so before.
+function Test-GuardListEnded {
+    param($Section)
+    $ended = ConvertTo-DrainTime $Section.takenDownAt
+    return [bool]($ended -and [string]::CompareOrdinal($ended, (ConvertTo-DrainTime $Section.readAt)) -ge 0)
+}
+
+# True when the list of step 17 is that of this cluster, and every server in it is no old server any more: its release says cleared, or it
+# is a node of the new cluster ($NewTags: their service tags, read now). One server whose tag is not known is enough for false.
+function Test-GuardAllCleared {
+    param([string]$Cluster, [string[]]$NewTags)
+    $list = Read-GuardFile -Kind 'takedown'
+    $nodes = @($list['nodes'] | Where-Object { $_ })
+    if ("$($list['cluster'].name)" -ne $Cluster -or $nodes.Count -eq 0) { return $false }
+    foreach ($node in $nodes) {
+        $tag = "$($node.tag)"
+        if (-not $tag) { return $false }
+        if ($NewTags -contains $tag) { continue }
+        if ("$((Get-GuardRelease -Tag $tag).State)" -ne 'cleared') { return $false }
+    }
+    return $true
+}
+
+# What the list of step 17 says of the old cluster that it names: @{ Name; Ended; Cleared; Proven }, Name '' without a list. Ended: it is
+# noted as taken down. Cleared: every server of it is cleared, or runs the new cluster. Proven: the servers show that it is gone (they are
+# cleared, or task 17.9 noted the end when they were). Without that proof a person said it, and a note that names the cluster as the
+# old one again after that (task 7.6, the catch-up) counts.
+function Get-GuardListed {
+    param([string[]]$NewTags)
+    $section = (Read-GuardFile -Kind 'takedown')['cluster']
+    $name = "$($section.name)"
+    if (-not $name) { return @{ Name = ''; Ended = $false; Cleared = $false; Proven = $false } }
+    $ended = Test-GuardListEnded -Section $section
+    $cleared = Test-GuardAllCleared -Cluster $name -NewTags $NewTags
+    return @{ Name = $name; Ended = $ended; Cleared = $cleared; Proven = ($cleared -or ($ended -and "$($section.takenDownBy)" -eq 'task 17.9')) }
+}
+
 # The old clusters: @{ Name; Paused; Gone }. Paused: the names of the nodes that step 11 holds paused there; none when it gave the node
 # back, and that cluster then carries VMs on all of them. A record that was set aside carries the name of its cluster before a slash.
 # $Formed: the new cluster is formed. The cluster that the parameters name as the old one counts from then on, also without a record of
-# step 11: a server of it was emptied by hand then. Gone: what to do when that cluster does not exist any more.
+# step 11: a server of it was emptied by hand then. Gone: what to do when that cluster does not exist any more. A cluster that was taken
+# down is not among them. $NewTags: the service tags of the nodes of the new cluster, when the caller has read them.
 function Get-GuardOldClusters {
-    param([switch]$Formed)
+    param([switch]$Formed, [string[]]$NewTags = @())
     $doubt = Get-ChapterTwoDrainFileDoubt
     if ($doubt) { throw $doubt }
     $all = [ordered]@{}
+    $say = 'say so in the catch-up (letter C on the first page)'
     $gone = "move its record aside ($(Get-ChapterTwoDrainRecordPath))"
-    $listed = "$((Read-GuardFile -Kind 'takedown')['cluster'].name)"
-    if ($listed) { $all[$listed] = @{ Name = $listed; Paused = @(); Gone = $gone } }
-    foreach ($record in @((Read-ChapterTwoDrainRecords).Values)) {
+    if ($Formed) { $gone = $say }
+    $list = Get-GuardListed -NewTags $NewTags
+    if ($list.Name -and -not $list.Ended -and -not $list.Cleared) { $all[$list.Name] = @{ Name = $list.Name; Paused = @(); Gone = $gone } }
+    foreach ($record in @((Read-ChapterTwoDrainRecords).Values | Where-Object { -not "$($_.TakenDownAt)" })) {
         $name = ("$($record.Cluster)" -split '/')[0]
+        if ($name -eq $list.Name -and $list.Cleared) { continue }
         if (-not $all.Contains($name)) { $all[$name] = @{ Name = $name; Paused = @(); Gone = $gone } }
-        if ("$($record.PausedAt)" -and -not "$($record.ResumedAt)") { $all[$name].Paused += "$($record.Node)" }
+        if (Test-DrainRecordOpen -Record $record) { $all[$name].Paused += "$($record.Node)" }
     }
     $file = Read-ChapterTwoParameters
     $noted = "$($file.oldCluster.name)"
-    if (-not $Formed -or -not $noted -or $all.Contains($noted) -or $noted -eq "$($file.cluster.name)") { return @($all.Values) }
-    return @($all.Values) + @(@{ Name = $noted; Paused = @(); Gone = 'say so in the catch-up (letter C on the first page)' })
+    $over = ($noted -eq $list.Name -and $list.Proven)
+    if (-not $Formed -or -not $noted -or $over -or $all.Contains($noted) -or $noted -eq "$($file.cluster.name)") { return @($all.Values) }
+    return @($all.Values) + @(@{ Name = $noted; Paused = @(); Gone = $say })
 }
 
 # The first part of the name under which the server with that service tag was reached when step 12 or 13 read it, or ''.
@@ -143,14 +188,17 @@ function Get-GuardReleaseStop {
     return "$($Ask.Who) does not answer, and was last read without a VM too long ago ($age). Switch it on, so that it can be read"
 }
 
-# Rule 3: the old clusters. The release stays in $Ask for the caller.
+# Rule 3: the old clusters. The release stays in $Ask for the caller. The release of a cluster that a person closed as taken down is worth
+# nothing any more: the server is judged as one that was never released, so that a server of it that still runs is noticed.
 function Get-GuardOldStop {
     param($Ask)
     $release = Get-GuardRelease -Tag $Ask.Tag
     if ($release -and $release.State -eq 'cleared') { return '' }
-    $Ask.Release = $release
-    if ($release) { return (Get-GuardReleaseStop -Ask $Ask) }
-    foreach ($old in @(Get-GuardOldClusters -Formed:([bool]$Ask.Formed))) {
+    if ($release -and -not (Get-GuardListed -NewTags $Ask.NewTags).Ended) {
+        $Ask.Release = $release
+        return (Get-GuardReleaseStop -Ask $Ask)
+    }
+    foreach ($old in @(Get-GuardOldClusters -Formed:([bool]$Ask.Formed) -NewTags $Ask.NewTags)) {
         $stop = Get-GuardNodeStop -Ask $Ask -Old $old
         if ($stop) { return $stop }
     }

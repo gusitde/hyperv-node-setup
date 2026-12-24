@@ -37,13 +37,14 @@ function Set-DrainPausePlan {
     return ''
 }
 
-# Notes in the record that the node is paused now.
+# Notes in the record that the node is paused now. A cluster that was closed as taken down is there after all: that note goes.
 function Set-DrainRecordPaused {
     param($Drain)
     $record = Read-ChapterTwoDrainRecord -Cluster "$($Drain.Cluster.Name)"
     if (-not $record -or "$($record.Node)" -ne "$($Drain.Node)") { return }
     if (-not "$($record.PausedAt)") { $record.PausedAt = Get-ChapterTwoDrainNow }
     $record.ResumedAt = ''
+    $record.TakenDownAt = ''
     Save-ChapterTwoDrainRecord -Record $record
     $Drain.Record = $record
 }

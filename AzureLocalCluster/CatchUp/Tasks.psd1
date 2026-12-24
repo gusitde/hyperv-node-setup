@@ -95,7 +95,9 @@
                 'the parameters file holds the real names, service tags, addresses and places in Azure,',
                 'it is noted that the new cluster is formed, and the steps 12 to 15 are marked as done',
                 'without this wizard. The servers that join later stay as they were planned. A value that',
-                'was not read is not written: the task names those that stay as planned.'
+                'was not read is not written: the task names those that stay as planned. When there is no',
+                'old cluster any more, its end is noted in the record of step 11 and in the list of step',
+                '17 too: steps 13 and 14 do not hold its servers back after that.'
             )
             Why = @(
                 'the later steps go by this file. With the names of the plan they would look for servers',

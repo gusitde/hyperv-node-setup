@@ -56,10 +56,10 @@ function Read-ServerNameToday {
 }
 
 # The record of a pause that names this server: step 11 paused it as a node of a cluster, or found it paused there, and
-# has not resumed it. $null when there is none.
+# has not resumed it. $null when there is none, and when that cluster was closed as taken down.
 function Get-ServerPauseRecord {
     param($Facts)
-    $open = @((Read-ChapterTwoDrainRecords).Values | Where-Object { "$($_.PausedAt)" -and -not "$($_.ResumedAt)" })
+    $open = @((Read-ChapterTwoDrainRecords).Values | Where-Object { Test-DrainRecordOpen -Record $_ })
     return @($open | Where-Object { "$($_.Node)" -eq "$($Facts.Name)" })[0]
 }
 

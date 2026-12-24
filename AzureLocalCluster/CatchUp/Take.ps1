@@ -1,7 +1,8 @@
 # Task CU.5: what was read takes the place of what was planned. The task shows every value that would change, says which planned values
 # stay because the cluster does not say them, and asks. After a yes the files as they were are kept next to the script, the parameters
 # file gets the real values with the note that the cluster is formed, and the steps 12 to 15 are marked as done without this wizard. A
-# step that this wizard finished itself keeps its own note. Without anything new the task asks nothing.
+# step that this wizard finished itself keeps its own note. An old cluster that is gone is noted as taken down (CatchUp/Ends.ps1). Without
+# anything new the task asks nothing.
 
 # The steps that a cluster which stands has behind it.
 $script:CatchUpSteps = @(12..15)
@@ -95,20 +96,27 @@ function Get-CatchUpTakeLeftOut {
     $Step.Data.Want = Get-CatchUpFlat -Sections (Join-CatchUpFile -File $file -Sections (Get-CatchUpSections -Seen $seen -File $file))
     $Step.Data.Changes = @(Get-CatchUpChanges -Before $Step.Data.Was -After $Step.Data.Want)
     $Step.Data.Marks = @($script:CatchUpSteps | Where-Object { (Get-PhaseMark -Note $state["$_"]) -ne 'done' })
+    $Step.Data.Ends = @(Get-CatchUpEnds -Seen $seen)
     $seen.Changes = $Step.Data.Changes
     $seen.Taken = ($Step.Data.Changes.Count -eq 0)
-    if ($seen.Taken -and $Step.Data.Marks.Count -eq 0) { return 'nothing is new: the parameters file says already what was read' }
+    $more = $Step.Data.Marks.Count + $Step.Data.Ends.Count
+    if ($seen.Taken -and $more -eq 0) { return 'nothing is new: the parameters file says already what was read' }
     Write-CatchUpPlan -Ctx $Ctx -Step $Step -File $file
     if ($Step.Data.Marks.Count -gt 0) {
         Write-ChapterTwoWrapped -Status 'INFO' -Text "After a yes the first page says of step $($Step.Data.Marks -join ', '): done without this wizard."
     }
+    Write-CatchUpEnds -Step $Step
     return ''
 }
 
-# Keeps the files as they are now next to the script, before the first write. Returns the names of the copies.
+# Keeps the files as they are now next to the script, before the first write. Returns the names of the copies. $Ends: the old clusters whose
+# end is noted, which changes two files more.
 function Save-CatchUpBefore {
+    param([object[]]$Ends)
     $stamp = (Get-Date).ToString('yyyyMMdd-HHmmss')
-    foreach ($path in (Get-ChapterTwoParametersPath), (Get-PhaseStatePath)) {
+    $paths = @((Get-ChapterTwoParametersPath), (Get-PhaseStatePath))
+    if (@($Ends | Where-Object { $_ }).Count -gt 0) { $paths += (Get-ChapterTwoDrainRecordPath), (Get-GuardFilePath -Kind 'takedown') }
+    foreach ($path in $paths) {
         if (-not [System.IO.File]::Exists($path)) { continue }
         $copy = $path -replace '(?i)\.json\z', ".before-catchup-$stamp.json"
         [System.IO.File]::Copy($path, $copy, $false)
@@ -116,16 +124,17 @@ function Save-CatchUpBefore {
     }
 }
 
-# The work of the task: the copies, the parameters, the marks. The file is read once more: a value that changed since the question
-# stops the task, for the person saw another plan.
+# The work of the task: the copies, the parameters, the marks, and the end of the old cluster. The file is read once more: a value that
+# changed since the question stops the task, for the person saw another plan. So does a server of the old cluster that answers by then.
 function Save-CatchUpTaken {
     param($Ctx, $Step)
     $path = Get-ChapterTwoParametersPath
+    Assert-CatchUpEnds -Ctx $Ctx -Step $Step
     Invoke-ChapterTwoAlone {
         $file = Read-ChapterTwoParameters
         $moved = @(Get-CatchUpChanges -Before $Step.Data.Was -After (Get-CatchUpFlat -Sections $file)).Count
         if ($moved -gt 0) { throw "$path was changed by somebody else since the question. Nothing was written: choose C again" }
-        $Step.Data.Copies = @(Save-CatchUpBefore)
+        $Step.Data.Copies = @(Save-CatchUpBefore -Ends $Step.Data.Ends)
         $sections = Get-CatchUpSections -Seen $Ctx.CatchUp -File $file
         $notes = Get-ParametersNotesNow -Before $file -Servers $sections.servers
         foreach ($name in @($notes.Keys)) { $sections[$name] = $notes[$name] }
@@ -134,11 +143,15 @@ function Save-CatchUpTaken {
     foreach ($name in @($Step.Data.Copies)) { Write-Line 'INFO' "Kept as it was: $name" }
     foreach ($number in @($Step.Data.Marks)) { Save-PhaseResult -Phase $number -Code 0 -Outside }
     $Ctx.CatchUp.Taken = $true
+    Save-CatchUpEnds -Step $Step
 }
 
-# Reads the task back: the file holds every value that was shown. A mark that could not be written leaves the first page as it was.
+# Reads the task back: the file holds every value that was shown, and an old cluster that is gone is closed in the two other files. A mark
+# that could not be written leaves the first page as it was.
 function Test-CatchUpTaken {
     param($Ctx, $Step)
+    $open = @(Get-CatchUpEnds -Seen $Ctx.CatchUp | Where-Object { @($Step.Data.Ends) -contains $_ }) -join ' and '
+    if ($open) { return (New-StepCheck -Ok $false -Bad "the record of step 11 or the list of step 17 does not say that $open is taken down") }
     $now = Get-CatchUpFlat -Sections (Read-ChapterTwoParameters)
     $off = @(Get-CatchUpChanges -Before $now -After $Step.Data.Want | ForEach-Object { "$($_.Value)" })
     $state = Read-PhaseState

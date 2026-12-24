@@ -5,7 +5,8 @@
 # and taken out again when the resume failed and the node is not up), the node resumed (ResumedAt), its return into the VM
 # placement (PlacementPending, then PlacementInAt; ReturnOpen in a newer record of the same node) and the end of the wait
 # for the storage (WaitEndedAt). A window that was closed halfway leaves the stamps of what ran, and nothing else: only
-# what the stamps say is taken as done by this wizard.
+# what the stamps say is taken as done by this wizard. A record whose cluster was closed as taken down (TakenDownAt) says
+# nothing here any more: a cluster of that name is another one now.
 
 # The node of the record that is still paused in this cluster, by the record of this cluster; '' when there is none. A
 # record without the time of its pause counts only when it holds the stamp of a pause that this wizard started: the
@@ -17,7 +18,7 @@
 # A node of the record that is down now serves the new cluster: nothing is paused or resumed for it any more.
 function Get-DrainStanding {
     param($Cluster, $Record)
-    if (-not $Record -or "$($Record.Cluster)" -ne "$($Cluster.Name)" -or "$($Record.ResumedAt)") { return '' }
+    if (-not $Record -or "$($Record.Cluster)" -ne "$($Cluster.Name)" -or "$($Record.ResumedAt)$($Record.TakenDownAt)") { return '' }
     $node = @($Cluster.Nodes | Where-Object { "$($_.Name)" -eq "$($Record.Node)" })[0]
     $paused = ($node -and "$($node.State)" -eq 'Paused')
     if ($paused -and ("$($Record.PausedAt)" -or "$($Record.PauseStartedAt)")) { return "$($node.Name)" }
@@ -70,9 +71,10 @@ function Resolve-DrainStanding {
 # When this wizard resumed the node of a record whose return into the VM placement of Azure Local is still open, or '': the
 # window was closed after the resume, the return failed, or the placement could not be read. When the end of the resume was
 # not noted, it is the time at which it was started. A newer record of the same node carries that time (ReturnOpen) until the
-# node is paused: from then on the way back of that pause makes the return.
+# node is paused: from then on the way back of that pause makes the return. A cluster that is taken down waits for no return.
 function Get-DrainReturnTime {
     param($Record)
+    if ("$($Record.TakenDownAt)") { return '' }
     $resumed = "$(@($Record.ResumedAt, $Record.ResumeStartedAt | Where-Object { "$_" })[0])"
     if ($resumed) { if ($Record.PlacementPending) { return $resumed }; return '' }
     if ("$($Record.PausedAt)") { return '' }
@@ -123,12 +125,14 @@ function Read-DrainPlacementChoice {
 
 # True when a node belongs to the VM placement of Azure Local: it is in it now, or a record of this node says that it
 # was, and this wizard did not end its way back since (its return is still open, or somebody else resumed it). A node
-# that is paused again while it is out of the placement so still goes back into it at the end.
+# that is paused again while it is out of the placement so still goes back into it at the end. A record whose cluster was
+# taken down says nothing of it.
 function Test-DrainOfPlacement {
     param($Drain)
     $node = "$($Drain.Node)"
     if (@($Drain.Placement.Nodes) -contains $node) { return $true }
-    $was = @(Read-DrainRecordsOf -Cluster "$($Drain.Cluster.Name)" | Where-Object { "$($_.Node)" -eq $node -and $_.InPlacement })
+    $all = @(Read-DrainRecordsOf -Cluster "$($Drain.Cluster.Name)" | Where-Object { -not "$($_.TakenDownAt)" })
+    $was = @($all | Where-Object { "$($_.Node)" -eq $node -and $_.InPlacement })
     return (@($was | Where-Object { $_.PlacementPending -or -not "$($_.ResumedAt)" }).Count -gt 0)
 }
 

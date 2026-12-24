@@ -4,7 +4,8 @@
 # was (paused already and empty): the record then says "found", and nothing to bring home. Each cluster has a record
 # of its own: the pause of a node in one cluster never writes over the record of a node in another. The record of a
 # node that still waits for its return into the VM placement is set aside when another node of its cluster is chosen:
-# it is then kept under the name of the cluster, a slash and the name of the node. The file holds no password.
+# it is then kept under the name of the cluster, a slash and the name of the node. When the old cluster is gone its
+# records get the time of that end: no node of it counts as paused from then on. The file holds no password.
 
 # The file of the records.
 function Get-ChapterTwoDrainRecordPath {
@@ -19,10 +20,10 @@ function ConvertTo-DrainTime {
 }
 
 # One record of the file as the wizard uses it: @{ Cluster; Node; RecordedAt; PauseStartedAt; PausedAt; ResumeStartedAt;
-# ResumedAt; PlacementPending; PlacementInAt; WaitEndedAt; ReturnOpen; InPlacement; Vms; Roles; Found }. Found: the node was paused
-# already, by somebody else, when step 11 took it. ReturnOpen: the time of an earlier resume of this node whose return
-# into the VM placement was still open when this record was written. The stamps are written as each part runs
-# (Drain/Standing.ps1).
+# ResumedAt; PlacementPending; PlacementInAt; WaitEndedAt; ReturnOpen; TakenDownAt; InPlacement; Vms; Roles; Found }. Found: the
+# node was paused already, by somebody else, when step 11 took it. ReturnOpen: the time of an earlier resume of this node whose
+# return into the VM placement was still open when this record was written. TakenDownAt: when the cluster was closed as taken
+# down (Close-DrainRecordsOf). The other stamps are written as each part runs (Drain/Standing.ps1).
 function ConvertTo-DrainRecord {
     param([string]$Cluster, $Entry)
     $vms = @()
@@ -35,8 +36,15 @@ function ConvertTo-DrainRecord {
         ResumeStartedAt = (ConvertTo-DrainTime $Entry.resumeStartedAt); ResumedAt = (ConvertTo-DrainTime $Entry.resumedAt)
         PlacementPending = [bool]$Entry.placementPending
         PlacementInAt = (ConvertTo-DrainTime $Entry.placementInAt); WaitEndedAt = (ConvertTo-DrainTime $Entry.waitEndedAt)
-        ReturnOpen = (ConvertTo-DrainTime $Entry.returnOpen); InPlacement = [bool]$Entry.inPlacement
-        Vms = $vms; Roles = $roles; Found = [bool]$Entry.found }
+        ReturnOpen = (ConvertTo-DrainTime $Entry.returnOpen); TakenDownAt = (ConvertTo-DrainTime $Entry.takenDownAt)
+        InPlacement = [bool]$Entry.inPlacement; Vms = $vms; Roles = $roles; Found = [bool]$Entry.found }
+}
+
+# True while the node of a record counts as paused: the time of its pause is noted, no resume is, and its cluster was not
+# closed as taken down. Every task that asks which node this wizard holds paused asks here.
+function Test-DrainRecordOpen {
+    param($Record)
+    return [bool]("$($Record.PausedAt)" -and -not "$($Record.ResumedAt)" -and -not "$($Record.TakenDownAt)")
 }
 
 # The text of the file, or '' when there is none. It is read while no other window writes it: half a text would say that no
@@ -102,7 +110,7 @@ function ConvertTo-DrainEntry {
         pausedAt = "$($Record.PausedAt)"; resumeStartedAt = "$($Record.ResumeStartedAt)"; resumedAt = "$($Record.ResumedAt)"
         placementPending = [bool]$Record.PlacementPending
         placementInAt = "$($Record.PlacementInAt)"; waitEndedAt = "$($Record.WaitEndedAt)"; returnOpen = "$($Record.ReturnOpen)"
-        inPlacement = [bool]$Record.InPlacement; vms = $vms; roles = $roles; found = [bool]$Record.Found }
+        takenDownAt = "$($Record.TakenDownAt)"; inPlacement = [bool]$Record.InPlacement; vms = $vms; roles = $roles; found = [bool]$Record.Found }
 }
 
 # Why the file of the records cannot be written, or '': a file that is there and cannot be read as what this wizard
@@ -136,7 +144,8 @@ function Write-ChapterTwoDrainRecord {
     $records = [ordered]@{}
     foreach ($key in @($all.Keys | Sort-Object)) { $records["$($all[$key].Cluster)"] = ConvertTo-DrainEntry -Record $all[$key] }
     $note = 'For each cluster, the node that this wizard paused (or found paused), with every VM and role that was on it. ' +
-        'A name with a slash holds a node that waits for its return into the VM placement. Step 11 writes it. No password is in it.'
+        'A name with a slash holds a node that waits for its return into the VM placement. Step 11 writes it; task 17.9 or the catch-up ' +
+        'notes when the cluster is taken down. No password is in it.'
     $text = [ordered]@{ _note = $note; records = $records } | ConvertTo-Json -Depth 6
     $path = Get-ChapterTwoDrainRecordPath
     [System.IO.File]::WriteAllText("$path.new", $text, (New-Object System.Text.UTF8Encoding($false)))
@@ -147,6 +156,29 @@ function Write-ChapterTwoDrainRecord {
 # The time of now, as the record keeps it.
 function Get-ChapterTwoDrainNow {
     return [DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ')
+}
+
+# Closes every record that the file holds for a cluster that is taken down: its own and the ones that were set aside, also one whose
+# node was resumed. Each gets the time of that end once: a second call changes nothing. Returns the nodes of the records that
+# it closed now; none when there is nothing to close. Throws when the file cannot be read or written, or does not say it
+# afterwards.
+function Close-DrainRecordsOf {
+    param([string]$Cluster)
+    $doubt = Get-ChapterTwoDrainFileDoubt
+    if ($doubt) { throw $doubt }
+    return @(Invoke-ChapterTwoAlone -Path (Get-ChapterTwoDrainRecordPath) { Write-DrainRecordsEnd -Cluster $Cluster })
+}
+
+# The write itself, while no other window writes the file, and the read back. Returns the nodes of the records that it closed.
+function Write-DrainRecordsEnd {
+    param([string]$Cluster)
+    foreach ($record in @(Read-DrainRecordsOf -Cluster $Cluster | Where-Object { -not "$($_.TakenDownAt)" })) {
+        $record.TakenDownAt = Get-ChapterTwoDrainNow
+        Save-ChapterTwoDrainRecord -Record $record
+        "$($record.Node)"
+    }
+    $left = @(Read-DrainRecordsOf -Cluster $Cluster | Where-Object { -not "$($_.TakenDownAt)" })
+    if ($left.Count -gt 0) { throw "the record of step 11 does not say that $Cluster is taken down after it was written" }
 }
 
 # The roles that a node owns and that a drain moves, from what the cluster says: every role but the place where

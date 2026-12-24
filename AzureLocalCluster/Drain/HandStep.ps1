@@ -24,7 +24,7 @@ function Get-HandNode {
     $old = (Read-ChapterTwoParameters).oldCluster
     if (-not "$($old.name)") { return 'task 7.6 has not named the old cluster yet: it asks which cluster is the old one' }
     $record = Read-ChapterTwoDrainRecord -Cluster "$($old.name)"
-    if ($record -and "$($record.PausedAt)" -and -not "$($record.ResumedAt)") {
+    if ($record -and (Test-DrainRecordOpen -Record $record)) {
         return @{ Cluster = "$($old.name)"; Node = "$($record.Node)"; Via = "$($old.node)"; Record = $record }
     }
     return "this wizard paused no node of $($old.name) that is still paused (the record of step 11)$(Get-HandElsewhere -Old "$($old.name)")"
@@ -35,7 +35,7 @@ function Get-HandNode {
 # aside has the name of its cluster before a slash.)
 function Get-HandElsewhere {
     param([string]$Old)
-    $paused = @((Read-ChapterTwoDrainRecords).Values | Where-Object { "$($_.PausedAt)" -and -not "$($_.ResumedAt)" })
+    $paused = @((Read-ChapterTwoDrainRecords).Values | Where-Object { Test-DrainRecordOpen -Record $_ })
     $others = @($paused | Where-Object { ("$($_.Cluster)" -split '/')[0] -ne $Old })
     if ($others.Count -eq 0) { return ': there is nothing to hand over' }
     $named = Get-FirewallFew -Items @($others | ForEach-Object { "$($_.Node) of $($_.Cluster)" }) -Show 3

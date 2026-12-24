@@ -23,20 +23,39 @@ function Read-CatchUpOldChoice {
     return $choice
 }
 
-# "There is no old cluster any more" is an answer that frees its servers for the steps after it. A cluster that this wizard knows as the
-# old one, and that still answers, is therefore not gone: the task says so and asks again.
-function Assert-CatchUpOldGone {
-    param($Own)
-    $name = "$($Own.Old.Name)"
-    if (-not $name -or -not $Own.Old.Sure) { return }
-    $guesses = @("$($Own.Sections.oldCluster.node)" | Where-Object { $_ })
+# The names under which a server of an old cluster could answer, as @{ Names; Whole }: the one that the parameters note, the ones that the
+# record of step 11 and the list of step 17 name, and the computers next to the name of the cluster in the directory. Whole is false
+# when one of these sources could not be read: the others are asked all the same, but nobody can say then that every server was asked.
+function Get-CatchUpGoneGuesses {
+    param($Own, [string]$Cluster)
+    $names = @(Read-DrainRecordsOf -Cluster $Cluster | ForEach-Object { "$($_.Node)" })
+    if ("$($Own.Sections.oldCluster.name)" -eq $Cluster) { $names += "$($Own.Sections.oldCluster.node)" }
+    if ("$($Own.Listed.Name)" -eq $Cluster) { $names += @($Own.Listed.Nodes) }
+    $whole = -not "$($Own.DrainDoubt)$($Own.Listed.Doubt)"
     try {
-        $place = "$(@(Get-ChapterTwoClusterNames | Where-Object { "$($_.Name)" -eq $name })[0].Place)"
-        if ($place) { $guesses += @(Get-ChapterTwoClusterNodeGuesses -Place $place) }
+        $place = "$(@(Get-ChapterTwoClusterNames | Where-Object { "$($_.Name)" -eq $Cluster })[0].Place)"
+        if ($place) { $names += @(Get-ChapterTwoClusterNodeGuesses -Place $place) }
     }
-    catch { Write-ChapterTwoWrapped -Status 'WARN' -Text "The directory could not be asked for the servers of ${name}: $(Get-CatchUpWhy -Problem $_)." }
-    $door = Find-ChapterTwoClusterNode -Cluster $name -Guesses @($guesses | Select-Object -Unique)
-    if ($door) { throw "$name still answers, through its server ${door}: it is not gone. Name it here, or take it down first (step 17)" }
+    catch {
+        $whole = $false
+        Write-ChapterTwoWrapped -Status 'WARN' -Text ("The directory could not be asked for the servers of ${Cluster}: $(Get-CatchUpWhy -Problem $_). " +
+            'What step 11 and step 17 noted of it stays as it is, and steps 13 and 14 go by it.')
+    }
+    return @{ Names = @($names | Where-Object { $_ } | Select-Object -Unique); Whole = $whole }
+}
+
+# "There is no old cluster any more" is an answer that frees its servers for the steps after it. A cluster that this wizard knows as the
+# old one, and that still answers, is therefore not gone: the task says so and asks again. Own.Gone gets the clusters of which every
+# server that is known was asked and none answered: only their end is noted later (CatchUp/Ends.ps1). $New: the new cluster.
+function Assert-CatchUpOldGone {
+    param($Own, [string]$New)
+    $Own.Gone = @()
+    foreach ($name in @(Get-CatchUpOldNames -Own $Own -New $New)) {
+        $known = Get-CatchUpGoneGuesses -Own $Own -Cluster $name
+        $door = Find-ChapterTwoClusterNode -Cluster $name -Guesses $known.Names
+        if ($door) { throw "$name still answers, through its server ${door}: it is not gone. Name it here, or take it down first (step 17)" }
+        if ($known.Whole) { $Own.Gone += $name }
+    }
 }
 
 # What one server of the old cluster (Door) says of the whole cluster: the service tag of each server (Tags, by its name), and the
@@ -170,7 +189,7 @@ function Get-CatchUpOldTable {
 function Read-CatchUpOld {
     param($Ctx, $Step)
     $choice = Read-CatchUpOldChoice -Ctx $Ctx
-    if (-not "$($choice.Name)") { Assert-CatchUpOldGone -Own $Ctx.CatchUp.Own }
+    if (-not "$($choice.Name)") { Assert-CatchUpOldGone -Own $Ctx.CatchUp.Own -New "$($Ctx.CatchUp.New.Name)" }
     $old = Get-CatchUpOld -Choice $choice
     $Ctx.CatchUp.Old = $old
     $Step.Data.Said = 'there is no old cluster any more: no VM is left there'

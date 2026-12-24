@@ -147,7 +147,7 @@ Describe 'Step 18, task 18.2: each line by itself' {
         (Invoke-LineRun).Detail | Should -Be '9 of 10 lines are OK; NOT CHECKED: N-2'
         $said = Get-LineSaid -Id 'N-2'
         $said | Should -Match '^WARN N-2 NOT CHECKED: AZN-02 \(service tag ABC1232\) may be a node of the old cluster AZL-OLD, which could not be read now'
-        $said | Should -Match 'If that cluster is gone for good, move its record aside'
+        $said | Should -Match 'If that cluster is gone for good, say so in the catch-up \(letter C on the first page\)'
     }
 
     # Given more than one server that is no node yet, one alone, a server that does not answer, or that is another one; and a session that cannot
