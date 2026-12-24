@@ -120,7 +120,8 @@ Describe 'Steps 13 and 14 ask the guard before they take a server' {
         Assert-GuardRefused -Number 2 -First 'FAIL' -Why "AZN-02 \(service tag ABC1232\) $node"
         $global:HVGuard.Nodes['AZN-01'].On = $false
         $unread = 'the new cluster AZL-NEW counts as formed \(the directory holds an account of that name\), and its nodes could not be read now ' +
-            '\(no server of the plan answers as a node of it\): nobody knows whether AZN-02 \(service tag ABC1232\) is one of them'
+            '\(no server of the plan answers as a node of it; letter C of the first page reads its servers into the plan\): ' +
+            'nobody knows whether AZN-02 \(service tag ABC1232\) is one of them'
         Assert-GuardRefused -Number 2 -First 'FAIL' -Why $unread
         $global:HVGuard.Nodes['AZN-01'].On = $true
         $global:HVGuard.Nodes.Remove('AZN-02')

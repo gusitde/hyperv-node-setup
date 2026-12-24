@@ -53,7 +53,7 @@ Describe 'The list of the old files that earlier moves kept' {
 
     # Given this run works with AZL-CLUSTER (AZL-N1, AZL-N2), and a move kept old files on OLD-N1, a node of another
     # cluster; When the list is made; Then the WARN line says that OLD-N1 is a node of another cluster than AZL-CLUSTER and
-    # that step 2 links it; and for AZL-N9, a node of AZL-CLUSTER that step 5 does not use now, the line stays as it was;
+    # that step 5 with that cluster removes them; and for AZL-N9, a node of AZL-CLUSTER that step 5 does not use now, the line stays as it was;
     # So that nobody looks for a fault on a node that is well; As measured by the two WARN lines and the files (untouched).
     It 'S-KEPTLIST-3: old files on a node of another cluster are said so, not as a node that cannot be used' {
         $before = @(Add-HVKeepDisks)
@@ -63,7 +63,8 @@ Describe 'The list of the old files that earlier moves kept' {
         $run.Link = @{ Nodes = @(@{ Name = 'AZL-N1' }, @{ Name = 'AZL-N2' }, @{ Name = 'AZL-N9' }) }
         Invoke-MoveKept -Run $run | Should -Be 1
         @(Get-HVLineMatch ('^WARN The old files of APP-VM-01 are not offered: its old files are on OLD-N1, a node of another cluster than AZL-CLUSTER, ' +
-                'which this run works with: step 5 removes them when step 2 has linked that cluster\. Nothing of them is removed\.$')).Count | Should -Be 1
+                'which this run works with: to remove them, choose step 5 again with the cluster of OLD-N1\. Nothing of them is removed\.$')).Count |
+            Should -Be 1
         @(Get-HVLineMatch '^WARN The old files of APP-VM-09 are not offered: its old files are on AZL-N9, and step 5 cannot use that node now\.').Count |
             Should -Be 1
         $global:HVPrompts.Count | Should -Be 0

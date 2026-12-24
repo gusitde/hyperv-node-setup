@@ -17,8 +17,8 @@
 #   Clear          whether it is known, and it is on one computer. Only such a VM is offered again: another one may run twice
 #   Where, Node, Vm   where it was found (Find-AcrossVm), that node, and the VM as Hyper-V shows it
 #   Files          whose files are in the folder that its copy was to fill (Get-AcrossLeftFolder)
-#   Old, Set       its old disk files, when it had reached the other cluster (Get-AcrossLeftOld), and what the cluster role that
-#                  it has now lacks of its old one (Get-AcrossLeftNotSet)
+#   Old, OldUse, Set   its old disk files, when it had reached the other cluster (Get-AcrossLeftOld), who uses them there now
+#                  (Read-AcrossUsers), and what the cluster role that it has now lacks of its old one (Get-AcrossLeftNotSet)
 
 # By the id of the VM: why a VM that such a run left is not offered at all. It is not proven to be on exactly one computer
 # now: it is on two, on none, a node could not be asked, a copy that was read and never imported is left, or this run does
@@ -44,7 +44,9 @@ function Get-AcrossOpenById {
 function Get-AcrossLeftFiles {
     param($Now)
     $at = "$($Now.Entry.toFolder) on $($Now.Entry.toNode)"
-    if ($Now.Files.Of -eq 'copy') { return "a part of its copy lies in $at" }
+    $more = ''
+    if ("$($Now.Files.Say)") { $more = " (not known as a part of it: $($Now.Files.Say))" }
+    if ($Now.Files.Of -eq 'copy') { return "a part of its copy lies in $at$more" }
     if ($Now.Files.Of -eq 'unread') { return "$at could not be looked at for a part of its copy" }
     if ($Now.Files.Of -eq 'unknown') { return "files lie in $at, and whose they are is not known: $($Now.Files.Say)" }
     return ''
@@ -103,23 +105,26 @@ function Get-AcrossLeftCommands {
 
 # How such a VM is moved after all, when it is still on the cluster that it was to leave: in the list of this run, or of
 # one that names the two clusters the other way round, or of one in which its node takes part again. Nothing is said of files
-# whose owner is not known.
+# whose owner is not known, and nobody is told to delete a file that is not known as a part of the copy.
 function Get-AcrossLeftGo {
     param($Scan, $Now)
     $entry = $Now.Entry
     if ($Now.At -ne 'source' -or -not $Now.Clear -or $Now.Files.Of -eq 'unknown') { return }
     $go = 'To move it now: '
-    if ($Now.Files.Of -eq 'copy') {
-        $go += "delete the part of its copy in $($entry.toFolder) on $($entry.toNode) first (its check stops a move into a folder that holds files), then "
+    $stops = 'its check stops a move into a folder that holds files'
+    if ($Now.Files.Of -eq 'copy' -and -not "$($Now.Files.Say)") {
+        $go += "delete the part of its copy in $($entry.toFolder) on $($entry.toNode) first ($stops), then "
     }
-    if ($Now.Files.Of -eq 'other') { $go += "choose another volume in task 16.2 than that of $($entry.toFolder), then " }
+    elseif (@('copy', 'other', 'kept', 'foreign') -contains "$($Now.Files.Of)") {
+        $go += "choose another volume in task 16.2 than that of $($entry.toFolder) ($stops), then "
+    }
     if ("$($Now.Node.Why)") { return "${go}start this step again once $($Now.Node.Name) takes part in it ($($Now.Node.Why))." }
     if ("$($Scan.From.Name)" -eq "$($entry.fromCluster)") { return "${go}mark it in the list." }
     return "${go}start this step again, and name $($entry.fromCluster) as the cluster that the VMs leave."
 }
 
-# What is to be done first where it is not known where the VM is: a planned VM is left, a cluster has a stopped role for it, a
-# computer could not be asked, or the VM is nowhere.
+# What is to be done first where it is not known where the VM is: a planned VM is left, a cluster has a role for it that no node
+# shows, a computer could not be asked, or the VM is nowhere.
 function Get-AcrossLeftFirst {
     param($Scan, $Now)
     $entry = $Now.Entry
@@ -130,7 +135,9 @@ function Get-AcrossLeftFirst {
     }
     $held = @($Now.Where.Held | Where-Object { $_ -and -not "$($_.Why)" })
     foreach ($one in $held) {
-        "Look at its role '$($one.Name)' in $($one.Cluster) first, and do not start $($entry.name) anywhere else: it is there again once that role is started."
+        $then = 'it may run there'
+        if ($one.Stopped) { $then = 'it is there again once that role is started' }
+        "Look at its role '$($one.Name)' in $($one.Cluster) first, and do not start $($entry.name) anywhere else: $then."
     }
     if (@(Get-AcrossLeftBlind -Now $Now).Count -gt $held.Count) {
         "Start this step again when every computer answers. Do not start $($entry.name) before: it may run on one that could not be asked. " +
@@ -149,6 +156,7 @@ function Get-AcrossLeftLook {
     $two = @(Get-MovePlaces -Where $Now.Where).Count -gt 1
     if ($two) { "Look at each of them before one is started: it was to go from $($entry.fromNode) to $($entry.toNode)." }
     if ($Now.Files.Of -eq 'other') { "The files in $($entry.toFolder) belong to $($Now.Files.Say): they are no part of a copy." }
+    if ($Now.Files.Of -eq 'foreign') { "The files in $($entry.toFolder) are not known as a part of its copy: $($Now.Files.Say)." }
     if ($two -and $Now.Files.Of -eq 'own') {
         "The files in $($entry.toFolder) belong to the VM that is registered in $($entry.toCluster): they are no part of a copy."
     }

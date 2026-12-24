@@ -31,11 +31,46 @@ Describe 'A text in a narrow window' {
         $script:Logged[0] | Should -Be "WARN  $text"
     }
     It 'the explanation of a task keeps its label in front: the lines after the first start under its text' {
-        Write-StepText -Label 'What:' -Lines 'copies the disk files of the VM to this server and compares every one of them', 'second'
+        Write-StepText -Label 'What:' -Lines 'copies the disk files of the VM to this server and compares every one of them.', 'second'
         $script:Shown[0] | Should -Match '^      What: copies '
         $script:Shown[1] | Should -Match '^ {12}\S'
         $script:Shown[-1] | Should -Be '            second'
         @($script:Shown | Where-Object { $_.Length -gt 60 }).Count | Should -Be 0
+    }
+
+    # S-WRAP-4 The explanation of a task is broken once.
+    #   Given   a window that takes 98 characters in a line, and a task whose explanation the code keeps in lines that are longer, and a list,
+    #   When    the explanation is written,
+    #   Then    its sentences are broken where the window ends and not where the code broke them too, and an item of the list keeps its line,
+    #   So that a person reads sentences, and no word stands alone on a line,
+    #   As measured by the lines written to the window; the detail log has the lines of the code.
+    It 'S-WRAP-4: the explanation of a task is broken where the window ends, and not where the code broke it too' {
+        Mock Get-ConsoleWidth { 98 }
+        $what = @('asks which server of the parameters file is installed. A node of the new cluster, and a node',
+            'of an old cluster that neither step 11 paused nor step 17 released, end the step here. Then it',
+            'takes the address of its iDRAC from that file.', '- the first item of a list', '- the second one')
+        Write-StepText -Label 'What:' -Lines $what
+        $script:Shown.Count | Should -Be 5
+        @($script:Shown | Where-Object { $_.Length -gt 98 }).Count | Should -Be 0
+        @($script:Shown | Select-Object -First 2 | Where-Object { $_.Length -lt 85 }).Count | Should -Be 0
+        @($script:Shown | Select-Object -Last 2) | Should -Be @('            - the first item of a list', '            - the second one')
+        $script:Logged[0] | Should -Be "What: $($what -join "`n")"
+    }
+    # The same rule for a line that goes on with a name or a number; an item of a list and the path of a file stay alone.
+    It 'S-WRAP-4: a line that goes on with a name belongs to its sentence, and an item or a path does not' {
+        $full = 'The entry of a VM goes into the record of this step before anything is changed for it, and into'
+        $rows = @(
+            @{ Before = $full; Line = 'HyperV-Node.cluster-moves.json next to the script.'; On = $true }
+            @{ Before = $full; Line = '13.3 as well'; On = $true }
+            @{ Before = 'CHANGES AZURE'; Line = 'NO WAY BACK'; On = $false }
+            @{ Before = "$full."; Line = 'Then the next one.'; On = $false }
+            @{ Before = "$full"; Line = 'C:\ClusterStorage\UserStorage_1\APP-VM-01\disk.vhdx (20 GB)'; On = $false }
+            @{ Before = "C:\ClusterStorage\UserStorage_1\$('x' * 60)\disk.vhdx (20 GB)"; Line = 'Then the folders that are empty.'; On = $false }
+            @{ Before = "- $full"; Line = 'Then the next one'; On = $false }
+            @{ Before = 'short'; Line = 'and it goes on'; On = $true }
+            @{ Before = ''; Line = 'the first line'; On = $false }
+        )
+        foreach ($row in $rows) { Test-SentenceGoesOn -Before $row.Before -Line $row.Line | Should -Be $row.On -Because "$($row.Before) / $($row.Line)" }
     }
     It 'a question, its reason and an entry of a list are broken the same way' {
         Mock Read-Answer { '1' }

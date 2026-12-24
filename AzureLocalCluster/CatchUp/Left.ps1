@@ -1,9 +1,7 @@
-# Task CU.6: what is left, in the order of the work: the VMs of the old cluster (step 16), the VMs that wait on this server (step 5), the
-# old cluster itself (step 17), and each of its servers on its way into the new cluster (steps 13, 14 and 18). Each piece is done, left,
-# or NOT KNOWN: what could not be read is never done. The list, the room for the VMs and every line of the run become one page.
-
-# The name of the page.
-$script:CatchUpPageName = 'HyperV-Node.catchup.html'
+# The list of task CU.6: what is left, in the order of the work: the VMs of the old cluster (step 16), the VMs that wait on this server
+# (step 5), the old cluster itself (step 17), and each of its servers on its way into the new cluster (steps 13, 14 and 18). When the
+# room does not reach for all the VMs, a server joins before the VMs of this server move. Each piece is done, left, or NOT KNOWN: what
+# could not be read is never done.
 
 # One piece of the work, as a row of the list.
 function Get-CatchUpPiece {
@@ -11,43 +9,77 @@ function Get-CatchUpPiece {
     return [pscustomobject][ordered]@{ Work = $Work; 'How much' = $Much; State = $State; Step = $Step }
 }
 
+# The first two pieces: the new cluster stands, and the parameters file has its real values.
+function Get-CatchUpNewPieces {
+    param($Seen)
+    $new = $Seen.New
+    $count = "$(@($new.Base.Nodes).Count) server(s)"
+    $built = @{ Much = "$count, version $($new.System.Version)"; State = 'done' }
+    if ($new.Problems.System) { $built = @{ Much = "${count}; its version could not be read ($($new.Problems.System))"; State = 'NOT KNOWN' } }
+    Get-CatchUpPiece -Work "$($new.Name) is built" @built -Step '12 to 15'
+    $known = @{ Much = 'it still has the planned ones'; State = 'left' }
+    if ($Seen.Taken) { $known = @{ Much = 'it has them'; State = 'done' } }
+    if ($Seen.LeftOut) { $known = @{ Much = "not compared: $($Seen.LeftOut)"; State = 'NOT KNOWN' } }
+    Get-CatchUpPiece -Work "The real values of $($new.Name) go into the parameters file" @known -Step 'C (task CU.5)'
+}
+
+# Whether the VMs of the old cluster come by way of this server: step 16 moves only between two Azure Local systems.
+function Test-CatchUpByWay {
+    param($Old)
+    return ($null -ne $Old.Cluster -and @(Get-AcrossOtherEditions -Cluster $Old.Cluster).Count -gt 0)
+}
+
 # The piece of the VMs that are still on the old cluster.
 function Get-CatchUpOldPiece {
     param($Seen)
     $old = $Seen.Old
-    $piece = @{ Work = "The VMs of $($old.Name) move to $($Seen.New.Name)"; Step = '16' }
     if ($old.None) { return (Get-CatchUpPiece -Work 'The VMs of the old cluster' -Much 'there is no old cluster any more' -State 'done' -Step '16') }
+    $piece = @{ Work = "The VMs of $($old.Name) move to $($Seen.New.Name)"; Step = '16' }
+    if (Test-CatchUpByWay -Old $old) { $piece = @{ Work = "$($piece.Work), by way of this server"; Step = '5' } }
     if ($old.Why) { return (Get-CatchUpPiece @piece -Much "it could not be read: $($old.Why)" -State 'NOT KNOWN') }
     $rows = @($old.Rows | Where-Object { $_ })
-    $unread = @($old.Problems.Keys | Sort-Object)
-    $more = ''
-    if ($unread.Count -gt 0) { $more = "; not read: $($unread -join ', ')" }
-    if (@($old.Hidden).Count -gt 0) { $more += "; hidden by a stopped role: $(@($old.Hidden) -join ', ')" }
-    if ($rows.Count -gt 0) { return (Get-CatchUpPiece @piece -Much "$(Get-CatchUpSumText -Rows $rows)$more" -State 'left') }
-    if ($more) { return (Get-CatchUpPiece @piece -Much "no VM was read$more" -State 'NOT KNOWN') }
+    $more = @(@(Get-CatchUpHiddenText -Old $old) + @(Get-CatchUpBlind -Old $old) + @(Get-CatchUpUnsized -Rows $rows) | Where-Object { $_ })
+    if ($rows.Count -gt 0) { return (Get-CatchUpPiece @piece -Much (@(Get-CatchUpSumText -Rows $rows) + $more -join '; ') -State 'left') }
+    if ($more.Count -gt 0) { return (Get-CatchUpPiece @piece -Much (@('no VM was read') + $more -join '; ') -State 'NOT KNOWN') }
     return (Get-CatchUpPiece @piece -Much 'no VM is left there' -State 'done')
 }
 
-# The piece of the VMs that wait on this server.
+# The piece of the VMs on this server: those that wait here for the new cluster, and the others, which are a decision of a person.
 function Get-CatchUpHerePiece {
     param($Seen)
     $here = $Seen.Here
-    $piece = @{ Work = "The VMs that wait on this server move to $($Seen.New.Name)"; Step = '5' }
+    $new = "$($Seen.New.Name)"
+    $piece = @{ Work = "The VMs that wait on this server move to $new"; Step = '5' }
     if ($here.Why) { return (Get-CatchUpPiece @piece -Much "they could not be read: $($here.Why)" -State 'NOT KNOWN') }
-    if (-not $here.Known -and $here.Others.Count -gt 0) {
-        return (Get-CatchUpPiece @piece -Much "$($here.Others.Count) VM(s) are here, and nobody noted where they came from" -State 'NOT KNOWN')
+    $count = @($here.Others).Count
+    if (-not $here.Known -and $count -gt 0) {
+        return (Get-CatchUpPiece @piece -Much "$count VM(s) are here, and nobody noted where they came from" -State 'NOT KNOWN')
     }
-    if ($here.Came.Count -eq 0) { return (Get-CatchUpPiece @piece -Much 'none waits here' -State 'done') }
-    return (Get-CatchUpPiece @piece -Much (Get-CatchUpSumText -Rows $here.Came) -State 'left')
+    $names = Get-FirewallFew -Items @($here.Others | ForEach-Object { "$($_.name)" }) -Show 6
+    if (@($here.Came).Count -gt 0) {
+        $much = @(Get-CatchUpSumText -Rows $here.Came) + @(Get-CatchUpUnsized -Rows $here.Came)
+        if ($count -gt 0) { $much += "$count other VM(s) here are yours to decide: $names" }
+        return (Get-CatchUpPiece @piece -Much ($much -join '; ') -State 'left')
+    }
+    if ($count -gt 0) { return (Get-CatchUpPiece -Work "Decide which other VMs of this server move to $new" -Much $names -State 'left' -Step '5') }
+    return (Get-CatchUpPiece @piece -Much 'none waits here' -State 'done')
+}
+
+# The piece of the old cluster itself.
+function Get-CatchUpDownPiece {
+    param($Seen)
+    $piece = @{ Work = 'The old cluster is taken down'; Step = '17' }
+    if ($Seen.Old.None) { return (Get-CatchUpPiece @piece -Much 'there is none any more' -State 'done') }
+    if ($Seen.Old.Why) { return (Get-CatchUpPiece @piece -Much 'it could not be read' -State 'NOT KNOWN') }
+    return (Get-CatchUpPiece @piece -Much "$(@($Seen.Old.Cluster.Nodes | Where-Object { $_ }).Count) server(s)" -State 'left')
 }
 
 # The servers of the old cluster that are not in the new one: @{ Name; Tag } each.
 function Get-CatchUpOldServers {
     param($Seen)
-    $new = @($Seen.New.Base.Nodes)
     foreach ($node in @($Seen.Old.Cluster.Nodes | Where-Object { $_ })) {
-        $tag = "$($Seen.Old.Inside.Tags["$($node.Name)"])"
-        $there = @($new | Where-Object { ($tag -and "$($_.Serial)" -eq $tag) -or "$($_.Name)" -eq "$($node.Name)" })
+        $tag = Get-CatchUpOldTag -Old $Seen.Old -Name "$($node.Name)"
+        $there = @($Seen.New.Base.Nodes | Where-Object { Test-CatchUpSame -Tag $tag -Name "$($node.Name)" -Node $_ })
         if ($there.Count -eq 0) { @{ Name = "$($node.Name)"; Tag = $tag } }
     }
 }
@@ -55,98 +87,64 @@ function Get-CatchUpOldServers {
 # The planned servers that are not in the new cluster yet.
 function Get-CatchUpLaterServers {
     param($Seen, $File)
-    $names = @($Seen.New.Base.Nodes | ForEach-Object { "$($_.Name)" })
-    $tags = @($Seen.New.Base.Nodes | ForEach-Object { "$($_.Serial)" } | Where-Object { $_ })
-    return @($File.servers | Where-Object { $_ -and $names -notcontains "$($_.name)" -and $tags -notcontains "$($_.serviceTag)" })
+    foreach ($plan in @($File.servers | Where-Object { $_ })) {
+        $there = @($Seen.New.Base.Nodes | Where-Object { Test-CatchUpSame -Tag "$($plan.serviceTag)" -Name "$($plan.name)" -Node $_ })
+        if ($there.Count -eq 0) { $plan }
+    }
 }
 
-# The pieces of the servers that join: each server of the old cluster with the name that the plan gives it, then every planned server that
-# no server of the old cluster is.
+# What the plan has for a server that joins, in words: its name and address, or what task 9.2 still has to ask.
+function Get-CatchUpJoinText {
+    param($Plan, $Seen)
+    if ("$($Seen.Own.File.State)" -in 'broken', 'other') { return 'not known: the parameters file cannot be used (task CU.1 says why)' }
+    $name = "$($Plan.name)"
+    $address = "$($Plan.address)"
+    if (-not $name -and -not $address) { return 'the plan has no name and no address for it: task 9.2 asks them' }
+    if (-not $address) { return "as $name; the plan has no address for it: task 9.2 asks it" }
+    if (-not $name) { return "at $address; the plan has no name for it: task 9.2 asks it" }
+    return "as $name, $address"
+}
+
+# The pieces of the servers that join: each server of the old cluster with what the plan has for it, then every planned server that no
+# server of the old cluster is. Servers of the old cluster whose service tag nobody knows are one piece: one of them can be a server
+# of the new cluster already.
 function Get-CatchUpJoinPieces {
     param($Seen, $File)
+    $end = @{ State = 'left'; Step = '13, 14, 18' }
     $later = @(Get-CatchUpLaterServers -Seen $Seen -File $File)
-    $used = @()
-    foreach ($server in @(Get-CatchUpOldServers -Seen $Seen)) {
-        $plan = @($later | Where-Object { $server.Tag -and "$($_.serviceTag)" -eq $server.Tag })[0]
-        $much = 'the plan has no name and no address for it: task 9.2 asks them'
-        if ($plan) { $used += "$($plan.serviceTag)"; $much = "as $($plan.name), $($plan.address)" }
-        $tag = ''
-        if ($server.Tag) { $tag = " (service tag $($server.Tag))" }
-        Get-CatchUpPiece -Work "$($server.Name)$tag joins $($Seen.New.Name)" -Much $much -State 'left' -Step '13, 14, 18'
+    $servers = @(Get-CatchUpOldServers -Seen $Seen)
+    foreach ($server in @($servers | Where-Object { $_.Tag })) {
+        $plan = @($later | Where-Object { "$($_.serviceTag)" -eq $server.Tag })[0]
+        Get-CatchUpPiece -Work "$($server.Name) (service tag $($server.Tag)) joins $($Seen.New.Name)" -Much (Get-CatchUpJoinText -Plan $plan -Seen $Seen) @end
     }
+    $dark = @($servers | Where-Object { -not $_.Tag } | ForEach-Object { $_.Name })
+    if ($dark.Count -gt 0) {
+        $much = "$($dark -join ', '): the service tag is not known"
+        if ($Seen.Old.Inside.TagsWhy) { $much += " ($($Seen.Old.Inside.TagsWhy))" }
+        Get-CatchUpPiece -Work "Find out which servers of $($Seen.Old.Name) are still to come" -Much $much -State 'NOT KNOWN' -Step $end.Step
+    }
+    $used = @($servers | ForEach-Object { $_.Tag } | Where-Object { $_ })
     foreach ($plan in @($later | Where-Object { -not "$($_.serviceTag)" -or $used -notcontains "$($_.serviceTag)" })) {
-        Get-CatchUpPiece -Work "The planned server $($plan.name) joins $($Seen.New.Name)" -Much "$($plan.address)" -State 'left' -Step '13, 14, 18'
+        $who = "The planned server $($plan.name)"
+        if (-not "$($plan.name)") { $who = "The planned server with the service tag $($plan.serviceTag)" }
+        Get-CatchUpPiece -Work "$who joins $($Seen.New.Name)" -Much (Get-CatchUpJoinText -Plan $plan -Seen $Seen) @end
     }
 }
 
-# The whole list. $File: the parameters file as it is now.
+# The whole list. $File: the parameters file as it is now. $Seen.Room says what the lines K-4 and K-5 mean for the order.
 function Get-CatchUpPieces {
     param($Seen, $File)
-    $new = $Seen.New
-    $built = "$(@($new.Base.Nodes).Count) server(s), version $($new.System.Version)"
-    Get-CatchUpPiece -Work "$($new.Name) is built" -Much $built -State 'done' -Step '12 to 15'
-    $known = @{ $true = @{ Much = 'the parameters file has its real names and addresses'; State = 'done' }
-        $false = @{ Much = 'the parameters file still has the planned ones'; State = 'left' } }[[bool]$Seen.Taken]
-    Get-CatchUpPiece -Work "This wizard knows $($new.Name) as it is" @known -Step 'C (task CU.5)'
-    Get-CatchUpOldPiece -Seen $Seen
-    Get-CatchUpHerePiece -Seen $Seen
-    $old = $Seen.Old
-    $state = 'left'
-    if ($old.None) { $state = 'done' }
-    $much = "$(@($old.Cluster.Nodes | Where-Object { $_ }).Count) server(s)"
-    if ($old.Why) { $much = 'it could not be read' }
-    if ($old.None) { $much = 'there is none any more' }
-    Get-CatchUpPiece -Work 'The old cluster is taken down' -Much $much -State $state -Step '17'
-    Get-CatchUpJoinPieces -Seen $Seen -File $File
-}
-
-# The page: what is left, what was taken over, and what each task read.
-function Write-CatchUpPage {
-    param($Seen, [object[]]$Pieces, [object[]]$Room)
-    $lines = @($Seen.Lines)
-    $of = { param($first) @($lines | Where-Object { "$($_.Id)" -in $first }) }
-    $note = 'In the order of the work. Step 5 asks which cluster is meant: take the new one there.'
-    $parts = @(@{ Title = 'What is left'; Note = $note; Lines = $Room; Rows = $Pieces })
-    $parts += @{ Title = "The new cluster $($Seen.New.Name)"; Note = 'As it answered in this run.'; Lines = (& $of 'C-1', 'C-2', 'C-4', 'C-5')
-        Rows = @(@(Get-ClusterRows -Cluster $Seen.New) + @(Get-CatchUpExtraRows -Cluster $Seen.New)) }
-    if (-not $Seen.Old.None) {
-        $table = @(); if ($Seen.Old.Cluster) { $table = @(Get-CatchUpOldTable -Old $Seen.Old) }
-        $parts += @{ Title = "The old cluster $($Seen.Old.Name)"; Note = 'As it answered in this run.'; Lines = (& $of 'K-1', 'K-2'); Rows = $table }
+    $room = @($Seen.Room.Values)
+    Get-CatchUpNewPieces -Seen $Seen
+    $down = Get-CatchUpDownPiece -Seen $Seen
+    $join = @(Get-CatchUpJoinPieces -Seen $Seen -File $File)
+    if ($room -contains 'short') {
+        $much = 'the lines K-4 and K-5 say what is missing, and what to do'
+        Get-CatchUpPiece -Work "Make room for the VMs on $($Seen.New.Name)" -Much $much -State 'left' -Step ''
     }
-    $here = @(@(Get-CatchUpHereRows -Rows $Seen.Here.Came -From 'a cluster (step 5)') + @(Get-CatchUpHereRows -Rows $Seen.Here.Others -From 'not noted'))
-    $parts += @{ Title = "This server, $env:COMPUTERNAME"; Note = 'Its VMs, without the test VM.'; Lines = (& $of 'K-3'); Rows = $here }
-    $parts += @{ Title = 'What the parameters file did not have'; Note = 'The values that this run found different; none when the table is empty.'; Lines = @()
-        Rows = @($Seen.Changes) }
-    $open = @($Pieces | Where-Object { "$($_.State)" -ne 'done' }).Count
-    $word = 'nothing is left'
-    if ($open -gt 0) { $word = "$open piece(s) left" }
-    $head = @{ Kind = 'CATCH-UP'; Title = "$($Seen.New.Name): what is there, and what is left"; Good = $word
-        Meta = "Read on $((Get-Date).ToString('yyyy-MM-dd HH:mm')) by Setup-HyperVNode $script:ScriptVersion. No server was changed." }
-    return (Write-ReportPage -Name $script:CatchUpPageName -Html (Get-ReportPageHtml -Page $head -Parts $parts))
-}
-
-# What comes next, in words: the first piece of the list that is not done. Step 5 asks which cluster is meant.
-function Get-CatchUpNextText {
-    param($Piece, [string]$New)
-    $said = "What comes next: $($Piece.Work) (step $($Piece.Step))."
-    if ("$($Piece.Step)" -eq '5') { $said += " It asks which cluster is meant: take $New." }
-    return $said
-}
-
-# The work of the task: the room, the list, the next step, the page.
-function Write-CatchUpLeft {
-    param($Ctx, $Step)
-    $seen = $Ctx.CatchUp
-    $room = @(Get-CatchUpRoomLines -Seen $seen)
-    $pieces = @(Get-CatchUpPieces -Seen $seen -File (Read-ChapterTwoParameters))
-    $page = Write-CatchUpPage -Seen $seen -Pieces $pieces -Room $room
-    Write-CatchUpLines -Ctx $Ctx -Step $Step -Lines $room
-    Write-Table $pieces
-    $open = @($pieces | Where-Object { "$($_.State)" -ne 'done' })
-    $Step.Data.Said = 'nothing is left: the work is done'
-    if ($open.Count -gt 0) { $Step.Data.Said = "$($open.Count) piece(s) of the work are left; the first is of step $($open[0].Step)" }
-    if (@($open | Where-Object { "$($_.State)" -eq 'NOT KNOWN' }).Count -gt 0) { $Step.Data.Gaps = $true }
-    if ($open.Count -gt 0) { Write-ChapterTwoWrapped -Status 'INFO' -Text (Get-CatchUpNextText -Piece $open[0] -New "$($seen.New.Name)") }
-    Write-Line 'OK' "The page is in $page"
-    Show-ReportPages -Paths @($page)
+    Get-CatchUpOldPiece -Seen $Seen
+    if ($room -contains 'join first' -and $room -notcontains 'short') { return @(@($down) + $join + @(Get-CatchUpHerePiece -Seen $Seen)) }
+    Get-CatchUpHerePiece -Seen $Seen
+    $down
+    $join
 }

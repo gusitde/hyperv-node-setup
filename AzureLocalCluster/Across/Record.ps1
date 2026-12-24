@@ -58,13 +58,24 @@ function Read-AcrossRecord {
     return $record
 }
 
-# Writes the record: the new text is whole before the file is put in its place, and the last 500 entries are kept.
+# The entries that the file keeps: the last 500, and each older one of a move that did not end and that no later run has settled:
+# nothing else says where its VM may still be.
+function Select-AcrossEntries {
+    param([object[]]$Moves)
+    $all = @($Moves | Where-Object { $_ })
+    $cut = [math]::Max(0, $all.Count - 500)
+    $open = @(Get-MovesCutOff -Moves $all | Where-Object { -not $_.Later } | ForEach-Object { "$($_.Entry.id) $($_.Entry.startedAt)" })
+    $old = @($all | Select-Object -First $cut | Where-Object { $open -contains "$($_.id) $($_.startedAt)" })
+    return @($old) + @($all | Select-Object -Skip $cut)
+}
+
+# Writes the record: the new text is whole before the file is put in its place, with the entries that Select-AcrossEntries keeps.
 # Throws when the file that is there cannot be read as the record of this step.
 function Save-AcrossRecord {
     param($Record)
     if ("$($Record.Doubt)") { throw "$($Record.Doubt)" }
     $note = 'Every VM that step 16 began to move from one Azure Local system to another, and how its move ended. No password is in it.'
-    $text = [ordered]@{ _note = $note; moves = @($Record.Moves | Select-Object -Last 500) } | ConvertTo-Json -Depth 6
+    $text = [ordered]@{ _note = $note; moves = @(Select-AcrossEntries -Moves $Record.Moves) } | ConvertTo-Json -Depth 6
     $path = "$($Record.Path)"
     [System.IO.File]::WriteAllText("$path.new", $text, (New-Object System.Text.UTF8Encoding($false)))
     [System.IO.File]::Copy("$path.new", $path, $true)

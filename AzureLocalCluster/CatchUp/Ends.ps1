@@ -3,8 +3,9 @@
 # naming that cluster, and the guard of steps 13 and 14 holds its servers back as long (Guard/Old.ps1). After the yes of task CU.5 both get the
 # time of the end. Task 17.9 writes the same when every old server is cleared.
 
-# The clusters that the answer ends, by their names: every server of them was asked and none answered (Own.Gone), and the record of step 11
-# or the list of step 17 still counts them. None when an old cluster was named. Throws when one of the two files cannot be read.
+# The clusters that the answer ends, by their names: every server of them was asked and none answered (Own.Gone, CatchUp/Gone.ps1), and the
+# record of step 11 or the list of step 17 still counts them. None when an old cluster was named. Throws when one of the two files cannot
+# be read.
 function Get-CatchUpEnds {
     param($Seen)
     $gone = @($Seen.Own.Gone | Where-Object { $_ })
@@ -30,15 +31,13 @@ function Write-CatchUpEnds {
     else { $Step.Ask = "$($end.Substring(0, 1).ToUpperInvariant())$($end.Substring(1))`?" }
 }
 
-# Right before the first write: every server of these clusters is asked once more. Throws when one answers by now, or when not every one could be
-# asked: the yes was given for clusters that are gone.
+# Right before the first write: every server of these clusters is asked once more. Throws when one answers by now, or when nobody can say it any
+# more: the yes was given for clusters that are gone.
 function Assert-CatchUpEnds {
     param($Ctx, $Step)
-    $ends = @($Step.Data.Ends)
-    if ($ends.Count -eq 0) { return }
-    Assert-CatchUpOldGone -Own $Ctx.CatchUp.Own -New "$($Ctx.CatchUp.New.Name)"
-    $open = @($ends | Where-Object { @($Ctx.CatchUp.Own.Gone) -notcontains $_ })
-    if ($open.Count -gt 0) { throw "whether $($open -join ' and ') is gone could not be read again. Nothing was written: choose C again" }
+    if (@($Step.Data.Ends).Count -eq 0) { return }
+    try { Assert-CatchUpOldGone -Own $Ctx.CatchUp.Own -New "$($Ctx.CatchUp.New.Name)" }
+    catch { throw "$(Get-CatchUpWhy -Problem $_). Nothing was written: choose C again" }
 }
 
 # Notes the end of each of these clusters in the record of step 11 and in the list of step 17, and says where. What says it already stays as it

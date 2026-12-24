@@ -1,7 +1,8 @@
 # Whether the new cluster has room for the VMs that are left to move (lines K-4 and K-5 of task CU.6). The memory: what the VMs that run
 # need, against what the servers of the new cluster have free, less what each keeps for itself. The disks: the files of all the VMs,
-# against the room on the volumes for workloads. Thin volumes share one storage pool: its room is counted once. What could not be read
-# makes a line NOT CHECKED, never OK. When not all of it fits, the line says in which order the work goes. Everything here reads.
+# against the room on the volumes for workloads. Thin volumes share one storage pool: its room is counted once. One VM has to fit on one
+# server and on one volume, whatever the sum is. What could not be read makes a line NOT CHECKED, never OK. When not all of it fits, the
+# line says in which order the work goes. Everything here reads.
 
 # The full name of a server of a cluster.
 function Get-CatchUpFqdn {
@@ -11,14 +12,16 @@ function Get-CatchUpFqdn {
     return "$(Get-CatchUpShort $Name).$domain"
 }
 
-# The memory for VMs on the servers of the new cluster that are up, in GB: @{ GB; Why }.
+# The memory for VMs on the servers of the new cluster that are up, in GB: @{ GB; Most; Why }. Most: that of the roomiest server.
 function Get-CatchUpMemoryRoom {
     param($New)
-    $room = @{ GB = [double]0; Why = '' }
+    $room = @{ GB = [double]0; Most = [double]0; Why = '' }
     foreach ($node in @($New.Base.Nodes | Where-Object { "$($_.State)" -eq 'Up' })) {
         $free = Get-NodeFreeMemoryGB -Fqdn (Get-CatchUpFqdn -Cluster $New -Name "$($node.Name)")
         if ($null -eq $free.GB) { $room.Why = "the free memory of $($node.Name) could not be read ($($free.Why))"; continue }
-        $room.GB += [math]::Max([double]0, [double]$free.GB - [double]$script:FitPolicy.HostReserveGB)
+        $one = [math]::Max([double]0, [double]$free.GB - [double]$script:FitPolicy.HostReserveGB)
+        $room.GB += $one
+        $room.Most = [math]::Max($room.Most, $one)
     }
     $room.GB = [math]::Round($room.GB, 1)
     return $room
@@ -38,73 +41,106 @@ function Get-CatchUpVolumeRoom {
     return [math]::Round($fixed + $thin, 1)
 }
 
-# The room on the volumes for workloads of the new cluster, in GB: @{ GB; Why }.
+# The room on the volumes for workloads of the new cluster, in GB: @{ GB; Most; Why }. Most: that of the roomiest volume.
 function Get-CatchUpDiskRoom {
     param($New)
-    if (-not (Test-ClusterTools)) { return @{ GB = [double]0; Why = 'the cluster commands are not on this server (task 16.1 installs them)' } }
+    $none = @{ GB = [double]0; Most = [double]0; Why = 'the cluster commands are not on this server (task 16.1 installs them)' }
+    if (-not (Test-ClusterTools)) { return $none }
     $node = Get-CatchUpFqdn -Cluster $New -Name "$($New.Node)"
     try {
         $volumes = @(Get-ClusterVolumes -Cluster $node | Where-Object { -not (Get-MoveVolumeWhyNot -Volume $_) })
-        if ($volumes.Count -eq 0) { return @{ GB = [double]0; Why = "$($New.Name) shows no volume for workloads" } }
+        $none.Why = "$($New.Name) shows no volume for workloads"
+        if ($volumes.Count -eq 0) { return $none }
         $rooms = @()
         foreach ($volume in $volumes) {
             $room = Get-NodePoolRoom -Fqdn $node -Volume $volume -Nodes @($New.Base.Nodes).Count
             if (-not $room.Known) { throw "$($volume.Path): $($room.Why)" }
             $rooms += $room
         }
-        return @{ GB = (Get-CatchUpVolumeRoom -Rooms $rooms); Why = '' }
+        $most = [double]($rooms | ForEach-Object { [double]$_.FreeGB } | Measure-Object -Maximum).Maximum
+        return @{ GB = (Get-CatchUpVolumeRoom -Rooms $rooms); Most = $most; Why = '' }
     }
-    catch { return @{ GB = [double]0; Why = "its volumes could not be read ($(Get-CatchUpWhy -Problem $_))" } }
+    catch { $none.Why = "its volumes could not be read ($(Get-CatchUpWhy -Problem $_))"; return $none }
 }
 
-# What is left to move and could not be read, as the end of a sentence, or ''.
+# What is left to move and could not be read, as the end of a sentence, or ''. $Rows: the VMs whose size counts for this line, or none.
 function Get-CatchUpUnreadText {
-    param($Seen)
-    $out = @()
-    $old = $Seen.Old
-    if ($old.Why) { $out += "$($old.Name) could not be read" }
-    foreach ($name in @($old.Problems.Keys | Sort-Object)) { $out += "the VMs of $name could not be read" }
-    if (@($old.Hidden).Count -gt 0) { $out += "$(@($old.Hidden).Count) VM(s) of $($old.Name) are hidden by a stopped role" }
-    if ($Seen.Here.Why) { $out += 'the VMs of this server could not be read' }
-    return ($out -join '; ')
+    param($Seen, [object[]]$Rows)
+    $out = @(Get-CatchUpBlind -Old $Seen.Old) + @(Get-CatchUpHiddenText -Old $Seen.Old)
+    if ($Seen.Here.Why) { $out += "the VMs of this server could not be read ($($Seen.Here.Why))" }
+    return (@($out + @(Get-CatchUpUnsized -Rows $Rows) | Where-Object { $_ }) -join '; ')
 }
 
-# The order in which the work goes when not all the VMs fit at once. $Old and $Here: what the two groups need. $Unit: 'memory' or 'disk'.
+# What the sums mean for the order of the work: '' (all of it fits), 'join first' (the VMs of the old cluster fit, or none is left there: a
+# server joins before the VMs of this server move), or 'short' (not even those of the old cluster fit).
+function Get-CatchUpRoomVerdict {
+    param([double]$Old, [double]$Here, [double]$Room)
+    if ($Old + $Here -le $Room) { return '' }
+    if ($Old -le $Room) { return 'join first' }
+    return 'short'
+}
+
+# What to do when not all of it fits. $Old and $Here: what the two groups need. $What: 'memory' or 'disk'. A VM that is off needs no
+# memory, and its files are on the disk all the same.
 function Get-CatchUpOrderText {
-    param([double]$Old, [double]$Here, [double]$Room, [string]$What)
-    if ($Old -le $Room -and $Old -gt 0) {
-        return ("The VMs of the old cluster fit alone ($(Format-GB $Old) of $What). Move them first (step 16), take the old cluster down (step 17) " +
-            'and add its first server (steps 13, 14 and 18): then the VMs of this server have room (step 5).')
+    param([double]$Old, [double]$Here, [double]$Room, [string]$What, $Seen)
+    $new = "$($Seen.New.Name)"
+    $then = "Then choose C again: it says whether the VMs of this server have room (step 5)."
+    if ((Get-CatchUpRoomVerdict -Old $Old -Here $Here -Room $Room) -eq 'short') {
+        $less = 'switch off the VMs that are not needed now'
+        if ($What -eq 'disk') { $less = 'remove the VMs that nobody needs any more' }
+        return ("$(Format-GB ([math]::Round($Old + $Here - $Room, 1))) of $What are missing, and the VMs of the old cluster alone do not fit either: " +
+            "$less, or let VMs wait on this server where it has room (step 5), until the first server of the old cluster has joined.")
     }
-    $short = [math]::Round($Old + $Here - $Room, 1)
-    return ("$(Format-GB $short) of $What are missing, and the VMs of the old cluster alone do not fit either: switch off or remove what is " +
-        'not needed, or let VMs wait on this server where it has room (step 5), until the first server of the old cluster has joined.')
+    if ($Seen.Old.None) { return "Let a further server join $new first (steps 13, 14 and 18). $then" }
+    if ($Old -le 0) { return "No VM of the old cluster needs room: take it down first (step 17) and add its first server (steps 13, 14 and 18). $then" }
+    return ("The VMs of the old cluster fit alone ($(Format-GB $Old) of $What). Move them first (step 16), take the old cluster down (step 17) " +
+        "and add its first server (steps 13, 14 and 18). $then")
 }
 
-# One line of the room. $Key: the figure of a VM that counts. $Rows: @{ Old; Here }, the VMs of the two groups that count.
+# One line of the room. $Line: its Id and Text, What counts, the Key of that figure of a VM, and the Place on which one VM has to fit.
+# $Rows: @{ Old; Here }, the VMs of the two groups that count. What the sums mean for the order of the work is kept in $Seen.Room.
 function Get-CatchUpRoomLine {
-    param([string]$Id, [string]$Text, [string]$What, [string]$Key, $Rows, $Room, $Seen)
-    $old = Get-CatchUpSum -Rows $Rows.Old -Key $Key
-    $here = Get-CatchUpSum -Rows $Rows.Here -Key $Key
-    $line = @{ Id = $Id; Text = $Text }
-    $said = "the VMs need $(Format-GB ($old + $here)) of $What ($(Format-GB $old) on the old cluster, $(Format-GB $here) on this server)"
-    if ($Room.Why) { return (Get-CatchUpLine @line -Result 'NOT CHECKED' -Found "$said; $($Room.Why)" -Do 'Set that right, then choose C again.') }
+    param($Line, $Rows, $Room, $Seen, [string]$More = '', [string]$Unread = '')
+    $text = @{ Id = $Line.Id; Text = $Line.Text }
+    $old = Get-CatchUpSum -Rows $Rows.Old -Key $Line.Key
+    $here = Get-CatchUpSum -Rows $Rows.Here -Key $Line.Key
+    $said = "the VMs need $(Format-GB ($old + $here)) of $($Line.What) ($(Format-GB $old) on the old cluster, $(Format-GB $here) on this server)$More"
+    if ($Room.Why) { return (Get-CatchUpLine @text -Result 'NOT CHECKED' -Found "$said; $($Room.Why)" -Do 'Set that right, then choose C again.') }
     $said += "; $($Seen.New.Name) has $(Format-GB $Room.GB) for them"
-    if ($old + $here -gt $Room.GB) {
-        return (Get-CatchUpLine @line -Result 'MISSING' -Found $said -Do (Get-CatchUpOrderText -Old $old -Here $here -Room $Room.GB -What $What))
+    $Seen.Room[$Line.Id] = Get-CatchUpRoomVerdict -Old $old -Here $here -Room $Room.GB
+    $large = @(@($Rows.Old) + @($Rows.Here) | Where-Object { $_ -and [double]$_.($Line.Key) -gt [double]$Room.Most } | ForEach-Object { "$($_.name)" })
+    $do = @()
+    if ($Seen.Room[$Line.Id]) { $do += Get-CatchUpOrderText -Old $old -Here $here -Room $Room.GB -What $Line.What -Seen $Seen }
+    if ($large.Count -gt 0) {
+        $said += ". No $($Line.Place) of it has room for $(Get-FirewallFew -Items $large) (the roomiest has $(Format-GB $Room.Most))"
+        $do += "A VM moves to one $($Line.Place): make room on one for each VM named here, or make the VM smaller."
     }
-    $unread = Get-CatchUpUnreadText -Seen $Seen
-    if ($unread) { return (Get-CatchUpLine @line -Result 'NOT CHECKED' -Found "$said; but $unread" -Do 'Set that right, then choose C again.') }
-    return (Get-CatchUpLine @line -Result 'OK' -Found $said)
+    if ($Unread) { $said += "; but $Unread" }
+    if ($do.Count -gt 0) { return (Get-CatchUpLine @text -Result 'MISSING' -Found $said -Do ($do -join ' ')) }
+    if ($Unread) { return (Get-CatchUpLine @text -Result 'NOT CHECKED' -Found $said -Do 'Set that right, then choose C again.') }
+    return (Get-CatchUpLine @text -Result 'OK' -Found $said)
 }
 
-# K-4 and K-5. The memory counts the VMs that run; the disks count them all.
+# What the VMs that are off would need more, once they are started, as the end of a sentence, or ''.
+function Get-CatchUpOffText {
+    param([object[]]$Rows)
+    $off = @($Rows | Where-Object { $_ -and -not $_.running })
+    if ($off.Count -eq 0) { return '' }
+    return "; the $($off.Count) VM(s) that are off need $(Format-GB (Get-CatchUpSum -Rows $off -Key 'memNeedGB')) more once they are started"
+}
+
+# K-4 and K-5. The memory counts the VMs that run; the disks count them all. A VM that stands on both sides counts once.
 function Get-CatchUpRoomLines {
     param($Seen)
-    $all = @{ Old = @($Seen.Old.Rows | Where-Object { $_ }); Here = @($Seen.Here.Came | Where-Object { $_ }) }
+    $Seen.Room = @{}
+    $twins = @($Seen.Here.Twins | ForEach-Object { $_.Id })
+    $all = @{ Old = @($Seen.Old.Rows | Where-Object { $_ }); Here = @($Seen.Here.Came | Where-Object { $_ -and $twins -notcontains "$($_.id)" }) }
     $run = @{ Old = @($all.Old | Where-Object { $_.running }); Here = @($all.Here | Where-Object { $_.running }) }
-    $memory = @{ Id = 'K-4'; Text = 'The new cluster has the memory for the VMs that run'; What = 'memory'; Key = 'memNeedGB' }
-    Get-CatchUpRoomLine @memory -Rows $run -Room (Get-CatchUpMemoryRoom -New $Seen.New) -Seen $Seen
-    $disk = @{ Id = 'K-5'; Text = 'The volumes of the new cluster have the room for the files of the VMs'; What = 'disk'; Key = 'usedGB' }
-    Get-CatchUpRoomLine @disk -Rows $all -Room (Get-CatchUpDiskRoom -New $Seen.New) -Seen $Seen
+    $both = @($all.Old) + @($all.Here)
+    $memory = @{ Id = 'K-4'; Text = 'The new cluster has the memory for the VMs that run'; What = 'memory'; Key = 'memNeedGB'; Place = 'server' }
+    $more = @{ More = (Get-CatchUpOffText -Rows $both); Unread = (Get-CatchUpUnreadText -Seen $Seen) }
+    Get-CatchUpRoomLine -Line $memory -Rows $run -Room (Get-CatchUpMemoryRoom -New $Seen.New) -Seen $Seen @more
+    $disk = @{ Id = 'K-5'; Text = 'The volumes of the new cluster have the room for the files of the VMs'; What = 'disk'; Key = 'usedGB'; Place = 'volume' }
+    Get-CatchUpRoomLine -Line $disk -Rows $all -Room (Get-CatchUpDiskRoom -New $Seen.New) -Seen $Seen -Unread (Get-CatchUpUnreadText -Seen $Seen -Rows $both)
 }

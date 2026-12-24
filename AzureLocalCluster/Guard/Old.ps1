@@ -188,6 +188,20 @@ function Get-GuardReleaseStop {
     return "$($Ask.Who) does not answer, and was last read without a VM too long ago ($age). Switch it on, so that it can be read"
 }
 
+# Why a server is refused that the files name for no old cluster, or '': it answers under the name that step 12 or 13 noted for it, and
+# says itself that it is a node of a cluster that runs. The cluster of the plan was judged by the first rule; the node that step 11
+# holds paused is taken while the new cluster is not formed ($Olds: the old clusters).
+function Get-GuardSelfStop {
+    param($Ask, [object[]]$Olds)
+    $name = Get-GuardNameToday -Tag $Ask.Tag
+    if (-not $name) { return '' }
+    $of = Get-ChapterTwoClusterOf -Server $name
+    if (-not $of -or $of -eq "$((Get-FormPlace).Cluster)") { return '' }
+    $held = @($Olds | Where-Object { $_.Name -eq $of -and $_.Paused -contains $name })
+    if ($held.Count -gt 0 -and -not $Ask.Formed) { return '' }
+    return "$($Ask.Who) answers as $name, a node of the cluster $of, which runs. Step 11 takes a server out of a cluster, and step 17 takes an old cluster down"
+}
+
 # Rule 3: the old clusters. The release stays in $Ask for the caller. The release of a cluster that a person closed as taken down is worth
 # nothing any more: the server is judged as one that was never released, so that a server of it that still runs is noticed.
 function Get-GuardOldStop {
@@ -198,9 +212,10 @@ function Get-GuardOldStop {
         $Ask.Release = $release
         return (Get-GuardReleaseStop -Ask $Ask)
     }
-    foreach ($old in @(Get-GuardOldClusters -Formed:([bool]$Ask.Formed) -NewTags $Ask.NewTags)) {
+    $olds = @(Get-GuardOldClusters -Formed:([bool]$Ask.Formed) -NewTags $Ask.NewTags)
+    foreach ($old in $olds) {
         $stop = Get-GuardNodeStop -Ask $Ask -Old $old
         if ($stop) { return $stop }
     }
-    return ''
+    return (Get-GuardSelfStop -Ask $Ask -Olds $olds)
 }

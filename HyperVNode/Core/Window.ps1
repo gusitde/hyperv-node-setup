@@ -35,17 +35,28 @@ function Format-ScreenText {
     return ((@($lines) + $rest) -join "`n")
 }
 
+# Whether a line goes on with the sentence of the line before it: that one ends no sentence, and this one begins with a
+# small letter or a bracket. A name or a number at its beginning says nothing: then the line before must be a full one
+# (the code breaks its lines near 88 characters), and neither may be an item of a list or the path of a file.
+function Test-SentenceGoesOn {
+    param([string]$Before, [string]$Line)
+    $item = '\A(- |\d+[.)] |[A-Za-z]:\\|\\\\)'
+    if (-not $Before -or $Before -match '[.:;?!]\z' -or $Line -match $item) { return $false }
+    return ($Line -cmatch '\A[a-z(\[]' -or ($Before.Length -ge 70 -and $Before -notmatch $item))
+}
+
 # The lines of an explanation when one of them is longer than the window: a sentence that the code keeps on several
-# lines (a line that ends no sentence, and the next one goes on in small letters) becomes one line again, so that it
-# is broken where the window ends and not there and where the code broke it too. Else the lines stay as they are.
+# lines becomes one line again, so that it is broken where the window ends, and not there and where the code broke it
+# too. Else the lines stay as they are.
 function Join-SentenceLines {
     param([string[]]$Lines, [int]$Indent = 2)
     $room = (Get-ConsoleWidth) - $Indent
     if ($room -lt 1 -or @($Lines | Where-Object { "$_".Length -gt $room }).Count -eq 0) { return @($Lines) }
     $out = @()
+    $before = ''
     foreach ($line in @($Lines)) {
-        if ($out.Count -gt 0 -and $out[-1] -notmatch '[.:;?!]$' -and $line -cmatch '^[a-z(\[]') { $out[-1] = "$($out[-1]) $line" }
-        else { $out += "$line" }
+        if (Test-SentenceGoesOn -Before $before -Line $line) { $out[-1] = "$($out[-1]) $line" } else { $out += "$line" }
+        $before = "$line"
     }
     return @($out)
 }

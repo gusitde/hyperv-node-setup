@@ -192,6 +192,7 @@ Describe 'Step 16: whose files stop a move, and when a move that was cut off is 
 function Write-Line { param($Level, $Text) Add-Mark "$Level $Text" }
 function Set-AcrossEntry { param($Ctx) }
 function Get-MoveCopyReady { param($Plan, $Cfg) @() }
+function Get-AcrossGoStop { param($Ctx) '' }
 function Invoke-MoveCopySteps { param($Plan, $Cfg, $List, $Run) $Run.Stage = 'copying'; Add-Mark 'waiting'; Start-Sleep -Seconds 60 }
 $ctx = @{ Name = 'APP-VM-01'; StateBefore = 'Running'; RoleRemoved = $true; Plan = @{}; Cfg = @{}; Started = $false; Seconds = 0
     Node = @{ Name = 'AZL-N1' }; Scan = @{ Node = @{ Name = 'AZN-01' }; From = @{ Name = 'AZL-OLD' } } }

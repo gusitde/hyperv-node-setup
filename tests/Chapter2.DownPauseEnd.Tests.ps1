@@ -41,6 +41,7 @@ Describe 'The catch-up closes the old cluster' {
         Install-HVCatchUpMocks
         Install-HVGuardMocks
         $global:HVJoin.Of.Remove('AZL-N1')
+        $global:HVAcross.Clusters.Remove('AZL-OLD')
         Set-HVDownFile -Nodes @('AZL-N1 ABC1232', 'AZL-N2 ABC1231')
     }
 
@@ -76,8 +77,8 @@ Describe 'The catch-up closes the old cluster' {
 
     # Given the same answer, first while a server of the old cluster begins to answer after the question, then while the directory cannot be
     # asked for its servers, then while the list of step 17 cannot be read; When yes is given; Then nothing is written in the first case, and
-    # in the others the record of the pause stays open and a line says so; So that a cluster of which not every server was asked is never
-    # closed; As measured by the files and the lines.
+    # in the others the answer is refused before the question, with the reason; So that a cluster of which not every server was asked is
+    # never closed; As measured by the files and the lines.
     It 'S-CATCH-24: a cluster that answers again, or of which not every server could be asked, is not closed' {
         $before = Get-HVDownFiles
         $null = Invoke-HVCatchUp -Answers @('1', '3', 'n')
@@ -90,21 +91,21 @@ Describe 'The catch-up closes the old cluster' {
             return "$($global:HVJoin.Of[$Server])"
         }
         Invoke-HVCatchUp -Answers @('1', '3', 'y', '') | Should -Be 3
-        Get-HVCatchUpText | Should -Match 'AZL-OLD still answers, through its server AZL-N1: it is not gone'
+        Get-HVCatchUpText | Should -Match 'AZL-OLD still answers, through its server AZL-N1: it is not gone.* Nothing was written: choose C again'
         $after = Get-HVDownFiles
         foreach ($name in $before.Keys) { $after[$name] | Should -BeExactly $before[$name] -Because $name }
 
         Install-HVCatchUpMocks
         Mock Get-ChapterTwoClusterNodeGuesses { if ("$Place" -like 'OU=Old*') { throw 'The server is not operational.' }; @($global:HVJoin.Guesses) }
-        Invoke-HVCatchUp -Answers @('1', '3', 'y') | Should -Be 0
-        $said = 'The directory could not be asked for the servers of AZL-OLD: The server is not operational\. What step 11 and step 17 noted of it'
-        Get-HVCatchUpText | Should -Match $said
+        Invoke-HVCatchUp -Answers @('1', '3', '') | Should -Be 3
+        Get-HVCatchUpText | Should -Match 'The server is not operational'
         (Read-ChapterTwoDrainRecord -Cluster 'AZL-OLD').TakenDownAt | Should -Be ''
         Get-PeGuard 'ABC1232' | Should -Match 'is the node AZL-N1 of the old cluster AZL-OLD, and has no release'
 
         Install-HVCatchUpMocks
         [System.IO.File]::WriteAllText((Get-GuardFilePath -Kind 'takedown'), '{ "cluster": ')
-        $null = Invoke-HVCatchUp -Answers @('1', '3', 'y')
+        Invoke-HVCatchUp -Answers @('1', '3', '') | Should -Be 3
+        Get-HVCatchUpText | Should -Match 'It can name an old cluster, so nobody knows that there is none'
         (Read-ChapterTwoDrainRecord -Cluster 'AZL-OLD').TakenDownAt | Should -Be ''
         [System.IO.File]::ReadAllText((Get-GuardFilePath -Kind 'takedown')) | Should -BeExactly '{ "cluster": '
     }
@@ -163,7 +164,7 @@ Describe 'What a closed pause means for its readers' {
         @(Get-NewDrivesPauses -Index '1' | ForEach-Object { $_.Node }) | Should -Be @('OTHER-N1')
         Get-ServerPauseRecord -Facts @{ Name = 'OLD-N1' } | Should -BeNullOrEmpty
         (Get-ServerPauseRecord -Facts @{ Name = 'OTHER-N1' }).Cluster | Should -Be 'AZL-OTHER'
-        (Get-CatchUpPaused -Drains (Get-CatchUpDrains)).Node | Should -Be 'OTHER-N1'
+        @(Get-CatchUpPauses -Drains (Get-CatchUpDrains) | ForEach-Object { $_.Node }) | Should -Be @('OTHER-N1')
         @(Get-GuardOldClusters | ForEach-Object { "$($_.Name): $($_.Paused -join ',')" }) | Should -Be @('AZL-OTHER: OTHER-N1')
 
         $file = [System.IO.File]::ReadAllText((Get-ChapterTwoDrainRecordPath))

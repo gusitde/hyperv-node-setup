@@ -94,6 +94,7 @@ function Test-MovePhaseGates {
     Set-MoveRunLink -Run $Run -Link $link
     if (@($Run.Nodes).Count -gt 0) { return $null }
     Write-Line 'FAIL' "No node of $($Run.Cluster) can be used by step 5 (the INFO lines above say why). Nothing was moved."
+    Write-MoveStepTwoWay -Run $Run
     return 1
 }
 

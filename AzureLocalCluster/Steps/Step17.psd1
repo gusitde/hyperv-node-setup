@@ -34,7 +34,12 @@
                 'the old cluster) and looks for each VM by its id on this server and on the new cluster.',
                 'Of every VM it reads where its disks, the disks they stand on, its checkpoints and its',
                 'images lie. Last it reads whether the new cluster can take a server now. Something that',
-                'is still needed ends the step, and is named.'
+                'is still needed ends the step, and is named.',
+                'Three things only you can say, by typing a name: that a VM which is found nowhere is',
+                'given up, which server of the new cluster an old one was that is down now, and that',
+                'the new cluster was installed from the image file that lies here. When VMs left the old',
+                'cluster before the scan, write the names of all VMs that it had into the file',
+                'HyperV-Node.vms-before.txt next to the script, one in each line: each is looked for.'
             )
             Why = @(
                 'the old cluster is given up only when it is empty and nobody works with it. A VM that',
@@ -57,10 +62,12 @@
                 'reads every volume of every server of the old cluster: the shared volumes, the cluster',
                 'disks that are no shared volume, and the local drives, the system drive too (without the',
                 'Windows folder). It shows first the files that no record of a move explains, with their',
-                'size and date, then the old files that moves kept, and the file shares. Nothing is',
-                'copied. You type yes when all of it may be erased with the servers, and say which backup',
-                'holds the VMs, which VMs are not in it, which VM was restored from it, and when. The',
-                'answers are kept in HyperV-Node.takedown.json.'
+                'size and date, then the old files that moves kept, and the file shares. What cannot be',
+                'read, and what was not looked at, is named. Nothing is copied. You type yes when all of',
+                'it may be erased with the servers. The yes covers what is there now: a file that comes',
+                'or changes later needs a new one, and any other answer takes an earlier yes back. Then',
+                'you say which backup holds the VMs, which VMs are not in it, which VM was restored from',
+                'it, and when. The answers are kept in HyperV-Node.takedown.json.'
             )
             Why = @(
                 'step 14 erases all of it. And after the release every VM lives on one server until the',
@@ -72,7 +79,7 @@
             Ask = ''
             Word = ''
             Hint = ''
-            Reads = 'no file that nobody explains; 3 folders of kept old files, 212 GB; the backup of 12 December holds 14 of 14 VMs'
+            Reads = 'every volume was read, a yes covers the files that are there, and the backup is named: 3 of 3 lines are OK'
         },
         @{
             Id = '17.3'; Name = 'The list of what it left'

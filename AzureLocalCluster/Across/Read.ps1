@@ -45,7 +45,8 @@ function Get-AcrossUsable {
 }
 
 # The state of every node of both clusters, read again: a node that was down at the scan may be up by now, and run a VM. A node
-# whose state has changed is read anew. A cluster that does not say it now leaves what was read before.
+# whose state has changed is read anew, and one that has joined its cluster since the scan is read and asked from now on. A cluster
+# that does not say it now leaves what was read before.
 function Read-AcrossStates {
     param($Scan)
     foreach ($cluster in @($Scan.From, $Scan.To)) {
@@ -56,6 +57,18 @@ function Read-AcrossStates {
             $new = New-AcrossNode -Found @{ Name = "$($node.Name)"; Fqdn = "$($node.Fqdn)"; State = $state }
             foreach ($key in @($new.Keys)) { $node[$key] = $new[$key] }
         }
+        $cluster.Nodes = @($cluster.Nodes) + @(Read-AcrossJoined -Cluster $cluster -Now $now)
+    }
+}
+
+# The nodes that a cluster names now ($Now) and the scan does not know: they joined since then. Their full name is made from their
+# name and the domain of the nodes that are known.
+function Read-AcrossJoined {
+    param($Cluster, [object[]]$Now)
+    $known = @($Cluster.Nodes | Where-Object { $_ } | ForEach-Object { "$($_.Name)" })
+    $domain = "$(@($Cluster.Nodes)[0].Fqdn)" -replace '\A[^.]+', ''
+    foreach ($node in @($Now | Where-Object { "$($_.Name)" -and $known -notcontains "$($_.Name)" })) {
+        New-AcrossNode -Found @{ Name = "$($node.Name)"; Fqdn = "$("$($node.Name)".ToLowerInvariant())$domain"; State = "$($node.State)" }
     }
 }
 
@@ -86,16 +99,21 @@ function Get-AcrossUnaskedSaid {
     foreach ($node in @($Unasked | Where-Object { $_ })) { "whether it is on $($node.Name) is not known ($($node.Why))" }
 }
 
-# The clusters that have a role for a VM which none of their nodes shows (@{ Cluster; Name; Why } each; $Where: Find-AcrossVm). A
-# role that was stopped as a whole takes its VM out of Hyper-V (measured on a real Azure Local system): its files are there, no
-# node names it, and it is there again, and can run, once the role is started. Why: the cluster could not be asked for a role
-# of the VM.
+# The clusters that have a role for a VM which none of their nodes shows (@{ Cluster; Name; Why; State; Owner; Asked; Stopped }
+# each; $Where: Find-AcrossVm). A role that was stopped as a whole (Stopped) takes its VM out of Hyper-V (measured on a real Azure
+# Local system): its files are there, no node names it, and it is there again, and can run, once the role is started. Any other
+# role is on its Owner, a node that was not asked (Asked), or that does not show the VM: it may run there. Why: the cluster could
+# not be asked for a role of the VM.
 function Get-AcrossHeld {
     param($Scan, [string]$Id, $Where)
+    $mute = @(@($Where.Unread) + @($Where.Unasked | Where-Object { $_ } | ForEach-Object { "$($_.Name)" }) | Where-Object { $_ })
     foreach ($cluster in @($Scan.From, $Scan.To)) {
         if (@($cluster.Nodes | Where-Object { $_ -and @($Where.Nodes) -contains "$($_.Name)" }).Count -gt 0) { continue }
         $role = Get-MoveRoleState -Cluster "$($cluster.Address)" -Id $Id -Vm $null
-        if ("$($role.State)" -ne 'none') { @{ Cluster = "$($cluster.Name)"; Name = "$($role.Group.Name)"; Why = "$($role.Why)" } }
+        if ("$($role.State)" -eq 'none') { continue }
+        $asked = ($mute -notcontains "$($role.Group.Owner)")
+        @{ Cluster = "$($cluster.Name)"; Name = "$($role.Group.Name)"; Why = "$($role.Why)"; State = "$($role.Group.State)"
+            Owner = "$($role.Group.Owner)"; Asked = $asked; Stopped = ($asked -and "$($role.Group.State)" -eq 'Offline') }
     }
 }
 
@@ -104,7 +122,11 @@ function Get-AcrossHeldSaid {
     param([object[]]$Held)
     foreach ($one in @($Held | Where-Object { $_ })) {
         if ("$($one.Why)") { "whether $($one.Cluster) has a cluster role for it could not be read ($("$($one.Why)".TrimEnd('.')))"; continue }
-        "$($one.Cluster) has a cluster role for it ('$($one.Name)') and shows it on no node: that role is stopped"
+        $said = "$($one.Cluster) has a cluster role for it ('$($one.Name)')"
+        if ($one.Stopped) { "$said and shows it on no node: that role is stopped"; continue }
+        $how = 'and that node does not show it'
+        if (-not $one.Asked) { $how = 'and that node was not asked' }
+        "$said, which is $("$($one.State)".ToLowerInvariant()) on $($one.Owner), $how"
     }
 }
 

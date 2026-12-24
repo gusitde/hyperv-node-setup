@@ -11,7 +11,7 @@ function Get-ChapterTwoClusterNames {
     $found = @(Get-ADComputer -LDAPFilter '(servicePrincipalName=MSServerCluster/*)' -ErrorAction Stop | Sort-Object Name)
     return @($found | ForEach-Object {
             $path = "$($_.DistinguishedName)"
-            @{ Name = "$($_.Name)"; Place = $path.Substring($path.IndexOf(',') + 1) }
+            @{ Name = "$($_.Name)"; Place = $path.Substring($path.IndexOf([char]',') + 1) }
         })
 }
 
@@ -129,7 +129,8 @@ function Get-ChapterTwoClusterAzure {
 }
 
 # The networks of the cluster: its intents (which ports carry management, the VMs, storage; the storage VLANs), and
-# the management network of the node: its address with the length of the prefix, the gateway, the DNS servers.
+# the management network of the node: its address with the length of the prefix, the gateway, the DNS servers. The node
+# that carries the cluster has the cluster's own addresses on the same port: those are not the address of the node.
 function Get-ChapterTwoClusterNetwork {
     param([string]$Node)
     $read = {
@@ -142,7 +143,10 @@ function Get-ChapterTwoClusterNetwork {
             $intents += @{ Name = "$($intent.IntentName)"; Kinds = $kinds; Storage = [bool]$intent.IsStorageIntentSet; Ports = $ports; Vlans = $vlans }
         }
         $route = @(Get-NetRoute -DestinationPrefix '0.0.0.0/0' -ErrorAction Stop | Sort-Object RouteMetric)[0]
-        $address = @(Get-NetIPAddress -InterfaceIndex $route.InterfaceIndex -AddressFamily IPv4 -ErrorAction Stop)[0]
+        $shared = @(Get-ClusterResource -ErrorAction Stop | Where-Object { "$($_.ResourceType)" -eq 'IP Address' })
+        $shared = @($shared | ForEach-Object { "$((Get-ClusterParameter -InputObject $_ -Name Address -ErrorAction Stop).Value)" })
+        $all = @(Get-NetIPAddress -InterfaceIndex $route.InterfaceIndex -AddressFamily IPv4 -ErrorAction Stop)
+        $address = @($all | Where-Object { $shared -notcontains "$($_.IPAddress)" })[0]
         $dns = @((Get-DnsClientServerAddress -InterfaceIndex $route.InterfaceIndex -AddressFamily IPv4 -ErrorAction Stop).ServerAddresses)
         @{ Intents = $intents; Address = "$($address.IPAddress)"; Prefix = [int]$address.PrefixLength; Gateway = "$($route.NextHop)"; Dns = $dns }
     }

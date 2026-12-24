@@ -58,7 +58,8 @@ Describe 'Step 17: what its tasks share' {
         Get-ServersSaid | Should -Be @('OLD-N1 True', 'OLD-N2 True', "OLD-N3 False its release says 'install begun', not yet cleared")
         $global:HVGuard.Nodes['AZN-01'].On = $false
         $said = Get-ServersSaid
-        $said[0] | Should -Be 'OLD-N1 False the new cluster could not be read (no server of the plan answers as a node of it)'
+        $said[0] | Should -Be ('OLD-N1 False the new cluster could not be read (no server of the plan answers as a node of it; ' +
+            'letter C of the first page reads its servers into the plan)')
         $said[1] | Should -Be 'OLD-N2 True'
         $said[2] | Should -BeLike 'OLD-N3 False the new cluster could not be read*'
         Set-HVRelease @{ 'ABC1232' = 'cleared'; 'ABC1233' = 'cleared' }

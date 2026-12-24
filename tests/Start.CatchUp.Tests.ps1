@@ -41,9 +41,9 @@ Describe 'The catch-up on the first page' {
     It 'S-CATCH-10: a step that was done without this wizard says so, with the check mark' {
         $text = Get-PageWith -Done 11 -Outside 12, 13, 14, 15
         $sign = [string][char]0x221A
-        foreach ($n in 12..15) { $text | Should -Match "(?m)^ $sign  $n\) Step $n - .* done without this wizard \(seen \d{4}-\d\d-\d\d \d\d:\d\d" }
+        foreach ($n in 12..15) { $text | Should -Match "(?m)^ $sign  $n\) Step $n - .* done without this wizard \(seen \d{4}-\d\d-\d\d\)" }
         $text | Should -Not -Match ([regex]::Escape($script:Hint))
-        @($text -split "`n" | Where-Object { $_ -match ' done without ' -and $_.Length -gt 118 }) | Should -BeNullOrEmpty
+        @($text -split "`n" | Where-Object { $_ -match ' done without ' -and $_.Length -gt 98 }) | Should -BeNullOrEmpty
     }
 
     # Given a page with the letter C; When C is typed in a session that cannot ask; Then the catch-up starts with the parts of chapter 2 and
