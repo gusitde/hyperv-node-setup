@@ -28,7 +28,8 @@ function Get-FirstPageHelpers {
 # The steps of the first page, in the order of the work: the six steps of chapter 1, then the steps of chapter 2
 # when chapter 2 is in the kit. The number of a line is its place in this list, from 1: step 1 is number 1. Each has
 # its Text (number, name, and how its last run ended), its Mark for the sign in the margin (Get-PhaseMark), and
-# either the Phase it runs (chapter 1) or the Action chapter2 with its Key.
+# either the Phase it runs (chapter 1) or the Action chapter2 with its Key. NotNeeded: the step was settled without
+# a run (step 2, when VMs move by copy); the status line does not count it as done.
 function Get-FirstPageEntries {
     param([hashtable]$State, [hashtable]$Live = @{})
     $entries = @()
@@ -36,8 +37,10 @@ function Get-FirstPageEntries {
         $said = Get-PhaseStateText -State $State -Phase $p.Number
         $now = ''
         if ($Live.ContainsKey("$($p.Number)")) { $now = "$($Live["$($p.Number)"])"; $said = $now }
-        $mark = Get-PhaseMark -Note $State["$($p.Number)"] -Live $now -NoWork (@($Live['NoWork']) -contains "$($p.Number)")
-        $entries += @{ Text = (Get-StepPageLine -Number $p.Number -Title $p.Title -Said $said); Phase = $p.Number; Action = ''; Mark = $mark }
+        $note = $State["$($p.Number)"]
+        $mark = Get-PhaseMark -Note $note -Live $now -NoWork (@($Live['NoWork']) -contains "$($p.Number)")
+        $entries += @{ Text = (Get-StepPageLine -Number $p.Number -Title $p.Title -Said $said); Phase = $p.Number; Action = ''
+            Mark = $mark; NotNeeded = [bool]"$($note.notNeeded)" }
     }
     return @($entries) + @(Get-ChapterTwoPageEntries -State $State)
 }
@@ -82,7 +85,8 @@ function Get-FirstPageHint {
 
 # The marks of the first page, and the lines under its list. A step carries a mark when it has run: the check mark
 # when done, ! when it ended any other way, ~ for a step of chapter 2 that has tasks which are a dry run in this
-# version. The lines under the list say what the marks mean, and how far each chapter is: on one line, or one line
+# version. A step that is not needed carries the check mark too: its line says why, and it is counted apart, never
+# as done. The lines under the list say what the marks mean, and how far each chapter is: on one line, or one line
 # per chapter when one line would break in a word. One more names the catch-up while it is the likely way on.
 # Returns @{ Mark; Foot } for Read-Choice: Mark by the number that the line shows.
 function Get-FirstPageStatus {
@@ -91,7 +95,9 @@ function Get-FirstPageStatus {
     for ($i = 0; $i -lt $Entries.Count; $i++) { if ("$($Entries[$i].Mark)") { $mark["$($i + 1)"] = "$($Entries[$i].Mark)" } }
     $one = @($Entries | Where-Object { $_.Phase -gt 0 })
     $two = @($Entries | Where-Object { $_.Action -eq 'chapter2' })
-    $said = "chapter 1: $(@($one | Where-Object { $_.Mark -eq 'done' }).Count) of $($one.Count) steps done"
+    $settled = @($one | Where-Object { $_.Mark -eq 'done' })
+    $less = @($settled | Where-Object { $_.NotNeeded }).Count
+    $said = "chapter 1: $($settled.Count - $less) of $($one.Count) steps done$(if ($less -gt 0) { ", $less not needed" })"
     if ($two.Count -eq 0) { return @{ Mark = $mark; Foot = @((Get-ChoiceMarkLegend), "Status: $said") } }
     $second = "chapter 2: $(Get-ChapterTwoStatusText -Entries $two)"
     $foot = @((Get-ChoiceMarkLegend), "Status: $said; $second")

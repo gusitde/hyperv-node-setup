@@ -1,4 +1,4 @@
-# Step 2 when nothing of it is needed (S-NOTNEEDED-1 to S-NOTNEEDED-4): this server and every node run two editions of Windows, so VMs
+# Step 2 when nothing of it is needed (S-NOTNEEDED-1 to S-NOTNEEDED-5): this server and every node run two editions of Windows, so VMs
 # move by copy and no move needs the link in Active Directory. A person who answers no has nothing left to do there. The step is then
 # settled: the first page marks it, says for which cluster it is not needed, and offers the next one. Between servers of one edition a
 # no stays what it was: the step was stopped. Fictional names only. ASCII only: the check mark is built from its number.
@@ -85,5 +85,16 @@ Describe 'Step 2 when no move needs it' {
         Invoke-StepTwo -Answers 'n' | Should -Be 2
         (Get-HVLineMatch $script:Hint).Count | Should -Be 0
         "$((Read-PhaseState)['2'].notNeeded)" | Should -BeExactly ''
+    }
+
+    # Given step 1 done and step 2 noted as not needed; When the first page is shown, and again after step 2 ran and ended as done; Then the
+    # status line names the step that is not needed apart from the steps that are done, and counts it only after its run; So that the page
+    # never says that a step ran which did not; As measured by the status line of the two pages.
+    It 'S-NOTNEEDED-5: the status line counts a step that is not needed apart, and as done only when it ran' {
+        Save-PhaseResult -Phase 1 -Code 0
+        Save-PhaseResult -Phase 2 -Code 0 -NotNeeded 'AZL-OLD'
+        Get-Page | Should -Match '(?m)^  Status: chapter 1: 1 of 6 steps done, 1 not needed; chapter 2: 0 of 12 steps done$'
+        Save-PhaseResult -Phase 2 -Code 0
+        Get-Page | Should -Match '(?m)^  Status: chapter 1: 2 of 6 steps done; chapter 2: 0 of 12 steps done$'
     }
 }
