@@ -8,6 +8,7 @@ BeforeAll {
     $script:C2Root = Join-Path $global:HVRoot 'AzureLocalCluster'
     foreach ($part in @((Import-PowerShellDataFile -LiteralPath (Join-Path $script:C2Root 'Parts.psd1')).Parts)) { . (Join-Path $script:C2Root $part) }
     $script:Base = Join-Path $TestDrive 'walk'
+    $script:Links = @()
     # A file of that many bytes, written and made on that day (UTC). The folders above it are made too. A path can be longer than 260 characters.
     function script:Save-TestFile {
         param([string]$Path, [int]$Bytes, [string]$Day = '2026-10-01')
@@ -23,6 +24,7 @@ BeforeAll {
         param([string]$Path, [string]$To, [string]$Attributes = '')
         $null = [System.IO.Directory]::CreateDirectory("$script:Base\$To")
         $null = cmd /c mklink /J "$script:Base\$Path" "$script:Base\$To"
+        $script:Links += "$script:Base\$Path"
         if ($Attributes) { [System.IO.File]::SetAttributes("$script:Base\$Path", $Attributes) }
     }
     # Closes a folder of the test to the account of the test, or opens it again.
@@ -59,12 +61,15 @@ BeforeAll {
         finally { $shell.Dispose(); $space.Dispose() }
     }
 }
-AfterAll {
-    if ([System.IO.Directory]::Exists($script:Base)) { [System.IO.Directory]::Delete("\\?\$script:Base", $true) }
-    Restore-HVEnvironment
-}
+AfterAll { Restore-HVEnvironment }
 
 Describe 'Step 17, task 17.2: the walk of one volume' {
+    # Pester's own clean-up of its folder can follow neither a link nor a long path in Windows PowerShell: the links go first, then the rest.
+    AfterAll {
+        foreach ($link in @($script:Links | Where-Object { [System.IO.Directory]::Exists($_) })) { [System.IO.Directory]::Delete($link) }
+        if ([System.IO.Directory]::Exists($script:Base)) { [System.IO.Directory]::Delete("\\?\$script:Base", $true) }
+    }
+
     # Given a volume with 38 files that nobody explains, two that a record names, and two of Windows; When it is walked, in the full and in the
     # restricted mode of PowerShell; Then the sums hold every file once, the two that a record names are given back apart, and the list holds the
     # eight biggest and the five newest; So that a person sees what matters, and knows how much he was not shown; As measured by the numbers

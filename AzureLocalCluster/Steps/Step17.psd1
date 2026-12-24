@@ -57,10 +57,12 @@
                 'reads every volume of every server of the old cluster: the shared volumes, the cluster',
                 'disks that are no shared volume, and the local drives, the system drive too (without the',
                 'Windows folder). It shows first the files that no record of a move explains, with their',
-                'size and date, then the old files that moves kept, and the file shares. Nothing is',
-                'copied. You type yes when all of it may be erased with the servers, and say which backup',
-                'holds the VMs, which VMs are not in it, which VM was restored from it, and when. The',
-                'answers are kept in HyperV-Node.takedown.json.'
+                'size and date, then the old files that moves kept, and the file shares. What cannot be',
+                'read, and what was not looked at, is named. Nothing is copied. You type yes when all of',
+                'it may be erased with the servers. The yes covers what is there now: a file that comes',
+                'or changes later needs a new one, and any other answer takes an earlier yes back. Then',
+                'you say which backup holds the VMs, which VMs are not in it, which VM was restored from',
+                'it, and when. The answers are kept in HyperV-Node.takedown.json.'
             )
             Why = @(
                 'step 14 erases all of it. And after the release every VM lives on one server until the',
@@ -72,7 +74,7 @@
             Ask = ''
             Word = ''
             Hint = ''
-            Reads = 'no file that nobody explains; 3 folders of kept old files, 212 GB; the backup of 12 December holds 14 of 14 VMs'
+            Reads = 'every volume was read, a yes covers the files that are there, and the backup is named: 3 of 3 lines are OK'
         },
         @{
             Id = '17.3'; Name = 'The list of what it left'
