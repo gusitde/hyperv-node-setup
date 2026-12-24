@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="781" height="780" viewBox="0 0 781 780" role="img" aria-label="Setup-HyperVNode.ps1: the first page">
+<svg xmlns="http://www.w3.org/2000/svg" width="781" height="798" viewBox="0 0 781 798" role="img" aria-label="Setup-HyperVNode.ps1: the first page">
 <title>Setup-HyperVNode.ps1: the first page</title>
-<rect width="781" height="780" rx="10" ry="10" fill="#11161b"/>
+<rect width="781" height="798" rx="10" ry="10" fill="#11161b"/>
 <path d="M0 10 a10 10 0 0 1 10 -10 h761 a10 10 0 0 1 10 10 v20 h-781 z" fill="#232b33"/>
 <text x="390" y="19" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" fill="#9aa6b1">Setup-HyperVNode.ps1: the first page</text>
 <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" fill="#d5dce2">
@@ -17,27 +17,28 @@
 <text x="16" y="273" xml:space="preserve">     L) Logs: collect them in one zip for support (it only reads, and writes one zip file)</text>
 <text x="16" y="291" xml:space="preserve">     U) Update: put a newer version of the wizard into this folder (what you have done stays)</text>
 <text x="16" y="309" xml:space="preserve">     I) Import: bring what an earlier install saved into this folder (its folder is not changed)</text>
-<text x="16" y="327" xml:space="preserve">     X) Exit</text>
-<text x="16" y="363" xml:space="preserve">  Chapter 1 - The loaner: prepare it, scan the workloads, move the first workloads</text>
-<text x="16" y="381" xml:space="preserve"> &#8730;   1) Step 1 - Set up this node            done (step ended 2026-12-08 09:00)</text>
-<text x="16" y="399" xml:space="preserve"> &#8730;   2) Step 2 - Link with the cluster       done (step ended 2026-12-08 09:00)</text>
-<text x="16" y="417" xml:space="preserve"> &#8730;   3) Step 3 - Scan both sides             done (step ended 2026-12-08 09:00)</text>
-<text x="16" y="435" xml:space="preserve"> &#8730;   4) Step 4 - Create the report           done (step ended 2026-12-08 09:00)</text>
-<text x="16" y="453" xml:space="preserve">     5) Step 5 - Move VMs                    not run yet</text>
-<text x="16" y="471" xml:space="preserve">     6) Step 6 - Migration report            not run yet</text>
-<text x="16" y="507" xml:space="preserve">  Chapter 2 - The new cluster: free one node, build the cluster on it, bring the others over</text>
-<text x="16" y="525" xml:space="preserve">     7) Step 7 - Check the requirements      not run yet</text>
-<text x="16" y="543" xml:space="preserve">     8) Step 8 - Give the rights             not run yet</text>
-<text x="16" y="561" xml:space="preserve">     9) Step 9 - Set the parameters          not run yet</text>
-<text x="16" y="579" xml:space="preserve">    10) Step 10 - Check the plan             not run yet</text>
-<text x="16" y="597" xml:space="preserve">    11) Step 11 - Pause one node             not run yet</text>
-<text x="16" y="615" xml:space="preserve">    12) Step 12 - Hand over the paused node  not run yet</text>
-<text x="16" y="633" xml:space="preserve">    13) Step 13 - Check a server             not run yet</text>
-<text x="16" y="651" xml:space="preserve">    14) Step 14 - Install a server           not run yet</text>
-<text x="16" y="669" xml:space="preserve">    15) Step 15 - Form the cluster           not run yet</text>
-<text x="16" y="687" xml:space="preserve">    16) Step 16 - Move VMs to Azure Local    not run yet</text>
-<text x="16" y="705" xml:space="preserve">    17) Step 17 - Take down the old cluster  not run yet</text>
-<text x="16" y="723" xml:space="preserve">    18) Step 18 - Add a server               not run yet</text>
-<text x="16" y="759" xml:space="preserve">  Marks: &#8730; done   ! not complete, stopped or failed   ~ has dry-run tasks   no mark: not run yet</text>
+<text x="16" y="327" xml:space="preserve">     C) Catch up: read a cluster that was built without this wizard, and show what is left</text>
+<text x="16" y="345" xml:space="preserve">     X) Exit</text>
+<text x="16" y="381" xml:space="preserve">  Chapter 1 - The loaner: prepare it, scan the workloads, move the first workloads</text>
+<text x="16" y="399" xml:space="preserve"> &#8730;   1) Step 1 - Set up this node            done (step ended 2026-12-08 09:00)</text>
+<text x="16" y="417" xml:space="preserve"> &#8730;   2) Step 2 - Link with the cluster       done (step ended 2026-12-08 09:00)</text>
+<text x="16" y="435" xml:space="preserve"> &#8730;   3) Step 3 - Scan both sides             done (step ended 2026-12-08 09:00)</text>
+<text x="16" y="453" xml:space="preserve"> &#8730;   4) Step 4 - Create the report           done (step ended 2026-12-08 09:00)</text>
+<text x="16" y="471" xml:space="preserve">     5) Step 5 - Move VMs                    not run yet</text>
+<text x="16" y="489" xml:space="preserve">     6) Step 6 - Migration report            not run yet</text>
+<text x="16" y="525" xml:space="preserve">  Chapter 2 - The new cluster: free one node, build the cluster on it, bring the others over</text>
+<text x="16" y="543" xml:space="preserve">     7) Step 7 - Check the requirements      not run yet</text>
+<text x="16" y="561" xml:space="preserve">     8) Step 8 - Give the rights             not run yet</text>
+<text x="16" y="579" xml:space="preserve">     9) Step 9 - Set the parameters          not run yet</text>
+<text x="16" y="597" xml:space="preserve">    10) Step 10 - Check the plan             not run yet</text>
+<text x="16" y="615" xml:space="preserve">    11) Step 11 - Pause one node             not run yet</text>
+<text x="16" y="633" xml:space="preserve">    12) Step 12 - Hand over the paused node  not run yet</text>
+<text x="16" y="651" xml:space="preserve">    13) Step 13 - Check a server             not run yet</text>
+<text x="16" y="669" xml:space="preserve">    14) Step 14 - Install a server           not run yet</text>
+<text x="16" y="687" xml:space="preserve">    15) Step 15 - Form the cluster           not run yet</text>
+<text x="16" y="705" xml:space="preserve">    16) Step 16 - Move VMs to Azure Local    not run yet</text>
+<text x="16" y="723" xml:space="preserve">    17) Step 17 - Take down the old cluster  not run yet</text>
+<text x="16" y="741" xml:space="preserve">    18) Step 18 - Add a server               not run yet</text>
+<text x="16" y="777" xml:space="preserve">  Marks: &#8730; done   ! not complete, stopped or failed   ~ has dry-run tasks   no mark: not run yet</text>
 </g>
 </svg>

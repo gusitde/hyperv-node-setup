@@ -3,7 +3,7 @@
  HYPER-V NODE SETUP 
 ███▓▓▓▒▒▒░░░
   Dell host to Hyper-V node, linked with Azure Local  
-V 2.7.0
+V 2.8.0
   set up ─ link ─ scan ─ report ─ move
   Every run is logged next to the script  -  Ctrl+C exits at any time
   ──────────────────────────────────────────────────────────────────────
@@ -33,6 +33,7 @@ V 2.7.0
      L) Logs: collect them in one zip for support (it only reads, and writes one zip file)
      U) Update: put a newer version of the wizard into this folder (what you have done stays)
      I) Import: bring what an earlier install saved into this folder (its folder is not changed)
+     C) Catch up: read a cluster that was built without this wizard, and show what is left
      X) Exit
 
   Chapter 1 - The loaner: prepare it, scan the workloads, move the first workloads
@@ -288,6 +289,7 @@ APP-DB02  AZL-N2 Off     30 GB  8.1       ExtSwitch no
      L) Logs: collect them in one zip for support (it only reads, and writes one zip file)
      U) Update: put a newer version of the wizard into this folder (what you have done stays)
      I) Import: bring what an earlier install saved into this folder (its folder is not changed)
+     C) Catch up: read a cluster that was built without this wizard, and show what is left
      X) Exit
 
   Chapter 1 - The loaner: prepare it, scan the workloads, move the first workloads
