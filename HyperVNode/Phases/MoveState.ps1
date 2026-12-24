@@ -233,13 +233,11 @@ function Get-MoveLeftOnNode {
 # is the line of the page, Offer: "Finish what was left" can put it under the cluster's care again,
 # Lock: nothing else is offered while it stands, Update: the result its entry gets in a session
 # that can ask ('' for none). A VM that is found nowhere, or whose place cannot be read, locks
-# nothing: its WARN line says what to do, at every start. An entry of a move with another cluster is
-# named and not judged: nobody asks that cluster in this run (Phases/MoveWhich.ps1).
+# nothing: its WARN line says what to do, at every start. Where the VM is now decides, also when the
+# server of its move is no node of this cluster: the line says that nobody asked it (MoveWhich.ps1).
 function Get-MoveLeftRow {
     param($Run, $Entry)
-    $row = @{ Entry = $Entry; Where = ''; Why = (Get-MoveOtherClusterText -Run $Run -Entry $Entry); Offer = $false; Lock = $false
-        Level = 'WARN'; Update = '' }
-    if ($row.Why) { return $row }
+    $row = @{ Entry = $Entry; Where = ''; Why = ''; Offer = $false; Lock = $false; Level = 'WARN'; Update = '' }
     $where = Find-MoveVM -Id "$($Entry.id)" -Nodes $Run.Nodes
     $places = @(Get-MovePlaces -Where $where)
     $name = "$($Entry.vm)"
@@ -248,18 +246,14 @@ function Get-MoveLeftRow {
     if (@($where.Unread).Count -gt 0) { return $row }
     $row.Why = "$name is registered $(Get-MovePlacesText -Places $places): a twin. Two copies of one VM must never run."
     if ($places.Count -gt 1) { return $row }
-    if ($places.Count -eq 0) {
-        $others = (@($Run.Others | ForEach-Object { "$($_.Name) ($($_.Why))" }) -join ', ')
-        if (-not $others) { $others = 'none' }
-        $row.Why = ("$name was found neither here nor on a usable node; not asked: $others. Find $name; when it is on a node of $($Run.Cluster), " +
-            'choose step 5 again.')
-        return $row
-    }
+    if ($places.Count -eq 0) { $row.Why = Get-MoveLostText -Run $Run -Entry $Entry; return $row }
     if (-not $where.Here) { return (Get-MoveLeftOnNode -Run $Run -Row $row -Node $places[0]) }
-    $row.Level = 'INFO'
+    $hint = Get-MoveForeignHint -Run $Run -Entry $Entry
+    if (-not $hint) { $row.Level = 'INFO' }
     $row.Where = 'this server'
     if ("$($Entry.way)" -eq 'to this server') { $row.Why = "$name arrived on this server after the run that moved it ended."; $row.Update = 'moved' }
     else { Set-MoveLeftHere -Run $Run -Row $row }
+    $row.Why += $hint
     return $row
 }
 

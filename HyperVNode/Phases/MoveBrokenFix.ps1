@@ -216,8 +216,11 @@ function Request-MoveBrokenRemove {
 # closes the mark (the move ended after all: the files are its own). A VM on both sides, or on
 # neither, gets nothing offered: its files may be its only other copy. A VM whose cluster role comes
 # back first (Test-MoveBrokenRoleOffered) is asked nothing here: one line says what comes after R.1.
+# A copy with a server of another cluster is only named (Get-MoveForeignMarkText).
 function Invoke-MoveBrokenMark {
     param($Run, $Mark)
+    $foreign = Get-MoveForeignMarkText -Run $Run -Mark $Mark
+    if ($foreign) { Write-Line 'WARN' $foreign; return }
     $now = Read-MoveBrokenNow -Mark $Mark -Cluster "$($Run.ClusterAddress)"
     Write-Line 'WARN' (Get-MoveBrokenLine -Now $now)
     if ($now.Why -or -not (Test-CanAsk)) { return }
@@ -249,10 +252,12 @@ function Close-MoveBrokenRepaired {
 # After task R.1 gave a VM its cluster role back: for each open mark of its id, read again now, the
 # start of its VM (Request-MoveBrokenStart) and then the removal of what is left of the copy
 # (Request-MoveBrokenRemove), in the same pass and in the order of the WARN lines of the break. The mark
-# is closed when the VM runs (or was not due) and nothing of the copy is left at the destination.
+# is closed when the VM runs (or was not due) and nothing of the copy is left at the destination. A copy with a
+# server of another cluster is left alone.
 function Request-MoveBrokenStartAfterRole {
     param($Run, [string]$Id)
     foreach ($mark in @(Get-MoveCopyOpen -Record $Run.Record | Where-Object { "$($_.id)" -eq $Id })) {
+        if (Get-MoveForeignMarkText -Run $Run -Mark $mark) { continue }
         $now = Read-MoveBrokenNow -Mark $mark -Cluster "$($Run.ClusterAddress)"
         if ($now.Why -or -not $now.Src -or $now.Dst -or -not (Test-CanAsk)) { continue }
         $started = Request-MoveBrokenStart -Now $now -Cluster "$($Run.ClusterAddress)"

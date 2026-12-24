@@ -8,14 +8,15 @@
 # verb and change nothing on a server themselves.
 $global:HVAcrossOwn = @($global:HVAcrossOwn) + @('Invoke-CatchUp')
 
-# The world afresh. Old: the service tag of each server of the old cluster. Roles: its cluster roles. More: what the new cluster says on
-# top of task 18.1. Address: the management address of a server of the new cluster. Memory: the free memory of a server, in GB.
+# The world afresh. Old: the service tag of each server of the old cluster. Roles: its cluster roles; one of a VM knows the VM by its Id, or
+# by its name when a test gives no Id; RolesFail: they cannot be read. More: what the new cluster says on top of task 18.1. Address: the
+# management address of a server of the new cluster. Memory: the free memory of a server, in GB.
 function global:Set-HVCatchUp {
     Set-HVAcross
     Set-HVJoin
     $global:HVCatchUp = @{ Old = [ordered]@{ 'AZL-N1' = 'ABC1232'; 'AZL-N2' = 'ABC1231' }; Roles = @(); Address = @{ 'REAL-01' = '10.10.50.81' }
         More = @{ Witness = ''; Address = '10.10.50.90'; TimeType = 'AllSync'; TimeList = 'time.example,0x8 dc-01.corp.example,0x8' }; MoreFails = ''
-        OldFails = ''; Memory = 64; MemoryFails = ''; Reads = [System.Collections.Generic.List[string]]::new() }
+        OldFails = ''; RolesFail = ''; Memory = 64; MemoryFails = ''; Reads = [System.Collections.Generic.List[string]]::new() }
     Set-HVCatchUpOld
     Set-HVCatchUpNew
     Set-HVPlanFile -Servers 3
@@ -95,7 +96,7 @@ function global:Install-HVCatchUpReads {
         $facts.Address = "$($global:HVCatchUp.Address[$Node])"
         return $facts
     }
-    Mock Get-ChapterTwoDrainCluster { @{ Name = 'AZL-OLD'; Nodes = @(); Roles = @($global:HVCatchUp.Roles); Volumes = @(); Disks = @(); Jobs = 0 } }
+    Install-HVCatchUpRoles
     Mock Get-CatchUpMore { if ($global:HVCatchUp.MoreFails) { throw "$($global:HVCatchUp.MoreFails)" }; $global:HVCatchUp.More }
     Mock Get-NodeFreeMemoryGB {
         if ($global:HVCatchUp.MemoryFails) { return @{ GB = $null; Why = "$($global:HVCatchUp.MemoryFails)" } }
@@ -103,18 +104,52 @@ function global:Install-HVCatchUpReads {
     }
 }
 
+# The roles of the VMs in the old cluster. A role without an Id in the world knows the VM of its name, or one that nobody shows.
+function global:Install-HVCatchUpRoles {
+    Mock Get-CatchUpRoleVms {
+        if ($global:HVCatchUp.RolesFail) { throw "$($global:HVCatchUp.RolesFail)" }
+        foreach ($role in @($global:HVCatchUp.Roles | Where-Object { $_ -and "$($_.Kind)" -eq 'VirtualMachine' })) {
+            $of = @($global:HVAcross.Rows | Where-Object { "$($_.name)" -eq "$($role.Name)" -and "$($_.computer)" -like 'AZL-*' })[0]
+            $id = @("$($role.Id)", "$($of.id)", "$([guid]::NewGuid())" | Where-Object { $_ })[0]
+            @{ Role = "$($role.Name)"; State = "$($role.State)"; Owner = "$($role.Owner)"; Id = $id }
+        }
+    }
+}
+
 # One run of the catch-up with the answers of the person: the number of the new cluster, Enter for the old one that is proposed, and the
-# yes. Returns its exit code.
+# yes. The cluster of the settings is one that a person typed, not one of the command line, unless -Given. Returns its exit code.
 function global:Invoke-HVCatchUp {
-    param([string[]]$Answers = @('1', '', 'y'), [hashtable]$Settings = @{ ClusterName = 'AZL-OLD' })
+    param([string[]]$Answers = @('1', '', 'y'), [hashtable]$Settings = @{ ClusterName = 'AZL-OLD' }, [switch]$Given)
     $global:HVAnswers.Clear(); $global:HVLines.Clear(); $global:HVConsole.Clear(); $global:HVPrompts.Clear()
     Set-HVAnswers $Answers
-    return [int]@(Invoke-CatchUp -Cfg (New-HVCfg -Extra $Settings))[-1]
+    $cfg = New-HVCfg -Extra $Settings
+    if (-not $Given) { $cfg | Add-Member -NotePropertyName FromSaved -NotePropertyValue @('ClusterName') -Force }
+    return [int]@(Invoke-CatchUp -Cfg $cfg)[-1]
 }
 
 # What the run said: its lines as one text, and its console as one text with single spaces.
 function global:Get-HVCatchUpText { return (($global:HVLines -join ' ') -replace '\s+', ' ') }
 function global:Get-HVCatchUpConsole { return (($global:HVConsole -join ' ') -replace '\s+', ' ') }
+
+# What the run said in the lines that begin with one of these words (K-1, What comes next ...): each line whole.
+function global:Get-HVCatchUpSaid {
+    param([string[]]$Id)
+    $out = @(); $on = $false
+    foreach ($line in @($global:HVLines | ForEach-Object { ("$_" -replace '\s+', ' ').Trim() })) {
+        if ($line -match '^(OK|WARN|FAIL|INFO) ') { $on = $line -match "^\S+ ($($Id -join '|'))\b" }
+        if ($on) { $out += $line }
+    }
+    return ($out -join ' ')
+}
+
+# The rows of the list of what is left, as the page has them: work | how much | state | step. None when no page was written.
+function global:Get-HVCatchUpPieces {
+    $path = Join-Path (Get-HVFolder) 'HyperV-Node.catchup.html'
+    if (-not [System.IO.File]::Exists($path)) { return }
+    $table = [regex]::Match([System.IO.File]::ReadAllText($path), '(?s)<tr><th>WORK</th>.*?</table>').Value
+    $rows = @([regex]::Matches($table, '<tr><td>(.*?)</td></tr>') | ForEach-Object { $_.Groups[1].Value -replace '</td><td>', ' | ' })
+    foreach ($row in $rows) { [System.Net.WebUtility]::HtmlDecode($row) }
+}
 
 # The files next to the script that the catch-up may write, by their names: the text of each, '' when it is not there.
 function global:Get-HVCatchUpFiles {

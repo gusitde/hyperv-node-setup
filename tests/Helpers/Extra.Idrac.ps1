@@ -16,7 +16,7 @@ function global:Set-HVIdrac {
     $bios = [ordered]@{ BootMode = 'Uefi'; SecureBoot = 'Enabled'; TpmSecurity = 'On'; TpmInfo = 'Type: 2.0-NTC'; ProcVirtualization = 'Enabled' }
     $volume = @{ Name = 'VD_R1_1'; RAIDType = 'RAID1'; VolumeType = 'Mirrored'; Raid = 'Online'; Health = 'OK'; Drives = 2; Bytes = 239990276096
         Operations = @() }
-    $global:HVIdrac = @{ Tag = "ABC123$Number"; RootTag = "ABC123$Number"; Model = 'Server R1'; Health = 'OK'; Power = 'On'; Firmware = '7.00.00.181'
+    $global:HVIdrac = @{ Tag = "ABC123$Number"; RootTag = "ABC123$Number"; Model = 'Server R1'; Health = 'OK'; Power = 'On'; Firmware = '7.00.00.181'; Says = ''
         Refuse = $false; Cert = @{ Seen = ('AB' * 32); Errors = 'RemoteCertificateChainErrors' }; Pinned = ''; Bios = $bios; BiosFails = $false
         Card = 'BOSS-S1'; CardId = 'AHCI.Slot.2-1'; CardFirmware = '2.5.13.3024'; Drives = @((New-HVIdracDrive -Slot 0), (New-HVIdracDrive -Slot 1))
         Volume = $volume; Asked = [System.Collections.Generic.List[string]]::new(); Users = [System.Collections.Generic.List[string]]::new()
@@ -76,7 +76,8 @@ function global:Get-HVIdracPages {
         '/redfish/v1/Systems' = @{ Members = @(@{ '@odata.id' = $sys }) }
         '/redfish/v1/Managers' = @{ Members = @(@{ '@odata.id' = '/redfish/v1/Managers/iDRAC.Embedded.1' }) }
         '/redfish/v1/Managers/iDRAC.Embedded.1' = @{ FirmwareVersion = $w.Firmware } }
-    $pages[$sys] = @{ Model = $w.Model; Manufacturer = 'Example Inc.'; SKU = $w.Tag; PowerState = $w.Power; Status = @{ Health = $w.Health } }
+    $pages[$sys] = @{ Model = $w.Model; Manufacturer = 'Example Inc.'; SKU = $w.Tag; PowerState = $w.Power; Status = @{ Health = $w.Health }
+        HostName = $w.Says }
     if (-not $w.BiosFails) { $pages["$sys/Bios"] = @{ Attributes = $w.Bios } }
     $members = @(@{ '@odata.id' = "$sys/Storage/HBA.Slot.1-1" })
     $pages["$sys/Storage/HBA.Slot.1-1"] = @{ Id = 'HBA.Slot.1-1'; Name = 'Example HBA'; StorageControllers = @(@{ Model = 'Example HBA' }); Drives = @() }

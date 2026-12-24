@@ -46,7 +46,7 @@ function Test-MoveFolderPath {
     param([string]$Path)
     $text = "$Path"
     if ($text.Length -gt 240 -or $text -cnotmatch '\A[A-Za-z]:\\[^\\]') { return $false }
-    if ($text -cne (ConvertTo-ShownText $text) -or $text -match '[<>"|?*/]' -or $text.IndexOf(':', 2) -ge 0) { return $false }
+    if ($text -cne (ConvertTo-ShownText $text) -or $text -match '[<>"|?*/]' -or $text.IndexOf([char]':', 2) -ge 0) { return $false }
     foreach ($part in @($text.Substring(3).TrimEnd('\') -split '\\')) {
         if ($part -eq '' -or $part -match '\A\.{1,2}\z' -or $part -match '[. ]\z' -or (Test-MoveDeviceName -Name $part)) { return $false }
     }
@@ -67,7 +67,7 @@ function Test-MoveFolderUnder {
 function Get-MoveParentPath {
     param([string]$Path)
     $text = "$Path".TrimEnd('\')
-    $at = $text.LastIndexOf('\')
+    $at = $text.LastIndexOf([char]'\')
     if ($at -lt 2) { return '' }
     $parent = $text.Substring(0, $at)
     if ($parent -match '\A[A-Za-z]:\z') { return ($parent + '\') }

@@ -285,9 +285,7 @@ function global:Install-HVAcrossFind {
 
 # Every stand-in of step 16.
 function global:Install-HVAcrossMocks {
-    Install-HVAcrossReads
-    Install-HVAcrossDirectory
-    Install-HVAcrossPlace
+    Install-HVAcrossReads; Install-HVAcrossDirectory; Install-HVAcrossPlace
     Install-HVAcrossUse
     Install-HVAcrossChanges
 }

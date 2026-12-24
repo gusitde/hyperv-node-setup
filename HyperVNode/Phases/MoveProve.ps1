@@ -244,8 +244,8 @@ function Write-MoveProveLeft {
 # What a proof of an earlier version that did not end means for this run:
 #   'none'  there is no such trip, or its test VM is on this server alone (the trip is closed, as
 #           that version closed it);
-#   'gone'  every node of the cluster is used and was asked, and the test VM is nowhere: that trip
-#           can never be finished;
+#   'gone'  every node of the cluster is used and was asked, and the test VM is nowhere, or it went
+#           to a server that is no node of this cluster: that trip can never be finished in this run;
 #   'old'   anything else: its test VM is on a node, or is registered twice, or a node could not be
 #           asked or is not used. The flow of that version brings it back, or says why it cannot.
 function Get-MoveProveOldTrip {
@@ -255,6 +255,7 @@ function Get-MoveProveOldTrip {
     $where = Find-MoveVM -Id "$($trip.id)" -Nodes $Run.Nodes
     $nowhere = (@($where.Unread).Count -eq 0 -and @($where.Nodes).Count -eq 0)
     if ($nowhere -and $where.Here) { Close-MoveTestTrip -Run $Run -Trip $trip; return 'none' }
+    if ($nowhere -and (Get-MoveForeignNode -Run $Run -Entry $trip)) { return 'gone' }
     if ($nowhere -and @($Run.Others | Where-Object { $_ }).Count -eq 0) { return 'gone' }
     return 'old'
 }
@@ -270,8 +271,8 @@ function Invoke-MoveProve {
     }
     Write-Title 'Prove the path: a test VM from the cluster to this server'
     if ($old -eq 'gone') {
-        Write-Line 'INFO' ('The test VM of a proof of an earlier version that did not end is on no node and not on this server, and every ' +
-            'node was asked: that trip cannot be finished. A new proof is made.')
+        $foreign = Get-MoveForeignNode -Run $Run -Entry (Get-MoveTestTrip -Record $Run.Record)
+        Write-Line 'INFO' (Get-MoveOldTripText -Run $Run -Foreign $foreign)
     }
     if ($Run.Account.Why) { Write-MoveAccountFail -Run $Run; return 1 }
     $go = Confirm-RightsScope -Rows @(Get-RightsMoveRows -Link $Run.Link) -For 'the proof of the path'

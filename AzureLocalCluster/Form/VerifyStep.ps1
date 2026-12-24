@@ -47,7 +47,7 @@ function Set-FormFormedPlan {
 function Save-FormFormed {
     param($Place)
     if ("$((Read-ChapterTwoParameters).formed.cluster)" -eq "$($Place.Cluster)") { return }
-    $note = [ordered]@{ cluster = "$($Place.Cluster)"; at = "$([DateTime]::UtcNow.ToString('yyyy-MM-dd HH:mm')) UTC" }
+    $note = [ordered]@{ cluster = "$($Place.Cluster)"; at = (Get-UtcStamp) }
     $lost = "It could not be noted that $($Place.Cluster) is formed: steps 13 and 14 ask Azure or the directory each time before they touch a server"
     Save-ChapterTwoNote -Work { Save-ChapterTwoParameters -Sections ([ordered]@{ formed = $note }) } -Lost $lost
 }

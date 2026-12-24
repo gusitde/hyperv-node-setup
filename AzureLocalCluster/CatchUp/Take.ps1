@@ -41,22 +41,31 @@ function Get-CatchUpChanges {
     }
 }
 
-# The planned values that stay although nobody read them, by the words that name them: a cluster does not say them, or their part could
-# not be read. $Flat: the values as they will be.
+# The values that the file will hold although nobody read them in this run, by the words that name them: a cluster does not say them, or
+# their part could not be read. Not among them: the servers that join later, and what this wizard notes itself. $Want: the values as
+# they will be.
 function Get-CatchUpKept {
-    param($New, $Flat)
-    $keys = @('cluster.vault', 'cluster.deployAccount', 'cluster.timeZone', 'network.first')
-    $place = 0
-    foreach ($node in @($New.Base.Nodes)) {
-        $place++
-        $keys += "servers.$place.idrac"
-        if (-not "$($New.Address["$($node.Name)"])") { $keys += "servers.$place.address" }
+    param($Seen, $File, $Want)
+    $read = Get-CatchUpFlat -Sections (Get-CatchUpSections -Seen $Seen -File ([ordered]@{}))
+    $not = @('noted as formed', 'the old cluster', 'the old cluster is read through', (Get-ParametersKeyText -Key 'cluster.image'))
+    $all = @(Get-CatchUpServers -File $File -New $Seen.New).Count
+    for ($place = @($Seen.New.Base.Nodes).Count + 1; $place -le $all; $place++) {
+        $not += @('name', 'tag', 'idrac', 'address' | ForEach-Object { Get-ParametersKeyText -Key "servers.$place.$_" })
     }
-    if (-not "$($New.Place)") { $keys += 'cluster.unit' }
-    if ($New.Problems.More) { $keys += 'cluster.witness', 'network.time' }
-    if ($New.Problems.Network) { $keys += 'network.gateway', 'network.prefix', 'network.dns' }
-    if ($New.Problems.Azure) { 'the subscription', 'the resource group', 'the region', 'the tenant' | Where-Object { $Flat[$_] } }
-    $keys | ForEach-Object { Get-ParametersKeyText -Key $_ } | Where-Object { $Flat[$_] }
+    foreach ($text in @($Want.Keys)) { if (-not "$($read[$text])" -and $not -notcontains $text) { $text } }
+}
+
+# The steps that get the mark "done without this wizard". Not one that is done already; once the cluster is noted as formed, not one
+# that this wizard has run since; and none while the notes of the steps cannot be read, for a save would write over them.
+function Get-CatchUpMarks {
+    param($Seen, $File)
+    if (Get-PhaseStateDoubt) { return }
+    $state = Read-PhaseState
+    $noted = Test-CatchUpNoted -File $File -New $Seen.New
+    foreach ($number in $script:CatchUpSteps) {
+        $note = $state["$number"]
+        if ((Get-PhaseMark -Note $note) -ne 'done' -and -not ($noted -and $note)) { $number }
+    }
 }
 
 # The file with the new sections in the place of its own.
@@ -68,7 +77,7 @@ function Join-CatchUpFile {
     return $all
 }
 
-# What the task shows before its question: the values that change, the planned ones that stay, and a range that is taken out.
+# What the task shows before its question: the values that change, the planned ones that stay, a range that is taken out, and the marks.
 function Write-CatchUpPlan {
     param($Ctx, $Step, $File)
     $new = $Ctx.CatchUp.New
@@ -76,38 +85,42 @@ function Write-CatchUpPlan {
     if (-not (Test-CatchUpRange -File $File -New $new)) {
         Write-ChapterTwoWrapped -Status 'WARN' -Text ("The six addresses for the services of the cluster were planned from $($File.network.servicesFirst), " +
             "and the address of $($new.Name) is $($new.More.Address): it was built with another range. A cluster does not say its range, so the " +
-            'planned one is taken out. Task 9.2 asks it again.')
+            'planned one is taken out. A server that joins is checked against it (task 18.2): task 9.2 asks it then.')
     }
-    $kept = @(Get-CatchUpKept -New $new -Flat $Step.Data.Want)
-    if ($kept.Count -eq 0) { return }
-    Write-ChapterTwoWrapped -Status 'INFO' -Text "Not read, so they stay as planned: $($kept -join ', '). When one of them is wrong, task 9.2 asks it again."
+    $kept = @(Get-CatchUpKept -Seen $Ctx.CatchUp -File $File -Want $Step.Data.Want)
+    if ($kept.Count -gt 0) {
+        Write-ChapterTwoWrapped -Status 'INFO' -Text ("Not read, so they stay as planned: $($kept -join ', '). When one of them is wrong, " +
+            'task 9.2 asks it again.')
+    }
+    $doubt = Get-PhaseStateDoubt
+    if ($doubt) { Write-ChapterTwoWrapped -Status 'WARN' -Text "No step is marked as done: $doubt." }
+    if (@($Step.Data.Marks).Count -eq 0) { return }
+    Write-ChapterTwoWrapped -Status 'INFO' -Text "After a yes the first page says of step $($Step.Data.Marks -join ', '): done without this wizard."
 }
 
-# Prepares the task and shows it. Returns why it is left out, or ''.
+# Prepares the task and shows it. Returns why it is left out, or ''. That nothing could be compared is kept for the list of task CU.6.
 function Get-CatchUpTakeLeftOut {
     param($Ctx, $Step)
     $seen = $Ctx.CatchUp
-    if (-not $seen.New -or $seen.New.Problems.System) { return 'it was not read that the new cluster is an Azure Local system (line C-1)' }
-    try { Assert-ChapterTwoParametersWritable } catch { $seen.Blocked = "$($_.Exception.Message)"; return $seen.Blocked }
+    $seen.LeftOut = ''
+    if (-not $seen.New -or $seen.New.Problems.System) { $seen.LeftOut = 'it was not read that the new cluster is an Azure Local system (line C-1)' }
+    try { Assert-ChapterTwoParametersWritable } catch { $seen.LeftOut = "$($_.Exception.Message)" }
+    if ($seen.LeftOut) { return $seen.LeftOut }
     $file = Read-ChapterTwoParameters
-    $state = Read-PhaseState
     $Step.Data.Was = Get-CatchUpFlat -Sections $file
     $Step.Data.Want = Get-CatchUpFlat -Sections (Join-CatchUpFile -File $file -Sections (Get-CatchUpSections -Seen $seen -File $file))
     $Step.Data.Changes = @(Get-CatchUpChanges -Before $Step.Data.Was -After $Step.Data.Want)
-    $Step.Data.Marks = @($script:CatchUpSteps | Where-Object { (Get-PhaseMark -Note $state["$_"]) -ne 'done' })
+    $Step.Data.Marks = @(Get-CatchUpMarks -Seen $seen -File $file)
     $seen.Changes = $Step.Data.Changes
     $seen.Taken = ($Step.Data.Changes.Count -eq 0)
     if ($seen.Taken -and $Step.Data.Marks.Count -eq 0) { return 'nothing is new: the parameters file says already what was read' }
     Write-CatchUpPlan -Ctx $Ctx -Step $Step -File $file
-    if ($Step.Data.Marks.Count -gt 0) {
-        Write-ChapterTwoWrapped -Status 'INFO' -Text "After a yes the first page says of step $($Step.Data.Marks -join ', '): done without this wizard."
-    }
     return ''
 }
 
 # Keeps the files as they are now next to the script, before the first write. Returns the names of the copies.
 function Save-CatchUpBefore {
-    $stamp = (Get-Date).ToString('yyyyMMdd-HHmmss')
+    $stamp = Get-TimeStamp -Format 'yyyyMMdd-HHmmss'
     foreach ($path in (Get-ChapterTwoParametersPath), (Get-PhaseStatePath)) {
         if (-not [System.IO.File]::Exists($path)) { continue }
         $copy = $path -replace '(?i)\.json\z', ".before-catchup-$stamp.json"

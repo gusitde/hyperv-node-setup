@@ -81,8 +81,8 @@ function Get-MoveKeptWhy {
 function Get-MoveKeptElsewhere {
     param($Run, $Entry)
     if (Test-MoveFromHere -Run $Run -Entry $Entry) { return "its old files are on $($Entry.from), and step 5 cannot use that node now" }
-    return ("its old files are on $($Entry.from), a node of another cluster than $($Run.Cluster), which this run works with: step 5 removes them " +
-        'when step 2 has linked that cluster')
+    return ("its old files are on $($Entry.from), a node of another cluster than $($Run.Cluster), which this run works with: to remove them, " +
+        "choose step 5 again with the cluster of $($Entry.from)")
 }
 
 # What the clean-up knows of one entry: @{ Entry; Fqdn; Side; Other; Files; Gone; Why }. $Seen: see Get-MoveKeptUsedNow.

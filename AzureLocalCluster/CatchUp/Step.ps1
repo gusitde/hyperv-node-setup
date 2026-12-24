@@ -1,7 +1,8 @@
 # The catch-up (letter C of the first page): a cluster that was built without this wizard is read, its real values are taken over,
 # and what is left is shown. Its six tasks are data (CatchUp/Tasks.psd1) and run through the task engine, as the tasks of a step do. No
 # server is changed. What a task reads stays in $Ctx.CatchUp for the tasks after it: Own (the files of this wizard), New (the new
-# cluster), Old (the old one), Here (the VMs on this server), and Lines (every line of the run, for the page).
+# cluster), Old (the old one), Here (the VMs on this server), Room (what the lines K-4 and K-5 mean for the order of the work), Changes,
+# Taken and LeftOut (what task CU.5 found different, whether the file has it, and why it could not compare), and Lines (for the page).
 
 # The texts of the catch-up. A file that is missing or cannot be read is said in a plain sentence.
 function Get-CatchUpEntry {
@@ -106,7 +107,8 @@ function Invoke-CatchUp {
     $entry = Get-CatchUpEntry
     $steps = @($entry.Tasks | ForEach-Object { New-ChapterTwoFlowStep -Data $_ })
     Write-CatchUpHead -Entry $entry
-    $ctx = @{ Exit = $null; Restart = $false; Cfg = $Cfg; CatchUp = @{ Own = $null; New = $null; Old = $null; Here = $null; Taken = $false; Lines = @() } }
+    $ctx = @{ Exit = $null; Restart = $false; Cfg = $Cfg; CatchUp = @{ Own = $null; New = $null; Old = $null; Here = $null; Room = @{}
+            Changes = @(); Taken = $false; LeftOut = ''; Lines = @() } }
     $run = Invoke-ChapterTwoSteps -Steps $steps -Ctx $ctx
     Write-DetailStepRows -Rows $run.Rows
     Write-FlowSummary -Title 'Catch up' -Kind 'no server was changed' -Rows $run.Rows

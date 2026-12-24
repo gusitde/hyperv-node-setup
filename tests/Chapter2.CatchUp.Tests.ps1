@@ -71,6 +71,7 @@ Describe 'The catch-up with a cluster that was built without this wizard' {
         Get-HVCatchUpText | Should -Match 'AZL-OLD still answers, through its server AZL-N1: it is not gone\.'
         "$((Get-CuFile).oldCluster.name)" | Should -Be 'AZL-OLD'
         $global:HVJoin.Of.Remove('AZL-N1')
+        $global:HVAcross.Clusters.Remove('AZL-OLD')
         Invoke-HVCatchUp -Answers @('1', '3', 'y') | Should -Be 0
         $pieces = @(Get-CuPieces)
         $pieces[2] | Should -Be 'The VMs of the old cluster | there is no old cluster any more | done | 16'
@@ -107,7 +108,11 @@ Describe 'The catch-up with a cluster that was built without this wizard' {
         $text = Get-HVCatchUpText
         $text | Should -Match 'the address of AZL-REAL is 10\.10\.50\.90: it was built with another range\.'
         $text | Should -Match 'INFO Kept as it was: HyperV-Node\.newcluster\.before-catchup-\d{8}-\d{6}\.json'
-        $text | Should -Match 'they stay as planned: the name of the vault, the name of the deployment account, the time zone, the iDRAC of server 1\.'
+        $text | Should -Match 'they stay as planned: [^.]*the name of the vault[^.]*\.'
+        foreach ($kept in 'the name of the deployment account', 'the time zone', 'the iDRAC of server 1') {
+            $text | Should -Match "stay as planned: [^.]*$kept"
+        }
+        $text | Should -Not -Match 'stay as planned: [^.]*(server 2|server 3|noted as formed|the old cluster)'
     }
 
     # Given the same run; When the question of task CU.5 is answered no; Then no file is changed and no copy is made, the row reads that
@@ -120,7 +125,7 @@ Describe 'The catch-up with a cluster that was built without this wizard' {
         foreach ($name in $before.Keys) { $after[$name] | Should -BeExactly $before[$name] }
         @([System.IO.Directory]::GetFiles((Get-HVFolder), '*before-catchup*')).Count | Should -Be 0
         (Get-HVConsoleMatch '^  CU\.5  .* SKIP ').Count | Should -Be 1
-        @(Get-CuPieces)[1] | Should -Be 'This wizard knows AZL-REAL as it is | the parameters file still has the planned ones | left | C (task CU.5)'
+        @(Get-CuPieces)[1] | Should -Be 'The real values of AZL-REAL go into the parameters file | it still has the planned ones | left | C (task CU.5)'
     }
 
     # Given steps 12 to 15 without a good note, one of them begun and stopped, and another one that this wizard finished; When yes was
@@ -144,16 +149,17 @@ Describe 'The catch-up with a cluster that was built without this wizard' {
     It 'S-CATCH-13: the list names every piece of the work in its order, with its state and its step' {
         Invoke-HVCatchUp | Should -Be 0
         @(Get-CuPieces) | Should -Be @('AZL-REAL is built | 1 server(s), version 12.2611.1004.13 | done | 12 to 15',
-            'This wizard knows AZL-REAL as it is | the parameters file has its real names and addresses | done | C (task CU.5)',
+            'The real values of AZL-REAL go into the parameters file | it has them | done | C (task CU.5)',
             'The VMs of AZL-OLD move to AZL-REAL | 2 VM(s), 1 of them run with 4 GB of memory; 40 GB on disk | left | 16',
-            'The VMs that wait on this server move to AZL-REAL | 1 VM(s), 1 of them run with 4 GB of memory; 40 GB on disk | left | 5',
+            ('The VMs that wait on this server move to AZL-REAL | 1 VM(s), 1 of them run with 4 GB of memory; 40 GB on disk; ' +
+                '1 other VM(s) here are yours to decide: LOCAL-VM-1 | left | 5'),
             'The old cluster is taken down | 2 server(s) | left | 17',
             'AZL-N1 (service tag ABC1232) joins AZL-REAL | as AZN-02, 10.10.50.12 | left | 13, 14, 18',
-            'The planned server AZN-03 joins AZL-REAL | 10.10.50.13 | left | 13, 14, 18')
+            'The planned server AZN-03 joins AZL-REAL | as AZN-03, 10.10.50.13 | left | 13, 14, 18')
         Get-HVCatchUpText | Should -Match 'What comes next: The VMs of AZL-OLD move to AZL-REAL \(step 16\)\.'
         $global:HVAcross.Rows = @($global:HVAcross.Rows | Where-Object { "$($_.computer)" -ne 'AZL-N1' })
         Invoke-HVCatchUp -Answers @('', '') | Should -Be 0
-        Get-HVCatchUpText | Should -Match 'wait on this server move to AZL-REAL \(step 5\)\. It asks which cluster is meant: take AZL-REAL\.'
+        Get-HVCatchUpText | Should -Match 'wait on this server move to AZL-REAL \(step 5\)\. Step 5 asks which cluster is meant: take AZL-REAL\.'
     }
 
     # Given a server of the old cluster whose VMs cannot be read, and then an old cluster that does not answer at all; When the run ends;
@@ -163,13 +169,14 @@ Describe 'The catch-up with a cluster that was built without this wizard' {
         $global:HVAcross.Rows = @($global:HVAcross.Rows | Where-Object { "$($_.computer)" -ne 'AZL-N1' })
         Mock Get-MoveRows -ParameterFilter { $Label -eq 'AZL-N1' } { throw 'Access is denied.' }
         Invoke-HVCatchUp | Should -Be 1
-        @(Get-CuPieces)[2] | Should -Be 'The VMs of AZL-OLD move to AZL-REAL | no VM was read; not read: AZL-N1 | NOT KNOWN | 16'
+        @(Get-CuPieces)[2] | Should -Be ('The VMs of AZL-OLD move to AZL-REAL | no VM was read; the VMs of AZL-N1 could not be read ' +
+            '(Access is denied) | NOT KNOWN | 16')
         Get-HVCatchUpText | Should -Match 'K-2 NOT CHECKED: 0 VM\(s\), .*the VMs of AZL-N1 could not be read \(Access is denied\)\.'
         $global:HVAcross.Clusters.Remove('AZL-OLD')
         $global:HVJoin.Of.Remove('AZL-N1')
         Invoke-HVCatchUp -Answers @('', '', 'y') | Should -Be 1
         @(Get-CuPieces)[2] | Should -Match '^The VMs of AZL-OLD move to AZL-REAL \| it could not be read: .* \| NOT KNOWN \| 16$'
-        @(Get-CuPieces)[4] | Should -Be 'The old cluster is taken down | it could not be read | left | 17'
+        @(Get-CuPieces)[4] | Should -Be 'The old cluster is taken down | it could not be read | NOT KNOWN | 17'
         Get-HVCatchUpText | Should -Match 'K-1 NOT CHECKED: AZL-OLD could not be read'
     }
 
@@ -184,7 +191,7 @@ Describe 'The catch-up with a cluster that was built without this wizard' {
         Get-HVCatchUpConsole | Should -Match 'not done, nothing is new: the parameters file says already what was read'
         $after = Get-HVCatchUpFiles
         foreach ($name in $before.Keys) { $after[$name] | Should -BeExactly $before[$name] }
-        @(Get-CuPieces)[1] | Should -Match 'its real names and addresses \| done'
+        @(Get-CuPieces)[1] | Should -Match '\| it has them \| done \|'
     }
 
     # Given a parameters file of another server, and then one that cannot be read; When C is chosen; Then nothing is written over it, task
@@ -198,7 +205,7 @@ Describe 'The catch-up with a cluster that was built without this wizard' {
             [System.IO.File]::ReadAllText($path) | Should -BeExactly $case[0]
             Get-HVCatchUpText | Should -Match "WARN the parameters file .* $($case[1])"
             (Get-HVConsoleMatch '^  CU\.5  .* SKIP ').Count | Should -Be 1
-            (Get-HVConsoleMatch '^  CU\.6  .* OK ').Count | Should -Be 1
+            (Get-HVConsoleMatch '^  CU\.6  .* GAPS ').Count | Should -Be 1
         }
     }
 

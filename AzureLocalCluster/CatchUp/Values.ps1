@@ -37,38 +37,62 @@ function Get-CatchUpClusterSection {
     return (Join-CatchUpSection -Old $File.cluster -New $values)
 }
 
-# The planned server that a server of the cluster is: the one with its service tag, else the one with its name; $null when the plan has
-# neither.
-function Get-CatchUpPlanned {
-    param([object[]]$Planned, $Node)
-    $tag = "$($Node.Serial)"
-    $same = @($Planned | Where-Object { $_ -and $tag -and "$($_.serviceTag)" -eq $tag })
-    if ($same.Count -eq 0) { $same = @($Planned | Where-Object { $_ -and "$($_.name)" -eq "$($Node.Name)" }) }
-    return @($same | Select-Object -First 1)[0]
+# The planned server that each server of the cluster is, by the name of the server: first by the service tags, then, among the rest, by
+# the names (Test-CatchUpSame). A server that the plan does not have is not in the table.
+function Get-CatchUpPlans {
+    param([object[]]$Planned, [object[]]$Nodes)
+    $of = @{}
+    $rest = @($Planned | Where-Object { $_ })
+    $byTag = { param($plan, $node) "$($plan.serviceTag)" -and "$($plan.serviceTag)" -eq "$($node.Serial)" }
+    $byName = { param($plan, $node) Test-CatchUpSame -Tag "$($plan.serviceTag)" -Name "$($plan.name)" -Node $node }
+    foreach ($same in $byTag, $byName) {
+        foreach ($node in @($Nodes | Where-Object { $_ -and -not $of.ContainsKey("$($_.Name)") })) {
+            $found = @($rest | Where-Object { & $same $_ $node })
+            if ($found.Count -eq 0) { continue }
+            $of["$($node.Name)"] = $found[0]
+            $rest = @($rest | Where-Object { $_ -ne $found[0] })
+        }
+    }
+    return $of
 }
 
-# The servers: first the ones that the cluster has, with their real names, tags and addresses, then the planned ones that join later. A
-# server of the cluster that the plan does not know takes the place of a planned server that was to start the cluster.
+# A server that the cluster has, as the parameters file keeps it: its real name, tag and address; the rest as it was planned.
+function Get-CatchUpRealServer {
+    param($Node, $Plan, $New)
+    $name = "$($Node.Name)"
+    $one = [ordered]@{ order = 0; name = $name; serviceTag = "$($Plan.serviceTag)"; idrac = "$($Plan.idrac)"; address = "$($Plan.address)" }
+    if ("$($Node.Serial)") { $one.serviceTag = "$($Node.Serial)" }
+    if ("$($New.Address[$name])") { $one.address = "$($New.Address[$name])" }
+    return $one
+}
+
+# A server that joins later, as it was planned. A name or an address that a server of the cluster has by now ($Real) cannot be its own:
+# it goes away, and task 9.2 asks it.
+function Get-CatchUpLaterServer {
+    param($Plan, [object[]]$Real)
+    $one = [ordered]@{ order = 0; name = "$($Plan.name)"; serviceTag = "$($Plan.serviceTag)"; idrac = "$($Plan.idrac)"; address = "$($Plan.address)" }
+    if (@($Real | ForEach-Object { $_.name }) -contains $one.name) { $one.name = '' }
+    if (@($Real | ForEach-Object { $_.address }) -contains $one.address) { $one.address = '' }
+    return $one
+}
+
+# The servers: first the ones that the cluster has, then the planned ones that join later. A server of the cluster that the plan does
+# not know takes the place of a planned server that was to start the cluster.
 function Get-CatchUpServers {
     param($File, $New)
     $planned = @($File.servers | Where-Object { $_ })
-    $real = @(); $known = @(); $strange = 0
-    foreach ($node in @($New.Base.Nodes)) {
-        $plan = Get-CatchUpPlanned -Planned $planned -Node $node
-        if ($plan) { $known += $plan } else { $strange++ }
-        $one = [ordered]@{ order = 0; name = "$($node.Name)"; serviceTag = "$($plan.serviceTag)"; idrac = "$($plan.idrac)"; address = "$($plan.address)" }
-        if ("$($node.Serial)") { $one.serviceTag = "$($node.Serial)" }
-        if ("$($New.Address["$($node.Name)"])") { $one.address = "$($New.Address["$($node.Name)"])" }
-        $real += $one
-    }
-    $start = @($planned | Select-Object -First ([int]$File.cluster.serversAtStart) | Where-Object { $known -notcontains $_ })
+    $nodes = @($New.Base.Nodes)
+    $of = Get-CatchUpPlans -Planned $planned -Nodes $nodes
+    $left = @($planned | Where-Object { @($of.Values) -notcontains $_ })
     $gone = @()
-    if (-not (Test-CatchUpNoted -File $File -New $New)) { $gone = @($start | Select-Object -First $strange) }
-    foreach ($plan in @($planned | Where-Object { $known -notcontains $_ -and $gone -notcontains $_ })) {
-        $real += [ordered]@{ order = 0; name = "$($plan.name)"; serviceTag = "$($plan.serviceTag)"; idrac = "$($plan.idrac)"; address = "$($plan.address)" }
+    if (-not (Test-CatchUpNoted -File $File -New $New)) {
+        $start = @($planned | Select-Object -First ([int]$File.cluster.serversAtStart))
+        $gone = @($left | Where-Object { $start -contains $_ } | Select-Object -First ($nodes.Count - $of.Count))
     }
-    for ($i = 0; $i -lt $real.Count; $i++) { $real[$i].order = $i + 1 }
-    return $real
+    $real = @($nodes | ForEach-Object { Get-CatchUpRealServer -Node $_ -Plan $of["$($_.Name)"] -New $New })
+    $all = $real + @($left | Where-Object { $gone -notcontains $_ } | ForEach-Object { Get-CatchUpLaterServer -Plan $_ -Real $real })
+    for ($i = 0; $i -lt $all.Count; $i++) { $all[$i].order = $i + 1 }
+    return $all
 }
 
 # Whether the planned range of the six addresses can stay: the cluster's own address lies in it, or was not read.
@@ -118,11 +142,12 @@ function Get-CatchUpAzureSection {
 
 # The note of the old cluster, when it has to change, else $null: its name, and a server of it that answers. The server that the file
 # names can be the one that was freed: it is a server of the new cluster by now. There is no old cluster any more: the note is emptied.
+# A cluster that could not be read takes the place of no other one, and is noted only when the directory lists it.
 function Get-CatchUpOldSection {
     param($File, $Old)
     $was = $File.oldCluster
     if ($Old.None -and "$($was.name)") { return [ordered]@{ name = ''; node = '' } }
-    if ($Old.None -or -not $Old.Sure) { return $null }
+    if ($Old.None -or -not $Old.Sure -or (-not $Old.Cluster -and "$($was.name)")) { return $null }
     $up = @($Old.Cluster.Nodes | Where-Object { $_ -and "$($_.State)" -ne 'Down' } | ForEach-Object { "$($_.Name)" })
     $stays = ($up -contains (Get-CatchUpShort "$($was.node)") -or -not $Old.Inside.Door)
     if ("$($was.name)" -eq $Old.Name -and $stays) { return $null }
@@ -140,7 +165,7 @@ function Get-CatchUpSections {
     $place = [ordered]@{ unitPlace = $unit.Place; unitThere = $true; unit = $unit.Name }
     if ($unit.Name) { $out.directory = Join-CatchUpSection -Old $File.directory -New $place }
     if (-not (Test-CatchUpNoted -File $File -New $new)) {
-        $out.formed = [ordered]@{ cluster = "$($new.Name)"; at = "$([DateTime]::UtcNow.ToString('yyyy-MM-dd HH:mm')) UTC"; by = 'the catch-up' }
+        $out.formed = [ordered]@{ cluster = "$($new.Name)"; at = (Get-UtcStamp); by = 'the catch-up' }
     }
     $old = Get-CatchUpOldSection -File $File -Old $Seen.Old
     if ($old) { $out.oldCluster = $old }

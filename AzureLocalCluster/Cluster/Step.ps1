@@ -22,6 +22,9 @@ function Get-ClusterStepLeftOut {
     return 'this session cannot ask: the cluster is chosen at the console of the server'
 }
 
+# Why a task ends that asked for a name and got none.
+$script:ClusterNoName = 'no name was typed in a form that can be used'
+
 # A name of a computer, typed: of a cluster or of one of its nodes. Three tries; then the task ends.
 function Read-ClusterTypedName {
     param([string]$Ask)
@@ -30,7 +33,7 @@ function Read-ClusterTypedName {
         if ($typed -match '\A[A-Za-z0-9]([A-Za-z0-9-]{0,62})(\.[A-Za-z0-9-]{1,63})*\z' -and $typed -notmatch '\A[\d.]+\z') { return $typed }
         Write-Line 'WARN' "'$typed' cannot be used: a computer name like AZL-N1 or azl-n1.corp.example, not an address."
     }
-    throw 'no name was typed in a form that can be used'
+    throw $script:ClusterNoName
 }
 
 # The clusters that the directory knows, for the list of a question: without those of $Without, and with $First on
