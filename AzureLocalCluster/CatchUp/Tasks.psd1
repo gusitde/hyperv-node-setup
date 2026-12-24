@@ -93,8 +93,9 @@
             What = @(
                 'shows every value of the plan that differs from what was read, and asks. After your yes',
                 'the parameters file holds the real names, service tags, addresses and places in Azure,',
-                'it is noted that the new cluster is formed, and the steps 12 to 15 are marked as done',
-                'without this wizard. The servers that join later stay as they were planned. A value that',
+                'it is noted that the new cluster is formed, and the steps that led to it (7 to 10 and 12',
+                'to 15) are marked as done without this wizard; step 9 only when the file lacks nothing.',
+                'The servers that join later stay as they were planned. A value that',
                 'was not read is not written: the task names those that stay as planned. When there is no',
                 'old cluster any more, its end is noted in the record of step 11 and in the list of step',
                 '17 too: steps 13 and 14 do not hold its servers back after that.'

@@ -1,11 +1,13 @@
 # Task CU.5: what was read takes the place of what was planned. The task shows every value that would change, says which planned values
 # stay because the cluster does not say them, and asks. After a yes the files as they were are kept next to the script, the parameters
-# file gets the real values with the note that the cluster is formed, and the steps 12 to 15 are marked as done without this wizard. A
-# step that this wizard finished itself keeps its own note. An old cluster that is gone is noted as taken down (CatchUp/Ends.ps1). Without
-# anything new the task asks nothing.
+# file gets the real values with the note that the cluster is formed, and the steps that lead to a cluster which stands (7 to 10 and 12
+# to 15) are marked as done without this wizard: a first page that says "not run yet" there would send the reader back to work that
+# nobody has to do any more. A step that this wizard finished itself keeps its own note. An old cluster that is gone is noted as taken
+# down (CatchUp/Ends.ps1). Without anything new the task asks nothing.
 
-# The steps that a cluster which stands has behind it.
-$script:CatchUpSteps = @(12..15)
+# The steps that a cluster which stands has behind it: what had to be checked, given and planned for it, and what built it. Step 11 is not
+# one of them: it pauses a node of the old cluster.
+$script:CatchUpSteps = @(7..10) + @(12..15)
 
 # The values that ConvertTo-ParametersFlat has no words for, and those of the sections that it does not know.
 $script:CatchUpTexts = @{ 'network.switches' = 'storage through switches' }
@@ -56,14 +58,22 @@ function Get-CatchUpKept {
     foreach ($text in @($Want.Keys)) { if (-not "$($read[$text])" -and $not -notcontains $text) { $text } }
 }
 
+# What the file lacks as the parameters of a cluster, or holds wrongly, as step 9 says it. $Want: the file as it will be.
+function Get-CatchUpOpen {
+    param($Want)
+    return @(Get-ParametersDoubts -Flat (ConvertTo-ParametersFlat -Sections $Want))
+}
+
 # The steps that get the mark "done without this wizard". Not one that is done already; once the cluster is noted as formed, not one
-# that this wizard has run since; and none while the notes of the steps cannot be read, for a save would write over them.
+# that this wizard has run since; not step 9 while the file lacks something ($Open: Get-CatchUpOpen); and none while the notes of the
+# steps cannot be read, for a save would write over them.
 function Get-CatchUpMarks {
-    param($Seen, $File)
+    param($Seen, $File, [string[]]$Open)
     if (Get-PhaseStateDoubt) { return }
     $state = Read-PhaseState
     $noted = Test-CatchUpNoted -File $File -New $Seen.New
     foreach ($number in $script:CatchUpSteps) {
+        if ($number -eq 9 -and @($Open | Where-Object { $_ }).Count -gt 0) { continue }
         $note = $state["$number"]
         if ((Get-PhaseMark -Note $note) -ne 'done' -and -not ($noted -and $note)) { $number }
     }
@@ -95,6 +105,10 @@ function Write-CatchUpPlan {
     }
     $doubt = Get-PhaseStateDoubt
     if ($doubt) { Write-ChapterTwoWrapped -Status 'WARN' -Text "No step is marked as done: $doubt." }
+    if ($Step.Data.Open.Count -gt 0) {
+        Write-ChapterTwoWrapped -Status 'INFO' -Text ("Step 9 is not marked as done, for the file lacks something: $($Step.Data.Open -join '; '). " +
+            'Task 9.2 asks for it. Moving VMs (step 16) does not need it, a server that joins later (step 18) does.')
+    }
     if (@($Step.Data.Marks).Count -eq 0) { return }
     Write-ChapterTwoWrapped -Status 'INFO' -Text "After a yes the first page says of step $($Step.Data.Marks -join ', '): done without this wizard."
 }
@@ -109,9 +123,11 @@ function Get-CatchUpTakeLeftOut {
     if ($seen.LeftOut) { return $seen.LeftOut }
     $file = Read-ChapterTwoParameters
     $Step.Data.Was = Get-CatchUpFlat -Sections $file
-    $Step.Data.Want = Get-CatchUpFlat -Sections (Join-CatchUpFile -File $file -Sections (Get-CatchUpSections -Seen $seen -File $file))
+    $want = Join-CatchUpFile -File $file -Sections (Get-CatchUpSections -Seen $seen -File $file)
+    $Step.Data.Want = Get-CatchUpFlat -Sections $want
+    $Step.Data.Open = @(Get-CatchUpOpen -Want $want)
     $Step.Data.Changes = @(Get-CatchUpChanges -Before $Step.Data.Was -After $Step.Data.Want)
-    $Step.Data.Marks = @(Get-CatchUpMarks -Seen $seen -File $file)
+    $Step.Data.Marks = @(Get-CatchUpMarks -Seen $seen -File $file -Open $Step.Data.Open)
     $Step.Data.Ends = @(Get-CatchUpEnds -Seen $seen)
     $seen.Changes = $Step.Data.Changes
     $seen.Taken = ($Step.Data.Changes.Count -eq 0)

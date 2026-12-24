@@ -128,10 +128,10 @@ Describe 'The catch-up with a cluster that was built without this wizard' {
         @(Get-CuPieces)[1] | Should -Be 'The real values of AZL-REAL go into the parameters file | it still has the planned ones | left | C (task CU.5)'
     }
 
-    # Given steps 12 to 15 without a good note, one of them begun and stopped, and another one that this wizard finished; When yes was
-    # given; Then the first page says of the others that they are done without this wizard, and the one with its own note keeps it, and the
-    # marks as they were lie beside the file; So that the page tells the truth; As measured by the lines of the page and the copy.
-    It 'S-CATCH-10: the steps 12 to 15 are marked as done without this wizard, and a step that it did itself keeps its note' {
+    # Given the steps before a cluster without a good note, one of them begun and stopped, and another one that this wizard finished; When
+    # yes was given; Then the first page says of the others that they are done without this wizard, and the one with its own note keeps it,
+    # and the marks as they were lie beside the file; So that the page tells the truth; As measured by the lines of the page and the copy.
+    It 'S-CATCH-10: the steps that a cluster has behind it are marked as done without this wizard, and a step that it did itself keeps its note' {
         Save-PhaseResult -Phase 11 -Code 0
         Save-PhaseResult -Phase 12 -Code 0
         Save-PhaseResult -Phase 13 -Code 1
@@ -140,10 +140,10 @@ Describe 'The catch-up with a cluster that was built without this wizard' {
         $copies = @([System.IO.Directory]::GetFiles((Get-HVFolder), 'HyperV-Node.phases.before-catchup-*.json'))
         $copies.Count | Should -Be 1
         [System.IO.File]::ReadAllText($copies[0]) | Should -BeExactly $was
-        Get-HVCatchUpText | Should -Match 'After a yes the first page says of step 13, 14, 15: done without this wizard\.'
+        Get-HVCatchUpText | Should -Match 'After a yes the first page says of step 7, 8, 10, 13, 14, 15: done without this wizard\.'
         $lines = @(Get-FirstPageEntries -State (Read-PhaseState))
         $lines[11].Text | Should -Match '^Step 12 - Hand over the paused node +done \(step ended '
-        foreach ($n in 13..15) { $lines[$n - 1].Text | Should -Match "^Step $n - .* done without this wizard \(seen \d{4}-\d\d-\d\d\)$" }
+        foreach ($n in 7, 8, 10, 13, 14, 15) { $lines[$n - 1].Text | Should -Match "^Step $n - .* done without this wizard \(seen \d{4}-\d\d-\d\d\)$" }
         @($lines[11..14] | ForEach-Object { $_.Mark }) | Should -Be @('done', 'done', 'done', 'done')
     }
 

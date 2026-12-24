@@ -51,8 +51,38 @@ Describe 'The catch-up: files and answers of the catch-up' {
     It 'S-CATCH-114: marks that could not be written are named, and the task has gaps' {
         Mock Save-PhaseResult { }
         $null = Invoke-HVCatchUp
-        Get-HVCatchUpText | Should -Match 'holds what was read of AZL-REAL; the marks of the steps 12, 13, 14, 15 could not be written'
+        Get-HVCatchUpText | Should -Match 'holds what was read of AZL-REAL; the marks of the steps 7, 8, 10, 12, 13, 14, 15 could not be written'
         (Get-HVConsoleMatch '^  CU\.5  .* GAPS ').Count | Should -Be 1
+    }
+
+    # Given a parameters file that lacks nothing once the real values are in it, and no step run yet; When a yes was given; Then the steps 7
+    # to 10 and 12 to 15 are marked as done without this wizard, and step 11, which pauses a node of the old cluster, is not; So that the
+    # first page does not send anybody back to work that a cluster which stands has behind it; As measured by the marks of the first page.
+    It 'S-CATCH-118: with a file that lacks nothing the steps 7 to 10 are marked too, and step 11 is not' {
+        $global:HVCatchUp.More.Address = '10.10.50.60'
+        $net = (Read-ChapterTwoParameters).network
+        $net | Add-Member -NotePropertyName storageVlans -NotePropertyValue @(711, 712) -Force
+        Save-ChapterTwoParameters -Sections ([ordered]@{ network = $net })
+        $null = Invoke-HVCatchUp
+        Get-HVCatchUpText | Should -Match 'After a yes the first page says of step 7, 8, 9, 10, 12, 13, 14, 15: done without this wizard\.'
+        Get-HVCatchUpText | Should -Not -Match 'Step 9 is not marked'
+        $lines = @(Get-FirstPageEntries -State (Read-PhaseState))
+        @(7..15 | ForEach-Object { "$_ $($lines[$_ - 1].Mark)".Trim() }) |
+            Should -Be @('7 done', '8 done', '9 done', '10 done', '11', '12 done', '13 done', '14 done', '15 done')
+    }
+
+    # Given a parameters file that still lacks values once the real ones are in it, and a step 9 that ended with gaps; When a yes was given;
+    # Then step 9 keeps its own note, and the task names what is missing, the task that asks for it and which step needs it; So that a green
+    # mark never stands for a file with holes; As measured by the note of step 9 and the words.
+    It 'S-CATCH-119: step 9 is not marked while the file lacks something, and what is missing is named' {
+        Save-PhaseResult -Phase 9 -Code 1
+        $was = (Read-PhaseState)['9']
+        $null = Invoke-HVCatchUp
+        $now = (Read-PhaseState)['9']
+        "$($now.code) $($now.at) $($now.outside)" | Should -Be "$($was.code) $($was.at) $($was.outside)"
+        Get-HVCatchUpText | Should -Match ('Step 9 is not marked as done, for the file lacks something: the first of the six addresses: it is not set; ' +
+            'the VLAN of the first storage network: it is not set; the VLAN of the second storage network: it is not set\. Task 9\.2 asks for it\. ' +
+            'Moving VMs \(step 16\) does not need it, a server that joins later \(step 18\) does\.')
     }
 
     # Given VMs on this server and Hyper-V's commands not on it; When the catch-up looks at this server; Then nothing says that no VM is here.
