@@ -229,6 +229,10 @@ it names the VM and the commands that put it right. Do not start that VM by hand
   files as they were beside it, and marks the steps that the finished cluster has settled.
 - **The numbers 16 and 18 have changed places.** Step 16 is "Move VMs to Azure Local" now, 17 "Take down the old
   cluster", 18 "Add a server". The marks of the first page have moved with their steps.
+- **Chapter 2 keeps the rule of the folder too.** A folder that others than administrators can change, or that is on a
+  file share, was refused by steps 1, 2 and 5 only. Now the steps of chapter 2 that change something (7, 8, 11, 13 to
+  16, 18) do not start from it either: what is saved there names the servers to erase and the files to delete. When you
+  use `C:\Program Files\HyperV-Node-Setup`, nothing changes for you.
 - **Task 11.4 works, or says that it did not.** With 2.7.0 and older it could end with "Access is denied" and leave the
   paused node half taken out of the VM placement of Azure Local. It now asks for an account that is an administrator
   of both nodes, runs with a time limit, and reads the result back.
@@ -241,6 +245,23 @@ it names the VM and the commands that put it right. Do not start that VM by hand
   shows the step as not needed, and counts it apart from the steps that ran.
 - **The wizard asks its questions in a window over SSH too** (`ssh -t`, signed in with a password): for a server without a
   desktop. You mark with the keys there, and the pages are only named.
+- **No password and no sign-in reaches a log of Windows any more.** A policy can make a server write down what every
+  command of PowerShell is given ("Turn on Module Logging"). On a server with that policy, 2.7.0 and older left in the
+  log, readable: the password of another account that you typed in step 2 or step 11, the two passwords and the key that
+  step 15 puts into the vault, and the Azure sign-in of task 14.9, which is valid for about an hour. Look on the server
+  that ran the wizard, in PowerShell, signed in with the account that ran it:
+
+  ```powershell
+  Get-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\PowerShell\ModuleLogging',
+      'HKCU:\SOFTWARE\Policies\Microsoft\Windows\PowerShell\ModuleLogging' -ErrorAction SilentlyContinue |
+      Select-Object EnableModuleLogging
+  ```
+
+  Nothing comes back, or 0: this policy is off. When a 1 comes back, change the passwords and the key that you gave to
+  those steps. The log is `Microsoft-Windows-PowerShell/Operational`, event 4103; it may have been sent on to a
+  collection. For a cluster that stands, change the password of its deployment account and the key of its witness only
+  [as Microsoft describes it](https://learn.microsoft.com/en-us/azure/azure-local/manage/manage-secrets-rotation): the
+  cluster keeps both itself, and a change in the directory or in Azure alone leaves it with the old ones.
 - **Step 17 reads and lists** (17.1, 17.2, 17.3 and 17.9). Nothing is taken down: the other five tasks are a dry run.
 - **Step 18 compares a server with the cluster that it is to join.** It does not join it in this version.
 

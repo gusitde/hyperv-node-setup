@@ -257,8 +257,9 @@ Until then, the wizard's own chapter 2 is described in
 The wizard does not start when a file of `HyperVNode` is missing or a script was added to it. When
 its folder is on a file share or on a drive that is not fixed, or when accounts other than the
 administrators group, the system and the account that runs the wizard can change it, the wizard
-warns, and step 1, step 2, step 5 and "Prepare the test VM for a move" do not start from that
-folder.
+warns, and nothing that changes something starts from that folder: step 1, step 2, step 5, the RAID
+page, "Prepare the test VM for a move" and the steps of chapter 2 that change something
+(7, 8, 11, 13 to 16, 18).
 
 ### Update from an earlier release
 
@@ -712,6 +713,11 @@ a server in the field, and each is a line that the wizard reads before it acts:
   - **Step 12 names a node that is paused in another cluster**, in place of saying that none is.
   - **"Remove the old files that earlier moves kept"** worked for a minute and a half without a line. It
     writes each move as soon as it is read, and says so when it did not look at the files.
+  - **No password and no sign-in reaches a log of Windows.** A policy can make a server write down what every
+    command of PowerShell is given (module logging). Four secrets stood readable in that log: the password of
+    another account (steps 2 and 11), the passwords and the key for the vault (step 15), and the Azure sign-in
+    for the new server (task 14.9). A method of Windows gets them now, or they go protected; a test reads the
+    whole code for it. **2.7.0 and earlier have the fault: UPDATE.md says how to look whether it concerns you.**
   - **Easier to read.** Step 16 writes a heading for each VM ("VM 2 OF 4: <VM>"), and its end names the reason
     for each VM that was not moved. Long lines and tables keep their words whole in a narrow window.
 - **23 December 2026: the steps 16 to 18 stand in the order of the work.** Step 16 moves the VMs to the

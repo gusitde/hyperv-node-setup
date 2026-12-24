@@ -190,7 +190,7 @@ Describe 'Step 14, task 14.9: the new system registers itself with Azure Arc' {
         Mock Invoke-AzStackHciArcInitialization {
             foreach ($line in "signed in with $ArmAccessToken", 'two', 'three') { $global:HVShownAt.Add($global:HVLines.Count); $line }
         }
-        $given = @('tenant', 'subscription', 'group', 'region', 'sign-in-of-the-test')
+        $given = @('tenant', 'subscription', 'group', 'region', (ConvertTo-GuestSecret -Held @{ Text = 'sign-in-of-the-test' }))
         $null = @(& $script:NewArcRegister @given | ForEach-Object { Write-Line 'INFO' "Microsoft: $_" })
         $steps = @(1, 2 | ForEach-Object { $global:HVShownAt[$_] - $global:HVShownAt[$_ - 1] })
         $steps | Should -Be @(1, 1) -Because 'the script gives each line back as it comes'

@@ -5,14 +5,15 @@
 
 # The entry a search starts from: the domain or one domain controller. With $Credential the sign-in
 # is made as that account, signed and encrypted (never a plain one): the password does not travel
-# readable. Without it the signed-in account is used, as Windows does by itself.
+# readable. It is given to a method, not to a command: Windows can be told to write down what a command
+# of PowerShell is given. Without $Credential the signed-in account is used, as Windows does by itself.
 function New-DirectoryRootEntry {
     param([string]$Root, $Credential = $null)
     if (-not $Credential) { return (New-Object System.DirectoryServices.DirectoryEntry("LDAP://$Root")) }
     if (-not $Root) { throw 'no domain and no domain controller is known for the sign-in of the other account' }
     $how = [System.DirectoryServices.AuthenticationTypes]'Secure, Sealing, Signing'
     $net = $Credential.GetNetworkCredential()
-    return (New-Object System.DirectoryServices.DirectoryEntry("LDAP://$Root", "$($Credential.UserName)", $net.Password, $how))
+    return ([System.DirectoryServices.DirectoryEntry]::new("LDAP://$Root", "$($Credential.UserName)", $net.Password, $how))
 }
 
 # Why a sign-in did not work, by the code of the error. The text of the error is not used.

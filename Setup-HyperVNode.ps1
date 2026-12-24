@@ -15,9 +15,9 @@
     under C:\Program Files: what the wizard saves next to itself is trusted at the next run.
     The start says so when the folder is on a file share or on a drive that is not fixed (a
     mapped drive, a USB stick), or when accounts other than the administrators group, the
-    system and the account that runs the wizard may add files to it. Step 1, step 2, step 5
-    and "Prepare the test VM" do not start from such a folder. The wizard does not start in
-    PowerShell 7 (pwsh), and not when a file of the folder HyperVNode is missing or a script was added to it.
+    system and the account that runs the wizard may add files to it. Step 1, step 2, step 5, the RAID page, "Prepare
+    the test VM" and the steps of chapter 2 that change something do not start from such a folder. The wizard does not
+    start in PowerShell 7 (pwsh), and not when a file of the folder HyperVNode is missing or a script was added to it.
 
     THE FIRST PAGE lists what the wizard does, in three groups. You type a letter or a number.
     A chapter has steps, and a step has tasks: task 1.3 is the third task of step 1. Helpers:

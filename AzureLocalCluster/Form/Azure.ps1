@@ -141,9 +141,9 @@ function Add-FormRole {
 function ConvertTo-FormSecretValue {
     param([string]$Name, [System.Security.SecureString]$Secret)
     $plain = "$($Name):$(ConvertFrom-GuestSecret -Secret $Secret)"
-    $coded = [Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes($plain))
+    $held = @{ Text = [Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes($plain)) }
     $plain = $null
-    return (ConvertTo-SecureString -String $coded -AsPlainText -Force)
+    return (ConvertTo-GuestSecret -Held $held)
 }
 
 # Writes one secret into the vault. It is one of the places of step 15 that change Azure. A vault that was just

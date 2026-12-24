@@ -15,7 +15,6 @@ Connect-VMNetworkAdapter
 ConvertFrom-Json
 ConvertTo-Csv
 ConvertTo-Json
-ConvertTo-SecureString
 Copy-Item
 Create-ECEClusterServiceClient
 Disable-AzContextAutosave

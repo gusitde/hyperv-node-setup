@@ -86,8 +86,9 @@ Describe 'Preflight: the folder of the wizard is open for others' {
         $warn = '^WARN Accounts other than the administrators group, the system and the account that runs the wizard can change ' +
             'the folder of the wizard \(' + [regex]::Escape($script:Folder) + '\): ' +
             'BUILTIN\\Users may write to the folder itself; CORP\\bob owns HyperV-Node\.answers\.json\. ' +
-            'What is saved in this folder steers the next run, so step 1, step 2, step 5 and "Prepare the test VM for a move" do not ' +
-            'start from it\. Copy the folder from the zip again to C:\\Program Files\\HyperV-Node-Setup and start the wizard there\. ' +
+            'What is saved in this folder steers the next run, so step 1, step 2, step 5, the RAID page, "Prepare the test VM for a move" ' +
+            'and the steps of chapter 2 that change something \(7, 8, 11, 13 to 16, 18\) do not start from it\. ' +
+            'Copy the folder from the zip again to C:\\Program Files\\HyperV-Node-Setup and start the wizard there\. ' +
             'Take a saved file along only after you have read it\.$'
         (Get-HVLineMatch $warn).Count | Should -Be 1
         (Get-HVLineMatch 'Accounts other than the administrators group').Count | Should -Be 1 -Because 'one WARN, no second line'

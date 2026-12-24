@@ -12,11 +12,13 @@
 $script:NewArcWait = @{ Minutes = 90; Seconds = 30; Agent = [version]'1.63' }
 
 # The registration, on the new system. Each line of the command comes back as it is written, not at the end. The
-# token is the sign-in of this window; it stands in no line that comes back.
+# token is the sign-in of this window: it comes here protected, and stands in no line that goes back. Microsoft's
+# command takes it as text only.
 $script:NewArcRegister = {
-    param([string]$Tenant, [string]$Subscription, [string]$Group, [string]$Region, [string]$Token)
-    $ask = @{ TenantId = $Tenant; SubscriptionID = $Subscription; ResourceGroup = $Group; Region = $Region; Cloud = 'AzureCloud'; ArmAccessToken = $Token }
-    Invoke-AzStackHciArcInitialization @ask *>&1 | ForEach-Object { "$_".Replace($Token, '(the sign-in)') } | Where-Object { "$_".Trim() }
+    param([string]$Tenant, [string]$Subscription, [string]$Group, [string]$Region, [System.Security.SecureString]$Token)
+    $text = [System.Net.NetworkCredential]::new('', $Token).Password
+    $ask = @{ TenantId = $Tenant; SubscriptionID = $Subscription; ResourceGroup = $Group; Region = $Region; Cloud = 'AzureCloud'; ArmAccessToken = $text }
+    Invoke-AzStackHciArcInitialization @ask *>&1 | ForEach-Object { "$_".Replace($text, '(the sign-in)') } | Where-Object { "$_".Trim() }
 }
 
 # The state of the registration, on the new system: what the start script of the image says of it, with its parts
@@ -105,12 +107,13 @@ function Set-NewArcPlan {
     return ''
 }
 
-# The sign-in of this window as a text that Microsoft's command takes. Newer commands of Azure give it protected.
+# The sign-in of this window, protected: newer commands of Azure give it so, older ones as text. It goes to the new
+# system protected too, so that no log of this server that notes what commands are given gets to see it.
 function Get-NewArcToken {
     param([string]$Tenant)
     $token = (Get-AzAccessToken -TenantId $Tenant -ErrorAction Stop).Token
-    if ($token -is [System.Security.SecureString]) { return (New-Object System.Net.NetworkCredential -ArgumentList '', $token).Password }
-    return "$token"
+    if ($token -is [System.Security.SecureString]) { return $token }
+    return (ConvertTo-GuestSecret -Held @{ Text = "$token" })
 }
 
 # What one look at the registration found, in words: the state that the start script says, with its parts, and

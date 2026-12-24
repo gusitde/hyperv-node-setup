@@ -158,13 +158,13 @@ Describe 'Chapter 2 as a dry run' {
             $found[$part] = @($calls | Where-Object { $_ -match "^($verbs)-" -and $_ -notin $ours } | Sort-Object -Unique)
             if (@($calls | Where-Object { $_ -like 'dsacls*' }).Count -gt 0) { $tool[$part] = $true }
         }
-        # What may be called, and where: the installs of the tools (after the yes of task 7.1); the two commands that keep the
-        # sign-in to Azure in this window alone, and the one that sets how Azure's commands behave in this window alone;
-        # the parameters file, put in its place when its new text is whole; the one
+        # What may be called, and where: the refusal of a folder that others can change (Flow/Entry.ps1: it writes one line, and the
+        # step does not start); the installs of the tools (after the yes of task 7.1); the two commands that keep the
+        # sign-in to Azure in this window alone, and the one that sets how Azure's commands behave in this window alone; the one
         # question to Azure about its policies (it is sent as a POST, and Azure only answers: nothing is made); the reads of
         # Azure through its own interface (a GET, or the question whether a name is free, which Azure only answers); the files of
-        # chapter 2 (the parameters and the record of the rights), put in
-        # their place when their new text is whole; and the two tasks of step 8 that give in Azure, each after its own
+        # chapter 2 (the parameters and the record of the rights), put in their place when their new text is whole; and the two
+        # tasks of step 8 that give in Azure, each after its own
         # question: the providers and the resource group (task 8.4), the roles (task 8.5); and the one part of task 8.7 that
         # makes the account of the work a member of the group Administrators of a server and gives it full control of the
         # old cluster, after the sign-in name of that account was typed; and the one function of step 13
@@ -204,7 +204,7 @@ Describe 'Chapter 2 as a dry run' {
             'Give/Accounts.ps1' = @('Set-AzContext'); 'Give/Subscription.ps1' = @('New-AzResourceGroup', 'Register-AzResourceProvider')
             'Give/Roles.ps1' = @('New-AzRoleAssignment'); 'Parameters/File.ps1' = @('Add-Member', 'Move-Item')
             'Give/Servers.ps1' = @('Add-ChapterTwoServerAdmin', 'Add-LocalGroupMember', 'Grant-ChapterTwoClusterFull', 'Grant-ClusterAccess')
-            'Server/Read.ps1' = @($global:HVServerMay)
+            'Server/Read.ps1' = @($global:HVServerMay); 'Flow/Entry.ps1' = @('Stop-AtOpenFolder')
             'Server/Checker.ps1' = @('Invoke-AzStackHciConnectivityValidation', 'Invoke-AzStackHciHardwareValidation', 'New-PSSession', 'Remove-PSSession')
             'Idrac/Open.ps1' = @('Enable-IdracTls', 'Invoke-IdracRequest', 'New-IdracSession')
             'Cables/Read.ps1' = @('Disable-NetLldpAgent', 'Enable-NetLldpAgent')

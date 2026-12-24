@@ -82,7 +82,7 @@ function Get-FormWitnessSecret {
     $key = ''
     if ("$($answer.Content)" -match '"value"\s*:\s*"((?:[^"\\]|\\.)+)"') { $key = [regex]::Unescape($Matches[1]) }
     if (-not $key) { throw "Azure gives no value that can be read for $what" }
-    $coded = [Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes($key))
+    $held = @{ Text = [Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes($key)) }
     $key = $null
-    return (ConvertTo-SecureString -String $coded -AsPlainText -Force)
+    return (ConvertTo-GuestSecret -Held $held)
 }

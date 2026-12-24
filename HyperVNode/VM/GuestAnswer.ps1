@@ -22,6 +22,18 @@ function ConvertFrom-GuestSecret {
     finally { [System.Runtime.InteropServices.Marshal]::ZeroFreeBSTR($ptr) }
 }
 
+# The way back: a text that is a secret, as a SecureString. The text comes in a table, @{ Text = ... }, and is taken
+# out of it. Windows can be told to write down what every command and function of PowerShell is given (module
+# logging): a secret that is given as text would stand in that log, of a table only its kind stands there. So no
+# command and no function of the wizard is given a secret as text (tests/Security.SecretText.Tests.ps1).
+function ConvertTo-GuestSecret {
+    param([hashtable]$Held)
+    $secret = [System.Security.SecureString]::new()
+    foreach ($sign in "$($Held.Text)".ToCharArray()) { $secret.AppendChar($sign) }
+    $Held.Text = $null
+    return $secret
+}
+
 # Why Windows would refuse a password for its administrator, or '': it wants 8 characters or more,
 # and three of the four kinds (capital letters, small letters, digits, other signs).
 function Get-GuestSecretProblem {

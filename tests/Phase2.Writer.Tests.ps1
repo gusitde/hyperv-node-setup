@@ -159,7 +159,7 @@ Describe 'Step 2: the account that writes' {
         @($global:HVWriters) | Should -Be @('', '', '', 'CORP\adm.one', 'CORP\adm.one')
         (Get-HVLineMatch '^FAIL Task 2\.4b Account AZL-N2 failed: Active Directory refused the change of the computer account AZL-N2 ').Count | Should -Be 1
         (Get-HVConsoleMatch '^  2\.4b +Account AZL-N2 +OK ').Count | Should -Be 1
-        $by = @(Get-Content -LiteralPath $script:Record -Raw | ConvertFrom-Json)
+        $by = @((Get-Content -LiteralPath $script:Record -Raw | ConvertFrom-Json) | ForEach-Object { $_ })   # 5.1 hands the list on as one piece
         @($by | Where-Object { $_.account -eq 'AZL-N2' })[0].by | Should -Be 'CORP\adm.one'
         @($by | Where-Object { $_.account -eq 'AZL-N1' })[0].by | Should -Be 'CORP\hvadmin'
     }

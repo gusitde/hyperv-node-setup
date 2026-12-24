@@ -122,7 +122,7 @@ function global:Get-HVNewArcAnswer {
         $w.Calls.Add('register')
         $w.ArcRuns++
         $w.ArcSent = @($Arguments[0..3])
-        $w.ArcToken = "$($Arguments[4])"
+        $w.ArcToken = [System.Net.NetworkCredential]::new('', [System.Security.SecureString]$Arguments[4]).Password
         $w.Arc.Status = 'InProgress'
         $w.Arc.Parts = @($w.ArcParts)
         Set-HVNewArcRun

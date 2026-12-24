@@ -143,7 +143,7 @@ There are three ways to make the changes:
 
 About the second way:
 
-- **The password and the sign-in.** The password is not shown and not saved. The wizard signs in to the domain controller with it before anything is written. A sign-in that does not work is said and asked once more: two tries at most, because a wrong password counts towards the lockout of that account. Only the changes of tasks 2.3 and 2.4 are made as that account. The wizard itself stays signed in as you, and the record of each change names the account that wrote it.
+- **The password and the sign-in.** The password is not shown and not saved, and no command of PowerShell is given it as text: it does not stand in the log of a server that writes down what its commands are given (module logging). The wizard signs in to the domain controller with it before anything is written. A sign-in that does not work is said and asked once more: two tries at most, because a wrong password counts towards the lockout of that account. Only the changes of tasks 2.3 and 2.4 are made as that account. The wizard itself stays signed in as you, and the record of each change names the account that wrote it.
 - **No way is chosen, or no other account is named.** The task is FAIL, nothing is written, and the commands for a domain administrator are saved (see below).
 
 One right the task cannot read: "Enable computer and user accounts to be trusted for delegation". A policy on the domain controllers gives it, by default to the domain's Administrators, Domain Admins and Enterprise Admins. For an account that is in none of these groups the task prints a WARN and goes on: the write itself shows whether the right is there.
