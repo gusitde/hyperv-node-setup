@@ -45,7 +45,7 @@ function global:New-HVAcrossCluster {
 
 # The world: APP-VM-01 runs on AZL-N1 with a cluster role, APP-VM-02 is off on AZL-N2 without one; AZL-NEW has one
 # workload volume with room. Ask holds the names that the two questions of the scan are answered with, Mark the
-# names of the VMs that are marked.
+# names of the VMs that are marked, Sum what the copy of a VM came to (as Copy-MoveFiles returns it; none: not measured).
 function global:Set-HVAcross {
     $one = '11111111-1111-4111-8111-111111111111'
     $two = '22222222-2222-4222-8222-222222222222'
@@ -220,7 +220,7 @@ function global:Install-HVAcrossChanges {
     }
     Mock Wait-MoveUnclustered { '' }
     Mock Get-MoveCopyReady { [void]$global:HVAcross.Calls.Add("ready $($Plan.Row.name)"); @(@{ Kind = 'disk'; Leaf = 'x.vhdx' }) }
-    Mock Invoke-MoveCopySteps { Invoke-HVAcrossCopy -Plan $Plan -Cfg $Cfg }
+    Mock Invoke-MoveCopySteps { $Run.Sum = $global:HVAcross.Sum; Invoke-HVAcrossCopy -Plan $Plan -Cfg $Cfg }
     Mock Add-ClusterVMRole {
         [void]$global:HVAcross.Calls.Add("role-on $Cluster $Name")
         $global:HVAcross.Roles[(Get-HVAcrossKey -Cluster $Cluster)][$Id] = $Name

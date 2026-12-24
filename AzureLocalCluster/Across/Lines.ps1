@@ -1,5 +1,5 @@
 # The lines of step 16, and the lists of its VMs. A line reads OK, MISSING or NOT CHECKED, as every line of chapter
-# 2 does. The lines X-1 to X-8 say whether the two clusters and the place are fit for a move; then one line for
+# 2 does. The lines X-1 to X-9 say whether the two clusters and the place are fit for a move; then one line for
 # each VM says whether it can move, with every reason against it. The reasons are those of the move engine of
 # chapter 1 (Move/Blockers.ps1, Move/Critical.ps1), judged against the place on the cluster that takes the VMs: no
 # rule is written twice. $Scan is what task 16.2 read (Across/ScanStep.ps1).
@@ -11,7 +11,8 @@ $script:AcrossTexts = [ordered]@{ 'X-1' = 'The cluster that the VMs leave answer
     'X-5' = 'The place for the VMs was read: a node, and a workload volume that is online'
     'X-6' = 'The storage of the cluster that takes the VMs is healthy'
     'X-7' = 'The disks of the VMs that can move fit on the volume, all together'
-    'X-8' = 'The memory of the running VMs that can move is free on the node, all together' }
+    'X-8' = 'The memory of the running VMs that can move is free on the node, all together'
+    'X-9' = 'Every VM in the care of the cluster that the VMs leave is in this list' }
 
 # One line with its result.
 function Get-AcrossLine {
@@ -95,7 +96,28 @@ function Get-AcrossSumLine {
     return (Get-AcrossLine -Id $Id -Result 'MISSING' -Found $found -Do "Not all of them fit together: move fewer, or make $What free there first.")
 }
 
-# The lines X-1 to X-8 of a scan.
+# X-9: no role of the cluster that the VMs leave hides its VM. A role that was stopped takes its VM out of Hyper-V: no node shows it, and
+# whoever reads the list believes that nothing is left there. The VMs of a node that was not read are not in the list either: X-3 names
+# that node, and its roles are not called hidden here.
+function Get-AcrossHiddenLine {
+    param($Scan)
+    $from = "$($Scan.From.Name)"
+    if ("$($Scan.HiddenWhy)") {
+        return (Get-AcrossLine -Id 'X-9' -Result 'NOT CHECKED' -Found "the roles of $from could not be read: $($Scan.HiddenWhy)" -Do 'Run the scan again.')
+    }
+    $mute = @(@($Scan.From.Nodes | Where-Object { "$($_.Why)" } | ForEach-Object { "$($_.Name)" }) + @($Scan.Problems.Keys) | Sort-Object -Unique)
+    $also = ''
+    if ($mute.Count -gt 0) { $also = "the VMs of $($mute -join ', ') are not in it (line X-3)" }
+    $names = @($Scan.Hidden | Where-Object { $_ -and $mute -notcontains "$($_.Owner)" } | ForEach-Object { "$($_.Role) ($($_.State), on $($_.Owner))" })
+    $again = 'Line X-3 says why. Then run the scan again.'
+    if ($names.Count -eq 0 -and $also) { return (Get-AcrossLine -Id 'X-9' -Result 'NOT CHECKED' -Found $also -Do $again) }
+    if ($names.Count -eq 0) { return (Get-AcrossLine -Id 'X-9' -Result 'OK' -Found "no role of $from hides its VM") }
+    $do = 'A role that is stopped hides its VM from every list. Start the role in the cluster (its VM can be shut down afterwards), then run the scan again.'
+    return (Get-AcrossLine -Id 'X-9' -Result 'MISSING' -Do $do -Found (
+            @("$($names.Count) role(s) of $from hide their VM: $($names -join ', ')", $also | Where-Object { $_ }) -join '; '))
+}
+
+# The lines X-1 to X-9 of a scan.
 function Get-AcrossLines {
     param($Scan)
     $can = @($Scan.List.Can | Where-Object { $_ })
@@ -107,7 +129,7 @@ function Get-AcrossLines {
     return @((Get-AcrossSystemLine -Id 'X-1' -Cluster $Scan.From), (Get-AcrossSystemLine -Id 'X-2' -Cluster $Scan.To),
         (Get-AcrossNodesLine -Scan $Scan), (Get-AcrossToolsLine), (Get-AcrossPlaceLine -Scan $Scan), (Get-AcrossHealthLine -Scan $Scan),
         (Get-AcrossSumLine -Id 'X-7' -What 'room' -Need $disk -Free $free.Disk -Count $can.Count),
-        (Get-AcrossSumLine -Id 'X-8' -What 'memory' -Need $memory -Free $free.Memory -Count $running.Count))
+        (Get-AcrossSumLine -Id 'X-8' -What 'memory' -Need $memory -Free $free.Memory -Count $running.Count), (Get-AcrossHiddenLine -Scan $Scan))
 }
 
 # The domain controllers of the domain, by the names that its directory gives them, read as step 10 reads them

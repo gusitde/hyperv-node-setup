@@ -1,5 +1,5 @@
 # Task 16.3 for real: the report. It writes what task 16.2 read in this run as one page next to the script,
-# HyperV-Node.cluster-move.html: the two systems and the place with the lines X-1 to X-8, and every VM of the
+# HyperV-Node.cluster-move.html: the two systems and the place with the lines X-1 to X-9, and every VM of the
 # cluster that the VMs leave with one line that says whether it can move and what is held against it. The page is
 # for the people who own the VMs and for the person who moves them. It reads no server and changes none.
 
@@ -16,20 +16,23 @@ function New-ChapterTwoRealStep16x3 {
     return (New-FlowStep @step)
 }
 
-# The VMs as a table: each with its node, its state, what it needs there, and the verdict of its line.
+# The VMs as a table: each with its node, its state, what it needs there, the time that its move takes (Across/Pace.ps1), and the
+# verdict of its line.
 function Get-AcrossVmRows {
     param($Scan)
     $stopped = @($Scan.List.Cannot | Where-Object { $_ } | ForEach-Object { "$($_.Row.id)" })
     $warned = @($Scan.List.Warn | Where-Object { $_ } | ForEach-Object { "$($_.Row.id)" })
+    $pace = Get-AcrossPace -Scan $Scan
     foreach ($row in @($Scan.Rows | Where-Object { $_ })) {
         $can = 'yes'
+        $time = Get-AcrossTimeText -Pace $pace -GB $row.usedGB
         if ($warned -contains "$($row.id)") { $can = 'yes, with a warning' }
         if ($stopped -contains "$($row.id)") { $can = 'no' }
-        if (Test-AcrossOwnVm -Row $row) { $can = "it stays: Azure Local's own" }
+        if (Test-AcrossOwnVm -Row $row) { $can = "it stays: Azure Local's own"; $time = '-' }
         $role = 'no'
         if ($row.clustered) { $role = 'yes' }
         [pscustomobject][ordered]@{ VM = "$($row.name)"; 'Now on' = "$($row.computer)"; State = "$($row.state)"; Memory = (Format-GB $row.memNeedGB)
-            Disks = (Format-GB $row.usedGB); 'Cluster role' = $role; 'Can move' = $can }
+            Disks = (Format-GB $row.usedGB); 'Time for its move' = $time; 'Cluster role' = $role; 'Can move' = $can }
     }
 }
 
@@ -47,7 +50,8 @@ function Write-AcrossPage {
         Note = "The VMs leave $($Scan.From.Name) and go to $($Scan.To.Name): to $place. A VM moves by copy, shut down, one at a time." }
     $vms = @{ Title = 'The VMs'; Lines = $VmLines; Rows = @(Get-AcrossVmRows -Scan $Scan)
         Note = ('Every VM is judged alone against the place. A line that reads MISSING keeps its VM out of the list until it is set right; ' +
-            'a line that reads NOT CHECKED is settled when the VM is moved, or stops its move then.') }
+            'a line that reads NOT CHECKED is settled when the VM is moved, or stops its move then. A VM is off for the time of its own move; ' +
+            'the time is told from the VMs that this step has moved on this way before.') }
     $parts = @($systems, $vms)
     $note = 'An earlier run of step 16 was cut off while it moved these VMs. This is how each of them is now, and what can be done.'
     if ($Scan.Doubt) { $note = 'A move that an earlier run of step 16 began and did not end stands in its record. That record could not be read.' }

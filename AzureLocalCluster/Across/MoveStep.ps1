@@ -101,7 +101,8 @@ function Write-AcrossEndTable {
 }
 
 # The work of task 16.4: the lists, what earlier runs left (read again, for the scan may be some time ago: the last lines before the
-# window of the marking opens), the marking, the questions of the run, then each marked VM through its tasks, and the lines of the run.
+# window of the marking opens), the marking, how long the marked ones take, the questions of the run, then each marked VM through its
+# tasks, and the lines of the run.
 function Invoke-AcrossMoveStep {
     param($Ctx, $Step)
     $scan = $Ctx.Across
@@ -113,6 +114,7 @@ function Invoke-AcrossMoveStep {
     $mark = @{ Rows = @($scan.List.Can); Blocked = @($scan.List.Cannot); Warn = @($scan.List.Warn) }
     $pick = Select-MoveVMs @mark -Title "Move VMs from $($scan.From.Name) to $($scan.To.Name)"
     if ([int]$pick.Code -ne 0) { return }
+    Write-AcrossPace -Scan $scan -Rows @($pick.Rows) -Word 'are marked'
     $rows = @(Confirm-AcrossRows -Run $run -Rows @($pick.Rows))
     if ($rows.Count -gt 0) { $run.Chosen = Select-AcrossSwitches -Scan $scan -Rows $rows }
     for ($i = 0; $i -lt $rows.Count; $i++) { Invoke-AcrossVm -Run $run -Row $rows[$i] -Place "VM $($i + 1) OF $($rows.Count)" }

@@ -174,6 +174,7 @@ function Invoke-AcrossGo {
     try { $Ctx.Seconds = [int]@(Invoke-MoveCopySteps -Plan $Ctx.Plan -Cfg $Ctx.Cfg -List $list -Run $run)[-1]; $run.Ended = $true }
     catch { $run.Ended = $true; throw }
     finally { if (-not $run.Ended) { Write-AcrossBroken -Ctx $Ctx -Run $run } }
+    $Ctx.Sum = $run.Sum
 }
 
 # Reads task V.3 back: the VM is on the node that takes it, and on no other node of either cluster that was asked.

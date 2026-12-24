@@ -62,14 +62,14 @@ Describe 'Step 16: what is said of a VM is true for it' {
         $page | Should -Match "it stays: Azure Local(&#39;|')s own"
         $text = Get-AcrossText
         $text | Should -Match "2 VM\(s\) can move, 0 cannot as they are, 1 stay\(s\) \(Azure Local's own\)"
-        $text | Should -Match '3 VM\(s\); 11 lines, 11 OK, 0 MISSING, 0 NOT CHECKED'
+        $text | Should -Match '3 VM\(s\); 12 lines, 12 OK, 0 MISSING, 0 NOT CHECKED'
         Reset-Across
         $global:HVAcross.Mark = @()
         Add-AcrossNamed -Name 'load-balancer-01'
         $null = Invoke-AcrossRun -Answers 'y'
         Get-AcrossPage | Should -Match 'When it is a VM of your own, give it another name in Hyper-V and run the scan again'
         Get-AcrossText | Should -Match '2 VM\(s\) can move, 1 cannot as they are(?!, )'
-        Get-AcrossText | Should -Match '3 VM\(s\); 11 lines, 10 OK, 1 MISSING, 0 NOT CHECKED'
+        Get-AcrossText | Should -Match '3 VM\(s\); 12 lines, 11 OK, 1 MISSING, 0 NOT CHECKED'
         Reset-Across
         $global:HVAcross.Mark = @()
         @($global:HVAcross.Rows | Where-Object { $_.name -eq 'APP-VM-01' })[0].sharedDisk = $true
@@ -109,7 +109,7 @@ Describe 'Step 16: what is said of a VM is true for it' {
         Add-AcrossNamed -Name 'DC-01'
         $global:HVAcross.Mark = @()
         $null = Invoke-AcrossRun -Answers 'y'
-        Get-AcrossText | Should -Match '3 VM\(s\); 11 lines, 10 OK, 0 MISSING, 1 NOT CHECKED'
+        Get-AcrossText | Should -Match '3 VM\(s\); 12 lines, 11 OK, 0 MISSING, 1 NOT CHECKED'
         $page = (Get-AcrossPage) -replace '\s+', ' '
         $page | Should -Match 'NOT CHECKED</div><div class="v">1</div><div class="s">has a warning, or could not be read</div>'
         $page | Should -Match 'a line that reads NOT CHECKED has a warning, or could not be read, and is never counted as OK\.'

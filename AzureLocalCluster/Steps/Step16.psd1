@@ -53,7 +53,7 @@
                 'and reads both: every node with its Windows, its switches and the configuration versions it',
                 'runs; every VM of the old one with its memory, its disks, its cards and its cluster role.',
                 'Then the place on the new one is chosen by number: a node, and a workload volume. Every VM',
-                'is judged against that place, and the lines X-1 to X-8 say whether the two systems and the',
+                'is judged against that place, and the lines X-1 to X-9 say whether the two systems and the',
                 'place are fit for a move. When an earlier run was cut off, it says what is left of that',
                 'move and, when it is known where the VM is, asks whether the move is settled as it is.'
             )

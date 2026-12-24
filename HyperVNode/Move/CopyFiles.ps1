@@ -260,6 +260,7 @@ function Update-MoveConfigCopies {
 # Copies every file of the list and compares each copy with what was read (Confirm-MoveFileCopy).
 # A file whose copy is the same is marked Whole (for the lines of a copy that is broken off). Throws at
 # the first file that differs or cannot be copied; what was copied until then stays for the caller to remove.
+# Returns what it came to: @{ Bytes; Copy; Back }, the last two in seconds (the copy, and its read back).
 function Copy-MoveFiles {
     param([object[]]$List, $Cfg)
     $sum = @{ Bytes = [int64]0; Copy = [double]0; Back = [double]0 }
@@ -273,6 +274,7 @@ function Copy-MoveFiles {
     }
     Update-MoveConfigCopies -List $List -Cfg $Cfg
     Write-Line 'INFO' (Get-MoveCopySumText -Sum $sum)
+    return $sum
 }
 
 # Removes the copies that this run made (Made: a file that was there before is never touched), and

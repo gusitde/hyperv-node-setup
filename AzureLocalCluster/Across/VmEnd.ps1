@@ -90,7 +90,7 @@ function Close-AcrossMoved {
     if ($null -eq $Ctx.KeptLeft) { $kept = @($Ctx.Plan.Kept | Where-Object { $_ }) }
     if ($kept.Count -gt 0) { $text += "; its old disk files stay on $($Ctx.Node.Name): $($kept -join '; ')" }
     $text += Get-MoveOthersText -Others $Ctx.Where.Unasked
-    if ($Ctx.Entry) { $null = Close-AcrossEntry -Entry $Ctx.Entry -Result $text -Seconds $Ctx.Seconds -Kept $kept }
+    if ($Ctx.Entry) { $null = Close-AcrossEntry -Entry $Ctx.Entry -Result $text -Seconds $Ctx.Seconds -Kept $kept -Sum $Ctx.Sum }
     Add-AcrossResult -Run $Run -Name $Ctx.Name -On "$($Ctx.Scan.Node.Name)" -Kind $kind -Text $text -Seconds $Ctx.Seconds
 }
 

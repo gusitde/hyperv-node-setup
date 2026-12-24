@@ -84,7 +84,16 @@ function Read-AcrossSides {
         throw "$($to.Name) was named twice: the cluster that takes the VMs must be another one than the cluster that they leave"
     }
     return @{ From = $from; To = $to; Rows = @(); Problems = @{}; Cloud = 'yes'; Node = $null; Volume = $null; Volumes = @(); Target = $null; Side = $null
-        Controllers = @(); Left = @(); Doubt = ''; List = @{ Can = @(); Cannot = @(); Warn = @() }; ReadAt = (Get-Date) }
+        Controllers = @(); Left = @(); Doubt = ''; Hidden = @(); HiddenWhy = ''; List = @{ Can = @(); Cannot = @(); Warn = @() }; ReadAt = (Get-Date) }
+}
+
+# The roles of the cluster that the VMs leave whose VM none of its nodes shows, kept in the scan for line X-9 (Get-ClusterHiddenVMs), or
+# why they could not be read: that ends no scan.
+function Read-AcrossHidden {
+    param($Scan)
+    $seen = @($Scan.Rows | Where-Object { $_ } | ForEach-Object { "$($_.id)" })
+    try { $Scan.Hidden = @(Get-ClusterHiddenVMs -Cluster "$($Scan.From.Address)" -Seen $seen) }
+    catch { $Scan.HiddenWhy = (Get-MoveErrorLine $_).TrimEnd('.') }
 }
 
 # The work of task 16.2: both clusters, the VMs of the one that they leave, the place on the one that takes them,
@@ -96,6 +105,7 @@ function Invoke-AcrossScanStep {
     $scan = Read-AcrossSides
     Write-Line 'INFO' "$($scan.From.Name) and $($scan.To.Name) are read. Nothing is changed."
     $scan.Rows = @(Get-AcrossRows -Cluster $scan.From -Problems $scan.Problems)
+    Read-AcrossHidden -Scan $scan
     $scan.Cloud = Get-AcrossCloud -Cluster $scan.From
     $scan.Controllers = @(Read-AcrossControllers)
     # what earlier runs left is said before anything else can end this task or leave the next ones out
@@ -110,6 +120,7 @@ function Invoke-AcrossScanStep {
     $Step.Data.Lines = @(Get-AcrossLines -Scan $scan)
     Write-ChapterTwoLines -Lines $Step.Data.Lines
     Write-MoveLists -Can $scan.List.Can -Cannot $scan.List.Cannot -Warn $scan.List.Warn
+    Write-AcrossPace -Scan $scan -Rows $scan.List.Can -Word 'can move'
 }
 
 # Reads task 16.2 back: what was read, in figures, and which of its lines are not OK. A line that is not OK makes

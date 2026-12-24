@@ -229,6 +229,7 @@ function Get-MoveCopyReady {
 # that is broken off). Returns the seconds from its shut-down until it was started again (or
 # registered, for a VM that was off). Throws when it fails; up to the registration nothing was
 # moved, and the error says what was put back ($Run.Error, $Run.Undo: Hyper-V's line, what was put back).
+# $Run.Sum holds what the copy came to (Copy-MoveFiles).
 function Invoke-MoveCopySteps {
     param($Plan, $Cfg, [object[]]$List, $Run)
     $watch = [System.Diagnostics.Stopwatch]::StartNew()
@@ -236,7 +237,7 @@ function Invoke-MoveCopySteps {
     $Run.Stage = 'copying'
     try {
         Write-Line 'INFO' "The copy of $($Plan.Row.name) to $(Get-MoveSideText -Plan $Plan -Side 'to') starts now. Leave this window open until it has ended."
-        Copy-MoveFiles -List $List -Cfg $Cfg
+        $Run.Sum = Copy-MoveFiles -List $List -Cfg $Cfg
         $Run.Stage = 'importing'
         $null = Import-MoveCopy -Plan $Plan -List $List
     }
